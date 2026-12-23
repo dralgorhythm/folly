@@ -1,0 +1,190 @@
+// The evening shore (app/UiKnock.cpp, option DBOY_KNOCK), INFO's third face: it knocks, waits, and answers the lane keys with the lanes' own sounds, softer. It
+// is heard on its own page only and with the song stopped, and it leaves the song as it found it.
+// Run: ctest --test-dir tests/build -R knock_page
+#include <fstream>
+#include <set>
+
+#include "ScreenStates.h"
+
+static int checks = 0, fails = 0;
+static void ok(bool c, const std::string& m) {
+    ++checks;
+    if (!c && ++fails <= 40) printf("FAIL %s\n", m.c_str());
+}
+
+namespace {
+
+constexpr uint32_t kTick = 10;   // ms, a pass of the main loop
+constexpr int kYours = 100;      // Ui::kLiveVel: softer than this is theirs
+
+struct Heard { uint32_t at; LiveHit hit; };
+
+void openPage(Rig& r) {
+    r.key(Key::Info);
+    for (int i = 0; i < 2; ++i) r.key(Key::Right);
+}
+std::vector<Heard> listen(Rig& r, uint32_t ms) {   // what is played while time goes by
+    std::vector<Heard> out;
+    for (uint32_t t = 0; t < ms; t += kTick) {
+        r.sv.now += kTick;
+        r.ui->tick();
+        for (LiveHit h; r.tp.live.pop(h);) if (!h.up) out.push_back({r.sv.now, h});
+    }
+    return out;
+}
+void add(std::vector<Heard>& to, const std::vector<Heard>& more) { to.insert(to.end(), more.begin(), more.end()); }
+void tap(Rig& r, int lane) { r.ui->layerDown(lane); r.ui->layerUp(lane); }
+const gfx::BackdropShelf& withShore() {   // the tests' pictures, and the shore's, which a card has only for a build with the option
+    static gfx::BackdropShelf shelf = testBackdrops();
+    static std::vector<uint8_t> bytes[2];
+    const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../../content/art/";
+    const std::pair<const char*, int> files[] = {{"evening.nbd", core::unit::Evening}, {"evening_cast.nbd", core::unit::Evening + gfx::kCast}};
+    for (int i = 0; i < 2 && bytes[i].empty(); ++i) {
+        std::ifstream f(dir + files[i].first, std::ios::binary);
+        bytes[i].assign(std::istreambuf_iterator<char>(f), {});
+        const bool read = shelf.count < cap::kBackdrops && gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), shelf.bd[shelf.count]);
+        ok(read, std::string(files[i].first) + " is a picture, and there is room for it");
+        if (read) shelf.world[shelf.count++] = (core::UnitId)files[i].second;
+    }
+    return shelf;
+}
+// Taps at these times, then a silence: everything heard, yours and theirs
+std::vector<Heard> knock(Rig& r, std::initializer_list<std::pair<uint32_t, int>> taps, uint32_t after = 6000) {
+    std::vector<Heard> out;
+    uint32_t t = 0;
+    for (const auto& [at, lane] : taps) {
+        if (at > t) add(out, listen(r, at - t));
+        t = at;
+        tap(r, lane);
+    }
+    add(out, listen(r, after));
+    return out;
+}
+std::vector<Heard> theirs(const std::vector<Heard>& all) {
+    std::vector<Heard> out;
+    for (const Heard& h : all) if (h.hit.vel < kYours) out.push_back(h);
+    return out;
+}
+
+void knocksAndWaits() {
+    Rig r;
+    openPage(r);
+    ok(r.ui->onKnock(), "INFO's third face is the shore");
+    const auto h = listen(r, 60000);
+    ok(h.size() == 9, "it knocks three hits, three times, and then waits: " + std::to_string(h.size()));
+    for (const Heard& k : h) ok(k.hit.vel < kYours && !k.hit.rec, "its knock is softer than yours, and never recorded");
+    if (h.size() > 2) ok((h[2].at - h[1].at) - (h[1].at - h[0].at) + kTick <= 2 * kTick, "three knocks as far apart as each other");
+}
+
+void answers() {
+    Rig r;
+    openPage(r);
+    listen(r, 6000);
+    const auto all = knock(r, {{0, 0}, {300, 0}, {700, 2}});
+    const auto far = theirs(all);
+    ok(all.size() - far.size() == 3, "every key sounds its lane at once");
+    ok(far.size() == 4 || far.size() == 5, "your three hits come back with one or two more: " + std::to_string(far.size()));
+    if (far.size() >= 4) {
+        const uint32_t last = all[2].at, wait = far[0].at - last;
+        ok(wait >= 440 && wait <= 1210, "it answers 0.45 to 1.2 s after your last hit: " + std::to_string(wait));
+        int same = 0;
+        for (const Heard& f : far) for (const int lane : {0, 2}) if (f.hit.lane == lane) { ++same; break; }
+        ok(same >= 3, "on the lanes you played");
+    }
+    ok(theirs(listen(r, 30000)).empty(), "it says it once");
+    ok(r.ui->hour() == 1, "the evening moves on a step after an answer");
+}
+
+void differentRhythms() {   // the answer depends on what was played
+    std::set<std::vector<uint32_t>> said;
+    for (const uint32_t second : {250u, 500u, 750u}) {
+        Rig r;
+        openPage(r);
+        listen(r, 6000);
+        std::vector<uint32_t> gaps;
+        const auto far = theirs(knock(r, {{0, 0}, {250, 0}, {250 + second, 0}}));
+        for (size_t i = 1; i < far.size(); ++i) gaps.push_back(far[i].at - far[i - 1].at);
+        said.insert(gaps);
+    }
+    ok(said.size() == 3, "three rhythms, three answers");
+}
+
+void stopsWhenYouPlay() {
+    Rig r;
+    openPage(r);
+    listen(r, 6000);
+    knock(r, {{0, 0}, {300, 0}, {600, 0}}, 0);
+    while (theirs(listen(r, kTick)).empty()) {}   // its first hit ...
+    tap(r, 1);                                    // ... and you come in
+    const auto next = listen(r, 400);
+    ok(theirs(next).empty(), "it stops as soon as you play");
+}
+
+void onlyHere() {
+    for (const Key k : {Key::Play, Key::Osc1, Key::Mixer}) {
+        Rig r;
+        openPage(r);
+        listen(r, 6000);
+        knock(r, {{0, 0}, {300, 0}}, 100);   // an answer is due
+        r.key(k);
+        ok(theirs(listen(r, 20000)).empty(), "nothing is heard from it once the page or the silence is left");
+        if (k == Key::Play) {
+            ok(r.tp.playing, "PLAY plays the song");
+            ok(theirs(knock(r, {{0, 0}, {300, 0}})).empty(), "and it does not answer over a song");
+        }
+    }
+    Rig r;
+    r.key(Key::Info);
+    ok(theirs(knock(r, {{0, 0}, {300, 0}}, 20000)).empty(), "INFO's other faces do not answer");
+}
+
+void leavesTheSongAlone() {
+    Rig r;
+    r.key(Key::Rec);   // (armed: still nothing is written)
+    if (r.tp.playing) r.key(Key::Stop);
+    openPage(r);
+    std::vector<uint8_t> was((const uint8_t*)r.pj, (const uint8_t*)r.pj + sizeof(Project));
+    for (int i = 0; i < 12; ++i) for (const Heard& h : knock(r, {{0, i % kLanes}, {200, 3}, {600, (i + 4) % kLanes}})) ok(!h.hit.rec, "nothing from this page is recorded");
+    ok(!memcmp(was.data(), r.pj, sizeof(Project)), "the song is as it was");
+    ok(r.ui->hour() == gfx::kEveningSteps, "the evening stops at its last step: " + std::to_string(r.ui->hour()) + (r.tp.playing ? " playing" : "") + (r.ui->onKnock() ? "" : " elsewhere"));
+}
+
+void draws() {   // a whole evening on the panel fits the frame's arena
+    static uint8_t arena[gfx::kFrameArenaBytes];
+    Rig r;
+    views::setBackdrops(&withShore());
+    openPage(r);
+    int pictures = 0;
+    bool fits = true;
+    const auto look = [&](uint32_t ms) {
+        for (uint32_t t = 0; t < ms; t += 40) {
+            r.sv.now += 40;
+            r.ui->tick();
+            for (LiveHit h; r.tp.live.pop(h);) {}
+            gfx::Canvas cv(arena, sizeof(arena));
+            r.ui->settle();
+            gfx::drawScreen(cv, *r.ui);
+            fits = fits && !cv.overflowed();
+            ++pictures;
+        }
+    };
+    look(3000);
+    for (int i = 0; i < 10; ++i) { tap(r, i); look(120); }   // every ring on the water at once
+    look(4000);
+    ok(fits, "every picture fits its arena (" + std::to_string(pictures) + ")");
+}
+
+}  // namespace
+
+int main() {
+    shippedPresets();
+    knocksAndWaits();
+    answers();
+    differentRhythms();
+    stopsWhenYouPlay();
+    onlyHere();
+    leavesTheSongAlone();
+    draws();
+    printf("%d checks, %d failed\n", checks, fails);
+    return fails != 0;
+}

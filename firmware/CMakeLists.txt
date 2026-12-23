@@ -97,14 +97,14 @@ target_include_directories(dboy_cathode.elf PRIVATE
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
 # Card builds play the runs that NEMRUN.TXT names (board/Session.h). OFF: compiled in every build, but not linked, which is 13 KB of flash.
 option(DBOY_BOARD_SESSION "Card builds: play the runs NEMRUN.TXT names" OFF)
-option(DBOY_SECOND_BUILD "Card builds: the second of two builds compared on one card" OFF)
+set(DBOY_CARD_BUILD "" CACHE STRING "Card builds: A, B or C, a build after the first on a card that compares them")
 if(DBOY_SEQ_CYCLES OR DBOY_RECOVERY_DRILL OR DBOY_CRASH_DRILL)   # of no use without a session
     set(DBOY_BOARD_SESSION ON)
 endif()
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>
     DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
-    DBOY_SECOND_BUILD=$<BOOL:${DBOY_SECOND_BUILD}>
+    DBOY_CARD_BUILD="${DBOY_CARD_BUILD}"
     DBOY_BOARD_SESSION=$<BOOL:${DBOY_BOARD_SESSION}>   # the runner itself (board/Session.h kBoardSessions)
     FX_HALF_RATE=1   # the reverb and delay cores at half the sample rate (fx/FxUtil.h; the owner's choice, 2026-10-29)
     NEMESIS_FORK_EXACT=1   # the AMP's oversampler (nemesis/dsp/ForkConfig.h)
@@ -209,6 +209,13 @@ if(DBOY_KEEP_PLAYING)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEEP_PLAYING=1)
 endif()
 
+# A block of sound is rendered one ahead, in an interrupt below the audio DMA's, so a heavy block borrows from the light one after it: one block (0.73 ms) more
+# delay, and what the load control may spend goes by the average, not by the one heaviest block. See audio/BlockAhead.h.
+option(DBOY_AUDIO_AHEAD "Render the sound one block ahead (staged: not yet verified on the board)" OFF)
+if(DBOY_AUDIO_AHEAD)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AUDIO_AHEAD=1)
+endif()
+
 # The screen's bus (#75, board/Lcd.cpp).
 option(DBOY_LCD_ID "TEST BUILDS: read the screen controller's identity at start-up into NEMDIAG.TXT (#75)" OFF)
 option(DBOY_LCD_SOFT_EDGES "Slower edges on the screen's lines, for less noise near the codec (staged: not yet verified on the board)" OFF)
@@ -225,7 +232,7 @@ if(DBOY_DIM)
 endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
-option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: its page is not built)" OFF)
+option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
 if(DBOY_KNOCK)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=1)
 endif()
@@ -237,13 +244,37 @@ if(DBOY_FINDS)
 endif()
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts and rarely read tables, always.
-# With the option also the pages and scenes, run from there: about 60 KB of flash more. PACKED_BYTES is one MPU region, so a power of two;
+# With the options also code that only the main loop runs, run from there. PACKED_BYTES is one MPU region, so a power of two;
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 option(DBOY_PACKED_CODE "Pack the drawing code in flash and run it from SDRAM (K10 passed)" ON)
+option(DBOY_PACKED_PANEL "Pack the panel's code too: about 53 KB of flash more (with DBOY_PACKED_CODE; waits for a card)" OFF)
 if(DBOY_PACKED_CODE)
     set(PACKED_BYTES 524288)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_CODE=1)
-    configure_file(${PLAT}/packed_code.ld ${CMAKE_BINARY_DIR}/packed_code_choice.ld COPYONLY)
+    set(_packed ${PLAT}/packed_code.ld)
+    if(DBOY_PACKED_PANEL)
+        list(APPEND _packed ${PLAT}/packed_panel.ld)
+        target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_PANEL=1)
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
+    # Its files are linked last. The linker keeps an inline function in the first object that has it, so one that code outside the list
+    # uses too, an interrupt's above all, stays in flash with that code.
+    get_target_property(_all dboy_cathode.elf SOURCES)
+    set(_choice "")
+    foreach(_p ${_packed})
+        file(READ ${_p} _text)
+        string(APPEND _choice "${_text}")
+        file(STRINGS ${_p} _lines REGEX "^ *\\*/src/.*\\(")
+        foreach(_l ${_lines})
+            string(REGEX REPLACE "^ *\\*/(src/[^(]*)\\(.*" "\\1" _g "${_l}")
+            string(REGEX REPLACE "(\\.cpp\\.)?\\*$" "" _g "${_g}")
+            file(GLOB _f ${CMAKE_CURRENT_SOURCE_DIR}/${_g}*.cpp)
+            list(APPEND _last ${_f})
+        endforeach()
+    endforeach()
+    file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "${_choice}" @ONLY)
+    list(REMOVE_ITEM _all ${_last})
+    set_property(TARGET dboy_cathode.elf PROPERTY SOURCES ${_all} ${_last})
 else()
     set(PACKED_BYTES 131072)
     file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "")

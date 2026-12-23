@@ -160,6 +160,7 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank
         pj.scale = s->scale;
         pj.bpm = s->bpm;
         pj.swing = s->swing;
+        pj.loud = s->loud;
         static_assert(sizeof pj.hand == sizeof s->hand, "a Starter's hand fills the project's");
         memcpy(pj.hand, s->hand, sizeof pj.hand);
     }

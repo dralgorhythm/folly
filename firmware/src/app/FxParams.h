@@ -65,6 +65,7 @@ int fxCount(int view);                      // knobs in the view that hold a val
 int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB, the three DUCK values for COMP
 inline int fxMax(const FxParamDef& d) { return d.list ? d.nList - 1 : 127; }
 int16_t decayFromOld(int16_t v);            // REVERB DECAY as songs stored it while it ended at 12 s: the stop nearest that tail now
+constexpr int kSpringDampTop = 64;          // SPRING's springs carry nothing over 4 kHz (fx/FxSpring.cpp kDampMaxHz), half-way up REVERB's DAMP
 int fxDefault(int view, int i);             // the default as the stored number
 double fxReal(const FxParamDef& d, int v);  // the value in real units (a list: the index)
 void formatFx(Text& out, const FxParamDef& d, int v);
