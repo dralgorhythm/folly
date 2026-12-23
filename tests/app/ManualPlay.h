@@ -821,8 +821,10 @@ void readRecording() {
 
 void readColour() {
     Reader r("colour");
-    r.at("is the last stop before the mixer");
+    r.at("is the last thing that happens to a sound before its effects");
     r.press("COLOUR"); r.is(r.ui->place() == Place::Colour, "its page");
+    r.at("How loud the lane is");
+    r.press("MIX"); r.is(r.knob("LEVEL") && r.knob("PAN") && r.knob("DELAY") && r.knob("REVERB"), "all four on it");
 }
 
 void readMovers() {

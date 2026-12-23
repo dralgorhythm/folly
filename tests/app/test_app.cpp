@@ -2072,9 +2072,8 @@ static void testAim() {
     Sound& s = r.pj->sounds[lane];
     for (Mover& m : s.movers) m = Mover{};
     r.page(kFaceColour);
-    int filter = -1, pan = -1, other = -1;
-    for (int i = 0; i < 8; ++i) { if (r.label(i) == "FILTER") filter = i; else if (r.label(i) == "PAN") pan = i; else if (r.label(i) == "DRIVE") other = i; }
-    ok(filter >= 0 && pan >= 0 && other >= 0, "COLOUR has FILTER, PAN and DRIVE");
+    const auto knob = [&](const char* name) { for (int i = 0; i < 8; ++i) if (r.label(i).rfind(name, 0) == 0) return i; ok(false, std::string("a knob for ") + name); return 0; };
+    const int filter = knob("FILTER"), other = knob("DRIVE");
     const int16_t was = s.colour[engines::colour::FILTER];
     const auto aim = [&](int enc, int d) { r.ui->keyDown(Key::Amp); r.ui->turn(enc, d); r.ui->keyUp(Key::Amp); };
     aim(filter, 12);
@@ -2084,7 +2083,9 @@ static void testAim() {
     ok(r.ui->mode() == Mode::Sound, "letting go opens nothing");
     aim(filter, -2);
     ok(s.movers[0].depth == 100 && !s.movers[1].depth, "again: the same mover");
-    aim(pan, 5);
+    r.key(Key::Mixer);
+    aim(knob("PAN"), 5);
+    r.page(kFaceColour);
     ok(s.movers[2].target == MTGT_PAN && s.movers[2].depth == 50, "PAN goes to the mover that stands ready for it");
     aim(other, 3);
     ok(has(r.toast(), "NO MOD ON DRIVE") && !s.movers[1].depth && !s.movers[3].depth, "a knob no mover reaches says so: " + r.toast());
@@ -2104,11 +2105,14 @@ static void testAim() {
     const auto go = [&](int l, int face) { r.ui->layerDown(l); r.ui->layerUp(l); for (int i = 0; i < 2; ++i) r.page(face); };
     const auto after = [&](int l) { std::string o = r.toast(); for (const Mover& m : r.pj->sounds[l].movers) o += " " + std::to_string(m.target) + ":" + std::to_string(m.depth); return o; };
     int told = 0;
-    r.page(kFaceColour);
+    r.ui->layerDown(0); r.ui->layerUp(0);
+    r.key(Key::Flt1);
+    ok(r.ui->place() == Place::Excite, "PRISM's first page, whose knobs movers reach");
+    const int first = r.ui->page();
     for (int e = 0; e < 8; ++e)
         for (const bool arrow : {false, true}) {
             const int l = arrow ? 0 : 1;
-            rest(); go(0, 0);
+            rest(); go(0, first);
             r.ui->keyDown(Key::Amp);
             r.ui->turn(e, 5);
             if (arrow) r.key(Key::Right); else { r.ui->layerDown(1); r.ui->layerUp(1); }
