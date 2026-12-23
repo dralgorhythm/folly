@@ -247,7 +247,7 @@ D.aftershock = () => {
     up = !up;
     ++n;
   }
-  p.k(60, 28, "WIDTH", "the gap between echoes");
+  p.k(60, 28, "GAP", "the time between answers");
   p.c([[84, 33], [88, 42], [87, 52]], { w: 1.2 });
   p.k(62, 204, "POSITION", "where it starts");
   p.c([[74, 190], [60, 160], [58, 122]], { w: 1.2 });
@@ -256,7 +256,7 @@ D.aftershock = () => {
   p.k(343, 228, "how soon they fade", "", { a: "end" });
   p.o.push(p.o.pop().replace(' class="k"', ""));
   p.k(343, 56, "DRIFT", "walls close in", { a: "end" });
-  return p.svg("sk", "A kick sends a ball between two walls that close in. Each bounce is an echo, nearer and quieter than the last.");
+  return p.svg("sk", "A kick sends a ball between two walls that close in. Each bounce is an answer, nearer and quieter than the last.");
 };
 D.sandpile = () => {
   reseed(51);

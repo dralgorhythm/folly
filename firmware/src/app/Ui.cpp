@@ -71,6 +71,7 @@ void Ui::settle() {
 // (the song).
 ModeController& Ui::controller() {
     if (ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::LIST) return projectMode_;
+    if (onKnock()) return knockMode_;
 #if DBOY_FINDS
     if (onFinds()) return findsMode_;
 #endif
@@ -327,6 +328,7 @@ void Ui::frame(UiFrameState& f) const {
     f.hand = handDown_;
     f.nowMs = clock_.nowMs();
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
+    f.hitSlice = tp_.hitSlice[ps.sel];
     f.sounding = sounding();
     f.moves = moves_.at(clock_.nowMs());
     f.moments = moments_.at(f.nowMs, tp_.playing && f.tp.shownStep >= 0 ? ((float)(f.tp.shownStep % cap::kStepsPerBeat) + (float)f.tp.stepPart / 256.0f) / (float)cap::kStepsPerBeat : 1.0f);
@@ -1646,7 +1648,6 @@ void Ui::loadPlaying(int i) {
     n.bar = tp_.gstep / cap::kStepsPerBar;
     if (i < 0) {   // (the firmware's own: nothing can go wrong with it)
         makeFactoryProject(i + kFactoryProjects, next, card_.kits());
-        next.loud = SongSwapLog::kFactory;
     } else {
         // read first: a slot that cannot be read changes nothing, and what plays plays on
         int missing = 0;
@@ -1836,7 +1837,7 @@ void Ui::loaded() {
     syncLoaded();
     engine_.stopAllSound();
     tp_.song.match = 0;   // (a song loaded while stopped plays as it was saved)
-    tp_.song.loud = 0;
+    tp_.song.loud = tp_.song.set = 0;
     tp_.song.fresh = (uint8_t)(tp_.song.fresh + 1);
     tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
     rowMode_.songLoaded();
@@ -2338,6 +2339,7 @@ void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
 
 void Ui::pressLayer(int i) {
     if (ps.mode == Mode::Mixer && ps.shift) { soloLane(i); return; }
+    if (onKnock()) { if (!ps.shift) knockKey(i); else selectLane(i); return; }
     if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
         if (!ps.shift) playLane(i);
         selectLane(i);
@@ -2718,7 +2720,7 @@ bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
-    if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep))) return true;
+    if (m == Mode::Play || m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep))) return true;
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
     if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone
@@ -2847,6 +2849,7 @@ void Ui::tick() {
     const uint32_t now = clock_.nowMs();
     movesTick(now);
     findsTick();
+    knockTick(now);
     momentsTick(now);
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }

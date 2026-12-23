@@ -34,6 +34,9 @@ for f in sorted(os.listdir(f"{ROOT}/tests/board/backdrops")):
 if "--finds" in sys.argv:
     for f, over in (("finds_beach", 0), ("finds_beach_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}.nbd", f"{out}/FOLLY/BD/bd{units['findsbeach'] + over:05d}.nbd")
+if "--knock" in sys.argv:   # the shore of a build with DBOY_KNOCK
+    for f, over in (("evening", 0), ("evening_cast", 1000)):
+        shutil.copy(f"{ROOT}/content/art/{f}.nbd", f"{out}/FOLLY/BD/bd{units['evening'] + over:05d}.nbd")
 nprs = 0
 for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"):
     d = f"{ROOT}/content/{folder}"

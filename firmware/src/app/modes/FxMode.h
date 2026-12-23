@@ -14,7 +14,8 @@ namespace app {
 class FxMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { FxParam = B::Mode, LaneDuck = B::Mode + 2 };   // (+ 1 is MixerMode's MixComp, bound beside FxParam). LaneDuck: the selected lane's COLOUR DUCK
+    // (+ 1 is MixerMode's MixComp, bound beside FxParam). LaneColour: value `arg` of the selected lane's COLOUR (engines/ColourParams.h), or of its open step lock
+    enum Tag : int16_t { FxParam = B::Mode, LaneColour = B::Mode + 2 };
     enum Face : uint8_t { DESK, SLOTS };
     enum Row : uint8_t { ROW_SETUP, ROW_SEND_A, ROW_SEND_B, ROW_INSERT, ROW_DUCK, ROW_MIX, ROW_COMP, ROWS };
     static constexpr int kKnobs = 8;   // count-ok: the panel's eight knobs
@@ -37,8 +38,8 @@ class FxMode final : public ModeController {
     int face() const { return face_; }
     void setFace(int f);
     int row() const { return row_; }
-    int laneDuck() const;
-    bool anyDuck() const;   // LaneDuck's value now, 0..1000: the step's lock, else the lane's own
+    int laneColour(int param) const;   // LaneColour's value now: the step's lock, else the lane's own
+    bool anyDuck() const;
     static const char* rowName(int row);
     // The knobs of a SLOTS row, packed as above (-1: an empty knob, e.g. MODEL while the slot holds the chorus). Returns how many.
     static int rowKnobs(const Project& pj, int row, int out[kKnobs]);

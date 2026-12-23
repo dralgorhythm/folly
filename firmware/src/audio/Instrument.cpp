@@ -537,6 +537,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         if (sm) {
             const int k = ((pitch % sm->count) + sm->count) % sm->count;
             if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, false, bpm(), r.lane)) return;
+            tp_->hitSlice[r.lane] = (uint8_t)k;
         } else {
             loopHit(r.lane, smp, hit);
         }
@@ -930,7 +931,7 @@ void Instrument::clearFx() {
 }
 
 void Instrument::stampBlock() {
-    const uint32_t c = cyclesFn_ ? cyclesFn_() : 0;
+    const uint32_t c = blockStartFn_ ? blockStartFn_() : cyclesFn_ ? cyclesFn_() : 0;
     bc_.seq = bc_.seq + 1;   // odd: a reader that sees it, or sees it change, reads again
     bc_.period = bc_.n ? c - bc_.cycle : 0;
     bc_.cycle = c;
@@ -1113,6 +1114,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, bpm(), ns.lane);
+            tp_->hitSlice[ns.lane] = (uint8_t)(ns.slice | (hit.reverse ? 0x80 : 0));
         } else if (played) {
             loopHit(ns.lane, ln, hit);
         }

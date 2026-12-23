@@ -100,9 +100,9 @@ static const char* sceneName(board::SessionScene s) {   // (the names stay: the 
 }
 static int splitLine(char* t, size_t cap, const char* what) {   // the display since the last resetSplit
     const board::Lcd::Split& sp = lcd.split;
-    return snprintf(t, cap, "%s frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu", what, (unsigned long)sp.frames, (unsigned long)sp.tiles,
+    return snprintf(t, cap, "%s frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu whole_us_max=%lu", what, (unsigned long)sp.frames, (unsigned long)sp.tiles,
                     (unsigned long)cyclesToUs(sp.raster, sp.frames), (unsigned long)cyclesToUs(sp.hash, sp.frames), (unsigned long)cyclesToUs(sp.send, sp.frames),
-                    (unsigned long)cyclesToUs(sp.maxFrame, 1), (unsigned long)cyclesToUs(sp.maxPass, 1));
+                    (unsigned long)cyclesToUs(sp.maxFrame, 1), (unsigned long)cyclesToUs(sp.maxPass, 1), (unsigned long)cyclesToUs(sp.maxWhole, 1));
 }
 // before the Ui and the audio: save the scene (LoadSave), or, after a power-on, load the slot over it (LoadPowerOn)
 static void sessionCard() {
@@ -153,6 +153,10 @@ static void partOpens(uint32_t now) {
     if (a.max > gS->partMax) gS->partMax = a.max;
     audioEngine.stats.max = 0;
     audioEngine.late.gapMax = 0;
+#if DBOY_AUDIO_AHEAD
+    audioEngine.behindMax = 0;
+    audioEngine.busy.max = 0;
+#endif
     instrument.resetLevelTrace();
     gS->partVoices = 0;
     gS->partBlocks = a.count;
@@ -170,10 +174,15 @@ static void partLine(uint32_t now) {
     char what[40], t[480];
     snprintf(what, sizeof(what), "part %s:", gS->parts.name());
     int n = splitLine(t, sizeof(t), what);
-    n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d\r\n",
+    n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d",
                   (unsigned long)(now - gS->viewFrom), project->name, (unsigned long)(most / 10u), (unsigned long)(most % 10u), (unsigned long)(avg / 10u), (unsigned long)(avg % 10u),
                   (unsigned long)(a.overruns - gS->viewOverruns), (unsigned long)(audioEngine.late.count - gS->viewLate),
                   (unsigned long)(audioEngine.late.gapMax / (SystemCoreClock / 1000000u)), gS->partVoices, instrument.levelTrace().deepest);
+#if DBOY_AUDIO_AHEAD   // how long after its turn a block was done: over 726 us it borrowed, over 1,451 it was late. And how long renders ran without a pause
+    if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, " behind_us_max=%lu busy_us_max=%lu", (unsigned long)(audioEngine.behindMax / (SystemCoreClock / 1000000u)),
+                                          (unsigned long)(audioEngine.busy.max / (SystemCoreClock / 1000000u)));
+#endif
+    if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, "\r\n");
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
 }
 
@@ -324,7 +333,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u packed=%d\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz,
                      sceneName(gRun->scene), (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
-                     (unsigned)gRun->passUs, (unsigned)gRun->fx, kPackedCode ? 1 : 0);
+                     (unsigned)gRun->passUs, (unsigned)gRun->fx, kPackedCode);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
     // what each part cost while it played, in the cost model's unit (a plain voice: cost::kPlainCycles a sample)
     const uint32_t blocks = sec.blocks - sec0.blocks;

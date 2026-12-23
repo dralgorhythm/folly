@@ -19,6 +19,8 @@ OTHERS = 512      # the lower interrupts caught halfway (SysTick, a key, the car
 FP_FRAME = 108    # what the core itself saves on the way into an interrupt, floating point included
 
 MAIN, AUDIO = r"^main$", r"^HAL_I2SEx_TxRx(Half)?CpltCallback$"
+AHEAD = r"^SWPMI1_IRQHandler$"   # DBOY_AUDIO_AHEAD: the render's own interrupt, and the DMA's on top of it
+RENDERS = r"^AudioEngine::"
 ENGINE = r"^engines::.*::"
 ACTS = r"(?!.*\) const)"   # not a const function: those are what drawing calls, and ask only for a number
 CALLS = [   # (who calls through a pointer, whom it can reach); demangled names, without return types
@@ -31,7 +33,7 @@ CALLS = [   # (who calls through a pointer, whom it can reach); demangled names,
     (r"^app::Panel::(?!say\()" + ACTS, r"^app::Ui::(settle|ensurePage|selectLane|refreshSlices)\("),
     (r"^app::(Ui|Panel|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),   # app/Services.h
     (r"^app::ExportSession::", r"^board::BoardServices::export"),
-    (r"^AudioEngine::", r"^audio::Instrument::(render|beginBlock)\("),
+    (RENDERS, r"^audio::Instrument::(render|beginBlock)\("),
     (r"^audio::Sampler::render(Voice)?\(", r"^void audio::Sampler::renderAs<|^audio::Sampler::renderAs<"),   # its loop per kind of hit
     (r"^app::Sequencer::", r"^audio::Instrument::(noteOn|noteOff|reserveAhead|releaseAhead|fx\w+|sliceCut|keepSounding)\("),   # app/Sequencer.h NoteSink
     (r"^app::WorldSlots::", r"^app::Sequencer::worldTap\("),   # its Tap
@@ -76,6 +78,8 @@ class Image:
         """The calls through pointers, from CALLS. Every pattern must still find both its ends."""
         lost = []
         for who, whom in CALLS:
+            if who == RENDERS and self.ahead():
+                who += "(?!onBlock)"   # there the DMA's interrupt only hands a block over
             src = [f for f in self.pointer if re.search(who, self.name[f])]
             dst = [f for f in self.name if re.search(whom, self.name[f])]
             if not src or not dst:
@@ -83,6 +87,10 @@ class Image:
             for f in src:
                 self.calls[f].update(dst)
         return lost
+
+    def ahead(self):
+        """Whether the sound is rendered one block ahead (DBOY_AUDIO_AHEAD)."""
+        return any(re.search(AHEAD, n) and self.calls[f] for f, n in self.name.items())
 
     def deepest(self, f):
         """The deepest chain from f. Where functions can call each other round (a page's key opens a page that takes a key), which of them are still
@@ -181,6 +189,9 @@ def main():
         sys.exit("FAIL no longer in the image, so a call goes unseen; correct CALLS in tools/stack_check.py: " + "  ".join(lost))
     loop, loop_chain = image.root(MAIN)
     audio, audio_chain = image.root(AUDIO)
+    if image.ahead():
+        render, chain = image.root(AHEAD)
+        audio, audio_chain = audio + render + 2 * FP_FRAME, chain + audio_chain   # (and one between them: MIDI, a key, the knobs)
     used = loop + audio + 2 * FP_FRAME + OTHERS
     bad = size - used < SPARE
     print(f"{'FAIL ' if bad else ''}stack: {used} of {size} B at the deepest (main loop {loop}, audio interrupt {audio}, other interrupts {OTHERS + 2 * FP_FRAME}), {size - used} free, {SPARE} wanted")
