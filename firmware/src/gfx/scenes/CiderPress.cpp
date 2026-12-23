@@ -47,7 +47,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     const float full = 1.0f - unit(1.0f - to.takenDb * (1.0f / 20.0f)) * (0.72f + 0.28f * unit(1.0f - to.takenDb * (1.0f / 20.0f)));   // 6 dB a third, 20 the brim
     go(g.jar, full, part(full > g.jar ? 0.35f : 0.70f));
 
-    const float base = (float)kFloor - 2.0f * fminf(fmaxf(g.a.makeupDb, 0.0f), 12.0f), aDb = (base - 65.0f) * (1.0f / 44.0f);   // (the higher it stands, the less room a dB has)
+    const float base = (float)kFloor - fminf(fmaxf(g.a.makeupDb, 0.0f), 24.0f), aDb = (base - 65.0f) * (1.0f / 44.0f);   // (the higher it stands, the less room a dB has)
     const auto rowOf = [&](float db) { return base - 4.0f - (fmaxf(db, -44.0f) + 44.0f) * aDb; };
     // the plate: at THRESH, and pushed up for as long as it has not bitten
     const float over = fmaxf(g.level - g.a.threshDb, 0.0f), push = fmaxf(over - g.taken * 1.1f, 0.0f) * (over > 0.0f ? 1.0f : 0.0f);
@@ -96,7 +96,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     const float cutAt = log2f(fmaxf(to.lowCutHz, 20.0f) * 0.05f);   // octaves over 20 Hz
     go(g.a.lowCutHz, cutAt, way);
     for (int i = 0; i < 5 && cast; ++i) {   // count-ok: Glide::side
-        const float leaves = 3.5f - 0.6f * (float)i, up = unit(g.a.lowCutHz / leaves);
+        const float leaves = 3.9f - 0.65f * (float)i, up = unit(g.a.lowCutHz / leaves);
         go(g.side[i], cutAt >= leaves ? 1.0f : 0.0f, part(0.72f));
         const float q = soft(g.side[i]), x = between((float)kLeft + 4.0f + (float)i * 18.0f, 219.0f + (float)i * 16.0f, q);
         const float y = between(base - 18.0f - 24.0f * up, 129.0f - (float)(i & 1) * 4.0f, q) - 40.0f * sinf(kPi * q);
