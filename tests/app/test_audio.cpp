@@ -2091,6 +2091,48 @@ static void testVoiceAdmission(SampleLib* lib) {
     }
 }
 
+// A lane's effects are heard as the song has them: from the first note, and after a change while it plays.
+static void testLaneSlots(SampleLib* lib) {
+    constexpr int kBeat = 44100 / 32 / 2;   // blocks, at 120 BPM
+    const fx::lane::Record crush{core::unit::LaneCrush, {1000, 0, 900, 900}};
+    const auto begin = [](InstRig& r) {
+        r.pj->sounds[0].mute = 0;
+        r.tp.playing = 1; r.tp.playGen = 1;
+    };
+    const auto apart = [&](const InstRig& x, const InstRig& y, int beat, int beats) {   // how far x is from y there, of y
+        double d = 0, e = 0;
+        for (size_t i = (size_t)beat * kBeat * 32, n = i + (size_t)beats * kBeat * 32; i < n; ++i) { d += (x.L[i] - y.L[i]) * (x.L[i] - y.L[i]); e += y.L[i] * y.L[i]; }
+        return e > 0 ? sqrt(d / e) : -1.0;
+    };
+    InstRig dry(lib), held(lib), turned(lib);
+    held.pj->sounds[0].slots.rec[1] = crush;
+    held.inst->init(44100.0, *held.pj, held.tp, *lib);
+    for (InstRig* r : {&dry, &held, &turned}) { begin(*r); r->run(4 * kBeat); }
+    turned.pj->sounds[0].slots.rec[1] = crush;
+    held.pj->sounds[0].slots = {};
+    for (InstRig* r : {&dry, &held, &turned}) r->run(8 * kBeat);
+    ok(apart(held, dry, 0, 4) > 0.02, "a song's effects are on from its first note: " + std::to_string(apart(held, dry, 0, 4)));
+    ok(apart(turned, dry, 0, 4) == 0.0, "a lane without any plays as it always did");
+    ok(apart(turned, dry, 8, 4) > 0.02, "one put in while it plays is heard: " + std::to_string(apart(turned, dry, 8, 4)));
+    ok(apart(held, dry, 8, 4) < 1e-4, "and gone when it is taken out: " + std::to_string(apart(held, dry, 8, 4)));
+}
+
+// A song loaded over one full of effects (BoardServices afterLoad): the lines are emptied for its effects, not for the last song's, which would take them back.
+static void testSlotsOfALoadedSong(SampleLib* lib) {
+    InstRig r(lib);
+    for (int l = 0; l < cap::kLaneFxRunning / cap::kLaneFx; ++l) for (fx::lane::Record& e : r.pj->sounds[l].slots.rec) e = {core::unit::LaneDelay, {800}};
+    const auto laid = [&] {
+        bool same = true;
+        for (int l = 0; l < cap::kLanes; ++l) same = same && !memcmp(&r.inst->effects().lanes().settings(l), &r.pj->sounds[l].slots, sizeof(fx::lane::Settings));
+        return same;
+    };
+    r.run(cap::kLanes);
+    ok(laid(), "every lane's effects are looked at within a block a lane");
+    for (Sound& so : r.pj->sounds) { so.slots = {}; so.slots.rec[0] = {core::unit::LaneRoom, {500}}; }
+    r.inst->clearFx();
+    ok(laid(), "a loaded song's effects are in before the lines are emptied");
+}
+
 static void testFxInstrument(SampleLib* lib) {
     {   // under load the governor walks the ladder, and the effects go first: reverb off, then the rest
         InstRig r(lib);
@@ -2112,14 +2154,11 @@ static void testFxInstrument(SampleLib* lib) {
     }
     {   // the effects in a lane's slots go under load and come back when there is room
         InstRig r(lib);
-        std::vector<uint32_t> lines(cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t)));
-        r.inst->setLaneLines(lines.data(), cap::kLaneFx);
-        r.inst->init(44100.0, *r.pj, r.tp, *lib);
         static float load;
         load = 0.3f;
         r.inst->setLoadSource([]() { return load; });
         r.inst->setAutoDegrade(true);
-        fx::lane::Settings s;
+        fx::lane::Settings s = {};
         const core::UnitId put[] = {core::unit::LaneCrush, core::unit::LaneRoom, core::unit::LaneDelay};
         for (int i = 0; i < cap::kLaneFx; ++i) {
             s.rec[i].effect = put[i];
@@ -2130,7 +2169,7 @@ static void testFxInstrument(SampleLib* lib) {
         const float* const units = cost.full;
         ok(units[1] > units[2] && units[2] > units[0] && units[0] > 0.0f, "ROOM costs the most, then DELAY, then CRUSH");
         r.pj->sounds[0].mute = 0;
-        r.inst->setLaneFx(0, s);
+        r.pj->sounds[0].slots = s;
         r.tp.playing = 1; r.tp.playGen = 1;
         const fx::lane::LaneRack& rack = r.inst->effects().lanes();
         const auto most = [&](int blocks) { float c = 0.0f; while (blocks-- > 0) { r.run(1); c = std::max(c, rack.cost(0)); } return c; };   // (an effect sleeps between hits)
@@ -3942,6 +3981,8 @@ int main() {
     testReviewFindings(&lib);
     testMidi(&lib);
     testFxSection();
+    testLaneSlots(&lib);
+    testSlotsOfALoadedSong(&lib);
     testFxInstrument(&lib);
     testVoiceAdmission(&lib);
     testSevenParts(&lib);
