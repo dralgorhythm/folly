@@ -95,7 +95,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const bool round = would && dealt < 0;
     const app::SongDraft* made = f.tp.playing && !would ? ui.draft() : nullptr;   // a song being made by playing it: its slots are not in the project yet
     const app::RowSlot* row = made ? made->slots : pj.row;
-    const int n = made ? f.tp.playRow + 1 : pj.rowLen, cur = made ? n - 1 : round ? 0 : ui.rowCursor();
+    const int n = made ? f.tp.playRow + 1 : pj.rowLen, cur = made ? n - 1 : round ? 0 : ui.rowWouldSlot();
     const auto slotSteps = [&](int s) { return (uint32_t)pj.grounds[row[s].ground].bars * cap::kStepsPerBar * row[s].times; };
     const bool live = f.tp.playing && f.tp.songPlaying && !round;
     constexpr uint8_t kFaint = 130;   // count-ok: an alpha

@@ -598,6 +598,13 @@ inline const ScreenStateList& screenStates() {
             r.ui->turn(3, 2);
             r.ui->tick();
         }},
+        {"deck-part-would", [](Rig& r) {   // STARTER on its first entries: the chorus of the picked slot's Ground, faint, in a slot of its own
+            app::makeFactoryProject(2, *r.pj);   // count-ok: the first Starter
+            for (int i = 0; i < 2; ++i) app::rowSlotInsert(*r.pj, i, 0);
+            r.key(Key::Glob); r.key(Key::Right);
+            for (int i = 0; i < app::kNextParts; ++i) r.ui->turn(3, -1);
+            r.ui->tick();
+        }},
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;

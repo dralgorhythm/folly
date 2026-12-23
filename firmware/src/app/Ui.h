@@ -189,6 +189,7 @@ class Ui : public Panel, public ViewSource {
     float recLevel() const { return recSess_.level(); }   // the meter, 0..1
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
+    int rowWouldSlot() const { return rowMode_.wouldSlot(); }
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
     const Project* rowWouldBe(int* ground) const { return rowMode_.wouldBe(ground); }   // what STARTER or ROUND would deal, null none
     int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND

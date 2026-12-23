@@ -46,6 +46,7 @@
     X(PickAChange, "PICK A CHANGE FIRST")                   \
     X(NameRemoved, "@ REMOVED")                             \
     X(GroundFrom, "GROUND # IS @")                              \
+    X(PartOf, "G# IS G#'S @")                                \
     X(RoundDealt, "ROUND # DEALT")                          \
     X(RoundNext, "ROUND # AT BAR")                           \
     X(SongNext, "@ AT BAR")                                 \

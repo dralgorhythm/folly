@@ -88,7 +88,7 @@
   {"key": 7, "how": "SHIFT +", "where": "DECK TABLE", "does": "the picked hand slot's card lands or lifts now", "built": true},
   {"key": 7, "how": "TEMP held +", "where": "DECK TABLE", "does": "mints a card of your own: what TEMP holds, kept to play again from the hand", "built": true},
   {"key": 7, "how": "press", "where": "DECK SONG", "does": "a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1)", "built": true},
-  {"key": 7, "how": "SHIFT +", "where": "DECK SONG", "does": "deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing)", "built": true},
+  {"key": 7, "how": "SHIFT +", "where": "DECK SONG", "does": "deal what the STARTER knob shows: a Starter onto the picked slot's Ground (not the Ground that is playing), or a CHORUS, BREAKDOWN, DROP or BRIDGE of that Ground into the next empty one, in a slot after it", "built": true},
   {"key": 7, "how": "press", "where": "FX", "does": "choose: the top knobs pick the effect, its model, a preset and its place; again: done", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "MIX", "does": "open the page of the gold knob turned last", "built": true},
   {"key": 7, "how": "press", "where": "MIX'S PAGES", "does": "up a level: the effect's model, its presets and how loud it comes back, on the top knobs; again: down", "built": true},

@@ -13,6 +13,7 @@ namespace app {
 namespace {
 
 constexpr int kBar = cap::kStepsPerBar, kBeat = cap::kStepsPerBeat, kHalf = kBar / 2;
+constexpr int kLowest = 48;   // count-ok: C3, a MIDI note: under it a line is a bass
 constexpr int kPartBars = cap::kMaxSteps / kBar;   // a part's own lines are this long, a lane's worth
 
 // What a lane does in a part.
@@ -36,7 +37,7 @@ enum class Do : uint8_t {
 };
 struct Moves { Do by[kNextParts]; };   // in NextPart's order: chorus, breakdown, drop, bridge
 constexpr Moves kMoves[] = {   // in Role's order
-    {{Do::Keep, Do::Out, Do::Keep, Do::Keep}},     // none
+    {{Do::Keep, Do::Out, Do::Keep, Do::Keep}},     // none (role() never says it)
     {{Do::Keep, Do::Out, Do::Four, Do::Half}},     // kick
     {{Do::Roll, Do::Tail, Do::Roll, Do::Half}},    // snare
     {{Do::More, Do::Out, Do::More, Do::Beats}},    // hat
@@ -95,10 +96,14 @@ class Maker {
     uint32_t next() { s_ ^= s_ << 13; s_ ^= s_ >> 17; s_ ^= s_ << 5; return s_; }
     int below(int n) { return (int)((next() >> 8) % (uint32_t)n); }
 
-    Role role(int l) const { return (Role)roleDesc(pj_.sounds[l].role).id; }
+    Role role(int l) const {
+        const Role r = (Role)roleDesc(pj_.sounds[l].role).id;
+        if (r != Role::None) return r;   // (a sound with no role: a sample is a drum, a synth a bass or a lead by where it sits)
+        return pj_.sounds[l].engine == core::unit::Sampler ? Role::Perc : laneTonic(a_.lanes[l].root, pj_.key) < kLowest ? Role::Bass : Role::Lead;
+    }
     Follow follow(int l) const { return Harmony::followOf(a_.lanes[l], pj_.sounds[l].role); }
     bool pitched(int l) const {
-        const RoleGroup g = roleDesc(pj_.sounds[l].role).group;
+        const RoleGroup g = roleDesc((uint8_t)role(l)).group;
         return g == RoleGroup::Harmony || g == RoleGroup::Air;
     }
     bool written(int l) const { const uint8_t s = a_.lanes[l].source; return s == SRC_STEPS || s == SRC_EUCLID || s == SRC_PHRASE; }
