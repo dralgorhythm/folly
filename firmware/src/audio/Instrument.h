@@ -382,6 +382,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     static constexpr int kFxFrames = 32;
     fx::FxSection fx_;
     int duckSource_ = 0;            // DUCK's source sound: the project's SOURCE, as of the last syncParts()
+    uint32_t duckSound_ = 0;        // the sound its last start had (duckStart)
+    void duckStart(int offset);
     float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];
     uint32_t leaving_ = 0;               // the lanes whose engine goes at the next block's binding, and the last sample each put out
     float last_[app::kSounds][2] = {};

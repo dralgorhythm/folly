@@ -277,6 +277,40 @@ void testMeterPumps() {
     printf("  FAIL MIX's meter does not show DUCK's pump\n");
 }
 
+// PUMP listening to the kick (FOLLOW): a softer hit dips less, but a softer sound is another kick, and its first hit is the whole dip (#1257).
+void testPumpNewKick() {
+    static Project pj;
+    static SampleLib lib;
+    constexpr int kBeat = (int)kRate / 2 / kBlock, kBefore = 6, kAfter = 3;   // beats
+    float dip[2] = {};
+    for (const bool other : {false, true}) {
+        scene(pj);
+        pj.fx.comp[kFxDuckSource] = kTone;
+        pj.fx.comp[kFxFollow] = (int16_t)fxMax(fxDef(FX_COMP, kFxFollow));
+        for (int l = 0; l < kLanes; ++l) if (l != kTone) pj.sounds[l].colour[col::DUCK] = 1000;
+        const auto inst = std::make_unique<audio::Instrument>();
+        Transport tp;
+        inst->init(kRate, pj, tp, lib);
+        tp.playing = 1;
+        tp.playGen = 1;
+        float l[kBlock], r[kBlock];
+        for (int b = 0; b < (kBefore + kAfter) * kBeat; ++b) {
+            if (b == kBefore * kBeat - kBeat / 2) {   // between two hits: from here on they are soft, and in one run another sound plays them
+                for (int i = 0; i < 16; ++i) stepAt(pj.grounds[0], kTone, i).vel = 40;
+                if (other) ++pj.sounds[kTone].preset;
+            }
+            inst->beginBlock();
+            inst->render(l, r, kBlock);
+            if (b >= (kBefore + 1) * kBeat) dip[other] = std::max(dip[other], inst->effects().duckLevel());
+        }
+    }
+    printf("pump: soft hits of the same kick dip %.2f, of another %.2f\n", dip[0], dip[1]);
+    ++checks;
+    if (dip[0] < 0.75f && dip[1] > 0.9f) return;
+    ++failures;
+    printf("  FAIL a softer kick is still measured by the last one\n");
+}
+
 // A TEMP release and the notes already sounding (design L12): they keep what they had through their tails, and the next hit plays home. Three runs of
 // one song, a long note then another: TEMP held throughout, let go in the middle of the first note, and never pressed.
 void testTempTail() {
@@ -348,6 +382,7 @@ int audibleFailures() {
     testFx();
     testKickLocksItsPump();
     testMeterPumps();
+    testPumpNewKick();
     printf("audible: %d of %d settings change the sound\n", checks - failures, checks);
     return failures;
 }
