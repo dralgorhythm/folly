@@ -40,7 +40,7 @@ struct Point { uint8_t value; int16_t by; };
 
 struct Preset { const char* name; int16_t v[cap::kFxValues]; };
 
-// What a value stands for in the world, for a knob whose 0..1000 is a place on a travel: the number the sound is made with. None: it reads as its ParamDef says.
+// What a value stands for in the world, for a knob whose 0..1000 is a place on a travel: the number the sound is made with. None: it reads as its ParamDef says (and `x` may still say what a list's word comes to).
 enum class In : uint8_t { None, Hz, Ms, Sec };
 struct Real { float x; In in; };
 

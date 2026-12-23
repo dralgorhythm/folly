@@ -68,7 +68,7 @@ void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.done 
 
 DBOY_COLD Real real(const int16_t* v, int k) {
     if (k == TONE) return {expo(v[TONE], 300.0f, 20000.0f), In::Hz};
-    return {};
+    return {k == SIZE ? kSizeBeats[v[k]] : k == EVERY ? kEveryBeats[v[k]] : k == LENGTH ? kLengthBeats[v[k]] : 0.0f, In::None};   // (in beats, for the page: a knob shows its list's word)
 }
 
 DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {

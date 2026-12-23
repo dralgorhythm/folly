@@ -54,26 +54,18 @@ void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
 }
 
 constexpr int kSinceLast = 740;   // samples of a lane's ring in a picture's time
-// What a list's word says in beats: "1/8T", "1/2 BEAT", "4 BARS"
-float beatsOf(const char* t) {
-    const auto number = [&] { int n = 0; while (*t >= '0' && *t <= '9') n = 10 * n + *t++ - '0'; return (float)n; };
-    const float n = number(), of = *t == '/' ? (++t, number()) : 1.0f;
-    const bool third = *t == 'T';
-    while (*t == ' ') ++t;
-    return n / of * (t[0] == 'B' && t[1] == 'E' ? 1.0f : 4.0f) * (third ? 2.0f / 3.0f : 1.0f);   // (without a word it is a part of a bar)
-}
 void stutterRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kSize = 2, kEvery = 3, kLength = 4, kSpeed = 5, kFade = 6, kTone = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
-    const core::ParamDef* const defs = ui.slotPages().onShow()->params;
-    const auto beats = [&](int k) { return beatsOf(defs[k].list[v[k]]); };
+    const fx::lane::EffectDesc& d = *ui.slotPages().onShow();
+    const auto real = [&](int k) { return d.real(v, k).x; };
     scenes::Stutter t;
     t.wet = (float)v[fx::lane::WET] * 0.001f;
-    t.size = beats(kSize);
-    t.every = beats(kEvery);
-    t.length = fminf(beats(kLength), t.every);
+    t.size = real(kSize);
+    t.every = real(kEvery);
+    t.length = fminf(real(kLength), t.every);
     t.speed = v[kSpeed];
     t.fade = (float)v[kFade] * 0.001f;
-    t.corner = fx::lane::expo(v[kTone], 300.0f, 20000.0f);
+    t.corner = real(kTone);
     t.playing = f.tp.playing && f.tp.gstep >= 0;
     if (t.playing) t.beat = ((float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) + (float)f.tp.stepPart * (1.0f / 256.0f)) / (float)cap::kStepsPerBeat;   // count-ok: fx::lane::kPlaceBeats
     t.bpm = fmaxf((float)f.tp.bpm, 20.0f);
