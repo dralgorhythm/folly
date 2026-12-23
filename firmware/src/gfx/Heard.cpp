@@ -58,7 +58,7 @@ Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was,
             l.now[i] = (uint16_t)(at + (in - at) * (in > at ? up : down));
             const float rest = (float)l.rest[i];
             if (!loud_) { l.rest[i] = (uint16_t)fmaxf(rest - sinks, 0.0f); continue; }   // between the hits the rest stays
-            const float under = in - 256.0f * 18.0f, low = rest - 256.0f * 80.0f, to = under > low ? under : low > 0.0f ? low : 0.0f;
+            const float under = in - 256.0f * 18.0f, low = rest - 256.0f * 80.0f, to = fmaxf(under > low ? under : low, 0.0f);
             l.rest[i] = (uint16_t)(rest + (to - rest) * (to > rest ? restUp : restDown));
         }
     }

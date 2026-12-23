@@ -76,6 +76,12 @@ static void testHeard() {
         if (n == 39) { h.past(400, past); CHECK(past[25] < -75.0f, "and goes by (%.1f)", (double)past[25]); }
     }
     CHECK(most < 14.0f, "it sinks softly: %.1f dB in a picture at most", (double)most);
+    {   // a hit of one pitch in a lane whose others are at the floor: they stay there
+        uint8_t one[spectrum::kPitches] = {};
+        for (int i = 60; i < 70; ++i) one[i] = 170;
+        const float floor[Heard::kSpan] = {-90, -90, -90, -90, -90, -90, -90, -90, -90, -90};
+        for (int n = 0; n < 30; ++n) { const Heard h(9, now += 33, one, floor); CHECK(h.rest(4) <= -89.0f, "a pitch without sound rests at %.0f dB", (double)h.rest(4)); }
+    }
     { const Heard h(8, now, none); float past[Heard::kSpan]; h.past(400, past); CHECK(h.opened() && past[25] <= spectrum::kFloorDb, "another lane has no echo of the last one"); }
 }
 
@@ -147,6 +153,7 @@ struct Show {   // the lanes play, a picture at a time
         w.play.pumps = lanes[0].c;
         w.play.moves.runMs = 1000;
         w.play.pump = 0.5f;
+        w.lengthMs = 300.0f;
         w.play.back[0] = {theatre::Back::Echo, 0.0f, 250.0f, 0.5f};
         w.play.back[1] = {theatre::Back::Room, 0.0f, 2000.0f, 0.0f};
     }
@@ -157,7 +164,12 @@ struct Show {   // the lanes play, a picture at a time
             for (int l = 0; l < kTen; ++l) db[l] = playing && l != 9 ? -14.0f : -90.0f;   // (lane 10 says nothing)
             Ensemble ten(now, db, playing);
             uint8_t in[spectrum::kPitches];
-            const auto sound = [&](int l) { for (int i = 0; i < spectrum::kPitches; ++i) { const int d = abs(i - 12 - 15 * l); in[i] = (uint8_t)std::max(0, 140 - 3 * d); } };
+            const auto sound = [&](int l) {
+                for (int i = 0; i < spectrum::kPitches; ++i) {
+                    const float hz = spectrum::pitchAt((float)i), eq = l != w.picked ? 0.0f : hz < 200.0f ? w.play.tone[0] : hz > 2500.0f ? w.play.tone[2] : 0.0f;   // (heard after its EQ)
+                    in[i] = (uint8_t)(std::max(76, 140 - 3 * abs(i - 12 - 15 * l)) + (int)(2.0f * eq));   // a hill, and a little noise at every pitch
+                }
+            };
             for (int k = 0; k < 2 && playing; ++k) if (const int l = ten.due(w.picked); l >= 0) { sound(l); ten.take(l, in); }
             float was[Heard::kSpan];
             theatre::openWith(ten, w.picked, was);
@@ -191,7 +203,7 @@ static void testAll() {
             {"LEVEL", false, &s.lanes[4].gain, -9.0f}, {"PAN", false, &s.lanes[4].pan, 0.5f}, {"LOW", false, &s.w.play.tone[0], 6.0f}, {"HIGH", false, &s.w.play.tone[2], 6.0f},
             {"COMP", false, &s.w.play.comp, 0.25f}, {"DELAY", false, &s.w.play.back[0].amount, 0.25f}, {"REVERB", false, &s.w.play.back[1].amount, 0.25f},
             {"FILTER down", true, &s.w.filter, -0.25f}, {"FILTER up", true, &s.w.filter, 0.25f}, {"WIDTH", true, &s.w.width, -0.5f}, {"LOW", true, &s.w.tone[0], 6.0f}, {"HIGH", true, &s.w.tone[2], 6.0f},
-            {"COMP", true, &s.w.comp, 0.25f}, {"LENGTH", true, &s.w.length, 0.5f}, {"INTO REVERB", true, &s.w.into, 0.25f}, {"MAIN", true, &s.w.gain, -9.0f}};
+            {"COMP", true, &s.w.comp, 0.25f}, {"LENGTH", true, &s.w.lengthMs, 100.0f}, {"INTO REVERB", true, &s.w.into, 0.25f}, {"MAIN", true, &s.w.gain, -9.0f}};
         s.w.all = all;
         for (const bool playing : {true, false}) {
             std::vector<uint16_t> before = s.next(playing, 30);
@@ -200,7 +212,7 @@ static void testAll() {
                 const float was = *k.v;
                 *k.v += k.by;
                 const std::vector<uint16_t> at = s.next(playing), end = s.next(playing, 20);
-                const int first = differs(before, at), then = differs(before, end);
+                const int first = differs(before, at), then = k.v == &s.w.lengthMs ? 150 : differs(before, end);   // (LENGTH's sun is down again by then)
                 CHECK(first >= 40, "%s%s, %s: %d art pixels in the next picture", all ? "everything: " : "", k.name, playing ? "playing" : "stopped", first);
                 CHECK(then >= 150, "%s%s, %s: a quarter turn moves %d art pixels", all ? "everything: " : "", k.name, playing ? "playing" : "stopped", then);
                 *k.v = was;

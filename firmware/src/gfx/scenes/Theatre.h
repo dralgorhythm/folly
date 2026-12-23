@@ -54,12 +54,13 @@ class Stage {
 // The feet stay, a point moves, and what leans over is solid under it.
 struct Stand { float wide = 1.0f, lean = 0.0f; int aside = 0; };
 void cut(const float* a, int n, const Stand& s, uint8_t* h);   // `n` heights, low pitches first, to kAcross columns
-float under(float tall);                                       // a height that would go over kTallest is pressed softly under it, and nothing is cut flat
+void under(float* a, int n);                                   // a range that would go over kTallest is made lower as a whole: its peaks stay peaks
 int columnOf(float hz, float wide = 1.0f);                     // where a pitch stands
 
-// Behind the ridges (so before them): the sun, `up` 0..1 on its way, `warm` 0..1 in `c`, `wide` 0..1 how much larger it is.
-void sun(Canvas& cv, float up, float warm, uint32_t c, float wide = 0.0f);
-// Over them: COMP's bar, its lower side at row `y`; it lights where `h` pushes against it. `h` may be null.
+// Behind the ridges (so before them): the sun, `up` 0..1 on its way, `warm` 0..1 in `c`.
+void sun(Canvas& cv, float up, float warm, uint32_t c);
+// Over them: COMP's bar, its lower side at row `y`; it lights where `h` pushes against it. `h` may be null. Over the hem it hangs behind the curtain.
+int barAt(float comp, float top);                              // the row it hangs at: let go, it goes up behind the curtain. `top`: the height it holds at 1
 void bar(Canvas& cv, int y, uint32_t c, const uint8_t* h);
 void sparks(Canvas& cv, const uint8_t* h, float heat, uint32_t runMs);   // DRIVE
 void sign(Canvas& cv, const char* whose, const char* what, uint32_t c);  // the board that hangs over the stage

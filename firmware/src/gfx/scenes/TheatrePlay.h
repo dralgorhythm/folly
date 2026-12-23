@@ -60,7 +60,7 @@ struct Whole {
     int turned = -1;                 // the part being turned, as in Play
     float width = 1.0f;              // 0..2
     float comp = 0.0f;               // 0..1
-    float length = 0.0f;             // of PUMP, 0..1: how large the sun is
+    float lengthMs = 0.0f;           // of PUMP. A turn of it sends the sun up once, and it sinks as slowly as that
     float into = 0.0f;               // DELAY INTO REVERB, 0..1
     float gain = 0.0f;               // dB, MAIN
 };
