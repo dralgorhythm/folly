@@ -52,6 +52,7 @@
     X(RoundDealt, "ROUND # DEALT")                          \
     X(RoundNext, "ROUND # AT BAR")                           \
     X(SongNext, "@ AT BAR")                                 \
+    X(SongAtEnd, "@ AT SONG END")                           \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "ENERGY DRAINS TO BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
@@ -214,6 +215,7 @@
     X(SongHasKit, "STOP TO CHANGE SOUNDS")     \
     X(ToLane, "@ > LANE #")                                 \
     X(NameNotKept, "@ NOT KEPT")                            \
+    X(NameFound, "@ FOUND")                                 \
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
     X(LaneNowSynth, "LANE # NOW SYNTH")                     \

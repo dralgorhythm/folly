@@ -9,7 +9,7 @@
 #include "fx/FxUtil.h"
 
 // The reverb: upstream's 8-line Hall network (ReverbCore, Hadamard mixing, four diffusers, per-line damping and a slow modulation), run
-// directly so the knobs can reach what its Hall type does not (DECAY up to 12 s, PRE-DLY 0..200 ms). Mono in (the two channels summed),
+// directly so the knobs can reach what its Hall type does not (DECAY up to 30 s, PRE-DLY 0..200 ms). Mono in (the two channels summed),
 // stereo out. WIDTH is mid/side on the output, LOW CUT the network's input high-pass. A shared send effect: 100% wet out.
 // A SIZE change keeps the tail, in every model: the engines move their lines while they sound, each read faded from its old length to its new.
 // FREEZE is DECAY at its top stop, in every model (design 12.1a: not a model, not a toggle): the input fades out and the running model's
@@ -26,7 +26,7 @@ class FxReverb {
     void reset();
     void wake();   // idle for a while: any pending size change lands now, not as a glide
     enum Model { HALL = 0, PLATE = 1, ROOM = 2, SPRING = 3, CLOUD = 4 };   // = the rows of kReverbModels
-    static constexpr float kFreezeSec = 11.9f;   // DECAY at or above this holds (its range tops out at 12 s: app/FxParams.cpp)
+    static constexpr float kFreezeSec = 31.0f;   // DECAY at or above this holds (the longest tail that ends is 30 s: app/FxParams.cpp)
     bool frozen() const { return decay_ >= kFreezeSec; }
     enum class Engine { Core, Plate, Spring };   // what runs each model: kEngines in FxReverb.cpp, one row per kReverbModels row
     // control rate. A model change is setup, not performance (design T28): the return fades out, the new model's memory is silenced a slice

@@ -1,0 +1,98 @@
+// FINDS (INFO's third page): things in a scene that turn up as a player tries what the instrument can do. A row of kFindRows is one thing.
+// This file notices: from the main loop, a pass at a time, what is heard while it plays. The audio interrupt does nothing for it.
+//
+//  - A thing is found by something HEARD that the player set going: a lane that already did it when the song came in does not count (`given_`).
+//  - It is told after STOP, never over the music.
+//  - It belongs to the instrument and not to a song: no load, UNDO or update takes it back. It is kept in CATHODE/FINDS.TXT.
+#pragma once
+
+#ifndef DBOY_FINDS
+#define DBOY_FINDS 0   // staged (docs/BOARD_TESTING.md)
+#endif
+
+#if DBOY_FINDS
+#include <stdint.h>
+
+#include "app/Fmt.h"
+#include "app/Model.h"
+#include "app/SampleLib.h"
+#include "core/Capacity.h"
+
+namespace app {
+
+struct Transport;
+
+enum class FindPlace : uint8_t { Beach, Count };   // the order PLACE turns through
+
+using LaneBits = uint16_t;
+static_assert(cap::kLanes <= 16, "LaneBits has a bit per lane");
+
+struct FindsIn {   // what a rule may look at
+    const Project& pj;
+    const SampleLib& lib;
+    int ground;
+    LaneBits sparse;                    // lanes that played a little in the bar before, and not much
+    uint32_t thrown[cap::kSendSlots];   // Ui::thrown
+    bool bent;                          // TEMP is held, with at least two values away from home
+};
+
+struct FindRow {
+    enum When : uint8_t { Kept, Hand };   // Kept: the song says so, and may have when it came in. Hand: what the hands hold now
+    enum End : uint8_t { AsItLasts, AsItIsLetGo };
+    uint8_t id;           // on the card: append-only, never used again for another thing
+    FindPlace place;
+    When when;
+    End end;
+    uint8_t steps;        // how long it has to last
+    const char* name;     // capitals, as the panel says it
+    const char* hint;     // at most kHintMax characters
+    const char* page;     // where it is done
+    LaneBits (*lanes)(const FindsIn&);   // the lanes that do it now
+};
+constexpr int kHintMax = 38;
+constexpr int kFinds = 8;   // count-ok: the rows of kFindRows
+extern const FindRow kFindRows[kFinds];
+
+class Finds {
+   public:
+    static constexpr int kKept = 48;    // the most the file holds: every thing there is, and room for a later build's
+    static constexpr int kLine = 20;    // "255 " + a song's name + its end
+    static constexpr int kText = kKept * kLine;
+
+    // Another song is in memory: what it does by itself is not the player's
+    void songCame(const Project& pj, const SampleLib& lib);
+    // A pass of the main loop. `heard`: false while nothing the player does can be told from what plays (an export, the show)
+    void tick(const FindsIn& in, const Transport& tp, bool heard);
+
+    bool found(int row) const { return at(kFindRows[row].id) >= 0 && !untold(row); }   // as the page shows it
+    bool untold(int row) const { return untold_ >> row & 1; }
+    const char* song(int row) const { const int i = at(kFindRows[row].id); return i < 0 ? "" : kept_[i].song; }   // the song it was found in
+    int tell();   // the next row to say, or -1; from here on the page shows it
+
+    void print(Str<kText>& o) const;
+    void parse(const char* text);
+    bool due() const { return due_; }   // the file is behind
+    void wrote() { due_ = false; }
+
+   private:
+    struct Entry { uint8_t id; char song[sizeof(Project::name)]; };
+    struct Going { int32_t since; LaneBits lanes, struck; };   // the lanes that have done it since step `since`, and those of them that played
+    int at(uint8_t id) const;
+    bool keep(uint8_t id, const char* song);
+    void rests();
+
+    Entry kept_[kKept] = {};
+    int n_ = 0;
+    uint32_t untold_ = 0;
+    bool due_ = false;
+    LaneBits given_[cap::kGrounds][kFinds] = {};
+    Going going_[kFinds] = {};
+    uint32_t hitAt_[cap::kLanes] = {};
+    uint8_t hits_[2][cap::kLanes] = {};   // count-ok: this bar's and the last one's
+    int32_t bar_ = -1;
+    uint32_t playGen_ = 0;
+    static_assert(kFinds <= 32, "untold_ has a bit per row");
+};
+
+}  // namespace app
+#endif

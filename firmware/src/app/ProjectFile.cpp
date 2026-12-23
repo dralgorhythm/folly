@@ -311,9 +311,11 @@ const Ground& blank() {
 }
 bool gUsed[kMaxSamples];
 // What a file's sounds are, written after each: 0 (or nothing), then DRIVE and BITS as they are today (engines/ColourParams.h), then STRING and METAL level across the keys,
-// then a chord sound playing a chord step's root (app/ChordSound.h)
-enum : uint8_t { kSoundsDrive = 1, kSoundsKeys = 2, kSoundsRoot = 3, kSoundsNow = kSoundsRoot };
+// then a chord sound playing a chord step's root (app/ChordSound.h), then REVERB DECAY reaching 30 s
+enum : uint8_t { kSoundsDrive = 1, kSoundsKeys = 2, kSoundsRoot = 3, kSoundsTails = 4, kSoundsNow = kSoundsTails };
 bool gOldColour;   // the file being read is from before DRIVE and BITS changed: its BITS locks are converted (KIT is read first)
+bool gOldDecay;    // ... from before DECAY reached 30 s: every value that sets it is converted
+bool isDecay(int unit, int index) { return unit == core::unit::FxReverb && index == 1; }   // count-ok: DECAY's place among REVERB's knobs
 int16_t gMap[kMaxSamples];
 
 // How many of a unit's values to write: its table's count when the build knows it (a later firmware gives appended ones their defaults), else
@@ -510,6 +512,7 @@ void getFx(Cur& c, FxSettings& fx) {
                 if (in) to->v[r * to->cols + k] = v;
             }
     }
+    if (gOldDecay) fx.reverb[1] = decayFromOld(fx.reverb[1]);   // count-ok: DECAY (isDecay)
     // A compressor that is off, with the ATTACK (10 ms) and RELEASE (150 ms) every project had until 2026-12-22: nobody chose them, so it takes
     // today's when it is first turned on. One that is on keeps what its song was saved with.
     constexpr int kActive = 0, kAttack = 3, kRelease = 4, kMakeup = 5;   // count-ok: COMP's knobs (app/FxParams.cpp kComp)
@@ -686,6 +689,7 @@ void getGround(Cur& c, Project& pj) {
         int16_t value = r.i16(0);
         r.skip();
         if (gOldColour && kind == LK_PARAM && unit == core::unit::Colour && index == engines::colour::BITS) value = engines::colour::bitsFromOld(value);
+        if (gOldDecay && kind == LK_PARAM && isDecay(unit, index)) value = decayFromOld(value);
         if (gOldFx && kind == LK_PARAM) value = fxFromOld(pj.fx, unit, index, value);
         if (lane < 0 || lane >= cap::kLanes || step < 0 || step >= cap::kMaxSteps || index < 0) continue;
         int key = -1;
@@ -840,6 +844,7 @@ void getMoves(Cur& c, Project& pj) {
             m.slot = (uint8_t)q.u8(0); m.step = (uint16_t)(q.u16(0) & 0x7fff); m.kind = (MoveKind)q.u8(0); m.unit = (UnitId)q.u16(0);
             m.index = (uint8_t)q.u8(0); m.at = (uint8_t)q.u8(0); m.value = (int16_t)q.u16(0);
             m.jump = q.u8(0) & 1;
+            if (gOldDecay && m.kind == MoveKind::Fx && isDecay(m.unit, m.index)) m.value = decayFromOld(m.value);
             if (gOldFx) m.value = fxFromOld(pj.fx, m.unit, m.index, m.value);
         }
         q.skip();
@@ -1194,7 +1199,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     if (!readHeader(src, h)) return false;
     makeProject(scratch, paramsOf);   // what no section says stays new
     for (int16_t& m : gMap) m = -1;
-    gOldColour = gOldFx = false;
+    gOldColour = gOldDecay = gOldFx = false;
     bool samples = false, oldKeys = false;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
@@ -1214,6 +1219,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
                         const int made = getSound(r, scratch.sounds[k], paramsOf);
                         gOldColour |= made < kSoundsDrive;
                         oldKeys |= made < kSoundsKeys;
+                        gOldDecay |= made < kSoundsTails;
                     }
                     r.skip();
                 }

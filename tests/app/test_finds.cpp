@@ -1,0 +1,268 @@
+// FINDS (app/Finds.h, option DBOY_FINDS): what a player tries is noticed once, from what is heard, told after STOP and kept on the card. The songs that come
+// with the instrument find nothing by playing.
+// Run: ctest --test-dir tests/build -R finds
+#include <memory>
+#include <set>
+
+#include "ScreenStates.h"
+#include "engines/ColourParams.h"
+
+static int checks = 0, fails = 0;
+static void ok(bool c, const std::string& m) {
+    ++checks;
+    if (!c && ++fails <= 40) printf("FAIL %s\n", m.c_str());
+}
+
+namespace {
+
+enum Row { LIGHTHOUSE, KITE, SAILBOAT, TURTLE, BUOY, JELLYFISH, SANDCASTLE, FERN };
+
+std::string toast(Rig& r) { const char* t = r.ui->toast(); return t ? t : ""; }
+void wait(Rig& r, uint32_t ms) { for (uint32_t t = 0; t < ms; t += 20) { r.sv.now += 20; r.ui->tick(); } }
+int bpm(Rig& r) { return r.pj->grounds[r.tp.pat].bpm ? r.pj->grounds[r.tp.pat].bpm : r.pj->bpm; }
+void bars(Rig& r, double n) { r.play((int)(n * 4 * 60.0 / bpm(r) * 48000 / 128 / 8 + 1) * 8); }   // PLAY, if it is not on, and `n` bars
+std::set<int> foundIn(Rig& r) {   // STOP, and what it says
+    std::set<int> s;
+    if (r.tp.playing) r.key(Key::Stop);
+    wait(r, 12000);
+    for (int i = 0; i < kFinds; ++i) if (r.ui->finds().found(i)) s.insert(i);
+    return s;
+}
+std::string names(const std::set<int>& s) { std::string o; for (int i : s) o += std::string(kFindRows[i].name) + " "; return o; }
+
+// A song that has nothing in it but lane 1 on a drum, four hits a bar
+std::unique_ptr<Rig> plain() {
+    auto r = std::make_unique<Rig>();
+    for (int l = 0; l < kLanes; ++l) {
+        makeSound(r->sound(l), core::unit::Drum, engines::paramsOf);
+        r->lane(l).source = SRC_STEPS;
+        for (int i = 0; i < cap::kMaxSteps; ++i) r->st(l, i).flags = 0;
+    }
+    for (int i = 0; i < 16; i += 4) r->st(0, i).flags = kStepOn;
+    r->lane(0).len = 16;
+    r->pj->fx.slots[0] = SLOT_DELAY;
+    r->pj->fx.slots[1] = SLOT_REVERB;
+    memcpy(r->pj->name, "NIGHT BUS", 10);
+    r->ui->startedOn({(int16_t)kNoSlot, false});
+    return r;
+}
+
+void bendAndLetGo(Rig& r, double held) {   // TEMP down, two knobs of the lane's sound, up
+    r.key(Key::Grit);
+    r.ui->keyDown(Key::StepK);
+    r.ui->turn(1, 5);
+    r.ui->turn(2, 5);
+    bars(r, held);
+    r.ui->keyUp(Key::StepK);
+    bars(r, 1);
+}
+
+// What a player does for each, the song playing
+void does(Rig& r, int row) {
+    switch (row) {
+        case LIGHTHOUSE:
+            r.pj->grounds[0].worlds[0].type = core::unit::Fireflies;
+            r.sound(0).listens[0] = Listen{LSRC_WORLD, 0, 0, LM_SMOOTH, 500};
+            break;
+        case KITE:
+            bendAndLetGo(r, 0.5);
+            break;
+        case SAILBOAT: r.ui->keyDown(Key::ModK); r.ui->layerDown(0); bars(r, 0.5); r.ui->layerUp(0); r.ui->keyUp(Key::ModK); break;
+        case TURTLE:
+            r.pj->fx.slots[1] = SLOT_CHORUS;
+            r.sound(0).colour[engines::colour::REVERB] = 600;
+            break;
+        case BUOY: makeSound(r.sound(0), core::unit::Modal, engines::paramsOf); break;
+        case JELLYFISH: makeSound(r.sound(0), core::unit::Fm, engines::paramsOf); break;
+        case SANDCASTLE:
+            r.pj->grounds[0].worlds[0].type = core::unit::Sandpile;
+            for (uint8_t& k : r.pj->grounds[0].worlds[0].knobs) k = 100;
+            r.lane(0).source = SRC_WORLD; r.lane(0).world = 0; r.lane(0).channel = 0;
+            break;
+        case FERN: {
+            SampleItem& it = r.lib->items[r.lib->count];
+            it = r.lib->items[0];
+            it.cat = (uint8_t)r.lib->addCategory("REC");
+            makeSound(r.sound(0), core::unit::Sampler, engines::paramsOf);
+            r.sound(0).params[0] = (int16_t)r.lib->count++;
+            break;
+        }
+    }
+}
+
+void eachOnce() {
+    for (int row = 0; row < kFinds; ++row) {
+        const std::string n = kFindRows[row].name;
+        auto r = plain();
+        bars(*r, 1.5);
+        does(*r, row);
+        if (kFindRows[row].steps == cap::kStepsPerBar) {
+            bars(*r, 0.4);
+            ok(!r->ui->finds().untold(row), n + " takes a bar, not a moment");
+        }
+        bars(*r, 7);
+        ok(r->ui->finds().untold(row) && !r->ui->finds().found(row) && toast(*r).find("FOUND") == std::string::npos, n + " is noticed, and says nothing over the music");
+        ok(r->sv.findsWrites == 0, n + ": no card work while it plays");
+        r->key(Key::Stop);
+        bool said = false;
+        for (int i = 0; i < 100 && !said; ++i) { wait(*r, 20); said = toast(*r) == n + " FOUND"; }
+        ok(said, n + " is told after STOP: " + toast(*r));
+        const std::set<int> got = foundIn(*r);
+        ok(got == std::set<int>{row}, n + " alone, got " + names(got));
+        ok(std::string(r->ui->finds().song(row)) == "NIGHT BUS", n + " knows its song");
+        ok(r->sv.finds == std::to_string(kFindRows[row].id) + " NIGHT BUS\n" && r->sv.findsWrites == 1, n + " is on the card, written once: " + r->sv.finds);
+        bars(*r, 4);
+        ok(foundIn(*r) == got && r->sv.findsWrites == 1, n + " is found once");
+        // another song, UNDO, another start: still there
+        r->ui->startedOn({(int16_t)kNoSlot, false});
+        ok(r->ui->finds().found(row), n + " outlives its song");
+        Rig later;
+        later.sv.finds = r->sv.finds;
+        later.ui->readControllers();
+        ok(later.ui->finds().found(row) && !later.ui->finds().untold(row), n + " is there after a start");
+    }
+}
+
+void notForNothing() {
+    {   // what a song brought is not the player's; the same on another lane is
+        auto r = plain();
+        does(*r, JELLYFISH);
+        does(*r, LIGHTHOUSE);
+        r->ui->startedOn({(int16_t)kNoSlot, false});
+        bars(*r, 5);
+        ok(foundIn(*r).empty(), "a song that came with FM and a World on a knob finds nothing");
+        makeSound(r->sound(1), core::unit::Fm, engines::paramsOf);
+        r->lane(1).len = 16;
+        bars(*r, 3);
+        ok(foundIn(*r).empty(), "nor does a lane that is silent");
+        r->st(1, 0).flags = kStepOn;
+        bars(*r, 3);
+        ok(foundIn(*r) == std::set<int>{JELLYFISH}, "another lane on FM does");
+    }
+    {   // muted: not heard
+        auto r = plain();
+        does(*r, BUOY);
+        r->sound(0).mute = 1;
+        bars(*r, 4);
+        ok(foundIn(*r).empty(), "a muted lane finds nothing");
+    }
+    {   // a busy part under CHORUS is not slow
+        auto r = plain();
+        for (int i = 0; i < 16; ++i) r->st(0, i).flags = kStepOn;
+        does(*r, TURTLE);
+        bars(*r, 5);
+        ok(foundIn(*r).empty(), "CHORUS on sixteenths is not the slow thing");
+    }
+    {   // TEMP tapped, or one knob
+        auto r = plain();
+        bars(*r, 1);
+        bendAndLetGo(*r, 0.05);
+        r->ui->keyDown(Key::StepK); r->ui->turn(1, 5); bars(*r, 1); r->ui->keyUp(Key::StepK);
+        bars(*r, 1);
+        ok(foundIn(*r).empty(), "a tap on TEMP, or one knob under it, is not a bend");
+    }
+    {   // stopped: nothing is heard
+        auto r = plain();
+        does(*r, JELLYFISH);
+        wait(*r, 10000);
+        ok(foundIn(*r).empty() && r->sv.findsWrites == 0, "nothing is found while nothing plays");
+    }
+}
+
+void songsAlone() {   // DEMO and every Starter, played as they come, and the demo's own song
+    for (int i = 0; i < kFactoryProjects; ++i) {
+        Rig r;
+        makeFactoryProject(i, *r.pj, nullptr);
+        r.ui->startedOn({(int16_t)(kDemoRow + i), false});
+        bars(r, 6);
+        const std::set<int> got = foundIn(r);
+        ok(got.empty(), std::string(r.pj->name) + " finds nothing by playing, got " + names(got));
+    }
+    Rig r;
+    makeDemo(*r.pj);
+    makeDemoSong(*r.pj);
+    r.ui->startedOn({(int16_t)kDemoRow, false});
+    r.tp.songPlaying = 1;
+    bars(r, 48);
+    const std::set<int> got = foundIn(r);
+    ok(got.empty(), "nor does the demo's song: " + names(got));
+}
+
+void songsLoaded() {   // through the panel: PROJECTS stopped, PROJECTS playing (the song lands on a bar line), and UNDO of each
+    for (const bool playing : {false, true}) {
+        auto r = plain();
+        const std::unique_ptr<Project> other(new Project);
+        r->tp.song.other = other.get();
+        makeSound(r->sound(1), core::unit::Fm, engines::paramsOf);   // (heard for no bar yet, and silent)
+        if (playing) bars(*r, 1);
+        r->key(Key::File);
+        int row = kDemoRow;
+        while (row < 0 && strcmp(factoryProjectName(row - kDemoRow), "NIGHT MAP")) ++row;
+        toRow(*r->ui, row);
+        r->key(Key::Ok);
+        wait(*r, 100);
+        bars(*r, 6);
+        const std::string how = playing ? "playing" : "stopped";
+        ok(!strcmp(r->pj->name, "NIGHT MAP") && r->tp.playing, "NIGHT MAP is loaded " + how + ": " + r->pj->name);
+        ok(foundIn(*r).empty(), "a Starter with MODAL and FM, loaded " + how + ", finds nothing");
+        makeSound(r->sound(0), core::unit::Modal, engines::paramsOf);
+        for (int l = 1; l < kLanes; ++l) if (r->sound(l).engine != core::unit::Modal) makeSound(r->sound(l), core::unit::Modal, engines::paramsOf);
+        bars(*r, 5);
+        ok(foundIn(*r).count(BUOY), "until the player puts another lane on MODAL");
+    }
+}
+
+void keysAlone() {   // every key tapped at random: a page looked at is not a thing tried
+    uint32_t seed = 7;
+    Rig r;
+    dealDemo(*r.pj);
+    r.ui->startedOn({(int16_t)kDemoRow, false});
+    bars(r, 1);
+    const Key safe[] = {Key::Osc1, Key::Sub, Key::ModK, Key::Rec, Key::Left, Key::Right, Key::Up, Key::Down, Key::Lane, Key::Fill, Key::StepK, Key::Info};
+    for (int i = 0; i < 400; ++i) {
+        seed = seed * 1664525u + 1013904223u;
+        const int k = (int)(seed >> 16) % 24;
+        if (k < 12) r.key(safe[k]);
+        else { r.ui->layerDown(k % kLanes); r.ui->layerUp(k % kLanes); }
+        bars(r, 0.1);
+    }
+    const std::set<int> got = foundIn(r);
+    ok(got.empty(), "keys alone find nothing: " + names(got));
+}
+
+void theFile() {
+    Finds f;
+    f.parse("7 PORCH LIGHT\n200 A LATER THING\n0 NO\nrubbish\n6\n999 NO\n7 AGAIN\n2 A NAME THAT IS MUCH TOO LONG TO BE ONE\n5 LAST");
+    Str<Finds::kText> t;
+    f.print(t);
+    ok(std::string(t.c_str()) == "7 PORCH LIGHT\n200 A LATER THING\n2 A NAME THAT IS \n5 LAST\n", std::string("what can be read is kept, a later build's too: ") + t.c_str());
+    ok(!f.due(), "reading asks for no write");
+    std::string full;
+    for (int i = 1; i < 256; ++i) full += std::to_string(i) + " ABCDEFGHIJKLMNO\n";
+    Finds g;
+    g.parse(full.c_str());
+    g.print(t);
+    ok(t.size() < Finds::kText - 1 && std::count(t.s, t.s + t.size(), '\n') == Finds::kKept, "a full file fits its room");
+}
+
+void theTable() {
+    std::set<int> ids;
+    for (const FindRow& r : kFindRows) {
+        ok(ids.insert(r.id).second && r.id > 0, std::string(r.name) + " has its own id");
+        ok((int)strlen(r.hint) <= kHintMax, std::string(r.name) + "'s hint fits");
+    }
+}
+
+}  // namespace
+
+int main() {
+    theTable();
+    theFile();
+    eachOnce();
+    notForNothing();
+    keysAlone();
+    songsAlone();
+    songsLoaded();
+    printf("%d checks, %d failures\n", checks, fails);
+    return fails ? 1 : 0;
+}
