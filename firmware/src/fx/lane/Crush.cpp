@@ -24,7 +24,7 @@ const uint8_t kPages[1][cap::kPageKnobs] = {{BITS, RATE, DRIVE, TONE, LOW_CUT, k
 constexpr float kMostBits = 10.0f, kLeastBits = 1.0f, kSlowest = 1.0f / 32.0f, kFall = 1.0f / (0.05f * 44100.0f), kFloor = 1e-5f, kMatch = 1.0f / (0.2f * 44100.0f);
 
 struct State {
-    float sr, inc, incTo, half, halfTo, drive, driveTo, tone, toneTo, cut;   // half: half the number of steps from -level to +level
+    float sr, inc, incTo, half, halfTo, drive, driveTo, tone, toneTo, cut, cutTo;   // half: half the number of steps from -level to +level
     float ph, hl, hr, tl, tr, bl, br, level;   // bl, br: what LOW CUT takes away
     float inE, outE, match;   // the energy in and out, and what makes them equal: DRIVE and BITS change the sound, not how loud it is
     bool set;
@@ -40,8 +40,8 @@ void set(void* p, const int16_t* v, float) {
     s.incTo = expo(1000 - v[RATE], kSlowest, 1.0f);
     s.driveTo = expo(v[DRIVE], 1.0f, 16.0f);
     s.toneTo = corner(expo(v[TONE], 700.0f, 20000.0f), s.sr);
-    s.cut = corner(expo(v[LOW_CUT], 20.0f, 1200.0f), s.sr);
-    if (!s.set) { s.set = true; s.inc = s.incTo; s.half = s.halfTo; s.drive = s.driveTo; s.tone = s.toneTo; s.match = 1.0f / s.drive; }
+    s.cutTo = corner(expo(v[LOW_CUT], 20.0f, 1200.0f), s.sr);
+    if (!s.set) { s.set = true; s.inc = s.incTo; s.half = s.halfTo; s.drive = s.driveTo; s.tone = s.toneTo; s.cut = s.cutTo; s.match = 1.0f / s.drive; }
 }
 
 float process(void* p, void*, const float* l, const float* r, float* ol, float* or_, int n) {
@@ -51,6 +51,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     s.half += ease * (s.halfTo - s.half);
     s.drive += ease * (s.driveTo - s.drive);
     s.tone += ease * (s.toneTo - s.tone);
+    s.cut += ease * (s.cutTo - s.cut);
     float top = 0.0f, inE = 0.0f, outE = 0.0f;
     for (int i = 0; i < n; ++i) { top = fmaxf(top, fmaxf(fabsf(l[i]), fabsf(r[i]))); inE += l[i] * l[i] + r[i] * r[i]; }
     s.level = fmaxf(fmaxf(top, s.level * (1.0f - (float)n * kFall)), kFloor);
