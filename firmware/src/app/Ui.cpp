@@ -259,7 +259,7 @@ void Ui::easedWorld(worlds::SlotView& v) const {
     int16_t k[cap::kWorldKnobs];
     for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = v.knobs[i];
     const worlds::WorldDesc& d = *v.desc;
-    ease_.to(k, cap::kWorldKnobs, 1u << 27 | (uint32_t)d.id << 8, clock_.nowMs(), handOn() && !worldMode_.choosing(), [&](int i) { return worlds::stopOf(d, v.knobs, i).word != nullptr; });
+    ease_.to(k, cap::kWorldKnobs, 1u << 27 | (uint32_t)d.id << 8, clock_.nowMs(), handOn() && !worldMode_.choosing(), [&](int i) { return !(d.glides >> i & 1) && worlds::stopOf(d, v.knobs, i).word != nullptr; }, d.glides);
     for (int i = 0; i < cap::kWorldKnobs; ++i) v.knobs[i] = (uint8_t)k[i];
 }
 void Ui::easedFx(int16_t* v, int n, int view) const {
@@ -268,6 +268,7 @@ void Ui::easedFx(int16_t* v, int n, int view) const {
 
 void Ui::easedSlot(int16_t* v) const {
     const fx::lane::EffectDesc* const d = slotPages_.onShow();
+    if (!d) return;   // (a song or a kit has landed since the picture began)
     ease_.to(v, d->nParams, 1u << 28 | (uint32_t)d->id << 8 | (uint32_t)slotPages_.place() << 4 | (uint32_t)ps.sel, clock_.nowMs(), handOn() && !slotPages_.choosing(), [&](int i) { return d->params[i].list != nullptr; });
 }
 
@@ -447,7 +448,14 @@ void Ui::apply(const Bind& bd, int d) {
     if (bd.id == B::Table) {
         const BindDesc& e = bindDesc(bd.bd);
         bindApply(e, bindCtx(bd), d);
-        if (stepExRow(bd.bd) && !putStepEx(ps.sel, ps.cursor, ex_)) say(lockRefusal(pattern(), stepPos(ps.sel, ps.cursor)));
+        if (stepExRow(bd.bd)) {
+            bool fits;
+            {
+                const AudioHold hold(engine());   // these are locks, and the pool shifts: a song that lands in it has another pool
+                fits = putStepEx(ps.sel, ps.cursor, ex_);
+            }
+            if (!fits) say(lockRefusal(pattern(), stepPos(ps.sel, ps.cursor)));
+        }
         if (e.flags & BF_RELISTEN) recSess_.listen(true);
         return;
     }

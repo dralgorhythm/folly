@@ -111,6 +111,16 @@ inline constexpr KitSet kKitSets[] = {
     {1, 500}, {2, 700}, {3, 400}, {8, 720}, {11, 300}, {12, 300}, {14, 250}, {17, 500}, {18, 700}, {19, 220}, {kSetColour + 3, 152}, {kSetColour + 4, -215}, {kSetColour + 6, 236}, {kSetColour + 7, 245}, {kSetColour + 12, 200},   // VENDING MACHINE Prism/HYPER
     {0, 6}, {2, 500}, {3, 250}, {6, 720}, {8, 900}, {kSetColour + 4, -205}, {kSetColour + 5, 208}, {kSetColour + 9, 125}, {kSetColour + 10, 400}, {kSetColour + 12, 500},   // VENDING MACHINE FM/BELL
     {6, 60}, {14, 70}, {kSetColour + 4, -170}, {kSetColour + 9, 400}, {kSetColour + 6, 150},   // VENDING MACHINE Drum/SNARE
+    {2, 260}, {6, 340}, {kSetColour + 3, 150}, {kSetColour + 4, -110},   // OWL BARN Drum/KICK
+    {6, 60}, {9, 900}, {14, 90}, {kSetColour + 6, 220}, {kSetColour + 11, 200}, {kSetColour + 4, -85},   // OWL BARN Drum/SNARE
+    {13, 40}, {kSetColour + 11, 300}, {kSetColour + 4, -100},   // OWL BARN Metal/CLOSED HAT
+    {0, 450}, {4, 600}, {5, 1400}, {6, 600}, {kSetColour + 12, 300}, {kSetColour + 11, 150}, {kSetColour + 4, -130},   // OWL BARN String/BASS
+    {6, 600}, {16, 1200}, {19, 2400}, {kSetColour + 0, -250}, {kSetColour + 6, 550}, {kSetColour + 12, 350}, {kSetColour + 4, -220},   // OWL BARN Prism/CHOIR
+    {0, 800}, {4, 2}, {6, 600}, {7, 700}, {8, 450}, {9, 300}, {kSetColour + 5, -450}, {kSetColour + 6, 150}, {kSetColour + 7, 100}, {kSetColour + 4, -130},   // OWL BARN Modal/MARIMBA
+    {4, 720}, {0, 350}, {1, 450}, {5, 900}, {kSetColour + 5, 150}, {kSetColour + 6, 450}, {kSetColour + 7, 200}, {kSetColour + 4, -85},   // OWL BARN String/PIPE
+    {6, 600}, {16, 25}, {17, 700}, {18, 500}, {19, 300}, {8, 450}, {kSetColour + 5, 300}, {kSetColour + 6, 500}, {kSetColour + 4, -30},   // OWL BARN Prism/CHOIR
+    {0, 700}, {5, 720}, {7, 150}, {8, 400}, {kSetColour + 5, 450}, {kSetColour + 6, 250}, {kSetColour + 4, -140},   // OWL BARN Modal/WOOD
+    {5, 100}, {6, 900}, {11, 1080}, {12, 750}, {13, 30}, {10, 0}, {kSetColour + 5, 650}, {kSetColour + 6, 300}, {kSetColour + 7, 200}, {kSetColour + 4, 35},   // OWL BARN Metal/CLOSED HAT
 };
 inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::Drum, "KICK", Role::Kick, 1, 0, 6, 8},   // PORCH LIGHT
@@ -223,6 +233,16 @@ inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::Prism, "HYPER", Role::Lead, 1, 741, 15, 14},   // VENDING MACHINE
     {core::unit::Fm, "BELL", Role::Lead, 1, 756, 10, 16},   // VENDING MACHINE
     {core::unit::Drum, "SNARE", Role::Perc, 1, 766, 5, 11},   // VENDING MACHINE
+    {core::unit::Drum, "KICK", Role::Kick, 1, 771, 4, 7},   // OWL BARN
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 775, 6, 10},   // OWL BARN
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 781, 3, 23},   // OWL BARN
+    {core::unit::String, "BASS", Role::Bass, 1, 784, 7, 7},   // OWL BARN
+    {core::unit::Prism, "CHOIR", Role::Pad, 3, 791, 7, 15},   // OWL BARN
+    {core::unit::Modal, "MARIMBA", Role::Lead, 2, 798, 10, 16},   // OWL BARN
+    {core::unit::String, "PIPE", Role::Lead, 1, 808, 8, 21},   // OWL BARN
+    {core::unit::Prism, "CHOIR", Role::Lead, 1, 816, 9, 25},   // OWL BARN
+    {core::unit::Modal, "WOOD", Role::Perc, 1, 825, 7, 15},   // OWL BARN
+    {core::unit::Metal, "CLOSED HAT", Role::Perc, 1, 832, 10, 25},   // OWL BARN
 };
 inline constexpr KitFx kKitFx[] = {
     {FX_DELAY, 8, 2}, {FX_DELAY, 9, 70}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 3, 64}, {FX_REVERB, 8, 3}, {FX_REVERB, 9, 57}, {FX_REVERB, 1, 68}, {FX_REVERB, 2, 57},   // PORCH LIGHT
@@ -238,6 +258,7 @@ inline constexpr KitFx kKitFx[] = {
     {FX_DELAY, 8, 2}, {FX_DELAY, 0, 1}, {FX_DELAY, 2, 40}, {FX_DELAY, 3, 64}, {FX_DELAY, 9, 51}, {FX_REVERB, 0, 114}, {FX_REVERB, 1, 91}, {FX_REVERB, 3, 38}, {FX_REVERB, 2, 69},   // HALL OF ECHOES
     {FX_DELAY, 8, 2}, {FX_DELAY, 9, 70}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 3, 64}, {FX_REVERB, 8, 3}, {FX_REVERB, 9, 57}, {FX_REVERB, 1, 68}, {FX_REVERB, 2, 57},   // LAST CAROUSEL
     {FX_DELAY, 8, 1}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 9, 127}, {FX_REVERB, 1, 60}, {FX_REVERB, 6, 94}, {FX_COMP, 0, 1}, {FX_COMP, 6, 76},   // VENDING MACHINE
+    {FX_DELAY, 8, 2}, {FX_DELAY, 9, 57}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 3, 69}, {FX_REVERB, 8, 0}, {FX_REVERB, 0, 70}, {FX_REVERB, 1, 80}, {FX_REVERB, 2, 69}, {FX_REVERB, 9, 76},   // OWL BARN
 };
 inline constexpr FactoryKitDef kFactoryKits[] = {
     {1, "PORCH LIGHT", 0, 0, 9, 9, 5},   // HANDS Dust + Haunt
@@ -254,4 +275,5 @@ inline constexpr FactoryKitDef kFactoryKits[] = {
     {12, "HALL OF ECHOES", 82, 84, 8, 9, 2},   // BEATS Dust + Haunt
     {13, "LAST CAROUSEL", 90, 93, 10, 9, 4},   // TAPE Dust + Haunt
     {14, "VENDING MACHINE", 100, 102, 10, 8, 3},   // POP Glitch + Haunt
+    {15, "OWL BARN", 110, 110, 10, 10, 4},   // TAPE Dust + Haunt
 };

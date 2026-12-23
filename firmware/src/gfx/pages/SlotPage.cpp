@@ -58,7 +58,7 @@ void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
 constexpr int kSinceLast = 740;   // samples of a lane's ring in a picture's time
 void stutterRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kSize = 2, kEvery = 3, kLength = 4, kSpeed = 5, kFade = 6, kTone = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
-    const fx::lane::EffectDesc& d = *ui.slotPages().onShow();
+    const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneStutter);
     const auto real = [&](int k) { return d.real(v, k).x; };
     scenes::Stutter t;
     t.wet = (float)v[fx::lane::WET] * 0.001f;
@@ -82,7 +82,7 @@ void stutterRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
 
 void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kModel = 1, kNote = 2, kRing = 4, kTone = 5, kWidthOf = 6, kLowCut = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
-    const core::ParamDef& note = ui.slotPages().onShow()->params[kNote];
+    const core::ParamDef& note = fx::lane::find(core::unit::LaneResonator)->params[kNote];
     const int lane = ui.part(), record = ui.slotPages().recordAt();
     scenes::Sill s;
     s.wet = (float)v[fx::lane::WET] * 0.001f;
@@ -163,6 +163,8 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         int16_t v[cap::kFxValues];
         s.shown(v);
         ui.easedSlot(v);
+        if (const fx::lane::EffectDesc* const d = fx::lane::find(p->effect))   // (a song or a kit that lands meanwhile has another effect's values here)
+            for (int i = 0; i < d->nParams; ++i) v[i] = (int16_t)clampi(v[i], d->params[i].lo, d->params[i].hi);
         p->draw(cv, ui, f, v);
     }
     else drawEmpty(cv, ui, f);

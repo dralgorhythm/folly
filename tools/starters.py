@@ -60,6 +60,7 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        chorus, a drop), the last the break. Kit, key, tempo, worlds, levels and mutes are the song's. Each part has its `energy`,
                        its `progression` (default the first's) and `lanes`: {"6": the lane, written whole, "1": null for a silent one}; a lane
                        it leaves out plays what it plays at home
+How a song should play, before any of these fields: docs/SONGWRITING.md.
 Dense: a song's dearest block decides how many effects a player can add before the load control rests them. It comes where many lanes start a
 note on one line, most often the wrap. It stays under 65% of a block (tools/board_cost.py --starters prints it, on the factory kit; CI refuses more):
     1. at most two or three lanes start in the same instant. Leave the kick and the snare on the line and lean the rest 1 to 4 apart, the hats
@@ -81,7 +82,7 @@ SRC = os.path.join(REPO, "firmware", "src")
 
 ENGINES = {"Drum": ("Drum.cpp", "Drum"), "Metal": ("Metal.cpp", "Metal"), "FM": ("Fm.cpp", "Fm"), "Modal": ("Modal.cpp", "Modal"),
            "String": ("String.cpp", "String"), "Prism": ("Prism.cpp", "Prism")}   # name in a brief -> (source, core::unit name)
-WORLDS = ("Aftershock", "Fireflies", "Ringing", "Sandpile", "Loom", "Constellation", "Tombola", "Traffic")   # design T9
+WORLDS = ("Aftershock", "Fireflies", "Ringing", "Sandpile", "Loom", "Constellation", "Tombola", "Traffic", "Owls")   # design T9
 SWING = {"none": 0, "light": 8, "medium": 16, "heavy": 24}   # lim::kSwing: an odd 16th late by half this % of a step (16 = 58%)
 REST = {"low": "EN_BREAK", "mid": "EN_GROUND", "high": "EN_LIFT"}
 POLES = ("Dust", "Haunt", "Glitch")

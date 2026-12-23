@@ -53,7 +53,7 @@ struct Slides {
         const int li = ui.sel(), s0 = ui.stepPage() * kCols;
         stepMs = app::stepMs(pj, g, li);
         any = laneSlides(pj, g, li);
-        const int n = ui.lane().len - s0 < kCols ? ui.lane().len - s0 : kCols;
+        const int left = ui.lane().len - s0, n = left < kCols ? left : kCols;   // (the length is read once: a song can land between)
         ChordPlace chords;
         if (tp.playing && tp.shownStep >= 0 && &g == &pj.grounds[tp.pat]) {
             const int now = tp.chordBar * cap::kStepsPerBar + tp.shownStep % cap::kStepsPerBar;

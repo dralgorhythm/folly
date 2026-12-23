@@ -235,7 +235,7 @@ struct Pad {
             host.begin(0, *lanes.noteMove(0, audio::EngineLanes::slotOf(lanes.start(0, ev))));
         }
         for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.0f;
-        lanes.render(0, l, r, kBlock);
+        for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) lanes.render(0, l + i, r + i, audio::EngineLanes::kSeg);   // (the longest it takes)
     }
 };
 void eachNote() {

@@ -355,8 +355,9 @@ const uint8_t* Ui::knobOrder() const {
     else if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;
     else if (p == Place::Colour && isSamplerPart(ps.sel) && face() == 1) r = &kSamplerGrit;
     else if (p == Place::Body && e == core::unit::Modal) r = &kModal;
-    else if (p == Place::Fx && slotPages_.desc() && !slotPages_.choosing()) {
-        const UnitId fx = slotPages_.desc()->id;
+    else if (p == Place::Fx && !slotPages_.choosing()) {
+        const fx::lane::EffectDesc* const d = slotPages_.desc();
+        const UnitId fx = d ? d->id : core::kNoUnit;
         r = fx == core::unit::LaneDelay ? &kDelay : fx == core::unit::LaneRoom ? &kRoom : fx == core::unit::LaneCrush ? &kCrush : nullptr;
     } else if (p == Place::Mix && !mixPages().choosing() && (mixPages().page() == MixPages::SendA || mixPages().page() == MixPages::SendB)) r = &kRoom;
     return r ? r->from : nullptr;

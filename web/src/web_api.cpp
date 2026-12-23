@@ -256,6 +256,8 @@ struct WebServices : HostServices {
     void previewOver() override;
     void auditionSample(int sample) override;
     void auditionSlice(int sample, int slice) override;
+    void songWaits(const app::Project* pj) override;   // as board/SampleFeed.cpp: a song, or the show, begins once its samples are here
+    bool songReady() override;
     void wavesChanged() override { wavesDirty = true; }
     void throwSend(int lane, int slot, bool on) override;   // THROW: to the instrument (below, where it is declared)
     bool wavesDirty = false;
@@ -488,10 +490,18 @@ struct Web {
         for (int i = 0, all = wantedBanks(ids); i < all; ++i) if (bankPack.have(ids[i])) ids[n++] = ids[i];
         for (int i = 0; i < n && !cardBanks->want(ids, n); ++i) {}
     }
-    // Every sample a Ground of the project plays, and what waits to be heard, that is still to be fetched; returns how many
-    int missingSamples(int* out, int most) const {
+    const Project* waiting = nullptr;   // the song that waits for its samples (songWaits)
+    bool waitingReady() const {
         static SampleSet used;
+        if (waiting) samplesUsed(*waiting, used, lib->count);
+        for (int i = pack.first; waiting && i < pack.first + pack.count; ++i) if (used[i] && pack.onItsWay(i)) return false;
+        return true;
+    }
+    // Every sample a Ground of the project or of the song that waits plays, and what waits to be heard, that is still to be fetched; returns how many
+    int missingSamples(int* out, int most) const {
+        static SampleSet used, next;
         samplesUsed(*pj, used, lib->count);
+        if (waiting) { samplesUsed(*waiting, next, lib->count); used |= next; }
         if (heardNext.sample >= 0) used[heardNext.sample] = true;
         int n = 0;
         for (int i = pack.first; i < pack.first + pack.count && n < most; ++i) if (used[i] && pack.onItsWay(i)) out[n++] = i;
@@ -589,6 +599,8 @@ void WebServices::auditionSample(int sample) {   // (as firmware/src/board/Board
     W->heardNext = {sample, 0, -1};
     if (sample >= 0) W->hearWaiting();
 }
+void WebServices::songWaits(const Project* pj) { W->waiting = pj; }
+bool WebServices::songReady() { return W->waitingReady(); }
 void WebServices::auditionSlice(int sample, int slice) { W->inst->auditionSlice(sample, slice); }
 
 void pushMidi(midi::Type t, int note, int vel) {

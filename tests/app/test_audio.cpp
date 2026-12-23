@@ -358,6 +358,38 @@ static void testResolver() {
     const int wv = (int)(offsetof(Sound, voices) / 4);
     ok(res.dirty(2) == (1ull << w) && res.dirty(5) == (1ull << wv) && res.dirty(0) == 0, "dirty bits: the one word each that moved");
     ok(res.recompose() == 0 && res.dirty(2) == 0, "and the next block, none");
+    {   // a few sounds compared whole in a block, the others in their turn: nothing is lost, and nothing waits longer than a round
+        const auto turn = [&] { for (Sound& s : pj->sounds) { ++s.params[3]; ++s.colour[engines::colour::REVERB]; } };
+        const uint32_t whole = (1u << kSounds) - 1;
+        turn();
+        uint32_t seen = 0;
+        int blocks = 0, most = 0;
+        for (; seen != whole && blocks < kSounds; ++blocks) {
+            const uint32_t m = res.recompose(kSounds, res.inTurn());
+            most = std::max(most, __builtin_popcount(m));
+            seen |= m;
+        }
+        ok(blocks == (kSounds + audio::Resolver::kLooks - 1) / audio::Resolver::kLooks && most == audio::Resolver::kLooks, "in turn: every sound is seen in one round");
+        for (int s = 0; s < kSounds; ++s) ok(memcmp(&res.eff(s), &pj->sounds[s], 4 * audio::Resolver::kWatched) == 0, "... and plays as it was set");
+        for (int s = 0; s < kSounds; ++s) {
+            const uint8_t was = pj->sounds[s].voices;
+            pj->sounds[s].voices = (uint8_t)(1 + pj->sounds[s].voices % 4);
+            ok(res.recompose(kSounds, res.inTurn()) == 1u << s, "a sound's head never waits its turn");
+            pj->sounds[s].voices = was;
+            res.recompose();
+        }
+        (void)res.fx();
+        pj->fx.reverb[0] ^= 1;
+        blocks = 0;
+        do res.recompose(kSounds, res.inTurn()); while (++blocks < kSounds && res.fx().reverb[0] != pj->fx.reverb[0]);
+        ok(blocks <= kSounds / audio::Resolver::kLooks, "the shared effects' knobs within the round too");
+        turn();
+        ok(res.recompose() == whole, "asked for all: all of them, at once");
+        pj->fx.reverb[0] ^= 1;
+        turn();
+        res.lay(audio::Resolver::kNoSound, nullptr, pj->fx);
+        ok(res.recompose(kSounds, res.inTurn()) == whole && res.fx().reverb[0] == pj->fx.reverb[0], "a sound laid on or taken off: no turns in that block");
+    }
     {   // a pedal's turn: a lane a block follows it, none when the block has no room, each in its turn; what is not an engine's knob never waits
         const auto turn = [&](int by) { for (int s : {1, 4, 8}) pj->sounds[s].params[2] = (int16_t)(pj->sounds[s].params[2] + by); };
         turn(5);
@@ -603,7 +635,7 @@ static void testColourTurned(SampleLib* lib) {
             const int at = (int)((seed >> 8) % engines::colour::kParams);
             const core::ParamDef& d = engines::colour::kParamDefs[at];
             s.colour[at] = (int16_t)(d.lo + (int)((seed >> 14) % (uint32_t)(d.hi - d.lo + 1)));
-            if (patchToo) s.preset = (int16_t)(s.preset + 1);   // (nothing hears it, but it is not COLOUR's)
+            if (patchToo) s.params[cap::kSoundParams - 1] ^= 1;   // (past the engine's own, so nothing hears it, but it is not COLOUR's)
             r.run(5);
         }
         return r.L;

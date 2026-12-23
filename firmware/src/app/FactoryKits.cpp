@@ -32,6 +32,15 @@ bool enginePreset(Sound& s, core::UnitId engine, const char* name) {
     return v != nullptr;
 }
 
+void defaultSampler(int16_t* params) {
+    int16_t synth[kSynthPages][kParamsPerPage];
+    defaultSynthPages(synth);
+    memset(params, 0, sizeof(int16_t) * cap::kSoundParams);
+    int16_t(*const pages)[kParamsPerPage] = reinterpret_cast<int16_t(*)[kParamsPerPage]>(params);
+    defaultLanePages(pages);
+    memcpy(pages[PG_GLOB], synth[PG_GLOB], sizeof synth[PG_GLOB]);
+}
+
 const FactoryKitDef* factoryKit(int id) {
     for (const FactoryKitDef& k : kFactoryKits)
         if (k.id == id) return &k;
