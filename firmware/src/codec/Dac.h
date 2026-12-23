@@ -21,7 +21,6 @@ class Dac {
 
     uint16_t readRegisterFull(uint16_t reg_);
     void writeRegisterFull(uint16_t reg_, uint16_t data_);
-    uint16_t readRegisterMask(uint16_t reg_, uint16_t mask_, uint16_t shift_);
     void writeRegisterMask(uint16_t reg_, uint16_t mask, uint16_t shift_, uint16_t input_);
     HAL_StatusTypeDef i2cWaitReady(uint32_t timeout_);
 
@@ -49,55 +48,6 @@ class Dac {
     void tick(uint32_t ms);   // every pass of the main loop: the outputs' unmute and the line input's steps, when their time has come
     void finishLineIn();      // waits for what is left: a take must not start on an input that still settles
 #endif
-
-    /* Post Processor / Effects ---------------------------------- */
-
-    void loadPEQFilter();
-    void enableAudioPostProcessor();
-    void disableAudioPostProcessor();
-
-    void enableSurround();
-    void disableSurround();
-    void setSurround(uint8_t width_);
-
-    void enableBassEnhance();
-    void disableBassEnhance();
-    void setBassEnhance(uint8_t lrLevel_, uint8_t bassLevel_);
-
-    /* Equalizer ------------------------------------------------- */
-
-    void enable5BandEq();
-    void disable5BandEq();
-    void set5BandEQ_Freq00(uint8_t level_);
-    void set5BandEQ_Freq01(uint8_t level_);
-    void set5BandEQ_Freq02(uint8_t level_);
-    void set5BandEQ_Freq03(uint8_t level_);
-    void set5BandEQ_Freq04(uint8_t level_);
-
-    /* Output Gain / Mute ---------------------------------------- */
-
-    void muteHeadphone();
-    void unmuteHeadphone();
-    void setHeadphoneVolume(uint8_t volume_);
-
-    void muteLineout();
-    void unmuteLineout();
-    void setLineoutVolume(uint8_t volume_);
-
-    /* Transport Audio State ------------------------------------- */
-
-    void audioOn();
-    void audioOff();
-
-    /* Dynamic Range Control ------------------------------------- */
-
-    void enableAVC();
-    void disableAVC();
-
-    /* Test Functions -------------------------------------------- */
-
-    void testOn();
-    void testOff();
 };
 
 // clang-format on

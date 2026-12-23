@@ -1,8 +1,9 @@
 #include "fx/FxTone.h"
+#include "core/Cold.h"
 
 namespace fx {
 
-void FxTone::prepare(float sr) {
+DBOY_COLD void FxTone::prepare(float sr) {
     kl_ = lpCoef(kLowHz, sr);
     kh_ = lpCoef(kHighHz, sr);
     for (Ramp* g : {&low_, &mid_, &high_}) { g->setTime(kGlideMs, sr, 1e-4f); g->snap(1.0f); }

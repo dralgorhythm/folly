@@ -6,6 +6,7 @@
 #include <math.h>
 
 #include "app/Looper.h"
+#include "core/Cold.h"
 #include "engines/EngineDsp.h"
 
 namespace audio {
@@ -199,7 +200,7 @@ void joinLoop(SampleHit& h, double sr) {
     settleLoop(h);
 }
 
-void SamplerPool::init(int voices) {
+DBOY_COLD void SamplerPool::init(int voices) {
     n_ = voices < 1 ? 1 : (voices > cap::kSamplerVoices ? cap::kSamplerVoices : voices);
     for (int i = 0; i < cap::kSamplerVoices; ++i) { v_[i] = Voice(); own_[i] = Owner(); }
     peak_ = 0;
@@ -260,7 +261,7 @@ SamplerPool::Voice* SamplerPool::victim(const Sampler* asking, int& ownSlot) {
     return &v_[pick];
 }
 
-void Sampler::init(double sampleRate, SamplerPool* pool) {
+DBOY_COLD void Sampler::init(double sampleRate, SamplerPool* pool) {
     sr_ = sampleRate;
     k_ = Consts();
     k_.oneShotK = 1.0f - expf(-(1.0f / (float)sr_) / 0.005f);   // a one-shot's own 5 ms release

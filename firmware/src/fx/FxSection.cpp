@@ -307,7 +307,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     const uint32_t tMix = cyc_ ? cyc_() : 0;
     uint32_t ampC = 0;
     const bool slots = rack_->active();
-    if (slots) rack_->step();
+    if (slots) { rack_->step(); rack_->at(base); }
     for (int p = 0; p < kSounds; ++p) {
         if (p == kept) continue;
         const int slot = slotOf_[p];

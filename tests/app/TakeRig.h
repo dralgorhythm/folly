@@ -41,6 +41,7 @@ struct Rig {
     Transport tp;
     std::unique_ptr<SampleLib> lib{new SampleLib};
     HostServices sv;
+    HitRing ring;   // (a test that needs it hands it to `seq` and `sv`)
     Heard sink;
     std::unique_ptr<Ui> ui;
     std::unique_ptr<Sequencer> seq;
@@ -105,5 +106,6 @@ void testPedal();
 void testPerformances();
 void testRoundLive();
 void testSamplerKnobs();
+void testKeep();
 
 }  // namespace takerig
