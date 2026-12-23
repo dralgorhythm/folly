@@ -32,3 +32,6 @@
     /* The card's files: the main loop reads and writes them. The driver under them (FATFS/Target, ST's HAL) stays: its interrupts call it. */
     */src/board/Card.cpp.*(.text .text.*)
     */ff.c.*(.text .text.*)
+    /* Files with a function an interrupt calls, so by name: the search for a loop's points, and a preset's file read, written and listed. */
+    */src/app/Looper.cpp.*(.text.*powerMatch* .text.*zeroMatch* .text.*findLoopPoints* .text.*alikeAt* .text.*crossingsNear* .text.*energyOver*)
+    */src/app/Params.cpp.*(.text.*presetLoad* .text.*parsePreset* .text.*presetsOpen* .text.*presetSave* .text.*encodePresetFile* .text.*presetFileNameForE* .text.*writeIndexFile* .text.*presetFileOf* .text.*presetMoversIn* .text.*presetHeadOk*)
