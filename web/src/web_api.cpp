@@ -235,6 +235,7 @@ struct WebServices : HostServices {
     bool worldView(int slot, worlds::SlotView& out) override;
     float laneLevel(int lane) override;
     float listenOut(int lane, int point) override;
+    MoverNow moverNow(int lane, int i) override;
     uint32_t laneMs(int lane) override;
     // What the panel asks of the instrument; HostServices only notes it for the tests, so a call that is missing here does nothing on the page
     const HitRing* hitRing() override;   // what PRINT keeps
@@ -447,11 +448,13 @@ struct Web {
 
     Kit home;               // the player's own while the song plays on another
     Project otherSong;      // the song that waits for its bar line, then the one that left (app/SongSwap.h)
+    SongStage songStage;    // ... and what its line brings, made ready
 
     Web() {
         tp.kit.staged = &staged;
         tp.songKit.home = &home;
         tp.song.other = &otherSong;
+        tp.song.stage = &songStage;
         sv.withKits();
         alts.init(new KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
         hot.init(new HotSound[cap::kHotSet], cap::kHotSet);
@@ -559,6 +562,7 @@ int WebServices::recKeep() {
 bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
 float WebServices::laneLevel(int lane) { return W->inst ? W->inst->laneLevel(lane) : 0.0f; }
 float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
+MoverNow WebServices::moverNow(int lane, int i) { return W->inst ? W->inst->moverNow(lane, i) : MoverNow{}; }
 uint32_t WebServices::laneMs(int lane) { return W->inst ? W->inst->laneMs(lane) : 0; }
 const audio::WaveBanks* WebServices::waveBanks() { return W->cardBanks; }
 int WebServices::activeVoices(int part) { return W->inst ? W->inst->activeVoices(part) : 0; }

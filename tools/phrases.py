@@ -2,13 +2,13 @@
 """The factory phrases as data (issue F04 #310; design section 15 and the palette, 16.11): content/phrases/factory.json holds them, this
 tool checks them and bakes them. Flash is tight, so only the few marked `builtin` are compiled in (firmware/src/app/PhraseTable.inc, which
 app/FactoryPhrases.cpp unpacks at start-up: a card-less instrument still scrolls one of each KIND); the rest ship on the card as project
-files of phrases, content/phrases/card/FACTORYn.PHR, which make_sd_content.py puts in /FOLLY/PHRASES and board::Card::loadPhrases reads
+files of phrases, content/made/phrases/FACTORYn.PHR, which make_sd_content.py puts in /FOLLY/PHRASES and board::Card::loadPhrases reads
 (their ids kept). PhraseTableAll.inc holds every phrase for the host: tests/app/phrase_card.cpp writes the .PHR files from it.
 
-    tools/phrases.py check        exit 1 on a finding (and when PhraseTable*.inc or the .PHR files are stale; needs tests/build/phrase_card, or
-                                  --no-build to leave the .PHR files out)
-    tools/phrases.py gen          writes firmware/src/app/PhraseTable.inc, PhraseTableAll.inc and content/phrases/card/*.PHR
-    tools/phrases.py card         writes content/phrases/card/*.PHR (after gen and a rebuild of tests/build/phrase_card)
+    tools/phrases.py check        exit 1 on a finding (and when PhraseTable*.inc is stale)
+    tools/phrases.py gen          writes firmware/src/app/PhraseTable.inc and PhraseTableAll.inc
+    tools/phrases.py card         writes content/made/phrases/*.PHR, which are not in git: the host build does it, after it built
+                                  tests/build/phrase_card from the table (tools/card_files.py)
     tools/phrases.py --self-test  planted faults are each reported
 
 A phrase: id (stable, append-only, 1..999: card and kept phrases take 1000 up), name (the device's, capitals, at most 11 characters),
@@ -28,7 +28,7 @@ DATA = os.path.join(REPO, "content", "phrases", "factory.json")
 DECK = os.path.join(REPO, "content", "deck", "cards.json")
 TABLE = os.path.join(REPO, "firmware", "src", "app", "PhraseTable.inc")
 TABLE_ALL = os.path.join(REPO, "firmware", "src", "app", "PhraseTableAll.inc")
-CARD = os.path.join(REPO, "content", "phrases", "card")
+CARD = os.path.join(REPO, "content", "made", "phrases")
 BAKER = os.environ.get("PHRASE_CARD", os.path.join(REPO, "tests", "build", "phrase_card"))
 BUILTIN_MAX = 12   # phrases compiled in (the flash freeze): the rest are card files
 KINDS = {"kick": "Kick", "snare": "Snare", "hat": "Hat", "perc": "Perc", "bass": "Bass", "chord": "Chord", "lead": "Lead", "arp": "Arp"}
@@ -203,23 +203,21 @@ def main(argv):
         for path, text in tables:
             open(path, "w").write(text)
             print("wrote %s" % os.path.relpath(path, REPO))
-        print("now rebuild tests/build (phrase_card reads PhraseTableAll.inc) and run tools/phrases.py card")
         return 0
     if argv[1] == "card" and not errs:
         os.makedirs(CARD, exist_ok=True)
         for f in os.listdir(CARD):
             os.remove(os.path.join(CARD, f))
-        for f, b in card_files().items():
+        files = card_files()
+        for f, b in files.items():
             open(os.path.join(CARD, f), "wb").write(b)
-            print("wrote content/phrases/card/%s" % f)
+            print("wrote content/made/phrases/%s" % f)
+        open(os.path.join(CARD, ".made"), "w").write("".join(f + "\n" for f in files))   # the build's stamp, and tools/card_files.py's list
         return 0
     if argv[1] == "check" and not errs:
         for path, text in tables:
             if not os.path.exists(path) or open(path).read() != text:
                 errs.append("%s is stale: run tools/phrases.py gen" % os.path.relpath(path, REPO))
-        have = {f: open(os.path.join(CARD, f), "rb").read() for f in sorted(os.listdir(CARD))} if os.path.isdir(CARD) else {}
-        if not errs and "--no-build" not in argv and have != card_files():
-            errs.append("content/phrases/card is stale: run tools/phrases.py card")
     for e in errs:
         print("FAILED: " + e)
     if not errs:

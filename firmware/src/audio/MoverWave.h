@@ -15,6 +15,7 @@
 // Header-only: it inlines into the instrument's interrupt code. No state outside WaveRun, no allocation, no library call.
 #include <stdint.h>
 
+#include "app/Mover.h"
 #include "audio/Waves.h"
 #include "core/Random.h"
 #include "core/Tick.h"
@@ -33,6 +34,21 @@ struct WaveSet {
     float phase = 0.0f;          // 0..1, added to WITH SONG's place, and where a run begins
     float fadeSec = 0.0f;        // a run's rise from nothing
 };
+
+// A stored mover's wave (app/Mover.h).
+inline WaveSet waveOf(const app::Mover& m) {
+    WaveSet s;
+    s.wave = (Wave)(m.source - app::MSRC_WAVE);
+    s.start = m.start < kWaveStarts ? (WaveStart)m.start : WaveStart::WithSong;
+    s.oneWay = s.wave == Wave::Pluck;
+    s.cycleTicks = m.rate > 0 ? (uint32_t)m.rate : 0u;
+    s.hz = m.rate < 0 ? (float)-m.rate * 0.01f : 1.0f;
+    const float k = lean::fclamp((float)m.skew * 0.001f, -1.0f, 1.0f);
+    s.skew = s.wave == Wave::Random ? (k > 0.0f ? k : 0.0f) : 0.5f + 0.5f * k;
+    s.phase = m.phase < 1000 ? (float)m.phase * 0.001f : 0.0f;   // count-ok: thousandths
+    s.fadeSec = (float)m.fade * 0.001f;
+    return s;
+}
 
 // A place in a wave: how far into its cycle (0..1), and which cycle it is.
 struct WavePlace { float p; uint32_t cycle; };

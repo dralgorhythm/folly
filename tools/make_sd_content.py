@@ -6,15 +6,16 @@
     FOLLY/PACKS/PRISM/BANKS.NPK   PRISM's card wavetable banks + CREDITS.TXT (content/data/banks, made by bake_banks; made here when missing)
     FOLLY/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py); a sample pack's CREDITS.TXT
     FOLLY/KITS/ALTS.TXT           the factory kits' role alternates, for role scroll (content/kits/ALTS.TXT, made by engine_presets.py gen)
-    FOLLY/KITS/*.KIT              the kits that play the sample packs (content/kits/card, made by card_kits.py)
-    FOLLY/PHRASES/*.PHR           the factory phrases not compiled in (content/phrases/card, made by phrases.py card)
+    FOLLY/KITS/*.KIT              the kits that play the sample packs (content/made/kits, made here by card_kits.py)
+    FOLLY/PHRASES/*.PHR           the factory phrases not compiled in (content/made/phrases, made here by phrases.py card)
     FOLLY/SAMPLES/<FOLDER>/*.wav    the factory sample packs' one-shots and their TAGS.TXT (content/packs/NAME/Sample, made by sample_pack.py)
     FOLLY/BD/SPLASH.NBD           the start-up picture's scenery (content/art/splash.nbd, made by tools/art/splash.py); without it the board shows the plain mark
     FOLLY/BD/bdNNNNN.nbd          each world's scenery, NNNNN its unit id in core/Id.h (tests/board/backdrops, baked by bake_backdrop.py; the browser's and the tests' copy too)
 All but the firmware image is in FOLLY, and nothing of the player's ever is: an update replaces that folder whole (docs/INSTALL.txt). Theirs, never in a
 release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir> [--finds]
---finds: for a DBOY_FINDS build (staged), its page's pictures too, two for each place (content/art/finds_*.nbd, made by tools/art/finds_*.py)"""
+--finds: for a DBOY_FINDS build (staged), its page's pictures too: the shore's, and two for each place (content/art/finds_*.nbd, made by tools/art/finds_*.py)"""
 import json, os, re, shutil, sys
+import card_files
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 out = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else sys.exit(__doc__)
@@ -32,10 +33,10 @@ for f in sorted(os.listdir(f"{ROOT}/tests/board/backdrops")):
         shutil.copy(f"{ROOT}/tests/board/backdrops/{f}", f"{out}/FOLLY/BD/bd{units[unit] + 1000 * cast:05d}.nbd")
         nscenes += 1
 if "--finds" in sys.argv:
-    for place in ("beach", "village"):
+    for place in ("beach", "village", "woods", "lake"):
         for cast, over in (("", 0), ("_cast", 1000)):
             shutil.copy(f"{ROOT}/content/art/finds_{place}{cast}.nbd", f"{out}/FOLLY/BD/bd{units['finds' + place] + over:05d}.nbd")
-if "--knock" in sys.argv:   # the shore of a build with DBOY_KNOCK
+if "--knock" in sys.argv or "--finds" in sys.argv:   # the evening shore
     for f, over in (("evening", 0), ("evening_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}.nbd", f"{out}/FOLLY/BD/bd{units['evening'] + over:05d}.nbd")
 nprs = 0
@@ -52,13 +53,14 @@ else:
     print("no firmware image yet (build the firmware, then tools/make_sd_firmware.py)")
 os.makedirs(f"{out}/FOLLY/KITS", exist_ok=True)
 shutil.copy(f"{ROOT}/content/kits/ALTS.TXT", f"{out}/FOLLY/KITS/ALTS.TXT")   # the factory kits' role alternates (engine_presets.py gen)
-kits = [f for f in sorted(os.listdir(f"{ROOT}/content/kits/card")) if f.endswith(".KIT")]
+card_files.ensure()   # the kits and the phrases
+kits = [f for f in sorted(os.listdir(f"{ROOT}/content/made/kits")) if f.endswith(".KIT")]
 for f in kits:
-    shutil.copy(f"{ROOT}/content/kits/card/{f}", f"{out}/FOLLY/KITS/{f}")
+    shutil.copy(f"{ROOT}/content/made/kits/{f}", f"{out}/FOLLY/KITS/{f}")
 os.makedirs(f"{out}/FOLLY/PHRASES", exist_ok=True)
-for f in sorted(os.listdir(f"{ROOT}/content/phrases/card")):
+for f in sorted(os.listdir(f"{ROOT}/content/made/phrases")):
     if f.upper().endswith(".PHR"):
-        shutil.copy(f"{ROOT}/content/phrases/card/{f}", f"{out}/FOLLY/PHRASES/{f}")
+        shutil.copy(f"{ROOT}/content/made/phrases/{f}", f"{out}/FOLLY/PHRASES/{f}")
 npacks = nsamples = 0
 banks = f"{ROOT}/content/data/banks/BANKS.NPK"
 baker = f"{ROOT}/tests/build/bake_banks"

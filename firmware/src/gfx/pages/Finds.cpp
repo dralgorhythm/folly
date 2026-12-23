@@ -3,9 +3,10 @@
 #if DBOY_FINDS
 // FINDS, INFO's third face (app/Finds.h, app/modes/FindsMode.h): a place at dusk, and in it what the player has turned up. What has not turned up yet is
 // there as a shape a step darker than what is behind it; the one FIND has picked has an outline, and the plate beside the knobs says how to find it.
-//   PLACE   the place
+//   PLACE   the shore, then the places
 //   FIND    the thing: its hint, or the song it was found in
-//   1 to 8  the things, in the order of the lamps: a press moves one
+//   1 to 8  the things, in the order of the lamps: a press moves one. On the shore: 1 to 4 open a place
+#include "gfx/KnockFace.h"
 #include "views/WorldView.h"
 
 namespace gfx::page {
@@ -15,7 +16,7 @@ using scenes::nearest;
 
 namespace {
 
-constexpr const FindScene* kPlaces[] = {&kFindsBeach, &kFindsVillage};   // in the order of app::FindPlace
+constexpr const FindScene* kPlaces[] = {&kFindsBeach, &kFindsVillage, &kFindsWoods, &kFindsLake};   // in the order of app::FindPlace
 static_assert(sizeof(kPlaces) / sizeof(kPlaces[0]) == (size_t)FindPlace::Count, "a scene for each place");
 
 int placeOf(const Ui& ui) { return (int)kFindRows[ui.findsPage().picked()].place; }
@@ -72,14 +73,48 @@ void stands(const Thing& a) {
     ink(a, a.s.pose, a.s.off);
 }
 
-const Backdrop* findsBackdrop(const Ui& ui) { return views::backdropOf(kPlaces[placeOf(ui)]->art); }
+void hangs(const Thing& a, const Pose& p, float swing, float far, float curl, bool rim) {
+    constexpr int kRows = 2;
+    if (!rim && a.picked && a.g >= 1.0f) hangs(a, p, swing, far, curl, true);
+    for (int y = 0; y < p.ink.h; y += kRows) {
+        const int h = p.ink.h - y < 2 * kRows ? p.ink.h - y : kRows;   // (the last strip takes the odd row)
+        const float u = (float)(y + h) / (float)p.ink.h;
+        const int off = nearest(far * u * sinf(swing - curl * u));
+        if (!rim) ink(a, {{p.ink.x, (int16_t)(p.ink.y + y), p.ink.w, (int16_t)h}, {}, p.x, (int16_t)(p.y + y)}, {off, 0});
+        else {
+            const Figure strip{p.flat.x, (int16_t)(p.flat.y + y), p.flat.w, (int16_t)h};
+            for (const Spot d : {Spot{-kPx, 0}, {kPx, 0}, {0, kPx}}) put(a, strip, p.x * kPx + off + d.x, (p.y + y) * kPx + d.y, kFindHalo, 255);
+        }
+        if (h > kRows) break;
+    }
+}
+
+const Backdrop* findsBackdrop(const Ui& ui) {
+    if (!ui.findsPage().onShore()) return views::backdropOf(kPlaces[placeOf(ui)]->art);
+    int n = 0;
+    for (int p = 0; p < (int)FindPlace::Count; ++p) n += ui.finds().foundIn((FindPlace)p);
+    return evening(views::backdropOf(core::unit::Evening), n * kEveningSteps / kShoreLights);
+}
+
+static void shore(Canvas& cv, const Ui& ui) {
+    ShoreScene s;
+    s.cast = views::backdropOf(core::unit::Evening + kCast);
+    s.ms = ui.nowMs();
+    s.picked = ui.findsPage().picked();
+    for (int i = 0; i < kFinds; ++i) {
+        s.found |= (uint32_t)ui.finds().found(i) << i;
+        s.fresh[i] = ui.findsPage().fresh(i, s.ms);
+    }
+    drawShore(cv, s);
+}
 
 void drawFinds(Canvas& cv, const Ui& ui, uint32_t acc) {
     const FindsMode& page = ui.findsPage();
     const int picked = page.picked(), place = placeOf(ui), first = place * kFindsAPlace;
     const uint32_t now = ui.nowMs();
     const FindScene& in = *kPlaces[place];
-    if (const Backdrop* const sheet = views::backdropOf(in.art + kCast)) {
+    if (page.onShore()) shore(cv, ui);
+    else if (const Backdrop* const sheet = views::backdropOf(in.art + kCast)) {
         uint8_t there = 0;
         for (int i = 0; i < kFindsAPlace; ++i) there = (uint8_t)(there | ui.finds().found(first + i) << i);
         for (const bool standing : {false, true})
@@ -108,6 +143,14 @@ void drawFinds(Canvas& cv, const Ui& ui, uint32_t acc) {
 
 void findLamp(Canvas& cv, const Ui& ui, int key, int cx, int cy, uint32_t acc) {
     constexpr int kSize = 12, kLit = 26;
+    if (ui.findsPage().onShore()) {   // a place: a ring, a dot in it once something is found there, full with all eight
+        const int n = ui.finds().foundIn((FindPlace)key);
+        if (key == placeOf(ui)) cv.fill(cx - kLit / 2, kPillY + 3, kLit, kPillH - 6, mix(acc, 0x100d0a, 60), 255, 4);
+        if (n < kFindsAPlace) cv.stroke(cx - kSize / 2, cy - kSize / 2, kSize, kSize, 2, n ? kFindHalo : kCapMute, false, n ? 255 : 150, kSize / 2);
+        const int dot = n == kFindsAPlace ? kSize : n ? kSize / 2 : 0;
+        if (dot) cv.fill(cx - dot / 2, cy - dot / 2, dot, dot, kFindHalo, 255, dot / 2);
+        return;
+    }
     const int i = placeOf(ui) * kFindsAPlace + key;
     if (i == ui.findsPage().picked()) cv.fill(cx - kLit / 2, kPillY + 3, kLit, kPillH - 6, mix(acc, 0x100d0a, 60), 255, 4);
     if (ui.finds().found(i)) cv.fill(cx - kSize / 2, cy - kSize / 2, kSize, kSize, kFindHalo, 255, kSize / 2);
