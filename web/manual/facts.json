@@ -261,6 +261,16 @@
   "SLICE EDIT": ["SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"],
   "REC": ["SOURCE", "GAIN", "CAPTURE", "THRESHOLD", "INPUT", "MONITOR", "AUTO STOP", "TIME LEFT"]
 },
+"laneEffects": [
+  "DELAY",
+  "ROOM",
+  "CHORUS",
+  "CRUSH",
+  "AMP",
+  "PHASER",
+  "STUTTER",
+  "RESONATOR"
+],
 "models": {
   "DELAY": [["DIGITAL", "SMEAR"], ["PINGPONG", "CROSS"], ["TAPE", "AGE"], ["LORES", "CRUSH"], ["REVERSE", "SWELL"], ["PITCH", "INTERVAL"]],
   "REVERB": [["HALL", "DIFFUSE"], ["PLATE", "DIFFUSION"], ["ROOM", "EARLY"], ["SPRING", "TENSION"], ["CLOUD", "SHIMMER"]]
@@ -305,7 +315,7 @@
   {"suit": "Move", "slot": "WHAT", "bars": 2, "name": "Chop It Up", "line": "Cut it up and spit it back.", "plain": "Chops the busiest lane in fours and crushes its BITS, 2 bars."},
   {"suit": "Move", "slot": "WHEN", "bars": 1, "name": "Stutter", "line": "The needle sticks on one word.", "plain": "Doubles the rate of the busiest lane for one bar."},
   {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Chipmunk", "line": "Someone breathed the balloon.", "plain": "Raises the highest lane's pitch an octave."},
-  {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Pump", "line": "Let the floor breathe in.", "plain": "Raises DUCK on all lanes, so the kick pumps the mix."},
+  {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Pump", "line": "Let the floor breathe in.", "plain": "Raises PUMP on all lanes, so the kick pumps the mix."},
   {"suit": "Move", "slot": "WHERE", "bars": 2, "name": "Music Box", "line": "Wind it up, watch it turn.", "plain": "Mutes all but highest lane, lowers Energy, raises its REVERB."},
   {"suit": "Dare", "slot": "WHEN", "bars": 0, "name": "Wrong Foot", "line": "Seven steps to a four-step dance.", "plain": "Sets the selected lane's LENGTH to 7 steps."},
   {"suit": "Move", "slot": "WHERE", "bars": 1, "name": "Trapdoor", "line": "The floor opens for one bar. Mind the gap.", "plain": "Mutes the floor lanes (kick, snare) for one bar."},
@@ -335,7 +345,7 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Blown Fuse", "line": "It was loud. Then it was dark. Then loud.", "plain": "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Kite Season", "line": "Let out more string.", "plain": "Every lane drifts by itself. Constellation on A. 112 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Lemon Soda", "line": "Shake it first.", "plain": "Synth-pop that skips, in A major. Tombola on A. 148 BPM."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "Long Cable", "line": "Plug it into everything.", "plain": "Dub. Every lane has its own effects. Sandpile on A. 76 BPM."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Long Cable", "line": "Plug it into everything.", "plain": "Dub, through all six lane effects. Sandpile on A. 76 BPM."}
 ],
 "errors": {
   "EffectsAllTaken": "ALL # EFFECTS TAKEN: @",

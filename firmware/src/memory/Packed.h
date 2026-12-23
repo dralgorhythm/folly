@@ -3,8 +3,8 @@
 
 #include <stdint.h>
 
-// What is packed in flash and used from SDRAM: every text, tables that are read when something is chosen or loaded, and with the option
-// DBOY_PACKED_CODE the pages and scenes and what the keys do on them. A pointer to it is an ordinary pointer: the linker places it where it is used
+// What is packed in flash and used from SDRAM: every text, tables that are read when something is chosen or loaded, and
+// the pages and scenes and what the keys do on them. A pointer to it is an ordinary pointer: the linker places it where it is used
 // (.packed in platform/STM32H723ZGTX_FLASH.ld says what), and it is unpacked there once. The code that runs from ITCM is packed with it, and copied.
 namespace memory {
 

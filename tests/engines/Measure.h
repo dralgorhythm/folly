@@ -1,5 +1,6 @@
-// What the engine tests measure, shared by every tests/engines/test_<engine>.cpp: the checks, the sound measures the kernel bounds are written
-// in (docs/KERNEL_BOUNDS.md), and the 16-bit WAV goldens. Header-only: each test is its own executable.
+// What the engine tests measure, shared by every tests/engines/test_<engine>.cpp: the checks, the sound measures its kBounds are written
+// in, and the 16-bit WAV goldens. Header-only: each test is its own executable.
+// Decay is the time to -60 dB from the peak. The centroid is weighted by power: by magnitude, a decaying tone's skirts pull it up.
 #pragma once
 #include <cmath>
 #include <complex>
