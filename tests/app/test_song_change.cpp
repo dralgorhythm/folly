@@ -177,8 +177,8 @@ static void testPhraseOnTheLine(bool card) {
     int missing = 0;
     ok(r.sv.loadSlot(4, m, missing) && m.phrases[11].id == 71, "(and reads back)");
     r.play(); r.to(3);
-    if (card) {   // a card that turns no phrase is on the table: it stays over the new song, and the line still brings the one phrase
-        r.tp.landings.push({core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});   // Deep Water, a What
+    if (card) {   // a card on the table goes home with the old song, on the line: the new song starts under none, and the line brings the one phrase
+        r.tp.landings.push({core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("M09")});   // Human Touch, a What
         r.to(5);
         ok(r.tp.cards.any(), "(a card is on the table)");
     }
@@ -186,13 +186,15 @@ static void testPhraseOnTheLine(bool card) {
     r.load(4);
     r.to(15);
     ok(r.tp.song.waits() && r.tp.song.need.phrases == 1u << 11, "the line is asked for the one phrase its Ground plays");
+    if (card) ok(r.tp.cards.any(), "(the card is still down at the bar's end)");
     r.to(18);
-    ok(r.tp.song.need.phrases == 1u << 11, card ? "and brought that one alone, under the card" : "and brought that one alone");
+    if (card) ok(!r.tp.cards.any(), "the card has gone home with the old song");
+    ok(r.tp.song.need.phrases == 1u << 11, "and brought that one alone");
     r.to(40);
     bool every = true;
     for (int g = 16; g < 40; ++g) every = every && (r.sink.lanes[(size_t)g] >> 4 & 1);
     ok(every && r.all(16, 40, kNew), "the phrase sounds on every step from the bar line");
-    ok(r.pj->phrases[3].id == 63 && (card || r.isNew()), "and the phrases other Grounds play are in too");
+    ok(r.pj->phrases[3].id == 63 && r.isNew(), "and the phrases other Grounds play are in too");
 }
 
 static void testOnTheBar() {

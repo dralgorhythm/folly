@@ -85,8 +85,8 @@ inline void exchange(T& a, T& b) { exchange(&a, &b, sizeof(T)); }
 constexpr size_t kHeadFrom = offsetof(Project, bpm), kHeadTo = offsetof(Project, hand);   // bpm, swing, key, scale, master, TEMP's two
 constexpr size_t kTailFrom = offsetof(Project, rowKits), kTailTo = offsetof(Project, kit);   // the row's kit names and its counts
 
-// The phrases Ground `ground` of `next` plays the moment it lands: its lanes'. The main loop's, before it posts the change. (A song that
-// lands under a card, which can give a lane another phrase on the same line, brings all: Sequencer::songLand, Ui::songNeeds.)
+// The phrases Ground `ground` of `next` plays the moment it lands: its lanes'. The main loop's, before it posts the change. (A song whose
+// row lands a card on that line, which can give a lane another phrase there, brings all: Ui::songNeeds.)
 DBOY_COLD __attribute__((noinline)) inline SongNeed needs(const Project& next, int ground) {
     SongNeed need{0};
     for (const LaneHead& h : next.grounds[ground].lanes)

@@ -1215,7 +1215,7 @@ DBOY_COLD void Sequencer::rowHome(core::Tick t) {
 }
 // Another song on this bar line (app/SongSwap.h). All the old one moved goes home in it first, so it leaves as the player made it; then the
 // two change places as far as a step can read. No voice stops and no echo is cleared: the old song's tails ring over the line. The cards
-// on the table stay and sit on the new values, as over a kit.
+// on the table have gone home with the rest (knobsHome): the new song starts under none.
 DBOY_COLD void Sequencer::songLand(core::Tick t) {
     songDue_ = false;
     SongSwapLog& s = tp_.song;
@@ -1225,16 +1225,12 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     tempOver(tp_.temp);
     knobsHome(pj_, tp_.knobs, tp_.cards);
     tp_.knobs.n = 0;
-    tp_.cards.unbase(pj_);
     const int to = s.ground < kGrounds ? s.ground : 0;
     s.left = tp_.pat;
     const bool row = s.row;
-    if (uint16_t held; tp_.cards.phrasesUnder(&held, 1)) s.need = SongNeed();   // (a card that turns phrases is on the table and can give a
-                                                                             // lane another on this very line: every phrase comes)
     s.matches(pj_.loud, s.other->loud);
     songswap::first(pj_, *s.other, to, row, s.need);
     pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
-    tp_.cards.rebase(pj_);
     performers_.drop();   // (what glided was the other song's)
     soundsLanded_ = true;
     tp_.nextPat = -1;
