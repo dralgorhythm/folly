@@ -153,12 +153,12 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         case MixPages::Pump: drawPump(cv, ui, f); break;
         default: drawFxScene(cv, ui, f, p.view(), {0, 0, kWidth, kHeight}); break;
     }
-    if (p.off() >= 0 && ui.pattern().fxOff >> p.off() & 1) {   // off in this Ground: the place in the dark, and the words that say so
+    if (ui.pattern().fxOff >> p.off() & 1) {   // off in this Ground: the place in the dark, and the words that say so
         cv.fill(0, kMainTop, kWidth, kMainH, kBox, 150);
         Text t;
         t.add("OFF IN G").num((int)(&ui.pattern() - ui.project().grounds) + 1);
         says(cv, t.c_str());
-    } else if (const char* const first = f.active >= 0 ? p.waitsFor(f.active) : nullptr) says(cv, first);
+    }
     Text t;
     if (p.models()) t.add(GLYPH_OK "  ");
     if (p.choosing()) {

@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "app/CostBridge.h"
 #include "app/FxKinds.h"
 #include "app/FxPresets.h"
 #include "app/Panel.h"
@@ -69,7 +70,7 @@ int MixPages::view() const {
     }
 }
 
-int MixPages::off() const { return page_ == SendA || page_ == SendB ? view() : page_ == Pump ? (int)OFF_DUCK : page_ == Filter ? (int)OFF_PUNCH : -1; }
+int MixPages::off() const { return page_ == SendA || page_ == SendB ? view() : page_ == Pump ? (int)OFF_DUCK : page_ == Filter ? (int)OFF_PUNCH : page_ == Comp ? (int)OFF_COMP : (int)OFF_EQ; }
 
 const char* MixPages::name() const {
     static const char* const kNames[PAGES] = {"MIX", "FILTER", "EQ", "COMP", "PUMP", "", ""};
@@ -95,15 +96,31 @@ int MixPages::presets() const { return page_ == SendA || page_ == SendB ? fxPres
 int MixPages::preset() const { return fxPresetNow(p_.project().fx, view()); }
 const char* MixPages::choiceName(int i) const { return presets_ ? fxPresetName(view(), i) : modelName(i); }
 
-const char* MixPages::waitsFor(int knob) const {
-    constexpr int kReso = 1, kDepth = 3, kAmount = FxMode::kKnobs - 1;   // count-ok: where knobs() has them
+// Whether something goes into the send slot on show: a lane's send, a step's or a mover's, or DELAY through INTO REVERB
+bool MixPages::fed() const {
+    static_assert(cost::kFxDelay == 1 << SLOT_DELAY && cost::kFxReverb == 1 << SLOT_REVERB && cost::kFxChorus == 1 << SLOT_CHORUS, "an effect's bit is its place");
+    const Project& pj = p_.project();
+    return fxMaskOf(pj, 0) >> view() & 1 || fx_.stepsBring(kLockColour + (slot() ? engines::colour::REVERB : engines::colour::DELAY));
+}
+
+// The knob just turned is not heard while another stands at rest: name that one. (No lane with PUMP: FxMode says that)
+void MixPages::whyNot(const Bind& b) const {
     const FxSettings& fx = p_.project().fx;
-    if (up_) return nullptr;
+    const auto rests = [&](int arg) { return !fx_.stepsBring(fx_.lockKey(arg)); };
     switch (page_) {
-        case Filter: return knob == kReso && !fx.punch[kPunchModel] && !punchAmount(fx.punch[kPunchAmount]) ? "TURN FILTER TO HEAR RESO" : nullptr;
-        case Comp: return knob != kAmount && !fx.comp[0] ? "TURN COMP TO HEAR THIS" : nullptr;   // (its ACTIVE)
-        case Pump: return knob != kDepth && !fx.comp[kFxDuckDepth] ? "TURN DEPTH TO HEAR THIS" : nullptr;
-        default: return nullptr;
+        case Filter:
+            if (b.arg == punch(kPunchReso) && !punchAmount(fx.punch[kPunchAmount]) && rests(punch(kPunchAmount))) p_.say(Toast::TurnFirst, "FILTER");
+            break;
+        case Comp:
+            if (!fx.comp[0]) p_.say(Toast::TurnFirst, "COMP");
+            break;
+        case Pump:
+            if (b.arg != comp(kFxDuckDepth) && !fx.comp[kFxDuckDepth] && rests(comp(kFxDuckDepth))) p_.say(Toast::TurnFirst, "DEPTH");
+            break;
+        case SendA: case SendB:
+            if (!fed()) p_.say(Toast::NoLaneSends);
+            break;
+        default: break;
     }
 }
 
@@ -158,10 +175,13 @@ bool MixPages::describe(const Bind& b, int i, Cell& c) const {
 }
 
 bool MixPages::apply(const Bind& b, int d) {
-    if (b.id == Model) { turnModel(d); return true; }
-    if (b.id == Preset) { turnPreset(d); return true; }
-    if (b.id == Time) { turnTime(d); return true; }
-    return fx_.apply(b, d);
+    bool took = true;
+    if (b.id == Model) turnModel(d);
+    else if (b.id == Preset) turnPreset(d);
+    else if (b.id == Time) turnTime(d);
+    else took = fx_.apply(b, d);
+    if (took) whyNot(b);
+    return took;
 }
 
 void MixPages::turnModel(int d) {
@@ -214,10 +234,8 @@ bool MixPages::key(Key k) {
     if (page_ == Theatre) return false;
     switch (k) {
         case Key::Ok:
-            if (p_.ps.shift) {
-                if (off() >= 0) fx_.switchOff(off(), name());
-                else p_.say(Toast::NothingToSave);
-            } else if (models()) { up_ = !up_; presets_ = false; p_.dirty(); }
+            if (p_.ps.shift) fx_.switchOff(off(), name());
+            else if (models()) { up_ = !up_; presets_ = false; p_.dirty(); }
             else p_.say(Toast::NothingToPick);
             return true;
         case Key::Clear:

@@ -58,6 +58,7 @@ class FxSection {
     void setPanned(uint32_t which) { rack_->panned = which; }
     void setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs]);   // a lane's LOW, MID, HIGH and COMP (LaneStrip::set)
     void moveStrip(int part, const float by[lane::LaneStrip::kKnobs]);                 // what its movers add, -1..1 of each knob's whole way
+    void flatStrips(bool on);   // every lane's LOW, MID and HIGH switched off (app::OFF_EQ), COMP as it is
     const lane::LaneStrip& strip(int part) const { return rack_->strip[part]; }
     // What pages read of the lanes' sound and the mix's. `look`: once a block, before the section is or is not run: true while a page asks, and then it has to run
     lane::LaneScope* scope() { return scope_; }
@@ -193,6 +194,7 @@ class FxSection {
     void playStrip(int p, float* l, float* r, int n);
     void playPan(int p, float* l, float* r, int n);
     lane::LaneStrip::Law stripLaw_ = {};
+    bool flat_ = false;       // flatStrips
     uint32_t strips_ = 0;   // a bit per lane: its strip has something to do
     lane::LaneRack* rack_ = nullptr;   // made in init (LaneRack's operator new says where)
     lane::LaneScope* scope_ = nullptr;   // on the heap (SDRAM on the board)

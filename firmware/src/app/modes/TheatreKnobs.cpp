@@ -42,11 +42,7 @@ void TheatreKnobs::whyNoPump() const {   // the lane's PUMP turned, and nothing 
 }
 
 void TheatreKnobs::whyNoDepth() const {
-    if (p_.project().fx.comp[kFxDuckDepth]) return;
-    const int key = fx_.lockKey(FxMode::pack(FX_COMP, kFxDuckDepth));
-    const Ground& g = p_.pattern();
-    for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].key == key) return;   // (its steps bring it)
-    p_.say(Toast::PumpDepthOff);
+    if (!p_.project().fx.comp[kFxDuckDepth] && !fx_.stepsBring(fx_.lockKey(FxMode::pack(FX_COMP, kFxDuckDepth)))) p_.say(Toast::PumpDepthOff);
 }
 
 void TheatreKnobs::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature

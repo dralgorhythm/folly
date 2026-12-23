@@ -1600,7 +1600,9 @@ void Instrument::render(float* left, float* right, int frames) {
     }
     if (slotOffWant_ != slotOffOn_ || insertOffWant_ != insertOffOn_) laySwitches();   // MIDI's switches (#400)
     if (!fxHoldReq_) {
-        res_.restFx(pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].fxOff);
+        const uint8_t rests = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].fxOff;
+        res_.restFx(rests);
+        fx_.flatStrips(rests >> app::OFF_EQ & 1);
         const app::FxSettings& fx = res_.fx();
         fx_.apply(fx, bpm(), res_.made());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
         useFx = fx_.active();
