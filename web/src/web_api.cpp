@@ -287,9 +287,7 @@ struct WebServices : HostServices {
         return true;
     }
     bool keepsPlaying() override { return true; }   // (a tab is closed without a STOP)
-    bool writeControllers(const char* text, size_t n) override { changed.insert("MIDI.TXT"); return HostServices::writeControllers(text, n); }
-    bool writeFinds(const char* text, size_t n) override { changed.insert("FINDS.TXT"); return HostServices::writeFinds(text, n); }
-    bool writeKnock(const char* text, size_t n) override { changed.insert("KNOCK.TXT"); return HostServices::writeKnock(text, n); }
+    bool writeText(app::CardText which, const char* text, size_t n) override { changed.insert(app::kCardTextFile[(int)which]); return HostServices::writeText(which, text, n); }
     KitKept keepKit(const Kit& k, int& at) override {
         const KitKept r = HostServices::keepKit(k, at);
         if (r == KitKept::Kept) changed.insert(std::string("KIT/") + kitBank.at(at).name);
