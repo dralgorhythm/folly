@@ -47,6 +47,20 @@ struct Comp {
 };
 void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& moves, float dtMs, bool opened);
 
+// PUMP, core::unit::SunField and its cast (tools/art/sun_field.py): a field of sunflowers, one a lane, and the sun is the lane that pushes them. Its rays
+// shoot out as it sounds, and the flowers bow, each as deep as its lane is set, the nearest to the sun first. LENGTH is how long they stay down, and how
+// long their shadows are; FOLLOW is the glow round the sun, how much they mind its loudness. On MIX's stage, as COMP.
+struct Pump {
+    int by = 0, shown = 1;         // the lane that is the sun (-1: none), the one whose flower stands in front (-1: none)
+    float lengthMs = 160.0f;
+    float follow = 0.0f;           // 0..1
+    const float* lane = nullptr;   // 0..1, how much each of them is pushed, cap::kLanes
+    const uint32_t* colours = nullptr;
+    float dip = 0.0f;              // 0..1 now (fx/Duck.h, level)
+    float pushDb = -90.0f;         // how loud the sun's lane is now
+};
+void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& moves, float dtMs, bool opened);
+
 }  // namespace scenes
 }  // namespace gfx
 

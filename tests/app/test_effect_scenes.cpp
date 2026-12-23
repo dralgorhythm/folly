@@ -138,6 +138,27 @@ int main() {
         c.takenDb = 12.0f;
         CHECK(differs(low, p.next(true)) > 1000, "a hit moves %d art pixels", differs(low, p.next(true)));
     }
+    {
+        float lane[cap::kLanes];
+        uint32_t colours[cap::kLanes];
+        for (int l = 0; l < cap::kLanes; ++l) lane[l] = 0.1f * (float)l, colours[l] = 0xe06e3c + (uint32_t)l * 0x0c1408;
+        scenes::Pump u;
+        u.lane = lane;
+        u.colours = colours;
+        u.shown = 7;
+        u.pushDb = -20.0f;
+        const Place cast("sunfield_cast", 0, nullptr);
+        Place p("sunfield", 4, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::sunField(cv, &cast.still, u, m, h.dtMs(), h.opened()); });
+        turnAll(p, {{"LENGTH", &u.lengthMs, 20.0f, 1000.0f, true}, {"FOLLOW", &u.follow, 0.0f, 1.0f}, {"LANE", &lane[7], 0.0f, 1.0f}});
+        CHECK(p.used < 34u * 1024u, "PUMP leaves the page's own things %zu B of the list", sizeof arena - p.used);
+        const std::vector<uint16_t> up = p.next(true, 60);
+        u.dip = 1.0f;
+        CHECK(differs(up, p.next(true, 3)) > 2000, "a hit moves %d art pixels", differs(up, p.next(true)));
+        u.dip = 0.0f;
+        p.next(true, 60);
+        u.by = 3;   // PUSHED BY: the sun is another lane, its flower goes and the old one's comes
+        CHECK(differs(up, p.next(true)) > 150 && differs(up, p.next(true, 60)) > 1000, "PUSHED BY moves %d art pixels", differs(up, p.next(true)));
+    }
     if (fails) printf("%d failed\n", fails);
     else printf("the effects' places: ok\n");
     return fails != 0;
