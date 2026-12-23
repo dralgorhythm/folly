@@ -142,10 +142,10 @@ struct Rig {
     QuietSink sink;
     Sequencer* seq = nullptr;
     HitRing ring;
-    void play(int blocks) {
+    void play(int blocks, int frames = 128) {
         if (!seq) { seq = new Sequencer(*pj, tp, sink); seq->setSampleRate(48000); seq->setHitRing(&ring); sv.ring = &ring; sv.seq = seq; }
         if (!tp.playing) key(Key::Play);
-        for (int b = 0; b < blocks; ++b) { seq->process(128, sv.now); if (b % 8 == 7) { sv.now += 21; ui->tick(); } }
+        for (int b = 0; b < blocks; ++b) { seq->process(frames, sv.now); if ((b + 1) * frames % 1024 == 0) { sv.now += 21; ui->tick(); } }
     }
     // Starter `key` (C03) dealt with its kit, played `blocks` (0: not started), its world on the page from lane `lane` (one that taps slot A)
     void starter(const char* key, int lane, int blocks) {
