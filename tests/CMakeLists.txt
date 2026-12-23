@@ -105,7 +105,7 @@ target_include_directories(show_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 with_engines(show_test)
 target_compile_options(show_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME show COMMAND show_test)
-add_executable(take_test app/test_take.cpp app/test_take_play.cpp app/test_round_live.cpp app/test_take_sampler.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+add_executable(take_test app/test_take.cpp app/test_take_play.cpp app/test_round_live.cpp app/test_keep.cpp app/test_take_sampler.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
 target_include_directories(take_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(take_test)
 target_compile_options(take_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -481,7 +481,7 @@ target_compile_options(theatre_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME theatre COMMAND theatre_test)
 
 # The effects' own places (gfx/scenes/EffectScenes.h).
-add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/Television.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/CiderPress.cpp ../firmware/src/gfx/scenes/SunField.cpp ../firmware/src/gfx/scenes/Fountains.cpp ../firmware/src/gfx/scenes/Lavender.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/Television.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/CiderPress.cpp ../firmware/src/gfx/scenes/SunField.cpp ../firmware/src/gfx/scenes/Fountains.cpp ../firmware/src/gfx/scenes/Lavender.cpp ../firmware/src/gfx/scenes/Orchard.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(effect_scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(effect_scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME effect_scenes COMMAND effect_scenes_test)
@@ -844,7 +844,7 @@ endif()
 # cost change is held to: fx_cost_render compares it with tests/fx/golden (60 dB, the "same sound" line of design section 12.3).
 set(FX_SRCS ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp
     ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp ../firmware/src/engines/Colour.cpp)
-set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/DelayCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/GampEffect.cpp
+set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/GampEffect.cpp
     ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp_float STATIC ${FX_DSP_SRCS})
 target_include_directories(fw_dsp_float PUBLIC "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

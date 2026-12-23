@@ -12,7 +12,7 @@
 #include "app/CostBridge.h"
 #include "audio/PatchMap.h"
 #include "engines/Cathode.h"
-#include "lean/LeanDsp.h"
+#include "lean/LeanOld.h"
 #include "lean/LeanPart.h"
 
 namespace engines {

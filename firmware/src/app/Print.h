@@ -20,7 +20,7 @@ inline StepCore playedStep(const RingHit& h) {
     s.gate = h.gate;
     s.prob = 100;                                 // it played: chance is frozen
     s.micro = (int8_t)ringMicro(h);
-    s.energy = packEnergy(0, cap::kRanks - 1, 1);   // ... and so is the Energy that let it through
+    s.energy = packEnergy(0, cap::kRanks - 1, ringRoll(h));   // ... and so are the Energy that let it through and the roll it had
     s.cond = COND_ALWAYS;
     return s;
 }
@@ -30,16 +30,23 @@ struct PrintPlan {
     uint8_t src[cap::kMaxSteps];      // the old step each printed step takes its locks from, or kNoStep (a world hit, or one from another Ground)
     int len = 0;                      // the lane's new length: the Ground's steps, at most cap::kMaxSteps
     int hits = 0;                     // hits printed. 0: nothing played in the window, and PRINT changes nothing
-    int merged = 0;                   // hits that fell on a step already printed (the first stands)
+    int merged = 0;                   // hits that shared a step with another, some ticks apart: a step holds one, the lane's own before a World's or a leader's, then the harder
     int cut = 0;                      // hits past the lane's length (a Ground longer than a lane)
     int window = 0;                   // the window in steps (the Ground's length)
 };
 
 // What printing lane `lane` of Ground `ground` (its length `groundSteps` steps) from `ring` writes. `gate`: a fresh step's gate.
-void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int gate, PrintPlan& out);
+// `end`: the step it ends with, one the ring has not passed by more than it keeps; kNow: the one just read.
+constexpr int32_t kNow = -1;
+void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int gate, PrintPlan& out, int32_t end = kNow);
 // Writes the plan: the lane's steps, its head (source STEPS, the new length) and its locks, each printed step taking the locks its source step had.
 // `oldLocks`: the lane's locks before the print, sorted (the undo's snapshot). Returns the locks that did not fit the Ground's pool.
 int applyPrint(Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks, int nOldLocks);
+// KEEP THAT (issue 1482): the same for a whole Ground. `out` is a copy of `was`, the Ground that played, and gets lane `lane` as it was heard: the hits of `p`
+// (planPrint's, whatever made them: steps, a rhythm, a World, a phrase, a leader), each with the locks its own step gave it, or the chord its phrase did.
+// It answers PEAK no more: what PEAK did to it is in the hits. Returns the locks that did not fit. Call it on every lane once keepBegins has let go of the old locks.
+void keepBegins(Ground& out);
+int keepLane(const Project& pj, const Ground& was, Ground& out, int lane, PrintPlan& p);
 // A phrase lane's PRINT (F03, design 15): the phrase as lane `h` plays it (ROTATE, RATE, LENGTH; every hit, whatever Energy thins), not the hits
 // the ring heard. HALF stretches each step over two (gate and offset doubled); DOUBLE keeps a step's first hit and makes both a ratchet of two.
 // No locks (a phrase holds none): every src is kNoStep.

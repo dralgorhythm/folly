@@ -82,6 +82,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
         if (name == "sunfield") id = core::unit::SunField;
         if (name == "fountains") id = core::unit::Fountains;
         if (name == "lavender") id = core::unit::Lavender;
+        if (name == "orchard") id = core::unit::Orchard;
         if (id != core::kNoUnit && cast) id = (core::UnitId)(id + gfx::kCast);
         if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
         std::ifstream file(dir + file_ + ".nbd", std::ios::binary);
@@ -483,6 +484,7 @@ inline const ScreenStateList& screenStates() {
         {"fx_crush", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); }},
         {"fx_amp", [](Rig& r) { r.holds(0, 0, core::unit::LaneAmp); r.key(Key::ModK); }},
         {"fx_phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }},
+        {"fx_stutter", [](Rig& r) { r.holds(0, 0, core::unit::LaneStutter); r.key(Key::ModK); }},
         {"fx_choosing", [](Rig& r) { r.key(Key::ModK); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // an empty place, EFFECT turned once
         {"fx_preset", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(2, 1); }},
         {"fx_dark", [](Rig& r) { for (int l = 0; l < 2; ++l) r.holds(l + 1, 0, core::unit::LaneAmp); r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // no amp left

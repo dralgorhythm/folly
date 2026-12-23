@@ -1177,6 +1177,14 @@ void readSong() {
     r.turnTo("TEMPO", "OVER 4 BARS", 1);
     r.press("PLAY"); r.wait(300); r.is(r.tp.slideBpm && r.tp.slideBpm < songs + 20, "it slides in from the Ground before"); r.press("STOP");
     r.turnTo("TEMPO", "SONG", -1);
+    r.at("Press {{key:PRINT}} on this page");
+    {
+        const std::string parts = row();
+        const std::unique_ptr<Project> was(new Project(*r.pj));
+        r.press("HOME"); r.press("PLAY"); r.bars(r.pj->grounds[r.tp.pat].bars + 1); r.press("DECK"); if (!r.ui->onSong()) r.press("FACE ON");
+        r.press("PRINT"); r.is(has(toast(r), "KEPT") && r.pj->rowLen == was->rowLen + 1, "a new Ground and its part: " + row() + toast(r));
+        r.press("UNDO"); r.is(row() == parts && !memcmp(was->grounds, r.pj->grounds, sizeof was->grounds), "one UNDO takes all of it back"); r.press("STOP");
+    }
     r.at("Put your parts in order");
     while (r.ui->rowCursor() > 0) r.press("LANE UP");
     r.press("PLAY"); r.press("REC"); r.is(r.ui->taking(), "a take");

@@ -598,6 +598,11 @@ Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, 
 - {{knob:DECK/KIT}} gives the picked part another kit: a factory kit, a kit on the card or one you kept. It changes on the bar, and your own sounds come back at a part that says `YOURS` and when the song stops. So do knobs you turn on the song's kit: they are not kept. The song remembers a card's kit by its name. On a card without that kit the part plays your own sounds, the knob shows the name with a `?`, and the song says `NO KIT` and the name when it loads.
 - A Ground can have a tempo of its own. Turn {{knob:DECK/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. Turn it on to `OVER 4 BARS`, and the tempo slides there from the Ground before instead of jumping.
 
+### Keep that
+Did all ten lanes just do something you would like to hear again? Press {{key:PRINT}} on this page. What the Ground played its last time round becomes the next empty Ground, with the luck, the Worlds, the fill and the cards in it, and a part of the song after the picked one. From then on it plays the same each time, and every hit is a step you can edit. The Ground you kept it from stays as it was, and one {{key:UNDO}} takes all of it back.
+
+A step holds one hit of a lane. Where a World put a second one right beside it, the two become one, and the page says `DOUBLES MERGED` and how many. A Ground of more than four bars keeps its first four, and the page says how many hits were cut. Knobs you turned meanwhile are not in it: that is what recording is for.
+
 ### Record a performance
 Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards, chords and knob turns are written into the song where they land, whichever page you are on. The line at the bottom says `REC SONG` until the take ends. A card that was already on the table when you began is in the song too, from its start. The lane keys still sound, but what you tap is not kept, because a Ground can come back many times in a song.
 

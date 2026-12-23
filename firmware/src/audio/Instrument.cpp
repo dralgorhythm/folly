@@ -164,6 +164,8 @@ void Instrument::endPreview() {
     previewPart_ = -1;
 }
 
+DBOY_COLD void Instrument::placeFx(int frames) { fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun()); }
+
 // The trial asked for takes over (or the lane's own sound comes back), before this block's sounds are bound.
 DBOY_COLD void Instrument::takeTrial() {
     trialStep_ = kTrialRests;
@@ -1652,6 +1654,7 @@ void Instrument::render(float* left, float* right, int frames) {
         res_.restFx(rests);
         fx_.flatStrips(rests >> app::OFF_EQ & 1);
         const app::FxSettings& fx = res_.fx();
+        if (fx_.lanes().timed()) placeFx(frames);
         fx_.setKey(pj_->key, pj_->scale);
         fx_.apply(fx, bpm(), res_.made());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
         useFx = fx_.active();

@@ -1,6 +1,7 @@
 #include "fx/FxComp.h"
 
 #include "lean/LeanDsp.h"
+#include "core/Cold.h"
 
 namespace fx {
 
@@ -11,7 +12,7 @@ static constexpr float kHpfOff = 20.0f;
 static constexpr float kSilent = 1e-12f;
 static constexpr float kGlideMs = 10.0f;
 
-void FxComp::prepare(float sr) {
+DBOY_COLD void FxComp::prepare(float sr) {
     sr_ = sr;
     fall_ = expf(-1.0f / (kPeakMs * 0.001f * sr));
     th_ = 1e9f;

@@ -27,7 +27,7 @@ of a kernel in `sdk/dsp` (`WavetableKernels.cpp`, `*TableGenerator.cpp`). `conte
 * **Frames.** A bank with more than 32 frames (26 of 200 have 64) is stored with 32: source frames at evenly spaced indices, first and last kept
   (`k * (src-1) / (n-1)`). Banks of 16 keep 16. The oscillator interpolates linearly between frames, so a 64-frame morph loses half its resolution; a
   bank whose frames are unrelated (chaotic maps, `chip.and`) loses frames outright. Use `--frames 64` in `export_wavetables.py` for the full bank (26 banks double in size).
-* **Band limiting.** Not stored. `Wavetable::build()` in the fork (`firmware/dsp/include/nemesis/dsp/WavetableOscillator.h`) takes `numFrames`, `frameLength` and a
+* **Band limiting.** Not stored. `Wavetable::build()` in the fork (`tests/ref/dsp/include/nemesis/dsp/WavetableOscillator.h`) takes `numFrames`, `frameLength` and a
   `float*` of frames, FFTs each frame and keeps harmonics `1..(frameLength/2 >> j)` for mip `j = 0..10`, one level per octave. `WavetableOscillator` picks the two
   mips bracketing the note and cross-fades them, and cross-fades the two frames bracketing `position` (0..1 across the frames). So a loader reads the int16, divides by 32768 and calls `build()`.
   Per frame that is 11 x 2048 floats (90 KB), per 32-frame bank 2.9 MB resident, far too much for the 16 MB board: PRISM's card banks are baked from these files instead (`tools/bake_banks.cpp`).

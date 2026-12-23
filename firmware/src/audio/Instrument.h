@@ -472,6 +472,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int trialNote(int p, int midi) const { return p == trialOn_ && pj_->sounds[p].preset != trial_[trialAt_].sound.preset ? app::clampi(midi + trialShift_, 0, 127) : midi; }   // (loaded: the ROOT has moved)
     const app::Sound& sound(int p) const { return p == trialOn_ ? trial_[trialAt_].sound : pj_->sounds[p]; }   // what lane p plays
     bool otherEngine(int p) const { return sound(p).engine != pj_->sounds[p].engine; }   // (its steps' locks name another engine's knobs)
+    void placeFx(int frames);   // where the song is, for the lanes' effects that keep time with it
     void takeTrial();
     int previewPart_ = -1;      // three notes for a lane with nothing to play (-1: none)
     int16_t seenTrim_[app::kSounds] = {};
