@@ -133,13 +133,13 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     // the leaves over the stroke
     if (v[md::NOISE] > 0) {
         const float t = 0.86f + 0.24f * ringing(m, 160.0f, 500.0f);
-        const float far = 60.0f + 105.0f * root4((float)v[md::BURST] * 0.002f), spin = (float)v[md::BURST] * 0.003f;
+        const float far = 45.0f + 138.0f * root4((float)v[md::BURST] * 0.002f), spin = (float)v[md::BURST] * 0.003f;
         for (int i = 0; i < kThrown; ++i) {
             const int grown = (v[md::NOISE] / 7 + i) / kThrown;   // each click grows one of them
             if (grown == 0) continue;
             const float a = kPi * ((float)i + 0.5f) / (float)kThrown + 0.25f * sinf(spin + (float)i) + 0.05f * swaying(m.runMs, 3300, (float)i), d = far * t * (0.65f + 0.35f * (float)(i % 3) * 0.5f);
             const Figure& l = kLeaf[i & 1];
-            cv.figure(sx - 9 + nearest(1.5f * d * cosf(a)), sy - 12 - nearest(d * sinf(a)), l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 255, 0, 0, 52 * (grown + 1));
+            cv.figure(sx - 9 + nearest(1.5f * d * cosf(a)), sy - 12 - nearest(d * sinf(a)), l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 255, 0, 0, 60 * (grown + 1));
         }
     }
     // the mallets: the second one waits, the first has just struck and goes back up
