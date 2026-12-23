@@ -81,7 +81,20 @@ LoopCopyDataInit:
   adds r4, r0, r3
   cmp r4, r1
   bcc CopyDataInit
-/* The ITCM code comes later: memory::unpack() */
+/* The ITCM code comes later: memory::unpack(). Until then every halfword is an undefined instruction, so a call that comes too early faults
+   at once, on every start. A reset leaves the last program's code there, after a card update another build's */
+  ldr r0, =_sitcm
+  ldr r1, =_eitcm
+  ldr r2, =0xDEDEDEDE
+  b LoopFillItcm
+
+FillItcm:
+  str r2, [r0], #4
+
+LoopFillItcm:
+  cmp r0, r1
+  bcc FillItcm
+
 /* FIREFORK P4: zero the DTCM data */
   ldr r2, =_sdtcm_bss
   ldr r4, =_edtcm_bss

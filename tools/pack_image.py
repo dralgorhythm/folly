@@ -17,7 +17,7 @@ import stack_check
 
 LC, LP, PB = 3, 1, 1
 EARLY = r"^_GLOBAL__sub_I_|(IRQHandler|Fault_Handler|NMI_Handler|SysTick_Handler|HAL_\w+Callback|Error_Handler)$"   # the interrupts, and the static constructors, which run before the unpacking
-BEFORE = r"^_GLOBAL__sub_I_|^(Reset|\w+Fault|NMI|SysTick)_Handler$|^Error_Handler$"   # what else runs, or can, while ITCM is still empty. (Our own interrupts are switched on later)
+BEFORE = r"^_GLOBAL__sub_I_|^(Reset|\w+Fault|NMI|SVC|DebugMon|PendSV|SysTick)_Handler$|^Error_Handler$"   # what else runs, or can, while ITCM is still empty
 UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
 NEARLY_FULL = 0.9    # of PACKED_BYTES: every new text goes there, and past its end nothing links
@@ -68,18 +68,38 @@ def pack(elf):
 
 
 def itcm_early(elf):
-    """[the way to a function in ITCM, which is empty until the unpacking has copied it there, from what can run before that]"""
+    """[the way to a function in ITCM, which is empty until the unpacking has copied it there, from what can run before that; or to one that
+    starts a transfer whose callback runs from ITCM]"""
     image, at = stack_check.Image(elf), symbols(elf)
     image.link()
-    way = {f: (n,) for f, n in image.name.items() if re.search(BEFORE, n)} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
-    todo, found = list(way), []
+    itcm = lambda a: at["_sitcm"] <= a < at["_eitcm"]
+
+    def runs_itcm(f):
+        seen, todo = {f}, [f]
+        while todo:
+            new = {t for t in image.calls[todo.pop()] if t in image.name} - seen
+            if any(map(itcm, new)):
+                return True
+            seen |= new
+            todo += new
+        return False
+    late = {m[1] for f, n in image.name.items() if (m := re.match(r"(HAL_[A-Z0-9]+[a-z]*_)\w+Callback$", n)) and runs_itcm(f)}   # HAL_I2SEx_: the sound
+    handlers = {f for f, n in image.name.items() if n.endswith("_IRQHandler") and runs_itcm(f)}   # (may be on from System_Initialize)
+    if image.ahead():   # DBOY_AUDIO_AHEAD: one that the sound's callback asks for, and nothing else
+        late.add("HAL_I2SEx_")
+        handlers = {f for f in handlers if not re.search(stack_check.AHEAD, image.name[f])}
+    arms = {f for f, n in image.name.items() if n.startswith(tuple(late)) and re.search(r"_(DMA|IT)$", n)}
+    if not arms:
+        sys.exit("FAIL no transfer whose callback runs from ITCM: tools/pack_image.py (itcm_early) finds what starts the sound by the HAL's names")
+    way = {f: (n,) for f, n in image.name.items() if re.search(BEFORE, n) or f in handlers} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
+    todo, found = list(way), [w for f, w in way.items() if itcm(f) or f in arms]
     while todo:
         f = todo.pop()
         for t in image.calls[f]:
             if t in image.name and t not in way and image.name[t] != "main":   # (main's own calls are listed above)
                 way[t] = way[f] + (image.name[t],)
                 todo.append(t)
-                if at["_sitcm"] <= t < at["_eitcm"]:
+                if itcm(t) or t in arms:
                     found.append(way[t])
     return found
 
@@ -253,7 +273,7 @@ def check(elf):
         print("::warning::What is unpacked to SDRAM nearly fills its part: double PACKED_BYTES in firmware/CMakeLists.txt before it stops linking")
     early = itcm_early(elf)
     for way in early:
-        print("FAIL a function in ITCM can be called before it is there (memory::unpack() copies it): " + " -> ".join(n[:60] for n in way))
+        print("FAIL a function in ITCM, or what starts a transfer whose callback runs there, can be called before the code is there (memory::unpack() copies it): " + " -> ".join(n[:60] for n in way))
     if early:
         print("Take it out of firmware/platform/itcm_functions.ld, or call it after memory::unpack().")
         return 1
