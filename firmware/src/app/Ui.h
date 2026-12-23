@@ -116,6 +116,7 @@ class Ui : public Panel, public ViewSource {
     void heardNow(int16_t* v, int n) const;
     uint32_t laneMs() const { return status_.laneMs(ps.sel); }
     void easedPage(int16_t* v, int page) const;   // ... a sampler's page's
+    void easedColour(int16_t* v) const;           // ... a lane's COLOUR
     void easedFx(int16_t* v, int n, int view) const;   // ... and an effect's
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
@@ -353,17 +354,21 @@ class Ui : public Panel, public ViewSource {
     // The same while the music plays (app/SongSwap.h): the song waits beside the one playing and takes its place on a bar line.
     bool loadsPlaying() const;
     void loadPlaying(int slot);
+    int songLeft() const;
     void nameLoad(int slot, const char* name);                  // a song load, as UNDO calls it
     void saysLoaded(bool fellBack, int missing, int reset);     // what it says once it is in
     Str<16> leftName_;   // the song a load leaves with changes that no save holds
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
+    SongNeed songNeeds(const Project& next, int ground, bool row) const;
     void saysUnread(int slot);   // why that slot could not be read
     void songCalledOff();   // the one that waits gives up its bar line
     void songKits();
     const char* slotKitMissing();
+    void otherSong();
     void songLanded();   // what follows from the project being another song, with the music going on
     struct NextSong {
         bool on = false, posted = false;
+        bool end = false;        // chosen in the last slot of the song that plays: it waits for that song's end, not for the next bar line
         int16_t slot = 0;
         int16_t missing = 0;
         int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample

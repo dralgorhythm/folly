@@ -70,7 +70,7 @@ struct Voice {
     Pair p[kMaxNotes];
     float env, idxEnv, idxK, decayK, relK;
     int32_t attackN;
-    float vel, idxVel, pitchMul;
+    float vel, idxVel, pitchMul, bent;   // bent: ModIn::bend the increments were made for
     float off, offStep; int32_t offN;  // the re-strike declick: the old voice's last value, faded to 0
     float last;
     int32_t ctl;
@@ -111,11 +111,11 @@ __attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const H
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
 }
 
-// Every pair's increments and band limits for the voice's pitch and ratio.
+// Every pair's increments and band limits for the voice's pitch (bent by v.bent octaves) and ratio.
 void setPitch(Voice& v, const Patch& P) {
-    const float mr = kRatios[v.ratio] * P.fineMul;
+    const float mr = kRatios[v.ratio] * P.fineMul, hz = P.baseHz * v.pitchMul * (v.bent != 0.0f ? lean::fastExp2(v.bent) : 1.0f);
     for (int i = 0; i < P.n; ++i) {
-        const float fc = lean::fclamp(P.baseHz * v.pitchMul * lean::fastExp2((float)P.semis[i] * (1.0f / 12.0f)) * P.invSr, 0.0f, kTopCarrier);
+        const float fc = lean::fclamp(hz * lean::fastExp2((float)P.semis[i] * (1.0f / 12.0f)) * P.invSr, 0.0f, kTopCarrier);
         const float fm = lean::fclamp(fc * mr, 1e-6f, 0.45f);
         Pair& p = v.p[i];
         p.incC = (uint32_t)(fc * 4294967296.0f);
@@ -261,6 +261,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
         while (i < n) {
             if (v.ctl == 0) {   // on the control grid
                 if ((v.stage == kRelease || (v.stage == kDecay && v.oneShot)) && v.env < kIdle) { v.env = 0.0f; v.stage = kIdleStage; }
+                if (mod.bend != v.bent) { v.bent = mod.bend; setPitch(v, P); }
                 for (int k = 0; k < P.n; ++k) {
                     Pair& p = v.p[k];
                     p.idx = fminf(index * v.idxVel, p.iLim);
@@ -351,7 +352,7 @@ const EngineDesc kDesc = {
     kParamDefs, kParams,
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
-    kChords | kMono,
+    kChords | kMono | kBends,
     {{"INDEX", kSmooth | kPerHit | kPerBar, {INDEX, kNoParam}, ListenLaw::Add, 1000},
      {"RATIO", kPerHit | kPerBar, {RATIO, kNoParam}, ListenLaw::Steps, 4},
      {"FEEDBACK", kSmooth | kPerHit | kPerBar, {FEEDBACK, kNoParam}, ListenLaw::Add, 1000},

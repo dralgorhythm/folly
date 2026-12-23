@@ -189,6 +189,21 @@ public:
         j_.close();
     }
 
+    // After that undo or redo. The second project had the song as it left: with a kit that landed on that very line, or a last touch nobody had looked
+    // at. The journal has it as its gestures left it, and what goes back next is told from that. held(fn): as rest's.
+    template <class Held>
+    DBOY_COLD void asKept(Held&& held) {
+        for (int i = 0; i < kRanges; ++i) {
+            size_t from, to;
+            range(i, from, to);
+            for (size_t part; from < to; from += part) {
+                part = to - from < kSlice ? to - from : kSlice;
+                if (!j_.same(from, from + part)) held([&] { j_.restore(from, from + part); });
+            }
+        }
+        seen();
+    }
+
     // ---- the card's half
     // The song was saved to a slot. No gesture: the name it got, how loud it plays and what the panel keeps of the save stay whatever is undone, and a song deleted
     // from that slot before can no longer come back over it.
@@ -321,6 +336,7 @@ private:
     void seen() {
         seenLanded_ = tp_.landed;
         seenMoved_ = tp_.cards.moved;
+        seenSong_ = tp_.song.landed;
     }
 
     void open(uint32_t run) {
@@ -435,17 +451,19 @@ private:
         }
     }
     // The song's kit came, or went: the sounds and the effects as they are, in no gesture.
-    void songKit() {
+    DBOY_COLD void songKit() {
         const uint32_t moved = tp_.songKit.moved;
         if (seenKit_ == moved) return;
         seenKit_ = moved;
-        landsBare_ = tp_.landed != seenLanded_;
+        const bool song = seenSong_ != tp_.song.landed;   // it went because another song came: that is a gesture, and it takes the player's own
+        landsBare_ = tp_.landed != seenLanded_ && !song;
         j_.close();
         for (int i = j_.undos() + j_.redos() - 1; i >= 0; --i) {   // what was done to a song's kit alone went with it
             Tag& t = j_.undoTagAt(i);
             if (t.kit && t.kit != kNoKit && t.kind == Kind::Edit && j_.within(i, [](size_t from, size_t to) { return ofKit(from, to); })) t.kind = Kind::Spent;
         }
         tag_.kit = tp_.songKit.epoch();   // (a turn still going on is another gesture on these sounds)
+        if (song) { leftAsOwn(*tp_.song.other); return; }
         absorbKit();
         if (landsBare_) return;
         const bool own = own_;   // what the cards on the table had room for on these sounds follows from the last gesture, whatever is going on
@@ -457,9 +475,20 @@ private:
         }
         own_ = own;
     }
+    // The song that left goes back on the player's own sounds and effects, with what the cards on the table add to those.
+    void leftAsOwn(Project& left) {
+        CardTable& cards = *reinterpret_cast<CardTable*>(shadow_ + kCards);
+        cards.rebase(left);
+        const uint8_t* at = reinterpret_cast<const uint8_t*>(&left);
+        kitBytes([&](size_t from, size_t to) { j_.absorb(from, to, at + from); });
+        cards.unbase(left);
+    }
     static bool ofKit(size_t from, size_t to) { return parts::ofKit(from, to); }
     void absorbKit(bool home = false) {   // (`home`: the knobs the song holds are home already)
-        const auto absorbs = [&](size_t from, size_t to) { if (home) j_.absorb(from, to); else owned(from, to, Look::Absorb); };
+        kitBytes([&](size_t from, size_t to) { if (home) j_.absorb(from, to); else owned(from, to, Look::Absorb); });
+    }
+    template <class Fn>
+    static void kitBytes(Fn&& absorbs) {
         // (not what a kit leaves with the lane: its mute, its MIDI channel and note)
         constexpr size_t kMute = offsetof(Sound, mute), kAfter = offsetof(Sound, midiNote) + sizeof(Sound::midiNote);
         static_assert(kMute < offsetof(Sound, midiCh) && offsetof(Sound, midiCh) < kAfter && kAfter - kMute == 3, "the lane's own three, side by side");   // count-ok: three bytes
@@ -581,7 +610,7 @@ private:
     int postedAt_ = -1;   // the gestures there were when a change was last posted
     uint32_t opens_ = 0, postedIn_ = 0;
     uint32_t run_ = 0, lastAt_ = 0, seenLanded_ = 0, seenAt_ = 0;
-    uint8_t seenMoved_ = 0;
+    uint8_t seenMoved_ = 0, seenSong_ = 0;
     static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: a gesture whose change of the sounds is not in the journal
     uint32_t seenKit_ = 0;
     bool landsBare_ = false;
