@@ -54,8 +54,6 @@ class MoverHost {
         float invRate, seconds;   // 1 / the sample rate; the block's length
         float ticksPerSecond;
     };
-    // What a mover shows (the MOD page): its output now, after DEPTH, and its wave's place in the cycle.
-    struct View { float out; float phase; };
 
     void reset() { for (Lane& L : lanes_) L = Lane(); }
 
@@ -101,7 +99,7 @@ class MoverHost {
         for (float& v : out.lane) v = lean::fclamp(v, -1.0f, 1.0f);
     }
 
-    View view(int lane, int i) const { const Run& R = lanes_[lane].run[i]; return {R.out, R.phase}; }
+    app::MoverNow view(int lane, int i) const { const Run& R = lanes_[lane].run[i]; return {R.out, R.phase}; }
 
     // A note starts as a copy of its lane, whose newest hit it is.
     void begin(int lane, NoteMove& n) const {
@@ -156,20 +154,6 @@ class MoverHost {
 
     // DEPTH on PITCH: the square of the knob, an octave at its end, so a vibrato's few cents have room on the knob.
     static float reach(uint8_t target, float depth) { return target == app::MTGT_PITCH ? depth * fabsf(depth) : depth; }
-
-    static WaveSet waveOf(const app::Mover& m) {
-        WaveSet s;
-        s.wave = (Wave)(m.source - app::MSRC_WAVE);
-        s.start = m.start < kWaveStarts ? (WaveStart)m.start : WaveStart::WithSong;
-        s.oneWay = s.wave == Wave::Pluck;
-        s.cycleTicks = m.rate > 0 ? (uint32_t)m.rate : 0u;
-        s.hz = m.rate < 0 ? (float)-m.rate * 0.01f : 1.0f;
-        const float k = lean::fclamp((float)m.skew * 0.001f, -1.0f, 1.0f);
-        s.skew = s.wave == Wave::Random ? (k > 0.0f ? k : 0.0f) : 0.5f + 0.5f * k;
-        s.phase = m.phase < 1000 ? (float)m.phase * 0.001f : 0.0f;   // count-ok: thousandths
-        s.fadeSec = (float)m.fade * 0.001f;
-        return s;
-    }
 
    private:
     struct Run {

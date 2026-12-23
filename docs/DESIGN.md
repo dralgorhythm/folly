@@ -15,7 +15,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L5 | WORLD's knobs: the world's own four on top; CYCLE, MISCHIEF, QUANTIZE and the lane's CHANNEL below. The host does the lower row |
 | L6 | A world publishes three readings, 0 to 65535 read as 0 to 1, never floats. World zero (the transport) gives bar position, beat pulse and Energy |
 | L7 | EXCITE and BODY belong to the engine. COLOUR is one shared stage (filter, drive, level, pan, sends) that runs once a lane, after its voices are summed, and each part of it costs nothing when neutral |
-| L8 | A sound has four movers (`app/Mover.h`). Each has a source (one of seven waves, a world's reading, world zero's, a hit's velocity or value), a target (one of the engine's four points, or the lane's PITCH, FILTER, LEVEL or PAN) and a DEPTH; readings are followed smoothly, per hit or per bar. LISTEN's four columns are movers 1 to 4 |
+| L8 | A sound has four movers (`app/Mover.h`). Each has a source (one of seven waves, a world's reading, world zero's, a hit's velocity or value), a target (one of the engine's four points, or the lane's PITCH, FILTER, LEVEL, PAN or one of its two sends) and a DEPTH; readings are followed smoothly, per hit or per bar.MOD is their page |
 | L9 | Lane keys on HOME play and select; SHIFT + key selects silently. MIX's play and select too (SHIFT + key is solo there). Velocity is fixed, with accent while FILL is held. While REC is held or latched, what you play is written |
 | L10 | The panel map: what each key opens. `app/KeyMap.h` is the truth, `docs/KEYMAP.md` prints it |
 | L11 | What the redesign cut: parts and the PART key, patterns 1 to 16, the GLOBAL page, the mixer's four views |
@@ -68,8 +68,8 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 |---|---|
 | 2 | Sound: a lane is a sound; ten patches share one voice pool; engines come in families (Drum, Synth, Body, Sample) and are written for this chip |
 | 3 | Rhythm: worlds propose hits, steps are the ground truth. Integers only, counter-based dice, CYCLE restores a world's state, Energy cuts by rank outside the world |
-| 4 | Modulation: world readings move sounds through LISTEN, applied last, inside the engine |
-| 5 | The panel: nine page keys as When (WORLD, SOURCE, STEP), What (EXCITE, BODY, COLOUR), Where (LISTEN, FX, MIX). Everything lands on the bar line; SHIFT means now |
+| 4 | Modulation: world readings move sounds through a sound's movers (MOD), applied last, inside the engine |
+| 5 | The panel: nine page keys as When (WORLD, SOURCE, STEP), What (EXCITE, BODY, COLOUR), Where (MOD, FX, MIX). Everything lands on the bar line; SHIFT means now |
 | 6 | Performance: a value is saved, then Ground, card, TEMP and step lock, with listens last. The interrupt applies landings from a queue. No landing waits for the card |
 | 7 | Content: what may ship and under which licence (now `docs/RELEASE_LICENSING.md`) |
 | 8.1 | The order things were proved in: history |

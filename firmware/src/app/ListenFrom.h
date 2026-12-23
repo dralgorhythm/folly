@@ -1,5 +1,5 @@
 #pragma once
-// LISTEN's FROM knob (U05 #160, design L8): the readings a mover can follow (app/Mover.h) as one list a knob walks, and back. Only the stored id is
+// MOD's SOURCE knob after its waves (U05 #160, design L8): the readings a mover can follow (app/Mover.h) as one list a knob walks, and back. Only the stored id is
 // saved, never the place in this list, so more slots or readings may move the later entries.
 //
 //   0              OFF

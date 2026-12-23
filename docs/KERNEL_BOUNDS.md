@@ -238,7 +238,7 @@ back, which it has. Constellation (Haunt) needs two odd-metre presets, which it 
 **Every world (applies to all four, and to any world after them).** Energy subset: hits at rank ≤ r are a subset of hits at
 rank ≤ r + 1, ticks and channels exact. Three named readings, each moving at least 15% of full scale over one cycle or 8
 bars (whichever is shorter) in at least one preset; a reading the world marks flat is exempt. A dead reading makes a dead
-LISTEN, and the demo leans on listens (feel test 10).
+the movers, and the demo leans on listens (feel test 10).
 
 - **Loom.** Mischief (W79): at 127 at most 1 in 8 warp-picks change; an added hit is at rank 1 and velocity 64 or less, so GROUND
   hears it and BREAK stays clean; no crossing on a beat goes missing. (1) Readings: in Herringbone, TENSION (the longest float) spans at least 25% of full scale over one period, and
