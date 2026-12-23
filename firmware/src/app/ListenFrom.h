@@ -5,7 +5,7 @@
 //   0              OFF
 //   1 ..           world slot A's readings, then slot B's (cap::kWorldSlots x cap::kReadings)
 //   then           world zero's readings: bar position, beat pulse, Energy (cap::kReadings)
-//   then           hit velocity, hit value
+//   then           hit velocity, hit value; a keyboard's mod wheel and its touch (pressure)
 #include "app/Mover.h"
 #include "core/Capacity.h"
 #include "engines/Engine.h"
@@ -16,14 +16,16 @@ constexpr int kListenWorldFrom = 1;
 constexpr int kListenZeroFrom = kListenWorldFrom + cap::kWorldSlots * cap::kReadings;
 constexpr int kListenVelFrom = kListenZeroFrom + cap::kReadings;
 constexpr int kListenValueFrom = kListenVelFrom + 1;
-constexpr int kListenFroms = kListenValueFrom + 1;   // entries on the FROM knob
+constexpr int kListenWheelFrom = kListenValueFrom + 1;
+constexpr int kListenTouchFrom = kListenWheelFrom + 1;
+constexpr int kListenFroms = kListenTouchFrom + 1;   // entries on the FROM knob
 
 constexpr uint8_t listenSource(int f) {   // FROM entry `f`, clamped to the list
     f = f < 0 ? 0 : f >= kListenFroms ? kListenFroms - 1 : f;
     if (f == 0) return MSRC_OFF;
     if (f < kListenZeroFrom) return moverWorld((f - kListenWorldFrom) / cap::kReadings, (f - kListenWorldFrom) % cap::kReadings);
     if (f < kListenVelFrom) return (uint8_t)(MSRC_ZERO + f - kListenZeroFrom);
-    return f == kListenVelFrom ? MSRC_VEL : MSRC_VALUE;
+    return (uint8_t)(MSRC_VEL + f - kListenVelFrom);   // (their ids follow one another)
 }
 constexpr int listenFrom(uint8_t source) {   // 0 for a source the list has not
     for (int f = 1; f < kListenFroms; ++f) if (listenSource(f) == source) return f;

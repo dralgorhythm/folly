@@ -210,7 +210,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 const float a = scenes::swaying(f.nowMs, 4190, k * 1.26f), b = scenes::swaying(f.nowMs, 5400, k * 2.2f);
                 cv.fill(o.home + jr(a * (30 + 5 * k)), kGround + 3 + jr(b * 10.0f), 6, 3, scenes::swaying(f.nowMs, 2420, k * 1.9f) > -0.1f ? kLit : 0x96b0ce);
             }
-        if (on && (o.m.source == MSRC_VEL || o.m.source == MSRC_VALUE)) {   // the hand: a post, lit as high as the hit was hard
+        if (on && o.m.source >= MSRC_VEL && o.m.source <= MSRC_TOUCH) {   // the hand: a post, lit as high as the hit was hard or the wheel is up
             constexpr int kLamps = 6;
             const float of = o.m.depth ? fabsf(o.v) * kMoverDepth / fabsf((float)o.m.depth) : 0.0f;
             for (int k = 0; k < kLamps; ++k) cv.fill(o.home + 54, kGround + 12 - k * 10, 9, 7, of * kLamps > (float)k + 0.3f ? 0xffd682 : 0x1e2c48);
