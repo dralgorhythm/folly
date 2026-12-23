@@ -38,6 +38,7 @@ class ProjectMode final : public ModeController {
     int starter() const;                       // the Starter on the row (-1: another kind of row)
     bool info() const;
     bool exportRow() const;
+    int firstFree() const;                     // the slot after the last song on the card
     Panel& p_;
     int row_ = 0;
     int cur_ = 0;                              // the place in the name CHARACTER turns

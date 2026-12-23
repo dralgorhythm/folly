@@ -412,11 +412,11 @@ static void readTags(SampleLib& lib, int first, const char* dirPath) {
 static constexpr const char* kShippedSamples = "FOLLY/SAMPLES/";
 
 int Card::indexSamples(SampleLib& lib) {
-    if (!mounted()) return 0;
-    if (!paths_) { paths_ = new char[kPathPool]; pathsCap_ = kPathPool; }
+    if (!paths_) { paths_ = new char[kPathPool]; pathsCap_ = kPathPool; }   // (with no card too: one put in later takes the takes)
     pathsUsed_ = 0;
     samplesIgnored_ = 0;
-    firstCardSample_ = lib.count;
+    firstCardSample_ = lib.count;   // (with no card too: a load empties the memory of the samples from here on, and the built-in drums have no file to come back from)
+    if (!mounted()) return 0;
     static DIR top, sub;
     static FILINFO fi;
     char folder[64];
@@ -521,6 +521,8 @@ int16_t* Card::lendPool(size_t& frames) {
 
 namespace { bool fileIs(const char* path, uint32_t size, uint32_t crc); }
 
+static constexpr char kLate[] = "UNSAV00";   // a take that is in memory only
+static bool isLateTake(const SampleItem& it) { return !it.path && it.data && !strncmp(it.name, kLate, 5); }
 bool Card::writeWav(const char* path, const int16_t* data, uint32_t frames, uint32_t rate) {
     FRESULT r = openWrite(gFile, path, FA_CREATE_NEW | FA_WRITE);
     if (r != FR_OK) { saveError_ = (int)r; return false; }
@@ -551,61 +553,79 @@ bool Card::writeWav(const char* path, const int16_t* data, uint32_t frames, uint
     return false;
 }
 
-int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate) {
-    if (lib.count >= kMaxSamples || !frames) return -1;
+bool Card::writeTake(SampleItem& it) {
     char file[24] = "";
     char path[48] = "";
-    bool saved = false;
     saveError_ = -1;   // no card, or one that must not be written: writeProblem() says which
-    if (beginWrite()) {
-        saveError_ = 0;
-        FILINFO fi;
-        for (const char* d : {"Sample", "Sample/REC"}) {
-            const FRESULT made = f_mkdir(d);
-            if (made != FR_OK && made != FR_EXIST) saveError_ = (int)made;
-        }
-        for (int n = 1; n < 10000 && !saved && !saveError_; ++n) {
-            strcpy(file, "REC0000.wav");
-            file[3] = (char)('0' + n / 1000);
-            file[4] = (char)('0' + n / 100 % 10);
-            file[5] = (char)('0' + n / 10 % 10);
-            file[6] = (char)('0' + n % 10);
-            strcpy(path, "Sample/REC/");
-            strcat(path, file);
-            const FRESULT st = f_stat(path, &fi);
-            if (st == FR_OK) continue;   // taken
-            if (st != FR_NO_FILE) { saveError_ = (int)st; break; }
-            saved = writeWav(path, cache_ + cacheUsed_, frames, rate);
-            break;
-        }
+    if (!beginWrite()) return false;
+    saveError_ = 0;
+    FILINFO fi;
+    for (const char* d : {"Sample", "Sample/REC"}) {
+        const FRESULT made = f_mkdir(d);
+        if (made != FR_OK && made != FR_EXIST) saveError_ = (int)made;
     }
+    bool saved = false;
+    for (int n = 1; n < 10000 && !saved && !saveError_; ++n) {
+        strcpy(file, "REC0000.wav");
+        file[3] = (char)('0' + n / 1000);
+        file[4] = (char)('0' + n / 100 % 10);
+        file[5] = (char)('0' + n / 10 % 10);
+        file[6] = (char)('0' + n % 10);
+        strcpy(path, "Sample/REC/");
+        strcat(path, file);
+        const FRESULT st = f_stat(path, &fi);
+        if (st == FR_OK) continue;   // taken
+        if (st != FR_NO_FILE) { saveError_ = (int)st; break; }
+        saved = writeWav(path, it.data, it.length, it.rate);
+        break;
+    }
+    if (!saved) return false;
+    const size_t need = strlen("REC/") + strlen(file) + 1;
+    if (paths_ && pathsUsed_ + need <= pathsCap_) {
+        char* p = paths_ + pathsUsed_;
+        strcpy(p, "REC/");
+        strcat(p, file);
+        pathsUsed_ += need;
+        it.path = p;
+    }
+    memset(it.name, 0, sizeof it.name);
+    memcpy(it.name, file, 7);
+    return true;
+}
+
+int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate) {
+    if (lib.count >= kMaxSamples || !frames) return -1;
     SampleItem& it = lib.items[lib.count];
     memset(&it, 0, sizeof(it));
-    if (saved) {
-        const size_t need = strlen("REC/") + strlen(file) + 1;
-        if (paths_ && pathsUsed_ + need <= pathsCap_) {
-            char* p = paths_ + pathsUsed_;
-            strcpy(p, "REC/");
-            strcat(p, file);
-            pathsUsed_ += need;
-            it.path = p;
-        }
-        memcpy(it.name, file, 7);
-    } else {
-        // not on the card: in memory until the next project load or the power goes. Numbered, because a project finds a sample by its name
+    it.length = frames;
+    it.rate = rate;
+    it.data = cache_ + cacheUsed_;
+    if (!writeTake(it)) {
+        lateTriedAt_ = restarts_;
+        // not on the card: in memory, until keepLateTakes or the power goes. Numbered, because a project finds a sample by its name
         static int unsaved = 0;
         unsaved = unsaved % 99 + 1;
-        memcpy(it.name, "UNSAV00", 7);
+        memcpy(it.name, kLate, 7);
         it.name[5] = (char)('0' + unsaved / 10);
         it.name[6] = (char)('0' + unsaved % 10);
     }
     it.cat = (uint8_t)lib.addCategory("REC");
-    it.length = frames;
-    it.rate = rate;
-    it.data = cache_ + cacheUsed_;
     cacheUsed_ += frames;
     pool_.useSamples(cacheUsed_);
     return lib.count++;
+}
+
+bool Card::hasLateTakes(const SampleLib& lib, bool anew) const {
+    if (anew && lateTriedAt_ == restarts_) return false;
+    for (int i = firstCardSample_; i < lib.count; ++i) if (isLateTake(lib.items[i])) return true;
+    return false;
+}
+int Card::keepLateTakes(SampleLib& lib) {
+    int left = 0;
+    for (int i = firstCardSample_; i < lib.count; ++i)
+        if (isLateTake(lib.items[i]) && (left || !writeTake(lib.items[i]))) ++left;   // (after one that fails the rest are not tried)
+    if (left) lateTriedAt_ = restarts_;
+    return left;
 }
 
 void Card::resetCache(SampleLib& lib) {
@@ -809,6 +829,7 @@ static const bool* inUse(const SampleLib& lib, const Project& pj) {
     for (int i = 0; i < lib.count; ++i) {
         const int other = lib.items[i].standIn;
         if (used[i] && !lib.items[i].data && other > 0 && other <= lib.count) used[other - 1] = true;
+        if (isLateTake(lib.items[i])) used[i] = true;   // (its memory is all there is of it)
     }
     return used;
 }

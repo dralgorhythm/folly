@@ -36,6 +36,7 @@ inline uint32_t slotColour(CardSlot s) {   // the band of a card: when, what or 
     }
 }
 constexpr uint32_t kHeat[cap::kRanks] = {0x5a4232, 0x964a28, 0xd4703a, 0xffdc9a};   // Energy's embers, BREAK to PEAK
+constexpr uint32_t kFrost = 0xc8e4f4;   // FREEZE
 constexpr int kMainTop = 87, kMainH = 366;
 constexpr int kFootBase = kMainH - 19;   // a line of text along the foot: its baseline, clear of the side capsules
 
@@ -54,6 +55,8 @@ const Backdrop* fxBackdrop(const Ui& ui);   // FX SLOTS: the place under the row
 const Backdrop* byNight(const Backdrop* bd);   // ... with every colour near the dark (gfx/Screen.cpp)
 int capX(int i);   // the left edge of knob capsule i (0-3 above, 4-7 below)
 void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit = 0, int r = kCapR);   // `lit`: a colour, 0 none
+
+void drawMoments(Canvas& cv, const UiFrameState& f, bool scene);   // gfx/Moments.h, over a World's scene, or HOME's rows: there the names and numbers stay readable
 
 // The one mark of a thing asked for that has not happened yet (a mute, a card, a chord, a Ground): an amber outline round it, pulsing on the beat
 // until it lands. Amber means nothing else on a page.

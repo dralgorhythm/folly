@@ -204,8 +204,8 @@ enum Source : uint8_t { SRC_STEPS, SRC_EUCLID, SRC_WORLD, SRC_FOLLOW, SRC_PHRASE
 enum PhraseRate : uint8_t { PR_NORMAL, PR_HALF, PR_DOUBLE, kPhraseRates };   // append-only: a phrase step per lane step, per two, two per one
 enum Combine : uint8_t { COMB_WORLD, COMB_BOTH, COMB_AGREE, COMB_STEPS_SILENCE, kCombines };   // world only, both, only where both agree, steps silence it
 enum EnergyResponse : uint8_t { ER_OFF, ER_ACCENT, ER_RATCHET, ER_BOTH, kEnergyResponses };
-// A lane's FILL response by its sound's role (L13; Jordan's pick, 2026-12-20): kicks hold the floor (accent, no roll), every other lane accents
-// and rolls its last hit of the bar. Content sets it where it places a kick; once sounds carry a role, new lanes take it from there.
+// A lane's response at Peak by its sound's role (L13; Jordan's pick, 2026-12-20): kicks hold the floor (accent, no roll), every other lane accents
+// and, when FILL brought it there, rolls its last hit of the bar. Content sets it where it places a kick; once sounds carry a role, new lanes take it from there.
 constexpr EnergyResponse defaultResponse(Role r) { return r == Role::Kick ? ER_ACCENT : ER_BOTH; }
 struct LaneHead {
     uint8_t source;    // Source
@@ -501,6 +501,7 @@ struct Project {
     uint8_t clock;     // CLOCK, what the sequencer follows: 0 INT, 1 MIDI, 2 SYNC (lim::kClock). In the kit id's alignment: no growth
     uint16_t mints;    // cards minted in this project so far: the next one's number (a number is never used twice, so a stored hand or row means one card)
     MintedCard minted[cap::kMintedCards];   // its own cards (app/Mint.h); id 0: free
+    uint8_t loud;      // how loud it plays, measured (audio/Loudness.h), in quarter dB below full scale; 0: never measured. Written when it is saved
 };
 // The name slot kit `kit` goes by on the card, null: the player's own sounds, a factory kit, or no name at all.
 inline const char* rowKitName(const Project& pj, uint8_t kit) {
