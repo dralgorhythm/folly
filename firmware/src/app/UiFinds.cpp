@@ -7,12 +7,12 @@ namespace app {
 
 void Ui::findsTick() {
     const bool quiet = exportSess_.running() || show_.on;
-    FindsIn in{pj_, lib_, tp_.pat < kGrounds ? tp_.pat : 0, 0, {}, tp_.temp.held && tp_.temp.n >= 2};   // count-ok: one value is a turn, two are a sound
+    FindsIn in{pj_, lib_, tp_.pat < kGrounds ? tp_.pat : 0, 0, 0, 0, {}, tp_.temp.held && tp_.temp.n >= 2};   // count-ok: one value is a turn, two are a sound
     for (int s = 0; s < cap::kSendSlots; ++s) in.thrown[s] = thrown(s);
     finds_.tick(in, tp_, !quiet);
     const uint32_t now = clock_.nowMs();
     if (onFinds())
-        for (int i = 0; i < kFinds; ++i)
+        for (int i = firstOf(kFindRows[findsMode_.picked()].place), n = 0; n < kFindsAPlace; ++i, ++n)
             if (finds_.found(i) && findsMode_.moving(i, now)) { dirty(); break; }
     if (tp_.playing || quiet) return;
     if (finds_.due()) writeFinds();
@@ -25,11 +25,10 @@ void Ui::findsTick() {
 }
 
 bool Ui::findsKey(int i) {
-    if (!onFinds()) return false;
-    const FindPlace at = kFindRows[findsMode_.picked()].place;
-    for (int r = 0, n = 0; r < kFinds; ++r)
-        if (kFindRows[r].place == at && n++ == i) { findsMode_.play(r, clock_.nowMs()); dirty(); return true; }
-    return false;
+    if (!onFinds() || i >= kFindsAPlace) return false;
+    findsMode_.play(firstOf(kFindRows[findsMode_.picked()].place) + i, clock_.nowMs());
+    dirty();
+    return true;
 }
 
 // (noinline: their text must not lie on the stack under the rest of a pass)

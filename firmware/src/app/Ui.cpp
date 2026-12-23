@@ -1391,6 +1391,9 @@ void Ui::addKey() {
         say(laneMuted(pj_, tp_, li) ? Toast::LaneIsMuted : Toast::LanePlayedNothing, li + 1);
         return;
     }
+#if DBOY_FINDS
+    const bool worlds = g.lanes[li].source == SRC_WORLD;   // (the print turns it to steps)
+#endif
     Str<40> lab;
     lab.add("PRINT LANE ").num(li + 1);
     undo_.name(lab.c_str());
@@ -1406,6 +1409,9 @@ void Ui::addKey() {
             if (stepOn(plan.steps[j]) && !setLock(g, stepPos(li, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
         tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
     }
+#if DBOY_FINDS
+    if (worlds) finds_.printed(pj_, gi, li);
+#endif
     if (lost) say(Toast::PrintedLocksLost, lost);
     else say(ph ? Toast::PhrasePrinted : Toast::LanePrinted, li + 1);
     dirty();
@@ -2290,6 +2296,9 @@ void Ui::undoNow(bool again) {
     if (t.kind == Undo::Kind::Delete) cardSlots_.refresh(t.slot);
     if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;   // an undo can lead to a slot that has since gone
     undo_.settled();
+#if DBOY_FINDS
+    finds_.undone(pj_);
+#endif
     toldLane(t, again, before);
     if (temp_.byPedal()) morphTo(morphAt_);   // (from the homes as they are now)
     dirty();

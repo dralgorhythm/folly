@@ -22,7 +22,7 @@ namespace app {
 
 struct Transport;
 
-enum class FindPlace : uint8_t { Beach, Count };   // the order PLACE turns through
+enum class FindPlace : uint8_t { Beach, Village, Count };   // the order PLACE turns through
 
 using LaneBits = uint16_t;
 static_assert(cap::kLanes <= 16, "LaneBits has a bit per lane");
@@ -32,6 +32,8 @@ struct FindsIn {   // what a rule may look at
     const SampleLib& lib;
     int ground;
     LaneBits sparse;                    // lanes that played a little in the bar before, and not much
+    LaneBits played;                    // lanes that played at all in this bar or the one before
+    LaneBits rewritten;                 // the lane whose steps are a World's, printed, and have been changed since
     uint32_t thrown[cap::kSendSlots];   // Ui::thrown
     bool bent;                          // TEMP is held, with at least two values away from home
 };
@@ -50,8 +52,10 @@ struct FindRow {
     LaneBits (*lanes)(const FindsIn&);   // the lanes that do it now
 };
 constexpr int kHintMax = 38;
-constexpr int kFinds = 8;   // count-ok: the rows of kFindRows
-extern const FindRow kFindRows[kFinds];
+constexpr int kFindsAPlace = 8;   // a lane key for each
+constexpr int kFinds = kFindsAPlace * (int)FindPlace::Count;
+extern const FindRow kFindRows[kFinds];   // a place's eight together, the places in their order
+constexpr int firstOf(FindPlace p) { return (int)p * kFindsAPlace; }
 
 class Finds {
    public:
@@ -61,6 +65,9 @@ class Finds {
 
     // Another song is in memory: what it does by itself is not the player's
     void songCame(const Project& pj, const SampleLib& lib);
+    // PRINT has just written what a World played on lane `lane` of Ground `ground` into its steps
+    void printed(const Project& pj, int ground, int lane);
+    void undone(const Project& pj);   // ... and UNDO went back: past the print, what is in the lane is no change of it
     // A pass of the main loop. `heard`: false while nothing the player does can be told from what plays (an export, the show)
     void tick(const FindsIn& in, const Transport& tp, bool heard);
 
@@ -89,8 +96,11 @@ class Finds {
     Going going_[kFinds] = {};
     uint32_t hitAt_[cap::kLanes] = {};
     uint8_t hits_[2][cap::kLanes] = {};   // count-ok: this bar's and the last one's
-    int32_t bar_ = -1;
+    int32_t bar_ = -1, step_ = -1;
     uint32_t playGen_ = 0;
+    int8_t printGround_ = -1, printLane_ = 0;   // the last World's pass printed (none: -1), and its steps as they were then
+    uint32_t printSum_ = 0;
+    LaneBits rewritten_ = 0;
     static_assert(kFinds <= 32, "untold_ has a bit per row");
 };
 

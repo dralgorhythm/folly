@@ -238,7 +238,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const int headW = kPad + nameW + capW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
     int marks = kLanes;
 #if DBOY_FINDS
-    if (ui.onFinds()) marks = kFinds;   // its lane keys are the place's things
+    if (ui.onFinds()) marks = kFindsAPlace;   // its lane keys are the place's things
 #endif
     const int w = headW + marks * kPitch + 8;
     x0 = (kWidth - w) / 2;
@@ -337,7 +337,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     using page::byNight;
     if (ui.mode() == Mode::Fx) return page::fxBackdrop(ui);
 #if DBOY_FINDS
-    if (ui.onFinds()) return page::findsBackdrop();
+    if (ui.onFinds()) return page::findsBackdrop(ui);
 #endif
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {

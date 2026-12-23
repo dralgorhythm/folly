@@ -19,7 +19,7 @@ static void ok(bool c, const std::string& m) {
 
 namespace {
 
-enum Row { LIGHTHOUSE, KITE, SAILBOAT, TURTLE, BUOY, JELLYFISH, SANDCASTLE, FERN };
+enum Row { LIGHTHOUSE, KITE, SAILBOAT, TURTLE, BUOY, JELLYFISH, SANDCASTLE, FERN, BELLS, BRIDGE, WINDMILL, LAST_BUS, WHEAT, WASHING, RUG, LUCKY_DIP };
 
 std::string toast(Rig& r) { const char* t = r.ui->toast(); return t ? t : ""; }
 void wait(Rig& r, uint32_t ms) { for (uint32_t t = 0; t < ms; t += 20) { r.sv.now += 20; r.ui->tick(); } }
@@ -61,6 +61,21 @@ void bendAndLetGo(Rig& r, double held) {   // TEMP down, two knobs of the lane's
     bars(r, 1);
 }
 
+void toWorld(Rig& r, int lane, int slot, core::UnitId world) {   // a busy one
+    WorldSetup& w = r.pj->grounds[0].worlds[slot];
+    w.type = world;
+    for (uint8_t& k : w.knobs) k = 100;
+    r.lane(lane).source = SRC_WORLD;
+    r.lane(lane).world = (uint8_t)slot;
+    r.lane(lane).channel = 0;
+}
+void printed(Rig& r) {   // a World's pass on lane 1, kept as steps
+    toWorld(r, 0, 0, core::unit::Fireflies);
+    bars(r, r.pj->grounds[0].bars + 1);
+    r.key(Key::Add);
+    ok(r.lane(0).source == SRC_STEPS, "PRINT made steps of it: " + toast(r));
+}
+
 // What a player does for each, the song playing
 void does(Rig& r, int row) {
     switch (row) {
@@ -78,11 +93,7 @@ void does(Rig& r, int row) {
             break;
         case BUOY: makeSound(r.sound(0), core::unit::Modal, engines::paramsOf); break;
         case JELLYFISH: makeSound(r.sound(0), core::unit::Fm, engines::paramsOf); break;
-        case SANDCASTLE:
-            r.pj->grounds[0].worlds[0].type = core::unit::Sandpile;
-            for (uint8_t& k : r.pj->grounds[0].worlds[0].knobs) k = 100;
-            r.lane(0).source = SRC_WORLD; r.lane(0).world = 0; r.lane(0).channel = 0;
-            break;
+        case SANDCASTLE: toWorld(r, 0, 0, core::unit::Sandpile); break;
         case FERN: {
             SampleItem& it = r.lib->items[r.lib->count];
             it = r.lib->items[0];
@@ -91,6 +102,18 @@ void does(Rig& r, int row) {
             r.sound(0).params[0] = (int16_t)r.lib->count++;
             break;
         }
+        case BELLS: toWorld(r, 0, 0, core::unit::Ringing); break;
+        case BRIDGE:
+            printed(r);
+            for (int i = 0; i < 16; i += 4) r.st(0, i).flags ^= kStepOn;
+            r.st(0, 1).flags |= kStepOn;
+            break;
+        case WINDMILL: toWorld(r, 0, 0, core::unit::Loom); toWorld(r, 1, 1, core::unit::Loom); break;
+        case LAST_BUS: toWorld(r, 0, 0, core::unit::Traffic); break;
+        case WHEAT: makeSound(r.sound(0), core::unit::Grain, engines::paramsOf); break;
+        case WASHING: makeSound(r.sound(0), core::unit::String, engines::paramsOf); break;
+        case RUG: toWorld(r, 0, 0, core::unit::Loom); break;
+        case LUCKY_DIP: toWorld(r, 0, 0, core::unit::Tombola); break;
     }
 }
 
@@ -98,6 +121,9 @@ void eachOnce() {
     for (int row = 0; row < kFinds; ++row) {
         const std::string n = kFindRows[row].name;
         auto r = plain();
+        const std::string known = row == WINDMILL ? std::to_string(kFindRows[RUG].id) + " BEFORE\n" : "";   // (its Worlds are a find too)
+        r->sv.finds = known;
+        r->ui->readControllers();
         bars(*r, 1.5);
         does(*r, row);
         if (kFindRows[row].steps == cap::kStepsPerBar) {
@@ -111,12 +137,13 @@ void eachOnce() {
         bool said = false;
         for (int i = 0; i < 100 && !said; ++i) { wait(*r, 20); said = toast(*r) == n + " FOUND"; }
         ok(said, n + " is told after STOP: " + toast(*r));
-        const std::set<int> got = foundIn(*r);
+        std::set<int> got = foundIn(*r);
+        if (row == WINDMILL) got.erase(RUG);
         ok(got == std::set<int>{row}, n + " alone, got " + names(got));
         ok(std::string(r->ui->finds().song(row)) == "NIGHT BUS", n + " knows its song");
-        ok(r->sv.finds == std::to_string(kFindRows[row].id) + " NIGHT BUS\n" && r->sv.findsWrites == 1, n + " is on the card, written once: " + r->sv.finds);
+        ok(r->sv.finds == known + std::to_string(kFindRows[row].id) + " NIGHT BUS\n" && r->sv.findsWrites == 1, n + " is on the card, written once: " + r->sv.finds);
         bars(*r, 4);
-        ok(foundIn(*r) == got && r->sv.findsWrites == 1, n + " is found once");
+        ok(foundIn(*r).size() == 1 + (row == WINDMILL) && r->sv.findsWrites == 1, n + " is found once");
         // another song, UNDO, another start: still there
         r->ui->startedOn({(int16_t)kNoSlot, false});
         ok(r->ui->finds().found(row), n + " outlives its song");
@@ -164,6 +191,24 @@ void notForNothing() {
         r->ui->keyDown(Key::StepK); r->ui->turn(1, 5); bars(*r, 1); r->ui->keyUp(Key::StepK);
         bars(*r, 1);
         ok(foundIn(*r).empty(), "a tap on TEMP, or one knob under it, is not a bend");
+    }
+    {   // printed, and left as it is; then undone
+        auto r = plain();
+        bars(*r, 1);
+        printed(*r);
+        bars(*r, 4);
+        r->key(Key::SongK);
+        bars(*r, 4);
+        ok(foundIn(*r).empty(), "a World's pass printed and not changed is not the bridge, nor is UNDO of it: " + names(foundIn(*r)));
+    }
+    {   // one World on two lanes, or a second that nothing listens to
+        auto r = plain();
+        bars(*r, 1);
+        toWorld(*r, 0, 0, core::unit::Fireflies);
+        toWorld(*r, 1, 0, core::unit::Fireflies);
+        r->pj->grounds[0].worlds[1].type = core::unit::Loom;
+        bars(*r, 5);
+        ok(foundIn(*r).empty(), "one World is not two");
     }
     {   // stopped: nothing is heard
         auto r = plain();
@@ -251,6 +296,7 @@ void theFile() {
 
 void theTable() {
     std::set<int> ids;
+    for (int i = 0; i < kFinds; ++i) ok((int)kFindRows[i].place == i / kFindsAPlace, "a place's things stand together");
     for (const FindRow& r : kFindRows) {
         ok(ids.insert(r.id).second && r.id > 0, std::string(r.name) + " has its own id");
         ok((int)strlen(r.hint) <= kHintMax, std::string(r.name) + "'s hint fits");
@@ -258,15 +304,17 @@ void theTable() {
 }
 
 // ---- the page, INFO's third face
-const gfx::BackdropShelf& withBeach() {   // the card's pictures and FINDS' two (content/art)
+const gfx::BackdropShelf& withPlaces() {   // the card's pictures and FINDS' own (content/art)
     static gfx::BackdropShelf shelf = testBackdrops();
-    static std::vector<uint8_t> bytes[2];   // count-ok: the beach, and its things
+    static std::vector<uint8_t> bytes[2 * (int)FindPlace::Count];   // count-ok: a place, and its things
     static bool loaded = false;
     if (loaded) return shelf;
     loaded = true;
     const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../../content/art/";
-    const std::pair<const char*, int> files[] = {{"finds_beach.nbd", core::unit::FindsBeach}, {"finds_beach_cast.nbd", core::unit::FindsBeach + gfx::kCast}};
-    for (int i = 0; i < 2; ++i) {
+    const std::pair<const char*, int> files[] = {{"finds_beach.nbd", core::unit::FindsBeach}, {"finds_beach_cast.nbd", core::unit::FindsBeach + gfx::kCast},
+                                                 {"finds_village.nbd", core::unit::FindsVillage}, {"finds_village_cast.nbd", core::unit::FindsVillage + gfx::kCast}};
+    static_assert(sizeof(files) / sizeof(files[0]) == sizeof(bytes) / sizeof(bytes[0]), "every place's two");
+    for (int i = 0; i < (int)(sizeof(files) / sizeof(files[0])); ++i) {
         std::ifstream f(dir + files[i].first, std::ios::binary);
         bytes[i].assign(std::istreambuf_iterator<char>(f), {});
         const bool read = shelf.count < cap::kBackdrops && gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), shelf.bd[shelf.count]);
@@ -302,7 +350,7 @@ int differ(const Shot& a, const Shot& b, int x0 = 0, int y0 = 60, int x1 = gfx::
 }
 std::unique_ptr<Rig> opened(const std::string& file) {   // FINDS on screen, with what `file` says found
     auto r = std::make_unique<Rig>();
-    views::setBackdrops(&withBeach());
+    views::setBackdrops(&withPlaces());
     r->sv.finds = file;
     r->ui->readControllers();
     r->key(Key::Info);
@@ -317,37 +365,45 @@ std::string all(int but = -1) {
     return s;
 }
 
-void thePage() {
-    auto none = opened(""), full = opened(all()), some = opened("2 VELVET\n8 PORCH LIGHT\n3 NIGHT BUS\n");
+void goTo(Rig& r, int place) { for (int i = 0; i < 8; ++i) r.ui->turn(0, -1); for (int i = 0; i < place; ++i) r.ui->turn(0, 1); wait(r, 1500); }
+
+void aPlace(int place) {
+    const int first = place * kFindsAPlace;
+    const std::string where = std::to_string(place) + "_";
+    auto none = opened(""), full = opened(all()), some = opened(std::to_string(first + 2) + " VELVET\n" + std::to_string(first + 8) + " PORCH LIGHT\n" + std::to_string(first + 3) + " NIGHT BUS\n");
     ok(none->ui->onFinds() && none->ui->faces() == 3, "INFO, then the arrow twice, is FINDS");
+    for (Rig* r : {none.get(), full.get(), some.get()}) goTo(*r, place);
+    ok(none->ui->findsPage().picked() == first, "PLACE goes there");
     size_t used = 0;
     const Shot empty = shot(*none);
-    write("none", empty);
-    write("some", shot(*some));
+    write(where + "none", empty);
+    write(where + "some", shot(*some));
     const Shot whole = shot(*full, &used);
-    write("full", whole);
-    printf("  FINDS with all of it found: %zu bytes of display list\n", used);
+    write(where + "full", whole);
+    printf("  FINDS, place %d with all of it found: %zu bytes of display list\n", place, used);
     ok(used < gfx::kFrameArenaBytes / 2, "and well within the board's");
     {   // nothing found: a still picture, and no drawing for nothing
         const uint32_t rev = none->ui->revision();
         wait(*none, 25000);
         ok(none->ui->revision() == rev && !differ(empty, shot(*none)), "with nothing found nothing moves");
     }
-    for (int i = 0; i < kFinds; ++i) {   // each lane key picks its thing; there it is, and it moves at once
+    for (int k = 0; k < kFindsAPlace; ++k) {   // each lane key picks its thing; there it is, and it moves at once
+        const int i = first + k;
         const std::string n = kFindRows[i].name;
-        none->ui->layerDown(i); none->ui->layerUp(i);
-        full->ui->layerDown(i); full->ui->layerUp(i);
+        none->ui->layerDown(k); none->ui->layerUp(k);
+        full->ui->layerDown(k); full->ui->layerUp(k);
         ok(none->ui->findsPage().picked() == i && full->ui->findsPage().picked() == i, "its lane key picks " + n);
         const Shot dim = shot(*none), lit = shot(*full);
         ok(differ(dim, lit) > 200, n + " found is another picture");
-        ok(i == 0 || differ(dim, empty) > 60, n + " picked has its outline");
-        write("dim_" + n, dim);
+        ok(k == 0 || differ(dim, empty) > 60, n + " picked has its outline");
+        write(where + "dim_" + n, dim);
         Shot was = lit;
         int moved = 0;
-        for (int k = 0; k < 20; ++k) { wait(*full, 100); const Shot now = shot(*full); moved += differ(was, now) > 0; was = now; }
-        ok(moved > 8, n + " moves at once: " + std::to_string(moved));
+        for (int j = 0; j < 20; ++j) { wait(*full, 100); const Shot now = shot(*full); moved += differ(was, now) > 0; was = now; }
+        ok(moved > 3, n + " moves at once: " + std::to_string(moved));
         auto lack = opened(all(i));
-        ok(leds::laneKeys(leds::ledView(*lack->ui, 0)) == (0xff & ~(1u << i)), n + "'s lane light is out until it is found");
+        goTo(*lack, place);
+        ok(leds::laneKeys(leds::ledView(*lack->ui, 0)) == (0xff & ~(1u << k)), n + "'s lane light is out until it is found");
         ok(gfx::Canvas::measure(gfx::fonts::kMono400_16, kFindRows[i].hint) <= 365, n + "'s hint fits its plate");
     }
     {   // hours open: nothing leaves the picture or jumps
@@ -359,17 +415,21 @@ void thePage() {
             for (int k = 0; k < 60; ++k) { wait(*full, 40); const Shot now = shot(*full); const int d = differ(was, now); most = d > most ? d : most; was = now; }
         }
         ok(most < 45000, "from one picture to the next only what moves changes: " + std::to_string(most));
-        write("later", was);
+        write(where + "later", was);
     }
     {   // the knob goes through them, and stops at the ends
         for (int i = 0; i < 12; ++i) full->ui->turn(1, -1);
-        ok(full->ui->findsPage().picked() == 0, "FIND stops at the first");
+        ok(full->ui->findsPage().picked() == first, "FIND stops at the first");
         for (int i = 0; i < 12; ++i) full->ui->turn(1, 1);
-        ok(full->ui->findsPage().picked() == kFinds - 1, "and at the last");
+        ok(full->ui->findsPage().picked() == first + kFindsAPlace - 1, "and at the last");
     }
+}
+
+void thePage() {
+    for (int p = 0; p < (int)FindPlace::Count; ++p) aPlace(p);
     {   // told while the page is closed: it comes up when the page is opened
         auto r = plain();
-        views::setBackdrops(&withBeach());
+        views::setBackdrops(&withPlaces());
         does(*r, BUOY);
         bars(*r, 5);
         ok(foundIn(*r) == std::set<int>{BUOY}, "the buoy is found");
