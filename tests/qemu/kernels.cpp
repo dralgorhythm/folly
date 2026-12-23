@@ -551,6 +551,14 @@ void laneFxBlock() {
     lanePool.step();
     if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, true, true);
 }
+// ... on a lane that is silent: past their tails, the effects sleep
+void laneSilent(int blocks) {
+    for (; blocks > 0; --blocks) {
+        for (int i = 0; i < kBlock; ++i) outL[i] = outR[i] = 0.0f;
+        lanePool.step();
+        if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, false, false);
+    }
+}
 // fx.scope*: what a page that draws the sound asks of a block (fx/lane/LaneScope.h): ten lanes and the mix kept for its spectrum
 fx::lane::LaneScope* scope = nullptr;
 void scopeSetup() {
@@ -1431,6 +1439,8 @@ const Kernel kKernels[] = {
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.three.moved", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxMoved},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
+    {"fx.lane.asleep", [] { laneFx({core::unit::LaneAmp, core::unit::LaneDelay, core::unit::LaneRoom}); laneSilent(16384); }, [] { laneSilent(1); }},   // count-ok: 12 seconds, past any tail
+    {"fx.lane.listens", [] { laneFx({core::unit::LaneStutter}); lanePool.place = {}; for (int b = 0; b < 4000; ++b) laneFxBlock(); }, laneFxBlock},   // count-ok: past the catch its first hit starts
     {"fx.scope", scopeSetup, scopeBlock},
     {"fx.strip", stripSetup, stripBlock},
     {"fx.grit", [] { grit.reset(); grit.set(500, 400, 300); memcpy(outL, inL, sizeof outL); memcpy(outR, inR, sizeof outR); },   /* the mix's DRIVE, BITS and RATE, all three */
