@@ -6,6 +6,7 @@
 #include "app/SampleLib.h"
 #include "core/Id.h"
 #include "engines/Fm.h"
+#include "engines/Registry.h"
 
 namespace app {
 
@@ -22,7 +23,8 @@ inline RootOnly rootOnly(const Sound& s, const SampleLib& lib, const L* locks, i
         for (int i = 0; i < n; ++i) if (locks[i].key == key) v = locks[i].value;
         if (smp ? v >= 0 && v < lib.count && lib.items[v].chord : engines::fm::wholeChord(v)) return RootOnly::ChordSound;
     }
-    return s.voices <= 1 ? RootOnly::OneVoice : RootOnly::No;
+    const engines::EngineDesc* d = engines::find(s.engine);   // (a string, a drum: one object a lane, whatever VOICES says)
+    return s.voices <= 1 || (d && (d->flags & engines::kOneObject)) ? RootOnly::OneVoice : RootOnly::No;
 }
 
 // Whether an FM sound that is a chord takes a chord step's own chord for that step (as a CHORD lock on it, Sequencer::chordStep), so it stays in the

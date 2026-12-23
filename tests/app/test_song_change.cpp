@@ -145,7 +145,7 @@ static void testHalves() {
         d->grounds[0].nLocks = 1;
         d->grounds[0].locks[0] = {(uint16_t)(1 * cap::kMaxSteps + 4), lockKey(PG_SMP, 0), 0, 70};
         const std::unique_ptr<Project> c0(new Project(*c)), d0(new Project(*d));
-        const SongNeed need = songswap::needs(*d, 0);
+        const SongNeed need = songswap::needs(*c, *d, 0);
         ok(need.phrases == 1u << 5, "the first Ground's own: the phrase a lane of it plays, and not another Ground's");
         const size_t all = songswap::first(*c, *d);
         songswap::first(*c, *d);   // (and back)
@@ -158,13 +158,21 @@ static void testHalves() {
         c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
         ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and the two songs are whole");
     }
+    {   // where a song starts, for the panel and for the card, which reads that Ground's samples ahead
+        Project& p = *a;
+        p.rowLen = 0; p.row[0].ground = 3;
+        ok(songswap::startOf(p).ground == 0 && !songswap::startOf(p).row, "a song with no row starts on its first Ground");
+        p.rowLen = 1;
+        ok(songswap::startOf(p).ground == 3 && songswap::startOf(p).row, "one with a row on its first slot's");
+    }
     ok(first < 16 * 1024, "the interrupt's half of two ordinary songs is under 16 KB: " + std::to_string(first));
     printf("   the interrupt's half: %zu bytes of %zu\n", first, sizeof(Project));
 }
 
 // A lane of the new song's first Ground plays a phrase, in a table full of phrases other Grounds play: it sounds from the line's first step,
-// though the line brought that phrase alone.
-static void testPhraseOnTheLine(bool card) {
+// though the line brought that phrase alone. `twin`: the old song has a silent phrase with the same number further up (a player's own are
+// numbered from the start in every song), which must not be the one found. `card`: a card is on the table when the song is chosen.
+static void testPhraseOnTheLine(bool twin, bool card = false) {
     Rig r;
     Project& m = *r.made;
     makeSong(m, kNew);
@@ -179,6 +187,7 @@ static void testPhraseOnTheLine(bool card) {
     ok(r.sv.saveSlot(4, m), "(the song with phrases is on the card)");
     int missing = 0;
     ok(r.sv.loadSlot(4, m, missing) && m.phrases[11].id == 71, "(and reads back)");
+    if (twin) { r.pj->phrases[2] = m.phrases[3]; r.pj->phrases[2].id = 71; }
     r.play(); r.to(3);
     if (card) {   // a card on the table goes home with the old song, on the line: the new song starts under none, and the line brings the one phrase
         r.tp.landings.push({core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("M09")});   // Human Touch, a What
@@ -188,11 +197,11 @@ static void testPhraseOnTheLine(bool card) {
     r.to(5);
     r.load(4);
     r.to(15);
-    ok(r.tp.song.waits() && r.tp.song.need.phrases == 1u << 11, "the line is asked for the one phrase its Ground plays");
+    ok(r.tp.song.waits() && r.tp.song.need.phrases == (1u << 11 | (twin ? 1u << 2 : 0u)), "the line is asked for the one phrase its Ground plays, and for the old song's of that number");
     if (card) ok(r.tp.cards.any(), "(the card is still down at the bar's end)");
     r.to(18);
     if (card) ok(!r.tp.cards.any(), "the card has gone home with the old song");
-    ok(r.tp.song.need.phrases == 1u << 11, "and brought that one alone");
+    ok(r.tp.song.need.phrases == (1u << 11 | (twin ? 1u << 2 : 0u)), "and brought no more than that");
     r.to(40);
     bool every = true;
     for (int g = 16; g < 40; ++g) every = every && (r.sink.lanes[(size_t)g] >> 4 & 1);
@@ -682,6 +691,7 @@ int main() {
     testOnTheBar();
     testPhraseOnTheLine(false);
     testPhraseOnTheLine(true);
+    testPhraseOnTheLine(false, true);
     testAsLoud();
     testLoudness();
     testClockStays();
