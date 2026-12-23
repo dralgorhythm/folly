@@ -566,6 +566,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(g.fxOff);   // M23, appended (an older file's Grounds have every effect on)
         r.u8(g.flatNinths);
         r.u8(g.fitted);   // W69, appended (an older file's Grounds keep the BARS they have)
+        r.u8(g.plainPeak);   // #1149, appended (an older file's Grounds keep the PEAK they had)
     });
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
@@ -635,6 +636,7 @@ void getGround(Cur& c, Project& pj) {
         g.fxOff = (uint8_t)r.u8(g.fxOff);
         g.flatNinths = r.u8(1) != 0;   // (an older file: decided below, by its steps)
         g.fitted = (uint8_t)r.u8(0);
+        g.plainPeak = r.u8(1) != 0;
         r.skip();
     }
     const int lanes = c.u8(0);

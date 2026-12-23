@@ -1778,7 +1778,9 @@ static void testUndoFillNav() {
     // the band on top (design 5): ENERGY is the Ground's rest level (P03), MAIN the project's master level
     ok(r.labels(0) == "TEMPO,SWING,ENERGY,MAIN", "PLAY top row: " + r.labels(0));
     const int rest0 = r.pj->grounds[r.tp.pat].rest, main0 = r.pj->master;
+    r.pj->grounds[r.tp.pat].plainPeak = 1;
     r.turn(2, 3); ok(r.pj->grounds[r.tp.pat].rest != rest0, "T3 turns the Ground's ENERGY");
+    ok(!r.pj->grounds[r.tp.pat].plainPeak, "and an older song's PEAK is today's from there");
     r.turn(3, -3); ok(r.pj->master != main0, "T4 turns MAIN");
     // labels
     r.home(); ok(r.labels(4) == "ROOT,LEVEL,LENGTH,FILTER", "PLAY bottom row: " + r.labels(4));
