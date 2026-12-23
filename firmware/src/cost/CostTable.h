@@ -15,7 +15,7 @@ constexpr float kSamplerVoice = 1.04f;   // one voice of a sampler lane, its lan
 constexpr float kCostDelay = 1.6f;
 constexpr float kCostReverb = 3.5f;    // PLATE
 constexpr float kCostChorus = 1.5f;
-constexpr float kCostComp = 0.86f;
+constexpr float kCostComp = 0.35f;     // an estimate: 0.86 measured before it got its own kernel, by the emulator's counts since (4,870 to 1,894)
 constexpr float kCostAmp[5] = {0.0f, 4.0f, 4.43f, 4.7f, 4.7f};   // off, clean, crunch; lead and bass are estimates (the bench had them 7% over crunch)
 
 }  // namespace cost
