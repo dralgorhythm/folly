@@ -4,6 +4,7 @@
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
+#include "worlds/Mine.h"
 #include "worlds/Q15Sine.h"
 #include "worlds/Traffic.h"
 
@@ -144,6 +145,14 @@ void line(gfx::Canvas& c, int p, uint32_t col, bool rang) {
     else for (int k = -kRoadHalf + 2; k < kRoadHalf - 6; k += 12) c.fill(x - 1, y + k, A::kPx, 2 * A::kPx, col, 210);
 }
 
+// The road the selected lane listens at: painted in its colour across both files, fainter where SENSORS has hung no flag for it yet.
+void crossing(gfx::Canvas& c, int p, uint32_t col, bool hung) {
+    constexpr int kWide = 27;
+    int x, y, dir;
+    spot(kPoleS[p], x, y, dir);
+    c.fill(A::snap(x) - kWide / 2, y - kRoadHalf + 2, kWide, 2 * kRoadHalf - 4, col, hung ? 150 : 70);
+}
+
 // A felt flag on pole p: flat at rest; rippled, with two dotted chime arcs, for a 16th after a car passes it.
 void flag(gfx::Canvas& c, int p, uint32_t col, bool wave) {
     int x, y, dir;
@@ -240,6 +249,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     (void)a;   // the scene is laid out on the full screen, as its backdrop is
     const int L = clampRoad(s.road), n = clampCars(s.n), flags = sensors(in.knobs[kSensors]);
     const int u = (int)((s.t + cap::kTicksPerStep - 1) % cap::kTicksPerStep);   // the tick of the step the state is as of
+    if (in.channel < kChannels) crossing(c, in.channel < flags ? poleOf(in.channel, flags) : in.channel, mineIn(in), in.channel < flags);
     stitches(c, L, flags);
     sign(c, limit(in.knobs[kLimit]));
     if (in.pets) herd(c, *in.pets);

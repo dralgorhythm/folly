@@ -8,6 +8,7 @@
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
+#include "worlds/Mine.h"
 #include "worlds/Q15Sine.h"
 #include "worlds/Tombola.h"
 
@@ -119,10 +120,14 @@ FACE_COLD Pt along(uint32_t ph, int len) {
 }
 
 // A glazed clay bead (render.py ball): contact shadow, a dark rim, the body up-left, a lit patch and a glint; speed lines
-// trail a fast one. `ring`: the colour it has just struck in, or 0.
-FACE_COLD void bead(gfx::Canvas& c, Pt p, int r, uint32_t col, int speedLines, int dir, uint32_t ring) {
+// trail a fast one. `ring`: the colour it has just struck in, or 0. `hoop`: the selected lane's colour on the bead it hears, or 0.
+FACE_COLD void bead(gfx::Canvas& c, Pt p, int r, uint32_t col, int speedLines, int dir, uint32_t ring, uint32_t hoop) {
     for (int k = 1; k <= speedLines; ++k) c.fill(p.x - dir * (r + 3 + 9 * k) - 6, p.y - 6 + 3 * k, 12, 3, kEdgeShade, 200 - 40 * k);
     A::disc(c, p.x + 6, p.y + 6, r, kDeep, 90, true);
+    if (hoop) {
+        A::disc(c, p.x, p.y, r + 4 * A::kPx, hoop, 255, true);
+        if (!ring) A::disc(c, p.x, p.y, r + 2 * A::kPx, kDeep, 255, true);   // a hoop, and full while it strikes
+    }
     if (ring) A::disc(c, p.x, p.y, r + 2 * A::kPx, ring, 255, true);
     A::disc(c, p.x, p.y, r, shade(col, 140), 255, true);
     A::disc(c, p.x - 2, p.y - 2, r - 3, col, 255, true);
@@ -225,7 +230,11 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     for (int i = 0; i < n; ++i) {
         const Ball& b = s.b[i];
         bead(c, toScreen(b, kCx, kCy, kRh), ballRadius(i) * kRh / kRadius, kBead[i], speedOf(b, s.vRef), b.vx < 0 ? -1 : 1,
-             b.quiet < kStruckTicks ? in.lane[i] : 0);
+             b.quiet < kStruckTicks ? in.lane[i] : 0, i == in.channel ? mineIn(in) : 0);
+    }
+    if (in.channel >= n && in.channel < kMaxBalls) {   // the bead the lane hears is not in the drum (BALLS): it waits on the cloth
+        constexpr Pt kWaits{654, 402};
+        bead(c, kWaits, ballRadius(in.channel) * kRh / kRadius, kBead[in.channel], 0, 1, 0, mineIn(in));
     }
     crane(c, kCraneX, kCraneY, s.hop < kHopTicks);
     if (in.pets) {   // Tiny asleep on the cloth, breathing
