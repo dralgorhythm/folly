@@ -40,7 +40,7 @@ It holds both packages to one commit, the bootloader's format, the licences, not
 the source zip unpacked, gives the same CRC. That is worth doing once per release, because it proves the source zip is complete.
 
 Then install the zip on a card by its own `INSTALL.txt`, on the board. `NEMDIAG.TXT` (an empty file of that name at the card's root, then STOP) says which `commit` runs, and so does
-every line of `/CATHODE/CRASH.TXT`.
+every line of `/MY FOLLY/CRASH.TXT`.
 
 ## Publish (the owner's step)
 

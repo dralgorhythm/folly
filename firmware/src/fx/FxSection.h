@@ -12,11 +12,12 @@
 #include "fx/FxDelay.h"
 #include "fx/FxPunch.h"
 #include "fx/FxReverb.h"
+#include "fx/FxTone.h"
 
 // The effects section. The parts' signals come in on one buffer pair each:
 //   part -> [AMP insert, if on and it holds an amp slot] -> dry bus
 //   part -> x send -> DELAY, REVERB, CHORUS (100% wet) -> x return -> bus
-//   bus -> [COMP] -> out
+//   bus -> [PUNCH] -> [LOW MID HIGH] -> [COMP] -> [WIDTH] -> out
 // A part's send is smoothed, so a knob or a p-lock never clicks. An effect with nothing coming in and nothing left in its tail goes to sleep
 // (no processing at all); `active()` says whether the section has anything to do, and the instrument skips it (and keeps its old
 // summing, bit for bit) when it has not.
@@ -60,6 +61,7 @@ class FxSection {
     // (the project's PUNCH arrives through apply(): these are the direct hooks for tests and the browser, overwritten by the next apply)
     void setPunch(int amount, int reso) { punch_.set(amount, reso); }
     void setPunchModel(int model) { punch_.setModel(model); }   // FxPunch::Model (setup)
+    float compHeld() const { return comp_.held(); }   // what COMP leaves of the mix now, 1 all of it (the screen's)
     bool punchRunning() const { return punch_.running(); }
     // The slots' models (fx/FxModels.h) and CHARACTER, control rate, straight to the engines: the browser's A/B, the debug hook and tests. The
     // project's own MODEL and CHARACTER (FxSettings values 8 and 9, X10) arrive through apply(), which sets them only when they move.
@@ -154,6 +156,7 @@ class FxSection {
     bool ducking() const;
     Duck duck_;
     FxPunch punch_;
+    FxTone tone_;   // the mix's LOW, MID and HIGH
     float duckAmt_[kSounds] = {};
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;

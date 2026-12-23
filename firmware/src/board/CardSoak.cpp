@@ -29,7 +29,7 @@ void fail(SoakError e, uint32_t detail) {
     if (soakStatus.error == 0) { soakStatus.error = (uint32_t)e; soakStatus.errorRound = soakStatus.rounds; soakStatus.errorDetail = detail; }
     soakStatus.running = 0;
 }
-void soakPath(char* out, int slot) { snprintf(out, 32, "CATHODE/SOAK/F%03d.BIN", slot); }
+void soakPath(char* out, int slot) { snprintf(out, 32, "%s%03d.BIN", ownPath("SOAK/F"), slot); }
 
 bool writeOne(const char* path, uint32_t seed, uint32_t size) {
     FRESULT r = f_open(&gSoak, path, FA_CREATE_ALWAYS | FA_WRITE);
@@ -83,7 +83,7 @@ void soakStart(uint32_t rounds) {
     gRandom = 0x9E3779B9u;
     gBytes = 0;
     if (!card.beginWrite()) { fail(SoakError::Refused, 0); return; }
-    const FRESULT r = f_mkdir("CATHODE/SOAK");
+    const FRESULT r = f_mkdir(ownPath("SOAK"));
     if (r != FR_OK && r != FR_EXIST) fail(SoakError::Open, (uint32_t)r);
 }
 
