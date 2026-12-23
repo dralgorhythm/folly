@@ -85,6 +85,8 @@ class HostServices : public app::Services {
     float listenOut(int, int point) override { return point >= 0 && point < cap::kListenPoints ? listenNow[point] : 0.0f; }
     app::MoverNow moverNows[cap::kMovers];   // what the MOD page shows the selected lane's movers giving out
     app::MoverNow moverNow(int, int i) override { return moverNows[i]; }
+    float sweepNow = 0.5f;   // where PHASER has its sweep, for its page
+    float slotSweep(int, int) override { return sweepNow; }
     uint32_t laneMs(int) override { return now; }
     bool worldView(int slot, worlds::SlotView& out) override {
         if (!seq || slot < 0 || slot >= cap::kWorldSlots) return false;

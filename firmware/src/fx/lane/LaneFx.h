@@ -70,6 +70,7 @@ struct EffectDesc {
     // An effect that shifts the phase of what it changes: turns the lane's own sound, in place, by as much, or the two cancel where WET mixes them.
     // `wet` is where WET is; near 0 it must do next to nothing, for at 0 it is not called. nullptr: the effect keeps step
     void  (*turn)(void* state, float* l, float* r, int n, float wet) = nullptr;
+    float (*sweep)(const void* state) = nullptr;   // for its page: where what it moves by itself is now, 0 low to 1 high. nullptr: it moves nothing a page draws
 };
 
 constexpr bool fitsCaps(const EffectDesc& d) {
@@ -141,6 +142,7 @@ class LaneChain {
     // n samples (even, 2..64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
     void process(float* l, float* r, int n, bool sounding, bool before);
     void clear();           // every tail gone at once: the lane is silent
+    float sweep(int record) const;   // main loop: EffectDesc::sweep of what runs in it, a block stale at worst; the middle, if nothing does
     float cost() const;     // voice units of what runs now: the meter's. It falls when an effect sleeps
     float fullCost() const; // ... of every effect the lane holds, asleep or not: what the choosing face and the governor's budget count
     float asleepCost() const;   // what is asleep and will run again at the next sound
