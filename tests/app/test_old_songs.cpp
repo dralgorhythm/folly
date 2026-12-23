@@ -228,6 +228,10 @@ void oldEffects() {
         f.resize(encodeProject(save ? *back : *punched, f.data(), (uint32_t)f.size()));
         ok(load(f) && back->sounds[0].params[pr::LFO_DEPTH] == 0 && back->sounds[0].movers[0].depth != 0 && back->sounds[0].movers[1].source == MSRC_OFF, name, "PRISM's LFO is one mover, saved once or twice");
     }
+    setLock(punched->grounds[0], pos, pr::LFO_RATE, 900);   // (a step's lock is PRISM's own index, whatever page the knob is on, or none)
+    f.assign(v10::kMaxFileBytes, 0);
+    f.resize(encodeProject(*punched, f.data(), (uint32_t)f.size()));
+    ok(load(f) && back->sounds[0].params[pr::LFO_DEPTH] == 300 && lockValue(back->grounds[0], pos, pr::LFO_RATE, -1) == 900, name, "a step that locks its RATE keeps the LFO and the lock");
 }
 
 // Steps with one to four of the old synth's knobs locked, sounds and locks at random: whatever such a step needs of PRISM and a step holds eight locks, it keeps its
