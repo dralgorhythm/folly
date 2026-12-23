@@ -368,6 +368,7 @@ void clearLaneLocks(Ground& g, int lane);
 using LockLoss = uint64_t;
 struct Sound;
 LockLoss lockLoss(int lane, const Sound& was, const Sound& now);
+constexpr uint32_t marksLost(LockLoss m) { return (uint32_t)(m >> 16); }   // count-ok: LockLoss's halves: Ground::laneFxOff's bits of those records
 constexpr LockLoss laneLoss(int lane) { return (LockLoss)1 << lane | (LockLoss)((1u << cap::kLaneFx) - 1) << (16 + lane * cap::kLaneFx); }   // count-ok: LockLoss's halves
 constexpr bool lockLost(LockLoss lost, int lane, uint8_t key) {
     if (key < kLockColour) return (lost >> lane) & 1;

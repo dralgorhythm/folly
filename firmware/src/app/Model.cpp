@@ -822,10 +822,7 @@ void applyKitSound(Project& pj, int lane, const Sound& in) {
 void putLaneEffect(Project& pj, int lane, int record, const fx::lane::Record& r) {
     fx::lane::Record& now = pj.sounds[lane].slots.rec[record];
     if (now.effect != r.effect)
-        for (Ground& g : pj.grounds) {
-            clearEngineLocks(g, (LockLoss)laneFxBit(lane, record) << 16);   // count-ok: LockLoss's halves
-            g.laneFxOff &= ~laneFxBit(lane, record);
-        }
+        for (Ground& g : pj.grounds) clearEngineLocks(g, (LockLoss)laneFxBit(lane, record) << 16);   // count-ok: LockLoss's halves
     now = r;
 }
 
@@ -836,6 +833,7 @@ LockLoss kitEngineLanes(const Project& pj, const Kit& k) {
 }
 
 void clearEngineLocks(Ground& g, LockLoss lanes) {
+    g.laneFxOff &= ~marksLost(lanes);
     uint16_t hit = 0;   // the lanes that had one: only their Ground::locked bits change
     for (int l = 0; l < cap::kLanes; ++l) if ((lanes & laneLoss(l)) && g.locked[l]) hit |= (uint16_t)(1u << l);
     if (!hit) return;

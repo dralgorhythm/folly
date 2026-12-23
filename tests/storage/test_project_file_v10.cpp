@@ -1234,12 +1234,14 @@ static void testLaneFx() {
     sanitize(a, registryParams);
     ok(load(save(a), b) && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == 700 && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(2, 3), -1) == -1,
        "a lock on an effect comes back, one on an empty record does not");
+    b.grounds[1].laneFxOff = b.grounds[3].laneFxOff = app::laneFxBit(4, 0) | app::laneFxBit(4, 1);
     static Kit other;
     kitOf(a, "OTHER", other);
     other.sounds[4].slots.rec[0].effect = core::unit::LaneChorus;
     const int locks = b.grounds[0].nLocks;
     applyKit(b, other);
     ok(b.grounds[0].nLocks == locks - 1 && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == -1, "a kit that brings another effect takes the old one's lock with it, and no other");
+    ok(b.grounds[1].laneFxOff == app::laneFxBit(4, 1) && b.grounds[3].laneFxOff == app::laneFxBit(4, 1), "and its off marks, in every Ground");
 
     a.grounds[1].laneFxOff = app::laneFxBit(4, 0) | app::laneFxBit(4, 1);
     app::putLaneEffect(a, 4, 0, {core::unit::LaneRoom, {900}});
