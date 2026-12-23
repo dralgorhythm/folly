@@ -1074,12 +1074,16 @@ void Instrument::beginBlock() {
     syncParts();
 }
 
-// The lanes' own effects as the song has them (a sound on trial in SOUNDS goes through them). A look costs a compare, so it is a lane a block, and
+// The lanes' own effects as the song has them (a sound on trial in SOUNDS: through them, and the amp it brings). A look costs a compare, so it is a lane a block, and
 // every lane when sounds have just landed. An effect that stays in its record keeps its echoes over a song change; a new one starts on a clean line
 // at once while the pool has any, else as soon as an old one is emptied.
 void Instrument::laySlots() {
     if (fxHoldReq_) return;   // (clearFx, in the main loop, has them)
-    const uint32_t off = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].laneFxOff;
+    uint32_t off = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].laneFxOff;
+    for (uint32_t m = insertOffOn_ & ((1u << kSounds) - 1); m; m &= m - 1) {   // MIDI's switch for a lane's AMP, wherever the lane has it
+        const int l = __builtin_ctz(m);
+        for (int k = 0; k < cap::kLaneFx; ++k) if (sound(l).slots.rec[k].effect == core::unit::LaneAmp) off |= app::v10::laneFxBit(l, k);
+    }
     if (off != slotsOff_) {   // another Ground, or SHIFT + the three bars
         for (int l = 0; l < kSounds; ++l) if (((off ^ slotsOff_) >> (l * cap::kLaneFx)) & ((1u << cap::kLaneFx) - 1)) slotsMoved_ |= 1u << l;
         slotsOff_ = off;
@@ -1087,7 +1091,7 @@ void Instrument::laySlots() {
     slotTurn_ = slotTurn_ + 1 < kSounds ? slotTurn_ + 1 : 0;
     for (uint32_t m = binding_ > 0 ? (1u << kSounds) - 1 : res_.takeSlotsTouched() | 1u << slotTurn_; m; m &= m - 1) {
         const int l = __builtin_ctz(m);
-        fx::lane::Settings s = pj_->sounds[l].slots;
+        fx::lane::Settings s = sound(l).slots;
         res_.laySlots(l, s);   // (what a step holds)
         setLaneFx(l, s);
     }

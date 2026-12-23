@@ -464,12 +464,15 @@ void BrowseMode::load() {
         Sound ns;
         FxSettings nf;
         if (!presetSound(pj, pi, it, ns, nf)) { p_.say(Toast::PresetUnreadable); return; }   // worked out outside the hold: the audio is held only for the copy
-        p_.undoing().name(lab.c_str(), other || p_.rootMoves(pi, ns));
+        bool swaps = false;   // the old sound's amp goes, or this one brings one: the steps' locks of that slot go along, in every Ground
+        for (int k = 0; k < cap::kLaneFx; ++k) swaps = swaps || so.slots.rec[k].effect != ns.slots.rec[k].effect;
+        p_.undoing().name(lab.c_str(), other || swaps || p_.rootMoves(pi, ns));
         {   // the engine, its values, COLOUR, the sends and the amp change together (the audio reads them every block)
             const AudioHold hold(p_.engine());
             laneSoundGoes(p_.transport(), pi);
             p_.rootFollows(pi, ns, false);
             if (other) v10::setEngine(pj, pi, to, engines::paramsOf);   // (the lane's locks of the old engine's values go, as switching engines does)
+            for (int k = 0; k < cap::kLaneFx; ++k) putLaneEffect(pj, pi, k, ns.slots.rec[k]);
             so = ns;
             pj.fx = nf;
         }

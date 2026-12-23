@@ -61,13 +61,13 @@ DBOY_COLD void set(void* p, const int16_t* v, float) {
     AmpSettings a;
     a.model = v[MODEL] + 1;
     a.lite = s.want.lite;
-    a.drive = 0.01f * (float)((v[DRIVE] + 5) / 10);   // (steps of 1%: a slow mover asks for a new amp only when it would be heard)
+    s.even = v[GAIN] == 0;
+    a.drive = s.even ? 0.01f * (float)((v[DRIVE] + 5) / 10) : 0.001f * (float)v[DRIVE];   // (steps of 1%: a slow mover asks for a new amp only when it would be heard; an old song's stands where it stood)
     a.bassDb = 0.1f * (float)v[BASS];
     a.midDb = 0.1f * (float)v[MID];
     a.trebleDb = 0.1f * (float)v[TREBLE];
     a.presence = 0.001f * (float)v[PRESENCE];
     a.cab = v[CAB];
-    s.even = v[GAIN] == 0;
     a.levelDb = s.even ? 0.0f : 0.1f * (float)v[LEVEL];
     s.moved = s.moved || !(a == s.want);
     s.want = a;
