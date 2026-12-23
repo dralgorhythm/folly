@@ -83,7 +83,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const auto slotSteps = [&](int s) { return (uint32_t)pj.grounds[row[s].ground].bars * cap::kStepsPerBar * row[s].times; };
     const bool live = f.tp.playing && f.tp.songPlaying && !round;
     constexpr uint8_t kFaint = 130;   // count-ok: an alpha
-    constexpr int kX = 32, kW = 896;
+    constexpr int kX = 32, kW = 896, kY = 128, kH = 24;   // the strip: 896 px for the whole song
     Text t;
     const app::Transport& tp = ui.transport();
     uint16_t own = 0, now = 0;   // the lanes silent before the song touches them, and at this moment
@@ -98,7 +98,19 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     cv.text(F::kDisplay600_16, kX, 102, t.c_str(), kDim, Align::Left, kLs04);
     t.clear();
     if (!n) {   // the first sheet waits off the roll: the Ground on show, and the key that puts it on
-        cv.text(F::kMono400_16, 224, 101, would ? "NOT DEALT YET" : "NO SONG YET", kInk);
+        t.add(would ? "NOT DEALT YET" : "NO SONG YET").add(pj.rowLoop ? GLYPH_DOT "LOOPS" : GLYPH_DOT "PLAYS ONCE");
+        cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
+        t.clear();
+        // the strip is the Ground's bars, as BARS makes them; over the first of them TEMPO climbs to the Ground's own, and past its end if it takes longer
+        const Ground& g = pj.grounds[f.tp.pat];
+        constexpr int kBar = kW / cap::kGroundBars;
+        const int ramp = g.bpm == kFollowBpm && g.swing == kFollowSwing ? 0 : g.rampBars, drawn = ramp > g.bars ? ramp : g.bars;
+        for (int b = 0; b < drawn && b < cap::kGroundBars; ++b) {
+            if (b < g.bars) cv.fill(kX + b * kBar, kY, kBar - 4, kH, kCardLine, 255, 3);
+            const int up = b < ramp ? (b + 1) * kH / ramp : 0;
+            if (up) cv.fill(kX + b * kBar, kY + kH - up, kBar - 4, up, acc, 255, 3);
+        }
+        if (pj.rowLoop) cv.fill(kX, kY + kH + 3, g.bars * kBar - 4, 3, acc);   // and round again
         Mutes all;
         for (uint16_t& m : all.at) m = now;
         drawSheet(cv, pj, f.tp.pat, kX, 0, -1, 0, nullptr, false, all, pj.grounds[f.tp.pat].rest);
@@ -154,8 +166,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     else if (!changes) t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(ui.rowPlaySlot() + 1);
     const int told = 224 + cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
     if (!soon.empty()) fitText(cv, kX + kW, 101, kX + kW - told - 24, soon.c_str(), kAmber, Align::Right);
-    // the strip: 896 px for the whole song, a slot at least 6 px wide; the changes placed in a slot are ticks along its foot
-    constexpr int kY = 128, kH = 24;
+    // on the strip a slot is at least 6 px wide; the changes placed in it are ticks along its foot
     // the roll: as many sheets as fit, moved along so the picked one is in the middle
     const int rollW = n * kSheetW;
     int rollX = rollW <= kW ? kX : kWidth / 2 - kSheetW / 2 - cur * kSheetW;
