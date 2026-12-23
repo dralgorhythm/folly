@@ -63,7 +63,7 @@ static PresetParse parseBytes(const std::vector<uint8_t>& b, PresetRecord* out =
     return parsePresetFile(b.data(), b.size(), out ? *out : tmp);
 }
 static int role(int cat) { return (int)roleOfPresetCat(cat); }
-static bool isBuiltin(int id) { return id < kPresetIdMin || (id >= kPresetBuiltinFirst && id < kPresetFirstUser); }
+static bool isBuiltin(int id) { return !presetIdOk(id); }
 // the card's presets as the list walks them (the built-in ones left out)
 static std::vector<int> cardIds() {
     std::vector<int> v;
@@ -175,10 +175,16 @@ static void testFormat() {
     }
     {
         std::vector<uint8_t> b = good;
-        presetWr16(&b[6], 32001); refix(b);
-        ok(parseBytes(b) == PresetParse::Field, "id 32001 is refused");
         presetWr16(&b[6], 32000); refix(b);
-        ok(parseBytes(b) == PresetParse::Ok, "id 32000 is the largest");
+        ok(parseBytes(b) == PresetParse::Ok, "id 32000 is the player's largest");
+        presetWr16(&b[6], kPresetFactoryMore); refix(b);
+        ok(parseBytes(b) == PresetParse::Ok, "id 32001 is the factory's again");
+        presetWr16(&b[6], kPresetFactoryMoreMax); refix(b);
+        ok(parseBytes(b) == PresetParse::Ok, "to 32767");
+        for (const int none : {0, 9, 32768, 65534, 65535}) {
+            presetWr16(&b[6], (uint16_t)none); refix(b);
+            ok(parseBytes(b) == PresetParse::Field, "id " + std::to_string(none) + " is nobody's");
+        }
         presetWr16(&b[6], 10); refix(b);
         ok(parseBytes(b) == PresetParse::Ok, "id 10 is the smallest");
         presetWr16(&b[6], kPresetBuiltinFirst); refix(b);
@@ -281,7 +287,7 @@ static void testLibrary() {
     ok(st.fileReads == 4 && st.indexWrites == 1, "each file is read once to build the index: " + std::to_string(st.fileReads));
     ok(presetCount() == gBuiltins + 4 && cardIds() == std::vector<int>({10, 20, 30, 1000}) && presetIdAt(0) == 10 && presetIdAt(2) == 30 &&
            presetIdAt(3) == kPresetBuiltinFirst && presetIdAt(presetCount() - 1) == 1000 && presetIdAt(presetCount()) == -1,
-       "the list is in id order: the card's below 900, the engines' own, then the card's from 1000");
+       "the list is the factory's, the engines' own, then the player's, each in id order");
     ok(presetExists(1000) && !presetExists(2) && !presetExists(3) && !presetExists(9) && !presetExists(500) && !presetExists(-1) && !presetExists(11), "which numbers exist");
     ok(strcmp(presetName(1000), "User One") == 0 && presetRole(1000) == role(5) && presetEngine(1000) == core::unit::Prism && presetVoices(1000) == 1 &&
            strcmp(presetName(500), "") == 0 && presetRole(500) == 0 && presetEngine(500) == core::kNoUnit && presetVoices(500) == 0,
@@ -723,6 +729,63 @@ static void testSave() {
 }
 
 // the engines' own presets: built-in rows of the same list (ids 900...), and a sound of any engine takes a preset of its engine
+// Whose a number is. A number never changes meaning: a line here may be added, never changed.
+static void testOwners() {
+    struct { int from, to; PresetOwner who; } const kSays[] = {
+        {-2, 9, PresetOwner::None}, {10, 899, PresetOwner::Factory}, {900, 999, PresetOwner::BuiltIn}, {1000, 32000, PresetOwner::Player},
+        {32001, 32767, PresetOwner::Factory}, {32768, 65535, PresetOwner::None}};
+    int wrong = 0, slots = 0;
+    std::vector<bool> seen(kPresetFactorySlots, false);
+    for (const auto& s : kSays)
+        for (int id = s.from; id <= s.to; ++id) {
+            wrong += presetOwner(id) != s.who;
+            const int slot = presetFactorySlot(id);
+            if (s.who != PresetOwner::Factory) { wrong += slot != 0; continue; }
+            if (slot <= 0 || slot >= kPresetFactorySlots || seen[slot]) { ++wrong; continue; }
+            seen[slot] = true;
+            ++slots;
+        }
+    ok(wrong == 0 && slots == 890 + 767, "each number is whose it always was, and a factory one has a place of its own: " + std::to_string(wrong) + " wrong");
+
+    // the factory's second range on a card, with the player's own
+    MemStore st;
+    for (const int id : {32767, 1000, 32001, 10, 31000, 899}) st.put(makeRec(id, ("P" + std::to_string(id)).c_str()), fname(id, "P"));
+    freshLibrary();
+    presetsOpen(st);
+    const std::vector<int> want = {10, 899, 32001, 32767, 1000, 31000};
+    ok(cardIds() == want && presetIdAt(4) == kPresetBuiltinFirst && presetIdAt(presetCount() - 1) == 31000, "the factory's two ranges stand together, the player's are last");
+    bool all = true;
+    for (const int id : want) all = all && presetExists(id) && presetLoad(id) && "P" + std::to_string(id) == presetName(id);
+    ok(all, "each is found by its number and loads");
+    ok(presetNextId() == 31001, "the player's next number goes on from the player's own largest");
+    int id = -1;
+    PresetRecord r = makeRec(0, "Mine");
+    ok(presetSave(r, 32001, id) == PresetSave::Missing, "a factory sound of the second range cannot be replaced");
+    ok(presetSave(r, -1, id) == PresetSave::Ok && id == 31001, "a save takes it");
+    freshLibrary();
+    ok(!presetsOpen(st).rebuilt && cardIds() == std::vector<int>({10, 899, 32001, 32767, 1000, 31000, 31001}), "the index keeps that order");
+    // a build before the second range writes an index without it, over the same files: not believed
+    st.index[4] = 4;
+    presetWr32(&st.index[st.index.size() - 4], presetCrc(st.index.data(), st.index.size() - 4));
+    freshLibrary();
+    ok(presetsOpen(st).rebuilt && presetExists(32001), "an older build's index is read again from the files");
+    // no player's sound yet; and the player's range full to the top
+    MemStore only;
+    only.put(makeRec(32001, "New"), fname(32001, "New"));
+    freshLibrary();
+    presetsOpen(only);
+    ok(presetNextId() == 1000, "the first save is 1000, whatever the factory has");
+    only.put(makeRec(32000, "Top"), fname(32000, "Top"));
+    only.put(makeRec(1000, "First"), fname(1000, "First"));
+    freshLibrary();
+    presetsOpen(only);
+    ok(presetNextId() == 1001, "at the player's top, the first free number of the player's");
+    // a list with no room leaves out the player's newest, as it always did
+    freshLibrary(2);
+    presetsOpen(only);
+    ok(cardIds() == std::vector<int>({32001, 1000}), "a full list keeps the factory's");
+}
+
 static void testEngines() {
     presetsForget();
     struct Row { const char* name; UnitId engine; Role role; };
@@ -862,6 +925,7 @@ int main() {
     testJunk();
     testStale();
     testSave();
+    testOwners();
     testEngines();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

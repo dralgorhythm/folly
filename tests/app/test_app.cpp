@@ -113,7 +113,7 @@ static int cardPresets() {
     int n = 0;
     for (int k = 0; k < presetCount(); ++k) {
         const int id = presetIdAt(k);
-        n += id >= kPresetIdMin && (id < kPresetBuiltinFirst || id >= kPresetFirstUser);
+        n += presetIdOk(id);
     }
     return n;
 }

@@ -74,7 +74,7 @@ class NearField {
     }
 
    private:
-    static constexpr int kCap = kPresetCap + kPresetFirstUser - kPresetBuiltinFirst;   // the card's and the built-in block
+    static constexpr int kCap = kPresetCap + kPresetBuiltins;   // the card's and the built-in block
     static int32_t far(const NearSpot& s, int x, int y) { return (int32_t)(s.x - x) * (s.x - x) + (int32_t)(s.y - y) * (s.y - y); }
     int nearest(int x, int y) const {
         int at = 0;
