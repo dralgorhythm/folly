@@ -1391,6 +1391,25 @@ static void testTheatrePump() {   // a lane's PUMP says why when nothing would b
     r.pj->fx.comp[kFxDuckDepth] = 0;
     r.ui->turn(5, 1);
     ok(has(r.toast(), "PUMP'S PAGE: DEPTH 0"), "nor does it pump with no DEPTH: " + r.toast());
+    // LENGTH, of everything, says the same, and what else it waits for
+    const auto length = [&] {
+        r.sv.now += 5000;
+        r.ui->tick();
+        r.ui->keyDown(Key::Shift);
+        r.ui->tick();
+        ok(r.label(5) == "LENGTH", "the gold one: " + r.label(5));
+        r.ui->turn(5, r.pj->fx.comp[kFxDuckRelease] > 60 ? -2 : 2);
+        r.ui->keyUp(Key::Shift);
+        return r.toast();
+    };
+    std::string said = length();
+    ok(has(said, "PUMP'S PAGE: DEPTH 0"), "LENGTH with no DEPTH: " + said);
+    r.pj->fx.comp[kFxDuckDepth] = 80;
+    said = length();
+    ok(!has(said, "PUMP"), "LENGTH that is heard says nothing: " + said);
+    for (Sound& s : r.pj->sounds) s.colour[engines::colour::DUCK] = 0;
+    said = length();
+    ok(has(said, "NO LANE HAS PUMP"), "LENGTH with no lane to hold down: " + said);
 }
 
 static void testTheatreReach() {   // what issue 1188 promises of the way there
