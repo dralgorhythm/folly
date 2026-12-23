@@ -601,6 +601,8 @@ EMSCRIPTEN_KEEPALIVE void wb_init() {
     static gfx::BackdropShelf shelf;
     loadBackdrops(shelf);
     views::setBackdrops(&shelf);
+    static uint32_t laneLines[cap::kLaneFxRunning * cap::kFxLineBytes / sizeof(uint32_t)];
+    W->inst->setLaneLines(laneLines, cap::kLaneFxRunning);
     W->inst->init(kSr, *W->pj, W->tp, *W->lib);
     W->inst->setClockMs([]() -> uint32_t { return W->nowMs(); });   // the sequencer stamps when a lane played (the layer LED flash)
     W->inst->setMidi(&W->midiQ, nullptr);
@@ -970,6 +972,7 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
     w.sv.now = w.nowMs();
     w.ui->tick();
     if (w.previewUntil && (int32_t)(w.nowMs() - w.previewUntil) >= 0) { w.previewUntil = 0; w.sv.previewOver(); }
+    for (int l = 0; l < cap::kLanes; ++l) w.inst->setLaneFx(l, w.ui->laneFx(l));   // (the song's own, once it stores them: #1240)
     w.loadBanks();
     w.hearWaiting();
     w.hot.step(*w.pj, w.alts);

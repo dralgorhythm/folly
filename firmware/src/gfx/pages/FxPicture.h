@@ -31,6 +31,8 @@ void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
 // The pages beside MIX (gfx/pages/MixPage.cpp, app/modes/MixPages.h)
 void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f);
 // drawEffect's for what a send slot can hold: a place (FxScene.cpp), at any size
+// ... and for one a lane holds, `own` its values (fx/lane/LaneFx.h)
+void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, const int16_t* own);
 void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, Box b);
 
 }  // namespace gfx::page

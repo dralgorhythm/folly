@@ -341,7 +341,7 @@ const Backdrop* page::byNight(const Backdrop* bd) {
 // stand in their scene, and what belongs to a scene stands in it by night: an engine's further pages, its COLOUR, a lane a world plays, a take.
 static const Backdrop* sceneBackdrop(const Ui& ui) {
     using page::byNight;
-    if (ui.mode() == Mode::Fx) return page::fxBackdrop(ui);
+    if (ui.mode() == Mode::Fx) return page::slotBackdrop(ui);
     if (ui.mode() == Mode::Mixer) return page::mixBackdrop(ui);
 #if DBOY_KNOCK
     if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());

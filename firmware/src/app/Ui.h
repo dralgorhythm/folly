@@ -33,6 +33,7 @@
 #include "app/modes/StepMode.h"
 #include "app/modes/Views.h"
 #include "app/modes/MoversMode.h"
+#include "app/modes/SlotPages.h"
 #include "app/modes/SourceMode.h"
 #include "app/modes/WorldMode.h"
 #include "app/Finds.h"
@@ -56,7 +57,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), moversMode_(*this), rowMode_(*this), tableMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), slotPages_(*this, laneFx_), recordMode_(*this), worldMode_(*this), moversMode_(*this), rowMode_(*this), tableMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -138,6 +139,7 @@ class Ui : public Panel, public ViewSource {
     void easedPage(int16_t* v, int page) const;   // ... a sampler's page's
     void easedColour(int16_t* v) const;           // ... a lane's COLOUR
     void easedFx(int16_t* v, int n, int view) const;   // ... and an effect's
+    void easedSlot(int16_t* v) const;   // ... and of the lane's effect on show
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
@@ -183,6 +185,8 @@ class Ui : public Panel, public ViewSource {
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
     int fxLaneDuck() const { return fxMode_.laneColour(engines::colour::DUCK); }   // the lane's DUCK as FX's DUCK row shows it
     const MixPages& mixPages() const { return mixerMode_.pages(); }   // the pages beside MIX: which is on show (Theatre: MIX itself)
+    const SlotPages& slotPages() const { return slotPages_; }   // FX: the lane's effects
+    const fx::lane::Settings& laneFx(int lane) const { return laneFx_[lane]; }
     int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
     // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
     uint32_t thrown(int slot) const { return slot >= 0 && slot < cap::kSendSlots ? throws_.held[slot] | throws_.latch[slot] : 0; }
@@ -652,6 +656,8 @@ class Ui : public Panel, public ViewSource {
     BrowseMode browseMode_;     //   the category and the row on show
     SaveMode saveMode_;         //   the name being typed, its cursor and category, the replace
     FxMode fxMode_;             //   the view
+    fx::lane::Settings laneFx_[cap::kLanes];   // (the song's, once it stores them: #1240)
+    SlotPages slotPages_;       //   the place on show, and an effect copied
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
     WorldMode worldMode_;       //   the world slot on show
     MoversMode moversMode_;     //   the selected lane's four listen columns

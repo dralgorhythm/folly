@@ -44,6 +44,7 @@ void SlotPages::settle() {
     place_ = seen_[now] ? last_[now] : (int8_t)0;
     for (int i = 0; !seen_[now] && i < cap::kLaneFx; ++i) if (inPlace(i)) { place_ = (int8_t)i; break; }
     up_ = chose;   // (choosing goes on, on the new lane's place)
+    choice_ = Effect;
     kept_ = false;
     p_.dirty();
 }
@@ -52,6 +53,7 @@ void SlotPages::setPlace(int place) {
     place_ = (int8_t)clampi(place, 0, cap::kLaneFx - 1);
     if (lane_ >= 0) { last_[lane_] = place_; seen_[lane_] = true; }
     kept_ = false;
+    choice_ = Effect;
     p_.dirty();
 }
 
@@ -73,8 +75,26 @@ void SlotPages::title(Text& t) const {
     const EffectDesc* const d = desc();
     if (!d) { t.add(record().effect == core::kNoUnit ? "EMPTY" : "UNKNOWN EFFECT"); return; }
     t.add(d->name);
-    if (models(*d) > 1) t.add(GLYPH_DOT).add(d->params[MODEL].list[record().v[MODEL]]);
+    if (models(*d) > 1 && strcmp(d->name, d->params[MODEL].list[record().v[MODEL]])) t.add(GLYPH_DOT).add(d->params[MODEL].list[record().v[MODEL]]);
     if (const int at = preset(); at >= 0) t.add(GLYPH_DOT).add(d->presets[at].name);
+}
+
+int SlotPages::choices() const {
+    int value, lo, hi;
+    return place({choice_, 0}, value, lo, hi) ? hi + 1 : 0;
+}
+int SlotPages::choice() const {
+    int value, lo, hi;
+    return place({choice_, 0}, value, lo, hi) && !(choice_ == Preset && preset() < 0) ? value : -1;
+}
+const char* SlotPages::choiceName(int i) const {
+    const EffectDesc* const d = desc();
+    switch (choice_) {
+        case Model: return d ? d->params[MODEL].list[i] : "";
+        case Preset: return d ? d->presets[i].name : "";
+        case Place: return inPlace(i) ? inPlace(i)->name : "-";
+        default: return i ? at(i - 1)->name : "EMPTY";
+    }
 }
 
 const uint8_t* SlotPages::knobs() const {
@@ -167,6 +187,7 @@ bool SlotPages::apply(const Bind& b, int d) {
     }
     const EffectDesc* const e = desc();
     const int by = d > 0 ? 1 : -1;
+    if (b.id == Effect || e) choice_ = b.id;
     switch (b.id) {
         case Effect: turnEffect(by); return true;
         case Model: if (e) record().v[MODEL] = (int16_t)clampi(record().v[MODEL] + by, e->params[MODEL].lo, e->params[MODEL].hi); return true;
@@ -219,7 +240,7 @@ bool SlotPages::key(Key k) {
         case Key::Ok:
             if (p_.ps.shift) return false;
             if (choosing()) close();
-            else { up_ = true; p_.dirty(); }
+            else { up_ = true; choice_ = Effect; p_.dirty(); }
             return true;
         case Key::Left: case Key::Right: setPlace((place_ + (k == Key::Right ? 1 : cap::kLaneFx - 1)) % cap::kLaneFx); return true;
         case Key::Clear: {   // the effect on show as it is when it is chosen, but for its model

@@ -58,6 +58,7 @@ void Ui::settle() {
     browseMode_.fix();
     ensurePage();
     fixPage();
+    if (ps.mode == Mode::Fx) slotPages_.settle();
     stepMode_.fix();
     if (ps.held.on && ps.held.idx >= lane().len) ps.held.off();
     if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].len)) ps.closeLock();
@@ -267,6 +268,11 @@ void Ui::easedPage(int16_t* v, int page) const {
 }
 void Ui::easedFx(int16_t* v, int n, int view) const {
     ease_.to(v, n, 1u << 30 | (uint32_t)view << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return i >= kFxParams || fxDef(view, i).list != nullptr; });
+}
+
+void Ui::easedSlot(int16_t* v) const {
+    const fx::lane::EffectDesc* const d = slotPages_.desc();
+    ease_.to(v, d->nParams, 1u << 28 | (uint32_t)d->id << 8 | (uint32_t)slotPages_.place() << 4 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return d->params[i].list != nullptr; });
 }
 
 void Ui::chase(UiFrameState& f) const {
@@ -729,7 +735,7 @@ int Ui::face() const {
     const Place p = place();
     if (p == Place::Step) return stepMode_.sub() == 0 ? 0 : stepMode_.sub() == 2 ? 1 : 2;
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
-    if (p == Place::Fx) return fxMode_.face();         // DESK, SLOTS
+    if (p == Place::Fx) return slotPages_.place();     // the lane's three places
     if (p == Place::Mix) return mixerMode_.face();     // MIX, then the pages beside it
     if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP, FINDS
     if (p == Place::Source) return sourceMode_.face(); // SOURCE, NOTES
@@ -756,7 +762,7 @@ bool Ui::stepFace(int dir) {
     const Place p = place();
     soundMode_.endEdit();
     if (p == Place::Step) stepMode_.setFace(f);
-    else if (p == Place::Fx) fxMode_.setFace(f);
+    else if (p == Place::Fx) { slotPages_.setPlace(f); return true; }   // (its title says which)
     else if (p == Place::Mix) { mixerMode_.setFace(f); return true; }   // (its title says which)
     else if (p == Place::Info) {
         harmonyMode_.setFace(f);
@@ -788,7 +794,7 @@ void Ui::openPlace(const ViewRow& v) {
         case Place::Excite: case Place::Body: case Place::Colour:
             setMode(Mode::Sound, faceOf(v.place, sound().engine, 0).page);
             break;
-        case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
+        case Place::Fx: slotPages_.entered(); setMode(Mode::Fx); break;
         case Place::Mix: mixerMode_.setFace(0); setMode(Mode::Mixer); break;   // always MIX itself
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
         case Place::Memory:   // on the song in memory; a new one with work in it: on the new songs, where a save goes to an empty slot; none: on the first saved one
@@ -2776,19 +2782,16 @@ bool Ui::movesBetweenSteps() const {
 
 // Whose hits the page moves by: the lane on show; on FX's DUCK row the lane that presses it, on MIX, COMP and MIX's FILTER all of them.
 void Ui::movesTick(uint32_t now) {
-    const int row = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS ? fxMode_.row() : -1;
     const bool filter = ps.mode == Mode::Mixer && mixerMode_.pages().page() == MixPages::Filter;
-    const bool duck = row == FxMode::ROW_DUCK;
-    if (!duck && !filter && row != FxMode::ROW_MIX && row != FxMode::ROW_COMP) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
-    const uint32_t apart = duck ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
+    if (!filter) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    constexpr uint32_t kApart = 160;   // of all the lanes' hits, those the eye can tell apart
     bool any = false;
     for (int l = 0; l < kLanes; ++l) {
-        if (duck && l != pj_.fx.comp[kFxDuckSource]) continue;
         const uint32_t at = tp_.hitAtMs[l];
-        if (at >= mixHitAt_ + apart && at <= now) mixHitAt_ = at;   // (another SOURCE: the hits of the last one are still on their way)
+        if (at >= mixHitAt_ + kApart && at <= now) mixHitAt_ = at;
         any = any || activeVoices(l) > 0;
     }
-    moves_.tick(now, kLanes + (duck ? 1 : 0), mixHitAt_, any);
+    moves_.tick(now, kLanes, mixHitAt_, any);
 }
 
 // MOD: what its streamers, lamps and balloons remember.

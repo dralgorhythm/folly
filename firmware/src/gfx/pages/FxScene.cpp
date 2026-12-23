@@ -1,6 +1,7 @@
 // The effects a send slot can hold, as places (N7): the whole page on the slot's own row, a window of it on the desk and in SETUP. Time runs from
 // left to right, or from near to far, and what is sounding lights.
 #include "app/FxKinds.h"
+#include "fx/lane/LaneFx.h"
 #include "fx/FxModels.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/pages/FxPicture.h"
@@ -50,12 +51,13 @@ float apartMs(const UiFrameState& f, const int16_t* v, int bpm, bool one) {
     return to + ((float)delayMs(was, v[1], bpm) - to) * left * left * (3.0f - 2.0f * left);
 }
 
-void delayLake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
+// `ms`: from one echo to the next
+void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
     constexpr int kLine = 288, kLightX = 346, kFrom = 378, kWide = 560, kMost = 32, kPx = scenes::kPx;
     constexpr uint32_t kMist = 0x8c7898, kDusk = 0x3c4468;
-    const int bpm = bpmOf(ui.project(), ui.pattern()), model = clampi(v[kFxModel], 0, fx::kDelayModelCount - 1);
+    const int model = clampi(v[kFxModel], 0, fx::kDelayModelCount - 1);
     const bool mirrors = model != PINGPONG;
-    const float ms = apartMs(f, v, bpm, ui.mode() == Mode::Mixer), beat = 60000.0f / (float)bpm, window = beat * cap::kStepsPerBar / cap::kStepsPerBeat;
+    const float beat = 60000.0f / (float)bpm, window = beat * cap::kStepsPerBar / cap::kStepsPerBeat;
     const float fb = real(FX_DELAY, v, 2) / 100.0f, dark = 1.0f - v[3] / 127.0f, early = 0.25f * real(FX_DELAY, v, 4) / 100.0f, back = real(FX_DELAY, v, 7) / 100.0f, own = (float)v[kFxCharacter] / 127.0f;
     const scenes::Turn turn{f.turnMs, f.turnWay};
     const int bends = model == TAPE ? nearest(9.0f * own) : 0, swing = nearest(15.0f * v[5] / 127.0f), sway = (int)(f.moves.runMs / 60) & 31;
@@ -307,9 +309,52 @@ static void place(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect) {
     memcpy(v, fxValues(ui.project().fx, effect, ui.part()), sizeof(int16_t) * (size_t)n);
     ui.easedFx(v, n, effect);
     const uint32_t lane = kPartHex[ui.part()];
-    if (effect == SLOT_DELAY) delayLake(cv, ui, f, v, lane, *cast);
+    const int bpm = bpmOf(ui.project(), ui.pattern());
+    if (effect == SLOT_DELAY) delayLake(cv, bpm, apartMs(f, v, bpm, ui.mode() == Mode::Mixer), f, v, lane, *cast);
     else if (effect == SLOT_REVERB) reverbFjord(cv, f, v, lane, *cast);
     else chorusReef(cv, f, v, lane, *cast);
+}
+
+// What a lane holds (fx/lane/LaneFx.h), in the same places: `to[i]` is the shared effect's value that its value i shows as, `top[i]` how far that
+// one goes at 1000 (ROOM's DECAY ends at 4 s, long before the shared one's FREEZE).
+namespace {
+constexpr int kNone = -1;
+struct Shown { int8_t to[cap::kFxValues]; uint8_t top[cap::kFxValues]; };
+constexpr Shown kLaneShown[SLOT_EFFECTS] = {   // count-ok: rows of tests/core/ids/lane_fx.ids: WET, MODEL, then the effect's own
+    {{7, kNone, kNone, 2, 3, 6, 5, kFxCharacter, kFxCharacter, kNone}, {127, 0, 0, 127, 127, 127, 127, 127, 127, 0}},
+    {{7, kNone, 0, 1, 2, 3, kFxCharacter, 6, kNone, kNone}, {127, 0, 127, 94, 127, 51, 127, 127, 0, 0}},
+    {{7, kNone, 0, 1, 2, 3, 4, 5, 6, kNone}, {127, 0, 127, 127, 127, 127, 127, 127, 127, 0}},
+};
+constexpr int kPreDelay = 5, kPreMost = 80, kDelayTime = 2, kDelayModel = 1, kDelayTape = 1;   // count-ok: places in the same list
+
+float laneEchoMs(const UiFrameState& f, const int16_t* v, int bpm) {   // TIME slides to a click's new length, as the shared one's does
+    constexpr float kSlideMs = 200.0f;
+    const float to = fx::lane::echoMs(v[kDelayTime], (float)bpm), left = 1.0f - ((float)f.turnMs + 16.0f) / kSlideMs;
+    if (f.active != 0 || left <= 0.0f) return to;
+    return to + (fx::lane::echoMs(v[kDelayTime] - f.turnWay, (float)bpm) - to) * left * left * (3.0f - 2.0f * left);
+}
+}  // namespace
+
+void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, const int16_t* own) {
+    const Backdrop* const cast = views::backdropOf(kUnits[effect] + kCast);
+    if (!cast) return;
+    const Shown& s = kLaneShown[effect];
+    int16_t v[kFxValues] = {};
+    const bool crushes = effect == SLOT_DELAY && own[kDelayModel] > kDelayTape;
+    for (int i = 0; i < cap::kFxValues; ++i) {
+        if (s.to[i] == kNone || (effect == SLOT_DELAY && s.to[i] == kFxCharacter && (own[kDelayModel] == 0 || (i == cap::kFxValues - 2) != crushes))) continue;   // (AGE is TAPE's, CRUSH LORES')
+        v[s.to[i]] = (int16_t)(own[i] * s.top[i] / (effect == SLOT_REVERB && i == kPreDelay ? kPreMost : 1000));   // count-ok: a knob's top
+    }
+    const uint32_t lane = kPartHex[ui.part()];
+    const int bpm = bpmOf(ui.project(), ui.pattern());
+    if (effect == SLOT_DELAY) {
+        v[kFxModel] = own[kDelayModel] == 0 ? DIGITAL : crushes ? LORES : TAPE;
+        delayLake(cv, bpm, laneEchoMs(f, own, bpm), f, v, lane, *cast);
+    } else if (effect == SLOT_REVERB) {
+        v[kFxModel] = ROOM;
+        v[4] = 127; v[5] = 38;   // count-ok: WIDTH and MOD, the shared one's as it is chosen: a lane's has neither
+        reverbFjord(cv, f, v, lane, *cast);
+    } else chorusReef(cv, f, v, lane, *cast);
 }
 
 void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, Box b) {

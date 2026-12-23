@@ -78,6 +78,7 @@ struct Settings {
     uint8_t order[cap::kLaneFx] = {0, 1, 2};   // count-ok: the record in each place, first to last. Each once: a file that says otherwise is put right as it loads
 };
 void defaults(const EffectDesc& d, int16_t* v);
+float echoMs(int time, float bpm);   // what DELAY's TIME says (Delay.cpp): its page draws it
 
 // What an EXP knob reads: 0..1000 on the turn, `lo` to `hi` by equal ratios. No libm.
 float expo(int permille, float lo, float hi);

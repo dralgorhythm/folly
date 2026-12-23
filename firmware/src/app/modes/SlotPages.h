@@ -31,6 +31,11 @@ class SlotPages final : public ModeController {
     const Record& record() const;
     int preset() const;             // the preset its values are, or -1
     void title(Text& t) const;      // "CRUSH · ARCADE"
+    // The names to choose from while choosing: those of the knob turned last
+    int choices() const;
+    int choice() const;
+    const char* choiceName(int i) const;
+    bool choosesPlace() const { return choice_ == Place; }
 
     void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
     bool describe(const Bind& b, int i, Cell& c) const override;
@@ -59,6 +64,7 @@ class SlotPages final : public ModeController {
     Record came_;                           // what the place held when it was opened for choosing
     bool kept_ = false;
     Record copy_;                           // C: an effect, for any lane's place
+    int16_t choice_ = Effect;
     uint32_t turnedAt_ = 0;
     bool wait_ = false;
 };

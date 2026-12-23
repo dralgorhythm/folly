@@ -53,6 +53,7 @@ constexpr uint32_t kCapFill = 0x14100c, kCapEdge = 0xf2ead8, kCapInk = 0xf2ead8,
 constexpr int kCapAlpha = 200, kCapShadow = 70, kCapEdgeAlpha = 40, kCapLitAlpha = 46;
 const Backdrop* mixBackdrop(const Ui& ui);   // the place of the page beside MIX on show, or null
 const Backdrop* fxBackdrop(const Ui& ui);   // FX SLOTS: the place under the row on show, or null
+const Backdrop* slotBackdrop(const Ui& ui);   // FX: the place of the effect on show
 const Backdrop* byNight(const Backdrop* bd);   // ... with every colour near the dark (gfx/Screen.cpp)
 int capX(int i);   // the left edge of knob capsule i (0-3 above, 4-7 below)
 void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit = 0, int r = kCapR);   // `lit`: a colour, 0 none
@@ -127,6 +128,7 @@ const Backdrop* findsBackdrop(const Ui&);              // ... as it is with noth
 void findLamp(Canvas&, const Ui&, int key, int cx, int cy, uint32_t);   // in the pill, over its lane key: lit when it is found
 #endif
 void drawFx(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawSlots(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawMovers(Canvas&, const Ui&, const UiFrameState&, uint32_t);
