@@ -279,6 +279,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             s.wet.advance(n);
             if (s.wet.cur != s.gainsAt || d.mix != s.gainsFor) { s.gains = gains(d.mix, s.wet.cur); s.gainsAt = s.wet.cur; s.gainsFor = d.mix; }
             const Gains b = s.gains;
+            if (d.turn && (b.dry > 0.0f || s.wet.from != s.wet.cur)) d.turn(s.u->state, l, r, n, s.wet.cur);
             float gd = b.dry, gw = b.wet;
             if (s.wet.from == s.wet.cur) {   // WET stands still, as it nearly always does
                 for (int i = 0; i < n; ++i) {

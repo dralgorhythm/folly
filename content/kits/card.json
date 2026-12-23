@@ -519,6 +519,6 @@
        {"role": "pad", "preset": 230, "voices": 3, "colour": {"REVERB": 350, "DUCK": 900, "LOUD": 12}, "level": -306},
        {"role": "bass", "preset": 164, "colour": {"DUCK": 600, "LOUD": 9, "MID": -30, "COMP": 350}, "level": -82},
        {"role": "hat", "preset": 748, "colour": {"REVERB": 150, "LOUD": 20}, "level": -190},
-       {"role": "pad", "preset": 245, "voices": 3, "colour": {"REVERB": 400, "DUCK": 1000, "LOUD": 12}, "level": -313}]}
+       {"role": "pad", "preset": 245, "voices": 3, "colour": {"REVERB": 400, "DUCK": 1000, "LOUD": 12}, "level": -327}]}
   ]
 }
