@@ -89,12 +89,23 @@ inline void exchange(T& a, T& b) { exchange(&a, &b, sizeof(T)); }
 constexpr size_t kHeadFrom = offsetof(Project, bpm), kHeadTo = offsetof(Project, hand);   // bpm, swing, key, scale, master, TEMP's two
 constexpr size_t kTailFrom = offsetof(Project, rowKits), kTailTo = offsetof(Project, kit);   // the row's kit names and its counts
 
-// The phrases Ground `ground` of `next` plays the moment it lands: its lanes'. The main loop's, before it posts the change. (A song that
-// lands under a card, which can give a lane another phrase on the same line, brings all: Sequencer::songLand, Ui::songNeeds.)
-DBOY_COLD __attribute__((noinline)) inline SongNeed needs(const Project& next, int ground) {
+// Where a song that comes in starts: on its first slot's Ground, or, with no row, on its first Ground, which loops.
+struct SongStart { uint8_t ground; bool row; };
+inline SongStart startOf(const Project& next) {
+    const uint8_t g = next.row[0].ground;
+    return next.rowLen && g < kGrounds ? SongStart{g, true} : SongStart{0, false};
+}
+
+// The phrases Ground `ground` of `next` plays the moment it lands: its lanes', and those of `now` with the same number at another place (a
+// player's own are numbered from the start in every song: the old one left there would be found first). The main loop's, before it posts the
+// change. (A song that lands under a card, which can give a lane another phrase on the same line, brings all: Sequencer::songLand, Ui::songNeeds.)
+DBOY_COLD __attribute__((noinline)) inline SongNeed needs(const Project& now, const Project& next, int ground) {
     SongNeed need{0};
-    for (const LaneHead& h : next.grounds[ground].lanes)
-        if (const int at = h.phrase ? findPhrase(next, h.phrase) : -1; at >= 0) need.phrases |= (uint16_t)(1u << at);
+    const auto bring = [&](int at) { if (at >= 0) need.phrases |= (uint16_t)(1u << at); };
+    for (const LaneHead& h : next.grounds[ground].lanes) {
+        bring(findPhrase(next, h.phrase));
+        bring(findPhrase(now, h.phrase));
+    }
     return need;
 }
 
