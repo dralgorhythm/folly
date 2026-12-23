@@ -137,7 +137,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         // the ways to start one, the keys drawn as keys
         struct Way { const char* keys[2]; const char* does; };
         const Way ways[] = {{{app::keymap::capOf(Key::Ok), nullptr}, "adds the Ground on show"},
-                            {{app::keymap::capOf(Key::Glob), "1-10"}, "hold, and type Grounds on the lane keys"},
+                            {{app::keymap::capOf(Key::Lane), "1-10"}, "hold, and type Grounds on the lane keys"},
                             {{app::keymap::capOf(Key::Rec), app::keymap::capOf(Key::Play)}, "makes it as you play"},
                             {{app::keymap::capOf(Key::Add), nullptr}, "keeps what all lanes just played"}};
         constexpr int kWays = sizeof(ways) / sizeof(ways[0]), kKeyW = 52, kKeyH = 40, kPitch = 58;

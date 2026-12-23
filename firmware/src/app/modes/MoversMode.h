@@ -13,6 +13,7 @@ class MoversMode final : public ModeController {
    public:
     enum Tag : int16_t { Depth = B::Mode, Rate, To, Source, Skew, Phase, Fade, Start };
     enum Face : uint8_t { ALL, ONE };
+    static constexpr int kDetent = 10;   // of a thousand: 1%
 
     explicit MoversMode(Panel& p) : p_(p) {}
 

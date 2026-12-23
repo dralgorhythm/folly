@@ -46,9 +46,9 @@ void goesThrough() {
     for (const int page : kPages) {
         Open o(page);
         const std::string first = o.label(0);
-        o.r.key(Key::Ok);
-        ok(o.label(kModel) == "MODEL" && o.r.ui->mixPages().choosing(), "the three bars go up to MODEL");
-        o.r.key(Key::Ok);
+        o.r.key(Key::Spare);
+        ok(o.label(kModel) == "MODEL" && o.r.ui->mixPages().choosing(), "the knob key goes up to MODEL");
+        o.r.key(Key::Spare);
         ok(o.label(0) == first && o.r.ui->face() == page, "and back to " + first);
         o.r.ui->layerDown(5); o.r.ui->layerUp(5);
         ok(o.r.ui->face() == page && o.r.ui->sel() == 5, "a lane key picks the lane, and the page stays");
@@ -62,7 +62,7 @@ void aModelStartsAtOff() {
         for (int k = 0; k < 20; ++k) o.turn(0, -1);
         const int16_t amount = o.fx().punch[kPunchAmount];
         ok(punchAmount(amount) < 0, "FILTER is turned to the left");
-        o.r.key(Key::Ok);
+        o.r.key(Key::Spare);
         o.r.ui->tick();
         for (int k = 0; k < to; ++k) o.r.ui->turn(kModel, 1);
         ok(o.fx().punch[kPunchModel] == to && punchAmount(o.fx().punch[kPunchAmount]) == 0, "MODEL " + o.value(kModel) + " starts at OFF");
@@ -79,7 +79,7 @@ void turnsEvery(int page, void (*set)(FxSettings&), std::set<std::string>& moved
         for (int i = 0; i < FxMode::kKnobs; ++i) {
             Open o(page);
             set(o.fx());
-            if (up) o.r.key(Key::Ok);
+            if (up) o.r.key(Key::Spare);
             if (o.label(i).empty()) continue;
             const FxSettings was = o.fx();
             const std::string first = o.value(i), name = o.label(i);
@@ -117,7 +117,7 @@ void models() {
     for (const int page : kPages) {
         Open o(page);
         const int n = o.r.ui->mixPages().models(), slot = page == MixPages::SendB, other = o.fx().slots[slot ^ 1];
-        o.r.key(Key::Ok);
+        o.r.key(Key::Spare);
         for (int k = 0; k < n; ++k) o.turn(kModel, -1);
         std::set<std::string> seen;
         for (int k = 0; k < n; ++k) { seen.insert(o.value(kModel)); o.turn(kModel, 1); }
@@ -135,7 +135,7 @@ void presets() {
         const FxSettings was = o.fx();
         const std::string send = o.value(kLast);
         fxValues(o.fx(), view, 0)[back] = 90;
-        o.r.key(Key::Ok);
+        o.r.key(Key::Spare);
         ok(o.label(kPreset) == "PRESET" && o.value(kPreset) == "YOUR OWN" && p.choices() == p.models(), name + ": the names are the models' until PRESET turns");
         std::set<std::string> seen;
         std::set<int> kinds;
@@ -148,9 +148,9 @@ void presets() {
         o.turn(kPreset, 1);
         ok(p.choice() == n - 1 && (int)seen.size() == n && (view == FX_CHORUS || (int)kinds.size() == fxMax(fxDef(view, kFxModel)) + 1), name + ": it ends at the last, with every model among them");
         ok(fxValues(o.fx(), view, 0)[back] == 90, name + ": RETURN stays");
-        o.r.key(Key::Ok);
+        o.r.key(Key::Spare);
         ok(o.value(kLast) == send, name + ": and so does the lane's send");
-        o.turn(2, 3); o.r.key(Key::Ok);
+        o.turn(2, 3); o.r.key(Key::Spare);
         ok(o.value(kPreset) == "YOUR OWN", name + ": a knob turned makes it your own");
         o.turn(kPreset, -1);
         ok(p.choice() == n - 1, name + ": to the left, the wildest comes first");
@@ -159,7 +159,7 @@ void presets() {
     Open o(MixPages::SendA);
     o.turn(1, 9);
     const FxSettings mine = o.fx();
-    o.r.key(Key::Ok);
+    o.r.key(Key::Spare);
     for (int i = 0; i < 3; ++i) o.r.ui->turn(kPreset, 1);
     o.r.key(Key::SongK);
     ok(!memcmp(mine.delay, o.fx().delay, sizeof(mine.delay)), "UNDO brings your own knobs back after a run of presets");
@@ -238,7 +238,7 @@ void clearAndOff() {
         ok(!memcmp(was, p + kPunchDrive, sizeof(was)), "UNDO brings all three back");
     }
     Open o(MixPages::SendA);
-    o.r.key(Key::Ok); o.turn(kModel, 1); o.r.key(Key::Ok);
+    o.r.key(Key::Spare); o.turn(kModel, 1); o.r.key(Key::Spare);
     o.turn(1, 9); o.turn(kLast, 30);
     const std::string model = o.r.ui->mixPages().modelName(o.r.ui->mixPages().model()), send = o.value(kLast);
     o.r.key(Key::Clear);
@@ -275,7 +275,7 @@ void pump() {
     o.r.shiftKey(Key::Ok);
     ok(o.r.pj->grounds[o.r.tp.pat].fxOff == 1u << OFF_DUCK && o.r.ui->face() == MixPages::Pump, "SHIFT + the three bars: no pumping in this Ground");
     o.r.shiftKey(Key::Ok);
-    o.r.key(Key::Ok);
+    o.r.key(Key::Spare);
     ok(!o.r.ui->mixPages().choosing(), "there is no level above");
 }
 

@@ -1,0 +1,247 @@
+// Keys one hand holds while the other plays (app/KeyFeel.h): the knob key, the cards on the double ring, the Grounds on L, C P and the small ring over lanes, a page borrowed.
+#include <stdio.h>
+
+#include "ScreenStates.h"
+
+static int fails = 0;
+static void ok(bool is, const char* what) { if (!is) { ++fails; printf("FAIL %s\n", what); } }
+
+namespace {
+void wait(Rig& r, int ms) { for (int i = 0; i < ms; i += 10) { r.sv.now += 10; r.ui->tick(); } }
+void start(Rig& r) { makeDemo(*r.pj); wait(r, 100); }
+void down(Rig& r, Key k) { r.ui->keyDown(k); }
+void up(Rig& r, Key k) { r.ui->keyUp(k); }
+void tap(Rig& r, Key k) { down(r, k); wait(r, 80); up(r, k); wait(r, 80); }
+void lane(Rig& r, int i) { r.ui->layerDown(i); wait(r, 40); r.ui->layerUp(i); }
+std::string knob(Rig& r, int k) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return c[k].label.c_str(); }   // count-ok: the eight knobs
+std::string value(Rig& r, int k) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return c[k].value.c_str(); }   // count-ok: the eight knobs
+
+void upALevel() {
+    Rig r; start(r);
+    r.key(Key::Mixer); for (int i = 0; i < MixPages::SendA; ++i) r.key(Key::Right);
+    const std::string below = knob(r, 0);
+    tap(r, Key::Spare);
+    const std::string above = knob(r, 0);
+    ok(above != below, "a tap goes up a level and stays");
+    tap(r, Key::Spare); ok(knob(r, 0) == below, "a second tap comes back down");
+    down(r, Key::Spare); ok(knob(r, 0) == above, "held: up at once");
+    const std::string was = value(r, 0);
+    r.ui->turn(0, 1);
+    ok(value(r, 0) != was, "... and a turn chooses");
+    up(r, Key::Spare); ok(knob(r, 0) != above, "... let go: down again, however quick it was");
+    down(r, Key::Spare); wait(r, 600); up(r, Key::Spare); ok(knob(r, 0) != above, "held long and let go: down again");
+    tap(r, Key::Ok); ok(knob(r, 0) != above, "three bars does not go up");
+}
+void gold() {
+    Rig r; start(r);
+    r.key(Key::Mixer);
+    const std::string lanes = knob(r, 0);
+    down(r, Key::Shift); wait(r, 400); ok(knob(r, 0) == lanes, "nine dots leaves MIX's knobs alone"); up(r, Key::Shift);
+    down(r, Key::Spare); wait(r, 400); ok(knob(r, 0) != lanes, "the knob key held: the gold knobs"); up(r, Key::Spare); wait(r, 400);
+    ok(knob(r, 0) == lanes, "... and only while held");
+    tap(r, Key::Spare); wait(r, 400); ok(knob(r, 0) == lanes, "a tap does not leave them on");
+}
+void worldLook() {   // going up to look, and down again, gives no lane a World
+    Rig r; start(r);
+    r.key(Key::Osc1);
+    const Project was = *r.pj;
+    tap(r, Key::Spare); wait(r, 400); tap(r, Key::Spare); wait(r, 400);
+    ok(!memcmp(&was.grounds[0].worlds, &r.pj->grounds[0].worlds, sizeof was.grounds[0].worlds), "looking at the Worlds changes none");
+    for (int i = 0; i < kLanes; ++i) ok(was.grounds[0].lanes[i].source == r.pj->grounds[0].lanes[i].source, "... and no lane");
+}
+void nineDots() {
+    Rig r; start(r);
+    const int main = r.pj->master;
+    down(r, Key::Shift); r.ui->turn(3, -1); up(r, Key::Shift);
+    ok(main - r.pj->master == 1, "nine dots and a turn is a turn");
+    down(r, Key::Spare); r.ui->turn(3, -1); up(r, Key::Spare);
+    ok(main - r.pj->master > 4, "the knob key and a turn goes further");
+}
+void cards() {
+    Rig r; start(r);
+    r.key(Key::Mixer);
+    r.tp.playing = 1;
+    const auto waits = [&] { const WaitingView w = r.ui->waiting(); bool any = w.lifts; for (const auto c : w.card) any = any || c; return any; };
+    down(r, Key::Spare); lane(r, 0); up(r, Key::Spare); ok(!waits(), "the knob key and a lane key: no card");
+    down(r, Key::Glob); lane(r, 0); up(r, Key::Glob);
+    ok(waits(), "the double ring held and a lane key: its card, on the bar");
+    ok(r.ui->mode() == Mode::Mixer, "... and the page stays");
+    tap(r, Key::Glob); ok(r.ui->mode() == Mode::Song, "a tap opens DECK");
+}
+void grounds() {
+    Rig r; start(r);
+    r.key(Key::Mixer);
+    down(r, Key::Lane); ok(r.ui->mode() == Mode::Play, "L is HOME on the press");
+    r.ui->layerDown(2); wait(r, 30); up(r, Key::Lane); wait(r, 60); r.ui->layerUp(2);
+    ok(r.tp.pat == 0 && r.ui->sel() == 2, "a lane key rolled onto a quick L, L up first: that lane");
+    r.key(Key::Mixer);
+    down(r, Key::Lane); wait(r, 20); lane(r, 3); wait(r, 20); up(r, Key::Lane);
+    ok(r.tp.pat == 3 && r.ui->sel() == 2 && r.ui->mode() == Mode::Mixer, "L and a lane key at once, the lane key up first: that Ground, and back");
+    down(r, Key::Lane); wait(r, 20); r.ui->layerDown(0); wait(r, 400); ok(r.tp.pat == 0, "both held on: the Ground, without waiting for a key to come up");
+    r.ui->layerUp(0); up(r, Key::Lane); ok(r.ui->mode() == Mode::Mixer && r.ui->sel() == 2, "... once");
+    down(r, Key::Lane); wait(r, 300); lane(r, 1); up(r, Key::Lane);
+    ok(r.tp.pat == 1, "L held and a lane key: that Ground");
+    ok(r.ui->mode() == Mode::Mixer, "... and back on the page it was pressed on");
+}
+void pages() {
+    Rig r; start(r);
+    for (int v = 0; v < kViewCount; ++v) {   // no page is lost to a tap, a hold, or a hold across a page key
+        if (!kViews[v].built || kViews[v].place == Place::Rec) continue;
+        r.key(kViews[v].key);
+        const Mode m = r.ui->mode();
+        tap(r, Key::Spare); ok(r.ui->mode() == m, kViews[v].name); tap(r, Key::Spare);
+        down(r, Key::Spare); r.key(Key::Mixer); up(r, Key::Spare); wait(r, 50);
+        tap(r, Key::Lane); ok(r.ui->mode() == Mode::Play, "L goes home");
+    }
+}
+void longHolds() {
+    Rig r; start(r);
+    r.key(Key::Mixer);
+    down(r, Key::Lane); wait(r, 300); lane(r, 1); wait(r, 900); ok(r.ui->mode() == Mode::Mixer, "L held on after a Ground: the page stays"); up(r, Key::Lane);
+    down(r, Key::Glob); wait(r, 900); up(r, Key::Glob); ok(r.ui->mode() == Mode::Mixer, "the double ring held to look at the cards: the page stays");
+    down(r, Key::Glob); r.ui->turn(0, 1); up(r, Key::Glob); ok(r.ui->mode() == Mode::Mixer, "... and a knob turned meanwhile is not a tap");
+    r.key(Key::Glob); r.key(Key::Right);
+    ok(r.ui->mode() == Mode::Song, "DECK's SONG");
+    down(r, Key::Lane); wait(r, 900); ok(r.ui->mode() == Mode::Song, "L held there: HOME waits"); lane(r, 1); up(r, Key::Lane); ok(r.ui->mode() == Mode::Song, "... and typed, it stays");
+    down(r, Key::Lane); r.key(Key::Mixer); up(r, Key::Lane); ok(r.ui->mode() == Mode::Mixer, "another page opened meanwhile: not HOME");
+}
+void ontoAnotherPage() {
+    Rig r; start(r);
+    r.key(Key::Mixer); for (int i = 0; i < MixPages::Filter; ++i) r.key(Key::Right);
+    down(r, Key::Spare); wait(r, 50); while (r.ui->face() != MixPages::SendA) { r.key(Key::Right); wait(r, 50); }
+    const std::string up_ = knob(r, 0);
+    up(r, Key::Spare); wait(r, 50); ok(knob(r, 0) != up_, "the knob key held onto another page: up a level there, and down on release");
+}
+void oneAtATime() {   // folders and shelves go one a click with the knob key
+    Rig r; start(r);
+    r.key(Key::File);
+    r.ui->turn(4, -1); for (int i = 0; i < 60; ++i) r.ui->turn(4, -1);   // count-ok: past the top
+    std::string was = value(r, 4);
+    down(r, Key::Spare);
+    int stops = 0;
+    for (int i = 0; i < 9; ++i) { r.sv.now += 300; r.ui->handTurn(4, 1); if (value(r, 4) != was) ++stops; was = value(r, 4); }   // count-ok: more than the shelf has parts
+    up(r, Key::Spare);
+    ok(stops >= 3, "ROW with the knob key stops at each part of the shelf");
+}
+void tempo() {
+    Rig r; start(r);
+    r.tp.playing = 1;
+    const int was = r.pj->bpm;
+    for (int i = 0; i < 10; ++i) { r.sv.now += 20; r.ui->handTurn(0, 1); }
+    ok(r.pj->bpm - was <= 20 && r.pj->bpm - was > 10, "TEMPO turned quickly while it plays bends, 2 BPM a click");
+}
+// ---- for two hands: C, P, the small ring and the dot on lanes, borrowed pages, back, the sound strip, one place for a knob
+int written(Rig& r, int l) { int n = 0; for (int i = 0; i < kMaxSteps; ++i) n += (stepAt(r.pj->grounds[0], l, i).flags & kStepOn) != 0; return n; }
+void verbs() {
+    Rig r; start(r);
+    Ground& g = r.pj->grounds[0];
+    for (int l = 0; l < kLanes; ++l) { g.lanes[l].source = SRC_STEPS; for (int i = 0; i < kMaxSteps; ++i) stepAt(g, l, i).flags &= (uint8_t)~kStepOn; }
+    for (int i = 0; i < 3; ++i) stepAt(g, 2, i).flags |= kStepOn;   // count-ok: lane 3's hits
+    const int sel = r.ui->sel();
+    down(r, Key::Copy); lane(r, 2); up(r, Key::Copy);
+    down(r, Key::Paste); lane(r, 4); lane(r, 6); up(r, Key::Paste);
+    ok(written(r, 4) == 3 && written(r, 6) == 3, "C + 3, P + 5 and 7: both have lane 3's steps");
+    ok(written(r, sel) == 0 && r.ui->sel() == sel, "... and the lane picked got none, and stays picked");
+    tap(r, Key::Paste); ok(written(r, sel) == 3, "a tap of P: the lane picked");
+    down(r, Key::Clear); lane(r, 4); up(r, Key::Clear);
+    ok(written(r, 4) == 0 && written(r, 6) == 3 && written(r, sel) == 3, "the small ring + 5: that lane alone");
+    r.key(Key::SongK); ok(written(r, 4) == 3, "... and UNDO brings it back");
+    down(r, Key::Clear); wait(r, 1500); up(r, Key::Clear); ok(written(r, 6) == 3 && written(r, sel) == 3, "the small ring held long, nothing used: nothing");
+    down(r, Key::Shift); r.key(Key::Clear); ok(written(r, 6) == 3, "nine dots and the small ring asks"); wait(r, 300); r.key(Key::Clear); up(r, Key::Shift);
+    ok(written(r, 6) == 0 && written(r, 2) == 0, "... twice, the Ground is empty");
+    r.key(Key::SongK); ok(written(r, 6) == 3 && written(r, 2) == 3, "... and UNDO brings it back");
+    down(r, Key::Copy); down(r, Key::Paste); up(r, Key::Copy); lane(r, 8); up(r, Key::Paste);
+    ok(written(r, 8) == 3 && r.ui->sel() == sel, "C rolled into P: P has the lane keys");
+    // copy the lane picked, pick another, paste, all of it early: C up before the lane key is a tap
+    for (int i = 3; i < 5; ++i) stepAt(g, sel, i).flags |= kStepOn;   // count-ok: two more hits, to tell the lanes apart
+    down(r, Key::Copy); wait(r, 60); r.ui->layerDown(9); wait(r, 30); up(r, Key::Copy); wait(r, 60); r.ui->layerUp(9);
+    ok(r.ui->sel() == 9, "a lane key rolled onto a quick C picks its lane"); tap(r, Key::Paste);
+    ok(written(r, 9) == written(r, sel) && written(r, 9) > 3, "... and P puts there the lane that was copied");
+    down(r, Key::Paste); wait(r, 20); r.ui->layerDown(5); r.ui->layerDown(7); r.ui->layerUp(5); r.ui->layerUp(7); up(r, Key::Paste);
+    ok(written(r, 5) == written(r, sel) && written(r, 7) == written(r, sel) && r.ui->sel() == 9, "P and two lane keys at once: both");
+    down(r, Key::Paste); wait(r, 20); r.ui->layerDown(4); wait(r, 400); ok(written(r, 4) == written(r, sel), "P and a lane key held on: pasted, without waiting for a key to come up");
+    r.ui->layerUp(4); up(r, Key::Paste);
+}
+void twoLanesAreNotTwice() {
+    Rig r; start(r);
+    Ground& g = r.pj->grounds[0];
+    for (int l = 2; l < 4; ++l) { g.lanes[l].source = SRC_EUCLID; g.lanes[l].euK = 4; stepAt(g, l, 0).flags |= kStepOn; }
+    down(r, Key::Clear); lane(r, 2); lane(r, 3); up(r, Key::Clear);
+    ok(g.lanes[2].source == SRC_EUCLID && g.lanes[3].source == SRC_EUCLID, "two lanes cleared quickly: both keep their rhythm");
+    down(r, Key::Clear); lane(r, 3); up(r, Key::Clear); ok(g.lanes[3].source == SRC_STEPS && g.lanes[2].source == SRC_EUCLID, "one lane twice: it is emptied");
+}
+void borrowed() {
+    Rig r; start(r);
+    r.key(Key::Sub); r.key(Key::Right); wait(r, 50);
+    const Mode m = r.ui->mode(); const int f = r.ui->face();
+    const auto back = [&] { return r.ui->mode() == m && r.ui->face() == f; };
+    down(r, Key::Mixer); wait(r, 400); const std::string was = value(r, 0); r.ui->turn(0, -3);
+    ok(r.ui->mode() == Mode::Mixer && value(r, 0) != was, "MIX held: it is on show and its knobs turn");
+    up(r, Key::Mixer); ok(back(), "... let go: the page and face it was pressed on");
+    down(r, Key::Mixer); wait(r, 900); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "held long with nothing touched: it is a tap");
+    tap(r, Key::Mixer); ok(back(), "the same key again: back there, not HOME");
+    down(r, Key::Mixer); wait(r, 120); r.ui->turn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "a tap with a knob on the move is a tap"); tap(r, Key::Mixer);
+    r.key(Key::Lane); wait(r, 400); const std::string tempo = value(r, 0);
+    down(r, Key::Mixer); wait(r, 260); r.ui->turn(0, 1); up(r, Key::Mixer);
+    for (int i = 0; i < 4; ++i) { wait(r, 50); r.ui->turn(0, 1); }   // count-ok: the clicks still to come
+    ok(r.ui->mode() == Mode::Play && value(r, 0) == tempo, "the end of a turn does not reach the page that comes back");
+    wait(r, 400); r.ui->turn(0, 1); ok(value(r, 0) != tempo, "... the next one does");
+    r.key(Key::Sub); r.key(Key::Right); wait(r, 50);
+    down(r, Key::Mixer); r.ui->turn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "a turn still running as the key is tapped: a tap");
+    tap(r, Key::Mixer);
+    down(r, Key::Mixer); wait(r, 60); lane(r, 3); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "a lane key rolled onto a quick tap: the page stays");
+    tap(r, Key::Lane); ok(r.ui->mode() == Mode::Play, "L is HOME");
+    down(r, Key::Mixer); wait(r, 300); r.key(Key::Osc1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::World, "another page opened meanwhile stays");
+}
+void borrowedUnderALock() {
+    Rig r; start(r);
+    Ground& g = r.pj->grounds[0];
+    g.lanes[r.ui->sel()].source = SRC_STEPS;
+    r.key(Key::Sub);
+    r.ui->layerDown(0); wait(r, 600); r.ui->layerUp(0);
+    if (!r.ui->lockOpen()) return;   // (this lane's keys are notes)
+    down(r, Key::Osc1); wait(r, 400); r.ui->turn(0, 1); up(r, Key::Osc1);
+    ok(r.ui->lockOpen(), "a page borrowed under an open lock: the lock is open again");
+}
+void stepKept() {   // leaving STEP by its own key and coming back: on the step it was left on
+    Rig r; start(r);
+    r.key(Key::Lane); r.pj->grounds[0].lanes[r.ui->sel()].source = SRC_STEPS;
+    r.key(Key::Sub); r.ui->layerDown(7); wait(r, 50); r.ui->layerUp(7); wait(r, 400);
+    const int at = r.ui->cursor();
+    r.key(Key::Sub); ok(r.ui->mode() == Mode::Play, "STEP again: HOME");
+    r.key(Key::Sub); ok(at == 7 && r.ui->cursor() == at, "STEP once more: the step it was left on");
+}
+void strip() {
+    Rig r; start(r);
+    for (int l = 0; l < kLanes; ++l) {
+        down(r, Key::Shift); lane(r, l); up(r, Key::Shift);
+        r.key(Key::Lane); r.key(Key::Flt1);
+        const int page = r.ui->page(); int n = 0; bool lanes = true;
+        do { r.key(Key::Right); lanes = lanes && r.ui->sel() == l; ++n; } while (r.ui->page() != page && n < 20);   // count-ok: more pages than a sound has
+        ok(lanes && n >= 3 && n < 20, "the arrows go round EXCITE, BODY and COLOUR, on one lane");
+    }
+}
+void places() {
+    Rig r; start(r);
+    r.key(Key::Sub);
+    const auto row = [&] { std::string s; for (int k = 4; k < 8; ++k) s += knob(r, k) + " "; return s; };   // count-ok: the bottom row
+    const std::string steps = row();
+    r.key(Key::Right); ok(row() == steps, "STEPS and TRACKER have one bottom row");
+}
+void knobHome() {
+    Rig r; start(r);
+    r.key(Key::Grit); wait(r, 50);
+    down(r, Key::Clear); r.ui->turn(0, 1); const std::string home = value(r, 0); r.ui->turn(0, 1); ok(value(r, 0) == home, "one start a hold"); up(r, Key::Clear);
+    r.ui->turn(0, 9); ok(value(r, 0) != home, "a turn moves it");
+    down(r, Key::Clear); r.ui->turn(0, 1); up(r, Key::Clear); ok(value(r, 0) == home, "the small ring and a turn: its start");
+}
+
+}  // namespace
+
+int main() {
+    shippedPresets();
+    verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); stepKept(); strip(); places(); knobHome();
+    upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); ontoAnotherPage(); oneAtATime(); tempo();
+    printf(fails ? "two hands: %d failed\n" : "two hands: ok\n", fails);
+    return fails != 0;
+}

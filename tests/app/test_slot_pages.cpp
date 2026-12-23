@@ -90,7 +90,7 @@ void delayBeforeACrush() {
     p.press(Key::ModK);
     ok(p.r.ui->slotPages().choosing() && p.value(kEffect) == "EMPTY", "an empty place opens choosing");
     p.choose("DELAY");
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.press(Key::Right);
     p.choose("CRUSH");
     ok(p.in(0).effect == LaneDelay && p.in(1).effect == LaneCrush, "a delay before a crush");
@@ -114,10 +114,10 @@ void landsAtRest() {
     p.rest(400);
     ok(p.in(0).effect != core::kNoUnit, "and holds it once the hand rests");
     p.choose("ROOM");
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.turn(0, 9);
     const fx::lane::Record mine = p.in(0);
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.choose("CRUSH");
     ok(p.in(0).effect == LaneCrush, "another one");
     p.choose("ROOM");
@@ -128,13 +128,13 @@ void undoTakesItBack() {
     Player p;
     p.press(Key::ModK);
     p.choose("DELAY");
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     const fx::lane::Settings was = p.slots();
     p.turn(1, 5);
     ok(memcmp(&was, &p.slots(), sizeof was) != 0, "a knob turns");
     p.press(Key::SongK);
     ok(!memcmp(&was, &p.slots(), sizeof was), "and UNDO puts it back");
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.choose("CRUSH");
     p.press(Key::SongK);
     ok(!memcmp(&was, &p.slots(), sizeof was), "UNDO takes back an effect that landed after the hand rested");
@@ -148,17 +148,17 @@ void oneVisit() {
     Player p;
     p.press(Key::ModK);
     p.choose("ROOM");
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.turn(kWet, 11);
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     ok(p.r.ui->slotPages().preset() == 0, "WET alone moves nothing away from its preset");
     const int16_t wet = p.in(0).v[fx::lane::WET];
     p.turn(kPreset, 1);
     ok(p.r.ui->slotPages().preset() == 1 && p.in(0).v[fx::lane::WET] == wet, "PRESET leaves WET where the player has it");
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.turn(0, 3);
     const fx::lane::Settings mine = p.slots();
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     ok(p.value(kPreset) == "YOUR OWN", "knobs of no preset are YOUR OWN");
     p.turn(kPreset, 2);
     p.rest(2000);
@@ -183,7 +183,7 @@ void darkOnes() {
     p.r.holds(kOther, 0, LaneAmp);
     p.r.holds(kBass, 0, LaneCrush);
     p.press(Key::ModK);
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     const fx::lane::Settings was = p.slots();
     const SlotPages& s = p.r.ui->slotPages();
     p.turn(kEffect, 1);
@@ -197,10 +197,10 @@ void darkOnes() {
     ok(!s.darkFor() && p.value(kEffect) == "CRUSH" && !memcmp(&was, &p.slots(), sizeof was), "UNDO: back at the crush, and nothing before it is undone");
     p.turn(kEffect, 1);
     p.rest(400);
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     ok(!s.choosing() && !s.darkFor() && p.toast() == "BOTH AMPS IN USE: LANES 2 6", "three bars on it: the crush's own knobs, and why: " + p.toast());
     p.r.pj->sounds[1].slots.rec[0].effect = core::kNoUnit;
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.turn(kEffect, 1);
     p.rest(400);
     ok(p.in(0).effect == LaneAmp, "an amp given back can be had");
@@ -217,7 +217,7 @@ void refusedLeavesNothing() {
     ok(p.in(0).effect == LaneCrush, "a crush on the way");
     p.choose("AMP");
     ok(p.r.ui->slotPages().darkFor() && !memcmp(&was, &p.slots(), sizeof was), "an amp that can't be had: the place is as it was found");
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     ok(!memcmp(&was, &p.slots(), sizeof was), "and stays so");
 }
 
@@ -226,10 +226,10 @@ void undoSaysEffect() {
     Player p;
     p.r.holds(kBass, 0, LaneDelay);
     p.press(Key::ModK);
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.choose("CRUSH");
     p.turn(kPreset, 1);
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.press(Key::SongK);
     ok(p.toast().find("EFFECT") != std::string::npos && p.in(0).effect == LaneDelay, "UNDO: " + p.toast());
 }
@@ -242,7 +242,7 @@ void readsInTheWorld() {   // a knob says the number the sound is made with, as 
     p.press(Key::ModK);
     const fx::lane::EffectDesc& d = *fx::lane::find(LaneRoom);
     v[3] = 1000; v[4] = 0; v[7] = 1000;   // count-ok: DECAY, DAMP, LOW CUT at their ends
-    ok(p.value(1) == "4.0 s" && p.value(2) == "900 Hz" && p.value(5) == "900 Hz", "ROOM in seconds and Hz: " + p.value(1) + ", " + p.value(2) + ", " + p.value(5));
+    ok(p.value(1) == "4.0 s" && p.value(2) == "900 Hz" && p.value(6) == "900 Hz", "ROOM in seconds and Hz: " + p.value(1) + ", " + p.value(2) + ", " + p.value(6));
     ok(d.real(v, 3).x > 3.99f && d.real(v, 3).x < 4.01f && p.value(0).back() == '%', "the same number, and SIZE has none");
 }
 
@@ -274,7 +274,7 @@ void offInAGround() {
     p.r.shiftKey(Key::Ok);
     ok(p.r.ui->slotPages().offHere() && apart(dry, render(*p.r.pj)) < -60.0f, "SHIFT + the three bars: off in this Ground, and the bass is dry");
     p.turn(kPlace, 0);
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.turn(kPlace, 1);
     ok(p.r.ui->slotPages().offHere(), "moved, it stays off");
     p.choose("DELAY");
@@ -315,12 +315,11 @@ void stepLocks() {
     ok(!memcmp(&song, &p.in(1), sizeof song), "the song's own value stays");
     ok(p.ground().nLocks == 1 && p.ground().locks[0].key == slotLockKey(p.slots().places()[1], fx::lane::WET), "one lock, the record's");
     ok(apart(same, render(*p.r.pj)) > -40.0f, "and it is heard");
-    p.press(Key::Ok);
-    for (const int i : {kEffect, kModel, kPreset, kPlace}) ok(p.cell(i).dis, "which effect, its model, preset and place are the lane's, no step's");
-    p.turn(kEffect, 1);
-    p.rest(400);
-    ok(p.in(1).effect == LaneCrush, "so EFFECT does nothing there");
+    p.press(Key::Spare);
+    ok(!p.r.ui->slotPages().choosing(), "which effect, its model, preset and place are the lane's, no step's: the knob key stays on this level");
     p.r.ui->ps.closeLock();
+    p.press(Key::Spare);
+    ok(p.r.ui->slotPages().choosing(), "with the lock closed it goes up");
     p.turn(kPlace, 1);
     ok(p.in(2).effect == LaneCrush && p.ground().locks[0].key == slotLockKey(p.slots().places()[2], fx::lane::WET), "a lock goes along when its effect moves");
     p.choose("ROOM");
@@ -348,7 +347,7 @@ void comesBackWhole() {
     m.depth = 500;
     m.rate = 96;
     p.r.ui->undoing().start();   // (written here, not by a hand)
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     const auto was = std::make_unique<Project>(*p.r.pj);
     const auto same = [&] { return !memcmp(was.get(), p.r.pj, sizeof(Project)); };
     const int undos = p.r.ui->undoing().undos();
@@ -365,7 +364,7 @@ void comesBackWhole() {
     p.turn(kEffect, 1);
     p.rest(200);
     ok(p.in(1).effect != LaneRoom, "landed");
-    p.r.key(Key::Ok);   // (at once)
+    p.r.key(Key::Spare);   // (at once)
     const auto then = std::make_unique<Project>(*p.r.pj);
     p.rest(2000);
     ok(p.r.ui->undoing().undos() == undos + 1 && p.r.ui->undoing().late() == 0, "a key straight after is no step of UNDO");
@@ -391,11 +390,11 @@ void severalLanes() {
     ok(p.in(0).v[2] != bass && p.in(2, kOther).v[2] != other, "several lanes held: a knob turns each that holds the effect, wherever it stands");
     ok(!memcmp(&delay, &p.in(0, 1), sizeof delay), "and leaves the others");
     const int16_t together = p.in(2, kOther).v[2];
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.turn(kPreset, 1);
     ok(p.in(2, kOther).v[2] == together, "PRESET turns only the lane on show");
     for (const int l : {1, kOther, kBass}) p.r.ui->layerUp(l);
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     p.turn(0, -5);
     ok(p.in(2, kOther).v[2] == together, "let go, a knob is one lane's again");
     p.r.ui->layerDown(kBass);
@@ -438,7 +437,7 @@ void moversByHand() {
             int k = value == fx::lane::WET ? 0 : -1;
             for (int n = 0; n < cap::kFxPoints; ++n) if (d.points[n].value == value) k = 1 + n;
             for (int m = 0; m < cap::kMovers; ++m) mv[m] = Mover{};
-            p.turn(i, 7);
+            p.turn(p.r.ui->placeOfKnob(i), 7);
             const std::string what = std::string(d.name) + " " + d.params[value].name + ": " + p.toast();
             const auto on = [&] { int n = 0; for (int m = 0; m < cap::kMovers; ++m) n += mv[m].source != MSRC_OFF; return n; };
             if (k < 0) { ok(on() == 0 && p.toast().find("NO MOD ON") != std::string::npos, what); continue; }
@@ -476,7 +475,7 @@ void moversByHand() {
     p.r.ui->keyUp(Key::Info);
 
     // the knobs that choose have no mover, and don't choose either
-    p.press(Key::Ok);
+    p.press(Key::Spare);
     ok(p.r.ui->slotPages().choosing(), "(choosing)");
     const fx::lane::Record crush = p.in(1);
     for (const Key held : {Key::Amp, Key::Info}) {

@@ -59,7 +59,7 @@ void BrowseMode::emptyLine(Text& why, Text& todo) const {
     if (!p_.isSamplerPart(p_.curSound())) { why.add("NO SOUNDS HERE"); return; }
     if (!p_.samples().count) { why.add("NO SAMPLES ON CARD"); todo.add("PUT WAV FILES ON IT"); return; }
     why.add("NO ").add(roleDesc((uint8_t)role()).name).add(" SAMPLES");   // (a role the card has none of, as a lead, which is a synth's: for any other CATEGORY goes to ALL)
-    todo.add(GLYPH_SHIFT " + TYPE MAKES IT A SYNTH LANE");
+    todo.add(GLYPH_KNOB).add(" + TYPE MAKES IT A SYNTH LANE");
 }
 
 bool BrowseMode::sampleIn(int i, int cat) const {
@@ -532,7 +532,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case BrowseLane: c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[part]; return true;
         case Instrument:
             c.label.add("TYPE"); c.value.add(p_.isSamplerPart(part) ? "SAMPLER" : "SYNTH");
-            c.tag.add("SHIFT"); c.costTag = true;
+            c.tag.add(GLYPH_KNOB); c.costTag = true;
             return true;
         case Scroll: c.label.add("SCROLL"); c.value.num(count() ? idx_ + 1 : 0).ch('/').num(count()); return true;
         case Scroll3: c.label.add("SCROLL x3"); c.value.num(count() ? idx_ + 1 : 0).ch('/').num(count()); return true;
@@ -586,7 +586,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             const bool to = d > 0;
             if (to == p_.isSamplerPart(pi)) return true;
             if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return true; }   // (its locks would name another engine than the player's own lane has)
-            if (!p_.ps.shift) {
+            if (!p_.ps.knobKey) {
                 p_.say(Toast::ShiftChangesInstrument);
                 return true;
             }

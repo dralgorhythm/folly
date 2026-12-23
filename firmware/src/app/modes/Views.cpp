@@ -21,7 +21,7 @@ const ViewRow kViews[] = {
     {Place::Fx, Key::ModK, "FX", Mode::Fx, true, true},
     {Place::Mix, Key::Mixer, "MIX", Mode::Mixer, true, true},
     {Place::File, Key::PartK, "SOUNDS", Mode::Browse, false, true},
-    {Place::Deck, Key::Glob, "DECK", Mode::Song, true, true},   // TABLE (the hand), then the song (design 13.1, 13.2)
+    {Place::Deck, Key::Glob, "DECK", Mode::Song, true, true},   // HAND, then the song (design 13.1, 13.2)
     {Place::Memory, Key::File, "PROJECTS", Mode::ProjectM, false, true},
     {Place::Info, Key::Info, "INFO", Mode::Info, true, true},   // face one HARMONY plays (T34)
     {Place::Rec, Key::Rec, "REC", Mode::Record, true, true},
@@ -40,7 +40,7 @@ constexpr Face kSource[] = {{"SOURCE", -1}, {"NOTES", -1}};   // SOURCE: where t
 constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // MOD (W100): the lane's four, then the one turned last
 constexpr Face kFx[] = {{"FIRST", -1}, {"SECOND", -1}, {"THIRD", -1}};   // FX: the lane's effects, in the order it goes through them (app/modes/SlotPages.h)
 constexpr Face kMix[] = {{"MIX", -1}, {"FILTER", -1}, {"EQ", -1}, {"COMP", -1}, {"PUMP", -1}, {"EFFECT A", -1}, {"EFFECT B", -1}};   // MIX, and the pages of what is done to every lane (app/modes/MixPages.h)
-constexpr Face kDeck[] = {{"TABLE", -1}, {"SONG", -1}, {"CHANGES", -1}};   // DECK (design 13.1, 13.2): the table and the hand, the song, the changes in one slot of it
+constexpr Face kDeck[] = {{"HAND", -1}, {"SONG", -1}, {"CHANGES", -1}};   // DECK (design 13.1, 13.2): the table and the hand, the song, the changes in one slot of it
 constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1},   // INFO (H04a, T34): the harmony to play, then the setup list
 #if DBOY_KNOCK
                           {"EVENING", -1},   // somebody across the water knocks (app/UiKnock.cpp)

@@ -67,7 +67,7 @@ int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int
     while (v != hi && clicks < kMostClicks) {
         const int before = v;
         r.sv.now += 1000;   // a slow hand: one click, one step
-        r.ui->turn(knob, 1);
+        r.ui->turn(r.ui->placeOfKnob(knob), 1);
         r.sv.now += 1500;   // past any toast
         r.ui->tick();
         if (v == before) break;
@@ -197,7 +197,7 @@ int goesOver(const ListKnob& k) {
         f.look();
         std::vector<uint8_t> film[kPictures], from = f.now;
         const int had = v;
-        r.ui->turn(k.knob, 1);
+        r.ui->turn(r.ui->placeOfKnob(k.knob), 1);
         if (v == had) { fails += !click; break; }
         int moved = 0;
         for (auto& picture : film) {
@@ -571,7 +571,7 @@ int walkPage(Walk page, int knob) {
     const bool mix = page == Walk::Mix || page == Walk::Gold;
     if (mix) r.key(Key::Mixer);
     if (mix) r.pj->fx.comp[kFxDuckDepth] = fxMax(fxDef(FX_COMP, kFxDuckDepth));   // (the demo keeps PUMP's DEPTH down until its third Ground)
-    if (page == Walk::Gold) r.ui->keyDown(Key::Shift);
+    if (page == Walk::Gold) r.ui->keyDown(Key::Spare);
     if (page == Walk::Notes) {   // a tune of the lane's own, in the key
         LaneHead& h = r.pj->grounds[0].lanes[6];
         h.source = SRC_STEPS; h.root = 60; h.len = 16;

@@ -68,9 +68,9 @@ void SourceMode::take(int bi) {
     if (bi < 0 || bi >= bank.count()) return;
     const Phrase& ph = bank.at(bi);
     if (!p_.takePhrase(p_.ps.sel, ph)) { p_.say(Toast::PhraseTableFull); return; }
-    // SHIFT means now: the lane takes it at the next step line (core/Landing.h), else on the bar line (the sequencer's own latch)
+    // The knob key held means now: the lane takes it at the next step line (core/Landing.h), else on the bar line (the sequencer's own latch)
     Transport& tp = p_.transport();
-    const bool now = p_.ps.shift && tp.playing;
+    const bool now = p_.ps.knobKey && tp.playing;
     if (now && !tp.landings.push(core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)p_.ps.sel, 0, 0})) {
         p_.say(Toast::TooManyWaiting);
         return;
