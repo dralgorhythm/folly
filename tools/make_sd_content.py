@@ -15,6 +15,7 @@ All but the firmware image is in FOLLY, and nothing of the player's ever is: an 
 release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir> [--finds]
 --finds: for a DBOY_FINDS build (staged), its page's pictures too, two for each place (content/art/finds_*.nbd, made by tools/art/finds_*.py)"""
 import json, os, re, shutil, sys
+import card_files
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 out = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else sys.exit(__doc__)
