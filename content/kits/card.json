@@ -381,16 +381,16 @@
     {"name": "BRONZE YARD", "group": "HANDS", "starter": "S16", "about": "struck metal and wood: gongs, bowls, a balafon, a brake drum for a snare",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 30, "MODE": "1/4", "FEEDBACK": 40, "TONE": 3500}, "REVERB": {"MODEL": "HALL", "CHARACTER": 50, "DECAY": 3.5, "DAMP": 4500}},
      "sounds": [
-       {"role": "kick", "sample": "ATTIC KICK/Timpani Low Thump.wav", "colour": {"LOUD": 20}, "level": 47},
-       {"role": "snare", "sample": "ATTIC PERC/Brake Drum.wav", "colour": {"REVERB": 200, "LOUD": 21}, "level": 8},
-       {"role": "lead", "sample": "PORCH LEAD/Balafon.wav", "voices": 3, "colour": {"REVERB": 200, "LOUD": 12}, "level": -111},
-       {"role": "lead", "sample": "PORCH LEAD/Glockenspiel.wav", "voices": 2, "colour": {"REVERB": 300, "DELAY": 200, "LOUD": 16}, "level": -101},
-       {"role": "tom", "preset": 198, "colour": {"REVERB": 200, "LOUD": 15}, "level": -7},
-       {"role": "bass", "sample": "LOFT TONES/Hung Gong Low.wav", "colour": {"REVERB": 100, "LOUD": 20}, "level": -74},
-       {"role": "pad", "preset": 797, "colour": {"REVERB": 300, "LOUD": 26}, "level": -218},
-       {"role": "ride", "preset": 211, "colour": {"REVERB": 250, "LOUD": 16}, "level": -351},
-       {"role": "perc", "sample": "LOFT HANDS/Iron Last.wav", "colour": {"REVERB": 200, "LOUD": 23}, "level": -84},
-       {"role": "tom", "sample": "ATTIC TOM/Timpani Two.wav", "colour": {"REVERB": 200, "LOUD": 21}, "level": 35}]},
+       {"role": "kick", "sample": "ATTIC KICK/Timpani Low Thump.wav", "colour": {"LOUD": 20}, "level": 50},
+       {"role": "snare", "sample": "ATTIC PERC/Brake Drum.wav", "colour": {"REVERB": 200, "LOUD": 21}, "level": 11},
+       {"role": "lead", "sample": "PORCH LEAD/Balafon.wav", "voices": 3, "colour": {"REVERB": 200, "LOUD": 12}, "level": -108},
+       {"role": "lead", "sample": "PORCH LEAD/Glockenspiel.wav", "voices": 2, "colour": {"REVERB": 300, "DELAY": 200, "LOUD": 16}, "level": -98},
+       {"role": "tom", "preset": 198, "colour": {"REVERB": 200, "LOUD": 15}, "level": -4},
+       {"role": "bass", "sample": "LOFT TONES/Hung Gong Low.wav", "colour": {"REVERB": 100, "LOUD": 20}, "level": -71},
+       {"role": "pad", "preset": 797, "colour": {"REVERB": 300, "LOUD": 26}, "level": -215},
+       {"role": "ride", "preset": 211, "colour": {"REVERB": 250, "LOUD": 16}, "level": -348},
+       {"role": "perc", "sample": "LOFT HANDS/Iron Last.wav", "colour": {"REVERB": 200, "LOUD": 23}, "level": -81},
+       {"role": "tom", "sample": "ATTIC TOM/Timpani Two.wav", "colour": {"REVERB": 200, "LOUD": 21}, "level": 38}]},
     {"name": "BACK FENCE", "group": "POP", "starter": "S24", "about": "garage rock: a kit on a concrete floor, a clipped bass, a reed organ, a harmonica over the fence",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 55, "MODE": "1/16.", "FEEDBACK": 20, "TONE": 3000}, "REVERB": {"MODEL": "ROOM", "CHARACTER": 60, "DECAY": 0.9, "DAMP": 6000}},
      "sounds": [
@@ -442,6 +442,19 @@
        {"role": "chord", "sample": "PORCH CHORD/Vibes Soft.wav", "voices": 4, "colour": {"REVERB": 250, "DELAY": 100, "LOUD": 17}, "level": -151},
        {"role": "lead", "sample": "PORCH LEAD/Alto Recorder.wav", "voices": 2, "colour": {"REVERB": 300, "DELAY": 200, "LOUD": 17}, "level": -125},
        {"role": "ride", "sample": "VAULT DRUMS/Ping Ride.wav", "colour": {"REVERB": 100, "LOUD": 24}, "level": -166},
-       {"role": "pad", "preset": 229, "voices": 2, "colour": {"REVERB": 300, "LOUD": 14}, "level": -313}]}
+       {"role": "pad", "preset": 229, "voices": 2, "colour": {"REVERB": 300, "LOUD": 14}, "level": -313}]},
+    {"name": "NEON LAKE", "group": "POP", "starter": "S21", "about": "italo disco, all oscillators: a running saw bass, string machines, a glass bell, a voice that isn't one",
+     "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 20, "MODE": "1/8.", "FEEDBACK": 35, "TONE": 4500}, "REVERB": {"MODEL": "PLATE", "CHARACTER": 40, "DECAY": 1.8, "DAMP": 6000}},
+     "sounds": [
+       {"role": "kick", "preset": 728, "colour": {"LOUD": 8}, "level": -118},
+       {"role": "snare", "sound": "PRISM/SAW BASS", "set": {"MODEL": 0, "OSC LEVEL": -300, "SUB": 0, "NOISE": 1000, "TUNE": 720, "CUTOFF": 820, "FTYPE": 1, "RESO": 250, "F ENV": 200, "F DECAY": 60, "DECAY": 150, "SUSTAIN": 0, "RELEASE": 60, "DRIVE": 300, "ATTACK": 0}, "colour": {"REVERB": 180, "LOUD": 18}, "level": -57},
+       {"role": "hat", "sound": "PRISM/GLASS", "set": {"OSC LEVEL": -600, "NOISE": 1000, "FTYPE": 2, "CUTOFF": 930, "RESO": 300, "F ENV": 0, "DECAY": 45, "SUSTAIN": 0, "RELEASE": 30, "ATTACK": 0, "LFO DEPTH": 0}, "colour": {"LOUD": 20}, "level": -174},
+       {"role": "chord", "sound": "PRISM/PWM PAD", "set": {"ATTACK": 15, "DECAY": 600, "SUSTAIN": 600, "RELEASE": 250, "CUTOFF": 700, "LOW CUT": 220}, "voices": 3, "colour": {"REVERB": 250, "LOUD": 13}, "level": -250},
+       {"role": "bass", "sound": "PRISM/SAW BASS", "set": {"CUTOFF": 480, "RESO": 350, "F ENV": 450, "F DECAY": 140, "DECAY": 220, "SUSTAIN": 250, "RELEASE": 60}, "colour": {"LOUD": 16}, "level": -16},
+       {"role": "bass", "sound": "PRISM/SAW BASS", "set": {"MODEL": 4, "SHAPE": 0, "TIMBRE": 150, "SUB": 0, "CUTOFF": 600, "RESO": 0, "F ENV": 100, "DECAY": 400, "SUSTAIN": 500, "RELEASE": 80}, "colour": {"LOUD": 15}, "level": -51},
+       {"role": "chord", "sound": "PRISM/GLASS", "set": {"DECAY": 500, "SUSTAIN": 0, "RELEASE": 300, "ATTACK": 1}, "voices": 3, "colour": {"REVERB": 300, "DELAY": 150, "LOUD": 11}, "level": -192},
+       {"role": "lead", "sound": "PRISM/PD KEYS", "colour": {"DELAY": 250, "REVERB": 200, "LOUD": 17}, "level": -159},
+       {"role": "lead", "sound": "PRISM/CHOIR", "set": {"ATTACK": 20, "DECAY": 800, "SUSTAIN": 750, "RELEASE": 220, "TIMBRE": 500, "LFO DEPTH": 100}, "colour": {"REVERB": 300, "DELAY": 150, "LOUD": 20}, "level": -135},
+       {"role": "perc", "sound": "PRISM/CHIP ARP", "set": {"TUNE": 840, "DECAY": 70, "SUSTAIN": 0, "RELEASE": 40, "LFO DEPTH": 0, "SHAPE": 300}, "colour": {"DELAY": 200, "LOUD": 14}, "level": -138}]}
   ]
 }
