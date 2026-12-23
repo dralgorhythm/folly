@@ -367,7 +367,7 @@ namespace nemesis::dsp
         }
         ch_.dcBlock.reset();
         ch_.power.reset();
-        for (TptSvf* f : filters())
+        for (TapSvf* f : filters())
             f->reset();
         ch_.netLp = 0.0;
         ch_.xoverU1 = 0.0;
@@ -391,6 +391,8 @@ namespace nemesis::dsp
         }
         gliding_ = false;
         fresh_ = true;
+        mixTone();
+        mixCab();
         primeClips();
     }
 
@@ -442,15 +444,13 @@ namespace nemesis::dsp
     void GampEffect::split (float* x, float* low, const int n) noexcept
     {
         // [leaf 5] §5.1's LR4 crossover: two Butterworth sections to a half, and the first of both halves is one filter.
-        TptSvf::Held a = ch_.xover1.hold(), l = ch_.xoverLo2.hold(), h = ch_.xoverHi2.hold();
+        TapSvf::Held a = ch_.xover1.hold(), l = ch_.xoverLo2.hold(), h = ch_.xoverHi2.hold();
+        const Real topIn = xoverTopIn_, topBp = xoverTopBp_, topLp = xoverTopLp_;
         for (int i = 0; i < n; ++i)
         {
-            a.step (x[i]);
-            l.step (a.lp);
-            low[i] = static_cast<float> (l.lp);
-            const Real top = a.hp (x[i]);
-            h.step (top);
-            x[i] = static_cast<float> (h.hp (top));
+            const Real in = x[i], top = topIn * in + topBp * a.s1 + topLp * a.s2;
+            low[i] = static_cast<float> (l.step (a.step (in)));
+            x[i] = static_cast<float> (h.step (top));
         }
         ch_.xover1.keep (a);
         ch_.xoverLo2.keep (l);
@@ -461,36 +461,18 @@ namespace nemesis::dsp
     {
         // The bell carries the model's noon `midOffsetDb`; then [D-M-0305] the pots act through the stack, H(l, m, t) / H(noon):
         // three sections in series, every correction exactly 0 and both gains exactly 1 at noon.
-        {
-            TptSvf::Held m = ch_.midSvf.hold(), z = ch_.netZero.hold();
-            const Real mid = gMid_.cur, c0 = netC0_, c1 = netC1_, c2 = netC2_;
-            for (int i = 0; i < n; ++i)
-            {
-                m.step (x[i]);
-                const Real y = x[i] + mid * m.bp;
-                z.step (y);
-                Real v = c0 * y;
-                v += c1 * z.bp;
-                v += c2 * z.lp;
-                x[i] = static_cast<float> (v);
-            }
-            ch_.midSvf.keep (m);
-            ch_.netZero.keep (z);
-        }
-        TptSvf::Held p = ch_.netPole.hold();
-        const Real d1 = netD1_, d2 = netD2_, e = netE_, gain = netGain_, g = netG_;
+        TapSvf::Held m = ch_.midSvf.hold(), z = ch_.netZero.hold(), p = ch_.netPole.hold();
+        const Real g = netG_, keep = 1.0 - 2.0 * g, in = 2.0 * g;
+        const Real c0 = netGain_ * (1.0 + netE_ * g), c1 = netGain_ * netE_ * (1.0 - g); // the TPT one-pole at the fastest pole, and the gain
         Real s = ch_.netLp;
         for (int i = 0; i < n; ++i)
         {
-            p.step (x[i]);
-            Real v = x[i] + d1 * p.bp;
-            v += d2 * p.lp;
-            const Real u = (v - s) * g; // TPT one-pole at the fastest pole
-            const Real lp = u + s;
-            s = lp + u;
-            v += e * lp;
-            x[i] = static_cast<float> (gain * v);
+            const Real v = p.step (z.step (m.step (x[i])));
+            x[i] = static_cast<float> (c0 * v + c1 * s);
+            s = keep * s + in * v;
         }
+        ch_.midSvf.keep (m);
+        ch_.netZero.keep (z);
         ch_.netPole.keep (p);
         ch_.netLp = s;
     }
@@ -500,53 +482,48 @@ namespace nemesis::dsp
         // [leaf 4] §0.5's push-pull pair inside the B+ rail. The rail scales the clip's input DOWN and its output back UP, so the droop is
         // a HEADROOM change and not a volume change. It follows the PREVIOUS output, which is why this is the one stage that can't be parted.
         AdaaSoftClip clip = ch_.power;
-        TptSvf::Held flux = ch_.xfmrFlux.hold();
+        TapSvf::Held flux = ch_.xfmrFlux.hold();
         const Real atk = sag_.attackCoefficient(), rel = sag_.releaseCoefficient();
-        const float drive = powerDrive_, sag = sagAmount_, k = xfmrK_, g = xfmrDrive_, inv = xfmrInvDrive_;
+        const float drive = powerDrive_, sag = sagAmount_, inv = xfmrInvDrive_, ninth = inv / 9.0f;
         const Real depth = static_cast<Real> (xoverDepth_) * kXoverWidth * 0.125f;
         constexpr Real perW = 1.0f / kXoverWidth;
         Real env = sagEnv_, u1 = ch_.xoverU1, t1 = ch_.xoverT1;
         float out = lastOut_, rail = rail_;
         for (int i = 0; i < n; ++i)
         {
-            const Real level = out < 0.0f ? -out : out;
+            const Real level = std::fabs (out);
             const Real a = level > env ? atk : rel;
             env = level + a * (env - level);
             const float droop = 1.0f - sag * static_cast<float> (env);
-            rail = droop < kMinRail ? kMinRail : droop;
+            rail = std::fmax (droop, kMinRail);
             float v = x[i] * drive / rail;
             // [D-M-0304] §0.5's CROSSOVER: the DEVIATION from the straight line, D(u) = depth·w·u·(1 − u²)³ inside the band, through
             // first-order ADAA. Its antiderivative is a polynomial, so between two samples inside the band the divided difference is one too;
             // both outside it is 0 (D is odd: its mean over the whole band is 0).
             const Real u0 = static_cast<Real> (v) * perW;
-            const Real t0 = u0 < 1.0f && u0 > -1.0f ? 1.0f - u0 * u0 : 0.0f;
-            if (t0 != 0.0f || t1 != 0.0f)
+            const bool within = std::fabs (u0) < 1.0f;
+            if (within || t1 != 0.0f)
             {
-                if (t0 != 0.0f && t1 != 0.0f)
+                const Real t0 = within ? 1.0f - u0 * u0 : 0.0f;
+                if (within && t1 != 0.0f)
                     v -= depth * (u0 + u1) * (t0 + t1) * (t0 * t0 + t1 * t1);
-                else if (u0 - u1 > kXoverEps || u0 - u1 < -kXoverEps)
+                else if (std::fabs (u0 - u1) > kXoverEps)
                     v -= depth * (t1 - t0) * (t1 + t0) * (t1 * t1 + t0 * t0) / (u0 - u1);
+                t1 = t0;
             }
             u1 = u0;
-            t1 = t0;
             const float z = rail * clip.processSample (v);
             // [D-M-0304] §0.5's OUTPUT TRANSFORMER: the core flux, and e(φ) = φ − S(gφ)/g, the part of it the core could not carry:
             // u⁹/(9g) under the knee (computed directly, no cancellation), everything past ±8/(9g) above it.
-            flux.step (z);
-            const float phi = k * static_cast<float> (flux.bp);
-            const float u = g * phi;
-            float excess;
-            if (u >= 1.0f)
-                excess = phi - kXfmrCeiling * inv;
-            else if (u <= -1.0f)
-                excess = phi + kXfmrCeiling * inv;
-            else
+            const float u = static_cast<float> (flux.step (z)); // gφ
+            if (std::fabs (u) < 1.0f)
             {
                 const float u2 = u * u;
                 const float u4 = u2 * u2;
-                excess = u4 * u4 * u * (inv / 9.0f);
+                out = z - u4 * u4 * u * ninth;
             }
-            out = z - excess;
+            else
+                out = z - (u - (u > 0.0f ? kXfmrCeiling : -kXfmrCeiling)) * inv;
             x[i] = out;
         }
         ch_.power = clip;
@@ -579,7 +556,9 @@ namespace nemesis::dsp
         constexpr Real kTwoPi = 6.283185307179586;
         const Real g = fm::tan (std::min (k.rho / (2.0 * sampleRate_), 0.49 * 3.141592653589793));
         netG_ = g / (1.0 + g);
-        ch_.netPole.setCutoff (static_cast<float> (w / kTwoPi), static_cast<float> (w / k.alpha));
+        ch_.netPole.setCutoff (sampleRate_, static_cast<float> (w / kTwoPi), static_cast<float> (w / k.alpha));
+        ch_.netZero.mix (netC0_, netC1_, netC2_);
+        ch_.netPole.mix (1.0, netD1_, netD2_);
     }
 
     void GampEffect::cabinet (float* x, const int n, const Slope mix) noexcept
@@ -592,16 +571,18 @@ namespace nemesis::dsp
             std::copy_n (x, n, dry);
         {
             // The cab's three peaks/dips are summed over the SAME input, so each one's gain is exact at its own centre.
-            TptSvf::Held lf = ch_.cabLf.hold(), pr = ch_.cabPres.hold(), nt = ch_.cabNotch.hold();
-            const Real gl = gCabLf_.cur, gp = gCabPres_.cur, gn = gCabNotch_.cur;
+            TapSvf::Held lf = ch_.cabLf.hold(), pr = ch_.cabPres.hold(), nt = ch_.cabNotch.hold();
+            const Real c0 = lf.c0 + pr.c0 + nt.c0;
             for (int i = 0; i < n; ++i)
             {
-                lf.step (x[i]);
-                pr.step (x[i]);
-                nt.step (x[i]);
-                Real y = x[i] + gl * lf.bp;
-                y += gp * pr.bp;
-                y += gn * nt.bp;
+                const Real in = x[i];
+                Real y = c0 * in;
+                y += lf.rest();
+                y += pr.rest();
+                y += nt.rest();
+                lf.advance (in);
+                pr.advance (in);
+                nt.advance (in);
                 x[i] = static_cast<float> (y);
             }
             ch_.cabLf.keep (lf);
@@ -611,28 +592,21 @@ namespace nemesis::dsp
         // …then the MIC's own bell and weight, in SERIES with them: the mic is a second transducer downstream of the speaker. …and last,
         // §0.6's steep top limit, AFTER every peak that could add fizz: two cascaded 2-pole sections = 24 dB/oct.
         {
-            TptSvf::Held b = ch_.micBell.hold(), w = ch_.micShelf.hold();
-            const Real gb = gMicBell_.cur, gw = gMicShelf_.cur;
+            TapSvf::Held b = ch_.micBell.hold(), w = ch_.micShelf.hold(), t = ch_.cabLp1.hold();
+            const TapSvf::Held t2 = ch_.cabLp2.hold();
+            Real u1 = t2.s1, u2 = t2.s2; // (the second is the first's twin: one set of coefficients)
             for (int i = 0; i < n; ++i)
             {
-                b.step (x[i]);
-                Real y = x[i] + gb * b.bp;
-                w.step (y);
-                y += gw * w.lp;
-                x[i] = static_cast<float> (y);
+                const Real v = t.step (w.step (b.step (x[i])));
+                x[i] = static_cast<float> (t.c0 * v + t.c1 * u1 + t.c2 * u2);
+                u1 = t.r * u1 + (v - t.e * u2);
+                u2 += u1;
             }
             ch_.micBell.keep (b);
             ch_.micShelf.keep (w);
+            ch_.cabLp1.keep (t);
+            ch_.cabLp2.keep ({ t.c0, t.c1, t.c2, t.e, t.r, u1, u2 });
         }
-        TptSvf::Held a = ch_.cabLp1.hold(), b = ch_.cabLp2.hold();
-        for (int i = 0; i < n; ++i)
-        {
-            a.step (x[i]);
-            b.step (a.lp);
-            x[i] = static_cast<float> (b.lp);
-        }
-        ch_.cabLp1.keep (a);
-        ch_.cabLp2.keep (b);
         float m = mix.from;
         if (part)
             for (int i = 0; i < n; ++i)
@@ -687,8 +661,8 @@ namespace nemesis::dsp
         powerAmp (x, n);
         {
             // §0.7's DC blocker, [leaf 2] §0.5's presence (the NFB high shelf, AFTER the power amp), and the level.
-            TptSvf::Held p = ch_.presenceSvf.hold();
-            const Real dcA = ch_.dcBlock.a_, g = gPresence_.cur;
+            TapSvf::Held p = ch_.presenceSvf.hold();
+            const Real dcA = ch_.dcBlock.a_;
             Real dc = ch_.dcBlock.z_;
             float level = out.from;
             for (int i = 0; i < n; ++i)
@@ -696,8 +670,7 @@ namespace nemesis::dsp
                 level += out.by;
                 dc += dcA * (static_cast<Real> (x[i]) - dc);
                 const Real y = x[i] - dc;
-                p.step (y);
-                x[i] = static_cast<float> (y + g * p.hp (y)) * level;
+                x[i] = static_cast<float> (p.step (y)) * level;
             }
             ch_.dcBlock.z_ = dc;
             ch_.presenceSvf.keep (p);
@@ -713,21 +686,30 @@ namespace nemesis::dsp
 
     void GampEffect::advanceGlides (const int n) noexcept
     {
-        bool any = false;
-        for (Glide* g : glides())
-            any = g->advance (n) || any;
+        // (each puts its filters right by itself: a DRIVE that glides moves no filter)
+        const auto move = [n] (const std::initializer_list<Glide*> some) {
+            bool moved = false;
+            for (Glide* g : some)
+                moved = g->advance (n) || moved;
+            return moved;
+        };
+        bool any = move ({ &gPre_, &gOut_, &gCabMix_ });
+        const bool tone = move ({ &gMid_, &gPresence_ });
+        bool cab = move ({ &gCabLf_, &gCabPres_, &gCabNotch_, &gMicBell_, &gMicShelf_ });
         if (cornerLeft_ > 0)
         {
             cornerLeft_ = std::max (cornerLeft_ - n, 0);
             applyCorners (cornersInForce());
-            any = true;
+            cab = true;
         }
-        bool pots = false;
-        for (Glide* g : { &gNetBass_, &gNetMid_, &gNetTreble_ })
-            pots = g->advance (n) || pots;
+        const bool pots = move ({ &gNetBass_, &gNetMid_, &gNetTreble_ });
+        if (tone)
+            mixTone();
+        if (cab)
+            mixCab();
         if (pots)
             resolveNetwork (gNetBass_.cur, gNetMid_.cur, gNetTreble_.cur); // the targets themselves on the last step
-        gliding_ = any || pots;
+        gliding_ = any || tone || cab || pots;
     }
 
     GampEffect::Corners GampEffect::cornersInForce() const noexcept
@@ -747,12 +729,83 @@ namespace nemesis::dsp
 
     void GampEffect::applyCorners (const Corners& k) noexcept
     {
-        ch_.cabLf.setCutoff (k[0].hz, k[0].q);
-        ch_.cabPres.setCutoff (k[1].hz, k[1].q);
-        ch_.cabNotch.setCutoff (k[2].hz, k[2].q);
-        ch_.cabLp1.setCutoff (k[3].hz, k[3].q);
-        ch_.cabLp2.copyCoefficientsFrom (ch_.cabLp1);
-        ch_.micBell.setCutoff (k[4].hz, k[4].q);
+        ch_.cabLf.setCutoff (sampleRate_, k[0].hz, k[0].q);
+        ch_.cabPres.setCutoff (sampleRate_, k[1].hz, k[1].q);
+        ch_.cabNotch.setCutoff (sampleRate_, k[2].hz, k[2].q);
+        ch_.cabLp1.setCutoff (sampleRate_, k[3].hz, k[3].q);
+        ch_.cabLp2.setCutoff (sampleRate_, k[3].hz, k[3].q);
+        ch_.micBell.setCutoff (sampleRate_, k[4].hz, k[4].q);
+    }
+
+    DBOY_COLD void GampEffect::applyModel() noexcept
+    {
+        const Voicing& v = voicingFor (model_);
+        if (sampleRate_ != preparedRate_)
+            for (TapSvf* f : filters())
+                f->reset();
+        preparedRate_ = sampleRate_;
+        cornerModel_ = model_;
+        const Tone& tn = toneFor (model_);
+        const ToneNetwork* net = toneNetworkFor (model_);
+        for (int s = 0; s < kMaxStages; ++s)
+        {
+            ch_.couple[s].setCutoff (v.interHpHz, sampleRate_);
+            ch_.plate[s].setCutoff (v.stageLpHz, sampleRate_);
+        }
+        ch_.dcBlock.setCutoff (kDcBlockHz, sampleRate_);
+        ch_.midSvf.setCutoff (sampleRate_, static_cast<float> (tn.midHz), static_cast<float> (tn.midQ));
+        // …and presence, which §0.5 puts after the power amp.
+        ch_.presenceSvf.setCutoff (sampleRate_, static_cast<float> (tn.presenceHz), kShelfQ);
+        midK_ = static_cast<float> (ch_.midSvf.dampingK());
+        // [D-M-0305] …and the network's NOON, from the pots exactly as the glides will hold them (float), so a pot
+        // that lands on noon reproduces these doubles and every correction is exactly 0.
+        {
+            const auto bass = static_cast<Real> (static_cast<float> (bassPot (kToneNoonPercent)));
+            const auto mid = static_cast<Real> (static_cast<float> (linearPot (kToneNoonPercent)));
+            Real b[4], a[4];
+            networkPolys (*net, bass, mid, mid, b, a);
+            netB1n_ = b[1];
+            netB2n_ = b[2];
+            netB3n_ = b[3];
+            netA3n_ = a[3];
+            const CubicSplit k = splitCubic (a);
+            netRhoN_ = k.rho;
+            netAlphaN_ = k.alpha;
+            netBetaN_ = k.beta;
+            const Real w1 = std::sqrt (b[1] / b[3]);
+            ch_.netZero.setCutoff (sampleRate_, static_cast<float> (w1 / 6.283185307179586), static_cast<float> (w1 / (b[2] / b[3])));
+        }
+        ch_.micShelf.setCutoff (sampleRate_, static_cast<float> (kMicShelfHz), kShelfQ);
+        // [leaf 5] §5.1's crossover: Butterworth per section, cascaded, the LR4 construction, so each half is 24 dB/oct and the two sum
+        // to an allpass (flat in MAGNITUDE, phase rotated).
+        ch_.xover1.setCutoff (sampleRate_, static_cast<float> (kBassXoverHz), kShelfQ);
+        ch_.xoverLo2.setCutoff (sampleRate_, static_cast<float> (kBassXoverHz), kShelfQ);
+        ch_.xoverHi2.setCutoff (sampleRate_, static_cast<float> (kBassXoverHz), kShelfQ);
+        // the first of its filters puts out both halves
+        ch_.xover1.mixHigh (0.0, 1.0);
+        const TapSvf::Held top = ch_.xover1.hold();
+        xoverTopIn_ = top.c0;
+        xoverTopBp_ = top.c1;
+        xoverTopLp_ = top.c2;
+        ch_.xover1.mix (0.0, 0.0, 1.0);
+        ch_.xoverLo2.mix (0.0, 0.0, 1.0);
+        ch_.xoverHi2.mixHigh (0.0, 1.0);
+        // [leaf 4] §0.5's power amp, from the same table.
+        powerDrive_ = gainForDb (v.powerDriveDb);
+        sagAmount_ = static_cast<float> (clampD (v.sagAmount, 0.0, 0.9));
+        sag_.setAttackMs (static_cast<float> (v.sagAttackMs));
+        sag_.setReleaseMs (static_cast<float> (v.sagReleaseMs));
+        // [D-M-0304] …and its two colours, the flux band-pass: Q = ½ makes it two coincident real poles, and `k·bp` unity at the
+        // corner.
+        xfmrDrive_ = static_cast<float> (v.xfmrDrive);
+        xfmrInvDrive_ = 1.0f / xfmrDrive_;
+        xoverDepth_ = static_cast<float> (v.xoverDepth);
+        ch_.xfmrFlux.setCutoff (sampleRate_, static_cast<float> (kXfmrFluxHz), 0.5f);
+        // `k·bp` is unity at the corner and 2w/(1+w²) at w = f/fc; dividing that out at the low-E
+        // reference makes φ READ AS AMPLITUDE there, so `xfmrDrive` is 1/(the low-E level at the knee).
+        const Real w = kXfmrRefHz / kXfmrFluxHz;
+        xfmrK_ = static_cast<float> (ch_.xfmrFlux.dampingK() * (1.0 + w * w) / (2.0 * w));
+        ch_.xfmrFlux.mix (0.0, xfmrDrive_ * xfmrK_, 0.0); // gφ
     }
 
     DBOY_COLD void GampEffect::refresh() noexcept
@@ -776,48 +829,13 @@ namespace nemesis::dsp
         if (bias_ != previousBias)
             primeClips();
 
-        // `TptSvf::prepare` CLEARS a filter's state, so it runs only when the rate MOVES, in `prepare()`. A row edit is a knob turn on a
-        // sounding note: it re-resolves coefficients and keeps the state.
-        if (sampleRate_ != preparedRate_)
-            for (TptSvf* f : filters())
-                f->prepare (sampleRate_);
-        preparedRate_ = sampleRate_;
-        // [leaf 2] …and the tone stack's own, resolved from the ROWS. The bell's `k` is `1/Q`,
-        // which is the same damping term the SVF itself computes — read it back off the filter
-        // rather than recomputing it, so the two cannot disagree about the peak gain.
+        // What only the model and the rate decide is worked out when one of them moves; a knob leaves it.
+        if (sampleRate_ != preparedRate_ || model_ != cornerModel_)
+            applyModel();
         const Tone& tn = toneFor (model_);
         // [D-M-0305] The three rows drive the passive stack (`resolveNetwork`, below); the bell holds the model's `midOffsetDb`.
-        const ToneNetwork* net = toneNetworkFor (model_);
         midGain_ = bandGainForPercent (kToneNoonPercent, tn.rangeDb, tn.midOffsetDb);
         presenceGain_ = bandGainForPercent (presencePercent_, tn.rangeDb);
-        for (int s = 0; s < kMaxStages; ++s)
-        {
-            ch_.couple[s].setCutoff (v.interHpHz, sampleRate_);
-            ch_.plate[s].setCutoff (v.stageLpHz, sampleRate_);
-        }
-        ch_.dcBlock.setCutoff (kDcBlockHz, sampleRate_);
-        ch_.midSvf.setCutoff (static_cast<float> (tn.midHz), static_cast<float> (tn.midQ));
-        // …and presence, which §0.5 puts after the power amp.
-        ch_.presenceSvf.setCutoff (static_cast<float> (tn.presenceHz), kShelfQ);
-        midK_ = static_cast<float> (ch_.midSvf.dampingK());
-        // [D-M-0305] …and the network's NOON, from the pots exactly as the glides will hold them (float), so a pot
-        // that lands on noon reproduces these doubles and every correction is exactly 0.
-        {
-            const auto bass = static_cast<Real> (static_cast<float> (bassPot (kToneNoonPercent)));
-            const auto mid = static_cast<Real> (static_cast<float> (linearPot (kToneNoonPercent)));
-            Real b[4], a[4];
-            networkPolys (*net, bass, mid, mid, b, a);
-            netB1n_ = b[1];
-            netB2n_ = b[2];
-            netB3n_ = b[3];
-            netA3n_ = a[3];
-            const CubicSplit k = splitCubic (a);
-            netRhoN_ = k.rho;
-            netAlphaN_ = k.alpha;
-            netBetaN_ = k.beta;
-            const Real w1 = std::sqrt (b[1] / b[3]);
-            ch_.netZero.setCutoff (static_cast<float> (w1 / 6.283185307179586), static_cast<float> (w1 / (b[2] / b[3])));
-        }
 
         // [leaf 3] §0.6's cascade, at BASE rate. The two tables MULTIPLY in exactly one place —
         // the top limit — which is what makes the mic a modifier rather than a second cabinet.
@@ -836,9 +854,8 @@ namespace nemesis::dsp
         micBellGain_ = gainForDb (mc.bellDb);
         micShelfGain_ = gainForDb (mc.lowShelfDb);
         const Real lpHz = cb.lpHz * mc.lpScale;
-        ch_.micShelf.setCutoff (static_cast<float> (kMicShelfHz), kShelfQ);
         if (reEnter)
-            for (TptSvf* f : { &ch_.cabLf, &ch_.cabPres, &ch_.cabNotch, &ch_.cabLp1, &ch_.cabLp2, &ch_.micBell, &ch_.micShelf })
+            for (TapSvf* f : { &ch_.cabLf, &ch_.cabPres, &ch_.cabNotch, &ch_.cabLp1, &ch_.cabLp2, &ch_.micBell, &ch_.micShelf })
                 f->reset();
         // [D-M-0513] The five moving corners. Butterworth per LP section, so the CASCADE of two is
         // maximally flat in its passband and 24 dB/oct beyond — the "natural top limit" §0.6 asks
@@ -869,19 +886,8 @@ namespace nemesis::dsp
             cornerLen_ = std::max (1, static_cast<int> (std::lround (kGlideMs * 0.001 * sampleRate_)));
             cornerLeft_ = cornerLen_;
         }
-        // [leaf 5] §5.1's crossover: Butterworth per section, cascaded, the LR4 construction, so each half is 24 dB/oct and the two sum
-        // to an allpass (flat in MAGNITUDE, phase rotated).
-        ch_.xover1.setCutoff (static_cast<float> (kBassXoverHz), kShelfQ);
-        ch_.xoverLo2.copyCoefficientsFrom (ch_.xover1);
-        ch_.xoverHi2.copyCoefficientsFrom (ch_.xover1);
-
-        // [D-M-0513] The bells' `k` at the TARGET corners (the filters may still be gliding toward
-        // them), read off the filter's own law through a probe so the two cannot disagree.
-        const auto kAt = [] (const Corner& k) {
-            TptSvf probe;
-            probe.setCutoff (k.hz, k.q);
-            return static_cast<float> (probe.dampingK());
-        };
+        // [D-M-0513] The bells' `k` = 1/Q at the TARGET corners (the filters may still be gliding toward them).
+        const auto kAt = [] (const Corner& k) { return static_cast<float> (1.0 / static_cast<Real> (k.q)); };
         cabLfK_ = kAt (corners[0]);
         cabPresK_ = kAt (corners[1]);
         cabNotchK_ = kAt (corners[2]);
@@ -890,22 +896,6 @@ namespace nemesis::dsp
         // `level` and the per-model makeup are both plain dB, so they add before the one
         // conversion — and a `level` of −∞ (the row's plain 0) still lands on exact silence
         // because `gainForDb`'s silence rail is checked on the SUM.
-        // [leaf 4] §0.5's power amp, from the same table.
-        powerDrive_ = gainForDb (v.powerDriveDb);
-        sagAmount_ = static_cast<float> (clampD (v.sagAmount, 0.0, 0.9));
-        sag_.setAttackMs (static_cast<float> (v.sagAttackMs));
-        sag_.setReleaseMs (static_cast<float> (v.sagReleaseMs));
-        // [D-M-0304] …and its two colours, the flux band-pass: Q = ½ makes it two coincident real poles, and `k·bp` unity at the
-        // corner.
-        xfmrDrive_ = static_cast<float> (v.xfmrDrive);
-        xfmrInvDrive_ = 1.0f / xfmrDrive_;
-        xoverDepth_ = static_cast<float> (v.xoverDepth);
-        ch_.xfmrFlux.setCutoff (static_cast<float> (kXfmrFluxHz), 0.5f);
-        // `k·bp` is unity at the corner and 2w/(1+w²) at w = f/fc; dividing that out at the low-E
-        // reference makes φ READ AS AMPLITUDE there, so `xfmrDrive` is 1/(the low-E level at the knee).
-        const Real w = kXfmrRefHz / kXfmrFluxHz;
-        xfmrK_ = static_cast<float> (ch_.xfmrFlux.dampingK() * (1.0 + w * w) / (2.0 * w));
-
         outGain_ = gainForDb (levelDb_ + v.makeupDb);
 
         // THE GLIDES. Every gain the hot path multiplies by moves to its new value over `kGlideMs`
@@ -939,9 +929,33 @@ namespace nemesis::dsp
         glideTo (gNetBass_, static_cast<float> (bassPot (bassPercent_)));
         glideTo (gNetMid_, static_cast<float> (linearPot (midPercent_)));
         glideTo (gNetTreble_, static_cast<float> (linearPot (treblePercent_)));
-        resolveNetwork (gNetBass_.cur, gNetMid_.cur, gNetTreble_.cur);
         gliding_ = cornerLeft_ > 0 || gNetBass_.left > 0 || gNetMid_.left > 0 || gNetTreble_.left > 0;
         for (const Glide* g : glides())
             gliding_ = gliding_ || g->left > 0;
+        // What glides puts its own filters right as it goes (`advanceGlides`); only what landed at once is left to do here.
+        if (snap)
+        {
+            resolveNetwork (gNetBass_.cur, gNetMid_.cur, gNetTreble_.cur);
+            mixTone();
+        }
+        if (snap || stageOut)
+            mixCab();
+    }
+
+    void GampEffect::mixTone() noexcept
+    {
+        ch_.midSvf.mix (1.0, gMid_.cur, 0.0);
+        ch_.presenceSvf.mixHigh (1.0, gPresence_.cur);
+    }
+
+    void GampEffect::mixCab() noexcept
+    {
+        // the cab's three peaks and dips stand side by side: one of them carries the sound itself
+        ch_.cabLf.mix (1.0, gCabLf_.cur, 0.0);
+        ch_.cabPres.mix (0.0, gCabPres_.cur, 0.0);
+        ch_.cabNotch.mix (0.0, gCabNotch_.cur, 0.0);
+        ch_.micBell.mix (1.0, gMicBell_.cur, 0.0);
+        ch_.micShelf.mix (1.0, 0.0, gMicShelf_.cur);
+        ch_.cabLp1.mix (0.0, 0.0, 1.0);
     }
 }
