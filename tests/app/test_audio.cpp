@@ -2340,6 +2340,14 @@ static void testFxInstrument(SampleLib* lib) {
         load = 0.2f;
         for (int k = 0; k < 400 && r.inst->degradeLevel() > 0; ++k) r.run(200);
         ok(r.inst->degradeLevel() == 0 && r.inst->slotsResting(0) == 0 && most(1400) == held, "and with room again they are back");
+        static float steady;   // made one block ahead: no block is near late, but the sound leaves the screen too little
+        steady = 0.95f;
+        r.inst->setAhead([]() { return steady; });
+        r.run(12000);
+        ok(most(1400) == 0.0f, "with the sound a block ahead they are given up for the screen");
+        steady = 0.3f;
+        for (int k = 0; k < 400 && r.inst->degradeLevel() > 0; ++k) r.run(200);
+        ok(r.inst->degradeLevel() == 0 && most(1400) == held, "and come back when it has its share again");
     }
     {   // the governor's voice rung reaches notes that are held: a chord down on a pad sheds, not only the next note
         InstRig r(lib);

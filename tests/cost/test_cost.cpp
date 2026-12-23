@@ -1,10 +1,13 @@
 // Host tests for firmware/src/cost/*: what things cost, the degrade ladder and the load governor.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <vector>
 
 #include "cost/Degrade.h"
+#include "audio/AheadLoad.h"
 #include "cost/Governor.h"
 
 using namespace cost;
@@ -257,7 +260,57 @@ static void testGovernor() {
     }
 }
 
+// The sound made one block ahead: the governor fed as Instrument feeds it, each rung off every block. A block is late two blocks after its turn.
+struct Ahead {
+    static constexpr uint32_t kBudget = 10000;
+    static constexpr float kStep = 0.05f;   // what a rung saves of a block
+    Governor g;
+    audio::AheadLoad load;
+    uint32_t behind = 0;
+    int late = 0, deepest = 0;
+    void play(int blocks, const std::function<float(int)>& cost) {
+        for (int b = 0; b < blocks; ++b) {
+            const float once = kStep * audio::AheadLoad::kOnce;
+            g.update(load.block(), 60, once, 1 + (int)((load.block() - g.config().peakExit) / once), 0.0f, load.steady());
+            deepest = std::max(deepest, g.level());
+            const uint32_t took = (uint32_t)(std::max(0.05f, cost(b) - kStep * (float)g.level()) * (float)kBudget);
+            behind = (behind > kBudget ? behind - kBudget : 0) + took;
+            late += behind > 2 * kBudget;
+            load.add(took, behind, kBudget);
+        }
+    }
+};
+
+static void testAhead() {
+    {
+        Ahead a;   // a dense song's dear steps: 130% once every 100 blocks over a mean under 60% costs nothing. Judged block by block it does
+        a.play(40000, [](int b) { return b % 100 ? 0.55f : 1.30f; });
+        CHECK(a.late == 0 && a.deepest == 0);
+        Governor g;
+        for (int b = 0; b < 1000; ++b) g.update(b % 100 ? 0.55f : 1.30f, 60);
+        CHECK(g.level() > 0);
+    }
+    {
+        Ahead a;   // too much in every block, from one to the next: enough is given up before the spare has run out
+        a.play(400, [](int) { return 0.55f; });
+        a.play(400, [](int) { return 1.20f; });
+        CHECK(a.late == 0 && a.deepest > 4);
+        a.play(60000, [](int) { return 0.55f; });
+        CHECK(a.g.level() == 0);   // and all of it comes back
+    }
+    {
+        Ahead a;   // no block is dear, but the sound would leave the screen a tenth: it settles where the screen keeps its quarter, and stays there
+        a.play(20000, [](int) { return 0.90f; });
+        const int at = a.g.level();
+        const float left = 0.90f - Ahead::kStep * (float)at;
+        CHECK(a.late == 0 && left <= 0.75f && left > 0.60f);
+        a.play(60000, [](int) { return 0.90f; });
+        CHECK(a.g.level() == at && a.deepest == at);
+    }
+}
+
 int main() {
+    testAhead();
     testCosts();
     testSignature();
     testLadder();

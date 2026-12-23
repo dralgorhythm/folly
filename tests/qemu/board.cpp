@@ -2,7 +2,8 @@
 // and every Starter, each lane sounding and the load control off. `board FIRST LAST BLOCKS [LANES UNIT UNIT UNIT [LOAD]]` plays rows FIRST..LAST-1
 // and writes, a row each, "song <name> <part cycles, the mean of a block>...", "blocks <cycles / 16, a block each>" and "control <the mean rung, in
 // tenths> <the deepest> <what of the lanes' own effects ran, their cost in thousandths of a voice, the mean of a block>".
-// LANES lanes hold the three effects (core/Id.h; 0: none), and the load control is on if LOAD is 1, fed as main.cpp feeds it.
+// LANES lanes hold the three effects (core/Id.h; 0: none), and the load control is on if LOAD is 1, fed as main.cpp feeds it, or as with
+// DBOY_AUDIO_AHEAD if it is 2.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,8 +32,9 @@ uint16_t took[kMost] IN_SDRAM;
 uint32_t laneLines[cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))] IN_SDRAM;
 int withSlots;   // lanes that hold `put`, over their own effects
 core::UnitId put[cap::kLaneFx];
-bool control;
+int control;
 float load01;    // of the block before
+audio::AheadLoad aheadLoad;
 app::Transport tp;
 float outL[kBlock], outR[kBlock];
 alignas(audio::Instrument) unsigned char room[sizeof(audio::Instrument)];
@@ -72,6 +74,10 @@ void play(int row, int blocks) {
     in->init(44100.0, pj, tp, lib);
     in->setAutoDegrade(control);
     in->setLoadSource([] { return load01; });
+    aheadLoad = {};
+    if (control == 2) in->setAhead([] { return aheadLoad.steady(); });
+    uint32_t behind = 0;
+    const uint32_t budget = (uint32_t)(520e6f * (float)kBlock / 44100.0f);
     in->setCycleCounter(boardClock);
     tp.songPlaying = row == DEMO_SONG;
     tp.playing = 1;
@@ -88,7 +94,9 @@ void play(int row, int blocks) {
         in->beginBlock();   // (the interrupt's as well: audio/AudioEngine.cpp)
         in->render(outL, outR, kBlock);
         const uint32_t cycles = boardClock() - from;
-        load01 = (float)cycles / (520e6f * (float)kBlock / 44100.0f);
+        behind = (behind > budget ? behind - budget : 0) + cycles;
+        aheadLoad.add(cycles, behind, budget);
+        load01 = control == 2 ? aheadLoad.block() : (float)cycles / (float)budget;
         if (b >= kWarm) {
             const int rung = in->degradeLevel();
             rungs += rung;
@@ -125,7 +133,7 @@ int main(int argc, char** argv) {
     blocks = atoi(argv[3]);
     if (argc > 4) withSlots = atoi(argv[4]);
     for (int i = 0; i < cap::kLaneFx && argc > 5 + i; ++i) put[i] = (core::UnitId)atoi(argv[5 + i]);
-    control = argc > 5 + cap::kLaneFx && atoi(argv[5 + cap::kLaneFx]);
+    control = argc > 5 + cap::kLaneFx ? atoi(argv[5 + cap::kLaneFx]) : 0;
     if (blocks <= kWarm || blocks > kMost) return 1;
     toBoardStack();
 }
