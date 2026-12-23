@@ -1,4 +1,5 @@
 #include "app/Harmony.h"
+#include "app/Toasts.h"
 #include "app/Ui.h"
 
 #if DBOY_KNOCK
@@ -13,6 +14,7 @@ constexpr uint32_t kWordsMs = 400;     // KNOCK BACK comes up, and goes
 constexpr uint32_t kHits = 3;          // what it knocks: a dotted eighth apart, the clave's three side
 constexpr int kFarLoud = 82;           // of 100, 3.5 dB: they are across the water, and still to be heard on a small speaker
 constexpr uint8_t kFirstVel = 95;      // what they knock with first
+constexpr int kLeast = 3;              // hits: fewer are not a knock that stays
 constexpr uint32_t kHandDownMs = 500;  // after their last hit, before the other hand comes up
 constexpr uint32_t kWaveMs = 2600;     // from the porch's coming on screen to the wave, unless they are still playing
 [[maybe_unused]] constexpr uint32_t kSayMs = 2900, kSaidMs = 9400;   // ... and what is said under it, from then to then
@@ -30,6 +32,7 @@ int Ui::knockLane() const {
 void Ui::knockKey(int lane) {
     const uint8_t vel = tp_.fill ? kLiveAccent : kLiveVel;
     keyPlays(lane, LiveHit{(uint8_t)lane, vel, keyFrame_, keyBlock_, 0});
+    guestGoes(false);
     if (!evening_.open) return;
     const uint32_t now = clock_.nowMs();
     knock_.hit(now, (uint8_t)lane, vel);
@@ -51,7 +54,16 @@ void Ui::knockKey(int lane) {
     dirty();
 }
 
+// The first key ends it: a lane key knocks back, any other does its work on HOME, as if the start had been there
+void Ui::guestGoes(bool home) {
+    if (!left_.calls) return;
+    left_.calls = false;
+    left_.heard = left_.due = true;
+    if (home && onKnock()) setMode(Mode::Play);
+}
+
 void Ui::knockTick(uint32_t now) {
+    if (left_.due && !tp_.playing && !exportSess_.running() && !show_.on) writeKnock();
     Evening& e = evening_;
     const bool here = knocking();
     if (here) dirty();   // (the water moves, song or no song)
@@ -61,22 +73,32 @@ void Ui::knockTick(uint32_t now) {
             const uint32_t dotted = 45000u / (uint32_t)clampi(bpmOf(pj_, pattern().bpm), 60, 180);
             Rhythm first;
             for (uint32_t i = 0; i < kHits; ++i) first.add(i * dotted, (uint8_t)knockLane(), kFirstVel);
+            if (left_.calls) first = left_.knock;
+            left_.mine = Rhythm{};
             e = Evening{};
             e.openedAt = now;
             knock_.open(now + kSettleMs, onPorch() ? Rhythm{} : first);   // (over there nobody knocks at you: they are beside you)
         } else {
+            if (knock_.turn() == Knock::Who::You && knock_.heard().n >= kLeast) left_.mine = knock_.heard();
             knock_.close();
+            if (left_.mine.n) {
+                left_.knock = left_.mine;
+                left_.heard = false;
+                left_.due = true;
+                say(Toast::KnockKept);
+            }
         }
         e.open = open;
     }
     if (!open) return;
     const Knock::Who was = knock_.turn();
+    if (was == Knock::Who::You && knock_.heard().n >= kLeast) left_.mine = knock_.heard();
     while (const Rhythm::Hit* h = knock_.tick(now)) {
         const bool answer = e.hits > 0;
-        LiveHit far{h->lane, (uint8_t)(answer ? h->vel * kFarLoud / 100 : h->vel), 0, 0, 0};
+        LiveHit far{h->lane, (uint8_t)(answer ? h->vel * kFarLoud / 100 : left_.calls ? h->vel * kFirstVel / kLiveVel : h->vel), 0, 0, 0};
         if (h->added)   // theirs, so a higher voice
             far.notch = Harmony::followOf(pattern().lanes[h->lane], pj_.sounds[h->lane].role) == Follow::Free ? kHigherDrum : kHigherNotch;
-        tp_.live.push(far);
+        if (!left_.calls || !left_.quiet) tp_.live.push(far);
         e.farAt = now;
         e.farHit = true;
         e.heldLong = h->added;
@@ -102,6 +124,25 @@ void Ui::knockScene(gfx::KnockScene& s) const {
         const float up = ms < kWordsMs ? (float)ms / (float)kWordsMs : 1.0f;
         s.words = e.hits ? 1.0f - up : up;
     }
+}
+
+// At the start: a knock nobody has heard yet is knocked on the evening shore. On a new card it sounds; after that only its light is seen, so that no start is loud
+void Ui::readKnock() {
+    char text[Rhythm::kText + 1];
+    const bool own = card_.readKnock(text, sizeof(text), false);
+    if (!own && !card_.readKnock(text, sizeof(text), true)) return;
+    if (!left_.knock.parse(text, left_.heard) || left_.heard) return;
+    left_.calls = true;
+    left_.quiet = own;
+    setMode(Mode::Info);
+    harmonyMode_.setFace(HarmonyMode::KNOCK);
+}
+
+__attribute__((noinline)) void Ui::writeKnock() {   // (its text must not lie on the stack under the rest of a pass)
+    left_.due = false;   // (one try, as with the controllers: a card that takes no writes says so)
+    Str<Rhythm::kText + 1> text;
+    left_.knock.print(text, left_.heard);
+    if (!card_.writeKnock(text.c_str(), (size_t)text.size()) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
 }
 
 #if DBOY_PORCH

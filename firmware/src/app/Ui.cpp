@@ -570,6 +570,7 @@ void Ui::turn(int enc, int detents) {
     if (showTook(kShowKnobs + enc, true)) return;
     ownSounds();
     touched();
+    guestGoes(true);
     shiftUse();
     endPeek();
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
@@ -894,6 +895,7 @@ void Ui::keyDown(Key k) {
     }
     ownSounds();
     touched();
+    guestGoes(true);
     settle();
     const Key peeked = peek_;
     endPeek();
