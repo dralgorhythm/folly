@@ -6795,6 +6795,24 @@ static void testTrackerPopover() {
                         ok(same && (inv || shown[0] == root),
                            "a lane in the key plays what is shown: note " + std::to_string(note) + " chord " + std::to_string(chord));
                     }
+        for (int note = 0; note < kTriad; ++note) {   // a new bass lane: AUTO is the chord's tones there, in words and in what plays
+            Rig r;
+            emptied(r);
+            r.pj->key = 9; r.pj->scale = (uint8_t)kScaleMinor;
+            r.pj->sounds[0].role = (uint8_t)Role::Bass;
+            r.pj->grounds[0].lanes[0].pitch = (uint8_t)Follow::Auto;
+            auto st = r.lane(0).st[0];
+            st.ov = 1; st.note = (int8_t)note;
+            Str<16> tone;
+            int shown[kMaxChordNotes];
+            const int n = drawnNotes(*r.pj, r.pj->grounds[0], 0, note, 0, 0, 0, shown);
+            r.key(viewOf(Place::Step).key);
+            const std::string knob = r.val(4);
+            r.tp.playing = 1;
+            r.run(10);
+            static const char* const kTones[] = {"ROOT", "3RD", "5TH"};
+            ok(n == 1 && r.rec.ons.size() == 1 && r.rec.ons[0].pitch == shown[0] && knob.find(kTones[note]) == 0, "a new bass lane plays the tone that STEP names: " + knob);
+        }
         const auto name = [&](const Project& pj, int note, int chord) { Str<16> t; stepChordName(pj, pj.grounds[0], 0, note, chord, t); return std::string(t.c_str()); };
         Rig r;
         emptied(r);

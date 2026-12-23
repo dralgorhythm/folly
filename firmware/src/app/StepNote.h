@@ -49,6 +49,9 @@ inline bool stepDegree(const Project& pj, const LaneHead& ln, uint8_t role, int 
     return true;
 }
 
+// The NOTE knob's words, on STEP and the tracker: a following lane's degree or chord tone, a FREE one's semitones, and what plays
+void noteWords(const Project& pj, const Ground& g, int lane, int note, Cell& c);
+
 // A chord step of a synth lane (StepNote.cpp). `chord` is what is stored, a row of kChords; what plays is that chord only while the lane has no key to stay in.
 int stepChordSize(const Project& pj, const Ground& g, int lane, int chord);   // how many notes it plays, so how many voices it wants
 void stepChordName(const Project& pj, const Ground& g, int lane, int note, int chord, Str<16>& out);   // what kind it is: "MIN7", "m7b5", "5TH", "OFF"; on a CHORD lane "CHORD"

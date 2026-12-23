@@ -8,6 +8,17 @@ namespace app {
 
 static Follow followOf(const Project& pj, const Ground& g, int lane) { return Harmony::followOf(g.lanes[lane], pj.sounds[lane].role); }
 
+void noteWords(const Project& pj, const Ground& g, int lane, int note, Cell& c) {
+    const LaneHead& ln = g.lanes[lane];
+    const uint8_t role = pj.sounds[lane].role;
+    const bool smp = pj.sounds[lane].engine == core::unit::Sampler, degree = stepDegree(pj, ln, role, note, c.value);
+    c.label.add(smp && !degree ? "PITCH" : "NOTE");
+    if (!degree) c.value.sgn(note);
+    if (smp) { if (!degree) c.value.add(" st"); return; }   // (its pitch is its sample's root, tuned to the key: no note to name)
+    const int m = stepPitch(pj, ln, role, note);   // what plays: a high root and +24 run out of notes
+    if (m >= 0) noteName(c.dest, m, pj);
+}
+
 int stepChordSize(const Project& pj, const Ground& g, int lane, int chord) {
     return chord && followOf(pj, g, lane) == Follow::Chord ? stackNotes(g.prog.stack) : kChords[chord].count;
 }

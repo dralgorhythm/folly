@@ -44,20 +44,7 @@ constexpr bool fldMatches(Fld f) {
     }
 
 // ---- the rows' own words, for a value a number does not say
-static void showNote(const BindCtx& x, int v, Cell& c) {
-    const bool smp = x.pj.sounds[x.lane].engine == core::unit::Sampler;
-    const uint8_t role = x.pj.sounds[x.lane].role;
-    const bool follows = Harmony::followOf(x.ln, role) != Follow::Free;
-    c.label.add(smp && !follows ? "PITCH" : "NOTE");
-    if (stepDegree(x.pj, x.ln, role, v, c.value)) {   // a KEY or CHORD lane (H04c): the degree or chord tone, and on a synth KEY lane what plays
-        const int m = smp ? -1 : stepPitch(x.pj, x.ln, role, v);   // (a sampler's pitch is its sample's root, tuned to the key: no note to name)
-        if (m >= 0) noteName(c.dest, m, x.pj);
-        return;
-    }
-    c.value.sgn(v);
-    if (smp) c.value.add(" st");
-    else noteName(c.dest, clampi(scaleNote(x.ln.root + v, x.pj.key, x.pj.scale), 0, 127), x.pj);   // what plays: a high root and +24 run out of notes (as StepMode::TrNote)
-}
+static void showNote(const BindCtx& x, int v, Cell& c) { noteWords(x.pj, x.g, x.lane, v, c); }
 static void showGate(const BindCtx&, int v, Cell& c) { c.value.fixed(gateLen(v) / (double)kGatePerStep, gateLen(v) < kGateWhole ? 2 : 0); }
 static void showArpMode(const BindCtx&, int v, Cell& c) { c.value.add(kArpModes[v]); }
 static void showArpRate(const BindCtx&, int v, Cell& c) { c.value.ch('x').num(kArpRates[v]); }

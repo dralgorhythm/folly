@@ -86,20 +86,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
     const int pos = stepPos(p_.ps.sel, p_.ps.cursor);
     const bool smp = p_.isSamplerPart(p_.ps.sel), follows = this->follows();
     switch (bd.id) {
-        case TrNote: {
-            const int n = note();
-            c.label.add(smp && !follows ? "PITCH" : "NOTE");
-            c.warn = stop_ != 0;
-            if (stepDegree(pj, ln, p_.project().sounds[p_.ps.sel].role, n, c.value)) {
-                const int m = smp ? -1 : stepPitch(pj, ln, p_.project().sounds[p_.ps.sel].role, n);
-                if (m >= 0) noteName(c.dest, m, pj);
-                return true;
-            }
-            c.value.sgn(n);
-            if (smp) c.value.add(" st");
-            else noteName(c.dest, clampi(scaleNote(ln.root + n, pj.key, pj.scale), 0, 127), pj);   // (what plays: a high root and +24 run out of notes)
-            return true;
-        }
+        case TrNote: noteWords(pj, p_.pattern(), p_.ps.sel, note(), c); c.warn = stop_ != 0; return true;
         case TrOctave: {
             const int n = note();
             c.label.add("OCTAVE");
