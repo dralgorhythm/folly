@@ -870,6 +870,8 @@ void readMix() {
     r.turn("MAIN", -5); r.is(r.pj->master < main, "MAIN down");
     r.at("goes on from the faders to a page for each effect");
     r.press("FACE ON"); r.is(r.ui->face() == MixPages::Filter, "the filter");
+    r.press("FACE ON"); r.is(r.ui->face() == MixPages::Comp, "COMP");
+    r.press("FACE ON"); r.is(r.ui->face() == MixPages::Pump, "PUMP");
     r.press("FACE ON"); r.is(r.ui->face() == MixPages::SendA, "effect A");
     const auto send = [&](int lane) { return r.sound(lane).colour[engines::colour::DELAY]; };
     const int one = send(0), three = send(2);
@@ -884,6 +886,12 @@ void readMix() {
     r.is(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) && r.pj->fx.delay[kFxModel] == 1 && send(0) > one, "but for its model and what the lanes send");
     r.press("FACE ON"); r.is(r.ui->face() == MixPages::SendB, "effect B");
     r.press("FACE ON"); r.is(r.ui->face() == 0, "and round again");
+    r.at("makes room for the kick");
+    r.press("FACE ON"); r.press("FACE ON"); r.press("FACE ON"); r.is(r.ui->face() == MixPages::Pump, "PUMP");
+    const auto pump = [&](int lane) { return r.sound(lane).colour[engines::colour::DUCK]; };
+    const int far = pump(2);
+    r.lane(3); r.turn("PUMP", 9); r.is(pump(2) > far, "lane 3 goes further down");
+    r.turn("PUSHED BY", 1); r.is(r.pj->fx.comp[kFxDuckSource] == 1, "lane 2 pushes");
 }
 
 void readFx() {
