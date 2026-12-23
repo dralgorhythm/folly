@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 24, "dare": 13, "move": 30},
+  "suits": {"starter": 25, "dare": 13, "move": 30},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light", "pack": "attic",
      "line": "Something blinks out in the yard.",
@@ -762,6 +762,24 @@
                  "6": {"hits": "X..X..X.........", "root": 38, "gate": 14, "notes": [0, 3, 0]},
                  "7": null,
                  "8": {"hits": "x...x...x...x...", "root": 74, "gate": 9, "pitch": "chord", "notes": [0, 1, 2, 3]},
-                 "9": {"hits": "x_______________", "root": 62, "chord": "MIN"}}}]}}
+                 "9": {"hits": "x_______________", "root": 62, "chord": "MIN"}}}]}},
+    {"id": 68, "key": "S25", "suit": "starter", "name": "Kite Season", "pack": "weather",
+     "line": "Let out more string.",
+     "plain": "Every lane drifts by itself. Constellation on A. 112 BPM.",
+     "brief": {"bpm": 112, "swing": "light", "world_a": "Constellation", "a": {"preset": "Lodges", "mischief": 25}, "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "card_kit": "KITE SHED", "key": "D", "scale": "MINOR", "progression": {"chords": ["VI", "III", "VII", "i"], "rate": 1, "stack": 2}, "bars": 4, "hand": ["M06", "M23", "M16", "M18", "D13"],
+               "lanes": [
+                 {"hits": "X...X.x.X...X..xX...X.x.X..xX.y.", "len": 32, "when": "-...-.+.-...-..!-...-.+.-..!-.-.", "level": -21, "bare": -2},
+                 {"hits": "....X.......X..o....X.......X.oz", "len": 32, "level": -3, "bare": 28},
+                 {"phrase": "DRUNK HAT", "when": "-", "level": 60, "bare": 60},
+                 {"hits": "o.xoo.xoo.xoo.xx", "len": 16, "when": "-", "accent": -30, "level": 52, "bare": 60},
+                 {"hits": "X...............................", "len": 32, "when": "+", "gate": 127, "level": -109, "bare": 60},
+                 {"hits": "x..x..x...x.....x..x..x...x.x.y.", "len": 32, "root": 38, "gate": 24, "notes": [0, 0, 3, 0, 0, 0, 2, 3, 0, 1], "when": "-", "lean": 1, "level": 24, "bare": 56},
+                 {"hits": "x_______________", "len": 16, "root": 60, "gate": 127, "chord": "MIN7", "level": -45, "bare": 60},
+                 {"hits": "x_______x___x_______x___........x_______x_x_x___........y_y_x___", "len": 64, "root": 74, "gate": 90, "notes": [4, 2, 3, 1, 0, 4, 3, 2, 1, 2, 0], "level": -35, "bare": 27},
+                 {"hits": "..x...x..x....x...x..x....x.x...", "len": 32, "root": 86, "world": "A", "channel": 2, "combine": "both", "range": 4, "notes": [0, 2, 4, 3, 1, 2, 4], "level": 8, "bare": -4},
+                 {"hits": "x_______________________________", "len": 32, "root": 62, "gate": 127, "chord": "MIN7", "level": 37}],
+               "parts": [
+                 {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1, "stack": 2}, "lanes": {"6": {"hits": "x..x..x.x.x..x..x..x..x.x.x.xx.x", "len": 32, "root": 38, "gate": 20, "notes": [0, 0, 3, 0, 2, 3, 0, 0, 3, 4, 2, 3, 1], "lean": 1}, "8": {"hits": "x___x___x_x_x___x_______x___x___x___x___x_x_x___x_______........", "len": 64, "root": 74, "gate": 90, "notes": [4, 5, 6, 5, 4, 3, 2, 3, 4, 5, 4, 3, 2, 1]}}},
+                 {"energy": "low", "progression": {"chords": ["VI", "i"], "rate": 2, "stack": 2}, "lanes": {"1": null, "2": {"hits": "..............o.", "len": 16}, "5": null, "6": {"hits": "x_______________x_______________", "len": 32, "root": 38, "notes": [0]}, "8": {"hits": "x_______________x___x___........", "len": 32, "root": 74, "gate": 110, "notes": [2, 1, 0]}}}]}}
   ]
 }
