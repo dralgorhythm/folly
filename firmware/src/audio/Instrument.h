@@ -208,6 +208,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         int8_t midi = 0, voice = -1;
         uint64_t group = 0;
         uint32_t order = 0;
+        uint32_t at = 0;           // when it started: a live note's sample, any other's tick (the notes of a strummed chord share it)
     };
     static constexpr int kNotes = 24;
     static constexpr int32_t kLaneTag = 1 << 30;   // an engine-lane note's handle (a sampler hit's handle has this bit clear)
@@ -309,6 +310,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void keepLast(int frames);
     void renderSamplers(int frames);
     void trimNotes(int part, int most);
+    int slideMs(int part) { return res_.colour(part)[engines::colour::SLIDE]; }   // a step's lock on it holds
+    void slidesLast();                      // a note that ends where the next one starts is held into it
+    bool slideNote(int part, Note& n);      // a held note of the lane glides to `n` and becomes it: `n` is not struck
     void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)
     bool push(const Req& r);
 

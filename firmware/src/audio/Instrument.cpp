@@ -1325,10 +1325,52 @@ void Instrument::trimNotes(int p, int most) {
     }
 }
 
+// On a lane that slides, the end of a note goes behind the starts at its very sample, or a line of notes that touch would never be held into one another.
+// Not if its own pitch starts there: then it goes in front, and that one is struck again, as each hit of a ratchet is.
+void Instrument::slidesLast() {
+    for (int i = 0; i < nev_; ++i) {
+        const int p = ev_[i].part;
+        if (ev_[i].on || slideMs(p) <= 0) continue;
+        int first = i, last = i, to = i;
+        while (first > 0 && ev_[first - 1].offset == ev_[i].offset) --first;
+        while (last + 1 < nev_ && ev_[last + 1].offset == ev_[i].offset) ++last;
+        for (int j = first; j <= last; ++j) {
+            if (!ev_[j].on || ev_[j].part != p || ev_[j].note == ev_[i].note) continue;
+            if (notes_[p][ev_[j].note].midi == notes_[p][ev_[i].note].midi) { to = j < i ? j : i; break; }
+            if (j > i) to = j;
+        }
+        if (to == i) continue;
+        const Ev end = ev_[i];
+        for (int j = i; j < to; ++j) ev_[j] = ev_[j + 1];
+        for (int j = i; j > to; --j) ev_[j] = ev_[j - 1];
+        ev_[to] = end;
+        if (to > i) --i;   // (what stands here now has not been looked at; behind every start, an end stays)
+    }
+}
+
+bool Instrument::slideNote(int p, Note& n) {
+    const int ms = slideMs(p);
+    if (ms <= 0) return false;
+    Note* from = nullptr;
+    const uint32_t least = n.live ? (uint32_t)(0.03f * (float)sr_) : 1;   // a chord under a hand comes within 30 ms, a step's at one tick
+    for (Note& o : notes_[p]) {
+        if (!o.used || o.voice < 0 || o.live != n.live || n.at - o.at < least) continue;
+        if (!from || abs(o.midi - n.midi) < abs(from->midi - n.midi)) from = &o;   // of a chord's, the nearest: each goes the shortest way
+    }
+    if (!from || !lanes_->slide(p, (int32_t)(uint32_t)from->group, n.midi - from->midi, (float)ms * 0.001f)) return false;
+    n.voice = 0;
+    n.group = from->group;
+    from->used = false;   // (its own end comes later and finds nothing)
+    from->voice = -1;
+    return true;
+}
+
 void Instrument::startLaneNote(const Ev& e) {
     const int p = e.part;
     Note& n = notes_[p][e.note];
     if (!n.used || n.gen != e.gen) return;
+    n.at = e.live ? (uint32_t)clock_ + (uint32_t)e.offset : (uint32_t)e.tick;
+    if (slideNote(p, n)) return;
     trimNotes(p, cap_[p] - 1);   // room for this one
     float vel = e.vel;
     {   // the C3 lane: the note carries its own values (p-locks over eff) or plays the lane's patch
@@ -1699,6 +1741,7 @@ void Instrument::render(float* left, float* right, int frames) {
     // events in time order (they arrive in order per source; the previews may interleave)
     for (int i = 1; i < nev_; ++i)
         for (int j = i; j > 0 && ev_[j - 1].offset > ev_[j].offset; --j) { const Ev t = ev_[j]; ev_[j] = ev_[j - 1]; ev_[j - 1] = t; }
+    slidesLast();
     if (level_ > 0) dropSurplusStarts();
     // A block starts the notes it has room for; the rest of a big chord, and what comes after it, waits for the next one (0.7 ms). All of it
     // waits when a step line changed the sounds, so a kit's downbeat plays the kit: the next block binds them, the one after starts the notes.

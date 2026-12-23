@@ -1,0 +1,210 @@
+// SLIDE (issue 1484): a note held into the next one glides to it and is not struck again, on every engine that bends; one that ends before it, an
+// engine that does not bend and a lane with SLIDE at 0 strike as ever.
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "app/Model.h"
+#include "app/Params.h"
+#include "app/SampleLib.h"
+#include "app/Transport.h"
+#include "audio/Instrument.h"
+#include "engines/ColourParams.h"
+#include "engines/Engine.h"
+#include "engines/Registry.h"
+#include "midi/MidiTypes.h"
+
+using namespace app;
+
+namespace {
+
+int gChecks = 0, gFail = 0;
+void ok(bool c, const std::string& what) { ++gChecks; if (!c) { ++gFail; printf("FAIL %s\n", what.c_str()); } }
+
+constexpr int kRate = 44100, kBlock = 32;
+constexpr int kLane = 1;
+SampleLib lib;
+std::vector<int16_t> store;
+
+struct Rig {
+    std::unique_ptr<Project> pj = std::make_unique<Project>();
+    Transport tp;
+    std::unique_ptr<audio::Instrument> in = std::make_unique<audio::Instrument>();
+    std::vector<float> out;
+    midi::SpscQueue<64> keys;
+    explicit Rig(core::UnitId engine, int slide, int preset = -1) {
+        makeDefaultProject(*pj);
+        for (Sound& s : pj->sounds) s.mute = 1;
+        for (LaneHead& h : pj->grounds[0].lanes) h.source = SRC_STEPS;
+        for (StepCore& s : pj->grounds[0].steps) s.flags = (uint8_t)(s.flags & ~kStepOn);
+        Sound& s = pj->sounds[kLane];
+        const uint8_t ch = s.midiCh;
+        makeSound(s, engine, engines::paramsOf);
+        const engines::EngineDesc* d = engines::find(engine);
+        if (preset >= 0) for (int i = 0; i < d->nParams; ++i) s.params[i] = d->presets.values(preset)[i];
+        s.midiCh = ch;
+        s.colour[engines::colour::SLIDE] = (int16_t)slide;
+        in->init(kRate, *pj, tp, lib);
+        in->setMidi(&keys, nullptr);
+        in->setCycleCounter([] { static uint32_t t = 0; return ++t; });   // (it counts the starts only with one)
+    }
+    void run(double seconds) {
+        float l[kBlock], r[kBlock];
+        for (int b = (int)(seconds * kRate / kBlock); b > 0; --b) {
+            in->beginBlock();
+            in->render(l, r, kBlock);
+            out.insert(out.end(), l, l + kBlock);
+        }
+    }
+    void key(int note, bool down) {
+        midi::Event e;
+        e.type = down ? midi::Type::NoteOn : midi::Type::NoteOff;
+        e.channel = (uint8_t)(pj->sounds[kLane].midiCh - 1);
+        e.data1 = (uint8_t)note;
+        e.data2 = down ? 100 : 0;
+        keys.push(e);
+    }
+    StepCore& step(int i, int note, float steps) {
+        StepCore& s = stepAt(pj->grounds[0], kLane, i);
+        s.flags |= kStepOn;
+        s.note = (int8_t)note;
+        s.gate = gateOf((int)(steps * kGatePerStep));
+        return s;
+    }
+    uint32_t starts() const { return in->sectionCycles().starts; }
+    void play() { pj->sounds[kLane].mute = 0; tp.playing = 1; tp.playGen = tp.playGen + 1; }
+};
+
+double period(const std::vector<float>& x, double from, double to, double guess) {   // samples; the best lag within a semitone and a half of `guess`
+    const int a = (int)(from * kRate), n = (int)((to - from) * kRate);
+    double best = -1, at = guess;
+    for (double lag = guess * 0.92; lag < guess * 1.09; lag *= 1.0007) {
+        double c = 0, p = 1e-12, q = 1e-12;
+        const int k = (int)lag;
+        const float f = (float)(lag - k);
+        for (int i = 0; i + k + 1 < n; ++i) {
+            const double u = x[a + i], v = x[a + i + k] * (1 - f) + x[a + i + k + 1] * f;
+            c += u * v; p += u * u; q += v * v;
+        }
+        c /= sqrt(p * q);
+        if (c > best) { best = c; at = lag; }
+    }
+    return at;
+}
+double jump(const std::vector<float>& x, double from, double to) {   // the largest second difference: what a click has
+    double m = 0;
+    for (int i = (int)(from * kRate); i + 2 < (int)(to * kRate); ++i) m = std::max(m, (double)fabsf(x[i] - 2 * x[i + 1] + x[i + 2]));
+    return m;
+}
+double loud(const std::vector<float>& x, double from, double to) {
+    double e = 0;
+    const int a = (int)(from * kRate), b = (int)(to * kRate);
+    for (int i = a; i < b; ++i) e += (double)x[i] * x[i];
+    return sqrt(e / (b - a));
+}
+}  // namespace
+
+int main(int argc, char**) {
+    store.resize(kFactoryFrames);
+    buildFactorySamples(lib, store.data(), store.size());
+    setSampleLib(&lib);
+    const bool survey = argc > 1;
+    if (survey) {
+        const int n = engines::count();
+        for (int k = 0; k < n; ++k) {
+            const engines::EngineDesc& d = *engines::at(k);
+            for (int p = 0; p < d.presets.count; ++p) for (const int by : {7, -12, 24}) {
+                Rig r(d.id, 60, p);
+                r.run(0.05); r.key(45, true); r.run(0.45); r.key(45 + by, true); r.run(0.1); r.key(45, false); r.run(0.6);
+                const double now = 440.0 * pow(2.0, (45 + by - 69) / 12.0), T = kRate / now;
+                const double got = 1200 * log2(T / period(r.out, 0.7, 0.85, T));
+                printf("%-8s %-16s %+3d  before %.4f after %.4f  cents %+7.1f  jump: before %.4f glide %.4f after %.4f  voices %d\n", d.name, d.presets.name(p), by, loud(r.out, 0.35, 0.45), loud(r.out, 0.7, 0.85),
+                       got, jump(r.out, 0.3, 0.49), jump(r.out, 0.49, 0.6), jump(r.out, 0.7, 0.85), r.in->voicePool().inUse());
+            }
+        }
+        return 0;
+    }
+    const auto pitch = [](const Rig& r, int note, double from, double to) {   // cents off `note`
+        const double T = kRate / (440.0 * pow(2.0, (note - 69) / 12.0));
+        return fabs(1200 * log2(T / period(r.out, from, to, T)));
+    };
+    const auto preset = [](const engines::EngineDesc& d, const char* name) { int i = 0; while (i < d.presets.count && strcmp(d.presets.name(i), name)) ++i; return i; };
+    const engines::EngineDesc& prism = *engines::find(core::unit::Prism);
+    const int organ = preset(prism, "DRAWBAR");
+    ok(organ < prism.presets.count, "a sound that holds");
+
+    // every preset of every engine, two keys over one another: no click where it glides, and no engine that bends is left out
+    int glided = 0;
+    for (int k = 0; k < engines::count(); ++k) {
+        const engines::EngineDesc& d = *engines::at(k);
+        bool any = false;
+        for (int p = 0; p < d.presets.count; ++p) {
+            for (const int by : {7, -24}) {
+                Rig r(d.id, 60, p);
+                r.run(0.05); r.key(45, true); r.run(0.1); r.key(45 + by, true); r.run(0.1);
+                if (r.starts() != 1) { ok(r.starts() == 2, std::string(d.name) + " " + d.presets.name(p) + ": struck, if it does not glide"); continue; }
+                any = true;
+                ++glided;
+                r.key(45, false);
+                r.run(0.1);
+                ok(r.in->voicePool().inUse() <= 1, "the first key's end is nothing to it");
+                r.key(45 + by, false);
+                const double at = jump(r.out, 0.15, 0.225), beside = std::max(jump(r.out, 0.06, 0.145), jump(r.out, 0.225, 0.3));
+                ok(at <= 1.25 * beside, std::string(d.name) + " " + d.presets.name(p) + ": no click in the glide, " + std::to_string(at) + " beside " + std::to_string(beside));
+            }
+        }
+        ok(any == ((d.flags & engines::kBends) != 0), std::string(d.name) + (any ? " glides" : " does not glide"));
+    }
+    printf("  %d glides\n", glided);
+
+    {   // it gets there, and back, past what a mover may bend
+        Rig r(core::unit::Prism, 100, organ);
+        r.key(36, true); r.run(0.2); r.key(72, true); r.run(0.05); r.key(36, false); r.run(0.25);
+        ok(pitch(r, 72, 0.32, 0.45) < 3, "three octaves up");
+        r.key(36, true); r.run(0.05); r.key(72, false); r.run(0.5);
+        ok(pitch(r, 36, 0.65, 0.95) < 3 && r.starts() == 1, "and down again, one note all the way");
+        r.key(36, false);
+        r.run(3.0);
+        ok(r.in->voicePool().inUse() == 0, "let go, it ends");
+    }
+    {   // off, or let go first: struck
+        Rig off(core::unit::Prism, 0, organ), gap(core::unit::Prism, 100, organ);
+        for (Rig* r : {&off, &gap}) { r->key(45, true); r->run(0.2); if (r == &gap) { r->key(45, false); r->run(0.01); } r->key(52, true); r->run(0.1); }
+        ok(off.starts() == 2, "with SLIDE at 0 a key over another is struck");
+        ok(gap.starts() == 2, "and so is one after a gap");
+    }
+    {   // a chord into a chord: three voices, each the shortest way; the keys of one chord do not glide into one another
+        Rig r(core::unit::Prism, 60, organ);
+        r.pj->sounds[kLane].voices = 6;
+        for (const int n : {48, 52, 55}) { r.key(n, true); r.run(0.004); }
+        ok(r.starts() == 3, "a chord under a hand is struck, key by key");
+        r.run(0.2);
+        for (const int n : {50, 53, 57}) { r.key(n, true); r.run(0.004); }
+        for (const int n : {48, 52, 55}) r.key(n, false);
+        r.run(0.2);
+        ok(r.starts() == 3 && r.in->voicePool().inUse() == 3, "and glides into the next, voice by voice");
+    }
+    const auto steps = [&](int slide, float gate, const auto& more) {   // two steps apart, a bar
+        Rig r(core::unit::Prism, slide, organ);
+        r.step(0, 0, gate);
+        r.step(2, 7, 0.5f);
+        more(r);
+        r.play();
+        r.run(0.6);
+        return r.starts();
+    };
+    const auto plain = [](Rig&) {};
+    ok(steps(60, 2.0f, plain) == 1, "a step as long as the way to the next glides into it");
+    ok(steps(60, 3.0f, plain) == 1, "and so does a longer one");
+    ok(steps(60, 1.5f, plain) == 2, "a shorter one does not");
+    ok(steps(0, 3.0f, plain) == 2, "nor any with SLIDE at 0");
+    ok(steps(0, 2.0f, [](Rig& r) { v10::setLock(r.pj->grounds[0], stepPos(kLane, 2), (uint8_t)(kLockColour + engines::colour::SLIDE), 60); }) == 1, "a step's lock on SLIDE: that one glides");
+    ok(steps(60, 2.0f, [](Rig& r) { StepCore& s = stepAt(r.pj->grounds[0], kLane, 0); s.energy = (uint8_t)(s.energy | 1 << 4); s.gate = gateOf(kGatePerStep / 2); }) == 3, "a ratchet's hits are struck, though they touch");
+    printf("slide: %d checks, %d failed\n", gChecks, gFail);
+    return gFail ? 1 : 0;
+}

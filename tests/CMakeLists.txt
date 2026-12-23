@@ -648,6 +648,12 @@ add_test(NAME audio COMMAND audio_test)
 # Folly beside another machine on a MIDI cable, heard by the bytes: clock out and in, songs, tempos, STOP and CONTINUE, held notes
 get_target_property(_gear_srcs audio_test SOURCES)
 list(REMOVE_ITEM _gear_srcs app/test_audio.cpp)
+# SLIDE through the whole instrument, on every engine; with an argument, a line for each preset
+add_executable(slide_test audio/test_slide.cpp ${_gear_srcs})
+target_include_directories(slide_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(slide_test PRIVATE fw_dsp)
+target_compile_options(slide_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME slide COMMAND slide_test)
 add_executable(midi_gear_test app/test_midi_gear.cpp ${_gear_srcs})
 target_include_directories(midi_gear_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(midi_gear_test PRIVATE fw_dsp)

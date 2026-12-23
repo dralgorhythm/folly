@@ -99,6 +99,11 @@ void prepareColour(Project& pj, int i) {
     if (i == col::RESO || i == col::ENV) c[col::FILTER] = -500;
     if (i == col::LOUD) c[col::DRIVE] = 500;   // (what DRIVE's level match goes by)
     if (i == col::ENV_DECAY) { c[col::FILTER] = -600; c[col::ENV] = 800; }
+    if (i == col::SLIDE)   // a line whose notes reach one another, to glide between
+        for (int k = 0; k < 16; k += 4) {
+            stepAt(pj.grounds[0], kTone, k).gate = gateOf(4 * kGatePerStep);
+            stepAt(pj.grounds[0], kTone, k).note = (int8_t)(k == 4 ? 7 : 0);
+        }
 }
 void testColour(UnitId engine, const char* what) {
     static Project base, turned;
@@ -107,6 +112,7 @@ void testColour(UnitId engine, const char* what) {
     for (int i = 0; i < col::kParams; ++i) {
         const core::ParamDef& d = col::kParamDefs[i];
         if (engine == core::unit::Sampler && i == col::DRIFT) continue;   // DRIFT moves an engine's notes; a sampler lane has no DRIFT knob (docs/CONTROLS.md)
+        if (engine == core::unit::Sampler && i == col::SLIDE) continue;   // a sample always strikes
         scene(base, engine);
         prepareColour(base, i);
         const int16_t to = farEnd(base.sounds[kTone].colour[i], d.lo, d.hi);
@@ -114,7 +120,7 @@ void testColour(UnitId engine, const char* what) {
         turned.sounds[kTone].colour[i] = to;
         expect(what, d.name, base, turned);
         turned = base;
-        if (setLock(turned.grounds[0], stepPos(kTone, 0), (uint8_t)(kLockColour + i), to)) expect(locked, d.name, base, turned);
+        if (setLock(turned.grounds[0], stepPos(kTone, i == col::SLIDE ? 4 : 0), (uint8_t)(kLockColour + i), to)) expect(locked, d.name, base, turned);
         else { ++failures; printf("  FAIL COLOUR %s does not lock\n", d.name); }
     }
 }
