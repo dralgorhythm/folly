@@ -1,1 +1,0 @@
-| 2026-12-22 | The name knobs on another saved song (#1112) | They read `LOAD IT`, `TO NAME IT` instead of a dash. Screen golden `project-asks` | A newcomer met a dash with no reason given | Issue #1112 |

@@ -291,6 +291,7 @@ struct EngineLane {
         ctx.arena = desc.arenaBytes == 0 ? nullptr : desc.arenaBytes <= sizeof arena ? arena : nullptr;   // too big: silent, and the count shows it
         if (d->init) d->init(ctx.arena, ctx);
         d->compile(v, ctx, patch);
+        mod = {};
         blocks = 0;
     }
     void block() {
@@ -306,6 +307,11 @@ struct EngineLane {
             d->render(vs, 1, patch, mod, outL + i, r ? r + i : nullptr, n);
             mod.t += (uint32_t)n;
         }
+    }
+    // the pitch never still: a mover on PITCH, or a hand on the wheel (W100). Two semitones either way, a new value every block
+    void bendBlock() {
+        mod.bend = (float)(blocks % 64 - 32) * (1.0f / 192.0f);   // count-ok: a saw of 64 blocks
+        block();
     }
 };
 EngineLane lane;
@@ -1162,10 +1168,14 @@ const Kernel kKernels[] = {
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
     {"sampler.fine", [] { samplerPrepare(false, 7); }, samplerRun},
+    {"sampler.bend", [] { samplerPrepare(false); sampler.setBend(1.0f / 12.0f); }, samplerRun},   // count-ok: a semitone
     {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::presetValues(engines::metal::kDesc, "CYMBAL")); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::presetValues(engines::fm::kDesc, "BELL")); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::presetValues(engines::fm::kDesc, "CHORD")); }, [] { lane.block(); }},
+    {"engine.metal.bend", [] { lane.prepare(engines::metal::kDesc, engines::presetValues(engines::metal::kDesc, "CYMBAL")); }, [] { lane.bendBlock(); }},
+    {"engine.fm.chord.bend", [] { lane.prepare(engines::fm::kDesc, engines::presetValues(engines::fm::kDesc, "CHORD")); }, [] { lane.bendBlock(); }},
+    {"engine.modal.bend", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "BELL")); }, [] { lane.bendBlock(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "TOM")); }, [] { lane.block(); }},
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::presetValues(engines::string::kDesc, "PIPE")); }, [] { lane.block(); }},
     {"engine.grain", [] { grainPrepare(false); }, [] { lane.block(); }},
