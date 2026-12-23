@@ -1,11 +1,11 @@
 VAULT: factory sample pack for the Folly firmware (tools/sample_pack.py)
 
 Made for Folly from recordings in these collections (tools/sample_make.py; the recipes are in the repository, src/samples.json):
-  tr: Fischer drum machine samples (https://github.com/tidalcycles/sounds-tr808-fischer), by Michael Fischer (Technopolis), commit 85fbecf1bec32553395625ea659e2a56dfd7c0e1, licence CC0-1.0
-  fugue: Stargate sample pack: Fugue State Audio (https://github.com/stargatedaw/stargate-sample-pack), by Fugue State Audio, commit dbfd6ec52d4ed53b60bdbea5fc6adf295127c027, licence CC0-1.0
-  fps: FreePats synthesizer percussion (https://github.com/freepats/synthesizer-percussion), by Roberto (FreePats), commit 39bbabce8e0e10aa259d5d94fca329f668733185, licence CC0-1.0
-  sc: supercontinent sample bank (https://github.com/dktr0/supercontinent), by Eldad Tsabary, Chiho Oka, Abhinay Khoparzi and the supercontinent ensemble, commit 9c9d2c5392164d323a28c1d2730b04174f5e6f97, licence CC0-1.0
-  fpw: FreePats world percussion (https://github.com/freepats/world-percussion), by Xavimart, Gonzalo and Roberto (FreePats), commit e54eb2912a0d6d4444ab205d52f778e27da0fc96, licence CC0-1.0
+  tr: Fischer drum machine samples (https://github.com/tidalcycles/sounds-tr808-fischer), by Michael Fischer (Technopolis), commit 85fbecf1bec32553395625ea659e2a56dfd7c0e1, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  fugue: Stargate sample pack: Fugue State Audio (https://github.com/stargatedaw/stargate-sample-pack), by Fugue State Audio, commit dbfd6ec52d4ed53b60bdbea5fc6adf295127c027, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  fps: FreePats synthesizer percussion (https://github.com/freepats/synthesizer-percussion), by Roberto (FreePats), commit 39bbabce8e0e10aa259d5d94fca329f668733185, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  sc: supercontinent sample bank (https://github.com/dktr0/supercontinent), by Eldad Tsabary, Chiho Oka, Abhinay Khoparzi and the supercontinent ensemble, commit 9c9d2c5392164d323a28c1d2730b04174f5e6f97, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  fpw: FreePats world percussion (https://github.com/freepats/world-percussion), by Xavimart, Gonzalo and Roberto (FreePats), commit e54eb2912a0d6d4444ab205d52f778e27da0fc96, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
 Changes: cut, played as patterns, pitched, stretched, filtered, coloured and normalised (mono, 48 kHz).
 
 file <- the recordings it is made from

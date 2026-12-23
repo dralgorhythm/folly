@@ -43,7 +43,9 @@ LATE_S, STRUCK_S = 0.005, 0.010   # = tools/sample_prep.py's, as the next line's
 RATE, NAME_LEN, SHORT_LIMIT = 48000, 23, 1.5   # = tools/sample_prep.py's (imported only to build: CI's check runs without numpy)
 PACKS = os.path.join(REPO, "content", "packs")
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "folly-packs")
-ALLOWED = {"CC0-1.0", "CC-BY-3.0", "CC-BY-4.0"}
+ALLOWED = {"CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/", "CC-BY-3.0": "https://creativecommons.org/licenses/by/3.0/",
+           "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/"}   # ... and its text, which CC BY wants named beside the credit
+NOTICES = ("web/www/LICENSES.txt", "THIRD_PARTY_NOTICES.md")   # what a release says of each pack
 SHORT = {"KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM"}   # Floor and Motion: the 1.5 s rule (design 16.5)
 ROLES = SHORT | {"BASS", "CHORD", "LEAD", "PAD"}
 FOLDERS = {"BREAK", "FOLEY", "VOX", "DRUMS", "HANDS", "TONES"}   # a made sample's folder, beside the role folders
@@ -165,12 +167,13 @@ def tags_line(name, role, pcm, note=None, bpm="-", whole=False):
 
 
 def credits(data):
+    said_of = lambda licence: "%s (%s)" % (licence, ALLOWED[licence])
     lines = ["%s: factory sample pack for the Folly firmware (tools/sample_pack.py)" % data["name"], ""]
     if "upstreams" in data:
         lines += ["Made for Folly from recordings in these collections (tools/sample_make.py; the recipes are in the repository, src/samples.json):"]
         for key, u in data["upstreams"].items():
             at = "commit %s" % u["commit"] if u.get("commit") else "sha256 %s" % u["archive"]["sha256"]
-            lines.append("  %s: %s (%s), by %s, %s, licence %s%s" % (key, u["name"], u["url"], u["author"], at, u["licence"], ". " + u["note"] if u.get("note") else ""))
+            lines.append("  %s: %s (%s), by %s, %s, licence %s%s" % (key, u["name"], u["url"], u["author"], at, said_of(u["licence"]), ". " + u["note"] if u.get("note") else ""))
         lines += ["Changes: cut, played as patterns, pitched, stretched, filtered, coloured and normalised (mono, 48 kHz).", "", "file <- the recordings it is made from"]
         for s in data["samples"]:
             src = [data["sources"][a] for a in aliases(s)]
@@ -178,13 +181,13 @@ def credits(data):
             lines.append("%s/%s.wav <- %s" % (folder_of(data, s), s["name"], "; ".join(said)))
         return "\n".join(lines) + "\n"
     u = data["upstream"]
-    lines += ["Every sound here comes from %s (%s), by %s, at commit %s, licence %s." % (u["name"], u["url"], u["author"], u["commit"], u["licence"]),
+    lines += ["Every sound here comes from %s (%s), by %s, at commit %s, licence %s." % (u["name"], u["url"], u["author"], u["commit"], said_of(u["licence"])),
               "Cut to one-shots (mono, 48 kHz, trimmed, capped, peak-normalised%s); nothing else was added." % (", tuned to the nearest semitone" if any("note" in s for s in data["samples"]) else ""), "",
               "file <- upstream path [licence, author where it differs]"]
     for s in data["samples"]:
         extra = []
         if licence_of(data, s) != u["licence"]:
-            extra.append(licence_of(data, s))
+            extra.append(said_of(licence_of(data, s)))
         if s.get("author"):
             extra.append(s["author"])
         lines.append("%s/%s.wav <- %s%s" % (folder_of(data, s), s["name"], s["src"], (" [%s]" % ", ".join(extra)) if extra else ""))
@@ -271,6 +274,16 @@ def late(pcm):
     return first / RATE if first > LATE_S * RATE and hit - first <= STRUCK_S * RATE else 0
 
 
+def notice_errs(name, data):
+    """A shipped pack is named in the release's notices, with everybody whose licence asks for a credit."""
+    errs = []
+    owed = {u["author"].split(",")[0] for u in (data.get("upstreams") or {"": data.get("upstream")}).values() if u and u.get("licence") != "CC0-1.0"}
+    for f in NOTICES:
+        t = open(os.path.join(REPO, f), encoding="utf-8").read()
+        errs += ["%s does not name %s" % (f, who) for who in [name, *sorted(owed)] if who not in t]
+    return errs
+
+
 def check_pack(d, log=print):
     name = os.path.basename(os.path.normpath(d))
     data = json.load(open(os.path.join(d, "src", "samples.json")))
@@ -314,6 +327,8 @@ def check_pack(d, log=print):
         cp = os.path.join(d, "CREDITS.TXT")
         if not os.path.exists(cp) or open(cp).read() != credits(data):
             errs.append("CREDITS.TXT is not what samples.json makes (tools/sample_pack.py build)")
+        if os.path.dirname(os.path.abspath(d)) == PACKS:
+            errs += notice_errs(name, data)
         if total > MAX_MB * 1024 * 1024:
             errs.append("the pack is %.2f MB, over %.1f MB (T45)" % (total / 1048576, MAX_MB))
     for e in errs:
