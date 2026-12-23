@@ -173,7 +173,7 @@ async function startPage() {
   else await films();
   await click('#bar nav a[href="online.html"]');
   await landed("online.html");
-  await click('#bar .logo');
+  await click("#more"); await click('#bar nav a[href="index.html"]');   // (Online Folly has the pages in its menu)
   await landed("index.html");
   await viewport(1366, 768); await goto("index.html"); await wide("start, laptop");
   for (const w of [360, 390]) { await viewport(w, 800, true); await goto("index.html"); await wide(`start, phone ${w}`); }
