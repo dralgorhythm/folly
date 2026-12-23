@@ -461,6 +461,13 @@ with_engines(scenes_test)
 target_compile_options(scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME scenes COMMAND scenes_test)
 
+# The pages beside MIX: their faces, every knob, MODEL, TIME, RESET and the lane's share
+add_executable(mix_pages_test app/test_mix_pages.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(mix_pages_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(mix_pages_test)
+target_compile_options(mix_pages_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME mix_pages COMMAND mix_pages_test)
+
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
 # float variant), the sampler, the sequencer. render_song plays a project into a WAV file.
 # What is left of the CATHODE fork: the AMP, COMP and REVERB effects' cores (firmware/CMakeLists.txt DSP_FX_SRCS)

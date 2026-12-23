@@ -6,6 +6,7 @@
 #include "app/Fmt.h"
 #include "app/Model.h"
 #include "app/roles/ViewSource.h"
+#include "gfx/Names.h"
 #include "gfx/Pets.h"
 #include "gfx/fonts/Fonts.h"
 #include "worlds/Registry.h"
@@ -73,30 +74,9 @@ void frame(const app::ViewSource& ui, void* st) {
 
 const gfx::Backdrop* backdrop(const void* st) { return static_cast<const State*>(st)->bd; }
 
-constexpr uint32_t kAccent = 0xf0c060, kDim = 0x9a8d7c, kPaper = 0x14100c, kInk = 0xf2ead8;
-constexpr int kTopY = 62, kLine = 24, kPadX = 16;   // under the top knobs
-
-int upperWidth(Str<32>& t, const char* s) {
-    t.clear();
-    t.add(s);
-    for (int i = 0; i < t.n; ++i) if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');
-    return gfx::Canvas::measure(gfx::fonts::kDisplay600_16, t.c_str(), 5);
-}
-
-// Names in a row, centred, the one that is on lit
-template <class NameAt>
-void drawNames(gfx::Canvas& c, int cx, int y, int n, int on, int gap, NameAt nameAt) {
-    Str<32> t;
-    int w = -gap;
-    for (int i = 0; i < n; ++i) w += upperWidth(t, nameAt(i)) + gap;
-    int x = cx - w / 2;
-    for (int i = 0; i < n; ++i) {
-        const int tw = upperWidth(t, nameAt(i));
-        if (i == on) c.fill(x - 7, y - 1, tw + 14, kLine - 3, kAccent, 255, 4);
-        c.text(gfx::fonts::kDisplay600_16, x, y, t.c_str(), i == on ? kPaper : kInk, gfx::Align::Left, 5);
-        x += tw + gap;
-    }
-}
+constexpr uint32_t kAccent = 0xf0c060, kDim = 0x9a8d7c;
+using gfx::names::kPaper; using gfx::names::kInk;
+using gfx::names::kTopY; using gfx::names::kLine; using gfx::names::kPadX;
 
 // Over the scene: what world and preset it is and the key that changes it; or, choosing, every world, the presets of the one on show, and what
 // that key does now
@@ -108,14 +88,12 @@ void drawChoice(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
         t.add(d->name);
         if (s.preset >= 0) t.add(GLYPH_DOT).add(d->preset[s.preset].name);
         for (int i = 0; i < t.n; ++i) if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');
-        const int w = gfx::Canvas::measure(gfx::fonts::kDisplay600_16, t.c_str(), 5) + 2 * kPadX;
-        c.fill(cx - w / 2, kTopY, w, kLine + 2, kPaper, 190, 13);
-        c.text(gfx::fonts::kDisplay600_16, cx, kTopY + 3, t.c_str(), kInk, gfx::Align::Center, 5);
+        gfx::names::title(c, t.c_str(), kInk);
         return;
     }
     c.fill(kPadX, kTopY, gfx::kWidth - 2 * kPadX, 2 * kLine + 4, kPaper, 215, 12);
-    drawNames(c, cx, kTopY + 5, worlds::places(), worlds::placeOf(d->id) - 1, 26, [](int i) { return worlds::atPlace(i + 1)->name; });
-    drawNames(c, cx - 100, kTopY + 5 + kLine, d->presets, s.preset, 26, [d](int i) { return d->preset[i].name; });
+    gfx::names::draw(c, kAccent, cx, kTopY + 5, worlds::places(), worlds::placeOf(d->id) - 1, 26, [](int i) { return worlds::atPlace(i + 1)->name; });
+    gfx::names::draw(c, kAccent, cx - 100, kTopY + 5 + kLine, d->presets, s.preset, 26, [d](int i) { return d->preset[i].name; });
     if (s.gives >= 0) t.add("LANE ").num(s.gives + 1).add(" PLAYS IT");
     else t.add("DONE");
     c.text(gfx::fonts::kDisplay600_16, gfx::kWidth - 3 * kPadX, kTopY + 5 + kLine, t.c_str(), kAccent, gfx::Align::Right, 5);
@@ -151,7 +129,7 @@ void drawShelf(gfx::Canvas& c, const State& s) {
         c.popClip();
         c.stroke(x, y, kW, kH, 1, kDim, false, 90, 6);
         Str<32> t;
-        upperWidth(t, d->name);
+        gfx::names::upperWidth(t, d->name);
         c.text(gfx::fonts::kDisplay600_16, x + kW / 2, y + kH + 3, t.c_str(), kInk, gfx::Align::Center, 5);
     }
 }
