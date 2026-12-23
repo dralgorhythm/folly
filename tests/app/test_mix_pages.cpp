@@ -169,6 +169,19 @@ void clearAndOff() {
         o.r.key(Key::SongK);
         ok(o.fx().punch[kPunchAmount] == was, "UNDO brings it back");
     }
+    {
+        Open o(MixPages::Filter);
+        int16_t* const p = o.fx().punch;
+        for (const int i : {4, 5, 6}) o.turn(i, 40);   // DRIVE, BITS, RATE, and AMOUNT stands at rest
+        p[kPunchLow] = 90;
+        const int16_t was[] = {p[kPunchDrive], p[kPunchBits], p[kPunchRate]};
+        auto rest = [&] { return p[kPunchDrive] == fxDefault(FX_PUNCH, kPunchDrive) && p[kPunchBits] == fxDefault(FX_PUNCH, kPunchBits) && p[kPunchRate] == fxDefault(FX_PUNCH, kPunchRate); };
+        ok(!rest(), "DRIVE, BITS and RATE turned");
+        o.r.key(Key::Clear);
+        ok(rest() && p[kPunchLow] == 90, "CLEAR on FILTER puts DRIVE, BITS and RATE back too, and leaves EQ's LOW");
+        o.r.key(Key::SongK);
+        ok(!memcmp(was, p + kPunchDrive, sizeof(was)), "UNDO brings all three back");
+    }
     Open o(MixPages::SendA);
     o.r.key(Key::Ok); o.turn(kModel, 1); o.r.key(Key::Ok);
     o.turn(1, 9); o.turn(kLast, 30);
