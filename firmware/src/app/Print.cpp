@@ -58,6 +58,7 @@ int applyPrint(Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks
     memcpy(&g.steps[stepPos(lane, 0)], p.steps, sizeof(p.steps));
     LaneHead& h = g.lanes[lane];
     h.source = SRC_STEPS;   // frozen to steps
+    setStepRate(h, PR_NORMAL);   // (as they were heard)
     h.len = (uint8_t)p.len;
     h.euK = h.euR = 0;
     int want = 0, first = 0;
@@ -102,16 +103,16 @@ void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out) {
     }
     if (!ph.len) return;
     for (int i = 0; i < out.len; ++i) {
-        if (h.rate == PR_HALF && (i & 1)) continue;
-        const int k = h.rate == PR_HALF ? i / 2 : h.rate == PR_DOUBLE ? 2 * i : i;
+        if (phraseRate(h) == PR_HALF && (i & 1)) continue;
+        const int k = phraseRate(h) == PR_HALF ? i / 2 : phraseRate(h) == PR_DOUBLE ? 2 * i : i;
         const StepCore& a = ph.steps[(h.rotate + k) % ph.len];
         StepCore s = a;
-        if (h.rate == PR_DOUBLE) {
+        if (phraseRate(h) == PR_DOUBLE) {
             const StepCore& b = ph.steps[(h.rotate + k + 1) % ph.len];
             if (!stepOn(a)) s = b;
             if (stepOn(a) && stepOn(b) && ratchet(a) == 1) s.energy = packEnergy(energyLo(a), energyHi(a), 2);
             s.micro = (int8_t)(s.micro / 2);
-        } else if (h.rate == PR_HALF) {
+        } else if (phraseRate(h) == PR_HALF) {
             s.gate = gateOf(gateLen(s.gate) * 2);
             s.micro = (int8_t)clampi(s.micro * 2, lim::kMicro.lo, lim::kMicro.hi);
         }

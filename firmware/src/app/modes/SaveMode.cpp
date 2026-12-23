@@ -105,7 +105,7 @@ void SaveMode::open() {
     if (p_.ps.lockOn) { p_.say(Toast::CloseLockFirst); return; }
     p_.previewPending_ = -1;   // a browse preview that was about to play does not
     const int src = p_.sound().preset;
-    src_ = src >= kPresetFirstUser && presetExists(src) ? src : -1;   // (only the player's own can be replaced: the library is the release's)
+    src_ = presetOwner(src) == PresetOwner::Player && presetExists(src) ? src : -1;   // (only the player's own can be replaced: the library is the release's)
     over_ = false;
     edited_ = false;
     cur_ = 0;

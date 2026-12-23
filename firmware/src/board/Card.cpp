@@ -1146,13 +1146,13 @@ bool byTheBoard(const FILINFO& fi) {
 struct CardPresets : PresetStorage {
     bool indexOpen_ = false;
     // Which of the library's sounds come from /FOLLY/PRESETS, by the number their file names start with: what list() found last
-    uint8_t ours_[(kPresetFirstUser + 7) / 8] = {};
-    static int numberOf(const char* name) {   // 0: none, or the player's
+    uint8_t ours_[(kPresetFactorySlots + 7) / 8] = {};
+    static int slotOf(const char* name) {   // presetFactorySlot of that number; 0: none, or not the factory's
         int id = 0;
-        for (; *name >= '0' && *name <= '9' && id < kPresetFirstUser; ++name) id = id * 10 + (*name - '0');
-        return id < kPresetFirstUser ? id : 0;
+        for (; *name >= '0' && *name <= '9' && id < 1 << 16; ++name) id = id * 10 + (*name - '0');   // count-ok: an id has 16 bits (a longer number is nobody's)
+        return presetFactorySlot(id);
     }
-    bool isOurs(int id) const { return ours_[id >> 3] >> (id & 7) & 1; }
+    bool isOurs(int slot) const { return ours_[slot >> 3] >> (slot & 7) & 1; }
     // On a card with /FOLLY, what an older release left in the player's folder is passed over: a file with the number of one in /FOLLY. Unless the board
     // wrote it: older builds let a player save over a library sound, and then that is the one they had.
     enum class Pass : uint8_t { Number, Theirs, Ours };
@@ -1169,14 +1169,14 @@ struct CardPresets : PresetStorage {
             FILINFO fi;
             while ((r = f_readdir(&dir, &fi)) == FR_OK && fi.fname[0]) {
                 if ((fi.fattrib & AM_DIR) || computers(fi)) continue;
-                const int id = numberOf(fi.fname);
-                const uint8_t bit = (uint8_t)(1 << (id & 7));
+                const int slot = slotOf(fi.fname);
+                const uint8_t bit = (uint8_t)(1 << (slot & 7));
                 if (pass == Pass::Number) {
-                    if (id) ours_[id >> 3] |= bit;
+                    if (slot) ours_[slot >> 3] |= bit;
                     continue;
                 }
-                if (theirs && isOurs(id) && byTheBoard(fi)) ours_[id >> 3] &= (uint8_t)~bit;
-                if (isOurs(id) != theirs) fn(ctx, fi.fname, (uint32_t)fi.fsize, ((uint32_t)fi.fdate << 16) | fi.ftime);
+                if (theirs && isOurs(slot) && byTheBoard(fi)) ours_[slot >> 3] &= (uint8_t)~bit;
+                if (isOurs(slot) != theirs) fn(ctx, fi.fname, (uint32_t)fi.fsize, ((uint32_t)fi.fdate << 16) | fi.ftime);
             }
             f_closedir(&dir);
             if (r != FR_OK) return false;   // a read error is not the end of the folder
@@ -1210,7 +1210,7 @@ struct CardPresets : PresetStorage {
         return indexOpen_ && f_tell(&gFile) == offset && f_read(&gFile, buf, (UINT)len, &got) == FR_OK && got == len;
     }
     void pathOf(char* path, const char* name) const {
-        strcpy(path, isOurs(numberOf(name)) ? kShippedPresets : ownPath(kPresets));
+        strcpy(path, isOurs(slotOf(name)) ? kShippedPresets : ownPath(kPresets));
         strcat(path, "/");
         strncat(path, name, kPresetFileMax);
     }

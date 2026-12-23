@@ -436,7 +436,7 @@ static void testPhrases() {
     makeProject(a, registryParams);
     sanitize(a, registryParams);
     ok(findSection(save(a), kTagPhrases) < 0, "a project with no phrase writes no PHRS");
-    for (const LaneHead& h : a.grounds[0].lanes) ok(!h.phrase && !h.rotate && h.rate == PR_NORMAL, "a new lane names no phrase");
+    for (const LaneHead& h : a.grounds[0].lanes) ok(!h.phrase && !h.rotate && !h.rates, "a new lane names no phrase");
     app::Phrase ph;
     memset(&ph, 0, sizeof ph);
     ph.id = 7; ph.kind = (uint8_t)app::Role::Hat; ph.len = 12;
@@ -448,8 +448,8 @@ static void testPhrases() {
     for (int i = 0; i < 64; ++i) bass.steps[i].note = (int8_t)(i % 7);
     ok(keepPhrase(a, bass) == 1, "a second one, the next slot");
     LaneHead& l = a.grounds[2].lanes[4];
-    l.source = SRC_PHRASE; l.phrase = 7; l.rotate = 3; l.rate = PR_HALF; l.len = 12;
-    a.grounds[2].lanes[7].source = SRC_PHRASE; a.grounds[2].lanes[7].phrase = 300; a.grounds[2].lanes[7].rate = PR_DOUBLE;
+    l.source = SRC_PHRASE; l.phrase = 7; l.rotate = 3; setPhraseRate(l, PR_HALF); setStepRate(l, PR_DOUBLE); l.len = 12;
+    a.grounds[2].lanes[7].source = SRC_PHRASE; a.grounds[2].lanes[7].phrase = 300; setPhraseRate(a.grounds[2].lanes[7], PR_DOUBLE);
     sanitize(a, registryParams);
     std::vector<uint8_t> f1 = save(a);
     ok(findSection(f1, kTagPhrases) >= 0, "PHRS written");
@@ -475,7 +475,7 @@ static void testPhrases() {
     a.phrases[3].steps[0].vel = 0; a.phrases[3].steps[1].prob = 250;
     a.phrases[5] = bass;   // a second copy of id 300
     a.phrases[6].len = 9;  // an empty slot with junk
-    a.grounds[0].lanes[0].rotate = 200; a.grounds[0].lanes[0].rate = 9; a.grounds[0].lanes[0].source = 77;
+    a.grounds[0].lanes[0].rotate = 200; a.grounds[0].lanes[0].rates = 0xff; a.grounds[0].lanes[0].source = 77;
     sanitize(a, registryParams);
     const app::Phrase& p3 = a.phrases[3];
     ok(p3.len == cap::kPhraseSteps && p3.kind == (uint8_t)app::Role::None && p3.name[kPhraseName - 1] == 0 && p3.steps[0].vel >= 1 && p3.steps[1].prob <= 100,
@@ -483,7 +483,7 @@ static void testPhrases() {
     app::Phrase zero;
     memset(&zero, 0, sizeof zero);
     ok(!a.phrases[5].id && !memcmp(&a.phrases[5], &zero, sizeof zero) && !memcmp(&a.phrases[6], &zero, sizeof zero), "a second copy of an id goes; an empty slot is all zero");
-    ok(a.grounds[0].lanes[0].rotate == cap::kPhraseSteps - 1 && a.grounds[0].lanes[0].rate == PR_NORMAL && a.grounds[0].lanes[0].source == SRC_STEPS,
+    ok(a.grounds[0].lanes[0].rotate == cap::kPhraseSteps - 1 && a.grounds[0].lanes[0].rates == 0 && a.grounds[0].lanes[0].source == SRC_STEPS,
        "ROTATE and RATE clamp; an unknown source plays steps");
     ok(app::metricRank(0) == 0 && app::metricRank(8) == 1 && app::metricRank(2) == 2 && app::metricRank(15) == 3, "metric rank: bar, beat, eighth, sixteenth");
 
@@ -1213,6 +1213,28 @@ static void testMovers() {
     ok(m[0].depth == 1000 && m[0].rate == -4000 && m[0].skew == 1000 && m[0].phase == 0 && m[0].fade == 10000, "what no knob can set is brought to the end it passed");   // count-ok: the ends
 }
 
+// The number of the preset a lane plays, in a song and in a kit: whole, up to the end of the factory's second range (app/PresetFile.h presetOwner).
+static void testPresetNumbers() {
+    makeTypical(a);
+    const int kNumbers[] = {-1, 10, 899, 900, 1000, 32000, 32001, 32767};
+    int l = 0;
+    for (const int n : kNumbers) a.sounds[l++].preset = (int16_t)n;
+    sanitize(a, registryParams);
+    ok(load(save(a), b), "a song with every kind of preset number loads");
+    kitOf(a, "NUMBERS", ka);
+    const std::vector<uint8_t> kf = save(ka);
+    MemSource src(kf);
+    ok(readKit(src, c, kb, registryParams), "and so does a kit");
+    bool song = true, kit = true;
+    l = 0;
+    for (const int n : kNumbers) { song = song && b.sounds[l].preset == n; kit = kit && kb.sounds[l++].preset == n; }
+    ok(song, "the song keeps each number");
+    ok(kit, "and so does the kit");
+    a.sounds[0].preset = (int16_t)32768;   // count-ok: a number past them, as an int16 holds it
+    sanitize(a, registryParams);
+    ok(a.sounds[0].preset == -1, "one kept for a later range is no preset");
+}
+
 // A lane's own effects (fx/lane/Slots.h): values, places, an effect of a later build, and the most a song may run.
 static void testLaneFx() {
     makeTypical(a);
@@ -1284,7 +1306,7 @@ static void makeEveryField(Project& pj) {
     LaneHead& h = g.lanes[2];
     h.source = SRC_WORLD; h.world = 1; h.follow = 4; h.channel = 2; h.combine = COMB_WORLD; h.energy = ER_BOTH; h.len = 13; h.euK = 7; h.euR = 6; h.root = 53; h.gate = 41;
     h.arp = {2, 3, 4, 77};
-    h.pitch = 1; h.base = -9; h.range = 8; h.stray = 33; h.reach = 11; h.rotate = 21; h.rate = 1; h.lean = -4; h.accent = 62;
+    h.pitch = 1; h.base = -9; h.range = 8; h.stray = 33; h.reach = 11; h.rotate = 21; h.rates = 1; h.lean = -4; h.accent = 62;
     h.phrase = 0x1234;
     WorldSetup& w = g.worlds[1];
     w.type = core::unit::Fireflies; w.mischief = 71; w.quantize = 64; w.cycle = 2; w.hear = 6; w.grid = QG_32; w.seed = 0x9abcdef0u;
@@ -1349,6 +1371,7 @@ int main() {
     testDamage();
     testRegistryFits();
     testMovers();
+    testPresetNumbers();
     testLaneFx();
     testKits();
     return done();

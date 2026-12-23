@@ -1,0 +1,235 @@
+// SPEED (#1486): a lane that plays its own steps at half or double time. HALF is the lane's music with every time doubled, two passes of the
+// Ground for one; DOUBLE is every time halved, two in one. So the same random lane, as written, says what each must play: every hit, roll, early or
+// late step, pass condition and length. Then a song's slots, a card on top, recording and PRINT.
+//   ctest --test-dir tests/build -R speed
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <algorithm>
+#include <memory>
+#include <random>
+#include <vector>
+
+#include "app/HitRing.h"
+#include "app/Print.h"
+#include "app/Sequencer.h"
+#include "app/Transport.h"
+
+namespace {
+using namespace app;
+
+int fails = 0;
+#define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+constexpr uint32_t kRate = 44100;
+constexpr int kStep = cap::kTicksPerStep, kBar = core::kTicksPerBar, kLane = 2;
+
+struct Note { uint32_t tick; int pitch; uint64_t on, off; };
+struct Sink : NoteSink {
+    std::vector<Note> notes;
+    uint64_t block = 0;
+    int32_t noteOn(const NoteStart& s, int offset) override {
+        if (s.lane != kLane) return -1;
+        notes.push_back({s.tick, s.pitch, block + (uint64_t)offset, 0});
+        return (int32_t)notes.size() - 1;
+    }
+    void noteOff(int, int32_t h, int offset) override { if (h >= 0 && h < (int32_t)notes.size()) notes[(size_t)h].off = block + (uint64_t)offset; }
+};
+
+struct Run {
+    std::unique_ptr<Project> pj{new Project};
+    std::unique_ptr<Transport> tp{new Transport};
+    Sink sink;
+    HitRing ring;
+    std::unique_ptr<Sequencer> seq;
+    uint64_t at = 0;
+    Run() {
+        makeNewProject(*pj);
+        pj->swing = 0;
+        for (Ground& g : pj->grounds) for (int l = 0; l < kLanes; ++l) for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, l, i).flags &= (uint8_t)~kStepOn;
+        pj->sounds[kLane].engine = core::unit::Fm;
+        seq.reset(new Sequencer(*pj, *tp, sink));
+        seq->setSampleRate(kRate);
+        seq->setHitRing(&ring);
+    }
+    LaneHead& lane(int g = 0) { return pj->grounds[g].lanes[kLane]; }
+    void start() { tp->playing = 1; tp->playGen = tp->playGen + 1; }
+    void block() { sink.block = at; seq->process(32, (uint32_t)(at * 1000 / kRate)); at += 32; }
+    void bars(int n) { while (tp->playing && tp->gstep < n * 16) block(); }   // up to and with the first step after them
+    std::vector<Note> below(uint32_t tick) const {
+        std::vector<Note> v;
+        for (const Note& n : sink.notes) if (n.tick < tick) v.push_back(n);
+        std::sort(v.begin(), v.end(), [](const Note& a, const Note& b) { return a.tick != b.tick ? a.tick < b.tick : a.pitch < b.pitch; });
+        return v;
+    }
+};
+
+// A lane of random steps: `fine` for DOUBLE, whose times have to halve to whole ticks
+void deal(Ground& g, uint32_t seed, bool fine) {
+    std::mt19937 rng(seed);
+    LaneHead& h = g.lanes[kLane];
+    g.bars = (uint8_t)(1 + rng() % 3);
+    h.len = (uint8_t)(rng() % 3 ? 1 + rng() % 40 : 16);
+    h.pitch = 0;
+    for (int i = 0; i < h.len; ++i) {
+        StepCore& s = stepAt(g, kLane, i);
+        s.flags = rng() % 3 ? kStepOn : 0;
+        s.note = (int8_t)(i % 12);
+        s.vel = 100;
+        s.gate = (uint8_t)(4 + rng() % 20);
+        s.prob = 100;
+        s.micro = (int8_t)(rng() % 2 ? 0 : (int)(rng() % 19) - 9);
+        if (fine) s.micro = (int8_t)(s.micro / 2 * 2);
+        s.cond = rng() % 5 ? (uint8_t)COND_ALWAYS : rng() % 3 ? condAofB(1 + (int)(rng() % 2), 2 + (int)(rng() % 2)) : (uint8_t)COND_FIRST;
+        s.energy = packEnergy(EN_BREAK, EN_PEAK, rng() % 4 ? 1 : 2);
+    }
+}
+
+void testTimes() {
+    for (uint32_t seed = 1; seed <= 300; ++seed)
+        for (const int rate : {PR_HALF, PR_DOUBLE}) {
+            Run plain, sped;
+            for (Run* r : {&plain, &sped}) { deal(r->pj->grounds[0], seed, rate == PR_DOUBLE); r->start(); }
+            setStepRate(sped.lane(), rate);
+            const int bars = 2 * plain.pj->grounds[0].bars;
+            plain.bars(rate == PR_HALF ? bars : 2 * bars);
+            sped.bars(rate == PR_HALF ? 2 * bars : bars);
+            const uint32_t end = (uint32_t)((rate == PR_HALF ? bars : 2 * bars) * kBar) - (uint32_t)kStep;   // (short of the step read ahead)
+            const std::vector<Note> want = plain.below(end), got = sped.below(rate == PR_HALF ? end * 2 : end / 2);
+            CHECK(!want.empty() || seed, "(the lane plays)");
+            CHECK(want.size() == got.size(), "seed %u rate %d: %zu hits, not %zu", seed, rate, got.size(), want.size());
+            for (size_t i = 0; i < want.size() && i < got.size(); ++i) {
+                uint32_t t = rate == PR_HALF ? want[i].tick * 2 : want[i].tick / 2;
+                const bool first = want[i].tick < (uint32_t)kStep;   // (at PLAY nothing sounds before the first line)
+                if (got[i].tick == t && got[i].pitch == want[i].pitch) continue;
+                CHECK(first, "seed %u rate %d: hit %zu on tick %u, note %d; not %u, %d", seed, rate, i, got[i].tick, got[i].pitch, t, want[i].pitch);
+                if (!first) break;
+            }
+            for (size_t i = 0; i + 4 < want.size() && i + 4 < got.size(); ++i) {
+                if (!want[i].off || !got[i].off) continue;
+                const double a = (double)(want[i].off - want[i].on) * (rate == PR_HALF ? 2.0 : 0.5), b = (double)(got[i].off - got[i].on);
+                if (a - b > 3 || b - a > 3) { CHECK(false, "seed %u rate %d: hit %zu is %.0f samples long, not %.0f", seed, rate, i, b, a); break; }
+            }
+        }
+}
+
+// The song: each slot starts its passes again, so HALF over a slot played twice is one pass, and a slot played once is the first half
+void testSong() {
+    Run r;
+    Ground& g = r.pj->grounds[0];
+    g.bars = 1;
+    r.lane().len = 16;
+    for (int i : {0, 4, 8, 14}) { StepCore& s = stepAt(g, kLane, i); s.flags = kStepOn; s.prob = 100; s.note = (int8_t)i; s.vel = 100; s.gate = 8; }
+    stepAt(g, kLane, 0).micro = -4;    // read ahead of its line, over the wrap when it is next
+    stepAt(g, kLane, 8).micro = -4;
+    setStepRate(r.lane(), PR_HALF);
+    r.pj->grounds[1].bars = 1;
+    for (int k : {0, 0, 1}) rowSlotInsert(*r.pj, r.pj->rowLen, k);
+    r.pj->row[0].times = 2;
+    r.tp->songPlaying = 1;
+    r.start();
+    r.bars(4);
+    std::vector<uint32_t> got, want = {0, 8 * kStep, 16 * kStep - 8, 28 * kStep, 32 * kStep - 8, 40 * kStep};
+    for (const Note& n : r.below(4 * kBar)) got.push_back(n.tick);
+    CHECK(got == want, "%zu hits, the third at %u, the fifth at %u", got.size(), got.size() > 2 ? got[2] : 0, got.size() > 4 ? got[4] : 0);
+}
+
+// FILL held: the last hit of each bar rolls, as it sounds at the lane's SPEED; one read ahead over the wrap looks at its own pass
+void testFill() {
+    for (const int rate : {PR_HALF, PR_DOUBLE}) {
+        Run r;
+        Ground& g = r.pj->grounds[0];
+        g.bars = 1;
+        g.rest = EN_GROUND;
+        r.lane().len = 16;
+        for (int i : {0, 4, 8}) if (rate == PR_HALF || i < 8) { StepCore& s = stepAt(g, kLane, i); s.flags = kStepOn; s.prob = 100; s.vel = 100; s.gate = 8; }
+        stepAt(g, kLane, 8).micro = -4;
+        setStepRate(r.lane(), rate);
+        r.tp->fillLanded = 1;
+        r.start();
+        r.bars(4);
+        std::vector<int> rolls;   // the steps that sounded three times (from the second bar: Energy moves on a bar line)
+        const std::vector<Note> v = r.below(4 * kBar - kStep);
+        for (size_t i = 0; i + 2 < v.size(); ++i) if (v[i + 2].tick - v[i].tick < (uint32_t)(rate == PR_HALF ? 2 * kStep : kStep)) rolls.push_back((int)((v[i].tick + kStep / 2) / kStep));
+        CHECK(rolls == (rate == PR_HALF ? std::vector<int>{16, 40, 48} : std::vector<int>{26, 42, 58}), "rate %d: %zu rolls, the first on step %d, of %zu hits", rate, rolls.size(), rolls.empty() ? -1 : rolls[0], v.size());
+    }
+}
+
+// A card that doubles a lane at HALF has it as written; one that halves it leaves it at HALF
+void testCard() {
+    for (const int card : {1, -1}) {
+        Run r;
+        Ground& g = r.pj->grounds[0];
+        g.bars = 1;
+        r.lane().len = 16;
+        for (int i : {0, 4, 8}) { StepCore& s = stepAt(g, kLane, i); s.flags = kStepOn; s.prob = 100; s.vel = 100; s.gate = 8; }
+        setStepRate(r.lane(), PR_HALF);
+        r.tp->cards.rate[kLane] = (int8_t)card;
+        r.tp->cards.carded = 1u << kLane;
+        r.start();
+        r.bars(2);
+        std::vector<uint32_t> got;
+        for (const Note& n : r.below(2 * kBar)) got.push_back(n.tick);
+        const std::vector<uint32_t> plain = {0, 4 * kStep, 8 * kStep, 16 * kStep, 20 * kStep, 24 * kStep}, half = {0, 8 * kStep, 16 * kStep};
+        CHECK(got == (card > 0 ? plain : half), "card %d: %zu hits", card, got.size());
+    }
+}
+
+// A tap where a step sounds is written to that step, and PRINT writes what was heard
+void testKept() {
+    for (const int rate : {PR_HALF, PR_DOUBLE}) {
+        Run r;
+        Ground& g = r.pj->grounds[0];
+        g.bars = 2;
+        r.lane().len = 32;
+        for (int i = 0; i < 32; i += 3) { StepCore& s = stepAt(g, kLane, i); s.flags = kStepOn; s.prob = 100; s.note = (int8_t)(i % 12); s.vel = 100; s.gate = 8; }
+        setStepRate(r.lane(), rate);
+        r.start();
+        int taps = 0;
+        size_t seen = 0;
+        while (r.tp->gstep < 64) {
+            r.block();
+            for (; seen < r.sink.notes.size(); ++seen) {
+                const int before = r.sink.notes[seen].pitch;
+                r.tp->live.push(LiveHit{(uint8_t)kLane, 100, 0, 0, 1});
+                r.block();
+                RecHit h;
+                bool any = false;
+                while (r.tp->recorded.pop(h)) {
+                    any = true;
+                    const StepCore& s = stepAt(g, kLane, h.place % 32);
+                    CHECK(stepOn(s) && r.lane().root + s.note == before && abs(h.micro) <= 2, "rate %d: a tap goes to step %d, %d ticks off", rate, h.place, h.micro);
+                }
+                CHECK(any, "(the tap is kept, rate %d, step %d, tick %u, tap %d)", rate, r.tp->gstep, r.sink.notes[seen].tick, taps);
+                ++taps;
+                seen = r.sink.notes.size() - 1;   // (its own note is no step's)
+            }
+        }
+        CHECK(taps > 10, "(%d taps)", taps);
+    }
+    Run r;
+    Ground& g = r.pj->grounds[0];
+    g.bars = 1;
+    r.lane().len = 16;
+    for (int i : {0, 3, 8, 10}) { StepCore& s = stepAt(g, kLane, i); s.flags = kStepOn; s.prob = 100; s.vel = 100; s.gate = 16; }
+    setStepRate(r.lane(), PR_HALF);
+    r.start();
+    while (r.tp->gstep < 15) r.block();
+    PrintPlan plan;
+    planPrint(r.ring, 0, kLane, 16, 20, plan);
+    applyPrint(g, kLane, plan, g.locks, 0);
+    CHECK(plan.hits == 2 && stepOn(stepAt(g, kLane, 0)) && stepOn(stepAt(g, kLane, 6)) && !stepOn(stepAt(g, kLane, 3)), "PRINT has the pass that was heard (%d hits)", plan.hits);
+    CHECK(stepRate(r.lane()) == PR_NORMAL && gateLen(stepAt(g, kLane, 6).gate) == 2 * gateLen(16), "as written from then on, each as long as it was");
+}
+}  // namespace
+
+int main() {
+    testTimes();
+    testSong();
+    testFill();
+    testCard();
+    testKept();
+    printf("speed: %d failed\n", fails);
+    return fails ? 1 : 0;
+}

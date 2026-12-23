@@ -144,6 +144,27 @@ void testLimits() {
     ok(b.bars == a.bars && b.lanes[0].source == SRC_STEPS && b.lanes[0].len == a.bars * cap::kStepsPerBar, "the others are steps, as long as the Ground");
     r.key(Key::SongK);
 
+    for (const uint8_t rate : {(uint8_t)PR_HALF, (uint8_t)PR_DOUBLE}) {   // rolls on a lane at another SPEED: every hit of them on its tick
+        Rig l;
+        starter(l, 4);
+        Ground& g = l.pj->grounds[0];
+        setStepRate(g.lanes[0], rate);
+        for (int j = 0; j < g.lanes[0].len; j += 4) {
+            StepCore& s = stepAt(g, 0, j);
+            s = playedStep(RingHit{0, 0, 100, 16, kNoStep});
+            s.energy = packEnergy(0, cap::kRanks - 1, 2);
+        }
+        l.home();
+        l.key(Key::Play);
+        const std::unique_ptr<Project> before(new Project(*l.pj));
+        const Kept k = keep(l, *before);
+        const std::string in = rate == PR_HALF ? "HALF: " : "DOUBLE: ";
+        int kicks = 0, there = 0;
+        for (const Heard::Hit& h : k.heard) if (!h.lane) { ++kicks; there += isIn(k.kept, h); }
+        ok(kicks >= 8 && (rate == PR_HALF ? there == kicks : 2 * there >= kicks), in + std::to_string(there) + " of " + std::to_string(kicks) + " hits of its rolls");   // (DOUBLE: two hits a step, and it says so)
+        ok(rate == PR_HALF ? !has(k.said, "MERGED") : has(k.said, "MERGED"), in + k.said);
+        l.stop();
+    }
     {   // longer than a lane's steps: the first four bars, and it says that the rest is cut
         Rig l;
         starter(l, 0);

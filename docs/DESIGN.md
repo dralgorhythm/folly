@@ -59,7 +59,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | T44, T45 | Our own factory samples are CC0; the first pack stays under 6 MB on the card |
 | T48 | How-to lives in a key map made from the code; messages on the screen only say what happened |
 | T51 | A player's own library comes in through a script over a folder, and is heard on the device |
-| T55 | Each engine has 32 to 48 presets, and none makes more than 40% of the library |
+| T55 | Each engine has at least 32 presets, and none makes more than 40% of the library |
 | T58 | Five later cards: Stutter, Chipmunk, Pump, Music Box, Wrong Foot |
 
 ## Sections

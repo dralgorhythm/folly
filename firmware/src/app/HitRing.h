@@ -102,7 +102,7 @@ class HitRing {
         for (int k = lowerBound(lane, s), n = count(lane); k < n; ++k) {
             const int32_t slot = ringSlot(at(lane, k));
             if (slot == s) fn(at(lane, k));
-            else if (slot > s + 1) break;   // (a world's hits and a step's are kept a step out of order at most)
+            else if (slot > s + 2) break;   // (a world's hits and a step's are kept a step out of order at most, and a slow lane's roll one more)
         }
     }
 
@@ -125,7 +125,7 @@ class HitRing {
         int lo = 0, hi = count(lane);
         while (lo < hi) {
             const int mid = (lo + hi) / 2;
-            if (ringSlot(at(lane, mid)) < s - 1) lo = mid + 1;
+            if (ringSlot(at(lane, mid)) < s - 2) lo = mid + 1;
             else hi = mid;
         }
         return lo;

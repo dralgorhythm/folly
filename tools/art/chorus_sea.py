@@ -42,21 +42,24 @@ FISH = [["......aa......", "s...aallaa....", "ss.alllllaaa..", "ssaalllllaaea.",
 def cast():
     p = Sheet([0xf4ecd8, 0x101828, 0x6c8c50, 0x3e5c3c, 0xa8b878, 0x6c8458, 0xb4533e, 0x7c3434, 0xf4f0e4])
     for i, f in enumerate(FISH): p.text(8 + 18 * i, 4, f, KEY)
-    # the turtle, flippers up, level and down: the dry sound
-    for i, a in enumerate((-13, 1, 13)):
-        x, y = 8 + 52 * i, 40
-        def flip(x0, y0, dx, dy, w, c, c1):
-            for k in range(25):
-                u = k / 24; ww = w * (1 - .75 * u) + 1; cx, cy = x0 + dx * u, y0 + dy * (u ** .8)
-                p.rect(int(cx - ww / 2), int(cy - ww / 3), int(cx + ww / 2) + 1, int(cy + ww / 3) + 1, c if k % 6 else c1)
-        flip(x + 29, y - 1, -5, a * .8, 7, SKIN1, SHADE); flip(x + 9, y + 3, -8, a * .35, 4, SKIN1, SHADE)
-        p.m(p.ell(x + 41, y - 3, 6, 4.4), SKIN); p.m(p.ell(x + 44, y - 2, 4, 2.6), SKIN); p.rect(x + 42, y - 5, x + 44, y - 3, EYE); p.rect(x + 34, y - 2, x + 38, y + 3, SKIN)
-        dome = p.ell(x + 21, y + 3, 17, 12) & (p.yy < y + 4); p.m(dome, SHELL)
-        p.m(p.ell(x + 20, y + 1, 13, 8.5) & (p.yy < y + 2), LANE)
-        for k in range(4): p.m(dome & (abs(p.xx - (x + 9 + 8 * k) + (p.yy - y) // 3) < 1), SHELL1)
-        p.m(dome & (p.yy == y - 3), SHELL1); p.m(p.ell(x + 17, y - 5, 6, 2) & dome, LIT)
-        p.rect(x + 4, y + 4, x + 38, y + 6, SHELL1); p.rect(x + 7, y + 6, x + 35, y + 8, CREAM)
-        flip(x + 31, y + 5, -7, a, 9, SKIN, SKIN1); flip(x + 10, y + 5, -9, a * .4, 5, SKIN, SKIN1)
+    # the turtle, side on, her flipper up behind her, level, and down: the dry sound. A cell of 64 by 44 each
+    for i, way in enumerate((212, 172, 128, 88)):
+        x, y = 4 + 64 * (i % 2), 22 + 46 * (i // 2)
+        def blade(x0, y0, way, long, wide, bend, c, edge):   # it leaves the body broad, sweeps back and ends in a point
+            up, under = [], []
+            for k in range(13):
+                u = k / 12; a = math.radians(way + bend * u); cx, cy = x0 + long * u * math.cos(a), y0 + long * u * math.sin(a); w = wide * (1 - u) ** .6 * (.75 + .5 * u); n = a + math.pi / 2
+                up.append((cx + w * math.cos(n), cy + w * math.sin(n))); under.append((cx - w * math.cos(n), cy - w * math.sin(n)))
+            m = p.poly(up + under[::-1]); p.m(m, c); p.m(p.edge(m, 1, 0), edge)
+        cell = lambda m: m & (p.xx >= x) & (p.xx < x + 64)
+        blade(x + 40, y + 20, way + 8, 15, 3.2, 14, SKIN1, SHELL1); blade(x + 12, y + 24, 165 + (way - 150) * .2, 9, 2.4, 10, SKIN1, SHELL1)   # the far side's
+        p.m(cell(p.poly([(x + 40, y + 16), (x + 49, y + 14), (x + 49, y + 21), (x + 40, y + 25)])), SKIN); p.m(p.ell(x + 51, y + 16.5, 6, 4.6), SKIN); p.m(p.ell(x + 55.5, y + 18, 3.2, 2.6), SKIN)   # her neck, her head, its beak
+        p.m(p.ell(x + 49, y + 13.6, 3, 1.2), SKIN1); p.rect(x + 53, y + 15, x + 55, y + 17, EYE); p.rect(x + 55, y + 19, x + 59, y + 20, SKIN1); p.rect(x + 43, y + 21, x + 49, y + 23, SKIN1)
+        dome = p.ell(x + 26, y + 23, 18.6, 14.4) & (p.yy < y + 24); belly = p.ell(x + 27, y + 23, 17, 5.4) & (p.yy >= y + 24); p.m(belly, CREAM); p.m(p.edge(belly, 1, 0), SKIN)
+        p.m(dome, LANE); p.m(dome & (p.yy >= y + 20), SHADE)
+        for k in range(4): p.m(dome & (p.yy < y + 20) & (abs(p.xx - (x + 12 + 9 * k) - (y + 9 - p.yy) * (k - 1.4) * .22) < .6), SHADE)   # the plates
+        p.m(dome & (p.yy == y + 14), SHADE); p.m(p.edge(dome, -1, 0) & (p.xx > x + 16), LIT); p.m(p.ell(x + 30, y + 11, 3, 1) & dome, LIT); p.rect(x + 7, y + 23, x + 45, y + 25, SHELL1)
+        blade(x + 37, y + 24, way, 22, 4.6, 16, SKIN, SKIN1); blade(x + 14, y + 25, 160 + (way - 150) * .25, 11, 3, 10, SKIN, SKIN1)
     # the boat over it all
     x, y = 178, 8
     p.rect(x + 15, y, x + 16, y + 21, HULL1)
