@@ -3233,6 +3233,27 @@ static void testLaneDetail() {
     ok(all.detail == all.details && all.colourMask[all.detail] == 3 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
     ok(partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
+    {   // a lane's own effects (#1193) go before its voices, the dearest first, and one that costs nothing is no rung
+        cost::PartDesc parts[kSounds];
+        for (int i = 0; i < kSounds; ++i) parts[i] = partDesc(*pj, i);
+        const float dry = cost::partCost(parts[0]);
+        const cost::PartDesc& p = parts[0];
+        float units[cost::kLaneFx] = {0.5f, 2.8f, 0.7f};
+        cost::setSlots(parts[0], units);
+        ok(p.slotsHeld == 3 && p.slotsMask[1] == 2 && p.slotsMask[2] == 6 && p.slotsMask[3] == 7, "the dearest effect goes first, the cheapest last");
+        ok(std::fabs(cost::partCost(p) - dry - 4.0f) < 1e-3f && p.slotsAt[3] == 0.0f, "they count while they are held, and not after");
+        buildLadder(*pj, parts, lad);
+        int out = 0, last = -1, steal = -1;
+        for (int i = 0; i < lad.count; ++i) {
+            if (lad.steps[i].part != 0) continue;
+            if (lad.steps[i].action == cost::Action::LaneFx) { ++out; last = i; }
+            if (lad.steps[i].action == cost::Action::StealVoice && steal < 0) steal = i;
+        }
+        ok(out == 3 && steal > last, "the ladder takes all three before the lane loses a voice");
+        float two[cost::kLaneFx] = {0.5f, 0.0f, 0.7f};
+        cost::setSlots(parts[0], two);
+        ok(p.slotsHeld == 2 && p.slotsMask[2] == 5, "one that costs nothing is left alone");
+    }
     delete pj;
 }
 
