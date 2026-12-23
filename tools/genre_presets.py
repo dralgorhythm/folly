@@ -79,7 +79,7 @@ def load_fx():
                 lo, hi, d = float(a[1]), float(a[2]), float(a[3])
                 rows.append((name, _fx_value(kind == "EXP", lo, hi, d), 0, lo, hi, kind == "EXP"))
         assert len(rows) == 8, (view, len(rows))
-        out[view] = rows
+        out[view] = [("HPF" if r[0] == "LOW CUT" and view != "reverb" else r[0], *r[1:]) for r in rows]   # (the sets were written when the knob was HPF; a preset holds its number)
     return out
 
 def _fx_value(exp, lo, hi, real):

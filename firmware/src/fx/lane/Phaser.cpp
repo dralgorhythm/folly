@@ -46,14 +46,23 @@ void start(void* p, void*, float sr) {
     s.bass = corner(kBassHz, sr);
 }
 
+DBOY_COLD Real real(const int16_t* v, int k) {
+    switch (k) {
+        case RATE: return {expo(v[RATE], 0.05f, 6.0f), In::Hz};
+        case CENTRE: return {expo(v[CENTRE], 200.0f, 4000.0f), In::Hz};
+        case TONE: return {expo(v[TONE], 700.0f, 20000.0f), In::Hz};
+        default: return {};
+    }
+}
+
 DBOY_COLD void set(void* p, const int16_t* v, float) {
     State& s = *(State*)p;
-    s.inc = expo(v[RATE], 0.05f, 6.0f) / s.sr;
-    s.centreTo = lean::fastLog2(expo(v[CENTRE], 200.0f, 4000.0f));
+    s.inc = real(v, RATE).x / s.sr;
+    s.centreTo = lean::fastLog2(real(v, CENTRE).x);
     s.depthTo = (float)v[DEPTH] * 0.001f * kOctaves;
     s.fbTo = (float)v[FEEDBACK] * 0.001f * kMost;
     s.widthTo = (float)v[WIDTH] * 0.0005f;
-    s.toneTo = corner(expo(v[TONE], 700.0f, 20000.0f), s.sr);
+    s.toneTo = corner(real(v, TONE).x, s.sr);
     if (s.set) return;
     s.centre = s.centreTo; s.depth = s.depthTo; s.fb = s.fbTo; s.width = s.widthTo; s.tone = s.toneTo;
 }
@@ -128,7 +137,7 @@ constexpr EffectDesc kPhaser = {
     core::unit::LanePhaser, "PHASER", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), 0, 0.1f,
     {{RATE, 1000}, {DEPTH, 1000}, {CENTRE, 1000}, {FEEDBACK, 1000}},   // count-ok: how far a mover takes each
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
-    false, nullptr, nullptr, nullptr, sweep};
+    false, nullptr, nullptr, nullptr, sweep, real};
 static_assert(fitsCaps(kPhaser), "PHASER fits its unit");
 
 }  // namespace lane

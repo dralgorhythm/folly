@@ -73,11 +73,13 @@
     X(ThrowOff, "LANE # THROW OFF")                         \
     X(SendOn, "SEND @ ON")                                  \
     X(SendOff, "SEND @ OFF")                                \
+    X(LaneHasNone, "LANE #: NO @")                            \
     X(InsertOn, "LANE # AMP ON")                         \
     X(InsertOff, "LANE # AMP OFF")                       \
     /* TEMP, REC, PRINT */                                  \
     X(Temp, "TEMP")                                         \
     X(TempFull, "TEMP IS FULL")                             \
+    X(ChoicesStay, "TEMP: CHOICES STAY")                    \
     X(Morphing, "MORPH")                                    \
     X(NothingToMorph, "TURN KNOBS WITH TEMP")               \
     X(TweakKept, "TWEAK KEPT")                              \
@@ -260,8 +262,6 @@
     /* effects, filters, the CPU governor */                \
     X(FxReset, "@ RESET")                                   \
     X(NoEffectInPlace, "NO EFFECT HERE YET")                \
-    X(EffectsAllTaken, "ALL # EFFECTS TAKEN")               \
-    X(AmpsTaken, "BOTH AMPS IN USE")                        \
     X(EffectCopied, "@ COPIED")                             \
     X(EffectPasted, "@ ON LANE #")                          \
     X(NoEffectCopied, "NO EFFECT COPIED YET")               \
@@ -291,7 +291,7 @@
     X(NeedsScale, "NEEDS A SCALE")                          \
     X(SoundLacksIt, "THIS SOUND LACKS IT")                  \
     X(OnlyAWave, "WAVES ONLY")                              \
-    X(FadeNeedsStart, "FADE NEEDS EACH NOTE")               \
+    X(FadeNeedsNote, "FADE NEEDS EACH NOTE")                \
     X(MoverAimed, "@")                                      \
     X(MoverCant, "NO MOD ON @")                             \
     X(NothingToReplace, "NOTHING TO REPLACE")               \
@@ -314,6 +314,8 @@
 // comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
 // named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
+    X(EffectsAllTaken, "ALL # EFFECTS TAKEN: @") \
+    X(AmpsTaken, "BOTH AMPS IN USE: @") \
     X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \

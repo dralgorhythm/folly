@@ -198,12 +198,52 @@ void darkOnes() {
     p.turn(kEffect, 1);
     p.rest(400);
     p.press(Key::Ok);
-    ok(!s.choosing() && !s.darkFor() && p.toast() == "BOTH AMPS IN USE", "three bars on it: the crush's own knobs, and why: " + p.toast());
+    ok(!s.choosing() && !s.darkFor() && p.toast() == "BOTH AMPS IN USE: LANES 2 6", "three bars on it: the crush's own knobs, and why: " + p.toast());
     p.r.pj->sounds[1].slots.rec[0].effect = core::kNoUnit;
     p.press(Key::Ok);
     p.turn(kEffect, 1);
     p.rest(400);
     ok(p.in(0).effect == LaneAmp, "an amp given back can be had");
+}
+
+// An empty place, turned past other effects to one that can't be had: it is empty again
+void refusedLeavesNothing() {
+    Player p;
+    p.r.holds(1, 0, LaneAmp);
+    p.r.holds(kOther, 0, LaneAmp);
+    p.press(Key::ModK);
+    const fx::lane::Settings was = p.slots();
+    p.choose("CRUSH");
+    ok(p.in(0).effect == LaneCrush, "a crush on the way");
+    p.choose("AMP");
+    ok(p.r.ui->slotPages().darkFor() && !memcmp(&was, &p.slots(), sizeof was), "an amp that can't be had: the place is as it was found");
+    p.press(Key::Ok);
+    ok(!memcmp(&was, &p.slots(), sizeof was), "and stays so");
+}
+
+// UNDO names what it takes back, whichever knob of the visit was turned last
+void undoSaysEffect() {
+    Player p;
+    p.r.holds(kBass, 0, LaneDelay);
+    p.press(Key::ModK);
+    p.press(Key::Ok);
+    p.choose("CRUSH");
+    p.turn(kPreset, 1);
+    p.press(Key::Ok);
+    p.press(Key::SongK);
+    ok(p.toast().find("EFFECT") != std::string::npos && p.in(0).effect == LaneDelay, "UNDO: " + p.toast());
+}
+
+void readsInTheWorld() {   // a knob says the number the sound is made with, as MIX's say theirs
+    Player p;
+    bassSong(p);
+    p.r.holds(kBass, 0, LaneRoom);
+    int16_t* const v = p.in(0).v;
+    p.press(Key::ModK);
+    const fx::lane::EffectDesc& d = *fx::lane::find(LaneRoom);
+    v[3] = 1000; v[4] = 0; v[7] = 1000;   // count-ok: DECAY, DAMP, LOW CUT at their ends
+    ok(p.value(1) == "4.0 s" && p.value(2) == "900 Hz" && p.value(5) == "900 Hz", "ROOM in seconds and Hz: " + p.value(1) + ", " + p.value(2) + ", " + p.value(5));
+    ok(d.real(v, 3).x > 3.99f && d.real(v, 3).x < 4.01f && p.value(0).back() == '%', "the same number, and SIZE has none");
 }
 
 void tempKeepsSetup() {
@@ -216,6 +256,7 @@ void tempKeepsSetup() {
     p.turn(kWet, wet > 500 ? -9 : 9);
     ok(p.in(0).v[fx::lane::WET] != wet, "TEMP: WET turned");
     p.turn(kModel, 1);
+    ok(p.toast() == "TEMP: CHOICES STAY", "TEMP leaves a choice alone, and says so: " + p.toast());
     p.turn(kPlace, 1);
     p.r.ui->keyUp(Key::StepK);
     p.rest(400);
@@ -324,9 +365,8 @@ void severalLanes() {
     p.press(Key::ModK);
     const fx::lane::Record delay = p.in(0, 1);
     const int16_t bass = p.in(0).v[2], other = p.in(2, kOther).v[2];
-    p.r.ui->layerDown(1);
-    p.r.ui->layerDown(kOther);
-    p.r.ui->layerDown(kBass);
+    for (const int l : {kBass, kOther, 1}) p.r.ui->layerDown(l);
+    ok(p.r.ui->sel() == kBass && p.toast() == "LANE 2: NO CRUSH", "the first lane held stays on show: " + p.toast());
     p.rest(400);
     p.turn(0, 5);
     ok(p.in(0).v[2] != bass && p.in(2, kOther).v[2] != other, "several lanes held: a knob turns each that holds the effect, wherever it stands");
@@ -339,6 +379,11 @@ void severalLanes() {
     p.press(Key::Ok);
     p.turn(0, -5);
     ok(p.in(2, kOther).v[2] == together, "let go, a knob is one lane's again");
+    p.r.ui->layerDown(kBass);
+    p.r.ui->layerDown(kOther);
+    p.r.ui->layerUp(kBass);
+    ok(p.r.ui->sel() == kOther, "a finger that walks from one key to the next takes the page with it");
+    p.r.ui->layerUp(kOther);
 }
 
 void copiesToAnotherLane() {
@@ -432,6 +477,9 @@ int main() {
     undoTakesItBack();
     oneVisit();
     darkOnes();
+    refusedLeavesNothing();
+    undoSaysEffect();
+    readsInTheWorld();
     tempKeepsSetup();
     offInAGround();
     stepLocks();

@@ -319,6 +319,8 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Lemon Soda", "line": "Shake it first.", "plain": "Synth-pop that skips, in A major. Tombola on A. 148 BPM."}
 ],
 "errors": {
+  "EffectsAllTaken": "ALL # EFFECTS TAKEN: @",
+  "AmpsTaken": "BOTH AMPS IN USE: @",
   "ShowAgain": " AGAIN PLAYS THE DEMO",
   "AgainReplaces": " +  AGAIN REPLACES @",
   "NoEmptySlot": "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE",

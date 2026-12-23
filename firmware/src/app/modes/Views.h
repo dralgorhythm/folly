@@ -37,7 +37,6 @@ struct Face {
     int16_t page;   // a sound page (PG_* or a descriptor face below), or -1
 };
 constexpr int16_t kFaceColour = 64;       // the host's shared COLOUR page (engines::colour::kPage): face one of COLOUR on every lane
-constexpr int16_t kFaceColourDeep = 65;   // COLOUR's deeper knobs (colour::kDeepPage), the last face where the ceiling leaves room
 constexpr int16_t kFaceEmpty = 70;        // kFaceEmpty + group: EXCITE or BODY on an engine with no page there (a missing id): no knobs
 constexpr int16_t kFaceEngine = 80;       // kFaceEngine + group * 16 + i: the engine row's pages[i], in its group (so the page alone names its place)
 constexpr int kFacePagesMax = 16;         // pages a row may list for its faces to be numbered (engines/Engine.h: a handful each)

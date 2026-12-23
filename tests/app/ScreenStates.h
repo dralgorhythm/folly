@@ -692,11 +692,11 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Grit);
              r.struckLane(0, 60);
          }},
-        {"colour_deep", [](Rig& r) {
+        {"colour_worn", [](Rig& r) {
              namespace col = engines::colour;
              int16_t* c = r.sound(0).colour;
              c[col::FILTER] = 300; c[col::BITS] = 500; c[col::RATE] = 500; c[col::DRIFT] = 1000;
-             r.key(Key::Grit); r.key(Key::Grit); r.key(Key::Grit);
+             r.key(Key::Grit);
          }},
         {"drum_excite", [](Rig& r) { makeSound(r.sound(2), core::unit::Drum, engines::paramsOf); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Flt1); }},
         {"fm_body", [](Rig& r) { makeSound(r.sound(3), core::unit::Fm, engines::paramsOf); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Flt2); }},

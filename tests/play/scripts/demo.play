@@ -54,7 +54,9 @@ bars 88
 37.1.0 key Grit tap         # COLOUR
 37.2.0 turn 0 30            # FILTER
 37.4.0 turn 1 40            # RESO
-38.2.0 turn 7 50            # DELAY
+38.2.0 key Mixer tap        # MIX
+38.2.0 turn 6 50            # DELAY
+39.1.0 key Grit tap         # and back to COLOUR
 39.1.0 turn 0 -60
 39.2.0 shot wreck
 39.4.80 key Step up         # ... let go: everything punches home on the next 16th
