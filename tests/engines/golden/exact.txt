@@ -25,6 +25,7 @@ colour PAN.lo bdddf9aab18ab4f5
 colour RATE.hi 5fd8edcd32b46623
 colour RESO.hi ced2bffe85b8797f
 colour REVERB.hi ced2bffe85b8797f
+colour SLIDE.hi ced2bffe85b8797f
 colour busy ab3b5961cabcf5df
 colour busy DRIFT.hi ee59a50ef54ef5a7
 colour default ced2bffe85b8797f
