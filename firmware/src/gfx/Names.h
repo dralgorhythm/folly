@@ -29,25 +29,31 @@ int rowWidth(int from, int n, int gap, int came, NameAt nameAt) {
     for (int i = from; i < from + n; ++i) w += upperWidth(t, nameAt(i)) + gap + (i == came ? kRing + kRingGap : 0);
     return w;
 }
+struct Lit { int x = 0, w = 0; };   // where the name that is on stands
 template <class NameAt>
-void draw(Canvas& c, uint32_t accent, int cx, int y, int n, int on, int gap, NameAt nameAt, bool sheet = false, int from = 0, int came = -1) {
+Lit draw(Canvas& c, uint32_t accent, int cx, int y, int n, int on, int gap, NameAt nameAt, bool sheet = false, int from = 0, int came = -1) {
     app::Str<32> t;
     const int w = rowWidth(from, n, gap, came, nameAt);
     int x = cx - w / 2;
+    Lit lit;
     if (sheet) c.fill(x - kPadX, y - 3, w + 2 * kPadX, kLine + 2, kPaper, 190, 13);
     for (int i = from; i < from + n; ++i) {
         const int ring = i == came ? kRing + kRingGap : 0, tw = upperWidth(t, nameAt(i)) + ring;
         const uint32_t ink = i == on ? kPaper : kInk;
-        if (i == on) c.fill(x - 7, y - 1, tw + 14, kLine - 3, accent, 255, 4);
+        if (i == on) {
+            lit = {x - 7, tw + 14};
+            c.fill(lit.x, y - 1, lit.w, kLine - 3, accent, 255, 4);
+        }
         if (ring) c.stroke(x, y + 4, kRing, kRing, 2, ink, false, 255, kRing / 2);
         c.text(fonts::kDisplay600_16, x + ring, y, t.c_str(), ink, Align::Left, 5);
         x += tw + gap;
     }
+    return lit;
 }
 
 // The line a picker chooses on (app/Picker.h): all the names where there is room, else the one that is on with one neighbour each side
 template <class NameAt>
-void pick(Canvas& c, uint32_t accent, const app::Choices& p, NameAt nameAt) {
+Lit pick(Canvas& c, uint32_t accent, const app::Choices& p, NameAt nameAt) {
     constexpr int kGap = 26, kMost = 560;
     int from = 0, n = p.n;
     if (rowWidth(0, n, kGap, p.came, nameAt) > kMost) {
@@ -55,7 +61,7 @@ void pick(Canvas& c, uint32_t accent, const app::Choices& p, NameAt nameAt) {
         from = at ? at - 1 : 0;
         n = to - from + 1;
     }
-    draw(c, accent, kWidth / 2, kTopY + 3, n, p.on, kGap, nameAt, true, from, p.came);
+    return draw(c, accent, kWidth / 2, kTopY + 3, n, p.on, kGap, nameAt, true, from, p.came);
 }
 
 // What a key does now, at the right end of the line

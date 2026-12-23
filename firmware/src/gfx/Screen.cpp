@@ -30,10 +30,11 @@ static void openEdge(Canvas& cv) {
 
 // WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen). Over it, while choosing, the names and what three bars does.
 static bool emptySlot(const Ui& ui) { return !worlds::find(ui.worldSetup(ui.worldPage().slot()).type); }
-static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
+static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const WorldMode& w = ui.worldPage();
     if (!w.choosing()) return;
-    names::pick(cv, acc, w.choices(), [&](int i) { return w.choiceName(i); });
+    const names::Lit lit = names::pick(cv, acc, w.choices(), [&](int i) { return w.choiceName(i); });
+    if (f.wait.worlds >> w.slot() & 1) waitMark(cv, f.wait, lit.x - 3, names::kTopY - 1, lit.w + 6, names::kLine + 3, 6);   // the World before it plays on to the bar line
     if (emptySlot(ui)) return;
     Str<48> t;
     t.add(GLYPH_OK "  ");

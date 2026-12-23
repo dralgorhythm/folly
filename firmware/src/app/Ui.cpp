@@ -59,7 +59,6 @@ void Ui::settle() {
     ensurePage();
     fixPage();
     stepMode_.fix();
-    worldMode_.settle();
     if (ps.held.on && ps.held.idx >= lane().len) ps.held.off();
     if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].len)) ps.closeLock();
     if (ps.mode == Mode::ProjectM && projectMode_.sub() == 0) cardSlots_.ensureRead();   // the slot list draws from the card as last read
@@ -215,6 +214,10 @@ WaitingView Ui::waiting() const {
         if (!waits(cardWait_[s])) continue;
         if (cardWait_[s].lift) w.lifts |= (uint8_t)(1u << s);
         else w.card[s] = cardWait_[s].what;
+    }
+    for (int s = 0; s < cap::kWorldSlots; ++s) {   // (a slot that runs ahead of the next Ground is not waiting)
+        const uint32_t runs = tp_.worldRuns[s], here = Transport::runsWorld(tp_.pat, pattern().worlds[s].type);
+        if (runs != here && runs >> 16 == here >> 16) w.worlds |= (uint8_t)(1u << s);
     }
     if (waits(chordWait_)) w.chord = (int8_t)(chordWait_.what - 1);
     w.beat = tp_.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
@@ -2948,6 +2951,7 @@ void Ui::tick() {
     else songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
+    worldMode_.settle();
     tp_.recKeys = recOn() && tp_.playing;
     writeRecorded();
     fitGround();

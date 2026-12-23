@@ -33,9 +33,10 @@ struct WaitingView {
     uint16_t mutes = 0;                 // a bit a lane whose mute will flip
     uint16_t card[kTableSlots] = {};    // the card coming to each slot of the table, 0: none
     uint8_t lifts = 0;                  // a bit a slot whose card lifts
+    uint8_t worlds = 0;                 // a bit a world slot whose World was changed
     int8_t chord = -1;                  // the degree tapped, -1: none
     bool beat = false;                  // the first half of a beat: every waiting mark pulses with it
-    bool any(int8_t nextPat) const { return mutes || card[0] || card[1] || card[2] || lifts || chord >= 0 || nextPat >= 0; }
+    bool any(int8_t nextPat) const { return mutes || card[0] || card[1] || card[2] || lifts || worlds || chord >= 0 || nextPat >= 0; }
     static_assert(kTableSlots == 3, "any() asks every slot");   // count-ok: When, What, Where
 };
 
