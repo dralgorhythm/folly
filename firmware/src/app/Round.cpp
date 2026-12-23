@@ -62,8 +62,11 @@ Lay layOf(const Project& pj, const Ground& g) {
         const LaneHead& h = g.lanes[l];
         int n = 0;
         if (h.source == SRC_STEPS || h.source == SRC_EUCLID || (h.source == SRC_WORLD && h.combine == COMB_BOTH)) {
-            for (int p = 0; p < steps && h.len; ++p) {
-                const int i = p % h.len;
+            for (int at = 0; at < 2 * steps && h.len; ++at) {   // in half steps, for a lane at DOUBLE
+                const int p = at / 2;
+                OwnPlace o;
+                if (!ownPlace(ownRate(h), (uint32_t)p, 0, (uint32_t)steps, at & 1, o)) continue;
+                const int i = (int)(o.place % h.len);
                 if (!stepPlays(g, l, i, false)) continue;
                 ++n;
                 if (sure(g, stepAt(g, l, i))) r.bars[l] |= (uint16_t)(1u << (p / cap::kStepsPerBar));

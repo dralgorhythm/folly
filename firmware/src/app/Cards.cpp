@@ -328,14 +328,14 @@ void CardTable::layDrums(LaneHead& h, const Phrase& p) {
     h.phrase = p.id;
     h.len = p.len;
     h.rotate = 0;
-    h.rate = PR_NORMAL;
+    setPhraseRate(h, PR_NORMAL);
 }
 
 CardMove CardTable::drumMove(const Ground& g, int l, uint8_t fx, const Overlay* over) {
     const LaneHead& h = g.lanes[l];
     const auto home = [&](const void* at) { return over ? over->home(at, 1) : valueAt(at, 1); };
     CardMove m = phraseMove(g, l, l, fx, over, CardDo::NewDrums);
-    m.index = (uint8_t)(home(&h.source) | home(&h.rate) << 4);
+    m.index = (uint8_t)(home(&h.source) | home(&h.rates) << 4);
     return m;
 }
 
@@ -443,11 +443,11 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
             if (off) held = h.source == SRC_PHRASE;   // (not when its SOURCE was turned since)
             if (!held) break;
             const CardMove was = m;
-            m.index = (uint8_t)(h.source | h.rate << 4);
+            m.index = (uint8_t)(h.source | h.rates << 4);
             m.old = (int16_t)h.phrase;
             m.did = (int16_t)(h.len | h.rotate << 8);
             h.source = was.index & 15;
-            h.rate = (uint8_t)(was.index >> 4);
+            h.rates = (uint8_t)(was.index >> 4);
             h.phrase = (uint16_t)was.old;
             h.len = (uint8_t)was.did;
             h.rotate = (uint8_t)((uint16_t)was.did >> 8);
@@ -642,7 +642,7 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
                 const uint8_t source = m.index & 15;
                 if (h.source != SRC_PHRASE || (source == SRC_PHRASE && findPhrase(pj, (uint16_t)m.old) < 0)) break;   // (its SOURCE was turned since: that is the hand's)
                 h.source = source;
-                h.rate = (uint8_t)(m.index >> 4);
+                h.rates = (uint8_t)(m.index >> 4);
                 h.phrase = (uint16_t)m.old;
                 h.len = (uint8_t)(m.did & 0xff);
                 h.rotate = (uint8_t)((uint16_t)m.did >> 8);

@@ -243,8 +243,33 @@ struct LaneHead {
     // phrases (design section 15, F01; appended, all 0 in a new lane). LENGTH is `len`: the phrase plays its first `len` steps, looping
     uint16_t phrase;   // SRC_PHRASE: the phrase's id (Phrase::id), found in Project::phrases; 0 none (the lane is silent)
     uint8_t rotate;    // the step it starts on, 0..cap::kPhraseSteps-1 (wraps at the phrase's length)
-    uint8_t rate;      // PhraseRate
+    uint8_t rates;     // two PhraseRates, read through phraseRate and ownRate below: the phrase's, and SPEED, that of the lane's own steps (above
+                       // kOwnRateAt: 0, as written, in every file from before it)
 };
+constexpr int kOwnRateAt = 2;   // count-ok: the bits a phrase's rate has
+constexpr uint8_t kRatesMask = (1u << kOwnRateAt) - 1u;
+static_assert(kPhraseRates <= kRatesMask + 1, "a rate fits its bits");
+inline uint8_t phraseRate(const LaneHead& h) { return h.rates & kRatesMask; }
+inline uint8_t stepRate(const LaneHead& h) { return (uint8_t)(h.rates >> kOwnRateAt); }   // SPEED as it is set, whatever the lane plays now
+inline uint8_t ownRate(const LaneHead& h) { return h.source <= SRC_EUCLID ? stepRate(h) : (uint8_t)PR_NORMAL; }   // SPEED as it is heard: a lane that plays its own steps
+inline void setPhraseRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~kRatesMask) | r); }
+inline void setStepRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & kRatesMask) | r << kOwnRateAt); }
+
+// SPEED: where a lane that plays its own steps at `rate` is on step line `place` of pass `pass` of a Ground `len` steps long. HALF plays what it would
+// play in one pass over two, and DOUBLE plays two passes in one, so the lane stays in step with the Ground whatever its LENGTH. `k`: 0 on the line, 1
+// half a step on (DOUBLE alone has a step there). False: no step starts here.
+struct OwnPlace { uint32_t place, pass; };   // the line and the pass a lane as written would be on
+inline bool ownPlace(uint8_t rate, uint32_t place, uint32_t pass, uint32_t len, int k, OwnPlace& o) {
+    if (rate == PR_HALF) {
+        const uint32_t run = (pass & 1u) * len + place;
+        o = {run / 2, pass / 2};
+        return !(run & 1u) && !k;
+    }
+    if (rate != PR_DOUBLE) { o = {place, pass}; return !k; }
+    const uint32_t run = 2 * place + (uint32_t)k;
+    o = run < len ? OwnPlace{run, 2 * pass} : OwnPlace{run - len, 2 * pass + 1};
+    return true;
+}
 
 // ---- a world slot's setup: what a Ground stores, not the running state (worlds/WorldHost.h Slot)
 // QUANTIZE's grid (worlds::quantize, worlds::lead take it in ticks). Append-only: files store the enum, never ticks.
