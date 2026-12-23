@@ -15,7 +15,16 @@ A preset's number is its **id**. It never changes meaning, projects store it, an
 | 500-596 | `content/presets2` | `tools/cut_more.py` | the second round, translated to PRISM |
 | 800-879 | `content/prism` | `tools/prism_presets.py` | PRISM's own |
 | 900-999 | in the firmware | `app/Params.cpp` | the engines' built-in rows. Never a card file's |
-| 1000- | the card only | SAVE on the panel, `tools/prs.py new` | the player's |
+| 1000-32000 | the card only | SAVE on the panel, `tools/prs.py new` | the player's |
+| 32001-32767 | none yet | | the factory's second range: every new preset, once the rows above are full |
+| 32768-65534 | none | | kept for a third range. Today's firmware reads one as no preset |
+
+**A number never changes meaning, and is never used twice**: a song stores it. `presetOwner` (`app/PresetFile.h`) and `owner` (`tools/prs.py`) say whose a number is, and
+nothing else compares (`tools/preset_owner_lint.py`). To get numbers for a pack, ask in its issue or pull request: whoever keeps the merge order gives out the next free ones from
+32001, as many as the pack has presets, and they get a row in this table and, for `presets.json`, in `ID_BLOCKS` (`tools/engine_presets.py`). SOUNDS shows the factory's two ranges together.
+
+**An older firmware and a number from 32001.** It passes over the file. A song with that sound plays the same, because a song holds its sounds whole, but shows no name for it. If
+the older firmware then saves the song, the number is lost and so is the name, for good in that file.
 
 **The translated ones.** They were CATHODE presets. The originals are `tests/ref/content`. `tools/cathode_migrate.py` translated them once, and
 `content/prism-migrated` (with a report and a grade each) has been their source since: change a preset there, then `tools/cathode_swap.py` puts those that pass on the card.
@@ -47,7 +56,7 @@ Copy a `.PRS` into `/MY FOLLY/PRESETS` on the card and restart. The panel's SAVE
   song's: it stays on the lane and is not saved with a preset. In `presets.json` a preset lists them under `movers`, as a card kit does; `card_kits.py check` fails one nobody hears. A preset that has movers is 320 bytes, one that has none 256 as before.
 - **Bad files are skipped, not trusted**: size, magic, version, checksum, id, engine, role, voices, name, file name. A message at start-up counts them. Two files with one id: the
   smaller file name wins. A bus error while reading writes no index, so the next start reads everything again.
-- **Saving** (SHIFT + OK on a sound page or SOUNDS): NEW takes the next id from 1000; REPLACE rewrites one of the player's own (from 1000) where it lies, through a journal, and asks twice. Not saved:
+- **Saving** (SHIFT + OK on a sound page or SOUNDS): NEW takes the next of the player's numbers; REPLACE rewrites one of the player's own where it lies, through a journal, and asks twice. Not saved:
   step locks, chords, the lane's level.
 
 ## Wavetables

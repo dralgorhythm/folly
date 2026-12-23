@@ -32,12 +32,34 @@ constexpr int kPresetMaxBytes = kPresetMoving;
 constexpr bool presetSizeOk(uint32_t n) { return n == (uint32_t)kPresetSize || n == (uint32_t)kPresetMoving; }
 constexpr int kPresetIndexHeader = 16;
 constexpr int kPresetIndexEntry = 64;
-constexpr int kPresetIndexVersion = 4;
+constexpr int kPresetIndexVersion = 5;      // 5: the factory's second range, which an older build leaves out of an index it writes
 constexpr int kPresetCap = 1024;           // presets on the card the firmware lists (64 KB of the index)
-constexpr int kPresetIdMin = 10;           // 0..2 are the factory's, built in (3..9 stay unused)
-constexpr int kPresetBuiltinFirst = 900;   // 900..999: the engines' own presets, built in (app/Params.cpp kEnginePresets); never a card file's
-constexpr int kPresetFirstUser = 1000;     // a preset saved on the Drumboy gets the next id from here
-constexpr int kPresetIdMax = 32000;        // a project stores the id in an int16
+
+// ---- whose a preset is, by its number (docs/PRESETS_AND_WAVETABLES.md has the ranges). presetOwner is the one place that knows: everything else asks
+// it (tools/preset_owner_lint.py). A number never changes meaning.
+constexpr int kPresetIdMin = 10;           // 0..2 were the first built-in ones (3..9 stay unused)
+constexpr int kPresetBuiltinFirst = 900;   // the engines' own presets, built in (app/Params.cpp kEnginePresets); never a card file's
+constexpr int kPresetBuiltins = 100;       // ... and the numbers kept for them
+constexpr int kPresetFirstUser = kPresetBuiltinFirst + kPresetBuiltins;   // a preset saved on the Drumboy gets the next id from here
+constexpr int kPresetUserMax = 32000;
+constexpr int kPresetFactoryMore = 32001;  // the factory's second range: every build before it refuses these files, and shows no name for one in a song
+constexpr int kPresetFactoryMoreMax = 32767;   // (past it a project's int16 reads as below 0, which is none. 32768..65534 is kept for a third range)
+enum class PresetOwner : uint8_t { None, Factory, BuiltIn, Player };
+constexpr PresetOwner presetOwner(int id) {
+    if (id < kPresetIdMin) return PresetOwner::None;
+    if (id < kPresetBuiltinFirst) return PresetOwner::Factory;
+    if (id < kPresetFirstUser) return PresetOwner::BuiltIn;
+    if (id <= kPresetUserMax) return PresetOwner::Player;
+    return id >= kPresetFactoryMore && id <= kPresetFactoryMoreMax ? PresetOwner::Factory : PresetOwner::None;
+}
+// The list's order: by whose, then by number, so the factory's two ranges stand together and the player's newest is last.
+constexpr int32_t presetOrder(int id) { return (int32_t)presetOwner(id) * 65536 + id; }
+// A factory number's place in a table of them all; 0 for any other (and for none of them).
+constexpr int presetFactorySlot(int id) {
+    return presetOwner(id) != PresetOwner::Factory ? 0 : id < kPresetFactoryMore ? id : id - kPresetFactoryMore + kPresetBuiltinFirst;
+}
+constexpr int kPresetFactorySlots = presetFactorySlot(kPresetFactoryMoreMax) + 1;
+
 constexpr int kPresetNameMax = 20;
 constexpr int kPresetFileMax = 31;         // the file name, with its .PRS
 constexpr int kPresetSampleMax = 63;       // the lasting name of the card sample a preset plays ("ATTIC RIDE/Cymbal Bell.wav")
@@ -151,7 +173,7 @@ inline const core::ParamDef* presetDefs(UnitId engine, int& n) {
     if (!d || n > cap::kSoundParams) { n = 0; return nullptr; }
     return d;
 }
-inline bool presetIdOk(int id) { return id >= kPresetIdMin && id <= kPresetIdMax && (id < kPresetBuiltinFirst || id >= kPresetFirstUser); }
+inline bool presetIdOk(int id) { return presetOwner(id) == PresetOwner::Factory || presetOwner(id) == PresetOwner::Player; }   // (a card file's)
 inline bool presetRoleOk(int role) { return role == (int)Role::None || isSoundRole((uint8_t)role); }
 
 // The fields every file and index entry shares, checked.
@@ -252,7 +274,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     r.voices = d[11];
     r.sampleAt = -1;
     const int nv = d[12], nc = d[13];
-    const bool oldSynth = r.engine == core::unit::Cathode && r.id >= kPresetFirstUser && nv == old_synth::kValues;
+    const bool oldSynth = r.engine == core::unit::Cathode && presetOwner(r.id) == PresetOwner::Player && nv == old_synth::kValues;
     if (oldSynth) r.engine = core::unit::Prism;
     memcpy(r.name, d + kPresetOffName, kPresetNameMax + 2);
     memcpy(r.place, d + kPresetOffPlace, kPresetPlace);
@@ -352,7 +374,7 @@ inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
     return kPresetMoving;
 }
 
-// ---- the index: a header ("DBPX", version 4, count, the folder's fingerprint), the entries (id, role, voices, banks, name[22], file[32], engine,
+// ---- the index: a header ("DBPX", version 5, count, the folder's fingerprint), the entries (id, role, voices, banks, name[22], file[32], engine,
 // place[2]), then the CRC-32 of all of it. Written and read one piece at a time, so the 64 KB it can reach never sits in memory. An index
 // of another version is not read: the files are, and it is written again. The version moves when files that were left out are listed (3: old-synth ones)
 // or an entry says more (4: places).

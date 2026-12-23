@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "app/Params.h"
+#include "app/PresetFile.h"
 #include "app/Roles.h"
 #include "engines/Registry.h"
 
@@ -24,7 +25,7 @@ int KitAlts::parse(const char* text, size_t n, int* skipped) {
             const char c = text[i];
             if (c >= '0' && c <= '9') {
                 long x = 0;
-                while (i < end && text[i] >= '0' && text[i] <= '9' && x < 100000) x = x * 10 + (text[i++] - '0');  // count-ok: clamp, not a count (ids top out at 999)
+                while (i < end && text[i] >= '0' && text[i] <= '9' && x < 100000) x = x * 10 + (text[i++] - '0');  // count-ok: clamp, not a count (a longer number is no preset's)
                 if (nv < 2 + cap::kKitAlts) v[nv++] = x;
                 else bad = true;
             } else if (c == ' ' || c == '\t' || c == '\r') ++i;
@@ -39,7 +40,7 @@ int KitAlts::parse(const char* text, size_t n, int* skipped) {
         r.role = (uint8_t)v[1];
         int k = 0;
         for (int i = 2; i < nv; ++i)
-            if (v[i] > 0 && v[i] < 65536) r.ids[k++] = (uint16_t)v[i];
+            if (presetOwner((int)v[i]) != PresetOwner::None) r.ids[k++] = (uint16_t)v[i];
         if (k == 0) { ++skip; continue; }
         ++n_;
     }
