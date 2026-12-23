@@ -144,13 +144,13 @@ void LaneChain::init(LaneFxPool* pool) {
     }
 }
 
-DBOY_COLD void LaneChain::set(const Settings& want, float bpm) {
+DBOY_COLD void LaneChain::set(const Settings& want, const Song& song) {
     for (int k = 0; k < cap::kLaneFx; ++k) {
-        if (bpm != bpm_ || memcmp(&want.rec[k], &want_.rec[k], sizeof(Record)) != 0) slot_[k].stale = true;
+        if (!(song == song_) || memcmp(&want.rec[k], &want_.rec[k], sizeof(Record)) != 0) slot_[k].stale = true;
         if (want.rec[k].effect != want_.rec[k].effect) d_[k] = find(want.rec[k].effect);
     }
     want_ = want;
-    bpm_ = bpm;
+    song_ = song;
 }
 
 void LaneChain::move(int record, int k, float offset) {
@@ -174,7 +174,7 @@ DBOY_COLD void LaneChain::handOver(int k) {
     for (int i = 0; i < d.nParams; ++i) held(i, want_.rec[k].v[i]);
     for (int p = 0; p < cap::kFxPoints; ++p)
         if (d.points[p].value != kNoValue) held(d.points[p].value, (float)v[d.points[p].value] + s.offset[1 + p] * (float)d.points[p].by);
-    d.set(s.u->state, v, bpm_);
+    d.set(s.u->state, v, song_);
     if (d.lite) d.lite(s.u->state, (lite_ >> k) & 1u);
 }
 

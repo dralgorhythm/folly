@@ -52,6 +52,7 @@ struct Lane {
     bool was = false;
     LaneChain chain;
     Settings s = {};
+    Song song;
     Lane() {
         for (int i = 0; i < cap::kLaneFx; ++i) { amps[i].prepare(kSr); holder[i] = LaneFxPool::kFreeAmp; }
         pool->setAmps(amps.get(), holder, cap::kLaneFx);
@@ -62,7 +63,7 @@ struct Lane {
         if (d) defaults(*d, s.rec[rec].v);
         s.rec[rec].v[WET] = (int16_t)wet;
     }
-    void lay() { chain.set(s, 120.0f); }
+    void lay() { chain.set(s, song); }
     void block(float* l, float* r, bool sounding) {
         pool->step();
         if (!chain.idle()) chain.process(l, r, kBlock, sounding, was);
@@ -419,7 +420,7 @@ int main(int argc, char** argv) {
             alignas(8) unsigned char state[cap::kFxStateBytes] = {};
             const int16_t v[cap::kFxValues] = {1000, 0, 0, 0, 460, (int16_t)feedback, 0, 1000};   // (RATE lowest, DEPTH 0)
             d.start(state, nullptr, kSr);
-            d.set(state, v, 120.0f);
+            d.set(state, v, {});
             double in = 0, out = 0;
             for (int i = 0; i < 44100; i += kBlock) {
                 float x[kBlock], l[kBlock], r[kBlock];
@@ -658,7 +659,7 @@ int main(int argc, char** argv) {
         std::vector<LaneChain> lanes(cap::kLanes);
         Settings s = {};
         for (Record& r : s.rec) { r.effect = core::unit::LaneChorus; defaults(*find(r.effect), r.v); }
-        for (LaneChain& c : lanes) { c.init(pool.get()); c.set(s, 120.0f); }
+        for (LaneChain& c : lanes) { c.init(pool.get()); c.set(s, {}); }
         bool sane = true;
         for (int b = 0; b < 400; ++b) {
             pool->step();

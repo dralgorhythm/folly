@@ -20,7 +20,8 @@ class LaneRack {
     void init(float sampleRate, uint32_t* lines, int n);   // LaneFxPool::init's memory; boot only
     void setAmps(FxAmp* amps, int8_t* holder, int n) { pool_.setAmps(amps, holder, n); }   // LaneFxPool's; before init
     void set(int lane, const Settings& s);   // control rate; the same settings again cost a compare
-    void setBpm(float bpm);                  // DELAY's note lengths
+    void setSong(const Song& song);          // DELAY's note lengths, and what an effect tunes itself to
+    const Song& song() const { return song_; }
     void move(int lane, int record, int k, float offset) { chain_[lane].move(record, k, offset); look(lane); }   // LaneChain::move
     void shed(int lane, uint8_t records, uint8_t lite) { chain_[lane].shed(records, lite); look(lane); }   // the governor's: LaneChain::shed
     const Settings& settings(int lane) const { return set_[lane]; }
@@ -48,7 +49,7 @@ class LaneRack {
     LaneFxPool pool_;
     LaneChain chain_[cap::kLanes];
     Settings set_[cap::kLanes] = {};
-    float bpm_ = 120.0f;
+    Song song_;
     uint32_t busy_ = 0, before_ = 0;
 };
 

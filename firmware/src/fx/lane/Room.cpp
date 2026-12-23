@@ -87,7 +87,7 @@ DBOY_COLD Real real(const int16_t* v, int k) {
     }
 }
 
-DBOY_COLD void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     State& s = *(State*)p;
     s.sizeTo = v[SIZE];
     s.rt = real(v, DECAY).x;

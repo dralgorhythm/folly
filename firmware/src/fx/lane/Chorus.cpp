@@ -52,7 +52,7 @@ DBOY_COLD Real real(const int16_t* v, int k) {
     }
 }
 
-DBOY_COLD void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     State& s = *(State*)p;
     const bool flange = v[MODEL] == FLANGER;
     const float ms = 0.001f * s.sr;

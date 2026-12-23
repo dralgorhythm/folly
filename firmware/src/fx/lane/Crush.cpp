@@ -43,7 +43,7 @@ DBOY_COLD Real real(const int16_t* v, int k) {
     }
 }
 
-DBOY_COLD void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     State& s = *(State*)p;
     const float b = 0.001f * (float)v[BITS];   // (the first bits to go are not heard: quick at first, so the knob works from its start)
     s.halfTo = lean::fastExp2(kMostBits - 1.0f - (kMostBits - kLeastBits) * b * (1.6f - 0.6f * b));
