@@ -2,17 +2,13 @@
 
 #include <nemesis/dsp/Real.h>
 #include <nemesis/dsp/EnvelopeFollower.h>
-#include <nemesis/dsp/FxEffect.h>
 #include <nemesis/dsp/OnePole.h>
-#include <nemesis/dsp/Oversampler.h>
 #include <nemesis/dsp/Svf.h>
 #include <nemesis/dsp/Waveshaper.h>
 
 #include <array>
-#include <atomic>
 #include <complex>
 #include <cstdint>
-#include <vector>
 
 namespace nemesis::dsp
 {
@@ -305,7 +301,12 @@ namespace nemesis::dsp
     // one is designed), and a live `model`/`gain`/`level`/`mix` edit only recomputes
     // coefficients. Latency is the ACTIVE model's oversampler group delay — see
     // `latencySamples`.
-    class GampEffect final : public FxEffect
+    //
+    // FIREFORK: WHAT IS LEFT OF IT HERE. One channel, at the sample rate, wet only, and a run of
+    // samples through one stage at a time instead of one sample through them all (#1384). So what the notes above say of the oversampled
+    // region, the second channel, the dry leg, the Acoustic voicing and the two shelves of the tone stack that the network stands in for
+    // is upstream's: none of it is here.
+    class GampEffect
     {
     public:
         // `gamp.model`'s roster, in `ParamRegistry.cpp`'s `kAmpModels` STORAGE ORDER, which is
@@ -315,10 +316,9 @@ namespace nemesis::dsp
             Crunch,
             Lead,
             HiGain,
-            Bass,
-            Acoustic
+            Bass
         };
-        static constexpr int kNumModels = 6;
+        static constexpr int kNumModels = 5;
 
         // §0.3's cascade, as data — one row per `Model`, in the same storage order. Every
         // number is an OWNER-TUNABLE DEFAULT in the M1-17f sense (pick, document, don't ask):
@@ -435,45 +435,11 @@ namespace nemesis::dsp
         [[nodiscard]] static const Cab& cabFor (Cabinet c) noexcept;
         [[nodiscard]] static const Mic& micFor (Microphone m) noexcept;
 
-        void prepare (Real sampleRate, int maxBlockSamples) override;
-        // …and the same thing with §0.2's factor FORCED, which is what the alias-floor
-        // keystone needs: `factorOverride = 1` renders the model's own cascade at base rate,
-        // the naive reference the oversampled path is measured against (the M1-02b/M1-09fh
-        // "factor 1 is the naive baseline" convention). 0 = each model's own factor, which is
-        // what the `FxEffect` override above passes.
-        void prepare (Real sampleRate, int maxBlockSamples, int factorOverride);
-        void reset() noexcept override;
-        void process (float* left, float* right, int numSamples) noexcept override;
+        void prepare (Real sampleRate);
+        void reset() noexcept;
+        // In place, any length.
+        void process (float* x, int numSamples) noexcept;
 
-        // The ACTIVE model's oversampler group delay (0 for Acoustic, which has no
-        // oversampler at all). The chain reads this at graph-PUBLISH time for parallel-path
-        // alignment (`FxChain.cpp`'s `g.latency`), so it must report what is actually running
-        // rather than a constant.
-        // ponytail: a `gamp.model` edit AFTER publish therefore leaves a stale alignment,
-        // bounded by the OS group delay (16 samples at every factor > 1) — the same ceiling
-        // `FltrEffect` names, and republishing on a param edit would mean rebuilding the graph
-        // for a knob turn.
-        [[nodiscard]] int latencySamples() const noexcept override;
-
-        // Control-rate setters, in REAL UNITS (the T-CORE-06 rule: the plain 0–127 value and
-        // its §22.8 curve stay on the core side of the façade — except for the ENUM row, whose
-        // plain ordinal IS the value).
-        void setModel (int index) noexcept;
-        void setGainDb (float db) noexcept;
-        // [leaf 2] The tone stack. 50 % is bit-exactly transparent on all four.
-        void setBassPercent (float percent) noexcept;
-        void setMidPercent (float percent) noexcept;
-        void setTreblePercent (float percent) noexcept;
-        void setPresencePercent (float percent) noexcept;
-        // [leaf 3] §0.6's speaker sim. `Direct` bypasses the whole stage, mic included.
-        // (§0.5's power amp and its sag have no registry row at all — they are per-model
-        // constants, `kVoicing`'s last four columns. See the DEFERRED ledger.)
-        void setCab (int index) noexcept;
-        void setMic (int index) noexcept;
-        void setLevelDb (float db) noexcept;
-        void setMixPercent (float percent) noexcept;
-        // FIREFORK F1: process only the left channel and copy it to the right (the caller feeds the mono sum): half the cost
-        void setMono (bool on) noexcept { mono_ = on; }
         // FIREFORK B16: the eight voicing rows at once, one refresh (each single setter refreshes)
         void setVoicing (int model, float gainDb, float bassPct, float midPct, float treblePct, float presencePct, int cab, float levelDb) noexcept
         {
@@ -487,11 +453,6 @@ namespace nemesis::dsp
             levelDb_ = static_cast<Real> (levelDb);
             refresh();
         }
-        // [D-M-0304] THE A/B SEAM — render/test only, no host param. `false` forces that colour's
-        // per-model amount to 0, i.e. the power amp as it was before D-M-0304, bit for bit.
-        // Both default ON: the shipped models carry their `kVoicing` amounts.
-        void setOutputStage (bool transformer, bool crossover) noexcept;
-
         // --- the CONVERSION LAWS, as pure statics ---------------------------------
         //
         // Exposed so a test pins `effective == law(row)` to the bit rather than against a
@@ -531,7 +492,6 @@ namespace nemesis::dsp
         // them against the real curve's ends instead and the copy cannot drift silently.
         static constexpr Real kGainDbMax = 36.0;
         static constexpr Real kLevelDbMax = 12.0;
-        static constexpr Real kMixPercentMax = 100.0;
         // [leaf 2] `gamp.bass`/`mid`/`treble`/`presence` are all `kPercent` 0–100, and noon —
         // the transparent position — is the middle of that, not a separate constant to drift.
         static constexpr Real kTonePercentMax = 100.0;
@@ -540,14 +500,6 @@ namespace nemesis::dsp
         // §6.2's two corrective sections. None of the five has a registry row — see THE TWO
         // VOICINGS THAT ARE NOT A CASCADE, and the DEFERRED ledger.
         static constexpr Real kBassXoverHz = 250.0;
-        static constexpr Real kPiezoHz = 3200.0; // the middle of §6.2's "harsh 2–5 kHz spike"
-        static constexpr Real kPiezoDb = -6.0;
-        static constexpr Real kPiezoQ = 1.0;
-        static constexpr Real kPiezoShelfHz = 200.0; // §6.2's "gentle low shelf" to restore lows
-        static constexpr Real kPiezoShelfDb = 3.0;
-        static constexpr Real kBodyHz = 120.0; // §6.2's "main air/top resonances ~90–250 Hz"
-        static constexpr Real kBodyDb = 4.0;
-        static constexpr Real kBodyQ = 1.2;
         // [D-M-0304] §0.5's two power-amp colours. The flux corner: above it the core flux is the
         // integral of the voltage (|φ| ∝ 1/f), so a bass low E drives the core ~3.5× harder than
         // a 165 Hz note at the same level. The reference the flux is normalised at — a bass's low
@@ -562,74 +514,26 @@ namespace nemesis::dsp
         // Below this the `level` row IS silence (its curve's own −∞ at plain 0, floored).
         static constexpr Real kSilenceDb = -120.0;
 
-        // --- read-backs, in FORCE (tests, and a surface that wants the truth) --------
-        [[nodiscard]] Model model() const noexcept { return model_; }
-        [[nodiscard]] Real appliedPreGain() const noexcept { return static_cast<Real> (preGain_); }
-        [[nodiscard]] Real appliedMix() const noexcept { return static_cast<Real> (wetGain_); }
-        // [leaf 2] The four tone gains IN FORCE — the mid's includes the model's baseline tilt,
-        // which is the whole point of reading it here rather than recomputing the law.
-        [[nodiscard]] Real appliedBassGain() const noexcept { return static_cast<Real> (bassGain_); }
-        [[nodiscard]] Real appliedMidGain() const noexcept { return static_cast<Real> (midGain_); }
-        [[nodiscard]] Real appliedTrebleGain() const noexcept { return static_cast<Real> (trebleGain_); }
-        [[nodiscard]] Real appliedPresenceGain() const noexcept { return static_cast<Real> (presenceGain_); }
-        // [leaf 3] The two enum rows, and the LP corner actually in force — which is the one
-        // place the cab and the mic MULTIPLY, so it is worth being able to read rather than
-        // recompute. Read off the filter, not off a mirror of the product.
-        [[nodiscard]] Cabinet cab() const noexcept { return cab_; }
-        [[nodiscard]] Microphone mic() const noexcept { return mic_; }
-        [[nodiscard]] bool cabBypassed() const noexcept { return cab_ == Cabinet::Direct; }
-        // [D-M-0562] True while a cab/mic corner glide is still counting down. `reset()` lands it,
-        // so a test that proves a glide LANDED must read this before any reset.
-        [[nodiscard]] bool cornerGlideActive() const noexcept { return cornerLeft_ > 0; }
-        // [leaf 4] The B+ rail in force, and the detector behind it — read off the RUNNING
-        // follower rather than mirrored, so a model whose sag times never reached the primitive
-        // reads back wrong here (the T-MASK-03 rule).
-        [[nodiscard]] Real appliedRail() const noexcept { return static_cast<Real> (rail_); }
-        [[nodiscard]] float sagEnvelope() const noexcept { return sag_.value(); }
-        [[nodiscard]] float appliedSagAttackMs() const noexcept { return sag_.attackMs(); }
-        [[nodiscard]] float appliedSagReleaseMs() const noexcept { return sag_.releaseMs(); }
-        // [D-M-0304] The two amounts IN FORCE — the members the hot path reads, so a seam or a
-        // model whose amount never reached them reads back wrong.
-        [[nodiscard]] Real appliedTransformerDrive() const noexcept { return static_cast<Real> (xfmrDrive_); }
-        [[nodiscard]] Real appliedCrossoverDepth() const noexcept { return static_cast<Real> (xoverDepth_); }
-        // The oversampling factor ACTUALLY RUNNING on the active model — read off the
-        // oversampler rather than off the table, so a model whose factor never reached its
-        // `prepare` reads back wrong here (the T-MASK-03 "read the instrument, not the layer's
-        // own copy" rule; a factor mirrored in a member would agree with itself).
-        [[nodiscard]] int appliedOversample() const noexcept
-        {
-            return ch_[0].os[static_cast<int> (model_)].factor();
-        }
-
     private:
-        // §0.3's cascade for ONE model, on ONE channel. Sized for the deepest voicing; a
-        // shallower model simply runs fewer of them (`stages`).
+        // §0.3's cascade. Sized for the deepest voicing; a shallower model simply runs fewer of them (`stages`).
         static constexpr int kMaxStages = 4;
+        static constexpr int kMaxRun = 64; // samples through one stage before the next takes them
 
         struct Channel
         {
-            // One per MODEL, because `Oversampler::prepare` designs coefficients and
-            // allocates: a live `model` edit must not be the moment one is built (§2.3, and
-            // the same trade `FltrEffect` takes for its nine cores).
-            Oversampler os[kNumModels];
             AdaaSoftClip clip[kMaxStages];
             OnePole couple[kMaxStages]; // the HP before each stage
             OnePole plate[kMaxStages]; // the LP after each stage
-            OnePole dcBlock; // §0.7, at BASE rate, after the whole core
-            // [leaf 4] §0.5's class-AB pair, at OS rate and last inside the nonlinear core.
-            AdaaSoftClip power;
-            // [leaf 2] §0.4's three sections, at OS rate between stage 1 and stage 2.
-            TptSvf bassSvf;
-            TptSvf midSvf;
-            TptSvf trebleSvf;
+            OnePole dcBlock; // §0.7, after the whole core
+            AdaaSoftClip power; // [leaf 4] §0.5's class-AB pair
+            TptSvf midSvf; // [leaf 2] the noon bell
             // [D-M-0305] the network ratio's sections (see `ToneNetwork`): the noon zeros, two poles, one pole.
             TptSvf netZero;
             TptSvf netPole;
             Real netLp = 0.0;
-            // …and §0.5's presence, at BASE rate after the power-amp position.
-            TptSvf presenceSvf;
-            // [leaf 3] §0.6's cascade, at BASE rate: the cab's three peaks/dips and its 24 dB/oct
-            // top limit (two cascaded 2-pole sections), plus the mic's own bell and shelf.
+            TptSvf presenceSvf; // §0.5, after the power amp
+            // [leaf 3] §0.6's cascade: the cab's three peaks/dips and its 24 dB/oct top limit (two cascaded 2-pole
+            // sections), plus the mic's own bell and shelf.
             TptSvf cabLf;
             TptSvf cabPres;
             TptSvf cabNotch;
@@ -637,20 +541,24 @@ namespace nemesis::dsp
             TptSvf cabLp2;
             TptSvf micBell;
             TptSvf micShelf;
-            // [leaf 5] §5.1's band split (ONE frame: `lp` is the low band and `x − lp` its exact
-            // complement) and §6.2's piezo/body sections.
-            TptSvf xoverLo1;
+            // [leaf 5] §5.1's band split: the first section of both halves, then each half's second.
+            TptSvf xover1;
             TptSvf xoverLo2;
-            TptSvf xoverHi1;
             TptSvf xoverHi2;
-            TptSvf piezoBell;
-            TptSvf piezoShelf;
-            TptSvf bodyBell;
-            // [D-M-0304] the transformer's core flux — a unity-peak band-pass at OS rate.
-            TptSvf xfmrFlux;
-            // [D-M-0304] the crossover's ADAA memory: v[n−1] and its antiderivative.
-            Real xoverX1 = 0.0;
-            Real xoverG1 = 0.0;
+            TptSvf xfmrFlux; // [D-M-0304] the transformer's core flux, a unity-peak band-pass
+            // [D-M-0304] the crossover's ADAA memory: where the last sample stood in the band, and 1 − u² there (0 outside it).
+            Real xoverU1 = 0.0;
+            Real xoverT1 = 1.0;
+        };
+        [[nodiscard]] std::array<TptSvf*, 15> filters() noexcept
+        {
+            return { &ch_.midSvf, &ch_.netZero, &ch_.netPole, &ch_.presenceSvf, &ch_.cabLf, &ch_.cabPres, &ch_.cabNotch, &ch_.cabLp1, &ch_.cabLp2,
+                &ch_.micBell, &ch_.micShelf, &ch_.xover1, &ch_.xoverLo2, &ch_.xoverHi2, &ch_.xfmrFlux };
+        }
+        // A level over a run of samples: sample i has from + by * (i + 1).
+        struct Slope
+        {
+            float from, by;
         };
 
         // Re-resolves every coefficient from the stored rows. The `DelayEffect`/`FltrEffect`
@@ -658,35 +566,23 @@ namespace nemesis::dsp
         // message-thread path and is what lets the per-sample path have no configuration
         // behind its model branch.
         void refresh() noexcept;
-        void updateDryAlignment() noexcept;
         // Puts every shaper's one-sample memory at the stage's idle BIAS point — see the
         // definition; without it a cold cascade emits a one-sample spike out of silence.
         void primeClips() noexcept;
-        // The whole nonlinear core for one OS sample, on one channel — the stage loop.
-        [[nodiscard]] float core (Channel& c, float u) noexcept;
-        // [leaf 5] ONE §0.3 gain stage — its own function since §5.1's split path drives the same
-        // stages over a different signal.
-        [[nodiscard]] float stage (Channel& c, int s, float x) noexcept;
-        // [leaf 2] §0.4's three sections, in one place — called from inside the stage loop.
-        [[nodiscard]] float tone (Channel& c, float x) noexcept;
+        // The stages, each over the whole run: the lot of them, then one by one in the order they stand in the chain.
+        void run (float* x, int n, Slope pre, Slope out, Slope mix) noexcept;
+        void split (float* x, float* low, int n) noexcept; // §5.1: the high band stays in x
+        void stage (int s, float* x, int n, Slope gain) noexcept;
+        void tone (float* x, int n) noexcept;
+        void powerAmp (float* x, int n) noexcept;
+        void cabinet (float* x, int n, Slope mix) noexcept;
         // [D-M-0305] Resolves the network ratio at pot positions (l, m, t) — at refresh, and every kResolveEvery base samples
         // while a pot glides. No allocation, no lock: a cubic's roots, two `tan`s.
         void resolveNetwork (float l, float m, float t) noexcept;
-        // [leaf 3] §0.6's speaker+mic cascade, at base rate. Early-returns on a settled `Direct`.
-        [[nodiscard]] float cabinet (Channel& c, float x) noexcept;
-        // [leaf 4] §0.5's power amp inside the current B+ rail.
-        [[nodiscard]] float powerAmp (Channel& c, float x) noexcept;
-        // [D-M-0304] §0.5's crossover DEVIATION for one OS sample (ADAA), subtracted in `powerAmp`.
-        [[nodiscard]] float crossover (Channel& c, float v) noexcept;
-        // [leaf 5] §6.2's two corrective sections, for the linear voicing only.
-        [[nodiscard]] float acousticVoicing (Channel& c, float x) noexcept;
-
-        Channel ch_[2]; // L, R — see the DUAL MONO note
+        Channel ch_;
 
         bool prepared_ = false;
-        bool mono_ = false; // FIREFORK F1
         Real sampleRate_ = 48000.0;
-        int factorOverride_ = 0; // 0 = each model's own §0.2 factor
 
         // The rows, in their own §22.8 units. The defaults are `ParamRegistry.cpp`'s own
         // (`gamp` plain 1 / 54 / 84 / 100 through their curves — Crunch, 15.307 dB of gain,
@@ -695,7 +591,6 @@ namespace nemesis::dsp
         Model model_ = Model::Crunch;
         Real gainDb_ = 15.30708661417323;
         Real levelDb_ = -3.0288285575247342;
-        Real mixPercent_ = 78.74015748031496;
         // [leaf 2] …and the tone rows, same rule (`gamp` plain 62 / 52 / 60 / 46 through
         // `kPercent`). NOTE that none of them is noon: the shipped patch is a mild treble-and-
         // bass lift over a cut mid and presence, which is what a real amp's knobs sit at — so
@@ -715,20 +610,15 @@ namespace nemesis::dsp
 
         // Resolved control-rate from the rows above.
         float preGain_ = 1.0f;
-        // [leaf 5] The pre-gain as the INPUT sees it: `preGain_` for five voicings, exactly 1 for
-        // Bass, whose `gain` row is applied to the high band after the split (§5.3).
-        float inputGain_ = 1.0f;
         float stageGain_ = 1.0f;
         Real bias_ = 0.0;
         // `AdaaSoftClip::shape(bias_)` — §0.3's "remove DC", subtracted at each stage so a
-        // silent input is a silent output EXACTLY rather than a decaying thump (see `core`).
+        // silent input is a silent output EXACTLY rather than a decaying thump (see `stage`).
         float biasOffset_ = 0.0f;
-        // [leaf 2] The four section gains, and the bell's `k` (its width enters its own law).
+        // [leaf 2] The bell's and the presence shelf's gains, and the bell's `k` (its width enters its own law).
         // Exactly 1.0f at noon, which is what makes a neutral section `x + 0·tap`.
-        float bassGain_ = 1.0f;
         float midGain_ = 1.0f;
         float midK_ = 1.0f;
-        float trebleGain_ = 1.0f;
         float presenceGain_ = 1.0f;
         // [leaf 3] The cab/mic section gains and their bells' `k`, resolved control-rate exactly
         // like the tone stack's — same `x + k·(A−1)·bp` and `x + (A−1)·lp` forms.
@@ -737,24 +627,20 @@ namespace nemesis::dsp
         float cabNotchGain_ = 1.0f, cabNotchK_ = 1.0f;
         float micBellGain_ = 1.0f, micBellK_ = 1.0f;
         float micShelfGain_ = 1.0f;
-        // [leaf 4] §0.5. ONE follower and ONE rail for both channels (§0.7's stereo link), fed
-        // the max of the two channels' PREVIOUS outputs — the feedback tap.
+        // [leaf 4] §0.5. The follower holds the coefficients; what it follows is the PREVIOUS output, the feedback tap.
         EnvelopeFollower sag_;
-        float lastOut_[2] = { 0.0f, 0.0f };
+        Real sagEnv_ = 0.0;
+        float lastOut_ = 0.0f;
         float rail_ = 1.0f;
         float powerDrive_ = 1.0f;
         float sagAmount_ = 0.0f;
-        // [D-M-0304] the seam's two switches, and the amounts they gate — resolved in `refresh`.
-        bool xfmrOn_ = true;
-        bool xoverOn_ = true;
-        float xfmrDrive_ = 0.0f; // g; 0 = no transformer stage at all
-        float xfmrInvDrive_ = 0.0f; // 1/g, so the hot path does not divide
+        // [D-M-0304] the transformer and the crossover, resolved in `refresh`.
+        float xfmrDrive_ = 1.0f; // g
+        float xfmrInvDrive_ = 1.0f; // 1/g, so the hot path does not divide
         float xfmrK_ = 2.0f; // the flux band-pass's own k, which makes `k·bp` unity at its peak
-        float xoverDepth_ = 0.0f; // 0 = no crossover stage at all
-        // The rates the filters were last PREPARED at — `prepare` clears state, so `refresh` only
-        // calls it when one of these moves (see `refresh`). 0 = never, which `prepare()` forces.
-        Real osPreparedRate_ = 0.0;
-        Real basePreparedRate_ = 0.0;
+        float xoverDepth_ = 0.0f;
+        // The rate the filters were last PREPARED at: `prepare` clears state, so `refresh` only calls it when this moves. 0 = never.
+        Real preparedRate_ = 0.0;
 
         // THE GLIDES: a row edit on a sounding note moves each hot-path gain linearly over
         // `kGlideMs` and lands EXACTLY on its target, instead of stepping (a click). `fresh_` is
@@ -781,39 +667,35 @@ namespace nemesis::dsp
                 left = n;
                 step = (t - cur) / static_cast<float> (n);
             }
-            bool advance() noexcept
+            bool advance (int n) noexcept
             {
                 if (left == 0)
                     return false;
-                --left;
-                cur = left == 0 ? target : cur + step;
+                left = left > n ? left - n : 0;
+                cur = left == 0 ? target : cur + step * static_cast<float> (n);
                 return true;
             }
         };
-        Glide gInput_, gPre_, gBass_, gMid_, gTreble_, gPresence_;
-        Glide gCabLf_, gCabPres_, gCabNotch_, gMicBell_, gMicShelf_, gWet_, gDry_;
+        Glide gPre_, gMid_, gPresence_, gCabLf_, gCabPres_, gCabNotch_, gMicBell_, gMicShelf_, gOut_;
         Glide gCabMix_; // [D-M-0513] the cab stage's share: 1 a box, 0 `Direct`, between them mid-switch
         // [D-M-0305] the three POT POSITIONS on a network voicing — glided, so a knob turn re-resolves the stack
         // every kResolveEvery samples instead of stepping it; landed, the coefficients are the target's bit for bit.
         Glide gNetBass_, gNetMid_, gNetTreble_;
-        bool netOn_ = false;
         // The network ratio as the hot path applies it: S1 `c0·x + c1·bp + c2·lp` over the noon zeros, S2
         // `x + d1·bp + d2·lp` over two poles, S3 `x + e·lp` over the third, then the leading-term ratio. Every
         // correction is EXACTLY 0 (and c0, gain exactly 1) at noon.
         float netC0_ = 1.0f, netC1_ = 0.0f, netC2_ = 0.0f, netD1_ = 0.0f, netD2_ = 0.0f, netE_ = 0.0f, netGain_ = 1.0f;
         Real netG_ = 0.0; // the one-pole's TPT `g / (1 + g)`
-        Real netOsRate_ = 48000.0;
         // …and the model's noon, which every correction is taken against.
         Real netB1n_ = 1.0, netB2n_ = 0.0, netB3n_ = 1.0, netA3n_ = 1.0, netRhoN_ = 1.0, netAlphaN_ = 0.0, netBetaN_ = 1.0;
-        float netNoonL_ = 0.0f;
         bool gliding_ = false;
         bool fresh_ = true;
         Model glideModel_ = Model::Crunch; // the model the glides were last resolved for
-        [[nodiscard]] std::array<Glide*, 14> glides() noexcept
+        [[nodiscard]] std::array<Glide*, 10> glides() noexcept
         {
-            return { &gInput_, &gPre_, &gBass_, &gMid_, &gTreble_, &gPresence_, &gCabLf_, &gCabPres_, &gCabNotch_, &gMicBell_, &gMicShelf_, &gWet_, &gDry_, &gCabMix_ };
+            return { &gPre_, &gMid_, &gPresence_, &gCabLf_, &gCabPres_, &gCabNotch_, &gMicBell_, &gMicShelf_, &gOut_, &gCabMix_ };
         }
-        void advanceGlides() noexcept;
+        void advanceGlides (int n) noexcept;
         // [D-M-0513] …and the cab/mic CORNERS, which a cab or mic edit moves as well as their gains: a
         // stepped (Hz, Q) kinks the waveform. The five sections' corners glide together over `kGlideMs`
         // — Hz geometrically, Q linearly — and land on the table's floats exactly (a landed glide is the
@@ -833,42 +715,10 @@ namespace nemesis::dsp
         int cornerLeft_ = 0, cornerLen_ = 1;
         [[nodiscard]] Corners cornersInForce() const noexcept;
         void applyCorners (const Corners& k) noexcept;
-        // [leaf 5] §5.1/§6.2's fixed sections, resolved control-rate like every other gain here.
-        float piezoBellGain_ = 1.0f, piezoBellK_ = 1.0f;
-        float piezoShelfGain_ = 1.0f;
-        float bodyGain_ = 1.0f, bodyK_ = 1.0f;
-
         // The floor the rail cannot droop past: a real supply sags, it does not collapse, and the
         // clip's input is DIVIDED by this so it must stay well away from zero.
         static constexpr float kMinRail = 0.25f;
-        // `level` × the model's own makeup, folded into ONE coefficient — the wet leg's whole
-        // output arithmetic, so neither costs a second multiply.
+        // `level` × the model's own makeup, folded into ONE coefficient.
         float outGain_ = 1.0f;
-        // The blend, held as the PAIR rather than as one number so the hot path is
-        // `wet·a + dry·b`: at mix 0 that is `wet·0 + dry·1` and at mix 100 `wet·1 + dry·0`,
-        // both EXACT in IEEE-754 whatever the compiler does with the contraction — which is
-        // what makes the dry anchor bit-exact without a bypass branch, and keeps the cascade
-        // running through it so re-opening the mix is not a cold start. Never derive one from
-        // the other at the point of use; the pair IS the guarantee (T-FX-09 leaf 1b's one
-        // named trap: a makeup folded into `wetGain_` leaks dry signal back in at full mix,
-        // which is why the makeup lives in `outGain_` above and not here).
-        float wetGain_ = 0.7874016f;
-        float dryGain_ = 0.2125984f;
-        // `wetGain_ · outGain_`, i.e. the whole wet leg in one coefficient, so `level` and the
-        // makeup cost the hot path nothing. Both anchors survive the fold: `mix = 0` makes
-        // `wetGain_` exactly 0 so this is exactly 0, and `mix = 100` makes it exactly 1 so this
-        // IS `outGain_`.
-        float wetOut_ = 0.7874016f;
-
-        // [T-FX-24 / owner ruling 2026-09-08] THE DRY LEG, DELAYED TO THIS EFFECT'S OWN REPORTED
-        // LATENCY — FLTR's `dryLine_` pattern (T-CMP-24), so a partial mix is a mix and not a comb.
-        // The latency is two-valued, {0, 16} (`Oversampler`'s `2 * kHalfTapsPerPhase` at any factor
-        // >= 2; Acoustic alone runs at factor 1), so the capacity is 17, allocated in `prepare` and
-        // never again. At latency 0 the read index IS the write index: bit-exact to the old path.
-        // ⚠ A length change does NOT clear the line (FLTR's comment says why: a clear is a dropout).
-        static constexpr int kDryDelayCapacity = 17;
-        std::array<std::vector<float>, 2> dryLine_ {};
-        std::atomic<int> dryLen_ { 0 }; // written on the message thread, read per sample (FLTR S5R f4)
-        int dryWrite_ = 0; // AUDIO THREAD ONLY
     };
 }

@@ -41,7 +41,7 @@ file(GLOB PLAT_SRCS CONFIGURE_DEPENDS ${PLAT}/Src/*.c)
 # What is left of the CATHODE DSP fork (firmware/dsp/, see THIRD_PARTY_NOTICES): the AMP and REVERB effects' cores and what they use.
 set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
 set(DSP_FX_SRCS ${DSP_DIR}/src/GampEffect.cpp ${DSP_DIR}/src/ReverbCore.cpp ${DSP_DIR}/src/EnvelopeFollower.cpp
-    ${DSP_DIR}/src/Oversampler.cpp ${DSP_DIR}/src/Svf.cpp)
+    ${DSP_DIR}/src/Svf.cpp)
 file(GLOB APP_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*/*.cpp)
 # The redesign's folders (src/core, src/worlds, src/engines) are in APP_SRCS by this glob: a new world or engine is a file in its folder.
 # Worlds are integer-only (#pragma GCC poison float double); engines are DSP and take the single-precision literals below.
@@ -107,7 +107,6 @@ target_compile_definitions(dboy_cathode.elf PRIVATE
     DBOY_CARD_BUILD="${DBOY_CARD_BUILD}"
     DBOY_BOARD_SESSION=$<BOOL:${DBOY_BOARD_SESSION}>   # the runner itself (board/Session.h kBoardSessions)
     FX_HALF_RATE=1   # the reverb and delay cores at half the sample rate (fx/FxUtil.h; the owner's choice, 2026-10-29)
-    NEMESIS_FORK_EXACT=1   # the AMP's oversampler (nemesis/dsp/ForkConfig.h)
     NEMESIS_FORK_APPROX=1
     NEMESIS_DSP_FLOAT=1   # single precision: the M7 does it in hardware (nemesis/dsp/Real.h)
     NEMESIS_DSP_FAST_MATH=1   # nemesis/dsp/FastMath.h in place of newlib's
