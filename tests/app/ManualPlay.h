@@ -912,7 +912,12 @@ void readFx() {
     r.at("lets you choose, and takes you back when you're done");
     r.turnTo("EFFECT", "DELAY"); r.wait(500); r.is(here().effect == core::unit::LaneDelay, "a delay in the first place");
     r.turn("MODEL", 1); r.is(here().v[fx::lane::MODEL] == 1 + fx::lane::find(core::unit::LaneDelay)->presets[0].v[fx::lane::MODEL], "another kind"); const fx::lane::Record was = here(); r.turn("PRESET", 1); r.is(memcmp(&was, &here(), sizeof was), "a sound to start from");
+    r.turn("EFFECT", 1); r.wait(500); r.is(here().effect == core::unit::LaneRoom, "a room"); r.turn("EFFECT", -1); r.wait(500); r.is(here().effect == core::unit::LaneDelay, "the delay again");
+    r.press("UNDO"); r.is(here().effect == core::kNoUnit, "UNDO: as it was before the visit"); r.turnTo("EFFECT", "DELAY"); r.wait(500);
     r.press("OK"); r.is(r.knob("TIME"), "its own knobs"); r.press("OK"); r.is(r.knob("EFFECT"), "and choosing again");
+    for (int l = 4; l < 6; ++l) { r.lane(l); r.turnTo("EFFECT", "AMP"); r.wait(500); }
+    r.lane(6); r.turnTo("EFFECT", "AMP"); r.wait(500); r.is(r.ui->slotPages().darkFor() && here().effect == core::kNoUnit, "a third amp waits"); r.lane(1);
+    r.turnTo("EFFECT", "EMPTY", -1); r.wait(500); r.is(here().effect == core::kNoUnit, "out"); r.turnTo("EFFECT", "DELAY"); r.wait(500);
     r.at("moves it along the chain");
     r.turn("PLACE", 1); r.is(r.ui->face() == 1 && here().effect == core::unit::LaneDelay, "second, and the page goes with it"); r.press("OK");
     r.at("is how much of it you hear");

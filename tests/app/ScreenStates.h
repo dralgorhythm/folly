@@ -469,7 +469,7 @@ inline const ScreenStateList& screenStates() {
         // FX: a lane's own effects, a page each (app/modes/SlotPages.h)
         {"fx_empty", [](Rig& r) { r.key(Key::ModK); }},
         {"fx_delay", [](Rig& r) { r.holds(0, 0, core::unit::LaneDelay); r.holds(0, 1, core::unit::LaneRoom); r.key(Key::ModK); }},
-        {"fx_room", [](Rig& r) { r.holds(0, 0, core::unit::LaneDelay); r.holds(0, 1, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Right); }},
+        {"fx_room", [](Rig& r) { r.holds(0, 0, core::unit::LaneDelay); r.holds(0, 1, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Right); r.sv.now += 1000; r.ui->tick(); }},
         {"fx_chorus", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.key(Key::ModK); }},
         {"fx_crush", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); }},
         {"fx_amp", [](Rig& r) { r.holds(0, 0, core::unit::LaneAmp); r.key(Key::ModK); }},
