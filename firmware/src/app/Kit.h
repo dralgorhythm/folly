@@ -33,10 +33,12 @@ void kitOf(const Project& pj, const char* name, Kit& out);
 // under an AudioHold, or the sequencer at a landing.
 void applyKit(Project& pj, const Kit& k);   // (the project takes the kit's factory id)
 void applyKitSound(Project& pj, int lane, const Sound& s);   // one lane of it, by the same rules
+// Another effect (or none) in a lane's record, with its values: the old one's locks go, in every Ground, and it is on in all of them. The caller holds the audio
+void putLaneEffect(Project& pj, int lane, int record, const fx::lane::Record& r);
 // The parts of those for a landing (app/KitSwap.h), which clears locks in the Grounds that can play before the main loop sees it land:
 void putKitSound(Sound& s, const Sound& in);                  // `in` onto `s`, keeping the lane's MIDI channel, note and mute
-uint16_t kitEngineLanes(const Project& pj, const Kit& k);     // a bit per lane whose engine `k` changes
-void clearEngineLocks(Ground& g, uint16_t lanes);             // the engine-range locks of `lanes`: one pass over the pool, however many lanes
+LockLoss kitEngineLanes(const Project& pj, const Kit& k);     // the lanes whose engine and the records whose effect `k` changes
+void clearEngineLocks(Ground& g, LockLoss lanes);             // the locks those lost: one pass over the pool, however many lanes
 
 // A kit swap on the bar (C07b): the main loop stages the kit and posts LandKind::KitSwap; the sequencer lands it on its step line. Each side
 // writes only its own counter. The staged kit is the interrupt's to read from the post until it has landed (posted == landed), so the main loop
@@ -46,7 +48,7 @@ struct KitSwapLog {
     volatile uint8_t posted = 0;        // swaps posted (main loop); a landing's `v`
     volatile uint8_t landed = 0;        // swaps landed (sequencer)
     volatile uint8_t settled = 0;       // landings whose other Grounds the main loop has cleared (main loop)
-    volatile uint16_t engineLanes = 0;  // written before `landed`
+    volatile LockLoss engineLanes = 0;  // lockLoss; written before `landed`
     Kit* staged = nullptr;              // the kit waiting to land (main.cpp gives it a slot on the SDRAM heap)
 };
 // The song's kit (a song slot may name one, RowSlot::kit): on while the song plays on other sounds than the player's (app/KitSwap.h).
@@ -62,7 +64,7 @@ struct SongKitLog {
     Kit* home = nullptr;             // the player's own sounds and effects while the song's are on, without what cards and TEMP add (a slot on the SDRAM heap)
     volatile uint8_t ready = 0;      // KitSwapLog::staged holds this slot kit (RowSlot::kit) for the song, 0 nothing (main loop)
     volatile uint8_t on = 0;         // the slot kit sounding, 0 the player's own (sequencer)
-    volatile uint16_t lanes = 0;     // the lanes it changes the engine of: their engine locks are the player's engine's, and rest (sequencer)
+    volatile LockLoss lanes = 0;     // the lanes it changes the engine of and the records it changes the effect of: their engine locks are the player's engine's, and rest (sequencer)
     volatile uint32_t moved = 0;     // counted at each change of it (sequencer)
     uint32_t epoch() const { return on ? moved : 0; }   // whose values the sounds and the effects are: 0 the player's
 };

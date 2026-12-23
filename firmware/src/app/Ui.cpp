@@ -1509,7 +1509,7 @@ void Ui::pasteKey() {
     uint16_t under[kTableSlots * cap::kCardMoves];
     {
         const AudioHold hold(engine_);   // (as above: the lane whole; its sound stays the lane's)
-        all = pasteLane(pattern(), ps.sel, clip_.lane(), sound().engine);
+        all = pasteLane(pattern(), ps.sel, clip_.lane(), sound());
         if (const Phrase& ph = clip_.lane().phrase; ph.id) {
             const uint16_t id = bringPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0]))));
             if (id) lane().phrase = id;

@@ -1227,6 +1227,26 @@ static void testLaneFx() {
     sanitize(a, registryParams);
     ok(s.rec[0].v[0] == 1000 && s.rec[0].v[1] == 0 && s.order == 0 && s.spare == 0, "what no knob can set is brought to the end it passed");
 
+    // steps' locks on them: they name the effect in its record
+    for (int k : {0, 2}) ok(setLock(a.grounds[0], stepPos(4, 3), app::slotLockKey(k, 3), 700), "a lock goes in");
+    a.sounds[4].slots.rec[0] = {core::unit::LaneRoom, {500}};
+    a.sounds[4].slots.rec[2] = {};
+    sanitize(a, registryParams);
+    ok(load(save(a), b) && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == 700 && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(2, 3), -1) == -1,
+       "a lock on an effect comes back, one on an empty record does not");
+    static Kit other;
+    kitOf(a, "OTHER", other);
+    other.sounds[4].slots.rec[0].effect = core::unit::LaneChorus;
+    const int locks = b.grounds[0].nLocks;
+    applyKit(b, other);
+    ok(b.grounds[0].nLocks == locks - 1 && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == -1, "a kit that brings another effect takes the old one's lock with it, and no other");
+
+    a.grounds[1].laneFxOff = app::laneFxBit(4, 0) | app::laneFxBit(4, 1);
+    app::putLaneEffect(a, 4, 0, {core::unit::LaneRoom, {900}});
+    ok(lockValue(a.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == 700 && a.grounds[1].laneFxOff == (app::laneFxBit(4, 0) | app::laneFxBit(4, 1)), "a preset of the same effect leaves its locks and marks");
+    app::putLaneEffect(a, 4, 0, {core::unit::LaneCrush, {900}});
+    ok(lockValue(a.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == -1 && a.grounds[1].laneFxOff == app::laneFxBit(4, 1), "another effect starts without the old one's");
+
     for (Sound& so : a.sounds) for (fx::lane::Record& r : so.slots.rec) r = {core::unit::LaneCrush, {500}};
     sanitize(a, registryParams);
     int held = 0;

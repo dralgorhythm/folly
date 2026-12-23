@@ -183,11 +183,17 @@ enum LockStep : uint8_t { LS_CHORD, LS_INV, LS_SPREAD, LS_STRUM, kLockSteps };  
 constexpr int kLockColour = cap::kSoundParams;                       // key kLockColour + i: COLOUR parameter i
 constexpr int kLockStep = kLockColour + cap::kColourParams;          // key kLockStep + i: LockStep i
 constexpr int kLockFx = kLockStep + kLockSteps;                     // key kLockFx + i: effect lock row i (app/ParamIds.h kFxLocks, X10b)
-static_assert(kLockFx + app::kFxLockRows <= 256, "a lock key is a byte");
+constexpr int kLockSlot = kLockFx + app::kFxLockRows;                // key kLockSlot + record * cap::kFxValues + k: value k of the lane's own effect in that record
+constexpr int kSlotKeys = cap::kLaneFx * cap::kFxValues, kLockEnd = kLockSlot + kSlotKeys;
+static_assert(kLockEnd <= 256, "a lock key is a byte");
+constexpr uint8_t slotLockKey(int record, int value) { return (uint8_t)(kLockSlot + record * cap::kFxValues + value); }
 // A step's lock on its sound's COLOUR (any parameter but the two sends, which keep PG_FXSEND): run-time keys kRtColourLock + colour::Param.
 // They ride the effects set (app::lockIsFx: fxSet / fxRelease hold them for the step), and the lane's COLOUR follows (audio/Resolver.h colour()).
 constexpr int kRtColourLock = app::kRtFxLock + app::kFxLockRows;
 static_assert(kRtColourLock + cap::kColourParams <= 256, "a run-time COLOUR lock key is a byte");
+constexpr int kRtSlotLock = kRtColourLock + cap::kColourParams;       // ... and on its lane's own effects: kRtSlotLock + (key - kLockSlot), held the same way
+static_assert(kRtSlotLock + kSlotKeys <= 256, "a run-time lock key of a lane's effect is a byte");
+inline bool rtSlotLock(uint8_t key) { return key >= kRtSlotLock && key < kRtSlotLock + kSlotKeys; }
 inline bool rtColourLock(uint8_t key) { return key >= kRtColourLock && key < kRtColourLock + cap::kColourParams; }
 // StepLock::key is an IN-MEMORY encoding only: never written to a file, a card, a MIDI map or the web schema. Its boundaries are capacity
 // constants (raising cap::kSoundParams moves every key above it) and it does not say whose engine it is. What is stored is the ParamId
@@ -357,6 +363,16 @@ bool setLock(Ground& g, int pos, uint8_t key, int16_t value);             // fal
 void removeLock(Ground& g, int pos, uint8_t key);
 void clearLocks(Ground& g, int pos);
 void clearLaneLocks(Ground& g, int lane);
+// What a change of sounds takes from the locks: a bit a lane whose engine is another, and from bit 16 one a record (laneFxBit) that holds another effect.
+// Their locks named values of the old one.
+using LockLoss = uint64_t;
+struct Sound;
+LockLoss lockLoss(int lane, const Sound& was, const Sound& now);
+constexpr LockLoss laneLoss(int lane) { return (LockLoss)1 << lane | (LockLoss)((1u << cap::kLaneFx) - 1) << (16 + lane * cap::kLaneFx); }   // count-ok: LockLoss's halves
+constexpr bool lockLost(LockLoss lost, int lane, uint8_t key) {
+    if (key < kLockColour) return (lost >> lane) & 1;
+    return key >= kLockSlot && ((lost >> (16 + lane * cap::kLaneFx + (key - kLockSlot) / cap::kFxValues)) & 1);   // count-ok: LockLoss's halves
+}
 void clearLaneEngineLocks(Ground& g, int lane);                           // only its engine-range locks (key < kLockColour)
 // Lane `lane`'s locks make way for *n new ones in one move of the pool's tail: returns where they start. The caller writes exactly *n there, sorted by
 // (pos, key), each inside the lane. *n is cut to what the pool holds.

@@ -1073,9 +1073,13 @@ void Instrument::laySlots() {
         for (int l = 0; l < kSounds; ++l) if (((off ^ slotsOff_) >> (l * cap::kLaneFx)) & ((1u << cap::kLaneFx) - 1)) slotsMoved_ |= 1u << l;
         slotsOff_ = off;
     }
-    if (binding_ > 0) { for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots); return; }
     slotTurn_ = slotTurn_ + 1 < kSounds ? slotTurn_ + 1 : 0;
-    setLaneFx(slotTurn_, pj_->sounds[slotTurn_].slots);
+    for (uint32_t m = binding_ > 0 ? (1u << kSounds) - 1 : res_.takeSlotsTouched() | 1u << slotTurn_; m; m &= m - 1) {
+        const int l = __builtin_ctz(m);
+        fx::lane::Settings s = pj_->sounds[l].slots;
+        res_.laySlots(l, s);   // (what a step holds)
+        setLaneFx(l, s);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

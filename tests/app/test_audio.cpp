@@ -2106,6 +2106,27 @@ static void testLaneSlots(SampleLib* lib) {
     ok(apart(held, dry, 8, 4) < 1e-4, "and gone when it is taken out: " + std::to_string(apart(held, dry, 8, 4)));
 }
 
+// A step's lock on its lane's effect: WET opens on that step alone, and is home when it ends.
+static void testSlotLock(SampleLib* lib) {
+    InstRig dry(lib), locked(lib);
+    constexpr int kStep = 44100 * 60 / 120 / 4 / 32;   // blocks a step, at 120 BPM
+    for (InstRig* r : {&dry, &locked}) {
+        r->pj->grounds[0].lanes[0].euK = 0;
+        for (int s = 0; s < cap::kMaxSteps; ++s) stepAt(r->pj->grounds[0], 0, s).flags = s % 4 ? 0 : kStepOn;
+        r->pj->sounds[0].slots.rec[2] = {core::unit::LaneCrush, {0, 0, 900, 900}};
+        r->pj->sounds[0].mute = 0;
+    }
+    ok(setLock(locked.pj->grounds[0], stepPos(0, 4), slotLockKey(2, fx::lane::WET), 1000), "the lock fits");
+    const auto apart = [&](int step, int steps) {
+        double d = 0;
+        for (size_t i = (size_t)step * kStep * 32, n = i + (size_t)steps * kStep * 32; i < n; ++i) d = std::max(d, (double)std::fabs(locked.L[i] - dry.L[i]));
+        return d;
+    };
+    for (InstRig* r : {&dry, &locked}) { r->tp.playing = 1; r->tp.playGen = 1; r->run(14 * kStep); }
+    ok(apart(0, 3) == 0.0 && apart(4, 1) > 0.02, "WET locked on a step opens on it: " + std::to_string(apart(4, 1)));
+    ok(apart(9, 4) < 1e-3, "and the next hit is dry again: " + std::to_string(apart(9, 4)));
+}
+
 // A song loaded over one full of effects (BoardServices afterLoad): the lines are emptied for its effects, not for the last song's, which would take them back.
 static void testSlotsOfALoadedSong(SampleLib* lib) {
     InstRig r(lib);
@@ -3949,6 +3970,7 @@ int main() {
     testMidi(&lib);
     testFxSection();
     testLaneSlots(&lib);
+    testSlotLock(&lib);
     testSlotsOfALoadedSong(&lib);
     testFxInstrument(&lib);
     testVoiceAdmission(&lib);

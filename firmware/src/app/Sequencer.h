@@ -237,9 +237,10 @@ class Sequencer {
 #if DBOY_LOCKED_CHECK
         if (n == 0 && findLocks(g, stepPos(li, i), &first) != 0) __builtin_trap();   // host builds: a writer went round Ground::locked's keepers (Model.h)
 #endif
+        const LockLoss lost = n ? tp_.songKit.lanes : 0;
         for (int k = 0; k < n; ++k) {
             const StepLock& sl = g.locks[first + k];
-            if (sl.key < kLockColour && (tp_.songKit.lanes >> li & 1)) continue;   // (another engine's: the song's kit is on)
+            if (lost && lockLost(lost, li, sl.key)) continue;   // (another engine's: the song's kit is on)
             if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
             else if (sl.key == lockKeyOfStep(LS_INV)) r.inv = sl.value;
             else if (sl.key == lockKeyOfStep(LS_SPREAD)) r.spread = sl.value;

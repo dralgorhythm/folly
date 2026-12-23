@@ -163,6 +163,13 @@ void clearLaneEngineLocks(Ground& g, int lane) {
     markLocks(g, lane);
 }
 
+LockLoss lockLoss(int lane, const Sound& was, const Sound& now) {
+    LockLoss m = was.engine != now.engine ? (LockLoss)1 << lane : 0;
+    for (int k = 0; k < cap::kLaneFx; ++k)
+        if (was.slots.rec[k].effect != now.slots.rec[k].effect) m |= (LockLoss)laneFxBit(lane, k) << 16;   // count-ok: LockLoss's halves
+    return m;
+}
+
 // ---- lock keys <-> what they name
 bool lockParam(uint8_t key, UnitId engine, core::ParamId* out) {
     if (key < kLockColour) { *out = {engine, key}; return true; }
@@ -398,8 +405,8 @@ void sanitize(Ground& g) {
     int n = 0;
     for (int i = 0; i < g.nLocks; ++i) {
         StepLock lk = g.locks[i];
-        if (lk.pos >= cap::kGroundSteps || (lk.key >= kLockStep + kLockSteps && lk.key < kLockFx) || lk.key >= kLockFx + app::kFxLockRows) continue;
-        if (lk.key >= kLockFx) {   // an effect lock: held to its knob's range
+        if (lk.pos >= cap::kGroundSteps || (lk.key >= kLockStep + kLockSteps && lk.key < kLockFx) || lk.key >= kLockEnd) continue;
+        if (lk.key >= kLockFx && lk.key < kLockSlot) {   // an effect lock: held to its knob's range
             const int row = lk.key - kLockFx;
             clampTo(lk.value, 0, app::fxMax(app::fxDef(app::kFxLocks.view[row], app::kFxLocks.index[row])));
         }
@@ -534,6 +541,10 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
                 if (defs && lk.key < n) lk.value = clampParam(defs, n, lk.key, lk.value);
             } else if (lk.key < kLockStep && colour && lk.key - kLockColour < nColour) {
                 lk.value = clampParam(colour, nColour, lk.key - kLockColour, lk.value);
+            } else if (lk.key >= kLockSlot) {
+                const fx::lane::Record& r = s.slots.rec[(lk.key - kLockSlot) / cap::kFxValues];
+                const core::ParamDef* defs = paramsOf && r.effect != core::kNoUnit ? paramsOf(r.effect, &n) : nullptr;
+                if (defs) lk.value = clampParam(defs, n, (lk.key - kLockSlot) % cap::kFxValues, lk.value);
             }
         }
     }
@@ -655,6 +666,7 @@ int lockFromRuntime(uint8_t key, bool sampler) {
     if (page == PG_FXSEND) return slot == 0 ? kLockColour + engines::colour::DELAY : slot == 1 ? kLockColour + engines::colour::REVERB : -1;
     if (app::rtFxLock(key)) return kLockFx + (key - app::kRtFxLock);
     if (rtColourLock(key)) return kLockColour + (key - kRtColourLock);
+    if (rtSlotLock(key)) return kLockSlot + (key - kRtSlotLock);
     if (page >= PG_COUNT) return -1;
     if (sampler) {
         const int li = lanePageIndex(page);
@@ -669,6 +681,7 @@ int runtimeLock(uint8_t key, bool sampler, int16_t* value) {
         return app::lockKey(PG_FXSEND, key == kLockColour + engines::colour::DELAY ? 0 : 1);
     }
     if (key >= kLockFx && key < kLockFx + app::kFxLockRows) return app::kRtFxLock + (key - kLockFx);
+    if (key >= kLockSlot && key < kLockEnd) return kRtSlotLock + (key - kLockSlot);
     if (key >= kLockColour && key < kLockColour + cap::kColourParams) return kRtColourLock + (key - kLockColour);   // the lane's COLOUR for the step
     if (key >= kLockColour) return -1;
     if (!sampler) return key < kSynthPages * kParamsPerPage ? key : -1;
@@ -800,26 +813,35 @@ void putKitSound(Sound& s, const Sound& in) {
 }
 
 void applyKitSound(Project& pj, int lane, const Sound& in) {
-    if (pj.sounds[lane].engine != in.engine)
-        for (Ground& g : pj.grounds) clearLaneEngineLocks(g, lane);
+    if (const LockLoss lost = lockLoss(lane, pj.sounds[lane], in))
+        for (Ground& g : pj.grounds) clearEngineLocks(g, lost);
     putKitSound(pj.sounds[lane], in);
 }
 
-uint16_t kitEngineLanes(const Project& pj, const Kit& k) {
-    uint16_t m = 0;
-    for (int l = 0; l < cap::kLanes; ++l)
-        if (pj.sounds[l].engine != k.sounds[l].engine) m |= (uint16_t)(1u << l);
+void putLaneEffect(Project& pj, int lane, int record, const fx::lane::Record& r) {
+    fx::lane::Record& now = pj.sounds[lane].slots.rec[record];
+    if (now.effect != r.effect)
+        for (Ground& g : pj.grounds) {
+            clearEngineLocks(g, (LockLoss)laneFxBit(lane, record) << 16);   // count-ok: LockLoss's halves
+            g.laneFxOff &= ~laneFxBit(lane, record);
+        }
+    now = r;
+}
+
+LockLoss kitEngineLanes(const Project& pj, const Kit& k) {
+    LockLoss m = 0;
+    for (int l = 0; l < cap::kLanes; ++l) m |= lockLoss(l, pj.sounds[l], k.sounds[l]);
     return m;
 }
 
-void clearEngineLocks(Ground& g, uint16_t lanes) {
+void clearEngineLocks(Ground& g, LockLoss lanes) {
     uint16_t hit = 0;   // the lanes that had one: only their Ground::locked bits change
-    for (uint32_t m = lanes; m; m &= m - 1) if (g.locked[__builtin_ctz(m)]) hit |= (uint16_t)(1u << __builtin_ctz(m));
+    for (int l = 0; l < cap::kLanes; ++l) if ((lanes & laneLoss(l)) && g.locked[l]) hit |= (uint16_t)(1u << l);
     if (!hit) return;
     int n = 0;
     for (int i = 0; i < g.nLocks; ++i) {
         const StepLock& k = g.locks[i];
-        if (k.key < kLockColour && ((hit >> (k.pos / cap::kMaxSteps)) & 1)) continue;
+        if (lockLost(lanes, k.pos / cap::kMaxSteps, k.key)) continue;
         g.locks[n++] = k;
     }
     eraseLocks(g, n, g.nLocks - n);   // (the dropped ones are the tail now: zeroed, as every erase leaves it)
