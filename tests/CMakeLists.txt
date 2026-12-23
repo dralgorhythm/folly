@@ -683,6 +683,11 @@ add_executable(late_blocks_test board/test_late_blocks.cpp)
 target_include_directories(late_blocks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(late_blocks_test PRIVATE -Wall -Wextra)
 add_test(NAME late_blocks COMMAND late_blocks_test)
+# The spare block of DBOY_AUDIO_AHEAD (firmware/src/audio/BlockAhead.h) against the same DMA: order, what is late, which input goes with which block
+add_executable(block_ahead_test board/test_block_ahead.cpp)
+target_include_directories(block_ahead_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(block_ahead_test PRIVATE -Wall -Wextra)
+add_test(NAME block_ahead COMMAND block_ahead_test)
 
 # The SDRAM test's march (firmware/src/memory/MemoryTest.h) finds every broken bit and address line
 add_executable(memory_march_test board/test_memory_test.cpp)

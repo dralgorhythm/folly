@@ -175,6 +175,13 @@ static void checkCardPiece() {
     going = more;
 }
 
+static void syncOut(bool pulse, bool gate) {
+    SYNC_OUT_PULSE_GPIO_Port->BSRR = pulse ? SYNC_OUT_PULSE_Pin : (uint32_t)SYNC_OUT_PULSE_Pin << 16;
+    SYNC_OUT_GATE_GPIO_Port->BSRR = gate ? SYNC_OUT_GATE_Pin : (uint32_t)SYNC_OUT_GATE_Pin << 16;
+}
+#if DBOY_AUDIO_AHEAD
+static uint8_t gSync = 0;   // the sync outputs as the block being rendered wants them: bit 0 the pulse, bit 1 the gate
+#endif
 static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEngine.budgetCycles(); }
 static uint32_t tickMs() { return HAL_GetTick(); }
 
@@ -394,10 +401,19 @@ int main() {
     instrument.setMidi(&midi::rxQueue, midi::send);   // the lanes play and send on their MIDI channels (PROJECT, view 2)
     instrument.setControlOut(&midiControlQueue);      // PC, CC69 and the effects' CCs come back to the loop (midi/ControlMap.h)
     instrument.setClockInput(true);
-    instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) {
-        SYNC_OUT_PULSE_GPIO_Port->BSRR = pulse ? SYNC_OUT_PULSE_Pin : (uint32_t)SYNC_OUT_PULSE_Pin << 16;
-        SYNC_OUT_GATE_GPIO_Port->BSRR = gate ? SYNC_OUT_GATE_Pin : (uint32_t)SYNC_OUT_GATE_Pin << 16;
+#if DBOY_AUDIO_AHEAD
+    // a block's messages and sync leave when the block begins to play, not when it is rendered: that moves with the load
+    midi::holdOut();
+    instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) { gSync = (uint8_t)(pulse | gate << 1); });
+    instrument.setBlockStart([] { return audioEngine.turnAt(); });
+    audioEngine.setSends([] { return AudioEngine::Sends{midi::outMark(), gSync}; }, [](const AudioEngine::Sends& s) {
+        midi::releaseOut(s.midi);
+        syncOut(s.sync & 1, s.sync >> 1);
     });
+    audioEngine.startAhead();
+#else
+    instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, syncOut);
+#endif
     audioEngine.setRenderer(&instrument);
     audioEngine.setRecorder(&recorder);
     // the card's samples for the boot project: after the instrument, so the cache is sized from what SDRAM has left
@@ -571,6 +587,11 @@ static inline void publishIsrCounters() {
 // cleared before the render: isr_fpscr then reports only what one block of audio raised (UFC/IXC expected, IOC/OFC/DZC a finding)
 static inline void clearFpFlags() { __set_FPSCR(__get_FPSCR() & ~0x9Fu); }
 
+#if DBOY_AUDIO_AHEAD   // the DMA's interrupt only hands a block over; its render has an interrupt of its own (AudioEngine::startAhead)
+void HAL_I2SEx_TxRxHalfCpltCallback(I2S_HandleTypeDef* hi2s) { if (hi2s->Instance == SPI3) audioEngine.onBlock(0); }
+void HAL_I2SEx_TxRxCpltCallback(I2S_HandleTypeDef* hi2s) { if (hi2s->Instance == SPI3) audioEngine.onBlock(1); }
+extern "C" void SWPMI1_IRQHandler(void) { clearFpFlags(); audioEngine.renderAhead(); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
+#else
 void HAL_I2SEx_TxRxHalfCpltCallback(I2S_HandleTypeDef* hi2s) {
     if (hi2s->Instance == SPI3) { clearFpFlags(); audioEngine.onBlock(0); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
 }
@@ -578,6 +599,7 @@ void HAL_I2SEx_TxRxHalfCpltCallback(I2S_HandleTypeDef* hi2s) {
 void HAL_I2SEx_TxRxCpltCallback(I2S_HandleTypeDef* hi2s) {
     if (hi2s->Instance == SPI3) { clearFpFlags(); audioEngine.onBlock(1); gIsrFpscr = __get_FPSCR(); PUBLISH_ISR_COUNTERS(); }
 }
+#endif
 
 void HAL_I2SEx_TxRxErrorCallback(I2S_HandleTypeDef* hi2s) {}
 

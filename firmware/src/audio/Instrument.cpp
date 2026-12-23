@@ -930,7 +930,7 @@ void Instrument::clearFx() {
 }
 
 void Instrument::stampBlock() {
-    const uint32_t c = cyclesFn_ ? cyclesFn_() : 0;
+    const uint32_t c = blockStartFn_ ? blockStartFn_() : cyclesFn_ ? cyclesFn_() : 0;
     bc_.seq = bc_.seq + 1;   // odd: a reader that sees it, or sees it change, reads again
     bc_.period = bc_.n ? c - bc_.cycle : 0;
     bc_.cycle = c;
