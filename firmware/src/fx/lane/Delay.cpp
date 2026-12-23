@@ -41,6 +41,8 @@ constexpr int kRing = 65536, kMask = kRing - 1;   // int16
 constexpr int kMost = 64;   // samples in one process()
 constexpr float kMostBack = (float)(kRing - 70), kLeastBack = (float)(kMost + 2);  // the read point stays behind the block that is being written: all of a block's echoes are read before any of it is written
 constexpr float kMostFeedback = 0.95f;
+constexpr float kFull = 1.5f;     // echoes that pile up to more than this are fed back less: a hit on every repeat grew until the line clipped
+constexpr float kFall = 1.0f / (0.3f * 44100.0f), kListen = 1.0f / (0.05f * 44100.0f);
 constexpr float kLoud = 1.12f;   // the echoes against what goes in (tests/fx/lane_fx.cpp holds the loudness)
 constexpr float kGlide = 1.0f / (0.12f * 44100.0f);   // a turn of TIME slides like tape
 constexpr float kMaxHold = 16.0f, kFewest = 0.5f, kQuiet = 1.0f / kStore16;   // LORES: a held sample's length at most; a step is at most half the echo's own level
@@ -54,6 +56,7 @@ struct State {
     float drive, driveTo, wow, flutter, mod;   // shares of the distance (wow), samples (the rest)
     float phase, wowPh, flPh;
     float holdInc, quant, holdPh, hold, level;
+    float loud, inE, outE;       // the echoes' peak, falling slowly; LORES: the energy into its steps, and out of them
     int32_t model;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "DELAY's state");
@@ -89,6 +92,9 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     s.quant = lean::fastExp2(-15.0f + 12.0f * c);
     if (s.at == 0.0f) { s.at = s.to; s.fb = s.fbTo; s.tone = s.toneTo; s.cut = s.cutTo; s.drive = s.driveTo; }
 }
+
+// What goes into the line, cut toward zero: rounded (store16), a loop at FEEDBACK 70% and up keeps its last few steps for good, and the effect never sleeps
+inline int16_t kept(float x) { return (int16_t)(int)fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f); }
 
 inline float sat(float x) {   // flat at +-1.5 in, +-1 out, unity slope at 0
     x = lean::fclamp(x, -1.5f, 1.5f);
@@ -133,13 +139,15 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
         if (s.flPh >= 1.0f) s.flPh -= 1.0f;
     }
     const float from = s.at, next = lean::fclamp(from + (float)n * kGlide * (to - from), kLeastBack, kMostBack), dt = (next - from) * inv;
-    const float ease = (float)n * (1.0f / 512.0f), dfb = (s.fbTo - s.fb) * ease * inv, dtone = (s.toneTo - s.tone) * ease * inv;
+    float fbTo = s.fbTo * (s.loud > kFull ? kFull / s.loud : 1.0f);
+    if (M == LORES && s.outE > s.inE) fbTo *= sqrtf(s.inE / s.outE);   // (a step rounds up as well as down: fed back as it is, the echoes would live on their own rounding)
+    const float ease = (float)n * (1.0f / 512.0f), dfb = (fbTo - s.fb) * ease * inv, dtone = (s.toneTo - s.tone) * ease * inv;
     float fb = s.fb, tone = s.tone, cut = s.cut, lp = s.lp, hp = s.hp, pk = 0.0f;
     if (M == TAPE) s.drive += ease * (s.driveTo - s.drive);
     const float dcut = (s.cutTo - s.cut) * ease * inv, drive = s.drive, invDrive = M == TAPE ? 1.0f / drive : 1.0f, holdInc = s.holdInc;
     float level = M == LORES ? fmaxf(s.level * (1.0f - (float)n / (0.06f * s.sr)), kQuiet) : 0.0f;
     const float step = fminf(s.quant, kFewest * level), invStep = M == LORES ? 1.0f / step : 0.0f;
-    float holdPh = s.holdPh, hold = s.hold, all = 0.0f;
+    float holdPh = s.holdPh, hold = s.hold, all = 0.0f, inE = 0.0f, outE = 0.0f;
     const int w = s.w;
     float echo[kMost];
     echoes(ring, w, from, dt, echo, n);
@@ -158,15 +166,23 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
                 hold = (float)lean::floorInt(y * invStep + 0.5f) * step;
                 level = fmaxf(level, fabsf(y));
             }
+            inE += y * y;
+            outE += hold * hold;
             y = hold;
         }
         const float x = 0.5f * (l[i] + r[i]) + fb * y;
         all += x;
-        ring[(w + i) & kMask] = store16(M == TAPE ? sat(x * drive) * invDrive : x);
+        ring[(w + i) & kMask] = kept(M == TAPE ? sat(x * drive) * invDrive : x);
         pk = fmaxf(pk, fabsf(y));
         ol[i] = or_[i] = kLoud * y;
     }
     s.at = next; s.fb = fb; s.tone = tone; s.cut = cut; s.lp = lp; s.hp = hp; s.holdPh = holdPh; s.hold = hold; s.level = level;
+    if (M == LORES) {
+        const float keep = 1.0f - (float)n * kListen;
+        s.inE = s.inE * keep + inE;
+        s.outE = s.outE * keep + outE;
+    }
+    s.loud = fmaxf(pk, s.loud * (1.0f - (float)n * kFall));
     s.w = (w + n) & kMask;
     return pk + 0.0f * (all + s.hp);   // (fmaxf drops what is not a number: this shows it)
 }
