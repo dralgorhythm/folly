@@ -611,7 +611,7 @@ A card Folly cannot use does no harm. Folly starts, plays the demo and says what
 
 Folly writes in these places and nowhere else:
 
-- `CATHODE`: your songs, your sounds and your settings.
+- `MY FOLLY`: your songs, your sounds and your settings.
 - `Sample/REC`: your takes.
 - `Export`: what you export.
 
