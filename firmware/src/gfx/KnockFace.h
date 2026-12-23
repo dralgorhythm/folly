@@ -23,6 +23,8 @@ struct KnockScene {
     bool farLong = false;             // a hit of their own: the window stays lit longer
     uint32_t ringMs[kKnockRings] = {kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo};   // since each of yours, the last one first
     int hits = 0;                     // how many yours are, all told: your lantern stays on after the first
+    int lit = 0;                      // lights on our shore that were on already
+    bool farStays = false;            // the far window is on, hit or no hit
     float words = 0.0f;               // how plainly KNOCK BACK stands there, 0..1
 };
 void drawKnock(Canvas& cv, const KnockScene& s);
@@ -38,6 +40,17 @@ struct ShoreScene {
 };
 static_assert(app::kFinds == kShoreLights, "a light for each find");
 void drawShore(Canvas& cv, const ShoreScene& s);
+#endif
+#if DBOY_PORCH
+// The same evening from across the water (tools/art/porch.py): theirs is the porch we sit on now, and the far light is your lantern
+struct PorchScene {
+    const Backdrop* cast = nullptr;
+    uint32_t ms = 0;
+    uint32_t yoursMs = kMovesLongAgo, theirsMs = kMovesLongAgo;   // since your last hit, far off, and theirs
+    uint32_t waveMs = kMovesLongAgo;                              // since they began to wave
+    float words = 0.0f;
+};
+void drawPorch(Canvas& cv, const PorchScene& s);
 #endif
 const Backdrop* evening(const Backdrop* dusk, int step);   // the shore at that hour, 0..kEveningSteps; null: none on the card
 

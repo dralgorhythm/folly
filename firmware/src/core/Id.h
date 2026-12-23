@@ -47,6 +47,7 @@ constexpr UnitId Evening = 31;  // no unit either: the shore of the knock (gfx/K
 constexpr UnitId FindsVillage = 32;   // as FindsBeach
 constexpr UnitId FindsWoods = 33;
 constexpr UnitId FindsLake = 34;
+constexpr UnitId Porch = 35;   // as Evening (gfx/KnockFace.cpp)
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and
