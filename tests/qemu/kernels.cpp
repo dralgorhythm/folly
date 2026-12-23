@@ -1350,7 +1350,9 @@ const Kernel kKernels[] = {
      [] { punch.process(outL, outR, kBlock); }},
     {"fx.punch.rec", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::REPEAT); punch.setBpm(120); punch.set(0, 0); },   /* REPEAT at the centre: it only records */
      [] { punch.process(outL, outR, kBlock); }},
-    {"fx.punch.repeat", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::REPEAT); punch.setBpm(120); punch.set(700, 0); punch.process(outL, outR, kBlock); },   /* REPEAT looping a sixteenth */
+    {"fx.punch.repeat", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::REPEAT); punch.setBpm(120); punch.set(0, 0);
+         for (int b = 0; b < (int)kRate / kBlock; ++b) { for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; } punch.process(outL, outR, kBlock); }   /* (it waits for a quarter of sound) */
+         punch.set(700, 0); punch.process(outL, outR, kBlock); },   /* REPEAT looping a sixteenth */
      [] { punch.process(outL, outR, kBlock); }},
     {"fx.punch.stop", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::TAPE); punch.setBpm(120); punch.set(-200, 0); },   /* TAPE stopping over a half note */
      [] { punch.process(outL, outR, kBlock); }},
