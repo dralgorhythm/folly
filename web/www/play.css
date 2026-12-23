@@ -1,0 +1,105 @@
+/* Online Folly: the panel, the song's name and one menu. On a phone the panel's own parts (panel.js) are laid out for thumbs, upright or on its side: the
+   eight knobs round the screen, the keys that are held and played, the ten lanes in one row at the bottom, and "All keys" for the other thirty. */
+body.online{height:100dvh;min-height:0;overflow:hidden}
+.top{display:flex;align-items:center;gap:16px;flex:none;height:52px;padding:0 28px}
+.top h1{font:400 28px/1.35 var(--hand);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#notKept{margin-left:auto;font-size:16px;line-height:20px;color:var(--red)}
+#more{flex:none;width:52px;height:44px;margin:0 -12px 0 0;padding:0 0 6px;border:0;background:none;color:inherit;font:600 26px/1 var(--read);letter-spacing:1px}
+#notKept:empty+#more{margin-left:auto}
+.online .pane{padding:0 20px 8px}
+.online #panelWrap{padding:6px 0 0;justify-content:center;gap:14px;overflow:hidden}
+.online #plate{box-shadow:0 0 0 .1cqw #0a0b0c,0 2.2cqw 2.6cqw -.6cqw #1d2a3a80,inset 0 .15cqw 0 #ffffff26}
+
+#menu{inset:52px 20px auto auto;margin:0;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 64px);overflow:auto;padding:14px 22px 18px;border:2px solid var(--ink);border-radius:var(--edge);background:var(--paper);color:var(--ink);font:400 17px/25px var(--read)}
+#menu .menubar{padding:0;font-size:18px} #menu .menubar nav{justify-content:space-between;gap:0;flex:1} #menu .menubar :is(.logo,.aside){display:none}
+#menu section{border-top:1.5px solid var(--line);margin-top:10px;padding-top:12px} #menu section p{margin:0 0 8px}
+#menu .btn{min-height:42px;margin:0 8px 0 0}
+#menu .sound,#menu .sound label{display:flex;align-items:center;gap:12px} #menu input[type=range]{accent-color:var(--ink);width:150px}
+#menu .dot{display:inline-block;width:11px;height:11px;background:none;border:2px solid var(--ink);box-shadow:none} #menu .dot.live{background:#3c7d5b}
+#menu #meter{background:var(--ink);border-radius:3px}
+.soft{color:var(--soft)} #menu #panelKeysHelp{font-size:16px;line-height:27px;text-align:left}
+@media (pointer:coarse){ #keysHelp{display:none} }
+
+/* ---- a phone, either way up */
+@media (max-width:700px) and (orientation:portrait),(max-height:500px) and (orientation:landscape){
+  body.online{background:#1a1b1e;color:#e4e6ea;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+  .online #notKept{color:#f0b9a0}
+  .online .pane{padding:0} .online #panelWrap{padding:0;overflow:visible;container-type:normal}
+  .online #panelHint,.online #plate :is(.bar,.jack,.screw,.lab,.tri){display:none}
+  body.online #plate{width:100%;height:100%;aspect-ratio:auto;flex:1;min-height:0;display:grid;border-radius:0;background:none;box-shadow:none;container-type:normal}
+  .online #plate>*{position:relative;left:auto;top:auto;width:auto;height:auto;transform:none;min-width:0;min-height:0}
+  .online #plate .key{display:none;flex-direction:column;gap:2px;margin:4px;border-radius:12px;background:linear-gradient(#2a2c31,#17181b);box-shadow:0 0 0 1.5px #34373d,0 3px 5px #0008,inset 0 1px 0 #ffffff14}
+  .online #plate .key svg{width:30px;height:30px} .online #plate .key .ch{font:600 23px/30px var(--read)}
+  .online #plate .key .nm{display:block;font:400 14px/16px var(--read);color:#b9bec7;pointer-events:none}
+  .online #plate .key.down{transform:translateY(2px);background:#33363c;box-shadow:0 0 0 1.5px #8a909b}
+  .online #plate .key.kept{color:#ffc04d;box-shadow:0 0 0 2px #ffc04d}
+  .online #plate :is([data-key=HAND],[data-key=FILL],[data-key=TEMP],[data-key=PLAY],[data-key=SHIFT],.step),.online #plate.open .key{display:flex}
+  .online #plate .step{margin:0 1.5px;border-radius:8px;background:linear-gradient(#54575e,#33353a 55%,#404349);box-shadow:0 0 0 1px #4a4d54,0 3px 5px #0008}
+  .online #plate .step.down{background:#6a6e77}
+  .online #plate .step .led{width:9px;height:9px;box-shadow:0 0 0 3px #0a0a0b}
+  .online #plate .step.lit{background:radial-gradient(circle,#e8ab45,#a07c45 60%,#8b7350)} .online #plate .step.lit .led{box-shadow:0 0 0 3px #0a0a0b,0 0 14px 6px #ffc04d}
+  .online #plate .bezel{border-radius:0;box-shadow:none;background:#000} .online #plate .bezel canvas{border-radius:0} .online #screenNote{padding:16px;font-size:16px}
+  .online #plate .enc{place-self:center;width:var(--knob);height:var(--knob);border:4px solid #f1f2f4;box-shadow:none;touch-action:none}
+  .online #plate .enc::before{content:"";position:absolute;inset:-8px -14px}   /* (a thumb is wider than the knob) */
+  .online #plate #allKeys{display:block;border:1.5px solid #6b717c;border-radius:10px;padding:0 14px;background:none;color:inherit;font:400 16px/1 var(--read)}
+  .online #plate.open #allKeys{background:#e4e6ea;color:#1a1b1e}
+  .online #plate.open .key:not(.step){margin:1px 2px;gap:0;border-radius:8px} .online #plate.open .key svg{width:22px;height:22px} .online #plate.open .key .ch{font-size:18px;line-height:22px} .online #plate.open .key:not(.step) .nm{font-size:12px;line-height:14px}
+}
+
+/* where a key stands on the instrument, for the folded plate with all its keys out: the row, and the column with the two blocks side by side */
+.online #plate.open :is([data-key=STOP],[data-key=PLAY],[data-key=REC],[data-key=PROJECTS],[data-key=SOUNDS],[data-key=MIX]){--r:0}
+.online #plate.open :is([data-key=ADD],[data-key=UP],[data-key=CLEAR],[data-key=WORLD],[data-key=SOURCE],[data-key=STEP]){--r:1}
+.online #plate.open :is([data-key=LEFT],[data-key=OK],[data-key=RIGHT],[data-key=EXCITE],[data-key=BODY],[data-key=COLOUR]){--r:2}
+.online #plate.open :is([data-key=COPY],[data-key=DOWN],[data-key=PASTE],[data-key=LISTEN],[data-key=FX],[data-key=DECK]){--r:3}
+.online #plate.open :is([data-key=MUTE],[data-key=FILL],[data-key=TEMP],[data-key=HOME],[data-key=INFO],[data-key=UNDO]){--r:4}
+.online #plate.open :is([data-key=STOP],[data-key=ADD],[data-key=LEFT],[data-key=COPY],[data-key=MUTE]){--c:0}
+.online #plate.open :is([data-key=PLAY],[data-key=UP],[data-key=OK],[data-key=DOWN],[data-key=FILL]){--c:1}
+.online #plate.open :is([data-key=REC],[data-key=CLEAR],[data-key=RIGHT],[data-key=PASTE],[data-key=TEMP]){--c:2}
+.online #plate.open :is([data-key=PROJECTS],[data-key=WORLD],[data-key=EXCITE],[data-key=LISTEN],[data-key=HOME]){--c:3}
+.online #plate.open :is([data-key=SOUNDS],[data-key=SOURCE],[data-key=BODY],[data-key=FX],[data-key=INFO]){--c:4}
+.online #plate.open :is([data-key=MIX],[data-key=STEP],[data-key=COLOUR],[data-key=DECK],[data-key=UNDO]){--c:5}
+
+/* ---- upright: sixty columns, so that rows of three, four, six and ten share one grid */
+@media (max-width:700px) and (orientation:portrait){
+  .top{height:calc(38px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 14px 0} .top h1{font:600 17px/1.35 var(--read)} #more{height:38px}
+  #menu{inset:calc(44px + env(safe-area-inset-top)) 12px auto 12px;width:auto}
+  .online #plate{--knob:50px;grid-template:58px auto 58px 46px minmax(44px,1fr) minmax(44px,1fr) minmax(72px,1.3fr)/repeat(60,1fr);padding:0 5px calc(10px + env(safe-area-inset-bottom));row-gap:2px}
+  .online #plate .bezel{grid-area:2/1/auto/-1;margin:0 -5px;aspect-ratio:16/9}
+  .online #plate .enc[data-key^=T]{grid-row:1} .online #plate .enc[data-key^=B]{grid-row:3}
+  .online #plate .enc[data-key$="1"]{grid-column:1/span 15} .online #plate .enc[data-key$="2"]{grid-column:16/span 15} .online #plate .enc[data-key$="3"]{grid-column:31/span 15} .online #plate .enc[data-key$="4"]{grid-column:46/span 15}
+  .online #plate :is([data-key=LEFT],[data-key=RIGHT],[data-key=MUTE],[data-key=UNDO]){display:flex}
+  .online #plate:not(.open) :is([data-key=LEFT],[data-key=RIGHT]){background:none;box-shadow:none;margin:0} .online #plate:not(.open) :is([data-key=LEFT],[data-key=RIGHT]) .nm{display:none}
+  .online #plate [data-key=LEFT]{grid-area:4/1/auto/span 9} .online #plate [data-key=RIGHT]{grid-area:4/26/auto/span 9}
+  .online #plate #pageName{display:grid;place-items:center;grid-area:4/10/auto/span 16;font:400 21px/1 var(--hand)}
+  .online #plate #allKeys{grid-area:4/42/auto/-1;margin:4px}
+  .online #plate [data-key=HAND]{grid-area:5/1/auto/span 15} .online #plate [data-key=FILL]{grid-area:5/16/auto/span 15} .online #plate [data-key=TEMP]{grid-area:5/31/auto/span 15} .online #plate [data-key=MUTE]{grid-area:5/46/auto/span 15}
+  .online #plate [data-key=SHIFT]{grid-area:6/1/auto/span 15} .online #plate [data-key=PLAY]{grid-area:6/16/auto/span 30} .online #plate [data-key=UNDO]{grid-area:6/46/auto/span 15}
+  .online #plate:not(.open) [data-key=PLAY] svg{width:42px;height:42px}
+  .online #plate .step{grid-row:7;grid-column:span 6;margin-top:6px}
+  .online #plate.open{grid-template-rows:auto 46px repeat(6,minmax(36px,1fr)) minmax(56px,104px)}
+  .online #plate.open :is(.enc,#pageName){display:none}
+  .online #plate.open .key:not(.step){grid-area:calc(3 + var(--r))/calc(1 + var(--c) * 10)/auto/span 10}
+  .online #plate.open [data-key=HAND]{--r:5;--c:0} .online #plate.open [data-key=SHIFT]{--r:5;--c:5}
+  .online #plate.open .bezel{grid-row:1} .online #plate.open #allKeys{grid-row:2} .online #plate.open .step{grid-row:9}
+}
+
+/* ---- on its side: a thumb each end. Opened, the keys stand where the instrument has them */
+@media (max-height:500px) and (orientation:landscape){
+  .online #plate{--in:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--lanes:clamp(56px,20dvh,76px);--tall:calc(100dvh - 16px - var(--lanes));--shot:calc((var(--tall) - 92px) * 1.7778);--knob:38px;--k:min(48px,calc((100vw - 2 * var(--in) - var(--shot) - 100px) / 6));display:block}
+  .top{position:fixed;z-index:2;top:4px;right:max(152px,calc(140px + env(safe-area-inset-right)));width:auto;height:44px;padding:0} .top h1{position:absolute;opacity:0;pointer-events:none} #more{margin:0;width:44px}
+  .top #notKept{position:fixed;left:max(168px,calc(156px + env(safe-area-inset-left)));top:10px;width:84px;font-size:12px;line-height:15px}
+  #menu{inset:8px 12px auto auto;max-height:calc(100dvh - 16px)}
+  .online #plate>*{position:absolute} .online #plate .key:not(.step){margin:0}
+  .online #plate .bezel{top:52px;height:calc(var(--tall) - 92px);width:var(--shot);left:calc(50% - var(--shot) / 2)}
+  .online #plate .enc{border-width:3px;left:calc(50% + (var(--i) - 1.5) * var(--shot) / 4 - var(--knob) / 2);top:9px} .online #plate .enc[data-key^=B]{top:calc(var(--tall) - 35px)}
+  .online #plate:not(.open) :is([data-key=HAND],[data-key=FILL],[data-key=TEMP]){left:var(--in);width:108px;height:calc(var(--tall) / 3 - 6px);top:calc(7px + var(--at) * var(--tall) / 3)}
+  .online #plate:not(.open) [data-key=HAND]{--at:0} .online #plate:not(.open) [data-key=FILL]{--at:1} .online #plate:not(.open) [data-key=TEMP]{--at:2}
+  .online #plate:not(.open) :is([data-key=PLAY],[data-key=SHIFT],[id=allKeys]){right:var(--in);width:108px;height:calc(var(--tall) * .28 - 6px);top:calc(7px + var(--tall) * var(--at))}
+  .online #plate:not(.open) [data-key=PLAY]{--at:0;height:calc(var(--tall) * .44 - 6px)} .online #plate:not(.open) [data-key=SHIFT]{--at:.44} .online #plate:not(.open) #allKeys{--at:.72}
+  .online #plate .step{margin:0;bottom:8px;height:calc(var(--lanes) - 4px);--wide:calc((100% - 2 * var(--in) - 2 * var(--ends,0px)) / 10);width:calc(var(--wide) - 5px);left:calc(var(--in) + var(--ends,0px) + var(--i) * var(--wide) + 2.5px)}
+  .online #plate.open .key:not(.step){margin:0;right:auto;width:calc(var(--k) - 4px);height:calc(var(--tall) / 5 - 4px);top:calc(7px + var(--r) * var(--tall) / 5);left:calc(var(--in) + var(--c) * var(--k))}
+  .online #plate.open .key:is([data-key=PROJECTS],[data-key=WORLD],[data-key=EXCITE],[data-key=LISTEN],[data-key=HOME],[data-key=SOUNDS],[data-key=SOURCE],[data-key=BODY],[data-key=FX],[data-key=INFO],[data-key=MIX],[data-key=STEP],[data-key=COLOUR],[data-key=DECK],[data-key=UNDO]){left:auto;right:calc(var(--in) + (5 - var(--c)) * var(--k))}
+  .online #plate.open{--ends:62px} .online #plate.open [data-key=HAND]:not(.step),.online #plate.open [data-key=SHIFT]:not(.step){top:auto;bottom:8px;height:calc(var(--lanes) - 4px);width:56px}
+  .online #plate.open [data-key=HAND]:not(.step){left:var(--in)} .online #plate.open [data-key=SHIFT]:not(.step){left:auto;right:var(--in)}
+  .online #plate.open #allKeys{padding:0;width:52px;height:40px;top:calc(var(--tall) - 35px);right:calc(var(--in) + 3 * var(--k))}
+}
