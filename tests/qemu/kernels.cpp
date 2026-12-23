@@ -545,8 +545,7 @@ void laneFx(std::initializer_list<core::UnitId> effects, int model = 0, bool lit
     laneChain.set(s, {});
 }
 void laneFxBlock() {
-    lanePool.place.beat += (float)kBlock * 2.0f / kRate;   // (the song plays, at 120 BPM)
-    if (lanePool.place.beat >= fx::lane::kPlaceBeats) lanePool.place.beat -= fx::lane::kPlaceBeats;
+    if (lanePool.place.playing) lanePool.place.beat += (float)kBlock * 2.0f / kRate;   // (120 BPM)
     for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; }
     lanePool.step();
     if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, true, true);
@@ -1529,7 +1528,7 @@ void laneFxRows() {
             measure({name, [] {
                 laneFx({laneRow.id}, laneRow.model, laneRow.lite);
                 const bool bar = fx::lane::find(laneRow.id)->place != nullptr;
-                lanePool.place = {bar ? fx::lane::kPlaceBeats - 1.05f : 0.0f, bar};
+                lanePool.place = {fx::lane::kPlaceBeats - 1.05f, bar};
                 for (int b = 0; bar && b < 400; ++b) { for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); } laneFxBlock(); }   // count-ok: past the catch's first slice
             }, laneFxBlock});
         }
