@@ -36,7 +36,8 @@ LATE, AHEAD = 0.93, 0.75   # of a block: the dearest one today; the mean over a 
 QUARTER = 344              # blocks
 FIRST_STARTER = 3          # its row (tests/qemu/board.cpp Row)
 STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
-STARTER_MOST = 75          # % of a block, no effect added: over about 70 the load control rests most of what a player adds (#1456)
+STARTER_MOST = 65          # % of a block, no effect added: over about 70 the load control rests most of what a player adds (#1456)
+STARTER_MORE = {"VENDING MACHINE": 72}   # what a song may take instead, and why: ten lanes at 160 BPM, half of them PRISM, and it is what rings that costs, not what starts
 
 
 def layout():
@@ -176,8 +177,8 @@ def check_starters(board, base):
     if not rows:
         return print(f"no Starter's song or kit differs from {base}")
     most = table(board, STARTER_BLOCKS, rows, (0, 0, 0, 0), 0)
-    if over := [f"{name} ({m:.1f}% at block {at})" for name, m, at in most if m > STARTER_MOST]:
-        sys.exit(f"over {STARTER_MOST}% of a block: {', '.join(over)}. tools/starters.py's notes (Dense) say what makes a song lighter")
+    if over := [f"{name} ({m:.1f}% at block {at})" for name, m, at in most if m > STARTER_MORE.get(name, STARTER_MOST)]:
+        sys.exit(f"over {STARTER_MOST}% of a block, or its own limit in STARTER_MORE: {', '.join(over)}. tools/starters.py's notes (Dense) say what makes a song lighter")
 
 
 def why(board, tmp, row, block, slots, control):

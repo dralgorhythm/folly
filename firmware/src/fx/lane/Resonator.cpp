@@ -32,7 +32,7 @@ const ParamDef kDefs[kParams] = {
     {"WIDTH", 0, 1000, 600, core::Display::Permille, 0, nullptr},
     {"LOW CUT", 0, 1000, 400, core::Display::Permille, 0, nullptr},
 };
-const uint8_t kPages[kModels][cap::kPageKnobs] = {{NOTE, CHORD, RING, TONE, WIDTH, LOW_CUT, kNoValue, WET}, {NOTE, CHORD, RING, TONE, WIDTH, LOW_CUT, kNoValue, WET}};
+const uint8_t kPages[kModels][cap::kPageKnobs] = {{NOTE, CHORD, RING, TONE, WIDTH, kNoValue, LOW_CUT, WET}, {NOTE, CHORD, RING, TONE, WIDTH, kNoValue, LOW_CUT, WET}};
 
 constexpr int kRing = 1024, kMask = kRing - 1, kStep = kRing + 72;   // floats a string; the gap keeps the four off the same lines of the cache
 constexpr int kFade = 128;                                           // samples from one note to the next
@@ -275,7 +275,7 @@ constexpr EffectDesc kResonator = {
     core::unit::LaneResonator, "RESONATOR", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kStrings * kStep * sizeof(float), 0.1f,
     {{NOTE, kOct}, {RING, 1000}, {TONE, 1000}, {CHORD, kChords - 1}},   // count-ok: how far a mover takes each
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
-    false, nullptr, nullptr, nullptr, noteAt, real, level};
+    false, nullptr, nullptr, nullptr, noteAt, real, nullptr, level};
 static_assert(fitsCaps(kResonator), "RESONATOR fits its unit");
 
 }  // namespace lane

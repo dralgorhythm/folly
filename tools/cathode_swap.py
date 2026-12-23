@@ -5,7 +5,7 @@
 
 Reads content/prism-migrated/report.tsv (tools/cathode_migrate.py). A preset that passes (both notes A/B under rule_1win) has its file in
 content/<folder>/ replaced by content/prism-migrated/<folder>/<same name>; one that fails is taken off the card (its translation stays in
-content/prism-migrated, and the CATHODE original in git history). Run after each migrate (it is idempotent).
+content/prism-migrated, and the CATHODE original in git history). Run after each change there (it is idempotent).
 --check: fail if any CATHODE file is left in a swapped folder, or a passing preset's file differs from its translation.
 """
 import csv
@@ -20,10 +20,10 @@ MIG = os.path.join(ROOT, "content/prism-migrated")
 CATHODE_ENGINE = 1   # core::unit::Cathode, in a version 2 file's engine field; a version 1 file (148 bytes) is CATHODE too
 
 
-def translation(folder, mig):
-    """The card's file for a translation: with its trim (tools/card_levels.py), but in candidates, which no card gets."""
-    b = open(mig, "rb").read()
-    return b if folder == "candidates" else leveled(b)
+def translation(mig):
+    """The card's file for a translation: with its trim (tools/card_levels.py)."""
+    with open(mig, "rb") as f:
+        return leveled(f.read())
 
 
 def is_cathode(path):
@@ -36,7 +36,7 @@ def main():
     check = "--check" in sys.argv[1:]
     rows = list(csv.DictReader(open(os.path.join(MIG, "report.tsv")), delimiter="\t"))
     bad, moved, dropped = [], 0, 0
-    folders = sorted({r["source"] for r in rows if r["source"] not in ("builtin", "factory")})
+    folders = sorted({r["source"] for r in rows if r["source"] not in ("builtin", "factory", "candidates")})   # (no card gets the candidates: their translations stay where they are)
     for folder in folders:
         src, dst = os.path.join(MIG, folder), os.path.join(ROOT, "content", folder)
         passing = {r["id"] for r in rows if r["source"] == folder and r["pass"] == "yes"}
@@ -46,11 +46,11 @@ def main():
             want = str(int(name.split(" ")[0])) in passing
             have = os.path.exists(path)
             if check:
-                if want != have or (want and translation(folder, mig) != open(path, "rb").read()):
+                if want != have or (want and translation(mig) != open(path, "rb").read()):
                     bad.append(f"{folder}/{name}")
                 continue
-            if want and (not have or translation(folder, mig) != open(path, "rb").read()):
-                open(path, "wb").write(translation(folder, mig))
+            if want and (not have or translation(mig) != open(path, "rb").read()):
+                open(path, "wb").write(translation(mig))
                 moved += 1
             elif not want and have:
                 os.remove(path)

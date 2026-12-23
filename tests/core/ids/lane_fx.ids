@@ -62,6 +62,15 @@ phaser.5 FEEDBACK
 phaser.6 WIDTH
 phaser.7 TONE
 phaser.model.0 PHASER
+stutter.0 WET
+stutter.1 MODEL
+stutter.2 SIZE
+stutter.3 EVERY
+stutter.4 LENGTH
+stutter.5 SPEED
+stutter.6 FADE
+stutter.7 TONE
+stutter.model.0 STUTTER
 resonator.0 WET
 resonator.1 MODEL
 resonator.2 NOTE

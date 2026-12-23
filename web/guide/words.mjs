@@ -58,13 +58,13 @@ export const left = {
   "FACE BACK": ["Back", "the part before", move], OK: ["OK", "yes, that one", move], "FACE ON": ["On", "the next part, on the bar", move],
   COPY: ["Copy", "a lane", move], "LANE DOWN": ["Lane down", "", move], PASTE: ["Paste", "", move],
   MUTE: ["Mute", "hold, tap lanes", hold], FILL: ["Fill", "hold: it builds. Let go: it lands", hold], TEMP: ["Temp", "hold, turn, let go: all back", hold],
-  HAND: ["Hand", "hold to see your cards", plain],
+  KNOBS: ["Knobs", "hold and turn: big steps, or the choice above", plain],
 };
 export const right = {
   PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "tried in the song", page], MIX: ["Mix", "your lanes, on a stage", page],
   WORLD: ["World", "", sound], SOURCE: ["Source", "who plays this lane", sound], STEP: ["Step", "lane keys become steps", sound],
   EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter and grit", sound],
-  MOD: ["Movers", "a sound that moves by itself", sound], FX: ["Effects", "three on each lane", sound], DECK: ["Deck", "cards and song order", sound],
-  HOME: ["Home", "the ten lanes", plain], INFO: ["Info", "key and chords", plain], UNDO: ["Undo", "256 back", plain],
+  MOD: ["Movers", "a sound that moves by itself", sound], FX: ["Effects", "three on each lane", sound], DECK: ["Deck", "hold: your cards. Tap: song order too", sound],
+  HOME: ["Home", "the ten lanes. Hold: the Grounds", plain], INFO: ["Info", "key and chords", plain], UNDO: ["Undo", "256 back", plain],
   SHIFT: ["Shift", "hold: the screen names every key", plain],
 };

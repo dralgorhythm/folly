@@ -8,7 +8,7 @@ SWING: How late the off-beat steps fall.
 ENERGY: How much of every rhythm is heard when nobody touches it: BREAK, GROUND, LIFT or PEAK.
 MAIN: The volume of everything.
 ROOT: The note the lane plays.
-KICK: On a sampler lane this is its sample, named for the folder it is in. SHIFT and turn picks another folder.
+KICK: On a sampler lane this is its sample, named for the folder it is in. Hold KNOBS and turn to pick another folder.
 LEVEL: The lane's own volume.
 LENGTH: How many steps before the lane repeats.
 FILTER: Left closes the lane down to its low end, right thins it to its top. The middle leaves it alone.
@@ -33,7 +33,7 @@ COMBINE: How the world and the lane's own steps mix.
 CHANNEL: Which of the world's voices this lane listens to.
 LANE: The lane to follow.
 KIND: Which kind of phrase to look through.
-PHRASE: The phrase. It lands on the bar; with SHIFT, at the next step.
+PHRASE: The phrase. It lands on the bar; with KNOBS held, at the next step.
 RATE: The phrase at NORMAL, HALF or DOUBLE speed.
 FILL: What the lane does while FILL is held: OFF, hits harder (ACCENT), rolls into the bar (ROLL), or BOTH.
 LEAN: How far the whole lane plays early or late, up to half a step each way. The steps keep their own NUDGE.
@@ -139,6 +139,15 @@ FEEDBACK: Makes it ring, from a soft swirl to a whistle.
 WIDTH: How far apart the left and the right sweep.
 TONE: How bright what comes out is.
 
+[FX RESONATOR]
+WET: How much of it you hear, against the sound as it came in.
+NOTE: How high its strings are tuned. They stay in the song's key.
+CHORD: The notes the four strings make together, from one note to a wide chord.
+RING: How long the strings go on after a hit.
+TONE: How bright they ring.
+WIDTH: How far the strings spread from left to right.
+LOW CUT: Takes the low end out of the ringing, so a kick stays clear.
+
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.
 RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.
@@ -159,7 +168,7 @@ PUMP: How far the lane steps back when the kick lands.
 DELAY: How much goes to the first shared effect, a delay unless you change it.
 REVERB: How much goes to the second shared effect, a reverb unless you change it.
 
-[MIX SHIFT HELD]
+[MIX KNOBS HELD]
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off. Its page can make it REPEAT or TAPE.
 WIDTH: The whole mix, from mono to extra wide.
 LOW: The low notes of everything.
@@ -220,7 +229,7 @@ ENGINE: Shows one engine's sounds, or ALL. If it has none for your ROLE, you see
 ROLE: Shows one kind of sound: kicks, basses, pads and so on. On a sampler lane it also reaches KITS and ALTERNATES.
 CATEGORY: Shows one folder of samples.
 LANE: The lane that gets the sound.
-TYPE: SHIFT and turn makes the lane a synth or a sampler.
+TYPE: Hold KNOBS and turn, and it makes the lane a synth or a sampler.
 SCROLL: Moves through the list. Stop, and you hear the sound.
 SCROLL x3: The same, three at a time.
 OK: A reminder: the three bars load the sound.
@@ -231,7 +240,7 @@ LENGTH: The next shorter sound to the left, the next longer one to the right.
 [PROJECTS]
 CURSOR: Which letter of the song's name to change. It works on the song you are in, once that is saved.
 CHARACTER: Changes that letter. Save the song to keep its new name.
-ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, then EXPORT. With SHIFT it jumps from one of these to the next.
+ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, then EXPORT. With KNOBS held it jumps from one of these to the next.
 PACK: Goes from one Starter Pack to the next, on its first song.
 EXPORTS: What to export: the song, once its SONG page has a part, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
@@ -285,7 +294,7 @@ SPLIT: Turn right to cut it in two.
 MERGE: Turn right to join it to the one before.
 
 [SAMPLER SAMPLE]
-KICK: The sample, named for its folder. SHIFT and turn picks another folder.
+KICK: The sample, named for its folder. Hold KNOBS and turn to pick another folder.
 START: Where in the sample it starts.
 END: Where it stops.
 PLAY: ONESHOT plays to the end, GATED stops with the step, LOOP goes round.
@@ -597,6 +606,7 @@ SPRING: The twang of an old amp.
 CLOUD: A wash with an octave shimmering above it.
 
 [messages]
+HoldAndTurn: Nothing lies above this page. Hold {{key:KNOBS}} and turn, and the knob takes big steps.
 EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:OK}}, {{knob:FX/EFFECT}} to `EMPTY`.
 AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
 ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.
@@ -615,7 +625,7 @@ NothingToUndo: You are back as far as UNDO goes.
 NothingToRedo: There is nothing to bring back: UNDO has not been used, or you have changed something since.
 LaneIsMuted: A muted lane plays nothing that could be kept. Unmute it, let the Ground go round once, and press {{key:PRINT}} again.
 NotOnSteps: Something other than its own steps plays this lane, so a step you write there is not heard. Press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`.
-UndoIsS: On this key {{key:SHIFT}} does nothing any more. The right S is UNDO.
+UndoIsS: On this key {{key:SHIFT}} does nothing here. The right S is UNDO.
 NotUndone: UNDO could not take that back. Nothing has changed.
 SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to a new song to start one.
 WorkUnreadable: The song you were on could not be read, so the demo is playing. Your saved songs are still on {{key:PROJECTS}}.
@@ -647,7 +657,7 @@ PresetListFull: The list can hold no more. Delete some sounds on a computer.
 NameTaken: Another sound has that name. Change a letter.
 CannotSaveThat: There is nothing on this lane that can be saved as a sound.
 PresetUnreadable: That file is damaged. Copy it again from the install package.
-ShiftChangesInstrument: Changing a lane between synth and sampler loses its sound, so hold {{key:SHIFT}} while you turn.
+ShiftChangesInstrument: Changing a lane between synth and sampler loses its sound, so hold {{key:KNOBS}} while you turn.
 LetGoOfTemp: Let go of {{key:TEMP}}, then press {{key:UNDO}} again.
 KitTookTweak: You were holding {{key:TEMP}} when a new kit or sound came in. Its own values stand.
 NotExported: Nothing was written. Try again.
@@ -661,10 +671,10 @@ KitStays: That kit came with Folly, or with the card. You can delete only the on
 KitNameTaken: A kit that came with Folly has that name. The third knob changes the letter that the second one picks.
 KitNeedsName: The second knob picks a place and the third a letter. Then keep the kit again.
 KitsFull: The card holds as many kits as it can. Go to one of your own and press {{key:CLEAR}} twice.
-NoCardCopied: On the table, pick a card you made and press {{key:COPY}} first.
+NoCardCopied: On HAND, the first page of {{key:DECK}}, pick a card you made and press {{key:COPY}} first.
 CopiesOwnCards: Cards that come with Folly are in every song already. Only the ones you make need copying.
 PrintWantsAPass: Let the Ground play from its start to its end once. Then {{key:PRINT}} has all of it to keep.
 UndoAgainStops: The next thing to go back is a whole song, and the music is playing. Press {{key:UNDO}} again to stop and have it back.
 UndoOlder: The next thing to go back is more than half a minute old, and the music is playing. Press {{key:UNDO}} again if you mean it.
 RedoAgainStops: The same, the other way: {{key:SHIFT}} with {{key:UNDO}} once more stops the music and brings the later song back.
-ShiftForSynth: This lane plays samples, and there are none of this kind. Hold {{key:SHIFT}} and turn {{knob:SOUNDS/TYPE}} for a synth lane.
+ShiftForSynth: This lane plays samples, and there are none of this kind. Hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} for a synth lane.

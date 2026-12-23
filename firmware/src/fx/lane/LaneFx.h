@@ -40,7 +40,7 @@ struct Point { uint8_t value; int16_t by; };
 
 struct Preset { const char* name; int16_t v[cap::kFxValues]; };
 
-// What a value stands for in the world, for a knob whose 0..1000 is a place on a travel: the number the sound is made with. None: it reads as its ParamDef says.
+// What a value stands for in the world, for a knob whose 0..1000 is a place on a travel: the number the sound is made with. None: it reads as its ParamDef says (and `x` may still say what a list's word comes to).
 enum class In : uint8_t { None, Hz, Ms, Sec };
 struct Real { float x; In in; };
 
@@ -50,6 +50,10 @@ struct Song {
     uint8_t key = 0, scale = 0;
     bool operator==(const Song& o) const { return bpm == o.bpm && key == o.key && scale == o.scale; }
 };
+
+// Where the song is as a block starts, in beats since PLAY, round and round in kPlaceBeats (four bars)
+constexpr float kPlaceBeats = 16.0f;   // count-ok: four bars of four
+struct Place { float beat = 0.0f; bool playing = false; };
 
 struct EffectDesc {
     UnitId          id;
@@ -68,7 +72,7 @@ struct EffectDesc {
     // Control rate: once when a value or the song's tempo or key moves and, while a mover reaches it, every block. Cheap, no libm call (lean::fastExp2 is one line), and
     // everything audible glides from here.
     void  (*set)(void* state, const int16_t* v, const Song& song);
-    // n samples (even, 2..64): the lane's sound in, the effect alone out. The buffers may be the same ones, so read a sample before writing it. The effect comes out about as loud as what came in. Returns the block's peak, before any level of its own,
+    // n samples (a multiple of 4, up to 64): the lane's sound in, the effect alone out. The buffers may be the same ones, so read a sample before writing it. The effect comes out about as loud as what came in. Returns the block's peak, before any level of its own,
     // and not a number when something it keeps is none: the host then starts it again.
     float (*process)(void* state, void* line, const float* l, const float* r, float* outL, float* outR, int n);
     float (*cost)(const int16_t* v);           // voice units while it runs, for the governor and the meter: a model of the board says whether it is right (tests/qemu/lane_costs.cpp), until a card has timed it (#1239)
@@ -84,6 +88,7 @@ struct EffectDesc {
     float (*sweep)(const void* state) = nullptr;   // for its page: where what it moves by itself is now, 0 low to 1 high. nullptr: it moves nothing a page draws
     // What value `k` of `v` stands for. set() takes it from here too, so the panel says what is heard. nullptr: every knob reads as its ParamDef
     Real  (*real)(const int16_t* v, int k) = nullptr;
+    void  (*place)(void* state, const Place& at) = nullptr;   // before every process(), for an effect that plays in time with the bar
     float (*level)(const void* state, int k) = nullptr;   // for its page: how strong part k of it sounds now, about 0 to 1, for a sound made of parts (RESONATOR's strings)
 };
 
@@ -100,7 +105,7 @@ float echoMs(int time, float bpm);   // what DELAY's TIME says (Delay.cpp): its 
 constexpr int kStrings = 4;   // RESONATOR's (Resonator.cpp)
 void stringNotes(const int16_t* v, const Song& song, uint8_t* notes);   // the MIDI note each is tuned to, for its page
 // What each record costs while it runs, and in its cheaper way (the same, if it has none), for the governor: 0 with its WET at 0, unless a mover opens it (`opened`, a bit a record).
-struct Units { float full[cap::kLaneFx], lite[cap::kLaneFx]; };
+struct Units { float full[cap::kLaneFx], lite[cap::kLaneFx]; uint8_t last = 0; };   // last: the records it gives up after the others (cost::setSlots)
 Units unitsOf(const Settings& s, uint8_t opened = 0);
 
 // What an EXP knob reads: 0..1000 on the turn, `lo` to `hi` by equal ratios. No libm.
@@ -130,6 +135,7 @@ class LaneFxPool {
     void wipe();   // clears every line that no effect runs on, at once. Main loop, with the effects held: megabytes a second, not a block's work
     bool clearing() const { return clearing_; }   // a line still holds something old: step() has work, though no lane may
     float sampleRate() const { return sr_; }
+    Place place;   // of the block being played: LaneRack::at()
     int inUse() const;
 
    private:
@@ -158,7 +164,7 @@ class LaneChain {
 
     bool idle() const;      // nothing here changes the lane's sound, adds to it or waits to: process() need not be called. Else once a block, played or not
     bool ringing() const;   // an effect is awake: a tail may still sound
-    // n samples (even, 2..64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
+    // n samples (a multiple of 4, up to 64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
     void process(float* l, float* r, int n, bool sounding, bool before);
     void clear();           // every tail gone at once: the lane is silent
     float level(int record, int k) const;   // as sweep(): EffectDesc::level, 0 if nothing runs or it has no parts

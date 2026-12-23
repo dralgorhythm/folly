@@ -68,10 +68,10 @@ All of these were played by a script on the real panel code. It finds dead ends 
 
 |  | Stock | Nemesis | Folly |
 | --- | --- | --- | --- |
-| Songs to start from | Five projects on its card | Three | 24 Starters in six packs, and a demo |
-| Kits | Five on its card | Not counted | 48: 14 built in, 34 on the card |
-| Sounds | 2,500 samples on its card | 200 presets | 445 preset files on the card, and 384 samples in seven packs, all free to share |
-| Ready-made parts | Seven fill types | Euclid rhythms | 65 phrases, and 43 cards to play over a song |
+| Songs to start from | Five projects on its card | Three | 27 Starters in six packs, and a demo |
+| Kits | Five on its card | Not counted | 54: 14 built in, 40 on the card |
+| Sounds | 2,500 samples on its card | 200 presets | 486 preset files on the card, and 384 samples in seven packs, all free to share |
+| Ready-made parts | Seven fill types | Euclid rhythms | 66 phrases, and 43 cards to play over a song |
 
 The rule that keeps it honest: a feature ships with the sounds that show it, and a check lists any that doesn't.
 

@@ -25,7 +25,7 @@ constexpr uint32_t kStepB4 = 0x231d18, kCellText = 0xddd3c2, kOffText = 0x756959
 // letter-spacing in 1/16 px: .02em, .04em, .06em, .1em of 16 px; -.02em of 25 px
 constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLs10 = 26, kLsVal = -8;
 constexpr int kOpacityOff = 140, kOpacity60 = 153, kOpacity62 = 158, kOpacity75 = 191, kOpacity85 = 217;
-// card stock and ink: HAND's cards and BROWSE's sleeves
+// card stock and ink: the hand's cards and BROWSE's sleeves
 constexpr uint32_t kCardStock = 0xe9dcbf, kCardInk = 0x2a2018, kCardShade = 0xcdbd9c, kCardLine = 0x6b5a46;
 inline uint32_t slotColour(CardSlot s) {   // the band of a card: when, what or where it changes; a Starter gold
     switch (s) {

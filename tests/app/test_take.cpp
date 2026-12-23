@@ -53,7 +53,7 @@ static void testTake() {
         r.key(Key::Glob); r.key(Key::Right);
         to(r, 18);
         ok(r.ui->take().count() == 3 && !r.pj->nRowEvents, "what landed is held, and the song is not touched yet: " + std::to_string(r.ui->take().count()));
-        r.ui->keyDown(Key::Spare); r.tap(0); r.ui->keyUp(Key::Spare);   // the card, on slot 2's first step
+        r.ui->keyDown(Key::Glob); r.tap(0); r.ui->keyUp(Key::Glob);   // the card, on slot 2's first step
         to(r, 34);
         r.ui->keyDown(Key::Info); r.ui->keyDown(Key::Shift); r.tap(3); r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Info);   // the chord IV, now
         to(r, 40);
@@ -146,7 +146,7 @@ static void testTake() {
             ok(r.tp.playing && !r.tp.songPlaying && r.ui->taking() && !r.ui->stepRecording(), "REC + PLAY on an empty song page: a song is being made, and no step is written");
             to(r, 36);
             mute(r, 2);   // the second time round Ground 1, now: step 37
-            r.ui->keyDown(Key::Glob); r.tap(1); r.ui->keyUp(Key::Glob);   // the double ring and a lane key: Ground 2 next
+            r.ui->keyDown(Key::Lane); r.tap(1); r.ui->keyUp(Key::Lane);   // the double ring and a lane key: Ground 2 next
             to(r, 70);    // Ground 2, step 6
             mute(r, 2);
             r.tp.nextPat = 0;
@@ -213,7 +213,7 @@ static void testTake() {
     }
     {   // a card that lay on the table before the take is heard in it, so the song has it too
         const uint16_t under = cardId("D07");
-        const auto lay = [&](Rig& r) { r.ui->keyDown(Key::Spare); r.tap(0); r.ui->keyUp(Key::Spare); };
+        const auto lay = [&](Rig& r) { r.ui->keyDown(Key::Glob); r.tap(0); r.ui->keyUp(Key::Glob); };
         const auto mute = [](Rig& r, int l) { r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Mute); r.tap(l); r.ui->keyUp(Key::Mute); r.ui->keyUp(Key::Shift); };
         Rig r; setUp(r, false);
         r.key(Key::Play); to(r, 2); lay(r); to(r, 18);
@@ -724,6 +724,7 @@ int main() {
     testPedal();
     testPerformances();
     testRoundLive();
+    testKeep();
     testSamplerKnobs();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

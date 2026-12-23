@@ -50,6 +50,7 @@ constexpr UnitId LaneChorus = 37;
 constexpr UnitId LaneCrush = 38;
 constexpr UnitId LaneAmp = 47;   // fx/lane/Amp.cpp: an effect a lane holds, as LaneDelay
 constexpr UnitId LanePhaser = 48;
+constexpr UnitId LaneStutter = 54;
 constexpr UnitId LaneResonator = 55;
 }  // namespace unit
 

@@ -34,6 +34,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L24 | Swing stretches the whole step, and ratchets, arpeggios, slices and gates inside it stretch with it |
 | L25 | Chance is dealt from the Ground's seed, so a song plays the same from every PLAY; a reseed is the way to new dice |
 | L26 | A card may have a LIFE in bars; when it ends the card lifts itself on the bar line, as a hand would |
+| L27 | Two hands. The left corner key (a ring with a line) is for the knobs and the right corner key (nine dots) for the keys, and neither does the other's job. A key that comes up with nothing used was a tap; one that was used while down was a hold. A page held and used is borrowed, and springs back. One slow click is one step on every knob, and a quick turn crosses it (`app/KeyFeel.h`, ctest two_hands, knob_feel) |
 
 ## Choices of feel (T)
 
@@ -59,7 +60,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | T44, T45 | Our own factory samples are CC0; the first pack stays under 6 MB on the card |
 | T48 | How-to lives in a key map made from the code; messages on the screen only say what happened |
 | T51 | A player's own library comes in through a script over a folder, and is heard on the device |
-| T55 | Each engine has 32 to 48 presets, and none makes more than 40% of the library |
+| T55 | Each engine has at least 32 presets, and none makes more than 40% of the library |
 | T58 | Five later cards: Stutter, Chipmunk, Pump, Music Box, Wrong Foot |
 
 ## Sections
@@ -81,7 +82,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | 12.3 | Every effect that is awake fits in 5 units together; an amp is priced as lanes. Measured costs: `docs/LEDGER.md` |
 | 13 | A project is one file that holds all it plays, so only loading reads the card |
 | 13.1 | The song row: Grounds in the order they play, how many times, and the changes that land inside them |
-| 13.2 | DECK's first face, TABLE: the three places, the ten hand cards, a cursor that picks one |
+| 13.2 | DECK's first face, HAND: the three places, the ten hand cards, a cursor that picks one |
 | 13.3 | Round, takes and recorded knob moves on the song row |
 | 14, 14.2 | Harmony: one chord the whole band hears. PITCH says how a lane follows: FREE, KEY (a degree of the scale), CHORD (a chord tone), or AUTO by the sound's role. STRAY lets a note land one step off |
 | 14.3 | A Ground's progression: chord slots as degrees, RATE, LENGTH, WANDER, BORROW from the parallel scale, and what moves it on |

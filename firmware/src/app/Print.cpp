@@ -11,7 +11,7 @@ namespace app {
 static constexpr int kHalfStep = cap::kTicksPerStep / 2;   // a hit belongs to the nearest step: −12..+11 ticks round it (lim::kMicro)
 static_assert(lim::kMicro.lo == -kHalfStep && lim::kMicro.hi == kHalfStep - 1, "the print offset is the step's timing offset (C1 §1.6)");
 
-void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int gate, PrintPlan& out) {
+void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int gate, PrintPlan& out, int32_t end) {
     const int window = groundSteps > 0 ? groundSteps : 1;
     out.window = window;
     out.len = window < cap::kMaxSteps ? window : cap::kMaxSteps;
@@ -20,17 +20,22 @@ void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int g
         freshStep(out.steps[j], gate);
         out.src[j] = kNoStep;
     }
-    const int32_t end = ring.lastStep();   // the step just read, and its place in the Ground
-    if (end < 0) return;
-    const int endPos = ring.lastPos();
+    const int32_t last = ring.lastStep();   // the step just read, and its place in the Ground
+    if (last < 0) return;
+    if (end == kNow) end = last;
+    const int endPos = ring.lastPos() - (int)(last - end);
     for (int32_t at = end - window + 1; at <= end; ++at) {   // (a hit queued ahead has not played)
         const int pos = ((endPos - (int)(end - at)) % window + window) % window;   // its place in the Ground
         ring.eachAt(lane, ring.source(lane, at), [&](const RingHit& h) {           // (a lane a card repeats: what it repeats there)
             if (pos >= out.len) { ++out.cut; return; }
-            if (stepOn(out.steps[pos])) { ++out.merged; return; }
+            const uint8_t src = ringGround(h) == ground ? h.step : kNoStep;
+            if (stepOn(out.steps[pos])) {   // two in one step: the lane's own before a World's or a leader's, then the harder one
+                out.merged += ringMicro(h) != out.steps[pos].micro;   // (on the same tick they were one hit to the ear)
+                const bool own = src != kNoStep, had = out.src[pos] != kNoStep;
+                if (own != had ? had : h.vel <= out.steps[pos].vel) return;
+            } else ++out.hits;
             out.steps[pos] = playedStep(h);
-            out.src[pos] = ringGround(h) == ground ? h.step : kNoStep;
-            ++out.hits;
+            out.src[pos] = src;
         });
     }
 }
@@ -53,6 +58,7 @@ int applyPrint(Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks
     memcpy(&g.steps[stepPos(lane, 0)], p.steps, sizeof(p.steps));
     LaneHead& h = g.lanes[lane];
     h.source = SRC_STEPS;   // frozen to steps
+    setStepRate(h, PR_NORMAL);   // (as they were heard)
     h.len = (uint8_t)p.len;
     h.euK = h.euR = 0;
     int want = 0, first = 0;
@@ -72,6 +78,21 @@ int applyPrint(Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks
     return want - put;
 }
 
+void keepBegins(Ground& out) {
+    for (int l = 0; l < cap::kLanes; ++l) clearLaneLocks(out, l);
+}
+
+int keepLane(const Project& pj, const Ground& was, Ground& out, int lane, PrintPlan& p) {
+    const LaneHead& h = was.lanes[lane];
+    const Phrase* const ph = h.source == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
+    for (int j = 0; ph && j < p.len; ++j) p.src[j] = kNoStep;   // (a phrase holds no locks: the lane's own steps are not heard)
+    int lost = applyPrint(out, lane, p, was.locks, was.nLocks);
+    out.lanes[lane].energy = ER_OFF;
+    for (int j = 0; ph && ph->kind == (uint8_t)Role::Chord && j < p.len; ++j)   // (a chord phrase's hits are chords: a chord lock each)
+        if (stepOn(p.steps[j]) && !setLock(out, stepPos(lane, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
+    return lost;
+}
+
 void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out) {
     out.len = h.len ? h.len : 1;
     out.window = out.len;
@@ -82,16 +103,16 @@ void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out) {
     }
     if (!ph.len) return;
     for (int i = 0; i < out.len; ++i) {
-        if (h.rate == PR_HALF && (i & 1)) continue;
-        const int k = h.rate == PR_HALF ? i / 2 : h.rate == PR_DOUBLE ? 2 * i : i;
+        if (phraseRate(h) == PR_HALF && (i & 1)) continue;
+        const int k = phraseRate(h) == PR_HALF ? i / 2 : phraseRate(h) == PR_DOUBLE ? 2 * i : i;
         const StepCore& a = ph.steps[(h.rotate + k) % ph.len];
         StepCore s = a;
-        if (h.rate == PR_DOUBLE) {
+        if (phraseRate(h) == PR_DOUBLE) {
             const StepCore& b = ph.steps[(h.rotate + k + 1) % ph.len];
             if (!stepOn(a)) s = b;
             if (stepOn(a) && stepOn(b) && ratchet(a) == 1) s.energy = packEnergy(energyLo(a), energyHi(a), 2);
             s.micro = (int8_t)(s.micro / 2);
-        } else if (h.rate == PR_HALF) {
+        } else if (phraseRate(h) == PR_HALF) {
             s.gate = gateOf(gateLen(s.gate) * 2);
             s.micro = (int8_t)clampi(s.micro * 2, lim::kMicro.lo, lim::kMicro.hi);
         }

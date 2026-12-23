@@ -13,10 +13,10 @@
 namespace fx {
 namespace lane {
 
-extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kResonator;
+extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator;
 
 // The registry: append a row, in the order the choosing face lists them.
-static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kResonator};
+static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter, &kResonator};
 int count() { return (int)(sizeof(kEffects) / sizeof(kEffects[0])); }
 const EffectDesc* at(int i) { return kEffects[i]; }
 const EffectDesc* find(UnitId id) {
@@ -32,6 +32,7 @@ DBOY_COLD Units unitsOf(const Settings& s, uint8_t opened) {
         const EffectDesc* d = s.rec[k].v[WET] > 0 || ((opened >> k) & 1u) ? find(s.rec[k].effect) : nullptr;
         u.full[k] = d ? d->cost(s.rec[k].v) : 0.0f;
         u.lite[k] = d && d->liteCost ? d->liteCost(s.rec[k].v) : u.full[k];
+        if (d && d->usesAmp) u.last |= (uint8_t)(1u << k);
     }
     return u;
 }
@@ -143,7 +144,7 @@ int LaneFxPool::inUse() const {
     return n;
 }
 
-void LaneChain::init(LaneFxPool* pool) {
+DBOY_COLD void LaneChain::init(LaneFxPool* pool) {
     pool_ = pool;
     for (Slot& s : slot_) {
         if (s.u) pool_->give(s.u);
@@ -286,6 +287,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             ir = wr;
         }
         if (d.lineBytes) { s.u->dirty = s.u->dirty > d.lineBytes ? s.u->dirty : d.lineBytes; s.u->clean = 0; }
+        if (d.place) d.place(s.u->state, pool_->place);
         const float pk = d.process(s.u->state, s.u->line, il, ir, wl, wr, n);
         if (!(pk < kRunaway)) {   // not a number, or running away: the lane goes on without it, and it starts again on a clean line
             pool_->give(s.u);

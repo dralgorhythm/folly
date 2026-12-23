@@ -18,7 +18,7 @@ export async function hands({ root, call, ev, ok, goto, viewport }) {
   })()`;
   const at = await ev(setUp);
   const byName = await ev("KEYMAP");
-  const SHIFT = "k30", REC = "k2", TEMP = "k14", HAND = "k31";
+  const SHIFT = "k30", REC = "k2", TEMP = "k14", KNOBS = "k31";
   const lane = (i) => "l" + i;
 
   // ---- the three hands: down, up, and turning a knob while keys are held
@@ -81,8 +81,8 @@ export async function hands({ root, call, ev, ok, goto, viewport }) {
       const other = k === lane(3) ? lane(5) : lane(3);
       await tried(`${hand}, ${at[k].name} held with a lane key and a knob`, async () => { await h.down(k); await h.tap(other); await h.turn("T2"); await h.up(k); }, during(k, [...press(other), "turn"]));
     }
-    await tried(`${hand}, HAND and SHIFT held with two lane keys`, async () => { await h.down(HAND); await h.down(SHIFT); await h.tap(lane(0)); await h.tap(lane(1)); await h.up(SHIFT); await h.up(HAND); },
-      during(HAND, during(SHIFT, [...press(lane(0)), ...press(lane(1))])));
+    await tried(`${hand}, KNOBS and SHIFT held with two lane keys`, async () => { await h.down(KNOBS); await h.down(SHIFT); await h.tap(lane(0)); await h.tap(lane(1)); await h.up(SHIFT); await h.up(KNOBS); },
+      during(KNOBS, during(SHIFT, [...press(lane(0)), ...press(lane(1))])));
   }
 
   // the mouse's short cut: SHIFT clicked holds for one key

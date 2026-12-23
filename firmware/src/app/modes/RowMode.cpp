@@ -277,6 +277,30 @@ bool RowMode::insert(int at, const RowSlot& as) {
     return true;
 }
 
+int RowMode::roomForPart() {
+    const Project& pj = p_.project();
+    if (pj.rowLen + (pj.rowLen ? 1 : 2) > cap::kRowSlots) { p_.say(Toast::RowFull); return -1; }   // count-ok: the Ground on show and the part
+    const Transport& tp = p_.transport();
+    const int g = nextEmptyGround(pj, tp.pat, true, tp.playing ? tp.nextPat : -1);   // (not the one it is about to play: the sequencer may be inside it)
+    if (g < 0) p_.say(Toast::NoEmptyGround);
+    return g;
+}
+
+void RowMode::addPart(int ground, const Ground& made, const char* name) {
+    Project& pj = p_.project();
+    p_.undoing().name(name, true);   // (another Ground than the one on show, and the song)
+    {
+        const AudioHold hold(p_.engine());
+        pj.grounds[ground] = made;
+    }
+    if (!pj.rowLen) insert(0, RowSlot{(uint8_t)p_.transport().pat, 1, 0, 0});
+    const int at = cursor() + 1;
+    insert(at, RowSlot{(uint8_t)ground, 1, 0, 0});
+    cursor_ = (uint8_t)at;
+    typed_ = -1;
+    p_.dirty();
+}
+
 void RowMode::showChanges(bool on) {
     changes_ = on;
     pick_ = 0;
@@ -366,6 +390,54 @@ void RowMode::dealRound() {
     p_.say(plays ? Toast::RoundNext : Toast::RoundDealt, round_);
 }
 
+// The last pass of the Ground on show, as the hit ring kept it, every lane of it: what is written is what was heard, so it plays the same each time.
+// A muted lane keeps its own steps (it was not heard, and stays muted), and so does a sampler's loop; a lane that had nothing to play is empty.
+void RowMode::keepThat() {
+    const Transport& tp = p_.transport();
+    const Project& pj = p_.project();
+    const HitRing* const ring = p_.status().hitRing();
+    const int from = tp.pat < kGrounds ? tp.pat : 0, steps = pj.grounds[from].bars * cap::kStepsPerBar;
+    int32_t end = -1, heard = 0;
+    if (ring) {
+        const AudioHold hold(p_.engine());   // (the ring is the audio interrupt's)
+        end = ring->lastStep() - 1;   // (a World's and a late hit of the step just read are still to come)
+        heard = ring->heard(from) - 1;
+    }
+    if (heard < steps) { p_.say(Toast::PrintWantsAPass, from + 1); return; }
+    const int to = roomForPart();
+    if (to < 0) return;
+    shows_ = Shows::Nothing;   // (would_ is what it draws from)
+    const Ground& was = pj.grounds[from];
+    Ground& made = would_->grounds[to];
+    made = was;
+    keepBegins(made);
+    int hits = 0, cut = 0, merged = 0, locks = 0;
+    for (int l = 0; l < kLanes; ++l) {
+        {
+            const AudioHold hold(p_.engine());   // (a lane at a time: a few hits read, and none is written over before `end` is far behind)
+            planPrint(*ring, from, l, steps, was.lanes[l].gate, plan_, end);
+        }
+        if (!plan_.hits && (laneMuted(pj, tp, l) || loopRuns(pj, was.lanes[l], l))) {   // (a loop runs by itself: it has no hits)
+            for (int i = 0; i < was.nLocks; ++i)
+                if (was.locks[i].pos / cap::kMaxSteps == l && !setLock(made, was.locks[i].pos, was.locks[i].key, was.locks[i].value)) ++locks;
+            continue;
+        }
+        locks += keepLane(pj, was, made, l, plan_);
+        hits += plan_.hits;
+        cut += plan_.cut;
+        merged += plan_.merged;
+    }
+    if (!hits) { p_.say(Toast::NothingPlaysHere); return; }
+    made.fitted = 0;
+    Str<cap::kUndoName> what;
+    what.add("KEEP GROUND ").num(to + 1);
+    addPart(to, made, what.c_str());
+    if (cut) p_.say(Toast::KeptHitsCut, cut);   // (past a lane's longest)
+    else if (locks) p_.say(Toast::KeptLocksLeft, locks);
+    else if (merged) p_.say(Toast::KeptMerged, merged);
+    else p_.say(Toast::GroundKept, to + 1);
+}
+
 bool RowMode::key(Key k) {
     shows_ = Shows::Nothing;
     Project& pj = p_.project();
@@ -383,9 +455,9 @@ bool RowMode::key(Key k) {
             cursor_ = (uint8_t)(n ? at + 1 : 0);
             p_.say(Toast::SlotAdded, cursor_ + 1);
             return true;
-        case Key::Add:   // SHIFT: deal the Round. (Alone it is PRINT, as anywhere)
-            if (!p_.ps.shift) return false;
-            dealRound();
+        case Key::Add:   // SHIFT: deal the Round. Alone it is PRINT, of the whole Ground
+            if (p_.ps.shift) dealRound();
+            else keepThat();
             return true;
         case Key::Clear:
             if (!n) { p_.say(Toast::SongEmpty); return true; }

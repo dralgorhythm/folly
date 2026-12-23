@@ -11,7 +11,7 @@ forge eb741d98
 forge_cast 1cb9e012
 fountains 1cfee889
 fxchorus 49775595
-fxchorus_cast 84fd8162
+fxchorus_cast d5dd85b9
 fxdelay 9a23ac6e
 fxdelay_cast fb2c235c
 fxreverb c218bd0c
@@ -19,7 +19,7 @@ fxreverb_cast cef39fe6
 grain a08d29ac
 grain_cast ff64f465
 lavender 4b29f032
-lavender_cast 1438f42b
+lavender_cast db6918d8
 loom d9a29fec
 loom_cast e5a7ea27
 metal 03c7b447
@@ -28,6 +28,8 @@ modal 4a46dd38
 modal_cast 2d7282e1
 movers c5e78c30
 movers_cast 8d2a8189
+orchard 039d8db5
+orchard_cast 1e61f27f
 prism 968aecb8
 prism_cast a24066ba
 ricehill 564babe0

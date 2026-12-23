@@ -53,6 +53,8 @@ struct Lane {
     LaneChain chain;
     Settings s = {};
     Song song;
+    double at = 0.0;       // samples since PLAY
+    bool playing = false;  // (then only an effect that plays with the bar hears the difference)
     Lane() {
         for (int i = 0; i < cap::kLaneFx; ++i) { amps[i].prepare(kSr); holder[i] = LaneFxPool::kFreeAmp; }
         pool->setAmps(amps.get(), holder, cap::kLaneFx);
@@ -66,6 +68,8 @@ struct Lane {
     void lay() { chain.set(s, song); }
     void block(float* l, float* r, bool sounding) {
         pool->step();
+        pool->place = {(float)(std::fmod(at / kSr * song.bpm / 60.0, kPlaceBeats)), playing};
+        at += kBlock;
         if (!chain.idle()) chain.process(l, r, kBlock, sounding, was);
         was = sounding;
     }
@@ -100,6 +104,7 @@ Heard play(Lane& lane, int kind, float seconds, F at) {
     return h;
 }
 Heard play(Lane& lane, int kind, float seconds) { return play(lane, kind, seconds, [](int) {}); }
+float more(const EffectDesc& d) { return d.id == core::unit::LaneStutter ? 2.0f : 0.0f; }   // dB it may be louder by: STUTTER plays more hits, each as loud as it was
 float db(const Heard& h) { return (float)(10.0 * std::log10(h.wet / h.dry)); }
 }  // namespace
 
@@ -189,9 +194,10 @@ int main(int argc, char** argv) {
                 for (int wet = 200; wet <= 1000; wet += 200) {
                     Lane lane;
                     lane.put(0, at(e), wet);
+                    lane.playing = true;
                     lane.lay();
                     const float d = db(play(lane, k, 4.0f));
-                    worst = std::max(worst, std::fabs(d));
+                    worst = std::max(worst, std::fabs(d) - more(*at(e)));
                     printf(" %+5.1f", d);
                 }
                 printf(" dB at WET 20 to 100%%\n");
@@ -510,6 +516,67 @@ int main(int argc, char** argv) {
         printf("     PHASER's sweep: %.2f to %.2f, %d turns in 2 s at 6 Hz\n", lo, hi, turns);
         ok(sane && lo < 0.01f && hi > 0.99f && turns >= 23 && turns <= 25, "a page can ask where PHASER's sweep is");
     }
+    {   // STUTTER, a sixteenth caught over the last beat of the bar, at 120 BPM: the hits 5513 samples apart are those of the line, not of a drummer
+        constexpr int kStep = 11025 / 2, kBar = 88200, kCatch = 3 * kBar / 4;
+        struct Out { std::vector<float> in, out; float lo = 1.0f, hi = 0.0f, before = 0.0f; };
+        // a burst that dies away, on each beat in `beats` of every bar, and what comes out of two bars
+        const auto run = [&](unsigned beats, int speed, int fade, bool playing) {
+            Lane lane;
+            lane.put(0, find(core::unit::LaneStutter), 1000);
+            int16_t* v = lane.s.rec[0].v;
+            v[kOwn + 3] = (int16_t)speed; v[kOwn + 4] = (int16_t)fade; v[kOwn + 5] = 1000;   // count-ok: SPEED, FADE, TONE
+            lane.playing = playing;
+            lane.lay();
+            Out o;
+            uint32_t rng = 7;
+            for (int b = 0; b < 2 * kBar / kBlock; ++b) {
+                float l[kBlock], r[kBlock];
+                for (int i = 0; i < kBlock; ++i) {
+                    const int n = (b * kBlock + i) % kBar, beat = n / (kBar / 4), in = n % (kBar / 4);
+                    rng = rng * 1664525u + 1013904223u;
+                    l[i] = r[i] = (beats >> beat) & 1u ? 0.5f * std::exp(-(float)in / 1500.0f) * ((float)(rng >> 8) / 8388608.0f - 1.0f) : 0.0f;
+                }
+                o.in.insert(o.in.end(), l, l + kBlock);
+                lane.block(l, r, true);
+                o.out.insert(o.out.end(), l, l + kBlock);
+                const float s = lane.chain.sweep(0);
+                const int n = b * kBlock % kBar;
+                if (n > kCatch + kBlock && n < kBar - 200) { o.lo = std::min(o.lo, s); o.hi = std::max(o.hi, s); }
+                else if (n > kBlock && n < kCatch - kBlock) o.before = std::max(o.before, s);
+            }
+            return o;
+        };
+        // how far out[at..] is from g times in[from..], going forward or back, as a share of the hit's own height. The first and last 200 are the seams'
+        const auto off = [](const Out& o, int at, int from, float g, int by) {
+            float d = 0.0f;
+            for (int i = 200; i < kStep - 200; ++i) d = std::max(d, std::fabs(o.out[(size_t)(at + i)] - g * o.in[(size_t)(from + by * i)]));
+            return d;
+        };
+        const Out once = run(15u, 0, 0, true), fades = run(15u, 0, 1000, true), back = run(15u, 2, 0, true), quiet = run(1u, 0, 0, true), still = run(1u, 0, 0, false);
+        bool through = true;
+        for (int i = 0; i < kCatch; ++i) through = through && once.out[(size_t)i] == once.in[(size_t)i];
+        ok(through, "STUTTER leaves the lane alone until the last beat");
+        const auto near = [&](const Out& o, int catchAt, int from) {   // the slice starts at the block's sample the beat falls in: one either way
+            float best = 1.0f;
+            for (int j = -2; j <= 2; ++j) best = std::min(best, std::max(off(o, catchAt + kStep, from + j, 1.0f, 1), off(o, catchAt + 2 * kStep, from + j, 1.0f, 1)));
+            return best;
+        };
+        printf("     STUTTER repeats to %.4f, on a silent beat to %.4f\n", near(once, kCatch, kCatch), near(quiet, kBar + kCatch, kBar));
+        ok(near(once, kCatch, kCatch) < 0.02f, "STUTTER plays the beat's first sixteenth again, in time");
+        double loud[3] = {};   // count-ok: the repeats
+        for (int k = 0; k < 3; ++k) for (int i = 200; i < kStep - 200; ++i) loud[k] += std::pow(fades.out[(size_t)(kCatch + (k + 1) * kStep + i)], 2);   // count-ok
+        ok(loud[1] < 0.2 * loud[0] && loud[2] < 0.2 * loud[1], "FADE takes from each repeat");
+        double rise = 0, fall = 0;
+        for (int i = 200; i < kStep / 2; ++i) { fall += std::pow(back.out[(size_t)(kCatch + kStep + i)], 2); rise += std::pow(back.out[(size_t)(kCatch + 2 * kStep - i)], 2); }
+        ok(rise > 5.0 * fall, "BACK swells into the hit");
+        double heard = 0, own = 0;
+        for (int i = 200; i < kStep; ++i) { heard += std::pow(quiet.out[(size_t)(kBar + kCatch + kStep + i)], 2); own += std::pow(quiet.in[(size_t)(kBar + i)], 2); }
+        ok(heard > 0.5 * own, "a beat that is silent gets the lane's last hit, a second and a half old");
+        double soon = 0;
+        for (int i = 200; i < kStep; ++i) soon += std::pow(still.out[(size_t)(kStep + i)], 2);
+        ok(soon > 0.5 * own, "while the song stands still a hit is caught at once");
+        ok(once.before == 0.0f && once.lo < 0.05f && once.hi > 0.9f && once.hi <= 1.0f, "a page can ask how far a catch has gone");
+    }
     {   // PHASER standing still: three notches at a corner's tan 15, 45 and 75 degrees, what lies between grows with FEEDBACK, and the bass stays
         const EffectDesc& d = *find(core::unit::LanePhaser);
         const float hz = 200.0f * std::pow(20.0f, 0.46f);
@@ -724,11 +791,12 @@ int main(int argc, char** argv) {
                     Lane lane, dry;
                     lane.put(0, at(e), 0);
                     std::memcpy(lane.s.rec[0].v, at(e)->presets[p].v, sizeof lane.s.rec[0].v);
+                    lane.playing = true;
                     lane.lay();
                     const Heard h = play(lane, k, 4.0f), d = play(dry, k, 4.0f);
                     const bool thin = !std::strcmp(at(e)->presets[p].name, "PHONE LINE");   // (a telephone has no bass)
                     const float up = 20.0f * std::log10(h.peak / d.peak);
-                    if (std::fabs(db(h)) > 2.0f && !(thin && db(h) < 0.0f)) { loud = false; printf("     %s on %s: %+.1f dB\n", at(e)->presets[p].name, kKind[k], db(h)); }
+                    if (std::fabs(db(h)) > 2.0f + more(*at(e)) && !(thin && db(h) < 0.0f)) { loud = false; printf("     %s on %s: %+.1f dB\n", at(e)->presets[p].name, kKind[k], db(h)); }
                     if (at(e)->id == core::unit::LaneCrush && up > 3.0f) { tame = false; printf("     %s on %s: peak %+.1f dB\n", at(e)->presets[p].name, kKind[k], up); }
                 }
         ok(loud, "every preset within 2 dB of the lane without it");

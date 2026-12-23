@@ -142,6 +142,7 @@ void takerig::testSamplerKnobs() {
             Rig r; looped(r, wave);
             r.rec(); page(r, face); r.to(4);
             const int was = value(r, i);
+            knob = r.ui->placeOfKnob(knob);
             r.ui->turn(knob, 1);
             if (value(r, i) == was) r.ui->turn(knob, -1);
             const int now = value(r, i);

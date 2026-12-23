@@ -23,6 +23,7 @@ constexpr UnitId SunField = 44;   // PUMP, and its cast
 constexpr UnitId Fountains = 45;  // EQ
 constexpr UnitId Lavender = 46;
 constexpr UnitId Television = 52; // CRUSH, and its cast
+constexpr UnitId Orchard = 53;    // STUTTER, and its cast
 constexpr UnitId Sill = 56;       // RESONATOR, and its cast
 }  // namespace unit
 }  // namespace core

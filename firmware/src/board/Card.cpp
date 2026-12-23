@@ -192,7 +192,7 @@ bool Card::mount() {
 constexpr uint32_t kCsdWriteProtect = 3u << 12;   // PERM_WRITE_PROTECT, TMP_WRITE_PROTECT: the card's own word. (The slider on its side is for the slot to read, and this one has no switch for it)
 
 bool Card::start() {
-    mounted_ = readOnly_ = checked_ = looked_ = checking_ = noVolume_ = locked_ = false;
+    mounted_ = readOnly_ = checked_ = looked_ = checking_ = indexTried_ = noVolume_ = locked_ = false;
     gWhy = app::Toast::None;
     gFault = storage::CardFault::None;
     if (!cardPresent()) return false;
@@ -1146,13 +1146,13 @@ bool byTheBoard(const FILINFO& fi) {
 struct CardPresets : PresetStorage {
     bool indexOpen_ = false;
     // Which of the library's sounds come from /FOLLY/PRESETS, by the number their file names start with: what list() found last
-    uint8_t ours_[(kPresetFirstUser + 7) / 8] = {};
-    static int numberOf(const char* name) {   // 0: none, or the player's
+    uint8_t ours_[(kPresetFactorySlots + 7) / 8] = {};
+    static int slotOf(const char* name) {   // presetFactorySlot of that number; 0: none, or not the factory's
         int id = 0;
-        for (; *name >= '0' && *name <= '9' && id < kPresetFirstUser; ++name) id = id * 10 + (*name - '0');
-        return id < kPresetFirstUser ? id : 0;
+        for (; *name >= '0' && *name <= '9' && id < 1 << 16; ++name) id = id * 10 + (*name - '0');   // count-ok: an id has 16 bits (a longer number is nobody's)
+        return presetFactorySlot(id);
     }
-    bool isOurs(int id) const { return ours_[id >> 3] >> (id & 7) & 1; }
+    bool isOurs(int slot) const { return ours_[slot >> 3] >> (slot & 7) & 1; }
     // On a card with /FOLLY, what an older release left in the player's folder is passed over: a file with the number of one in /FOLLY. Unless the board
     // wrote it: older builds let a player save over a library sound, and then that is the one they had.
     enum class Pass : uint8_t { Number, Theirs, Ours };
@@ -1169,14 +1169,14 @@ struct CardPresets : PresetStorage {
             FILINFO fi;
             while ((r = f_readdir(&dir, &fi)) == FR_OK && fi.fname[0]) {
                 if ((fi.fattrib & AM_DIR) || computers(fi)) continue;
-                const int id = numberOf(fi.fname);
-                const uint8_t bit = (uint8_t)(1 << (id & 7));
+                const int slot = slotOf(fi.fname);
+                const uint8_t bit = (uint8_t)(1 << (slot & 7));
                 if (pass == Pass::Number) {
-                    if (id) ours_[id >> 3] |= bit;
+                    if (slot) ours_[slot >> 3] |= bit;
                     continue;
                 }
-                if (theirs && isOurs(id) && byTheBoard(fi)) ours_[id >> 3] &= (uint8_t)~bit;
-                if (isOurs(id) != theirs) fn(ctx, fi.fname, (uint32_t)fi.fsize, ((uint32_t)fi.fdate << 16) | fi.ftime);
+                if (theirs && isOurs(slot) && byTheBoard(fi)) ours_[slot >> 3] &= (uint8_t)~bit;
+                if (isOurs(slot) != theirs) fn(ctx, fi.fname, (uint32_t)fi.fsize, ((uint32_t)fi.fdate << 16) | fi.ftime);
             }
             f_closedir(&dir);
             if (r != FR_OK) return false;   // a read error is not the end of the folder
@@ -1210,7 +1210,7 @@ struct CardPresets : PresetStorage {
         return indexOpen_ && f_tell(&gFile) == offset && f_read(&gFile, buf, (UINT)len, &got) == FR_OK && got == len;
     }
     void pathOf(char* path, const char* name) const {
-        strcpy(path, isOurs(numberOf(name)) ? kShippedPresets : ownPath(kPresets));
+        strcpy(path, isOurs(slotOf(name)) ? kShippedPresets : ownPath(kPresets));
         strcat(path, "/");
         strncat(path, name, kPresetFileMax);
     }
@@ -1272,7 +1272,7 @@ struct CardPresets : PresetStorage {
         return card.beginWrite() && f_unlink(path) == FR_OK;
     }
     bool writeIndex(size_t offset, const uint8_t* buf, size_t len) override {
-        if (!card.writesCleared()) return false;   // only ever alongside a save: starting up leaves the card as it is, and the index is rebuilt in memory
+        if (!card.writesCleared()) return false;   // a start leaves the card as it is, and the index is rebuilt in memory: it goes along with a save, or by Card::keepIndex
         if (offset == 0) {                         // one open for all of it: each one searches the folder, and a full folder is 200 sectors
             if (openWrite(gFile, ownPath(kIndex), FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
             indexOpen_ = true;
@@ -1290,7 +1290,18 @@ struct CardPresets : PresetStorage {
 
 app::PresetStorage& Card::presets() { return gPresets; }
 
-// A preset replace that did not get to the end. The journal says what the file was; whichever of the two is whole stays. The only thing a start writes.
+bool Card::keepIndex() {
+    if (indexTried_ || !(looked_ || checked_) || !app::presetsIndexWanted()) return false;
+    indexTried_ = true;
+    if (!mounted() || readOnly_ || gFault != storage::CardFault::None) return false;   // (a card with a fault is not started again for this)
+    // the last room on a card is for songs: both files of the kept work, and the index itself
+    constexpr uint64_t kRoom = 2 * kKeepBytes + kPresetIndexHeader + kPresetCap * kPresetIndexEntry;
+    if (beginWrite() && (uint64_t)SDFatFS.free_clst * SDFatFS.csize * kSectorBytes >= kRoom) app::presetsWriteIndex();
+    gWhy = app::Toast::None;   // (nobody asked for it)
+    return true;
+}
+
+// A preset replace that did not get to the end. The journal says what the file was; whichever of the two is whole stays. With settleHome, all that a start writes.
 void Card::finishPresetReplace() {
     FILINFO fi;
     if (f_stat(ownPath(kJournal), &fi) != FR_OK) return;

@@ -209,6 +209,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         int8_t midi = 0, voice = -1;
         uint64_t group = 0;
         uint32_t order = 0;
+        uint32_t at = 0;           // when it started: a live note's sample, any other's tick (the notes of a strummed chord share it)
     };
     static constexpr int kNotes = 24;
     static constexpr int32_t kLaneTag = 1 << 30;   // an engine-lane note's handle (a sampler hit's handle has this bit clear)
@@ -310,6 +311,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void keepLast(int frames);
     void renderSamplers(int frames);
     void trimNotes(int part, int most);
+    int slideMs(int part) { return res_.colour(part)[engines::colour::SLIDE]; }   // a step's lock on it holds
+    bool maySlide(int part) const;
+    // Two notes that touch lie up to a sample apart, each rounded by itself: on a lane that may slide a note ends this many samples late, so it is still
+    // held when the next one starts.
+    static constexpr int kTouch = 2;
+    bool slideNote(int part, Note& n);      // a held note of the lane glides to `n` and becomes it: `n` is not struck
     void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)
     bool push(const Req& r);
 
@@ -387,6 +394,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Note notes_[app::kSounds][kNotes];
     uint32_t noteOrder_ = 0;
     Ev ev_[kChordNotes];
+    int lateEnds_ = 0;               // of them, the ends kTouch carried over
     int nev_ = 0;                    // (between blocks: the starts that wait for the next one)
     float startRoom_ = 1e9f;         // what this block's note starts may cost, in voice units; no limit without a load to read
     float startsCost_ = 0.0f;        // what the last block's starts took of it, and will not again
@@ -465,6 +473,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int trialNote(int p, int midi) const { return p == trialOn_ && pj_->sounds[p].preset != trial_[trialAt_].sound.preset ? app::clampi(midi + trialShift_, 0, 127) : midi; }   // (loaded: the ROOT has moved)
     const app::Sound& sound(int p) const { return p == trialOn_ ? trial_[trialAt_].sound : pj_->sounds[p]; }   // what lane p plays
     bool otherEngine(int p) const { return sound(p).engine != pj_->sounds[p].engine; }   // (its steps' locks name another engine's knobs)
+    void placeFx(int frames);   // where the song is, for the lanes' effects that keep time with it
     void takeTrial();
     int previewPart_ = -1;      // three notes for a lane with nothing to play (-1: none)
     int16_t seenTrim_[app::kSounds] = {};
