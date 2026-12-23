@@ -2047,6 +2047,29 @@ static void testSessionLog() {
     printf("  session log: %d starts, every run's block kept\n", starts);
 }
 
+// The first build of a card that compares two hands over to the second, once: the bin goes to the root, and NEMRUN.TXT names its runs.
+static void testSessionSecondBuild() {
+    for (const bool waits : {true, false}) {
+        baseCard();
+        CHECK(boot());
+        CHECK(f_mkdir("_next") == FR_OK);
+        if (waits) putText("_next/Drumboy_Pro_Fw_K11A.bin", "second");
+        putText("NEMRUN.TXT", "K11");
+        int index = 0, count = 0;
+        bool done = false;
+        CHECK(board::sessionBegin(index, count, done) && std::string(board::sessionId()) == "K11");
+        try { board::sessionFinish(count - 1, "end\r\n", 5); } catch (const Restart&) {}
+        char t[48] = "";
+        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).substr(0, 8) == (waits ? "K11A\r\n" : "K11 done"));
+        CHECK(board::card.readIfPresent("Drumboy_Pro_Fw_K11A.bin", t, sizeof t) == waits);
+        CHECK(!board::card.readIfPresent("_next/Drumboy_Pro_Fw_K11A.bin", t, sizeof t));
+        const int runs = count;
+        const board::SessionRun* r = board::sessionBegin(index, count, done);
+        CHECK(waits ? r && count == runs - 1 && std::string(board::sessionId()) == "K11A" : !r && done);
+    }
+    CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
+}
+
 // A card with three samples more than the list holds: every place is filled, the list is sorted and each sample is found by its name, and the three
 // are counted for the player (main.cpp says so at start-up).
 static void testFullSampleList() {
@@ -2757,6 +2780,7 @@ void testCard() {
     testBootWritesNothing();
     testSaves();
     testSessionLog();
+    testSessionSecondBuild();
     testDamagedCard();
     testWriteErrors();
     testCardComesBack();
