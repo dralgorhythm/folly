@@ -182,12 +182,13 @@ void Ui::midiControl(const midi::Control& c) {
             else { throws_.latch[c.slot] &= ~bit; throws_.held[c.slot] &= ~bit; }
             if (was == (c.value != 0)) return;   // (a controller repeats itself: say it once)
             throwSet(c.index, c.slot, c.value != 0);
-            say(c.value ? (c.slot ? Toast::ThrownB : Toast::ThrownA) : Toast::ThrowOff, c.index + 1);
+            if (c.value) say(Toast::Thrown, sendName(pj_, c.slot), c.index + 1);
+            else say(Toast::ThrowOff, c.index + 1);
             return;
         }
         case midi::Ctl::SlotOn:
             engine_.slotOn(c.index, c.value != 0);
-            say(c.value ? Toast::SendOn : Toast::SendOff, c.index ? "B" : "A");
+            say(c.value ? Toast::SendOn : Toast::SendOff, sendName(pj_, c.index));
             return;
         case midi::Ctl::InsertOn:
             engine_.insertOn(c.index, c.value != 0);

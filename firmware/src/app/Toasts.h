@@ -19,8 +19,6 @@
     X(Home, "HOME")                                         \
     X(AlreadyHome, "ALREADY HOME")                          \
     X(NotBuilt, "NO @ YET")                                 \
-    X(WorldA, "WORLD A")                                    \
-    X(WorldB, "WORLD B")                                    \
     X(InKey, "IN KEY")                                      \
     X(Borrowed, "BORROWED")                                 \
     X(TurnaroundOn, "TURNAROUND ON")                        \
@@ -64,8 +62,7 @@
     X(LaneMutesAtBar, "MUTE # AT BAR")                   \
     X(LaneBackAtBar, "UNMUTE # AT BAR")                  \
     X(TooManyWaiting, "TOO MANY CHANGES WAITING")           \
-    X(ThrownA, "SEND A: LANE #")                             \
-    X(ThrownB, "SEND B: LANE #")                             \
+    X(Thrown, "LANE # INTO @")                              \
     X(MoveController, "NOW MOVE A CONTROLLER")              \
     X(ControllerHas, "CC # TURNS @")                        \
     X(ControllerForgot, "CC # FORGOTTEN")                   \

@@ -14,6 +14,8 @@ constexpr float kSunX = 236.0f, kSunY = 66.0f, kBigX = 138.0f;
 constexpr int kLeft = 15, kRight = 305;                                                 // between the curtain's sides
 constexpr float kFeet = 126.0f, kPageFrom = 147.0f;                                     // the front row's; under this the page has its line
 constexpr uint32_t kStem = 0x3c6438, kLitStem = 0x90a850, kEdge = 0x1c2c24, kShadow = 0x3c5434;   // (the shadow is the painter's LOW: the grass in the shade)
+constexpr uint32_t kBreezeMs = 5200;
+constexpr int kTufts = 17;
 constexpr Figure kMilo[] = {{262, 102, 26, 31}, {288, 102, 26, 31}};   // his tail down, and up
 
 struct Glide {
@@ -166,6 +168,16 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         for (float y = 0.0f; y < down; y += 1.0f) box(cv, x + each * y - (each < 0.0f ? 1.5f - each : 1.5f), foot + y, 3.0f + fabsf(each), 1.0f, kShadow);
         round(cv, nearest((x + across) * kPx), nearest((foot + down) * kPx), (5.0f + 3.0f * g.length) * g.up[l] * kPx, head * g.up[l] * kPx, kShadow);
     }
+    // a slow breeze goes over the field for as long as it plays: tufts and flowers lean with it one after the other
+    const float wind = (float)(moves.runMs % kBreezeMs) * (2.0f * kPi / (float)kBreezeMs);
+    const auto breeze = [&](float x) { return sinf(wind - 0.025f * x); };
+    for (int i = 0; i < kTufts; ++i) {
+        const float x = 24.0f + 16.5f * (float)i + (float)(i * 7 % 5), foot = 137.0f + (float)(i * 5 % 4) * 3.0f, lean = 2.0f * breeze(x);
+        for (int k = -1; k <= 1; ++k) {   // count-ok: three blades
+            box(cv, x + 2.0f * (float)k, foot - 3.0f, 1.0f, 3.0f, kStem);
+            box(cv, (float)nearest(x + 2.5f * (float)k + lean), foot - 6.0f + fabsf((float)k), 1.0f, 3.0f - fabsf((float)k), k ? kStem : kLitStem);
+        }
+    }
     const float amount = to.shown >= 0 ? g.lane[to.shown] : 0.0f, bow = to.shown >= 0 ? spring(to.shown, g.dips[0] * amount) : 0.0f;
     const float bent = 0.08f + 0.34f * amount + 2.25f * bow + 0.02f * sinf((float)(moves.runMs % 1000000u) * 0.0013f);
     if (to.shown >= 0) {   // the big one's shadow goes with its head, and spreads as that comes down
@@ -183,7 +195,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         const float under = (1.0f - g.up[l]) * (float)(tall + 14);
         const bool sinks = under > 0.3f;
         if (sinks) cv.pushClip(0, 0, kWidth, nearest(foot * kPx));
-        const Tip t = stem(cv, x, foot + under, tall, turn, 1.6f, false);
+        const Tip t = stem(cv, x, foot + under, tall, turn + 0.05f * breeze(x), 1.6f, false);
         leaf(cv, x, foot + under - 9.0f, 8, l & 1 ? 1 : -1, 0.4f);
         face(cv, *cast, t, turn, false, to.colours[l]);
         if (sinks) cv.popClip();

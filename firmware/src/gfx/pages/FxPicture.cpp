@@ -62,7 +62,7 @@ void dimmed(Canvas& cv) {
 }
 void inTheDark(Canvas& cv, const char* why) {
     dimmed(cv);
-    says(cv, why);
+    says(cv, why, kWidth / 2, kFootY);
 }
 
 void lanesNow(const Ui& ui, theatre::Player lanes[cap::kLanes], float db[cap::kLanes]) {

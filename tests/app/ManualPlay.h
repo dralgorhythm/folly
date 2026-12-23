@@ -629,7 +629,7 @@ void readWorlds() {
     r.at("The four below are the same in all of them");
     r.turn("QUANTIZE", 1); r.press("OK"); r.is(!r.knob("QUANTIZE"), "while you choose"); r.turn("GRID", 1); r.press("OK");
     r.at("Each click of a world's own knob");
-    r.press("OK"); r.turnTo("WORLD", "Loom"); r.press("OK");
+    r.press("OK"); r.turnTo("WORLD", "LOOM"); r.press("OK");
     r.turn("WEAVE", 20);
     const std::string twill = r.says("WEAVE");
     r.turn("WEAVE", -1); r.is(r.says("WEAVE") != twill, "each click is another setting");
@@ -640,9 +640,9 @@ void readWorlds() {
     r.press("OK"); r.turn("WORLD", -worlds::count()); r.press("OK");
     r.at("About Aftershock");
     r.press("OK");
-    r.turn("WORLD", has(r.says("WORLD"), "Aftershock") ? -1 : 0);
+    r.turn("WORLD", has(r.says("WORLD"), "AFTERSHOCK") ? -1 : 0);
     w.hear = kHearNone;
-    r.turnTo("WORLD", "Aftershock"); r.wait(400);
+    r.turnTo("WORLD", "AFTERSHOCK"); r.wait(400);
     r.is(w.hear < cap::kLanes && r.hits(w.hear + 1), "it starts on the first lane that plays");
     const uint8_t on = w.hear;
     r.turn("HEARS", 1); if (w.hear == on) r.turn("HEARS", -1);
@@ -935,7 +935,7 @@ void readFx() {
     r.press("CLEAR"); r.is(here().v[fx::lane::WET] != r.sound(0).slots.rec[r.sound(0).slots.places()[1]].v[fx::lane::WET], "as it is when you pick it");
     r.at("switches it off while this Ground plays");
     r.with("SHIFT", "OK"); r.is(r.ground().laneFxOff && !r.pj->grounds[1].laneFxOff, "off in this Ground alone"); r.with("SHIFT", "OK"); r.is(!r.ground().laneFxOff, "and back");
-    r.at("to **throw** that lane into A");
+    r.at("to **throw** that lane into the shared delay");
     r.hold("FX"); r.laneDown(3); r.is(r.ui->thrown(0) == 4, "lane 3 into A"); r.laneUp(3); r.is(!r.ui->thrown(0), "while you hold it");
     r.lane(2); r.lane(2); r.is(r.ui->thrown(0) == 2, "again in the same hold, and it stays"); r.lane(2);
     r.hold("SHIFT"); r.laneDown(3); r.is(r.ui->thrown(1) == 4, "with SHIFT into B"); r.laneUp(3); r.letGo("SHIFT"); r.letGo("FX");

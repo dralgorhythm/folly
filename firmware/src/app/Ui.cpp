@@ -687,6 +687,7 @@ bool Ui::stepFace(int dir) {
     const int f = (face() + dir + n) % n;
     const Place p = place();
     soundMode_.endEdit();
+    toasts_.turned();
     if (p == Place::Step) stepMode_.setFace(f);
     else if (p == Place::Fx) { slotPages_.setPlace(f); return true; }   // (its title says which)
     else if (p == Place::Mix) { mixerMode_.setFace(f); return true; }   // (its title says which)
@@ -697,7 +698,7 @@ bool Ui::stepFace(int dir) {
 #endif
     }
     else if (p == Place::Source) sourceMode_.setFace(f);
-    else if (p == Place::Movers) moversMode_.setFace(f);
+    else if (p == Place::Movers) { moversMode_.setFace(f); return true; }   // (the slide says it)
     else if (p == Place::Deck) setDeckFace(f);
     else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
     say(Toast::Name, faceOf(p, sound().engine, f).name);
@@ -989,7 +990,7 @@ void Ui::throwKey(int lane) {
         throws_.held[s] |= bit;
         throws_.tapped[s] |= bit;
         throwSet(lane, s, true);
-        say(s ? Toast::ThrownB : Toast::ThrownA, lane + 1);
+        say(Toast::Thrown, sendName(pj_, s), lane + 1);
     }
 
 }

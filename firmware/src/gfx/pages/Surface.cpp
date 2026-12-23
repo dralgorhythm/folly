@@ -114,9 +114,9 @@ void openEdge(Canvas& cv, uint32_t c) {
     else if (cv.openTo() < kWidth) cv.fill(cv.openTo() - kEdge, 0, kEdge, kHeight, c);
 }
 
-void says(Canvas& cv, const char* what, int mid) {
-    cv.fill(mid - 160, 142, 320, 27, 0x0c0e18, 200, 6);
-    cv.text(F::kDisplay600_16, mid, 147, what, kCapInk, Align::Center);
+void says(Canvas& cv, const char* what, int mid, int y) {
+    cv.fill(mid - 160, y, 320, 27, 0x0c0e18, 200, 6);
+    cv.text(F::kDisplay600_16, mid, y + 5, what, kCapInk, Align::Center);
 }
 
 }  // namespace gfx::page
