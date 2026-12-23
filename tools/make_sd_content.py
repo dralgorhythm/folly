@@ -79,7 +79,7 @@ os.makedirs(f"{out}/FOLLY/PACKS/PRISM", exist_ok=True)
 shutil.copy(banks, f"{out}/FOLLY/PACKS/PRISM/BANKS.NPK")
 with open(f"{out}/FOLLY/PACKS/PRISM/CREDITS.TXT", "w") as fh:
     fh.write("PRISM's card wavetable banks, made by tools/bake_banks.cpp from the wavetables that came with Nemesis (content/data/wavetables),\n"
-             "by Ulf Sandfrost, with changes since. GNU General Public License, version 3 or later (COPYING.txt).\n")
+             "by Ulf Sandfrost, with changes since. GNU General Public License, version 3 or later (COPYING.txt, https://www.gnu.org/licenses/gpl-3.0.html).\n")
 npacks += 1
 for p in sorted(os.listdir(f"{ROOT}/content/packs")):
     if os.path.isdir(f"{ROOT}/content/packs/{p}/Sample"):   # a sample pack (tools/sample_pack.py): its folders into FOLLY/SAMPLES, its credits beside the rest

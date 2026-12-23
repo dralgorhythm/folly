@@ -284,8 +284,8 @@ void drawStones(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, b
     const LaneHead& ln = g.lanes[li];
     const bool own = ln.source != SRC_WORLD && ln.source != SRC_FOLLOW;   // else its last pass is all there is to show
     const Phrase* const ph = ln.source == SRC_PHRASE ? phraseAt(pj, ln.phrase) : nullptr;
-    const float lean = (float)leanOf(pj, ln, li) / (float)cap::kTicksPerStep, rate = !ph ? 1.0f : ln.rate == PR_HALF ? 0.5f : ln.rate == PR_DOUBLE ? 2.0f : 1.0f;
-    const Lift lift = !ph || (ln.rate == PR_NORMAL && !ln.rotate) ? liftOf(f.tp, ln) : Lift{};
+    const float lean = (float)leanOf(pj, ln, li) / (float)cap::kTicksPerStep, rate = !ph ? 1.0f : phraseRate(ln) == PR_HALF ? 0.5f : phraseRate(ln) == PR_DOUBLE ? 2.0f : 1.0f;
+    const Lift lift = !ph || (phraseRate(ln) == PR_NORMAL && !ln.rotate) ? liftOf(f.tp, ln) : Lift{};
     const int n = ph ? ph->len : ln.len;
     const LaneTrack& pass = f.track[li];
     const RoleGroup group = ph && isPhraseKind(ph->kind) ? kRoles[ph->kind].group : RoleGroup::Floor;

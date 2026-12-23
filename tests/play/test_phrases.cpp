@@ -82,7 +82,7 @@ void build(app::Project& pj) {
     h.source = app::SRC_PHRASE;
     h.phrase = g.id;
     h.rotate = g.rotate;
-    h.rate = g.rate;
+    h.rates = g.rate;
     h.len = (uint8_t)g.len;
     h.root = 60;
     h.pitch = g.pitch;

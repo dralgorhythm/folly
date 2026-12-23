@@ -295,8 +295,14 @@ class Sequencer {
         const uint32_t gl = (uint32_t)groundLen(), len = (uint32_t)laneLen(li);
         uint32_t gp = groundPass_;
         if (place >= gl) { place -= gl; ++gp; }
-        return len ? gp * ((gl + len - 1) / len) + place / len : 0;
+        return len ? lanePassOf(len, gl, place, gp) : 0;
     }
+    static uint32_t lanePassOf(uint32_t len, uint32_t gl, uint32_t place, uint32_t gp) { return gp * ((gl + len - 1) / len) + place / len; }
+    // groundPass_ after the playing Ground's wrap, when the same one plays on (patternEnd's rule)
+    uint32_t passAfter() const { return !rowOn_ || (tp_.jumpTo < 0 && row_.pass + 1 < pj_.row[row_.slot].times) ? groundPass_ + 1 : 0; }
+    static constexpr uint32_t kSecondDice = 1u << 27;   // added to a step number: the dice of DOUBLE's second step on a line (no run is that long)
+    void speedLane(int li, int len, int rate, int nextPs, core::TickPos line, int mode, bool playedEarly, bool fill, bool carded, uint32_t nowMs);
+    bool lastSpeedHit(int li, uint32_t place, core::TickPos line) const;
     // ---- LEAN: a lane sounds `lean` ticks off where its hits fall. Everything before the queue (dice, chords, PRINT's ring, what a world hears,
     // the trace) works on the hit's own tick; only the event's place in the queue moves.
     // How far before its own tick lane li's hit is needed, in ticks, 0 or less: its LEAN, or an early one of a lane that follows it
