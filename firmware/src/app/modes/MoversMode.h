@@ -1,0 +1,48 @@
+#ifndef __APP_MODES_MOVERSMODE_H
+#define __APP_MODES_MOVERSMODE_H
+
+#include "app/Model.h"
+#include "app/modes/ModeController.h"
+
+namespace app {
+
+// MOD (W100): the selected lane's four movers (app/Mover.h). Face ALL has each one's DEPTH over its RATE, or, when it follows a reading, over how it
+// follows; face ONE opens the one turned last: TO, DEPTH, RATE, SOURCE over SKEW, PHASE, FADE, START. A mover nobody has set yet stands ready with
+// a use of its own (readied()), its DEPTH at 0, so one turn is a sweep, a vibrato, a World that pans or a hand that opens the reverb.
+class MoversMode final : public ModeController {
+   public:
+    enum Tag : int16_t { Depth = B::Mode, Rate, To, Source, Skew, Phase, Fade, Start };
+    enum Face : uint8_t { ALL, ONE };
+
+    explicit MoversMode(Panel& p) : p_(p) {}
+
+    void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
+    bool describe(const Bind& b, int i, Cell& c) const override;
+    bool apply(const Bind& b, int d) override;
+    bool place(const Bind& b, int& value, int& lo, int& hi) const override;
+    float bar(const Bind& b) const override;
+    float live(const Bind& b) const override;
+
+    int face() const { return face_; }
+    void setFace(int f) { face_ = (uint8_t)f; }
+    int picked() const { return pick_; }         // the mover turned last: ONE opens it, and it flies the flag
+    int reaching() const { return reaching_; }   // ... if it was its DEPTH that turned; -1
+    Mover mover(int i) const;                    // the selected lane's, or what stands ready in its place
+    bool reaches(uint8_t target) const;          // the lane's sound has it, and it can move
+    float shape(int i) const;                    // what mover i gives out now on its knob's own scale, -1..1: the source at its DEPTH
+    void targetName(uint8_t target, Text& out) const;
+    void targetRest(uint8_t target, Text& out) const;   // the same with where its own knob was left: "FILTER 50%". PITCH has no knob: its name
+    void sourceName(uint8_t source, Text& out) const;   // "SINE", "A TENSION" (a slot with no world: "A WORLD"), "VEL"
+
+   private:
+    bool span(const Bind& b, const Mover& m, int& value, int& lo, int& hi) const;   // a knob's place on its travel
+    Mover readied(int i) const;
+
+    Panel& p_;
+    uint8_t face_ = ALL;
+    int8_t pick_ = 0, reaching_ = -1;
+};
+
+}  // namespace app
+
+#endif

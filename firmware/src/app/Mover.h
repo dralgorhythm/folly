@@ -45,6 +45,7 @@ struct Mover {
     uint16_t phase;       // thousandths of a cycle
     uint16_t fade;        // ms
 };
+struct MoverNow { float out = 0.0f, phase = 0.0f; };   // what one gives out now, after its DEPTH, and its wave's place in the cycle (audio/Movers.h; the MOD page)
 static_assert(sizeof(Mover) == 14, "a mover's size is in every song: say so in docs/LEDGER.md");   // count-ok: bytes
 constexpr int kMoverDepth = 1000, kSlowestTicks = 8 * core::kTicksPerBar, kFastestTicks = cap::kTicksPerStep / 2, kMostCentiHz = 4000;   // count-ok: 8 bars, a 32nd, 40 Hz
 static_assert(kSlowestTicks <= INT16_MAX && kMostCentiHz <= INT16_MAX, "Mover::rate holds both");

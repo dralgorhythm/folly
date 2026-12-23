@@ -128,7 +128,7 @@ void findLamp(Canvas&, const Ui&, int key, int cx, int cy, uint32_t);   // in th
 void drawFx(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-void drawListen(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawMovers(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSource(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawStones(Canvas&, const Ui&, const UiFrameState&, uint32_t, bool heard = false);   // ... on a lane that plays its own steps or a phrase (Stones.cpp)
 int strayAlpha(const LaneHead& ln, const Sound& s);
