@@ -8,7 +8,7 @@
 namespace app {
 
 // SOURCE (F03 #309, design 11.3 and 15): where the selected lane's rhythm comes from. Knob 0 is SOURCE (STEPS, EUCLID, WORLD A, WORLD B,
-// FOLLOW, PHRASE); knobs 1-4 are that source's own: a phrase's KIND, PHRASE (the scroll), ROTATE and RATE; Euclid's HITS and ROTATE; a
+// FOLLOW, PHRASE); knobs 1-4 are that source's own: a phrase's KIND, PHRASE (the scroll), ROTATE and RATE; HITS, ROTATE, FILL and RATE for steps and Euclid; a
 // world's COMBINE, CHANNEL (which world it is, WORLD chooses) and RANGE; FOLLOW's lane. SHIFT + PHRASE or KIND lands the phrase now (the next step line). The bottom row ends LENGTH, LILT (app/Accent.h: which of the lane's hits are lifted, every third step or the beats, and how far; PITCH is on NOTES), LEAN (how far off its lines the whole lane sounds). STRAY and FILL (what the
 // lane does while FILL lifts it) sit in the places a source leaves free; a world lane has REACH where LENGTH is. Scrolling copies the bank's phrase (factory,
 // then the card's) into the project (keepPhrase), and the lane takes it on the next bar line (the sequencer, F02). The screen draws the phrase as a pixel

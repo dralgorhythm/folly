@@ -21,7 +21,7 @@ namespace F = fonts;
 // ---- the mockup's colours (CSS :root and the rules that use them)
 constexpr uint32_t kScreenBg = 0x14110e, kInk = 0xf0e8d8, kDim = 0x9a8d7c, kLine = 0x2e2721, kLock = 0xd9cf5a, kWarn = 0xe06650;
 constexpr uint32_t kGood = 0x9cc87a, kAmber = 0xe8a640, kDark = 0x0f0b08, kRoVal = 0xb0a593, kMeterBg = 0x1e1915, kStepOff = 0x1c1814;
-constexpr uint32_t kStepB4 = 0x231d18, kCellText = 0xddd3c2, kOffText = 0x756959, kTabLine = 0x3a3129, kListLine = 0x1a1612, kWhite = 0xfff6e6;
+constexpr uint32_t kStepB4 = 0x231d18, kCellText = 0xddd3c2, kOffText = 0x756959, kTabLine = 0x3a3129, kRowNow = 0x3a3129, kListLine = 0x1a1612, kWhite = 0xfff6e6;
 // letter-spacing in 1/16 px: .02em, .04em, .06em, .1em of 16 px; -.02em of 25 px
 constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLs10 = 26, kLsVal = -8;
 constexpr int kOpacityOff = 140, kOpacity60 = 153, kOpacity62 = 158, kOpacity75 = 191, kOpacity85 = 217;
@@ -77,16 +77,27 @@ int sampleOf(const Project& pj, int lane);
 int slcMode(const Project& pj, int lane);
 // LEAN in a picture whose steps are `pitch` px apart: how far right of their lines a lane's hits stand (left: below 0)
 inline int leanPx(const Project& pj, const LaneHead& ln, int lane, int pitch) { return leanOf(pj, ln, lane) * pitch / cap::kTicksPerStep; }
+// Where the playhead is on a lane's own steps, its RATE and all (-1: stopped)
+inline float stepSounding(const TransportView& tp, const LaneHead& ln) {
+    return tp.playing && tp.shownStep >= 0 && ln.len ? app::stepSounding(ln, (float)tp.shownStep + (float)tp.stepPart * (1.0f / 256.0f), tp.shownPass, tp.groundSteps) : -1.0f;
+}
 // ACCENT (LILT) in a picture: how loud, 1..127, a hit of `vel` on the lane's step `i` shows in the pass being played (stopped: the first from PLAY)
 struct Lift {
     int amount;        // LaneHead::accent
     uint32_t first;    // the pass's first step, counted from PLAY
-    int of(int i, int vel) const { return amount ? (int)(accented(amount, first + (uint32_t)i, (float)vel * (1.0f / 127.0f)) * 127.0f + 0.5f) : vel; }
+    uint8_t rate;      // the lane's own (PhraseRate): the lift falls on the steps of the song, wherever the lane's fall
+    uint32_t line(int i) const { return first + (uint32_t)(rate == PR_HALF ? 2 * i : rate == PR_DOUBLE ? (i + 1) / 2 : i); }
+    int of(int i, int vel) const { return amount ? (int)(accented(amount, line(i), (float)vel * (1.0f / 127.0f)) * 127.0f + 0.5f) : vel; }
 };
-inline Lift liftOf(const TransportView& tp, const LaneHead& ln) {
-    const int n = ln.len ? ln.len : 1;   // (+ 12 n: never under 0, and the threes and the beats fall where they did)
-    return {ln.accent, tp.playing && tp.gstep >= 0 && tp.shownStep >= 0 ? (uint32_t)(tp.gstep + 12 * n - tp.shownStep % n) : 0u};
+// `rate`: PR_NORMAL for a picture of what the lane played, along the song's steps
+inline Lift liftOf(const TransportView& tp, const LaneHead& ln, uint8_t rate) {
+    const int n = ln.len ? ln.len : 1;
+    if (!tp.playing || tp.gstep < 0 || tp.shownStep < 0) return {ln.accent, 0u, rate};
+    const int at = rate == PR_NORMAL ? tp.shownStep % n : (int)stepSounding(tp, ln);
+    const int gone = rate == PR_HALF ? 2 * at + ((tp.shownPass * tp.groundSteps + tp.shownStep) & 1) : rate == PR_DOUBLE ? at / 2 : at;
+    return {ln.accent, (uint32_t)(tp.gstep + 24 * n - gone), rate};   // (+ 24 n: never under 0, and the threes and the beats fall where they did)
 }
+inline Lift liftOf(const TransportView& tp, const LaneHead& ln) { return liftOf(tp, ln, ownRate(ln)); }
 int stepPitches(const Project& pj, const LaneHead& l, bool smp, const StepView& st, int* out);
 
 template <int N>
