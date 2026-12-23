@@ -11,6 +11,8 @@
                                                              only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense)
     tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST (CI's compiler can say a point more): six minutes,
                                                              or only the kits that differ from commit BASE, their presets included (CI does it)
+    tools/board_cost.py [FIRMWARE_BUILD] --watch FILE        the dearest block of WATCHED against FILE's, which it writes anew: a rise of more than RISE is a warning
+                                                             with the commits since, a block that would come late exits 1 (main's run in CI does it, #1538)
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code ran and waited, and for which data, in one block (rows and blocks as printed)
     tools/board_cost.py [FIRMWARE_BUILD] --itcm              choose the functions that run from ITCM and write firmware/platform/itcm_functions.ld: those
                                                              the songs' dearest blocks wait for, with and without effects. About ten minutes; then
@@ -44,6 +46,8 @@ STARTER_MOST = 65          # % of a block, no effect added: over about 70 the lo
 STARTER_MORE = {"VENDING MACHINE": 72}   # what a song may take instead, and why: ten lanes at 160 BPM, half of them PRISM, and it is what rings that costs, not what starts
 
 KIT_SONGS = ("S01", "S12")   # PORCH LIGHT and VENDING MACHINE: chords in every pad lane, and the most notes a second
+WATCHED = ("FULL MIX", "MIRROR BALL", "VENDING MACHINE", ("TAPE CHASE", "S17"))   # everything at once, the two dearest Starters' kinds, and a card kit over its Starter
+RISE = 2                   # points of a block: a new layout of the code alone moves a song by about one
 KIT_MOST = 100 * LATE      # % of a block: a player lays any kit over any song, and what a Starter's own limit leaves for effects a kit has already spent
 
 
@@ -198,11 +202,24 @@ def check_starters(board, base):
         sys.exit(f"over {STARTER_MOST}% of a block, or its own limit in STARTER_MORE: {', '.join(over)}. tools/starters.py's notes (Dense) say what makes a song lighter")
 
 
-def check_kits(board, tmp, base):
+def kit_source(board):
     import card_kits, engine_presets   # (here: the rest of this tool plays without them)
     engine_presets.lab = lambda args, stdin=None: board.run(args)   # the ARM job has no host build to ask for the engines
-    src = card_kits.Source()
-    kits = json.load(open(card_kits.DATA))["kits"]
+    return card_kits, engine_presets, card_kits.Source(), json.load(open(card_kits.DATA))["kits"]
+
+
+def kit_dearest(board, tmp, card_kits, src, kit, key):
+    """The dearest block, in % of one, of the Starter `key` with this card kit chosen over it."""
+    path = os.path.join(tmp, f"{kit['name']} {key}.txt".replace(" ", "_"))
+    open(path, "w").write("\n".join([*card_kits.lines_of(kit, src), f"over {src.starters[key]['id']} {kit['name']}"]) + "\n")
+    out = board.run(["kits", path, STARTER_BLOCKS], board.plugin)
+    if not out.startswith("song "):
+        sys.exit(f"{kit['name']} over {key} did not play: {out[:300]}")
+    return max(int(x, 16) * 16 for x in out.splitlines()[1].split()[1:]) * 100 / BLOCK
+
+
+def check_kits(board, tmp, base):
+    card_kits, engine_presets, src, kits = kit_source(board)
     whole = lambda kit, preset: [{**s, "preset": preset[s["preset"]]} if "preset" in s else s for s in kit["sounds"]] + [kit.get("fx"), kit["starter"]]
     if base:
         was = lambda path: json.loads(subprocess.run(["git", "show", f"{base}:{os.path.relpath(path, qk.ROOT)}"], cwd=qk.ROOT, capture_output=True, text=True, check=True).stdout)
@@ -212,18 +229,9 @@ def check_kits(board, tmp, base):
     if not kits:
         return print(f"no card kit differs from {base}")
 
-    def dearest(job):
-        n, (kit, key) = job
-        path = os.path.join(tmp, f"kit{n}.txt")
-        open(path, "w").write("\n".join([*card_kits.lines_of(kit, src), f"over {src.starters[key]['id']} {kit['name']}"]) + "\n")
-        out = board.run(["kits", path, STARTER_BLOCKS], board.plugin)
-        if not out.startswith("song "):
-            sys.exit(f"{kit['name']} over {key} did not play: {out[:300]}")
-        return max(int(x, 16) * 16 for x in out.splitlines()[1].split()[1:]) * 100 / BLOCK
-
     jobs = [(k, key) for k in kits for key in dict.fromkeys((card_kits.song_of(k, src)["key"], *KIT_SONGS))]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        most = list(pool.map(dearest, enumerate(jobs)))
+        most = list(pool.map(lambda job: kit_dearest(board, tmp, card_kits, src, *job), jobs))
     over = []
     for k in kits:
         songs = [(m, key) for m, (kit, key) in zip(most, jobs) if kit is k]
@@ -231,6 +239,59 @@ def check_kits(board, tmp, base):
         over += [f"{k['name']} over {key} ({m:.1f}%)" for m, key in songs if m > KIT_MOST]
     if over:
         sys.exit(f"over {KIT_MOST:.0f}% of a block: {', '.join(over)}. tools/card_kits.py's notes (Dense) say what makes a kit lighter")
+
+
+def risen(was, now, head):
+    """What to keep of a song's two values, {"most": %, "at": commit}, and whether it rose. The lowest since the last report stays, so that small steps add up."""
+    if was and now - was["most"] > RISE:
+        return {"most": now, "at": head}, True
+    return (was if was and was["most"] <= now else {"most": now, "at": head}), False
+
+
+def commits_since(at):
+    git = lambda *a: subprocess.run(["git", *a], cwd=qk.ROOT, capture_output=True, text=True)
+    if git("merge-base", "--is-ancestor", at, "HEAD").returncode:   # CI's checkout is two commits deep
+        git("fetch", "-q", "--deepen=200", "--filter=blob:none", "origin", "HEAD")
+    log = git("log", "--format=%h %s", f"{at}..HEAD", "--", "firmware", "content")
+    return log.stdout.splitlines() if not log.returncode else [f"(not in this checkout: git log {at}..HEAD -- firmware content)"]
+
+
+def watch(board, tmp, path):
+    card_kits, _, src, kits = kit_source(board)
+    rows = {"FULL MIX": 1} | {c["name"].upper(): FIRST_STARTER + i for i, c in enumerate(starters.starters(json.load(open(starters.DECK))))}
+    kept = json.load(open(path)) if os.path.exists(path) else {}
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=qk.ROOT, capture_output=True, text=True, check=True).stdout.strip()
+
+    def dearest(song):
+        if isinstance(song, str):
+            return max(int(x, 16) * 16 for x in board.run([rows[song], rows[song] + 1, STARTER_BLOCKS], board.plugin).splitlines()[1].split()[1:]) * 100 / BLOCK
+        return kit_dearest(board, tmp, card_kits, src, next(k for k in kits if k["name"] == song[0]), song[1])
+
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        most = list(pool.map(dearest, WATCHED))
+    late, new = [], {}
+    for song, now in zip(WATCHED, most):
+        name = song if isinstance(song, str) else " over ".join(song)
+        was = kept.get(name)
+        new[name], up = risen(was, round(now, 1), head)
+        print(f"{name:<20} {now:5.1f}% of a block, the dearest" + (f"; {was['most']:.1f} at {was['at'][:9]}" if was else "; the first value"))
+        if up:   # one line: an annotation ends at its first
+            print(f"::warning::{name} takes {now:.1f}% of a block at its dearest, {now - was['most']:.1f} points more than at {was['at'][:9]}. "
+                  f"Merged since: {'; '.join(commits_since(was['at'])) or 'nothing in firmware/ or content/ (the compiler?)'}")
+        if now > 100 * LATE:
+            late.append(f"{name} ({now:.1f}%)")
+    if late:
+        sys.exit(f"over {100 * LATE:.0f}% of a block, so sound drops: {', '.join(late)}. tools/board_cost.py --why says what the block waits for")
+    json.dump(new, open(path, "w"), indent=1)
+
+
+def self_test():
+    first, _ = risen(None, 80.0, "a")
+    assert first == {"most": 80.0, "at": "a"}
+    assert risen(first, 81.9, "b") == (first, False), "a small step leaves the value where it was"
+    assert risen(first, 82.1, "c") == ({"most": 82.1, "at": "c"}, True), "two small steps are a rise, reported once"
+    assert risen(first, 79.0, "d") == ({"most": 79.0, "at": "d"}, False), "a lighter song is the new value"
+    print("board_cost self-test: a rise is reported once, and small steps add up")
 
 
 def why(board, tmp, row, block, slots, control):
@@ -310,8 +371,12 @@ def main():
     ap.add_argument("--itcm", action="store_true")
     ap.add_argument("--starters", nargs="?", const="", metavar="BASE")
     ap.add_argument("--kits", nargs="?", const="", metavar="BASE")
+    ap.add_argument("--watch", metavar="FILE")
+    ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--why", nargs=2, type=int, metavar=("ROW", "BLOCK"))
     a = ap.parse_args()
+    if a.self_test:
+        return self_test()
     slots, control = (a.slots, *lane_effects(a.fx)), a.control * (1 + a.ahead)
     with tempfile.TemporaryDirectory() as tmp:
         if a.itcm:
@@ -321,6 +386,8 @@ def main():
             return check_starters(board, a.starters)
         if a.kits is not None:
             return check_kits(board, tmp, a.kits)
+        if a.watch:
+            return watch(board, tmp, os.path.abspath(a.watch))
         why(board, tmp, *a.why, slots, control) if a.why else table(board, a.blocks, a.rows, slots, control)
 
 
