@@ -594,7 +594,7 @@
                  {"energy": "low", "progression": {"chords": ["i", "VI"], "rate": 4}, "lanes": {
                    "1": {"hits": "X.....x...x...x.X.....x...x.....", "when": "......+...+...!.......-...+.....", "speed": "half"},
                    "2": {"hits": "....X..o.o..X.......X..o.o..X.xx", "when": ".......-.-.............-.-....++", "speed": "half"},
-                   "3": {"hits": "o.o."},
+                   "3": {"hits": "x.o."},
                    "5": {"hits": "x_______________x_______x_______", "root": 40, "notes": [0, 2, 1]},
                    "6": null}}]}},
     {"id": 61, "key": "S18", "suit": "starter", "name": "Night Shift", "pack": "workbench",

@@ -368,7 +368,7 @@ inline constexpr StarterChange kStarterChanges[] = {
     {6, {Role::Ride, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "x.oxx.xo", "-...-..!", 591, 0, 0, 2}},   // S17 part 2: 
     {0, {Role::Kick, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "X.....x...x...x.X.....x...x.....", "......+...+...!.......-...+.....", 591, 0, 0, 1}},   // S17 part 3: 
     {1, {Role::Snare, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "....X..o.o..X.......X..o.o..X.xx", ".......-.-.............-.-....++", 591, 0, 0, 1}},   // S17 part 3: 
-    {2, {Role::Hat, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "o.o.", "", 591, 0, 0, 0}},   // S17 part 3: 
+    {2, {Role::Hat, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "x.o.", "", 591, 0, 0, 0}},   // S17 part 3: 
     {4, {Role::Bass, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 0, 0, 100, 0, "x_______________x_______x_______", "", 591, 3, 0, 0}},   // S17 part 3: 
     {5, {Role::Lead, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 1, 0, 0, 0, 0, 100, 0, "", "", 594, 0, 0, 0}},   // S17 part 3: silent
     {5, {Role::Bass, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 38, 20, 2, 0, 0, 1, 0, 100, 0, "x..x..x.x.x..x..x..x..x.x.x.xx.x", "", 630, 13, 0, 0}},   // S25 part 2: 
