@@ -21,6 +21,7 @@ class MoversMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
+    const void* value(const Bind& b) const override;
     float bar(const Bind& b) const override;
     float live(const Bind& b) const override;
 

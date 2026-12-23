@@ -531,7 +531,7 @@ void Ui::turn(int enc, int detents) {
     if (ps.mode == Mode::Save) saveMode_.touch();
     if (holds_.verb == Key::Clear) { knobHome(enc, b[enc], c.label.c_str()); return; }   // the small ring held: that knob back to its start
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobKey ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
-    if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
+    if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], c.label.c_str()); return; }
     const uint32_t visit = controller().visit(b[enc]);
     if (!visit) controller().rest();
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);

@@ -38,6 +38,7 @@ class MixPages final : public ModeController {
     bool apply(const Bind& b, int d) override;
     bool gap(const Bind& b, float& g) const override;
     float bar(const Bind& b) const override;
+    const void* value(const Bind& b) const override;
     bool key(Key k) override;
 
    private:

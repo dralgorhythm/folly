@@ -66,7 +66,7 @@ void Ui::oldLfo(bool turned) {
 
 void Ui::aimTurn(int enc, const Bind& bd, int d, const char* name) {
     if (aimed_.at != whichKnob(enc)) {   // another knob than the last click's, or the same on another lane or page: what is it?
-        const KnobRef k = knobOf(bd, d, name);
+        const KnobRef k = knobOf(bd);
         if (k.kind && k.unit == core::unit::Colour && k.at < kLanes && k.at != ps.sel) selectLane(k.at);   // (MIX: the lane whose knob it is)
         aimed_ = {whichKnob(enc), targetOf(k, sound())};
     }
