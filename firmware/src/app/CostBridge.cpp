@@ -9,7 +9,8 @@ namespace snd = audio::sounds;
 static_assert(kSounds + 1 <= cost::kMaxRows, "the degrade ladder has a row per sound and one for the shared effects");
 
 const char* const kActionNames[] = {"release oldest voice", "amp to lite", "amp off",
-                                    "delay off", "reverb off", "chorus off", "compressor off", "less detail"};
+                                    "delay off", "reverb off", "chorus off", "compressor off", "less detail", "an effect off"};
+static_assert(sizeof(kActionNames) / sizeof(kActionNames[0]) == (size_t)cost::Action::Count, "a name for every action");
 
 // One half of a lane's detail rungs (cost::Action::Detail), cumulative: what is left to pay after each, and the shed mask it means. A rung that
 // saves next to nothing (under kWorth) is folded into the next: the sound would lose something and the load would not notice.
@@ -150,7 +151,7 @@ void buildLadder(const Project& pj, const cost::PartDesc* sounds, Ladder& out) {
     cost::PartDesc parts[kSounds + 1];
     for (int i = 0; i < kSounds; ++i) {
         parts[i] = sounds[i];
-        if (snd::idleSound(pj, i)) { parts[i].voices = 1; parts[i].sampler = true; parts[i].amp = 0; }   // nothing to give up on it
+        if (snd::idleSound(pj, i)) { parts[i].voices = 1; parts[i].sampler = true; parts[i].amp = 0; parts[i].slotsHeld = 0; parts[i].slotsAt[0] = 0.0f; }   // nothing to give up on it
     }
     parts[kSounds] = fxDesc(pj);   // the shared effects: the ladder's last "part"
     out.count = cost::buildLadderIn(parts, kSounds + 1, out.steps, cost::kMaxSteps);

@@ -195,6 +195,8 @@ const SessionRun kK12[] = {
     {"mirror", 520, SessionScene::Demo, 0, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
     {"vending gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Vending},
     {"mirror gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
+    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},   // #1239: what a lane's own effects cost, a line a part; then beside the dearest mix there is, as the governor leaves it
+    {"slots full mix gov", 520, SessionScene::Stress, 1, LoadNone, 300, 4000, FxFull, SessionParts::Slots},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
     {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
 };

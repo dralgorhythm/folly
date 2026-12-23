@@ -350,6 +350,66 @@ int main(int argc, char** argv) {
             }
         ok(same, "a hit after silence keeps its attack through an effect in every place");
     }
+    {   // ... and one that rings past the half second an effect stays awake with its WET down: a lock on it is the same in every bar. Then WET opened under a sound that came while the effect slept
+        bool same = true, smooth = true;
+        for (int e = 0; e < count(); ++e) {
+            Lane lane;
+            lane.put(0, at(e), 0);
+            lane.lay();
+            constexpr int bar = 2760, open = 200;   // blocks: 2 s, 0.15 s
+            double first = 0;
+            uint32_t rng = 7;
+            for (int hit = 0; hit < 3; ++hit) {
+                double sum = 0;
+                for (int b = 0; b < bar; ++b) {
+                    if (b == 0 || b == open) { lane.s.rec[0].v[WET] = b ? 0 : 1000; lane.lay(); }
+                    float l[kBlock] = {}, r[kBlock] = {};
+                    const bool plays = b < 1240;
+                    if (plays) for (int i = 0; i < kBlock; ++i) l[i] = r[i] = source(SINE, b * kBlock + i, rng) + 0.5f * std::exp(-0.02f * (float)(b * kBlock + i));
+                    lane.block(l, r, plays);
+                    if (b < 60) for (float v : l) sum += v * v;
+                }
+                if (!hit) first = sum;
+                const double d = 10.0 * std::log10(sum / first);
+                if (std::fabs(d) > 0.3) { same = false; printf("     %s: bar %d is %+.1f dB\n", at(e)->name, hit + 1, d); }
+            }
+            if (at(e)->id == core::unit::LaneCrush) continue;   // (its steps are the effect)
+            Lane held;
+            held.put(0, at(e), 1000);
+            if (at(e)->id == core::unit::LaneDelay) held.s.rec[0].v[kOwn] = 0;   // TIME, its shortest
+            held.lay();
+            float last = 0.0f, before = 0.0f, corner = 0.0f;
+            for (int b = 0; b < 6000; ++b) {
+                if (b == 1000 || b == 4000) { held.s.rec[0].v[WET] = b == 4000 ? 1000 : 0; held.lay(); }
+                float l[kBlock] = {}, r[kBlock] = {};
+                const bool plays = b < 1200 || b >= 3000;   // silent while the effect falls asleep
+                if (plays) for (int i = 0; i < kBlock; ++i) l[i] = r[i] = source(SINE, b * kBlock + i, rng);
+                held.block(l, r, plays);
+                for (float v : l) { if (b > 3500) corner = std::max(corner, std::fabs(v - 2.0f * last + before)); before = last; last = v; }
+            }
+            if (corner > 0.01f) { smooth = false; printf("     %s: a corner of %.3f\n", at(e)->name, corner); }
+        }
+        ok(same, "a lock on a hit that rings on is the same in every bar");
+        ok(smooth, "WET opened under a sound that came while the effect slept: no click");
+    }
+    {   // every preset is about as loud as the lane without it, and no CRUSH makes it jump out
+        bool loud = true, tame = true;
+        for (int e = 0; e < count(); ++e)
+            for (int p = 0; p < at(e)->nPresets; ++p)
+                for (int k = 0; k < SINE; ++k) {
+                    Lane lane, dry;
+                    lane.put(0, at(e), 0);
+                    std::memcpy(lane.s.rec[0].v, at(e)->presets[p].v, sizeof lane.s.rec[0].v);
+                    lane.lay();
+                    const Heard h = play(lane, k, 4.0f), d = play(dry, k, 4.0f);
+                    const bool thin = !std::strcmp(at(e)->presets[p].name, "PHONE LINE");   // (a telephone has no bass)
+                    const float up = 20.0f * std::log10(h.peak / d.peak);
+                    if (std::fabs(db(h)) > 2.0f && !(thin && db(h) < 0.0f)) { loud = false; printf("     %s on %s: %+.1f dB\n", at(e)->presets[p].name, kKind[k], db(h)); }
+                    if (at(e)->id == core::unit::LaneCrush && up > 3.0f) { tame = false; printf("     %s on %s: peak %+.1f dB\n", at(e)->presets[p].name, kKind[k], up); }
+                }
+        ok(loud, "every preset within 2 dB of the lane without it");
+        ok(tame, "no CRUSH preset raises a peak by more than 3 dB");
+    }
     {   // a line somebody else used: an effect waits for the part it uses and no more, and costs nothing until then
         bool good = true;
         for (int e = 0; e < count(); ++e) {

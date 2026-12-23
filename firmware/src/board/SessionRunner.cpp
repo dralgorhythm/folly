@@ -49,7 +49,7 @@ struct SessionState {
     ViewTour views{ViewTour::Views};
     PartTour parts{PartTour::Songs};
     uint32_t partMax = 0, partBlocks = 0;   // the parts: the run's worst block so far, and the counts when this part began
-    uint64_t partSum = 0;
+    uint64_t partSum = 0, partSlots = 0;   // partSlots: the lanes' own effects' cycles when this part began
     int partVoices = 0;
     uint32_t viewFrom = 0, viewOverruns = 0, viewLate = 0;
     uint32_t lastNudge = 0, lastLine = 0;   // LoadLong
@@ -162,6 +162,7 @@ static void partOpens(uint32_t now) {
     gS->partVoices = 0;
     gS->partBlocks = a.count;
     gS->partSum = a.sum;
+    gS->partSlots = instrument.effects().cycles().amp;
     gS->viewFrom = now;
     gS->viewOverruns = a.overruns;
     gS->viewLate = audioEngine.late.count;
@@ -183,8 +184,21 @@ static void partLine(uint32_t now) {
     if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, " behind_us_max=%lu busy_us_max=%lu", (unsigned long)(audioEngine.behindMax / (SystemCoreClock / 1000000u)),
                                           (unsigned long)(audioEngine.busy.max / (SystemCoreClock / 1000000u)));
 #endif
+    if (gRun->parts == SessionParts::Slots && blocks && (size_t)n < sizeof(t))   // the cost model's unit x100 (a plain voice), any amp of the scene's with it: the first part says how much that is
+        n += snprintf(t + n, sizeof(t) - n, " slots_units_x100=%lu", (unsigned long)((instrument.effects().cycles().amp - gS->partSlots) * 100u / blocks / ((uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE)));
     if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, "\r\n");
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
+}
+
+// #1239: what each lane's three slots hold in this part. No song has them yet (#1240), so the runner lays them on the instrument itself
+static void layPartSlots() {
+    for (int l = 0; l < cap::kLanes; ++l) {
+        const fx::lane::Settings s = slotLoad(gS->parts.at(), l);
+        const uint32_t was = __get_PRIMASK();   // (the render interrupt reads them)
+        __disable_irq();
+        instrument.setLaneFx(l, s);
+        __set_PRIMASK(was);
+    }
 }
 
 void sessionService(uint32_t now, uint32_t presentMaxUs) {
@@ -315,6 +329,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         const bool over = gS->parts.step(*ui, *project, transport, now);
         if (over) partLine(now);
         if (gS->parts.started()) {
+            if (gRun->parts == SessionParts::Slots) layPartSlots();
             partOpens(now);
             if (gRun->parts == SessionParts::Vending || gRun->parts == SessionParts::Mirror) {   // one song: the run's split is that song's, without its loading
                 sec0 = instrument.sectionCycles();
@@ -481,6 +496,7 @@ void sessionLoaded(const CrashRecord& crash, Card::Work work) {
 
 void sessionPrepare() {
     if (!kBoardSessions) return;
+    if (gRun && gRun->parts == SessionParts::Slots) instrument.setLaneLines(new uint32_t[(size_t)cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))], cap::kLaneFxRunning);   // (before the instrument starts)
     if (gRun || gRunDone) gS = new SessionState;   // (done too: the end message keeps its time here)
     if (gRun) sessionCard();
 }

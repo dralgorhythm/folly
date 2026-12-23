@@ -5,7 +5,7 @@
   prism_presets.py --check    fail when content/prism/ is not what the table makes (tools/check_all.sh)
 
 The sound brief is the palette in instrument-design.md 16.11 (Dust / Haunt / Glitch): PRISM takes the Glitch basses, supersaws and stabs, the Haunt
-leads, pads and breath, and the whimsy (CHIP, toy additive). Ids 800-899, in the order of the tables: only append. Values are PRISM's own units (engines/Prism.h), by ParamDef index; a
+leads, pads and breath, and the whimsy (CHIP, toy additive). Ids 800-879, in the order of the tables: only append. Values are PRISM's own units (engines/Prism.h), by ParamDef index; a
 value the firmware finds out of range is brought into it on load. A row of LATER names the knobs it sets (the rest rest at their defaults, read from
 engines/Prism.cpp), so it reaches the second filter, the grit and the rest that PRESETS' 24 columns stop short of. Sends are DELAY, REVERB, CHORUS (COLOUR takes DELAY and REVERB from them).
 """

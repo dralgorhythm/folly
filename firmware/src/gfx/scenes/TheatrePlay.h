@@ -10,7 +10,9 @@
 namespace gfx {
 namespace theatre {
 
-constexpr int kTones = 3;   // count-ok: LOW, MID, HIGH, split where fx/FxTone.h does
+constexpr int kTones = 3;   // count-ok: LOW, MID, HIGH
+constexpr float kLowHz = 220.0f, kHighHz = 3200.0f;   // fx/FxTone.h's corners
+float lift(const float db[kTones], float hz);         // how far a tone lifts a pitch: each part has its share of it
 
 // What comes back of the sound, from a delay, a reverb or a chorus
 struct Back {

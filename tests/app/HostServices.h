@@ -120,6 +120,15 @@ class HostServices : public app::Services {
         return true;
     }
     bool writeFinds(const char* text, size_t n) override { const HeapOpen own; finds.assign(text, n); ++findsWrites; return true; }
+    std::string knock, newKnock;   // MY FOLLY/KNOCK.TXT, FOLLY/KNOCK.TXT
+    int knockWrites = 0;
+    bool readKnock(char* text, size_t cap, bool shipped) override {
+        const std::string& from = shipped ? newKnock : knock;
+        if (from.empty() || from.size() >= cap) return false;
+        memcpy(text, from.c_str(), from.size() + 1);
+        return true;
+    }
+    bool writeKnock(const char* text, size_t n) override { const HeapOpen own; knock.assign(text, n); ++knockWrites; return true; }
     static const app::PhraseBank& chordPhrase() {
         static app::PhraseBank b;
         static app::Phrase store;

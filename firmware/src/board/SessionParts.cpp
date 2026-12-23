@@ -187,9 +187,35 @@ constexpr Part kAtOnce[] = {
 };
 constexpr Part kVending[] = {{"VENDING MACHINE", 20, [](Panel& p) { song(p, "VENDING MACHINE"); }}};
 constexpr Part kMirror[] = {{"MIRROR BALL", 20, [](Panel& p) { song(p, "MIRROR BALL"); }}};
+// #1239: what each effect of a lane costs the board, alone, together, and on how many lanes. The lanes from the first on
+struct SlotLoad { const char* name; uint8_t lanes; uint8_t model; core::UnitId fx[cap::kLaneFx]; };
+constexpr SlotLoad kSlotLoads[] = {
+    {"NO SLOTS", 0, 0, {}},
+    {"CRUSH", 1, 0, {core::unit::LaneCrush}},
+    {"DELAY DIGITAL", 1, 0, {core::unit::LaneDelay}},
+    {"DELAY TAPE", 1, 1, {core::unit::LaneDelay}},
+    {"DELAY LORES", 1, 2, {core::unit::LaneDelay}},
+    {"CHORUS", 1, 0, {core::unit::LaneChorus}},
+    {"ROOM", 1, 0, {core::unit::LaneRoom}},
+    {"CRUSH DELAY ROOM", 1, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
+    {"CRUSH DELAY ROOM, 2 LANES", 2, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
+    {"CRUSH DELAY ROOM, 3 LANES", 3, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
+    {"DELAY, 5 LANES", 5, 0, {core::unit::LaneDelay}},
+    {"DELAY, 10 LANES", cap::kLanes, 0, {core::unit::LaneDelay}},
+    {"ROOM, 5 LANES", 5, 0, {core::unit::LaneRoom}},
+    {"NO SLOTS AGAIN", 0, 0, {}},   // the lines the parts before it left full are cleared, 2 KB a block
+};
+constexpr int kSlotParts = (int)(sizeof(kSlotLoads) / sizeof(kSlotLoads[0])), kSlotSecs = 12;
+struct SlotPartList { Part part[kSlotParts]; };
+constexpr SlotPartList slotPartList() {
+    SlotPartList l{};
+    for (int i = 0; i < kSlotParts; ++i) { l.part[i].name = kSlotLoads[i].name; l.part[i].secs = kSlotSecs; l.part[i].open = [](Panel& p) { play(p); }; }
+    return l;
+}
+constexpr SlotPartList kSlotList = slotPartList();
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}};   // by PartTour::Kind
 
 }  // namespace
 
@@ -260,6 +286,21 @@ void makeGrainScene(app::Project& pj, bool up) {
         c.gate = 100;
     }
     app::refreshIdle(pj);
+}
+
+fx::lane::Settings slotLoad(int part, int lane) {
+    fx::lane::Settings s;
+    if (part < 0 || part >= kSlotParts || lane >= kSlotLoads[part].lanes) return s;
+    const SlotLoad& load = kSlotLoads[part];
+    for (int k = 0; k < cap::kLaneFx; ++k) {
+        const fx::lane::EffectDesc* d = fx::lane::find(load.fx[k]);
+        if (!d) continue;
+        s.rec[k].effect = d->id;
+        fx::lane::defaults(*d, s.rec[k].v);
+        s.rec[k].v[fx::lane::MODEL] = load.model < d->nModels ? load.model : 0;
+        s.rec[k].v[fx::lane::WET] = 500;   // count-ok: a half
+    }
+    return s;
 }
 
 int PartTour::count(Kind k) { return kLists[k].n; }

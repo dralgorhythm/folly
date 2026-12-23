@@ -119,6 +119,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // The SYNC sockets. `in`: the input's level; `out`: the output's pulse and gate. Read and written from the audio block, so they must be quick
     void setSyncPins(bool (*in)(), void (*out)(bool pulse, bool gate)) { syncIn_ = in; syncOut_ = out; }
     void setClockInput(bool on) { clockIn_ = on; }   // a clock can arrive here. Not in a browser: there CLOCK stays inside, or PLAY would wait for nothing
+    // A lane's own effects (fx/lane/LaneFx.h): their lines before init, then what each lane holds, set with the audio held or stopped. The project has none yet (#1240)
+    void setLaneLines(uint32_t* lines, int n) { fx_.setLaneLines(lines, n); }
+    void setLaneFx(int lane, const fx::lane::Settings& s) { fx_.setLane(lane, s); slotsMoved_ |= 1u << lane; }
     void setOnlyLane(int lane) { onlyLane_ = lane; fx_.setOnly(lane); }
     void setRendering(bool on) { rendering_ = on; }   // nothing goes out of the MIDI socket and what comes in is dropped: a render is not a performance
     bool autoDegrade() const { return autoDegrade_; }
@@ -272,6 +275,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         ActionMask actions[app::kSounds + 1];
     };
     void takenAt(int level, Taken& out);
+    uint32_t slotsMoved_ = 0;   // lanes whose slots were set since syncParts last costed them (a bit each)
     void syncParts();
     int allocNote(int part, int midi, bool live);   // a slot, or -1
     bool queue(const Ev& e);
