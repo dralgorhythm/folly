@@ -41,20 +41,26 @@ inline bool prismLfoMoves(int16_t v[cap::kSoundParams], Mover movers[cap::kMover
     return true;
 }
 
-// Every lane of a song.
-inline void prismLfosMove(Project& pj) {
-    for (int l = 0; l < cap::kLanes; ++l) {
-        Sound& s = pj.sounds[l];
-        if (s.engine != core::unit::Prism || s.params[engines::prism::LFO_DEPTH] <= 0) continue;
-        bool keeps = false;
-        for (const Ground& g : pj.grounds)
-            for (int i = 0; i < g.nLocks && !keeps; ++i) keeps = g.locks[i].pos / cap::kMaxSteps == l && isPrismLfo(g.locks[i].key);
-        for (int i = 0; i < pj.moves.n && !keeps; ++i) {
-            const SongMove& m = pj.moves.v[i];
-            keeps = m.kind == MoveKind::Sound && m.at == l && isPrismLfo(m.index);
-        }
-        if (!keeps) prismLfoMoves(s.params, s.movers);
+// What a song's lane does with its old LFO: there is none, it is a mover now, or the lane keeps it, for a step or the song sets one of its knobs, or all four
+// movers are taken.
+enum class OldLfo : uint8_t { None, Moved, Set, Full };
+inline bool hasPrismLfo(const Sound& s) { return s.engine == core::unit::Prism && s.params[engines::prism::LFO_DEPTH] > 0; }
+inline OldLfo prismLfoMoves(Project& pj, int l) {
+    Sound& s = pj.sounds[l];
+    if (!hasPrismLfo(s)) return OldLfo::None;
+    for (const Ground& g : pj.grounds)
+        for (int i = 0; i < g.nLocks; ++i)
+            if (g.locks[i].pos / cap::kMaxSteps == l && isPrismLfo(g.locks[i].key)) return OldLfo::Set;
+    for (int i = 0; i < pj.moves.n; ++i) {
+        const SongMove& m = pj.moves.v[i];
+        if (m.kind == MoveKind::Sound && m.at == l && isPrismLfo(m.index)) return OldLfo::Set;
     }
+    return prismLfoMoves(s.params, s.movers) ? OldLfo::Moved : OldLfo::Full;
+}
+
+// Every lane of a song, as it loads. A lane that kept its LFO tries again whenever MOD opens on it (Ui::oldLfo).
+inline void prismLfosMove(Project& pj) {
+    for (int l = 0; l < cap::kLanes; ++l) prismLfoMoves(pj, l);
 }
 
 }  // namespace app

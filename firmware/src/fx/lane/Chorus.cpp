@@ -1,3 +1,4 @@
+#include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
@@ -41,7 +42,7 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "CHORUS's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
-void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, float) {
     State& s = *(State*)p;
     const bool flange = v[MODEL] == FLANGER;
     const float ms = 0.001f * s.sr;

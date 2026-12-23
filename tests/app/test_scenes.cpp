@@ -486,8 +486,7 @@ const Page kBehind[] = {
     {"PRISM voice", core::unit::Prism, Key::Flt1, 2, {{px::MODEL, px::kWavetable}, {px::STACK, 3}, {px::STACK_DET, 300}, {px::STACK_MIX, 500}, {px::SUB, 500}}},
     {"PRISM amp", core::unit::Prism, Key::Flt2, 1, {{px::ATTACK, 300}}},
     {"PRISM filter 2", core::unit::Prism, Key::Flt2, 2, {{px::F2_TYPE, 1}, {px::F2_ROUTE, 1}, {px::CUTOFF, 500}}},
-    {"PRISM mod", core::unit::Prism, Key::Grit, 1, {{px::LFO_DEPTH, 500}, {px::TIMBRE, 500}}},
-    {"PRISM grit", core::unit::Prism, Key::Grit, 2, {{px::BITS, 5}}},
+    {"PRISM grit", core::unit::Prism, Key::Grit, 1, {{px::BITS, 5}}},
 };
 struct Alone { core::UnitId engine; int param; std::initializer_list<Set> set; int from = -1; };   // a knob whose cause would hide another's, or whose 0 is only "off"
 const Alone kAlone[] = {

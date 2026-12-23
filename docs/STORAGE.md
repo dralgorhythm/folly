@@ -64,7 +64,7 @@ The slider on the side of a card is read by the slot, not by the card, and nothi
 
 **The instrument's own brightness** (`DBOY_DIM` builds) is `MY FOLLY/LIGHT.TXT`: two lines, `SCREEN 1`-`10` and `KEYS 0` or `1` (1: dim). It belongs to the unit, not to a song. Written when nothing plays; a line that does not read changes nothing.
 
-**What the player has found** (`DBOY_FINDS` builds, `app/Finds.h`) is `MY FOLLY/FINDS.TXT`: a line for each thing, its id and the name of the song it was found in (`2 NIGHT BUS`). It belongs to the unit, not to a song: no load or UNDO changes it. Written once stopped, when there is something new. An id this build does not know is kept and written back; a line that is not one is left out.
+**What the player has found** (`DBOY_FINDS` builds, `app/Finds.h`) is `MY FOLLY/FINDS.TXT`: a line for each thing, its id and the name of the song it was found in (`2 NIGHT BUS`). It belongs to the unit, not to a song: no load or UNDO changes it. Written once stopped, when there is something new. An id this build does not know is kept and written back; a line that is not one is left out. Id 64 is not a find: it says the shore's last picture has been seen (builds with `DBOY_KNOCK` too).
 
 Deleting a project removes both files, the older one first: a power cut between the two leaves the project as it was, and never the save before it in its place. There is no copy on the card, because keeping one would mean a rename. The undo is a copy in memory, made from what a load would give, so a sample no longer on the card stays lost: the message says so at the delete. It is gone with the power, or once another song is saved to that slot, and only the last deleted song is kept. A project that cannot be read takes one press more and has no undo.
 
