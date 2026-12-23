@@ -49,6 +49,8 @@ class StepMode final : public ModeController {
     int slidePos() const;    // SLIDE: the step under the finger, or the open lock's, as a pool position; -1: the lane's own value
     int slideMs() const;
     bool trackerOn() const;                           // this mode is on its tracker view (what Ui::tracker answers for the panel)
+    bool follows() const;                              // the lane's notes follow the key or the chords (Ui::noteLane)
+    int notesAnOctave() const;
     bool inScaleNow() const;                           // IN SCALE as it bites: asked for, a scale set, and not a sampler lane (Ui::inScale)
     void enter();                                     // STEP pressed into the view: the row of the step the editor was on
     void lengthen(int dir);

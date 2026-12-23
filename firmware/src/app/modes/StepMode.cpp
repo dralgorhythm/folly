@@ -13,7 +13,14 @@
 namespace app {
 
 bool StepMode::trackerOn() const { return p_.ps.mode == Mode::Step && sub_ == 2; }
-bool StepMode::inScaleNow() const { return scale_ && p_.project().scale > 0 && !p_.isSamplerPart(p_.ps.sel); }
+bool StepMode::follows() const { return Harmony::followOf(p_.lane(), p_.project().sounds[p_.ps.sel].role) != Follow::Free; }
+bool StepMode::inScaleNow() const { return follows() || (scale_ && p_.project().scale > 0 && !p_.isSamplerPart(p_.ps.sel)); }
+
+// What a step's number counts in an octave: a KEY lane's degrees, a CHORD lane's tones, else semitones
+int StepMode::notesAnOctave() const {
+    const Follow f = Harmony::followOf(p_.lane(), p_.project().sounds[p_.ps.sel].role);
+    return f == Follow::Key ? scaleSteps(p_.project().scale) : f == Follow::Chord ? kTriad : 12;
+}
 
 namespace {
 // The ENERGY knob's stops: every window a step can hold, from only the lowest level through every level to only the highest.
@@ -77,26 +84,33 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.project();
     const LaneHead& ln = p_.lane();
     const int pos = stepPos(p_.ps.sel, p_.ps.cursor);
-    const bool smp = p_.isSamplerPart(p_.ps.sel);
+    const bool smp = p_.isSamplerPart(p_.ps.sel), follows = this->follows();
     switch (bd.id) {
         case TrNote: {
             const int n = note();
-            c.label.add(smp ? "PITCH" : "NOTE");
+            c.label.add(smp && !follows ? "PITCH" : "NOTE");
+            c.warn = stop_ != 0;
+            if (stepDegree(pj, ln, p_.project().sounds[p_.ps.sel].role, n, c.value)) {
+                const int m = smp ? -1 : stepPitch(pj, ln, p_.project().sounds[p_.ps.sel].role, n);
+                if (m >= 0) noteName(c.dest, m, pj);
+                return true;
+            }
             c.value.sgn(n);
             if (smp) c.value.add(" st");
             else noteName(c.dest, clampi(scaleNote(ln.root + n, pj.key, pj.scale), 0, 127), pj);   // (what plays: a high root and +24 run out of notes)
-            c.warn = stop_ != 0;
             return true;
         }
         case TrOctave: {
             const int n = note();
             c.label.add("OCTAVE");
-            if (smp) c.value.sgn(n / 12);
-            else c.value.num(floorDiv(clampi(scaleNote(ln.root + n, pj.key, pj.scale), 0, 127), 12) - 1);
+            const int m = smp ? -1 : stepPitch(pj, ln, p_.project().sounds[p_.ps.sel].role, n);
+            if (follows && m < 0) c.value.sgn(floorDiv(ln.base + n, notesAnOctave()));
+            else if (smp) c.value.sgn(n / 12);
+            else c.value.num(floorDiv(m, 12) - 1);
             c.warn = stop_ != 0;
             return true;
         }
-        case TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.idleExempt = true; c.dis = pj.scale == 0; if (c.dis) c.why = Toast::NeedsScale; return true;   // a lane setting: lit even on an empty step
+        case TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.idleExempt = true; c.dis = pj.scale == 0 || follows; if (c.dis) c.why = follows ? Toast::AlwaysInKey : Toast::NeedsScale; return true;   // a lane setting: lit even on an empty step
         case StepNudge: {   // how far off its line it plays, in percent of a step
             const int m = p_.step(p_.ps.sel, p_.ps.cursor).micro;
             c.label.add("NUDGE");

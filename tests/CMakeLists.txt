@@ -184,7 +184,7 @@ target_compile_options(sample_browser_test PRIVATE -Wall -Wextra -Wno-unused-par
 add_test(NAME sample_browser COMMAND sample_browser_test)
 
 # The field-binding descriptor table (firmware/src/app/Binding.h, Bindings.cpp): a host unit test driving every row's load / clamp-edit.
-add_executable(bindings_test app/test_bindings.cpp ../firmware/src/app/Bindings.cpp ${FW_MODEL_SRCS} ${FW_ENGINES} ../firmware/src/app/MidiMap.cpp)
+add_executable(bindings_test app/test_bindings.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/StepNote.cpp ../firmware/src/app/LaneNotes.cpp ${FW_MODEL_SRCS} ${FW_ENGINES} ../firmware/src/app/MidiMap.cpp)
 target_include_directories(bindings_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(bindings_test)
 target_compile_options(bindings_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
