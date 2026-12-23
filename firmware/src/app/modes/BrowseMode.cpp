@@ -280,13 +280,13 @@ void BrowseMode::loadAlt(bool now) {
     const int pi = p_.curSound();
     kitOf(p_.clean(), pj.name, kit_);   // (without what the cards add, or they would add it twice, and without what TEMP holds)
     Sound& s = kit_.sounds[pi];
-    const int16_t pan = s.colour[engines::colour::PAN];
+    const Sound was = s;   // (what is the mix's stays, as a preset load keeps it; LEVEL is the kit's)
     Mover movers[cap::kMovers];
     memcpy(movers, s.movers, sizeof movers);
     bringMovers(movers, h->sound.movers);
     s = h->sound;
     memcpy(s.movers, movers, sizeof movers);
-    s.colour[engines::colour::PAN] = pan;   // (the mix's, as a preset load keeps it)
+    for (int i = 0; i < cap::kColourParams; ++i) if (engines::colour::ofMix(i) && i != engines::colour::LEVEL) s.colour[i] = was.colour[i];
     const char* name = presetName(h->id);
     Str<40> lab;
     lab.add("SOUND ON LANE ").num(pi + 1);

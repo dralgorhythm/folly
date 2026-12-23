@@ -3332,7 +3332,7 @@ static void testShedFloor() {
             whole = fmaxf(whole, pd.voiceAt[0]);
             // only COLOUR moves: the description recoloured is the one worked out from nothing (what a card on every lane relies on)
             cost::PartDesc re = pd;
-            for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = draw(0, 1) ? engines::colour::kParamDefs[c].def : (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            for (int c = 0; c < engines::colour::kOfSound; ++c) so.colour[c] = draw(0, 1) ? engines::colour::kParamDefs[c].def : (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
             recolourDesc(*pj, 0, pj->sounds[0], re);
             const cost::PartDesc fresh = partDesc(*pj, 0);
             bool same = re.details == fresh.details && re.amp == fresh.amp;

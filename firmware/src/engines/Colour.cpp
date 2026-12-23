@@ -19,6 +19,8 @@ const ParamDef kParamDefs[kParams] = {
     {"ENV DECAY", 10, 2000, 200, Display::Ms, 0, nullptr},    {"BITS", 0, 1000, 0, Display::Crush, 0, nullptr},
     {"RATE", 0, 1000, 0, Display::Permille, 0, nullptr},       {"DRIFT", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"DUCK", 0, 1000, 0, Display::Permille, 0, nullptr},       {"LOUD", 0, 60, 0, Display::Plain, 0, nullptr},
+    {"LOW", -120, 120, 0, Display::TenthDb, 0, nullptr},       {"MID", -120, 120, 0, Display::TenthDb, 0, nullptr},
+    {"HIGH", -120, 120, 0, Display::TenthDb, 0, nullptr},      {"COMP", 0, 1000, 0, Display::Permille, 0, nullptr},
 };
 const PageDef kPage = {"COLOUR", Group::Colour, {FILTER, RESO, ENV, DRIVE, LEVEL, PAN, DELAY, REVERB}};
 const PageDef kDeepPage = {"COLOUR+", Group::Colour, {ENV_DECAY, BITS, RATE, DRIFT, DUCK, kNoParam, kNoParam, kNoParam}};
