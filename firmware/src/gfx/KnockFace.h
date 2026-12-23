@@ -1,9 +1,10 @@
 #ifndef __GFX_KNOCKFACE_H
 #define __GFX_KNOCKFACE_H
 
+#include "app/Finds.h"
 #include "app/Knock.h"
 
-#if DBOY_KNOCK
+#if DBOY_KNOCK || DBOY_FINDS
 #include "gfx/Canvas.h"
 #include "gfx/Moves.h"
 
@@ -25,6 +26,19 @@ struct KnockScene {
     float words = 0.0f;               // how plainly KNOCK BACK stands there, 0..1
 };
 void drawKnock(Canvas& cv, const KnockScene& s);
+
+#if DBOY_FINDS
+// The same shore as the way in to FINDS (gfx/pages/Finds.cpp): nobody knocks, and each thing found has lit its light
+struct ShoreScene {
+    const Backdrop* cast = nullptr;
+    uint32_t ms = 0;
+    uint32_t found = 0;               // a bit per row of app::kFindRows
+    float fresh[app::kFinds] = {};    // 1 as it comes on, 0 a second later
+    int picked = 0;                   // has a line round it
+};
+static_assert(app::kFinds == kShoreLights, "a light for each find");
+void drawShore(Canvas& cv, const ShoreScene& s);
+#endif
 const Backdrop* evening(const Backdrop* dusk, int step);   // the shore at that hour, 0..kEveningSteps; null: none on the card
 
 }  // namespace gfx
