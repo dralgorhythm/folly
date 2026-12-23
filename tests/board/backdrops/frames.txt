@@ -17,6 +17,7 @@ fxreverb c218bd0c
 fxreverb_cast cef39fe6
 grain a08d29ac
 grain_cast ff64f465
+lavender 45c52a0b
 loom d9a29fec
 loom_cast e5a7ea27
 metal 03c7b447

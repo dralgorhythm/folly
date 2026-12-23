@@ -57,6 +57,7 @@ constexpr UnitId Forge = 42;      // AMP
 constexpr UnitId CiderPress = 43; // COMP, and its cast
 constexpr UnitId SunField = 44;   // PUMP, and its cast
 constexpr UnitId Fountains = 45;  // EQ
+constexpr UnitId Lavender = 46;   // PHASER
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and

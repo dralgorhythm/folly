@@ -182,6 +182,19 @@ int main() {
         turnAll(p, {{"ONE-LOW", &e.all[0], -15.0f, 15.0f}, {"ONE-MID", &e.all[1], -15.0f, 15.0f}, {"ONE-HIGH", &e.all[2], -15.0f, 15.0f}});
         CHECK(p.used < 34u * 1024u, "EQ leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
+    {
+        scenes::Phaser f;
+        Place p("lavender", 6, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::lavender(cv, p.still, h, f, m); });
+        for (const float place : {0.5f, 0.8f}) {   // wherever the sweep stands
+            f.place = place;
+            turnAll(p, {{"RATE", &f.rateHz, 0.05f, 6.0f, true}, {"DEPTH", &f.depth, 0.0f, 1.0f}, {"CENTRE", &f.centreHz, 200.0f, 4000.0f, true}, {"PH-FEEDBACK", &f.feedback, 0.0f, 1.0f},
+                        {"PH-WIDTH", &f.width, 0.0f, 1.0f}, {"PH-TONE", &f.corner, 20000.0f, 700.0f, true}, {"PH-WET", &f.wet, 0.0f, 1.0f}});
+        }
+        CHECK(p.used < 34u * 1024u, "PHASER leaves the page's own things %zu B of the list", sizeof arena - p.used);
+        const std::vector<uint16_t> low = p.next(true, 60);
+        f.place = 0.3f;
+        CHECK(differs(low, p.next(true, 3)) > 2000, "the sweep moves %d art pixels", differs(low, p.next(true)));
+    }
     if (fails) printf("%d failed\n", fails);
     else printf("the effects' places: ok\n");
     return fails != 0;
