@@ -595,7 +595,7 @@ inline const ScreenStateList& screenStates() {
             const uint8_t g[] = {0, 1, 0, 2};
             for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, g[i]);
             r.key(Key::Glob); r.key(Key::Right); r.key(Key::Down);
-            for (int i = 0; i <= app::kNextParts; ++i) { r.sv.now += 200; r.ui->turn(3, 1); }   // (slowly: a quick turn skips)
+            for (int i = 0; i < app::kNextParts + 2; ++i) { r.sv.now += 200; r.ui->turn(3, 1); }   // (slowly: a quick turn skips)
             r.ui->tick();
         }},
         {"deck-part-would", [](Rig& r) {   // NEXT PART turned: the breakdown of the picked slot's Ground, faint, in a slot of its own
