@@ -16,7 +16,8 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 3. **Floor not yet met is a ratchet.** If the base has less than `floor` free, the PR may not use more than
    the base (`delta <= 0`), so the region only gets better until a merge lifts it over the floor.
 4. **ITCM has no free-bytes floor.** `tools/gen_itcm.py` picks the functions that miss the instruction
-   cache, up to its `--budget`; the rest of the 64 KB is free on purpose (K7B: twice the list was no faster) and is spent
+   cache, and `tools/board_cost.py --itcm` adds what whole songs wait for most, up to `gen_itcm.py`'s `--budget`; the rest of the 64 KB is free on
+   purpose (the effects slots' loops, #1193) and is spent
    by raising the budget with a manifest file and a board row. Its gate is that the ITCM region's used bytes fit that
    budget (the default in `gen_itcm.py`, read from there), and a layout tripwire: `tools/itcm_cover.py` walks the call graph from the render
    and every per-segment entry reached through a pointer (engine rows, COLOUR) with gen_itcm's own rules, and holds the
@@ -25,7 +26,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    A real shrink lowers the line with a manifest file. The share and the hot code in flash are reported, not gated:
    cached flash is as fast for a hot loop (K0, K3B, K6C).
 
-ITCM hot bytes placed: 6026 B
+ITCM hot bytes placed: 9408 B
 
 The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
 
