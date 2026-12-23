@@ -854,13 +854,16 @@ void readMovers() {
 void readMix() {
     Reader r("mix");
     r.at("shows every lane");
-    r.press("MIX"); r.sounded(); r.lane(2); r.is(r.ui->sel() == 1 && r.sounded() == 1, "a lane key plays its lane and picks it");
+    r.press("MIX"); r.sounded(); r.lane(2); r.is(r.ui->sel() == 1 && r.sounded() == 1, "a lane key picks its lane, and you hear it while nothing plays");
     r.at("hold their lane keys and turn one of the top knobs");
     const Sound a = r.sound(0), b = r.sound(2);
     r.laneDown(1); r.laneDown(3); r.turn("LEVEL", -4); r.laneUp(1); r.laneUp(3);
     const auto level = [](const Sound& s) { return s.colour[engines::colour::LEVEL]; };
     r.is(level(r.sound(0)) < level(a) && level(r.sound(2)) < level(b), "they move together");
     r.wait(2000); r.press("UNDO"); r.is(level(r.sound(0)) == level(a) && level(r.sound(2)) == level(b), "one UNDO takes them all back");
+    const auto main4 = [&](int apart) { const int was = r.pj->master; for (int i = 0; i < 4; ++i) { r.wait(apart); r.ui->handTurn(4, -1); } r.wait(500); const int by = was - r.pj->master; r.press("UNDO"); return by; };
+    const int slowly = main4(200), quickly = main4(15);
+    r.is(slowly == 4 && quickly > 2 * slowly, "four clicks of MAIN, slow and quick");
     r.at("to hear that lane alone");
     r.hold("SHIFT"); r.lane(1); r.lane(3); r.letGo("SHIFT"); r.is(r.ui->laneHeard(0) && r.ui->laneHeard(2) && !r.ui->laneHeard(1), "two alone");
     r.press("HOME"); r.is(r.ui->soloing(), "it stays on when you leave"); r.press("MIX");

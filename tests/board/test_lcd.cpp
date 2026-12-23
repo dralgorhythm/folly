@@ -201,6 +201,7 @@ struct RandomList {
                     std::vector<int16_t> lo((size_t)c.w), hi((size_t)c.w);
                     std::vector<uint8_t> pick((size_t)c.w);
                     for (int i = 0; i < c.w; ++i) { lo[(size_t)i] = (int16_t)(c.y + (i * 7 + c.b) % 30 + dent(c, i)); hi[(size_t)i] = (int16_t)(lo[(size_t)i] + (i * 13) % 40); pick[(size_t)i] = (uint8_t)(i % 3 == 0); }
+                    if (c.b & 1) for (int i = 0; i < c.w; ++i) { lo[(size_t)i] = (int16_t)(c.y + dent(c, i)); hi[(size_t)i] = (int16_t)(i % 3 == c.a % 4 ? lo[(size_t)i] : c.y + c.h); pick[(size_t)i] = c.a & 1; }   // bars of one colour with gaps between, the most of a tile inside them
                     cv.columns(c.x, lo.data(), hi.data(), pick.data(), c.w, c.col, c.col ^ 0xFFFFFF);
                     break;
                 }

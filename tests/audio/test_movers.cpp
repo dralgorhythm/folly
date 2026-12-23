@@ -174,12 +174,90 @@ void replays() {
     ok(a.s.lane[1] == b.s.lane[1] && a.s.lane[2] == b.s.lane[2] && a.s.lane[3] == b.s.lane[3] && a.s.lane[4] == b.s.lane[4], "WITH SONG lands on the same values after a seek");
 }
 
+// Notes from different hits (MoverHost::note): what each hears is the lane's and what it keeps apart from it.
+void notes() {
+    using audio::NoteMove;
+    struct Two : Rig {
+        NoteMove old{}, young{};
+        bool apart = false;
+        void step() {
+            Rig::step();
+            apart = false;
+            for (NoteMove* n : {&old, &young}) apart |= h.note(0, *n, s, b);
+        }
+        void run(int blocks) { for (int i = 0; i < blocks; ++i) step(); }
+        void strike(NoteMove& n, uint8_t vel = 100) { h.hit(0, vel, 0); step(); h.begin(0, n); }
+        float hears(const NoteMove& n, int t) const { return (t == NoteMove::kBend ? s.lane[0] : s.point[t]) + (float)n.apart[t] / NoteMove::kOne; }
+    };
+    const auto each = [](audio::Wave w, uint8_t target, int depth, audio::WaveStart start) {
+        Mover m = sine(target, depth, -200);   // count-ok: a few Hz
+        m.source = moverWave(w);
+        m.start = (uint8_t)start;
+        return m;
+    };
+    for (const audio::WaveStart start : {audio::WaveStart::EachNote, audio::WaveStart::Once, audio::WaveStart::Hold}) {   // what a note alone would hear, it hears under a later one
+        for (const uint8_t target : {(uint8_t)0, (uint8_t)MTGT_PITCH}) {
+            const int t = target ? (int)NoteMove::kBend : 0;
+            Two one, two;
+            one.m[0] = two.m[0] = each(audio::Wave::Triangle, target, 900, start);
+            one.m[0].fade = two.m[0].fade = 100;
+            for (Two* r : {&one, &two}) { r->strike(r->old); r->strike(r->young); r->strike(r->old); r->young = r->old; r->run(150); }
+            two.strike(two.young);
+            one.step();
+            float worst = 0, parted = 0;
+            for (int i = 0; i < 2000; ++i) {
+                worst = fmaxf(worst, fabsf(one.hears(one.old, t) - two.hears(two.old, t)));
+                parted = fmaxf(parted, fabsf(two.hears(two.old, t) - two.hears(two.young, t)));
+                one.step();
+                two.step();
+                if (one.apart) { ok(false, "a note alone is its lane's"); break; }
+            }
+            ok(near(worst, 0.0f, 2e-3f), "a note keeps its own wave under a later one");
+            ok(parted > 0.1f, "and the later one has another");
+        }
+    }
+    Two v;
+    v.m[0] = reads(MSRC_VEL, 0, 1000);
+    v.strike(v.old, 127);
+    v.run(200);
+    v.strike(v.young, 32);
+    v.run(200);
+    ok(near(v.hears(v.old, 0), 1.0f, 2e-3f) && near(v.hears(v.young, 0), 32.0f / 127.0f, 2e-3f), "each note has its own VEL");
+    v.m[0] = sine(0, 800);
+    v.run(600);
+    ok(!v.apart, "WITH SONG moves them all alike, once the glide is over");
+    Two c;   // a knob clicked while two notes hold: no jump for either of them
+    c.m[0] = each(audio::Wave::Random, MTGT_PITCH, 1000, audio::WaveStart::Hold);
+    c.strike(c.old);
+    c.run(1400);
+    c.strike(c.young);
+    c.run(20);
+    ok(c.apart, "two held values");
+    float step = 0;
+    for (int i = 0; i < 1200; ++i) {
+        const float a = c.hears(c.old, NoteMove::kBend), y = c.hears(c.young, NoteMove::kBend);
+        if (i == 300) c.m[0].start = (uint8_t)audio::WaveStart::WithSong, c.m[0].source = moverWave(audio::Wave::Sine);
+        if (i == 700) c.m[0].source = MSRC_OFF;
+        c.step();
+        step = fmaxf(step, fmaxf(fabsf(c.hears(c.old, NoteMove::kBend) - a), fabsf(c.hears(c.young, NoteMove::kBend) - y)));
+    }
+    ok(step < 0.06f, "a click of a knob glides for a note that holds");
+    ok(!c.apart && c.hears(c.old, NoteMove::kBend) == 0.0f, "and a mover set to OFF lets both go home");
+    Two h;   // what the engine reads at the hit alone parts nothing
+    h.m[0] = reads(MSRC_VEL, 1, 1000);
+    h.strike(h.old, 127);
+    h.strike(h.young, 10);
+    h.run(3);
+    ok(!h.apart, "a point read at the hit takes no call of its own");
+}
+
 }  // namespace
 
 int main() {
     range();
     sources();
     hits();
+    notes();
     glides();
     replays();
     printf("movers: %d checks, %d failed; %d bytes for ten lanes\n", checks, failed, (int)sizeof(MoverHost));
