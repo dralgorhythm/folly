@@ -1,6 +1,8 @@
 #include "gfx/KnockFace.h"
 
 #if DBOY_KNOCK
+#include <initializer_list>
+
 #include "gfx/Cast.h"
 #include "gfx/fonts/Fonts.h"
 #include "gfx/scenes/Shapes.h"
