@@ -58,6 +58,7 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        chorus, a drop), the last the break. Kit, key, tempo, worlds, levels and mutes are the song's. Each part has its `energy`,
                        its `progression` (default the first's) and `lanes`: {"6": the lane, written whole, "1": null for a silent one}; a lane
                        it leaves out plays what it plays at home
+How a song should play, before any of these fields: docs/SONGWRITING.md.
 Dense: a song's dearest block decides how many effects a player can add before the load control rests them. It comes where many lanes start a
 note on one line, most often the wrap. It stays under 65% of a block (tools/board_cost.py --starters prints it, on the factory kit; CI refuses more):
     1. at most two or three lanes start in the same instant. Leave the kick and the snare on the line and lean the rest 1 to 4 apart, the hats

@@ -7,6 +7,7 @@
     tools/card_kits.py trim         sets every sound's "level" so it lands on its role's target, and COLOUR LOUD, then `even`
     tools/card_kits.py even         moves each kit's levels together until it is as loud as the others over the same songs, then gen
     tools/card_kits.py play DIR     DIR/<KIT>.wav: its Starter's Ground on the kit, the break joining half-way
+    tools/card_kits.py alike [S09 ...]   how much each Starter's bars repeat, all of them or these (docs/SONGWRITING.md)
     tools/card_kits.py --self-test  planted faults are each reported
 
 A kit: name (at most 15 capitals, each once), group (where it stands on KITS: CLUB, BEATS, POP, TAPE or HANDS), starter (the Starter whose lanes it follows, "S03": its sounds have that Starter's roles in lane
@@ -48,6 +49,7 @@ COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
 MOVERS, SLOTS, KIT_SLOTS, HEARD = 4, 3, 12, -30.0   # core/Capacity.h kMovers, capacity/LaneFx.h kLaneFx and kLaneFxRunning; dB of the lane that must be another sound without the mover or the effect
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level", "movers", "slots"}
 ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject)
+ALIKE = 0.9   # over this a Starter repeats like a machine: `check` names it and passes. The songs that play well are at 0.45 to 0.8, the stiff ones were at 0.83 to 1 (2026-12-23)
 OWN = 24   # kits of the bank left for the player's
 
 
@@ -222,24 +224,31 @@ def check_levels(data, src, errs):
                 errs.append("%s: peaks at %+.1f dBFS" % (tag, peak))
 
 
-def check_starters(data, src, errs):
-    """A Starter that plays one of these kits (its brief's card_kit) is as loud on it as on the factory kit it plays without the card."""
-    kits = {k["name"]: k for k in data["kits"]}
+def check_starters(data, src, errs, keys=()):
+    """A Starter that plays one of these kits (its brief's card_kit) is as loud on it as on the factory kit it plays without the card.
+    Gives back how alike each one's bars are: {key: 0..1} (tests/app/card_kit.cpp, `alike`), of `keys` or of all."""
+    kits, alike = {k["name"]: k for k in data["kits"]}, {}
     for c in src.starters.values():
         k = kits.get(c["brief"].get("card_kit"))
-        if not k:
+        if not k or keys and c["key"] not in keys:
             continue
         job = "%d %.3f 0 -" % (c["id"], 8 * 240 / c["brief"]["bpm"])
         out, err = bench(lines_of(k, src) + ["song " + job, "bare " + job])
-        loud = [float(l.split()[2]) for l in out.splitlines() if l.startswith("song ")]
+        lines = out.splitlines()
+        loud = [float(l.split()[2]) for l in lines if l.startswith("song ")]
         if err or len(loud) != 2:
             errs.append("Starter %s on %s: %s" % (c["key"], k["name"], err or "no levels")); continue
         if abs(loud[0] - loud[1]) > STARTER_TOL:
             errs.append("Starter %s: %.1f dB on %s, %.1f without the card (at most %.0f apart): turn its lanes' `level` or `bare`" % (c["key"], loud[0], k["name"], loud[1], STARTER_TOL))
-        heard = int(out.splitlines()[0].split()[-1]) / -4
+        heard = int(lines[0].split()[-1]) / -4
         if abs(heard - c["brief"]["loud"]) > LOUD_TOL:
             errs.append("Starter %s plays at %.2f dB on %s: its brief's `loud` says %.2f" % (c["key"], heard, k["name"], c["brief"]["loud"]))
+        alike[c["key"]] = float(next(l for l in lines if l.startswith("alike ")).split()[2])
+    return alike
 
+
+def say_alike(src, alike):
+    print("card_kits: bars alike: " + ", ".join("%s %s %.2f" % (k, src.starters[k]["name"], x) for k, x in sorted(alike.items(), key=lambda a: -a[1])))
 
 
 def song_of(kit, src):
@@ -334,7 +343,10 @@ def check(data, src):
     errs = check_data(data, src)
     if not errs:
         check_levels(data, src, errs)
-        check_starters(data, src, errs)
+        stiff = {k: x for k, x in check_starters(data, src, errs).items() if x > ALIKE}
+        if stiff:
+            say_alike(src, stiff)
+            print("card_kits: a warning, not a failure: over %.2f a song repeats like a machine. docs/SONGWRITING.md says what loosens it" % ALIKE)
         check_comp(data, src, errs)
         check_even(data, src, errs)
         check_heard(data, src, errs)
@@ -409,16 +421,24 @@ def self_test(data, src):
             check_even(d, src, errs)
         print("%s: %s" % ("reported" if errs else "FAILED: not reported", name))
         bad += not errs
-    return bad
+    d = copy.deepcopy(data)
+    for s in d["kits"][[k["name"] for k in d["kits"]].index("BACK FENCE")]["sounds"]:
+        s.get("colour", {}).pop("DRIFT", None)
+    loose, stiff = (check_starters(x, src, [], ["S09"])["S09"] for x in (data, d))
+    print("%s: a song whose hits are all the same is more alike (%.2f, %.2f)" % ("reported" if stiff > loose else "FAILED: not reported", loose, stiff))
+    return bad + (stiff <= loose)
 
 
 def main(argv):
-    if len(argv) < 2 or argv[1] not in ("check", "gen", "trim", "even", "play", "--self-test") or (argv[1] == "play") != (len(argv) == 3):
+    if len(argv) < 2 or argv[1] not in ("check", "gen", "trim", "even", "play", "alike", "--self-test") or argv[1] != "alike" and (argv[1] == "play") != (len(argv) == 3):
         print(__doc__); return 2
     data, src = json.load(open(DATA)), Source()
     if argv[1] == "--self-test":
         return 1 if self_test(data, src) else 0
     errs = check(data, src) if argv[1] == "check" else check_data(data, src, argv[1] != "trim")
+    if argv[1] == "alike" and not errs:
+        errs += ["no Starter %s on a card kit" % k for k in argv[2:] if k not in src.starters or not src.starters[k]["brief"].get("card_kit")]
+        say_alike(src, check_starters(data, src, errs, argv[2:]))
     if argv[1] in ("trim", "even") and not errs:
         (trim if argv[1] == "trim" else even)(data, src, errs)
         if not errs:

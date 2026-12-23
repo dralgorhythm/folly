@@ -13,7 +13,8 @@
 //                                                    Starter, on what its lane plays there (its phrase where that is nothing)
 //     song <Starter card> <seconds> <lane, 0 all> <out.wav or ->   the Starter as PROJECTS starts it on this kit (`bare`: on its factory kit, as with no
 //                                                    card): `song <card> <loudness LUFS> <peak dBFS>`, then its ten lanes on MIX's meter, dB, and
-//                                                    how loud the instrument itself hears it (audio/Loudness.h: Project::loud)
+//                                                    how loud the instrument itself hears it (audio/Loudness.h: Project::loud); then `alike <card> <0..1>`:
+//                                                    how much each two bars are the same sound as every other two (1: copies), or `-` under four bars
 //     play <Starter card> <seconds> <break lane> <out.wav or ->   the Starter's Ground on this kit; the break lane, hit once a pass, joins
 //                                                    half-way: `play <out> <loudness LUFS>: ...`
 //     heard <Starter card> <seconds>                 a line per mover and per effect: `heard <lane> mover|slot <n> <dB>`, how much of the lane, alone in that song, is
@@ -384,6 +385,22 @@ bool play(const Kit& k, const SampleLib& lib, int card, double seconds, int brea
     return out == "-" || writeWav(out, L, R);
 }
 
+// How much stretches of `len` samples are the same sound, 0..1, sample for sample: the mean over every two of them. Under 0: there are not two.
+double alike(const std::vector<float>& L, const std::vector<float>& R, size_t len) {
+    const size_t n = L.size() / len;
+    double sum = 0;
+    for (size_t a = 0; a < n; ++a)
+        for (size_t b = a + 1; b < n; ++b) {
+            double ab = 0, aa = 1e-9, bb = 1e-9;
+            for (size_t i = 0; i < len; ++i) {
+                const double x = L[a * len + i] + R[a * len + i], y = L[b * len + i] + R[b * len + i];
+                ab += x * y, aa += x * x, bb += y * y;
+            }
+            sum += ab / sqrt(aa * bb);
+        }
+    return n < 2 ? -1 : sum / (double)(n * (n - 1) / 2);
+}
+
 // Starter `card` as PROJECTS starts it: on the kit described, when it names that one and `kits` is true, else on its factory kit. A line for the
 // song, then its lanes' levels on MIX's meter; `out` "-" writes no file. `solo` (0: all) leaves one lane sounding.
 bool song(const Kit& k, bool onCard, const SampleLib& lib, int card, double seconds, int solo, const std::string& out) {
@@ -414,6 +431,8 @@ bool song(const Kit& k, bool onCard, const SampleLib& lib, int card, double seco
     printf("song %d %.2f %.2f", card, loudness(L, R, kRate), 20 * log10(peak + 1e-12));
     for (double x : lanes) printf(" %.1f", 10 * log10(x / blocks + 1e-12));
     printf(" %d\n", meter.value());
+    const double same = alike(L, R, (size_t)(kRate * 480.0 / bpmOf(pj, pj.grounds[0])));   // two bars
+    same < 0 ? printf("alike %d -\n", card) : printf("alike %d %.2f\n", card, same);
     return out == "-" || writeWav(out, L, R);
 }
 
