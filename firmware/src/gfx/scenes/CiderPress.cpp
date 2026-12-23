@@ -16,7 +16,7 @@ constexpr uint32_t kWood = 0x8c5c3c, kLitWood = 0xc48c58, kGap = 0x54342c, kStee
 struct Glide {
     Comp a;
     float level, taken, jar, turned;   // `turned`: how far the wheel has gone
-    float side[3];                     // the pumpkins, 0 in the basket .. 1 beside it
+    float side[3];                     // the pumpkins, 0 in the basket .. 1 beside it   count-ok: three pumpkins
 };
 Glide gGlide;
 
