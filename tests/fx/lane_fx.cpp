@@ -317,6 +317,21 @@ int main(int argc, char** argv) {
         printf("     the worst: %s, %.0f dB\n", where.c_str(), worst);
         ok(worst < -50.0f, "a knob thrown from end to end glides: no click");
     }
+    {   // DELAY's MODEL turned to LORES and back: no corner sharper than a held sample's own
+        const auto run = [&](bool turned) {
+            Lane lane;
+            lane.put(0, find(core::unit::LaneDelay), 1000);
+            const int16_t lores = 2;   // count-ok: its place in the list
+            lane.s.rec[0].v[MODEL] = lores;
+            lane.lay();
+            return play(lane, SINE, 5.0f, [&](int b) {
+                if (turned && b > 400 && b % 37 == 0) { lane.s.rec[0].v[MODEL] = (int16_t)(b / 37 % 2 ? 1 : lores); lane.lay(); }
+            });
+        };
+        const float own = run(false).jump, turned = run(true).jump;
+        printf("     LORES's own corner %.3f, turned there and back %.3f\n", own, turned);
+        ok(turned < 1.3f * own, "DELAY's MODEL turned to LORES starts on what is there: no click");
+    }
     {   // a tail, then silence, then nothing
         bool rang = true, slept = true;
         for (int e = 0; e < count(); ++e) {
