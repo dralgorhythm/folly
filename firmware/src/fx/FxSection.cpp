@@ -29,8 +29,6 @@ void FxSection::init(float sr) {
         ownLines_ = new uint32_t[(size_t)cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))];
         setLaneLines(ownLines_, cap::kLaneFxRunning);
     }
-    if (!scope_) scope_ = new lane::LaneScope;
-    scope_->init(sr);
     for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
     rack_->setAmps(amp_, partOf_, cap::kAmpSlots);
     rack_->init(sr, laneLines_, laneLinesN_);

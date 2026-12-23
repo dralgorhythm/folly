@@ -109,7 +109,7 @@ The device's messages say what happened; this page says how. Every page key open
 | F (top right row) | press | anywhere | opens PROJECTS; again: HOME |
 | D | press | anywhere | opens SOUNDS; again: HOME |
 | D | press | SOUNDS | back to the page before |
-| M (top right row) | press | anywhere | opens MIX (MIX, FILTER, COMP, PUMP, EFFECT A, EFFECT B); again: HOME |
+| M (top right row) | press | anywhere | opens MIX (MIX, FILTER, EQ, COMP, PUMP, EFFECT A, EFFECT B); again: HOME |
 | sine wave | press | anywhere | opens WORLD (WORLD A, WORLD B); again: HOME |
 | tuning fork | press | anywhere | opens SOURCE (SOURCE, NOTES); again: HOME |
 | ring between dots | press | anywhere | opens STEP (STEPS, TRACKER, CHORD); again: HOME |

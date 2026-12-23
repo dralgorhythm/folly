@@ -255,7 +255,7 @@ int walkColour(bool deep, int knob) {
 struct MixPage { const char* name; int page, effect, model; };
 constexpr MixPage kMixPages[] = {
     {"MIX filter", MixPages::Filter, FX_PUNCH, 0}, {"MIX repeat", MixPages::Filter, FX_PUNCH, 1}, {"MIX tape", MixPages::Filter, FX_PUNCH, 2},
-    {"MIX comp", MixPages::Comp, FX_COMP, 0}, {"MIX pump", MixPages::Pump, FX_COMP, 0},
+    {"MIX eq", MixPages::Eq, FX_PUNCH, 0}, {"MIX comp", MixPages::Comp, FX_COMP, 0}, {"MIX pump", MixPages::Pump, FX_COMP, 0},
     {"MIX delay", MixPages::SendA, FX_DELAY, 0}, {"MIX reverb", MixPages::SendB, FX_REVERB, 0}, {"MIX chorus", MixPages::SendA, FX_CHORUS, 0},
 };
 void mixUp(Rig& r, const MixPage& m) {
@@ -277,7 +277,8 @@ int aliveMix(const MixPage& m) {
     Rig r;
     mixUp(r, m);
     constexpr int kMostLake = 300;   // (five echoes at once come up out of the lake)
-    return moves(m.name, r, heardOn(m), m.effect == FX_PUNCH ? kMostSweep : m.effect == FX_DELAY ? kMostLake : m.effect == FX_COMP ? kMostFling : kMostJump, m.effect == FX_COMP ? [](int) {} : std::function<void(int)>{});   // (a hit throws the apples up and flares the sun; a glide goes on picture by picture)
+    const bool flung = m.effect == FX_COMP || m.page == MixPages::Eq;
+    return moves(m.name, r, heardOn(m), flung ? kMostFling : m.effect == FX_PUNCH ? kMostSweep : m.effect == FX_DELAY ? kMostLake : kMostJump, flung ? [](int) {} : std::function<void(int)>{});   // (a hit throws the apples and the fountains up and flares the sun; a glide goes on picture by picture)
 }
 // What an effect's knob does is heard after a hit, so it is looked for there: the same moment of the same three hits, `set` putting its value at every
 // `step`th up to `most`. `stops`: how many of them must differ, where what is heard goes by lengths (0: nearly all).
@@ -337,10 +338,9 @@ std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::str
 // CRUSH's hill and AMP's iron are the lane's sound itself and glide to it picture by picture; the hill comes up whole with a hit
 bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp; }
 int aliveSlot(const fx::lane::EffectDesc& d, int model) {
-    constexpr int kMostHill = 1400;
     Rig r;
     slotUp(r, d, model);
-    return moves(slotName(d, model).c_str(), r, 3, isTheSound(d) ? kMostHill : kMostSweep, isTheSound(d) ? [](int) {} : std::function<void(int)>{}, nullptr, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
+    return moves(slotName(d, model).c_str(), r, 3, isTheSound(d) ? kMostFling : kMostSweep, isTheSound(d) ? [](int) {} : std::function<void(int)>{}, nullptr, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
 }
 int walkSlot(const fx::lane::EffectDesc& d, int model, int knob) {
     const int at = d.pages[model][knob];

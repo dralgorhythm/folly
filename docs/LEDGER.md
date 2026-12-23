@@ -59,17 +59,18 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | STEP playhead | 24 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
 | FILTER turn | 234 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
-| MIX pump | 27 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
+| MIX pump | 28 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
 | MIX filter | 167 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
-| MIX comp | 88 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
-| MIX pump page | 209 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
+| MIX eq | 215 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
+| MIX comp | 89 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
+| MIX pump page | 210 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
 | MIX delay | 214 | DELAY's lake: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene.cpp) |
-| MIX reverb | 190 | REVERB's fjord: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene.cpp) |
+| MIX reverb | 191 | REVERB's fjord: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene.cpp) |
 | FX delay | 88 | a lane's own DELAY on the same lake |
 | FX room | 214 | a lane's own ROOM on the fjord, WET all the way up |
 | FX chorus | 84 | the reef and its shoals (gfx/pages/FxScene.cpp) |
-| FX crush | 38 | the rice hill is the lane's sound, lifted and terraced with each hit (gfx/scenes/RiceHill.cpp) |
+| FX crush | 73 | the rice hill is the lane's sound, lifted and terraced with each hit (gfx/scenes/RiceHill.cpp) |
 | FX amp | 134 | the forge: the hammer on the hit, the fire and the iron with the sound (gfx/scenes/Forge.cpp) |
 | FX empty | 97 | the lane's sound as one hill (gfx/pages/SlotPage.cpp) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |

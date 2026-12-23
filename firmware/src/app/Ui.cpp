@@ -2802,11 +2802,11 @@ bool Ui::movesBetweenSteps() const {
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
 
-// Whose hits the page moves by: the lane on show; on MIX's PUMP the lane that pushes, on its FILTER and COMP all of them.
+// Whose hits the page moves by: the lane on show; on MIX's PUMP the lane that pushes, on its FILTER, EQ and COMP all of them.
 void Ui::movesTick(uint32_t now) {
     const MixPages::Page beside = ps.mode == Mode::Mixer ? mixerMode_.pages().page() : MixPages::Theatre;
     const bool pump = beside == MixPages::Pump;
-    if (!pump && beside != MixPages::Filter && beside != MixPages::Comp) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    if (!pump && beside != MixPages::Filter && beside != MixPages::Eq && beside != MixPages::Comp) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
     const uint32_t apart = pump ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
     bool any = false;
     for (int l = 0; l < kLanes; ++l) {
