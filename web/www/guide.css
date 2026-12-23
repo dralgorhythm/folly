@@ -50,7 +50,7 @@ h3.sub{margin:34px 0 0}
 .tile{display:block;text-align:center;line-height:1.22}
 .tile svg{width:100%;max-width:112px;margin:0 auto 6px}
 .tile b,.card b,.cap b{font-family:var(--hand);font-weight:400;display:block}
-.tile b{font-size:19px}
+.tile b{font-size:19px} .lane .tile b{margin:0 -8px;font-size:clamp(15px,4.6vw,19px)}
 .tile span{font-size:16px;display:block}
 .guide button.tile{padding:4px 0 6px;border:2px solid transparent;border-radius:var(--edge);text-align:center}
 button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}

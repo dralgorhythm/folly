@@ -36,11 +36,9 @@ on SOURCE
 wait 0.5
 turn HITS to 7
 bars 2
-say One more. {HOME}, {LANE 2}, {SOURCE}. Two hits, and ROTATE until they answer the kick.
-press HOME
+say One more. Tap {LANE 2}: two hits, and ROTATE until they answer the kick.
 press LANE 2
 wait 0.3
-press SOURCE
 turn HITS to 2
 turn ROTATE to 4
 wait 0.5

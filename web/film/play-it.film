@@ -31,7 +31,7 @@ press LANE 3
 press WORLD
 on WORLD
 bars 2
-say Turn the third knob on top. The fireflies start to blink together, and the hat follows them.
+say Turn COUPLING up. The fireflies start to blink together, and the hat follows them.
 turn COUPLING by 45
 bars 4
 cut
