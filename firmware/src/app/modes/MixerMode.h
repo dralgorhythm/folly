@@ -1,7 +1,7 @@
 #ifndef __APP_MODES_MIXERMODE_H
 #define __APP_MODES_MIXERMODE_H
 
-#include "app/modes/ModeController.h"
+#include "app/modes/MixPages.h"
 
 namespace app {
 
@@ -13,7 +13,7 @@ class MixerMode final : public ModeController {
    public:
     // this mode's own knob: COMP's one amount (design 5). PUNCH is the FX desk's own knob, answered by FxMode (one knob, two places)
     enum Tag : int16_t { MixComp = B::Mode + 1 };   // (past FxMode::FxParam, which MIX binds too: PUNCH and the master WIDTH)
-    MixerMode(Panel& p, FxMode& fx) : p_(p), fx_(fx) {}
+    MixerMode(Panel& p, FxMode& fx) : p_(p), fx_(fx), pages_(p, fx) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
@@ -23,12 +23,16 @@ class MixerMode final : public ModeController {
     float bar(const Bind& b) const override;
     bool key(Key k) override;
 
+    const MixPages& pages() const { return pages_; }
+    int face() const { return pages_.page(); }   // MIX, then its pages
+    void setFace(int f) { pages_.open(f); }
     int sub() const { return 0; }   // (one view; the web state still reads it until X07)
 
    private:
     int compAmount() const;   // COMP: 0 while the compressor is off, else its MIX (0..127)
     Panel& p_;
     FxMode& fx_;
+    MixPages pages_;
 };
 
 }  // namespace app

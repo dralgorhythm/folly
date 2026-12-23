@@ -413,7 +413,7 @@ void theTable() {
 // ---- the page, INFO's third face
 const gfx::BackdropShelf& withPlaces() {   // the card's pictures and FINDS' own (content/art)
     static gfx::BackdropShelf shelf = testBackdrops();
-    static std::vector<uint8_t> bytes[2 * (int)FindPlace::Count];   // count-ok: a place, and its things
+    static std::vector<uint8_t> bytes[2 * (1 + (int)FindPlace::Count)];   // count-ok: the shore and each place, and its things
     static bool loaded = false;
     if (loaded) return shelf;
     loaded = true;
@@ -421,8 +421,9 @@ const gfx::BackdropShelf& withPlaces() {   // the card's pictures and FINDS' own
     const std::pair<const char*, int> files[] = {{"finds_beach.nbd", core::unit::FindsBeach}, {"finds_beach_cast.nbd", core::unit::FindsBeach + gfx::kCast},
                                                  {"finds_village.nbd", core::unit::FindsVillage}, {"finds_village_cast.nbd", core::unit::FindsVillage + gfx::kCast},
                                                  {"finds_woods.nbd", core::unit::FindsWoods}, {"finds_woods_cast.nbd", core::unit::FindsWoods + gfx::kCast},
-                                                 {"finds_lake.nbd", core::unit::FindsLake}, {"finds_lake_cast.nbd", core::unit::FindsLake + gfx::kCast}};
-    static_assert(sizeof(files) / sizeof(files[0]) == sizeof(bytes) / sizeof(bytes[0]), "every place's two");
+                                                 {"finds_lake.nbd", core::unit::FindsLake}, {"finds_lake_cast.nbd", core::unit::FindsLake + gfx::kCast},
+                                                 {"evening.nbd", core::unit::Evening}, {"evening_cast.nbd", core::unit::Evening + gfx::kCast}};
+    static_assert(sizeof(files) / sizeof(files[0]) == sizeof(bytes) / sizeof(bytes[0]), "the shore's two, and every place's");
     for (int i = 0; i < (int)(sizeof(files) / sizeof(files[0])); ++i) {
         std::ifstream f(dir + files[i].first, std::ios::binary);
         bytes[i].assign(std::istreambuf_iterator<char>(f), {});
@@ -474,7 +475,7 @@ std::string all(int but = -1) {
     return s;
 }
 
-void goTo(Rig& r, int place) { for (int i = 0; i < 8; ++i) r.ui->turn(0, -1); for (int i = 0; i < place; ++i) r.ui->turn(0, 1); wait(r, 1500); }
+void goTo(Rig& r, int place) { for (int i = 0; i < 8; ++i) r.ui->turn(0, -1); for (int i = 0; i <= place; ++i) r.ui->turn(0, 1); wait(r, 1500); }   // from the shore
 
 void aPlace(int place) {
     const int first = place * kFindsAPlace;
@@ -534,7 +535,53 @@ void aPlace(int place) {
     }
 }
 
+void theShore() {
+    auto none = opened(""), some = opened("5 VELVET\n9 PORCH LIGHT\n21 NIGHT BUS\n28 RINK\n"), full = opened(all());
+    ok(none->ui->findsPage().onShore(), "FINDS opens on the shore");
+    size_t used = 0;
+    const Shot dark = shot(*none);
+    write("shore_none", dark);
+    write("shore_some", shot(*some));
+    write("shore_full", shot(*full, &used));
+    printf("  FINDS, the shore with every light on: %zu bytes of display list\n", used);
+    ok(used < gfx::kFrameArenaBytes / 2, "and well within the board's");
+    ok(leds::laneKeys(leds::ledView(*none->ui, 0)) == 0 && leds::laneKeys(leds::ledView(*some->ui, 0)) == 0xf, "a lane light for each place where something is");
+    // FIND goes through all of them; each has a light of its own, and only it changes
+    std::set<std::pair<int, int>> places;
+    for (int i = 0; i < kFinds; ++i) {
+        const std::string n = kFindRows[i].name;
+        auto one = opened(std::to_string(kFindRows[i].id) + " NIGHT BUS\n"), nothing = opened("");
+        for (Rig* r : {one.get(), nothing.get()}) r->ui->turn(1, i ? -1 : 1);   // (the line round the picked one is elsewhere, or on it in both)
+        const Shot lit = shot(*one), was = shot(*nothing);
+        int x0 = gfx::kWidth, x1 = -1, y0 = gfx::kHeight, y1 = -1;
+        for (int y = 60; y < 440; ++y)
+            for (int x = 0; x < gfx::kWidth; ++x)
+                if (lit[(size_t)y * gfx::kWidth + x] != was[(size_t)y * gfx::kWidth + x]) { x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y); }
+        ok(x1 >= x0 && x1 - x0 < 90 && y1 - y0 < 90, n + " is one light on the shore");
+        ok(places.insert({(x0 + x1) / 2, (y0 + y1) / 2}).second, n + "'s light is nobody else's");
+        ok(none->ui->findsPage().picked() == i, n + " is where FIND is after " + std::to_string(i) + " steps");
+        const Shot at = shot(*none);
+        none->ui->turn(1, 1);
+        ok(i == kFinds - 1 || differ(at, shot(*none)) > 20, n + " picked has a line round it");
+    }
+    ok(none->ui->findsPage().picked() == kFinds - 1, "FIND stops at the last");
+    // PLACE and the lane keys open a place, and PLACE comes back with the same thing picked
+    for (int p = 0; p < (int)FindPlace::Count; ++p) {
+        some->ui->layerDown(p); some->ui->layerUp(p);
+        const int row = some->ui->findsPage().picked();
+        ok(!some->ui->findsPage().onShore() && (int)kFindRows[row].place == p, "lane key " + std::to_string(p + 1) + " opens its place");
+        for (int i = 0; i <= p; ++i) some->ui->turn(0, -1);
+        ok(some->ui->findsPage().onShore(), "and PLACE goes back to the shore");
+    }
+    some->ui->layerDown(6); some->ui->layerUp(6);
+    ok(some->ui->findsPage().onShore(), "the other lane keys open nothing");
+    int stops = 0;
+    for (; stops < 9 && (stops == 0 || !some->ui->findsPage().onShore()); ++stops) some->ui->turn(0, stops < 4 ? 1 : -1);
+    ok(stops == 8, "PLACE goes from the shore through the four and back");
+}
+
 void thePage() {
+    theShore();
     for (int p = 0; p < (int)FindPlace::Count; ++p) aPlace(p);
     {   // told while the page is closed: it comes up when the page is opened
         auto r = plain();
@@ -545,8 +592,13 @@ void thePage() {
         r->key(Key::Info); r->key(Key::Right); r->key(Key::Right);
         const uint32_t now = r->sv.now;
         const FindsMode& page = r->ui->findsPage();
-        ok(page.picked() == BUOY && page.shown(BUOY, now) < 0.2f && page.shown(BUOY, now + 1000) == 1.0f, "and comes up, picked, when FINDS is opened");
-        r->key(Key::Right); r->key(Key::Left);
+        ok(page.onShore() && page.picked() == BUOY && page.fresh(BUOY, now) > 0.9f && page.fresh(BUOY, now + 2000) == 0.0f, "its light comes on on the shore, picked, when FINDS is opened");
+        wait(*r, 3000);
+        r->ui->layerDown(0); r->ui->layerUp(0);
+        const uint32_t then = r->sv.now;
+        ok(!page.onShore() && page.picked() == BUOY && page.shown(BUOY, then) < 0.2f && page.shown(BUOY, then + 1000) == 1.0f, "and it comes up on the beach once that is opened");
+        wait(*r, 1500);
+        r->ui->turn(0, -1); r->ui->turn(0, 1);
         ok(page.shown(BUOY, r->sv.now) == 1.0f, "once");
     }
     views::setBackdrops(&testBackdrops());
