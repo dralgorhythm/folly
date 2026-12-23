@@ -1,6 +1,6 @@
 aftershock 762e4c5c
 ciderpress 9d8bb9aa
-ciderpress_cast 290f282f
+ciderpress_cast 25b02bd3
 constellation 8435be51
 drum 1ce93c56
 drum_cast c7502d1c
@@ -13,7 +13,7 @@ fountains 1cfee889
 fxchorus 49775595
 fxchorus_cast 84fd8162
 fxdelay 9a23ac6e
-fxdelay_cast 79250ca1
+fxdelay_cast b0221f7c
 fxreverb c218bd0c
 fxreverb_cast cef39fe6
 grain a08d29ac

@@ -10,13 +10,13 @@ namespace {
 constexpr int kLeft = 114, kRight = 216;                                             // the basket between the posts
 constexpr int kFloor = 129, kYoke = 49;                                             // the row it stands on when MAKE-UP is 0; the yoke's lower side
 constexpr int kJarLeft = 26, kJarRight = 80, kJarTop = 78, kJarFoot = 129;          // the jar's inside
-constexpr Figure kHeap = {4, 4, 101, 96}, kPile = {118, 3, 52, 48}, kPumpkin = {170, 3, 20, 19}, kTiny[] = {{202, 7, 27, 20}, {242, 7, 27, 20}};   // asleep, awake
+constexpr Figure kHeap = {4, 4, 101, 96}, kPile = {118, 3, 52, 48}, kBig = {170, 3, 20, 19}, kTiny[] = {{202, 7, 27, 20}, {242, 7, 27, 20}};   // asleep, awake
 constexpr uint32_t kWood = 0x7c5038, kLitWood = 0xb88454, kGap = 0x5c2c2c, kSteel = 0x7c7488, kLitSteel = 0xe0c0b0, kDarkSteel = 0x443c54, kJuice = 0xe88c28;
 
 struct Glide {
     Comp a;
     float level, taken, jar, heap, turned;   // `turned`: how far the wheel has gone
-    float side[5];                     // count-ok: the pumpkins, 0 in the basket .. 1 beside it
+    float side[5];                     // count-ok: the big apples, 0 in the basket .. 1 beside it
 };
 Glide gGlide;
 
@@ -90,7 +90,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     };
     g.heap = opened ? heap : fmaxf(plate, g.heap + fminf(fmaxf((heap - g.heap) * part(0.5f), -most), most));
     pile(kHeap, (float)kLeft + 0.5f, nearest(g.heap), nearest(base));
-    // LOW CUT: the pumpkins are the lows. They come up through the apples as it nears them, leave the basket one by one and lie in the grass
+    // LOW CUT: the big green apples are the lows. They come up through the apples as it nears them, leave the basket one by one and lie in the grass
     const float cutAt = log2f(fmaxf(to.lowCutHz, 20.0f) * 0.05f);   // octaves over 20 Hz
     go(g.a.lowCutHz, cutAt, way);
     for (const int i : {1, 3, 0, 2, 4}) {   // those that lie behind first
@@ -98,10 +98,10 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
         go(g.side[i], cutAt >= leaves ? 1.0f : 0.0f, part(0.72f));
         const float q = soft(g.side[i]), x = between((float)kLeft + 4.0f + (float)i * 18.0f, 219.0f + (float)i * 9.0f, q);
         const float y = between(base - 18.0f - 24.0f * up, 128.0f - (float)(i & 1) * 7.0f, q) - 40.0f * sinf(kPi * q);
-        if (cast) cv.figure(nearest(x * kPx), nearest(y * kPx), kPumpkin.w, kPumpkin.h, *cast, kPumpkin.x, kPumpkin.y, 0, 0);
+        if (cast) cv.figure(nearest(x * kPx), nearest(y * kPx), kBig.w, kBig.h, *cast, kBig.x, kBig.y, 0, 0);
     }
     // the basket's staves, hoops and floor
-    for (const int at : {0, 49, 97}) {
+    for (const int at : {0, 24, 48, 73, 97}) {
         const float x = (float)(kLeft + at);
         box(cv, x, base - 40.0f, 5.0f, 40.0f, kWood), box(cv, x, base - 40.0f, 1.0f, 40.0f, kLitWood), box(cv, x + 4.0f, base - 40.0f, 1.0f, 40.0f, kGap);
     }
