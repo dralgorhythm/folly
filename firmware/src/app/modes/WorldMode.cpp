@@ -98,9 +98,14 @@ void WorldMode::open() {
 }
 
 void WorldMode::settle() {
-    if (!pick_.on()) return;
-    if (p_.ps.mode != Mode::World || pickGround_ != p_.transport().pat || pickSlot_ != slot() || pickType_ != p_.pattern().worlds[slot()].type) pick_.end();
-    else if (pick_.due(p_.clock().nowMs())) rest();
+    const bool here = p_.ps.mode == Mode::World;
+    if (pick_.on()) {
+        const core::UnitId type = p_.pattern().worlds[slot()].type;
+        if (!here || pickGround_ != p_.transport().pat || pickSlot_ != slot()) pick_.end();
+        else if (pickType_ != type) { pick_.end(); p_.uncovers(worlds::placeOf(type) > worlds::placeOf(pickType_) ? 1 : -1); }
+        else if (pick_.due(p_.clock().nowMs())) rest();
+    }
+    if (here && choose_) open();   // (UNDO, or the other slot: choosing goes on, from what is there now)
 }
 
 void WorldMode::rest() {
@@ -377,7 +382,10 @@ bool WorldMode::key(Key k) {
         return true;
     }
     if (k != Key::Left && k != Key::Right) return false;
+    const WorldSetup* const w = p_.pattern().worlds;
+    const core::UnitId was = w[slot()].type;
     slot_ = (int8_t)((slot() + (k == Key::Right ? 1 : cap::kWorldSlots - 1)) % cap::kWorldSlots);
+    if (w[slot_].type != was) p_.uncovers(k == Key::Right ? 1 : -1);
     forLane_ = (int8_t)p_.ps.sel;
     p_.say(slot_ ? Toast::WorldB : Toast::WorldA);
     return true;

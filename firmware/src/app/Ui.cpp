@@ -268,6 +268,16 @@ void Ui::easedPage(int16_t* v, int page) const {
     for (int i = 0; tp_.playing && i < kParamsPerPage; ++i) if (isSamplerCutoff(page, i) && isSamplerPart(ps.sel)) v[i] = (int16_t)soundMode_.samplerCutoffNow(v[i]);
     ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
 }
+// Six pictures, a sixth more in each and no more than the time says, so the dearest picture is the same however they fall. The first shows some of it.
+float Ui::uncovered() const {
+    constexpr uint32_t kPictures = 6;
+    if (!uncoverWay_) return 1.0f;
+    const uint32_t now = clock_.nowMs();
+    if (now == uncoverSeen_ && uncovered_ > 0.0f) return uncovered_;
+    uncoverSeen_ = now;
+    uncovered_ = fminf(uncovered_ + 1.0f / (float)kPictures, (float)(now - uncoverAt_ + kUncoverMs / kPictures) / (float)kUncoverMs);
+    return uncovered_;
+}
 void Ui::easedWorld(worlds::SlotView& v) const {
     int16_t k[cap::kWorldKnobs];
     for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = v.knobs[i];
@@ -340,7 +350,7 @@ void Ui::frame(UiFrameState& f) const {
     f.swap = late_ < 0 && onLatePage() ? swap_ : -1;
     f.swapMs = clock_.nowMs() - pictureAt_;
     f.uncoverWay = uncoverWay_;
-    if (constexpr uint32_t kPicture = 33; uncoverWay_ && clock_.nowMs() - uncoverAt_ + kPicture < kUncoverMs) f.uncovered = (float)(clock_.nowMs() - uncoverAt_ + kPicture) / (float)kUncoverMs;   // (the first picture shows some of it)
+    f.uncovered = uncovered();
     f.hand = handDown_;
     f.nowMs = clock_.nowMs();
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
@@ -3046,7 +3056,7 @@ void Ui::tick() {
     if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
     if (turnEnc_ >= 0 && (ps.mode == Mode::Sound || ps.mode == Mode::Fx || ps.mode == Mode::Source) && now - turnAt_ < kSpringMs) dirty();   // what a turn sets swinging in a scene
     if (uncoverWay_) {
-        if (now - uncoverAt_ >= kUncoverMs) uncoverWay_ = 0;
+        if (uncovered_ >= 1.0f || now - uncoverAt_ >= 2 * kUncoverMs) uncoverWay_ = 0;   // (nobody draws, or far too slowly: it is just there)
         dirty();
     }
     if (ease_.on()) dirty();   // a scene still on its way to its values

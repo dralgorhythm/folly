@@ -28,16 +28,13 @@ static void openEdge(Canvas& cv) {
     else if (cv.openTo() < kWidth) cv.fill(cv.openTo() - kEdge, 0, kEdge, kHeight, kDark);
 }
 
-// WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen). Over it, while choosing, the names and what three bars does; and
-// an empty slot's own place.
-static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+// WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen). Over it, while choosing, the names and what three bars does.
+static bool emptySlot(const Ui& ui) { return !worlds::find(ui.worldSetup(ui.worldPage().slot()).type); }
+static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
     const WorldMode& w = ui.worldPage();
-    const bool empty = !worlds::find(ui.worldSetup(w.slot()).type);
-    if (empty) drawEmpty(cv, ui, f);
-    openEdge(cv);
     if (!w.choosing()) return;
     names::pick(cv, acc, w.choices(), [&](int i) { return w.choiceName(i); });
-    if (empty) return;
+    if (emptySlot(ui)) return;
     Str<48> t;
     t.add(GLYPH_OK "  ");
     if (w.gives() >= 0) t.add("LANE ").num(w.gives() + 1).add(" PLAYS IT");
@@ -45,9 +42,9 @@ static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     names::sign(cv, acc, t.c_str());
 }
 
-// A new place is uncovered from the side the knob turned to, in six pictures: what is still covered is not drawn and stays on the glass as it was
+// A new place is uncovered from the side the knob turned to (Ui::uncovered): what is still covered is not drawn and stays on the glass as it was
 static void uncover(Canvas& cv, const UiFrameState& f) {
-    if (!f.uncoverWay || f.uncovered >= 1.0f) return;
+    if (!f.uncoverWay || f.uncovered > 0.99f) return;
     constexpr int kOf = kWidth / Canvas::kOpenBy;
     int n = jr(f.uncovered * (float)kOf);
     n = n < 1 ? 1 : n > kOf ? kOf : n;
@@ -431,21 +428,24 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         const views::ViewDesc& v = views::kWorld;
         v.frame(ui, st);
         const Backdrop* bd = v.backdrop(st);
-        if (!bd && !worlds::find(ui.worldSetup(ui.worldPage().slot()).type)) bd = emptyBackdrop(ui);
+        if (emptySlot(ui)) bd = emptyBackdrop(ui);
         if (bd) cv.begin(*bd);
         else cv.begin(kScreenBg);
         uncover(cv, f);
         v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});   // edge to edge: the frame's capsules float over it
+        if (emptySlot(ui)) drawEmpty(cv, ui, f);
+        openEdge(cv);
+        drawMoments(cv, f, true);
     } else if (scene) {
         cv.begin(*scene);
     } else {
         cv.begin(kScreenBg);
     }
-    const int top = ui.mode() == Mode::Play ? kCapTopY + kCapH + 2 : scene ? 0 : kMainTop;   // HOME's embers burn between the knobs and the rows; a scene goes edge to edge, as a world's
+    const int top = ui.mode() == Mode::Play ? kCapTopY + kCapH + 2 : scene || ui.mode() == Mode::World ? 0 : kMainTop;   // HOME's embers burn between the knobs and the rows; a scene goes edge to edge, as a world's
     cv.pushClip(0, top, kWidth, kMainTop + kMainH - top);
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
-    if (ui.mode() == Mode::World || ui.mode() == Mode::Play) drawMoments(cv, f, ui.mode() == Mode::World);
+    if (ui.mode() == Mode::Play) drawMoments(cv, f, false);
     if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);
     drawFrame(cv, ui, f, acc);
