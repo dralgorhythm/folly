@@ -16,7 +16,7 @@ constexpr uint32_t kWood = 0x8c5c3c, kLitWood = 0xc48c58, kGap = 0x54342c, kStee
 struct Glide {
     Comp a;
     float level, taken, jar, turned;   // `turned`: how far the wheel has gone
-    float side[3];                     // count-ok: the pumpkins, 0 in the basket .. 1 beside it
+    float side[5];                     // count-ok: the pumpkins, 0 in the basket .. 1 beside it
 };
 Glide gGlide;
 
@@ -47,8 +47,8 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     const float full = 1.0f - unit(1.0f - to.takenDb * (1.0f / 20.0f)) * (0.72f + 0.28f * unit(1.0f - to.takenDb * (1.0f / 20.0f)));   // 6 dB a third, 20 the brim
     go(g.jar, full, part(full > g.jar ? 0.35f : 0.70f));
 
-    const float base = (float)kFloor - 1.1f * fminf(fmaxf(g.a.makeupDb, 0.0f), 12.0f);
-    const auto rowOf = [&](float db) { return base - 4.0f - (fmaxf(db, -44.0f) + 44.0f) * 1.45f; };
+    const float base = (float)kFloor - 2.0f * fminf(fmaxf(g.a.makeupDb, 0.0f), 12.0f), aDb = (base - 65.0f) * (1.0f / 44.0f);   // (the higher it stands, the less room a dB has)
+    const auto rowOf = [&](float db) { return base - 4.0f - (fmaxf(db, -44.0f) + 44.0f) * aDb; };
     // the plate: at THRESH, and pushed up for as long as it has not bitten
     const float over = fmaxf(g.level - g.a.threshDb, 0.0f), push = fmaxf(over - g.taken * 1.1f, 0.0f) * (over > 0.0f ? 1.0f : 0.0f);
     const float thick = 4.0f + 14.0f * g.a.ratio, plate = fmaxf(fminf(rowOf(g.a.threshDb) - 1.3f * push, base - 14.0f), (float)kYoke + 5.0f + thick), heap = fmaxf(plate, rowOf(g.level - g.taken));
@@ -56,13 +56,15 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     // MAKE-UP: the jack
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     const float raised = 135.0f - base - 5.0f;
-    for (int x = 0; x < kRight - kLeft; ++x) {
-        const int saw = x % 28 < 14 ? x % 28 : 28 - x % 28, y = nearest(base + 5.0f + raised * (float)saw * (1.0f / 14.0f));
-        lo[x] = (int16_t)(y * kPx);
-        hi[x] = (int16_t)((y + 2) * kPx);
-        gColumns.pick[x] = x % 28 < 14;
+    for (int arm = 0; arm < 2 && raised > 1.0f; ++arm) {   // count-ok: the scissors of it, the far arms and the near ones
+        for (int x = 0; x < kRight - kLeft; ++x) {
+            const int saw = x % 34 < 17 ? x % 34 : 34 - x % 34, y = nearest(base + 5.0f + (raised - 1.0f) * (float)(arm ? saw : 17 - saw) * (1.0f / 17.0f));
+            lo[x] = (int16_t)(y * kPx);
+            hi[x] = (int16_t)((y + 3) * kPx);
+            gColumns.pick[x] = 0;
+        }
+        cv.columns(kLeft * kPx, lo, hi, gColumns.pick, kRight - kLeft, arm ? kLitSteel : kSteel, kSteel, kPx);
     }
-    if (raised > 1.0f) cv.columns(kLeft * kPx, lo, hi, gColumns.pick, kRight - kLeft, kSteel, kLitSteel, kPx);
     box(cv, (float)kLeft, 135.0f, (float)(kRight - kLeft), 3.0f, kDarkSteel);
 
     // the screw, its thread and its wheel: they turn with THRESH. Under the screw ATTACK's spring, long when it is slow
@@ -90,14 +92,14 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
         }
     };
     apples((float)kLeft + 1.5f, kColumns, heap, base, 5.0f, 0);
-    // LOW CUT: the pumpkins are the lows. They come up through the apples as it nears them, and leave the basket one by one
+    // LOW CUT: the pumpkins are the lows. They come up through the apples as it nears them, leave the basket one by one and lie in the grass
     const float cutAt = log2f(fmaxf(to.lowCutHz, 20.0f) * 0.05f);   // octaves over 20 Hz
     go(g.a.lowCutHz, cutAt, way);
-    for (int i = 0; i < 3 && cast; ++i) {   // count-ok: as many as there is room for beside it
-        const float leaves = 3.2f - 0.95f * (float)i, up = unit(g.a.lowCutHz / leaves);
+    for (int i = 0; i < 5 && cast; ++i) {   // count-ok: Glide::side
+        const float leaves = 3.5f - 0.6f * (float)i, up = unit(g.a.lowCutHz / leaves);
         go(g.side[i], cutAt >= leaves ? 1.0f : 0.0f, part(0.72f));
-        const float q = soft(g.side[i]), x = between((float)kLeft + 12.0f + (float)i * 30.0f, 228.0f + (float)i * 22.0f, q);
-        const float y = between(base - 18.0f - 24.0f * up, 144.0f + (float)(i & 1) * 4.0f, q) - 40.0f * sinf(kPi * q);
+        const float q = soft(g.side[i]), x = between((float)kLeft + 4.0f + (float)i * 18.0f, 219.0f + (float)i * 16.0f, q);
+        const float y = between(base - 18.0f - 24.0f * up, 129.0f - (float)(i & 1) * 4.0f, q) - 40.0f * sinf(kPi * q);
         cv.figure(nearest(x * kPx), nearest(y * kPx), kPumpkin.w, kPumpkin.h, *cast, kPumpkin.x, kPumpkin.y, 0, 0);
     }
     // the basket's staves, hoops and floor

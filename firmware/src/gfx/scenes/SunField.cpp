@@ -11,6 +11,7 @@ constexpr int kBigFaces = 18, kFacesRow = 6, kSmallFaces = 12, kBig = 50, kSmall
 constexpr float kBigTurn = 2.3f, kSmallTurn = 1.95f;                                    // how far the last of each has bowed, in radians
 constexpr float kSunX = 236.0f, kSunY = 66.0f, kBigX = 138.0f;
 constexpr int kLeft = 15, kRight = 305;                                                 // between the curtain's sides
+constexpr float kFeet = 126.0f, kPageFrom = 147.0f;                                     // the front row's; under this the page has its line
 constexpr uint32_t kStem = 0x4c8c3c, kLitStem = 0x84bc54, kShadow = 0x1c3c28;
 
 struct Glide {
@@ -131,7 +132,6 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
 
     // the field: each lane bows as deep as it is set, and swings up again. The one that is shown stands in front
     cv.pushClip(kLeft * kPx, 0, (kRight - kLeft) * kPx, kHeight);
-    const float shade = 5.0f + 30.0f * g.length;
     const auto spring = [&](int l, float want) {
         const int steps = nearest(dtMs * 0.125f);
         for (int i = 0; i < (steps < 8 ? steps : 8); ++i) {   // count-ok: of 8 ms; a picture that took longer is not caught up with
@@ -142,21 +142,23 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         return g.bow[l];
     };
     const auto place = [](int l) { return l < 4 ? 40.0f + 20.0f * (float)l : 164.0f + 25.0f * (float)(l - 4); };   // count-ok: room for the big one
+    const auto footOf = [](int l) { return kFeet + (float)(l & 1) * 4.0f; };
     for (int l = 0; l < cap::kLanes; ++l) {
         go(g.lane[l], l == to.by ? 0.0f : to.lane[l], way);
         go(g.up[l], l == to.by || l == to.shown ? 0.0f : 1.0f, part(0.75f));
         if (g.up[l] < 0.02f) continue;
         // LENGTH is how long the shadows are
-        const float x = place(l), foot = 141.0f + (float)(l & 1) * 5.0f, slope = (x - kSunX) * 0.0045f, long_ = shade * g.up[l];
-        for (float y = 0.0f; y < long_; y += 4.0f) box(cv, x - 1.0f + slope * (y + 2.0f), foot + y, 3.0f, fminf(4.0f, long_ - y), kShadow);
-        round(cv, nearest((x + slope * long_) * kPx), nearest((foot + long_) * kPx), 8.0f * g.up[l] * kPx, (1.5f + 0.09f * shade) * g.up[l] * kPx, kShadow);
+        const float x = place(l), foot = footOf(l), head = 1.5f + 2.0f * g.length, down = (3.0f + (kPageFrom - 3.5f - foot - 3.0f) * g.length) * g.up[l];
+        const float across = (x < kSunX ? -1.0f : 1.0f) * (3.0f + 33.0f * g.length) * unit(0.3f + fabsf(x - kSunX) * 0.007f) * g.up[l], each = across / down;
+        for (float y = 0.0f; y < down; y += 1.0f) box(cv, x + each * y - (each < 0.0f ? 1.5f - each : 1.5f), foot + y, 3.0f + fabsf(each), 1.0f, kShadow);
+        round(cv, nearest((x + across) * kPx), nearest((foot + down) * kPx), (6.0f + 3.0f * g.length) * g.up[l] * kPx, head * g.up[l] * kPx, kShadow);
     }
     for (int l = 0; l < cap::kLanes && cast; ++l) {
         if (l == to.shown || g.up[l] < 0.02f) continue;
-        const float x = place(l), foot = 141.0f + (float)(l & 1) * 5.0f, late = unit((kSunX - x) * (1.0f / 210.0f)) * 2.9f;
+        const float x = place(l), foot = footOf(l), late = unit((kSunX - x) * (1.0f / 210.0f)) * 2.9f;
         const int k = (int)late;
         const float dip = between(g.dips[k], g.dips[k + 1], late - (float)k), b = spring(l, dip * g.lane[l]), turn = 0.10f + 0.25f * g.lane[l] + 1.55f * b;
-        const int tall = 46 + l * 7 % 9;
+        const int tall = 32 + l * 7 % 9;
         const float under = (1.0f - g.up[l]) * (float)(tall + 14);
         const bool sinks = under > 0.3f;
         if (sinks) cv.pushClip(0, 0, kWidth, nearest(foot * kPx));
