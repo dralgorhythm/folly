@@ -819,6 +819,43 @@ static void testWouldBe() {
     ok(!r.ui->rowWouldBe(&ground), "and goes by itself");
 }
 
+// The song page's roll (app/SongRoll.h): at the slot picked, after the song when that leaves the screen, and back for a slot picked by hand.
+static void testSongRoll() {
+    constexpr int kSlots = 6, kLong = 3000;
+    SongRoll roll;
+    uint32_t now = 0;
+    int picked = 0, playing = -1;
+    const auto at = [&](uint32_t later) { now += later; return roll.wound(kSlots, picked, playing, now); };
+    const auto rests = [&] { at(0); return at(kLong); };
+    ok(at(0) == 0 && !roll.gliding(), "opened, it is at the slot picked at once");
+    playing = 2;
+    ok(rests() == 0, "a slot that is whole on the screen moves nothing");
+    playing = 3;
+    const int from = at(0), some = at(SongRoll::kGlideMs / 2), there = at(kLong);
+    ok(from == 0 && some > from && some < there && SongRoll::whole(3, there) && !roll.gliding(), "the song moves to one that isn't, and the roll glides there: " + std::to_string(some) + " of " + std::to_string(there));
+    playing = 5;
+    ok(SongRoll::whole(5, rests()), "to the last one too");
+    picked = 1;
+    ok(rests() == SongRoll::woundTo(1, kSlots), "a slot picked by hand is brought back");
+    ok(at(kLong) == SongRoll::woundTo(1, kSlots), "and stays while the song is in the same slot");
+    playing = 0;
+    rests();
+    playing = 4;
+    ok(SongRoll::whole(4, rests()), "until the song moves on");
+    playing = -1;
+    ok(rests() == SongRoll::woundTo(1, kSlots), "stopped, it is at the slot picked again");
+    playing = 5;
+    at(0);
+    int was = at(100);
+    picked = 2;
+    const int turned = at(0);
+    ok(turned == was, "a slot picked in the middle of a glide takes it from where it is");
+    roll.close();
+    ok(SongRoll::whole(5, at(0)) || SongRoll::whole(2, at(0)), "another page and back: it stands somewhere right at once");
+    for (int n = 1; n <= 3; ++n) for (int s = 0; s < n; ++s) ok(!SongRoll::woundTo(s, n), "a song that fits never moves");   // count-ok: the sheets that fit
+    for (int s = 0; s < kSlots; ++s) ok(SongRoll::whole(s, SongRoll::woundTo(s, kSlots)), "every slot is whole where the roll stands for it");
+}
+
 // NEXT PART from the keys: the first entries of STARTER, shown faint, dealt with the Starter's key into the next empty Ground with a slot of its
 // own; the next one comes from the same Ground, one UNDO takes one back, and the same part asked for again is another.
 static void testNextPart() {
@@ -898,6 +935,7 @@ int main() {
     testPlayLooksAhead();
     testSongLeaves();
     testWouldBe();
+    testSongRoll();
     testNextPart();
     testSongKit();
     testBarsUnderThePlayhead();

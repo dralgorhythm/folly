@@ -354,8 +354,8 @@ void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
     r.sv.now += 1500;
 }
 std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::string("FX ") + d.name + " " + d.params[fx::lane::MODEL].list[model]; }
-// CRUSH's ground, AMP's iron, PHASER's bushes and STUTTER's petals are the lane's sound itself and glide to it picture by picture; the ground comes up whole with a hit
-bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser || d.id == core::unit::LaneStutter; }
+// RESONATOR's bottles, CRUSH's ground, AMP's iron, PHASER's bushes and STUTTER's petals are the lane's sound itself and glide to it picture by picture; the ground comes up whole with a hit
+bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser || d.id == core::unit::LaneStutter || d.id == core::unit::LaneResonator; }
 int aliveSlot(const fx::lane::EffectDesc& d, int model) {
     Rig r;
     slotUp(r, d, model);
@@ -367,7 +367,11 @@ int walkSlot(const fx::lane::EffectDesc& d, int model, int knob) {
     const core::ParamDef& p = d.params[at];
     const bool list = p.show == core::Display::List;
     return walkHeard(slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, 0, isTheSound(d),
-                     [&](Rig& r, int v) { slotUp(r, d, model); r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v); }, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
+                     [&](Rig& r, int v) {
+                         slotUp(r, d, model);
+                         r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v);
+                         if (d.id == core::unit::LaneResonator && at == fx::lane::kOwn) r.sv.sweepNow = (float)v / (float)(p.hi - p.lo);   // the water stands where the strings play
+                     }, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
 }
 
 // ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
@@ -700,8 +704,36 @@ int homeLoop() {
 
 }  // namespace
 
+// A turn leans a scene without a jump (gfx::tiltOf): one click, a fast run of them and a run the other way, looked at 30 times a second. 1.0 is all of the lean.
+int leansWithoutAJump() {
+    gfx::TurnWay way;
+    uint32_t at = 0;
+    float was = 0.0f, most = 0.0f, one = 0.0f, up = 0.0f, down = 0.0f;
+    for (uint32_t now = 1000; now < 4000; ++now) {
+        const bool click = now == 1000 || (now >= 2000 && now < 3000 && now % 16 == 0);
+        if (click) {
+            way = {now < 2500 ? 1 : -1, gfx::tiltOf(now - at, way)};
+            at = now;
+        }
+        if (now % 33) continue;
+        const float lean = gfx::tiltOf(now - at, way), step = fabsf(lean - was);
+        was = lean;
+        if (now < 2000 && step > one) one = step;
+        if (step > most) most = step;
+        if (lean > up) up = lean;
+        if (lean < down) down = lean;
+    }
+    // It goes by milliseconds and keeps nothing from picture to picture, so a picture 100 ms late shows what one in time would: never past the whole lean.
+    bool within = true;
+    for (const float from : {-1.0f, 0.0f, 1.0f})
+        for (uint32_t ms = 0; ms < 1000; ++ms) within = within && fabsf(gfx::tiltOf(ms, {1, from})) <= 1.0f && (ms || fabsf(gfx::tiltOf(0, {1, from}) - from) < 1e-5f);
+    const bool good = within && one > 0.1f && one < 0.4f && most < 0.9f && up > 0.75f && down < -0.75f && fabsf(was) < 0.01f;
+    if (!good) printf("FAIL a turn's lean: one click %.2f a picture, the most %.2f, up to %.2f and %.2f, %.2f at rest\n", (double)one, (double)most, (double)up, (double)down, (double)was);
+    return !good;
+}
+
 int main() {
-    int fails = 0;
+    int fails = leansWithoutAJump();
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Mix, k) + walkPage(Walk::Gold, k);
     for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Home, k);   // (TEMPO is how fast the page moves: no still picture shows it)
     for (const int k : {1, 3, 6}) fails += walkPage(Walk::Notes, k);   // BASE, STRAY, ROOT: they move its stones

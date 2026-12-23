@@ -292,6 +292,7 @@ void Ui::chase(UiFrameState& f) const {
 }
 
 void Ui::frame(UiFrameState& f) const {
+    if (!onSong()) roll_.close();
     f.tp.playing = tp_.playing;
     const SongDraft* d = draft();
     f.tp.songPlaying = songOn() && tp_.rowNext == RowNext::None;   // (the song on show is not the one playing until the bar)
@@ -303,6 +304,8 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.playRow = d ? (uint8_t)(d->n - 1) : tp_.playRow;
     f.tp.repLeft = d ? 1 : tp_.repLeft;
     f.tp.shownStep = tp_.shownStep;
+    f.tp.shownPass = tp_.shownPass;
+    f.tp.groundSteps = (uint16_t)(pj_.grounds[tp_.pat].bars * cap::kStepsPerBar);
     f.tp.gstep = tp_.gstep;
     if (tp_.playing && f.tp.bpm) {
         const uint32_t stepMs = 60000u / f.tp.bpm / cap::kStepsPerBeat, gone = clock_.nowMs() - shownAt_;
@@ -498,7 +501,7 @@ void Ui::turn(int enc, int detents) {
     shiftUse();
     endPeek();
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
-    turnWay_ = detents < 0 ? -1 : 1;
+    turnWay_ = {detents < 0 ? -1 : 1, gfx::tiltOf(clock_.nowMs() - turnAt_, turnWay_)};
     turnAt_ = clock_.nowMs();
     settle();
     layers();
@@ -2989,6 +2992,7 @@ void Ui::tick() {
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool byHand = playsByHand();
     if ((tp_.playing || byHand || moves_.at(now).running) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+    if (roll_.gliding() && onSong()) dirty();
     if (byHand != byHand_) { byHand_ = byHand; dirty(); }
     if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (stopped, its meters still fall)
     if (ps.mode == Mode::Record) {

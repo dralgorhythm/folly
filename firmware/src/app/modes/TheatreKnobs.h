@@ -19,7 +19,6 @@ class TheatreKnobs final : public ModeController {
     bool settle(uint32_t now, bool shift);   // which layer each knob is on; true: one changed
     void turned(int i, uint32_t now);
     bool gold(int i) const { return gold_ >> i & 1; }
-    int turnedLast() const { return last_; }   // the gold knob turned last
 
     void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
     bool describe(const Bind& b, int i, Cell& c) const override;

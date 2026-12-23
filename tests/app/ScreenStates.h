@@ -83,6 +83,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
         if (name == "fountains") id = core::unit::Fountains;
         if (name == "lavender") id = core::unit::Lavender;
         if (name == "orchard") id = core::unit::Orchard;
+        if (name == "sill") id = core::unit::Sill;
         if (id != core::kNoUnit && cast) id = (core::UnitId)(id + gfx::kCast);
         if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
         std::ifstream file(dir + file_ + ".nbd", std::ios::binary);
@@ -283,6 +284,14 @@ inline void setupSlice(Rig& r) {
 }
 
 using ScreenSetup = std::function<void(Rig&)>;
+inline void twoRates(Rig& r) {
+    makeDemo(*r.pj);
+    r.pj->grounds[r.tp.pat].bars = 1;
+    for (int li = 0; li < 3; ++li) { r.lane(li).source = SRC_STEPS; r.lane(li).len = 16; }   // count-ok: one of each rate
+    setStepRate(r.lane(0), PR_HALF);
+    setStepRate(r.lane(1), PR_DOUBLE);
+    r.play(24 * 125 + 60);
+}
 using ScreenStateList = std::vector<std::pair<std::string, ScreenSetup>>;
 
 // the states of the mockup reference shots, then the ones the golden gate adds (every mode and sub-view)
@@ -477,6 +486,7 @@ inline const ScreenStateList& screenStates() {
         {"fx_amp", [](Rig& r) { r.holds(0, 0, core::unit::LaneAmp); r.key(Key::ModK); }},
         {"fx_phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }},
         {"fx_stutter", [](Rig& r) { r.holds(0, 0, core::unit::LaneStutter); r.key(Key::ModK); }},
+        {"fx_resonator", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); r.sv.levelNow = 0.2f; r.key(Key::ModK); }},
         {"fx_choosing", [](Rig& r) { r.key(Key::ModK); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // an empty place, EFFECT turned once
         {"fx_preset", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(2, 1); }},
         {"fx_dark", [](Rig& r) { for (int l = 0; l < 2; ++l) r.holds(l + 1, 0, core::unit::LaneAmp); r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // no amp left
@@ -801,6 +811,11 @@ inline const ScreenStateList& screenStates() {
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
         {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); r.lane(0).source = SRC_PHRASE; r.key(Key::Osc2); }},
         {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
+        // RATE on a lane's own steps (#1486), in the second bar of a one-bar Ground: the ring's light at step 12 with the bar half done, and on HOME and the
+        // tracker each lane's where that lane is: 1 at half time, 2 at double, 3 as written
+        {"source_half", [](Rig& r) { twoRates(r); r.key(Key::Osc2); }},
+        {"home_rates", [](Rig& r) { twoRates(r); }},
+        {"tracker_rates", [](Rig& r) { twoRates(r); r.stepNext(); r.key(Key::Right); }},
         // LEAN: a lane's hits off their lines, on SOURCE's pictures, HOME's rows and STEP's field (over a step's own NUDGE)
         {"lean_ring", [](Rig& r) { r.lane(0).euK = 5; r.lane(0).lean = 9; r.play(20 * 8); r.key(Key::Osc2); }},
         {"lean_phrase", [](Rig& r) { phraseLane(r, 18); r.lane(0).lean = -7; r.play(20 * 8); r.key(Key::Osc2); }},

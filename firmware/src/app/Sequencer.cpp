@@ -530,6 +530,7 @@ void Sequencer::step(uint32_t nowMs) {
     if (tp_.cards.replays | held_) replayStep(g);
     energize(tick, (uint32_t)ps);
     harm_.step(tick, ps);   // (after land(): a Ground that landed on this line starts its progression)
+    tp_.shownPass = (uint8_t)(groundPass_ & 1u);
     tp_.shownStep = (int16_t)ps;
     if (ring_) ring_->mark(tp_.gstep, ps, tp_.pat);
     heardLanes_ = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())

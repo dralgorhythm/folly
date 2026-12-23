@@ -12,8 +12,9 @@
     tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST (CI's compiler can say a point more): six minutes,
                                                              or only the kits that differ from commit BASE, their presets included (CI does it)
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code ran and waited, and for which data, in one block (rows and blocks as printed)
-    tools/board_cost.py [FIRMWARE_BUILD] --itcm [BYTES]      add up to BYTES (16 KB) of the functions that waited most for flash, a byte, over all of
-                                                             them to firmware/platform/itcm_functions.ld (after tools/gen_itcm.py's own pick)
+    tools/board_cost.py [FIRMWARE_BUILD] --itcm              choose the functions that run from ITCM and write firmware/platform/itcm_functions.ld: those
+                                                             the songs' dearest blocks wait for, with and without effects. About ten minutes; then
+                                                             tools/gen_itcm.py says what the list does to each engine, World and effect alone
 
 tools/qemu_kernels.py counts instructions, which is right for comparing two versions of a loop. It cannot see that a loop waits for SDRAM: on the
 board PLATE spent two thirds of its time there. This plays whole songs (tests/qemu/board.cpp) through a model of the M7's caches
@@ -30,7 +31,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import qemu_kernels as qk
 import starters
-from gen_itcm import ALIGN
+from gen_itcm import ALIGN, write_list
+from mem_ratchet import itcm_budget
 
 COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "flash": 60}   # cycles
 BLOCK = 520e6 * 32 / 44100
@@ -43,6 +45,12 @@ STARTER_MORE = {"VENDING MACHINE": 72}   # what a song may take instead, and why
 
 KIT_SONGS = ("S01", "S12")   # PORCH LIGHT and VENDING MACHINE: chords in every pad lane, and the most notes a second
 KIT_MOST = 100 * LATE      # % of a block: a player lays any kit over any song, and what a Starter's own limit leaves for effects a kit has already spent
+
+
+# --itcm: the songs as they ship, and with effects in the slots of four lanes; what each counts. ALIGN bytes are allowed for each function.
+ITCM_PLAYED = ((0.6, 0, ()), (1.0, 4, ("AMP", "ROOM", "ROOM")), (0.7, 4, ("CRUSH", "DELAY", "CHORUS")))
+ITCM_DEAREST, ITCM_BLOCKS = 24, 3000      # of a song's blocks, how many count, and how many it plays
+ITCM_ROUNDS = (0.60, 0.78, 0.90, 1.0)     # of the budget: what moved changes which lines collide, so the rest is picked again from what still waits
 
 
 def layout():
@@ -61,7 +69,8 @@ def layout():
 
 
 class Board:
-    def __init__(self, build, tmp, harness="board.cpp"):
+    def __init__(self, build, tmp, harness="board.cpp", itcm=None):
+        """`itcm`: the functions to run from ITCM; None is the list in the tree."""
         cxx = qk.firmware_command(build)
         cpu = [a for a in cxx if a.startswith(("-mcpu", "-mthumb", "-mfpu", "-mfloat-abi"))]
         at = lambda name: os.path.join(tmp, name)
@@ -70,8 +79,11 @@ class Board:
         subprocess.run(["gcc", "-O2", "-shared", "-fPIC", os.path.join(qk.HARNESS, "boardmem.c"), "-o", at("boardmem.so")], check=True)
         for src, obj in ((at("start.cpp"), "start.o"), (os.path.join(qk.HARNESS, harness), "board.o")):
             subprocess.run([*cxx, "-w", "-I", qk.HARNESS, "-c", src, "-o", at(obj)], check=True)
-        self.elf = at("board.elf")
-        subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections,--wrap=_sbrk", "-L", os.path.join(qk.ROOT, "firmware/platform"),
+        self.elf, lists = at("board.elf"), os.path.join(qk.ROOT, "firmware/platform")
+        if itcm is not None:
+            lists = tmp
+            write_list(at("itcm_functions.ld"), itcm)
+        subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections,--wrap=_sbrk", "-L", lists,
                         "-T", at("board.ld"), at("start.o"), at("board.o"), "-Wl,--start-group", *qk.objects(build), "-Wl,--end-group", "-lm",
                         "-o", self.elf], check=True)
         names = subprocess.run([cxx[0].replace("g++", "nm"), "-nSC", self.elf], capture_output=True, text=True, check=True).stdout
@@ -242,40 +254,48 @@ def why(board, tmp, row, block, slots, control):
             print(f"{c:8.0f}  {name[:110]}")
 
 
-def itcm(board, build, tmp, room, slots):
-    """What gen_itcm.py's scenes, one engine or effect at a time, don't show: whole songs, where ten lanes' code doesn't fit the cache together."""
-    first, last, tool = 601, 3000, qk.firmware_command(build)[0].replace("g++", "nm")
-    nm = lambda elf: [p for p in map(str.split, subprocess.run([tool, "-nS", elf], capture_output=True, text=True, check=True).stdout.splitlines()) if len(p) == 4]
-    code = [(int(p[0], 16) & ~1, int(p[1], 16), p[3]) for p in nm(board.elf) if p[2] in "tTwW"]
-    flash = collections.Counter()   # (a file's own functions can share a name: a line of the list takes them all, as each lane effect's `process`)
+def itcm(build, tmp):
+    """The list, picked in rounds: each adds the functions that waited most for flash, a byte, in the dearest blocks of every song."""
+    tool, budget = qk.firmware_command(build)[0].replace("g++", "nm"), itcm_budget(os.path.join(qk.ROOT, "tools/gen_itcm.py"))
+    nm = lambda elf: [p for p in map(str.split, subprocess.run([tool, "-nS", elf], capture_output=True, text=True, check=True).stdout.splitlines()) if len(p) == 4 and p[2] in "tTwW"]
+    size = collections.Counter()   # (a file's own functions can share a name: a line of the list takes them all, as each lane effect's `process`)
     for p in nm(os.path.join(build, "dboy_cathode.elf")):
-        if p[2] in "tTwW" and 0x08000000 <= int(p[0], 16) < 0x08100000:
-            flash[p[3]] += int(p[1], 16) + ALIGN
+        if int(p[0], 16) < 0x08100000:
+            size[p[3]] += int(p[1], 16) + ALIGN
+    board = Board(build, tmp)
+    jobs = [(weight, (lanes, *lane_effects(list(fx)), 0), row) for weight, lanes, fx in ITCM_PLAYED for row in range(int(board.run([]).split()[0]))]
 
-    def play(row):
-        log, lines = os.path.join(tmp, f"itcm{row}.txt"), collections.Counter()
-        board.run([row, row + 1, last + 2, *slots], f"{board.plugin},from={first},to={last},log={log}")
-        for pc, _, kind, n in map(str.split, open(log)):
+    def dearest(job):
+        took = board.run([job[2], job[2] + 1, ITCM_BLOCKS, *job[1]], board.plugin).splitlines()[1].split()[1:]
+        return [i + ITCM_BLOCKS - len(took) for i in sorted(range(len(took)), key=lambda i: int(took[i], 16))[-ITCM_DEAREST:]]
+
+    def waits(n):
+        (weight, slots, row), blocks, lines = jobs[n], most[n], collections.Counter()
+        log, only = os.path.join(tmp, f"itcm{n}.txt"), os.path.join(tmp, f"only{n}.txt")
+        open(only, "w").write(" ".join(str(b + 1) for b in blocks))   # (block 0 is mark 1)
+        board.run([row, row + 1, max(blocks) + 2, *slots], f"{board.plugin},from=0,to={max(blocks) + 1},only={only},log={log}")
+        for pc, _, kind, times in map(str.split, open(log)):
             if kind == "flash":
-                a, size, name = code[bisect.bisect_right(code, (int(pc, 16), 1 << 40, "")) - 1]
-                if int(pc, 16) < a + size:
-                    lines[name] += int(n) / (last - first + 1)
+                a, length, name = code[bisect.bisect_right(code, (int(pc, 16), 1 << 40, "")) - 1]
+                if int(pc, 16) < a + length:
+                    lines[name] += weight * int(times) / len(blocks)
         return lines
 
-    rows = int(board.run([]).split()[0])
+    names, used = [], 0
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        lines = sum(pool.map(play, range(rows)), collections.Counter())
+        most = list(pool.map(dearest, jobs))
+        for share in ITCM_ROUNDS:
+            board = Board(build, tmp, itcm=names)
+            code = [(int(p[0], 16) & ~1, int(p[1], 16), p[3]) for p in nm(board.elf)]
+            lines = sum(pool.map(waits, range(len(jobs))), collections.Counter())
+            print(f"{len(names)} functions, about {used} B: {sum(lines.values()) / sum(w for w, *_ in jobs):.0f} lines from flash in a dear block", flush=True)
+            for name in sorted(lines, key=lambda f: (-lines[f] / max(size[f], 1), f)):
+                if size[name] and name not in names and used + size[name] <= share * budget:
+                    names.append(name)
+                    used += size[name]
     path = os.path.join(qk.ROOT, "firmware/platform/itcm_functions.ld")
-    head, *old = open(path).read().splitlines()
-    new, saved = [], 0.0
-    for name in sorted(lines, key=lambda f: -lines[f] / max(flash[f], 1)):
-        if flash[name] and f"*(.text.{name})" not in old and flash[name] <= room and lines[name] >= 0.05 * rows:   # (a line every twentieth block, or it is noise)
-            new.append(f"*(.text.{name})")
-            room -= flash[name]
-            saved += lines[name] / rows
-    head = head.replace(" */", f", then {len(new)} from whole songs (tools/board_cost.py --itcm) */")
-    open(path, "w").write("\n".join([head, *sorted(old + new)]) + "\n")
-    print(f"{path}: {len(new)} functions more, {room} B left; they waited for {saved:.0f} of the {sum(lines.values()) / rows:.0f} lines an average block fetches from flash")
+    write_list(path, names, f"tools/board_cost.py --itcm: {len(names)} functions, about {used} B, that the songs' dearest blocks waited for")
+    print(f"{path}: {len(names)} functions, about {used} B")
 
 
 def main():
@@ -287,16 +307,16 @@ def main():
     ap.add_argument("--fx", nargs="+", type=str.upper, default=["CRUSH", "DELAY", "ROOM"])
     ap.add_argument("--control", action="store_true")
     ap.add_argument("--ahead", action="store_true")
-    ap.add_argument("--itcm", type=int, nargs="?", const=16 * 1024, metavar="BYTES")
+    ap.add_argument("--itcm", action="store_true")
     ap.add_argument("--starters", nargs="?", const="", metavar="BASE")
     ap.add_argument("--kits", nargs="?", const="", metavar="BASE")
     ap.add_argument("--why", nargs=2, type=int, metavar=("ROW", "BLOCK"))
     a = ap.parse_args()
     slots, control = (a.slots, *lane_effects(a.fx)), a.control * (1 + a.ahead)
     with tempfile.TemporaryDirectory() as tmp:
-        board = Board(os.path.abspath(a.build), tmp)
         if a.itcm:
-            return itcm(board, os.path.abspath(a.build), tmp, a.itcm, slots)
+            return itcm(os.path.abspath(a.build), tmp)
+        board = Board(os.path.abspath(a.build), tmp)
         if a.starters is not None:
             return check_starters(board, a.starters)
         if a.kits is not None:

@@ -56,6 +56,7 @@ class FxSection {
     void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
     const lane::LaneRack& lanes() const { return *rack_; }
     // The lanes' PAN after their own effects, for one process() of at most kChunk samples: a bit per lane in `which`, its line in lanePan
+    float laneLevel(int part, int record, int k) const { return rack_->level(part, record, k); }
     float laneSweep(int part, int record) const { return rack_->sweep(part, record); }
     lane::Pan& lanePan(int part) { return rack_->pan[part]; }
     void setPanned(uint32_t which) { rack_->panned = which; }
@@ -88,18 +89,15 @@ class FxSection {
     }
     bool unheard() const { return only_ >= 0 && only_ != duckKey_ && duck_.follows(); }
     // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
-    // (the project's PUNCH arrives through apply(): these are the direct hooks for tests and the browser, overwritten by the next apply)
-    void setPunch(int amount, int reso) { punch_.set(amount, reso); }
+    // (the project's PUNCH arrives through apply(): this one is the browser's and the tests', overwritten by the next apply)
     void setPunchModel(int model) { punch_.setModel(model); }   // FxPunch::Model (setup)
     float compHeld() const { return comp_.held(); }   // what COMP leaves of the mix now, 1 all of it (the screen's)
-    bool punchRunning() const { return punch_.running(); }
     // The slots' models (fx/FxModels.h) and CHARACTER, control rate, straight to the engines: the browser's A/B, the debug hook and tests. The
     // project's own MODEL and CHARACTER (FxSettings values 8 and 9, X10) arrive through apply(), which sets them only when they move.
     void setDelayModel(int model) { delay_.setModel(model); }
     void setDelayCharacter(float c01) { delay_.setCharacter(c01); }
     int delayModel() const { return delay_.model(); }
     void setReverbModel(int model) { reverb_.setModel(model); }   // fx/FxReverb.h kReverbModels, the same way
-    void setReverbCharacter(float c01) { reverb_.setCharacter(c01); }
     int reverbModel() const { return reverb_.model(); }
     FxReverb& reverb() { return reverb_; }   // tests (fx_switch's clear probe)
     // The send slots (X10b, design 12.1): A and B each hold one shared effect, DELAY, REVERB or CHORUS (one instance each, so the two never

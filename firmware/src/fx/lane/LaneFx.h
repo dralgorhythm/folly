@@ -89,6 +89,7 @@ struct EffectDesc {
     // What value `k` of `v` stands for. set() takes it from here too, so the panel says what is heard. nullptr: every knob reads as its ParamDef
     Real  (*real)(const int16_t* v, int k) = nullptr;
     void  (*place)(void* state, const Place& at) = nullptr;   // before every process(), for an effect that plays in time with the bar
+    float (*level)(const void* state, int k) = nullptr;   // for its page: how strong part k of it sounds now, about 0 to 1, for a sound made of parts (RESONATOR's strings). A k it has no part for answers 0
 };
 
 constexpr bool fitsCaps(const EffectDesc& d) {
@@ -164,6 +165,7 @@ class LaneChain {
     // n samples (a multiple of 4, up to 64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
     void process(float* l, float* r, int n, bool sounding, bool before);
     void clear();           // every tail gone at once: the lane is silent
+    float level(int record, int k) const;   // as sweep(): EffectDesc::level, 0 if nothing runs or it has no parts
     float sweep(int record) const;   // main loop: EffectDesc::sweep of what runs in it, a block stale at worst; the middle, if nothing does
     float cost() const;     // voice units of what runs now: the meter's. It falls when an effect sleeps
     float fullCost() const; // ... of every effect the lane holds, asleep or not: what the choosing face and the governor's budget count

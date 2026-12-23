@@ -101,7 +101,7 @@ static void drawFollow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         t.add(k ? "LANE " : "FOLLOWS LANE ").num(lanes[k] + 1);
         cv.text(F::kDisplay600_16, 48, y, t.c_str(), kPartHex[lanes[k]], Align::Left, kLs04);
         const LaneHead& ln = ui.pattern().lanes[lanes[k]];
-        drawPass(cv, f.track[lanes[k]], y + 28, 116, kPartHex[lanes[k]], leanPx(ui.project(), ln, lanes[k], (kWidth - 2 * 48) / (ln.len ? ln.len : 1)), liftOf(f.tp, ln), ln.len, false);
+        drawPass(cv, f.track[lanes[k]], y + 28, 116, kPartHex[lanes[k]], leanPx(ui.project(), ln, lanes[k], (kWidth - 2 * 48) / (ln.len ? ln.len : 1)), liftOf(f.tp, ln, PR_NORMAL), ln.len, false);
     }
 }
 

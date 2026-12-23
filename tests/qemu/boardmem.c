@@ -2,8 +2,9 @@
 // replacement, instructions 2-way) in front of SDRAM, AXI SRAM and flash, with DTCM and ITCM free, and keeps a running total of cycles: so
 // much an instruction, so much a line fetched. The probe reads that total by calling boardClock(), whose literal this rewrites.
 //
-//   boardmem.so,clock=ADDR,mark=ADDR,itcm0=ADDR,itcm1=ADDR[,<kind>=CYCLES...][,from=N,to=N,log=FILE]
-//     mark: a function the probe calls before each block. from, to, log: write what blocks N..N fetched and ran, a line each: "<pc> <address> <kind> <times>"
+//   boardmem.so,clock=ADDR,mark=ADDR,itcm0=ADDR,itcm1=ADDR[,<kind>=CYCLES...][,from=N,to=N,log=FILE[,only=FILE]]
+//     mark: a function the probe calls before each block. from, to, log: write what blocks N..N fetched and ran, a line each: "<pc> <address> <kind> <times>".
+//     only: of those blocks, the ones whose numbers FILE holds
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,9 +48,10 @@ enum { SEEN = 1 << 18 };
 static struct { uint32_t pc, line, times; int kind; } seen[SEEN];   // an open hash: what the logged blocks fetched
 static int block, from = -1, to = -1;
 static char logName[256];
+static uint8_t* only;   // a byte a block, 0 .. to
 
 static void noted(uint32_t pc, uint32_t line, int kind, uint32_t times) {
-    if (block < from || block > to) return;
+    if (block < from || block > to || (only && !only[block])) return;
     uint32_t h = (pc * 2654435761u ^ line * 40503u ^ (uint32_t)kind) & (SEEN - 1);
     while (seen[h].times && (seen[h].pc != pc || seen[h].line != line || seen[h].kind != kind)) h = (h + 1) & (SEEN - 1);
     seen[h].pc = pc;
@@ -142,6 +144,13 @@ EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_t* info, int
         else if (!strcmp(argv[i], "itcm1")) itcm1 = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "from")) from = atoi(v);
         else if (!strcmp(argv[i], "to")) to = atoi(v);
+        else if (!strcmp(argv[i], "only")) {   // (after `to`)
+            FILE* f = fopen(v, "r");
+            if (!f || to < 0) return -1;
+            only = calloc((size_t)to + 1, 1);
+            for (int b; fscanf(f, "%d", &b) == 1;) if (b >= 0 && b <= to) only[b] = 1;
+            fclose(f);
+        }
         else if (!strcmp(argv[i], "log")) snprintf(logName, sizeof logName, "%s", v);
         else {
             int k = 0;

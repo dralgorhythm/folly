@@ -27,11 +27,6 @@ void Panel::say(const ToastMsg& m) {
 
 int Panel::curLaneIndex() const { return ps.sel; }   // (the sound is the selected lane's, so its sampler pages are that lane's)
 
-bool Panel::pageExists(int page) const {
-    if (isSamplerPart(curSound())) return page == PG_GLOB || lanePageIndex(page) >= 0;   // a sampler's pages are its lane's
-    return page < kSynthPages;
-}
-
 int Panel::trackerRows() const {
     int n = 1;
     for (int i = 0; i < kLanes; ++i) n = pattern().lanes[i].len > n ? pattern().lanes[i].len : n;
@@ -208,16 +203,6 @@ bool Panel::lockHas(int key) const {
     const int n = findLocks(pattern(), pos, &first);
     for (int i = 0; i < n; ++i) if (pattern().locks[first + i].key == key) return true;
     return false;
-}
-
-int Panel::engineLocks(int pos, Lock* out) const {
-    int first = 0, n = 0;
-    const int has = pos < 0 ? 0 : findLocks(pattern(), pos, &first);
-    for (int i = 0; i < has && n < kLocksPerStep; ++i) {
-        const StepLock& l = pattern().locks[first + i];
-        if (l.key < kLockColour) out[n++] = Lock{l.key, 0, l.value};
-    }
-    return n;
 }
 
 StepEx Panel::stepEx(int ln, int i) const {

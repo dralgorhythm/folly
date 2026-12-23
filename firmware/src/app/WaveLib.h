@@ -16,8 +16,6 @@ constexpr int kWaveMax = kBasicWaves + kWaveBanks - 1;   // the WAVE knob's top 
 
 const char* waveBankName(int bank);          // "TRI CIRCLE"
 int waveBankNearest(int bank);               // the basic wave 0..3 it plays when its file is missing
-int waveBankCategory(int bank);              // 0 basic, 1 vocal, 2 metallic, 3 harmonic, 4 chip, 5 complex
-const char* waveCategoryName(int cat);
 
 // Which banks the card holds (set at boot from the card's index, and by tests).
 struct WaveSet {
@@ -26,10 +24,8 @@ struct WaveSet {
 };
 WaveSet& waveSet();
 
-// WAVE knob value -> text ("SAW", "TRI CIRCLE", "TRI CIRCLE ?"), and the step through what the card has (basic waves first, then the banks present).
+// WAVE knob value -> text ("SAW", "TRI CIRCLE", "TRI CIRCLE ?").
 void formatWave(Text& out, int v);
-int stepWave(int v, int dir);                // one step up (dir > 0) or down; stays put at the ends; a value on a missing bank steps to a present one
-bool waveIsBank(int v);                      // v >= 4
 inline int waveBankOf(int v) { return v - kBasicWaves; }
 
 }  // namespace app

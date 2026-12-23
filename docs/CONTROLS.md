@@ -10,7 +10,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | HOME | HOME | any | TEMPO · SWING · ENERGY · MAIN | ROOT · LEVEL · LENGTH · FILTER |
 | WORLD | WORLD A | any | WORLD · *PRESET* · *SEED* · *HEARS* | *CYCLE* · *MISCHIEF* · *GRID* · *CHANNEL* |
 | WORLD | WORLD B | any | WORLD · *PRESET* · *SEED* · *HEARS* | *CYCLE* · *MISCHIEF* · *GRID* · *CHANNEL* |
-| SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · FILL | *STRAY* · LENGTH · LILT · LEAN |
+| SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · FILL | RATE · LENGTH · LILT · LEAN |
 | SOURCE | NOTES | any | PITCH · *BASE* · *RANGE* · *STRAY* | ROOT · FILL · LENGTH · *REACH* |
 | STEP | STEPS | any | NUDGE · RATCHET · ENERGY · PLAYS | NOTE · VELOCITY · GATE · PROB |
 | STEP | TRACKER | any | OCTAVE · CHORD · *INVERSION* · *IN SCALE* | NOTE · VELOCITY · GATE · PROB |
@@ -33,6 +33,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | AMP | any | DRIVE · BASS · MID · TREBLE | PRESENCE · CAB · LEVEL · WET |
 | FX | PHASER | any | RATE · DEPTH · CENTRE · FEEDBACK | WIDTH · TONE · — · WET |
 | FX | STUTTER | any | SIZE · EVERY · LENGTH · SPEED | FADE · TONE · — · WET |
+| FX | RESONATOR | any | NOTE · CHORD · RING · TONE | WIDTH · — · LOW CUT · WET |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |
 | MIX | FILTER | any | FILTER · RESO · — · — | DRIVE · BITS · RATE · — |
 | MIX | EQ | any | LOW 1 · MID 1 · HIGH 1 · — | LOW · MID · HIGH · — |
