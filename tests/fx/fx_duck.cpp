@@ -3,7 +3,7 @@
 #include <cmath>
 #include <cstdio>
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "fx/FxSection.h"
 
 static int fails = 0;

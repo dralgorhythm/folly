@@ -1,5 +1,5 @@
 Frame Slap.wav	SNARE	-	-21.7	-	0.500	1.0
-Frame Slap Muted.wav	SNARE	-	-23.5	-	0.417	2.0
+Frame Slap Muted.wav	SNARE	-	-23.4	-	0.413	2.0
 Cajon Slap.wav	SNARE	-	-20.2	-	0.500	-1.5
 Cajon Slap Soft.wav	SNARE	-	-16.5	-	0.314	-2.5
 Cajon Edge.wav	SNARE	-	-19.4	-	0.500	-2.0

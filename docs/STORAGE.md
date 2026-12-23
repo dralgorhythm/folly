@@ -97,7 +97,7 @@ Deleting a project removes both files, the older one first: a power cut between 
 | 300 | 300 | 514 | 37 | 18 | 4 | 39 MB | 0 | 0 | 42.7% |
 | 3,000 | 3,000 | 5,468 | 375 | 187 | 46 | 348 MB | 0 | 0 | 46.5% |
 
-The check took 6 to 8 s on that card in one go, with the main loop blocked and the sound playing on. That was at 3.75 MHz. At 24 MHz with flow control, the default since 2026-12-22, it took 2 s, half of it for the second FAT, which it no longer reads (in pieces, about 1.2 s of card time expected; not yet measured), and 300 rounds (39 MB) on the development card gave 0 errors and 0 overruns (`docs/BOARD_TESTING.md` log, K7R). The 3,000-round soak has not been repeated at 24 MHz. All of it with steady power.
+The check took 6 to 8 s on that card, at 3.75 MHz. At 24 MHz with flow control, the default since 2026-12-22, in pieces and without the second FAT, it takes 1.7 s (K10, the development card), and 300 rounds (39 MB) gave 0 errors and 0 overruns (`docs/BOARD_TESTING.md` log, K7R). The 3,000-round soak has not been repeated at 24 MHz. All of it with steady power.
 
 ## What has not been shown
 

@@ -27,7 +27,7 @@
 #include <vector>
 
 #include "SaveTo.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Kit.h"
 #include "app/Mover.h"
 #include "app/OldLfo.h"

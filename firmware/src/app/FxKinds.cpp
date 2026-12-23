@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include "app/FxParams.h"
 #include "app/Theory.h"
 #include "fx/FxModels.h"
 

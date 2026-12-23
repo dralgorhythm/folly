@@ -6,7 +6,7 @@
 
 #include "app/Cards.h"
 #include "app/FactoryKits.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Kit.h"
 #include "app/Model.h"
 #include "app/Params.h"

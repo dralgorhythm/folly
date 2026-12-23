@@ -36,7 +36,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    minutes under the sanitizers and prints the shortest list of actions for each failure. `ctest -R long_play` is 4 s of it.
 5. If red → fix → back to the smallest step that was green. If green → ship.
 
-## The redesign's gates (from #119 to #121; read the CI log, not just the badge)
+## The gates (read the CI log, not just the badge)
 
 - **What CI runs.** T0 on every push: the change detector, the literal-count lint and the
   manifest check (docs-only PRs stop here). T1 on any C++, test or CMake change, as jobs side by side (`tests`, `content`, `audio`, and `sounds` when one could have moved; the last two then measure every sound): host build
@@ -47,12 +47,12 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
   a "main is red" issue, and merges wait. Run `web/test/site.mjs` locally when you touch `web/`. Don't push just to re-run CI: minutes are paid for.
 - **A check on `main` compares against a fixed base**: the pushed commit's own parent
   (`github.event.before` / `HEAD^1`), never the moving `origin/main`, or a later merge makes an
-  earlier commit's run falsely red (d5cd663 read N07's new ids as removed). PRs use the base commit their merge ref was built on (`pull_request.base.sha`).
+  earlier commit's run falsely red. PRs use the base commit their merge ref was built on (`pull_request.base.sha`).
 - **Goldens of every kind** (screens, LCD stream, audio renders within stored tolerance, hit
   lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose
   with a manifest line: one new file `docs/manifest/<date>-<topic>.md` per PR (what, why, who
   asked; see its README), so two PRs' lines never conflict. CI fails a golden change
-  with no line; the audit deputy reviews every line at wave close.
+  with no line; the audit deputy reviews every line when a milestone closes.
 - **Ledger.** `docs/LEDGER.md` holds a budget per owner per region. A floor not yet met is a
   ratchet: the region may not get worse than `main`. Loosening a budget needs a manifest line.
 - **Slice report.** Every PR description states its delta: memory per region, instructions

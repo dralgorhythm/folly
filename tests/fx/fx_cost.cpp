@@ -17,7 +17,7 @@
 #define FX_COST_ARM 0
 #endif
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "fx/FxSection.h"
 
 #if FX_COST_ARM   // tests/fx/fx_cost_arm.sh: QEMU's SysTick under -icount shift=0 ticks once per 40 instructions (a 25 MHz clock, 1 ns each)
