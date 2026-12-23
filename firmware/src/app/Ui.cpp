@@ -1398,6 +1398,7 @@ void Ui::pasteKey() {
             tp_.cards.rebase(pj_);
         }
         if (!got.phrases) say(Toast::PhraseTableFull);
+        else if (!got.effects) say(Toast::PastedEffectsFull);
         else if (got.other) say(Toast::PastedSoundsDiffer);
         else say(Toast::PastedToPattern, i + 1);
         return;
