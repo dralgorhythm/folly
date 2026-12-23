@@ -553,6 +553,16 @@ void Ui::kitHome() {
     undo_.ready();
 }
 
+void Ui::handTurn(int enc, int clicks) {
+    if (ps.mode == Mode::Mixer && !ps.shift && clicks) {
+        float stop = 0.0f;
+        const int values = quick_.values(enc, clicks, clock_.nowMs());
+        if (values != clicks && (knobPlace(enc, &stop) < 0.0f || stop > 0.0f)) return turn(enc, clicks);   // (a list goes one a click)
+        clicks = values;
+    }
+    turn(enc, clicks);
+}
+
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     if (showTook(kShowKnobs + enc, true)) return;
