@@ -22,6 +22,7 @@
 #include "app/Sequencer.h"
 #include "app/Starters.h"
 #include "audio/Instrument.h"
+#include "audio/Loudness.h"
 
 using namespace app;
 
@@ -30,7 +31,7 @@ int audibleFailures();   // test_audible.cpp
 namespace {
 constexpr double kRate = 48000.0;   // BS.1770 gives its filters at this rate
 constexpr int kBlock = 32, kBars = 8;
-constexpr double kSpread = 3.0, kWidth = -35.0, kShed = 3.0;   // dB: the loudest Starter over the quietest at most, and the side under the middle at least; the most the governor may move one before voices go
+constexpr double kSpread = 3.0, kWidth = -35.0, kShed = 3.0, kTold = 1.0, kToldBare = 2.0;   // dB: the loudest Starter over the quietest at most, and the side under the middle at least; the most the governor may move one before voices go; how far off its `loud` may be, and on its factory kit when it names a card kit
 
 struct Biquad {
     double b0, b1, b2, a1, a2, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
@@ -49,6 +50,7 @@ struct KWeight {   // BS.1770's two stages: the head's shelf, then the high-pass
 struct Level {
     double loud, width, body;      // body: the middle of the 10 ms peaks under the loud hits, dB
     double lanes[kLanes];          // each lane's own level on MIX's meter, over the whole render, dB (kSilent: it did not play)
+    int heard = 0;                 // how loud the instrument itself hears it (Project::loud)
 };
 constexpr double kSilent = -99.0;
 
@@ -81,6 +83,8 @@ Level play(Project& pj, int bpm, const char* name, const SampleLib& lib, bool bu
     }
     const int blocks = (int)(kBars * 4 * 60.0 / bpm * kRate / kBlock);
     KWeight kl, kr;
+    audio::Loudness meter;
+    meter.prepare((float)kRate);
     double sum = 0, mid = 1e-12, side = 1e-12;
     float l[kBlock], r[kBlock], top = 0;
     double lanes[kLanes] = {};
@@ -88,6 +92,7 @@ Level play(Project& pj, int bpm, const char* name, const SampleLib& lib, bool bu
     for (int b = 0; b < blocks; ++b) {
         inst.beginBlock();
         inst.render(l, r, kBlock);
+        meter.take(l, r, kBlock, 1.0f);
         for (int p = 0; p < kLanes; ++p) lanes[p] += (double)inst.laneLevel(p) * inst.laneLevel(p);
         for (int i = 0; i < kBlock; ++i) {
             const double a = kl(l[i]), c = kr(r[i]);
@@ -101,6 +106,7 @@ Level play(Project& pj, int bpm, const char* name, const SampleLib& lib, bool bu
     std::sort(peaks.begin(), peaks.end());
     if (busy && inst.degradeLevel() != gRungs) printf("starter_level: %s settled at step %d of %d\n", name, inst.degradeLevel(), gRungs);
     Level v{-0.691 + 10 * log10(sum / ((double)blocks * kBlock) + 1e-12), 10 * log10(side / mid), 20 * log10(peaks[peaks.size() / 2] / peaks[peaks.size() * 98 / 100] + 1e-9), {}};
+    v.heard = meter.value();
     for (int p = 0; p < kLanes; ++p) v.lanes[p] = std::max(kSilent, 10 * log10(lanes[p] / blocks + 1e-12));
     return v;
 }
@@ -166,6 +172,11 @@ int main() {
         const double shed = measure(s, lib, false, true).loud - v.loud;
         const bool steady = fabs(shed) <= kShed;
         pass &= steady;
+        // (one with a card kit is held to its `loud` on that kit by tools/card_kits.py, and here on the kit it plays without the card)
+        const double told = (s.loud - v.heard) / 4.0;   // count-ok: quarter dB
+        const bool tells = fabs(told) <= (s.cardKit ? kToldBare : kTold);
+        pass &= tells;
+        if (!tells) printf("%-16s FAIL: it plays at %.2f dB, its brief's `loud` is %+.2f off\n", s.name, -v.heard / 4.0, -told);   // count-ok: quarter dB
         printf("%-16s %6.1f LUFS, side %6.1f dB under the middle, %+.1f dB with %d governor steps taken%s%s\n", s.name, v.loud, -v.width, shed, gRungs,
                wide ? "" : "  FAIL: close to mono", steady ? "" : "  FAIL: the governor moves its level");
     }
@@ -187,7 +198,7 @@ int main() {
     if (body < kCompBody) { printf("starter_level: FAIL: COMP only turns the volume up\n"); return 1; }
     printf("starter_level: COMP full up adds %.1f dB (at least %.1f)\n", adds, kCompAdds);
     if (adds < kCompAdds) { printf("starter_level: FAIL: COMP's MAKEUP does not make up what it takes\n"); return 1; }
-    if (!pass) printf("starter_level: FAIL: turn `level` in the brief (content/deck/cards.json), then tools/starters.py gen\n");
+    if (!pass) printf("starter_level: FAIL: turn `level` (or put `loud` right) in the brief (content/deck/cards.json), then tools/starters.py gen\n");
     if (!held) printf("starter_level: FAIL: a sound changed how a song sits. Put it right (a lane's LEVEL), or record it with DBOY_UPDATE_GOLDEN=1 and say why in docs/manifest/\n");
     return audibleFailures() == 0 && pass && held ? 0 : 1;
 }

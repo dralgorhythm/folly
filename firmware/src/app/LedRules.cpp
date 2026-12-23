@@ -39,6 +39,11 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.nextPat = v.playing ? tp.nextPat : -1;
     v.hand = ui.handHeld();
     v.tableFace = ui.onTable();
+#if DBOY_FINDS
+    v.findsFace = ui.onFinds();
+    for (int r = 0, n = 0; v.findsFace && r < kFinds; ++r)
+        if (kFindRows[r].place == kFindRows[ui.findsPage().picked()].place) v.finds |= (uint16_t)(ui.finds().found(r) << n++);
+#endif
     v.cards = ui.project().hand;
     for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
     v.fx = ui.fxHeld();
@@ -157,6 +162,10 @@ static bool asksThrow(const LedView& v) { return v.fx; }
 static bool asksChord(const LedView& v) { return v.harmony; }
 static bool asksGrounds(const LedView& v) { return v.deck; }
 static bool asksTable(const LedView& v) { return v.tableFace; }
+#if DBOY_FINDS
+static bool asksFinds(const LedView& v) { return v.findsFace; }
+static uint16_t findKeys(const LedView& v) { return v.finds; }
+#endif
 static bool asksPick(const LedView& v) { return v.pickLane; }
 static bool asksNotes(const LedView& v) { return v.notes; }
 static bool asksListen(const LedView& v) { return v.listen; }
@@ -177,6 +186,9 @@ static const LedRow kLedRows[] = {
     {"WHICH CHORD", asksChord, chordKeys},
     {"WHICH GROUNDS", asksGrounds, groundKeys},
     {"WHICH CARDS", asksTable, handKeys},
+#if DBOY_FINDS
+    {"WHICH ARE FOUND", asksFinds, findKeys},
+#endif
     {"WHICH LANE", asksPick, laneLights},
     {"WHICH NOTE", asksNotes, noteKeys},
     {"WHICH LANES ARE SOLO", asksSolo, soloKeys},
