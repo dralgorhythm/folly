@@ -181,7 +181,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         const int side = k & 1;   // from the right, then from the left, and so on into the dark
         const int edge = side ? kMiddle - out : kMiddle + out;
         const int x = side ? edge - wide : edge, top = y - high - lift - hang, flip = side ? 0 : Canvas::kMirror;
-        if (lit > 0.2f) glow(x + wide * (side ? 3 : 2) / 5, y - high * 2 / 3 - lift, 450.0f * n + 48.0f, 105.0f * lit * (0.5f + 0.5f * loud) * (1.0f - 0.3f * n), answer);   // the fog round it takes the light
+        if (lit > 0.2f) glow(x + wide * (side ? 3 : 2) / 5, y - high * 2 / 3 - lift, 335.0f * n + 42.0f, 115.0f * lit * (0.5f + 0.5f * loud) * (1.0f - 0.3f * n), answer);   // the fog round it takes the light
         if (own > 0.02f && model <= PLATE) cv.figure(x + (side ? -1 : 1) * nearest(66.0f * own * n), top - nearest(24.0f * own * n), g.w, g.h, cast, g.x, g.y, rim, windows, flip, seen * 3 / 7, 0, 0, s);   // one more behind
         cv.figure(x, top, g.w, g.h, cast, g.x, g.y, rim, windows, flip, seen, 0, 0, s);
         if (model == CLOUD && own > 0.02f) for (int i = 0; i < 3; ++i) {   // count-ok: three stars a cloud
@@ -215,7 +215,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     // you, your lantern and your dog
     const float flare = floorf(6.0f * scenes::ringing(f.moves, 280.0f, 900.0f, 0.0f, frozen) + 0.5f) / 6.0f;
     const int bx = 408, by = 333 + nearest(2.0f * sinf(time * 0.9f) + 3.0f * turn.spring()), lx = bx + 52 * kPx, ly = by + 6 * kPx;
-    if (flare > 0.0f) glow(lx, ly, 330.0f, 150.0f * flare, mix(kLamp, acc, 120));
+    if (flare > 0.0f) glow(lx, ly, 290.0f, 150.0f * flare, mix(kLamp, acc, 120));
     // she is half asleep: by the time sounded, never by a hit, her head drifts to one shore and then the other, breathing, and now and then the tail goes over once
     const float gaze = sinf(time * 0.42f), aside = fabsf(gaze) < 0.5f ? 0.0f : (fabsf(gaze) - 0.5f) * (gaze > 0.0f ? 2.0f : -2.0f);
     const int dx = bx + 31 * kPx, dy = by + 10 * kPx, wags = sinf(time * 0.6f) > 0.8f, looks = aside > 0.25f ? 1 : aside < -0.25f ? -1 : 0;
