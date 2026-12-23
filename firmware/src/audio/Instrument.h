@@ -10,6 +10,7 @@
 #include "app/LockShelf.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
+#include "audio/AheadLoad.h"
 #include "audio/AudioRenderer.h"
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
@@ -41,6 +42,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     ~Instrument() override;   // what init allocated (the board never destroys it; the host tests make hundreds)
     // The share of the last block's budget that rendering took (0..1+); the board passes the cycle counter's reading.
     void setLoadSource(float (*fn)()) { loadFn_ = fn; }
+    // The sound is made one block ahead: the load source gives AheadLoad::block(), and `steady` AheadLoad::steady() (audio/AheadLoad.h).
+    void setAhead(float (*steady)()) { steadyFn_ = steady; onceLoad_ = kUnitLoad * AheadLoad::kOnce; }
     // The card's wavetable banks (audio/WaveBanks.h) the engine lanes read; a PRISM lane recompiles when their gen() moves (a bank landed or went).
     void setBanks(const WaveBanks* banks);
     void setClockMs(uint32_t (*fn)()) { msFn_ = fn; }
@@ -186,6 +189,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float cpuLoad() const { return governor_.smoothedLoad(); }
     int degradeLevel() const { return level_; }
     // K6 board sessions (DBOY_SEQ_CYCLES builds only): how often the governor changed level, and the blocks spent at each level
+    // A voice unit as a share of a block: the budget's plain voices take the board from idle, 3.9%, to 85% (CostTable.h)
+    static constexpr float kUnitLoad = (0.85f - 0.039f) / (float)cost::kVoiceBudget;
     static constexpr int kTraceLevels = 8;   // the ladder's rungs a trace keeps apart (the last also counts any deeper)
     struct LevelTrace { uint32_t changes = 0; int deepest = 0; uint32_t blocks[kTraceLevels] = {}; };
     const LevelTrace& levelTrace() const { return trace_; }
@@ -337,6 +342,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void chainRun();
     double sr_ = 44100.0;
     float (*loadFn_)() = nullptr;
+    float (*steadyFn_)() = nullptr;   // null: every block has only its own time
+    float onceLoad_ = kUnitLoad;      // what a voice unit in one block adds to the load
     uint32_t (*msFn_)() = nullptr;
 
     const WaveBanks* banks_ = nullptr;
