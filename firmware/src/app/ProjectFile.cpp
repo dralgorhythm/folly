@@ -8,6 +8,7 @@
 
 #include "app/CostBridge.h"
 #include "app/OldSynth.h"
+#include "app/Row.h"
 #include "app/SongMoves.h"
 #include "engines/ColourParams.h"
 #include "engines/Metal.h"
@@ -807,7 +808,8 @@ void getRow(Cur& c, Project& pj) {
 void putRowKits(Out& o, const Project& pj) {
     o.u8(cap::kRowKits);
     o.u8((int)sizeof(pj.rowKits[0]));
-    o.raw(pj.rowKits, sizeof(pj.rowKits));
+    constexpr char kFree[sizeof(pj.rowKits[0])] = {};   // (a name no slot plays on any more: a load drops it, so a save does)
+    for (int i = 0; i < cap::kRowKits; ++i) o.raw(rowKitUsed(pj, i) ? pj.rowKits[i] : kFree, sizeof(kFree));
 }
 void getRowKits(Cur& c, Project& pj) {
     const int names = c.u8(0), bytes = c.u8(0);

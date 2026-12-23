@@ -51,7 +51,8 @@ constexpr int kKnobCx[] = {130, 363, 597, 830};   // the encoders' centres on th
 constexpr int kSideW = 92, kSideH = 38, kSideY = kPillY + kPillH / 2 - kSideH / 2, kSideGap = 8;
 constexpr uint32_t kCapFill = 0x14100c, kCapEdge = 0xf2ead8, kCapInk = 0xf2ead8, kCapMute = 0xb4a994;
 constexpr int kCapAlpha = 200, kCapShadow = 70, kCapEdgeAlpha = 40, kCapLitAlpha = 46;
-const Backdrop* fxBackdrop(const Ui& ui);   // FX SLOTS on a send slot: the place under the page, or null
+const Backdrop* fxBackdrop(const Ui& ui);   // FX SLOTS: the place under the row on show, or null
+const Backdrop* byNight(const Backdrop* bd);   // ... with every colour near the dark (gfx/Screen.cpp)
 int capX(int i);   // the left edge of knob capsule i (0-3 above, 4-7 below)
 void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit = 0, int r = kCapR);   // `lit`: a colour, 0 none
 

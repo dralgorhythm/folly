@@ -118,7 +118,7 @@ inline SongStart startOf(const Project& next) {
 
 // The phrases Ground `ground` of `next` plays the moment it lands: its lanes', and those of `now` with the same number at another place (a
 // player's own are numbered from the start in every song: the old one left there would be found first). The main loop's, before it posts the
-// change. (A song that lands under a card, which can give a lane another phrase on the same line, brings all: Sequencer::songLand, Ui::songNeeds.)
+// change. (A song whose row lands a card on that line, which can give a lane another phrase there, brings all: Ui::songNeeds.)
 DBOY_COLD __attribute__((noinline)) inline SongNeed needs(const Project& now, const Project& next, int ground) {
     SongNeed need{0};
     const auto bring = [&](int at) { if (at >= 0) need.phrases |= (uint16_t)(1u << at); };

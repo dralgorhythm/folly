@@ -228,6 +228,12 @@ if(DBOY_SONG_STAGE)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SONG_STAGE=1)
 endif()
 
+# A page where Folly knocks, waits and answers what is played back (app/Knock.h).
+option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: its page is not built)" OFF)
+if(DBOY_KNOCK)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=1)
+endif()
+
 # Things a player finds by trying what the instrument can do (app/Finds.h).
 option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in CATHODE/FINDS.TXT (staged: its page and three of its four places are not built)" OFF)
 if(DBOY_FINDS)

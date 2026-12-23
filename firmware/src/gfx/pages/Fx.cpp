@@ -70,59 +70,25 @@ static void drawFxDesk(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     drawTitled(cv, ui, f, FX_PUNCH, {760, ly, 168, lh}, acc, "PUNCH");
 }
 
-// DUCK: what the source just played along the top, and under it the level of the lane on screen, pushed down by each of those hits by its own DUCK
-// and the DEPTH, and coming back at RELEASE's pace at this tempo (fx/Duck.h). A source that has not played shows its written steps.
-static void drawDuck(Canvas& cv, const Ui& ui, const UiFrameState& f, int gx, int gy, int gw, int gh) {
+// DUCK's row: which lane presses which, and how far
+static void drawDuckRow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const Project& pj = ui.project();
-    const Ground& g = ui.pattern();
-    const int src = clampi(pj.fx.comp[kFxDuckSource], 0, kLanes - 1), li = ui.sel(), len = g.lanes[src].len ? g.lanes[src].len : 1;
-    const bool self = li == src, smp = samplerOf(pj, src);
-    constexpr int kPad = 20, kHitsH = 64;
-    const int x = gx + kPad, w = gw - 2 * kPad, hy = gy + 44, ly = hy + kHitsH + 44, lh = gy + gh - 16 - ly;
-    cv.fill(gx, gy, gw, gh, kBox, 255, 6);
-    cv.stroke(gx, gy, gw, gh, 1, kLine, false, 255, 6);
+    const int src = clampi(pj.fx.comp[kFxDuckSource], 0, kLanes - 1), li = ui.sel();
+    int16_t v[] = {pj.fx.comp[kFxDuckDepth], pj.fx.comp[kFxDuckRelease], (int16_t)ui.fxLaneDuck()};
+    ui.easedFx(v, 3, FX_SENDS);   // count-ok: the three above (a view with no list in it, that no page shows)
+    const float deep = li == src || offHere(ui, OFF_DUCK) ? 0.0f : (float)v[2] * 0.001f * (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), v[0]) * 0.01f;
+    drawDuck(cv, f, deep, (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), v[1]), kPartHex[src], kPartHex[li]);
     Text t;
-    t.add("LANE ").num(src + 1).add(" HITS");
-    cv.text(F::kDisplay600_16, x, gy + 14, t.c_str(), kPartHex[src], Align::Left, kLs04);
-    LaneTrack hits = f.track[src];
-    bool any = false;
-    for (uint8_t v : hits.at) any = any || v;
-    if (!any)
-        for (int i = 0; i < len; ++i) {
-            const StepView s = stepView(g, src, i, f.tp.fill, smp);
-            if (s.on) { hits.at[i * LaneTrack::kPlaces / len] = LaneTrack::kBefore | 100; any = true; }   // count-ok: a plain hit's height
-        }
-    cv.fill(x, hy, w, kHitsH, kStepOff, 255, 3);
-    for (int k = 0; k < LaneTrack::kPlaces; ++k) {
-        const uint8_t v = hits.at[k];
-        if (!v) continue;
-        const int bar = 8 + (v & 0x7f) * (kHitsH - 16) / 127;
-        cv.fill(x + 2 + k * w / LaneTrack::kPlaces, hy + kHitsH - 4 - bar, 7, bar, v & LaneTrack::kBefore ? mix(kPartHex[src], kStepOff, 90) : kPartHex[src], 255, 2);
-    }
-    t.clear();
-    t.add("LANE ").num(li + 1).add(self ? " SETS IT OFF" : " LEVEL");
-    cv.text(F::kDisplay600_16, x, hy + kHitsH + 14, t.c_str(), kPartHex[li], Align::Left, kLs04);
-    // the level along the pass: once round to find where the end leaves it, then drawn
-    const float ms = 60000.0f / (float)(bpmOf(pj, g) * cap::kStepsPerBeat) * (float)len;   // the pass
-    const float fall = expf(-ms / (float)w / (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), pj.fx.comp[kFxDuckRelease]));
-    const float deep = self || offHere(ui, OFF_DUCK) ? 0.0f : ui.fxLaneDuck() * 0.001f * (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), pj.fx.comp[kFxDuckDepth]) * 0.01f;
-    int16_t* const ys = gColumns.a;
-    float e = 0.0f;
-    for (int pass = 0; pass < 2; ++pass)   // count-ok: settle, then draw
-        for (int i = 0, k = 0; i < w; ++i) {
-            e *= fall;
-            for (; k < LaneTrack::kPlaces && k * w / LaneTrack::kPlaces <= i; ++k) if (hits.at[k]) e = 1.0f;
-            ys[i] = (int16_t)(ly + jr((lh - 4) * deep * e));
-        }
-    cv.fill(x, ly + lh, w, 1, kLine);
-    cv.curve(x, ys, w, 4, kPartHex[li], ly + lh, kPartHex[li], 0x50);
-    if (f.tp.playing && f.tp.shownStep >= 0) cv.fill(x + f.tp.shownStep % len * w / len, ly, 2, lh, kInk, 160);
-    if (!any) cv.text(F::kMono400_16, x + w / 2, hy + 24, "nothing yet: turn SOURCE", kDim, Align::Center);
+    t.add("LANE ").num(src + 1);
+    if (li == src) t.add(" SETS IT OFF");
+    else t.add(deep > 0.0f ? " PRESSES LANE " : " LEAVES LANE ").num(li + 1).add(deep > 0.0f ? "" : " ALONE");
+    cv.text(F::kDisplay600_16, 336, 146, t.c_str(), kPartHex[src], Align::Left, kLs04);
 }
 
 const Backdrop* fxBackdrop(const Ui& ui) {
     static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
-    if (ui.mode() != Mode::Fx || ui.face() != FxMode::SLOTS || (ui.fxRow() != FxMode::ROW_SEND_A && ui.fxRow() != FxMode::ROW_SEND_B)) return nullptr;
+    if (ui.mode() != Mode::Fx || ui.face() != FxMode::SLOTS || ui.fxRow() == FxMode::ROW_SETUP) return nullptr;
+    if (ui.fxRow() != FxMode::ROW_SEND_A && ui.fxRow() != FxMode::ROW_SEND_B) return byNight(views::backdropOf(ui.project().sounds[ui.part()].engine));
     return views::backdropOf(kUnits[clampi(ui.project().fx.slots[ui.fxRow() == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1)]);
 }
 
@@ -130,7 +96,7 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const Project& pj = ui.project();
     const int row = ui.fxRow(), part = ui.part(), rh = 41, gy = 148;
     const bool scene = fxBackdrop(ui) != nullptr;   // the slot's place, edge to edge under the list
-    if (scene) drawEffect(cv, ui, f, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), {0, 0, kWidth, kHeight}, acc);
+    if (scene && (row == FxMode::ROW_SEND_A || row == FxMode::ROW_SEND_B)) drawEffect(cv, ui, f, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), {0, 0, kWidth, kHeight}, acc);
     for (int r = 0; r < FxMode::ROWS; ++r) {
         const int y = gy + r * rh;
         const bool sel = r == row;
@@ -163,10 +129,10 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B:
             if (!scene) drawEffect(cv, ui, f, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), box, acc);
             break;
-        case FxMode::ROW_INSERT: drawEffect(cv, ui, f, FX_AMP, box, acc); break;
-        case FxMode::ROW_DUCK: drawDuck(cv, ui, f, gx, gy, gw, gh); break;
-        case FxMode::ROW_MIX: drawEffect(cv, ui, f, FX_PUNCH, box, acc); break;
-        default: drawEffect(cv, ui, f, FX_COMP, box, acc); break;
+        case FxMode::ROW_INSERT: drawRow(cv, ui, f, FX_AMP, acc); break;
+        case FxMode::ROW_DUCK: drawDuckRow(cv, ui, f); break;
+        case FxMode::ROW_MIX: drawRow(cv, ui, f, FX_PUNCH, acc); break;
+        default: drawRow(cv, ui, f, FX_COMP, acc); break;
     }
     if (offHere(ui, FxMode::rowOff(pj, row))) dimmed(cv, box);
 }
