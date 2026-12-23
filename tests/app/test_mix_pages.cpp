@@ -84,11 +84,12 @@ void everyValueHasAKnob() {
         turnsEvery(MixPages::SendB, [](FxSettings& fx) { setFxModel(fx, FX_REVERB, model); }, have);
     }
     turnsEvery(MixPages::SendA, [](FxSettings& fx) { fx.slots[0] = SLOT_CHORUS; }, have);
+    turnsEvery(MixPages::Eq, [](FxSettings&) {}, have);
     turnsEvery(MixPages::Comp, [](FxSettings& fx) { fx.comp[0] = 1; }, have);
     turnsEvery(MixPages::Pump, [](FxSettings&) {}, have);
     for (const int v : {FX_DELAY, FX_REVERB, FX_CHORUS, FX_PUNCH, FX_COMP})
         for (int k = 0; k < fxValueCount(v); ++k)
-            if (v != FX_PUNCH || k < kPunchWidth || (k >= kPunchDrive && k <= kPunchRate)) ok(have.count(wordOf(v, k)), wordOf(v, k) + " has a knob");   // (WIDTH is on MIX itself; LOW, MID and HIGH wait for EQ's page; INTO REVERB is on MIX's gold layer)
+            if (v != FX_PUNCH || (k != kPunchWidth && k != kPunchInto)) ok(have.count(wordOf(v, k)), wordOf(v, k) + " has a knob");   // (WIDTH is on MIX itself, INTO REVERB on its gold layer)
 }
 
 void models() {
