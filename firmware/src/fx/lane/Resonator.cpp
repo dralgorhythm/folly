@@ -254,7 +254,7 @@ float level(const void* p, int k) { return ((const State*)p)->heard[k]; }
 
 float noteAt(const void* p) { return (float)(((const State*)p)->note + kOct) * (1.0f / (float)kNotes); }   // NOTE on its travel
 
-float cost(const int16_t*) { return 0.8f; }   // an estimate (4,365 instructions a block, and four short rings), until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.85f; }   // 0.81 to 0.90 on the emulator with its slow memory counted (tests/qemu/lane_costs.cpp), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, NOTE, CHORD, RING, TONE, WIDTH, LOW CUT

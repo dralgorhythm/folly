@@ -594,7 +594,7 @@ void laneFxMoved() {
     laneChain.move(2, 1, by);
     laneFxBlock();
 }
-// fx.lane.resonator.moved: movers on NOTE and BRIGHT, so its strings change their length and every block hands its values over
+// fx.lane.resonator.moved: movers on NOTE and TONE, so its strings change their length and every block hands its values over
 void laneNoteMoved() {
     const float by = (float)(++laneMoves % 64) * (1.0f / 64.0f) - 0.5f;   // count-ok: a saw of 64 blocks, seven notes
     laneChain.move(0, 1, by);
