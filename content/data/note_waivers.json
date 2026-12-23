@@ -1,0 +1,28 @@
+{
+  "about": "Sounds that tools/sound_notes.py would fail and that stay as they are, each with its reason.",
+  "sounds": {
+    "474": "a wine glass: it rings an octave and more over the pads, in key",
+    "704": "chimes in frost: a cloud of high grains, no one note",
+    "705": "struck notes blurred into fog: no one note",
+    "708": "a halo far above the chords, on purpose",
+    "709": "a finger on glass: high, a cloud of partials",
+    "816": "a siren folded until its overtones lead",
+    "85": "octaves stacked on the root: the C two octaves up leads, in key",
+    "ATTIC KICK/Cajon Bass.wav": "a recording: it stays as it was made, and saved songs with it. A box drum's low hit, with more wood in it than a kick",
+    "ATTIC KICK/Timpani Low Thump.wav": "a recording: it stays as it was made, and saved songs with it. A soft mallet: the skin's middle speaks",
+    "ATTIC SNARE/Cajon Edge Soft.wav": "a recording: it stays as it was made, and saved songs with it. The box answers a slap with its low thump",
+    "ATTIC SNARE/Cajon Edge.wav": "a recording: it stays as it was made, and saved songs with it. The box answers a slap with its low thump",
+    "ATTIC SNARE/Cajon Slap Soft.wav": "a recording: it stays as it was made, and saved songs with it. The box answers a slap with its low thump",
+    "ATTIC SNARE/Cajon Slap.wav": "a recording: it stays as it was made, and saved songs with it. The box answers a slap with its low thump",
+    "GRAIN FROST": "a cloud of high grains, no one note",
+    "GRAIN HAZE": "a wide cloud of grains, no one note",
+    "HAZE TONES/Volt Drone.wav": "a recording: it stays as it was made, and saved songs with it. A mains hum with no note of the key: a drone to lie under a song",
+    "LOFT TONES/Brass Punch.wav": "a recording: it stays as it was made, and saved songs with it. A brass chord whose upper notes lead",
+    "LOFT TONES/Clipped Bass.wav": "a recording: it stays as it was made, and saved songs with it. A clipped bass: its overtones are the point",
+    "LOFT TONES/Hung Gong Damped.wav": "a recording: it stays as it was made, and saved songs with it. A gong: its partials belong to no key",
+    "LOFT TONES/Hung Gong High.wav": "a recording: it stays as it was made, and saved songs with it. A gong: its partials belong to no key",
+    "LOFT TONES/Hung Gong Low.wav": "a recording: it stays as it was made, and saved songs with it. A gong: its partials belong to no key",
+    "PORCH BASS/Tenor Sax Low.wav": "a recording: it stays as it was made, and saved songs with it. A tenor's lowest notes lie an octave over a bass",
+    "SHED VOX/Slow Down.wav": "a recording: it stays as it was made, and saved songs with it. A spoken line: its pitch slides"
+  }
+}

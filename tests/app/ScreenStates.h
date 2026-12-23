@@ -555,6 +555,15 @@ inline const ScreenStateList& screenStates() {
             r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right); r.key(Key::Down);
             r.ui->turn(5, 2);
         }},
+        {"deck-row-knob", [](Rig& r) {   // a knob's recorded turn picked in it (#1436), its way over the second bar of a sheet with a mute on it
+            r.pj->grounds[1].bars = 2;
+            for (int i = 0; i < 3; ++i) app::rowSlotInsert(*r.pj, i, i % 2);
+            app::rowEventAdd(*r.pj, 1, 22, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
+            const auto turn = [&](int step, int value) { app::moveSet(r.pj->moves, app::moveOf(1, (uint32_t)step, app::SongKnob{core::unit::Colour, app::MoveKind::Colour, 1, 5}, value)); };
+            turn(18, 200); turn(24, 900); turn(28, 500);
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right); r.key(Key::Down);
+            r.ui->turn(5, 1);
+        }},
         {"deck-row-made", [](Rig& r) {   // no song yet, REC + PLAY: the slots played so far, the last one going round for the second time
             r.pj->grounds[1].bars = 2;
             r.key(Key::Glob); r.key(Key::Right); r.key(Key::Rec); r.key(Key::Play);

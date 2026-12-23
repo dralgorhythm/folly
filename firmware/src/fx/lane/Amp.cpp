@@ -194,8 +194,9 @@ void turn(void* p, float* l, float* r, int n, float wet) {
     s.now = c;
 }
 
-float cost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1)); }
-float liteCost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1), true); }
+float cab(const int16_t* v) { return v[CAB] ? 0.0f : 0.4f; }   // what it does not do with no cabinet
+float cost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1)) - cab(v); }
+float liteCost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1), true) - cab(v); }
 
 const Preset kPresets[] = {
     // WET, MODEL, DRIVE, BASS, MID, TREBLE, PRESENCE, CAB, LEVEL, GAIN

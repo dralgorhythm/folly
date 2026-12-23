@@ -9,6 +9,7 @@ say Hold {FX}, and press a lane key while you hold it. That lane goes into the e
 hold FX
 wait 0.3
 hold LANE 2
+shows LANE 2 INTO DELAY
 bars 1
 let LANE 2
 let FX
@@ -22,6 +23,7 @@ turn FILTER by -40
 bars 1
 say Bring it back to the middle, and the song is there, still in time.
 turn FILTER by 40
+knob FILTER at OFF
 let SHIFT
 bars 2
 cut

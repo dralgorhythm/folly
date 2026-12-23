@@ -57,8 +57,8 @@ def card_files():
     return [f for f in sorted(glob.glob(os.path.join(REPO, "content", "*", "*.PRS"))) if os.path.relpath(os.path.dirname(f), REPO) not in NOT_CARD]
 
 
-def measured():
-    """({preset id: [bright, length, loud]}, {(engine namespace, row): ...}, {either: dB DRIVE still moves it by}) as they sound now, each at its trim."""
+def card_sounds():
+    """Every card preset (tag: its id) and built-in row (tag: (engine namespace, row)) as phrase_level.measure takes it, at its trim, with its `name`."""
     import engine_presets as ep
     engs, colour = ep.engines()
     params = {e["id"]: len(e["params"]) for e in engs.values()}
@@ -68,7 +68,7 @@ def measured():
         c = list(p["colour"]) or [d["def"] for d in colour]
         trim = c[LEVEL] if p["mask"] & PM_LEVEL else 0
         c[LEVEL] = 0
-        s = {"tag": str(p["id"]), "unit": p["engine"], "role": p["role"], "voices": p["voices"], "trim": trim,
+        s = {"tag": str(p["id"]), "name": p["name"], "unit": p["engine"], "role": p["role"], "voices": p["voices"], "trim": trim,
              "values": (list(p["v"]) + [0] * 99)[:params[p["engine"]]], "colour": c}
         if p.get("sample"):
             s["files"] = [(p["sample"], ep.sample_path(p["sample"]))]
@@ -76,8 +76,14 @@ def measured():
     for ns, _, i, r, trim, *_ in ROW.findall(open(PARAMS).read()):
         if i.isdigit():
             e = engs[ns.upper()]
-            sounds.append({"tag": (ns, i), "unit": e["id"], "role": prs.ROLES.index(r.upper()), "voices": 3 if r in ("Chord", "Pad") else 1, "trim": int(trim),
-                           "values": e["presets"][int(i)]["v"], "colour": [d["def"] for d in colour]})   # (a row has no voices: a chord's)
+            sounds.append({"tag": (ns, i), "name": e["presets"][int(i)]["name"], "unit": e["id"], "role": prs.ROLES.index(r.upper()), "voices": 3 if r in ("Chord", "Pad") else 1,
+                           "trim": int(trim), "values": e["presets"][int(i)]["v"], "colour": [d["def"] for d in colour]})   # (a row has no voices: a chord's)
+    return sounds
+
+
+def measured():
+    """({preset id: [bright, length, loud]}, {(engine namespace, row): ...}, {either: dB DRIVE still moves it by}) as they sound now, each at its trim."""
+    sounds = card_sounds()
     at = phrase_level.places(sounds)
     loud = phrase_level.loud(sounds)
     at = {k: (*v, loud[k][0]) for k, v in at.items()}

@@ -6,6 +6,7 @@ press OK
 press HOME
 wait 0.5
 press PLAY
+shows NOTHING TO PLAY
 bars 1
 roll
 say An empty song: ten sounds, no notes. Tap {LANE 1}, the kick, and press {STEP}.
