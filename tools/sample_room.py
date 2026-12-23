@@ -19,10 +19,9 @@ PASSED = (r"^HAL_(?!GetTick$)\w+$", r"^(SystemClock_Config|PeriphCommonClock_Con
           r"^memory::mpu\w+\(", r"^board::(paintStack|session\w+|crash\w+|debugHook\w+)\(", r"^board::(Input|Leds)::init\(", r"^board::Lcd::(?!init\()",
           r"^board::Card::openBanks\(", r"^gfx::draw(Screen|Splash)\(")
 MOUNT, MOUNTED = r"^board::Card::mount\(", r"^board::Card::allocateOnce\("   # the first is answered by the second
-UNTIL = r"^board::Card::openPool\("     # main() calls it once everything else has its memory
+POOL = r"^board::Card::openPool\("      # main() calls it once everything else has its memory: the last thing taken in it is the samples'
 NEXT = r"^\(anonymous namespace\)::gNext$"   # memory/SdramHeap.cpp: the first free byte
-CARD_BANKS = 794872          # sizeof(audio::WaveBanks): taken only with the card's pack (docs/LEDGER.md, SDRAM spends)
-AUDITIONS, RESERVE = 2 * 2 * 3 * 48000, 256 << 10   # board/Card.cpp: kAuditionFrames, twice; kReserveBytes
+CARD_BANKS = 794872          # sizeof(audio::WaveBanks), taken only with the card's pack: main.cpp holds it to this
 
 
 def symbols(elf):
@@ -32,13 +31,13 @@ def symbols(elf):
 
 
 def start_up(elf):
-    """(bytes taken before the samples', bytes of the heap, [(bytes, who)], where it stopped if that was elsewhere)"""
+    """(bytes the samples got, bytes of the heap, [(bytes, who)] with them last, where it stopped if that was elsewhere)"""
     import unicorn as u
     from unicorn import arm_const as r
     syms = symbols(elf)
     first = lambda pattern: next((at for at, n in syms if re.search(pattern, n)), None) or sys.exit(f"FAIL no {pattern} in the image: renamed? tools/sample_room.py finds its way by it")
     named = lambda at: syms[max(bisect.bisect_right(syms, (at, "~")) - 1, 0)][1]
-    end, next_free, get_tick, ticks = first(UNTIL), first(NEXT), first(r"^HAL_GetTick$"), first(r"^uwTick$")
+    end, next_free, get_tick, ticks = first(POOL), first(NEXT), first(r"^HAL_GetTick$"), first(r"^uwTick$")
     mount, card_memory = first(MOUNT), first(MOUNTED)
     # an A-class core: the emulator's M7 has no double unit, and won't run code from SDRAM without its MPU
     mu = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB)
@@ -76,12 +75,15 @@ def start_up(elf):
     why = ""
     try:
         mu.emu_start(read(IMAGE + 4) | 1, end, timeout=60_000_000)
+        if mu.reg_read(r.UC_ARM_REG_PC) & ~1 == end:
+            end = mu.reg_read(r.UC_ARM_REG_LR) & ~1   # and on, to where it returns
+            mu.emu_start(mu.reg_read(r.UC_ARM_REG_PC) | 1, end, timeout=60_000_000)
     except u.UcError as e:
         why = f" ({e})"
     pc = mu.reg_read(r.UC_ARM_REG_PC) & ~1
     packed = [at for at, n in syms if n == "_siitcm"]   # the packed code's region ends the SDRAM: a power of two, and the heap stops where it starts
     heap = (packed[0] if packed and packed[0] > SDRAM else SDRAM + SDRAM_BYTES) - SDRAM
-    return free[0] - SDRAM, heap, spends, "" if pc == end else named(pc) + why
+    return spends[-1][0] if spends else 0, heap, spends, "" if pc == end else named(pc) + why
 
 
 def card():
@@ -103,19 +105,19 @@ def main(argv):
         ci = "GITHUB_ACTIONS" in os.environ
         print("FAIL unicorn is not installed" if ci else "samples' room: NOT CHECKED here, unicorn is not installed (CI's ARM job checks it)")
         return int(ci)
-    used, heap, spends, lost = start_up(args[0])
+    got, heap, spends, lost = start_up(args[0])
     if lost:
         print(f"FAIL the start-up never came to the samples' memory: it stopped in {lost}. If it waits on hardware, or needs a card, add it to PASSED in tools/sample_room.py")
         return 1
     if "--spends" in argv:
         for n, who in sorted(spends, reverse=True)[:40]:
             print(f"  {n:9d}  {who[:120]}")
-    room, least = (heap - used - card() - AUDITIONS - RESERVE) // 1024, floor(open(ROOT + "/docs/LEDGER.md").read())
+    room, least = (got - card()) // 1024, floor(open(ROOT + "/docs/LEDGER.md").read())
     if least is None:
         print("FAIL docs/LEDGER.md has no \"Samples' room, at least: N KB\" line")
         return 1
     bad = room < least
-    print(f"{'FAIL ' if bad else ''}samples' room: {room} KB of the {heap >> 10} KB of SDRAM the heap has, {least} wanted (the start-up takes {used >> 10}, a full card {card() >> 10})")
+    print(f"{'FAIL ' if bad else ''}samples' room: {room} KB of the {heap >> 10} KB of SDRAM the heap has, {least} wanted ({got >> 10} with no card, a full one takes {card() >> 10})")
     if bad:
         print("What takes it: --spends. If it is worth that much, lower the line in docs/LEDGER.md in this PR, with a manifest file, and say what the samples lose")
     return int(bad)
