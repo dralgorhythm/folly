@@ -2,6 +2,7 @@
 
 #if DBOY_FINDS
 #include "app/FxParams.h"
+#include "app/Harmony.h"
 #include "app/Transport.h"
 #include "core/Id.h"
 
@@ -9,6 +10,8 @@ namespace app {
 namespace {
 
 constexpr int kSparseHits = 4;    // hits a bar a slow part has at most
+constexpr int kBeatTaps = 4;      // steps tapped in on a lane that make a beat
+constexpr int kMischief = 90;     // of 127: MISCHIEF that is up
 constexpr int kWetSend = 24;      // of 127: a send that can be heard
 
 template <class F> LaneBits lanesWhere(F&& does) {
@@ -62,6 +65,28 @@ LaneBits together(const FindsIn& in) {   // two Worlds, each with a lane that pl
     return n > 1 ? all : 0;
 }
 LaneBits rewritten(const FindsIn& in) { return in.rewritten; }
+LaneBits otherLength(const FindsIn& in) {   // the lanes that play another length than most do (as many of two: than the longer)
+    const auto& lanes = in.pj.grounds[in.ground].lanes;
+    int most = 0, usual = 0;
+    for (const LaneHead& h : lanes) {
+        int n = 0;
+        for (const LaneHead& o : lanes) n += o.len == h.len;
+        if (n > most || (n == most && h.len > usual)) { most = n; usual = h.len; }
+    }
+    return lanesWhere([&](int l) { return lanes[l].source != SRC_WORLD && lanes[l].source != SRC_FOLLOW && lanes[l].len != usual; });
+}
+LaneBits mischievous(const FindsIn& in) {
+    return lanesWhere([&](int l) {
+        const LaneHead& h = in.pj.grounds[in.ground].lanes[l];
+        return h.source == SRC_WORLD && worldOf(in, h.world) != core::kNoUnit && in.pj.grounds[in.ground].worlds[h.world].mischief >= kMischief;
+    });
+}
+LaneBits borrowing(const FindsIn& in) {   // the lanes that go with the chord
+    return in.borrowed ? lanesWhere([&](int l) { return Harmony::followOf(in.pj.grounds[in.ground].lanes[l], in.pj.sounds[l].role) != Follow::Free; }) : 0;
+}
+LaneBits keptSound(const FindsIn& in) { return in.kept; }
+LaneBits tappedIn(const FindsIn& in) { return lanesWhere([&](int l) { return in.tapped >> l & 1 && in.pj.grounds[in.ground].lanes[l].source == SRC_STEPS; }); }
+LaneBits backAgain(const FindsIn& in) { return in.redone ? (LaneBits)~0u : 0; }
 LaneBits bent(const FindsIn& in) { return in.bent ? (LaneBits)((1u << cap::kLanes) - 1) : 0; }
 
 // What lane `lane` plays from its own steps, as one number: the steps, their locks, how many
@@ -97,6 +122,14 @@ const FindRow kFindRows[kFinds] = {
     {14, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "WASHING", "Play a lane on the STRING engine.", "SOUNDS", onEngine<core::unit::String>},
     {15, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "RUG", "Give a lane to Loom.", "WORLD", givenTo<core::unit::Loom>},
     {16, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "LUCKY DIP", "Give a lane to Tombola.", "WORLD", givenTo<core::unit::Tombola>},
+    {17, FindPlace::Woods, R::Kept, R::AsItLasts, kBar, "OWL", "Give two lanes different lengths.", "SOURCE", otherLength},
+    {18, FindPlace::Woods, R::Hand, R::AsItLasts, 0, "SWING", "Undo something, then bring it back.", nullptr, backAgain},
+    {19, FindPlace::Woods, R::Kept, R::AsItLasts, kBar, "FIREFLIES", "Give a lane to Fireflies.", "WORLD", givenTo<core::unit::Fireflies>},
+    {20, FindPlace::Woods, R::Hand, R::AsItLasts, kBar, "TENT", "Keep a sound you made.", "EXCITE", keptSound},
+    {21, FindPlace::Woods, R::Hand, R::AsItLasts, kBar, "CAMPFIRE", "Play a beat you tapped in yourself.", "STEP", tappedIn},
+    {22, FindPlace::Woods, R::Kept, R::AsItLasts, 2 * kBar, "MILO", "Turn MISCHIEF up. Leave it there.", "WORLD", mischievous},
+    {23, FindPlace::Woods, R::Kept, R::AsItLasts, kBar, "FROG", "Play a lane on the DRUM engine.", "SOUNDS", onEngine<core::unit::Drum>},
+    {24, FindPlace::Woods, R::Kept, R::AsItLasts, kBeat, "FOX", "Borrow a chord from the other scale.", "HARMONY", borrowing},
 };
 
 int Finds::at(uint8_t id) const {
@@ -122,11 +155,16 @@ void Finds::rests() {
 
 void Finds::songCame(const Project& pj, const SampleLib& lib) {
     // (a slow part under CHORUS: any part may turn slow, so what counts as given is the CHORUS)
-    FindsIn in{pj, lib, 0, (LaneBits)~0u, (LaneBits)~0u, 0, {}, false};
-    printGround_ = -1;
+    FindsIn in{pj, lib};
+    in.sparse = in.played = (LaneBits)~0u;
+    printGround_ = tapGround_ = -1;
+    saved_ = 0;
+    redone_ = false;
     rewritten_ = 0;
     for (int g = 0; g < cap::kGrounds; ++g) {
         in.ground = g;
+        borrowGiven_[g] = 0;
+        for (int s = 0; s < cap::kChordSlots; ++s) if (pj.grounds[g].prog.slots[s].flags & kSlotBorrow) borrowGiven_[g] = (uint8_t)(borrowGiven_[g] | 1u << s);
         for (int r = 0; r < kFinds; ++r) given_[g][r] = kFindRows[r].when == FindRow::Kept ? kFindRows[r].lanes(in) : 0;
     }
     rests();
@@ -139,7 +177,18 @@ void Finds::printed(const Project& pj, int ground, int lane) {
     rewritten_ = 0;
 }
 
-void Finds::undone(const Project& pj) {
+void Finds::tapped(int ground, int pos, bool on) {
+    if (ground != tapGround_) {
+        tapGround_ = (int8_t)ground;
+        for (uint64_t& t : taps_) t = 0;
+    }
+    uint64_t& t = taps_[pos / cap::kMaxSteps];
+    const uint64_t bit = (uint64_t)1 << pos % cap::kMaxSteps;
+    t = on ? t | bit : t & ~bit;
+}
+
+void Finds::undone(const Project& pj, bool again) {
+    redone_ = again;
     if (printGround_ >= 0 && (pj.grounds[printGround_].lanes[printLane_].source != SRC_STEPS || sumOf(pj.grounds[printGround_], printLane_) != printSum_)) printGround_ = -1;
 }
 
@@ -172,6 +221,10 @@ void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
         const Ground& g = in.pj.grounds[printGround_];
         rewritten_ = g.lanes[printLane_].source == SRC_STEPS && sumOf(g, printLane_) != printSum_ ? (LaneBits)(1u << printLane_) : 0;
     }
+    in.kept = saved_;
+    in.redone = redone_;
+    in.tapped = in.ground == tapGround_ ? lanesWhere([&](int l) { return __builtin_popcountll(taps_[l]) >= kBeatTaps; }) : 0;
+    in.borrowed = (tp.chordFlags & (kChordBorrow | kChordTurn)) == kChordBorrow && !(borrowGiven_[in.ground] >> tp.chordSlot & 1);
     in.rewritten = in.ground == printGround_ ? rewritten_ : 0;
     // while the song's own kit, knob moves or cards are on, what a lane does may be the song's doing
     const bool songs = tp.songKit.on || (tp.songPlaying && (tp.knobs.n || tp.cards.any()));

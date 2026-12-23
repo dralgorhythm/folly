@@ -19,7 +19,8 @@ static void ok(bool c, const std::string& m) {
 
 namespace {
 
-enum Row { LIGHTHOUSE, KITE, SAILBOAT, TURTLE, BUOY, JELLYFISH, SANDCASTLE, FERN, BELLS, BRIDGE, WINDMILL, LAST_BUS, WHEAT, WASHING, RUG, LUCKY_DIP };
+enum Row { LIGHTHOUSE, KITE, SAILBOAT, TURTLE, BUOY, JELLYFISH, SANDCASTLE, FERN, BELLS, BRIDGE, WINDMILL, LAST_BUS, WHEAT, WASHING, RUG, LUCKY_DIP,
+           OWL, SWING, FIREFLIES, TENT, CAMPFIRE, MILO, FROG, FOX };
 
 std::string toast(Rig& r) { const char* t = r.ui->toast(); return t ? t : ""; }
 void wait(Rig& r, uint32_t ms) { for (uint32_t t = 0; t < ms; t += 20) { r.sv.now += 20; r.ui->tick(); } }
@@ -44,6 +45,7 @@ std::unique_ptr<Rig> plain() {
     }
     for (int i = 0; i < 16; i += 4) r->st(0, i).flags = kStepOn;
     r->lane(0).len = 16;
+    makeSound(r->sound(1), core::unit::Prism, engines::paramsOf);   // (a lane that can go to DRUM)
     r->pj->fx.slots[0] = SLOT_DELAY;
     r->pj->fx.slots[1] = SLOT_REVERB;
     memcpy(r->pj->name, "NIGHT BUS", 10);
@@ -80,7 +82,7 @@ void printed(Rig& r) {   // a World's pass on lane 1, kept as steps
 void does(Rig& r, int row) {
     switch (row) {
         case LIGHTHOUSE:
-            r.pj->grounds[0].worlds[0].type = core::unit::Fireflies;
+            r.pj->grounds[0].worlds[0].type = core::unit::Aftershock;
             r.sound(0).listens[0] = Listen{LSRC_WORLD, 0, 0, LM_SMOOTH, 500};
             break;
         case KITE:
@@ -114,6 +116,32 @@ void does(Rig& r, int row) {
         case WASHING: makeSound(r.sound(0), core::unit::String, engines::paramsOf); break;
         case RUG: toWorld(r, 0, 0, core::unit::Loom); break;
         case LUCKY_DIP: toWorld(r, 0, 0, core::unit::Tombola); break;
+        case OWL: r.st(1, 0).flags = kStepOn; r.lane(1).len = 12; break;
+        case SWING: r.key(Key::Lane); r.ui->turn(1, 3); bars(r, 0.2); r.key(Key::SongK); bars(r, 0.2); r.shiftKey(Key::SongK); break;
+        case FIREFLIES: toWorld(r, 0, 0, core::unit::Fireflies); break;
+        case TENT:
+            shippedPresets();   // (a copy of the library, to write in)
+            r.key(Key::Grit);
+            r.shiftKey(Key::Ok);
+            r.ui->turn(1, 1);
+            r.key(Key::Ok);
+            ok(toast(r).find("SAVED") != std::string::npos, "a sound is kept: " + toast(r));
+            break;
+        case CAMPFIRE:
+            r.stepNext();
+            for (const int i : {1, 2, 3, 5}) { r.ui->layerDown(i); r.ui->layerUp(i); }
+            r.key(Key::Lane);
+            break;
+        case MILO:
+            toWorld(r, 0, 0, core::unit::Fireflies);
+            r.pj->grounds[0].worlds[0].mischief = 110;
+            break;
+        case FROG: makeSound(r.sound(1), core::unit::Drum, engines::paramsOf); r.st(1, 0).flags = kStepOn; break;
+        case FOX:
+            r.pj->scale = 1;
+            r.lane(0).pitch = (uint8_t)Follow::Chord;
+            r.pj->grounds[0].prog.slots[0].flags = kSlotBorrow;
+            break;
     }
 }
 
@@ -121,7 +149,8 @@ void eachOnce() {
     for (int row = 0; row < kFinds; ++row) {
         const std::string n = kFindRows[row].name;
         auto r = plain();
-        const std::string known = row == WINDMILL ? std::to_string(kFindRows[RUG].id) + " BEFORE\n" : "";   // (its Worlds are a find too)
+        const int with = row == WINDMILL ? RUG : row == BRIDGE || row == MILO ? FIREFLIES : -1;   // (the World it takes is a find too: found before)
+        const std::string known = with >= 0 ? std::to_string(kFindRows[with].id) + " BEFORE\n" : "";
         r->sv.finds = known;
         r->ui->readControllers();
         bars(*r, 1.5);
@@ -138,12 +167,12 @@ void eachOnce() {
         for (int i = 0; i < 100 && !said; ++i) { wait(*r, 20); said = toast(*r) == n + " FOUND"; }
         ok(said, n + " is told after STOP: " + toast(*r));
         std::set<int> got = foundIn(*r);
-        if (row == WINDMILL) got.erase(RUG);
+        got.erase(with);
         ok(got == std::set<int>{row}, n + " alone, got " + names(got));
         ok(std::string(r->ui->finds().song(row)) == "NIGHT BUS", n + " knows its song");
         ok(r->sv.finds == known + std::to_string(kFindRows[row].id) + " NIGHT BUS\n" && r->sv.findsWrites == 1, n + " is on the card, written once: " + r->sv.finds);
         bars(*r, 4);
-        ok(foundIn(*r).size() == 1 + (row == WINDMILL) && r->sv.findsWrites == 1, n + " is found once");
+        ok(foundIn(*r).size() == 1 + (with >= 0) && r->sv.findsWrites == 1, n + " is found once");
         // another song, UNDO, another start: still there
         r->ui->startedOn({(int16_t)kNoSlot, false});
         ok(r->ui->finds().found(row), n + " outlives its song");
@@ -199,7 +228,7 @@ void notForNothing() {
         bars(*r, 4);
         r->key(Key::SongK);
         bars(*r, 4);
-        ok(foundIn(*r).empty(), "a World's pass printed and not changed is not the bridge, nor is UNDO of it: " + names(foundIn(*r)));
+        ok(!foundIn(*r).count(BRIDGE), "a World's pass printed and not changed is not the bridge, nor is UNDO of it: " + names(foundIn(*r)));
     }
     {   // one World on two lanes, or a second that nothing listens to
         auto r = plain();
@@ -208,7 +237,7 @@ void notForNothing() {
         toWorld(*r, 1, 0, core::unit::Fireflies);
         r->pj->grounds[0].worlds[1].type = core::unit::Loom;
         bars(*r, 5);
-        ok(foundIn(*r).empty(), "one World is not two");
+        ok(!foundIn(*r).count(WINDMILL), "one World is not two");
     }
     {   // stopped: nothing is heard
         auto r = plain();
@@ -312,7 +341,8 @@ const gfx::BackdropShelf& withPlaces() {   // the card's pictures and FINDS' own
     loaded = true;
     const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../../content/art/";
     const std::pair<const char*, int> files[] = {{"finds_beach.nbd", core::unit::FindsBeach}, {"finds_beach_cast.nbd", core::unit::FindsBeach + gfx::kCast},
-                                                 {"finds_village.nbd", core::unit::FindsVillage}, {"finds_village_cast.nbd", core::unit::FindsVillage + gfx::kCast}};
+                                                 {"finds_village.nbd", core::unit::FindsVillage}, {"finds_village_cast.nbd", core::unit::FindsVillage + gfx::kCast},
+                                                 {"finds_woods.nbd", core::unit::FindsWoods}, {"finds_woods_cast.nbd", core::unit::FindsWoods + gfx::kCast}};
     static_assert(sizeof(files) / sizeof(files[0]) == sizeof(bytes) / sizeof(bytes[0]), "every place's two");
     for (int i = 0; i < (int)(sizeof(files) / sizeof(files[0])); ++i) {
         std::ifstream f(dir + files[i].first, std::ios::binary);

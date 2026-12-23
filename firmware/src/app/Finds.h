@@ -22,7 +22,7 @@ namespace app {
 
 struct Transport;
 
-enum class FindPlace : uint8_t { Beach, Village, Count };   // the order PLACE turns through
+enum class FindPlace : uint8_t { Beach, Village, Woods, Count };   // the order PLACE turns through
 
 using LaneBits = uint16_t;
 static_assert(cap::kLanes <= 16, "LaneBits has a bit per lane");
@@ -30,12 +30,17 @@ static_assert(cap::kLanes <= 16, "LaneBits has a bit per lane");
 struct FindsIn {   // what a rule may look at
     const Project& pj;
     const SampleLib& lib;
-    int ground;
-    LaneBits sparse;                    // lanes that played a little in the bar before, and not much
-    LaneBits played;                    // lanes that played at all in this bar or the one before
-    LaneBits rewritten;                 // the lane whose steps are a World's, printed, and have been changed since
-    uint32_t thrown[cap::kSendSlots];   // Ui::thrown
-    bool bent;                          // TEMP is held, with at least two values away from home
+    int ground = 0;
+    LaneBits sparse = 0;                // lanes that played a little in the bar before, and not much
+    LaneBits played = 0;                // lanes that played at all in this bar or the one before
+    LaneBits rewritten = 0;             // the lane whose steps are a World's, printed, and have been changed since
+    uint32_t thrown[cap::kSendSlots] = {};   // Ui::thrown
+    // What the player has done, that a song doesn't say by itself
+    LaneBits kept = 0;                  // lanes whose sound was saved as a preset since the song came in
+    LaneBits tapped = 0;                // lanes with a beat tapped in on the step keys
+    bool redone = false;                // UNDO, and back
+    bool borrowed = false;              // the chord that sounds now is borrowed, and was not when the song came in
+    bool bent = false;                  // TEMP is held, with at least two values away from home
 };
 
 struct FindRow {
@@ -67,7 +72,9 @@ class Finds {
     void songCame(const Project& pj, const SampleLib& lib);
     // PRINT has just written what a World played on lane `lane` of Ground `ground` into its steps
     void printed(const Project& pj, int ground, int lane);
-    void undone(const Project& pj);   // ... and UNDO went back: past the print, what is in the lane is no change of it
+    void undone(const Project& pj, bool again);   // UNDO, or back (`again`). Past the print, what is in the lane is no change of it
+    void soundKept(int lane) { saved_ |= (LaneBits)(1u << lane); }   // SAVE PRESET
+    void tapped(int ground, int pos, bool on);   // a step key turned the step at `pos` of the Ground's pool on or off
     // A pass of the main loop. `heard`: false while nothing the player does can be told from what plays (an export, the show)
     void tick(const FindsIn& in, const Transport& tp, bool heard);
 
@@ -101,6 +108,12 @@ class Finds {
     int8_t printGround_ = -1, printLane_ = 0;   // the last World's pass printed (none: -1), and its steps as they were then
     uint32_t printSum_ = 0;
     LaneBits rewritten_ = 0;
+    LaneBits saved_ = 0;   // (FindsIn::kept)
+    bool redone_ = false;
+    int8_t tapGround_ = -1;
+    uint64_t taps_[cap::kLanes] = {};   // the steps tapped in on that Ground: a bit each
+    uint8_t borrowGiven_[cap::kGrounds] = {};   // a bit per slot of its progression that was borrowed when the song came in
+    static_assert(cap::kChordSlots <= 8 && cap::kMaxSteps <= 64, "a bit per slot, a bit per step");
     static_assert(kFinds <= 32, "untold_ has a bit per row");
 };
 

@@ -15,7 +15,7 @@ using scenes::nearest;
 
 namespace {
 
-constexpr const FindScene* kPlaces[] = {&kFindsBeach, &kFindsVillage};   // in the order of app::FindPlace
+constexpr const FindScene* kPlaces[] = {&kFindsBeach, &kFindsVillage, &kFindsWoods};   // in the order of app::FindPlace
 static_assert(sizeof(kPlaces) / sizeof(kPlaces[0]) == (size_t)FindPlace::Count, "a scene for each place");
 
 int placeOf(const Ui& ui) { return (int)kFindRows[ui.findsPage().picked()].place; }
@@ -70,6 +70,22 @@ void stands(const Thing& a) {
     if (a.picked && a.g >= 1.0f)
         for (const int d : {-kPx, kPx}) { put(a, a.s.pose.flat, x + d, y, kFindHalo, 255, a.s.flip); put(a, a.s.pose.flat, x, y + d, kFindHalo, 255, a.s.flip); }
     ink(a, a.s.pose, a.s.off);
+}
+
+void hangs(const Thing& a, const Pose& p, float swing, float far, float curl, bool rim) {
+    constexpr int kRows = 2;
+    if (!rim && a.picked && a.g >= 1.0f) hangs(a, p, swing, far, curl, true);
+    for (int y = 0; y < p.ink.h; y += kRows) {
+        const int h = p.ink.h - y < 2 * kRows ? p.ink.h - y : kRows;   // (the last strip takes the odd row)
+        const float u = (float)(y + h) / (float)p.ink.h;
+        const int off = nearest(far * u * sinf(swing - curl * u));
+        if (!rim) ink(a, {{p.ink.x, (int16_t)(p.ink.y + y), p.ink.w, (int16_t)h}, {}, p.x, (int16_t)(p.y + y)}, {off, 0});
+        else {
+            const Figure strip{p.flat.x, (int16_t)(p.flat.y + y), p.flat.w, (int16_t)h};
+            for (const Spot d : {Spot{-kPx, 0}, {kPx, 0}, {0, kPx}}) put(a, strip, p.x * kPx + off + d.x, (p.y + y) * kPx + d.y, kFindHalo, 255);
+        }
+        if (h > kRows) break;
+    }
 }
 
 const Backdrop* findsBackdrop(const Ui& ui) { return views::backdropOf(kPlaces[placeOf(ui)]->art); }
