@@ -163,15 +163,17 @@ Result measure(const View& v) {
     r.sv.seq = &seq;   // the WORLD page draws the slots this sequencer runs
     seq.setHitRing(&r.ring);
     r.sv.ring = &r.ring;   // HOME draws what its lanes just played
+    board::Lcd lcd;
+    lcd.init();
     v.open(r);
+    const auto uncovering = [&] { app::UiFrameState f; r.ui->frame(f); return f.uncoverWay != 0; };
+    while (uncovering()) { frame(r, lcd); r.sv.now += 1000 / kFps; r.ui->tick(); }   // the page is uncovered, a sixth a picture (Ui::uncovered): exempt
     r.key(Key::Play);
     for (int& voices : r.sv.active) voices = 1;   // every lane sounds: what moves only then moves
     const int frames = (int)(kBars * 16 * 60.0 / r.pj->bpm / 4.0 * kFps);   // (a world view: the demo's tempo, read after open)
-    board::Lcd lcd;
-    lcd.init();
     Result res;
     long sum = 0;
-    frame(r, lcd);   // the first full frame, then the frame of the key presses: exempt
+    frame(r, lcd);   // the frame of the key presses: exempt
     for (int f = 0; f < frames; ++f) {
         seq.process(kRate / kFps, r.sv.now);
         r.sv.now += 1000 / kFps;

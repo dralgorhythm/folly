@@ -55,14 +55,14 @@ Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane) {
     return Heard(page + (uint32_t)lane, f.nowMs, ring ? in : nullptr, nullptr, f.tp.playing);
 }
 
-void inTheDark(Canvas& cv, const char* why) {
-    cv.fill(0, kMainTop, kWidth, kMainH, kBox, 150);
-    says(cv, why);
+void dimmed(Canvas& cv) {
+    cv.popClip();   // (a page's own clip ends above the lower knobs, its place doesn't: gfx/Screen.cpp)
+    cv.fill(0, 0, kWidth, kHeight, kBox, 150);
+    cv.pushClip(0, 0, kWidth, kMainTop + kMainH);
 }
-void offHere(Canvas& cv, const Ui& ui) {
-    Text t;
-    t.add("OFF IN G").num((int)(&ui.pattern() - ui.project().grounds) + 1);
-    inTheDark(cv, t.c_str());
+void inTheDark(Canvas& cv, const char* why) {
+    dimmed(cv);
+    says(cv, why);
 }
 
 void lanesNow(const Ui& ui, theatre::Player lanes[cap::kLanes], float db[cap::kLanes]) {
