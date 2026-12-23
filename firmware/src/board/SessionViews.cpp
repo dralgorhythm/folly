@@ -37,7 +37,7 @@ constexpr View kEngines[] = {
     {"SAMPLER SAMPLE", 7, app::Key::Flt1, 0, 0, false, 1, 50, 40},
     {"SAMPLER FILTER", 7, app::Key::Flt2, 0, 0, false, 1, 50, 40},
     {"COLOUR", 6, app::Key::Grit, 0, 0, false, 0, 50, 40},
-    {"LISTEN", 0, app::Key::Amp, 0, 0, false, 0, 50, 40},
+    {"MOD", 0, app::Key::Amp, 0, 0, false, 0, 50, 40},
     {"SEND A", 6, app::Key::ModK, 0, SlotsSendA, false, 2, 50, 40},   // (FX: `rows` is the SLOTS row)
     {"SEND B", 6, app::Key::ModK, 0, SlotsSendB, false, 1, 50, 40},
     {"CHORUS", 6, app::Key::ModK, kChorus, SlotsSendA, false, 1, 50, 40},

@@ -253,6 +253,7 @@ void Ui::gestures(UiFrameState& f) const {
 void Ui::easedColour(int16_t* v) const {
     ease_.to(v, engines::colour::kParams, 1u << 29 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [](int) { return false; });
 }
+void Ui::easedLamps(int16_t* v, int n) const { ease_.to(v, n, 5u << 29 | (uint32_t)ps.sel, clock_.nowMs(), false, [](int) { return false; }); }
 bool Ui::handOn() const { constexpr uint32_t kMs = 100; return turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kMs; }
 void Ui::heardNow(int16_t* v, int n) const {
     const Sound& so = pj_.sounds[ps.sel];
@@ -318,8 +319,8 @@ void Ui::frame(UiFrameState& f) const {
     }
     if (ps.mode == Mode::Mixer)
         for (int i = 0; i < kSounds; ++i) f.level[i] = status_.laneLevel(i);
-    if (ps.mode == Mode::Listen)
-        for (int i = 0; i < cap::kListenPoints; ++i) f.listen[i] = status_.listenOut(curSound(), i);
+    if (ps.mode == Mode::Movers)
+        for (int i = 0; i < cap::kMovers; ++i) f.mover[i] = moversMode_.shape(i);
     f.degradeLevel = degradeLevel();
     if (turnEnc_ >= 0) { f.turnMs = clock_.nowMs() - turnAt_; f.turnWay = turnWay_; }
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
@@ -731,6 +732,7 @@ int Ui::face() const {
     if (p == Place::Fx) return fxMode_.face();         // DESK, SLOTS
     if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP, FINDS
     if (p == Place::Source) return sourceMode_.face(); // SOURCE, NOTES
+    if (p == Place::Movers) return moversMode_.face(); // all four, the one turned last
     if (p == Place::Deck) return deckFace_;            // TABLE, SONG, CHANGES
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
         const UnitId e = sound().engine;
@@ -761,6 +763,7 @@ bool Ui::stepFace(int dir) {
 #endif
     }
     else if (p == Place::Source) sourceMode_.setFace(f);
+    else if (p == Place::Movers) moversMode_.setFace(f);
     else if (p == Place::Deck) setDeckFace(f);
     else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
     say(Toast::Name, faceOf(p, sound().engine, f).name);
@@ -792,6 +795,7 @@ void Ui::openPlace(const ViewRow& v) {
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
         case Place::Source: sourceMode_.setFace(SourceMode::SOURCE); setMode(Mode::Source); break;
+        case Place::Movers: moversMode_.setFace(MoversMode::ALL); setMode(Mode::Movers); break;
         case Place::Deck: setDeckFace(kDeckTable); setMode(v.mode); break;   // always TABLE: a key takes you to one known place (design 13.2)
         default: setMode(v.mode); break;
     }
@@ -1217,7 +1221,7 @@ bool Ui::biggerAction() const {
 }
 
 void Ui::okKey() {
-    const bool lanes = ps.mode == Mode::Play || ps.mode == Mode::Mixer || ps.mode == Mode::Source || ps.mode == Mode::Listen;
+    const bool lanes = ps.mode == Mode::Play || ps.mode == Mode::Mixer || ps.mode == Mode::Source || ps.mode == Mode::Movers;
     if (lanes) openPlace(viewOf(Place::Excite));   // the lane picked: its sound
     else say(Toast::NothingToPick);
 }
@@ -2749,7 +2753,7 @@ bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
-    if (m == Mode::Play || m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep))) return true;
+    if (m == Mode::Play || m == Mode::World || m == Mode::Movers || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep))) return true;
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
     if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone
@@ -2771,6 +2775,20 @@ void Ui::movesTick(uint32_t now) {
         any = any || activeVoices(l) > 0;
     }
     moves_.tick(now, kLanes + (duck ? 1 : 0), mixHitAt_, any);
+}
+
+// MOD: what its streamers, lamps and balloons remember.
+void Ui::moverTick(uint32_t now) {
+    float v[cap::kMovers];
+    uint8_t flies = 0;
+    for (int i = 0; i < cap::kMovers; ++i) {
+        v[i] = moversMode_.shape(i);
+        const Mover& m = sound().movers[i];
+        if (m.source != MSRC_OFF && m.depth && moversMode_.reaches(m.target)) flies |= (uint8_t)(1u << i);
+    }
+    const uint32_t since = now - shownAt_;
+    moverTrail_.tick(now, ps.sel, v, flies, tp_.playing ? tp_.shownStep : -1, now - tp_.hitAtMs[ps.sel] <= since);
+    if (!moverTrail_.still(flies)) dirty();
 }
 
 bool Ui::sounding() const {
@@ -2886,6 +2904,7 @@ void Ui::tick() {
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     movesTick(now);
+    if (ps.mode == Mode::Movers) moverTick(now);
     findsTick();
     knockTick(now);
     momentsTick(now);
