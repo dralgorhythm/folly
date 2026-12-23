@@ -196,7 +196,9 @@ static_assert(kSliceMaps <= 255 && kLoopFits <= 255 && kSlices <= 255, "slice an
 constexpr uint16_t kSectionVersion = 1;
 // The size of one table record as written now (a reader takes what it knows of a longer one and defaults what a shorter one lacks).
 constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSlotBytes = 2 + 2 * cap::kFxValues, kSliceBytes = 7, kChordSlotBytes = 2;
-enum LockKind : uint8_t { LK_PARAM, LK_STEP };   // append-only: a lock names a ParamId, or a step extra (LockStep)
+enum LockKind : uint8_t { LK_PARAM, LK_STEP, LK_SLOT };   // append-only: a lock names a ParamId, a step extra (LockStep), or a value of the lane's own effect (index: record * kSlotStride + value; the unit is the effect)
+constexpr int kSlotStride = 16;   // count-ok: the file's, whatever cap::kFxValues is
+static_assert(cap::kFxValues <= kSlotStride, "a value has its place in LK_SLOT's index");
 constexpr int kSkipChunk = 64;
 
 // ---- writing: every encoder writes into memory, once. A record's length is filled in when the record has been written, and the header, which has
@@ -559,6 +561,13 @@ bool nameLock(const StepLock& lk, const Project& pj, Named* out) {
         out->unit = p.unit;
         return true;
     }
+    if (lk.key >= kLockSlot && lk.key < kLockEnd) {
+        const int record = (lk.key - kLockSlot) / cap::kFxValues;
+        out->unit = pj.sounds[lane].slots.rec[record].effect;
+        out->kind = LK_SLOT;
+        out->index = record * kSlotStride + (lk.key - kLockSlot) % cap::kFxValues;
+        return out->unit != core::kNoUnit;
+    }
     const int e = lockStep(lk.key);
     if (e < 0) return false;
     out->kind = LK_STEP;
@@ -717,6 +726,10 @@ void getGround(Cur& c, Project& pj) {
         int key = -1;
         if (kind == LK_PARAM) key = lockKeyOf({unit, (uint8_t)index}, pj.sounds[lane].engine);
         else if (kind == LK_STEP && index < kLockSteps) key = lockKeyOfStep((LockStep)index);
+        else if (kind == LK_SLOT) {
+            const int record = index / kSlotStride, value = index % kSlotStride;
+            if (record < cap::kLaneFx && value < cap::kFxValues && unit != core::kNoUnit && pj.sounds[lane].slots.rec[record].effect == unit) key = slotLockKey(record, value);
+        }
         if (key >= 0) setLock(g, stepPos(lane, step), (uint8_t)key, value);   // (a full step or pool drops it)
     }
     bool ninths = false;
