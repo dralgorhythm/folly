@@ -423,6 +423,7 @@ class Sequencer {
     bool rowFill_ = false;     // FILL is down and the row holds it
     bool rowGoes_ = false;     // the song has gone and a Ground loops: what it moved goes home at the next step line
     bool movesLate_ = false;   // the row runs and its knob moves are not in yet (a song that came on the bar): entered when they are
+    bool rowRests() const { return tp_.rowNext != RowNext::None && !tp_.song.waits(); }   // the hand has called the row off (one that gives way to another song plays to its line)
     void rowTurns();           // Transport::rowNext, at a bar's end
     void rowGoTo();                              // ... and on to Transport::startAt, somewhere inside it
     void rowStart(int slot);                      // PLAY: the slot to start from (Transport::startRow), its Ground

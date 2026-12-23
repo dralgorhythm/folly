@@ -57,6 +57,12 @@ void undoAndSave() {
         wait(q, 10);
         press(q, Key::File);
         ok(q.ui->mode() == Mode::ProjectM && q.ui->slot() == 2, "with songs of your own on the card it opens on the first of them: " + std::to_string(q.ui->slot()));
+        press(q, Key::File);
+        q.ui->turn(0, 3);   // (TEMPO: work in a song that was never saved)
+        press(q, Key::File);
+        ok(q.ui->mode() == Mode::ProjectM && q.ui->slot() == kNewRow, "with a new song to save, it opens where a save takes an empty slot: " + std::to_string(q.ui->slot()));
+        q.ui->keyDown(Key::Shift); press(q, Key::Ok); q.ui->keyUp(Key::Shift);
+        ok(q.ui->slot() == 0 && !q.ui->edited(), "and one press saves it beside them: " + std::to_string(q.ui->slot()));
     }
     while (r.ui->slot() < 0) r.ui->turn(4, 1);
     press(r, Key::Ok);

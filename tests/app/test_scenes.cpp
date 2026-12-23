@@ -17,6 +17,7 @@
 namespace {
 
 namespace dr = engines::drum;
+namespace cl = engines::colour;
 constexpr int kStillPercent = 10, kFrom = 60, kTo = 440, kMostClicks = 400;   // screen rows of the scene
 
 struct Case {
@@ -51,14 +52,14 @@ void scene(Rig& r, std::vector<uint16_t>& px) {   // into the caller's pixels: a
     for (int y = kFrom; y < kTo; y += 20) cv.raster(px.data() + (size_t)(y - kFrom) * gfx::kWidth, y, 20);
 }
 
-// Turns `knob` from its low end to its high end, a click at a time. `v` is where its value lives.
+// Turns `knob` up from `lo`, where its bar is empty, to `hi`, a click at a time. `v` is where its value lives.
 int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int lo, int hi, bool list) {
     v = (int16_t)lo;
     r.sv.readsWork = false;
     std::vector<uint16_t> was, now;
     scene(r, was);
     int clicks = 0, still = 0, firstStill = 0, lastStill = 0;
-    while (v < hi && clicks < kMostClicks) {
+    while (v != hi && clicks < kMostClicks) {
         const int before = v;
         r.sv.now += 1000;   // a slow hand: one click, one step
         r.ui->turn(knob, 1);
@@ -158,12 +159,38 @@ int alive(const Case& c) {
     for (const auto& [i, v] : c.set) r.sound(3).params[i] = (int16_t)v;
     return moves(c.name, r, 3, c.engine == core::unit::Prism && c.key == Key::Flt2 ? kMostSweep : kMostJump);
 }
+const char* samplerName(int page) { return page == PG_SMP ? "SAMPLER sample" : page == PG_SFLT ? "SAMPLER filter" : page == PG_SAMP ? "SAMPLER amp" : "SAMPLER grit"; }
+constexpr int kSamplerPages[] = {PG_SMP, PG_SFLT, PG_SAMP, PG_GRIT};
+// GRIT with a little of everything, so MIX and COMPAND have something to work on
+void worn(Rig& r) { static constexpr int16_t kSome[] = {8, 40, 90, 40, 40, 40, 40, 100}; memcpy(r.page(7, lanePageIndex(PG_GRIT)), kSome, sizeof kSome); }
 int aliveSampler(int page) {
     Rig r;
     r.ui->layerDown(7); r.ui->layerUp(7);
     r.soundPage(page);
     r.sv.now += 1500;
-    return moves(page == PG_SMP ? "SAMPLER sample" : "SAMPLER filter", r, 7, page == PG_SMP ? kMostSweep : kMostJump);
+    if (page == PG_GRIT) worn(r);
+    return moves(samplerName(page), r, 7, page == PG_SFLT ? kMostJump : kMostSweep);
+}
+// COLOUR, which is every lane's: its two pages, with everything on them up, and with FILTER open
+void colourUp(Rig& r, bool open) {
+    r.engine(core::unit::Fm, Key::Grit, 0);
+    int16_t* c = r.sound(3).colour;
+    if (!open) c[cl::FILTER] = -400;
+    c[cl::RESO] = 300; c[cl::ENV] = 400; c[cl::ENV_DECAY] = 400; c[cl::DRIVE] = 300; c[cl::DELAY] = 500; c[cl::REVERB] = 500; c[cl::DRIFT] = 300; c[cl::DUCK] = 500;
+    r.pj->fx.comp[kFxDuckSource] = 0;
+}
+int aliveColour(bool open) {
+    Rig r;
+    colourUp(r, open);
+    return moves(open ? "COLOUR, FILTER open" : "COLOUR", r, 3, kMostSweep, [&](int i) { if (i % 15 == 0) r.tp.hitAtMs[0] = r.sv.now; });
+}
+int walkColour(bool deep, int knob) {
+    const uint8_t p = (deep ? cl::kDeepPage : cl::kPage).knob[knob];
+    if (p == engines::kNoParam || p == cl::ENV_DECAY) return 0;   // (ENV DECAY is a pace: seen in time)
+    Rig r;
+    colourUp(r, p == cl::RESO || p == cl::ENV);   // these two show what waits, too
+    if (deep) r.key(Key::Right);
+    return climb(r, deep ? "COLOUR+" : "COLOUR", cl::kParamDefs[p].name, knob, r.sound(3).colour[p], cl::kParamDefs[p].lo, cl::kParamDefs[p].hi, false);
 }
 int aliveEffect(int effect, int model) {
     constexpr const char* kNames[] = {"DELAY", "REVERB", "CHORUS"};
@@ -272,7 +299,7 @@ int walk(const Case& c, int knob) {
     return climb(r, c.name, defs[p].name, knob, s.params[p], defs[p].lo, defs[p].hi, defs[p].show == core::Display::Sample);
 }
 
-// The sampler's two, whose pages are app/Params.h's
+// The sampler's four, whose pages are app/Params.h's
 int walkSampler(int page, int knob) {
     const ParamDef& d = pageDef(page).p[knob];
     if (page == PG_SFLT && knob > 5) return 0;   // no knob there
@@ -280,9 +307,11 @@ int walkSampler(int page, int knob) {
     r.ui->layerDown(7); r.ui->layerUp(7);
     r.soundPage(page);
     r.sv.now += 1500;
+    if (page == PG_GRIT) worn(r);
     if (page == PG_SFLT) r.page(7, lanePageIndex(PG_SFLT))[1] = 70;   // CUTOFF where ENV AMT can throw it up
-    return climb(r, page == PG_SMP ? "SAMPLER sample" : "SAMPLER filter", d.name, knob, r.page(7, lanePageIndex(page))[knob], d.min,
-                 d.unit == Unit::Sample ? r.ui->samples().count - 1 : d.max, d.unit == Unit::Sample);   // SAMPLE stays in its folder
+    const bool down = d.unit == Unit::Bits || d.unit == Unit::Rate;   // up is grittier: fewer bits, a lower rate
+    return climb(r, samplerName(page), d.name, knob, r.page(7, lanePageIndex(page))[knob], down ? d.max : d.min,
+                 down ? d.min : d.unit == Unit::Sample ? r.ui->samples().count - 1 : d.max, d.unit == Unit::Sample || d.list);   // SAMPLE stays in its folder
 }
 
 // ---- the pages behind the first: low, a third of the way and high in a knob's travel are three different pictures (two, for a knob of two values).
@@ -357,15 +386,18 @@ int main() {
     for (const Page& p : kBehind)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
     for (const Case& c : kCases) fails += alive(c);
+    for (const bool open : {false, true}) fails += aliveColour(open);
     for (const Mover& m : kMovers) fails += moved(m);
     fails += movedSampler();
-    for (const int page : {(int)PG_SMP, (int)PG_SFLT}) fails += aliveSampler(page);
+    for (const int page : kSamplerPages) fails += aliveSampler(page);
     for (int m = 0; m < fx::kDelayModelCount; ++m) fails += aliveEffect(0, m);
     for (int m = 0; m < fx::kReverbModelCount; ++m) fails += aliveEffect(1, m);
     fails += aliveEffect(2, 0);
     for (const Case& c : kCases)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walk(c, k);
-    for (const int page : {(int)PG_SMP, (int)PG_SFLT})
+    for (const bool deep : {false, true})
+        for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkColour(deep, k);
+    for (const int page : kSamplerPages)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSampler(page, k);
     printf(fails ? "scenes: %d knob(s) the picture doesn't show\n" : "scenes: every knob shows\n", fails);
     return fails ? 1 : 0;

@@ -13,6 +13,9 @@
 #include "app/Model.h"
 #include "app/Row.h"
 #include "app/Kit.h"
+#include "app/KitSwap.h"
+#include "app/Deck.h"
+#include "app/Performers.h"
 #include "app/Starters.h"
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
@@ -387,6 +390,60 @@ static void testSamplesLate() {
     }
 }
 
+// Chosen in the last slot of the song that plays (two times a Ground of two bars, 64 steps): it lands where that song ends, whenever in the slot it was
+// chosen; chosen again it comes on the bar line. Before the last slot it is the bar line, as ever.
+static void testLastSlot() {
+    const auto rig = [](Rig& r, bool loop) {
+        r.pj->row[0].times = 2;
+        rowSlotInsert(*r.pj, 1, 2);
+        r.pj->row[1].times = 2;
+        r.pj->rowLoop = loop;
+        r.tp.songPlaying = 1;
+        r.play(1);
+    };
+    for (const bool loop : {false, true})
+        for (const int at : {66, 81, 97, 111, 113, 126}) {   // count-ok: the slot is steps 64 to 127
+            Rig r;
+            rig(r, loop);
+            r.to(at);
+            ok(r.tp.playRow == 1, "(the last slot plays)");
+            r.load(3);
+            ok(has(r.toast(), at < 111 ? "NEW ONE AT SONG END" : "NEW ONE AT BAR"), "chosen at step " + std::to_string(at) + " it says when it comes: " + r.toast());
+            r.to(150);
+            ok(r.all(0, 128, kOld) && r.all(128, 150, kNew) && r.isNew() && r.tp.playing && r.tp.songPlaying, "chosen at step " + std::to_string(at) + " it follows the song's end, every step");
+        }
+    {
+        Rig r;
+        rig(r, false);
+        r.to(70); r.load(3); r.to(74); r.load(3);
+        ok(has(r.toast(), "NEW ONE AT BAR"), "chosen again it says it comes on the bar: " + r.toast());
+        r.to(100);
+        ok(r.all(64, 80, kOld) && r.all(80, 100, kNew) && r.isNew(), "and does");
+    }
+    {
+        Rig r;
+        rig(r, false);
+        r.to(40); r.load(3);
+        ok(has(r.toast(), "NEW ONE AT BAR"), "before the last slot it is the bar line: " + r.toast());
+        r.to(60);
+        ok(r.all(0, 48, kOld) && r.all(48, 60, kNew), "as ever");
+    }
+    {
+        Rig r;
+        rig(r, false);
+        r.sv.songSamplesIn = false;
+        r.to(120); r.load(3); r.to(140);
+        ok(r.tp.playing && r.all(0, 128, kOld) && r.all(128, 140, kNew), "chosen in the last bar with its samples not in, it comes all the same: the music does not stop");
+    }
+    {   // the old song's own changes go on to its last step
+        Rig r;
+        rig(r, false);
+        ok(rowEventAdd(*r.pj, 1, 60, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 0, kOld, 1}), "(it mutes its lane four steps before its end)");
+        r.to(70); r.load(3); r.to(140);
+        ok(r.all(64, 124, kOld) && !(r.sink.lanes[125] & 3u) && r.all(128, 140, kNew), "a change in the old song's last bar still lands");
+    }
+}
+
 static void testReadFails() {
     Rig r;
     r.sv.readFails = true;
@@ -476,10 +533,10 @@ static void testSecondThoughts() {
         third(r);
         r.play(); r.to(5); r.load(4); r.to(20);
         r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
-        r.to(24); r.load(3); r.to(40);
+        r.to(24); r.load(3); r.to(52);   // (the third song is one slot of 32 steps, from step 16: its end is step 48)
         ok(r.isNew() && r.tp.playing, "a song chosen while UNDO waits for the bar comes instead of it");
         r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
-        r.to(60);
+        r.to(70);
         ok(!strcmp(r.pj->name, "THIRD ONE"), "and UNDO then goes back to the one that played: " + r.toast());
     }
     for (int at = 0; at < 1200; at += 7) {   // whichever block around the bar line it is chosen in
@@ -497,6 +554,66 @@ static void testSecondThoughts() {
         for (int g = 0; g < end; ++g) any = any && (r.sink.lanes[(size_t)g] & 3u);
         if (!any) { ok(false, "chosen " + std::to_string(at) + " blocks after step 14: a step went silent"); break; }
     }
+}
+
+// The old song plays on a kit of its row's, with a card on the table that adds to a sound: the load is one gesture all the same. UNDO has the
+// player's own sounds again, with what the card adds to them, and REDO the new song without it. Stopped, and playing (`stop`).
+static void testOnKit(bool stop) {
+    Rig r;
+    static Kit home, staged;
+    static Project was, now;
+    r.tp.songKit.home = &home;
+    r.tp.kit.staged = &staged;
+    r.pj->row[0].kit = 2;
+    r.pj->row[0].ground = 0;
+    r.ui->undoing().start();
+    const auto song = [&](Project& o) { copyClean(*r.pj, r.tp, r.sv, o); };
+    const auto tap = [&](bool again) {
+        if (again) r.ui->keyDown(Key::Shift);
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        if (again) r.ui->keyUp(Key::Shift);
+        const int bar = (r.tp.gstep / 16 + 1) * 16;
+        if (r.tp.playing) { r.to(bar); r.block(); r.block(); }
+    };
+    r.tp.startRow = 0; r.tp.songPlaying = 1;
+    songKitStage(*r.pj, r.tp, 0);
+    r.play(); r.to(3);
+    ok(r.tp.songKit.on == 2, "(the row's kit plays)");
+    r.tp.landings.push(core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, cardId("D07")});
+    r.to(20);
+    ok(r.tp.cards.any(), "(a card is on the table)");
+    song(was);
+    r.load(3);
+    r.to(32); r.block(); r.block();
+    ok(!strcmp(r.pj->name, "NEW ONE") && !r.tp.songKit.on, "the new song came");
+    song(now);
+    if (stop) { r.ui->keyDown(Key::Stop); r.ui->keyUp(Key::Stop); for (int b = 0; b < 8; ++b) r.block(); }
+    const std::string how = stop ? ", stopped" : ", playing";
+    static Project back;
+    for (int round = 0; round < 2; ++round) {   // count-ok: and once more
+        tap(false);
+        song(back);
+        ok(!strcmp(back.name, "OLD ONE") && !memcmp((const void*)back.sounds, (const void*)was.sounds, sizeof was.sounds) && !memcmp((const void*)&back.fx, (const void*)&was.fx, sizeof was.fx) && back.kit == was.kit,
+           "UNDO of a load that came over the song's kit has the player's own sounds" + how);
+        tap(true);
+        song(back);
+        ok(!strcmp(back.name, "NEW ONE") && !memcmp((const void*)back.sounds, (const void*)now.sounds, sizeof now.sounds) && !memcmp((const void*)&back.fx, (const void*)&now.fx, sizeof now.fx) && back.kit == now.kit,
+           "and REDO the new song's" + how);
+    }
+}
+
+// A mute that lands on the very line the song leaves on is in no gesture of its own: UNDO on the bar has the song as its last gesture left it, and
+// REDO is still there.
+static void testSameLine() {
+    Rig r;
+    r.play(); r.to(5);
+    r.tp.landings.push(core::Landing{core::LandKind::MuteFlip, core::LandGrid::Bar, 7, 0, 0});
+    r.load(3);
+    r.to(20);
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.other->sounds[7].mute, "(the mute landed on the song that left)");
+    r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+    r.to(40);
+    ok(!strcmp(r.pj->name, "OLD ONE") && !r.pj->sounds[7].mute && r.ui->undoing().redos() == 1, "a mute on the line of the change goes with it, and REDO is kept: " + std::to_string(r.ui->undoing().redos()));
 }
 
 // The firmware's own songs, chosen on PROJECTS stopped and playing: the same song, on the card's kit where a Starter names one.
@@ -544,6 +661,9 @@ static void testFirmwareRows() {
 int main() {
     testSecondThoughts();
     testFirmwareRows();
+    testOnKit(true);
+    testOnKit(false);
+    testSameLine();
     testNoRow();
     testMoves();
     testAlone();
@@ -554,6 +674,7 @@ int main() {
     testLoudness();
     testClockStays();
     testSamplesLate();
+    testLastSlot();
     testReadFails();
     testPulled();
     testStopMeanwhile();
