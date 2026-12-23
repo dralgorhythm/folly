@@ -17,6 +17,7 @@
 #include "PresetHost.h"
 #include "HostServices.h"
 #include "ToRow.h"
+#include "app/LaneNotes.h"
 #include "app/Starters.h"
 #include "app/CostBridge.h"
 #include "engines/Points.h"
@@ -6781,6 +6782,30 @@ static void testTrackerPopover() {
                             ++tried;
                         }
         ok(tried == 3 * kChordCount * 4 * 2 * 4, "every chord, inversion, voicing and scale was tried: " + std::to_string(tried));
+        // a lane that follows the key or the chords: as it plays in the first chord
+        for (Follow f : {Follow::Key, Follow::Chord})
+            for (int scale : {1, 2})
+                for (int chord = 0; chord < kChordCount; ++chord)
+                    for (int note : {0, 4, -3}) {
+                        Rig r;
+                        emptied(r);
+                        r.pj->key = 9; r.pj->scale = (uint8_t)scale;
+                        partEd(*r.pj, 0).voices = 5;
+                        Ground& g = r.pj->grounds[0];
+                        g.prog.slots[0] = {5, 0};
+                        g.prog.stack = (uint8_t)(chord % kStacks);
+                        g.prog.spread = (uint8_t)(chord % 3);
+                        g.lanes[0].pitch = (uint8_t)f; g.lanes[0].base = 2;
+                        auto st = r.lane(0).st[0];
+                        st.ov = 1; st.chord = (uint8_t)chord; st.inv = (uint8_t)(chord % 4); st.note = (int8_t)note; st.strum = 0;
+                        int shown[kMaxChordNotes];
+                        const int n = drawnNotes(*r.pj, g, 0, note, chord, chord % 4, 0, shown);
+                        r.tp.playing = 1;
+                        r.run(10);
+                        bool same = (int)r.rec.ons.size() == n;
+                        for (int i = 0; same && i < n; ++i) same = r.rec.ons[(size_t)i].pitch == shown[i];
+                        ok(same, std::string(f == Follow::Key ? "KEY" : "CHORD") + ": what is drawn is what plays: scale " + std::to_string(scale) + " chord " + std::to_string(chord) + " note " + std::to_string(note));
+                    }
         // a sampler lane: pitch offsets, no scale, and a root that means nothing
         Rig r;
         emptied(r);
