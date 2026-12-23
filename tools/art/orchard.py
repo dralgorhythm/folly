@@ -60,7 +60,7 @@ def paint():
 def lantern(p, x, y): return (((p.xx - x) / 5.7) ** 2 + ((p.yy - y) / 6.3) ** 2 <= 1) & (abs(p.xx - x) <= 5)
 
 H0, H1, H2, H3, H4, FUR, FURL, RUST, CREAM, PAD, STEEL, STEELL = range(4, 16)
-CAST = [0x4a281e, 0x84522c, 0xc48238, 0xf0c46e, 0xffecb4, 0xe0a868, 0xf2cb94, 0xa86c38, 0xfaf0de, 0x986858, 0x8c8490, 0xf0ecdc]
+CAST = [0x4a281e, 0x84522c, 0xc48238, 0xf0c46e, 0xffecb4, 0xc08a58, 0xdcae7c, 0x8a5632, 0xe8dcc8, 0x7c5850, 0x8c8490, 0xf0ecdc]
 FIG = {}
 def horn(p, cx, cy):   # its mouth looks at us; ten petals of brass, lit from the upper left; the neck goes down to the arm's foot
     q = np.linspace(0, 1, 90); foot = (cx - 24, cy + 46)
@@ -93,7 +93,7 @@ def cast():
         x = 110 + k * 46; p.m(p.ell(x, 26, r, r * .95), LANE); FIG['light%d' % k] = (x - r, int(26 - r * .95), 2 * r + 1, 2 * int(r * .95) + 1)
     # a lantern alight: paper, a rib every fourth row, the flame behind it; and its light on the air
     x, y = 250, 20; m = lantern(p, x, y); p.m(m, LANE); p.m(m & ((p.yy - y + 7) % 4 == 1), SHADE); p.m(p.ell(x, y + 1, 2.6, 3.4), LIT); FIG['lamp'] = (x - 5, y - 6, 11, 13)
-    x = 285; p.m(p.ell(x, 20, 13, 13), LANE); FIG['halo'] = (x - 13, 7, 27, 27)
+    x = 285; r = np.hypot(p.xx - x, p.yy - 20); p.m((r < 10) | (r < 13.2) & ((p.xx + p.yy) % 2 == 0), LANE); FIG['halo'] = (x - 13, 7, 27, 27)
     # the arm: from its foot at the back over to the needle
     x, y = 4, 84; foot, pts = (x + 38, y + 14), [(x + 38, y + 13), (x + 32, y + 3), (x + 17, y + 3), (x + 6, y + 12)]
     p.m(p.ell(foot[0], foot[1] + 2, 6, 4), H0); p.m(p.ell(foot[0], foot[1], 5, 4), STEEL); p.m(p.ell(foot[0] - 1, foot[1] - 1, 3, 2), STEELL)
@@ -104,6 +104,8 @@ def cast():
     a = p.a[80:110, :52]; ys, xs = np.nonzero(a); FIG['arm'] = (int(xs.min()), int(ys.min()) + 80, int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1))
     for k in range(2):
         s = pets.Pose(96, 44); paw(s, k == 1); light, pets.LIGHT = pets.LIGHT, {}; FIG['paw%d' % k] = tuple(int(v) for v in pets.stamp(p, s, 60 + 100 * k, 90, C)); pets.LIGHT = light
+    s = pets.Pose(96, 44); s.limb([(117, 40, 17), (73, 28, 14.5), (35, 17, 11), (14, 13, 11)], 'k'); light, pets.LIGHT = pets.LIGHT, {}      # the shade under it
+    FIG['shade'] = tuple(int(v) for v in pets.stamp(p, s, 60, 136, dict(k=LANE))); pets.LIGHT = light
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4)); c = cast(); c.save(sys.argv[2]); [print(n, *v) for n, v in FIG.items()]
