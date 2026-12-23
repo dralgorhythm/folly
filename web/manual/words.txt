@@ -34,7 +34,7 @@ CHANNEL: Which of the world's voices this lane listens to.
 LANE: The lane to follow.
 KIND: Which kind of phrase to look through.
 PHRASE: The phrase. It lands on the bar; with KNOBS held, at the next step.
-RATE: The phrase at NORMAL, HALF or DOUBLE speed.
+RATE: The lane's steps, or its phrase, at NORMAL, HALF or DOUBLE speed.
 FILL: What the lane does while FILL is held: OFF, hits harder (ACCENT), rolls into the bar (ROLL), or BOTH.
 LEAN: How far the whole lane plays early or late, up to half a step each way. The steps keep their own NUDGE.
 LILT: Which of a lane's hits are lifted and how far: every third step to the right, the beats to the left, off in the middle.

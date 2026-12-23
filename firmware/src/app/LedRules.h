@@ -72,6 +72,7 @@ struct LedView {
     bool fill = false;                       // FILL held (a Euclid lane shows its doubled hits)
     // the clock bar
     int shownStep = -1;                      // the step sounding now, from the Ground's start (Transport::shownStep), -1: stopped
+    int laneStep = -1;                       // the selected lane's own step sounding now (stepSounding), -1: stopped
     uint8_t energy = 1;                      // the Energy level playing (EnergyLevel)
     uint8_t fillHold = 0;                    // FILL's key as the sequencer has it (FillHold)
     bool rec = false;                        // REC on: held or latched

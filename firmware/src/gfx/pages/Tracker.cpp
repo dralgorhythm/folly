@@ -130,7 +130,7 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     }
     // the bar's beats, and the playhead: a row on the page, the only thing that moves while it plays
     for (int r = 0; r < shown; r += 4) cv.fill(0, kTrackY + r * kTrackRowH, kWidth, kTrackRowH, kStepB4);
-    if (ph >= r0 && ph < r0 + kTrackerRows) cv.fill(0, kTrackY + (ph - r0) * kTrackRowH, kWidth, kTrackRowH, 0x3a3129);
+    if (ph >= r0 && ph < r0 + kTrackerRows) cv.fill(0, kTrackY + (ph - r0) * kTrackRowH, kWidth, kTrackRowH, kRowNow);
     for (int r = 0; r < shown; ++r) {
         const int row = r0 + r;
         const int y = kTrackY + r * kTrackRowH;
@@ -142,6 +142,10 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             if (!ln.len) continue;
             const int i = row % ln.len, x = kTrackX + li * kTrackColW;
             const bool rep = row >= ln.len, smp = samplerOf(pj, li);
+            if (ownRate(ln) != PR_NORMAL && ph >= 0) {   // at a RATE of its own: the playhead's light is where this lane is, not on the row the others play
+                const bool here = i == (int)stepSounding(tp, ln);
+                if (here != (row == ph)) cv.fill(x, y, kTrackColW, kTrackRowH, here ? kRowNow : r % 4 == 0 ? kStepB4 : kScreenBg);
+            }
             const StepView st = stepView(pat, li, i, tp.fill, smp);
             const bool on = st.on;
             const int a = rep ? kOpacityOff : !ui.laneHeard(li) ? kOpacity60 : 255;

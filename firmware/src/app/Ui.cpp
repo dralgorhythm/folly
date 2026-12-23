@@ -304,6 +304,8 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.playRow = d ? (uint8_t)(d->n - 1) : tp_.playRow;
     f.tp.repLeft = d ? 1 : tp_.repLeft;
     f.tp.shownStep = tp_.shownStep;
+    f.tp.shownPass = tp_.shownPass;
+    f.tp.groundSteps = (uint16_t)(pj_.grounds[tp_.pat].bars * cap::kStepsPerBar);
     f.tp.gstep = tp_.gstep;
     if (tp_.playing && f.tp.bpm) {
         const uint32_t stepMs = 60000u / f.tp.bpm / cap::kStepsPerBeat, gone = clock_.nowMs() - shownAt_;

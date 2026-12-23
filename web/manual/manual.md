@@ -214,6 +214,8 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 ### The whole lane, early or late
 {{knob:SOURCE/LEAN}} pulls the whole lane early or late, whatever plays it, up to half a step each way. A snare a little late drags; a hat a little early pushes. The picture shows the hits standing off their lines, and the steps keep their own {{knob:STEP/NUDGE}}.
 
+{{knob:SOURCE/RATE}} plays the steps you wrote at another speed while everything else goes on. `HALF` stretches them over two rounds of the Ground: put the kick and the snare there and the beat drops to half time. `DOUBLE` plays them twice in one round, which suits hats. The steps stay as you wrote them, so turning back to `NORMAL` has the lane as it was, and {{key:HOME}} marks the lane `/2` or `x2` until then. The Starter FLASH FLOOD does both, in the Grounds after its first.
+
 {{knob:SOURCE/LILT}} gives a lane a shape without touching a step. To the right it lifts every third step and lowers the rest, so the stress moves across the bar and comes round every three bars. To the left it lifts the beats. The further you turn, the bigger the difference, and in the middle it is off. The lifted hits stand taller on every page.
 
 ### The notes behind it

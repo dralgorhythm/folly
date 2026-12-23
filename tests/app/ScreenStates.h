@@ -283,6 +283,14 @@ inline void setupSlice(Rig& r) {
 }
 
 using ScreenSetup = std::function<void(Rig&)>;
+inline void twoRates(Rig& r) {
+    makeDemo(*r.pj);
+    r.pj->grounds[r.tp.pat].bars = 1;
+    for (int li = 0; li < 3; ++li) { r.lane(li).source = SRC_STEPS; r.lane(li).len = 16; }   // count-ok: one of each rate
+    setStepRate(r.lane(0), PR_HALF);
+    setStepRate(r.lane(1), PR_DOUBLE);
+    r.play(24 * 125 + 60);
+}
 using ScreenStateList = std::vector<std::pair<std::string, ScreenSetup>>;
 
 // the states of the mockup reference shots, then the ones the golden gate adds (every mode and sub-view)
@@ -801,6 +809,11 @@ inline const ScreenStateList& screenStates() {
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
         {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); r.lane(0).source = SRC_PHRASE; r.key(Key::Osc2); }},
         {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
+        // RATE on a lane's own steps (#1486), in the second bar of a one-bar Ground: the ring's light at step 12 with the bar half done, and on HOME and the
+        // tracker each lane's where that lane is: 1 at half time, 2 at double, 3 as written
+        {"source_half", [](Rig& r) { twoRates(r); r.key(Key::Osc2); }},
+        {"home_rates", [](Rig& r) { twoRates(r); }},
+        {"tracker_rates", [](Rig& r) { twoRates(r); r.stepNext(); r.key(Key::Right); }},
         // LEAN: a lane's hits off their lines, on SOURCE's pictures, HOME's rows and STEP's field (over a step's own NUDGE)
         {"lean_ring", [](Rig& r) { r.lane(0).euK = 5; r.lane(0).lean = 9; r.play(20 * 8); r.key(Key::Osc2); }},
         {"lean_phrase", [](Rig& r) { phraseLane(r, 18); r.lane(0).lean = -7; r.play(20 * 8); r.key(Key::Osc2); }},
