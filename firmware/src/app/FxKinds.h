@@ -17,12 +17,12 @@ int fxKindNow(const FxSettings& fx, int slot);
 const char* fxKindName(FxKind k);
 void setFxKind(FxSettings& fx, int slot, FxKind k);   // the caller holds the audio: two values change together
 
-// TIME: the note lengths, short to long, then free time, short to long.
-constexpr int kDelayNotes = kDelayModes - 1, kDelayTimes = kDelayNotes + 128;   // count-ok: free time is a stored 0..127
+// TIME only ever gets longer: free time up to the shortest length at this tempo, the lengths, then free time from the longest on. A free time a song holds
+// between two lengths stays until it is turned, and goes to the next one.
+constexpr int kDelayNotes = kDelayModes - 1;   // count-ok: every MODE but FREE
 struct DelayTime { int16_t mode, time; };   // DELAY's values 0 and 1
-int delayTimeAt(DelayTime t);                          // its place on the knob, 0..kDelayTimes - 1
-DelayTime delayTimeTurned(DelayTime t, int detents);   // a length a turn, never past the last one at once; then as any time travels
-float delayTimeBar(DelayTime t);                       // 0..1: the lengths take the first half
+DelayTime delayTimeTurned(DelayTime t, int detents, int bpm);   // a length a turn, never past the first one at once; free time as any time travels
+float delayTimeBar(DelayTime t, int bpm);                       // 0..1: how long it is, each doubling as far as the last
 
 }  // namespace app
 

@@ -36,12 +36,12 @@ constexpr Figure kBalloon[] = {{178, 4, 7, 10}, {164, 4, 11, 15}, {146, 4, 15, 2
 constexpr Figure kEchoes[] = {kPoplar, kFir, kPole, kTower, kSail};
 // TIME as the lake shows it: another MODE's, a click away, slides there in six pictures. (At either end of the list a turn may have changed
 // nothing, so there it is just where it is.)
-// `one`: a page where one knob goes through the lengths and then the free time.
+// `one`: a page where one knob goes through the lengths and the free time.
 float apartMs(const UiFrameState& f, const int16_t* v, int bpm, bool one) {
     constexpr float kSlideMs = 200.0f;
     const float to = (float)delayMs(v[0], v[1], bpm), left = 1.0f - ((float)f.turnMs + 16.0f) / kSlideMs;
     if (one) {
-        const DelayTime was = delayTimeTurned({v[0], v[1]}, -f.turnWay);
+        const DelayTime was = delayTimeTurned({v[0], v[1]}, -f.turnWay, bpm);
         if (f.active != 0 || left <= 0.0f || (!was.mode && !v[0])) return to;
         return to + ((float)delayMs(was.mode, was.time, bpm) - to) * left * left * (3.0f - 2.0f * left);
     }
