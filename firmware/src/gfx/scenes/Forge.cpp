@@ -71,7 +71,7 @@ void room(Canvas& cv, float cab) {
     sheet(cv, 0, kAcross, 0x241826, kGap, [&](int x, float& lo, float& hi) {
         const float out = fmaxf(in - (float)x, (float)(x - kAcross + 1) + in);
         lo = 0.0f;
-        hi = fmaxf(roof - (out > 0.0f ? 0.55f * out : 0.0f), 0.0f);
+        hi = fmaxf(roof - (out > 0.0f ? 0.55f * out - 1.0f : 0.0f), 0.0f);   // (a row over the walls' upper edge, or the wall behind shows through)
         return (uint8_t)0;
     });
     for (int k = 0; k < 5; ++k) {   // count-ok: beams
