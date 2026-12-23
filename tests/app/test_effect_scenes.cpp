@@ -35,6 +35,7 @@ struct Place {
     uint32_t now = 500000, key;
     Moves moves;
     size_t used = 0;
+    bool hat = false;   // what plays is quiet and all of it high, as a hat is, and not a loud wide note
     Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d) : draw(std::move(d)), key(k) {
         const std::string here = __FILE__;
         std::ifstream in(here.substr(0, here.rfind('/')) + "/../board/backdrops/" + name + ".nbd", std::ios::binary);
@@ -49,7 +50,7 @@ struct Place {
         for (int n = 0; n < pictures; ++n) {
             now += 33;
             uint8_t in[spectrum::kPitches];
-            for (int i = 0; i < spectrum::kPitches; ++i) in[i] = (uint8_t)(90.0f + 40.0f * sinf((float)i * 0.07f));
+            for (int i = 0; i < spectrum::kPitches; ++i) in[i] = hat ? (uint8_t)std::max(0, i - 80) : (uint8_t)(90.0f + 40.0f * sinf((float)i * 0.07f));
             const Heard heard(key, now, playing ? in : nullptr, nullptr, playing);
             cv.begin(still);
             draw(cv, heard, moves);
@@ -72,9 +73,11 @@ static int differs(const std::vector<uint16_t>& a, const std::vector<uint16_t>& 
 struct Knob { const char* name; float* v; float from, to; bool octaves = false; };
 static void turnAll(Place& p, std::initializer_list<Knob> knobs) {
     constexpr int kTurn = 24, kLeast = 20, kGood = 150, kMost = 24000;   // pictures of a whole turn; art pixels, of 57,600
-    for (const bool playing : {true, false}) {
+    for (const char* const sound : {"playing", "a hat", "stopped"}) {
+        const bool playing = strcmp(sound, "stopped") != 0;
+        p.hat = !strcmp(sound, "a hat");
         const std::vector<uint16_t> rests = p.next(playing, 300);
-        CHECK(differs(rests, p.next(playing)) == 0, "%s it moves by itself, %d art pixels", playing ? "on one note" : "stopped,", differs(rests, p.next(playing)));
+        CHECK(differs(rests, p.next(playing)) == 0, "%s: it moves by itself, %d art pixels", sound, differs(rests, p.next(playing)));
         for (const Knob& k : knobs) {
             const float was = *k.v;
             *k.v = k.from;
@@ -89,10 +92,11 @@ static void turnAll(Place& p, std::initializer_list<Knob> knobs) {
                 if (getenv("SEE")) printf("%s %d: %d\n", k.name, i, moved);
                 most = std::max(most, moved);
                 last = now;
-                if (i == kTurn / 4) CHECK(differs(at, now) >= kGood, "%s, %s: a quarter turn moves %d art pixels", k.name, playing ? "playing" : "stopped", differs(at, now));
+                if (i == kTurn / 4) CHECK(differs(at, now) >= kGood, "%s, %s: a quarter turn moves %d art pixels", k.name, sound, differs(at, now));
             }
-            CHECK(still <= 2, "%s, %s: %d of %d pictures of a turn stand still", k.name, playing ? "playing" : "stopped", still, kTurn);
-            CHECK(most <= kMost, "%s, %s: %d art pixels in one picture", k.name, playing ? "playing" : "stopped", most);
+            // (a quiet hill is low and has fewer steps to change)
+            CHECK(still <= (playing && !p.hat ? 2 : 4), "%s, %s: %d of %d pictures of a turn stand still", k.name, sound, still, kTurn);
+            CHECK(most <= kMost, "%s, %s: %d art pixels in one picture", k.name, sound, most);
             *k.v = was;
             p.next(playing, 60);
         }

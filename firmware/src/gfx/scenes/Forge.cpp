@@ -112,7 +112,7 @@ void forge(Canvas& cv, const Heard& heard, const Amp& to, const Moves& moves) {
         for (int k = -kReach; k <= kReach; ++k) sum += (float)(kReach + 1 - abs(k)) * loud[i + k < 0 ? 0 : i + k < Heard::kSpan ? i + k : Heard::kSpan - 1];
         const float hz = spectrum::pitchAt(2.0f * (float)i), low = 1.0f / (1.0f + (hz / 300.0f) * (hz / 300.0f)), high = 1.0f - 1.0f / (1.0f + (hz / 1900.0f) * (hz / 1900.0f));
         const float thick = 9.0f + g.a.levelDb + 34.0f * sum / (float)((kReach + 1) * (kReach + 1)) + 1.7f * (low * g.a.tone[0] + (1.0f - low - high) * g.a.tone[1] + high * g.a.tone[2]);
-        go(g.thick[i], fmaxf(4.0f, fminf(thick, 64.0f)), up);
+        go(g.thick[i], thick < 16.0f ? 4.0f + 12.0f * expf((thick - 16.0f) * (1.0f / 12.0f)) : fminf(thick, 64.0f), up);   // (a quiet one gets thinner and thinner, and LEVEL is still seen on it)
         if (i > 9 && i < Heard::kSpan - 10 && g.thick[i] > g.thick[most]) most = i;
     }
     const auto thickAt = [&](int x) {
