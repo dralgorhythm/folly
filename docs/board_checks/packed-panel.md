@@ -1,0 +1,7 @@
+# Flash space *staged* `DBOY_PACKED_PANEL`: the panel, a song's file and its loading, MIDI files, Starters, the presets' pictures packed in flash, run from SDRAM as the pages are
+
+**Waits for:** K11, #1176
+
+**Check:** A/B of one commit, the option the only difference (or one build with it on, against K10's log), both with `DBOY_BOARD_SESSION=ON`: demo, full mix, the views with a knob turning, songs loaded and presets scrolled while playing. By hand: 5 min of fast keys and knobs, save, load, UNDO, a MIDI export. The timed session with it is K11, without it K11A.
+
+**Pass:** It starts, `packed=2` in every block. `overruns`, `late_blocks` and `block_gap_us_max` (it grows by the longest time the panel holds the audio off) no worse in any scene, songs loaded while playing above all; `load_avg` and `load_max` within 1 point; `frame_us_max` at most 1,000 above. `picture` in `boot_at` at most 150 ms later than with `packed=1` (32 M instructions more in the emulator). Keys as quick as before. Then the default changes, and the FLASH floor goes back to 64 KB

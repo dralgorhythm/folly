@@ -1,5 +1,6 @@
 // The effects a send slot can hold, as places (N7): the whole page on the slot's own row, a window of it on the desk and in SETUP. Time runs from
 // left to right, or from near to far, and what is sounding lights.
+#include "app/FxKinds.h"
 #include "fx/FxModels.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/pages/FxPicture.h"
@@ -35,9 +36,15 @@ constexpr Figure kBalloon[] = {{178, 4, 7, 10}, {164, 4, 11, 15}, {146, 4, 15, 2
 constexpr Figure kEchoes[] = {kPoplar, kFir, kPole, kTower, kSail};
 // TIME as the lake shows it: another MODE's, a click away, slides there in a sixth of a second. (At either end of the list a turn may have changed
 // nothing, so there it is just where it is.)
-float apartMs(const UiFrameState& f, const int16_t* v, int bpm) {
+// `one`: a page where one knob goes through the lengths and then the free time.
+float apartMs(const UiFrameState& f, const int16_t* v, int bpm, bool one) {
     constexpr float kSlideMs = 160.0f;
     const float to = (float)delayMs(v[0], v[1], bpm), left = 1.0f - ((float)f.turnMs + 16.0f) / kSlideMs;
+    if (one) {
+        const DelayTime was = delayTimeTurned({v[0], v[1]}, -f.turnWay);
+        if (f.active != 0 || left <= 0.0f || (!was.mode && !v[0])) return to;
+        return to + ((float)delayMs(was.mode, was.time, bpm) - to) * left * left * (3.0f - 2.0f * left);
+    }
     const int was = v[0] - f.turnWay;
     if (f.active != 0 || left <= 0.0f || was < 0 || was > fxMax(fxDef(FX_DELAY, 0)) || v[0] == (f.turnWay > 0 ? fxMax(fxDef(FX_DELAY, 0)) : 0)) return to;
     return to + ((float)delayMs(was, v[1], bpm) - to) * left * left * (3.0f - 2.0f * left);
@@ -48,7 +55,7 @@ void delayLake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v
     constexpr uint32_t kMist = 0x8c7898, kDusk = 0x3c4468;
     const int bpm = bpmOf(ui.project(), ui.pattern()), model = clampi(v[kFxModel], 0, fx::kDelayModelCount - 1);
     const bool mirrors = model != PINGPONG;
-    const float ms = apartMs(f, v, bpm), beat = 60000.0f / (float)bpm, window = beat * cap::kStepsPerBar / cap::kStepsPerBeat;
+    const float ms = apartMs(f, v, bpm, ui.mode() == Mode::Mixer), beat = 60000.0f / (float)bpm, window = beat * cap::kStepsPerBar / cap::kStepsPerBeat;
     const float fb = real(FX_DELAY, v, 2) / 100.0f, dark = 1.0f - v[3] / 127.0f, early = 0.25f * real(FX_DELAY, v, 4) / 100.0f, back = real(FX_DELAY, v, 7) / 100.0f, own = (float)v[kFxCharacter] / 127.0f;
     const scenes::Turn turn{f.turnMs, f.turnWay};
     const int bends = model == TAPE ? nearest(9.0f * own) : 0, swing = nearest(15.0f * v[5] / 127.0f), sway = (int)(f.moves.runMs / 60) & 31;
