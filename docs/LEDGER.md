@@ -106,7 +106,8 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 
 Instructions per audio block (`I2S_BLOCK_SIZE` frames) per kernel on the Cortex-M7 as QEMU runs it
 (`tools/qemu_kernels.py`: mps2-an500, `-icount`, the firmware's own objects and flags). Deterministic, so gated exactly:
-**a change that moves a kernel more than 3% against main, past 3% of its row, fails** (audit-plan §1.1), up or down (write the row in that PR: a row that lags stops gating), and so does any kernel more than 10% off its row, however small the steps. A smaller step prints and is not written: two changes that each move one total by a little then never conflict here. Instructions, not cycles: the board deputy's
+**a change that moves a kernel more than 3% against main, past 3% of its row, fails** (audit-plan §1.1), up or down (write the row in that PR: a row that lags stops gating), and so does the change that takes one more than 10% off its row, however small its step. A smaller step prints and is not written: two changes that each move one total by a little then never conflict here.
+**A row is a gate, not the measurement:** what a kernel costs today is the count the ARM job prints for main. Instructions, not cycles: the board deputy's
 DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added, and so does an engine or world in the registries that no row measures. The rows are CI's
 numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gcc counts a few percent differently.
 

@@ -7,7 +7,7 @@
                                                       world with no kernel row fails. --lag-warns, main's batch run: a row only warns
     tools/qemu_kernels.py --self-test                 what refused() lets through
 
-MAIN_COUNTS=FILE names what the first form printed for main. With it a change answers for its own step, not for the small ones main took before it,
+MAIN_COUNTS=FILE names what the first form printed for the base on main. With it a change answers for its own step, not for the small ones main took before it,
 so two changes that each move the same total by 1% write nothing in the ledger and don't conflict there.
 
 FIRMWARE_BUILD (default firmware/build) is a firmware build configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON and built.
@@ -190,15 +190,19 @@ def main_counts():
 
 
 def refused(n, stored, was=None):
-    """Whether this count needs its ledger row written: past GROWTH of the row by this change's own step (from `was`, main's count), or past LAG of it."""
-    off = abs(n - stored) / stored
-    return off > LAG or off > GROWTH and (not was or abs(n - was) > was * GROWTH)
+    """Whether this change has to write the kernel's ledger row: it is past GROWTH of the row by this change's own step (from `was`, the base's count),
+    or it is the one that goes past LAG. A row main already left past LAG is not held against a change that hardly moves it."""
+    off = lambda x: abs(x - stored) / stored
+    if not was:
+        return off(n) > GROWTH
+    return off(n) > GROWTH and abs(n - was) > was * GROWTH or off(n) > LAG >= off(was)
 
 
 def self_test():
     cases = [("as stored", 1000, 1000, None, False), ("+4%, main unknown", 1040, 1000, None, True), ("-4%, main unknown", 960, 1000, None, True),
              ("+1% on a main at +2.5%", 1035, 1000, 1025, False), ("+4% at once", 1040, 1000, 1000, True), ("+4% on a main at -3%", 1009, 1000, 970, False),
-             ("+5% on a main at +2%", 1071, 1000, 1020, True), ("small steps up to +11%", 1110, 1000, 1095, True), ("-4% at once", 960, 1000, 1000, True)]
+             ("+5% on a main at +2%", 1071, 1000, 1020, True), ("the small step past +10%", 1110, 1000, 1095, True), ("a small step on a main past it", 1125, 1000, 1110, False),
+             ("+4% on a main past it", 1155, 1000, 1110, True), ("-4% at once", 960, 1000, 1000, True)]
     bad = [what for what, n, stored, was, want in cases if refused(n, stored, was) != want]
     print("qemu_kernels self-test: " + ("FAILED: " + ", ".join(bad) if bad else f"{len(cases)} steps judged right"))
     return 1 if bad else 0
@@ -231,12 +235,15 @@ def main(argv):
             print(f"FAIL {k}: {n} instructions per block, over its absolute ceiling {caps[k]} (docs/LEDGER.md Kernel ceilings). "
                   "Make it cheaper, or raise the ceiling with a note to the integrator first and a new docs/manifest/ entry")
             bad += 1
-        if check and s and refused(n, s, base.get(k)):
+        if check and s and not lag_warns and refused(n, s, base.get(k)):
             # a row that lags its kernel stops gating it (fx.delay sat 80% over its count: a 5x slowdown would have passed), so a cheaper kernel is written too
             step = f", {(n - base[k]) / base[k]:+.1%} from main" if base.get(k) else ""
             how = "lowering it needs no manifest line" if n < s else "raising it needs a docs/manifest/ entry"
-            print(f"{'::warning::' if lag_warns else 'FAIL '}{k}: {n} instructions per block, {d} from docs/LEDGER.md{step}: write the row to {n} ({how})")
-            bad += not lag_warns
+            print(f"FAIL {k}: {n} instructions per block, {d} from docs/LEDGER.md{step}: write the row to {n} ({how})")
+            bad += 1
+        elif check and s and abs(n - s) > s * GROWTH:
+            todo = f"past {LAG:.0%}, so the integrator has it written" if abs(n - s) > s * LAG else f"small steps; the row stands until {LAG:.0%}"
+            print(f"::warning::{k}: {n} instructions per block, {d} from docs/LEDGER.md ({todo})")
         elif check and not s:
             print(f"FAIL {k}: no row in docs/LEDGER.md (## Kernels): add one with this count")
             bad += 1

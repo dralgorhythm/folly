@@ -283,12 +283,12 @@ jobs:
         env:
           ARM_GNU_ROOT: /usr
         run: tools/staged_build.sh
-      # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table
-      # is cached by its firmware sources: main's warm.yml writes it as the commit lands, so a PR builds the base only if it got here first. T2 runs whenever an ARM input or the ledger changed.
+      # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table and kernel counts
+      # are cached by their sources: main's warm.yml writes it as the commit lands, so a PR builds the base only if it got here first. T2 runs whenever an ARM input or the ledger changed.
       - name: Base commit
         if: github.event_name == 'pull_request'
         id: base
-        run: echo "tree=$(git rev-parse HEAD^1:firmware)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_OUTPUT"
+        run: echo "tree=$(git rev-parse HEAD^1:firmware)-$(git rev-parse --short HEAD^1:tests/qemu)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         if: github.event_name == 'pull_request'
         id: base-link
@@ -296,6 +296,7 @@ jobs:
           path: |
             base-link.log
             base-link.map
+            base-counts.txt
           key: arm-link-map-${{ steps.base.outputs.tree }}
       - name: Build the base
         if: github.event_name == 'pull_request' && steps.base-link.outputs.cache-hit != 'true'
@@ -304,23 +305,19 @@ jobs:
           ARM_GNU_ROOT: /usr
         run: |
           git worktree add ../base HEAD^1
-          cmake -S ../base/firmware -B ../base/firmware/build
+          cmake -S ../base/firmware -B ../base/firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build ../base/firmware/build -j"$(nproc)" 2>&1 | tee base-link.log
           cp ../base/firmware/build/*.map base-link.map   # memory per owner, against the base (tools/mem_owners.py)
-      # The kernels' counts of main's last run that passed: a PR answers for its own step (tools/qemu_kernels.py refused()).
-      - uses: actions/cache/restore@v4
-        if: github.event_name == 'pull_request'
-        with: { path: main-counts.txt, key: "arm-counts-${{ github.sha }}", restore-keys: arm-counts- }
+          python3 ../base/tools/qemu_kernels.py ../base/firmware/build > base-counts.txt   # so a PR answers for its own step (tools/qemu_kernels.py refused())
       # The memory ratchet and the kernels' instructions per block under QEMU (against docs/LEDGER.md), as the T2 slice report.
       - name: Memory ratchet, kernel instructions, slice report (T2)
         if: github.event_name == 'pull_request'
         env:
-          MAIN_COUNTS: main-counts.txt
+          MAIN_COUNTS: base-counts.txt
         run: python3 tools/slice_report.py memory base-link.log pr-link.log firmware/build
       - name: Kernel instructions (QEMU)
         if: github.event_name != 'pull_request'
-        shell: bash   # with pipefail
-        run: python3 tools/qemu_kernels.py firmware/build --check --lag-warns | tee main-counts.txt && python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf --check && python3 tools/boot_check.py firmware/build/dboy_cathode.elf && python3 tools/pack_image.py firmware/build/dboy_cathode.elf --check && python3 tools/stack_check.py firmware/build/dboy_cathode.elf
+        run: python3 tools/qemu_kernels.py firmware/build --check --lag-warns && python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf --check && python3 tools/boot_check.py firmware/build/dboy_cathode.elf && python3 tools/pack_image.py firmware/build/dboy_cathode.elf --check && python3 tools/stack_check.py firmware/build/dboy_cathode.elf
       # Main's batch: the floors against the last main link that passed (growth is a per-PR rule: a batch may add up past it).
       - uses: actions/cache/restore@v4
         if: github.event_name != 'pull_request'
@@ -335,9 +332,6 @@ jobs:
       - uses: actions/cache/save@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with: { path: main-link.log, key: "arm-main-link-${{ github.sha }}" }
-      - uses: actions/cache/save@v4
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        with: { path: main-counts.txt, key: "arm-counts-${{ github.sha }}" }
       - name: Pass marker
         run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/arm
       - uses: actions/cache/save@v4
