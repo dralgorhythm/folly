@@ -1149,7 +1149,7 @@ struct CardPresets : PresetStorage {
     uint8_t ours_[(kPresetFactorySlots + 7) / 8] = {};
     static int slotOf(const char* name) {   // presetFactorySlot of that number; 0: none, or not the factory's
         int id = 0;
-        for (; *name >= '0' && *name <= '9' && id < 1 << 16; ++name) id = id * 10 + (*name - '0');   // (an id has 16 bits: a longer number is nobody's)
+        for (; *name >= '0' && *name <= '9' && id < 1 << 16; ++name) id = id * 10 + (*name - '0');   // count-ok: an id has 16 bits (a longer number is nobody's)
         return presetFactorySlot(id);
     }
     bool isOurs(int slot) const { return ours_[slot >> 3] >> (slot & 7) & 1; }
