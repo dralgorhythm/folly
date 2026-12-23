@@ -32,3 +32,4 @@
     /* The card's files: the main loop reads and writes them. The driver under them (FATFS/Target, ST's HAL) stays: its interrupts call it. */
     */src/board/Card.cpp.*(.text .text.*)
     */ff.c.*(.text .text.*)
+    */src/app/ProjectFile.cpp.*(.text .text.*)
