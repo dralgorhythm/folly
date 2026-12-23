@@ -67,8 +67,9 @@ SECTIONS
   } >FLASH
 
   /* The functions that miss the I-cache most run from ITCM (zero wait states). The list is picked by
-     tools/gen_itcm.py (itcm_functions.ld); the startup code copies the section from flash before main(). It comes
-     BEFORE .text so these input sections are not claimed by *(.text*). */
+     tools/gen_itcm.py (itcm_functions.ld); it is packed in flash with .packed, unpacked to the start of PACKED and
+     copied from there (memory/Packed.cpp), so nothing before memory::unpack() may call it. It comes BEFORE .text so these input
+     sections are not claimed by *(.text*). */
   _siitcm = LOADADDR(.itcm);
   .itcm :
   {
@@ -79,7 +80,7 @@ SECTIONS
     INCLUDE itcm_functions.ld
     . = ALIGN(4);
     _eitcm = .;
-  } >ITCMRAM AT> FLASH
+  } >ITCMRAM AT> PACKED
 
   /* The static constructors: they run before SDRAM exists, so .packed must not claim them */
   .startup :

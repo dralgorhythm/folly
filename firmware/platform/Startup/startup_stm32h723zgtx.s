@@ -81,23 +81,7 @@ LoopCopyDataInit:
   adds r4, r0, r3
   cmp r4, r1
   bcc CopyDataInit
-/* FIREFORK P4: copy the ITCM code from flash */
-  ldr r0, =_sitcm
-  ldr r1, =_eitcm
-  ldr r2, =_siitcm
-  movs r3, #0
-  b LoopCopyItcm
-
-CopyItcm:
-  ldr r4, [r2, r3]
-  str r4, [r0, r3]
-  adds r3, r3, #4
-
-LoopCopyItcm:
-  adds r4, r0, r3
-  cmp r4, r1
-  bcc CopyItcm
-
+/* The ITCM code comes later: memory::unpack() */
 /* FIREFORK P4: zero the DTCM data */
   ldr r2, =_sdtcm_bss
   ldr r4, =_edtcm_bss

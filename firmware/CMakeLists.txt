@@ -257,7 +257,7 @@ if(DBOY_FINDS)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=1)
 endif()
 
-# What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts and rarely read tables, always.
+# What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # With the options also code that only the main loop runs, run from there. PACKED_BYTES is one MPU region, so a power of two;
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 option(DBOY_PACKED_CODE "Pack the drawing code in flash and run it from SDRAM (K10 passed)" ON)
@@ -294,7 +294,7 @@ if(DBOY_PACKED_CODE)
     list(REMOVE_ITEM _all ${_last})
     set_property(TARGET dboy_cathode.elf PROPERTY SOURCES ${_all} ${_last})
 else()
-    set(PACKED_BYTES 131072)
+    set(PACKED_BYTES 262144)
     file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "")
 endif()
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
@@ -323,6 +323,6 @@ target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)
 
 add_custom_command(TARGET dboy_cathode.elf POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary -R .packed dboy_cathode.elf dboy_cathode.bin
+    COMMAND ${CMAKE_OBJCOPY} -O binary -R .itcm -R .packed dboy_cathode.elf dboy_cathode.bin
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/pack_image.py dboy_cathode.elf
     COMMENT "Raw application image (flash at 0x08020000)")
