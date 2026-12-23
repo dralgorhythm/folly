@@ -49,15 +49,29 @@ void drawFilter(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 constexpr float kUnheard = -90.0f;
 float laneDb(const UiFrameState& f, int lane) { return 20.0f * log10f(f.level[lane] + 1e-5f); }
 
-// EQ, the long pool: the jets are the mix as it sounds. (The picked lane's own row stands in front of them once lanes have an EQ: #1186.)
+// EQ, the long pool: the picked lane's jets in front, in its colour, and everything's behind them
 void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
-    constexpr int kFirst = FxMode::kKnobs / 2;   // count-ok: LOW's place
+    constexpr int kFirst = FxMode::kKnobs / 2;   // count-ok: the mix's LOW's place, under the lane's
+    const int me = ui.sel();
     int16_t v[kPunchValues];
     easedPunch(ui, v);
+    theatre::Player lanes[cap::kLanes];
+    float db[cap::kLanes];
+    lanesNow(ui, lanes, db);
+    Ensemble ten(f.nowMs, db, f.tp.playing);
+    takeOne(ui, ten, me);
+    uint8_t in[spectrum::kPitches];
+    const bool heard = takeLane(ui, ten, me, in);
     scenes::Eq e;
-    for (int i = 0; i < theatre::kTones; ++i) e.all[i] = toneDb(v[kPunchLow + i]);
-    if (f.active >= kFirst && f.active < kFirst + theatre::kTones) e.turned = theatre::kTones + f.active - kFirst;
-    scenes::fountains(cv, hear(ui, f, kEqKey, kSounds), nullptr, e, f.moves);
+    e.lanes = lanes;
+    e.shown = me;
+    for (int i = 0; i < theatre::kTones; ++i) {
+        e.all[i] = toneDb(v[kPunchLow + i]);
+        e.lane[i] = (float)ui.project().sounds[me].colour[engines::colour::LOW + i] * 0.1f;
+    }
+    const int row = f.active >= kFirst ? 1 : 0, part = f.active - row * kFirst;
+    if (part >= 0 && part < theatre::kTones) e.turned = row * theatre::kTones + part;
+    scenes::fountains(cv, Heard(kEqKey + (uint32_t)me, f.nowMs, heard ? in : nullptr, nullptr, f.tp.playing), &ten, e, f.moves);
 }
 
 void easedComp(const Ui& ui, int16_t v[kCompValues]) {
@@ -121,7 +135,7 @@ const Backdrop* mixBackdrop(const Ui& ui) {
     static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
     const MixPages& p = ui.mixPages();
     switch (p.page()) {
-        case MixPages::Theatre: return nullptr;
+        case MixPages::Theatre: return theatre::inColour(views::backdropOf(core::unit::Theatre), ui.shift() ? theatre::kGold : kPartHex[ui.sel()]);
         case MixPages::SendA: case MixPages::SendB: return views::backdropOf(kUnits[p.view()]);
         case MixPages::Eq: return onStage(core::unit::Fountains);
         case MixPages::Comp: return onStage(core::unit::CiderPress);

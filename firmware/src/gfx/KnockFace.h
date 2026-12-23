@@ -29,6 +29,12 @@ struct KnockScene {
 };
 void drawKnock(Canvas& cv, const KnockScene& s);
 
+#if DBOY_KNOCK
+// A lamp that a scene has had in a far window all along, brighter by `lit` (app::Ui::farLamp): straight after the backdrop, so all that moves passes before it
+constexpr int kLampFull = 2;
+void drawFarLamp(Canvas& cv, const Backdrop* scene, int lit);
+#endif
+
 #if DBOY_FINDS
 // The same shore as the way in to FINDS (gfx/pages/Finds.cpp): nobody knocks, and each thing found has lit its light
 struct ShoreScene {

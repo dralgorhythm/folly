@@ -13,6 +13,8 @@ static constexpr float kMostDb = 12.0f;      // LOW, MID and HIGH either way
 static constexpr float kUnderDb = 18.0f, kKneeDb = 8.0f;
 static constexpr float kSlope = 0.7f;        // at the top of COMP: 3.3:1
 static constexpr float kAttackMs = 3.0f, kReleaseMs = 110.0f, kPeakMs = 12.0f, kGlideMs = 20.0f;
+static constexpr float kStartDb = 1.0f;       // over the sound itself, at most, once a hit is heard
+static constexpr float kLifted = 1.2f;       // the gain from which a stretch is looked at before it is played
 static constexpr float kTopMs = 4000.0f, kLearnMs = 700.0f;   // of sound: a silent lane forgets nothing
 static constexpr float kDbToOct = 0.16609640f, kOctToDb = 6.0205999f;
 static constexpr float kThere = 1e-4f;       // this near a knob's place is there
@@ -58,9 +60,9 @@ bool LaneStrip::neutral() const {
 
 DBOY_COLD void LaneStrip::wake() {
     for (int k = 0; k < kKnobs; ++k) cur_[k] = tgt_[k];
-    p_[0] = p_[1] = q_[0] = q_[1] = peak_ = env_ = down_ = 0.0f;
-    gain_ = lean::fastExp2(cur_[COMP] * given_ * kDbToOct);
-    if (cur_[COMP] == 0.0f) gain_ = 1.0f;
+    p_[0] = p_[1] = q_[0] = q_[1] = peak_ = env_ = 0.0f;
+    down_ = -cur_[COMP] * given_;   // held by what is given back: a hit starts as it was played, and a soft one comes up from there
+    gain_ = 1.0f;
     on_ = !neutral();
 }
 
@@ -72,9 +74,10 @@ float LaneStrip::hear(const Law& w, float peak) {
     const float amount = cur_[COMP], share = env_ / (top_ + 1e-9f);
     const float in = kOctToDb * lean::fastLog2(share + 1e-9f) + kUnderDb + 0.5f * kKneeDb;
     const float held = in <= 0.0f ? 0.0f : in < kKneeDb ? kSlope * in * in * (0.5f / kKneeDb) : kSlope * (in - 0.5f * kKneeDb), want = -amount * held;
+    down_ = fminf(down_, fmaxf(want, kStartDb - amount * given_));   // a loud start: most of what lifted the hush before it goes at once
     down_ += (want < down_ ? w.attack : w.release) * (want - down_);
     if (down_ > -kRestDb && amount == 0.0f) down_ = 0.0f;
-    if (amount > 0.01f) given_ += w.learn * share * share * (lean::fclamp(-down_ / amount, 0.0f, kSlope * kUnderDb) - given_);   // (the loud parts are what is heard)
+    if (amount > 0.01f) given_ += w.learn * share * share * (lean::fclamp(fmaxf(held, -down_ / amount), 0.0f, kSlope * kUnderDb) - given_);   // (the loud parts are what is heard)
     return lean::fastExp2((down_ + amount * given_) * kDbToOct);
 }
 
@@ -87,11 +90,15 @@ void LaneStrip::process(const Law& w, float* l, float* r, int n) {
         const int run = left < kStretch ? left : kStretch;
         left -= run;
         float at[3], to[3];   // count-ok: parts()
-        parts(gain_, at);
+        const float from[kKnobs] = {cur_[LOW], cur_[MID], cur_[HIGH]};
         for (int k = 0; k < kKnobs; ++k)
             if (cur_[k] != tgt_[k]) { cur_[k] += w.glide * (tgt_[k] - cur_[k]); if (fabsf(tgt_[k] - cur_[k]) < kThere) cur_[k] = tgt_[k]; }
-        const float was = gain_, next = hear(w, peak_);
-        parts(next, to);
+        float was = gain_, soon = peak_;
+        if (was > kLifted) for (int i = 0; i < run; ++i) soon = fmaxf(soon, fmaxf(fabsf(l[i]), fabsf(r[i])));   // a hush is lifted: a hit is met as it starts, not a stretch late
+        const float next = hear(w, soon);
+        if (next < 0.7f * was) was = next;   // so far down in one stretch is a hit over a hush: its first sample has the new gain, and covers the step
+        parts(was, at, from);
+        parts(next, to, cur_);
         const float each = run == kStretch ? 1.0f / (float)kStretch : 1.0f / (float)run;
         float h = at[0], m = at[1], v = at[2], peak = 0.0f;
         const float dh = (to[0] - h) * each, dm = (to[1] - m) * each, dv = (to[2] - v) * each;

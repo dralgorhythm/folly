@@ -57,7 +57,8 @@ int main() {
             r.ui->keyDown(Key::Shift); r.ui->layerDown(k.lane); r.ui->layerUp(k.lane); r.ui->keyUp(Key::Shift);
             if (row.place != Place::Home) r.key(row.key);
             const bool fx = row.place == Place::Fx;   // FX: the desk, then each row of SLOTS
-            const int faces = fx ? 1 + FxMode::ROWS : r.ui->faces();
+            const bool layered = row.place == Place::Mix;   // MIX's first face has a second layer, while SHIFT is held: walked last
+            const int faces = (fx ? 1 + FxMode::ROWS : r.ui->faces()) + layered;
             for (int f = 0; f < faces; ++f) {
                 if (f && !fx) r.key(Key::Right);
                 if (fx && f) {
@@ -65,10 +66,12 @@ int main() {
                     for (int i = 0; i < FxMode::ROWS; ++i) r.key(Key::Up);
                     for (int i = 1; i < f; ++i) r.key(Key::Down);
                 }
+                const bool held = layered && f == faces - 1;   // (one arrow past the last page is the first)
+                if (held) r.ui->keyDown(Key::Shift);
                 r.ui->settle();
                 Screen s;
                 s.place = row.name;
-                s.face = !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("DESK") : std::string("SLOTS ") + FxMode::rowName(f - 1);
+                s.face = held ? std::string("SHIFT HELD") : !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("DESK") : std::string("SLOTS ") + FxMode::rowName(f - 1);
                 r.ui->cells(s.c);
                 std::string sig;
                 for (const Cell& c : s.c) {   // (a lane's own number, MIX's "LEVEL 8", is not a different knob)
