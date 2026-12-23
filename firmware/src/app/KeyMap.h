@@ -233,7 +233,7 @@ inline Where whereAt(Place p, int face) {
         case Place::World: return Where::World;
         case Place::Step: return face == 1 ? Where::Tracker : Where::Step;
         case Place::Fx: return face == 1 ? Where::Slots : Where::Fx;
-        case Place::Info: return face == 0 ? Where::Harmony : Where::Setup;
+        case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Setup : Where::Any;
         case Place::Mix: return Where::Mix;
         case Place::Source: return Where::Source;
         case Place::Deck: return face == 0 ? Where::Table : Where::Deck;

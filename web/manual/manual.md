@@ -136,6 +136,7 @@ The knobs turn the step in the white frame. On an empty step, the first turn put
 {{knobs:STEP/STEPS}}
 
 A step drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {{knob:STEP/PLAYS}}.
+
 ### Play it in
 While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. If you find you want more, press {{key:PLAY}} while you hold it, and the recording stays on when you let go. It writes on lanes that play their own steps. On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so. Press {{key:PRINT}} while it plays, and what it plays becomes steps you can change. Or press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`, and the lane plays only what you write. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
 
@@ -217,7 +218,7 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 A world is a little place with its own rules. {{key:WORLD}} shows it running. A Ground has room for two, A and B; {{key:FACE BACK}} and {{key:FACE ON}} move between them.
 
 ### Choose a world
-Press {{key:OK}} on {{key:WORLD}} and the four knobs above the screen choose. {{knob:WORLD/WORLD}} brings the next world, {{knob:WORLD/PRESET}} sets its knobs to one of four starting points, and {{knob:WORLD/SEED}} deals it again. Some worlds listen: {{knob:WORLD/HEARS}} is the lane they hear, and Aftershock makes no sound without one. Press {{key:OK}} again when you are done. If no lane plays the world yet, the lane you are on takes it. {{key:UNDO}} gives the lane back. A slot with no world shows you all of them.
+Press {{key:OK}} on {{key:WORLD}} and the four knobs above the screen choose. {{knob:WORLD/WORLD}} brings the next world, {{knob:WORLD/PRESET}} sets its knobs to one of four starting points, and {{knob:WORLD/SEED}} deals it again. Some worlds listen: {{knob:WORLD/HEARS}} is the lane they hear, its steps and what you play on it by hand, and Aftershock makes no sound without one. Press {{key:OK}} again when you are done. If no lane plays the world yet, the lane you are on takes it. {{key:UNDO}} gives the lane back. A slot with no world shows you all of them.
 
 ### Play it
 The rest of the time the four knobs above the screen belong to the world. The four below are the same in all of them, except that {{knob:WORLD PLAY/QUANTIZE}} shows its {{knob:WORLD/GRID}} while you choose:
@@ -392,6 +393,7 @@ An engine with room for it has a second face, `COLOUR+`:
 With {{key:SHIFT}}, {{knob:LISTEN/FROM}} sets how it moves: `SMOOTH` all the time, `PER HIT` once for each hit, `PER BAR` once a bar.
 
 {{listens}}
+STRING offers the same four as MODAL. A sampler lane has none.
 
 While it plays, a knob that something moves shows it on its own page: the bar ends where you set it, and a light mark runs to where it sounds now.
 
@@ -449,6 +451,11 @@ Bring it back to the middle and the song is there, still in time. With {{key:TEM
 `AMP` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
 
 A Ground can play without an effect the others use. While it is on show, pick the row of a send, `DUCK` or `MIX` and press {{key:SHIFT}} + {{key:OK}}: that send's effect, the ducking or `PUNCH` is off in this Ground alone. The echoes already in the air ring out. Press again to bring it back.
+
+### The chorus
+The third effect waits in the wings. On the slots' first row, `SETUP`, turn {{knob:FX/SLOT A}} or {{knob:FX/SLOT B}} to `CHORUS`: two copies of the sound, each drifting a little, one to the left and one to the right. It makes a thin pad wide. Each effect stands in one slot at a time.
+
+{{screen:FX CHORUS|The chorus's row|FX CHORUS}}
 
 ### The delays
 {{models:DELAY}}

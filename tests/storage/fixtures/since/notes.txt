@@ -1,0 +1,5 @@
+# Songs saved by the builds since 64b9fda98: the build, how many notes its song plays there from PLAY (24 bars of its row), and their hash.
+64b9fda98 611 222413b7
+c783127a2 227 591aa5e7
+658375bdd 376 32957d6d
+e16e0bf66 365 caf458be

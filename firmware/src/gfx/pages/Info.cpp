@@ -227,6 +227,9 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
 // 1-10 the lanes' MIDI; UP and DOWN pick the row, the knobs are its.
 void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
     if (ui.face() == 0) { drawHarmony(cv, ui, acc); return; }
+#if DBOY_FINDS
+    if (ui.onFinds()) { drawFinds(cv, ui, acc); return; }
+#endif
     const Project& pj = ui.project();
     const bool sel = ui.infoRow() == 0;
     if (sel) cv.fill(0, 93, 5, 58, acc);
