@@ -37,6 +37,7 @@
 #include "SaveTo.h"
 #include "Loudness.h"
 #include "Place.h"
+#include "app/PrismLfo.h"
 #include "app/FxParams.h"
 #include "app/Kit.h"
 #include "app/Params.h"
@@ -466,6 +467,7 @@ int main() {
             static Project scratch;
             static Kit back;
             int missing = 0;
+            for (Sound& so : kit.sounds) if (so.engine == core::unit::Prism) prismLfoMoves(so.params, so.movers);   // (as reading it does)
             ok = writeKit(kit, f, &lib->lib) && readKit(f, scratch, back, &lib->lib, &missing) && missing == 0;   // (what the device will read)
             for (int l = 0; ok && l < cap::kLanes; ++l)
                 ok = back.sounds[l].engine == kit.sounds[l].engine && !memcmp(back.sounds[l].params, kit.sounds[l].params, sizeof kit.sounds[l].params) &&
