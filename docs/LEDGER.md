@@ -25,7 +25,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    A real shrink lowers the line with a manifest file. The share and the hot code in flash are reported, not gated:
    cached flash is as fast for a hot loop (K0, K3B, K6C).
 
-ITCM hot bytes placed: 6704 B
+ITCM hot bytes placed: 6026 B
 
 The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
 
@@ -60,6 +60,9 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | FILTER turn | 234 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
 | MIX pump | 27 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
+| MIX filter | 167 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
+| MIX delay | 214 | DELAY's lake, as on FX |
+| MIX reverb | 164 | REVERB's fjord, as on FX |
 | FX echoes | 212 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
 | FX tail | 157 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
 | FX insert | 53 | the lane's tone as the amp plays it: it swells, every hit rolls through it, DRIVE burns on it (gfx/pages/FxPicture.cpp, Surface.cpp) |
@@ -107,7 +110,8 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 
 Instructions per audio block (`I2S_BLOCK_SIZE` frames) per kernel on the Cortex-M7 as QEMU runs it
 (`tools/qemu_kernels.py`: mps2-an500, `-icount`, the firmware's own objects and flags). Deterministic, so gated exactly:
-**more than +3% over a row fails** (audit-plan §1.1), and so does more than 3% under (lower the row in that PR: a row that lags stops gating); any change prints. Instructions, not cycles: the board deputy's
+**a change that moves a kernel more than 3% against main, past 3% of its row, fails** (audit-plan §1.1), up or down (write the row in that PR: a row that lags stops gating), and so does the change that takes one more than 10% off its row, however small its step. A smaller step prints and is not written: two changes that each move one total by a little then never conflict here.
+**A row is a gate, not the measurement:** what a kernel costs today is the count the ARM job prints for main. Instructions, not cycles: the board deputy's
 DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added, and so does an engine or world in the registries that no row measures. The rows are CI's
 numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gcc counts a few percent differently.
 
@@ -130,14 +134,23 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.delay | 3520 | FxDelay, 375 ms, feedback 0.45 (W2: the return and dip glides on fx::Ramp; W4: the line as int16, half the SDRAM lines a read and a write pull, about 18 instructions a sample dearer; local gcc 13 scaled) |
 | fx.chorus | 3829 | FxChorus (W2: LFO, glides and tone at control rate, 16 samples, local gcc 13 scaled) |
 | fx.tone | 1002 | FxTone: the mix's LOW, MID and HIGH off their 0, stereo; nothing at 0 |
+| fx.lane.none | 265 | the bench itself and a chain with nothing in it: its copy of the input, and the pool's look for a line to clear (a lane with empty slots is not called at all once they are wired) |
+| fx.lane.delay | 3195 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
+| fx.lane.delay.tape | 3707 | the same on TAPE: wow, flutter and the soft clip in the loop |
+| fx.lane.delay.lores | 3419 | the same on LORES: held samples and steps in the loop |
+| fx.lane.room | 5260 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
+| fx.lane.chorus | 3428 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
+| fx.lane.crush | 2387 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
+| fx.lane.clear | 712 | a line that held an old sound, 2 KB of it cleared a block, 64 blocks for a whole one |
+| fx.lane.three | 10066 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
 | fx.comp | 1894 | FxComp, -18 dB, 4:1: one gain every 8 samples with MIX and MAKEUP in it (was 4870 on CompEffect, in part in double) |
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | fx.amp.first | 35227 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
 | fx.amp.turn | 43161 | The same amp with every knob moved at once (W28), as a sound that brings its amp does: the refresh, then the 10 ms glide of the cab and the tones re-resolved every eighth sample; worst block. By a setter a knob and every sample it was the 23% of a block that made K9's 114% |
 | fx.amp.lite | 5658 | FxAmp, crunch, drive 0.5, stepped to LITE by the governor (W17: fx/AmpLite.h) |
-| pool.tailrung | 31995 | The governor's tail rung (W13 B, audio/VoicePool.h endQuiet) at a full pool of 24 KICK voices under -40 dB, worst block: ranking the pool (about 1,350) and two voices ended through the steal fade (each fade renders the voice's next 64 frames now). The same block without the rung renders those 24 kicks, about 93,000 (24 x engine.drum.kick): the two it ends stop costing after their fade |
-| engine.drum.snare | 5152 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
-| engine.drum.kick | 3879 | Drum, KICK (two tones), as above |
+| pool.tailrung | 22825 | The governor's tail rung (W13 B, audio/VoicePool.h endQuiet) at a full pool of 24 KICK voices under -40 dB, worst block: ranking the pool (about 1,350) and two voices ended through the steal fade (each fade renders the voice's next 64 frames now). The same block without the rung renders those 24 kicks, about 93,000 (24 x engine.drum.kick): the two it ends stop costing after their fade |
+| engine.drum.snare | 3200 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
+| engine.drum.kick | 2409 | Drum, KICK (two tones), as above |
 | colour.busy | 1847 | COLOUR on a mono lane: filter + envelope + drive |
 | colour.drift | 2354 | COLOUR busy as above with DRIFT at full: a drifted hit every 8 blocks (three draws, the level ramp on the lane sum, the tone moving the cutoff) |
 | colour.locks | 2415 | A step's COLOUR locks taking hold on ten lanes in one block (release review A12): FILTER and PAN move on each, so `colour::lay` works out one cutoff and the gains again, not the whole patch. About 230 instructions a lane; a lock on PAN or LEVEL alone costs no libm call. The most a step can ask (every lane, five libm values each) is about five times this |

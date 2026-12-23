@@ -1,0 +1,1 @@
+| 2026-12-23 | W100 (#1101) | SOURCE on the MOD page has two more stops, WHEEL and TOUCH, so its ring stands a little lower for the same source | `movers_each_note` (5 pixels, the ring's end) | Jordan (2026-12-22, one standard modulation source, "routable just about anywhere") |
