@@ -151,7 +151,7 @@ class LaneChain {
     Slot slot_[cap::kLaneFx];
     float bpm_ = 120.0f;
     uint8_t shed_ = 0;
-    bool still_ = true;   // nothing ran in the last process(): what a slot was handed is the lane's own sound
+    bool still_ = true;   // every effect slept at the end of the last process(): what a slot was handed is the lane's own sound
 };
 
 }  // namespace lane

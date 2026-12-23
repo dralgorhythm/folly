@@ -199,7 +199,7 @@ float LaneChain::cost() const {
 
 void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
     settle();
-    bool in = sounding, ran = false;   // in: what the next effect is handed holds something
+    bool in = sounding;   // in: what the next effect is handed holds something
     bool known = !sounding, some = false;   // is there sound in the buffers: looked at only when an answer hangs on it
     const auto fed = [&] { if (!known) { some = peakOf(l, r, n) > kSilentIn; known = true; } return some; };
     for (const uint8_t k : order_) {
@@ -216,7 +216,6 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             s.quiet = 0;
             s.fadeIn = heard && s.wet.cur == 0.0f ? kFadeIn : 0;   // WET opens under a sound: what the effect hears of it comes up, or the edge would echo as a click. One that slept with its WET up slept in silence: there is no edge
         }
-        ran = true;
         const EffectDesc& d = *s.u->d;
         float wl[kMost], wr[kMost];
         const float *il = l, *ir = r;
@@ -260,7 +259,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             else s.asleep = true;
         }
     }
-    still_ = !ran;
+    still_ = !ringing();
 }
 
 DBOY_COLD void LaneChain::clear() {
