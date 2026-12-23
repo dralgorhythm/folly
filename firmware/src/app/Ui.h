@@ -434,7 +434,9 @@ class Ui : public Panel, public ViewSource {
     bool turnSpent(int enc);         // ... of a turn that began on a page given back
     void emptyGroundKey();
     void knobHome(int enc, const Bind& b, const char* name);
-    const uint8_t* knobOrder() const;   // the page's own knob that stands in each place, or null: as the page has them
+    // The page's own knob that stands in each place, or null: as the page has them. A Bind from bindings() is already in its place; an index into a page's own table is
+    // not: ask placeOfKnob where it stands.
+    const uint8_t* knobOrder() const;
     void knobPlaces(Bind b[8]) const;   // count-ok: the eight knobs
     void keysTick();
     float valuesOf(int enc) const;
