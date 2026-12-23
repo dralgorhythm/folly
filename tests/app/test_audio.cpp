@@ -2092,6 +2092,39 @@ static void testFxInstrument(SampleLib* lib) {
         r.run(1500);
         ok(r.inst->degradeLevel() == 0, "and with auto degrade off nothing is given up");
     }
+    {   // the effects in a lane's slots go under load and come back when there is room
+        InstRig r(lib);
+        std::vector<uint32_t> lines(cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t)));
+        r.inst->setLaneLines(lines.data(), cap::kLaneFx);
+        r.inst->init(44100.0, *r.pj, r.tp, *lib);
+        static float load;
+        load = 0.3f;
+        r.inst->setLoadSource([]() { return load; });
+        r.inst->setAutoDegrade(true);
+        fx::lane::Settings s;
+        const core::UnitId put[] = {core::unit::LaneCrush, core::unit::LaneRoom, core::unit::LaneDelay};
+        for (int i = 0; i < cap::kLaneFx; ++i) {
+            s.rec[i].effect = put[i];
+            fx::lane::defaults(*fx::lane::find(put[i]), s.rec[i].v);
+            s.rec[i].v[fx::lane::WET] = 500;
+        }
+        float units[cap::kLaneFx];
+        fx::lane::unitsOf(s, units);
+        ok(units[1] > units[2] && units[2] > units[0] && units[0] > 0.0f, "ROOM costs the most, then DELAY, then CRUSH");
+        r.pj->sounds[0].mute = 0;
+        r.inst->setLaneFx(0, s);
+        r.tp.playing = 1; r.tp.playGen = 1;
+        const fx::lane::LaneRack& rack = r.inst->effects().lanes();
+        const auto most = [&](int blocks) { float c = 0.0f; while (blocks-- > 0) { r.run(1); c = std::max(c, rack.cost(0)); } return c; };   // (an effect sleeps between hits)
+        const float held = most(1400);
+        ok(r.inst->degradeLevel() == 0 && held > 0.9f * rack.fullCost(0), "with room to spare a lane has all its effects");
+        load = 1.5f;
+        r.run(3000);
+        ok(most(1400) == 0.0f, "over the line they are given up");
+        load = 0.2f;
+        for (int k = 0; k < 400 && r.inst->degradeLevel() > 0; ++k) r.run(200);
+        ok(r.inst->degradeLevel() == 0 && most(1400) == held, "and with room again they are back");
+    }
     {   // the governor's voice rung reaches notes that are held: a chord down on a pad sheds, not only the next note
         InstRig r(lib);
         static float load;
