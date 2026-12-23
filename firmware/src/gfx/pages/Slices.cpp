@@ -2,6 +2,7 @@
 // pace, backwards when it plays the other way round. RANDOM shakes the pieces loose from the line, RND REV turns them round one after another,
 // SLICE holds one of them to the light, FIT and BEATS leave the gap there is between them at the song's tempo, and SENS lowers the
 // line a hit must reach to be cut at.
+#include "gfx/WaveScratch.h"
 #include "gfx/pages/Page.h"
 #include "gfx/pages/Slices.h"
 #include "gfx/scenes/Shapes.h"
@@ -9,17 +10,22 @@
 namespace gfx::page {
 namespace {
 
-constexpr int kLeft = 30, kWide = kWidth - 2 * kLeft, kLine = kMainTop + kMainH / 2 + 8, kTopY = kMainTop + 34, kTall = 290;
+constexpr int kLeft = 30, kWide = kWidth - 2 * kLeft, kRow = kMainTop + kMainH / 2 + 8, kTopY = kMainTop + 34, kTall = 290;
 constexpr uint32_t kCut = 0xe2a44c, kMutedC = 0x5a5044, kAsleep = 0x6a6058;
 
-// How much of its place a piece fills, gliding: BEATS and FIT are steps
+// What is a step in the sound and glides here: how much of its place a piece fills (BEATS, FIT), and how brightly each is lit and how far it has turned round
 struct Glide {
     float fills = 1.0f;
     uint32_t at = 0;
+    uint8_t lit[kSlices] = {}, round[kSlices] = {};
 };
 Glide gGlide;
 
-float unit(int k, uint32_t salt) { uint32_t h = ((uint32_t)k + 1u) * 2654435761u ^ salt; h ^= h >> 15; h *= 0x85ebca6bu; h ^= h >> 13; return (float)(h & 1023u) / 1023.0f; }
+float spread(int k, float by) { const float at = (float)k * by; return at - floorf(at); }   // 0..1, each piece its own, evenly
+uint8_t toward(uint8_t at, float to, float share) {
+    const float d = to * 255.0f - (float)at, step = d * share;
+    return (uint8_t)(fabsf(d) < 2.0f || share >= 1.0f ? to * 255.0f : (float)at + (fabsf(step) < 1.0f ? (d < 0.0f ? -1.0f : 1.0f) : step));
+}
 float inUnit(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
 
 }  // namespace
@@ -34,6 +40,7 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
     const float to = off || pitched ? 1.0f : speed < 0.3f ? 0.3f : speed > 2.5f ? 2.5f : speed;
     g.fills = gone > 500 ? to : g.fills + (to - g.fills) * inUnit((float)gone / 110.0f);
     g.at = f.nowMs;
+    const float up = gone > 500 ? 1.0f : inUnit((float)gone / 70.0f), down = gone > 500 ? 1.0f : inUnit((float)gone / 150.0f);
 
     const int struck = off || !f.tp.playing ? -1 : f.hitSlice & 0x7f, held = edit ? clampi(ui.sliceSel(), 0, m.count - 1) : pg[SLC_SLICE] > 0 && !off ? (pg[SLC_SLICE] - 1) % m.count : -1;
     const bool flipped = f.hitSlice & 0x80;
@@ -45,16 +52,21 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         const uint32_t step = (to16 - from) / 8 > 1 ? (to16 - from) / 8 : 1;
         for (uint32_t i = from; i < to16 && i < n; i += step) { const int v = smp.data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
     };
+    float furthest = 0.0f;
+    for (int k = 0; k < m.count; ++k) furthest = spread(k, 0.618f) > furthest ? spread(k, 0.618f) : furthest;
     for (int k = 0; k < m.count; ++k) {
         const uint32_t s0 = m.s[k].start, s1 = k + 1 < m.count ? m.s[k + 1].start : n;
         const int xa = (int)((float)s0 / (float)n * kWide), xb = k + 1 < m.count ? (int)((float)s1 / (float)n * kWide) : kWide, wide = xb - xa;
         if (wide < 1 || s1 <= s0) continue;
         const bool on = k == struck;
-        const float glow = on ? lit : 0.0f;
-        // loose from the line, each by its own way, and back in it as it plays
-        const float loose = random * (1.0f - 0.8f * glow) * (18.0f + 44.0f * unit(k, 7)) * (unit(k, 3) < 0.5f ? -1.0f : 1.0f) * (0.85f + 0.15f * scenes::swaying(f.moves.runMs, 2600, 2.0f * (float)k));
-        const int mid = kLine + scenes::nearest(loose);
-        const float amp = (108.0f + 26.0f * glow) / 32767.0f, way = on && lit > 0.0f ? (flipped ? 1.0f : 0.0f) : inUnit((turned * 1.12f - unit(k, 11)) / 0.12f);
+        const float goal = on ? lit : 0.0f, turns = on && lit > 0.0f ? (flipped ? 1.0f : 0.0f) : inUnit((turned * (0.4f + furthest) - spread(k, 0.618f)) / 0.4f);
+        g.lit[k] = toward(g.lit[k], goal, goal * 255.0f > (float)g.lit[k] ? up : down);
+        g.round[k] = toward(g.round[k], turns, up);
+        const float glow = (float)g.lit[k] / 255.0f, way = (float)g.round[k] / 255.0f;
+        // They lie on the water. RANDOM shakes them loose from the line, each its own way, and the one that plays is back in it
+        const float loose = 0.5f * (random + sqrtf(random)) * (1.0f - 0.8f * glow) * (22.0f + 40.0f * spread(k, 0.382f)) * (k % 2 ? -1.0f : 1.0f) + 4.0f * lit * scenes::swaying(f.moves.runMs, 2200, 0.9f * (float)k);
+        const int mid = kRow + scenes::nearest(loose);
+        const float amp = (108.0f + 26.0f * glow) / 32767.0f;
         const float per = (float)(s1 - s0) / ((float)wide * g.fills);
         const int seen = g.fills < 1.0f ? (int)((float)wide * g.fills + 0.5f) : wide;
         for (int x = 0; x < seen; ++x) {
@@ -88,10 +100,15 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         }
     }
     if (!off && beats > 1) for (int i = 0; i < beats; ++i) cv.fill(kLeft + i * kWide / beats, kTopY + kTall - 10, 3, 10, kWhite, i % 4 ? 90 : 190);   // the beats it is said to last
-    if (!grid && f.active == SLC_SENS) {   // SENS: what reaches over the two lines is cut at
-        const int up = scenes::nearest(108.0f * (1.0f - 0.92f * (float)pg[SLC_SENS] / 127.0f));
-        cv.fill(kLeft, kLine - up, kWide, 2, kWhite, 190);
-        cv.fill(kLeft, kLine + up, kWide, 2, kWhite, 190);
+    if (pg[SLC_MODE] == SLICE_SYNC) {   // the song's own clock goes over them, and each piece waits for it
+        const int steps = beats * 4;
+        const float at = f.tp.playing && f.tp.gstep >= 0 ? ((float)(f.tp.gstep % steps) + (float)f.tp.stepPart / 256.0f) / (float)steps : 0.0f;
+        cv.fill(kLeft + scenes::nearest(at * (float)kWide) - 7, kTopY + kTall - 13, 14, 14, kCut, 255, 7);
+    }
+    if (!grid && !off) {   // SENS: what reaches over the two lines is cut at
+        const int far = 137 - pg[SLC_SENS], seen = f.active == SLC_SENS ? 190 : 50;
+        cv.fill(kLeft, kRow - far, kWide, 2, kWhite, seen);
+        cv.fill(kLeft, kRow + far, kWide, 2, kWhite, seen);
     }
     Text t;
     t.add(smp.name).add("   ").num(m.count).add(" SLICES   ").num(beats).add(beats == 1 ? " BEAT = " : " BEATS = ").fixed(beats * 60.0 / secs, 1).add(" BPM");

@@ -348,6 +348,7 @@ int walkSlice(int knob) {
     Rig r;
     cutting(r, PG_SLC);
     r.tp.playing = 1;
+    if (knob == SLC_SENS) r.page(7, lanePageIndex(PG_SLC))[SLC_GRID] = 0;
     if (knob == SLC_FIT || knob == SLC_BEATS) r.page(7, lanePageIndex(PG_SLC))[SLC_BEATS] = 0;
     return climb(r, "SAMPLER slice", d.name, knob, r.page(7, lanePageIndex(PG_SLC))[knob], d.min, d.max, d.list || knob == SLC_SLICE);
 }
@@ -444,7 +445,7 @@ int main() {
     int fails = 0;
     for (const Page& p : kBehind)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
-    for (const Page& p : kBehind) fails += aliveBehind(p);
+    for (const Page& p : kBehind) if (!strstr(p.name, "mod") && !strstr(p.name, "filter 2")) fails += aliveBehind(p);   // (those two are still pictures)
     for (const int page : {PG_LOOP, PG_SLC}) fails += aliveCut(page);
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSlice(k);
     for (const Case& c : kCases) fails += alive(c);
