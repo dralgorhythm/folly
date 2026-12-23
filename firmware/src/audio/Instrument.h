@@ -365,6 +365,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float startRoom_ = 1e9f;         // what this block's note starts may cost, in voice units; no limit without a load to read
     float startsCost_ = 0.0f;        // what the last block's starts took of it, and will not again
     float waitUnits_ = 0.0f;         // what the notes that wait will add to every block once they sound
+    float fxAsleep_ = 0.0f, fxUnits_ = 0.0f, fxWas_ = 0.0f;   // units: the effects asleep at the last block's notes, and what the section took in the last two blocks
     float stepUnits_ = 0.0f;         // the dearest step line of late: spentUnits
     uint32_t blockFrom_ = 0;         // the cycle this block began at
     int samplersIn_ = 0;             // the sampler's voices at the last block's end
