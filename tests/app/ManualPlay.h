@@ -1107,6 +1107,18 @@ void readSong() {
     while (r.ui->rowCursor() < 1) r.press("LANE DOWN");
     const Ground had = r.pj->grounds[1]; r.turn("STARTER", 1); r.with("SHIFT", "OK"); r.is(memcmp(&had, &r.pj->grounds[1], sizeof had), "another beginning on it");
     r.press("UNDO"); r.is(!memcmp(&had, &r.pj->grounds[1], sizeof had), "(and UNDO)");
+    r.at("makes that part from the picked Ground's own lanes");
+    const std::string order = row();
+    for (int i = 0; i < 9 && r.says("STARTER") != "BREAKDOWN"; ++i) r.turn("STARTER", -1);   // count-ok: past every Starter turned over above
+    r.is(r.says("STARTER") == "BREAKDOWN", "left of the Starters: " + r.says("STARTER"));
+    const Ground picked = r.pj->grounds[1];
+    const int was = r.pj->rowLen;
+    r.with("SHIFT", "OK");
+    const int made = r.pj->row[2].ground;
+    r.is(r.pj->rowLen == was + 1 && !memcmp(&picked, &r.pj->grounds[1], sizeof picked) && !groundEmpty(*r.pj, r.pj->grounds[made]), "a place after this one, and the picked Ground as it was: " + row() + toast(r));
+    r.with("SHIFT", "OK"); r.is(r.pj->rowLen == was + 2, "another one of the same kind: " + row() + toast(r));
+    r.press("UNDO"); r.is(r.pj->rowLen == was + 1, "UNDO takes one back");
+    r.press("UNDO"); r.is(row() == order, "(and the other)");
     r.at("gives the picked part another kit");
     while (r.ui->rowCursor() > 1) r.press("LANE UP");
     while (r.ui->rowCursor() < 1) r.press("LANE DOWN");
