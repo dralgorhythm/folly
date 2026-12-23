@@ -42,6 +42,7 @@ constexpr UnitId FxPunch = 26; // fx/FxPunch.cpp, the PUNCH slot on the whole mi
 constexpr UnitId FxSlot = 27;  // the send slots' assignment (X10b: which shared effect slot A and B hold; app::FX_SLOTS)
 constexpr UnitId Grain = 28;  // engines/Grain.cpp (N06 #155)
 constexpr UnitId Movers = 29;  // the MOD page's place: a lane's four movers (W100)
+constexpr UnitId FindsBeach = 30;   // no unit: the number of a picture (gfx/pages/Finds.cpp)
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and

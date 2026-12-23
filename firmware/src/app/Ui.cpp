@@ -71,6 +71,9 @@ void Ui::settle() {
 // (the song).
 ModeController& Ui::controller() {
     if (ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::LIST) return projectMode_;
+#if DBOY_FINDS
+    if (onFinds()) return findsMode_;
+#endif
     if (onSong()) return rowMode_;
     switch (ps.mode) {
 #define X(mode, name, place, controller, draw, accent) case Mode::mode: return controller;
@@ -332,9 +335,8 @@ void Ui::frame(UiFrameState& f) const {
     chase(f);
     f.plays = tp_.playing || playsByHand();
     f.banks = status_.waveBanks();
-    const bool duck = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS && fxMode_.row() == FxMode::ROW_DUCK;   // it draws what its source just played
     const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
-    if (ps.mode != Mode::Play && ps.mode != Mode::Source && !duck && !song) return;
+    if (ps.mode != Mode::Play && ps.mode != Mode::Source && !song) return;
     const bool home = ps.mode == Mode::Play || song;   // SOURCE draws the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
     if (ps.mode == Mode::Play)
@@ -351,7 +353,7 @@ void Ui::frame(UiFrameState& f) const {
         }
     for (int li = 0; ring && li < kLanes; ++li) {
         const LaneHead& l = pattern().lanes[li];
-        if (home ? !playsByItself(l) : li != ps.sel && li != (duck ? pj_.fx.comp[kFxDuckSource] : lane().follow)) continue;
+        if (home ? !playsByItself(l) : li != ps.sel && li != lane().follow) continue;
         const AudioHold hold(engine_);   // the ring is the audio interrupt's; a lane at a time, so no hold is long
         trackOf(*ring, li, l, (int)(&pattern() - pj_.grounds), !home, f.track[li]);
     }
@@ -711,7 +713,7 @@ int Ui::face() const {
     if (p == Place::Step) return stepMode_.sub() == 0 ? 0 : stepMode_.sub() == 2 ? 1 : 2;
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Fx) return fxMode_.face();         // DESK, SLOTS
-    if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP
+    if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP, FINDS
     if (p == Place::Source) return sourceMode_.face(); // SOURCE, NOTES
     if (p == Place::Deck) return deckFace_;            // TABLE, SONG, CHANGES
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
@@ -736,7 +738,12 @@ bool Ui::stepFace(int dir) {
     soundMode_.endEdit();
     if (p == Place::Step) stepMode_.setFace(f);
     else if (p == Place::Fx) fxMode_.setFace(f);
-    else if (p == Place::Info) harmonyMode_.setFace(f);
+    else if (p == Place::Info) {
+        harmonyMode_.setFace(f);
+#if DBOY_FINDS
+        if (onFinds()) findsMode_.entered(clock_.nowMs());
+#endif
+    }
     else if (p == Place::Source) sourceMode_.setFace(f);
     else if (p == Place::Deck) setDeckFace(f);
     else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
@@ -1639,7 +1646,6 @@ void Ui::loadPlaying(int i) {
     n.bar = tp_.gstep / cap::kStepsPerBar;
     if (i < 0) {   // (the firmware's own: nothing can go wrong with it)
         makeFactoryProject(i + kFactoryProjects, next, card_.kits());
-        next.loud = SongSwapLog::kFactory;
     } else {
         // read first: a slot that cannot be read changes nothing, and what plays plays on
         int missing = 0;
@@ -1829,7 +1835,7 @@ void Ui::loaded() {
     syncLoaded();
     engine_.stopAllSound();
     tp_.song.match = 0;   // (a song loaded while stopped plays as it was saved)
-    tp_.song.loud = 0;
+    tp_.song.loud = tp_.song.set = 0;
     tp_.song.fresh = (uint8_t)(tp_.song.fresh + 1);
     tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
     rowMode_.songLoaded();
@@ -2637,6 +2643,7 @@ void Ui::layerDown(int i) {
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
     if (deckDown_ && i < kLanes) { rowKey(i); return; }     // DECK held: the lane keys type Grounds into the song
     if (onTable() && i < cap::kHandSlots) { tableMode_.pick(i); handKey(i); return; }   // DECK's TABLE on screen: the hand's cards, after every held key
+    if (findsKey(i)) return;
     if (tracker()) { stepMode_.layerDown(i); return; }
     if (ps.mode == Mode::Step && !ps.lockOn && ps.shift && i < kLanes) { selectLane(i); return; }   // SHIFT + a lane key: that lane (H04c)
     if (ps.mode == Mode::Step && !ps.lockOn && noteLane()) { noteKey(i); return; }   // a KEY or CHORD lane: the lane keys are its notes
@@ -2718,6 +2725,22 @@ bool Ui::movesBetweenSteps() const {
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
 
+// Whose hits the page moves by: the lane on show; on FX's DUCK row the lane that presses it, on MIX and COMP all of them.
+void Ui::movesTick(uint32_t now) {
+    const int row = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS ? fxMode_.row() : -1;
+    const bool duck = row == FxMode::ROW_DUCK;
+    if (!duck && row != FxMode::ROW_MIX && row != FxMode::ROW_COMP) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    const uint32_t apart = duck ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
+    bool any = false;
+    for (int l = 0; l < kLanes; ++l) {
+        if (duck && l != pj_.fx.comp[kFxDuckSource]) continue;
+        const uint32_t at = tp_.hitAtMs[l];
+        if (at >= mixHitAt_ + apart && at <= now) mixHitAt_ = at;   // (another SOURCE: the hits of the last one are still on their way)
+        any = any || activeVoices(l) > 0;
+    }
+    moves_.tick(now, kLanes + (duck ? 1 : 0), mixHitAt_, any);
+}
+
 bool Ui::sounding() const {
     constexpr uint32_t kStruckMs = 120;   // a hit is stamped as it is queued: until then its voice may not have started
     const uint32_t at = tp_.hitAtMs[sel()];
@@ -2733,7 +2756,7 @@ bool Ui::playsByHand() const {
 
 // A kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h).
 // What the bar line brings of the coming song's phrases: those its first Ground plays. All of them where a card could give a lane another on
-// that very line: one the row's first slot lands (here), or one on the table, which stays over the new song (the sequencer looks, on the line).
+// that very line: one the row's first slot lands. (The table itself is empty there: the old song's cards go home on the line.)
 SongNeed Ui::songNeeds(const Project& next, int ground, bool row) const {
     if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) if (next.rowEvents[i].what.kind == core::LandKind::CardLand) return {};
     return songswap::needs(pj_, next, ground);
@@ -2821,7 +2844,7 @@ void Ui::tick() {
     }
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
-    moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    movesTick(now);
     findsTick();
     momentsTick(now);
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();

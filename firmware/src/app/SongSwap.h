@@ -40,15 +40,19 @@ struct SongSwapLog {
     volatile uint8_t left = 0;      // the Ground the song that left was on (sequencer, before `landed`)
     volatile uint8_t row = 0;       // the song that waits has a song row and plays it from its first slot (main loop): `ground` is that slot's
     SongNeed need;                  // what the bar line brings of its phrases (main loop, before `posted`; both halves go by it)
-    // The song that comes in plays as loud as the one that leaves (matches), in quarter dB (Project::loud)
+    // The songs of a set play equally loud (matches), in quarter dB (Project::loud)
     volatile bool back = false;     // UNDO or REDO brings back the song that left: at the level it had (main loop)
     volatile int8_t match = 0;      // what the song that plays is turned up by; 0 after a load while stopped: as it was saved
     volatile int8_t matchWas = 0;   // ... and the one that left
     volatile uint8_t loud = 0;      // how loud the song that plays is without that, measured (audio interrupt); 0: not yet
     volatile uint8_t fresh = 0;     // songs loaded while stopped: another one is measured from there (main loop)
-    static constexpr int kFactory = 93, kMostUp = 36, kMostDown = 48;   // the firmware's own songs, within 2 dB. 9 dB up at most: the limiter takes the peaks; 12 down
-    void matches(uint8_t left, uint8_t comes) {   // Project::loud of each, on the line. One not known: nothing to match, the turn stays as it is
-        const int has = loud ? loud : left, by = has && comes ? match - has + comes : match;
+    uint8_t set = 0;                // the level every song is turned to: its first song's, kept until one is loaded while stopped; 0: not known yet
+    static constexpr int kMostUp = 36, kMostDown = 48;   // 9 dB up at most: the limiter takes the peaks; 12 down
+    // Project::loud of each, on the line. One not known: nothing to match, the turn stays as it is. Not matched to what the song that leaves was
+    // just heard at: that is ENERGY and mutes too, a set thins out before each change, and every such difference would add to the last
+    void matches(uint8_t left, uint8_t comes) {
+        if (!set) set = left ? left : loud;
+        const int by = set && comes ? comes - set : match;
         const int to = by > kMostUp ? kMostUp : by < -kMostDown ? -kMostDown : by;
         const int8_t was = match;
         match = back ? matchWas : (int8_t)to;
@@ -94,7 +98,7 @@ inline SongStart startOf(const Project& next) {
 
 // The phrases Ground `ground` of `next` plays the moment it lands: its lanes', and those of `now` with the same number at another place (a
 // player's own are numbered from the start in every song: the old one left there would be found first). The main loop's, before it posts the
-// change. (A song that lands under a card, which can give a lane another phrase on the same line, brings all: Sequencer::songLand, Ui::songNeeds.)
+// change. (A song whose row lands a card on that line, which can give a lane another phrase there, brings all: Ui::songNeeds.)
 DBOY_COLD __attribute__((noinline)) inline SongNeed needs(const Project& now, const Project& next, int ground) {
     SongNeed need{0};
     const auto bring = [&](int at) { if (at >= 0) need.phrases |= (uint16_t)(1u << at); };

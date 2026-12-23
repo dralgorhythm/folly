@@ -63,6 +63,7 @@ struct StarterDef {
     uint16_t card;        // its id in the deck (app/Cards.h)
     const char* name;     // its name as PROJECTS and the song made from it show it
     uint8_t kit;          // its factory kit (app/FactoryKits.h)
+    uint8_t loud;         // how loud it plays (Project::loud), on its card kit where it names one
     const char* cardKit;  // the card's kit it plays instead when the device read one of that name (app/Kit.h KitBank), or null: the same roles on the factory kit's lanes
     uint16_t bpm;
     uint8_t swing, rest, bars;
