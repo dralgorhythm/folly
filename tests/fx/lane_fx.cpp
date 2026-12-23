@@ -41,10 +41,12 @@ float source(int kind, int i, uint32_t& rng) {
 }
 
 struct Lane {
+    std::vector<uint32_t> lines = std::vector<uint32_t>(cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t)));
     std::unique_ptr<LaneFxPool> pool = std::make_unique<LaneFxPool>();
+    bool was = false;
     LaneChain chain;
     Settings s;
-    Lane() { pool->init(kSr); chain.init(pool.get()); }
+    Lane() { pool->init(kSr, lines.data(), cap::kLaneFx); chain.init(pool.get()); }
     void put(int rec, const EffectDesc* d, int wet) {
         s.rec[rec].effect = d ? d->id : core::kNoUnit;
         if (d) defaults(*d, s.rec[rec].v);
@@ -53,7 +55,8 @@ struct Lane {
     void lay() { chain.set(s, 120.0f); }
     void block(float* l, float* r, bool sounding) {
         pool->step();
-        if (!chain.idle()) chain.process(l, r, kBlock, sounding);
+        if (!chain.idle()) chain.process(l, r, kBlock, sounding, was);
+        was = sounding;
     }
 };
 
@@ -248,9 +251,52 @@ int main(int argc, char** argv) {
         }
         ok(good, "ROOM falls as fast as DECAY says");
     }
+    {   // WET opened by a lock on one hit a bar, 0 for the rest: every one of them is heard as the first, whatever the tempo
+        bool same = true, kept = true, still = true;
+        for (const int bar : {600, 2760, 5000}) {   // blocks: under half a second, 2 s, 3.6 s
+            Lane lane;
+            lane.put(0, find(core::unit::LaneDelay), 0);
+            lane.s.rec[0].v[kOwn] = 0;   // TIME, its shortest
+            lane.s.rec[0].v[kOwn + 1] = 0;
+            lane.lay();
+            float first = 0.0f;
+            for (int hit = 0; hit < 4; ++hit) {
+                float top = 0.0f;
+                for (int b = 0; b < bar; ++b) {
+                    if (b == 0 || b == 100) { lane.s.rec[0].v[WET] = b ? 0 : 1000; lane.lay(); }
+                    float l[kBlock] = {}, r[kBlock] = {};
+                    const bool plays = b < 4;   // count-ok: a short hit, all attack
+                    if (plays) for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.8f * std::exp(-0.02f * (float)(b * kBlock + i));
+                    lane.block(l, r, plays);
+                    if (b > 12 && b < 100) for (float v : l) top = std::max(top, std::fabs(v));   // count-ok: past the hit and before the lock's end
+                    if (b == bar - 1 && bar > 1000) still = still && lane.chain.idle();   // count-ok: past the half second it waits
+                }
+                kept = kept && lane.pool->inUse() == 1;
+                if (!hit) first = top;
+                same = same && top > 0.1f && std::fabs(top - first) < 0.01f * first;
+            }
+        }
+        ok(kept && still, "WET at 0: the effect keeps its unit, and nothing runs");
+        ok(same, "WET opened on one hit a bar: the echo has the hit's attack, every bar");
+    }
+    {   // the governor takes an effect and gives it back: nothing old comes with it
+        Lane lane;
+        lane.put(0, find(core::unit::LaneDelay), 1000);
+        lane.s.rec[0].v[kOwn + 1] = 1000;
+        lane.lay();
+        play(lane, DRUM, 1.0f);
+        const float full = lane.chain.fullCost();
+        lane.chain.shed(1);
+        const auto quiet = [&](int blocks) { float top = 0.0f; for (int b = 0; b < blocks; ++b) { float l[kBlock] = {}, r[kBlock] = {}; lane.block(l, r, false); if (b > 30) for (float v : l) top = std::max(top, std::fabs(v)); } return top; };
+        quiet(200);
+        const bool none = lane.chain.cost() == 0.0f && lane.chain.fullCost() == full && full > 0.0f;
+        lane.chain.shed(0);
+        ok(none && quiet(4000) == 0.0f, "an effect the governor took comes back clean, and its full cost never changed");
+    }
     {   // more than there are units for
         auto pool = std::make_unique<LaneFxPool>();
-        pool->init(kSr);
+        std::vector<uint32_t> lines(cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t)));
+        pool->init(kSr, lines.data(), cap::kLaneFxRunning);
         std::vector<LaneChain> lanes(cap::kLanes);
         Settings s;
         for (Record& r : s.rec) { r.effect = core::unit::LaneChorus; defaults(*find(r.effect), r.v); }
@@ -261,7 +307,7 @@ int main(int argc, char** argv) {
             for (LaneChain& c : lanes) {
                 float l[kBlock], r[kBlock];
                 for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.1f;
-                c.process(l, r, kBlock, true);
+                c.process(l, r, kBlock, true, b > 0);
                 for (float v : l) sane = sane && std::isfinite(v);
             }
         }
