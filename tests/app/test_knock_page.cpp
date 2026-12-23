@@ -315,7 +315,7 @@ void farLamp() {
         int changed = 0;
         const std::vector<uint16_t> lit = picture(r);
         for (size_t i = 0; i < lit.size(); ++i) changed += lit[i] != before[i];
-        ok(changed > 20 && changed < 4000, on + "only round its window: " + std::to_string(changed) + " pixels");
+        ok(changed > 20 && changed < 2500, on + "only round its window: " + std::to_string(changed) + " pixels");
         r.ui->turn(0, 1);
         listen(r, kTick);
         ok(r.ui->farLamp() == 0, on + "a knob ends it at once");

@@ -274,17 +274,20 @@ void drawPorch(Canvas& cv, const PorchScene& s) {
 #if DBOY_KNOCK
 // The window and the light it throws before it, in the picture's own pixels. Few on purpose: a lamp that did this everywhere would be an ornament.
 void drawFarLamp(Canvas& cv, const Backdrop* scene, int lit) {
-    static constexpr struct { core::UnitId place; Pane window, before; float halo; } kLamps[] = {
-        {core::unit::Fireflies, {148, 77, 2, 1}, {0, 0, 0, 0}, 3.5f},
-        {core::unit::Prism, {276, 127, 4, 4}, {275, 136, 6, 1}, 7.0f},
+    static constexpr struct { core::UnitId place; Pane window, before[2]; float halo; } kLamps[] = {   // before: the two strips of it on the ice
+        {core::unit::Fireflies, {148, 77, 2, 1}, {}, 2.0f},
+        {core::unit::Prism, {276, 127, 4, 4}, {{275, 136, 6, 1}, {276, 139, 4, 1}}, 7.0f},
     };
+    constexpr float kNear = 4.0f;   // a smaller halo is a far lamp's: a faint ring and no more
     if (!scene || !lit) return;
     const float a = (float)lit / (float)kLampFull;
     for (const auto& l : kLamps) {
         if (views::backdropOf(l.place) != scene) continue;
-        glow(cv, (float)l.window.x + 0.5f * (float)l.window.w, (float)l.window.y + 0.5f * (float)l.window.h, l.halo, 0.6f * a);
+        const float x = (float)l.window.x + 0.5f * (float)l.window.w, y = (float)l.window.y + 0.5f * (float)l.window.h;
+        if (l.halo < kNear) art::disc(cv, nearest(x * (float)P), nearest(y * (float)P), nearest(l.halo * (float)P), kGlow, nearest(72.0f * a));
+        else glow(cv, x - 0.5f, y - 0.5f, l.halo, 0.6f * a);   // (it takes a pixel, and lights from its middle)
         pane(cv, l.window, a);
-        if (l.before.w) pane(cv, l.before, 0.7f * a);
+        for (const Pane& b : l.before) if (b.w) pane(cv, b, 0.7f * a);
     }
 }
 #endif
