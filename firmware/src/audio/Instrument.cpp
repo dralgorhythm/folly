@@ -366,7 +366,13 @@ void Instrument::syncParts() {
     // all have followed it, a lane a block does, and none in a block that starts a step's notes. (Not while it is parked: a song's own
     // knobs keep their line. Nor when the notes wait for this block's sounds: binding_)
     const bool busy = nev_ > 0 || (seq_ && seq_->lineAhead((int)blockFrames_));
-    const uint32_t moved = res_.recompose(!tp_->temp.spread || binding_ > 0 ? kSounds : busy ? 0 : 1);
+    // What a knob of the panel moved is looked for in turn (Resolver::kLooks), but in every sound at once where it has to be there now: notes or a step
+    // start, the last block's step line played its cards or TEMP landed, the song turned a knob or brought other sounds.
+    const uint32_t turned = tp_->knobs.moved | (uint32_t)(uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on) << 8;   // count-ok: beside a byte
+    const bool every = busy || wasBusy_ || syncAll_ || binding_ > 0 || tp_->temp.spread || turned != seenTurned_;
+    wasBusy_ = busy;
+    seenTurned_ = turned;
+    const uint32_t moved = res_.recompose(!tp_->temp.spread || binding_ > 0 ? kSounds : busy ? 0 : 1, every ? kSounds : Resolver::kLooks);
     if (tp_->temp.spread && !res_.waiting()) tp_->temp.spread = 0;
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
