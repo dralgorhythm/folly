@@ -267,7 +267,7 @@ void Ui::easedPage(int16_t* v, int page) const {
     ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
 }
 void Ui::easedFx(int16_t* v, int n, int view) const {
-    ease_.to(v, n, 1u << 30 | (uint32_t)view << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return i >= kFxParams || fxDef(view, i).list != nullptr; });
+    ease_.to(v, n, 1u << 30 | (uint32_t)view << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return (i >= kFxParams && view != FX_PUNCH) || fxDef(view, i).list != nullptr; });
 }
 
 void Ui::chase(UiFrameState& f) const {

@@ -21,6 +21,8 @@ void FxSection::init(float sr) {
     duck_.prepare(sr);
     punch_.prepare(sr);
     tone_.prepare(sr);
+    into_.setTime(20.0f, sr);
+    into_.snap(0.0f);
     comp_.prepare(sr);
     if (!rack_) rack_ = new lane::LaneRack;
     if (!scope_) scope_ = new lane::LaneScope;
@@ -82,6 +84,9 @@ void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     punch_.set(punchAmount(fx.punch[kPunchAmount]), (int)(fxReal(fxDef(FX_PUNCH, kPunchReso), fx.punch[kPunchReso]) * 10.0));
     width_.set(mixWidth(fx.punch[kPunchWidth]));   // the master WIDTH, after COMP
     tone_.set(toneDb(fx.punch[kPunchLow]), toneDb(fx.punch[kPunchMid]), toneDb(fx.punch[kPunchHigh]));
+    const auto share = [&](int i) { return (float)fx.punch[i] * (1.0f / 127.0f); };
+    grit_.set((int)(share(kPunchDrive) * 1000.0f + 0.5f), (int)(share(kPunchBits) * 1000.0f + 0.5f), (int)(share(kPunchRate) * 1000.0f + 0.5f));
+    into_.set(share(kPunchInto));
     applied_ = fx;
     bpm_ = bpm;
     rack_->setBpm((float)bpm);
@@ -167,7 +172,9 @@ float FxSection::asleepUnits() const {
         if (partOf_[k] >= 0 && amp_[k].running() && amp_[k].resting()) u += cost::ampCost(ampSet_[partOf_[k]].model, ampSet_[partOf_[k]].lite);
     for (int e = 0; e < EFFECTS; ++e) {
         if (!sleeping_[e] || byp_[e].tgt < 0.5f) continue;
-        for (int p = 0; p < kSounds; ++p) if (send_[p][e].tgt > 0.0f) { u += kCost[e]; break; }
+        bool fed = false;
+        for (int p = 0; p < kSounds; ++p) fed = fed || send_[p][e].tgt > 0.0f || (e == REVERB && into_.tgt > 0.0f && send_[p][DELAY].tgt > 0.0f);
+        if (fed) u += kCost[e];
     }
     return u;
 }
@@ -185,7 +192,7 @@ bool FxSection::active() const {
     if (punch_.running() || punch_.model() == FxPunch::REPEAT) return true;
     if (!(width_.held() && width_.cur == 1.0f) || width_.tgt != 1.0f) return true;   // the master WIDTH off its centre (or gliding home)
     if (ducking() || unheard()) return true;
-    return tone_.running() || comp_.running();
+    return tone_.running() || comp_.running() || grit_.running();
 }
 
 // DUCK runs while a lane listens to it and it has a depth, or is still letting go of the last hit. (Between two hits too: a dry song that
@@ -306,9 +313,14 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         }
     }
     if (cyc_) { cycles_->amp += ampC; cycles_->mix += (cyc_() - tMix) - ampC; }
+    bool echoed = false;   // DELAY ran in this block, and retL_ and retR_ are what it gave back (it comes right before REVERB)
     for (int e = 0; e < EFFECTS; ++e) {
         bool sending = false;
         for (int p = 0; p < kSounds; ++p) sending = sending || send_[p][e].tgt > 0.0f || !send_[p][e].settled();
+        const bool echo = e == REVERB && echoed && (into_.tgt > 0.0f || !into_.held());   // INTO REVERB
+        if (echo) into_.advance(n);
+        else if (e == REVERB) into_.snap(into_.tgt);
+        sending = sending || echo;
         // bypassed by the ladder: faded out over a few ms, then not run at all (what is in its lines stays frozen until it is given back)
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-3f) { wasByp_[e] = true; continue; }
         if (wasByp_[e]) { wasByp_[e] = false; if (e == DELAY) delay_.wake(); else if (e == REVERB) reverb_.wake(); sleeping_[e] = false; quiet_[e] = 0; }
@@ -316,7 +328,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         if (sleeping_[e]) {   // a send up is not enough: something has to reach it. Woken here, so its settings are the ones just applied
             byp_[e].snap(byp_[e].tgt);        // (a bypass taken while asleep needs no fade: it must not wake the effect just to fade it out)
             if (byp_[e].tgt < 0.5f) { wasByp_[e] = true; continue; }
-            bool heard = false;
+            bool heard = echo && peak_[DELAY] * into_.cur > kSilent;
             for (int k = 0; k < nLive && !heard; ++k) {
                 const int p = live[k];
                 const float g = send_[p][e].tgt;   // the same measure as `fed` below, or it would wake and fall back asleep
@@ -372,6 +384,10 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
                 for (int i = 0; i < n; ++i) { const float g = sm.next(); busL_[i] += xl[i] * g; busR_[i] += xr[i] * g; }
             }
         }
+        if (echo) {
+            const float b = byp_[DELAY].cur;
+            for (int i = 0; i < n; ++i) busL_[i] += (retL_[i] + retR_[i]) * (into_.from + into_.step * (float)(i + 1)) * b;
+        }
         float fed = 0.0f;
         if (mono) {
             for (int i = 0; i < n; ++i) fed = fmaxf(fed, fabsf(busL_[i]));
@@ -392,6 +408,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         else if (byp_[e].held()) { const float b = byp_[e].cur; for (int i = 0; i < n; ++i) { outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; } }
         else for (int i = 0; i < n; ++i) { const float b = byp_[e].next(); outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; }
         peak_[e] = pk;
+        if (e == DELAY) echoed = !bad;
         // asleep: nothing coming in and the tail below -100 dBFS for as long as the effect's longest delay plus a second (an echo is silent
         // until it arrives, so a long delay must not fall asleep between two echoes)
         const int need = (int)(sr_ * (e == DELAY ? FxDelay::kMaxMs * 0.001f + 1.5f : 1.0f));
@@ -401,6 +418,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     }
     const uint32_t tP = cyc_ ? cyc_() : 0;
     punch_.process(outL, outR, n);
+    if (grit_.running()) grit_.process(outL, outR, retL_, retR_, n, sr_);
     if (cyc_) cycles_->punch += cyc_() - tP;
     const uint32_t tC = cyc_ ? cyc_() : 0;
     tone_.process(outL, outR, n);
@@ -425,6 +443,8 @@ void FxSection::clear() {
     duck_.reset();
     punch_.reset();
     tone_.reset();
+    grit_.reset();
+    into_.snap(into_.tgt);
     for (int k = 0; k < cap::kAmpSlots; ++k) amp_[k].reset();
     rack_->clear();
     for (int p = 0; p < kSounds; ++p)

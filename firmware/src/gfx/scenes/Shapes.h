@@ -73,6 +73,8 @@ struct Passing {
     void draw(Canvas& cv, const int16_t* ys, int floor, uint32_t c) const;
 };
 
+float stair(float at, float tall, float hard);   // a height on floors `tall` apart; `hard` 0..1: from a slope to steps
+
 }  // namespace scenes
 }  // namespace gfx
 
