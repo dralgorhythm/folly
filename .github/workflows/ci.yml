@@ -390,7 +390,7 @@ jobs:
         env:
           CMAKE_C_COMPILER_LAUNCHER: ccache
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
-        run: python3 tools/card_files.py && cat content/made/kits/*.KIT content/made/phrases/*.PHR | sha256sum   # the same on every compiler
+        run: python3 tools/card_files.py   # its sum is the content job's too
       - name: Keep what this build used
         if: always()
         run: ccache -s && ccache --evict-older-than 2700s

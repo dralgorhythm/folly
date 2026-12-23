@@ -370,6 +370,8 @@ def main(argv):
             if f.endswith(".KIT") and f[:-4] not in [k["name"] for k in data["kits"]]:
                 os.remove(os.path.join(OUT, f))
         write(data, src, OUT, errs)
+        if not errs:
+            open(os.path.join(OUT, ".made"), "w").write("".join(k["name"] + ".KIT\n" for k in data["kits"]))   # the build's stamp, and tools/card_files.py's list
     if argv[1] == "play" and not errs:
         os.makedirs(argv[2], exist_ok=True)
         for k in data["kits"]:

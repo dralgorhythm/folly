@@ -40,12 +40,13 @@ TIERS = {
     "wasm": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
              "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",
              "tests/CMakeLists.txt", "tests/app", "tests/midi", "tests/play", "content", "tools/prs.py", "tools/bake_banks.cpp", "tools/ci_emsdk.sh",
-             "tools/card_files.py", "tools/card_kits.py", "tools/starters.py", "tools/engine_presets.py", "tools/phrase_level.py", "tools/phrases.py"],
+             "tools/card_files.py", "tools/card_kits.py", "tools/starters.py", "tools/engine_presets.py", "tools/phrase_level.py", "tools/phrases.py",
+             "tools/kept.py", "tools/sound_places.py", "tests/engines"],
 }
 # The site runs drumboy.wasm, so a change to anything it is built from reruns them too.
 TIERS["browser"] = list(TIERS["wasm"])
 # The kernel tests run in WASM against the host's goldens (tests/kernels.cmake); drumboy.wasm is not built from them, so not T4.
-TIERS["wasm"] += ["tests/kernels.cmake", "tests/core", "tests/worlds", "tests/engines"]
+TIERS["wasm"] += ["tests/kernels.cmake", "tests/core", "tests/worlds"]
 
 
 def git(*args):

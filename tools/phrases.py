@@ -208,9 +208,11 @@ def main(argv):
         os.makedirs(CARD, exist_ok=True)
         for f in os.listdir(CARD):
             os.remove(os.path.join(CARD, f))
-        for f, b in card_files().items():
+        files = card_files()
+        for f, b in files.items():
             open(os.path.join(CARD, f), "wb").write(b)
             print("wrote content/made/phrases/%s" % f)
+        open(os.path.join(CARD, ".made"), "w").write("".join(f + "\n" for f in files))   # the build's stamp, and tools/card_files.py's list
         return 0
     if argv[1] == "check" and not errs:
         for path, text in tables:
