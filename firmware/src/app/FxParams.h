@@ -42,6 +42,8 @@ float mixWidth(int stored);
 
 enum class FxUnit : uint8_t { Pct, Ms, Sec, Hz, Db, List };
 
+constexpr int kFarFrom = 112;   // count-ok: where a knob with a `far` leaves its even curve (DECAY: 7.3 s)
+
 struct FxParamDef {
     const char* name;
     FxUnit unit;
@@ -51,6 +53,7 @@ struct FxParamDef {
     float defReal;            // the default, in real units (a list: its index)
     const char* const* list;  // a list: its names; the value is the index
     const char* top = nullptr;   // shown instead of the value at the top stop (127): REVERB DECAY's FREEZE
+    float far = 0.0f;            // the value at the last stop under that word: from kFarFrom on, the stops reach for it instead of `b` (0: they do not)
 };
 
 const char* fxViewName(int view);
@@ -58,6 +61,7 @@ const FxParamDef& fxDef(int view, int i);   // (FX_SENDS: i 0..2 are DELAY, REVE
 int fxCount(int view);                      // knobs in the view that hold a value
 int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB, the three DUCK values for COMP
 inline int fxMax(const FxParamDef& d) { return d.list ? d.nList - 1 : 127; }
+int16_t decayFromOld(int16_t v);            // REVERB DECAY as songs stored it while it ended at 12 s: the stop nearest that tail now
 int fxDefault(int view, int i);             // the default as the stored number
 double fxReal(const FxParamDef& d, int v);  // the value in real units (a list: the index)
 void formatFx(Text& out, const FxParamDef& d, int v);

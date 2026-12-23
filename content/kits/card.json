@@ -159,7 +159,7 @@
        {"role": "perc", "sample": "ATTIC PERC/Cowbell.wav", "colour": {"REVERB": 100, "LOUD": 19}, "level": -87},
        {"role": "perc", "sample": "SHED BREAK/Two Left Shoes 110.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 60}, "level": 21, "colour": {"LOUD": 20}}]},
     {"name": "NO DRUMMER", "group": "TAPE", "starter": "S03", "about": "no drums: thunder, a finger snap, an ocarina and a harp by the sea",
-     "fx": {"DELAY": {"MODEL": "REVERSE", "CHARACTER": 50, "MODE": "1/4", "FEEDBACK": 35}, "REVERB": {"MODEL": "HALL", "SIZE": 85, "DECAY": 6.0, "DAMP": 4500, "PRE-DLY": 40, "LOW CUT": 180}, "PUNCH": {"MODEL": "TAPE"}},
+     "fx": {"DELAY": {"MODEL": "REVERSE", "CHARACTER": 50, "MODE": "1/4", "FEEDBACK": 35}, "REVERB": {"MODEL": "HALL", "SIZE": 85, "DECAY": 18, "DAMP": 4500, "PRE-DLY": 40, "LOW CUT": 180}, "PUNCH": {"MODEL": "TAPE"}},
      "sounds": [
        {"role": "kick", "preset": 446, "colour": {"REVERB": 300, "LOUD": 10}, "level": -156},
        {"role": "snare", "preset": 433, "colour": {"REVERB": 450, "LOUD": 16}, "level": -96},

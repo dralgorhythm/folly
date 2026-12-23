@@ -302,6 +302,14 @@ target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_MANUA
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
 
+# FINDS (app/Finds.h), a staged option: what a player tries is noticed once, told after STOP, kept on the card (tests/app/test_finds.cpp)
+add_executable(finds_test app/test_finds.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(finds_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(finds_test)
+target_compile_definitions(finds_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_FINDS=1)
+target_compile_options(finds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME finds COMMAND finds_test)
+
 # Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_key_answers.cpp)
 add_executable(key_answers_test app/test_key_answers.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(key_answers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -803,6 +811,13 @@ target_include_directories(mover_wave_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 target_compile_options(mover_wave_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(mover_wave_test PRIVATE fw_dsp)
 add_test(NAME mover_wave COMMAND mover_wave_test)
+
+# The movers played, four a lane (firmware/src/audio/Movers.h, W100): what they add up to, when a hit counts, and that no click of a knob is one in the sound.
+add_executable(movers_test audio/test_movers.cpp)
+target_include_directories(movers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(movers_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(movers_test PRIVATE fw_dsp)
+add_test(NAME movers COMMAND movers_test)
 
 # The filming tool for the site's lessons and demos (web/film/film.cpp): the browser's instrument (web/src/web_api.cpp) built for this computer. The test
 # plays every script in web/film and films nothing, so a change that breaks a lesson fails here and not on the site.

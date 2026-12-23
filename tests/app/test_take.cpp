@@ -202,6 +202,36 @@ static void testTake() {
             r.key(Key::Stop);
         }
     }
+    {   // a card that lay on the table before the take is heard in it, so the song has it too
+        const uint16_t under = cardId("D07");
+        const auto lay = [&](Rig& r) { r.ui->keyDown(Key::Spare); r.tap(0); r.ui->keyUp(Key::Spare); };
+        const auto mute = [](Rig& r, int l) { r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Mute); r.tap(l); r.ui->keyUp(Key::Mute); r.ui->keyUp(Key::Shift); };
+        Rig r; setUp(r, false);
+        r.key(Key::Play); to(r, 2); lay(r); to(r, 18);
+        ok(r.tp.cards.idAt(CardSlot::What) == under && !r.tp.cards.isSongs(CardSlot::What), "a card played before REC is the hand's");
+        r.key(Key::Rec); to(r, 20); r.key(Key::Rec); r.ui->tick();
+        ok(!r.pj->nRowEvents && !r.tp.cards.isSongs(CardSlot::What), "REC on and off with nothing done leaves the song and the card alone: " + lines(*r.pj));
+        r.key(Key::Rec); mute(r, 2); to(r, 24);
+        r.key(Key::Stop); r.run(1); r.ui->tick();
+        const std::string card0 = "0:0 " + L + "/" + std::to_string(r.ui->sel()) + "/" + card + "; ";
+        ok(lines(*r.pj).find(card0) != std::string::npos && has(r.toast(), "2 CHANGES KEPT"), "the take keeps the mute and the card: " + lines(*r.pj) + r.toast());
+        ok(!r.tp.cards.any(), "and the card goes home with the song");
+        const auto held = [](Rig& x, Key k) { x.ui->keyDown(k); x.run(1); x.ui->tick(); x.ui->keyUp(k); x.ui->tick(); };   // (as a finger does: what the song lands comes while the key is down)
+        const int steps = r.ui->undoing().undos();
+        held(r, Key::Play); to(r, 3);
+        ok(r.tp.cards.idAt(CardSlot::What) == under && r.tp.cards.isSongs(CardSlot::What), "played back, it lies there as it was heard");
+        held(r, Key::Stop);
+        ok(r.ui->undoing().undos() == steps && !r.tp.cards.any(), "what the song lands at PLAY and takes home at STOP is no step of UNDO: " + std::to_string(r.ui->undoing().undos() - steps));
+        r.key(Key::SongK);
+        ok(!r.pj->nRowEvents, "one UNDO takes both out: " + lines(*r.pj) + r.toast());
+        // the song has that place already: its own card stays the one it plays
+        Rig q; setUp(q, false);
+        rowEventAdd(*q.pj, 1, 4, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, under});
+        q.key(Key::Play); to(q, 2); lay(q); to(q, 18);
+        q.key(Key::Rec); mute(q, 2); to(q, 24);
+        q.key(Key::Stop); q.run(1); q.ui->tick();
+        ok(lines(*q.pj).find("0:0 " + L) == std::string::npos && has(q.toast(), "1 CHANGE"), "a place the song uses is left to it: " + lines(*q.pj) + q.toast());
+    }
     {   // a full song says what it lost
         Rig r; setUp(r, false);
         while (rowEventAdd(*r.pj, 0, (uint32_t)(r.pj->nRowEvents % 32), core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, 9, 0, 0})) {}

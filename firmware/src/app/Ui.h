@@ -33,6 +33,7 @@
 #include "app/modes/ListenMode.h"
 #include "app/modes/SourceMode.h"
 #include "app/modes/WorldMode.h"
+#include "app/Finds.h"
 #include "app/Learned.h"
 #include "midi/ControlMap.h"
 #include "gfx/pages/Stones.h"
@@ -94,6 +95,9 @@ class Ui : public Panel, public ViewSource {
     void midiKnobs();                           // each pass, after midiIn: the learned knobs turn, and a changed list is written once stopped
     void readControllers();                     // at start-up: the list on the card
     const LearnedList& controllers() const { return learned_; }
+#if DBOY_FINDS
+    const Finds& finds() const { return finds_; }   // (app/UiFinds.cpp)
+#endif
     void chordKeys(const NoteSet& down);   // the keyboard that sets the chord (app/ChordKeys.h): the notes held, each pass before midiControl; UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
 
@@ -356,6 +360,7 @@ class Ui : public Panel, public ViewSource {
     // The same while the music plays (app/SongSwap.h): the song waits beside the one playing and takes its place on a bar line.
     bool loadsPlaying() const;
     void loadPlaying(int slot);
+    int songLeft() const;
     void nameLoad(int slot, const char* name);                  // a song load, as UNDO calls it
     void saysLoaded(bool fellBack, int missing, int reset);     // what it says once it is in
     Str<16> leftName_;   // the song a load leaves with changes that no save holds
@@ -365,9 +370,11 @@ class Ui : public Panel, public ViewSource {
     void songCalledOff();   // the one that waits gives up its bar line
     void songKits();
     const char* slotKitMissing();
+    void otherSong();
     void songLanded();   // what follows from the project being another song, with the music going on
     struct NextSong {
         bool on = false, posted = false;
+        bool end = false;        // chosen in the last slot of the song that plays: it waits for that song's end, not for the next bar line
         int16_t slot = 0;
         int16_t missing = 0;
         int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
@@ -483,6 +490,18 @@ class Ui : public Panel, public ViewSource {
     Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr, uint16_t group = 0);   // a turn of `bd` by `d`, `to` set to `d`, or neither: MORPH at `d`. `group`: MIX lanes whose knob turns along. TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
     LearnedList learned_;
+    // FINDS (app/Finds.h), nothing in a build without it
+#if DBOY_FINDS
+    Finds finds_;
+    void songCame() { finds_.songCame(pj_, lib_); }   // another song is in memory: loaded, landed, or brought back by UNDO
+    void findsTick();
+    void readFinds();
+    void writeFinds();
+#else
+    void songCame() {}
+    void findsTick() {}
+    void readFinds() {}
+#endif
     KnobRef learnKnob_;
     Str<16> learnName_;
     void writeLearned();
