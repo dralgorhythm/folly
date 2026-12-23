@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app/PresetFile.h"
+#include "app/SongSwap.h"
 #include "app/Toasts.h"
 #include "audio/CardBanks.h"
 #include "board/Card.h"
@@ -88,7 +89,7 @@ bool need(int i) {
 
 void keepLanesSounding() { app::keepLanesSounding(*project, *samples, laneHeard); }
 
-// The song that waits for its bar line (app/SongSwap.h), and whether its first Ground's samples are all in memory or never will be.
+// The song that waits for its bar line (app/SongSwap.h), and whether the samples of the Ground it starts on are all in memory or never will be.
 static const app::Project* waiting = nullptr;
 static bool waitingReady = false;
 
@@ -123,7 +124,7 @@ void loadNeededSamples() {
     const int pats[] = {transport.pat, transport.nextPat};
     for (int pi : pats)
         if (pi >= 0 && !needGround(*project, project->grounds[pi])) return;
-    if (waiting && !waitingReady && needGround(*waiting, waiting->grounds[0])) waitingReady = true;
+    if (waiting && !waitingReady && needGround(*waiting, waiting->grounds[app::songswap::startOf(*waiting).ground])) waitingReady = true;
     // then those of the kit the song's next slot plays on (app/KitSwap.h): staged by the main loop, which this is, so it does not change under the read
     app::SongKitLog& sk = transport.songKit;
     if (sk.fed != sk.asks && transport.kit.staged && needKit(*transport.kit.staged)) sk.fed = sk.asks;
@@ -135,7 +136,7 @@ void songWaits(const app::Project* pj) {
     if (pj) notFitting = -1;
 }
 bool songReady() { return !waiting || waitingReady; }
-bool songLost() { return waiting && !waitingReady && !board::card.mounted() && !recording() && !needGround(*waiting, waiting->grounds[0]); }
+bool songLost() { return waiting && !waitingReady && !board::card.mounted() && !recording() && !needGround(*waiting, waiting->grounds[app::songswap::startOf(*waiting).ground]); }
 
 void feedNewSong() {
     memset(laneHeard, 0, sizeof(laneHeard));

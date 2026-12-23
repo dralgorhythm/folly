@@ -355,6 +355,7 @@ void sanitize(Ground& g) {
     clampTo(g.rest, EN_BREAK, EN_PEAK);
     g.fxOff &= kFxOffAll;
     clampTo(g.flatNinths, 0, 1);
+    clampTo(g.plainPeak, 0, 1);
     for (int i = 0; i < cap::kLanes; ++i) {
         LaneHead& h = g.lanes[i];
         for (const LaneByte& b : kLaneBytes) {   // each value in its range (app/LaneBytes.h)
