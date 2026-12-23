@@ -9,6 +9,10 @@ namespace lane {
 
 class LaneRack {
    public:
+    // On the board the first one made (the instrument's) sits in DTCM (memory/FirstFast.h): what an effect remembers between blocks is a
+    // third of what a lane's effects would wait for in SDRAM. Their lines are there, and stay.
+    static void* operator new(size_t bytes);
+    static void operator delete(void* p);
     void init(float sampleRate, uint32_t* lines, int n);   // LaneFxPool::init's memory; boot only
     void setAmps(FxAmp* amps, int8_t* holder, int n) { pool_.setAmps(amps, holder, n); }   // LaneFxPool's; before init
     void set(int lane, const Settings& s);   // control rate; the same settings again cost a compare
