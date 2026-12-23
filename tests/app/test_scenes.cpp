@@ -12,6 +12,8 @@
 #include "ScreenStates.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
+#include "engines/Metal.h"
+#include "engines/Modal.h"
 #include "fx/FxModels.h"
 
 namespace {
@@ -158,6 +160,53 @@ int alive(const Case& c) {
     r.engine(c.engine, c.key, 0);
     for (const auto& [i, v] : c.set) r.sound(3).params[i] = (int16_t)v;
     return moves(c.name, r, 3, c.engine == core::unit::Prism && c.key == Key::Flt2 ? kMostSweep : kMostJump);
+}
+// A list knob has nothing between two of its values, so the scene goes over from one to the other (gfx::Swap): nearly every picture moves, the first is
+// about half way at most, and by the sixth it is all but there. Knob by knob, a click at a time through the list.
+struct ListKnob { const char* name; core::UnitId engine; Key key; int right, param, knob; };
+constexpr ListKnob kLists[] = {
+    {"METAL SET", core::unit::Metal, Key::Flt1, 0, engines::metal::SET, 0},
+    {"MODAL MATERIAL", core::unit::Modal, Key::Flt2, 0, engines::modal::MATERIAL, 0},
+    {"PRISM TYPE", core::unit::Prism, Key::Flt2, 0, px::FTYPE, 4},
+    {"PRISM filter 2 TYPE", core::unit::Prism, Key::Flt2, 2, px::F2_TYPE, 0},
+};
+int goesOver(const ListKnob& k) {
+    constexpr int kPictures = 9;
+    Rig r;
+    r.engine(k.engine, k.key, k.right);
+    int16_t& v = r.sound(3).params[k.param];
+    v = 0;
+    if (k.engine == core::unit::Prism) r.sound(3).params[px::CUTOFF] = 500;
+    Film f{r, 3, {}, {}, {}};
+    int fails = 0;
+    for (int click = 0;; ++click) {
+        f.pass(2000);
+        f.look();
+        f.look();
+        std::vector<uint8_t> film[kPictures], from = f.now;
+        const int had = v;
+        r.ui->turn(k.knob, 1);
+        if (v == had) { fails += !click; break; }
+        int moved = 0;
+        for (auto& picture : film) {
+            f.pass(Film::kFrameMs);
+            f.look();
+            moved += f.now != f.was;
+            picture = f.now;
+        }
+        f.pass(2000);
+        f.look();
+        const auto way = [&](const std::vector<uint8_t>& picture) {   // how far it is, in a hundred: 0 `from`, 100 where it ends
+            int64_t off = 0, left = 0;
+            for (size_t i = 0; i < picture.size(); ++i) off += abs(picture[i] - from[i]), left += abs(picture[i] - f.now[i]);
+            return (int)(100 * off / (off + left + 1));
+        };
+        const int first = way(film[0]), sixth = way(film[5]);
+        const bool ok = film[0] != from && moved >= kPictures - 2 && first < 60 && sixth > 60;
+        printf("%s %-20s click %d: %d of %d pictures move, the first is %d%% of the way, the sixth %d%%\n", ok ? "    " : "FAIL", k.name, click + 1, moved, kPictures, first, sixth);
+        fails += !ok;
+    }
+    return fails;
 }
 const char* samplerName(int page) { return page == PG_SMP ? "SAMPLER sample" : page == PG_SFLT ? "SAMPLER filter" : page == PG_SAMP ? "SAMPLER amp" : "SAMPLER grit"; }
 constexpr int kSamplerPages[] = {PG_SMP, PG_SFLT, PG_SAMP, PG_GRIT};
@@ -545,6 +594,7 @@ int main() {
     for (const int page : {PG_LOOP, PG_SLC}) fails += aliveCut(page);
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSlice(k);
     for (const Case& c : kCases) fails += alive(c);
+    for (const ListKnob& k : kLists) fails += goesOver(k);
     for (const bool open : {false, true}) fails += aliveColour(open);
     for (const Moving& m : kMovers) fails += moved(m);
     fails += movedSampler();

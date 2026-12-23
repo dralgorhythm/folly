@@ -113,6 +113,9 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f, uint
 static void showLate(const UiFrameState& f, const engines::PageDef& pg, int16_t* v, int n) {
     if (f.late >= 0 && f.late < cap::kPageKnobs && pg.knob[f.late] < n) v[pg.knob[f.late]] = (int16_t)f.lateValue;
 }
+static Swap swapOf(const UiFrameState& f, const engines::PageDef& pg) {
+    return f.swap >= 0 && f.swap < cap::kPageKnobs ? Swap{pg.knob[f.swap], f.lateValue, f.swapMs} : Swap{};
+}
 static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const Sound& so = pj.sounds[ui.part()];
@@ -128,7 +131,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         showLate(f, pg, v, engines::prism::kParams);
         const int cutoff = v[engines::prism::CUTOFF];
         if (scene && pos < 0) ui.heardNow(v, engines::prism::kParams);
-        drawPrismFace(cv, pg, PrismFaceIn{v, cutoff, scene ? ui.laneMs() : 0, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, scene ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast)});
+        drawPrismFace(cv, pg, PrismFaceIn{v, cutoff, scene ? ui.laneMs() : 0, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, scene ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast), swapOf(f, pg)});
         return;
     }
     if (page >= kFaceEngine) {
@@ -139,7 +142,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         shownParams(ui.pattern(), pos, so, v, nd);
         if (enginePageOf(page) < np) {
             showLate(f, pages[enginePageOf(page)], v, nd);
-            const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(so.engine + kCast)};
+            const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(so.engine + kCast), swapOf(f, pages[enginePageOf(page)])};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
                 if (pos < 0) ui.heardNow(v, nd);
                 for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);   // (a scene shows the turn; a wave face plays the values)
