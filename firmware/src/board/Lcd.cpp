@@ -216,9 +216,9 @@ void Lcd::start(const gfx::Canvas& frame) {
     uint32_t* sig = reinterpret_cast<uint32_t*>(gStrip);
     frame.signatures(sig, kTileW, kStripRows, kTilesX, kStrips, gInkNew);
     const uint32_t base = frame.base();
-    const uint32_t was = open_, all = (1u << kTilesX) - 1;
+    const uint32_t all = (1u << kTilesX) - 1;
     open_ = first_ ? all : all >> (kTilesX - (frame.openTo() - frame.openFrom()) / kTileW) << frame.openFrom() / kTileW;   // (at least a tile)
-    if (base != base_ || (was & open_) != all) whole_ = (1u << kStrips) - 1;   // a new background or backdrop: the pixels under the ink moved too, so a changed tile goes whole
+    if (base != base_) for (uint32_t& bits : under_) bits = all;   // a new background or backdrop: the pixels under the ink moved too, so a changed tile goes whole
     base_ = base;
     for (int s = 0; s < kStrips; ++s) {
         uint32_t bits = dirty_[s];   // (owed)
@@ -241,14 +241,14 @@ bool Lcd::resume(uint32_t budgetUs) {
     bool cut = false;
     do {
         const int s = strip_ < kFirstStrips ? strip_ : kFirstStrips + (from_ + strip_ - kFirstStrips) % kRest;
-        const uint32_t bits = dirty_[s] & open_, whole = whole_ >> s & 1;
+        const uint32_t bits = dirty_[s] & open_, whole = under_[s];
         if (bits && strip_ >= kFirstStrips) {   // (a strip with nothing to look at takes no time, and ends nothing)
             if (went_ && over()) { cut = true; break; }
             went_ = true;
         }
         ++strip_;
         dirty_[s] &= ~open_;
-        whole_ &= ~(1u << s);
+        under_[s] &= ~bits;
         if (!bits) continue;
         const int y0 = s * kStripRows;
         // the columns with a tile to look at. A gap of clean ones is left out where it is wide enough to pay for reading the list once more.
@@ -284,7 +284,7 @@ bool Lcd::resume(uint32_t budgetUs) {
             hash_[s][tx] = h;
             // Outside both frames' ink the tile is background in both, so only the union can differ (the whole tile when the panel's
             // content is unknown). An empty union with changed pixels cannot happen; the whole tile then, to be safe.
-            const uint32_t box = first_ || whole ? 0 : gfx::Canvas::inkUnion(was, gInkNew[i]);
+            const uint32_t box = first_ || (whole >> tx & 1) ? 0 : gfx::Canvas::inkUnion(was, gInkNew[i]);
             const int bx0 = box ? (int)(box & 255) : 0, bx1 = box ? (int)(box >> 8 & 255) : kTileW;
             const int by0 = box ? (int)(box >> 16 & 255) : 0, by1 = box ? (int)(box >> 24) : kStripRows;
             const int x = tx * kTileW;

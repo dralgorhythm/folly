@@ -109,9 +109,7 @@ void pool(Canvas& cv, float x, float wide, float tall, uint32_t c, int alpha) {
 }
 
 void openEdge(Canvas& cv, uint32_t c) {
-    constexpr int kEdge = 4;
-    if (cv.openFrom()) cv.fill(cv.openFrom(), 0, kEdge, kHeight, c);
-    else if (cv.openTo() < kWidth) cv.fill(cv.openTo() - kEdge, 0, kEdge, kHeight, c);
+    cv.edge(4, c);
 }
 
 void says(Canvas& cv, const char* what, int mid, int y) {

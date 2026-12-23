@@ -539,11 +539,11 @@ int main() {
             screenDark = dark;
         }
 #endif
-        // the screen: redrawn when something changed, at most ~30 times a second
+        // the screen: redrawn when something changed, at most ~30 times a second (a slide from place to place: ~75, each a strip of it)
         // A frame goes out over one or more passes (gLcdPassUs); the display list stays as it is until it is all out.
         bool frameOut = false;
         if (lcd.busy()) frameOut = lcd.resume(gLcdPassUs);
-        else if (!screenDark && (lcd.owed() || (ui->revision() != drawnRev && now - lastFrame >= 33))) {
+        else if (!screenDark && (lcd.owed() || (ui->revision() != drawnRev && now - lastFrame >= ui->pictureEveryMs()))) {
             drawnRev = ui->revision();
             lastFrame = now;
             ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input
