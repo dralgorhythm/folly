@@ -57,6 +57,7 @@ void Ui::settle() {
     browseMode_.fix();
     ensurePage();
     fixPage();
+    slotPages_.settle();
     stepMode_.fix();
     if (ps.held.on && ps.held.idx >= lane().len) ps.held.off();
     if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].len)) ps.closeLock();
@@ -206,10 +207,10 @@ void Ui::gestures(UiFrameState& f) const {
     float under[8];   // count-ok: the same
     cardHomes(b, under);
     f.energy = energy;   // HOME's embers, the same level as the knob
-    f.group = mixGroup();
+    f.group = heldTogether();
     int more = -1;
     for (int l = 0; l < kLanes; ++l) more += f.group >> l & 1;
-    for (int i = 0; f.group && i < cap::kPageKnobs; ++i) if (mixerMode_.laneKnob(i)) f.cells[i].label.add(" +").num(more);   // LEVEL 1 +2: lane 1 and two others
+    for (int i = 0; f.group && i < cap::kPageKnobs; ++i) if (laneKnob(i)) f.cells[i].label.add(" +").num(more);   // LEVEL 1 +2: lane 1 and two others
     const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
     for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
         f.home[i] = homeBar(b[i]);
@@ -259,6 +260,11 @@ void Ui::easedWorld(worlds::SlotView& v) const {
 }
 void Ui::easedFx(int16_t* v, int n, int view) const {
     ease_.to(v, n, 1u << 30 | (uint32_t)view << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return (i >= kFxParams && view != FX_PUNCH) || fxDef(view, i).list != nullptr; });
+}
+
+void Ui::easedSlot(int16_t* v) const {
+    const fx::lane::EffectDesc* const d = slotPages_.onShow();
+    ease_.to(v, d->nParams, 1u << 28 | (uint32_t)d->id << 8 | (uint32_t)slotPages_.place() << 4 | (uint32_t)ps.sel, clock_.nowMs(), handOn() && !slotPages_.choosing(), [&](int i) { return d->params[i].list != nullptr; });
 }
 
 void Ui::chase(UiFrameState& f) const {
@@ -378,11 +384,18 @@ const Ui::HomeBar* Ui::homeOf(const Bind& b) const {
     return nullptr;
 }
 
-bool Ui::layers() { return mixerMode_.theatre() && mixerMode_.theatre()->settle(clock_.nowMs(), ps.shift); }
-uint16_t Ui::mixGroup() const {
-    const uint16_t all = (uint16_t)(mixHeld_ | 1u << ps.sel);
-    return ps.mode == Mode::Mixer && !ps.lockOn && mixHeld_ && all != 1u << ps.sel ? all : 0;
+uint16_t Ui::heldTogether() const {
+    const bool fx = ps.mode == Mode::Fx;
+    if ((!fx && ps.mode != Mode::Mixer) || ps.lockOn || !lanesHeld_) return 0;
+    uint16_t all = (uint16_t)(lanesHeld_ | 1u << ps.sel);
+    if (fx) all &= slotPages_.holders();
+    return all & (all - 1) ? all : 0;
 }
+bool Ui::laneKnob(int i) const {
+    if (ps.mode == Mode::Fx) return !slotPages_.choosing() || i == cap::kPageKnobs - 1;   // (WET stays while choosing)
+    return mixerMode_.laneKnob(i);
+}
+bool Ui::layers() { return mixerMode_.theatre() && mixerMode_.theatre()->settle(clock_.nowMs(), ps.shift); }
 
 float Ui::homeBar(const Bind& b) const {
     const HomeBar* h = tempAway(tp_.temp) ? homeOf(b) : nullptr;
@@ -532,7 +545,7 @@ void Ui::turn(int enc, int detents) {
     const bool lists = ps.mode == Mode::Sound && isDescFace(ps.page) && soundMode_.descKnob(ps.page, enc, list) && list.def->show == core::Display::List;
     const int was = lists ? soundMode_.descShown(list) : 0;
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, mixerMode_.laneKnob(enc) ? mixGroup() : 0);
+    const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, laneKnob(enc) ? heldTogether() : 0);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
     if (lists) pictureLater(enc, was);
@@ -586,7 +599,7 @@ void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
     if (ps.mode != m) toasts_.turned();
     ps.enterMode(m, page);
-    mixHeld_ = 0;
+    lanesHeld_ = 0;
     oldLfo();
     dirty();
 }
@@ -647,7 +660,7 @@ int Ui::face() const {
     const Place p = place();
     if (p == Place::Step) return stepMode_.sub() == 0 ? 0 : stepMode_.sub() == 2 ? 1 : 2;
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
-    if (p == Place::Fx) return fxMode_.face();         // DESK, SLOTS
+    if (p == Place::Fx) return slotPages_.place();     // the lane's three places
     if (p == Place::Mix) return mixerMode_.face();     // MIX, then the pages beside it
     if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP, FINDS
     if (p == Place::Source) return sourceMode_.face(); // SOURCE, NOTES
@@ -674,7 +687,7 @@ bool Ui::stepFace(int dir) {
     const Place p = place();
     soundMode_.endEdit();
     if (p == Place::Step) stepMode_.setFace(f);
-    else if (p == Place::Fx) fxMode_.setFace(f);
+    else if (p == Place::Fx) { slotPages_.setPlace(f); return true; }   // (its title says which)
     else if (p == Place::Mix) { mixerMode_.setFace(f); return true; }   // (its title says which)
     else if (p == Place::Info) {
         harmonyMode_.setFace(f);
@@ -706,7 +719,7 @@ void Ui::openPlace(const ViewRow& v) {
         case Place::Excite: case Place::Body: case Place::Colour:
             setMode(Mode::Sound, faceOf(v.place, sound().engine, 0).page);
             break;
-        case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
+        case Place::Fx: slotPages_.entered(); setMode(Mode::Fx); break;
         case Place::Mix: mixerMode_.setFace(0); setMode(Mode::Mixer); break;   // always MIX itself
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
         case Place::Memory:   // on the song in memory; a new one with work in it: on the new songs, where a save goes to an empty slot; none: on the first saved one
@@ -2305,7 +2318,7 @@ void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
 void Ui::pressLayer(int i) {
     if (ps.mode == Mode::Mixer && ps.shift) { soloLane(i); return; }
     if (onKnock()) { if (!ps.shift) knockKey(i); else selectLane(i); return; }
-    if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
+    if (ps.mode == Mode::Mixer || ps.mode == Mode::Fx) lanesHeld_ |= (uint16_t)(1u << i);
     if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
         if (!ps.shift && !(ps.mode == Mode::Mixer && tp_.playing)) playLane(i);   // (MIX: lanes are held to balance them, and that must not strike them over the song)
         selectLane(i);
@@ -2638,7 +2651,7 @@ void Ui::layerUp(int i) {
         tp_.live.push(h);
     }
     if (showTook(kShowLanes + i, false)) return;
-    if (mixHeld_ >> i & 1) { mixHeld_ &= (uint16_t)~(1u << i); press(); dirty(); }   // (what turns next is another gesture)
+    if (lanesHeld_ >> i & 1) { lanesHeld_ &= (uint16_t)~(1u << i); press(); dirty(); }   // (what turns next is another gesture)
     for (int s = 0; s < cap::kSendSlots; ++s) {   // a held throw ends with its key (a latched one stays)
         const uint32_t bit = 1u << i;
         if (!(throws_.held[s] & bit)) continue;
@@ -2697,21 +2710,20 @@ bool Ui::movesBetweenSteps() const {
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
 
-// Whose hits the page moves by: the lane on show; on FX's DUCK row the lane that presses it, on MIX's PUMP too, on MIX, COMP and MIX's FILTER, EQ and COMP all of them.
+// Whose hits the page moves by: the lane on show; on MIX's PUMP the lane that pushes, on its FILTER, EQ and COMP all of them.
 void Ui::movesTick(uint32_t now) {
-    const int row = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS ? fxMode_.row() : -1;
     const MixPages::Page beside = ps.mode == Mode::Mixer ? mixerMode_.pages().page() : MixPages::Theatre;
-    const bool duck = row == FxMode::ROW_DUCK || beside == MixPages::Pump, all = beside == MixPages::Filter || beside == MixPages::Eq || beside == MixPages::Comp;
-    if (!duck && !all && row != FxMode::ROW_MIX && row != FxMode::ROW_COMP) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
-    const uint32_t apart = duck ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
+    const bool pump = beside == MixPages::Pump;
+    if (!pump && beside != MixPages::Filter && beside != MixPages::Eq && beside != MixPages::Comp) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    const uint32_t apart = pump ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
     bool any = false;
     for (int l = 0; l < kLanes; ++l) {
-        if (duck && l != pj_.fx.comp[kFxDuckSource]) continue;
+        if (pump && l != pj_.fx.comp[kFxDuckSource]) continue;
         const uint32_t at = tp_.hitAtMs[l];
-        if (at >= mixHitAt_ + apart && at <= now) mixHitAt_ = at;   // (another SOURCE: the hits of the last one are still on their way)
+        if (at >= mixHitAt_ + apart && at <= now) mixHitAt_ = at;   // (PUSHED BY another: the hits of the last one are still on their way)
         any = any || activeVoices(l) > 0;
     }
-    moves_.tick(now, kLanes + (duck ? 1 : 0), mixHitAt_, any);
+    moves_.tick(now, kLanes + (pump ? 1 : 0), mixHitAt_, any);
 }
 
 // MOD: what its streamers, lamps and balloons remember.
@@ -2826,6 +2838,7 @@ void Ui::tick() {
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
     worldMode_.settle();
+    slotPages_.tick();
     tp_.recKeys = recOn() && tp_.playing;
     writeRecorded();
     fitGround();

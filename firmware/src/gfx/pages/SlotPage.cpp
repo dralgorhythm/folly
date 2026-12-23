@@ -1,0 +1,131 @@
+#include <math.h>
+
+#include "gfx/Heard.h"
+#include "gfx/Names.h"
+#include "gfx/pages/FxPicture.h"
+#include "gfx/pages/Surface.h"
+#include "gfx/scenes/EffectScenes.h"
+#include "views/WorldView.h"
+
+// FX (app/modes/SlotPages.h): an effect of the lane, as a place edge to edge under the names of the chain.
+namespace gfx::page {
+
+namespace {
+
+void crushHill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kBits = 2, kRate = 3, kDrive = 4, kTone = 5, kLowCut = 6;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    scenes::Crush c;
+    c.wet = (float)v[fx::lane::WET] * 0.001f;
+    c.coarse = (float)v[kBits] * 0.001f;
+    c.held = fx::lane::expo(v[kRate], 1.0f, 64.0f);
+    c.drive = (float)v[kDrive] * 0.001f;
+    c.corner = fx::lane::expo(v[kTone], 700.0f, 20000.0f);
+    c.lowCut = fx::lane::expo(v[kLowCut], 20.0f, 1200.0f);
+    const Heard heard = hear(ui, f, 0x4300u, ui.part());
+    scenes::riceHill(cv, heard, c, f.moves);
+}
+
+void ampForge(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kDrive = 2, kBass = 3, kPresence = 6, kCab = 7, kLevel = 8, kLargest = 3;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    scenes::Amp a;
+    a.wet = (float)v[fx::lane::WET] * 0.001f;
+    a.drive = (float)v[kDrive] * 0.001f;
+    for (int i = 0; i < (int)(sizeof(a.tone) / sizeof(a.tone[0])); ++i) a.tone[i] = (float)v[kBass + i] * 0.1f;
+    a.presence = (float)v[kPresence] * 0.001f;
+    a.cab = (float)v[kCab] / (float)kLargest;
+    a.levelDb = (float)v[kLevel] * 0.1f;
+    const Heard heard = hear(ui, f, 0x4400u, ui.part());
+    scenes::forge(cv, views::backdropOf(core::unit::Forge), views::backdropOf(core::unit::Forge + kCast), kPartHex[ui.part()], heard, a, f.moves);
+}
+
+void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kRate = 2, kDepth = 3, kCentre = 4, kFeedback = 5, kWidthOf = 6, kTone = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    scenes::Phaser p;
+    p.wet = (float)v[fx::lane::WET] * 0.001f;
+    p.rateHz = fx::lane::expo(v[kRate], 0.05f, 6.0f);
+    p.depth = (float)v[kDepth] * 0.001f;
+    p.centreHz = fx::lane::expo(v[kCentre], 200.0f, 4000.0f);
+    p.feedback = (float)v[kFeedback] * 0.001f;
+    p.width = (float)v[kWidthOf] * 0.001f;
+    p.corner = fx::lane::expo(v[kTone], 700.0f, 20000.0f);
+    p.place = 0.5f;   // (the middle of its way: the page isn't told yet where the sweep is)
+    const Heard heard = hear(ui, f, 0x4500u, ui.part());
+    scenes::lavender(cv, *views::backdropOf(core::unit::Lavender), views::backdropOf(core::unit::Lavender + kCast), heard, p, f.moves);
+}
+
+void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_DELAY, v); }
+void fjord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_REVERB, v); }
+void reef(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_CHORUS, v); }
+
+// An effect's place: its picture on the card, and what moves on it
+struct EffectPlace { core::UnitId effect, still; void (*draw)(Canvas&, const Ui&, const UiFrameState&, const int16_t*); };
+constexpr EffectPlace kPlaces[] = {
+    {core::unit::LaneDelay, core::unit::FxDelay, lake},
+    {core::unit::LaneRoom, core::unit::FxReverb, fjord},
+    {core::unit::LaneChorus, core::unit::FxChorus, reef},
+    {core::unit::LaneCrush, core::unit::RiceHill, crushHill},
+    {core::unit::LaneAmp, core::unit::Forge, ampForge},
+    {core::unit::LanePhaser, core::unit::Lavender, phaserField},
+};
+const EffectPlace* placeOf(const Ui& ui) {
+    const fx::lane::EffectDesc* const d = ui.slotPages().onShow();
+    for (const EffectPlace& p : kPlaces) if (d && p.effect == d->id) return &p;
+    return nullptr;
+}
+
+// The chain in its order, the way the sound goes; the one on show lit, as `shown` says it. An empty place is dim.
+void chain(Canvas& cv, const SlotPages& s, uint32_t acc, int y, const char* shown) {
+    constexpr int kGap = 30;
+    Str<32> t;
+    int w[cap::kLaneFx], all = kGap * (cap::kLaneFx - 1);
+    const auto name = [&](int i) { const fx::lane::EffectDesc* const d = s.inPlace(i); return i == s.place() && shown ? shown : d ? d->name : "EMPTY"; };
+    for (int i = 0; i < cap::kLaneFx; ++i) all += w[i] = names::upperWidth(t, name(i));
+    int x = kWidth / 2 - all / 2;
+    cv.fill(x - names::kPadX, y - 3, all + 2 * names::kPadX, names::kLine + 2, names::kPaper, 190, 13);
+    for (int i = 0; i < cap::kLaneFx; ++i) {
+        const bool on = i == s.place();
+        names::upperWidth(t, name(i));
+        if (on) cv.fill(x - 7, y - 1, w[i] + 14, names::kLine - 3, acc, 255, 4);
+        cv.text(F::kDisplay600_16, x, y, t.c_str(), on ? names::kPaper : names::kInk, Align::Left, 5, 0, on || s.inPlace(i) ? 255 : 120);
+        x += w[i] + kGap;
+        if (i < cap::kLaneFx - 1) cv.text(F::kDisplay600_16, x - kGap / 2, y, ">", names::kInk, Align::Center, 0, 0, 150);
+    }
+}
+
+}  // namespace
+
+const Backdrop* slotBackdrop(const Ui& ui) {
+    const EffectPlace* const p = placeOf(ui);
+    return p ? views::backdropOf(p->still) : emptyBackdrop(ui);
+}
+
+void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
+    const SlotPages& s = ui.slotPages();
+    const uint32_t acc = kPartHex[ui.part()];
+    if (const EffectPlace* const p = placeOf(ui)) {
+        int16_t v[cap::kFxValues];
+        s.shown(v);
+        ui.easedSlot(v);
+        p->draw(cv, ui, f, v);
+    }
+    else drawEmpty(cv, ui, f);
+    if (const ToastMsg why = s.darkFor()) {
+        Str<48> t;
+        toastInto(t, why);
+        inTheDark(cv, t.c_str());
+    } else if (s.offHere()) offHere(cv, ui);
+    openEdge(cv);
+    constexpr int kY = names::kTopY + 3;
+    if (!s.choosing()) {
+        Text t;
+        t.add(GLYPH_OK "  ");
+        s.title(t);
+        chain(cv, s, acc, kY, t.c_str());
+        return;
+    }
+    if (s.choosesPlace()) chain(cv, s, acc, kY, nullptr);
+    else names::pick(cv, acc, s.choices(), [&](int i) { return s.choiceName(i); });
+    if (s.desc() || s.darkFor()) names::sign(cv, acc, GLYPH_OK "  DONE");
+}
+
+}  // namespace gfx::page

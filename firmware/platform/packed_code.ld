@@ -5,9 +5,10 @@
     */src/views/*(.text .text.*)
     */src/worlds/*Face.cpp.*(.text .text.*)
     */src/app/modes/*(.text .text.*)
-    /* The presets' and hits' pictures, and what runs once for a press or a load. How much of it one stretch with the audio held
+    /* The page's frame, the presets' and hits' pictures, and what runs once for a press or a load. How much of it one stretch with the audio held
        (AudioHold) may run is limited: pack_image.py --check, HELD_MOST. */
     */src/gfx/PrismFace.cpp.*(.text .text.*)
+    */src/gfx/Screen.cpp.*(.text .text.*)
     */src/gfx/Heard.cpp.*(.text .text.*)
     */src/gfx/Spectrum.cpp.*(.text .text.*)
     */src/gfx/Ensemble.cpp.*(.text .text.*)

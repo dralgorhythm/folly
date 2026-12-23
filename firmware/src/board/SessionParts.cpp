@@ -52,10 +52,10 @@ void playAgain(Panel& p, int) { tap(p.ui, app::Key::Stop); tap(p.ui, app::Key::P
 // ---- moves, on the full mix
 constexpr int kSweep = 60;   // detents one way, then back
 void sweep(Panel& p, int knob, int n) { p.ui.turn(knob, (n / kSweep) % 2 ? -1 : 1); }
-template <int Model> void reverbSize(Panel& p) {   // FX, SLOTS, SEND B
+template <int Model> void reverbSize(Panel& p) {   // MIX, send B's page: SIZE is its first knob
     app::setFxModel(p.pj.fx, app::FX_REVERB, Model);
-    tap(p.ui, app::Key::Lane);
-    openSlots(p.ui, SlotsSendB);
+    page(p, app::Key::Mixer);
+    for (int i = 0; i < app::MixPages::SendB; ++i) tap(p.ui, app::Key::Right);
     play(p);
 }
 void sweepFirst(Panel& p, int n) { sweep(p, 0, n); }
