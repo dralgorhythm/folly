@@ -116,7 +116,8 @@ int main() {
     {
         scenes::Amp a;
         a.drive = a.presence = 0.5f;
-        Place p("forge", 2, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::forge(cv, h, a, m); });
+        const Place cast("forge_cast", 0, nullptr);
+        Place p("forge", 2, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::forge(cv, &p.still, &cast.still, 0xd85c70, h, a, m); });
         turnAll(p, {{"DRIVE", &a.drive, 0.0f, 1.0f}, {"BASS", &a.tone[0], -12.0f, 12.0f}, {"MID", &a.tone[1], -12.0f, 12.0f}, {"TREBLE", &a.tone[2], -12.0f, 12.0f},
                     {"PRESENCE", &a.presence, 0.0f, 1.0f}, {"CAB", &a.cab, 0.0f, 1.0f}, {"LEVEL", &a.levelDb, -12.0f, 12.0f}, {"WET", &a.wet, 0.0f, 1.0f}});
         CHECK(p.used < 24u * 1024u, "AMP leaves the page's own things %zu B of the list", sizeof arena - p.used);
@@ -190,7 +191,8 @@ int main() {
     }
     {
         scenes::Phaser f;
-        Place p("lavender", 6, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::lavender(cv, p.still, h, f, m); });
+        const Place cast("lavender_cast", 0, nullptr);
+        Place p("lavender", 6, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::lavender(cv, p.still, &cast.still, h, f, m); });
         for (const float place : {0.5f, 0.8f}) {   // wherever the sweep stands
             f.place = place;
             turnAll(p, {{"RATE", &f.rateHz, 0.05f, 6.0f, true}, {"DEPTH", &f.depth, 0.0f, 1.0f}, {"CENTRE", &f.centreHz, 200.0f, 4000.0f, true}, {"PH-FEEDBACK", &f.feedback, 0.0f, 1.0f},

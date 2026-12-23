@@ -178,23 +178,26 @@ int main() {
     ok(panel.lanePicked == (0 + 1) % kLanes, "PLAY DOWN selects the next lane through Panel::selectLane");
 
 
-    // MIX is one page: no keys of its own (its key again is the panel map's: home)
-    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 2).bd == BD::SendA && bindAt(mix, 3).bd == BD::SendB,
-       "MIX top row (design 5): LEVEL PAN SEND A SEND B");
-    ok(bindAt(mix, 4).bd == BD::Master && bindAt(mix, 5).id == MixerMode::MixComp && bindAt(mix, 6).arg == FxMode::pack(FX_PUNCH, kPunchAmount) &&
-           bindAt(mix, 7).arg == FxMode::pack(FX_PUNCH, kPunchWidth),
-       "MIX bottom row: MAIN COMP PUNCH WIDTH (PUNCH and WIDTH are FX's knobs)");
+    // MIX: the lane's eight knobs, and everything's behind them while SHIFT is held
+    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 5).bd == BD::LanePump && bindAt(mix, 6).bd == BD::SendA && bindAt(mix, 7).bd == BD::SendB,
+       "MIX, the lane's: LEVEL PAN . . / . PUMP DELAY REVERB");
+    ok(bindAt(mix, 2).bd == BD::LaneLow && bindAt(mix, 3).bd == BD::LaneHigh && bindAt(mix, 4).bd == BD::LaneComp, "and between them LOW, HIGH, COMP");
+    mix.theatre()->settle(0, true);
+    const auto fxAt = [&](int i, int16_t v) { return bindAt(mix, i).id == FxMode::FxParam && bindAt(mix, i).arg == v; };
+    ok(fxAt(0, FxMode::pack(FX_PUNCH, kPunchAmount)) && fxAt(1, FxMode::pack(FX_PUNCH, kPunchWidth)) && fxAt(2, FxMode::pack(FX_PUNCH, kPunchLow)) && fxAt(3, FxMode::pack(FX_PUNCH, kPunchHigh)) &&
+           bindAt(mix, 4).id == MixerMode::MixComp && fxAt(5, FxMode::pack(FX_COMP, kFxDuckRelease)) && fxAt(6, FxMode::pack(FX_PUNCH, kPunchInto)) && bindAt(mix, 7).bd == BD::Master,
+       "MIX, everything's: FILTER WIDTH LOW HIGH / COMP LENGTH INTO MAIN");
     {   // COMP is one amount: 0 is off, a turn up switches the compressor on at that MIX, down to 0 switches it off
         pj.fx.comp[0] = 0;
         Cell cc;
-        ok(mix.describe(bindAt(mix, 5), 5, cc) && std::string(cc.value.c_str()) == "OFF", "COMP reads OFF while the compressor is off");
-        mix.apply(bindAt(mix, 5), 10);
+        ok(mix.describe(bindAt(mix, 4), 4, cc) && std::string(cc.value.c_str()) == "OFF", "COMP reads OFF while the compressor is off");
+        mix.apply(bindAt(mix, 4), 10);
         ok(pj.fx.comp[0] == 1 && pj.fx.comp[6] == 10, "COMP up: the compressor on, MIX 10");
-        mix.apply(bindAt(mix, 5), -20);
+        mix.apply(bindAt(mix, 4), -20);
         ok(pj.fx.comp[0] == 0, "COMP back to 0: off");
         Cell cw;
-        ok(mix.describe(bindAt(mix, 7), 7, cw) && !cw.dis && std::string(cw.label.c_str()) == "WIDTH" && std::string(cw.value.c_str()) == "100%", "WIDTH is the master's, at 100%");
-        mix.apply(bindAt(mix, 7), -64);
+        ok(mix.describe(bindAt(mix, 1), 1, cw) && !cw.dis && std::string(cw.label.c_str()) == "WIDTH" && std::string(cw.value.c_str()) == "100%", "WIDTH is the master's, at 100%");
+        mix.apply(bindAt(mix, 1), -64);
         ok(mixWidth(pj.fx.punch[kPunchWidth]) == 0.0f, "WIDTH down: mono");
     }
     const int backsBefore = panel.backs;
@@ -323,6 +326,8 @@ int main() {
     n.goBack(bm, pg);
     ok(n.mode == Mode::Step && n.backMode == Mode::Play && n.lockOn, "BACK to STEP keeps the lock; behind it is PLAY");
     n.enterMode(Mode::Mixer, -1);
+    ok(n.lockOn, "MIX keeps it too");
+    n.enterMode(Mode::Play, -1);
     ok(!n.lockOn, "a mode that does not carry the lock closes it");
 
     // MOD (W100): each mover's DEPTH over its RATE; the one turned last opens on the second face. Nothing is stored until a knob turns
