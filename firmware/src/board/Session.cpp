@@ -67,7 +67,7 @@ const SessionRun kK4[] = {
     {"stress split", 520, SessionScene::Stress, 0, LoadNone, 60, 4000},
     {"demo v0 gov", 520, SessionScene::DemoV0, 1, LoadNone, 40, 4000},
     {"plate only", 520, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbOnly},     // #361: PLATE's cost as built
-    {"plate cached", 520, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbShort},  // its ring folded to 16 KB: the gap is the misses
+    {"plate cached", 520, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbShort},  // (its ring was folded to 16 KB then. The gap was not all of the misses: the rest of the block emptied the cache each time. FxPlate has no such probe now)
 };
 // K5: DEMO V0 played by hand (the play-along on the run sheet); the log is written at the person's STOP, or after 15 minutes
 const SessionRun kK5[] = {
