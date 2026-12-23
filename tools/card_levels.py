@@ -47,7 +47,7 @@ def leveled(b, levels=None):
         return b
     b = bytearray(b)   # in place: everything else in the file stays as its maker wrote it
     if b[13] == 0:
-        c = colour_defaults()
+        c = colour_defaults()[:prs.OF_SOUND]
         b[13] = len(c)
         struct.pack_into("<%dh" % len(c), b, 76, *c)
     b[43] |= PM_LEVEL
