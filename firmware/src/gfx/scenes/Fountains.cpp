@@ -77,12 +77,17 @@ void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to
     // a dB of a knob is seen more than one of the sound: the sound has it too, but it may be silent there
     const auto tall = [](float db, float size, float tone, float each, float least, float most) { return fminf(fmaxf(least + size * unit((db + 62.0f) * (1.0f / 46.0f)) + each * tone, 2.0f), most); };
     const auto pitchAt = [](float x) { return fminf(fmaxf(x * ((float)Heard::kSpan / (float)(kWidth / kPx)), 0.0f), (float)(Heard::kSpan - 1)); };
-    row(cv, {118, 8.4f, 5.2f, 3.6f, to.turned >= kTones ? to.turned - kTones : -1, false, 0x94c8e4, 0xb4dcf0, 0xe4f4fc, 0xfafeff}, moves.runMs, [&](float x) {
+    // everything's row is the white one, behind the lane's; with no lane shown it stands in front, as big as theirs
+    const int open = to.turned >= kTones ? to.turned - kTones : -1;
+    const bool alone = to.shown < 0;
+    const Row far = {118, 8.4f, 5.2f, 3.6f, open, false, 0x94c8e4, 0xb4dcf0, 0xe4f4fc, 0xfafeff}, near = {140, 12.5f, 7.0f, 5.2f, open, true, 0x94c8e4, 0xb4dcf0, 0xe4f4fc, 0xfafeff};
+    row(cv, alone ? near : far, moves.runMs, [&](float x) {
         const int i = (int)pitchAt(x);
         float db = -90.0f;
         for (int l = 0; l < cap::kLanes; ++l) db = fmaxf(db, ten.at(l, i) + to.lanes[l].gain);
-        return tall(db, 44.0f, theatre::lift(g.all, spectrum::pitchAt(2.0f * (float)i)), 1.8f, 8.0f, 84.0f);
+        return tall(db, alone ? 58.0f : 44.0f, theatre::lift(g.all, spectrum::pitchAt(2.0f * (float)i)), 1.8f, alone ? 18.0f : 8.0f, alone ? 100.0f : 84.0f);
     });
+    if (alone) return;
     const uint32_t c = to.lanes[to.shown].c;
     row(cv, {140, 12.5f, 7.0f, 5.2f, to.turned < kTones ? to.turned : -1, true, mix(c, 0x2c6898, 170), c, mix(c, 0xffffff, 150), mix(c, 0xffffff, 80)}, moves.runMs, [&](float x) {
         const int i = (int)pitchAt(x);

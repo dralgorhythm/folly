@@ -66,7 +66,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
 // row in front, in the lane's colour, is the lane on show; the white one behind it is everything. A knob lifts its part of a row, and lights its valves.
 struct Eq {
     const theatre::Player* lanes = nullptr;    // cap::kLanes of them
-    int shown = 0;
+    int shown = 0;                             // -1: none, and everything's row stands in front alone
     float all[theatre::kTones] = {}, lane[theatre::kTones] = {};   // dB: LOW, MID, HIGH
     int turned = -1;                           // the knob being turned: 0..2 the lane's, 3..5 everything's
 };
