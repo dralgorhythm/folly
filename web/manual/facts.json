@@ -320,6 +320,8 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Long Cable", "line": "Plug it into everything.", "plain": "Dub. Every lane has its own effects. Sandpile on A. 76 BPM."}
 ],
 "errors": {
+  "EffectsAllTaken": "ALL # EFFECTS TAKEN: @",
+  "AmpsTaken": "BOTH AMPS IN USE: @",
   "ShowAgain": " AGAIN PLAYS THE DEMO",
   "AgainReplaces": " +  AGAIN REPLACES @",
   "NoEmptySlot": "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE",

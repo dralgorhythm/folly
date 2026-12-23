@@ -267,15 +267,20 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
     const int faces = ui.faces() > 1 ? ui.faces() : 0;
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
+    constexpr int kMarksX = 436, kCapsW = 2 * kSideGap + kSideW + kMoreW;   // the lanes stand in one place on every page and the name grows to the left; only a head too long for that moves them
     const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
     const int keysW = keys.n ? Canvas::measure(F::kDisplay600_16, keys.c_str(), kLs02) : 0;
     const int headW = kPad + nameW + capW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
     int marks = kLanes;
+    int lanes0 = kMarksX > kCapsW + headW ? kMarksX : kCapsW + headW;
 #if DBOY_FINDS
-    if (ui.onFinds() && !ui.knocking()) marks = ui.findsPage().onShore() ? (int)FindPlace::Count : kFindsAPlace;   // its lane keys are the places, or the place's things
+    if (ui.onFinds() && !ui.knocking()) {   // its lane keys are the places, or the place's things
+        marks = ui.findsPage().onShore() ? (int)FindPlace::Count : kFindsAPlace;
+        lanes0 = (kWidth + headW - marks * kPitch) / 2;
+    }
 #endif
     const int w = headW + marks * kPitch + 8;
-    x0 = (kWidth - w) / 2;
+    x0 = lanes0 - headW;
     x1 = x0 + w;
     const int y0 = kPillY;
     capsule(cv, x0, y0, w, kPillH, 0, kPillH / 2);
@@ -291,7 +296,6 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (k == ui.face()) cv.fill(cx - 4, cy - 4, 8, 8, kCapInk, 255, 4);
         else cv.stroke(cx - 4, cy - 4, 8, 8, 1, kCapMute, false, 255, 4);
     }
-    const int lanes0 = x0 + headW;
     for (int li = 0; li < marks; ++li) {
 #if DBOY_FINDS
         if (ui.onFinds() && !ui.knocking()) { findLamp(cv, ui, li, lanes0 + kPitch / 2 + li * kPitch, y0 + kPillH / 2, acc); continue; }
@@ -424,7 +428,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         const views::ViewDesc& v = views::kWorld;
         v.frame(ui, st);
         const Backdrop* bd = v.backdrop(st);
-        if (emptySlot(ui)) bd = emptyBackdrop(ui);
+        if (emptySlot(ui)) bd = emptyBackdrop();
         if (bd) cv.begin(*bd);
         else cv.begin(kScreenBg);
         uncover(cv, f);
@@ -433,11 +437,11 @@ void drawScreen(Canvas& cv, const Ui& ui) {
 #endif
         v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});   // edge to edge: the frame's capsules float over it
         if (emptySlot(ui)) drawEmpty(cv, ui, f);
-        openEdge(cv);
+        openEdge(cv, acc);
         drawMoments(cv, f, true);
     } else if (scene) {
         cv.begin(*scene);
-        if (ui.mode() == Mode::Fx) uncover(cv, f);
+        if (ui.mode() == Mode::Fx || ui.mode() == Mode::Mixer || ui.mode() == Mode::Movers) uncover(cv, f);
 #if DBOY_KNOCK
         drawFarLamp(cv, scene, ui.farLamp());
 #endif

@@ -40,6 +40,17 @@ struct Point { uint8_t value; int16_t by; };
 
 struct Preset { const char* name; int16_t v[cap::kFxValues]; };
 
+// What a value stands for in the world, for a knob whose 0..1000 is a place on a travel: the number the sound is made with. None: it reads as its ParamDef says.
+enum class In : uint8_t { None, Hz, Ms, Sec };
+struct Real { float x; In in; };
+
+// What an effect may want to know of the song it plays in: its tempo, its key (0 C to 11 B) and its scale (app/Theory.h kScales' row; 0: none)
+struct Song {
+    float bpm = 120.0f;
+    uint8_t key = 0, scale = 0;
+    bool operator==(const Song& o) const { return bpm == o.bpm && key == o.key && scale == o.scale; }
+};
+
 struct EffectDesc {
     UnitId          id;
     const char*     name;
@@ -54,9 +65,9 @@ struct EffectDesc {
 
     // `state` is all zeros and set() has not run: what it glides starts where the first set() puts it
     void  (*start)(void* state, void* line, float sampleRate);
-    // Control rate: once when a value moves and, while a mover reaches it, every block. Cheap, no libm call (lean::fastExp2 is one line), and
+    // Control rate: once when a value or the song's tempo or key moves and, while a mover reaches it, every block. Cheap, no libm call (lean::fastExp2 is one line), and
     // everything audible glides from here.
-    void  (*set)(void* state, const int16_t* v, float bpm);
+    void  (*set)(void* state, const int16_t* v, const Song& song);
     // n samples (even, 2..64): the lane's sound in, the effect alone out. The buffers may be the same ones, so read a sample before writing it. The effect comes out about as loud as what came in. Returns the block's peak, before any level of its own,
     // and not a number when something it keeps is none: the host then starts it again.
     float (*process)(void* state, void* line, const float* l, const float* r, float* outL, float* outR, int n);
@@ -71,6 +82,8 @@ struct EffectDesc {
     // `wet` is where WET is; near 0 it must do next to nothing, for at 0 it is not called. nullptr: the effect keeps step
     void  (*turn)(void* state, float* l, float* r, int n, float wet) = nullptr;
     float (*sweep)(const void* state) = nullptr;   // for its page: where what it moves by itself is now, 0 low to 1 high. nullptr: it moves nothing a page draws
+    // What value `k` of `v` stands for. set() takes it from here too, so the panel says what is heard. nullptr: every knob reads as its ParamDef
+    Real  (*real)(const int16_t* v, int k) = nullptr;
 };
 
 constexpr bool fitsCaps(const EffectDesc& d) {
@@ -130,7 +143,7 @@ class LaneChain {
    public:
     void init(LaneFxPool* pool);
     // Control rate, only when something of it moved. `want` is read here and kept as a copy.
-    void set(const Settings& want, float bpm);
+    void set(const Settings& want, const Song& song);
     // What a mover adds to a record's WET (k 0) or to its effect's point k - 1, -1..1 of the point's reach; laid on after the knob and the locks,
     // once a block. It stays until the next move().
     void move(int record, int k, float offset);
@@ -172,7 +185,7 @@ class LaneChain {
     const EffectDesc* d_[cap::kLaneFx] = {};   // want_'s effects, looked up once
     uint8_t order_[cap::kLaneFx] = {0, 1, 2};  // count-ok: the order that plays: want_'s, once every effect has faded out for it
     Slot slot_[cap::kLaneFx];
-    float bpm_ = 120.0f;
+    Song song_;
     uint8_t shed_ = 0, lite_ = 0;
     bool still_ = true;   // every effect slept at the end of the last process(): what a slot was handed is the lane's own sound
 };

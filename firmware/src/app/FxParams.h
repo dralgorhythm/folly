@@ -79,6 +79,7 @@ int16_t decayFromOld(int16_t v);            // REVERB DECAY as songs stored it w
 constexpr int kSpringDampTop = 64;          // SPRING's springs carry nothing over 4 kHz (fx/FxSpring.cpp kDampMaxHz), half-way up REVERB's DAMP
 int fxDefault(int view, int i);             // the default as the stored number
 double fxReal(const FxParamDef& d, int v);  // the value in real units (a list: the index)
+void formatReal(Text& out, FxUnit unit, double real);   // "5.0 kHz", "2.5 s"
 void formatFx(Text& out, const FxParamDef& d, int v);
 
 // DELAY: its MODE list is FREE then note lengths. The delay time in ms for the project tempo.

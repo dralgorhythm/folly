@@ -299,7 +299,7 @@ static void knobTravel() {   // a time, a frequency or an amount that does not t
     ok(ends.empty(), "OFF at the top is a frequency from 0 to over the darkest, and one that counts down has three values or more:" + ends);
     const core::ParamDef bits = {"BITS", 0, 16, 16, core::Display::Bits, core::kDown, nullptr};
     ok(travelRank(bits, 16, 0) == 16 && travelRank(bits, 16, 1) == 1 && travelStep(bits, 16, 0, 1) == 15 && travelStep(bits, 16, 1, 1) == 1 && travelStep(bits, 16, 16, -1) == 16, "BITS at an older sound's 0 is as clean as at its top, and turns from there");
-    const core::ParamDef level = {"LEVEL", 0, 1000, 800, core::Display::Permille, core::kLowFine, nullptr}, pass = {"HPF", 0, 1350, 0, core::Display::Pitch, core::kHighFine, nullptr};
+    const core::ParamDef level = {"LEVEL", 0, 1000, 800, core::Display::Permille, core::kLowFine, nullptr}, pass = {"LOW CUT", 0, 1350, 0, core::Display::Pitch, core::kHighFine, nullptr};
     ok(travelAt(level, 1000, 0.5f) == 250 && travelAt(pass, 1350, 0.5f) == 1013, "a level's middle is a quarter, a high-pass's middle three quarters of the way");
     const core::ParamDef cut = {"HI CUT", 0, 20000, 0, core::Display::Hz, core::kOffAtTop, nullptr};
     ok(travelStep(cut, cut.hi, 0, 1) == 0 && travelStep(cut, cut.hi, 0, -1) == 20000 && travelStep(cut, cut.hi, 20000, 1) == 0 && travelStep(cut, cut.hi, 20000, -1) > 18000, "a low-pass turned down from OFF starts to close, and is OFF again one detent past its top");

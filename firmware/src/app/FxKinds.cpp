@@ -1,5 +1,8 @@
 #include "app/FxKinds.h"
 
+#include <math.h>
+
+#include "app/Theory.h"
 #include "fx/FxModels.h"
 
 namespace app {
@@ -39,22 +42,26 @@ void setFxKind(FxSettings& fx, int slot, FxKind k) {
     if (k.effect != SLOT_CHORUS && fxValues(fx, k.effect, 0)[kFxModel] != k.model) setFxModel(fx, k.effect, k.model);
 }
 
-int delayTimeAt(DelayTime t) {
-    for (int i = 0; i < kDelayNotes; ++i) if (kByLength[i] == t.mode) return i;
-    return kDelayNotes + t.time;
+DelayTime delayTimeTurned(DelayTime t, int detents, int bpm) {
+    constexpr int kLast = 127;   // count-ok: free time is a stored 0..127
+    const bool up = detents > 0;
+    const int way = up ? 1 : -1, first = up ? 0 : kDelayNotes - 1;   // the length this turn comes to first
+    const double now = delayMs(t.mode, t.time, bpm);
+    const auto past = [up](double a, double b) { return up ? a > b : a < b; };
+    const auto length = [&](int i) { return delayMs(kByLength[i], 0, bpm); };
+    if (!t.mode && past(length(first), now)) {
+        const int to = clampi(t.time + detents, 0, kLast);
+        return past(length(first), delayMs(0, to, bpm)) ? DelayTime{0, (int16_t)to} : DelayTime{kByLength[first], t.time};   // (however fast the turn)
+    }
+    for (int i = first; i >= 0 && i < kDelayNotes; i += way) if (past(length(i), now)) return {kByLength[i], t.time};
+    if (!t.mode) return {0, (int16_t)clampi(t.time + detents, 0, kLast)};
+    for (int to = up ? 0 : kLast; to >= 0 && to <= kLast; to += way) if (past(delayMs(0, to, bpm), now)) return {0, (int16_t)to};
+    return t;
 }
 
-DelayTime delayTimeTurned(DelayTime t, int detents) {
-    const int at = delayTimeAt(t), way = detents > 0 ? 1 : -1;
-    int to = at < kDelayNotes ? at + way : at + detents;
-    if (at >= kDelayNotes && to < kDelayNotes) to = kDelayNotes - 1;   // (the longest note, however fast the turn)
-    to = to < 0 ? 0 : to >= kDelayTimes ? kDelayTimes - 1 : to;
-    return to < kDelayNotes ? DelayTime{kByLength[to], t.time} : DelayTime{0, (int16_t)(to - kDelayNotes)};
-}
-
-float delayTimeBar(DelayTime t) {
-    const int at = delayTimeAt(t);
-    return at < kDelayNotes ? 0.5f * (float)at / (float)kDelayNotes : 0.5f + 0.5f * (float)(at - kDelayNotes) / (float)(kDelayTimes - 1 - kDelayNotes);
+float delayTimeBar(DelayTime t, int bpm) {
+    const float least = (float)delayMs(0, 0, bpm), most = fmaxf((float)delayMs(0, 127, bpm), (float)delayMs(kByLength[kDelayNotes - 1], 0, bpm));   // count-ok: free time's last
+    return logf((float)delayMs(t.mode, t.time, bpm) / least) / logf(most / least);
 }
 
 }  // namespace app

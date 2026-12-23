@@ -34,7 +34,7 @@ namespace {
 // GRIT stays reachable behind COLOUR until its tape character moves onto COLOUR's own knobs.
 constexpr Face kSampleExcite[] = {{"SAMPLE", PG_SMP}, {"SLICE", PG_SLC}, {"LOOP", PG_LOOP}};
 constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
-constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"GRIT", PG_GRIT}, {"COLOUR+", kFaceColourDeep}};
+constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"GRIT", PG_GRIT}};
 constexpr Face kWorld[] = {{"WORLD A", -1}, {"WORLD B", -1}};   // the two world slots (U04): the arrows show the other
 constexpr Face kSource[] = {{"SOURCE", -1}, {"NOTES", -1}};   // SOURCE: where the hits come from, then what every hit plays and does under FILL
 constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // MOD (W100): the lane's four, then the one turned last
@@ -77,8 +77,8 @@ const engines::PageDef* enginePages(UnitId engine, int* count) {
 namespace {
 engines::Group groupOf(Place p) { return p == Place::Excite ? engines::Group::Excite : p == Place::Body ? engines::Group::Body : engines::Group::Colour; }
 
-// A sound place from the engine's row (design 11.2, L7): COLOUR opens on the host's shared page, then the row's pages of that group in list order,
-// then COLOUR's deeper knobs if there is room under the ceiling. A face past the ceiling is not shown (the engines test reports any such page).
+// A sound place from the engine's row (design 11.2, L7): COLOUR opens on the host's shared page, then the row's pages of that group in list order.
+// A face past the ceiling is not shown (the engines test reports any such page).
 // An engine with no row has nothing to play: it shows the COLOUR page alone.
 Faces fromRow(Place p, UnitId engine) {
     Faces o{};
@@ -91,7 +91,6 @@ Faces fromRow(Place p, UnitId engine) {
             if (pg.group != g) continue;
             o.f[o.n++] = Face{pg.name, (int16_t)engineFace((int)g, i)};
         }
-    if (g == engines::Group::Colour && o.n < kFacesPerKey) o.f[o.n++] = Face{"COLOUR+", kFaceColourDeep};
     if (o.n == 0) o.f[o.n++] = Face{viewOf(p).name, (int16_t)(kFaceEmpty + (int)g)};   // (no page there: the place still opens, on nothing to turn)
     return o;
 }
@@ -142,7 +141,7 @@ Place placeOfSoundPage(int page, UnitId engine) {
 
 // A page on screen when the lane changes under it: which place it was, whatever engine it belonged to (the place stays, the face goes to one).
 Place placeOfAnyPage(int page) {
-    if (page == kFaceColour || page == kFaceColourDeep) return Place::Colour;
+    if (page == kFaceColour) return Place::Colour;
     static constexpr Place kByGroup[] = {Place::Excite, Place::Body, Place::Colour};   // engines::Group order
     if (page >= kFaceEngine) return kByGroup[((page - kFaceEngine) / kFacePagesMax) % 3];
     if (page >= kFaceEmpty) return kByGroup[(page - kFaceEmpty) % 3];

@@ -42,17 +42,27 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "CHORUS's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
-DBOY_COLD void set(void* p, const int16_t* v, float) {
+DBOY_COLD Real real(const int16_t* v, int k) {
+    switch (k) {
+        case RATE: return {expo(v[RATE], 0.05f, 8.0f), In::Hz};
+        case DELAY: return {v[MODEL] == FLANGER ? expo(v[DELAY], 0.6f, 8.0f) : expo(v[DELAY], 5.0f, 30.0f), In::Ms};
+        case TONE: return {expo(v[TONE], 1000.0f, 18000.0f), In::Hz};
+        case LOW_CUT: return {expo(v[LOW_CUT], 20.0f, 1000.0f), In::Hz};
+        default: return {};
+    }
+}
+
+DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     State& s = *(State*)p;
     const bool flange = v[MODEL] == FLANGER;
     const float ms = 0.001f * s.sr;
-    s.baseTo = (flange ? expo(v[DELAY], 0.6f, 8.0f) : expo(v[DELAY], 5.0f, 30.0f)) * ms;
+    s.baseTo = real(v, DELAY).x * ms;
     s.sweepTo = (float)v[DEPTH] * 0.001f * s.baseTo * (flange ? 0.9f : 0.5f);
     s.widthTo = (float)v[WIDTH] * 0.0005f * (flange ? 0.5f : 1.0f);
     s.fbTo = (float)v[FEEDBACK] * 0.001f * (flange ? 0.92f : 0.7f);
-    s.toneTo = corner(expo(v[TONE], 1000.0f, 18000.0f), s.sr);
-    s.cutTo = corner(expo(v[LOW_CUT], 20.0f, 1000.0f), s.sr);
-    s.inc = expo(v[RATE], 0.05f, 8.0f) / s.sr;
+    s.toneTo = corner(real(v, TONE).x, s.sr);
+    s.cutTo = corner(real(v, LOW_CUT).x, s.sr);
+    s.inc = real(v, RATE).x / s.sr;
     if (!s.set) {
         s.set = true;
         s.base = s.baseTo; s.sweep = s.sweepTo; s.width = s.widthTo; s.fb = s.fbTo; s.tone = s.toneTo; s.cut = s.cutTo;
@@ -117,7 +127,8 @@ extern const EffectDesc kChorus;
 constexpr EffectDesc kChorus = {
     core::unit::LaneChorus, "CHORUS", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kRing * sizeof(int16_t), 0.1f,
     {{RATE, 1000}, {DEPTH, 1000}, {FEEDBACK, 1000}, {TONE, 1000}},   // count-ok: how far a mover takes each
-    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0])};
+    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
+    false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kChorus), "CHORUS fits its unit");
 
 }  // namespace lane

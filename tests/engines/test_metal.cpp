@@ -225,6 +225,7 @@ static void testIdList() {
     std::vector<IdRow> r;
     for (int i = 0; i < metal::kDesc.nParams; ++i) {
         std::string name = metal::kDesc.params[i].name;
+        if (i == metal::HPF) { CHECK(name == "LOW CUT"); name = "HPF"; }   // the list keeps the name it was born with; the knob says what players call it (#1203)
         for (char& c : name) if (c == ' ') c = '_';
         r.push_back({"metal." + std::to_string(i), name});
     }

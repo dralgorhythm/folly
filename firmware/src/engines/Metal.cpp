@@ -464,7 +464,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"SET", 0, kPlate, k808, Display::List, 0, kSetNames},        {"TUNE", 0, 1350, 558, Display::Pitch, kLv, nullptr},
     {"SPREAD", 0, 1000, 500, Display::Permille, kLv, nullptr},    {"WAVE", 0, kTriangle, kSquare, Display::List, 0, kWaveNames},
     {"RING", 0, 1000, 0, Display::Permille, kLv, nullptr},        {"NOISE", 0, 1000, 150, Display::Permille, kLv | kLowCoarse, nullptr},
-    {"HPF", 0, 1350, 1080, Display::Pitch, kLv | kHighFine, nullptr},
+    {"LOW CUT", 0, 1350, 1080, Display::Pitch, kLv | kHighFine, nullptr},
     {"LO FREQ", 0, 1350, 1100, Display::Pitch, kLv | kHighFine, nullptr},     {"LO RES", 0, 1000, 300, Display::Permille, kLv, nullptr},
     {"LO DECAY", 5, 8000, 40, Display::Ms, kLv, nullptr},         {"LO LEVEL", 0, 1000, 500, Display::Permille, kLv | kLowFine, nullptr},
     {"HI FREQ", 0, 1350, 1190, Display::Pitch, kLv | kHighFine, nullptr},     {"HI RES", 0, 1000, 400, Display::Permille, kLv, nullptr},

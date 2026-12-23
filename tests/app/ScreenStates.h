@@ -205,7 +205,7 @@ struct Rig {
     }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     // the keys as the states were first written: STEP's key cycled its faces (STEPS, CHORD, TRACKER), a sound key opened its page
-    void mixPage(int page) { while (ui->mode() != Mode::Mixer) key(Key::Mixer); while (ui->face() != page) key(Key::Right); }
+    void mixPage(int page) { while (ui->mode() != Mode::Mixer) key(Key::Mixer); while (ui->face() != page) key(Key::Right); rests(); }   // (and it has slid in)
     // Lane `lane` holds an effect in `place` of its FX page, as choosing it there leaves it: on its first preset
     void holds(int lane, int place, core::UnitId effect) {
         const fx::lane::EffectDesc& d = *fx::lane::find(effect);
@@ -481,7 +481,7 @@ inline const ScreenStateList& screenStates() {
         {"fx_off", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.shiftKey(Key::Ok); }},   // in this Ground
         // the pages beside MIX, by the arrows (app/modes/MixPages.h)
         {"mix_filter", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.ui->turn(1, 40); r.ui->turn(0, -30); }},
-        {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Ok); r.ui->turn(0, 1); }},
+        {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Ok); r.ui->turn(0, 1); r.rests(); }},
         {"mix_repeat", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 1; r.mixPage(MixPages::Filter); r.ui->turn(0, 30); }},
         {"mix_tape", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 2; r.mixPage(MixPages::Filter); r.ui->turn(0, -30); }},
         {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(6, -6); r.ui->turn(4, 5); }},
@@ -490,7 +490,7 @@ inline const ScreenStateList& screenStates() {
         {"mix_pump_by", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(0); r.ui->layerUp(0); r.mixPage(MixPages::Pump); }},   // the lane that pushes the others
         {"mix_chorus", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.slots[0] = SLOT_CHORUS; r.mixPage(MixPages::SendA); }},
         {"mix_delay", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.ui->turn(7, 40); }},
-        {"mix_delay_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(0, 1); }},
+        {"mix_delay_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(0, 1); r.rests(); }},
         {"mix_delay_preset", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.key(Key::Ok); for (int i = 0; i < 6; ++i) r.ui->turn(1, 1); }},
         {"mix_reverb", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendB); r.ui->turn(7, 40); }},
         {"mix_reverb_off", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendB); r.shiftKey(Key::Ok); }},
@@ -692,11 +692,11 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Grit);
              r.struckLane(0, 60);
          }},
-        {"colour_deep", [](Rig& r) {
+        {"colour_worn", [](Rig& r) {
              namespace col = engines::colour;
              int16_t* c = r.sound(0).colour;
              c[col::FILTER] = 300; c[col::BITS] = 500; c[col::RATE] = 500; c[col::DRIFT] = 1000;
-             r.key(Key::Grit); r.key(Key::Grit); r.key(Key::Grit);
+             r.key(Key::Grit);
          }},
         {"drum_excite", [](Rig& r) { makeSound(r.sound(2), core::unit::Drum, engines::paramsOf); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Flt1); }},
         {"fm_body", [](Rig& r) { makeSound(r.sound(3), core::unit::Fm, engines::paramsOf); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Flt2); }},

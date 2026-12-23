@@ -787,7 +787,7 @@
      "brief": {"bpm": 148, "swing": "none", "world_a": "Tombola", "a": {"preset": "Rattle", "mischief": 30}, "world_b": null, "loud": -22.25, "energy": "mid", "poles": "Glitch + Dust", "kit": 5, "card_kit": "HEXAGON HEART", "key": "A", "scale": "MAJOR", "progression": {"chords": ["I", "V", "vi", "IV"], "rate": 1}, "bars": 4, "hand": ["M07", "M23", "M16", "M18", "D13"],
                "lanes": [
                  {"hits": "X...X...X...X.x.X...X...X..xX.z.", "len": 32, "when": "-...-...-...-.+.-...-...-..!-.-.", "bare": -43, "level": 5},
-                 {"hits": "....X..o....X.o.....X..o.o..X.zz", "len": 32, "when": ".......+......+........-.!....--", "bare": -21, "level": -68},
+                 {"hits": "....X..o....X.o.....X..o.o..X.zz", "len": 32, "when": ".......+......+........-.!....--", "bare": -21, "level": -48},
                  {"hits": "x.x.x.xxx.x.x.x.x.x.x.xxx.x.xxxx", "len": 32, "when": "!.-.!.-+!.-.!.-.!.-.!.-+!.-.!+-!", "bare": -12, "level": -1},
                  {"hits": "..x..x....x..x..", "when": "-", "world": "A", "channel": 2, "combine": "both", "bare": -66, "level": -32},
                  {"hits": "x..x..x...x.x...", "len": 16, "root": 69, "gate": 14, "chord": "MAJ", "when": "-..-..-...+.-...", "bare": 5, "level": -7},
@@ -809,11 +809,11 @@
                  {"hits": "ooXoooxoooXoooxoooXoooxoooXoxoxx", "when": "!+-!+!-!!+-!+!-!!+-!+!-!!+-!+!-!", "level": 60, "bare": -42},
                  {"hits": "......x.......X.......x....X....", "when": "-", "world": "A", "channel": "GRAIN", "combine": "both", "level": 60, "bare": 30},
                  {"hits": "............x.x.x...............................x...x.x.........", "len": 64, "when": "-", "root": 71, "gate": 40, "notes": [4, 3, 2, 7, 4, 3], "level": 60, "bare": 60},
-                 {"hits": "....x.......x.......x.......x.y.", "when": "-", "root": 60, "gate": 20, "level": 38, "bare": 60},
+                 {"hits": "....x.......x.......x.......x.y.", "when": "-", "root": 60, "gate": 20, "level": 60, "bare": 60},
                  {"phrase": "CELLAR BASS", "root": 35, "when": "-", "level": 1, "bare": 18},
                  {"hits": "x_____x_x_______________________x_____x_x___x___________________", "len": 64, "root": 71, "gate": 90, "notes": [4, 3, 4, 7, 5, 4, 2], "when": "-", "level": 42, "bare": 7},
                  {"hits": "...o.......o..o....o.......o.oz.", "when": "..............+..............+-.", "level": 46},
-                 {"hits": "X...............................", "when": "-", "gate": 127, "level": -76}],
+                 {"hits": "X...............................", "when": "-", "gate": 127, "level": -51}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["iv", "i", "v", "i"], "rate": 1}, "lanes": {"1": {"hits": "X...o...X..xo...X...o...X.x.o.xx", "when": "-...-...-..!-...-...-...-.!.-.-!"}, "6": {"hits": "....x.x.....x.......x.x.....x.xx", "root": 60, "gate": 20}, "8": {"hits": "x___x_x_x_______x_____x_x_______x___x_x_x___x___x_______________", "len": 64, "root": 71, "gate": 90, "notes": [7, 6, 4, 5, 4, 2, 7, 8, 9, 7, 6, 4]}}},
                  {"energy": "low", "progression": {"chords": ["i", "iv"], "rate": 2}, "lanes": {"1": null, "3": null, "10": null, "6": {"hits": "....x...........", "len": 16, "root": 60, "gate": 20}, "7": {"hits": "x_______________x_______x_______", "root": 35, "notes": [0, 0, 2]}, "8": {"hits": "x_____x_x_______________________x___x___x_______________________", "len": 64, "root": 71, "gate": 110, "notes": [4, 3, 2, 7, 6, 4]}}}]}}

@@ -23,6 +23,17 @@ int placeOf(UnitId effect) {
 }
 const EffectDesc* atPlace(int place) { return place > 0 ? at(place - 1) : nullptr; }
 bool visits(int16_t id) { return id == SlotPages::Effect || id == SlotPages::Model || id == SlotPages::Preset || id == SlotPages::Place; }   // the knobs that choose
+// "LANE 3", "LANES 1-4 7"
+void nameLanes(Text& t, uint16_t lanes) {
+    t.add(lanes & (lanes - 1) ? "LANES" : "LANE");
+    for (int l = 0; l < cap::kLanes; ++l) {
+        if (!(lanes >> l & 1)) continue;
+        t.ch(' ').num(l + 1);
+        const int from = l;
+        while (l + 1 < cap::kLanes && lanes >> (l + 1) & 1) ++l;
+        if (l > from) t.ch('-').num(l + 1);
+    }
+}
 int models(const EffectDesc& d) { return d.params[MODEL].hi - d.params[MODEL].lo + 1; }
 }  // namespace
 
@@ -111,8 +122,7 @@ void SlotPages::switchOff() {
     lab.add(d->name).add(offHere() ? " ON" : " OFF");
     p_.undoing().name(lab.c_str());
     g.laneFxOff ^= laneFxBit(p_.ps.sel, recordAt());   // (one word: the audio reads it whole)
-    p_.say(offHere() ? Toast::OffHere : Toast::OnHere, d->name, (int)(&g - p_.project().grounds) + 1);
-    p_.dirty();
+    p_.dirty();   // (the page says it: its title, and the light)
 }
 
 void SlotPages::entered() {
@@ -162,17 +172,25 @@ int SlotPages::shownAt() const { return dark_ ? dark_ : placeOf(record().effect)
 ToastMsg SlotPages::why(int effect) const {
     const EffectDesc* const d = atPlace(effect);
     if (!d || d->id == record().effect) return {};
-    if (!laneEffectFits(p_.project(), p_.ps.sel, recordAt())) return {Toast::EffectsAllTaken, cap::kLaneFxRunning, 0, nullptr};
+    const auto held = [&](uint16_t lanes) { on_.clear(); nameLanes(on_, lanes); return on_.c_str(); };
+    if (!laneEffectFits(p_.project(), p_.ps.sel, recordAt())) {
+        uint16_t lanes = 0;
+        for (int l = 0; l < cap::kLanes; ++l) for (int i = 0; i < cap::kLaneFx; ++i) if (at(l, i).effect != core::kNoUnit) lanes |= (uint16_t)(1u << l);
+        return {Toast::EffectsAllTaken, cap::kLaneFxRunning, 0, held(lanes)};
+    }
     if (!d->usesAmp) return {};
     int amps = 0;
+    uint16_t lanes = 0;
     for (int l = 0; l < cap::kLanes; ++l) {
+        const int before = amps;
         amps += p_.project().fx.amp[l][0] != 0;   // (an older song's insert)
         for (int i = 0; i < cap::kLaneFx; ++i) {
             const EffectDesc* const has = find(at(l, i).effect);
             amps += has && has->usesAmp && !(l == p_.ps.sel && i == place_);
         }
+        if (amps > before) lanes |= (uint16_t)(1u << l);
     }
-    return amps < cap::kAmpSlots ? ToastMsg{} : ToastMsg{Toast::AmpsTaken, 0, 0, nullptr};
+    return amps < cap::kAmpSlots ? ToastMsg{} : ToastMsg{Toast::AmpsTaken, 0, 0, held(lanes)};
 }
 
 void SlotPages::setPlace(int place) {
@@ -203,7 +221,8 @@ void SlotPages::title(Text& t) const {
     if (!d) { t.add(record().effect == core::kNoUnit ? "EMPTY" : "UNKNOWN EFFECT"); return; }
     t.add(d->name);
     if (models(*d) > 1 && strcmp(d->name, d->params[MODEL].list[record().v[MODEL]])) t.add(GLYPH_DOT).add(d->params[MODEL].list[record().v[MODEL]]);
-    if (const int at = preset(); at >= 0) t.add(GLYPH_DOT).add(d->presets[at].name);
+    if (offHere()) t.add(GLYPH_DOT "OFF IN G").num((int)(&p_.pattern() - p_.project().grounds) + 1);
+    else if (const int at = preset(); at >= 0) t.add(GLYPH_DOT).add(d->presets[at].name);
 }
 
 SlotPages::Presets SlotPages::presets() const {
@@ -251,13 +270,21 @@ void SlotPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindi
     for (int i = up ? kKnobs - 1 : 0; k && !dark_ && i < kKnobs; ++i) if (k[i] != kNoValue) setBind(b, i, (int16_t)(Value + k[i]), p_.ps.sel);   // (WET stays while choosing)
 }
 
+void SlotPages::formatValue(Text& out, const EffectDesc& d, const int16_t* v, int k) {
+    const Real r = d.real ? d.real(v, k) : Real{};
+    if (r.in == In::None) formatDisplay(out, d.params[k], v[k]);
+    else formatReal(out, r.in == In::Hz ? FxUnit::Hz : r.in == In::Ms ? FxUnit::Ms : FxUnit::Sec, r.x);
+}
+
 bool SlotPages::describe(const Bind& b, int, Cell& c) const {
     const EffectDesc* const d = desc();
     if (b.id >= Value && b.id < kTagEnd) {
         if (!d) return false;
         const core::ParamDef& def = d->params[b.id - Value];
         c.label.add(def.name);
-        formatDisplay(c.value, def, shown(b.id - Value));
+        int16_t v[cap::kFxValues];
+        shown(v);
+        formatValue(c.value, *d, v, b.id - Value);
         c.bar = bar(b);
         c.lock = p_.lockHas(lockKey(b.id - Value));
         return true;
@@ -344,7 +371,10 @@ bool SlotPages::apply(const Bind& b, int d) {
         return true;
     }
     if (p_.lockOpen()) return true;
-    if (visits(b.id)) open();
+    if (visits(b.id)) {
+        open();
+        if (b.id == Effect || (b.id != Place && !pick_.came(placeOf(record().effect)))) p_.undoing().name("EFFECT");   // (UNDO takes back the visit, and with it the effect)
+    }
     if (b.id != Effect) rest();
     if (dark_ && b.id != Effect) return true;   // (what would be turned is not the one on show)
     const EffectDesc* const e = desc();
@@ -384,19 +414,19 @@ Record SlotPages::as(int to) const {
 
 void SlotPages::rest() {
     if (!pick_.turning()) return;
-    const int from = shownAt();
-    const Record next = coming();
-    const int to = pick_.land();
+    const int from = shownAt(), to = pick_.land();
     p_.dirty();
     if (to == from) return;
     p_.uncovers(to > from ? 1 : -1);
     dark_ = why(to) ? (int8_t)to : (int8_t)0;
-    if (dark_ || next.effect == record().effect) return;
+    const int lands = dark_ ? pick_.cameTo() : to;   // (what can't be had leaves the place as the hand found it, not with what it passed)
+    const Record next = as(lands);
+    if (next.effect == record().effect) return;
     const int was = placeOf(record().effect);
     pick_.keep(was, held());
     keepLocks(was);
     put(next);
-    if (const Held* const k = pick_.kept(to)) giveBack(to, *k);
+    if (const Held* const k = pick_.kept(lands)) giveBack(lands, *k);
     picked_ = next.effect;
     p_.undoing().more();
 }

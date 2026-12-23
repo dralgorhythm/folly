@@ -68,8 +68,7 @@ static void testDescriptor() {
         for (int k = 0; k < d.nParams; ++k) CHECK(d.params[k].lo <= drum::kPresets[i].v[k] && drum::kPresets[i].v[k] <= d.params[k].hi);
     CHECK_IN(drum::kDeclickMs, 1.0, 2.0, "declick ms");   // kernel bounds: the declick lasts 1 to 2 ms
     for (int i = 0; i < colour::kParams; ++i) CHECK(colour::kParamDefs[i].lo <= colour::kParamDefs[i].def && colour::kParamDefs[i].def <= colour::kParamDefs[i].hi);
-    CHECK(colour::kPage.group == Group::Colour && colour::kDeepPage.group == Group::Colour);
-    for (uint8_t k : colour::kDeepPage.knob) CHECK(k == kNoParam || !(colour::kParamDefs[k].flags & core::kLive));
+    CHECK(colour::kPage.group == Group::Colour);
 }
 
 // The neutral COLOUR stage is exact: a lane through it is the voice sum, unchanged, on both sides.

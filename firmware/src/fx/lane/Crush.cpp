@@ -35,14 +35,22 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "CRUSH's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
-DBOY_COLD void set(void* p, const int16_t* v, float) {
+DBOY_COLD Real real(const int16_t* v, int k) {
+    switch (k) {
+        case TONE: return {expo(v[TONE], 700.0f, 20000.0f), In::Hz};
+        case LOW_CUT: return {expo(v[LOW_CUT], 20.0f, 1200.0f), In::Hz};
+        default: return {};
+    }
+}
+
+DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     State& s = *(State*)p;
     const float b = 0.001f * (float)v[BITS];   // (the first bits to go are not heard: quick at first, so the knob works from its start)
     s.halfTo = lean::fastExp2(kMostBits - 1.0f - (kMostBits - kLeastBits) * b * (1.6f - 0.6f * b));
     s.incTo = expo(1000 - v[RATE], kSlowest, 1.0f);
     s.driveTo = expo(v[DRIVE], 1.0f, 16.0f);
-    s.toneTo = corner(expo(v[TONE], 700.0f, 20000.0f), s.sr);
-    s.cutTo = corner(expo(v[LOW_CUT], 20.0f, 1200.0f), s.sr);
+    s.toneTo = corner(real(v, TONE).x, s.sr);
+    s.cutTo = corner(real(v, LOW_CUT).x, s.sr);
     if (!s.set) { s.set = true; s.inc = s.incTo; s.half = s.halfTo; s.drive = s.driveTo; s.tone = s.toneTo; s.cut = s.cutTo; s.match = 1.0f / s.drive; }
 }
 
@@ -110,7 +118,8 @@ extern const EffectDesc kCrush;
 constexpr EffectDesc kCrush = {
     core::unit::LaneCrush, "CRUSH", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), 0, 0.05f,
     {{BITS, 1000}, {RATE, 1000}, {TONE, 1000}, {DRIVE, 1000}},   // count-ok: how far a mover takes each
-    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0])};
+    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
+    false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kCrush), "CRUSH fits its unit");
 
 }  // namespace lane
