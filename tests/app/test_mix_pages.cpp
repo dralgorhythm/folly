@@ -181,12 +181,14 @@ void comp() {
     o.r.key(Key::SongK);
     ok(o.fx().comp[1] == was, "UNDO brings it back");
 }
-// A page whose one knob keeps the others from being heard is at 0: each of them, turned, names that knob; and once it is up, none does
+// A page whose one knob keeps others from being heard is at 0: each of those, turned, names that knob, and a knob that is heard all the same (DRIVE,
+// BITS and RATE with the filter off) says nothing; once it is up, none does
 void saysWhatToTurn() {
-    const struct { int page, opens; void (*shut)(FxSettings&); } kWaits[] = {
-        {MixPages::Filter, 0, [](FxSettings& fx) { fx.punch[kPunchAmount] = fxDefault(FX_PUNCH, kPunchAmount); }},
-        {MixPages::Comp, kLast, [](FxSettings& fx) { fx.comp[0] = 0; }},
-        {MixPages::Pump, 3, [](FxSettings& fx) { fx.comp[kFxDuckDepth] = 0; }},
+    constexpr uint32_t kAll = ~0u;
+    const struct { int page, opens; uint32_t wait; void (*shut)(FxSettings&); } kWaits[] = {
+        {MixPages::Filter, 0, 1u << 1, [](FxSettings& fx) { fx.punch[kPunchAmount] = fxDefault(FX_PUNCH, kPunchAmount); }},
+        {MixPages::Comp, kLast, kAll, [](FxSettings& fx) { fx.comp[0] = 0; }},
+        {MixPages::Pump, 3, kAll, [](FxSettings& fx) { fx.comp[kFxDuckDepth] = 0; }},
     };
     for (const auto& w : kWaits) {
         Open o(w.page);
@@ -194,7 +196,7 @@ void saysWhatToTurn() {
         const std::string first = "TURN " + o.label(w.opens) + " ";
         const auto said = [&](int i) { const char* const s = o.r.ui->mixPages().waitsFor(i); return std::string(s ? s : ""); };
         for (int i = 0; i < FxMode::kKnobs; ++i)
-            if (!o.label(i).empty()) ok(i == w.opens ? said(i).empty() : said(i).rfind(first, 0) == 0, o.label(i) + " waits for " + first + "and says so: " + said(i));
+            if (!o.label(i).empty()) ok(i == w.opens || !(w.wait >> i & 1u) ? said(i).empty() : said(i).rfind(first, 0) == 0, o.label(i) + " says what it waits for, or nothing: " + said(i));
         o.turn(w.opens, 20);
         for (int i = 0; i < FxMode::kKnobs; ++i) ok(said(i).empty(), std::to_string(w.page) + ": and then nothing waits: " + said(i));
     }
