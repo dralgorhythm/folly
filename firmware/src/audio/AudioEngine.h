@@ -12,12 +12,20 @@
 #ifndef DBOY_AUDIO_AHEAD   // a block is rendered one ahead, below the DMA's interrupt (firmware/CMakeLists.txt)
 #define DBOY_AUDIO_AHEAD 0
 #endif
+#ifndef DBOY_AHEAD_LOAD   // the load control spends that block (firmware/CMakeLists.txt)
+#define DBOY_AHEAD_LOAD 0
+#endif
+#if DBOY_AHEAD_LOAD && !DBOY_AUDIO_AHEAD
+#error "DBOY_AHEAD_LOAD needs DBOY_AUDIO_AHEAD: without it no block is made ahead"
+#endif
 #ifndef DBOY_FILL_LOAD   // test builds: the share of every block, in percent, that is waited out (firmware/CMakeLists.txt)
 #define DBOY_FILL_LOAD 0
 #endif
 #if DBOY_AUDIO_AHEAD
-#include "audio/AheadLoad.h"
 #include "audio/BlockAhead.h"
+#endif
+#if DBOY_AHEAD_LOAD
+#include "audio/AheadLoad.h"
 #endif
 
 // Owns the I2S DMA double buffer. The half/full-transfer interrupts each hand the engine one
@@ -42,7 +50,9 @@ class AudioEngine {
     void renderAhead();     // that interrupt
     uint32_t turnAt() const { return turnAt_; }   // the block being rendered: the cycle it is counted from (Instrument::setBlockStart)
     volatile uint32_t behindMax = 0;              // the longest from a block's turn to its render's end, in cycles: over a budget, it borrowed
+#if DBOY_AHEAD_LOAD
     audio::AheadLoad load;                        // what the load control judges
+#endif
     audio::BusySpell busy;                        // the longest the main loop had to wait for renders
 #endif
 

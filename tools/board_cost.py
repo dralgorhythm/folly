@@ -6,7 +6,7 @@
     tools/board_cost.py [FIRMWARE_BUILD] --slots 3           ... with CRUSH, DELAY and ROOM in the slots of that many lanes, WET at a half
     tools/board_cost.py [FIRMWARE_BUILD] --slots 4 --fx AMP ROOM ROOM --control --blocks 40000    ... or others, and as a player hears it: the load
                                                              control on, how many blocks came late all the same, and how much of the effects was left
-    ... --control --ahead                                    ... with the sound made one block ahead (DBOY_AUDIO_AHEAD)
+    ... --control --ahead                                    ... spending the block made ahead (DBOY_AHEAD_LOAD)
     tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block over its first Ground, exit 1 over STARTER_MOST: a minute, or
                                                              only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense)
     tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST (CI's compiler can say a point more): six minutes,

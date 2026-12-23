@@ -50,7 +50,7 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
   renders) and `block_gap_us_max` (the longest from one block's start to the next's; 726 is a block), I2S errors, degrade level, LCD frame time (last and slowest since boot),
   tiles sent, free SDRAM, where the stack lives (`stack_at`: 0x2002... DTCM, 0x2405... AXI) and the least stack ever left
   free (`stack_free_min`, bytes; 0 = it reached its bottom), which codec registers did not hold their init value
-  (`codec_readback`, 0 = all held; see `codec/Dac.h`) and some of the staged options the build was made with (`staged ...`: the card's clock, 520 MHz, the display pass, `audio_ahead`, `fill_load`), plus the card test's result (`soak ...`, below),
+  (`codec_readback`, 0 = all held; see `codec/Dac.h`) and some of the staged options the build was made with (`staged ...`: the card's clock, 520 MHz, the display pass, `audio_ahead`, `ahead_load`, `fill_load`), plus the card test's result (`soak ...`, below),
   the line `boot_at ...`: when each step of the start-up was done, in ms since power-on (`sound`: the audio runs),
   and the line `boot_ms ...`: start-up, the whole-card check behind it (`card_check_ms`, its time in all; `card_checked_at_ms`, when it was done, 0: not yet), how long keeping the work took (last, longest, and the longest main-loop
   pass with one in it) and the longest wait from a PLAY press to the transport starting,
@@ -118,7 +118,7 @@ Limits for every card since K9:
 0 late blocks everywhere.
 
 **K12** (table `kK12` in `firmware/src/board/Session.cpp`): up to six builds of one commit, handed over as on K11, but each later build plays only what its question needs, about 105 minutes
-in all. K12 plays by hand, then the dearest mixes, the songs, the changes, the two heaviest Starters without the governor and with it (`vending`, `mirror`: the split by lane and effect is that song's alone), a lane's own effects (`slots`, #1239: 14 parts of 12 s, one effect at a time and then on up to ten lanes; a part's `slots_units_x100` less that of `NO SLOTS` is what they cost, and `load_avg` says the same of the whole block) and the pages; `K12A` is `DBOY_PACKED_MORE` off (the panel run from flash, to compare), `K12B` is `DBOY_AUDIO_AHEAD` (`twelve effects gov`: the three densest Starters with twelve effects, #1427), `K12C` is `DBOY_FILL_LOAD` (frames a second in each part), `K12D` is `DBOY_SDRAM_BL1`, `K12E` is
+in all. K12 plays by hand, then the dearest mixes, the songs, the changes, the two heaviest Starters without the governor and with it (`vending`, `mirror`: the split by lane and effect is that song's alone), a lane's own effects (`slots`, #1239: 14 parts of 12 s, one effect at a time and then on up to ten lanes; a part's `slots_units_x100` less that of `NO SLOTS` is what they cost, and `load_avg` says the same of the whole block) and the pages; `K12A` is `DBOY_PACKED_MORE` off (the panel run from flash, to compare), `K12B` is `DBOY_AHEAD_LOAD` (`twelve effects gov`: the three densest Starters with twelve effects, #1427), `K12C` is `DBOY_FILL_LOAD` (frames a second in each part), `K12D` is `DBOY_SDRAM_BL1`, `K12E` is
 `DBOY_SONG_STAGE` (SONGS LOADED AND UNDONE). A later build is compared with K12, run by run by its name. Limits as K9's, and 0 late blocks everywhere but in `K12C`.
 
 ### Staged changes (A/B builds)

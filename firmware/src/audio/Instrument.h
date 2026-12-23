@@ -42,7 +42,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     ~Instrument() override;   // what init allocated (the board never destroys it; the host tests make hundreds)
     // The share of the last block's budget that rendering took (0..1+); the board passes the cycle counter's reading.
     void setLoadSource(float (*fn)()) { loadFn_ = fn; }
-    // The sound is made one block ahead: the load source gives AheadLoad::block(), and `steady` AheadLoad::steady() (audio/AheadLoad.h).
+    // The sound is made one block ahead and the load control spends that block (DBOY_AHEAD_LOAD): the load source gives AheadLoad::block(), and `steady` AheadLoad::steady() (audio/AheadLoad.h).
     void setAhead(float (*steady)()) { steadyFn_ = steady; onceLoad_ = kUnitLoad * AheadLoad::kOnce; }
     // The card's wavetable banks (audio/WaveBanks.h) the engine lanes read; a PRISM lane recompiles when their gen() moves (a bank landed or went).
     void setBanks(const WaveBanks* banks);

@@ -1,7 +1,7 @@
-# The load control spends the block made ahead (#1164, #1427)
+# The load control spends the block made ahead (#1164, #1427) *staged* `DBOY_AHEAD_LOAD`
 
 **Waits for:** K12, #1164
 
-**Check:** The two heaviest Starters with the load control on (`vending`, `mirror`), then twelve lane effects by hand: AMP, ROOM and ROOM on four lanes of MIRROR BALL, two minutes of playing with FX open.
+**Check:** K12B, with it, against K12, without: the three densest Starters with twelve effects and the load control on (`twelve effects gov`), `all at once`, `moves`, `vending gov`, `mirror gov`. Then twelve lane effects by hand: AMP, ROOM and ROOM on four lanes of MIRROR BALL, two minutes of playing with FX open.
 
-**Pass:** `late_blocks=0`; no more rungs than the card before gave up; `frame_us_max` under 33,000. By hand: FX seldom says RESTING, nothing clicks as an effect goes or comes back, and the screen stays smooth
+**Pass:** `late_blocks=0`, `busy_us_max` under 4,000 and `behind_us_max` under 1,451 in every part; no more rungs given up than on K12; `frame_us_max` under 33,000. By hand: FX seldom says RESTING, nothing clicks as an effect goes or comes back, and the screen stays smooth
