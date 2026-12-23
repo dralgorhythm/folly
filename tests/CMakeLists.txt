@@ -666,6 +666,7 @@ add_executable(preset_test app/test_presets.cpp ../firmware/src/app/Params.cpp .
 target_include_directories(preset_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(preset_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME preset COMMAND preset_test)
+add_test(NAME preset_owners COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/preset_owner_lint.py --against $<TARGET_FILE:preset_test>)
 # Role scroll's sounds held ready (firmware/src/app/HotSet.h): ALTS.TXT read, and the hot set built from the factory engine presets for a kit.
 add_executable(hot_set_test app/test_hot_set.cpp ../firmware/src/app/HotSet.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/OldSynth.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES})

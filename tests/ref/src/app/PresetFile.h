@@ -34,6 +34,7 @@ constexpr int kPresetIndexEntry = 64;
 constexpr int kPresetCap = 1024;           // presets on the card the firmware lists (64 KB of the index)
 constexpr int kPresetIdMin = 10;           // 0..2 are the factory's, built in (3..9 stay unused)
 constexpr int kPresetBuiltinFirst = 900;   // 900..999: the engines' own presets, built in (app/Params.cpp kEnginePresets); never a card file's
+constexpr int kPresetBuiltins = 100;       // (not in the old header: today's app/FactoryKits.cpp, which prism_translate compiles, asks for it)
 constexpr int kPresetFirstUser = 1000;     // a preset saved on the Drumboy gets the next id from here
 constexpr int kPresetIdMax = 32000;        // a project stores the id in an int16
 constexpr int kPresetNameMax = 20;
