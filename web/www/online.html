@@ -2,22 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" type="image/png" href="img/icon.png">
 <title>Online Folly</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="play.css">
 </head>
 <body class="site tool online">
-<header id="bar" class="menubar"></header>
-<div class="strip">
-  <span class="dot"></span> <span id="audioState">loading</span>
-  <label class="vol">master <input id="master" type="range" min="0" max="127" value="100"></label>
-  <canvas id="meter" width="90" height="14"></canvas>
-  <button id="start" class="btn go">Start audio</button>
-  <span class="kept"><span id="keptState"></span> <button id="copyOut" disabled>Save a copy</button> <button id="copyIn" disabled>Open a copy</button><input id="copyFile" type="file" accept=".folly" hidden></span>
+<div class="top">
+  <h1 id="song">Folly</h1>
+  <span id="notKept" role="status"></span>
+  <button id="more" popovertarget="menu" aria-label="Menu">···</button>
 </div>
-<div class="wide-note">This is the firmware itself, on a drawing of the Drumboy Pro's panel. It needs a wide screen: turn your phone sideways, or make the window wider.</div>
+<div id="menu" popover>
+  <header id="bar" class="menubar"></header>
+  <section>
+    <p><span id="keptState"></span></p>
+    <p><button id="copyOut" class="btn" disabled>Save a copy</button> <button id="copyIn" class="btn" disabled>Open a copy</button><input id="copyFile" type="file" accept=".folly" hidden></p>
+  </section>
+  <section>
+    <p class="sound"><label>Level <input id="master" type="range" min="0" max="127" value="100"></label><canvas id="meter" width="90" height="14"></canvas></p>
+    <p class="soft"><span class="dot"></span> <span id="audioState">loading</span></p>
+  </section>
+  <section id="keysHelp" class="soft"></section>
+</div>
 <main>
   <section id="tab-panel" class="pane on">
     <div id="panelWrap"></div>
