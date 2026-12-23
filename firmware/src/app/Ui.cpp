@@ -610,11 +610,11 @@ void Ui::turn(int enc, int detents) {
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (ps.shift ? 6 : 1), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
-    else undo_.begin(clock_.nowMs(), Undo::kRunKnob | (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14
-                                         | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18 | (uint32_t)(face() & 7) << 25);   // (a knob still turning is one gesture)
+    else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);   // (a knob still turning is one gesture)
     Str<40> lab;
     lab.add(c.label.c_str());
     undo_.name(lab.c_str());
+    if (ps.mode == Mode::Movers && undo_.redos()) oldLfo(true);   // (it waited for this)
     const int coarse = ps.shift ? 6 : 1;
     // hold + turn: edits the held step, never toggles it; an open lock moves to it first, so the turn goes into the held step's lock
     if (ps.held.on && (ps.mode == Mode::Step || (PanelState::modeLocksOnPages(ps.mode) && ps.lockOn))) {
@@ -1041,7 +1041,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Amp && modDown_) {
         modDown_ = false;
         dirty();
-        if (aimed_.enc < 0) pressKey(Key::Amp);
+        if (aimed_.at == ~0u) pressKey(Key::Amp);
     }
     if (k == Key::ModK && fxDown_) {
         fxDown_ = false;

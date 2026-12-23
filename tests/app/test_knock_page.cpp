@@ -4,6 +4,7 @@
 #include <fstream>
 #include <set>
 
+#include "core/PictureId.h"
 #include "ScreenStates.h"
 
 static int checks = 0, fails = 0;

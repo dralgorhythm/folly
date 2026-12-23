@@ -287,13 +287,26 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     if (v.ctl == 0) v.ctl = kCtl;
 }
 
-inline float readTap(const float* line, const Tap& t, uint32_t w) {
-    return t.c[0] * line[(w - (uint32_t)t.d - 1u) & kMask] + t.c[1] * line[(w - (uint32_t)t.d) & kMask] +
-           t.c[2] * line[(w - (uint32_t)t.d + 1u) & kMask] + t.c[3] * line[(w - (uint32_t)t.d + 2u) & kMask];
-}
-inline float readTap2(const float* line, const Tap& t, uint32_t w) {
-    return t.c[1] * line[(w - (uint32_t)t.d) & kMask] + t.c[2] * line[(w - (uint32_t)t.d + 1u) & kMask];
-}
+// A tap's read in the settled loop. From one sample to the next its points move up the line by one, so the ones already read are kept and one is
+// loaded: `at` is the newest point's place (never one not yet written: the shortest loop is longer than the points).
+template <int kPoints>
+struct Slide {
+    float p0, p1, p2;
+    const float c0, c1, c2, c3;
+    uint32_t at;
+    Slide(const float* line, const Tap& t, uint32_t w) : c0(t.c[0]), c1(t.c[1]), c2(t.c[2]), c3(t.c[3]), at((w - (uint32_t)t.d + (kPoints == 4 ? 2u : 1u)) & kMask) {
+        p0 = kPoints == 4 ? line[(at - 3u) & kMask] : 0.0f;
+        p1 = kPoints == 4 ? line[(at - 2u) & kMask] : 0.0f;
+        p2 = line[(at - 1u) & kMask];
+    }
+    inline float read(const float* q) {
+        const float p = *q;
+        const float r = kPoints == 4 ? c0 * p0 + c1 * p1 + c2 * p2 + c3 * p : c1 * p2 + c2 * p;
+        if (kPoints == 4) { p0 = p1; p1 = p2; }
+        p2 = p;
+        return r;
+    }
+};
 // A read in the voice's first period, or of taps from before a new pitch: a point older than the voice's life reads 0.
 inline float readChecked(const float* line, const Tap& t, uint32_t w, uint32_t hist) {
     float r = 0.0f;
@@ -307,19 +320,26 @@ inline float readChecked(const float* line, const Tap& t, uint32_t w, uint32_t h
 // m samples of the loop, added into y, with the excitation x (or none). The settled loop: taps and points fixed per instance.
 template <int kTaps, int kPoints>
 void loop(Voice& v, float* line, const float* x, float* y, int m, float& peak) {
-    const Tap t0 = v.tap[0], t1 = v.tap[kTaps > 1 ? 1 : 0];
     const float k0 = v.k0, k1 = v.k1;
     float r1 = v.r1, r2 = v.r2, pk = peak;
     uint32_t w = v.w;
-    for (int j = 0; j < m; ++j) {
-        float r = kPoints == 4 ? readTap(line, t0, w) : readTap2(line, t0, w);
-        if (kTaps > 1) r += kPoints == 4 ? readTap(line, t1, w) : readTap2(line, t1, w);
-        const float yj = (((x ? x[j] : 0.0f) + (k0 * (r + r2) + k1 * r1)) + kFlush) - kFlush;
-        r2 = r1; r1 = r;
-        line[w & kMask] = yj;
-        ++w;
-        y[j] += yj;
-        pk = fmaxf(pk, fabsf(yj));
+    Slide<kPoints> t0(line, v.tap[0], w), t1(line, v.tap[kTaps > 1 ? 1 : 0], w);
+    for (int j = 0; j < m;) {
+        // as far as no place on the ring wraps: plain pointers
+        const uint32_t to = w & kMask, last = to > t0.at ? to : t0.at, end = kTaps > 1 && t1.at > last ? t1.at : last;
+        const int room = (int)(kMask + 1u - end), run = m - j < room ? m - j : room;
+        const float *q0 = line + t0.at, *q1 = line + t1.at;
+        float* out = line + to;
+        for (const int stop = j + run; j < stop; ++j) {
+            float r = t0.read(q0++);
+            if (kTaps > 1) r += t1.read(q1++);
+            const float yj = (((x ? x[j] : 0.0f) + (k0 * (r + r2) + k1 * r1)) + kFlush) - kFlush;
+            r2 = r1; r1 = r;
+            *out++ = yj;
+            y[j] += yj;
+            pk = fmaxf(pk, fabsf(yj));
+        }
+        w += (uint32_t)run; t0.at = (t0.at + (uint32_t)run) & kMask; t1.at = (t1.at + (uint32_t)run) & kMask;
     }
     v.r1 = r1; v.r2 = r2; v.w = w;
     peak = pk;
@@ -413,7 +433,7 @@ DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool two = P.taps > 1 && P.tube > 0.0f && P.tube < 1.0f;
     const float burst = P.ex.noise > 0.0f ? lean::fclamp(P.burstN * P.invSr * 25.0f, 0.0f, 1.0f) : 0.0f;   // 40 ms of it lasts a 16th with its tail
-    return 0.34f + (two ? 0.13f : 0.0f) + (P.points == 4 ? 0.07f : 0.0f) + 0.3f * burst;
+    return 0.29f + (two ? 0.12f : 0.0f) + (P.points == 4 ? 0.05f : 0.0f) + 0.3f * burst;
 }
 
 // Rung 0: one tap (TUBE snaps to its nearer end). Rung 1: linear reads instead of Hermite. Both take hold at the next hit.

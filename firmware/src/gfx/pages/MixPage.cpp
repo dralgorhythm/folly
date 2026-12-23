@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "core/PictureId.h"
 #include "app/FxParams.h"
 #include "app/Params.h"
 #include "fx/FxModels.h"

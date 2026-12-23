@@ -32,8 +32,8 @@ class FxSection {
     static constexpr int kChunk = 64;
     enum Eff { DELAY, REVERB, CHORUS, EFFECTS };
 
-    ~FxSection() { delete rack_; delete scope_; }   // (the board never does; the host tests make hundreds)
-    // The lines of the lanes' own effects, `n` of cap::kFxLineBytes, before init. Without them every lane plays dry, and a build with no use for them keeps the room.
+    ~FxSection() { delete rack_; delete[] ownLines_; delete scope_; }   // (the board never does; the host tests make hundreds)
+    // The lines of the lanes' own effects, `n` of cap::kFxLineBytes, before init, for a bench short of memory (0: every lane plays dry). Without this call init takes room for a song's most.
     void setLaneLines(uint32_t* lines, int n) { laneLines_ = lines; laneLinesN_ = n; }
     void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
     void apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again
@@ -186,7 +186,8 @@ class FxSection {
     lane::LaneScope* scope_ = nullptr;   // on the heap (SDRAM on the board)
     bool scoped_ = false;
     uint32_t* laneLines_ = nullptr;
-    int laneLinesN_ = 0;
+    int laneLinesN_ = -1;            // -1: nobody handed any
+    uint32_t* ownLines_ = nullptr;   // 1.5 MB of SDRAM on the board, taken before the samples' share is sized
 };
 
 }  // namespace fx
