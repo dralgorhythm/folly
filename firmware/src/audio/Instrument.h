@@ -128,6 +128,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const app::HitRing* hitRing() const { return ring_; }   // PRINT's (app/Print.h): read under an AudioHold
     // What lane `lane`'s listen point `point` got in the last block, -1..1 (a float read across threads: one word, a block stale at worst).
     app::MoverNow moverNow(int lane, int i) const { return movers_.view(lane, i); }
+    float slotSweep(int lane, int record) const { return fx_.laneSweep(lane, record); }
     float listenOut(int lane, int point) const {
         if (lane >= 0 && lane < cap::kLanes && point >= 0 && point < cap::kListenPoints) return mod_[lane].listen[point];
         (void)lane; (void)point;
@@ -298,6 +299,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void endSampleEngines();
     void renderLanes(int from, int to);
     uint32_t enginesGoing() const;
+    void ringsOn(int p);
     void keepLast(int frames);
     void renderSamplers(int frames);
     void trimNotes(int part, int most);
@@ -393,6 +395,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int seenGoal_ = -1;              // the level the effects were last thinned to
     static constexpr int kBinding = 2;   // blocks a note waits when its step line changed the sounds
     int binding_ = 0;
+    uint8_t soundsFrom_ = 0;         // the songs and kits landed, as syncParts last saw them
 
     // The effects: with none in use the parts are summed straight into the output as before (bit for bit); otherwise each part has its
     // own buffer pair, which the section amps, sends and mixes. Sized to the board's block (I2S_BLOCK_SIZE 32): a longer render (a host

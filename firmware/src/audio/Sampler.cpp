@@ -300,6 +300,10 @@ void Sampler::stopAll() {
     for (Voice* v : v_) if (v) fade(*v, 0.006f);
 }
 
+void Sampler::turnOld(float by) {
+    for (Voice* v : v_) if (v && v->age < ageWas_[1]) { v->gl *= by; v->gr *= by; }
+}
+
 void Sampler::stopReading(const int16_t* lo, const int16_t* hi) {
     for (Voice* v : v_) if (v && v->h.data < hi && v->h.data + v->h.length > lo) fade(*v, 0.006f);
 }
@@ -616,6 +620,8 @@ void Sampler::renderVoice(Voice& v, float* left, float* right, int frames) {
 }
 
 void Sampler::render(float* left, float* right, int frames) {
+    ageWas_[1] = ageWas_[0];
+    ageWas_[0] = age_;
     pool_->fades_.play(this, left, right, frames);   // a voice the pool took from here fades out first
     for (int slot = 0; slot < kVoices; ++slot) {
         if (!v_[slot]) continue;

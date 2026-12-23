@@ -421,6 +421,9 @@ void Instrument::syncParts() {
     // sound's engine, voices, LEVEL and DUCK are among its watched words), the ladder and its level stand, no bank came or went. Then
     // every sound's pass would rebind the same values and write the same gains, so it is skipped (W11). syncAll_ forces one whole pass.
     if (pj_->fx.comp[app::kFxDuckSource] != duckSource_) { duckSource_ = pj_->fx.comp[app::kFxDuckSource]; fx_.setDuckSource(duckSource_); syncAll_ = true; }   // the old source pumps too now, the new one never does
+    const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
+    const bool landed = from != soundsFrom_;   // another song or kit since the last block
+    soundsFrom_ = from;
     if (!syncAll_ && !anyChanged && !ladderMoved && banksGen == banksSeen_) return;
     const bool all = syncAll_ || ladderMoved || banksMoved, first = syncAll_;
     syncAll_ = false;
@@ -464,10 +467,20 @@ void Instrument::syncParts() {
         const bool locked = (colourLaid_[i] >> engines::colour::LEVEL) & 1;
         if (changed[i] || locked || first) partGoal_[i] = laneGain(i, locked ? res_.colour(i) : sound(i).colour);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
         if (locked) partGain_[i] = partGoal_[i];   // (its hit starts on it)
+        if (landed && partGoal_[i] > partGain_[i] && sampler_[i].busy()) ringsOn(i);
         fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.colour(i)[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
         fx_.setStrip(i, res_.colour(i) + engines::colour::LOW);
     }
     banksSeen_ = banksGen;
+}
+
+// A song or a kit came in under a sample that rings, on a lane that is turned up further: the lane goes to its level at once, and the sample stays
+// as loud as it was.
+DBOY_COLD void Instrument::ringsOn(int p) {
+    const float by = partGain_[p] / partGoal_[p];
+    sampler_[p].turnOld(by);
+    for (float& was : samplerGain_[p]) was = useFx_ ? was : was / fmaxf(by, 1e-6f);
+    partGain_[p] = partGoal_[p];
 }
 
 // A turn of LEVEL or MAIN glides (kLevelMs), a block at a time. Taken at once: a lane that is silent, and a move of 6 dB or more on a lane with a
