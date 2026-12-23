@@ -2,6 +2,9 @@
 #include "core/capacity/Screen.h"
 #include "gfx/Screen.h"
 
+#include <new>
+#include <type_traits>
+
 #include "app/KeyMap.h"
 #include "gfx/KnockFace.h"
 #include "gfx/Names.h"
@@ -240,12 +243,12 @@ static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, boo
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1) {
     const Ground& pat = ui.pattern();
     const Place pl = ui.place();
-    Str<24> name, cap, keys;
+    Str<32> name, cap, keys;
     uint32_t nameC = acc;
     if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
     else if (ui.recWaits()) name.add("REC " GLYPH_DOT " PLAY STARTS IT");
     else if (ui.muteHeld()) name.add("MUTE " GLYPH_DOT " LANE KEYS");
-    else if (ui.fxHeld()) name.add(ui.shift() ? "THROW B " GLYPH_DOT " LANE KEYS" : "THROW A " GLYPH_DOT " LANE KEYS");
+    else if (ui.fxHeld()) name.add("THROW ").add(app::sendName(ui.project(), ui.shift())).add(" " GLYPH_DOT " LANE KEYS");
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
@@ -263,7 +266,10 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
     }
-    if (!keys.n && f.tp.playing && f.tp.songPlaying) keys.add(GLYPH_DOT "SONG ").num(f.tp.playRow + 1).ch('/').num(ui.project().rowLen);   // the song is playing, which slot, and of how many: 9/9 is where it ends (design 13.1)
+    if (!keys.n && f.tp.playing && f.tp.songPlaying) {   // the song is playing, which slot, and of how many: 9/9 is where it ends (design 13.1). A take says REC on every page
+        keys.add(ui.taking() ? GLYPH_DOT "REC SONG " : GLYPH_DOT "SONG ").num(f.tp.playRow + 1);
+        if (ui.project().rowLen) keys.ch('/').num(ui.project().rowLen);   // (a song being made has no end yet)
+    }
     if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
     const int faces = ui.faces() > 1 ? ui.faces() : 0;
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
@@ -289,7 +295,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     cv.text(F::kDisplay600_16, x, y0 + 5, name.c_str(), nameC, Align::Left, kLs02);
     x += nameW;
     if (cap.n) { cv.text(F::kDisplay600_16, x, y0 + 5, cap.c_str(), kCapMute, Align::Left, kLs02); x += capW; }
-    if (keys.n) { cv.text(F::kDisplay600_16, x, y0 + 5, keys.c_str(), kCapInk, Align::Left, kLs02); x += keysW; }
+    if (keys.n) { cv.text(F::kDisplay600_16, x, y0 + 5, keys.c_str(), ui.taking() ? kWarn : kCapInk, Align::Left, kLs02); x += keysW; }
     x += faces ? 6 : 0;
     for (int k = 0; k < faces; ++k) {
         const int cx = x + k * kDot + kDot / 2, cy = y0 + kPillH / 2;
@@ -406,25 +412,25 @@ void drawToast(Canvas& cv, const Ui& ui) {
     m.add(msg);
     upper(m);
     const int w = Canvas::measure(F::kDisplay600_16, m.c_str(), kLs10), bw = w + 32;
-    int bx = 480 - bw / 2 > 4 ? 480 - bw / 2 : 4;
+    const int bx = 480 - bw / 2 > 4 ? 480 - bw / 2 : 4;
     // 100 px above the bottom, except where that sits on what is being worked on: STEP and the sound pages put it under the top bar (their data starts lower
     // or is a picture), PLAY on the half of the grid the selected lane is not in
     const Mode md = ui.mode();
-    const bool mixTop = md == Mode::Mixer && bw <= 520;   // MIXER: top left, clear of its view tabs (its text runs to the bottom)
     const bool lowRow = ui.tracker() && ui.trackerRow() % kTrackerRows >= 8;   // the tracker: as PLAY, on the half the cursor is not in
-    const int ty = ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || md == Mode::World || mixTop || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
-    if (mixTop) bx = 16;
+    const int ty = ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
     cv.fill(bx, ty, bw < kWidth - 8 ? bw : kWidth - 8, 37, accent(ui), 255, 4);
     cv.text(F::kDisplay600_16, bx + 16, ty + 8, m.c_str(), kDark, Align::Left, kLs10, kWidth - 8 - 32);
 }
 
 void drawScreen(Canvas& cv, const Ui& ui) {
-    UiFrameState f;   // what the interrupt moves, copied once: every part of this frame agrees
+    alignas(UiFrameState) static uint8_t room[sizeof(UiFrameState)];   // not on the stack, which every page goes on from here (tools/stack_check.py)
+    UiFrameState& f = *new (room) UiFrameState;   // what the interrupt moves, copied once: every part of this frame agrees
+    static_assert(std::is_trivially_destructible<UiFrameState>::value, "nobody destroys it");
     ui.frame(f);
     const uint32_t acc = accent(ui);
     const Backdrop* const scene = sceneBackdrop(ui);
     if (ui.mode() == Mode::World) {   // a C4 view (views/View.h): its copy, then its backdrop and scene full-bleed
-        alignas(8) uint8_t st[cap::kViewStateBytes];
+        alignas(8) static uint8_t st[cap::kViewStateBytes];
         const views::ViewDesc& v = views::kWorld;
         v.frame(ui, st);
         const Backdrop* bd = v.backdrop(st);

@@ -4,7 +4,7 @@
 // a kit from it. A factory kit costs no RAM: it is built from flash when a Starter deals it, or into a Kit (app/Kit.h) when one is wanted whole.
 #include <stdint.h>
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Kit.h"
 #include "app/Model.h"
 #include "app/Roles.h"
@@ -33,7 +33,7 @@ struct __attribute__((packed)) KitSoundDef {
     uint8_t loud;    // COLOUR's LOUD (engines/ColourParams.h)
 };
 
-// One value of a kit's effects over their defaults, as the project stores it (app/FxParams.h: the view, its value index, the number).
+// One value of a kit's effects over their defaults, as the project stores it (app/FxSettings.h: the view, its value index, the number).
 struct __attribute__((packed)) KitFx {
     uint8_t view, index, value;
 };

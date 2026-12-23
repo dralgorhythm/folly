@@ -610,13 +610,29 @@ const Sampler::RenderFn Sampler::kRender[] = {
     &Sampler::renderAs<0>, &Sampler::renderAs<kLoop>, &Sampler::renderAs<kLoop | kGrit>, &Sampler::renderAs<kLoop | kGrit | kFine>,
 };
 
+// A slice whose end comes in this block with no next one there to cut it: past the end is that one's attack, so the voice turns back and fades over what it has
+// just played. How many frames it rendered on the way there (0: nothing to do, render them all).
+__attribute__((noinline)) int Sampler::sliceEnd(Voice& v, float* left, float* right, int frames, RenderFn render) {
+    if (v.h.mode == 2 || v.h.reverse || v.cutIn >= 0 || v.h.end >= (double)v.h.length - 1.0) return 0;   // (the last slice has nothing after it)
+    const double stride = v.h.step * v.stepMul, left_ = (v.h.end - v.h.sliceTail - v.pos) / stride;
+    if (left_ >= (double)frames) return 0;
+    const int done = left_ > 0.0 ? (int)left_ : 0;
+    (this->*render)(v, left, right, done);
+    v.h.reverse = true;
+    v.h.start = 0.0;
+    v.pos = fmax(0.0, v.pos - 2.0 * stride);   // (the frame before the last one played)
+    fade(v, (float)(v.h.sliceTail / stride / sr_));
+    return done;
+}
+
 void Sampler::renderVoice(Voice& v, float* left, float* right, int frames) {
     // The bend, a mover on CUTOFF, MOD WHL and AFTERT: with all at 0 (and the pitch and the cutoff back where they left them) modulate changes nothing, so the hit plays the still loop
     const bool wheel = cutOf(v) != 0.0f || v.cutMul != 1.0f || bendOf(v) != 0.0f || v.stepMul != 1.0;
     wheelOn_ = wheel;
     if (v.cutShort && (v.stage == 1 || (v.h.mode == 1 && v.stage > 0 && v.stage < 4)) && (v.h.reverse ? v.pos - v.h.start : v.h.end - v.pos) <= v.tail) v.stage = 5;   // (to the block: the voice loop asks for a one-shot alone)
     const int loop = v.kind & kFine ? 3 : v.kind & kGrit ? 2 : v.kind & kLoop;   // (its place in kRender; not inside the call: gcc's sanitizer misreads that)
-    (this->*kRender[loop])(v, left, right, frames);
+    const int done = v.h.cutLane && v.stage > 0 && v.stage < 4 ? sliceEnd(v, left, right, frames, kRender[loop]) : 0;
+    (this->*kRender[loop])(v, left + done, right + done, frames - done);
 }
 
 void Sampler::render(float* left, float* right, int frames) {

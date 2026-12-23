@@ -19,8 +19,6 @@
     X(Home, "HOME")                                         \
     X(AlreadyHome, "ALREADY HOME")                          \
     X(NotBuilt, "NO @ YET")                                 \
-    X(WorldA, "WORLD A")                                    \
-    X(WorldB, "WORLD B")                                    \
     X(InKey, "IN KEY")                                      \
     X(Borrowed, "BORROWED")                                 \
     X(TurnaroundOn, "TURNAROUND ON")                        \
@@ -64,8 +62,7 @@
     X(LaneMutesAtBar, "MUTE # AT BAR")                   \
     X(LaneBackAtBar, "UNMUTE # AT BAR")                  \
     X(TooManyWaiting, "TOO MANY CHANGES WAITING")           \
-    X(ThrownA, "SEND A: LANE #")                             \
-    X(ThrownB, "SEND B: LANE #")                             \
+    X(Thrown, "LANE # INTO @")                              \
     X(MoveController, "NOW MOVE A CONTROLLER")              \
     X(ControllerHas, "CC # TURNS @")                        \
     X(ControllerForgot, "CC # FORGOTTEN")                   \
@@ -321,7 +318,7 @@
     X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
-    X(NothingToPlay, "NOTHING TO PLAY YET: TOP F HAS SONGS") \
+    X(NothingToPlay, "NOTHING TO PLAY: " GLYPH_STEP " HAS STEPS, TOP F SONGS") \
     X(NothingToSave, "NOTHING TO SAVE HERE: TOP F SAVES SONGS") \
     X(NoPatternCopied, "NO GROUND COPIED: " GLYPH_SHIFT " + C COPIES IT") \
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \

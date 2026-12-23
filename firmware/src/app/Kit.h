@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "core/capacity/Kits.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Model.h"
 #include "core/Capacity.h"
 

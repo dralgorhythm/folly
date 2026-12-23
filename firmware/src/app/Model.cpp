@@ -2,6 +2,7 @@
 #include "app/Model.h"
 
 #include "app/Cards.h"
+#include "app/FxParams.h"
 #include "app/Kit.h"
 #include "app/OldAmp.h"
 #include "app/Row.h"
@@ -741,6 +742,11 @@ bool lanePlaysOn(const Project& pj, const Ground& g, int lane) {
     if (h.source == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
     for (int j = 0; j < h.len; ++j) if (stepOn(stepAt(g, lane, j))) return true;
     return false;
+}
+
+bool loopRuns(const Project& pj, const LaneHead& h, int lane) {
+    const Sound& s = pj.sounds[lane];
+    return s.engine == core::unit::Sampler && (h.source == SRC_STEPS || h.source == SRC_EUCLID) && s.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] == SLICE_SYNC;
 }
 
 bool lanePlays(const Project& pj, int lane) {

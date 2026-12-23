@@ -14,6 +14,7 @@
 #define GLYPH_SHIFT "\xEE\x80\x88"     // nine dots
 #define GLYPH_RIGHT "\xE2\x96\xB7"     // the hollow right arrow
 #define GLYPH_FORK "\xEE\x80\x82"      // the tuning fork
+#define GLYPH_STEP "\xEE\x80\x83"      // the ring between two dots, STEP's key
 #define GLYPH_REC "\xEE\x80\x8A"       // the large ring
 #define GLYPH_DISC "\xE2\x97\x8F"      // "●", the ADD key
 #define GLYPH_ENDASH "\xE2\x80\x93"    // "–", no value

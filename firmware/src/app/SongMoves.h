@@ -11,7 +11,7 @@
 #include <string.h>
 
 #include "app/Cards.h"   // kKnobMischief
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Model.h"
 #include "app/ProjectParts.h"
 #include "app/Params.h"
