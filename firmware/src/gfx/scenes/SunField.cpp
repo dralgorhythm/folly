@@ -46,19 +46,26 @@ struct Tip { float x, y; };
 // A stem of `n` art pixels from (x, y), bent by `turn` radians to the left at its end, more and more on its way up. As few boxes as show it, and none if it is `w` = 0 wide.
 Tip stem(Canvas& cv, float x, float y, int n, float turn, float w, bool lit) {
     Tip t = {x, y};
-    float fromX = x, fromY = y;
     const float each = 1.0f / (float)n;
-    for (int i = 0; i < n; ++i) {
-        const float u = (float)i * each, a = turn * u * (0.4f * u + 0.6f * sqrtf(u) * u);
-        t.x -= sinf(a);
-        t.y -= cosf(a);
-        const float dx = fabsf(t.x - fromX), dy = fabsf(t.y - fromY);
-        if (((dx < 1.0f || dy < 1.0f) && i < n - 1) || w <= 0.0f) continue;
-        const float x0 = fminf(t.x, fromX) - 0.5f * w, y0 = fminf(t.y, fromY);
-        if (lit) box(cv, x0 - 1.0f, y0, dx + w + 2.0f, dy + 1.0f, kEdge);
-        box(cv, x0, y0, dx + w, dy + 1.0f, kStem);
-        box(cv, x0 + dx + w - 1.0f, y0, 1.0f, dy + 1.0f, lit || i > n / 2 ? kLitStem : kStem);
-        fromX = t.x, fromY = t.y;
+    for (int pass = lit ? 0 : 1; pass < 2; ++pass) {   // count-ok: its dark edge, then itself, so no piece's edge lies on the piece before
+        t = {x, y};
+        float fromX = x, fromY = y;
+        for (int i = 0; i < n; ++i) {
+            const float u = (float)i * each, a = turn * u * (0.4f * u + 0.6f * sqrtf(u) * u);
+            t.x -= sinf(a);
+            t.y -= cosf(a);
+            const float dx = fabsf(t.x - fromX), dy = fabsf(t.y - fromY);
+            if (((dx < 1.0f || dy < 1.0f) && dx + dy < 5.0f && i < n - 1) || w <= 0.0f) continue;
+            const bool lies = dx > dy;   // where it lies over it is as thick as where it stands
+            const float x0 = fminf(t.x, fromX) - 0.5f * w, y0 = fminf(t.y, fromY) - (lies ? 0.5f * w - 0.5f : 0.0f), wide = dx + w, high = dy + (lies ? w : 1.0f);
+            if (!pass) box(cv, x0 - 1.0f, y0 - (lies ? 1.0f : 0.0f), wide + 2.0f, high + (lies ? 2.0f : 0.0f), kEdge);
+            else {
+                box(cv, x0, y0, wide, high, kStem);
+                if (lies) box(cv, x0, y0, wide, 1.0f, kLitStem);
+                else if (lit || i > n / 2) box(cv, x0 + wide - 1.0f, y0, 1.0f, high, kLitStem);
+            }
+            fromX = t.x, fromY = t.y;
+        }
     }
     return t;
 }
@@ -106,7 +113,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
 
     // the sun: the lane that pushes, in its colour. Its rays shoot out with it, and FOLLOW is the rings round it: how much the flowers mind its loudness
     const uint32_t c = mix(g.c, g.was, nearest(255.0f * g.turned));
-    const float r = 15.0f + 5.0f * g.loud, glow = 22.0f * g.follow * (0.55f + 0.45f * g.loud);
+    const float r = 16.0f + 2.5f * g.loud, glow = 22.0f * g.follow * (0.55f + 0.45f * g.loud);
     const int cx = nearest(kSunX * kPx), cy = nearest(kSunY * kPx);
     for (int i = 1; i <= 3 && glow > 0.2f; ++i) ring(cv, kSunX, kSunY, r + 2.0f + glow * 0.4f * (float)i, fminf(1.0f + 0.05f * glow, 2.0f), mix(0xffe0a0, c, 150 - 30 * i));   // count-ok: three, thin
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
@@ -147,7 +154,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         if (fabsf(want - g.bow[l]) + fabsf(g.speed[l]) < 0.0004f) g.bow[l] = want, g.speed[l] = 0.0f;
         return g.bow[l];
     };
-    const auto place = [](int l) { return l < 4 ? 30.0f + 21.5f * (float)l : 172.0f + 24.0f * (float)(l - 4); };   // count-ok: room for the big one
+    const auto place = [](int l) { return l < 4 ? 31.0f + 21.3f * (float)l : 170.0f + 21.3f * (float)(l - 4); };   // count-ok: room for the big one
     const auto footOf = [](int l) { return kFeet + (l & 1 ? 0.0f : 4.0f); };
     for (int l = 0; l < cap::kLanes; ++l) {
         go(g.lane[l], l == to.by ? 0.0f : to.lane[l], way);
@@ -171,8 +178,8 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         if (l == to.shown || g.up[l] < 0.02f) continue;
         const float x = place(l), foot = footOf(l), late = unit((kSunX - x) * (1.0f / 210.0f)) * 2.9f;
         const int k = (int)late;
-        const float dip = between(g.dips[k], g.dips[k + 1], late - (float)k), b = spring(l, dip * g.lane[l]), turn = 0.10f + 0.25f * g.lane[l] + 1.55f * b;
-        const int tall = (l & 1 ? 37 : 31) + l % 3;   // a tall one and a short one in turn
+        const float dip = between(g.dips[k], g.dips[k + 1], late - (float)k), b = spring(l, dip * g.lane[l]), turn = 0.10f + 0.25f * g.lane[l] + 1.2f * b;
+        const int tall = (l & 1 ? 36 : 30) + l % 3;   // a tall one and a short one in turn
         const float under = (1.0f - g.up[l]) * (float)(tall + 14);
         const bool sinks = under > 0.3f;
         if (sinks) cv.pushClip(0, 0, kWidth, nearest(foot * kPx));
@@ -182,7 +189,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         if (sinks) cv.popClip();
     }
     if (cast) {
-        const Figure& m = kMilo[ringing(moves, 60.0f, 200.0f) > 0.4f];   // his tail minds the hits
+        const Figure& m = kMilo[ringing(moves, 60.0f, 200.0f, 330.0f) > 0.4f];   // his tail minds the hits, a little later than the flowers
         cv.figure(262 * kPx, 117 * kPx, m.w, m.h, *cast, m.x, m.y, 0, 0);
     }
     if (to.shown >= 0 && cast) {

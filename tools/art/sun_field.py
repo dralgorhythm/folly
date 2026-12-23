@@ -50,7 +50,7 @@ def face(s, x0, y0, n, R, turn, big):
 def cast():
     s = Sheet(FACES + [pets.MILO[n] for n in MILO]); at = []
     for i in range(BIGS): face(s, 6 + i % 6 * BIG, i // 6 * BIG, BIG, 19, i * TURN / (BIGS - 1), True)
-    for i in range(12): face(s, 4 + i * SMALL, 3 * BIG, SMALL, 10, i * 1.95 / 11, False)
+    for i in range(12): face(s, 4 + i * SMALL, 3 * BIG, SMALL, 9, i * 1.95 / 11, False)
     of = {n: 7 + i for i, n in enumerate(MILO)}
     for i in range(2): at.append(pets.stamp(s, pets.milo_sit(i, 0, True), 257 + 25 * i, 102, of))
     s.a[0, :4] = range(4)
