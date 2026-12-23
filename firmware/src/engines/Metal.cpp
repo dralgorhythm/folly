@@ -230,9 +230,9 @@ constexpr uint32_t kHalf = 1u << 31;   // half a turn: a square's edge is there
 // m samples of N squares into buf. Between two edges the cluster does not move, so the edges are looked up and the value held between them: a square
 // is its top bit, and a ring-modulated pair of squares is their XOR. Six are a dense cluster no fold stands out of: they keep their hard edges.
 // The cowbell's two are heard as tones. An edge between two samples: both give way by how near it fell (a two-sample polyBLEP), or it would jump
-// to a whole sample and the harmonics over half the rate fold back as tones the note does not have.
+// to a whole sample and the harmonics over half the rate fold back as tones the note does not have. (Out of line: the six have a place in fast memory.)
 template <int N>
-void squares(Voice& v, float ring, float* buf, int m) {
+__attribute__((noinline)) void squares(Voice& v, float ring, float* buf, int m) {
     static_assert(N % 2 == 0 && N <= 6, "the ring takes the oscillators in pairs, and a byte holds their edges");
     constexpr bool kSoft = N == 2;
     constexpr uint32_t kStates = (1u << N) - 1u, kPairs = 0x15u & kStates;   // (the first of each pair)
@@ -316,7 +316,7 @@ void triangles(Voice& v, float ring, float* buf, int m) {
     for (int i = 0; i < N; i += 2) {
         const float f0 = (float)v.inc[i] * kTurn, f1 = (float)v.inc[i + 1] * kTurn;
         const float fade = kRounds ? lean::fclamp(5.0f - 10.0f * (f0 + f1), 0.0f, 1.0f) : 1.0f;
-        const float round[2] = {lean::fclamp((f0 - kRoundFrom) * 20.0f, 0.0f, 1.0f), lean::fclamp((f1 - kRoundFrom) * 20.0f, 0.0f, 1.0f)};
+        const float round[2] = {lean::fclamp((f0 - kRoundFrom) * 20.0f, 0.0f, 1.0f), lean::fclamp((f1 - kRoundFrom) * 20.0f, 0.0f, 1.0f)};   // count-ok: the pair
         if (kRounds && (v.inc[i] > kFrom || v.inc[i + 1] > kFrom)) trianglePair<true>(v.ph + i, v.inc + i, a, b * fade, round, buf, m);
         else trianglePair<false>(v.ph + i, v.inc + i, a, b * fade, round, buf, m);
     }

@@ -53,7 +53,7 @@
 *(.text._ZN7engines4drum12_GLOBAL__N_17releaseEPv)
 *(.text._ZN7engines4findEt)
 *(.text._ZN7engines5metal12_GLOBAL__N_14initEPvRKNS_6HitCtxE)
-*(.text._ZN7engines5metal12_GLOBAL__N_17clusterILNS0_4WaveE0ELi6EEEvRNS1_5VoiceERKNS1_5PatchEfPfi)
+*(.text._ZN7engines5metal12_GLOBAL__N_17squaresILi6EEEvRNS1_5VoiceEfPfi)
 *(.text._ZN7engines5modal12_GLOBAL__N_14initEPvRKNS_6HitCtxE)
 *(.text._ZN7engines5prism12_GLOBAL__N_110hiCutBlockERNS1_5VoiceERKNS1_5PatchEPfi)
 *(.text._ZN7engines5prism12_GLOBAL__N_13ex2Ef)
