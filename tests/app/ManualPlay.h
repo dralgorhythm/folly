@@ -629,7 +629,7 @@ void readWorlds() {
     r.at("The four below are the same in all of them");
     r.turn("QUANTIZE", 1); r.press("OK"); r.is(!r.knob("QUANTIZE"), "while you choose"); r.turn("GRID", 1); r.press("OK");
     r.at("Each click of a world's own knob");
-    r.press("OK"); r.turnTo("WORLD", "Loom"); r.press("OK");
+    r.press("OK"); r.turnTo("WORLD", "LOOM"); r.press("OK");
     r.turn("WEAVE", 20);
     const std::string twill = r.says("WEAVE");
     r.turn("WEAVE", -1); r.is(r.says("WEAVE") != twill, "each click is another setting");
@@ -640,9 +640,9 @@ void readWorlds() {
     r.turn("MISCHIEF", 1); r.is(w.mischief > 0, "a little of it"); r.turn("MISCHIEF", -1); r.is(w.mischief == 0, "and none");
     r.at("About Aftershock");
     r.press("OK");
-    r.turn("WORLD", has(r.says("WORLD"), "Aftershock") ? -1 : 0);
+    r.turn("WORLD", has(r.says("WORLD"), "AFTERSHOCK") ? -1 : 0);
     w.hear = kHearNone;
-    r.turnTo("WORLD", "Aftershock"); r.wait(400);
+    r.turnTo("WORLD", "AFTERSHOCK"); r.wait(400);
     r.is(w.hear < cap::kLanes && r.hits(w.hear + 1), "it starts on the first lane that plays");
     const uint8_t on = w.hear;
     r.turn("HEARS", 1); if (w.hear == on) r.turn("HEARS", -1);
