@@ -81,7 +81,7 @@ sounds_changed() {
         { git rev-parse -q --verify HEAD^2 >/dev/null && base=$(git rev-parse -q --verify HEAD^1); } || return 0   # CI's checkout of a PR: main with the PR merged in
     [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD && return 0
     git diff --name-only "$base" | grep -vE '^firmware/src/(app/(Ui[A-Za-z]*\.|modes/|KeyMap|LedRules|Toasts|Undo|MidiExport)|views/|board/|codec/)' |
-        grep -qE '^(firmware/(src|dsp)/|content/|tools/(card_|engine_|phrase_|sample_|sound_|prs|check_all)|tests/(CMakeLists|app/(card_kit|Loudness|Place|PresetHost|test_audible)|engines/(preset_lab|EngineHost|Measure)))'
+        grep -qE '^(firmware/(src|dsp)/|content/|tools/(card_|engine_|phrase_|sample_|sound_|prs|starters|kept|check_all)|tests/(CMakeLists|app/(card_kit|[A-Z]|test_audible)|engines/(preset_lab|EngineHost|Measure)))'
 }
 
 step "the sounds (content/engines, content/kits/card, content/packs: the data against the engines, the files it bakes, each one's level and place)"

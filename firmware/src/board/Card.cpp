@@ -23,7 +23,7 @@
 #ifndef DBOY_SD_CLKDIV   // CMake (firmware/CMakeLists.txt, #70); the host tests build without it
 #define DBOY_SD_CLKDIV 5
 #endif
-#ifndef DBOY_KEEP_PLAYING   // staged: the song kept while it plays (release review A10)
+#ifndef DBOY_KEEP_PLAYING   // the song kept while it plays
 #define DBOY_KEEP_PLAYING 0
 #endif
 

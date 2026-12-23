@@ -12,6 +12,9 @@
 #ifndef DBOY_AUDIO_AHEAD   // staged: a block is rendered one ahead, below the DMA's interrupt (firmware/CMakeLists.txt)
 #define DBOY_AUDIO_AHEAD 0
 #endif
+#ifndef DBOY_FILL_LOAD   // test builds: the share of every block, in percent, that is waited out (firmware/CMakeLists.txt)
+#define DBOY_FILL_LOAD 0
+#endif
 #if DBOY_AUDIO_AHEAD
 #include "audio/BlockAhead.h"
 #endif

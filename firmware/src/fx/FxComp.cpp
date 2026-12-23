@@ -1,64 +1,97 @@
 #include "fx/FxComp.h"
 
-#include <string.h>
+#include "lean/LeanDsp.h"
 
 namespace fx {
 
-static constexpr int kControlStep = 8;   // count-ok: samples per gain-computer step (B15)
 static constexpr float kPeakMs = 5.0f;    // the detector's fall: long enough to ride over a bass note's cycles, short beside a hit
+static constexpr float kKneeDb = 7.5f;
+static constexpr float kRestDb = 1e-6f;   // this near no reduction is none
+static constexpr float kHpfOff = 20.0f;
+static constexpr float kSilent = 1e-12f;
+static constexpr float kGlideMs = 10.0f;
 
 void FxComp::prepare(float sr) {
-    comp_.prepare(sr, 32);
-    comp_.setType(3);                    // Bus
-    comp_.setPeakDetector(kPeakMs);      // hits are what it holds down, so the music between them comes up (audio review 6)
-    comp_.setAsAsked(true);              // every click of RATIO, ATTACK and RELEASE is heard (W73)
-    comp_.setSaturationEnabled(false);
-    comp_.setMixPercent(100.0f);         // the dry blend is ours (smoothed)
-    comp_.setMakeupDb(0.0f);
-    comp_.setKneeDb(6.0f);
-    comp_.setControlStep(kControlStep);   // the gain computer every 8 samples (FIREFORK B15): the detector stays per sample
-    on_.setTime(10.0f, sr);
-    makeup_.setTime(10.0f, sr);
-    mix_.setTime(10.0f, sr);
-    on_.snap(0.0f);
+    sr_ = sr;
+    fall_ = expf(-1.0f / (kPeakMs * 0.001f * sr));
+    th_ = 1e9f;
+    ra_ = at_ = re_ = hp_ = 0.0f;
+    for (Ramp* g : {&on_, &makeup_, &mix_}) g->setTime(kGlideMs, sr);
     makeup_.snap(1.0f);
     mix_.snap(1.0f);
+    reset();
 }
 
 void FxComp::set(bool active, float threshDb, float ratio, float attackMs, float releaseMs, float makeupDb, float mix01, float scHpfHz) {
-    if (threshDb != th_) { th_ = threshDb; comp_.setThresholdDb(threshDb); }
-    if (ratio != ra_) { ra_ = ratio; comp_.setRatio(ratio); }
-    if (attackMs != at_) { at_ = attackMs; comp_.setAttackMs(attackMs); }
-    if (releaseMs != re_) { re_ = releaseMs; comp_.setReleaseMs(releaseMs); }
-    if (scHpfHz != hp_) { hp_ = scHpfHz; comp_.setSidechainHpHz(scHpfHz); }
+    const auto stepOf = [&](float ms) { return 1.0f - expf(-(float)kStep / (ms * 0.001f * sr_)); };
+    th_ = threshDb;
+    if (ratio != ra_) { ra_ = ratio; slope_ = 1.0f - 1.0f / ratio; }
+    if (attackMs != at_) { at_ = attackMs; attack_ = stepOf(attackMs); }
+    if (releaseMs != re_) { re_ = releaseMs; release_ = stepOf(releaseMs); }
+    if (scHpfHz != hp_) {   // second order, no peak; at the knob's foot there is none, and the detector hears everything
+        hp_ = scHpfHz;
+        const bool off = scHpfHz <= kHpfOff;
+        const float g = off ? 0.0f : tanf(3.1415927f * scHpfHz / sr_), d = 1.0f / (1.0f + 1.4142136f * g + g * g);
+        b0_ = d;
+        b1_ = off ? 0.0f : -2.0f * d;
+        b2_ = off ? 0.0f : d;
+        a1_ = off ? 0.0f : 2.0f * (g * g - 1.0f) * d;
+        a2_ = off ? 0.0f : (1.0f - 1.4142136f * g + g * g) * d;
+    }
     on_.set(active ? 1.0f : 0.0f);
     makeup_.set(dbToLin(makeupDb));
     mix_.set(mix01);
 }
 
+float FxComp::next(float peak) {
+    const float over = 6.0205999f * lean::fastLog2(peak + 1e-9f) - th_;
+    float want = 0.0f;
+    if (over > 0.5f * kKneeDb) want = -slope_ * over;
+    else if (over > -0.5f * kKneeDb) want = -slope_ * (over + 0.5f * kKneeDb) * (over + 0.5f * kKneeDb) * (0.5f / kKneeDb);
+    down_ += (want < down_ ? attack_ : release_) * (want - down_);
+    if (down_ > -kRestDb) down_ = 0.0f;
+    gain_ = lean::fastExp2(down_ * 0.16609640f);
+    const float m = mix_.advance(kStep) * on_.advance(kStep);
+    return 1.0f - m + gain_ * makeup_.advance(kStep) * m;
+}
+
 void FxComp::process(float* l, float* r, int n) {
     if (!running()) return;
-    if (n > 64) n = 64;
-    if (on_.held() && mix_.held() && makeup_.held() && on_.tgt == 1.0f && mix_.tgt == 1.0f) {
-        // on, fully wet, nothing gliding: the blend is l * makeup (the smoothers park a rounding step short of 1: the dry share they would
-        // leave is under -130 dB), so no dry copy and no blend
-        comp_.process(l, r, n);
-        const float g = makeup_.cur;
-        for (int i = 0; i < n; ++i) { l[i] *= g; r[i] *= g; }
-        return;
-    }
-    memcpy(dry_[0], l, sizeof(float) * (size_t)n);
-    memcpy(dry_[1], r, sizeof(float) * (size_t)n);
-    comp_.process(l, r, n);
+    const float b0 = b0_, b1 = b1_, b2 = b2_, a1 = a1_, a2 = a2_, fall = fall_;
+    float z0 = z_[0][0], z1 = z_[0][1], y0 = z_[1][0], y1 = z_[1][1], env = env_, now = now_, step = step_;
+    int left = left_;
     for (int i = 0; i < n; ++i) {
-        const float a = on_.next(), g = makeup_.next(), m = mix_.next() * a;
-        l[i] = dry_[0][i] * (1.0f - m) + l[i] * g * m;
-        r[i] = dry_[1][i] * (1.0f - m) + r[i] * g * m;
+        const float x = l[i], y = r[i];
+        const float hx = b0 * x + z0, hy = b0 * y + y0;
+        z0 = z1 + b1 * x - a1 * hx;
+        z1 = b2 * x - a2 * hx;
+        y0 = y1 + b1 * y - a1 * hy;
+        y1 = b2 * y - a2 * hy;
+        const float a = fmaxf(fabsf(hx), fabsf(hy));
+        env = a > env ? a : a + fall * (env - a);
+        if (left == 0) {
+            if (env < kSilent) env = z0 = z1 = y0 = y1 = 0.0f;   // (a tail lands on nothing, rather than creep through numbers too small to be quick)
+            const float to = next(env);
+            step = (to - now) * (1.0f / (float)kStep);
+            left = kStep;
+        }
+        --left;
+        now += step;
+        l[i] = x * now;
+        r[i] = y * now;
     }
+    z_[0][0] = z0; z_[0][1] = z1; z_[1][0] = y0; z_[1][1] = y1;
+    env_ = env;
+    now_ = now;
+    step_ = step;
+    left_ = left;
 }
 
 void FxComp::reset() {
-    comp_.reset();
+    for (auto& z : z_) z[0] = z[1] = 0.0f;
+    env_ = down_ = step_ = 0.0f;
+    gain_ = now_ = 1.0f;
+    left_ = 0;
     on_.snap(0.0f);
 }
 
