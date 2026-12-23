@@ -13,6 +13,9 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     add_compile_options(-mfma)
 endif()
 
+# A function and a table a section each, so that a program can be linked without what it cannot reach (card_kit and preset_lab, below)
+add_compile_options(-ffunction-sections -fdata-sections)
+
 # Hardware-independent firmware code, tested on the host. Run: ctest --test-dir build
 enable_testing()
 
@@ -867,6 +870,13 @@ target_link_libraries(web_keeps_test PRIVATE fw_dsp)
 target_compile_definitions(web_keeps_test PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(web_keeps_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME web_keeps COMMAND web_keeps_test)
+
+# The two sound benches hold only code they can reach, and nothing that names the build: the same bytes give the same answers, so CI can keep them (tools/kept.py)
+if(NOT APPLE)
+    foreach(_t card_kit preset_lab)
+        target_link_options(${_t} PRIVATE -Wl,--gc-sections,--strip-all,--build-id=none)
+    endforeach()
+endif()
 
 # The tests' own files at -O1: they are most of a build and little of a run. The firmware they judge stays at -O3, and so
 # does the check that carries the maths it measures in its own file

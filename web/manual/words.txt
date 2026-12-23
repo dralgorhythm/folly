@@ -226,7 +226,7 @@ THRESHOLD: How loud before AUTO starts.
 INPUT: Left, right or both.
 MONITOR: How loud you hear the input.
 AUTO STOP: Ends the take after this much silence.
-ROOM: How many seconds are left. It only shows.
+TIME LEFT: How many seconds are left. It only shows.
 
 [SLICE EDIT]
 SLICE: Picks a slice and plays it.
@@ -494,7 +494,7 @@ SAMPLER: Plays a sample from the card, whole, looped or in slices.
 
 [worlds]
 Fireflies: A pond full of blinking lights. Each has its own pace, and they listen to each other. Pull them together and they blink as one; let go and they drift apart.
-Aftershock: It waits for a hit from the band, then answers with a run of echoes that dies away. Give it a kick to listen to.
+Aftershock: It waits for a hit from the band, then answers with a run of its own that dies away. Give it a kick to listen to.
 Sandpile: Grains drop, one by one, until the pile slides. Quiet for a while, then a fill, and the fill ends on the one.
 Loom: A cloth being woven, a row to a step. Eight threads make patterns that cross and come back.
 Constellation: A line sweeps the night sky, and every star it meets is a hit. The bright ones are loud. The sky has its own length, so it moves against the bar.
@@ -509,10 +509,10 @@ COUPLING: How strongly they pull each other into time.
 COUNT: How many there are.
 
 [Aftershock]
-WIDTH: The time between echoes.
-POSITION: Even echoes in the middle, a shuffle to either side.
-ABSORB: How soon the echoes die.
-DRIFT: The echoes speed up, or slow down, as they go.
+GAP: The time between one answer and the next.
+POSITION: Even answers in the middle, a shuffle to either side.
+ABSORB: How soon the answers die away.
+DRIFT: The answers speed up, or slow down, as they go.
 
 [Sandpile]
 POUR: How fast the sand comes.
@@ -585,7 +585,7 @@ NotUndone: UNDO could not take that back. Nothing has changed.
 SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to a new song to start one.
 WorkUnreadable: The song you were on could not be read, so the demo is playing. Your saved songs are still on {{key:PROJECTS}}.
 CrashSongBack: Folly ran into a fault and restarted by itself. This is your song as it was last kept. Save it.
-CrashDemo: Folly restarted twice in a row, and the song may be the reason. A copy is on the card as CATHODE/CRASH.DBP, and your saved songs are still on {{key:PROJECTS}}.
+CrashDemo: Folly restarted twice in a row, and the song may be the reason. A copy is on the card as MY FOLLY/CRASH.DBP, and your saved songs are still on {{key:PROJECTS}}.
 WorkNotKept: Save the song yourself, then check the card in a computer.
 WorkSetAside: You started with another song, and the card still had one that you never saved. It is in the first free place on {{key:PROJECTS}} now.
 SlotUnreadable: The file is damaged. Look for the song in your backup of the card.

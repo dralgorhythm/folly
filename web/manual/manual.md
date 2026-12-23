@@ -8,7 +8,9 @@ draft: This is the new manual, written while the last features land.
 
 <p class="lead">Folly is free firmware for the Randomwaves Drumboy Pro. It turns the box into an instrument for beats that grow by themselves: ten lanes of drums and synths, played by hand, by steps, or by small worlds that run on their own.</p>
 
-You can play a lane like a drum pad. You can write its steps. Or you can hand it to a **world**: a pond of fireflies, a pile of sand, a ring road full of cars. A world runs by its own rules, and its hits become your rhythm. When it does something you like, one key keeps it.
+Neighbours live along the water. Invite two at a time onto your Ground, and play whatever is in your Hand.
+
+The neighbours are the **worlds**: a pond of fireflies, a pile of sand, a ring road full of cars. Each has one habit and runs by its own rules, and its hits become your rhythm. When one plays something you like, one key keeps it. A **Ground** is one part of a song, with room for two of them. Your **hand** is ten cards, each a change you can play and take back. And a lane needs none of these: play it like a drum pad, or write its steps.
 
 Nothing needs a computer, and the music never stops while you work on it.
 
@@ -110,6 +112,8 @@ To put a song on the shelf, open {{key:PROJECTS}} and hold {{key:SHIFT}} while y
 
 Home is where you play. Each row is a lane, with its hits from left to right.
 
+What you turn, you see. A light runs along the embers at the top once a bar, faster with `TEMPO`. `SWING` pushes every second step late, on every row. `ENERGY` stokes the embers, and `MAIN` lets them and every hit sink. On the lane you picked, `LEVEL` lights the row, `FILTER` takes that light from the top or the foot, and the bright spot is `ROOT`: low notes left, high notes right.
+
 {{knobs:HOME}}
 
 - A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound. It does the same on the sound pages, on {{key:LISTEN}}, {{key:FX}} and {{key:SOUNDS}}, so you can turn a knob and hear it with the song stopped.
@@ -119,7 +123,7 @@ Home is where you play. Each row is a lane, with its hits from left to right.
 - {{key:CLEAR}} clears your edits to the lane: steps you wrote all go, and a rhythm or a world plays on. Press it twice and the lane is empty.
 
 ### Grounds
-A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, their worlds and their chords. On HOME, press {{key:FACE BACK}} or {{key:FACE ON}} to move between them. While the music plays, the next one waits its turn. From any page, hold {{key:DECK}} and tap lane key 1 to 10 to go straight to that Ground. Do it while the music plays: when it is stopped, the same keys write a song, as {{ref:song}} tells.
+A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, the two worlds you invite to it, and their chords. On HOME, press {{key:FACE BACK}} or {{key:FACE ON}} to move between them. While the music plays, the next one waits its turn. From any page, hold {{key:DECK}} and tap lane key 1 to 10 to go straight to that Ground. Do it while the music plays: when it is stopped, the same keys write a song, as {{ref:song}} tells.
 
 Some Starters bring their next parts with them: Ground 2 lifts the song and Ground 3 breaks it down, on the same sounds and in the same key. Go to the break, hold {{key:FILL}} for its last bar, and go back to the lift.
 
@@ -215,7 +219,7 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 
 ## worlds | The worlds
 
-A world is a little place with its own rules. {{key:WORLD}} shows it running. A Ground has room for two, A and B; {{key:FACE BACK}} and {{key:FACE ON}} move between them.
+A world is a neighbour with one habit: one blinks, one weaves, one rings bells. {{key:WORLD}} shows it at work. A Ground has room for two, A and B; {{key:FACE BACK}} and {{key:FACE ON}} move between them.
 
 ### Choose a world
 Press {{key:OK}} on {{key:WORLD}} and the four knobs above the screen choose. {{knob:WORLD/WORLD}} brings the next world, {{knob:WORLD/PRESET}} sets its knobs to one of four starting points, and {{knob:WORLD/SEED}} deals it again. Some worlds listen: {{knob:WORLD/HEARS}} is the lane they hear, its steps and what you play on it by hand, and Aftershock makes no sound without one. Press {{key:OK}} again when you are done. If no lane plays the world yet, the lane you are on takes it. {{key:UNDO}} gives the lane back. A slot with no world shows you all of them.
@@ -473,7 +477,7 @@ Hold {{key:TEMP}} and turn anything. When you let go, every knob goes home, on t
 ### HAND: cards
 {{shot:hand_table|Two cards on the table.}}
 
-Hold {{key:HAND}}, or tap it, and you see a few cards, one to a lane key. Press that key and the card is played on the next bar. Press it again and it lifts, and everything is as it was. Hold {{key:SHIFT}} as well, and it lands or lifts on the next step. A card can halve a lane, close every filter, or take away the beat you lean on.
+Your hand is what you brought with you. Hold {{key:HAND}}, or tap it, and you see its cards, one to a lane key. Press that key and the card is played on the next bar. Press it again and it lifts, and everything is as it was. Hold {{key:SHIFT}} as well, and it lands or lifts on the next step. A card can halve a lane, close every filter, or take away the beat you lean on.
 
 {{ref:cards}} lists them all.
 
@@ -611,7 +615,7 @@ A card Folly cannot use does no harm. Folly starts, plays the demo and says what
 
 Folly writes in these places and nowhere else:
 
-- `CATHODE`: your songs, your sounds and your settings.
+- `MY FOLLY`: your songs, your sounds and your settings.
 - `Sample/REC`: your takes.
 - `Export`: what you export.
 

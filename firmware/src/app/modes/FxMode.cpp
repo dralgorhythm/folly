@@ -1,8 +1,11 @@
 #include "app/modes/FxMode.h"
 
 #include "app/Fmt.h"
+#include "app/KnobTravel.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
+#include "app/modes/SoundMode.h"
+#include "engines/ColourParams.h"
 
 namespace app {
 
@@ -24,7 +27,7 @@ int slotView(const Project& pj, int s) {
     return e >= 0 && e < SLOT_EFFECTS ? e : s;   // (sanitized on load; the default order otherwise)
 }
 bool hasModel(int view) { return view == FX_DELAY || view == FX_REVERB; }   // the chorus has one model and no CHARACTER
-constexpr int kLaneDuckKey = kLockColour + engines::colour::DUCK, kDuckFull = 1000, kDuckStep = 10;   // count-ok: a lane's DUCK is stored in tenths of a percent and turns by one
+constexpr int kLaneDuckKey = kLockColour + engines::colour::DUCK;
 }  // namespace
 
 const char* FxMode::rowName(int row) {
@@ -49,7 +52,7 @@ int FxMode::rowKnobs(const Project& pj, int row, int out[kKnobs]) {
             return kFxParams;
         }
         case ROW_INSERT: for (int i = 0; i < kFxParams; ++i) out[i] = pack(FX_AMP, i); return kFxParams;
-        case ROW_DUCK:   // the pump: which lane sets it off, how far the lane on screen dips (LaneDuck: bindings()), the depth of all, the way back
+        case ROW_DUCK:   // the pump: which lane sets it off, how far the lane on screen dips (LaneColour: bindings()), the depth of all, the way back
             out[0] = pack(FX_COMP, kFxDuckSource); out[2] = pack(FX_COMP, kFxDuckDepth); out[3] = pack(FX_COMP, kFxDuckRelease);
             return kFxParams / 2;
         case ROW_MIX:   // what acts on the whole mix: PUNCH and the master WIDTH
@@ -78,7 +81,7 @@ void FxMode::bindings(Bind b[8]) const {
     if (face_ == DESK) deskKnobs(p_.project(), k);
     else rowKnobs(p_.project(), row_, k);
     for (int i = 0; i < kKnobs; ++i) if (k[i] >= 0) setBind(b, i, FxParam, k[i]);
-    if (face_ == SLOTS && row_ == ROW_DUCK) setBind(b, 1, LaneDuck);
+    if (face_ == SLOTS && row_ == ROW_DUCK) setBind(b, 1, LaneColour, engines::colour::DUCK);
 }
 
 int FxMode::partOf(int view) const {
@@ -92,9 +95,9 @@ int FxMode::lockKey(int arg) const {
     return k < 0 ? -1 : p_.lockKeyFor(app::lockPage((uint8_t)k), app::lockParam((uint8_t)k));
 }
 
-int FxMode::laneDuck() const {
-    const int s = partOf(FX_AMP), v = p_.project().sounds[s].colour[engines::colour::DUCK];
-    return p_.lockHas(kLaneDuckKey) ? lockValue(p_.pattern(), p_.lockPos(), kLaneDuckKey, 0) : v;
+int FxMode::laneColour(int param) const {
+    const int own = p_.project().sounds[partOf(FX_AMP)].colour[param], key = kLockColour + param;
+    return p_.lockHas(key) ? lockValue(p_.pattern(), p_.lockPos(), (uint8_t)key, 0) : own;
 }
 
 // Whether some lane dips: its sound's DUCK, or one of its steps'.
@@ -118,14 +121,16 @@ void FxMode::lockTo(int key, int v) {
 }
 
 bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
-    if (bd.id == LaneDuck) {
-        const int s = partOf(FX_AMP), v = laneDuck();
-        c.label.add("DUCK ").num(s + 1);
-        c.value.num(v / 10).ch('%');
-        c.bar = (float)v / kDuckFull;
+    if (bd.id == LaneColour) {
+        const core::ParamDef& d = engines::colour::kParamDefs[bd.arg];
+        const int s = partOf(FX_AMP), v = laneColour(bd.arg);
+        const bool send = bd.arg == engines::colour::DELAY || bd.arg == engines::colour::REVERB;   // (named by what its slot holds)
+        c.label.add(send ? sendName(p_.project(), bd.arg == engines::colour::REVERB) : d.name).ch(' ').num(s + 1);
+        formatDisplay(c.value, d, v);
+        c.bar = travelOf(d, d.hi, v);
         c.col = kPartHex[s];
-        c.lock = p_.lockHas(kLaneDuckKey);
-        c.idle = s == p_.project().fx.comp[kFxDuckSource];   // the source never ducks itself
+        c.lock = p_.lockHas(kLockColour + bd.arg);
+        c.idle = bd.arg == engines::colour::DUCK && s == p_.project().fx.comp[kFxDuckSource];   // the source never ducks itself
         return true;
     }
     if (bd.id != FxParam) return false;
@@ -163,10 +168,11 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
 }
 
 bool FxMode::apply(const Bind& bd, int d) {
-    if (bd.id == LaneDuck) {
-        const int v = stepClamp(laneDuck(), d, 0, kDuckFull, BF_FINE, kDuckStep);
-        if (p_.lockPos() >= 0) lockTo(kLaneDuckKey, v);
-        else p_.project().sounds[p_.curSound()].colour[engines::colour::DUCK] = (int16_t)v;
+    if (bd.id == LaneColour) {
+        const core::ParamDef& def = engines::colour::kParamDefs[bd.arg];
+        const int v = turnedParam(def, def.hi, laneColour(bd.arg), d);
+        if (p_.lockPos() >= 0) lockTo(kLockColour + bd.arg, v);
+        else p_.project().sounds[p_.curSound()].colour[bd.arg] = (int16_t)v;
         return true;
     }
     if (bd.id != FxParam) return false;
@@ -214,7 +220,7 @@ bool FxMode::apply(const Bind& bd, int d) {
 bool FxMode::place(const Bind&, int&, int&, int&) const { return false; }
 
 bool FxMode::gap(const Bind& bd, float& g) const {
-    if (bd.id == LaneDuck) { g = 0.0f; return true; }
+    if (bd.id == LaneColour) { g = 0.0f; return true; }   // (it glides)
     if (bd.id != FxParam) return false;
     const int n = fxStops(p_.project().fx, viewOf(bd.arg), indexOf(bd.arg));
     g = n > 1 ? 1.0f / (float)(n - 1) : 0.0f;
@@ -223,7 +229,7 @@ bool FxMode::gap(const Bind& bd, float& g) const {
 
 // The bar describe() sets on an FX knob, without building the cell (Ui::knobPlace). Must track describe() above.
 float FxMode::bar(const Bind& bd) const {
-    if (bd.id == LaneDuck) return (float)laneDuck() / kDuckFull;
+    if (bd.id == LaneColour) { const core::ParamDef& d = engines::colour::kParamDefs[bd.arg]; return travelOf(d, d.hi, laneColour(bd.arg)); }
     if (bd.id != FxParam) return -1.0f;
     const int view = viewOf(bd.arg), idx = indexOf(bd.arg);
     const int lkey = lockKey(bd.arg);

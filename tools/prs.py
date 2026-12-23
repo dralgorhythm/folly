@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preset files for the Drumboy Pro (firmware/src/app/PresetFile.h): one .PRS file per preset in /CATHODE/PRESETS on the card.
+"""Preset files for the Drumboy Pro (firmware/src/app/PresetFile.h): one .PRS file per preset in /MY FOLLY/PRESETS on the card.
 Version 2 (256 bytes, any engine, C06 #334) is what the firmware reads and writes, and what `new` makes. Version 1 (148 bytes, CATHODE only) is read
 here for the translator's originals in tests/ref/content, which the builders (gen_presets, cut_more, genre_presets) still write (#368).
 

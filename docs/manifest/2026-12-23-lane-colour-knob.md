@@ -1,0 +1,1 @@
+| 2026-12-23 | #1188 | FX SLOTS' DUCK knob turns by 0.8% a detent, was 1%, so the `fx-duck` screen's 70 detents show 56% where they showed 70% | One knob now turns any value of a lane's COLOUR, by the same steps as on COLOUR's own pages, where DUCK already went by 0.8% | The effects plan approved 2026-12-23 |
