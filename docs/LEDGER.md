@@ -145,6 +145,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.clear | 712 | a line that held an old sound, 2 KB of it cleared a block, 64 blocks for a whole one |
 | fx.lane.three | 10911 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
 | fx.scope | 4485 | what a page that draws the sound adds to a block while it is open: ten lanes and the mix at half the rate, mono, with their loudness (#1241). Unasked it is a compare |
+| fx.strip | 1551 | a lane's LOW, MID, HIGH and COMP, all four off their 0, in stereo, with the bench's copy (#1186): one loop. A lane with all at 0 is not called |
 | fx.comp | 1894 | FxComp, -18 dB, 4:1: one gain every 8 samples with MIX and MAKEUP in it (was 4870 on CompEffect, in part in double) |
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | fx.amp.first | 35227 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
@@ -174,8 +175,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.worlds.worst | 7340 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
 | engine.metal | 4014 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | engine.metal.bend | 4446 | As above with the pitch moving every block (`ModIn::bend`, W100): six increments worked out again |
-| resolver.idle | 2372 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved: head, params and COLOUR (#350) compared (the check it replaced, a memcmp per part, was 2,571) |
-| resolver.note | 3025 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
+| resolver.idle | 2595 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved: head, params and COLOUR (#350) compared (the check it replaced, a memcmp per part, was 2,571) |
+| resolver.note | 3221 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
 | engine.fm | 2337 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 7163 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.fm.chord.bend | 7612 | As above with the pitch moving every block (`ModIn::bend`, W100): four pairs' increments and band limits. DRUM, PRISM and GRAIN work out their pitch at control rate anyway, so their own rows hold it |
@@ -196,8 +197,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.songkit | 165450 | The stress scene when the song itself changes the kit on a slot's downbeat (six lanes changing engine, a card on every lane's COLOUR): the player's own sounds put away, then the landing of stress.kit |
 | stress.song | 156648 | The stress scene when another song comes in on a downbeat and plays its row (W35, W66; app/SongSwap.h): six lanes change engine, the sounds, the effects and the Ground change places, a card lands on the new song's first step. The plain case: no slices, loops or phrases in use. The song's knob moves are not on the line (the main loop brings them) |
 | mover.waves | 3932 | A mover's waves (audio/MoverWave.h, W100): forty of them, four on each of ten lanes, all seven waves, half WITH SONG and half runs from a note, each smoothed. 2.0% of a block; a mover at DEPTH 0 is not asked |
-| mover.lanes | 10554 | Forty movers as a song plays them (audio/Movers.h, W100): ten lanes of two waves, a World and VEL on four targets, a hit on every lane every 8 blocks. 4.9% of a block, about 235 a mover |
-| mover.glide | 13306 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
+| mover.lanes | 11474 | Forty movers as a song plays them (audio/Movers.h, W100): ten lanes of two waves, a World and VEL on four targets, a hit on every lane every 8 blocks. 4.9% of a block, about 235 a mover |
+| mover.glide | 14226 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
 | mover.notes | 34213 | One PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first point, both on EACH NOTE (audio/NoteMove.h, W100): an engine call for each note |
 | mover.chord | 30004 | The same six struck at once: one call, since they move alike |
 | mover.colour | 27062 | Ten lanes whose FILTER, LEVEL and PAN all swing on movers (EngineLanes::move, W100), through a COLOUR otherwise at rest: each lane's filter runs because its mover opened it. The same lanes at rest cost 5,383; FILTER alone adds 1,390 a lane, nearly all of it the filter; LEVEL and PAN add 220. So a FILTER mover on a lane whose FILTER is at 0 costs that lane about 1,390 it did not pay before, and an open filter is close to no filter but not the same samples |
