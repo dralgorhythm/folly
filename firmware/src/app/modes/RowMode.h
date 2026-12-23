@@ -47,6 +47,11 @@ class RowMode final : public ModeController {
     int playFrom();                 // PLAY: that slot, and the cursor goes there
     void songLoaded() { cursor_ = 0; typed_ = -1; pick_ = 0; }   // another song: from its first slot
     void showChanges(bool on);      // the face: CHANGES, or SONG
+    // A new part of the song. roomForPart: the Ground it can go in, one that plays nothing and no slot rests on; -1 when there is none or the song is full,
+    // and then it has said so. addPart writes it there and gives it a slot after the picked one, which is then the slot picked (an empty song starts with
+    // the Ground on show). `name`: what UNDO calls it. One gesture: one UNDO takes back the Ground and its slot.
+    int roomForPart();
+    void addPart(int ground, const Ground& made, const char* name);
     int writeGround(int ground);    // which slot it wrote, -1 none (the song is full): the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on
 
    private:

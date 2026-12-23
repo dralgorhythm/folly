@@ -1213,6 +1213,28 @@ static void testMovers() {
     ok(m[0].depth == 1000 && m[0].rate == -4000 && m[0].skew == 1000 && m[0].phase == 0 && m[0].fade == 10000, "what no knob can set is brought to the end it passed");   // count-ok: the ends
 }
 
+// The number of the preset a lane plays, in a song and in a kit: whole, up to the end of the factory's second range (app/PresetFile.h presetOwner).
+static void testPresetNumbers() {
+    makeTypical(a);
+    const int kNumbers[] = {-1, 10, 899, 900, 1000, 32000, 32001, 32767};
+    int l = 0;
+    for (const int n : kNumbers) a.sounds[l++].preset = (int16_t)n;
+    sanitize(a, registryParams);
+    ok(load(save(a), b), "a song with every kind of preset number loads");
+    kitOf(a, "NUMBERS", ka);
+    const std::vector<uint8_t> kf = save(ka);
+    MemSource src(kf);
+    ok(readKit(src, c, kb, registryParams), "and so does a kit");
+    bool song = true, kit = true;
+    l = 0;
+    for (const int n : kNumbers) { song = song && b.sounds[l].preset == n; kit = kit && kb.sounds[l++].preset == n; }
+    ok(song, "the song keeps each number");
+    ok(kit, "and so does the kit");
+    a.sounds[0].preset = (int16_t)32768;   // count-ok: a number past them, as an int16 holds it
+    sanitize(a, registryParams);
+    ok(a.sounds[0].preset == -1, "one kept for a later range is no preset");
+}
+
 // A lane's own effects (fx/lane/Slots.h): values, places, an effect of a later build, and the most a song may run.
 static void testLaneFx() {
     makeTypical(a);
@@ -1349,6 +1371,7 @@ int main() {
     testDamage();
     testRegistryFits();
     testMovers();
+    testPresetNumbers();
     testLaneFx();
     testKits();
     return done();
