@@ -301,6 +301,10 @@ void oldAmp(Rig& rig) {
         for (int v = i == 0 ? 1 : 0; v <= fxMax(fxDef(FX_AMP, i)); ++v) ok(old_amp::fromSlot(i, old_amp::toSlot(i, v)) == v, name, "a preset saved again holds the same amp");
     constexpr int kLane = 2, kOther = 5;
     constexpr int16_t kSet[kFxParams] = {2, 90, 70, 50, 80, 64, 3, 90};
+    fx::lane::Settings alone = {};
+    int16_t amp[kFxParams], saved[kFxParams];
+    memcpy(amp, kSet, sizeof amp);
+    ok(!ampFromSlot(alone, saved) && ampToSlot(alone, amp) == 0 && ampFromSlot(alone, saved) && !memcmp(saved, kSet, sizeof saved), name, "SAVE finds the sound's amp in its slot");
     const auto lockOf = [](int value) { return (uint8_t)(kLockFx + fxLockRow({core::unit::FxAmp, (uint8_t)value})); };
     auto was = std::make_unique<Project>(), now = std::make_unique<Project>(), back = std::make_unique<Project>(), scratch = std::make_unique<Project>();
     makeNewProject(*was);
