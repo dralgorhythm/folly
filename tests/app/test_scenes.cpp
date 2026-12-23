@@ -328,6 +328,31 @@ int walk(const Case& c, int knob) {
     return climb(r, c.name, defs[p].name, knob, s.params[p], defs[p].lo, defs[p].hi, defs[p].show == core::Display::Sample);
 }
 
+// The sampler's LOOP and SLICE, with a loop and with a sample cut into eight
+Rig& cutting(Rig& r, int page) {
+    r.ui->layerDown(7); r.ui->layerUp(7);
+    int16_t* const smp = r.page(7, lanePageIndex(PG_SMP));
+    if (page == PG_LOOP) { smp[1] = 20; smp[2] = 100; smp[3] = 2; r.page(7, lanePageIndex(PG_LOOP))[LP_XFADE] = 30; }
+    else { r.page(7, lanePageIndex(PG_SLC))[SLC_MODE] = SLICE_STEP; r.page(7, lanePageIndex(PG_SLC))[SLC_GRID] = 2; }
+    r.soundPage(page);
+    for (int i = 0; i < 300; ++i) { r.sv.now += 11; r.ui->tick(); }   // (it cuts when the hand has rested)
+    return r;
+}
+int aliveCut(int page) {
+    Rig r;
+    cutting(r, page);
+    return moves(page == PG_LOOP ? "SAMPLER loop" : "SAMPLER slice", r, 7, kMostFling, [&](int i) { r.tp.hitSlice[7] = (uint8_t)(i / 60 * 3 + (i % 60 >= 22) + (i % 60 >= 37 ? 0x82 : 0)); });
+}
+int walkSlice(int knob) {
+    const ParamDef& d = pageDef(PG_SLC).p[knob];
+    Rig r;
+    cutting(r, PG_SLC);
+    r.tp.playing = 1;
+    if (knob == SLC_SENS) r.page(7, lanePageIndex(PG_SLC))[SLC_GRID] = 0;
+    if (knob == SLC_FIT || knob == SLC_BEATS) r.page(7, lanePageIndex(PG_SLC))[SLC_BEATS] = 0;
+    return climb(r, "SAMPLER slice", d.name, knob, r.page(7, lanePageIndex(PG_SLC))[knob], d.min, d.max, d.list || knob == SLC_SLICE);
+}
+
 // The sampler's four, whose pages are app/Params.h's
 int walkSampler(int page, int knob) {
     const ParamDef& d = pageDef(page).p[knob];
@@ -375,6 +400,12 @@ const Alone kAlone[] = {
     {core::unit::Drum, dr::B_SPACE, {{dr::B_SHAPE, dr::kMulti}}},
 };
 
+int aliveBehind(const Page& p) {
+    Rig r;
+    r.engine(p.engine, p.key, p.face);
+    for (const Set& c : p.set) r.sound(3).params[c.param] = (int16_t)c.value;
+    return moves(p.name, r, 3, kMostSweep);
+}
 int behind(const Page& p, int knob) {
     int n = 0, np = 0;
     const core::ParamDef* defs = engines::paramsOf(p.engine, &n);
@@ -458,6 +489,9 @@ int main() {
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkMix(k);
     for (const Page& p : kBehind)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
+    for (const Page& p : kBehind) if (!strstr(p.name, "mod") && !strstr(p.name, "filter 2")) fails += aliveBehind(p);   // (those two are still pictures)
+    for (const int page : {PG_LOOP, PG_SLC}) fails += aliveCut(page);
+    for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSlice(k);
     for (const Case& c : kCases) fails += alive(c);
     for (const bool open : {false, true}) fails += aliveColour(open);
     for (const Mover& m : kMovers) fails += moved(m);

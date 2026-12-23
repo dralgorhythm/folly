@@ -328,6 +328,7 @@ void Ui::frame(UiFrameState& f) const {
     f.hand = handDown_;
     f.nowMs = clock_.nowMs();
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
+    f.hitSlice = tp_.hitSlice[ps.sel];
     f.sounding = sounding();
     f.moves = moves_.at(clock_.nowMs());
     f.moments = moments_.at(f.nowMs, tp_.playing && f.tp.shownStep >= 0 ? ((float)(f.tp.shownStep % cap::kStepsPerBeat) + (float)f.tp.stepPart / 256.0f) / (float)cap::kStepsPerBeat : 1.0f);
