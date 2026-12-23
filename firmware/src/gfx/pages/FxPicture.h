@@ -27,6 +27,7 @@ float acrossOf(float hz);
 void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left);
 // What a page hears of a lane now, kSounds: of the mix. `page`: which page it is, so that another one starts from silence
 Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane);
+constexpr int kFootY = 408;           // where a place says something: at its foot, as every message (gfx/Screen.cpp)
 // A place in the dark, edge to edge: its effect is off in this Ground, which the title says
 void dimmed(Canvas& cv);
 // ... and the words that say why

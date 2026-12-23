@@ -182,6 +182,7 @@ class Ui : public Panel, public ViewSource {
     void trackerSample(Text& name, Text& folder, bool& pending) const { stepMode_.sample(name, folder, pending); }   // a sampler lane's popover: the sample of the cursor's step
     int sliceSel() const { return soundMode_.sliceSel(); }
     bool sliceEdit() const { return soundMode_.editing() && !ps.lockOn; }
+    float slotSweep(int lane, int record) const { return status_.slotSweep(lane, record); }   // where PHASER's sweep is, 0..1 (the same)
     const int16_t* laneScope(int lane, int& head) const { return status_.laneScope(lane, head); }   // a lane's sound itself, kSounds: the mix's (app/roles/EngineStatus.h)
     const RecStatus& recording() const { return recSess_.status(); }
     const RecSettings& recSettings() const { return recSess_.settings(); }

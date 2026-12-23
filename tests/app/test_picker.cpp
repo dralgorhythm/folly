@@ -24,7 +24,8 @@ struct Open {
     void turn(int i, int d) { for (int k = 0; k < abs(d); ++k) click(i, d > 0 ? 1 : -1); r.rests(); }
     Choices names() { return r.ui->worldPage().choices(); }
     std::string name(int i) { return r.ui->worldPage().choiceName(i); }
-    std::string there() { const worlds::WorldDesc* d = worlds::find(w().type); return d ? d->name : ""; }
+    static std::string caps(const char* s) { Str<32> t; t.upper(s); return t.c_str(); }   // a capsule says every name in capitals
+    std::string there() { const worlds::WorldDesc* d = worlds::find(w().type); return d ? caps(d->name) : ""; }
     UiFrameState frame() { UiFrameState f; r.ui->settle(); r.ui->frame(f); return f; }
 };
 
@@ -33,15 +34,15 @@ void namesFirst() {
     ok(o.value(kWorld) == "EMPTY" && o.names().n == worlds::places() + 1 && o.names().on == 0 && o.name(0) == "EMPTY", "an empty slot is choosing, and EMPTY is the first stop");
     for (int i = 1; i <= 3; ++i) {
         o.click(kWorld, 1);
-        ok(o.value(kWorld) == worlds::atPlace(i)->name && o.names().on == i, "the name is there with the click");
+        ok(o.value(kWorld) == Open::caps(worlds::atPlace(i)->name) && o.names().on == i, "the name is there with the click");
         ok(o.w().type == core::kNoUnit, "and what is passed never starts");
     }
     o.pass(200);
-    ok(o.there() == worlds::atPlace(3)->name && o.value(kWorld) == o.there(), "the hand rests: the World is there");
+    ok(o.there() == Open::caps(worlds::atPlace(3)->name) && o.value(kWorld) == o.there(), "the hand rests: the World is there");
     ok(!strcmp(o.cell(kWorld).tag.c_str(), "3 OF 8"), "the knob's box counts them");
     o.click(kWorld, 1);
     o.r.key(Key::Ok);
-    ok(o.there() == worlds::atPlace(4)->name && o.r.pj->grounds[o.r.tp.pat].lanes[2].source == SRC_WORLD, "a key does not wait for the hand: it acts on the World whose name is on show");
+    ok(o.there() == Open::caps(worlds::atPlace(4)->name) && o.r.pj->grounds[o.r.tp.pat].lanes[2].source == SRC_WORLD, "a key does not wait for the hand: it acts on the World whose name is on show");
 }
 
 void losesNothing() {
@@ -156,7 +157,7 @@ void waitsForTheBeat() {
     o.turn(kWorld, 2);
     play(o.r, 20);
     const worlds::SlotView still = running(o);
-    ok(o.there() == worlds::atPlace(3)->name && still.desc == was.desc && still.now > was.now, "another chosen: the one before plays on");
+    ok(o.there() == Open::caps(worlds::atPlace(3)->name) && still.desc == was.desc && still.now > was.now, "another chosen: the one before plays on");
     ok(!memcmp(still.knobs, was.knobs, sizeof was.knobs), "with its own settings");
     ok(o.frame().wait.worlds == 1, "and the one that comes is marked");
     o.r.tp.pat = 1;

@@ -3231,7 +3231,7 @@ static void testFx() {
         Text t0, t1, t2, t3;
         formatFx(t0, fxDef(FX_COMP, 1), 0); formatFx(t1, fxDef(FX_COMP, 1), fxDefault(FX_COMP, 1));
         formatFx(t2, fxDef(FX_AMP, 2), fxDefault(FX_AMP, 2)); formatFx(t3, fxDef(FX_AMP, 4), 127);
-        ok(t0 == "-60 dB" && t1 == "-18 dB" && t2 == "0 dB" && t3 == "+12 dB", std::string("dB formats: ") + t0.c_str() + " " + t1.c_str() + " " + t2.c_str() + " " + t3.c_str());
+        ok(t0 == "-60 dB" && t1 == "-18 dB" && t2 == "0.0 dB" && t3 == "12.0 dB", std::string("dB formats: ") + t0.c_str() + " " + t1.c_str() + " " + t2.c_str() + " " + t3.c_str());
         Text u0, u1, u2;
         formatFx(u0, fxDef(FX_REVERB, 1), 126); formatFx(u1, fxDef(FX_DELAY, 3), 127); formatFx(u2, fxDef(FX_COMP, 3), 70);
         ok(u0 == "30 s" && u1 == "12 kHz", std::string("units do not round into the next: ") + u0.c_str() + " " + u1.c_str());

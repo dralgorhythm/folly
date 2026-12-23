@@ -155,6 +155,7 @@ void formatFx(Text& out, const FxParamDef& d, int v) {
     if (d.list) { out.add(d.list[v < 0 ? 0 : v >= d.nList ? d.nList - 1 : v]); return; }
     v = v < 0 ? 0 : v > 127 ? 127 : v;
     if (d.top && v == 127) { out.add(d.top); return; }
+    if (d.unit == FxUnit::Db && d.a == -d.b) { out.fixed(toneDb(v), 1).add(" dB"); return; }   // (a tone, in tenths as the lanes' own)
     const double r = fxReal(d, v);
     if (d.unit == FxUnit::List) out.num(v); else formatReal(out, d.unit, r);
 }

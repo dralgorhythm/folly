@@ -19,8 +19,6 @@
     X(Home, "HOME")                                         \
     X(AlreadyHome, "ALREADY HOME")                          \
     X(NotBuilt, "NO @ YET")                                 \
-    X(WorldA, "WORLD A")                                    \
-    X(WorldB, "WORLD B")                                    \
     X(InKey, "IN KEY")                                      \
     X(Borrowed, "BORROWED")                                 \
     X(TurnaroundOn, "TURNAROUND ON")                        \

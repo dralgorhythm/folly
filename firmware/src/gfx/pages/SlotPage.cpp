@@ -48,8 +48,8 @@ void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     p.feedback = (float)v[kFeedback] * 0.001f;
     p.width = (float)v[kWidthOf] * 0.001f;
     p.corner = fx::lane::expo(v[kTone], 700.0f, 20000.0f);
-    p.place = 0.5f;   // (the middle of its way: the page isn't told yet where the sweep is)
-    const Heard heard = hear(ui, f, 0x4500u, ui.part());
+    p.place = ui.slotSweep(ui.part(), ui.slotPages().recordAt());
+    const Heard heard = hear(ui, f, 0x4600u, ui.part());
     scenes::lavender(cv, *views::backdropOf(core::unit::Lavender), views::backdropOf(core::unit::Lavender + kCast), heard, p, f.moves);
 }
 
@@ -75,7 +75,7 @@ const EffectPlace* placeOf(const Ui& ui) {
 
 // The chain in its order, the way the sound goes; the one on show lit, as `shown` says it. An empty place is dim.
 void chain(Canvas& cv, const SlotPages& s, uint32_t acc, int y, const char* shown) {
-    constexpr int kGap = 30;
+    constexpr int kGap = 30, kLit = 7;   // kLit: the lit one's box stands out so far
     Str<48> t;   // (the longest title there is)
     int w[cap::kLaneFx], all = kGap * (cap::kLaneFx - 1);
     const auto name = [&](int i) { const fx::lane::EffectDesc* const d = s.inPlace(i); return i == s.place() && shown ? shown : d ? d->name : "EMPTY"; };
@@ -85,10 +85,10 @@ void chain(Canvas& cv, const SlotPages& s, uint32_t acc, int y, const char* show
     for (int i = 0; i < cap::kLaneFx; ++i) {
         const bool on = i == s.place();
         names::upperWidth(t, name(i));
-        if (on) cv.fill(x - 7, y - 1, w[i] + 14, names::kLine - 3, acc, 255, 4);
+        if (on) cv.fill(x - kLit, y - 1, w[i] + 2 * kLit, names::kLine - 3, acc, 255, 4);
         cv.text(F::kDisplay600_16, x, y, t.c_str(), on ? names::kPaper : names::kInk, Align::Left, 5, 0, on || s.inPlace(i) ? 255 : 120);
         x += w[i] + kGap;
-        if (i < cap::kLaneFx - 1) cv.text(F::kDisplay600_16, x - kGap / 2, y, ">", names::kInk, Align::Center, 0, 0, 150);
+        if (i < cap::kLaneFx - 1) cv.text(F::kDisplay600_16, x - kGap / 2 + (on ? kLit / 2 : i + 1 == s.place() ? -kLit / 2 : 0), y, ">", names::kInk, Align::Center, 0, 0, 150);
     }
 }
 
