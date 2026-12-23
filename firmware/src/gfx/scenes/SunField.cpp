@@ -13,7 +13,7 @@ constexpr uint32_t kStem = 0x4c8c3c, kLitStem = 0x84bc54, kShadow = 0x1c3c28;
 
 struct Glide {
     float length = 0.0f, follow = 0.0f, loud = 0.0f, turned = 0.0f;   // `turned`: how far the sun has gone from the last lane's colour to this one's
-    float dips[4] = {};                   // the dip now and in the three pictures before: it runs over the field, away from the sun   count-ok: as far as it runs
+    float dips[4] = {};                   // count-ok: the dip now and in the three pictures before: it runs over the field, away from the sun
     float lane[cap::kLanes] = {}, up[cap::kLanes] = {}, bow[cap::kLanes] = {}, speed[cap::kLanes] = {};
     uint32_t c = 0, was = 0;
 };
