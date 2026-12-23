@@ -205,6 +205,7 @@ void Lcd::sleep(bool off) {
 
 void Lcd::start(const gfx::Canvas& frame) {
     const uint32_t t0 = ticks();
+    if (!owed()) { since_ = t0; from_ = 0; }
     if (frame_) first_ = true;   // the last frame is not all out: what the panel shows is a mix, so all of this one goes
     frame_ = &frame;
     strip_ = 0;
@@ -214,10 +215,10 @@ void Lcd::start(const gfx::Canvas& frame) {
     uint32_t* sig = reinterpret_cast<uint32_t*>(gStrip);
     frame.signatures(sig, kTileW, kStripRows, kTilesX, kStrips, gInkNew);
     const uint32_t base = frame.base();
-    whole_ = base != base_;   // a new background or backdrop: the pixels under the ink moved too, so a changed tile goes whole
+    if (base != base_) whole_ = (1u << kStrips) - 1;   // a new background or backdrop: the pixels under the ink moved too, so a changed tile goes whole
     base_ = base;
     for (int s = 0; s < kStrips; ++s) {
-        uint32_t bits = 0;
+        uint32_t bits = dirty_[s];   // (owed)
         for (int tx = 0; tx < kTilesX; ++tx) {
             const int i = s * kTilesX + tx;
             if (first_ || sig[i] != gSig[i]) bits |= 1u << tx;
@@ -230,10 +231,15 @@ void Lcd::start(const gfx::Canvas& frame) {
 
 bool Lcd::resume(uint32_t budgetUs) {
     if (!frame_) return true;
+    constexpr int kRest = kStrips - kFirstStrips;
     const uint32_t t0 = ticks();
+    const auto ended = [&] { return pictureUs && budgetUs && whole_ && !first_ && strip_ > kFirstStrips && ticksToUs(spent_ + (ticks() - t0)) >= pictureUs; };
     do {
-        const int s = strip_++;
-        const uint32_t bits = dirty_[s];
+        const int s = strip_ < kFirstStrips ? strip_ : kFirstStrips + (from_ + strip_ - kFirstStrips) % kRest;
+        ++strip_;
+        const uint32_t bits = dirty_[s], whole = whole_ >> s & 1;
+        dirty_[s] = 0;
+        whole_ &= ~(1u << s);
         if (!bits) continue;
         const int y0 = s * kStripRows;
         // the columns with a tile to look at. A gap of clean ones is left out where it is wide enough to pay for reading the list once more.
@@ -269,7 +275,7 @@ bool Lcd::resume(uint32_t budgetUs) {
             hash_[s][tx] = h;
             // Outside both frames' ink the tile is background in both, so only the union can differ (the whole tile when the panel's
             // content is unknown). An empty union with changed pixels cannot happen; the whole tile then, to be safe.
-            const uint32_t box = first_ || whole_ ? 0 : gfx::Canvas::inkUnion(was, gInkNew[i]);
+            const uint32_t box = first_ || whole ? 0 : gfx::Canvas::inkUnion(was, gInkNew[i]);
             const int bx0 = box ? (int)(box & 255) : 0, bx1 = box ? (int)(box >> 8 & 255) : kTileW;
             const int by0 = box ? (int)(box >> 16 & 255) : 0, by1 = box ? (int)(box >> 24) : kStripRows;
             const int x = tx * kTileW;
@@ -280,11 +286,13 @@ bool Lcd::resume(uint32_t budgetUs) {
             ++sent_;
             px_ += (uint32_t)((bx1 - bx0) * (by1 - by0));
         }
-    } while (strip_ < kStrips && (budgetUs == 0 || ticksToUs(ticks() - t0) < budgetUs));
+    } while (strip_ < kStrips && (budgetUs == 0 || ticksToUs(ticks() - t0) < budgetUs) && !ended());
+    const bool cut = strip_ < kStrips && ended();
     const uint32_t pass = ticks() - t0;
     spent_ += pass;
     if (pass > split.maxPass) split.maxPass = pass;
-    if (strip_ < kStrips) return false;
+    if (strip_ < kStrips && !cut) return false;
+    if (strip_ > kFirstStrips) from_ = (from_ + strip_ - kFirstStrips) % kRest;
     frame_ = nullptr;
     first_ = false;
     tilesSent = sent_;
@@ -297,6 +305,7 @@ bool Lcd::resume(uint32_t budgetUs) {
     split.tiles += sent_;
     ++split.frames;
     if (spent_ > split.maxFrame) split.maxFrame = spent_;
+    if (!cut && ticks() - since_ > split.maxWhole) split.maxWhole = ticks() - since_;
     return true;
 }
 
