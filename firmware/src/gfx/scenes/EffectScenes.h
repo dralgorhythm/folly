@@ -11,22 +11,26 @@ namespace gfx {
 namespace scenes {
 
 // CRUSH, core::unit::RiceHill (tools/art/rice_hill.py): one big hill at sunrise, and it is the sound. Clean, it is smooth and green. BITS is how tall a
-// step is, RATE how wide a paddy, WET how far up the water has been let in, TONE where the shade begins: over it the high pitches lie dull.
+// step is, RATE how wide a paddy, DRIVE dries the grass and wears the hilltops flat, TONE is where the shade begins: over it the high pitches lie dull;
+// WET is how far up the water has been let in.
 struct Crush {
-    float bits = 16.0f, hz = 22050.0f;
-    float corner = 20000.0f;   // Hz, TONE
+    float coarse = 0.0f;       // 0..1, BITS' knob
+    float held = 1.0f;         // samples, RATE: 1 to 64
+    float drive = 0.0f;        // 0..1
+    float corner = 20000.0f;   // Hz, TONE: down to 700
     float wet = 1.0f;          // 0..1
 };
 void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& moves);
 
 // AMP, core::unit::Forge (tools/art/forge.py): a forge in the evening, and the iron on the anvil is the sound. DRIVE is how hot fire and iron are, and it
-// stays hot between the hits; BASS, MID and TREBLE how thick each third of the iron is; PRESENCE how far the sparks fly; CAB the size of the room; WET
+// stays hot between the hits; BASS, MID and TREBLE how thick each third of the iron is; PRESENCE how far the sparks fly; CAB the size of the room, LEVEL how thick all of it is; WET
 // takes it from cold iron to iron out of the fire. The hammer comes down on the hits.
 struct Amp {
     float drive = 0.0f;        // 0..1
     float tone[3] = {};        // dB: BASS, MID, TREBLE
     float presence = 0.0f;     // 0..1
-    float cab = 0.0f;          // 0..1, the smallest to the largest
+    float cab = 0.0f;          // 0..1, from OFF to the largest
+    float levelDb = 0.0f;
     float wet = 1.0f;          // 0..1
 };
 void forge(Canvas& cv, const Heard& heard, const Amp& to, const Moves& moves);
