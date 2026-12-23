@@ -46,19 +46,19 @@ constexpr float kSilentIn = 1e-6f, kSilentOut = 1e-5f, kRunaway = 16.0f;
 constexpr int kFadeIn = 128;              // samples: short, or a WET opened on a hit loses the hit's attack
 constexpr float kDrySec = 0.5f;           // at WET 0 for this long an effect stops and its line is cleared: a hand that comes back sooner finds the echoes still there
 
-struct Gains { float dry, wet; };
-DBOY_COLD Gains gains(Mix m, float w) {
-    if (w <= 0.0f) return {1.0f, 0.0f};
-    if (w >= 1.0f) return {0.0f, 1.0f};
-    if (m == Mix::Blend) return {1.0f - w, w};
-    return {lean::fastSinCycles(0.25f - 0.25f * w), lean::fastSinCycles(0.25f * w)};
-}
 float peakOf(const float* l, const float* r, int n) {
     float p = 0.0f;
     for (int i = 0; i < n; ++i) p = fmaxf(p, fmaxf(fabsf(l[i]), fabsf(r[i])));
     return p;
 }
 }  // namespace
+
+DBOY_COLD LaneChain::Gains LaneChain::gains(Mix m, float w) {
+    if (w <= 0.0f) return {1.0f, 0.0f};
+    if (w >= 1.0f) return {0.0f, 1.0f};
+    if (m == Mix::Blend) return {1.0f - w, w};
+    return {lean::fastSinCycles(0.25f - 0.25f * w), lean::fastSinCycles(0.25f * w)};
+}
 
 DBOY_COLD void LaneFxPool::init(float sr, uint32_t* lines, int n) {
     sr_ = sr;
@@ -277,14 +277,25 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
         s.quiet = off || (pk < kSilentOut && !fed()) ? s.quiet + n : 0;
         if (!off) {
             s.wet.advance(n);
-            const Gains a = gains(d.mix, s.wet.from), b = gains(d.mix, s.wet.cur);
-            const float inv = 1.0f / (float)n, dd = (b.dry - a.dry) * inv, dw = (b.wet - a.wet) * inv;
-            float gd = a.dry, gw = a.wet;
-            for (int i = 0; i < n; ++i) {
-                gd += dd;
-                gw += dw;
-                l[i] = gd * l[i] + gw * wl[i];
-                r[i] = gd * r[i] + gw * wr[i];
+            if (s.wet.cur != s.gainsAt || d.mix != s.gainsFor) { s.gains = gains(d.mix, s.wet.cur); s.gainsAt = s.wet.cur; s.gainsFor = d.mix; }
+            const Gains b = s.gains;
+            float gd = b.dry, gw = b.wet;
+            if (s.wet.from == s.wet.cur) {   // WET stands still, as it nearly always does
+                for (int i = 0; i < n; ++i) {
+                    l[i] = gd * l[i] + gw * wl[i];
+                    r[i] = gd * r[i] + gw * wr[i];
+                }
+            } else {
+                const Gains a = gains(d.mix, s.wet.from);
+                const float inv = 1.0f / (float)n, dd = (b.dry - a.dry) * inv, dw = (b.wet - a.wet) * inv;
+                gd = a.dry;
+                gw = a.wet;
+                for (int i = 0; i < n; ++i) {
+                    gd += dd;
+                    gw += dw;
+                    l[i] = gd * l[i] + gw * wl[i];
+                    r[i] = gd * r[i] + gw * wr[i];
+                }
             }
             known = false;
             in = pk > kSilentOut || (in && b.dry > 0.0f);

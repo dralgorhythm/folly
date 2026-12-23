@@ -14,7 +14,7 @@
 //                                                    how loud the instrument itself hears it (audio/Loudness.h: Project::loud)
 //     play <Starter card> <seconds> <break lane> <out.wav or ->   the Starter's Ground on this kit; the break lane, hit once a pass, joins
 //                                                    half-way: `play <out> <loudness LUFS>: ...`
-//     heard <Starter card> <seconds>                 a line per mover: `heard <lane> <mover> <dB>`, how much of the lane, alone in that song, is
+//     heard <Starter card> <seconds>                 a line per mover and per effect: `heard <lane> mover|slot <n> <dB>`, how much of the lane, alone in that song, is
 //                                                    another sound without it (0: as loud as the lane itself), or `-` where the lane is silent there
 #include <math.h>
 #include <stdio.h>
@@ -143,7 +143,12 @@ const Phrase& phraseOf(const Sound& s) {
     return kPhrases[4];   // count-ok: PERC, for a sound with no role
 }
 
-void atRest(Project& pj) { for (Sound& s : pj.sounds) for (Mover& m : s.movers) m = Mover{}; }
+void atRest(Project& pj) {
+    for (Sound& s : pj.sounds) {
+        for (Mover& m : s.movers) m = Mover{};
+        s.slots = {};
+    }
+}
 
 void atDrive(Sound& s, int drive) {   // that much DRIVE instead of its own, with no LOUD, BITS, RATE or sends
     namespace col = engines::colour;
@@ -340,14 +345,20 @@ bool over(const Kit& k, const SampleLib& lib, int card, double seconds) {
     return true;
 }
 
-// How much each mover of the kit is heard over Starter `card`: the lane alone, with it and without it.
+// How much each mover and each effect of the kit is heard over Starter `card`: the lane alone, with it and without it.
 bool heard(const Kit& k, const SampleLib& lib, int card, double seconds) {
     static Project pj;
+    const auto has = [&](const Sound& s, int i) { return i < cap::kMovers ? s.movers[i].source != MSRC_OFF : s.slots.rec[i - cap::kMovers].effect != core::kNoUnit; };
     for (int lane = 0; lane < cap::kLanes; ++lane) {
+        const Sound& s = k.sounds[lane];
         std::vector<float> L, R;
-        for (int without = -1; without < cap::kMovers; ++without) {
-            if (without >= 0 && k.sounds[lane].movers[without].source == MSRC_OFF) continue;
-            if (without < 0 && !std::any_of(std::begin(k.sounds[lane].movers), std::end(k.sounds[lane].movers), [](const Mover& m) { return m.source != MSRC_OFF; })) break;
+        for (int without = -1; without < cap::kMovers + cap::kLaneFx; ++without) {
+            if (without >= 0 && !has(s, without)) continue;
+            if (without < 0) {
+                bool any = false;
+                for (int i = 0; i < cap::kMovers + cap::kLaneFx; ++i) any = any || has(s, i);
+                if (!any) break;
+            }
             makeNewProject(pj);
             if (!dealStarter(pj, (uint16_t)card, 0, true)) return false;
             applyKit(pj, k);
@@ -357,7 +368,8 @@ bool heard(const Kit& k, const SampleLib& lib, int card, double seconds) {
                 pj.sounds[i].mute = 0;
                 if (i != lane) pj.sounds[i].colour[engines::colour::LEVEL] = engines::colour::kParamDefs[engines::colour::LEVEL].lo;
             }
-            if (without >= 0) pj.sounds[lane].movers[without] = Mover{};
+            if (without >= cap::kMovers) pj.sounds[lane].slots.rec[without - cap::kMovers] = {};
+            else if (without >= 0) pj.sounds[lane].movers[without] = Mover{};
             refreshIdle(pj);
             std::vector<float> l, r;
             if (!render(pj, lib, (int)(seconds * kRate), l, r, [](int) {})) return false;
@@ -367,8 +379,10 @@ bool heard(const Kit& k, const SampleLib& lib, int card, double seconds) {
                 all += (double)L[i] * L[i] + (double)R[i] * R[i];
                 off += pow((double)L[i] - l[i], 2) + pow((double)R[i] - r[i], 2);
             }
-            if (all / (double)L.size() < 1e-9) printf("heard %d %d -\n", lane, without);
-            else printf("heard %d %d %.1f\n", lane, without, 10 * log10((off + 1e-12) / all));
+            const bool slot = without >= cap::kMovers;
+            printf("heard %d %s %d ", lane, slot ? "slot" : "mover", slot ? without - cap::kMovers : without);
+            if (all / (double)L.size() < 1e-9) printf("-\n");
+            else printf("%.1f\n", 10 * log10((off + 1e-12) / all));
         }
     }
     return true;
