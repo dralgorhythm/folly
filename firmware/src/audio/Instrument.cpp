@@ -370,6 +370,7 @@ void Instrument::syncParts() {
         if (whole || ((slotsMoved_ >> i) & 1)) {
             float units[cap::kLaneFx];
             fx::lane::unitsOf(fx_.lanes().settings(i), units);
+            for (int k = 0; k < cap::kLaneFx; ++k) if ((offOf(i) >> k) & 1) units[k] = 0.0f;
             cost::setSlots(desc_[i], units);
         }
         anyChanged = true;
@@ -403,7 +404,7 @@ void Instrument::syncParts() {
         fx_.setDegrade(wanted.actions[kSounds], wanted.actions);
     }
     if (goalMoved || slotsMoved_) {
-        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, desc_[i].slotsMask[wanted.sound[i].slots]);
+        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, (uint8_t)(desc_[i].slotsMask[wanted.sound[i].slots] | offOf(i)));
         slotsMoved_ = 0;
     }
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
@@ -1067,6 +1068,11 @@ void Instrument::beginBlock() {
 // at once while the pool has any, else as soon as an old one is emptied.
 void Instrument::laySlots() {
     if (fxHoldReq_) return;   // (clearFx, in the main loop, has them)
+    const uint32_t off = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].laneFxOff;
+    if (off != slotsOff_) {   // another Ground, or SHIFT + the three bars
+        for (int l = 0; l < kSounds; ++l) if (((off ^ slotsOff_) >> (l * cap::kLaneFx)) & ((1u << cap::kLaneFx) - 1)) slotsMoved_ |= 1u << l;
+        slotsOff_ = off;
+    }
     if (binding_ > 0) { for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots); return; }
     slotTurn_ = slotTurn_ + 1 < kSounds ? slotTurn_ + 1 : 0;
     setLaneFx(slotTurn_, pj_->sounds[slotTurn_].slots);

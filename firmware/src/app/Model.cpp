@@ -354,6 +354,7 @@ void sanitize(Ground& g) {
     clampTo(g.rampBars, lim::kRampBars.lo, lim::kRampBars.hi);
     clampTo(g.rest, EN_BREAK, EN_PEAK);
     g.fxOff &= kFxOffAll;
+    g.laneFxOff &= kLaneFxOffAll;
     clampTo(g.flatNinths, 0, 1);
     clampTo(g.plainPeak, 0, 1);
     for (int i = 0; i < cap::kLanes; ++i) {
