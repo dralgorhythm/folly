@@ -53,6 +53,7 @@ constexpr UnitId LaneChorus = 37;
 constexpr UnitId LaneCrush = 38;
 constexpr UnitId LaneAmp = 41;  // fx/lane/Amp.cpp, the fifth of them
 constexpr UnitId Theatre = 39;  // the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
+constexpr UnitId RiceHill = 41;   // CRUSH (gfx/scenes/EffectScenes.h)
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and
