@@ -210,7 +210,7 @@ void readPanel() {
     r.press("FACE BACK"); r.is(r.tp.pat == 0, "and back");
     r.press("SOURCE"); r.press("FACE ON"); r.is(r.ui->face() == 1, "SOURCE has another face");
     r.press("FACE BACK"); r.is(r.ui->face() == 0, "and back");
-    r.press("MIX"); r.is(r.ui->faces() == 1, "MIX has one");
+    r.press("PROJECTS"); r.is(r.ui->faces() == 1, "PROJECTS has one");
     r.press("FACE ON"); r.is(r.ui->sel() == 1, "so it is the lane there");
     r.press("FACE BACK"); r.is(r.ui->sel() == 0, "and back");
     r.at("change the lane, or move through a list");
@@ -233,6 +233,7 @@ void readPanel() {
     const int fast = atoi(r.turn("TEMPO", 1).c_str());
     r.is(fast - from > slow - from, "with it a knob takes bigger steps: " + std::to_string(slow - from) + ", " + std::to_string(fast - from));
     r.letGo("SHIFT");
+    r.press("MIX"); r.hold("SHIFT"); r.wait(1500); r.is(r.knob("WIDTH"), "but on MIX, a second job for the knobs"); r.letGo("SHIFT"); r.press("HOME");
     r.at("Each lane key has a light");
     {
         const auto view = [&] { return leds::ledView(*r.ui, r.sv.now); };
@@ -848,16 +849,20 @@ void readMovers() {
 
 void readMix() {
     Reader r("mix");
-    r.at("shows every lane");
+    r.at("is a paper theatre");
     r.press("MIX"); r.sounded(); r.lane(2); r.is(r.ui->sel() == 1 && r.sounded() == 1, "a lane key picks its lane, and you hear it while nothing plays");
-    r.at("hold their lane keys and turn one of the top knobs");
+    r.at("the stage turns gold");
+    r.is(r.knob("PAN"), "the lane's"); r.hold("SHIFT"); r.is(r.knob("WIDTH") && !r.knob("PAN"), "everything's"); r.letGo("SHIFT"); r.is(r.knob("PAN"), "and the lane's again");
+    r.at("hold their lane keys and turn a knob");
     const Sound a = r.sound(0), b = r.sound(2);
     r.laneDown(1); r.laneDown(3); r.turn("LEVEL", -4); r.laneUp(1); r.laneUp(3);
     const auto level = [](const Sound& s) { return s.colour[engines::colour::LEVEL]; };
     r.is(level(r.sound(0)) < level(a) && level(r.sound(2)) < level(b), "they move together");
     r.wait(2000); r.press("UNDO"); r.is(level(r.sound(0)) == level(a) && level(r.sound(2)) == level(b), "one UNDO takes them all back");
-    const auto main4 = [&](int apart) { const int was = r.pj->master; for (int i = 0; i < 4; ++i) { r.wait(apart); r.ui->handTurn(4, -1); } r.wait(500); const int by = was - r.pj->master; r.press("UNDO"); return by; };
+    const auto main4 = [&](int apart) { const int was = r.pj->master; for (int i = 0; i < 4; ++i) { r.wait(apart); r.ui->handTurn(7, -1); } r.wait(500); const int by = was - r.pj->master; r.pj->master = (int16_t)was; return by; };
+    r.hold("SHIFT"); r.wait(400);
     const int slowly = main4(200), quickly = main4(15);
+    r.letGo("SHIFT"); r.wait(400);
     r.is(slowly == 4 && quickly > 2 * slowly, "four clicks of MAIN, slow and quick");
     r.at("to hear that lane alone");
     r.hold("SHIFT"); r.lane(1); r.lane(3); r.letGo("SHIFT"); r.is(r.ui->laneHeard(0) && r.ui->laneHeard(2) && !r.ui->laneHeard(1), "two alone");
@@ -865,7 +870,25 @@ void readMix() {
     r.hold("SHIFT"); r.lane(1); r.lane(3); r.letGo("SHIFT"); r.is(!r.ui->soloing(), "until you let the last one go");
     r.at("The last thing before the sockets is a limiter");
     const int main = r.pj->master;
-    r.turn("MAIN", -5); r.is(r.pj->master < main, "MAIN down");
+    r.hold("SHIFT"); r.turn("MAIN", -5); r.letGo("SHIFT"); r.wait(400); r.is(r.pj->master < main, "MAIN down");
+    r.at("goes on from the stage to a page for each effect");
+    for (const int page : {MixPages::Filter, MixPages::Eq, MixPages::Comp, MixPages::Pump, MixPages::SendA}) { r.press("FACE ON"); r.is(r.ui->face() == page, "page " + std::to_string(page)); }
+    const auto send = [&](int lane) { return r.sound(lane).colour[engines::colour::DELAY]; };
+    const int one = send(0), three = send(2);
+    r.laneDown(1); r.laneDown(3); r.turn("DELAY 3", 4); r.laneUp(1); r.laneUp(3);
+    r.is(send(0) > one && send(2) > three, "the last knob turns the lanes held");
+    r.at("opens the page of the gold knob you turned last");
+    r.press("HOME"); r.press("MIX"); r.hold("SHIFT"); r.turn("COMP", 3); r.press("OK"); r.is(r.ui->face() == MixPages::Comp, "COMP's"); r.letGo("SHIFT");
+    r.face(MixPages::SendA);
+    r.at("takes you a level up");
+    r.press("OK"); r.turn("MODEL", 1); r.is(r.pj->fx.delay[kFxModel] == 1, "another model"); r.press("OK");
+    r.at("switches it off while this Ground plays");
+    r.hold("SHIFT"); r.press("OK"); r.is(r.ui->pattern().fxOff == 1u << OFF_DELAY, "off here"); r.press("OK"); r.letGo("SHIFT"); r.is(!r.ui->pattern().fxOff, "and back");
+    r.at("puts the page back as it was in a new song");
+    r.turn("FEEDBACK", 9); r.press("CLEAR");
+    r.is(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) && r.pj->fx.delay[kFxModel] == 1 && send(0) > one, "but for its model and what the lanes send");
+    r.press("FACE ON"); r.is(r.ui->face() == MixPages::SendB, "effect B");
+    r.press("FACE ON"); r.is(r.ui->face() == 0, "and round again");
 }
 
 void readFx() {

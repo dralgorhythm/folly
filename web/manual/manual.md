@@ -63,7 +63,7 @@ The ten keys under the screen are the **lanes**, one sound each. The keys on the
 - The eight knobs belong to the screen. The four above it are the four names along its top, the four below are the names along its bottom. A dim name does nothing right now; turn it and the screen says why.
 
 ### SHIFT
-{{key:SHIFT}} is the other half of a key. Tap it, or hold it by itself, and the screen draws the whole panel, with every key's name and its second job. Lost? Tap {{key:SHIFT}}. With SHIFT held, a knob moves in bigger steps.
+{{key:SHIFT}} is the other half of a key. Tap it, or hold it by itself, and the screen draws the whole panel, with every key's name and its second job. Lost? Tap {{key:SHIFT}}. With SHIFT held, a knob moves in bigger steps. {{key:MIX}} is different: there SHIFT gives the knobs a second job.
 
 {{shot:shift_map|Hold SHIFT and the screen shows what every key does.}}
 
@@ -418,21 +418,36 @@ Try a slow SINE on a pad's FILTER, RANDOM on a hat's PAN, or a bass whose bright
 
 ## mix | Mix
 
-{{shot:mix1|Ten faders.}}
+{{shot:mix_demo|Your lanes, on stage.}}
 
-{{key:MIX}} shows every lane as a bar as tall as its fader, lit as high as it sounds right now. It stands left or right, where `PAN` puts it. The echoes beside it are what goes to effect A, and the light on the floor is what goes to effect B. A lane key picks a lane, and the top knobs are for that one. While nothing plays you hear the lane too. The bottom ones are for the whole mix.
+{{key:MIX}} is a paper theatre, and the hills on its stage are your lanes: low notes at the left, high ones at the right. The lane you picked stands in front, in its own colour. `PAN` makes its hill lean, `DELAY` puts echoes behind it, `REVERB` brings mist, and at `PUMP` the sun comes up with each kick and the hill bows. A lane key picks a lane, and while nothing plays you hear it too.
 
-To move several lanes together, hold their lane keys and turn one of the top knobs. Each lane moves from where it is, and one {{key:UNDO}} takes them all back.
+The eight knobs are for that lane. Hold {{key:SHIFT}} and the stage turns gold: now they are for everything you hear. A knob you are still turning stays what it was until you rest.
+
+To move several lanes together, hold their lane keys and turn a knob. Each lane moves from where it is, and one {{key:UNDO}} takes them all back.
 
 Turn a knob here slowly and it moves by one with each click. Turn it quickly and it goes further: a fast turn takes it from one end to the other.
 
 Hold {{key:SHIFT}} and tap a lane key to hear that lane alone. Tap others the same way to add them, and tap one again to let it go. It stays on when you leave the page, so you can work on a sound by itself, and the bar at the bottom says `SOLO` until you let the last one go. A solo is not part of the song.
 
-{{knobs:MIX}}
+{{knobs:MIX/MIX|The lane}}
+{{knobs:MIX/SHIFT HELD|Everything, with SHIFT held}}
 
 Folly plays up to {{n:voices}} synth voices and {{n:sampler voices}} sampler voices. If a song asks for more than the box can do, Folly thins the least important things first and says so.
 
-The last thing before the sockets is a limiter. It has no knob. When the mix gets too loud it is turned down for a moment, so it does not crackle. If loud hits seem to push everything else away, turn {{knob:MIX/MAIN}} or the loudest lanes down.
+The last thing before the sockets is a limiter. It has no knob. When the mix gets too loud it is turned down for a moment, so it does not crackle. If loud hits seem to push everything else away, hold {{key:SHIFT}} and turn {{knob:MIX/MAIN}} down, or turn the loudest lanes down.
+
+### The pages beside it
+{{key:FACE ON}} goes on from the stage to a page for each effect on the whole mix, and round again: the filter, the tone, the compressor, the pump, effect A and effect B. Gold knobs are for every lane. The last knob on an effect's page is in the colour of the lane you picked, and says how much of that lane goes in. Hold several lane keys and it turns them all.
+
+- {{key:SHIFT}} + {{key:OK}} on the stage opens the page of the gold knob you turned last.
+- {{key:OK}} takes you a level up, where you choose the effect's model and how loud it comes back, and down again.
+- {{key:SHIFT}} + {{key:OK}} on an effect's page switches it off while this Ground plays. Press again to bring it back.
+- {{key:CLEAR}} puts the page back as it was in a new song. The model stays, and so does what your lanes send.
+
+{{knobs:MIX/FILTER}}
+{{knobs:MIX/EFFECT A}}
+{{knobs:MIX/EFFECT B}}
 
 ## fx | Effects
 
