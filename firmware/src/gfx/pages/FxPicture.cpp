@@ -30,8 +30,12 @@ float acrossOf(float hz) { return log2f(hz / kLowestHz) / kOctavesShown; }
 // heard and its shape follows it. Where nothing has played for a while a few hits stand there, for the knobs to show on.
 namespace {
 using scenes::nearest;
-constexpr int kSide = 316, kMid = kSide + (kWidth - kSide) / 2;   // beside the list
-constexpr int kNowX = kWidth - 18, kEvery = scenes::kPx, kWakeCols = (kNowX - kSide) / kEvery, kFromX = kNowX - kWakeCols * kEvery, kSettles = 50;   // (columns past the edge, where a level finds its height)
+constexpr int middle(int left) { return left + (kWidth - left) / 2; }
+constexpr int kNowX = kWidth - 18, kEvery = scenes::kPx, kSettles = 50;   // (columns past the edge, where a level finds its height)
+struct Past {   // what is still seen of it, from `left` on
+    int cols, from;
+    explicit Past(int left) : cols((kNowX - left) / kEvery), from(kNowX - cols * kEvery) {}
+};
 constexpr float kPace = 0.5f, kColMs = (float)kEvery / kPace;   // px a ms
 
 struct Wake {
@@ -65,8 +69,8 @@ struct Wake {
     }
 };
 // Column `i` at height `y`, from the one before it (to its left, and older), which stood at `last`
-void across(int16_t* ys, int i, float y, float& last) {
-    if (i < kWakeCols) for (int k = 0; k < kEvery; ++k) ys[kNowX - (i + 1) * kEvery + k] = (int16_t)nearest(last + (y - last) * (float)k / (float)kEvery);
+void across(int16_t* ys, int cols, int i, float y, float& last) {
+    if (i < cols) for (int k = 0; k < kEvery; ++k) ys[kNowX - (i + 1) * kEvery + k] = (int16_t)nearest(last + (y - last) * (float)k / (float)kEvery);
     last = y;
 }
 void ball(Canvas& cv, float x, float y, float r, uint32_t c) {
@@ -77,7 +81,7 @@ void ball(Canvas& cv, float x, float y, float r, uint32_t c) {
 // COMP: the mix as it comes (the thin line) and as it leaves. THRESH is the bar it is pressed down to, RATIO how flat; ATTACK lets a hit's front through,
 // RELEASE is how long it takes to come up again, SC HPF lets the low hits off, MAKEUP lifts all of it, and MIX lets back what came. (ATTACK is drawn slower than it is: its first milliseconds are heard but would be under a pixel.) The bar lights
 // while it presses.
-static void drawComp(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc) {
+static void drawComp(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left, const char* wakes) {
     auto real = [&](int i) { return (float)fxReal(fxDef(FX_COMP, i), v[i]); };
     constexpr float kUnity = 236.0f, kADb = 3.0f, kBed = -34.0f, kFadeMs = 330.0f;   // the row of 0 dB, rows a dB, what lies under the hits, how they fade to it
     const float thr = real(1), slope = 1.0f - 1.0f / (float)compRatio(v[2]), attack = 14.0f * log1pf(2.0f * real(3)), release = real(4), makeup = real(5), wet = real(6) / 100.0f;
@@ -89,37 +93,39 @@ static void drawComp(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32
     const auto row = [&](float db) { const float y = kUnity - kADb * db; return y < (float)kHigh ? (float)kHigh : y > 416.0f ? 416.0f : y; };
     int16_t *const ys = gColumns.a, *const came = gColumns.b;
     float g = 0.0f, last = 0.0f, lastCame = 0.0f;
-    for (int i = kWakeCols + kSettles; i >= 0; --i) {   // from the oldest to now
+    const Past seen(left);
+    for (int i = seen.cols + kSettles; i >= 0; --i) {   // from the oldest to now
         const float db = kBed - kBed * w.most((float)i * kColMs, [&](float since) { return expf(-since / kFadeMs); });
         const float over = db - light - thr, want = over > 0.0f ? over * slope : 0.0f;
         g += (want - g) * (want > g ? in : out);
-        if (i > kWakeCols) continue;
-        across(came, i, row(db), lastCame);
-        across(ys, i, row(on ? db + (makeup - g) * wet : db), last);
+        if (i > seen.cols) continue;
+        across(came, seen.cols, i, row(db), lastCame);
+        across(ys, seen.cols, i, row(on ? db + (makeup - g) * wet : db), last);
     }
-    constexpr int kLong = kWakeCols * kEvery;
+    const int wide = seen.cols * kEvery;
     const float pressed = on ? (g > 12.0f ? 1.0f : g / 12.0f) : 0.0f;
     const int bar = nearest(row(thr + light)), thick = 3 + nearest(5.0f * pressed);
-    cv.curve(kFromX, ys + kFromX, kLong, 5, mix(kWhite, c, on ? 90 : 0), kMainTop + kMainH, c, 0x34);
-    cv.curve(kFromX, came + kFromX, kLong, kEvery, mix(kWhite, c, 40));
-    cv.fill(kFromX, bar - thick, kLong, thick, mix(kEmber, c, nearest(255.0f * pressed)), on ? 170 : 90);   // it rests on what it presses
+    cv.curve(seen.from, ys + seen.from, wide, 5, mix(kWhite, c, on ? 90 : 0), kMainTop + kMainH, c, 0x34);
+    cv.curve(seen.from, came + seen.from, wide, kEvery, mix(kWhite, c, 40));
+    cv.fill(seen.from, bar - thick, wide, thick, mix(kEmber, c, nearest(255.0f * pressed)), on ? 170 : 90);   // it rests on what it presses
     ball(cv, (float)kNowX, last, 11.0f + 4.0f * f.moves.heard, kWhite);
-    if (!on && f.active > 0) says(cv, "TURN ACTIVE TO HEAR COMP", kMid);
+    if (!on && wakes) says(cv, wakes, middle(left));
 }
 
 // DUCK: the lane on screen, pressed down by every hit of the source, which lies in the dent it made. DUCK and DEPTH are how deep, RELEASE how long it
 // takes to come up again.
-void drawDuck(Canvas& cv, const UiFrameState& f, float deep, float releaseMs, uint32_t source, uint32_t lane) {
+void drawDuck(Canvas& cv, const UiFrameState& f, float deep, float releaseMs, uint32_t source, uint32_t lane, int left) {
+    const Past seen(left);
     constexpr float kTop = 206.0f, kDeep = 200.0f, kBall = 13.0f;
     const Wake w(f.moves);
     int16_t* const ys = gColumns.a;
     float last = 0.0f;
-    for (int i = kWakeCols; i >= 0; --i) across(ys, i, kTop + kDeep * deep * w.most((float)i * kColMs, [&](float since) { return expf(-since / releaseMs); }), last);
-    cv.curve(kFromX, ys + kFromX, kWakeCols * kEvery, 5, mix(kWhite, lane, 90), kMainTop + kMainH, lane, 0x40);
+    for (int i = seen.cols; i >= 0; --i) across(ys, seen.cols, i, kTop + kDeep * deep * w.most((float)i * kColMs, [&](float since) { return expf(-since / releaseMs); }), last);
+    cv.curve(seen.from, ys + seen.from, seen.cols * kEvery, 5, mix(kWhite, lane, 90), kMainTop + kMainH, lane, 0x40);
     for (int i = 0; i < w.n; ++i) {
         const float x = (float)kNowX - (w.ms[i] - 36.0f) * kPace, r = kBall * w.size[i] * Wake::rise(w.ms[i]);   // (where the dent is deepest)
         const int at = nearest(x);
-        if (at - (int)kBall > kFromX) ball(cv, x, (float)ys[at < kNowX ? at : kNowX - 1] - r - 2.0f, r, source);
+        if (at - (int)kBall > seen.from) ball(cv, x, (float)ys[at < kNowX ? at : kNowX - 1] - r - 2.0f, r, source);
     }
     ball(cv, (float)kNowX, last, 9.0f, kWhite);
 }
@@ -134,7 +140,7 @@ static void drawAmp(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_
     const int model = clampi(v[0], 0, 4);   // count-ok: BASS is the last of the lists above
     const float drive = model ? real(1) / 100.0f : 0.0f, cab = kCabHz[clampi(v[6], 0, 3)], bass = real(2), mid = real(3), high = real(4) + real(5) * 0.09f;
     const uint32_t c = model ? mix(kEmber, acc, nearest(170.0f * drive)) : kDim;
-    const Surface s{f.moves, model ? kPerDb * real(7) : 0.0f, (7.0f + 13.0f * f.moves.heard) * (1.0f + 0.9f * drive), {drive}, kSide, drive * kClips[model]};
+    const Surface s{f.moves, model ? kPerDb * real(7) : 0.0f, (7.0f + 13.0f * f.moves.heard) * (1.0f + 0.9f * drive), {drive}, kBesideList, drive * kClips[model]};
     s.tone([&](float hz) {
         if (!model) return 0.0f;
         const float l = hz / 140.0f, h = hz / 2800.0f, m = log2f(hz / 800.0f);
@@ -144,20 +150,16 @@ static void drawAmp(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_
     s.shape();
     s.flames(cv, drive, c, kApart[model]);
     s.line(cv, 5, mix(kWhite, c, model ? 110 : 0), c, 0x34);
-    if (!model && f.active > 0) says(cv, "TURN MODEL TO HEAR THE AMP", kMid);
+    if (!model && f.active > 0) says(cv, "TURN MODEL TO HEAR THE AMP", middle(kBesideList));
 }
 
-// MIX: PUNCH on the whole mix, and WIDTH under it, the two lights on the floor as far apart as the mix is wide.
-static void drawMix(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc) {
+// PUNCH on the whole mix, as the surface it makes of it
+void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left) {
     const Moves& m = f.moves;
     const int amount = punchAmount(v[kPunchAmount]), model = v[kPunchModel];
-    const float struck = scenes::ringing(m, 70.0f, 200.0f), reach = 130.0f * mixWidth(v[kPunchWidth]), wide = 96.0f * (1.0f + 0.35f * struck);
-    const uint32_t lit = mix(kWhite, acc, nearest(85.0f + 60.0f * struck));
-    pool(cv, (float)kMid, 2.0f * reach + wide, 20.0f, acc, 90);
-    for (int side = -1; side <= 1; side += 2) pool(cv, (float)kMid + (float)side * reach, wide, 30.0f * (1.0f + 0.35f * struck), lit, 255);
-    Surface s{m, 0.0f, 8.0f + 14.0f * m.heard, {}, kSide};
+    Surface s{m, 0.0f, 8.0f + 14.0f * m.heard, {}, left};
     const int stop = model ? fx::FxRepeat::stopOf(amount) : 0;
-    const float all = (float)(kWidth - kSide);
+    const float all = (float)(kWidth - left);
     if (model == 1 && stop) s.slice = all / (float)((1 << (stop - 1)) * (amount < 0 ? 3 : 2));   // count-ok: REPEAT: a quarter to a thirty-second, triplets on the left
     if (model == 2 && amount < 0 && stop) s.stop = 0.9f * all / (float)(1 << (stop - 1));        // count-ok: TAPE: a half note is the width
     if (model == 2 && amount > 0) s.w.wow = 4.0f * (float)amount * 0.001f;                       // count-ok: ... and it sways
@@ -165,8 +167,19 @@ static void drawMix(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_
     s.tone(open);
     s.shape();
     s.line(cv, 5, mix(kWhite, acc, 110), acc, 0x34);
-    for (float x = s.slice; s.slice > 0.0f && x < all - 1.0f; x += s.slice) cv.fill(kSide + nearest(x) - 1, kFlat - 20, 3, kMainTop + kMainH - kFlat + 20, kScreenBg, 150);
-    if (f.active == 1 && (model || !open.on)) says(cv, model ? "SET PUNCH TO FILTER TO HEAR RESO" : "TURN PUNCH TO HEAR RESO", kMid);
+    for (float x = s.slice; s.slice > 0.0f && x < all - 1.0f; x += s.slice) cv.fill(left + nearest(x) - 1, kFlat - 20, 3, kMainTop + kMainH - kFlat + 20, kScreenBg, 150);
+}
+
+// MIX: PUNCH on the whole mix, and WIDTH under it, the two lights on the floor as far apart as the mix is wide.
+static void drawMix(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc) {
+    const Moves& m = f.moves;
+    const float struck = scenes::ringing(m, 70.0f, 200.0f), reach = 130.0f * mixWidth(v[kPunchWidth]), wide = 96.0f * (1.0f + 0.35f * struck);
+    const uint32_t lit = mix(kWhite, acc, nearest(85.0f + 60.0f * struck));
+    pool(cv, (float)middle(kBesideList), 2.0f * reach + wide, 20.0f, acc, 90);
+    for (int side = -1; side <= 1; side += 2) pool(cv, (float)middle(kBesideList) + (float)side * reach, wide, 30.0f * (1.0f + 0.35f * struck), lit, 255);
+    drawPunched(cv, f, v, acc, kBesideList);
+    const int amount = punchAmount(v[kPunchAmount]), model = v[kPunchModel];
+    if (f.active == 1 && (model || !FilterShape(fx::punchFilter(amount), 0).on)) says(cv, model ? "SET PUNCH TO FILTER TO HEAR RESO" : "TURN PUNCH TO HEAR RESO", middle(kBesideList));
 }
 
 // PUNCH: the filter it closes on the whole mix, the slice it repeats, cut finer as the knob turns, or the tape's pitch over two beats: falling to
@@ -217,9 +230,16 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, uint32_t
     const int n = view == FX_PUNCH ? kPunchValues : kFxParams;
     memcpy(v, fxValues(ui.project().fx, view, part), sizeof(int16_t) * (size_t)n);
     ui.easedFx(v, n, view);
-    if (view == FX_COMP) drawComp(cv, f, v, acc);
+    if (view == FX_COMP) drawComp(cv, f, v, acc, kBesideList, f.active > 0 ? "TURN ACTIVE TO HEAR COMP" : nullptr);
     else if (view == FX_AMP) drawAmp(cv, f, v, kPartHex[part]);
     else drawMix(cv, f, v, acc);
+}
+
+void drawMixComp(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    int16_t v[kFxParams];
+    memcpy(v, ui.project().fx.comp, sizeof v);
+    ui.easedFx(v, kFxParams, FX_COMP);
+    drawComp(cv, f, v, acc, 0, f.active >= 0 && f.active < kFxParams - 1 ? "TURN COMP TO HEAR IT" : nullptr);   // (the last knob is the one that starts it)
 }
 
 }  // namespace gfx::page

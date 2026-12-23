@@ -207,14 +207,33 @@ bool FxMode::apply(const Bind& bd, int d) {
         return true;
     }
     slot = to;
-    if (const int key = lockKey(bd.arg); key >= 0) {   // (the kick's steps may hold DUCK DEPTH: the knob turns and nothing is heard)
-        const Ground& g = p_.pattern();
-        int n = 0;
-        for (int i = 0; i < g.nLocks; ++i) n += g.locks[i].key == key && (view != FX_AMP || g.locks[i].pos / cap::kMaxSteps == p_.curSound());
-        if (n) p_.say(Toast::StepsKeep, fxLabel(pj.fx, view, idx), n);
-        else if (view == FX_COMP && (idx == kFxDuckDepth || idx == kFxDuckRelease) && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor these, with every lane's own DUCK at 0)
-    }
+    stepsKeep(bd.arg);
     return true;
+}
+
+void FxMode::stepsKeep(int arg) {   // (the kick's steps may hold DUCK DEPTH: the knob turns and nothing is heard)
+    const int view = viewOf(arg), idx = indexOf(arg), key = lockKey(arg);
+    if (key < 0) return;
+    const FxSettings& fx = p_.project().fx;
+    const Ground& g = p_.pattern();
+    int n = 0;
+    for (int i = 0; i < g.nLocks; ++i) n += g.locks[i].key == key && (view != FX_AMP || g.locks[i].pos / cap::kMaxSteps == p_.curSound());
+    if (n) p_.say(Toast::StepsKeep, fxLabel(fx, view, idx), n);
+    else if (view == FX_COMP && (idx == kFxDuckDepth || idx == kFxDuckRelease) && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor these, with every lane's own DUCK at 0)
+}
+
+int FxMode::shown(int arg) const {
+    const int key = lockKey(arg);
+    return p_.lockHas(key) ? Panel::fromLock(key, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)key, 0)) : fxValues(p_.project().fx, viewOf(arg), partOf(viewOf(arg)))[indexOf(arg)];
+}
+
+bool FxMode::locked(int arg) const { return p_.lockHas(lockKey(arg)); }
+
+void FxMode::put(int arg, int v) {
+    const int key = lockKey(arg);
+    if (p_.lockPos() >= 0) { if (key >= 0) lockTo(key, Panel::toLock(key, v)); return; }
+    fxValues(p_.project().fx, viewOf(arg), partOf(viewOf(arg)))[indexOf(arg)] = (int16_t)v;
+    stepsKeep(arg);
 }
 
 bool FxMode::place(const Bind&, int&, int&, int&) const { return false; }
@@ -254,7 +273,7 @@ bool FxMode::key(Key k) {
         case Key::Ok:   // the desk opens the row of the knob turned last (B4); SLOTS goes back to the desk
             if (p_.ps.shift) {
                 const int fx = face_ == SLOTS ? rowOff(p_.project(), row_) : -1;
-                if (fx >= 0) switchOff(fx);
+                if (fx >= 0) switchOff(fx, fx < SLOT_EFFECTS ? fxViewName(fx) : fx == OFF_DUCK ? "DUCK" : "PUNCH");
                 else p_.say(Toast::NothingToSave);
                 return true;
             }
@@ -271,10 +290,9 @@ bool FxMode::key(Key k) {
     }
 }
 
-void FxMode::switchOff(int fx) {
+void FxMode::switchOff(int fx, const char* name) {
     Ground& g = p_.pattern();
     const uint8_t bit = (uint8_t)(1u << fx);
-    const char* const name = fx < SLOT_EFFECTS ? fxViewName(fx) : fx == OFF_DUCK ? "DUCK" : "PUNCH";
     Str<24> lab;
     lab.add(name).add(g.fxOff & bit ? " ON" : " OFF");
     p_.undoing().name(lab.c_str());
