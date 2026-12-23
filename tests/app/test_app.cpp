@@ -1388,7 +1388,25 @@ static void testTheatrePump() {   // a lane's PUMP says why when nothing would b
     ok(!has(r.toast(), "PUMP"), "a lane that pumps says nothing: " + r.toast());
     r.pj->fx.comp[kFxDuckDepth] = 0;
     r.ui->turn(5, 1);
-    ok(has(r.toast(), "PUMP'S DEPTH IS 0"), "nor does it pump with no DEPTH: " + r.toast());
+    ok(has(r.toast(), "PUMP'S PAGE: DEPTH 0"), "nor does it pump with no DEPTH: " + r.toast());
+}
+
+static void testTheatreReach() {   // what issue 1188 promises of the way there
+    Rig r;
+    r.home();
+    r.key(Key::Mixer);
+    r.ui->layerDown(4); r.ui->layerUp(4);
+    r.ui->turn(5, 60);
+    ok(r.pj->sounds[4].colour[engines::colour::DUCK] == 600, "the bass pumps, from HOME in two presses and one turn");
+    for (const Key way : {Key::Right, Key::Left})
+        for (int i = 1; i <= 3; ++i) {   // count-ok: presses
+            Rig s;
+            s.home();
+            s.key(Key::Mixer);
+            for (int k = 0; k < i; ++k) s.key(way);
+            ok(s.ui->face() == (way == Key::Right ? i : MixPages::PAGES - i), "each page is three presses from the stage at most: " + std::to_string(s.ui->face()));
+        }
+    ok(MixPages::PAGES - 1 <= 2 * 3, "and no page is left out");   // count-ok: three each way
 }
 
 static void testTheatreLayers() {
@@ -8446,6 +8464,7 @@ int main() {
     testStepRecord();
     testTheatreLayers();
     testTheatrePump();
+    testTheatreReach();
     testTheatreLock();
     testLaneKeyHands();
     testSolo();
