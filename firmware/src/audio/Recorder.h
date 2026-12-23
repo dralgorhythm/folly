@@ -35,6 +35,7 @@ class Recorder {
     // Audio interrupt, after the block is rendered. `rx`: the codec's words, left then right, for `frames` frames. `left` and `right`: the block going out.
     void block(const uint32_t* rx, float* left, float* right, int frames);
 
+    bool hears() const { return source_ == Line && (listening_ || state_ != Idle); }   // block() will read `rx`
     State state() const { return (State)state_; }
     uint32_t frames() const { return used_; }
     uint32_t capacity() const { return capacity_; }

@@ -126,7 +126,7 @@ void prepareFx(Project& pj, int view, int i) {
     if (view == FX_DELAY || view == FX_SLOTS) c[col::DELAY] = 800;
     if (view == FX_REVERB || view == FX_SLOTS) c[col::REVERB] = 800;
     if (view == FX_DELAY && i != 0) { fx.delay[0] = 0; fx.delay[1] = 24; }     // MODE FREE, for TIME, and repeats inside the locked step
-    if (view == FX_REVERB && i == 5) { fx.reverb[1] = 110; fx.reverb[3] = 0; }  // MOD is in the tail: a long one, at once
+    if (view == FX_REVERB && i == 5) { fx.reverb[1] = 55; fx.reverb[3] = 0; }   // MOD is in the tail, at once; DECAY 1.2 s, where ROOM is still small (FxPlate kGrowFrom)
     if (view == FX_REVERB && (i == 1 || i == 5)) setFxModel(fx, view, 2);       // DECAY and MOD are heard once the sound is round the loop: ROOM's is, inside the locked step
     if (view == FX_CHORUS) { fx.slots[0] = SLOT_CHORUS; fx.slots[1] = SLOT_REVERB; c[col::DELAY] = 800; }
     if (view == FX_COMP && i < kFxParams) { fx.comp[0] = i != 0; fx.comp[1] = 32; }

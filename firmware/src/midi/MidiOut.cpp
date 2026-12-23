@@ -39,4 +39,13 @@ bool send(const uint8_t* bytes, int n) {
     return true;
 }
 
+#if DBOY_AUDIO_AHEAD
+void holdOut() { ring.hold(true); }
+uint32_t outMark() { return ring.head(); }
+void releaseOut(uint32_t mark) {
+    ring.release(mark);
+    ATOMIC_SET_BIT(huart6.Instance->CR1, USART_CR1_TXEIE_TXFNFIE);   // (nothing there: the interrupt takes itself off again)
+}
+#endif
+
 }  // namespace midi
