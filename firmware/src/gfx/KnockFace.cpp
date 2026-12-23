@@ -132,19 +132,28 @@ void lantern(Canvas& cv, float us, float lamp) {
     }
 }
 
+// What is said in the sky
+void say(Canvas& cv, const char* what, float a01) {
+    if (a01 <= 0.0f) return;
+    constexpr int kLs = 15, kPad = 14;
+    const int a = nearest(255.0f * clamp1(a01)), x = kShore.words.x * P, y = kShore.words.y * P, w = Canvas::measure(fonts::kDisplay600_16, what, kLs) + 2 * kPad;
+    cv.fill(x - w / 2, y - 7, w, 32, 0x141a40, a * 200 / 255, 10);
+    cv.text(fonts::kDisplay600_16, x, y, what, 0xfff4dc, Align::Center, kLs, 0, a);
+}
+
 }  // namespace
 
 void drawKnock(Canvas& cv, const KnockScene& s) {
     const float t = (float)(s.ms % 628319u) * 0.001f;   // a hundred turns: no wave here jumps when it starts again but the slowest, once in ten minutes
     quiet(cv, t);
     stand(cv, s.cast, kShore.boathouse, 0);
-    const int lit = s.hits < kShoreLights ? s.hits : kShoreLights;
+    const int all = s.hits > s.lit ? s.hits : s.lit, lit = all < kShoreLights ? all : kShoreLights;
     for (int i = 0; i < lit; ++i) {
-        const int ago = s.hits - 1 - i;
+        const int ago = i < s.lit ? kKnockRings : s.hits - 1 - i;
         light(cv, kLights[i], ago < kKnockRings ? clamp1(1.0f - (float)s.ringMs[ago] / 900.0f) : 0.0f, t, (float)i);
     }
     // the far window: dark on the picture, and for a hit of theirs the brightest thing there is
-    const float far = scenes::struckFor((float)s.farMs * (s.farLong ? 0.28f : 0.7f));
+    const float far = s.farStays ? 1.0f : scenes::struckFor((float)s.farMs * (s.farLong ? 0.28f : 0.7f));
     if (far > 0.0f) {
         glow(cv, kShore.far.x, kShore.far.y, 13.0f + 7.0f * far, 0.65f * far);
         pane(cv, kShore.farPane, 1.6f * far);
@@ -152,7 +161,7 @@ void drawKnock(Canvas& cv, const KnockScene& s) {
     }
     for (uint32_t age : s.ringMs) ring(cv, age);
     const float us = scenes::struckFor((float)s.ringMs[0] * 0.7f);
-    if (s.hits) lantern(cv, us, us > 0.42f ? us : 0.42f);
+    if (all) lantern(cv, us, us > 0.42f ? us : 0.42f);
     const uint32_t ago = s.ringMs[0];
     const int k = ago < 130 ? Struck : ago < 230 ? Lifted : ago < 330 ? Lifting : s.farMs > 220 && s.farMs < 1700 ? Looking : Resting;   // a head turns a little after the light
     stand(cv, s.cast, kShore.you, k * kYouStep);
@@ -160,11 +169,7 @@ void drawKnock(Canvas& cv, const KnockScene& s) {
     const uint32_t heard = ago < s.farMs ? ago : s.farMs;   // Fern wags for either of you, then lies still again
     const float wag = heard < 2600 ? (1.0f - (float)heard / 2600.0f) * (0.5f - 0.5f * cosf((float)heard * 0.0132f)) : 0.0f;
     stand(cv, s.cast, kShore.fern, (nearest((float)(kFernWags - 1) * wag) + (k == Looking ? kFernWags : 0)) * kFernStep);
-    if (s.words > 0.0f) {
-        const int a = nearest(255.0f * clamp1(s.words)), x = kShore.words.x * P, y = kShore.words.y * P;
-        cv.fill(x - 67, y - 7, 134, 32, 0x141a40, a * 200 / 255, 10);
-        cv.text(fonts::kDisplay600_16, x, y, "KNOCK BACK", 0xfff4dc, Align::Center, 15, 0, a);
-    }
+    say(cv, "KNOCK BACK", s.words);
 }
 
 #if DBOY_FINDS
@@ -197,6 +202,70 @@ void drawShore(Canvas& cv, const ShoreScene& s) {
     stand(cv, s.cast, kShore.you, 0);
     stand(cv, s.cast, kShore.drum, 0);
     stand(cv, s.cast, kShore.fern, 0);
+}
+#endif
+
+#if DBOY_PORCH
+namespace {
+// tools/art/porch.py's windows, and where they go
+constexpr Stand kThem{104, 107, {4, 4, 44, 42}}, kArm{96, 107, {4, 50, 24, 42}}, kBox{134, 137, {190, 8, 14, 9}}, kMilo{162, 117, {4, 140, 24, 27}}, kTiny{190, 117, {108, 140, 24, 27}};
+constexpr Stand kPanes{287, 65, {287, 4, 22, 46}}, kThrown{196, 144, {196, 144, 116, 36}};
+constexpr int kArmStep = 24, kArmRow = 44, kArmsARow = 13, kRaises = 8, kSwings = 17, kCatStep = 26, kTurned = 1;   // the arm on its way up, then from side to side
+constexpr Pane kYouTwo[] = {{148, 88, 1, 1}, {152, 88, 1, 1}};   // that is how big you and Fern are from here
+constexpr struct { int16_t x, y; Lit kind; } kAcross[] = {   // our shore's lights, small
+    {136, 87, Lit::Lamp}, {131, 87, Lit::Lamp}, {122, 87, Lit::Lamp}, {117, 88, Lit::Lamp}, {112, 87, Lit::Lamp}, {107, 88, Lit::Lamp}, {100, 88, Lit::Lamp}, {127, 74, Lit::Window},
+    {76, 84, Lit::Window}, {78, 84, Lit::Window}, {84, 82, Lit::Window}, {91, 75, Lit::Window}, {91, 80, Lit::Window}, {98, 85, Lit::Window}, {105, 86, Lit::Window}, {86, 82, Lit::Window},
+    {66, 78, Lit::Fire}, {55, 80, Lit::Firefly}, {70, 81, Lit::Firefly}, {49, 76, Lit::Firefly}, {39, 78, Lit::Firefly}, {30, 76, Lit::Firefly}, {45, 82, Lit::Firefly}, {54, 73, Lit::Firefly},
+    {21, 58, Lit::Window}, {23, 58, Lit::Window}, {25, 58, Lit::Window}, {112, 30, Lit::Star}, {72, 40, Lit::Star}, {84, 24, Lit::Star}, {230, 22, Lit::Star}, {12, 40, Lit::Star}};
+static_assert(sizeof(kAcross) / sizeof(kAcross[0]) == kShoreLights, "every light of the shore, from here too");
+void lay(Canvas& cv, const Backdrop* cast, const Stand& s, uint32_t c, uint32_t lit, float a) {   // a shape of light: the sheet's keys, in these
+    if (cast) cv.figure(s.x * P, s.y * P, s.at.w, s.at.h, *cast, s.at.x, s.at.y, c, lit, 0, nearest(255.0f * clamp1(a)));
+}
+}  // namespace
+
+void drawPorch(Canvas& cv, const PorchScene& s) {
+    constexpr float kUpMs = 400.0f, kSwingMs = 1200.0f, kWaveMs = 3.0f * kSwingMs, kPi = 3.14159265f;   // up, three slow swings, and down again
+    const float t = (float)(s.ms % 628319u) * 0.001f;
+    int i = 0;
+    for (const auto& l : kAcross) {
+        ++i;
+        static constexpr uint32_t kIts[] = {0xffdc90, 0xffcc70, 0xff9440, 0xd8f088, 0xffffff};
+        const bool lamp = l.kind == Lit::Lamp, fire = l.kind == Lit::Fire;
+        const float turn = sinf(t * 1.2f + (float)i * 1.9f);
+        if (lamp || fire) glow(cv, l.x, l.y, 3.2f, 0.45f);
+        box(cv, l.x, l.y, fire ? 2.0f : 1.0f, fire ? 2.0f : 1.0f, kIts[(int)l.kind], l.kind == Lit::Firefly ? 0.65f + 0.35f * turn : 1.0f);
+        if (l.kind == Lit::Star) { const float a = 0.5f + 0.3f * turn; box(cv, l.x - 1, l.y, 3, 1, 0xb4c0e0, a); box(cv, l.x, l.y - 1, 1, 3, 0xb4c0e0, a); }
+        else if (l.y > 81 && turn > -0.4f) box(cv, l.x, kShore.horizon + 2 + i % 3, 1, 1, kRoad, 0.6f);   // on the water
+    }
+    // your lantern: it never goes out, and it is as bright as you play
+    const float you = scenes::struckFor((float)s.yoursMs * 0.7f), on = 0.32f + 0.68f * you;
+    road(cv, on, t);
+    for (int y = kShore.horizon + 3; y < kShore.boards; ++y)   // and it glints, a few rows at a time, slowly, also while nobody plays
+        if (const float g = sinf((float)y * 2.4f - t * 1.7f) - 0.4f; g > 0.0f) box(cv, (float)kShore.far.x - 1.0f - (float)(y - kShore.horizon) * 0.03f, (float)y, 3.0f + (float)(y - kShore.horizon) * 0.06f, 1.0f, 0xffe8b0, g * 0.55f);
+    glow(cv, kShore.far.x, kShore.far.y, 13.0f + 7.0f * on, 0.3f + 0.35f * you);
+    box(cv, kShore.far.x, kShore.far.y, 1, 4, 0x141a40);
+    box(cv, kShore.farPane.x, kShore.farPane.y, 3, 3, kFlame);
+    for (const Pane& p : kYouTwo) box(cv, p.x, p.y, p.w, p.h, &p == kYouTwo ? 0xffc850 : 0xd85c28);
+    // the wave: how far up the arm is, then where in its swing
+    const float w = (float)s.waveMs, left = kWaveMs + 2.0f * kUpMs - w, up = clamp1((w < left ? w : left) / kUpMs);
+    const int raise = nearest(up * (float)kRaises), side = nearest((float)(kSwings - 1) * (0.5f - 0.5f * cosf(clamp1((w - kUpMs) / kWaveMs) * 6.0f * kPi)));
+    const int arm = raise < kRaises ? raise : kRaises + side;
+    // their window, for each of their hits; warm while they wave
+    const float them = scenes::struckFor((float)s.theirsMs * 0.7f), warm = them > 0.5f * up ? them : 0.5f * up;
+    lay(cv, s.cast, kPanes, 0xffd890, 0xffd890, warm);
+    lay(cv, s.cast, kThrown, 0xffb868, 0xffc880, 0.16f + 0.3f * warm);
+    Stand a = kArm;
+    a.at.y = (int16_t)(a.at.y + arm / kArmsARow * kArmRow);
+    stand(cv, s.cast, a, arm % kArmsARow * kArmStep);
+    stand(cv, s.cast, kThem, (s.theirsMs < 130 ? Struck : s.theirsMs < 230 ? Lifted : s.theirsMs < 330 ? Lifting : Resting) * kYouStep);
+    stand(cv, s.cast, kBox, s.theirsMs < 130 ? kDrumStep : 0);
+    // the cats: Milo looks at your light a little after it, and each has a tail that curls now and then
+    const auto curls = [t](float often, float at) { const float u = sinf(t * often + at) - 0.9f; return u <= 0.0f ? 0 : u < 0.06f ? 1 : 2; };
+    const bool looks = s.yoursMs > 250 && s.yoursMs < 1850;
+    const int milo = curls(0.9f, 0.0f), tiny = curls(0.75f, 2.4f);
+    stand(cv, s.cast, kMilo, (looks ? kTurned : milo ? kTurned + milo : 0) * kCatStep);
+    stand(cv, s.cast, kTiny, tiny * kCatStep);
+    say(cv, "THAT LIGHT IS YOU", s.words);
 }
 #endif
 

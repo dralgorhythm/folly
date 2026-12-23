@@ -10,6 +10,12 @@ HILLS = [0xd68c84, 0xa87084, 0xe2b49c, 0xc4a292]
 FRONT = [0x5a5a5a, 0x7a7a7a, 0x3a3a3a, 0xf4c868, 0xd69654, 0x1a1222]   # the curtain's cloth, lit, in shade; its gold hem; the stage's edge; the dark
 CLOTH, LIT, SHADE, HEM, EDGE, DARK = range(10, 16)
 BASE = 141   # the stage's edge
+def curtain(p, CLOTH, LIT, SHADE, HEM):
+    """the same on every page of MIX. Its cloth is in FRONT's first three greys, and the page has it dyed (theatre::inColour)"""
+    scallop = 19 + 4 * np.abs(np.sin(np.arange(W) / W * math.pi * 4)); side = 11 + 5 * np.sin(p.yy / 17.) * (p.yy / 150.) - 4 * np.exp(-((p.yy - 104) / 7.) ** 2)
+    m = (p.yy < scallop[None, :]) | (p.xx < side) | (p.xx >= W - side)
+    fold = np.where(p.yy < 25, (p.xx // 5) % 4, (np.minimum(p.xx, W - 1 - p.xx) // 3) % 4); tone = np.array([SHADE, CLOTH, LIT, CLOTH])[fold]; p.a[m] = tone[m]
+    p.m(p.edge(m, 1, 0) | p.edge(m, 0, 1) | p.edge(m, 0, -1), HEM, (p.xx > 0) & (p.xx < W - 1)); p.m(m & (p.yy > 98) & (p.yy < 104) & ((p.xx < side) | (p.xx >= W - side)), HEM)
 def paint():
     p = Pic(SKY + HILLS + FRONT); bay = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])[p.yy % 4, p.xx % 4] / 16.
     p.a[:] = np.clip(np.round(np.clip((p.yy - 20) / 88., 0, .999) * 5 + (bay - .5) * .9), 0, 5).astype(np.uint8)
@@ -17,10 +23,7 @@ def paint():
     R = np.random.RandomState(3)
     for base, c, lit, amp, s in ((104, 6, 8, 11, 16), (113, 7, 9, 9, 9)):
         at = np.arange(0, 340, s); y = np.round(base - np.interp(np.arange(W), at, R.rand(len(at)) * amp)); p.m(p.ridge(y), c); p.m(p.ridge(y) & ~p.ridge(y + 1), lit)
-    scallop = 19 + 4 * np.abs(np.sin(np.arange(W) / W * math.pi * 4)); side = 11 + 5 * np.sin(p.yy / 17.) * (p.yy / 150.) - 4 * np.exp(-((p.yy - 104) / 7.) ** 2)
-    m = (p.yy < scallop[None, :]) | (p.xx < side) | (p.xx >= W - side)
-    fold = np.where(p.yy < 25, (p.xx // 5) % 4, (np.minimum(p.xx, W - 1 - p.xx) // 3) % 4); tone = np.array([SHADE, CLOTH, LIT, CLOTH])[fold]; p.a[m] = tone[m]
-    p.m(p.edge(m, 1, 0) | p.edge(m, 0, 1) | p.edge(m, 0, -1), HEM, (p.xx > 0) & (p.xx < W - 1)); p.m(m & (p.yy > 98) & (p.yy < 104) & ((p.xx < side) | (p.xx >= W - side)), HEM)
+    curtain(p, CLOTH, LIT, SHADE, HEM)
     p.rect(0, BASE, W, BASE + 2, EDGE); p.rect(0, BASE + 2, W, H, DARK)
     return p
 if __name__ == '__main__': paint().save(sys.argv[1])

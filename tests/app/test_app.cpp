@@ -1968,6 +1968,34 @@ static void testAim() {
     ok(r.ui->mode() == Mode::Movers, "tapped, the key opens MOD");
 }
 
+// A lane that kept PRISM's own LFO (app/PrismLfo.h), which no knob reaches: MOD says what keeps it, and once that is gone MOD makes it a mover.
+static void testOldLfo() {
+    namespace pr = engines::prism;
+    Rig r;
+    const int lane = r.ui->sel(), pos = stepPos(lane, 3);
+    makeSound(r.pj->sounds[lane], core::unit::Prism, engines::paramsOf);
+    Sound& s = r.pj->sounds[lane];
+    for (Mover& m : s.movers) m = Mover{};
+    s.params[pr::LFO_DEPTH] = 300;
+    setLock(r.pj->grounds[r.tp.pat], pos, pr::LFO_RATE, 900);
+    r.key(Key::Amp);
+    ok(r.ui->mode() == Mode::Movers && s.params[pr::LFO_DEPTH] == 300 && s.movers[0].source == MSRC_OFF, "a locked step keeps the old LFO");
+    ok(has(r.toast(), "OLD LFO HERE"), "and MOD says so: " + r.toast());
+    clearLocks(r.pj->grounds[r.tp.pat], pos);
+    r.ui->layerDown(lane ? 0 : 1); r.ui->layerUp(lane ? 0 : 1);
+    r.ui->layerDown(lane); r.ui->layerUp(lane);
+    ok(r.ui->mode() == Mode::Movers && s.params[pr::LFO_DEPTH] == 0 && s.movers[0].target == MTGT_PITCH && s.movers[0].depth == 224, "the locks gone, it is a mover as MOD comes to the lane");
+    s.params[pr::LFO_DEPTH] = 300;
+    for (Mover& m : s.movers) m = moverOn(moverWave(audio::Wave::Sine), MTGT_LEVEL, 100);
+    r.page(kFaceColour);
+    r.key(Key::Amp);
+    ok(has(r.toast(), "ALL FOUR ARE BUSY") && s.params[pr::LFO_DEPTH] == 300, "four at work: " + r.toast());
+    s.movers[2] = Mover{};
+    r.page(kFaceColour);
+    r.key(Key::Amp);
+    ok(s.params[pr::LFO_DEPTH] == 0 && s.movers[2].target == MTGT_PITCH, "one set to OFF, it takes that place");
+}
+
 // HARMONY (H04a): INFO's face one. Its knobs, the slot keys, and the arrows to SETUP.
 static void testHarmony() {
     Rig r;
@@ -8419,6 +8447,7 @@ int main() {
     testCost();
     testHarmony();
     testAim();
+    testOldLfo();
     testHarmonyHold();
     testPhraseChords();
     testLearn();

@@ -62,7 +62,7 @@ struct FindRow {
 constexpr int kHintMax = 38;
 constexpr int kFindsAPlace = 8;   // a lane key for each
 constexpr int kFinds = kFindsAPlace * (int)FindPlace::Count;
-extern const FindRow kFindRows[kFinds];   // a place's eight together, the places in their order
+extern const FindRow kFindRows[kFinds];   // a place's eight together, the places in their order. Id 64 is taken (Finds::kAcross)
 constexpr int firstOf(FindPlace p) { return (int)p * kFindsAPlace; }
 
 class Finds {
@@ -86,6 +86,10 @@ class Finds {
     int foundIn(FindPlace p) const { int n = 0; for (int i = firstOf(p), k = 0; k < kFindsAPlace; ++i, ++k) n += found(i); return n; }
     bool untold(int row) const { return untold_ >> row & 1; }
     const char* song(int row) const { const int i = at(kFindRows[row].id); return i < 0 ? "" : kept_[i].song; }   // the song it was found in
+    bool all() const { return untold_ == 0 && everyOne(); }   // every one of them, and told
+    static constexpr uint8_t kAcross = 64;   // its line in the file, no find's: the shore has been seen from across the water (Ui::lastEvening)
+    bool across() const { return at(kAcross) >= 0; }
+    void crossed(const char* song) { if (keep(kAcross, song)) due_ = true; }
     int tell();   // the next row to say, or -1; from here on the page shows it
 
     void print(Str<kText>& o) const;
@@ -97,6 +101,7 @@ class Finds {
     struct Entry { uint8_t id; char song[sizeof(Project::name)]; };
     struct Going { int32_t since; LaneBits lanes, struck; };   // the lanes that have done it since step `since`, and those of them that played
     int at(uint8_t id) const;
+    bool everyOne() const { for (const FindRow& r : kFindRows) if (at(r.id) < 0) return false; return true; }
     bool keep(uint8_t id, const char* song);
     void rests();
     void turnsUp(int row, const char* song);
