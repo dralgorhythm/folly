@@ -234,7 +234,7 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     r.art = kPx;
     const uint32_t plain = mix(lane, 0x1e2234, 128), edge = mix(lane, 0x5c5c6c, 128);
     const float now = fmaxf(s.glow, s.lit) * s.wet, held = s.lit * s.wet;
-    const auto bright = [](uint32_t to_, uint32_t from, float q) { return mix(to_, from, nearest(8.0f * q) * 32 - (q > 0.99f)); };   // count-ok: in eighths
+    const auto bright = [](uint32_t to_, uint32_t from, float q) { return mix(to_, from, nearest(8.0f * q) * 255 / 8); };   // count-ok: in eighths
     const uint32_t shine = mix(0xfffae2, 0xd67038, nearest(255.0f * s.tone));
     const uint32_t inks[kInks] = {0, 0, 0, 0, 0x0e0c12, 0x1a1a24, 0x242430, 0x42424e, 0x34364a, 0xd6c496, 0x964634, bright(lane, plain, held), bright(shine, edge, held), plain, edge, mix(plain, 0x1a1a24, 150)};
     r.hash = 2166136261u;
