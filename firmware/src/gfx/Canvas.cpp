@@ -568,13 +568,13 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
             }
             case Op::Picture: {
                 const int xa = imax(cx0, c.x), xb = imin(cx1, c.x + c.w);
-                for (int y = ya; y < yb; ++y) {
-                    const uint8_t* src = c.bd->px + (size_t)((y - c.y) / c.radius + c.a2) * (c.bd->w / 2);
-                    uint16_t* row = strip + (y - y0) * kWidth;
-                    for (int x = xa; x < xb; ++x) {
-                        const int sx = (x - c.x) / c.radius + c.a1;
-                        row[x] = c.bd->pal[src[sx >> 1] >> ((sx & 1) * 4) & 15];
-                    }
+                const int off = c.x - c.a1 * c.radius;   // where the stored picture's first column would be
+                for (int y = ya, was = -1; y < yb; ++y) {
+                    const int down = (y - c.y) / c.radius;
+                    uint16_t* const row = strip + (y - y0) * kWidth;
+                    if (down == was) memcpy(row + xa, row - kWidth + xa, (size_t)(imax(xa, xb) - xa) * sizeof *row);
+                    else c.bd->fill(row + off, down + c.a2, xa - off, xb - off, c.radius);
+                    was = down;
                 }
                 break;
             }
