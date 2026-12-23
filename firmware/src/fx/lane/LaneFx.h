@@ -68,7 +68,7 @@ struct EffectDesc {
     // Control rate: once when a value or the song's tempo or key moves and, while a mover reaches it, every block. Cheap, no libm call (lean::fastExp2 is one line), and
     // everything audible glides from here.
     void  (*set)(void* state, const int16_t* v, const Song& song);
-    // n samples (even, 2..64): the lane's sound in, the effect alone out. The buffers may be the same ones, so read a sample before writing it. The effect comes out about as loud as what came in. Returns the block's peak, before any level of its own,
+    // n samples (a multiple of 4, up to 64): the lane's sound in, the effect alone out. The buffers may be the same ones, so read a sample before writing it. The effect comes out about as loud as what came in. Returns the block's peak, before any level of its own,
     // and not a number when something it keeps is none: the host then starts it again.
     float (*process)(void* state, void* line, const float* l, const float* r, float* outL, float* outR, int n);
     float (*cost)(const int16_t* v);           // voice units while it runs, for the governor and the meter
@@ -153,7 +153,7 @@ class LaneChain {
 
     bool idle() const;      // nothing here changes the lane's sound, adds to it or waits to: process() need not be called. Else once a block, played or not
     bool ringing() const;   // an effect is awake: a tail may still sound
-    // n samples (even, 2..64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
+    // n samples (a multiple of 4, up to 64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
     void process(float* l, float* r, int n, bool sounding, bool before);
     void clear();           // every tail gone at once: the lane is silent
     float sweep(int record) const;   // main loop: EffectDesc::sweep of what runs in it, a block stale at worst; the middle, if nothing does
