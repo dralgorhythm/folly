@@ -78,6 +78,10 @@ class NoteSink {
 
 class Sequencer {
    public:
+    // On the board the first one made (the instrument's) sits in AXI SRAM (memory/FirstFast.h), not on the heap in SDRAM: the block where many
+    // notes start reads and writes some 80 lines of its queue and records. MIDI export makes its own in place (::new).
+    static void* operator new(size_t bytes);
+    static void operator delete(void* p);
     Sequencer(Project& pj, Transport& tp, NoteSink& sink) : pj_(pj), tp_(tp), sink_(sink), worlds_(pj, tp, ticks_), harm_(pj, tp), performers_(pj, tp) {}
     void setSampleRate(double sr) { sr_ = sr; clockBpm_ = -1; }   // (a run's tick clock takes the new step length at its next step)
 

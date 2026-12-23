@@ -11,8 +11,19 @@
 #include "core/NoteEvent.h"
 #include "worlds/Registry.h"
 #include "core/Cold.h"
+#include "memory/FirstFast.h"
+#include "nemesis/dsp/ForkConfig.h"   // NEMESIS_FORK_FAST_DATA: the board
 
 namespace app {
+
+#ifdef NEMESIS_FORK_FAST_DATA
+alignas(Sequencer) static uint8_t room[sizeof(Sequencer)];   // (.bss: RAM_D1)
+#else
+constexpr uint8_t* room = nullptr;
+#endif
+static memory::FirstFast first{room, sizeof(Sequencer), alignof(Sequencer)};
+DBOY_COLD void* Sequencer::operator new(size_t bytes) { return first.take(bytes); }
+DBOY_COLD void Sequencer::operator delete(void* p) { first.give(p); }
 
 using core::posOf;
 using core::kPosPerStep;

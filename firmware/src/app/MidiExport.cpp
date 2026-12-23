@@ -155,7 +155,7 @@ bool collect(Project& pj, int song, uint64_t len, Collector& c) {
     else tp.pat = (uint8_t)song;
     tp.playing = 1;
     tp.playGen = 1;
-    Sequencer* seq = new (gSequencer) Sequencer(pj, tp, c);
+    Sequencer* seq = ::new (gSequencer) Sequencer(pj, tp, c);
     seq->setSampleRate(kRate);
     uint64_t at = 0;
     const uint64_t most = (uint64_t)(kMostSeconds * kRate);
