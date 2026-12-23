@@ -216,7 +216,7 @@ void anotherDrummer() {
                     const LaneHead& h = g.lanes[l];
                     if (!CardTable::drumLane(*r.pj, g, kept, l)) { ok(!memcmp(&h, &was[l], sizeof h), n + ": the selected lane and every lane that is no drum keep theirs"); continue; }
                     const Phrase* p = phraseAt(*r.pj, h.phrase);
-                    ok(h.source == SRC_PHRASE && p && CardTable::drumsMayPlay(*r.pj, l, *p) && h.len == p->len && !h.rotate && h.rate == PR_NORMAL, n + ": a drum lane plays a phrase of its KIND, whole");
+                    ok(h.source == SRC_PHRASE && p && CardTable::drumsMayPlay(*r.pj, l, *p) && h.len == p->len && !h.rotate && phraseRate(h) == PR_NORMAL, n + ": a drum lane plays a phrase of its KIND, whole");
                     ok(was[l].source != SRC_PHRASE || was[l].phrase != h.phrase, n + ": another one than it had");
                     sources |= 1 << was[l].source;
                     ++dealt;
