@@ -146,18 +146,10 @@ static void everyKnobIsDrawn() {
         const size_t want = hi - lo < 2 ? 2 : 3;
         ok(seen.size() >= want, knob + ": turning it changes its picture (" + std::to_string(seen.size()) + " different drawings of " + std::to_string(want) + ")");
     };
-    // Pages you play from, each knob turned from one end of its travel to the other: MIX's lower four, which act on the whole mix (the effects' pages: tests/app/test_scenes.cpp)
-    left = 0;
-    for (int e = 4; e < 8; ++e)
-        differs("MIX knob " + std::to_string(e + 1), [&](Rig& r, int v) {
-            r.key(Key::Mixer);
-            for (int k = 0; k < 40; ++k) r.ui->turn(e, -8);
-            for (int k = 0; k < v; ++k) r.ui->turn(e, 8);
-        }, 0, 9);
     left = 316;
     namespace col = engines::colour;
     for (int i = 0; i < col::kParams; ++i) {
-        if (i == col::ENV_DECAY || i == col::LOUD) continue;   // the bead's pace, seen in time; no knob
+        if (i == col::ENV_DECAY || i == col::LOUD || i >= col::kOfSound) continue;   // the bead's pace, seen in time; no knob; the lane's own, which MIX draws
         differs(std::string("COLOUR ") + col::kParamDefs[i].name, [&](Rig& r, int v) {
             int16_t* c = r.sound(0).colour;
             c[col::FILTER] = -400;

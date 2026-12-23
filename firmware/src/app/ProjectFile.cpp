@@ -10,6 +10,7 @@
 #include "app/OldSynth.h"
 #include "app/Row.h"
 #include "app/SongMoves.h"
+#include "app/OldAmp.h"
 #include "app/OldLfo.h"
 #include "engines/ColourParams.h"
 #include "engines/Metal.h"
@@ -197,8 +198,6 @@ constexpr uint16_t kSectionVersion = 1;
 // The size of one table record as written now (a reader takes what it knows of a longer one and defaults what a shorter one lacks).
 constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSlotBytes = 2 + 2 * cap::kFxValues, kSliceBytes = 7, kChordSlotBytes = 2;
 enum LockKind : uint8_t { LK_PARAM, LK_STEP, LK_SLOT };   // append-only: a lock names a ParamId, a step extra (LockStep), or a value of the lane's own effect (index: record * kSlotStride + value; the unit is the effect)
-constexpr int kSlotStride = 16;   // count-ok: the file's, whatever cap::kFxValues is
-static_assert(cap::kFxValues <= kSlotStride, "a value has its place in LK_SLOT's index");
 constexpr int kSkipChunk = 64;
 
 // ---- writing: every encoder writes into memory, once. A record's length is filled in when the record has been written, and the header, which has
@@ -288,14 +287,19 @@ const Ground& blank() {
     }
     return *gBlank;
 }
-bool gUsed[kMaxSamples];
+// The sample library's numbers against a file's: which ones a save names, and where each of a load's is on this card. (8.5 KB, taken with blank()'s.)
+struct SampleTable { SampleSet used; int16_t map[kMaxSamples]; };
+SampleTable& sampleTable() {
+    static SampleTable* t = nullptr;
+    if (!t) t = new SampleTable();
+    return *t;
+}
 // What a file's sounds are, written after each: 0 (or nothing), then DRIVE and BITS as they are today (engines/ColourParams.h), then STRING and METAL level across the keys,
 // then a chord sound playing a chord step's root (app/ChordSound.h), then REVERB DECAY reaching 30 s
 enum : uint8_t { kSoundsDrive = 1, kSoundsKeys = 2, kSoundsRoot = 3, kSoundsTails = 4, kSoundsNow = kSoundsTails };
 bool gOldColour;   // the file being read is from before DRIVE and BITS changed: its BITS locks are converted (KIT is read first)
 bool gOldDecay;    // ... from before DECAY reached 30 s: every value that sets it is converted
 bool isDecay(int unit, int index) { return unit == core::unit::FxReverb && index == 1; }   // count-ok: DECAY's place among REVERB's knobs
-int16_t gMap[kMaxSamples];
 
 // How many of a unit's values to write: its table's count when the build knows it (a later firmware gives appended ones their defaults), else
 // up to the last non-zero (an unknown unit keeps its values, and a missing value reads as 0).
@@ -1018,22 +1022,22 @@ void getLoops(Cur& c, Project& pj) {
 // ---- SMPL: the lasting name (SampleLib::keyOf) of every sample number the project uses, so another card's numbering finds them.
 // Slices, loop points, and the sample of a sound that plays one with its sample locks (playsSample: value 0 and lock key 0).
 void markSamples(const Project& pj, int count) {
-    samplesUsed(pj, gUsed, count);
-    for (const SliceMap& m : pj.slices) if (m.sample >= 0 && m.sample < count) gUsed[m.sample] = true;
-    for (const LoopFit& f : pj.loops) if (f.sample >= 0 && f.sample < count) gUsed[f.sample] = true;
+    samplesUsed(pj, sampleTable().used, count);
+    for (const SliceMap& m : pj.slices) if (m.sample >= 0 && m.sample < count) sampleTable().used[m.sample] = true;
+    for (const LoopFit& f : pj.loops) if (f.sample >= 0 && f.sample < count) sampleTable().used[f.sample] = true;
 }
-// SMPL: the lasting name of every sample gUsed marks (set by the caller for `count` samples)
+// SMPL: the lasting name of every sample SampleTable::used marks (set by the caller for `count` samples)
 void putMarked(Out& o, const SampleLib* lib, int count) {
     char key[256];
     int n = 0;
     for (int i = 0; i < count; ++i)
-        if (gUsed[i]) {
+        if (sampleTable().used[i]) {
             lib->keyOf(i, key, sizeof(key));
             n += key[0] != 0;
         }
     o.u16(n);
     for (int i = 0; i < count; ++i) {
-        if (!gUsed[i]) continue;
+        if (!sampleTable().used[i]) continue;
         lib->keyOf(i, key, sizeof(key));
         const size_t len = (size_t)textLen(key, 255);
         if (!len) continue;
@@ -1049,9 +1053,9 @@ void putSamples(Out& o, const Project& pj, const SampleLib* lib) {
 }
 void putKitSamples(Out& o, const Sound* sounds, const SampleLib* lib) {   // a kit's: the samples its sounds play
     const int count = sampleCount(lib);
-    for (int i = 0; i < count; ++i) gUsed[i] = false;
+    sampleTable().used.reset();
     for (int l = 0; l < cap::kLanes; ++l)
-        if (core::playsSample(sounds[l].engine) && sounds[l].params[0] >= 0 && sounds[l].params[0] < count) gUsed[sounds[l].params[0]] = true;
+        if (core::playsSample(sounds[l].engine) && sounds[l].params[0] >= 0 && sounds[l].params[0] < count) sampleTable().used[sounds[l].params[0]] = true;
     putMarked(o, lib, count);
 }
 void getSamples(Cur& c, const SampleLib* lib, int* missing) {
@@ -1067,12 +1071,12 @@ void getSamples(Cur& c, const SampleLib* lib, int* missing) {
         key[got] = 0;
         if (!lib || old < 0 || old >= kMaxSamples) continue;
         const int now = lib->find(key);
-        gMap[old] = (int16_t)now;
+        sampleTable().map[old] = (int16_t)now;
         if (now < 0 && missing) ++*missing;
     }
 }
 void remap(Project& pj) {   // a number SMPL did not name, or one this card lacks: its slices or loop points go
-    auto to = [](int s) { return s >= 0 && s < kMaxSamples ? gMap[s] : (int16_t)-1; };
+    auto to = [](int s) { return s >= 0 && s < kMaxSamples ? sampleTable().map[s] : (int16_t)-1; };
     for (SliceMap& m : pj.slices)
         if (m.sample >= 0 && (m.sample = to(m.sample)) < 0) m.count = 0;
     for (LoopFit& f : pj.loops)
@@ -1233,7 +1237,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     FileHeader h;
     if (!readHeader(src, h)) return false;
     makeProject(scratch, paramsOf);   // what no section says stays new
-    for (int16_t& m : gMap) m = -1;
+    for (int16_t& m : sampleTable().map) m = -1;
     gOldColour = gOldDecay = gOldFx = false;
     bool samples = false, oldKeys = false;
     In in{&src, true, 0};
@@ -1282,6 +1286,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     for (int l = 0; l < cap::kLanes && oldKeys; ++l) keepKeyLevel(scratch, l);
     tidy(scratch);
     oldLfosMove(scratch);
+    oldAmpsMove(scratch);
     out = scratch;
     return true;
 }
@@ -1296,6 +1301,6 @@ void headerInfo(const FileHeader& h, SlotInfo& out) {
 
 }  // namespace v10
 
-void projectFileInit() { blank(); }
+void projectFileInit() { blank(); sampleTable(); }
 
 }  // namespace app

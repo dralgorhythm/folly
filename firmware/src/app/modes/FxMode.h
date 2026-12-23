@@ -10,7 +10,7 @@ namespace app {
 class FxMode final {
    public:
     // The knobs of MIX's pages (Bind::id) start at B::Mode, past the shared tags (Binding.h); + 1 is MixerMode's MixComp, bound beside FxParam
-    enum Tag : int16_t { FxParam = B::Mode };
+    enum Tag : int16_t { FxParam = B::Mode, LaneColour = B::Mode + 2 };   // LaneColour: the lane's own COLOUR value (Bind::arg), that a step can hold
     static constexpr int kKnobs = 8;   // count-ok: the panel's eight knobs
     // A knob names one effect value: its FxView and index, packed into Bind::arg (view * kArgStride + index; the largest, 7 * 16 + 9, fits a byte)
     static constexpr int kArgStride = 16;   // count-ok: past the largest value index (kFxValues - 1)
@@ -20,20 +20,21 @@ class FxMode final {
 
     explicit FxMode(Panel& p) : p_(p) {}
 
-    // As ModeController's: false (bar: -1) for a Bind whose id is not FxParam
+    // As ModeController's: false (bar: -1) for a Bind whose id is none of the two
     bool describe(const Bind& b, Cell& c) const;
     bool apply(const Bind& b, int d);
     bool gap(const Bind& b, float& g) const;
     float bar(const Bind& b) const;
 
+    int laneColour(int param) const;   // LaneColour's value now: the step's lock, else the lane's own
+    int lockKey(int arg) const;      // the knob's key in the Ground's lock pool (-1: it does not lock)
+    bool anyDuck() const;
     int shown(int arg) const;        // FxParam `arg`'s value now: the step's lock, else the song's
     void put(int arg, int v);        // ... written there, for a knob that turns two of them at once
     void switchOff(int fx, const char* name);   // that effect (FxOff) off while the Ground on show plays, or on again
 
    private:
     int16_t& song(int arg) const;    // its value in the song
-    int lockKey(int arg) const;      // the knob's key in the Ground's lock pool (-1: it does not lock)
-    bool anyDuck() const;
     void stepsKeep(int arg);         // says so when the Ground's steps hold the value just turned
 
     Panel& p_;

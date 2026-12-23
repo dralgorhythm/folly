@@ -56,9 +56,11 @@ struct Hand {
     }
 };
 
+bool gGold = false;   // MIX's second layer: nine dots held
 void open(Rig& r, int enc, bool left) {   // MIX, the knob at one end
     makeDemo(*r.pj);
     r.key(Key::Mixer);
+    if (gGold) r.ui->keyDown(Key::Shift);
     for (int i = 0; i < 400; ++i) r.ui->turn(enc, left ? -1 : 1);   // count-ok: past any end
     r.sv.now += 1000;
 }
@@ -83,8 +85,11 @@ float plain(int enc, int clicks) {   // the same clicks, one value each
 }  // namespace
 
 int main() {
-    for (int enc = 0; enc < kKnobs; ++enc) {
-        const std::string name = "MIX knob " + std::to_string(enc + 1);
+    for (int k = 0; k < 2 * kKnobs; ++k) {   // count-ok: both layers of MIX
+        const int enc = k % kKnobs;
+        gGold = k >= kKnobs;
+        { Rig r; open(r, enc, true); if (r.ui->knobPlace(enc) < 0.0f) continue; }   // (it has no value yet)
+        const std::string name = "MIX knob " + std::to_string(enc + 1) + (gGold ? ", nine dots held" : "");
         for (const int longest : {1, 12, 33}) {   // ms: an idle loop, a usual page, a page as slow as one may be
             const auto at = [&](const char* how, float p) { char b[80]; snprintf(b, sizeof b, "%s, passes to %d ms, %s: %.3f", name.c_str(), longest, how, (double)p); return std::string(b); };
             for (const double slow : {3.0, 10.0}) { const float p = place(enc, kTurn / 2, slow, longest); ok(p >= plain(enc, kTurn / 2 - 1) && p <= plain(enc, kTurn / 2), at("slow, a value a click", p)); }
@@ -107,12 +112,15 @@ int main() {
         h.turn(-3, 60.0);
         ok(from < h.seen.size() && h.seen[from - 1] - h.seen[from] <= 1.6f * one, name + ": turned back in the middle of a fast turn, the first click is one value");
     }
-    {   // SHIFT and a turn as it was, and no other page changes
+    gGold = false;
+    {   // SHIFT and a turn as it was on the pages beside MIX, and no other page changes
         Rig a, b;
-        open(a, 7, true); open(b, 7, true);
+        open(a, 0, true); open(b, 0, true);
+        a.key(Key::Right); b.key(Key::Right);   // FILTER
         a.ui->keyDown(Key::Shift); b.ui->keyDown(Key::Shift);
-        for (int i = 0; i < 10; ++i) { a.sv.now += 10; b.sv.now += 10; a.ui->handTurn(7, 1); b.ui->turn(7, 1); }
-        ok(a.pj->master == b.pj->master && a.pj->master > 0, "SHIFT and a turn on MIX goes as far as it did");
+        for (int i = 0; i < 10; ++i) { a.sv.now += 10; b.sv.now += 10; a.ui->handTurn(0, -1); b.ui->turn(0, -1); }
+        const auto filter = [](Rig& r) { return r.pj->fx.punch[app::kPunchAmount]; };
+        ok(a.ui->face() == 1 && filter(a) == filter(b) && filter(a) < 10, "SHIFT and a turn on a page beside MIX goes as far as it did");
         Rig c, d;
         makeDemo(*c.pj); makeDemo(*d.pj);
         for (int i = 0; i < 20; ++i) { c.sv.now += 10; d.sv.now += 10; c.ui->handTurn(3, -1); d.ui->turn(3, -1); }

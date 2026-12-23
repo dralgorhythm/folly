@@ -105,6 +105,7 @@ void Canvas::begin(uint32_t background) {
     art_ = kPageArt;
     specks_ = 0;
     clipDepth_ = 0;
+    open(0, kWidth);
     clips_[0][0] = 0; clips_[0][1] = 0; clips_[0][2] = kWidth; clips_[0][3] = kHeight;
 }
 

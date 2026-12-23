@@ -1,4 +1,5 @@
 #include "gfx/pages/Page.h"
+#include "app/OldAmp.h"
 #include "gfx/pages/Sleeve.h"
 
 namespace gfx::page {
@@ -49,7 +50,7 @@ void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     static const char* const kSendName[3] = {"DELAY", "REVERB", "CHORUS"};   // count-ok: the three effects a lane sends to
     for (int e = 0; e < 3; ++e)   // count-ok: the three sends
         if (app::sendOf(pj, part, e) > 0) { c.ch(' ').add(kSendName[e]); any = true; }
-    if (pj.fx.amp[part][0] != 0) { c.add(" AMP"); any = true; }
+    if (pj.fx.amp[part][0] != 0 || app::soundsAmp(pj.sounds[part].slots) >= 0) { c.add(" AMP"); any = true; }
     if (!any) c.add(" NONE");
     cv.text(F::kMono400_16, lx + lw / 2, ly + 134, b.c_str(), kCardLine, Align::Center, 0, lw - 40);
     cv.text(F::kMono400_16, lx + lw / 2, ly + 160, c.c_str(), kCardLine, Align::Center, 0, lw - 40);

@@ -8,6 +8,7 @@
 #include "audio/Waves.h"
 #include "core/Capacity.h"
 #include "core/Tick.h"
+#include "core/capacity/LaneFx.h"
 #include "core/capacity/Movers.h"
 
 namespace app {
@@ -29,9 +30,18 @@ constexpr uint8_t moverWave(audio::Wave w) { return (uint8_t)(MSRC_WAVE + (int)w
 constexpr bool isWave(uint8_t source) { return source >= MSRC_WAVE && source < MSRC_WAVE + audio::kWaves; }
 
 // 0 .. cap::kListenPoints - 1: the engine's own points. The rest every lane has (architecture 2026-12-22).
-enum MoverTarget : uint8_t { MTGT_POINT = 0, MTGT_PITCH = 64, MTGT_FILTER = 65, MTGT_LEVEL = 66, MTGT_PAN = 67, MTGT_SEND_A = 68, MTGT_SEND_B = 69, kMoverTargetsEnd };
+enum MoverTarget : uint8_t { MTGT_POINT = 0, MTGT_PITCH = 64, MTGT_FILTER = 65, MTGT_LEVEL = 66, MTGT_PAN = 67, MTGT_SEND_A = 68, MTGT_SEND_B = 69, MTGT_LOW = 70, MTGT_MID = 71, MTGT_HIGH = 72, MTGT_COMP = 73, kMoverTargetsEnd };
 constexpr int kLaneTargets = kMoverTargetsEnd - MTGT_PITCH;
-constexpr bool hasCentre(uint8_t target) { return target == MTGT_PITCH || target == MTGT_PAN; }   // a World swings both ways round it
+// From 96 the lane's own effects (#1240), by the record that holds one, so a mover follows its effect when the effects change places: its WET, then the
+// points its row declares (fx::lane::EffectDesc::points).
+constexpr uint8_t MTGT_SLOT = 96;
+constexpr int kSlotRoom = 8, kSlotReach = 1 + cap::kFxPoints, kSlotTargets = cap::kLaneFx * kSlotRoom;   // count-ok: the ids kept for one record
+static_assert(kMoverTargetsEnd <= MTGT_SLOT && kSlotReach <= kSlotRoom && kSlotTargets <= 32, "MoverSum::slots has a bit for each");
+constexpr uint8_t slotTarget(int record, int k) { return (uint8_t)(MTGT_SLOT + record * kSlotRoom + k); }
+constexpr bool isSlotTarget(uint8_t t) { return t >= MTGT_SLOT && t < MTGT_SLOT + kSlotTargets && (t - MTGT_SLOT) % kSlotRoom < kSlotReach; }
+constexpr int slotRecord(uint8_t t) { return (t - MTGT_SLOT) / kSlotRoom; }
+constexpr int slotPoint(uint8_t t) { return (t - MTGT_SLOT) % kSlotRoom; }   // 0 its WET
+constexpr bool hasCentre(uint8_t target) { return target == MTGT_PITCH || target == MTGT_PAN || (target >= MTGT_LOW && target <= MTGT_HIGH); }   // a World swings both ways round it
 
 enum MoverFollow : uint8_t { MFOL_SMOOTH = 0, MFOL_PER_HIT = 1, MFOL_PER_BAR = 2, kMoverFollows };   // engines::ListenMode is 1 << this
 
@@ -59,8 +69,19 @@ inline bool moved(const Mover* m, int n, uint8_t target) {
     for (int i = 0; i < n; ++i) if (m[i].source != MSRC_OFF && m[i].depth && m[i].target == target) return true;
     return false;
 }
-// Part of the sound itself: a wave, or what a hand does. A World's readings and the bar's belong to the song it plays in, so a preset has none.
-constexpr bool ofSound(const Mover& m) { return m.source != MSRC_OFF && (m.source < MSRC_WORLD || m.source >= MSRC_VEL); }
+// The records whose WET one of a lane's movers can open, a bit each: their effects may run though the knob is at 0.
+inline uint8_t opensSlots(const Mover* m) {
+    uint8_t bits = 0;
+    for (int k = 0; k < cap::kLaneFx; ++k) if (moved(m, cap::kMovers, slotTarget(k, 0))) bits |= (uint8_t)(1u << k);
+    return bits;
+}
+// Another effect in a record: the movers on the old one's values go with it.
+inline void clearSlotMovers(Mover* m, int record) {
+    for (int i = 0; i < cap::kMovers; ++i) if (isSlotTarget(m[i].target) && slotRecord(m[i].target) == record) m[i] = Mover{};
+}
+// Part of the sound itself: a wave, or what a hand does. A World's readings and the bar's belong to the song it plays in, and the effects to the lane, so a
+// preset has no mover on either.
+constexpr bool ofSound(const Mover& m) { return m.source != MSRC_OFF && !isSlotTarget(m.target) && (m.source < MSRC_WORLD || m.source >= MSRC_VEL); }
 // Another sound comes to a lane: `own`, the movers it brings, in place of those of the sound that was there. The song's stay where they are, and with no
 // slot left the last of `own` are dropped.
 inline void bringMovers(Mover lane[cap::kMovers], const Mover own[cap::kMovers]) {

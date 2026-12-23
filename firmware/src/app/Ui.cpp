@@ -33,7 +33,6 @@ constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long a
 constexpr uint32_t kMapPartMs = 34;    // between two parts of the panel map: a frame
 constexpr uint32_t kPeekMs = 3000;     // SHIFT or HAND tapped and nothing else: its picture stays this long, or until the next touch
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
-constexpr int kOctave = 12;   // semitones: a click of ROOT on a lane that follows the key
 constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -68,26 +67,6 @@ void Ui::settle() {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // bindings: what the eight knobs do in this mode
 
-// The controller of the mode on screen: its row's in FOLLY_MODES (app/PanelState.h), but for the second face of INFO (the list) and of DECK
-// (the song).
-ModeController& Ui::controller() {
-    if (ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::LIST) return projectMode_;
-    if (onKnock()) return knockMode_;
-#if DBOY_FINDS
-    if (onFinds()) return findsMode_;
-#endif
-    if (onSong()) return rowMode_;
-    switch (ps.mode) {
-#define X(mode, name, place, controller, draw, accent) case Mode::mode: return controller;
-        FOLLY_MODES(X)
-#undef X
-        case Mode::Count: break;
-    }
-    return playMode_;
-}
-
-const ModeController& Ui::controller() const { return const_cast<Ui*>(this)->controller(); }
-
 void Ui::bindings(Bind b[8]) const {
     for (int i = 0; i < 8; ++i) b[i] = Bind();
     controller().bindings(b);
@@ -97,16 +76,6 @@ void Ui::bindings(Bind b[8]) const {
         const int knob = b[i].id == B::Root && smp ? PickLane : b[i].id == B::StepSample ? PickStep : b[i].id == B::Param && ps.page == PG_SMP && b[i].arg == 0 ? PickPage : -1;
         if (knob >= 0) { b[i].id = B::Folder; b[i].arg = (int8_t)knob; }
     }
-}
-
-// What a field binding can reach (Binding.h)
-// (const, because describe() reads through it while drawing. One context serves describe and apply: the Project it reaches is the Ui's by
-// reference anyway, and the REC settings are cast back for the same reason. A read-only BindCtx would drop the cast.) The step's extras are locks in
-// the model: they are loaded into ex_ here, and apply() writes them back (storeStepEx).
-BindCtx Ui::bindCtx(const Bind& bd) const {
-    Ground& g = pj_.grounds[tp_.pat];
-    ex_ = stepEx(ps.sel, ps.cursor);
-    return BindCtx{pj_, g, g.lanes[ps.sel], stepAt(g, ps.sel, ps.cursor), ex_, const_cast<RecSettings&>(recSess_.settings()), ps.sel, projectMode_.midiLane(), bd.arg};
 }
 
 // The four rows that turn a step's extras: what they turned goes back into the Ground's locks
@@ -164,10 +133,11 @@ void Ui::finishCell(int i, Cell& c) const {
     // or all eight would light up and go dark again on every step switched off
     const bool tap = steps && !ps.lockOn && ps.held.on && !ps.held.edited && !ps.held.lng;
     if ((steps || tracker()) && !c.idleExempt && stepPlays(pattern(), ps.sel, ps.cursor, false) == tap) c.idle = true;
+    if (const TheatreKnobs* const t = theatre()) c.col = t->gold(i) ? MixPages::kEverything : kPartHex[ps.sel];
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
     if (c.ro) { c.tag.clear(); c.tag.add("INFO"); c.costTag = false; }
     else if (c.lock) { c.tag.clear(); c.tag.add("LOCK"); c.costTag = false; }
-    else if (c.tag.empty() && ps.shift && !c.dis) { c.tag.add("FAST"); c.costTag = false; }   // SHIFT held: every knob turns six times as far
+    else if (c.tag.empty() && ps.shift && !c.dis && !theatre()) { c.tag.add("FAST"); c.costTag = false; }   // SHIFT held: every knob turns six times as far
     else if (c.tag.empty()) { c.tag.ch(i < 4 ? 'T' : 'B').num(i % 4 + 1); c.costTag = false; }
 }
 
@@ -214,6 +184,10 @@ WaitingView Ui::waiting() const {
         if (!waits(cardWait_[s])) continue;
         if (cardWait_[s].lift) w.lifts |= (uint8_t)(1u << s);
         else w.card[s] = cardWait_[s].what;
+    }
+    for (int s = 0; s < cap::kWorldSlots; ++s) {   // (a slot that runs ahead of the next Ground is not waiting)
+        const uint32_t runs = tp_.worldRuns[s], here = Transport::runsWorld(tp_.pat, pattern().worlds[s].type);
+        if (runs != here && runs >> 16 == here >> 16) w.worlds |= (uint8_t)(1u << s);
     }
     if (waits(chordWait_)) w.chord = (int8_t)(chordWait_.what - 1);
     w.beat = tp_.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
@@ -266,6 +240,23 @@ void Ui::heardNow(int16_t* v, int n) const {
 void Ui::easedPage(int16_t* v, int page) const {
     for (int i = 0; tp_.playing && i < kParamsPerPage; ++i) if (isSamplerCutoff(page, i) && isSamplerPart(ps.sel)) v[i] = (int16_t)soundMode_.samplerCutoffNow(v[i]);
     ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
+}
+// Six pictures, a sixth more in each and no more than the time says, so the dearest picture is the same however they fall. The first shows some of it.
+float Ui::uncovered() const {
+    constexpr uint32_t kPictures = 6;
+    if (!uncoverWay_) return 1.0f;
+    const uint32_t now = clock_.nowMs();
+    if (now == uncoverSeen_ && uncovered_ > 0.0f) return uncovered_;
+    uncoverSeen_ = now;
+    uncovered_ = fminf(uncovered_ + 1.0f / (float)kPictures, (float)(now - uncoverAt_ + kUncoverMs / kPictures) / (float)kUncoverMs);
+    return uncovered_;
+}
+void Ui::easedWorld(worlds::SlotView& v) const {
+    int16_t k[cap::kWorldKnobs];
+    for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = v.knobs[i];
+    const worlds::WorldDesc& d = *v.desc;
+    ease_.to(k, cap::kWorldKnobs, 1u << 27 | (uint32_t)d.id << 8, clock_.nowMs(), handOn() && !worldMode_.choosing(), [&](int i) { return worlds::stopOf(d, v.knobs, i).word != nullptr; });
+    for (int i = 0; i < cap::kWorldKnobs; ++i) v.knobs[i] = (uint8_t)k[i];
 }
 void Ui::easedFx(int16_t* v, int n, int view) const {
     ease_.to(v, n, 1u << 30 | (uint32_t)view << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return (i >= kFxParams && view != FX_PUNCH) || fxDef(view, i).list != nullptr; });
@@ -336,6 +327,8 @@ void Ui::frame(UiFrameState& f) const {
     f.lateValue = lateValue_;
     f.swap = late_ < 0 && onLatePage() ? swap_ : -1;
     f.swapMs = clock_.nowMs() - pictureAt_;
+    f.uncoverWay = uncoverWay_;
+    f.uncovered = uncovered();
     f.hand = handDown_;
     f.nowMs = clock_.nowMs();
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
@@ -391,26 +384,6 @@ const Ui::HomeBar* Ui::homeOf(const Bind& b) const {
     return nullptr;
 }
 
-void Ui::songHomes(const Bind b[8], float home[8]) const {   // count-ok: the eight knobs
-    if (!tp_.knobs.n) return;
-    float now[8];   // count-ok: the eight knobs
-    const AudioHold hold(engine_);   // (the values are put back before the audio goes on)
-    const KnobLog& log = tp_.knobs;
-    for (int i = 0; i < log.n; ++i) wasHeld_[i] = log.k[i].home;
-    for (int atHome = 0; atHome < 2; ++atHome) {   // count-ok: as it is, then at home; after each the two change places
-        for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
-            const float at = knobBar(b[i]);
-            if (!atHome) now[i] = at;
-            else if (at >= 0.0f && at != now[i] && home[i] < 0.0f) home[i] = at < 1.0f ? at : 1.0f;
-        }
-        for (int i = 0; i < log.n; ++i) {
-            void* at = heldAt(pj_, log.k[i]);
-            const int v = valueAt(at, log.k[i].wide);
-            putAt(at, log.k[i].wide, wasHeld_[i]);
-            wasHeld_[i] = (int16_t)v;
-        }
-    }
-}
 uint16_t Ui::heldTogether() const {
     const bool fx = ps.mode == Mode::Fx;
     if ((!fx && ps.mode != Mode::Mixer) || ps.lockOn || !lanesHeld_) return 0;
@@ -420,28 +393,16 @@ uint16_t Ui::heldTogether() const {
 }
 bool Ui::laneKnob(int i) const {
     if (ps.mode == Mode::Fx) return !slotPages_.choosing() || i == cap::kPageKnobs - 1;   // (WET stays while choosing)
-    return MixPages::laneKnob(mixerMode_.pages().page(), i);
+    return mixerMode_.laneKnob(i);
 }
-
-// Where each knob goes when the cards that hold its value lift; -1: none does. (An open lock shows the step's value, which no card moves.)
-void Ui::cardHomes(const Bind* b, float* out) const {
-    for (int i = 0; i < 8; ++i) out[i] = -1.0f;   // count-ok: the eight knobs
-    if (ps.lockOn || !tp_.cards.any()) return;
-    float now[8];   // count-ok: the same
-    for (int i = 0; i < 8; ++i) now[i] = placeOf(b[i], nullptr);   // count-ok: the same
-    {
-        const AudioHold hold(engine_);
-        tp_.cards.beneath(pj_, [&] { for (int i = 0; i < 8; ++i) out[i] = placeOf(b[i], nullptr); });   // count-ok: the same
-    }
-    for (int i = 0; i < 8; ++i) if (now[i] < 0.0f || fabsf(out[i] - now[i]) < 1e-4f) out[i] = -1.0f;   // count-ok: the same
-}
+bool Ui::layers() { return mixerMode_.theatre() && mixerMode_.theatre()->settle(clock_.nowMs(), ps.shift); }
 
 float Ui::homeBar(const Bind& b) const {
     const HomeBar* h = tempAway(tp_.temp) ? homeOf(b) : nullptr;
     return h ? h->bar : -1.0f;
 }
 
-bool Ui::shiftMap() const { return peek_ == Key::Shift || (ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs); }
+bool Ui::shiftMap() const { return !theatre() && (peek_ == Key::Shift || (ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs)); }
 
 // A tap on SHIFT or HAND alone: someone asks what the key does. What it shows while held stays up a moment, and the next touch acts as it always does.
 void Ui::endPeek() {
@@ -452,31 +413,10 @@ void Ui::endPeek() {
 
 // Whether SHIFT or HAND, let go now, was such a tap.
 bool Ui::peeks(Key k, uint32_t downAt, bool used) {
-    if (used || clock_.nowMs() - downAt >= kShiftMapMs) return false;
+    if (used || clock_.nowMs() - downAt >= kShiftMapMs || (k == Key::Shift && theatre())) return false;
     peek_ = k;
     peekAt_ = clock_.nowMs();
     return true;
-}
-
-// The knob's bar without building the whole cell, the same value describe() would put on c.bar: B::Table from its row, this mode's bespoke knobs from
-// their controller, and the knobs Ui's own switch owns (ROOT, FOLDER, LENGTH, HITS) here. < 0: no bar (knobPlace then uses the place() path).
-float Ui::knobBar(const Bind& bd) const {
-    if (bd.id == B::Table) return bindBar(bindDesc(bd.bd), bindCtx(bd));
-    const float b = controller().bar(bd);
-    if (b >= 0.0f) return b;
-    const LaneHead& ln = lane();
-    switch (bd.id) {
-        case B::Folder: {
-            if (!lib_.count) return -1.0f;
-            int at = 0;
-            const int n = lib_.catsInUse(browser_.folder(pickFor(bd.arg)), at);
-            return n > 1 ? (float)at / (float)(n - 1) : 0.0f;
-        }
-        case B::Length: return ln.len / (float)kLenMax;
-        case B::Hits: return ln.len ? (float)laneHits(pattern(), ps.sel) / ln.len : 0.0f;
-        case B::Root: return isSamplerPart(ps.sel) ? browser_.bar(pickFor(PickLane)) : -1.0f;   // a synth root has no bar: knobPlace's own switch places it
-        default: return -1.0f;
-    }
 }
 
 float Ui::knobPlace(int enc, float* stop) {
@@ -485,48 +425,6 @@ float Ui::knobPlace(int enc, float* stop) {
     Bind b[8];
     bindings(b);
     return placeOf(b[enc], stop);
-}
-
-float Ui::placeOf(const Bind& b, float* stop) const {
-    float gap = 0.0f;
-    const LaneHead& ln = lane();
-    const int arg = b.arg;
-    const ModeController& mc = controller();
-    const float bar = knobBar(b);
-    if (bar >= 0.0f) {
-        if (b.id == B::Table) bindGap(bindDesc(b.bd), bindCtx(b), gap);
-        else if (!mc.gap(b, gap)) switch (b.id) {
-            case B::Hits: gap = ln.len ? 1.0f / (float)ln.len : 0.0f; break;
-            case B::Length: gap = 1.0f / (float)kLenMax; break;
-            // the sample knobs: their place is in the folder, so the next stop is the folder's next sample (a step's knob has LANE at its left stop)
-            case B::Folder: { int at = 0; const int folders = lib_.catsInUse(browser_.folder(pickFor(arg)), at); gap = folders > 1 ? 1.0f / (float)(folders - 1) : 0.0f; break; }
-            case B::Root: { const int s = lib_.catSize(browser_.folder(pickFor(PickLane))); gap = s > 1 ? 1.0f / (float)(s - 1) : 0.0f; break; }
-            default: break;
-        }
-        if (stop) *stop = gap;
-        return bar;
-    }
-    const auto at = [&](int v, int lo, int hi) { if (stop && hi > lo) *stop = 1.0f / (float)(hi - lo); return hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f; };
-    int v = 0, lo = 0, hi = 0;
-    if (b.id == B::Table) {
-        if (!bindPlace(bindDesc(b.bd), bindCtx(b), v, lo, hi)) return -1.0f;
-        return at(v, lo, hi);
-    }
-    if (mc.place(b, v, lo, hi)) {
-        const float p = at(v, lo, hi);
-        float g = 0.0f;
-        if (stop && mc.gap(b, g)) *stop = g;   // (what the limits do not say: an octave is twelve of the 48)
-        return p;
-    }
-    switch (b.id) {   // the limits are apply()'s
-        case B::Root: {
-            if (isSamplerPart(ps.sel)) return -1.0f;   // (a sample knob's place is its cell's bar: below 0 here means no samples)
-            const float p = at(ln.root, lim::kRoot.lo, lim::kRoot.hi);
-            if (stop && noteLane()) *stop *= (float)kOctave;
-            return p;
-        }
-        default: return -1.0f;
-    }
 }
 
 void Ui::apply(const Bind& bd, int d) {
@@ -579,7 +477,8 @@ void Ui::kitHome() {
 }
 
 void Ui::handTurn(int enc, int clicks) {
-    if (ps.mode == Mode::Mixer && !ps.shift && clicks) {
+    if (ps.mode == Mode::Mixer && (!ps.shift || theatre()) && clicks) {
+        layers();
         float stop = 0.0f;
         const int values = quick_.values(enc, clicks, clock_.nowMs());
         if (values != clicks && (knobPlace(enc, &stop) < 0.0f || stop > 0.0f)) return turn(enc, clicks);   // (a list goes one a click)
@@ -600,6 +499,8 @@ void Ui::turn(int enc, int detents) {
     turnWay_ = detents < 0 ? -1 : 1;
     turnAt_ = clock_.nowMs();
     settle();
+    layers();
+    if (TheatreKnobs* const t = theatre()) t->turned(enc, clock_.nowMs());
     stepMode_.noTap();
     clearDown_ = false;
     deleteAsked_ = -1;
@@ -622,13 +523,16 @@ void Ui::turn(int enc, int detents) {
     if (ps.mode == Mode::Save) saveMode_.touch();
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (ps.shift ? 6 : 1), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
+    const uint32_t visit = controller().visit(b[enc]);
+    if (!visit) controller().rest();
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
+    else if (visit) undo_.begin(clock_.nowMs(), Undo::kRunPick + (visit << 8), Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);   // (a knob still turning is one gesture)
     Str<40> lab;
     lab.add(c.label.c_str());
     undo_.name(lab.c_str());
     if (ps.mode == Mode::Movers && undo_.redos()) oldLfo(true);   // (it waited for this)
-    const int coarse = ps.shift ? 6 : 1;
+    const int coarse = ps.shift && !theatre() ? 6 : 1;
     // hold + turn: edits the held step, never toggles it; an open lock moves to it first, so the turn goes into the held step's lock
     if (ps.held.on && (ps.mode == Mode::Step || (PanelState::modeLocksOnPages(ps.mode) && ps.lockOn))) {
         if (!ps.held.edited) {
@@ -926,6 +830,7 @@ void Ui::keyDown(Key k) {
     touched();
     guestGoes(true);
     settle();
+    controller().rest();
     const Key peeked = peek_;
     endPeek();
     if (learnKey(k)) return;
@@ -944,7 +849,7 @@ void Ui::keyDown(Key k) {
         if (gesture && k != Key::SongK) press();   // (what the key does next is another)
     }
     switch (k) {
-        case Key::Shift: ps.shift = true; shiftAt_ = clock_.nowMs(); shiftUsed_ = peeked == k; dirty(); return;   // (tapped again: its map goes)
+        case Key::Shift: ps.shift = true; shiftAt_ = clock_.nowMs(); shiftUsed_ = peeked == k; layers(); dirty(); return;   // (tapped again: its map goes)
         case Key::Fill:   // momentary: Energy lifts to the bar line while held; SHIFT + FILL drains it (app/Energy.h)
             tp_.fill = ps.shift ? 0 : 1;
             postFill(ps.shift ? FH_DRAIN : FH_FILL);
@@ -1028,6 +933,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Shift) {
         peeks(k, shiftAt_, shiftUsed_);
         ps.shift = false;
+        layers();
         dirty();
     }
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
@@ -2699,6 +2605,7 @@ void Ui::layerDown(int i) {
     ownSounds();
     touched();
     settle();
+    controller().rest();
     shiftUse();
     clearDown_ = false;
     deleteAsked_ = -1;
@@ -2929,6 +2836,7 @@ void Ui::tick() {
     else songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
+    worldMode_.settle();
     tp_.recKeys = recOn() && tp_.playing;
     writeRecorded();
     fitGround();
@@ -3026,6 +2934,7 @@ void Ui::tick() {
     }
     // things that change the screen without an input: a toast or a lane flash running out, the playhead, the MIXER's live numbers
     if (peek_ != Key::Count && now - peekAt_ >= kPeekMs) endPeek();
+    if (layers()) dirty();   // a knob that rested
     if (toasts_.changed(clock_.nowMs())) dirty();
     if (const int to = shiftMap() ? kShiftMapParts : 0; to != mapParts_ && now - mapAt_ >= kMapPartMs) {
         mapParts_ = (uint8_t)(mapParts_ + (to > mapParts_ ? 1 : -1));
@@ -3035,6 +2944,10 @@ void Ui::tick() {
     if (late_ >= 0 && now - pictureAt_ >= kPictureMs) { late_ = -1; pictureAt_ = now; dirty(); }
     if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
     if (turnEnc_ >= 0 && (ps.mode == Mode::Sound || ps.mode == Mode::Fx || ps.mode == Mode::Source) && now - turnAt_ < kSpringMs) dirty();   // what a turn sets swinging in a scene
+    if (uncoverWay_) {
+        if (uncovered_ >= 1.0f || now - uncoverAt_ >= 2 * kUncoverMs) uncoverWay_ = 0;   // (nobody draws, or far too slowly: it is just there)
+        dirty();
+    }
     if (ease_.on()) dirty();   // a scene still on its way to its values
     if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;

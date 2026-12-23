@@ -27,6 +27,7 @@
 #include "app/modes/FxMode.h"
 #include "app/modes/ProjectMode.h"
 #include "app/modes/StepMode.h"
+#include "fx/lane/LaneFx.h"
 
 using namespace app;
 
@@ -283,23 +284,26 @@ int main() {
     ok(panel.lanePicked == (0 + 1) % kLanes, "PLAY DOWN selects the next lane through Panel::selectLane");
 
 
-    // MIX is one page: no keys of its own (its key again is the panel map's: home)
-    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 2).bd == BD::SendA && bindAt(mix, 3).bd == BD::SendB,
-       "MIX top row (design 5): LEVEL PAN SEND A SEND B");
-    ok(bindAt(mix, 4).bd == BD::Master && bindAt(mix, 5).id == MixerMode::MixComp && bindAt(mix, 6).arg == FxMode::pack(FX_PUNCH, kPunchAmount) &&
-           bindAt(mix, 7).arg == FxMode::pack(FX_PUNCH, kPunchWidth),
-       "MIX bottom row: MAIN COMP PUNCH WIDTH (PUNCH and WIDTH are FX's knobs)");
+    // MIX: the lane's eight knobs, and everything's behind them while SHIFT is held
+    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 5).bd == BD::LanePump && bindAt(mix, 6).bd == BD::SendA && bindAt(mix, 7).bd == BD::SendB,
+       "MIX, the lane's: LEVEL PAN . . / . PUMP DELAY REVERB");
+    ok(bindAt(mix, 2).bd == BD::LaneLow && bindAt(mix, 3).bd == BD::LaneHigh && bindAt(mix, 4).bd == BD::LaneComp, "and between them LOW, HIGH, COMP");
+    mix.theatre()->settle(0, true);
+    const auto fxAt = [&](int i, int16_t v) { return bindAt(mix, i).id == FxMode::FxParam && bindAt(mix, i).arg == v; };
+    ok(fxAt(0, FxMode::pack(FX_PUNCH, kPunchAmount)) && fxAt(1, FxMode::pack(FX_PUNCH, kPunchWidth)) && fxAt(2, FxMode::pack(FX_PUNCH, kPunchLow)) && fxAt(3, FxMode::pack(FX_PUNCH, kPunchHigh)) &&
+           bindAt(mix, 4).id == MixerMode::MixComp && fxAt(5, FxMode::pack(FX_COMP, kFxDuckRelease)) && fxAt(6, FxMode::pack(FX_PUNCH, kPunchInto)) && bindAt(mix, 7).bd == BD::Master,
+       "MIX, everything's: FILTER WIDTH LOW HIGH / COMP LENGTH INTO MAIN");
     {   // COMP is one amount: 0 is off, a turn up switches the compressor on at that MIX, down to 0 switches it off
         pj.fx.comp[0] = 0;
         Cell cc;
-        ok(mix.describe(bindAt(mix, 5), 5, cc) && std::string(cc.value.c_str()) == "OFF", "COMP reads OFF while the compressor is off");
-        mix.apply(bindAt(mix, 5), 10);
+        ok(mix.describe(bindAt(mix, 4), 4, cc) && std::string(cc.value.c_str()) == "OFF", "COMP reads OFF while the compressor is off");
+        mix.apply(bindAt(mix, 4), 10);
         ok(pj.fx.comp[0] == 1 && pj.fx.comp[6] == 10, "COMP up: the compressor on, MIX 10");
-        mix.apply(bindAt(mix, 5), -20);
+        mix.apply(bindAt(mix, 4), -20);
         ok(pj.fx.comp[0] == 0, "COMP back to 0: off");
         Cell cw;
-        ok(mix.describe(bindAt(mix, 7), 7, cw) && !cw.dis && std::string(cw.label.c_str()) == "WIDTH" && std::string(cw.value.c_str()) == "100%", "WIDTH is the master's, at 100%");
-        mix.apply(bindAt(mix, 7), -64);
+        ok(mix.describe(bindAt(mix, 1), 1, cw) && !cw.dis && std::string(cw.label.c_str()) == "WIDTH" && std::string(cw.value.c_str()) == "100%", "WIDTH is the master's, at 100%");
+        mix.apply(bindAt(mix, 1), -64);
         ok(mixWidth(pj.fx.punch[kPunchWidth]) == 0.0f, "WIDTH down: mono");
     }
     const int backsBefore = panel.backs;
@@ -412,7 +416,9 @@ int main() {
     const Mode bm = n.backTarget(pg);
     n.goBack(bm, pg);
     ok(n.mode == Mode::Step && n.backMode == Mode::Play && n.lockOn, "BACK to STEP keeps the lock; behind it is PLAY");
-    n.enterMode(Mode::Browse, -1);
+    n.enterMode(Mode::Mixer, -1);
+    ok(n.lockOn, "MIX keeps it too");
+    n.enterMode(Mode::Play, -1);
     ok(!n.lockOn, "a mode that does not carry the lock closes it");
 
     // MOD (W100): each mover's DEPTH over its RATE; the one turned last opens on the second face. Nothing is stored until a knob turns
@@ -448,6 +454,19 @@ int main() {
         ok(value(3) == "SQUARE" && label(4) == "WIDTH" && value(4) == "50%", "a square's SKEW is its WIDTH");
         for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 0), 1);
         ok(s.movers[0].target == 3 && value(0) == engines::find(s.engine)->listen[3].name, "TO ends with the engine's own points, by name");
+        {   // ... and with those of the effects the lane holds, each with the names of its page
+            fx::lane::Record& held = s.slots.rec[1];
+            held.effect = core::unit::LaneRoom;
+            fx::lane::defaults(*fx::lane::find(held.effect), held.v);
+            std::string all;
+            for (int i = 0; i < 100; ++i) { const uint8_t was = s.movers[0].target; mm.apply(bindAt(mm, 0), 1); if (s.movers[0].target != was) all += value(0) + ", "; }
+            ok(all == "ROOM WET, ROOM DECAY, ROOM DAMP, " && s.movers[0].target == slotTarget(1, 2), "then what the lane's effects have: " + all);
+            held = fx::lane::Record{};
+            ok(value(0) == "-", "the effect gone, there is nothing to name");
+            mm.apply(bindAt(mm, 0), -1);
+            ok(value(0) != "-", "and TO leads back to what is there: " + value(0));
+            for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 0), 1);
+        }
         mm.apply(bindAt(mm, 3), audio::kWaves + kListenZeroFrom - 4);   // from SQUARE to the first of world zero's
         ok(s.movers[0].source == MSRC_ZERO && value(3) == "BAR" && label(2) == "FOLLOW", "a reading follows, it has no RATE");
         ok(value(2) != "SMOOTH", "a point that only takes a value per hit never says SMOOTH");
@@ -548,6 +567,7 @@ int main() {
         ok(h.channel == 1 && std::string(c.value.c_str()) == "FLY 2", "CHANNEL turns the lane's, named by the world");
         // CHOOSE on the WORLD page (B10)
         WorldMode wm(panel);
+        const auto pick = [&](int d) { wm.apply(bindAt(wm, 0), d); wm.rest(); };   // a click, and the hand rests
         w.type = core::kNoUnit;
         w.hear = kHearNone;
         h.source = SRC_STEPS;
@@ -555,9 +575,9 @@ int main() {
         ok(wm.choosing() && bindAt(wm, 0).id == WorldMode::Type && bindAt(wm, 3).id == WorldMode::Hears, "an empty slot is choosing: WORLD PRESET SEED HEARS");
         wm.key(Key::Ok);
         ok(wm.choosing() && h.source == SRC_STEPS, "three bars with no world changes nothing");
-        wm.apply(bindAt(wm, 0), 1);
+        pick(1);
         const worlds::WorldDesc* d = worlds::find(w.type);
-        ok(d && d->id == core::unit::Fireflies && w.knobs[0] == d->knob[0].def && wm.choosing(), "WORLD from NONE takes the first world that plays, at its knob defaults");
+        ok(d && d->id == core::unit::Fireflies && w.knobs[0] == d->knob[0].def && wm.choosing(), "WORLD from EMPTY takes the first world that plays, at its knob defaults");
         int offered = 1;   // (that first one)
         int named = 0;
         bool transport = false;
@@ -570,7 +590,7 @@ int main() {
                 named += worlds::presetOf(*d, w.knobs) == k;
                 if (std::string(d->preset[k].name) == "Landslide") ok(!memcmp(w.knobs, d->preset[k].knobs, sizeof(w.knobs)), "Landslide is reached from the panel");
             }
-            wm.apply(bindAt(wm, 0), 1);
+            pick(1);
             offered += w.type != was;
             transport |= w.type == core::unit::Transport;
             if (w.type == was) break;
@@ -578,7 +598,7 @@ int main() {
         ok(!transport && offered == worlds::count() - 1, "WORLD offers every world but world zero, which plays nothing (B3)");
         ok(named == 32, "and every preset of each: " + std::to_string(named));   // count-ok: eight worlds of four
         int value = 0, lo = 0, hi = 0;
-        ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == offered, "its place runs from NONE to the last world");
+        ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == offered, "its place runs from EMPTY to the last world");
         Bind own = bindAt(wm, 0);
         own.id = WorldMode::WorldKnob;
         own.arg = 0;
@@ -601,7 +621,7 @@ int main() {
         wm.apply(bindAt(wm, 5), 1);
         ok(w.mischief == 1 && !w.shyMischief, "turned up from 0 it is today's");
         w.shyMischief = 1;
-        while (w.type != core::unit::Aftershock) wm.apply(bindAt(wm, 0), -1);
+        while (w.type != core::unit::Aftershock) pick(-1);
         ok(!w.shyMischief, "and so is another World's");
         ok(w.hear < cap::kLanes && w.hear != panel.ps.sel, "a world silent without a lane to hear picks one that plays: " + std::to_string(w.hear));
         const uint8_t steps = h.len;
@@ -615,8 +635,8 @@ int main() {
         ok(pj.grounds[tp.pat].lanes[5].source == SRC_STEPS, "a world a lane plays already is only closed: the selected lane keeps its steps");
         panel.ps.sel = 2;
         wm.key(Key::Ok);
-        for (int i = 0; i <= worlds::places(); ++i) wm.apply(bindAt(wm, 0), -1);
-        ok(w.type == core::kNoUnit && wm.choosing(), "and WORLD goes back to NONE");
+        for (int i = 0; i <= worlds::places(); ++i) pick(-1);
+        ok(w.type == core::kNoUnit && wm.choosing(), "and WORLD goes back to EMPTY");
         while (h.source != SRC_STEPS) sm.apply(bindAt(sm, 0), -1);
         ok(h.source == SRC_STEPS, "SOURCE back to STEPS");
     }

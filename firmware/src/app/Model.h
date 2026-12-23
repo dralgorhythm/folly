@@ -9,6 +9,7 @@
 #include "app/Mover.h"
 #include "app/Params.h"
 #include "app/Roles.h"
+#include "app/SampleLib.h"
 #include "app/Theory.h"
 #include "core/Capacity.h"
 #include "core/capacity/Movers.h"
@@ -186,6 +187,8 @@ constexpr int kLockFx = kLockStep + kLockSteps;                     // key kLock
 constexpr int kLockSlot = kLockFx + app::kFxLockRows;                // key kLockSlot + record * cap::kFxValues + k: value k of the lane's own effect in that record
 constexpr int kSlotKeys = cap::kLaneFx * cap::kFxValues, kLockEnd = kLockSlot + kSlotKeys;
 static_assert(kLockEnd <= 256, "a lock key is a byte");
+constexpr int kSlotStride = 16;   // count-ok: a file's (a lock's index, a knob move's), whatever cap::kFxValues is: value k of record r is r * kSlotStride + k
+static_assert(cap::kFxValues <= kSlotStride && cap::kLaneFx * kSlotStride <= 256, "a value has its place in a byte");
 constexpr uint8_t slotLockKey(int record, int value) { return (uint8_t)(kLockSlot + record * cap::kFxValues + value); }
 // A step's lock on its sound's COLOUR (any parameter but the two sends, which keep PG_FXSEND): run-time keys kRtColourLock + colour::Param.
 // They ride the effects set (app::lockIsFx: fxSet / fxRelease hold them for the step), and the lane's COLOUR follows (audio/Resolver.h colour()).
@@ -368,6 +371,7 @@ void clearLaneLocks(Ground& g, int lane);
 using LockLoss = uint64_t;
 struct Sound;
 LockLoss lockLoss(int lane, const Sound& was, const Sound& now);
+constexpr uint32_t marksLost(LockLoss m) { return (uint32_t)(m >> 16); }   // count-ok: LockLoss's halves: Ground::laneFxOff's bits of those records
 constexpr LockLoss laneLoss(int lane) { return (LockLoss)1 << lane | (LockLoss)((1u << cap::kLaneFx) - 1) << (16 + lane * cap::kLaneFx); }   // count-ok: LockLoss's halves
 constexpr bool lockLost(LockLoss lost, int lane, uint8_t key) {
     if (key < kLockColour) return (lost >> lane) & 1;
@@ -440,8 +444,9 @@ enum class MoveKind : uint8_t {
     Fx,       // unit, index: the effect's ParamId; at: the lane of an amp, else 0
     World,    // unit: the world; index: its knob, or kKnobMischief; at: the world slot
     Energy,   // the Ground's resting ENERGY
+    Slot,     // unit: the effect in one of the lane's slots; index: its record * kSlotStride + the value's; at: the lane
 };
-constexpr int kMoveKinds = (int)MoveKind::Energy + 1;
+constexpr int kMoveKinds = (int)MoveKind::Slot + 1;
 struct SongKnob {
     UnitId unit;
     MoveKind kind;
@@ -553,9 +558,9 @@ inline int swingOf(const Project& pj, const Ground& g) { return swingOf(pj, g.sw
 inline uint16_t& bpmHome(Project& pj, Ground& g) { return g.bpm == kFollowBpm ? pj.bpm : g.bpm; }
 inline uint8_t& swingHome(Project& pj, Ground& g) { return g.swing == kFollowSwing ? pj.swing : g.swing; }
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
-// the SDRAM heap, 2 x 167,264 B today. Grow either: change the number here and say so in the PR.
+// the SDRAM heap, 2 x 167,304 B today. Grow either: change the number here and say so in the PR.
 static_assert(sizeof(Ground) == 8624, "Ground changed size. A new field: write it at the END of its record in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // laneFxOff: +4 B, +4 B alignment   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
-static_assert(sizeof(Project) == 167264, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // the mix's DRIVE, BITS, RATE and INTO REVERB: +8 B   // laneFxOff: +128 B (16 Grounds x 8 B)   // a lane's own effects: +680 B (10 sounds x 68 B)   // four movers a sound in place of LISTEN's columns: +320 B (10 sounds x 32 B)   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
+static_assert(sizeof(Project) == 167304, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // laneFxOff: +128 B (16 Grounds x 8 B)   // a lane's LOW, MID, HIGH and COMP: +40 B (10 sounds x 4 B)   // the mix's DRIVE, BITS, RATE and INTO REVERB: +8 B   // a lane's own effects: +680 B (10 sounds x 68 B)   // four movers a sound in place of LISTEN's columns: +320 B (10 sounds x 32 B)   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
@@ -603,7 +608,7 @@ const SliceMap* findSlices(const Project& pj, int sample);   // the sample's sli
 SliceMap* sliceMapFor(Project& pj, int sample);              // ... a map for it: its own, a free one, or one of a sample nothing plays (nullptr: all in use)
 const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey);
 LoopFit* loopFitFor(Project& pj);                            // an entry to fill: a free one, or one no sampler sound asks for (nullptr: all in use)
-void samplesUsed(const Project& pj, bool* used, int count);  // every sample a sound (core::playsSample) or a step's sample lock names: used[i] for i < count
+void samplesUsed(const Project& pj, SampleSet& used, int count);  // every sample a sound (core::playsSample) or a step's sample lock names: used[i] for i < count
 // A sampler lane whose sample was just picked and is still on its way plays the one it had (SampleItem::standIn). lastHad: what each lane last had in
 // memory, + 1 (0: nothing in this song)
 void keepLanesSounding(const Project& pj, SampleLib& lib, int16_t lastHad[cap::kLanes]);

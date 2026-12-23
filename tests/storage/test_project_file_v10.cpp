@@ -949,7 +949,7 @@ static void testOldFile() {
 // effects and keeps the Grounds, the lanes' MIDI and mutes, and every lock but a changed engine's.
 static Kit ka, kb;
 static void testKits() {
-    static_assert(sizeof(Kit) == 3484, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
+    static_assert(sizeof(Kit) == 3524, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
     makeTypical(a);
     a.sounds[4].colour[engines::colour::PAN] = -300;
     a.fx.reverb[0] = 99;
@@ -1148,6 +1148,8 @@ template <class T> static std::vector<uint8_t> holes() {
 }
 static bool neverStored(size_t at) {   // what lives only while the box is on, and padding
     const size_t world = offsetof(Project, grounds) + offsetof(Ground, worlds);
+    const size_t amps = offsetof(Project, fx) + offsetof(app::FxSettings, amp);   // (an amp that is on is saved as an effect of its lane: app/OldAmp.h)
+    if (at >= amps && at < amps + sizeof(a.fx.amp) && (at - amps) % sizeof(a.fx.amp[0]) < sizeof(int16_t)) return true;
     return (at >= offsetof(Project, idle) && at < offsetof(Project, ampHeld) + sizeof(a.ampHeld)) || (at >= world + offsetof(WorldSetup, pad) && at < world + offsetof(WorldSetup, seed));
 }
 static void testEveryByteIsSaved() {
@@ -1234,12 +1236,14 @@ static void testLaneFx() {
     sanitize(a, registryParams);
     ok(load(save(a), b) && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == 700 && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(2, 3), -1) == -1,
        "a lock on an effect comes back, one on an empty record does not");
+    b.grounds[1].laneFxOff = b.grounds[3].laneFxOff = app::laneFxBit(4, 0) | app::laneFxBit(4, 1);
     static Kit other;
     kitOf(a, "OTHER", other);
     other.sounds[4].slots.rec[0].effect = core::unit::LaneChorus;
     const int locks = b.grounds[0].nLocks;
     applyKit(b, other);
     ok(b.grounds[0].nLocks == locks - 1 && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == -1, "a kit that brings another effect takes the old one's lock with it, and no other");
+    ok(b.grounds[1].laneFxOff == app::laneFxBit(4, 1) && b.grounds[3].laneFxOff == app::laneFxBit(4, 1), "and its off marks, in every Ground");
 
     a.grounds[1].laneFxOff = app::laneFxBit(4, 0) | app::laneFxBit(4, 1);
     app::putLaneEffect(a, 4, 0, {core::unit::LaneRoom, {900}});

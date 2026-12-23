@@ -57,14 +57,17 @@ int main() {
             r.ui->keyDown(Key::Shift); r.ui->layerDown(k.lane); r.ui->layerUp(k.lane); r.ui->keyUp(Key::Shift);
             if (row.place != Place::Home) r.key(row.key);
             const bool fx = row.place == Place::Fx;   // FX: an empty place, then each effect a lane can hold in it
-            const int faces = fx ? 1 + fx::lane::count() : r.ui->faces();
+            const bool layered = row.place == Place::Mix;   // MIX's first face has a second layer, while SHIFT is held: walked last
+            const int faces = fx ? 1 + fx::lane::count() : r.ui->faces() + layered;
             for (int f = 0; f < faces; ++f) {
                 if (f && !fx) r.key(Key::Right);
                 if (fx && f) { r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.key(Key::Ok); }   // EFFECT goes on by one, and three bars: done
+                const bool held = layered && f == faces - 1;   // (one arrow past the last page is the first)
+                if (held) r.ui->keyDown(Key::Shift);
                 r.ui->settle();
                 Screen s;
                 s.place = row.name;
-                s.face = !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("EMPTY") : std::string(fx::lane::at(f - 1)->name);
+                s.face = held ? std::string("SHIFT HELD") : !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("EMPTY") : std::string(fx::lane::at(f - 1)->name);
                 r.ui->cells(s.c);
                 if (fx && f) r.key(Key::Ok);   // (choosing again)
                 std::string sig;

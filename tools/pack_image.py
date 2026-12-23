@@ -5,7 +5,8 @@ some code) behind the firmware image, and checks it.
     tools/pack_image.py ELF            the build runs this: adds it, packed, to the end of the .bin beside ELF, and fails if that is more than the flash
     tools/pack_image.py ELF --check    fails when an interrupt can reach packed code or a packed table (it may cut in before the unpacking, and must not
                                        wait for SDRAM), or a static constructor or what main() calls before the unpacking can, when packed code is called through a pointer that CALLED does not explain, and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
-                                       but what the linker made (needs `pip install unicorn`). Warns when its part of the SDRAM is nearly full
+                                       but what the linker made (needs `pip install unicorn`). Fails too when more than HELD_MOST bytes of packed code can run while the audio
+                                       is held once (app::AudioHold), and names it. Warns when its part of the SDRAM is nearly full
 
 The packed form: a CRC-32, then LZMA (Python's own, no header). memory/Packed.cpp is the other end: change both or neither.
 """
@@ -19,15 +20,20 @@ UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
 NEARLY_FULL = 0.9    # of PACKED_BYTES: every new text goes there, and past its end nothing links
 STUCK = 60_000_000   # microseconds the emulated unpacking may take (3 s on a slow machine)
+HELD_MOST = 2400     # bytes of packed code one AudioHold may run: at a cold cache 75 lines of 32 B, 130 cycles each from SDRAM and 60 from flash
+                     # (tools/board_cost.py), so the audio waits 10 us longer than it did in flash, 1.4% of a block. What holds it for every frame
+                     # or pass belongs in a file that stays in flash (app/UiMarks.cpp, app/Undo.cpp). Estimated: no card has timed it
 
 
 CALLED = [   # who calls the packed code that a table, an object's virtual functions or a callback leads to. A new one fails until it has a line here, so
              # that somebody has asked: can an interrupt call it? It cannot be seen in the image, where such a call names no function
     (r"^(gfx::kModeViews|gfx::.*::kScenes|gfx::page::kFinds[A-Z]\w+|gfx::page::.*::kPlaces|views::k\w+|app::leds::kLedRows)$|^gfx::samplerScene\(", "a page as it is drawn, and the lamps: the main loop"),
     (r"^worlds::\w+::kDesc$", "draw and face: a page. (The audio interrupt calls start and tick, and those CALLS in tools/stack_check.py follows)"),
-    (r"^vtable for app::(Ui|\w+Mode|MixPages|SlotPages)$|^app::kBindDescs$", "the main loop: nothing in audio/, app/Sequencer or app/Performers holds a Panel, a ViewSource, a mode or a Bind"),
+    (r"^vtable for app::(Ui|\w+Mode|MixPages|SlotPages|TheatreKnobs)$|^app::kBindDescs$", "the main loop: nothing in audio/, app/Sequencer or app/Performers holds a Panel, a ViewSource, a mode or a Bind"),
     (r"^vtable for app::.*::Collector$", "a NoteSink, as the instrument is, but given only to the sequencer that writeSongMidi makes for itself"),
     (r"^vtable for (app|audio)::.*(Counter|HeadSeen|FileSink)$", "a file being read or written: the main loop"),
+    (r"^vtable for board::\(anonymous namespace\)::(CardPack|CardPresets|CardSectors|FileSource)$|^_GLOBAL__sub_I__ZN5board4cardE$", "a file or the card's sectors being read: the main loop. (The constructor only notes how CardSectors would be taken down, which nothing does)"),
+    (r"^board::Card::(indexSamples|loadPhrases)\(", "how qsort compares two: called back before it returns"),
     (r"^app::(KnobHand|Temp|Ui)::\w+\(|^app::buildFactorySamples\(", "called back before the function that hands it on returns"),
 ]
 
@@ -108,6 +114,60 @@ def handed(elf):
     return found
 
 
+def held(elf):
+    """For each place that holds the audio: (bytes of packed code that can run until it lets go, [(bytes, function)], the function that holds it).
+    Whole functions are counted, but for the one that holds. A call through a pointer is not followed."""
+    image, at = stack_check.Image(elf), symbols(elf)
+    packed = lambda a: at["_spacked"] <= a < at["_epacked"]
+    code, f = {}, None   # {function: [(address, operation, the address it names)]}
+    for line in subprocess.run(["arm-none-eabi-objdump", "-d", "--no-show-raw-insn", elf], capture_output=True, text=True, check=True).stdout.splitlines():
+        if m := re.match(r"([0-9a-f]{8}) <.+>:$", line):
+            f = int(m[1], 16)
+            code[f] = []
+        elif m := re.match(r"\s*([0-9a-f]+):\t(\S+)(?:\t(.*))?", line):
+            to = re.match(r"(?:\w+, )?([0-9a-f]+) <", m[3] or "")
+            code[f].append((int(m[1], 16), m[2], int(to[1], 16) if to else None))
+    size = {f: c[-1][0] + 2 - f if c else 0 for f, c in code.items()}
+    ends = [{f for f, n in image.name.items() if n.startswith("app::AudioHold::" + end)} for end in ("AudioHold(", "~AudioHold(")]
+    for e in ends:
+        e |= {f for f, n in image.name.items() if n.endswith("_veneer") and image.calls[f] & e}
+    take, leave = ends
+    found = []
+    for f, body in code.items():
+        index = {a: i for i, (a, _, _) in enumerate(body)}
+        for start in (i + 1 for i, (_, op, to) in enumerate(body) if op == "bl" and to in take):
+            seen, called, todo = set(), set(), [(start, 1)]   # (an instruction, how many holds deep)
+            while todo:
+                i, deep = todo.pop()
+                if i >= len(body) or (i, deep) in seen:
+                    continue
+                seen.add((i, deep))
+                _, op, to = body[i]
+                deep += (to in take) - (to in leave)
+                if not deep:
+                    continue
+                if to in index:
+                    todo.append((index[to], deep))
+                elif to in code:
+                    called.add(to)
+                if op.startswith("tb"):   # a switch: any of it
+                    todo += [(j, deep) for j in range(len(body))]
+                if not re.match(r"b(\.[nw])?$|bx$|tb", op):
+                    todo.append((i + 1, deep))
+            called -= take | leave
+            todo = list(called)
+            while todo:
+                new = {t for t in image.calls[todo.pop()] if t in code} - called - take - leave
+                called |= new
+                todo += new
+            runs = sorted(((size[t], image.name[t]) for t in called if packed(t)), reverse=True)
+            if packed(f):
+                own = {i for i, _ in seen}
+                runs.insert(0, (sum((body[i + 1][0] if i + 1 < len(body) else body[i][0] + 2) - body[i][0] for i in own), image.name[f]))
+            found.append((sum(n for n, _ in runs), runs, image.name[f]))
+    return sorted(found, reverse=True)
+
+
 def before(elf):
     """What main() calls up to and with memory::unpack()."""
     text = subprocess.run(["arm-none-eabi-objdump", "-d", "--no-show-raw-insn", "--disassemble=main", elf], capture_output=True, text=True, check=True).stdout
@@ -184,6 +244,18 @@ def check(elf):
         print(f"FAIL packed code is called through a pointer, by nobody knows whom: {n[:90]} holds {f[:90]}")
     if unasked:
         print("If no interrupt can call it, say who does in CALLED (tools/pack_image.py). If one can, take its file out of firmware/platform/packed_*.ld.")
+        return 1
+    holds = held(elf)
+    if not holds:
+        print("FAIL no app::AudioHold in the image: renamed, or inlined? tools/pack_image.py finds the code that runs while the audio waits by its calls")
+        return 1
+    print(f"packed: at most {holds[0][0]} B of its code run while the audio is held once ({holds[0][2][:60]}), {HELD_MOST} may; {len(holds)} places hold it")
+    if holds[0][0] > HELD_MOST:
+        for bytes_, runs, f in holds:
+            if bytes_ > HELD_MOST:
+                print(f"FAIL {bytes_} B of packed code can run while {f[:90]} holds the audio:")
+                print("\n".join(f"  {n:6d}  {name[:110]}" for n, name in runs[:8]))
+        print("Hold it for less, or move what runs there to a file that is not in firmware/platform/packed_*.ld.")
         return 1
     if not importlib.util.find_spec("unicorn"):
         ci = "GITHUB_ACTIONS" in os.environ

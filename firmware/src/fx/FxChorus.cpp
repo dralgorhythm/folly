@@ -1,10 +1,11 @@
 #include "fx/FxChorus.h"
+#include "core/Cold.h"
 
 #include <string.h>
 
 namespace fx {
 
-void FxChorus::prepare(float sr) {
+DBOY_COLD void FxChorus::prepare(float sr) {
     sr_ = sr;
     for (int i = 0; i <= kTable; ++i) sinTab_[i] = sinf(6.2831853f * (float)i / (float)kTable);
     ret_.setTime(8.0f, sr);

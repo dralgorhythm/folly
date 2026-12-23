@@ -3,6 +3,7 @@
 #include "app/Fmt.h"
 #include "app/FxParams.h"
 #include "app/Panel.h"
+#include "app/Toasts.h"
 #include "app/modes/FxMode.h"
 
 namespace app {
@@ -11,12 +12,15 @@ namespace {
 constexpr int kCompActive = 0, kCompMix = 6;   // count-ok: COMP's ACTIVE and MIX value indices (app/FxParams.cpp kComp)
 }  // namespace
 
-void MixerMode::bindings(Bind b[8]) const {
-    if (face()) { pages_.bindings(b); return; }
-    // ten sounds and eight knobs: the selected lane's sound (UP/DOWN and the lane keys pick it) on top, the whole mix below
-    const int s = p_.curSound();
-    setBind(b, 0, BD::PartLevel, s); setBind(b, 1, BD::LanePan, s); setBind(b, 2, BD::SendA, s); setBind(b, 3, BD::SendB, s);
-    setBind(b, 4, BD::Master); setBind(b, 5, MixComp); setBind(b, 6, FxMode::FxParam, FxMode::pack(FX_PUNCH, kPunchAmount)); setBind(b, 7, FxMode::FxParam, FxMode::pack(FX_PUNCH, kPunchWidth));
+void MixerMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
+    if (face()) pages_.bindings(b);
+    else theatre_.bindings(b);
+    if (!p_.ps.lockOn) return;
+    static constexpr struct { BD bd; int8_t colour; } kOwn[] = {{BD::PartLevel, engines::colour::LEVEL}, {BD::LanePan, engines::colour::PAN}, {BD::LanePump, engines::colour::DUCK},
+                                                              {BD::SendA, engines::colour::DELAY}, {BD::SendB, engines::colour::REVERB},
+                                                              {BD::LaneLow, engines::colour::LOW}, {BD::LaneMid, engines::colour::MID}, {BD::LaneHigh, engines::colour::HIGH}, {BD::LaneComp, engines::colour::COMP}};
+    for (int i = 0; i < FxMode::kKnobs; ++i)   // a step's lock is open: the lane's knobs are that step's
+        for (const auto& o : kOwn) if (b[i].id == B::Table && b[i].bd == o.bd) { b[i] = Bind(); setBind(b, i, FxMode::LaneColour, o.colour); break; }
 }
 
 int MixerMode::compAmount() const {
@@ -25,13 +29,14 @@ int MixerMode::compAmount() const {
 }
 
 bool MixerMode::describe(const Bind& b, int i, Cell& c) const {
-    if (b.id != MixComp) return face() ? pages_.describe(b, i, c) : fx_.describe(b, c);
+    if (b.id != MixComp) return face() ? pages_.describe(b, i, c) : theatre_.describe(b, i, c);
     const int v = compAmount();
     c.label.add("COMP");
     if (face()) c.col = MixPages::kEverything;
     if (v == 0) c.value.add("OFF");
     else c.value.num(v * 100 / 127).ch('%');
     c.bar = (float)v / 127.0f;
+    if (p_.ps.lockOn) { c.dis = true; c.why = Toast::SetupNotLockable; }
     return true;
 }
 
@@ -57,7 +62,15 @@ float MixerMode::bar(const Bind& b) const {
     return face() ? pages_.bar(b) : fx_.bar(b);
 }
 
-// MIX's key again goes home: the panel map's rule (Ui::openPlace), so MIX itself has no keys of its own
-bool MixerMode::key(Key k) { return pages_.key(k); }
+// MIX's key again goes home: the panel map's rule (Ui::openPlace)
+bool MixerMode::key(Key k) {
+    if (k == Key::Clear && p_.ps.lockOn) return false;   // (the lock clears its own)
+    if (face()) return pages_.key(k);
+    if (k != Key::Ok || !p_.ps.shift) return theatre_.key(k);
+    const int to = theatre_.pageOf();
+    if (to) pages_.open(to);
+    else p_.say(Toast::NoPageBeside);
+    return true;
+}
 
 }  // namespace app

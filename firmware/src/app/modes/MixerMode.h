@@ -2,18 +2,19 @@
 #define __APP_MODES_MIXERMODE_H
 
 #include "app/modes/MixPages.h"
+#include "app/modes/TheatreKnobs.h"
 
 namespace app {
 
-// MIX (design 5, C4): all ten sounds drawn. Top row acts on the selected lane: LEVEL, PAN, SEND A, SEND B (COLOUR's). Bottom row on the whole mix: MAIN,
-// COMP (one amount: the compressor's MIX, and on/off at 0), PUNCH (the FX desk's knob), WIDTH (no master width in the DSP yet: says so). Auto-degrade itself (Panel::autoDegrade_, the ladder) is the panel's: the engine reads it, so Ui keeps it.
+// MIX: the paper theatre (TheatreKnobs), and the pages beside it (MixPages), one for each thing that is done to every lane. This mode keeps which is on show
+// and answers for the one knob both have, COMP's one amount.
 class FxMode;
 
 class MixerMode final : public ModeController {
    public:
-    // this mode's own knob: COMP's one amount (design 5). PUNCH and the master WIDTH are answered by FxMode
-    enum Tag : int16_t { MixComp = B::Mode + 1 };   // (past FxMode::FxParam, which MIX binds too: PUNCH and the master WIDTH)
-    MixerMode(Panel& p, FxMode& fx) : p_(p), fx_(fx), pages_(p, fx) {}
+    // COMP's one amount: the compressor's MIX, and off at 0. The rest are the mix's own values, answered by FxMode
+    enum Tag : int16_t { MixComp = B::Mode + 1 };   // (past FxMode::FxParam, which MIX binds too)
+    MixerMode(Panel& p, FxMode& fx) : p_(p), fx_(fx), pages_(p, fx), theatre_(p, fx) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
@@ -26,6 +27,9 @@ class MixerMode final : public ModeController {
     const MixPages& pages() const { return pages_; }
     int face() const { return pages_.page(); }   // MIX, then its pages
     void setFace(int f) { pages_.open(f); }
+    TheatreKnobs* theatre() { return face() ? nullptr : &theatre_; }   // null: another page is on show
+    const TheatreKnobs* theatre() const { return face() ? nullptr : &theatre_; }
+    bool laneKnob(int i) const { return face() ? MixPages::laneKnob(pages_.page(), i) : !theatre_.gold(i); }   // the lane's own: held lanes turn it together
     int sub() const { return 0; }   // (one view; the web state still reads it until X07)
 
    private:
@@ -33,6 +37,7 @@ class MixerMode final : public ModeController {
     Panel& p_;
     FxMode& fx_;
     MixPages pages_;
+    TheatreKnobs theatre_;
 };
 
 }  // namespace app

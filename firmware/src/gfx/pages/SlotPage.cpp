@@ -35,7 +35,7 @@ void ampForge(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
     a.cab = (float)v[kCab] / (float)kLargest;
     a.levelDb = (float)v[kLevel] * 0.1f;
     const Heard heard = hear(ui, f, 0x4400u, ui.part());
-    scenes::forge(cv, heard, a, f.moves);
+    scenes::forge(cv, views::backdropOf(core::unit::Forge), views::backdropOf(core::unit::Forge + kCast), kPartHex[ui.part()], heard, a, f.moves);
 }
 
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_DELAY, v); }
@@ -57,57 +57,10 @@ const EffectPlace* placeOf(const Ui& ui) {
     return nullptr;
 }
 
-uint32_t hillOf(const Ui& ui) { return mix(kPartHex[ui.part()], 0x1c2c4c, 120); }
-
-// The rice hill's country late in the evening, its foreground the lane's own hill: what lies under the picture's last row is its foot
-const Backdrop* dusk(const Backdrop* bd, uint32_t hill) {
-    static Backdrop late;
-    if (!bd) return nullptr;
-    const uint32_t hash = (bd->hash ^ hill) * 16777619u + 1u;
-    if (late.hash == hash) return &late;
-    late = *bd;
-    late.hash = hash;
-    const int ground = bd->px[bd->w * bd->h / 2 - 1] & 15;
-    for (int i = 0; i < kBackdropColours; ++i) {
-        const uint16_t c = bd->pal[i];
-        const uint32_t full = (uint32_t)((c >> 11) * 255 / 31) << 16 | (uint32_t)((c >> 5 & 63) * 255 / 63) << 8 | (uint32_t)((c & 31) * 255 / 31);
-        late.pal[i] = rgb565(i == ground ? hill : mix(0x202c60, full, 120));
-    }
-    return &late;
-}
-
-// Nothing in the place: the lane's own sound as one hill in its colour, under an evening sky
-void emptyHill(Canvas& cv, const Ui& ui, const UiFrameState& f) {
-    constexpr int kAcross = kWidth / scenes::kPx, kRise = 78, kFoot = 420, kEachEdge = 6;
-    constexpr uint32_t kHaze = 0x47497a;
-    const Heard heard = hear(ui, f, 0x4500u, ui.part());
-    const float leap = 1.0f + 0.45f * scenes::ringing(f.moves, 90.0f, 260.0f);
-    int16_t *const top = gColumns.a, *const foot = gColumns.b;
-    for (int x = 0; x < kAcross; ++x) {   // a hill in the haze before the mountains: the terraces and the herons belong to CRUSH
-        const float u = (float)x / (float)kAcross;
-        top[x] = (int16_t)(scenes::nearest(82.0f + 3.0f * sinf(5.0f * u + 0.6f) + 1.5f * sinf(13.0f * u)) * scenes::kPx);
-        foot[x] = kHeight;
-        gColumns.pick[x] = 0;
-    }
-    cv.columns(0, top, foot, gColumns.pick, kAcross, kHaze, kHaze, scenes::kPx);
-    for (int x = 0; x < kAcross; ++x) {
-        const float at = (float)x * (float)(Heard::kSpan * 2 - 1) / (float)kAcross;
-        const int i = (int)at;
-        const float left = fmaxf(heard.now(i), heard.rest(i)), db = left + (at - (float)i) * (fmaxf(heard.now(i + 1), heard.rest(i + 1)) - left);
-        top[x] = (int16_t)(kFoot - scenes::nearest((db + 72.0f) * (float)kRise / 12.0f * leap / scenes::kPx) * scenes::kPx);
-        foot[x] = kHeight;
-        gColumns.pick[x] = 0;
-    }
-    const uint32_t body = hillOf(ui), edge = mix(kPartHex[ui.part()], kWhite, 150);
-    cv.columns(0, top, foot, gColumns.pick, kAcross, body, body, scenes::kPx);
-    for (int x = 0; x < kAcross; ++x) foot[x] = (int16_t)(top[x] + kEachEdge);
-    cv.columns(0, top, foot, gColumns.pick, kAcross, edge, edge, scenes::kPx);
-}
-
 // The chain in its order, the way the sound goes; the one on show lit, as `shown` says it. An empty place is dim.
 void chain(Canvas& cv, const SlotPages& s, uint32_t acc, int y, const char* shown) {
     constexpr int kGap = 30;
-    Str<48> t;
+    Str<32> t;
     int w[cap::kLaneFx], all = kGap * (cap::kLaneFx - 1);
     const auto name = [&](int i) { const fx::lane::EffectDesc* const d = s.inPlace(i); return i == s.place() && shown ? shown : d ? d->name : "EMPTY"; };
     for (int i = 0; i < cap::kLaneFx; ++i) all += w[i] = names::upperWidth(t, name(i));
@@ -127,7 +80,7 @@ void chain(Canvas& cv, const SlotPages& s, uint32_t acc, int y, const char* show
 
 const Backdrop* slotBackdrop(const Ui& ui) {
     const EffectPlace* const p = placeOf(ui);
-    return p ? views::backdropOf(p->still) : dusk(views::backdropOf(core::unit::RiceHill), hillOf(ui));
+    return p ? views::backdropOf(p->still) : emptyBackdrop(ui);
 }
 
 void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
@@ -139,7 +92,7 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         ui.easedSlot(v);
         p->draw(cv, ui, f, v);
     }
-    else emptyHill(cv, ui, f);
+    else drawEmpty(cv, ui, f);
     if (s.offHere()) offHere(cv, ui);
     constexpr int kY = names::kTopY + 3;
     if (!s.choosing()) {

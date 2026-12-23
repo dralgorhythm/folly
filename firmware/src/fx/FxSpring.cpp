@@ -1,4 +1,5 @@
 #include "fx/FxSpring.h"
+#include "core/Cold.h"
 
 #include <math.h>
 
@@ -24,7 +25,7 @@ void FxSpring::prepare(float sr) {
     reset();
 }
 
-void FxSpring::set(float size01, float decaySec, float dampHz, float preMs, float, float lowCutHz, float character01) {
+DBOY_COLD void FxSpring::set(float size01, float decaySec, float dampHz, float preMs, float, float lowCutHz, float character01) {
     size01_ = size01;
     freeze_ = decaySec <= 0.0f;   // FREEZE: the loops lossless, their low-passes passing everything
     decay_ = decaySec < 0.1f ? 0.1f : decaySec;   // (as FxPlate: a 0 would divide by zero in voice)

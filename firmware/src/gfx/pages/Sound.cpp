@@ -207,8 +207,6 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
     // grid
     if (!views::backdropOf(ui.project().sounds[ui.part()].engine)) for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x241e19);   // count-ok: the curve view's six grid bands
-    const int mid = H / 2 + 10;
-    int16_t* const ys = gColumns.a;
     Text t;
     if (page == PG_LOOP) {
         int16_t sp[cap::kPageKnobs];

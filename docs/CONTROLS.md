@@ -26,19 +26,22 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR+ | PRISM | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | MOD | MOVERS | any | TO FILTER · TO PITCH · TO PAN · TO REVERB | RATE · RATE · FOLLOW · FOLLOW |
 | MOD | ONE MOVER | any | TO · DEPTH · RATE · SOURCE | SKEW · PHASE · FADE · START |
-| FX | EMPTY | any | EFFECT · *MODEL* · *PRESET* · PLACE | — · — · — · — |
-| FX | DELAY | any | TIME · FEEDBACK · TONE · LOW CUT | MOD · AGE · — · WET |
-| FX | ROOM | any | SIZE · DECAY · DAMP · PRE-DLY | EARLY · LOW CUT · — · WET |
-| FX | CHORUS | any | RATE · DEPTH · DELAY · FEEDBACK | WIDTH · TONE · LOW CUT · WET |
-| FX | CRUSH | any | BITS · RATE · DRIVE · TONE | LOW CUT · — · — · WET |
-| FX | AMP | any | DRIVE · BASS · MID · TREBLE | PRESENCE · CAB · LEVEL · WET |
-| MIX | MIX | any | LEVEL 1 · PAN 1 · DELAY 1 · REVERB 1 | MAIN · COMP · PUNCH · WIDTH |
+| FX | DESK | any | MODE · FEEDBACK · TONE · SMEAR | DECAY · DAMP · PRE-DLY · PUNCH |
+| FX | SLOTS SETUP | any | SLOT A · A MODEL · A SMEAR · SLOT B | B MODEL · B DIFFUSION · PUNCH MODEL · — |
+| FX | SLOTS SEND A | any | MODE · *TIME* · FEEDBACK · TONE | SPREAD · MOD · HPF · RETURN |
+| FX | SLOTS SEND B | any | SIZE · DECAY · DAMP · PRE-DLY | WIDTH · MOD · LOW CUT · RETURN |
+| FX | SLOTS AMP | any | MODEL · DRIVE · BASS · MID | TREBLE · PRESENCE · CAB · LEVEL |
+| FX | SLOTS DUCK | any | SOURCE · DUCK 1 · DUCK DEPTH · DUCK REL | — · — · — · — |
+| FX | SLOTS MIX | any | PUNCH · RESO · WIDTH · — | — · — · — · — |
+| FX | SLOTS COMP | any | ACTIVE · THRESH · RATIO · ATTACK | RELEASE · MAKEUP · MIX · SC HPF |
+| MIX | MIX | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |
 | MIX | FILTER | any | FILTER · RESO · — · — | DRIVE · BITS · RATE · — |
-| MIX | EQ | any | — · — · — · — | LOW · MID · HIGH · — |
+| MIX | EQ | any | LOW 1 · MID 1 · HIGH 1 · — | LOW · MID · HIGH · — |
 | MIX | COMP | any | THRESH · RATIO · ATTACK · RELEASE | LOW CUT · MAKE-UP · — · COMP |
 | MIX | PUMP | any | PUSHED BY · LENGTH · FOLLOW · DEPTH | — · — · — · PUMP 1 |
 | MIX | EFFECT A | any | TIME · FEEDBACK · TONE · SPREAD | MOD · LOW CUT · SMEAR · DELAY 1 |
 | MIX | EFFECT B | any | SIZE · DECAY · DAMP · PRE-DLY | MOD · LOW CUT · DIFFUSION · REVERB 1 |
+| MIX | SHIFT HELD | any | FILTER · WIDTH · LOW · HIGH | COMP · LENGTH · INTO REVERB · MAIN |
 | SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE (SHIFT: more) | SCROLL · SCROLL x3 · BRIGHT · LENGTH |
 | DECK | TABLE | any | CARD 1 · — · — · — | — · — · — · — |
 | DECK | SONG | any | *GROUND* · *TIMES* · LOOP · STARTER | *KIT* · BARS G1 · TEMPO G1 · ROUND |

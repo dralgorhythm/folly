@@ -328,9 +328,39 @@ static void anotherWorld() {
     ok(!p.lcd.owed(), "present() leaves nothing owed");
 }
 
+// A new place uncovered a few tiles at a time (gfx::Canvas::open): beside what is open the panel keeps the old picture, and it ends as the new one, also
+// when the place changes again half way, from the other side.
+static void uncovered() {
+    using board::Lcd;
+    Pair p;
+    gfx::Canvas cv(gArena, sizeof(gArena));
+    std::vector<uint16_t> want((size_t)gfx::kWidth * gfx::kHeight);
+    const auto show = [&](core::UnitId world, int mark, int x0, int x1, const std::string& what) {
+        const gfx::Backdrop* bd = testBackdrops().find(world);
+        if (!bd) { ok(false, "a World's backdrop to draw"); return; }
+        cv.begin(*bd);
+        cv.fill(20 + mark * 90, 200, 60, 60, 0xf0c060);   // something that moves while it opens
+        cv.open(x0, x1);
+        const size_t at = gLcdBus.writes.size();
+        p.lcd.present(cv);
+        for (size_t i = at; i < gLcdBus.writes.size(); ++i) Pair::put(p.panel, gLcdBus.writes[i]);
+        for (int y = 0; y < gfx::kHeight; y += Lcd::kStripRows) cv.raster(&want[(size_t)y * gfx::kWidth], y, Lcd::kStripRows, x0, x1);
+        ok(p.panel == want, what);
+        ok((int)p.lcd.tilesRastered <= (x1 - x0) / Lcd::kTileW * Lcd::kStrips, what + ": only what is open is drawn");
+    };
+    constexpr int kW = gfx::kWidth, kStep = 5 * gfx::Canvas::kOpenBy;
+    show(core::unit::Loom, 0, 0, kW, "the first place, whole");
+    for (int w = kStep; w <= kW; w += kStep) show(core::unit::Tombola, w / kStep, kW - w, kW, "uncovered from the right, " + std::to_string(w));
+    show(core::unit::Tombola, 2, 0, kW, "and it goes on");
+    for (int w = kStep; w <= kW / 2; w += kStep) show(core::unit::Loom, w / kStep, 0, w, "from the left, " + std::to_string(w));
+    for (int w = kStep; w <= kW; w += kStep) show(core::unit::Fireflies, w / kStep, kW - w, kW, "another half way, " + std::to_string(w));
+    show(core::unit::Fireflies, 1, 0, kW, "and it is all there");
+}
+
 int main() {
     shippedPresets();
     anotherWorld();
+    uncovered();
     byteStability();
     toastOver();
 

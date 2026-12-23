@@ -33,6 +33,7 @@
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
 #include "engines/Prism.h"
+#include "fx/lane/LaneFx.h"
 #include "engines/Registry.h"
 #include "gfx/Canvas.h"
 #include "gfx/Cast.h"
@@ -196,6 +197,7 @@ struct Rig {
     // playing, `ms` after lane `lane` sounded
     void struckLane(int lane, uint32_t ms) { tp.playing = 1; tp.hitAtMs[lane] = sv.now; sv.now += ms; }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
+    void rests() { for (int i = 0; i < 20; ++i) { sv.now += 33; ui->tick(); } }   // the hand: what waits for it lands, and is there
     void muteKeys(std::initializer_list<int> lanes) {   // left M held, these lanes tapped
         ui->keyDown(Key::Mute); sv.now += 300; ui->tick();
         for (int l : lanes) { ui->layerDown(l); ui->layerUp(l); }
@@ -299,6 +301,13 @@ inline void fourMovers(Rig& r) {
     m[1] = {moverWave(audio::Wave::Triangle), MTGT_PITCH, (uint8_t)audio::WaveStart::EachNote, 0, 300, 48, 0, 0, 0};
     m[2] = moverOn(moverWorld(0, 0), MTGT_PAN, 700);
     m[3] = moverOn(MSRC_VEL, MTGT_SEND_B, 700, MFOL_PER_HIT);
+}
+inline void slotMovers(Rig& r) {
+    Sound& s = r.pj->sounds[0];
+    const core::UnitId held[cap::kLaneFx] = {core::unit::LaneChorus, core::unit::LaneAmp, core::unit::LaneDelay};
+    for (int k = 0; k < cap::kLaneFx; ++k) { s.slots.rec[k].effect = held[k]; fx::lane::defaults(*fx::lane::find(held[k]), s.slots.rec[k].v); }
+    const uint8_t to[cap::kMovers] = {slotTarget(0, 2), slotTarget(0, 3), slotTarget(1, 3), slotTarget(2, 0)};   // CHORUS DEPTH and FDBK, AMP TREBLE, DELAY WET
+    for (int i = 0; i < cap::kMovers; ++i) s.movers[i].target = to[i];
 }
 inline void playMovers(Rig& r, int blocks) {
     const Mover* m = r.pj->sounds[0].movers;
@@ -728,13 +737,16 @@ inline const ScreenStateList& screenStates() {
         {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
         // choosing (B10): over the scene playing; a slot's first world on a lane of steps, which three bars will give it; one that hears a lane
         {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Ok); }},
-        {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.ui->turn(1, 1); }},
-        {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); }},
+        {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.rests(); r.ui->turn(1, 1); r.rests(); }},
+        {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); r.rests(); }},
         // MOD (W100): four movers at work, all of them at rest, and the one turned last opened: a sweep slower than a bar, and a run from each hit
         {"movers", [](Rig& r) { fourMovers(r); r.key(Key::Amp); playMovers(r, 5 * 375 + 180); }},
         {"movers_rest", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Amp); }},
         {"movers_one", [](Rig& r) { fourMovers(r); r.sound(0).movers[0].rate = 768; r.key(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},
         {"movers_each_note", [](Rig& r) { fourMovers(r); r.key(Key::Amp); r.ui->turn(1, 1); r.key(Key::Right); playMovers(r, 2 * 375); }},
+        // movers on the lane's own effects (#1240), with the longest names there are
+        {"movers_effects", [](Rig& r) { fourMovers(r); slotMovers(r); r.key(Key::Amp); playMovers(r, 5 * 375); }},
+        {"movers_effects_one", [](Rig& r) { fourMovers(r); slotMovers(r); r.key(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},
         // what a mover does shows on the knob it turns: the demo's kick on its own pages, playing: TUNE A and B up the octave, BEND and the DECAYs where they sound now
         {"listen_knobs", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Excite).key); r.play(2 * 375); }},
         {"listen_knobs_body", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Body).key); r.play(2 * 375); }},

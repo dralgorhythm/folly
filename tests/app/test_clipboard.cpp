@@ -145,6 +145,9 @@ static void anotherSong() {
     setLock(from->grounds[0], stepPos(4, 2), 3, 11);
     setLock(from->grounds[0], stepPos(5, 2), 3, 11);
     setLock(from->grounds[0], stepPos(6, 2), 3, 11);
+    from->sounds[6].slots.rec[0].effect = from->sounds[6].slots.rec[1].effect = to->sounds[6].slots.rec[0].effect = core::unit::LaneRoom;
+    to->sounds[6].slots.rec[1].effect = core::unit::LaneChorus;
+    from->grounds[0].laneFxOff = laneFxBit(6, 0) | laneFxBit(6, 1);
     std::unique_ptr<Clipboard> c(new Clipboard);
     c->putPattern(*from, 0);
     Pasted r = pasteGround(*to, 1, c->pattern());
@@ -159,6 +162,7 @@ static void anotherSong() {
     ok(to->sounds[5].engine == core::unit::Prism && r.other == lanePlaysOn(*to, g, 5), "a lane with a sound keeps it");
     ok(lockValue(g, stepPos(4, 2), 3, -1) == 11 && lockValue(g, stepPos(6, 2), 3, -1) == 11, "locks land where the engine is the one they were made on");
     ok(lockValue(g, stepPos(5, 2), 3, -1) == -1, "and nowhere else");
+    ok(g.laneFxOff == laneFxBit(6, 0), "nor does it switch off another effect than the one it was made on");
 
     int n = 0;
     for (const Phrase& ph : to->phrases) n += ph.id != 0;

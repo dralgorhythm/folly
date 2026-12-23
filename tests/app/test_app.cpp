@@ -25,6 +25,7 @@
 #include "app/MidiMap.h"
 #include "app/Mint.h"
 #include "app/Model.h"
+#include "app/OldAmp.h"
 #include "app/Roles.h"
 #include "engines/ColourParams.h"
 #include "engines/Drum.h"
@@ -1369,6 +1370,122 @@ static void testStepRecord() {   // design L9 (U03 #158): held REC writes what t
     ok(r.ui->mode() == Mode::Record || has(r.ui->toast() ? r.ui->toast() : "", "DEVICE ONLY"), "SHIFT + REC opens the audio recorder");
 }
 
+// MIX (#1188): eight knobs of the lane, and behind them, while nine dots is held, eight of everything
+static void testTheatrePump() {   // a lane's PUMP says why when nothing would be heard of it
+    Rig r;
+    r.home();
+    r.key(Key::Mixer);
+    r.ui->turn(5, 1);
+    ok(has(r.toast(), "LANE 1 PUMPS OTHERS"), "the lane the others follow: " + r.toast());
+    r.sv.now += 5000;
+    r.key(Key::Down);
+    r.ui->turn(5, 1);
+    ok(!has(r.toast(), "PUMP"), "a lane that pumps says nothing: " + r.toast());
+    r.pj->fx.comp[kFxDuckDepth] = 0;
+    r.ui->turn(5, 1);
+    ok(has(r.toast(), "PUMP'S PAGE: DEPTH 0"), "nor does it pump with no DEPTH: " + r.toast());
+}
+
+static void testTheatreReach() {   // what issue 1188 promises of the way there
+    Rig r;
+    r.home();
+    r.key(Key::Mixer);
+    r.ui->layerDown(4); r.ui->layerUp(4);
+    r.ui->turn(5, 60);
+    ok(r.pj->sounds[4].colour[engines::colour::DUCK] == 600, "the bass pumps, from HOME in two presses and one turn");
+    for (const Key way : {Key::Right, Key::Left})
+        for (int i = 1; i <= 3; ++i) {   // count-ok: presses
+            Rig s;
+            s.home();
+            s.key(Key::Mixer);
+            for (int k = 0; k < i; ++k) s.key(way);
+            ok(s.ui->face() == (way == Key::Right ? i : MixPages::PAGES - i), "each page is three presses from the stage at most: " + std::to_string(s.ui->face()));
+        }
+    ok(MixPages::PAGES - 1 <= 2 * 3, "and no page is left out");   // count-ok: three each way
+}
+
+static void testTheatreLayers() {
+    Rig r;
+    r.home();
+    r.key(Key::Mixer);
+    const auto gold = [&](int i) { return ((const Ui&)*r.ui).theatre()->gold(i); };
+    const auto rests = [&] { r.sv.now += 301; r.ui->tick(); };
+    ok(r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1", "the lane's: " + r.labels(0) + "," + r.labels(4));
+    const uint32_t lane = r.cell(0).col;
+    r.ui->keyDown(Key::Shift);
+    ok(r.label(0) == "FILTER" && r.label(1) == "WIDTH" && r.label(2) == "LOW" && r.label(3) == "HIGH" && r.label(4) == "COMP" && r.label(5) == "LENGTH" && r.label(7) == "MAIN", "everything's: " + r.labels(0) + "," + r.labels(4));
+    ok(r.cell(0).col != lane && !has(r.cell(0).tag.c_str(), "FAST"), "in gold, and no knob is a fast one");
+    r.sv.now += 2000;
+    r.ui->tick();
+    UiFrameState held;
+    r.ui->frame(held);
+    ok(!held.shiftMap, "nine dots held here never draws the key map");
+    const int main = r.pj->master;
+    r.ui->turn(7, -1);
+    ok(r.pj->master == main - 1, "a click there is one value");
+    const int16_t send = r.pj->sounds[0].colour[engines::colour::REVERB];
+    r.ui->keyUp(Key::Shift);
+    ok(gold(7) && !gold(0) && r.label(7) == "MAIN", "nine dots let go too soon: the knob that turns stays what it is, the others go");
+    r.ui->turn(7, -1);
+    ok(r.pj->master == main - 2 && r.pj->sounds[0].colour[engines::colour::REVERB] == send, "its last click is still MAIN's");
+    rests();
+    ok(!gold(7), "it rested: it is the lane's again");
+    r.ui->turn(7, 5);
+    ok(r.pj->master == main - 2 && r.pj->sounds[0].colour[engines::colour::REVERB] != send, "and turns the lane's send");
+    rests();
+    r.ui->turn(0, -4);   // LEVEL, then FILTER with the same knob: two gestures
+    rests();
+    const int16_t level = r.pj->sounds[0].colour[engines::colour::LEVEL], filter = r.pj->fx.punch[kPunchAmount];
+    r.shiftTurn(0, -6);
+    ok(r.pj->fx.punch[kPunchAmount] != filter, "FILTER turns");
+    r.key(Key::SongK);
+    ok(r.pj->fx.punch[kPunchAmount] == filter && r.pj->sounds[0].colour[engines::colour::LEVEL] == level, "UNDO takes the gold turn alone");
+    rests();
+    r.shiftTurn(4, 2);   // COMP
+    rests();
+    r.shiftKey(Key::Ok);
+    ok(r.ui->mode() == Mode::Mixer && r.ui->face() == MixPages::Comp, "nine dots + three bars: the page of the gold knob turned last");
+    r.key(Key::Mixer);
+    r.key(Key::Mixer);
+    if (r.ui->mode() != Mode::Mixer) r.key(Key::Mixer);
+    ok(r.ui->face() == 0, "MIX opens on the theatre");
+    r.shiftTurn(7, 1);
+    rests();
+    r.shiftKey(Key::Ok);
+    ok(r.ui->face() == 0 && has(r.toast(), "NO PAGE"), "MAIN has none, and it says so");
+    const Ground before = r.pj->grounds[0];
+    r.key(Key::Clear);
+    ok(!memcmp(&before, &r.pj->grounds[0], sizeof before) && has(r.toast(), "PAGES BESIDE"), "the small ring does nothing here and says where it works");
+    r.key(Key::Ok);
+    ok(r.ui->mode() == Mode::Sound, "three bars alone opens the lane's sound");
+}
+
+// ... and a step's lock stays open there: the lane's knobs and everything's are the step's own, and what does not lock says so
+static void testTheatreLock() {
+    Rig r;
+    r.home();
+    r.pj->grounds[0].lanes[2].source = SRC_STEPS;
+    r.tap(2);
+    r.key(Key::Sub);
+    r.hold(3, 700);
+    ok(r.ui->ps.lockOn, "a step's lock is open");
+    r.key(Key::Mixer);
+    ok(r.ui->ps.lockOn && r.ui->mode() == Mode::Mixer, "MIX keeps it");
+    const int16_t level = r.pj->sounds[2].colour[engines::colour::LEVEL];
+    r.turn(0, -8);
+    ok(r.pj->sounds[2].colour[engines::colour::LEVEL] == level && r.cell(0).lock, "LEVEL is the step's own");
+    const int main = r.pj->master;
+    r.sv.now += 400;
+    r.ui->tick();
+    r.shiftTurn(7, -3);
+    ok(r.pj->master == main && has(r.toast(), "NOT LOCKABLE"), "MAIN does not lock, and says so");
+    r.sv.now += 400;
+    r.ui->tick();
+    const int16_t filter = r.pj->fx.punch[kPunchAmount];
+    r.shiftTurn(0, -5);
+    ok(r.pj->fx.punch[kPunchAmount] == filter && r.pj->grounds[0].nLocks > 1, "FILTER is the step's own too");
+}
+
 // B5, B8: a lane key plays on the pages that shape a sound, in silence elsewhere; M held, the lane keys mute their lanes
 static void testLaneKeyHands() {
     Rig r;
@@ -1901,7 +2018,7 @@ static void testCost() {
         setSend(*o.pj, 0, 1, 80);
         ok(voiceTotal(*o.pj) > kVoiceBudget, "a project that asks too much goes over: " + std::to_string(voiceTotal(*o.pj)));
     }
-    r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(4) == "MAIN" && r.label(6) == "PUNCH", "MIX (design 5): LEVEL PAN SEND A SEND B / MAIN COMP PUNCH WIDTH: " + r.labels(0) + "," + r.labels(4));
+    r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1" && r.label(6) == "DELAY 1", "MIX: LEVEL PAN LOW HIGH / COMP PUMP DELAY REVERB, all the lane's: " + r.labels(0) + "," + r.labels(4));
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
     {   // the panel's ladder follows a sound's own knobs, as the instrument's does: the step a message names is the step taken
         Rig o;
@@ -2328,6 +2445,27 @@ static void testLearn() {
         printf("learn: %d knobs learn, %d say no\n", learned, not_);
         ok(learned > 60 && !wrong, "each learned knob moves its own value and nothing else: " + std::to_string(learned) + ", wrong " + std::to_string(wrong));
     }
+    {   // a value of an effect in a lane's slot: one knob to a controller, to the song and to TEMP, for as long as the slot holds that effect
+        Rig r;
+        fx::lane::Settings& t = r.pj->sounds[3].slots;
+        t.rec[1].effect = core::unit::LaneDelay;
+        const auto off = [&](const void* p) { return (uint32_t)((const uint8_t*)p - (const uint8_t*)r.pj); };
+        const KnobRef k = knobAt(*r.pj, 0, off(&t.rec[1].v[2]));
+        LearnedSpot at;
+        int n = 0;
+        const core::ParamDef* d = engines::paramsOf(core::unit::LaneDelay, &n);
+        ok(k == KnobRef{KnobRef::Effect, 3, 18, core::unit::LaneDelay} && knobSpot(*r.pj, 0, k, at) && at.at == &t.rec[1].v[2] && at.lo == d[2].lo && at.hi == d[2].hi && at.def == d + 2, "a slot's knob can be learned");
+        ok(!knobAt(*r.pj, 0, off(&t.rec[1].effect)).kind && !knobAt(*r.pj, 0, off(&t.rec[0].v[2])).kind && !knobAt(*r.pj, 0, off(&t.order)).kind, "which effect it is, an empty slot and the order are no knobs");
+        ok(!strcmp(knobName(SongKnob{core::unit::LaneDelay, MoveKind::Slot, 18, 3}, engines::paramsOf), d[2].name), "it goes by its name");
+        LearnedList l, again;
+        l.learn(20, 0, k);
+        char text[LearnedList::kTextMax];
+        l.print(text, sizeof text);
+        again.parse(text);
+        ok(again.count() == 1 && again.at(0).knob == k, "the card's file keeps it");
+        t.rec[1].effect = core::unit::LaneRoom;
+        ok(!knobSpot(*r.pj, 0, k, at), "another effect there: it does nothing");
+    }
     {   // the file: junk is skipped, the longest list fits
         LearnedList l;
         l.parse("74 3 V 0 65535 12\nhello\n\n300 1 V 0 1 1\n7 0 V 0 1 1\n7 17 V 0 1 1\n8 1 X 0 1 1\n9 1 W 1 0 4\n10 1 V 1");
@@ -2704,9 +2842,10 @@ static void testSilentKnobs() {
                 return s;
             };
             const auto s0 = snap();
-            q.shiftTurn(k, 1);
+            const auto turns = [&](int by) { if (q.ui->mode() == Mode::Mixer) q.turn(k, by); else q.shiftTurn(k, by); };   // (there nine dots shows other knobs)
+            turns(1);
             bool changed = snap() != s0;
-            if (!changed) { q.shiftTurn(k, -1); changed = snap() != s0; }
+            if (!changed) { turns(-1); changed = snap() != s0; }
             if (!changed) silent += std::string(m.name) + " " + c.label.c_str() + ", ";
         }
     ok(silent.empty(), "every knob that looks like a setting changes something: " + silent);
@@ -2870,7 +3009,7 @@ static void testSamplePaths() {
             l.items[i].length = 100;
             used += 100;
         }
-        bool keep[kMaxSamples] = {};
+        SampleSet keep;
         keep[i0] = keep[i2] = true;
         static SampleCache room;
         // a hole where the unused one lies: the others stay where they are. None long enough: nothing is dropped
@@ -3273,7 +3412,8 @@ static void testShedFloor() {
                 const int at = draw(0, 3);
                 so.params[p] = (int16_t)(at == 0 ? k.lo : at == 1 ? k.hi : draw(k.lo, k.hi));
             }
-            for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            for (int c = 0; c < engines::colour::kOfSound; ++c) so.colour[c] = (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            so.colour[engines::colour::COMP] = (int16_t)(n % 3 * 500);   // (the lane's strip, on two times of three)
             // a patch made only to be costed (HitCtx::costOnly) costs what the one that plays does, whole and with each rung taken
             // on the one before it, as the ladder asks (the lanes shed a whole patch once)
             alignas(16) unsigned char plays[cap::kPatchBytes], costed[cap::kPatchBytes], shed[cap::kPatchBytes];
@@ -3292,7 +3432,8 @@ static void testShedFloor() {
             whole = fmaxf(whole, pd.voiceAt[0]);
             // only COLOUR moves: the description recoloured is the one worked out from nothing (what a card on every lane relies on)
             cost::PartDesc re = pd;
-            for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = draw(0, 1) ? engines::colour::kParamDefs[c].def : (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            so.colour[engines::colour::LOW] = (int16_t)(n % 2 * 60);
+            for (int c = 0; c < engines::colour::kOfSound; ++c) so.colour[c] = draw(0, 1) ? engines::colour::kParamDefs[c].def : (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
             recolourDesc(*pj, 0, pj->sounds[0], re);
             const cost::PartDesc fresh = partDesc(*pj, 0);
             bool same = re.details == fresh.details && re.amp == fresh.amp;
@@ -3467,7 +3608,7 @@ static void testParts() {
         ok(writeProject(*v, sink), "write ten sounds");
         Project* out = new Project; Project* scratch = new Project;
         MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out) && out->sounds[9].colour[engines::colour::LEVEL] == v->sounds[9].colour[engines::colour::LEVEL] && out->fx.amp[9][0] == 4 &&
+        ok(readProject(src, *scratch, *out) && out->sounds[9].colour[engines::colour::LEVEL] == v->sounds[9].colour[engines::colour::LEVEL] && out->sounds[9].slots.rec[0].effect == core::unit::LaneAmp && out->sounds[9].slots.rec[0].v[1] == 3 &&
            out->fx.slots[0] == SLOT_CHORUS && out->fx.slots[1] == SLOT_DELAY && out->fx.punch[kPunchModel] == 1 && out->fx.punch[kPunchAmount] == 100,
            "sound 10 comes back from the card, and the slots and PUNCH with it");
         delete v; delete out; delete scratch;
@@ -3870,7 +4011,7 @@ static void testSlices() {
         ok(sliceMapFor(*p, 200) != nullptr && sliceMapFor(*p, 200)->sample >= 100, "a map no lane plays can go");
         for (int i = 0; i < kSliceMaps; ++i) laneEd(*p, 1 + i / 8, 7).st[i % 8].setLock(lockKey(PG_SMP, 0), (int16_t)(100 + i));   // (step locks: ten sounds are fewer than the maps)
         ok(sliceMapFor(*p, 200) == nullptr, "and all sixteen in use are safe");
-        bool used[kMaxSamples];
+        SampleSet used;
         Project* q = new Project;
         makeDefaultProject(*q);
         setSlices(*q, 321, {0, 10}, 100);
@@ -5877,6 +6018,49 @@ static void testPresetFx() {
         ok(memcmp(&q.pj->fx, &pre, sizeof(pre)) == 0, "and every shared effect");
         ok(q.pj->fx.comp[0] == 1 && sendOf(*q.pj, (part2 + 1) % 3, 0) == 33, "and the compressor and the other part's send");
     }
+    // a preset that brings an amp puts it in a slot, first, and the next one takes it out again; what the player chose stays
+    {
+        int amped = -1;
+        const auto brings = [](int i) {   // 1 an amp, 0 none, -1: no PRISM sound of the card's
+            if (presetEngine(i) != core::unit::Prism || !presetLoad(i)) return -1;
+            FxSettings x;
+            defaultFx(x);
+            applyPresetFx(x, 0, i);
+            return x.amp[0][0] ? 1 : 0;
+        };
+        for (int k = 0; k < presetCount() && amped < 0; ++k) if (brings(presetIdAt(k)) == 1) amped = presetIdAt(k);
+        ok(amped >= 0, "(a preset with an amp)");
+        Rig q;
+        fx::lane::Settings& s = q.pj->sounds[0].slots;
+        s.rec[0].effect = core::unit::LaneDelay;
+        const fx::lane::Record mine = s.rec[0];
+        const FxSettings fx0 = q.pj->fx;
+        presetLoad(amped);
+        ok(q.ui->debugLoadPreset(0, amped) && soundsAmp(s) == 1 && s.places()[0] == 1 && q.pj->fx.amp[0][0] == fx0.amp[0][0], "a preset's amp goes first among the lane's effects");
+        Rig n;
+        const int lane = n.ui->part();
+        fx::lane::Settings& t = n.pj->sounds[lane].slots;
+        t = s;
+        setLock(n.pj->grounds[3], stepPos(lane, 0), slotLockKey(1, 2), 900);
+        Mover* const mv = n.pj->sounds[lane].movers;
+        mv[2] = mv[3] = Mover{};
+        mv[2].source = mv[3].source = moverWorld(0, 0);
+        mv[2].depth = mv[3].depth = 500;
+        mv[2].target = slotTarget(0, 0);   // on the player's own DELAY
+        mv[3].target = slotTarget(1, 1);   // on the amp that came with the sound
+        const auto onRecord = [&](int r) { int c = 0; for (int i = 0; i < cap::kMovers; ++i) c += mv[i].source != MSRC_OFF && isSlotTarget(mv[i].target) && slotRecord(mv[i].target) == r; return c; };
+        n.key(Key::PartK);
+        int row = 0;
+        while (row < n.ui->browseCount() && brings(n.ui->browseItem(row)) != 0) ++row;
+        while (n.ui->browseIdx() < row) n.key(Key::Down);
+        n.key(Key::Ok);
+        ok(soundsAmp(t) < 0 && !memcmp(&t.rec[0], &mine, sizeof mine) && t.rec[1].effect == core::kNoUnit, "the next sound takes it out, and nothing else");
+        ok(n.pj->grounds[3].nLocks == 0, "with the steps' locks on it, in every Ground");
+        ok(onRecord(0) == 1 && onRecord(1) == 0, "and the mover on it; the one on the player's own effect stays");
+        n.key(Key::SongK);
+        ok(onRecord(1) == 1, "undo brings that mover back");
+        ok(soundsAmp(t) == 1 && lockValue(n.pj->grounds[3], stepPos(lane, 0), slotLockKey(1, 2), -1) == 900, "undo brings both back");
+    }
     // a preset whose file cannot be read: a toast, and nothing changes
     {
         DirPresets& dp = shippedPresets();
@@ -7381,7 +7565,7 @@ static void testWorldPage() {
     r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "POUR" && r.val(7) == "-", "the arrows show slot B (Sandpile); this lane does not play it, so CHANNEL is off");
     r.turn(7, 1); ok(g.lanes[3].channel == 2, "and turning it changes nothing");
     r.key(Key::Left); ok(r.ui->face() == 0, "and back to A");
-    r.key(Key::Stop); ok(!asks(), "stopped, WORLD asks for no frame");
+    r.key(Key::Stop); r.sv.now += 5000; r.ui->tick(); ok(!asks(), "stopped, WORLD asks for no frame");
     r.key(Key::Flt2); r.sv.now += 5000; r.ui->tick(); ok(!asks(), "nor does a scene");
     r.tp.hitAtMs[r.ui->sel()] = r.sv.now; ok(asks(), "but a sound played by hand plays out in it");
     r.sv.now += 5000; r.ui->tick(); ok(!asks(), "and then it rests");
@@ -7390,7 +7574,7 @@ static void testWorldPage() {
     ok(r.ui->face() == 1 && r.val(7) == "GRAIN", "another lane selected: the page follows its slot (lane 5 taps B on GRAIN)");
     // an empty slot: nothing to turn, and the page says so
     makeDefaultProject(*r.pj);
-    ok(r.label(0) == "WORLD" && r.val(0) == "NONE" && r.cell(1).dis, "no world in the slot: the top knobs choose one (B10)");
+    ok(r.label(0) == "WORLD" && r.val(0) == "EMPTY" && r.cell(1).dis, "no world in the slot: the top knobs choose one (B10)");
     r.turn(0, 1);
     r.key(Key::Ok);
     ok(r.label(0) == "RATE" && r.pj->grounds[r.tp.pat].lanes[r.ui->sel()].source == SRC_WORLD, "chosen, three bars gives it to the lane and brings its own knobs");
@@ -7557,8 +7741,20 @@ static void testMixHold() {
     ok(has(knob(), " +1"), "the knob says one more lane turns with it: " + knob());
     r.turn(0, -4);
     ok(level(1) == -120 && level(4) == -220 && level(2) == other, "two keys held: both levels move by the same, no other");
-    r.turn(4, -1);
-    ok(r.pj->master != master && level(1) == -120, "the bottom row is still the whole mix");
+    for (const auto& [knob, colour] : {std::pair{2, engines::colour::LOW}, {3, engines::colour::HIGH}, {4, engines::colour::COMP}}) {   // count-ok: their places
+        r.sv.now += 1000;   // (a turn of its own)
+        const std::vector<int16_t> was(r.pj->sounds[1].colour, r.pj->sounds[1].colour + cap::kColourParams);
+        r.turn(knob, 3);
+        int moved = 0;
+        for (int i = 0; i < cap::kColourParams; ++i) moved += r.pj->sounds[1].colour[i] != was[i];
+        ok(moved == 1 && r.pj->sounds[1].colour[colour] > 0 && r.pj->sounds[1].colour[colour] == r.pj->sounds[4].colour[colour] && !r.pj->sounds[2].colour[colour], "and their tone and COMP too, and nothing else");
+        for (const int l : {1, 4}) r.pj->sounds[l].colour[colour] = 0;
+        r.ui->settle();
+    }
+    r.sv.now += 400;
+    r.shiftTurn(7, -1);
+    ok(r.pj->master != master && level(1) == -120, "with nine dots held it is still the whole mix");
+    r.sv.now += 400;
     r.ui->layerUp(1);
     r.turn(0, -1);
     ok(level(1) == -120 && level(4) == -225, "one key let go: its lane stays");
@@ -8321,6 +8517,10 @@ int main() {
     testFirstTenMinutes();
     testHand();
     testStepRecord();
+    testTheatreLayers();
+    testTheatrePump();
+    testTheatreReach();
+    testTheatreLock();
     testLaneKeyHands();
     testSolo();
     testPatterns();

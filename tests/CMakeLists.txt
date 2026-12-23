@@ -271,7 +271,7 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # The mode controllers (firmware/src/app/modes/) over the app::Panel boundary, with no app::Ui: a host unit test proving each is constructible from
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 set(_panel_srcs ${FW_APP_SRCS})
-list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
+list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiMarks|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
 add_executable(panel_modes_test app/test_panel_modes.cpp ${_panel_srcs} ${FW_ENGINES})
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
@@ -496,6 +496,11 @@ target_include_directories(mix_pages_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..
 with_engines(mix_pages_test)
 target_compile_options(mix_pages_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME mix_pages COMMAND mix_pages_test)
+add_executable(picker_test app/test_picker.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(picker_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(picker_test)
+target_compile_options(picker_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME picker COMMAND picker_test)
 
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
 # float variant), the sampler, the sequencer. render_song plays a project into a WAV file.
@@ -863,6 +868,12 @@ target_compile_definitions(lane_scope PRIVATE FX_HALF_RATE=1)
 target_compile_options(lane_scope PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_scope PRIVATE fw_dsp_float)
 add_test(NAME lane_scope COMMAND lane_scope)
+add_executable(lane_strip fx/lane_strip.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # LOW, MID, HIGH and COMP of a lane: untouched at 0, each its own part, no click, as loud as before
+target_include_directories(lane_strip PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(lane_strip PRIVATE FX_HALF_RATE=1)
+target_compile_options(lane_strip PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(lane_strip PRIVATE fw_dsp_float)
+add_test(NAME lane_strip COMMAND lane_strip)
 add_executable(mix_finish fx/mix_finish.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the mix's DRIVE, BITS and RATE, and INTO REVERB: off nothing runs, a turn never clicks
 target_include_directories(mix_finish PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(mix_finish PRIVATE FX_HALF_RATE=1)
@@ -1002,6 +1013,8 @@ endif()
 file(GLOB_RECURSE _own CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 list(FILTER _own EXCLUDE REGEX "/tests/(ref|build[^/]*)/|/fastmath_check\\.cpp$")
 set_property(SOURCE ${_own} DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/play APPEND PROPERTY COMPILE_OPTIONS -O1)
+# ... and the bench that plays every sound for four minutes of a check: a quarter of that was its own loops
+set_property(SOURCE app/card_kit.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)
 
 # Compile each shared firmware source once per set of flags it can see, not once per test binary (CI's host tier was ~1,300
 # compiles a run on two cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined

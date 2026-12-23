@@ -148,12 +148,22 @@ LOW CUT: Keeps low notes out of them, so a bass stays firm.
 [MIX]
 LEVEL: The lane's volume.
 PAN: Left or right.
-DELAY: How much goes to send A, a delay unless you change it.
-REVERB: How much goes to send B, a reverb unless you change it.
-MAIN: The volume of everything.
-COMP: The compressor on the whole mix.
-PUNCH: One big gesture on the whole mix.
+LOW: The lane's low notes, more or less.
+HIGH: The lane's high notes, more or less.
+COMP: Evens out the lane's hits.
+PUMP: How far the lane steps back when the kick lands.
+DELAY: How much goes to effect A, a delay unless you change it.
+REVERB: How much goes to effect B, a reverb unless you change it.
+
+[MIX SHIFT HELD]
+FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off. Its page can make it REPEAT or TAPE.
 WIDTH: The whole mix, from mono to extra wide.
+LOW: The low notes of everything.
+HIGH: The high notes of everything.
+COMP: The compressor on the whole mix.
+LENGTH: How long the lanes take to come back after a kick.
+INTO REVERB: How much of effect A goes on into effect B.
+MAIN: The volume of everything.
 
 [MIX FILTER]
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
@@ -589,6 +599,8 @@ NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can 
 NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
 NothingToSave: This page has nothing to keep. Songs are saved on {{key:PROJECTS}}.
 NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
+ClearWorksBeside: The stage has nothing to clear. {{key:FACE ON}} goes to the effects' pages, and there {{key:CLEAR}} puts one back.
+NoPageBeside: Everything these two do is on their knob. The other gold knobs each have a page.
 NothingCopied: Copy a lane first: {{key:COPY}}.
 NoSongCopied: Turn {{knob:PROJECTS/ROW}} to one of your songs and press {{key:COPY}} first.
 StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} empties it.

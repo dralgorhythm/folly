@@ -3,6 +3,7 @@
 
 #include "app/Cards.h"
 #include "app/Kit.h"
+#include "app/OldAmp.h"
 #include "app/Row.h"
 
 #include "app/SampleLib.h"
@@ -584,7 +585,7 @@ const SliceMap* findSlices(const Project& pj, int sample) {
 SliceMap* sliceMapFor(Project& pj, int sample) {
     for (SliceMap& m : pj.slices) if (m.sample == sample) return &m;
     for (SliceMap& m : pj.slices) if (m.sample < 0) return &m;
-    static bool played[kMaxSamples];
+    static SampleSet played;
     samplesUsed(pj, played, kMaxSamples);
     for (SliceMap& m : pj.slices) if (m.sample >= kMaxSamples || !played[m.sample]) return &m;
     return nullptr;
@@ -611,8 +612,8 @@ LoopFit* loopFitFor(Project& pj) {
     return nullptr;
 }
 
-void samplesUsed(const Project& pj, bool* used, int count) {
-    for (int i = 0; i < count; ++i) used[i] = false;
+void samplesUsed(const Project& pj, SampleSet& used, int count) {
+    used.reset();
     for (int l = 0; l < cap::kLanes; ++l) {
         const Sound& so = pj.sounds[l];
         if (!core::playsSample(so.engine)) continue;
@@ -819,13 +820,36 @@ void applyKitSound(Project& pj, int lane, const Sound& in) {
     putKitSound(pj.sounds[lane], in);
 }
 
+DBOY_COLD int ampToSlot(fx::lane::Settings& s, int16_t* amp) {
+    int at = soundsAmp(s);
+    if (amp[0] == 0) {
+        if (at >= 0) s.rec[at] = {};
+        return -1;
+    }
+    if (at < 0) {
+        for (at = 0; at < cap::kLaneFx && s.rec[at].effect != core::kNoUnit;) ++at;
+        if (at == cap::kLaneFx) return -1;
+        int place = 0;
+        while (s.places()[place] != at) ++place;
+        for (; place > 0; --place) s.swap(place, place - 1);
+    }
+    fx::lane::Record r = {};
+    r.effect = core::unit::LaneAmp;
+    r.v[old_amp::kWet] = 1000;   // count-ok: thousandths
+    r.v[old_amp::kGain] = old_amp::kOwnGain;
+    for (int i = 0; i < kFxParams; ++i) {
+        r.v[old_amp::slotValue(i)] = old_amp::toSlot(i, amp[i]);
+        amp[i] = (int16_t)fxDefault(FX_AMP, i);
+    }
+    s.rec[at] = r;
+    return at;
+}
+
 void putLaneEffect(Project& pj, int lane, int record, const fx::lane::Record& r) {
     fx::lane::Record& now = pj.sounds[lane].slots.rec[record];
     if (now.effect != r.effect)
-        for (Ground& g : pj.grounds) {
-            clearEngineLocks(g, (LockLoss)laneFxBit(lane, record) << 16);   // count-ok: LockLoss's halves
-            g.laneFxOff &= ~laneFxBit(lane, record);
-        }
+        for (Ground& g : pj.grounds) clearEngineLocks(g, (LockLoss)laneFxBit(lane, record) << 16);   // count-ok: LockLoss's halves
+    if (now.effect != r.effect) clearSlotMovers(pj.sounds[lane].movers, record);
     now = r;
 }
 
@@ -836,6 +860,7 @@ LockLoss kitEngineLanes(const Project& pj, const Kit& k) {
 }
 
 void clearEngineLocks(Ground& g, LockLoss lanes) {
+    g.laneFxOff &= ~marksLost(lanes);
     uint16_t hit = 0;   // the lanes that had one: only their Ground::locked bits change
     for (int l = 0; l < cap::kLanes; ++l) if ((lanes & laneLoss(l)) && g.locked[l]) hit |= (uint16_t)(1u << l);
     if (!hit) return;

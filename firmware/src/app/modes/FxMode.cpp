@@ -1,8 +1,10 @@
 #include "app/modes/FxMode.h"
 
 #include "app/Fmt.h"
+#include "app/KnobTravel.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
+#include "app/modes/SoundMode.h"
 #include "engines/ColourParams.h"
 
 namespace app {
@@ -28,7 +30,24 @@ bool FxMode::anyDuck() const {
     return false;
 }
 
+int FxMode::laneColour(int param) const {
+    const int key = kLockColour + param;
+    return p_.lockHas(key) ? lockValue(p_.pattern(), p_.lockPos(), (uint8_t)key, 0) : p_.project().sounds[p_.curSound()].colour[param];
+}
+
 bool FxMode::describe(const Bind& bd, Cell& c) const {
+    if (bd.id == LaneColour) {
+        const core::ParamDef& d = engines::colour::kParamDefs[bd.arg];
+        const int s = p_.curSound(), v = laneColour(bd.arg);
+        const bool send = bd.arg == engines::colour::DELAY || bd.arg == engines::colour::REVERB;   // (named by what its slot holds)
+        c.label.add(send ? sendName(p_.project(), bd.arg == engines::colour::REVERB) : d.name).ch(' ').num(s + 1);
+        formatDisplay(c.value, d, v);
+        c.bar = travelOf(d, d.hi, v);
+        c.col = kPartHex[s];
+        c.lock = p_.lockHas(kLockColour + bd.arg);
+        c.idle = bd.arg == engines::colour::DUCK && s == p_.project().fx.comp[kFxDuckSource];   // the source never ducks itself
+        return true;
+    }
     if (bd.id != FxParam) return false;
     const Project& pj = p_.project();
     const int view = viewOf(bd.arg), idx = indexOf(bd.arg), lkey = lockKey(bd.arg), v = shown(bd.arg);
@@ -47,6 +66,13 @@ bool FxMode::describe(const Bind& bd, Cell& c) const {
 }
 
 bool FxMode::apply(const Bind& bd, int d) {
+    if (bd.id == LaneColour) {
+        const core::ParamDef& def = engines::colour::kParamDefs[bd.arg];
+        const int v = turnedParam(def, def.hi, laneColour(bd.arg), d);
+        if (p_.lockPos() >= 0) p_.lockTo(kLockColour + bd.arg, v);
+        else p_.project().sounds[p_.curSound()].colour[bd.arg] = (int16_t)v;
+        return true;
+    }
     if (bd.id != FxParam) return false;
     const int lkey = lockKey(bd.arg);
     if (p_.lockPos() >= 0 && lkey < 0) return true;
@@ -78,6 +104,7 @@ void FxMode::put(int arg, int v) {
 }
 
 bool FxMode::gap(const Bind& bd, float& g) const {
+    if (bd.id == LaneColour) { g = 0.0f; return true; }   // (it glides)
     if (bd.id != FxParam) return false;
     const int n = fxStops(p_.project().fx, viewOf(bd.arg), indexOf(bd.arg));
     g = n > 1 ? 1.0f / (float)(n - 1) : 0.0f;
@@ -85,7 +112,10 @@ bool FxMode::gap(const Bind& bd, float& g) const {
 }
 
 // The bar describe() sets, without building the cell (Ui::knobPlace)
-float FxMode::bar(const Bind& bd) const { return bd.id == FxParam ? fxPlace(p_.project().fx, viewOf(bd.arg), indexOf(bd.arg), shown(bd.arg)) : -1.0f; }
+float FxMode::bar(const Bind& bd) const {
+    if (bd.id == LaneColour) { const core::ParamDef& d = engines::colour::kParamDefs[bd.arg]; return travelOf(d, d.hi, laneColour(bd.arg)); }
+    return bd.id == FxParam ? fxPlace(p_.project().fx, viewOf(bd.arg), indexOf(bd.arg), shown(bd.arg)) : -1.0f;
+}
 
 void FxMode::switchOff(int fx, const char* name) {
     Ground& g = p_.pattern();

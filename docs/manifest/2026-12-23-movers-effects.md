@@ -1,0 +1,1 @@
+| 2026-12-23 | #1240 | Two new screen references, `movers_effects` and `movers_effects_one`; no older one changed | The MOD page can choose a value of the lane's own effects, and its longest names have to fit on the knobs | Jordan, in the go for the slots (2026-12-23) |

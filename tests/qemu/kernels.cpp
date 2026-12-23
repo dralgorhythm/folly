@@ -45,6 +45,7 @@
 #include "fx/FxTone.h"
 #include "fx/lane/LaneFx.h"
 #include "fx/lane/LaneScope.h"
+#include "fx/lane/LaneStrip.h"
 #include "gfx/Backdrop.h"
 #include "gfx/Canvas.h"
 #include "gfx/fonts/Fonts.h"
@@ -561,6 +562,19 @@ void scopeBlock() {
     for (int i = 0; i < fx::lane::LaneScope::kRings; ++i) scope->take(i, inL, inR, kBlock);
     scope->close(kBlock);
 }
+// fx.strip: a lane's LOW, MID, HIGH and COMP, all four off their 0 (fx/lane/LaneStrip.h)
+fx::lane::LaneStrip strip;
+fx::lane::LaneStrip::Law stripLaw;
+void stripSetup() {
+    static const int16_t v[] = {40, -30, 20, 600};
+    stripLaw.prepare(kRate);
+    strip.set(v);
+    strip.wake();
+}
+void stripBlock() {
+    for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; }
+    strip.process(stripLaw, outL, outR, kBlock);
+}
 // one line after another to be cleared, 2 KB of it a block
 void laneClearBlock() {
     if (!lanePool.clearing()) {
@@ -569,6 +583,16 @@ void laneClearBlock() {
         lanePool.give(u);
     }
     lanePool.step();
+}
+// fx.lane.three.moved: the same three with all four of a lane's movers on them, so each hands its values over every block (LaneChain::move)
+uint32_t laneMoves = 0;
+void laneFxMoved() {
+    const float by = (float)(++laneMoves % 64) * (1.0f / 128.0f) - 0.25f;   // count-ok: a saw of 64 blocks, half the travel
+    laneChain.move(0, 1, by);
+    laneChain.move(1, 0, by);
+    laneChain.move(1, 2, by);
+    laneChain.move(2, 1, by);
+    laneFxBlock();
 }
 // stress.voices: K6's voice stress (six lanes asking for 24 held voices, the whole pool, three of them chords) with the ladder at its bottom: a
 // load source that always reads an overrun. What this block costs is what the governor can save a full pool to, so it must fit.
@@ -1368,8 +1392,10 @@ const Kernel kKernels[] = {
     {"fx.lane.amp.turned", [] { laneFx({core::unit::LaneAmp}, 3); }, laneFxBlock},
     {"fx.lane.amp.lite", [] { laneFx({core::unit::LaneAmp}); laneChain.shed(0, 1); }, laneFxBlock},
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
+    {"fx.lane.three.moved", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxMoved},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
     {"fx.scope", scopeSetup, scopeBlock},
+    {"fx.strip", stripSetup, stripBlock},
     {"fx.grit", [] { grit.reset(); grit.set(500, 400, 300); memcpy(outL, inL, sizeof outL); memcpy(outR, inR, sizeof outR); },   /* the mix's DRIVE, BITS and RATE, all three */
      [] { grit.process(outL, outR, gritL, gritR, kBlock, kRate); }},
     {"pool.tailrung", rungPrepare, rungRun, kRuns, true},

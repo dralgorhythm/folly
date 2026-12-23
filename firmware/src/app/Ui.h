@@ -105,6 +105,7 @@ class Ui : public Panel, public ViewSource {
     void knockScene(gfx::KnockScene& s) const;   // (app/UiKnock.cpp)
     int hour() const { return evening_.hour; }
     const Knock& knock() const { return knock_; }
+    int farLamp() const { return lamp_.lit; }   // how much brighter the lit window of a scene is now: 0 as painted .. gfx::kLampFull
     bool onKnock() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::KNOCK; }   // the evening shore is on screen
 #else
     bool onKnock() const { return false; }
@@ -153,6 +154,8 @@ class Ui : public Panel, public ViewSource {
     void easedColour(int16_t* v) const;           // ... a lane's COLOUR
     void easedFx(int16_t* v, int n, int view) const;   // ... and an effect's
     void easedSlot(int16_t* v) const;   // ... and of the lane's effect on show
+    void easedWorld(worlds::SlotView& v) const override;
+    const WorldMode& worldPage() const { return worldMode_; }
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
@@ -197,6 +200,8 @@ class Ui : public Panel, public ViewSource {
     int rowChange() const { return rowMode_.change(); }   // and the change picked in it, an index of Project::rowEvents, or -1
     int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
+    const TheatreKnobs* theatre() const { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }   // MIX itself on show, else null
+    float laneLoud(int lane) const { return status_.laneLoud(lane); }
     const MixPages& mixPages() const { return mixerMode_.pages(); }   // the pages beside MIX: which is on show (Theatre: MIX itself)
     const SlotPages& slotPages() const { return slotPages_; }   // FX: the lane's effects
     // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
@@ -330,6 +335,8 @@ class Ui : public Panel, public ViewSource {
     // picture is made, so it lies where it is at that very moment.
     struct Chase { float at = 0.0f, speed = 0.0f; uint32_t ms = 0; int32_t page = -1; bool on = false; };
     void chase(UiFrameState& f) const;
+    float uncovered() const;
+    mutable uint32_t uncoverSeen_ = 0;   // when that was last asked for
     mutable Ease ease_;   // heardNow, easedFx, easedLamps
     MoverTrail moverTrail_;
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
@@ -348,6 +355,8 @@ class Ui : public Panel, public ViewSource {
     uint32_t shiftAt_ = 0;
     bool shiftUsed_ = false;
     bool shiftMap() const;
+    bool layers();   // MIX's theatre: which of its two layers each knob is on now
+    TheatreKnobs* theatre() { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }
     // SHIFT or HAND tapped and nothing else: what it shows while held stays up for kPeekMs, or until the next touch (HAND's cards play from it)
     Key peek_ = Key::Count;
     uint32_t peekAt_ = 0;
@@ -505,6 +514,7 @@ class Ui : public Panel, public ViewSource {
     bool laneKnob(int i) const;      // knob i is the lane's own there
     const HomeBar* homeOf(const Bind& b) const;
     void songHomes(const Bind b[8], float home[8]) const;   // the same for the knobs the song holds   // count-ok: the eight knobs
+    static constexpr int kOctave = 12;   // semitones: a click of ROOT on a lane that follows the key
     float placeOf(const Bind& b, float* stop) const;   // where a knob stands, 0..1, and how far off its next stop is; < 0: it has no place
     void cardHomes(const Bind* b, float* out) const;
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home
@@ -549,6 +559,14 @@ class Ui : public Panel, public ViewSource {
         bool waved = false, cut = false;             // from the porch; it was cut to, not turned to
         uint32_t openedAt = 0, waveAt = 0;           // ... since it is on screen
     } evening_;
+    // Long after the last sound the lamp in a scene's far window knocks, once: light only (gfx::drawFarLamp)
+    struct FarLamp {
+        bool due = false;       // something has sounded since it last did
+        uint32_t since = 0;     // the last sound
+        uint8_t lit = 0;
+    } lamp_;
+    void lampTick(uint32_t now);
+    uint32_t dottedMs() const;   // between two knocks of theirs
     void knockKey(int lane);
     void knockTick(uint32_t now);
     int knockLane() const;
@@ -592,7 +610,7 @@ class Ui : public Panel, public ViewSource {
     bool learnTurn(const Bind& bd, int d, const char* name);
     KnobRef knobOf(const Bind& bd, int d, const char* name);   // what a turn of this knob would move: turned a click and put back. kind None: no one value
     void oldLfo(bool turned = false);                                 // MOD opened on a lane that plays its old LFO, or a knob turned there (UiMovers.cpp)
-    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(face() & 7) << 25; }   // one knob of one page of one lane
+    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? 7 : face() & 7) << 25; }   // one knob of one page of one lane
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
