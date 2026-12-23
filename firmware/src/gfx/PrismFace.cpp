@@ -394,7 +394,7 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
 }
 
 // ---- VOICE: the keyboard C1..C8 with the pitches one played middle C sounds, each a string standing on its key with a bead at its top. GAIN is
-// the size of the beads; SUB INV stands the sub's string on its head; VEL>TIMBRE slides a small bead down from each: how far a soft hit falls short.
+// the size of the beads; SUB INV stands the sub's string on its head; VEL>TIMBRE slides a pale bead down from each: how far a soft hit falls short.
 constexpr int kKeysLo = 24, kKeysOct = 7;
 constexpr int kKeyW = 18, kKeysX = (kWidth - (7 * kKeysOct + 1) * kKeyW) / 2;
 constexpr uint8_t kHalf[13] = {1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15};   // a key's middle from C's edge, in half white keys
@@ -423,7 +423,7 @@ void string(Canvas& cv, const PrismFaceIn& in, float note, int h, uint32_t c, in
     }
     if (in.v[px::VEL_TIMB] > 0) {
         const int down = iround(0.8f * (float)h * u01(in.v[px::VEL_TIMB]));
-        art::disc(cv, x + 1, onHead ? y + h - down : y + down, 6, mix(c, kHot, 128));
+        art::disc(cv, x + 1, onHead ? y + h - down : y + down, 12, mix(c, kHot, 128));
     }
     art::disc(cv, x + 1, onHead ? y + h - bead : y, bead, c);
 }
