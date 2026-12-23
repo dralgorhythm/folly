@@ -10,6 +10,7 @@
 #include "HostServices.h"
 #include "LaneEd.h"
 #include "midi/ControlMap.h"
+#include "app/Deck.h"
 #include "app/Model.h"
 #include "app/Row.h"
 #include "app/Kit.h"
