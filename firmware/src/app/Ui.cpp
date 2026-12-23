@@ -243,14 +243,15 @@ void Ui::easedPage(int16_t* v, int page) const {
     for (int i = 0; tp_.playing && i < kParamsPerPage; ++i) if (isSamplerCutoff(page, i) && isSamplerPart(ps.sel)) v[i] = (int16_t)soundMode_.samplerCutoffNow(v[i]);
     ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
 }
-// Six pictures, a sixth more in each and no more than the time says, so the dearest picture is the same however they fall. The first shows some of it.
+// As much as the time says, a strip of the width in each picture (kSlidePictureMs), and never more than a sixth: who draws fewer pictures sees as many
+// steps as fit. The first shows some of it.
 float Ui::uncovered() const {
     constexpr uint32_t kPictures = 6;
     if (!uncoverWay_) return 1.0f;
     const uint32_t now = clock_.nowMs();
     if (now == uncoverSeen_ && uncovered_ > 0.0f) return uncovered_;
     uncoverSeen_ = now;
-    uncovered_ = fminf(uncovered_ + 1.0f / (float)kPictures, (float)(now - uncoverAt_ + kUncoverMs / kPictures) / (float)kUncoverMs);
+    uncovered_ = fminf(uncovered_ + 1.0f / (float)kPictures, (float)(now - uncoverAt_ + kSlidePictureMs) / (float)kUncoverMs);
     return uncovered_;
 }
 void Ui::easedWorld(worlds::SlotView& v) const {
@@ -333,6 +334,8 @@ void Ui::frame(UiFrameState& f) const {
     f.swapMs = clock_.nowMs() - pictureAt_;
     f.uncoverWay = uncoverWay_;
     f.uncovered = uncovered();
+    f.uncoverId = uncoverId_;
+    f.arrives = uncoverAt_ && clock_.nowMs() - uncoverAt_ < kUncoverMs + kArriveMs;
     f.hand = handDown_;
     f.nowMs = clock_.nowMs();
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];

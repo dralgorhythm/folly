@@ -16,11 +16,12 @@ constexpr UnitId FindsWoods = 33;
 constexpr UnitId FindsLake = 34;
 constexpr UnitId Theatre = 39;  // the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
 constexpr UnitId Porch = 40;   // as Evening, its other side (gfx/KnockFace.cpp)
-constexpr UnitId RiceHill = 41;   // CRUSH (gfx/scenes/EffectScenes.h)
-constexpr UnitId Forge = 42;      // AMP
+constexpr UnitId RiceHill = 41;   // the country of a place that holds nothing yet (gfx/pages/EmptyPlace.cpp)
+constexpr UnitId Forge = 42;      // AMP (gfx/scenes/EffectScenes.h, as the next ones)
 constexpr UnitId CiderPress = 43; // COMP, and its cast
 constexpr UnitId SunField = 44;   // PUMP, and its cast
 constexpr UnitId Fountains = 45;  // EQ
 constexpr UnitId Lavender = 46;
+constexpr UnitId Television = 52; // CRUSH, and its cast
 }  // namespace unit
 }  // namespace core

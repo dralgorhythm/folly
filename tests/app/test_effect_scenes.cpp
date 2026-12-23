@@ -44,8 +44,8 @@ struct Place {
         moves.runMs = 1000;
         for (uint32_t& p : moves.past) p = 1u << 28;
     }
-    // `playing`: a note that goes on; else nothing is heard, and the clock of what moves by itself stands
-    std::vector<uint16_t> next(bool playing, int pictures = 1) {
+    // `tiles`: the last picture's signatures. `playing`: a note that goes on; else nothing is heard, and the clock of what moves by itself stands
+    std::vector<uint16_t> next(bool playing, int pictures = 1, uint32_t* tiles = nullptr) {
         Canvas cv(arena, sizeof arena);
         for (int n = 0; n < pictures; ++n) {
             now += 33;
@@ -56,6 +56,7 @@ struct Place {
             draw(cv, heard, moves);
             CHECK(!cv.overflowed(), "it fits the list");
             used = std::max(used, cv.used());
+            if (tiles && n == pictures - 1) cv.signatures(tiles, 32, 20, kWidth / 32, kHeight / 20);   // as board/Lcd.cpp asks
         }
         std::vector<uint16_t> px((size_t)kWidth * kHeight);
         for (int y = 0; y < kHeight; y += 20) cv.raster(px.data() + (size_t)y * kWidth, y, 20);
@@ -108,9 +109,32 @@ int main() {
         scenes::Crush c;
         c.coarse = 0.6f;
         c.held = 4.0f;
-        Place p("ricehill", 1, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::riceHill(cv, h, c, m); });
+        const Place cast("television_cast", 0, nullptr);
+        Place p("television", 1, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::television(cv, &cast.still, 0xe06e3c, h, c, m); });
         turnAll(p, {{"BITS", &c.coarse, 0.0f, 1.0f}, {"RATE", &c.held, 1.0f, 64.0f, true}, {"DRIVE", &c.drive, 0.0f, 1.0f}, {"TONE", &c.corner, 20000.0f, 700.0f, true}, {"WET", &c.wet, 0.0f, 1.0f},
                     {"CRUSH-CUT", &c.lowCut, 20.0f, 1200.0f, true}});
+        // its screen is worked out picture by picture: a tile of it is sent when what it shows has changed, and only then
+        constexpr int kTw = 32, kTh = 20, kTx = kWidth / kTw, kTy = kHeight / kTh;
+        uint32_t was[kTx * kTy], is[kTx * kTy];
+        std::vector<uint16_t> before = p.next(true, 60, was);
+        int sent = 0, missed = 0;
+        for (int n = 0; n < 30; ++n) {
+            p.moves.runMs += 33;
+            const std::vector<uint16_t> after = p.next(true, 1, is);
+            for (int t = 0; t < kTx * kTy; ++t) {
+                bool moved = false;
+                for (int y = 0; y < kTh; ++y) {
+                    const size_t at = (size_t)(t / kTx * kTh + y) * kWidth + (size_t)(t % kTx * kTw);
+                    moved |= memcmp(&before[at], &after[at], kTw * sizeof(uint16_t)) != 0;
+                }
+                sent += was[t] != is[t];
+                missed += moved && was[t] == is[t];
+            }
+            before = after;
+            memcpy(was, is, sizeof was);
+        }
+        CHECK(!missed, "CRUSH: %d tiles changed and were not sent", missed);
+        CHECK(sent > 30 && sent < 30 * 120, "CRUSH: %d tiles in 30 pictures", sent);
         CHECK(p.used < 34u * 1024u, "CRUSH leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
     {
@@ -202,6 +226,18 @@ int main() {
         const std::vector<uint16_t> low = p.next(true, 60);
         f.place = 0.3f;
         CHECK(differs(low, p.next(true, 3)) > 2000, "the sweep moves %d art pixels", differs(low, p.next(true)));
+    }
+    // a place that stood still while it was uncovered glides to the sound of now, and one that did not is there at once
+    for (const bool arrives : {true, false}) {
+        uint8_t low[spectrum::kPitches], high[spectrum::kPitches];
+        for (int i = 0; i < spectrum::kPitches; ++i) low[i] = 60, high[i] = 120;   // count-ok: half dB
+        uint32_t at = 5000;
+        const uint32_t key = 90 + arrives;
+        for (int n = 0; n < 60; ++n) Heard(key, at += 33, low, nullptr, true);
+        const float was = Heard(key, at += 33, low, nullptr, true).now(40), to = was + 30.0f;
+        const float first = Heard(key, at += 200, high, nullptr, true, arrives).now(40);
+        if (arrives) CHECK(first > was + 5.0f && first < was + 15.0f, "the first picture after goes part of the way: %.1f of 30 dB", first - was);
+        else CHECK(first > to - 3.0f, "a hit is there at once: %.1f of 30 dB", first - was);
     }
     if (fails) printf("%d failed\n", fails);
     else printf("the effects' places: ok\n");

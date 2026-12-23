@@ -71,7 +71,7 @@ def cast():
         cx, cy = x + r, 4 + r; e = p.ell(cx, cy, r + .3, r + .3); p.m(e, LANE); p.m(e & (p.xx < cx - r * .3), LIT); p.m(e & (p.xx > cx + r * .45), SHADE)
         if r > 4: p.m(e & (abs(p.xx - cx) < r * .2), STONE)
         b = max(1, r // 3); p.rect(cx - b, cy + r + 1, cx + b, cy + r + 2, IRON); p.rect(cx - b, cy + r + 2, cx + b, cy + r + 2 + b, BRICK); x += 2 * r + 4
-    # the lighthouse on its rock, and the skipping stone
+    # the lighthouse on its rock
     x0 = 202
     for k in range(50):
         half = 3.5 + k * .055; c = BRICK if (k // 9) % 2 else STONE
@@ -83,7 +83,6 @@ def cast():
     p.rect(x0 + 4, 5, x0 + 15, 6, IRON); p.rect(x0 + 5, 4, x0 + 14, 5, BRICK); p.rect(x0 + 6, 3, x0 + 13, 4, BRICK); p.rect(x0 + 8, 2, x0 + 11, 3, BRICK); p.rect(x0 + 9, 1, x0 + 10, 2, STONE); p.rect(x0 + 12, 4, x0 + 14, 5, BARK); p.rect(x0 + 11, 3, x0 + 13, 4, BARK)
     p.rect(x0 + 8, 34, x0 + 10, 37, LAMP); p.rect(x0 + 7, 56, x0 + 11, 64, IRON)
     for k in range(6): p.rect(x0 - 2 - k * 2, 60 + k, x0 + 20 + k * 2, 61 + k, IRON if k > 2 else BARK)
-    p.rect(236, 4, 240, 6, STONE)
     # the air round the lamp when it lights
     e = p.ell(251.5, 9.5, 5.6, 5.6); p.m(e, LANE); p.m(p.ell(251.5, 9.5, 8, 8) & ~e & ((p.xx + p.yy) % 2 == 0), LANE)
     return p

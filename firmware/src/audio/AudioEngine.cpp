@@ -110,6 +110,7 @@ void AudioEngine::renderAhead() {
         const uint32_t end = perf::cycles();
         if (end - due > behindMax) behindMax = end - due;
         stats.add(end - t0, budget);
+        load.add(end - t0, end - due, budget);
 #if DBOY_FILL_LOAD
         while (perf::cycles() - t0 < budget / 100u * DBOY_FILL_LOAD) __NOP();
 #endif

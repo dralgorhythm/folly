@@ -63,6 +63,8 @@ struct UiFrameState {
     uint32_t swapMs = kLongAgoMs;
     int uncoverWay = 0;         // a new place is being uncovered (Panel::uncovers), 0: none
     float uncovered = 1.0f;     // ... how much of it is, 0..1
+    bool arrives = false;       // ... or was so a moment ago
+    uint32_t uncoverId = 0;     // ... another number for each place, and after each press and turn: the same one is the same picture, opened further
     uint8_t shiftMap = 0;       // SHIFT held alone: how much of the panel map lies over the page (C2), in kShiftMapParts
     gfx::Moves moves;           // the clocks a scene goes by, for the selected lane
     gfx::Moments moments;       // the big moments of a set: what is in the air over HOME and the Worlds

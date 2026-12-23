@@ -57,6 +57,12 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        chorus, a drop), the last the break. Kit, key, tempo, worlds, levels and mutes are the song's. Each part has its `energy`,
                        its `progression` (default the first's) and `lanes`: {"6": the lane, written whole, "1": null for a silent one}; a lane
                        it leaves out plays what it plays at home
+Dense: a song's dearest block decides how many effects a player can add before the load control rests them. It comes where many lanes start a
+note on one line, most often the wrap. It stays under 65% of a block (tools/board_cost.py --starters prints it, on the factory kit; CI refuses more):
+    1. at most two or three lanes start in the same instant. Leave the kick and the snare on the line and lean the rest 1 to 4 apart, the hats
+       and percussion early, bass, chords and leads late, dearest last: a 24th of a step is 4 to 7 ms, which nobody hears as late
+    2. a lead that plays one note at a time takes one voice, and a chord's RELEASE ends before its next hit
+    3. then hear it against the old one lane by lane: no lane moves by a dB, but a ducked hat that leaves the kick's line may (it ducks more after it, less before)
 Values are in ParamDef units, as the firmware stores them. The Starters carry their key and progression since H06 (#305).
 """
 import copy, json, math, os, re, sys

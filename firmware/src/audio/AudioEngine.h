@@ -16,6 +16,7 @@
 #define DBOY_FILL_LOAD 0
 #endif
 #if DBOY_AUDIO_AHEAD
+#include "audio/AheadLoad.h"
 #include "audio/BlockAhead.h"
 #endif
 
@@ -41,6 +42,7 @@ class AudioEngine {
     void renderAhead();     // that interrupt
     uint32_t turnAt() const { return turnAt_; }   // the block being rendered: the cycle it is counted from (Instrument::setBlockStart)
     volatile uint32_t behindMax = 0;              // the longest from a block's turn to its render's end, in cycles: over a budget, it borrowed
+    audio::AheadLoad load;                        // what the load control judges
     audio::BusySpell busy;                        // the longest the main loop had to wait for renders
 #endif
 

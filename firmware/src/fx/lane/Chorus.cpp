@@ -100,7 +100,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         const float a0 = (float)ring[pa & kMask], a1 = (float)ring[(pa - 1) & kMask], b0 = (float)ring[pb & kMask], b1 = (float)ring[(pb - 1) & kMask];
         la += tone * ((a0 + fa * (a1 - a0)) * (1.0f / kStore16) - la);
         lb += tone * ((b0 + ff * (b1 - b0)) * (1.0f / kStore16) - lb);
-        ring[(w + i) & kMask] = store16(x - hp + fb * la);
+        ring[(w + i) & kMask] = cut16(x - hp + fb * la);
         pk = fmaxf(pk, fmaxf(fabsf(la), fabsf(lb)));
         ol[i] = la;
         or_[i] = lb;

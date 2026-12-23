@@ -232,9 +232,9 @@ class Sequencer {
     // One step, read once: what it asks for, and (locks given) the locks the instrument plays, in today's keys (a step extra or a value the
     // instrument has no place for is left out). One search of the Ground's pool finds the step's locks; both come from that run. A step whose
     // Ground::locked bit is clear holds none: no search.
-    StepRead stepRead(int li, int i, Lock* locks = nullptr, int* nLocks = nullptr) const {
-        const StepCore& s = core(li, i);
-        const Ground& g = ground();
+    StepRead stepRead(int li, int i, Lock* locks = nullptr, int* nLocks = nullptr) const { return stepRead(ground(), li, i, locks, nLocks); }
+    StepRead stepRead(const Ground& g, int li, int i, Lock* locks, int* nLocks) const {
+        const StepCore& s = stepAt(g, li, i);
         StepRead r{s.note, s.vel, s.gate, s.prob, 0, 0, 0, 0};
         const bool smp = laneSampler(li);
         int first = 0, m = 0;
@@ -394,6 +394,7 @@ class Sequencer {
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until);
     uint8_t pop();                // q_'s pop, enter and removeAt, each under the K3 counter (Cycles::queue)
+    void again();
     void enter(uint8_t slot);
     bool patternEnd();            // false: a song that stops has ended
     void push(const Ev& e);
@@ -424,6 +425,7 @@ class Sequencer {
     static constexpr core::TickPos kNoLine = ~core::TickPos(0);
     core::TickPos lineKey_ = kNoLine;   // lineSample's memo: cleared wherever ticks_ changes
     uint64_t lineAt_ = 0;
+    double lineSampled_ = 0.0;   // ... before it is rounded down
     bool running_ = false;
     bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start
     // The song row (app/Row.h): PLAY with Transport::songPlaying follows it. The cursor says which slot and which time through; at a step

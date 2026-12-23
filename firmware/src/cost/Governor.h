@@ -8,6 +8,7 @@
 //              so the new level can show in the measurement first. A block is late from about 93%, not 100: the interrupt can start 50 us late (K9)
 //   enter      the smoothed load stays at or above this for `enterBlocks` blocks -> climb a step
 //   exit       the smoothed load stays at or below this for `exitBlocks` blocks -> descend a step
+//   steady     a second reading for enter and exit alone, where the load of a block does not say what is left over time (audio/AheadLoad.h)
 //   settle     blocks to ignore after a change, so the smoothed load reflects the new level before it is judged again
 //   peakExit   a descent must also fit under this at the recent PEAK: the slow-decaying block maximum plus the load the step gives back
 //              (#408: the smoothed load can sit well under exit while onset blocks peak near panic; giving a 4 u amp back then overran
@@ -49,8 +50,8 @@ class Governor {
     // The caller counts at most panicHoldBlocks voice rungs among them: one lands a block (audio/EngineLanes.h trimOne), so all of them show in
     // the load before the next panic is judged and none is taken twice (nearly: when the tail rung holds the steal fades a trim slips a block,
     // at most one rung too many). Detail rungs land at once. panicMost bounds what one outlier block costs: that many descents, a second each.
-    int update(float load, int maxLevel, float giveBack = 0.0f, int panicSteps = 1, float ahead = 0.0f) {
-        ema_ += (load - ema_) * c_.smoothing;
+    int update(float load, int maxLevel, float giveBack = 0.0f, int panicSteps = 1, float ahead = 0.0f, float steady = 0.0f) {
+        ema_ += ((steady > load ? steady : load) - ema_) * c_.smoothing;
         peak_ = load > peak_ - c_.peakDecay ? load : peak_ - c_.peakDecay;
         if (sinceDescend_ < c_.exitBlocks && ++sinceDescend_ == c_.exitBlocks) backoff_ = 0;   // the last descent held
         if (maxLevel < 0) maxLevel = 0;

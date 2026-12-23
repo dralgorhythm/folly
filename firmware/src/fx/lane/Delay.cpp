@@ -93,9 +93,6 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     if (s.at == 0.0f) { s.at = s.to; s.fb = s.fbTo; s.tone = s.toneTo; s.cut = s.cutTo; s.drive = s.driveTo; }
 }
 
-// What goes into the line, cut toward zero: rounded (store16), a loop at FEEDBACK 70% and up keeps its last few steps for good, and the effect never sleeps
-inline int16_t kept(float x) { return (int16_t)(int)fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f); }
-
 inline float sat(float x) {   // flat at +-1.5 in, +-1 out, unity slope at 0
     x = lean::fclamp(x, -1.5f, 1.5f);
     return x - 0.14814815f * x * x * x;
@@ -172,7 +169,7 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
         }
         const float x = 0.5f * (l[i] + r[i]) + fb * y;
         all += x;
-        ring[(w + i) & kMask] = kept(M == TAPE ? sat(x * drive) * invDrive : x);
+        ring[(w + i) & kMask] = cut16(M == TAPE ? sat(x * drive) * invDrive : x);
         pk = fmaxf(pk, fabsf(y));
         ol[i] = or_[i] = kLoud * y;
     }

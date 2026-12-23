@@ -77,7 +77,7 @@ class Lcd {
     int from_ = 0;                                // which of the others it goes on with after the first ones: where the last one ended
     uint32_t base_ = 0;                           // the last frame's gfx::Canvas::base()
     uint32_t open_ = ~0u;                         // the tiles of a strip the frame in progress shows
-    uint32_t whole_ = 0;                          // the strips (a bit each) the panel still shows over another base(): their tiles go whole
+    uint32_t under_[kStrips] = {};                // the tiles (bit tx) the panel still shows over another base(): they go whole
     uint32_t since_ = 0;                          // when the first of the frames that owe each other started (ticks)
     uint32_t sent_ = 0, rastered_ = 0, px_ = 0, spent_ = 0, rasterT_ = 0, sendT_ = 0;   // the frame in progress so far (time in ticks)
     bool cut_ = false;                            // the last frame ended early: dirty_ has what it left
