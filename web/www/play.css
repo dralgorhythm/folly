@@ -76,11 +76,17 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
   .online #plate [data-key=SHIFT]{grid-area:6/1/auto/span 15} .online #plate [data-key=PLAY]{grid-area:6/16/auto/span 30} .online #plate [data-key=UNDO]{grid-area:6/46/auto/span 15}
   .online #plate:not(.open) [data-key=PLAY] svg{width:42px;height:42px}
   .online #plate .step{grid-row:7;grid-column:span 6;margin-top:6px}
-  .online #plate.open{grid-template-rows:auto 46px repeat(6,minmax(36px,1fr)) minmax(56px,104px)}
-  .online #plate.open :is(.enc,#pageName){display:none}
-  .online #plate.open .key:not(.step){grid-area:calc(3 + var(--r))/calc(1 + var(--c) * 10)/auto/span 10}
+  /* opened, the knobs stay: a page's key is held while a knob is turned. "Close" stands between Knobs and Shift */
+  .online #plate.open{--knob:44px;grid-template-rows:50px auto 50px repeat(6,minmax(36px,1fr)) minmax(56px,104px)}
+  .online #plate.open #pageName{display:none}
+  .online #plate.open .key:not(.step){grid-area:calc(4 + var(--r))/calc(1 + var(--c) * 10)/auto/span 10}
   .online #plate.open [data-key=KNOBS]{--r:5;--c:0} .online #plate.open [data-key=SHIFT]{--r:5;--c:5}
-  .online #plate.open .bezel{grid-row:1} .online #plate.open #allKeys{grid-row:2} .online #plate.open .step{grid-row:9}
+  .online #plate.open #allKeys{grid-area:9/11/auto/span 40;margin:1px 8px} .online #plate.open .step{grid-row:10}
+}
+
+@media (max-width:700px) and (max-height:700px) and (orientation:portrait){   /* a short phone, opened */
+  .online #plate.open{--knob:36px;row-gap:1px;grid-template-rows:40px auto 40px repeat(6,minmax(38px,1fr)) minmax(50px,60px)}
+  .online #plate.open .key svg{width:20px;height:20px} .online #plate.open .key .ch{line-height:20px}
 }
 
 /* ---- on its side: a thumb each end. Opened, the keys stand where the instrument has them */
