@@ -119,14 +119,22 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         ol[i] = l[i];
         or_[i] = r[i];
     }
-    s.amp->process(ol, or_, n);
+    const bool same = s.amp->process(ol, or_, n);
     const float per = 1.0f / (float)n, ease = (float)n * (1.0f / 512.0f), keep = 1.0f - (float)n * kListen;
     const float heard = s.even && s.outE > 1e-9f ? lean::fclamp(sqrtf(s.inE / s.outE), 0.1f, 2.0f) : s.even ? s.trim : 1.0f;
     const float base1 = s.base + (s.baseTo < s.base ? 8.0f * ease : 0.25f * ease) * (s.baseTo - s.base),   // (down first: a DRIVE thrown up must not be heard before it is evened)
                 level1 = s.level + ease * (s.levelTo - s.level), trim1 = s.trim + ease * (heard - s.trim);
     const float g0 = s.trim * s.level, dBase = (base1 - s.base) * per, dG = (trim1 * level1 - g0) * per;
     float base = s.base, g = g0;
-    for (int i = 0; i < n; ++i) {
+    if (same) for (int i = 0; i < n; ++i) {   // the amp is one channel: both sides at once
+        base += dBase;
+        g += dG;
+        const float y = ol[i] * base;
+        outE += 2.0f * y * y;
+        pk = fmaxf(pk, fabsf(y));
+        ol[i] = or_[i] = y * g;
+    }
+    else for (int i = 0; i < n; ++i) {
         base += dBase;
         g += dG;
         const float yl = ol[i] * base, yr = or_[i] * base;

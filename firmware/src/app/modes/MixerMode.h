@@ -12,7 +12,7 @@ class FxMode;
 
 class MixerMode final : public ModeController {
    public:
-    // COMP's one amount: the compressor's MIX, and off at 0. The rest are the FX desk's own knobs, answered by FxMode (one knob, two places)
+    // COMP's one amount: the compressor's MIX, and off at 0. The rest are the mix's own values, answered by FxMode
     enum Tag : int16_t { MixComp = B::Mode + 1 };   // (past FxMode::FxParam, which MIX binds too)
     MixerMode(Panel& p, FxMode& fx) : p_(p), fx_(fx), pages_(p, fx), theatre_(p, fx) {}
 

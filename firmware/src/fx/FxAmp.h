@@ -7,10 +7,10 @@
 #include "fx/FxUtil.h"
 
 // The amp simulator, one per part: upstream's GampEffect (preamp, tone stack, power amp, speaker) as a MONO insert with no oversampling
-// (stereo at the native factor would cost 3-9 voices; 2x cost twice this on the board, for 3-8 dB less aliasing on notes up to 1 kHz). The two channels are summed in, the result
+// (2x would cost twice this, for 3-8 dB less aliasing on notes up to 1 kHz). The two channels are summed in, the result
 // goes out on both. A model change or an on/off is a short fade through the dry signal: the class steps 7x on a model switch.
 // Under load the governor steps it to LITE first (AmpLite.h: the same model in a short chain), through the same fade.
-// It rests when nothing has come in for kRestMs: an amp costs as much as a voice or two whether or not it hears anything.
+// It rests when nothing has come in for kRestMs: an amp costs as much as two voices whether or not it hears anything.
 namespace fx {
 
 struct AmpSettings {
@@ -34,7 +34,7 @@ class FxAmp {
     static void setLiteProbe(bool on) { liteProbe_ = on; }   // board K6 only: every amp held at LITE (FxSection::setAmpLiteProbe)
     bool running() const;
     bool resting() const { return quiet_ >= rest_; }
-    void process(float* l, float* r, int n);   // in place
+    bool process(float* l, float* r, int n);   // in place; true: both sides came out the same
     void reset();
     void begin(const AmpSettings& s);   // afresh, and all in from its first sample with every knob where it stands: for a caller that fades it in itself (a lane's slot, by its WET)
 
@@ -43,7 +43,6 @@ class FxAmp {
     nemesis::dsp::GampEffect amp_;
     AmpLite lite_;
     AmpSettings want_, have_;
-    float a_[2][64] = {};
     Smooth fade_;
     static inline bool liteProbe_ = false;
     bool primed_ = false;

@@ -25,7 +25,7 @@ namespace app {
     X(Browse, "SOUNDS", File, browseMode_, drawBrowse, 0xd08a50) \
     X(ProjectM, "PROJECTS", Memory, projectMode_, drawProject, 0xd8ccb8) \
     X(Song, "DECK", Deck, tableMode_, drawDeck, 0xa8c4c8)        /* DECK: the table and hand, then the song (design 13.1, 13.2; the old SONG mode's number) */ \
-    X(Fx, "FX", Fx, fxMode_, drawFx, 0xa894d0)                   \
+    X(Fx, "FX", Fx, slotPages_, drawSlots, 0xa894d0)             \
     X(Save, "SAVE", Count, saveMode_, drawSave, 0xd08a50)        \
     X(Record, "REC", Rec, recordMode_, drawRecord, 0xd4604e)     \
     X(Info, "INFO", Info, harmonyMode_, drawInfo, 0xd8ccb8)      /* INFO: HARMONY, then the list */ \

@@ -39,15 +39,17 @@ struct Backdrop {
     // Checks a stored backdrop (`n` bytes) and points `out` at it. False: not one, or damaged; `out` is left empty.
     static bool parse(const uint8_t* file, size_t n, Backdrop& out);
     // Screen row y, columns [x0, x1), into `row` (row[x] for each x). Canvas::raster's first pass, so it lives here, inline.
-    void fillRow(uint16_t* row, int y, int x0, int x1) const {
-        const uint8_t* src = px + (size_t)(y / art) * (w / 2);
+    void fillRow(uint16_t* row, int y, int x0, int x1) const { fill(row, y / art, x0, x1, art); }
+    // The same of stored row sy, at `art` screen pixels a stored one (Op::Picture)
+    void fill(uint16_t* row, int sy, int x0, int x1, int art) const {
+        const uint8_t* src = px + (size_t)sy * (w / 2);
         int sx = x0 / art, k = x0 - sx * art;   // the stored pixel, and how far into it x0 is
         int x = x0;
         const auto one = [&] {
             row[x++] = pal[(src[sx >> 1] >> ((sx & 1) * 4)) & 15];
             if (++k == art) { k = 0; ++sx; }
         };
-        if (art == 3) {   // every backdrop we ship: a stored byte is six pixels, three words
+        if (art == 3) {   // a page's own size: a stored byte is six pixels, three words
             while (x < x1 && (k || (sx & 1))) one();
             for (; x + 6 <= x1; x += 6, sx += 2) {
                 const uint32_t a = pal[src[sx >> 1] & 15], b = pal[src[sx >> 1] >> 4], six[3] = {a | a << 16, a | b << 16, b | b << 16};

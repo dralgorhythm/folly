@@ -162,16 +162,15 @@ class BoardServices : public app::Services {
         instrument.endTrial();
     }
     void busy(app::Toast msg) override { showBusy(msg); }
-    bool readControllers(char* text, size_t cap) override { return board::card.readIfPresent(board::ownPath("MIDI.TXT"), text, cap); }
-    bool writeControllers(const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath("MIDI.TXT"), text, n); }
-#if DBOY_FINDS
-    bool readFinds(char* text, size_t cap) override { return board::card.readIfPresent(board::ownPath("FINDS.TXT"), text, cap); }
-    bool writeFinds(const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath("FINDS.TXT"), text, n); }
-#endif
+    // (a text whose feature this build lacks is never asked for: app/Ui.h has no code for it)
+    bool readText(app::CardText which, char* text, size_t cap, bool shipped) override {
 #if DBOY_KNOCK
-    bool readKnock(char* text, size_t cap, bool shipped) override { return !gRun && board::card.readIfPresent(shipped ? "FOLLY/KNOCK.TXT" : board::ownPath("KNOCK.TXT"), text, cap); }
-    bool writeKnock(const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath("KNOCK.TXT"), text, n); }
+        if (which == app::CardText::Knock && gRun) return false;
+        if (shipped) return board::card.readIfPresent("FOLLY/KNOCK.TXT", text, cap);
 #endif
+        return board::card.readIfPresent(board::ownPath(app::kCardTextFile[(int)which]), text, cap);
+    }
+    bool writeText(app::CardText which, const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath(app::kCardTextFile[(int)which]), text, n); }
 #if DBOY_DIM
     const app::Brightness* brightness() override { return &dimmer.now(); }
     void setBrightness(const app::Brightness& b) override { dimmer.set(b); }
@@ -297,6 +296,7 @@ class BoardServices : public app::Services {
     app::MixNow mixNow() override { return instrument.mixNow(); }
     float listenOut(int lane, int point) override { return instrument.listenOut(lane, point); }
     app::MoverNow moverNow(int lane, int i) override { return instrument.moverNow(lane, i); }
+    float slotSweep(int lane, int record) override { return instrument.slotSweep(lane, record); }
     uint32_t laneMs(int lane) override { return instrument.laneMs(lane); }
     void setAutoDegrade(bool on) override { instrument.setAutoDegrade(on); }
     void throwSend(int lane, int slot, bool on) override { instrument.throwSend(lane, slot, on); }

@@ -60,12 +60,12 @@ __attribute__((noinline)) void Ui::writeFinds() {
     finds_.wrote();   // (one try, as with the controllers: a card that takes no writes says so)
     Str<Finds::kText> text;
     finds_.print(text);
-    if (!card_.writeFinds(text.c_str(), (size_t)text.size()) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
+    if (!card_.writeText(CardText::Finds, text.c_str(), (size_t)text.size()) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
 }
 
 __attribute__((noinline)) void Ui::readFinds() {
     char text[Finds::kText];
-    if (card_.readFinds(text, sizeof(text))) finds_.parse(text);
+    if (card_.readText(CardText::Finds, text, sizeof(text), false)) finds_.parse(text);
 }
 
 }  // namespace app

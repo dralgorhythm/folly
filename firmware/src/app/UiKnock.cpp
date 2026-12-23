@@ -150,8 +150,8 @@ void Ui::knockScene(gfx::KnockScene& s) const {
 // At the start: a knock nobody has heard yet is knocked on the evening shore. On a new card it sounds; after that only its light is seen, so that no start is loud
 void Ui::readKnock() {
     char text[Rhythm::kText + 1];
-    const bool own = card_.readKnock(text, sizeof(text), false);
-    if (!own && !card_.readKnock(text, sizeof(text), true)) return;
+    const bool own = card_.readText(CardText::Knock, text, sizeof(text), false);
+    if (!own && !card_.readText(CardText::Knock, text, sizeof(text), true)) return;
     if (!left_.knock.parse(text, left_.heard) || left_.heard) return;
     left_.calls = true;
     left_.quiet = own;
@@ -163,7 +163,7 @@ __attribute__((noinline)) void Ui::writeKnock() {   // (its text must not lie on
     left_.due = false;   // (one try, as with the controllers: a card that takes no writes says so)
     Str<Rhythm::kText + 1> text;
     left_.knock.print(text, left_.heard);
-    if (!card_.writeKnock(text.c_str(), (size_t)text.size()) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
+    if (!card_.writeText(CardText::Knock, text.c_str(), (size_t)text.size()) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
 }
 
 #if DBOY_PORCH
