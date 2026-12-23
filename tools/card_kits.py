@@ -33,7 +33,7 @@ from phrase_level import bench  # noqa: E402
 DATA = os.path.join(REPO, "content", "kits", "card.json")
 OUT = os.path.join(REPO, "content", "kits", "card")
 BREAK = "SHED BREAK/"          # a folder of breaks is any pack's "NAME BREAK" (is_break)
-KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, TRIM = 1500000, 1.5, 3.0, 2.0, (-600, 120)
+KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, LOUD_TOL, TRIM = 1500000, 1.5, 3.0, 2.0, 1.0, (-600, 120)
 EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5   # five songs whose mean is within 0.2 dB of the mean over all 24 (2026-12-22); dB from the middle kit, so two kits are 1 dB apart at most
 COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level"}
@@ -206,6 +206,9 @@ def check_starters(data, src, errs):
             errs.append("Starter %s on %s: %s" % (c["key"], k["name"], err or "no levels")); continue
         if abs(loud[0] - loud[1]) > STARTER_TOL:
             errs.append("Starter %s: %.1f dB on %s, %.1f without the card (at most %.0f apart): turn its lanes' `level` or `bare`" % (c["key"], loud[0], k["name"], loud[1], STARTER_TOL))
+        heard = int(out.splitlines()[0].split()[-1]) / -4
+        if abs(heard - c["brief"]["loud"]) > LOUD_TOL:
+            errs.append("Starter %s plays at %.2f dB on %s: its brief's `loud` says %.2f" % (c["key"], heard, k["name"], c["brief"]["loud"]))
 
 
 
