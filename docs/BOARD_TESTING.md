@@ -128,7 +128,7 @@ recorded): a `part` line each, written as the part ends, with its own load, late
 | every run's block, every `part` and `view` line | `late_blocks` 0 and `overruns` 0, but for `5 LANES, PLAY FIVE TIMES`, `KITS` and `SONGS LOADED AND UNDONE`: read `block_gap_us_max` there (726 is a block) |
 | songs, demo full | `load_max` 80% or less, `governor=0` |
 | full mix, voices, presets, chords on six lanes, `CARDS` | `load_max` under 100% |
-| views | `frame_us_max` under 33,000 (30 pictures a second) |
+| views | `frame_us_max` under 33,000 (30 pictures a second). Another World's backdrop goes out over several pictures; `whole_us_max` is how long until all of it is there (WORLD CHOOSER: 75,000 to 99,000 as one picture on K10) |
 | memory | `burst=2 pipe=2` and `burst=1 pipe=2`: `errors=0`, `refresh_error=0` |
 
 **K10** (played 2026-12-23, results in the log; run sheet `/mnt/project-files/board/k10-run-sheet.md`): the packed code against the plain one, two builds of one commit on one card, both with

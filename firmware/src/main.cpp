@@ -124,6 +124,8 @@ constexpr uint32_t kDiagAfterMs = 4000;   // NEMDIAG.TXT is written this long af
 #define DBOY_LCD_PASS_US 4000
 #endif
 uint32_t gLcdPassUs = DBOY_LCD_PASS_US;
+// Another World's backdrop is nearly the whole screen: it goes as pictures of about this long (board/Lcd.h pictureUs), a strip (up to 5 ms) under the 33 ms limit.
+constexpr uint32_t kPictureUs = 24000;
 alignas(8) static uint8_t frameArena[gfx::kFrameArenaBytes];   // one frame's display list (its size and the tests that hold it: gfx/Canvas.h)
 
 // The start-up picture (gfx/Splash.h, design section 18): the moon's phase comes from what RAM_D3 powered up with (not cleared at start,
@@ -292,6 +294,7 @@ int main() {
     lcd.init(kMeanwhile, sizeof kMeanwhile / sizeof kMeanwhile[0]);
     static gfx::Canvas frame(frameArena, sizeof(frameArena));
     canvas = &frame;
+    lcd.pictureUs = kPictureUs;
     splashBegin();   // until the first frame: nothing waits for it, the rest of the start-up runs on behind it
     bootAt("picture");
     board::card.indexSamples(*samples);
@@ -519,7 +522,7 @@ int main() {
         // A frame goes out over one or more passes (gLcdPassUs); the display list stays as it is until it is all out.
         bool frameOut = false;
         if (lcd.busy()) frameOut = lcd.resume(gLcdPassUs);
-        else if (!screenDark && ui->revision() != drawnRev && now - lastFrame >= 33) {
+        else if (!screenDark && (lcd.owed() || (ui->revision() != drawnRev && now - lastFrame >= 33))) {
             drawnRev = ui->revision();
             lastFrame = now;
             ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input
