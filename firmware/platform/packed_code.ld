@@ -33,3 +33,13 @@
     */src/board/Card.cpp.*(.text .text.*)
     */ff.c.*(.text .text.*)
     */src/app/ProjectFile.cpp.*(.text .text.*)
+    /* MIDI's knobs and notes for the panel, and the card's own test */
+    */src/app/UiMidi.cpp.*(.text .text.*)
+    */src/app/UiFinds.cpp.*(.text .text.*)
+    */src/app/UiKnock.cpp.*(.text .text.*)
+    */src/board/CardSoak.cpp.*(.text .text.*)
+    /* Files of which a part runs while the audio waits, or in an interrupt, and stays: by function. A preset's file, the samples made
+       at start-up and their tags. A name that is no longer there packs nothing: the ledger's FLASH line shows it. */
+    */src/app/Params.cpp.*(.text._ZN3app10presetLoad* .text._ZN3app13parsePresetV2* .text._ZN3app11presetsOpen* .text._ZN3app10presetSave*
+                           .text._ZN3app16encodePresetFile* .text._ZN3app17presetFileNameFor* .text._ZN3appL14writeIndexFile* .text._ZN3app11formatParam*)
+    */src/app/SampleLib.cpp.*(.text._ZN3app9SampleLib* .text._ZN3app19buildFactorySamples* .text._ZN3app12_GLOBAL__N_13Gen* .text._ZZN3app12_GLOBAL__N_13Gen*)
