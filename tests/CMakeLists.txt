@@ -1003,6 +1003,8 @@ endif()
 file(GLOB_RECURSE _own CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 list(FILTER _own EXCLUDE REGEX "/tests/(ref|build[^/]*)/|/fastmath_check\\.cpp$")
 set_property(SOURCE ${_own} DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/play APPEND PROPERTY COMPILE_OPTIONS -O1)
+# ... and the bench that plays every sound for four minutes of a check: a quarter of that was its own loops
+set_property(SOURCE app/card_kit.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)
 
 # Compile each shared firmware source once per set of flags it can see, not once per test binary (CI's host tier was ~1,300
 # compiles a run on two cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined
