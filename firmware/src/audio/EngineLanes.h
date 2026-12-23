@@ -118,9 +118,16 @@ class EngineLanes {
         setGain(lane, g);
         Lane& L = lanes_[lane];
         gl = L.cp.gainL; gr = L.cp.gainR;
-        if (L.fade >= 0 || (L.cp.parts & (engines::colour::kFilter | engines::colour::kDrive | engines::colour::kBits | engines::colour::kRate))) return false;
+        if (L.swayed) { gl *= L.swayL; gr *= L.swayR; return false; }
+        if (L.fade >= 0 || !engines::colour::bare(L.cp)) return false;
         L.heard = true;
         return true;
+    }
+    // What the lane's movers add this block, -1..1 (audio/Movers.h, W100): FILTER of colour::kSweepOct either way, LEVEL from silence to twice as loud,
+    // PAN on top of the knob. They act past the patch, so a swinging lane never starts COLOUR's cross-fade. For a host with faderOutside. At rest: a test.
+    void move(int lane, float filter, float level, float pan) {
+        Lane& L = lanes_[lane];
+        if (filter != 0.0f || level != 0.0f || pan != 0.0f || L.swept || L.swayed) moveTo(L, filter, level, pan);
     }
     // A lane whose voices are not the host's (a sampler sound, on its own pool: the recorded deviation until its row): its sum (nullptr: silent,
     // only COLOUR's tail rings) through the lane's COLOUR into l, r; and its hits, which restart COLOUR's filter envelope. Bind it silent
@@ -171,6 +178,11 @@ class EngineLanes {
         engines::colour::State cs{};
         int8_t fade = -1;                         // the lane's fade_ while its COLOUR moves under a note
         bool heard = false;                       // COLOUR had something to play in its last segment
+        bool swept = false;                       // a mover has the filter (colour::open)
+        bool swayed = false;                      // a mover has LEVEL or PAN: COLOUR runs at centre, and these gains follow it
+        float swayL = 1.0f, swayR = 1.0f;
+        float swayToL = 1.0f, swayToR = 1.0f;
+        int swayLeft = 0;                         // samples of their glide still to come
         float restL = 0.0f, restR = 0.0f;         // leave()'s
         int rest = 0;                             // samples of the slide still to come
         engines::ModIn mod{};
@@ -198,12 +210,19 @@ class EngineLanes {
 
     const void* patchOf(const Lane& L, const Slot& s) const { return s.patch < 0 ? L.base.b : locked_[s.patch].p.b; }
     void compile(Lane& L);
+    void layColour(Lane& L, uint32_t moved);  // its patch from its values (bit i: colour::Param i moved), at 0 dB with faderOutside
+    void moveTo(Lane& L, float filter, float level, float pan);
+    void sway(Lane& L, const float* inL, const float* inR, float* l, float* r, int n);
     void freshen(Lane& L);                    // the base patch from the lane's values, if they moved since it was made
     engines::colour::Fade* keepColour(Lane& L);
     void fadeColour(Lane& L, engines::colour::Fade* f);
     void endFade(Lane& L) { if (L.fade >= 0) { fade_[L.fade].left = 0; L.fade = -1; } }
     void colour(Lane& L, const float* inL, const float* inR, float* l, float* r, int n) {
         L.heard = inL != nullptr;
+        if (L.swayed) return sway(L, inL, inR, l, r, n);
+        plain(L, inL, inR, l, r, n);
+    }
+    void plain(Lane& L, const float* inL, const float* inR, float* l, float* r, int n) {
         if (L.fade < 0) engines::colour::process(L.cs, L.cp, sr_, inL, inR, l, r, n);
         else fading(L, inL, inR, l, r, n);
     }
@@ -214,6 +233,8 @@ class EngineLanes {
     void unlock(Lane& L, Slot& s);
     int firstToLose(const Lane& L, int& n) const;
     static constexpr int kRest = 128;             // 2.9 ms
+    static constexpr int kSway = 128;             // a mover's gains get there in four blocks: SQUARE's edge is no click
+    static constexpr float kSweepStep = 0.5f;     // octaves a block: SQUARE's whole swing takes 15 ms
     static constexpr float kTailWorth = 0.003f;   // -50 dB, after the lane's gain
     static constexpr int kSpareVoices = 4;
     static constexpr float kStealBlocks = 4.0f;   // a steal renders the old voice's fade at once: two blocks of it, at up to twice cost()'s average
