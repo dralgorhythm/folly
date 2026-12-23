@@ -1,4 +1,5 @@
 #include "audio/WaveBanks.h"
+#include "core/Cold.h"
 
 #include <string.h>
 
@@ -14,7 +15,7 @@ void WaveBanks::bump(Slot& s) {
     fence();
 }
 
-int WaveBanks::attach(storage::NpkSource* src) {
+DBOY_COLD int WaveBanks::attach(storage::NpkSource* src) {
     for (Slot& s : slot_)
         if (s.id >= 0) { bump(s); s.id = -1; bump(s); }   // let every bank go: the next pack may hold other data under the same ids
     memset(dir_, 0, sizeof dir_);
@@ -50,7 +51,7 @@ int WaveBanks::attach(storage::NpkSource* src) {
 
 bool WaveBanks::resident(int id) const { return find(id).frames != nullptr; }
 
-bool WaveBanks::load(int i, int id) {
+DBOY_COLD bool WaveBanks::load(int i, int id) {
     Slot& s = slot_[i];
     bump(s);   // odd: the slot is being written, and every Ref to what it held is dead
     s.id = -1;
@@ -70,7 +71,7 @@ bool WaveBanks::load(int i, int id) {
     return ok;
 }
 
-bool WaveBanks::want(const int16_t* ids, int n) {
+DBOY_COLD bool WaveBanks::want(const int16_t* ids, int n) {
     if (!src_) return true;
     for (int k = 0; k < n; ++k) {
         const int id = ids[k];

@@ -33,6 +33,7 @@ blank FX/EMPTY B3
 blank FX/EMPTY B4
 blank FX/PHASER B3
 blank FX/ROOM B2
+blank FX/STUTTER B3
 blank INFO/SETUP B3
 blank INFO/SETUP B4
 blank INFO/SETUP T2
