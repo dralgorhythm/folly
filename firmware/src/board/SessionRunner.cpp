@@ -324,7 +324,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u packed=%d\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz,
                      sceneName(gRun->scene), (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
-                     (unsigned)gRun->passUs, (unsigned)gRun->fx, kPackedCode ? 1 : 0);
+                     (unsigned)gRun->passUs, (unsigned)gRun->fx, kPackedCode);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
     // what each part cost while it played, in the cost model's unit (a plain voice: cost::kPlainCycles a sample)
     const uint32_t blocks = sec.blocks - sec0.blocks;
