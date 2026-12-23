@@ -1,5 +1,6 @@
 /* DBOY_PACKED_PANEL: with packed_code.ld, the rest of what the main loop alone runs: the panel, a song's file, MIDI files, Starters, presets' pictures.
-   Not the canvas and the screen (drawn with on every frame), nor a file with a function an interrupt calls: tools/pack_image.py --check names it. */
+   Not the canvas and the screen (drawn with on every frame), nor a file with a function an interrupt calls: tools/pack_image.py --check names it.
+   Nor what runs after a fault: board/CrashGuard.cpp, which notes it in the clock's backup registers and restarts. The message is drawn after that start. */
     */src/app/Ui*(.text .text.*)
     */src/app/ProjectFile.cpp.*(.text .text.*)
     */src/app/OldSynth.cpp.*(.text .text.*)

@@ -64,4 +64,4 @@ constexpr int kTableOversample = 2;   // filter-core and drive extras above were
 
 }  // namespace cost::table
 
-namespace cost { constexpr int kVoiceBudget = 33; }   // what the firmware's app/Model.h asks this header for
+namespace cost { constexpr int kVoiceBudget = 32; }   // what the firmware's app/Model.h asks this header for
