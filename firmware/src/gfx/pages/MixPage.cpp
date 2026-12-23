@@ -136,7 +136,7 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     if (p.models()) t.add(GLYPH_OK "  ");
     if (p.choosing()) {
         cv.fill(names::kPadX, names::kTopY, kWidth - 2 * names::kPadX, 2 * names::kLine + 4, names::kPaper, 215, 12);
-        names::draw(cv, kGold, kWidth / 2, names::kTopY + 5, p.models(), p.model(), 26, [&](int i) { return p.modelName(i); });
+        names::draw(cv, kGold, kWidth / 2, names::kTopY + 5, p.choices(), p.choice(), 26, [&](int i) { return p.choiceName(i); });
         t.add("DONE");
         cv.text(F::kDisplay600_16, kWidth - 3 * names::kPadX, names::kTopY + 5 + names::kLine, t.c_str(), kGold, Align::Right, 5);
         return;

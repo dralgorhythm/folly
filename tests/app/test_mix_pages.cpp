@@ -5,6 +5,7 @@
 
 #include "ScreenStates.h"
 #include "app/FxKinds.h"
+#include "app/FxPresets.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool good, const std::string& what) {
@@ -13,7 +14,7 @@ static void ok(bool good, const std::string& what) {
 }
 
 namespace {
-constexpr int kLane = 3, kLast = FxMode::kKnobs - 1, kModel = 0, kTime = 0;
+constexpr int kLane = 3, kLast = FxMode::kKnobs - 1, kModel = 0, kPreset = 1, kTime = 0;
 struct Open {
     Rig r;
     explicit Open(int page) {
@@ -100,6 +101,46 @@ void models() {
         for (int k = 0; k < n; ++k) { seen.insert(o.value(kModel)); o.turn(kModel, 1); }
         ok(n > 1 && (int)seen.size() == n && o.fx().slots[slot ^ 1] == other, "MODEL goes through each of them, and the other send stays");
     }
+}
+
+void presets() {
+    for (const int view : {FX_DELAY, FX_REVERB, FX_CHORUS}) {
+        Open o(view == FX_REVERB ? MixPages::SendB : MixPages::SendA);
+        if (view == FX_CHORUS) o.fx().slots[0] = SLOT_CHORUS;
+        const MixPages& p = o.r.ui->mixPages();
+        const std::string name = fxViewName(view);
+        const int n = fxPresets(view), back = kFxParams - 1;
+        const FxSettings was = o.fx();
+        const std::string send = o.value(kLast);
+        fxValues(o.fx(), view, 0)[back] = 90;
+        o.r.key(Key::Ok);
+        ok(o.label(kPreset) == "PRESET" && o.value(kPreset) == "YOUR OWN" && p.choices() == p.models(), name + ": the names are the models' until PRESET turns");
+        std::set<std::string> seen;
+        std::set<int> kinds;
+        for (int i = 0; i < n; ++i) {
+            o.turn(kPreset, 1);
+            seen.insert(o.value(kPreset));
+            kinds.insert(p.model());
+            ok(o.value(kPreset) == fxPresetName(view, i) && p.choices() == n && p.choice() == i, name + ": PRESET " + fxPresetName(view, i));
+        }
+        o.turn(kPreset, 1);
+        ok(p.choice() == n - 1 && (int)seen.size() == n && (view == FX_CHORUS || (int)kinds.size() == fxMax(fxDef(view, kFxModel)) + 1), name + ": it ends at the last, with every model among them");
+        ok(fxValues(o.fx(), view, 0)[back] == 90, name + ": RETURN stays");
+        o.r.key(Key::Ok);
+        ok(o.value(kLast) == send, name + ": and so does the lane's send");
+        o.turn(2, 3); o.r.key(Key::Ok);
+        ok(o.value(kPreset) == "YOUR OWN", name + ": a knob turned makes it your own");
+        o.turn(kPreset, -1);
+        ok(p.choice() == n - 1, name + ": to the left, the wildest comes first");
+        ok(o.fx().slots[0] == was.slots[0] && o.fx().slots[1] == was.slots[1], name + ": the sends hold what they held");
+    }
+    Open o(MixPages::SendA);
+    o.turn(1, 9);
+    const FxSettings mine = o.fx();
+    o.r.key(Key::Ok);
+    for (int i = 0; i < 3; ++i) o.r.ui->turn(kPreset, 1);
+    o.r.key(Key::SongK);
+    ok(!memcmp(mine.delay, o.fx().delay, sizeof(mine.delay)), "UNDO brings your own knobs back after a run of presets");
 }
 
 void time() {
@@ -208,6 +249,7 @@ int main() {
     goesThrough();
     everyValueHasAKnob();
     models();
+    presets();
     time();
     clearAndOff();
     lanesTogether();
