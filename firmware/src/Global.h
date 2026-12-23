@@ -29,6 +29,7 @@ const uint8_t kHpBase = 0x15;                                       // headphone
 #define SDRAM_MODEREG_WRITEBURST_MODE_SINGLE        ((uint16_t)0x0200)
 
 #define LED0_ON      HAL_GPIO_WritePin(LED0_GPIO_Port, LED0_Pin, GPIO_PIN_SET)
+#define LED1_ON      HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, GPIO_PIN_SET)
 #define LED2_TOGGLE  HAL_GPIO_TogglePin(LED2_GPIO_Port, LED2_Pin)
 
 #endif
