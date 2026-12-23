@@ -60,6 +60,9 @@ void AudioEngine::onBlock(int half) {
 #else
     stats.add(perf::cycles() - t0, budget);
 #endif
+#if DBOY_FILL_LOAD && !DBOY_AUDIO_AHEAD
+    while (perf::cycles() - t0 < budget / 100u * DBOY_FILL_LOAD) __NOP();
+#endif
 }
 
 // The instrument's block into left_ and right_, and the recorder's look at it. `rx`: what the line input heard.
@@ -107,6 +110,9 @@ void AudioEngine::renderAhead() {
         const uint32_t end = perf::cycles();
         if (end - due > behindMax) behindMax = end - due;
         stats.add(end - t0, budget);
+#if DBOY_FILL_LOAD
+        while (perf::cycles() - t0 < budget / 100u * DBOY_FILL_LOAD) __NOP();
+#endif
     }
     busy.end(perf::cycles());
 }
