@@ -128,7 +128,7 @@ void drawShelf(gfx::Canvas& c, const State& s) {
         }
         c.popClip();
         c.stroke(x, y, kW, kH, 1, kDim, false, 90, 6);
-        Str<32> t;
+        Str<48> t;
         gfx::names::upperWidth(t, d->name);
         c.text(gfx::fonts::kDisplay600_16, x + kW / 2, y + kH + 3, t.c_str(), kInk, gfx::Align::Center, 5);
     }
