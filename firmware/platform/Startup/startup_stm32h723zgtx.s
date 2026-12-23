@@ -81,22 +81,19 @@ LoopCopyDataInit:
   adds r4, r0, r3
   cmp r4, r1
   bcc CopyDataInit
-/* FIREFORK P4: copy the ITCM code from flash */
+/* The ITCM code comes later: memory::unpack(). Until then every halfword is an undefined instruction, so a call that comes too early faults
+   at once, on every start. A reset leaves the last program's code there, after a card update another build's */
   ldr r0, =_sitcm
   ldr r1, =_eitcm
-  ldr r2, =_siitcm
-  movs r3, #0
-  b LoopCopyItcm
+  ldr r2, =0xDEDEDEDE
+  b LoopFillItcm
 
-CopyItcm:
-  ldr r4, [r2, r3]
-  str r4, [r0, r3]
-  adds r3, r3, #4
+FillItcm:
+  str r2, [r0], #4
 
-LoopCopyItcm:
-  adds r4, r0, r3
-  cmp r4, r1
-  bcc CopyItcm
+LoopFillItcm:
+  cmp r0, r1
+  bcc FillItcm
 
 /* FIREFORK P4: zero the DTCM data */
   ldr r2, =_sdtcm_bss

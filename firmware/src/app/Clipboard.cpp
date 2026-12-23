@@ -32,6 +32,7 @@ Pasted pasteGround(Project& pj, int to, const GroundClip& c, const uint16_t* spa
         const Sound& was = c.sounds[l];
         if (s.engine == core::kNoUnit && was.engine != core::kNoUnit) {
             putKitSound(s, was);
+            r.effects = !dropLaneEffects(pj, l) && r.effects;
             r.took |= (uint16_t)(1u << l);
         }
         lost |= lockLoss(l, was, s);

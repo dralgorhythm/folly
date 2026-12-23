@@ -9,6 +9,7 @@
 #include <string>
 
 #include "app/Clipboard.h"
+#include "app/KitSwap.h"
 #include "app/Model.h"
 
 using namespace app;
@@ -172,6 +173,37 @@ static void anotherSong() {
     ok(again == n, "a second paste finds the phrases the first one brought");
     r = pasteGround(*from, 6, c->pattern());
     ok(!r.other && !r.took && !memcmp(&from->grounds[6], &from->grounds[0], sizeof(Ground)), "in its own song a paste is the Ground, byte for byte");
+
+    // a song that holds all the effects it may: a sound that comes along leaves behind those that don't fit, and nothing here goes
+    for (const int room : {0, 1}) {
+        std::unique_ptr<Project> full(new Project(*to));
+        for (Sound& s : full->sounds) s.slots = {};
+        full->sounds[4].engine = core::kNoUnit;
+        for (int i = 0, n = 0; n < cap::kLaneFxRunning - room; ++i) if (i % kLanes != 4) { full->sounds[i % kLanes].slots.rec[i / kLanes].effect = core::unit::LaneDelay; ++n; }
+        const std::unique_ptr<Project> was(new Project(*full));
+        GroundClip with = c->pattern();
+        with.sounds[4].slots.rec[0].effect = core::unit::LaneRoom;
+        with.sounds[4].slots.rec[2].effect = core::unit::LaneCrush;
+        with.sounds[4].slots.order = 5;   // count-ok: kOrders' last, the CRUSH before the ROOM
+        r = pasteGround(*full, 1, with);
+        bool kept = true;
+        for (int l = 0; l < kLanes; ++l) kept = kept && (l == 4 || !memcmp(&full->sounds[l], &was->sounds[l], sizeof(Sound)));
+        const fx::lane::Record* rec = full->sounds[4].slots.rec;
+        ok(r.took == 1u << 4 && !r.effects && kept && laneEffects(*full) == cap::kLaneFxRunning && rec[0].effect == core::kNoUnit && rec[2].effect == (room ? core::unit::LaneCrush : core::kNoUnit),
+           room ? "room for one effect: the first in its order comes along, and it is said" : "a full song: the sound comes without its effects, and it is said");
+    }
+
+    {   // the same for one lane's other sound, made ready before the song was full (app/KitSwap.h)
+        std::unique_ptr<Project> full(new Project(*to));
+        std::unique_ptr<Transport> tp(new Transport);
+        std::unique_ptr<Kit> ready(new Kit);
+        for (Sound& s : full->sounds) s.slots = {};
+        kitOf(*full, "READY", *ready);
+        ready->sounds[4].slots.rec[0].effect = core::unit::LaneAmp;
+        for (int i = 0, n = 0; n < cap::kLaneFxRunning; ++i) if (i % kLanes != 4) { full->sounds[i % kLanes].slots.rec[i / kLanes].effect = core::unit::LaneDelay; ++n; }
+        landKit(*full, *tp, *ready, 4);
+        ok(laneEffects(*full) == cap::kLaneFxRunning && !full->sounds[4].slots.any(), "a sound that lands on the bar takes a full song no further");
+    }
 
     // no place left: said, and the lane is silent
     for (int i = 0; i < cap::kProjectPhrases; ++i) to->phrases[i] = phrase((uint16_t)(100 + i), "FULL", 0);

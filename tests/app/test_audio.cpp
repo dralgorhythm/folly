@@ -16,6 +16,7 @@
 #include "app/OldLfo.h"
 #include "app/PresetSound.h"
 #include "app/KitSwap.h"
+#include "app/SlotKitSamples.h"
 #include "app/Model.h"
 #include "app/Roles.h"
 #include "app/SampleLib.h"
@@ -3097,6 +3098,60 @@ static void testStemsCoverTheSong() {
     ok(!(stems(app::kRowSong) & 1u << 8), "a lane closed all through the song has none");
 }
 
+// EXPORT SONG when a slot plays one of the card's kits and that kit's sample is not in memory yet (#1104): a render reads nothing midway, so
+// whoever starts it reads those samples first (app::slotKitSamples, the board's exportStart), and the file then holds them.
+static void testExportLateKit(SampleLib* lib) {
+    static Project pj, scratch;
+    static Transport tp;
+    static audio::Instrument inst;
+    static Kit staged, home, onCard[2];
+    app::KitBank bank;
+    bank.init(onCard, 2);
+    makeNewProject(pj);
+    pj.bpm = 120;
+    const Sound sample = pj.sounds[kLanes - 1];   // (a new song's last lane is a sample's)
+    const int s = sample.params[0];
+    ok(sample.engine == core::unit::Sampler && s >= 0 && s < lib->count && lib->items[s].data, "(a sample lane, its sample in memory)");
+    for (int l = 1; l < kLanes; ++l) pj.sounds[l].engine = core::kNoUnit;
+    makeSound(pj.sounds[0], core::unit::Prism, engines::paramsOf);   // the song's own lane is a synth: silence in the slot means the kit took its place
+    app::kitOf(pj, "LATE", *bank.next());
+    bank.next()->sounds[0] = sample;
+    bank.add();
+    for (int g = 0; g < 2; ++g) { pj.grounds[g].bars = 1; rowSlotInsert(pj, g, g); }
+    for (const int i : {0, 4, 8, 12}) laneEd(pj, 1, 0).st[i].ov = 1;
+    ok(rowKitSet(pj, 1, "LATE"), "(the second slot plays the card's kit)");
+    inst.init(44100.0, pj, tp, *lib);
+    tp.kit.staged = &staged;
+    tp.songKit.home = &home;
+    tp.songKit.bank = &bank;
+    const auto render = [&](int missing, ExportStatus& st) {
+        MemFiles f;
+        audio::SongExport e(pj, tp, inst, *lib, scratch, f);
+        e.setMissing(missing);
+        if (!e.start(EXPORT_WAV, app::kRowSong)) return 0.0;
+        int n = 0;
+        while (e.step(st)) if (++n > 100000) { ok(false, "an export that does not end"); break; }
+        return st.result == EXPORT_DONE && f.kept.size() == 1 ? wavPeak(f.kept[0].bytes) : 0.0;
+    };
+    const int16_t* const data = lib->items[s].data;
+    ExportStatus st;
+
+    lib->items[s].data = nullptr;   // the card has not read it yet
+    int asked = 0;
+    const int lost = app::slotKitSamples(pj, &bank, *lib, [&](int) { ++asked; return false; });
+    ok(lost == 1 && asked == 1, "a sample that cannot be read is counted once");
+    const double without = render(lost, st);
+    ok(without < 0.001 && st.missing == 1, "without it the slot is silent, and the export says one is missing: peak " + std::to_string(without));
+
+    asked = 0;
+    const int none = app::slotKitSamples(pj, &bank, *lib, [&](int i) { ++asked; lib->items[i].data = data; return i == s; });
+    ok(none == 0 && asked == 1 && lib->items[s].data == data, "read before the render starts, nothing is missing");
+    const double with = render(none, st);
+    ok(with > 0.02 && st.missing == 0, "and the kit's sample is in the file: peak " + std::to_string(with));
+    ok(app::slotKitSamples(pj, &bank, *lib, [&](int) { ++asked; return true; }) == 0 && asked == 1, "one that is in memory is not asked for again");
+    ok(!tp.songKit.on && pj.sounds[0].engine == core::unit::Prism, "and the song's own sounds are back after");
+}
+
 static void testSongExport(SampleLib* lib) {
     static Project pj, scratch;
     static Transport tp;
@@ -4103,6 +4158,7 @@ int main() {
     testFxLocks(&lib);
     testColourLocks(&lib);
     testSongExport(&lib);
+    testExportLateKit(&lib);
     testStemsCoverTheSong();
     testLiveControls(&lib);
     printf("%d checks, %d failed\n", checks, fails);
