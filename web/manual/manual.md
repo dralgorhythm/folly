@@ -209,7 +209,7 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 {{knob:SOURCE/LILT}} gives a lane a shape without touching a step. To the right it lifts every third step and lowers the rest, so the stress moves across the bar and comes round every three bars. To the left it lifts the beats. The further you turn, the bigger the difference, and in the middle it is off. The lifted hits stand taller on every page.
 
 ### The notes behind it
-{{key:FACE ON}} opens `NOTES`, the same for every source: what the lane's notes follow, how far a world spreads them, how often they stray, and what the lane does under {{key:FILL}}.
+{{key:FACE ON}} opens `NOTES`, the same for every source: what the lane's notes follow, how far a world spreads them, how often they stray, and what the lane does under {{key:FILL}}. The picture is the lane's hits as standing stones, each as tall as its note is high. When a world plays the lane, the mist behind them shows how far apart its notes may land.
 
 ### A world and your steps together
 {{knob:SOURCE WORLD A/COMBINE}} decides who wins. `WORLD` plays the world alone. `BOTH` plays everything. `AGREE` plays only where the two meet. `SILENCE` lets your steps punch holes in the world.

@@ -494,7 +494,7 @@ void ridge(Canvas& cv, const int16_t* v, float oct, int gap, uint32_t c) {   // 
 }
 void bayFace(Canvas& cv, const int16_t* v, float base) {
     constexpr uint32_t kSteel = 0x8ab0c4, kLamp = 0xf0c070;
-    if (v[px::VEL_CUT]) ridge(cv, v, base - 1.5f * u01(v[px::VEL_CUT]), 18, kSteel);   // where a hit half as hard has it: 3 octaves at the top, times a half
+    if (v[px::VEL_CUT]) ridge(cv, v, base - 1.5f * u01(v[px::VEL_CUT]), 9, kSteel);   // where a hit half as hard has it: 3 octaves at the top, times a half
     const int at = xOfHz(cutHz(base)), x = at < 24 ? 24 : at > kWidth - 24 ? kWidth - 24 : at;   // the lantern on its pole, at the cutoff
     cv.fill(x - 1, kIce - 66, kPx, 66, kSteel);
     cv.fill(x - 9, kIce - 63, 18, 21, kLamp);
@@ -727,18 +727,18 @@ void modFace(Canvas& cv, const PrismFaceIn& in) {
         const int bx = (int)((float)(in.ageMs % 2000u) * 0.001f / kSecs * (float)w) / 6 * 6;
         art::disc(cv, x0 + bx, ys[bx], 9, kHot);
     }
-    constexpr int kRailX = x0 + 84, kRailW = x0 + w - kRailX, kRailY = kBase - 21;   // clear of the ice
+    constexpr int kRailX = x0 + 84, kRailW = x0 + w - kRailX, kThick = 15, kRailY = kBase - 24;   // clear of the ice
     const float timb = u01(v[px::TIMBRE]);
     auto railX = [&](float t) { return kRailX + iround(clampf(t, 0.0f, 1.0f) * (float)kRailW); };
     auto bar = [&](float to, int y, uint32_t c) {
         const int a = railX(timb), b = railX(to);
-        if (a != b) cv.fill(a < b ? a : b, y, a < b ? b - a : a - b, 6, c);
+        if (a != b) cv.fill(a < b ? a : b, y, a < b ? b - a : a - b, kThick, c, 255, 3);
     };
     cv.text(F::kDisplay600_16, x0, kRailY - 10, "TIMBRE", kDim);
     cv.fill(kRailX, kRailY, kRailW, 1, kOff);
-    bar(timb + u01(v[px::ENV_TIMB]), kRailY - 9, in.acc);
-    bar(timb - 0.5f * u01(v[px::VEL_TIMB]), kRailY + 4, kTwo);
-    cv.fill(railX(timb) - 1, kRailY - 9, kPx, 19, kInk);
+    bar(timb + u01(v[px::ENV_TIMB]), kRailY - kThick - 1, in.acc);
+    bar(timb - 0.5f * u01(v[px::VEL_TIMB]), kRailY + 2, kTwo);
+    cv.fill(railX(timb) - 1, kRailY - kThick - 1, kPx, 2 * kThick + 3, kInk);
     // what it moves: a jack each, the lead patched into one
     const core::ParamDef& dest = px::kDesc.params[px::LFO_DEST];
     const int jx = 768;

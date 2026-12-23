@@ -134,7 +134,7 @@ struct Meadow {
         const float awake = next < 0 ? 0.6f : kAwake[order < 3 ? order : 3];
         if (twin) {
             const float h = (float)(p.y - top(s));
-            if (shown == Shown::Tune) cv.fill(p.x - 6, top(s) - nearest(48.0f * stray), 12, nearest(48.0f * stray + 0.5f * h), lane, twin, 3);   // it rises off the stone
+            if (shown == Shown::Tune) cv.fill(p.x - 6, top(s) - nearest(100.0f * stray), 12, nearest(100.0f * stray + 0.5f * h), lane, twin, 3);   // it rises off the stone
             else {
                 const Spot t = shown == Shown::Ring ? at(s.at, 0.84f) : Spot{p.x + nearest(room() * 0.45f), p.y, 1.0f};
                 cv.fill(t.x - 4, t.y - nearest(h * (0.15f + 0.7f * stray)), 9, nearest(h * (0.15f + 0.7f * stray)), lane, twin, 3);
@@ -321,8 +321,8 @@ void drawStones(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, b
     const float at = plays ? (float)(f.tp.shownStep % ln.len) + (float)f.tp.stepPart * (1.0f / 256.0f) : 0.0f;
     const bool lifted = f.tp.fill || ui.transport().energy > g.rest;
     const uint32_t lane = kPartHex[li];
-    Meadow m{cv, views::backdropOf(core::unit::Transport + kCast), seen, notes ? Shown::Tune : !ph ? Shown::Ring : Shown::Row, lane, lifted ? kInk : mix(lane, kDark, 120), SourceMode::hasFill(ln) && (lifted || f.active == (heard ? 5 : ph ? -1 : 3)) ? ln.energy : (uint8_t)0,
-             heard ? kHeard : Heights{seen.low, seen.high - seen.low > 1.0f ? seen.high - seen.low : 1.0f, 0.42f},
+    Meadow m{cv, views::backdropOf(core::unit::Transport + kCast), seen, notes ? Shown::Tune : !ph ? Shown::Ring : Shown::Row, lane, lifted ? kInk : mix(lane, kDark, 120), SourceMode::hasFill(ln) && (lifted || (heard ? f.active == 5 : !ph && f.active == 3)) ? ln.energy : (uint8_t)0,
+             heard ? kHeard : Heights{seen.low, seen.high - seen.low > 1.0f ? seen.high - seen.low : 1.0f, 26.0f / (float)kTall},
              strayAlpha(ln, pj.sounds[li]), (float)ln.stray / (float)lim::kStray.hi, heard ? 120 : !ph ? 100 : chords ? 200 : 178, !plays ? -1.0f : ph ? around((float)ln.rotate + at * rate, (float)n) : at, 15000.0f / ((float)(f.tp.bpm ? f.tp.bpm : 120) * rate),
              scenes::struckFor((float)f.hitAgeMs), (float)f.hitAgeMs};
     if (spreads) m.mist(ui.transport().energy > g.rest);
