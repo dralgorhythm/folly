@@ -34,6 +34,9 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | SLOTS MIX | any | PUNCH · RESO · WIDTH · — | — · — · — · — |
 | FX | SLOTS COMP | any | ACTIVE · THRESH · RATIO · ATTACK | RELEASE · MAKEUP · MIX · SC HPF |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · DELAY 1 · REVERB 1 | MAIN · COMP · PUNCH · WIDTH |
+| MIX | FILTER | any | FILTER · RESO · — · — | — · — · — · — |
+| MIX | EFFECT A | any | TIME · FEEDBACK · TONE · SPREAD | MOD · LOW CUT · SMEAR · DELAY 1 |
+| MIX | EFFECT B | any | SIZE · DECAY · DAMP · PRE-DLY | MOD · LOW CUT · DIFFUSION · REVERB 1 |
 | SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE (SHIFT: more) | SCROLL · SCROLL x3 · BRIGHT · LENGTH |
 | DECK | TABLE | any | CARD 1 · — · — · — | — · — · — · — |
 | DECK | SONG | any | *GROUND* · *TIMES* · LOOP · STARTER | *KIT* · BARS G1 · TEMPO G1 · ROUND |

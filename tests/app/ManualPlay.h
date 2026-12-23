@@ -208,7 +208,7 @@ void readPanel() {
     r.press("FACE BACK"); r.is(r.tp.pat == 0, "and back");
     r.press("SOURCE"); r.press("FACE ON"); r.is(r.ui->face() == 1, "SOURCE has another face");
     r.press("FACE BACK"); r.is(r.ui->face() == 0, "and back");
-    r.press("MIX"); r.is(r.ui->faces() == 1, "MIX has one");
+    r.press("LISTEN"); r.is(r.ui->faces() == 1, "LISTEN has one");
     r.press("FACE ON"); r.is(r.ui->sel() == 1, "so it is the lane there");
     r.press("FACE BACK"); r.is(r.ui->sel() == 0, "and back");
     r.at("change the lane, or move through a list");
@@ -853,6 +853,22 @@ void readMix() {
     r.at("The last thing before the sockets is a limiter");
     const int main = r.pj->master;
     r.turn("MAIN", -5); r.is(r.pj->master < main, "MAIN down");
+    r.at("goes on from the faders to a page for each effect");
+    r.press("FACE ON"); r.is(r.ui->face() == MixPages::Filter, "the filter");
+    r.press("FACE ON"); r.is(r.ui->face() == MixPages::SendA, "effect A");
+    const auto send = [&](int lane) { return r.sound(lane).colour[engines::colour::DELAY]; };
+    const int one = send(0), three = send(2);
+    r.laneDown(1); r.laneDown(3); r.turn("DELAY 3", 4); r.laneUp(1); r.laneUp(3);
+    r.is(send(0) > one && send(2) > three, "the last knob turns the lanes held");
+    r.at("takes you a level up");
+    r.press("OK"); r.turn("MODEL", 1); r.is(r.pj->fx.delay[kFxModel] == 1, "another model"); r.press("OK");
+    r.at("switches the effect off while this Ground plays");
+    r.hold("SHIFT"); r.press("OK"); r.is(r.ui->pattern().fxOff == 1u << OFF_DELAY, "off here"); r.press("OK"); r.letGo("SHIFT"); r.is(!r.ui->pattern().fxOff, "and back");
+    r.at("puts the page back as it was in a new song");
+    r.turn("FEEDBACK", 9); r.press("CLEAR");
+    r.is(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) && r.pj->fx.delay[kFxModel] == 1 && send(0) > one, "but for its model and what the lanes send");
+    r.press("FACE ON"); r.is(r.ui->face() == MixPages::SendB, "effect B");
+    r.press("FACE ON"); r.is(r.ui->face() == 0, "and round again");
 }
 
 void readFx() {

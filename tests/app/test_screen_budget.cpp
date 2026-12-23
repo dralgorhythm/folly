@@ -91,6 +91,10 @@ const std::vector<View>& budgetViews() {
             c[col::FILTER] = -550; c[col::RESO] = 450; c[col::ENV] = 500; c[col::DRIVE] = 600; c[col::DELAY] = 400; c[col::REVERB] = 700;
             r.key(Key::Grit);
         }, nullptr},
+        // MIX's own pages, a hand on each while the lane plays
+        {"MIX filter", [](Rig& r) { r.mixPage(MixPages::Filter); r.ui->turn(0, -40); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(0, f / 40 % 2 ? 1 : -1); }},
+        {"MIX delay", [](Rig& r) { r.mixPage(MixPages::SendA); r.ui->turn(1, 60); }, nullptr},
+        {"MIX reverb", [](Rig& r) { r.mixPage(MixPages::SendB); }, nullptr},
         {"FX echoes", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); r.ui->turn(2, 60); }, nullptr},
         {"FX tail", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_B); }, nullptr},
         {"FX insert", [](Rig& r) { r.pj->fx.amp[0][0] = 2; r.fxRow(FxMode::ROW_INSERT); }, nullptr},
