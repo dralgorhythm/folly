@@ -2748,7 +2748,7 @@ bool Ui::playsByHand() const {
 
 // A kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h).
 // What the bar line brings of the coming song's phrases: those its first Ground plays. All of them where a card could give a lane another on
-// that very line: one the row's first slot lands (here), or one on the table, which stays over the new song (the sequencer looks, on the line).
+// that very line: one the row's first slot lands. (The table itself is empty there: the old song's cards go home on the line.)
 SongNeed Ui::songNeeds(const Project& next, int ground, bool row) const {
     if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) if (next.rowEvents[i].what.kind == core::LandKind::CardLand) return {};
     return songswap::needs(pj_, next, ground);
