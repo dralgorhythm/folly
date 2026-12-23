@@ -210,7 +210,7 @@
        {"role": "lead", "preset": 185, "voices": 2, "colour": {"DELAY": 300, "REVERB": 300, "LOUD": 26}, "level": -82},
        {"role": "chord", "sample": "LOFT TONES/Worn Tines.wav", "voices": 3, "colour": {"DELAY": 200, "REVERB": 250, "DUCK": 300, "LOUD": 13}, "level": -160},
        {"role": "perc", "sample": "BARN BREAK/Two Step Yard 132.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 60}, "colour": {"DUCK": 300, "LOUD": 18}, "level": 15}]},
-    {"name": "SPRING TANK", "group": "BEATS", "starter": "S27", "about": "dub: a crate kick, a rim lost in a spring, one chord on the off-beat, a steel pan and an accordion, each through an effect of its own",
+    {"name": "SPRING TANK", "group": "BEATS", "starter": "S27", "about": "dub: a crate kick, a rim lost in a spring, one chord on the off-beat, a steel pan and a harmonica, and six kinds of effect on the lanes",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 65, "MODE": "1/8.", "FEEDBACK": 55, "TONE": 2000, "LOW CUT": 200}, "REVERB": {"MODEL": "SPRING", "CHARACTER": 60, "DECAY": 2.4, "DAMP": 3500}, "COMP": {"DUCK REL": 380, "FOLLOW": 100}, "PUNCH": {"MODEL": "TAPE"}},
      "sounds": [
        {"role": "kick", "sample": "BARN DRUMS/Crate Kick.wav", "level": 29, "colour": {"LOUD": 16, "LOW": 25}},
