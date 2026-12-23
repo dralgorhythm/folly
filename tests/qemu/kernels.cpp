@@ -1263,6 +1263,7 @@ void padBlock() {
     padLanes->setGain(0, 1.0f);
     for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) padLanes->render(0, outL + i, outR + i, audio::EngineLanes::kSeg);
 }
+int32_t padHeld[6];   // count-ok: the notes
 void padPrepare(bool together) {
     static audio::VoicePool pool;
     pool.init(cap::kVoices);
@@ -1299,10 +1300,16 @@ void padPrepare(bool together) {
         ev.gate = 0xFFFF;
         ev.step = core::kNoStep;
         ev.ratchet = 1;
-        const int32_t h = padLanes->start(0, ev);
+        const int32_t h = padHeld[n] = padLanes->start(0, ev);
         moverHost.begin(0, *padLanes->noteMove(0, audio::EngineLanes::slotOf(h)));
         for (int b = 0; !together && b < 40; ++b) padBlock();
     }
+}
+// lane.slide: those six with no mover, each on a glide of its own that never ends (SLIDE, #1484). mover.chord less its movers is what they cost at rest.
+void slideBlock() {
+    if (moverBlock++ % 32 == 0)   // count-ok: a new glide every 23 ms
+        for (int n = 0; n < 6; ++n) padLanes->slide(0, padHeld[n], (moverBlock & 32 ? 1 : -1) * (n + 2), 0.06f);
+    for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) padLanes->render(0, outL + i, outR + i, audio::EngineLanes::kSeg);
 }
 // mover.colour: what movers on FILTER, LEVEL and PAN add to the sound (EngineLanes::move): ten lanes' sums through a COLOUR at rest, each swept, faded and
 // panned at once, so each runs a filter that only its mover opened.
@@ -1479,6 +1486,7 @@ const Kernel kKernels[] = {
     {"mover.glide", moverLanesPrepare, [] { moverLanesRun(true); }},
     {"mover.notes", [] { padPrepare(false); }, padBlock},
     {"mover.chord", [] { padPrepare(true); }, padBlock},
+    {"lane.slide", [] { padPrepare(true); padLanes->setGain(0, 1.0f); moverBlock = 0; }, slideBlock},
     {"mover.colour", swayPrepare, [] { swayRun(0.4f); }},
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},

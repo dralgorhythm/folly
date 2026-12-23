@@ -209,6 +209,16 @@ void WorldMode::done() {
     p_.say(Toast::LanePlaysName, d->name, li + 1);
 }
 
+void WorldMode::level(bool on) {
+    if (on) { choose_ = true; open(); return; }
+    rest();   // (the World the knob is at)
+    const worlds::WorldDesc* d = worlds::find(p_.pattern().worlds[slot()].type);
+    if (!d) return;   // an empty slot goes on choosing
+    if (pick_.on() && !pick_.came(worlds::placeOf(d->id))) { done(); return; }   // another World: as three bars
+    choose_ = false;
+    pick_.end();
+}
+
 void WorldMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     if (choosing()) { setBind(b, 0, Type); setBind(b, 1, Preset); setBind(b, 2, Seed); setBind(b, 3, Hears); }
     else for (int i = 0; i < cap::kWorldKnobs && i < kTopKnobs; ++i) setBind(b, i, WorldKnob, i);

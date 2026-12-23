@@ -45,7 +45,7 @@ constexpr View kEngines[] = {
     {"NOTES", 6, app::Key::Osc2, 1, 0, false, 2, 100, 8},
     {"STEPS", 6, app::Key::Sub, 0, 0, false, 5, 50, 40},
     {"MIX", 6, app::Key::Mixer, 0, 0, false, 0, 50, 40},
-    {"DECK TABLE", 6, app::Key::Glob, 0, 0, false, 0, 200, 4},
+    {"DECK HAND", 6, app::Key::Glob, 0, 0, false, 0, 200, 4},
     {"PRISM OSC 2", 6, app::Key::Flt1, 1, 0, false, 0, 50, 40},   // the pages under the first ones (K11)
     {"PRISM GRIT", 6, app::Key::Grit, 1, 0, false, 4, 50, 40},
     {"DRUM MORE", 0, app::Key::Flt1, 1, 0, false, 1, 50, 40},
@@ -121,20 +121,20 @@ void ViewTour::open(app::Ui& ui) {
         tap(ui, v.key);
         for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);
         if (v.key == app::Key::Mixer && v.rows == kChorus) {   // the last of its MODELs
-            tap(ui, app::Key::Ok);
+            tap(ui, app::Key::Spare);
             for (int i = app::fxKinds(ui.project().fx, 0); i > 0; --i) ui.turn(0, 1);
-            tap(ui, app::Key::Ok);
+            tap(ui, app::Key::Spare);
             return;
         }
         for (int i = 0; i < v.rows; ++i) tap(ui, app::Key::Down);
-        if (v.ok) tap(ui, app::Key::Ok);
+        if (v.ok) tap(ui, app::Key::Spare);
     } else if (at_ == 0) {
         select(ui, kWorldsLane);
         tap(ui, app::Key::Osc1);
-    } else {   // the next world: three bars, one along, three bars
-        tap(ui, app::Key::Ok);
+    } else {   // the next world: the knob key, one along, the knob key
+        tap(ui, app::Key::Spare);
         ui.turn(0, 1);
-        tap(ui, app::Key::Ok);
+        tap(ui, app::Key::Spare);
     }
 }
 

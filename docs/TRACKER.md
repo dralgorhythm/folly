@@ -39,7 +39,7 @@ On a synth lane the chord's notes come from `stepPitches()`, written to match th
 
 Where the lane's sound is a chord by itself, a chord step doesn't stack on it (`app/ChordSound.h`). An FM sound with CHORD on takes the step's chord for that step, in one voice, so it stays in the song's key. A sample marked WHOLE in its folder's TAGS.TXT can't change its chord: it plays the step's root alone, as does any lane of one voice (STRING, MODAL, METAL and DRUM always are) and a step that locks CHORD itself, and the header says ROOT ONLY and why. The MIDI channel still sends the whole chord, an arpeggio still walks it, and a song saved before this rule keeps every note.
 
-On a sampler lane the sample knob works as in the sample browser (docs/SAMPLE_BROWSER.md): SHIFT turns the folder and nothing is picked until the knob turns again, with the name in amber until then. A step with no sample of its own shows the lane's, unless the folder knob is elsewhere: then it shows, in amber, what the next turn takes. A chord on a sampler lane does play, so a step that has one says so, but it can't be set here.
+On a sampler lane the sample knob works as in the sample browser (docs/SAMPLE_BROWSER.md): the ring with a line held, it turns the folder and nothing is picked until the knob turns again, with the name in amber until then. A step with no sample of its own shows the lane's, unless the folder knob is elsewhere: then it shows, in amber, what the next turn takes. A chord on a sampler lane does play, so a step that has one says so, but it can't be set here.
 
 ## Limits
 

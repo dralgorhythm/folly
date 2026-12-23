@@ -32,9 +32,9 @@ constexpr uint32_t kPictureMs = 140;  // a list knob's picture changes no faster
 constexpr uint32_t kSpringMs = 500;    // ... and a scene swings from it this long (gfx/scenes/Shapes.h Turn)
 constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
 constexpr uint32_t kMapPartMs = 34;    // between two parts of the panel map: a frame
-constexpr uint32_t kPeekMs = 3000;     // SHIFT or HAND tapped and nothing else: its picture stays this long, or until the next touch
+constexpr uint32_t kPeekMs = 3000;     // SHIFT tapped and nothing else: its picture stays this long, or until the next touch
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
-constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
+constexpr uint32_t kHoldMs = 350, kDoubleClearMs = 650, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
@@ -71,9 +71,10 @@ void Ui::settle() {
 void Ui::bindings(Bind b[8]) const {
     for (int i = 0; i < 8; ++i) b[i] = Bind();
     controller().bindings(b);
-    if (!ps.shift) return;
+    knobPlaces(b);
+    if (!ps.knobKey) return;
     const bool smp = isSamplerPart(ps.sel);
-    for (int i = 0; i < 8; ++i) {   // SHIFT is the panel's coarse turn: on a sample knob that is a folder
+    for (int i = 0; i < cap::kPageKnobs; ++i) {   // the knob key's big step: on a sample knob that is a folder
         const int knob = b[i].id == B::Root && smp ? PickLane : b[i].id == B::StepSample ? PickStep : b[i].id == B::Param && ps.page == PG_SMP && b[i].arg == 0 ? PickPage : -1;
         if (knob >= 0) { b[i].id = B::Folder; b[i].arg = (int8_t)knob; }
     }
@@ -135,10 +136,10 @@ void Ui::finishCell(int i, Cell& c) const {
     const bool tap = steps && !ps.lockOn && ps.held.on && !ps.held.edited && !ps.held.lng;
     if ((steps || tracker()) && !c.idleExempt && stepPlays(pattern(), ps.sel, ps.cursor, false) == tap) c.idle = true;
     if (const TheatreKnobs* const t = theatre()) c.col = t->gold(i) ? MixPages::kEverything : kPartHex[ps.sel];
+    c.cuts = c.bar >= 0.0f && coarse() && !c.dis && farther(i);
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
     if (c.ro) { c.tag.clear(); c.tag.add("INFO"); c.costTag = false; }
     else if (c.lock) { c.tag.clear(); c.tag.add("LOCK"); c.costTag = false; }
-    else if (c.tag.empty() && ps.shift && !c.dis && !theatre()) { c.tag.add("FAST"); c.costTag = false; }   // SHIFT held: every knob turns six times as far
     else if (c.tag.empty()) { c.tag.ch(i < 4 ? 'T' : 'B').num(i % 4 + 1); c.costTag = false; }
 }
 
@@ -325,9 +326,11 @@ void Ui::frame(UiFrameState& f) const {
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
     gestures(f);
     f.shiftMap = mapParts_;
-    f.late = pictureIsLate() ? late_ : -1;
+    const uint8_t* const order = knobOrder();   // (a scene goes by the page's own knobs)
+    const auto own = [&](int at) { return at >= 0 && order ? order[at] : at; };
+    f.late = own(pictureIsLate() ? late_ : -1);
     f.lateValue = lateValue_;
-    f.swap = late_ < 0 && onLatePage() ? swap_ : -1;
+    f.swap = own(late_ < 0 && onLatePage() ? swap_ : -1);
     f.swapMs = clock_.nowMs() - pictureAt_;
     f.uncoverWay = uncoverWay_;
     f.uncovered = uncovered();
@@ -399,25 +402,24 @@ bool Ui::laneKnob(int i) const {
     if (ps.mode == Mode::Fx) return !slotPages_.choosing() || i == cap::kPageKnobs - 1;   // (WET stays while choosing)
     return mixerMode_.laneKnob(i);
 }
-bool Ui::layers() { return mixerMode_.theatre() && mixerMode_.theatre()->settle(clock_.nowMs(), ps.shift); }
+bool Ui::layers() { return mixerMode_.theatre() && mixerMode_.theatre()->settle(clock_.nowMs(), ps.knobKey); }
 
 float Ui::homeBar(const Bind& b) const {
     const HomeBar* h = tempAway(tp_.temp) ? homeOf(b) : nullptr;
     return h ? h->bar : -1.0f;
 }
 
-bool Ui::shiftMap() const { return !theatre() && (peek_ == Key::Shift || (ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs)); }
+bool Ui::shiftMap() const { return (peek_ == Key::Shift || (ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs)); }
 
-// A tap on SHIFT or HAND alone: someone asks what the key does. What it shows while held stays up a moment, and the next touch acts as it always does.
+// A tap on SHIFT alone: someone asks what the key does. What it shows while held stays up a moment, and the next touch acts as it always does.
 void Ui::endPeek() {
-    if (peek_ == Key::Spare) handDown_ = false;
     if (peek_ != Key::Count) dirty();
     peek_ = Key::Count;
 }
 
-// Whether SHIFT or HAND, let go now, was such a tap.
+// Whether SHIFT, let go now, was such a tap.
 bool Ui::peeks(Key k, uint32_t downAt, bool used) {
-    if (used || clock_.nowMs() - downAt >= kShiftMapMs || (k == Key::Shift && theatre())) return false;
+    if (used || clock_.nowMs() - downAt >= kShiftMapMs) return false;
     peek_ = k;
     peekAt_ = clock_.nowMs();
     return true;
@@ -481,19 +483,15 @@ void Ui::kitHome() {
 }
 
 void Ui::handTurn(int enc, int clicks) {
-    if (ps.mode == Mode::Mixer && (!ps.shift || theatre()) && clicks) {
-        layers();
-        float stop = 0.0f;
-        const int values = quick_.values(enc, clicks, clock_.nowMs());
-        if (values != clicks && (knobPlace(enc, &stop) < 0.0f || stop > 0.0f)) return turn(enc, clicks);   // (a list goes one a click)
-        clicks = values;
-    }
+    layers();   // one feel on every page (app/KeyFeel.h)
+    if (clicks && !coarse() && !(modDown_ && ps.knobKey)) clicks = quick_.values(enc, clicks, clock_.nowMs(), quickStep(enc), feel::kSlow, feel::kFast);
     turn(enc, clicks);
 }
 
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     if (showTook(kShowKnobs + enc, true)) return;
+    if (turnSpent(enc)) return;
     ownSounds();
     touched();
     guestGoes(true);
@@ -506,7 +504,6 @@ void Ui::turn(int enc, int detents) {
     layers();
     if (TheatreKnobs* const t = theatre()) t->turned(enc, clock_.nowMs());
     stepMode_.noTap();
-    clearDown_ = false;
     deleteAsked_ = -1;
     letAskGo();
     toasts_.pressed();
@@ -525,7 +522,8 @@ void Ui::turn(int enc, int detents) {
         return;
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
-    if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (ps.shift ? 6 : 1), c.label.c_str()); return; }
+    if (holds_.verb == Key::Clear) { knobHome(enc, b[enc], c.label.c_str()); return; }   // the small ring held: that knob back to its start
+    if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobKey ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     const uint32_t visit = controller().visit(b[enc]);
     if (!visit) controller().rest();
@@ -536,7 +534,8 @@ void Ui::turn(int enc, int detents) {
     lab.add(c.label.c_str());
     undo_.name(lab.c_str());
     if (ps.mode == Mode::Movers && undo_.redos()) oldLfo(true);   // (it waited for this)
-    const int coarse = ps.shift && !theatre() ? 6 : 1;
+    const int coarse = !this->coarse() ? 1 : (int)(bigStep(enc) + 0.5f);
+    byStops_ = stepped(enc);   // (a knob that takes only a turn's sign goes as far as the others)
     // hold + turn: edits the held step, never toggles it; an open lock moves to it first, so the turn goes into the held step's lock
     if (ps.held.on && (ps.mode == Mode::Step || (PanelState::modeLocksOnPages(ps.mode) && ps.lockOn))) {
         if (!ps.held.edited) {
@@ -546,7 +545,7 @@ void Ui::turn(int enc, int detents) {
         ps.held.markEdited();
     }
     SoundMode::DescKnob list;
-    const bool lists = ps.mode == Mode::Sound && isDescFace(ps.page) && soundMode_.descKnob(ps.page, enc, list) && list.def->show == core::Display::List;
+    const bool lists = ps.mode == Mode::Sound && isDescFace(ps.page) && soundMode_.descKnob(ps.page, b[enc].arg, list) && list.def->show == core::Display::List;
     const int was = lists ? soundMode_.descShown(list) : 0;
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
     const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, laneKnob(enc) ? heldTogether() : 0);
@@ -580,7 +579,9 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
             return;
         }
         if (ps.mode == Mode::Step) stepMode_.touch(*bd);
-        apply(*bd, d);
+        int one = d;
+        for (; byStops_ && (one > 1 || one < -1); one -= signOf(d)) apply(*bd, signOf(d));
+        apply(*bd, one);
         Bind other = *bd;
         for (int l = 0; l < kLanes; ++l)
             if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
@@ -686,6 +687,20 @@ int Ui::faces() const {
 
 // The arrows move the faces of the page on screen (design 11.2). False: it has one face, and the arrows are the lanes there.
 bool Ui::stepFace(int dir) {
+    if (ps.mode == Mode::Sound) {   // EXCITE, BODY and COLOUR are one strip: the arrows never leave the lane
+        const Place strip[] = {Place::Excite, Place::Body, Place::Colour};
+        const UnitId e = sound().engine;
+        int all = 0, at = 0;
+        for (const Place p : strip) { if (p == place()) at = all + face(); all += facesOf(p, e); }
+        at = (at + dir + all) % all;
+        soundMode_.endEdit();
+        toasts_.turned();
+        for (const Place p : strip) {
+            if (at < facesOf(p, e)) { setMode(Mode::Sound, faceOf(p, e, at).page); say(Toast::Name, facesOf(p, e) > 1 ? faceOf(p, e, at).name : viewOf(p).name); break; }
+            at -= facesOf(p, e);
+        }
+        return true;
+    }
     const int n = faces();
     if (n < 2) return false;
     const int f = (face() + dir + n) % n;
@@ -716,11 +731,8 @@ void Ui::openPlace(const ViewRow& v) {
         return;
     }
     soundMode_.endEdit();
-    if (place() == v.place) {
-        if (ps.lockOn && v.place != Place::Step) goBack();
-        else setMode(Mode::Play);
-        return;
-    }
+    if (place() == v.place) { goTo(holds_.back); holds_.back = Spot{}; return; }   // (again: back where the player was)
+    holds_.back = spot();
     switch (v.place) {
         case Place::Excite: case Place::Body: case Place::Colour:
             setMode(Mode::Sound, faceOf(v.place, sound().engine, 0).page);
@@ -841,13 +853,11 @@ void Ui::keyDown(Key k) {
     endPeek();
     if (learnKey(k)) return;
     stepMode_.noTap();
-    clearDown_ = false;
     if (k != Key::Clear) deleteAsked_ = -1;
     if (k != Key::Shift) toasts_.pressed();   // (SHIFT may be half of what the error asks for)
     if (k != Key::Shift && k != (ask_ == Ask::Song ? Key::SongK : Key::Ok)) letAskGo();
     if (k == Key::Clear && !ps.shift && !popover()) undo_.begin(clock_.nowMs(), Undo::kRunClear + ((uint32_t)(ps.sel + 1) << 8), kDoubleClearMs);   // (again: the same gesture goes further)
     else if (k != Key::Shift && k != Key::SongK) press();
-    if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = clock_.nowMs(); }
     if (k != Key::Shift) shiftUse();
     if ((k == Key::SongK && !(tp_.playing && songOn())) || (onSong() && (k == Key::Ok || k == Key::Clear))) {   // what the take has goes in first: UNDO takes it (while recording, only its last change: undoNow), and a slot takes its own along
         const bool gesture = takeHas() || tp_.draft.n;
@@ -881,10 +891,14 @@ void Ui::keyDown(Key k) {
             recUsed_ = false;
             dirty();
             return;
-        case Key::Spare: handDown_ = true; handAt_ = clock_.nowMs(); handUsed_ = ps.shift || peeked == k; dirty(); return;   // HAND: held, the lane keys are the hand's cards (handKey)
-        case Key::Glob:   // DECK: opens on its release, unless a lane key typed a Ground into the song while held (design 13.1)
+        case Key::Lane: homeKeyDown(); return;
+        case Key::Spare:
+            knobKeyDown(); return;
+        case Key::Glob:   // DECK: opens on its release, unless a lane key laid a card while it was held
             deckDown_ = true;
             deckUsed_ = false;
+            handDown_ = true;   // held, the lane keys are the hand's cards (handKey)
+            holds_.deckAt = clock_.nowMs();
             dirty();
             return;
         case Key::Info:   // INFO: opens on its release, unless a lane key played a chord while held
@@ -911,7 +925,14 @@ void Ui::keyDown(Key k) {
             dirty();
             return;
         case Key::Count: return;
-        default: pressKey(k); return;
+        case Key::Copy: case Key::Paste: case Key::Clear: case Key::Add:
+            if (k == Key::Clear && ps.shift && !onSong() && ps.mode != Mode::Browse && ps.mode != Mode::ProjectM && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
+            else if (verbHere(k)) verbKeyDown(k);
+            else pressKey(k);
+            return;
+        default:
+            if (!borrowKeyDown(k)) pressKey(k);
+            return;
     }
 }
 
@@ -933,9 +954,7 @@ void Ui::keyUp(Key k) {
             say(tp_.playing ? Toast::RecOn : Toast::RecWaits);
         }
     }
-    if (k == Key::Lane) laneDown_ = false;
     if (k == Key::Ok) stepMode_.okUp();
-    if (k == Key::Clear) clearDown_ = false;
     if (k == Key::Shift) {
         peeks(k, shiftAt_, shiftUsed_);
         ps.shift = false;
@@ -944,7 +963,14 @@ void Ui::keyUp(Key k) {
     }
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
     if (k == Key::StepK && temp_.byHand()) { morph_.take(pj_, groundNow(), tp_.temp); tempUp(); }
-    if (k == Key::Spare && handDown_ && !peeks(k, handAt_, handUsed_)) { handDown_ = false; dirty(); }
+    if (k == Key::Spare) knobKeyUp();
+    if (k == Key::Lane) homeKeyUp();
+    verbKeyUp(k);
+    borrowKeyUp(k);
+    if (k == Key::Glob) {
+        if (handDown_ && clock_.nowMs() - holds_.deckAt >= feel::kTapMs) deckUsed_ = true;   // (held to look at the cards: the page stays)
+        handDown_ = false;
+    }
     if (k == Key::Glob && deckDown_) {
         deckDown_ = false;
         dirty();
@@ -999,7 +1025,7 @@ void Ui::throwKey(int lane) {
 
 }
 
-// HAND + a lane key (design L15): the card in that slot of the hand lands on the table, covering the card of its type (When, What, Where), or
+// The double ring + a lane key (design L15): the card in that slot of the hand lands on the table, covering the card of its type (When, What, Where), or
 // lifts if it is the one there, bringing back what it covered. Playing, it goes through the landing queue: on the bar line, SHIFT on the next
 // step (Sequencer::cardLand, which latches its roles against the last bar's hits). Stopped, it lands here and now, roles against no hits.
 // The bank's phrase after lane `ln`'s, of its KIND, is put in the project for a card about to land on it: the card lands in the interrupt, which
@@ -1086,7 +1112,7 @@ void Ui::setDeckFace(int f) {
     dirty();
 }
 
-// DECK held, stopped (design 13.1): a lane key types its Ground into the song at the ROW cursor, and the cursor moves on, the same typing
+// L held, stopped (design 13.1): a lane key types its Ground into the song at the ROW cursor, and the cursor moves on, the same typing
 // move as chords and notes. Playing a Ground, it goes to that Ground after the one playing, from any page. Playing the song, it does nothing: the
 // song is not rewritten under the sequencer by a slip.
 void Ui::rowKey(int key) {
@@ -1181,6 +1207,7 @@ void Ui::okKey() {
 
 void Ui::pressKey(Key k) {
     if (k == Key::Ok && ps.shift && !biggerAction()) { say(Toast::NothingToSave); return; }
+    if (k == Key::Ok && !ps.shift && levelAbove() && !levelOpen()) { say(Toast::NothingToPick); return; }   // (the knob key goes up)
     if (pageKey(k)) return;   // the mode's own keys; the rest do the same in every mode
     switch (k) {
         case Key::Play: {
@@ -1456,13 +1483,9 @@ void Ui::clearKey() {
         else say(Toast::NoLocksOnStep);
         return;
     }
-    if (tracker()) { stepMode_.clear(); return; }
+    if (tracker() && !verbOnLane()) { stepMode_.clear(); return; }
     LaneHead& ln = lane();
     const uint32_t now = clock_.nowMs();
-    clearDown_ = (ps.mode == Mode::Play || ps.mode == Mode::Step) && !ps.held.on && !laneDown_;   // the hold: where the lanes are on show, with no other key down
-    clearDownAt_ = now;
-    clearFrom_ = tp_.pat;
-    clearTook_ = false;
     if (!laneHasContent(ps.sel)) {   // nothing to take, so the undo stays: after a hold it is the whole pattern
         say(Toast::LaneEmpty, ps.sel + 1);
         return;
@@ -1480,16 +1503,14 @@ void Ui::clearKey() {
     lastClear_ = now;
     hasClearPress_ = true;
     undo_.name(label.c_str());
-    clearTook_ = true;
     if (second) say(Toast::LaneEmptied, ps.sel + 1);
     else say(Toast::EditsCleared);
 }
 
-// CLEAR held: every lane loses its rhythm, its tapped steps and whatever the steps held. The lanes keep their sounds, levels and mutes.
+// Nine dots and the small ring, twice: every lane loses its rhythm, its tapped steps and whatever the steps held. The lanes keep their sounds, levels and mutes.
 void Ui::emptyPattern() {
-    if (clearFrom_ != tp_.pat) { say(Toast::NothingEmptied); return; }
     Ground& p = pattern();
-    bool any = clearTook_;
+    bool any = false;
     for (int l = 0; l < kLanes; ++l) any = any || p.lanes[l].euK || laneHasContent(l);
     if (!any) {   // the undo stays: a second hold must not lose what the first one took
         say(Toast::PatternEmpty, tp_.pat + 1);
@@ -1497,7 +1518,7 @@ void Ui::emptyPattern() {
     }
     Str<40> lab;
     lab.add("GROUND ").num(tp_.pat + 1).add(" EMPTIED");
-    undo_.name(lab.c_str());   // (the press that began the hold is the same gesture: one undo brings back what was there before it)
+    undo_.name(lab.c_str());   // (one undo brings it back)
     {
         const AudioHold hold(engine_);   // (its locks go: the pool shifts under the sequencer)
         for (int l = 0; l < kLanes; ++l) emptyLane(l);
@@ -2616,7 +2637,6 @@ void Ui::layerDown(int i) {
     settle();
     controller().rest();
     shiftUse();
-    clearDown_ = false;
     deleteAsked_ = -1;
     letAskGo();
     if (stepRecording()) undo_.begin(clock_.nowMs(), Undo::kRunTake, Undo::kNoEnd);
@@ -2630,12 +2650,14 @@ void Ui::layerDown(int i) {
         muteLane(i, muteNow_ || ps.shift);
         return;
     }
+    if (holds_.verb != Key::Count && i < kLanes) { verbPress(i); return; }   // C, P, the small ring or the dot held: that lane
     if (peek_ == Key::Shift) endPeek();
-    if (handDown_ && i < cap::kHandSlots) { handUsed_ = true; handKey(i); return; }   // HAND held: the hand's cards
+    if (handHeld() && i < cap::kHandSlots) { deckUsed_ = true; handKey(i); return; }   // DECK held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
-    if (deckDown_ && i < kLanes) { rowKey(i); return; }     // DECK held: the lane keys type Grounds into the song
-    if (onTable() && i < cap::kHandSlots) { tableMode_.pick(i); handKey(i); return; }   // DECK's TABLE on screen: the hand's cards, after every held key
+    if (groundsHeld() && i < kLanes) { groundKey(i); return; }
+    if (holds_.grounds && i < kLanes) { rolledDown(i); return; }   // (L down a moment ago: which of the two comes up first says what was meant)
+    if (onTable() && i < cap::kHandSlots) { tableMode_.pick(i); handKey(i); return; }   // DECK's HAND on screen: the hand's cards, after every held key
     if (findsKey(i)) return;
     if (tracker()) { stepMode_.layerDown(i); return; }
     if (ps.mode == Mode::Step && !ps.lockOn && ps.shift && i < kLanes) { selectLane(i); return; }   // SHIFT + a lane key: that lane (H04c)
@@ -2651,6 +2673,7 @@ void Ui::layerDown(int i) {
 
 void Ui::layerUp(int i) {
     if (onlyKey_ == i) onlyKey_ = -1;
+    if (holds_.rolled == i) { holds_.rolled = -1; if (holds_.verb != Key::Count) verbLane(i); else groundKey(i); return; }
     if (keysPlay_ >> i & 1) {   // (first: whatever else the key's release does, its note ends)
         keysPlay_ &= (uint16_t)~(1u << i);
         LiveHit h{(uint8_t)ps.sel, 0, 0, 0, 0};
@@ -2900,15 +2923,7 @@ void Ui::tick() {
         onlyKey_ = -1;
         onlyLane(l, muteNow_ || ps.shift);
     }
-    if (laneDown_ && now - laneDownAt_ >= kHomeHoldMs) {   // L held: home (the press itself went back one level)
-        laneDown_ = false;
-        if (ps.mode != Mode::Play) { ps.held.off(); ps.closeLock(); setMode(Mode::Play); say(Toast::Home); }   // (from SAVE the press itself already cancelled it)
-    }
     if (deleteAsked_ >= 0 && now - deleteAskedAt_ >= kDeleteAskMs) { deleteAsked_ = -1; dirty(); }
-    if (clearDown_ && now - clearDownAt_ >= kClearHoldMs) {
-        clearDown_ = false;
-        emptyPattern();
-    }
     if (tp_.patChanges != seenPatChanges_) {   // the sequencer switched pattern: a lock on the old one closes
         seenPatChanges_ = tp_.patChanges;
         ps.closeLock();
@@ -2949,6 +2964,7 @@ void Ui::tick() {
     }
     // things that change the screen without an input: a toast or a lane flash running out, the playhead, the MIXER's live numbers
     if (peek_ != Key::Count && now - peekAt_ >= kPeekMs) endPeek();
+    keysTick();
     if (layers()) dirty();   // a knob that rested
     if (toasts_.changed(clock_.nowMs())) dirty();
     if (const int to = shiftMap() ? kShiftMapParts : 0; to != mapParts_ && now - mapAt_ >= kMapPartMs) {

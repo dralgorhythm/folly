@@ -444,7 +444,7 @@ async function exportPanel() {
   ok(problems.length === 0, "export: the console is clean: " + problems.join(" | "));
 }
 
-// The keys as they sit on the plate, row by row, the left block and then the right, are the bits on the port expanders in order (Input.cpp); the left block's last bit is the HAND key, drawn apart. Every other test goes by key name, so a print on the wrong key passes them. Both sides here are code: where a key is on the real plate comes from the board.
+// The keys as they sit on the plate, row by row, the left block and then the right, are the bits on the port expanders in order (Input.cpp); the left block's last bit is the KNOBS key, drawn apart. Every other test goes by key name, so a print on the wrong key passes them. Both sides here are code: where a key is on the real plate comes from the board.
 async function panelWiring() {
   const read = (f) => fs.readFileSync(new URL("../../firmware/src/" + f, import.meta.url), "utf8");
   const names = read("app/PanelState.h").match(/enum class Key[^{]*\{([^}]*)\}/)[1].replace(/\/\/.*/g, "").split(",").map((k) => k.trim()).filter(Boolean);

@@ -434,6 +434,7 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
     s.order = ++order_;
     s.at = (int8_t)pool_->index(s.v);
     memset(moves_[s.at].apart, 0, sizeof moves_[s.at].apart);
+    slides_[s.at] = Slide();
     pool_->touch(s.v);
     // DRIFT (design L22): the hit's own level, pitch and tone, drawn here around the engine, never inside it. At 0 no draw is made.
     core::NoteEvent e = ev;
@@ -470,8 +471,40 @@ void EngineLanes::release(int lane, int32_t handle) {
     if (L.d) L.d->release(s.v);
 }
 
+bool EngineLanes::slide(int lane, int32_t handle, int semis, float seconds) {
+    Lane& L = lanes_[lane];
+    const int j = slotOf(handle);
+    if (handle < 0 || j >= cap::kLaneVoices || !L.d || !(L.d->flags & engines::kBends)) return false;
+    const Slot& s = L.slots[j];
+    if (!s.v || !s.held || (s.order & 0xFFFFFFu) != ((uint32_t)handle & 0xFFFFFFu)) return false;
+    if (L.d->level && L.d->level(s.v) < kSlideLevel) return false;
+    Slide& g = slides_[s.at];
+    g.from = g.now;
+    g.to += (float)semis * (1.0f / 12.0f);
+    g.start = L.clock;
+    g.len = (uint32_t)(seconds * sr_) + 1u;
+    L.slides = true;
+    return true;
+}
+
+// The lane's glides, a segment on. Even in pitch but for its two ends, which are rounded.
+void EngineLanes::slideOn(Lane& L) {
+    L.slides = false;
+    for (const Slot& s : L.slots) {
+        if (!s.v) continue;
+        Slide& g = slides_[s.at];
+        const uint32_t in = L.clock - g.start;
+        if (g.now != g.to) {
+            const float x = in < g.len ? (float)in / (float)g.len : 1.0f;
+            g.now = x < 1.0f ? g.from + (g.to - g.from) * x * x * (3.0f - 2.0f * x) : g.to;
+        }
+        L.slides = L.slides || g.now != 0.0f || g.to != 0.0f;
+    }
+}
+
 engines::ModIn EngineLanes::modOf(const Lane& L, const Slot& s) const {
     engines::ModIn m = L.mod;
+    if (L.slides) m.bend += slides_[s.at].now;
     if (!L.parted) return m;
     const int16_t* a = moves_[s.at].apart;
     constexpr float k = 1.0f / NoteMove::kOne;
@@ -493,7 +526,7 @@ void EngineLanes::renderVoices(Lane& L, float* l, float* r, int n) {
         int nv = 0;
         for (int k = j; k < cap::kLaneVoices; ++k)
             if (L.slots[k].v && alike(L, L.slots[k], s)) { vs[nv] = L.slots[k].v; at[nv++] = (int8_t)k; done |= 1u << k; }
-        const uint32_t alive = L.parted ? L.d->render(vs, nv, patchOf(L, s), modOf(L, s), l, r, n) : L.d->render(vs, nv, patchOf(L, s), L.mod, l, r, n);
+        const uint32_t alive = L.parted || L.slides ? L.d->render(vs, nv, patchOf(L, s), modOf(L, s), l, r, n) : L.d->render(vs, nv, patchOf(L, s), L.mod, l, r, n);
         ++calls;
         for (int i = 0; i < nv; ++i)
             if (!((alive >> i) & 1)) drop(L.index, at[i], true);   // its tail has ended: back to the pool
@@ -513,6 +546,7 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     float bl[kSeg] = {}, br[kSeg] = {};
     const bool mono = (L.d->flags & engines::kMono) != 0;
     L.mod.t = L.clock;
+    if (L.slides) slideOn(L);
     renderVoices(L, bl, mono ? nullptr : br, n);
     colour::level(L.cs, bl, mono ? nullptr : br, n);   // DRIFT's level (a test while it rests at 1)
     colour(L, bl, mono ? nullptr : br, l, r, n);
@@ -534,7 +568,7 @@ bool EngineLanes::busy(int lane) const {
 float EngineLanes::cost(int lane) const {
     const Lane& L = lanes_[lane];
     const int v = sounding(lane);
-    const float parted = L.parted && L.calls > 1 ? (float)(L.calls - 1) * kPartUnits : 0.0f;
+    const float parted = (L.parted || L.slides) && L.calls > 1 ? (float)(L.calls - 1) * kPartUnits : 0.0f;
     return (L.d && v ? L.d->cost(L.base.b) * (float)v : 0.0f) + parted + (busy(lane) ? colour::cost(L.cp) : 0.0f);
 }
 

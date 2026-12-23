@@ -227,7 +227,7 @@ static void drawArp(Canvas& cv, const Arp& arp, int notes, int i, int x, int y, 
         const int up = k % turn;
         const int at = arp.mode == 1 ? k % pool : arp.mode == 2 ? pool - 1 - k % pool : arp.mode == 3 ? (up < pool ? up : turn - up) : (int)((uint32_t)(i * 8 + k + 1) * 2654435761u >> 16) % pool;   // count-ok: kArpModes in turn
         const int w = kW * arp.gate / (100 * count);
-        cv.fill(x + kIn + kW * k / count, y + h - 9 - (pool > 1 ? at * (h - 20) / (pool - 1) : (h - 20) / 3), w < 3 ? 3 : w, kH, k == now ? kWhite : kDark, 255, 2);
+        cv.fill(x + kIn + kW * k / count, y + h - 9 - (pool > 1 ? at * (h - 30) / (pool - 1) : (h - 20) / 3), w < 3 ? 3 : w, kH, k == now ? kWhite : kDark, 255, 2);
     }
 }
 

@@ -3,12 +3,14 @@
 numbers (docs/PRESETS_AND_WAVETABLES.md). The factory has two ranges, one on each side of the player's, so "is it 1000 or more?" is wrong.
 
     tools/preset_owner_lint.py               every firmware, web and tool source; exit 1 on a finding
+    tools/preset_owner_lint.py --against PRESET_TEST   prs.owner says of every number what presetOwner does (the program prints it: preset_test --owners)
     tools/preset_owner_lint.py --self-test
 
 A finding is a comparison with one of the ranges' constants, or of something called an id or a preset with one of their numbers.
 """
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -36,7 +38,22 @@ def self_test():
     return 1 if wrong else 0
 
 
+def against(program):
+    import prs
+    said = {}
+    for line in subprocess.run([program, "--owners"], capture_output=True, text=True, check=True).stdout.splitlines():
+        lo, hi, who = line.split(" ", 2)
+        said.update(dict.fromkeys(range(int(lo), int(hi) + 1), None if who == "none" else who))
+    wrong = [i for i in range(65536) if i not in said or prs.owner(i) != said[i]]
+    for i in wrong[:5]:
+        print(f"FAIL {i}: PresetFile.h says {said.get(i, 'nothing')}, prs.py says {prs.owner(i)}")
+    print(f"preset_owner: {len(said)} numbers, {len(wrong)} told apart by app/PresetFile.h presetOwner and tools/prs.py OWNERS")
+    return 1 if wrong else 0
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--against":
+        return against(sys.argv[2])
     if "--self-test" in sys.argv[1:]:
         return self_test()
     bad = 0
