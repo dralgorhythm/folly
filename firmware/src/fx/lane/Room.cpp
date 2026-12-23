@@ -312,7 +312,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1] + s.lp[2] + s.lp[3]);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float cost(const int16_t*) { return 1.3f; }   // over the mean by a model of the board's memory (1.0), on purpose: told less, the load control gives effects back into blocks that then come late (#1452). Until the board has timed it (#1239)
+float cost(const int16_t*) { return 1.0f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, DECAY, DAMP, PRE-DLY, EARLY, LOW CUT
