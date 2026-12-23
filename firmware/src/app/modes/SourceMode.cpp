@@ -34,8 +34,6 @@ uint8_t nextKind(const PhraseShelf& bank, uint8_t k, int dir) {
     return (uint8_t)Role::None;
 }
 
-// FILL accents and rolls the hits a lane reads from steps or a phrase: a world's own answer Energy by rank, a follower's are its leader's
-bool hasFill(const LaneHead& h) { return h.source != SRC_FOLLOW && (h.source != SRC_WORLD || h.combine == COMB_BOTH); }
 
 }  // namespace
 

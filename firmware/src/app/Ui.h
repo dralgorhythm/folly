@@ -377,7 +377,7 @@ class Ui : public Panel, public ViewSource {
     void loadPlaying(int slot);
     int songLeft() const;
     void nameLoad(int slot, const char* name);                  // a song load, as UNDO calls it
-    void saysLoaded(bool fellBack, int missing, int reset);     // what it says once it is in
+    void saysLoaded(bool fellBack, int missing, int reset, int lost);    // what it says once it is in
     Str<16> leftName_;   // the song a load leaves with changes that no save holds
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
     SongNeed songNeeds(const Project& next, int ground, bool row) const;
@@ -394,7 +394,7 @@ class Ui : public Panel, public ViewSource {
         int16_t missing = 0;
         int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
         bool fellBack = false;
-        int16_t reset = 0;
+        int16_t reset = 0, lost = 0;   // old sounds converted, and the locks that found no room
         uint8_t back = 0;        // 0: a load. kSongUndo, kSongRedo: the song UNDO or REDO brings back from where it waits
     } nextSong_;
     static constexpr uint8_t kSongUndo = 1, kSongRedo = 2;
@@ -517,7 +517,7 @@ class Ui : public Panel, public ViewSource {
     } evening_;
     void knockKey(int lane);
     void knockTick(uint32_t now);
-    int knockVoice(int lane) const;
+    int knockLane() const;
 #else
     ModeController& knockMode_ = harmonyMode_;
     void knockKey(int) {}

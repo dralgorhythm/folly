@@ -98,7 +98,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 
 ## keep | Keep it
 
-Folly keeps what you are doing. When nothing plays and your hands are still, it writes the song to the card, and it is there when you switch on again. Stop the music before you pull the plug: it does not write while it plays.
+Folly keeps what you are doing. When nothing plays and your hands are still, it writes the song to the card, and it is there when you switch on again. While the music plays it writes every 20 seconds or so, as soon as your hands rest for a moment. If the power goes, you lose only what you changed since then. Stop the music first and you lose nothing.
 
 To put a song on the shelf, open {{key:PROJECTS}} and hold {{key:SHIFT}} while you press {{key:OK}}. From `DEMO` or a new song it goes into the first empty slot. A copy in another slot gets a number after its name. To give a song a name of its own, turn {{knob:PROJECTS/CURSOR}} and {{knob:PROJECTS/CHARACTER}} on its row, then save it again.
 
@@ -209,7 +209,7 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 {{knob:SOURCE/LILT}} gives a lane a shape without touching a step. To the right it lifts every third step and lowers the rest, so the stress moves across the bar and comes round every three bars. To the left it lifts the beats. The further you turn, the bigger the difference, and in the middle it is off. The lifted hits stand taller on every page.
 
 ### The notes behind it
-{{key:FACE ON}} opens `NOTES`, the same for every source: what the lane's notes follow, how far a world spreads them, how often they stray, and what the lane does under {{key:FILL}}.
+{{key:FACE ON}} opens `NOTES`, the same for every source: what the lane's notes follow, how far a world spreads them, how often they stray, and what the lane does under {{key:FILL}}. The picture is the lane's hits as standing stones, each as tall as its note is high. When a world plays the lane, the mist behind them shows how far apart its notes may land.
 
 ### A world and your steps together
 {{knob:SOURCE WORLD A/COMBINE}} decides who wins. `WORLD` plays the world alone. `BOTH` plays everything. `AGREE` plays only where the two meet. `SILENCE` lets your steps punch holes in the world.
@@ -409,7 +409,7 @@ Try a bass whose brightness follows the bar, or a hat that gets shorter when the
 
 {{shot:mix1|Ten faders.}}
 
-{{key:MIX}} shows every lane as a bar as tall as its fader, lit as high as it sounds right now. It stands left or right, where `PAN` puts it. The echoes beside it are what goes to effect A, and the light on the floor is what goes to effect B. The lane keys pick a lane in silence, and the top knobs are for that lane. The bottom ones are for the whole mix.
+{{key:MIX}} shows every lane as a bar as tall as its fader, lit as high as it sounds right now. It stands left or right, where `PAN` puts it. The echoes beside it are what goes to effect A, and the light on the floor is what goes to effect B. A lane key plays its lane and picks it, and the top knobs are for that lane. The bottom ones are for the whole mix.
 
 To move several lanes together, hold their lane keys and turn one of the top knobs. Each lane moves from where it is, and one {{key:UNDO}} takes them all back.
 
