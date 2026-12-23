@@ -108,7 +108,7 @@ static void testFiles() {
     v10::setEngine(*pj, 2, core::unit::Grain, engines::paramsOf);
     pj->sounds[2].params[grain::SAMPLE] = (int16_t)a.at(kBell);
     ok(setLock(pj->grounds[0], 2 * cap::kMaxSteps + 5, grain::SAMPLE, (int16_t)a.at(kGong)), "a step can lock its own sample");
-    bool used[kMaxSamples];
+    SampleSet used;
     samplesUsed(*pj, used, kMaxSamples);
     ok(used[a.at(kBell)] && used[a.at(kGong)], "the sound's sample and the locked one are kept in memory");
     MemSink sink;

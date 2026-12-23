@@ -287,8 +287,8 @@ const Ground& blank() {
     }
     return *gBlank;
 }
-// The sample library's numbers against a file's: which ones a save names, and where each of a load's is on this card. (12 KB, taken with blank()'s.)
-struct SampleTable { bool used[kMaxSamples]; int16_t map[kMaxSamples]; };
+// The sample library's numbers against a file's: which ones a save names, and where each of a load's is on this card. (8.5 KB, taken with blank()'s.)
+struct SampleTable { SampleSet used; int16_t map[kMaxSamples]; };
 SampleTable& sampleTable() {
     static SampleTable* t = nullptr;
     if (!t) t = new SampleTable();
@@ -1053,7 +1053,7 @@ void putSamples(Out& o, const Project& pj, const SampleLib* lib) {
 }
 void putKitSamples(Out& o, const Sound* sounds, const SampleLib* lib) {   // a kit's: the samples its sounds play
     const int count = sampleCount(lib);
-    for (int i = 0; i < count; ++i) sampleTable().used[i] = false;
+    sampleTable().used.reset();
     for (int l = 0; l < cap::kLanes; ++l)
         if (core::playsSample(sounds[l].engine) && sounds[l].params[0] >= 0 && sounds[l].params[0] < count) sampleTable().used[sounds[l].params[0]] = true;
     putMarked(o, lib, count);
