@@ -16,7 +16,7 @@
 //   - which chord?          INFO held: the degree the band is on; one that waits for the bar line blinks fast
 //   - which Grounds?        DECK held: a Ground something plays on is on, the one playing blinks slowly, the next one fast
 //   - which note?           STEP, a lane that follows the harmony: the key of the note at the cursor; playing, of the step that sounds
-//   - which lanes listen?   LISTEN: a lane with a listen point at work is on; the selected one blinks slowly
+//   - which lanes move?     MOD: a lane with a mover at work is on; the selected one blinks slowly
 //   - which lane, and did it play?  everywhere else (the tracker's keys are lanes, and STEP's with SHIFT): the selected lane is on; a lane
 //                           still thrown blinks slowly; a lane that plays flips for a moment
 // A held key with a question of its own is a row above the page's (HAND and MUTE are).
@@ -105,8 +105,8 @@ struct LedView {
     bool pickLane = false;                   // SHIFT on STEP
     bool notes = false;                      // STEP on a lane that follows the harmony
     int note = -1;                           // the note its keys show, in keys; -1 none
-    bool listen = false;                     // LISTEN is on screen
-    uint16_t listens = 0;                    // the lanes with a listen point at work
+    bool movers = false;                     // MOD is on screen
+    uint16_t moved = 0;                      // the lanes with a mover at work
 };
 
 LedView ledView(const Ui& ui, uint32_t ms);   // LedRules.cpp
