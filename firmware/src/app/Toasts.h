@@ -75,8 +75,6 @@
     X(ThrowOff, "LANE # THROW OFF")                         \
     X(SendOn, "SEND @ ON")                                  \
     X(SendOff, "SEND @ OFF")                                \
-    X(OnHere, "@ ON: GROUND #")                                 \
-    X(OffHere, "@ OFF: GROUND #")                               \
     X(InsertOn, "LANE # AMP ON")                         \
     X(InsertOff, "LANE # AMP OFF")                       \
     /* TEMP, REC, PRINT */                                  \

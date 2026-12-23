@@ -61,17 +61,17 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | FILTER turn | 234 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
 | MIX pump | 28 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
-| MIX filter | 157 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
+| MIX filter | 159 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
 | MIX eq | 202 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
-| MIX comp | 89 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
-| MIX pump page | 208 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
-| MIX delay | 208 | DELAY's lake, as on FX |
+| MIX comp | 86 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
+| MIX pump page | 207 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
+| MIX delay | 212 | DELAY's lake, as on FX |
 | MIX reverb | 191 | REVERB's fjord, as on FX |
 | FX delay | 82 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes (gfx/pages/SlotPage.cpp) |
 | FX room | 214 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
 | FX chorus | 84 | CHORUS's sea, two shoals after the turtle |
 | FX crush | 75 | CRUSH's rice hill (gfx/scenes) |
-| FX phaser | 39 | PHASER's lavender: smoke and the front row; the clouds and their shade stand until the sweep's place is told |
+| FX phaser | 40 | PHASER's lavender: smoke and the front row; the clouds and their shade stand until the sweep's place is told |
 | FX amp | 105 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
 | FX empty | 146 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
@@ -101,8 +101,8 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 25 | the ring round the sound on trial opens with each note it plays; the field stays (mean 5) |
 | SOUNDS turn | 105 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 17) |
-| MOD movers | 262 | four balloons at work, each going the whole of its reach, streamers, light on the ice and cats |
-| MOD one mover | 75 | the mover opened: its balloon, and the bar on a string with a light going along it |
+| MOD movers | 232 | four balloons at work, each going the whole of its reach, streamers, light on the ice and cats |
+| MOD one mover | 73 | the mover opened: its balloon, and the bar on a string with a light going along it |
 | HARMONY keys | 123 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels, the keys and the bar counter do, once (mean 1; the Ground is as long as its eight chords, W69) |
 | WORLD ringing | 25 | S03 Bell Tower: a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
 | WORLD loom | 152 | S05 Warp and Weft: the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which rolls the cloth down over one step (L19 aim ~60: over) |

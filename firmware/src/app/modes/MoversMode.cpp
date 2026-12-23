@@ -273,6 +273,11 @@ int MoversMode::aim(uint8_t target, int d) {
     return at;
 }
 
+void MoversMode::setFace(int f) {
+    if (f != face_ && p_.ps.mode == Mode::Movers) p_.uncovers(f > face_ ? 1 : -1);
+    face_ = (uint8_t)f;
+}
+
 bool MoversMode::apply(const Bind& b, int d) {
     if (b.id < Depth || b.id > Start) return false;
     Mover m = mover(b.arg);

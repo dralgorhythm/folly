@@ -688,7 +688,7 @@ bool Ui::stepFace(int dir) {
     soundMode_.endEdit();
     if (p == Place::Step) stepMode_.setFace(f);
     else if (p == Place::Fx) { slotPages_.setPlace(f); return true; }   // (its title says which)
-    else if (p == Place::Mix) { mixerMode_.setFace(f); uncovers(dir); return true; }   // (its title says which)
+    else if (p == Place::Mix) { mixerMode_.setFace(f); return true; }   // (its title says which)
     else if (p == Place::Info) {
         harmonyMode_.setFace(f);
 #if DBOY_FINDS
@@ -696,7 +696,7 @@ bool Ui::stepFace(int dir) {
 #endif
     }
     else if (p == Place::Source) sourceMode_.setFace(f);
-    else if (p == Place::Movers) { moversMode_.setFace(f); uncovers(dir); }
+    else if (p == Place::Movers) moversMode_.setFace(f);
     else if (p == Place::Deck) setDeckFace(f);
     else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
     say(Toast::Name, faceOf(p, sound().engine, f).name);

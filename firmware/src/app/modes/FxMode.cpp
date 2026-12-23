@@ -124,8 +124,7 @@ void FxMode::switchOff(int fx, const char* name) {
     lab.add(name).add(g.fxOff & bit ? " ON" : " OFF");
     p_.undoing().name(lab.c_str());
     g.fxOff ^= bit;   // (one byte: the audio reads it whole)
-    p_.say(g.fxOff & bit ? Toast::OffHere : Toast::OnHere, name, (int)(&g - p_.project().grounds) + 1);
-    p_.dirty();
+    p_.dirty();   // (the page says it: its title, and the light)
 }
 
 }  // namespace app

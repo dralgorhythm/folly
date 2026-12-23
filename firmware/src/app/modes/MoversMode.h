@@ -24,7 +24,7 @@ class MoversMode final : public ModeController {
     float live(const Bind& b) const override;
 
     int face() const { return face_; }
-    void setFace(int f) { face_ = (uint8_t)f; }
+    void setFace(int f);
     int picked() const { return pick_; }         // the mover turned last: ONE opens it, and it flies the flag
     int reaching() const { return reaching_; }   // ... if it was its DEPTH that turned; -1
     Mover mover(int i) const;                    // the selected lane's, or what stands ready in its place
