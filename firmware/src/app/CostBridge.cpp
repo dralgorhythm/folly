@@ -53,6 +53,9 @@ static Rungs engineRungs(const Sound& so, const engines::EngineDesc* row) {
         row->shed(b, (uint8_t)((1u << k) - 1));   // (each rung on the one before, no fresh copy: a mask holds the ones below it)
         r.add(row->cost(b), k);
     }
+    bool turned = moved(so.movers, cap::kMovers, MTGT_PITCH);
+    for (int i = 0; i < cap::kListenPoints; ++i) turned |= moved(so.movers, cap::kMovers, (uint8_t)i);
+    for (int k = 0; k <= r.n && turned; ++k) r.cost[k] += cost::kMoverVoice;
     return r;
 }
 // The two as the ladder walks them: COLOUR's first, then the row's.
