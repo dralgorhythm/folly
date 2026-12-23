@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "core/PictureId.h"
 #include "core/capacity/Kits.h"
 #include "core/capacity/Screen.h"
 #include "CardLib.h"

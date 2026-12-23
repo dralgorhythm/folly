@@ -1,6 +1,7 @@
 #ifndef __GFX_SCENES_EFFECTSCENES_H
 #define __GFX_SCENES_EFFECTSCENES_H
 
+#include "core/PictureId.h"
 #include "gfx/Heard.h"
 #include "gfx/scenes/Shapes.h"
 #include "gfx/scenes/TheatrePlay.h"

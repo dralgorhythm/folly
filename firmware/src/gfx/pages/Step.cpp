@@ -38,7 +38,7 @@ static void drawLaneStrip(Canvas& cv, const Ui& ui, const TransportView& tp, int
 }
 
 // The steps as notes on a field, a column each: a block as high up as its note, as long as its gate (past its column when the note rings on) and
-// as thick and bright as it is loud. A chord is a block per note, a ratchet a block per hit. A nudged note stands off its line, tied to it.
+// as thick and bright as it is loud, in a light that stands above and below it as far as it is loud. A chord is a block per note, a ratchet a block per hit. A nudged note stands off its line, tied to it.
 // A chance under 100% or a condition makes the block see-through in a dashed outline, with the words over it; a step its ENERGY window or PLAYS
 // leaves out right now is nearly gone. The window's levels are four bars in the step's key. A step that is off keeps a thin mark where its note would be (the picked one, a dashed block), and a
 // keyboard on its side at the left holds the picked step's notes down. The knobs have the picked step's numbers.
@@ -152,9 +152,13 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
         }
         const bool out = !heard || belowWindow(st.c, energy) || aboveWindow(st.c, energy) || !condPlays(st.c.cond, energy), always = st.c.prob >= 100 && st.c.cond == COND_ALWAYS;
         const int sure = out ? 26 : st.c.prob < 100 ? 40 + st.c.prob * 3 / 2 : always ? 255 : 190;
+        constexpr int kLayers = 2;
+        const int glow = 2 + st.c.vel * 18 / 127;   // a layer of the light, px
         for (int r = 0; r < hits; ++r) {
             const int hx = x + r * each;
             cv.fill(hx, noteY(notes[0]), w, kBot - noteY(notes[0]), lc, sure / 5);   // its light, down to the floor
+            for (int k = 0; !out && k < n; ++k)   // and round it, as far as it is loud: its VELOCITY, seen across the room
+                for (int far = 1; far <= kLayers; ++far) cv.fill(hx, noteY(notes[k]) - h / 2 - far * glow, w, h + 2 * far * glow, lc, sure / 5, 3);
             for (int k = 0; k < n; ++k) {
                 const int y = noteY(notes[k]) - h / 2;
                 cv.fill(hx, y, w, h, col, sure, 3);

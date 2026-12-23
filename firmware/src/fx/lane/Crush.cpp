@@ -23,6 +23,7 @@ const ParamDef kDefs[kParams] = {
 const uint8_t kPages[1][cap::kPageKnobs] = {{BITS, RATE, DRIVE, TONE, LOW_CUT, kNoValue, kNoValue, WET}};
 
 constexpr float kMostBits = 10.0f, kLeastBits = 1.0f, kSlowest = 1.0f / 32.0f, kFall = 1.0f / (0.05f * 44100.0f), kFloor = 1e-5f, kMatch = 1.0f / (0.2f * 44100.0f);
+constexpr float kWhole = 12582912.0f;   // 1.5 * 2^23: added and taken away again, a float has no room left for a fraction
 
 struct State {
     float sr, inc, incTo, half, halfTo, drive, driveTo, tone, toneTo, cut, cutTo;   // half: half the number of steps from -level to +level
@@ -53,40 +54,47 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     s.drive += ease * (s.driveTo - s.drive);
     s.tone += ease * (s.toneTo - s.tone);
     s.cut += ease * (s.cutTo - s.cut);
-    float top = 0.0f, inE = 0.0f, outE = 0.0f;
-    for (int i = 0; i < n; ++i) { top = fmaxf(top, fmaxf(fabsf(l[i]), fabsf(r[i]))); inE += l[i] * l[i] + r[i] * r[i]; }
+    float top = 0.0f, inL = 0.0f, inR = 0.0f;
+    for (int i = 0; i < n; ++i) {
+        top = fmaxf(fmaxf(top, fabsf(l[i])), fabsf(r[i]));
+        inL += l[i] * l[i];
+        inR += r[i] * r[i];
+    }
     s.level = fmaxf(fmaxf(top, s.level * (1.0f - (float)n * kFall)), kFloor);
-    // in units of the level: driven into the clip, cut into steps, and back
-    const float in = s.drive / s.level, half = s.half, back = s.level / half, inc = s.inc, tone = s.tone, cut = s.cut;
+    // in steps: driven, clipped at the level, cut to whole steps, and back
+    const float half = s.half, in = s.drive * half / s.level, back = s.level / half, inc = s.inc, tone = s.tone, cut = s.cut;
     const float keep = 1.0f - (float)n * kMatch;
-    s.inE = s.inE * keep + inE;
+    s.inE = s.inE * keep + inL + inR;
     const float to = s.outE > 1e-9f ? lean::fclamp(sqrtf(s.inE / s.outE), 0.05f, 2.0f) : s.match, dMatch = ease * (to - s.match) / (float)n;
-    constexpr float kUp = 1024.0f;   // count-ok: more than the most steps a side
-    float ph = s.ph, match = s.match, hl = s.hl, hr = s.hr, tl = s.tl, tr = s.tr, bl = s.bl, br = s.br, pk = 0.0f;
+    const auto held = [&](float x) { return (fminf(fmaxf(x * in, -half), half) + kWhole - kWhole) * back; };
+    float ph = s.ph, match = s.match, hl = s.hl, hr = s.hr, tl = s.tl, tr = s.tr, bl = s.bl, br = s.br, pk = 0.0f, all = 0.0f, low = 0.0f;
     for (int i = 0; i < n; ++i) {
         match += dMatch;
         ph += inc;
         if (ph >= 1.0f) {
             ph -= 1.0f;
-            hl = (float)((int)(fminf(fmaxf(l[i] * in, -1.0f), 1.0f) * half + kUp + 0.5f) - (int)kUp) * back;   // (kUp: above 0, a cast rounds down)
-            hr = (float)((int)(fminf(fmaxf(r[i] * in, -1.0f), 1.0f) * half + kUp + 0.5f) - (int)kUp) * back;
+            hl = held(l[i]);
+            hr = held(r[i]);
         }
         tl += tone * (hl - tl);
         tr += tone * (hr - tr);
         bl += cut * (tl - bl);
         br += cut * (tr - br);
-        const float yl = tl - bl, yr = tr - br;
-        outE += 0.7f * (yl * yl + yr * yr) + 0.3f * (tl * tl + tr * tr);   // (some of what LOW CUT took counts as still there, or what is left would jump out)
-        ol[i] = yl * match;
-        or_[i] = yr * match;
-        pk = fmaxf(pk, fmaxf(fabsf(ol[i]), fabsf(or_[i])));
+        const float yl = tl - bl, yr = tr - br, wl = yl * match, wr = yr * match;
+        all += tl * tl;
+        low += yl * yl;
+        all += tr * tr;
+        low += yr * yr;
+        pk = fmaxf(fmaxf(pk, fabsf(wl)), fabsf(wr));
+        ol[i] = wl;
+        or_[i] = wr;
     }
     s.ph = ph; s.hl = hl; s.hr = hr; s.tl = tl; s.tr = tr; s.bl = bl; s.br = br; s.match = match;
-    s.outE = s.outE * keep + outE;
+    s.outE = s.outE * keep + 0.7f * low + 0.3f * all;   // (some of what LOW CUT took counts as still there, or what is left would jump out)
     return pk + 0.0f * (match + bl + br);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float cost(const int16_t*) { return 0.5f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.45f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, BITS, RATE, DRIVE, TONE, LOW CUT

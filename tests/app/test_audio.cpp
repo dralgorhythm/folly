@@ -1230,6 +1230,23 @@ static void testMidi(SampleLib* lib) {
         send(Off, 1, 60, 0);
         r.run(2000);
         ok(r.inst->activeVoices(0) == 0, "and its note-off ends it");
+        r.pj->sounds[7].midiCh = 12;
+        const auto movedBy = [&](int lane, int vel) {   // VEL as a mover's source: the key's own, as a step's is
+            r.pj->sounds[lane].movers[0] = moverOn(MSRC_VEL, MTGT_LEVEL, 1000, MFOL_PER_HIT);
+            const int ch = lane ? 12 : 1;
+            send(On, ch, 60, vel);
+            r.run(200);
+            const float v = r.inst->moverNow(lane, 0).out;
+            send(Off, ch, 60, 0);
+            r.run(2000);
+            r.pj->sounds[lane].movers[0] = Mover{};
+            r.run(2000);
+            return v;
+        };
+        for (const int lane : {0, 7}) {
+            const float soft = movedBy(lane, 30), hard = movedBy(lane, 120);
+            ok(fabsf(soft - 30 / 127.0f) < 0.02f && fabsf(hard - 120 / 127.0f) < 0.02f, "a key's VEL reaches its mover on lane " + std::to_string(lane + 1) + ": " + std::to_string(soft) + ", " + std::to_string(hard));
+        }
         send(On, 1, 62, 100);
         send(On, 1, 64, 0);   // velocity 0 = off (for a note never on: nothing)
         r.run(100);
@@ -3375,6 +3392,28 @@ static void testLiveControls(SampleLib* lib) {
             printf("  the sampler's LFO, place %d shape %d: as a mover %.5f away, without it %.5f; level %+.2f dB\n", dest, w, left, moves, 20 * log10(rmsOf(now) / rmsOf(was)));
             ok(left < 0.5 * moves && fabs(20 * log10(rmsOf(now) / rmsOf(was))) < 0.3, "a mover does what the sampler's LFO did");
         }
+    for (int dest = 0; dest < 2; ++dest) {   // hits that overlap, each with its own place in the wave, as the old LFO had: told in 10 ms windows (#1318)
+        const auto two = [&](int depth, bool mover) {
+            return oneNote([&](Project& p) {
+                drum(p);
+                auto l = laneEd(p, 0, 7);
+                l.smpParam(PG_SMP, 3) = 2; l.smpParam(PG_SMP, 1) = 20; l.smpParam(PG_SMP, 2) = 60;   // (a loop held for the whole run, so the first still rings under the second)
+                p.sounds[7].voices = 2;
+                l.st[0].gate = l.st[8].gate = gateOf(24 * kGatePerStep);
+                l.st[8].vel = 1;   // (all but silent: what is told is the first)
+                l.smpParam(PG_SFLT, 1) = 70; l.smpParam(PG_MOD, 0) = 25; l.smpParam(PG_MOD, 1) = (int16_t)depth; l.smpParam(PG_MOD, 2) = (int16_t)dest;
+                if (mover) ok(oldLfoMoves(p, 7) == OldLfo::Moved, "it moves");
+            }, lib, 7, 2);
+        };
+        const std::vector<float> was = two(127, false), now = two(127, true);
+        double worst = 0;
+        for (size_t at = 44100; at + 441 < was.size(); at += 441) {
+            const std::vector<float> a(was.begin() + (long)at, was.begin() + (long)at + 441), b(now.begin() + (long)at, now.begin() + (long)at + 441);
+            if (rmsOf(a) > 0.001) worst = std::max(worst, fabs(20 * log10(rmsOf(b) / rmsOf(a))));
+        }
+        printf("  the sampler's LFO under overlapping hits, place %d: as a mover the worst 10 ms is %.2f dB away\n", dest, worst);
+        ok(worst > 0.0 && worst < 1.0, "a hit that still rings keeps its own mover");
+    }
     changes("MOD ENV AMT+", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_MOD, 5) = 127; }, dry, drum, 7);
     changes("sampler GRIT DRIFT", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 3) = 127; }, dry, drum, 7);
     {   // DRIFT on a sampler lane is each hit's own (W18): at 0 two hits of one step are the same sound, turned up they are not, and a run replays
