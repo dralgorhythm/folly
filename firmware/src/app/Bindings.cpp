@@ -116,10 +116,6 @@ static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.ad
 // ---- what a cell says besides its value
 static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mode == 0; if (c.dis) c.why = Toast::NeedsArpMode; }
 static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = x.ex.chord == 0; if (c.dis) c.why = Toast::NeedsChord; }
-static void dimStrum(const BindCtx& x, int, Cell& c) {
-    c.dis = x.ex.chord == 0 || x.ln.arp.mode > 0;
-    if (c.dis) c.why = x.ex.chord == 0 ? Toast::NeedsChord : Toast::ArpPlaysChord;
-}
 static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x.midiLane].midiCh; if (c.dis) c.why = Toast::NeedsMidiChannel; }
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
 static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; if (c.dis) c.why = Toast::LineInOnly; }
@@ -155,7 +151,7 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::Chord, "CHORD", REF(U8, x.ex.chord), 0, kChordCount - 1, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showChord},
     {BD::Inversion, "INVERSION", REF(U8, x.ex.inv), lim::kInv.lo, lim::kInv.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, nullptr, dimWithoutChord},
     {BD::Voicing, "VOICING", REF(Bool, x.ex.spread), 0, 1, BF_PLACE, 0.0f, 0, 1, nullptr, showVoicing, dimWithoutChord},
-    {BD::Strum, "STRUM", REF(U8, x.ex.strum), lim::kStrum.lo, lim::kStrum.hi, 0, 120.0f, 0, 4, nullptr, showStrum, dimStrum},
+    {BD::Strum, "STRUM", REF(U8, x.ex.strum), lim::kStrum.lo, lim::kStrum.hi, 0, 120.0f, 0, 4, nullptr, showStrum},
     // PROJECT: the key and scale, a lane's MIDI
     {BD::Key, "KEY", REF(U8, x.pj.key), lim::kKey.lo, lim::kKey.hi, BF_WRAP | BF_PLACE, 0.0f, 0, 1, nullptr, showKey},
     {BD::Scale, "SCALE", REF(U8, x.pj.scale), 0, kScaleCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showScale},

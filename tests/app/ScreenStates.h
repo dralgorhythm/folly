@@ -331,6 +331,17 @@ inline void playMovers(Rig& r, int blocks) {
         r.play(8);   // count-ok: the same
     }
 }
+// Lane 1 plays a bass line with SLIDE at 60 ms: long notes that reach the next one, a short one, a pitch played twice, one step's own SLIDE
+inline void slideLine(Rig& r) {
+    LaneHead& h = r.lane(0);
+    h.source = SRC_STEPS; h.len = 16;
+    r.pj->sounds[0].colour[engines::colour::SLIDE] = 60;
+    for (int i = 0; i < 16; ++i) r.st(0, i).flags = 0;
+    struct { int at, note; float gate; int vel; } const line[] = {{0, 0, 1, 110}, {1, 12, 1, 100}, {2, 10, 0.5f, 90}, {4, 3, 2, 105}, {6, 15, 1, 115}, {7, 15, 1, 80}};
+    for (const auto& n : line) { StepCore& s = r.st(0, n.at); s.flags = kStepOn; s.note = (int8_t)n.note; s.gate = gateOf((int)(n.gate * kGatePerStep)); s.vel = (uint8_t)n.vel; s.prob = 100; }
+    r.lock(0, 6, kLockColour + engines::colour::SLIDE, 200);
+}
+
 inline const ScreenStateList& screenStates() {
     static const ScreenStateList states = [] {
         ScreenStateList all = {
@@ -926,6 +937,10 @@ inline const ScreenStateList& screenStates() {
                            r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT);
                            r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 60;
                            r.struckLane(8, 60); }});
+        // SLIDE: a line whose notes reach one another bends from each into the next; the short one (3) lets go, so 5 is struck. Then on CHORD, and an arpeggio
+        all.push_back({"step_slide", [](Rig& r) { slideLine(r); r.stepNext(); }});
+        all.push_back({"step_slide_chord", [](Rig& r) { slideLine(r); r.stepNext(); r.stepNext(); }});
+        all.push_back({"step_slide_arp", [](Rig& r) { slideLine(r); Arp& a = r.lane(0).arp; a.mode = 3; a.rate = 3; a.oct = 2; a.gate = 100; r.stepNext(); r.stepNext(); }});
         // the last one, because it leaves a preset on the list: a sound saved, then saved over (asked twice)
         all.push_back({"save-replace", [](Rig& r) {
              if (presetExists(kPresetFirstUser)) {   // (from this state, drawn before)

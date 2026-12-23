@@ -1,9 +1,14 @@
 #include "app/modes/StepMode.h"
 
+#include "app/KnobTravel.h"
 #include "app/Lean.h"
 #include "app/Panel.h"
 #include "app/StepNote.h"
+#include "app/Slides.h"
 #include "app/Toasts.h"
+#include "app/modes/SoundMode.h"   // turnedParam
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
 
 namespace app {
 
@@ -31,7 +36,16 @@ uint8_t condAt(int stop) {
     while (a >= b) a -= b++;
     return condAofB(a + 1, b);
 }
+
+constexpr int kSlideKey = kLockColour + engines::colour::SLIDE;
+const core::ParamDef& slideDef() { return engines::colour::kParamDefs[engines::colour::SLIDE]; }
 }  // namespace
+
+int StepMode::slidePos() const { return p_.ps.held.on ? stepPos(p_.ps.sel, p_.ps.held.idx) : p_.lockPos(); }
+int StepMode::slideMs() const {
+    const int pos = slidePos(), own = p_.project().sounds[p_.ps.sel].colour[engines::colour::SLIDE];
+    return pos < 0 ? own : lockValue(p_.pattern(), pos, (uint8_t)kSlideKey, (int16_t)own);
+}
 
 void StepMode::bindings(Bind b[8]) const {
     const bool smp = p_.isSamplerPart(p_.ps.sel);
@@ -50,7 +64,9 @@ void StepMode::bindings(Bind b[8]) const {
         if (sliced) setBind(b, 1, StepSlice);
     } else if (sub_ == 1) {
         setBind(b, 0, BD::ArpMode); setBind(b, 1, BD::ArpRate); setBind(b, 2, BD::ArpOct); setBind(b, 3, BD::ArpGate);
-        setBind(b, 4, BD::Chord); setBind(b, 5, BD::Inversion); setBind(b, 6, BD::Voicing); setBind(b, 7, BD::Strum);
+        setBind(b, 4, BD::Chord); setBind(b, 5, BD::Inversion); setBind(b, 6, BD::Voicing);
+        // the last knob is how the step's notes follow: a chord's one after another, or one note into the next
+        if (p_.stepEx(p_.ps.sel, p_.ps.cursor).chord && !p_.lane().arp.mode) setBind(b, 7, BD::Strum); else setBind(b, 7, StepSlide);
     } else {
         setBind(b, 0, StepNudge); setBind(b, 1, StepRatchet); setBind(b, 2, StepWindow); setBind(b, 3, StepPlays);
         setBind(b, 4, BD::Note); setBind(b, 5, BD::Velocity); setBind(b, 6, BD::Gate); setBind(b, 7, BD::Prob);
@@ -114,6 +130,20 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
             c.col = kPartHex[p_.ps.sel];
             return true;
         }
+        case StepSlide: {
+            const int v = slideMs(), pos = slidePos();
+            int first = 0;
+            const int n = pos < 0 ? 0 : findLocks(p_.pattern(), pos, &first);
+            c.label.add("SLIDE");
+            if (v) c.value.num(v).add(" ms"); else c.value.add("OFF");
+            c.bar = travelOf(slideDef(), slideDef().hi, v);
+            for (int i = 0; i < n; ++i) c.lock |= p_.pattern().locks[first + i].key == kSlideKey;
+            c.col = kPartHex[p_.ps.sel];
+            const engines::EngineDesc* d = engines::find(pj.sounds[p_.ps.sel].engine);
+            c.dis = !d || !(d->flags & engines::kBends);
+            if (c.dis) c.why = Toast::AlwaysStruck;
+            return true;
+        }
         default: return false;
     }
 }
@@ -155,6 +185,18 @@ bool StepMode::apply(const Bind& bd, int d) {
             p_.ps.markLockEdited();
             return true;
         }
+        case StepSlide: {
+            const int v = turnedParam(slideDef(), slideDef().hi, slideMs(), d), at = slidePos();
+            if (at < 0) { p_.project().sounds[p_.ps.sel].colour[engines::colour::SLIDE] = (int16_t)v; return true; }
+            bool ok;
+            {
+                const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+                ok = setLock(g, at, (uint8_t)kSlideKey, (int16_t)v);
+            }
+            if (!ok) p_.say(Panel::lockRefusal(g, at));
+            p_.ps.markLockEdited();
+            return true;
+        }
         default: return false;
     }
 }
@@ -181,6 +223,7 @@ bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 bool StepMode::gap(const Bind& bd, float& g) const {
     switch (bd.id) {
         case TrOctave: g = 0.25f; return true;   // (twelve of the 48)
+        case StepSlide: g = 0.0f; return true;   // (it glides)
         case B::StepSample: {
             const int s = p_.samples().catSize(p_.browser().folder(p_.pickFor(Panel::PickStep)));
             g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;   // stops at 1/(s-1), as the same browser knob elsewhere (Ui B::Root, SoundMode B::Param/Sample)
@@ -192,6 +235,7 @@ bool StepMode::gap(const Bind& bd, float& g) const {
 
 // The bar describe() sets on the STEP SAMPLE knob, without building the cell (Ui::knobPlace). The tracker's note/slice knobs have no bar (they use place()).
 float StepMode::bar(const Bind& bd) const {
+    if (bd.id == StepSlide) return travelOf(slideDef(), slideDef().hi, slideMs());
     return bd.id == B::StepSample ? p_.browser().bar(p_.pickFor(Panel::PickStep)) : -1.0f;
 }
 
