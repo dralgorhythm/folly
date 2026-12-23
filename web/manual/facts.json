@@ -261,6 +261,16 @@
   "SLICE EDIT": ["SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"],
   "REC": ["SOURCE", "GAIN", "CAPTURE", "THRESHOLD", "INPUT", "MONITOR", "AUTO STOP", "TIME LEFT"]
 },
+"laneEffects": [
+  "DELAY",
+  "ROOM",
+  "CHORUS",
+  "CRUSH",
+  "AMP",
+  "PHASER",
+  "STUTTER",
+  "RESONATOR"
+],
 "models": {
   "DELAY": [["DIGITAL", "SMEAR"], ["PINGPONG", "CROSS"], ["TAPE", "AGE"], ["LORES", "CRUSH"], ["REVERSE", "SWELL"], ["PITCH", "INTERVAL"]],
   "REVERB": [["HALL", "DIFFUSE"], ["PLATE", "DIFFUSION"], ["ROOM", "EARLY"], ["SPRING", "TENSION"], ["CLOUD", "SHIMMER"]]
