@@ -64,7 +64,7 @@ struct Whole {
     float comp = 0.0f;               // 0..1
     float lengthMs = 0.0f;           // of PUMP. A turn of it sends the sun up once, and it sinks as slowly as that
     float into = 0.0f;               // DELAY INTO REVERB, 0..1
-    float gain = 0.0f;               // dB, MAIN
+    float main = 1.0f;               // MAIN, 0..1: how high the land stands, flat at 0
 };
 
 // `heard`: the picked lane, `ten`: all. The picked lane's Heard opens with openWith().

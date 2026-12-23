@@ -203,7 +203,7 @@ static void testAll() {
             {"LEVEL", false, &s.lanes[4].gain, -9.0f}, {"PAN", false, &s.lanes[4].pan, 0.5f}, {"LOW", false, &s.w.play.tone[0], 6.0f}, {"HIGH", false, &s.w.play.tone[2], 6.0f},
             {"COMP", false, &s.w.play.comp, 0.25f}, {"DELAY", false, &s.w.play.back[0].amount, 0.25f}, {"REVERB", false, &s.w.play.back[1].amount, 0.25f},
             {"FILTER down", true, &s.w.filter, -0.25f}, {"FILTER up", true, &s.w.filter, 0.25f}, {"REPEAT up", true, &s.w.repeat, 0.25f}, {"REPEAT down", true, &s.w.repeat, -0.25f}, {"TAPE stops", true, &s.w.tape, -0.25f}, {"TAPE wobbles", true, &s.w.tape, 0.25f}, {"WIDTH", true, &s.w.width, -0.5f}, {"LOW", true, &s.w.tone[0], 6.0f}, {"HIGH", true, &s.w.tone[2], 6.0f},
-            {"COMP", true, &s.w.comp, 0.25f}, {"LENGTH", true, &s.w.lengthMs, 100.0f}, {"INTO REVERB", true, &s.w.into, 0.25f}, {"MAIN", true, &s.w.gain, -9.0f}};
+            {"COMP", true, &s.w.comp, 0.25f}, {"LENGTH", true, &s.w.lengthMs, 100.0f}, {"INTO REVERB", true, &s.w.into, 0.25f}, {"MAIN", true, &s.w.main, -0.25f}};
         s.w.all = all;
         for (const bool playing : {true, false}) {
             std::vector<uint16_t> before = s.next(playing, 30);
@@ -221,6 +221,34 @@ static void testAll() {
         }
         s.next(true, 30);
     }
+    // every click of a knob is seen, up to its end
+    s.next(true, 40);
+    for (const bool all : {false, true}) {
+        struct Knob { const char* name; bool all; float* v; };
+        const Knob knobs[] = {{"DELAY", false, &s.w.play.back[0].amount}, {"REVERB", false, &s.w.play.back[1].amount}, {"PUMP", false, &s.w.play.pump}, {"INTO REVERB", true, &s.w.into}, {"MAIN", true, &s.w.main}, {"COMP", true, &s.w.comp}};
+        s.w.all = all;
+        for (const Knob& k : knobs) {
+            if (k.all != all) continue;
+            const float was = *k.v;
+            *k.v = 0.0f;
+            s.w.duck = k.v == &s.w.play.pump ? 1.0f : 0.0f;
+            std::vector<uint16_t> last = s.next(false, 60), quarter = last;
+            int same = 0, least = 1 << 30;
+            for (int i = 1; i <= 100; ++i) {
+                *k.v = 0.01f * (float)i;
+                if (k.v == &s.w.play.pump) s.lanes[s.w.picked].pump = *k.v;
+                const std::vector<uint16_t> now = s.next(false, 6);
+                same += differs(last, now) == 0;
+                last = now;
+                if (i % 25 == 0) least = std::min(least, differs(quarter, now)), quarter = now;
+            }
+            if (getenv("SEE")) printf("%s: %d clicks unseen, a quarter at least %d\n", k.name, same, least);
+            CHECK(same <= 10 && least >= 150, "%s%s: %d of 100 clicks change nothing, a quarter of it %d art pixels", all ? "everything: " : "", k.name, same, least);
+            *k.v = was;
+            s.w.duck = 0.0f;
+        }
+    }
+    s.lanes[s.w.picked].pump = 0.5f;
     CHECK(s.covered == 0, "the curtain hangs before it all: %d art pixels are covered", s.covered);
     // SHIFT changes everything in one picture, and only one
     s.w.all = false;

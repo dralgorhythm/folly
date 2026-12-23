@@ -11,7 +11,7 @@ using scenes::nearest;
 using spectrum::kPitches;
 constexpr int kSpan = Heard::kSpan;
 constexpr float kLowHz = 220.0f, kHighHz = 3200.0f;   // fx/FxTone.h's corners
-constexpr float kMore = 0.45f;                         // a tone is seen this much more than it is heard
+constexpr float kMore = 0.3f;                          // a tone is seen this much more than it is heard
 constexpr int kMists = 3;   // the banks of REVERB
 constexpr uint32_t kDusk = 0x342854, kCream = 0xfffae2;
 
@@ -26,6 +26,11 @@ float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f);
 // How far a tone lifts a pitch: each part has its share of it
 float lift(const float db[kTones], float hz) {
     const float a = hz / kLowHz, b = hz / kHighHz, low = 1.0f / sqrtf(1.0f + a * a), high = b / sqrtf(1.0f + b * b), mid = a * low / sqrtf(1.0f + b * b);
+    return (db[0] * low + db[1] * mid + db[2] * high) / (low + mid + high);   // count-ok: the three parts
+}
+// ... and as the page draws it: LOW and HIGH move their side, and what lies in the middle hardly
+float shows(const float db[kTones], float hz) {
+    const float a = hz / kLowHz, b = hz / kHighHz, low = 1.0f / (1.0f + a * a), high = b * b / (1.0f + b * b), mid = a * a * low / (1.0f + b * b);
     return (db[0] * low + db[1] * mid + db[2] * high) / (low + mid + high);   // count-ok: the three parts
 }
 bool tones(const float db[kTones]) { return fabsf(db[0]) + fabsf(db[1]) + fabsf(db[2]) > 0.01f; }   // count-ok: the three parts
@@ -45,7 +50,7 @@ struct {
 
 // The mix's knobs glide to where they are turned
 struct Glide {
-    float filter = 0.0f, tone[kTones] = {}, repeat = 0.0f, tape = 0.0f, width = 1.0f, comp = 0.0f, lengthMs = 0.0f, sun = 0.0f, into = 0.0f, gain = 0.0f;
+    float filter = 0.0f, tone[kTones] = {}, repeat = 0.0f, tape = 0.0f, width = 1.0f, comp = 0.0f, lengthMs = 0.0f, sun = 0.0f, into = 0.0f, main = 1.0f, up = 0.0f;   // `up`: the sun
     struct { int16_t gain = 0; int8_t pan = 0, fore = 0; } lane[kLanes];   // in 1/64 dB; hundredths: how far left or right, how far in front
 };
 Glide gGlide;
@@ -59,17 +64,20 @@ void goBy(T& v, float to, float way) {   // (in whole numbers: at least one, so 
 // REPEAT and TAPE take the row itself, whatever it is made of
 void bend(uint8_t* h, uint32_t runMs) {
     uint8_t* const was = gColumns.pick;
-    if (const float much = 4.0f * fabsf(gGlide.repeat); much > 0.02f) {   // the row again and again, each as short as the slice: twice as many at each of its four stops
+    if (const float much = 4.0f * fabsf(gGlide.repeat); much > 0.02f) {   // the row again and again, each as short as the slice: twice as many at each stop
         memcpy(was, h, kAcross);
-        const int stop = much < 4.0f ? (int)much : 3, first = gGlide.repeat < 0.0f ? 3 : 2;   // (triplets: two thirds as long)
+        // (by threes for triplets: two thirds as long). More than eight across are needles: faster ones fall off, the later the lower
+        const bool threes = gGlide.repeat < 0.0f;
+        const int first = threes ? 3 : 2, most_ = threes ? 6 : 8, stop = much < 4.0f ? (int)much : 3;
+        const auto across = [&](int k) { const int n = first << k; return n < most_ ? n : most_; };
         const auto at = [&](int x, int times) {
             const int i = x * times % kAcross;
             int most = 0;
             for (int k = 0; k < times; k += 2) most = i + k < kAcross && was[i + k] > most ? was[i + k] : most;   // (its peaks stay)
             return (float)most;
         };
-        const float on = soft(much - (float)stop);
-        for (int x = 0; x < kAcross; ++x) h[x] = (uint8_t)nearest(scenes::between(at(x, stop ? first << (stop - 1) : 1), at(x, first << stop), on));
+        const float on = soft(much - (float)stop), fall = 0.88f * unit((much - (threes ? 2.0f : 3.0f)) * (threes ? 0.5f : 1.0f));
+        for (int x = 0; x < kAcross; ++x) h[x] = (uint8_t)nearest(scenes::between(at(x, stop ? across(stop - 1) : 1), at(x, across(stop)), on) * (1.0f - fall * (float)(x * most_ / kAcross) / (float)(most_ - 1)));
     }
     if (const float tape = gGlide.tape; fabsf(tape) > 0.005f) {
         memcpy(was, h, kAcross);
@@ -105,7 +113,7 @@ struct Lane {
     float size = 60.0f;           // art pixels for a sound of -22 dB
     float up = 0.0f;              // ... and how far it is lifted
     float press = 1.0f;           // all of it by so much: the mix's COMP
-    float more[kTones] = {};      // what the page adds to the tone the sound has
+    float more[kTones] = {};      // the tone as it is to be seen
     bool leans = false;
     float bow = 1.0f, hot = 0.0f, echo = 0.0f, swims = 0.0f, room = 0.0f;
     const Back* rings = nullptr;
@@ -123,16 +131,16 @@ struct Lane {
         hot = unit(p.heat);
         for (int i = 0; i < kTones; ++i) {
             gKept.tone[i] += (p.tone[i] - gKept.tone[i]) * follows;
-            more[i] = (1.0f + kMore) * p.tone[i] - gKept.tone[i];
+            more[i] = (1.0f + kMore) * p.tone[i];
         }
-        leans = tones(more);
+        leans = tones(more) || tones(gKept.tone);
         for (const Back& b : p.back) {
             if (b.kind == Back::Echo) echo = fmaxf(echo, b.amount);
             if (b.kind == Back::Swim) swims = fmaxf(swims, b.amount);
             if (b.kind == Back::Room && b.amount > room) room = b.amount, rings = &b;
         }
     }
-    float lean(int i) const { return (leans ? lift(more, spectrum::pitchAt(2.0f * (float)i)) : 0.0f) + (add ? add[i] : 0.0f); }
+    float lean(int i) const { return (leans ? shows(more, spectrum::pitchAt(2.0f * (float)i)) - lift(gKept.tone, spectrum::pitchAt(2.0f * (float)i)) : 0.0f) + (add ? add[i] : 0.0f); }
 
     void ridge(Stage& stage) {
         float extra = lean(0), next = extra;
@@ -140,7 +148,7 @@ struct Lane {
             if (i & 1) next = i / 2 + 1 < kSpan ? lean(i / 2 + 1) : extra;
             else extra = next;
             const float now = heard.now(i), rest = heard.rest(i), high = (now > rest ? now : rest) + 0.5f * (extra + (i & 1 ? next : extra));
-            a[i] = tall(high, size) * (1.0f - 0.2f * unit(2.0f * echo)) * bow;
+            a[i] = tall(high, size) * (1.0f - 0.24f * sqrtf(unit(echo))) * bow;
             peak = a[i] > peak ? a[i] : peak;
         }
         float by = 1.0f, top = 200.0f;   // (over any)
@@ -177,7 +185,7 @@ struct Lane {
         if (ms > (float)Heard::kReachMs) return;
         float left = 1.0f, loudest = 0.0f;
         for (int i = 1; i < n; ++i) left *= b.again;
-        const float much = unit(2.4f * b.amount) * unit(2.5f * left) * powf(0.8f, (float)n);
+        const float much = powf(unit(b.amount), 0.6f) * unit(2.5f * left) * powf(0.8f, (float)n);
         heard.past((uint32_t)ms, a);
         for (int i = 0; i < kSpan; ++i) {
             const float v = 60.0f * within((a[i] + lean(i) + 60.0f) / 40.0f, 0.0f, 3.0f) * much;
@@ -222,13 +230,13 @@ struct Lane {
     void mist(Stage& stage, float amount) {
         if (amount <= 0.0f) return;
         for (int n = 1; n <= kMists; ++n) {
-            const float shown = soft(6.0f * (amount - 0.1f * (float)(n - 1)) + 0.4f) * unit(4.0f * amount);
+            const float shown = soft(3.6f * (amount - 0.26f * (float)(n - 1)) + 0.25f) * unit(4.0f * amount);   // thin and few, then thick and high
             if (shown < 0.05f) continue;
             for (int i = 0; i < kSpan; ++i) a[i] = heard.rest(2 * i) + (add ? add[i] : 0.0f);
             blur(a, 7);
-            for (int i = 0; i < kSpan; ++i) a[i] = shown * (3.0f + 4.5f * gKept.room) * unit((a[i] + 64.0f) / 26.0f);
+            for (int i = 0; i < kSpan; ++i) a[i] = shown * (2.0f + 11.0f * amount + 4.5f * gKept.room) * unit((a[i] + 64.0f) / 26.0f);
             cut(a, kSpan, {}, h);
-            stage.bank(h, kBase - 12 - 12 * n, n, p.moves.runMs, mix(0xecc4c8, 0xfce6d8, 41 * (n - 1)));   // count-ok: a step up the stage, in art pixels
+            stage.bank(h, kBase - 9 - nearest((9.0f + 6.0f * amount) * (float)n), n, p.moves.runMs, mix(0xecc4c8, 0xfce6d8, 41 * (n - 1)));   // count-ok: a step up the stage, in art pixels
         }
     }
 };
@@ -253,6 +261,7 @@ void play(Canvas& cv, const Heard& heard, const Play& p) {
     s.mist(stage, s.room);
     sparks(cv, s.front, s.hot, p.moves.runMs);
     if (s.rail) bar(cv, s.rail, p.c, s.front);
+    cats(cv, p.moves, 0.5f);
 }
 
 void openWith(const Ensemble& ten, int lane, float was[kSpan]) { for (int i = 0; i < kSpan; ++i) was[i] = ten.at(lane, i); }
@@ -261,7 +270,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     constexpr float kSize = 44.0f, kNear = 12.0f, kRow = 5.0f;   // a lane's height for a sound of -22 dB, how much more the one in front has, a step up the stage
     Glide& g = gGlide;
     const float way = share(0.6f, ten.dtMs());
-    go(g.filter, w.filter, way); go(g.repeat, w.repeat, way); go(g.tape, w.tape, way); go(g.width, w.width, way); go(g.comp, w.comp, way); go(g.into, w.into, way); go(g.gain, w.gain, way);
+    go(g.filter, w.filter, way); go(g.repeat, w.repeat, way); go(g.tape, w.tape, way); go(g.width, w.width, way); go(g.comp, w.comp, way); go(g.into, w.into, way); go(g.main, w.main, way);
     for (int i = 0; i < kTones; ++i) go(g.tone[i], w.tone[i], way);
     for (int l = 0; l < kLanes; ++l) {
         goBy(g.lane[l].gain, 64.0f * fmaxf(w.lanes[l].gain, kOff), way);
@@ -278,11 +287,11 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     float tone[kTones];
     for (int i = 0; i < kTones; ++i) tone[i] = (1.0f + kMore) * g.tone[i];
     float all[kSpan], add[kSpan];
-    for (int i = 0; i < kSpan; ++i) { const float hz = spectrum::pitchAt(2.0f * (float)i); all[i] = lift(tone, hz) + filtered(hz, g.filter) + g.gain; }
+    for (int i = 0; i < kSpan; ++i) { const float hz = spectrum::pitchAt(2.0f * (float)i); all[i] = shows(tone, hz) + filtered(hz, g.filter); }
     s.stand.wide = g.width <= 1.0f ? 0.45f + 0.43f * g.width : 0.88f + 0.18f * (g.width - 1.0f);
     const auto stand = [&](int l) { return Stand{s.stand.wide, 0.008f * (float)g.lane[l].pan * fminf(g.width, 1.0f)}; };
     const auto adds = [&](int l) { for (int i = 0; i < kSpan; ++i) add[i] = all[i] + (float)g.lane[l].gain * (1.0f / 64.0f); };
-    const auto bow = [&](int l) { return 1.0f - 0.6f * unit(1.25f * w.lanes[l].pump) * duck; };
+    const auto bow = [&](int l) { return 1.0f - 0.6f * unit(w.lanes[l].pump) * duck; };
 
     // how tall each stands: what is nearer lifts what is behind it, and a silent lane lifts nothing
     float high[kLanes], most = 0.0f, pumped = 0.0f;
@@ -299,7 +308,11 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     const int rail = g.comp > 0.005f ? barAt(g.comp, top) : 0;
     s.press = g.comp > 0.01f && most > 12.0f ? powf(top / (most + 20.0f), 0.8f * g.comp) : 1.0f;
 
-    sun(cv, duck * unit(1.25f * (w.all ? pumped : w.play.pump)), 1.6f * (w.all ? pumped : w.play.pump), w.play.pumps);
+    const float land = unit(powf(unit(g.main), 0.76f));   // (at 40 half as high)
+    s.press *= land;
+    const float high_ = duck * unit(w.all ? pumped : w.play.pump);
+    g.up = fminf(high_, g.up + 0.5f * ten.dtMs() * 0.03f);   // a kick has it up in the second picture
+    sun(cv, g.up, 1.6f * (w.all ? pumped : w.play.pump), w.play.pumps);
     Stage stage(cv);
     float rows = 0.0f;
     if (!w.all) {
@@ -309,7 +322,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         s.stand = stand(l);
         s.size = kSize + kNear * 0.01f * (float)g.lane[l].fore;
         for (int k = 0; k < l; ++k) s.up += kRow * soft(high[k] / 9.0f);
-        s.up *= 1.0f - 0.01f * (float)g.lane[l].fore;   // it comes from its place
+        s.up *= (1.0f - 0.01f * (float)g.lane[l].fore) * land;   // it comes from its place
         s.bow = bow(l);
         s.ridge(stage);
         s.behind(stage);
@@ -336,10 +349,11 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         rows += soft(high[l] / 9.0f);
     }
     while (kept < kMists) stage.keep(++kept);
-    s.mist(stage, w.all ? g.into : s.room);
+    s.mist(stage, (w.all ? g.into : s.room) * sqrtf(land));
     if (!w.all) sparks(cv, s.front, s.hot, w.play.moves.runMs);
     if (s.rail && !w.all) bar(cv, s.rail, w.play.c, s.front);
     if (w.all && rail) bar(cv, rail, kGold, nullptr);
+    cats(cv, w.play.moves, (float)w.picked / (float)(kLanes - 1));
 }
 
 }  // namespace theatre

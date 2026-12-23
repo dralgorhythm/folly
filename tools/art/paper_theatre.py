@@ -11,10 +11,9 @@ FRONT = [0x5a5a5a, 0x7a7a7a, 0x3a3a3a, 0xf4c868, 0xd69654, 0x1a1222]   # the cur
 CLOTH, LIT, SHADE, HEM, EDGE, DARK = range(10, 16)
 BASE = 141   # the stage's edge
 def cat(p, cx, by, s):
-    """from behind, still: it listens"""
-    body = p.ell(cx + .5, by + 1, 14 * s, 16 * s) | p.ell(cx + .5, by - 15.3 * s, 8.3 * s, 6.7 * s)
+    """from behind: it listens. Its head and its tail move, so Theatre.cpp draws them (cats)"""
+    body = p.ell(cx + .5, by + 1, 14 * s, 13 * s)
     body |= p.poly([(cx - 5 * s, by - 13 * s), (cx + 6 * s, by - 13 * s), (cx + 13 * s, by - 7 * s), (cx + 17 * s, by), (cx - 16 * s, by), (cx - 12 * s, by - 7 * s)])   # its shoulders slope to the stage
-    for q in (-1, 1): body |= p.poly([(cx + q * 5 * s - 4 * s, by - 18 * s), (cx + q * 5 * s + 4 * s, by - 18 * s), (cx + q * 6 * s, by - 26 * s)])
     body |= (np.cumsum(body, 0) > 0) & (p.yy < by)   # nothing shows through under a cheek
     rim = (np.roll(body, -1, 0) | np.roll(body, 1, 1) | np.roll(body, -1, 1)) & ~body
     p.m(rim & (p.yy < BASE + 2), EDGE); p.m(body, DARK)
