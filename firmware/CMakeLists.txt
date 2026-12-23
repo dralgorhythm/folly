@@ -65,11 +65,16 @@ foreach(_isr ${DBOY_ISR_APP})
     list(REMOVE_ITEM _cold ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
 endforeach()
 set_property(SOURCE ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS} APPEND PROPERTY COMPILE_OPTIONS -Os)
-# What only thinks (menus, pages, view-models, files, drivers) also drops passes that trade size for speed: DBOY_TIGHT.
-# What the interrupt calls (the app/ files named here), moves pixels (gfx/'s own files, the scenes, the worlds, the LCD) or feeds the sampler does not.
-set(DBOY_TIGHT -fno-schedule-insns2 -fno-tree-loop-im -fno-move-loop-invariants)
+# DBOY_TIGHT: what the audio interrupt never runs also drops passes that trade size for speed, and those that leave code the packer
+# (tools/pack_image.py) finds less alike. Pages are drawn as fast without them (0.5%: 27 Starters on 16 pages in QEMU, 2026-12-23).
+# Not the app/ files the interrupt calls, the Worlds' ticks (TOMBOLA's a third dearer), the pixels' own files, nor what feeds the sampler.
+set(DBOY_TIGHT -fno-schedule-insns2 -fno-tree-loop-im -fno-move-loop-invariants -fno-reorder-blocks -fno-ipa-cp -fno-ipa-sra -fno-caller-saves
+    -fno-tree-sra -fno-inline-functions-called-once -fno-code-hoisting -fno-tree-tail-merge -fno-optimize-sibling-calls)
 set(_tight ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS})
-list(FILTER _tight EXCLUDE REGEX "src/app/(CostBridge|FxParams|Harmony|WorldSlots|Looper|Model|Params|SampleLib)\\.cpp|src/gfx/[A-Za-z]+\\.cpp|src/gfx/scenes/|src/worlds/|Lcd|SampleFeed")
+set(_faces ${_cold})
+list(FILTER _faces INCLUDE REGEX "src/worlds/[A-Za-z]+Face\\.cpp")
+list(FILTER _tight EXCLUDE REGEX "src/app/(CostBridge|FxParams|Harmony|WorldSlots|Looper|Model|Params|SampleLib)\\.cpp|src/gfx/(Canvas|Backdrop)\\.cpp|src/worlds/|Lcd|SampleFeed")
+list(APPEND _tight ${_faces})
 set_property(SOURCE ${_tight} APPEND PROPERTY COMPILE_OPTIONS ${DBOY_TIGHT})
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when it changes.
