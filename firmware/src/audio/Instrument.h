@@ -21,7 +21,7 @@
 #include "audio/VoicePool.h"
 #include "audio/ChordCap.h"
 #include "audio/EngineLanes.h"
-#include "audio/Listens.h"
+#include "audio/Movers.h"
 namespace engines { struct EngineDesc; }
 #include "midi/MidiOutRing.h"
 #include "midi/MidiTypes.h"
@@ -126,7 +126,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const app::HitRing* hitRing() const { return ring_; }   // PRINT's (app/Print.h): read under an AudioHold
     // What lane `lane`'s listen point `point` got in the last block, -1..1 (a float read across threads: one word, a block stale at worst).
     float listenOut(int lane, int point) const {
-        if (lane >= 0 && lane < cap::kLanes && point >= 0 && point < cap::kListenPoints) return listens_.out(lane, point);
+        if (lane >= 0 && lane < cap::kLanes && point >= 0 && point < cap::kListenPoints) return mod_[lane].listen[point];
         (void)lane; (void)point;
         return 0.0f;
     }
@@ -327,10 +327,16 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: SDRAM heap on the board, ~9 KB): each synth sound plays its engine row on its lane
     engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
     uint32_t laneGen_[app::kSounds] = {};   // moves when a sound's values or the banks move: its lane recompiles
-    ListenHost listens_;                    // LISTEN (U05 #160): each lane's four columns into its ModIn::listen[], once a block
+    MoverHost movers_;                      // each lane's four movers (W100), once a block: into its ModIn, its COLOUR and its sampler
+    uint32_t moving_ = 0;                   // the lanes they moved in the last block
+    core::Tick moverTick_ = 0;              // where the song was: a stopped song's waves hang there
+    float moverPart_ = 0.0f;
+    float wheelBend_[app::kSounds] = {}, moverBend_[app::kSounds] = {};   // PITCH's two hands, in octaves: a lane gets their sum
     uint16_t lastBarPos_ = 0;               // world zero's bar position at the last block that read it (a fall is a bar line)
     bool barPosValid_ = false;              // the last block read it (else no bar line is claimed)
-    void updateListens();
+    void updateMovers(int frames);
+    void layBend(int p);
+    void moverHit(int p, const app::NoteStart& ns);
     void ctlBend(int p, float v);
     void ctlWheel(int p, float v);
     void ctlPressure(int p, float v);

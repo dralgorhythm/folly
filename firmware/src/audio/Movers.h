@@ -13,7 +13,9 @@
 // EACH NOTE and ONCE run here from the lane's newest hit. Header-only, no allocation, no library call.
 #include <stdint.h>
 
+#include "app/ListenFrom.h"
 #include "app/Mover.h"
+#include "audio/MoverWave.h"
 #include "core/capacity/Movers.h"
 #include "engines/Engine.h"
 
@@ -66,14 +68,14 @@ class MoverHost {
     }
     void skip(int lane) { lanes_[lane].hit = false; }   // a quiet lane's hit, used up without a block() call
 
-    // `d`: the lane's engine (null: silent). `seed`: the song's dice.
-    void block(int lane, const app::Mover* movers, const engines::EngineDesc* d, const Block& b, uint32_t seed, MoverSum& out) {
+    // `d`: the lane's engine (null: silent, or a sampler: no points of its own). `bends`: PITCH reaches it. `seed`: the song's dice.
+    void block(int lane, const app::Mover* movers, const engines::EngineDesc* d, bool bends, const Block& b, uint32_t seed, MoverSum& out) {
         Lane& L = lanes_[lane];
         out = MoverSum{};
         for (int i = 0; i < cap::kMovers; ++i) {
             Run& R = L.run[i];
             const app::Mover& m = movers[i];
-            const bool on = live(m) && allowed(m.target, d);
+            const bool on = live(m) && allowed(m.target, d, bends);
             if (!on && !R.on) continue;
             one(L, R, m, on, d, b, seed ^ (uint32_t)(lane * cap::kMovers + i + 1) * 0x85EBCA6Bu, out);
         }
@@ -124,10 +126,9 @@ class MoverHost {
 
     static float ease(float x) { return x * x * (3.0f - 2.0f * x); }
     static bool live(const app::Mover& m) { return m.source != app::MSRC_OFF && m.depth != 0; }
-    static bool allowed(uint8_t target, const engines::EngineDesc* d) {
-        if (!d) return false;
-        if (target < cap::kListenPoints) return d->listen[target].name && d->listen[target].modes;
-        if (target == app::MTGT_PITCH) return (d->flags & engines::kBends) != 0;
+    static bool allowed(uint8_t target, const engines::EngineDesc* d, bool bends) {
+        if (target < cap::kListenPoints) return d && d->listen[target].name && d->listen[target].modes;
+        if (target == app::MTGT_PITCH) return bends;
         return target > app::MTGT_PITCH && target < app::kMoverTargetsEnd;
     }
     static void add(MoverSum& out, uint8_t target, float v) {
@@ -175,7 +176,8 @@ class MoverHost {
         }
         float mine = 0.0f;
         if (on) {
-            const bool smooth = m.target >= cap::kListenPoints || (d->listen[m.target].modes & engines::kSmooth) != 0;
+            const uint8_t modes = m.target < cap::kListenPoints ? d->listen[m.target].modes : (uint8_t)(engines::kSmooth | engines::kPerHit | engines::kPerBar);
+            const bool smooth = (modes & engines::kSmooth) != 0;
             float v;
             if (app::isWave(m.source)) {
                 const WaveSet s = waveOf(m);
@@ -197,7 +199,7 @@ class MoverHost {
             } else {
                 float to = reading(L, b, m.source);
                 if (m.source >= app::MSRC_WORLD && m.source < app::MSRC_ZERO && app::hasCentre(m.target)) to = 2.0f * to - 1.0f;
-                const int follow = smooth ? (int)m.follow : (int)app::MFOL_PER_HIT;
+                const int follow = app::moverFollow(m.follow, modes);
                 if (R.fresh) R.held = to;
                 else if (follow == app::MFOL_PER_HIT ? L.hit : follow == app::MFOL_PER_BAR ? b.bar : false) R.held = to;
                 else if (follow == app::MFOL_SMOOTH) R.held += (to - R.held) * kFollow;

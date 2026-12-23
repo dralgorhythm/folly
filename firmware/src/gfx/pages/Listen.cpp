@@ -1,5 +1,4 @@
 #include "app/ListenFrom.h"
-#include "audio/Listens.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
 
@@ -65,14 +64,22 @@ void drawCable(Canvas& cv, int cx, bool on, uint32_t c) {
 }
 
 // The source, `r` what it reads now (0..1).
-void drawSourceArt(Canvas& cv, int cx, const Listen& l, float r, uint32_t c) {
+void drawSourceArt(Canvas& cv, int cx, uint8_t source, float r, uint32_t c) {
     constexpr uint32_t kOffArt = 0x2e2721;
     r = r < 0 ? 0 : r > 1 ? 1 : r;
-    switch (l.source) {
-        case LSRC_ZERO:
-            if (l.index == 0) {          // the bar: eight beads, filling
+    if (source >= MSRC_WORLD && source < MSRC_ZERO) {   // a world's reading: a jar, filled to it
+        const int h = jr(r * 44);
+        cv.fill(cx - 23, kSrcY - 26, 46, 54, 0x1b1713, 255, 8);
+        if (h) cv.fill(cx - 19, kSrcY + 24 - h, 38, h, c, 255, 4);
+        cv.stroke(cx - 23, kSrcY - 26, 46, 54, 2, kCardLine, false, 255, 8);
+        cv.fill(cx - 17, kSrcY - 32, 34, 6, kCardLine, 255, 2);
+        return;
+    }
+    switch (source) {
+        case MSRC_ZERO: case MSRC_ZERO + 1: case MSRC_ZERO + 2:
+            if (source == MSRC_ZERO) {          // the bar: eight beads, filling
                 for (int k = 0; k < 8; ++k) art::disc(cv, cx - 63 + k * 18, kSrcY, 7, r * 8 > k ? c : kOffArt);   // count-ok: eight beads to a bar
-            } else if (l.index == 1) {   // the beat: a drum's skin, struck
+            } else if (source == MSRC_ZERO + 1) {   // the beat: a drum's skin, struck
                 art::disc(cv, cx, kSrcY, 27, kOffArt);
                 art::disc(cv, cx, kSrcY, 6 + jr(r * 18), c);
             } else {                     // Energy: bars, each taller
@@ -82,7 +89,7 @@ void drawSourceArt(Canvas& cv, int cx, const Listen& l, float r, uint32_t c) {
                 }
             }
             return;
-        case LSRC_VEL: {                 // the hit: as big as it was hard, with its rays
+        case MSRC_VEL: {                 // the hit: as big as it was hard, with its rays
             const int d = 6 + jr(r * 14);
             for (int k = 0; k < 8; ++k) {   // count-ok: eight rays
                 const float a = k * 0.7854f;
@@ -92,18 +99,10 @@ void drawSourceArt(Canvas& cv, int cx, const Listen& l, float r, uint32_t c) {
             art::disc(cv, cx, kSrcY, d, c);
             return;
         }
-        case LSRC_VALUE:                 // the hit's value: a bead on a ladder
+        case MSRC_VALUE:                 // the hit's value: a bead on a ladder
             for (int k = 0; k < 5; ++k) cv.fill(cx - 24, kSrcY - 24 + k * 12, 48, 3, kOffArt);   // count-ok: the ladder's rungs
             art::disc(cv, cx, kSrcY + 24 - jr(r * 48), 8, c);
             return;
-        case LSRC_WORLD: {               // a world's reading: a jar, filled to it
-            const int h = jr(r * 44);
-            cv.fill(cx - 23, kSrcY - 26, 46, 54, 0x1b1713, 255, 8);
-            if (h) cv.fill(cx - 19, kSrcY + 24 - h, 38, h, c, 255, 4);
-            cv.stroke(cx - 23, kSrcY - 26, 46, 54, 2, kCardLine, false, 255, 8);
-            cv.fill(cx - 17, kSrcY - 32, 34, 6, kCardLine, 255, 2);
-            return;
-        }
         default: cv.stroke(cx - 14, kSrcY - 6, 28, 28, 2, kOffText, true, 255, 14);   // an empty socket
     }
 }
@@ -121,16 +120,16 @@ void drawListen(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const engines::ListenPoint& pt = lm.point(i);
         const int cx = capX(i) + kCapW / 2;   // under its DEPTH capsule and over its FROM capsule
         if (!pt.name) { cv.stroke(cx - kMeterW / 2, kMeterY, kMeterW, kMeterH, 2, kOffText, true, 255, 10); continue; }
-        const Listen& l = s.listens[i];
-        const bool wired = l.source != LSRC_OFF, on = wired && l.depth != 0;
+        const app::Mover& l = s.movers[i];
+        const bool wired = l.source != MSRC_OFF, on = wired && l.depth != 0;
         const float now = on ? f.listen[i] : 0.0f;
         const uint32_t c = on ? acc : kDim;
         drawCable(cv, cx, wired, c);
         drawMeter(cv, cx, pt.name, l.depth, now, on, acc);
-        drawSourceArt(cv, cx, l, on ? now * 1000.0f / l.depth : 0.0f, c);
+        drawSourceArt(cv, cx, l.source, on ? now * 1000.0f / l.depth : 0.0f, c);
         Text from;
-        lm.fromName(listenFrom(l), from);
-        if (wired) from.add(GLYPH_DOT).add(ListenMode::modeName(audio::listenMode(l.mode, pt.modes)));
+        lm.fromName(listenFrom(l.source), from);
+        if (wired) from.add(GLYPH_DOT).add(ListenMode::modeName(app::moverFollow(l.follow, pt.modes)));
         cv.text(F::kMono400_16, cx, 390, wired ? from.c_str() : "TURN FROM TO PLUG IN", on ? kInk : kDim, Align::Center, 0, kColW - 12);
     }
 }
