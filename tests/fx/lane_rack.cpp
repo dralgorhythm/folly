@@ -31,7 +31,7 @@ struct Rig {
         s->apply(f, bpm);
     }
     void put(int lane, core::UnitId effect, int wet) {
-        fx::lane::Settings w;
+        fx::lane::Settings w = {};
         w.rec[0].effect = effect;
         fx::lane::defaults(*fx::lane::find(effect), w.rec[0].v);
         w.rec[0].v[fx::lane::WET] = (int16_t)wet;
@@ -91,10 +91,12 @@ int main() {
         a.gain[1] = 1.0f;
         a.play(0, 12.0f);
         ok(!a.s->ringing(), "and in the end it sleeps");
+        const float asleep = a.s->asleepUnits();
         a.play(2, 1.0f);
+        ok(asleep > 0.3f && a.s->asleepUnits() == 0.0f, "the governor hears of it before the hit that wakes it, not after");
         a.s->clear();
         ok(!a.s->ringing() && peak(a.play(0, 0.5f)) == 0.0f, "cleared: no echo is left");
-        a.s->setLane(1, fx::lane::Settings());
+        a.s->setLane(1, fx::lane::Settings{});
         a.play(0, 0.1f);
         ok(!a.s->active(), "the slot emptied: the section has nothing to do again");
     }
@@ -105,7 +107,7 @@ int main() {
             for (int l = 0; l < 4; ++l) used.put(l, unit::LaneDelay, 1000);
             used.play(15, 1.0f);
             used.s->clear();
-            for (int l = 0; l < 4; ++l) used.s->setLane(l, fx::lane::Settings());
+            for (int l = 0; l < 4; ++l) used.s->setLane(l, fx::lane::Settings{});
             used.at = 0;
             for (Rig* g : {&used, &fresh}) g->put(5, next, 1000);
             const std::vector<float> a = used.play(32, 0.6f), b = fresh.play(32, 0.6f);

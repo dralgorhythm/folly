@@ -19,13 +19,13 @@
 #include "core/ParamDef.h"
 #include "core/capacity/LaneFx.h"
 #include "fx/FxUtil.h"
+#include "fx/lane/Slots.h"
 
 namespace fx {
 class FxAmp;
 namespace lane {
 
 using core::ParamDef;
-using core::UnitId;
 
 // Every effect's first two values. MODEL is a List (one name where there is one model); it never glides and no mover reaches it.
 enum Value : uint8_t { WET, MODEL, kOwn };
@@ -77,12 +77,6 @@ const EffectDesc* find(UnitId id);   // nullptr: an id this build lacks (the rec
 const EffectDesc* at(int i);
 int count();
 
-// A lane's effects as the song has them.
-struct Record { UnitId effect = core::kNoUnit; int16_t v[cap::kFxValues] = {}; };
-struct Settings {
-    Record rec[cap::kLaneFx];
-    uint8_t order[cap::kLaneFx] = {0, 1, 2};   // count-ok: the record in each place, first to last. Each once: a file that says otherwise is put right as it loads
-};
 void defaults(const EffectDesc& d, int16_t* v);
 // What each record costs while it runs, and in its cheaper way (the same, if it has none), for the governor: 0 with its WET at 0.
 struct Units { float full[cap::kLaneFx], lite[cap::kLaneFx]; };
@@ -146,6 +140,7 @@ class LaneChain {
     void clear();           // every tail gone at once: the lane is silent
     float cost() const;     // voice units of what runs now: the meter's. It falls when an effect sleeps
     float fullCost() const; // ... of every effect the lane holds, asleep or not: what the choosing face and the governor's budget count
+    float asleepCost() const;   // what is asleep and will run again at the next sound
 
    private:
     struct Slot {
@@ -162,7 +157,7 @@ class LaneChain {
     void settle();
     void rest(Slot& s) { s.u->ready = false; s.asleep = true; s.wet.snap(0.0f); }   // keeps its unit; the pool clears the line, and it starts again when WET opens
     LaneFxPool* pool_ = nullptr;
-    Settings want_;
+    Settings want_ = {};
     const EffectDesc* d_[cap::kLaneFx] = {};   // want_'s effects, looked up once
     uint8_t order_[cap::kLaneFx] = {0, 1, 2};  // count-ok: the order that plays: want_'s, once every effect has faded out for it
     Slot slot_[cap::kLaneFx];

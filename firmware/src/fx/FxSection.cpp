@@ -25,6 +25,10 @@ void FxSection::init(float sr) {
     if (!rack_) rack_ = new lane::LaneRack;
     if (!scope_) scope_ = new lane::LaneScope;
     scope_->init(sr);
+    if (laneLinesN_ < 0) {
+        ownLines_ = new uint32_t[(size_t)cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))];
+        setLaneLines(ownLines_, cap::kLaneFxRunning);
+    }
     for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
     rack_->setAmps(amp_, partOf_, cap::kAmpSlots);
     rack_->init(sr, laneLines_, laneLinesN_);
@@ -158,7 +162,7 @@ uint8_t FxSection::ampHeld() const {
 
 float FxSection::asleepUnits() const {
     constexpr float kCost[EFFECTS] = {cost::kCostDelay, cost::kCostReverb, cost::kCostChorus};
-    float u = 0.0f;
+    float u = rack_->asleepCost();
     for (int k = 0; k < cap::kAmpSlots; ++k)
         if (partOf_[k] >= 0 && amp_[k].running() && amp_[k].resting()) u += cost::ampCost(ampSet_[partOf_[k]].model, ampSet_[partOf_[k]].lite);
     for (int e = 0; e < EFFECTS; ++e) {

@@ -1,6 +1,7 @@
 #ifndef __GFX_SCENES_THEATRE_H
 #define __GFX_SCENES_THEATRE_H
 
+#include "core/PictureId.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Shapes.h"
 

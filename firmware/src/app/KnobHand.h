@@ -46,14 +46,14 @@ class KnobHand {
         tp_.knobs.turning = 1;
         __atomic_thread_fence(__ATOMIC_SEQ_CST);
         ground_ = tp_.pat < kGrounds ? tp_.pat : 0;
-        samplers_ = tempSamplers(pj_);
+        kinds_ = tempKinds(pj_);
         rest_ = pj_.grounds[ground_].rest;
-        guard_ = Temp::guardHash(pj_, ground_, samplers_);
+        guard_ = Temp::guardHash(pj_, ground_, kinds_);
         carded_ = tp_.cards.moved;
         kits_ = kits();
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj_);
         size_t k = 0;
-        tempScope(ground_, samplers_, [&](size_t off, size_t len, int, bool) { memcpy(was_ + k, p + off, len); k += len; });
+        tempScope(ground_, kinds_, [&](size_t off, size_t len, int, bool) { memcpy(was_ + k, p + off, len); k += len; });
     }
     // The turn is made, the audio not held yet. `temp`: a held TEMP took it (its values go home by themselves). `rec`: the take keeps it. TEMP's alone is
     // nothing to look for here. Did it leave the guard alone? That is a pass over most of a Ground, so not one to make the audio wait for.
@@ -61,7 +61,7 @@ class KnobHand {
         temp_ = temp;
         rec_ = rec;
         looked_ = tp_.cards.moved;
-        setup_ = (!temp || rec) && Temp::guardHash(pj_, ground_, samplers_) != guard_;
+        setup_ = (!temp || rec) && Temp::guardHash(pj_, ground_, kinds_) != guard_;
     }
     // Then, with the audio held
     DBOY_COLD What after() {
@@ -84,7 +84,7 @@ class KnobHand {
             if (p[rest] != rest_) one(rest, 1, rest_);
             else if (!setup_) {   // (a setup turn, such as a MODEL, stays, and what follows from it too)
                 size_t k = 0;
-                tempScope(ground_, samplers_, [&](size_t off, size_t len, int wide, bool) {
+                tempScope(ground_, kinds_, [&](size_t off, size_t len, int wide, bool) {
                     eachChanged(was_ + k, p + off, len, wide, [&](size_t b) { one(off + b, wide, valueAt(was_ + k + b, wide)); });
                     k += len;
                 });
@@ -160,7 +160,7 @@ class KnobHand {
     SongKnobs knobs_;
     int ground_ = 0;
     bool temp_ = false, rec_ = false, setup_ = false;   // turned(): what it was told, and whether the turn moved the guard
-    uint32_t samplers_ = 0, guard_ = 0, kits_ = 0, when_ = 0;
+    uint32_t kinds_ = 0, guard_ = 0, kits_ = 0, when_ = 0;
     uint8_t rest_ = 0, carded_ = 0, looked_ = 0, round_ = 0, landed_ = 0;
     bool tempKept_ = false;
     alignas(2) uint8_t was_[kTempScopeBytes];   // count-ok: an alignment. The scope as the turn found it
