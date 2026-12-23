@@ -4,6 +4,8 @@
     tools/board_cost.py [FIRMWARE_BUILD] [--blocks N]        a table: every Starter, the demo song, the stress song and the full mix
     tools/board_cost.py [FIRMWARE_BUILD] --rows 0 1 15       the same for a few of them, under a minute
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code and which data the caches missed in one block (rows and blocks as printed)
+    tools/board_cost.py [FIRMWARE_BUILD] --itcm [BYTES]      add up to BYTES (16 KB) of the functions that waited most for flash, a byte, over all of
+                                                             them to firmware/platform/itcm_functions.ld (after tools/gen_itcm.py's own pick)
 
 tools/qemu_kernels.py counts instructions, which is right for comparing two versions of a loop. It cannot see that a loop waits for SDRAM: on the
 board PLATE spent two thirds of its time there. This plays whole songs (tests/qemu/board.cpp) through a model of the M7's caches
@@ -19,6 +21,7 @@ import argparse, bisect, collections, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import qemu_kernels as qk
+from gen_itcm import ALIGN
 
 COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "flash": 60}   # cycles
 BLOCK = 520e6 * 32 / 44100
@@ -140,15 +143,51 @@ def why(board, tmp, row, block):
             print(f"{c:8.0f}  {name[:110]}")
 
 
+def itcm(board, build, tmp, room):
+    """What gen_itcm.py's scenes, one engine or effect at a time, don't show: whole songs, where ten lanes' code doesn't fit the cache together."""
+    first, last, tool = 601, 3000, qk.firmware_command(build)[0].replace("g++", "nm")
+    nm = lambda elf: [p for p in map(str.split, subprocess.run([tool, "-nS", elf], capture_output=True, text=True, check=True).stdout.splitlines()) if len(p) == 4]
+    code = [(int(p[0], 16) & ~1, int(p[1], 16), p[3]) for p in nm(board.elf) if p[2] in "tTwW"]
+    flash = {p[3]: int(p[1], 16) for p in nm(os.path.join(build, "dboy_cathode.elf")) if p[2] in "tTwW" and 0x08000000 <= int(p[0], 16) < 0x08100000}
+
+    def play(row):
+        log, lines = os.path.join(tmp, f"itcm{row}.txt"), collections.Counter()
+        board.run([row, row + 1, last + 2], f"{board.plugin},from={first},to={last},log={log}")
+        for pc, _, kind, n in map(str.split, open(log)):
+            if kind == "flash":
+                a, size, name = code[bisect.bisect_right(code, (int(pc, 16), 1 << 40, "")) - 1]
+                if int(pc, 16) < a + size:
+                    lines[name] += int(n) / (last - first + 1)
+        return lines
+
+    rows = int(board.run([]).split()[0])
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        lines = sum(pool.map(play, range(rows)), collections.Counter())
+    path = os.path.join(qk.ROOT, "firmware/platform/itcm_functions.ld")
+    head, *old = open(path).read().splitlines()
+    new, saved = [], 0.0
+    for name in sorted(lines, key=lambda f: -lines[f] / (flash.get(f, 0) + ALIGN)):
+        if name in flash and f"*(.text.{name})" not in old and flash[name] + ALIGN <= room and lines[name] >= 0.05 * rows:   # (a line every twentieth block, or it is noise)
+            new.append(f"*(.text.{name})")
+            room -= flash[name] + ALIGN
+            saved += lines[name] / rows
+    head = head.replace(" */", f"; then {len(new)} from whole songs (tools/board_cost.py --itcm) */")
+    open(path, "w").write("\n".join([head, *sorted(old + new)]) + "\n")
+    print(f"{path}: {len(new)} functions more, {room} B left; they waited for {saved:.0f} of the {sum(lines.values()) / rows:.0f} lines an average block fetches from flash")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("build", nargs="?", default=os.path.join(qk.ROOT, "firmware/build"))
     ap.add_argument("--blocks", type=int, default=6000)   # 4.4 seconds of each song
     ap.add_argument("--rows", nargs="+", type=int)
+    ap.add_argument("--itcm", type=int, nargs="?", const=16 * 1024, metavar="BYTES")
     ap.add_argument("--why", nargs=2, type=int, metavar=("ROW", "BLOCK"))
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         board = Board(os.path.abspath(a.build), tmp)
+        if a.itcm:
+            return itcm(board, os.path.abspath(a.build), tmp, a.itcm)
         why(board, tmp, *a.why) if a.why else table(board, a.blocks, a.rows)
 
 

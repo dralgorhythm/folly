@@ -20,7 +20,7 @@ decision-relevant subset:
 
 | Region | Size | Reach / cost | Use it for |
 |---|---|---|---|
-| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | *code* that misses the 32 KB I-cache in a full mix (note starts, mode changes), picked by `tools/gen_itcm.py` within its budget. A hot loop gains nothing here (K0, K3B, K6C). Pick again after an engine lands or leaves |
+| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | *code* that misses the 32 KB I-cache in a full mix (note starts, mode changes), picked by `tools/gen_itcm.py`, then `tools/board_cost.py --itcm`, within a budget. A hot loop gains nothing here (K0, K3B, K6C). Pick again after an engine lands or leaves |
 | DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: FIR pools, PD sine table, voice state, **the stack**, the LCD strip (960×20 = 38.4 KB). **Never a DMA1/2/SDMMC2 target** |
 | AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (`gfx::kFrameArenaBytes` 48 KB; busiest frame 33.5 KB, held by the screen tests). ~69% used (2026-12-21) |
 | SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; both MPU non-cacheable | the debug mailbox (19.8 KB, `.RAM_D2`, clocked and cleared by `debugHookEarly`); I2C scratch in `.RAM_D3` |
