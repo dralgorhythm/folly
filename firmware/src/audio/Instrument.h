@@ -137,6 +137,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // Lane `lane`'s level in the mix, 0..1 of full scale, falling 20 dB in 0.3 s. The meters run only while someone asks (MIX is open), and stop
     // kMeterRest after the last look: they cost a pass over every sounding lane's buffer.
     float laneLevel(int lane) { meterAsked_ = true; return lane >= 0 && lane < app::kSounds ? laneLevel_[lane] : 0.0f; }
+    // The sound itself (fx/lane/LaneScope.h), and what the shared effects do to it now. It runs only while someone asks, as the meters do.
+    const int16_t* laneScope(int lane, int& head) { fx::lane::LaneScope* s = scopeOf(lane); return s ? s->ring(lane, head) : nullptr; }
+    float laneLoud(int lane) { fx::lane::LaneScope* s = scopeOf(lane); return s ? s->loud(lane) : 0.0f; }
+    app::MixNow mixNow() const { return {1.0f - fx_.duckLevel(), fx_.compHeld(), fx_.asleep(fx::FxSection::REVERB) ? 0.0f : fx_.tailPeak(fx::FxSection::REVERB)}; }
     bool worldView(int slot, worlds::SlotView& out) const { if (!seq_ || slot < 0 || slot >= cap::kWorldSlots) return false; seq_->worldView(slot, out); return true; }   // the WORLD page's: under an AudioHold
 
     // ---- the main loop: locked patches a step ahead (P11 #235)
@@ -485,6 +489,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     BlockStamp bc_;
     void stampBlock();
     volatile float peak_[2] = {};
+    fx::lane::LaneScope* scopeOf(int lane);   // asked: null, no such lane
     volatile bool meterAsked_ = false;
     volatile float laneLevel_[app::kSounds] = {};
     int meterLeft_ = 0;   // samples the lane meters still run

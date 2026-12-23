@@ -851,6 +851,12 @@ target_compile_definitions(lane_rack PRIVATE FX_HALF_RATE=1)
 target_compile_options(lane_rack PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_rack PRIVATE fw_dsp_float)
 add_test(NAME lane_rack COMMAND lane_rack)
+add_executable(lane_scope fx/lane_scope.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp ../firmware/src/gfx/Spectrum.cpp)   # the sound a page reads: each lane's own, before the fader; nothing runs unasked
+target_include_directories(lane_scope PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(lane_scope PRIVATE FX_HALF_RATE=1)
+target_compile_options(lane_scope PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(lane_scope PRIVATE fw_dsp_float)
+add_test(NAME lane_scope COMMAND lane_scope)
 add_executable(fx_tone fx/fx_tone.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/app/FxParams.cpp)   # LOW, MID and HIGH: untouched at 0, each its own part, no click
 target_include_directories(fx_tone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 add_test(NAME fx_tone COMMAND fx_tone)
