@@ -19,6 +19,7 @@
 #include "worlds/Registry.h"
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
+#include "app/modes/SlotPages.h"
 #include "app/modes/RecordMode.h"
 #include "app/modes/SoundMode.h"
 #include "app/modes/BrowseMode.h"
@@ -38,7 +39,8 @@ static void ok(bool c, const std::string& m) {
 // The least a Services must be to build a Panel: the role interfaces' pure virtuals (a clock, dice, and the SD card). The rest default to no-ops, which is
 // all a mode test needs — there is no card, no engine and no clock that moves.
 struct FakeServices : Services {
-    uint32_t nowMs() override { return 0; }
+    uint32_t now = 0;
+    uint32_t nowMs() override { return now; }
     uint32_t random() override { return 0; }
     bool slotInfo(int, SlotInfo&) override { return false; }
     bool saveSlot(int, const Project&) override { return false; }
@@ -148,6 +150,96 @@ static void testNearField() {
     ok(f.step(4, NearField::Length, 1) == 4, "an empty field moves nothing");
 }
 
+// FX, a lane's places for effects (app/modes/SlotPages.h)
+static void testSlotPages(StubPanel& p, FakeServices& sv) {
+    namespace fl = fx::lane;
+    static fl::Settings lanes[cap::kLanes];
+    constexpr int kPreset = 2, kPlace = 3, kWet = 7;   // count-ok: where they sit
+    p.selectLane(2);
+    SlotPages s(p, lanes);
+    s.entered();
+    const auto turn = [&](int i, int d) { const Bind b = bindAt(s, i); sv.now += 1000; return s.apply(b, d); };
+    const auto cell = [&](int i) { Cell c; s.describe(bindAt(s, i), i, c); return std::string(c.value.c_str()); };
+    ok(s.choosing() && cell(0) == "EMPTY" && bindAt(s, kWet).id == B::None, "an empty place is choosing, and has no knobs of its own");
+    // every effect: a page for each of its models, every value it shows moves, and every preset is found again
+    for (int e = 0; e < fl::count(); ++e) {
+        turn(0, 1);
+        const fl::EffectDesc& d = *fl::at(e);
+        ok(s.desc() == &d && s.choosing(), std::string("EFFECT goes on to ") + d.name);
+        for (int i = 0; i < d.nPresets; ++i) { turn(kPreset, i ? 1 : -1); for (int k = 0; !i && k < d.nPresets; ++k) turn(kPreset, -1); ok(s.preset() == i && cell(kPreset) == d.presets[i].name, std::string("PRESET ") + d.presets[i].name); }
+        s.key(Key::Ok);
+        ok(!s.choosing(), "three bars: the effect's own knobs");
+        for (int m = 0; m < d.nModels; ++m) {
+            lanes[2].rec[0].v[fl::MODEL] = (int16_t)m;
+            for (int i = 0; i < cap::kPageKnobs; ++i) {
+                const Bind b = bindAt(s, i);
+                if (b.id == B::None) continue;
+                const std::string was = cell(i);
+                const float at = s.bar(b);
+                turn(i, at > 0.5f ? -20 : 20);
+                ok(cell(i) != was && s.bar(b) != at && at >= 0.0f && at <= 1.0f, std::string(d.name) + ": knob " + std::to_string(i) + " moves what it says");
+            }
+            ok(bindAt(s, kWet).id == SlotPages::Value + fl::WET, "WET is the last knob");
+        }
+        s.key(Key::Clear);
+        int16_t def[cap::kFxValues] = {};
+        fl::defaults(d, def);
+        ok(lanes[2].rec[0].v[fl::WET] == def[fl::WET] && lanes[2].rec[0].v[fl::MODEL] == d.nModels - 1, "the small ring: as it is chosen, but for its model");
+        s.key(Key::Ok);
+    }
+    // there and back while choosing: the values come back; closed, they are gone
+    s.key(Key::Ok);
+    lanes[2].rec[0].v[fl::WET] = 123;
+    s.key(Key::Ok);
+    turn(0, -1); turn(0, 1);
+    ok(lanes[2].rec[0].v[fl::WET] == 123, "EFFECT turned back brings the values back");
+    turn(0, -1); s.key(Key::Ok); s.key(Key::Ok); turn(0, 1);
+    ok(lanes[2].rec[0].v[fl::WET] != 123, "not once the choice is closed");
+    // PLACE moves the effect and the page goes with it; its record stays the same one
+    turn(kPlace, 1);
+    ok(s.place() == 1 && s.inPlace(1) && !s.inPlace(0) && lanes[2].order[1] == 0, "PLACE");
+    s.key(Key::Right);
+    ok(s.place() == 2 && s.choosing(), "the arrows: the next place");
+    s.key(Key::Right); s.key(Key::Left); s.key(Key::Left);
+    ok(s.place() == 1, "and round");
+    // C and P: to another lane, which opens on its own place
+    s.key(Key::Copy);
+    p.selectLane(5);
+    s.settle();
+    ok(s.place() == 0 && s.choosing(), "a lane with nothing opens on its first place");
+    s.key(Key::Paste);
+    ok(lanes[5].rec[0].effect == lanes[2].rec[0].effect && !s.choosing(), "P puts the effect into the place on show");
+    // a knob still in the hand does nothing on the new lane's page until it has rested
+    s.key(Key::Ok); s.key(Key::Ok);
+    turn(kWet, -3);
+    p.selectLane(2);
+    s.settle();
+    ok(s.place() == 1, "back on lane 3: the place it was left on");
+    const int16_t wet = lanes[2].rec[0].v[fl::WET];
+    sv.now += 50; s.apply(bindAt(s, kWet), -1);
+    ok(lanes[2].rec[0].v[fl::WET] == wet, "the turn goes on: not on this lane");
+    sv.now += 400; s.apply(bindAt(s, kWet), -1);
+    ok(lanes[2].rec[0].v[fl::WET] != wet, "after a rest it does");
+    // several lanes held: the same effect, wherever it stands; a lane without it keeps what it has
+    Bind other = bindAt(s, kWet);
+    other.arg = 5;
+    const int16_t five = lanes[5].rec[0].v[fl::WET];
+    sv.now += 1000; s.apply(other, -2);
+    ok(lanes[5].rec[0].v[fl::WET] < five, "a held lane with the same effect turns too");
+    other.arg = 7;
+    s.apply(other, -2);
+    ok(lanes[7].rec[0].effect == core::kNoUnit, "one without it does not");
+    // all the units taken: EFFECT says so and nothing changes
+    for (int i = 0, n = 0; i < cap::kLanes; ++i) for (auto& r : lanes[i].rec) { const bool in = n++ < cap::kLaneFxRunning; r.effect = in ? fl::at(0)->id : core::kNoUnit; }
+    p.selectLane(9);
+    s.settle();
+    turn(0, 1);
+    ok(!s.desc() && p.toasts().toast(sv.now) && std::string(p.toasts().toast(sv.now)) == "ALL 12 EFFECTS TAKEN", "no unit left");
+    // an effect this build lacks is kept and shown as such
+    lanes[9].rec[0].effect = 60000;
+    ok(cell(0) == "UNKNOWN" && s.choosing(), "an effect of a later build");
+}
+
 int main() {
     testNearField();
     SampleLib lib;
@@ -156,6 +248,10 @@ int main() {
     Transport tp;
     FakeServices sv;
     StubPanel panel(pj, tp, lib, sv);
+    testSlotPages(panel, sv);
+    sv.now = 0;
+    panel.selectLane(0);
+    panel.lanePicked = -1;
 
     // Every one of these builds from the narrow boundary alone — no Ui.
     PlayMode play(panel);

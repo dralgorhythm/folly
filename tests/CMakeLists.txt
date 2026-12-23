@@ -64,6 +64,9 @@ set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
 # ... and the world registry, which the sequencer runs (W00): every target that lists the engines gets it, faces and the Canvas they draw on included
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)
 list(APPEND FW_ENGINES ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp ${FW}/gfx/FontBits.cpp)
+# ... and the lane effects' registry (fx/lane/LaneFx.h), whose rows FX's pages show
+file(GLOB FX_LANE_SRCS CONFIGURE_DEPENDS ${FW}/fx/lane/*.cpp)
+list(APPEND FW_ENGINES ${FX_LANE_SRCS})
 add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/board/Session.cpp ${FW}/app/HotSet.cpp ${FW}/app/SampleCache.cpp ${FW}/gfx/Backdrop.cpp ${FW_MODEL_SRCS} ${FW_ENGINES} ${FW}/app/ProjectFile.cpp
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
@@ -806,7 +809,6 @@ add_executable(fx_comp fx/fx_comp.cpp ../firmware/src/fx/FxComp.cpp ${FORK_DSP}/
 target_compile_options(fx_comp PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_comp PRIVATE fw_dsp_float)
 add_test(NAME fx_comp COMMAND fx_comp)
-file(GLOB FX_LANE_SRCS CONFIGURE_DEPENDS ../firmware/src/fx/lane/*.cpp)
 add_executable(lane_fx fx/lane_fx.cpp ${FX_LANE_SRCS})   # the effects a lane holds: any order, any WET, no click, as loud as dry
 target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)

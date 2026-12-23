@@ -258,6 +258,11 @@
     /* effects, filters, the CPU governor */                \
     X(FxReset, "@ RESET")                                   \
     X(AmpReset, "LANE # AMP RESET")                         \
+    X(NoEffectInPlace, "NO EFFECT HERE YET")                \
+    X(EffectsAllTaken, "ALL # EFFECTS TAKEN")               \
+    X(EffectCopied, "@ COPIED")                             \
+    X(EffectPasted, "@ ON LANE #")                          \
+    X(NoEffectCopied, "NO EFFECT COPIED YET")               \
     X(NothingToClear, "NOTHING TO CLEAR HERE")              \
     X(AlreadyDefaults, "ALREADY AT DEFAULTS")               \
     X(FilterNow, "FILTER # NOW @")                          \
