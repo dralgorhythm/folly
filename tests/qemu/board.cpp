@@ -1,5 +1,5 @@
 // What a block of a song costs on the board, for tools/board_cost.py: the stress song, the same as a full mix (every shared effect), the demo song
-// and every Starter, each lane sounding and the load control off. `board FIRST LAST BLOCKS` plays rows FIRST..LAST-1 and writes, a row each,
+// and every Starter, each lane sounding and the load control off. `board FIRST LAST BLOCKS [LANES]` plays rows FIRST..LAST-1 and writes, a row each,
 // "song <name> <part cycles, the mean of a block>..." and "blocks <cycles / 16, a block each>".
 #include <stdint.h>
 #include <stdio.h>
@@ -30,6 +30,8 @@ app::SampleLib lib IN_SDRAM;
 app::Project pj IN_SDRAM;
 int16_t store[app::kFactoryFrames] IN_SDRAM;
 uint16_t took[kMost] IN_SDRAM;
+uint32_t laneLines[cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))] IN_SDRAM;
+int withSlots;   // lanes that hold CRUSH, DELAY and ROOM, over their own (LANES)
 app::Transport tp;
 float outL[kBlock], outR[kBlock];
 alignas(audio::Instrument) unsigned char room[sizeof(audio::Instrument)];
@@ -56,7 +58,18 @@ void play(int row, int blocks) {
     new (&tp) app::Transport();
     const char* const name = load(row);
     auto* in = new (room) audio::Instrument;
+    in->setLaneLines(laneLines, cap::kLaneFxRunning);
     in->init(44100.0, pj, tp, lib);
+    for (int p = 0; p < withSlots; ++p) {
+        fx::lane::Settings s;
+        const core::UnitId put[cap::kLaneFx] = {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom};
+        for (int i = 0; i < cap::kLaneFx; ++i) {
+            s.rec[i].effect = put[i];
+            fx::lane::defaults(*fx::lane::find(put[i]), s.rec[i].v);
+            s.rec[i].v[fx::lane::WET] = 500;
+        }
+        in->setLaneFx(p, s);
+    }
     in->setAutoDegrade(false);
     in->setCycleCounter(boardClock);
     tp.songPlaying = row == DEMO_SONG;
@@ -99,6 +112,7 @@ int main(int argc, char** argv) {
     first = atoi(argv[1]);
     last = atoi(argv[2]);
     blocks = atoi(argv[3]);
+    if (argc > 4) withSlots = atoi(argv[4]);
     if (blocks <= kWarm || blocks > kMost) return 1;
     // newlib's start-up leaves the stack at the top of the PSRAM; the board's is in DTCM
     __asm volatile("ldr r0, =__stack\n msr msp, r0\n isb\n b onStack");
