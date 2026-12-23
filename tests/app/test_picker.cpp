@@ -210,9 +210,40 @@ void onlyWhileChoosing() {
     while (e.frame().wait.worlds && e.r.tp.gstep < 64) play(e.r, 1);
     ok(!running(e).desc && e.r.tp.gstep - at <= 5, "and EMPTY takes it away on one");
 }
-}  // namespace
+
+// A knob of a few settings that lie on one line (WorldDesc::glides) moves its picture there softly, also while the hand turns it; the others jump
+void glidesUnderTheHand() {
+    Rig r;
+    owlsAt(r, worlds::owls::kFirstAnswer);
+    const auto shown = [&](int knob) {
+        worlds::SlotView v;
+        int slot = 0;
+        uint8_t ch = 0;
+        views::worldOnShow(*r.ui, v, slot, ch);
+        r.ui->easedWorld(v);
+        return (int)v.knobs[knob];
+    };
+    const auto look = [&](int knob) { r.sv.now += kPictureMs; r.ui->tick(); return shown(knob); };
+    for (int k = 0; k < cap::kWorldKnobs; ++k) {
+        for (int i = 0; i < 30; ++i) look(k);
+        const int from = shown(k), to = [&] { r.ui->turn(k, 1); return (int)r.pj->grounds[0].worlds[0].knobs[k]; }();
+        int pictures = 0, most = 0;
+        for (int was = from, i = 0; i < 60; ++i) {
+            const int at = look(k);
+            pictures += at != was;
+            most = std::max(most, abs(at - was));
+            was = at;
+        }
+        const std::string what = std::string(worlds::owls::kDesc.knob[k].name) + ": " + std::to_string(pictures) + " pictures from " + std::to_string(from) + " to " + std::to_string(to) + ", the longest step " + std::to_string(most);
+        ok(to > from && shown(k) == to, "a click arrives, " + what);
+        if (worlds::owls::kDesc.glides >> k & 1) ok(pictures >= 4 && most * 2 <= to - from, "and glides under the hand, " + what);
+        else if (worlds::stopOf(worlds::owls::kDesc, r.pj->grounds[0].worlds[0].knobs, k).word) ok(pictures == 1, "and jumps, " + what);
+    }
+}
+}   // namespace
 
 int main() {
+    glidesUnderTheHand();
     shippedPresets();
     namesFirst();
     losesNothing();

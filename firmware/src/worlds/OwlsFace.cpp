@@ -1,5 +1,5 @@
 // The Owls' face: an old hay barn at dusk. The owl in the hay door wears the colour of the lane the World hears; the four on the beam wear those of the
-// lanes they are heard on. Your turn runs along the beam as a light in your colour, theirs back in the lantern's.
+// lanes they are heard on. Your mouse, in your colour too, runs across to them as long as your turn is, and back as long as theirs: it is with whoever plays next.
 //   TURN     how far along the beam they sit      WAIT   the evening in the door, from sunset to deep night
 //   MANNERS  wings thrown out, or at ease, or tall and thin with all eyes on you      AWAKE  who has its eyes open
 //   MISCHIEF an owl that answers in another's way throws its wings up as it starts
@@ -17,7 +17,7 @@ namespace owls {
 namespace {
 
 constexpr int kPx = gfx::Canvas::kPageArt;
-constexpr uint32_t kBreathWhite = 0xfff6de, kLantern = 0xffeaa8, kPale = 0xf8ecd8, kStarBlue = 0x807888;
+constexpr uint32_t kBreathWhite = 0xfff6de, kPale = 0xf8ecd8, kStarBlue = 0x807888;
 constexpr int kBeam = 106;                                               // art pixels, as tools/art/owls.py has them: the beam's top, the door, your place
 constexpr int kDoorX = 29, kDoorY = 36, kDoorW = 80, kDoorH = kBeam - kDoorY, kYouX = 72;
 constexpr int kSits[] = {130, 146, 165, 186}, kApart[kChannels] = {0, 35, 69, 103};
@@ -35,7 +35,7 @@ constexpr Pose kOwl[kChannels][kLooks] = {
 constexpr int kBarnLeftX = 294, kBarnAsleepX = 278, kBarnAsleepY = 54;   // BARN's two windows that lie past a byte
 constexpr gfx::Figure kYou[] = {{226, 54, 26, 45}, {252, 54, 26, 45}, {114, 54, 28, 48}};   // looking out, looking at them, singing
 constexpr int kYouFeet[][2] = {{13, 38}, {13, 38}, {14, 41}};
-constexpr gfx::Figure kBreath[] = {{304, 54, 7, 5}, {240, 103, 10, 7}, {250, 103, 11, 5}}, kMoon = {261, 103, 13, 13};
+constexpr gfx::Figure kBreath[] = {{304, 54, 7, 5}, {240, 103, 10, 7}, {250, 103, 11, 5}}, kMoon = {305, 103, 13, 13}, kMouse[] = {{261, 103, 16, 9}, {277, 103, 16, 9}, {293, 103, 12, 11}};   // its two strides, and sitting
 constexpr int kBreaths = sizeof kBreath / sizeof kBreath[0];
 constexpr uint32_t kPlain[kChannels] = {0xb8a494, 0x5e3c2e, 0x5e3c2e, 0x56546c}, kYouPlain = 0x56546c;   // a scarf nobody gave a colour: its own feathers
 
@@ -92,9 +92,16 @@ void breath(gfx::Canvas& c, const FaceIn& in, int x, int y, int age, uint32_t co
              right ? gfx::Canvas::kMirror : 0);
 }
 
+// How many hits an owl has still to sing: ROWDY's wings go up or down with each one
+int toSay(const State& s, int owl) {
+    int n = 0;
+    for (const uint8_t b : s.todo[owl]) n += __builtin_popcount(b);
+    return n;
+}
+
 }   // namespace
 
-// The small face: the four on their beam, each bright as it sings, and the light that runs along it.
+// The small face: the four on their beam, each bright as it sings, and the mouse on its way.
 void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
     const State& s = *static_cast<const State*>(st);
     constexpr int kPad = 12;
@@ -104,8 +111,8 @@ void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
     for (int i = 0; i < kChannels; ++i)
         c.fill(a.x + kPad + w * (2 * i + 1) / (2 * kChannels) - size / 2, y - size, size, size, accent, s.sung[i] < kSingLoud ? 255 : 70, size / 2);
     const int t = turnTicks(s.set[(s.phase == kCall ? s.at : s.at ^ 1) & 1] & 3), at = s.now < 0 ? 0 : s.now;
-    if (s.phase == kCall && at < t) c.fill(a.x + kPad, y + 4, w * at / t, 3, accent);
-    if (s.phase == kAnswer && at < 2 * t) c.fill(a.x + kPad + w * (at < t ? 0 : at - t) / t, y + 4, w - w * (at < t ? 0 : at - t) / t, 3, accent, 160);
+    const int gone = s.phase == kCall && at < t ? at : s.phase == kAnswer && at < 2 * t ? (at < t ? t : 2 * t - at) : 0;
+    c.fill(a.x + kPad + (w - 6) * gone / t, y - 4, 6, 4, accent);
 }
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
@@ -117,13 +124,11 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
 
     evening(c, in, along(in.knobs[kWait]));
 
-    // whose turn it is: a light from your place to theirs, and back
-    constexpr int kFrom = (kYouX + 13) * kPx;
-    const int far = x0 - 14 * kPx - kFrom, gone = (theirs ? at - turn : at) * far / turn;
-    if (yours) c.fill(kFrom, kBeam * kPx, gone, 2 * kPx, in.hears ? in.hears : kYouPlain);
-    if (theirs) c.fill(kFrom + far - gone, kBeam * kPx, gone, 2 * kPx, kLantern);
-
-    if (in.channel < kChannels) c.fill(x0 + (kApart[in.channel] - 13) * kPx, (kBeam + 1) * kPx, 27 * kPx, 2 * kPx, mineIn(in));   // where the lane you picked listens
+    if (in.channel < kChannels) {   // the cushion of the one whose lane you picked
+        const int x = x0 + (kApart[in.channel] - 11) * kPx, y = (kBeam - 2) * kPx;
+        c.fill(x, y, 23 * kPx, 5 * kPx, part(mineIn(in), 150), 255, 2 * kPx);
+        c.fill(x, y, 23 * kPx, 3 * kPx, mineIn(in), 255, kPx);
+    }
     if (in.pets) {
         constexpr int kHayX = 196, kHayY = 138;
         in.pets->draw(c, gfx::pets::kMiloNaps, in.pets->wags() ? 1 : 0, kHayX * kPx, kHayY * kPx);
@@ -137,7 +142,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     uint8_t look[kChannels];
     for (int i = 0; i < kChannels; ++i) {
         const int since = theirs ? at - startOf(set, i) : kFlapTicks;
-        const bool sings = s.sung[i] < (s.loud >> i & 1 ? kSingLoud : kSingTicks), wings = (manners == kRowdy && !((i + at / (int)kTicksPerBeat) & 1)) || ((s.odd >> i & 1) && since >= 0 && since < kFlapTicks);
+        const bool sings = s.sung[i] < (s.loud >> i & 1 ? kSingLoud : kSingTicks), wings = (manners == kRowdy && !((i + toSay(s, i)) & 1)) || ((s.odd >> i & 1) && since >= 0 && since < kFlapTicks);
         look[i] = i >= awake ? kAsleep : wings && !(sings && manners == kRowdy) ? kFlap : sings ? kSing : manners == kPolite ? kSlim : manners == kRowdy || (theirs && at - turn >= kTurnHead) ? kFront : theirs || (i & 1) ? kHalf : kLeft;
     }
     constexpr int kPasses = 2;   // spread wings, then the rest in front of them
@@ -155,6 +160,11 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
             const uint32_t on = look[i] == kSing ? in.lane[i] : in.part[i], own = on ? on : kPlain[i], col = look[i] == kAsleep && on ? part(own, 128) : own;
             c.figure(x0 + (kApart[i] - fx) * kPx, (kBeam - fy) * kPx, f.w, f.h, *in.cast, f.x, f.y, col, lit(col));
         }
+    // whose turn it is, and how much of it is left: where the mouse is, and which way it runs. It sits with you till you play
+    constexpr int kFrom = (kYouX + 20) * kPx, kStride = 5 * kPx, kStrides = 2;
+    const int far = x0 - 20 * kPx - kFrom, gone = (theirs ? 2 * turn - at : yours ? at : 0) * far / turn;
+    const gfx::Figure& m = kMouse[yours || theirs ? gone / kStride % kStrides : kStrides];
+    c.figure(kFrom + gone - m.w * kPx / 2, (kBeam + 1 - m.h) * kPx, m.w, m.h, *in.cast, m.x, m.y, mine, lit(mine), theirs ? gfx::Canvas::kMirror : 0);
     // a strong hit leaves as breath, toward the one it is for
     constexpr int kBreathY = 48, kLittleY = 60, kYouY = 56, kLoudHit = 100;
     if (yours && s.n[s.at] && s.n[s.at] <= kMost && (s.hit[s.at][s.n[s.at] - 1] & 127) >= kLoudHit) breath(c, in, kYouX * kPx, kYouY, s.heard, mine, true);

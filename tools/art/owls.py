@@ -47,7 +47,7 @@ def barn():
     a[m&(yy>=104)]=C(P16[15])
     a[DT-6:BEAM,D0-6:D0]=WOOD[1];a[DT-6:BEAM,D1:D1+6]=WOOD[1];a[DT-6:DT,D0-6:D1+6]=WOOD[1];a[DT-6:BEAM,D0-6]=a[DT-6:BEAM,D1+5]=WALL[1];a[DT:BEAM,D0-1]=a[DT:BEAM,D1]=SKY[2];a[DT-1,D0:D1]=WALL[1]
     lo=yy>=BEAM+10;a[lo]=tones(np.full((180,320),.02)+.2*((xx//11)%3==1),WALL,1e-9)[lo];a[lo&(xx%11==0)]=WALL[0]
-    for x0,x1,y0 in((0,58,142),(50,112,150),(108,176,146),(170,240,136),(232,322,128)):
+    for x0,x1,y0 in((0,58,142),(50,112,150),(108,176,146),(182,246,121),(170,240,136),(232,322,128)):
         q=(xx>=x0)&(xx<x1)&(yy>=y0);v=.16+.72*np.exp(-((xx-LX)**2/16000.+(yy-112)**2/5000.))+.17*((yy-y0)<3)-.12*(((yy-y0)%14)>12);h1=(((xx//3+yy*7)*2654435761+yy*yy*97+(xx//3)*(xx//3)*31)%4294967296)>>16
         v=v+.2*(h1%23==0)-.2*(h1%21==1);t=tones(v,HAY,.07);a[q]=t[q];a[q&((xx==x0)|(xx==x1-1))]=HAY[0]
         for x in(x0+(x1-x0)//4,x1-(x1-x0)//4):a[y0:180,x:x+1]=HAY[0]
@@ -147,6 +147,11 @@ def owl(kind,pose):
     return o.astype(np.uint8)
 FLOCK=('BARN','LONG','TAWNY','LITTLE');ORDER=('YOU',)+FLOCK
 BREATH=[['..HHH..','.HHHHH.','HHHHHHL','HHHHHLL','.HLLLL.'],['....HHH...','.HHHHHHH..','HHHHHHHHL.','HHHHHHHLL.','.HHLLLLL..','...L....HH','........LL'],['....HH.....','.HHHHHH....','HHHHLLL.HH.','.LLL...HHLL','........LL.']]
+# the mouse that runs from you to them while you play and back while they answer. b s its coat and its shade, e ear, i eye, n nose, t tail, p belly, C c K a scarf in your lane's colour
+MOUSE=dict(
+ run0=['............ss..','...........see..','.t...bbbbKcbbbb.','t...bbbbbKCbbibb','t..bbbbbbKcbbbbn','.ttbbbbbbbcKbb..','...sbppppppc....','..ss......bb....','.s..........b...'],
+ run1=['............ss..','...........see..','.....bbbbKcbbbb.','.tt.bbbbbKCbbibb','t..bbbbbbKcbbbbn','.ttbbbbbbbcKbb..','...sbppppppc....','....ssb..bb.....','......s.b.......'],
+ sits=['.....ss.ss..','.....eebee..','.....bbbbb..','....bbbbibb.','....bbbbbbbn','...bbKcCcK..','..bbbbbppcb.','..bbbbpppb..','.tbbbbpppb..','t.sbbbppbb..','.ttssbbsbbb.'])
 MOON=[[(np.hypot(i-6,j-6)<6.6)*(1+(np.hypot(i-8,j-5)>6.2)) for i in range(13)] for j in range(13)]
 USED={k:(('front','away','sing') if k=='YOU' else ('left','half','front','sing','asleep','flap','slim')) for k in ORDER}
 SH={(k,q):owl(k,q) for k in ORDER for q in USED[k]}
@@ -161,6 +166,13 @@ if __name__=='__main__':
             for i,ch in enumerate(row):
                 if ch!='.':g[j,i]=(*(KH if ch=='H' else KL),255)
         items.append((f'breath.{k}',g,len(r[0])//2,0))
+    coat=dict(b=GRY,s=BR1,e=BR4,i=INK_,n=BR3,t=BR3,p=PALE,C=KH,c=KL,K=KS)
+    for k,r in MOUSE.items():
+        g=np.zeros((len(r),max(map(len,r)),4),np.uint8)
+        for j,row in enumerate(r):
+            for i,ch in enumerate(row):
+                if ch!='.':g[j,i]=(*np.array(coat[ch]).astype(int),255)
+        items.append((f'mouse.{k}',g,g.shape[1]//2,len(r)))
     g=np.zeros((13,13,4),np.uint8)
     for j,row in enumerate(MOON):
         for i,v in enumerate(row):

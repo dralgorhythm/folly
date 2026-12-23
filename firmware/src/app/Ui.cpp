@@ -258,7 +258,7 @@ void Ui::easedWorld(worlds::SlotView& v) const {
     int16_t k[cap::kWorldKnobs];
     for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = v.knobs[i];
     const worlds::WorldDesc& d = *v.desc;
-    ease_.to(k, cap::kWorldKnobs, 1u << 27 | (uint32_t)d.id << 8, clock_.nowMs(), handOn() && !worldMode_.choosing(), [&](int i) { return !(d.glides >> i & 1) && worlds::stopOf(d, v.knobs, i).word != nullptr; });
+    ease_.to(k, cap::kWorldKnobs, 1u << 27 | (uint32_t)d.id << 8, clock_.nowMs(), handOn() && !worldMode_.choosing(), [&](int i) { return !(d.glides >> i & 1) && worlds::stopOf(d, v.knobs, i).word != nullptr; }, d.glides);
     for (int i = 0; i < cap::kWorldKnobs; ++i) v.knobs[i] = (uint8_t)k[i];
 }
 void Ui::easedFx(int16_t* v, int n, int view) const {
