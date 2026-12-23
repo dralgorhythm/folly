@@ -1,6 +1,6 @@
 #include "memory/Packed.h"
 
-#include "app/ProjectFile.h"
+#include "core/Crc32.h"
 #include "main.h"
 #include "memory/Mpu.h"
 #include "memory/SdramHeap.h"
