@@ -31,7 +31,7 @@ def paint():
     for _ in range(30): x, y = int(R.integers(12, 306)), int(R.integers(142, 178)); p.rect(x, y, x + int(R.integers(2, 6)), y + 1, (GRASS, GRASS, RUST0, RUST1)[int(R.integers(4))])
     # the big tree on the right
     for j in range(60): w = 5 + max(0, j - 48) // 3; a = 296 - int(4 * math.sin(j * .05)); p.rect(a - w, 78 + j, a + w, 79 + j, RUST0); p.rect(a - w, 78 + j, a - w + 2, 79 + j, WOOD)
-    for x, y, r in ((300, 54, 20), (276, 66, 14), (296, 78, 15), (316, 74, 16), (284, 46, 13), (262, 74, 8)): crown(p, x, y, r)
+    for x, y, r in ((300, 54, 20), (279, 60, 12), (296, 78, 15), (316, 74, 16), (284, 46, 13)): crown(p, x, y, r)
     p.clean(1, keep=(RUST2, HEM, SKY3))
     # the press: dark between its posts, its yoke and its sill
     p.rect(114, 48, 216, 136, DARK); p.m((p.xx >= 114) & (p.xx < 216) & (p.yy >= 54) & (p.yy < 136) & ((p.xx - 114) % 17 == 16), RUST0)
@@ -69,25 +69,20 @@ def cast():
              '.abbbbbbbaa.',
              '.aabbbbbaaa.',
              '..aabaabaa..')
-    BIG = ('.........kk.........',
-           '........kk..........',
-           '........kk.GGGG.....',
-           '....aaa.kkGGgGG.....',
-           '..aabbbaakGGGaaaa...',
-           '.abbccbbakabbbbbbaa.',
-           '.abcwwcbbabbbbbbbba.',
-           'abbcwwccbbbbbbbbbbaa',
-           'abbccwccbbbbbbbbbbaa',
-           'abbbcccbbbbbbbbbbbaa',
-           'abbbbbbbbbbbbbbbbbaa',
-           'abbbbbbbbbbbbbbbbaaa',
-           '.abbbbbbbbbbbbbbbaa.',
-           '.aabbbbbbbbbbbbbaaa.',
-           '..abbbbbbbbbbbbaaa..',
-           '..aabbbbbbbbbbaaaa..',
-           '...aabbbbbbbbaaaa...',
-           '....aabbbaabbaaa....',
-           '......aaa..aaa......')
+    BIG = ('......kk........',   # a third larger than the rest, and flatter, as a cooking apple is
+           '.....kk.GGG.....',
+           '.....kkGGgG.....',
+           '..aabbakGGaaaa..',
+           '.abccbbkbbbbbba.',
+           'abcwwcbbbbbbbbaa',
+           'abcwccbbbbbbbbaa',
+           'abbccbbbbbbbbbaa',
+           'abbbbbbbbbbbbbaa',
+           'abbbbbbbbbbbbaaa',
+           '.abbbbbbbbbbbaa.',
+           '.aabbbbbbbbbaaa.',
+           '..aabbbabbbaaa..',
+           '....aaa..aaa....')
     def fruit(x, y, rows, green):   # with the dark round it that keeps it from the next
         a, b, c = (LEAF, GREEN1, GREEN2) if green else (RED0, RED1, RED2); of = dict(a=a, b=b, c=c, w=SHINE, k=GAP, G=LEAF, g=GREEN2)
         body = np.zeros((H, W), bool)

@@ -69,14 +69,14 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
 | MIX filter | 159 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
 | MIX eq | 202 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
-| MIX comp | 85 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
+| MIX comp | 87 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
 | MIX pump page | 210 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
-| MIX delay | 189 | DELAY's lake, as on FX |
+| MIX delay | 183 | DELAY's lake, as on FX |
 | MIX reverb | 191 | REVERB's fjord, as on FX |
 | FX delay | 93 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (was 82, poles cut off by the water) (gfx/pages/SlotPage.cpp) |
 | FX room | 214 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
 | FX chorus | 84 | CHORUS's sea, two shoals after the turtle |
-| FX crush | 75 | CRUSH's rice hill (gfx/scenes) |
+| FX crush | 96 | CRUSH's television: the game on its screen goes by, 39 at the mean (was 75, a hill that stood still) (gfx/scenes/Television.cpp) |
 | FX phaser | 40 | PHASER's lavender: smoke and the front row; the clouds and their shade stand until the sweep's place is told |
 | FX amp | 105 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
 | FX empty | 146 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
