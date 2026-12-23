@@ -763,6 +763,11 @@ bool failsAlone(uint32_t seed, const std::vector<Act>& v) {
     waitpid(child, &status, 0);
     return !WIFEXITED(status) || WEXITSTATUS(status) != 0;
 }
+// What long plays found and shrank, played again: a slot's kit lands over a card that then goes, and all of it is undone and done again (#1469)
+bool foundBefore() {
+    return session(9601, {{145, 55725, 22458, 7135, 9447}, {86, 1897, 3055, 58429, 28615}, {148, 38137, 62813, 38987, 982}, {85, 55812, 42059, 14065, 24185}, {144, 48898, 1743, 2758, 54083},
+                          {102, 11566, 39025, 62147, 60807}, {148, 22007, 34954, 19550, 20303}, {41, 3376, 58326, 43577, 56907}, {144, 51506, 27358, 12672, 41999}, {106, 58909, 17668, 31001, 15258}});
+}
 int shrink(uint32_t seed, int n) {
     std::vector<Act> v = actsOf(seed, n);
     if (!failsAlone(seed, v)) { printf("seed %u: %d actions, none fails\n", seed, n); return 0; }
@@ -793,6 +798,7 @@ int main(int argc, char** argv) {
         if (sessions == 1 || getenv("DBOY_SEEDS")) { printf("seed %u\n", s); fflush(stdout); }
         if (!session(s, actsOf(s, each))) { ++fails; printf("  seed %u, %d actions: long_play_test shrink %u %d\n", s, each, s, each); }
     }
+    if (argc < 2 && !foundBefore()) { ++fails; printf("  one found before\n"); }
     if (getenv("DBOY_REACHED")) for (const auto& [name, n] : reached) printf("%8ld  %s\n", n, name.c_str());
     printf("%d sessions, %ld actions, %.0f s of sound, %ld frames drawn: %d failed\n", sessions, acts, (double)blocks * kBlock / kRate, frames, fails);
     return fails ? 1 : 0;
