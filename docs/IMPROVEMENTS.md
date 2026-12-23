@@ -83,6 +83,7 @@ The chip has 0.73 milliseconds to make each block of sound. Percentages are shar
 | --- | --- | --- | --- |
 | Dropouts, full mix with every effect | 37 (card K3) | 0 (K10) | Lighter effects, a flatter worst beat, and a cheaper amp to swap in when it gets heavy |
 | Dropouts in the first second, the six dearest sounds under a full mix | 30 (K9) | 0 (K10) | Load control looks ahead and acts at 90%, where it had acted after the miss (PR 970) |
+| Late blocks in a minute, every song knob and the pedal at once | 1,925 | 0 (K11) | Sound is made one block ahead, so a heavy block borrows from the light one after it, for 0.73 ms more delay (PR 1491) |
 | The sequencer, when ten sounds land on one beat | 24% | 16% | Smaller numbers, one search in place of five, and the next step's sounds built early (cards K2 to K3, PRs 295, 299). With more features it is 19% on K10 |
 | Delay | 6.9% | 3.3% | Settled knobs are read once a block, not once a sample. The first round's output was identical (PR 222) |
 | Reverb | 11.6% | 7.3% | The same trick, then PLATE, a lean design made for small chips |
