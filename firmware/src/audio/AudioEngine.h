@@ -9,7 +9,7 @@
 #include "audio/Recorder.h"
 #include "perf/CycleCounter.h"
 
-#ifndef DBOY_AUDIO_AHEAD   // staged: a block is rendered one ahead, below the DMA's interrupt (firmware/CMakeLists.txt)
+#ifndef DBOY_AUDIO_AHEAD   // a block is rendered one ahead, below the DMA's interrupt (firmware/CMakeLists.txt)
 #define DBOY_AUDIO_AHEAD 0
 #endif
 #ifndef DBOY_FILL_LOAD   // test builds: the share of every block, in percent, that is waited out (firmware/CMakeLists.txt)
