@@ -379,10 +379,54 @@ int behind(const Page& p, int knob) {
     return kinds >= want ? 0 : 1;
 }
 
+// ---- MIX, whose knobs are a lane's (LEVEL, PAN and its two sends) and the whole mix's: walked as they stand on the panel, while the lanes sound. Each
+// click shows, but for kStillPercent of them, and each quarter of a knob's travel changes at least kLeast art pixels.
+int walkMix(int knob) {
+    constexpr int kLeast = 150, kQuarters = 4;
+    Rig r;
+    makeDemo(*r.pj);
+    r.ui->layerDown(6); r.ui->layerUp(6);
+    r.key(Key::Mixer);
+    r.tp.playing = 1;
+    for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = 0.1f + 0.03f * (float)i;
+    r.sv.now += 1500;
+    Cell c[8];   // count-ok: the eight knobs
+    const auto bar = [&] { r.ui->cells(c); return c[knob].bar; };
+    bar();
+    const std::string name = c[knob].label.c_str();
+    for (int i = 0; i < kMostClicks; ++i) r.ui->turn(knob, -1);
+    Film f{r, 6, {}, {}, {}};
+    r.sv.now += 2500; r.ui->tick();
+    f.look();
+    std::vector<uint8_t> quarter = f.now;
+    std::vector<uint16_t> was = f.px;
+    int clicks = 0, still = 0, least = kLeast * 100, next = 1;
+    for (float at = bar(); clicks < kMostClicks; ++clicks) {
+        r.ui->turn(knob, 1);
+        r.sv.laneNow[6] = 0.3f * powf(10.0f, (float)r.sound(6).colour[engines::colour::LEVEL] / 200.0f);   // (0.1 dB: what comes out follows its fader)
+        r.sv.now += 2500; r.ui->tick();
+        if (bar() == at) break;
+        at = bar();
+        f.look();
+        still += f.px == was;
+        was = f.px;
+        if (at * kQuarters < (float)next - 0.001f) continue;
+        ++next;
+        int n = 0;
+        for (size_t i = 0; i < f.now.size(); i += 3) n += abs(f.now[i] - quarter[i]) + abs(f.now[i + 1] - quarter[i + 1]) + abs(f.now[i + 2] - quarter[i + 2]) > 24;   // count-ok: a colour's three parts, and what an eye takes for the same
+        least = n < least ? n : least;
+        quarter = f.now;
+    }
+    const bool ok = clicks > 0 && next == kQuarters + 1 && still * 100 <= clicks * kStillPercent && least >= kLeast;
+    printf("%s MIX %-10s %3d clicks, %3d leave the picture as it was; the least a quarter changes: %d art pixels\n", ok ? "    " : "FAIL", name.c_str(), clicks, still, least);
+    return ok ? 0 : 1;
+}
+
 }  // namespace
 
 int main() {
     int fails = 0;
+    for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkMix(k);
     for (const Page& p : kBehind)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
     for (const Case& c : kCases) fails += alive(c);

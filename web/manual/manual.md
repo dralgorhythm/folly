@@ -403,7 +403,7 @@ Try a bass whose brightness follows the bar, or a hat that gets shorter when the
 
 {{shot:mix1|Ten faders.}}
 
-{{key:MIX}} shows every lane: its fader, beside it a thin bar for what comes out right now, then its pan and how much goes to effects A and B. The lane keys pick a lane in silence, and the top knobs are for that lane. The bottom ones are for the whole mix.
+{{key:MIX}} shows every lane as a bar as tall as its fader, lit as high as it sounds right now. It stands left or right, where `PAN` puts it. The echoes beside it are what goes to effect A, and the light on the floor is what goes to effect B. The lane keys pick a lane in silence, and the top knobs are for that lane. The bottom ones are for the whole mix.
 
 To move several lanes together, hold their lane keys and turn one of the top knobs. Each lane moves from where it is, and one {{key:UNDO}} takes them all back.
 
@@ -441,12 +441,12 @@ Bring it back to the middle and the song is there, still in time. With {{key:TEM
 {{knobs:FX/SLOTS SETUP}}
 {{knobs:FX/SLOTS SEND A}}
 {{knobs:FX/SLOTS SEND B}}
-{{knobs:FX/SLOTS INSERT}}
+{{knobs:FX/SLOTS AMP}}
 {{knobs:FX/SLOTS DUCK}}
 {{knobs:FX/SLOTS MIX}}
 {{knobs:FX/SLOTS COMP}}
 
-`INSERT` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
+`AMP` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
 
 A Ground can play without an effect the others use. While it is on show, pick the row of a send, `DUCK` or `MIX` and press {{key:SHIFT}} + {{key:OK}}: that send's effect, the ducking or `PUNCH` is off in this Ground alone. The echoes already in the air ring out. Press again to bring it back.
 
@@ -574,7 +574,7 @@ A lane alone on its channel is played by the whole keyboard. Lanes that share a 
 A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which `SHARING` shows.
 
 ### A keyboard for the chords
-Notes on channel 16 play no lane. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
+As long as no lane is on channel 16, notes there play none. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
 
 While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. {{ref:harmony}} has the rest.
 
