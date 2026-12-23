@@ -464,6 +464,7 @@ DETUNE: How far apart the copies are.
 STACK MIX: How loud the outer copies are.
 SUB INV: Turns the sub upside down, for a firmer or a thinner bass.
 GAIN: Makes up for a quiet sound.
+VEL>TIMBRE: Harder hits move TIMBRE.
 
 [PRISM FILTER]
 CUTOFF: How open the filter is.
@@ -493,16 +494,7 @@ ENV: How far each note moves it.
 ROUTE: One after the other, or side by side.
 BALANCE: Side by side: turns the first one down.
 KEY TRACK: Higher notes open it more.
-
-[PRISM MOD]
-LFO RATE: How fast the wobble is.
-LFO DEPTH: How far it goes.
-LFO DEST: What it wobbles.
-LFO SHAPE: The shape of the wobble.
-LFO FREE: ON lets it run on; OFF starts it again with each note.
 ENV>TIMBRE: The filter's envelope moves TIMBRE too.
-VEL>TIMBRE: Harder hits move TIMBRE.
-HIT DRIFT: Makes each hit a little different.
 
 [PRISM GRIT]
 BITS: Fewer bits, grainier.
@@ -653,6 +645,7 @@ CardFull: Nothing was written. {{key:PROJECTS}} opens your songs, and {{key:CLEA
 ClearWorksOnSlots: On the desk there is nothing to reset. {{key:FACE ON}} shows the slots.
 NoCardOnKey: That lane key holds no card.
 TempHoldsNothing: To make a card, hold {{key:TEMP}}, turn a knob a card can carry, and press again before you let go. The engines' own knobs and the effects cannot go on a card.
+OldLfo: This lane has an LFO from an older song, and a step or a take still sets it. Clear those locks, or that take, and press {{key:MOD}} again: it becomes one of the four movers.
 MoversBusy: The lane has four movers and all of them are moving something. On {{key:MOD}} turn one back to `OFF`, then try again.
 KitStays: That kit came with Folly, or with the card. You can delete only the ones you kept yourself.
 KitNameTaken: A kit that came with Folly has that name. The third knob changes the letter that the second one picks.

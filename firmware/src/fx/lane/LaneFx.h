@@ -72,6 +72,7 @@ const EffectDesc* at(int i);
 int count();
 
 void defaults(const EffectDesc& d, int16_t* v);
+void unitsOf(const Settings& s, float (&units)[cap::kLaneFx]);   // what each record costs while it runs, for the governor: 0 with its WET at 0
 
 // What an EXP knob reads: 0..1000 on the turn, `lo` to `hi` by equal ratios. No libm.
 float expo(int permille, float lo, float hi);

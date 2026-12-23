@@ -39,6 +39,9 @@ if "--finds" in sys.argv:
 if "--knock" in sys.argv or "--finds" in sys.argv:   # the evening shore
     for f, over in (("evening", 0), ("evening_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}.nbd", f"{out}/FOLLY/BD/bd{units['evening'] + over:05d}.nbd")
+if "--finds" in sys.argv:   # ... and from across the water
+    for cast, over in (("", 0), ("_cast", 1000)):
+        shutil.copy(f"{ROOT}/content/art/porch{cast}.nbd", f"{out}/FOLLY/BD/bd{units['porch'] + over:05d}.nbd")
 nprs = 0
 for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"):
     d = f"{ROOT}/content/{folder}"

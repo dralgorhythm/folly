@@ -20,6 +20,7 @@
 #include "lean/LeanDsp.h"
 
 namespace audio {
+static_assert(cost::kLaneFx == cap::kLaneFx, "the ladder has a rung for every slot of a lane");
 
 using namespace app;
 namespace snd = sounds;
@@ -80,8 +81,8 @@ DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, c
     seq_->setSampleRate(sampleRate);
     if (!ring_) ring_ = new HitRing;
     seq_->setHitRing(ring_);
-    syncParts();   // the parts' instruments, voices and patches as the project has them, before any request arrives
     for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots);
+    syncParts();   // the parts' instruments, voices and patches as the project has them, before any request arrives
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -359,12 +360,18 @@ void Instrument::syncParts() {
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
         const int16_t trim = sound(i).trim;
-        changed[i] = amp != seenAmp_[i] || trim != seenTrim_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1);
+        changed[i] = amp != seenAmp_[i] || trim != seenTrim_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1) || ((slotsMoved_ >> i) & 1);
         if (!changed[i]) continue;
         seenAmp_[i] = amp;
         seenTrim_[i] = trim;
-        if (syncAll_ || (res_.dirty(i) & ~Resolver::kColourWords)) desc_[i] = partDesc(*pj_, i, sound(i));
+        const bool whole = syncAll_ || (res_.dirty(i) & ~Resolver::kColourWords);
+        if (whole) desc_[i] = partDesc(*pj_, i, sound(i));
         else recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
+        if (whole || ((slotsMoved_ >> i) & 1)) {
+            float units[cap::kLaneFx];
+            fx::lane::unitsOf(fx_.lanes().settings(i), units);
+            cost::setSlots(desc_[i], units);
+        }
         anyChanged = true;
     }
     const uint8_t fxMask = fxDesc(*pj_).fx;   // the shared effects in use
@@ -394,6 +401,10 @@ void Instrument::syncParts() {
         for (int i = 0; i < kSounds && !ladderMoved; ++i)   // (only a lane that has fewer: a pass over all of them costs a twentieth of a block)
             if (wanted.sound[i].voices != cap_[i]) changed[i] = anyChanged = true;
         fx_.setDegrade(wanted.actions[kSounds], wanted.actions);
+    }
+    if (goalMoved || slotsMoved_) {
+        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, desc_[i].slotsMask[wanted.sound[i].slots]);
+        slotsMoved_ = 0;
     }
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
     const bool banksMoved = banksGen != banksSeen_;              // a card bank landed or went: a PRISM lane takes its Ref again
@@ -1047,8 +1058,8 @@ void Instrument::beginBlock() {
     ++trace_.blocks[level_ < kTraceLevels - 1 ? level_ : kTraceLevels - 1];
 #endif
     if (trialStep_ == kTrialKept) takeTrial();
-    syncParts();
     laySlots();
+    syncParts();
 }
 
 // The lanes' own effects as the song has them (a sound on trial in SOUNDS goes through them). A look costs a compare, so it is a lane a block, and

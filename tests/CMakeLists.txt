@@ -297,6 +297,14 @@ target_compile_definitions(knock_page_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK
 target_compile_options(knock_page_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME knock_page COMMAND knock_page_test)
 
+# What the shore shows once everything is found: it takes both staged options (tests/app/test_porch.cpp)
+add_executable(porch_test app/test_porch.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(porch_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(porch_test)
+target_compile_definitions(porch_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1 DBOY_FINDS=1)
+target_compile_options(porch_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME porch COMMAND porch_test)
+
 # Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_first_time.cpp)
 add_executable(fonts_test app/test_fonts.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(fonts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -456,7 +464,7 @@ target_compile_options(theatre_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME theatre COMMAND theatre_test)
 
 # The effects' own places (gfx/scenes/EffectScenes.h).
-add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/RiceHill.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/RiceHill.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/CiderPress.cpp ../firmware/src/gfx/scenes/SunField.cpp ../firmware/src/gfx/scenes/Fountains.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(effect_scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(effect_scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME effect_scenes COMMAND effect_scenes_test)

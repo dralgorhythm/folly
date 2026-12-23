@@ -274,9 +274,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         ActionMask actions[app::kSounds + 1];
     };
     void takenAt(int level, Taken& out);
+    uint32_t slotsMoved_ = 0;   // lanes whose slots were set since syncParts last costed them (a bit each)
     void syncParts();
     void laySlots();
-    void setLaneFx(int lane, const fx::lane::Settings& s) { fx_.setLane(lane, s); }
+    void setLaneFx(int lane, const fx::lane::Settings& s) { if (memcmp(&s, &fx_.lanes().settings(lane), sizeof s)) { fx_.setLane(lane, s); slotsMoved_ |= 1u << lane; } }
     int slotTurn_ = 0;   // the lane whose slots were looked at last
     int allocNote(int part, int midi, bool live);   // a slot, or -1
     bool queue(const Ev& e);
