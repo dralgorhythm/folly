@@ -29,6 +29,7 @@ class FxMode final {
     int laneColour(int param) const;   // LaneColour's value now: the step's lock, else the lane's own
     int lockKey(int arg) const;      // the knob's key in the Ground's lock pool (-1: it does not lock)
     bool anyDuck() const;
+    bool stepsBring(int key) const;   // a step of the Ground on show holds this lock
     int shown(int arg) const;        // FxParam `arg`'s value now: the step's lock, else the song's
     void put(int arg, int v);        // ... written there, for a knob that turns two of them at once
     void switchOff(int fx, const char* name);   // that effect (FxOff) off while the Ground on show plays, or on again

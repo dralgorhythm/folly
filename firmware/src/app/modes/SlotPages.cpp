@@ -52,6 +52,7 @@ void SlotPages::shown(int16_t* v) const {
     for (int i = 0; i < cap::kFxValues; ++i) v[i] = (int16_t)shown(i);
 }
 
+int SlotPages::slotIndex(const Bind& b) const { return desc() && b.id >= Value && b.id < kTagEnd ? recordAt() * kSlotStride + b.id - Value : -1; }
 int SlotPages::recordAt() const { return slots(p_.ps.sel).places()[place_]; }
 bool SlotPages::offHere() const { return desc() && p_.pattern().laneFxOff & laneFxBit(p_.ps.sel, recordAt()); }
 uint16_t SlotPages::offIn() const {

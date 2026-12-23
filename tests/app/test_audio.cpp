@@ -451,6 +451,12 @@ static void testResolver() {
         res.fxReleaseAll();
         res.restFx(0);
         ok(plain(), "on again: the project's effects");
+        pj->fx.comp[0] = 1; pj->fx.punch[kPunchLow] = 120;
+        res.restFx(1u << OFF_COMP | 1u << OFF_EQ);
+        ok(!res.fx().comp[0] && toneDb(res.fx().punch[kPunchLow]) == 0 && res.fx().punch[kPunchWidth] == pj->fx.punch[kPunchWidth], "COMP and EQ off: the mix's tone flat, WIDTH as it was");
+        res.restFx(0);
+        ok(res.fx().comp[0] == 1 && res.fx().punch[kPunchLow] == 120, "and on again");
+        pj->fx.comp[0] = 0; pj->fx.punch[kPunchLow] = (int16_t)fxDefault(FX_PUNCH, kPunchLow);
     }
     // a setup parameter (an effect's MODEL) is never laid on: fxLockable refuses it, and no legacy lock key can reach it
     const ParamId delayModel{unit::FxDelay, kFxModel}, reverbModel{unit::FxReverb, kFxModel};

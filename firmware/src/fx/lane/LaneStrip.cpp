@@ -46,7 +46,7 @@ void LaneStrip::move(const float by[kKnobs]) {
 
 DBOY_COLD void LaneStrip::aim() {
     for (int k = LOW; k <= HIGH; ++k) {
-        const float db = lean::fclamp(0.1f * (float)seen_[k] + kMostDb * moved_[k], -kMostDb, kMostDb);
+        const float db = flat_ ? 0.0f : lean::fclamp(0.1f * (float)seen_[k] + kMostDb * moved_[k], -kMostDb, kMostDb);
         tgt_[k] = db == 0.0f ? 1.0f : lean::fastExp2(FxTone::partDb(db) * kDbToOct);
     }
     tgt_[COMP] = lean::fclamp(0.001f * (float)seen_[COMP] + moved_[COMP], 0.0f, 1.0f);
