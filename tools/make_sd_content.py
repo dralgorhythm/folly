@@ -30,6 +30,9 @@ for f in sorted(os.listdir(f"{ROOT}/tests/board/backdrops")):
             sys.exit(f"tests/board/backdrops/{f}: no unit of that name in core/Id.h")
         shutil.copy(f"{ROOT}/tests/board/backdrops/{f}", f"{out}/FOLLY/BD/bd{units[unit] + 1000 * cast:05d}.nbd")
         nscenes += 1
+if "--knock" in sys.argv:   # the shore of a build with DBOY_KNOCK
+    for f, over in (("evening", 0), ("evening_cast", 1000)):
+        shutil.copy(f"{ROOT}/content/art/{f}.nbd", f"{out}/FOLLY/BD/bd{units['evening'] + over:05d}.nbd")
 nprs = 0
 for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"):
     d = f"{ROOT}/content/{folder}"

@@ -2,6 +2,7 @@
 #include "gfx/Screen.h"
 
 #include "app/KeyMap.h"
+#include "gfx/KnockFace.h"
 #include "gfx/pages/Page.h"
 #include "gfx/scenes/Scene.h"
 #include "views/WorldView.h"
@@ -152,7 +153,8 @@ static void drawFuse(Canvas& cv, const UiFrameState& f) {
 static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const TransportView& tp = f.tp;
     drawFuse(cv, f);
-    for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
+    if (!ui.onKnock())   // (nothing to turn there: the scene has the whole page)
+        for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
     // left of the pill: the transport and the tempo heard (the Ground's own, the project's, or the clock's it follows), and a red D-level badge
@@ -324,6 +326,9 @@ static const Backdrop* byNight(const Backdrop* bd) {
 // stand in their scene, and what belongs to a scene stands in it by night: an engine's further pages, its COLOUR, a lane a world plays, a take.
 static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() == Mode::Fx) return page::fxBackdrop(ui);
+#if DBOY_KNOCK
+    if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());
+#endif
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {
         const Backdrop* const world = ui.lane().source == SRC_WORLD ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;

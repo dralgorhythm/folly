@@ -285,6 +285,14 @@ target_compile_definitions(screens_golden_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_G
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screens_golden COMMAND screens_golden_test)
 
+# The evening shore (app/UiKnock.cpp), the knock's page, a staged option (tests/app/test_knock_page.cpp)
+add_executable(knock_page_test app/test_knock_page.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(knock_page_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(knock_page_test)
+target_compile_definitions(knock_page_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1)
+target_compile_options(knock_page_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME knock_page COMMAND knock_page_test)
+
 # Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_first_time.cpp)
 add_executable(fonts_test app/test_fonts.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(fonts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

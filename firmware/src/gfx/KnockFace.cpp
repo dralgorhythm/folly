@@ -1,5 +1,6 @@
 #include "gfx/KnockFace.h"
 
+#if DBOY_KNOCK
 #include "gfx/Cast.h"
 #include "gfx/fonts/Fonts.h"
 #include "gfx/scenes/Shapes.h"
@@ -13,7 +14,6 @@ namespace {
 constexpr int P = art::kPx;
 constexpr uint32_t kFlame = 0xfff8d8, kGlow = 0xffd890, kHaze = 0xffc8a0, kRing = 0xfff0c8, kSail = 0xf4e4d4, kSmoke = 0xf0e4ec;
 constexpr int kFarX = 335, kFarY = 237, kLampX = 283, kLampY = 343, kMillX = 643, kMillY = 266;
-constexpr int kJetty = 138 * P;
 // tools/art/evening.py's windows
 constexpr Figure kYou{6, 4, 44, 42}, kFern{6, 50, 32, 32}, kDrum{149, 51, 16, 10}, kLantern{194, 50, 7, 9};
 constexpr int kYouStep = 46, kFernStep = 34, kDrumStep = 20;
@@ -78,7 +78,7 @@ void quiet(Canvas& cv, uint32_t ms) {
 void drawKnock(Canvas& cv, const KnockScene& s) {
     quiet(cv, s.ms);
     // the far window: dark on the picture, and for a hit of theirs the brightest thing there is
-    const float far = scenes::struckFor((float)s.farMs * 0.7f);
+    const float far = scenes::struckFor((float)s.farMs * (s.farLong ? 0.28f : 0.7f));
     if (far > 0.0f) {
         glow(cv, kFarX, kFarY, 84, far);
         for (int x = 324; x <= 336; x += 4 * P) cv.fill(x, 228, 3 * P, 6 * P, kFlame, nearest(255.0f * clamp1(far * 1.6f)));
@@ -91,7 +91,6 @@ void drawKnock(Canvas& cv, const KnockScene& s) {
     if (lamp > 0.0f) {
         glow(cv, kLampX, kLampY, 40 + nearest(38.0f * us), lamp);
         cv.fill(92 * P, 111 * P, 5 * P, 7 * P, kFlame, nearest(255.0f * clamp1(0.35f + lamp)));
-        path(cv, kLampX, kJetty + 13 * P, 8, lamp);
     }
     if (s.cast) {
         const uint32_t t = s.ringMs[0];
@@ -111,7 +110,7 @@ void drawKnock(Canvas& cv, const KnockScene& s) {
 
 // The same picture in the hour's colours: its palette, on the way from the one on the card to this one (evening.py prints it)
 const Backdrop* evening(const Backdrop* gold, int step) {
-    static constexpr uint16_t kRose[kBackdropColours] = {0x3a8d, 0x436e, 0x4ad1, 0x5312, 0x5c30, 0x6a4b, 0x62d2, 0x7354, 0x83d5, 0xa2eb, 0xabed, 0xac14, 0xbe1b, 0xd4d3, 0xed92, 0xde17};
+    static constexpr uint16_t kRose[kBackdropColours] = {0x3a8d, 0x436e, 0x4ad1, 0x5312, 0x5c30, 0x6a4b, 0x62d2, 0x7354, 0x83d5, 0xa2eb, 0xabed, 0xac14, 0xbe1b, 0xd4d3, 0xedb3, 0xde17};
     static Backdrop now;
     if (!gold || step <= 0) return gold;
     if (step > kEveningSteps) step = kEveningSteps;
@@ -128,3 +127,4 @@ const Backdrop* evening(const Backdrop* gold, int step) {
 }
 
 }  // namespace gfx
+#endif

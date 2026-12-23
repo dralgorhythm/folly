@@ -1,6 +1,7 @@
 #ifndef __APP_MODES_HARMONYMODE_H
 #define __APP_MODES_HARMONYMODE_H
 
+#include "app/Knock.h"
 #include "app/modes/ModeController.h"
 
 namespace app {
@@ -10,7 +11,11 @@ namespace app {
 // alone are the faces, T17), + and − step its degree, OK toggles its BORROW, SHIFT + OK the Ground's TURNAROUND. gfx/pages/Info.cpp draws the scale's seven chords and the slots.
 class HarmonyMode final : public ModeController {
    public:
-    enum Face : uint8_t { HARMONY, LIST };
+    enum Face : uint8_t { HARMONY, LIST,
+#if DBOY_KNOCK
+        KNOCK,   // the evening shore (app/UiKnock.cpp)
+#endif
+        FACES };
     enum Tag : int16_t { Advance = B::Mode };
 
     explicit HarmonyMode(Panel& p) : p_(p) {}

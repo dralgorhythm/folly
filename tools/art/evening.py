@@ -44,6 +44,7 @@ def shore():
     for x, y, n, c in ((26, 23, 60, 0), (44, 26, 46, 1), (186, 24, 70, 0), (210, 27, 40, 1), (120, 38, 58, 1), (236, 42, 64, 1), (10, 50, 40, 2), (262, 57, 46, 2)):
         q = ((0xa8a0c8, 0x7c74b0), (0xecb8b0, 0xcc90ac), (0xfce0b0, 0xf4b8a0))[c]
         for dx, dy, dw, dh in ((0, 0, 0, 2), (6, -1, 16, 1), (10, 2, 26, 1)): p.r(x + dx, y + dy, n - dw, dh, q)
+    p.m((((xx - 262) / 62) ** 2 + ((yy - 82) / 22) ** 2 < .55 + .45 * BAY) & (yy < HOR), (0xfcd094, 0xf4b494)); p.m((((xx - 262) / 38) ** 2 + ((yy - 82) / 12) ** 2 < .55 + .45 * BAY) & (yy < HOR), (0xfce0b0, 0xf8c4a8))   # the sun is behind our hill
     for (lift, seed, amp, per), c in zip(((13, 3, 9, 27), (7, 8, 6, 17), (3, 11, 2, 9)), ((0x9c8cb4, 0x8068a0), (0x7c7ca8, 0x645c94), (0x64709c, 0x505488))): p.m((yy >= (HOR - lift - abs(wob(seed, amp, per)))[None]) & (yy < HOR), c)
     p.bands([(HOR, 0xf0b498, 0xdc9ca0), (HOR + 8, 0xc89cac, 0xa880a8), (HOR + 22, 0x8c90b8, 0x7070a8), (HOR + 44, 0x6488b0, 0x5068a0), (HOR + 68, 0x4c78a4, 0x405c94)], HOR, H)
     r = np.random.default_rng(5)
