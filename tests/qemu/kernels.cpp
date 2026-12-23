@@ -835,7 +835,7 @@ void mixBlock() {
     mixTook = (from - HoldClock::ticks()) & 0xFFFFFF;
     mixLoad = (float)mixTook / (193300.0f * 1.6f);
 }
-// stress.movers: the same mix with the most movers there can be (W100): four at work on every lane, a sweep of the filter, a tremolo, a pan and a vibrato
+// stress.movers: the same mix with the most movers there can be (W100): four at work on every lane, a sweep of the filter, of the reverb send, a pan and a vibrato
 // each, over effects and voices as they are. The governor hears what they cost through the load.
 void mixPrepareWith(bool movers) {
     delete mixed;
@@ -844,7 +844,7 @@ void mixPrepareWith(bool movers) {
     if (movers)
         for (int l = 0; l < app::kLanes; ++l)
             for (int i = 0; i < cap::kMovers; ++i) {
-                constexpr uint8_t kTo[cap::kMovers] = {app::MTGT_FILTER, app::MTGT_LEVEL, app::MTGT_PAN, app::MTGT_PITCH};
+                constexpr uint8_t kTo[cap::kMovers] = {app::MTGT_FILTER, app::MTGT_SEND_B, app::MTGT_PAN, app::MTGT_PITCH};
                 app::Mover& m = cardPj.sounds[l].movers[i];
                 m = app::moverOn(app::moverWave((audio::Wave)((l + i) % audio::kWaves)), kTo[i], 500);
                 m.rate = (int16_t)(i & 1 ? -300 - 40 * l : core::kTicksPerBar >> i);   // count-ok: some by the bar, some in Hz
