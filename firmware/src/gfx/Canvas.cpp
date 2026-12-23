@@ -106,6 +106,8 @@ void Canvas::begin(uint32_t background) {
     specks_ = 0;
     clipDepth_ = 0;
     open(0, kWidth);
+    edge_ = -1;
+    held_ = 0;
     clips_[0][0] = 0; clips_[0][1] = 0; clips_[0][2] = kWidth; clips_[0][3] = kHeight;
 }
 
@@ -192,6 +194,22 @@ void Canvas::fill(int x, int y, int w, int h, uint32_t col, int alpha, int radiu
     c->c = rgb565(col);
     c->alpha = (uint8_t)clampAlpha(alpha);
     c->radius = (uint8_t)clampRadius(radius, w, h);
+}
+
+static int edgeAt(int x0, int x1, int wide) { return x0 ? x0 : x1 < kWidth ? x1 - wide : -wide; }   // (all of it is open: beside the glass)
+
+void Canvas::edge(int wide, uint32_t c) {
+    if (!openFrom_ && openTo_ == kWidth) return;
+    const size_t at = len_;
+    fill(edgeAt(openFrom_, openTo_, wide), 0, wide, kHeight, c);
+    if (len_ > at) edge_ = (int32_t)at;
+}
+
+void Canvas::openHeld(int x0, int x1) {
+    open(x0, x1);
+    if (edge_ < 0) return;
+    Cmd* const c = reinterpret_cast<Cmd*>(arena_ + edge_);
+    c->x = (int16_t)edgeAt(x0, x1, c->w);
 }
 
 void Canvas::stroke(int x, int y, int w, int h, int width, uint32_t col, bool dashed, int alpha, int radius) {
@@ -686,6 +704,19 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
     return o;
 }
 
+// What a live sheet's figure shows in [x0, x1) by [y0, y1): the colours of its stored pixels there. Only one that stands upright and whole is told apart so finely.
+uint32_t Canvas::shownOf(const Cmd& c, int x0, int y0, int x1, int y1) {
+    const int art = (int)reinterpret_cast<const uint32_t*>(payloadOf(c))[1], half = c.bd->w / 2;
+    if (c.flag || c.radius || c.w / art > c.bd->w || art < c.bd->art) { x0 = c.x; y0 = c.y; x1 = c.x + c.w; y1 = c.y + c.h; }
+    uint32_t h = 2166136261u;
+    const int from = ((x0 - c.x) / art + c.a1) / 2, to = ((x1 - 1 - c.x) / art + c.a1) / 2;
+    for (int sy = (y0 - c.y) / art + c.a2; sy <= (y1 - 1 - c.y) / art + c.a2; ++sy) {
+        const uint8_t* const src = c.bd->px + (size_t)sy * half;
+        for (int i = from; i <= to; ++i) h = (h ^ ((uint32_t)c.bd->pal[src[i] & 15] | (uint32_t)c.bd->pal[src[i] >> 4] << 16)) * 16777619u;
+    }
+    return h;
+}
+
 uint32_t Canvas::base() const { return bd_ ? fold(fold(0x811C9DC5u, bg_), bd_->hash) : fold(0x811C9DC5u, bg_); }   // a backdrop: its picture, by hash
 
 void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY, uint32_t* ink) const {
@@ -741,6 +772,8 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
         for (int ty = ty0; ty <= ty1; ++ty) {
             uint32_t* row = sig + ty * tilesX;
             for (int tx = tx0; tx <= tx1; ++tx) row[tx] = fold(row[tx], h);
+            if (c.op != Op::Figure || !c.bd->live) continue;
+            for (int tx = tx0; tx <= tx1; ++tx) row[tx] = fold(row[tx], shownOf(c, imax(xa, tx * tileW), imax(ya, ty * tileH), imin(xb, (tx + 1) * tileW), imin(yb, (ty + 1) * tileH)));
         }
         if (!ink) continue;
         for (int ty = ty0; ty <= ty1; ++ty) {   // the footprint, cut to each tile it reaches

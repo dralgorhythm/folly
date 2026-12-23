@@ -69,14 +69,14 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
 | MIX filter | 159 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
 | MIX eq | 202 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
-| MIX comp | 85 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
+| MIX comp | 87 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
 | MIX pump page | 210 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
-| MIX delay | 189 | DELAY's lake, as on FX |
+| MIX delay | 183 | DELAY's lake, as on FX |
 | MIX reverb | 191 | REVERB's fjord, as on FX |
 | FX delay | 93 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (was 82, poles cut off by the water) (gfx/pages/SlotPage.cpp) |
 | FX room | 214 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
 | FX chorus | 84 | CHORUS's sea, two shoals after the turtle |
-| FX crush | 75 | CRUSH's rice hill (gfx/scenes) |
+| FX crush | 96 | CRUSH's television: the game on its screen goes by, 39 at the mean (was 75, a hill that stood still) (gfx/scenes/Television.cpp) |
 | FX phaser | 40 | PHASER's lavender: smoke and the front row; the clouds and their shade stand until the sweep's place is told |
 | FX amp | 105 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
 | FX empty | 146 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
@@ -106,7 +106,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | SOURCE phrase | 71 | the same in a row, a ratchet's stones side by side (mean 39; about 25 ms at worst by estimate) |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 25 | the ring round the sound on trial opens with each note it plays; the field stays (mean 5) |
-| SOUNDS turn | 105 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 17) |
+| SOUNDS turn | 123 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
 | MOD movers | 232 | four balloons at work, each going the whole of its reach, streamers, light on the ice and cats |
 | MOD one mover | 73 | the mover opened: its balloon, and the bar on a string with a light going along it |
 | HARMONY keys | 123 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels, the keys and the bar counter do, once (mean 1; the Ground is as long as its eight chords, W69) |
@@ -212,7 +212,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.movers | 168329 | stress.mix with the most movers there can be (W100): four at work on every lane, a filter sweep, a sweep of the reverb send, a pan and a vibrato each. The movers add about 23,000 at the worst block. Under the 180,000 a late block starts at because a note that waits for room now waits until a given-up effect is gone (`kStartWait` 12 to 16 blocks, 2.9 ms more in a full mix); 183,162 with 12 |
 | stress.step.late | 163287 | The same with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a main-loop pass under a redraw (52-80 ms) can outlast a 16th (86 ms at 174 BPM). (P11 measured on top of #295 before PLATE: no prebuild and no curve tables 188,752, with both 175,811, local gcc 13) |
 | stress.voices | 136406 | K6's voice stress (24 held voices, the whole pool (16 when this row was made), three lanes of chords) with the ladder at its bottom, worst block. Before the governor's voice cap reached the lanes it was 251,341: 91 overruns on the board with every rung taken |
-| stress.kit | 171610 | The stress scene when a kit lands on its busiest step line, six lanes changing engine: the governor's ladder and every moved sound's patch on top of the step's notes. 211,525 before the ladder stopped working every sound out twice and copying a part for each action it tries (release review A14) |
+| stress.kit | 153047 | The stress scene when a kit lands on its dearest line, six lanes changing engine: the governor's ladder and every moved sound's patch. No dearer than the line without it, because the work is spread over two blocks: the line starts the notes, the block after it sets up the new sounds. Until 2026-12-23 this row counted the first block after PLAY, which came out dearer (#1463) |
 | stress.songkit | 165450 | The stress scene when the song itself changes the kit on a slot's downbeat (six lanes changing engine, a card on every lane's COLOUR): the player's own sounds put away, then the landing of stress.kit |
 | stress.song | 165615 | The stress scene when another song comes in on a downbeat and plays its row (W35, W66; app/SongSwap.h): six lanes change engine, the sounds, the effects and the Ground change places, a card lands on the new song's first step. The plain case: no slices, loops or phrases in use. The song's knob moves are not on the line (the main loop brings them) |
 | mover.waves | 3932 | A mover's waves (audio/MoverWave.h, W100): forty of them, four on each of ten lanes, all seven waves, half WITH SONG and half runs from a note, each smoothed. 2.0% of a block; a mover at DEPTH 0 is not asked |
@@ -270,7 +270,7 @@ manifest file in `docs/manifest/`.
 | stress.movers | 177781 | Forty movers at work must not make a block late (180,000): count at adoption plus 3% (W100) |
 | stress.step.late | 177664 | The bound the governor must assume (no prebuild): count at adoption plus 3% W1: CI's 175,296 plus 3% (was 183,132). W-close (PR 577): CI's 172,489 plus 3% (was 180,555). |
 | stress.voices | 168350 | The most a full voice pool may cost once the governor has taken every rung: count at adoption plus 3% |
-| stress.kit | 177943 | A kit change on the busiest step (A14), so a landing stays near the step it lands on: count at adoption plus 3% |
+| stress.kit | 157638 | A kit change on the busiest step (A14), so a landing stays near the step it lands on: count at adoption plus 3% |
 | stress.songkit | 177912 | A kit change written into a song lands on downbeats, so it stays near the downbeat it lands on: count at adoption plus 3% |
 | stress.song | 170014 | A song that comes in on a downbeat stays near the scene's own worst step: count at adoption plus 3% (W66) |
 | stress.card | 173919 | A card on every lane (a dealt song lands them on downbeats), so a landing stays near the downbeat it lands on: count at adoption plus 3% |

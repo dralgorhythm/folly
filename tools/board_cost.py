@@ -6,6 +6,7 @@
     tools/board_cost.py [FIRMWARE_BUILD] --slots 3           ... with CRUSH, DELAY and ROOM in the slots of that many lanes, WET at a half
     tools/board_cost.py [FIRMWARE_BUILD] --slots 4 --fx AMP ROOM ROOM --control --blocks 40000    ... or others, and as a player hears it: the load
                                                              control on, how many blocks came late all the same, and how much of the effects was left
+    ... --control --ahead                                    ... with the sound made one block ahead (DBOY_AUDIO_AHEAD)
     tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block over its first Ground, exit 1 over STARTER_MOST: a minute, or
                                                              only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense)
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code ran and waited, and for which data, in one block (rows and blocks as printed)
@@ -111,6 +112,17 @@ def kept_up(blocks, more, ahead):
     return most / QUARTER + more <= AHEAD * BLOCK
 
 
+def late(blocks, ahead):
+    """How many blocks were not there when they began to play."""
+    if not ahead:
+        return sum(c > LATE * BLOCK for c in blocks)
+    done = n = 0
+    for i, c in enumerate(blocks):
+        done = max(done, i) + c / BLOCK
+        n += done > i + 1 + LATE
+    return n
+
+
 def room(blocks, ahead):
     lo, hi = -BLOCK, BLOCK
     for _ in range(20):
@@ -145,7 +157,7 @@ def table(board, blocks, rows, slots, control):
         dearest.append((name, share(took[most]), most + blocks - len(took)))
         print(f"{r:>3} {name:<17} {share(sum(took) / len(took)):5.1f} {share(took[most]):5.1f} {most + blocks - len(took):>6} | {lanes:5.1f} {sampler:5.1f} {fx:5.1f} {reverb:6.1f} "
               f"{seq:5.1f} |       {share(room(took, False)):5.1f} {share(room(took, True)):5.1f}" +
-              (f"                | {sum(c > LATE * BLOCK for c in took):4}, {int(held.split()[1]) / 10:4.1f}, {int(held.split()[3]) / 1000:4.1f} voices' worth" if control else ""))
+              (f"                | {late(took, control == 2):4}, {int(held.split()[1]) / 10:4.1f}, {int(held.split()[3]) / 1000:4.1f} voices' worth" if control else ""))
     return dearest
 
 
@@ -233,11 +245,12 @@ def main():
     ap.add_argument("--slots", type=int, default=0, metavar="LANES")
     ap.add_argument("--fx", nargs="+", type=str.upper, default=["CRUSH", "DELAY", "ROOM"])
     ap.add_argument("--control", action="store_true")
+    ap.add_argument("--ahead", action="store_true")
     ap.add_argument("--itcm", type=int, nargs="?", const=16 * 1024, metavar="BYTES")
     ap.add_argument("--starters", nargs="?", const="", metavar="BASE")
     ap.add_argument("--why", nargs=2, type=int, metavar=("ROW", "BLOCK"))
     a = ap.parse_args()
-    slots, control = (a.slots, *lane_effects(a.fx)), int(a.control)
+    slots, control = (a.slots, *lane_effects(a.fx)), a.control * (1 + a.ahead)
     with tempfile.TemporaryDirectory() as tmp:
         board = Board(os.path.abspath(a.build), tmp)
         if a.itcm:

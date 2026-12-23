@@ -46,6 +46,12 @@ class Canvas {
     void open(int x0, int x1) { openFrom_ = (int16_t)x0; openTo_ = (int16_t)x1; }
     int openFrom() const { return openFrom_; }
     int openTo() const { return openTo_; }
+    // The line where a frame that is open in part meets what the glass keeps: `wide` columns, over what is drawn before it. A frame whose recording is
+    // held (hold) can be opened further as it is: `heldFor` says which it is, openHeld moves its columns and that line. begin() lets go of it.
+    void edge(int wide, uint32_t c);
+    void hold(uint32_t id) { held_ = id; }
+    bool heldFor(uint32_t id) const { return id && held_ == id; }
+    void openHeld(int x0, int x1);
     // ---- recording
     void fill(int x, int y, int w, int h, uint32_t c, int alpha = 255, int radius = 0);
     void stroke(int x, int y, int w, int h, int width, uint32_t c, bool dashed = false, int alpha = 255, int radius = 0);
@@ -131,6 +137,7 @@ class Canvas {
     // a tile in there hashes as `within`: when the edge over it moves, it stays as it was.
     struct Piece { uint32_t hash, within; int top, bot, in0, in1; };
     static Piece pieceOf(const Cmd& c, int x0, int x1);
+    static uint32_t shownOf(const Cmd& c, int x0, int y0, int x1, int y1);
     static bool textInk(const Cmd& c, int& x0, int& x1);   // the columns a text command's glyphs cover
 
     uint8_t* arena_;
@@ -144,6 +151,8 @@ class Canvas {
     uint8_t art_ = kPageArt;         // beginSmall(), and its corner
     int16_t tx_ = 0, ty_ = 0;
     int16_t openFrom_ = 0, openTo_ = kWidth;
+    int32_t edge_ = -1;              // where in the arena edge() is, -1: nowhere
+    uint32_t held_ = 0;
     struct Speck { uint8_t x, y, w, h, alpha, pad; uint16_t c; };   // a square fill of a small scene, within its command's box: 8 bytes, not 32
     bool speck(int x, int y, int w, int h, uint32_t col, int alpha);
     size_t specks_ = 0;              // the command specks are being added to, while it is the last one
