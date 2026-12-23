@@ -31,7 +31,7 @@ table in Views.cpp.
 
 | Engine | EXCITE | BODY | COLOUR |
 |---|---|---|---|
-| SAMPLER | SAMPLE, SLICE, LOOP | FILTER, AMP | COLOUR, MOD, GRIT |
+| SAMPLER | SAMPLE, SLICE, LOOP | FILTER, AMP | COLOUR, GRIT, COLOUR+ |
 | DRUM | EXCITE, MORE | BODY | COLOUR, COLOUR+ |
 | METAL | EXCITE | BODY | COLOUR, COLOUR+ |
 | FM | EXCITE | BODY | COLOUR, COLOUR+ |
@@ -40,4 +40,4 @@ table in Views.cpp.
 | PRISM | OSC, OSC 2, VOICE | FILTER, AMP, FILTER 2 | COLOUR, GRIT, COLOUR+ |
 | GRAIN | CLOUD | BODY | COLOUR, COLOUR+ |
 
-Screens: 42. Deepest key: 4 faces (soft ceiling 3).
+Screens: 41. Deepest key: 4 faces (soft ceiling 3).

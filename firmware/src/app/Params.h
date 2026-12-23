@@ -38,6 +38,10 @@ inline int lanePageIndex(int page) {
         default: return -1;
     }
 }
+// The value behind a knob of a sampler page. FILTER's last two are kept with what is left of the old MOD page: ENV AMT+ and WHEEL, both on its CUTOFF.
+struct PageKnob { int page, param; };
+constexpr PageKnob pageKnob(int page, int param) { return page == PG_SFLT && param >= 6 ? PageKnob{PG_MOD, param - 1} : PageKnob{page, param}; }   // count-ok: FILTER has six of its own
+constexpr bool isSamplerCutoff(int page, int param) { return page == PG_SFLT && param == 1; }   // (engines/Points.h: the one a mover reaches)
 // A step can also lock effects (X10b part 1): a sound's DELAY and REVERB sends (its COLOUR; key page PG_FXSEND at run time) and every effect
 // parameter that is not setup (app/ParamIds.h kFxLocks: the run-time keys from kRtFxLock). The sequencer hands them to the effects section for
 // the step's length (Sequencer.h), not to a note.

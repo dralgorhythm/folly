@@ -1,4 +1,4 @@
-// PRISM's old LFO as a mover (app/PrismLfo.h, W100): each destination and each shape, FREE and from the note, on one held note, against the engine's own
+// PRISM's old LFO as a mover (app/OldLfo.h, W100): each destination and each shape, FREE and from the note, on one held note, against the engine's own
 // LFO. Also what keeps it: a locked or moved LFO knob, and a lane with no mover free.
 // `prism_lfo_test DIR`: every preset of a folder that uses one, how far it lands from how it was (the figures in docs/manifest/).
 #include <dirent.h>
@@ -12,7 +12,7 @@
 
 #include "app/Model.h"
 #include "app/PresetFile.h"
-#include "app/PrismLfo.h"
+#include "app/OldLfo.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
 #include "engines/Registry.h"
@@ -127,18 +127,18 @@ void kept() {
     };
     const auto depth = [&] { return pj.sounds[2].params[pr::LFO_DEPTH]; };
     song();
-    prismLfosMove(pj);
+    oldLfosMove(pj);
     ok(depth() == 0 && pj.sounds[2].movers[0].target == MTGT_PITCH && pj.sounds[2].movers[0].depth == 224 && pj.sounds[2].movers[0].rate == -500, "a song's LFO moves");
     const Sound once = pj.sounds[2];
-    prismLfosMove(pj);
+    oldLfosMove(pj);
     ok(!memcmp(&once, &pj.sounds[2], sizeof once), "once");
     song();
     setLock(pj.grounds[3], stepPos(2, 5), pr::LFO_RATE, 900);
-    prismLfosMove(pj);
+    oldLfosMove(pj);
     ok(depth() == 300 && pj.sounds[2].movers[0].source == MSRC_OFF, "a step that locks its RATE keeps it");
     song();
     setLock(pj.grounds[3], stepPos(1, 5), pr::LFO_RATE, 900);
-    prismLfosMove(pj);
+    oldLfosMove(pj);
     ok(depth() == 0, "another lane's does not");
     song();
     pj.moves.n = 1;
@@ -147,11 +147,11 @@ void kept() {
     pj.moves.v[0].unit = core::unit::Prism;
     pj.moves.v[0].index = pr::LFO_DEPTH;
     pj.moves.v[0].at = 2;
-    prismLfosMove(pj);
+    oldLfosMove(pj);
     ok(depth() == 300, "a song that turns its DEPTH keeps it");
     song();
     for (Mover& m : pj.sounds[2].movers) m = moverOn(moverWorld(0, 0), 0, 100);
-    prismLfosMove(pj);
+    oldLfosMove(pj);
     ok(depth() == 300, "and so does a lane with no mover free");
 }
 

@@ -31,10 +31,10 @@ static_assert(sizeof(kViews) / sizeof(kViews[0]) == (int)Place::Count, "one row 
 
 namespace {
 // The faces of STEP, and the sampler's sound pages (it has no C3 row yet: X04 gives it one, and then it is built like the rest). The sampler's
-// GRIT stays reachable as COLOUR's last face until its tape character moves onto COLOUR's own knobs (design 11.3 lists COLOUR, MOD).
+// GRIT stays reachable behind COLOUR until its tape character moves onto COLOUR's own knobs.
 constexpr Face kSampleExcite[] = {{"SAMPLE", PG_SMP}, {"SLICE", PG_SLC}, {"LOOP", PG_LOOP}};
 constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
-constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"MOD", PG_MOD}, {"GRIT", PG_GRIT}};
+constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"GRIT", PG_GRIT}, {"COLOUR+", kFaceColourDeep}};
 constexpr Face kWorld[] = {{"WORLD A", -1}, {"WORLD B", -1}};   // the two world slots (U04): the arrows show the other
 constexpr Face kSource[] = {{"SOURCE", -1}, {"NOTES", -1}};   // SOURCE: where the hits come from, then what every hit plays and does under FILL
 constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // MOD (W100): the lane's four, then the one turned last
