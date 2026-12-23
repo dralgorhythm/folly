@@ -59,7 +59,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
 | FILTER turn | 231 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
 | MIX pump | 49 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
-| COLOUR hits | 26 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
+| COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
 | FX echoes | 203 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
 | FX tail | 166 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
@@ -171,6 +171,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.songkit | 171842 | The stress scene when the song itself changes the kit on a slot's downbeat (six lanes changing engine, a card on every lane's COLOUR): the player's own sounds put away, then the landing of stress.kit |
 | stress.song | 161711 | The stress scene when another song comes in on a downbeat and plays its row (W35, W66; app/SongSwap.h): six lanes change engine, the sounds, the effects and the Ground change places, a card lands on the new song's first step. The plain case: no slices, loops or phrases in use. The song's knob moves are not on the line (the main loop brings them) |
 | mover.waves | 3932 | A mover's waves (audio/MoverWave.h, W100): forty of them, four on each of ten lanes, all seven waves, half WITH SONG and half runs from a note, each smoothed. 2.0% of a block; a mover at DEPTH 0 is not asked. Nothing plays them yet |
+| mover.lanes | 9425 | Forty movers as a song plays them (audio/Movers.h, W100): ten lanes of two waves, a World and VEL on four targets, a hit on every lane every 8 blocks. 4.9% of a block, about 235 a mover |
+| mover.glide | 11365 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
 | song.land | 17323 | The interrupt's half of a song change alone, plain: 11,076 B change places a word at a time (24,023 through a buffer and three memcpy, before W66). Inside stress.song |
 | song.land.most | 41755 | The same at the very most: every slice map, loop fit and phrase in use and a full song row with all its changes, 26.4 KB. Every phrase comes on the line only when a card is on the table, which can give a lane another phrase there (W77); otherwise song.land.ground. 47,363 before the exchange went a word at a time from an odd place too (W66: the row's changes do not start on a word) |
 | song.land.ground | 36944 | The same two songs with no card: the line brings the phrases its first Ground plays (W77; at the most one a lane, 23.3 KB in all), the main loop's first piece the others. A song whose first Ground plays three phrases of sixteen brings 6.9 KB less than before |

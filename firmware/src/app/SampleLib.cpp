@@ -125,6 +125,11 @@ struct Gen {
     // scratch buffer (the longest sample would need 248 KB of it).
     template <class Fn>
     void add(const char* name, const char* cat, double len, Fn fn) {
+        make(name, cat, len, &fn, [](void* f, double t, St& st) -> double { return (*static_cast<Fn*>(f))(t, st); });
+    }
+    // (one loop for all of them, not one a sample: 2 KB of flash)
+    void make(const char* name, const char* cat, double len, void* of, double (*at)(void*, double, St&)) {
+        const auto fn = [&](double t, St& st) { return at(of, t, st); };
         const size_t n = (size_t)floor(len * kFactoryRate);
         if (used + n > cap || lib.count >= kMaxSamples) return;
         const uint32_t seed0 = seed;

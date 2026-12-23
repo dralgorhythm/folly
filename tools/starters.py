@@ -152,7 +152,7 @@ def firmware():
     for m in re.finditer(r"\{Role::(\w+), \"(\w+)\", RoleGroup::(\w+), Follow::(\w+),", roles):
         if m.group(3) != "None":
             fw["roles"][m.group(2).lower()] = (m.group(1), m.group(4).lower())
-    fw["fx"], fw["fx_models"] = fx_params()
+    fw["fx"], fw["fx_models"], fw["fx_far"] = fx_params()
     fw["phrases"] = {p["name"]: p for p in json.load(open(PHRASES))["phrases"]}
     return fw
 
@@ -163,7 +163,8 @@ FX_VIEWS = {"DELAY": ("FX_DELAY", "kDelay", "kDelayModel"), "REVERB": ("FX_REVER
 
 
 def fx_params():
-    """{effect: [(knob, kind, a, b, words)]} in stored index order, read from app/FxParams.cpp; and {effect: [model rows of fx/FxModels.h]}."""
+    """{effect: [(knob, kind, a, b, words)]} in stored index order, read from app/FxParams.cpp; {effect: [model rows of fx/FxModels.h]};
+    and {(effect, knob): how far its last stops reach} for a knob with a FxParamDef::far."""
     text = open(os.path.join(SRC, "app", "FxParams.cpp")).read()
     models = open(os.path.join(SRC, "fx", "FxModels.h")).read()
     words = {m.group(1): re.findall(r'"([^"]+)"', m.group(2)) for m in re.finditer(r'const char\* (?:const )?(\w+)\[\] = \{([^}]*)\}', text + models)}
@@ -181,7 +182,9 @@ def fx_params():
         if effect in rows:
             knobs += [("MODEL", "LST", 0, 0, [r[0] for r in rows[effect]]), ("CHARACTER", "LIN", 0.0, 100.0, None)]
         out[effect] = knobs
-    return out, rows
+    far = {(effect, m.group(1)): float(m.group(2)) for effect, (_, table, _) in FX_VIEWS.items() if table
+           for m in re.finditer(r'EXP\("([^"]+)"[^()"]*"[^"]*", ([\d.]+)\)', block(text, "FxParamDef %s[" % table))}
+    return out, rows, far
 
 
 def fx_sets(fx, fw):
@@ -203,23 +206,29 @@ def fx_sets(fx, fw):
                 errs.append("fx %s has no %r (it has %s)" % (effect, name, ", ".join(names))); continue
             i = names.index(name)
             _, kind, a, b, words = knobs[i]
+            far = fw["fx_far"].get((effect, name), 0)
             stops = model[2] if name == "CHARACTER" and model else None
             if words or stops:
                 if v not in (words or stops):
                     errs.append("fx %s %s %r is not one of %s" % (effect, name, v, ", ".join(words or stops))); continue
                 at = (words or stops).index(v)
                 out.append((effect, i, at if words else round(at * 127 / (len(stops) - 1))))
-            elif isinstance(v, bool) or not isinstance(v, (int, float)) or not a <= v <= b:
-                errs.append("fx %s %s %r is outside %g..%g" % (effect, name, v, a, b))
+            elif isinstance(v, bool) or not isinstance(v, (int, float)) or not a <= v <= max(b, far):
+                errs.append("fx %s %s %r is outside %g..%g" % (effect, name, v, a, max(b, far)))
             else:
                 t = math.log(v / a) / math.log(b / a) if kind == "EXP" else (v - a) / (b - a)
-                out.append((effect, i, int(math.floor(t * 127 + 0.5))))
+                at = int(math.floor(t * 127 + 0.5))
+                if far and at > FAR_FROM:   # the last stops reach further (FxParamDef::far)
+                    knee = a * (b / a) ** (FAR_FROM / 127)
+                    at = FAR_FROM + int(math.floor(math.log(v / knee) / math.log(far / knee) * (126 - FAR_FROM) + 0.5))
+                out.append((effect, i, at))
     slots = [v for e, i, v in sorted(out) if e == "SLOTS"]
     if len(slots) == 1 or len(slots) != len(set(slots)):
         errs.append("fx SLOTS names both slots, two different effects")
     return out, errs
 
 
+FAR_FROM = 112   # app/FxParams.h kFarFrom
 PACKS = ("attic", "belfry", "arcade", "weather", "workbench", "rink")   # as PROJECTS shows them
 
 
@@ -680,7 +689,7 @@ def self_test(deck, kits, fw):
         "eleven sounds": lambda d, k: kit_by_id(k, 1).__setitem__("sounds", kit_by_id(k, 1)["sounds"] * 2),
         "an unknown effect": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"FLANGER": {"RATE": 1}}),
         "an unknown effect knob": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"DELAY": {"SPARKLE": 1}}),
-        "an effect value out of range": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"REVERB": {"DECAY": 13}}),
+        "an effect value out of range": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"REVERB": {"DECAY": 31}}),
         "an unknown effect model": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"REVERB": {"MODEL": "CAVE"}}),
         "one slot": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"SLOTS": {"SLOT A": "CHORUS"}}),
         "no such kit": lambda d, k: brief(d, "S01").__setitem__("kit", 99),

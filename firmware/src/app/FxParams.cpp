@@ -15,7 +15,7 @@ static const char* const kPunchModelNames[] = {"FILTER", "REPEAT", "TAPE"};
 static const char* const kSlotEffectNames[] = {"DELAY", "REVERB", "CHORUS"};
 
 #define LIN(n, u, a, b, d) {n, FxUnit::u, false, 0, a, b, d, nullptr}
-#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, 0, a, b, d, nullptr, ##__VA_ARGS__}   // (a sixth argument: the top stop's word)
+#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, 0, a, b, d, nullptr, ##__VA_ARGS__}   // (a sixth argument: the top stop's word; a seventh: how far the stops under it reach)
 #define LST(n, l, d) {n, FxUnit::List, false, (int8_t)(sizeof(l) / sizeof(l[0])), 0, 0, d, l}
 
 static const FxParamDef kDelay[kFxParams] = {
@@ -23,7 +23,7 @@ static const FxParamDef kDelay[kFxParams] = {
     LIN("SPREAD", Pct, 0, 100, 50), LIN("MOD", Pct, 0, 100, 10), EXP("HPF", Hz, 20, 1000, 150), LIN("RETURN", Pct, 0, 100, 100)};
 static const FxParamDef kReverb[kFxParams] = {
     // DECAY's top stop is FREEZE (fx/FxReverb.h kFreezeSec): the face shows the word there
-    LIN("SIZE", Pct, 0, 100, 60), EXP("DECAY", Sec, 0.2, 12, 2.5, "FREEZE"), EXP("DAMP", Hz, 1000, 16000, 6000), LIN("PRE-DLY", Ms, 0, 200, 20),
+    LIN("SIZE", Pct, 0, 100, 60), EXP("DECAY", Sec, 0.2, 12, 2.5, "FREEZE", 30), EXP("DAMP", Hz, 1000, 16000, 6000), LIN("PRE-DLY", Ms, 0, 200, 20),
     LIN("WIDTH", Pct, 0, 100, 100), LIN("MOD", Pct, 0, 100, 30), EXP("LOW CUT", Hz, 20, 600, 120), LIN("RETURN", Pct, 0, 100, 100)};
 static const FxParamDef kChorus[kFxParams] = {
     EXP("RATE", Hz, 0.1, 8, 0.8), LIN("DEPTH", Pct, 0, 100, 50), LIN("DELAY", Ms, 5, 30, 12), LIN("FEEDBACK", Pct, 0, 70, 0),
@@ -92,11 +92,23 @@ int punchAmount(int stored) {   // the two stored centre stops (63, 64: -8 and +
 }
 int fxValueCount(int view) { return view == FX_COMP ? kCompValues : view == FX_DELAY || view == FX_REVERB ? kFxValues : fxCount(view); }
 
+static double farReal(const FxParamDef& d, int v) {   // the last stops of a knob that reaches for `far`
+    const float from = (float)fxReal(d, kFarFrom);
+    return from * powf(d.far / from, (float)(v - kFarFrom) / (float)(126 - kFarFrom));   // (the top stop is past `far`: it holds)
+}
+
 double fxReal(const FxParamDef& d, int v) {
     if (d.list) return v;
     v = v < 0 ? 0 : v > 127 ? 127 : v;
+    if (d.far > 0.0f && v > kFarFrom) return farReal(d, v);
     const double t = v / 127.0;
     return d.exp ? (double)d.a * powf(d.b / d.a, (float)t) : d.a + (double)(d.b - d.a) * t;
+}
+
+int16_t decayFromOld(int16_t v) {
+    if (v <= kFarFrom || v >= 127) return v;
+    static const uint8_t kNow[126 - kFarFrom] = {112, 113, 113, 113, 114, 114, 114, 115, 115, 115, 116, 116, 116, 117};
+    return kNow[v - kFarFrom - 1];
 }
 
 int fxDefault(int view, int i) {
