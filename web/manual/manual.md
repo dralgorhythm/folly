@@ -400,7 +400,11 @@ Watch the balloon to see what it does. The light climbs in the cloth as a tone k
 
 {{shot:movers_one|One mover on its own: the bar on a string, and the big lamps are the lane's hits.}}
 
-{{key:FACE ON}} opens the one you turned last. {{knob:MOD/TO}} is what it moves and {{knob:MOD/SOURCE}} is what moves it: seven waves, a world's mood, the place in the bar, or how hard the hit was. {{knob:MOD/SKEW}} leans the wave, {{knob:MOD/PHASE}} shifts it along, and {{knob:MOD/START}} says when it begins. `WITH SONG` keeps every lane together. `EACH NOTE` starts it again with each hit, and then {{knob:MOD/FADE}} lets it come in slowly. `ONCE` runs through one time, and `HOLD` takes one value for each hit.
+{{key:FACE ON}} opens the one you turned last. {{knob:MOD/TO}} is what it moves and {{knob:MOD/SOURCE}} is what moves it. The bar hangs on a string beside it, a lamp for each step at what that step gets, and the big lamps are the lane's hits.
+
+{{knobs:MOD/ONE MOVER}}
+
+With {{knob:MOD/START}} at `WITH SONG` every lane stays together. At `EACH NOTE` the wave begins again with each hit, and {{knob:MOD/FADE}} lets it come in slowly, as a singer's vibrato does. {{knob:MOD/SKEW}} and {{knob:MOD/PHASE}} shape it and shift it along.
 
 Any sound can be moved in FILTER, PAN, LEVEL and its two sends, and all but STRING in PITCH. Each engine adds four knobs of its own:
 

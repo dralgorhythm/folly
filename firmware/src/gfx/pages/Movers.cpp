@@ -355,9 +355,11 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     mm.targetName(m.target, say);
     if (!m.depth) say.clear(), say.add("TURN DEPTH TO MOVE "), mm.targetName(m.target, say);
     else if (isWave(m.source) && m.rate > (int)core::kTicksPerBar) say.add("  BAR ").num(bar % (m.rate / (int)core::kTicksPerBar) + 1).add(" OF ").num(m.rate / (int)core::kTicksPerBar);
-    const int w = Canvas::measure(F::kDisplay600_16, say.c_str(), kLs04) + 24, wx = kX1 - w;
+    constexpr int kKey = 27;   // two dashes of the straight wire before the name: that line is where this knob was left
+    const int w = Canvas::measure(F::kDisplay600_16, say.c_str(), kLs04) + 24 + kKey, wx = kX1 - w;
     cv.fill(wx, kGround - 52, w, 28, 0x0e1428, 220, 7);
-    cv.text(F::kDisplay600_16, wx + 12, kGround - 47, say.c_str(), kInk, Align::Left, kLs04);
+    dashes(cv, wx + 10, wx + 10 + kKey - 3, kGround - 38, 0xb2a8c6, 255);
+    cv.text(F::kDisplay600_16, wx + 12 + kKey, kGround - 47, say.c_str(), kInk, Align::Left, kLs04);
 }
 
 }  // namespace

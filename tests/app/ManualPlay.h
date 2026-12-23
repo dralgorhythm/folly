@@ -837,6 +837,7 @@ void readMovers() {
     r.press("FACE ON"); r.is(r.ui->movers().face() == MoversMode::ONE && r.ui->movers().picked() == 0, "it opens");
     r.turn("TO", 2); r.is(m(0).target == MTGT_PAN, "TO is what it moves");
     r.turn("SOURCE", 3); r.is(m(0).source == moverWave(audio::Wave::Square), "SOURCE is what moves it"); r.turn("SOURCE", -3);
+    r.at("every lane stays together");
     r.turn("SKEW", 20); r.turn("PHASE", 10); r.is(m(0).skew == 200 && m(0).phase == 100, "leaned, and shifted along");
     r.turn("START", 1); r.turn("FADE", 5); r.is(m(0).start == (uint8_t)audio::WaveStart::EachNote && m(0).fade > 0, "each note, coming in slowly");
 }
