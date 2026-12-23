@@ -13,7 +13,7 @@
 
 #include "gfx/Heard.h"
 #include "gfx/WaveScratch.h"
-#include "gfx/scenes/Theatre.h"
+#include "gfx/scenes/TheatrePlay.h"
 
 namespace gfx {   // (the pages' scratch lives beside the first page that used it, which this test leaves out)
 Waves gWaves;
@@ -107,6 +107,7 @@ static void testStage() {
     {
         theatre::Stage s(cv);
         s.front(low, {0x00ff00, 0x00ffff}, 0.0f, 54);
+        s.keep(1);
         s.ridge(tall, {0xff0000, 0xffff00});
         s.bank(low, 60, 1, 0, 0x0000ff);
     }
@@ -130,10 +131,108 @@ static void testStage() {
     CHECK(green_ > 2500, "the front ridge stands before the one behind");
 }
 
+// ---- ten lanes at once: each a hill of its own, and every knob of both layers
+
+static constexpr int kTen = cap::kLanes;
+struct Show {   // the lanes play, a picture at a time
+    Canvas cv{arena, sizeof arena};
+    theatre::Player lanes[kTen];
+    theatre::Whole w;
+    uint32_t now = 500000;
+    int covered = 0;
+    Show() {
+        for (int l = 0; l < kTen; ++l) lanes[l].c = 0x202020u * (uint32_t)(l % 6 + 1) + 0x1000u * (uint32_t)l, lanes[l].pump = l ? 0.5f : 0.0f;
+        w.lanes = lanes;
+        w.picked = 4;
+        w.play.pumps = lanes[0].c;
+        w.play.moves.runMs = 1000;
+        w.play.pump = 0.5f;
+        w.play.back[0] = {theatre::Back::Echo, 0.0f, 250.0f, 0.5f};
+        w.play.back[1] = {theatre::Back::Room, 0.0f, 2000.0f, 0.0f};
+    }
+    std::vector<uint16_t> next(bool playing = true, int pictures = 1) {
+        for (int n = 0; n < pictures; ++n) {
+            now += 33;
+            float db[kTen];
+            for (int l = 0; l < kTen; ++l) db[l] = playing && l != 9 ? -14.0f : -90.0f;   // (lane 10 says nothing)
+            Ensemble ten(now, db, playing);
+            uint8_t in[spectrum::kPitches];
+            const auto sound = [&](int l) { for (int i = 0; i < spectrum::kPitches; ++i) { const int d = abs(i - 12 - 15 * l); in[i] = (uint8_t)std::max(0, 140 - 3 * d); } };
+            for (int k = 0; k < 2 && playing; ++k) if (const int l = ten.due(w.picked); l >= 0) { sound(l); ten.take(l, in); }
+            float was[Heard::kSpan];
+            theatre::openWith(ten, w.picked, was);
+            if (playing) sound(w.picked), ten.take(w.picked, in);
+            const Heard heard(0x7e000000u + (uint32_t)w.picked, now, playing ? in : nullptr, was, playing);
+            cv.begin(*theatre::inColour(&still, w.all ? theatre::kGold : lanes[w.picked].c));
+            const std::vector<uint16_t> bare = picture(cv);
+            cv.begin(*theatre::inColour(&still, w.all ? theatre::kGold : lanes[w.picked].c));
+            theatre::playAll(cv, heard, ten, w);
+            CHECK(!cv.overflowed(), "it fits the list");
+            if (n + 1 < pictures) continue;
+            std::vector<uint16_t> px = picture(cv);
+            for (int y = 40; y < theatre::kBase; ++y) for (int x = 0; x < 6; ++x) covered += px[(size_t)(y * 3) * kWidth + (size_t)x * 3] != bare[(size_t)(y * 3) * kWidth + (size_t)x * 3];
+            return px;
+        }
+        return {};
+    }
+};
+static int differs(const std::vector<uint16_t>& a, const std::vector<uint16_t>& b) {
+    int n = 0;
+    for (int y = 1; y < kHeight; y += 3) for (int x = 1; x < kWidth; x += 3) n += a[(size_t)y * kWidth + (size_t)x] != b[(size_t)y * kWidth + (size_t)x];
+    return n;
+}
+
+static void testAll() {
+    Show s;
+    s.next(true, 40);
+    for (const bool all : {false, true}) {
+        struct Knob { const char* name; bool all; float* v; float by; };
+        const Knob knobs[] = {
+            {"LEVEL", false, &s.lanes[4].gain, -9.0f}, {"PAN", false, &s.lanes[4].pan, 0.5f}, {"LOW", false, &s.w.play.tone[0], 6.0f}, {"HIGH", false, &s.w.play.tone[2], 6.0f},
+            {"COMP", false, &s.w.play.comp, 0.25f}, {"DELAY", false, &s.w.play.back[0].amount, 0.25f}, {"REVERB", false, &s.w.play.back[1].amount, 0.25f},
+            {"FILTER down", true, &s.w.filter, -0.25f}, {"FILTER up", true, &s.w.filter, 0.25f}, {"WIDTH", true, &s.w.width, -0.5f}, {"LOW", true, &s.w.tone[0], 6.0f}, {"HIGH", true, &s.w.tone[2], 6.0f},
+            {"COMP", true, &s.w.comp, 0.25f}, {"LENGTH", true, &s.w.length, 0.5f}, {"INTO REVERB", true, &s.w.into, 0.25f}, {"MAIN", true, &s.w.gain, -9.0f}};
+        s.w.all = all;
+        for (const bool playing : {true, false}) {
+            std::vector<uint16_t> before = s.next(playing, 30);
+            for (const Knob& k : knobs) {
+                if (k.all != all) continue;
+                const float was = *k.v;
+                *k.v += k.by;
+                const std::vector<uint16_t> at = s.next(playing), end = s.next(playing, 20);
+                const int first = differs(before, at), then = differs(before, end);
+                CHECK(first >= 40, "%s%s, %s: %d art pixels in the next picture", all ? "everything: " : "", k.name, playing ? "playing" : "stopped", first);
+                CHECK(then >= 150, "%s%s, %s: a quarter turn moves %d art pixels", all ? "everything: " : "", k.name, playing ? "playing" : "stopped", then);
+                *k.v = was;
+                before = s.next(playing, 40);
+            }
+        }
+        s.next(true, 30);
+    }
+    CHECK(s.covered == 0, "the curtain hangs before it all: %d art pixels are covered", s.covered);
+    // SHIFT changes everything in one picture, and only one
+    s.w.all = false;
+    const std::vector<uint16_t> lane = s.next(true, 30);
+    s.w.all = true;
+    const std::vector<uint16_t> gold = s.next(), later = s.next();
+    CHECK(differs(lane, gold) > 5000 && differs(gold, later) < 600, "SHIFT: %d art pixels, then %d", differs(lane, gold), differs(gold, later));
+    // while it plays, a lane that has fallen silent sinks to the stage; stopped, it stays as it was
+    float loud[kTen], none[kTen];
+    for (int l = 0; l < kTen; ++l) loud[l] = -14.0f, none[l] = -90.0f;
+    const auto high = [&](const Ensemble& e) { float most = -200.0f; for (int i = 0; i < Ensemble::kSpan; ++i) most = std::max(most, e.at(3, i)); return most; };
+    for (int n = 0; n < 60; ++n) Ensemble(s.now += 33, loud, true);
+    const float up = high(Ensemble(s.now += 33, loud, true));
+    for (int n = 0; n < 300; ++n) Ensemble(s.now += 33, none, false);
+    CHECK(high(Ensemble(s.now += 33, none, false)) > up - 12.0f, "stopped, the ranges stand");
+    for (int n = 0; n < 300; ++n) Ensemble(s.now += 33, none, true);
+    CHECK(high(Ensemble(s.now += 33, none, true)) < -66.0f, "a lane that is silent for ten seconds is gone");
+}
+
 int main() {
     testSpectrum();
     testHeard();
     testStage();
+    testAll();
     if (fails) printf("%d failed\n", fails);
     else printf("the paper theatre: ok\n");
     return fails != 0;

@@ -19,6 +19,7 @@ Levels& levels() { return *reinterpret_cast<Levels*>(&gWaves.a); }
 uint8_t* rowAt(uint32_t no) { return reinterpret_cast<uint8_t*>(&gPictureVoice) + (size_t)(no % Heard::kKept) * Heard::kSpan; }
 
 uint32_t gAtMs, gRow;   // when it last heard, and the row of the past being written
+uint32_t gLoudMs;       // when it was last loud
 
 float dbOf(float steps) { return steps * 0.5f + spectrum::kFloorDb; }
 constexpr float stepsOf(float db) { return (db - spectrum::kFloorDb) * 2.0f; }
@@ -27,16 +28,17 @@ float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f);
 
 }  // namespace
 
-Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now) {
+Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was, bool playing) {
     Levels& l = levels();
     const uint32_t row = nowMs / kEveryMs;
     if (gWaves.key != key) {
         opened_ = true;
         gWaves.key = key;
         for (int i = 0; i < kPitches; ++i) {   // nothing heard yet: a low range, higher at the left as most sounds are
-            const float u = (float)i / (float)kPitches, db = -55.0f - 5.0f * u + 2.5f * sinf(9.0f * u) + 1.2f * sinf(23.0f * u + 1.0f);
-            l.rest[i] = l.now[i] = (uint16_t)(stepsOf(db) * 256.0f);
+            const float u = (float)i / (float)kPitches, db = was ? was[i / 2] : -55.0f - 5.0f * u + 2.5f * sinf(9.0f * u) + 1.2f * sinf(23.0f * u + 1.0f);
+            l.rest[i] = l.now[i] = (uint16_t)(fmaxf(stepsOf(db), 0.0f) * 256.0f);
         }
+        gLoudMs = nowMs;
         memset(&gPictureVoice, 0, sizeof gPictureVoice);
         gRow = row;
     }
@@ -47,12 +49,16 @@ Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now) {
         int most = 0;
         for (int i = 0; i < kPitches; ++i) most = now[i] > most ? now[i] : most;
         loud_ = most > kLoud;
+        if (loud_) gLoudMs = nowMs;
+        constexpr uint32_t kWaitMs = 3000;
+        const float sinks = playing && nowMs - gLoudMs > kWaitMs ? 0.024f * dt_ * 256.0f : 0.0f;   // (12 dB a second)
         const float up = share(0.75f, dt_), down = share(0.16f, dt_), restUp = share(0.10f, dt_), restDown = share(0.015f, dt_);
         for (int i = 0; i < kPitches; ++i) {
             const float in = 256.0f * (float)now[i], at = (float)l.now[i];
             l.now[i] = (uint16_t)(at + (in - at) * (in > at ? up : down));
-            if (!loud_) continue;   // between the hits the rest stays
-            const float rest = (float)l.rest[i], under = in - 256.0f * 18.0f, low = rest - 256.0f * 80.0f, to = under > low ? under : low > 0.0f ? low : 0.0f;
+            const float rest = (float)l.rest[i];
+            if (!loud_) { l.rest[i] = (uint16_t)fmaxf(rest - sinks, 0.0f); continue; }   // between the hits the rest stays
+            const float under = in - 256.0f * 18.0f, low = rest - 256.0f * 80.0f, to = under > low ? under : low > 0.0f ? low : 0.0f;
             l.rest[i] = (uint16_t)(rest + (to - rest) * (to > rest ? restUp : restDown));
         }
     }

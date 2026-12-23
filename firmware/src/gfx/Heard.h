@@ -13,7 +13,9 @@ class Heard {
     static constexpr int kSpan = 80, kEveryMs = 66, kKept = 16;   // the past: columns a row, a row's time, rows
     static constexpr uint32_t kReachMs = (kKept - 2) * kEveryMs;
     // `now`: the spectrum just taken (gfx/Spectrum.h), or null: the sound can't be read, it stands as it was. `key`: whose it is.
-    Heard(uint32_t key, uint32_t nowMs, const uint8_t* now);
+    // `was`: the shape it opens with, kSpan of them in dB; null: a low range, as nothing has been heard yet. `playing`: what has been quiet for some
+    // time sinks away; stopped, it stands as it was.
+    Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was = nullptr, bool playing = false);
     bool opened() const { return opened_; }
     bool loud() const { return loud_; }                  // something sounds
     float dtMs() const { return dt_; }                   // since the last picture
