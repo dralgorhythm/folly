@@ -42,6 +42,8 @@ namespace nemesis::dsp
         // Damping term k = 1/q used by the current coefficients — exposed so callers
         // can verify the TPT reconstruction identity  hp + k*bp + lp == input.
         Real dampingK() const noexcept { return k_; }
+        Real a2() const noexcept { return a2_; } // (TapSvf)
+        Real a3() const noexcept { return a3_; }
 
         // Processes one input sample, returning all four responses of one TPT frame.
         // Hot path: kept inline (pure arithmetic, no libm) so it inlines into callers.

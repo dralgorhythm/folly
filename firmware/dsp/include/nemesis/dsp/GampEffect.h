@@ -4,6 +4,7 @@
 #include <nemesis/dsp/EnvelopeFollower.h>
 #include <nemesis/dsp/OnePole.h>
 #include <nemesis/dsp/Svf.h>
+#include <nemesis/dsp/TapSvf.h>
 #include <nemesis/dsp/Waveshaper.h>
 
 #include <array>
@@ -526,31 +527,31 @@ namespace nemesis::dsp
             OnePole plate[kMaxStages]; // the LP after each stage
             OnePole dcBlock; // §0.7, after the whole core
             AdaaSoftClip power; // [leaf 4] §0.5's class-AB pair
-            TptSvf midSvf; // [leaf 2] the noon bell
+            TapSvf midSvf; // [leaf 2] the noon bell
             // [D-M-0305] the network ratio's sections (see `ToneNetwork`): the noon zeros, two poles, one pole.
-            TptSvf netZero;
-            TptSvf netPole;
+            TapSvf netZero;
+            TapSvf netPole;
             Real netLp = 0.0;
-            TptSvf presenceSvf; // §0.5, after the power amp
+            TapSvf presenceSvf; // §0.5, after the power amp
             // [leaf 3] §0.6's cascade: the cab's three peaks/dips and its 24 dB/oct top limit (two cascaded 2-pole
             // sections), plus the mic's own bell and shelf.
-            TptSvf cabLf;
-            TptSvf cabPres;
-            TptSvf cabNotch;
-            TptSvf cabLp1;
-            TptSvf cabLp2;
-            TptSvf micBell;
-            TptSvf micShelf;
+            TapSvf cabLf;
+            TapSvf cabPres;
+            TapSvf cabNotch;
+            TapSvf cabLp1;
+            TapSvf cabLp2;
+            TapSvf micBell;
+            TapSvf micShelf;
             // [leaf 5] §5.1's band split: the first section of both halves, then each half's second.
-            TptSvf xover1;
-            TptSvf xoverLo2;
-            TptSvf xoverHi2;
-            TptSvf xfmrFlux; // [D-M-0304] the transformer's core flux, a unity-peak band-pass
+            TapSvf xover1;
+            TapSvf xoverLo2;
+            TapSvf xoverHi2;
+            TapSvf xfmrFlux; // [D-M-0304] the transformer's core flux, a unity-peak band-pass
             // [D-M-0304] the crossover's ADAA memory: where the last sample stood in the band, and 1 − u² there (0 outside it).
             Real xoverU1 = 0.0;
             Real xoverT1 = 1.0;
         };
-        [[nodiscard]] std::array<TptSvf*, 15> filters() noexcept
+        [[nodiscard]] std::array<TapSvf*, 15> filters() noexcept
         {
             return { &ch_.midSvf, &ch_.netZero, &ch_.netPole, &ch_.presenceSvf, &ch_.cabLf, &ch_.cabPres, &ch_.cabNotch, &ch_.cabLp1, &ch_.cabLp2,
                 &ch_.micBell, &ch_.micShelf, &ch_.xover1, &ch_.xoverLo2, &ch_.xoverHi2, &ch_.xfmrFlux };
@@ -579,6 +580,10 @@ namespace nemesis::dsp
         // [D-M-0305] Resolves the network ratio at pot positions (l, m, t) — at refresh, and every kResolveEvery base samples
         // while a pot glides. No allocation, no lock: a cubic's roots, two `tan`s.
         void resolveNetwork (float l, float m, float t) noexcept;
+        void applyModel() noexcept; // what a knob can't move: the model's own corners, its power amp, its noon
+        // What the tone's and the cabinet's filters put out, after a corner or a gain of theirs has moved.
+        void mixTone() noexcept;
+        void mixCab() noexcept;
         Channel ch_;
 
         bool prepared_ = false;
@@ -685,11 +690,13 @@ namespace nemesis::dsp
         // `x + d1·bp + d2·lp` over two poles, S3 `x + e·lp` over the third, then the leading-term ratio. Every
         // correction is EXACTLY 0 (and c0, gain exactly 1) at noon.
         float netC0_ = 1.0f, netC1_ = 0.0f, netC2_ = 0.0f, netD1_ = 0.0f, netD2_ = 0.0f, netE_ = 0.0f, netGain_ = 1.0f;
+        Real xoverTopIn_ = 0.0, xoverTopBp_ = 0.0, xoverTopLp_ = 0.0; // the crossover's first filter, its high half
         Real netG_ = 0.0; // the one-pole's TPT `g / (1 + g)`
         // …and the model's noon, which every correction is taken against.
         Real netB1n_ = 1.0, netB2n_ = 0.0, netB3n_ = 1.0, netA3n_ = 1.0, netRhoN_ = 1.0, netAlphaN_ = 0.0, netBetaN_ = 1.0;
         bool gliding_ = false;
         bool fresh_ = true;
+        Model cornerModel_ = Model::Crunch; // …and the one `applyModel` last ran for
         Model glideModel_ = Model::Crunch; // the model the glides were last resolved for
         [[nodiscard]] std::array<Glide*, 10> glides() noexcept
         {
