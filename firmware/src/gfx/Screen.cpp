@@ -59,11 +59,14 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
         const float b = c.bar > 1 ? 1 : c.bar;
         constexpr int kGw = kCapW - 28;
         cv.fill(x + 14, y + 4, kGw, 3, kCapEdge, kCapEdgeAlpha, 1);
-        const int gw = jr(b * kGw);
-        cv.fill(x + 14, y + 4, gw > 2 ? gw : 2, 3, col, a, 1);
-        if (live >= 0.0f) {   // LISTEN: from the knob's own place to where it sounds now
+        const int gw = jr(b * kGw), mid = kGw / 2;
+        if (c.middle) {
+            cv.fill(x + 14 + (gw < mid ? gw : mid), y + 4, gw < mid ? mid - gw : gw - mid, 3, col, a, 1);
+            cv.fill(x + 14 + mid - 1, y + 2, 2, 7, col, a);
+        } else cv.fill(x + 14, y + 4, gw > 2 ? gw : 2, 3, col, a, 1);
+        if (live >= 0.0f) {   // a mover: from the knob's own place to where it sounds now
             const int at = jr(live * (kGw - 4)), from = at < gw ? at : gw, to = at < gw ? gw : at;
-            cv.fill(x + 14 + from, y + 4, to - from, 3, kCapInk, kOpacity62, 1);
+            if (!c.middle) cv.fill(x + 14 + from, y + 4, to - from, 3, kCapInk, kOpacity62, 1);
             cv.fill(x + 14 + at, y + 1, 4, 9, kCapInk, 255, 1);
         }
         if (home >= 0.0f) cv.fill(x + 14 + jr(home * (kGw - 4)), y + 1, 4, 9, kAmber, 255, 1);   // TEMP: where it goes when it is let go
@@ -344,6 +347,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
 #if DBOY_FINDS
     if (ui.onFinds()) return page::findsBackdrop(ui);
 #endif
+    if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {
         const Backdrop* const world = ui.lane().source == SRC_WORLD && ui.face() == SourceMode::SOURCE ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;

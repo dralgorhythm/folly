@@ -49,7 +49,7 @@ measure_sounds() {
     runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|reported|FAILED|kept answers" python3 tools/engine_presets.py check --self-test
     runf "card_levels:|kept answers" python3 tools/card_levels.py check   # every other preset on its role's level too (B14)
     runf "sound_places:|kept answers" python3 tools/sound_places.py check   # and where the shelf has it, dark to bright and short to long (W5)
-    runf "card_kits:|FAILED|kept answers" python3 tools/card_kits.py check   # the card's kits: the data, each sound's level, and the .KIT files it writes
+    runf "card_kits:|FAILED|kept answers" python3 tools/card_kits.py check   # the card's kits: the data, each sound's level
     runf "FAILED|level|kept answers" python3 tools/sample_pack.py levels check   # each pack file's level is what it measures (A6)
 }
 if [ "$part" = sounds ]; then step "the sounds, measured"; measure_sounds; finish; fi
@@ -71,7 +71,7 @@ step "the twelve Starters (each Starter's brief: sounds, worlds, lanes against t
 runf "starters:|FAILED" python3 tools/starters.py check
 built runf "reported|FAILED" python3 tools/starters.py --self-test
 step "the factory phrases (content/phrases: KINDs, hits, notes, the palette's thirds, a phrase per Starter; PhraseTable.inc is what it bakes)"
-runf "phrases:|FAILED" python3 tools/phrases.py check $nobuild
+runf "phrases:|FAILED" python3 tools/phrases.py check
 built runf "reported|FAILED" python3 tools/phrases.py --self-test
 
 # The measuring checks run when something that could change a sound's level did, so the rest of the work does not wait for them; always on main.
@@ -84,7 +84,7 @@ sounds_changed() {
         grep -qE '^(firmware/(src|dsp)/|content/|tools/(card_|engine_|phrase_|sample_|sound_|prs|starters|kept|check_all)|tests/(CMakeLists|app/(card_kit|[A-Z]|test_audible)|engines/(preset_lab|EngineHost|Measure)))'
 }
 
-step "the sounds (content/engines, content/kits/card, content/packs: the data against the engines, the files it bakes, each one's level and place)"
+step "the sounds (content/engines, content/kits, content/packs: the data against the engines, the files it bakes, each one's level and place)"
 if [ $text = 1 ]; then echo "left out: they measure"
 elif sounds_changed; then measure_sounds
 else echo "no sound changed since main: main checked them"; fi
@@ -102,7 +102,7 @@ runf "." python3 tools/bake_pack.py check
 built runf "reported|FAILED" python3 tools/bake_pack.py --self-test
 built runf "reported|FAILED" python3 tools/sample_pack.py --self-test   # the sample packs' rules (bake_pack.py check runs them on content/packs)
 runf "sky:|FAILED" python3 tools/bake_sky.py check   # the Constellation world's star table (firmware/src/worlds/ConstellationSky.inc)
-if [ $text = 0 ]; then tmp=$(mktemp -d); runf "world scenes|no unit|no PRISM" python3 tools/make_sd_content.py "$tmp"; rm -rf "$tmp"; fi   # a release card has every piece, or this fails
+if [ $text = 0 ]; then tmp=$(mktemp -d); runf "world scenes|no unit|no PRISM|card files" python3 tools/make_sd_content.py "$tmp"; rm -rf "$tmp"; fi   # a release card has every piece, or this fails
 
 step "generated tables (PRISM wavetables: firmware/src/engines/PrismTables.inc is what tools/gen_prism_tables.py makes)"
 runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
