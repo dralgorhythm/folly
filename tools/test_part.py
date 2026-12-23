@@ -12,7 +12,7 @@ drift more than a minute apart, move a name.
 """
 import os, re, sys
 
-CONTENT = ["films", "fuzz_project", "long_play", "play_race", "take", "text_fit"]
+CONTENT = ["films", "fuzz_midi", "fuzz_project", "long_play", "play_race", "pool_peaks", "take", "text_fit"]
 MEASURING = ["bake_banks", "card_kit", "phrase_card", "preset_lab", "web_state"]   # check_all.sh's steps after the tests run these
 
 

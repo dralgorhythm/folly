@@ -191,27 +191,27 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         case Base:
             c.label.add("BASE");
-            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::BaseIsForKeyChord; return true; }
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }
             c.value.sgn(h.base);
             c.bar = (h.base - lim::kBase.lo) / (float)(lim::kBase.hi - lim::kBase.lo);
             return true;
         case Range:
             c.label.add("RANGE");
             if (h.source != SRC_WORLD) { c.value.add("-"); c.dis = true; c.why = Toast::WorldLanesOnly; return true; }
-            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::FreeLaneNoRange; return true; }
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }
             c.value.num(h.range);
             c.bar = h.range / (float)lim::kRange.hi;
             return true;
         case Reach:
             c.label.add("REACH");
             if (h.source != SRC_WORLD) { c.value.add("-"); c.dis = true; c.why = Toast::WorldLanesOnly; return true; }
-            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::FreeLaneNoRange; return true; }
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }
             c.value.ch('+').num(h.reach);
             c.bar = h.reach / (float)lim::kReach.hi;
             return true;
         case Stray:
             c.label.add("STRAY");
-            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::FreeLaneNoStray; return true; }
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }
             c.value.num(h.stray).ch('%');
             c.bar = h.stray / (float)lim::kStray.hi;
             return true;

@@ -118,7 +118,7 @@ MOD: A slow movement in the tail.
 LOW CUT: Keeps low notes out of it.
 RETURN: How loud the effect is.
 
-[FX SLOTS INSERT]
+[FX SLOTS AMP]
 MODEL: OFF, or the amp for this lane.
 DRIVE: How hard it is pushed.
 BASS: More or less bass.
@@ -281,8 +281,8 @@ LFO DEPTH: How far it goes.
 LFO DEST: What it wobbles.
 LFO SHAPE: The shape of the wobble.
 ENV AMT+: More envelope on the filter.
-MOD WHL: How much a mod wheel does.
-AFTERT: How much pressing harder does.
+WHEEL: How much a MIDI keyboard's mod wheel does.
+PRESSURE: How much pressing a MIDI key harder does (aftertouch).
 
 [SAMPLER GRIT]
 BITS: Fewer bits, grainier.

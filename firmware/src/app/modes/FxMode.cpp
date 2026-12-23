@@ -28,7 +28,7 @@ constexpr int kLaneDuckKey = kLockColour + engines::colour::DUCK, kDuckFull = 10
 }  // namespace
 
 const char* FxMode::rowName(int row) {
-    static const char* const n[ROWS] = {"SETUP", "SEND A", "SEND B", "INSERT", "DUCK", "MIX", "COMP"};
+    static const char* const n[ROWS] = {"SETUP", "SEND A", "SEND B", "AMP", "DUCK", "MIX", "COMP"};
     return row >= 0 && row < ROWS ? n[row] : "";
 }
 
