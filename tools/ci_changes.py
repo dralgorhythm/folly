@@ -39,12 +39,24 @@ TIERS = {
     "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/mem_owners.py", "tools/qemu_kernels.py", "tools/itcm_cover.py", "tools/boot_check.py", "tools/stack_check.py", "tools/pack_image.py", "tools/staged_build.sh", "tools/gen_itcm.py", "tools/slice_report.py", "tests/qemu"],
     "wasm": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
              "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",
-             "tests/CMakeLists.txt", "tests/app", "tests/midi", "tests/play", "content", "tools/prs.py", "tools/bake_banks.cpp", "tools/ci_emsdk.sh"],
+             "tests/CMakeLists.txt", "tests/app", "tests/midi", "tests/play", "content", "tools/prs.py", "tools/bake_banks.cpp", "tools/ci_emsdk.sh",
+             "tools/card_files.py", "tools/card_kits.py", "tools/starters.py", "tools/engine_presets.py", "tools/phrase_level.py", "tools/phrases.py",
+             "tools/kept.py", "tools/sound_places.py", "tests/engines"],
 }
 # The site runs drumboy.wasm, so a change to anything it is built from reruns them too.
 TIERS["browser"] = list(TIERS["wasm"])
 # The kernel tests run in WASM against the host's goldens (tests/kernels.cmake); drumboy.wasm is not built from them, so not T4.
-TIERS["wasm"] += ["tests/kernels.cmake", "tests/core", "tests/worlds", "tests/engines"]
+TIERS["wasm"] += ["tests/kernels.cmake", "tests/core", "tests/worlds"]
+
+
+# What can move a sound's level: the benches that measure (card_kit, preset_lab) are built from all of the firmware but the panel, the views and the board.
+# And what decides that they run: a change to that has to show that they still do.
+SOUND = re.compile(r"(firmware/(src|dsp)/|content/|\.github/workflows/(ci|warm-sounds)\.yml|tools/(ci_changes|test_part|card_|engine_|phrase_|sample_|sound_|prs|starters|kept|check_all)|tests/(CMakeLists|app/(card_kit|[A-Z]|test_audible)|engines/(preset_lab|EngineHost|Measure)))")
+NO_SOUND = re.compile(r"firmware/src/(app/(Ui[A-Za-z]*\.|modes/|KeyMap|LedRules|Toasts|Undo|MidiExport)|views/|board/|codec/)")
+
+
+def sounds(paths):
+    return any(SOUND.match(p) and not NO_SOUND.match(p) for p in paths)
 
 
 def git(*args):
@@ -95,12 +107,17 @@ def self_test():
             assert not docs_only_path("docs/LEDGER.md") and not docs_only_path("web/manual/manual.md") and docs_only_path("docs/NOTES.md") and docs_only_path("tools/README.md")
         finally:
             git = real
+    assert sounds(["docs/NOTES.md", "firmware/src/engines/Prism.cpp"]) and sounds(["tools/kept.py"]) and sounds(["tests/app/Loudness.h"])
+    assert all(sounds([p]) for p in ("tools/ci_changes.py", "tools/test_part.py", "tools/check_all.sh", ".github/workflows/ci.yml", ".github/workflows/warm-sounds.yml"))
+    assert not sounds(["firmware/src/app/Ui.cpp", "firmware/src/app/modes/FxMode.cpp", "web/www/index.html", "tests/app/test_ui.cpp"])
     print("ci_changes self-test: ok")
 
 
 def main(argv):
     if argv == ["--self-test"]:
         return self_test()
+    if argv == ["--sounds"]:   # the changed files on stdin: could one of them move a sound's level? (tools/check_all.sh)
+        return 0 if sounds(sys.stdin.read().splitlines()) else 1
     full = argv[:1] == ["--all"]
     if full:
         argv = argv[1:]
@@ -110,7 +127,7 @@ def main(argv):
     head = argv[1] if len(argv) > 1 else "HEAD"
     changed = [] if full else git("diff", "--name-only", base, head).splitlines()
     docs_only = not full and all(docs_only_path(f) for f in changed)
-    out = {"docs_only": docs_only, "host": not docs_only, "host_key": host_hash(head)}
+    out = {"docs_only": docs_only, "host": not docs_only, "host_key": host_hash(head), "sounds": full or sounds(changed), "base_host_key": "" if full else host_hash(base)}
     for tier, spec in TIERS.items():
         key = inputs_hash(head, spec)
         out[tier] = full or key != inputs_hash(base, spec)
@@ -122,4 +139,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

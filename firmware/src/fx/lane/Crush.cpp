@@ -9,23 +9,24 @@ namespace fx {
 namespace lane {
 namespace {
 
-enum Param : uint8_t { BITS = kOwn, RATE, DRIVE, TONE, kParams };
+enum Param : uint8_t { BITS = kOwn, RATE, DRIVE, TONE, LOW_CUT, kParams };
 const char* const kModelNames[] = {"CRUSH"};
 const ParamDef kDefs[kParams] = {
     {"WET", 0, 1000, 700, core::Display::Permille, core::kLive, nullptr},
     {"MODEL", 0, 0, 0, core::Display::List, 0, kModelNames},
-    {"BITS", 0, 1000, 500, core::Display::Permille, core::kLive, nullptr},
-    {"RATE", 0, 1000, 450, core::Display::Permille, core::kLive, nullptr},
+    {"BITS", 0, 1000, 350, core::Display::Permille, core::kLive, nullptr},
+    {"RATE", 0, 1000, 540, core::Display::Permille, core::kLive, nullptr},
     {"DRIVE", 0, 1000, 0, core::Display::Permille, core::kLive, nullptr},
     {"TONE", 0, 1000, 800, core::Display::Permille, core::kLive, nullptr},
+    {"LOW CUT", 0, 1000, 0, core::Display::Permille, 0, nullptr},
 };
-const uint8_t kPages[1][cap::kPageKnobs] = {{BITS, RATE, DRIVE, TONE, kNoValue, kNoValue, kNoValue, WET}};
+const uint8_t kPages[1][cap::kPageKnobs] = {{BITS, RATE, DRIVE, TONE, LOW_CUT, kNoValue, kNoValue, WET}};
 
-constexpr float kMostBits = 10.0f, kLeastBits = 1.0f, kSlowest = 1.0f / 64.0f, kFall = 1.0f / (0.05f * 44100.0f), kFloor = 1e-5f, kMatch = 1.0f / (0.2f * 44100.0f);
+constexpr float kMostBits = 10.0f, kLeastBits = 1.0f, kSlowest = 1.0f / 32.0f, kFall = 1.0f / (0.05f * 44100.0f), kFloor = 1e-5f, kMatch = 1.0f / (0.2f * 44100.0f);
 
 struct State {
-    float sr, inc, incTo, half, halfTo, drive, driveTo, tone, toneTo;   // half: half the number of steps from -level to +level
-    float ph, hl, hr, tl, tr, level;
+    float sr, inc, incTo, half, halfTo, drive, driveTo, tone, toneTo, cut, cutTo;   // half: half the number of steps from -level to +level
+    float ph, hl, hr, tl, tr, bl, br, level;   // bl, br: what LOW CUT takes away
     float inE, outE, match;   // the energy in and out, and what makes them equal: DRIVE and BITS change the sound, not how loud it is
     bool set;
 };
@@ -35,11 +36,13 @@ void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
 DBOY_COLD void set(void* p, const int16_t* v, float) {
     State& s = *(State*)p;
-    s.halfTo = lean::fastExp2(kMostBits - 1.0f - (kMostBits - kLeastBits) * 0.001f * (float)v[BITS]);
+    const float b = 0.001f * (float)v[BITS];   // (the first bits to go are not heard: quick at first, so the knob works from its start)
+    s.halfTo = lean::fastExp2(kMostBits - 1.0f - (kMostBits - kLeastBits) * b * (1.6f - 0.6f * b));
     s.incTo = expo(1000 - v[RATE], kSlowest, 1.0f);
     s.driveTo = expo(v[DRIVE], 1.0f, 16.0f);
     s.toneTo = corner(expo(v[TONE], 700.0f, 20000.0f), s.sr);
-    if (!s.set) { s.set = true; s.inc = s.incTo; s.half = s.halfTo; s.drive = s.driveTo; s.tone = s.toneTo; s.match = 1.0f / s.drive; }
+    s.cutTo = corner(expo(v[LOW_CUT], 20.0f, 1200.0f), s.sr);
+    if (!s.set) { s.set = true; s.inc = s.incTo; s.half = s.halfTo; s.drive = s.driveTo; s.tone = s.toneTo; s.cut = s.cutTo; s.match = 1.0f / s.drive; }
 }
 
 float process(void* p, void*, const float* l, const float* r, float* ol, float* or_, int n) {
@@ -49,16 +52,17 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     s.half += ease * (s.halfTo - s.half);
     s.drive += ease * (s.driveTo - s.drive);
     s.tone += ease * (s.toneTo - s.tone);
+    s.cut += ease * (s.cutTo - s.cut);
     float top = 0.0f, inE = 0.0f, outE = 0.0f;
     for (int i = 0; i < n; ++i) { top = fmaxf(top, fmaxf(fabsf(l[i]), fabsf(r[i]))); inE += l[i] * l[i] + r[i] * r[i]; }
     s.level = fmaxf(fmaxf(top, s.level * (1.0f - (float)n * kFall)), kFloor);
     // in units of the level: driven into the clip, cut into steps, and back
-    const float in = s.drive / s.level, half = s.half, back = s.level / half, inc = s.inc, tone = s.tone;
+    const float in = s.drive / s.level, half = s.half, back = s.level / half, inc = s.inc, tone = s.tone, cut = s.cut;
     const float keep = 1.0f - (float)n * kMatch;
     s.inE = s.inE * keep + inE;
     const float to = s.outE > 1e-9f ? lean::fclamp(sqrtf(s.inE / s.outE), 0.05f, 2.0f) : s.match, dMatch = ease * (to - s.match) / (float)n;
     constexpr float kUp = 1024.0f;   // count-ok: more than the most steps a side
-    float ph = s.ph, match = s.match, hl = s.hl, hr = s.hr, tl = s.tl, tr = s.tr, pk = 0.0f;
+    float ph = s.ph, match = s.match, hl = s.hl, hr = s.hr, tl = s.tl, tr = s.tr, bl = s.bl, br = s.br, pk = 0.0f;
     for (int i = 0; i < n; ++i) {
         match += dMatch;
         ph += inc;
@@ -69,24 +73,27 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         }
         tl += tone * (hl - tl);
         tr += tone * (hr - tr);
-        outE += tl * tl + tr * tr;
-        ol[i] = tl * match;
-        or_[i] = tr * match;
+        bl += cut * (tl - bl);
+        br += cut * (tr - br);
+        const float yl = tl - bl, yr = tr - br;
+        outE += yl * yl + yr * yr;
+        ol[i] = yl * match;
+        or_[i] = yr * match;
         pk = fmaxf(pk, fmaxf(fabsf(ol[i]), fabsf(or_[i])));
     }
-    s.ph = ph; s.hl = hl; s.hr = hr; s.tl = tl; s.tr = tr; s.match = match;
+    s.ph = ph; s.hl = hl; s.hr = hr; s.tl = tl; s.tr = tr; s.bl = bl; s.br = br; s.match = match;
     s.outE = s.outE * keep + outE;
-    return pk + 0.0f * (match + tl + tr);   // (fmaxf drops what is not a number: this shows it)
+    return pk + 0.0f * (match + bl + br);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float cost(const int16_t*) { return 0.4f; }   // an estimate, on the high side, until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.5f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
-    // WET, MODEL, BITS, RATE, DRIVE, TONE
-    {"OLD SAMPLER", {1000, 0, 250, 250, 100, 750}},   // count-ok: values, as the rows below
-    {"PHONE LINE", {1000, 0, 400, 480, 450, 550}},
-    {"ARCADE", {900, 0, 780, 400, 300, 900}},
-    {"SHATTERED", {800, 0, 300, 800, 0, 1000}},
+    // WET, MODEL, BITS, RATE, DRIVE, TONE, LOW CUT
+    {"OLD SAMPLER", {1000, 0, 320, 240, 100, 750, 0}},   // count-ok: values, as the rows below
+    {"ARCADE", {1000, 0, 830, 300, 0, 1000, 0}},
+    {"PHONE LINE", {1000, 0, 210, 660, 650, 400, 900}},
+    {"SHATTERED", {900, 0, 210, 1000, 0, 1000, 0}},
 };
 
 }  // namespace

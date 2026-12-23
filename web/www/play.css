@@ -50,12 +50,12 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
 .online #plate.open :is([data-key=STOP],[data-key=PLAY],[data-key=REC],[data-key=PROJECTS],[data-key=SOUNDS],[data-key=MIX]){--r:0}
 .online #plate.open :is([data-key=ADD],[data-key=UP],[data-key=CLEAR],[data-key=WORLD],[data-key=SOURCE],[data-key=STEP]){--r:1}
 .online #plate.open :is([data-key=LEFT],[data-key=OK],[data-key=RIGHT],[data-key=EXCITE],[data-key=BODY],[data-key=COLOUR]){--r:2}
-.online #plate.open :is([data-key=COPY],[data-key=DOWN],[data-key=PASTE],[data-key=LISTEN],[data-key=FX],[data-key=DECK]){--r:3}
+.online #plate.open :is([data-key=COPY],[data-key=DOWN],[data-key=PASTE],[data-key=MOD],[data-key=FX],[data-key=DECK]){--r:3}
 .online #plate.open :is([data-key=MUTE],[data-key=FILL],[data-key=TEMP],[data-key=HOME],[data-key=INFO],[data-key=UNDO]){--r:4}
 .online #plate.open :is([data-key=STOP],[data-key=ADD],[data-key=LEFT],[data-key=COPY],[data-key=MUTE]){--c:0}
 .online #plate.open :is([data-key=PLAY],[data-key=UP],[data-key=OK],[data-key=DOWN],[data-key=FILL]){--c:1}
 .online #plate.open :is([data-key=REC],[data-key=CLEAR],[data-key=RIGHT],[data-key=PASTE],[data-key=TEMP]){--c:2}
-.online #plate.open :is([data-key=PROJECTS],[data-key=WORLD],[data-key=EXCITE],[data-key=LISTEN],[data-key=HOME]){--c:3}
+.online #plate.open :is([data-key=PROJECTS],[data-key=WORLD],[data-key=EXCITE],[data-key=MOD],[data-key=HOME]){--c:3}
 .online #plate.open :is([data-key=SOUNDS],[data-key=SOURCE],[data-key=BODY],[data-key=FX],[data-key=INFO]){--c:4}
 .online #plate.open :is([data-key=MIX],[data-key=STEP],[data-key=COLOUR],[data-key=DECK],[data-key=UNDO]){--c:5}
 
@@ -98,7 +98,7 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
   .online #plate:not(.open) [data-key=PLAY]{--at:0;height:calc(var(--tall) * .44 - 6px)} .online #plate:not(.open) [data-key=SHIFT]{--at:.44} .online #plate:not(.open) #allKeys{--at:.72}
   .online #plate .step{margin:0;bottom:8px;height:calc(var(--lanes) - 4px);--wide:calc((100% - 2 * var(--in) - 2 * var(--ends,0px)) / 10);width:calc(var(--wide) - 5px);left:calc(var(--in) + var(--ends,0px) + var(--i) * var(--wide) + 2.5px)}
   .online #plate.open .key:not(.step){margin:0;right:auto;width:calc(var(--k) - 4px);height:calc(var(--tall) / 5 - 4px);top:calc(7px + var(--r) * var(--tall) / 5);left:calc(var(--in) + var(--c) * var(--k))}
-  .online #plate.open .key:is([data-key=PROJECTS],[data-key=WORLD],[data-key=EXCITE],[data-key=LISTEN],[data-key=HOME],[data-key=SOUNDS],[data-key=SOURCE],[data-key=BODY],[data-key=FX],[data-key=INFO],[data-key=MIX],[data-key=STEP],[data-key=COLOUR],[data-key=DECK],[data-key=UNDO]){left:auto;right:calc(var(--in) + (5 - var(--c)) * var(--k))}
+  .online #plate.open .key:is([data-key=PROJECTS],[data-key=WORLD],[data-key=EXCITE],[data-key=MOD],[data-key=HOME],[data-key=SOUNDS],[data-key=SOURCE],[data-key=BODY],[data-key=FX],[data-key=INFO],[data-key=MIX],[data-key=STEP],[data-key=COLOUR],[data-key=DECK],[data-key=UNDO]){left:auto;right:calc(var(--in) + (5 - var(--c)) * var(--k))}
   .online #plate.open{--ends:62px} .online #plate.open [data-key=HAND]:not(.step),.online #plate.open [data-key=SHIFT]:not(.step){top:auto;bottom:8px;height:calc(var(--lanes) - 4px);width:56px}
   .online #plate.open [data-key=HAND]:not(.step){left:var(--in)} .online #plate.open [data-key=SHIFT]:not(.step){left:auto;right:var(--in)}
   .online #plate.open #allKeys{padding:0;width:52px;height:40px;top:calc(var(--tall) - 35px);right:calc(var(--in) + 3 * var(--k))}

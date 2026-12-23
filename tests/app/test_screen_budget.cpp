@@ -74,15 +74,11 @@ const std::vector<View>& budgetViews() {
         // SOUNDS: a sound on trial rings with each note; and a hand that turns BRIGHT four clicks a second, back and forth, with the trail behind it
         {"SOUNDS trial", [](Rig& r) { r.key(Key::PartK); r.ui->turn(6, 1); r.sv.now += 400; r.ui->tick(); }, nullptr},
         {"SOUNDS turn", [](Rig& r) { r.key(Key::PartK); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(f / 40 % 2 ? 7 : 6, f / 80 % 2 ? -1 : 1); }},
-        // LISTEN: four needles swinging the whole of their reach, each on a source of its own kind (here the numbers are the test's, not the engine's)
-        {"LISTEN meters", [](Rig& r) {
-            makeDemo(*r.pj);
-            const Mover l[] = {moverOn(MSRC_ZERO, 0, 1000), moverOn(MSRC_VEL, 1, -1000), moverOn(MSRC_VALUE, 2, 500), moverOn(moverWorld(0, 1), 3, 1000)};
-            for (int i = 0; i < 4; ++i) r.pj->sounds[0].movers[i] = l[i];
-            r.key(Key::Amp);
-        }, [](Rig& r, int f) {
-            for (int i = 0; i < 4; ++i) r.sv.listenNow[i] = (float)((f + i * 7) % 60) / 59.0f * (float)r.pj->sounds[0].movers[i].depth / 1000.0f;
-        }},
+        // MOD: four balloons at work, each going the whole of its reach, and the one opened on its string (the numbers are the test's, not the engine's)
+        {"MOD movers", [](Rig& r) { fourMovers(r); for (Mover& m : r.pj->sounds[0].movers) m.depth = 1000; r.key(Key::Amp); },
+         [](Rig& r, int f) { for (int i = 0; i < cap::kMovers; ++i) r.sv.moverNows[i].out = sinf((float)(f + i * 7) * 0.105f); }},   // a cycle in two seconds
+        {"MOD one mover", [](Rig& r) { fourMovers(r); r.pj->sounds[0].movers[0].depth = 1000; r.key(Key::Amp); r.key(Key::Right); },
+         [](Rig& r, int f) { r.sv.moverNows[0].out = sinf((float)f * 0.21f); }},
         {"MIX pump", [](Rig& r) { for (int i = 1; i < kSounds; ++i) r.sound(i).colour[engines::colour::DUCK] = 600; r.key(Key::Mixer); }, nullptr},   // nine faders pushed down by the kick
         // COLOUR and FX's two sends on a lane that plays: a bead rides the envelope back, the echoes and the tail light as they sound
         {"COLOUR hits", [](Rig& r) {
@@ -91,6 +87,10 @@ const std::vector<View>& budgetViews() {
             c[col::FILTER] = -550; c[col::RESO] = 450; c[col::ENV] = 500; c[col::DRIVE] = 600; c[col::DELAY] = 400; c[col::REVERB] = 700;
             r.key(Key::Grit);
         }, nullptr},
+        // MIX's own pages, a hand on each while the lane plays
+        {"MIX filter", [](Rig& r) { r.mixPage(MixPages::Filter); r.ui->turn(0, -40); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(0, f / 40 % 2 ? 1 : -1); }},
+        {"MIX delay", [](Rig& r) { r.mixPage(MixPages::SendA); r.ui->turn(1, 60); }, nullptr},
+        {"MIX reverb", [](Rig& r) { r.mixPage(MixPages::SendB); }, nullptr},
         {"FX echoes", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); r.ui->turn(2, 60); }, nullptr},
         {"FX tail", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_B); }, nullptr},
         {"FX insert", [](Rig& r) { r.pj->fx.amp[0][0] = 2; r.fxRow(FxMode::ROW_INSERT); }, nullptr},

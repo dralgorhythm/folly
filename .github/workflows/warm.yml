@@ -62,12 +62,14 @@ jobs:
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}", restore-keys: ccache-arm- }
       - run: cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null && cmake --build firmware/build -j"$(nproc)" > base-link.log 2>&1 && ccache -s
       # the link's memory table: what ci.yml's ARM job compares a PR with, under the key it looks for (the base's firmware sources)
-      - run: cp firmware/build/*.map base-link.map && echo "tree=$(git rev-parse HEAD:firmware)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_ENV"
+      - run: python3 tools/qemu_kernels.py firmware/build > base-counts.txt   # and what its kernels cost
+      - run: cp firmware/build/*.map base-link.map && echo "tree=$(git rev-parse HEAD:firmware)-$(git rev-parse --short HEAD:tests/qemu)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_ENV"
       - uses: actions/cache/save@v4
         with:
           path: |
             base-link.log
             base-link.map
+            base-counts.txt
           key: arm-link-map-${{ env.tree }}
       - run: tools/staged_build.sh || true   # its objects too; ci.yml judges it
       - uses: actions/cache/save@v4
@@ -100,5 +102,11 @@ jobs:
           emcmake cmake -S web -B build-web && cmake --build build-web -j"$(nproc)"
           emcmake cmake -S tests/play -B build-play && cmake --build build-play --target play_run -j"$(nproc)"
           ccache -s
+      - name: The card's kits, made as the host build makes them   # ci.yml's web job makes them too
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_LINKER_LAUNCHER: ""
+        run: python3 tools/card_files.py || true   # ci.yml judges it
       - uses: actions/cache/save@v4
         with: { path: .ccache, key: "ccache-web-${{ github.sha }}" }

@@ -55,20 +55,20 @@ struct CardFiles {
     CardFiles() {
         shippedPresets();
         alts.init(new KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
-        const std::string dir = std::string(DBOY_PLAY_DIR) + "/../../content/kits/";
+        const std::string dir = std::string(DBOY_PLAY_DIR) + "/../../content/kits/", made = std::string(DBOY_PLAY_DIR) + "/../../content/made/kits/";
         const auto bytes = [](const std::string& path) {
             std::ifstream f(path, std::ios::binary);
             return std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {});
         };
-        if (DIR* d = opendir((dir + "card").c_str())) {
+        if (DIR* d = opendir(made.c_str())) {
             while (dirent* e = readdir(d)) {
-                if (strstr(e->d_name, ".KIT")) kits.push_back(bytes(dir + "card/" + e->d_name));
+                if (strstr(e->d_name, ".KIT")) kits.push_back(bytes(made + e->d_name));
             }
             closedir(d);
         }
         const std::vector<uint8_t> t = bytes(dir + "ALTS.TXT");
         alts.parse((const char*)t.data(), (int)t.size());
-        if (kits.empty()) { printf("FAIL no kits in %s\n", dir.c_str()); exit(1); }
+        if (kits.empty()) { printf("FAIL no kits in %s\n", made.c_str()); exit(1); }
     }
 };
 const CardFiles& cardFiles() { static const CardFiles* c = new CardFiles; return *c; }
@@ -136,6 +136,7 @@ struct PlayServices : HostServices {   // the board's services: HostServices' ca
     const HitRing* hitRing() override { return inst->hitRing(); }
     float laneLevel(int l) override { return inst->laneLevel(l); }
     float listenOut(int l, int p) override { return inst->listenOut(l, p); }
+    MoverNow moverNow(int l, int i) override { return inst->moverNow(l, i); }
     bool worldView(int s, worlds::SlotView& o) override { return inst->worldView(s, o); }
     void auditionSample(int s) override { inst->auditionSample(s); }
     void auditionSlice(int s, int k) override { inst->auditionSlice(s, k); }

@@ -36,7 +36,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁ | press | WORLD | the lane's other world (A or B) |
 | ◁ | press | SOUNDS | the category before |
 | ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
-| three bars | press | anywhere | HOME, SOURCE, MIX, LISTEN: open the sound of the lane picked |
+| three bars | press | anywhere | HOME, SOURCE, MIX, MOD: open the sound of the lane picked |
 | three bars | SHIFT + | EXCITE, BODY, COLOUR | save the lane's sound as a preset |
 | three bars | SHIFT + | SOURCE | keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob |
 | three bars | press | STEP | the step under the cursor on or off |
@@ -58,6 +58,8 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | FX DESK | open the SLOTS row of the knob turned last |
 | three bars | press | FX SLOTS | back to the desk |
 | three bars | SHIFT + | FX SLOTS | a send's row, DUCK's or MIX's (PUNCH): that effect off while this Ground plays, or on again |
+| three bars | press | MIX'S PAGES | up a level: the effect's model and how loud it comes back, on the top knobs; again: down |
+| three bars | SHIFT + | MIX'S PAGES | the effect on show off while this Ground plays, or on again |
 | three bars | press | WORLD | choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
 | ▷ | press | HOME | the Ground after |
@@ -79,6 +81,7 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | press | SOUNDS | on KITS: asks before a kit you kept is deleted, and says why any other row stays (the lane is left alone) |
 | small ring | twice | SOUNDS | on KITS: the kit you kept is deleted from the card; UNDO straight after puts it back |
 | small ring | press | FX DESK | nothing: it works on SLOTS |
+| small ring | press | MIX'S PAGES | the effect on show back to its defaults (its model stays, and the lane's send) |
 | small ring | press | INFO SETUP | nothing |
 | small ring | press | FX SLOTS | the row's effect back to its defaults |
 | small ring | press | DECK SONG | take the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays) |
@@ -104,14 +107,15 @@ The device's messages say what happened; this page says how. Every page key open
 | F (top right row) | press | anywhere | opens PROJECTS; again: HOME |
 | D | press | anywhere | opens SOUNDS; again: HOME |
 | D | press | SOUNDS | back to the page before |
-| M (top right row) | press | anywhere | opens MIX; again: HOME |
+| M (top right row) | press | anywhere | opens MIX (MIX, FILTER, EFFECT A, EFFECT B); again: HOME |
 | sine wave | press | anywhere | opens WORLD (WORLD A, WORLD B); again: HOME |
 | tuning fork | press | anywhere | opens SOURCE (SOURCE, NOTES); again: HOME |
 | ring between dots | press | anywhere | opens STEP (STEPS, TRACKER, CHORD); again: HOME |
 | curve (left) | press | anywhere | opens EXCITE; again: HOME |
 | curve (middle) | press | anywhere | opens BODY; again: HOME |
 | two sliders | press | anywhere | opens COLOUR (COLOUR, COLOUR+); again: HOME |
-| ring with a dot (left) | press | anywhere | opens LISTEN; again: HOME |
+| ring with a dot (left) | press | anywhere | opens MOD (MOVERS, ONE MOVER); again: HOME |
+| ring with a dot (left) | hold | anywhere | MOD: + a turned knob: a mover starts to move what the knob sets, and the turn is how far; the knob itself stays (MIX: the lane whose knob it is) |
 | ring with a dot (middle) | press | anywhere | opens FX (DESK, SLOTS); again: HOME |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
 | double ring | press | anywhere | opens DECK (TABLE, SONG, CHANGES); again: HOME |
@@ -133,5 +137,5 @@ The device's messages say what happened; this page says how. Every page key open
 | lane keys 1-10 | SHIFT + | STEP | select the lane |
 | lane keys 1-10 | press | anywhere | select the lane, in silence |
 | lane keys 1-10 | press | MIX | play the lane's sound and select the lane |
-| lane keys 1-10 | hold | MIX | several at once: the top knobs turn those lanes together, each from where it is |
+| lane keys 1-10 | hold | MIX | several at once: the knobs in the lane's colour turn those lanes together, each from where it is |
 | lane keys 1-10 | SHIFT + | MIX | solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go |

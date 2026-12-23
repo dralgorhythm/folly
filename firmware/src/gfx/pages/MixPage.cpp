@@ -1,0 +1,81 @@
+#include <string.h>
+
+#include "app/FxParams.h"
+#include "app/Params.h"
+#include "fx/FxModels.h"
+#include "gfx/HitFace.h"
+#include "gfx/Names.h"
+#include "gfx/Cast.h"
+#include "gfx/pages/Surface.h"
+#include "gfx/scenes/Scene.h"
+#include "views/WorldView.h"
+
+// The pages beside MIX (app/modes/MixPages.h): what is done to every lane, each as a place edge to edge under its title.
+namespace gfx::page {
+
+namespace {
+constexpr uint32_t kGold = MixPages::kEverything;
+
+void easedPunch(const Ui& ui, int16_t v[kPunchValues]) {
+    memcpy(v, ui.project().fx.punch, sizeof(int16_t) * kPunchValues);
+    ui.easedFx(v, kPunchValues, FX_PUNCH);
+}
+
+// The mix's filter as that page's knobs say it: MODEL, CUTOFF, RESO (gfx/scenes/Beach.cpp)
+void beachOf(const int16_t mix[kPunchValues], int16_t v[cap::kSoundParams]) {
+    constexpr float kLeast = 0.5f, kMost = 14.0f, kTop = 127.0f;   // what its RESO goes through
+    const FilterShape s(fx::punchFilter(punchAmount(mix[kPunchAmount])), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), mix[kPunchReso]) * 10.0));
+    v[0] = s.highPass ? 2 : 0;   // count-ok: its models, low pass and high pass
+    while (v[1] < (int)kTop && cutHz(v[1]) < s.hz) ++v[1];
+    v[2] = (int16_t)clampi(jr((s.q - kLeast) * kTop / kMost), 0, (int)kTop);   // count-ok: RESO
+}
+
+// FILTER is the curve as a wave that comes in, the sampler's own FILTER scene on the mix's values
+void drawFilter(Canvas& cv, const Ui& ui, const UiFrameState& f) {
+    int16_t mix[kPunchValues], v[cap::kSoundParams] = {};
+    easedPunch(ui, mix);
+    if (mix[kPunchModel]) { drawPunched(cv, f, mix, kGold, 0); return; }
+    beachOf(mix, v);
+    const HitFaceIn in{core::unit::Sampler, v, f.plays, f.sounding, f.hitAgeMs, kGold, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)};
+    scenes::beachWave(cv, in, kGold);
+    if (f.active == 1 && !punchAmount(ui.project().fx.punch[kPunchAmount])) says(cv, "TURN FILTER TO HEAR RESO");   // count-ok: RESO's place
+}
+
+}  // namespace
+
+const Backdrop* mixBackdrop(const Ui& ui) {
+    static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
+    const MixPages& p = ui.mixPages();
+    switch (p.page()) {
+        case MixPages::Theatre: return nullptr;
+        case MixPages::SendA: case MixPages::SendB: return views::backdropOf(kUnits[p.view()]);
+        default: return views::backdropOf(core::unit::Sampler);
+    }
+}
+
+void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
+    const MixPages& p = ui.mixPages();
+    switch (p.page()) {
+        case MixPages::Filter: drawFilter(cv, ui, f); break;
+        default: drawFxScene(cv, ui, f, p.view(), {0, 0, kWidth, kHeight}); break;
+    }
+    if (ui.pattern().fxOff >> p.off() & 1) {   // off in this Ground: the place in the dark, and the words that say so
+        cv.fill(0, kMainTop, kWidth, kMainH, kBox, 150);
+        Text t;
+        t.add("OFF IN G").num((int)(&ui.pattern() - ui.project().grounds) + 1);
+        says(cv, t.c_str());
+    }
+    Text t;
+    t.add(GLYPH_OK "  ");
+    if (p.choosing()) {
+        cv.fill(names::kPadX, names::kTopY, kWidth - 2 * names::kPadX, 2 * names::kLine + 4, names::kPaper, 215, 12);
+        names::draw(cv, kGold, kWidth / 2, names::kTopY + 5, p.models(), p.model(), 26, [&](int i) { return p.modelName(i); });
+        t.add("DONE");
+        cv.text(F::kDisplay600_16, kWidth - 3 * names::kPadX, names::kTopY + 5 + names::kLine, t.c_str(), kGold, Align::Right, 5);
+        return;
+    }
+    p.title(t);
+    names::title(cv, t.c_str(), kGold);
+}
+
+}  // namespace gfx::page

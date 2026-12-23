@@ -38,7 +38,7 @@ branches, tests, staging and merges, and on how a release is audited (`docs/AUDI
 - **The screen is the instrument.** The first face of a page draws its state as shapes that move with the sound, not a text list or a blank
   field. A control shows the name players use, and says why when it does nothing. Docs name a knob by its label, never by a number.
 - **A feature ships with the presets, kit or Starter that shows it** (`docs/PRESET_STRATEGY.md`).
-- **Only the board can prove some things.** Those land behind a CMake option, default OFF, with a row in `docs/BOARD_TESTING.md`.
+- **Only the board can prove some things.** Those land behind a CMake option, default OFF, with a file in `docs/board_checks/`.
 - **One concern per PR**: moving code, changing behaviour and formatting are apart. A changed golden says why (`docs/manifest/`).
 - **Spend tokens and minutes on purpose.** Read big and generated files by range (LEDGER, HARDWARE_AUDIT, CHANGE_MANIFEST, `Fonts.cpp`, goldens).
   A reviewer sends every finding at once, the author fixes all and pushes once: a push is a full CI run. Ask GitHub, not
