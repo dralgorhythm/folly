@@ -243,8 +243,33 @@ struct LaneHead {
     // phrases (design section 15, F01; appended, all 0 in a new lane). LENGTH is `len`: the phrase plays its first `len` steps, looping
     uint16_t phrase;   // SRC_PHRASE: the phrase's id (Phrase::id), found in Project::phrases; 0 none (the lane is silent)
     uint8_t rotate;    // the step it starts on, 0..cap::kPhraseSteps-1 (wraps at the phrase's length)
-    uint8_t rate;      // PhraseRate
+    uint8_t rates;     // two PhraseRates, read through phraseRate and ownRate below: the phrase's, and SPEED, that of the lane's own steps (above
+                       // kOwnRateAt: 0, as written, in every file from before it)
 };
+constexpr int kOwnRateAt = 2;   // count-ok: the bits a phrase's rate has
+constexpr uint8_t kRatesMask = (1u << kOwnRateAt) - 1u;
+static_assert(kPhraseRates <= kRatesMask + 1, "a rate fits its bits");
+inline uint8_t phraseRate(const LaneHead& h) { return h.rates & kRatesMask; }
+inline uint8_t stepRate(const LaneHead& h) { return (uint8_t)(h.rates >> kOwnRateAt); }   // SPEED as it is set, whatever the lane plays now
+inline uint8_t ownRate(const LaneHead& h) { return h.source <= SRC_EUCLID ? stepRate(h) : (uint8_t)PR_NORMAL; }   // SPEED as it is heard: a lane that plays its own steps
+inline void setPhraseRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~kRatesMask) | r); }
+inline void setStepRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & kRatesMask) | r << kOwnRateAt); }
+
+// SPEED: where a lane that plays its own steps at `rate` is on step line `place` of pass `pass` of a Ground `len` steps long. HALF plays what it would
+// play in one pass over two, and DOUBLE plays two passes in one, so the lane stays in step with the Ground whatever its LENGTH. `k`: 0 on the line, 1
+// half a step on (DOUBLE alone has a step there). False: no step starts here.
+struct OwnPlace { uint32_t place, pass; };   // the line and the pass a lane as written would be on
+inline bool ownPlace(uint8_t rate, uint32_t place, uint32_t pass, uint32_t len, int k, OwnPlace& o) {
+    if (rate == PR_HALF) {
+        const uint32_t run = (pass & 1u) * len + place;
+        o = {run / 2, pass / 2};
+        return !(run & 1u) && !k;
+    }
+    if (rate != PR_DOUBLE) { o = {place, pass}; return !k; }
+    const uint32_t run = 2 * place + (uint32_t)k;
+    o = run < len ? OwnPlace{run, 2 * pass} : OwnPlace{run - len, 2 * pass + 1};
+    return true;
+}
 
 // ---- a world slot's setup: what a Ground stores, not the running state (worlds/WorldHost.h Slot)
 // QUANTIZE's grid (worlds::quantize, worlds::lead take it in ticks). Append-only: files store the enum, never ticks.
@@ -558,9 +583,9 @@ inline int swingOf(const Project& pj, const Ground& g) { return swingOf(pj, g.sw
 inline uint16_t& bpmHome(Project& pj, Ground& g) { return g.bpm == kFollowBpm ? pj.bpm : g.bpm; }
 inline uint8_t& swingHome(Project& pj, Ground& g) { return g.swing == kFollowSwing ? pj.swing : g.swing; }
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
-// the SDRAM heap, 2 x 167,304 B today. Grow either: change the number here and say so in the PR.
-static_assert(sizeof(Ground) == 8624, "Ground changed size. A new field: write it at the END of its record in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // laneFxOff: +4 B, +4 B alignment   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
-static_assert(sizeof(Project) == 167304, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // laneFxOff: +128 B (16 Grounds x 8 B)   // a lane's LOW, MID, HIGH and COMP: +40 B (10 sounds x 4 B)   // the mix's DRIVE, BITS, RATE and INTO REVERB: +8 B   // a lane's own effects: +680 B (10 sounds x 68 B)   // four movers a sound in place of LISTEN's columns: +320 B (10 sounds x 32 B)   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
+// the SDRAM heap, 2 x 167,344 B today. Grow either: change the number here and say so in the PR.
+static_assert(sizeof(Ground) == 8624, "Ground changed size. A new field: write it at the END of its record in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // SLIDE: +40 B (10 sounds x 4 B)   // laneFxOff: +4 B, +4 B alignment   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
+static_assert(sizeof(Project) == 167344, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // laneFxOff: +128 B (16 Grounds x 8 B)   // a lane's LOW, MID, HIGH and COMP: +40 B (10 sounds x 4 B)   // the mix's DRIVE, BITS, RATE and INTO REVERB: +8 B   // a lane's own effects: +680 B (10 sounds x 68 B)   // four movers a sound in place of LISTEN's columns: +320 B (10 sounds x 32 B)   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).

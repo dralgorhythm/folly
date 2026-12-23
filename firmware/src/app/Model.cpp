@@ -376,6 +376,8 @@ void sanitize(Ground& g) {
         }
         if (h.follow == i) h.follow = (uint8_t)(i == 0 ? 1 : 0);
         fitHits(h);
+        if (phraseRate(h) >= kPhraseRates) setPhraseRate(h, PR_NORMAL);
+        if (stepRate(h) >= kPhraseRates) setStepRate(h, PR_NORMAL);
     }
     Progression& p = g.prog;
     for (ChordSlot& c : p.slots) {

@@ -1,18 +1,18 @@
 LOFT: factory sample pack for the Folly firmware (tools/sample_pack.py)
 
 Made for Folly from recordings in these collections (tools/sample_make.py; the recipes are in the repository, src/samples.json):
-  tr: Fischer drum machine samples (https://github.com/tidalcycles/sounds-tr808-fischer), by Michael Fischer (Technopolis), commit 85fbecf1bec32553395625ea659e2a56dfd7c0e1, licence CC0-1.0
-  fugue: Stargate sample pack: Fugue State Audio (https://github.com/stargatedaw/stargate-sample-pack), by Fugue State Audio, commit dbfd6ec52d4ed53b60bdbea5fc6adf295127c027, licence CC0-1.0
-  black: Black And Blue Basses (https://github.com/sfzinstruments/karoryfer.black-and-blue-basses), by Karoryfer Samples, commit 6e7d674cdb41be7a54dbccb15472401ad01099b9, licence CC0-1.0
-  growl: Growlybass (https://github.com/sfzinstruments/karoryfer.growlybass), by Karoryfer Samples, commit 4f483268fc66b5a6d5781d421c0d11b8d08d3fc6, licence CC0-1.0
-  cyborg: String Cyborgs (https://github.com/sfzinstruments/karoryfer.string-cyborgs), by Karoryfer Samples, commit f2238b3e36ae64c6383356221dc89c9c476c7b11, licence CC0-1.0
-  cyb: cybernetic-samples (https://github.com/d0kt0r0/cybernetic-samples), by the Cybernetic Orchestra, commit 47b394009fbd75a6a43215f5753f66c365bf70e1, licence CC0-1.0
-  tine: jRhodes3d (https://github.com/sfzinstruments/jlearman.jRhodes3d), by Jeffrey Learman, commit 4508215a0ec6613a2af19d6f4dc7b329e0e7bba0, licence CC-BY-4.0
-  sc: supercontinent sample bank (https://github.com/dktr0/supercontinent), by Eldad Tsabary, Chiho Oka, Abhinay Khoparzi and the supercontinent ensemble, commit 9c9d2c5392164d323a28c1d2730b04174f5e6f97, licence CC0-1.0
-  vsco: VSCO 2 Community Edition (https://github.com/sgossner/VSCO-2-CE), by Versilian Studios (Sam Gossner, Simon Dalzell), commit 440300901dfe9275fd84e0b7763af1f8443ae62e, licence CC0-1.0
-  swirl: Swirly Drums (https://github.com/sfzinstruments/karoryfer.swirly-drums), by Karoryfer Samples, commit c40dafe0011cb2e54c0c220ff0fa308a11fc60f5, licence CC0-1.0
-  fpw: FreePats world percussion (https://github.com/freepats/world-percussion), by Xavimart, Gonzalo and Roberto (FreePats), commit e54eb2912a0d6d4444ab205d52f778e27da0fc96, licence CC0-1.0
-  karo: Stargate sample pack: Karoryfer percussion (https://github.com/stargatedaw/stargate-sample-pack), by Karoryfer Samples, commit dbfd6ec52d4ed53b60bdbea5fc6adf295127c027, licence CC0-1.0
+  tr: Fischer drum machine samples (https://github.com/tidalcycles/sounds-tr808-fischer), by Michael Fischer (Technopolis), commit 85fbecf1bec32553395625ea659e2a56dfd7c0e1, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  fugue: Stargate sample pack: Fugue State Audio (https://github.com/stargatedaw/stargate-sample-pack), by Fugue State Audio, commit dbfd6ec52d4ed53b60bdbea5fc6adf295127c027, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  black: Black And Blue Basses (https://github.com/sfzinstruments/karoryfer.black-and-blue-basses), by Karoryfer Samples, commit 6e7d674cdb41be7a54dbccb15472401ad01099b9, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  growl: Growlybass (https://github.com/sfzinstruments/karoryfer.growlybass), by Karoryfer Samples, commit 4f483268fc66b5a6d5781d421c0d11b8d08d3fc6, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  cyborg: String Cyborgs (https://github.com/sfzinstruments/karoryfer.string-cyborgs), by Karoryfer Samples, commit f2238b3e36ae64c6383356221dc89c9c476c7b11, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  cyb: cybernetic-samples (https://github.com/d0kt0r0/cybernetic-samples), by the Cybernetic Orchestra, commit 47b394009fbd75a6a43215f5753f66c365bf70e1, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  tine: jRhodes3d (https://github.com/sfzinstruments/jlearman.jRhodes3d), by Jeffrey Learman, commit 4508215a0ec6613a2af19d6f4dc7b329e0e7bba0, licence CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)
+  sc: supercontinent sample bank (https://github.com/dktr0/supercontinent), by Eldad Tsabary, Chiho Oka, Abhinay Khoparzi and the supercontinent ensemble, commit 9c9d2c5392164d323a28c1d2730b04174f5e6f97, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  vsco: VSCO 2 Community Edition (https://github.com/sgossner/VSCO-2-CE), by Versilian Studios (Sam Gossner, Simon Dalzell), commit 440300901dfe9275fd84e0b7763af1f8443ae62e, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  swirl: Swirly Drums (https://github.com/sfzinstruments/karoryfer.swirly-drums), by Karoryfer Samples, commit c40dafe0011cb2e54c0c220ff0fa308a11fc60f5, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  fpw: FreePats world percussion (https://github.com/freepats/world-percussion), by Xavimart, Gonzalo and Roberto (FreePats), commit e54eb2912a0d6d4444ab205d52f778e27da0fc96, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  karo: Stargate sample pack: Karoryfer percussion (https://github.com/stargatedaw/stargate-sample-pack), by Karoryfer Samples, commit dbfd6ec52d4ed53b60bdbea5fc6adf295127c027, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
 Changes: cut, played as patterns, pitched, stretched, filtered, coloured and normalised (mono, 48 kHz).
 
 file <- the recordings it is made from

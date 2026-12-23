@@ -1,9 +1,9 @@
 SHED: factory sample pack for the Folly firmware (tools/sample_pack.py)
 
 Made for Folly from recordings in these collections (tools/sample_make.py; the recipes are in the repository, src/samples.json):
-  vcsl: Versilian Community Sample Library (VCSL) (https://github.com/sgossner/VCSL), by Sam Gossner and the VCSL contributors, commit c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e, licence CC0-1.0
-  esc10: ESC-10 (https://github.com/karolpiczak/ESC-50), by Karol J. Piczak, commit 33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6, licence CC-BY-3.0. Only clips of the ESC-10 subset (the CC BY part of ESC-50) whose own Freesound licence is CC0; each clip's author is named below
-  speech: Speech Commands v0.02, test files (https://storage.googleapis.com/download.tensorflow.org/data/speech_commands_test_set_v0.02.tar.gz), by Pete Warden, Google, and its volunteer speakers, sha256 cc2a00c1147c2254e9be3fa0f779d8c17421dc349b86366567a8edfa9acd51df, licence CC-BY-4.0
+  vcsl: Versilian Community Sample Library (VCSL) (https://github.com/sgossner/VCSL), by Sam Gossner and the VCSL contributors, commit c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  esc10: ESC-10 (https://github.com/karolpiczak/ESC-50), by Karol J. Piczak, commit 33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6, licence CC-BY-3.0 (https://creativecommons.org/licenses/by/3.0/). Only clips of the ESC-10 subset (the CC BY part of ESC-50) whose own Freesound licence is CC0; each clip's author is named below
+  speech: Speech Commands v0.02, test files (https://storage.googleapis.com/download.tensorflow.org/data/speech_commands_test_set_v0.02.tar.gz), by Pete Warden, Google, and its volunteer speakers, sha256 cc2a00c1147c2254e9be3fa0f779d8c17421dc349b86366567a8edfa9acd51df, licence CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/)
 Changes: cut, played as patterns, pitched, stretched, filtered, coloured and normalised (mono, 48 kHz).
 
 file <- the recordings it is made from
