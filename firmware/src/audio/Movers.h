@@ -31,7 +31,7 @@ struct MoverSum {
 
     // What a sounding note has of its own (MoverHost::note): the movers that go by its hit, on a target each voice reads.
     enum class Own : uint8_t { No, Run, Held, Glide };   // a wave that runs from the note; a value it took; VEL or VALUE, gliding to its own
-    struct Each { WaveSet wave; uint32_t seed; float gain, mine; Own own; uint8_t target; bool vel, fresh; };
+    struct Each { const app::Mover* mover; uint32_t seed; float gain, mine; Own own; uint8_t target; bool vel, fresh; };
     Each each[cap::kMovers];
     float whole[NoteMove::kTargets];   // the points and PITCH before they are held to -1..1
     float close;                       // how far an older note goes towards its own this block: all the way, but in a glide
@@ -82,8 +82,11 @@ class MoverHost {
     // `d`: the lane's engine (null: silent, or a sampler: no points of its own). `bends`: PITCH reaches it. `seed`: the song's dice.
     void block(int lane, const app::Mover* movers, const engines::EngineDesc* d, bool bends, const Block& b, uint32_t seed, MoverSum& out) {
         Lane& L = lanes_[lane];
-        out = MoverSum{};
+        for (float& v : out.point) v = 0.0f;   // (each[]'s waves are written where they are used: 200 bytes not cleared for every lane)
+        for (float& v : out.lane) v = 0.0f;
+        for (MoverSum::Each& e : out.each) e.own = MoverSum::Own::No;
         out.close = 1.0f;
+        out.notes = false;
         for (int i = 0; i < cap::kMovers; ++i) {
             Run& R = L.run[i];
             const app::Mover& m = movers[i];
@@ -120,14 +123,15 @@ class MoverHost {
             const MoverSum::Each& e = sum.each[i];
             if (e.own == MoverSum::Own::No) continue;
             const bool run = e.own == MoverSum::Own::Run;
+            const WaveSet s = run ? waveOf(*e.mover) : WaveSet();
             if (e.fresh) take(n, i, L.run[i]);
             else if (run) {
                 WaveRun w;
                 w.at = n.at[i];
                 w.cycle = n.cycle[i];
                 w.up = 1.0f;
-                w.done = e.wave.start == WaveStart::Once && w.at >= WaveRun::lastPlace();
-                w.advance(e.wave, b.seconds, b.ticksPerSecond);
+                w.done = s.start == WaveStart::Once && w.at >= WaveRun::lastPlace();
+                w.advance(s, b.seconds, b.ticksPerSecond);
                 n.at[i] = w.at;
                 n.cycle[i] = (uint16_t)w.cycle;
             } else if (e.own == MoverSum::Own::Glide) {
@@ -135,8 +139,8 @@ class MoverHost {
             }
             float v = n.at[i];
             if (run) {
-                v = waveAt(e.wave, {n.at[i], n.cycle[i]}, e.seed);
-                if (n.age < e.wave.fadeSec) v *= n.age / e.wave.fadeSec;
+                v = waveAt(s, {n.at[i], n.cycle[i]}, e.seed);
+                if (n.age < s.fadeSec) v *= n.age / s.fadeSec;
             }
             own[e.target < cap::kListenPoints ? (int)e.target : NoteMove::kBend] += v * e.gain - e.mine;
         }
@@ -257,7 +261,6 @@ class MoverHost {
                 WavePlace at;
                 if (s.start == WaveStart::EachNote || s.start == WaveStart::Once) {
                     own = MoverSum::Own::Run;
-                    each.wave = s;
                     R.runs = true;
                     if (L.hit || R.fresh) R.wave.begin(s, L.hits);
                     else R.wave.advance(s, b.seconds, b.ticksPerSecond);
@@ -294,6 +297,7 @@ class MoverHost {
             R.fresh = false;
             if (own != MoverSum::Own::No && smooth && m.target <= app::MTGT_PITCH) {   // (what the engine reads at the hit alone, its voices keep by themselves)
                 each.own = own;
+                each.mover = &m;
                 each.seed = seed;
                 each.target = m.target;
                 each.gain = gain;
