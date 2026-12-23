@@ -13,9 +13,10 @@
 #include "fx/FxPunch.h"
 #include "fx/FxReverb.h"
 #include "fx/FxTone.h"
+#include "fx/lane/LaneRack.h"
 
 // The effects section. The parts' signals come in on one buffer pair each:
-//   part -> [AMP insert, if on and it holds an amp slot] -> dry bus
+//   part -> [AMP insert, if on and it holds an amp slot] -> [its three slots, fx/lane] -> dry bus
 //   part -> x send -> DELAY, REVERB, CHORUS (100% wet) -> x return -> bus
 //   bus -> [PUNCH] -> [LOW MID HIGH] -> [COMP] -> [WIDTH] -> out
 // A part's send is smoothed, so a knob or a p-lock never clicks. An effect with nothing coming in and nothing left in its tail goes to sleep
@@ -29,6 +30,7 @@ class FxSection {
     static constexpr int kChunk = 64;
     enum Eff { DELAY, REVERB, CHORUS, EFFECTS };
 
+    ~FxSection() { delete rack_; }   // (the board never does; the host tests make hundreds)
     void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
     void apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again
     // What the CPU governor has taken from the effects (bit n = cost::Action n; cost/Degrade.h): the shared ones in `fxMask`, each part's amp in
@@ -42,6 +44,11 @@ class FxSection {
     void process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n);
     void setReverbProbe(int probe) { reverb_.setProbe(probe); }   // board K2 only: FxReverb::setProbe
     void setAmpLiteProbe(bool on) { FxAmp::setLiteProbe(on); degDirty_ = true; }   // board K6 only: every amp held at LITE (its cost)
+    // A lane's own effects (fx/lane/LaneFx.h), control rate. The project does not hold them yet (#1240): tests and the board's timing build set them.
+    void setLane(int part, const lane::Settings& s) { rack_->set(part, s); }
+    void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
+    const lane::LaneRack& lanes() const { return *rack_; }
+    static void setLaneLines(int lines) { laneLines_ = lines; }   // before init: a bench with little memory takes fewer (0: every lane plays dry)
     // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
     // RELEASE and master DEPTH (control rate)
     void duckHit(int offset) { duck_.hit(offset); }
@@ -99,7 +106,7 @@ class FxSection {
 
     float tailPeak(int e) const { return peak_[e]; }
     bool asleep(int e) const { return sleeping_[e]; }
-    bool ringing() const { return !(sleeping_[DELAY] && sleeping_[REVERB] && sleeping_[CHORUS]); }   // an echo, or a tail that has not died away
+    bool ringing() const { return !(sleeping_[DELAY] && sleeping_[REVERB] && sleeping_[CHORUS]) || (inited_ && rack_->ringing()); }   // an echo, or a tail that has not died away
     bool ampResting(int part) const { return slotOf_[part] < 0 || amp_[slotOf_[part]].resting(); }
     float sendLevel(int part, int e) const { return send_[part][e].tgt; }
     bool ampRunning(int p) const { return slotOf_[p] >= 0 && amp_[slotOf_[p]].running(); }
@@ -108,7 +115,7 @@ class FxSection {
     int ampSlot(int part) const { return slotOf_[part]; }
     uint8_t ampHeld() const;   // a bit per part holding a slot (its amp sounding or fading): the one home of the binding, which the cost reads
     // Where the section's cycles go (the board hands in the cycle counter; the host leaves it null and every number stays 0). Running sums
-    // written by the audio interrupt: mix = the faders and the dry sum, amp = the parts' amps, eff = each shared effect with its send bus.
+    // written by the audio interrupt: mix = the faders and the dry sum, amp = the parts' amps and their slots, eff = each shared effect with its send bus.
     struct Cycles { uint64_t mix = 0, amp = 0, eff[EFFECTS] = {}, comp = 0, punch = 0; };
     // The sums live on the heap (SDRAM on the board), allocated with the counter: a build that never sets one spends no internal RAM.
     void setCycleCounter(uint32_t (*fn)()) { if (fn && !cycles_) cycles_ = new Cycles; cyc_ = fn; }
@@ -165,6 +172,8 @@ class FxSection {
     int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
+    lane::LaneRack* rack_ = nullptr;   // on the heap (SDRAM on the board), its lines too
+    static inline int laneLines_ = cap::kLaneFxRunning;
 };
 
 }  // namespace fx

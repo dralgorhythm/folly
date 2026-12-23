@@ -1,0 +1,127 @@
+// A lane's three slots inside the effects section (fx/lane/LaneRack.h): they change their own lane and no other, stand before the fader and the
+// sends, ring on when the lane stops, follow the tempo, and are gone when the section is cleared.
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include <vector>
+
+#include "app/FxParams.h"
+#include "fx/FxSection.h"
+
+namespace {
+constexpr float kSr = 44100.0f;
+constexpr int kBlock = 32, P = fx::FxSection::kSounds;
+int fails = 0;
+void ok(bool good, const char* what) {
+    printf("%s %s\n", good ? "  " : "FAIL", what);
+    fails += !good;
+}
+
+struct Rig {
+    std::unique_ptr<fx::FxSection> s = std::make_unique<fx::FxSection>();
+    app::FxSettings f;
+    float l[P][kBlock], r[P][kBlock], gain[P];
+    int at = 0, bpm = 120;
+    Rig() {
+        app::defaultFx(f);
+        s->init(kSr);
+        for (float& g : gain) g = 1.0f;
+        s->apply(f, bpm);
+    }
+    void put(int lane, core::UnitId effect, int wet) {
+        fx::lane::Settings w;
+        w.rec[0].effect = effect;
+        fx::lane::defaults(*fx::lane::find(effect), w.rec[0].v);
+        w.rec[0].v[fx::lane::WET] = (int16_t)wet;
+        s->setLane(lane, w);
+    }
+    // a block with the lanes of `mask` playing a tone each; the left of the mix goes on the end of `out`
+    void block(uint32_t mask, std::vector<float>& out) {
+        float *pl[P], *pr[P], ol[kBlock] = {}, orr[kBlock] = {};
+        for (int p = 0; p < P; ++p) {
+            pl[p] = l[p];
+            pr[p] = r[p];
+            for (int i = 0; i < kBlock; ++i) l[p][i] = r[p][i] = (mask >> p) & 1u ? 0.2f * std::sin(0.02f * (float)(p + 2) * (float)(at + i)) : 0.0f;
+        }
+        s->apply(f, bpm);
+        if (s->active()) s->process(pl, pr, gain, mask, ol, orr, kBlock);
+        out.insert(out.end(), ol, ol + kBlock);
+        at += kBlock;
+    }
+    std::vector<float> play(uint32_t mask, float seconds) {
+        std::vector<float> out;
+        for (int b = (int)(seconds * kSr) / kBlock; b-- > 0;) block(mask, out);
+        return out;
+    }
+};
+float peak(const std::vector<float>& v, size_t from = 0) {
+    float p = 0.0f;
+    for (size_t i = from; i < v.size(); ++i) p = std::fmax(p, std::fabs(v[i]));
+    return p;
+}
+}  // namespace
+
+int main() {
+    using namespace core;
+    {
+        Rig a;
+        ok(!a.s->active(), "empty slots: the section has nothing to do");
+        a.put(3, unit::LaneDelay, 0);
+        ok(!a.s->active(), "WET at 0: nor then");
+        a.put(3, unit::LaneDelay, 500);
+        ok(a.s->active(), "an effect with some WET: it has");
+    }
+    {   // MAIN's glide and the like are the same in both: lane 2 alone, with and without an effect on lane 0
+        Rig a, b;
+        a.f.send[2][0] = b.f.send[2][0] = 40;   // (both sections run)
+        b.put(0, unit::LaneCrush, 1000);
+        ok(a.play(4, 0.5f) == b.play(4, 0.5f), "an effect on one lane leaves the others as they were, bit for bit");
+    }
+    {
+        Rig a;
+        a.put(1, unit::LaneDelay, 1000);
+        a.play(2, 1.0f);
+        ok(a.s->ringing(), "a delay that has heard something rings");
+        const float after = peak(a.play(0, 0.3f));
+        ok(after > 0.02f, "the lane stops and its echoes go on");
+        a.gain[1] = 0.0f;
+        ok(peak(a.play(0, 0.1f)) == 0.0f, "the fader stands after the slots: down, and nothing is heard");
+        a.gain[1] = 1.0f;
+        a.play(0, 12.0f);
+        ok(!a.s->ringing(), "and in the end it sleeps");
+        a.play(2, 1.0f);
+        a.s->clear();
+        ok(!a.s->ringing() && peak(a.play(0, 0.5f)) == 0.0f, "cleared: no echo is left");
+        a.s->setLane(1, fx::lane::Settings());
+        a.play(0, 0.1f);
+        ok(!a.s->active(), "the slot emptied: the section has nothing to do again");
+    }
+    {   // the shared REVERB hears the lane with its effect on it
+        Rig a;
+        a.f.send[1][1] = 127;
+        a.put(1, unit::LaneDelay, 1000);
+        a.play(2, 1.0f);
+        a.gain[1] = 1.0f;
+        const float tail = peak(a.play(0, 1.0f), (size_t)(0.6f * kSr));
+        ok(tail > 0.005f, "a send hears the slots");
+    }
+    {   // an eighth dotted: 375 ms at 120, 750 at 60
+        for (const int bpm : {120, 60}) {
+            Rig a;
+            a.bpm = 90;
+            a.put(0, unit::LaneDelay, 1000);
+            a.play(0, 0.2f);
+            a.bpm = bpm;
+            a.play(0, 2.0f);
+            a.play(1, 0.02f);
+            const std::vector<float> echo = a.play(0, 1.0f);
+            size_t i = 0;
+            while (i < echo.size() && std::fabs(echo[i]) < 0.02f) ++i;
+            const float ms = 1000.0f * ((float)i / kSr + 0.02f), want = 0.75f * 60000.0f / (float)bpm;
+            printf("     %d BPM: the first echo at %.0f ms, wanted %.0f\n", bpm, ms, want);
+            ok(std::fabs(ms - want) < 12.0f, "TIME follows the tempo");
+        }
+    }
+    printf("%s lane_rack\n", fails ? "FAIL" : "ok");
+    return fails != 0;
+}

@@ -1,0 +1,37 @@
+#pragma once
+#include "core/capacity/Voices.h"
+#include "fx/lane/LaneFx.h"
+
+// Every lane's three slots, and the pool of units they share: the effects section holds one (fx/FxSection.h) and runs a lane's chain where its
+// amp stands, before the fader, PUMP and the sends. A lane with nothing in its slots costs one bit in a mask.
+namespace fx {
+namespace lane {
+
+class LaneRack {
+   public:
+    LaneRack(float sampleRate, int lines);
+    void set(int lane, const Settings& s);   // control rate; the same settings again cost a compare
+    void setBpm(float bpm);                  // DELAY's note lengths
+    void move(int lane, int record, int k, float offset) { chain_[lane].move(record, k, offset); look(lane); }   // LaneChain::move
+    void shed(int lane, uint8_t records) { chain_[lane].shed(records); }
+    const Settings& settings(int lane) const { return set_[lane]; }
+
+    bool active() const { return busy_ != 0; }
+    bool busy(int lane) const { return (busy_ >> lane) & 1u; }   // has to run, whether or not the lane plays
+    bool ringing() const;                    // a tail may still sound
+    void step() { pool_.step(); }            // once a block, before the lanes
+    void process(int lane, float* l, float* r, int n, bool sounding);
+    void clear();
+    float cost(int lane) const { return chain_[lane].cost(); }
+
+   private:
+    void look(int lane) { const uint32_t bit = 1u << lane; busy_ = chain_[lane].idle() ? busy_ & ~bit : busy_ | bit; }
+    LaneFxPool pool_;
+    LaneChain chain_[cap::kLanes];
+    Settings set_[cap::kLanes];
+    float bpm_ = 120.0f;
+    uint32_t busy_ = 0;
+};
+
+}  // namespace lane
+}  // namespace fx
