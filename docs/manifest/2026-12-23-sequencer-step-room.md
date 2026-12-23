@@ -1,10 +1,1 @@
-# The sequencer's step costs about a tenth less (#1486)
-
-`seq.step` goes from 15,856 to 14,126 instructions and `seq.step.fill` from 22,353 to 20,206, with the same notes at the same samples.
-
-Two rows of the whole instrument go up: `stress.mix` 153,251 to 158,881 and `stress.retune` 184,191 to 194,646. Both scenes tell the load control
-what the block before cost, so a cheaper step makes it give up less. Compared block by block with main:
-
-- `stress.mix`, block 1181: the sequencer is 1,000 cheaper, and the AMP runs again (its power stage, cabinet and preamp are 7,400) where the load
-  control had it off. One PRISM voice falls in another block. A block is late from about 180,000.
-- `stress.retune`, block 296: 11,400 more, block 295 1,800 less, and the dearest block (0, before the row's window) 1,800 less.
+| 2026-12-23 | The sequencer's step costs about a tenth less (#1486), and two rows of the whole instrument go up | `docs/LEDGER.md`: `seq.step` 15,856 to 14,126, `seq.step.fill` 22,353 to 20,206; `stress.mix` 153,251 to 158,881, `stress.retune` 184,191 to 194,646 | The two scenes tell the load control what the block before cost, so a cheaper step makes it give up less. In `stress.mix`'s dearest block the sequencer takes less and the AMP runs again, where the load control had it off. In `stress.retune` one block (296) takes 11,400 more and the one before it 1,800 less. Both stay where they must: a block is late from about 180,000 in the mix, and `stress.retune`'s ceiling is 205,891. No note moves | The integrator, room for SPEED and SLIDE |
