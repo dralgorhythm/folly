@@ -98,7 +98,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 
 ## keep | Keep it
 
-Folly keeps what you are doing. When nothing plays and your hands are still, it writes the song to the card, and it is there when you switch on again. Stop the music before you pull the plug: it does not write while it plays.
+Folly keeps what you are doing. When nothing plays and your hands are still, it writes the song to the card, and it is there when you switch on again. While the music plays it writes every 20 seconds or so, as soon as your hands rest for a moment. If the power goes, you lose only what you changed since then. Stop the music first and you lose nothing.
 
 To put a song on the shelf, open {{key:PROJECTS}} and hold {{key:SHIFT}} while you press {{key:OK}}. From `DEMO` or a new song it goes into the first empty slot. A copy in another slot gets a number after its name. To give a song a name of its own, turn {{knob:PROJECTS/CURSOR}} and {{knob:PROJECTS/CHARACTER}} on its row, then save it again.
 
