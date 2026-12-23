@@ -17,9 +17,8 @@ A preset's number is its **id**. It never changes meaning, projects store it, an
 | 900-999 | in the firmware | `app/Params.cpp` | the engines' built-in rows. Never a card file's |
 | 1000- | the card only | SAVE on the panel, `tools/prs.py new` | the player's |
 
-**The translated ones.** They were CATHODE presets. The originals are `tests/ref/content`, still made by the generators above from the ratings and votes in
-`content/data`. `tools/cathode_migrate.py` translates them (`content/prism-migrated`, with a report and a grade each) and `tools/cathode_swap.py` puts those that pass
-on the card. So a translated preset is changed by its original or the translator, never by hand.
+**The translated ones.** They were CATHODE presets. The originals are `tests/ref/content`. `tools/cathode_migrate.py` translated them once, and
+`content/prism-migrated` (with a report and a grade each) has been their source since: change a preset there, then `tools/cathode_swap.py` puts those that pass on the card.
 
 **Every preset is as loud as its role asks** (`tools/card_levels.py`, `engine_presets.py trim`; targets in `content/engines/presets.json`), so stepping through a role does not
 jump. Loading keeps the lane's own LEVEL and PAN.
