@@ -89,6 +89,7 @@ static void testRoundTrip() {
 
 // A Ground saved before Ground::flatNinths plays its MIN9 steps as it did; one with none takes the smoother ninth from its first.
 static void testOldNinths() {
+    constexpr int kCut = 7;   // count-ok: flatNinths, and what came after it: fitted, plainPeak, laneFxOff
     int min9 = 0;
     while (app::kChords[min9].count != app::kNinth) ++min9;
     for (int chord : {min9, 1}) {
@@ -100,9 +101,9 @@ static void testOldNinths() {
         ok(load(f, b) && !b.grounds[0].flatNinths && !memcmp(&a, &b, sizeof a), "a song written now has today's ninth and today's PEAK");
         const size_t gr = (size_t)findSection(f, kTagGround), rec = gr + 12 + 1;   // (the section's head, the Ground's number, then its first record)
         const int len = f[rec] | f[rec + 1] << 8, size = f[gr + 8] | f[gr + 9] << 8;
-        f.erase(f.begin() + (long)rec + 2 + len - 3, f.begin() + (long)rec + 2 + len);   // (flatNinths, and what came after it: fitted, plainPeak)
-        f[rec] = (uint8_t)(len - 3);
-        f[gr + 8] = (uint8_t)(size - 3); f[gr + 9] = (uint8_t)((size - 3) >> 8);
+        f.erase(f.begin() + (long)rec + 2 + len - kCut, f.begin() + (long)rec + 2 + len);
+        f[rec] = (uint8_t)(len - kCut);
+        f[gr + 8] = (uint8_t)(size - kCut); f[gr + 9] = (uint8_t)((size - kCut) >> 8);
         restamp(f);
         ok(load(f, b) && b.grounds[0].flatNinths == (chord == min9), "an older one keeps its own, where it has one");
         ok(b.grounds[0].plainPeak && !b.grounds[1].plainPeak, "and its plain PEAK; a Ground it says nothing of is new");
@@ -414,8 +415,10 @@ static void testHarmony() {
     const LaneHead& l = h.lanes[1];
     ok(a.grounds[4].fxOff == (1u << app::OFF_REVERB | 1u << app::OFF_PUNCH), "the effects off in a Ground stay");
     a.grounds[4].fxOff = 0xff;
-    sanitize(a.grounds[4]);
-    ok(a.grounds[4].fxOff == app::kFxOffAll, "a bit no effect has goes");
+    a.grounds[7].laneFxOff = 0xffffffffu;   // alone, it is worth a section too
+    for (int i : {4, 7}) sanitize(a.grounds[i]);
+    ok(a.grounds[4].fxOff == app::kFxOffAll && a.grounds[7].laneFxOff == app::kLaneFxOffAll, "a bit no effect has goes");
+    ok(load(save(a), b) && b.grounds[7].laneFxOff == app::kLaneFxOffAll, "a lane's effects off in a Ground stay");
     ok(l.lean == app::lim::kLean.hi && h.lanes[2].lean == app::lim::kLean.lo, "LEAN clamps to half a step each way");
     ok(l.accent == app::lim::kAccent.hi && h.lanes[2].accent == app::lim::kAccent.lo, "ACCENT clamps to its range");
     ok(l.pitch == (uint8_t)app::Follow::Free && l.base == app::lim::kBase.hi && l.range == app::lim::kRange.hi && l.stray == app::lim::kStray.hi && l.reach == app::lim::kReach.hi,
@@ -1223,6 +1226,26 @@ static void testLaneFx() {
     s.rec[0].v[0] = 2000; s.rec[0].v[1] = -5; s.order = 77; s.spare = 9;   // count-ok: past each end
     sanitize(a, registryParams);
     ok(s.rec[0].v[0] == 1000 && s.rec[0].v[1] == 0 && s.order == 0 && s.spare == 0, "what no knob can set is brought to the end it passed");
+
+    // steps' locks on them: they name the effect in its record
+    for (int k : {0, 2}) ok(setLock(a.grounds[0], stepPos(4, 3), app::slotLockKey(k, 3), 700), "a lock goes in");
+    a.sounds[4].slots.rec[0] = {core::unit::LaneRoom, {500}};
+    a.sounds[4].slots.rec[2] = {};
+    sanitize(a, registryParams);
+    ok(load(save(a), b) && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == 700 && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(2, 3), -1) == -1,
+       "a lock on an effect comes back, one on an empty record does not");
+    static Kit other;
+    kitOf(a, "OTHER", other);
+    other.sounds[4].slots.rec[0].effect = core::unit::LaneChorus;
+    const int locks = b.grounds[0].nLocks;
+    applyKit(b, other);
+    ok(b.grounds[0].nLocks == locks - 1 && lockValue(b.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == -1, "a kit that brings another effect takes the old one's lock with it, and no other");
+
+    a.grounds[1].laneFxOff = app::laneFxBit(4, 0) | app::laneFxBit(4, 1);
+    app::putLaneEffect(a, 4, 0, {core::unit::LaneRoom, {900}});
+    ok(lockValue(a.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == 700 && a.grounds[1].laneFxOff == (app::laneFxBit(4, 0) | app::laneFxBit(4, 1)), "a preset of the same effect leaves its locks and marks");
+    app::putLaneEffect(a, 4, 0, {core::unit::LaneCrush, {900}});
+    ok(lockValue(a.grounds[0], stepPos(4, 3), app::slotLockKey(0, 3), -1) == -1 && a.grounds[1].laneFxOff == app::laneFxBit(4, 1), "another effect starts without the old one's");
 
     for (Sound& so : a.sounds) for (fx::lane::Record& r : so.slots.rec) r = {core::unit::LaneCrush, {500}};
     sanitize(a, registryParams);

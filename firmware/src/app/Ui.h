@@ -197,7 +197,9 @@ class Ui : public Panel, public ViewSource {
     int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
     int fxLaneDuck() const { return fxMode_.laneColour(engines::colour::DUCK); }   // the lane's DUCK as FX's DUCK row shows it
+    const TheatreKnobs* theatre() const { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }   // MIX itself on show, else null
     const int16_t* laneScope(int lane, int& head) const { return status_.laneScope(lane, head); }   // a lane's sound itself, kSounds: the mix's (app/roles/EngineStatus.h)
+    float laneLoud(int lane) const { return status_.laneLoud(lane); }
     const MixPages& mixPages() const { return mixerMode_.pages(); }   // the pages beside MIX: which is on show (Theatre: MIX itself)
     int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
     // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
@@ -349,6 +351,8 @@ class Ui : public Panel, public ViewSource {
     uint32_t shiftAt_ = 0;
     bool shiftUsed_ = false;
     bool shiftMap() const;
+    bool layers();   // MIX's theatre: which of its two layers each knob is on now
+    TheatreKnobs* theatre() { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }
     // SHIFT or HAND tapped and nothing else: what it shows while held stays up for kPeekMs, or until the next touch (HAND's cards play from it)
     Key peek_ = Key::Count;
     uint32_t peekAt_ = 0;
@@ -592,7 +596,7 @@ class Ui : public Panel, public ViewSource {
     bool learnTurn(const Bind& bd, int d, const char* name);
     KnobRef knobOf(const Bind& bd, int d, const char* name);   // what a turn of this knob would move: turned a click and put back. kind None: no one value
     void oldLfo(bool turned = false);                                 // MOD opened on a lane that plays its old LFO, or a knob turned there (UiMovers.cpp)
-    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(face() & 7) << 25; }   // one knob of one page of one lane
+    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? 7 : face() & 7) << 25; }   // one knob of one page of one lane
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller

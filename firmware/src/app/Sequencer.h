@@ -242,13 +242,17 @@ class Sequencer {
 #if DBOY_LOCKED_CHECK
         if (n == 0 && findLocks(g, stepPos(li, i), &first) != 0) __builtin_trap();   // host builds: a writer went round Ground::locked's keepers (Model.h)
 #endif
+        const bool rests = tp_.songKit.on;   // (locks on another engine's values, or another effect's: the song's kit is on)
         for (int k = 0; k < n; ++k) {
             const StepLock& sl = g.locks[first + k];
-            if (sl.key < kLockColour && (tp_.songKit.lanes >> li & 1)) continue;   // (another engine's: the song's kit is on)
-            if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
-            else if (sl.key == lockKeyOfStep(LS_INV)) r.inv = sl.value;
-            else if (sl.key == lockKeyOfStep(LS_SPREAD)) r.spread = sl.value;
-            else if (sl.key == lockKeyOfStep(LS_STRUM)) r.strum = sl.value;
+            if (rests && lockLost(tp_.songKit.lanes, li, sl.key)) continue;
+            if ((unsigned)(sl.key - kLockStep) < kLockSteps) {   // a step extra: no value of the sound's
+                if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
+                else if (sl.key == lockKeyOfStep(LS_INV)) r.inv = sl.value;
+                else if (sl.key == lockKeyOfStep(LS_SPREAD)) r.spread = sl.value;
+                else r.strum = sl.value;
+                continue;
+            }
             if (!locks || m >= kLocksPerStep) continue;
             int16_t v = sl.value;
             const int key = runtimeLock(sl.key, smp, &v);
