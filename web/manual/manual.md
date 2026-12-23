@@ -441,7 +441,7 @@ The last thing before the sockets is a limiter. It has no knob. When the mix get
 ### The pages beside it
 {{key:FACE ON}} goes on from the faders to a page for each effect on the whole mix, and round again: the filter, `COMP`, `PUMP`, effect A and effect B. Gold knobs are for every lane. The last knob on the pages of `PUMP` and the two effects is in the colour of the lane you picked, and says how much of that lane goes in. Hold several lane keys and it turns them all.
 
-- {{key:OK}} takes you a level up, where you choose the effect's model and how loud it comes back, and down again.
+- {{key:OK}} takes you a level up, where you choose the effect's model or one of its presets, and how loud it comes back, and down again.
 - {{key:SHIFT}} + {{key:OK}} switches the effect off while this Ground plays. Press again to bring it back.
 - {{key:CLEAR}} puts the page back as it was in a new song. The model stays, and so does what your lanes send.
 
