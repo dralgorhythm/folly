@@ -1,4 +1,5 @@
 #include <math.h>
+#include <string.h>
 
 #include "gfx/Heard.h"
 #include "gfx/Names.h"
@@ -53,6 +54,34 @@ void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     scenes::lavender(cv, *views::backdropOf(core::unit::Lavender), views::backdropOf(core::unit::Lavender + kCast), heard, p, f.moves);
 }
 
+void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kModel = 1, kNote = 2, kRing = 4, kTone = 5, kWidthOf = 6, kLowCut = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    const core::ParamDef& note = ui.slotPages().onShow()->params[kNote];
+    const int lane = ui.part(), record = ui.slotPages().recordAt();
+    scenes::Sill s;
+    s.wet = (float)v[fx::lane::WET] * 0.001f;
+    s.pipes = v[kModel] != 0;
+    s.note = f.tp.playing ? ui.slotSweep(lane, record) : (float)(v[kNote] - note.lo) / (float)(note.hi - note.lo);   // (as a mover or a step has it)
+    s.ring = (float)v[kRing] * 0.001f;
+    s.tone = (float)v[kTone] * 0.001f;
+    s.width = (float)v[kWidthOf] * 0.001f;
+    s.lowCut = (float)v[kLowCut] * 0.001f;
+    int16_t plain[cap::kFxValues];
+    memcpy(plain, v, sizeof plain);
+    plain[kNote] = 0;
+    uint8_t notes[scenes::Sill::kBottles];
+    const Project& pj = ui.project();
+    fx::lane::stringNotes(plain, {(float)f.tp.bpm, (uint8_t)pj.key, (uint8_t)pj.scale}, notes);
+    int low = notes[0];
+    for (const uint8_t n : notes) low = n < low ? n : low;
+    for (int k = 0; k < scenes::Sill::kBottles; ++k) {
+        s.up[k] = notes[k] - low;
+        s.level[k] = 1.0f + 20.0f * log10f(ui.slotLevel(lane, record, k) + 1e-4f) * (1.0f / 36.0f);   // count-ok: what is 36 dB down is dark
+    }
+    const Heard heard = hear(ui, f, 0x4800u, lane);
+    scenes::windowSill(cv, views::backdropOf(core::unit::Sill + kCast), kPartHex[lane], heard.opened(), heard.dtMs(), s, f.moves);
+}
+
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_DELAY, v); }
 void fjord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_REVERB, v); }
 void reef(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_CHORUS, v); }
@@ -66,6 +95,7 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneCrush, core::unit::RiceHill, crushHill},
     {core::unit::LaneAmp, core::unit::Forge, ampForge},
     {core::unit::LanePhaser, core::unit::Lavender, phaserField},
+    {core::unit::LaneResonator, core::unit::Sill, resonatorSill},
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().onShow();

@@ -22,5 +22,6 @@ constexpr UnitId CiderPress = 43; // COMP, and its cast
 constexpr UnitId SunField = 44;   // PUMP, and its cast
 constexpr UnitId Fountains = 45;  // EQ
 constexpr UnitId Lavender = 46;
+constexpr UnitId Sill = 54;       // RESONATOR, and its cast
 }  // namespace unit
 }  // namespace core
