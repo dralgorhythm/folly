@@ -217,6 +217,7 @@
     X(ToLane, "@ > LANE #")                                 \
     X(NameNotKept, "@ NOT KEPT")                            \
     X(NameFound, "@ FOUND")                                 \
+    X(KnockKept, "YOUR KNOCK STAYS HERE")                   \
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
     X(LaneNowSynth, "LANE # NOW SYNTH")                     \

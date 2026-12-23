@@ -18,6 +18,8 @@
 #if DBOY_KNOCK
 #include <stdint.h>
 
+#include "app/Fmt.h"
+
 namespace app {
 
 struct Rhythm {
@@ -29,6 +31,11 @@ struct Rhythm {
     void add(uint32_t at, uint8_t lane, uint8_t vel, bool added = false);   // at or after the last one; the first one's `at` is taken as 0
     int gap(int i) const { return hit[i + 1].at - hit[i].at; }
     int pulse() const;   // the shortest gap that is meant as one, ms
+
+    // As it lies on the card for whoever switches it on next (MY FOLLY/KNOCK.TXT): NEXT, or HEARD once somebody has heard it, then a line a hit: ms, lane, how hard
+    static constexpr int kText = 6 + kMax * 13;   // the word, and "65535 10 127" a hit, each with its line end
+    void print(Str<kText + 1>& o, bool heard) const;
+    bool parse(const char* t, bool& heard);   // false, and empty: a line of it does not read
 };
 Rhythm answerTo(const Rhythm& r);
 
