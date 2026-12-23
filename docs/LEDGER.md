@@ -17,7 +17,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    the base (`delta <= 0`), so the region only gets better until a merge lifts it over the floor.
 4. **ITCM has no free-bytes floor.** `tools/gen_itcm.py` picks the functions that miss the instruction
    cache, and `tools/board_cost.py --itcm` adds what whole songs wait for most, up to `gen_itcm.py`'s `--budget`; the rest of the 64 KB is free on
-   purpose (the effects slots' loops, #1193) and is spent
+   purpose and is spent
    by raising the budget with a manifest file and a board row. Its gate is that the ITCM region's used bytes fit that
    budget (the default in `gen_itcm.py`, read from there), and a layout tripwire: `tools/itcm_cover.py` walks the call graph from the render
    and every per-segment entry reached through a pointer (engine rows, COLOUR) with gen_itcm's own rules, and holds the
@@ -37,7 +37,7 @@ The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is chec
 |---|---:|---:|---|
 | FLASH | 24576 | 16384 | 24 KB is never spent, the room the plain half of `DBOY_PACKED_PANEL`'s A/B needs, until that option has passed on a board: the panel's code run from SDRAM as the drawing code is, 53 KB more. Then it is 64 KB again (as it was until 2026-12-23). A card build needs 16.8 KB for `DBOY_BOARD_SESSION` alone and about 24 KB with every staged option; a kernel is about 3 KB. (One-offs so far: the Folly splash, PR 429, 32768; F03 #309, PR 508, 16384 for the phrases, the card reader and the SOURCE page; W1, PR 557, 20480 for the sequencer, harmony and world slots at -O2, back to 8192 in W2's ledger edit, PR 564. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off.) |
 | RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds. (PLATE's short lines, 32 KB, `fx/FxPlate.h`, which take 2.3% of every block off the board, estimated, came in with a one-off growth of 34816) |
-| DTCMRAM | 8192 | 1024 | 8 KB floor; `audio::EngineLanes` (20 KB, the patches every sounding voice reads) came in with PR 1269. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
+| DTCMRAM | 8192 | 7168 | 8 KB floor; `audio::EngineLanes` (20 KB, the patches every sounding voice reads) came in with PR 1269, `fx::lane::LaneRack` (6.6 KB, what the lanes' effects remember) for #1193; 1024 again after it. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
 SDRAM spends (not gated; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), 789,504 B, plus its directory and names, 794,872 B in all (sizeof); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written). The song that waits for its bar line, then the one that left (`Transport::song.other`, `app/SongSwap.h`, W35): one `Project`, 166,440 B (sizeof), taken in main() with the staged kit. The sound pages read (fx/lane/LaneScope.h, #1241): 2,048 int16 for each of ten lanes and the mix, 45,056 B, taken in FxSection::init; written only while a page asks.
@@ -75,7 +75,6 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PRISM filter | 178 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
 | PRISM amp | 10 | a bead on the envelope |
 | PRISM filter 2 | 199 | two curves move while the envelope falls and the lights with them (L19 aim ~60: over; under 33 ms a picture by estimate) |
-| PRISM mod | 8 | a bead on the LFO's wave |
 | PRISM grit | 193 | as PRISM osc 2 |
 | DRUM excite | 113 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
 | DRUM body | 113 | as DRUM excite |
@@ -90,7 +89,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | SAMPLER sample | 92 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
 | SAMPLER loop | 101 | the wave swells with each hit and a light goes round the loop at its own pace (gfx/pages/Sound.cpp) |
 | SAMPLER slice | 129 | the pieces lie on the water and bob, the one that plays lights up and a light goes over it (gfx/pages/Slices.cpp) |
-| SAMPLER filter | 194 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
+| SAMPLER filter | 197 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
 | SOURCE world | 22 | the world that plays the lane, by night, and the lane's last pass |
 | SOURCE ring | 112 | a light hops from stone to stone and lands as each sounds: it lights the stone and the air round it, and a ripple runs out over the grass (mean 44; about 20 ms at worst by estimate) |
 | SOURCE phrase | 71 | the same in a row, a ratchet's stones side by side (mean 39; about 25 ms at worst by estimate) |
@@ -181,8 +180,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.fm.chord.bend | 7612 | As above with the pitch moving every block (`ModIn::bend`, W100): four pairs' increments and band limits. DRUM, PRISM and GRAIN work out their pitch at control rate anyway, so their own rows hold it |
 | engine.grain | 22387 | Grain engine, eight grains an octave up (Hermite, spans copied from SDRAM), one lane re-struck every 8 blocks |
 | engine.grain.shed | 12231 | As above after both shed rungs (straight-line reads; the overlap was already falling) |
-| engine.modal | 6883 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
-| engine.modal.bend | 6825 | Modal engine, BELL with the pitch moving every block (`ModIn::bend`, W100): every mode's coefficients, as engine.modal's own fall does |
+| engine.modal | 5908 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
+| engine.modal.bend | 5816 | Modal engine, BELL with the pitch moving every block (`ModIn::bend`, W100): every mode's coefficients, as engine.modal's own fall does |
 | seq.block | 299 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks. #456: +1 test a block (a lane PRINT rewrote, `Transport::reread`) |
 | seq.step | 15856 | Sequencer's worst block in the same run: a step boundary where ten lanes read their step, place and queue their notes (K2's 11.3 u block; about 36,600 on v10 before the 32-bit tick maths, the slot heap and one lock search per step). Skipping the search on unlocked steps (`Ground::locked`, #415) is invisible here by construction: this scene locks every even step and QEMU models no SDRAM misses. The board's seq_worst `stepRead` sub-row measures it. X03b B1 (#425): +705 for each start reserving its locks by handle (NoteSink::reserveAhead, a virtual call per start; the null sink keeps none). #456: the early read shared with the re-read (`readEarly`), +1.3% |
 | seq.step.fill | 22353 | The same scene with FILL held from PLAY (P03, app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued). CI's count scaled by the last change's local ratio (X03c #444: a queued start without its Lock[], CI 25,663) |

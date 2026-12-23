@@ -13,6 +13,7 @@
 
 #include "core/capacity/Voices.h"
 #include "PresetHost.h"
+#include "app/OldLfo.h"
 #include "app/PresetSound.h"
 #include "app/KitSwap.h"
 #include "app/Model.h"
@@ -2092,6 +2093,39 @@ static void testFxInstrument(SampleLib* lib) {
         r.run(1500);
         ok(r.inst->degradeLevel() == 0, "and with auto degrade off nothing is given up");
     }
+    {   // the effects in a lane's slots go under load and come back when there is room
+        InstRig r(lib);
+        std::vector<uint32_t> lines(cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t)));
+        r.inst->setLaneLines(lines.data(), cap::kLaneFx);
+        r.inst->init(44100.0, *r.pj, r.tp, *lib);
+        static float load;
+        load = 0.3f;
+        r.inst->setLoadSource([]() { return load; });
+        r.inst->setAutoDegrade(true);
+        fx::lane::Settings s;
+        const core::UnitId put[] = {core::unit::LaneCrush, core::unit::LaneRoom, core::unit::LaneDelay};
+        for (int i = 0; i < cap::kLaneFx; ++i) {
+            s.rec[i].effect = put[i];
+            fx::lane::defaults(*fx::lane::find(put[i]), s.rec[i].v);
+            s.rec[i].v[fx::lane::WET] = 500;
+        }
+        float units[cap::kLaneFx];
+        fx::lane::unitsOf(s, units);
+        ok(units[1] > units[2] && units[2] > units[0] && units[0] > 0.0f, "ROOM costs the most, then DELAY, then CRUSH");
+        r.pj->sounds[0].mute = 0;
+        r.inst->setLaneFx(0, s);
+        r.tp.playing = 1; r.tp.playGen = 1;
+        const fx::lane::LaneRack& rack = r.inst->effects().lanes();
+        const auto most = [&](int blocks) { float c = 0.0f; while (blocks-- > 0) { r.run(1); c = std::max(c, rack.cost(0)); } return c; };   // (an effect sleeps between hits)
+        const float held = most(1400);
+        ok(r.inst->degradeLevel() == 0 && held > 0.9f * rack.fullCost(0), "with room to spare a lane has all its effects");
+        load = 1.5f;
+        r.run(3000);
+        ok(most(1400) == 0.0f, "over the line they are given up");
+        load = 0.2f;
+        for (int k = 0; k < 400 && r.inst->degradeLevel() > 0; ++k) r.run(200);
+        ok(r.inst->degradeLevel() == 0 && most(1400) == held, "and with room again they are back");
+    }
     {   // the governor's voice rung reaches notes that are held: a chord down on a pad sheds, not only the next note
         InstRig r(lib);
         static float load;
@@ -3260,6 +3294,21 @@ static void testLiveControls(SampleLib* lib) {
         const char* const names[3] = {"MOD to CUTOFF", "MOD to PITCH", "MOD to AMP"};
         changes(names[dest], [dest](Project& p) { auto l = laneEd(p, 0, 7); l.smpParam(PG_MOD, 0) = 60; l.smpParam(PG_MOD, 1) = 127; l.smpParam(PG_MOD, 2) = (int16_t)dest; }, dry, drum, 7);
     }
+    for (int dest = 0; dest < 3; ++dest)   // the sampler's old LFO as a mover (W100, app/OldLfo.h): every place it went and every shape
+        for (int w = 0; w < 4; ++w) {
+            const auto wobble = [&](int depth, bool mover) {
+                return oneNote([&](Project& p) {
+                    drum(p);
+                    auto l = laneEd(p, 0, 7);
+                    l.smpParam(PG_SFLT, 1) = 70; l.smpParam(PG_MOD, 0) = 60; l.smpParam(PG_MOD, 1) = (int16_t)depth; l.smpParam(PG_MOD, 2) = (int16_t)dest; l.smpParam(PG_MOD, 3) = (int16_t)w;
+                    if (mover) ok(oldLfoMoves(p, 7) == OldLfo::Moved && !l.smpParam(PG_MOD, 1), "it moves");
+                }, lib, 7);
+            };
+            const std::vector<float> still = wobble(0, false), was = wobble(127, false), now = wobble(127, true);
+            const double moves = difference(was, still), left = difference(was, now);
+            printf("  the sampler's LFO, place %d shape %d: as a mover %.5f away, without it %.5f; level %+.2f dB\n", dest, w, left, moves, 20 * log10(rmsOf(now) / rmsOf(was)));
+            ok(left < 0.5 * moves && fabs(20 * log10(rmsOf(now) / rmsOf(was))) < 0.3, "a mover does what the sampler's LFO did");
+        }
     changes("MOD ENV AMT+", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_MOD, 5) = 127; }, dry, drum, 7);
     changes("sampler GRIT DRIFT", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 3) = 127; }, dry, drum, 7);
     {   // DRIFT on a sampler lane is each hit's own (W18): at 0 two hits of one step are the same sound, turned up they are not, and a run replays

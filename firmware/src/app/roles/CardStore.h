@@ -70,6 +70,9 @@ class CardStore {
     // What the player has found (app/Finds.h), as text, in the same way
     virtual bool readFinds(char* text, size_t cap) { return false; }
     virtual bool writeFinds(const char* text, size_t n) { return false; }
+    // The knock somebody left (app/Knock.h), as text, in the same way. `shipped`: the one a new card comes with
+    virtual bool readKnock(char* text, size_t cap, bool shipped) { return false; }
+    virtual bool writeKnock(const char* text, size_t n) { return false; }
     virtual void busy(Toast msg) {}                // before a slow card operation: the screen says so (nothing is drawn while it runs)
 };
 

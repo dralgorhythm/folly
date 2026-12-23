@@ -3,6 +3,7 @@
 
     tools/board_cost.py [FIRMWARE_BUILD] [--blocks N]        a table: every Starter, the demo song, the stress song and the full mix
     tools/board_cost.py [FIRMWARE_BUILD] --rows 0 1 15       the same for a few of them, under a minute
+    tools/board_cost.py [FIRMWARE_BUILD] --slots 3           ... with CRUSH, DELAY and ROOM in the slots of that many lanes
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code and which data the caches missed in one block (rows and blocks as printed)
     tools/board_cost.py [FIRMWARE_BUILD] --itcm [BYTES]      add up to BYTES (16 KB) of the functions that waited most for flash, a byte, over all of
                                                              them to firmware/platform/itcm_functions.ld (after tools/gen_itcm.py's own pick)
@@ -107,10 +108,10 @@ def room(blocks, ahead):
     return lo
 
 
-def table(board, blocks, rows):
+def table(board, blocks, rows, slots):
     rows = rows or range(int(board.run([]).split()[0]))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        played = list(pool.map(lambda r: board.run([r, r + 1, blocks], board.plugin), rows))
+        played = list(pool.map(lambda r: board.run([r, r + 1, blocks, slots], board.plugin), rows))
     print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'today':>5} {'ahead':>5}   % of a block")
     for r, out in zip(rows, played):
         if out.count("\n") < 2:
@@ -125,9 +126,9 @@ def table(board, blocks, rows):
               f"{seq:5.1f} |       {share(room(took, False)):5.1f} {share(room(took, True)):5.1f}")
 
 
-def why(board, tmp, row, block):
+def why(board, tmp, row, block, slots):
     log = os.path.join(tmp, "why.txt")
-    board.run([row, row + 1, max(block + 2, 601)], f"{board.plugin},from={block + 1},to={block + 1},log={log}")   # (block 0 is mark 1; one block more, or the end of the run is in it)
+    board.run([row, row + 1, max(block + 2, 601), slots], f"{board.plugin},from={block + 1},to={block + 1},log={log}")   # (block 0 is mark 1; one block more, or the end of the run is in it)
     code, data, kinds = collections.Counter(), collections.Counter(), collections.Counter()
     for line in open(log):
         pc, a, kind, n = line.split()
@@ -143,16 +144,19 @@ def why(board, tmp, row, block):
             print(f"{c:8.0f}  {name[:110]}")
 
 
-def itcm(board, build, tmp, room):
+def itcm(board, build, tmp, room, slots):
     """What gen_itcm.py's scenes, one engine or effect at a time, don't show: whole songs, where ten lanes' code doesn't fit the cache together."""
     first, last, tool = 601, 3000, qk.firmware_command(build)[0].replace("g++", "nm")
     nm = lambda elf: [p for p in map(str.split, subprocess.run([tool, "-nS", elf], capture_output=True, text=True, check=True).stdout.splitlines()) if len(p) == 4]
     code = [(int(p[0], 16) & ~1, int(p[1], 16), p[3]) for p in nm(board.elf) if p[2] in "tTwW"]
-    flash = {p[3]: int(p[1], 16) for p in nm(os.path.join(build, "dboy_cathode.elf")) if p[2] in "tTwW" and 0x08000000 <= int(p[0], 16) < 0x08100000}
+    flash = collections.Counter()   # (a file's own functions can share a name: a line of the list takes them all, as each lane effect's `process`)
+    for p in nm(os.path.join(build, "dboy_cathode.elf")):
+        if p[2] in "tTwW" and 0x08000000 <= int(p[0], 16) < 0x08100000:
+            flash[p[3]] += int(p[1], 16) + ALIGN
 
     def play(row):
         log, lines = os.path.join(tmp, f"itcm{row}.txt"), collections.Counter()
-        board.run([row, row + 1, last + 2], f"{board.plugin},from={first},to={last},log={log}")
+        board.run([row, row + 1, last + 2, slots], f"{board.plugin},from={first},to={last},log={log}")
         for pc, _, kind, n in map(str.split, open(log)):
             if kind == "flash":
                 a, size, name = code[bisect.bisect_right(code, (int(pc, 16), 1 << 40, "")) - 1]
@@ -166,12 +170,12 @@ def itcm(board, build, tmp, room):
     path = os.path.join(qk.ROOT, "firmware/platform/itcm_functions.ld")
     head, *old = open(path).read().splitlines()
     new, saved = [], 0.0
-    for name in sorted(lines, key=lambda f: -lines[f] / (flash.get(f, 0) + ALIGN)):
-        if name in flash and f"*(.text.{name})" not in old and flash[name] + ALIGN <= room and lines[name] >= 0.05 * rows:   # (a line every twentieth block, or it is noise)
+    for name in sorted(lines, key=lambda f: -lines[f] / max(flash[f], 1)):
+        if flash[name] and f"*(.text.{name})" not in old and flash[name] <= room and lines[name] >= 0.05 * rows:   # (a line every twentieth block, or it is noise)
             new.append(f"*(.text.{name})")
-            room -= flash[name] + ALIGN
+            room -= flash[name]
             saved += lines[name] / rows
-    head = head.replace(" */", f"; then {len(new)} from whole songs (tools/board_cost.py --itcm) */")
+    head = head.replace(" */", f", then {len(new)} from whole songs (tools/board_cost.py --itcm) */")
     open(path, "w").write("\n".join([head, *sorted(old + new)]) + "\n")
     print(f"{path}: {len(new)} functions more, {room} B left; they waited for {saved:.0f} of the {sum(lines.values()) / rows:.0f} lines an average block fetches from flash")
 
@@ -181,14 +185,15 @@ def main():
     ap.add_argument("build", nargs="?", default=os.path.join(qk.ROOT, "firmware/build"))
     ap.add_argument("--blocks", type=int, default=6000)   # 4.4 seconds of each song
     ap.add_argument("--rows", nargs="+", type=int)
+    ap.add_argument("--slots", type=int, default=0, metavar="LANES")
     ap.add_argument("--itcm", type=int, nargs="?", const=16 * 1024, metavar="BYTES")
     ap.add_argument("--why", nargs=2, type=int, metavar=("ROW", "BLOCK"))
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         board = Board(os.path.abspath(a.build), tmp)
         if a.itcm:
-            return itcm(board, os.path.abspath(a.build), tmp, a.itcm)
-        why(board, tmp, *a.why) if a.why else table(board, a.blocks, a.rows)
+            return itcm(board, os.path.abspath(a.build), tmp, a.itcm, a.slots)
+        why(board, tmp, *a.why, a.slots) if a.why else table(board, a.blocks, a.rows, a.slots)
 
 
 if __name__ == "__main__":

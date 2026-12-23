@@ -1,0 +1,59 @@
+"""Movers as the content files write them (app/Mover.h): a kit's sounds (tools/card_kits.py, whose text says what each word means) and a preset's
+(tools/engine_presets.py)."""
+import os, re
+
+ENGINES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "firmware", "src", "engines")
+WAVES = ("SINE", "TRIANGLE", "SAW", "SQUARE", "PLUCK", "RANDOM", "WANDER")   # audio/Waves.h
+STARTS, FOLLOWS, TARGETS = ("SONG", "NOTE", "ONCE", "HOLD"), ("SMOOTH", "HIT", "BAR"), ("PITCH", "FILTER", "LEVEL", "PAN", "SEND A", "SEND B")
+READINGS = ("TENSION", "PHASE", "SPREAD")   # what every World gives, in its order (worlds/*.cpp)
+READS = {"BAR": 96, "BEAT": 97, "ENERGY": 98, "VEL": 104, "VALUE": 105, "WHEEL": 106, "TOUCH": 107}   # app/Mover.h; the first three are world zero's (docs/DESIGN.md)
+OF_SOUND = ("VEL", "VALUE", "WHEEL", "TOUCH")   # ... and app::ofSound: with the waves, what a preset may carry
+HANDS = ("WHEEL", "TOUCH")   # ... and what no song plays by itself
+BAR_TICKS = 384   # core/Tick.h
+
+
+def points():
+    """{engine: its own targets, in order}, from the engines' listen points."""
+    out = {}
+    for f in os.listdir(ENGINES):
+        names = re.findall(r'\{"([A-Z ]+)", (?:kSmooth \| )?kPerHit \| kPerBar,', open(os.path.join(ENGINES, f)).read())
+        if names:
+            out[os.path.splitext(f)[0].upper()] = names
+    return out
+
+
+def ticks_of(every):
+    """"4 BARS", "1 BAR", "1/8", with T a third shorter or . half as long again -> ticks, or None."""
+    m = re.fullmatch(r"(\d+) BARS?|1/(\d+)([T.]?)", str(every))
+    if not m:
+        return None
+    t = int(m[1]) * BAR_TICKS if m[1] else BAR_TICKS / int(m[2]) * {"": 1, "T": 2 / 3, ".": 1.5}[m[3]]
+    return int(t) if t == int(t) and BAR_TICKS / 32 <= t <= 8 * BAR_TICKS else None
+
+
+def mover_of(m, engine, points):
+    """A mover as stored, app/Mover.h's nine numbers. ValueError: what is wrong with it."""
+    odd = set(m) - {"wave", "every", "hz", "start", "skew", "phase", "fade", "from", "follow", "to", "depth"}
+    if odd or ("wave" in m) == ("from" in m):
+        raise ValueError("%r is not a mover's, or it has not one of wave and from" % sorted(odd))
+    own = ["%s %s" % (engine, n) for n in points.get(engine, ())]
+    if m.get("to") not in TARGETS + tuple(own):
+        raise ValueError("to is one of %s" % ", ".join(TARGETS + tuple(own)))
+    if m["to"] == "PITCH" and engine == "STRING":
+        raise ValueError("STRING does not bend: PITCH moves nothing there")
+    to = own.index(m["to"]) if m["to"] in own else 64 + TARGETS.index(m["to"])
+    v = {k: m.get(k, 0) for k in ("depth", "skew", "phase", "fade")}
+    for k, (lo, hi) in {"depth": (-1000, 1000), "skew": (-1000, 1000), "phase": (0, 999), "fade": (0, 10000)}.items():
+        if type(v[k]) is not int or not lo <= v[k] <= hi:
+            raise ValueError("%s is %d..%d" % (k, lo, hi))
+    if not v["depth"]:
+        raise ValueError("no depth: it moves nothing")
+    if "wave" in m:
+        rate = ticks_of(m["every"]) if "every" in m else -round(m.get("hz", 0) * 100)
+        if m["wave"] not in WAVES or "follow" in m or not rate or rate < -4000 or ("every" in m) == ("hz" in m) or m.get("start", "SONG") not in STARTS:
+            raise ValueError("a wave is one of %s, `every` up to 8 BARS or `hz` up to 40, start one of %s" % (", ".join(WAVES), ", ".join(STARTS)))
+        return [1 + WAVES.index(m["wave"]), to, STARTS.index(m.get("start", "SONG")), 0, v["depth"], rate, v["skew"], v["phase"], v["fade"]]
+    world = re.fullmatch(r"WORLD ([AB]) (%s)" % "|".join(READINGS), m["from"])
+    if not world and m["from"] not in READS or m.get("follow", "SMOOTH") not in FOLLOWS or set(m) & {"every", "hz", "start", "skew", "phase", "fade"}:
+        raise ValueError("from is WORLD A or B and TENSION, PHASE or SPREAD, or one of %s, follow one of %s" % (", ".join(READS), ", ".join(FOLLOWS)))
+    return [32 + "AB".index(world[1]) * 8 + READINGS.index(world[2]) if world else READS[m["from"]], to, 0, FOLLOWS.index(m.get("follow", "SMOOTH")), v["depth"], 0, 0, 0, 0]

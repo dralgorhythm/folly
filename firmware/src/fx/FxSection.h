@@ -179,8 +179,8 @@ class FxSection {
     int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
-    lane::LaneRack* rack_ = nullptr;   // on the heap (SDRAM on the board)
-    lane::LaneScope* scope_ = nullptr;   // there too
+    lane::LaneRack* rack_ = nullptr;   // made in init (LaneRack's operator new says where)
+    lane::LaneScope* scope_ = nullptr;   // on the heap (SDRAM on the board)
     bool scoped_ = false;
     uint32_t* laneLines_ = nullptr;
     int laneLinesN_ = 0;

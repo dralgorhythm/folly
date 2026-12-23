@@ -301,7 +301,18 @@ inline const char* depthWaiver(const char* engine) {
     return nullptr;
 }
 
-// C3's descriptor rules (frozen at S11): caps, ranges, list names, pages over real parameters, every parameter on exactly one page (hard), and
+// A parameter that has left its engine's pages: old songs and presets still hold it, and nobody can turn it. Its id and its sound stay for them.
+struct Retired { const char* engine; const char* param; const char* reason; };
+constexpr const char* kMoversDoIt = "the lane's movers do it (W100); an old sound's becomes one as it loads (app/OldLfo.h)";
+constexpr Retired kRetired[] = {
+    {"PRISM", "LFO RATE", kMoversDoIt}, {"PRISM", "LFO DEPTH", kMoversDoIt}, {"PRISM", "LFO DEST", kMoversDoIt}, {"PRISM", "LFO SHAPE", kMoversDoIt}, {"PRISM", "LFO FREE", kMoversDoIt},
+};
+inline bool retired(const char* engine, const char* param) {
+    for (const Retired& r : kRetired) if (!std::strcmp(r.engine, engine) && !std::strcmp(r.param, param)) return true;
+    return false;
+}
+
+// C3's descriptor rules (frozen at S11): caps, ranges, list names, pages over real parameters, every parameter on exactly one page (hard; one in kRetired on none), and
 // the depth bias above (reported; fails without a waiver row). The host's shared COLOUR page is face one of the Colour key, so an engine's own
 // Colour pages are deeper faces.
 inline void checkDescriptor(const engines::EngineDesc& d) {
@@ -336,5 +347,5 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
         else std::printf("FAIL %s: over the depth bias with no row in kDepthWaivers (tests/engines/Measure.h)\n", d.name);
         CHECK(why != nullptr);
     }
-    for (int i = 0; i < d.nParams; ++i) CHECK(onPage[(size_t)i] == 1);
+    for (int i = 0; i < d.nParams; ++i) CHECK(onPage[(size_t)i] == (retired(d.name, d.params[i].name) ? 0 : 1));
 }

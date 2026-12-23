@@ -47,8 +47,7 @@ constexpr View kEngines[] = {
     {"MIX", 6, app::Key::Mixer, 0, 0, false, 0, 50, 40},
     {"DECK TABLE", 6, app::Key::Glob, 0, 0, false, 0, 200, 4},
     {"PRISM OSC 2", 6, app::Key::Flt1, 1, 0, false, 0, 50, 40},   // the pages under the first ones (K11)
-    {"PRISM MOD", 6, app::Key::Grit, 1, 0, false, 1, 50, 40},
-    {"PRISM GRIT", 6, app::Key::Grit, 2, 0, false, 4, 50, 40},
+    {"PRISM GRIT", 6, app::Key::Grit, 1, 0, false, 4, 50, 40},
     {"DRUM MORE", 0, app::Key::Flt1, 1, 0, false, 1, 50, 40},
     {"SAMPLER SLICE", 7, app::Key::Flt1, 1, 0, false, 1, 100, 8},
     {"SOURCE OF A WORLD", kOnWorldLane, app::Key::Osc2, 0, 0, false, 2, 100, 8},

@@ -456,8 +456,8 @@ int walkSlice(int knob) {
 
 // The sampler's four, whose pages are app/Params.h's
 int walkSampler(int page, int knob) {
-    const ParamDef& d = pageDef(page).p[knob];
-    if (page == PG_SFLT && knob > 5) return 0;   // no knob there
+    const PageKnob at = pageKnob(page, knob);
+    const ParamDef& d = pageDef(at.page).p[at.param];
     Rig r;
     r.ui->layerDown(7); r.ui->layerUp(7);
     r.soundPage(page);
@@ -465,7 +465,7 @@ int walkSampler(int page, int knob) {
     if (page == PG_GRIT) worn(r);
     if (page == PG_SFLT) r.page(7, lanePageIndex(PG_SFLT))[1] = 70;   // CUTOFF where ENV AMT can throw it up
     const bool down = d.unit == Unit::Bits || d.unit == Unit::Rate;   // up is grittier: fewer bits, a lower rate
-    return climb(r, samplerName(page), d.name, knob, r.page(7, lanePageIndex(page))[knob], down ? d.max : d.min,
+    return climb(r, samplerName(page), d.name, knob, r.page(7, lanePageIndex(at.page))[at.param], down ? d.max : d.min,
                  down ? d.min : d.unit == Unit::Sample ? r.ui->samples().count - 1 : d.max, d.unit == Unit::Sample || d.list);   // SAMPLE stays in its folder
 }
 
@@ -486,8 +486,7 @@ const Page kBehind[] = {
     {"PRISM voice", core::unit::Prism, Key::Flt1, 2, {{px::MODEL, px::kWavetable}, {px::STACK, 3}, {px::STACK_DET, 300}, {px::STACK_MIX, 500}, {px::SUB, 500}}},
     {"PRISM amp", core::unit::Prism, Key::Flt2, 1, {{px::ATTACK, 300}}},
     {"PRISM filter 2", core::unit::Prism, Key::Flt2, 2, {{px::F2_TYPE, 1}, {px::F2_ROUTE, 1}, {px::CUTOFF, 500}}},
-    {"PRISM mod", core::unit::Prism, Key::Grit, 1, {{px::LFO_DEPTH, 500}, {px::TIMBRE, 500}}},
-    {"PRISM grit", core::unit::Prism, Key::Grit, 2, {{px::BITS, 5}}},
+    {"PRISM grit", core::unit::Prism, Key::Grit, 1, {{px::BITS, 5}}},
 };
 struct Alone { core::UnitId engine; int param; std::initializer_list<Set> set; int from = -1; };   // a knob whose cause would hide another's, or whose 0 is only "off"
 const Alone kAlone[] = {

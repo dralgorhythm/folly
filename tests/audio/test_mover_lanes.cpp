@@ -149,7 +149,7 @@ struct Pad {
     void block(int note, float* l, float* r) {
         if (note >= 0) host.hit(0, 100, 0);
         audio::MoverSum s;
-        host.block(0, m, d, true, b, 7, s);
+        host.block(0, m, d->listen, true, b, 7, s);
         parted = false;
         for (int j = 0; j < cap::kLaneVoices; ++j)
             if (audio::NoteMove* n = lanes.noteMove(0, j)) parted |= host.note(0, *n, s, b);

@@ -549,10 +549,22 @@ class Ui : public Panel, public ViewSource {
     void knockKey(int lane);
     void knockTick(uint32_t now);
     int knockLane() const;
+    // The knock left on the card: the last one played on this page stays for the next start, and is knocked then, once
+    struct Left {
+        Rhythm knock;
+        bool heard = false, due = false;       // somebody has heard it; the card is to be written, once stopped
+        bool calls = false, quiet = false;     // it is what knocks now, from the start until the first key; only its light is seen
+        Rhythm mine;                           // the last whole one of this visit
+    } left_;
+    void readKnock();
+    void writeKnock();
+    void guestGoes(bool home);
 #else
     ModeController& knockMode_ = harmonyMode_;
     void knockKey(int) {}
     void knockTick(uint32_t) {}
+    void readKnock() {}
+    void guestGoes(bool) {}
 #endif
     // FINDS (app/Finds.h), nothing in a build without it
 #if DBOY_FINDS
@@ -576,6 +588,7 @@ class Ui : public Panel, public ViewSource {
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, int d, const char* name);
     KnobRef knobOf(const Bind& bd, int d, const char* name);   // what a turn of this knob would move: turned a click and put back. kind None: no one value
+    void oldLfo();                                                    // MOD opened on a lane that plays PRISM's own LFO (UiMovers.cpp)
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
