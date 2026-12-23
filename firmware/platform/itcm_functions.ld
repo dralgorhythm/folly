@@ -1,6 +1,6 @@
 /* tools/gen_itcm.py: 104 functions, about 30712 B, picked from 72 scenes' cache misses */
 *(.text._ZN2fx4Duck3hitEi)
-*(.text._ZN2fx4Duck6renderEPfii)
+*(.text._ZN2fx4Duck6struckEPfii)
 *(.text._ZN2fx4Duck7endCallEv)
 *(.text._ZN2fx7FxDelay3runILi0EEEfPKfS3_PfS4_iff)
 *(.text._ZN2fx7FxLimit7processEPfS1_ifRfS2_)

@@ -118,6 +118,18 @@ bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) 
     };
     named(kMidA, "LAYER A", in.acc);
     named(kMidB, "LAYER B", kTwo);
+    auto moon = [&](int mid, int phase, uint32_t c) {   // PHASE: where in its cycle the layer starts, as the moon's quarters
+        constexpr int kR = 24, kX = kWidth - 24 - kR;
+        const float turn = 6.2831853f * (float)phase / 1000.0f;
+        for (int y = -kR; y < kR; y += kPx) {
+            const float half = sqrtf((float)(kR * kR) - ((float)y + 1.5f) * ((float)y + 1.5f)), edge = half * cosf(turn);
+            const int full = scenes::nearest(half), a = scenes::nearest(phase < 500 ? edge : -half), b = scenes::nearest(phase < 500 ? half : -edge);
+            cv.fill(kX - full, mid + y, 2 * full, kPx, 0x24303c);
+            if (b > a) cv.fill(kX + a, mid + y, b - a, kPx, c);
+        }
+    };
+    moon(kMidA, in.v[dr::A_PHASE], in.acc);
+    moon(kMidB, in.v[dr::B_PHASE], kTwo);
     app::Text t;
     t.num(kMs).add(" ms");
     cv.text(F::kDisplay600_16, kWidth - 24, kFoot, t.c_str(), kDim, Align::Right);
