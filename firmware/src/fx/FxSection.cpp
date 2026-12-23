@@ -1,4 +1,5 @@
 #include "core/capacity/Voices.h"
+#include "app/FxParams.h"
 #include "core/Cold.h"
 #include "fx/FxSection.h"
 

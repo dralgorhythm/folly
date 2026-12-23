@@ -3,7 +3,7 @@
 #include <math.h>
 
 #include "app/Fmt.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/PresetFile.h"
 #include "app/OldLfo.h"
 #include "app/Roles.h"

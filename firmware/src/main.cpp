@@ -394,6 +394,7 @@ int main() {
     instrument.setClockMs(tickMs);
     // PRISM's card banks: 24 slots of 32 KB in SDRAM, only when the card has the pack (taken before the shared memory below is sized)
     if (storage::NpkSource* pack = board::card.openBanks()) {
+        static_assert(sizeof(audio::WaveBanks) == 794860, "the samples lose what the banks grow by: CARD_BANKS in tools/sample_room.py counts it");
         cardBanks = new audio::WaveBanks;
         if (cardBanks->attach(pack) > 0) {
             instrument.setBanks(cardBanks);

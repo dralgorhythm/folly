@@ -8,4 +8,4 @@
 
 The files (the last lines of `platform/packed_code.ld`: `Card.cpp`, `ff.c`, a preset's file, the samples made at start-up): next to none of it runs while the audio is held (12 B, `tools/pack_image.py`), so a slower one shows in the card's times and not in the sound. Against K11A: `wav_ms` for each `wav_kb`, `keep_ms_max`, `play_keep_pass_ms_max` and `check_ms_max` at most 10% above; `picture` and `samples` in `boot_at` at most 150 ms later; no song, kit or sample that fails to load or save. If it fails: delete those lines, and the code is in flash again
 
-Free flash of the release build, 2026-12-23 after #1382: 46.8 KB with both packed, 21.5 KB with the panel back, 34.8 KB with the files back, 9.7 KB with both back. With `DBOY_BOARD_SESSION`: 27.0, 1.6, 15.0 KB, and both back does not fit. What lands after that takes from it
+What each way back leaves free: the table in #1099.

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "PresetHost.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Params.h"
 #include "app/PresetFile.h"
 #include "app/Roles.h"

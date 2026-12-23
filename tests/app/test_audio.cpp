@@ -2685,6 +2685,18 @@ static void testSliceAudio(SampleLib* lib) {
         ok(fabs(freq(r.L, 3000, 9000) - hz[0]) < hz[0] * 0.03, "FIT SLICES at half tempo keeps the pitch");
         ok(peakOf(r.L, 15000, 21000) < 0.005f, "and leaves a gap: " + std::to_string(peakOf(r.L, 15000, 21000)));
     }
+    {   // slower than the loop, a slice does not end on the next one's attack: a soft tone with a hard hit at the head of each slice
+        static std::vector<int16_t> hits(44100);
+        for (int i = 0; i < 44100; ++i) hits[(size_t)i] = (int16_t)((i % 11025 < 132 ? 28000.0 : 1500.0) * sin(2.0 * M_PI * 220.0 * i / 44100.0 + (i % 11025 < 132 ? 1.0 : 0.0)));
+        const int16_t* tones = it.data;
+        it.data = hits.data();
+        InstRig r(lib);
+        setup(r, SLICE_SYNC, 60);
+        r.run(2800);
+        const float soft = peakOf(r.L, 6000, 10000), end = peakOf(r.L, 10900, 11600);
+        ok(soft > 0.0f && end < soft * 1.2f, "a slice ends as it was playing, with no tick: " + std::to_string(end) + " after " + std::to_string(soft));
+        it.data = tones;
+    }
     {   // faster than the loop: a slice is cut by the next, one voice at a time, with no click
         InstRig r(lib);
         setup(r, SLICE_SYNC, 240);
@@ -3366,7 +3378,7 @@ static void testSongExport(SampleLib* lib) {
 
     MemFiles stems;
     ok(run(EXPORT_STEMS, stems) == EXPORT_DONE && stems.kept.size() == 3, "a WAV for each lane that plays: " + std::to_string(stems.kept.size()));
-    ok(stems.kept[0].path.find("Song 1 lane 01 part A") != std::string::npos && stems.kept[1].path.find("Song 1 lane 08 ") != std::string::npos && stems.kept[2].path.find("Song 1 lane 10 ") != std::string::npos,
+    ok(stems.kept[0].path.find(std::string("Song 1 lane 01 ") + app::soundName(pj.sounds[0].engine, pj.sounds[0].preset, pj.sounds[0].role) + ".") != std::string::npos && stems.kept[1].path.find("Song 1 lane 08 ") != std::string::npos && stems.kept[2].path.find("Song 1 lane 10 ") != std::string::npos,
        "named for the lane and what plays it: " + stems.kept[1].path);
     bool sound = true;
     for (const auto& f : stems.kept) sound = sound && wavPeak(f.bytes) > 0.01;

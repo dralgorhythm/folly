@@ -35,7 +35,7 @@
 #include "KitSpec.h"
 #include "Loudness.h"
 #include "Place.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Kit.h"
 #include "app/Mover.h"
 #include "app/Params.h"

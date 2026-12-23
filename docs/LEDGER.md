@@ -26,7 +26,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    A real shrink lowers the line with a manifest file. The share and the hot code in flash are reported, not gated:
    cached flash is as fast for a hot loop (K0, K3B, K6C).
 
-ITCM hot bytes placed: 9408 B
+ITCM hot bytes placed: 9922 B
 
 Samples' room, at least: 5120 KB
 
@@ -41,12 +41,12 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 24576 | 8192 | 24 KB is never spent, the room the plain half of `DBOY_PACKED_PANEL`'s A/B needs, until that option has passed on a board: the panel's code run from SDRAM as the drawing code is, 40 KB more. Then it is 64 KB again (as it was until 2026-12-23). A card build needs 16.8 KB for `DBOY_BOARD_SESSION` alone and about 24 KB with every staged option; a kernel is about 3 KB. (One-offs so far: the Folly splash, PR 429, 32768; F03 #309, PR 508, 16384 for the phrases, the card reader and the SOURCE page; W1, PR 557, 20480 for the sequencer, harmony and world slots at -O2, back to 8192 in W2's ledger edit, PR 564. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off.) |
-| RAM_D1 | 24576 | 30720 | 24 KB floor; `app::Sequencer` (29 KB, the note queue) came in for #1193, 1024 again after it; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds. (PLATE's short lines, 32 KB, `fx/FxPlate.h`, which take 2.3% of every block off the board, estimated, came in with a one-off growth of 34816) |
-| DTCMRAM | 8192 | 1024 | 8 KB floor; `audio::EngineLanes` (20 KB, the patches every sounding voice reads) came in with PR 1269, `fx::lane::LaneRack` (6.6 KB, what the lanes' effects remember) for #1193; 1024 again after it. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
+| FLASH | 24576 | 8192 | 24 KB is never spent, the room the plain half of `DBOY_PACKED_PANEL`'s A/B needs, until that option has passed on a board: the panel's code run from SDRAM as the drawing code is, 40 KB more. Then it is 64 KB again (as it was until 2026-12-23). A card build needs 16.8 KB for `DBOY_BOARD_SESSION` alone and about 24 KB with every staged option; a kernel is about 3 KB. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
+| RAM_D1 | 24576 | 30720 | 24 KB floor; `app::Sequencer` (29 KB, the note queue) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM |
+| DTCMRAM | 8192 | 1024 | 8 KB floor; `audio::EngineLanes` (20 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (6.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
-SDRAM spends (their sum is gated, by the samples' room; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), 789,504 B, plus its directory and names, 794,872 B in all (sizeof); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written). The song that waits for its bar line, then the one that left (`Transport::song.other`, `app/SongSwap.h`, W35): one `Project`, 167,304 B (sizeof), taken in main() with the staged kit. The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB = 1,572,864 B, taken in `FxSection::init`, before the samples' share is sized, whether or not a song uses them. The sound pages read (fx/lane/LaneScope.h, #1241): 2,048 int16 for each of ten lanes and the mix, 45,056 B, taken in FxSection::init; written only while a page asks. What FX keeps of the steps' locks of the effects it passes (`app/modes/SlotPages.h`, HeldLock): as many as sixteen full Grounds hold, 65,536 B in the Ui. What is unpacked at start-up (`memory/Packed.h`), 1 MB at the end: texts, tables, the pages' and panel's code, and 58 KB that stay there after they are copied to ITCM.
+SDRAM spends (their sum is gated, by the samples' room; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), with its directory and names 794,860 B (`main.cpp` holds it); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written). The song that waits for its bar line, then the one that left (`Transport::song.other`, `app/SongSwap.h`, W35): one `Project`, 167,304 B (sizeof), taken in main() with the staged kit. The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB = 1,572,864 B, taken in `FxSection::init`, before the samples' share is sized, whether or not a song uses them. The sound pages read (fx/lane/LaneScope.h, #1241): 2,048 int16 for each of ten lanes and the mix, 45,056 B, taken in FxSection::init; written only while a page asks. What FX keeps of the steps' locks of the effects it passes (`app/modes/SlotPages.h`, HeldLock): as many as sixteen full Grounds hold, 65,536 B in the Ui. What is unpacked at start-up (`memory/Packed.h`), 1 MB at the end: texts, tables, the pages' and panel's code, and 58 KB that stay there after they are copied to ITCM.
 
 ## Screens
 
@@ -69,11 +69,11 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
 | MIX filter | 159 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
 | MIX eq | 202 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
-| MIX comp | 86 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
+| MIX comp | 85 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
 | MIX pump page | 210 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
-| MIX delay | 212 | DELAY's lake, as on FX |
+| MIX delay | 189 | DELAY's lake, as on FX |
 | MIX reverb | 191 | REVERB's fjord, as on FX |
-| FX delay | 82 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes (gfx/pages/SlotPage.cpp) |
+| FX delay | 93 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (was 82, poles cut off by the water) (gfx/pages/SlotPage.cpp) |
 | FX room | 214 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
 | FX chorus | 84 | CHORUS's sea, two shoals after the turtle |
 | FX crush | 75 | CRUSH's rice hill (gfx/scenes) |
@@ -281,82 +281,7 @@ manifest file in `docs/manifest/`.
 | fx.chorus | 3944 | W2 locked in (PR 564: control-rate LFO and glides, 7155 -> 3829): CI's 3,829 plus 3% |
 | fx.duck | 776 | W2 locked in (PR 564: the envelope in straight pieces of 16, 1220 -> 753): 753 plus 3% |
 
-## CI cost
+## Not gated
 
-Runner-minutes per merged PR (`tools/ci_minutes.py`: every run of the PR plus its push run on main, each job rounded up
-to a minute). Reported, not gated; the integrator weighs streams by cost per useful signal.
-
-| When | Median per merged PR | Sample |
-|---|---:|---|
-| Before the tiers (#195) | 49.5 | #102 to #109; a docs-only PR cost 46 |
-| Tiers, before the merge queue | 89 | #190 #196 #198 #204 #206 #208 #209 #210 #211: docs-only #209 cost 2, small PRs 19 to 31; the C++ PRs 89 to 164, each run 6 to 9 times while rebasing to keep base = head |
-| Serial queue + per-tier stale rule | 49.5 | last 20 merged before #314 (#270 to #280); worst 118 to 171 from 5 to 8 reruns; PR wall ~16 min |
-| Smoke gate, main per batch (#314) | 45 | 13 PRs merged 20:22-21:20Z 2026-12-20, runs after #314 only: PR side median 39 (2-5 pushes each, ~13 a run), main batch runs 5.7 per PR; green PR run wall median 5.4 min (was ~16), no rebase reruns |
-
-## CPU estimates per unit (not gated)
-
-Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the board; the governor's line is 33 u at 550,
-32 u at 520: the board check log in `docs/BOARD_TESTING.md`). Host estimates until K3 gives each kernel its board ratio.
-
-| Unit | Cost | Kind | Source |
-|---|---|---|---|
-| Drum engine (S10, #196) | KICK 0.73, SNARE 0.98 u a voice | M7 instructions, QEMU | `cost()` fitted to it and held to it by tests/qemu/costs.cpp (within 0.15 u or 20%) |
-| COLOUR stage (S10, #196) | 0 neutral; filter 0.16, its envelope 0.02, drive 0.12, bits 0.12, rate 0.06, bits under rate 0.01; everything on 0.29 u a lane | M7 instructions, QEMU | the same, within 0.1 u |
-| Metal engine (S11, #132) | COWBELL 0.49, BELL 1.09 u a voice | M7 instructions, QEMU | the same |
-| FM engine (N03, #152) | 0.62 u a note (BELL, BASS, PLUCK: one pair); 1.85 u for a four-note chord in one voice, about 1.25 u after shed rung 0 (one shared modulator); host callgrind 0.65 / 1.96 / 1.32 u | QEMU estimate (`engine.fm` 3,294 and `engine.fm.chord` 9,870 per block against `lean.voice1` 5,328, local arm-none-eabi-gcc 13.2), no board ratio yet | Kernels rows above; `cost()` fitted to them; `bench/engine_cost.cpp` |
-| Modal engine (N04, #153) | 0.27 to 1.13 u per voice on the host (wood 0.27, marimba 0.37, conga 0.73, bell 0.98, tom 1.13); about 1.33 u by M7 instructions in the worst case (`engine.modal` re-strikes every 8 blocks, so the bend and the noise burst never stop; 6,773 per block against `lean.voice1` 5,086), a QEMU estimate until K3; `cost()` 0.48 to 1.15 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
-| String engine (N05, #154) | MUTE 0.44, PIPE 0.73 u a voice; the delay line is 8 KB of the lane's SDRAM arena | M7 instructions, QEMU | the same |
-| Grain engine (N06, #155) | 0.49 to 2.56 u per voice on the presets by `cost()` (GRAVEL 0.49, STUTTER 0.86, FROST 1.69, HAZE 2.56), 4.0 u at the densest cloud with every grain an octave up and low-passed, 2.3 u shed (22,387 and 12,231 per block, CI's gcc 14) | QEMU count, and the board agrees: card K10's scene (FROST at full DENSITY on lane 1's low root, struck 16 times a second) is 1.20 u on average on both, 1.66 u in the worst block here and 1.75 u there. `cost()` says 2.0 u for that patch (3.0 u with TUNE +12) because it is a held note at note 60, which counts 1.9 u (3.0 u); a note struck again so soon sounds two to four grains, not six | Kernels rows above; `cost()` fitted to them |
-| PRISM engine (N-C1 #364, N-C2 #365) | 0.81 to 1.66 u per voice by M7 instructions (GLASS 0.81, CHIP ARP 0.81, FOLD PLUCK 0.96, CHOIR 1.19, PWM PAD 1.25, DRAWBAR 1.43, SAW BASS 1.45, HYPER 1.66; ADDITIVE is about 0.95 u plus 0.06 u a partial, so 24 partials reach about 2.4 u; shed rungs in `shed()`, engines/Prism.cpp: the dearest card preset 2.69 to 1.45 u); `cost()` fitted to the rows, an upper bound within 0.07 u | QEMU estimate (Kernels rows above against `lean.voice1` 5,359, local gcc 13.2), no board ratio yet | Kernels rows above; `bench/engine_cost.cpp` |
-
-## Effects section (P09, #212)
-
-The stress scene (`app::makeStressProject`: seven parts sounding on every 16th, delay and reverb sends at 40) through
-`FxSection::process` in the board's effects configuration: Cortex-M7 instructions per sample under QEMU
-(`tests/fx/fx_cost_arm.sh`, `FX_COST_SENDS` splits it). Instructions, not cycles: K0 measured the whole section at
-10.2 u on the board at 1,969 here, so scaling is about 0.0052 u per instruction until a board run gives the new ratio.
-
-| Part | Before (main @b648eae) | After (P09) | Kind | What changed |
-|---|---:|---:|---|---|
-| Mix stage (faders, sanitise, sends' bookkeeping) | 271 | 198 | QEMU M7 count | part-outer passes, one compare per sanitise |
-| DELAY (send bus, half-rate wrapper, two cores, return) | 681 | 417 | QEMU M7 count | doubled halfband rings, taps written out, landed smoothers read once, VMAXNM peaks |
-| REVERB (send bus, half-rate wrapper, 8-line Hall, return) | 1,018 | 647 | QEMU M7 count | the same, plus FIREFORK B13 (8-line butterfly, no zero-fill, loop constants hoisted) |
-| Whole section | 1,969 | 1,262 | QEMU M7 count | about 6.5 u by the K0 ratio (estimate); the board number is the next card's |
-
-Delay models (P13, #240): one model per slot on one shared ring at full rate (`fx/FxDelay.h` kDelayModels), DIGITAL replacing
-the two half-rate DelayCores. Same scene, `FX_COST_DELAY_MODEL` picks the model; board DWT per model comes with the next K run.
-
-| Delay model | DELAY part (bus + model + return) | Whole section | Kind | CHARACTER |
-|---|---:|---:|---|---|
-| before: DelayCore pair, half rate | 417 | 1,262 | QEMU M7 count | - |
-| DIGITAL model (default) | 196 | 1,041 | QEMU M7 count | SMEAR (a short allpass in the loop) |
-| PINGPONG model | 213 | 1,058 | QEMU M7 count | CROSS (how far each repeat bounces) |
-| TAPE model | 226 | 1,071 | QEMU M7 count | AGE (wow, flutter, saturation, darkening) |
-| LORES model (P15) | 208 | 1,061 | QEMU M7 count | CRUSH (sample-and-hold rate and bit depth, in the loop); DIGITAL measured 198 / 1,051 in the same run |
-| REVERSE model (P16) | 289 | 1,141 | QEMU M7 count | SWELL (the two heads' fade: a cut at 0, a constant swell at 1); whole-sample heads that change length only at their wrap (was 263 with float phase, which zippered when TIME moved) |
-| PITCH model (P17) | 312 | 1,164 | QEMU M7 count | INTERVAL (the shifter's step per repeat: -12 -7 -5 0 +5 +7 +12 semitones; default +12); input written a window's mean delay ahead so repeats stay on TIME (was 286 without) |
-
-Reverb models (P12, #238): HALL stays the 8-line network at half rate; PLATE and ROOM are Dattorro's figure-eight on one full-rate
-ring (`fx/FxPlate.h`, Mutable fx_engine style). Reverb alone (`FX_COST_SENDS=2`, `FX_COST_REVERB_MODEL`), mix stage 195 included.
-
-| Reverb model | REVERB part (bus + model + return) | Reverb alone, whole section | Kind | CHARACTER |
-|---|---:|---:|---|---|
-| HALL model | 657 | 852 | QEMU M7 count | DIFFUSE (the network's diffusers) |
-| PLATE model (default since Jordan 2026-12-20) | 390 | 586 | QEMU M7 count | DIFFUSION (the input allpasses); 389 / 584 before P19 (the return gain became a member, for CLOUD) |
-| ROOM model | 439 | 634 | QEMU M7 count | EARLY (early reflections' level) |
-| SPRING model (P18) | 420 | 616 | QEMU M7 count | TENSION (the stretched allpasses' coefficient: how long the falling chirp is) |
-| CLOUD model (P19) | 424 | 619 | QEMU M7 count | SHIMMER (the share of arm B's feedback that goes through an octave-up shifter); HALL 657 / 852 unchanged by FREEZE's input fade |
-
-FREEZE (P19) is DECAY at its top stop (>= 11.9 s) in every model: the input fades out over 20 ms, the loop goes lossless (gain 1, damping,
-modulation and the Hall's DC blocker off, CLOUD's shifter out). No cost of its own: the fade is one gain per block folded into the input's
-0.5. `fx_freeze` holds each model within 1 dB over 4 s and finds no input leak above -60 dB.
-
-Compressor (P14, #239): COMP ACTIVE at its defaults on the stress scene (`FX_COST_SENDS=0 FX_COST_COMP=1`; the mix stage, 195, subtracted).
-The gain computer runs every 8 samples (FIREFORK B15: detector and sidechain filter still per sample, a^8 for the ballistics, the gain a
-line between two exp2s); fully wet and landed, the dry copy and blend are skipped. `fx-comp` moves at 74 dB (same sound by the 60 dB line).
-
-| Compressor | COMP part | Kind | What changed |
-|---|---:|---|---|
-| before: per-sample gain computer | 311 | QEMU M7 count | - |
-| after (P14) | 148 | QEMU M7 count | control-rate gain computer, closed-form ballistics, wet fast path |
-| its own kernel (#1184) | 59 | QEMU M7 count, the `fx.comp` row | one gain with MIX and MAKEUP in it, single precision, no copy. The same sound: `fx_comp` holds it 75 dB under, 90 measured |
+What an engine's voice costs is its `cost()`, held to the emulator by `tests/qemu/costs.cpp` (a lane effect's is not yet, #1428); what CI costs is `tools/ci_minutes.py`; the effects section
+alone, by part and model, is `tests/fx/fx_cost_arm.sh`. What a card measured is in the log in `docs/BOARD_TESTING.md`.

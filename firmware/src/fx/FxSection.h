@@ -2,7 +2,7 @@
 #define __FX_SECTION_H
 
 #include "core/capacity/Voices.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "core/Capacity.h"
 #include "cost/Degrade.h"
 #include "fx/FxAmp.h"
