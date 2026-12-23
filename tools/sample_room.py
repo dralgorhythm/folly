@@ -21,7 +21,7 @@ PASSED = (r"^HAL_(?!GetTick$)\w+$", r"^(SystemClock_Config|PeriphCommonClock_Con
 MOUNT, MOUNTED = r"^board::Card::mount\(", r"^board::Card::allocateOnce\("   # the first is answered by the second
 POOL = r"^board::Card::openPool\("      # main() calls it once everything else has its memory: the last thing taken in it is the samples'
 NEXT = r"^\(anonymous namespace\)::gNext$"   # memory/SdramHeap.cpp: the first free byte
-CARD_BANKS = 794872          # sizeof(audio::WaveBanks), taken only with the card's pack: main.cpp holds it to this
+CARD_BANKS = 794860          # sizeof(audio::WaveBanks), taken only with the card's pack: main.cpp holds it to this
 
 
 def symbols(elf):
