@@ -1753,6 +1753,7 @@ void Ui::songBack(const NextSong& n) {
     const Undo::Tag t = top ? *top : Undo::Tag();
     if (again) undo_.redo();
     else undo_.undo();
+    undo_.asKept([this](auto&& back) { const AudioHold hold(engine_); back(); });
     songOtherOld_ = again;
     morph_.clear();
     keysRec_ = 0;
