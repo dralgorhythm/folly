@@ -166,7 +166,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return s.model == TAPE ? run<TAPE>(s, ring, l, r, ol, or_, n) : s.model == LORES ? run<LORES>(s, ring, l, r, ol, or_, n) : run<DIGITAL>(s, ring, l, r, ol, or_, n);
 }
 
-float cost(const int16_t*) { return 0.8f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.7f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, TIME, FEEDBACK, TONE, LOW CUT, MOD, AGE, CRUSH

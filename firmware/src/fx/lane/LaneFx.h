@@ -148,9 +148,14 @@ class LaneChain {
     float fullCost() const; // ... of every effect the lane holds, asleep or not: what the choosing face and the governor's budget count
 
    private:
+    struct Gains { float dry, wet; };
+    static Gains gains(Mix m, float w);
     struct Slot {
         Unit* u = nullptr;
         Ramp wet;                   // 0: the lane's sound untouched, and nothing runs
+        Gains gains = {1.0f, 0.0f}; // what WET comes to at `gainsAt`, in the way of `gainsFor`: worked out again only when it moves
+        float gainsAt = 0.0f;
+        Mix gainsFor = Mix::Blend;
         int32_t quiet = 0;          // samples of silence in and out
         bool asleep = true, stale = true;   // stale: values to hand over
         bool heard = false;         // what it was handed the block before held something
