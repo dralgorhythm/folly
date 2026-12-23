@@ -13,14 +13,14 @@ set(FW ${ROOT}/firmware)
 set(FORK_DSP ${FW}/dsp)
 
 # What is left of the CATHODE DSP fork (firmware/CMakeLists.txt DSP_FX_SRCS): the AMP, COMP and REVERB effects' cores and what they use.
-add_library(fw_dsp STATIC ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp
+add_library(fw_dsp STATIC ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp
     ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/Svf.cpp)
 target_include_directories(fw_dsp PUBLIC "${FORK_DSP}/include" PRIVATE ${FW}/src)   # src: core/Cold.h
 target_compile_definitions(fw_dsp PUBLIC NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
 
 include(${FW}/src/sources.cmake)   # FW_APP_SRCS and FW_GFX_SRCS: the same lists as the host tests
 set(FW_AUDIO ${FW}/src/audio/Sampler.cpp ${FW}/src/audio/Instrument.cpp ${FW}/src/audio/EngineLanes.cpp ${FW}/src/audio/HostRows.cpp ${FW}/src/audio/Recorder.cpp ${FW}/src/audio/SongExport.cpp ${FW}/src/audio/WaveBanks.cpp
-    ${FW}/src/fx/FxDelay.cpp ${FW}/src/fx/FxReverb.cpp ${FW}/src/fx/FxPlate.cpp ${FW}/src/fx/FxSpring.cpp ${FW}/src/fx/FxChorus.cpp ${FW}/src/fx/FxComp.cpp ${FW}/src/fx/FxAmp.cpp ${FW}/src/fx/FxSection.cpp ${FW}/src/fx/Duck.cpp ${FW}/src/fx/FxPunch.cpp ${FW}/src/fx/FxLimit.cpp ${FW}/src/fx/FxRepeat.cpp ${FW}/src/fx/FxTape.cpp)
+    ${FW}/src/fx/FxDelay.cpp ${FW}/src/fx/FxReverb.cpp ${FW}/src/fx/FxPlate.cpp ${FW}/src/fx/FxSpring.cpp ${FW}/src/fx/FxChorus.cpp ${FW}/src/fx/FxComp.cpp ${FW}/src/fx/FxAmp.cpp ${FW}/src/fx/FxSection.cpp ${FW}/src/fx/Duck.cpp ${FW}/src/fx/FxPunch.cpp ${FW}/src/fx/FxLimit.cpp ${FW}/src/fx/FxTone.cpp ${FW}/src/fx/FxRepeat.cpp ${FW}/src/fx/FxTape.cpp)
 
 # The redesign's folders: a new world or engine is a file in its folder, picked up here with no CMake change.
 file(GLOB FW_KERNELS CONFIGURE_DEPENDS ${FW}/src/core/*.cpp ${FW}/src/worlds/*.cpp ${FW}/src/engines/*.cpp)

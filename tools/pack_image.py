@@ -4,7 +4,7 @@ some code) behind the firmware image, and checks it.
 
     tools/pack_image.py ELF            the build runs this: adds it, packed, to the end of the .bin beside ELF, and fails if that is more than the flash
     tools/pack_image.py ELF --check    fails when an interrupt can reach packed code or a packed table (it may cut in before the unpacking, and must not
-                                       wait for SDRAM), or a static constructor or what main() calls before the unpacking can, and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
+                                       wait for SDRAM), or a static constructor or what main() calls before the unpacking can, when packed code is called through a pointer that CALLED does not explain, and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
                                        but what the linker made (needs `pip install unicorn`). Warns when its part of the SDRAM is nearly full
 
 The packed form: a CRC-32, then LZMA (Python's own, no header). memory/Packed.cpp is the other end: change both or neither.
@@ -19,6 +19,17 @@ UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
 NEARLY_FULL = 0.9    # of PACKED_BYTES: every new text goes there, and past its end nothing links
 STUCK = 60_000_000   # microseconds the emulated unpacking may take (3 s on a slow machine)
+
+
+CALLED = [   # who calls the packed code that a table, an object's virtual functions or a callback leads to. A new one fails until it has a line here, so
+             # that somebody has asked: can an interrupt call it? It cannot be seen in the image, where such a call names no function
+    (r"^(gfx::kModeViews|gfx::.*::kScenes|gfx::page::kFinds[A-Z]\w+|views::k\w+|app::leds::kLedRows)$|^gfx::samplerScene\(", "a page as it is drawn, and the lamps: the main loop"),
+    (r"^worlds::\w+::kDesc$", "draw and face: a page. (The audio interrupt calls start and tick, and those CALLS in tools/stack_check.py follows)"),
+    (r"^vtable for app::(Ui|\w+Mode)$|^app::kBindDescs$", "the main loop: nothing in audio/, app/Sequencer or app/Performers holds a Panel, a ViewSource, a mode or a Bind"),
+    (r"^vtable for app::.*::Collector$", "a NoteSink, as the instrument is, but given only to the sequencer that writeSongMidi makes for itself"),
+    (r"^vtable for (app|audio)::.*(Counter|HeadSeen|FileSink)$", "a file being read or written: the main loop"),
+    (r"^app::(KnobHand|Temp|Ui)::\w+\(|^app::buildFactorySamples\(", "called back before the function that hands it on returns"),
+]
 
 
 def symbols(elf):
@@ -76,6 +87,25 @@ def reached(elf):
             seen.add((f, a))
             todo += [(f, b) for b in held.get(a, ())]
     return code, sorted(found)
+
+
+def handed(elf):
+    """{what holds the address of a packed function (a table, a virtual table, a function that hands it on): the first such function}"""
+    at, image, packed = symbols(elf), open(os.path.splitext(elf)[0] + ".bin", "rb").read(), content(elf)
+    parts = (at["g_pfnVectors"], image), (at["_sdata"], image[at["_sidata"] - at["g_pfnVectors"]:][:at["_edata"] - at["_sdata"]]), (at["_spacked"], packed)
+    lines = subprocess.run(["arm-none-eabi-readelf", "-sWC", elf], capture_output=True, text=True, check=True).stdout.splitlines()
+    rows = [(int(m[1], 16), int(m[2], 0), m[3], m[4]) for l in lines if (m := re.match(r"\s*\d+: (\w{8})\s+(\w+) (FUNC|OBJECT)\s+\w+\s+\w+\s+\w+ (.+)", l))]
+    function = {a: n for a, _, kind, n in rows if kind == "FUNC"}
+    holds = [(function[f | 1], v) for f, v in named(elf) if not function.get(f | 1, "_veneer").endswith("_veneer")]   # (the linker's stubs are jumps, and followed as calls)
+    for a, size, kind, n in rows:
+        for base, held in parts:
+            if kind == "OBJECT" and base <= a < base + len(held):
+                holds += [(n, struct.unpack_from("<I", held, p - base)[0]) for p in range(a + 3 & ~3, min(a + size, base + len(held)) - 3, 4)]
+    found = {}
+    for n, v in holds:
+        if v in function and at["_spacked"] <= v < at["_epacked"]:
+            found.setdefault(n, function[v])
+    return found
 
 
 def before(elf):
@@ -148,6 +178,12 @@ def check(elf):
         print(f"FAIL a packed table is read by an interrupt, or before it is unpacked: {f[:90]} names {t}")
     if code or read:
         print("Take it out of .packed (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_code.ld).")
+        return 1
+    unasked = [(n, f) for n, f in sorted(handed(elf).items()) if not any(re.search(who, n) for who, _ in CALLED)]
+    for n, f in unasked:
+        print(f"FAIL packed code is called through a pointer, by nobody knows whom: {n[:90]} holds {f[:90]}")
+    if unasked:
+        print("If no interrupt can call it, say who does in CALLED (tools/pack_image.py). If one can, take its file out of firmware/platform/packed_*.ld.")
         return 1
     if not importlib.util.find_spec("unicorn"):
         ci = "GITHUB_ACTIONS" in os.environ

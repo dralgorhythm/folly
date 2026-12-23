@@ -38,9 +38,9 @@ file(GLOB HAL_SRCS CONFIGURE_DEPENDS ${HAL}/Src/*.c)
 # Template files shipped by ST that are not meant to be compiled.
 list(FILTER HAL_SRCS EXCLUDE REGEX "_template\\.c$")
 file(GLOB PLAT_SRCS CONFIGURE_DEPENDS ${PLAT}/Src/*.c)
-# What is left of the CATHODE DSP fork (firmware/dsp/, see THIRD_PARTY_NOTICES): the AMP, COMP and REVERB effects' cores and what they use.
+# What is left of the CATHODE DSP fork (firmware/dsp/, see THIRD_PARTY_NOTICES): the AMP and REVERB effects' cores and what they use.
 set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
-set(DSP_FX_SRCS ${DSP_DIR}/src/GampEffect.cpp ${DSP_DIR}/src/CompEffect.cpp ${DSP_DIR}/src/ReverbCore.cpp ${DSP_DIR}/src/EnvelopeFollower.cpp
+set(DSP_FX_SRCS ${DSP_DIR}/src/GampEffect.cpp ${DSP_DIR}/src/ReverbCore.cpp ${DSP_DIR}/src/EnvelopeFollower.cpp
     ${DSP_DIR}/src/Oversampler.cpp ${DSP_DIR}/src/Svf.cpp)
 file(GLOB APP_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*/*.cpp)
 # The redesign's folders (src/core, src/worlds, src/engines) are in APP_SRCS by this glob: a new world or engine is a file in its folder.
@@ -202,9 +202,9 @@ if(DBOY_KEY_LEVEL)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEY_LEVEL=1)
 endif()
 
-# The song is kept while it plays, not only at a STOP: written in 4 KB pieces between passes of the main loop (release review A10). Off until the
-# board says how long a card holds the panel for one piece (docs/BOARD_TESTING.md).
-option(DBOY_KEEP_PLAYING "Keep the song every 20 s while it plays (staged: not yet verified on the board)" OFF)
+# The song is kept while it plays, not only at a STOP: written in 4 KB pieces between passes of the main loop. On since K10:
+# the longest pass that did any of it was 23 ms, and a song came back after the power was pulled while it played (docs/BOARD_TESTING.md).
+option(DBOY_KEEP_PLAYING "Keep the song every 20 s while it plays" ON)
 if(DBOY_KEEP_PLAYING)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEEP_PLAYING=1)
 endif()
@@ -258,7 +258,7 @@ if(DBOY_PACKED_CODE)
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
     # Its files are linked last. The linker keeps an inline function in the first object that has it, so one that code outside the list
-    # uses too, an interrupt's above all, stays in flash with that code.
+    # uses too, an interrupt's above all, stays in flash with that code. (That is GNU ld with COMDAT groups; LTO would keep no such order.)
     get_target_property(_all dboy_cathode.elf SOURCES)
     set(_choice "")
     foreach(_p ${_packed})
