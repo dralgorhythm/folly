@@ -331,10 +331,7 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
 // The same for the panel, which walks them in many ways: one copy of the walk, and a call for each run of bytes.
 using TempScopeFn = void (*)(void*, size_t off, size_t len, int wide, bool glide);
 using TempGuardFn = void (*)(void*, size_t off, size_t len);
-DBOY_COLD inline void tempWalk(int gi, uint32_t kinds, void* c, TempScopeFn scope, TempGuardFn guard) {
-    tempRanges(gi, [&](size_t off, size_t len, int wide, bool glide) { if (scope) scope(c, off, len, wide, glide); },
-               [&](size_t off, size_t len) { if (guard) guard(c, off, len); }, kinds);
-}
+void tempWalk(int gi, uint32_t kinds, void* c, TempScopeFn scope, TempGuardFn guard);
 template <class Fn>
 inline void tempScope(int gi, uint32_t kinds, Fn&& fn) {   // fn(off, len, wide, glide)
     using F = std::remove_reference_t<Fn>;
