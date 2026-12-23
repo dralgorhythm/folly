@@ -22,4 +22,6 @@
     */src/app/MidiExport.cpp.*(.text .text.*)
     */src/audio/SongExport.cpp.*(.text .text.*)
     */src/audio/WaveBanks.cpp.*(.text .text.*)
+    */src/board/Card.cpp.*(.text .text.*)
+    */src/board/Diag.cpp.*(.text .text.*)
     */src/storage/CardCheck.cpp.*(.text .text.*)
