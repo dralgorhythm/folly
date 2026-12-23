@@ -28,6 +28,8 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^vtable for app::(Ui|\w+Mode|MixPages|TheatreKnobs)$|^app::kBindDescs$", "the main loop: nothing in audio/, app/Sequencer or app/Performers holds a Panel, a ViewSource, a mode or a Bind"),
     (r"^vtable for app::.*::Collector$", "a NoteSink, as the instrument is, but given only to the sequencer that writeSongMidi makes for itself"),
     (r"^vtable for (app|audio)::.*(Counter|HeadSeen|FileSink)$", "a file being read or written: the main loop"),
+    (r"^vtable for board::\(anonymous namespace\)::(CardPack|CardPresets|CardSectors|FileSource)$|^_GLOBAL__sub_I__ZN5board4cardE$", "a file or the card's sectors being read: the main loop. (The constructor only notes how CardSectors would be taken down, which nothing does)"),
+    (r"^board::Card::(indexSamples|loadPhrases)\(", "how qsort compares two: called back before it returns"),
     (r"^app::(KnobHand|Temp|Ui)::\w+\(|^app::buildFactorySamples\(", "called back before the function that hands it on returns"),
 ]
 
