@@ -129,6 +129,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // What lane `lane`'s listen point `point` got in the last block, -1..1 (a float read across threads: one word, a block stale at worst).
     app::MoverNow moverNow(int lane, int i) const { return movers_.view(lane, i); }
     float slotSweep(int lane, int record) const { return fx_.laneSweep(lane, record); }
+    uint8_t slotsResting(int lane) const { return (uint8_t)(fx_.lanes().resting(lane) & ~offOf(lane)); }   // (not the ones the player switched off)
     float listenOut(int lane, int point) const {
         if (lane >= 0 && lane < cap::kLanes && point >= 0 && point < cap::kListenPoints) return mod_[lane].listen[point];
         (void)lane; (void)point;

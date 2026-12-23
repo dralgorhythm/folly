@@ -128,7 +128,7 @@ recorded): a `part` line each, written as the part ends, with its own load, late
 | every run's block, every `part` and `view` line | `late_blocks` 0 and `overruns` 0, but for `5 LANES, PLAY FIVE TIMES`, `KITS` and `SONGS LOADED AND UNDONE`: read `block_gap_us_max` there (726 is a block) |
 | songs, demo full | `load_max` 80% or less, `governor=0` |
 | full mix, voices, presets, chords on six lanes, `CARDS` | `load_max` under 100% |
-| views | `frame_us_max` under 33,000 (30 pictures a second). Another World's backdrop goes out over several pictures; `whole_us_max` is how long until all of it is there (WORLD CHOOSER: 75,000 to 99,000 as one picture on K10) |
+| views | `frame_us_max` under 33,000 (30 pictures a second). A picture that takes longer goes out over several (another World's backdrop, a knob that recolours a scene); `whole_us_max` is how long until all of it is there: 75,000 to 99,000 in WORLD CHOOSER as one picture on K10, longer while a knob keeps turning |
 | memory | `burst=2 pipe=2` and `burst=1 pipe=2`: `errors=0`, `refresh_error=0` |
 
 **K10** (played 2026-12-23, results in the log; run sheet `/mnt/project-files/board/k10-run-sheet.md`): the packed code against the plain one, two builds of one commit on one card, both with
@@ -142,9 +142,9 @@ bootloader did not see the file after a reset. Every block says `packed=1` or `p
 with the pages under the first ones and SOURCE on a lane a world plays, the worlds and three laps of the demo. If the card holds `_next/Drumboy_Pro_Fw_K11A.bin`, made with
 `-DDBOY_CARD_BUILD=A`, the first installs it at its end and `K11A` does the same runs without the hands; then `K11B` and `K11C` the same way. Limits as K9's, and 0 late blocks everywhere.
 
-**K12** (table `kK12` in `firmware/src/board/Session.cpp`): up to five builds of one commit, handed over as on K11, but each later build plays only what its question needs, about 90 minutes
-in all. K12 plays by hand, then the dearest mixes, the songs, the changes, the two heaviest Starters without the governor and with it (`vending`, `mirror`: the split by lane and effect is that song's alone), a lane's own effects (`slots`, #1239: 14 parts of 12 s, one effect at a time and then on up to ten lanes; a part's `slots_units_x100` less that of `NO SLOTS` is what they cost, and `load_avg` says the same of the whole block) and the pages; `K12A` is `DBOY_PACKED_MORE` off (the panel run from flash, to compare), `K12B` is `DBOY_FILL_LOAD` (frames a second in each part), `K12C` is `DBOY_SDRAM_BL1`, `K12D` is
-`DBOY_SONG_STAGE` (SONGS LOADED AND UNDONE). A later build is compared with K12, run by run by its name. Limits as K9's, and 0 late blocks everywhere but in `K12B`.
+**K12** (table `kK12` in `firmware/src/board/Session.cpp`): up to six builds of one commit, handed over as on K11, but each later build plays only what its question needs, about 90 minutes
+in all. K12 plays by hand, then the dearest mixes, the songs, the changes, the two heaviest Starters without the governor and with it (`vending`, `mirror`: the split by lane and effect is that song's alone), a lane's own effects (`slots`, #1239: 14 parts of 12 s, one effect at a time and then on up to ten lanes; a part's `slots_units_x100` less that of `NO SLOTS` is what they cost, and `load_avg` says the same of the whole block) and the pages; `K12A` is `DBOY_PACKED_MORE` off (the panel run from flash, to compare), `K12B` is `DBOY_AUDIO_AHEAD` (`twelve effects gov`: the three densest Starters with twelve effects, #1427), `K12C` is `DBOY_FILL_LOAD` (frames a second in each part), `K12D` is `DBOY_SDRAM_BL1`, `K12E` is
+`DBOY_SONG_STAGE` (SONGS LOADED AND UNDONE). A later build is compared with K12, run by run by its name. Limits as K9's, and 0 late blocks everywhere but in `K12C`.
 
 ### Staged changes (A/B builds)
 

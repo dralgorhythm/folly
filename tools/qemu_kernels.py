@@ -4,8 +4,8 @@
     tools/qemu_kernels.py [FIRMWARE_BUILD]            print "kernel instructions" per row of tests/qemu/kernels.cpp
     tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels", as refused() says; a compiler other than the
                                                       ledger's Toolchain line fails once, before any row; a registered engine or
-                                                      world with no kernel row fails. --lag-warns, main's batch run: a row only warns
-    tools/qemu_kernels.py --self-test                 what refused() lets through
+                                                      world with no kernel row fails, and a cost() that is not what it costs. --lag-warns, main's batch run: a row only warns
+    tools/qemu_kernels.py --self-test                 what refused() and wrong_costs() let through
 
 MAIN_COUNTS=FILE names what the first form printed for the base on main. With it a change answers for its own step, not for the small ones main took before it,
 so two changes that each move the same total by 1% write nothing in the ledger and don't conflict there.
@@ -137,8 +137,20 @@ OFF_COLOUR = 0.1         # units: the same for COLOUR, whose parts are small
 WORTH = 0.03             # units: a rung that claims less is folded into the next (app/CostBridge.cpp kWorth)
 
 
+def lane_costs(build):
+    """What tests/qemu/lane_costs.cpp prints, with the time an effect's line waits for memory (tools/board_cost.py's model), counted in instructions
+    that wait for nothing, as costs.cpp counts."""
+    import board_cost   # (it imports this file)
+    with tempfile.TemporaryDirectory() as t:
+        board = board_cost.Board(os.path.abspath(build), t, "lane_costs.cpp")
+        out = board.run([], board.plugin)
+    if "\ncost " not in out:
+        sys.exit(f"lane_costs.cpp printed no rows:\n{out}")
+    return re.sub(r"\d+$", lambda m: str(round(int(m[0]) / board_cost.COSTS["insn"])), out, flags=re.M)
+
+
 def wrong_costs(out):
-    """Rows of tests/qemu/costs.cpp where an engine's cost() is not what it costs, or a shed rung saves under half of what it claims."""
+    """Rows of tests/qemu/costs.cpp or lane_costs.cpp where cost() is not what it costs, or a shed rung or an effect's LITE saves under half of what it claims."""
     bad = [f"{e}: no row in tests/qemu/costs.cpp" for e in re.findall(r"^uncosted (.+)$", out, re.M)]
     last = None
     for engine, preset, case, said, counted in re.findall(r"^cost ([^|]+)\|([^|]+)\|([^|]+)\|(\d+)\|(\d+)$", out, re.M):
@@ -146,8 +158,8 @@ def wrong_costs(out):
         name = f"{engine} {preset}, {case}"
         if abs(said - is_) > (OFF_COLOUR if engine == "COLOUR" else max(OFF, OFF_SHARE * is_)):
             bad.append(f"{name}: cost() says {said:.2f} units, it counts {is_:.2f}")
-        if case.startswith("rung ") and case != "rung 0" and last[0] - said >= WORTH and last[1] - is_ < (last[0] - said) / 2:
-            bad.append(f"{name}: the rung claims to save {last[0] - said:.2f} units and saves {last[1] - is_:.2f}")
+        if (case.startswith("rung ") and case != "rung 0" or case.endswith(", lite")) and last[0] - said >= WORTH and last[1] - is_ < (last[0] - said) / 2:
+            bad.append(f"{name}: it claims to save {last[0] - said:.2f} units and saves {last[1] - is_:.2f}")
         last = (said, is_)
     return bad
 
@@ -204,6 +216,9 @@ def self_test():
              ("+5% on a main at +2%", 1071, 1000, 1020, True), ("the small step past +10%", 1110, 1000, 1095, True), ("a small step on a main past it", 1125, 1000, 1110, False),
              ("+4% on a main past it", 1155, 1000, 1110, True), ("-4% at once", 960, 1000, 1000, True)]
     bad = [what for what, n, stored, was, want in cases if refused(n, stored, was) != want]
+    costs = "cost A|P|x|1000|5300\ncost A|P|x, lite|500|4900\ncost B|P|x|700|2500\ncost B|Q|x|700|3000\nuncosted C\n"   # A's LITE claims half and saves little, B's cost() is off by 0.23
+    if [b.split(",")[0].split(":")[0] for b in wrong_costs(costs)] != ["C", "A P", "A P", "B P"]:
+        bad.append("wrong_costs")
     print("qemu_kernels self-test: " + ("FAILED: " + ", ".join(bad) if bad else f"{len(cases)} steps judged right"))
     return 1 if bad else 0
 
@@ -255,8 +270,8 @@ def main(argv):
         if check and k not in counts:
             print(f"FAIL {k}: a docs/LEDGER.md row no kernel measures any more: remove it (a removed row needs a new docs/manifest/ entry)")
             bad += 1
-    for line in wrong_costs(emulate(build, "costs.cpp")):
-        print(f"FAIL {line} (the engine's cost(), or tests/qemu/costs.cpp)")
+    for line in wrong_costs(emulate(build, "costs.cpp")) + wrong_costs(lane_costs(build)):
+        print(f"FAIL {line} (its cost(), or tests/qemu/costs.cpp, lane_costs.cpp)")
         bad += 1
     for stem in unmeasured(counts, units):
         print(f"FAIL {stem}: registered but no kernel measures it: add a row to tests/qemu/kernels.cpp named {stem}[.<case>]")

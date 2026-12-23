@@ -29,13 +29,13 @@ static_assert(PITCH == fx::kDelayModelCount - 1, "a kind of thing on the shore f
 enum ReverbModel { HALL, PLATE, ROOM, SPRING, CLOUD };
 static_assert(CLOUD == fx::kReverbModelCount - 1, "a kind of skyline for each reverb model");
 
-// ---- DELAY (tools/art/delay_lake.py): a lake at dusk that hands every hit back. The lighthouse is the hit. Its stone skips
-// away over the water, and wherever it comes down an echo stands: TIME is how far apart, FEEDBACK how many, RETURN how high the first stands out of the
-// water. What the water mirrors is the right side: SPREAD pulls it out of line, and PINGPONG gives every other echo to it alone. TONE is the daylight:
-// low, the lake lies dark and the echoes go down into the dusk, the far ones first; MOD sets water and trees swaying, HPF is the mist that takes their feet. A turn makes them all bob.
-constexpr Figure kPoplar = {8, 4, 13, 62}, kFir = {28, 4, 17, 62}, kPole = {50, 4, 18, 62}, kTower = {76, 1, 13, 65}, kSail = {94, 3, 26, 63}, kLight = {190, 1, 38, 65}, kStoneFig = {236, 4, 4, 2}, kGlowing = {243, 1, 17, 17}, kFarPole = {264, 4, 18, 62};
+// ---- DELAY (tools/art/delay_lake.py): a lake at dusk that hands every hit back. The lighthouse is the hit. Its stone skips away over the water from boat
+// to boat, and a boat is an echo: always the same one again, each smaller and further out, and its sail lights up as it sounds. TIME is how far apart they sail,
+// FEEDBACK how many come, RETURN how large the first is. SPREAD pulls what the water mirrors out of line, and with PINGPONG every other one sails the other way in a
+// row of its own. TONE is the daylight: low, the lake lies dark and the boats go into the dusk, the far ones first; MOD sets water and boats rocking, HPF is the
+// mist that lies on the water. MODEL is the boat: clean sails, TAPE an old one with a ribbed sail that pales with AGE, LORES one of coarser and coarser pixels.
+constexpr Figure kBoats[2][3] = {{{4, 4, 44, 52}, {4, 60, 28, 32}, {4, 96, 17, 19}}, {{54, 4, 44, 52}, {54, 60, 28, 32}, {54, 96, 17, 19}}}, kLight = {190, 1, 38, 65}, kStoneFig = {236, 4, 4, 2}, kGlowing = {243, 1, 17, 17};
 constexpr Figure kBalloon[] = {{178, 4, 7, 10}, {164, 4, 11, 15}, {146, 4, 15, 20}, {124, 4, 19, 25}};
-constexpr Figure kEchoes[] = {kPoplar, kFir, kPole, kTower, kSail};
 // TIME as the lake shows it: another MODE's, a click away, slides there in six pictures. (At either end of the list a turn may have changed
 // nothing, so there it is just where it is.)
 float apartMs(const UiFrameState& f, const int16_t* v, int bpm) {
@@ -46,90 +46,76 @@ float apartMs(const UiFrameState& f, const int16_t* v, int bpm) {
     return to + ((float)delayMs(was.mode, was.time, bpm) - to) * left * left * (3.0f - 2.0f * left);
 }
 
-// A figure of the shore, bent as one body: three pieces, each of them whole, its top the furthest and by `most` art pixels. A piece is never more than two
-// from the next, so it stays a pole with its arms whatever pulls at it.
-void bent(Canvas& cv, int x, int y, int rows, const Figure& e, const Backdrop& cast, uint32_t c, uint32_t lit, int flip, int alpha, float most, float phase) {
-    constexpr int kPieces = 3, kHead = 14;   // the first is a pole's arms and never less, so a short one moves whole
-    for (int i = 0, from = 0; i < kPieces; ++i) {
-        const int share = rows * (i + 1) / kPieces, least = kHead + 4 * i, to = share > least ? share : least < rows ? least : rows, off = nearest(fminf(most, 4.0f) * (float)(kPieces - 1 - i) * 0.5f * sinf(phase - 0.7f * (float)i));   // count-ok: art pixels
-        if (to > from) cv.figure(x + off * scenes::kPx, flip ? y + (rows - to) * scenes::kPx : y + from * scenes::kPx, e.w, to - from, cast, e.x, e.y + from, c, lit, flip, alpha);
-        from = to;
-    }
-}
-
 // `ms`: from one echo to the next
 void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
-    constexpr int kLine = 288, kLightX = 346, kFrom = 378, kWide = 560, kMost = 32, kPx = scenes::kPx, kLampX = kLightX + 2 * kPx, kLampY = 41 * kPx;
+    constexpr int kLine = 288, kLightX = 346, kFrom = kLightX + 48, kMost = 32, kPx = scenes::kPx, kLampX = kLightX + 2 * kPx, kLampY = 41 * kPx;
     constexpr uint32_t kMist = 0x8c7898, kDusk = 0x3c4468, kWorn = 0x9890ac;
     const int model = clampi(v[kFxModel], 0, fx::kDelayModelCount - 1);
-    const bool mirrors = model != PINGPONG;
     const float beat = 60000.0f / (float)bpm, window = beat * cap::kStepsPerBar / cap::kStepsPerBeat;
     const float fb = real(FX_DELAY, v, 2) / 100.0f, dark = 1.0f - v[3] / 127.0f, early = 0.25f * real(FX_DELAY, v, 4) / 100.0f, back = real(FX_DELAY, v, 7) / 100.0f, own = (float)v[kFxCharacter] / 127.0f;
     const scenes::Turn turn{f.turnMs, f.turnWay};
     const int swing = nearest(15.0f * v[5] / 127.0f), sway = (int)(f.moves.runMs / 60) & 31;
-    const float worn = model == TAPE ? own : 0.0f, wind = 3.0f * worn + 4.0f * v[5] / 127.0f, blows = (float)(f.moves.runMs % 1256637u) * 0.0025f;   // TAPE's AGE and MOD pull at the shore
-    auto xAt = [&](float at) { return kFrom + nearest((float)kWide * at / window); };
-    float level[kMost + 1];
+    const float worn = model == TAPE ? own : 0.0f, rocks = (float)v[5] / 127.0f, blows = (float)(f.moves.runMs % 1256637u) * 0.0025f;
+    // a short TIME takes more of the lake than its share, or its boats would lie in a heap
+    const float gap = 560.0f * powf(ms / window, 0.62f);
+    struct Boat { float level, size; int x, foot; } boat[kMost + 1];   // [0]: the lighthouse, where the stone comes from
+    boat[0] = {1.0f, 1.0f, kLightX, kLine};
     int n = 0;
-    for (float l = back; n < kMost && l * 186.0f >= 5.0f && ms * (float)(n + 1) <= window; l *= fb) level[++n] = l;
+    for (float l = back; n < kMost && l * 186.0f >= 5.0f; l *= fb) {
+        const float size = powf(l, 0.42f), x = (float)kFrom + gap * (float)(n + 1);
+        if (x > (float)kWidth + 30.0f) break;
+        const float glow = scenes::ringing(f.moves, 110.0f, 190.0f, ms * (float)(n + 1)), rock = rocks * sinf(blows + 1.9f * (float)n);
+        ++n;
+        const int row = model == PINGPONG && !(n & 1) ? 10 : 0;
+        boat[n] = {l, size, nearest(x + 5.0f * rock), kLine + nearest((78.0f + 2.0f * (float)row) * size - 9.0f * glow - 9.0f * turn.spring() * (n & 1 ? 1.0f : -0.6f) + 7.0f * rocks * cosf(1.3f * blows + 2.3f * (float)n))};
+    }
     for (int i = 0; i < kBands; ++i) {   // the lake
         const int deep = 42;
         cv.fill(0, kLine + i * deep, kWidth, i < kBands - 1 ? deep : kHeight - kLine - i * deep, 0x101830, nearest(130.0f * darkIn(v[3], i)));
     }
-    for (int k = 1; k < cap::kStepsPerBar / cap::kStepsPerBeat; ++k) {   // a buoy a beat
-        const int x = xAt((float)k * beat);
-        cv.fill(x - 3, kLine + 3, 6, 6, kBrick);
-        cv.fill(x - 3, kLine + 12, 6, kPx, 0x6c4458);
-    }
     const uint32_t up = mix(acc, kWhite, 120);
-    for (int k = n; k >= 1; --k) {   // the near ones stand before the far
-        const float age = (float)(k - 1) / (float)k;
-        const int fog = 255 - nearest(150.0f * dark * age), lost = 255 - nearest(200.0f * dark * (0.55f + 0.45f * age));
+    const int mist = nearest(108.0f * v[6] / 127.0f);
+    for (int i = 0; i < 3 && mist > 0; ++i) cv.fill(0, kLine - mist * (3 - i) / 6, kWidth, mist * (3 - i) / 3 + 3 * i, kMist, 80);   // count-ok: three layers of it
+    for (int k = n; k >= 1; --k) {   // the near ones sail before the far
+        const Boat& b = boat[k];
+        const float age = (float)(k - 1) / (float)k, at = ms * (float)k;
+        const int fog = 255 - nearest(110.0f * dark * age), lost = 255 - nearest(200.0f * dark * (0.55f + 0.45f * age));
         for (int side = 1; side >= 0; --side) {   // count-ok: the right side in the water, the left over it
-            const bool far = model == TAPE && k > 3;   // count-ok: the fourth pole and on: one arm, and too far to lie in the water
-            if ((!mirrors && (k & 1) == side) || (far && side)) continue;
-            const float at = ms * (float)k * (side ? 1.0f - early : 1.0f), glow = scenes::ringing(f.moves, 110.0f, 190.0f, at);
-            const float leap = 15.0f * glow + 14.0f * turn.spring() * (k & 1 ? 1.0f : -0.6f);
-            const int x = xAt(at);
-            const bool dim = side && mirrors;   // (PINGPONG's stand in the water by themselves)
+            const float glow = scenes::ringing(f.moves, 110.0f, 190.0f, side ? at * (1.0f - early) : at);
             const float faded = worn * (0.5f + 0.45f * age);   // AGE takes the tone away, the later the more
-            const uint32_t c0 = mix(mix(kWhite, dim ? mix(acc, kDusk, 190) : acc, nearest(150.0f * glow)), kDusk, lost), l0 = mix(mix(kWhite, dim ? mix(up, kDusk, 170) : up, nearest(255.0f * glow)), kDusk, lost);
-            const uint32_t c = mix(kWorn, c0, nearest(255.0f * faded)), l = mix(c, l0, nearest(200.0f * worn));
-            const int flip = side ? Canvas::kUpset : 0, alpha = dim ? fog * 190 / 255 : fog, moves = side || !mirrors ? swing : swing / 4;
+            const uint32_t c0 = mix(mix(kWhite, side ? mix(acc, kDusk, 190) : acc, nearest(150.0f * glow)), kDusk, lost), l0 = mix(mix(kWhite, side ? mix(up, kDusk, 170) : up, nearest(255.0f * glow)), kDusk, lost);
+            const uint32_t c = mix(kWorn, c0, nearest(200.0f * faded)), l = model == LORES ? mix(kWhite, l0, nearest(200.0f * own)) : mix(kStone, l0, nearest(110.0f * faded));   // (CRUSH: harder colours too)
+            const int x = b.x - (side ? nearest(gap * early) : 0), flip = side ? Canvas::kUpset : 0;
             if (model == PITCH) {
                 static constexpr int8_t kSemis[fx::kPitchStopCount] = {-12, -7, -5, 0, 5, 7, 12};   // fx::kPitchStopNames
-                const Figure& b = kBalloon[clampi((int)(level[k] * 4.0f), 0, 3)];
-                const int high = clampi(96 + k * kSemis[nearest(own * (float)(fx::kPitchStopCount - 1))] * 2, b.h * kPx, 200) + nearest(leap);
-                cv.fill(x, side ? kLine : kLine - high + b.h * kPx, 1, high - b.h * kPx, side ? mix(kStone, kDusk, 90) : kStone);
-                cv.figure(x - b.w * kPx / 2, side ? kLine + (high - b.h * kPx) * 3 / 4 : kLine - high, b.w, b.h, cast, b.x, b.y, c, l, flip, alpha, moves, sway + k);
+                const Figure& e = kBalloon[clampi((int)(b.level * 4.0f), 0, 3)];
+                const int high = clampi(96 + k * kSemis[nearest(own * (float)(fx::kPitchStopCount - 1))] * 2, e.h * kPx, 200) + nearest(15.0f * glow);
+                cv.fill(x, side ? kLine : kLine - high + e.h * kPx, 1, high - e.h * kPx, side ? mix(kStone, kDusk, 90) : kStone);
+                cv.figure(x - e.w * kPx / 2, side ? kLine + (high - e.h * kPx) * 3 / 4 : kLine - high, e.w, e.h, cast, e.x, e.y, c, l, flip, side ? fog * 190 / 255 : fog, side ? swing : swing / 4, sway + k);
                 continue;
             }
-            const Figure& e = far ? kFarPole : kEchoes[model < TAPE + 2 ? model : (int)TAPE + 2];
-            const int h = clampi(nearest(level[k] * 186.0f + leap), 3, e.h * kPx), rows = dim ? h * 3 / 4 / kPx + 1 : (h + 2) / kPx, x0 = x - e.w * kPx / 2;
-            if (model == LORES && own > 0.02f) {   // CRUSH: its floors come apart
-                const int floor_ = 9 - nearest(5.0f * own);
-                for (int r = 0; r < rows; r += floor_) {
-                    const int m = rows - r < floor_ ? rows - r : floor_, off = nearest(24.0f * own * (float)((r * 5 + k * 3) % 7 - 3) / 3.0f);
-                    cv.figure(x0 + off, side ? kLine + (rows - r - m) * kPx : kLine - h + r * kPx, e.w, m, cast, e.x, e.y + r, c, l, flip, alpha, moves, sway + k);
-                }
-                continue;
-            }
-            const int y = side ? kLine : kLine - h;
-            if (own > 0.02f && model != TAPE && model != PINGPONG)   // SMEAR, SWELL: what it drags along
-                for (int g = model == DIGITAL ? 1 : 2; g; --g) cv.figure(x0 - nearest((float)g * 27.0f * own), y, e.w, rows, cast, e.x, e.y, c, l, flip, alpha / (1 + g), moves, sway + k);
-            bent(cv, x0, y, rows, e, cast, c, l, flip, alpha, wind * (dim ? 1.0f : 0.8f), blows + 1.9f * (float)k);
-            if (model == TAPE && !side && k < n) {   // the wire on to the next
-                const int x1 = xAt(ms * (float)(k + 1)), y1 = kLine - nearest(level[k + 1] * 186.0f), gap = x1 - x;
-                for (int i = 1; i < 12; ++i) cv.fill(x + gap * i / 12, y + 6 + (y1 - y) * i / 12 + nearest(12.0f * sinf(scenes::kPi * (float)i / 12.0f)), gap / 24 + 1, 2, 0xb8b0c4, fog);   // count-ok: in twelfths
-            }
+            const float whole = 0.92f * b.size;
+            const int drawn = whole > 0.62f ? 0 : whole > 0.36f ? 1 : 2;   // count-ok: the sheet's sizes, 52 rows, 32 and 19
+            const Figure& e = kBoats[model == TAPE][drawn];
+            const bool about = model == REVERSE || (model == PINGPONG && !(k & 1));   // sailing the other way
+            // LORES: its CRUSH makes a boat of fewer and larger pixels, the later the sooner
+            constexpr int kLargest = 15;
+            static Backdrop coarse[kLargest + 1];
+            const int px = model == LORES ? clampi(nearest(3.0f + 9.0f * own + 1.4f * own * (float)k), kPx, clampi((int)(156.0f * whole) / 12, kPx, kLargest)) : kPx;   // count-ok: twelve rows at least
+            coarse[px] = cast;
+            coarse[px].art = (uint8_t)px;
+            const int tall = clampi(nearest(156.0f * whole / (float)px), 5, e.h), size = (tall * 256 + e.h - 1) / e.h, high = tall * px, left = x - (e.w * size >> 8) * px / 2;   // (whole rows, or its hull's last is lost)
+            const int sy = side ? e.h / 4 : 0, y = side ? b.foot - px : b.foot - high, alpha = side ? fog * 110 / 255 : fog;
+            const auto sail = [&](int off, int a) { cv.figure(left + off, y, e.w, e.h - sy, coarse[px], e.x, e.y + sy, c, l, flip | (about ? Canvas::kMirror : 0), a, side ? 3 + swing : 0, sway + k, size); };
+            if (own > 0.02f && model != TAPE && model != PINGPONG && model != LORES)   // SMEAR, SWELL: what it drags along
+                for (int g = model == DIGITAL ? 1 : 2; g; --g) sail(-nearest((float)g * 27.0f * own), alpha / (1 + g));
+            sail(0, alpha);
             if (glow > 0.05f && !side) for (int r = 0; r < 2; ++r) {   // count-ok: the stone's two rings
-                const int wide = nearest(20.0f + 56.0f * (1.0f - glow)) + r * 24;
-                cv.fill(x - wide, kLine + 3 + r * 9, 2 * wide, kPx, r ? up : kWhite, nearest(glow * (float)(220 - r * 70)));
+                const int wide = nearest((20.0f + 56.0f * (1.0f - glow)) * (0.4f + 0.6f * b.size)) + r * 24;
+                cv.fill(x - wide, b.foot + 3 + r * 9, 2 * wide, kPx, r ? up : kWhite, nearest(glow * (float)(220 - r * 70)));
             }
         }
     }
-    const int mist = nearest(108.0f * v[6] / 127.0f);
-    for (int i = 0; i < 3 && mist > 0; ++i) cv.fill(0, kLine - mist * (3 - i) / 3, kWidth, mist * (3 - i) / 3 + 3 * i, kMist, 80);   // count-ok: three layers of it
     // the lighthouse, and the stone on its way
     const int beam = nearest(150.0f * scenes::ringing(f.moves, 210.0f, 260.0f));
     cv.figure(kLightX - 57, kLine + 3, kLight.w, kLight.h * 3 / 4, cast, kLight.x, kLight.y + kLight.h / 4, acc, up, Canvas::kUpset, 110, 3 + swing, sway);
@@ -147,11 +133,12 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
     for (int h = Moves::kPast - 1; h >= 0 && n; --h) {   // a stone for every hit that is still out there
         const float out = (float)f.moves.past[h], u = out / ms, way = u - floorf(u);
         if (out >= ms * (float)n) continue;
-        const int k = (int)u, x = k ? xAt(out) : kLightX + nearest((float)(xAt(ms) - kLightX) * way), top = 24 + nearest(110.0f * level[k + 1]);
-        const int y = kLine - nearest(4.0f * way * (1.0f - way) * (float)top);
+        const Boat &from = boat[(int)u], &on = boat[(int)u + 1];
+        const int x = nearest(scenes::between((float)from.x, (float)on.x, way)), water = nearest(scenes::between((float)from.foot, (float)on.foot, way)), top = 24 + nearest(110.0f * on.level);
+        const int y = water - nearest(4.0f * way * (1.0f - way) * (float)top);
         cv.figure(x - 6, y - 6, kStoneFig.w, kStoneFig.h, cast, kStoneFig.x, kStoneFig.y, acc, up);
         cv.fill(x - 18, y - 3 + (way < 0.5f ? 4 : -4), 6, kPx, kStone, 150);
-        cv.fill(x - 5, kLine + 9, 9, kPx, kStone, 120);
+        cv.fill(x - 5, water + 9, 9, kPx, kStone, 120);
     }
 }
 

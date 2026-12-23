@@ -637,6 +637,7 @@ void refreshIdle(Project& pj, uint32_t busy = 0);
 // Something in the song plays this lane: steps, a Euclid rhythm, a world, another lane or a phrase. (refreshIdle asks less: what the voice budget
 // must hold room for before it sounds.)
 bool lanePlaysOn(const Project&, const Ground&, int lane);   // on one Ground
+bool loopRuns(const Project&, const LaneHead&, int lane);    // a sampler loop in SYNC: it plays whenever the song does, with no step on the lane, and the lane's own steps are not heard. No Ground counts as filled for it
 // The bars it takes to hear all of it once: its longest lane that plays by its own length, or its chords. 1..cap::kGroundBars.
 int groundFit(const Project& pj, const Ground& g);
 // The length Ground `ground` should have now: its own once BARS was turned, else what is in it. In the song it only grows: getting shorter would drop

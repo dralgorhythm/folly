@@ -42,6 +42,7 @@ constexpr int kPunchModel = 0, kPunchAmount = 1, kPunchReso = 2, kPunchWidth = 3
 constexpr int kPunchLow = 4, kPunchMid = 5, kPunchHigh = 6;   // count-ok: the mix's tone (fx/FxTone.h)
 constexpr int kPunchDrive = 7, kPunchBits = 8, kPunchRate = 9;   // count-ok: after the filter (fx/MixGrit.h)
 constexpr int kPunchInto = 10;   // count-ok: how much of what the shared DELAY gives back goes into REVERB
+constexpr int kDelayModes = 8;   // count-ok: DELAY's MODE: FREE, then note lengths
 constexpr int kSlotValues = 2;    // count-ok: slot A, slot B (cap::kSendSlots)
 enum SlotEffect : uint8_t { SLOT_DELAY, SLOT_REVERB, SLOT_CHORUS, SLOT_EFFECTS };   // = fx::FxSection::Eff
 
@@ -60,6 +61,7 @@ struct FxParamDef {
 };
 const FxParamDef& fxDef(int view, int i);   // (FX_SENDS: i 0..2 are DELAY, REVERB, CHORUS)
 inline int fxMax(const FxParamDef& d) { return d.list ? d.nList - 1 : 127; }
+int fxDefault(int view, int i);             // the default as the stored number
 
 struct FxSettings {
     int16_t delay[kFxValues], reverb[kFxValues], chorus[kFxParams], comp[kCompValues];
@@ -75,6 +77,8 @@ enum FxOff : uint8_t { OFF_DELAY, OFF_REVERB, OFF_CHORUS, OFF_DUCK, OFF_PUNCH, O
 static_assert((int)OFF_DELAY == (int)SLOT_DELAY && (int)OFF_REVERB == (int)SLOT_REVERB && (int)OFF_CHORUS == (int)SLOT_CHORUS, "a slot's effect is its own bit");
 constexpr uint8_t kFxOffAll = (1u << kFxOffs) - 1;
 void sanitizeFx(FxSettings& fx);
+void defaultFx(FxSettings& fx);
+void restFx(FxSettings& fx, uint8_t off);   // those effects as they play switched off: nothing sent in, no dip, PUNCH at its centre, the mix's tone flat. What rings, rings out
 
 // The stored array and length of a view's values for part `part` (AMP and SENDS are per part).
 int16_t* fxValues(FxSettings& fx, int view, int part);

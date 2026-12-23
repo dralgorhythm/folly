@@ -6,7 +6,7 @@
 // wb_state, WebState.def and the pages keep reading the same names.
 #include <stdint.h>
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Model.h"
 #include "app/Panel.h"
 #include "app/Params.h"

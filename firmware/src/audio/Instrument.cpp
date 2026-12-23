@@ -11,7 +11,7 @@
 #include <atomic>
 
 #include "app/ChordSound.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/LoopHeld.h"
 #include "app/MidiMap.h"
 #include "app/PresetSound.h"

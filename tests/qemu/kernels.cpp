@@ -526,14 +526,14 @@ fx::lane::LaneFxPool lanePool;
 fx::lane::LaneChain laneChain;
 fx::FxAmp* laneAmp;
 int8_t laneAmpHolder;
-void laneFx(std::initializer_list<core::UnitId> effects, int model = 0) {   // a lane with these effects on it, WET at a half
+void laneFx(std::initializer_list<core::UnitId> effects, int model = 0, bool lite = false) {   // a lane with these effects on it, WET at a half
     if (!laneLines) laneLines = new uint32_t[cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t))];
     if (!laneAmp) { laneAmp = new fx::FxAmp; laneAmp->prepare(kRate); }
     laneAmpHolder = fx::lane::LaneFxPool::kFreeAmp;
     lanePool.setAmps(laneAmp, &laneAmpHolder, 1);
     lanePool.init(kRate, laneLines, cap::kLaneFx);
     laneChain.init(&lanePool);
-    laneChain.shed(0, 0);
+    laneChain.shed(0, lite ? 1 : 0);
     fx::lane::Settings s = {};
     int k = 0;
     for (const core::UnitId id : effects) {
@@ -545,6 +545,8 @@ void laneFx(std::initializer_list<core::UnitId> effects, int model = 0) {   // a
     laneChain.set(s, {});
 }
 void laneFxBlock() {
+    lanePool.place.beat += (float)kBlock * 2.0f / kRate;   // (the song plays, at 120 BPM)
+    if (lanePool.place.beat >= fx::lane::kPlaceBeats) lanePool.place.beat -= fx::lane::kPlaceBeats;
     for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; }
     lanePool.step();
     if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, true, true);
@@ -1384,19 +1386,6 @@ const Kernel kKernels[] = {
      [] { amp.process(outL, outR, kBlock); }},
     /* the effects a lane holds, one lane, each with its host: the copy, WET and the sleep */
     {"fx.lane.none", [] { laneFx({}); }, laneFxBlock},
-    {"fx.lane.delay", [] { laneFx({core::unit::LaneDelay}); }, laneFxBlock},
-    {"fx.lane.delay.tape", [] { laneFx({core::unit::LaneDelay}, 1); }, laneFxBlock},
-    {"fx.lane.delay.lores", [] { laneFx({core::unit::LaneDelay}, 2); }, laneFxBlock},
-    {"fx.lane.room", [] { laneFx({core::unit::LaneRoom}); }, laneFxBlock},
-    {"fx.lane.chorus", [] { laneFx({core::unit::LaneChorus}); }, laneFxBlock},
-    {"fx.lane.crush", [] { laneFx({core::unit::LaneCrush}); }, laneFxBlock},
-    {"fx.lane.phaser", [] { laneFx({core::unit::LanePhaser}); }, laneFxBlock},
-    /* a catch that never ends, every repeat slower than the last: between the ring's points, and the ring taking the next slice */
-    {"fx.lane.stutter", [] { laneFx({core::unit::LaneStutter}); fx::lane::Settings s = {}; s.rec[0] = {core::unit::LaneStutter, {500, 0, 5, 0, 1, 3, 150, 800}}; laneChain.set(s, {}); },
-     [] { static float beat = 0.0f; beat += (float)kBlock * 2.0f / kRate; if (beat >= fx::lane::kPlaceBeats) beat -= fx::lane::kPlaceBeats; lanePool.place = {beat, true}; laneFxBlock(); }},
-    {"fx.lane.amp", [] { laneFx({core::unit::LaneAmp}); }, laneFxBlock},
-    {"fx.lane.amp.turned", [] { laneFx({core::unit::LaneAmp}, 3); }, laneFxBlock},
-    {"fx.lane.amp.lite", [] { laneFx({core::unit::LaneAmp}); laneChain.shed(0, 1); }, laneFxBlock},
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.three.moved", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxMoved},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
@@ -1506,25 +1495,54 @@ float next() { noise = noise * 1664525u + 1013904223u; return (int32_t)noise * (
 
 }  // namespace
 
+void measure(const Kernel& k) {
+    k.prepare();
+    uint64_t ticks = 0;
+    uint32_t most = 0;
+    for (int b = 0; b < k.warm + k.runs; ++b) {
+        for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); outL[i] = inL[i]; outR[i] = inR[i]; }
+        const uint32_t t0 = kSystCvr;
+        k.block();
+        const uint32_t t1 = kSystCvr;
+        const uint32_t took = k.own ? *k.own : (t0 - t1) & 0xFFFFFF;
+        if (b >= k.warm) { ticks += took; if (took > most) most = took; }
+    }
+    // virtual ns per block: instructions << shift
+    printf("kernel %s %llu\n", k.name, (unsigned long long)(k.worst ? (uint64_t)most * 40 : ticks * 40 / (uint64_t)k.runs));
+}
+
+// fx.lane.<effect>[.<model>][.lite]: every effect of the registry, on each of its models (the first has no name of its own) and, on the first, in its
+// cheaper way. A new effect has its rows with nothing to add here.
+struct { core::UnitId id; int model; bool lite; } laneRow;
+void laneFxRows() {
+    const uint32_t was = noise;   // (the rows of kKernels hear what they always heard)
+    for (int e = 0; e < fx::lane::count(); ++e) {
+        const fx::lane::EffectDesc& d = *fx::lane::at(e);
+        for (int m = 0; m <= d.nModels; ++m) {
+            const bool lite = m == d.nModels;
+            if (lite && !d.lite) continue;
+            laneRow = {d.id, lite ? 0 : m, lite};
+            char name[64];
+            snprintf(name, sizeof name, "fx.lane.%s%s%s", d.name, lite || m ? "." : "", lite ? "lite" : m ? d.params[fx::lane::MODEL].list[m] : "");
+            for (char* c = name; *c; ++c) *c = *c == ' ' ? '_' : (char)tolower(*c);
+            // One that plays with the bar is counted at the end of one, where it works
+            measure({name, [] {
+                laneFx({laneRow.id}, laneRow.model, laneRow.lite);
+                const bool bar = fx::lane::find(laneRow.id)->place != nullptr;
+                lanePool.place = {bar ? fx::lane::kPlaceBeats - 1.05f : 0.0f, bar};
+                for (int b = 0; bar && b < 400; ++b) { for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); } laneFxBlock(); }   // count-ok: past the catch's first slice
+            }, laneFxBlock});
+        }
+    }
+    noise = was;
+}
+
 int main() {
     kSystRvr = 0xFFFFFF;
     kSystCvr = 0;
     kSystCsr = 5;   // on, the processor clock, no interrupt
-    for (const Kernel& k : kKernels) {
-        k.prepare();
-        uint64_t ticks = 0;
-        uint32_t most = 0;
-        for (int b = 0; b < k.warm + k.runs; ++b) {
-            for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); outL[i] = inL[i]; outR[i] = inR[i]; }
-            const uint32_t t0 = kSystCvr;
-            k.block();
-            const uint32_t t1 = kSystCvr;
-            const uint32_t took = k.own ? *k.own : (t0 - t1) & 0xFFFFFF;
-            if (b >= k.warm) { ticks += took; if (took > most) most = took; }
-        }
-        // virtual ns per block: instructions << shift
-        printf("kernel %s %llu\n", k.name, (unsigned long long)(k.worst ? (uint64_t)most * 40 : ticks * 40 / (uint64_t)k.runs));
-    }
+    laneFxRows();
+    for (const Kernel& k : kKernels) measure(k);
     // every registered unit, so qemu_kernels.py --check fails while one has no Kernels row (engine.<name>* / world.<name>)
     for (int i = 0; i < engines::count(); ++i) printf("unit engine %s\n", engines::at(i)->name);
     for (int i = 0; i < worlds::count(); ++i) printf("unit world %s\n", worlds::at(i)->name);

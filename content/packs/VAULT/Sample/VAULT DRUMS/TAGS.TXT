@@ -12,7 +12,7 @@ Electro Kick.wav	KICK	-	-20.0	-	1.099	0.0
 Trap Boom.wav	KICK	-	-8.3	-	1.006	-10.5
 Twelve Bit Kick.wav	KICK	-	-12.2	-	0.407	-4.0
 Broken Speaker Kick.wav	KICK	-	-3.4	-	0.436	-14.0
-Volt Kick.wav	KICK	-	-21.2	-	0.504	5.0
+Volt Kick.wav	KICK	-	-21.1	-	0.492	5.0
 Thin Snap.wav	SNARE	-	-19.5	-	0.333	-3.5
 Bright Snap.wav	SNARE	-	-19.4	-	0.304	-4.5
 Dark Snap.wav	SNARE	-	-17.1	-	0.450	-5.0
@@ -57,7 +57,7 @@ Eight Bit Blip.wav	PERC	-	-12.7	-	0.237	-5.0
 FM Tick.wav	PERC	-	-12.9	-	0.428	-9.0
 Glitch Pick.wav	PERC	-	-13.8	-	0.210	-6.5
 Glitch Spill.wav	PERC	-	-11.5	-	0.211	-9.0
-Modular Drop.wav	PERC	-	-11.5	-	0.258	-5.5
+Modular Drop.wav	PERC	-	-11.5	-	0.254	-6.0
 Modular Squelch.wav	PERC	-	-10.8	-	0.253	-8.0
 Machine Tom High.wav	TOM	53	-17.8	-	0.540	-1.0
 Machine Tom Mid.wav	TOM	95	-17.1	-	0.491	-1.0

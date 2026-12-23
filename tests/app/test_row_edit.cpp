@@ -130,10 +130,53 @@ void sessions() {
     }
 }
 
+// Knob moves as changes (#1436): the slot's list against one sorted by step, each place found and found again; a run moves whole
+void runs() {
+    for (uint32_t seed = 1; seed <= 60; ++seed) {
+        std::mt19937 rng(seed);
+        const auto r1 = [&](int n) { return (int)(rng() % (uint32_t)n); };
+        auto pj = song();
+        const std::string at = "seed " + std::to_string(seed);
+        const int most = seed == 60 ? cap::kSongMoves : 120, span = seed % 3 ? (int)rowSlotSteps(*pj, 0) : 6;   // (crowded steps; and a full song)
+        for (int k = 0; k < 30; ++k) rowEventAdd(*pj, r1(3), (uint32_t)r1(span), mute(r1(8), r1(2)));
+        for (int k = 0; k < most * 4 && pj->moves.n < most; ++k)
+            moveSet(pj->moves, moveOf(seed == 60 ? 1 : r1(3), (uint32_t)r1(span), SongKnob{(core::UnitId)(1 + r1(8)), MoveKind::Slot, (uint8_t)r1(30), (uint8_t)r1(10)}, r1(100)));
+        for (int slot = 0; slot < 3; ++slot) {
+            struct At { int step, kind, i; };
+            std::vector<At> want;
+            for (int i = 0; i < pj->nRowEvents; ++i) if (pj->rowEvents[i].slot == slot) want.push_back({pj->rowEvents[i].step, 0, i});
+            for (int i = 0; i < pj->moves.n; ++i)
+                if (pj->moves.v[i].slot == slot && (!i || pj->moves.v[i - 1].slot != slot || !(knobOf(pj->moves.v[i - 1]) == knobOf(pj->moves.v[i])))) want.push_back({pj->moves.v[i].step, 1, i});
+            std::sort(want.begin(), want.end(), [](const At& a, const At& b) { return a.step != b.step ? a.step < b.step : a.kind != b.kind ? a.kind < b.kind : a.i < b.i; });
+            ok(rowItems(*pj, slot) == (int)want.size(), at + ": the count is every change and every run");
+            bool all = true;
+            for (int k = 0; k < (int)want.size(); ++k) {
+                const RowItem it = rowItem(*pj, slot, k);
+                all = all && it.at == want[(size_t)k].i && it.run == (want[(size_t)k].kind == 1) && rowItemPlace(*pj, slot, it) == k;
+            }
+            ok(all, at + ": in the order they play");
+            ok(rowItem(*pj, slot, -1).at < 0 && rowItem(*pj, slot, (int)want.size()).at < 0, at + ": and none past the ends");
+        }
+    }
+    auto pj = song();
+    const SongKnob k{core::unit::Colour, MoveKind::Colour, 1, 4}, other{core::unit::Colour, MoveKind::Colour, 2, 4};
+    const int last = (int)rowSlotSteps(*pj, 1) - 1;
+    for (const int s : {10, 14, 20}) moveSet(pj->moves, moveOf(1, (uint32_t)s, k, s));
+    moveSet(pj->moves, moveOf(1, 12, other, 5));
+    const auto steps = [&] { std::string t; for (int i = 0; i < pj->moves.n; ++i) t += std::to_string(pj->moves.v[i].step) + " "; return t; };
+    rowRunMove(*pj, 0, 13);
+    ok(steps() == "13 17 23 12 ", "a run moves whole, and no other with it: " + steps());
+    rowRunMove(*pj, 0, -40);
+    ok(steps() == "0 4 10 12 ", "back to the slot's first step, in its shape: " + steps());
+    rowRunMove(*pj, 0, 100000);
+    ok(pj->moves.v[2].step == last && pj->moves.v[0].step == last - 10, "and on until its last move is on the slot's last step: " + steps());
+}
+
 }  // namespace
 
 int main() {
     moves();
+    runs();
     names();
     sessions();
     printf("%d checks, %d failed\n", checks, fails);

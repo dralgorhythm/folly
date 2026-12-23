@@ -55,7 +55,7 @@ def loud(sounds, takes=9):
 
 
 def measure(sounds, shift=0, place=None, what="level", starter=0):
-    """{tag: LUFS} (or with "place": (bright, length); with "loud": (LOUD, dB off), on what each lane plays in the Starter of card number `starter`) of sounds, each on one lane, `shift` lanes on from its place in the list (or from place[tag]): dicts of tag, unit, role (a number
+    """{tag: LUFS} (or with "place": (bright, length); with "loud": (LOUD, dB off), on what each lane plays in the Starter of card number `starter`; with "note": (tune dB, low %), tools/sound_notes.py) of sounds, each on one lane, `shift` lanes on from its place in the list (or from place[tag]): dicts of tag, unit, role (a number
     of app/Roles.h), voices, trim (0.1 dB), values, colour, and files (what it plays: [(lasting name, path)], the first one its sample) with
     set (its sampler pages' knobs: {"PAGE\\tKNOB": word})."""
     kits = []   # {lane: sound}
@@ -69,7 +69,7 @@ def measure(sounds, shift=0, place=None, what="level", starter=0):
 
     def kit(part):
         files = sorted({f for s in part.values() for f in s.get("files", [])})
-        out = ["kit BENCH"] + ["file %s\t%s" % f for f in files]
+        out = ["kit BENCH"] + ["file %s\t%s" % f for f in files] + ["tags " + t for t in sorted({s["tags"] for s in part.values() if "tags" in s})]
         for lane, s in part.items():
             out.append("sound %d %d %d %d %d" % (lane, s["unit"], s["role"], s.get("voices", 1), s.get("trim", 0)))
             out += ["p %d %d" % (i, v) for i, v in enumerate(s.get("values") or [])] + ["c %d %d" % (i, v) for i, v in enumerate(s["colour"])]

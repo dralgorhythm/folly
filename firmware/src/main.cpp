@@ -124,7 +124,7 @@ constexpr uint32_t kDiagAfterMs = 4000;   // NEMDIAG.TXT is written this long af
 #define DBOY_LCD_PASS_US 4000
 #endif
 uint32_t gLcdPassUs = DBOY_LCD_PASS_US;
-// Another World's backdrop is nearly the whole screen: it goes as pictures of about this long (board/Lcd.h pictureUs), a strip (up to 5 ms) under the 33 ms limit.
+// A longer picture (another World's backdrop, a knob that recolours a whole scene) goes as pictures of about this long (board/Lcd.h pictureUs), a strip (up to 5 ms) under the 33 ms limit.
 constexpr uint32_t kPictureUs = 24000;
 alignas(8) static uint8_t frameArena[gfx::kFrameArenaBytes];   // one frame's display list (its size and the tests that hold it: gfx/Canvas.h)
 
@@ -394,6 +394,7 @@ int main() {
     instrument.setClockMs(tickMs);
     // PRISM's card banks: 24 slots of 32 KB in SDRAM, only when the card has the pack (taken before the shared memory below is sized)
     if (storage::NpkSource* pack = board::card.openBanks()) {
+        static_assert(sizeof(audio::WaveBanks) == 794860, "the samples lose what the banks grow by: CARD_BANKS in tools/sample_room.py counts it");
         cardBanks = new audio::WaveBanks;
         if (cardBanks->attach(pack) > 0) {
             instrument.setBanks(cardBanks);

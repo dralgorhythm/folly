@@ -20,7 +20,7 @@
 namespace board {
 
 constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
-constexpr const char* kCardBuild = DBOY_CARD_BUILD;   // "A" to "D": the builds after the first on a card that compares them. They wait in _next; the session before installs each
+constexpr const char* kCardBuild = DBOY_CARD_BUILD;   // "A" to "E": the builds after the first on a card that compares them. They wait in _next; the session before installs each
 #if DBOY_PACKED_PANEL
 constexpr int kPackedCode = 2;   // the log's packed=: the panel's code too
 #elif DBOY_PACKED_CODE
@@ -58,7 +58,7 @@ enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxF
                           FxFullLite = 7 };   // K6: the full mix with the amp held at LITE (FxSection::setAmpLiteProbe), for LITE's cost beside the full amp's
 
 // The parts a run plays one after another (board/SessionParts.h); the run ends with the last
-enum class SessionParts : uint8_t { None, Songs, Chords, Moves, AtOnce, Vending, Mirror, Slots };
+enum class SessionParts : uint8_t { None, Songs, Chords, Moves, AtOnce, Vending, Mirror, Slots, Twelve };
 
 struct SessionRun {
     const char* name;

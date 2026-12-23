@@ -1,6 +1,8 @@
 // What a block of a song costs on the board, for tools/board_cost.py: the stress song, the same as a full mix (every shared effect), the demo song
-// and every Starter, each lane sounding and the load control off. `board FIRST LAST BLOCKS [LANES]` plays rows FIRST..LAST-1 and writes, a row each,
-// "song <name> <part cycles, the mean of a block>..." and "blocks <cycles / 16, a block each>".
+// and every Starter, each lane sounding and the load control off. `board FIRST LAST BLOCKS [LANES UNIT UNIT UNIT [LOAD]]` plays rows FIRST..LAST-1
+// and writes, a row each, "song <name> <part cycles, the mean of a block>...", "blocks <cycles / 16, a block each>" and "control <the mean rung, in
+// tenths> <the deepest> <what of the lanes' own effects ran, their cost in thousandths of a voice, the mean of a block>".
+// LANES lanes hold the three effects (core/Id.h; 0: none), and the load control is on if LOAD is 1, fed as main.cpp feeds it.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,16 +15,12 @@
 #include "app/Params.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
+#include "BoardClock.h"
 
-// boardmem.c rewrites the word at +8 with its running total each time this is called: a cycle counter
-extern "C" uint32_t boardClock();
-__asm(".section .boardclock,\"ax\"\n.balign 8\n.global boardClock\n.thumb_func\n.type boardClock,%function\n"
-      "boardClock: ldr r0,[pc,#4]\n bx lr\n nop\n nop\n .word 0\n .word 0\n.text\n");
-extern "C" __attribute__((noinline, noclone)) void boardMark() { __asm volatile("nop"); }   // before each block
 
 namespace {
 #define IN_SDRAM __attribute__((section(".sdram")))
-constexpr int kBlock = I2S_BLOCK_SIZE, kWarm = 600, kMost = 20000;   // kWarm: blocks before the means start
+constexpr int kBlock = I2S_BLOCK_SIZE, kWarm = 600, kMost = 60000;   // kWarm: blocks before the means start
 enum Row { STRESS, FULL_MIX, DEMO_SONG, STARTERS, kRows = STARTERS + cap::kStarters };
 
 // everything where main.cpp has it: the instrument in RAM_D1, the project and the samples in SDRAM
@@ -31,7 +29,10 @@ app::Project pj IN_SDRAM;
 int16_t store[app::kFactoryFrames] IN_SDRAM;
 uint16_t took[kMost] IN_SDRAM;
 uint32_t laneLines[cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))] IN_SDRAM;
-int withSlots;   // lanes that hold CRUSH, DELAY and ROOM, over their own (LANES)
+int withSlots;   // lanes that hold `put`, over their own effects
+core::UnitId put[cap::kLaneFx];
+bool control;
+float load01;    // of the block before
 app::Transport tp;
 float outL[kBlock], outR[kBlock];
 alignas(audio::Instrument) unsigned char room[sizeof(audio::Instrument)];
@@ -59,9 +60,9 @@ void play(int row, int blocks) {
     const char* const name = load(row);
     for (int p = 0; p < withSlots; ++p) {
         fx::lane::Settings& s = pj.sounds[p].slots;
-        const core::UnitId put[cap::kLaneFx] = {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom};
         for (int i = 0; i < cap::kLaneFx; ++i) {
             s.rec[i].effect = put[i];
+            if (!put[i]) continue;
             fx::lane::defaults(*fx::lane::find(put[i]), s.rec[i].v);
             s.rec[i].v[fx::lane::WET] = 500;
         }
@@ -69,21 +70,32 @@ void play(int row, int blocks) {
     auto* in = new (room) audio::Instrument;
     in->setLaneLines(laneLines, cap::kLaneFxRunning);
     in->init(44100.0, pj, tp, lib);
-    in->setAutoDegrade(false);
+    in->setAutoDegrade(control);
+    in->setLoadSource([] { return load01; });
     in->setCycleCounter(boardClock);
     tp.songPlaying = row == DEMO_SONG;
     tp.playing = 1;
     tp.playGen = tp.playGen + 1;
     audio::Instrument::SectionCycles was;
     fx::FxSection::Cycles fxWas;
+    double rungs = 0, ran = 0;
+    int deepest = 0;
     for (int b = 0; b < blocks; ++b) {
         if (b == kWarm) { was = in->sectionCycles(); fxWas = in->effects().cycles(); }
         in->prebuild();
-        in->beginBlock();
         boardMark();
         const uint32_t from = boardClock();
+        in->beginBlock();   // (the interrupt's as well: audio/AudioEngine.cpp)
         in->render(outL, outR, kBlock);
-        took[b] = (uint16_t)((boardClock() - from) >> 4);   // count-ok: 16 cycles, so a block of up to a million fits
+        const uint32_t cycles = boardClock() - from;
+        load01 = (float)cycles / (520e6f * (float)kBlock / 44100.0f);
+        if (b >= kWarm) {
+            const int rung = in->degradeLevel();
+            rungs += rung;
+            deepest = rung > deepest ? rung : deepest;
+            for (int p = 0; p < app::kSounds; ++p) ran += in->effects().lanes().cost(p);
+        }
+        took[b] = (uint16_t)(cycles >> 4);   // count-ok: 16 cycles, so a block of up to a million fits
     }
     const auto& now = in->sectionCycles();
     const auto& fx = in->effects().cycles();
@@ -93,12 +105,12 @@ void play(int row, int blocks) {
     printf("song %s|lanes %.0f|sampler %.0f|effects %.0f|reverb %.0f|sequencer %.0f\nblocks", name, lanes / n, (now.sampler - was.sampler) / n, (now.fx - was.fx) / n,
            (fx.eff[1] - fxWas.eff[1]) / n, (now.seq - was.seq) / n);
     for (int b = kWarm; b < blocks; ++b) printf(" %x", took[b]);
-    printf("\n");
+    printf("\ncontrol %.0f %d %.0f\n", 10 * rungs / n, deepest, 1000 * ran / n);
     in->~Instrument();
 }
 
 int first, last, blocks;
-extern "C" __attribute__((noinline, used)) void onStack() {
+extern "C" void onStack() {
     app::buildFactorySamples(lib, store, app::kFactoryFrames);
     app::setSampleLib(&lib);
     for (int r = first; r < last && r < kRows; ++r) play(r, blocks);
@@ -112,8 +124,8 @@ int main(int argc, char** argv) {
     last = atoi(argv[2]);
     blocks = atoi(argv[3]);
     if (argc > 4) withSlots = atoi(argv[4]);
+    for (int i = 0; i < cap::kLaneFx && argc > 5 + i; ++i) put[i] = (core::UnitId)atoi(argv[5 + i]);
+    control = argc > 5 + cap::kLaneFx && atoi(argv[5 + cap::kLaneFx]);
     if (blocks <= kWarm || blocks > kMost) return 1;
-    // newlib's start-up leaves the stack at the top of the PSRAM; the board's is in DTCM
-    __asm volatile("ldr r0, =__stack\n msr msp, r0\n isb\n b onStack");
-    __builtin_unreachable();
+    toBoardStack();
 }

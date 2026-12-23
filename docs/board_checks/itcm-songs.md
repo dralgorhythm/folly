@@ -1,6 +1,6 @@
 # More of the songs' code in fast memory (#1193)
 
-**Waits for:** the next timed card (K12)
+**Waits for:** K12
 
 **Check:** The board session's full mix, VENDING MACHINE and MIRROR BALL runs, with and without the load control
 

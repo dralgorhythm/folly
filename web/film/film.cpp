@@ -17,12 +17,15 @@
 //   on PAGE            stop unless this page is open (HOME, WORLD ...)
 //   world NAME         stop unless this world plays the selected lane
 //   song NAME          stop unless this is the song that plays
+//   shows WORDS        stop unless the message on the screen has these words
+//   knob KNOB at TEXT  stop unless that knob is here and says this
 //   wait SECONDS       bars N: to the Nth bar line from here
 // The events (out.json) are what a drawing of the panel needs to follow the picture: keys, clicks of a knob, the lane keys' lights and the two bars.
 #include "web_api.cpp"
 
 #include <cctype>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <set>
@@ -148,7 +151,9 @@ Key keyOf(const std::string& name) {
     }
     wrong("no key is called " + name);
 }
+std::set<std::string> gHeld;
 void key(const std::string& name, bool down) {
+    if (down) gHeld.insert(name); else gHeld.erase(name);
     const int lane = laneOf(name);
     const int k = lane < 0 ? (int)keyOf(name) : 0;
     if (lane >= 0) wb_layer(lane, down); else wb_key(k, down);
@@ -232,6 +237,13 @@ void obey(const std::string& line) {
         if (here != rest) wrong("the page is " + here);
     } else if (verb == "song") {
         if (rest != W->pj->name) wrong(std::string("the song is ") + W->pj->name);
+    } else if (verb == "shows") {
+        const char* t = W->ui->toast();
+        if (!t || !strstr(t, rest.c_str())) wrong(std::string("the screen says ") + (t ? t : "nothing"));
+    } else if (verb == "knob") {
+        const size_t at = rest.rfind(" at ");
+        if (at == std::string::npos) wrong("knob KNOB at TEXT");
+        if (const std::string v = says(knobOf(rest.substr(0, at))); v != rest.substr(at + 4)) wrong("it says " + v);
     } else if (verb == "world") {
         const Ground& ground = W->ui->pattern();
         const LaneHead& lane = ground.lanes[W->ui->sel()];
@@ -249,7 +261,7 @@ void obey(const std::string& line) {
             const int n = atoi(goal.c_str());
             const std::string was = says(knob);
             for (int i = 0; i < abs(n); ++i) click(knob, n < 0 ? -1 : 1);
-            if (n && says(knob) == was) wrong("the knob does nothing: it still says " + was);
+            if (n && says(knob) == was && !gHeld.count("MOD")) wrong("the knob does nothing: it still says " + was);   // (with MOD held a mover takes the turn, and the knob stays: `shows` says what came of it)
         }
         run(kReachS);
     } else wrong("no order is called " + verb);

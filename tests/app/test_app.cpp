@@ -2092,6 +2092,13 @@ static void testAim() {
     ok(has(r.toast(), "NO MOD ON DRIVE") && !s.movers[1].depth && !s.movers[3].depth, "a knob no mover reaches says so: " + r.toast());
     r.undoes();
     ok(!s.movers[2].depth, "UNDO takes the last one back");
+    fx::lane::Record phaser;
+    phaser.effect = core::unit::LanePhaser;
+    fx::lane::defaults(*fx::lane::find(phaser.effect), phaser.v);
+    putLaneEffect(*r.pj, lane, 0, phaser);
+    r.key(Key::ModK);
+    aim(knob("CENTRE"), 30);
+    ok(has(r.toast(), "PHASER CENTRE +30%"), "a long name leaves out what moves it, never how far: " + r.toast());
     for (Mover& m : s.movers) { m = moverOn(moverWave(audio::Wave::Sine), MTGT_LEVEL, 100); }
     aim(filter, 3);
     ok(has(r.toast(), "ALL FOUR ARE BUSY"), "four at work: " + r.toast());
@@ -5624,11 +5631,23 @@ static void testFactoryProjects() {
     {
         Rig r;
         makeNewProject(*r.pj);
-        r.key(Key::Play); ok(r.tp.playing && has(r.toast(), "NOTHING TO PLAY YET"), "PLAY on nothing says what to do: " + r.toast());
+        r.key(Key::Play); ok(r.tp.playing && has(r.toast(), "NOTHING TO PLAY") && has(r.toast(), "HAS STEPS"), "PLAY on nothing says what to do: " + r.toast());
         r.key(Key::Stop);
         r.sv.now += 2000;
         makeDefaultProject(*r.pj);
         r.key(Key::Play); ok(!has(r.toast(), "NOTHING TO PLAY"), "and only then");
+    }
+    {   // a kit's loop in SYNC plays with no step on its lane
+        Rig r;
+        makeNewProject(*r.pj);
+        r.pj->sounds[3].engine = core::unit::Sampler;
+        r.pj->sounds[3].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_SYNC;
+        ok(loopRuns(*r.pj, r.pj->grounds[0].lanes[3], 3) && !lanePlaysOn(*r.pj, r.pj->grounds[0], 3), "a loop runs, and its Ground is as empty as it was");
+        r.key(Key::Play); ok(r.tp.playing && !has(r.toast(), "NOTHING TO PLAY"), "PLAY with only a loop is not silent: " + r.toast());
+        r.key(Key::Stop);
+        r.sv.now += 2000;
+        r.pj->sounds[3].mute = 1;
+        r.key(Key::Play); ok(has(r.toast(), "NOTHING TO PLAY"), "and muted, it is: " + r.toast());
     }
 
     Rig r;
