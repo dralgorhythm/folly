@@ -11,7 +11,7 @@
 {"id": 9, "name": "ONE DROP", "kind": "kick", "pole": "Dust", "for": "S10", "hits": "........X......."},
 {"id": 10, "name": "LEFT FIRST", "kind": "snare", "pole": "Dust", "for": "S12", "hits": "...X.....X..X..o", "micro": [3, 5, -2, 6]},
 {"id": 11, "name": "BREAK CHOP", "kind": "perc", "pole": "Dust", "for": "S12", "hits": "X.o.x.oX.o", "micro": [0, 4, 0, 3, 0, 5]},
-{"id": 12, "name": "DRUNK HAT", "kind": "hat", "pole": "Dust", "hits": "x.o.x.oox.o.x.o.", "micro": [0, 7, 0, 9, 4, 0, 6, 0, 10]},
+{"id": 12, "name": "DRUNK HAT", "kind": "hat", "pole": "Dust", "for": "S25", "hits": "x.o.x.oox.o.x.o.", "micro": [0, 7, 0, 9, 4, 0, 6, 0, 10]},
 {"id": 13, "name": "GHOST NOTES", "kind": "snare", "pole": "Dust", "for": "S15", "hits": "..o.X.o..o..X.oo", "micro": [3, 4, 2, 5, 4, 2, 6]},
 {"id": 14, "name": "STUMBLE", "kind": "kick", "pole": "Dust", "for": "S20", "hits": "X..x......X.x...", "micro": [0, 5, 0, 7]},
 {"id": 15, "name": "LOOP 14", "kind": "perc", "pole": "Dust", "for": "S23", "hits": "x..o.x..o..x.o"},
@@ -63,6 +63,6 @@
 {"id": 61, "name": "BOUNCE BASS", "kind": "bass", "pole": "Glitch", "for": "S22", "hits": "X..xX..xX..xX..x", "notes": [0, 3, 0, 3, -1, 2, 0, 3], "gate": 12},
 {"id": 62, "name": "PERC 10", "kind": "perc", "pole": "Glitch", "hits": "2.x.4..x.x"},
 {"id": 63, "name": "ROLL OUT", "kind": "snare", "pole": "Glitch", "hits": "x.x.x.x.22224444"},
-{"id": 64, "name": "CHIP ARP", "kind": "arp", "pole": "Glitch", "hits": "xxxxxxxxxxxxxxxx", "notes": [0, 1, 2, 3, 4, 3, 2, 1], "gate": 8},
+{"id": 64, "name": "CHIP ARP", "kind": "arp", "pole": "Glitch", "for": "S26", "hits": "xxxxxxxxxxxxxxxx", "notes": [0, 1, 2, 3, 4, 3, 2, 1], "gate": 8},
 {"id": 65, "name": "ROUNDABOUT", "kind": "lead", "pole": "Haunt", "for": "S13", "hits": "x_____x_x___x______.x_x_x___x___x_____x_x__________.x_x_x_____..", "notes": [4, 2, 1, 0, 4, 5, 4, 3, 2, 0, 4, 2, 3, 1]}
 ]}

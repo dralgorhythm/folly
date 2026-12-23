@@ -143,7 +143,7 @@ with the pages under the first ones and SOURCE on a lane a world plays, the worl
 `-DDBOY_CARD_BUILD=A`, the first installs it at its end and `K11A` does the same runs without the hands; then `K11B` and `K11C` the same way. Limits as K9's, and 0 late blocks everywhere.
 
 **K12** (table `kK12` in `firmware/src/board/Session.cpp`): up to four builds of one commit, handed over as on K11, but each later build plays only what its question needs, about 70 minutes
-in all. K12 plays by hand, then the dearest mixes, the songs, the changes and the pages; `K12A` is `DBOY_FILL_LOAD` (frames a second in each part), `K12B` is `DBOY_SDRAM_BL1`, `K12C` is
+in all. K12 plays by hand, then the dearest mixes, the songs, the changes, the two heaviest Starters without the governor and with it (`vending`, `mirror`: the split by lane and effect is that song's alone) and the pages; `K12A` is `DBOY_FILL_LOAD` (frames a second in each part), `K12B` is `DBOY_SDRAM_BL1`, `K12C` is
 `DBOY_SONG_STAGE` (SONGS LOADED AND UNDONE). A later build is compared with K12, run by run by its name. Limits as K9's, and 0 late blocks everywhere but in `K12A`.
 
 ### Staged changes (A/B builds)

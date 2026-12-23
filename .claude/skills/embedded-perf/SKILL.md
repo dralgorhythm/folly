@@ -47,6 +47,9 @@ decision-relevant subset:
   counts and host ns do **not** track the M7 (the same change measured 25-37% faster on the
   host, 5-10% on M7 code), so they are recorded, never gated. Units come from a **per-kernel**
   host-to-board ratio from DWT runs; a kernel without one is reported as "no board ratio yet".
+- **Instructions miss the waiting.** `tools/board_cost.py BUILD` plays every shipped song through a model of the caches and SDRAM and gives its
+  mean and dearest block, and the room left; `--why ROW BLOCK` names the code and data that waited. Use it for anything that lives in SDRAM or
+  RAM_D1 (an estimate, about 10% off on average; a card decides).
 - **One translation unit per kernel.** Adding code to a shared `.cpp` changed GCC's inlining
   and slowed the old path 2-14% on M7 code only.
 - **Memory ledger** (`docs/LEDGER.md`): budget per owner per region from the ARM `.map`.
@@ -81,7 +84,9 @@ Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step,
    and peak rows have a ceiling.
 6. **No random or cold SDRAM read per sample** (sequential ring and waveguide reads are fine); cold
    records are warmed the block before (W5). A ring's precision is chosen per ring with a measured
-   noise floor (a feedback ring re-quantises every pass).
+   noise floor (a feedback ring re-quantises every pass). A line of SDRAM costs about 130 cycles and is gone by the next block, so count the
+   places a block touches, not the bytes. Rings of one power-of-two size, back to back under one index, push each other out of the cache on
+   every sample (four places for addresses 8 KB apart): leave an odd few hundred samples between them.
 
 ## The cost model — measure, don't guess
 

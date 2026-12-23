@@ -1289,6 +1289,7 @@ void Instrument::startLaneNote(const Ev& e) {
         const int32_t h = lanes_->start(p, ev, values, spare);
         if (cyclesFn_) countStart(cyclesFn_() - c1, c1 - c0, values != nullptr);   // patch: the lock resolve; noteOn: the lane's start (a late build compiles in it; a prebuilt patch is copied)
         if (h == EngineLanes::kNoVoice) { n.used = false; return; }
+        movers_.begin(p, *lanes_->noteMove(p, EngineLanes::slotOf(h)));
         n.voice = 0;   // sounding: the lane's handle is the note's group
         n.group = (uint64_t)(uint32_t)h;
         return;
@@ -1366,7 +1367,7 @@ void Instrument::updateMovers(int frames) {
         if (!have) {
             for (int s = 0; s < cap::kWorldSlots; ++s)
                 for (int i = 0; i < cap::kReadings; ++i) b.world[s][i] = seq_->reading(s, i);
-            for (int i = 0; i < cap::kReadings; ++i) b.zero[i] = seq_->zeroReading(i);
+            seq_->zeroReadings(b.zero);
             b.bar = barPosValid_ && b.zero[0] < lastBarPos_;
             seq_->songPlace(moverTick_, moverPart_);
             b.tick = moverTick_;
@@ -1386,6 +1387,14 @@ void Instrument::updateMovers(int frames) {
         if (memcmp(mod_[p].listen, sum.point, sizeof sum.point) != 0) {
             memcpy(mod_[p].listen, sum.point, sizeof sum.point);
             lanes_->setMod(p, mod_[p]);
+        }
+        const uint32_t bit = 1u << p;
+        if (sum.notes || (parted_ & bit)) {   // the notes still sounding from hits before the newest
+            bool apart = false;
+            for (int j = 0; j < cap::kLaneVoices; ++j)
+                if (NoteMove* n = lanes_->noteMove(p, j)) apart |= movers_.note(p, *n, sum, b);
+            parted_ = (parted_ & ~bit) | (uint32_t)apart << p;
+            lanes_->partNotes(p, apart);
         }
         if (sum.lane[0] != moverBend_[p]) { moverBend_[p] = sum.lane[0]; layBend(p); }
     }
@@ -1464,7 +1473,12 @@ float Instrument::spentUnits(int queued, float changed, float* stays) {
     int hits = 0;
     for (int p = 0; p < kSounds; ++p) hits += (int)((struck_ >> p) & 1u) & (int)(type_[p] == core::unit::Sampler);
     const float smp = ((float)(samplerPool_.inUse() - samplersIn_) + (float)hits * 0.5f) * cost::kSamplerVoice;   // (a hit fades out the one before it)
-    if (queued || hits) *stays = smp + 1.15f * fx_.asleepUnits();   // (the block that wakes them costs a little more)
+    const float asleep = fx_.asleepUnits();
+    if (queued || hits) *stays = smp + 1.15f * asleep;   // (the block that wakes them costs a little more)
+    // Effects that woke in the block before ran for a part of it at most: what they still have to climb is not in the load that block left
+    const float climb = fxAsleep_ - asleep - (fxUnits_ - fxWas_);
+    if (climb > 0.0f) *stays += climb;
+    fxAsleep_ = asleep;
     stepUnits_ -= kStepFade;
     if (u + smp > stepUnits_ && changed <= 0.0f && !seq_->soundsLanded()) stepUnits_ = u + smp;
     return u;
@@ -1648,7 +1662,12 @@ void Instrument::render(float* left, float* right, int frames) {
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
         if (meters) meterLanes(frames);
     } else fx_.satOut(sounding_);
-    if (cyclesFn_) sec_.fx += (uint32_t)(cyclesFn_() - cFx);
+    if (cyclesFn_) {
+        const uint32_t took = cyclesFn_() - cFx;
+        sec_.fx += took;
+        fxWas_ = fxUnits_;
+        fxUnits_ = (float)took / (kUnitCycles * (float)frames);
+    }
     audition_.render(left, right, frames);
     // the master, its limiter, the meters
     float pl = peak_[0], pr = peak_[1];

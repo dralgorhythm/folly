@@ -8,6 +8,7 @@
 #include "audio/Waves.h"
 #include "core/Capacity.h"
 #include "core/Tick.h"
+#include "core/capacity/Movers.h"
 
 namespace app {
 
@@ -57,6 +58,27 @@ constexpr int moverSlot(uint8_t source) { return source >= MSRC_WORLD && source 
 inline bool moved(const Mover* m, int n, uint8_t target) {
     for (int i = 0; i < n; ++i) if (m[i].source != MSRC_OFF && m[i].depth && m[i].target == target) return true;
     return false;
+}
+// Part of the sound itself: a wave, or what a hand does. A World's readings and the bar's belong to the song it plays in, so a preset has none.
+constexpr bool ofSound(const Mover& m) { return m.source != MSRC_OFF && (m.source < MSRC_WORLD || m.source >= MSRC_VEL); }
+// Another sound comes to a lane: `own`, the movers it brings, in place of those of the sound that was there. The song's stay where they are, and with no
+// slot left the last of `own` are dropped.
+inline void bringMovers(Mover lane[cap::kMovers], const Mover own[cap::kMovers]) {
+    for (int i = 0; i < cap::kMovers; ++i) if (ofSound(lane[i])) lane[i] = Mover{};
+    for (int i = 0, k = 0; i < cap::kMovers; ++i) {
+        if (!ofSound(own[i])) continue;
+        while (k < cap::kMovers && lane[k].source != MSRC_OFF) ++k;
+        if (k < cap::kMovers) lane[k] = own[i];
+    }
+}
+// From a file: brought into its ranges. A source, target, START or FOLLOW this build lacks stays as it is: it moves nothing.
+inline void sanitize(Mover& m) {
+    const auto to = [](int16_t& v, int lo, int hi) { v = (int16_t)(v < lo ? lo : v > hi ? hi : v); };
+    to(m.depth, -kMoverDepth, kMoverDepth);
+    to(m.rate, -kMostCentiHz, kSlowestTicks);
+    to(m.skew, -1000, 1000);
+    if (m.phase >= kMoverPhase) m.phase = 0;
+    if (m.fade > kMoverFade) m.fade = kMoverFade;
 }
 // A mover on a reading: a World's, the bar, a hit's VEL.
 constexpr Mover moverOn(uint8_t source, uint8_t target, int depth, MoverFollow follow = MFOL_SMOOTH) { return {source, target, 0, follow, (int16_t)depth, 0, 0, 0, 0}; }
