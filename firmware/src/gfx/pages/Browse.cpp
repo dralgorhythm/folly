@@ -160,6 +160,7 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             s.col = kPartHex[(at.group * 3) % kSounds];   // a group's sleeves share a colour
             return true;
         } else if (sm) {
+            if (it < 0 || it >= lib.count) return false;   // the interrupt can land a song or a kit in mid picture: the lane is a synth's now, and the row a preset's
             s.kind = 1;
             s.role = lib.items[it].cat;
             s.name = lib.items[it].name;
