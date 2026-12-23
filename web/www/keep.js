@@ -1,7 +1,7 @@
 // What the player makes, kept in this browser (IndexedDB, a file a row): loaded by engine-worker.js, which owns the instrument. The names are
 // WebServices::changed's in web/src/web_api.cpp. One page writes at a time: a second one plays, and says that what is made there is not kept.
 const Keep = (() => {
-  const FIRST = ["REC/", "PRS/"], THEN = ["KIT/", "MIDI.TXT", "FINDS.TXT", "SONG", "WORK"];   // the order wb_keep_give wants, before and after wb_presets_ready
+  const FIRST = ["REC/", "PRS/"], THEN = ["KIT/", "MIDI.TXT", "FINDS.TXT", "KNOCK.TXT", "SONG", "WORK"];   // the order wb_keep_give wants, before and after wb_presets_ready
   const LEFT = "WORK", LEFT_UNREAD = "UNREAD/WORK";
   const NAME = /^(SONG\d\d|WORK|UNREAD\/WORK|MIDI\.TXT|FINDS\.TXT|(REC|PRS|KIT)\/[^/]{1,64})$/;
   const files = new Map();     // as given at the start
