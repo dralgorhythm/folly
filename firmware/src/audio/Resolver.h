@@ -98,14 +98,19 @@ class Resolver {
         if (lookAll_) look = kEvery;
         lookFx_ = look & kFx;
         lookAll_ = false;
+        for (uint32_t m = ~look & (kFx - 1); m; m &= m - 1) {
+            const int s = __builtin_ctz(m);
+            const Word *b = words(s == over_ ? *overAs_ : base_[s]), *e = words(eff_[s]);
+            uint32_t head = 0;
+            for (int w = 0; w < kParamWord; ++w) head |= b[w] ^ e[w];
+            dirty_[s] = 0;
+            if (head) look |= 1u << s;
+        }
         for (int k = 0, s = patches < kSounds ? turn_ : 0; k < kSounds; ++k, s = s + 1 < kSounds ? s + 1 : 0) {
+            if (!((look >> s) & 1u)) continue;
             const Word* b = words(s == over_ ? *overAs_ : base_[s]);
             Word* e = words(eff_[s]);
             uint32_t any = 0;
-            if (!((look >> s) & 1u)) {
-                for (int w = 0; w < kParamWord; ++w) any |= b[w] ^ e[w];
-                if (!any) { dirty_[s] = 0; continue; }
-            }
 #pragma GCC unroll 8
             for (int w = 0; w < kWatched; ++w) any |= b[w] ^ e[w];   // (the main loop cannot run inside the interrupt: base holds still)
             if (!any) { dirty_[s] = 0; continue; }                   // most blocks: one pass, no branch per word

@@ -365,15 +365,17 @@ void Instrument::syncParts() {
     // the parts whose values moved since the last block (eff is now this block's). A pedal can move an engine's knob on every lane at once: until
     // all have followed it, a lane a block does, and none in a block that starts a step's notes. (Not while it is parked: a song's own
     // knobs keep their line. Nor when the notes wait for this block's sounds: binding_)
-    const bool busy = nev_ > 0 || (seq_ && seq_->lineAhead((int)blockFrames_));
-    // What a knob of the panel moved is looked for in turn (Resolver::kLooks), but in every sound at once where it has to be there now: notes or a step
-    // start, the last block's step line played its cards or TEMP landed, or other sounds came. A knob the song turned says whose it is.
-    // And in the block after one was found: a card, a pedal or a hand often moves several, and the rest must not wait until the next step's notes.
+    const bool soon = seq_ && seq_->lineAhead(2 * (int)blockFrames_), step = soon && seq_->lineAhead((int)blockFrames_);   // in the next block or this one; in this one
+    const bool busy = nev_ > 0 || step;
+    // What a knob of the panel moved is looked for in turn (Resolver::kLooks), but in every sound at once where the rest must not come late: with a note
+    // played now, after a step line (it played its cards, TEMP landed), when other sounds came, and after one was found: a card, a pedal or a hand often
+    // moves several. For the notes of a step it is done the block before: theirs is the dearest there is. A knob the song turned says whose it is.
     const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
     const bool landed = from != soundsFrom_;   // another song or kit since the last block
     soundsFrom_ = from;
-    const bool every = busy || wasBusy_ || landed || syncAll_ || binding_ > 0 || tp_->temp.spread || found_;
-    wasBusy_ = busy;
+    const bool every = nev_ > 0 || (step ? !lookedAhead_ : soon) || wasStep_ || landed || syncAll_ || binding_ > 0 || tp_->temp.spread || found_;
+    lookedAhead_ = soon && !step;
+    wasStep_ = step;
     const uint32_t told = tp_->knobs.touched, look = every ? Resolver::kEvery : res_.inTurn() | told;
     tp_->knobs.touched = 0;
     const uint32_t moved = res_.recompose(!tp_->temp.spread || binding_ > 0 ? kSounds : busy ? 0 : 1, look);
