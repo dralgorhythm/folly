@@ -594,6 +594,13 @@ void laneFxMoved() {
     laneChain.move(2, 1, by);
     laneFxBlock();
 }
+// fx.lane.resonator.moved: movers on NOTE and BRIGHT, so its strings change their length and every block hands its values over
+void laneNoteMoved() {
+    const float by = (float)(++laneMoves % 64) * (1.0f / 64.0f) - 0.5f;   // count-ok: a saw of 64 blocks, seven notes
+    laneChain.move(0, 1, by);
+    laneChain.move(0, 3, by);
+    laneFxBlock();
+}
 // stress.voices: K6's voice stress (six lanes asking for 24 held voices, the whole pool, three of them chords) with the ladder at its bottom: a
 // load source that always reads an overrun. What this block costs is what the governor can save a full pool to, so it must fit.
 app::Transport voicesTp;
@@ -1391,6 +1398,8 @@ const Kernel kKernels[] = {
     {"fx.lane.chorus", [] { laneFx({core::unit::LaneChorus}); }, laneFxBlock},
     {"fx.lane.crush", [] { laneFx({core::unit::LaneCrush}); }, laneFxBlock},
     {"fx.lane.phaser", [] { laneFx({core::unit::LanePhaser}); }, laneFxBlock},
+    {"fx.lane.resonator", [] { laneFx({core::unit::LaneResonator}); }, laneFxBlock},
+    {"fx.lane.resonator.moved", [] { laneFx({core::unit::LaneResonator}); }, laneNoteMoved},
     {"fx.lane.amp", [] { laneFx({core::unit::LaneAmp}); }, laneFxBlock},
     {"fx.lane.amp.turned", [] { laneFx({core::unit::LaneAmp}, 3); }, laneFxBlock},
     {"fx.lane.amp.lite", [] { laneFx({core::unit::LaneAmp}); laneChain.shed(0, 1); }, laneFxBlock},
