@@ -1,12 +1,13 @@
 #ifndef __APP_MODES_HARMONYMODE_H
 #define __APP_MODES_HARMONYMODE_H
 
+#include "app/Finds.h"
 #include "app/Knock.h"
 #include "app/modes/ModeController.h"
 
 namespace app {
 
-// HARMONY (H04a, design 14.5, T34): face one of the INFO key, the INFO list (ProjectMode) is face two. The knobs are field rows: KEY SCALE STACK
+// HARMONY (H04a, design 14.5, T34): face one of the INFO key, the INFO list (ProjectMode) is face two, FINDS (FindsMode, a staged option) face three. The knobs are field rows: KEY SCALE STACK
 // SPREAD, then the Ground's progression RATE LENGTH WANDER ADVANCE (the bar, or a channel of either world, each a stop on the one knob). The keys edit the progression's slots: SHIFT + ◁ ▷ move the slot cursor (◁ ▷
 // alone are the faces, T17), + and − step its degree, OK toggles its BORROW, SHIFT + OK the Ground's TURNAROUND. gfx/pages/Info.cpp draws the scale's seven chords and the slots.
 class HarmonyMode final : public ModeController {
@@ -14,6 +15,9 @@ class HarmonyMode final : public ModeController {
     enum Face : uint8_t { HARMONY, LIST,
 #if DBOY_KNOCK
         KNOCK,   // the evening shore (app/UiKnock.cpp)
+#endif
+#if DBOY_FINDS
+        FINDS,
 #endif
         FACES };
     enum Tag : int16_t { Advance = B::Mode };

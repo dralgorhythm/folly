@@ -153,8 +153,12 @@ static void drawFuse(Canvas& cv, const UiFrameState& f) {
 static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const TransportView& tp = f.tp;
     drawFuse(cv, f);
-    if (!ui.onKnock())   // (nothing to turn there: the scene has the whole page)
-        for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
+    int knobs = (int)(sizeof(f.cells) / sizeof(f.cells[0]));
+#if DBOY_FINDS
+    if (ui.onFinds()) knobs = 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
+#endif
+    if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
+    for (int i = 0; i < knobs; ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
     // left of the pill: the transport and the tempo heard (the Ground's own, the project's, or the clock's it follows), and a red D-level badge
@@ -234,7 +238,11 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
     const int keysW = keys.n ? Canvas::measure(F::kDisplay600_16, keys.c_str(), kLs02) : 0;
     const int headW = kPad + nameW + capW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
-    const int w = headW + kLanes * kPitch + 8;
+    int marks = kLanes;
+#if DBOY_FINDS
+    if (ui.onFinds()) marks = kFinds;   // its lane keys are the place's things
+#endif
+    const int w = headW + marks * kPitch + 8;
     x0 = (kWidth - w) / 2;
     x1 = x0 + w;
     const int y0 = kPillY;
@@ -252,7 +260,10 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         else cv.stroke(cx - 4, cy - 4, 8, 8, 1, kCapMute, false, 255, 4);
     }
     const int lanes0 = x0 + headW;
-    for (int li = 0; li < kLanes; ++li) {
+    for (int li = 0; li < marks; ++li) {
+#if DBOY_FINDS
+        if (ui.onFinds()) { findLamp(cv, ui, li, lanes0 + kPitch / 2 + li * kPitch, y0 + kPillH / 2, acc); continue; }
+#endif
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
         if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], 0x100d0a, 41), 255, 4);
         laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
@@ -329,6 +340,9 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() == Mode::Fx) return page::fxBackdrop(ui);
 #if DBOY_KNOCK
     if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());
+#endif
+#if DBOY_FINDS
+    if (ui.onFinds()) return page::findsBackdrop();
 #endif
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {

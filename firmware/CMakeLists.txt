@@ -97,12 +97,14 @@ target_include_directories(dboy_cathode.elf PRIVATE
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
 # Card builds play the runs that NEMRUN.TXT names (board/Session.h). OFF: compiled in every build, but not linked, which is 13 KB of flash.
 option(DBOY_BOARD_SESSION "Card builds: play the runs NEMRUN.TXT names" OFF)
+option(DBOY_SECOND_BUILD "Card builds: the second of two builds compared on one card" OFF)
 if(DBOY_SEQ_CYCLES OR DBOY_RECOVERY_DRILL OR DBOY_CRASH_DRILL)   # of no use without a session
     set(DBOY_BOARD_SESSION ON)
 endif()
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>
     DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
+    DBOY_SECOND_BUILD=$<BOOL:${DBOY_SECOND_BUILD}>
     DBOY_BOARD_SESSION=$<BOOL:${DBOY_BOARD_SESSION}>   # the runner itself (board/Session.h kBoardSessions)
     FX_HALF_RATE=1   # the reverb and delay cores at half the sample rate (fx/FxUtil.h; the owner's choice, 2026-10-29)
     NEMESIS_FORK_EXACT=1   # the AMP's oversampler (nemesis/dsp/ForkConfig.h)
@@ -229,7 +231,7 @@ if(DBOY_KNOCK)
 endif()
 
 # Things a player finds by trying what the instrument can do (app/Finds.h).
-option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in CATHODE/FINDS.TXT (staged: its page and three of its four places are not built)" OFF)
+option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in CATHODE/FINDS.TXT, and show it on the third face of INFO (staged: three of its four places are not built)" OFF)
 if(DBOY_FINDS)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=1)
 endif()

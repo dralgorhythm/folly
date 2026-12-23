@@ -239,6 +239,9 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
         return;
     }
 #endif
+#if DBOY_FINDS
+    if (ui.onFinds()) { drawFinds(cv, ui, acc); return; }
+#endif
     const Project& pj = ui.project();
     const bool sel = ui.infoRow() == 0;
     if (sel) cv.fill(0, 93, 5, 58, acc);
