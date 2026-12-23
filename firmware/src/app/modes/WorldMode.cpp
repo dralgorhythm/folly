@@ -218,6 +218,7 @@ void WorldMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindi
 bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
     const WorldSetup& w = p_.pattern().worlds[slot()];
     const worlds::WorldDesc* d = worlds::find(w.type);
+    if (!d && (bd.id == Seed || bd.id == Cycle || bd.id == Mischief || bd.id == Grid)) { c.dis = true; c.why = Toast::NoWorldInSlot; }   // (they keep what they are set to)
     switch (bd.id) {
         case WorldKnob: {
             const char* name = d && bd.arg < worlds::kKnobs ? d->knob[bd.arg].name : nullptr;

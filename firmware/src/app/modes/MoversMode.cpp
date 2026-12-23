@@ -139,6 +139,13 @@ Mover MoversMode::mover(int i) const {
     return m.source == MSRC_OFF ? readied(i) : m;
 }
 
+float MoversMode::cycleMs(int bpm) const {
+    const Mover m = mover(pick_);
+    if (isWave(m.source) && m.rate < 0) return 100000.0f / (float)-m.rate;   // count-ok: from hundredths of a Hz
+    const int ticks = isWave(m.source) && m.rate ? m.rate : (int)(m.follow == MFOL_PER_HIT ? core::kTicksPerBeat : m.follow == MFOL_PER_BAR ? core::kTicksPerBar : 2 * core::kTicksPerBar);
+    return (float)ticks * 60000.0f / (float)((int)core::kTicksPerBeat * (bpm > 0 ? bpm : 120));   // count-ok: ms a minute; no tempo yet
+}
+
 float MoversMode::shape(int i) const {
     const Mover& m = p_.sound().movers[i];
     if (m.source == MSRC_OFF || !m.depth || !reaches(m.target)) return 0.0f;
@@ -239,7 +246,7 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
         case Fade:
             c.label.add("FADE");
             if (c.dis) c.value.ch('-'); else if (!m.fade) c.value.add("OFF"); else if (m.fade < 1000) c.value.num(m.fade).add(" ms"); else c.value.fixed((float)m.fade * 0.001f, 1).add(" s");
-            c.idle = m.start != (uint8_t)audio::WaveStart::EachNote && m.start != (uint8_t)audio::WaveStart::Once;   // (a wave with the song has no beginning)
+            if (wave && m.start != (uint8_t)audio::WaveStart::EachNote && m.start != (uint8_t)audio::WaveStart::Once) { c.dis = true; c.why = Toast::FadeNeedsNote; }   // (a wave with the song has no beginning)
             break;
         default: c.label.add("START"); c.value.add(c.dis ? "-" : kStartNames[m.start < audio::kWaveStarts ? m.start : 0]); break;
     }

@@ -12,6 +12,7 @@
 
 #include "app/Panel.h"
 #include "app/ListenFrom.h"
+#include "app/MoverTrail.h"
 #include "app/modes/MoversMode.h"
 #include "app/Toasts.h"
 #include "app/modes/SourceMode.h"
@@ -357,6 +358,41 @@ int main() {
         }
         mm.setFace(MoversMode::ONE);
         ok(label(0) == "TO" && label(1) == "DEPTH" && label(2) == "RATE" && label(3) == "SOURCE" && label(4) == "SKEW" && label(7) == "START", "ONE MOVER: TO DEPTH RATE SOURCE over SKEW PHASE FADE START");
+        {   // FADE is a note's: with no note to begin from it says so
+            const uint8_t was = s.movers[0].start;
+            for (int i = 0; i < audio::kWaveStarts; ++i) {
+                s.movers[0].start = (uint8_t)i;
+                Cell c;
+                mm.describe(bindAt(mm, 6), 6, c);
+                const bool note = i == (int)audio::WaveStart::EachNote || i == (int)audio::WaveStart::Once;
+                ok(std::string(c.label.c_str()) == "FADE" && c.dis != note && (note || c.why == Toast::FadeNeedsNote), "FADE with START on " + value(7));
+            }
+            s.movers[0].start = was;
+        }
+        {   // the flag waves faster at every click of RATE (but the one from the tempo's to the slowest in Hz), off or not, and a click is no jump
+            const Mover was = s.movers[0];
+            s.movers[0].depth = 0;
+            MoverTrail t;
+            const float none[cap::kMovers] = {};
+            uint32_t now = 1000;
+            const auto wave = [&] { const int at = (int)t.wave(); now += 16; t.tick(now, 0, none, 0, -1, false, mm.cycleMs(120)); return ((int)t.wave() - at + (int)MoverTrail::kWaveMs) % (int)MoverTrail::kWaveMs; };
+            t.tick(now, 0, none, 0, -1, false, mm.cycleMs(120));
+            for (int i = 0; i < 200; ++i) mm.apply(bindAt(mm, 2), -1);
+            float last = mm.cycleMs(120);
+            int clicks = 0, slowest = wave(), most = 0;
+            for (bool on = true; on;) {
+                const bool tempo = s.movers[0].rate > 0;
+                mm.apply(bindAt(mm, 2), 1);
+                on = mm.cycleMs(120) != last;
+                ok(!on || mm.cycleMs(120) < last || (tempo && s.movers[0].rate < 0), "RATE up is a shorter cycle: " + value(2));
+                last = mm.cycleMs(120);
+                clicks += on;
+                const int w = wave();
+                if (w > most) most = w;
+            }
+            ok(clicks > 20 && slowest <= 5 && most >= 80 && most < (int)MoverTrail::kWaveMs / 8, "the flag goes " + std::to_string(slowest) + " to " + std::to_string(most) + " of its 1050 in a tick");
+            s.movers[0] = was;
+        }
         for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 3), -1);
         ok(value(3) == "SINE", "SOURCE begins with the waves");
         mm.apply(bindAt(mm, 3), 3);
@@ -482,6 +518,7 @@ int main() {
         h.source = SRC_STEPS;
         wm.entered();
         ok(wm.choosing() && bindAt(wm, 0).id == WorldMode::Type && bindAt(wm, 3).id == WorldMode::Hears, "an empty slot is choosing: WORLD PRESET SEED HEARS");
+        for (int i = 1; i < cap::kPageKnobs; ++i) { Cell e; wm.describe(bindAt(wm, i), i, e); ok(e.dis && e.why != Toast::None, std::string("nothing hears ") + e.label.c_str() + " there, and it says so"); }
         wm.key(Key::Ok);
         ok(wm.choosing() && h.source == SRC_STEPS, "three bars with no world changes nothing");
         pick(1);
