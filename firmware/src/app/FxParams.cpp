@@ -294,10 +294,10 @@ const char* fxLabel(const FxSettings& fx, int view, int i) {
     return fxDef(view, i).name;
 }
 
-// The last value the running model still hears: SPRING's springs carry nothing over 4 kHz (fx/FxSpring.cpp kDampMaxHz), half-way up DAMP.
+// The last value the running model still hears.
 static int topOf(const FxSettings& fx, int view, int i) {
-    constexpr int kDamp = 2, kSpring = 3, kSpringTop = 64;   // count-ok: the reverb's DAMP knob, the model's row and DAMP's value for 4 kHz
-    return view == FX_REVERB && i == kDamp && fx.reverb[kFxModel] == kSpring ? kSpringTop : fxMax(fxDef(view, i));
+    constexpr int kDamp = 2, kSpring = 3;   // count-ok: the reverb's DAMP knob and the model's row
+    return view == FX_REVERB && i == kDamp && fx.reverb[kFxModel] == kSpring ? kSpringDampTop : fxMax(fxDef(view, i));
 }
 
 int fxStops(const FxSettings& fx, int view, int i) {

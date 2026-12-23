@@ -10,10 +10,26 @@ void Ui::findsTick() {
     FindsIn in{pj_, lib_, tp_.pat < kGrounds ? tp_.pat : 0, 0, {}, tp_.temp.held && tp_.temp.n >= 2};   // count-ok: one value is a turn, two are a sound
     for (int s = 0; s < cap::kSendSlots; ++s) in.thrown[s] = thrown(s);
     finds_.tick(in, tp_, !quiet);
+    const uint32_t now = clock_.nowMs();
+    if (onFinds())
+        for (int i = 0; i < kFinds; ++i)
+            if (finds_.found(i) && findsMode_.moving(i, now)) { dirty(); break; }
     if (tp_.playing || quiet) return;
     if (finds_.due()) writeFinds();
     if (toast()) return;
-    if (const int r = finds_.tell(); r >= 0) { say(Toast::NameFound, kFindRows[r].name); dirty(); }
+    if (const int r = finds_.tell(); r >= 0) {
+        findsMode_.turnedUp(r, now, onFinds());
+        say(Toast::NameFound, kFindRows[r].name);
+        dirty();
+    }
+}
+
+bool Ui::findsKey(int i) {
+    if (!onFinds()) return false;
+    const FindPlace at = kFindRows[findsMode_.picked()].place;
+    for (int r = 0, n = 0; r < kFinds; ++r)
+        if (kFindRows[r].place == at && n++ == i) { findsMode_.play(r, clock_.nowMs()); dirty(); return true; }
+    return false;
 }
 
 // (noinline: their text must not lie on the stack under the rest of a pass)
