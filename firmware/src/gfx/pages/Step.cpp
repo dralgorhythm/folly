@@ -152,12 +152,13 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
         }
         const bool out = !heard || belowWindow(st.c, energy) || aboveWindow(st.c, energy) || !condPlays(st.c.cond, energy), always = st.c.prob >= 100 && st.c.cond == COND_ALWAYS;
         const int sure = out ? 26 : st.c.prob < 100 ? 40 + st.c.prob * 3 / 2 : always ? 255 : 190;
-        const int glow = 2 + st.c.vel * 18 / 127;   // half of the light's reach, px
+        constexpr int kLayers = 2;
+        const int glow = 2 + st.c.vel * 18 / 127;   // a layer of the light, px
         for (int r = 0; r < hits; ++r) {
             const int hx = x + r * each;
             cv.fill(hx, noteY(notes[0]), w, kBot - noteY(notes[0]), lc, sure / 5);   // its light, down to the floor
             for (int k = 0; !out && k < n; ++k)   // and round it, as far as it is loud: its VELOCITY, seen across the room
-                for (int far = 1; far <= 2; ++far) cv.fill(hx, noteY(notes[k]) - h / 2 - far * glow, w, h + 2 * far * glow, lc, sure / 5, 3);
+                for (int far = 1; far <= kLayers; ++far) cv.fill(hx, noteY(notes[k]) - h / 2 - far * glow, w, h + 2 * far * glow, lc, sure / 5, 3);
             for (int k = 0; k < n; ++k) {
                 const int y = noteY(notes[k]) - h / 2;
                 cv.fill(hx, y, w, h, col, sure, 3);
