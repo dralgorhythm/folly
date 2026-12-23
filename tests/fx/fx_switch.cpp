@@ -87,18 +87,22 @@ int main() {
     // SIZE moved under a steady tone, on every reverb model: no click (a line jump under a dip would go round a lean engine's loop and come
     // out a pass later, after the dip: they fade each line to its new length instead). The tone itself is taken out first (x[n] - 2 cos(w)
     // x[n-1] + x[n-2] is 0 for a sine at w), as its level moves with SIZE: what is left is measured against the loudest the tone gets
-    for (int m = 0; m < nr; ++m) {
+    // ROOM grows with DECAY (FxPlate), so the last turn is of DECAY, on ROOM
+    for (int turn = 0; turn <= nr; ++turn) {
+        const bool decay = turn == nr;
+        const int m = decay ? (int)fx::FxReverb::ROOM : turn;
+        const char* const what = decay ? "DECAY" : "SIZE";
         static fx::FxReverb rv;
         rv.prepare(sr);
         rv.setModel(m);
-        rv.set(0.6f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
+        rv.set(0.6f, decay ? 1.0f : 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
         constexpr int kSettle = 800, kAfter = 250;   // count-ok: blocks of a 220 Hz tone before the move, and after it (every line's turn, and loop passes)
         const double w = 6.283185307179586 * 220.0 / sr, c = 2.0 * std::cos(w);
         float in[kBlock], oL[kBlock], oR[kBlock], loud = 0.0f, left = 0.0f;
         double x1 = 0.0, x2 = 0.0;
         long n = 0;
         for (int b = 0; b < kSettle + kAfter; ++b) {
-            if (b == kSettle) rv.set(0.95f, 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
+            if (b == kSettle) rv.set(decay ? 0.6f : 0.95f, decay ? 6.0f : 2.5f, 6000.0f, 20.0f, 1.0f, 0.3f, 120.0f, 1.0f);
             for (int i = 0; i < kBlock; ++i, ++n) in[i] = 0.6f * (float)std::sin(w * (double)n);   // (the bus is L + R)
             rv.process(in, oL, oR, kBlock);
             for (int i = 0; i < kBlock; ++i) {
@@ -111,8 +115,8 @@ int main() {
             }
         }
         const float db = 20.0f * log10f((left + 1e-9f) / (loud + 1e-9f));
-        std::printf("reverb %s, SIZE moved under a tone: what is not the tone %.1f dB under it\n", fx::kReverbModels[m].name, -db);
-        if (db > kClickDb) { std::printf("FAIL fx_switch: %s clicks when SIZE moves\n", fx::kReverbModels[m].name); ++fails; }
+        std::printf("reverb %s, %s moved under a tone: what is not the tone %.1f dB under it\n", fx::kReverbModels[m].name, what, -db);
+        if (db > kClickDb) { std::printf("FAIL fx_switch: %s clicks when %s moves\n", fx::kReverbModels[m].name, what); ++fails; }
     }
     // the tail carries on through a turn of SIZE (#297): a burst, then SIZE swept up and back while only the tail sounds.
     // No 10 ms of it may fall far below the same tail left alone

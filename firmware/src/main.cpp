@@ -357,7 +357,7 @@ int main() {
     if (cardOk && gCrash.kind != board::Crash::None) {
         char line[192];
         const size_t n = board::crashLine(gCrash, board::kBuildId, line, sizeof(line));
-        board::card.append("/CATHODE/CRASH.TXT", line, n);
+        board::card.append(board::ownPath("CRASH.TXT"), line, n);
     }
     board::sessionPrepare();
     bootAt("song");
