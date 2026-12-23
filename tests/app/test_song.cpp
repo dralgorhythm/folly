@@ -269,6 +269,7 @@ static void testOneChange() {
 static void testTyping() {
     Rig r;
     makeNewProject(*r.pj);
+    r.key(Key::Glob); r.key(Key::Right);   // DECK's song
     const auto type = [&](int g) { r.ui->keyDown(Key::Lane); r.ui->layerDown(g); r.ui->layerUp(g); r.ui->keyUp(Key::Lane); };
     const int song[] = {0, 0, 1, 0};
     for (int i = 0; i < 4; ++i) {
@@ -276,7 +277,7 @@ static void testTyping() {
         const std::string want = "SLOT " + std::to_string(i + 1) + " ";
         ok(has(r.toast(), want.c_str()) && has(r.toast(), ("GROUND " + std::to_string(song[i] + 1)).c_str()), "typed: " + r.toast());
     }
-    ok(r.pj->rowLen == 4 && r.pj->row[2].ground == 1, "four slots, whether the ring is held or pressed for each");
+    ok(r.pj->rowLen == 4 && r.pj->row[2].ground == 1, "four slots, whether L is held or pressed for each");
     r.key(Key::Play);
     ok(r.tp.songPlaying && r.tp.startRow == 0, "PLAY starts on the first slot typed");
     r.key(Key::Stop);

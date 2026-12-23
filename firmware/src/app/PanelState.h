@@ -55,7 +55,6 @@ struct PanelState {
     int sel = 0, stepPage = 0, cursor = 0;   // sel: the selected lane, whose sound every sound page edits (there is no PART state)
     bool shift = false;
     bool knobKey = false;   // the knob key is held
-    bool knobShift() const { return knobKey; }
 
     // the open step lock (p-locks): the step at [lockPat][lockLane].st[lockIdx], edited while open
     bool lockOn = false, lockEdited = false;

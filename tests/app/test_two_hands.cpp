@@ -203,6 +203,14 @@ void borrowedUnderALock() {
     down(r, Key::Osc1); wait(r, 400); r.ui->turn(0, 1); up(r, Key::Osc1);
     ok(r.ui->lockOpen(), "a page borrowed under an open lock: the lock is open again");
 }
+void stepKept() {   // leaving STEP by its own key and coming back: on the step it was left on
+    Rig r; start(r);
+    r.key(Key::Lane); r.pj->grounds[0].lanes[r.ui->sel()].source = SRC_STEPS;
+    r.key(Key::Sub); r.ui->layerDown(7); wait(r, 50); r.ui->layerUp(7); wait(r, 400);
+    const int at = r.ui->cursor();
+    r.key(Key::Sub); ok(r.ui->mode() == Mode::Play, "STEP again: HOME");
+    r.key(Key::Sub); ok(at == 7 && r.ui->cursor() == at, "STEP once more: the step it was left on");
+}
 void strip() {
     Rig r; start(r);
     for (int l = 0; l < kLanes; ++l) {
@@ -232,7 +240,7 @@ void knobHome() {
 
 int main() {
     shippedPresets();
-    verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); strip(); places(); knobHome();
+    verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); stepKept(); strip(); places(); knobHome();
     upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); ontoAnotherPage(); oneAtATime(); tempo();
     printf(fails ? "two hands: %d failed\n" : "two hands: ok\n", fails);
     return fails != 0;

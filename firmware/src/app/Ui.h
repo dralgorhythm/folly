@@ -163,6 +163,7 @@ class Ui : public Panel, public ViewSource {
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
     // travel, 0 when they are too close to matter, so a drag between two values of a short list can go to the nearer one.
     float knobPlace(int encoder, float* stop = nullptr);
+    int placeOfKnob(int own) const;   // where the page's own knob stands (UiKeys.cpp knobOrder)
     Mode mode() const { return ps.mode; }
     int page() const { return ps.page; }
     int sel() const { return ps.sel; }
@@ -222,7 +223,7 @@ class Ui : public Panel, public ViewSource {
     int face() const;      // its face, 0..faces()-1
     int faces() const;
     bool shift() const { return ps.shift; }
-    bool knobShift() const { return ps.knobShift(); }   // the knobs show their other layer, or go further
+    bool knobShift() const { return ps.knobKey; }   // the knobs show their other layer, or go further
     const char* upKey() const override { return GLYPH_KNOB; }   // the key that goes up a level, as it is printed
     bool fill() const { return tp_.fill != 0; }
     bool tempHeld() const { return temp_.held(); }
@@ -385,9 +386,9 @@ class Ui : public Panel, public ViewSource {
         holds_.verbUsed = true;
         if (holds_.borrow != Key::Count && clock_.nowMs() - holds_.borrowAt >= feel::kGroundsMs) holds_.borrowUsed = true;   // (sooner: a key rolled onto a quick tap)
     }
-    struct Spot {                             // a page as it was: its face, the step cursor, the lock that was open
+    struct Spot {                             // a page as it was: its face, the lock that was open (the step cursor stays where the player left it)
         Mode mode = Mode::Play;
-        int page = 0, face = 0, cursor = 0, stepPage = 0, sel = 0, lockPat = 0, lockIdx = 0;
+        int page = 0, face = 0, sel = 0, lockPat = 0, lockIdx = 0;
         bool lock = false;
     };
     struct KeyHolds {
@@ -432,6 +433,7 @@ class Ui : public Panel, public ViewSource {
     bool turnSpent(int enc);         // ... of a turn that began on a page given back
     void emptyGroundKey();
     void knobHome(int enc, const Bind& b, const char* name);
+    const uint8_t* knobOrder() const;   // the page's own knob that stands in each place, or null: as the page has them
     void knobPlaces(Bind b[8]) const;   // count-ok: the eight knobs
     void keysTick();
     float valuesOf(int enc) const;
@@ -445,7 +447,7 @@ class Ui : public Panel, public ViewSource {
    public:
     const char* verbName() const;    // the held verb whose lane keys wait, or null
    private:
-    bool coarse() const { return ps.knobShift() && !theatre() && !levelAbove(); }   // every knob goes a twentieth of its travel a click
+    bool coarse() const { return ps.knobKey && !theatre() && !levelAbove(); }   // every knob goes a twentieth of its travel a click
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();

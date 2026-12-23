@@ -26,6 +26,7 @@ void Ui::knobKeyDown() {
     holds_.opened = levelAbove() && !levelOpen();
     holds_.page = levelPage();
     if (holds_.opened) openLevel(true);
+    if (ps.shift && !levelAbove()) say(Toast::HoldAndTurn);
     layers();
     dirty();
 }
@@ -154,7 +155,7 @@ void Ui::keysTick() {
 // ---- a page as it was, and back to it
 Ui::Spot Ui::spot() const {
     Spot s;
-    s.mode = ps.mode; s.page = ps.page; s.face = face(); s.cursor = ps.cursor; s.stepPage = ps.stepPage; s.sel = ps.sel;
+    s.mode = ps.mode; s.page = ps.page; s.face = face(); s.sel = ps.sel;
     s.lock = ps.lockOn; s.lockPat = ps.lockPat; s.lockIdx = ps.lockIdx;
     return s;
 }
@@ -173,7 +174,6 @@ void Ui::goTo(const Spot& s) {
     else if (m == Mode::Movers) moversMode_.setFace(s.face);
     ensurePage();
     turnEnc_ = -1;   // (the capsule that lit was the other page's)
-    if (ps.sel == s.sel) { ps.cursor = s.cursor; ps.stepPage = s.stepPage; }
     fixPage();
     if (s.lock && ps.sel == s.sel && tp_.pat == s.lockPat && PanelState::modeHoldsLock(m)) ps.openLock(s.lockPat, s.sel, s.lockIdx);
     dirty();
@@ -341,7 +341,7 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
 }
 
 // ---- a knob with one name keeps one place (the pages' own order is turned round here; row by row: which of the page's knobs stands in each place)
-void Ui::knobPlaces(Bind b[8]) const {   // count-ok: the eight knobs
+const uint8_t* Ui::knobOrder() const {
     struct Row { uint8_t from[8]; };   // count-ok: the eight knobs
     static constexpr Row kTracker = {{5, 6, 7, 3, 4, 0, 1, 2}}, kSamples = {{0, 4, 1, 3, 5, 6, 2, 7}}, kNotes = {{0, 1, 2, 3, 6, 5, 7, 4}},
         kPrismFilter2 = {{1, 2, 3, 5, 0, 4, 6, 7}}, kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{0, 2, 1, 6, 3, 5, 4, 7}}, kModal = {{1, 3, 4, 5, 0, 2, 6, 7}},
@@ -359,10 +359,19 @@ void Ui::knobPlaces(Bind b[8]) const {   // count-ok: the eight knobs
         const UnitId fx = slotPages_.desc()->id;
         r = fx == core::unit::LaneDelay ? &kDelay : fx == core::unit::LaneRoom ? &kRoom : fx == core::unit::LaneCrush ? &kCrush : nullptr;
     } else if (p == Place::Mix && !mixPages().choosing() && (mixPages().page() == MixPages::SendA || mixPages().page() == MixPages::SendB)) r = &kRoom;
-    if (!r) return;
+    return r ? r->from : nullptr;
+}
+void Ui::knobPlaces(Bind b[8]) const {   // count-ok: the eight knobs
+    const uint8_t* const from = knobOrder();
+    if (!from) return;
     Bind was[8];   // count-ok: the eight knobs
     for (int i = 0; i < 8; ++i) was[i] = b[i];   // count-ok: the eight knobs
-    for (int i = 0; i < 8; ++i) b[i] = was[r->from[i]];   // count-ok: the eight knobs
+    for (int i = 0; i < 8; ++i) b[i] = was[from[i]];   // count-ok: the eight knobs
+}
+int Ui::placeOfKnob(int own) const {
+    const uint8_t* const from = knobOrder();
+    for (int i = 0; from && i < 8; ++i) if (from[i] == own) return i;   // count-ok: the eight knobs
+    return own;
 }
 
 }  // namespace app

@@ -61,7 +61,7 @@ int main() {
             const int faces = fx ? 1 + fx::lane::count() : r.ui->faces() + layered;
             for (int f = 0; f < faces; ++f) {
                 if (f && !fx) r.key(Key::Right);
-                if (fx && f) { r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.key(Key::Ok); }   // EFFECT goes on by one, and three bars: done
+                if (fx && f) { r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.key(Key::Spare); }   // EFFECT goes on by one, and the knob key: done
                 const bool held = layered && f == faces - 1;   // (one arrow past the last page is the first)
                 if (held) r.ui->keyDown(Key::Spare);
                 r.ui->settle();
@@ -69,7 +69,7 @@ int main() {
                 s.place = row.name;
                 s.face = held ? std::string("KNOBS HELD") : !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("EMPTY") : std::string(fx::lane::at(f - 1)->name);
                 r.ui->cells(s.c);
-                if (fx && f) r.key(Key::Ok);   // (choosing again)
+                if (fx && f) r.key(Key::Spare);   // (choosing again)
                 std::string sig;
                 for (const Cell& c : s.c) {   // (a lane's own number, MIX's "LEVEL 8", is not a different knob)
                     std::string l = label(c);

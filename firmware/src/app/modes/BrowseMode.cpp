@@ -586,7 +586,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             const bool to = d > 0;
             if (to == p_.isSamplerPart(pi)) return true;
             if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return true; }   // (its locks would name another engine than the player's own lane has)
-            if (!p_.ps.knobShift()) {
+            if (!p_.ps.knobKey) {
                 p_.say(Toast::ShiftChangesInstrument);
                 return true;
             }

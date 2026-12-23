@@ -72,7 +72,7 @@ void Ui::bindings(Bind b[8]) const {
     for (int i = 0; i < 8; ++i) b[i] = Bind();
     controller().bindings(b);
     knobPlaces(b);
-    if (!ps.knobShift()) return;
+    if (!ps.knobKey) return;
     const bool smp = isSamplerPart(ps.sel);
     for (int i = 0; i < 8; ++i) {   // the knob key's big step: on a sample knob that is a folder
         const int knob = b[i].id == B::Root && smp ? PickLane : b[i].id == B::StepSample ? PickStep : b[i].id == B::Param && ps.page == PG_SMP && b[i].arg == 0 ? PickPage : -1;
@@ -325,9 +325,11 @@ void Ui::frame(UiFrameState& f) const {
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
     gestures(f);
     f.shiftMap = mapParts_;
-    f.late = pictureIsLate() ? late_ : -1;
+    const uint8_t* const order = knobOrder();   // (a scene goes by the page's own knobs)
+    const auto own = [&](int at) { return at >= 0 && order ? order[at] : at; };
+    f.late = own(pictureIsLate() ? late_ : -1);
     f.lateValue = lateValue_;
-    f.swap = late_ < 0 && onLatePage() ? swap_ : -1;
+    f.swap = own(late_ < 0 && onLatePage() ? swap_ : -1);
     f.swapMs = clock_.nowMs() - pictureAt_;
     f.uncoverWay = uncoverWay_;
     f.uncovered = uncovered();
@@ -397,7 +399,7 @@ bool Ui::laneKnob(int i) const {
     if (ps.mode == Mode::Fx) return !slotPages_.choosing() || i == cap::kPageKnobs - 1;   // (WET stays while choosing)
     return mixerMode_.laneKnob(i);
 }
-bool Ui::layers() { return mixerMode_.theatre() && mixerMode_.theatre()->settle(clock_.nowMs(), ps.knobShift()); }
+bool Ui::layers() { return mixerMode_.theatre() && mixerMode_.theatre()->settle(clock_.nowMs(), ps.knobKey); }
 
 float Ui::homeBar(const Bind& b) const {
     const HomeBar* h = tempAway(tp_.temp) ? homeOf(b) : nullptr;
@@ -518,7 +520,7 @@ void Ui::turn(int enc, int detents) {
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
     if (holds_.verb == Key::Clear) { knobHome(enc, b[enc], c.label.c_str()); return; }   // the small ring held: that knob back to its start
-    if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobShift() ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
+    if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobKey ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     const uint32_t visit = controller().visit(b[enc]);
     if (!visit) controller().rest();
@@ -540,7 +542,7 @@ void Ui::turn(int enc, int detents) {
         ps.held.markEdited();
     }
     SoundMode::DescKnob list;
-    const bool lists = ps.mode == Mode::Sound && isDescFace(ps.page) && soundMode_.descKnob(ps.page, enc, list) && list.def->show == core::Display::List;
+    const bool lists = ps.mode == Mode::Sound && isDescFace(ps.page) && soundMode_.descKnob(ps.page, b[enc].arg, list) && list.def->show == core::Display::List;
     const int was = lists ? soundMode_.descShown(list) : 0;
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
     const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, laneKnob(enc) ? heldTogether() : 0);
@@ -921,7 +923,7 @@ void Ui::keyDown(Key k) {
             return;
         case Key::Count: return;
         case Key::Copy: case Key::Paste: case Key::Clear: case Key::Add:
-            if (k == Key::Clear && ps.shift && !onSong() && !onTable() && ps.mode != Mode::Browse && ps.mode != Mode::ProjectM && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
+            if (k == Key::Clear && ps.shift && !onSong() && ps.mode != Mode::Browse && ps.mode != Mode::ProjectM && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
             else if (verbHere(k)) verbKeyDown(k);
             else pressKey(k);
             return;

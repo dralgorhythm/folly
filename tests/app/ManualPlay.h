@@ -244,9 +244,11 @@ void readPanel() {
     r.is(fast - from > slow - from, "with it a knob takes bigger steps: " + std::to_string(slow - from) + ", " + std::to_string(fast - from));
     r.letGo("KNOBS");
     r.press("MIX"); r.hold("KNOBS"); r.wait(1500); r.is(r.knob("WIDTH"), "but on MIX, a second job for the knobs"); r.letGo("KNOBS");
-    r.press("WORLD"); const bool up = r.ui->worldPage().choosing(); r.press("KNOBS"); r.is(r.ui->worldPage().choosing() != up, "tapped on WORLD, it stays"); r.press("KNOBS"); r.is(r.ui->worldPage().choosing() == up, "until it is tapped again");
-    r.hold("KNOBS"); r.is(r.ui->worldPage().choosing(), "held, up a level"); r.letGo("KNOBS");
-    r.press("FX"); r.press("KNOBS"); r.is(!r.knob("EFFECT"), "on FX, an empty place is where you choose"); r.press("KNOBS");
+    r.press("WORLD"); r.hold("KNOBS"); r.is(r.knob("WORLD"), "on WORLD, which world"); r.letGo("KNOBS");
+    r.press("FX"); r.hold("KNOBS"); r.is(r.knob("EFFECT"), "on FX, which effect"); r.letGo("KNOBS");
+    r.press("MIX"); while (r.ui->face() != MixPages::SendA) r.press("FACE ON");
+    r.press("KNOBS"); r.is(r.knob("MODEL"), "beside the stage, which model, and a tap leaves it up"); r.press("KNOBS"); r.is(!r.knob("MODEL"), "until it is tapped again");
+    r.hold("KNOBS"); r.is(r.knob("MODEL"), "held"); r.wait(600); r.letGo("KNOBS"); r.is(!r.knob("MODEL"), "it closes when you let go");
     r.press("HOME");
     r.at("To put a knob back where it began");
     r.press("COLOUR"); r.turn("DRIVE", 9); r.hold("CLEAR"); r.turn("DRIVE", 1); r.letGo("CLEAR"); r.is(!r.snd().colour[engines::colour::DRIVE], "DRIVE back where it began"); r.press("HOME");
@@ -254,7 +256,7 @@ void readPanel() {
     {
         const auto view = [&] { return leds::ledView(*r.ui, r.sv.now); };
         r.press("HOME");
-        r.hold("HOME"); r.is(leds::laneQuestion(view()) == std::string("WHICH GROUNDS"), "L held, the lane keys show the Grounds"); r.letGo("HOME");
+        r.hold("HOME"); r.wait(300); r.is(leds::laneQuestion(view()) == std::string("WHICH GROUNDS"), "L held, the lane keys show the Grounds"); r.letGo("HOME");
         r.hold("FX"); r.lane(3); r.lane(3); r.is(leds::laneKeys(view()) == 1u << 2, "FX held, they show the lane thrown"); r.lane(3); r.letGo("FX");
     }
     r.at("The bar on the left of the panel is the volume");
@@ -352,7 +354,7 @@ void readFirstBeat() {
     r.lane(4);
     r.press("WORLD");
     r.turn("WORLD", 1);
-    r.press("OK"); r.is(r.head().source == SRC_WORLD, "the lane is the world's to play");
+    r.press("KNOBS"); r.is(r.head().source == SRC_WORLD, "the lane is the world's to play");
     r.at("7. Did the world play something good?");
     r.bars(3);
     r.press("PRINT"); r.is(r.head().source == SRC_STEPS && r.hits(4) > 0, "what it played is the lane's steps");
@@ -407,6 +409,10 @@ void readHome() {
     bool same = r.ground().lanes[5].source == r.ground().lanes[0].source;
     for (int i = 1; i <= r.head().len; ++i) same &= r.on(6, i) == r.on(1, i);
     r.is(same && !memcmp(&own, &r.snd(), sizeof own), "the rhythm comes, the sound stays");
+    r.hold("PASTE"); r.wait(300); r.lane(7); r.lane(8); r.letGo("PASTE"); r.is(r.hits(7) == r.hits(1) && r.hits(8) == r.hits(1) && r.ui->sel() == 5, "PASTE held: on two more, and the lane picked stays");
+    r.hold("CLEAR"); r.wait(300); r.lane(7); r.lane(7); r.letGo("CLEAR"); r.is(!r.hits(7) && r.hits(8) && r.ui->sel() == 5, "CLEAR held: that lane alone");
+    r.hold("PRINT"); r.wait(300); r.lane(8); r.letGo("PRINT"); r.is(r.ui->sel() == 5, "PRINT held: that lane's");
+    r.hold("COPY"); r.wait(300); r.lane(8); r.letGo("COPY"); r.is(r.ui->sel() == 5, "COPY held: from that lane");
     r.at("clears your edits to the lane");
     r.press("STEP"); r.lane(2); r.press("HOME");
     r.press("CLEAR"); r.is(!r.hits(6), "written steps all go");
@@ -630,7 +636,7 @@ void readWorlds() {
     r.at("and the four knobs above the screen choose");
     r.press("STOP"); r.press("HOME"); r.press("WORLD");
     WorldSetup& w = r.ground().worlds[0];
-    if (!r.knob("PRESET")) r.press("OK");
+    if (!r.knob("PRESET")) r.press("KNOBS");
     r.turn("WORLD", 1); r.wait(400); r.is(w.type != core::kNoUnit, "a world");
     const WorldSetup fresh = w;
     r.turn("PRESET", 1); r.is(memcmp(fresh.knobs, w.knobs, sizeof w.knobs), "PRESET sets its knobs");
@@ -642,10 +648,11 @@ void readWorlds() {
     r.press("OK"); r.is(r.head().source == SRC_WORLD && r.knob("MISCHIEF"), "done, and the lane plays it");
     r.press("UNDO"); r.is(r.head().source != SRC_WORLD, "UNDO gives the lane back");
     r.with("SHIFT", "UNDO");
+    r.press("KNOBS"); r.is(r.knob("PRESET"), "a tap, and you are choosing again"); r.press("KNOBS");
     r.at("The four below are the same in all of them");
-    r.turn("QUANTIZE", 1); r.press("OK"); r.is(!r.knob("QUANTIZE"), "while you choose"); r.turn("GRID", 1); r.press("OK");
+    r.turn("QUANTIZE", 1); r.press("KNOBS"); r.is(!r.knob("QUANTIZE"), "while you choose"); r.turn("GRID", 1); r.press("KNOBS");
     r.at("Each click of a world's own knob");
-    r.press("OK"); r.turnTo("WORLD", "LOOM"); r.press("OK");
+    r.press("KNOBS"); r.turnTo("WORLD", "LOOM"); r.press("KNOBS");
     r.turn("WEAVE", 20);
     const std::string twill = r.says("WEAVE");
     r.turn("WEAVE", -1); r.is(r.says("WEAVE") != twill, "each click is another setting");
@@ -653,9 +660,9 @@ void readWorlds() {
     r.turn("WEAVE", -20); r.is(r.says("WEAVE") == "PLAIN" && r.knob("REPEAT") && r.dim("REPEAT"), "and is dimmed on a plain one");
     r.at("With {{knob:WORLD/MISCHIEF}} at 0");
     r.turn("MISCHIEF", 1); r.is(w.mischief > 0, "a little of it"); r.turn("MISCHIEF", -1); r.is(w.mischief == 0, "and none");
-    r.press("OK"); r.turn("WORLD", -worlds::count()); r.press("OK");
+    r.press("KNOBS"); r.turn("WORLD", -worlds::count()); r.press("KNOBS");
     r.at("About Aftershock");
-    r.press("OK");
+    r.press("KNOBS");
     r.turn("WORLD", has(r.says("WORLD"), "AFTERSHOCK") ? -1 : 0);
     w.hear = kHearNone;
     r.turnTo("WORLD", "AFTERSHOCK"); r.wait(400);
@@ -904,10 +911,10 @@ void readMix() {
     r.laneDown(1); r.laneDown(3); r.turn("DELAY 3", 4); r.laneUp(1); r.laneUp(3);
     r.is(send(0) > one && send(2) > three, "the last knob turns the lanes held");
     r.at("opens the page of the gold knob you turned last");
-    r.press("HOME"); r.press("MIX"); r.hold("KNOBS"); r.turn("COMP", 3); r.press("OK"); r.is(r.ui->face() == MixPages::Comp, "COMP's"); r.letGo("KNOBS");
+    r.press("HOME"); r.press("MIX"); r.hold("KNOBS"); r.turn("COMP", 3); r.letGo("KNOBS"); r.wait(400); r.with("SHIFT", "OK"); r.is(r.ui->face() == MixPages::Comp, "COMP's");
     r.face(MixPages::SendA);
     r.at("takes you a level up");
-    r.press("KNOBS"); r.turn("MODEL", 1); r.is(r.pj->fx.delay[kFxModel] == 1, "another model"); r.press("KNOBS");
+    r.press("KNOBS"); r.turn("MODEL", 1); r.is(r.pj->fx.delay[kFxModel] == 1, "another model"); r.press("OK");
     r.at("switches it off while this Ground plays");
     r.hold("SHIFT"); r.press("OK"); r.is(r.ui->pattern().fxOff == 1u << OFF_DELAY, "off here"); r.press("OK"); r.letGo("SHIFT"); r.is(!r.ui->pattern().fxOff, "and back");
     r.at("puts the page back as it was in a new song");
@@ -937,7 +944,7 @@ void readFx() {
     r.turn("MODEL", 1); r.is(here().v[fx::lane::MODEL] == 1 + fx::lane::find(core::unit::LaneDelay)->presets[0].v[fx::lane::MODEL], "another kind"); const fx::lane::Record was = here(); r.turn("PRESET", 1); r.is(memcmp(&was, &here(), sizeof was), "a sound to start from");
     r.turn("EFFECT", 1); r.wait(500); r.is(here().effect == core::unit::LaneRoom, "a room"); r.turn("EFFECT", -1); r.wait(500); r.is(here().effect == core::unit::LaneDelay, "the delay again");
     r.press("UNDO"); r.is(here().effect == core::kNoUnit, "UNDO: as it was before the visit"); r.turnTo("EFFECT", "DELAY"); r.wait(500);
-    r.press("KNOBS"); r.is(r.knob("TIME"), "its own knobs"); r.press("KNOBS"); r.is(r.knob("EFFECT"), "and choosing again");
+    r.press("OK"); r.is(r.knob("TIME"), "its own knobs"); r.press("KNOBS"); r.is(r.knob("EFFECT"), "and choosing again");
     for (int l = 4; l < 6; ++l) { r.lane(l); r.turnTo("EFFECT", "AMP"); r.wait(500); }
     r.lane(6); r.turnTo("EFFECT", "AMP"); r.wait(500); r.is(r.ui->slotPages().darkFor() && here().effect == core::kNoUnit, "a third amp waits"); r.lane(1);
     r.turnTo("EFFECT", "EMPTY", -1); r.wait(500); r.is(here().effect == core::kNoUnit, "out"); r.turnTo("EFFECT", "DELAY"); r.wait(500);
@@ -1097,7 +1104,7 @@ void readSong() {
     makeDemo(*r.pj); r.pj->rowLen = 0; r.pj->nRowEvents = 0;
     r.ui->undoing().start();
     const auto row = [&] { std::string s; for (int i = 0; i < r.pj->rowLen; ++i) s += std::to_string(r.pj->row[i].ground + 1) + " "; return s; };
-    r.hold("HOME"); for (int g : {1, 2, 3}) r.lane(g); r.letGo("HOME");
+    r.press("DECK"); r.press("FACE ON"); r.hold("HOME"); for (int g : {1, 2, 3}) r.lane(g); r.letGo("HOME");
     r.press("HOME");
     r.at("Press {{key:DECK}}, then {{key:FACE ON}}");
     r.press("DECK"); r.press("FACE ON"); r.is(r.ui->onSong(), "the song's page");

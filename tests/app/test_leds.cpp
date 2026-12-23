@@ -220,9 +220,10 @@ static void heldKeyRules() {
     r.play(3000);
     ok(lights(off) == lights(fastOn) || r.tp.chordDegree != now, "landed, it waits no more");
     r.ui->keyUp(Key::Info);
-    // DECK: the Grounds
+    // L held: the Grounds
     r.ui->keyDown(Key::Lane);
-    asks("WHICH GROUNDS", "DECK held");
+    r.sv.now += 300; r.ui->tick();
+    asks("WHICH GROUNDS", "L held");
     const uint16_t dark = lights(off);
     ok(!(dark & 1u << r.tp.pat) && (lights(slowOn) ^ dark) == 1u << r.tp.pat, "the Ground playing blinks slowly: " + bin(dark, 10));
     for (int g = 0; g < app::kLanes; ++g) {
