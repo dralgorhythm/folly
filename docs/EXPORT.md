@@ -8,7 +8,7 @@ The files go to the card in `Export/<project>/`, as `Song 1.wav`, `Song 1 lane 0
 
 It is offline. The instrument leaves the audio interrupt, so nothing can be heard, and the main loop drives it in slices, so the screen stays alive and STOP works. The governor is off and a block takes as long as it takes, so a render never gives up a voice, and it can hold what live playing could not.
 
-What was sounding dies away first, so it is not in the file. The Ground then plays once, stops before its first step would come round again, and goes on until two seconds have been silent, twelve at most, so the effects ring out. Muted lanes stay muted. No MIDI goes out of the socket and what comes in is dropped. Afterwards the pattern and song on screen are as they were.
+What was sounding dies away first, so it is not in the file. The Ground then plays once, stops before its first step would come round again, and goes on until two seconds have been silent, twelve at most, so the effects ring out. Muted lanes stay muted. No MIDI goes out of the socket and what comes in is dropped. Afterwards the Ground and song on screen are as they were.
 
 A stem is the whole song again with one lane let through. The sequencer still plays all ten lanes from the same seed, so a step's PROB falls the same way in every stem and in the mix. Each stem keeps its effects, the lane's sends reach the shared delay and reverb, and DUCK pulls it down under the kick as in the mix, so with COMP off the stems add up to the mix. COMP is left out of stems: it works on the whole mix, and one lane at a time it would do something else. Put a compressor on the sum instead. Two things can still differ. The master limiter works on each stem alone, so a loud mix is a little quieter than its stems' sum. And a mix that asks for more voices than there are gives some up, which a lane alone does not. A song with nothing to play makes no files.
 
@@ -18,7 +18,7 @@ The notes come from the real sequencer, run on its own and quicker than time, so
 
 ## On the card
 
-The first write after a start reads the whole card through first (`docs/STORAGE.md`). A file is written as it is made and its header is put right at the end. Closing reads all of it back, which is the CHECKING on the screen, and a file that does not come back as it went in is taken away and writes stop until a restart. STOP or a full card takes the unfinished file away. Stems finished before that stay. After a refused write the card takes no more writes, so part of the file can stay, and a power cut can leave part of one too: a computer can delete it, and it costs nothing else.
+The first write after a start reads the whole card through first (`docs/STORAGE.md`). A file is written as it is made and its header is put right at the end. Closing reads all of it back, which is the CHECKING on the screen, and a file that does not come back as it went in is taken away and writes stop until the card has been started again. STOP or a full card takes the unfinished file away. Stems finished before that stay. After a refused write part of the file can stay, and a power cut can leave part of one too: a computer can delete it, and it costs nothing else.
 
 The samples a project uses are loaded first. Any that do not fit or will not load are missing from the render, and the message at the end says how many.
 
