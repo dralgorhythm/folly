@@ -519,7 +519,7 @@ class Ui : public Panel, public ViewSource {
     } evening_;
     void knockKey(int lane);
     void knockTick(uint32_t now);
-    int knockVoice(int lane) const;
+    int knockLane() const;
 #else
     ModeController& knockMode_ = harmonyMode_;
     void knockKey(int) {}

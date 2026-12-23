@@ -244,6 +244,9 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxPunch, 1, FX_PUNCH, kPunchAmount, "PUNCH.AMOUNT"),
     R(unit::FxPunch, 2, FX_PUNCH, kPunchReso, "PUNCH.RESO"),
     R(unit::FxPunch, 3, FX_PUNCH, kPunchWidth, "PUNCH.WIDTH"),
+    R(unit::FxPunch, 4, FX_PUNCH, kPunchLow, "PUNCH.LOW"),   // the mix's tone (fx/FxTone.h)
+    R(unit::FxPunch, 5, FX_PUNCH, kPunchMid, "PUNCH.MID"),
+    R(unit::FxPunch, 6, FX_PUNCH, kPunchHigh, "PUNCH.HIGH"),
     RS(unit::FxSlot, 0, FX_SLOTS, 0, "SLOTS.A"),
     RS(unit::FxSlot, 1, FX_SLOTS, 1, "SLOTS.B"),
     RS(unit::FxComp, 10, FX_COMP, kFxDuckSource, "COMP.DUCK_SOURCE"),   // B16: the lane whose hits pump the others
