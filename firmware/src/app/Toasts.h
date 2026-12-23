@@ -293,6 +293,7 @@
     X(NeedsScale, "NEEDS A SCALE")                          \
     X(SoundLacksIt, "THIS SOUND LACKS IT")                  \
     X(OnlyAWave, "WAVES ONLY")                              \
+    X(FadeNeedsNote, "FADE NEEDS EACH NOTE")                \
     X(MoverAimed, "@")                                      \
     X(MoverCant, "NO MOD ON @")                             \
     X(NothingToReplace, "NOTHING TO REPLACE")               \

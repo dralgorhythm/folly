@@ -2736,7 +2736,7 @@ void Ui::moverTick(uint32_t now) {
         if (m.source != MSRC_OFF && m.depth && moversMode_.reaches(m.target)) flies |= (uint8_t)(1u << i);
     }
     const uint32_t since = now - shownAt_;
-    moverTrail_.tick(now, ps.sel, v, flies, tp_.playing ? tp_.shownStep : -1, now - tp_.hitAtMs[ps.sel] <= since);
+    moverTrail_.tick(now, ps.sel, v, flies, tp_.playing ? tp_.shownStep : -1, now - tp_.hitAtMs[ps.sel] <= since, moversMode_.cycleMs(tempoHeard(pj_, tp_, pattern().bpm)));
     if (!moverTrail_.still(flies)) dirty();
 }
 

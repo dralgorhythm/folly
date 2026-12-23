@@ -635,9 +635,9 @@ void readWorlds() {
     r.turn("WEAVE", -1); r.is(r.says("WEAVE") != twill, "each click is another setting");
     r.turn("WEAVE", 1); r.is(!r.dim("REPEAT"), "REPEAT is there on a wide weave"); r.turn("REPEAT", 1);
     r.turn("WEAVE", -20); r.is(r.says("WEAVE") == "PLAIN" && r.knob("REPEAT") && r.dim("REPEAT"), "and is dimmed on a plain one");
-    r.press("OK"); r.turn("WORLD", -worlds::count()); r.press("OK");
     r.at("With {{knob:WORLD/MISCHIEF}} at 0");
     r.turn("MISCHIEF", 1); r.is(w.mischief > 0, "a little of it"); r.turn("MISCHIEF", -1); r.is(w.mischief == 0, "and none");
+    r.press("OK"); r.turn("WORLD", -worlds::count()); r.press("OK");
     r.at("About Aftershock");
     r.press("OK");
     r.turn("WORLD", has(r.says("WORLD"), "Aftershock") ? -1 : 0);

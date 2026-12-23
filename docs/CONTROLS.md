@@ -8,8 +8,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | Page | Face | Lane | Top row | Bottom row |
 |---|---|---|---|---|
 | HOME | HOME | any | TEMPO · SWING · ENERGY · MAIN | ROOT · LEVEL · LENGTH · FILTER |
-| WORLD | WORLD A | any | WORLD · *PRESET* · SEED · *HEARS* | CYCLE · MISCHIEF · GRID · *CHANNEL* |
-| WORLD | WORLD B | any | WORLD · *PRESET* · SEED · *HEARS* | CYCLE · MISCHIEF · GRID · *CHANNEL* |
+| WORLD | WORLD A | any | WORLD · *PRESET* · *SEED* · *HEARS* | *CYCLE* · *MISCHIEF* · *GRID* · *CHANNEL* |
+| WORLD | WORLD B | any | WORLD · *PRESET* · *SEED* · *HEARS* | *CYCLE* · *MISCHIEF* · *GRID* · *CHANNEL* |
 | SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · FILL | *STRAY* · LENGTH · LILT · LEAN |
 | SOURCE | NOTES | any | PITCH · *BASE* · *RANGE* · *STRAY* | *REACH* · FILL · ROOT · LENGTH |
 | STEP | STEPS | any | NUDGE · RATCHET · ENERGY · PLAYS | NOTE · VELOCITY · GATE · PROB |
@@ -25,7 +25,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | GRIT | PRISM | BITS · RATE · COMPAND · CLIP | DRIFT · WOW · LOOP ERR · GRIT MIX |
 | COLOUR | COLOUR+ | PRISM | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | MOD | MOVERS | any | TO FILTER · TO PITCH · TO PAN · TO REVERB | RATE · RATE · FOLLOW · FOLLOW |
-| MOD | ONE MOVER | any | TO · DEPTH · RATE · SOURCE | SKEW · PHASE · FADE · START |
+| MOD | ONE MOVER | any | TO · DEPTH · RATE · SOURCE | SKEW · PHASE · *FADE* · START |
 | FX | EMPTY | any | EFFECT · *MODEL* · *PRESET* · PLACE | — · — · — · — |
 | FX | DELAY | any | TIME · FEEDBACK · TONE · LOW CUT | MOD · AGE · — · WET |
 | FX | ROOM | any | SIZE · DECAY · DAMP · PRE-DLY | EARLY · LOW CUT · — · WET |

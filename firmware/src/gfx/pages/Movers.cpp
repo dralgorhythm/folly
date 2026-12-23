@@ -102,10 +102,10 @@ void flame(Canvas& cv, int x, int y, float fire, bool flick, int big) {
     cv.fill(x - b / 2, y - h / 2, b, h / 2 + 3, 0xfffadc);
 }
 
-void flag(Canvas& cv, int x, int top, uint32_t ms, uint32_t c) {
+void flag(Canvas& cv, int x, int top, uint32_t wave, uint32_t c, float far = 0.35f) {   // `wave`: MoverTrail::wave
     cv.fill(x - 1, top - 23, 3, 23, 0x1e1a28);
     for (int k = 0; k < 8; ++k) {   // count-ok: the pennant's columns
-        const int half = 8 - k, y = top - 16 + jr(scenes::swaying(ms, 1050, -0.5f * k) * 0.35f * k);
+        const int half = 8 - k, y = top - 16 + jr(scenes::swaying(wave, MoverTrail::kWaveMs, -0.5f * k) * far * k);
         cv.fill(x + 3 + k * 3, y - half, 3, 2 * half, c);
     }
 }
@@ -219,7 +219,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int side = o.home < 414 && o.home > 300 ? -1 : 1;   // (its basket stands off the cats' blanket)
         const float gone = smooth(o.up / 0.4f);   // from beside its basket to over it
         if (o.up < 0.2f) {
-            if (pick == i) flag(cv, o.home - side * 14, kGround + 3 - kHeap[i].h * 3, f.nowMs, acc);
+            if (pick == i) flag(cv, o.home - side * 14, kGround + 3 - kHeap[i].h * 3, trail.wave(), acc, 0.9f);   // (on the ice it is all that shows RATE)
             put(cv, c.as[Night], kHeap[i], o.home - side * 14 - 75, kGround + 3 - kHeap[i].h * 3);
             put(cv, c.as[Wicker], kBasket, o.home + side * 84 - kBasket.w * 3 / 2, kGround + 6 - kBasket.h * 3);
             continue;
@@ -236,7 +236,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const Envelope e = envelope(cv, c, kSmall[i], gone < 1.0f ? o.home - jr((float)(side * 14) * (1.0f - gone)) : o.x, mouth, level > 0.06f || !on ? level : 0.06f, fire * puff, swell < 256 ? swell : 256, o.kind == Moves4::Tone && o.lift > 0.5f);
         if (o.lift > 0.0f) flame(cv, o.x, mouth + 14, fire, f.moves.runMs / 90 % 2, 2);
         put(cv, c.as[Wicker], kBasket, bx, o.lift > 0.0f ? mouth + 22 : kGround + 6 - kBasket.h * 3);
-        if (pick == i) flag(cv, e.x + e.w / 2, e.y, f.nowMs, acc);
+        if (pick == i) flag(cv, e.x + e.w / 2, e.y, trail.wave(), acc);
         const int a = jr((float)reachAlpha(f, mm.reaching() == i) * o.lift);
         const float d = fabsf((float)o.m.depth) * 0.001f;
         if (!a) continue;
@@ -321,7 +321,7 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const Envelope e = envelope(cv, c, kBig[pick], x, y, level > 0.04f ? level : 0.04f, fire, kind == Moves4::Level ? jr(256.0f * (0.80f + 0.20f * v)) : 256, kind == Moves4::Tone);
         flame(cv, x, y + 19, fire, f.moves.runMs / 90 % 2, 3);
         put(cv, c.as[Wicker], kBigBasket, x - 24, y + 28);
-        flag(cv, x, e.y, f.nowMs, acc);
+        flag(cv, x, e.y, trail.wave(), acc);
     }
     // two poles, and the straight wire: where the knob was left
     for (const int px : {kX0 - 14, kX1 + 12}) {
