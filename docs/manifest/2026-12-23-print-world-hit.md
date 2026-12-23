@@ -1,0 +1,1 @@
+| 2026-12-23 | #1482 | PRINT of a lane that a World or another lane plays ends one step before the one just read | A World decides its hits as their time comes, so the hit of the step PRINT was pressed on was not there yet, and the lane lost it: on ten of the Starters' World lanes when pressed on the one | The integrator thread, 2026-12-23 |
