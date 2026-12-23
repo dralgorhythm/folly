@@ -101,10 +101,10 @@ static void turnAll(Place& p, std::initializer_list<Knob> knobs) {
 int main() {
     {
         scenes::Crush c;
-        c.bits = 6.0f;
-        c.hz = 8000.0f;
-        Place p("rice_hill", 1, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::riceHill(cv, h, c, m); });
-        turnAll(p, {{"BITS", &c.bits, 16.0f, 2.0f}, {"RATE", &c.hz, 16000.0f, 1000.0f, true}, {"TONE", &c.corner, 16000.0f, 300.0f, true}, {"WET", &c.wet, 0.0f, 1.0f}});
+        c.coarse = 0.6f;
+        c.held = 4.0f;
+        Place p("ricehill", 1, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::riceHill(cv, h, c, m); });
+        turnAll(p, {{"BITS", &c.coarse, 0.0f, 1.0f}, {"RATE", &c.held, 1.0f, 64.0f, true}, {"DRIVE", &c.drive, 0.0f, 1.0f}, {"TONE", &c.corner, 20000.0f, 700.0f, true}, {"WET", &c.wet, 0.0f, 1.0f}});
         CHECK(p.used < 34u * 1024u, "CRUSH leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
     if (fails) printf("%d failed\n", fails);
