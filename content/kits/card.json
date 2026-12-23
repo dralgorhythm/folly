@@ -34,7 +34,7 @@
        {"role": "kick", "sample": "ATTIC KICK/Darbuka Doum.wav", "level": 50, "colour": {"LOUD": 21}},
        {"role": "snare", "sample": "ATTIC PERC/Darbuka Slap.wav", "colour": {"REVERB": 150, "LOUD": 18}, "level": 13},
        {"role": "hat", "sample": "ATTIC HAT/Shaker High Up.wav", "level": -169, "colour": {"LOUD": 17}},
-       {"role": "perc", "sample": "ATTIC PERC/Clave.wav", "colour": {"DELAY": 150, "LOUD": 33}, "level": -79},
+       {"role": "perc", "sample": "ATTIC PERC/Clave.wav", "colour": {"DELAY": 150, "LOUD": 33}, "level": -79, "slots": [{"fx": "RESONATOR", "preset": "HOLLOW PIPES"}]},
        {"role": "perc", "preset": 767, "level": -155, "colour": {"LOUD": 17}},
        {"role": "perc", "preset": 715, "level": -69, "colour": {"LOUD": 37}},
        {"role": "lead", "preset": 792, "voices": 2, "colour": {"REVERB": 200, "LOUD": 15}, "level": -187},
@@ -98,7 +98,7 @@
      "sounds": [
        {"role": "kick", "preset": 424, "level": -138, "colour": {"LOUD": 7}},
        {"role": "snare", "preset": 429, "colour": {"REVERB": 150, "LOUD": 10}, "level": -143},
-       {"role": "hat", "preset": 209, "level": -43, "colour": {"LOUD": 29}},
+       {"role": "hat", "preset": 209, "level": -43, "colour": {"LOUD": 29}, "slots": [{"fx": "RESONATOR", "preset": "SINGING HATS"}]},
        {"role": "tom", "preset": 443, "colour": {"REVERB": 150, "LOUD": 10}, "level": -149},
        {"role": "perc", "preset": 447, "colour": {"DELAY": 200, "LOUD": 10}, "level": -330},
        {"role": "bass", "level": -134, "colour": {"LOUD": 12}, "preset": 889},
@@ -170,7 +170,7 @@
        {"role": "pad", "preset": 474, "voices": 3, "colour": {"REVERB": 500, "LOUD": 14}, "level": -303},
        {"role": "chord", "sample": "PORCH CHORD/Folk Harp.wav", "voices": 3, "colour": {"DELAY": 150, "REVERB": 400, "LOUD": 9}, "level": -161},
        {"role": "perc", "sample": "SHED FOLEY/Ember.wav", "colour": {"REVERB": 200, "LOUD": 17}, "level": -97},
-       {"role": "perc", "sample": "SHED FOLEY/Sea Hush.wav", "colour": {"REVERB": 300, "LOUD": 27}, "level": -91}]},
+       {"role": "perc", "sample": "SHED FOLEY/Sea Hush.wav", "colour": {"REVERB": 300, "LOUD": 27}, "level": -91, "slots": [{"fx": "RESONATOR", "preset": "LOW DRONE"}]}]},
     {"name": "SIX HANDS", "group": "HANDS", "starter": "S12", "about": "hand percussion: frame drums, claps and shakers in one room, a mbira in the middle",
      "fx": {"DELAY": {"MODEL": "DIGITAL", "MODE": "1/8T", "FEEDBACK": 30, "TONE": 2500}, "REVERB": {"MODEL": "ROOM", "CHARACTER": 27, "DECAY": 1.1, "DAMP": 6000}, "PUNCH": {"MODEL": "FILTER"}},
      "sounds": [
@@ -409,7 +409,7 @@
      "sounds": [
        {"role": "kick", "sample": "ATTIC KICK/Frame Low Muted.wav", "colour": {"LOUD": 16}, "level": 61},
        {"role": "snare", "sample": "BARN DRUMS/Brush Sweep.wav", "colour": {"REVERB": 250, "LOUD": 28}, "level": 38},
-       {"role": "perc", "sample": "SHED FOLEY/Mantel Tick.wav", "colour": {"DELAY": 200, "REVERB": 200, "LOUD": 13}, "level": -78},
+       {"role": "perc", "sample": "SHED FOLEY/Mantel Tick.wav", "colour": {"DELAY": 200, "REVERB": 200, "LOUD": 13}, "level": -78, "slots": [{"fx": "RESONATOR", "preset": "GLASS NINTH"}]},
        {"role": "lead", "sample": "PORCH LEAD/Psaltery Pluck.wav", "colour": {"REVERB": 350, "DELAY": 150, "LOUD": 20}, "level": -96},
        {"role": "chord", "sample": "PORCH CHORD/Vibes Soft.wav", "voices": 4, "colour": {"REVERB": 300, "LOUD": 13}, "level": -148},
        {"role": "lead", "sample": "SHED VOX/Low Hum.wav", "voices": 2, "colour": {"REVERB": 300, "LOUD": 16}, "level": -124},

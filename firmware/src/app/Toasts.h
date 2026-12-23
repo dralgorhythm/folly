@@ -275,6 +275,7 @@
     X(NeedsPitchOnKey, "NEEDS PITCH ON KEY")              \
     X(WorldLanesOnly, "FOR WORLD LANES")                    \
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
+    X(LoopHasItsTime, "A LOOP KEEPS TIME")                \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
     X(NoStart, "@ HAS NO START")                            \

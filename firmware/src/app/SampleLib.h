@@ -6,6 +6,8 @@
 
 #include <bitset>
 
+#include "app/Roles.h"
+
 // The samples the sampler parts can play: the SD card's (the board indexes every WAV in /Sample/<category>/ at boot and loads a sample's
 // audio into an SDRAM cache when a project or the panel needs it), or the twelve drum sounds the mockup synthesises
 // (buildFactorySamples), so the instrument always has drums. Mono, 16 bit. A sample whose audio is not loaded has data == nullptr and
@@ -60,7 +62,14 @@ struct SampleLib {
     static uint8_t roleOfFolder(const char* folder);   // the folder name's last word as a role ("ATTIC KICK", "Hats": KICK, HAT), or 0
     // Semitones that put sample i's root on the project's key (0..11): a pitched Harmony or Air sample is tuned so its degree 0
     // is the key (16.6), the nearer way (-5..+6). 0 for anything else: drums and untagged samples play as they are.
-    int keyShift(int i, int key) const;
+    // Here and not in the .cpp: a note asks it in the audio interrupt, and packed_panel.ld packs all of that file.
+    int keyShift(int i, int key) const {
+        if (i < 0 || i >= count || !items[i].root) return 0;
+        const RoleGroup g = roleDesc(items[i].role).group;
+        if (g != RoleGroup::Harmony && g != RoleGroup::Air) return 0;
+        const int s = ((key - items[i].root) % 12 + 12) % 12;
+        return s > 6 ? s - 12 : s;
+    }
     float seconds(int i) const { return items[i].rate ? (float)items[i].length / (float)items[i].rate : 0.0f; }
 };
 

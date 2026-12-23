@@ -585,7 +585,18 @@
                  {"hits": "x.x.", "when": "!.+.", "level": 60, "bare": 54},
                  {"hits": "......x........x....x.....x..", "len": 29, "world": "B", "channel": "SLIP", "combine": "both", "level": 45, "bare": 39},
                  {"hits": "x_______________________________", "len": 32, "root": 60, "chord": "MAJ7", "level": 29, "bare": 23},
-                 {"hits": "X...............................", "gate": 127, "level": -90, "bare": -96}]}},
+                 {"hits": "X...............................", "gate": 127, "level": -90, "bare": -96}],
+               "parts": [
+                 {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 2}, "lanes": {
+                   "5": {"hits": "x___..x_x_....x_x___..x_..x_x_x_", "root": 40, "notes": [0, 0, 2, 1, 0, 2, 0, 1, 2]},
+                   "3": {"hits": "x.oxx.xo", "speed": "double"},
+                   "7": {"hits": "x.oxx.xo", "when": "-...-..!", "speed": "double"}}},
+                 {"energy": "low", "progression": {"chords": ["i", "VI"], "rate": 4}, "lanes": {
+                   "1": {"hits": "X.....x...x...x.X.....x...x.....", "when": "......+...+...!.......-...+.....", "speed": "half"},
+                   "2": {"hits": "....X..o.o..X.......X..o.o..X.xx", "when": ".......-.-.............-.-....++", "speed": "half"},
+                   "3": {"hits": "x.o."},
+                   "5": {"hits": "x_______________x_______x_______", "root": 40, "notes": [0, 2, 1]},
+                   "6": null}}]}},
     {"id": 61, "key": "S18", "suit": "starter", "name": "Night Shift", "pack": "workbench",
      "line": "The last machine never got the memo.",
      "plain": "Loom on A, Traffic on B, a rumbling kick. 134 BPM, straight.",

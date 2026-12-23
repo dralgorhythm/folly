@@ -271,6 +271,15 @@ inline bool ownPlace(uint8_t rate, uint32_t place, uint32_t pass, uint32_t len, 
     return true;
 }
 
+// The step of a lane that sounds `place` steps (and a part of one) into pass `pass` of a Ground `len` steps long: the playhead on its own steps
+inline float stepSounding(const LaneHead& h, float place, uint32_t pass, int len) {
+    const uint8_t rate = ownRate(h);
+    if (rate == PR_HALF) place = (place + (float)((int)(pass & 1u) * len)) / 2.0f;
+    else if (rate == PR_DOUBLE) place = 2.0f * place < (float)len ? 2.0f * place : 2.0f * place - (float)len;
+    const int whole = (int)place;
+    return h.len ? (float)(whole % h.len) + (place - (float)whole) : 0.0f;
+}
+
 // ---- a world slot's setup: what a Ground stores, not the running state (worlds/WorldHost.h Slot)
 // QUANTIZE's grid (worlds::quantize, worlds::lead take it in ticks). Append-only: files store the enum, never ticks.
 enum QGrid : uint8_t { QG_16, QG_8, QG_4, QG_32, QG_16T, QG_8T, kQGrids };

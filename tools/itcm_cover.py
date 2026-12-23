@@ -85,7 +85,7 @@ def main(argv):
     stale = stale_names(args[0])
     for n in stale:
         print(f"FAIL firmware/platform/itcm_functions.ld names {n}, which is no symbol in this build: point it at the function's new name "
-              "(nm the ELF) or remove the line (tools/gen_itcm.py regenerates the list)")
+              "(nm the ELF) or remove the line (tools/board_cost.py --itcm makes the list again)")
     bad = bad or (1 if stale else 0)
     if not check:
         return bad
@@ -95,7 +95,7 @@ def main(argv):
         return 1
     if placed < want - SLACK:
         print(f"FAIL {want - placed} B of hot code left ITCM ({placed} B placed, ledger {want} B, slack {SLACK} B). Re-point "
-              "firmware/platform/itcm_functions.ld (tools/gen_itcm.py), or lower the line with a new docs/manifest/ entry")
+              "firmware/platform/itcm_functions.ld (tools/board_cost.py --itcm), or lower the line with a new docs/manifest/ entry")
         return 1
     if placed > want + SLACK:   # a line that lags lets the next PR lose the gain unseen: raising it is a tightening, no manifest line
         print(f"FAIL ITCM hot bytes placed rose from {want} B to {placed} B: raise the ledger line to {placed} B in this PR")

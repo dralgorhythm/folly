@@ -156,6 +156,23 @@ void testFill() {
     }
 }
 
+// The playhead every page and light reads (stepSounding) is on the step that sounds, at each line of four passes, whatever the lane's LENGTH
+void testPlayhead() {
+    for (const int rate : {PR_NORMAL, PR_HALF, PR_DOUBLE}) for (const int len : {16, 12, 7, 32}) {
+        Run r;
+        r.pj->grounds[0].bars = 1;
+        r.lane().len = (uint8_t)len;
+        setStepRate(r.lane(), rate);
+        r.start();
+        for (int g = 0; g < 64; ++g) {
+            while (r.tp->gstep < g) r.block();
+            const int run = rate == PR_HALF ? g % 32 / 2 : rate == PR_DOUBLE ? g % 16 * 2 % 16 : g % 16;
+            const float at = stepSounding(r.lane(), (float)r.tp->shownStep, r.tp->shownPass, 16), want = (float)(run % len) + (rate == PR_HALF ? 0.5f * (float)(g % 2) : 0.0f);
+            CHECK(at == want, "rate %d, %d steps: on line %d the playhead is at %.2f, not %.2f", rate, len, g, (double)at, (double)want);
+        }
+    }
+}
+
 // A card that doubles a lane at HALF has it as written; one that halves it leaves it at HALF
 void testCard() {
     for (const int card : {1, -1}) {
@@ -228,6 +245,7 @@ int main() {
     testTimes();
     testSong();
     testFill();
+    testPlayhead();
     testCard();
     testKept();
     printf("speed: %d failed\n", fails);

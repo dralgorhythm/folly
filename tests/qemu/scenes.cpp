@@ -1,5 +1,5 @@
 // The whole instrument, as a player would push it, for tools/gen_itcm.py: which code misses the instruction cache depends on what else is
-// playing, so the ITCM list is picked from songs, not from single kernels (tests/qemu/kernels.cpp has those).
+// playing, so the ITCM list is checked on songs, not on single kernels (tests/qemu/kernels.cpp has those).
 //
 // A scene is a song, a change to it, and what happens while it plays. `scenes` lists their names; `scenes N` plays the Nth, with every block
 // between sim_begin and sim_end (what the cache model counts). Engines, worlds and effect models come from their registries: a new one gets
