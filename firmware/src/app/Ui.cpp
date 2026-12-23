@@ -325,6 +325,8 @@ void Ui::frame(UiFrameState& f) const {
     f.shiftMap = mapParts_;
     f.late = pictureIsLate() ? late_ : -1;
     f.lateValue = lateValue_;
+    f.swap = late_ < 0 && onLatePage() ? swap_ : -1;
+    f.swapMs = clock_.nowMs() - pictureAt_;
     f.hand = handDown_;
     f.nowMs = clock_.nowMs();
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
@@ -612,10 +614,11 @@ void Ui::turn(int enc, int detents) {
 
 void Ui::pictureLater(int enc, int was) {
     if (pictureIsLate() && late_ == enc) return;   // (it waits already, on the value it shows)
-    late_ = -1;
     const uint32_t now = clock_.nowMs();
-    if (now - pictureAt_ >= kPictureMs) { pictureAt_ = now; return; }
-    late_ = (int8_t)enc;
+    const bool waits = now - pictureAt_ < kPictureMs;
+    if (!waits) pictureAt_ = now;
+    late_ = waits ? (int8_t)enc : -1;
+    swap_ = (int8_t)enc;
     lateValue_ = (int16_t)was;
     latePage_ = ps.page;
     lateLane_ = (int8_t)ps.sel;
@@ -1969,7 +1972,7 @@ void Ui::saveSlot() {
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
     memcpy(pj_.name, name.c_str(), name.size() < (int)sizeof(pj_.name) - 1 ? (size_t)name.size() : sizeof(pj_.name) - 1);
-    if (tp_.song.loud) pj_.loud = tp_.song.loud;   // (it has played long enough to know)
+    if (tp_.song.loud) pj_.loud = tp_.song.loud;   // (it has played long enough, with all its lanes, to know)
     while (!card_.saveSlot(i, clean())) {
         const Toast why = cardFailure();
         do ++i; while (i < kCardSlots && cardSlots_.has(i));

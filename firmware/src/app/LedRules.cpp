@@ -65,8 +65,8 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     }
     v.listen = ui.mode() == Mode::Listen;
     for (int l = 0; v.listen && l < cap::kLanes; ++l)
-        for (const Listen& p : pj.sounds[l].listens)
-            if (p.source != LSRC_OFF && p.depth) v.listens |= (uint16_t)(1u << l);
+        for (const Mover& p : pj.sounds[l].movers)
+            if (p.source != MSRC_OFF && p.depth) v.listens |= (uint16_t)(1u << l);
     return v;
 }
 

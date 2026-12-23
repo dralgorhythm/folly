@@ -102,23 +102,103 @@ void EngineLanes::compile(Lane& L) {
         else if (!L.compiled) memset(L.base.b, 0, L.d->patchBytes);   // (it may be asked its cost before its turn: not from another engine's patch)
     }
     if (L.colourValues) {
-        if (faderOutside_) {   // COLOUR at 0 dB: the sound's LEVEL is the instrument's fader, after the amp
-            int16_t v[colour::kParams];
-            for (int i = 0; i < colour::kParams; ++i) v[i] = L.colourValues[i];
-            v[colour::LEVEL] = 0;
-            colour::compile(v, sr_, L.cp);
-            L.panL = L.cp.gainL;
-            L.panR = L.cp.gainR;
-            L.cp.gainL = L.panL * L.gain;
-            L.cp.gainR = L.panR * L.gain;
-        } else colour::compile(L.colourValues, sr_, L.cp);
-        if (L.shedColour) colour::shed(L.cp, L.shedColour);
+        layColour(L, ~0u);
     } else {   // no COLOUR here (the instrument applies the sound's level and sends itself): a plain gain
         L.cp = colour::Patch{};
         L.cp.gainL = L.cp.gainR = L.gain;
     }
     fadeColour(L, kept);
     L.compiled = true;
+}
+
+void EngineLanes::layColour(Lane& L, uint32_t moved) {
+    if (faderOutside_) {   // COLOUR at 0 dB: the sound's LEVEL is the instrument's fader, after the amp
+        int16_t v[colour::kParams];
+        for (int i = 0; i < colour::kParams; ++i) v[i] = L.colourValues[i];
+        v[colour::LEVEL] = 0;
+        if (L.swayed) v[colour::PAN] = 0;
+        L.cp.gainL = L.panL;
+        L.cp.gainR = L.panR;
+        colour::lay(v, moved, sr_, L.cp);
+        L.panL = L.cp.gainL;
+        L.panR = L.cp.gainR;
+        L.cp.gainL = L.panL * L.gain;
+        L.cp.gainR = L.panR * L.gain;
+    } else colour::lay(L.colourValues, moved, sr_, L.cp);
+    if (L.shedColour) colour::shed(L.cp, L.shedColour);
+    if (L.swept) colour::open(L.cp);
+}
+
+DBOY_COLD void EngineLanes::moveTo(Lane& L, float filter, float level, float pan) {
+    if (!L.compiled || !L.colourValues) return;
+    // FILTER: halfway there each block, by at most kSweepStep (a filter thrown further at once spits out what it held), and it lets go once home
+    const float to = filter * colour::kSweepOct, next = L.cs.sweep + lean::fclamp((to - L.cs.sweep) * 0.5f, -kSweepStep, kSweepStep);
+    L.cs.sweep = to == 0.0f && fabsf(next) < 0.01f ? 0.0f : next;
+    const bool swept = to != 0.0f || L.cs.sweep != 0.0f;
+    if (swept != L.swept) {
+        colour::Fade* const kept = keepColour(L);
+        L.swept = swept;
+        layColour(L, 0);
+        fadeColour(L, kept);
+    }
+    // LEVEL and PAN: COLOUR gives its pan up to the gains here, and takes it back once they rest on the knob. Never during a cross-fade: its old
+    // patch has the pan as it was
+    const float knob = (float)L.colourValues[colour::PAN] * 0.001f, at = lean::fclamp(knob + pan, -1.0f, 1.0f), g = 1.0f + level;
+    const float toL = g * (at > 0.0f ? 1.0f - at : 1.0f), toR = g * (at < 0.0f ? 1.0f + at : 1.0f);
+    const bool home = level == 0.0f && pan == 0.0f;
+    if (!L.swayed) {
+        if (home || L.fade >= 0) return;
+        L.swayed = true;
+        L.swayL = L.swayToL = knob > 0.0f ? 1.0f - knob : 1.0f;
+        L.swayR = L.swayToR = knob < 0.0f ? 1.0f + knob : 1.0f;
+        L.swayLeft = 0;
+        layColour(L, 1u << colour::PAN);
+    } else if (home && !L.swayLeft && L.swayL == toL && L.swayR == toR && L.fade < 0) {
+        L.swayed = false;
+        layColour(L, 1u << colour::PAN);
+        return;
+    }
+    if (toL != L.swayToL || toR != L.swayToR) {
+        L.swayToL = toL;
+        L.swayToR = toR;
+        L.swayLeft = kSway;
+    }
+}
+
+void EngineLanes::sway(Lane& L, const float* inL, const float* inR, float* l, float* r, int n) {
+    const bool bare = inL && L.fade < 0 && colour::bare(L.cp);   // nothing in COLOUR but its gain: the input itself, no pass of its own
+    if (!inL && L.fade < 0 && !colour::ringing(L.cs)) {   // silent: the gains are there when it sounds again
+        L.swayL = L.swayToL;
+        L.swayR = L.swayToR;
+        L.swayLeft = 0;
+        return;
+    }
+    for (int off = 0; off < n; off += kSeg) {
+        const int m = n - off < kSeg ? n - off : kSeg;
+        float tl[kSeg], tr[kSeg];
+        const float *xl = tl, *xr = tr;
+        float cut = 1.0f;
+        if (bare) {
+            xl = inL + off;
+            xr = inR ? inR + off : xl;
+            cut = L.cp.gainL;
+        } else {
+            for (int i = 0; i < m; ++i) tl[i] = tr[i] = 0.0f;
+            plain(L, inL ? inL + off : nullptr, inR ? inR + off : nullptr, tl, tr, m);
+        }
+        const int glide = L.swayLeft < m ? L.swayLeft : m;
+        float gl = L.swayL * cut, gr = L.swayR * cut;
+        if (glide) {
+            const float k = 1.0f / (float)L.swayLeft, dl = (L.swayToL - L.swayL) * k, dr = (L.swayToR - L.swayR) * k, cl = dl * cut, cr = dr * cut;
+            for (int i = 0; i < glide; ++i) { l[off + i] += xl[i] * (gl += cl); r[off + i] += xr[i] * (gr += cr); }
+            L.swayLeft -= glide;
+            L.swayL = L.swayLeft ? L.swayL + dl * (float)glide : L.swayToL;
+            L.swayR = L.swayLeft ? L.swayR + dr * (float)glide : L.swayToR;
+            gl = L.swayL * cut;
+            gr = L.swayR * cut;
+        }
+        for (int i = glide; i < m; ++i) { l[off + i] += xl[i] * gl; r[off + i] += xr[i] * gr; }
+    }
 }
 
 void EngineLanes::freshen(Lane& L) {
@@ -145,19 +225,7 @@ void EngineLanes::recolour(int lane, const int16_t* colourValues, uint32_t moved
     L.colourValues = colourValues;
     if (!L.compiled || !colourValues || !moved) return;
     colour::Fade* const kept = keepColour(L);
-    if (faderOutside_) {   // (as compile: COLOUR at 0 dB, the lane's gain on its pan)
-        int16_t v[colour::kParams];
-        for (int i = 0; i < colour::kParams; ++i) v[i] = colourValues[i];
-        v[colour::LEVEL] = 0;
-        L.cp.gainL = L.panL;
-        L.cp.gainR = L.panR;
-        colour::lay(v, moved, sr_, L.cp);
-        L.panL = L.cp.gainL;
-        L.panR = L.cp.gainR;
-        L.cp.gainL = L.panL * L.gain;
-        L.cp.gainR = L.panR * L.gain;
-    } else colour::lay(colourValues, moved, sr_, L.cp);
-    if (L.shedColour) colour::shed(L.cp, L.shedColour);
+    layColour(L, moved);
     fadeColour(L, kept);
 }
 

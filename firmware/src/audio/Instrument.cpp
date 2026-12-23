@@ -32,7 +32,7 @@ constexpr float kTailRung = 0.01f;          // W13 B: a falling voice under -40 
 constexpr float kTailPeak = 0.65f;          // tails ring past their lane's VOICES only while the recent peak is under this: the rest of the block stays free for new notes
 constexpr float kStartLine = 0.88f;         // the load a block's note starts may bring it to, by the block before; the rest start a block later
 constexpr float kStartTrust = 0.9f;         // ... and of the room to it only this share is given out: what a start adds is known to about a tenth
-constexpr int kStartWait = 12;              // a note that adds a voice to a full block waits at most this many (9 ms) for what the governor takes off
+constexpr int kStartWait = 16;              // a note that adds a voice to a full block waits at most this many (12 ms) for what the governor takes off: an effect it gives up is gone by then
 constexpr int kStartsAlways = 1;            // ... but never fewer once some wait, so every note starts (none need start in the block a full instrument is still queueing them)
 constexpr float kQueueUnits = 0.3f;         // what a note that came this block has cost already, where no cycle counter says: read, priced and queued by the sequencer
 constexpr float kUnitLoad = (0.85f - 0.039f) / (float)cost::kVoiceBudget;   // a voice unit as a share of a block: the budget's plain voices take the board from idle, 3.9%, to 85% (CostTable.h)
@@ -306,9 +306,13 @@ DBOY_COLD void Instrument::takeRequests() {
 // The wheel's whole way: two semitones, as keyboards expect. In octaves, ModIn::bend's unit.
 constexpr float kWheelOct = 2.0f / 12.0f;
 void Instrument::ctlBend(int p, float v) {
-    mod_[p].bend = v * kWheelOct;
+    wheelBend_[p] = v * kWheelOct;
+    layBend(p);
+}
+void Instrument::layBend(int p) {   // the wheel's and the movers', as one
+    mod_[p].bend = wheelBend_[p] + moverBend_[p];
     lanes_->setMod(p, mod_[p]);
-    sampler_[p].setBend(v * kWheelOct);
+    sampler_[p].setBend(mod_[p].bend);
 }
 void Instrument::ctlWheel(int p, float v) {
     mod_[p].wheel = v;
@@ -1087,6 +1091,11 @@ __attribute__((noinline)) void Instrument::loopHit(int lane, const snd::Pages* s
     if (clock_ < was.moved || loopHeld(*pj_, *tp_, lane, true)) joinLoop(h, sr_);
 }
 
+void Instrument::moverHit(int p, const NoteStart& ns) {   // VEL, VALUE, PER HIT and EACH NOTE go by the lane's latest hit
+    const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
+    movers_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), ns.value);
+}
+
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     app::Lock locks[app::kLocksPerStep];   // (the start names its locks by handle: let go of them first, whatever happens to the note)
     const int nLocks = reserved_.take(ns.ahead, locks);
@@ -1124,17 +1133,14 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
             driftHit(p, hit, ns.tick);
             h = sampler_[p].start(hit, cap_[p], offset);
         }
-        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); struck_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
+        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); moverHit(p, ns); struck_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
     if (p == previewPart_ && preview_[0].state == 0) endPreview();   // the lane plays: its own notes show the sound on trial
     const int k = nev_ < kChordNotes - 1 ? allocNote(p, pitch, false) : -1;   // (room is kept for an end)
     if (k < 0) return sent ? (sentBits | kNoInternal) : -1;
-    {   // LISTEN's VEL, VALUE and PER HIT read the lane's latest hit
-        const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
-        listens_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), ns.value);
-    }
+    moverHit(p, ns);
     Ev e;
     e.on = 1;
     e.part = (uint8_t)p;
@@ -1337,30 +1343,41 @@ void Instrument::fxRelease(int lane, uint32_t token, int) { res_.fxRelease(lane,
 
 void Instrument::fxReleaseAll() { res_.fxReleaseAll(); }
 
-// LISTEN (U05 #160): the sources are read only when some lane has a live column; world zero's bar position falling marks a bar line.
-void Instrument::updateListens() {
-    ListenHost::Reads r;
+// The movers: what they read is gathered only when some lane has one at work; world zero's bar position falling marks a bar line.
+void Instrument::updateMovers(int frames) {
+    MoverHost::Block b;
     bool have = false;
     for (int p = 0; p < kSounds; ++p) {
-        const app::Listen* cols = sound(p).listens;
-        const engines::EngineDesc* d = lanes_->engine(p);
-        const bool live = ListenHost::anyLive(cols, d);
-        if (!live && listens_.quiet(p)) { listens_.clearHit(p); continue; }
-        if (live && !have) {
+        const app::Mover* m = sound(p).movers;
+        const bool quiet = movers_.quiet(p, m);
+        if (quiet && !(moving_ >> p & 1)) { movers_.skip(p); continue; }
+        if (!have) {
             for (int s = 0; s < cap::kWorldSlots; ++s)
-                for (int i = 0; i < cap::kReadings; ++i) r.world[s][i] = seq_->reading(s, i);
-            for (int i = 0; i < cap::kReadings; ++i) r.zero[i] = seq_->zeroReading(i);
-            r.bar = barPosValid_ && r.zero[0] < lastBarPos_;
+                for (int i = 0; i < cap::kReadings; ++i) b.world[s][i] = seq_->reading(s, i);
+            for (int i = 0; i < cap::kReadings; ++i) b.zero[i] = seq_->zeroReading(i);
+            b.bar = barPosValid_ && b.zero[0] < lastBarPos_;
+            seq_->songPlace(moverTick_, moverPart_);
+            b.tick = moverTick_;
+            b.part = moverPart_;
+            b.sample = (uint32_t)clock_;
+            b.invRate = 1.0f / sr_;
+            b.seconds = (float)frames * b.invRate;
+            b.ticksPerSecond = (float)bpm() * (float)(cap::kTicksPerStep * cap::kStepsPerBeat) * (1.0f / 60.0f);
             have = true;
         }
-        float v[cap::kListenPoints];
-        if (listens_.block(p, cols, d, have ? &r : nullptr, v)) {
-            for (int i = 0; i < cap::kListenPoints; ++i) mod_[p].listen[i] = v[i];
+        moving_ = (moving_ & ~(1u << p)) | (uint32_t)!quiet << p;   // (a lane gone quiet has one more block: zeros)
+        const engines::EngineDesc* d = lanes_->engine(p);
+        MoverSum sum;
+        movers_.block(p, m, d, d ? (d->flags & engines::kBends) != 0 : type_[p] == core::unit::Sampler, b, seq_->runSeed(), sum);
+        lanes_->move(p, sum.lane[app::MTGT_FILTER - app::MTGT_PITCH], sum.lane[app::MTGT_LEVEL - app::MTGT_PITCH], sum.lane[app::MTGT_PAN - app::MTGT_PITCH]);
+        if (memcmp(mod_[p].listen, sum.point, sizeof sum.point) != 0) {
+            memcpy(mod_[p].listen, sum.point, sizeof sum.point);
             lanes_->setMod(p, mod_[p]);
         }
+        if (sum.lane[0] != moverBend_[p]) { moverBend_[p] = sum.lane[0]; layBend(p); }
     }
     barPosValid_ = have;
-    if (have) lastBarPos_ = r.zero[0];
+    if (have) lastBarPos_ = b.zero[0];
 }
 
 // MIDI's slot and insert switches onto the section (rare: kept out of render, and out of ITCM)
@@ -1452,7 +1469,16 @@ DBOY_COLD void Instrument::newSong() {   // it is turned to its own level, and h
 }
 
 DBOY_COLD void Instrument::hearSong(const float* left, const float* right, int frames) {
-    if (loud_.take(left, right, frames, matchGain_)) tp_->song.loud = loud_.value();
+    // A set thins out before each change, so what plays with lanes held back by hand is the song's level only while there is no better (a mute the
+    // song's row makes is the song).
+    const auto thin = [&] {
+        if (seq_->energyLevel() == EN_BREAK) return true;
+        const uint32_t idle = snd::idle(*pj_);
+        for (int l = 0; l < kLanes; ++l)
+            if (!(idle >> l & 1) && !laneHeard(tp_->solo, l, laneMuted(*pj_, *tp_, l)) && !((tp_->songMutes & tp_->songMuted) >> l & 1)) return true;
+        return false;
+    };
+    if (loud_.take(left, right, frames, matchGain_, thin)) tp_->song.loud = loud_.thin() && pj_->loud ? 0 : loud_.value();
 }
 
 void Instrument::render(float* left, float* right, int frames) {
@@ -1472,7 +1498,7 @@ void Instrument::render(float* left, float* right, int frames) {
     seq_->process(frames, ms);
     recolour();
     if (lanes_) lanes_->setSeed(seq_->runSeed());   // DRIFT's dice follow the run's (a reseed holds from the next PLAY, as the steps' do)
-    if (lanes_) updateListens();            // after the block's hits are in: PER HIT columns take this block's
+    if (lanes_) updateMovers(frames);       // after the block's hits are in: PER HIT and EACH NOTE take this block's
     if (cyclesFn_) sec_.seq += (uint32_t)(cyclesFn_() - cSeq);
     // after the sequencer, so a step's effects locks are on for its own hits (a DUCK DEPTH locked on the kick's step is that kick's depth).
     // Effects in use (an amp, DUCK, a send, the compressor, a tail still ringing): every part renders into its own buffers, which the section

@@ -34,6 +34,20 @@ struct Moves {
     }
 };
 
+// A list knob (an engine's MATERIAL, a filter's TYPE) has no values in between, so the picture makes them: for a moment after the click a scene is on
+// its way from what the knob was to what it is. Most of the way is behind it when a fast turn's next picture is due (Ui::pictureLater).
+struct Swap {
+    int param = -1, was = 0;   // the knob, as the engine numbers it, and its value before
+    uint32_t ms = kMovesLongAgo;
+    // How far the scene is from `was` to now, 0..1; 1: another knob, or there. Off gently and gently to a stop.
+    float part(int knob) const {
+        constexpr uint32_t kMs = 190, kBegun = 12;   // (the click's own picture has moved already)
+        if (param != knob || ms + kBegun >= kMs) return 1.0f;
+        const float u = (float)(ms + kBegun) / (float)kMs;
+        return u * u * (3.0f - 2.0f * u);
+    }
+};
+
 // The clocks behind it, kept by the panel from tick to tick.
 class MoveClock {
 public:

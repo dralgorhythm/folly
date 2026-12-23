@@ -55,6 +55,7 @@ struct State {
     float g = 1.0f, gTo = 1.0f, gStep = 0.0f;   // DRIFT's level: now, the hit's, and the per-sample move toward it
     int32_t gLeft = 0;                          // samples of that move left
     float tone = 0.0f;                          // DRIFT's tone: octaves on the cutoff, the latest hit's
+    float sweep = 0.0f;                         // a mover's: octaves on the cutoff, set by the host once a block (EngineLanes::move)
 };
 
 // One hit's DRIFT offsets. The default is none (gain 1, no detune, no tone): what every hit gets at DRIFT 0.
@@ -72,12 +73,17 @@ void compile(const int16_t* v, float sampleRate, Patch& p);
 // PAN or LEVEL costs no libm call and one on FILTER costs one. `p` must be compile()'s (or lay()'s) from values equal to `v` where `moved` is
 // clear. The result equals compile(v) bit for bit; the host re-applies its shed mask, as after compile().
 void lay(const int16_t* v, uint32_t moved, float sampleRate, Patch& p);
+inline bool bare(const Patch& p) { return !(p.parts & (kFilter | kDrive | kBits | kRate)); }   // but for gain and pan
 inline bool neutral(const Patch& p) { return !p.parts && p.gainL == 1.0f && p.gainR == 1.0f; }
 // Lane units for the governor and the meter (1 u = one plain lean voice): 0 for each neutral part. Fitted to the M7's instructions
 // (tests/qemu/costs.cpp).
 float cost(const Patch& p);
 // Takes the rungs in `mask` (Rung bits). The host re-applies its mask after every compile().
 void shed(Patch& p, uint16_t mask);
+// The filter runs, open, where FILTER at 0 leaves it out: a mover on FILTER sweeps it from there. The host hands a lane its patch in one
+// place, and this is the last thing done to it there (EngineLanes::layColour). kSweepOct: how far a mover at full takes the cutoff, as far as ENV does.
+constexpr float kSweepOct = 5.0f;
+void open(Patch& p);
 void reset(State& s);
 void hit(State& s, const Patch& p, float vel);   // the lane's latest hit restarts the filter envelope
 void hit(State& s, const Patch& p, float vel, const Drift& d);   // the same, with that hit's DRIFT (its level and tone)

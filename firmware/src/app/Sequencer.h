@@ -33,7 +33,7 @@ struct NoteStart {
     uint8_t pattern, lane;
     int8_t pitch;          // a synth lane: the MIDI note; a sampler lane: semitones from the sample's pitch
     uint8_t sampler;       // which of the two `pitch` is (the part's type when the step was read)
-    uint8_t value;         // a world hit's value, 0..127 (design L4): what LISTEN's VALUE reads (audio/Listens.h); 0 for every other hit.
+    uint8_t value;         // a world hit's value, 0..127 (design L4): what LISTEN's VALUE reads (audio/Movers.h); 0 for every other hit.
                            // (Here, in the padding before vel01: a bigger NoteStart costs every queued event's copy, seq.step +3.7% on QEMU.)
     // A chord step's notes say where its root is, for a sound that plays only that (app/ChordSound.h). On the first note: kChordRoot, it is the root
     // itself, or the semitones from it to the root (so the root can start at once, not at the end of a strum). On the others: kChordOther. 0: not a
@@ -146,6 +146,8 @@ class Sequencer {
     // World zero's are worked out when read (once a block by a LISTEN, L6), at the transport's tick at the start of the block: a pure function of
     // that tick and Energy, so nothing runs for it while nobody listens.
     uint16_t zeroReading(int i) const;
+    // Where the block that process() plays next starts: the tick, and the part of a tick after it. Stopped: false, and nothing is written.
+    bool songPlace(core::Tick& tick, float& part) const;
     // Ghost steps (design-audit 04 S3, "last bar, drawn as they happen"): bit i is set while a world hit sounded on lane `li`'s step i in its
     // latest pass. Written in the interrupt, read by the screen: a torn read only draws one step a frame late.
     uint64_t ghostSteps(int li) const { return ghost_[li]; }

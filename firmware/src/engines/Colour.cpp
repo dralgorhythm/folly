@@ -124,6 +124,13 @@ float costOf(const int16_t* v, uint16_t mask) { return costOf(partsLeft(partsOf(
 float cost(const Patch& p) { return costOf(p.parts); }
 void shed(Patch& p, uint16_t mask) { p.parts = partsLeft(p.parts, mask); }
 
+void open(Patch& p) {
+    if (p.parts & kFilter) return;
+    p.parts |= kFilter;
+    p.mode = 0;
+    p.cutoffHz = 20000.0f;
+}
+
 void reset(State& s) { s = State{}; }
 
 void hit(State& s, const Patch& p, float vel) {
@@ -241,7 +248,8 @@ void process(State& s, const Patch& p, float sr, const float* inL, const float* 
             if (parts & kFilter) {
                 const bool env = (p.parts & kFilterEnv) != 0;
                 float hz = env ? p.cutoffHz * lean::fastExp2(p.envOct * s.env) : p.cutoffHz;
-                if (s.tone != 0.0f) hz = p.cutoffHz * lean::fastExp2((env ? p.envOct * s.env : 0.0f) + s.tone);   // DRIFT's tone (0: as before, bit for bit)
+                const float off = s.tone + s.sweep;   // DRIFT's tone and a mover's sweep (0: as before, bit for bit)
+                if (off != 0.0f) hz = p.cutoffHz * lean::fastExp2((env ? p.envOct * s.env : 0.0f) + off);
                 s.c = lean::svfCoef(hz, p.q, sr);
                 s.env *= p.envK;
                 if (s.env < 1e-4f) s.env = 0.0f;

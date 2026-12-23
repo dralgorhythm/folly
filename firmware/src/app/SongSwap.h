@@ -44,7 +44,7 @@ struct SongSwapLog {
     volatile bool back = false;     // UNDO or REDO brings back the song that left: at the level it had (main loop)
     volatile int8_t match = 0;      // what the song that plays is turned up by; 0 after a load while stopped: as it was saved
     volatile int8_t matchWas = 0;   // ... and the one that left
-    volatile uint8_t loud = 0;      // how loud the song that plays is without that, measured (audio interrupt); 0: not yet
+    volatile uint8_t loud = 0;      // how loud the song that plays is without that, measured (audio interrupt); 0: not yet, or only with lanes held back
     volatile uint8_t fresh = 0;     // songs loaded while stopped: another one is measured from there (main loop)
     uint8_t set = 0;                // the level every song is turned to: its first song's, kept until one is loaded while stopped; 0: not known yet
     static constexpr int kMostUp = 36, kMostDown = 48;   // 9 dB up at most: the limiter takes the peaks; 12 down

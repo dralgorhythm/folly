@@ -71,7 +71,7 @@ inline void makeTypical(Project& pj) {
         s.params[0] = (int16_t)(i * 3);
         s.colour[engines::colour::FILTER] = (int16_t)(i * 50 - 200);
         s.colour[engines::colour::REVERB] = 300;
-        s.listens[0] = {LSRC_WORLD, 0, 1, LM_PER_HIT, 400};
+        s.movers[0] = app::moverOn(app::moverWorld(0, 1), 0, 400, app::MFOL_PER_HIT);
     }
     for (int gi = 0; gi < 8; ++gi) {
         Ground& g = pj.grounds[gi];
