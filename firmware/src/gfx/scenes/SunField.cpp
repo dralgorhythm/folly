@@ -12,10 +12,10 @@ constexpr int kLeft = 15, kRight = 305;                                         
 constexpr uint32_t kStem = 0x4c8c3c, kLitStem = 0x84bc54, kShadow = 0x1c3c28;
 
 struct Glide {
-    float length, follow, loud, turned;   // `turned`: how far the sun has gone from the last lane's colour to this one's
-    float dips[4];                        // the dip now and in the three pictures before: it runs over the field, away from the sun
-    float lane[cap::kLanes], up[cap::kLanes], bow[cap::kLanes], speed[cap::kLanes];
-    uint32_t c, was;
+    float length = 0.0f, follow = 0.0f, loud = 0.0f, turned = 0.0f;   // `turned`: how far the sun has gone from the last lane's colour to this one's
+    float dips[4] = {};                   // the dip now and in the three pictures before: it runs over the field, away from the sun   count-ok: as far as it runs
+    float lane[cap::kLanes] = {}, up[cap::kLanes] = {}, bow[cap::kLanes] = {}, speed[cap::kLanes] = {};
+    uint32_t c = 0, was = 0;
 };
 Glide gGlide;
 
@@ -72,7 +72,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     const auto go = [](float& v, float where, float way) { v += (where - v) * way; };
     const float way = part(0.6f);
     const uint32_t sunny = to.by >= 0 ? to.colours[to.by] : 0xf8e0b0;
-    if (opened) memset(static_cast<void*>(&g), 0, sizeof g), g.c = g.was = sunny;
+    if (opened) g = Glide(), g.c = g.was = sunny;
     if (g.c != sunny) g.was = mix(g.c, g.was, nearest(255.0f * g.turned)), g.c = sunny, g.turned = 0.0f;
     go(g.turned, 1.0f, part(0.8f));
     go(g.length, unit(log2f(fmaxf(to.lengthMs, 20.0f) * 0.05f) * (1.0f / 5.7f)), way);   // 20 ms to 1 s
@@ -90,7 +90,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     for (int i = 0; i < 12; ++i) {   // count-ok: rays
         const float a = (float)i * (kPi / 6.0f), s = sinf(a), k = cosf(a), tip = r + 3.0f + 16.0f * g.loud, foot = r - 1.0f, wide = 0.21f * r;
-        const float px[3] = {tip * s, foot * s + wide * k, foot * s - wide * k}, py[3] = {-tip * k, -foot * k + wide * s, -foot * k - wide * s};
+        const float px[3] = {tip * s, foot * s + wide * k, foot * s - wide * k}, py[3] = {-tip * k, -foot * k + wide * s, -foot * k - wide * s};   // count-ok: a triangle
         const int x0 = nearest(fminf(px[0], fminf(px[1], px[2]))), x1 = nearest(fmaxf(px[0], fmaxf(px[1], px[2]))) + 1;
         for (int x = x0; x < x1; ++x) {
             float up = 999.0f, down = -999.0f;
