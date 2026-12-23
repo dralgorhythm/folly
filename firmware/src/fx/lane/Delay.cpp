@@ -142,14 +142,14 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return s.model == TAPE ? run<TAPE>(s, ring, l, r, ol, or_, n) : s.model == LORES ? run<LORES>(s, ring, l, r, ol, or_, n) : run<DIGITAL>(s, ring, l, r, ol, or_, n);
 }
 
-float cost(const int16_t*) { return 1.0f; }   // an estimate, on the high side, until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.8f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, TIME, FEEDBACK, TONE, LOW CUT, MOD, AGE, CRUSH
     {"SLAP BACK", {300, TAPE, 4, 120, 600, 350, 0, 300, 500}},   // count-ok: values, as the rows below
     {"OFF BEAT", {350, DIGITAL, 13, 400, 700, 400, 0, 400, 500}},
-    {"DUB TAIL", {400, TAPE, 13, 720, 450, 450, 100, 700, 500}},
-    {"BROKEN TOY", {450, LORES, 11, 500, 800, 450, 0, 400, 700}},
+    {"DUB TAIL", {450, TAPE, 14, 740, 350, 500, 150, 800, 500}},
+    {"BROKEN TOY", {500, LORES, 11, 500, 800, 450, 0, 400, 750}},
 };
 
 }  // namespace

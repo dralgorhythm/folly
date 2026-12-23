@@ -98,14 +98,14 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1]);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float cost(const int16_t*) { return 1.0f; }   // an estimate, on the high side, until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.8f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW CUT
-    {"TWO PLAYERS", {400, CHORUS, 400, 250, 550, 0, 700, 800, 500}},   // count-ok: values, as the rows below
-    {"WIDE EYES", {500, CHORUS, 280, 550, 600, 100, 1000, 850, 400}},
-    {"SEASICK", {650, CHORUS, 400, 1000, 800, 200, 600, 650, 300}},
-    {"GLASS EDGE", {500, FLANGER, 720, 300, 350, 600, 800, 950, 500}},
+    {"TWO PLAYERS", {350, CHORUS, 400, 250, 550, 0, 700, 800, 500}},   // count-ok: values, as the rows below
+    {"WIDE EYES", {600, CHORUS, 250, 700, 700, 100, 1000, 850, 400}},
+    {"GLASS EDGE", {550, FLANGER, 720, 450, 300, 700, 800, 950, 500}},
+    {"SEASICK", {800, CHORUS, 430, 1000, 900, 250, 600, 650, 300}},
 };
 
 }  // namespace
