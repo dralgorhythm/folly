@@ -1,24 +1,23 @@
 ---
 name: add-a-kernel
-description: Checklist for a world or an engine: contract, tests, bounds, cost. Use when writing or changing anything under firmware/src/worlds/ or firmware/src/engines/.
+description: Checklist for a world, an engine or a lane effect: contract, tests, bounds, cost. Use when writing or changing anything under firmware/src/worlds/, engines/ or fx/lane/.
 ---
 
 # add-a-kernel
 
 ## Overview
 
-The redesign's content is mostly kernels: worlds propose hits, engines make sound. Both are
-**pure code** that never touch `Project`, `Ui` or `Instrument`, so they are built and proven
-on the host before anything is wired to them. Adding one is **a registry row and a file**.
-The contracts are the headers (`worlds/World.h` C2, `engines/Engine.h` C3, `core/*`); this
-skill is the checklist that keeps every kernel alike. If the header and this skill disagree,
-the header wins and this skill gets fixed.
+Worlds propose hits, engines make sound, a lane's effects change it. All are **pure code** that
+never touch `Project`, `Ui` or `Instrument`, built and proven on the host. Adding one is
+**a registry row and a file**. The contracts are the headers (`worlds/World.h` C2,
+`engines/Engine.h` C3, `fx/lane/LaneFx.h` C5, `core/*`); where one disagrees with this skill, the
+header wins and this skill gets fixed.
 
-## Shape (both kinds)
+## Shape (every kind)
 
 - **One `.cpp` per unit** (plus `<World>Face.cpp` for a world's drawing). Code added to a
   shared file changed GCC's inlining and slowed the old path 2-14% on M7 code.
-- **A descriptor row** in the kind's `Registry.cpp`, keyed by a new **append-only `UnitId`**
+- **A descriptor row** in the kind's `Registry.cpp` (effects: `kEffects` in `fx/lane/LaneFx.cpp`), keyed by a new **append-only `UnitId`**
   (`core/Id.h`). Never reuse, renumber or remove an id; CI's id check fails if you do.
   Parameters are `ParamId {unit, index}`; indices only grow.
 - **No counts.** Sizes come from `core/Capacity.h` (`cap::kWorldBytes`, `cap::kVoiceBytes`,
@@ -59,6 +58,15 @@ the header wins and this skill gets fixed.
   engine or World still lacks.
 - An engine gets a `sweep` line in `tests/qemu/costs.cpp`: CI holds its `cost()` and what each shed rung claims to the M7's instruction counts.
 - Re-strike declicks (1-2 ms); no NaN or denormals.
+
+## Effects a lane holds (`fx/lane/`)
+
+- Write only the effect, 100% wet, and about as loud as what came in. WET, the order, fades, clearing its line, sleep and movers are the host's.
+- State is at most `cap::kFxStateBytes`, starts as zeros and lives in DTCM. The one line (`cap::kFxLineBytes`) is SDRAM: count the places a block touches.
+- `set()` runs every block while a mover turns a value: no libm, and what is heard glides from there. `process` gets 2 to 64 samples, always even.
+- `cost()` comes from its QEMU row, `fx.lane.<name>` (`tests/qemu/kernels.cpp`); `lite` is a cheaper way to sound nearly the same, for the governor.
+- It also carries: its value ids (`tests/core/ids/lane_fx.ids`), its case in `tests/fx/lane_fx.cpp`, a line in `kSlotLoads` (`board/SessionParts.cpp`),
+  its scene (`gfx/scenes/`, a number in `core/PictureId.h`) and a card kit that holds it.
 
 ## Done (tests a kernel PR carries)
 

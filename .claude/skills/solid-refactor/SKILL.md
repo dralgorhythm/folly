@@ -8,8 +8,7 @@ description: How this repo restructures code without changing behaviour. Use whe
 ## Overview
 
 How structural change is done here: incrementally, test-pinned, one concern per PR.
-This skill is the method behind the campaign that drained the `Ui` god-class; apply it to
-the next hot spot.
+It is the method that drained the `Ui` god-class; apply it to the next hot spot.
 
 ## The principles, as this repo expresses them
 
@@ -63,19 +62,8 @@ Change structure **without changing behaviour**, provably:
   `Sequencer::landOne`.
 - **Behaviour tests over stubs** — mode controllers are asserted over `StubPanel`, all modes.
 
-## Re-keying without changing behaviour (the redesign's phase A)
-
-To change what a structure is keyed by (part → sound, `page*8+param` → `ParamId`) without a
-cutover in the same PR:
-
-1. Add the new key as an **identity indirection**: a capacity constant equal to today's count
-   (`kSounds = 7`) and a map that returns today's value (`lane -> sound = Lane.part`).
-2. Keep a **shim at the old call sites** (`lockKey(page, param)` returns the registry's key),
-   so files owned by other streams don't change.
-3. Every golden (screen, LCD stream, audio render) stays identical. If one moves, the slice
-   changed behaviour: split it.
-4. The real change (counts, meaning) happens once, at the planned cutover, with every changed
-   golden listed in the change manifest.
+To change what a structure is keyed by, add the new key as an identity indirection first (every golden unchanged), and let
+the meaning change once, in a PR of its own.
 
 ## Anti-patterns (don't)
 
