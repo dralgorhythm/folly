@@ -5620,6 +5620,11 @@ static void testFactoryProjects() {
         e.memory(); e.turn(4, kEmptyRow - e.ui->slot()); e.okLoad();
         bool none = std::string(e.pj->name) == "NEW SONG";
         for (const Ground& g : e.pj->grounds) none = none && groundEmpty(*e.pj, g);
+        for (int l = 0; l < kLanes; ++l) {   // "ten sounds": one for every lane, and a bar of steps to put them on
+            const LaneHead& h = e.pj->grounds[0].lanes[l];
+            ok(isSoundRole(e.pj->sounds[l].role) && !e.pj->sounds[l].mute && h.len == cap::kStepsPerBar && h.source == SRC_STEPS, "EMPTY SONG's lane " + std::to_string(l + 1) + " has a sound and sixteen steps");
+        }
+        ok((Role)e.pj->sounds[0].role == Role::Kick && (Role)e.pj->sounds[1].role == Role::Snare && (Role)e.pj->sounds[2].role == Role::Hat, "the drums come first, where the guide taps them");
         ok(none && e.ui->rowLoaded(kEmptyRow) && !e.ui->unsaved(), "OK there gives a song with no notes in any Ground: " + e.toast());
         e.undoes(); ok(e.pj->grounds[2].bpm == 99, "UNDO gives the last song back");
     }
