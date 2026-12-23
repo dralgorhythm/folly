@@ -11,17 +11,28 @@ constexpr float kRowH = kRowsH / float(kLanes);
 constexpr int kTrackX = 232, kTrackW = 714;     // a row's steps
 constexpr int kMarkX = 92, kNameX = 108;        // before them the middle of a lane's M, S or A, and its sound's name
 
-// How a lane's hits look on its row: as tall as its LEVEL, and standing for its sound from the lows at the foot to the highs at the top, so the part
-// FILTER takes away (a low pass the top, a high pass the foot) stays only as a shadow. HOME's two knobs beside each other, seen on every lane at once.
+constexpr float kMainUsual = 100.0f;   // MAIN as a new song has it: the picture at its usual height
+// COLOUR's LEVEL as a share of its fader, -60 dB (off) to +6
+static float levelShare(const Sound& s) { return clampi(s.colour[engines::colour::LEVEL] + 600, 0, 660) * (1.0f / 660.0f); }
+
+// Where the steps of a lane stand on its row: SWING makes every other one late, so the whole grid swings as the ear has it
+struct Grid {
+    int n;
+    float pitch, late;
+    uint32_t first;   // the pass's first step, counted from PLAY: with an odd length the late ones change places
+    __attribute__((noinline)) int at(int i) const { return i >= n ? kTrackX + kTrackW + 3 : kTrackX + jr((float)i * pitch + (((first + (uint32_t)i) & 1u) ? late : 0.0f)); }
+};
+
+// How a lane's hits look on its row: as tall as its LEVEL and MAIN, and standing for its sound from the lows at the foot to the highs at the top, so the part
+// FILTER takes away (a low pass the top, a high pass the foot) stays only as a shadow. HOME's knobs, seen on every lane at once.
 struct Block {
     int high;            // the tallest a hit is, of kBlockH
     int top, foot;       // the shares FILTER takes, 0..kWhole
     static constexpr int kBlockH = 20, kWhole = 1000;
-    Block(const Sound& s) {
-        namespace col = engines::colour;
-        constexpr int kLoud = 0, kQuiet = -300, kLeast = 4;   // 0.1 dB: full height, and where it is as low as it goes
-        const int l = clampi(s.colour[col::LEVEL], kQuiet, kLoud), f = s.colour[col::FILTER];
-        high = kLeast + (kBlockH - kLeast) * (l - kQuiet) / (kLoud - kQuiet);
+    Block(const Sound& s, uint8_t main) {
+        constexpr int kLeast = 3;
+        const int f = s.colour[engines::colour::FILTER];
+        high = clampi(kLeast + jr((kBlockH - kLeast) * levelShare(s) * (float)main / kMainUsual), kLeast, kBlockH);
         top = f < 0 ? -f : 0;
         foot = f > 0 ? f : 0;
     }
@@ -37,9 +48,8 @@ struct Block {
 // The row of a lane that plays by itself: a thin track in its colour with what it just played on it, a mark a hit, as tall as it was loud. The
 // playhead writes over the pass before, which stays dim ahead of it. Nothing played yet: the track says what will play it. Returns where the words
 // start (the track's end when there are none).
-static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted, Lift lift) {
+static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted, Lift lift, const Grid& grid, const Block& look) {
     const LaneHead& ln = g.lanes[li];
-    const Block look(pj.sounds[li]);
     const int mid = top + 18;
     cv.fill(kTrackX, mid - 1, kTrackW, 2, mix(c, bg, 90), alpha);
     const int lean = leanPx(pj, ln, li, kTrackW / (ln.len ? ln.len : 1));
@@ -48,7 +58,7 @@ static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, con
         const uint8_t v = tr.at[k];
         if (!v) continue;
         any = true;
-        const int h = 3 + lift.of(k * ln.len / LaneTrack::kPlaces, v & 0x7f) * (look.high - 3) / 127, at = kTrackX + k * kTrackW / LaneTrack::kPlaces + lean, x = at < kTrackX ? kTrackX : at;   // count-ok: a hit is never nothing
+        const int h = 3 + lift.of(k * ln.len / LaneTrack::kPlaces, v & 0x7f) * (look.high - 3) / 127, step = k * ln.len / LaneTrack::kPlaces, from = grid.at(step), at = from + (k * ln.len % LaneTrack::kPlaces) * (grid.at(step + 1) - from) / LaneTrack::kPlaces + lean, x = at < kTrackX ? kTrackX : at;   // count-ok: a hit is never nothing
         const uint32_t hc = v & LaneTrack::kBefore ? mix(c, bg, 110) : c;
         look.draw(cv, x, mid + h / 2, 8, h, hc, mix(hc, bg, 90), alpha);
     }
@@ -74,19 +84,27 @@ static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, con
 }
 
 // Energy, as a bed of embers over the rows: low and dark at BREAK, high and hot at PEAK, so FILL's climb and its drop are seen as they are
-// heard. The embers over the beat's place in the bar flare as it passes.
-static void drawEmbers(Canvas& cv, const UiFrameState& f) {
-    constexpr int kEmbers = cap::kStepsPerBar * 4, kW = 8, kFloor = 84;   // count-ok: four embers a step
+// heard, and with MAIN. A flare runs over them, once a bar, and they stand on the bar's sixteen steps as SWING has them.
+static void drawEmbers(Canvas& cv, const UiFrameState& f, const Grid& grid, uint8_t main) {
+    constexpr float kTail = 14.0f;
+    constexpr int kEmbers = cap::kStepsPerBar * 4, kFloor = 84;   // count-ok: four embers a step
     static constexpr uint8_t kHigh[cap::kRanks] = {4, 9, 15, 23};
     // (between two levels while it climbs or sinks; frost whitens it)
     const float heat = f.moments.heat < 0.0f ? 0.0f : f.moments.heat > cap::kRanks - 1 ? (float)(cap::kRanks - 1) : f.moments.heat;
     const int e = (int)heat, up = (int)((heat - (float)e) * 255.0f), over = e + 1 < cap::kRanks ? e + 1 : e;
     const int tall = kHigh[e] * 255 + (kHigh[over] - kHigh[e]) * up;
     const uint32_t c = mix(kFrost, mix(kHeat[over], kHeat[e], up), (int)(f.moments.frost * 150.0f));
-    const int at = f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep % cap::kStepsPerBar : -1;
+    const bool runs = f.tp.playing && f.tp.shownStep >= 0;
+    const float at = (float)(f.tp.shownStep % cap::kStepsPerBar * 4) + (float)f.tp.stepPart / 64.0f;   // count-ok: in embers
+    const float draught = (float)main / (kMainUsual * 2550.0f);   // count-ok: 255 of the climb, ten of the bed
+    const float glow = 0.25f + 0.75f * (float)main / kMainUsual;
     for (int k = 0; k < kEmbers; ++k) {
-        const int h = 2 + tall * (5 + (k * 7 + k / 3 * 5) % 6) / 2550;   // an uneven bed, the same every time
-        cv.fill(kTrackX + k * (kTrackW + 3) / kEmbers, kFloor - h, kW, h, c, k / 4 == at ? 255 : 130, 2);
+        float behind = at - (float)k;   // a wind over them, at the tempo: they flare as it comes and glow on behind it
+        if (behind < -2.0f) behind += (float)kEmbers;
+        const float lit = !runs ? 0.0f : behind < 0.0f ? 1.0f + behind * 0.5f : behind < kTail ? 1.0f - behind / kTail : 0.0f;
+        const int h = 2 + (int)((float)(tall * (5 + (k * 7 + k / 3 * 5) % 6)) * draught * (1.0f + 0.6f * lit) + (float)(k * 5 % 16) * 0.0625f);   // an uneven bed, the same every time; no two grow a pixel at once
+        const int x = grid.at(k / 4), wide = grid.at(k / 4 + 1) - x;
+        cv.fill(x + (k & 3) * wide / 4, kFloor - h, wide / 4 - 3, h, c, clampi(jr((130.0f + 125.0f * lit) * glow), 0, 255), 2);   // count-ok: four a step
     }
 }
 
@@ -94,7 +112,9 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
     const TransportView& tp = f.tp;
-    drawEmbers(cv, f);
+    const float swing = (float)swingOf(pj, pat) * 0.01f;
+    const auto gridOf = [&](int n, uint32_t first) { const float pitch = (float)(kTrackW + 3) / (float)n; return Grid{n, pitch, swing * pitch, first}; };
+    drawEmbers(cv, f, gridOf(cap::kStepsPerBar, 0), pj.master);
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& ln = pat.lanes[li];
         const bool mute = !ui.laneHeard(li);   // (or a solo leaves it out)
@@ -102,15 +122,19 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const bool sel = li == ui.sel();
         const int top = jr(kMainTop + kRowH * li), bot = jr(kMainTop + kRowH * (li + 1)) - 1;
         const int h = bot - top;
+        const Block look(pj.sounds[li], pj.master);
         uint32_t rowBg = kScreenBg;
-        if (sel) rowBg = mix(lc, 0x100d0a, 41);
+        if (sel) rowBg = mix(lc, 0x100d0a, jr(10.0f + 105.0f * levelShare(pj.sounds[li])));   // (LEVEL lights the row)
         const int left = ui.flashLeftMs(li);
         if (left > 0) rowBg = mix(mix(lc, 0x14110e, 179), rowBg, left * 255 / 900);   // the lane UNDO just changed flashes
         if (sel || left > 0) cv.fill(0, top, kWidth, h, rowBg);
         if (sel) {
+            const int cut = (look.top + look.foot) * h, rows = cut / Block::kWhole;   // FILTER takes that light from the top or the foot, as it does on the hits
+            for (int soft = 0; soft < 2; ++soft)   // count-ok: whole rows, then the part of one
+                cv.fill(0, look.top ? top + soft * rows : bot - rows - soft, kWidth, soft ? 1 : rows, mix(kScreenBg, rowBg, 200), soft ? cut % Block::kWhole / 4 : 255);
             cv.fill(0, top, 5, h, lc);
             cv.fill(5, top, kWidth - 5, 1, lc, 179);
-            cv.fill(5, bot - 1, kWidth - 5, 1, lc, 179);
+            cv.fill(5, bot - 1, jr((float)(kWidth - 5) * levelShare(pj.sounds[li])), 1, lc, 179);
         }
         cv.fill(0, bot, kWidth, 1, kLine);
         const int ty = top + 6;   // (the words, the lamp and the steps on one centre line)
@@ -147,21 +171,20 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         fitText(cv, kNameX, ty, kTrackX - 8 - kNameX, nt.c_str(), sel ? kWhite : kRoVal, Align::Left, sel ? 255 : kOpacity75);
         // the steps
         const int n = ln.len;
-        const float cw = (714.0f - 3.0f * (n - 1)) / n;
         const int ph = tp.playing && tp.shownStep >= 0 ? tp.shownStep % n : -1;
         const int ga = sel ? 255 : kOpacity62;   // unselected lanes: the whole step row at .62
         const bool smp = samplerOf(pj, li), itself = playsByItself(ln), heard = playsOwnSteps(ln);
-        const Block look(pj.sounds[li]);
-        const int lean = leanPx(pj, ln, li, (int)(cw + 3.0f));   // (its hits stand off their cells, which stay)
         const Lift lift = liftOf(f.tp, ln);   // LILT: a hit is as tall as it sounds
-        const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? 0x4a4036 : lc, rowBg, ga, ui.muted(li), lift);
+        const Grid grid = gridOf(n, lift.first);
+        const int lean = leanPx(pj, ln, li, (int)grid.pitch);   // (its hits stand off their cells, which stay)
+        const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? 0x4a4036 : lc, rowBg, ga, ui.muted(li), lift, grid, look);
         for (int k = 0; k < n; ++k) {
             const int i = lean > 0 ? n - 1 - k : k;   // (a late hit lies over the cell after it)
-            const int x = jr(232 + i * (cw + 3.0f)), x2 = jr(232 + i * (cw + 3.0f) + cw), w = x2 - x;
+            const int x = grid.at(i), next = grid.at(i + 1) - 3, w = next - x > 2 ? next - x : 2;
             const int y = top + 8, sh = 20;
             const StepView sv = stepView(pat, li, i, tp.fill, smp);
             const bool b4 = i % 4 == 0, eu = sv.eu, on = sv.on, ov = sv.ov;
-            const uint32_t idle = sel ? (b4 ? mix(lc, kStepB4, 71) : mix(lc, kStepOff, 51)) : (b4 ? kStepB4 : kStepOff);
+            const uint32_t idle = sel ? mix(kScreenBg, rowBg, b4 ? 80 : 140) : (b4 ? kStepB4 : kStepOff);
             const bool out = on && (belowWindow(sv.c, f.energy) || aboveWindow(sv.c, f.energy));   // ENERGY leaves it out now: dim, until the level that plays it
             const uint32_t hc = mute ? 0x4a4036 : out ? mix(lc, idle, 90) : lc;
             if (on && !heard) {   // a step of its own on a lane that plays something else: hollow, it will not sound
@@ -192,6 +215,11 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             if (sv.chord) cv.fill(x, y + sh - 4, w, 4, kWhite, 204 * ga / 255);
             if (smp && sv.smpOwn >= 0) cv.fill(x + w / 2 - 3, y + sh / 2 - 3, 6, 6, kWhite, ga, 3);
             if (i == ph) cv.fill(x, y + sh + 2, w, 2, kWhite, ga);   // the playhead: one tick on the lane's own track (L19: a mark, not a column)
+        }
+        if (sel && ln.root >= 0) {   // ROOT: a light over the row, low notes to the left, brighter as the lane sounds
+            constexpr int kLow = 24, kHigh = 96, kWide = 46;   // MIDI notes over the row; half its width
+            const int cx = kTrackX + kWide + (clampi(ln.root, kLow, kHigh) - kLow) * (kTrackW - 2 * kWide) / (kHigh - kLow);
+            for (int r = kWide; r > 0; r -= 5) cv.fill(cx - r, top + 1, 2 * r, h - 2, lc, 20 + glow / 20, r < 15 ? r : 15);
         }
     }
 }

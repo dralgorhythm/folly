@@ -35,3 +35,4 @@ __pycache__/
 
 # what screens_golden_test writes beside where it is run, when a picture differs
 golden_actual/
+.kept/
