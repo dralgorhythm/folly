@@ -40,6 +40,7 @@ bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib = 
 void sanitize(Project& pj);
 // How many CATHODE sounds the last readProject/readKit/sanitize turned into PRISM's nearest (app/OldSynth.h; a file from before N-C5 #368): the UI says so.
 int oldSoundsConverted();
+int oldLocksLost();   // and how many of the locks their steps then need found no room (a step holds cap::kLocksPerStep, a Ground cap::kGroundLocks)
 
 // ==== NMPJ: the v10 project file (cutover X02 #136; design-audit 05 section 6)
 // One project is one file: a fixed header (magic, format version, section count, size, CRC-32 of everything after it, and the slot list's

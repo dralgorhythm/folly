@@ -326,8 +326,8 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
         e.note.slice = -1;
         e.note.sampler = smp ? 1 : 0;
         const Follow f = Harmony::followOf(head(li), pj_.sounds[li].role);   // a KEY or CHORD lane plays its BASE in the chord sounding now (a sampler: over its tonic, smpTonic)
-        const int notch = head(li).base + (h.notch == kLiveBase ? 0 : h.notch);   // a note key (H04c): notches over BASE
-        const int pitch = f == Follow::Free ? (smp ? 0 : scaled(laneRoot(li))) : harm_.note(laneRoot(li), f, notch, harm_.sounding()) - (smp ? smpTonic(li) : 0);
+        const int up = h.notch == kLiveBase ? 0 : h.notch, notch = head(li).base + up;   // a note key (H04c): notches over BASE; on a lane that follows nothing, semitones
+        const int pitch = f == Follow::Free ? (smp ? 0 : scaled(laneRoot(li))) + up : harm_.note(laneRoot(li), f, notch, harm_.sounding()) - (smp ? smpTonic(li) : 0);
         e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
         e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
         tp_.hitAtMs[li] = lastMs_;
