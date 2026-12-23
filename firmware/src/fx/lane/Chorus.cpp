@@ -111,7 +111,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1]);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float cost(const int16_t*) { return 0.8f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.65f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW CUT

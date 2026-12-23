@@ -46,15 +46,15 @@ def layout():
 
 
 class Board:
-    def __init__(self, build, tmp):
+    def __init__(self, build, tmp, harness="board.cpp"):
         cxx = qk.firmware_command(build)
         cpu = [a for a in cxx if a.startswith(("-mcpu", "-mthumb", "-mfpu", "-mfloat-abi"))]
         at = lambda name: os.path.join(tmp, name)
         open(at("board.ld"), "w").write(layout())
         open(at("start.cpp"), "w").write(qk.START)
         subprocess.run(["gcc", "-O2", "-shared", "-fPIC", os.path.join(qk.HARNESS, "boardmem.c"), "-o", at("boardmem.so")], check=True)
-        for src, obj in ((at("start.cpp"), "start.o"), (os.path.join(qk.HARNESS, "board.cpp"), "board.o")):
-            subprocess.run([*cxx, "-w", "-c", src, "-o", at(obj)], check=True)
+        for src, obj in ((at("start.cpp"), "start.o"), (os.path.join(qk.HARNESS, harness), "board.o")):
+            subprocess.run([*cxx, "-w", "-I", qk.HARNESS, "-c", src, "-o", at(obj)], check=True)
         self.elf = at("board.elf")
         subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections,--wrap=_sbrk", "-L", os.path.join(qk.ROOT, "firmware/platform"),
                         "-T", at("board.ld"), at("start.o"), at("board.o"), "-Wl,--start-group", *qk.objects(build), "-Wl,--end-group", "-lm",
