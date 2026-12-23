@@ -6,7 +6,7 @@ press OK
 press HOME
 wait 1
 roll
-say Press {PLAY}. The demo starts small: a kick, a hat and a bass.
+say Press {PLAY}. The demo starts small: a kick, a hat, a bass and a few notes.
 press PLAY
 bars 3
 say The ten keys under the screen are lanes. Tap {LANE 2} and {LANE 9} to play along.

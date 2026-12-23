@@ -69,11 +69,11 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
 | MIX filter | 159 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
 | MIX eq | 202 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
-| MIX comp | 86 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
+| MIX comp | 85 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
 | MIX pump page | 210 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
-| MIX delay | 212 | DELAY's lake, as on FX |
+| MIX delay | 189 | DELAY's lake, as on FX |
 | MIX reverb | 191 | REVERB's fjord, as on FX |
-| FX delay | 82 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes (gfx/pages/SlotPage.cpp) |
+| FX delay | 93 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (was 82, poles cut off by the water) (gfx/pages/SlotPage.cpp) |
 | FX room | 214 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
 | FX chorus | 84 | CHORUS's sea, two shoals after the turtle |
 | FX crush | 75 | CRUSH's rice hill (gfx/scenes) |
@@ -151,12 +151,15 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.delay.lores | 3217 | the same on LORES: held samples and steps in the loop |
 | fx.lane.room | 4122 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
 | fx.lane.chorus | 3325 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
+| fx.lane.chorus.flanger | 3351 | the same on FLANGER |
 | fx.lane.crush | 2442 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.phaser | 4288 | PHASER in stereo: six all-passes a side at a corner that glides over the block, FEEDBACK, TONE |
 | fx.lane.clear | 712 | a line that held an old sound, 2 KB of it cleared a block, 64 blocks for a whole one |
 | fx.lane.amp | 10946 | AMP on CLEAN, WET at a half: the amp a part had, lent to a slot, its level listened to and evened |
 | fx.lane.amp.lite | 6440 | the same as the load control steps it down (fx/AmpLite.h) |
-| fx.lane.amp.turned | 14730 | BASS with WET at a half: the dearest model, and 1,194 of it turn the lane's own sound as the amp turns it (#1327). CRUNCH and LEAD do the same; CLEAN and LITE don't |
+| fx.lane.amp.crunch | 13410 | the same on CRUNCH |
+| fx.lane.amp.lead | 14469 | the same on LEAD |
+| fx.lane.amp.bass | 14789 | BASS: the dearest model, and 1,194 of it turn the lane's own sound as the amp turns it (#1327). CRUNCH and LEAD do the same; CLEAN and LITE don't |
 | fx.lane.three | 8622 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
 | fx.lane.three.moved | 12358 | the same with all four movers of a lane on them: each effect takes new values every block |
 | fx.scope | 4485 | what a page that draws the sound adds to a block while it is open: ten lanes and the mix at half the rate, mono, with their loudness (#1241). Unasked it is a compare |
@@ -283,5 +286,5 @@ manifest file in `docs/manifest/`.
 
 ## Not gated
 
-What an engine's voice costs is its `cost()`, held to the emulator by `tests/qemu/costs.cpp` (a lane effect's is not yet, #1428); what CI costs is `tools/ci_minutes.py`; the effects section
+What an engine's voice or a lane's effect costs is its `cost()`, held to the emulator by `tests/qemu/costs.cpp` and `lane_costs.cpp`; what CI costs is `tools/ci_minutes.py`; the effects section
 alone, by part and model, is `tests/fx/fx_cost_arm.sh`. What a card measured is in the log in `docs/BOARD_TESTING.md`.

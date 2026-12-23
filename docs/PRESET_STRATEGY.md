@@ -36,6 +36,7 @@ More is not the aim. When two sounds do one job, listen and keep one. An id is n
 ## What the whole library has to cover
 
 Every role has at least 24 sounds from at least three engines or sources, spread from dark to bright and short to long (`tools/sound_places.py`).
+Each is in tune with the others at the same key, near the octave its role plays, and has its weight where its role does (`tools/sound_notes.py`; what is meant otherwise: `content/data/note_waivers.json`).
 No engine makes more than 40% of them.
 
 The library leans toward old, organic, awkward beats, smooth haunting melodies and glitchy dance music, and those get the deepest choice. A player
@@ -46,7 +47,7 @@ trap, drum and bass, dub, ambient, synth-pop, and hand percussion.
 
 1. Write the `about` lines first: the thing each preset shows, its role, and how it differs from what is there.
 2. Build it, with `tests/build` fresh. `docs/PRESETS_AND_WAVETABLES.md` says where each kind lives and which tool makes it.
-3. Place it, then level it: `sound_places.py gen` (its place, and how loud it runs into DRIVE, which a driven sound's level needs), then `engine_presets.py trim` and `gen`, `card_levels.py gen`, `card_kits.py trim`; a kit in the firmware: `engine_presets.py kits loud`, then `starters.py gen`.
+3. Hear its note: `sound_notes.py check`. Place it, then level it: `sound_places.py gen` (its place, and how loud it runs into DRIVE, which a driven sound's level needs), then `engine_presets.py trim` and `gen`, `card_levels.py gen`, `card_kits.py trim`; a kit in the firmware: `engine_presets.py kits loud`, then `starters.py gen`.
 4. Run `feature_sets.py check`, then `feature_sets.py pay` if it says something is paid. `list` names the world presets no Starter plays: look there first
    when a Starter needs a world.
 5. Render a short reel that says what plays when, and give it to someone with ears before calling the set finished.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """DELAY's place: a lake at dusk that hands every hit back. python3 delay_lake.py OUT.png [CAST.png]
-The echoes stand in the open water right of the lighthouse, on the line at SHORE (gfx/pages/FxScene.cpp kLine); the page's list floats over the left."""
+The boats that are its echoes sail in the open water right of the lighthouse (gfx/pages/FxScene.cpp); the page's list floats over the left."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from cast import *
 S0, S1, S2, S3, S4, MOON, H0, H1, H2, W0, W1, W2, W3, REED, REED1, FOAM = range(16)
@@ -47,36 +47,24 @@ def paint():
 STONE, BRICK, LAMP, IRON, BARK, CREAM = range(4, 10)
 def cast():
     p = Sheet([0xe8dccc, 0xb8503c, 0xffe2a0, 0x202640, 0x3a3048, 0xb4a8a4]); R = rng(2)
-    def fir(x, y, w, h, tiers):    # a fir, lit from the left: its top alone is a smaller fir
-        cx = x + w // 2
-        for k in range(h):
-            t = (k * tiers / h) % 1; half = int((.18 + .82 * k / h) * w / 2 * (.55 + .45 * t))
-            for i in range(-half, half + 1): p.a[y + k, cx + i] = LIT if i < -half * .35 and (k + i) % 3 else SHADE if i > half * .45 else LANE
-        p.a[y:y + 3, cx] = LIT
-    def poplar(x, y, w, h):
-        cx = x + w / 2 - .5
-        for k in range(h):
-            u = (k + .5) / h; half = w / 2 * (math.sin(math.pi * min(1, u * .62 + .02)) ** .8) * (1 + .12 * math.sin(k * 1.1))
-            for i in range(w):
-                d = i + x - cx
-                if abs(d) <= half: p.a[y + k, x + i] = LIT if d < -half * .3 + (k % 4 == 0) else SHADE if d > half * .4 + (k % 5 == 0) else LANE
-        for _ in range(26):
-            k = int(R.integers(6, h)); i = int(R.integers(2, w - 2))
-            if p.a[y + k, x + i] == LANE: p.rect(x + i, y + k, x + i + 2, y + k + 1, SHADE)
-    poplar(8, 4, 13, 62); fir(28, 4, 17, 62, 7)
-    # TAPE: a telegraph pole
-    p.rect(58, 4, 60, 66, BARK); p.rect(58, 4, 59, 66, LANE)
-    for y in (8, 14): p.rect(50, y, 68, y + 2, LANE); p.rect(50, y, 68, y + 1, LIT); [p.rect(x, y - 2, x + 2, y, STONE) for x in (50, 54, 62, 66)]
-    # LORES: a tower block
-    p.rect(76, 4, 89, 66, LANE); p.rect(76, 4, 78, 66, LIT); p.rect(86, 4, 89, 66, SHADE); p.rect(80, 1, 81, 4, LANE); p.a[0, 80] = BRICK
-    for j in range(6, 64, 5):
-        for i in (79, 83): p.rect(i, j, i + 2, j + 3, LAMP if R.random() < .62 else IRON)
-    # REVERSE: a sail that fills toward its mast
-    for k in range(58):
-        n = int(18 * ((k + 1) / 58) ** 1.5); p.rect(114 - n, 6 + k, 114, 7 + k, LANE); p.rect(114 - n, 6 + k, 114 - n + 2, 7 + k, LIT); p.rect(114 - max(1, n // 5), 6 + k, 114, 7 + k, SHADE)
-    p.rect(114, 3, 115, 66, STONE); p.rect(115, 3, 119, 6, BRICK)
-    for j in (22, 36, 50): n = int(18 * ((j - 5) / 58) ** 1.5); p.rect(115 - n, j, 114, j + 1, LIT)
-    p.rect(94, 64, 120, 66, BRICK)
+    def boat(x, y, s, old):    # `s` of 52 rows tall: two sails full of the wind from the left, a flag, a red hull. The old one's are ribbed and patched, and it has a cabin
+        n = lambda v: int(round(v * s)); mast, foot = x + n(20), y + n(44); tall = foot - y - n(3)
+        for k in range(tall):
+            u = (k + .5) / tall; q = y + n(3) + k; w = 18 * s * u ** .9 + 1.6 * s * math.sin(math.pi * u); a = int(round(mast - w)); rib = old and k % max(3, n(8)) == max(2, n(8)) - 1
+            p.rect(a, q, mast, q + 1, LANE); p.rect(a, q, a + max(1, int(w * .2)), q + 1, LIT); p.rect(mast - int(w * .22), q, mast, q + 1, SHADE)
+            if rib: p.rect(a, q, mast, q + 1, BARK)
+            if u > .2:
+                v = (u - .2) / .8; w = 17 * s * v + 2 * s * math.sin(math.pi * v); b = int(round(mast + 1 + s + w)); c = mast + 1 + n(1)
+                p.rect(c, q, b, q + 1, LANE); p.rect(c, q, c + int(w * .3), q + 1, LIT); p.rect(b - int(w * .18), q, b, q + 1, SHADE)
+        if old and s > .5: p.rect(mast - n(11), y + n(29), mast - n(6), y + n(33), STONE); p.rect(mast + n(6), y + n(35), mast + n(10), y + n(39), STONE)
+        p.rect(mast, y, mast + n(2), foot, IRON); p.rect(mast + n(2), y, mast + n(2) + max(2, n(5)), y + max(1, n(3)), BRICK)
+        d = max(3, n(8)); w = n(42)
+        for k in range(d):
+            u = k / d; p.rect(x + n(1 + 7 * u * u), foot + k, x + w - n(9 * u), foot + k + 1, STONE if k == 0 else BRICK if k < d - 1 else IRON)
+        if old and s > .5: p.rect(x + n(30), foot - n(5), x + n(38), foot, BARK); p.rect(x + n(32), foot - n(4), x + n(35), foot - n(2), LAMP)
+    for old in range(2):   # each in three sizes, so that a far one has its hull and its flag
+        x = 4 + 50 * old
+        for y, s in ((4, 1), (60, .62), (96, .36)): boat(x, y, s, old)
     # PITCH: balloons, four sizes
     x = 124
     for r in (9, 7, 5, 3):
@@ -96,9 +84,8 @@ def cast():
     p.rect(x0 + 8, 34, x0 + 10, 37, LAMP); p.rect(x0 + 7, 56, x0 + 11, 64, IRON)
     for k in range(6): p.rect(x0 - 2 - k * 2, 60 + k, x0 + 20 + k * 2, 61 + k, IRON if k > 2 else BARK)
     p.rect(236, 4, 240, 6, STONE)
-    # the air round the lamp when it lights, and a pole far off: one arm, its knobs in its own tone
+    # the air round the lamp when it lights
     e = p.ell(251.5, 9.5, 5.6, 5.6); p.m(e, LANE); p.m(p.ell(251.5, 9.5, 8, 8) & ~e & ((p.xx + p.yy) % 2 == 0), LANE)
-    p.rect(272, 4, 274, 66, SHADE); p.rect(272, 4, 273, 66, LANE); p.rect(266, 8, 280, 10, LANE); p.rect(266, 8, 280, 9, LIT); [p.rect(x, 6, x + 2, 8, LANE) for x in (266, 270, 275, 278)]
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))

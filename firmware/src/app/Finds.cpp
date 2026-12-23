@@ -1,7 +1,7 @@
 #include "app/Finds.h"
 
 #if DBOY_FINDS
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Harmony.h"
 #include "app/Transport.h"
 #include "core/Id.h"

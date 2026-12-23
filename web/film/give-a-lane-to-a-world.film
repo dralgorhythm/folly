@@ -23,6 +23,7 @@ turn WEAVE by -30
 bars 2
 say Did it play something good? Press {PRINT}. Those hits are your steps now, to keep or change.
 press PRINT
+shows LANE 3 PRINTED
 wait 1
 press STEP
 on STEP

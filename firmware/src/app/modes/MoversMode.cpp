@@ -3,7 +3,7 @@
 #include <math.h>
 #include <string.h>
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/ListenFrom.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"

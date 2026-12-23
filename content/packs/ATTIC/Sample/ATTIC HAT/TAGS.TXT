@@ -1,4 +1,4 @@
-Hat Closed.wav	HAT	-	-21.7	-	0.260	2.0
+Hat Closed.wav	HAT	-	-21.5	-	0.251	2.0
 Hat Tick.wav	HAT	-	-18.3	-	0.350	-3.5
 Hat Tick Soft.wav	HAT	-	-19.8	-	0.161	1.5
 Hat Loose.wav	HAT	-	-17.2	-	0.350	-4.5

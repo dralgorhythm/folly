@@ -1,7 +1,7 @@
 #ifndef __APP_FX_KINDS_H
 #define __APP_FX_KINDS_H
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 
 // What an effect's own page (app/modes/EffectMode.h) turns with one knob and the project stores in two values: the KIND of a send slot (its effect
 // and that effect's model) and the delay's TIME (its note length, or free time).

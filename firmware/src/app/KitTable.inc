@@ -107,7 +107,7 @@ inline constexpr KitSet kKitSets[] = {
     {0, 9}, {2, 420}, {3, 90}, {5, 500}, {6, 600}, {8, 220}, {10, 60}, {kSetColour + 3, 350}, {kSetColour + 4, -175}, {kSetColour + 5, -256}, {kSetColour + 6, 200}, {kSetColour + 7, 301}, {kSetColour + 9, 296}, {kSetColour + 10, 352}, {kSetColour + 12, 200},   // VENDING MACHINE FM/BASS
     {1, 333}, {2, 300}, {4, 500}, {8, 420}, {9, 450}, {11, 550}, {12, 260}, {14, 700}, {6, 600}, {17, 600}, {18, 700}, {34, 200}, {kSetColour + 3, 400}, {kSetColour + 4, -155}, {kSetColour + 12, 600},   // VENDING MACHINE Prism/SAW BASS
     {0, 4}, {1, 0}, {2, 180}, {3, 0}, {6, 600}, {8, 700}, {13, 0}, {14, 600}, {16, 0}, {17, 1400}, {19, 300}, {kSetColour + 4, -165}, {kSetColour + 6, 79}, {kSetColour + 12, 400},   // VENDING MACHINE Prism/CHIP ARP
-    {0, 0}, {1, 333}, {2, 447}, {8, 553}, {9, 598}, {11, 340}, {12, 378}, {13, 403}, {15, 0}, {16, 25}, {17, 448}, {18, 598}, {19, 199}, {20, 398}, {22, 2}, {29, 1}, {30, 1}, {37, 1}, {kSetColour + 4, -220}, {kSetColour + 6, 299}, {kSetColour + 12, 700},   // VENDING MACHINE Prism/PD KEYS
+    {0, 0}, {1, 333}, {2, 447}, {8, 553}, {9, 598}, {11, 340}, {12, 378}, {13, 403}, {15, 0}, {16, 25}, {17, 448}, {18, 598}, {19, 120}, {20, 398}, {22, 2}, {29, 1}, {30, 1}, {37, 1}, {kSetColour + 4, -220}, {kSetColour + 6, 299}, {kSetColour + 12, 700},   // VENDING MACHINE Prism/PD KEYS
     {1, 500}, {2, 700}, {3, 400}, {8, 720}, {11, 300}, {12, 300}, {14, 250}, {17, 500}, {18, 700}, {19, 220}, {kSetColour + 3, 152}, {kSetColour + 4, -215}, {kSetColour + 6, 236}, {kSetColour + 7, 245}, {kSetColour + 12, 200},   // VENDING MACHINE Prism/HYPER
     {0, 6}, {2, 500}, {3, 250}, {6, 720}, {8, 900}, {kSetColour + 4, -205}, {kSetColour + 5, 208}, {kSetColour + 9, 125}, {kSetColour + 10, 400}, {kSetColour + 12, 500},   // VENDING MACHINE FM/BELL
     {6, 60}, {14, 70}, {kSetColour + 4, -170}, {kSetColour + 9, 400}, {kSetColour + 6, 150},   // VENDING MACHINE Drum/SNARE
@@ -220,7 +220,7 @@ inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::Prism, "SAW BASS", Role::Bass, 1, 691, 15, 12},   // VENDING MACHINE
     {core::unit::Prism, "CHIP ARP", Role::Bass, 1, 706, 14, 15},   // VENDING MACHINE
     {core::unit::Prism, "PD KEYS", Role::Chord, 3, 720, 21, 11},   // VENDING MACHINE
-    {core::unit::Prism, "HYPER", Role::Lead, 2, 741, 15, 14},   // VENDING MACHINE
+    {core::unit::Prism, "HYPER", Role::Lead, 1, 741, 15, 14},   // VENDING MACHINE
     {core::unit::Fm, "BELL", Role::Lead, 1, 756, 10, 16},   // VENDING MACHINE
     {core::unit::Drum, "SNARE", Role::Perc, 1, 766, 5, 11},   // VENDING MACHINE
 };
