@@ -43,7 +43,6 @@ void drawFilter(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     beachOf(mix, v);
     const HitFaceIn in{core::unit::Sampler, v, f.plays, f.sounding, f.hitAgeMs, kGold, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)};
     scenes::beachMix(cv, in, kGold, (float)mix[kPunchBits] / 127.0f, (float)mix[kPunchRate] / 127.0f);
-    if (f.active == 1 && !punchAmount(ui.project().fx.punch[kPunchAmount])) says(cv, "TURN FILTER TO HEAR RESO");   // count-ok: RESO's place
 }
 
 // A lane as it sounds now, dB: from its meter (it stands after the fader)
@@ -132,7 +131,7 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         Text t;
         t.add("OFF IN G").num((int)(&ui.pattern() - ui.project().grounds) + 1);
         says(cv, t.c_str());
-    }
+    } else if (const char* const first = f.active >= 0 ? p.waitsFor(f.active) : nullptr) says(cv, first);
     Text t;
     if (p.models()) t.add(GLYPH_OK "  ");
     if (p.choosing()) {
