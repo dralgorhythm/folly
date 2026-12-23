@@ -13,17 +13,20 @@ namespace old_amp {
 constexpr int kWet = 0, kGain = 9, kOwnGain = 1;
 constexpr int slotValue(int i) { return i + 1; }   // the insert's MODEL, DRIVE ... LEVEL are the slot's values 1..8, in the same order (fx/lane/Amp.cpp)
 
-// Value `i` of the insert, stored as 0..127 or a choice, in the slot's units: tenths of a percent or of a dB (MODEL has no OFF there).
+// Value `i` of the insert, stored as 0..127 or a choice, in the slot's units and back: tenths of a percent or of a dB (MODEL has no OFF there).
+struct Span { int lo, wide; };
+inline Span span(const FxParamDef& d) { return {10 * (int)d.a, 10 * (int)(d.b - d.a)}; }
 inline int16_t toSlot(int i, int v) {
     const FxParamDef& d = fxDef(FX_AMP, i);
     if (d.list) return (int16_t)(i == 0 ? v - 1 : v);
-    const double x = fxReal(d, v) * 10.0;
-    return (int16_t)(x < 0.0 ? x - 0.5 : x + 0.5);
+    const Span s = span(d);
+    return (int16_t)(s.lo + (s.wide * v + 63) / 127);   // count-ok: the knob's steps, and half of them
 }
 inline int16_t fromSlot(int i, int v) {
     const FxParamDef& d = fxDef(FX_AMP, i);
     if (d.list) return (int16_t)(i == 0 ? v + 1 : v);
-    return (int16_t)(((double)v * 0.1 - d.a) / (d.b - d.a) * 127.0 + 0.5);
+    const Span s = span(d);
+    return (int16_t)(((v - s.lo) * 127 + s.wide / 2) / s.wide);   // count-ok: the knob's steps
 }
 }  // namespace old_amp
 
@@ -36,30 +39,7 @@ inline int soundsAmp(const fx::lane::Settings& s) {
 
 // Insert `amp` (kFxParams values) as the sound's amp among `s`, and off as an insert: where the sound's amp is already, else first of all, in an
 // empty record. An insert that is off takes the sound's amp out. The record it went to; -1: none (off, or all three hold something: then it stays an insert).
-DBOY_COLD inline int ampToSlot(fx::lane::Settings& s, int16_t* amp) {
-    int at = soundsAmp(s);
-    if (amp[0] == 0) {
-        if (at >= 0) s.rec[at] = {};
-        return -1;
-    }
-    if (at < 0) {
-        for (at = 0; at < cap::kLaneFx && s.rec[at].effect != core::kNoUnit;) ++at;
-        if (at == cap::kLaneFx) return -1;
-        int place = 0;
-        while (s.places()[place] != at) ++place;
-        for (; place > 0; --place) s.swap(place, place - 1);
-    }
-    fx::lane::Record r = {};
-    r.effect = core::unit::LaneAmp;
-    r.v[old_amp::kWet] = 1000;   // count-ok: thousandths
-    r.v[old_amp::kGain] = old_amp::kOwnGain;
-    for (int i = 0; i < kFxParams; ++i) {
-        r.v[old_amp::slotValue(i)] = old_amp::toSlot(i, amp[i]);
-        amp[i] = (int16_t)fxDefault(FX_AMP, i);
-    }
-    s.rec[at] = r;
-    return at;
-}
+int ampToSlot(fx::lane::Settings& s, int16_t* amp);   // (Model.cpp)
 
 // The sound's amp in the insert's values, for a preset file. False: it has none.
 inline bool ampFromSlot(const fx::lane::Settings& s, int16_t* amp) {
