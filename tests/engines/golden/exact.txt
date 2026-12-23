@@ -110,34 +110,34 @@ engine.GRAIN TUNE.lo ebe328cbb4024235
 engine.GRAIN WIDTH.hi 1be386c32ffa507c
 engine.GRAIN WIDTH.lo 4f46acd16ccaba76
 engine.GRAIN default c32410ea3691c077
-engine.METAL HI DECAY.hi eae424c1ef9d747a
-engine.METAL HI DECAY.lo f374de79faf7aefb
-engine.METAL HI FREQ.hi fbf83399434cb462
-engine.METAL HI FREQ.lo 7234f9b6342f228b
-engine.METAL HI LEVEL.hi 667798c55c36f282
-engine.METAL HI LEVEL.lo 45ad6152c1cc77c7
-engine.METAL HI RES.hi 3c857aa17a8ea209
-engine.METAL HI RES.lo e329be6a2379ff63
-engine.METAL HPF.hi 0d5faa424b218ee0
-engine.METAL HPF.lo 8e2947b32c4b8088
-engine.METAL LO DECAY.hi 0eaf2891fa4753c8
-engine.METAL LO DECAY.lo b85d73344afffbfb
-engine.METAL LO FREQ.hi a374209d9d974939
-engine.METAL LO FREQ.lo ce75ffe584b72e62
-engine.METAL LO LEVEL.hi bce631263fe998d2
-engine.METAL LO LEVEL.lo 205678f4cec8a587
-engine.METAL LO RES.hi 99842addc94c65a4
-engine.METAL LO RES.lo 244df8eca2bc42c8
-engine.METAL NOISE.hi 95f88583634265f4
+engine.METAL HI DECAY.hi 842a380728593166
+engine.METAL HI DECAY.lo 86dfd52b7f355a1f
+engine.METAL HI FREQ.hi 5d528a0b52e7f95a
+engine.METAL HI FREQ.lo 4563a2989e199b6e
+engine.METAL HI LEVEL.hi 51175111672b1233
+engine.METAL HI LEVEL.lo 21320b20a0e71b1e
+engine.METAL HI RES.hi b6cdcf6f079a6596
+engine.METAL HI RES.lo 050574a9fa633cd0
+engine.METAL HPF.hi 2665d575bab93154
+engine.METAL HPF.lo 6621e3bb6aa4468d
+engine.METAL LO DECAY.hi 0c42d92cc976c881
+engine.METAL LO DECAY.lo c3e83accadc900df
+engine.METAL LO FREQ.hi a215c61916f787dd
+engine.METAL LO FREQ.lo 1c3c9f555cc055ba
+engine.METAL LO LEVEL.hi 3d7c66c757537813
+engine.METAL LO LEVEL.lo 6d38e181d2dd62d0
+engine.METAL LO RES.hi 7bf1e74d6afd11e6
+engine.METAL LO RES.lo 0adb74779650c1c2
+engine.METAL NOISE.hi 4fc1e795639f7d77
 engine.METAL NOISE.lo 82778cc75d3d65da
-engine.METAL RING.hi 4aa6cf5bf5b83b64
-engine.METAL SET.hi 77aa6724cb66f2e6
-engine.METAL SPREAD.hi b613cece28244433
-engine.METAL SPREAD.lo 068c928aa03499d1
-engine.METAL TUNE.hi 8b33d4833d633b46
-engine.METAL TUNE.lo c756e18baaf49b55
-engine.METAL WAVE.hi 9669eddc16fb1d10
-engine.METAL default 7bfa49791c955ffc
+engine.METAL RING.hi 8ef804d1eeded42c
+engine.METAL SET.hi 6ea48d16cca9e787
+engine.METAL SPREAD.hi e99603ee90388f91
+engine.METAL SPREAD.lo 291a597cf72119fe
+engine.METAL TUNE.hi 1e2b78dab0d4d86e
+engine.METAL TUNE.lo 491a910b7adfba27
+engine.METAL WAVE.hi 21a9f877c0ce1b7a
+engine.METAL default 2966f4625da1abc7
 engine.MODAL BEND TIME.hi 4aa41ae5d7d29a7a
 engine.MODAL BEND TIME.lo 4aa41ae5d7d29a7a
 engine.MODAL BEND.hi 7d1ac479c66561d4
