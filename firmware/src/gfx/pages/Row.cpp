@@ -4,6 +4,7 @@
 #include "app/LaneTrack.h"
 #include "app/Row.h"
 #include "app/RowEdit.h"
+#include "app/SongRoll.h"
 #include "engines/Registry.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
@@ -16,7 +17,7 @@ namespace gfx::page {
 // roll keeps the picked slot in sight. Playing, a column of light glides over the sheet and the sheet turns to the bar being played.
 namespace {
 
-constexpr int kSheetW = 288, kSheetY = 160, kSheetH = 278, kEdge = 14;   // the sheet and its feed-hole edges
+constexpr int kSheetW = app::SongRoll::kSheetW, kSheetY = 160, kSheetH = 278, kEdge = 14;   // the sheet and its feed-hole edges
 constexpr int kColW = 17, kRowH = 20, kHole = 12, kGridX = 8, kGridY = kSheetY + 46;
 constexpr int kSteps = cap::kStepsPerBar;
 constexpr uint32_t kFeed = 0x14110e, kThread = 0xb09f7f;
@@ -101,7 +102,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const auto slotSteps = [&](int s) { return (uint32_t)pj.grounds[row[s].ground].bars * cap::kStepsPerBar * row[s].times; };
     const bool live = f.tp.playing && f.tp.songPlaying && !round;
     constexpr uint8_t kFaint = 130;   // count-ok: an alpha
-    constexpr int kX = 32, kW = 896, kY = 128, kH = 24;   // the strip: 896 px for the whole song
+    constexpr int kX = 32, kW = app::SongRoll::kWide, kY = 128, kH = 24;   // the strip: 896 px for the whole song
     Text t;
     const app::Transport& tp = ui.transport();
     uint16_t own = 0, now = 0;   // the lanes silent before the song touches them, and at this moment
@@ -186,10 +187,8 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const int told = 224 + cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
     if (!soon.empty()) fitText(cv, kX + kW, 101, kX + kW - told - 24, soon.c_str(), kAmber, Align::Right);
     // on the strip a slot is at least 6 px wide; the changes placed in it are ticks along its foot
-    // the roll: as many sheets as fit, moved along so the picked one is in the middle
-    const int rollW = n * kSheetW;
-    int rollX = rollW <= kW ? kX : kWidth / 2 - kSheetW / 2 - cur * kSheetW;
-    if (rollW > kW) rollX = clampi(rollX, kX + kW - rollW, kX);
+    // the roll: as many sheets as fit, wound on to keep the picked one in sight, or the one that plays
+    const int rollX = kX - ui.songRoll(n, cur, live ? f.tp.playRow : -1);
     uint32_t at = 0;
     int ev = 0, mv = 0;
     for (int s = 0; s < n; ++s) {
