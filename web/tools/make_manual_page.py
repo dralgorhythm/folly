@@ -216,8 +216,8 @@ class Manual:
         return self.grid(title or name, knobs, name, name.split()[0], *filter(None, [also]))
 
     def engine(self, name):
-        """One engine's own pages: everything but the COLOUR faces every lane shares."""
-        rows = [r for r in self.controls.faces("EXCITE", name) + self.controls.faces("BODY", name) + self.controls.faces("COLOUR", name) if r[1] not in ("COLOUR", "COLOUR+")]
+        """One engine's own pages: everything but the COLOUR page every lane shares."""
+        rows = [r for r in self.controls.faces("EXCITE", name) + self.controls.faces("BODY", name) + self.controls.faces("COLOUR", name) if r[1] != "COLOUR"]
         if not rows:
             raise Wrong(f"no engine {name} in docs/CONTROLS.md")
         self.page_named.update(("EXCITE", "BODY"))
