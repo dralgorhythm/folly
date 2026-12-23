@@ -107,6 +107,19 @@ int main() {
         turnAll(p, {{"BITS", &c.bits, 16.0f, 2.0f}, {"RATE", &c.hz, 16000.0f, 1000.0f, true}, {"TONE", &c.corner, 16000.0f, 300.0f, true}, {"WET", &c.wet, 0.0f, 1.0f}});
         CHECK(p.used < 34u * 1024u, "CRUSH leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
+    {
+        scenes::Amp a;
+        a.drive = a.presence = 0.5f;
+        Place p("forge", 2, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::forge(cv, h, a, m); });
+        turnAll(p, {{"DRIVE", &a.drive, 0.0f, 1.0f}, {"BASS", &a.tone[0], -12.0f, 12.0f}, {"MID", &a.tone[1], -12.0f, 12.0f}, {"TREBLE", &a.tone[2], -12.0f, 12.0f},
+                    {"PRESENCE", &a.presence, 0.0f, 1.0f}, {"CAB", &a.cab, 0.0f, 1.0f}, {"WET", &a.wet, 0.0f, 1.0f}});
+        CHECK(p.used < 24u * 1024u, "AMP leaves the page's own things %zu B of the list", sizeof arena - p.used);
+        // the hammer comes down on a hit, and goes up again
+        const std::vector<uint16_t> up = p.next(true, 60);
+        p.moves.past[0] = 0;
+        const std::vector<uint16_t> down = p.next(true);
+        CHECK(differs(up, down) > 1000, "a hit moves %d art pixels", differs(up, down));
+    }
     if (fails) printf("%d failed\n", fails);
     else printf("the effects' places: ok\n");
     return fails != 0;

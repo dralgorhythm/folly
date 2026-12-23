@@ -19,6 +19,18 @@ struct Crush {
 };
 void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& moves);
 
+// AMP, core::unit::Forge (tools/art/forge.py): a forge in the evening, and the iron on the anvil is the sound. DRIVE is how hot fire and iron are, and it
+// stays hot between the hits; BASS, MID and TREBLE how thick each third of the iron is; PRESENCE how far the sparks fly; CAB the size of the room; WET
+// takes it from cold iron to iron out of the fire. The hammer comes down on the hits.
+struct Amp {
+    float drive = 0.0f;        // 0..1
+    float tone[3] = {};        // dB: BASS, MID, TREBLE
+    float presence = 0.0f;     // 0..1
+    float cab = 0.0f;          // 0..1, the smallest to the largest
+    float wet = 1.0f;          // 0..1
+};
+void forge(Canvas& cv, const Heard& heard, const Amp& to, const Moves& moves);
+
 }  // namespace scenes
 }  // namespace gfx
 
