@@ -34,7 +34,7 @@ const MixPages::Knob* MixPages::knobs() const {
     constexpr Knob none = {B::None, 0, nullptr};
     static constexpr Knob kNone[FxMode::kKnobs] = {none, none, none, none, none, none, none, none};
     static constexpr Knob kFilter[2][FxMode::kKnobs] = {   // count-ok: the page, and the level above it (so do the sends)
-        {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, none, none, none, none, none, none},
+        {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, none, none, {F, punch(kPunchDrive), nullptr}, {F, punch(kPunchBits), nullptr}, {F, punch(kPunchRate), nullptr}, none},
         {{M, 0, nullptr}, none, none, none, none, none, none, none}};
     static constexpr Knob kComp[] = {{F, comp(1), nullptr}, {F, comp(2), nullptr}, {F, comp(3), nullptr}, {F, comp(4), nullptr},
                                      {F, comp(7), "LOW CUT"}, {F, comp(5), "MAKE-UP"}, none, {MixerMode::MixComp, 0, nullptr}};

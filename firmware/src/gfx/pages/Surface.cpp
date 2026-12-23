@@ -6,12 +6,6 @@ using scenes::nearest;
 
 namespace {
 constexpr int kStep = scenes::kPx, kFloorY = 402;
-
-// A stair whose edges are as hard as `hard` (0..1): 0 leaves the slope as it is.
-float stair(float at, float tall, float hard) {
-    const float n = at / tall, k = floorf(n), edge = 0.5f + (n - k - 0.5f) * (1.0f + 11.0f * hard);   // the edge is half way between two floors
-    return tall * (k + (edge < 0.0f ? 0.0f : edge > 1.0f ? 1.0f : edge));
-}
 }  // namespace
 
 void Surface::tone(const FilterShape& s, float oct) const {
@@ -55,7 +49,7 @@ float Surface::worn(float h) const {
     if (w.bits <= 0.0f) return h;
     const float mu = 60.0f * w.compand, all = log1pf(mu), size = fabsf(h);
     if (mu > 0.0f) h *= kLoudest * log1pf(mu * size / kLoudest) / (all * (size > 0.01f ? size : 0.01f));   // COMPAND: more floors for what is quiet
-    h = stair(h * (1.0f + 0.8f * w.bits), 5.0f + 33.0f * w.bits, w.bits < 0.2f ? 5.0f * w.bits : 1.0f);
+    h = scenes::stair(h * (1.0f + 0.8f * w.bits), 5.0f + 33.0f * w.bits, w.bits < 0.2f ? 5.0f * w.bits : 1.0f);
     if (mu > 0.0f) h = (h < 0.0f ? -kLoudest : kLoudest) * (expf(fabsf(h) * all / kLoudest) - 1.0f) / mu;
     return h;
 }

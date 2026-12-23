@@ -25,13 +25,14 @@ void easedPunch(const Ui& ui, int16_t v[kPunchValues]) {
     ui.easedFx(v, kPunchValues, FX_PUNCH);
 }
 
-// The mix's filter as that page's knobs say it: MODEL, CUTOFF, RESO (gfx/scenes/Beach.cpp)
+// The mix's filter as that page's knobs say it: MODEL, CUTOFF, RESO, DRIVE (gfx/scenes/Beach.cpp)
 void beachOf(const int16_t mix[kPunchValues], int16_t v[cap::kSoundParams]) {
     constexpr float kLeast = 0.5f, kMost = 14.0f, kTop = 127.0f;   // what its RESO goes through
     const FilterShape s(fx::punchFilter(punchAmount(mix[kPunchAmount])), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), mix[kPunchReso]) * 10.0));
     v[0] = s.highPass ? 2 : 0;   // count-ok: its models, low pass and high pass
     while (v[1] < (int)kTop && cutHz(v[1]) < s.hz) ++v[1];
     v[2] = (int16_t)clampi(jr((s.q - kLeast) * kTop / kMost), 0, (int)kTop);   // count-ok: RESO
+    v[3] = mix[kPunchDrive];   // count-ok: DRIVE, the fire
 }
 
 // FILTER is the curve as a wave that comes in, the sampler's own FILTER scene on the mix's values
@@ -41,7 +42,7 @@ void drawFilter(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     if (mix[kPunchModel]) { drawPunched(cv, f, mix, kGold, 0); return; }
     beachOf(mix, v);
     const HitFaceIn in{core::unit::Sampler, v, f.plays, f.sounding, f.hitAgeMs, kGold, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)};
-    scenes::beachWave(cv, in, kGold);
+    scenes::beachMix(cv, in, kGold, (float)mix[kPunchBits] / 127.0f, (float)mix[kPunchRate] / 127.0f);
 }
 
 // A lane as it sounds now, dB: from its meter (it stands after the fader)
