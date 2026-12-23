@@ -186,7 +186,17 @@ jobs:
           key: ccache-pr-${{ matrix.part }}-${{ github.event.pull_request.number }}-${{ github.sha }}
           restore-keys: ccache-pr-${{ matrix.part }}-${{ github.event.pull_request.number }}-
 
+      # What the sound benches answered for main (warm-sounds.yml), and for this PR's last push: the same question is not measured twice
+      # (tools/kept.py: any other program, line or file is another question). main's own run has no such folder and measures everything.
+      - uses: actions/cache/restore@v4
+        if: github.event_name == 'pull_request' && matrix.part == 'content'
+        with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}", restore-keys: "kept-main-${{ steps.image.outputs.version }}-" }
+      - uses: actions/cache/restore@v4
+        if: github.event_name == 'pull_request' && matrix.part == 'content'
+        with: { path: .kept, key: "kept-pr-${{ steps.image.outputs.version }}-${{ github.event.pull_request.number }}-${{ github.sha }}", restore-keys: "kept-pr-${{ steps.image.outputs.version }}-${{ github.event.pull_request.number }}-" }
       - name: Quick checks
+        env:
+          KEPT_ANSWERS: ${{ github.event_name == 'pull_request' && format('{0}/.kept', github.workspace) || '' }}
         run: |
           ccache -c   # counts what the restores put together
           ccache -z
@@ -195,6 +205,9 @@ jobs:
       - name: Keep what this build used
         if: always() && github.event_name == 'pull_request'
         run: ccache --evict-older-than 2700s   # (the job's own limit is 30; a hit makes an entry new)
+      - uses: actions/cache/save@v4
+        if: always() && github.event_name == 'pull_request' && matrix.part == 'content' && hashFiles('.kept/**') != ''
+        with: { path: .kept, key: "kept-pr-${{ steps.image.outputs.version }}-${{ github.event.pull_request.number }}-${{ github.sha }}" }
       - name: Slice report (T1)
         if: always() && matrix.part == 'tests'   # the programs it asks are in that half
         run: python3 tools/slice_report.py host

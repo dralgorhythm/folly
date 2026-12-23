@@ -12,6 +12,7 @@ namespace app {
 // ROOT and the sample knobs' FOLDER (shared with PLAY and STEP) stay in Ui's switches.
 // A value as its ParamDef says it reads (core::Display), from the row alone: any engine's knob, and COLOUR's.
 void formatDisplay(Text& out, const core::ParamDef& d, int v);
+int turnedParam(const core::ParamDef& d, int hi, int v, int detents);   // where a turn takes it (app/KnobTravel.h); `hi`: the knob's top now
 void shownParams(const Ground& g, int pos, const Sound& so, int16_t* out, int n);   // the first n values of a sound, the locks of the step at `pos` over them (-1: none)
 // Display::Bank's names: the board sets it to its card banks' (audio::WaveBanks::name); unset or "" shows the number.
 void setBankNames(const char* (*name)(int id));
@@ -51,9 +52,8 @@ class SoundMode final : public ModeController {
    private:
     bool describeDesc(int arg, Cell& c) const;
     bool applyDesc(int arg, int d);
-    int descTurn(const core::ParamDef& d, int v, int detents) const;   // where a turn takes it (app/KnobTravel.h)
+    int descTurn(const core::ParamDef& d, int v, int detents) const { return turnedParam(d, descHi(d), v, detents); }
     int descHi(const core::ParamDef& d) const;   // the knob's top: a SAMPLE knob's is the last sample there is
-    static int descMul(const core::ParamDef& d) { return d.show == core::Display::List || d.show == core::Display::Sample || d.hi - d.lo <= 24 ? 1 : (d.hi - d.lo + 64) / 128 > 1 ? (d.hi - d.lo + 64) / 128 : 1; }
     Panel& p_;
     bool edit_ = false;
     int sel_ = 0;

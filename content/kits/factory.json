@@ -27,7 +27,7 @@
        {"role": "chord", "sound": "Prism/HYPER", "voices": 3, "set": {"CUTOFF": 330, "RESO": 450, "F ENV": 650, "F DECAY": 140, "DECAY": 300, "SUSTAIN": 0}, "colour": {"LEVEL": -130, "DUCK": 650, "DELAY": 150, "LOUD": 12}},
        {"role": "lead", "sound": "FM/BELL", "set": {"RATIO": 1, "INDEX": 60, "IDX DECAY": 3000, "ATTACK": 60, "DECAY": 4000, "SUSTAIN": 750, "RELEASE": 1100, "TUNE": 600}, "colour": {"LEVEL": -235, "REVERB": 550, "LOUD": 18}}]},
     {"id": 3, "name": "BELL TOWER", "group": "TAPE", "poles": "Haunt + Dust", "about": "a church in fog: a distant door for a kick, a soft hand clap in the nave, two bells out of time, a muffled tom, a bowed drone, a choir breathing",
-     "alts": {"bass": [141, 164, 144, 784], "kick": [720, 730, 723, 726], "lead": [151, 173, 792, 152], "pad": [156, 178, 192, 157], "snare": [731, 743, 734, 735], "tom": [780, 781, 777, 779]},
+     "alts": {"bass": [141, 164, 144, 784], "kick": [727, 730, 723, 726], "lead": [151, 173, 792, 152], "pad": [156, 178, 192, 157], "snare": [731, 743, 734, 735], "tom": [780, 781, 777, 779]},
      "fx": {"DELAY": {"CHARACTER": 80, "MODE": "1/4", "FEEDBACK": 45, "TONE": 2500}, "REVERB": {"MODEL": "CLOUD", "CHARACTER": 25, "DECAY": 6, "DAMP": 3500, "PRE-DLY": 40, "LOW CUT": 200}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"DECAY A": 600, "BEND A": 120, "LEVEL B": 40}, "colour": {"LEVEL": -110, "REVERB": 200, "LOUD": 10}},
@@ -75,7 +75,7 @@
        {"role": "pad", "sound": "Prism/CHOIR", "voices": 3, "set": {"TUNE": 600, "ATTACK": 1200, "RELEASE": 2400}, "colour": {"LEVEL": -200, "FILTER": -250, "REVERB": 650, "PAN": -300, "LOUD": 16}},
        {"role": "bass", "sound": "String/BASS", "set": {"HARDNESS": 300, "DAMP": 760, "TUNE": 600}, "colour": {"LEVEL": -158, "LOUD": 9}}]},
     {"id": 7, "name": "RAFFLE", "group": "POP", "poles": "Dust + Glitch", "about": "a fairground music box that goes hyperpop: a punchy kick, crushed claps and ratchet hats, a cowbell, a conga, a music box, chipmunk voice chops, a bubbly bass",
-     "alts": {"bass": [144, 163, 784, 141], "hat": [744, 752, 745, 746], "kick": [720, 730, 723, 725], "lead": [151, 174, 154, 153], "perc": [160, 183, 763, 162], "snare": [731, 743, 734, 735]},
+     "alts": {"bass": [144, 163, 784, 141], "hat": [744, 752, 745, 746], "kick": [727, 730, 723, 725], "lead": [151, 174, 154, 153], "perc": [160, 183, 763, 162], "snare": [731, 743, 734, 735]},
      "fx": {"DELAY": {"MODEL": "PITCH", "CHARACTER": "+12", "MODE": "1/16.", "FEEDBACK": 35}, "REVERB": {"MODEL": "ROOM", "CHARACTER": 29, "DECAY": 0.9, "DAMP": 9000}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"DECAY A": 300, "LEVEL B": 380}, "colour": {"LEVEL": -105, "DRIVE": 300, "FILTER": -450, "LOUD": 8}},
@@ -115,7 +115,7 @@
        {"role": "bass", "sound": "FM/BASS", "set": {"FEEDBACK": 0, "INDEX": 350, "IDX DECAY": 700, "DECAY": 900, "SUSTAIN": 600, "TUNE": 600}, "colour": {"LEVEL": -155, "LOUD": 10}},
        {"role": "lead", "sound": "FM/CHORD", "set": {"RATIO": 1, "FINE": 3, "INDEX": 170, "IDX DECAY": 8000, "FEEDBACK": 480, "VEL IDX": 300, "ATTACK": 35, "DECAY": 3000, "SUSTAIN": 850, "RELEASE": 200, "CHORD": 0}, "colour": {"LEVEL": -225, "FILTER": -200, "DELAY": 350, "REVERB": 250, "DRIFT": 200, "LOUD": 11}}]},
     {"id": 11, "name": "TWO WEATHERS", "group": "TAPE", "poles": "Glitch + Haunt", "about": "the juxtaposition kit: on the left a storm of crushed, driven drums; on the right still metals, a slow pad and a glass arp",
-     "alts": {"chord": [146, 236, 148, 150], "hat": [745, 752, 749, 751], "kick": [722, 725, 730, 720], "pad": [156, 178, 192, 157], "perc": [160, 769, 184, 195], "snare": [732, 733, 736, 739], "tom": [199, 782, 775, 783]},
+     "alts": {"chord": [146, 236, 148, 150], "hat": [745, 752, 749, 751], "kick": [722, 725, 730, 723], "pad": [156, 178, 192, 157], "perc": [160, 769, 184, 195], "snare": [732, 733, 736, 739], "tom": [199, 782, 775, 783]},
      "fx": {"DELAY": {"MODEL": "PINGPONG", "MODE": "1/16.", "FEEDBACK": 40}, "REVERB": {"MODEL": "CLOUD", "CHARACTER": 45, "DECAY": 4}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"DECAY A": 300, "LEVEL B": 400}, "colour": {"LEVEL": -80, "DRIVE": 400, "FILTER": -450, "LOUD": 9}},
