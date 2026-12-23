@@ -30,20 +30,23 @@ const Backdrop* inColour(const Backdrop* bd, uint32_t c);
 class Stage {
    public:
     explicit Stage(Canvas& cv);
-    // One sheet of cut paper, `h` its heights over `base`, kAcross of them, cut at kTallest. `rim`: how thick its lit edge is. [lit0, lit1): the columns
+    // One sheet of cut paper, `h` its heights over `base`, kAcross of them, cut at kTallest: its foot is in shade, and what stands before it throws a
+    // shadow on it. `rim`: whether the flank to the sun has a lit edge. [lit0, lit1): the columns
     // whose edge is gold, the part a knob moves.
     struct Paper { uint32_t c, edge; int rim = 1; int lit0 = 0, lit1 = 0; };
     void ridge(const uint8_t* h, const Paper& p, int base = kBase);
     // The front ridge: the same, with snow over `snow` and DRIVE's heat in its edge (0..1).
     void front(const uint8_t* h, const Paper& p, float heat, int snow);
-    // REVERB: a thin bank of mist, `up` over its middle a column and about half of it under. `k`: which one, they drift apart. It lies over what stands
-    // there, so it comes after the ridges, and behind what stood on the stage when `keep` was called for it.
-    void bank(const uint8_t* up, int middle, int k, uint32_t runMs, uint32_t c);
+    // REVERB: a torn strip of white paper, `up` over its middle a column and about half of it under, with its shadow below. `k`: which one. It lies over
+    // what stands there, so it comes after the ridges, and behind what stood on the stage when `keep` was called for it.
+    void bank(const uint8_t* up, int middle, int k, uint32_t c);
     void keep(int k);
     int top(int x) const { return top_[x]; }   // the row from which column x is taken
 
    private:
     void band(const uint8_t* h, int from, int rows, int x0, int x1, uint32_t c, int over = -1);   // `rows` of a ridge from `from` under its edge, where it is higher than `over`
+    static void feet(const uint8_t* y, uint8_t* at);
+    void rim(const uint8_t* y, const Paper& p);
     void seen(int x0, int x1, uint32_t c, uint32_t lit);   // gColumns, a column an art pixel: to the frame's list, less what is hidden
     Canvas& cv_;
     int peak(int x, int h) const;   // how tall a ridge may be there: no higher than its limit, nor into the curtain at the sides
@@ -61,6 +64,7 @@ void under(float* a, int n);                                   // a range that w
 int columnOf(float hz, float wide = 1.0f);                     // where a pitch stands
 
 // Behind the ridges (so before them): the sun, `up` 0..1 on its way, `warm` 0..1 in `c`.
+inline uint32_t mist(int k) { return mix(0xf0e2e2, 0xfffaf2, 41 * (k - 1)); }   // the paper of strip `k`, from 1
 void sun(Canvas& cv, float up, float warm, uint32_t c);
 // Over them: COMP's bar, its lower side at row `y`; it lights where `h` pushes against it. `h` may be null. Over the hem it hangs behind the curtain.
 int barAt(float comp, float top);                              // the row it hangs at: let go, it goes up behind the curtain. `top`: the height it holds at 1

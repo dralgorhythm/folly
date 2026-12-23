@@ -12,7 +12,7 @@ using spectrum::kPitches;
 constexpr int kSpan = Heard::kSpan;
 constexpr float kMore = 0.3f;                          // a tone is seen this much more than it is heard
 constexpr int kMists = 3;   // the banks of REVERB
-constexpr uint32_t kDusk = 0x342854, kCream = 0xfffae2;
+constexpr uint32_t kDusk = 0x342854, kHaze = 0xc8847c, kCream = 0xfffae2;
 
 float within(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
 float unit(float v) { return within(v, 0.0f, 1.0f); }
@@ -199,9 +199,14 @@ struct Lane {
         cut(a, kPitches, stand, front);
         const int step = p.step > 1 ? p.step : 1, block = p.block > 1 ? p.block : 1;
         if (step > 1 || block > 1) for (int x = 0; x < kAcross; ++x) front[x] = (uint8_t)whole((float)((front[x - x % block] + step / 2) / step * step), 0, kTallest);
+        for (int x = 1, was = front[0]; x + 1 < kAcross; ++x) {   // no notch or needle an art pixel wide
+            const int at = front[x], lo = was < front[x + 1] ? was : front[x + 1], hi = was < front[x + 1] ? front[x + 1] : was;
+            was = at;
+            front[x] = (uint8_t)(at < lo ? lo : at > hi ? hi : at);
+        }
         if (mixed) bend(front);
         const uint32_t cool = mix(kDusk, p.c, 26), body = mix(0x5c1822, cool, part(hot * sqrtf(hot)));
-        Stage::Paper paper{body, mix(0xffe88c, mix(kCream, cool, 217), part(hot)), 2};   // count-ok: how thick
+        Stage::Paper paper{body, mix(0xffe88c, mix(kCream, cool, 217), part(hot))};
         lights(paper, p.turned, stand.wide);
         stage.front(front, paper, hot, 200);
     }
@@ -265,19 +270,28 @@ struct Lane {
     void mist(Stage& stage, float amount) {
         if (amount <= 0.0f) return;
         for (int n = 1; n <= kMists; ++n) {
-            const float shown = soft(3.6f * (amount - 0.26f * (float)(n - 1)) + (n == 1 ? 0.45f : 0.25f)) * unit(4.0f * sqrtf(amount));   // thin and few, then thick and high
+            const float shown = soft(3.6f * (amount - 0.26f * (float)(n - 1)) + (n == 1 ? 0.45f : n == 2 ? 0.25f : 0.0f)) * unit(4.0f * sqrtf(amount));   // thin and few, then thick and high
             if (shown < 0.05f) continue;
             for (int i = 0; i < kSpan; ++i) a[i] = heard.rest(2 * i) + (add ? add[i] : 0.0f);
             blur(a, 7);
-            for (int i = 0; i < kSpan; ++i) a[i] = shown * (8.5f - 1.0f * amount + 3.0f * gKept.room) * unit((a[i] + 86.0f) / 14.0f) * (0.45f + 0.55f * unit((a[i] + 64.0f) / 26.0f));   // (a quiet lane has its mist too)
+            float loudest = -200.0f;
+            for (int i = 0; i < kSpan; ++i) loudest = fmaxf(loudest, a[i]);
+            for (int i = 0; i < kSpan; ++i) a[i] = (0.6f + 0.4f * shown) * (6.3f + 1.5f * gKept.room) * unit((loudest + 86.0f) / 14.0f) * (0.7f + 0.3f * unit((a[i] + 64.0f) / 26.0f));   // (a quiet lane has its mist too)
             cut(a, kSpan, {}, h);
             // More of it reaches further left and higher up the stage; it stays banks with land between them, billowed, each with a round end.
-            const float end = (float)kAcross * (0.34f + 0.12f * (float)n - 0.56f * sqrtf(amount)), by = scenes::swaying(p.moves.runMs, 9300, (float)n);
+            // The strips lie apart: each ends somewhere else, and is torn, not cut.
+            static constexpr float kStarts[kMists] = {0.33f, 0.26f, 0.50f}, kEnds[kMists] = {0.90f, 0.98f, 0.70f};   // count-ok: shares of the stage
+            const float from = (float)kAcross * (kStarts[n - 1] - 0.3f * sqrtf(amount) - 0.14f * amount), to = (float)kAcross * (kEnds[n - 1] - 0.12f * (1.0f - amount));
+            const float half = 0.5f * (to - from) * shown, middle = 0.5f * (from + to);   // it grows from its middle
+            if (half < 12.0f) continue;
+            const int drift = nearest(5.0f * scenes::swaying(p.moves.runMs, 9300, (float)n));
+            uint8_t up[kAcross];
             for (int x = 0; x < kAcross; ++x) {
-                const float in = unit(((float)x - end) * (1.0f / 16.0f)), billow = 1.6f * sinf((float)x * 0.137f + (float)n * 1.9f + 0.7f * by) * unit((float)h[x] * 0.5f);
-                h[x] = (uint8_t)nearest(((float)h[x] + billow) * sqrtf(in * (2.0f - in)));
+                const float at = (float)(x - drift), of = at + 77.0f * (float)n, end = half - fabsf(at - middle), in = unit(end * (1.0f / 40.0f)), tears = 4.5f * (unit(1.0f - fabsf(end - 10.0f) * 0.25f) + unit(1.0f - fabsf(end - 24.0f) * 0.2f));   // count-ok: near its ends it tears, twice
+                const float torn = 1.3f * sinf(0.071f * of) + 0.9f * sinf(0.173f * of) + 0.4f * sinf(0.41f * of);
+                up[x] = in > 0.0f ? (uint8_t)whole(((float)h[x] + torn) * in * (2.0f - in) - tears + 0.3f, 0, 10) : (uint8_t)0;   // count-ok: art pixels
             }
-            stage.bank(h, kBase - 9 - nearest((9.0f + 12.0f * amount) * (float)n), n, p.moves.runMs, mix(0xecc4c8, 0xfce6d8, 41 * (n - 1)));   // count-ok: a step up the stage, in art pixels
+            stage.bank(up, kBase - 11 - nearest((9.0f + 12.0f * amount) * (float)n), n, theatre::mist(n));   // count-ok: a step up the stage, in art pixels
         }
     }
 };
@@ -390,9 +404,9 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         if (rail) for (int i = 0; i < kSpan; ++i) s.a[i] = fminf(s.a[i], (float)(kBase - rail));
         cut(s.a, kSpan, stand(l), s.h);
         bend(s.h);
-        const uint32_t c = mix(kDusk, w.lanes[l].c, w.all ? 61 : 160);
-        Stage::Paper paper{c, mix(c, mix(kCream, c, w.all ? 128 : 56), part(plain))};
-        paper.rim = plain < 1.0f || w.turned >= 0;
+        const uint32_t c = mix(kHaze, mix(kDusk, w.lanes[l].c, w.all ? 61 : 150), nearest(9.0f * fminf(rows, 7.0f)));   // the further back, the more evening is in it
+        Stage::Paper paper{c, mix(c, mix(0xffd8a0, c, w.all ? 170 : 110), part(plain))};
+        paper.rim = (plain < 1.0f && rows < 5.5f) || w.turned >= 0;   // (the furthest lie in the haze: no light on them)
         lights(paper, w.turned, s.stand.wide);
         stage.ridge(s.h, paper);
         rows += soft(high[l] / 9.0f);
