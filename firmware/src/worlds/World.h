@@ -43,7 +43,7 @@
 #include "core/Id.h"
 #include "core/Tick.h"
 
-namespace gfx { class Canvas; struct Pets; }
+namespace gfx { class Canvas; struct Backdrop; struct Pets; }
 
 namespace worlds {
 
@@ -98,6 +98,9 @@ struct FaceIn {
                                               // greyed while Energy holds its hits back (a ghost: it happens and makes no sound)
     uint32_t       part[cap::kWorldChannels]; // the same colours never greyed: for what stays lit after its hit
     const gfx::Pets* pets;                    // who keeps the scene company (gfx/Pets.h), or null
+    const gfx::Backdrop* still;               // the world's own picture, as it lies under the scene, or null: a scene may show a part of it in other colours
+    const gfx::Backdrop* cast;                // the world's own sheet of figures (gfx/Cast.h), or null
+    uint32_t       hears;                     // the colour of the lane it hears, 0: none
 };
 constexpr uint8_t kNoChannel = 0xFF;
 
@@ -139,6 +142,7 @@ struct WorldDesc {
     Ear         ear = Ear::Deaf;
     uint8_t     first = 0;                              // the channel a lane new to it plays: one that is never quiet for long
     KnobStop  (*stop)(const uint8_t* knobs, int knob) = nullptr;   // pure, and never from the audio interrupt; `knobs` whole, as one can set how many another has. Null: every value is a stop
+    uint8_t     glides = 0;                             // the knobs, a bit each, whose settings have a word and yet lie on one line: the face sees the value on its way (additive to C2)
 };
 
 }   // namespace worlds

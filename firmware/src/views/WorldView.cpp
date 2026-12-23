@@ -28,6 +28,7 @@ struct State {
     int8_t preset;               // the preset its setup is, or -1
     int8_t slot;                 // A or B
     gfx::Pets pets;              // sheet null: not on the card
+    uint32_t hears;              // FaceIn::hears
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
 
@@ -68,6 +69,8 @@ void frame(const app::ViewSource& ui, void* st) {
     s.preset = s.v.desc && !s.choosing && !ui.worldTurning() ? (int8_t)worlds::presetOf(*s.v.desc, ui.worldSetup(slot).knobs) : -1;
     if (s.v.desc) ui.easedWorld(s.v);
     s.pets = {backdropOf(core::unit::Loom + gfx::kCast), ui.moves()};
+    const uint8_t ear = ui.worldSetup(slot).hear;
+    s.hears = ear < cap::kLanes ? app::kPartHex[ear] : 0;
     s.bd = s.v.desc && gShelf ? gShelf->find(s.v.desc->id) : nullptr;
 }
 
@@ -86,7 +89,7 @@ void drawTitle(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
 
 void drawScene(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d, Rect a) {
     if (d->face) {
-        worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}, {}, s.pets.sheet ? &s.pets : nullptr};
+        worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}, {}, s.pets.sheet ? &s.pets : nullptr, s.bd, backdropOf(d->id + gfx::kCast), s.hears};
         memcpy(in.lane, s.lane, sizeof in.lane);
         memcpy(in.part, s.part, sizeof in.part);
         for (int i = 0; i < cap::kReadings; ++i) in.readings[i] = s.v.readings[i];
