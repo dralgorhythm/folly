@@ -184,6 +184,10 @@ WaitingView Ui::waiting() const {
         if (cardWait_[s].lift) w.lifts |= (uint8_t)(1u << s);
         else w.card[s] = cardWait_[s].what;
     }
+    for (int s = 0; s < cap::kWorldSlots; ++s) {   // (a slot that runs ahead of the next Ground is not waiting)
+        const uint32_t runs = tp_.worldRuns[s], here = Transport::runsWorld(tp_.pat, pattern().worlds[s].type);
+        if (runs != here && runs >> 16 == here >> 16) w.worlds |= (uint8_t)(1u << s);
+    }
     if (waits(chordWait_)) w.chord = (int8_t)(chordWait_.what - 1);
     w.beat = tp_.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
     return w;
@@ -235,6 +239,23 @@ void Ui::heardNow(int16_t* v, int n) const {
 void Ui::easedPage(int16_t* v, int page) const {
     for (int i = 0; tp_.playing && i < kParamsPerPage; ++i) if (isSamplerCutoff(page, i) && isSamplerPart(ps.sel)) v[i] = (int16_t)soundMode_.samplerCutoffNow(v[i]);
     ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
+}
+// Six pictures, a sixth more in each and no more than the time says, so the dearest picture is the same however they fall. The first shows some of it.
+float Ui::uncovered() const {
+    constexpr uint32_t kPictures = 6;
+    if (!uncoverWay_) return 1.0f;
+    const uint32_t now = clock_.nowMs();
+    if (now == uncoverSeen_ && uncovered_ > 0.0f) return uncovered_;
+    uncoverSeen_ = now;
+    uncovered_ = fminf(uncovered_ + 1.0f / (float)kPictures, (float)(now - uncoverAt_ + kUncoverMs / kPictures) / (float)kUncoverMs);
+    return uncovered_;
+}
+void Ui::easedWorld(worlds::SlotView& v) const {
+    int16_t k[cap::kWorldKnobs];
+    for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = v.knobs[i];
+    const worlds::WorldDesc& d = *v.desc;
+    ease_.to(k, cap::kWorldKnobs, 1u << 27 | (uint32_t)d.id << 8, clock_.nowMs(), handOn() && !worldMode_.choosing(), [&](int i) { return worlds::stopOf(d, v.knobs, i).word != nullptr; });
+    for (int i = 0; i < cap::kWorldKnobs; ++i) v.knobs[i] = (uint8_t)k[i];
 }
 void Ui::easedFx(int16_t* v, int n, int view) const {
     ease_.to(v, n, 1u << 30 | (uint32_t)view << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return (i >= kFxParams && view != FX_PUNCH) || fxDef(view, i).list != nullptr; });
@@ -300,6 +321,8 @@ void Ui::frame(UiFrameState& f) const {
     f.lateValue = lateValue_;
     f.swap = late_ < 0 && onLatePage() ? swap_ : -1;
     f.swapMs = clock_.nowMs() - pictureAt_;
+    f.uncoverWay = uncoverWay_;
+    f.uncovered = uncovered();
     f.hand = handDown_;
     f.nowMs = clock_.nowMs();
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
@@ -487,7 +510,10 @@ void Ui::turn(int enc, int detents) {
     if (ps.mode == Mode::Save) saveMode_.touch();
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (ps.shift ? 6 : 1), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
+    const uint32_t visit = controller().visit(b[enc]);
+    if (!visit) controller().rest();
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
+    else if (visit) undo_.begin(clock_.nowMs(), Undo::kRunPick + (visit << 8), Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);   // (a knob still turning is one gesture)
     Str<40> lab;
     lab.add(c.label.c_str());
@@ -791,6 +817,7 @@ void Ui::keyDown(Key k) {
     touched();
     guestGoes(true);
     settle();
+    controller().rest();
     const Key peeked = peek_;
     endPeek();
     if (learnKey(k)) return;
@@ -2565,6 +2592,7 @@ void Ui::layerDown(int i) {
     ownSounds();
     touched();
     settle();
+    controller().rest();
     shiftUse();
     clearDown_ = false;
     deleteAsked_ = -1;
@@ -2796,6 +2824,7 @@ void Ui::tick() {
     else songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
+    worldMode_.settle();
     tp_.recKeys = recOn() && tp_.playing;
     writeRecorded();
     fitGround();
@@ -2903,6 +2932,10 @@ void Ui::tick() {
     if (late_ >= 0 && now - pictureAt_ >= kPictureMs) { late_ = -1; pictureAt_ = now; dirty(); }
     if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
     if (turnEnc_ >= 0 && (ps.mode == Mode::Sound || ps.mode == Mode::Fx || ps.mode == Mode::Source) && now - turnAt_ < kSpringMs) dirty();   // what a turn sets swinging in a scene
+    if (uncoverWay_) {
+        if (uncovered_ >= 1.0f || now - uncoverAt_ >= 2 * kUncoverMs) uncoverWay_ = 0;   // (nobody draws, or far too slowly: it is just there)
+        dirty();
+    }
     if (ease_.on()) dirty();   // a scene still on its way to its values
     if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;

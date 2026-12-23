@@ -25,7 +25,7 @@ constexpr int kTileUs = 150;                   // K7, demo playing: raster + sen
 constexpr int kFixedUs = 1000;                // and the signatures
 
 void raster(const gfx::Canvas& cv, std::vector<uint16_t>& fb) {
-    for (int y = 0; y < gfx::kHeight; y += board::Lcd::kStripRows) cv.raster(&fb[(size_t)y * gfx::kWidth], y, board::Lcd::kStripRows);
+    for (int y = 0; y < gfx::kHeight; y += board::Lcd::kStripRows) cv.raster(&fb[(size_t)y * gfx::kWidth], y, board::Lcd::kStripRows, cv.openFrom(), cv.openTo());
 }
 
 constexpr int kPictureTop = 112, kPictureFoot = 432, kQuarterMs = 250, kStillPx = 100;   // between the knobs and the lane pill; fewer pixels is no movement
@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
             if (cv.overflowed()) fprintf(stderr, "the display list overflowed\n");
             lcd.present(cv);
             gLcdBus.writes.clear();
-            was.swap(next);
+            was = next;
             raster(cv, next);
             changed += moved(was, next);
             const int cost = kFixedUs + tileUs * (int)lcd.tilesRastered;

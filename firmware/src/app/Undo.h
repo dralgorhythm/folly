@@ -88,7 +88,7 @@ public:
     // ---- record
     // An input is about to act. `run` (not 0): the same as last time and within `window` ms of it, it is the same gesture going on.
     static constexpr uint32_t kRunMs = 1000, kNoEnd = 0xffffffffu;
-    enum Run : uint32_t { kRunNone, kRunClear, kRunTake, kRunPop, kRunMidi, kRunKnob = 1u << 31 };   // (the callers add what else tells two apart above bit 8)
+    enum Run : uint32_t { kRunNone, kRunClear, kRunTake, kRunPop, kRunMidi, kRunPick, kRunKnob = 1u << 31 };   // (the callers add what else tells two apart above bit 8)
     void begin(uint32_t now, uint32_t run = 0, uint32_t window = kRunMs) {
         const bool goesOn = run && run == run_ && (window == kNoEnd || now - lastAt_ < window);
         lastAt_ = now;

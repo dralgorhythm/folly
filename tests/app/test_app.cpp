@@ -7733,7 +7733,7 @@ static void testWorldPage() {
     r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "POUR" && r.val(7) == "-", "the arrows show slot B (Sandpile); this lane does not play it, so CHANNEL is off");
     r.turn(7, 1); ok(g.lanes[3].channel == 2, "and turning it changes nothing");
     r.key(Key::Left); ok(r.ui->face() == 0, "and back to A");
-    r.key(Key::Stop); ok(!asks(), "stopped, WORLD asks for no frame");
+    r.key(Key::Stop); r.sv.now += 5000; r.ui->tick(); ok(!asks(), "stopped, WORLD asks for no frame");
     r.key(Key::Flt2); r.sv.now += 5000; r.ui->tick(); ok(!asks(), "nor does a scene");
     r.tp.hitAtMs[r.ui->sel()] = r.sv.now; ok(asks(), "but a sound played by hand plays out in it");
     r.sv.now += 5000; r.ui->tick(); ok(!asks(), "and then it rests");
@@ -7742,7 +7742,7 @@ static void testWorldPage() {
     ok(r.ui->face() == 1 && r.val(7) == "GRAIN", "another lane selected: the page follows its slot (lane 5 taps B on GRAIN)");
     // an empty slot: nothing to turn, and the page says so
     makeDefaultProject(*r.pj);
-    ok(r.label(0) == "WORLD" && r.val(0) == "NONE" && r.cell(1).dis, "no world in the slot: the top knobs choose one (B10)");
+    ok(r.label(0) == "WORLD" && r.val(0) == "EMPTY" && r.cell(1).dis, "no world in the slot: the top knobs choose one (B10)");
     r.turn(0, 1);
     r.key(Key::Ok);
     ok(r.label(0) == "RATE" && r.pj->grounds[r.tp.pat].lanes[r.ui->sel()].source == SRC_WORLD, "chosen, three bars gives it to the lane and brings its own knobs");

@@ -152,6 +152,8 @@ class Ui : public Panel, public ViewSource {
     void easedPage(int16_t* v, int page) const;   // ... a sampler's page's
     void easedColour(int16_t* v) const;           // ... a lane's COLOUR
     void easedFx(int16_t* v, int n, int view) const;   // ... and an effect's
+    void easedWorld(worlds::SlotView& v) const override;
+    const WorldMode& worldPage() const { return worldMode_; }
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
@@ -332,6 +334,8 @@ class Ui : public Panel, public ViewSource {
     // picture is made, so it lies where it is at that very moment.
     struct Chase { float at = 0.0f, speed = 0.0f; uint32_t ms = 0; int32_t page = -1; bool on = false; };
     void chase(UiFrameState& f) const;
+    float uncovered() const;
+    mutable uint32_t uncoverSeen_ = 0;   // when that was last asked for
     mutable Ease ease_;   // heardNow, easedFx, easedLamps
     MoverTrail moverTrail_;
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once

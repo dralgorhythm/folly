@@ -33,9 +33,10 @@ struct WaitingView {
     uint16_t mutes = 0;                 // a bit a lane whose mute will flip
     uint16_t card[kTableSlots] = {};    // the card coming to each slot of the table, 0: none
     uint8_t lifts = 0;                  // a bit a slot whose card lifts
+    uint8_t worlds = 0;                 // a bit a world slot whose World was changed
     int8_t chord = -1;                  // the degree tapped, -1: none
     bool beat = false;                  // the first half of a beat: every waiting mark pulses with it
-    bool any(int8_t nextPat) const { return mutes || card[0] || card[1] || card[2] || lifts || chord >= 0 || nextPat >= 0; }
+    bool any(int8_t nextPat) const { return mutes || card[0] || card[1] || card[2] || lifts || worlds || chord >= 0 || nextPat >= 0; }
     static_assert(kTableSlots == 3, "any() asks every slot");   // count-ok: When, What, Where
 };
 
@@ -60,6 +61,8 @@ struct UiFrameState {
     int late = -1, lateValue = 0;   // a list knob turned fast: the page's picture still shows this knob at this value (Ui::pictureLater), -1 none
     int swap = -1;              // ... or has left it `swapMs` ago (gfx::Swap), -1 none
     uint32_t swapMs = kLongAgoMs;
+    int uncoverWay = 0;         // a new place is being uncovered (Panel::uncovers), 0: none
+    float uncovered = 1.0f;     // ... how much of it is, 0..1
     uint8_t shiftMap = 0;       // SHIFT held alone: how much of the panel map lies over the page (C2), in kShiftMapParts
     gfx::Moves moves;           // the clocks a scene goes by, for the selected lane
     gfx::Moments moments;       // the big moments of a set: what is in the air over HOME and the Worlds
