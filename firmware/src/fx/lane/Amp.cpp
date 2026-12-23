@@ -40,6 +40,7 @@ constexpr float kLouder[kModels][kSteps] = {{-16.0f, -7.0f, 1.2f, 10.0f}, {-2.0f
 constexpr float kDbToOct = 0.16609640f;   // dB / 20 * log2(10)
 constexpr float kListen = 1.0f / (0.2f * 44100.0f);
 constexpr int kEvery = 8;   // blocks between two settings handed on: resolving an amp is a tenth of a block, and a mover would ask for it in each
+constexpr float kToneStep = 3.0f;   // dB the tone knobs move in one of those: a preset 14 dB away is there in 30 ms, and the filters' steps on the way are not heard
 
 // The amp turns the phase of low notes, each model by its own filters (measured: BASS by half a turn at 240 Hz, where its two bands part; LEAD at 82
 // Hz; CRUNCH below 50), and the lane's own sound beside it has to go along (#1327). That is a second-order all-pass, whose corners are A and B here in
@@ -61,14 +62,14 @@ constexpr int kSides = 2;
 
 struct State {
     FxAmp* amp;
-    AmpSettings want;
+    AmpSettings want, given;   // where the knobs stand, and how far the amp has been told
     float base, baseTo, level, levelTo, trim, inE, outE;
     Corners at;     // the model's, gliding
     float open;     // 0: nothing to turn, and the filter is shut
     Lattice now;    // what the filter had at the end of the last block
     float z1[kSides], z2[kSides];
     int wait;
-    bool even, moved, set;
+    bool even, set;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "AMP's state");
 
@@ -90,7 +91,6 @@ DBOY_COLD void set(void* p, const int16_t* v, float) {
     a.presence = 0.001f * (float)v[PRESENCE];
     a.cab = v[CAB];
     a.levelDb = s.even ? 0.0f : 0.1f * (float)v[LEVEL];
-    s.moved = s.moved || !(a == s.want);
     s.want = a;
     int k = 1;
     while (k < kSteps - 1 && a.drive > kAt[k]) ++k;
@@ -98,21 +98,31 @@ DBOY_COLD void set(void* p, const int16_t* v, float) {
     const float louder = by[k - 1] + (by[k] - by[k - 1]) * (a.drive - kAt[k - 1]) / (kAt[k] - kAt[k - 1]);
     s.baseTo = s.even ? lean::fastExp2(-louder * kDbToOct) : 1.0f;
     s.levelTo = s.even ? lean::fastExp2(0.1f * (float)v[LEVEL] * kDbToOct) : 1.0f;
-    if (!s.set) { s.set = true; s.moved = false; s.amp->begin(a); s.base = s.baseTo; s.level = s.levelTo; s.trim = 1.0f; s.at = kTurn[a.model - 1]; s.open = a.lite || a.model == 1 ? 0.0f : 1.0f; s.now = lattice(0.0f, lean::fastExp2(kStill.b)); }
+    if (!s.set) { s.set = true; s.given = a; s.amp->begin(a); s.base = s.baseTo; s.level = s.levelTo; s.trim = 1.0f; s.at = kTurn[a.model - 1]; s.open = a.lite || a.model == 1 ? 0.0f : 1.0f; s.now = lattice(0.0f, lean::fastExp2(kStill.b)); }
 }
 
 void lite(void* p, bool on) {
     State& s = *(State*)p;
     if (s.want.lite == on) return;
     s.want.lite = on;
-    s.moved = true;
     s.wait = 0;
 }
 
 float process(void* p, void*, const float* l, const float* r, float* ol, float* or_, int n) {
     State& s = *(State*)p;
     if (s.wait > 0) --s.wait;
-    if (s.moved && s.wait == 0) { s.amp->set(s.want); s.moved = false; s.wait = kEvery; }
+    if (s.wait == 0 && !(s.given == s.want)) {
+        const AmpSettings was = s.given;
+        s.given = s.want;
+        if (was.model == s.want.model && was.lite == s.want.lite) {   // (another model comes in by its own fade)
+            const auto near = [](float& to, float from) { to = lean::fclamp(to, from - kToneStep, from + kToneStep); };
+            near(s.given.bassDb, was.bassDb);
+            near(s.given.midDb, was.midDb);
+            near(s.given.trebleDb, was.trebleDb);
+        }
+        s.amp->set(s.given);
+        s.wait = kEvery;
+    }
     float inE = 0.0f, outE = 0.0f, pk = 0.0f;
     for (int i = 0; i < n; ++i) {
         inE += l[i] * l[i] + r[i] * r[i];
