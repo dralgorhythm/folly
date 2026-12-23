@@ -40,10 +40,10 @@ if [ -n "$part" ]; then
     { only=$(python3 tools/test_part.py tests/build $part programs) && pick=$(python3 tools/test_part.py tests/build $part ctest); } || { fail=1; finish; }
     only="--target $only"
 fi
-runf "error|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $only
+runf "error|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $only
 mkdir -p content/data/banks
 if [ ! -f content/data/banks/BANKS.NPK ]; then echo "baking PRISM's card banks (content/data/banks/BANKS.NPK)"; runf "banks" tests/build/bake_banks content/data/wavetables content/data/banks/BANKS.NPK; fi
-runf "tests passed|tests failed|Failed|FAIL|^golden:|host tests cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
+runf "tests passed|tests failed|Failed|FAIL|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
 [ "$part" = tests ] && finish   # the content half does the rest
 
 step "the page's reading of wb_state (web/www/web-state.js is what web/src/WebState.def makes)"

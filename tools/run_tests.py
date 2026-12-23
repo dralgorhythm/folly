@@ -7,7 +7,7 @@ A leaking test killed CI's host job twice in three days (audio_test 10 GB on 202
 A dead runner leaves no test name and reads as bad luck, and on main it stops every merge. Any test process over LIMIT_MB is killed here, so its
 test fails with the reason. Watching reads /proc (Linux; elsewhere the tests just run).
 When a picture, a hit list or a generated page no longer matches its committed copy, it ends by saying what to do about that.
-Ends with the tests' processor time and the slowest five, the host tier's running cost. Reported, not gated: runners vary by 10 to 30%.
+Says first what the build before it spent its time on, if Ninja built it (it keeps each step's time). Ends with the tests' processor time and the slowest five, the host tier's running cost. Reported, not gated: runners vary by 10 to 30%.
 """
 import os, re, resource, signal, subprocess, sys, threading
 
@@ -46,9 +46,23 @@ def watch(root, done, killed):
                 os.kill(pid, signal.SIGKILL)
 
 
+def build_cost(build):
+    """One line: how long the steps of a Ninja build took, by kind, and the longest five. None for another build."""
+    try:
+        steps = [l.split("\t") for l in open(os.path.join(build, ".ninja_log")) if l[0] != "#"]
+    except OSError:
+        return None
+    took = sorted(((int(end) - int(start)) / 1000, os.path.basename(out)) for start, end, _, out, _ in steps)[::-1]
+    objects = [t for t, out in took if out.endswith(".o")]
+    return f"host build cost: {len(objects)} objects {sum(objects):.0f} s, {len(took) - len(objects)} other steps {sum(t for t, _ in took) - sum(objects):.0f} s; slowest: " + ", ".join(f"{n} {t:.0f} s" for t, n in took[:5])
+
+
 def main(argv):
     if not argv:
         sys.exit(__doc__)
+    cost = build_cost(argv[0])
+    if cost:
+        print(cost, flush=True)
     p = subprocess.Popen(["ctest", "--test-dir", argv[0], "--output-on-failure", *argv[1:]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     done, killed = threading.Event(), []
     if os.path.isdir("/proc/self"):
