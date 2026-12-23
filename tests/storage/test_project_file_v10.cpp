@@ -97,15 +97,16 @@ static void testOldNinths() {
         setLock(a.grounds[0], stepPos(3, 5), lockKeyOfStep(LS_CHORD), (int16_t)chord);
         sanitize(a, registryParams);
         std::vector<uint8_t> f = save(a);
-        ok(load(f, b) && !b.grounds[0].flatNinths && !memcmp(&a, &b, sizeof a), "a song written now has today's ninth");
+        ok(load(f, b) && !b.grounds[0].flatNinths && !memcmp(&a, &b, sizeof a), "a song written now has today's ninth and today's PEAK");
         const size_t gr = (size_t)findSection(f, kTagGround), rec = gr + 12 + 1;   // (the section's head, the Ground's number, then its first record)
         const int len = f[rec] | f[rec + 1] << 8, size = f[gr + 8] | f[gr + 9] << 8;
-        f.erase(f.begin() + (long)rec + 2 + len - 2, f.begin() + (long)rec + 2 + len);   // (flatNinths, and what came after it: fitted)
-        f[rec] = (uint8_t)(len - 2);
-        f[gr + 8] = (uint8_t)(size - 2); f[gr + 9] = (uint8_t)((size - 2) >> 8);
+        f.erase(f.begin() + (long)rec + 2 + len - 3, f.begin() + (long)rec + 2 + len);   // (flatNinths, and what came after it: fitted, plainPeak)
+        f[rec] = (uint8_t)(len - 3);
+        f[gr + 8] = (uint8_t)(size - 3); f[gr + 9] = (uint8_t)((size - 3) >> 8);
         restamp(f);
         ok(load(f, b) && b.grounds[0].flatNinths == (chord == min9), "an older one keeps its own, where it has one");
-        ok(load(save(b), a) && a.grounds[0].flatNinths == (chord == min9), "through another save");
+        ok(b.grounds[0].plainPeak && !b.grounds[1].plainPeak, "and its plain PEAK; a Ground it says nothing of is new");
+        ok(load(save(b), a) && a.grounds[0].flatNinths == (chord == min9) && a.grounds[0].plainPeak, "through another save");
     }
 }
 
@@ -905,10 +906,10 @@ static void testFactoryPhrases() {
     ok(onCard > 0 && onCard < n && same, "the card files load, each phrase byte for byte the table's");
 }
 
-// A song from before BARS followed what is in its Ground keeps the BARS it has: each Ground the file holds is the player's own.
-static void olderBars(Project& pj) {
+// A song from before BARS followed what is in its Ground keeps the BARS it has: each Ground the file holds is the player's own. Its PEAK is the plain one.
+static void olderGrounds(Project& pj) {
     static const Ground fresh = [] { Ground g; makeGround(g); return g; }();
-    for (Ground& g : pj.grounds) if (memcmp(&g, &fresh, sizeof g)) g.fitted = 0;
+    for (Ground& g : pj.grounds) if (memcmp(&g, &fresh, sizeof g)) { g.fitted = 0; g.plainPeak = 1; }
 }
 
 // An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project
@@ -922,7 +923,7 @@ static void testOldFile() {
     }
     ok(!f.empty() && load(f, b), "the pre-H02 file loads");
     makeTypical(a);
-    olderBars(a);
+    olderGrounds(a);
     takeKeyTrims(a, b);
     keepMischief(a);
     ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte (its COMP was off, so it has today's ATTACK, RELEASE and MAKEUP)");
@@ -1234,7 +1235,7 @@ static void testFieldOrder() {
         fclose(in);
     }
     makeEveryField(a);
-    olderBars(a);
+    olderGrounds(a);
     for (Sound& so : a.sounds) so.stacks = 1;   // (the song is older than the rule of app/ChordSound.h, so its chords stay as they were)
     keepMischief(a);
     ok(!f.empty() && load(f, b), "every_field.nmpj loads");
