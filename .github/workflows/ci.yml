@@ -7,7 +7,7 @@ name: CI
 #                Two jobs at once, tests and content (check_all --part; tools/test_part.py says what is in each).
 #   T2 arm       an input of the ARM binary changed: the link, its size table, the memory ratchet, the kernels under QEMU, ccache.
 #   T3 wasm      an input of the WASM binaries changed: the WASM build and the web tests (emsdk cached, ccache).
-#   T4 browser   the site in headless Chrome, on main after merges land; on a pull request only when it edits web/test.
+#   T4 browser   the site in headless Chrome, on main after merges land; on a pull request only when it edits web/test or web/www.
 # Pull requests run T0-T3 and merge on their own green without rebasing onto a moved main (tools/merge_pr.py). Main runs every tier
 # whose exact inputs have no pass marker on this runner image yet (pass-<tier>-<inputs hash>-<image> in the Actions cache), so one main
 # run covers every merge since the last, and runs queue rather than cancel. A red main reverts the PR that broke it when only one PR in
@@ -63,7 +63,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = pull_request ]; then
             python3 tools/ci_changes.py HEAD^1 >> "$GITHUB_OUTPUT"
-            git diff --quiet HEAD^1 HEAD -- web/test || echo "site_tests=true" >> "$GITHUB_OUTPUT"   # a PR runs the browser tests only when it edits them (#656 broke its own)
+            git diff --quiet HEAD^1 HEAD -- web/test web/www || echo "site_tests=true" >> "$GITHUB_OUTPUT"   # a PR runs the browser tests when it edits them or the page (#656 and #1258 broke main)
           else
             python3 tools/ci_changes.py --all >> "$GITHUB_OUTPUT"
           fi
