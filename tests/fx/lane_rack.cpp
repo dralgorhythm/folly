@@ -127,6 +127,24 @@ int main() {
         printf("     sharpest corner %.5f\n", corner(got));
         ok(peak(got) > 0.1f && corner(std::vector<float>(got.begin() + 8 * kBlock, got.end())) < 0.004f, "WET opened under a held tone: no edge in what comes out");
     }
+    {   // there are cap::kAmpSlots amps, for the parts' own and the slots' together
+        Rig a;
+        for (int p = 0; p < cap::kAmpSlots; ++p) a.f.amp[p][0] = 2;   // count-ok: CRUNCH
+        a.play(1, 0.1f);
+        const uint8_t all = a.s->ampHeld();
+        a.put(5, unit::LaneAmp, 1000);
+        a.play(1 << 5, 0.3f);
+        const bool waits = a.s->lanes().cost(5) == 0.0f && a.s->ampHeld() == all;
+        a.f.amp[0][0] = 0;   // a part lets go
+        a.play(1 << 5, 0.3f);
+        ok(waits && a.s->lanes().cost(5) > 0.0f, "an AMP in a slot waits for one a part has, and takes it when the part lets go");
+        a.f.amp[0][0] = 2;   // count-ok: and wants it back
+        a.play(1, 0.3f);
+        const bool dry = !(a.s->ampHeld() & 1);
+        a.s->setLane(5, fx::lane::Settings());
+        a.play(1, 0.3f);
+        ok(dry && (a.s->ampHeld() & 1), "... and the other way round");
+    }
     {   // the shared REVERB hears the lane with its effect on it
         Rig a;
         a.f.send[1][1] = 127;
