@@ -66,16 +66,16 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | FX duck | 85 | the lane's level goes by, a ball in the dent for every hit of the source (gfx/pages/FxPicture.cpp) |
 | FX comp | 90 | the mix goes by as it comes and as it leaves, under the bar of THRESH (gfx/pages/FxPicture.cpp) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
-| PRISM osc 2 | 196 | the wave and the lights standing on it swell with each note, and one wave melts into the next (gfx/PrismFace) |
-| PRISM voice | 32 | the strings on the keyboard swing while the note is loud, their lights with them |
+| PRISM osc 2 | 193 | the wave and the lights standing on it swell with each note, and one wave melts into the next (gfx/PrismFace) |
+| PRISM voice | 30 | the strings on the keyboard swing while the note is loud, their lights with them |
 | PRISM filter | 177 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
 | PRISM amp | 10 | a bead on the envelope |
 | PRISM filter 2 | 199 | two curves move while the envelope falls and the lights with them (L19 aim ~60: over; under 33 ms a picture by estimate) |
 | PRISM mod | 8 | a bead on the LFO's wave |
-| PRISM grit | 196 | as PRISM osc 2 |
+| PRISM grit | 193 | as PRISM osc 2 |
 | DRUM excite | 113 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
 | DRUM body | 113 | as DRUM excite |
-| DRUM more | 90 | the two layers' waves swell with each hit (gfx/HitFace.cpp) |
+| DRUM more | 81 | the two layers' waves swell with each hit (gfx/HitFace.cpp) |
 | MODAL body | 145 | the autumn pond (gfx/scenes): the mallet falls, six rings light one after another and dim each over its own decay, the koi leaps and swims back |
 | FM excite | 57 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
 | METAL body | 145 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
@@ -84,8 +84,8 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 42 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed; the sun glides over (R14) |
 | SAMPLER sample | 92 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
-| SAMPLER loop | 110 | the wave swells with each hit and a light goes round the loop at its own pace (gfx/pages/Sound.cpp) |
-| SAMPLER slice | 190 | the pieces lie on the water and bob, the one that plays lights up and a light goes over it (gfx/pages/Slices.cpp) |
+| SAMPLER loop | 101 | the wave swells with each hit and a light goes round the loop at its own pace (gfx/pages/Sound.cpp) |
+| SAMPLER slice | 128 | the pieces lie on the water and bob, the one that plays lights up and a light goes over it (gfx/pages/Slices.cpp) |
 | SAMPLER filter | 194 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
 | SOURCE world | 22 | the world that plays the lane, by night, and the lane's last pass |
 | SOURCE ring | 112 | a light hops from stone to stone and lands as each sounds: it lights the stone and the air round it, and a ripple runs out over the grass (mean 44; about 20 ms at worst by estimate) |

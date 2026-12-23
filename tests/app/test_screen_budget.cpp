@@ -63,7 +63,7 @@ const std::vector<View>& budgetViews() {
         {"SAMPLER sample", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); }, nullptr},
         {"SAMPLER filter", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT); r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 90; }, nullptr},
         {"SAMPLER loop", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.page(8, lanePageIndex(PG_SMP))[3] = 2; r.page(8, lanePageIndex(PG_LOOP))[LP_XFADE] = 30; r.soundPage(PG_LOOP); }, nullptr},
-        {"SAMPLER slice", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); int16_t* s = r.page(8, lanePageIndex(PG_SLC)); s[SLC_MODE] = SLICE_STEP; s[SLC_GRID] = 2; s[SLC_RANDOM] = 60; r.soundPage(PG_SLC); }, nullptr},
+        {"SAMPLER slice", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); int16_t* s = r.page(8, lanePageIndex(PG_SLC)); s[SLC_MODE] = SLICE_STEP; s[SLC_GRID] = 2; s[SLC_RANDOM] = 60; r.soundPage(PG_SLC); for (int i = 0; i < 300; ++i) { r.sv.now += 11; r.ui->tick(); } }, [](Rig& r, int f) { r.tp.hitSlice[8] = (uint8_t)(f / 15 % 8); }},   // (it cuts when the hand has rested)
         {"DRUM more", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt1, 1); }, nullptr},
         // the song page: the demo's Grounds as a roll, its worlds' holes punched as they play
         {"SONG roll", [](Rig& r) {

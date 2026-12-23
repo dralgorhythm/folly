@@ -64,7 +64,7 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         g.round[k] = toward(g.round[k], turns, up);
         const float glow = (float)g.lit[k] / 255.0f, way = (float)g.round[k] / 255.0f;
         // They lie on the water. RANDOM shakes them loose from the line, each its own way, and the one that plays is back in it
-        const float loose = 0.5f * (random + sqrtf(random)) * (1.0f - 0.8f * glow) * (22.0f + 40.0f * spread(k, 0.382f)) * (k % 2 ? -1.0f : 1.0f) + 4.0f * lit * scenes::swaying(f.moves.runMs, 2200, 0.9f * (float)k);
+        const float loose = (0.65f * random + 0.35f * sqrtf(random)) * (1.0f - 0.8f * glow) * (26.0f + 46.0f * spread(k, 0.382f)) * (k % 2 ? -1.0f : 1.0f) + 4.0f * lit * scenes::swaying(f.moves.runMs, 2200, 0.9f * (float)k);
         const int mid = kRow + scenes::nearest(loose);
         const float amp = (108.0f + 26.0f * glow) / 32767.0f;
         const float per = (float)(s1 - s0) / ((float)wide * g.fills);
