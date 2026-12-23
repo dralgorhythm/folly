@@ -120,7 +120,8 @@ class Panel {
     int laneSample(int ln) const { return pj_.sounds[ln].params[kSampleKey]; }   // the sample a sampler lane's sound plays (unclamped)
     int soundValue(int ln, int page, int param) const {   // a lane's sound's knob, by today's page (a sampler's lane pages and GLOBAL, or CATHODE's)
         const int row = isSamplerPart(ln) && page != PG_GLOB ? lanePageIndex(page) : page;
-        return row < 0 ? 0 : pj_.sounds[ln].params[row * kParamsPerPage + param];
+        const int at = row * kParamsPerPage + param;
+        return at < 0 || at >= cap::kSoundParams ? 0 : pj_.sounds[ln].params[at];
     }
     int lockKeyFor(int page, int param) const;   // the current sound's knob; -1: it can't be locked (the amp, the chorus send)
     static int16_t toLock(int key, int v);

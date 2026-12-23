@@ -64,7 +64,7 @@ static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
             w = 4 + 12 * s.y / NearField::kSpan;
             lit = 120 + 135 * s.x / NearField::kSpan;
         } else {
-            a.x = (int16_t)(kFieldX + 4 + (kFieldW - 8) * (2 * loose++ + 1) / (2 * apart));
+            a.x = (int16_t)(kFieldX + 4 + (kFieldW - 8) * (2 * loose++ + 1) / (2 * (apart > 0 ? apart : 1)));
             a.y = kNoPlaceY;
         }
         if (row % skip == 0) cv.fill(a.x - w / 2, a.y - 2, w, 5, a.c, lit);

@@ -38,7 +38,7 @@ ExportCols exportCols(const Project& pj, int song) {
             const int len = g.lanes[li].len ? g.lanes[li].len : 1;
             const bool smp = samplerOf(pj, li);
             for (uint32_t i = 0; i < steps; ++i)
-                if (stepView(g, li, (int)(i % (uint32_t)len), false, smp).on) c.hit[(uint64_t)(at + i) * (uint32_t)c.n / total] |= (uint16_t)(1u << li);
+                if (stepView(g, li, (int)(i % (uint32_t)len), false, smp).on) if (const uint32_t x = (uint32_t)((uint64_t)(at + i) * (uint32_t)c.n / total); x < (uint32_t)ExportCols::kMost) c.hit[x] |= (uint16_t)(1u << li);
         }
         at += steps;
     }

@@ -218,14 +218,18 @@ int SlotPages::presetOf(const Record& r) {
     return -1;
 }
 
+// A song or a kit lands in the audio interrupt, so the effect in a place can be another by the time its values are read (its words, its presets): held to its own table
+static const char* word(const EffectDesc& d, int k, int i) { const core::ParamDef& p = d.params[k]; return p.list && i >= p.lo && i <= p.hi ? p.list[i] : ""; }
+static const char* presetName(const EffectDesc& d, int i) { return i >= 0 && i < d.nPresets ? d.presets[i].name : ""; }
+
 void SlotPages::title(Text& t) const {
     const EffectDesc* const d = desc();
     if (!d) { t.add(record().effect == core::kNoUnit ? "EMPTY" : "UNKNOWN EFFECT"); return; }
     t.add(d->name);
-    if (models(*d) > 1 && strcmp(d->name, d->params[MODEL].list[record().v[MODEL]])) t.add(GLYPH_DOT).add(d->params[MODEL].list[record().v[MODEL]]);
+    if (const char* const m = word(*d, MODEL, record().v[MODEL]); models(*d) > 1 && strcmp(d->name, m)) t.add(GLYPH_DOT).add(m);
     if (offHere()) t.add(GLYPH_DOT "OFF IN G").num((int)(&p_.pattern() - p_.project().grounds) + 1);
     else if (rests(place_)) t.add(GLYPH_DOT "RESTING");
-    else if (const int at = preset(); at >= 0) t.add(GLYPH_DOT).add(d->presets[at].name);
+    else if (const int at = preset(); at >= 0) t.add(GLYPH_DOT).add(presetName(*d, at));
 }
 
 SlotPages::Presets SlotPages::presets() const {
@@ -255,10 +259,10 @@ Choices SlotPages::choices() const {
 }
 const char* SlotPages::choiceName(int i) const {
     const EffectDesc* const d = find(coming().effect);
-    if (choice_ == Model && d) return d->params[MODEL].list[i];
-    if (choice_ != Preset || !d) return i ? fx::lane::at(i - 1)->name : "EMPTY";
+    if (choice_ == Model && d) return word(*d, MODEL, i);
+    if (choice_ != Preset || !d) return i > 0 && i <= count() ? fx::lane::at(i - 1)->name : "EMPTY";
     const bool own = presets().own;
-    return own && !i ? "YOUR OWN" : d->presets[i - own].name;
+    return own && !i ? "YOUR OWN" : presetName(*d, i - own);
 }
 
 const uint8_t* SlotPages::knobs() const {
@@ -273,7 +277,9 @@ void SlotPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindi
     for (int i = up ? kKnobs - 1 : 0; k && !dark_ && i < kKnobs; ++i) if (k[i] != kNoValue) setBind(b, i, (int16_t)(Value + k[i]), p_.ps.sel);   // (WET stays while choosing)
 }
 
-void SlotPages::formatValue(Text& out, const EffectDesc& d, const int16_t* v, int k) {
+void SlotPages::formatValue(Text& out, const EffectDesc& d, const int16_t* own, int k) {
+    int16_t v[cap::kFxValues];
+    for (int i = 0; i < d.nParams; ++i) v[i] = (int16_t)clampi(own[i], d.params[i].lo, d.params[i].hi);
     const Real r = d.real ? d.real(v, k) : Real{};
     if (r.in == In::None) formatDisplay(out, d.params[k], v[k]);
     else formatReal(out, r.in == In::Hz ? FxUnit::Hz : r.in == In::Ms ? FxUnit::Ms : FxUnit::Sec, r.x);
@@ -282,7 +288,7 @@ void SlotPages::formatValue(Text& out, const EffectDesc& d, const int16_t* v, in
 bool SlotPages::describe(const Bind& b, int, Cell& c) const {
     const EffectDesc* const d = desc();
     if (b.id >= Value && b.id < kTagEnd) {
-        if (!d) return false;
+        if (!d || b.id - Value >= d->nParams) return false;
         const core::ParamDef& def = d->params[b.id - Value];
         c.label.add(def.name);
         int16_t v[cap::kFxValues];
@@ -304,7 +310,7 @@ bool SlotPages::describe(const Bind& b, int, Cell& c) const {
             break;
         case Model:
             c.label.add("MODEL");
-            if (n) c.value.add(n->params[MODEL].list[soon.v[MODEL]]); else c.value.add("-");
+            if (n) c.value.add(word(*n, MODEL, soon.v[MODEL])); else c.value.add("-");
             if (n && models(*n) > 1) countTag(c.tag, soon.v[MODEL] + 1, models(*n));   // count-ok: one model is no choice
             else { c.dis = true; c.why = n ? Toast::OnlyOneSetting : none; }
             break;
@@ -312,7 +318,7 @@ bool SlotPages::describe(const Bind& b, int, Cell& c) const {
             c.label.add("PRESET");
             if (!n) { c.value.add("-"); break; }
             const Presets s = presets();
-            c.value.add(s.at >= s.own ? n->presets[s.at - s.own].name : "YOUR OWN");
+            c.value.add(s.at >= s.own ? presetName(*n, s.at - s.own) : "YOUR OWN");
             if (s.at >= 0) countTag(c.tag, s.at + 1, s.n);
             break;
         }
@@ -327,7 +333,7 @@ bool SlotPages::describe(const Bind& b, int, Cell& c) const {
 
 float SlotPages::bar(const Bind& b) const {
     const EffectDesc* const d = desc();
-    if (b.id >= Value && b.id < kTagEnd) return d ? travelOf(d->params[b.id - Value], d->params[b.id - Value].hi, shown(b.id - Value)) : -1.0f;
+    if (b.id >= Value && b.id < kTagEnd) return d && b.id - Value < d->nParams ? travelOf(d->params[b.id - Value], d->params[b.id - Value].hi, shown(b.id - Value)) : -1.0f;
     int value, lo, hi;
     return place(b, value, lo, hi) && hi > lo ? (float)(value - lo) / (float)(hi - lo) : 0.0f;
 }
@@ -364,7 +370,7 @@ bool SlotPages::apply(const Bind& b, int d) {
     if (resting(p_.clock().nowMs())) return true;
     if (b.id >= Value && b.id < kTagEnd) {   // (its knobs are the effect's that is in place: not one still on its way) the lane on show, or another held with it: the same effect there, wherever it stands
         const EffectDesc* const e = desc();
-        if (!e) return true;
+        if (!e || b.id - Value >= e->nParams) return true;
         const int i = b.id - Value, lane = b.arg;
         if (p_.lockOpen()) { p_.lockTo(lockKey(i), (int16_t)turnedParam(e->params[i], e->params[i].hi, shown(i), d)); return true; }
         Record* r = nullptr;
@@ -389,6 +395,7 @@ bool SlotPages::apply(const Bind& b, int d) {
         case Preset: {
             const Presets has = presets();
             if (!has.n) return true;
+            if (has.n - has.own > e->nPresets) return true;
             const int to = has.at < 0 ? (d > 0 ? 0 : has.n - 1) : clampi(has.at + by, 0, has.n - 1);
             Record r = record();   // (WET is the player's: no preset moves it)
             memcpy(r.v + MODEL, (has.own && !to ? pick_.first()->r.v : e->presets[to - has.own].v) + MODEL, sizeof(int16_t) * (e->nParams - MODEL));

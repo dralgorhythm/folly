@@ -114,12 +114,21 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f, uint
 static void showLate(const UiFrameState& f, const engines::PageDef& pg, int16_t* v, int n) {
     if (f.late >= 0 && f.late < cap::kPageKnobs && pg.knob[f.late] < n) v[pg.knob[f.late]] = (int16_t)f.lateValue;
 }
-static Swap swapOf(const UiFrameState& f, const engines::PageDef& pg) {
-    return f.swap >= 0 && f.swap < cap::kPageKnobs ? Swap{pg.knob[f.swap], f.lateValue, f.swapMs} : Swap{};
+static void inRange(UnitId engine, int16_t* v, int n) {
+    int nd = 0;
+    const core::ParamDef* defs = engines::paramsOf(engine, &nd);
+    for (int i = 0; i < n && i < nd; ++i) v[i] = v[i] < defs[i].lo ? defs[i].lo : v[i] > defs[i].hi ? defs[i].hi : v[i];
+}
+static Swap swapOf(const UiFrameState& f, const engines::PageDef& pg, UnitId engine) {
+    if (f.swap < 0 || f.swap >= cap::kPageKnobs) return Swap{};
+    int nd = 0;
+    const core::ParamDef* defs = engines::paramsOf(engine, &nd);
+    const int k = pg.knob[f.swap];
+    return k < nd && f.lateValue >= defs[k].lo && f.lateValue <= defs[k].hi ? Swap{pg.knob[f.swap], f.lateValue, f.swapMs} : Swap{};
 }
 static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
-    const Sound& so = pj.sounds[ui.part()];
+    const Sound so = pj.sounds[ui.part()];
     const int W = kWidth, H = kMainH, T = kMainTop, page = ui.page(), pos = ui.lockPos();
     if (so.engine == core::unit::Prism && page >= kFaceEngine) {
         int np = 0;
@@ -130,9 +139,11 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         const engines::PageDef& pg = pages[enginePageOf(page)];
         const bool scene = hasScene(so.engine, pg);
         showLate(f, pg, v, engines::prism::kParams);
+        inRange(so.engine, v, engines::prism::kParams);
         const int cutoff = v[engines::prism::CUTOFF];
         if (scene && pos < 0) ui.heardNow(v, engines::prism::kParams);
-        drawPrismFace(cv, pg, PrismFaceIn{v, cutoff, scene ? ui.laneMs() : 0, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, scene ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast), swapOf(f, pg)});
+        inRange(so.engine, v, engines::prism::kParams);
+        drawPrismFace(cv, pg, PrismFaceIn{v, cutoff, scene ? ui.laneMs() : 0, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, scene ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast), swapOf(f, pg, so.engine)});
         return;
     }
     if (page >= kFaceEngine) {
@@ -143,9 +154,11 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         shownParams(ui.pattern(), pos, so, v, nd);
         if (enginePageOf(page) < np) {
             showLate(f, pages[enginePageOf(page)], v, nd);
-            const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(so.engine + kCast), swapOf(f, pages[enginePageOf(page)])};
+            inRange(so.engine, v, nd);
+            const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(so.engine + kCast), swapOf(f, pages[enginePageOf(page)], so.engine)};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
                 if (pos < 0) ui.heardNow(v, nd);
+                inRange(so.engine, v, nd);
                 for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);   // (a scene shows the turn; a wave face plays the values)
                 scene(cv, in, kPartHex[ui.part()]);
                 return;
