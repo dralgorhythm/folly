@@ -81,9 +81,9 @@ const EffectDesc* at(int i);
 int count();
 
 void defaults(const EffectDesc& d, int16_t* v);
-// What each record costs while it runs, and in its cheaper way (the same, if it has none), for the governor: 0 with its WET at 0.
+// What each record costs while it runs, and in its cheaper way (the same, if it has none), for the governor: 0 with its WET at 0, unless a mover opens it (`opened`, a bit a record).
 struct Units { float full[cap::kLaneFx], lite[cap::kLaneFx]; };
-Units unitsOf(const Settings& s);
+Units unitsOf(const Settings& s, uint8_t opened = 0);
 
 // What an EXP knob reads: 0..1000 on the turn, `lo` to `hi` by equal ratios. No libm.
 float expo(int permille, float lo, float hi);

@@ -5,8 +5,8 @@
     */src/views/*(.text .text.*)
     */src/worlds/*Face.cpp.*(.text .text.*)
     */src/app/modes/*(.text .text.*)
-    /* The presets' and hits' pictures, and what runs once for a press or a load. None of it runs while the audio waits (AudioHold): a file whose
-       functions do belongs in packed_panel.ld, until a card has shown what that costs. */
+    /* The presets' and hits' pictures, and what runs once for a press or a load. How much of it one stretch with the audio held
+       (AudioHold) may run is limited: pack_image.py --check, HELD_MOST. */
     */src/gfx/PrismFace.cpp.*(.text .text.*)
     */src/gfx/Heard.cpp.*(.text .text.*)
     */src/gfx/Spectrum.cpp.*(.text .text.*)
@@ -35,10 +35,13 @@
     */src/board/Card.cpp.*(.text .text.*)
     */ff.c.*(.text .text.*)
     */src/app/ProjectFile.cpp.*(.text .text.*)
-    /* MIDI's knobs and notes for the panel, and the card's own test */
+    /* The panel, and the card's own test. Not UiMarks.cpp: it holds the audio for every frame. */
+    */src/app/Ui.cpp.*(.text .text.*)
     */src/app/UiMidi.cpp.*(.text .text.*)
     */src/app/UiFinds.cpp.*(.text .text.*)
     */src/app/UiKnock.cpp.*(.text .text.*)
+    */src/app/UiMovers.cpp.*(.text .text.*)
+    */src/app/UiShow.cpp.*(.text .text.*)
     */src/board/CardSoak.cpp.*(.text .text.*)
     /* Files of which a part runs while the audio waits, or in an interrupt, and stays: by function. A preset's file, the samples made
        at start-up and their tags. A name that is no longer there packs nothing: the ledger's FLASH line shows it. */

@@ -52,6 +52,12 @@ class ModeController {
     // A key pressed while this mode is on screen, before Ui's own handling. True: done. False: falls through to Ui (the keys that do the same everywhere,
     // and this mode's keys where it has nothing of its own to do).
     virtual bool key(Key k) { (void)k; return false; }
+
+    // A knob that is part of a longer choice: all its turns, and those of every other knob with the same number, are one step of UNDO, however long
+    // between them. 0: it is not.
+    virtual uint32_t visit(const Bind& b) const { (void)b; return 0; }
+    // Another input is about to act: what waits for the hand to rest happens now.
+    virtual void rest() {}
     // (no cycleView: a key opens one page and again goes home, design 11; a page's faces are the arrows', Ui::stepFace)
 };
 

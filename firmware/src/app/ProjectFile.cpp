@@ -198,8 +198,6 @@ constexpr uint16_t kSectionVersion = 1;
 // The size of one table record as written now (a reader takes what it knows of a longer one and defaults what a shorter one lacks).
 constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSlotBytes = 2 + 2 * cap::kFxValues, kSliceBytes = 7, kChordSlotBytes = 2;
 enum LockKind : uint8_t { LK_PARAM, LK_STEP, LK_SLOT };   // append-only: a lock names a ParamId, a step extra (LockStep), or a value of the lane's own effect (index: record * kSlotStride + value; the unit is the effect)
-constexpr int kSlotStride = 16;   // count-ok: the file's, whatever cap::kFxValues is
-static_assert(cap::kFxValues <= kSlotStride, "a value has its place in LK_SLOT's index");
 constexpr int kSkipChunk = 64;
 
 // ---- writing: every encoder writes into memory, once. A record's length is filled in when the record has been written, and the header, which has

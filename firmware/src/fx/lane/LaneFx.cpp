@@ -26,10 +26,10 @@ const EffectDesc* find(UnitId id) {
 void defaults(const EffectDesc& d, int16_t* v) {
     for (int i = 0; i < cap::kFxValues; ++i) v[i] = i < d.nParams ? d.params[i].def : 0;
 }
-DBOY_COLD Units unitsOf(const Settings& s) {
+DBOY_COLD Units unitsOf(const Settings& s, uint8_t opened) {
     Units u;
     for (int k = 0; k < cap::kLaneFx; ++k) {
-        const EffectDesc* d = s.rec[k].v[WET] > 0 ? find(s.rec[k].effect) : nullptr;
+        const EffectDesc* d = s.rec[k].v[WET] > 0 || ((opened >> k) & 1u) ? find(s.rec[k].effect) : nullptr;
         u.full[k] = d ? d->cost(s.rec[k].v) : 0.0f;
         u.lite[k] = d && d->liteCost ? d->liteCost(s.rec[k].v) : u.full[k];
     }
@@ -250,6 +250,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             if (!fed()) { s.wet.snap(s.wet.tgt); continue; }   // nothing goes through it: nothing to glide
             s.asleep = false;
             s.quiet = 0;
+            if (!heard) s.wet.snap(s.wet.tgt);   // (the sound starts here: a WET that comes up under it would let its start through dry)
             s.fadeIn = heard && s.wet.cur == 0.0f ? kFadeIn : 0;   // WET opens under a sound: what the effect hears of it comes up, or the edge would echo as a click. One that slept with its WET up slept in silence: there is no edge
         }
         const EffectDesc& d = *s.u->d;

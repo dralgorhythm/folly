@@ -187,6 +187,8 @@ constexpr int kLockFx = kLockStep + kLockSteps;                     // key kLock
 constexpr int kLockSlot = kLockFx + app::kFxLockRows;                // key kLockSlot + record * cap::kFxValues + k: value k of the lane's own effect in that record
 constexpr int kSlotKeys = cap::kLaneFx * cap::kFxValues, kLockEnd = kLockSlot + kSlotKeys;
 static_assert(kLockEnd <= 256, "a lock key is a byte");
+constexpr int kSlotStride = 16;   // count-ok: a file's (a lock's index, a knob move's), whatever cap::kFxValues is: value k of record r is r * kSlotStride + k
+static_assert(cap::kFxValues <= kSlotStride && cap::kLaneFx * kSlotStride <= 256, "a value has its place in a byte");
 constexpr uint8_t slotLockKey(int record, int value) { return (uint8_t)(kLockSlot + record * cap::kFxValues + value); }
 // A step's lock on its sound's COLOUR (any parameter but the two sends, which keep PG_FXSEND): run-time keys kRtColourLock + colour::Param.
 // They ride the effects set (app::lockIsFx: fxSet / fxRelease hold them for the step), and the lane's COLOUR follows (audio/Resolver.h colour()).
@@ -442,8 +444,9 @@ enum class MoveKind : uint8_t {
     Fx,       // unit, index: the effect's ParamId; at: the lane of an amp, else 0
     World,    // unit: the world; index: its knob, or kKnobMischief; at: the world slot
     Energy,   // the Ground's resting ENERGY
+    Slot,     // unit: the effect in one of the lane's slots; index: its record * kSlotStride + the value's; at: the lane
 };
-constexpr int kMoveKinds = (int)MoveKind::Energy + 1;
+constexpr int kMoveKinds = (int)MoveKind::Slot + 1;
 struct SongKnob {
     UnitId unit;
     MoveKind kind;

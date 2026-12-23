@@ -63,7 +63,7 @@ struct Rig {
     SampleLib lib;
     std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
     Rig() { buildFactorySamples(lib, store.data(), store.size()); }
-    double level(const Project& song, int only, std::vector<float>* heard = nullptr) {   // RMS dBFS of the song with lane `only` alone (-1: all of them)
+    double level(const Project& song, int only, std::vector<float>* heard = nullptr, float rest = 0.0f) {   // (after `rest` seconds stopped) RMS dBFS of the song with lane `only` alone (-1: all of them)
         auto pj = std::make_unique<Project>(song);
         if (only >= 0) {
             for (int l = 0; l < kLanes; ++l) pj->sounds[l].mute = l != only;
@@ -72,9 +72,10 @@ struct Rig {
         Transport tp;
         auto inst = std::make_unique<audio::Instrument>();
         inst->init(kRate, *pj, tp, lib);
+        float l[kBlock], r[kBlock];
+        for (int b = 0; b < (int)(rest * kRate / kBlock); ++b) { inst->beginBlock(); inst->render(l, r, kBlock); }
         tp.playing = 1;
         tp.playGen = 1;
-        float l[kBlock], r[kBlock];
         double sum = 0;
         const int blocks = (int)(kSeconds * kRate / kBlock);
         for (int b = 0; b < blocks; ++b) {
@@ -324,6 +325,25 @@ void oldAmp(Rig& rig) {
     printf("  an old amp in a slot: %.2f dB, was %.2f; %.1f dB apart\n", loudNow, loud, 10 * log10(sum / (err + 1e-20)));
     ok(loud > -60 && fabs(loud - loudNow) < 0.1 && sum > 300 * err, name, "it sounds as it did, 25 dB over what differs");
 
+    // the first note, after silence: the amp is in from its start, however much softer it plays than what goes in (issue 1366)
+    was->fx.amp[kLane][7] = 10;   // (LEVEL)
+    *now = *was;
+    oldAmpsMove(*now);
+    a.clear();
+    b.clear();
+    rig.level(*was, kLane, &a, 1.0f);
+    rig.level(*now, kLane, &b, 1.0f);
+    const auto first = [](const std::vector<float>& x) {
+        size_t from = 0;
+        while (from < x.size() && fabsf(x[from]) < 1e-5f) ++from;
+        float top = 0.0f;
+        for (size_t i = from; i < x.size() && i < from + 8820; ++i) top = std::max(top, fabsf(x[i]));   // (100 ms, both sides)
+        return 20.0 * log10(top + 1e-9);
+    };
+    printf("  its first note's peak: %.2f dB, was %.2f\n", first(b), first(a));
+    ok(first(a) > -90 && first(b) < first(a) + 0.5, name, "its first note comes through the amp, not dry");
+    memcpy(was->fx.amp[kLane], kSet, sizeof kSet);
+
     // among effects of the lane's own, with locks: read as an old file
     so.slots.rec[0].effect = core::unit::LaneDelay;
     so.slots.rec[2].effect = core::unit::LaneCrush;
@@ -360,7 +380,13 @@ void oldAmp(Rig& rig) {
     was->sounds[kLane].slots = {};
     was->rowLen = 1;
     was->moves.v[was->moves.n++] = SongMove{core::unit::FxAmp, 0, 0, 40, MoveKind::Fx, 1, kLane, 0};
-    ok(load() && back->fx.amp[kLane][0] == 2 && !back->sounds[kLane].slots.any(), name, "and so does one whose DRIVE the song turns");
+    was->moves.v[was->moves.n++] = SongMove{core::unit::FxAmp, 8, 1, 127, MoveKind::Fx, 1, kLane, 0};
+    was->moves.v[was->moves.n++] = SongMove{core::unit::FxAmp, 8, 1, 127, MoveKind::Fx, 1, kOther, 0};
+    ok(load() && soundsAmp(back->sounds[kLane].slots) == 0 && back->moves.n == 3 && back->moves.v[0].at == kOther && back->moves.v[0].kind == MoveKind::Fx, name, "one whose DRIVE the song turns goes too");
+    const SongKnob drive{core::unit::LaneAmp, MoveKind::Slot, 2, kLane};
+    ok(knobOf(back->moves.v[1]) == drive && back->moves.v[1].value == old_amp::toSlot(1, 40) && back->moves.v[2].step == 8 && back->moves.v[2].jump && back->moves.v[2].value == 1000, name, "with the song's turns of it");
+    *was = *back;
+    ok(load() && !memcmp(&back->moves, &was->moves, sizeof(MoveList)), name, "which are saved and load again");
 }
 
 int main() {
