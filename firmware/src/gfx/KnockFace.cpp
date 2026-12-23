@@ -56,19 +56,20 @@ void ring(Canvas& cv, uint32_t ageMs) {
     for (int row = -h; row <= h; ++row) {   // its left and its right edge, row by row: each reaches in to where the row beyond it ends
         const auto half = [w, h](int r) { const float t = (float)r / ((float)h + 0.5f); return t * t < 1.0f ? nearest(w * sqrtf(1.0f - t * t)) : 0; };
         const int out = half(row), in = half(row + (row < 0 ? -1 : 1)), e = out - in > P ? out - in : P;
-        for (int side = 0; side < 2; ++side) cv.fill(side ? x + out - e : x - out, y + row * P, e, P, kRing, a);
+        for (const int at : {x - out, x + out - e}) cv.fill(at, y + row * P, e, P, kRing, a);
     }
 }
 // The windmill on the hill, always turning, slowly; and the far house's chimney
 void quiet(Canvas& cv, uint32_t ms) {
     const float turn = (float)(ms % 17952u) * (2.0f * scenes::kPi / 17952.0f);
-    for (int k = 0; k < 4; ++k) {
+    constexpr int kSails = 4, kLong = 11;
+    for (int k = 0; k < kSails; ++k) {
         const float c = cosf(turn + scenes::kPi * 0.5f * (float)k), s = sinf(turn + scenes::kPi * 0.5f * (float)k);
-        for (int d = 2; d < 11; ++d) dab(cv, (float)kMillX + c * (float)(d * P), (float)kMillY + s * (float)(d * P), d % 3 ? 235 : 150);
+        for (int d = 2; d < kLong; ++d) dab(cv, (float)kMillX + c * (float)(d * P), (float)kMillY + s * (float)(d * P), d % 3 ? 235 : 150);
     }
-    constexpr uint32_t kPuffMs = 5200;
-    for (uint32_t k = 0; k < 3; ++k) {
-        const float u = (float)((ms + k * kPuffMs / 3) % kPuffMs) / (float)kPuffMs;
+    constexpr uint32_t kPuffMs = 5200, kPuffs = 3;
+    for (uint32_t k = 0; k < kPuffs; ++k) {
+        const float u = (float)((ms + k * kPuffMs / kPuffs) % kPuffMs) / (float)kPuffMs;
         const int r = 4 + nearest(5.0f * u);
         art::disc(cv, 352 + nearest(20.0f * u * u + 4.0f * sinf(u * 5.0f)), 192 - nearest(50.0f * u), r, kSmoke, nearest(110.0f * clamp1(u * 5.0f) * (1.0f - u)), true);
     }
@@ -82,7 +83,7 @@ void drawKnock(Canvas& cv, const KnockScene& s) {
     const float far = scenes::struckFor((float)s.farMs * (s.farLong ? 0.28f : 0.7f));
     if (far > 0.0f) {
         glow(cv, kFarX, kFarY, 84, far);
-        for (int x = 324; x <= 336; x += 4 * P) cv.fill(x, 228, 3 * P, 6 * P, kFlame, nearest(255.0f * clamp1(far * 1.6f)));
+        for (const int x : {324, 336}) cv.fill(x, 228, 3 * P, 6 * P, kFlame, nearest(255.0f * clamp1(far * 1.6f)));
         path(cv, kFarX, 89 * P, 24, far);
     }
     for (uint32_t age : s.ringMs) ring(cv, age);

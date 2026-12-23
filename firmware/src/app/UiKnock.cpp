@@ -10,6 +10,7 @@ namespace {
 constexpr uint32_t kSettleMs = 900;    // from the page's opening to the first knock
 constexpr uint32_t kQuietMs = 600;     // the hour moves on in a silence, never on a hit
 constexpr uint32_t kWordsMs = 400;     // KNOCK BACK comes up, and goes
+constexpr uint32_t kHits = 3;          // what it knocks: a dotted eighth apart, the clave's three side
 constexpr int kFarLoud = 60;           // of 100: they are across the water
 }  // namespace
 
@@ -40,10 +41,10 @@ void Ui::knockTick(uint32_t now) {
     if (here) dirty();   // (the windmill turns, song or no song)
     const bool open = here && !tp_.playing && !exportSess_.running() && !show_.on;
     if (open != e.open) {
-        if (open) {   // three knocks, on the song's own sixteenths
+        if (open) {
             const uint32_t dotted = 45000u / (uint32_t)clampi(bpmOf(pj_, pattern().bpm), 60, 180);
             Rhythm first;
-            for (uint32_t i = 0; i < 3; ++i) first.add(i * dotted, (uint8_t)knockVoice(-1), kLiveVel);
+            for (uint32_t i = 0; i < kHits; ++i) first.add(i * dotted, (uint8_t)knockVoice(-1), kLiveVel);
             e = Evening{};
             knock_.open(now + kSettleMs, first);
         } else {
