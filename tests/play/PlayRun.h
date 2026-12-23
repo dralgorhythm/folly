@@ -344,7 +344,7 @@ struct Runner {
             case KeyUp: ui->keyUp((app::Key)e.id); break;
             case LaneDown: ui->layerDown(e.id, (uint32_t)e.block, 0); break;
             case LaneUp: ui->layerUp(e.id); break;
-            case Turn: ui->turn(e.id, e.delta); break;
+            case Turn: ui->handTurn(e.id, e.delta); break;
             case Shot: shots.push_back({e.shot, screenHash()}); break;
         }
     }

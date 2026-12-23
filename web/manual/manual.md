@@ -428,6 +428,8 @@ Try a slow SINE on a pad's FILTER, RANDOM on a hat's PAN, or a bass whose bright
 
 To move several lanes together, hold their lane keys and turn one of the top knobs. Each lane moves from where it is, and one {{key:UNDO}} takes them all back.
 
+Turn a knob here slowly and it moves by one with each click. Turn it quickly and it goes further: a fast turn takes it from one end to the other.
+
 Hold {{key:SHIFT}} and tap a lane key to hear that lane alone. Tap others the same way to add them, and tap one again to let it go. It stays on when you leave the page, so you can work on a sound by itself, and the bar at the bottom says `SOLO` until you let the last one go. A solo is not part of the song.
 
 {{knobs:MIX/MIX}}
