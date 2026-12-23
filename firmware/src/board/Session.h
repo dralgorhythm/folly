@@ -13,10 +13,14 @@
 #ifndef DBOY_BOARD_SESSION
 #define DBOY_BOARD_SESSION 0
 #endif
+#ifndef DBOY_SECOND_BUILD
+#define DBOY_SECOND_BUILD 0
+#endif
 
 namespace board {
 
 constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
+constexpr bool kSecondBuild = DBOY_SECOND_BUILD;   // of a card that compares two: it waits in _next, and the first one's session installs it
 #if DBOY_PACKED_CODE
 constexpr bool kPackedCode = true;
 #else
