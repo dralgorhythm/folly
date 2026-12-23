@@ -3,6 +3,7 @@
 
     tools/board_cost.py [FIRMWARE_BUILD] [--blocks N]        a table: every Starter, the demo song, the stress song and the full mix
     tools/board_cost.py [FIRMWARE_BUILD] --rows 0 1 15       the same for a few of them, under a minute
+    tools/board_cost.py [FIRMWARE_BUILD] --slots 3           ... with CRUSH, DELAY and ROOM in the slots of that many lanes
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code and which data the caches missed in one block (rows and blocks as printed)
     tools/board_cost.py [FIRMWARE_BUILD] --itcm [BYTES]      add up to BYTES (16 KB) of the functions that waited most for flash, a byte, over all of
                                                              them to firmware/platform/itcm_functions.ld (after tools/gen_itcm.py's own pick)
@@ -107,10 +108,10 @@ def room(blocks, ahead):
     return lo
 
 
-def table(board, blocks, rows):
+def table(board, blocks, rows, slots):
     rows = rows or range(int(board.run([]).split()[0]))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        played = list(pool.map(lambda r: board.run([r, r + 1, blocks], board.plugin), rows))
+        played = list(pool.map(lambda r: board.run([r, r + 1, blocks, slots], board.plugin), rows))
     print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'today':>5} {'ahead':>5}   % of a block")
     for r, out in zip(rows, played):
         if out.count("\n") < 2:
@@ -181,6 +182,7 @@ def main():
     ap.add_argument("build", nargs="?", default=os.path.join(qk.ROOT, "firmware/build"))
     ap.add_argument("--blocks", type=int, default=6000)   # 4.4 seconds of each song
     ap.add_argument("--rows", nargs="+", type=int)
+    ap.add_argument("--slots", type=int, default=0, metavar="LANES")
     ap.add_argument("--itcm", type=int, nargs="?", const=16 * 1024, metavar="BYTES")
     ap.add_argument("--why", nargs=2, type=int, metavar=("ROW", "BLOCK"))
     a = ap.parse_args()
@@ -188,7 +190,7 @@ def main():
         board = Board(os.path.abspath(a.build), tmp)
         if a.itcm:
             return itcm(board, os.path.abspath(a.build), tmp, a.itcm)
-        why(board, tmp, *a.why) if a.why else table(board, a.blocks, a.rows)
+        why(board, tmp, *a.why) if a.why else table(board, a.blocks, a.rows, a.slots)
 
 
 if __name__ == "__main__":

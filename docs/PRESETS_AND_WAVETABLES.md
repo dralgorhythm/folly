@@ -10,10 +10,10 @@ A preset's number is its **id**. It never changes meaning, projects store it, an
 |---|---|---|---|
 | 0-2 | in the firmware | `app/Params.cpp` | Iron Squelch, Sub Pressure, Dimension Bloom. 3-9 stay unused |
 | 10-140 | `content/presets` | `tools/gen_presets.py` | the first round, translated to PRISM |
-| 141-199, 207-243, 420-455, 464-484, 704-799 | `content/engines` | `tools/engine_presets.py` from `presets.json` | the engines' factory presets: 32 or more each for DRUM, METAL, FM, MODAL, STRING, GRAIN |
-| 200-206, 244-419, 456-463, 485-499, 600-703 | `content/synthwave`, `techno`, `synthpop`, `trance`, `ebm`, `royksopp`, `delerium`, `voice` | `tools/genre_presets.py` | the genre sets, translated to PRISM |
+| 141-199, 207-249, 420-455, 464-484, 704-799, 880-899 | `content/engines` | `tools/engine_presets.py` from `presets.json` | the engines' factory presets: 32 or more each for DRUM, METAL, FM, MODAL, STRING, GRAIN; from 880, PRISM sounds that move by themselves |
+| 200-206, 250-419, 456-463, 485-499, 600-703 | `content/synthwave`, `techno`, `synthpop`, `trance`, `ebm`, `royksopp`, `delerium`, `voice` | `tools/genre_presets.py` | the genre sets, translated to PRISM |
 | 500-596 | `content/presets2` | `tools/cut_more.py` | the second round, translated to PRISM |
-| 800-899 | `content/prism` | `tools/prism_presets.py` | PRISM's own |
+| 800-879 | `content/prism` | `tools/prism_presets.py` | PRISM's own |
 | 900-999 | in the firmware | `app/Params.cpp` | the engines' built-in rows. Never a card file's |
 | 1000- | the card only | SAVE on the panel, `tools/prs.py new` | the player's |
 
@@ -45,7 +45,7 @@ Copy a `.PRS` into `/MY FOLLY/PRESETS` on the card and restart. The panel's SAVE
 - **A preset's file is read when it is previewed or loaded**, into a cache of the last few.
 - **A sound the player saved from CATHODE** (engine 1, id from 1000) reads as the PRISM sound nearest to it, trimmed for level (`app/OldSynth.h`, as an old song's lanes are).
 - **A sound brings its own movers** (MOD, W100): its waves, and VEL, VALUE, WHEEL and TOUCH, in place of the last sound's. A mover on a World or the bar is the
-  song's: it stays on the lane and is not saved with a preset. A preset that has movers is 320 bytes, one that has none 256 as before.
+  song's: it stays on the lane and is not saved with a preset. In `presets.json` a preset lists them under `movers`, as a card kit does; `card_kits.py check` fails one nobody hears. A preset that has movers is 320 bytes, one that has none 256 as before.
 - **Bad files are skipped, not trusted**: size, magic, version, checksum, id, engine, role, voices, name, file name. A message at start-up counts them. Two files with one id: the
   smaller file name wins. A bus error while reading writes no index, so the next start reads everything again.
 - **Saving** (SHIFT + OK on a sound page or SOUNDS): NEW takes the next id from 1000; REPLACE rewrites one of the player's own (from 1000) where it lies, through a journal, and asks twice. Not saved:

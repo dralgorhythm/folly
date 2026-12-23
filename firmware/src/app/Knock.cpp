@@ -1,11 +1,17 @@
 #include "app/Knock.h"
 
 #if DBOY_KNOCK
+#include <string.h>
+
+#include "core/Capacity.h"
+
 namespace app {
 namespace {
 constexpr int kFlam = 90;       // ms: closer than this, two hits are one gesture
 constexpr int kOnePulse = 300;  // what a single hit is counted in, ms
 constexpr uint32_t kLongest = 8000;   // ms: a rhythm that goes on for longer is over
+constexpr int kMostVel = 127;
+constexpr const char *kNext = "NEXT", *kHeard = "HEARD";   // what the file starts with
 bool reached(uint32_t now, uint32_t at) { return (int32_t)(now - at) >= 0; }
 }  // namespace
 
@@ -18,6 +24,37 @@ void Rhythm::add(uint32_t at, uint8_t lane, uint8_t vel, bool added) {
     }
     hit[n] = {(uint16_t)(n ? at : 0), lane, vel, added};
     ++n;
+}
+
+void Rhythm::print(Str<kText + 1>& o, bool heard) const {
+    o.clear();
+    o.add(heard ? kHeard : kNext).ch('\n');
+    for (int i = 0; i < n; ++i) o.num(hit[i].at).ch(' ').num(hit[i].lane + 1).ch(' ').num(hit[i].vel).ch('\n');
+}
+
+bool Rhythm::parse(const char* t, bool& heard) {
+    n = 0;
+    const auto word = [&](const char* w) { const size_t l = strlen(w); if (strncmp(t, w, l)) return false; t += l; return true; };
+    const auto number = [&](int from, int to) {   // -1: none, or not one from `from` to `to`
+        int v = -1;
+        for (; *t >= '0' && *t <= '9' && v <= to; ++t) v = (v < 0 ? 0 : v * 10) + (*t - '0');
+        return v >= from && v <= to ? v : -1;
+    };
+    const auto lineEnds = [&] { if (*t == '\r') ++t; if (*t != '\n') return *t == 0; ++t; return true; };   // (a computer may have written it)
+    const auto bad = [&] { n = 0; return false; };
+    heard = word(kHeard);
+    if (!heard && !word(kNext)) return bad();
+    if (!lineEnds()) return bad();
+    while (*t) {
+        const int at = number(0, UINT16_MAX);
+        if (at < 0 || !word(" ")) return bad();
+        const int lane = number(1, cap::kLanes);
+        if (lane < 0 || !word(" ")) return bad();
+        const int vel = number(1, kMostVel);
+        if (vel < 0 || !lineEnds() || n == kMax || (n ? at < hit[n - 1].at : at > 0)) return bad();
+        add((uint32_t)at, (uint8_t)(lane - 1), (uint8_t)vel);
+    }
+    return n > 0;
 }
 
 int Rhythm::pulse() const {
