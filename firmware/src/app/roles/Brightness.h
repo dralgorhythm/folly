@@ -8,7 +8,7 @@
 
 namespace app {
 
-// How bright the instrument is: its own, not a song's, so it is kept in a file of its own on the card (CATHODE/LIGHT.TXT) and no load changes it.
+// How bright the instrument is: its own, not a song's, so it is kept in a file of its own on the card (MY FOLLY/LIGHT.TXT) and no load changes it.
 struct Brightness {
     static constexpr int kSteps = 10;    // SCREEN's steps, the last is full
     static constexpr int kText = 24;     // the file's longest text, with its end
