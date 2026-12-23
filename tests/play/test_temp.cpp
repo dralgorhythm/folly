@@ -213,7 +213,34 @@ void stoppedCase() {
     const int16_t before = r.pj->sounds[9].colour[0];
     CHECK(r.ui->temp().edit(*r.pj, 0, [&] { r.pj->sounds[9].colour[0] = (int16_t)(before + 7); }) == app::Temp::Full, "a full log refuses");
     CHECK(r.pj->sounds[9].colour[0] == before, "a refused turn is undone");
+    // room for one value and a turn that moves two, the first a world's knob: nothing of it is kept, the world's home copy neither
+    app::TempLog& log = r.tp.temp;
+    log.n = cap::kTempEdits - 1;
+    uint8_t& knob = r.pj->grounds[0].worlds[0].knobs[0];
+    const uint8_t turned = knob, shadows = log.worlds;
+    const auto two = [&] { knob ^= 1; r.pj->grounds[0].worlds[1].knobs[0] ^= 1; };
+    CHECK(r.ui->temp().edit(*r.pj, 0, two) == app::Temp::Full, "a turn half of which fits is refused");
+    CHECK(knob == turned && log.n == cap::kTempEdits - 1 && log.worlds == shadows, "and leaves the log as it was (%d values, worlds %d)", log.n, log.worlds);
     r.ui->keyUp(app::Key::StepK);
+}
+
+// Every value of a run that differs, and no other, whatever the length, the width and the place
+void changedCase() {
+    uint8_t was[40], now[40];
+    uint32_t seed = 1;
+    for (int i = 0; i < 20000; ++i) {
+        const auto dice = [&](uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 16) % n; };
+        const int wide = 1 + (int)dice(2);
+        const size_t from = dice(4), len = dice(17) * (size_t)wide;
+        for (uint8_t& b : was) b = (uint8_t)dice(256);
+        memcpy(now, was, sizeof(now));
+        for (uint32_t k = dice(5); k; --k) now[dice(sizeof(now))] ^= (uint8_t)(1u << dice(8));
+        std::vector<size_t> want, got;
+        for (size_t b = 0; b < len; b += (size_t)wide) if (memcmp(was + from + b, now + from + b, (size_t)wide) != 0) want.push_back(b);
+        app::eachChanged(was + from, now + from, len, wide, [&](size_t b) { got.push_back(b); });
+        CHECK(got == want, "run %d: %d bytes, %d wide", i, (int)len, wide);
+        if (fails) return;
+    }
 }
 
 }  // namespace
@@ -255,6 +282,7 @@ void everyParamCase() {
 
 int main() {
     everyParamCase();
+    changedCase();
     // land ticks, since PLAY (bar 1 of the script)
     const uint32_t release = 2 * play::kTicksPerBar + play::kTicksPerBeat + 50;   // 3.2.50, less the pre-roll bar
     const uint32_t next16 = (release / play::kTicksPerStep + 1) * play::kTicksPerStep, nextBar = (release / play::kTicksPerBar + 1) * play::kTicksPerBar;
