@@ -443,7 +443,8 @@ class Maker {
         }
     }
 
-    // The tune: its opening is the hits of its fullest bar, up to the first long breath and five notes, and every part says that in its own way.
+    static constexpr int kOpening = 5;   // the most notes an opening has
+    // The tune: its opening is the hits of its fullest bar, up to the first long breath and that many notes, and every part says that in its own way.
     void tune(int l, Do d, const Line& x) {
         int bar = 0, most = 0;
         const int first = below(steps_ / kBar);
@@ -451,12 +452,12 @@ class Maker {
             const int b = (k + first) % (steps_ / kBar);
             int n = 0;
             for (int i = 0; i < x.n; ++i) n += x.hit[i].at / kBar == b;
-            n = n > 5 ? 5 : n;   // count-ok: an opening is at most this many notes
+            n = n > kOpening ? kOpening : n;
             if (n > most) { most = n; bar = b; }
         }
-        Hit m[5];
-        int gates[5], n = 0, top = -128;
-        for (int i = 0; i < x.n && n < 5; ++i) {
+        Hit m[kOpening];
+        int gates[kOpening], n = 0, top = -128;
+        for (int i = 0; i < x.n && n < kOpening; ++i) {
             const Hit& t = x.hit[i];
             if (t.at / kBar != bar) continue;
             if (n >= 3 && t.at - m[n - 1].at >= 6) break;   // count-ok: three notes and a breath are an opening
