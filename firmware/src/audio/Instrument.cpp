@@ -1452,7 +1452,16 @@ DBOY_COLD void Instrument::newSong() {   // it is turned to its own level, and h
 }
 
 DBOY_COLD void Instrument::hearSong(const float* left, const float* right, int frames) {
-    if (loud_.take(left, right, frames, matchGain_)) tp_->song.loud = loud_.value();
+    // A set thins out before each change, so what plays with lanes held back by hand is the song's level only while there is no better (a mute the
+    // song's row makes is the song).
+    const auto thin = [&] {
+        if (seq_->energyLevel() == EN_BREAK) return true;
+        const uint32_t idle = snd::idle(*pj_);
+        for (int l = 0; l < kLanes; ++l)
+            if (!(idle >> l & 1) && !laneHeard(tp_->solo, l, laneMuted(*pj_, *tp_, l)) && !((tp_->songMutes & tp_->songMuted) >> l & 1)) return true;
+        return false;
+    };
+    if (loud_.take(left, right, frames, matchGain_, thin)) tp_->song.loud = loud_.thin() && pj_->loud ? 0 : loud_.value();
 }
 
 void Instrument::render(float* left, float* right, int frames) {
