@@ -247,17 +247,18 @@ void sparks(Canvas& cv, const uint8_t* h, float heat, uint32_t runMs) {
         }
 }
 
-void cats(Canvas& cv, const Moves& moves, float where) {
+void cats(Canvas& cv, const Moves& moves, float where, float dtMs) {
     struct Cat { float x, y, size; int tail; };
     static constexpr Cat kCats[] = {{82.5f, 146.0f, 1.05f, 1}, {235.5f, 147.0f, 0.9f, -1}};   // where it sits, its foot under the stage's edge
     static struct { float looks[2]; uint32_t last; uint8_t hits; } kept;                        // count-ok: a cat each
     if (moves.past[0] < kept.last) ++kept.hits;
     kept.last = moves.past[0];
+    const float turns = 1.0f - powf(0.78f, dtMs * 0.03f);   // by time: the same moment drawn again is the same picture
     constexpr int kWide = 36, kFoot = kEdge + 2;   // it hides the edge it sits on
     for (int i = 0; i < 2; ++i) {   // count-ok: the two
         const Cat& k = kCats[i];
         const float s = k.size, want = fmaxf(-1.0f, fminf(1.0f, (where * (float)kAcross - k.x) * (1.0f / 90.0f)));
-        kept.looks[i] += (want - kept.looks[i]) * 0.22f;
+        kept.looks[i] += (want - kept.looks[i]) * turns;
         // the tail: from the hip along the edge, up, and its tip hooks over. Only the end of it moves
         const float curls = 0.45f * scenes::swaying(moves.runMs, 2600, (float)i) * scenes::bout((moves.runMs + (uint32_t)i * 4300u) % 8600u, 500, 5700);
         for (const bool rim : {true, false}) {

@@ -232,6 +232,7 @@ static void testAll() {
             const float was = *k.v;
             *k.v = 0.0f;
             s.w.duck = k.v == &s.w.play.pump ? 1.0f : 0.0f;
+            s.lanes[s.w.picked].gain = k.v == &s.w.play.back[1].amount ? -12.0f : 0.0f;   // (a quiet lane's reverb)
             std::vector<uint16_t> last = s.next(false, 60), quarter = last;
             int same = 0, least = 1 << 30;
             for (int i = 1; i <= 100; ++i) {
@@ -245,10 +246,17 @@ static void testAll() {
             if (getenv("SEE")) printf("%s: %d clicks unseen, a quarter at least %d\n", k.name, same, least);
             CHECK(same <= 10 && least >= 150, "%s%s: %d of 100 clicks change nothing, a quarter of it %d art pixels", all ? "everything: " : "", k.name, same, least);
             *k.v = was;
-            s.w.duck = 0.0f;
+            s.w.duck = s.lanes[s.w.picked].gain = 0.0f;
         }
     }
     s.lanes[s.w.picked].pump = 0.5f;
+    {   // the same moment drawn twice is the same picture, on its way to another lane too
+        s.w.picked = 6;
+        const std::vector<uint16_t> once = s.next();
+        s.now -= 33;
+        CHECK(differs(once, s.next()) == 0, "drawn again, %d art pixels are others", differs(once, s.next()));
+        s.w.picked = 4;
+    }
     CHECK(s.covered == 0, "the curtain hangs before it all: %d art pixels are covered", s.covered);
     // SHIFT changes everything in one picture, and only one
     s.w.all = false;
