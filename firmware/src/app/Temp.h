@@ -355,7 +355,7 @@ inline void eachChanged(const uint8_t* was, const uint8_t* now, size_t len, int 
             if (x == y) { was += 4; now += 4; continue; }
         }
         for (const uint8_t* const stop = end - now > 4 ? now + 4 : end; now < stop; was += wide, now += wide)
-            if (memcmp(was, now, (size_t)wide) != 0) fn((size_t)(now - from));
+            if (was[0] != now[0] || (wide == 2 && was[1] != now[1])) fn((size_t)(now - from));   // (no call: most runs are one value, a mover's DEPTH)
     }
 }
 

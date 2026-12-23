@@ -43,10 +43,13 @@ using namespace app;
 
 struct Lib {   // the built-in samples, then the kit's own, sorted by name as the card's are
     SampleLib lib;
-    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
     std::vector<std::unique_ptr<std::string>> names;
     std::vector<std::unique_ptr<std::vector<int16_t>>> audio;
-    Lib() { buildFactorySamples(lib, store.data(), store.size()); }
+    Lib() {   // (the built-in ones are made once: a bench describes hundreds of kits)
+        static std::vector<int16_t> store(kFactoryFrames);
+        static const auto builtIn = [] { auto l = std::make_unique<SampleLib>(); buildFactorySamples(*l, store.data(), store.size()); return l; }();
+        lib = *builtIn;
+    }
     bool add(const std::string& name, const std::string& path) {
         std::ifstream f(path, std::ios::binary);
         const std::vector<uint8_t> b((std::istreambuf_iterator<char>(f)), {});

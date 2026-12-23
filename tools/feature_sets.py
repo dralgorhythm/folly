@@ -63,11 +63,12 @@ def knob_sets(tag, table, defs, rows):
     return out
 
 
-def engine_sets(engs, colour, presets):
+def engine_sets(engs, colour, presets, kits):
     out = {}
     for name, e in engs.items():
         out.update(knob_sets(f"engine {name}", name, e["params"], [p["v"] for p in presets if p["engine"] == e["id"]] + [r["v"] for r in e["presets"]]))
-    out.update(knob_sets("colour", "COLOUR", colour, [p["colour"] for p in presets if p.get("colour")]))
+    out.update(knob_sets("colour", "COLOUR", colour, [p["colour"] for p in presets if p.get("colour")] +
+                         [[s["colour"].get(d["name"], d["def"]) for d in colour] for k in kits for s in k["sounds"] if s.get("colour")]))   # (LOW, MID, HIGH and COMP are the lane's: only a kit holds them)
     return {f: n for f, n in out.items() if f not in NOT_A_CHOICE}
 
 
@@ -140,7 +141,7 @@ def read(lab=True):
 
 def shown(t):
     """{feature: how many examples it has}."""
-    return {**engine_sets(t["engs"], t["colour"], t["presets"]), **effect_sets(t["effs"], t["kits"]), **deck_sets(t["world"], t["cards"], t["demo"])}
+    return {**engine_sets(t["engs"], t["colour"], t["presets"], t["kits"]), **effect_sets(t["effs"], t["kits"]), **deck_sets(t["world"], t["cards"], t["demo"])}
 
 
 def owed_lines():

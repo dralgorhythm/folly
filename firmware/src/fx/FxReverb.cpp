@@ -1,4 +1,5 @@
 #include "fx/FxReverb.h"
+#include "core/Cold.h"
 
 namespace fx {
 
@@ -33,7 +34,7 @@ float FxReverb::inputGain(int n) {
     return inG_.cur;
 }
 
-void FxReverb::prepare(float sr) {
+DBOY_COLD void FxReverb::prepare(float sr) {
     sr_ = sr;
 #if FX_HALF_RATE
     const float coreSr = sr * 0.5f;   // everything in the core is in ms or Hz, so only the sample counts change
@@ -99,7 +100,7 @@ void FxReverb::glideLines() {
     appliedSize_ = size_;
 }
 
-void FxReverb::voice(int m) {
+DBOY_COLD void FxReverb::voice(int m) {
     const bool fz = frozen();
     const float decay = fz ? 0.0f : decay_;   // (0: each engine's freeze)
     const Engine e = engineOf(m);
@@ -121,7 +122,7 @@ void FxReverb::voice(int m) {
     }
 }
 
-void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, float width01, float mod01, float lowCutHz, float returnLin) {
+DBOY_COLD void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, float width01, float mod01, float lowCutHz, float returnLin) {
     size_ = size01;
     decay_ = decaySec;
     width_.set(width01);

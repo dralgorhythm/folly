@@ -24,6 +24,7 @@ uint8_t targetOf(const KnobRef& k, const Sound& s) {
             case colour::PAN: return MTGT_PAN;
             case colour::DELAY: return MTGT_SEND_A;
             case colour::REVERB: return MTGT_SEND_B;
+            case colour::LOW: case colour::MID: case colour::HIGH: case colour::COMP: return (uint8_t)(MTGT_LOW + k.index - colour::LOW);
             default: return kNoTarget;
         }
     }

@@ -377,7 +377,8 @@ void Instrument::syncParts() {
         if (whole) desc_[i] = partDesc(*pj_, i, sound(i));
         else recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
         if (whole || ((slotsMoved_ >> i) & 1)) {
-            const fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i));
+            fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i));
+            for (int k = 0; k < cap::kLaneFx; ++k) if ((offOf(i) >> k) & 1) u.full[k] = u.lite[k] = 0.0f;
             cost::setSlots(desc_[i], u.full, u.lite);
         }
         anyChanged = true;
@@ -411,7 +412,7 @@ void Instrument::syncParts() {
         fx_.setDegrade(wanted.actions[kSounds], wanted.actions);
     }
     if (goalMoved || slotsMoved_) {
-        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, desc_[i].slotsMask[wanted.sound[i].slots], wanted.sound[i].slotsLite ? desc_[i].slotsLiteMask : 0);
+        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, (uint8_t)(desc_[i].slotsMask[wanted.sound[i].slots] | offOf(i)), wanted.sound[i].slotsLite ? desc_[i].slotsLiteMask : 0);
         slotsMoved_ = 0;
     }
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
@@ -464,6 +465,7 @@ void Instrument::syncParts() {
         if (changed[i] || locked || first) partGoal_[i] = laneGain(i, locked ? res_.colour(i) : sound(i).colour);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
         if (locked) partGain_[i] = partGoal_[i];   // (its hit starts on it)
         fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.colour(i)[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
+        fx_.setStrip(i, res_.colour(i) + engines::colour::LOW);
     }
     banksSeen_ = banksGen;
 }
@@ -1078,9 +1080,18 @@ void Instrument::beginBlock() {
 // at once while the pool has any, else as soon as an old one is emptied.
 void Instrument::laySlots() {
     if (fxHoldReq_) return;   // (clearFx, in the main loop, has them)
-    if (binding_ > 0) { for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots); return; }
+    const uint32_t off = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].laneFxOff;
+    if (off != slotsOff_) {   // another Ground, or SHIFT + the three bars
+        for (int l = 0; l < kSounds; ++l) if (((off ^ slotsOff_) >> (l * cap::kLaneFx)) & ((1u << cap::kLaneFx) - 1)) slotsMoved_ |= 1u << l;
+        slotsOff_ = off;
+    }
     slotTurn_ = slotTurn_ + 1 < kSounds ? slotTurn_ + 1 : 0;
-    setLaneFx(slotTurn_, pj_->sounds[slotTurn_].slots);
+    for (uint32_t m = binding_ > 0 ? (1u << kSounds) - 1 : res_.takeSlotsTouched() | 1u << slotTurn_; m; m &= m - 1) {
+        const int l = __builtin_ctz(m);
+        fx::lane::Settings s = pj_->sounds[l].slots;
+        res_.laySlots(l, s);   // (what a step holds)
+        setLaneFx(l, s);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -1379,6 +1390,7 @@ DBOY_COLD void Instrument::recolour() {
         lanes_->recolour(p, c, moved);
         if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = partGoal_[p] = laneGain(p, (laid >> engines::colour::LEVEL) & 1 ? c : sound(p).colour);
         if ((moved >> engines::colour::DUCK) & 1) fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : (float)c[engines::colour::DUCK] * 0.001f);
+        if (moved >> engines::colour::LOW) fx_.setStrip(p, c + engines::colour::LOW);   // (its four are the last)
     }
 }
 
@@ -1419,6 +1431,7 @@ void Instrument::updateMovers(int frames) {
         movers_.block(p, m, d ? d->listen : type_[p] == core::unit::Sampler ? engines::kSamplerPoints : nullptr, d ? (d->flags & engines::kBends) != 0 : type_[p] == core::unit::Sampler, b, seq_->runSeed(), sum);
         lanes_->move(p, sum.lane[app::MTGT_FILTER - app::MTGT_PITCH], sum.lane[app::MTGT_LEVEL - app::MTGT_PITCH], sum.lane[app::MTGT_PAN - app::MTGT_PITCH]);
         for (int s = 0; s < cap::kSendSlots; ++s) fx_.moveSend(p, s, sum.lane[app::MTGT_SEND_A - app::MTGT_PITCH + s]);
+        fx_.moveStrip(p, sum.lane + (app::MTGT_LOW - app::MTGT_PITCH));
         if (memcmp(mod_[p].listen, sum.point, sizeof sum.point) != 0) {
             memcpy(mod_[p].listen, sum.point, sizeof sum.point);
             lanes_->setMod(p, mod_[p]);

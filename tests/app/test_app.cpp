@@ -3414,7 +3414,8 @@ static void testShedFloor() {
                 const int at = draw(0, 3);
                 so.params[p] = (int16_t)(at == 0 ? k.lo : at == 1 ? k.hi : draw(k.lo, k.hi));
             }
-            for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            for (int c = 0; c < engines::colour::kOfSound; ++c) so.colour[c] = (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            so.colour[engines::colour::COMP] = (int16_t)(n % 3 * 500);   // (the lane's strip, on two times of three)
             // a patch made only to be costed (HitCtx::costOnly) costs what the one that plays does, whole and with each rung taken
             // on the one before it, as the ladder asks (the lanes shed a whole patch once)
             alignas(16) unsigned char plays[cap::kPatchBytes], costed[cap::kPatchBytes], shed[cap::kPatchBytes];
@@ -3433,7 +3434,8 @@ static void testShedFloor() {
             whole = fmaxf(whole, pd.voiceAt[0]);
             // only COLOUR moves: the description recoloured is the one worked out from nothing (what a card on every lane relies on)
             cost::PartDesc re = pd;
-            for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = draw(0, 1) ? engines::colour::kParamDefs[c].def : (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            so.colour[engines::colour::LOW] = (int16_t)(n % 2 * 60);
+            for (int c = 0; c < engines::colour::kOfSound; ++c) so.colour[c] = draw(0, 1) ? engines::colour::kParamDefs[c].def : (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
             recolourDesc(*pj, 0, pj->sounds[0], re);
             const cost::PartDesc fresh = partDesc(*pj, 0);
             bool same = re.details == fresh.details && re.amp == fresh.amp;

@@ -37,7 +37,7 @@ jobs:
         with: { path: .ccache, key: "ccache-host-3-${{ github.sha }}", restore-keys: "ccache-host-3-" }
       - uses: actions/cache/restore@v4
         with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}", restore-keys: "kept-main-${{ steps.image.outputs.version }}-" }
-      - run: tools/check_all.sh --part sounds || true
+      - run: tools/check_all.sh --part measure || true
       - run: python3 tools/kept.py clean
       - uses: actions/cache/save@v4
         with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}" }

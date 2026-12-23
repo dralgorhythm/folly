@@ -14,6 +14,8 @@
 using namespace app;
 
 static int checks = 0, fails = 0;
+static Sound as(core::UnitId engine) { Sound s = {}; s.engine = engine; return s; }
+
 static void ok(bool c, const std::string& m) {
     ++checks;
     if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
@@ -52,7 +54,7 @@ static void laneTests() {
     Ground& g2 = pj->grounds[1];
     clearLaneLocks(g2, 0);
     setLock(g2, stepPos(0, 7), 3, 11);
-    ok(pasteLane(g2, 0, c->lane(), core::unit::Cathode), "the paste fits");
+    ok(pasteLane(g2, 0, c->lane(), as(core::unit::Cathode)), "the paste fits");
     const LaneHead& dst = g2.lanes[0];
     ok(dst.root == 40 && dst.len == 11 && dst.euK == 5 && dst.euR == 3 && stepOn(stepAt(g2, 0, 4)), "pasted lane carries what was copied");
     ok(lockValue(g2, stepPos(0, 7), 3, -1) == -1, "the lane's old lock is gone");
@@ -60,7 +62,7 @@ static void laneTests() {
 
     // onto a lane whose sound plays another engine: the engine lock means nothing there, COLOUR's still does
     clearLaneLocks(g2, 1);
-    pasteLane(g2, 1, c->lane(), core::unit::Sampler);
+    pasteLane(g2, 1, c->lane(), as(core::unit::Sampler));
     ok(lockValue(g2, stepPos(1, 4), 9, -1) == -1, "an engine lock does not cross to another engine");
     ok(lockValue(g2, stepPos(1, 4), (uint8_t)(kLockColour + 4), 0) == -30, "a COLOUR lock does");
 

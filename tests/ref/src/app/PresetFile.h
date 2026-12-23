@@ -231,7 +231,7 @@ inline PresetParse parsePresetV1(const uint8_t* d, size_t n, PresetRecord& out) 
 // reverb[8], chorus[8], COLOUR int16[16], values int16[72], CRC-32. A value or COLOUR entry past its count (a file older than an appended
 // parameter) takes its default; every value is brought into its ParamDef's range.
 constexpr int kPresetOffName = 16, kPresetOffSends = 40, kPresetOffFx = 44, kPresetOffColour = 76;
-constexpr int kPresetOffValues = kPresetOffColour + 2 * cap::kColourParams;
+constexpr int kPresetOffValues = kPresetOffColour + 2 * 16;   // count-ok: COLOUR's room in the file
 static_assert(kPresetOffValues + 2 * cap::kSoundParams + 4 == kPresetSize, "the version 2 layout fills its 256 bytes");
 
 inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) {

@@ -80,7 +80,7 @@ void ball(Canvas& cv, float x, float y, float r, uint32_t c) {
 static void drawComp(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc) {
     auto real = [&](int i) { return (float)fxReal(fxDef(FX_COMP, i), v[i]); };
     constexpr float kUnity = 236.0f, kADb = 3.0f, kBed = -34.0f, kFadeMs = 330.0f;   // the row of 0 dB, rows a dB, what lies under the hits, how they fade to it
-    const float thr = real(1), slope = 1.0f - 1.0f / (float)compRatio(v[2]), attack = 14.0f * log1pf(2.0f * real(3)), release = real(4), makeup = real(5), wet = real(6) / 100.0f;
+    const float thr = real(1), slope = 1.0f - 1.0f / (float)compRatio(v[2]), attack = 14.0f * logf(1.0f + 2.0f * real(3)), release = real(4), makeup = real(5), wet = real(6) / 100.0f;
     const float light = 5.0f * log2f(real(7) / 20.0f);   // dB a low hit loses on its way to what listens, by SC HPF
     const bool on = v[0] != 0;
     const uint32_t c = on ? acc : kDim;
