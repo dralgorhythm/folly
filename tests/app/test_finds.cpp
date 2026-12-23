@@ -458,14 +458,13 @@ int differ(const Shot& a, const Shot& b, int x0 = 0, int y0 = 60, int x1 = gfx::
     for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) n += a[(size_t)y * gfx::kWidth + x] != b[(size_t)y * gfx::kWidth + x];
     return n;
 }
+void toFinds(Rig& r) { r.key(Key::Info); for (int i = 0; i < 3 && !r.ui->onFinds(); ++i) r.key(Key::Right); }
 std::unique_ptr<Rig> opened(const std::string& file) {   // FINDS on screen, with what `file` says found
     auto r = std::make_unique<Rig>();
     views::setBackdrops(&withPlaces());
     r->sv.finds = file;
     r->ui->readControllers();
-    r->key(Key::Info);
-    r->key(Key::Right);
-    r->key(Key::Right);
+    toFinds(*r);
     wait(*r, 1500);
     return r;
 }
@@ -481,7 +480,7 @@ void aPlace(int place) {
     const int first = place * kFindsAPlace;
     const std::string where = std::to_string(place) + "_";
     auto none = opened(""), full = opened(all()), some = opened(std::to_string(first + 2) + " VELVET\n" + std::to_string(first + 8) + " PORCH LIGHT\n" + std::to_string(first + 3) + " NIGHT BUS\n");
-    ok(none->ui->onFinds() && none->ui->faces() == 3, "INFO, then the arrow twice, is FINDS");
+    ok(none->ui->onFinds() && none->ui->face() == none->ui->faces() - 1, "FINDS is INFO's last face");
     for (Rig* r : {none.get(), full.get(), some.get()}) goTo(*r, place);
     ok(none->ui->findsPage().picked() == first, "PLACE goes there");
     size_t used = 0;
@@ -589,7 +588,7 @@ void thePage() {
         does(*r, BUOY);
         bars(*r, 5);
         ok(foundIn(*r) == std::set<int>{BUOY}, "the buoy is found");
-        r->key(Key::Info); r->key(Key::Right); r->key(Key::Right);
+        toFinds(*r);
         const uint32_t now = r->sv.now;
         const FindsMode& page = r->ui->findsPage();
         ok(page.onShore() && page.picked() == BUOY && page.fresh(BUOY, now) > 0.9f && page.fresh(BUOY, now + 2000) == 0.0f, "its light comes on on the shore, picked, when FINDS is opened");
