@@ -15,7 +15,7 @@ using scenes::nearest;
 
 namespace {
 
-constexpr const FindScene* kPlaces[] = {&kFindsBeach, &kFindsVillage, &kFindsWoods};   // in the order of app::FindPlace
+constexpr const FindScene* kPlaces[] = {&kFindsBeach, &kFindsVillage, &kFindsWoods, &kFindsLake};   // in the order of app::FindPlace
 static_assert(sizeof(kPlaces) / sizeof(kPlaces[0]) == (size_t)FindPlace::Count, "a scene for each place");
 
 int placeOf(const Ui& ui) { return (int)kFindRows[ui.findsPage().picked()].place; }

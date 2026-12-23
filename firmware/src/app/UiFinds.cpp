@@ -9,6 +9,7 @@ void Ui::findsTick() {
     const bool quiet = exportSess_.running() || show_.on;
     FindsIn in{pj_, lib_};
     in.ground = tp_.pat < kGrounds ? tp_.pat : 0;
+    in.ownSong = undo_.beside.slot >= 0;
     in.bent = tp_.temp.held && tp_.temp.n >= 2;   // count-ok: one value is a turn, two are a sound
     for (int s = 0; s < cap::kSendSlots; ++s) in.thrown[s] = thrown(s);
     finds_.tick(in, tp_, !quiet);

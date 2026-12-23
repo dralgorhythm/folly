@@ -8,7 +8,7 @@
 namespace app {
 namespace {
 
-constexpr const char* kPlaces[] = {"BEACH", "VILLAGE", "WOODS"};
+constexpr const char* kPlaces[] = {"BEACH", "VILLAGE", "WOODS", "HIGH LAKE"};
 static_assert(sizeof(kPlaces) / sizeof(kPlaces[0]) == (size_t)FindPlace::Count, "a name for each place");
 
 constexpr float kPi = 3.14159265f;

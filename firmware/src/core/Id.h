@@ -45,6 +45,7 @@ constexpr UnitId Movers = 29;  // the MOD page's place: a lane's four movers (W1
 constexpr UnitId FindsBeach = 30;   // no unit: the number of a picture (gfx/pages/Finds.cpp); 31 is held for the shore (#1155)
 constexpr UnitId FindsVillage = 32;   // as FindsBeach
 constexpr UnitId FindsWoods = 33;
+constexpr UnitId FindsLake = 34;
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and

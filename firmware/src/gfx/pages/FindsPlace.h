@@ -49,7 +49,7 @@ struct FindScene {
     void (*around)(const Thing&);    // found: what it does to the place, its light, its shadow. All of these come before
     void (*stands)(const Thing&);    // ... the things
 };
-extern const FindScene kFindsBeach, kFindsVillage, kFindsWoods;
+extern const FindScene kFindsBeach, kFindsVillage, kFindsWoods, kFindsLake;
 
 // What most things do in each of the three
 void missing(const Thing&, uint32_t poses = 1);   // its shape, a step from what is behind it; only the picked one has a line round it. `poses`: a bit for each that makes it up

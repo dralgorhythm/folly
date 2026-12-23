@@ -214,6 +214,7 @@ class Ui : public Panel, public ViewSource {
     void browseReselect(int id) override { browseMode_.show(id); }
 #if DBOY_FINDS
     void soundKept(int part) override { finds_.soundKept(part); }
+    void kitPosted() override { finds_.kitPosted(); }
 #endif
     const BrowseMode& browse() const { return browseMode_; }
     uint32_t heardAgeMs() const { return clock_.nowMs() - browseMode_.heardAt(); }       // since SOUNDS put a sound on trial
