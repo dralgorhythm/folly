@@ -701,7 +701,11 @@ int leansWithoutAJump() {
         if (lean > up) up = lean;
         if (lean < down) down = lean;
     }
-    const bool good = one > 0.1f && one < 0.4f && most < 0.9f && up > 0.75f && down < -0.75f && fabsf(was) < 0.01f;
+    // It goes by milliseconds and keeps nothing from picture to picture, so a picture 100 ms late shows what one in time would: never past the whole lean.
+    bool within = true;
+    for (const float from : {-1.0f, 0.0f, 1.0f})
+        for (uint32_t ms = 0; ms < 1000; ++ms) within = within && fabsf(gfx::tiltOf(ms, {1, from})) <= 1.0f && (ms || fabsf(gfx::tiltOf(0, {1, from}) - from) < 1e-5f);
+    const bool good = within && one > 0.1f && one < 0.4f && most < 0.9f && up > 0.75f && down < -0.75f && fabsf(was) < 0.01f;
     if (!good) printf("FAIL a turn's lean: one click %.2f a picture, the most %.2f, up to %.2f and %.2f, %.2f at rest\n", (double)one, (double)most, (double)up, (double)down, (double)was);
     return !good;
 }
