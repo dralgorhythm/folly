@@ -158,6 +158,9 @@ void SlotPages::tick() {
         else if (pick_.due(p_.clock().nowMs())) rest();
     }
     if (here && choosing()) open();
+    if (!here) return;
+    const uint8_t now = p_.status().slotsResting(p_.ps.sel);   // (stopped, no other change draws the page again)
+    if (now != rested_) { rested_ = now; p_.dirty(); }
 }
 
 void SlotPages::open() {

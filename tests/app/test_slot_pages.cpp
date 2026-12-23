@@ -300,6 +300,18 @@ void restsUnderLoad() {
     p.r.shiftKey(Key::Ok);
     p.r.sv.restingNow[kBass] = 0;
     ok(title() == before, "and with room again the title is as it was");
+
+    // stopped, nothing else asks for a new picture
+    p.rest(400);
+    const auto redraws = [&] { const uint32_t was = p.r.ui->revision(); p.rest(20); return p.r.ui->revision() != was; };
+    ok(!p.r.tp.playing && !redraws(), "stopped, with nothing new to say the page stands still");
+    p.r.sv.restingNow[kBass] = 1;
+    ok(redraws(), "an effect held off after STOP: the page is drawn again");
+    ok(!redraws(), "once");
+    p.r.sv.restingNow[kBass] = 0;
+    ok(redraws(), "and once more when it is back");
+    p.r.sv.restingNow[kOther] = 1;
+    ok(!redraws(), "another lane's rest is not on this page");
 }
 
 void stepLocks() {
