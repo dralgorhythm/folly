@@ -18,6 +18,8 @@ constexpr int kLeast = 3;              // hits: fewer are not a knock that stays
 constexpr uint32_t kHandDownMs = 500;  // after their last hit, before the other hand comes up
 constexpr uint32_t kWaveMs = 2600;     // from the porch's coming on screen to the wave, unless they are still playing
 [[maybe_unused]] constexpr uint32_t kSayMs = 2900, kSaidMs = 9400;   // ... and what is said under it, from then to then
+constexpr uint32_t kLampQuietMs = 12000;   // nothing sounds and nobody touches anything for this long, then the lamp knocks
+constexpr struct { uint16_t until; uint8_t lit; } kLampSwell[] = {{70, 1}, {220, gfx::kLampFull}, {300, 1}};   // ms from a knock: soft in and out, so it is no fault in the picture
 constexpr int kHigherNotch = 2, kHigherDrum = 4;   // a hit of their own: notches up the key or the chord, semitones on a drum
 }  // namespace
 
@@ -62,7 +64,27 @@ void Ui::guestGoes(bool home) {
     if (home && onKnock()) setMode(Mode::Play);
 }
 
+uint32_t Ui::dottedMs() const { return 45000u / (uint32_t)clampi(bpmOf(pj_, pattern().bpm), 60, 180); }
+
+void Ui::lampTick(uint32_t now) {
+    FarLamp& l = lamp_;
+    bool sounds = tp_.playing || exportSess_.running() || show_.on;
+    for (int i = 0; i < kSounds && !sounds; ++i) sounds = status_.activeVoices(i) > 0;
+    if (sounds) { l.due = true; l.since = now; }
+    int lit = 0;
+    if (l.due) {
+        const uint32_t quiet = (int32_t)(touchedAt_ - l.since) > 0 ? now - touchedAt_ : now - l.since, each = dottedMs();
+        if (quiet >= kLampQuietMs) {
+            const uint32_t at = quiet - kLampQuietMs;
+            if (at >= kHits * each) l.due = false;
+            else for (const auto& s : kLampSwell) if (at % each < s.until) { lit = s.lit; break; }
+        }
+    }
+    if (lit != l.lit) { l.lit = (uint8_t)lit; dirty(); }
+}
+
 void Ui::knockTick(uint32_t now) {
+    lampTick(now);
     if (left_.due && !tp_.playing && !exportSess_.running() && !show_.on) writeKnock();
     Evening& e = evening_;
     const bool here = knocking();
@@ -70,9 +92,8 @@ void Ui::knockTick(uint32_t now) {
     const bool open = here && !tp_.playing && !exportSess_.running() && !show_.on;
     if (open != e.open) {
         if (open) {
-            const uint32_t dotted = 45000u / (uint32_t)clampi(bpmOf(pj_, pattern().bpm), 60, 180);
             Rhythm first;
-            for (uint32_t i = 0; i < kHits; ++i) first.add(i * dotted, (uint8_t)knockLane(), kFirstVel);
+            for (uint32_t i = 0; i < kHits; ++i) first.add(i * dottedMs(), (uint8_t)knockLane(), kFirstVel);
             if (left_.calls) first = left_.knock;
             left_.mine = Rhythm{};
             e = Evening{};

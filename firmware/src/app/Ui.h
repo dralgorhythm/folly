@@ -104,6 +104,7 @@ class Ui : public Panel, public ViewSource {
     void knockScene(gfx::KnockScene& s) const;   // (app/UiKnock.cpp)
     int hour() const { return evening_.hour; }
     const Knock& knock() const { return knock_; }
+    int farLamp() const { return lamp_.lit; }   // how much brighter the lit window of a scene is now: 0 as painted .. gfx::kLampFull
     bool onKnock() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::KNOCK; }   // the evening shore is on screen
 #else
     bool onKnock() const { return false; }
@@ -551,6 +552,14 @@ class Ui : public Panel, public ViewSource {
         bool waved = false, cut = false;             // from the porch; it was cut to, not turned to
         uint32_t openedAt = 0, waveAt = 0;           // ... since it is on screen
     } evening_;
+    // Long after the last sound the lamp in a scene's far window knocks, once: light only (gfx::drawFarLamp)
+    struct FarLamp {
+        bool due = false;       // something has sounded since it last did
+        uint32_t since = 0;     // the last sound
+        uint8_t lit = 0;
+    } lamp_;
+    void lampTick(uint32_t now);
+    uint32_t dottedMs() const;   // between two knocks of theirs
     void knockKey(int lane);
     void knockTick(uint32_t now);
     int knockLane() const;
