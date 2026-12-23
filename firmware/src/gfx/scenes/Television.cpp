@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "gfx/SheetRoom.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
@@ -48,6 +49,7 @@ struct Sheet {
     static constexpr int kHalf = kSW / 2;
     void put(int x, int y, uint8_t c) const { uint8_t& b = px[(y + 1) * kHalf + (x >> 1)]; b = (uint8_t)(x & 1 ? (b & 15) | c << 4 : (b & 240) | c); }
 };
+SheetRoom gSheet((size_t)Sheet::kHalf * (kSH + 1));
 uint8_t inkAt(const Backdrop& b, int x, int y) { return (uint8_t)(b.px[(size_t)y * (size_t)(b.w / 2) + (size_t)(x >> 1)] >> ((x & 1) * 4) & 15); }   // count-ok: a nibble
 
 // The columns [x0, x1) of the game in blocks of `size`. The sky's blocks stand, the ground's go with the ground and Fern's with Fern: so nothing shimmers.
@@ -107,7 +109,7 @@ void fern(const Sheet& to, const Backdrop& cast, int pose, int foot, int x0, int
 
 void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, const Crush& to, const Moves& moves) {
     State& s = gState;
-    static uint8_t* const px = new uint8_t[(size_t)Sheet::kHalf * (kSH + 1)];   // once: the heap is the SDRAM
+    uint8_t* const px = gSheet.px();
     const bool opened = heard.opened();
     const float frames = heard.dtMs() * 0.03f, way = opened ? 1.0f : 1.0f - powf(0.62f, frames);
     const auto go = [&](float& v, float where) { v += (where - v) * way; };

@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "gfx/SheetRoom.h"
 #include "gfx/scenes/EffectScenes.h"
 
 // RESONATOR's place. The window, the evening in it and the table are the backdrop. The four bottles are two sheets of their own, worked out a picture at a time: the
@@ -28,6 +29,7 @@ struct State {
 };
 State gState;
 Backdrop gGlass[Sill::kBottles], gLine[Sill::kBottles], gCloth;   // (the picture is drawn after this has returned)
+SheetRoom gSheets((size_t)(kSheetW * (kHigh + 1) + kClothW / 2 * (kClothH + 1)));
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 // `c` at `by` parts of itself, with `add` parts of `light` on it
@@ -126,7 +128,7 @@ int curtain(const Sheet& to, const State& s) {
 
 void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float dtMs, const Sill& to, const Moves& moves) {
     State& s = gState;
-    static uint8_t* const px = new uint8_t[(size_t)(kSheetW * (kHigh + 1) + kClothW / 2 * (kClothH + 1))];   // once: the heap is the SDRAM
+    uint8_t* const px = gSheets.px();
     const Sheet glass{px, kSheetW}, line{px + kSheetW / 2 * (kHigh + 1), kSheetW}, cloth{px + kSheetW * (kHigh + 1), kClothW};
     const float frames = dtMs * 0.03f, most = kMost * frames;
     const auto part = [&](float left) { return opened ? 1.0f : 1.0f - powf(left, frames); };
