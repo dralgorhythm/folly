@@ -20,6 +20,7 @@ void FxSection::init(float sr) {
     chorus_.prepare(sr);
     duck_.prepare(sr);
     punch_.prepare(sr);
+    tone_.prepare(sr);
     comp_.prepare(sr);
     for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
     ampWaiting_ = false;
@@ -71,6 +72,7 @@ void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     punch_.setModel(fx.punch[kPunchModel]);
     punch_.set(punchAmount(fx.punch[kPunchAmount]), (int)(fxReal(fxDef(FX_PUNCH, kPunchReso), fx.punch[kPunchReso]) * 10.0));
     width_.set(mixWidth(fx.punch[kPunchWidth]));   // the master WIDTH, after COMP
+    tone_.set(toneDb(fx.punch[kPunchLow]), toneDb(fx.punch[kPunchMid]), toneDb(fx.punch[kPunchHigh]));
     applied_ = fx;
     bpm_ = bpm;
     punch_.setBpm(bpm);   // REPEAT's slices
@@ -170,7 +172,7 @@ bool FxSection::active() const {
     if (punch_.running() || punch_.model() == FxPunch::REPEAT) return true;
     if (!(width_.held() && width_.cur == 1.0f) || width_.tgt != 1.0f) return true;   // the master WIDTH off its centre (or gliding home)
     if (ducking()) return true;
-    return comp_.running();
+    return tone_.running() || comp_.running();
 }
 
 // DUCK runs while a lane listens to it and it has a depth, or is still letting go of the last hit. (Between two hits too: a dry song that
@@ -373,6 +375,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     punch_.process(outL, outR, n);
     if (cyc_) cycles_->punch += cyc_() - tP;
     const uint32_t tC = cyc_ ? cyc_() : 0;
+    tone_.process(outL, outR, n);
     comp_.process(outL, outR, n);
     if (cyc_) cycles_->comp += cyc_() - tC;
     // the master WIDTH: mid/side, the side scaled (0 mono, 1 untouched, 2 twice as wide). At 1 and settled, nothing runs (bit-exact)
@@ -392,6 +395,7 @@ void FxSection::clear() {
     comp_.reset();
     duck_.reset();
     punch_.reset();
+    tone_.reset();
     for (int k = 0; k < cap::kAmpSlots; ++k) amp_[k].reset();
     for (int p = 0; p < kSounds; ++p)
         for (int e = 0; e < EFFECTS; ++e) send_[p][e].snap(send_[p][e].tgt);

@@ -38,9 +38,9 @@ file(GLOB HAL_SRCS CONFIGURE_DEPENDS ${HAL}/Src/*.c)
 # Template files shipped by ST that are not meant to be compiled.
 list(FILTER HAL_SRCS EXCLUDE REGEX "_template\\.c$")
 file(GLOB PLAT_SRCS CONFIGURE_DEPENDS ${PLAT}/Src/*.c)
-# What is left of the CATHODE DSP fork (firmware/dsp/, see THIRD_PARTY_NOTICES): the AMP, COMP and REVERB effects' cores and what they use.
+# What is left of the CATHODE DSP fork (firmware/dsp/, see THIRD_PARTY_NOTICES): the AMP and REVERB effects' cores and what they use.
 set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
-set(DSP_FX_SRCS ${DSP_DIR}/src/GampEffect.cpp ${DSP_DIR}/src/CompEffect.cpp ${DSP_DIR}/src/ReverbCore.cpp ${DSP_DIR}/src/EnvelopeFollower.cpp
+set(DSP_FX_SRCS ${DSP_DIR}/src/GampEffect.cpp ${DSP_DIR}/src/ReverbCore.cpp ${DSP_DIR}/src/EnvelopeFollower.cpp
     ${DSP_DIR}/src/Oversampler.cpp ${DSP_DIR}/src/Svf.cpp)
 file(GLOB APP_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*/*.cpp)
 # The redesign's folders (src/core, src/worlds, src/engines) are in APP_SRCS by this glob: a new world or engine is a file in its folder.
@@ -97,14 +97,14 @@ target_include_directories(dboy_cathode.elf PRIVATE
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
 # Card builds play the runs that NEMRUN.TXT names (board/Session.h). OFF: compiled in every build, but not linked, which is 13 KB of flash.
 option(DBOY_BOARD_SESSION "Card builds: play the runs NEMRUN.TXT names" OFF)
-option(DBOY_SECOND_BUILD "Card builds: the second of two builds compared on one card" OFF)
+set(DBOY_CARD_BUILD "" CACHE STRING "Card builds: A, B or C, a build after the first on a card that compares them")
 if(DBOY_SEQ_CYCLES OR DBOY_RECOVERY_DRILL OR DBOY_CRASH_DRILL)   # of no use without a session
     set(DBOY_BOARD_SESSION ON)
 endif()
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>
     DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
-    DBOY_SECOND_BUILD=$<BOOL:${DBOY_SECOND_BUILD}>
+    DBOY_CARD_BUILD="${DBOY_CARD_BUILD}"
     DBOY_BOARD_SESSION=$<BOOL:${DBOY_BOARD_SESSION}>   # the runner itself (board/Session.h kBoardSessions)
     FX_HALF_RATE=1   # the reverb and delay cores at half the sample rate (fx/FxUtil.h; the owner's choice, 2026-10-29)
     NEMESIS_FORK_EXACT=1   # the AMP's oversampler (nemesis/dsp/ForkConfig.h)
@@ -209,6 +209,13 @@ if(DBOY_KEEP_PLAYING)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEEP_PLAYING=1)
 endif()
 
+# A block of sound is rendered one ahead, in an interrupt below the audio DMA's, so a heavy block borrows from the light one after it: one block (0.73 ms) more
+# delay, and what the load control may spend goes by the average, not by the one heaviest block. See audio/BlockAhead.h.
+option(DBOY_AUDIO_AHEAD "Render the sound one block ahead (staged: not yet verified on the board)" OFF)
+if(DBOY_AUDIO_AHEAD)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AUDIO_AHEAD=1)
+endif()
+
 # The screen's bus (#75, board/Lcd.cpp).
 option(DBOY_LCD_ID "TEST BUILDS: read the screen controller's identity at start-up into NEMDIAG.TXT (#75)" OFF)
 option(DBOY_LCD_SOFT_EDGES "Slower edges on the screen's lines, for less noise near the codec (staged: not yet verified on the board)" OFF)
@@ -231,7 +238,7 @@ if(DBOY_SONG_STAGE)
 endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
-option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: its page is not built)" OFF)
+option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
 if(DBOY_KNOCK)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=1)
 endif()

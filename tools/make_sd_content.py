@@ -12,7 +12,7 @@
     FOLLY/BD/SPLASH.NBD           the start-up picture's scenery (content/art/splash.nbd, made by tools/art/splash.py); without it the board shows the plain mark
     FOLLY/BD/bdNNNNN.nbd          each world's scenery, NNNNN its unit id in core/Id.h (tests/board/backdrops, baked by bake_backdrop.py; the browser's and the tests' copy too)
 All but the firmware image is in FOLLY, and nothing of the player's ever is: an update replaces that folder whole (docs/INSTALL.txt). Theirs, never in a
-release: /CATHODE (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir> [--finds]
+release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir> [--finds]
 --finds: for a DBOY_FINDS build (staged), its page's two pictures too (content/art/finds_beach*.nbd, made by tools/art/finds_beach.py)"""
 import json, os, re, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,6 +34,9 @@ for f in sorted(os.listdir(f"{ROOT}/tests/board/backdrops")):
 if "--finds" in sys.argv:
     for f, over in (("finds_beach", 0), ("finds_beach_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}.nbd", f"{out}/FOLLY/BD/bd{units['findsbeach'] + over:05d}.nbd")
+if "--knock" in sys.argv:   # the shore of a build with DBOY_KNOCK
+    for f, over in (("evening", 0), ("evening_cast", 1000)):
+        shutil.copy(f"{ROOT}/content/art/{f}.nbd", f"{out}/FOLLY/BD/bd{units['evening'] + over:05d}.nbd")
 nprs = 0
 for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"):
     d = f"{ROOT}/content/{folder}"
