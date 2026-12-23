@@ -346,7 +346,8 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Blown Fuse", "line": "It was loud. Then it was dark. Then loud.", "plain": "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Kite Season", "line": "Let out more string.", "plain": "Every lane drifts by itself. Constellation on A. 112 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Lemon Soda", "line": "Shake it first.", "plain": "Synth-pop that skips, in A major. Tombola on A. 148 BPM."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "Long Cable", "line": "Plug it into everything.", "plain": "Dub, through all six lane effects. Sandpile on A. 76 BPM."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Long Cable", "line": "Plug it into everything.", "plain": "Dub, through all six lane effects. Sandpile on A. 76 BPM."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Low Ceiling", "line": "Mind your head.", "plain": "Half time, with a sliding bass. Tombola on A. 140 BPM."}
 ],
 "errors": {
   "EffectsAllTaken": "ALL # EFFECTS TAKEN: @",
@@ -435,7 +436,7 @@
   "lane effects": 3,
   "running effects": 12,
   "song slots": 30,
-  "starters": 27,
+  "starters": 28,
   "hand": 10,
   "own cards": 8,
   "card moves": 6
