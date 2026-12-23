@@ -109,4 +109,8 @@ const StarterDef* starterByCard(uint16_t card);   // nullptr: not a Starter
 // holds the audio (AudioHold) when the project is playing, as for any load.
 bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank* kits = nullptr);
 
+// PROJECTS' EMPTY SONG on a new project: a sound to play on every lane, each where its role sits, and sixteen steps with nothing on them.
+constexpr int kEmptySongKit = 14;   // VENDING MACHINE: the one factory kit where all ten lanes answer a tap (LAST CAROUSEL has ten too, and its pad is silent on a short one)
+void emptySong(Project& pj);
+
 }  // namespace app
