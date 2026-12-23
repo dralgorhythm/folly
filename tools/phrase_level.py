@@ -2,10 +2,10 @@
 (tests/app/card_kit.cpp `level`, whose kPhrases are what each role plays). The one measure behind every preset's trim (card_levels.py,
 engine_presets.py), the card kits' levels (card_kits.py) and the pack samples' offsets (sample_pack.py). One hit's level, the measure before it, left presets of a role 7 to 15 dB apart
 in a song (audio review 2026-12-22, finding 3): it knew nothing of how long a sound lasts, its register or the ear."""
-import os, statistics, subprocess, sys
+import os, statistics, sys
 from concurrent.futures import ThreadPoolExecutor
 
-import prs
+import kept, prs
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BENCH = os.environ.get("CARD_KIT", os.path.join(REPO, "tests", "build", "card_kit"))
@@ -18,8 +18,8 @@ def bench(lines):
     """(output, error) of the sound bench on these lines."""
     if not os.path.exists(BENCH):
         sys.exit("phrase_level: %s is not built (cmake --build tests/build --target card_kit)" % BENCH)
-    r = subprocess.run([BENCH], input="\n".join(lines) + "\n", capture_output=True, text=True)
-    return r.stdout, r.stderr.strip() if r.returncode else ""
+    out, err, failed = kept.run([BENCH], "\n".join(lines) + "\n")
+    return out, err.strip() if failed else ""
 
 
 def level(sounds):
