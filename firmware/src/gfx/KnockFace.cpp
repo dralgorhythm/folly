@@ -7,8 +7,6 @@
 
 namespace gfx {
 
-using scenes::nearest;
-
 namespace {
 
 constexpr int P = art::kPx;
@@ -19,10 +17,19 @@ constexpr Figure kYou{6, 4, 44, 42}, kFern{6, 50, 32, 32}, kDrum{149, 51, 16, 10
 constexpr int kYouStep = 46, kFernStep = 34, kDrumStep = 20;
 enum : int { Resting, Lifting, Lifted, Struck, Looking };
 
-float clamp1(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
+// (each of these is called from many places, and the scene must stay small: noinline)
+__attribute__((noinline)) int nearest(float v) { return scenes::nearest(v); }
+__attribute__((noinline)) float clamp1(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
+// A square of the picture's own grain, and a figure of the sheet
+__attribute__((noinline)) void dab(Canvas& cv, float x, float y, int alpha) { cv.fill(nearest(x), nearest(y), P, P, kSail, alpha); }
+struct Stand { int16_t x, y; Figure at; };
+constexpr Stand kStandLantern{91 * P, 110 * P, kLantern}, kStandDrum{61 * P, 128 * P, kDrum}, kStandYou{34 * P, 99 * P, kYou}, kStandFern{6 * P, 108 * P, kFern};
+__attribute__((noinline)) void stand(Canvas& cv, const Backdrop* cast, const Stand& s, int along) {
+    if (cast) cv.figure(s.x, s.y, s.at.w, s.at.h, *cast, s.at.x + along, s.at.y, 0, 0);
+}
 // A light: two flat rounds, the way every scene of ours has them
-void glow(Canvas& cv, int x, int y, int r, float a) {
+__attribute__((noinline)) void glow(Canvas& cv, int x, int y, int r, float a) {
     if (a < 0.04f) return;
     art::disc(cv, x, y, r, kHaze, nearest(56.0f * a));
     art::disc(cv, x, y, r / 2, kHaze, nearest(84.0f * a));
@@ -46,16 +53,10 @@ void ring(Canvas& cv, uint32_t ageMs) {
     const int x = nearest(318.0f + (17.0f) * q), y = nearest(390.0f - 118.0f * q), h = nearest(3.0f * z) > 1 ? nearest(3.0f * z) : 1;
     const float w = 39.0f * z * clamp1(0.35f + u * 9.0f);
     const int a = nearest(235.0f * (0.15f + 0.85f * z) * clamp1((1.0f - u) * 8.0f));
-    int was = 0;
-    for (int i = h; i >= 0; --i) {   // from the outer rows in: each one covers what the row outside it left open
-        const float t = (float)i / ((float)h + 0.5f);
-        const int half = nearest(w * sqrtf(1.0f - t * t));
-        for (int s = i ? -1 : 1; s <= 1; s += 2) {
-            const int yy = y + s * i * P * (i ? 1 : 0);
-            if (i == h) cv.fill(x - half, yy, 2 * half, P, kRing, a);
-            else { const int e = half - was > P ? half - was : P; cv.fill(x - half, yy, e, P, kRing, a); cv.fill(x + half - e, yy, e, P, kRing, a); }
-        }
-        was = half;
+    for (int row = -h; row <= h; ++row) {   // its left and its right edge, row by row: each reaches in to where the row beyond it ends
+        const auto half = [w, h](int r) { const float t = (float)r / ((float)h + 0.5f); return t * t < 1.0f ? nearest(w * sqrtf(1.0f - t * t)) : 0; };
+        const int out = half(row), in = half(row + (row < 0 ? -1 : 1)), e = out - in > P ? out - in : P;
+        for (int side = 0; side < 2; ++side) cv.fill(side ? x + out - e : x - out, y + row * P, e, P, kRing, a);
     }
 }
 // The windmill on the hill, always turning, slowly; and the far house's chimney
@@ -63,7 +64,7 @@ void quiet(Canvas& cv, uint32_t ms) {
     const float turn = (float)(ms % 17952u) * (2.0f * scenes::kPi / 17952.0f);
     for (int k = 0; k < 4; ++k) {
         const float c = cosf(turn + scenes::kPi * 0.5f * (float)k), s = sinf(turn + scenes::kPi * 0.5f * (float)k);
-        for (int d = 2; d < 11; ++d) cv.fill(kMillX + nearest(c * (float)(d * P)), kMillY + nearest(s * (float)(d * P)), P, P, kSail, d % 3 ? 235 : 150);
+        for (int d = 2; d < 11; ++d) dab(cv, (float)kMillX + c * (float)(d * P), (float)kMillY + s * (float)(d * P), d % 3 ? 235 : 150);
     }
     constexpr uint32_t kPuffMs = 5200;
     for (uint32_t k = 0; k < 3; ++k) {
@@ -87,20 +88,18 @@ void drawKnock(Canvas& cv, const KnockScene& s) {
     for (uint32_t age : s.ringMs) ring(cv, age);
     // your lantern
     const float us = scenes::struckFor((float)s.ringMs[0] * 0.7f), lamp = s.played ? 0.4f + 0.6f * us : us;
-    if (s.cast) cv.figure(91 * P, 110 * P, kLantern.w, kLantern.h, *s.cast, kLantern.x, kLantern.y, 0, 0);
+    stand(cv, s.cast, kStandLantern, 0);
     if (lamp > 0.0f) {
         glow(cv, kLampX, kLampY, 40 + nearest(38.0f * us), lamp);
         cv.fill(92 * P, 111 * P, 5 * P, 7 * P, kFlame, nearest(255.0f * clamp1(0.35f + lamp)));
     }
-    if (s.cast) {
-        const uint32_t t = s.ringMs[0];
-        const int k = t < 130 ? Struck : t < 230 ? Lifted : t < 330 ? Lifting : s.farMs > 220 && s.farMs < 1700 ? Looking : Resting;   // a head turns a little after the light
-        cv.figure(61 * P, 128 * P, kDrum.w, kDrum.h, *s.cast, kDrum.x + (t < 130 ? kDrumStep : 0), kDrum.y, 0, 0);
-        cv.figure(34 * P, 99 * P, kYou.w, kYou.h, *s.cast, kYou.x + k * kYouStep, kYou.y, 0, 0);
-        const uint32_t heard = t < s.farMs ? t : s.farMs;   // Fern wags for either of you, then lies still again
-        const float wag = heard < 2600 ? (1.0f - (float)heard / 2600.0f) * (0.5f - 0.5f * cosf((float)heard * 0.0132f)) : 0.0f;
-        cv.figure(6 * P, 108 * P, kFern.w, kFern.h, *s.cast, kFern.x + nearest(3.0f * wag) * kFernStep, kFern.y, 0, 0);
-    }
+    const uint32_t t = s.ringMs[0];
+    const int k = t < 130 ? Struck : t < 230 ? Lifted : t < 330 ? Lifting : s.farMs > 220 && s.farMs < 1700 ? Looking : Resting;   // a head turns a little after the light
+    stand(cv, s.cast, kStandDrum, t < 130 ? kDrumStep : 0);
+    stand(cv, s.cast, kStandYou, k * kYouStep);
+    const uint32_t heard = t < s.farMs ? t : s.farMs;   // Fern wags for either of you, then lies still again
+    const float wag = heard < 2600 ? (1.0f - (float)heard / 2600.0f) * (0.5f - 0.5f * cosf((float)heard * 0.0132f)) : 0.0f;
+    stand(cv, s.cast, kStandFern, nearest(3.0f * wag) * kFernStep);
     if (s.words > 0.0f) {
         const int a = nearest(255.0f * clamp1(s.words));
         cv.fill(96, 246, 134, 32, 0x14100c, a * 200 / 255, 10);

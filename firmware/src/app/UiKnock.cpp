@@ -41,10 +41,9 @@ void Ui::knockTick(uint32_t now) {
     const bool open = here && !tp_.playing && !exportSess_.running() && !show_.on;
     if (open != e.open) {
         if (open) {   // three knocks, on the song's own sixteenths
-            const uint32_t sixteenth = 15000u / (uint32_t)clampi(bpmOf(pj_, pattern().bpm), 60, 180);
-            const int lane = knockVoice(-1);
+            const uint32_t dotted = 45000u / (uint32_t)clampi(bpmOf(pj_, pattern().bpm), 60, 180);
             Rhythm first;
-            for (uint32_t at : {0u, 3u, 6u}) first.add(at * sixteenth, (uint8_t)lane, kLiveVel);
+            for (uint32_t i = 0; i < 3; ++i) first.add(i * dotted, (uint8_t)knockVoice(-1), kLiveVel);
             e = Evening{};
             knock_.open(now + kSettleMs, first);
         } else {
