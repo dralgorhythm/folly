@@ -250,6 +250,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             if (!fed()) { s.wet.snap(s.wet.tgt); continue; }   // nothing goes through it: nothing to glide
             s.asleep = false;
             s.quiet = 0;
+            if (!heard) s.wet.snap(s.wet.tgt);   // (the sound starts here: a WET that comes up under it would let its start through dry)
             s.fadeIn = heard && s.wet.cur == 0.0f ? kFadeIn : 0;   // WET opens under a sound: what the effect hears of it comes up, or the edge would echo as a click. One that slept with its WET up slept in silence: there is no edge
         }
         const EffectDesc& d = *s.u->d;

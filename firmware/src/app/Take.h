@@ -110,34 +110,10 @@ class Take {
     }
     // They go into the song from its first step on, as seed() has the values a take found: a saved song has no table. A place the song has a change
     // for is left to it. Returns how many had no room, and in `places` a bit for each place that is the song's now.
-    DBOY_COLD static int table(Project& pj, const SongDraft& d, uint32_t& places) {
-        uint32_t took = 0;
-        int lost = 0;
-        for (int i = 0; i < pj.nRowEvents; ++i) if (const int s = landSubject(pj, pj.rowEvents[i].what); s >= kSubjectCards) took |= 1u << (s - kSubjectCards);
-        for (int s = 0; s < kTableSlots; ++s)
-            for (int under = 1; under >= 0; --under) {
-                if (took >> s & 1 || d.cards[s][under] == kNoCard) continue;
-                if (atStart(pj, core::LandKind::CardLand, d.cardSel[s][under], d.cards[s][under])) places |= 1u << s;
-                else ++lost;
-            }
-        return lost;
-    }
+    static int table(Project& pj, const SongDraft& d, uint32_t& places);
     // Into the row, and the take is empty again. The caller holds the audio and names the gesture. Returns how many had no room (or whose slot
     // is gone, cut shorter or taken out since). `places`: a bit for each place on the table the song has a change for now (CardTable::songTakes).
-    int write(Project& pj, uint32_t* places = nullptr) {
-        int lost = 0, fill = -1;
-        for (int i = 0; i < n_; ++i) clearOf(pj, hits_[i]);   // (all of them before the first is in: what the take itself writes stays)
-        for (int i = 0; i < n_; ++i) {
-            const TakeHit& h = hits_[i];
-            seed(pj, h);
-            if (!rowEventAdd(pj, h.e.slot, h.e.step, h.e.what)) { ++lost; continue; }
-            if (h.e.what.kind == core::LandKind::Fill) fill = h.e.what.a ? i : -1;
-            if (const int c = landSubject(pj, h.e.what) - kSubjectCards; places && c >= 0 && c < kTableSlots) *places |= 1u << c;
-        }
-        if (fill >= 0) letGo(pj, hits_[fill].e);
-        clear();
-        return lost;
-    }
+    int write(Project& pj, uint32_t* places = nullptr);
 
    private:
     DBOY_COLD static bool atStart(Project& pj, core::LandKind k, uint8_t a, uint16_t v) { return rowEventAdd(pj, 0, 0, core::Landing{k, core::LandGrid::Step, a, 0, v}); }

@@ -36,6 +36,7 @@ class FxAmp {
     bool resting() const { return quiet_ >= rest_; }
     void process(float* l, float* r, int n);   // in place
     void reset();
+    void begin(const AmpSettings& s);   // afresh, and all in from its first sample with every knob where it stands: for a caller that fades it in itself (a lane's slot, by its WET)
 
    private:
     void apply();

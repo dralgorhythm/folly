@@ -1,0 +1,1 @@
+| 2026-12-23 | #1366 | `tests/app/golden/bank_preset.i16`: Gray Keys' first note comes through its amp from its start, 57.8 dB against the render from before the slots (33.8 dB before this) | An AMP in a slot begins all in with its knobs where they stand, and an effect that wakes with its lane's sound starts at its WET | The fresh review, issue 1366 |

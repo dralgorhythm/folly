@@ -16,6 +16,7 @@
 #include "app/KnobTravel.h"
 #include "app/Model.h"
 #include "app/ParamIds.h"
+#include "app/OldAmp.h"
 #include "app/SongMoves.h"
 #include "app/Temp.h"
 #include "core/Capacity.h"
@@ -58,7 +59,12 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot
         case KnobRef::Listen: k.kind = MoveKind::Listen; break;
         case KnobRef::Effect: k.kind = MoveKind::Slot; d = knobDef(k, engines::paramsOf); break;
         case KnobRef::Value:
-            if (unitIsFx(r.unit)) { k.kind = MoveKind::Fx; break; }   // (what a step can lock is what a controller can have)
+            if (unitIsFx(r.unit)) {   // (what a step can lock is what a controller can have)
+                k.kind = MoveKind::Fx;
+                const int amp = r.unit == core::unit::FxAmp && r.at < cap::kLanes && pj.fx.amp[r.at][0] == 0 ? soundsAmp(pj.sounds[r.at].slots) : -1;
+                if (amp >= 0) k = {core::unit::LaneAmp, MoveKind::Slot, (uint8_t)(amp * kSlotStride + old_amp::slotValue(r.index)), r.at}, d = knobDef(k, engines::paramsOf);   // learned on a lane's old insert, which is in a slot now
+                break;
+            }
             if (r.unit == core::unit::Sampler) { if (!r.index) return false; range = samplerRange(r.index); break; }   // (0: the sample)
             if (r.unit == core::unit::Colour) k.kind = MoveKind::Colour;
             {

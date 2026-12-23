@@ -99,4 +99,13 @@ void FxAmp::reset() {
     primed_ = false;
 }
 
+DBOY_COLD void FxAmp::begin(const AmpSettings& s) {
+    primed_ = false;
+    set(s);
+    apply();
+    amp_.reset();   // (its knobs land)
+    quiet_ = 0;
+    fade_.snap(1.0f);
+}
+
 }  // namespace fx

@@ -18,6 +18,7 @@ constexpr uint32_t kCloth[3] = {0x5a5a5a, 0x7a7a7a, 0x3a3a3a}, kInFront[3] = {kH
 constexpr int kCloths[3] = {128, 173, 76};   // how much of its lane's colour each tone is, of 255; the rest is night
 constexpr int kFlat = 2;   // no higher than this there is no sound: the stage, and no edge to it
 constexpr uint32_t kNight = 0x0e0816, kLit = 0xffe082;
+constexpr int kShade = 80;   // how much night is in paper that lies in shade, of 255
 
 Backdrop gCurtain;
 uint16_t gFront;   // its palette's entries that stand in front, a bit each
@@ -64,7 +65,7 @@ int Stage::peak(int x, int h) const {
 }
 
 void Stage::seen(int x0, int x1, uint32_t c, uint32_t lit) {
-    constexpr int kGap = 8;   // columns: hidden for as long as this, it is two parts, which the frame's list holds in less room
+    constexpr int kGap = 5;   // columns: hidden for as long as this, it is two parts, which the frame's list holds in less room
     const int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     int from = -1, last = -1;
     for (int x = x0; x <= x1; ++x) {
@@ -88,36 +89,88 @@ void Stage::band(const uint8_t* h, int from, int thick, int x0, int x1, uint32_t
     seen(x0, x1, c, c);
 }
 
-void Stage::ridge(const uint8_t* h, const Paper& p, int base) {
+// The light of a crest: one art pixel along the flank that faces the sun, unbroken however steep, and none on the other. `y`: its rows
+void Stage::rim(const uint8_t* y, const Paper& p) {
+    constexpr int kLook = 4, kSun = kAcross / 2, kUnder = 14;   // which way a flank faces, over so many columns; both flanks under the sun itself
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
-    const auto cut = [&](int x) { return kBase - peak(x, h[x] + kBase - base); };
+    for (int x = 0; x < kAcross; ++x) {
+        const int l = x > kLook ? x - kLook : 0, r = x + kLook < kAcross ? x + kLook : kAcross - 1, falls = y[r] - y[l];   // over 0: down to the right
+        const bool turned = x >= p.lit0 && x < p.lit1, sunny = x < kSun - kUnder ? falls > 0 : x > kSun + kUnder ? falls < 0 : true;
+        const int l1 = x ? y[x - 1] : y[x], r1 = x + 1 < kAcross ? y[x + 1] : y[x], next = l1 > r1 ? l1 : r1;
+        int end = kBase - y[x] > kFlat && p.rim && (sunny || turned) ? y[x] + (turned ? 2 : 1) : y[x];   // count-ok: art pixels
+        if (end > y[x] && sunny && next > end) end = next;
+        lo[x] = (int16_t)rows(y[x]);
+        hi[x] = (int16_t)rows(end < top_[x] ? end : top_[x] > y[x] ? top_[x] : y[x]);
+        gColumns.pick[x] = turned;
+    }
+    seen(0, kAcross, p.edge, kLit);
+}
+
+// Where the shade at a sheet's foot begins: a third of its own outline, taken wide. `y`: its rows
+void Stage::feet(const uint8_t* y, uint8_t* at) {
+    constexpr int kWide = 9;   // columns to each side
+    int sum = 0;
+    for (int i = -kWide; i <= kWide; ++i) sum += kBase - y[i < 0 ? 0 : i];
+    for (int x = 0; x < kAcross; ++x) {
+        at[x] = (uint8_t)(kBase - (sum + 3 * kWide) / (3 * (2 * kWide + 1)));   // count-ok: a third, rounded
+        sum += y[x > kWide ? x - kWide : 0] - y[x + kWide + 1 < kAcross ? x + kWide + 1 : kAcross - 1];
+    }
+}
+
+void Stage::ridge(const uint8_t* h, const Paper& p, int base) {
+    constexpr int kCast = 2, kScrap = 4;   // what stands before it throws a shadow so wide on it; a piece of it less than so tall or wide is left out
+    int16_t *const lo = gColumns.a, *const hi = gColumns.b;
+    uint8_t y[kAcross], foot[kAcross], shade[kAcross];
+    for (int x = 0; x < kAcross; ++x) y[x] = (uint8_t)(kBase - peak(x, h[x] + kBase - base));
+    feet(y, foot);
     int x0 = kAcross, x1 = 0;   // the columns where it is seen: the list holds no others
-    for (int x = 0; x < kAcross; ++x) if (cut(x) < top_[x]) x0 = x < x0 ? x : x0, x1 = x + 1;
+    for (int x = 0; x < kAcross;) {
+        int end = x, tall = 0;
+        for (; end < kAcross && y[end] < top_[end]; ++end) tall = top_[end] - y[end] > tall ? top_[end] - y[end] : tall;
+        const bool scrap = end - x < kScrap || tall < kScrap, small = tall < 2 * kScrap;
+        if (end > x && !scrap) x0 = x < x0 ? x : x0, x1 = end;
+        for (; x < end; ++x) {
+            int cast = top_[x];
+            for (const int i : {x - 1, x + 1}) if (i >= 0 && i < kAcross && top_[i] < cast) cast = top_[i];
+            cast = small ? top_[x] : cast - kCast;
+            if (scrap) y[x] = top_[x];
+            shade[x] = cast < foot[x] ? (uint8_t)(cast > y[x] ? cast : y[x]) : foot[x] > y[x] ? foot[x] : y[x];
+        }
+        if (x < kAcross) shade[x] = y[x], ++x;
+    }
     if (x1 <= x0) return;
     memset(gColumns.pick, 0, kAcross);
     for (int x = x0; x < x1; ++x) {
-        const int y = cut(x) + p.rim;
-        lo[x] = (int16_t)rows(y);
-        hi[x] = (int16_t)rows(y < top_[x] ? top_[x] : y);
+        lo[x] = (int16_t)rows(y[x]);
+        hi[x] = (int16_t)rows(shade[x] < top_[x] ? shade[x] : y[x] < top_[x] ? top_[x] : y[x]);
     }
     seen(x0, x1, p.c, p.c);
-    if (!p.rim) {
-        for (int x = x0; x < x1; ++x) if (lo[x] < rows(top_[x])) top_[x] = (uint8_t)(lo[x] / kPx);
-        return;
-    }
     for (int x = x0; x < x1; ++x) {
-        const int y = cut(x), thick = kBase - y > kFlat ? p.rim : 0, end = y + thick < top_[x] ? y + thick : top_[x];
-        lo[x] = (int16_t)rows(y);
-        hi[x] = (int16_t)rows(end > y ? end : y);
-        if (y < top_[x]) top_[x] = (uint8_t)y;
+        lo[x] = (int16_t)rows(shade[x]);
+        hi[x] = (int16_t)rows(shade[x] < top_[x] ? top_[x] : shade[x]);
     }
-    if (p.lit1 > p.lit0) memset(gColumns.pick + p.lit0, 1, (size_t)(p.lit1 - p.lit0));
-    seen(x0, x1, p.edge, kLit);
+    const uint32_t dark = mix(kNight, p.c, kShade);
+    seen(x0, x1, dark, dark);
+    rim(y, p);
+    for (int x = x0; x < x1; ++x) if (y[x] < top_[x]) top_[x] = y[x];
 }
 
 void Stage::front(const uint8_t* h, const Paper& p, float heat, int snow) {
     const uint32_t c = p.c;
     band(h, 0, kEdge, 0, kAcross, c);
+    {
+        int16_t *const lo = gColumns.a, *const hi = gColumns.b;
+        uint8_t y[kAcross], foot[kAcross];
+        for (int x = 0; x < kAcross; ++x) y[x] = (uint8_t)(kBase - peak(x, h[x]));
+        feet(y, foot);
+        for (int x = 0; x < kAcross; ++x) {
+            const int at = y[x] + 3 > foot[x] ? y[x] + 3 : foot[x];   // count-ok: a low one keeps its own colour on top
+            lo[x] = (int16_t)rows(at);
+            hi[x] = (int16_t)rows(top_[x] > at ? top_[x] : at);
+        }
+        const uint32_t dark = mix(kNight, c, kShade);
+        seen(0, kAcross, dark, dark);
+    }
     int tallest = 0;
     for (int x = 0; x < kAcross; ++x) tallest = h[x] > tallest ? h[x] : tallest;
     if (tallest > snow) {
@@ -134,8 +187,9 @@ void Stage::front(const uint8_t* h, const Paper& p, float heat, int snow) {
         band(h, 0, 2 * n, 0, kAcross, mix(0xce3e2c, c, nearest(255.0f * unit(0.35f + heat))), kFlat);
         band(h, 0, n, 0, kAcross, mix(0xff963c, c, nearest(255.0f * unit(0.5f + heat))), kFlat);
     }
-    band(h, 0, p.rim, 0, kAcross, p.edge, kFlat);
-    if (p.lit1 > p.lit0) band(h, 0, 2, p.lit0, p.lit1, kLit, kFlat);   // count-ok: art pixels
+    uint8_t y[kAcross];
+    for (int x = 0; x < kAcross; ++x) y[x] = (uint8_t)(kBase - peak(x, h[x]));
+    rim(y, p);
     for (int x = 0; x < kAcross; ++x) if (const int y = kBase - peak(x, h[x]); y < top_[x]) top_[x] = (uint8_t)y;
 }
 
@@ -146,20 +200,20 @@ void Stage::keep(int k) {
     }
 }
 
-void Stage::bank(const uint8_t* up, int middle, int k, uint32_t runMs, uint32_t c) {
+void Stage::bank(const uint8_t* up, int middle, int k, uint32_t c) {
+    constexpr int kCast = 2;
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
-    const float a = scenes::swaying(runMs, 11400, (float)k * 2.1f), b = scenes::swaying(runMs, 15700, (float)k);
     memset(gColumns.pick, 0, kAcross);
-    for (int pass = 0; pass < 2; ++pass) {   // count-ok: the bank, then its lit edge
+    for (int pass = 0; pass < 2; ++pass) {   // count-ok: its shadow, the paper
         for (int x = 0; x < kAcross; ++x) {
-            const float u = (float)x * (2.0f * scenes::kPi / (float)kAcross);
-            const int mid = middle + nearest(2.2f * sinf(u * 1.6f + (float)k * 2.1f + 0.8f * a) + 1.2f * sinf(u * 3.9f - (float)k + 0.8f * b));
-            const int y = kBase - peak(x, kBase - mid + up[x]), under = up[x] ? pass ? y + 1 : mid + (up[x] + 1) / 2 : y, near = near_[k - 1][x / kStep], end = under < near ? under : near;
-            lo[x] = (int16_t)rows(y);
-            hi[x] = (int16_t)rows(end > y ? end : y);
+            const int y = kBase - peak(x, kBase - middle + up[x]), foot = up[x] ? middle + up[x] / 2 + (up[x] == 1) : y, near = near_[k - 1][x / kStep];
+            const int from = pass || foot < y ? y : foot, end = up[x] == 0 ? from : pass == 0 ? foot + (up[x] > kCast ? kCast : up[x] - 1) : foot, seen_ = end < near ? end : near;
+            lo[x] = (int16_t)rows(from);
+            hi[x] = (int16_t)rows(seen_ > from ? seen_ : from);
             if (uint8_t* next = k < kBanks && up[x] ? &near_[k][x / kStep] : nullptr; next && y - kLand < *next) *next = (uint8_t)(y - kLand);
         }
-        seen(0, kAcross, pass ? 0xfff8ea : c, c);
+        const uint32_t tone = pass ? c : 0x7c5c80;
+        seen(0, kAcross, tone, tone);
     }
 }
 
@@ -278,13 +332,13 @@ void cats(Canvas& cv, const Moves& moves, float where, float dtMs) {
         const Cat& k = kCats[i];
         const float s = k.size, want = fmaxf(-1.0f, fminf(1.0f, (where * (float)kAcross - k.x) * (1.0f / 90.0f)));
         kept.looks[i] += (want - kept.looks[i]) * turns;
-        // the tail: from the hip along the edge, up, and its tip hooks over. Only the end of it moves
+        // the tail lies along the edge, and its tip lifts
         const float curls = 0.45f * scenes::swaying(moves.runMs, 2600, (float)i) * scenes::bout((moves.runMs + (uint32_t)i * 4300u) % 8600u, 500, 5700);
         for (const bool rim : {true, false}) {
-            float x = k.x + (float)k.tail * 11.0f * s, y = (float)kEdge - 2.0f, way = 0.0f;   // `way`: 0 along the edge, a quarter turn up
-            for (int q = 0; q < 26; ++q) {   // count-ok: art pixels of tail
-                const float u = (float)q * 0.04f, thick = 4.0f - 2.0f * u;
-                if (q > 9) way += (q > 17 ? 0.30f : 0.19f) * (1.0f + (q > 17 ? curls : 0.0f));
+            float x = k.x + (float)k.tail * 11.0f * s, y = (float)kEdge - 1.5f, way = 0.0f;   // `way`: 0 along the edge, a quarter turn up
+            for (int q = 0; q < 17; ++q) {   // count-ok: art pixels of tail
+                const float u = (float)q * 0.06f, thick = 3.4f - 1.2f * u;
+                if (q > 10) way += 0.17f * (1.0f + 1.6f * curls);
                 x += (float)k.tail * cosf(way);
                 y -= sinf(way);
                 const int more = rim ? kPx : 0, x0 = nearest((x - 0.5f * thick) * kPx) - more, y0 = nearest((y - 0.5f * thick) * kPx) - more, side = nearest(thick * kPx) + 2 * more;
