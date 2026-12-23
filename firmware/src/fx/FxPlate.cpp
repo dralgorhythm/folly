@@ -10,7 +10,7 @@ namespace fx {
 // here the tail rang every 119 ms (PLATE) and 40 ms (ROOM) and sagged. Lengths, gain and taps are from a search at equal tail length
 // (docs/manifest/2026-12-22-plate-loop.md); tests/fx/fx_tails.cpp holds the result.
 static const float kLen[] = {210, 158, 561, 410, 841, 934, 7986, 1011, 1000, 8445};
-static const float kSizeMax = 1.5f;                       // PLATE spans 0.7..1.5 of the table (the HALL's SIZE range); ROOM 0.25..0.5
+static const float kSizeMax = 1.5f;                       // PLATE spans 0.7..1.5 of the table (the HALL's SIZE range); ROOM 0.25..0.5, times grow_
 static const float kPreMaxMs = 200.0f;
 static const float kEarlyMs[2][3] = {{7.1f, 17.3f, 31.9f}, {11.3f, 23.9f, 41.0f}};   // ROOM's first reflections, left and right
 static const float kEarlyGain[3] = {0.9f, 0.6f, 0.4f};
@@ -20,6 +20,9 @@ static const float kArmAp = 0.55f;                        // the loop's allpasse
 // DECAY's seconds to the loop's: tails as long as they were with the old loop, whose allpasses stretched them by a third and let none die in
 // less than about 1.9 passes (PLATE: 1.5 s, so DECAY did nothing under 0.8 s). The floor is softer now, and the knob works to its bottom
 static const float kDecayScale = 1.33f, kDecayPasses = 1.9f;
+// ROOM grows with DECAY, by its root from this many seconds up to twice the size at 5 s: so few echoes as a small room has, left to ring for long,
+// come round as a pattern (0.35 at 2.5 s and up, where PLATE has 0.24). A short room is the size SIZE says
+static const float kGrowFrom = 1.25f, kGrowMost = 2.0f, kGrowSteps = 32.0f;
 static constexpr int kInputAps = 4;   // count-ok: Dattorro's input diffusers, lines 0-3
 static const float kInGain = 0.44f, kOutGain = 0.55f;     // level-matched to the HALL (tail RMS 0.4-2.4 s after a clap, same send and return)
 static const float kCloudIn = 0.75f;                      // CLOUD's input allpasses: Dattorro's most diffuse, fixed (CHARACTER is the shimmer)
@@ -68,6 +71,10 @@ void FxPlate::set(float size01, float decaySec, float dampHz, float preMs, float
     decay_ = decaySec;
     preMs_ = preMs < 0.0f ? 0.0f : preMs > kPreMaxMs ? kPreMaxMs : preMs;
     character_ = character01;
+    if (!freeze_) {   // (held, the lines stay where they are)
+        const float g = sqrtf(decaySec / kGrowFrom);
+        grow_ = g <= 1.0f ? 1.0f : g >= kGrowMost ? kGrowMost : (float)(int)(g * kGrowSteps) / kGrowSteps;
+    }
     kLp_ = freeze_ ? 1.0f : onePole(dampHz, sr_);   // (1: the damping passes everything)
     kHp_ = onePole(lowCutHz, sr_);
     depth_ = mod01 * kModMax * (layout_ == ROOM ? 0.66f : 1.0f);
@@ -75,7 +82,7 @@ void FxPlate::set(float size01, float decaySec, float dampHz, float preMs, float
 }
 
 int FxPlate::lineAt(int i, float size01) const {
-    const float s = (layout_ == ROOM ? 0.25f + 0.25f * size01 : layout_ == CLOUD ? 1.0f + 0.5f * size01 : 0.7f + 0.8f * size01) * (sr_ / 44100.0f);
+    const float s = (layout_ == ROOM ? grow_ * (0.25f + 0.25f * size01) : layout_ == CLOUD ? 1.0f + 0.5f * size01 : 0.7f + 0.8f * size01) * (sr_ / 44100.0f);
     return (int)(kLen[i] * s) < 2 ? 2 : (int)(kLen[i] * s);
 }
 
@@ -83,11 +90,13 @@ void FxPlate::applySize() {
     for (int i = 0; i < kLines - 1; ++i) len_[i] = tgt_[i] = lineAt(i, size01_);
     gliding_ = false;
     moving_ = -1;
+    grown_ = grow_;
     voice();
 }
 
 void FxPlate::glideSize() {
     for (int i = 0; i < kLines - 1; ++i) tgt_[i] = lineAt(i, size01_);
+    grown_ = grow_;
     gliding_ = true;   // (process finds the lines to move, and ends the glide when there are none)
     voice();
 }
@@ -146,7 +155,7 @@ void FxPlate::voice() {
     const float pass = loop / sr_, d = kDecayScale * decay_, least = kDecayPasses * pass;
     kRtTo_ = powf(10.0f, -3.0f * pass / (2.0f * sqrtf(d * d + least * least)));
     if (kRtTo_ > 0.98f) kRtTo_ = 0.98f;
-    if (!gliding_) kRt_ = kRtTo_;
+    if (!gliding_ && !resized()) kRt_ = kRtTo_;   // (about to glide: it eases there with the lines)
     if (freeze_) kRt_ = kRtTo_ = 1.0f;   // lossless: the allpasses keep the energy (FxReverb stops the modulation, so the read is whole samples)
     kIn_ = layout_ == PLATE ? 0.45f + 0.35f * character_ : layout_ == CLOUD ? kCloudIn : 0.7f;
     out_ = layout_ == CLOUD ? kOutGain * kCloudOut : kOutGain;

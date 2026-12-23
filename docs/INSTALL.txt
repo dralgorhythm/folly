@@ -35,7 +35,7 @@ INSTALLING ON WINDOWS
 1. Switch the Drumboy off and take out the card. Put the card in your computer. If Windows offers to scan, fix or format the card, say no.
 2. Make a backup. Open the card in File Explorer, select everything, and copy it to a new folder on your computer. Do not skip this.
 3. Right-click the Folly zip file and choose Extract All. Work from the extracted folder, not from inside the zip.
-4. If the card already has a FOLLY folder, from an earlier version, delete it. Delete only that one: CATHODE, Sample and PHRASES hold your own work.
+4. If the card already has a FOLLY folder, from an earlier version, delete it. Delete only that one, and never MY FOLLY: MY FOLLY, Sample and PHRASES hold your own work.
 5. Copy the .bin file and the FOLLY folder to the top level of the card, next to the Sample and System folders. Do not put them inside another folder.
 6. In File Explorer, right-click the card and choose Eject. Wait until it says it is safe, then take the card out.
 
@@ -45,7 +45,7 @@ INSTALLING ON macOS
 1. Switch the Drumboy off and take out the card. Put the card in your Mac. If macOS offers to repair or initialize the card, say no.
 2. Make a backup. Open the card in Finder, select everything, and copy it to a new folder on your Mac. Do not skip this.
 3. Double-click the Folly zip file to unpack it.
-4. If the card already has a FOLLY folder, from an earlier version, delete it. Delete only that one: CATHODE, Sample and PHRASES hold your own work.
+4. If the card already has a FOLLY folder, from an earlier version, delete it. Delete only that one, and never MY FOLLY: MY FOLLY, Sample and PHRASES hold your own work.
 5. Copy the .bin file and the FOLLY folder to the top level of the card, next to the Sample and System folders. Do not put them inside another folder.
 6. In Finder, click the eject button next to the card. Wait until the card disappears from the sidebar, then take it out.
 
@@ -71,9 +71,11 @@ UPDATING TO A NEW VERSION
 
 The same steps as installing: make a backup, delete the FOLLY folder on the card, copy the new .bin file and the new FOLLY folder, eject and switch on.
 
-Your songs, your sounds and your settings are in CATHODE, your takes and samples in Sample, your phrases in PHRASES. Folly's own files are all in FOLLY, and an update touches nothing else.
+Your songs, your sounds and your settings are in MY FOLLY, your takes and samples in Sample, your phrases in PHRASES. Folly's own files are all in FOLLY, and an update touches nothing else.
 
-If your card is from before there was a FOLLY folder, the presets, kits, pictures and phrases of that version are still in CATHODE and PHRASES/FACTORY, and its samples in Sample. Leave them, because they are mixed with files of yours. Folly uses the new version of each. A built-in sound that you saved over on the Drumboy stays yours.
+MY FOLLY was called CATHODE in earlier versions. Folly renames it by itself the first time it starts with your card, songs and all. An earlier version looks for the old name: to go back to one, name the folder CATHODE again on your computer.
+
+If your card is from before there was a FOLLY folder, the presets, kits, pictures and phrases of that version are still in MY FOLLY and PHRASES/FACTORY, and its samples in Sample. Leave them, because they are mixed with files of yours. Folly uses the new version of each. A built-in sound that you saved over on the Drumboy stays yours.
 
 If you replaced one of Folly's kits or samples with a file of your own by the same name, from a computer, you will hear Folly's again. Give your file another name.
 
@@ -82,7 +84,7 @@ GOING BACK TO THE ORIGINAL FIRMWARE
 
 Your original firmware file is in your backup, in its System/Firmware folder, with a name like Drumboy_Pro_Fw_01_02.bin. Copy it to the top level of the card, eject, and switch on. If you have no backup, get it from Randomwaves.
 
-Your songs made with Folly stay in the CATHODE folder, but the original firmware will not read them. Your samples are not touched.
+Your songs made with Folly stay in the MY FOLLY folder, but the original firmware will not read them. Your samples are not touched.
 
 
 IF SOMETHING GOES WRONG

@@ -19,7 +19,7 @@
 #include "storage/Npk.h"
 #include "gfx/Backdrop.h"
 
-// The SD card (SDMMC2 + FatFs, both as the stock firmware sets them up): the the project slots in /CATHODE, and the stock card's
+// The SD card (SDMMC2 + FatFs, both as the stock firmware sets them up): the project slots in /MY FOLLY, and the stock card's
 // samples in /Sample/<category>/*.wav. The samples are indexed at boot (name, folder: sorted, so a project's sample numbers stay the
 // same while the card does) and their audio is loaded into an SDRAM cache when a project or a lane needs it; a sample browsed or
 // auditioned goes to a separate buffer that the next audition overwrites, so browsing never fills the cache. Main loop only.
@@ -98,13 +98,13 @@ class Card {
     // false: no card, no file, or a damaged one, and the start-up shows the plain mark.
     bool loadSplash(gfx::Backdrop& bd);
 
-    // ---- kits: /FOLLY/KITS/*.KIT and the player's in /CATHODE/KITS (app/Kit.h, C07 #335): the first cap::kKitBank files by name go into the bank, in that
+    // ---- kits: /FOLLY/KITS/*.KIT and the player's in /MY FOLLY/KITS (app/Kit.h, C07 #335): the first cap::kKitBank files by name go into the bank, in that
     // order (a project file renamed .KIT reads as a kit too). beginKits, at start-up, lists them; readKit reads the next one, about 10 ms of the main loop.
     // True: there are more. While the card is out it reads nothing and says true. `scratch`: a whole project, which every read goes through.
     void beginKits(app::KitBank& bank);
     bool readKit(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib);
     int kitsSkipped() const;   // damaged ones so far, and those past the bank
-    // A kit the player keeps from the panel (W12): /CATHODE/KITS/<its name>.KIT, written beside the old one and read back before it takes the
+    // A kit the player keeps from the panel (W12): /MY FOLLY/KITS/<its name>.KIT, written beside the old one and read back before it takes the
     // name, so a write that fails leaves the kit that was there. false: not written (writeProblem(), lastSaveError()).
     bool saveKit(const app::Kit& kit, const app::SampleLib& lib);
     bool deleteKit(const char* name);   // that file. false: it is still there
@@ -119,7 +119,7 @@ class Card {
     // `skipped`. Returns how many phrases it added. `scratch`: a whole project, which a .PHR file is read through.
     int loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped = nullptr);
 
-    // ---- the preset library: /FOLLY/PRESETS/*.PRS, the player's in /CATHODE/PRESETS, and INDEX.PIX (app::presetsOpen reads them through this)
+    // ---- the preset library: /FOLLY/PRESETS/*.PRS, the player's in /MY FOLLY/PRESETS, and INDEX.PIX (app::presetsOpen reads them through this)
     app::PresetStorage& presets();
 
     // ---- project slots (app::Services)
@@ -128,7 +128,7 @@ class Card {
     uint32_t songCrc(const app::Project& pj, const app::SampleLib& lib, uint32_t* bytes);   // of the file a save would write, and its size
     bool loadSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing);
     bool deleteSlot(int slot);
-    // The work in memory, kept over a power-off (design L17): /CATHODE/WORK.DBP and WORK.BAK, taken in turn as a slot's two files are, so a
+    // The work in memory, kept over a power-off (design L17): /MY FOLLY/WORK.DBP and WORK.BAK, taken in turn as a slot's two files are, so a
     // power cut during one leaves the one before it. loadWork: Damaged when there is a file and neither holds up. It uses `pj` and `scratch` both.
     enum class Work : uint8_t { None, Loaded, Damaged };
     bool keepWork(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
@@ -177,6 +177,7 @@ class Card {
     void dropRead();
     void resetCache(app::SampleLib& lib);
     void finishPresetReplace();
+    void settleHome();
     bool start();             // the card, the volume, and nothing known about either
     bool startAfterFault();
     void dropKeep();          // whoever needs the kept work's files takes them: what was half written goes
@@ -226,6 +227,9 @@ class Card {
 };
 
 extern Card card;
+
+// A name in the player's folder, /MY FOLLY (or /CATHODE, on a card that would not take the new name): songs, sounds, kits, settings. Good until the next call
+const char* ownPath(const char* rest);
 
 }  // namespace board
 
