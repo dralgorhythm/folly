@@ -22,6 +22,7 @@ is any good is decided by listening.
 
 A Starter Pack is wider than a set. It gathers examples that belong together, from a song down to single sounds, so there are few of them. Every Starter has a break, a build and a peak:
 each ENERGY level plays more than the one under it (`when` in its brief; `tests/play/test_starters.cpp` counts).
+How a Starter, a kit or a phrase should be played, so it does not sound like a machine: `docs/SONGWRITING.md`, before you write one.
 
 ## What one preset has to do
 

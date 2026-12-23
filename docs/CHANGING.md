@@ -24,8 +24,8 @@ Then edit, build, and run the test in the row. An edit to one `.cpp` builds in s
 | Add a model to a shared effect (MIX's DELAY, REVERB, CHORUS) | a row at the end of its list in `fx/FxModels.h`, its enum and code in `fx/Fx<Effect>.*`, its drawing in `gfx/pages/FxScene.cpp` | the build stops at each place still missing one; `fx_models` |
 | A factory preset | `content/engines/presets.json`, then `python3 tools/engine_presets.py gen` | `tools/engine_presets.py check` (an `E4` line gives its loudness and the one its role wants) |
 | A card | `content/deck/cards.json`, then `python3 tools/deck.py gen` | `tools/deck.py check` |
-| Add a Starter | a card with a `brief` at the end of `content/deck/cards.json` (the header of `tools/starters.py` explains every field), the starter count in its `suits`, `cap::kStarters`; then `tools/deck.py gen` and `tools/starters.py gen` | `tools/starters.py check`, `starters` (it breaks, builds and peaks), then `screens_golden` for the list on PROJECTS |
-| A kit for the card | `content/kits/card.json`, then `tools/card_kits.py trim` | `tools/card_kits.py check` |
+| Add a Starter | `docs/SONGWRITING.md` first. Then a card with a `brief` at the end of `content/deck/cards.json` (the header of `tools/starters.py` explains every field), the starter count in its `suits`, `cap::kStarters`; then `tools/deck.py gen` and `tools/starters.py gen` | `tools/starters.py check`, `starters` (it breaks, builds and peaks), then `screens_golden` for the list on PROJECTS |
+| A kit for the card | how it plays: `docs/SONGWRITING.md`. `content/kits/card.json`, then `tools/card_kits.py trim` | `tools/card_kits.py check` |
 | A sample pack | `content/packs/<NAME>/src/samples.json`, then `tools/sample_pack.py build content/packs/<NAME>`; a row in `THIRD_PARTY_NOTICES.md` | `tools/sample_pack.py check` |
 | Add a saved setting | below | `project_file_v10` |
 
