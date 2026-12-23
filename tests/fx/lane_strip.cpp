@@ -107,6 +107,22 @@ int main() {
         printf("     sharpest corner %.5f, a still tone 12 dB up has %.5f\n", corner(got), still);
         ok(corner(got) < 1.5f * still, "a fast turn of all four never clicks");
     }
+    {   // EQ switched off in a Ground: flat, whatever the song and a mover say, and back without a click
+        Rig a, b;
+        const float by[Strip::kKnobs] = {0.0f, 0.0f, 0.4f, 0.0f};
+        a.set(1, 90, -60, 40, 0);
+        a.play(2, 0.2f, sine(220.0f, 0.2f)); b.play(2, 0.2f, sine(220.0f, 0.2f));
+        a.s->flatStrips(true);
+        a.set(1, 80, -60, 40, 0);
+        a.s->moveStrip(1, by);
+        const std::vector<float> down = a.play(2, 0.2f, sine(220.0f, 0.2f));
+        b.play(2, 0.2f, sine(220.0f, 0.2f));
+        ok(corner(down) < 1.5f * 0.2f * 4.0f * std::pow(6.2832f * 220.0f / kSr, 2.0f), "switched off without a click");
+        ok(a.play(2, 0.3f, hit) == b.play(2, 0.3f, hit), "EQ off: the lane as it came, bit for bit");
+        a.s->flatStrips(false);
+        a.play(2, 0.2f, hit); b.play(2, 0.2f, hit);
+        ok(std::fabs(level(a.play(2, 0.5f, sine(40.0f, 0.1f))) - level(b.play(2, 0.5f, sine(40.0f, 0.1f)))) > 4.0, "and on again");
+    }
     {   // COMP
         Rig a, b, c;
         b.set(0, 0, 0, 0, 1000);

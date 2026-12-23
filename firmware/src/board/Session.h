@@ -20,7 +20,7 @@
 namespace board {
 
 constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
-constexpr const char* kCardBuild = DBOY_CARD_BUILD;   // "A" to "C": the builds after the first on a card that compares them. They wait in _next; the session before installs each
+constexpr const char* kCardBuild = DBOY_CARD_BUILD;   // "A" to "D": the builds after the first on a card that compares them. They wait in _next; the session before installs each
 #if DBOY_PACKED_PANEL
 constexpr int kPackedCode = 2;   // the log's packed=: the panel's code too
 #elif DBOY_PACKED_CODE

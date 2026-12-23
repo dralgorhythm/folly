@@ -40,6 +40,10 @@ struct Point { uint8_t value; int16_t by; };
 
 struct Preset { const char* name; int16_t v[cap::kFxValues]; };
 
+// What a value stands for in the world, for a knob whose 0..1000 is a place on a travel: the number the sound is made with. None: it reads as its ParamDef says.
+enum class In : uint8_t { None, Hz, Ms, Sec };
+struct Real { float x; In in; };
+
 struct EffectDesc {
     UnitId          id;
     const char*     name;
@@ -71,6 +75,8 @@ struct EffectDesc {
     // `wet` is where WET is; near 0 it must do next to nothing, for at 0 it is not called. nullptr: the effect keeps step
     void  (*turn)(void* state, float* l, float* r, int n, float wet) = nullptr;
     float (*sweep)(const void* state) = nullptr;   // for its page: where what it moves by itself is now, 0 low to 1 high. nullptr: it moves nothing a page draws
+    // What value `k` of `v` stands for. set() takes it from here too, so the panel says what is heard. nullptr: every knob reads as its ParamDef
+    Real  (*real)(const int16_t* v, int k) = nullptr;
 };
 
 constexpr bool fitsCaps(const EffectDesc& d) {

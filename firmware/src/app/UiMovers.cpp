@@ -5,6 +5,7 @@
 #include "engines/ColourParams.h"
 #include "engines/Points.h"
 #include "engines/Registry.h"
+#include "fx/lane/LaneFx.h"
 
 // MOD held + a knob: a mover reaches what the knob sets (W100). The knob itself stays where it is. Which one it moves and how far is MoversMode's; here
 // is only what a knob on the panel is to a mover.
@@ -16,6 +17,13 @@ constexpr uint8_t kNoTarget = 0xFF;
 // The mover target behind a knob, on a lane whose sound is `s`; kNoTarget: nothing a mover reaches.
 uint8_t targetOf(const KnobRef& k, const Sound& s) {
     namespace colour = engines::colour;
+    if (k.kind == KnobRef::Effect) {   // a value of one of the lane's effects: its WET, or one its row declares
+        const fx::lane::EffectDesc* const e = fx::lane::find(k.unit);
+        const int record = k.index / kSlotStride, value = k.index % kSlotStride;
+        if (value == fx::lane::WET) return slotTarget(record, 0);
+        for (int p = 0; e && p < cap::kFxPoints; ++p) if (e->points[p].value == value) return slotTarget(record, 1 + p);
+        return kNoTarget;
+    }
     if (k.kind != KnobRef::Value) return kNoTarget;
     if (k.unit == core::unit::Colour) {
         switch (k.index) {

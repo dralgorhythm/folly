@@ -850,6 +850,9 @@ void readMovers() {
     r.press("MOD"); r.press("FACE ON");
     r.at("two more at its end");
     r.turn("SOURCE", 60); r.is(m(r.ui->movers().picked()).source == MSRC_TOUCH, "TOUCH is the last of them"); r.turn("SOURCE", -1); r.is(m(r.ui->movers().picked()).source == MSRC_WHEEL, "and WHEEL before it");
+    r.at("are at the far end of");
+    r.press("FX"); r.turnTo("EFFECT", "CRUSH"); r.wait(500); r.press("MOD"); if (r.ui->movers().face() != MoversMode::ONE) r.press("FACE ON");
+    r.turnTo("TO", "CRUSH"); r.is(isSlotTarget(m(r.ui->movers().picked()).target), "a mover on the lane's effect");
 }
 
 // ---- The mix
@@ -906,6 +909,8 @@ void readMix() {
 
 void readFx() {
     Reader r("fx");
+    r.at("is one lane");
+    r.press("MIX"); r.is(r.ui->mode() == Mode::Mixer, "everything"); r.press("FX"); r.is(r.ui->mode() == Mode::Fx, "one lane"); r.press("FX");
     r.at("opens them, a page for each place");
     r.press("FX"); r.is(r.ui->mode() == Mode::Fx && r.ui->face() == 0, "the first place");
     r.press("FACE ON"); r.is(r.ui->face() == 1, "the next one"); r.press("FACE BACK"); r.is(r.ui->face() == 0, "and back");

@@ -52,7 +52,7 @@ const LABELS = { ADD: "Print", LEFT: "Back", RIGHT: "On", OK: "OK", FX: "FX" }; 
 const TIPS = { SHIFT: "SHIFT (the nine dots): click it, and the next key you click is pressed with SHIFT held (or hold Shift on your keyboard)", HOME: "HOME (the L key): the lanes, from any screen",
   INFO: "INFO (the I key): one list, the project's key, scale and clock, then each lane's MIDI; up and down pick the row", UNDO: "UNDO (the S key on the right): takes back the last change",
   STEP: "STEP (the ring with two dots): the lane's steps; the arrows move to the tracker and to chords (a sampler lane: the sample per step)", DECK: "DECK (the double ring): the cards",
-  PROJECTS: "PROJECTS (the F key on the right): new, factory and saved songs, then EXPORT; OK (the three bars) loads, SHIFT + OK saves", FX: "FX (the second target): the effects; up and down pick the view",
+  PROJECTS: "PROJECTS (the F key on the right): new, factory and saved songs, then EXPORT; OK (the three bars) loads, SHIFT + OK saves", FX: "FX (the second target): the lane's own effects; the arrows go from one to the next",
   TEMP: "TEMP (the S key on the left): hold it, turn knobs, let go and they go back", HAND: "HAND (the bottom-left key): hold it and play a card on a lane key",
   REC: "REC (the large ring): the recording screen, then start and stop a take. In a browser a drum loop stands in for the line input", SOUNDS: "SOUNDS (the D key): browse and load presets or samples (OK, the three bars, loads)",
   MUTE: "MUTE (the M key): silences the lane", FILL: "FILL (the F key on the left): a fill while held", COPY: "COPY (the C key): the lane; with SHIFT the Ground", PASTE: "PASTE (the P key): the lane; with SHIFT the Ground",

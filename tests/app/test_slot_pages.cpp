@@ -2,6 +2,7 @@
 // when; what UNDO, TEMP, SHIFT + the three bars, a step's lock and several lane keys held do there.
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <set>
 #include <string>
@@ -197,12 +198,24 @@ void darkOnes() {
     p.turn(kEffect, 1);
     p.rest(400);
     p.press(Key::Ok);
-    ok(!s.choosing() && !s.darkFor() && p.toast() == "BOTH AMPS IN USE", "three bars on it: the crush's own knobs, and why: " + p.toast());
+    ok(!s.choosing() && !s.darkFor() && p.toast() == "BOTH AMPS IN USE: LANES 2 6", "three bars on it: the crush's own knobs, and why: " + p.toast());
     p.r.pj->sounds[1].slots.rec[0].effect = core::kNoUnit;
     p.press(Key::Ok);
     p.turn(kEffect, 1);
     p.rest(400);
     ok(p.in(0).effect == LaneAmp, "an amp given back can be had");
+}
+
+void readsInTheWorld() {   // a knob says the number the sound is made with, as MIX's say theirs
+    Player p;
+    bassSong(p);
+    p.r.holds(kBass, 0, LaneRoom);
+    int16_t* const v = p.in(0).v;
+    p.press(Key::ModK);
+    const fx::lane::EffectDesc& d = *fx::lane::find(LaneRoom);
+    v[3] = 1000; v[4] = 0; v[7] = 1000;   // count-ok: DECAY, DAMP, LOW CUT at their ends
+    ok(p.value(1) == "4.0 s" && p.value(2) == "900 Hz" && p.value(5) == "900 Hz", "ROOM in seconds and Hz: " + p.value(1) + ", " + p.value(2) + ", " + p.value(5));
+    ok(d.real(v, 3).x > 3.99f && d.real(v, 3).x < 4.01f && p.value(0).back() == '%', "the same number, and SIZE has none");
 }
 
 void tempKeepsSetup() {
@@ -351,6 +364,77 @@ void copiesToAnotherLane() {
     p.press(Key::Paste);
     ok(!memcmp(&amp, &p.in(0, kOther), sizeof amp), "C and P take an effect to another lane");
 }
+
+// MOD held + a knob: a mover on what it sets, for the effect in every place, and the knob stays where it is
+void moversByHand() {
+    for (int e = 0; e < fx::lane::count(); ++e) {
+        const fx::lane::EffectDesc& d = *fx::lane::at(e);
+        const int place = e % cap::kLaneFx;
+        Player p;
+        p.slots().swap(0, 2);   // (the records don't lie in the order of the places)
+        const int record = p.slots().places()[place];
+        p.r.holds(kBass, place, d.id);
+        p.press(Key::ModK);
+        ok(p.r.ui->slotPages().place() == place, std::string(d.name) + ": the page opens on its place");
+        const fx::lane::Record was = p.in(place);
+        Mover* const mv = p.r.pj->sounds[kBass].movers;
+        std::set<int> reached;
+        p.r.ui->keyDown(Key::Amp);
+        for (int i = 0; i < cap::kPageKnobs; ++i) {
+            const int value = d.pages[was.v[fx::lane::MODEL]][i];
+            if (value == fx::lane::kNoValue) continue;
+            int k = value == fx::lane::WET ? 0 : -1;
+            for (int n = 0; n < cap::kFxPoints; ++n) if (d.points[n].value == value) k = 1 + n;
+            for (int m = 0; m < cap::kMovers; ++m) mv[m] = Mover{};
+            p.turn(i, 7);
+            const std::string what = std::string(d.name) + " " + d.params[value].name + ": " + p.toast();
+            const auto on = [&] { int n = 0; for (int m = 0; m < cap::kMovers; ++m) n += mv[m].source != MSRC_OFF; return n; };
+            if (k < 0) { ok(on() == 0 && p.toast().find("NO MOD ON") != std::string::npos, what); continue; }
+            ok(on() == 1 && mv[0].target == slotTarget(record, k) && mv[0].depth == 70, what);
+            ok(p.toast().find(d.name) != std::string::npos, what);
+            reached.insert(k);
+        }
+        p.r.ui->keyUp(Key::Amp);
+        int points = 1;
+        for (const fx::lane::Point& pt : d.points) points += pt.value != fx::lane::kNoValue;
+        printf("%s: %d of its %d reached from its first model's page\n", d.name, (int)reached.size(), points);
+        ok(reached.size() >= 2, std::string(d.name) + ": WET and more");
+        ok(!memcmp(&was, &p.in(place), sizeof was) && p.r.ui->mode() == Mode::Fx, std::string(d.name) + ": its own knobs stay, and so does the page");
+    }
+
+    // one hold, two places: the same knob is another effect's there
+    Player p;
+    p.r.holds(kBass, 0, LaneDelay);
+    p.r.holds(kBass, 1, LaneCrush);
+    p.press(Key::ModK);
+    Mover* const mv = p.r.pj->sounds[kBass].movers;
+    for (int m = 0; m < cap::kMovers; ++m) mv[m] = Mover{};
+    p.r.ui->keyDown(Key::Amp);
+    p.turn(kWet, 3);
+    p.press(Key::Right);
+    p.turn(kWet, 4);
+    p.r.ui->keyUp(Key::Amp);
+    ok(mv[0].target == slotTarget(0, 0) && mv[0].depth == 30 && mv[1].target == slotTarget(1, 0) && mv[1].depth == 40, "an arrow under MOD: WET is the next effect's");
+
+    // HARMONY held + a knob: a controller may have it, and it stays where it is
+    const fx::lane::Record still = p.in(1);
+    p.r.ui->keyDown(Key::Info);
+    p.turn(kWet, 1);
+    ok(p.toast().find("CONTROLLER") != std::string::npos && !memcmp(&still, &p.in(1), sizeof still), "WET can be learned: " + p.toast());
+    p.r.ui->keyUp(Key::Info);
+
+    // the knobs that choose have no mover, and don't choose either
+    p.press(Key::Ok);
+    ok(p.r.ui->slotPages().choosing(), "(choosing)");
+    const fx::lane::Record crush = p.in(1);
+    for (const Key held : {Key::Amp, Key::Info}) {
+        p.r.ui->keyDown(held);
+        for (int i = kEffect; i <= kPlace; ++i) p.turn(i, 1);
+        p.rest(400);
+        p.r.ui->keyUp(held);
+        ok(!memcmp(&crush, &p.in(1), sizeof crush) && p.value(kEffect) == "CRUSH" && p.r.ui->slotPages().place() == 1, "the choosing knobs stay under a held MOD or HARMONY");
+    }
+}
 }  // namespace
 
 int main() {
@@ -360,12 +444,14 @@ int main() {
     undoTakesItBack();
     oneVisit();
     darkOnes();
+    readsInTheWorld();
     tempKeepsSetup();
     offInAGround();
     stepLocks();
     comesBackWhole();
     severalLanes();
     copiesToAnotherLane();
+    moversByHand();
     printf("slot pages: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

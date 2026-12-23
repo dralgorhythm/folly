@@ -26,6 +26,7 @@ struct Open {
     std::string value(int i) { return cell(i).value.c_str(); }
     void turn(int i, int d) { r.ui->turn(i, d); r.sv.now += 1000; r.ui->tick(); }
     FxSettings& fx() { return r.pj->fx; }
+    std::string toast() { const char* const t = r.ui->toast(); return t ? t : ""; }
 };
 constexpr int kPages[] = {MixPages::Filter, MixPages::SendA, MixPages::SendB};   // those with a level above them
 
@@ -49,6 +50,24 @@ void goesThrough() {
         ok(o.label(0) == first && o.r.ui->face() == page, "and back to " + first);
         o.r.ui->layerDown(5); o.r.ui->layerUp(5);
         ok(o.r.ui->face() == page && o.r.ui->sel() == 5, "a lane key picks the lane, and the page stays");
+    }
+}
+
+// A little of FILTER is a loop of REPEAT's, and a stopped tape of TAPE's: a new MODEL starts at OFF (#1203), and one undo has the old one back as it was
+void aModelStartsAtOff() {
+    for (int to = 1; to < kPunchModels; ++to) {
+        Open o(MixPages::Filter);
+        for (int k = 0; k < 20; ++k) o.turn(0, -1);
+        const int16_t amount = o.fx().punch[kPunchAmount];
+        ok(punchAmount(amount) < 0, "FILTER is turned to the left");
+        o.r.key(Key::Ok);
+        o.r.ui->tick();
+        for (int k = 0; k < to; ++k) o.r.ui->turn(kModel, 1);
+        ok(o.fx().punch[kPunchModel] == to && punchAmount(o.fx().punch[kPunchAmount]) == 0, "MODEL " + o.value(kModel) + " starts at OFF");
+        o.r.sv.now += 5000;
+        o.r.ui->tick();
+        o.r.key(Key::SongK);
+        ok(o.fx().punch[kPunchModel] == 0 && o.fx().punch[kPunchAmount] == amount, "and one undo has FILTER back where it was: " + std::to_string(o.fx().punch[kPunchModel]) + " " + std::to_string(o.fx().punch[kPunchAmount]));
     }
 }
 
@@ -236,31 +255,75 @@ void comp() {
     o.r.key(Key::SongK);
     ok(o.fx().comp[1] == was, "UNDO brings it back");
 }
-// A page whose one knob keeps others from being heard is at 0: each of those, turned, names that knob, and a knob that is heard all the same (DRIVE,
-// BITS and RATE with the filter off) says nothing; once it is up, none does
+// A knob that is not heard while another stands at rest says which to turn first, for as long as any word on the panel stands; one that is heard says nothing
 void saysWhatToTurn() {
-    constexpr uint32_t kAll = ~0u;
-    const struct { int page, opens; uint32_t wait; void (*shut)(FxSettings&); } kWaits[] = {
-        {MixPages::Filter, 0, 1u << 1, [](FxSettings& fx) { fx.punch[kPunchAmount] = fxDefault(FX_PUNCH, kPunchAmount); }},
-        {MixPages::Comp, kLast, kAll, [](FxSettings& fx) { fx.comp[0] = 0; }},
-        {MixPages::Pump, 3, kAll, [](FxSettings& fx) { fx.comp[kFxDuckDepth] = 0; }},
+    const auto word = [](Open& o, int i, int d = 1) { o.r.sv.now += 3000; o.r.ui->tick(); o.turn(i, d); return o.toast(); };
+    const struct { int page, opens; uint32_t wait; void (*shut)(FxSettings&); const char* says; } kWaits[] = {
+        {MixPages::Filter, 0, 1u << 1, [](FxSettings& fx) { fx.punch[kPunchAmount] = fxDefault(FX_PUNCH, kPunchAmount); }, "TURN FILTER FIRST"},
+        {MixPages::Comp, kLast, 0x3f, [](FxSettings& fx) { fx.comp[0] = 0; }, "TURN COMP FIRST"},
+        {MixPages::Pump, 3, 7, [](FxSettings& fx) { fx.comp[kFxDuckDepth] = 0; }, "TURN DEPTH FIRST"},
     };
     for (const auto& w : kWaits) {
         Open o(w.page);
+        o.r.pj->sounds[kLane + 1].colour[engines::colour::DUCK] = 500;
         w.shut(o.fx());
-        const std::string first = "TURN " + o.label(w.opens) + " ";
-        const auto said = [&](int i) { const char* const s = o.r.ui->mixPages().waitsFor(i); return std::string(s ? s : ""); };
-        for (int i = 0; i < FxMode::kKnobs; ++i)
-            if (!o.label(i).empty()) ok(i == w.opens || !(w.wait >> i & 1u) ? said(i).empty() : said(i).rfind(first, 0) == 0, o.label(i) + " says what it waits for, or nothing: " + said(i));
+        for (int i = 0; i < FxMode::kKnobs; ++i) {
+            if (i == w.opens || o.label(i).empty()) continue;
+            const std::string said = word(o, i);
+            ok(said == (w.wait >> i & 1u ? w.says : ""), o.label(i) + " says what it waits for, or nothing: " + said);
+        }
         o.turn(w.opens, 20);
-        for (int i = 0; i < FxMode::kKnobs; ++i) ok(said(i).empty(), std::to_string(w.page) + ": and then nothing waits: " + said(i));
+        for (int i = 0; i < FxMode::kKnobs; ++i) if (!o.label(i).empty()) ok(word(o, i).empty(), o.label(i) + ": and then nothing waits: " + o.toast());
+    }
+    {
+        Open o(MixPages::Filter);
+        o.fx().punch[kPunchAmount] = fxDefault(FX_PUNCH, kPunchAmount);
+        ok(setLock(o.r.pj->grounds[o.r.tp.pat], 0, (uint8_t)(kLockFx + fxLockKey(FX_PUNCH, kPunchAmount) - kRtFxLock), 100) && word(o, 1).empty(), "a step turns FILTER: RESO is heard there, and says nothing: " + o.toast());
+    }
+    {
+        Open o(MixPages::Pump);
+        for (Sound& s : o.r.pj->sounds) s.colour[engines::colour::DUCK] = 0;
+        o.fx().comp[kFxDuckDepth] = 80;
+        for (const int i : {0, 1, 2, 3}) ok(word(o, i, i ? 1 : -1) == "NO LANE HAS PUMP" || o.toast().empty() == (i == 0), o.label(i) + ": no lane goes down: " + o.toast());
+    }
+    for (const int page : {(int)MixPages::SendA, (int)MixPages::SendB}) {
+        Open o(page);
+        const int e = page == MixPages::SendA ? engines::colour::DELAY : engines::colour::REVERB;
+        for (Sound& s : o.r.pj->sounds) s.colour[engines::colour::DELAY] = s.colour[engines::colour::REVERB] = 0;
+        o.fx().punch[kPunchInto] = 0;
+        for (int i = 0; i < kLast; ++i) if (!o.label(i).empty()) ok(word(o, i) == "NO LANE SENDS HERE", o.label(i) + " with no lane sending: " + o.toast());
+        if (page == MixPages::SendB) {
+            o.r.pj->sounds[2].colour[engines::colour::DELAY] = 400; o.fx().punch[kPunchInto] = 60;
+            ok(word(o, 1).empty(), "DELAY goes INTO REVERB: its knobs are heard");
+            o.fx().punch[kPunchInto] = 0;
+        }
+        ok(setLock(o.r.pj->grounds[o.r.tp.pat], 0, (uint8_t)(kLockColour + e), 300) && word(o, 1).empty(), "a step sends: heard");
+        clearLocks(o.r.pj->grounds[o.r.tp.pat], 0);
+        ok(word(o, 1) == "NO LANE SENDS HERE", "and without it not");
+        o.turn(kLast, 30);
+        ok(word(o, 1).empty(), "the lane sends: nothing to say: " + o.toast());
+    }
+}
+
+// SHIFT + the three bars switches off what each page beside MIX is about, and a second press brings it back
+void everyPageSwitchesOff() {
+    constexpr int kOff[MixPages::PAGES] = {-1, OFF_PUNCH, OFF_EQ, OFF_COMP, OFF_DUCK, OFF_DELAY, OFF_REVERB};
+    for (int page = 1; page < MixPages::PAGES; ++page) {
+        Open o(page);
+        Ground& g = o.r.pj->grounds[o.r.tp.pat];
+        o.r.shiftKey(Key::Ok);
+        ok(g.fxOff == 1u << kOff[page] && o.r.ui->face() == page && o.toast().find(" OFF") != std::string::npos, std::to_string(page) + ": off in this Ground: " + o.toast());
+        o.r.shiftKey(Key::Ok);
+        ok(!g.fxOff, "and on again");
     }
 }
 }  // namespace
 
 int main() {
     saysWhatToTurn();
+    everyPageSwitchesOff();
     goesThrough();
+    aModelStartsAtOff();
     everyValueHasAKnob();
     models();
     presets();

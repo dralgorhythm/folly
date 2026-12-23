@@ -38,6 +38,7 @@ class SlotPages final : public ModeController {
     bool offHere() const;           // switched off while the Ground on show plays (Ground::laneFxOff)
     uint16_t holders() const;       // the lanes that hold the effect on show, a bit each: those that several held lane keys turn together
     void shown(int16_t* v) const;   // its values: the open step's locks, else the song's
+    int slotIndex(const Bind& b) const;   // the value a knob sets, as MoveKind::Slot counts them; -1: the knob chooses, or sets none
     int preset() const { return presetOf(record()); }   // the preset its values are, whatever its WET, or -1
     void title(Text& t) const;      // "CRUSH · ARCADE"
     // What the page shows: the effect in the place, or the dark one that can't be had, and why it can't
@@ -47,6 +48,8 @@ class SlotPages final : public ModeController {
     Choices choices() const;
     const char* choiceName(int i) const;
     bool choosesPlace() const { return choice_ == Place; }
+
+    static void formatValue(Text& out, const EffectDesc& d, const int16_t* v, int k);   // value `k` of `v` as its knob reads: in Hz or seconds where it is one
 
     void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
     bool describe(const Bind& b, int i, Cell& c) const override;
@@ -77,7 +80,7 @@ class SlotPages final : public ModeController {
     void open();                               // a visit begins, unless one is on
     void leave() { pick_.end(); dark_ = 0; }
     int shownAt() const;                       // where on EFFECT's way the page is
-    ToastMsg why(int effect) const;            // why the place can't have that one; None: it can
+    ToastMsg why(int effect) const;            // why the place can't have that one, and which lanes hold what it needs; None: it can
     Presets presets() const;
     const uint8_t* knobs() const;   // which value sits on each knob
     void close();
@@ -105,6 +108,7 @@ class SlotPages final : public ModeController {
     int nLocks_ = 0;
     UnitId picked_ = core::kNoUnit;         // what the visit put there last: something else is UNDO's
     int8_t dark_ = 0;                       // the effect on show that can't be had, 0: the one in the place is
+    mutable Text on_;                       // the lanes why() names: its message points here
     uint32_t turnedAt_ = 0;
     bool wait_ = false;
 };

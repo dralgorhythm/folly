@@ -408,7 +408,7 @@ There is a quicker way to begin. Hold {{key:MOD}} and turn any knob that shapes 
 
 With a MIDI keyboard, {{knob:MOD/SOURCE}} has two more at its end: `WHEEL` is its mod wheel, `TOUCH` is how hard you press the keys down.
 
-Any sound can be moved in FILTER, PAN, LEVEL and its two sends, and all but STRING in PITCH. Each engine adds four knobs of its own:
+Any sound can be moved in FILTER, PAN, LEVEL, its two sends, LOW, MID, HIGH and COMP, and all but STRING in PITCH. The effects the lane holds ({{ref:fx}}) are at the far end of {{knob:MOD/TO}}. Each engine adds four knobs of its own:
 
 {{points}}
 
@@ -462,6 +462,8 @@ The last thing before the sockets is a limiter. It has no knob. When the mix get
 
 {{shot:fx_delay|A delay on one lane, and where it stands in the chain.}}
 
+{{key:FX}} is one lane, {{key:MIX}} is everything.
+
 Every lane has {{word:lane effects}} places for effects of its own. Behind those are two effects that all the lanes share, A and B: A starts as a delay and B as a reverb.
 
 ### A lane's own effects
@@ -484,6 +486,13 @@ To turn a knob for several lanes together, hold their lane keys. It moves the sa
 {{knobs:FX/CRUSH}}
 {{knobs:FX/AMP}}
 {{knobs:FX/PHASER}}
+
+### Make an effect move
+An effect's knobs go wherever a sound's knobs go. Set a delay's `WET` to nothing, lock it higher on one step, and one snare gets the echo while the rest stay dry ({{ref:step}}). Turn one while you record the song, and the turn is kept ({{ref:song}}). Teach it to a controller ({{ref:midi}}).
+
+Movers reach them too ({{ref:movers}}): `WET` on every effect, and the knobs that sound best in motion. Try a slow one on `WET` of a `CRUSH`, or let the bar open a `PHASER`.
+
+The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL`, and what it sends to A and B has gone through them first.
 
 ### Throw a lane into the echo
 **Hold** {{key:FX}} and press a lane key to **throw** that lane into A while you hold it. With {{key:SHIFT}}, it goes to B. Press the lane key again in the same hold and it stays.
