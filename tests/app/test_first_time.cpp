@@ -92,7 +92,7 @@ void undoAndSave() {
     shifted(r, Key::SongK);
     ok(projectMark(*r.pj) == made && has(toast(r), "NOTHING TO REDO"), "and says when that is all: " + toast(r));
     shifted(r, Key::Clear);
-    ok(projectMark(*r.pj) == made && has(toast(r), "RIGHT S UNDOES"), "the small ring with SHIFT names the key that undoes: " + toast(r));
+    ok(projectMark(*r.pj) == made && has(toast(r), "AGAIN DELETES GROUND"), "the small ring with SHIFT asks before it empties the Ground: " + toast(r));
 
     // saving: from where the page opens, to the first empty slot; then over another song only when asked twice
     press(r, Key::File);
@@ -100,7 +100,7 @@ void undoAndSave() {
     ok(r.ui->loadedSlot() == 0 && !r.sv.card[0].empty() && !r.ui->edited(), "a new song saves to the first empty slot: " + toast(r));
     ok(name(r) == "PORCH LIGHT", "under its own name");
     const std::vector<uint8_t> first = r.sv.card[0];
-    r.ui->turn(4, -40); for (int i = 0; i < 4; ++i) r.ui->turn(4, -1);
+    for (int i = 0; i < 5; ++i) r.ui->turn(4, -1);
     r.ui->turn(5, 1);
     press(r, Key::Ok);
     ok(name(r) != "PORCH LIGHT" && !r.ui->asking(), "with everything saved, a load does not ask: " + name(r));

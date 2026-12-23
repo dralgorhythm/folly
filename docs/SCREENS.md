@@ -16,12 +16,12 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | ring with a dot (middle) | FX | FIRST, SECOND, THIRD | FIRST, SECOND, THIRD | yes | yes |
 | M (top right row) | MIX | MIX, FILTER, EQ, COMP, PUMP, EFFECT A, EFFECT B | MIX, FILTER, EQ, COMP, PUMP, EFFECT A, EFFECT B | yes | yes |
 | D | SOUNDS | SOUNDS | SOUNDS | no | yes |
-| double ring | DECK | TABLE, SONG, CHANGES | TABLE, SONG, CHANGES | yes | yes |
+| double ring | DECK | HAND, SONG, CHANGES | HAND, SONG, CHANGES | yes | yes |
 | F (top right row) | PROJECTS | PROJECTS | PROJECTS | no | yes |
 | I | INFO | HARMONY, SETUP | HARMONY, SETUP | yes | yes |
 | large ring | REC | REC | REC | yes | yes |
 
-Held keys, not pages: SHIFT, FILL, TEMP (S, left keypad), HAND (the ring with a line). UNDO is the S on the right. What each does: docs/KEYMAP.md.
+Held keys, not pages: SHIFT, FILL, TEMP (S, left keypad), KNOBS (the ring with a line). UNDO is the S on the right. What each does: docs/KEYMAP.md.
 
 ## The sound pages, by engine
 

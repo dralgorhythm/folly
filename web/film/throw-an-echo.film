@@ -14,16 +14,16 @@ bars 1
 let LANE 2
 let FX
 bars 1
-say For the big moment, hold {SHIFT} on {MIX} and turn FILTER.
+say For the big moment, hold {KNOBS} on {MIX} and turn FILTER.
 press MIX
 wait 0.6
-hold SHIFT
+hold KNOBS
 wait 0.4
 turn FILTER by -40
 bars 1
 say Bring it back to the middle, and the song is there, still in time.
 turn FILTER by 40
 knob FILTER at OFF
-let SHIFT
+let KNOBS
 bars 2
 cut

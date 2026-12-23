@@ -475,7 +475,7 @@ struct IndexWriter {
         fill = 0;
     }
 };
-static bool gIndexWanted = false;        // the list in memory is newer than the card's index: a start does not write, so this waits for a save
+static bool gIndexWanted = false;        // the list in memory is newer than the card's index: a start does not write, so this waits for a save, or for Card::keepIndex
 static uint32_t gIndexPrint = 0;
 static bool writeIndexFile(PresetStorage& st, uint32_t fp) {
     IndexWriter w(st);
@@ -556,6 +556,7 @@ PresetOpen presetsOpen(PresetStorage& st) {
     return res;
 }
 
+bool presetsIndexWanted() { return gIndexWanted && gStorage && gListN > 0; }
 void presetsWriteIndex() {
     if (gIndexWanted && gStorage && writeIndexFile(*gStorage, gIndexPrint)) gIndexWanted = false;
 }

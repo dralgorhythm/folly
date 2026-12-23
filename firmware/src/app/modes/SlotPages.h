@@ -28,6 +28,7 @@ class SlotPages final : public ModeController {
 
     void entered();                 // on opening the page: the lane's place
     void settle();                  // before every input and picture: the lane may be another one now, with its own place, and what the hand was turning rests first
+    void level(bool on);            // the choosing knobs shown, or put away (app/KeyFeel.h)
     void tick();                    // each pass of the main loop: what was picked lands once the hand rests, and a visit ends where its place is left
     int place() const { return place_; }
     void setPlace(int place);

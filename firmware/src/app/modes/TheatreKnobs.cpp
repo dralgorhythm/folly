@@ -9,7 +9,7 @@
 namespace app {
 
 namespace {
-enum Gold : int { Filter, Width, Low, High, Comp, Length, Into, Main };   // the knobs' places while SHIFT is held
+enum Gold : int { Filter, Width, Low, High, Comp, Length, Into, Main };   // the knobs' places while the knob key is held
 }  // namespace
 
 bool TheatreKnobs::settle(uint32_t now, bool shift) {

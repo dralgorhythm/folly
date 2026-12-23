@@ -1,4 +1,4 @@
-// A quick turn goes further on MIX (app/QuickTurn.h, issue 1243). A hand turns the panel's encoder at a given speed; the board's own reader (board/Knob.h)
+// A quick turn goes further (app/QuickTurn.h, issue 1243), on MIX here and on every page in test_knob_feel.cpp. A hand turns the panel's encoder at a given speed; the board's own reader (board/Knob.h)
 // samples its two lines 4 times a millisecond, and the main loop picks the clicks up at uneven moments, as it does behind a picture being drawn.
 #include <stdio.h>
 
@@ -56,11 +56,11 @@ struct Hand {
     }
 };
 
-bool gGold = false;   // MIX's second layer: nine dots held
+bool gGold = false;   // MIX's second layer: the knob key held
 void open(Rig& r, int enc, bool left) {   // MIX, the knob at one end
     makeDemo(*r.pj);
     r.key(Key::Mixer);
-    if (gGold) r.ui->keyDown(Key::Shift);
+    if (gGold) r.ui->keyDown(Key::Spare);
     for (int i = 0; i < 400; ++i) r.ui->turn(enc, left ? -1 : 1);   // count-ok: past any end
     r.sv.now += 1000;
 }
@@ -89,11 +89,11 @@ int main() {
         const int enc = k % kKnobs;
         gGold = k >= kKnobs;
         { Rig r; open(r, enc, true); if (r.ui->knobPlace(enc) < 0.0f) continue; }   // (it has no value yet)
-        const std::string name = "MIX knob " + std::to_string(enc + 1) + (gGold ? ", nine dots held" : "");
+        const std::string name = "MIX knob " + std::to_string(enc + 1) + (gGold ? ", the knob key held" : "");
         for (const int longest : {1, 12, 33}) {   // ms: an idle loop, a usual page, a page as slow as one may be
             const auto at = [&](const char* how, float p) { char b[80]; snprintf(b, sizeof b, "%s, passes to %d ms, %s: %.3f", name.c_str(), longest, how, (double)p); return std::string(b); };
             for (const double slow : {3.0, 10.0}) { const float p = place(enc, kTurn / 2, slow, longest); ok(p >= plain(enc, kTurn / 2 - 1) && p <= plain(enc, kTurn / 2), at("slow, a value a click", p)); }
-            const float mid = place(enc, kTurn, 30.0, longest), fast = place(enc, kTurn + 2, 70.0, longest);
+            const float mid = place(enc, kTurn, 20.0, longest), fast = place(enc, kTurn + 2, 70.0, longest);
             printf("     %s; fast %.3f; slow %.3f\n", at("a turn, middling", mid).c_str(), (double)fast, (double)plain(enc, kTurn));
             ok(mid > 1.3f * plain(enc, kTurn) && mid < fast, at("a middling turn is between the two", mid));
             ok(fast >= 0.99f, at("a fast turn crosses all of it", fast));
@@ -113,23 +113,11 @@ int main() {
         ok(from < h.seen.size() && h.seen[from - 1] - h.seen[from] <= 1.6f * one, name + ": turned back in the middle of a fast turn, the first click is one value");
     }
     gGold = false;
-    {   // SHIFT and a turn as it was on the pages beside MIX, and no other page changes
-        Rig a, b;
-        open(a, 0, true); open(b, 0, true);
-        a.key(Key::Right); b.key(Key::Right);   // FILTER
-        a.ui->keyDown(Key::Shift); b.ui->keyDown(Key::Shift);
-        for (int i = 0; i < 10; ++i) { a.sv.now += 10; b.sv.now += 10; a.ui->handTurn(0, -1); b.ui->turn(0, -1); }
-        const auto filter = [](Rig& r) { return r.pj->fx.punch[app::kPunchAmount]; };
-        ok(a.ui->face() == 1 && filter(a) == filter(b) && filter(a) < 10, "SHIFT and a turn on a page beside MIX goes as far as it did");
-        Rig c, d;
-        makeDemo(*c.pj); makeDemo(*d.pj);
-        for (int i = 0; i < 20; ++i) { c.sv.now += 10; d.sv.now += 10; c.ui->handTurn(3, -1); d.ui->turn(3, -1); }
-        ok(c.pj->master == d.pj->master, "HOME: a quick turn is as it was");
-    }
     {   // what comes at one moment is one read, in one call or in many (the browser sends each click by itself)
         app::QuickTurn one, many;
+        constexpr float kMost = 6.0f;   // count-ok: values a click, any
         int a = 0, b = 0;
-        for (uint32_t t = 1000; t < 1400; t += 40) { a += one.values(0, 3, t); for (int i = 0; i < 3; ++i) b += many.values(0, 1, t); }
+        for (uint32_t t = 1000; t < 1400; t += 40) { a += one.values(0, 3, t, kMost, app::feel::kSlow, app::feel::kFast); for (int i = 0; i < 3; ++i) b += many.values(0, 1, t, kMost, app::feel::kSlow, app::feel::kFast); }
         ok(a > 60 && b > a / 2 && b <= a, "three clicks at once, in one call " + std::to_string(a) + ", in three " + std::to_string(b));
     }
     printf(failures ? "quick turn: %d failed\n" : "quick turn: ok\n", failures);

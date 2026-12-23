@@ -25,7 +25,7 @@ class ModeController {
    public:
     virtual ~ModeController() {}
 
-    // The eight knobs. `out` arrives with every knob B::None: set the ones this mode (and its current view) has. Ui applies the SHIFT remap of the sample
+    // The eight knobs. `out` arrives with every knob B::None: set the ones this mode (and its current view) has. Ui applies the knob key remap of the sample
     // knobs on top of what comes back.
     virtual void bindings(Bind out[8]) const = 0;
 

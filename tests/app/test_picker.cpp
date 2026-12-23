@@ -41,7 +41,7 @@ void namesFirst() {
     ok(o.there() == Open::caps(worlds::atPlace(3)->name) && o.value(kWorld) == o.there(), "the hand rests: the World is there");
     ok(!strcmp(o.cell(kWorld).tag.c_str(), "3 OF 9"), "the knob's box counts them");
     o.click(kWorld, 1);
-    o.r.key(Key::Ok);
+    o.r.key(Key::Spare);
     ok(o.there() == Open::caps(worlds::atPlace(4)->name) && o.r.pj->grounds[o.r.tp.pat].lanes[2].source == SRC_WORLD, "a key does not wait for the hand: it acts on the World whose name is on show");
 }
 
@@ -60,11 +60,11 @@ void losesNothing() {
 void yourOwn() {
     Open o;
     o.turn(kWorld, 1);
-    o.r.key(Key::Ok);
+    o.r.key(Key::Spare);
     o.r.ui->turn(kWorld, 5); o.r.rests();   // (its own first knob now)
     const WorldSetup own = o.w();
     ok(worlds::presetOf(*worlds::find(own.type), own.knobs) < 0, "a knob turned: no preset any more");
-    o.r.key(Key::Ok);
+    o.r.key(Key::Spare);
     ok(o.names().came == 1 && o.names().on == 1, "opened again, the ring is at the World that is there");
     ok(o.value(kPreset) == "YOUR OWN" && !strcmp(o.cell(kPreset).tag.c_str(), "1 OF 5"), "PRESET stands on YOUR OWN, the first of five: " + std::string(o.cell(kPreset).tag.c_str()));
     o.turn(kPreset, 1);
@@ -77,7 +77,7 @@ void yourOwn() {
     ok(!memcmp(o.w().knobs, own.knobs, sizeof(own.knobs)) && o.value(kPreset) == "YOUR OWN", "and your own is still there to go back to");
     Open p;
     p.turn(kWorld, 1);
-    p.r.key(Key::Ok); p.r.key(Key::Ok);
+    p.r.key(Key::Spare); p.r.key(Key::Spare);
     p.turn(kPreset, 1);
     ok(p.names().n == 4 && p.names().came >= 0 && p.names().on == p.names().came + 1, "what is a preset already has the ring, and no name twice");
 }
@@ -85,8 +85,8 @@ void yourOwn() {
 void oneStep() {
     Open o;
     o.turn(kWorld, 1);
-    o.r.key(Key::Ok);
-    o.r.key(Key::Ok);
+    o.r.key(Key::Spare);
+    o.r.key(Key::Spare);
     const WorldSetup was = o.w();
     o.turn(kWorld, 3);
     o.turn(kPreset, 2);
@@ -179,7 +179,7 @@ void waitsForTheBeat() {
     // where it would be had it begun on the bar line
     Open p;
     p.turn(kWorld, 1);
-    p.r.key(Key::Ok);
+    p.r.key(Key::Spare);
     play(p.r, kBar - 2 * kBeat);
     p.w() = o.w();   // (changed from elsewhere: it comes on the bar line)
     while (running(p).now < v.now) play(p.r, 1);
@@ -193,7 +193,7 @@ void waitsForTheBeat() {
 void onlyWhileChoosing() {
     Open o;
     o.turn(kWorld, 1);
-    o.r.key(Key::Ok);
+    o.r.key(Key::Spare);
     play(o.r, kBar + kBeat);
     o.w().type = worlds::atPlace(2)->id;
     play(o.r, 2 * kBeat);

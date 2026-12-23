@@ -186,6 +186,7 @@ struct PresetOpen {
 void presetsInit(PresetInfo* mem, int capacity);
 PresetOpen presetsOpen(PresetStorage& st);
 void presetsWriteIndex();                      // after a save or a keep, when the card may be written: the index a start could not write
+bool presetsIndexWanted();                     // it has not been written yet, and the next start would read every file again
 void presetsForget();                          // the library off the list (no card)
 
 // Saves a sound as a preset: `rec` is the sound (everything but the id). overwriteId < 0: a new preset, the player's next id; else the player's

@@ -70,12 +70,12 @@ void walk(Rig& r, const std::string& state, int steps, std::mt19937& g) {
     const auto any = [&](int n) { return (int)(g() % (unsigned)n); };
     for (int s = 0; s < steps; ++s) {
         const int what = any(10);
-        if (what < 5) {   // one to three knobs, by a click or to an end; now and then with SHIFT
-            const bool shift = !any(5);
+        if (what < 5) {   // one to three knobs, by a click or to an end; now and then with the knob key held
+            const bool far = !any(5);
             const int d = any(3) ? (any(2) ? 60 : -60) : any(9) - 4;
-            if (shift) r.ui->keyDown(Key::Shift);
+            if (far) r.ui->keyDown(Key::Spare);
             for (int k = any(3); k >= 0; --k) r.ui->turn(any(cap::kPageKnobs), d);
-            if (shift) r.ui->keyUp(Key::Shift);
+            if (far) r.ui->keyUp(Key::Spare);
         } else if (what < 7) {   // a key, tapped or held, sometimes with a lane
             const Key k = (Key)any((int)Key::Count);
             r.ui->keyDown(k);

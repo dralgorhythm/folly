@@ -38,7 +38,7 @@ SOUNDS can order the shelf by ear. A sound the player saves takes the place of t
 **DRIVE keeps a sound's loudness** because every sound carries how loud it runs into it: COLOUR's LOUD, in dB under full scale, no knob of its own, measured
 by the same tool. 0 is not known (a song or a sound saved before 2026-12-22): one curve for all, as it played then.
 
-**A name promises nothing the sound does not keep.** 83 presets were renamed for that (`content/data/renames.json`; `prs.py check --renamed` holds it).
+**A name promises nothing the sound does not keep.** Presets that broke it were renamed (`content/data/renames.json`; `prs.py check --renamed` holds it).
 
 `tools/make_sd_content.py <dir>` lays out the whole card. Kits are `content/kits/factory.json` (in the firmware) and `content/kits/card.json` (`tools/card_kits.py`); the
 device holds the first 16 kit files by name.
@@ -49,7 +49,7 @@ Copy a `.PRS` into `/MY FOLLY/PRESETS` on the card and restart. The panel's SAVE
 `prs.py export FILE > my.json`, edit it, `prs.py new my.json -d DIR`.
 
 - **The index is a cache of the folder.** `INDEX.PIX` holds 64 bytes a preset, up to 1,024, and a fingerprint of the listing (names, sizes, dates). When it matches, start-up opens no
-  preset file. When it does not, every file is read once and the index goes to the card with the next save (`docs/STORAGE.md`). Delete it to force that.
+  preset file. When it does not, every file is read once, and the index goes to the card a little later, when nothing plays (`docs/STORAGE.md`). Delete it to force that.
 - **A preset's file is read when it is previewed or loaded**, into a cache of the last few.
 - **A sound the player saved from CATHODE** (engine 1, id from 1000) reads as the PRISM sound nearest to it, trimmed for level (`app/OldSynth.h`, as an old song's lanes are).
 - **A sound brings its own movers** (MOD, W100): its waves, and VEL, VALUE, WHEEL and TOUCH, in place of the last sound's. A mover on a World or the bar is the

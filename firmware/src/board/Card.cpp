@@ -192,7 +192,7 @@ bool Card::mount() {
 constexpr uint32_t kCsdWriteProtect = 3u << 12;   // PERM_WRITE_PROTECT, TMP_WRITE_PROTECT: the card's own word. (The slider on its side is for the slot to read, and this one has no switch for it)
 
 bool Card::start() {
-    mounted_ = readOnly_ = checked_ = looked_ = checking_ = noVolume_ = locked_ = false;
+    mounted_ = readOnly_ = checked_ = looked_ = checking_ = indexTried_ = noVolume_ = locked_ = false;
     gWhy = app::Toast::None;
     gFault = storage::CardFault::None;
     if (!cardPresent()) return false;
@@ -1272,7 +1272,7 @@ struct CardPresets : PresetStorage {
         return card.beginWrite() && f_unlink(path) == FR_OK;
     }
     bool writeIndex(size_t offset, const uint8_t* buf, size_t len) override {
-        if (!card.writesCleared()) return false;   // only ever alongside a save: starting up leaves the card as it is, and the index is rebuilt in memory
+        if (!card.writesCleared()) return false;   // a start leaves the card as it is, and the index is rebuilt in memory: it goes along with a save, or by Card::keepIndex
         if (offset == 0) {                         // one open for all of it: each one searches the folder, and a full folder is 200 sectors
             if (openWrite(gFile, ownPath(kIndex), FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
             indexOpen_ = true;
@@ -1290,7 +1290,18 @@ struct CardPresets : PresetStorage {
 
 app::PresetStorage& Card::presets() { return gPresets; }
 
-// A preset replace that did not get to the end. The journal says what the file was; whichever of the two is whole stays. The only thing a start writes.
+bool Card::keepIndex() {
+    if (indexTried_ || !(looked_ || checked_) || !app::presetsIndexWanted()) return false;
+    indexTried_ = true;
+    if (!mounted() || readOnly_ || gFault != storage::CardFault::None) return false;   // (a card with a fault is not started again for this)
+    // the last room on a card is for songs: both files of the kept work, and the index itself
+    constexpr uint64_t kRoom = 2 * kKeepBytes + kPresetIndexHeader + kPresetCap * kPresetIndexEntry;
+    if (beginWrite() && (uint64_t)SDFatFS.free_clst * SDFatFS.csize * kSectorBytes >= kRoom) app::presetsWriteIndex();
+    gWhy = app::Toast::None;   // (nobody asked for it)
+    return true;
+}
+
+// A preset replace that did not get to the end. The journal says what the file was; whichever of the two is whole stays. With settleHome, all that a start writes.
 void Card::finishPresetReplace() {
     FILINFO fi;
     if (f_stat(ownPath(kJournal), &fi) != FR_OK) return;

@@ -200,7 +200,7 @@ int main() {
 
     // 6: the Dare (45.1 to 48.1)
     {
-        const std::string noDare = without(text, {"44.4.0 key Spare", "44.4.0 lane 2", "47.4.0 key Spare", "47.4.0 lane 2"});
+        const std::string noDare = without(text, {"44.4.0 key Glob", "44.4.0 lane 2", "47.4.0 key Glob", "47.4.0 lane 2"});
         const Run d = playOnce(noDare);
         int onTheOne = 0;
         for (int b = 45; b < 48; ++b) onTheOne += (int)in(H, bar(b), bar(b) + 1).size();
