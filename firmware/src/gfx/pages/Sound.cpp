@@ -1,3 +1,4 @@
+#include "app/FxParams.h"
 #include "app/KnobTravel.h"
 #include "engines/Prism.h"
 #include "gfx/HitFace.h"

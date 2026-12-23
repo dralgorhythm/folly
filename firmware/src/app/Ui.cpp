@@ -11,6 +11,7 @@
 
 #include "app/Cards.h"
 #include "app/Fmt.h"
+#include "app/FxParams.h"
 #include "app/KitSwap.h"
 #include "app/LoopHeld.h"
 #include "app/Looper.h"

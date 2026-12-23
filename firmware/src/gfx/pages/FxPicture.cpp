@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "app/FxParams.h"
 #include "fx/FxModels.h"
 #include "fx/FxRepeat.h"
 #include "gfx/pages/Surface.h"
