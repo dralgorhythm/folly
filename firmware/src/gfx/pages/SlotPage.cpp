@@ -118,7 +118,7 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     constexpr int kY = names::kTopY + 3;
     if (!s.choosing()) {
         Text t;
-        t.add(GLYPH_OK "  ");
+        t.add(ui.upKey()).add("  ");
         s.title(t);
         chain(cv, s, acc, kY, t.c_str());
         return;

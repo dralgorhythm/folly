@@ -25,6 +25,7 @@ class MixerMode final : public ModeController {
     bool key(Key k) override;
 
     const MixPages& pages() const { return pages_; }
+    void level(bool on) { pages_.level(on); }   // (app/KeysTrial.h)
     int face() const { return pages_.page(); }   // MIX, then its pages
     void setFace(int f) { pages_.open(f); }
     TheatreKnobs* theatre() { return face() ? nullptr : &theatre_; }   // null: another page is on show

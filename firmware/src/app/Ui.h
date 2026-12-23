@@ -80,7 +80,7 @@ class Ui : public Panel, public ViewSource {
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     WaitingView waiting() const;   // what was asked for and has not landed yet (the marks on screen, the lights)
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
-    bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
+    bool deckHeld() const { return groundsHeld() || (deckDown_ && !handDown_); }      // DECK held: the lane keys type Grounds into the song (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
     bool soloing() const { return solo_ != 0; }
     bool soloed(int lane) const { return solo_ >> lane & 1; }
@@ -88,7 +88,7 @@ class Ui : public Panel, public ViewSource {
     bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
     bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
-    bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
+    bool handHeld() const { return handDown_ || cardsOnKnob(); }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
@@ -222,6 +222,12 @@ class Ui : public Panel, public ViewSource {
     int face() const;      // its face, 0..faces()-1
     int faces() const;
     bool shift() const { return ps.shift; }
+    bool knobShift() const { return ps.knobShift(); }   // the knobs show their other layer, or go further
+    uint8_t keysTrial() const { return ps.keys; }
+    const char* upKey() const override { return ps.keys && !(ps.keys & keytrial::kBarsUp) ? GLYPH_KNOB : GLYPH_OK; }   // the key that goes up a level, as it is printed
+#if DBOY_KEYS_TRIAL
+    void setKeys(uint8_t trial);   // app/KeysTrial.h
+#endif
     bool fill() const { return tp_.fill != 0; }
     bool tempHeld() const { return temp_.held(); }
     Temp& temp() { return temp_; }   // (tests: a world knob has no page yet, so a test moves one through temp().edit as a turn would)
@@ -376,7 +382,44 @@ class Ui : public Panel, public ViewSource {
     int16_t lateValue_ = 0;
     int latePage_ = 0;
     uint32_t pictureAt_ = 0;
-    void shiftUse() { if (ps.shift && !shiftUsed_) { shiftUsed_ = true; dirty(); } }
+    void shiftUse() {
+        if (ps.shift && !shiftUsed_) { shiftUsed_ = true; dirty(); }
+#if DBOY_KEYS_TRIAL
+        trial_.used = true;
+#endif
+    }
+#if DBOY_KEYS_TRIAL
+    struct KeysTrial {
+        uint32_t knobAt = 0, groundsAt = 0;
+        int page = 0, soundPage = 0;      // where the knob key went down; the page L left
+        Mode mode = Mode::Play;
+        bool used = false, opened = false;   // something else was touched while the knob key was down; it opened the level above
+        bool grounds = false, homeWaits = false, typed = false, shown = false;   // L is held; HOME comes when it is let go; a Ground was chosen
+    } trial_;
+    bool levelAbove() const;
+    bool levelOpen() const;
+    void openLevel(bool on);
+    int levelPage() const;
+    void knobKeyDown();
+    void knobKeyUp();
+    void homeKeyDown();
+    void homeKeyUp();
+    void groundKey(int i);
+    void keysTick();
+    float valuesOf(int enc, bool& stops) const;
+    bool stepped(int enc) const;     // its values are stops, not a glide
+    float bigStep(int enc) const;    // how many of its values a quick click, or one with the knob key held, is worth
+    bool farther(int enc) const { return !ps.keys || bigStep(enc) >= 1.5f; }
+    bool byStops_ = false;
+    bool groundsHeld() const;
+    bool cardsOnKnob() const { return ps.keys & keytrial::kCardsOnKnob && ps.knobKey; }
+#else
+    static constexpr bool levelAbove() { return false; }
+    static constexpr bool groundsHeld() { return false; }
+    static constexpr bool cardsOnKnob() { return false; }
+    static constexpr bool farther(int) { return true; }
+#endif
+    bool coarse() const { return ps.knobShift() && !theatre() && !levelAbove(); }   // every knob goes six times as far
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();

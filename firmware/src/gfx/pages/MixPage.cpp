@@ -135,7 +135,7 @@ const Backdrop* mixBackdrop(const Ui& ui) {
     static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
     const MixPages& p = ui.mixPages();
     switch (p.page()) {
-        case MixPages::Theatre: return theatre::inColour(views::backdropOf(core::unit::Theatre), ui.shift() ? theatre::kGold : kPartHex[ui.sel()]);
+        case MixPages::Theatre: return theatre::inColour(views::backdropOf(core::unit::Theatre), ui.knobShift() ? theatre::kGold : kPartHex[ui.sel()]);
         case MixPages::SendA: case MixPages::SendB: return views::backdropOf(kUnits[p.view()]);
         case MixPages::Eq: return onStage(core::unit::Fountains);
         case MixPages::Comp: return onStage(core::unit::CiderPress);
@@ -161,7 +161,7 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         return;
     }
     Text t;
-    if (p.models()) t.add(GLYPH_OK "  ");
+    if (p.models()) t.add(ui.upKey()).add("  ");
     p.title(t);
     names::title(cv, t.c_str(), kGold);
 }

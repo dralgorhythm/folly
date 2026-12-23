@@ -346,10 +346,10 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
             const bool here_ = (v && v->place == pl) || k == Key::Shift;
             capsule(cv, x, y, kCellW, kCellH, here_ ? acc : 0);
             cv.text(F::kDisplay600_16, x + kCellW / 2, y + 1, capOf(k), kCapMute, Align::Center, kLs02, kCellW - 8);
-            const char* name = v ? v->name : nameOn(k, here);
+            const char* name = v ? v->name : ui.keysTrial() && k == Key::Spare ? "KNOBS" : nameOn(k, here);
             const bool built = v ? v->built : true;
             cv.text(F::kDisplay600_16, x + kCellW / 2, y + 19, name ? name : "", built ? kCapInk : kDim, Align::Center, kLs02, kCellW - 8);
-            if (const Brief* g = shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 37, g->brief, kAmber, Align::Center, kLs02, kCellW - 8);
+            if (const Brief* g = ui.keysTrial() && k == Key::Spare ? nullptr : shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 37, g->brief, kAmber, Align::Center, kLs02, kCellW - 8);
         }
 }
 
@@ -406,6 +406,7 @@ void drawToast(Canvas& cv, const Ui& ui) {
     if (!msg) return;
     Str<96> m;
     m.add(msg);
+    if (constexpr int kGlyph = sizeof(GLYPH_SHIFT) - 1; ui.keysTrial() && !strncmp(m.s, GLYPH_SHIFT " + T", kGlyph + 4)) memcpy(m.s, GLYPH_KNOB, kGlyph);   // (the trial: a turn is the knob key's; + TYPE, + TURN)
     upper(m);
     const int w = Canvas::measure(F::kDisplay600_16, m.c_str(), kLs10), bw = w + 32;
     const int bx = 480 - bw / 2 > 4 ? 480 - bw / 2 : 4;

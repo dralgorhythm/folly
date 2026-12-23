@@ -33,7 +33,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     theatre::Whole w;
     w.lanes = lanes;
     w.picked = me;
-    w.all = ui.shift();
+    w.all = ui.knobShift();
     w.duck = f.duck;
     const float punch = (float)punchAmount(fx.punch[kPunchAmount]) / 1000.0f;   // -1..1
     (fx.punch[kPunchModel] == fx::FxPunch::REPEAT ? w.repeat : fx.punch[kPunchModel] == fx::FxPunch::TAPE ? w.tape : w.filter) = punch;

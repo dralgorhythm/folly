@@ -55,7 +55,7 @@ void BrowseMode::emptyLine(Text& why, Text& todo) const {
     if (!p_.isSamplerPart(p_.curSound())) { why.add("NO SOUNDS HERE"); return; }
     if (!p_.samples().count) { why.add("NO SAMPLES ON CARD"); todo.add("PUT WAV FILES ON IT"); return; }
     const char* what = srole_ > 0 ? roleDesc((uint8_t)soundRoleAt(srole_ - 1)).name : "SAMPLES";
-    if (!roleOnCard()) { why.add("NO ").add(what).add(" SAMPLES"); todo.add(GLYPH_SHIFT " + TYPE MAKES IT A SYNTH LANE"); return; }   // (a lead: every one is a synth's)
+    if (!roleOnCard()) { why.add("NO ").add(what).add(" SAMPLES"); todo.add(p_.ps.keys ? GLYPH_KNOB : GLYPH_SHIFT).add(" + TYPE MAKES IT A SYNTH LANE"); return; }   // (a lead: every one is a synth's)
     why.add("NO ").add(what).add(" IN ").add(catName(cat_));
     todo.add("TURN ROLE OR CATEGORY TO ALL");
 }
@@ -593,7 +593,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             const bool to = d > 0;
             if (to == p_.isSamplerPart(pi)) return true;
             if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return true; }   // (its locks would name another engine than the player's own lane has)
-            if (!p_.ps.shift) {
+            if (!p_.ps.knobShift()) {
                 p_.say(Toast::ShiftChangesInstrument);
                 return true;
             }

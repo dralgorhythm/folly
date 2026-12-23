@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/KeysTrial.h"
 #include "app/Params.h"   // PG_OSC1 (the sound page the panel opens on)
 
 // The shared mutable state of the panel: which mode and page are on screen, the selected lane, the step cursor and page, SHIFT, the open step
@@ -53,6 +54,14 @@ struct PanelState {
     int backPage = PG_OSC1;
     int sel = 0, stepPage = 0, cursor = 0;   // sel: the selected lane, whose sound every sound page edits (there is no PART state)
     bool shift = false;
+#if DBOY_KEYS_TRIAL
+    uint8_t keys = 0;       // keytrial::Trial: which way the shift keys go
+    bool knobKey = false;   // the knob key is held
+    bool knobShift() const { return keys ? knobKey : shift; }   // what a knob does while a shift key is held
+#else
+    static constexpr uint8_t keys = 0;
+    bool knobShift() const { return shift; }
+#endif
 
     // the open step lock (p-locks): the step at [lockPat][lockLane].st[lockIdx], edited while open
     bool lockOn = false, lockEdited = false;

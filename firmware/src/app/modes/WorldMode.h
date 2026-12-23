@@ -38,6 +38,8 @@ class WorldMode final : public ModeController {
     const char* choiceName(int i) const;
     int gives() const;              // the lane three bars gives this world to, or -1: a lane plays it already, or there is no world
 
+    void level(bool on);            // the choosing knobs shown, or put away: what was only looked at changes nothing (app/KeysTrial.h)
+
    private:
     struct Held { uint8_t knobs[cap::kWorldKnobs]; uint8_t shyMischief; };
     static Held heldOf(const WorldSetup& w);

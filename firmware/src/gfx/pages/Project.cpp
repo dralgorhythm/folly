@@ -189,7 +189,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     Run runs[9];                                                                     // count-ok: kOwn's parts
     for (int i = 0; i < nRuns; ++i) runs[i] = {i & 1 ? &F::kMono600_18 : &F::kMono400_16, (over ? kOver : kOwn)[i], kInk, 0};
     if (ui.slot() < 0) {   // the firmware's own can't be copied or deleted: the way to the player's songs instead
-        runs[5].s = GLYPH_SHIFT " + ROW";
+        runs[5].s = ui.keysTrial() ? GLYPH_KNOB " + ROW" : GLYPH_SHIFT " + ROW";
         runs[6].s = ui.slot() == kDemoRow ? " skips ahead" : " skips to yours";
     }
     drawRuns(cv, 224, 101, 704, 22, runs, nRuns);
