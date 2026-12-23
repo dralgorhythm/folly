@@ -129,15 +129,15 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.delay | 3520 | FxDelay, 375 ms, feedback 0.45 (W2: the return and dip glides on fx::Ramp; W4: the line as int16, half the SDRAM lines a read and a write pull, about 18 instructions a sample dearer; local gcc 13 scaled) |
 | fx.chorus | 3829 | FxChorus (W2: LFO, glides and tone at control rate, 16 samples, local gcc 13 scaled) |
 | fx.tone | 1002 | FxTone: the mix's LOW, MID and HIGH off their 0, stereo; nothing at 0 |
-| fx.lane.none | 265 | the bench itself and a chain with nothing in it: its copy of the input, and the pool's look for a line to clear (a lane with empty slots is not called at all once they are wired) |
-| fx.lane.delay | 3195 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
+| fx.lane.none | 271 | the bench itself and a chain with nothing in it: its copy of the input, and the pool's look for a line to clear (a lane with empty slots is not called at all once they are wired) |
+| fx.lane.delay | 3248 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
 | fx.lane.delay.tape | 3707 | the same on TAPE: wow, flutter and the soft clip in the loop |
-| fx.lane.delay.lores | 3419 | the same on LORES: held samples and steps in the loop |
-| fx.lane.room | 5260 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
-| fx.lane.chorus | 3428 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
+| fx.lane.delay.lores | 3472 | the same on LORES: held samples and steps in the loop |
+| fx.lane.room | 5319 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
+| fx.lane.chorus | 3486 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
 | fx.lane.crush | 2387 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.clear | 712 | a line that held an old sound, 2 KB of it cleared a block, 64 blocks for a whole one |
-| fx.lane.three | 10066 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
+| fx.lane.three | 10199 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
 | fx.comp | 1894 | FxComp, -18 dB, 4:1: one gain every 8 samples with MIX and MAKEUP in it (was 4870 on CompEffect, in part in double) |
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | fx.amp.first | 35227 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
