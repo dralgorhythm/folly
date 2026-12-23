@@ -117,9 +117,9 @@ Limits for every card since K9:
 **K11** (table `kK11`): one build, or up to four when options wait for an A/B. By hand first, then K9's loads and parts, the five songs, the views and the worlds, and three laps of the demo.
 0 late blocks everywhere.
 
-**K12** (table `kK12` in `firmware/src/board/Session.cpp`): up to six builds of one commit, handed over as on K11, but each later build plays only what its question needs, about 105 minutes
-in all. K12 plays by hand, then the dearest mixes, the songs, the changes, the two heaviest Starters without the governor and with it (`vending`, `mirror`: the split by lane and effect is that song's alone), a lane's own effects (`slots`, #1239: 14 parts of 12 s, one effect at a time and then on up to ten lanes; a part's `slots_units_x100` less that of `NO SLOTS` is what they cost, and `load_avg` says the same of the whole block) and the pages; `K12A` is `DBOY_PACKED_MORE` off (the panel run from flash, to compare), `K12B` is `DBOY_AUDIO_AHEAD` (`twelve effects gov`: the three densest Starters with twelve effects, #1427), `K12C` is `DBOY_FILL_LOAD` (frames a second in each part), `K12D` is `DBOY_SDRAM_BL1`, `K12E` is
-`DBOY_SONG_STAGE` (SONGS LOADED AND UNDONE). A later build is compared with K12, run by run by its name. Limits as K9's, and 0 late blocks everywhere but in `K12C`.
+**K12** (table `kK12` in `firmware/src/board/Session.cpp`): three builds of one commit, handed over as on K11, but each later build plays only what its question needs, about 75 minutes
+in all. K12 plays by hand, then the dearest mixes, the songs, the changes, the two heaviest Starters without the governor and with it (`vending`, `mirror`: the split by lane and effect is that song's alone), a lane's own effects (`slots`, #1239: 14 parts of 12 s, one effect at a time and then on up to ten lanes; a part's `slots_units_x100` less that of `NO SLOTS` is what they cost, and `load_avg` says the same of the whole block) and the pages; `K12B` is `DBOY_AHEAD_LOAD` (`twelve effects gov`: the three densest Starters with twelve effects, #1427) and `K12C` is `DBOY_FILL_LOAD` (frames a second in each part).
+The panel run from SDRAM is judged by its own numbers in `moves` and beside K11A. Last the card installs a release, `Drumboy_Pro_Fw_PLAY.bin`, to play on: the session's log is then `NEMDIAG_CARD.TXT`, and `NEMDIAG.TXT` is the release's own. A later build is compared with K12, run by run by its name. Limits as K9's, and 0 late blocks everywhere but in `K12C`.
 
 ### Staged changes (A/B builds)
 
