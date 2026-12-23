@@ -49,6 +49,7 @@ const TONAL = "Doum Organ", NOTE = 60, VEL = 100, BLOCK = 128, SECONDS = 1.5, WI
   // every preset asks for its own file and no other; a file of the wrong length is refused, and not asked for again
   const wrong = [];
   let refused = false;
+  const lone = presets.filter((p) => presets.filter((q) => q.sample === p.sample).length === 1).pop();   // (its sample is not here already)
   const folders = fs.readdirSync(path.join(__dirname, "../../content/packs")).map((p) => path.join(__dirname, "../../content/packs", p, "Sample"));
   for (const p of presets) {
     if (M._wb_load_preset(p.id) !== 1) { wrong.push(p.name); continue; }
@@ -57,7 +58,7 @@ const TONAL = "Doum Organ", NOTE = 60, VEL = 100, BLOCK = 128, SECONDS = 1.5, WI
     if (!want.length) continue;   // (a preset before it plays the same sample)
     const wav = folders.map((f) => path.join(f, p.sample)).find((f) => fs.existsSync(f)), bytes = file(want[0]);
     if (!wav || !fs.readFileSync(wav).includes(bytes)) wrong.push(p.name);
-    if (!refused && p === presets[presets.length - 1]) refused = give(M._wb_sample_add, bytes.subarray(2), want[0]) === 0 && !missing().length;
+    if (p === lone) refused = give(M._wb_sample_add, bytes.subarray(2), want[0]) === 0 && !missing().length;
     else give(M._wb_sample_add, bytes, want[0]);
   }
   check(!wrong.length, `each of the ${presets.length} presets asks for the sample it names ${wrong}`);
