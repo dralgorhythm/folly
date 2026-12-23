@@ -241,13 +241,13 @@ static void pageRules() {
     Rig r;
     const uint32_t off = at(false, false), slowOn = at(true, false);
     const auto asks = [&](const char* q, const std::string& when) { const LedView v = ledView(*r.ui, off); ok(!strcmp(laneQuestion(v), q), when + " asks " + q + ", not " + laneQuestion(v)); };
-    // LISTEN: the lanes that listen
+    // MOD: the lanes something moves
     for (app::Sound& s : r.pj->sounds) for (app::Mover& l : s.movers) l = app::Mover{};
     r.pj->sounds[4].movers[1] = app::moverOn(app::MSRC_ZERO, 1, 300);
     r.pj->sounds[5].movers[0] = app::moverOn(app::MSRC_ZERO, 0, 0);   // no depth: it moves nothing
     r.key(Key::Amp);
-    asks("WHICH LANES LISTEN", "LISTEN");
-    ok(laneKeys(ledView(*r.ui, off)) == 1u << 4 && laneKeys(ledView(*r.ui, slowOn)) == (1u << 4 | 1u), "lane 5 listens, lane 1 is selected: " + bin(laneKeys(ledView(*r.ui, slowOn)), 10));
+    asks("WHICH LANES MOVE", "MOD");
+    ok(laneKeys(ledView(*r.ui, off)) == 1u << 4 && laneKeys(ledView(*r.ui, slowOn)) == (1u << 4 | 1u), "lane 5 is moved, lane 1 is selected: " + bin(laneKeys(ledView(*r.ui, slowOn)), 10));
     // STEP with SHIFT: the keys pick lanes; on a lane that follows the harmony they are notes
     r.key(Key::Lane);
     r.stepNext();

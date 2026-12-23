@@ -282,7 +282,8 @@
     X(LineInOnly, "LINE IN ONLY")                           \
     X(WorldMovesChords, "A WORLD MOVES CHORDS")             \
     X(NeedsScale, "NEEDS A SCALE")                          \
-    X(NoListenHere, "NO LISTEN HERE")                       \
+    X(SoundLacksIt, "THIS SOUND LACKS IT")                  \
+    X(OnlyAWave, "WAVES ONLY")                              \
     X(NothingToReplace, "NOTHING TO REPLACE")               \
     X(NoWorldInSlot, "NO WORLD IN SLOT")                    \
     X(SourceMakesHits, "SOURCE MAKES THE HITS")             \
