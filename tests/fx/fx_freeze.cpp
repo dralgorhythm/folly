@@ -66,7 +66,7 @@ int main() {
         float diff = 0.0f, peak = 0.0f;
         run(p, 0.5f, 0.0f, 0.0f, diff, peak);   // the change lands (fade, clear)
         run(p, 0.5f, 1.0f, 1.0f, diff, peak);   // the same hits into both
-        setAll(p, 12.0f);                       // FREEZE
+        setAll(p, fx::FxReverb::kFreezeSec);    // FREEZE
         run(p, 0.3f, 0.0f, 0.0f, diff, peak);   // the input fades out
         diff = 0.0f;
         const double held = run(p, 1.0f, 1.0f, 0.0f, diff, peak);   // a hears loud noise, b silence

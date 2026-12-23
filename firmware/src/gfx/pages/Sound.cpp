@@ -3,6 +3,7 @@
 #include "gfx/HitFace.h"
 #include "gfx/PrismFace.h"
 #include "gfx/WaveScratch.h"
+#include "gfx/pages/ColourPicture.h"
 #include "gfx/pages/FxPicture.h"
 #include "gfx/pages/Page.h"
 #include "gfx/scenes/Scene.h"
@@ -12,16 +13,6 @@
 namespace gfx::page {
 
 // SOUND: the page's picture (the mockup's drawViz)
-
-static double waveAt(int w, double ph, int amt, int shp) {
-    double d = 0.5 + (amt / 127.0) * (shp / 127.0 - 0.5);
-    d = d < 0.0001 ? 0.0001 : d > 0.9999 ? 0.9999 : d;
-    const double wp = w == 0 ? (ph < d ? 0.5 * ph / d : 0.5 + 0.5 * (ph - d) / (1 - d)) : ph;
-    if (w == 0) return sinf(2 * M_PI * wp);
-    if (w == 1) return 1 - 4 * fabs(ph - 0.5);
-    if (w == 2) return 2 * ph - 1;
-    return ph < 0.5 ? 1 : -1;
-}
 
 // The sample with its loop's START and END, or (`sl`) with the slices it is cut into, the selected one lit when they are being edited.
 // (SAMPLE and FILTER are a scene: gfx/scenes/Beach.cpp.)
@@ -134,69 +125,6 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f, uint
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
 }
 
-// COLOUR: the lane's tone, low to high, as the stage plays it (engines/Colour.h). LEVEL lifts or sinks all of it, DRIVE stands on it as the harmonics
-// it adds, and ENV's reach is the thin second curve: a bead rides from there back to the filter after each hit, at ENV DECAY's pace. BITS and RATE
-// break the curve into steps, DRIFT shows the two furthest hits, and the dots, in the colour of the lane that pushes, are how far DUCK sinks it.
-// At the right: PAN on its rail, and the two sends as columns that light on a hit.
-static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Project& pj, uint32_t acc) {
-    namespace col = engines::colour;
-    constexpr int kCurveW = 770, kBead = 16, kFlat = kMainTop + 116, kLow = kMainTop + kMainH + 4, kHigh = kMainTop + 42, kPerDb = 4;
-    constexpr int kSideX = 800, kSideRoom = 128, kPanY = kMainTop + 58, kColW = 50, kColTop = kMainTop + 100, kColH = 210;
-    constexpr float kEnvOct = 5.0f, kDriftDb = 1.5f, kDriftOct = 0.25f;   // engines/Colour.h's ENV, DRIFT's bounds
-    const FilterShape s(v[col::FILTER], v[col::RESO]);
-    const float level = (float)v[col::LEVEL] * 0.1f, reach = kEnvOct * (float)v[col::ENV] * 0.001f, drift = (float)v[col::DRIFT] * 0.001f;
-    const int stepY = 1 + v[col::BITS] * 30 / 1000, stepX = 1 + v[col::RATE] * 47 / 1000;
-    int16_t* const ys = gColumns.a;
-    auto yOf = [&](float db) { const int y = kFlat - jr(db * kPerDb); return y < kHigh ? kHigh : y > kLow ? kLow : y; };
-    auto shape = [&](float oct, float db) {
-        for (int x = 0; x < kCurveW; ++x) {
-            const int y = yOf(s.db(hzAt((float)(x - x % stepX) / kCurveW), oct) + level + db);
-            ys[x] = (int16_t)(y - (y - kHigh) % stepY);
-        }
-    };
-    const uint32_t c = s.on ? acc : mix(kDim, acc, 120);
-    if (drift > 0.0f) for (int way = -1; way <= 1; way += 2) {   // count-ok: the furthest either way
-        shape(way * kDriftOct * drift, way * 3.0f * kDriftDb * drift);   // (the level three times over, or it is a hair)
-        cv.curve(0, ys, kCurveW, 2, mix(kScreenBg, acc, 150));
-    }
-    if (s.on && reach != 0.0f) {
-        shape(reach, 0.0f);
-        cv.curve(0, ys, kCurveW, 2, mix(kScreenBg, acc, 110));
-    }
-    if (const float duck = (float)v[col::DUCK] * 0.001f * (float)pj.fx.comp[kFxDuckDepth] * 0.01f; duck > 0.0f) {
-        constexpr float kSunk = 0.01f;   // -40 dB, under the picture's floor
-        shape(0.0f, 20.0f * log10f(duck < 1.0f - kSunk ? 1.0f - duck : kSunk));
-        for (int x = 6; x < kCurveW; x += 12) cv.fill(x, ys[x], 3, 3, kPartHex[clampi(pj.fx.comp[kFxDuckSource], 0, cap::kSounds - 1)]);
-    }
-    shape(0.0f, 0.0f);
-    bristles(cv, 0, ys, kCurveW, (float)v[col::DRIVE] * 0.001f, kHigh, c);
-    const bool hit = f.plays;
-    cv.curve(0, ys, kCurveW, 4, c, kMainTop + kMainH, c, 0x26);
-    if (const int r = hit ? jr((float)kBead * scenes::struckFor((float)f.hitAgeMs)) : 0; r > 0) {   // each hit, where the filter has it
-        cv.fill(clampi(jr(acrossOf(s.hz) * kCurveW), kBead, kCurveW - kBead) - r, yOf(s.db(s.hz) + level) - r, 2 * r, 2 * r, kWhite, 230, r);
-    }
-    if (s.on && reach != 0.0f) {
-        const float env = hit ? scenes::seenFall((float)f.hitAgeMs, (float)v[col::ENV_DECAY]) : 1.0f;
-        const float at = acrossOf(s.hz) + reach * env / kOctavesShown;
-        cv.fill(jr((at < 0.0f ? 0.0f : at > 1.0f ? 1.0f : at) * (kCurveW - 14)), yOf(s.db(s.hz) + level) - 7, 14, 14, kWhite, 255, 7);
-    }
-    // PAN: where the lane sits between the speakers
-    cv.fill(kSideX, kPanY - 1, kSideRoom, 3, kTabLine);
-    cv.fill(kSideX + kSideRoom / 2 - 1, kPanY - 8, 2, 16, kDim);
-    cv.fill(kSideX + (kSideRoom - 20) * (v[col::PAN] + 1000) / 2000, kPanY - 10, 20, 20, acc, 255, 10);
-    // the sends, in slot order: what the hit throws into each
-    constexpr uint32_t kFlashMs = 140;
-    const auto spill = [&](int k) { const int over = Canvas::measure(F::kDisplay600_16, sendName(pj, k), kLs02) - kColW; return over > 0 ? (over + 1) / 2 : 0; };   // how far a name reaches past its column
-    cv.fill(kSideX - spill(0) - 8, kColTop + kColH + 2, kSideRoom + spill(0) + spill(1) + 16, 25, 0x0c0e18, 170, 6);   // (their names, over a scene)
-    const int sends[cap::kSendSlots] = {v[col::DELAY], v[col::REVERB]};
-    for (int k = 0; k < cap::kSendSlots; ++k) {
-        const int x = kSideX + k * (kSideRoom - kColW), h = kColH * sends[k] / 1000;
-        cv.fill(x, kColTop, kColW, kColH, kStepOff, 200, 5);
-        if (h) cv.fill(x, kColTop + kColH - h, kColW, h, hit && f.hitAgeMs < kFlashMs ? mix(kWhite, acc, 120) : acc, 230, 5);
-        cv.text(F::kDisplay600_16, x + kColW / 2, kColTop + kColH + 6, sendName(pj, k), kCapInk, Align::Center, kLs02);
-    }
-}
-
 // A descriptor face (U02 #157). An engine's own faces are gfx/PrismFace.cpp and gfx/HitFace.cpp; an engine with no row in either draws its eight knobs as columns.
 // A list knob turned fast: the picture is the value it last showed (UiFrameState::late).
 static void showLate(const UiFrameState& f, const engines::PageDef& pg, int16_t* v, int n) {
@@ -244,8 +172,10 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     if (page == kFaceColour || page == kFaceColourDeep) {
         int16_t v[engines::colour::kParams];
         for (int i = 0; i < engines::colour::kParams; ++i) v[i] = (int16_t)(pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i]) : so.colour[i]);
-        if (ui.part() == pj.fx.comp[kFxDuckSource]) v[engines::colour::DUCK] = 0;   // the source never ducks itself
-        drawColour(cv, f, v, pj, acc);
+        namespace col = engines::colour;
+        if (ui.part() == pj.fx.comp[kFxDuckSource]) v[col::DUCK] = 0;   // the source never ducks itself
+        if (pos < 0) ui.easedColour(v);
+        drawColour(cv, f, v, {(float)delayMs(pj.fx.delay[0], pj.fx.delay[1], bpmOf(pj, ui.pattern())), (float)pj.fx.comp[kFxDuckDepth] * 0.01f, kPartHex[clampi(pj.fx.comp[kFxDuckSource], 0, cap::kSounds - 1)]}, acc);
         return;
     }
     {
@@ -269,6 +199,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     footer(cv, t.c_str());
 }
 
+constexpr scenes::Lfo kLfoOf[] = {scenes::Lfo::Sine, scenes::Lfo::Tri, scenes::Lfo::Saw, scenes::Lfo::Square};   // app::kWaves
 void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const int W = kWidth, H = kMainH, T = kMainTop;
     const int page = ui.page();
@@ -281,8 +212,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
         HitFaceIn in{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib, f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)};
         if (ui.shownValue(PG_MOD, 2) == 0) {   // the LFO, on CUTOFF (audio/Sampler.cpp modulate): an octave each way at full DEPTH
-            constexpr scenes::Lfo kOf[] = {scenes::Lfo::Sine, scenes::Lfo::Tri, scenes::Lfo::Saw, scenes::Lfo::Square};   // app::kWaves
-            in.cut = (float)ui.shownValue(PG_MOD, 1) / 127.0f * scenes::swung(f.moves, kOf[ui.shownValue(PG_MOD, 3) & 3], 0.2f + (float)ui.shownValue(PG_MOD, 0) * 12.0f / 127.0f);
+            in.cut = (float)ui.shownValue(PG_MOD, 1) / 127.0f * scenes::swung(f.moves, kLfoOf[ui.shownValue(PG_MOD, 3) & 3], 0.2f + (float)ui.shownValue(PG_MOD, 0) * 12.0f / 127.0f);
         }
         scene(cv, in, kPartHex[ui.part()]);
         if (smp && (!smp->data || !smp->length)) footer(cv, (Text().add(smp->name).add("   (not loaded)")).c_str());
@@ -292,12 +222,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     // grid
     if (!views::backdropOf(ui.project().sounds[ui.part()].engine)) for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x241e19);   // count-ok: the curve view's six grid bands
     const int mid = H / 2 + 10;
-    const double amp = 120;
     int16_t* const ys = gColumns.a;
-    auto path = [&](auto fn, int thickness = 3) {
-        for (int x = 0; x <= W; ++x) ys[x] = (int16_t)(T + jr(fn((double)x / W)));
-        cv.curve(0, ys, kWidth + 1, thickness, acc);
-    };
     Text t;
     if (page == PG_LOOP) {
         int16_t sp[cap::kPageKnobs];
@@ -312,47 +237,17 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         else if (pg[SLC_MODE] == SLICE_OFF) footer(cv, "SLICING IS OFF: TURN MODE TO STEP OR SYNC");
         else footer(cv, "CUTTING THE SAMPLE");
     } else if (page == PG_SAMP) {
-        const double A = envMs(pg[0]), D = envMs(pg[1]), Su = pg[2] / 127.0, R = envMs(pg[3]), tot = A + D + 400 + R, sc = (W - 60) / tot;
-        // a segment is drawn at least 10 px wide (a 2 ms attack on a scale of a second is a vertical jag, not a shape); the sustain plateau gives the room back
-        auto seg = [&](double ms) { const double w = ms * sc; return w < 10 ? 10.0 : w; };
-        const double wA = seg(A), wD = seg(D), wR = seg(R), wS = (W - 60) - wA - wD - wR > 60 ? (W - 60) - wA - wD - wR : 60;
-        const double px[5] = {30, 30 + wA, 30 + wA + wD, 30 + wA + wD + wS, 30 + wA + wD + wS + wR};   // count-ok: an ADSR has five corners
-        const double py[5] = {(double)H - 40, 50, 50 + (1 - Su) * (H - 90), 50 + (1 - Su) * (H - 90), (double)H - 40};   // count-ok: the same five
-        const int xa = 30, xb = jr(px[4]);
-        int n = 0;
-        for (int x = xa; x <= xb && n < kWidth; ++x, ++n) {
-            int s = 0;
-            while (s < 3 && x > px[s + 1]) ++s;
-            const double f = px[s + 1] > px[s] ? (x - px[s]) / (px[s + 1] - px[s]) : 1.0;
-            ys[n] = (int16_t)(T + jr(py[s] + (py[s + 1] - py[s]) * (f > 1 ? 1 : f)));
-        }
-        for (int k = 1; k < 4; ++k) {   // count-ok: a corner closer than a column to the next one would be skipped: put it on its column
-            const int col = jr(px[k]) - xa;
-            if (col > 0 && col < n) ys[col] = (int16_t)(T + jr(py[k]));
-        }
-        cv.curve(xa, ys, n, 3, acc);
-        t.add("A ").num(jr(A)).add(" ms   D ").num(jr(D)).add(" ms   S ").num(jr(Su * 100)).add("%   R ").num(jr(R)).add(" ms");
-        caption(cv, t.c_str());
+        if (ui.lockPos() < 0) ui.easedPage(pg, page);
+        drawSampAmp(cv, ui, f, pg, acc);
     } else if (page == PG_GRIT) {
-        const int bits = pg[0];
-        const double lv = powf(2, bits - 1);
-        const double drift = pg[3] / 127.0;
-        if (drift > 0) for (int way = -1; way <= 1; way += 2) {   // count-ok: the furthest hit either way: later and lower, or higher and louder
-            // DRIFT gives each hit its own pitch, level and start (audio/Instrument driftHit): drawn several times over, or they are a hair
-            for (int x = 0; x <= W; ++x) {
-                const double tt = (double)x / W, w = sinf(2 * M_PI * (tt * 2 * (1 + way * 0.06 * drift) - (way < 0 ? 0.08 * drift : 0)));
-                ys[x] = (int16_t)(T + jr(mid - amp * (1 + way * 0.25 * drift) * (floor(w * lv + 0.5) / lv)));
-            }
-            cv.curve(0, ys, kWidth + 1, 2, mix(kScreenBg, acc, 150));
-        }
-        path([&](double tt) { const double s = sinf(2 * M_PI * tt * 2); return mid - amp * (floor(s * lv + 0.5) / lv); });
-        t.num(bits).add(" BIT  ").add(pg[1] > 0 ? "COMPANDED" : "LINEAR");
-        if (drift > 0) t.add("   EACH HIT DRIFTS ").num(jr(drift * 100)).ch('%');
-        caption(cv, t.c_str());
+        if (ui.lockPos() < 0) ui.easedPage(pg, page);
+        drawGrit(cv, f, pg, ui.shownValue(PG_SMP, 3) == 2, acc);
     } else if (page == PG_MOD) {
+        constexpr float kTall = 120.0f;
         const int sh = pg[3];
-        const double d = pg[1] / 127.0;
-        path([&](double tt) { return mid - amp * d * waveAt(sh, fmod(tt * (1 + pg[0] / 40.0), 1.0), 0, 0); });
+        const float d = (float)pg[1] / 127.0f, laps = 1.0f + (float)pg[0] / 40.0f;
+        for (int x = 0; x <= W; ++x) ys[x] = (int16_t)(T + mid - scenes::nearest(kTall * d * scenes::lfoWave(kLfoOf[sh & 3], laps * (float)x / (float)W)));
+        cv.curve(0, ys, kWidth + 1, 3, acc);
         t.add("LFO ").add(kWaves[sh]).add(" > ").add(pageDef(PG_MOD).p[2].list[pg[2]]).add("   depth ").num(jr(d * 100)).ch('%');
         caption(cv, t.c_str());
     }

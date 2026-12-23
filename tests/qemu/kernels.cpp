@@ -25,6 +25,7 @@
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
 #include "audio/MoverWave.h"
+#include "audio/Movers.h"
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "audio/WaveBanks.h"
@@ -1066,6 +1067,45 @@ void moversRun() {
         moverOut[i] += (w - moverOut[i]) * 0.3f;
     }
 }
+// mover.lanes: the same forty as a song plays them (audio/Movers.h): ten lanes of four, each lane with two waves, a World and VEL on four targets,
+// a hit on every lane every eighth block. mover.glide: every one of them in the glide after a click of its RATE, the dearest a block of movers gets.
+audio::MoverHost moverHost;
+audio::MoverSum moverSum;
+audio::MoverHost::Block moverIn;
+app::Mover moverLane[app::kLanes][cap::kMovers];
+void moverLanesPrepare() {
+    moverHost.reset();
+    moverIn = {};
+    moverIn.invRate = 1.0f / kRate;
+    moverIn.seconds = (float)kBlock / kRate;
+    moverIn.ticksPerSecond = 192.0f;   // count-ok: 120 BPM
+    for (int l = 0; l < app::kLanes; ++l)
+        for (int i = 0; i < cap::kMovers; ++i) {
+            app::Mover& m = moverLane[l][i];
+            m = app::Mover{};
+            m.source = i < 2 ? app::moverWave((audio::Wave)((l + i * 3) % audio::kWaves)) : i == 2 ? (uint8_t)app::MSRC_WORLD : (uint8_t)app::MSRC_VEL;
+            m.target = i == 0 ? (uint8_t)0 : i == 1 ? (uint8_t)app::MTGT_PITCH : i == 2 ? (uint8_t)app::MTGT_PAN : (uint8_t)app::MTGT_SEND_A;
+            m.start = (uint8_t)(i == 1 ? audio::WaveStart::EachNote : audio::WaveStart::WithSong);
+            m.depth = 700;
+            m.rate = (int16_t)(i ? -550 : 96);
+            m.skew = 300;
+            m.fade = 500;
+        }
+    moverBlock = 0;
+}
+void moverLanesRun(bool glide) {
+    const uint32_t at = moverBlock++;
+    const float ticks = (float)(at * kBlock) * (192.0f / kRate);   // count-ok: 120 BPM
+    moverIn.tick = (core::Tick)ticks;
+    moverIn.part = ticks - (float)moverIn.tick;
+    moverIn.sample = at * kBlock;
+    moverIn.world[0][0] = (uint16_t)(at * 97);   // count-ok: any walk
+    for (int l = 0; l < app::kLanes; ++l) {
+        if (glide) for (app::Mover& m : moverLane[l]) m.rate = (int16_t)(at & 1 ? 96 : 48);   // count-ok: two rates, a click every block
+        if (at % 8 == 0) moverHost.hit(l, (uint8_t)(60 + l), 0);
+        moverHost.block(l, moverLane[l], &engines::drum::kDesc, moverIn, 7, moverSum);
+    }
+}
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -1197,6 +1237,8 @@ const Kernel kKernels[] = {
     {"engine.prism.formant", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "CHOIR")); }, [] { lane.block(); }},
     {"engine.prism.pd", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "PD KEYS")); }, [] { lane.block(); }},
     {"mover.waves", moversPrepare, moversRun},
+    {"mover.lanes", moverLanesPrepare, [] { moverLanesRun(false); }},
+    {"mover.glide", moverLanesPrepare, [] { moverLanesRun(true); }},
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
     {"song.land.ground", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, kLandGround); }, 8, true, 0},

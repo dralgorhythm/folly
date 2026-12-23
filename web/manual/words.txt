@@ -84,7 +84,7 @@ MODE: The echo's time: FREE, or a length that follows the tempo.
 FEEDBACK: How many times the echo comes back.
 TONE: How bright the echoes are.
 SMEAR: How far DIGITAL's echoes blur. Each other delay model has a knob of its own here.
-DECAY: How long the reverb lasts. Its top stop is FREEZE.
+DECAY: How long the reverb lasts, up to 30 seconds. Its top stop is FREEZE.
 DAMP: How soon the reverb loses its treble.
 PRE-DLY: A gap before the reverb starts.
 PUNCH: One big gesture on the whole mix. The middle is off.
@@ -118,7 +118,7 @@ MOD: A slow movement in the tail.
 LOW CUT: Keeps low notes out of it.
 RETURN: How loud the effect is.
 
-[FX SLOTS INSERT]
+[FX SLOTS AMP]
 MODEL: OFF, or the amp for this lane.
 DRIVE: How hard it is pushed.
 BASS: More or less bass.
@@ -177,7 +177,7 @@ CURSOR: Which letter of the song's name to change. It works on the song you are 
 CHARACTER: Changes that letter. Save the song to keep its new name.
 ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, then EXPORT. With SHIFT it jumps from one of these to the next.
 PACK: Goes from one Starter Pack to the next, on its first song.
-EXPORTS: What to export: the song, once there is one, or one Ground.
+EXPORTS: What to export: the song, once its SONG page has a part, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
 
 [DECK SONG]
@@ -281,8 +281,8 @@ LFO DEPTH: How far it goes.
 LFO DEST: What it wobbles.
 LFO SHAPE: The shape of the wobble.
 ENV AMT+: More envelope on the filter.
-MOD WHL: How much a mod wheel does.
-AFTERT: How much pressing harder does.
+WHEEL: How much a MIDI keyboard's mod wheel does.
+PRESSURE: How much pressing a MIDI key harder does (aftertouch).
 
 [SAMPLER GRIT]
 BITS: Fewer bits, grainier.

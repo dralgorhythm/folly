@@ -921,7 +921,7 @@ void readPerform() {
     r.press("COLOUR"); r.hold("TEMP"); r.turn("FILTER", 30);
     const int sweet = filter();
     r.at("2. Keep holding it");
-    r.press("DECK"); r.press("OK"); r.is(has(toast(r), "MINTED"), "a card of your own");
+    r.press("DECK"); r.press("OK"); r.is(has(toast(r), "CARD MADE"), "a card of your own");
     r.at("3. Let go of {{key:TEMP}}");
     r.not_here("key:TEMP", "still held since the first of them: let go here");
     r.letGo("TEMP"); r.bars(1); r.is(filter() != sweet, "the sound goes home");
@@ -1120,6 +1120,7 @@ void readExport() {
     r.press("PROJECTS"); r.hold("SHIFT"); r.turn("ROW", 2); r.letGo("SHIFT"); r.is(r.ui->projSub() == 2, "EXPORT");
     r.at("starts, and {{key:STOP}} gives up");
     r.press("OK"); r.is(r.ui->exporting(), "it starts"); r.press("STOP"); r.is(r.sv.exportCancels, "it gives up");
+    r.is(r.pj->rowLen || r.says("EXPORTS") == "G1", "no song row, one Ground: " + r.says("EXPORTS"));
 }
 
 void readShow() {

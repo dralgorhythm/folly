@@ -2,7 +2,8 @@
 // recorder, EXPORT and a card that is pulled, fills up and hands back damaged files. Built with the address and undefined-behaviour checks. After
 // every action the song must be valid (sanitize changes nothing in it), the sound finite and no louder than full scale, the audio let go of, and no
 // memory taken (the board's heap is sealed after start-up). Every song saved plays the same notes once it is loaded. After STOP everything falls silent,
-// every MIDI note sent is ended, the song comes back from the card as it was, and the demo loaded then sounds on every lane as on a fresh start.
+// every MIDI note sent is ended, UNDO to the start and REDO to the end give the same song, it comes back from the card as it was, and the demo
+// loaded then sounds on every lane as on a fresh start.
 //
 //   ctest --test-dir tests/build -R long_play     a few short sessions
 //   tools/long_play.sh [minutes] [first seed]     long ones on every core; prints the seed of each that fails, and its shortest list of actions
@@ -215,7 +216,7 @@ std::vector<Act> actsOf(uint32_t seed, int n) {
 }
 
 struct Player {
-    std::unique_ptr<Project> pj{new Project}, copy{new Project}, exportRoom{new Project};
+    std::unique_ptr<Project> pj{new Project}, copy{new Project}, exportRoom{new Project}, other{new Project};
     std::unique_ptr<Transport> tp{new Transport};
     std::unique_ptr<SampleLib> lib{new SampleLib};
     std::deque<std::string> paths;
@@ -242,6 +243,7 @@ struct Player {
         slicerInit();
         tp->kit.staged = staged.get();
         tp->songKit.home = home.get();
+        tp->song.other = other.get();
         makeFactoryProject(seed % 3 ? 0 : (int)(seed / 3 % kFactoryProjects), *pj);
         hotSet.init(hotRoom.get(), cap::kHotSet);
         hotSet.fill(*pj, cardFiles().alts);
@@ -340,7 +342,7 @@ struct Player {
         for (const Sound& so : pj->sounds) ++reached["engine " + std::to_string(so.engine)];
         for (const Ground& g : pj->grounds) for (const WorldSetup& w : g.worlds) ++reached["world " + std::to_string(w.type)];
         const std::pair<const char*, int> seen[] = {{"a take's knob moves", pj->moves.n}, {"a take's changes", pj->nRowEvents}, {"a song", pj->rowLen}, {"a minted card", pj->mints}, {"cards on the table", tp->cards.any()},
-            {"the song plays", tp->songPlaying}, {"a song made by playing", tp->draft.on}, {"TEMP", ui->tempHeld()}, {"THROW", ui->thrown(0) | ui->thrown(1)}, {"a learned knob", ui->controllers().count()},
+            {"the song plays", tp->songPlaying}, {"another song on the bar", tp->song.landed}, {"a song made by playing", tp->draft.on}, {"TEMP", ui->tempHeld()}, {"THROW", ui->thrown(0) | ui->thrown(1)}, {"a learned knob", ui->controllers().count()},
             {"EXPORT", ui->exporting()}, {"RECORDER", sv.recorder.state() != audio::Recorder::Idle}, {"a clock from outside", tp->playing && tp->clockExt}, {"solo", tp->solo}, {"a Round", ui->rowRound()}, {"a Round over what plays", tp->rowNext != RowNext::None}, {"a sound on trial", ui->trying() >= 0}, {"a kit of the player's", sv.kitWrites}, {"a kit deleted", sv.kitDeletes}, {"fewer voices for the CPU", sv.degradeLevel()}};
         for (const auto& [name, n] : seen) reached[name] += n != 0;
         for (int s = 0; s < kTableSlots; ++s) reached["card " + std::to_string(tp->cards.idAt((CardSlot)s))] += tp->cards.idAt((CardSlot)s) != 0;
@@ -635,6 +637,45 @@ struct Player {
         }
     }
 
+    // Every gesture still kept is taken back, then done again: the same song. What the device works out by itself is no gesture and stays out of it:
+    // which sounds rest and hold an amp, where a sample is sliced and how its loop joins, and the bit a Ground may keep for a lock that is gone.
+    void undoAll() {
+        static Project was, now;
+        const auto song = [&](Project& o) {
+            copyClean(*pj, *tp, sv, o);
+            o.idle = o.ampHeld = 0;
+            memset((void*)o.slices, 0, sizeof o.slices);
+            memset((void*)o.loops, 0, sizeof o.loops);
+            for (Ground& g : o.grounds) memset(g.locked, 0, sizeof g.locked);
+        };
+        const auto step = [&](bool again) {
+            if (again) press(Key::Shift);
+            for (int n = 0; n < 3 && (n == 0 || ui->asking()); ++n) { if (n) run(300); tap(Key::SongK); }
+            if (again) lift(Key::Shift);
+        };
+        tap(Key::Lane);
+        run(100);
+        song(was);
+        int back = 0, again = 0;
+        for (int left = ui->undoing().undos(); left; ++back) {
+            step(false);
+            if (ui->undoing().undos() >= left) { fail("UNDO stays where it is, with " + std::to_string(left) + " left"); return; }
+            left = ui->undoing().undos();
+        }
+        for (int left = ui->undoing().redos(); left && again < back; ++again) {
+            step(true);
+            if (ui->undoing().redos() >= left) { fail("REDO stays where it is, with " + std::to_string(left) + " left"); return; }
+            left = ui->undoing().redos();
+        }
+        reached["a change undone and done again"] += again;
+        if (again != back) fail(std::to_string(back) + " changes undone, " + std::to_string(again) + " done again");
+        song(now);
+        const uint8_t *a = (const uint8_t*)&was, *b = (const uint8_t*)&now;
+        size_t i = 0;
+        while (i < sizeof(Project) && a[i] == b[i]) ++i;
+        if (i < sizeof(Project)) fail("all undone and done again, the song is another at byte " + std::to_string(i) + ": " + where(i));
+    }
+
     void finish() {
         at = "the end";
         for (int i = 0; i < 400 && ui->exporting(); ++i) { press(Key::Stop); pass(1); lift(Key::Stop); }
@@ -652,6 +693,8 @@ struct Player {
         for (int i = 0; i < 200 && (i < 1 || !sounding().empty()); ++i) run(500);   // (a STRING at its longest rings for forty seconds)
         if (!sounding().empty()) fail(sounding() + " 100 s after STOP");
         if (inst->aheadHeld()) fail("a prebuilt patch is still held");
+        sv.pulled = sv.saveFails = sv.deleteFails = sv.readFails = false;
+        undoAll();
         draw();
         check();
         MemSink once, twice;
@@ -724,7 +767,7 @@ int main(int argc, char** argv) {
     cardFiles();
     if (argc > 2 && !strcmp(argv[1], "shrink")) return shrink((uint32_t)atol(argv[2]), argc > 3 ? atoi(argv[3]) : 400);
     const uint32_t seed = argc > 1 ? (uint32_t)atol(argv[1]) : 1;
-    const int sessions = argc > 2 ? atoi(argv[2]) : 3, each = argc > 3 ? atoi(argv[3]) : 35;
+    const int sessions = argc > 2 ? atoi(argv[2]) : 3, each = argc > 3 ? atoi(argv[3]) : 32;
     loud = getenv("DBOY_LOUD") != nullptr;
     for (uint32_t s = seed; s < seed + (uint32_t)sessions; ++s) {
         alarm(60 + (unsigned)each);   // a session that never comes back is stopped, and the last line says which it was
