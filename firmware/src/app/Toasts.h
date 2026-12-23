@@ -155,6 +155,9 @@
     X(OthersAtBar, "OTHERS BACK AT BAR")                      \
     X(StepsKeep, "# STEPS HOLD @")                          \
     X(NoLaneDucks, "NO LANE DUCKS YET")                     \
+    X(LaneIsPump, "LANE # PUMPS OTHERS")                    \
+    X(PumpDepthOff, "PUMP'S PAGE: DEPTH 0")                 \
+    X(IntoNeedsBoth, "NEEDS DELAY AND REVERB")              \
     X(StepHeld, "STEP # HELD")                              \
     X(LockStep, "LOCK STEP #")                              \
     X(LockOff, "LOCK OFF")                                  \
@@ -375,6 +378,8 @@
     X(NotExported, "NOT EXPORTED") \
     X(ExportFailed, "EXPORT FAILED") \
     X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING " DELETES A SONG") \
+    X(ClearWorksBeside, GLYPH_RING " WORKS ON THE PAGES BESIDE: " GLYPH_RIGHT) \
+    X(NoPageBeside, "MAIN AND WIDTH HAVE NO PAGE")          \
     X(ClearWorksOnSlots, GLYPH_RING " WORKS ON SLOTS: " GLYPH_RIGHT " GOES THERE") \
     X(NoCardOnKey, "KEY # IS EMPTY")
 

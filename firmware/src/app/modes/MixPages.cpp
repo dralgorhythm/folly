@@ -36,7 +36,7 @@ const MixPages::Knob* MixPages::knobs() const {
     static constexpr Knob kFilter[2][FxMode::kKnobs] = {   // count-ok: the page, and the level above it (so do the sends)
         {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, none, none, {F, punch(kPunchDrive), nullptr}, {F, punch(kPunchBits), nullptr}, {F, punch(kPunchRate), nullptr}, none},
         {{M, 0, nullptr}, none, none, none, none, none, none, none}};
-    static constexpr Knob kEq[] = {none, none, none, none, {F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, none};   // (the lane's own three stand over them: #1186)
+    static constexpr Knob kEq[] = {{L, (int8_t)BD::LaneLow, nullptr}, {L, (int8_t)BD::LaneMid, nullptr}, {L, (int8_t)BD::LaneHigh, nullptr}, none, {F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, none};   // the lane's, and under them everything's
     static constexpr Knob kComp[] = {{F, comp(1), nullptr}, {F, comp(2), nullptr}, {F, comp(3), nullptr}, {F, comp(4), nullptr},
                                      {F, comp(7), "LOW CUT"}, {F, comp(5), "MAKE-UP"}, none, {MixerMode::MixComp, 0, nullptr}};
     static constexpr Knob kPump[] = {{F, comp(kFxDuckSource), "PUSHED BY"}, {F, comp(kFxDuckRelease), "LENGTH"}, {F, comp(kFxFollow), nullptr}, {F, comp(kFxDuckDepth), "DEPTH"},
@@ -83,6 +83,7 @@ void MixPages::title(Text& t) const {
     }
     t.add(name());
     if (models()) if (const char* const m = modelName(model()); strcmp(m, name())) t.add(GLYPH_DOT).add(m);
+    if (page_ == Eq) return;   // its upper row is the lane's
     t.add(page_ == SendA || page_ == SendB ? GLYPH_DOT "EVERY LANE" : GLYPH_DOT "EVERYTHING");
 }
 
@@ -106,7 +107,7 @@ const char* MixPages::waitsFor(int knob) const {
     }
 }
 
-bool MixPages::laneKnob(Page page, int i) { return page == Theatre ? i < kTop : i == FxMode::kKnobs - 1 && (page == Pump || page == SendA || page == SendB); }
+bool MixPages::laneKnob(Page page, int i) { return page == Theatre ? i < kTop : page == Eq ? i < kTop - 1 : i == FxMode::kKnobs - 1 && (page == Pump || page == SendA || page == SendB); }
 
 void MixPages::open(int page) {
     page_ = (Page)clampi(page, 0, PAGES - 1);

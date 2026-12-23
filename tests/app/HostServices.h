@@ -64,6 +64,7 @@ class HostServices : public app::Services {
     float listenNow[cap::kListenPoints] = {};   // what the LISTEN page shows the selected lane's points getting
     float laneNow[app::kSounds] = {};   // MIX's meters
     float laneLevel(int lane) override { return laneNow[lane]; }
+    float laneLoud(int lane) override { return laneNow[lane]; }
     const int16_t* laneScope(int lane, int& head) override {   // each lane a note and its overtones, higher from lane to lane, as loud as laneNow says; kSounds: all of them
         constexpr int kSamples = 2048;
         static float tone[app::kSounds][kSamples];

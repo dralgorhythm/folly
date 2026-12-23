@@ -106,6 +106,7 @@ SECTIONS
     */src/gfx/pages/*(.rodata .rodata.*)
     */src/gfx/scenes/*(.rodata .rodata.*)
     */src/gfx/SplashArt.cpp.*(.rodata .rodata.*)
+    */src/gfx/Spectrum.cpp.*(.rodata .rodata.*)
     */src/gfx/fonts/Fonts.cpp.*(.rodata.*_glyphs*)
     */src/engines/*(.rodata.*8kPresetsE)
     */src/board/Lcd.cpp.*(.rodata.*kNt35510Init*)

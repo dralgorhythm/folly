@@ -265,14 +265,14 @@ struct Lane {
     void mist(Stage& stage, float amount) {
         if (amount <= 0.0f) return;
         for (int n = 1; n <= kMists; ++n) {
-            const float shown = soft(3.6f * (amount - 0.26f * (float)(n - 1)) + 0.25f) * unit(10.0f * amount);   // thin and few, then thick and high
+            const float shown = soft(3.6f * (amount - 0.26f * (float)(n - 1)) + (n == 1 ? 0.45f : 0.25f)) * unit(4.0f * sqrtf(amount));   // thin and few, then thick and high
             if (shown < 0.05f) continue;
             for (int i = 0; i < kSpan; ++i) a[i] = heard.rest(2 * i) + (add ? add[i] : 0.0f);
             blur(a, 7);
-            for (int i = 0; i < kSpan; ++i) a[i] = shown * (4.0f + 3.5f * amount + 3.0f * gKept.room) * unit((a[i] + 86.0f) / 14.0f) * (0.45f + 0.55f * unit((a[i] + 64.0f) / 26.0f));   // (a quiet lane has its mist too)
+            for (int i = 0; i < kSpan; ++i) a[i] = shown * (8.5f - 1.0f * amount + 3.0f * gKept.room) * unit((a[i] + 86.0f) / 14.0f) * (0.45f + 0.55f * unit((a[i] + 64.0f) / 26.0f));   // (a quiet lane has its mist too)
             cut(a, kSpan, {}, h);
             // More of it reaches further left and higher up the stage; it stays banks with land between them, billowed, each with a round end.
-            const float end = (float)kAcross * (0.34f + 0.12f * (float)n - 0.56f * amount), by = scenes::swaying(p.moves.runMs, 9300, (float)n);
+            const float end = (float)kAcross * (0.34f + 0.12f * (float)n - 0.56f * sqrtf(amount)), by = scenes::swaying(p.moves.runMs, 9300, (float)n);
             for (int x = 0; x < kAcross; ++x) {
                 const float in = unit(((float)x - end) * (1.0f / 16.0f)), billow = 1.6f * sinf((float)x * 0.137f + (float)n * 1.9f + 0.7f * by) * unit((float)h[x] * 0.5f);
                 h[x] = (uint8_t)nearest(((float)h[x] + billow) * sqrtf(in * (2.0f - in)));
@@ -326,7 +326,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     bends(w.play.moves.runMs);
     // LENGTH turned: one kick to see it by
     const bool turns = g.lengthMs > 0.0f && fabsf(w.lengthMs - g.lengthMs) > 0.5f;
-    g.sun = turns ? g.sun + (1.0f - g.sun) * way : g.sun * expf(-ten.dtMs() / fmaxf(w.lengthMs, 60.0f));
+    g.sun = turns ? g.sun + (1.0f - g.sun) * way : g.sun * expf(-ten.dtMs() / (w.lengthMs + 40.0f));
     g.lengthMs = w.lengthMs;
     const float duck = fmaxf(w.duck, 0.8f * g.sun);
     Lane s(heard, w.play);
