@@ -26,6 +26,7 @@
 #include <vector>
 
 #define HEAP_SEAL_COUNTS
+#include "fx/lane/LaneFx.h"
 #include "core/capacity/Kits.h"
 #include "HeapSeal.h"
 #include "ScreenStates.h"
@@ -216,6 +217,17 @@ std::vector<Act> actsOf(uint32_t seed, int n) {
     return v;
 }
 
+// Effects in the lanes' slots, as many as run at once, each with values of its own; two AMPs among them, which is all there are to lend
+void laneEffects(Project& pj, uint32_t seed) {
+    std::mt19937 rng(seed + 77);
+    for (int i = 0; i < cap::kLaneFxRunning; ++i) {
+        fx::lane::Record& r = pj.sounds[i % kLanes].slots.rec[i / kLanes];
+        const fx::lane::EffectDesc& d = i < 2 ? *fx::lane::find(core::unit::LaneAmp) : *fx::lane::at((int)(rng() % (uint32_t)fx::lane::count()));   // count-ok: the two AMPs
+        r.effect = d.id;
+        for (int k = 0; k < d.nParams; ++k) r.v[k] = (int16_t)(d.params[k].lo + (int)(rng() % (uint32_t)(d.params[k].hi - d.params[k].lo + 1)));
+    }
+}
+
 struct Player {
     std::unique_ptr<Project> pj{new Project}, copy{new Project}, exportRoom{new Project}, other{new Project};
     std::unique_ptr<SongStage> stage{new SongStage};
@@ -248,6 +260,7 @@ struct Player {
         tp->song.other = other.get();
         tp->song.stage = stage.get();
         makeFactoryProject(seed % 3 ? 0 : (int)(seed / 3 % kFactoryProjects), *pj);
+        if (!(seed & 1)) laneEffects(*pj, seed);
         hotSet.init(hotRoom.get(), cap::kHotSet);
         hotSet.fill(*pj, cardFiles().alts);
         sv.hot = &hotSet;
@@ -264,6 +277,8 @@ struct Player {
         sv.inst = inst.get();
         for (int s = 0; s < 3; ++s) { makeFactoryProject((int)((seed + (uint32_t)s) % kFactoryProjects), *copy); sv.saveSlot(s, *copy); }
         memset(outNotes, 0, sizeof outNotes);
+        static std::vector<uint32_t> laneLines((size_t)cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t)));
+        inst->setLaneLines(laneLines.data(), cap::kLaneFxRunning);
         inst->init(kRate, *pj, *tp, *lib);
         inst->setMidi(&in, midiOut);
         inst->setControlOut(&control);
