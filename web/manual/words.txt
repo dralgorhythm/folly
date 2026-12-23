@@ -89,85 +89,70 @@ PHASE: Where in its round the wave begins.
 FADE: How slowly it comes in after a hit, when it starts with one.
 START: When the wave begins: WITH SONG, again on EACH NOTE, ONCE, or HOLD for one value a hit.
 
-[FX DESK]
-MODE: The echo's time: FREE, or a length that follows the tempo.
+[FX DELAY]
+WET: How much of it you hear, against the sound as it came in.
+TIME: The time between echoes, from a slap to lengths that follow the tempo.
 FEEDBACK: How many times the echo comes back.
 TONE: How bright the echoes are.
-SMEAR: How far DIGITAL's echoes blur. Each other delay model has a knob of its own here.
-DECAY: How long the reverb lasts, up to 30 seconds. Its top stop is FREEZE.
-DAMP: How soon the reverb loses its treble.
-PRE-DLY: A gap before the reverb starts.
-PUNCH: One big gesture on the whole mix. The middle is off.
-
-[FX SLOTS SETUP]
-SLOT A: Which effect is in slot A.
-A MODEL: Which kind of it.
-A SMEAR: The model's own knob, under its own name: PINGPONG's is CROSS, TAPE's is AGE.
-SLOT B: Which effect is in slot B.
-B MODEL: Which kind of it.
-B DIFFUSION: The model's own knob, under its own name: ROOM's is EARLY, CLOUD's is SHIMMER.
-PUNCH MODEL: FILTER sweeps the mix; REPEAT loops what just played; TAPE stops or wobbles it.
-
-[FX SLOTS SEND A]
-MODE: FREE, or a length that follows the tempo.
-TIME: The time between echoes, when MODE is FREE.
-FEEDBACK: How many times the echo comes back.
-TONE: How bright the echoes are.
-SPREAD: How wide the echoes sit.
+LOW CUT: Keeps low notes out of the echoes.
 MOD: A slow wobble in the echoes.
-HPF: Keeps low notes out of the echoes.
-RETURN: How loud the effect is.
+AGE: TAPE's own: how worn the tape is.
+
+[FX ROOM]
+WET: How much of it you hear, against the sound as it came in.
+SIZE: How big the room is.
+DECAY: How long it lasts, up to 4 seconds.
+DAMP: How soon it loses its treble.
+PRE-DLY: A gap before it starts.
+EARLY: How much you hear of the walls themselves.
+LOW CUT: Keeps low notes out of it.
 
 [FX CHORUS]
+WET: How much of it you hear, against the sound as it came in.
+RATE: How fast the copies drift.
+DEPTH: How far they drift. The further, the more they go out of tune.
+DELAY: How far behind the sound they are.
+FEEDBACK: Sends them round again: hollow, then like a jet passing.
+WIDTH: How far apart the left and the right copy move.
+TONE: How bright the copies are.
+LOW CUT: Keeps low notes out of them, so a bass stays firm.
+
+[FX CRUSH]
+WET: How much of it you hear, against the sound as it came in.
+BITS: Fewer and fewer steps to draw the sound with.
+RATE: Holds each moment longer, until it rings and buzzes.
+DRIVE: Pushes the sound into it.
+TONE: How bright what comes out is.
+LOW CUT: Leaves the low notes as they were.
+
+[FX AMP]
+WET: How much of it you hear, against the sound as it came in.
+DRIVE: How hard you push it: warm at first, then it breaks up. It stays about as loud.
+BASS: More or less of the low end.
+MID: More or less of the middle, where a guitar lives.
+TREBLE: More or less of the bright end.
+PRESENCE: The bite at the very top.
+CAB: The speaker box it plays through, or none.
+LEVEL: How loud it comes out.
+
+[FX PHASER]
+WET: How much of it you hear, against the sound as it came in.
+RATE: How fast it sweeps, from twenty seconds a round to a flutter.
+DEPTH: How far it sweeps.
+CENTRE: Where in the sound it sweeps, from low to high.
+FEEDBACK: Makes it ring, from a soft swirl to a whistle.
+WIDTH: How far apart the left and the right sweep.
+TONE: How bright what comes out is.
+
+[MIX CHORUS]
+CHORUS: How much of the lane goes into it.
 RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.
 DEPTH: How far they drift. The further, the more they go out of tune.
 DELAY: How far behind the sound they are.
 FEEDBACK: Sends them round again: hollow, then like a jet passing.
 WIDTH: How far apart the left and the right copy move.
 TONE: How bright the copies are.
-HPF: Keeps low notes out of them, so a bass stays firm.
-RETURN: How loud the effect is.
-
-[FX SLOTS SEND B]
-SIZE: How big the room is.
-DECAY: How long it lasts. Its top stop is FREEZE.
-DAMP: How soon it loses its treble.
-PRE-DLY: A gap before it starts.
-WIDTH: From mono to wide.
-MOD: A slow movement in the tail.
-LOW CUT: Keeps low notes out of it.
-RETURN: How loud the effect is.
-
-[FX SLOTS AMP]
-MODEL: OFF, or the amp for this lane.
-DRIVE: How hard it is pushed.
-BASS: More or less bass.
-MID: More or less middle.
-TREBLE: More or less treble.
-PRESENCE: Bite at the very top.
-CAB: The speaker cabinet.
-LEVEL: The amp's volume.
-
-[FX SLOTS DUCK]
-SOURCE: The lane that pushes the others down each time it plays.
-DUCK: How far the selected lane dips.
-DUCK DEPTH: Scales every lane's DUCK at once.
-DUCK REL: How fast the mix comes back up.
-
-[FX SLOTS MIX]
-PUNCH: The desk's PUNCH.
-RESO: How much it rings.
-WIDTH: The whole mix, from mono to extra wide.
-
-[FX SLOTS COMP]
-ACTIVE: On or off.
-THRESH: How loud before it acts.
-RATIO: How firmly it acts.
-ATTACK: How quickly it starts.
-RELEASE: How quickly it lets go.
-MAKEUP: Turns the result back up.
-MIX: Blends it with the untouched mix.
-SC HPF: Stops the bass from setting it off.
+LOW CUT: Keeps low notes out of them, so a bass stays firm.
 
 [MIX]
 LEVEL: The lane's volume.
@@ -671,7 +656,6 @@ KitTookTweak: You were holding {{key:TEMP}} when a new kit or sound came in. Its
 NotExported: Nothing was written. Try again.
 ExportFailed: The files were not finished. Check that the card has room.
 CardFull: Nothing was written. {{key:PROJECTS}} opens your songs, and {{key:CLEAR}}, twice, deletes the one you are on. Samples and exports take far more room, and you delete those on a computer.
-ClearWorksOnSlots: On the desk there is nothing to reset. {{key:FACE ON}} shows the slots.
 NoCardOnKey: That lane key holds no card.
 TempHoldsNothing: To make a card, hold {{key:TEMP}}, turn a knob a card can carry, and press again before you let go. The engines' own knobs and the effects cannot go on a card.
 OldLfo: This lane has an LFO from an older song, and a step or a take still sets it. Clear those locks, or that take, and press {{key:MOD}} again: it becomes one of the four movers.

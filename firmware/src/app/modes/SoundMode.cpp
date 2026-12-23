@@ -152,14 +152,7 @@ bool SoundMode::applyDesc(int arg, int d) {
         return true;
     }
     if (k.key < kLockColour && p_.songsEngine()) { p_.say(Toast::SongHasKit); return true; }
-    const int nv = descTurn(*k.def, descShown(k), d);
-    bool ok;
-    {
-        const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
-        ok = setLock(p_.pattern(), pos, (uint8_t)k.key, (int16_t)nv);
-    }
-    if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
-    p_.ps.markLockEdited();
+    p_.lockTo(k.key, (int16_t)descTurn(*k.def, descShown(k), d));
     return true;
 }
 
@@ -307,14 +300,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 if (!lockable || key < 0) { p_.say(Toast::NotLockable); return true; }
                 if (key < kLockColour && p_.songsEngine()) { p_.say(Toast::SongHasKit); return true; }
                 const int val = p_.shownValue(page, arg);
-                const int nv = stepClamp(val, turn, lo, hi, flags, 1);
-                bool ok;
-                {
-                    const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
-                    ok = setLock(p_.pattern(), pos, (uint8_t)key, Panel::toLock(key, nv));
-                }
-                if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
-                p_.ps.markLockEdited();
+                p_.lockTo(key, Panel::toLock(key, stepClamp(val, turn, lo, hi, flags, 1)));
             } else {
                 int16_t& v = p_.pageValue(page, arg);
                 const int before = v;

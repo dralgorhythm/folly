@@ -856,6 +856,20 @@ bool laneEffectFits(const Project& pj, int lane, int record) {
     return pj.sounds[lane].slots.rec[record].effect != core::kNoUnit || laneEffects(pj) < cap::kLaneFxRunning;
 }
 
+DBOY_COLD LockLoss dropLaneEffects(Project& pj, int lane) {
+    LockLoss lost = 0;
+    Sound& s = pj.sounds[lane];
+    for (int place = cap::kLaneFx - 1, over = laneEffects(pj) - cap::kLaneFxRunning; place >= 0 && over > 0; --place) {
+        const int k = s.slots.places()[place];
+        if (s.slots.rec[k].effect == core::kNoUnit) continue;
+        s.slots.rec[k] = {};
+        clearSlotMovers(s.movers, k);
+        lost |= (LockLoss)laneFxBit(lane, k) << 16;   // count-ok: LockLoss's halves
+        --over;
+    }
+    return lost;
+}
+
 void putLaneEffect(Project& pj, int lane, int record, const fx::lane::Record& r) {
     fx::lane::Record& now = pj.sounds[lane].slots.rec[record];
     if (now.effect != r.effect)

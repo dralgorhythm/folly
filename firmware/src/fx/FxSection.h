@@ -54,6 +54,7 @@ class FxSection {
     void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
     const lane::LaneRack& lanes() const { return *rack_; }
     // The lanes' PAN after their own effects, for one process() of at most kChunk samples: a bit per lane in `which`, its line in lanePan
+    float laneSweep(int part, int record) const { return rack_->sweep(part, record); }
     lane::Pan& lanePan(int part) { return rack_->pan[part]; }
     void setPanned(uint32_t which) { rack_->panned = which; }
     void setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs]);   // a lane's LOW, MID, HIGH and COMP (LaneStrip::set)

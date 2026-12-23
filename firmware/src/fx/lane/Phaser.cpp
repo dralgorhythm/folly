@@ -109,6 +109,8 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     return fmaxf(run(s.side[0], l, ol, n, a, s.bass, s.tone, fb, level), run(s.side[1], r, or_, n, b, s.bass, s.tone, fb, level));
 }
 
+float sweep(const void* p) { return 0.5f + 0.5f * lean::fastSinCycles(((const State*)p)->phase); }
+
 float cost(const int16_t*) { return 0.75f; }   // an estimate (4,288 instructions a block, and no slow memory), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
@@ -125,7 +127,8 @@ extern const EffectDesc kPhaser;
 constexpr EffectDesc kPhaser = {
     core::unit::LanePhaser, "PHASER", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), 0, 0.1f,
     {{RATE, 1000}, {DEPTH, 1000}, {CENTRE, 1000}, {FEEDBACK, 1000}},   // count-ok: how far a mover takes each
-    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0])};
+    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
+    false, nullptr, nullptr, nullptr, sweep};
 static_assert(fitsCaps(kPhaser), "PHASER fits its unit");
 
 }  // namespace lane

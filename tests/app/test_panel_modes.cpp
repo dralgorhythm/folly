@@ -19,6 +19,7 @@
 #include "worlds/Registry.h"
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
+#include "app/modes/SlotPages.h"
 #include "app/modes/RecordMode.h"
 #include "app/modes/SoundMode.h"
 #include "app/modes/BrowseMode.h"
@@ -39,7 +40,8 @@ static void ok(bool c, const std::string& m) {
 // The least a Services must be to build a Panel: the role interfaces' pure virtuals (a clock, dice, and the SD card). The rest default to no-ops, which is
 // all a mode test needs — there is no card, no engine and no clock that moves.
 struct FakeServices : Services {
-    uint32_t nowMs() override { return 0; }
+    uint32_t now = 0;
+    uint32_t nowMs() override { return now; }
     uint32_t random() override { return 0; }
     bool slotInfo(int, SlotInfo&) override { return false; }
     bool saveSlot(int, const Project&) override { return false; }
@@ -149,6 +151,109 @@ static void testNearField() {
     ok(f.step(4, NearField::Length, 1) == 4, "an empty field moves nothing");
 }
 
+// FX, a lane's places for effects (app/modes/SlotPages.h)
+static void testSlotPages(StubPanel& p, FakeServices& sv) {
+    namespace fl = fx::lane;
+    constexpr int kPreset = 2, kPlace = 3, kWet = 7;   // count-ok: where they sit
+    p.selectLane(2);
+    SlotPages s(p);
+    p.ps.mode = Mode::Fx;
+    const auto slots = [&](int l) -> fl::Settings& { return p.project().sounds[l].slots; };
+    s.entered();
+    const auto turn = [&](int i, int d) { const Bind b = bindAt(s, i); sv.now += 1000; const bool took = s.apply(b, d); sv.now += 200; s.settle(); s.tick(); return took; };   // (and the hand rests)
+    const auto cell = [&](int i) { Cell c; s.describe(bindAt(s, i), i, c); return std::string(c.value.c_str()); };
+    ok(s.choosing() && cell(0) == "EMPTY" && bindAt(s, kWet).id == B::None, "an empty place is choosing, and has no knobs of its own");
+    // every effect: a page for each of its models, every value it shows moves, and every preset is found again
+    for (int e = 0; e < fl::count(); ++e) {
+        turn(0, 1);
+        const fl::EffectDesc& d = *fl::at(e);
+        ok(s.desc() == &d && s.choosing() && s.preset() == 0, std::string("EFFECT goes on to ") + d.name + ", on its first preset");
+        for (int i = 0; i < d.nPresets; ++i) { turn(kPreset, i ? 1 : -1); for (int k = 0; !i && k < d.nPresets; ++k) turn(kPreset, -1); ok(s.preset() == i && cell(kPreset) == d.presets[i].name, std::string("PRESET ") + d.presets[i].name); }
+        s.key(Key::Ok);
+        ok(!s.choosing(), "three bars: the effect's own knobs");
+        for (int m = 0; m < d.nModels; ++m) {
+            slots(2).rec[0].v[fl::MODEL] = (int16_t)m;
+            for (int i = 0; i < cap::kPageKnobs; ++i) {
+                const Bind b = bindAt(s, i);
+                if (b.id == B::None) continue;
+                const std::string was = cell(i);
+                const float at = s.bar(b);
+                turn(i, at > 0.5f ? -20 : 20);
+                ok(cell(i) != was && s.bar(b) != at && at >= 0.0f && at <= 1.0f, std::string(d.name) + ": knob " + std::to_string(i) + " moves what it says");
+            }
+            ok(bindAt(s, kWet).id == SlotPages::Value + fl::WET, "WET is the last knob");
+        }
+        s.key(Key::Clear);
+        const fl::Preset* first = d.presets;
+        while (first->v[fl::MODEL] != d.nModels - 1) ++first;
+        ok(!memcmp(slots(2).rec[0].v, first->v, sizeof(int16_t) * d.nParams), "the small ring: the first preset of its model");
+        s.key(Key::Ok);
+    }
+    // there and back while choosing: the values come back; closed, they are gone
+    s.key(Key::Ok);
+    slots(2).rec[0].v[fl::WET] = 123;
+    s.key(Key::Ok);
+    turn(0, -1); turn(0, 1);
+    ok(slots(2).rec[0].v[fl::WET] == 123, "EFFECT turned back brings the values back");
+    {   // the name goes at once, the sound when the hand rests: what is passed on the way never starts
+        const Bind b = bindAt(s, 0);
+        const auto* const was = s.desc();
+        sv.now += 1000; s.apply(b, -1); sv.now += 50; s.apply(b, -1); sv.now += 100; s.settle(); s.tick();
+        ok(s.desc() == was && cell(0) == fl::at(fl::count() - 3)->name, "still turning: the name alone");
+        ok(cell(2) == fl::at(fl::count() - 3)->presets[0].name, "and its first preset's with it: " + cell(2));
+        sv.now += 60; s.settle(); s.tick();
+        ok(s.desc() == fl::at(fl::count() - 3), "rested: the effect");
+        turn(0, 1); turn(0, 1);
+    }
+    turn(0, -1); s.key(Key::Ok); s.key(Key::Ok); turn(0, 1);
+    ok(slots(2).rec[0].v[fl::WET] != 123, "not once the choice is closed");
+    // PLACE moves the effect and the page goes with it; its record stays the same one
+    turn(kPlace, 1);
+    ok(s.place() == 1 && s.inPlace(1) && !s.inPlace(0) && slots(2).places()[1] == 0, "PLACE");
+    s.key(Key::Right);
+    ok(s.place() == 2 && s.choosing(), "the arrows: the next place");
+    s.key(Key::Right); s.key(Key::Left); s.key(Key::Left);
+    ok(s.place() == 1, "and round");
+    // C and P: to another lane, which opens on its own place
+    s.key(Key::Copy);
+    p.selectLane(5);
+    s.settle(); s.tick();
+    ok(s.place() == 0 && s.choosing(), "a lane with nothing opens on its first place");
+    s.key(Key::Paste);
+    ok(slots(5).rec[0].effect == slots(2).rec[0].effect && !s.choosing(), "P puts the effect into the place on show");
+    // a knob still in the hand does nothing on the new lane's page until it has rested
+    s.key(Key::Ok); s.key(Key::Ok);
+    turn(kWet, -3);
+    p.selectLane(2);
+    s.settle(); s.tick();
+    ok(s.place() == 1, "back on lane 3: the place it was left on");
+    const int16_t wet = slots(2).rec[0].v[fl::WET];
+    sv.now += 50; s.apply(bindAt(s, kWet), -1);
+    ok(slots(2).rec[0].v[fl::WET] == wet, "the turn goes on: not on this lane");
+    sv.now += 400; s.apply(bindAt(s, kWet), -1);
+    ok(slots(2).rec[0].v[fl::WET] != wet, "after a rest it does");
+    // several lanes held: the same effect, wherever it stands; a lane without it keeps what it has
+    Bind other = bindAt(s, kWet);
+    other.arg = 5;
+    const int16_t five = slots(5).rec[0].v[fl::WET];
+    sv.now += 1000; s.apply(other, -2);
+    ok(slots(5).rec[0].v[fl::WET] < five, "a held lane with the same effect turns too");
+    other.arg = 7;
+    s.apply(other, -2);
+    ok(slots(7).rec[0].effect == core::kNoUnit, "one without it does not");
+    // all the units taken: EFFECT says so and nothing changes
+    for (int i = 0, n = 0; i < cap::kLanes; ++i) for (auto& r : slots(i).rec) { const bool in = n++ < cap::kLaneFxRunning; r.effect = in ? fl::at(0)->id : core::kNoUnit; }
+    p.selectLane(9);
+    s.settle(); s.tick();
+    turn(0, 1);
+    ok(!s.desc() && s.onShow() == fl::at(0) && s.darkFor().id == Toast::EffectsAllTaken && s.darkFor().a == cap::kLaneFxRunning, "no unit left: the effect is dark, and why");
+    turn(0, -1);
+    // an effect this build lacks is kept and shown as such
+    slots(9).rec[0].effect = 60000;
+    ok(cell(0) == "UNKNOWN" && s.choosing(), "an effect of a later build");
+    for (int i = 0; i < cap::kLanes; ++i) slots(i) = fl::Settings();
+}
+
 int main() {
     testNearField();
     SampleLib lib;
@@ -157,6 +262,11 @@ int main() {
     Transport tp;
     FakeServices sv;
     StubPanel panel(pj, tp, lib, sv);
+    testSlotPages(panel, sv);
+    panel.ps.mode = Mode::Play;
+    sv.now = 0;
+    panel.selectLane(0);
+    panel.lanePicked = -1;
 
     // Every one of these builds from the narrow boundary alone — no Ui.
     PlayMode play(panel);
@@ -236,21 +346,6 @@ int main() {
     save.key(Key::Right);
     ok(save.cursor() == 1, "SAVE RIGHT moves the cursor");
     ok(save.key(Key::Lane) && panel.backs == backsBefore + 2, "SAVE L cancels, back through the panel");
-
-    // FX: the desk first (slot A's MODE, slot B's DECAY, PUNCH last; UP and DOWN are the lanes there); OK opens the row of the knob turned last;
-    // on SLOTS the arrows walk the rows and stop at the ends
-    ok(fx.face() == FxMode::DESK && !fx.key(Key::Down), "FX starts on the desk, whose DOWN is the lane's");
-    ok(bindAt(fx, 0).id == FxMode::FxParam && bindAt(fx, 0).arg == FxMode::pack(FX_DELAY, 0), "the desk's T1 is slot A's first pick (DELAY MODE)");
-    ok(bindAt(fx, 4).arg == FxMode::pack(FX_REVERB, 1) && bindAt(fx, 7).arg == FxMode::pack(FX_PUNCH, kPunchAmount), "B1 is slot B's DECAY, B4 is PUNCH");
-    fx.apply(bindAt(fx, 7), 1);
-    fx.key(Key::Ok);
-    ok(fx.face() == FxMode::SLOTS && fx.row() == FxMode::ROW_MIX, "OK opens the row of the knob turned last (PUNCH: MIX)");
-    for (int i = 0; i < FxMode::ROWS; ++i) fx.key(Key::Down);
-    ok(fx.row() == FxMode::ROW_COMP, "SLOTS DOWN stops at the last row");
-    for (int i = 0; i < FxMode::ROWS; ++i) fx.key(Key::Up);
-    ok(fx.row() == FxMode::ROW_SETUP && bindAt(fx, 0).arg == FxMode::pack(FX_SLOTS, 0), "SLOTS UP stops at the setup row, whose T1 is slot A");
-    fx.key(Key::Ok);
-    ok(fx.face() == FxMode::DESK, "OK on SLOTS goes back to the desk");
 
     // MEMORY: B1 and DOWN move the row; INFO (the same controller): row 0 the project's field rows, then a lane's MIDI
     panel.ps.mode = Mode::ProjectM;

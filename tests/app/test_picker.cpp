@@ -107,6 +107,19 @@ void oneStep() {
     ok(!memcmp(&was, &o.w(), sizeof(was)), "and the visit another");
 }
 
+// An empty slot is choosing before a knob is touched, so the first World is part of the visit however long the hand rests after it
+void fromEmpty() {
+    Open o;
+    o.pass(10);
+    const WorldSetup was = o.w();
+    o.turn(kWorld, 1);
+    o.pass(3000);
+    o.turn(kWorld, 1);
+    o.turn(kPreset, 1);
+    o.r.key(Key::SongK);
+    ok(!memcmp(&was, &o.w(), sizeof(was)), "a visit that began at an empty slot is one step too");
+}
+
 void uncovers() {
     Open o;
     o.turn(kWorld, 1);
@@ -194,6 +207,7 @@ int main() {
     losesNothing();
     yourOwn();
     oneStep();
+    fromEmpty();
     uncovers();
     waitsForTheBeat();
     onlyWhileChoosing();

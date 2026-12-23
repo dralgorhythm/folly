@@ -118,7 +118,7 @@ int main() {
         makeStressProject(*r.pj);
         const auto said = [](const PartSeen& p, const char* what) { check(p.toast.find(what) != std::string::npos, p.name + " says " + what + ": " + p.toast); };
         for (const PartSeen& p : playParts(r, board::PartTour::Moves)) {
-            if (p.name.find("SIZE") != std::string::npos) said(p, "SEND B");
+            if (p.name.find("SIZE") != std::string::npos) check(p.place == Place::Mix, p.name + " is on MIX");
             if (p.name == "PUNCH TAPE") said(p, "TEMP");
             if (p.name == "CARDS") for (int k = 0; k < board::kDearCards; ++k) said(p, (std::string(deckCard(board::kDearCard[k])->name) + " AT THE BAR").c_str());
             if (p.name == "PRESETS SCROLLED") check(p.place == Place::File, "the presets' page");
@@ -141,11 +141,11 @@ int main() {
     {
         Rig r;
         board::makeEnginesScene(*r.pj);
-        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "MOVERS", "SLOTS", "SLOTS", "SLOTS", "SOURCE", "NOTES", "STEPS", "MIX", "TABLE", "OSC 2", "GRIT", "MORE", "SLICE", "SOURCE", "SOUNDS"};
+        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "MOVERS", "EFFECT A", "EFFECT B", "EFFECT A", "SOURCE", "NOTES", "STEPS", "MIX", "TABLE", "OSC 2", "GRIT", "MORE", "SLICE", "SOURCE", "SOUNDS"};
         const std::vector<Part> parts = walk(r, board::ViewTour::Engines);
         for (size_t i = 0; i < parts.size(); ++i) check(parts[i].face == faces[i / 2], parts[i].name + " opens " + parts[i].face);
         const auto knobsOf = [&](const char* name) { for (const Part& p : parts) if (p.name == name) return p.knobs; return std::string(); };
-        check(knobsOf("SEND A").rfind("MODE,", 0) == 0 && knobsOf("SEND B").rfind("SIZE,", 0) == 0, "each send on its own row");
+        check(knobsOf("SEND A").rfind("TIME,", 0) == 0 && knobsOf("SEND B").rfind("SIZE,", 0) == 0, "each send on its own row");
         check(knobsOf("SOURCE OF A WORLD") != knobsOf("SOURCE"), "a world plays that lane: " + knobsOf("SOURCE OF A WORLD"));
         check(knobsOf("CHORUS").rfind("RATE,", 0) == 0, "the chorus is slot A's: " + knobsOf("CHORUS"));
     }
@@ -169,9 +169,9 @@ int main() {
     {
         Rig r;
         board::makeViewsScene(*r.pj);
-        const Place want[] = {Place::Home, Place::Body, Place::Excite, Place::Body, Place::Fx, Place::World};
+        const Place want[] = {Place::Home, Place::Body, Place::Excite, Place::Body, Place::Mix, Place::World};
         const std::vector<Part> parts = walk(r, board::ViewTour::Views);
-        const char* const knobs[] = {"TEMPO,ENERGY,LEVEL,FILTER", "CUTOFF,", "SRC A,", "TUNE,", "SOURCE,DUCK DEPTH", "WORLD,"};   // the page each view is there for
+        const char* const knobs[] = {"TEMPO,ENERGY,LEVEL,FILTER", "CUTOFF,", "SRC A,", "TUNE,", "PUSHED BY,FOLLOW", "WORLD,"};   // the page each view is there for
         for (size_t i = 0; i < parts.size(); ++i) {
             printf("%-14s %-7s %s %u ms, knobs 1, 3, 6, 8: %s\n", parts[i].name.c_str(), parts[i].turning ? "turning" : "still", parts[i].face.c_str(), (unsigned)parts[i].ms, parts[i].knobs.c_str());
             check(parts[i].place == want[i / 2], parts[i].name + " opens its page");

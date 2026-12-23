@@ -50,7 +50,6 @@ bool MixerMode::apply(const Bind& b, int d) {
 }
 
 bool MixerMode::place(const Bind& b, int& value, int& lo, int& hi) const {
-    if (b.id == FxMode::FxParam) return fx_.place(b, value, lo, hi);
     if (b.id != MixComp) return false;
     value = compAmount(); lo = 0; hi = 127;
     return true;
@@ -60,7 +59,7 @@ bool MixerMode::gap(const Bind& b, float& g) const { return face() && b.id != Mi
 
 float MixerMode::bar(const Bind& b) const {
     if (b.id == MixComp) return (float)compAmount() / 127.0f;
-    return face() ? pages_.bar(b) : b.id == FxMode::FxParam || b.id == FxMode::LaneColour ? fx_.bar(b) : -1.0f;
+    return face() ? pages_.bar(b) : fx_.bar(b);
 }
 
 // MIX's key again goes home: the panel map's rule (Ui::openPlace)

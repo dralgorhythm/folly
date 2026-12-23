@@ -9,7 +9,7 @@ namespace {
 
 constexpr int kAcross = kWidth / kPx, kHorizon = 98, kFront = 148;   // the field's first row, and where the front row stands: under it the page has its line
 constexpr int kNotches = 3;                                          // what six stages make
-constexpr float kApart = 1.9f, kReach = 1.7f;                        // octaves: from one of them to the next, and a whole DEPTH's way from CENTRE
+constexpr float kApart = 1.9f, kReach = 1.6f;                        // octaves: from one of them to the next, and a whole DEPTH's way from CENTRE
 
 struct Glide { float wind, depth, centre, feedback, width, corner, wet, place, tall[Heard::kSpan / 4]; };
 Glide gGlide;

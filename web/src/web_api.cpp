@@ -240,6 +240,7 @@ struct WebServices : HostServices {
     MixNow mixNow() override;
     float listenOut(int lane, int point) override;
     MoverNow moverNow(int lane, int i) override;
+    float slotSweep(int lane, int record) override;
     uint32_t laneMs(int lane) override;
     // What the panel asks of the instrument; HostServices only notes it for the tests, so a call that is missing here does nothing on the page
     const HitRing* hitRing() override;   // what PRINT keeps
@@ -287,9 +288,7 @@ struct WebServices : HostServices {
         return true;
     }
     bool keepsPlaying() override { return true; }   // (a tab is closed without a STOP)
-    bool writeControllers(const char* text, size_t n) override { changed.insert("MIDI.TXT"); return HostServices::writeControllers(text, n); }
-    bool writeFinds(const char* text, size_t n) override { changed.insert("FINDS.TXT"); return HostServices::writeFinds(text, n); }
-    bool writeKnock(const char* text, size_t n) override { changed.insert("KNOCK.TXT"); return HostServices::writeKnock(text, n); }
+    bool writeText(app::CardText which, const char* text, size_t n) override { changed.insert(app::kCardTextFile[(int)which]); return HostServices::writeText(which, text, n); }
     KitKept keepKit(const Kit& k, int& at) override {
         const KitKept r = HostServices::keepKit(k, at);
         if (r == KitKept::Kept) changed.insert(std::string("KIT/") + kitBank.at(at).name);
@@ -574,6 +573,7 @@ float WebServices::laneLoud(int lane) { return W->inst ? W->inst->laneLoud(lane)
 MixNow WebServices::mixNow() { return W->inst ? W->inst->mixNow() : MixNow{}; }
 float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
 MoverNow WebServices::moverNow(int lane, int i) { return W->inst ? W->inst->moverNow(lane, i) : MoverNow{}; }
+float WebServices::slotSweep(int lane, int record) { return W->inst ? W->inst->slotSweep(lane, record) : 0.5f; }
 uint32_t WebServices::laneMs(int lane) { return W->inst ? W->inst->laneMs(lane) : 0; }
 const audio::WaveBanks* WebServices::waveBanks() { return W->cardBanks; }
 int WebServices::activeVoices(int part) { return W->inst ? W->inst->activeVoices(part) : 0; }
@@ -894,7 +894,7 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     v[WS_step] = tp.shownStep;
     v[WS_pattern] = tp.pat;
     v[WS_shift] = ui.shift() ? 1 : 0;
-    v[WS_fxView] = ui.place() == Place::Fx && ui.face() == FxMode::SLOTS ? 1 + ui.fxRow() : 0;   // (X10b: 0 the desk, 1 + the SLOTS row)
+    v[WS_fxView] = ui.place() == Place::Fx ? 1 + ui.face() : 0;   // FX: 1 + the lane's place on show
     v[WS_stepPage] = ui.stepPage();
     v[WS_cursor] = ui.cursor();
     v[WS_browseCat] = ui.browseCat();

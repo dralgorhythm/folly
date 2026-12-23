@@ -99,7 +99,7 @@ int main() {
     kitOf(*W->pj, "MINE", kit);
     int at = 0;
     ok(W->sv.keepKit(kit, at) == KitKept::Kept, "a kit is kept");
-    W->sv.writeControllers("CC 20 = TEMPO\n", 14);
+    W->sv.writeText(app::CardText::Controllers, "CC 20 = TEMPO\n", 14);
     const uint8_t preset[] = {1, 2, 3};
     W->presets.writeFile("0450.PRS", preset, sizeof(preset));
     const Bytes song = W->sv.card[4];
