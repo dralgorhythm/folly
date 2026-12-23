@@ -8,7 +8,7 @@
 #include "app/Toasts.h"
 #include "app/modes/SoundMode.h"
 #include "core/Id.h"
-#include "engines/Colour.h"
+#include "engines/ColourParams.h"
 #include "engines/Registry.h"
 #include "worlds/Registry.h"
 
