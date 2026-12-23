@@ -122,6 +122,36 @@ int main() {
         ok(std::fabs(level(wet, 1.0f) - level(dry, 1.0f)) < 2.0, "and the lane keeps its place in the mix");
         ok(std::fabs(level(loud, 1.0f) + 26.02 - level(wet, 1.0f)) < 0.1, "a sound 26 dB softer is held just as much");
     }
+    {   // the start of a hit after a rest (#1349): no jump, whether the lane fell silent before it or only quiet
+        struct Sound { const char* name; float (*at)(int); };
+        static constexpr int kEvery = 22050;   // two a second
+        const Sound sounds[] = {
+            {"a steady tone", [](int i) { const int k = i % kEvery; return k < 11025 ? 0.5f * (float)std::sin(6.283185307 * 440.0 * k / kSr) : 0.0f; }},
+            {"a kick", [](int i) { const int k = i % kEvery; return k < 13230 ? 0.8f * std::exp(-(float)k / 2600.0f) * (float)std::sin(6.283185307 * (50.0 * k / kSr + 2.0 * (1.0 - std::exp(-k / 900.0)))) : 0.0f; }},
+            {"a 5 ms tick", [](int i) { const int k = i % kEvery; return k < 220 ? 0.6f * (1.0f - (float)k / 220.0f) * (float)std::sin(6.283185307 * 6000.0 * k / kSr) : 0.0f; }},
+            {"a tone over a hush", [](int i) { const int k = i % kEvery; return (k < 11025 ? 0.5f : 0.005f) * (float)std::sin(6.283185307 * 440.0 * k / kSr); }},
+        };
+        const auto peak = [](const std::vector<float>& v) { float p = 0.0f; for (size_t i = (size_t)kSr; i < v.size(); ++i) p = std::fmax(p, std::fabs(v[i])); return 20.0 * std::log10(p); };
+        for (const Sound& s : sounds)
+            for (int comp : {500, 1000}) {
+                const auto run = [&](int amount) {
+                    Rig a;
+                    a.set(0, 0, 0, 0, amount);
+                    std::vector<float> out;
+                    for (int b = 0; b < (int)(5.0f * kSr) / kBlock; ++b) {   // a lane that is silent is out of the mask, as the instrument leaves it
+                        bool any = false;
+                        for (int i = 0; i < kBlock; ++i) any = any || s.at(a.at + i) != 0.0f;
+                        const std::vector<float> one = a.play(any ? 1u : 0u, (kBlock + 0.5f) / kSr, s.at);
+                        out.insert(out.end(), one.begin(), one.end());
+                    }
+                    return out;
+                };
+                const std::vector<float> dry = run(0), wet = run(comp);
+                const double up = peak(wet) - peak(dry), more = level(wet, 1.0f) - level(dry, 1.0f);
+                printf("     %s, COMP %d%%: peak %+.1f dB, loudness %+.1f dB\n", s.name, comp / 10, up, more);
+                ok(up < 3.0 && std::fabs(more) < 2.0, "a hit after a rest peaks no more than 3 dB higher, and is as loud");
+            }
+    }
     {   // the same on both sides
         Rig a;
         a.set(0, 70, -30, 50, 800);

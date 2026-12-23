@@ -26,7 +26,7 @@ Pasted pasteGround(Project& pj, int to, const GroundClip& c, const uint16_t* spa
     Pasted r;
     Ground& g = pj.grounds[to];
     g = c.ground;   // (first: the phrases it plays that are here already keep their places)
-    uint16_t lost = 0;
+    LockLoss lost = 0;
     for (int l = 0; l < cap::kLanes; ++l) {
         Sound& s = pj.sounds[l];
         const Sound& was = c.sounds[l];
@@ -34,7 +34,7 @@ Pasted pasteGround(Project& pj, int to, const GroundClip& c, const uint16_t* spa
             putKitSound(s, was);
             r.took |= (uint16_t)(1u << l);
         }
-        if (s.engine != was.engine) lost |= (uint16_t)(1u << l);
+        lost |= lockLoss(l, was, s);
         const Phrase& ph = c.phrases[l];
         if (g.lanes[l].source != SRC_PHRASE || !ph.id) continue;
         int twin = 0;
@@ -43,7 +43,7 @@ Pasted pasteGround(Project& pj, int to, const GroundClip& c, const uint16_t* spa
         if (id) g.lanes[l].phrase = id;
         else r.phrases = false;
     }
-    clearEngineLocks(g, lost);   // (a lock names a value of the engine it was made on)
+    clearEngineLocks(g, lost);   // (a lock names a value of the engine or the effect it was made on)
     for (int l = 0; l < cap::kLanes; ++l)
         r.other = r.other || (lanePlaysOn(pj, g, l) && (pj.sounds[l].engine != c.sounds[l].engine || pj.sounds[l].preset != c.sounds[l].preset));
     return r;

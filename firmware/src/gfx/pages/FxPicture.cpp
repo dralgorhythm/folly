@@ -187,6 +187,34 @@ Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane) {
     return Heard(page + (uint32_t)lane, f.nowMs, ring ? in : nullptr, nullptr, f.tp.playing);
 }
 
+void lanesNow(const Ui& ui, theatre::Player lanes[cap::kLanes], float db[cap::kLanes]) {
+    const Project& pj = ui.project();
+    const int src = clampi(pj.fx.comp[kFxDuckSource], 0, cap::kLanes - 1);
+    for (int l = 0; l < cap::kLanes; ++l) {
+        const int16_t* const c = pj.sounds[l].colour;
+        theatre::Player& p = lanes[l];
+        p.c = kPartHex[l];
+        p.gain = ui.laneHeard(l) ? (float)c[engines::colour::LEVEL] * 0.1f : theatre::kOff;
+        p.pan = (float)c[engines::colour::PAN] * 0.001f;
+        p.pump = l == src ? 0.0f : (float)clampi(c[engines::colour::DUCK], 0, 1000) * 0.001f;
+        db[l] = 20.0f * log10f(ui.laneLoud(l) + 1e-5f);
+    }
+}
+
+bool takeLane(const Ui& ui, Ensemble& ten, int lane, uint8_t in[spectrum::kPitches]) {
+    int head = 0;
+    const int16_t* const ring = ui.laneScope(lane, head);
+    if (!ring) return false;
+    spectrum::of(ring, head, in);
+    ten.take(lane, in);
+    return true;
+}
+
+void takeOne(const Ui& ui, Ensemble& ten, int but) {
+    uint8_t in[spectrum::kPitches];
+    if (const int l = ten.due(but); l >= 0) takeLane(ui, ten, l, in);
+}
+
 // PUNCH: the filter it closes on the whole mix, the slice it repeats, cut finer as the knob turns, or the tape's pitch over two beats: falling to
 // nothing sooner as the knob turns left, swaying further as it turns right.
 static void drawPunch(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {

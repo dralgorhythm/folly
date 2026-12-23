@@ -139,16 +139,31 @@ class Resolver {
         for (int i = 0; i < o.n; ++i) o.locks[i] = locks[i];
         fxMoved_ = true;
         colourTouched_ |= colourBits(o) ? 1u << part : 0u;
+        slotsTouched_ |= slotBits(o) ? 1u << part : 0u;
     }
     void fxRelease(int lane, uint32_t token) {
         if (lane < 0 || lane >= app::kLanes) return;
         FxSet& o = fxSet_[lane];
-        if (o.on && o.token == token) { o.on = false; --fxHeld_; fxMoved_ = true; colourTouched_ |= colourBits(o) ? 1u << o.part : 0u; }   // (a later step's set has another token: its start came first)
+        if (o.on && o.token == token) { o.on = false; --fxHeld_; fxMoved_ = true; colourTouched_ |= colourBits(o) ? 1u << o.part : 0u; slotsTouched_ |= slotBits(o) ? 1u << o.part : 0u; }   // (a later step's set has another token: its start came first)
     }
     void fxReleaseAll() {
-        for (FxSet& o : fxSet_) { if (o.on && colourBits(o)) colourTouched_ |= 1u << o.part; o.on = false; }
+        for (FxSet& o : fxSet_) {
+            if (o.on && colourBits(o)) colourTouched_ |= 1u << o.part;
+            if (o.on && slotBits(o)) slotsTouched_ |= 1u << o.part;
+            o.on = false;
+        }
         fxHeld_ = 0;
         fxMoved_ = true;
+    }
+    // ---- a step's locks on its lane's own effects (kRtSlotLock): the same way. `s`: the lane's, as the song has them
+    uint32_t takeSlotsTouched() { const uint32_t t = slotsTouched_; slotsTouched_ = 0; return t; }
+    void laySlots(int lane, fx::lane::Settings& s) const {
+        const FxSet& o = fxSet_[lane];
+        for (int i = 0; o.on && i < o.n; ++i) {
+            if (!app::v10::rtSlotLock(o.locks[i].key)) continue;
+            const int q = o.locks[i].key - app::v10::kRtSlotLock;
+            s.rec[q / cap::kFxValues].v[q % cap::kFxValues] = o.locks[i].value;
+        }
     }
     bool fxHeld() const { return fxHeld_ > 0; }
     // ---- a step's COLOUR locks (run-time keys kRtColourLock + colour::Param; they ride the effects set, so they hold as long)
@@ -282,7 +297,11 @@ class Resolver {
         return false;
     }
     int16_t colourEff_[kSounds][cap::kColourParams];   // colour(): a sound's COLOUR with its step's locks laid on
-    uint32_t colourTouched_ = 0;
+    uint32_t colourTouched_ = 0, slotsTouched_ = 0;
+    static bool slotBits(const FxSet& o) {
+        for (int i = 0; i < o.n; ++i) if (app::v10::rtSlotLock(o.locks[i].key)) return true;
+        return false;
+    }
     int fxHeld_ = 0;
     uint8_t fxOff_ = 0;          // restFx
     uint32_t made_ = 0;

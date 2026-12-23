@@ -92,13 +92,13 @@ void fountains(Canvas& cv, const Heard& heard, const Ensemble* ten, const Eq& to
         const int i = (int)pitchAt(x);
         float db = alone ? heardAt(i) : -90.0f;
         for (int l = 0; l < cap::kLanes && !alone; ++l) db = fmaxf(db, ten->at(l, i) + to.lanes[l].gain);
-        return tall(db, alone ? 45.0f : 44.0f, theatre::lift(g.all, spectrum::pitchAt(2.0f * (float)i)), 1.8f, alone ? 16.0f : 8.0f, alone ? 100.0f : 72.0f);
+        return tall(db, alone ? 45.0f : 30.0f, theatre::lift(g.all, spectrum::pitchAt(2.0f * (float)i)), 1.8f, alone ? 16.0f : 8.0f, alone ? 84.0f : 66.0f);
     });
     if (alone) return;
     const uint32_t c = to.lanes[to.shown].c;
     row(cv, {143, 15.0f, 5.0f, 4.0f, to.turned < kTones ? to.turned : -1, true, mix(c, 0x101428, 130), c, mix(c, 0xffffff, 140), mix(c, 0xffffff, 90)}, moves.runMs, [&](float x) {
         const int i = (int)pitchAt(x);
-        return tall(heardAt(i), 58.0f, theatre::lift(g.lane, spectrum::pitchAt(2.0f * (float)i)), 1.7f, 18.0f, 100.0f);
+        return tall(heardAt(i), 41.0f, theatre::lift(g.lane, spectrum::pitchAt(2.0f * (float)i)), 1.7f, 16.0f, 84.0f);
     });
 }
 
