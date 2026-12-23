@@ -7,15 +7,15 @@
 namespace gfx::scenes {
 namespace {
 
-constexpr int kLeft = 114, kRight = 216, kColumns = 9, kWide = 11;                  // the basket between the posts, and its columns of apples
+constexpr int kLeft = 114, kRight = 216;                                             // the basket between the posts
 constexpr int kFloor = 129, kYoke = 49;                                             // the row it stands on when MAKE-UP is 0; the yoke's lower side
 constexpr int kJarLeft = 26, kJarRight = 80, kJarTop = 78, kJarFoot = 129;          // the jar's inside
-constexpr Figure kHeap = {4, 4, 99, 108}, kPumpkin = {120, 4, 20, 18};
-constexpr uint32_t kWood = 0x8c5c3c, kLitWood = 0xc48c58, kGap = 0x54342c, kSteel = 0x8c8c9c, kLitSteel = 0xe0e0e8, kDarkSteel = 0x54546c, kJuice = 0xf8a028;
+constexpr Figure kHeap = {4, 4, 101, 96}, kPile = {119, 4, 42, 49}, kPumpkin = {170, 3, 20, 19}, kTiny[] = {{202, 7, 27, 20}, {242, 7, 27, 20}};   // asleep, awake
+constexpr uint32_t kWood = 0x7c5038, kLitWood = 0xb88454, kGap = 0x5c2c2c, kSteel = 0x7c7488, kLitSteel = 0xe0c0b0, kDarkSteel = 0x443c54, kJuice = 0xe88c28;
 
 struct Glide {
     Comp a;
-    float level, taken, jar, turned;   // `turned`: how far the wheel has gone
+    float level, taken, jar, heap, turned;   // `turned`: how far the wheel has gone
     float side[5];                     // count-ok: the pumpkins, 0 in the basket .. 1 beside it
 };
 Glide gGlide;
@@ -82,34 +82,36 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     box(cv, 165.0f - half, (float)kYoke - 15.0f, 2.0f * half, 4.0f, kLitWood);
     for (int s = -1; s <= 1; s += 2) box(cv, 162.0f + (float)s * half, (float)kYoke - 17.0f, 6.0f, 9.0f, 0xd84840);
 
-    // the apples. Each column stands a little otherwise, and jumps with the sound
-    const float loud = unit((g.level + 34.0f) * (1.0f / 26.0f)), t = (float)(moves.runMs % 1000000u) * 0.009f;
-    const auto apples = [&](float x, int columns, float top, float foot, float free, int first) {
-        for (int c = 0; c < columns && cast; ++c) {
-            const float y = top + fminf(2.0f + 1.5f * sinf((float)(c + first) * 2.3f) + 1.6f * loud * sinf((float)c * 1.9f + t), free);
-            const int rows = nearest(foot - y);
-            if (rows > 0) cv.figure(nearest((x + (float)(c * kWide)) * kPx), nearest(foot) * kPx - rows * kPx, kWide, rows < kHeap.h ? rows : kHeap.h, *cast, kHeap.x + (c + first) % kColumns * kWide, kHeap.y, 0, 0);
-        }
+    // the apples: one heap, and it moves whole. A hit lifts it, the plate presses it down and it eases back
+    const float loud = unit((g.level + 34.0f) * (1.0f / 26.0f)), t = (float)(moves.runMs % 1000000u) * 0.009f, most = 4.0f * frames;
+    const auto pile = [&](const Figure& f, float x, int top, int foot) {
+        const int rows = foot - top;
+        if (cast && rows > 0) cv.figure(nearest(x * kPx), top * kPx, f.w, rows < f.h ? rows : f.h, *cast, f.x, f.y, 0, 0);
     };
-    apples((float)kLeft + 1.5f, kColumns, heap, base, 5.0f, 0);
+    g.heap = opened ? heap : fmaxf(plate, g.heap + fminf(fmaxf((heap - g.heap) * part(0.5f), -most), most));
+    pile(kHeap, (float)kLeft + 0.5f, nearest(g.heap), nearest(base));
     // LOW CUT: the pumpkins are the lows. They come up through the apples as it nears them, leave the basket one by one and lie in the grass
     const float cutAt = log2f(fmaxf(to.lowCutHz, 20.0f) * 0.05f);   // octaves over 20 Hz
     go(g.a.lowCutHz, cutAt, way);
-    for (int i = 0; i < 5 && cast; ++i) {   // count-ok: Glide::side
+    for (const int i : {1, 3, 0, 2, 4}) {   // those that lie behind first
         const float leaves = 3.9f - 0.65f * (float)i, up = unit(g.a.lowCutHz / leaves);
         go(g.side[i], cutAt >= leaves ? 1.0f : 0.0f, part(0.72f));
-        const float q = soft(g.side[i]), x = between((float)kLeft + 4.0f + (float)i * 18.0f, 219.0f + (float)i * 16.0f, q);
-        const float y = between(base - 18.0f - 24.0f * up, 129.0f - (float)(i & 1) * 4.0f, q) - 40.0f * sinf(kPi * q);
-        cv.figure(nearest(x * kPx), nearest(y * kPx), kPumpkin.w, kPumpkin.h, *cast, kPumpkin.x, kPumpkin.y, 0, 0);
+        const float q = soft(g.side[i]), x = between((float)kLeft + 4.0f + (float)i * 18.0f, 219.0f + (float)i * 9.0f, q);
+        const float y = between(base - 18.0f - 24.0f * up, 128.0f - (float)(i & 1) * 7.0f, q) - 40.0f * sinf(kPi * q);
+        if (cast) cv.figure(nearest(x * kPx), nearest(y * kPx), kPumpkin.w, kPumpkin.h, *cast, kPumpkin.x, kPumpkin.y, 0, 0);
     }
     // the basket's staves, hoops and floor
-    for (int x = kLeft; x < kRight; x += 14) box(cv, (float)x, base - 40.0f, 4.0f, 40.0f, kWood), box(cv, (float)x, base - 40.0f, 1.0f, 40.0f, kLitWood);
-    for (const float up : {35.0f, 10.0f}) box(cv, (float)kLeft, base - up, (float)(kRight - kLeft), 3.0f, 0x64647c), box(cv, (float)kLeft, base - up, (float)(kRight - kLeft), 1.0f, 0xa8a8bc);
+    for (const int at : {0, 49, 97}) {
+        const float x = (float)(kLeft + at);
+        box(cv, x, base - 40.0f, 5.0f, 40.0f, kWood), box(cv, x, base - 40.0f, 1.0f, 40.0f, kLitWood), box(cv, x + 4.0f, base - 40.0f, 1.0f, 40.0f, kGap);
+    }
+    for (const float up : {36.0f, 7.0f}) box(cv, (float)kLeft, base - up, (float)(kRight - kLeft), 3.0f, kDarkSteel), box(cv, (float)kLeft, base - up, (float)(kRight - kLeft), 1.0f, kSteel);
     box(cv, (float)kLeft, base, (float)(kRight - kLeft), 5.0f, kWood);
     box(cv, (float)kLeft, base, (float)(kRight - kLeft), 1.0f, kLitWood);
     // the plate, and it shines where they push against it
     box(cv, (float)kLeft + 1.0f, head, (float)(kRight - kLeft) - 2.0f, thick, kWood);
-    box(cv, (float)kLeft + 1.0f, head, (float)(kRight - kLeft) - 2.0f, 1.0f, 0xf4cc90);
+    box(cv, (float)kLeft + 1.0f, head, (float)(kRight - kLeft) - 2.0f, 1.0f, kLitWood);
+    box(cv, (float)kLeft + 1.0f, plate - 3.0f, (float)(kRight - kLeft) - 2.0f, 2.0f, kGap);
     box(cv, (float)kLeft + 1.0f, plate - 1.0f, (float)(kRight - kLeft) - 2.0f, 1.0f, mix(0xfff0b8, kGap, nearest(255.0f * unit(over * 0.3f))));
 
     // the juice: down the gutter, into the jar, and out by the tap
@@ -135,9 +137,10 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     box(cv, 53.0f - 0.5f * mouth, 131.0f, mouth, 5.0f, kSteel);
     box(cv, 53.0f - 0.5f * mouth, 131.0f, mouth, 1.0f, kLitSteel);
 
-    // MIX: what is not pressed
+    // MIX: what is not pressed comes up out of the crate, one pile
     const float apart = 1.0f - g.a.mix;
-    if (apart > 0.01f) apples(238.0f, 4, 119.0f - 46.0f * apart * (0.6f + 0.4f * loud), 121.0f, 6.0f * unit(4.0f * apart), 3);
+    if (apart > 0.01f) pile(kPile, 232.5f, 120 - nearest((float)kPile.h * apart * (1.4f - 0.4f * apart) * (0.85f + 0.15f * loud)), 120);
+    pile(kTiny[g.jar > 0.3f], 275.0f, 126, 146);   // Tiny wakes when the jar fills
 }
 
 }  // namespace gfx::scenes
