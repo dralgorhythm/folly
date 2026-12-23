@@ -3463,6 +3463,12 @@ static void testLaneDetail() {
     so.colour[col::BITS] = 0; so.colour[col::RATE] = 0;
     ok(partDesc(*pj, 0).details == engineRungs, "the filter's envelope is kept: without it the lane costs the same");
     so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
+    const float bare = voiceTotal(*pj);
+    so.slots.rec[1] = {core::unit::LaneRoom, {500}};
+    ok(voiceTotal(*pj) > bare + 0.5f, "the voice count includes a lane's own effects: " + std::to_string(voiceTotal(*pj) - bare) + " u for a room");
+    so.slots.rec[1].v[0] = 0;   // (WET)
+    ok(voiceTotal(*pj) == bare, "not one with its WET at 0");
+    so.slots = {};
     Ladder lad;
     buildLadder(*pj, lad);
     int details = 0, firstSteal = -1, lastDetail = -1;

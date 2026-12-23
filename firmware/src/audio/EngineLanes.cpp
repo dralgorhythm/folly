@@ -155,7 +155,7 @@ DBOY_COLD void EngineLanes::moveTo(Lane& L, float filter, float level, float pan
     // patch has the pan as it was
     const float knob = (float)L.colourValues[colour::PAN] * 0.001f, at = lean::fclamp(knob + pan, -1.0f, 1.0f), g = 1.0f + level;
     const float toL = g * (at > 0.0f ? 1.0f - at : 1.0f), toR = g * (at < 0.0f ? 1.0f + at : 1.0f);
-    const bool home = level == 0.0f && pan == 0.0f;
+    const bool home = level == 0.0f && pan == 0.0f && !L.outside;
     if (!L.swayed) {
         if (home || L.fade >= 0) return;
         L.swayed = true;
@@ -175,7 +175,20 @@ DBOY_COLD void EngineLanes::moveTo(Lane& L, float filter, float level, float pan
     }
 }
 
+bool EngineLanes::fader(int lane, int n, fx::lane::Pan& p) {
+    Lane& L = lanes_[lane];
+    if (!L.outside || !L.swayed) return false;
+    p.l = L.swayL;
+    p.r = L.swayR;
+    const float k = n < L.swayLeft ? (float)n / (float)L.swayLeft : 1.0f;
+    L.swayLeft = n < L.swayLeft ? L.swayLeft - n : 0;
+    p.toL = L.swayL = L.swayLeft ? L.swayL + (L.swayToL - L.swayL) * k : L.swayToL;
+    p.toR = L.swayR = L.swayLeft ? L.swayR + (L.swayToR - L.swayR) * k : L.swayToR;
+    return p.l != 1.0f || p.r != 1.0f || p.toL != 1.0f || p.toR != 1.0f;
+}
+
 void EngineLanes::sway(Lane& L, const float* inL, const float* inR, float* l, float* r, int n) {
+    if (L.outside) return plain(L, inL, inR, l, r, n);
     const bool bare = inL && L.fade < 0 && colour::bare(L.cp);   // nothing in COLOUR but its gain: the input itself, no pass of its own
     if (!inL && L.fade < 0 && !colour::ringing(L.cs)) {   // silent: the gains are there when it sounds again
         L.swayL = L.swayToL;

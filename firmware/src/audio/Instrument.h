@@ -281,6 +281,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t slotsMoved_ = 0;   // lanes whose slots were set since syncParts last costed them (a bit each)
     void syncParts();
     void laySlots();
+    uint32_t panAfter_ = 0;   // lanes panned at their fader, after their own effects (EngineLanes::panAfter)
     uint32_t slotsOff_ = 0;   // Ground::laneFxOff of the Ground that plays, as laid
     uint8_t offOf(int lane) const { return (uint8_t)(slotsOff_ >> (lane * cap::kLaneFx) & ((1u << cap::kLaneFx) - 1)); }
     void setLaneFx(int lane, const fx::lane::Settings& s) { if (memcmp(&s, &fx_.lanes().settings(lane), sizeof s)) { fx_.setLane(lane, s); slotsMoved_ |= 1u << lane; } }

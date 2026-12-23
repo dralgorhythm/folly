@@ -2138,6 +2138,29 @@ static void testLaneSlots(SampleLib* lib) {
     ok(apart(turned, dry, 37, 3) > 0.02, "and in again");
 }
 
+// A lane panned hard with an effect of its own: the effect hears it in the middle, and what comes out is panned, echoes and all. The knob glides, and the
+// lane goes back to COLOUR's own pan without a step once the effect is gone.
+static void testSlotPan(SampleLib* lib) {
+    constexpr int kBeat = 44100 / 32 / 2;   // blocks, at 120 BPM
+    InstRig mid(lib), hard(lib), plain(lib);
+    for (InstRig* r : {&mid, &hard, &plain}) {
+        r->pj->sounds[0].mute = 0;
+        if (r != &plain) r->pj->sounds[0].slots.rec[0] = {core::unit::LaneCrush, {1000, 0, 900, 900}};
+        r->tp.playing = 1; r->tp.playGen = 1;
+    }
+    for (InstRig* r : {&hard, &plain}) r->pj->sounds[0].colour[engines::colour::PAN] = 800;   // the left at a fifth
+    for (InstRig* r : {&mid, &hard, &plain}) r->run(4 * kBeat);
+    double off = 0, all = 0;
+    for (size_t i = kBeat * 32; i < hard.L.size(); ++i) { off += fabs(hard.L[i] - 0.2 * mid.L[i]) + fabs(hard.R[i] - mid.R[i]); all += fabs(mid.R[i]); }
+    ok(all > 0 && off / all < 0.01, "a crusher hears its lane before PAN: " + std::to_string(off / all) + " from the centred lane, panned");
+    for (InstRig* r : {&hard, &plain}) r->pj->sounds[0].colour[engines::colour::PAN] = -500;
+    hard.pj->sounds[0].slots = {};
+    for (InstRig* r : {&hard, &plain}) r->run(8 * kBeat);
+    off = all = 0;
+    for (size_t i = (size_t)8 * kBeat * 32; i < hard.L.size(); ++i) { off += fabs(hard.L[i] - plain.L[i]) + fabs(hard.R[i] - plain.R[i]); all += fabs(plain.L[i]); }
+    ok(all > 0 && off / all < 1e-6, "without it the lane is panned as one that never had it: " + std::to_string(off / all));
+}
+
 // A step's lock on its lane's effect: WET opens on that step alone, and is home when it ends.
 static void testSlotLock(SampleLib* lib) {
     InstRig dry(lib), locked(lib);
@@ -4024,6 +4047,7 @@ int main() {
     testMidi(&lib);
     testFxSection();
     testLaneSlots(&lib);
+    testSlotPan(&lib);
     testSlotLock(&lib);
     testSlotsOfALoadedSong(&lib);
     testFxInstrument(&lib);

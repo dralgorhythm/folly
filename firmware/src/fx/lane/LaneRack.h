@@ -8,6 +8,9 @@
 namespace fx {
 namespace lane {
 
+// A lane's PAN over one block, a straight line from l, r to toL, toR
+struct Pan { float l, r, toL, toR; };
+
 class LaneRack {
    public:
     // On the board the first one made (the instrument's) sits in DTCM (memory/FirstFast.h): what an effect remembers between blocks is a
@@ -23,6 +26,7 @@ class LaneRack {
     const Settings& settings(int lane) const { return set_[lane]; }
 
     bool active() const { return busy_ != 0 || pool_.clearing(); }
+    uint32_t busy() const { return busy_; }
     bool busy(int lane) const { return (busy_ >> lane) & 1u; }   // has to run, whether or not the lane plays
     bool ringing() const;                    // a tail may still sound
     void hear(uint32_t sounding) { before_ = sounding; }   // at every block's end, whether the section ran or not: a bit per lane that had sound of its own
@@ -34,6 +38,8 @@ class LaneRack {
     float fullCost(int lane) const { return chain_[lane].fullCost(); }   // ... and all that the lane holds
 
     LaneStrip strip[cap::kLanes];   // LOW, MID, HIGH and COMP, after the slots: they stand here for this memory, and the section runs them
+    Pan pan[cap::kLanes];
+    uint32_t panned = 0;            // a bit per lane whose `pan` is to be laid on its sound in this block, after its effects
 
    private:
     void look(int lane) { const uint32_t bit = 1u << lane; busy_ = chain_[lane].idle() ? busy_ & ~bit : busy_ | bit; }

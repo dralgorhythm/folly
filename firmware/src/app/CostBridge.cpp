@@ -3,6 +3,7 @@
 #include "audio/Sounds.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
+#include "fx/lane/LaneFx.h"
 
 namespace app {
 namespace snd = audio::sounds;
@@ -84,6 +85,8 @@ static uint8_t ampOf(const Project& pj, int part) { return (snd::ampHeld(pj) >> 
 
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
     cost::PartDesc d = partDesc(pj, part, pj.sounds[part]);
+    const fx::lane::Units u = fx::lane::unitsOf(pj.sounds[part].slots);   // (the instrument lays its own, with what a Ground or a switch has off)
+    cost::setSlots(d, u.full, u.lite);
     if (priorityOverride != 0xFF) d.priority = priorityOverride;
     return d;
 }

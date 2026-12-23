@@ -1415,7 +1415,7 @@ void Instrument::updateMovers(int frames) {
     for (int p = 0; p < kSounds; ++p) {
         const app::Mover* m = sound(p).movers;
         const bool quiet = movers_.quiet(p, m);
-        if (quiet && !(moving_ >> p & 1)) { movers_.skip(p); continue; }
+        if (quiet && !(moving_ >> p & 1)) { movers_.skip(p); lanes_->move(p, 0.0f, 0.0f, 0.0f); continue; }
         if (!have) {
             for (int s = 0; s < cap::kWorldSlots; ++s)
                 for (int i = 0; i < cap::kReadings; ++i) b.world[s][i] = seq_->reading(s, i);
@@ -1614,6 +1614,10 @@ void Instrument::render(float* left, float* right, int frames) {
             for (float& was : samplerGain_[p]) was = useFx ? (g > 0.0f ? was / g : 0.0f) : was * g;
         }
     useFx_ = useFx;
+    if (const uint32_t after = useFx ? fx_.lanes().busy() : 0; after != panAfter_) {   // a lane's own effects hear it before it is panned
+        for (int p = 0; p < kSounds; ++p) lanes_->panAfter(p, (after >> p) & 1u);
+        panAfter_ = after;
+    }
     if (matched_ != tp_->song.match || loudSong_ != (uint8_t)(tp_->song.landed + tp_->song.fresh)) newSong();
     const float match = rendering_ ? 1.0f : matchGain_;   // (a song is exported as it is)
     const float main = pj_->master / 127.0f * kMasterScale * match;
@@ -1713,6 +1717,9 @@ void Instrument::render(float* left, float* right, int frames) {
     if (useFx) {
         float gain[app::kSounds];
         for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == core::unit::Sampler ? samplerFader(p) : partGain_[p];
+        uint32_t panned = 0;
+        for (uint32_t m = panAfter_; m; m &= m - 1) if (const int p = __builtin_ctz(m); lanes_->fader(p, frames, fx_.lanePan(p))) panned |= m & -m;
+        fx_.setPanned(panned);
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
         if (meters) meterLanes(frames);
     } else fx_.satOut(sounding_);

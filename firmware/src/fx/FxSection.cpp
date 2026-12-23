@@ -284,6 +284,13 @@ __attribute__((noinline)) void FxSection::playStrip(int p, float* l, float* r, i
     if (!s.running()) strips_ &= ~(1u << p);
 }
 
+__attribute__((noinline)) void FxSection::playPan(int p, float* l, float* r, int n) {
+    const lane::Pan& a = rack_->pan[p];
+    const float k = 1.0f / (float)n, dl = (a.toL - a.l) * k, dr = (a.toR - a.r) * k;
+    float gl = a.l, gr = a.r;
+    for (int i = 0; i < n; ++i) { l[i] *= gl += dl; r[i] *= gr += dr; }
+}
+
 void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base) {
     float duckEnv[kChunk];
     const bool keyed = (sounding >> duckKey_) & 1u;
@@ -307,6 +314,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         else if (!plays) continue;
         live[nLive++] = p;
         if ((strips_ >> p) & 1u) playStrip(p, partL[p], partR[p], n);
+        if ((rack_->panned >> p) & 1u) playPan(p, partL[p], partR[p], n);
         if (scoped_) scope_->take(p, partL[p], partR[p], n);
         // the fader after the amp; the buffers then hold what the part contributes to the mix, which is added to the output in the same
         // pass (part by part, so each sample sums in the parts' order as before). A sample that is not a sane number is dropped here, before

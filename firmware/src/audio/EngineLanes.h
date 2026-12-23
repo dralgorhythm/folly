@@ -23,6 +23,7 @@
 #include "core/Capacity.h"
 #include "engines/Colour.h"
 #include "engines/Engine.h"
+#include "fx/lane/LaneRack.h"
 
 namespace app { class SampleLib; }
 
@@ -136,8 +137,13 @@ class EngineLanes {
     // PAN on top of the knob. They act past the patch, so a swinging lane never starts COLOUR's cross-fade. For a host with faderOutside. At rest: a test.
     void move(int lane, float filter, float level, float pan) {
         Lane& L = lanes_[lane];
-        if (filter != 0.0f || level != 0.0f || pan != 0.0f || L.swept || L.swayed) moveTo(L, filter, level, pan);
+        if (filter != 0.0f || level != 0.0f || pan != 0.0f || L.swept || L.swayed || L.outside) moveTo(L, filter, level, pan);
     }
+    // PAN, and what movers add to PAN and LEVEL, at the lane's fader: the lane puts out its sound unpanned, for its own effects to hear, and the caller
+    // lays fader() on it after them. Once a block, before render(). It takes hold with the next move(), where the sound is the same either way.
+    void panAfter(int lane, bool on) { lanes_[lane].outside = on; }
+    // The gains to lay over the coming n samples, from the first pair to the second; false: they are 1.
+    bool fader(int lane, int n, fx::lane::Pan& p);
     // A lane whose voices are not the host's (a sampler sound, on its own pool: the recorded deviation until its row): its sum (nullptr: silent,
     // only COLOUR's tail rings) through the lane's COLOUR into l, r; and its hits, which restart COLOUR's filter envelope. Bind it silent
     // with its COLOUR values.
@@ -197,6 +203,7 @@ class EngineLanes {
         float swayL = 1.0f, swayR = 1.0f;
         float swayToL = 1.0f, swayToR = 1.0f;
         int swayLeft = 0;                         // samples of their glide still to come
+        bool outside = false;                     // panAfter: swayed, and the gains are the caller's to lay on
         float restL = 0.0f, restR = 0.0f;         // leave()'s
         bool parted = false;                      // partNotes
         uint8_t calls = 1;                        // engine calls the last segment took
