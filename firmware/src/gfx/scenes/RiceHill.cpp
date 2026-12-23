@@ -195,10 +195,9 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
         g.stands += heard.opened() ? stands - g.stands : (stands - g.stands) * (stands < g.stands ? 0.6f : 0.75f);
         for (int x = 0; x < kAcross; ++x) top[x] = (int16_t)(top[x] * kPx);
         cv.columns(0, top, foot, gColumns.pick, kAcross, grassy, grassy, kPx);
-        for (int x = 0; x < kAcross; ++x) {   // the light is low and from the left: deep on a side that faces it, a rim on the other
-            const float rise = heightAt((float)x + 5.0f) - roundFoot((float)x + 5.0f) - heightAt((float)x - 5.0f) + roundFoot((float)x - 5.0f);
-            const int low = top[x] + nearest(fmaxf(4.0f, fminf(18.0f + 1.8f * rise, 44.0f))) * kPx;
-            lo[x] = (int16_t)(low < kHeight ? low : kHeight);
+        for (int x = 0, lit = 0; x < kAcross; ++x) {   // the light is low and from the left: deep on a side that faces it, a rim on the other
+            if (x % 4 == 0) lit = kPx * nearest(fmaxf(4.0f, fminf(18.0f + 1.8f * (heightAt((float)x + 7.0f) - roundFoot((float)x + 7.0f) - heightAt((float)x - 3.0f) + roundFoot((float)x - 3.0f)), 44.0f)));
+            lo[x] = (int16_t)(top[x] + lit < kHeight ? top[x] + lit : kHeight);
         }
         cv.columns(0, lo, foot, gColumns.pick, kAcross, deep, deep, kPx);
         for (int i = 0; i < 40; ++i) {   // count-ok: tufts, the wind goes over them
