@@ -59,7 +59,8 @@ static const FxParamDef kDelayModel[2] = {   // count-ok: MODEL, CHARACTER
 static const FxParamDef kReverbModel[2] = {   // count-ok: MODEL, CHARACTER
     {"MODEL", FxUnit::List, false, (int8_t)fx::kReverbModelCount, 0, 0, kReverbDefault, kReverbNames.v},
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kReverbModels[kReverbDefault].characterDef)};
-static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0), LIN("PUNCH", Pct, -100, 100, 0), LIN("RESO", Pct, 0, 100, 20), LIN("WIDTH", Pct, 0, 200, 100)};
+static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0), LIN("PUNCH", Pct, -100, 100, 0), LIN("RESO", Pct, 0, 100, 20), LIN("WIDTH", Pct, 0, 200, 100),
+    LIN("LOW", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0), LIN("HIGH", Db, -12, 12, 0)};
 static const FxParamDef kSlots[kSlotValues] = {LST("SLOT A", kSlotEffectNames, 0), LST("SLOT B", kSlotEffectNames, 1)};
 static const FxParamDef kSend[3] = {LIN("DELAY", Pct, 0, 100, 0), LIN("REVERB", Pct, 0, 100, 0), LIN("CHORUS", Pct, 0, 100, 0)};
 
@@ -84,6 +85,10 @@ int fxCount(int view) { return view == FX_SENDS ? kSendsUsed : view == FX_PUNCH 
 float mixWidth(int stored) {
     const double w = fxReal(kPunch[kPunchWidth], stored);
     return w > 98.5 && w < 101.5 ? 1.0f : (float)(w / 100.0);   // (63 and 64 are 99.2 and 100.8; 62 and 65 are 97.6 and 102.4)
+}
+float toneDb(int stored) {
+    const float db = (float)fxReal(kPunch[kPunchLow], stored);
+    return fabsf(db) < 0.15f ? 0.0f : db;   // (63 and 64 are 0.09 dB off; a step is 0.19)
 }
 int punchAmount(int stored) {   // the two stored centre stops (63, 64: -8 and +8) are exactly off, so an idle PUNCH costs nothing (fx::FxPunch::running)
     constexpr int kCentre = 10;   // count-ok: under one stored step (15.7) either side of 0
