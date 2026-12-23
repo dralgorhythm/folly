@@ -499,13 +499,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         clampTo(s.trim, lim::kTrim.lo, lim::kTrim.hi);
         sanitizeValues(s.params, cap::kSoundParams, s.engine, paramsOf);
         sanitizeValues(s.colour, cap::kColourParams, core::unit::Colour, paramsOf);
-        for (Mover& m : s.movers) {   // (a source, target, START or FOLLOW this build lacks stays as it is: it moves nothing)
-            clampTo(m.depth, lim::kDepth.lo, lim::kDepth.hi);
-            clampTo(m.rate, -kMostCentiHz, kSlowestTicks);
-            clampTo(m.skew, -1000, 1000);
-            if (m.phase >= kMoverPhase) m.phase = 0;
-            if (m.fade > kMoverFade) m.fade = kMoverFade;
-        }
+        for (Mover& m : s.movers) sanitize(m);
     }
     sanitizeFx(pj.fx);
     for (int i = 0; i < cap::kProjectPhrases; ++i) {   // one slot per id: a second copy goes

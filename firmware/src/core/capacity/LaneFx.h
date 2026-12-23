@@ -11,7 +11,7 @@ constexpr int kFxPoints       = 4;     // values of an effect a mover can reach,
 // Effects over all the lanes of a song, each with a line of its own from the moment it is chosen until it is taken out. The one after that is refused
 // when it is chosen, and a file with more loses them as it loads: who has a line never depends on who played first. More than a block has time for.
 constexpr int kLaneFxRunning  = 12;
-constexpr int kFxStateBytes   = 160;   // what one remembers between blocks, beside its line
+constexpr int kFxStateBytes   = 192;   // what one remembers between blocks, beside its line
 constexpr int kFxLineBytes    = 131072;   // its line in SDRAM, taken at start-up: 1.48 s of mono int16
 
 }  // namespace cap

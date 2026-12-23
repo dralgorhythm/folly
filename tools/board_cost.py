@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""What a block costs on the board, with the time it waits for memory: every song that ships, by estimate, without a card.
+
+    tools/board_cost.py [FIRMWARE_BUILD] [--blocks N]        a table: every Starter, the demo song, the stress song and the full mix
+    tools/board_cost.py [FIRMWARE_BUILD] --rows 0 1 15       the same for a few of them, under a minute
+    tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code and which data the caches missed in one block (rows and blocks as printed)
+
+tools/qemu_kernels.py counts instructions, which is right for comparing two versions of a loop. It cannot see that a loop waits for SDRAM: on the
+board PLATE spent two thirds of its time there. This plays whole songs (tests/qemu/board.cpp) through a model of the M7's caches
+(tests/qemu/boardmem.c), with the instrument, the project, the stack and the ITCM list where the board has them.
+
+COSTS below were fitted to 26 timings of cards K7 and K10 (docs/BOARD_TESTING.md): 10% off on average, up to a third on the small parts. Trust a
+difference between two builds more than one number, and a card more than either. Room is what could still be added to every block: today (the
+dearest block may take 93%), and with sound made one block ahead when it may take 75% of the processor (DBOY_AUDIO_AHEAD).
+
+FIRMWARE_BUILD (default firmware/build) as for qemu_kernels.py. About three minutes on four cores.
+"""
+import argparse, bisect, collections, os, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+import qemu_kernels as qk
+
+COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "flash": 60}   # cycles
+BLOCK = 520e6 * 32 / 44100
+LATE, AHEAD = 0.93, 0.75   # of a block: the dearest one today; the mean over a quarter of a second, one block ahead
+QUARTER = 344              # blocks
+
+
+def layout():
+    """qemu_kernels.LINKER with the board's fast memories: DTCM apart from the rest, the ITCM list in one piece."""
+    out = qk.LINKER
+    for was, now in (("ORIGIN = 0x20000000, LENGTH = 4M", "ORIGIN = 0x20000000, LENGTH = 3M DTCM (rwx) : ORIGIN = 0x20300000, LENGTH = 1M"),
+                     (".text : { KEEP(*(.vectors)) ", ".text : { KEEP(*(.vectors)) . = ALIGN(8); boardClock = .; KEEP(*(.boardclock)) . = ALIGN(32); itcm0 = .; "
+                                                      "*(.itcm*) INCLUDE itcm_functions.ld . = ALIGN(32); itcm1 = .; "),
+                     (" *(.dtcm*)", ""),
+                     (".sdram (NOLOAD)", ".dtcm (NOLOAD) : { *(.dtcm*) } > DTCM\n  .sdram (NOLOAD)"),
+                     ("ORIGIN(RAM) + LENGTH(RAM); __StackTop", "ORIGIN(DTCM) + LENGTH(DTCM); __StackTop")):
+        if was not in out:
+            sys.exit(f"tools/qemu_kernels.py's LINKER has changed: no `{was}` in it")
+        out = out.replace(was, now)
+    return out
+
+
+class Board:
+    def __init__(self, build, tmp):
+        cxx = qk.firmware_command(build)
+        cpu = [a for a in cxx if a.startswith(("-mcpu", "-mthumb", "-mfpu", "-mfloat-abi"))]
+        at = lambda name: os.path.join(tmp, name)
+        open(at("board.ld"), "w").write(layout())
+        open(at("start.cpp"), "w").write(qk.START)
+        subprocess.run(["gcc", "-O2", "-shared", "-fPIC", os.path.join(qk.HARNESS, "boardmem.c"), "-o", at("boardmem.so")], check=True)
+        for src, obj in ((at("start.cpp"), "start.o"), (os.path.join(qk.HARNESS, "board.cpp"), "board.o")):
+            subprocess.run([*cxx, "-w", "-c", src, "-o", at(obj)], check=True)
+        self.elf = at("board.elf")
+        subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections,--wrap=_sbrk", "-L", os.path.join(qk.ROOT, "firmware/platform"),
+                        "-T", at("board.ld"), at("start.o"), at("board.o"), "-Wl,--start-group", *qk.objects(build), "-Wl,--end-group", "-lm",
+                        "-o", self.elf], check=True)
+        names = subprocess.run([cxx[0].replace("g++", "nm"), "-nSC", self.elf], capture_output=True, text=True, check=True).stdout
+        place = {}
+        self.symbols = []   # (address, end, name)
+        for line in names.splitlines():
+            p = line.split(None, 3)
+            if len(p) == 3:
+                place[p[2]] = int(p[0], 16)
+            elif len(p) == 4:
+                a = int(p[0], 16) & (~1 if p[2] in "tTwW" else ~0)
+                place[p[3]] = a
+                self.symbols.append((a, a + int(p[1], 16), p[3]))
+        self.plugin = f"{at('boardmem.so')},clock={place['boardClock'] & ~1:x},mark={place['boardMark']:x},itcm0={place['itcm0']:x},itcm1={place['itcm1']:x}," + \
+            ",".join(f"{k}={v}" for k, v in COSTS.items())
+
+    def run(self, args, plugin=None):
+        cmd = ["qemu-system-arm", "-M", "mps2-an500", "-nographic", "-monitor", "none", "-icount", f"shift={qk.SHIFT}", "-semihosting-config",
+               ",".join(["enable=on,target=native,arg=board", *(f"arg={a}" for a in args)]), "-kernel", self.elf]
+        return subprocess.run(cmd + (["-plugin", plugin] if plugin else []), capture_output=True, text=True, timeout=1200, check=True).stdout
+
+    def name(self, a):
+        i = bisect.bisect_right(self.symbols, (a, 1 << 40, "")) - 1
+        s = self.symbols[i]
+        return s[2] if i >= 0 and a < s[1] else "the SDRAM heap" if a >= 0x60000000 else "?"
+
+
+def kept_up(blocks, more, ahead):
+    """Whether no block is late with `more` cycles added to each: alone, or made one block ahead."""
+    if not ahead:
+        return max(blocks) + more <= LATE * BLOCK
+    done = 0.0
+    for i, c in enumerate(blocks):
+        done = max(done, i) + (c + more) / BLOCK
+        if done > i + 1 + LATE:
+            return False
+    run = most = sum(blocks[:QUARTER])
+    for i in range(QUARTER, len(blocks)):
+        run += blocks[i] - blocks[i - QUARTER]
+        most = max(most, run)
+    return most / QUARTER + more <= AHEAD * BLOCK
+
+
+def room(blocks, ahead):
+    lo, hi = -BLOCK, BLOCK
+    for _ in range(20):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if kept_up(blocks, mid, ahead) else (lo, mid)
+    return lo
+
+
+def table(board, blocks, rows):
+    rows = rows or range(int(board.run([]).split()[0]))
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        played = list(pool.map(lambda r: board.run([r, r + 1, blocks], board.plugin), rows))
+    print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'today':>5} {'ahead':>5}   % of a block")
+    for r, out in zip(rows, played):
+        if out.count("\n") < 2:
+            sys.exit(f"row {r} did not play to its end")
+        song, took = out.splitlines()[:2]
+        name, *parts = song[5:].split("|")
+        took = [int(x, 16) * 16 for x in took.split()[1:]]
+        share = lambda c: 100 * c / BLOCK
+        lanes, sampler, fx, reverb, seq = (share(float(p.split()[1])) for p in parts)
+        most = max(range(len(took)), key=took.__getitem__)
+        print(f"{r:>3} {name:<17} {share(sum(took) / len(took)):5.1f} {share(took[most]):5.1f} {most + blocks - len(took):>6} | {lanes:5.1f} {sampler:5.1f} {fx:5.1f} {reverb:6.1f} "
+              f"{seq:5.1f} |       {share(room(took, False)):5.1f} {share(room(took, True)):5.1f}")
+
+
+def why(board, tmp, row, block):
+    log = os.path.join(tmp, "why.txt")
+    board.run([row, row + 1, max(block + 2, 601)], f"{board.plugin},from={block + 1},to={block + 1},log={log}")   # (block 0 is mark 1; one block more, or the end of the run is in it)
+    code, data, kinds = collections.Counter(), collections.Counter(), collections.Counter()
+    for line in open(log):
+        pc, a, kind, n = line.split()
+        cost = int(n) * COSTS[kind]
+        kinds[kind] += int(n)
+        code[board.name(int(pc, 16))] += cost
+        if kind != "flash":
+            data[board.name(int(a, 16))] += cost
+    print("lines fetched:", ", ".join(f"{k} {n}" for k, n in kinds.most_common()), f"= {100 * sum(code.values()) / BLOCK:.1f}% of a block")
+    for title, count in (("code that waited", code), ("data it waited for", data)):
+        print(f"\n{title}, cycles")
+        for name, c in count.most_common(20):
+            print(f"{c:8.0f}  {name[:110]}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("build", nargs="?", default=os.path.join(qk.ROOT, "firmware/build"))
+    ap.add_argument("--blocks", type=int, default=6000)   # 4.4 seconds of each song
+    ap.add_argument("--rows", nargs="+", type=int)
+    ap.add_argument("--why", nargs=2, type=int, metavar=("ROW", "BLOCK"))
+    a = ap.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        board = Board(os.path.abspath(a.build), tmp)
+        why(board, tmp, *a.why) if a.why else table(board, a.blocks, a.rows)
+
+
+if __name__ == "__main__":
+    main()

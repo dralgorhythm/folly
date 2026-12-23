@@ -62,27 +62,27 @@ engine.DRUM TUNE A.lo 8a0b6b38131394de
 engine.DRUM TUNE B.hi 831894f3df8713d8
 engine.DRUM TUNE B.lo 34520234a76b26eb
 engine.DRUM default 66c1fc0a4cc9832c
-engine.FM ATTACK.hi da947256b9c80701
-engine.FM CHORD.hi 236fc249f47a0f22
-engine.FM DECAY.hi bd5205f6f634dc4e
-engine.FM DECAY.lo e020ffdd362eaef9
-engine.FM FEEDBACK.hi e3694f7e3acbd43e
-engine.FM FINE.hi 32172e86e42e838c
-engine.FM FINE.lo 835e74a76952b34b
-engine.FM IDX DECAY.hi e3242618a773d550
-engine.FM IDX DECAY.lo fec19fce729afd3e
-engine.FM INDEX.hi 2f0244dcd19d6b5b
-engine.FM INDEX.lo b4886723bc97e213
-engine.FM RATIO.hi 83f0219bb21b5462
-engine.FM RATIO.lo 835e74a76952b34b
-engine.FM RELEASE.hi 97fd5a67539148f1
-engine.FM RELEASE.lo 97fd5a67539148f1
-engine.FM SUSTAIN.hi 97fd5a67539148f1
-engine.FM TUNE.hi 43ca7f85577bb3ce
-engine.FM TUNE.lo d659318abe864f91
-engine.FM VEL IDX.hi 974e5f7bb9d96a24
-engine.FM VEL IDX.lo 19a1b1af3c0cdebf
-engine.FM default 97fd5a67539148f1
+engine.FM ATTACK.hi c09e88cb7a81b548
+engine.FM CHORD.hi e9d1315509aa075b
+engine.FM DECAY.hi 7f716ec7e3680c11
+engine.FM DECAY.lo 67342627673a994b
+engine.FM FEEDBACK.hi cea808fc240a50c1
+engine.FM FINE.hi 5b03ed2f2802f000
+engine.FM FINE.lo 34a4d2e025e09db0
+engine.FM IDX DECAY.hi b6674666be7cb38d
+engine.FM IDX DECAY.lo 845b5ddea817d0e0
+engine.FM INDEX.hi d5cf071de2dd8417
+engine.FM INDEX.lo be3e46a79d77d9fc
+engine.FM RATIO.hi 30b61ca5509523d5
+engine.FM RATIO.lo 34a4d2e025e09db0
+engine.FM RELEASE.hi 605c97aebfddb9bf
+engine.FM RELEASE.lo 605c97aebfddb9bf
+engine.FM SUSTAIN.hi 605c97aebfddb9bf
+engine.FM TUNE.hi d727f7d9efbbeca6
+engine.FM TUNE.lo 36824416adfb1c57
+engine.FM VEL IDX.hi 5db02b22c269b0d4
+engine.FM VEL IDX.lo 673eee9837c6ba6c
+engine.FM default 605c97aebfddb9bf
 engine.GRAIN ATTACK.hi 230b99650fd49954
 engine.GRAIN DECAY.hi 292ac7b03cbf0ea5
 engine.GRAIN DECAY.lo 4fba5e312f795585
