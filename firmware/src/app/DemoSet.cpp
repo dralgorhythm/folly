@@ -7,6 +7,7 @@
 #include "app/Cards.h"
 #include "app/FactoryKits.h"
 #include "app/FxParams.h"
+#include "app/Kit.h"
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/Row.h"
@@ -306,6 +307,8 @@ bool makeDemo(Project& pj) {
     // it locks; STAB's PRISM CUTOFF follows Sandpile's TENSION (D04, feel test 10), so the stab opens as the pile loads toward an avalanche.
     pj.sounds[D_BELL].movers[0] = moverOn(moverWorld(0, 2), 0, 600);
     pj.sounds[D_STAB].movers[2] = moverOn(moverWorld(1, 0), 2, kStabListen);
+    // BELL through DELAY's BROKEN TOY, its TONE down from 800: the broken echo is heard and the bell's lane stands no louder
+    putLaneEffect(pj, D_BELL, 0, {core::unit::LaneDelay, {500, 2, 11, 500, 600, 450, 0, 400, 750}});
     strcpy(pj.name, "DEMO");
     pj.bpm = 100;
     pj.swing = kSwing58;
