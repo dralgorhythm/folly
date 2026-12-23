@@ -169,9 +169,9 @@ void MixPages::turnModel(int d) {
     FxSettings& fx = p_.project().fx;
     const int now = model(), to = clampi(now + (d > 0 ? 1 : -1), 0, models() - 1);
     if (to == now) return;
-    if (page_ == Filter) { fx.punch[kPunchModel] = (int16_t)to; p_.dirty(); return; }
     const AudioHold hold(p_.engine());
-    setFxKind(fx, slot(), fxKindAt(fx, slot(), to));
+    if (page_ == Filter) setPunchModel(fx, to);
+    else setFxKind(fx, slot(), fxKindAt(fx, slot(), to));
     p_.dirty();   // (the knobs follow it)
 }
 

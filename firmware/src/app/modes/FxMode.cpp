@@ -206,6 +206,11 @@ bool FxMode::apply(const Bind& bd, int d) {
         setFxModel(pj.fx, view, to);
         return true;
     }
+    if (view == FX_PUNCH && idx == kPunchModel) {
+        const AudioHold hold(p_.engine());
+        setPunchModel(pj.fx, to);
+        return true;
+    }
     slot = to;
     stepsKeep(bd.arg);
     return true;

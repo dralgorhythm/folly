@@ -295,6 +295,12 @@ void setFxModel(FxSettings& fx, int view, int model) {
     a[kFxCharacter] = (int16_t)fxCharacterDefault(view, model);
 }
 
+void setPunchModel(FxSettings& fx, int model) {
+    if (fx.punch[kPunchModel] == model) return;
+    fx.punch[kPunchModel] = (int16_t)model;
+    fx.punch[kPunchAmount] = (int16_t)fxDefault(FX_PUNCH, kPunchAmount);
+}
+
 const char* fxLabel(const FxSettings& fx, int view, int i) {
     const fx::ModelDef* m = modelOf(fx, view);
     if (m && i == kFxCharacter) return m->character;

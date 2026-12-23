@@ -52,6 +52,24 @@ void goesThrough() {
     }
 }
 
+// A little of FILTER is a loop of REPEAT's, and a stopped tape of TAPE's: a new MODEL starts at OFF (#1203), and one undo has the old one back as it was
+void aModelStartsAtOff() {
+    for (int to = 1; to < kPunchModels; ++to) {
+        Open o(MixPages::Filter);
+        for (int k = 0; k < 20; ++k) o.turn(0, -1);
+        const int16_t amount = o.fx().punch[kPunchAmount];
+        ok(punchAmount(amount) < 0, "FILTER is turned to the left");
+        o.r.key(Key::Ok);
+        o.r.ui->tick();
+        for (int k = 0; k < to; ++k) o.r.ui->turn(kModel, 1);
+        ok(o.fx().punch[kPunchModel] == to && punchAmount(o.fx().punch[kPunchAmount]) == 0, "MODEL " + o.value(kModel) + " starts at OFF");
+        o.r.sv.now += 5000;
+        o.r.ui->tick();
+        o.r.key(Key::SongK);
+        ok(o.fx().punch[kPunchModel] == 0 && o.fx().punch[kPunchAmount] == amount, "and one undo has FILTER back where it was: " + std::to_string(o.fx().punch[kPunchModel]) + " " + std::to_string(o.fx().punch[kPunchAmount]));
+    }
+}
+
 // Every knob of a page and of the level above it, turned from end to end: its reading moves, and what moved, of all that the effects store
 void turnsEvery(int page, void (*set)(FxSettings&), std::set<std::string>& moved) {
     for (const bool up : {false, true})
@@ -261,6 +279,7 @@ void saysWhatToTurn() {
 int main() {
     saysWhatToTurn();
     goesThrough();
+    aModelStartsAtOff();
     everyValueHasAKnob();
     models();
     presets();

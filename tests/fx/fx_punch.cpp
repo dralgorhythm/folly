@@ -187,6 +187,42 @@ static void tape() {
     ok(was > 0.035, "TAPE hard right bends it far enough to hear plainly", was);
 }
 
+// Chosen with its knob already turned (#1203): it has heard nothing yet, so the mix plays on until it has, and is never silent after. The same from TAPE,
+// which wrote in the ring, from a stop, and on rolling to a longer slice at once.
+static void repeatFromNothing() {
+    using P = fx::FxPunch;
+    for (const int before : {(int)P::FILTER, (int)P::TAPE})
+        for (const int amount : {-1000, -150, 150, 700})
+            for (const float rest : {0.0f, 2.0f}) {   // seconds of a stopped song first
+                P p;
+                p.prepare(kSr);
+                p.setBpm(97);   // count-ok: any tempo
+                p.setModel(before);
+                p.set(-150, 0);
+                float l[kBlock], r[kBlock], quietest = 1.0f, most = 0.0f;
+                long t = 0;
+                const auto run = [&](float seconds, float gain) {
+                    const long until = t + (long)(seconds * kSr);
+                    for (; t < until; t += kBlock) {
+                        for (int i = 0; i < kBlock; ++i) l[i] = r[i] = gain * sig(t + i);
+                        p.process(l, r, kBlock);
+                        for (int i = 0; i < kBlock; ++i) most = fmaxf(most, fabsf(l[i]));
+                        if (gain > 0.0f && t % (kBlock * 64) == 0) { quietest = fminf(quietest, most); most = 0.0f; }   // count-ok: the loudest of each 46 ms
+                    }
+                };
+                run(1.0f, 1.0f);
+                p.setModel(P::REPEAT);
+                p.set(amount, 0);
+                if (rest > 0.0f) run(rest, 0.0f);
+                quietest = 1.0f; most = 1.0f;
+                run(1.5f, 1.0f);
+                const bool loops = p.running();
+                p.set(100, 0);   // a quarter
+                run(1.5f, 1.0f);
+                ok(loops && quietest > 0.05f, "REPEAT chosen with the knob turned: never silent, and it loops in the end (the quietest 46 ms)", quietest);
+            }
+}
+
 // REPEAT on drums: short hits on a grid with silence between them, grabbed anywhere in a step, at every stop on both sides. The loop is never the
 // gap between two hits, never far over the mix, starts in time, and an unlucky moment sounds like a lucky one.
 static void repeatOnHits() {
@@ -241,6 +277,7 @@ static void repeatOnHits() {
 }
 
 int main() {
+    repeatFromNothing();
     repeatOnHits();
     {   // centre: untouched, bit for bit, and nothing runs
         fx::FxPunch p;
