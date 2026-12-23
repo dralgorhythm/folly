@@ -13,11 +13,13 @@ namespace gfx::page {
 namespace {
 uint32_t hillOf(const Ui& ui) { return mix(kPartHex[ui.part()], 0x1c2c4c, 120); }
 
-// The rice hill's country late in the evening, its foreground the lane's own hill: what lies under the picture's last row is its foot
-const Backdrop* dusk(const Backdrop* bd, uint32_t hill) {
+constexpr uint32_t kNight = 0x141a34;   // the ground we stand on
+
+// The rice hill's country late in the evening, its foreground that ground: a page may draw no further down than its line
+const Backdrop* dusk(const Backdrop* bd) {
     static Backdrop late;
     if (!bd) return nullptr;
-    const uint32_t hash = (bd->hash ^ hill) * 16777619u + 1u;
+    const uint32_t hash = bd->hash * 16777619u + 1u;
     if (late.hash == hash) return &late;
     late = *bd;
     late.hash = hash;
@@ -25,18 +27,19 @@ const Backdrop* dusk(const Backdrop* bd, uint32_t hill) {
     for (int i = 0; i < kBackdropColours; ++i) {
         const uint16_t c = bd->pal[i];
         const uint32_t full = (uint32_t)((c >> 11) * 255 / 31) << 16 | (uint32_t)((c >> 5 & 63) * 255 / 63) << 8 | (uint32_t)((c & 31) * 255 / 31);
-        late.pal[i] = rgb565(i == ground ? hill : mix(0x202c60, full, 120));
+        late.pal[i] = rgb565(i == ground ? kNight : mix(0x202c60, full, 120));
     }
     return &late;
 }
 
 }  // namespace
 
-const Backdrop* emptyBackdrop(const Ui& ui) { return dusk(views::backdropOf(core::unit::RiceHill), hillOf(ui)); }
+const Backdrop* emptyBackdrop() { return dusk(views::backdropOf(core::unit::RiceHill)); }
 
 void drawEmpty(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     constexpr int kAcross = kWidth / scenes::kPx, kRise = 78, kFoot = 420, kEachEdge = 6;
-    constexpr uint32_t kHaze = 0x47497a, kNight = 0x141a34;
+    constexpr float kFree = 70.0f, kMost = (float)(kFoot / scenes::kPx - 34) - kFree;   // art rows a crest rises freely, and the most it gets above that: clear of the names
+    constexpr uint32_t kHaze = 0x47497a;
     const Heard heard = hear(ui, f, 0x4500u, ui.part());
     const float leap = 1.0f + 0.45f * scenes::ringing(f.moves, 90.0f, 260.0f);
     int16_t *const top = gColumns.a, *const foot = gColumns.b;
@@ -51,7 +54,9 @@ void drawEmpty(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         const float at = (float)x * (float)(Heard::kSpan * 2 - 1) / (float)kAcross;
         const int i = (int)at;
         const float left = fmaxf(heard.now(i), heard.rest(i)), db = left + (at - (float)i) * (fmaxf(heard.now(i + 1), heard.rest(i + 1)) - left);
-        top[x] = (int16_t)(kFoot - scenes::nearest((db + 72.0f) * (float)kRise / 12.0f * leap / scenes::kPx) * scenes::kPx);
+        float rows = (db + 72.0f) * (float)kRise / 12.0f * leap / scenes::kPx;
+        if (rows > kFree) rows = kFree + kMost * (rows - kFree) / (rows - kFree + kMost);
+        top[x] = (int16_t)(kFoot - scenes::nearest(rows) * scenes::kPx);
         foot[x] = kHeight;
         gColumns.pick[x] = 0;
     }

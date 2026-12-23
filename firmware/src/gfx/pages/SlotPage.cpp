@@ -76,7 +76,7 @@ const EffectPlace* placeOf(const Ui& ui) {
 // The chain in its order, the way the sound goes; the one on show lit, as `shown` says it. An empty place is dim.
 void chain(Canvas& cv, const SlotPages& s, uint32_t acc, int y, const char* shown) {
     constexpr int kGap = 30;
-    Str<32> t;
+    Str<48> t;   // (the longest title there is)
     int w[cap::kLaneFx], all = kGap * (cap::kLaneFx - 1);
     const auto name = [&](int i) { const fx::lane::EffectDesc* const d = s.inPlace(i); return i == s.place() && shown ? shown : d ? d->name : "EMPTY"; };
     for (int i = 0; i < cap::kLaneFx; ++i) all += w[i] = names::upperWidth(t, name(i));
@@ -96,7 +96,7 @@ void chain(Canvas& cv, const SlotPages& s, uint32_t acc, int y, const char* show
 
 const Backdrop* slotBackdrop(const Ui& ui) {
     const EffectPlace* const p = placeOf(ui);
-    return p ? views::backdropOf(p->still) : emptyBackdrop(ui);
+    return p ? views::backdropOf(p->still) : emptyBackdrop();
 }
 
 void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
@@ -113,8 +113,8 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         Str<48> t;
         toastInto(t, why);
         inTheDark(cv, t.c_str());
-    } else if (s.offHere()) offHere(cv, ui);
-    openEdge(cv);
+    } else if (s.offHere()) dimmed(cv);
+    openEdge(cv, acc);
     constexpr int kY = names::kTopY + 3;
     if (!s.choosing()) {
         Text t;

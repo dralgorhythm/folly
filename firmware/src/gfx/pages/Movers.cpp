@@ -4,6 +4,7 @@
 #include "gfx/Cast.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/pages/Page.h"
+#include "gfx/pages/Surface.h"
 #include "gfx/scenes/Shapes.h"
 #include "views/WorldView.h"
 
@@ -363,6 +364,7 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const bool beat = s % cap::kStepsPerBeat == 0;
         cv.fill(lx - 4, kGround, 9, beat ? 10 : 6, mix(0xffe8a0, beat ? 0xc4d8ec : 0x7c96bc, jr(255.0f * near)));
     }
+    openEdge(cv, acc);
     Text say;
     mm.targetName(m.target, say);
     if (!m.depth) say.clear(), say.add("TURN DEPTH TO MOVE "), mm.targetName(m.target, say);
@@ -378,7 +380,7 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
 }  // namespace
 
 void drawMovers(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    if (ui.movers().face() == MoversMode::ALL) drawAll(cv, ui, f, acc);
+    if (ui.movers().face() == MoversMode::ALL) { drawAll(cv, ui, f, acc); openEdge(cv, acc); }
     else drawOne(cv, ui, f, acc);
 }
 
