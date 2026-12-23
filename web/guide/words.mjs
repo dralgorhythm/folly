@@ -39,10 +39,12 @@ export const cards = {
 // Films (web/film): the line under each lesson's title, in the order to watch them
 export const lessons = {
   "play-it": ["The first minute", "Play, tap along, fill, next part."],
-  "make-a-beat": ["Make a beat", "Kick, hat and snare from an empty song."],
+  "make-a-beat": ["Make a beat", "Kick, hat and clap from an empty song."],
   "find-a-sound": ["Find a sound", "Try them inside the song, keep one."],
   "give-a-lane-to-a-world": ["Give a lane to a world", "Pick one, turn its knobs, print what you like."],
   "break-and-build": ["Break and build", "ENERGY down, fill, and up to the peak."],
+  "an-effect-that-moves": ["Put an effect on a lane", "One on the chords, and a knob that moves by itself."],
+  "find-its-place": ["Find its place in the mix", "To the side, further back, and out of the kick's way."],
   "throw-an-echo": ["Throw an echo", "One lane into the delay while you hold a key."],
   "play-a-card": ["Play a card", "One change of rules, and back again."],
   "change-songs": ["Change songs", "On the bar, without stopping."],
@@ -59,10 +61,10 @@ export const left = {
   HAND: ["Hand", "hold to see your cards", plain],
 };
 export const right = {
-  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "tried in the song", page], MIX: ["Mix", "ten faders", page],
+  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "tried in the song", page], MIX: ["Mix", "your lanes, on a stage", page],
   WORLD: ["World", "", sound], SOURCE: ["Source", "who plays this lane", sound], STEP: ["Step", "lane keys become steps", sound],
   EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter and grit", sound],
-  MOD: ["Movers", "a sound that moves by itself", sound], FX: ["Effects", "hold, tap a lane: echo", sound], DECK: ["Deck", "cards and song order", sound],
+  MOD: ["Movers", "a sound that moves by itself", sound], FX: ["Effects", "three on each lane", sound], DECK: ["Deck", "cards and song order", sound],
   HOME: ["Home", "the ten lanes", plain], INFO: ["Info", "key and chords", plain], UNDO: ["Undo", "256 back", plain],
   SHIFT: ["Shift", "hold: the screen names every key", plain],
 };

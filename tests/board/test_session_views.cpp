@@ -56,7 +56,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
 }
 
 // K9's parts, played: `seen` looks at the panel as each part ends
-struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; };
+struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects; };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     r.ui->startedOn({kDemoRow, 0});
     r.sv.now += 5000;
@@ -72,8 +72,12 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
         if (const char* w = r.ui->toast()) if (said.find(w) == std::string::npos) said += std::string(w) + "; ";
         if (!over) continue;
         int on = 0;
-        for (const Sound& s : r.pj->sounds) on += !s.mute;
-        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0});
+        int effects = 0;
+        for (const Sound& s : r.pj->sounds) {
+            on += !s.mute;
+            for (const fx::lane::Record& k : s.slots.rec) effects += k.effect != core::kNoUnit;
+        }
+        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects});
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name, (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
         said.clear();
     }
@@ -106,6 +110,11 @@ int main() {
             dearest = std::max(dearest, held);
         }
         check(dearest == kLanes, "ten lanes with an effect each");
+    }
+    {
+        Rig r;
+        makeDemo(*r.pj);
+        for (const PartSeen& p : playParts(r, board::PartTour::Twelve)) check(p.song == p.name && p.lanesOn == kLanes && p.effects >= cap::kLaneFxRunning, p.name + " plays, every lane on, with " + std::to_string(p.effects) + " effects");
     }
     {
         Rig r;

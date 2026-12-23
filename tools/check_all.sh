@@ -52,6 +52,7 @@ measure_presets() {
 }
 measure_places() {
     runf "sound_places:|kept answers" python3 tools/sound_places.py check   # and where the shelf has it, dark to bright and short to long (W5)
+    runf "sound_notes:|kept answers" python3 tools/sound_notes.py check --self-test   # in tune, in its octave, and its weight where its role has it (#1447)
     runf "card_kits:|FAILED|kept answers" python3 tools/card_kits.py check   # the card's kits: the data, each sound's level
 }
 measure_sounds() { measure_presets; measure_places; }
