@@ -18,7 +18,7 @@ namespace cost {
 enum class Action : uint8_t { StealVoice, AmpLite, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff,
                               Detail,   // the lane's next detail rung: COLOUR's (bits, rate, filter quality), then its engine row's own
                               LaneFxLite,   // the effects in the lane's slots that have a cheaper way take it
-                              LaneFx,   // the dearest effect the lane still has in its slots (fx/lane)
+                              LaneFx,   // the dearest effect the lane still has in its slots, an amp after the others (fx/lane)
                               Count };
 static_assert(static_cast<int>(Action::Count) <= 16, "an action mask is 16 bits");
 
@@ -50,7 +50,7 @@ struct PartDesc : PartState {
     float laneAt[kDetails + 1] = {};
     uint8_t colourMask[kDetails + 1] = {};
     uint8_t engineMask[kDetails + 1] = {};
-    // The lane's slots, cumulative as well, the dearest effect going first: what is left to pay, and the records that are out by then (LaneChain::shed)
+    // The lane's slots, cumulative as well, the dearest effect going first and an amp last: what is left to pay, and the records that are out by then (LaneChain::shed)
     uint8_t slotsHeld = 0;
     float slotsAt[kLaneFx + 1] = {};
     uint8_t slotsMask[kLaneFx + 1] = {};
@@ -69,7 +69,7 @@ constexpr Rung kShedOrder[] = {
     {bit(Action::Detail)},       // the sound's detail first: a lane's COLOUR and engine-row rungs
     {static_cast<uint16_t>(bit(Action::AmpLite) | bit(Action::LaneFxLite))},   // insert quality: the same model in a short chain (fx/AmpLite.h), about a quarter of the cost
     {bit(Action::AmpOff)},       // then the insert itself, faded out
-    {bit(Action::LaneFx)},       // then the lane's own effects, faded out one by one: a small reverb, then an echo, a crusher last (by what they cost)
+    {bit(Action::LaneFx)},       // then the lane's own effects, faded out one by one: a small reverb, then an echo, a crusher (by what they cost), and an amp last: it is the sound the lane was given
     // the sends: off stands in for "a lighter reverb network" until the effects work gives the reverb one
     {static_cast<uint16_t>(bit(Action::ChorusOff) | bit(Action::ReverbOff))},
     {bit(Action::StealVoice)},   // voices last: down to one per part, lowest priority first
@@ -174,9 +174,14 @@ inline int buildLadder(const PartDesc* parts, int n, Step* out, int cap) {
 }
 
 // The lane's slots into `d`: what each record costs, and in its cheaper way (the same, if it has none); 0 for one that gives nothing back (empty, or
-// its WET at 0). They go by what they cost in the cheaper way: that rung comes first.
-inline void setSlots(PartDesc& d, const float full[kLaneFx], const float lite[kLaneFx]) {
+// its WET at 0). They go by what they cost in the cheaper way, for that rung comes first, and the records in `last` (a bit each) after the others.
+inline void setSlots(PartDesc& d, const float full[kLaneFx], const float lite[kLaneFx], uint8_t last) {
     float units[kLaneFx];
+    const auto sooner = [&](int a, int b) {   // does record a go before b
+        if ((units[a] > 0.0f) != (units[b] > 0.0f)) return units[a] > 0.0f;
+        if (((last >> a) ^ (last >> b)) & 1u) return ((last >> b) & 1u) != 0;
+        return units[a] > units[b];
+    };
     d.slotsMore = 0.0f;
     d.slotsLiteMask = 0;
     for (int i = 0; i < kLaneFx; ++i) {
@@ -189,7 +194,7 @@ inline void setSlots(PartDesc& d, const float full[kLaneFx], const float lite[kL
     d.slotsMask[0] = 0;
     for (;;) {
         int top = 0;
-        for (int i = 1; i < kLaneFx; ++i) if (units[i] > units[top]) top = i;
+        for (int i = 1; i < kLaneFx; ++i) if (sooner(i, top)) top = i;
         if (units[top] <= 0.0f) return;
         units[top] = 0.0f;
         const uint8_t before = d.slotsMask[d.slotsHeld++];
