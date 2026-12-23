@@ -22,6 +22,8 @@ void FxSection::init(float sr) {
     punch_.prepare(sr);
     tone_.prepare(sr);
     comp_.prepare(sr);
+    if (!rack_) rack_ = new lane::LaneRack;
+    rack_->init(sr, laneLines_, laneLinesN_);
     for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
     ampWaiting_ = false;
     for (int p = 0; p < kSounds; ++p) {
@@ -75,6 +77,7 @@ void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     tone_.set(toneDb(fx.punch[kPunchLow]), toneDb(fx.punch[kPunchMid]), toneDb(fx.punch[kPunchHigh]));
     applied_ = fx;
     bpm_ = bpm;
+    rack_->setBpm((float)bpm);
     punch_.setBpm(bpm);   // REPEAT's slices
     haveApplied_ = true;
     auto R = [&](int view, const int16_t* v, int i) { return (float)fxReal(fxDef(view, i), v[i]); };
@@ -162,6 +165,7 @@ float FxSection::asleepUnits() const {
 
 bool FxSection::active() const {
     if (!inited_ || !haveApplied_) return false;
+    if (rack_->active()) return true;
     for (int k = 0; k < cap::kAmpSlots; ++k) if (amp_[k].running()) return true;
     for (int e = 0; e < EFFECTS; ++e) {
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-3f) continue;
@@ -192,6 +196,7 @@ void FxSection::process(float* const partL[kSounds], float* const partR[kSounds]
         block(pl, pr, gain, sounding, outL + off, outR + off, m, off);
     }
     duck_.endCall();
+    rack_->hear(sounding);
 }
 
 // A send from its knob, 0..127, and what moves it
@@ -248,15 +253,19 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     int live[kSounds], nLive = 0;   // the parts with anything in their buffers: most of the seven are silent at any moment
     const uint32_t tMix = cyc_ ? cyc_() : 0;
     uint32_t ampC = 0;
+    const bool slots = rack_->active();
+    if (slots) rack_->step();
     for (int p = 0; p < kSounds; ++p) {
         if (p == kept) continue;
         const int slot = slotOf_[p];
-        if (slot >= 0 && amp_[slot].running()) {
+        const bool amp = slot >= 0 && amp_[slot].running(), own = slots && rack_->busy(p), plays = (sounding >> p) & 1u;
+        if (amp || own) {
             const uint32_t t0 = cyc_ ? cyc_() : 0;
-            amp_[slot].process(partL[p], partR[p], n);
+            if (amp) amp_[slot].process(partL[p], partR[p], n);
+            if (own) rack_->process(p, partL[p], partR[p], n, plays || amp);
             if (cyc_) ampC += cyc_() - t0;
         }
-        else if (!((sounding >> p) & 1)) continue;
+        else if (!plays) continue;
         live[nLive++] = p;
         // the fader after the amp; the buffers then hold what the part contributes to the mix, which is added to the output in the same
         // pass (part by part, so each sample sums in the parts' order as before). A sample that is not a sane number is dropped here, before
@@ -406,6 +415,7 @@ void FxSection::clear() {
     punch_.reset();
     tone_.reset();
     for (int k = 0; k < cap::kAmpSlots; ++k) amp_[k].reset();
+    rack_->clear();
     for (int p = 0; p < kSounds; ++p)
         for (int e = 0; e < EFFECTS; ++e) send_[p][e].snap(send_[p][e].tgt);
     for (int e = 0; e < EFFECTS; ++e) { sleeping_[e] = true; quiet_[e] = 0; peak_[e] = 0.0f; }
