@@ -26,7 +26,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    A real shrink lowers the line with a manifest file. The share and the hot code in flash are reported, not gated:
    cached flash is as fast for a hot loop (K0, K3B, K6C).
 
-ITCM hot bytes placed: 9408 B
+ITCM hot bytes placed: 9922 B
 
 The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
 
