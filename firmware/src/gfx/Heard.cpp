@@ -1,0 +1,78 @@
+#include "gfx/Heard.h"
+
+#include <math.h>
+#include <string.h>
+
+#include "gfx/WaveScratch.h"
+
+namespace gfx {
+namespace {
+
+using spectrum::kPitches;
+
+// In 1/256 of a spectrum's steps, so that a slow fall goes on
+struct Levels { uint16_t now[kPitches], rest[kPitches]; };
+static_assert(sizeof(Levels) <= 3 * sizeof(Wave) && alignof(Levels) <= 4, "it fits the waves' scratch");   // count-ok: gWaves.a, b, c
+static_assert(sizeof gPictureVoice >= (size_t)Heard::kSpan * Heard::kKept && Heard::kSpan * 2 == kPitches, "so does the past");
+
+Levels& levels() { return *reinterpret_cast<Levels*>(&gWaves.a); }
+uint8_t* rowAt(uint32_t no) { return reinterpret_cast<uint8_t*>(&gPictureVoice) + (size_t)(no % Heard::kKept) * Heard::kSpan; }
+
+uint32_t gAtMs, gRow;   // when it last heard, and the row of the past being written
+
+float dbOf(float steps) { return steps * 0.5f + spectrum::kFloorDb; }
+constexpr float stepsOf(float db) { return (db - spectrum::kFloorDb) * 2.0f; }
+// how much of the way it goes in `ms`, when it goes `part` of it in a thirtieth of a second
+float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f); }
+
+}  // namespace
+
+Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now) {
+    Levels& l = levels();
+    const uint32_t row = nowMs / kEveryMs;
+    if (gWaves.key != key) {
+        opened_ = true;
+        gWaves.key = key;
+        for (int i = 0; i < kPitches; ++i) {   // nothing heard yet: a low range, higher at the left as most sounds are
+            const float u = (float)i / (float)kPitches, db = -55.0f - 5.0f * u + 2.5f * sinf(9.0f * u) + 1.2f * sinf(23.0f * u + 1.0f);
+            l.rest[i] = l.now[i] = (uint16_t)(stepsOf(db) * 256.0f);
+        }
+        memset(&gPictureVoice, 0, sizeof gPictureVoice);
+        gRow = row;
+    }
+    dt_ = opened_ ? 33.0f : (float)(nowMs - gAtMs < 200u ? nowMs - gAtMs : 200u);
+    gAtMs = nowMs;
+    if (now && dt_ > 0.0f) {
+        constexpr int kLoud = (int)stepsOf(-48.0f);
+        int most = 0;
+        for (int i = 0; i < kPitches; ++i) most = now[i] > most ? now[i] : most;
+        loud_ = most > kLoud;
+        const float up = share(0.75f, dt_), down = share(0.16f, dt_), restUp = share(0.10f, dt_), restDown = share(0.015f, dt_);
+        for (int i = 0; i < kPitches; ++i) {
+            const float in = 256.0f * (float)now[i], at = (float)l.now[i];
+            l.now[i] = (uint16_t)(at + (in - at) * (in > at ? up : down));
+            if (!loud_) continue;   // between the hits the rest stays
+            const float rest = (float)l.rest[i], under = in - 256.0f * 18.0f, low = rest - 256.0f * 80.0f, to = under > low ? under : low > 0.0f ? low : 0.0f;
+            l.rest[i] = (uint16_t)(rest + (to - rest) * (to > rest ? restUp : restDown));
+        }
+    }
+    // the past goes on also in silence: what is still on its way arrives
+    if (row - gRow > (uint32_t)kKept) gRow = row - kKept;
+    do {
+        if (gRow != row) ++gRow;
+        uint8_t* const to = rowAt(gRow);
+        for (int i = 0; i < kSpan; ++i) to[i] = (uint8_t)((l.now[2 * i] + l.now[2 * i + 1]) >> 9);
+    } while (gRow != row);
+}
+
+float Heard::now(int i) const { return dbOf((float)levels().now[i] * (1.0f / 256.0f)); }
+float Heard::rest(int i) const { return dbOf((float)levels().rest[i] * (1.0f / 256.0f)); }
+
+void Heard::past(uint32_t agoMs, float out[kSpan]) const {
+    const uint32_t ago = agoMs < kReachMs ? agoMs : kReachMs, at = gAtMs - ago, row = at / kEveryMs;
+    const float u = (float)(at % kEveryMs) * (1.0f / (float)kEveryMs);
+    const uint8_t *const a = rowAt(row - 1), *const b = rowAt(row);   // (a row is whole when the next begins)
+    for (int i = 0; i < kSpan; ++i) out[i] = dbOf((float)a[i] + ((float)b[i] - (float)a[i]) * u);
+}
+
+}  // namespace gfx

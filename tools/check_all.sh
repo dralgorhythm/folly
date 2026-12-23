@@ -4,6 +4,7 @@
 #   tools/check_all.sh --quick   the host tests and the preset files only (a few minutes; ctest runs one test per core)
 #   tools/check_all.sh --text    only what reads files and needs nothing built: seconds (tools/merge_pr.py runs it on the tree a merge would make)
 #   tools/check_all.sh --part tests|content   one of the two halves of --quick, as CI runs them side by side (tools/test_part.py says what is in each)
+#   tools/check_all.sh --part sounds          only the measuring that content does (.github/workflows/warm-sounds.yml)
 #   --allow-skip                 a full run passes with a step skipped for a missing toolchain or source (without it, a skip fails the run)
 set -u
 cd "$(dirname "$0")/.."
@@ -13,7 +14,7 @@ while [ $# -gt 0 ]; do
     case "$a" in
         --quick) quick=1 ;;
         --text) quick=1; text=1 ;;
-        --part) quick=1; part=${1:-}; shift; case "$part" in tests|content) ;; *) echo "--part tests or --part content, not '$part'"; exit 2 ;; esac ;;
+        --part) quick=1; part=${1:-}; shift; case "$part" in tests|content|sounds) ;; *) echo "--part tests, content or sounds, not '$part'"; exit 2 ;; esac ;;
         --allow-skip) allow_skip=1 ;;
         *) echo "unknown option: $a (--quick, --text, --part, --allow-skip)"; exit 2 ;;
     esac
@@ -43,6 +44,15 @@ fi
 runf "error|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $only
 mkdir -p content/data/banks
 if [ ! -f content/data/banks/BANKS.NPK ]; then echo "baking PRISM's card banks (content/data/banks/BANKS.NPK)"; runf "banks" tests/build/bake_banks content/data/wavetables content/data/banks/BANKS.NPK; fi
+# what takes minutes: every sound rendered on its role's phrase, or its answer kept (tools/kept.py)
+measure_sounds() {
+    runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|reported|FAILED|kept answers" python3 tools/engine_presets.py check --self-test
+    runf "card_levels:|kept answers" python3 tools/card_levels.py check   # every other preset on its role's level too (B14)
+    runf "sound_places:|kept answers" python3 tools/sound_places.py check   # and where the shelf has it, dark to bright and short to long (W5)
+    runf "card_kits:|FAILED|kept answers" python3 tools/card_kits.py check   # the card's kits: the data, each sound's level, and the .KIT files it writes
+    runf "FAILED|level|kept answers" python3 tools/sample_pack.py levels check   # each pack file's level is what it measures (A6)
+}
+if [ "$part" = sounds ]; then step "the sounds, measured"; measure_sounds; finish; fi
 runf "tests passed|tests failed|Failed|FAIL|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
 [ "$part" = tests ] && finish   # the content half does the rest
 
@@ -71,30 +81,26 @@ sounds_changed() {
         { git rev-parse -q --verify HEAD^2 >/dev/null && base=$(git rev-parse -q --verify HEAD^1); } || return 0   # CI's checkout of a PR: main with the PR merged in
     [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD && return 0
     git diff --name-only "$base" | grep -vE '^firmware/src/(app/(Ui[A-Za-z]*\.|modes/|KeyMap|LedRules|Toasts|Undo|MidiExport)|views/|board/|codec/)' |
-        grep -qE '^(firmware/(src|dsp)/|content/|tools/(card_|engine_|phrase_|sample_|sound_|prs|check_all)|tests/(CMakeLists|app/(card_kit|Loudness|Place|PresetHost|test_audible)|engines/(preset_lab|EngineHost|Measure)))'
+        grep -qE '^(firmware/(src|dsp)/|content/|tools/(card_|engine_|phrase_|sample_|sound_|prs|starters|kept|check_all)|tests/(CMakeLists|app/(card_kit|[A-Z]|test_audible)|engines/(preset_lab|EngineHost|Measure)))'
 }
 
-step "factory engine presets (content/engines: the data against the engines, the files it bakes, the E1 E4 E6 render lints)"
+step "the sounds (content/engines, content/kits/card, content/packs: the data against the engines, the files it bakes, each one's level and place)"
 if [ $text = 1 ]; then echo "left out: they measure"
-elif sounds_changed; then
-runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|reported|FAILED" python3 tools/engine_presets.py check --self-test
-runf "card_levels:" python3 tools/card_levels.py check   # every other preset on its role's level too (B14)
-runf "sound_places:" python3 tools/sound_places.py check   # and where the shelf has it, dark to bright and short to long (W5)
+elif sounds_changed; then measure_sounds
 else echo "no sound changed since main: main checked them"; fi
 
 step "every feature has sounds that show it (docs/PRESET_STRATEGY.md; what is owed: content/data/owed_sets.txt)"
 runf "feature_sets:" python3 tools/feature_sets.py check $nobuild
 built runf "FAILED|MISSED" python3 tools/feature_sets.py --self-test
 
-step "the card's kits (content/kits/card: the data, each sound's level, and the .KIT files it writes)"
-if [ $text = 1 ] || ! sounds_changed; then echo "left out: it measures, and no sound changed"; else runf "card_kits:|FAILED" python3 tools/card_kits.py check; fi
+step "the measuring tools' own tests"
 built runf "reported|FAILED" python3 tools/card_kits.py --self-test
+built runf "self-test" python3 tools/kept.py --self-test
 
 step "data packs (content/packs/*: PACK.NPK is what src bakes to and reads back; damaged packs refused)"
 runf "." python3 tools/bake_pack.py check
 built runf "reported|FAILED" python3 tools/bake_pack.py --self-test
 built runf "reported|FAILED" python3 tools/sample_pack.py --self-test   # the sample packs' rules (bake_pack.py check runs them on content/packs)
-if [ $text = 0 ] && sounds_changed; then runf "FAILED|level" python3 tools/sample_pack.py levels check; fi   # each file's level is what it measures (A6)
 runf "sky:|FAILED" python3 tools/bake_sky.py check   # the Constellation world's star table (firmware/src/worlds/ConstellationSky.inc)
 if [ $text = 0 ]; then tmp=$(mktemp -d); runf "world scenes|no unit|no PRISM" python3 tools/make_sd_content.py "$tmp"; rm -rf "$tmp"; fi   # a release card has every piece, or this fails
 

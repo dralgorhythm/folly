@@ -7,6 +7,7 @@
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/roles/CardStore.h"
+#include "core/Crc32.h"
 
 // One project = one file on the SD card (NMPJ, below). A file is checked (magic, version, size, CRC) and every value is clamped into range
 // before it replaces the project, so a damaged card cannot crash the sequencer.
@@ -25,7 +26,6 @@ class ByteSource {
     virtual bool read(void* data, size_t len) = 0;
 };
 
-uint32_t crc32(const void* data, size_t len, uint32_t crc = 0);
 // The project file (NMPJ, below) with the registries (engines::paramsOf). DBPJ, the file before the type flip, has no importer.
 // The file's bytes into `out`, and their count; 0 if `room` does not hold them (nothing is written past it). `lib`: the samples the project's
 // numbers refer to (their names go into the file); null writes none.
@@ -40,6 +40,7 @@ bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib = 
 void sanitize(Project& pj);
 // How many CATHODE sounds the last readProject/readKit/sanitize turned into PRISM's nearest (app/OldSynth.h; a file from before N-C5 #368): the UI says so.
 int oldSoundsConverted();
+int oldLocksLost();   // and how many of the locks their steps then need found no room (a step holds cap::kLocksPerStep, a Ground cap::kGroundLocks)
 
 // ==== NMPJ: the v10 project file (cutover X02 #136; design-audit 05 section 6)
 // One project is one file: a fixed header (magic, format version, section count, size, CRC-32 of everything after it, and the slot list's

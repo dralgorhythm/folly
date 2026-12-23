@@ -93,7 +93,7 @@ void HarmonyMode::writeSlot(int degree, bool borrow) {
 }
 
 void HarmonyMode::setFace(int f) {
-    face_ = (uint8_t)(f == LIST || (DBOY_FINDS && f == FINDS) ? f : HARMONY);
+    face_ = (uint8_t)(f > HARMONY && f < FACES ? f : HARMONY);
     p_.dirty();
 }
 

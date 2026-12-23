@@ -23,7 +23,7 @@
 #ifndef DBOY_SD_CLKDIV   // CMake (firmware/CMakeLists.txt, #70); the host tests build without it
 #define DBOY_SD_CLKDIV 5
 #endif
-#ifndef DBOY_KEEP_PLAYING   // staged: the song kept while it plays (release review A10)
+#ifndef DBOY_KEEP_PLAYING   // the song kept while it plays
 #define DBOY_KEEP_PLAYING 0
 #endif
 
@@ -98,6 +98,18 @@ uint32_t gVolume = 0;   // counts the mounts: a file left open over one (PRISM's
 int gFaultStarts = 0;   // times the card was started again after a fault, since something last reached it whole
 
 bool gShipped = false;   // the card in the slot has a /FOLLY
+
+// The player's own folder: songs, sounds, kits and settings. It was CATHODE until 2026-12-23, after an engine that is gone. Card::settleHome gives such a
+// folder the new name, once; on a card that does not take it, everything goes on under the old one.
+constexpr char kHome[] = "MY FOLLY", kOldHome[] = "CATHODE";
+bool gOldHome = false;
+uint32_t folderAt(const char* name) {   // the cluster a folder starts at, 0: there is none
+    static DIR d;
+    if (f_opendir(&d, name) != FR_OK) return 0;
+    const uint32_t at = (uint32_t)d.obj.sclust;
+    f_closedir(&d);
+    return at;
+}
 FRESULT gMounted = FR_OK;   // what the last mount said
 bool mountVolume() {
     gMounted = f_mount(&SDFatFS, SDPath, 1);
@@ -105,14 +117,26 @@ bool mountVolume() {
     ++gVolume;
     FILINFO fi;
     gShipped = f_stat("FOLLY", &fi) == FR_OK && (fi.fattrib & AM_DIR);
+    gOldHome = !folderAt(kHome) && folderAt(kOldHome);
     return true;
 }
 
+}  // namespace
+
+const char* ownPath(const char* rest) {
+    static char path[96];
+    strcpy(path, gOldHome ? kOldHome : kHome);
+    strcat(path, "/");
+    strncat(path, rest, sizeof(path) - strlen(path) - 1);
+    return path;
+}
+
+namespace {
 // What a release puts on the card is all in one folder, /FOLLY, and nothing of the player's is ever written there: an update replaces the folder
-// whole (docs/INSTALL.txt). A card laid out before that has the same folders inside /CATHODE, beside the player's songs.
+// whole (docs/INSTALL.txt). A card laid out before that has the same folders beside the player's songs.
 template <size_t N>
 const char* shipped(char (&path)[N], const char* rest) {
-    strcpy(path, gShipped ? "FOLLY/" : "CATHODE/");
+    strcpy(path, gShipped ? "FOLLY/" : ownPath(""));
     strncat(path, rest, N - strlen(path) - 1);
     return path;
 }
@@ -188,7 +212,9 @@ bool Card::start() {
     locked_ = (hsd2.CSD[3] & kCsdWriteProtect) != 0;
     mounted_ = true;
     starting_ = true;
+    settleHome();
     finishPresetReplace();
+    gWhy = app::Toast::None;   // (nobody asked for a write yet)
     starting_ = false;
     return mounted_;
 }
@@ -323,9 +349,8 @@ bool Card::beginWrite() {
     }
     tellFreeSpace(report);
     // (created here, not at the start: a card only ever read stays as it came)
-    static const char* const kFolders[] = {"CATHODE", "CATHODE/PRESETS"};
-    for (const char* d : kFolders) {
-        const FRESULT r = f_mkdir(d);
+    for (const char* d : {"", "PRESETS"}) {
+        const FRESULT r = f_mkdir(*d ? ownPath(d) : gOldHome ? kOldHome : kHome);
         if (r == FR_DENIED && report.freeClusters == 0) gWhy = app::Toast::CardFull;
         if (r == FR_NO_PATH) gWhy = app::Toast::FolderNameTaken;
         if (r != FR_OK && r != FR_EXIST) return false;
@@ -909,11 +934,11 @@ struct FileSource : ByteSource {
 };
 void slotPath(char* out, int slot, const char* ext) {
     if (slot == kCardSlots) {   // the kept work (Card::keepWork)
-        strcpy(out, "CATHODE/WORK");
+        strcpy(out, ownPath("WORK"));
         strcat(out, ext);
         return;
     }
-    strcpy(out, "CATHODE/PROJ");
+    strcpy(out, ownPath("PROJ"));
     const size_t l = strlen(out);
     size_t at = l;
     if (slot + 1 >= 10) out[at++] = (char)('0' + (slot + 1) / 10);
@@ -1102,12 +1127,12 @@ bool Card::exportClose(bool keep) {
     return false;
 }
 
-// ---- the preset library: /FOLLY/PRESETS/*.PRS, the player's own in /CATHODE/PRESETS, and INDEX.PIX (app/PresetFile.h)
+// ---- the preset library: /FOLLY/PRESETS/*.PRS, the player's own in PRESETS of their folder, and INDEX.PIX (app/PresetFile.h)
 namespace {
 const char kShippedPresets[] = "FOLLY/PRESETS";
-const char kIndexPath[] = "CATHODE/PRESETS/INDEX.PIX";
+const char kPresets[] = "PRESETS", kIndex[] = "PRESETS/INDEX.PIX";   // (in the player's folder: ownPath)
 // A preset is replaced where it lies, and its old bytes wait here until the new ones are read back. Beside the folder, so the folder's fingerprint never sees it.
-const char kJournalPath[] = "CATHODE/PRESET.JNL";
+const char kJournal[] = "PRESET.JNL";
 struct PresetJournal {
     char name[kPresetFileMax + 1];
     uint32_t size;                    // the old file's: either version's (a version 1 preset replaced is written as version 2)
@@ -1138,7 +1163,7 @@ struct CardPresets : PresetStorage {
         for (const Pass pass : {Pass::Number, Pass::Theirs, Pass::Ours}) {
             const bool theirs = pass == Pass::Theirs;
             if (!theirs && !gShipped) continue;
-            FRESULT r = f_opendir(&dir, theirs ? kPresetDir : kShippedPresets);
+            FRESULT r = f_opendir(&dir, theirs ? ownPath(kPresets) : kShippedPresets);
             if (r == FR_NO_PATH) continue;   // a card that has not been saved to: an empty library, which the first save makes
             if (r != FR_OK) return false;
             FILINFO fi;
@@ -1171,21 +1196,21 @@ struct CardPresets : PresetStorage {
     }
     bool indexSize(size_t& n) override {
         FILINFO fi;
-        if (!card.mounted() || f_stat(kIndexPath, &fi) != FR_OK) return false;
+        if (!card.mounted() || f_stat(ownPath(kIndex), &fi) != FR_OK) return false;
         n = (size_t)fi.fsize;
         return true;
     }
     bool readIndex(size_t offset, uint8_t* buf, size_t len) override {
         if (!card.mounted()) return false;
         if (offset == 0) {   // one open for all of it, as for a write
-            if (f_open(&gFile, kIndexPath, FA_READ) != FR_OK) return false;
+            if (f_open(&gFile, ownPath(kIndex), FA_READ) != FR_OK) return false;
             indexOpen_ = true;
         }
         UINT got = 0;
         return indexOpen_ && f_tell(&gFile) == offset && f_read(&gFile, buf, (UINT)len, &got) == FR_OK && got == len;
     }
     void pathOf(char* path, const char* name) const {
-        strcpy(path, isOurs(numberOf(name)) ? kShippedPresets : kPresetDir);
+        strcpy(path, isOurs(numberOf(name)) ? kShippedPresets : ownPath(kPresets));
         strcat(path, "/");
         strncat(path, name, kPresetFileMax);
     }
@@ -1228,17 +1253,17 @@ struct CardPresets : PresetStorage {
         f_close(&gFile);
         if (!have) return false;
         j.crc = crc32(&j, offsetof(PresetJournal, crc));
-        if (openWrite(gFile, kJournalPath, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
+        if (openWrite(gFile, ownPath(kJournal), FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
         bool ok = writeAll(gFile, &j, sizeof(j));
-        ok = (f_close(&gFile) == FR_OK) && ok && fileIs(kJournalPath, sizeof(j), crc32(&j, sizeof(j)));
+        ok = (f_close(&gFile) == FR_OK) && ok && fileIs(ownPath(kJournal), sizeof(j), crc32(&j, sizeof(j)));
         if (!ok) {
-            f_unlink(kJournalPath);   // nothing has been replaced, and the next start has nothing to finish
+            f_unlink(ownPath(kJournal));   // nothing has been replaced, and the next start has nothing to finish
             return false;
         }
         if (openWrite(gFile, path, FA_OPEN_EXISTING | FA_WRITE) != FR_OK) return false;
         ok = writeAll(gFile, buf, (UINT)n) && f_truncate(&gFile) == FR_OK;   // (a shorter file than the old one ends here)
         ok = (f_close(&gFile) == FR_OK) && ok && fileIs(path, (uint32_t)n, crc);
-        if (ok) return f_unlink(kJournalPath) == FR_OK;
+        if (ok) return f_unlink(ownPath(kJournal)) == FR_OK;
         return false;   // the journal stays: the next start puts the old preset back
     }
     bool removeFile(const char* name) override {
@@ -1249,7 +1274,7 @@ struct CardPresets : PresetStorage {
     bool writeIndex(size_t offset, const uint8_t* buf, size_t len) override {
         if (!card.writesCleared()) return false;   // only ever alongside a save: starting up leaves the card as it is, and the index is rebuilt in memory
         if (offset == 0) {                         // one open for all of it: each one searches the folder, and a full folder is 200 sectors
-            if (openWrite(gFile, kIndexPath, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
+            if (openWrite(gFile, ownPath(kIndex), FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
             indexOpen_ = true;
         }
         UINT put = 0;
@@ -1268,10 +1293,10 @@ app::PresetStorage& Card::presets() { return gPresets; }
 // A preset replace that did not get to the end. The journal says what the file was; whichever of the two is whole stays. The only thing a start writes.
 void Card::finishPresetReplace() {
     FILINFO fi;
-    if (f_stat(kJournalPath, &fi) != FR_OK) return;
+    if (f_stat(ownPath(kJournal), &fi) != FR_OK) return;
     static PresetJournal j;
     UINT got = 0;
-    bool whole = fi.fsize == sizeof(j) && f_open(&gFile, kJournalPath, FA_READ) == FR_OK;
+    bool whole = fi.fsize == sizeof(j) && f_open(&gFile, ownPath(kJournal), FA_READ) == FR_OK;
     if (whole) {
         whole = f_read(&gFile, &j, sizeof(j), &got) == FR_OK && got == sizeof(j) && j.crc == crc32(&j, offsetof(PresetJournal, crc)) &&
                 j.size == (uint32_t)kPresetSize;
@@ -1281,7 +1306,7 @@ void Card::finishPresetReplace() {
     if (whole) {
         j.name[kPresetFileMax] = 0;
         char path[64];
-        strcpy(path, kPresetDir);   // (nothing is ever saved into /FOLLY)
+        strcpy(path, ownPath(kPresets));   // (nothing is ever saved into /FOLLY)
         strcat(path, "/");
         strcat(path, j.name);
         static uint8_t now[kPresetMaxBytes + 1];
@@ -1298,7 +1323,7 @@ void Card::finishPresetReplace() {
             if (f_close(&gFile) != FR_OK || !wrote || !fileIs(path, j.size, crc32(j.body, j.size))) return;
         }
     }
-    f_unlink(kJournalPath);
+    f_unlink(ownPath(kJournal));
 }
 
 // A backdrop's file name: bdNNNNN.nbd, NNNNN its world's unit id. 0 if the name is not one.
@@ -1314,6 +1339,7 @@ static core::UnitId backdropId(const char* f) {
 }
 
 namespace {
+constexpr char kShippedKits[] = "FOLLY/KITS/";
 constexpr int kKitNameMax = 40;   // longest file name a kit may have (FAT's are longer; such a file is skipped)
 bool kitFile(const FILINFO& fi) {
     const size_t n = strlen(fi.fname);
@@ -1323,7 +1349,7 @@ bool kitFile(const FILINFO& fi) {
 }
 // A kept kit's file is its name and .KIT (saveKit), and that is how the bank's entry finds its file again
 void kitPath(char* path, const char* name) {
-    strcpy(path, "CATHODE/KITS/");
+    strcpy(path, ownPath("KITS/"));
     strncat(path, name, sizeof(app::Kit::name) - 1);
     strcat(path, ".KIT");
 }
@@ -1338,7 +1364,7 @@ bool kitNamed(const char* file, const char* name) {   // FAT keeps the case it w
 
 namespace {
 // The kits to read, by name: beginKits lists them, readKit takes the next one
-struct KitFile { char name[kKitNameMax]; const char* from; bool board; };
+struct KitFile { char name[kKitNameMax]; bool ours, board; };   // ours: from /FOLLY
 struct { KitFile* files = nullptr; int n = 0, at = 0, skipped = 0; } gKitRead;   // files: SDRAM, taken at the first beginKits, which is at start-up (3 KB; the internal RAM has better uses)
 }  // namespace
 
@@ -1352,8 +1378,8 @@ void Card::beginKits(app::KitBank& bank) {
     KitFile* const names = gKitRead.files;
     int& n = gKitRead.n;
     FILINFO fi;
-    for (const char* from : {"FOLLY/KITS/", "CATHODE/KITS/"}) {
-        if (f_opendir(&dir, from) != FR_OK) continue;
+    for (const bool ours : {true, false}) {
+        if (f_opendir(&dir, ours ? kShippedKits : ownPath("KITS/")) != FR_OK) continue;
         while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
             if (!kitFile(fi)) continue;
             int at = 0;
@@ -1363,8 +1389,8 @@ void Card::beginKits(app::KitBank& bank) {
             if (n == cap::kKitBank) { --n; ++gKitRead.skipped; }
             memmove(&names[at + 1], &names[at], (size_t)(n - at) * sizeof names[0]);
             strcpy(names[at].name, fi.fname);
-            names[at].from = from;
-            names[at].board = from[0] == 'C' && byTheBoard(fi);
+            names[at].ours = ours;
+            names[at].board = !ours && byTheBoard(fi);
             ++n;
         }
         f_closedir(&dir);
@@ -1375,8 +1401,8 @@ bool Card::readKit(app::KitBank& bank, app::Project& scratch, const app::SampleL
     if (gKitRead.at >= gKitRead.n) return false;
     if (!mounted()) return true;   // (it may be back: what is left waits for it)
     const KitFile& file = gKitRead.files[gKitRead.at++];
-    char path[sizeof("CATHODE/KITS/") + kKitNameMax];
-    strcpy(path, file.from);
+    char path[sizeof("MY FOLLY/KITS/") + kKitNameMax];
+    strcpy(path, file.ours ? kShippedKits : ownPath("KITS/"));
     strcat(path, file.name);
     app::Kit* kit = bank.next();
     bool ok = kit && f_open(&gFile, path, FA_READ) == FR_OK;
@@ -1398,10 +1424,10 @@ bool Card::saveKit(const app::Kit& kit, const app::SampleLib& lib) {
     if (!kit.name[0] || !gCheckMap || !beginWrite()) return false;
     const uint32_t bytes = app::encodeKit(kit, gCheckMap, kSongRoom, &lib);
     if (!bytes) return false;
-    f_mkdir("CATHODE");        // (there already, on any card that has had a song saved)
-    f_mkdir("CATHODE/KITS");
-    static constexpr char kNew[] = "CATHODE/KITS/KEEP.NEW";   // never a kit to beginKits: the old file has the name until this one reads back whole
-    FRESULT r = openWrite(gFile, kNew, FA_CREATE_ALWAYS | FA_WRITE);
+    f_mkdir(ownPath("KITS"));
+    char fresh[32];
+    strcpy(fresh, ownPath("KITS/KEEP.NEW"));   // never a kit to beginKits: the old file has the name until this one reads back whole
+    FRESULT r = openWrite(gFile, fresh, FA_CREATE_ALWAYS | FA_WRITE);
     if (r != FR_OK) { saveError_ = (int)r; return false; }
     bool ok = true;
     UINT did = 0;
@@ -1414,19 +1440,19 @@ bool Card::saveKit(const app::Kit& kit, const app::SampleLib& lib) {
     }
     const FRESULT closed = f_close(&gFile);
     if (ok && closed != FR_OK) { ok = false; r = closed; }
-    if (!ok) { saveError_ = r != FR_OK ? (int)r : 100; f_unlink(kNew); return false; }   // (100: the card is full)
-    if (!fileIs(kNew, bytes, crc32(gCheckMap, bytes))) { saveError_ = 101; f_unlink(kNew); return false; }
-    char path[sizeof("CATHODE/KITS/") + kKitNameMax];
+    if (!ok) { saveError_ = r != FR_OK ? (int)r : 100; f_unlink(fresh); return false; }   // (100: the card is full)
+    if (!fileIs(fresh, bytes, crc32(gCheckMap, bytes))) { saveError_ = 101; f_unlink(fresh); return false; }
+    char path[sizeof("MY FOLLY/KITS/") + kKitNameMax];
     kitPath(path, kit.name);
     r = f_unlink(path);
-    if (r == FR_OK || r == FR_NO_FILE) r = f_rename(kNew, path);
-    if (r != FR_OK) { saveError_ = (int)r; f_unlink(kNew); return false; }
+    if (r == FR_OK || r == FR_NO_FILE) r = f_rename(fresh, path);
+    if (r != FR_OK) { saveError_ = (int)r; f_unlink(fresh); return false; }
     return true;
 }
 
 bool Card::deleteKit(const char* name) {
     if (!name[0] || !beginWrite()) return false;
-    char path[sizeof("CATHODE/KITS/") + kKitNameMax];
+    char path[sizeof("MY FOLLY/KITS/") + kKitNameMax];
     kitPath(path, name);
     const FRESULT r = f_unlink(path);
     return r == FR_OK || r == FR_NO_FILE;
@@ -1646,7 +1672,7 @@ bool Card::loadSplash(gfx::Backdrop& bd) {
     return ok;
 }
 
-// ---- project slots: two files taken in turn, /CATHODE/PROJn.DBP and PROJn.BAK. A save writes over the older one, reads it back, and only then counts: the
+// ---- project slots: two files taken in turn, PROJn.DBP and PROJn.BAK. A save writes over the older one, reads it back, and only then counts: the
 // newest whole file is the project, and the one before it is what a damaged save falls back to. Nothing is renamed: FatFs's rename is two directory writes, and a power
 // cut between them leaves two names on one chain. A mark at the end of the file (after what readProject reads) counts the saves; a file without one is from
 // before this, and is older than anything with one.
@@ -1946,10 +1972,8 @@ Card::Work Card::loadWork(Project& pj, Project& scratch, const SampleLib& lib, W
 }
 
 namespace {
-// A file of the kept work, copied under another name and read back
-bool copyWork(int which, const char* to) {
-    char from[32];
-    slotPath(from, kCardSlots, kSlotExt[which]);
+// A song's file, copied under another name and read back
+bool copySong(const char* from, const char* to) {
     if (f_open(&gSample, from, FA_READ) != FR_OK) return false;
     bool ok = openWrite(gFile, to, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK;
     uint32_t bytes = 0, crc = 0;
@@ -1965,7 +1989,77 @@ bool copyWork(int which, const char* to) {
     f_close(&gSample);
     return ok && fileIs(to, bytes, crc);
 }
+bool copyWork(int which, const char* to) {
+    char from[32];
+    slotPath(from, kCardSlots, kSlotExt[which]);
+    return copySong(from, to);
+}
+
+// A power cut inside the rename leaves both names on one folder, which the check refuses as files that overlap. The old name goes, and only the name: its
+// entry in the root is marked deleted, as FatFs would have done next.
+void dropOldName(uint32_t folder) {
+    if (SDFatFS.fs_type != FS_FAT32) return;
+    uint32_t c = (uint32_t)SDFatFS.dirbase;
+    for (uint32_t n = 0; c >= 2 && c < SDFatFS.n_fatent && n < SDFatFS.n_fatent; ++n) {
+        for (uint32_t s = 0; s < SDFatFS.csize; ++s) {
+            const uint32_t lba = (uint32_t)SDFatFS.database + (c - 2) * SDFatFS.csize + s;
+            if (disk_read(0, gBuf, lba, 1) != RES_OK) return;
+            for (uint8_t* d = gBuf; d < gBuf + kSectorBytes; d += 32) {   // count-ok: FAT's directory entry
+                if (d[0] == 0) return;
+                const uint32_t at = (uint32_t)d[21] << 24 | (uint32_t)d[20] << 16 | (uint32_t)d[27] << 8 | d[26];
+                if (memcmp(d, "CATHODE    ", 11) != 0 || !(d[11] & AM_DIR) || at != folder) continue;
+                d[0] = 0xE5;
+                disk_write(0, gBuf, lba, 1);
+                f_mount(nullptr, SDPath, 0);   // (FatFs may have the sector in its window)
+                return;
+            }
+        }
+        if (disk_read(0, gBuf, (uint32_t)SDFatFS.fatbase + c / 128, 1) != RES_OK) return;   // count-ok: FAT32 entries in a sector
+        c = presetRd32(gBuf + c % 128 * 4) & 0x0FFFFFFFu;
+    }
+}
 }  // namespace
+
+// The one time a start writes, but for a preset cut in the middle: a card whose folder still has the old name. The check comes first, as before any write.
+void Card::settleHome() {
+    if (locked_) return;
+    if (gOldHome) {
+        if (beginWrite() && f_rename(kOldHome, kHome) == FR_OK) gOldHome = false;
+        return;
+    }
+    const uint32_t old = folderAt(kOldHome);
+    if (!old) return;
+    if (old == folderAt(kHome)) {
+        dropOldName(old);
+        mounted_ = mountVolume();
+        return;
+    }
+    // Both: an older build was on this card since, or a backup was copied on. Its songs come over, each to its own row or the first free one, and what else
+    // is in there stays there. Copied, read back, then deleted: a cut in between leaves a song twice, never not at all.
+    for (int slot = 0; slot < kCardSlots; ++slot) {
+        SlotFile f[2];   // count-ok: a slot's two files
+        gOldHome = true;
+        const bool seen = lookAt(slot, 0, f[0]) && lookAt(slot, 1, f[1]);
+        const int which = newest(f);
+        char from[2][32], to[32];
+        for (int i = 0; i < 2; ++i) slotPath(from[i], slot, kSlotExt[i]);   // count-ok: a slot's two files
+        gOldHome = false;
+        if (!seen) return;
+        if (which < 0) continue;
+        if (!beginWrite()) return;
+        int row = -1;
+        for (int k = 0; k < kCardSlots && row < 0; ++k) {
+            const int at = (slot + k) % kCardSlots;
+            if (!lookAt(at, 0, f[0]) || !lookAt(at, 1, f[1])) return;
+            if (newest(f) < 0 && !someoneElses(f)) row = at;
+        }
+        if (row < 0) return;   // (every one taken)
+        slotPath(to, row, kSlotExt[0]);
+        if (!copySong(from[which], to)) { f_unlink(to); return; }
+        f_unlink(from[1 - which]);
+        f_unlink(from[which]);
+    }
+}
 
 bool Card::copyWorkAside() {
     if (!mounted() || !beginWrite()) return false;
@@ -1974,14 +2068,17 @@ bool Card::copyWorkAside() {
     const int which = newest(f);
     if (which < 0) return false;
     dropRead();   // (its file is the second one here)
-    return copyWork(which, "CATHODE/CRASH.DBP");
+    char to[32];
+    strcpy(to, ownPath("CRASH.DBP"));
+    return copyWork(which, to);
 }
 
 // The kept work is not what this device loaded or kept last: the card came in after the start, SHIFT was held, or it is another card. Two keeps would
 // write over both its files, so a song that is in no slot gets the first free one.
 bool Card::keepEarlierWork(int which) {
     dropRead();
-    char to[32] = "CATHODE/KEPT.DBP";   // (every slot taken)
+    char to[32];
+    strcpy(to, ownPath("KEPT.DBP"));   // (every slot taken)
     bool slot = false;
     for (int i = 0; i < kCardSlots && !slot; ++i) {
         SlotFile f[2];   // count-ok: a slot's two files

@@ -1,5 +1,6 @@
 // Aftershock kernel. Integer only; the face (drawing) is in AftershockFace.cpp.
 //
+// (A player reads GAP for WIDTH, and "answers" for echoes: an echo is what the delay makes.)
 // A heard hit of velocity v starts a pulse at position x in a corridor of width W ticks. It echoes off
 // each wall in turn, so echoes fall alternately 2x and 2(W - x) ticks apart: POSITION at the centre gives
 // even echoes, off centre a long-short shuffle. Each echo keeps ABSORB of the velocity before it and the
@@ -201,7 +202,7 @@ DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
 
 const WorldDesc kDesc = {
     core::unit::Aftershock, "Aftershock",
-    {{"WIDTH", 72}, {"POSITION", 64}, {"ABSORB", 64}, {"DRIFT", 64}},
+    {{"GAP", 72}, {"POSITION", 64}, {"ABSORB", 64}, {"DRIFT", 64}},
     kChannels,
     {"FIRST", "SECOND", "TAIL"},
     {"TENSION", "PHASE", "SPREAD"},
@@ -211,7 +212,7 @@ const WorldDesc kDesc = {
 };
 
 const WorldPreset kPreset[kPresets] = {
-    {"Echo corridor", {72, 64, 64, 64}},   // even 8ths, about a bar of tail
+    {"Corridor", {72, 64, 64, 64}},   // even 8ths, about a bar of tail
     {"Shuffle", {40, 92, 72, 64}},         // a 16th corridor entered off centre: long-short, a triplet swing
     {"Dropped ball", {120, 64, 24, 30}},   // a quarter that closes: the roll speeds up to its end
     {"Seismic", {40, 64, 40, 100}},        // a 16th that opens: Omori's thinning tail

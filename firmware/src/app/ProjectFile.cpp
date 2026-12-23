@@ -22,37 +22,12 @@ namespace app {
 #error "the project file is little-endian (host and Cortex-M7 both are)"
 #endif
 
-namespace {
-constexpr uint32_t kNibbleBits = 4, kNibbles = 1u << kNibbleBits;
-struct CrcTable {   // CRC-32, half a byte a step (a bit a step cost 46 instructions a byte; a byte a step takes 1 KB of flash)
-    uint32_t of[kNibbles];
-    constexpr CrcTable() : of{} {
-        for (uint32_t i = 0; i < kNibbles; ++i) {
-            uint32_t c = i;
-            for (uint32_t k = 0; k < kNibbleBits; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
-            of[i] = c;
-        }
-    }
-};
-constexpr CrcTable kCrc;
-}  // namespace
-
-uint32_t crc32(const void* data, size_t len, uint32_t crc) {
-    const uint8_t* p = static_cast<const uint8_t*>(data);
-    crc = ~crc;
-    while (len--) {
-        crc ^= *p++;
-        crc = (crc >> kNibbleBits) ^ kCrc.of[crc & (kNibbles - 1)];
-        crc = (crc >> kNibbleBits) ^ kCrc.of[crc & (kNibbles - 1)];
-    }
-    return ~crc;
-}
-
 // The project file is NMPJ (v10 below), written and read with the registries. DBPJ, the file before the flip, has no importer (sequencing-plan
 // decision 5): its reader went with the type flip (X04).
 // Until the sampler is a registry row (X04 phase 2), the registries don't know its ranges: today's page tables clamp them here.
-static int gOldSounds = 0;
+static int gOldSounds = 0, gOldLocksLost = 0;
 int oldSoundsConverted() { return gOldSounds; }
+int oldLocksLost() { return gOldLocksLost; }
 
 // STACK in the file: 2 was the only ninth until 2026-12-22, and it kept every flat ninth, so it still says that one, and 3 the ninth that eases them.
 static uint8_t fileStack(uint8_t stack) {
@@ -154,18 +129,19 @@ static void convertOldSynth(Project& pj, int lane) {
             if (!any) continue;
             int stepTrim = 0;
             old_synth::toPrism(step, v, &stepTrim);
-            // One old knob can need more locks than a step holds (a louder OSC 2 trades places with OSC 1): then the least heard are left out.
-            const auto lock = [&](int i) { if (v[i] != so.params[i] && !pr::needs(v, i)) setLock(g, pos, (uint8_t)i, v[i]); };
+            // One old knob can need more locks than a step holds (a louder OSC 2 trades places with OSC 1): then the least heard are left out, and counted.
+            // (True: it is in, or none is needed.)
+            const auto lock = [&](int i) { return v[i] == so.params[i] || pr::needs(v, i) || setLock(g, pos, (uint8_t)i, v[i]); };
             lock(pr::MODEL);
             raiseStep(pj, g, lane, pos, stepTrim - trim);
-            if (old_synth::pan(step) != old_synth::pan(old)) setLock(g, pos, kLockColour + col::PAN, (int16_t)old_synth::pan(step));
+            if (old_synth::pan(step) != old_synth::pan(old) && !setLock(g, pos, kLockColour + col::PAN, (int16_t)old_synth::pan(step))) ++gOldLocksLost;
             for (const uint8_t i : kHeardFirst) lock(i);
-            for (int i = 0; i < pr::kParams; ++i) lock(i);
+            for (int i = 0; i < pr::kParams; ++i) if (!lock(i)) ++gOldLocksLost;   // (every knob: one that found no room above finds none here)
         }
 }
 
 static void sanitizeTodaysPages(Project& pj) {
-    gOldSounds = 0;
+    gOldSounds = gOldLocksLost = 0;
     auto clampPage = [](int16_t* v, int page) {
         for (int i = 0; i < kParamsPerPage; ++i) {
             const ParamDef& d = pageDef(page).p[i];

@@ -75,7 +75,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         "kits=%d kits_skipped=%d\r\n"
         "boot_ms=%lu card_check_ms=%lu card_checked_at_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu play_delay_us_max=%lu card_restarts=%lu play_keeps=%lu play_keeps_failed=%lu play_keep_pass_ms_max=%lu\r\n"
         "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
-        "staged sd_clkdiv=%d cpu_520=%d lcd_pass_us=%lu\r\n",
+        "staged sd_clkdiv=%d cpu_520=%d lcd_pass_us=%lu audio_ahead=%d fill_load=%d\r\n",
         kBuildId, (unsigned long)now, (unsigned long)SystemCoreClock,
         (unsigned long)opt, (unsigned long)((opt >> 2) & 1u), (unsigned long)(opt & 3u),
         (unsigned long)fpd, (unsigned long)((fpd >> 24) & 1u), (unsigned long)((fpd >> 25) & 1u),
@@ -98,7 +98,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
         DBOY_SD_CLKDIV, DBOY_CPU_520,
-        (unsigned long)gLcdPassUs);
+        (unsigned long)gLcdPassUs, DBOY_AUDIO_AHEAD, DBOY_FILL_LOAD);
     if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "boot_at");
     for (int i = 0; i < gBoot.count && n > 0 && n < (int)cap; ++i) n += snprintf(t + n, cap - n, " %s=%lu", gBoot.at[i].name, (unsigned long)gBoot.at[i].ms);
     if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "\r\n");

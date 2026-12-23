@@ -53,6 +53,8 @@ struct UiFrameState {
     int voices[kSounds] = {};    // the voices each part has sounding (the MIXER meters)
     float level[kSounds] = {};   // what each lane adds to the mix, 0..1 of full scale (the MIX page; 0 elsewhere)
     int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
+    const int16_t* scope = nullptr; // what the lane on show just sounded like, after its effects: gfx/Spectrum.h's samples, null: can't be read (FX)
+    int scopeHead = 0;          // ... the oldest of them
     float duck = 0.0f;          // how far DUCK's envelope is down now, 0..1, its DEPTH in it (MIX and COLOUR; 0 elsewhere)
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
     uint32_t turnMs = kLongAgoMs;   // since a knob last turned
@@ -65,6 +67,7 @@ struct UiFrameState {
     int chaseWay = 0;           // ... and which way it is running: 1 up, -1 down, 0: it is there
     uint32_t nowMs = 0;         // when this frame is: what eases from picture to picture goes by it
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
+    uint8_t hitSlice = 0;       // Transport::hitSlice, the selected lane's
     bool sounding = false;      // that lane has a voice sounding (or was struck a moment ago and is about to)
     bool plays = false;         // its picture plays: the transport runs, or a hit by hand still plays out in it
     const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none

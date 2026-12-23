@@ -61,7 +61,7 @@ static void drawDuckRow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 
 const Backdrop* fxBackdrop(const Ui& ui) {
     static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
-    if (ui.face() == FxMode::DESK) return views::backdropOf(core::unit::EveningLake);
+    if (ui.face() == FxMode::DESK) return laneFxBackdrop(ui);
     if (ui.fxRow() == FxMode::ROW_SETUP) return nullptr;
     if (ui.fxRow() != FxMode::ROW_SEND_A && ui.fxRow() != FxMode::ROW_SEND_B) return byNight(views::backdropOf(ui.project().sounds[ui.part()].engine));
     return views::backdropOf(kUnits[clampi(ui.project().fx.slots[ui.fxRow() == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1)]);

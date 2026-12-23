@@ -72,7 +72,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
         if (name == "fxreverb") id = core::unit::FxReverb;
         if (name == "fxchorus") id = core::unit::FxChorus;
         if (name == "movers") id = core::unit::Movers;
-        if (name == "eveninglake") id = core::unit::EveningLake;
+        if (name == "theatre") id = core::unit::Theatre;
         if (id != core::kNoUnit && cast) id = (core::UnitId)(id + gfx::kCast);
         if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
         std::ifstream file(dir + file_ + ".nbd", std::ios::binary);
@@ -83,7 +83,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
     return shelf;
 }
 
-// The start-up picture's scenery, as the card holds it (CATHODE/BD/SPLASH.NBD; tools/art/splash.py writes content/art/splash.nbd)
+// The start-up picture's scenery, as the card holds it (MY FOLLY/BD/SPLASH.NBD; tools/art/splash.py writes content/art/splash.nbd)
 inline const gfx::Backdrop* splashScenery() {
     static gfx::Backdrop bd;
     static std::vector<uint8_t> bytes;

@@ -5,7 +5,8 @@
 
 namespace gfx::page {
 
-void drawLaneFx(Canvas& cv, const Ui& ui, const UiFrameState& f);   // FX: the lane picked, on the evening lake
+const Backdrop* laneFxBackdrop(const Ui& ui);
+void drawLaneFx(Canvas& cv, const Ui& ui, const UiFrameState& f);   // FX: the lane picked, on the paper theatre's stage
 
 }  // namespace gfx::page
 
