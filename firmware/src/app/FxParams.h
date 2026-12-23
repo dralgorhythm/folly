@@ -20,8 +20,10 @@ constexpr int kFxModel = 8, kFxCharacter = 9;   // count-ok: the value indices a
 constexpr int kFxValues = 10;                   // count-ok: eight knobs + two (DELAY, REVERB: MODEL, CHARACTER)
 // COMP stores three values more (N09, B16): DUCK DEPTH and DUCK RELEASE, the master of fx/Duck (each sound's COLOUR DUCK is its amount), and
 // DUCK SOURCE, the lane whose hits pump the others (setup). FX's DUCK row has them; DEPTH and RELEASE also move by a lock, a card or TEMP.
-constexpr int kFxDuckDepth = 8, kFxDuckRelease = 9, kFxDuckSource = 10;   // count-ok: COMP's value indices after the eight knobs
-constexpr int kCompValues = kFxDuckSource + 1;
+constexpr int kFxDuckDepth = 8, kFxDuckRelease = 9, kFxDuckSource = 10, kFxFollow = 11;   // count-ok: COMP's value indices after the eight knobs
+// FOLLOW: how much of the pump is the source as it sounds, and not that it started (fx/Duck.h). 0 is the pump of every song made before it had
+// one, so that is what a file, a kit or a Starter without it plays; an empty project starts at the top (app/FactoryProjects.cpp).
+constexpr int kCompValues = kFxFollow + 1;
 constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for later (always 0)
 constexpr int kSendsUsed = 3;
 constexpr int kFxParts = cap::kSounds;   // a row per sound
@@ -62,7 +64,7 @@ struct FxParamDef {
 const char* fxViewName(int view);
 const FxParamDef& fxDef(int view, int i);   // (FX_SENDS: i 0..2 are DELAY, REVERB, CHORUS)
 int fxCount(int view);                      // knobs in the view that hold a value
-int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB, the three DUCK values for COMP
+int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB, PUMP's four for COMP
 inline int fxMax(const FxParamDef& d) { return d.list ? d.nList - 1 : 127; }
 int16_t decayFromOld(int16_t v);            // REVERB DECAY as songs stored it while it ended at 12 s: the stop nearest that tail now
 constexpr int kSpringDampTop = 64;          // SPRING's springs carry nothing over 4 kHz (fx/FxSpring.cpp kDampMaxHz), half-way up REVERB's DAMP

@@ -324,6 +324,24 @@ inline void tempScope(int gi, uint32_t samplers, Fn&& fn) {   // fn(off, len, wi
     tempWalk(gi, samplers, (void*)&fn, [](void* c, size_t off, size_t len, int wide, bool glide) { (*(F*)c)(off, len, wide, glide); }, nullptr);
 }
 
+// The values of a run (tempScope's `len` and `wide`) that differ between two copies of it: fn(byte in the run). Nearly all of them are alike, and the audio
+// waits while they are looked through, so it goes by the word.
+template <class Fn>
+inline void eachChanged(const uint8_t* was, const uint8_t* now, size_t len, int wide, Fn&& fn) {
+    const uint8_t* const from = now;
+    const uint8_t* const end = now + len;
+    while (now < end) {
+        if (end - now >= 4) {
+            uint32_t x, y;
+            memcpy(&x, was, 4);
+            memcpy(&y, now, 4);
+            if (x == y) { was += 4; now += 4; continue; }
+        }
+        for (const uint8_t* const stop = end - now > 4 ? now + 4 : end; now < stop; was += wide, now += wide)
+            if (memcmp(was, now, (size_t)wide) != 0) fn((size_t)(now - from));
+    }
+}
+
 // The sounds a sampler plays, for tempRanges. (The engine byte is guarded, so the answer holds through a turn TEMP takes.)
 inline uint32_t tempSamplers(const Project& pj) {
     uint32_t m = 0;
@@ -431,24 +449,15 @@ class Temp {
         if (came) cardsCame(pj, gi, smp, held);
         if (!held) return Off;
         if (setup && !came) return Setup;   // (a card may have moved the guard: then it is not the turn's doing)
-        int need = 0;
-        size_t k = 0;
-        tempScope(gi, smp, [&](size_t off, size_t len, int wide, bool) {
-            for (size_t b = 0; b < len; b += (size_t)wide)
-                if (memcmp(before_ + k + b, p + off + b, (size_t)wide) != 0 && !logged((uint32_t)(off + b))) ++need;
-            k += len;
-        });
-        if (log_.n + need > cap::kTempEdits) {   // no room for all of it: the turn is undone (scope only: the guard did not move)
-            k = 0;
-            tempScope(gi, smp, [&](size_t off, size_t len, int, bool) { memcpy(p + off, before_ + k, len); k += len; });
-            return Full;
-        }
         const size_t worlds = parts::worldsAt(gi);
-        k = 0;
+        const uint8_t had = log_.n, shadowed = log_.worlds;
+        bool full = false;
+        size_t k = 0;
         tempScope(gi, smp, [&](size_t off, size_t len, int wide, bool glide) {
-            for (size_t b = 0; b < len; b += (size_t)wide) {
+            eachChanged(before_ + k, p + off, len, wide, [&](size_t b) {
                 const uint32_t at = (uint32_t)(off + b);
-                if (memcmp(before_ + k + b, p + at, (size_t)wide) == 0 || logged(at)) continue;
+                if (full || logged(at)) return;
+                if (log_.n == cap::kTempEdits) { full = true; return; }
                 TempEdit e;
                 e.off = at;
                 e.wide = (uint8_t)wide;
@@ -459,9 +468,16 @@ class Temp {
                 if (at >= worlds && at < worlds + cap::kWorldSlots * sizeof(WorldSetup)) shadow(pj, gi, (int)((at - worlds) / sizeof(WorldSetup)), at, e.home);
                 log_.e[log_.n] = e;
                 log_.n = (uint8_t)(log_.n + 1);
-            }
+            });
             k += len;
         });
+        if (full) {   // no room for all of it: the turn is undone (scope only: the guard did not move)
+            log_.n = had;
+            log_.worlds = shadowed;
+            k = 0;
+            tempScope(gi, smp, [&](size_t off, size_t len, int, bool) { memcpy(p + off, before_ + k, len); k += len; });
+            return Full;
+        }
         return Taken;
     }
 
@@ -471,12 +487,11 @@ class Temp {
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
         size_t k = 0;
         tempRanges(gi, [&](size_t off, size_t len, int wide, bool) {
-            for (size_t b = 0; b < len; b += (size_t)wide) {
-                if (memcmp(before_ + k + b, p + off + b, (size_t)wide) == 0) continue;
+            eachChanged(before_ + k, p + off, len, wide, [&](size_t b) {
                 int16_t was = before_[k + b];
                 if (wide == 2) memcpy(&was, before_ + k + b, 2);
                 fn(TempEdit{(uint32_t)(off + b), was, (uint8_t)wide, 0});
-            }
+            });
             k += len;
         }, [](size_t, size_t) {}, tempSamplers(pj));
     }
@@ -544,7 +559,16 @@ class Temp {
     static uint32_t guardHash(const Project& pj, int gi, uint32_t samplers) {   // of what a turn TEMP takes never changes
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
         uint32_t h = 2166136261u;
-        const auto hash = [&](size_t off, size_t len) { for (size_t i = 0; i < len; ++i) h = (h ^ p[off + i]) * 16777619u; };
+        const auto hash = [&](size_t off, size_t len) {   // (a word at a time, the high bits folded back down: most of a Ground, twice in every turn)
+            const uint8_t* at = p + off;
+            for (; len >= sizeof(uint32_t); at += sizeof(uint32_t), len -= sizeof(uint32_t)) {
+                uint32_t w;
+                memcpy(&w, at, sizeof w);
+                h = (h ^ w) * 16777619u;
+                h ^= h >> 15;
+            }
+            for (; len; ++at, --len) h = (h ^ *at) * 16777619u;
+        };
         tempWalk(gi, samplers, (void*)&hash, nullptr, [](void* c, size_t off, size_t len) { (*(decltype(hash)*)c)(off, len); });
         return h;
     }

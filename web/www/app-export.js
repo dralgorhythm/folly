@@ -17,17 +17,20 @@ function zip(files) {
   const end = Uint8Array.from([0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...le16(files.length), ...le16(files.length), ...le32(d.length), ...le32(at), 0, 0]);
   return new Blob([...parts, d, end]);
 }
+export function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
 export function createExporter() {
   const done = [];   // {name, size} of every file handed over, in order
   return {
     save(files) {
       done.push(...files.map((f) => ({ name: f.name, size: f.bytes.length })));
       const single = files.length === 1, bytes = single ? files[0].bytes : zip(files);
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
-      a.download = single ? files[0].name : "Folly stems.zip";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      download(new Blob([bytes], { type: "application/octet-stream" }), single ? files[0].name : "Folly stems.zip");
     },
     get done() { return done; },
   };

@@ -28,6 +28,9 @@ struct StonesSeen {
     uint32_t ms = 0;            // as of when
     float gap = 4.0f, low = 0.0f, high = 1.0f;   // the closest two, in steps, and a melody's lowest and highest note: what sizes them, eased too
     float lightX = 0.0f, lightY = 0.0f;
+    static constexpr int kEdges = 4;
+    float mist[kEdges] = {};    // NOTES: the notes REACH, RANGE, RANGE and REACH end at, from the lowest
+    float part = 1.0f;          // how much of its way each thing went in this picture
 
     // On to `now`, towards a pattern of `n` hits (at most cap::kMaxSteps) over `len` steps.
     void follow(const Stone* hits, int n, int len, int onLane, int ofKind, uint32_t now);
