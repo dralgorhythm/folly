@@ -26,6 +26,8 @@ class Duck {
     void set(float releaseMs, float depth01, float follow01 = 0.0f);
     // a start of the source lane, `offset` samples into the coming process() call
     void hit(int offset);
+    // FOLLOW hears another sound from here on: how loud the last one got says nothing about it
+    void newSource() { loudest_ = peak_ = 0.0f; }
     // the envelope for samples [base, base + n) of the call into env; false (env untouched) when it is at rest and no start falls in it.
     // keyL, keyR: the source's own sound in those samples (null: it is silent), for FOLLOW
     bool render(float* env, int base, int n, const float* keyL = nullptr, const float* keyR = nullptr) {
