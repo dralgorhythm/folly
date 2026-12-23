@@ -7,8 +7,8 @@ one-hour review from an open-source lawyer before the first public binary.
 
 ## Verdict
 
-A renamed release is fine and stays **GPL-3.0-or-later**, however much we rewrite. The code is still about 80%
-Nemesis by line (section d), so "based on Nemesis" is the true credit today. Three things block a public release
+A renamed release is fine and stays **GPL-3.0-or-later**, however much we rewrite. About a quarter of the
+firmware's lines are still Nemesis's (section d), so "based on Nemesis" is the true credit today. Three things block a public release
 now: the repository is private and the shipped notices point at Ulf Sandfrost's source, not ours (b1); nothing
 says the work was modified, or when (b3); and the Nemesis name is on the splash, the site and the firmware file
 (c1). The fourth, the preset protocol's SysEx ID `0x7D` (c4), went with the protocol (WB01 #342). None needs a code rewrite.
@@ -103,6 +103,21 @@ that talk to it over MIDI or files. What it forbids: shipping a binary without t
 
 ## (d) How much is still inherited
 
+**Counted again on 2026-12-22 at `791b0c5`**, by whether a line of today's file also stands somewhere in the import `0920a03` (lines of 12 characters or
+more without their spaces; no generated `Fonts.cpp`). Not the first count's method: a line that merely looks alike counts too, and one that was reworded does not.
+
+| Area | Lines | From Nemesis |
+|---|---|---|
+| Firmware we ship (`firmware/src` + `firmware/dsp`) | 63,766 | 27% |
+| `firmware/dsp` (amp, compressor, reverb and delay cores) | 6,552 | 97% |
+| `firmware/src` | 57,214 | 19% |
+| ...of which `codec/` 92%, `midi/` 83%, `audio/` 35%, `board/` 31%, `app/` and `gfx/` 14%, `engines/` 3%, `worlds/` 2% | | |
+| Website (`web/www`) | 1,653 | 43% |
+
+So "a modified version of Nemesis" and "based on Nemesis" stay the true credit, and so does "much of what is under them is not [new]" on the credits page.
+
+The first count, 2026-12-20:
+
 Method: `git blame -w -M -C` at `1c7c110`, lines still attributed to the import commit `0920a03`. Moves across
 files in separate commits count as new, so these are lower bounds.
 
@@ -115,9 +130,7 @@ files in separate commits count as new, so these are lower bounds.
 | Website (`web/`) | 8,544 | 90% |
 | Tests | 28,070 | 42% |
 
-So today the honest credit is "based on Nemesis by Ulf Sandfrost", not "inspired by". Re-run the blame at release
-(the one-liner is in the R00 PR description) and pick the wording then: if the DSP fork is replaced (lean voice,
-new engines) the figure drops sharply, because it is half the firmware.
+The figure fell because the DSP fork, half the firmware then, was replaced by new engines.
 
 ## Gaps found and who closes them
 

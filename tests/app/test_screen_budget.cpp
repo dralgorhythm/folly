@@ -110,7 +110,7 @@ const std::vector<View>& budgetViews() {
         {"WORLD aftershock", [](Rig& r) { r.starter("S02", 1, 0); }, nullptr},
         {"WORLD ringing", [](Rig& r) { r.starter("S03", 2, 0); }, nullptr},
         {"WORLD loom", [](Rig& r) { r.starter("S05", 2, 0); }, nullptr},
-        {"WORLD constellation", [](Rig& r) { r.starter("S06", 3, 0); }, nullptr},
+        {"WORLD constellation", [](Rig& r) { r.starter("S06", 3, 0); r.ui->tick(); }, nullptr},
         {"WORLD tombola", [](Rig& r) { r.starter("S07", 2, 0); }, nullptr},
         {"WORLD traffic", [](Rig& r) { r.starter("S08", 1, 0); }, nullptr},
     };

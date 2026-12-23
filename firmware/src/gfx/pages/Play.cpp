@@ -78,11 +78,15 @@ static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, con
 static void drawEmbers(Canvas& cv, const UiFrameState& f) {
     constexpr int kEmbers = cap::kStepsPerBar * 4, kW = 8, kFloor = 84;   // count-ok: four embers a step
     static constexpr uint8_t kHigh[cap::kRanks] = {4, 9, 15, 23};
-    const int e = f.energy < cap::kRanks ? f.energy : cap::kRanks - 1;
+    // (between two levels while it climbs or sinks; frost whitens it)
+    const float heat = f.moments.heat < 0.0f ? 0.0f : f.moments.heat > cap::kRanks - 1 ? (float)(cap::kRanks - 1) : f.moments.heat;
+    const int e = (int)heat, up = (int)((heat - (float)e) * 255.0f), over = e + 1 < cap::kRanks ? e + 1 : e;
+    const int tall = kHigh[e] * 255 + (kHigh[over] - kHigh[e]) * up;
+    const uint32_t c = mix(kFrost, mix(kHeat[over], kHeat[e], up), (int)(f.moments.frost * 150.0f));
     const int at = f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep % cap::kStepsPerBar : -1;
     for (int k = 0; k < kEmbers; ++k) {
-        const int h = 2 + kHigh[e] * (5 + (k * 7 + k / 3 * 5) % 6) / 10;   // an uneven bed, the same every time
-        cv.fill(kTrackX + k * (kTrackW + 3) / kEmbers, kFloor - h, kW, h, kHeat[e], k / 4 == at ? 255 : 130, 2);
+        const int h = 2 + tall * (5 + (k * 7 + k / 3 * 5) % 6) / 2550;   // an uneven bed, the same every time
+        cv.fill(kTrackX + k * (kTrackW + 3) / kEmbers, kFloor - h, kW, h, c, k / 4 == at ? 255 : 130, 2);
     }
 }
 

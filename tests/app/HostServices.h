@@ -177,6 +177,7 @@ class HostServices : public app::Services {
     int songsLanded = 0;
     void songWaits(const app::Project* pj) override { songWaiting = pj; }
     bool songReady() override { return songSamplesIn; }
+    bool songLost() override { return songWaiting && !songSamplesIn && pulled; }
     void songLanded() override { songWaiting = nullptr; ++songsLanded; }
     bool keepsPlaying() override { return canKeepPlaying; }
     bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override {
