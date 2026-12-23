@@ -72,6 +72,11 @@ inline const gfx::BackdropShelf& testBackdrops() {
         if (name == "fxreverb") id = core::unit::FxReverb;
         if (name == "fxchorus") id = core::unit::FxChorus;
         if (name == "movers") id = core::unit::Movers;
+        if (name == "theatre") id = core::unit::Theatre;
+        if (name == "ricehill") id = core::unit::RiceHill;
+        if (name == "forge") id = core::unit::Forge;
+        if (name == "ciderpress") id = core::unit::CiderPress;
+        if (name == "sunfield") id = core::unit::SunField;
         if (id != core::kNoUnit && cast) id = (core::UnitId)(id + gfx::kCast);
         if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
         std::ifstream file(dir + file_ + ".nbd", std::ios::binary);
