@@ -365,8 +365,21 @@ void Instrument::syncParts() {
     // the parts whose values moved since the last block (eff is now this block's). A pedal can move an engine's knob on every lane at once: until
     // all have followed it, a lane a block does, and none in a block that starts a step's notes. (Not while it is parked: a song's own
     // knobs keep their line. Nor when the notes wait for this block's sounds: binding_)
-    const bool busy = nev_ > 0 || (seq_ && seq_->lineAhead((int)blockFrames_));
-    const uint32_t moved = res_.recompose(!tp_->temp.spread || binding_ > 0 ? kSounds : busy ? 0 : 1);
+    const bool soon = seq_ && seq_->lineAhead(2 * (int)blockFrames_), step = soon && seq_->lineAhead((int)blockFrames_);   // in the next block or this one; in this one
+    const bool busy = nev_ > 0 || step;
+    // What a knob of the panel moved is looked for in turn (Resolver::kLooks), but in every sound at once where the rest must not come late: with a note
+    // played now, after a step line (it played its cards, TEMP landed), when other sounds came, and after one was found: a card, a pedal or a hand often
+    // moves several. For the notes of a step it is done the block before: theirs is the dearest there is. A knob the song turned says whose it is.
+    const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
+    const bool landed = from != soundsFrom_;   // another song or kit since the last block
+    soundsFrom_ = from;
+    const bool every = nev_ > 0 || (step ? !lookedAhead_ : soon) || wasStep_ || landed || syncAll_ || binding_ > 0 || tp_->temp.spread || found_;
+    lookedAhead_ = soon && !step;
+    wasStep_ = step;
+    const uint32_t told = tp_->knobs.touched, look = every ? Resolver::kEvery : res_.inTurn() | told;
+    tp_->knobs.touched = 0;
+    const uint32_t moved = res_.recompose(!tp_->temp.spread || binding_ > 0 ? kSounds : busy ? 0 : 1, look);
+    found_ = moved & ~told;
     if (tp_->temp.spread && !res_.waiting()) tp_->temp.spread = 0;
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
@@ -423,9 +436,6 @@ void Instrument::syncParts() {
     // sound's engine, voices, LEVEL and DUCK are among its watched words), the ladder and its level stand, no bank came or went. Then
     // every sound's pass would rebind the same values and write the same gains, so it is skipped (W11). syncAll_ forces one whole pass.
     if (pj_->fx.comp[app::kFxDuckSource] != duckSource_) { duckSource_ = pj_->fx.comp[app::kFxDuckSource]; fx_.setDuckSource(duckSource_); syncAll_ = true; }   // the old source pumps too now, the new one never does
-    const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
-    const bool landed = from != soundsFrom_;   // another song or kit since the last block
-    soundsFrom_ = from;
     if (!syncAll_ && !anyChanged && !ladderMoved && banksGen == banksSeen_) return;
     const bool all = syncAll_ || ladderMoved || banksMoved, first = syncAll_;
     syncAll_ = false;

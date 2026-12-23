@@ -409,6 +409,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int nextLevel(int goal, float load);
     int waitBlocks_ = 0;             // blocks in a row that have ended with a note waiting
     int laneWait_ = 0;               // blocks the governor's next detail rung has waited for room
+    bool wasStep_ = true;            // the last block had a step line in it (syncParts)
+    bool lookedAhead_ = false;       // the last block looked at every sound for the line in this one
+    bool found_ = false;             // it found a sound moved that nobody had told it of (syncParts)
     int seenGoal_ = -1;              // the level the effects were last thinned to
     static constexpr int kBinding = 2;   // blocks a note waits when its step line changed the sounds
     int binding_ = 0;
