@@ -203,6 +203,38 @@ int main() {
         f.place = 0.3f;
         CHECK(differs(low, p.next(true, 3)) > 2000, "the sweep moves %d art pixels", differs(low, p.next(true)));
     }
+    {
+        scenes::Sill t;
+        const Place cast("sill_cast", 0, nullptr);
+        Place p("sill", 8, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::windowSill(cv, &cast.still, 0x68c8a8, h.opened(), h.dtMs(), t, m); });
+        const auto turned = [&](const char* name, auto& v, auto to) {
+            const auto was = v;
+            const std::vector<uint16_t> before = p.next(false, 40);
+            CHECK(differs(before, p.next(false)) == 0, "the window stands still while nothing plays");
+            v = to;
+            const std::vector<uint16_t> first = p.next(false);
+            CHECK(differs(before, first) > 20, "%s moves %d art pixels in the next picture", name, differs(before, first));
+            const int moved = differs(before, p.next(false, 20));
+            CHECK(moved >= 150, "%s moves %d art pixels", name, moved);
+            if (getenv("SEE")) printf("%s: %d, at last %d\n", name, differs(before, first), moved);
+            v = was;
+        };
+        for (const float sings : {0.0f, 0.7f}) {
+            for (float& l : t.level) l = sings;
+            turned("NOTE", t.note, 0.5f);
+            turned("CHORD", t.up[2], 14);
+            turned("RING", t.ring, 0.75f);
+            turned("RESONATOR-TONE", t.tone, 0.55f);
+            turned("WIDTH", t.width, 0.75f);
+            turned("RESONATOR-LOW CUT", t.lowCut, 0.25f);
+            turned("RESONATOR-WET", t.wet, 0.25f);
+            turned("PIPES", t.pipes, true);
+        }
+        const std::vector<uint16_t> four = p.next(true, 30);
+        t.level[1] = 0.0f;
+        CHECK(differs(four, p.next(true, 30)) > 300, "a note that ends takes its light with it");
+        CHECK(p.used < 24u * 1024u, "RESONATOR leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
     if (fails) printf("%d failed\n", fails);
     else printf("the effects' places: ok\n");
     return fails != 0;
