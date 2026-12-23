@@ -881,6 +881,10 @@ void readFx() {
     r.press("CLEAR");
     r.at("A Ground can play without an effect");
     r.with("SHIFT", "OK"); r.is(r.ground().fxOff && !r.pj->grounds[1].fxOff, "off in this Ground alone"); r.with("SHIFT", "OK"); r.is(!r.ground().fxOff, "and back");
+    r.at("The third effect waits in the wings");
+    while (r.ui->fxRow() > FxMode::ROW_SETUP) r.press("LANE UP");
+    r.turnTo("SLOT A", "CHORUS"); r.is(r.pj->fx.slots[0] == SLOT_CHORUS, "the chorus in A");
+    r.turnTo("SLOT B", "CHORUS"); r.is(r.pj->fx.slots[1] == SLOT_CHORUS && r.pj->fx.slots[0] != SLOT_CHORUS, "in B, and so no longer in A");
 }
 
 void readPerform() {

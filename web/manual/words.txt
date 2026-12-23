@@ -108,6 +108,16 @@ MOD: A slow wobble in the echoes.
 HPF: Keeps low notes out of the echoes.
 RETURN: How loud the effect is.
 
+[FX CHORUS]
+RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.
+DEPTH: How far they drift. The further, the more they go out of tune.
+DELAY: How far behind the sound they are.
+FEEDBACK: Sends them round again: hollow, then like a jet passing.
+WIDTH: How far apart the left and the right copy move.
+TONE: How bright the copies are.
+HPF: Keeps low notes out of them, so a bass stays firm.
+RETURN: How loud the effect is.
+
 [FX SLOTS SEND B]
 SIZE: How big the room is.
 DECAY: How long it lasts. Its top stop is FREEZE.
@@ -188,7 +198,7 @@ TEMPO: SONG, or OWN to give that Ground a tempo and a swing of its own. {{key:HO
 LOOP: At the end, start again or stop.
 STARTER: The Starter that {{key:SHIFT}} with {{key:OK}} deals onto this part's Ground.
 ROUND: The number of the Round that {{key:SHIFT}} with {{key:PRINT}} deals.
-KIT: The sounds the picked part plays on: YOURS, or a factory kit.
+KIT: The sounds the picked part plays on: YOURS, a factory kit, or a kit on the card.
 
 [INFO]
 KEY: The song's home note.
@@ -597,7 +607,7 @@ NotTheLoadedSong: You can only name the song you are in. Load or save it first.
 CloseLockFirst: A step's lock is open. Tap that step to close it.
 NameNeedsALetter: Give the sound a name with at least one letter in it.
 PresetGone: The sound you were replacing is not on the card now. Save it as a new one.
-NoPresetFolder: The card has no `CATHODE/PRESETS` folder. Copy it from the install package.
+NoPresetFolder: Folly could not open its list of sounds. Switch off, check that the card is in, and switch on again.
 PresetListFull: The list can hold no more. Delete some sounds on a computer.
 NameTaken: Another sound has that name. Change a letter.
 CannotSaveThat: There is nothing on this lane that can be saved as a sound.
