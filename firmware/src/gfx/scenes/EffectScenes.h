@@ -27,7 +27,7 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
 // takes it from cold iron to iron out of the fire. The hammer comes down on the hits.
 struct Amp {
     float drive = 0.0f;        // 0..1
-    float tone[3] = {};        // dB: BASS, MID, TREBLE
+    float tone[3] = {};        // dB: BASS, MID, TREBLE   count-ok: the three
     float presence = 0.0f;     // 0..1
     float cab = 0.0f;          // 0..1, from OFF to the largest
     float levelDb = 0.0f;
