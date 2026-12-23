@@ -3,7 +3,8 @@
 A pedalboard switcher or a MIDI controller on the **MIDI IN** socket can change projects, Grounds and the effects
 while you play. The map below works on **every channel**, and any
 other controller can be taught a knob. Notes, pitch bend, the mod wheel and the sustain pedal
-still go to the lanes by their channels, as before (PROJECT > MIDI).
+still go to the lanes by their channels, as before (PROJECT > MIDI). The bend is two semitones either way. It moves
+notes that already sound on every engine but STRING; GRAIN bends with its next grains.
 
 | Message | Does | Values |
 |---|---|---|

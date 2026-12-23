@@ -350,7 +350,7 @@
     X(SlotNotOurs, "SLOT HOLDS SOMETHING ELSE: ROW PICKS ANOTHER") \
     X(PresetNotSaved, "PRESET NOT SAVED") \
     X(NoPresetsHere, "NO PRESETS HERE") \
-    X(NotTheLoadedSong, "NOT THE LOADED SONG") \
+    X(NotTheLoadedSong, "TO NAME A SONG, LOAD OR SAVE IT FIRST") \
     X(CloseLockFirst, "CLOSE THE LOCK FIRST: TAP ITS STEP") \
     X(NameNeedsALetter, "NAME NEEDS A LETTER") \
     X(PresetGone, "NO PRESET TO REPLACE") \

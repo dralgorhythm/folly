@@ -291,6 +291,7 @@ struct EngineLane {
         ctx.arena = desc.arenaBytes == 0 ? nullptr : desc.arenaBytes <= sizeof arena ? arena : nullptr;   // too big: silent, and the count shows it
         if (d->init) d->init(ctx.arena, ctx);
         d->compile(v, ctx, patch);
+        mod = {};
         blocks = 0;
     }
     void block() {
@@ -306,6 +307,11 @@ struct EngineLane {
             d->render(vs, 1, patch, mod, outL + i, r ? r + i : nullptr, n);
             mod.t += (uint32_t)n;
         }
+    }
+    // the pitch never still: a mover on PITCH, or a hand on the wheel (W100). Two semitones either way, a new value every block
+    void bendBlock() {
+        mod.bend = (float)(blocks % 64 - 32) * (1.0f / 192.0f);   // count-ok: a saw of 64 blocks
+        block();
     }
 };
 EngineLane lane;
@@ -1010,7 +1016,9 @@ void pageBlock() {
 
 // song.land, song.land.most: a song changed on the bar (app/SongSwap.h), the interrupt's half alone, to add to the step it falls on. Plain: two
 // songs with no slices, loops or phrases in use, coming in on a Ground (11,076 B change places). Most: every slice map, loop fit and phrase in
-// use, and a full song row with all its changes. An exchange costs the same each way, so every run is the same work.
+// use, and a full song row with all its changes, all of it on the line: what a card on the table asks for. Ground: the same two songs with no
+// card, at the most a Ground can play (a phrase a lane). An exchange costs the same each way, so every run is the same work.
+constexpr app::SongNeed kLandGround{(uint16_t)((1u << cap::kLanes) - 1)};
 app::Project &landA = songKitPj, &landB = kitPj;   // (stress.kit and stress.songkit have run: no room for two more songs)
 void landPrepare(bool most) {
     app::makeStressProject(landA);
@@ -1162,10 +1170,14 @@ const Kernel kKernels[] = {
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
     {"sampler.fine", [] { samplerPrepare(false, 7); }, samplerRun},
+    {"sampler.bend", [] { samplerPrepare(false); sampler.setBend(1.0f / 12.0f); }, samplerRun},   // count-ok: a semitone
     {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::presetValues(engines::metal::kDesc, "CYMBAL")); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::presetValues(engines::fm::kDesc, "BELL")); }, [] { lane.block(); }},
     {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::presetValues(engines::fm::kDesc, "CHORD")); }, [] { lane.block(); }},
+    {"engine.metal.bend", [] { lane.prepare(engines::metal::kDesc, engines::presetValues(engines::metal::kDesc, "CYMBAL")); }, [] { lane.bendBlock(); }},
+    {"engine.fm.chord.bend", [] { lane.prepare(engines::fm::kDesc, engines::presetValues(engines::fm::kDesc, "CHORD")); }, [] { lane.bendBlock(); }},
+    {"engine.modal.bend", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "BELL")); }, [] { lane.bendBlock(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "TOM")); }, [] { lane.block(); }},
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::presetValues(engines::string::kDesc, "PIPE")); }, [] { lane.block(); }},
     {"engine.grain", [] { grainPrepare(false); }, [] { lane.block(); }},
@@ -1187,6 +1199,7 @@ const Kernel kKernels[] = {
     {"mover.waves", moversPrepare, moversRun},
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
+    {"song.land.ground", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, kLandGround); }, 8, true, 0},
     {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last: an instrument more than the rows above leave room for)
 };
 

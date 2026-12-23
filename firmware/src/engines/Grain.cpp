@@ -214,7 +214,7 @@ void spawn(Voice& v, const Patch& P, const ModIn& mod, Grain& g, float wait, flo
     // the draws, always as many and in this order: a knob changes what they do, not which grain gets which
     const float uPos = rnd01(v.rng) * 2.0f - 1.0f, uPitch = rnd01(v.rng) * 2.0f - 1.0f, uPan = rnd01(v.rng) * 2.0f - 1.0f;
     const bool up = rnd01(v.rng) < P.shimmer, back = rnd01(v.rng) < P.reverse;
-    float step = v.ratio * lean::fastExp2(v.pitch + P.tune + mod.listen[3] + P.detune * uPitch + (up ? 1.0f : 0.0f));
+    float step = v.ratio * lean::fastExp2(v.pitch + P.tune + mod.listen[3] + mod.bend + P.detune * uPitch + (up ? 1.0f : 0.0f));
     while (step > (float)kMaxStep) step *= 0.5f;
     // the piece of the sample it plays: kept whole inside it where the sample is long enough
     const float len = (float)v.len, span = size * step;
@@ -447,7 +447,7 @@ const EngineDesc kDesc = {
     kParamDefs, kParams,
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
-    kChords | kNeedsSamples,
+    kChords | kNeedsSamples | kBends,
     {{"POSITION", kSmooth | kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
      {"SIZE", kSmooth | kPerHit | kPerBar, {SIZE, kNoParam}, ListenLaw::Octaves, 2},
      {"DENSITY", kSmooth | kPerHit | kPerBar, {DENSITY, kNoParam}, ListenLaw::Add, 436},
