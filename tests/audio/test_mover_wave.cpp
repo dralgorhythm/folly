@@ -2,6 +2,7 @@
 // the next, two lanes at one rate drifting apart, a replay that differs, a run that restarts itself or never fades in.
 #include <math.h>
 #include <stdio.h>
+#include <initializer_list>
 
 #include "audio/MoverWave.h"
 

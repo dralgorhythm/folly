@@ -844,7 +844,7 @@ endif()
 # cost change is held to: fx_cost_render compares it with tests/fx/golden (60 dB, the "same sound" line of design section 12.3).
 set(FX_SRCS ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp
     ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp ../firmware/src/engines/Colour.cpp)
-set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/DelayCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/GampEffect.cpp
+set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/GampEffect.cpp
     ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp_float STATIC ${FX_DSP_SRCS})
 target_include_directories(fw_dsp_float PUBLIC "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
