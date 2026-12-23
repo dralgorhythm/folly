@@ -202,7 +202,7 @@ static void testAll() {
         const Knob knobs[] = {
             {"LEVEL", false, &s.lanes[4].gain, -9.0f}, {"PAN", false, &s.lanes[4].pan, 0.5f}, {"LOW", false, &s.w.play.tone[0], 6.0f}, {"HIGH", false, &s.w.play.tone[2], 6.0f},
             {"COMP", false, &s.w.play.comp, 0.25f}, {"DELAY", false, &s.w.play.back[0].amount, 0.25f}, {"REVERB", false, &s.w.play.back[1].amount, 0.25f},
-            {"FILTER down", true, &s.w.filter, -0.25f}, {"FILTER up", true, &s.w.filter, 0.25f}, {"WIDTH", true, &s.w.width, -0.5f}, {"LOW", true, &s.w.tone[0], 6.0f}, {"HIGH", true, &s.w.tone[2], 6.0f},
+            {"FILTER down", true, &s.w.filter, -0.25f}, {"FILTER up", true, &s.w.filter, 0.25f}, {"REPEAT up", true, &s.w.repeat, 0.25f}, {"REPEAT down", true, &s.w.repeat, -0.25f}, {"TAPE stops", true, &s.w.tape, -0.25f}, {"TAPE wobbles", true, &s.w.tape, 0.25f}, {"WIDTH", true, &s.w.width, -0.5f}, {"LOW", true, &s.w.tone[0], 6.0f}, {"HIGH", true, &s.w.tone[2], 6.0f},
             {"COMP", true, &s.w.comp, 0.25f}, {"LENGTH", true, &s.w.lengthMs, 100.0f}, {"INTO REVERB", true, &s.w.into, 0.25f}, {"MAIN", true, &s.w.gain, -9.0f}};
         s.w.all = all;
         for (const bool playing : {true, false}) {
