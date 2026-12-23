@@ -162,20 +162,20 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.resonator | 4384 | RESONATOR: four strings on a chord of the song's key, TRIAD, all standing still. With movers on NOTE and TONE about 8,000 |
 | fx.lane.resonator.pipes | 4384 | the same, PIPES |
 | fx.lane.clear | 712 | a line that held an old sound, 2 KB of it cleared a block, 64 blocks for a whole one |
-| fx.lane.amp | 10946 | AMP on CLEAN, WET at a half: the amp a part had, lent to a slot, its level listened to and evened |
-| fx.lane.amp.lite | 6440 | the same as the load control steps it down (fx/AmpLite.h) |
-| fx.lane.amp.crunch | 13410 | the same on CRUNCH |
-| fx.lane.amp.lead | 14469 | the same on LEAD |
-| fx.lane.amp.bass | 14789 | BASS: the dearest model, and 1,194 of it turn the lane's own sound as the amp turns it (#1327). CRUNCH and LEAD do the same; CLEAN and LITE don't |
+| fx.lane.amp | 8808 | AMP on CLEAN, WET at a half: the amp a part had, lent to a slot, its level listened to and evened |
+| fx.lane.amp.lite | 5935 | the same as the load control steps it down (fx/AmpLite.h) |
+| fx.lane.amp.crunch | 10787 | the same on CRUNCH |
+| fx.lane.amp.lead | 11953 | the same on LEAD |
+| fx.lane.amp.bass | 12086 | BASS: the dearest model, and about 850 of it turn the lane's own sound as the amp turns it (#1327). CRUNCH and LEAD do the same; CLEAN and LITE don't |
 | fx.lane.three | 8622 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
 | fx.lane.three.moved | 12358 | the same with all four movers of a lane on them: each effect takes new values every block |
 | fx.scope | 4485 | what a page that draws the sound adds to a block while it is open: ten lanes and the mix at half the rate, mono, with their loudness (#1241). Unasked it is a compare |
 | fx.strip | 1551 | a lane's LOW, MID, HIGH and COMP, all four off their 0, in stereo, with the bench's copy (#1186): one loop. A lane with all at 0 is not called |
 | fx.grit | 2116 | the mix's DRIVE, BITS and RATE, all three up (#1242). At 0 it is a compare |
 | fx.comp | 1894 | COMP, -18 dB, 4:1: one gain every 8 samples with MIX and MAKEUP in it |
-| fx.amp | 10260 | FxAmp, crunch, drive 0.5 |
-| fx.amp.first | 16585 | AMP's first block after a reset or a change of model |
-| fx.amp.turn | 19506 | The same amp with every knob moved at once, as a sound that brings its amp does: the refresh, then the 10 ms glide of the cab, tones worked out every eighth sample; worst block |
+| fx.amp | 8503 | FxAmp, crunch, drive 0.5 |
+| fx.amp.first | 13926 | AMP's first block after a reset or a change of model |
+| fx.amp.turn | 16026 | The same amp with every knob moved at once, as a sound that brings its amp does: the refresh, then the 10 ms glide of the cab, tones worked out every eighth sample; worst block |
 | fx.amp.lite | 4641 | AMP, crunch, drive 0.5, stepped to LITE by the governor (fx/AmpLite.h) |
 | pool.tailrung | 22825 | The governor's tail rung (audio/VoicePool.h endQuiet) at a full pool of 24 KICK voices under -40 dB, worst block: ranking them, and two ended through the steal fade. Without the rung the block renders all 24, about 93,000 |
 | engine.drum.snare | 3200 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |

@@ -44,7 +44,7 @@ namespace nemesis::dsp
             Real y;
             // FIREFORK N2: the closed form inside the knee, and the flat where both samples stand past it: the divided difference is
             // left for the few that cross (#1384)
-            if (fork::kApprox && x0 < 1.0 && x0 > -1.0 && x1_ < 1.0 && x1_ > -1.0)
+            if (fork::kApprox && std::fabs (x0) < 1.0 && std::fabs (x1_) < 1.0)
                 y = (x0 + x1_) * (0.5 - (x0 * x0 + x1_ * x1_) * (1.0 / 12.0));
             else if (x0 >= 1.0 && x1_ >= 1.0)
                 y = 2.0 / 3.0;
