@@ -42,8 +42,9 @@ jobs:
       - run: tools/ci_apt.sh host keep
       - uses: actions/cache/restore@v4
         with: { path: .ccache, key: "ccache-host-${{ matrix.slice }}-${{ github.sha }}", restore-keys: "ccache-host-${{ matrix.slice }}-" }
-      - run: cmake -S tests -B tests/build >/dev/null && cmake --build tests/build -j"$(nproc)" >/dev/null && ccache -s
+      - run: cmake -S tests -B tests/build >/dev/null && cmake --build tests/build -j"$(nproc)" -- -k 0 >/dev/null && ccache -s   # (-k 0: one broken step doesn't stop the rest)
       - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}   # what did compile is worth keeping: a failed step here left PRs a cache five merges old (2026-12-23)
         with: { path: .ccache, key: "ccache-host-${{ matrix.slice }}-${{ github.sha }}" }
   arm:
     concurrency: { group: warm-arm, cancel-in-progress: false }
@@ -62,15 +63,18 @@ jobs:
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}", restore-keys: ccache-arm- }
       - run: cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null && cmake --build firmware/build -j"$(nproc)" > base-link.log 2>&1 && ccache -s
       # the link's memory table: what ci.yml's ARM job compares a PR with, under the key it looks for (the base's firmware sources)
-      - run: cp firmware/build/*.map base-link.map && echo "tree=$(git rev-parse HEAD:firmware)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_ENV"
+      - run: python3 tools/qemu_kernels.py firmware/build > base-counts.txt   # and what its kernels cost
+      - run: cp firmware/build/*.map base-link.map && echo "tree=$(git rev-parse HEAD:firmware)-$(git rev-parse --short HEAD:tests/qemu)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_ENV"
       - uses: actions/cache/save@v4
         with:
           path: |
             base-link.log
             base-link.map
+            base-counts.txt
           key: arm-link-map-${{ env.tree }}
       - run: tools/staged_build.sh || true   # its objects too; ci.yml judges it
       - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}" }
   web:
     concurrency: { group: warm-web, cancel-in-progress: false }
@@ -107,4 +111,5 @@ jobs:
           CMAKE_CXX_LINKER_LAUNCHER: ""
         run: python3 tools/card_files.py || true   # ci.yml judges it
       - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}
         with: { path: .ccache, key: "ccache-web-${{ github.sha }}" }
