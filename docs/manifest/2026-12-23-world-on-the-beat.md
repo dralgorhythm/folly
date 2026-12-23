@@ -1,0 +1,1 @@
+| 2026-12-23 | #1247, a World on the beat | LEDGER kernels `seq.worlds` 1,181 -> 1,222, `seq.worlds.worst` 7,340 -> 7,475 and `seq.block` 299 -> 306 instructions: a slot asks each block whether a World chosen in the picker wants to join | A World chosen while the page chooses comes on the next beat, not the next bar line | the design review of the picker, 2026-12-23 |

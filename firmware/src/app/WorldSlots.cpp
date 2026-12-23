@@ -13,12 +13,20 @@ void WorldSlots::start(core::Tick at) {
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0;
     for (int s = 0; s < cap::kWorldSlots; ++s) {
         startSlot(slots_[s], s, gi, at);
+        tp_.worldRuns[s] = Transport::runsWorld(gi, slots_[s].type);
+        join_[s].on = false;
         shadow_[s].on = shadow_[s].landed = false;   // (a shadow's queued hits went with STOP)
     }
     setLeads(gi);
     nextStep();
     memset(heard_, 0, sizeof(heard_));
     heardAt_ = 0;   // (two hits heard on one tick are taken in the ring's order: from the same place each PLAY, or a song plays another echo the second time)
+}
+
+void WorldSlots::latch(Run& r, const WorldSetup& ws, const uint8_t* knobs, uint8_t mischief) {
+    memcpy(r.slot.knobs, knobs, sizeof(r.slot.knobs));
+    r.slot.mischief = mischief;
+    r.slot.shyMischief = ws.shyMischief;
 }
 
 void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
@@ -29,7 +37,6 @@ void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
     worlds::setCycle(r.slot, ws.cycle);
     r.type = ws.type;
     r.ground = (uint8_t)gi;
-    tp_.worldRuns[s] = Transport::runsWorld(gi, ws.type);
     r.seed = ws.seed;
     r.next = at;
     if (at == core::tickOf((uint32_t)(tp_.gstep + 1), 0)) r.ticks = 0;   // (PLAY)
@@ -73,6 +80,10 @@ void WorldSlots::run(uint64_t end, bool stepped, bool running, Tap tap, void* ct
                 if (r.slot.desc) busy = unit;
             }
         }
+        if (busy < 0 && (join_[s].on || tp_.worldSoon >> s & 1)) {
+            join(s);
+            if (join_[s].on) busy = s * 2 + 1;
+        }
     }
     nextStep();
 }
@@ -88,6 +99,7 @@ void WorldSlots::shadows(int s, bool running) {
     if (!sh.on) {
         if (!marked || !lg.held || !running || !r.slot.desc) return;
         sh.on = true;
+        join_[s].on = false;   // (what it had chosen comes on the bar line)
         sh.landed = false;
         sh.par ^= 1;
         shadowLand_[s][sh.par] = ~0u;
@@ -111,6 +123,42 @@ void WorldSlots::shadows(int s, bool running) {
     for (HeardHit& h : heard_) h.taken = (uint8_t)((h.taken & ~bit) | ((h.taken & homeBit) ? bit : 0));   // it has heard what the home copy has
 }
 
+void WorldSlots::join(int s) {
+    Run &r = slots_[s], &c = home_[s];
+    Join& j = join_[s];
+    const WorldSetup& ws = pj_.grounds[r.ground].worlds[s];
+    if (!j.on || other(c, ws)) {
+        j.on = false;
+        const core::Tick now = r.slot.desc ? r.next : core::tickOf((uint32_t)(tp_.gstep + 1), 0) + r.lead;   // (an empty slot sleeps to the bar line)
+        const core::Tick at = (now / core::kTicksPerBeat + 1) * core::kTicksPerBeat;
+        if (!other(r, ws) || shadow_[s].on || tp_.temp.worlds >> s & 1 || r.ground != tp_.pat || at % core::kTicksPerBar == 0) return;
+        startSlot(c, s, r.ground, at - at % core::kTicksPerBar);
+        c.lead = r.lead;
+        c.ticks = r.ticks;
+        if (!c.slot.desc) c.next = at;
+        j = Join{true, at};
+        if (!r.slot.desc) r.next = at;
+        return;
+    }
+    if (c.next >= j.at) return;
+    if (c.next % cap::kTicksPerStep == 0) latch(c, ws, ws.knobs, ws.mischief);
+    worlds::TimedHit unheard[kRoom];
+    worlds::tick(c.slot, c.next++, unheard, kRoom);
+}
+
+void WorldSlots::joined(Run& r, int s) {
+    Join& j = join_[s];
+    if (other(home_[s], pj_.grounds[r.ground].worlds[s])) { j.on = false; return; }   // (another has just been chosen)
+    if (home_[s].next < j.at) {
+        j.at += core::kTicksPerBeat;
+        if (!home_[s].slot.desc) home_[s].next = j.at;
+        return;
+    }
+    j.on = false;
+    r = home_[s];
+    tp_.worldRuns[s] = Transport::runsWorld(r.ground, r.type);
+}
+
 void WorldSlots::landShadows(core::Tick t) {
     for (int s = 0; s < cap::kWorldSlots; ++s) {
         Shadow& sh = shadow_[s];
@@ -129,6 +177,7 @@ void WorldSlots::nextStep() {
             const uint32_t st = (r.next > r.lead ? r.next - r.lead : 0) / cap::kTicksPerStep;
             if (st < worldStep_) worldStep_ = st;
         }
+        if (join_[s].on) worldStep_ = 0;
     }
     if (tp_.temp.worlds && worldStep_ > (uint32_t)(tp_.gstep + 1)) worldStep_ = (uint32_t)(tp_.gstep + 1);   // (a slot TEMP marked starts its shadow soon)
 }
@@ -153,16 +202,21 @@ void WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
     const core::Tick w = r.next;
     int gi, ps;
     placeOf(w / cap::kTicksPerStep, gi, ps);
+    if (!home && join_[s].on && w == join_[s].at && w % core::kTicksPerBar) joined(r, s);
     if (w % core::kTicksPerBar == 0) {   // a bar line: a type change, a new seed or a Ground landing restarts the world; CYCLE and the leads follow edits
         const WorldSetup& ws = pj_.grounds[gi].worlds[s];
-        if (gi != r.ground || ws.type != r.type || ws.seed != r.seed) startSlot(r, s, gi, w);
+        if (gi != r.ground || other(r, ws)) {
+            startSlot(r, s, gi, w);
+            tp_.worldRuns[s] = Transport::runsWorld(gi, r.type);
+        }
         else if (ws.cycle != r.slot.cycleBars) worlds::setCycle(r.slot, ws.cycle);
+        if (!home) join_[s].on = false;
         if (s == 0 && !home) setLeads(gi);   // (once a bar for both slots, before A runs)
     }
     if (home) r.lead = slots_[s].lead;   // (the home copy runs as far ahead as its slot)
     const uint8_t side = home ? sideTag(s, shadow_[s].par, true) : shadow_[s].on ? sideTag(s, shadow_[s].par, false) : 0;
     if (!r.slot.desc) {   // an empty slot (or a world this build lacks) costs nothing: it wakes on the next bar line to look again
-        r.next = (w / core::kTicksPerBar + 1) * core::kTicksPerBar;
+        r.next = join_[s].on ? join_[s].at : (w / core::kTicksPerBar + 1) * core::kTicksPerBar;
         return;
     }
     r.next = w + 1;
@@ -170,9 +224,7 @@ void WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
     const WorldSetup& ws = pj_.grounds[r.ground].worlds[s];
     if (w % cap::kTicksPerStep == 0 && ws.type == r.type) {   // knobs latch at the step boundary (C2), so a turn mid-step waits for the next; another World chosen, the one still playing keeps its own
         const uint8_t* k = home ? shadow_[s].home : ws.knobs;   // (TEMP's home copy: the knobs as they were)
-        memcpy(r.slot.knobs, k, sizeof(r.slot.knobs));
-        r.slot.mischief = home ? shadow_[s].home[cap::kWorldKnobs] : ws.mischief;
-        r.slot.shyMischief = ws.shyMischief;
+        latch(r, ws, k, home ? shadow_[s].home[cap::kWorldKnobs] : ws.mischief);
     }
     worlds::WorldHit in[cap::kHitsPerChannelPerStep];
     const int nIn = ws.hear < kLanes ? heardBy(s, home, ws.hear, w, in, cap::kHitsPerChannelPerStep) : 0;

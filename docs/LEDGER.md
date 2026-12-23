@@ -65,9 +65,9 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | MIX eq | 202 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
 | MIX comp | 89 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
 | MIX pump page | 208 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
-| MIX delay | 214 | DELAY's lake, as on FX |
+| MIX delay | 208 | DELAY's lake, as on FX |
 | MIX reverb | 191 | REVERB's fjord, as on FX |
-| FX echoes | 212 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
+| FX echoes | 208 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
 | FX tail | 180 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
 | FX insert | 53 | the lane's tone as the amp plays it: it swells, every hit rolls through it, DRIVE burns on it (gfx/pages/FxPicture.cpp, Surface.cpp) |
 | FX duck | 85 | the lane's level goes by, a ball in the dent for every hit of the source (gfx/pages/FxPicture.cpp) |
@@ -178,8 +178,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.tombola.worst | 6958 | that run's dearest tick (W07) |
 | world.traffic | 279 | Traffic, Rush Hour preset (14 cars, LIMIT 5, 64 cells, 4 flags), Mischief 0: one tick, the mean (a model step every 24th tick, passes sounded on theirs) |
 | world.traffic.step | 6573 | Traffic, worst tick: the step tick with the most cars (24, LIMIT 5, 64 cells, 4 flags) and Mischief 64 braking: the four rules, every flag pass placed and spaced, the readings |
-| seq.worlds | 1181 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
-| seq.worlds.worst | 7340 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
+| seq.worlds | 1222 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
+| seq.worlds.worst | 7475 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
 | engine.metal | 4014 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | engine.metal.bend | 4446 | As above with the pitch moving every block (`ModIn::bend`, W100): six increments worked out again |
 | resolver.idle | 2595 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved: head, params and COLOUR (#350) compared (the check it replaced, a memcmp per part, was 2,571) |
@@ -191,7 +191,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.grain.shed | 12231 | As above after both shed rungs (straight-line reads; the overlap was already falling) |
 | engine.modal | 5908 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
 | engine.modal.bend | 5816 | Modal engine, BELL with the pitch moving every block (`ModIn::bend`, W100): every mode's coefficients, as engine.modal's own fall does |
-| seq.block | 299 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks. #456: +1 test a block (a lane PRINT rewrote, `Transport::reread`) |
+| seq.block | 306 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks. #456: +1 test a block (a lane PRINT rewrote, `Transport::reread`) |
 | seq.step | 15856 | Sequencer's worst block in the same run: a step boundary where ten lanes read their step, place and queue their notes (K2's 11.3 u block; about 36,600 on v10 before the 32-bit tick maths, the slot heap and one lock search per step). Skipping the search on unlocked steps (`Ground::locked`, #415) is invisible here by construction: this scene locks every even step and QEMU models no SDRAM misses. The board's seq_worst `stepRead` sub-row measures it. X03b B1 (#425): +705 for each start reserving its locks by handle (NoteSink::reserveAhead, a virtual call per start; the null sink keeps none). #456: the early read shared with the re-read (`readEarly`), +1.3% |
 | seq.step.fill | 22353 | The same scene with FILL held from PLAY (P03, app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued). CI's count scaled by the last change's local ratio (X03c #444: a queued start without its Lock[], CI 25,663) |
 | stress.step | 159395 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block (P11 #235): the best case |

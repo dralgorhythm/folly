@@ -152,6 +152,33 @@ int main() {
                 ok(up < 3.0 && std::fabs(more) < 2.0, "a hit after a rest peaks no more than 3 dB higher, and is as loud");
             }
     }
+    {   // no tick in front of a round note over the tail of the last (#1362): above 5 kHz it grows by no more than COMP can lift
+        const auto bass = [](int i) {
+            const int k = i % 22050;   // two a second, each up in 2 ms without a corner, and falling to a hush
+            const float rise = k < 88 ? 0.5f - 0.5f * (float)std::cos(3.14159265 * k / 88.0) : 1.0f;
+            const auto ring = [](int n) { return std::exp(-(float)n / 6000.0f) * (float)std::cos(6.283185307 * 110.0 * n / kSr); };
+            return 0.6f * (rise * ring(k) + ring(k + 22050));
+        };
+        const auto above = [](const std::vector<float>& v) {   // the highest above 5 kHz, once COMP has learnt the lane
+            double z[4] = {}, top = 0.0;   // count-ok: four poles
+            for (size_t i = 0; i < v.size(); ++i) {
+                double y = v[i];
+                for (double& p : z) { p += 0.41 * (y - p); y -= p; }
+                if (i > 2 * (size_t)kSr) top = std::fmax(top, std::fabs(y));
+            }
+            return 20.0 * std::log10(top + 1e-9);
+        };
+        Rig dry;
+        const std::vector<float> was = dry.play(1, 5.0f, bass);
+        for (int comp : {500, 1000}) {
+            Rig a;
+            a.set(0, 0, 0, 0, comp);
+            const std::vector<float> now = a.play(1, 5.0f, bass);
+            const double grows = above(now) - std::fmax(above(was), 20.0 * std::log10(0.6e-3));   // (what is 60 dB under the note is not heard)
+            printf("     a soft bass, COMP %d%%: %+.1f dB above 5 kHz\n", comp / 10, grows);
+            ok(grows < 12.0, "no tick at the front of a soft note");
+        }
+    }
     {   // the same on both sides
         Rig a;
         a.set(0, 70, -30, 50, 800);

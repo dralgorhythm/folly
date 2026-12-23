@@ -89,10 +89,16 @@ def cast():
         half = 3.5 + k * .055; c = BRICK if (k // 9) % 2 else STONE
         for i in range(-8, 9):
             if abs(i) <= half: p.a[14 + k, x0 + 9 + i] = c if i < half * .5 else (0x0 + IRON if c == IRON else (CREAM if c == STONE else BARK))
-    p.rect(x0 + 3, 12, x0 + 16, 14, IRON); p.rect(x0 + 6, 6, x0 + 13, 12, LAMP); p.rect(x0 + 5, 5, x0 + 14, 6, IRON); p.rect(x0 + 6, 3, x0 + 13, 5, BRICK); p.rect(x0 + 8, 1, x0 + 11, 3, BRICK); p.rect(x0 + 9, 6, x0 + 10, 12, IRON)
+    # its lamp house: a gallery with a rail, the glass between its bars, a red dome with a ball on it
+    p.rect(x0 + 2, 13, x0 + 17, 15, IRON); p.rect(x0 + 2, 13, x0 + 17, 14, CREAM); p.rect(x0 + 2, 9, x0 + 17, 10, IRON); [p.rect(x0 + q, 10, x0 + q + 1, 13, IRON) for q in (2, 16)]
+    p.rect(x0 + 5, 6, x0 + 14, 13, LAMP); [p.rect(x0 + q, 6, x0 + q + 1, 13, IRON) for q in (5, 13)]; p.rect(x0 + 6, 11, x0 + 13, 13, CREAM)
+    p.rect(x0 + 4, 5, x0 + 15, 6, IRON); p.rect(x0 + 5, 4, x0 + 14, 5, BRICK); p.rect(x0 + 6, 3, x0 + 13, 4, BRICK); p.rect(x0 + 8, 2, x0 + 11, 3, BRICK); p.rect(x0 + 9, 1, x0 + 10, 2, STONE); p.rect(x0 + 12, 4, x0 + 14, 5, BARK); p.rect(x0 + 11, 3, x0 + 13, 4, BARK)
     p.rect(x0 + 8, 34, x0 + 10, 37, LAMP); p.rect(x0 + 7, 56, x0 + 11, 64, IRON)
     for k in range(6): p.rect(x0 - 2 - k * 2, 60 + k, x0 + 20 + k * 2, 61 + k, IRON if k > 2 else BARK)
     p.rect(236, 4, 240, 6, STONE)
+    # the air round the lamp when it lights, and a pole far off: one arm, its knobs in its own tone
+    e = p.ell(251.5, 9.5, 5.6, 5.6); p.m(e, LANE); p.m(p.ell(251.5, 9.5, 8, 8) & ~e & ((p.xx + p.yy) % 2 == 0), LANE)
+    p.rect(272, 4, 274, 66, SHADE); p.rect(272, 4, 273, 66, LANE); p.rect(266, 8, 280, 10, LANE); p.rect(266, 8, 280, 9, LIT); [p.rect(x, 6, x + 2, 8, LANE) for x in (266, 270, 275, 278)]
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))

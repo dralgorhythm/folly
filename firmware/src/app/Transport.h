@@ -120,6 +120,7 @@ struct Transport {
     // What each world slot runs, as runsWorld() says it: another World chosen, it goes on until the bar line. The audio interrupt's
     volatile uint32_t worldRuns[cap::kWorldSlots] = {};
     static constexpr uint32_t runsWorld(int ground, core::UnitId type) { return (uint32_t)(ground + 1) << 16 | type; }   // (0: nothing yet)
+    volatile uint8_t worldSoon = 0;    // a bit a world slot that is being chosen for: its next World comes on the beat, not the bar line. The main loop's
     volatile uint32_t patChanges = 0;  // pattern switches made by the sequencer (the UI drops an open lock on each)
     volatile uint32_t songEnds = 0;    // a song that stops has ended
     volatile uint16_t reread = 0;      // a bit per lane the main loop rewrote between two step lines (PRINT): the sequencer reads its next step again

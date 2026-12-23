@@ -3,7 +3,7 @@
 #include "app/Ui.h"
 
 // Where a knob stands, and where its mark goes while a card or the song holds its value: worked out for every frame a page draws, with the values
-// put home for a moment and the audio held. So this file stays in flash, where the rest of the panel is packed (firmware/platform/packed_code.ld).
+// put home for a moment and the audio held. So this file stays in flash, where the rest of the panel is packed (firmware/platform/packed_more.ld).
 namespace app {
 
 // The controller of the mode on screen: its row's in FOLLY_MODES (app/PanelState.h), but for the second face of INFO (the list) and of DECK

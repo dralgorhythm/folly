@@ -1,0 +1,1 @@
+| 2026-12-23 | COMP on a lane no longer ticks at the front of round notes (#1362) | A hit over a hush had its new gain in one sample, which a bass or a string didn't cover. Now what comes out rises in a line, as fast as the hit itself. Lanes with COMP up differ in the first millisecond of a note; at 0 nothing changes | The start of a note is the note's own | fresh review |

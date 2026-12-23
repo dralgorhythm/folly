@@ -30,6 +30,7 @@ class TheatreKnobs final : public ModeController {
    private:
     static constexpr int kPump = 5;   // count-ok: the lane's PUMP, the second of the lower row
     void whyNoPump() const;
+    void whyNoDepth() const;
 
     Panel& p_;
     FxMode& fx_;

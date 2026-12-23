@@ -237,7 +237,7 @@ def check(elf):
     for f, t in read:
         print(f"FAIL a packed table is read by an interrupt, or before it is unpacked: {f[:90]} names {t}")
     if code or read:
-        print("Take it out of .packed (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_code.ld).")
+        print("Take it out of .packed (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_*.ld).")
         return 1
     unasked = [(n, f) for n, f in sorted(handed(elf).items()) if not any(re.search(who, n) for who, _ in CALLED)]
     for n, f in unasked:

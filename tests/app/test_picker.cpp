@@ -127,28 +127,64 @@ void uncovers() {
     }
 }
 
-// Playing, the World that is there goes on as it was until the bar line, and the one that comes is marked till then
-void waitsForTheBar() {
+constexpr int kBar = 3072, kBeat = kBar / 4;   // the board's audio blocks, a little more than each takes at 118 BPM
+
+void play(Rig& r, int blocks) { r.play(blocks, 32); }
+
+worlds::SlotView running(Open& o) { worlds::SlotView v; int slot; uint8_t channel; o.r.ui->worldView(v, slot, channel); return v; }
+
+// Playing, the World that is there goes on as it was until the beat, and the one that comes is marked till then
+void waitsForTheBeat() {
     Open o;
     o.turn(kWorld, 1);
-    const auto running = [&o] { worlds::SlotView v; int slot; uint8_t channel; o.r.ui->worldView(v, slot, channel); return v; };
-    o.r.play(200);
-    const worlds::SlotView was = running();
+    play(o.r, kBar + kBeat + 10);
+    const worlds::SlotView was = running(o);
     ok(was.desc && was.desc->id == o.w().type && !o.frame().wait.worlds, "it plays, and nothing waits");
     o.turn(kWorld, 2);
-    o.r.play(100);
-    const worlds::SlotView still = running();
+    play(o.r, 20);
+    const worlds::SlotView still = running(o);
     ok(o.there() == worlds::atPlace(3)->name && still.desc == was.desc && still.now > was.now, "another chosen: the one before plays on");
     ok(!memcmp(still.knobs, was.knobs, sizeof was.knobs), "with its own settings");
     ok(o.frame().wait.worlds == 1, "and the one that comes is marked");
     o.r.tp.pat = 1;
     ok(!o.frame().wait.worlds, "a Ground of another number has nothing waiting");
     o.r.tp.pat = 0;
-    o.r.play(700);   // past the bar line
-    ok(running().desc && running().desc->id == o.w().type && !memcmp(running().knobs, o.w().knobs, sizeof o.w().knobs) && !o.frame().wait.worlds, "from the bar line on it plays, and the mark is gone");
+    while (o.frame().wait.worlds && running(o).now < 3 * core::kTicksPerBar) play(o.r, 1);
+    worlds::SlotView v = running(o);
+    ok(v.desc && v.desc->id == o.w().type && v.now < 2 * core::kTicksPerBar && v.now % core::kTicksPerBeat <= 2, "it takes over on a beat of the same bar: tick " + std::to_string(v.now));
+    // where it would be had it begun on the bar line
+    Open p;
+    p.turn(kWorld, 1);
+    p.r.key(Key::Ok);
+    play(p.r, kBar - 2 * kBeat);
+    p.w() = o.w();   // (changed from elsewhere: it comes on the bar line)
+    while (running(p).now < v.now) play(p.r, 1);
+    ok(running(p).now == v.now && !memcmp(running(p).state, v.state, sizeof v.state), "where it would be had it begun on the bar line");
     o.r.key(Key::Play);
     o.turn(kWorld, 1);
     ok(!o.frame().wait.worlds, "stopped, nothing waits");
+}
+
+// The picker closed, a World comes on the bar line; an empty slot takes its first on the beat, and gives it up on the beat
+void onlyWhileChoosing() {
+    Open o;
+    o.turn(kWorld, 1);
+    o.r.key(Key::Ok);
+    play(o.r, kBar + kBeat);
+    o.w().type = worlds::atPlace(2)->id;
+    play(o.r, 2 * kBeat);
+    ok(o.frame().wait.worlds == 1, "changed from elsewhere, it waits longer than a beat");
+    while (o.frame().wait.worlds) play(o.r, 1);
+    ok(running(o).now % core::kTicksPerBar <= 2, "for the bar line");
+    Open e;
+    play(e.r, kBar + kBeat + 10);
+    e.turn(kWorld, 1);
+    while (e.frame().wait.worlds && e.r.tp.gstep < 48) play(e.r, 1);
+    ok(running(e).desc && e.r.tp.gstep < 32 && e.r.tp.gstep % 4 == 0, "an empty slot's first World comes on a beat");
+    e.turn(kWorld, -1);
+    const int at = e.r.tp.gstep;
+    while (e.frame().wait.worlds && e.r.tp.gstep < 64) play(e.r, 1);
+    ok(!running(e).desc && e.r.tp.gstep - at <= 5, "and EMPTY takes it away on one");
 }
 }  // namespace
 
@@ -159,7 +195,8 @@ int main() {
     yourOwn();
     oneStep();
     uncovers();
-    waitsForTheBar();
+    waitsForTheBeat();
+    onlyWhileChoosing();
     printf("%d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

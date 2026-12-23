@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """AMP's place: a smithy at night, from inside. python3 forge.py OUT.png CAST.png, then tools/bake_backdrop.py each of them to
-tests/board/backdrops/forge.nbd and forge_cast.nbd. What stands still is here: the wall, the hearth without its fire, the window, a shelf
+tests/board/backdrops/forge.nbd and forge_cast.nbd. What stands still is here: the wall, the hearth without its fire, the window
 and the anvil. The fire's light is painted into the wall, a tone a brick. Side walls and roof come nearer and go with CAB, so they are drawn
 live, as are the fire, the iron, the smith and the sparks (firmware/src/gfx/scenes/Forge.cpp: it has HEARTH and BENCH too)."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
@@ -52,9 +52,6 @@ def paint():
     p.m(hole(0) & (p.yy > y - 26) & ((p.yy + (p.xx // 9 % 2) * 3) % 7 == 0), T0)
     # a horseshoe on the hood
     e = p.ell(x, 41, 6, 7) & ~p.ell(x, 40, 3.4, 4.6) & (p.yy < 47) & ~((abs(p.xx - x) < 3) & (p.yy > 42)); p.m(np.roll(np.roll(e, 1, 0), 1, 1), NIGHT); p.m(e, I1)
-    for q, t in ((178, 7), (188, 5), (197, 8)):                                                # jars on a shelf, half in the dark
-        p.rect(q, 41 - t, q + 7, 41, W0 if q > 180 else W1); p.rect(q, 41 - t, q + 1, 41, W3); p.rect(q + 1, 40 - t, q + 6, 41 - t, T1)
-    p.rect(172, 41, 210, 44, T1); p.rect(172, 41, 210, 42, W3); p.rect(172, 44, 210, 45, NIGHT); p.rect(176, 45, 178, 48, T1); p.rect(204, 45, 206, 48, T1)
     # the floor's dark, and the anvil on its stump
     p.rect(0, BENCH, W, H, NIGHT); p.rect(0, BENCH + 2, W, BENCH + 3, W0)
     for q in range(BENCH + 9, H, 9): p.rect(0, q, W, q + 1, W0)
@@ -70,61 +67,87 @@ def paint():
 SKIN, SKINL, BEARD, SHIRT, SHIRTL, SHIRTD, APRON, WOOD, STEEL, STEELL, STEELD, INK = range(4, 16)
 CAST = [0xd08c64, 0xffc890, 0x7c3820, 0x3c5478, 0x7898b4, 0x22304c, 0x5c3a34, 0xb47c48, 0x7c84a0, 0xf0f0f0, 0x444a62, 0x181220]
 NAMES = dict(skin=SKIN, skinl=SKINL, beard=BEARD, shirt=SHIRT, shirtl=SHIRTL, shirtd=SHIRTD, apron=APRON, wood=WOOD, steel=STEEL, steell=STEELL, steeld=STEELD, ink=INK, lane=LANE, lit=LIT, shade=SHADE)
-SIDE = dict(skin=('skinl', None), shirt=('shirtl', 'shirtd'), lane=('lit', 'shade'), beard=('wood', None), apron=('wood', 'ink'))   # the fire is at the left: what looks at it, and what does not
+"""The smith: a whole figure a pose, in profile, both hands on the hammer, and the back goes with the blow. No outline, as the people on the beach;
+the fire is at the left and lights the edge that looks at it. The head is set pixel by pixel."""
+HEAD = ('.....hhHHHHH..',
+        '...hhHHHHHHHH.',
+        '..hhHHHHHHHHHd',
+        '..hHHHHHHHHHHd',
+        'dddddddddddddd',
+        '.ddLSSSSSSrrr.',
+        '...LSkSSSSrrr.',
+        '..LLSSSSSSSrr.',
+        '.LLSSSSSSrSrr.',
+        '..LLSSSSrrrrr.',
+        '..wwwrrrrrrrr.',
+        '.wwwrrrrrrrrr.',
+        '..wrrrrrrrrrr.',
+        '.wwrrrrrrrrr..',
+        '..wwrrrrrrr...',
+        '...wwrrrrr....',
+        '....wwrr......')
+LEG = dict(h='lit', H='lane', d='shade', S='skin', L='skinl', k='ink', r='beard', w='wood')
+# per pose, 0 raised .. 5 on the iron: how far the back leans to the left, the hands from the shoulder, where the stick points
+POSES = [(-9, (-14, -23), (.60, -.80)), (-6, (-18, -17), (-.16, -.99)), (1, (-21, -9), (-.76, -.65)), (9, (-21, 2), (-.99, -.12)), (15, (-23, 4), (-.98, .16)), (19, (-23, 11), (-.96, .28))]
+BOX, HIP, TORSO, ARM = (104, 92), (72, 84), 35, 14
+def bend(a, b, l, side):   # the elbow between shoulder a and hand b
+    dx, dy = b[0] - a[0], b[1] - a[1]; d = min(math.hypot(dx, dy), 2 * l - .1); h = math.sqrt(l * l - d * d / 4); n = math.hypot(dx, dy)
+    return (a[0] + dx / 2 - side * dy / n * h, a[1] + dy / 2 + side * dx / n * h)
+def hammer(s, x, y, d, along=23):
+    (cx, cy), (fx, fy) = d, (d[1], -d[0]); n = math.hypot(cx, cy); cx, cy, fx, fy = cx / n, cy / n, fx / n, fy / n
+    P = lambda u, v: (x + cx * u + fx * v, y + cy * u + fy * v)
+    s.poly([P(-6, -1.4), P(-6, 1.4), P(along, 1.2), P(along, -1.2)], 'wood'); s.poly([P(-6, .4), P(-6, 1.4), P(along, 1.2), P(along, .2)], 'beard')
+    a, b = along - 5, along + 5
+    s.poly([P(a, 9), P(b, 9), P(b, 5), P(b - 1, 4), P(b - 1, -4), P(b - 2, -9), P(a + 2, -9), P(a + 1, -4), P(a + 1, 4), P(a, 5)], 'steel')   # a sledge: two faces, a waist
+    s.poly([P(a, 9), P(b, 9), P(b, 7), P(a, 7)], 'steell'); s.poly([P(b - 1, 4), P(b - 1, -4), P(b - 2, -9), P(b - 4, -9), P(b - 3.4, -4), P(b - 3.4, 4)], 'steell')
+    s.poly([P(a + 1, 4), P(a + 1, -4), P(a + 2, -9), P(a + 4, -9), P(a + 3.4, -4), P(a + 3.4, 4)], 'steeld')
 class Lit(pets.Pose):
-    def small(s, outline=True):
-        light, pets.LIGHT = pets.LIGHT, {}; a = super().small(); pets.LIGHT = light; was = np.pad(a, 1)
-        for name, (left, right) in SIDE.items():
+    def small(s):
+        light, pets.LIGHT = pets.LIGHT, {}; a = super().small(); pets.LIGHT = light
+        full = np.pad(a > 0, 3); left = ~(full[3:-3, 2:-4] & full[3:-3, 1:-5]); right = ~(full[3:-3, 4:-2] & full[3:-3, 5:-1])
+        for name, l, r in (('shirt', 'shirtl', 'shirtd'), ('skin', 'skinl', None), ('apron', 'wood', None), ('shirtd', None, None)):
             if name not in s.names: continue
             m = a == s.names.index(name)
-            if right: a[m & (was[1:-1, 2:] != a)] = s.c(right)
-            if left: a[m & (was[1:-1, :-2] != was[1:-1, 1:-1])] = s.c(left)
-        if outline:
-            n = np.pad(a, 1) > 0; near = n[:-2, 1:-1] | n[2:, 1:-1] | n[1:-1, :-2] | n[1:-1, 2:]; a[(a == 0) & near] = s.c('ink')
+            if r: a[m & right] = s.c(r)
+            if l: a[m & left] = s.c(l)
         return a
-def body(blink=0):
-    """the smith to the waist, looking left and down at the iron; 46 by 72. The right arm is a figure of its own; its shoulder is at (17, 29)"""
-    s = Lit(50, 74)
-    s.poly([(14, 74), (13, 46), (11, 33), (17, 25), (28, 23), (38, 26), (43, 34), (42, 50), (41, 74)], 'shirt')
-    s.limb([(40, 31, 5), (44, 43, 4.4), (38, 53, 3.6)], 'shirt'); s.limb([(38, 53, 3), (28, 57, 2.6)], 'skin'); s.ell(26, 57.4, 3.6, 3.2, 'skin')   # the left arm, its hand on the tongs
-    s.poly([(16, 74), (16, 42), (20, 36), (34, 36), (37, 44), (37, 74)], 'apron'); s.limb([(20, 36, .8), (24, 25, .8)], 'apron'); s.limb([(34, 36, .8), (32, 25, .8)], 'apron')
-    s.limb([(27, 57, .9), (4, 66, .9)], 'steeld'); s.limb([(27, 60, .9), (4, 69, .9)], 'steel')
-    s.ell(26, 58, 3.4, 3, 'skin')
-    s.limb([(26, 24, 4.4), (25, 19, 4.6)], 'skin')                                          # neck, head: turned to the left
-    s.ell(24, 14, 7.6, 8, 'skin'); s.ell(16.4, 15.4, 1.9, 1.7, 'skin')
-    s.poly([(17, 17), (20, 18.4), (27, 13), (31.4, 11), (32, 17), (29, 24), (22, 29), (17, 26), (15.6, 21)], 'beard')
-    s.poly([(17, 9.6), (16.4, 6), (20, 2.6), (28, 2), (33, 5.4), (33.4, 11)], 'lane'); s.limb([(17, 9.4, 1.3), (25, 9.8, 1.2), (33, 11, 1.3)], 'shade'); s.limb([(18.6, 9.4, 1.4), (11.6, 11.2, 1)], 'shade')   # a flat cap, its peak at the left
-    s.dot(18, 13, 2, 2 if not blink else 1, 'ink'); s.dot(17, 12, 4, 1, 'beard')
+def smith(k):
+    lean, hand, d = POSES[k]; s = Lit(*BOX); t = math.radians(lean); ux, uy = -math.sin(t), -math.cos(t); lx, ly = -math.cos(t), math.sin(t)   # up the back; toward the front
+    B = lambda up, front: (HIP[0] + ux * up + lx * front, HIP[1] + uy * up + ly * front)
+    sh = B(TORSO - 5, 1); hx, hy = sh[0] + hand[0], sh[1] + hand[1]; n = math.hypot(*d); hand2 = (hx + d[0] / n * 6, hy + d[1] / n * 6)
+    far = B(TORSO - 5, 5); e = bend(far, hand2, ARM, 1)
+    s.limb([(*far, 4.6), (*e, 4)], 'shirtd'); s.limb([(*e, 3), (*hand2, 2.6)], 'beard')                                          # the far arm, in the shade
+    s.poly([B(-8, 10), B(4, 11), B(16, 13), B(26, 12), B(33, 6), B(34, -2), B(30, -10), B(18, -12), B(4, -10), B(-8, -10)], 'shirt')  # the back is round, the chest full
+    s.poly([B(-8, 11), B(4, 11.6), B(17, 13.4), B(25, 12.4), B(26, 5), B(13, 2), B(4, -3), B(-8, -4)], 'apron')
+    s.limb([(*B(24, 9), 1), (*B(33, 3), 1)], 'apron'); s.limb([(*B(5, -2), .9), (*B(7, -11), .9)], 'apron')
+    s.poly([B(31, 6), B(39, 8), B(37, 3), B(32, 2)], 'skin')
+    hammer(s, hx, hy, d)
+    e = bend(sh, (hx, hy), ARM, 1); under = lambda p, r, o=1.3: (p[0] + o, p[1] + o * .8, r)
+    mid = ((sh[0] + e[0]) / 2, (sh[1] + e[1]) / 2); s.limb([under(mid, 5.1), under(e, 4.8)], 'shirtd'); s.limb([(*sh, 5.6), (*e, 4.7)], 'shirt')
+    s.limb([(e[0], e[1], 3.5), (hx, hy, 2.7)], 'skin'); s.ell(*hand2, 3.1, 3.1, 'skin'); s.ell(hx, hy, 3.3, 3.2, 'skin')
+    q = (e[0] * .8 + hx * .2, e[1] * .8 + hy * .2); s.limb([(*e, 4.6), (*q, 4.4)], 'shirtl')                                      # the rolled sleeve
+    neck = B(TORSO + 1, 4); s.head = (round(neck[0] - 7 - lean * .26), round(neck[1] - 18 + max(0, lean) * .1)); s.put(*s.head, HEAD, LEG)
+    if k < 2:                                                                                                                     # raised: only hands and stick pass before the head
+        a = s.front = Lit(*BOX); hammer(a, hx, hy, d); a.ell(*hand2, 3.1, 3.1, 'skin'); a.ell(hx, hy, 3.3, 3.2, 'skin')
     return s
-def hammer(s, x, y, a, along=17):
-    """a smith's hammer held at (x, y), its stick pointing away at angle a (0 left, 90 up); the face looks where it falls"""
-    ca, sa = -math.cos(math.radians(a)), -math.sin(math.radians(a)); fx, fy = sa, -ca         # (fx, fy): the way it falls
-    if fy < 0 and a < 90: fx, fy = -fx, -fy
-    P = lambda u, v: (x + ca * u + fx * v, y + sa * u + fy * v)                                # u along the stick, v toward the face
-    s.poly([P(-7, -1.3), P(-7, 1.5), P(along, 1.2), P(along, -1.2)], 'wood'); s.poly([P(-7, .5), P(-7, 1.5), P(along, 1.2), P(along, .2)], 'beard')
-    u0, u1 = along - 4, along + 5
-    s.poly([P(u0, 9), P(u1, 9), P(u1, 5.6), P(u1 - 1, 4.6), P(u1 - 1, -3), P((u0 + u1) / 2 + 1.4, -9.5), P((u0 + u1) / 2 - 1.4, -9.5), P(u0 + 1, -3), P(u0 + 1, 4.6), P(u0, 5.6)], 'steel')   # head: a wide face, cheeks, a peen
-    s.poly([P(u0, 9), P(u1, 9), P(u1, 7.2), P(u0, 7.2)], 'steell'); s.poly([P(u1 - 1, 4.6), P(u1 - 1, -3), P((u0 + u1) / 2 + 1.4, -9.5), P((u0 + u1) / 2 + .2, -9.5), P(u1 - 3.4, -3), P(u1 - 3.4, 5.4)], 'steell')
-    s.poly([P(u0, 5.8), P(u1, 5.8), P(u1, 4.8), P(u0, 4.8)], 'steeld'); s.poly([P(u0 + 1, 4.6), P(u0 + 1, -3), P((u0 + u1) / 2 - 1.4, -9.5), P((u0 + u1) / 2 - .4, -9.5), P(u0 + 3, -3), P(u0 + 3, 4.6)], 'steeld')
-ARMS = [((-7, -9), (-4, -21), 112), ((-11, -5), (-15, -17), 78), ((-12, 0), (-22, -8), 45), ((-11, 5), (-24, 4), 12), ((-9, 8), (-22, 13), -4), ((-6, 10), (-18, 21), -12)]   # from the shoulder: elbow, hand, and where the stick points
-def arm(k):
-    """the right arm with the hammer, 0 raised .. 5 low; 64 by 72, its shoulder at (50, 44)"""
-    (ex, ey), (hx, hy), a = ARMS[k]; s = Lit(68, 80); X, Y = 52, 46
-    hammer(s, X + hx, Y + hy, a)
-    s.limb([(X, Y, 5.4), (X + ex * .8, Y + ey * .8, 4.6)], 'shirt'); s.limb([(X + ex * .75, Y + ey * .75, 4.4), (X + ex, Y + ey, 4)], 'shirtl')
-    s.limb([(X + ex, Y + ey, 3.4), (X + hx, Y + hy, 2.7)], 'skin'); s.ell(X + hx, Y + hy, 3.5, 3.3, 'skin'); return s
-def stamp(p, pose, x, y):
-    a = pose.small()
+AT = (112, 37)   # where a pose's box stands on the screen
+def grid(pose):   # its colours as the sheet's numbers
+    a = pose.small(); g = np.zeros(a.shape, int)
     for i, n in enumerate(pose.names):
-        if i: p.a[y:y + pose.h, x:x + pose.w][a == i] = NAMES[n]
-    return x, y, pose.w, pose.h
-FIG = {}
+        if i: g[a == i] = NAMES[n]
+    return g
+FIG = {}          # window on the sheet (x, y, w, h), then its place on the screen
 def cast():
-    p = Sheet(CAST)
-    FIG['body'] = stamp(p, body(), 4, 4); FIG['blink'] = stamp(p, body(1), 4, 84)
-    for k in range(6): FIG['arm%d' % k] = stamp(p, arm(k), 58 + (k % 3) * 70, 2 + (k // 3) * 84)
+    p = Sheet(CAST); x, y, tall = 4, 4, 0
+    for k in range(6):
+        s = smith(k); g = grid(s)
+        if hasattr(s, 'front'): f = grid(s.front); g[f > 0] = f[f > 0]
+        ys, xs = np.nonzero(g); x0, y0, w, h = xs.min(), ys.min(), xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
+        if x + w > W - 4: x, y, tall = 4, y + tall + 4, 0
+        p.a[y:y + h, x:x + w][g[y0:y0 + h, x0:x0 + w] > 0] = g[y0:y0 + h, x0:x0 + w][g[y0:y0 + h, x0:x0 + w] > 0]
+        FIG['smith%d' % k] = tuple(int(v) for v in (x, y, w, h, AT[0] + x0, AT[1] + y0)); x += w + 4; tall = max(tall, h)
     C = dict(fur=WOOD, rust=BEARD, glow2=SKINL, cream=STEELL, nose=SKIN, eye=SKINL, pupil=INK, ink=INK)
-    FIG['tiny'] = pets.stamp(p, pets.tiny_loaf(), 274, 6, C)
+    FIG['tiny'] = tuple(int(v) for v in pets.stamp(p, pets.tiny_loaf(), 284, 150, C))
     return p
 if __name__ == '__main__':
-    pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4)); c = cast(); c.save(sys.argv[2]); print(FIG)
+    pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4)); c = cast(); c.save(sys.argv[2]); [print(n, *v) for n, v in FIG.items()]
