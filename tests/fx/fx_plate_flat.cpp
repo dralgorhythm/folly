@@ -24,7 +24,7 @@ int main() {
         for (fx::FxPlate* p : {&a, &b}) {
             p->prepare(kSr);
             p->setLayout(layouts[layout]);
-            p->set(size, 3.0f, 6000.0f, 40.0f, 1.0f, 120.0f, 0.7f);
+            p->set(size, size > 0.0f ? 3.0f : 1.0f, 6000.0f, 40.0f, 1.0f, 120.0f, 0.7f);
             p->applySize();
         }
         b.setFlat(false);
@@ -35,7 +35,7 @@ int main() {
             const int len = sizes[k % 5];   // count-ok: the sizes above
             if (k % 400 == 399)   // count-ok: and SIZE turned to the other end and back: the fades are the same in both loops (#297)
                 for (fx::FxPlate* p : {&a, &b}) {
-                    p->set(k / 400 % 2 ? size : 0.8f - size, 3.0f, 6000.0f, 40.0f, 1.0f, 120.0f, 0.7f);   // count-ok
+                    p->set(k / 400 % 2 ? size : 0.8f - size, size > 0.0f ? 3.0f : 1.0f, 6000.0f, 40.0f, 1.0f, 120.0f, 0.7f);   // count-ok
                     p->glideSize();
                 }
             float in[kMax], al[kMax], ar[kMax], bl[kMax], br[kMax];
