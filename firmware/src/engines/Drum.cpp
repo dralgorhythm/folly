@@ -46,7 +46,7 @@ struct Patch {
 };
 
 struct Layer {
-    float phase, inc, incStep;
+    float phase, inc, incStep;   // phase: cycles from the wave's crest, -0.5 .. 0.5 (toneBlock)
     float env; int32_t n; uint8_t stage, burst;
     float m, mPhase; int32_t mCount;
     float hz0, q0, oct;    // what control() last worked the pitch out from: a layer whose BEND has settled keeps it
@@ -160,7 +160,7 @@ void startLayer(Layer& s, const LayerPatch& p, const Patch& P, float pitchMul, u
     s.decayK = p.decayK;
     s.decayStep = p.decayStep;
     if (!p.on) { s.stage = kOff; return; }
-    s.phase = p.phase0;
+    s.phase = p.phase0 < 0.75f ? p.phase0 - 0.25f : p.phase0 - 1.25f;
     switch (p.mod) {
         case kFall: s.m = 1.0f; break;
         case kSineMod: s.m = 0.0f; break;
@@ -227,11 +227,10 @@ void envBlock(Layer& s, const LayerPatch& p, float* e, int m) {
     }
 }
 
-// A tone: w is the phase from its crest, -0.5 .. 0.5, so 0.25 - |w| is the wave's way up and down without a branch.
+// A tone. 0.25 - |phase from the crest| is the wave's way up and down without a branch.
 template <bool kSineWave>
 void toneBlock(Layer& s, const float* e, float g, float* buf, int m) {
-    float w = s.phase - 0.25f, inc = s.inc;
-    if (w >= 0.5f) w -= 1.0f;
+    float w = s.phase, inc = s.inc;
     const float st = s.incStep;
     if (!kSineWave) g *= 4.0f;
     for (int j = 0; j < m; ++j) {
@@ -240,8 +239,7 @@ void toneBlock(Layer& s, const float* e, float g, float* buf, int m) {
         buf[j] += g * e[j] * (kSineWave ? x * (6.28318529f + x2 * (-41.3416850f + x2 * (81.6027660f + x2 * (-76.5878660f + x2 * 39.8098860f)))) : x);
         w += inc; w -= (float)(w >= 0.5f); inc += st;
     }
-    w += 0.25f;
-    s.phase = w < 0.0f ? w + 1.0f : w; s.inc = inc;
+    s.phase = w; s.inc = inc;
 }
 
 // White noise through the layer's filter (lean::Svf): one output a loop.
