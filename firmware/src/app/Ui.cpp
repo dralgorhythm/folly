@@ -2709,7 +2709,7 @@ bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
-    if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep))) return true;
+    if (m == Mode::Play || m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep))) return true;
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
     if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone

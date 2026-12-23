@@ -379,46 +379,86 @@ int behind(const Page& p, int knob) {
     return kinds >= want ? 0 : 1;
 }
 
-// ---- MIX, whose knobs are a lane's (LEVEL, PAN and its two sends) and the whole mix's: walked as they stand on the panel, while the lanes sound. Each
+// ---- MIX and HOME, whose knobs are a lane's and the whole song's: walked as they stand on the panel, while the lanes sound. Each
 // click shows, but for kStillPercent of them, and each quarter of a knob's travel changes at least kLeast art pixels.
-int walkMix(int knob) {
+int walkPage(bool home, int knob) {
     constexpr int kLeast = 150, kQuarters = 4;
     Rig r;
     makeDemo(*r.pj);
     r.ui->layerDown(6); r.ui->layerUp(6);
-    r.key(Key::Mixer);
+    if (!home) r.key(Key::Mixer);
     r.tp.playing = 1;
     for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = 0.1f + 0.03f * (float)i;
     r.sv.now += 1500;
     Cell c[8];   // count-ok: the eight knobs
-    const auto bar = [&] { r.ui->cells(c); return c[knob].bar; };
+    const auto bar = [&] {   // (some have none)
+        const Ground& g = r.pj->grounds[0];
+        r.ui->cells(c);
+        if (c[knob].bar >= 0.0f || !home) return c[knob].bar;
+        return knob == 1 ? (float)swingOf(*r.pj, g) / (float)lim::kSwing.hi : knob == 2 ? (float)g.rest / (float)EN_PEAK : (float)g.lanes[6].root / 128.0f;   // count-ok: SWING, ENERGY, else ROOT, in MIDI notes
+    };
     bar();
     const std::string name = c[knob].label.c_str();
     for (int i = 0; i < kMostClicks; ++i) r.ui->turn(knob, -1);
     Film f{r, 6, {}, {}, {}};
+    r.tp.energy = r.pj->grounds[0].rest;   // (the sequencer's to say)
     r.sv.now += 2500; r.ui->tick();
     f.look();
     std::vector<uint8_t> quarter = f.now;
     std::vector<uint16_t> was = f.px;
     int clicks = 0, still = 0, least = kLeast * 100, next = 1;
-    for (float at = bar(); clicks < kMostClicks; ++clicks) {
+    const float from = bar();
+    float at = from;
+    for (; clicks < kMostClicks; ++clicks) {
         r.ui->turn(knob, 1);
+        r.tp.energy = r.pj->grounds[0].rest;
         r.sv.laneNow[6] = 0.3f * powf(10.0f, (float)r.sound(6).colour[engines::colour::LEVEL] / 200.0f);   // (0.1 dB: what comes out follows its fader)
-        r.sv.now += 2500; r.ui->tick();
+        for (int i = 0; i < 2; ++i) { r.sv.now += 1250; r.ui->tick(); r.ui->settle(); }   // count-ok: what eases sees where to, then gets there
         if (bar() == at) break;
         at = bar();
         f.look();
         still += f.px == was;
         was = f.px;
-        if (at * kQuarters < (float)next - 0.001f) continue;
+        if ((at - from) * kQuarters < (float)next - 0.001f) continue;
         ++next;
         int n = 0;
         for (size_t i = 0; i < f.now.size(); i += 3) n += abs(f.now[i] - quarter[i]) + abs(f.now[i + 1] - quarter[i + 1]) + abs(f.now[i + 2] - quarter[i + 2]) > 24;   // count-ok: a colour's three parts, and what an eye takes for the same
         least = n < least ? n : least;
         quarter = f.now;
     }
-    const bool ok = clicks > 0 && next == kQuarters + 1 && still * 100 <= clicks * kStillPercent && least >= kLeast;
-    printf("%s MIX %-10s %3d clicks, %3d leave the picture as it was; the least a quarter changes: %d art pixels\n", ok ? "    " : "FAIL", name.c_str(), clicks, still, least);
+    const int quarters = (int)((at - from) * kQuarters + 0.001f);
+    const bool ok = clicks > 0 && quarters && next - 1 == (clicks < quarters ? clicks : quarters) && still * 100 <= clicks * kStillPercent && least >= kLeast;
+    printf("%s %s %-10s %3d clicks, %3d leave the picture as it was; the least a quarter changes: %d art pixels\n", ok ? "    " : "FAIL", home ? "HOME" : "MIX ", name.c_str(), clicks, still, least);
+    return ok ? 0 : 1;
+}
+
+// HOME playing: the flare over the embers goes with the clock between two steps, further the faster the song is.
+int homeRuns() {
+    int moved[2] = {};   // count-ok: a slow song, a fast one
+    for (const int fast : {0, 1}) {
+        Rig r;
+        makeDemo(*r.pj);
+        const auto ember = [&] {   // the middle of the brightest embers
+            constexpr int kBed = 84, kNear = 2;   // their floor, and how much less red still counts
+            static std::vector<uint16_t> px;
+            scene(r, px);
+            int top = 0, n = 0, sum = 0;
+            const size_t bed = (size_t)(kBed - kFrom) * gfx::kWidth;
+            for (size_t i = 0; i < bed; ++i) top = std::max(top, px[i] >> 11);
+            for (size_t i = 0; i < bed; ++i) if ((px[i] >> 11) >= top - kNear) ++n, sum += (int)(i % gfx::kWidth);
+            return sum / n;
+        };
+        r.pj->bpm = r.pj->grounds[0].bpm = fast ? 160 : 60;
+        r.tp.playing = 1;
+        r.tp.shownStep = 4;
+        r.ui->tick();
+        const int from = ember();
+        r.sv.now += 90;   // (less than a step of either)
+        r.ui->tick();
+        moved[fast] = ember() - from;
+    }
+    const bool ok = moved[0] > 0 && moved[1] > moved[0];
+    printf("%s HOME TEMPO: in 90 ms the flare goes %d pixels at 60 BPM, %d at 160\n", ok ? "    " : "FAIL", moved[0], moved[1]);
     return ok ? 0 : 1;
 }
 
@@ -426,7 +466,9 @@ int walkMix(int knob) {
 
 int main() {
     int fails = 0;
-    for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkMix(k);
+    for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(false, k);
+    for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(true, k);   // (TEMPO is how fast the page moves: no still picture shows it)
+    fails += homeRuns();
     for (const Page& p : kBehind)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
     for (const Case& c : kCases) fails += alive(c);
