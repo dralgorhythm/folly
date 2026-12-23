@@ -117,33 +117,33 @@ The device's messages say what happened; this page says how. Every page key open
 
 | Key | How | Where | Does |
 |---|---|---|---|
-| F (top right row) | press | anywhere | opens PROJECTS; again: HOME |
-| D | press | anywhere | opens SOUNDS; again: HOME |
+| F (top right row) | press | anywhere | opens PROJECTS; again: the page before |
+| D | press | anywhere | opens SOUNDS; again: the page before |
 | D | press | SOUNDS | back to the page before |
-| M (top right row) | press | anywhere | opens MIX (MIX, FILTER, EQ, COMP, PUMP, EFFECT A, EFFECT B); again: HOME |
+| M (top right row) | press | anywhere | opens MIX (MIX, FILTER, EQ, COMP, PUMP, EFFECT A, EFFECT B); again: the page before |
 | M (top right row) | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
-| sine wave | press | anywhere | opens WORLD (WORLD A, WORLD B); again: HOME |
+| sine wave | press | anywhere | opens WORLD (WORLD A, WORLD B); again: the page before |
 | sine wave | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
-| tuning fork | press | anywhere | opens SOURCE (SOURCE, NOTES); again: HOME |
+| tuning fork | press | anywhere | opens SOURCE (SOURCE, NOTES); again: the page before |
 | tuning fork | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
-| ring between dots | press | anywhere | opens STEP (STEPS, TRACKER, CHORD); again: HOME |
+| ring between dots | press | anywhere | opens STEP (STEPS, TRACKER, CHORD); again: the page before |
 | ring between dots | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
-| curve (left) | press | anywhere | opens EXCITE; again: HOME |
+| curve (left) | press | anywhere | opens EXCITE; again: the page before |
 | curve (left) | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
-| curve (middle) | press | anywhere | opens BODY; again: HOME |
+| curve (middle) | press | anywhere | opens BODY; again: the page before |
 | curve (middle) | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
-| two sliders | press | anywhere | opens COLOUR; again: HOME |
+| two sliders | press | anywhere | opens COLOUR; again: the page before |
 | two sliders | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
-| ring with a dot (left) | press | anywhere | opens MOD (MOVERS, ONE MOVER); again: HOME |
+| ring with a dot (left) | press | anywhere | opens MOD (MOVERS, ONE MOVER); again: the page before |
 | ring with a dot (left) | hold | anywhere | MOD: + a turned knob: a mover starts to move what the knob sets, and the turn is how far; the knob itself stays (MIX: the lane whose knob it is) |
-| ring with a dot (middle) | press | anywhere | opens FX (FIRST, SECOND, THIRD); again: HOME |
+| ring with a dot (middle) | press | anywhere | opens FX (FIRST, SECOND, THIRD); again: the page before |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into the shared DELAY while held (SHIFT: REVERB), or what MIX has in their places; the lane key again in the hold latches it, once more lets it go |
-| double ring | press | anywhere | opens DECK (HAND, SONG, CHANGES); again: HOME |
+| double ring | press | anywhere | opens DECK (HAND, SONG, CHANGES); again: the page before |
 | double ring | hold | anywhere | the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts) |
 | double ring | SHIFT + | anywhere | + a lane key: the card lands or lifts on the next step |
 | L | press | anywhere | HOME |
 | L | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing, and the page you were on stays; on DECK SONG, stopped, write that Ground into the picked slot and move on |
-| I | press | anywhere | opens INFO (HARMONY, SETUP); again: HOME |
+| I | press | anywhere | opens INFO (HARMONY, SETUP); again: the page before |
 | I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |
 | I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
 | S (right) | press | anywhere | undo: what still waits for the bar, then every press and every turn, the last first |

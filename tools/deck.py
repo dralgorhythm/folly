@@ -25,6 +25,7 @@ PENDING = {"COLOUR.DRIFT": "L22 appends DRIFT to COLOUR"}   # named by design, n
 LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest",
               "floor", "motion", "harmony", "air")   # L16 (+ T58's Music Box; design 16.2's role groups)
 WORLD_TARGETS = ("world A", "world B", "all")
+SHOWN = {"DUCK": "PUMP"}   # a parameter whose knob shows another name: a card says what the player sees
 WHERE_PARAMS = ("LEVEL", "PAN", "REVERB", "DELAY")   # MIX and FX; the rest of COLOUR is a What
 # kind -> (fields it needs, its slot, the verbs its plain line may use)
 KINDS = {
@@ -171,7 +172,7 @@ def check(deck, params, knobs):
                 if p not in params and p not in PENDING:
                     errs.append("%s: %s is not a firmware parameter" % (tag, p))
                 kslot = "where" if p.split(".")[-1] in WHERE_PARAMS else "what"
-                short = p.split(".")[-1]
+                short = SHOWN.get(p.split(".")[-1], p.split(".")[-1])
                 if not says(c["plain"], short) and not (short in ("FILTER",) and says(c["plain"], "filter")):
                     errs.append("%s: plain line does not name %s" % (tag, short))
             if kind == "world_knob":
@@ -216,8 +217,8 @@ def check(deck, params, knobs):
                 errs.append("%s: plain line does not name the chords" % tag)
             if kind == "turnaround" and not says(c["plain"], "TURNAROUND"):
                 errs.append("%s: plain line does not name TURNAROUND" % tag)
-            if kind == "duck" and not says(c["plain"], "DUCK"):
-                errs.append("%s: plain line does not name DUCK" % tag)
+            if kind == "duck" and not says(c["plain"], SHOWN["DUCK"]):
+                errs.append("%s: plain line does not name %s" % (tag, SHOWN["DUCK"]))
             if kind == "repeat" and e.get("hits") not in (2, 3, 4):
                 errs.append("%s: repeat splits each step into 2, 3 or 4 hits" % tag)
             if kind == "replay" and (e.get("bars") not in (1, 2, 4) or not isinstance(e.get("mischief"), int) or not 0 <= e["mischief"] <= 100):

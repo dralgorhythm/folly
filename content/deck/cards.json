@@ -396,7 +396,7 @@
      "effects": [{"do": "pitch", "target": "highest", "semitones": 12}]},
     {"id": 40, "key": "M16", "suit": "move", "slot": "what", "name": "Pump",
      "line": "Let the floor breathe in.",
-     "plain": "Raises DUCK on all lanes, so the kick pumps the mix.",
+     "plain": "Raises PUMP on all lanes, so the kick pumps the mix.",
      "effects": [{"do": "offset", "target": "all", "param": "COLOUR.DUCK", "by": 700},
                  {"do": "duck", "by": 127}]},
     {"id": 41, "key": "M17", "suit": "move", "slot": "where", "life_bars": 2, "name": "Music Box",
