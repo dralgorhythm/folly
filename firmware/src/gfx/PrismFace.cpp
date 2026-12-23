@@ -125,10 +125,13 @@ uint32_t keyOf(const PrismFaceIn& in, uint32_t page) { return waveKey(page, in.v
 // The waves on show, on their way to those `make(to)` plays when `key` moves: a knob's click (another MODEL, a finer RATE) melts one wave into the
 // next, a third of what is left a picture. Another page's, and any that no hand is turning, are there at once.
 template <class Make> void waves(const PrismFaceIn& in, uint32_t page, uint32_t key, Make make) {
-    constexpr uint32_t kMeltMs = 400;
+    constexpr uint32_t kTurnedMs = 1500;   // (a list knob's picture comes after the hand has rested: UiFrameState::late)
+    constexpr uint8_t kMelts = 12;         // pictures: by then it is there
     static Waves to;
-    if (to.key != key) { make(to); to.key = key; }
-    const bool melts = gWaves.key == page && in.turnMs < kMeltMs;
+    static uint8_t left = 0;
+    if (to.key != key) { make(to); to.key = key; left = in.turnMs < kTurnedMs ? kMelts : 0; }
+    const bool melts = gWaves.key == page && left > 0;
+    if (left) --left;
     int8_t* const at = gWaves.a.y;
     const int8_t* const goal = to.a.y;
     static_assert(sizeof(Waves) == sizeof(uint32_t) + 3 * kCols + (sizeof(uint32_t) - 3 * kCols % sizeof(uint32_t)) % sizeof(uint32_t), "a, b and c lie side by side");   // count-ok: the three
