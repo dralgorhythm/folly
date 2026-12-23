@@ -329,7 +329,6 @@ class Ui : public Panel, public ViewSource {
     Take take_;
     uint32_t takeFrom_ = 0;        // Undo::opened() as the song being made began: nothing older is undone under it
     uint8_t takeWaits_ = 0;        // marked landings the sequencer has not answered
-    uint8_t takeRound_ = 0;        // the song's round (Transport::songRound) the take's changes are of
     uint8_t takeKit_ = 0;          // KitSwapLog::landed, as last seen
     bool takeSaid_ = false;        // that taps stay out, once a take
     bool recSaid_ = false;         // that a lane's note keys need REC to write while it plays, once a run

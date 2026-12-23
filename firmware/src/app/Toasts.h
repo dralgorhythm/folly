@@ -169,7 +169,6 @@
     X(LaneEmpty, "LANE # IS EMPTY")                         \
     X(LaneEmptied, "LANE # EMPTIED")                        \
     X(EditsCleared, "EDITS CLEARED")                        \
-    X(NothingEmptied, "NOTHING EMPTIED")                    \
     X(PatternEmpty, "GROUND # IS EMPTY")                     \
     X(PatternEmptied, "GROUND # EMPTIED")                    \
     X(Undone, "UNDONE: @")                                  \
@@ -235,7 +234,6 @@
     X(MostSamplesCut, "# SAMPLES CUT ALREADY")              \
     X(Slices, "# SLICES, # BEATS")                          \
     X(SliceTooShort, "SLICE TOO SHORT")                     \
-    X(MostSlices, "MAX # SLICES")                           \
     X(OneSliceAtATime, "SLICES ONE BY ONE")                 \
     X(WholeSample, "WHOLE SAMPLE")                          \
     X(LoopFound, "LOOP FOUND")                              \
@@ -271,9 +269,6 @@
     X(NoEffectCopied, "NO EFFECT COPIED YET")               \
     X(NothingToClear, "NOTHING TO CLEAR HERE")              \
     X(AlreadyDefaults, "ALREADY AT DEFAULTS")               \
-    X(FilterNow, "FILTER # NOW @")                          \
-    X(LockNow, "LOCK NOW @")                                \
-    X(OneHeavyFilter, "ONE HEAVY FILTER ONLY")              \
     X(CpuGaveUp, "CPU: @")                                  \
     X(CpuRestored, "RESTORED: @")                           \
     /* why a knob is greyed (Cell::why) */                  \
@@ -311,7 +306,6 @@
     X(SlicesFull, "SLICES ARE FULL")                        \
     X(NothingToMerge, "NOTHING BEFORE TO MERGE")            \
     X(NotOnThisPage, "NOT ON THIS PAGE")                    \
-    X(NotUsedByBanks, "NOT USED BY BANKS")                  \
     X(SetupNotLockable, "SETUP KNOB: NOT LOCKABLE")         \
     X(NotUsedByModel, "NOT USED BY MODEL")
 
