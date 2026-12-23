@@ -567,7 +567,7 @@
                  {"world": "A", "channel": 1, "root": 48, "range": 4, "level": 29, "bare": -20},
                  {"hits": "x_______________________________", "len": 32, "root": 45, "notes": [0], "level": 57, "bare": 60},
                  {"hits": "x_______________________________", "len": 32, "root": 60, "chord": "MIN7", "level": 45, "bare": 13},
-                 {"phrase": "BREATH", "level": 34, "bare": 37},
+                 {"phrase": "BREATH", "lean": 1, "level": 34, "bare": 37},
                  {"hits": "x...o..o......o...o....x....", "when": "....+..-......-...+.........", "len": 28, "prob": 80, "level": -11, "bare": -8},
                  {"hits": "x....o.....o..........o....o.....o..........", "when": ".....!.....+..........-....!.....+..........", "len": 44, "gate": 127, "level": 57, "bare": 60}]}},
     {"id": 60, "key": "S17", "suit": "starter", "name": "Flash Flood", "pack": "weather",

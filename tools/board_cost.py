@@ -9,6 +9,8 @@
     ... --control --ahead                                    ... with the sound made one block ahead (DBOY_AUDIO_AHEAD)
     tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block over its first Ground, exit 1 over STARTER_MOST: a minute, or
                                                              only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense)
+    tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST: six minutes,
+                                                             or only the kits that differ from commit BASE, their presets included (CI does it)
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code ran and waited, and for which data, in one block (rows and blocks as printed)
     tools/board_cost.py [FIRMWARE_BUILD] --itcm [BYTES]      add up to BYTES (16 KB) of the functions that waited most for flash, a byte, over all of
                                                              them to firmware/platform/itcm_functions.ld (after tools/gen_itcm.py's own pick)
@@ -38,6 +40,9 @@ FIRST_STARTER = 3          # its row (tests/qemu/board.cpp Row)
 STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
 STARTER_MOST = 65          # % of a block, no effect added: over about 70 the load control rests most of what a player adds (#1456)
 STARTER_MORE = {"VENDING MACHINE": 72}   # what a song may take instead, and why: ten lanes at 160 BPM, half of them PRISM, and it is what rings that costs, not what starts
+
+KIT_SONGS = ("S01", "S12")   # PORCH LIGHT and VENDING MACHINE: chords in every pad lane, and the most notes a second
+KIT_MOST = 100 * LATE      # % of a block: a player lays any kit over any song, and what a Starter's own limit leaves for effects a kit has already spent
 
 
 def layout():
@@ -181,6 +186,41 @@ def check_starters(board, base):
         sys.exit(f"over {STARTER_MOST}% of a block, or its own limit in STARTER_MORE: {', '.join(over)}. tools/starters.py's notes (Dense) say what makes a song lighter")
 
 
+def check_kits(board, tmp, base):
+    import card_kits, engine_presets   # (here: the rest of this tool plays without them)
+    engine_presets.lab = lambda args, stdin=None: board.run(args)   # the ARM job has no host build to ask for the engines
+    src = card_kits.Source()
+    kits = json.load(open(card_kits.DATA))["kits"]
+    whole = lambda kit, preset: [{**s, "preset": preset[s["preset"]]} if "preset" in s else s for s in kit["sounds"]] + [kit.get("fx"), kit["starter"]]
+    if base:
+        was = lambda path: json.loads(subprocess.run(["git", "show", f"{base}:{os.path.relpath(path, qk.ROOT)}"], cwd=qk.ROOT, capture_output=True, text=True, check=True).stdout)
+        presets = {p["id"]: p for p in was(engine_presets.DATA)["presets"]}
+        before = [whole(k, presets) for k in was(card_kits.DATA)["kits"]]
+        kits = [k for k in kits if whole(k, src.presets) not in before]
+    if not kits:
+        return print(f"no card kit differs from {base}")
+
+    def dearest(job):
+        n, (kit, key) = job
+        path = os.path.join(tmp, f"kit{n}.txt")
+        open(path, "w").write("\n".join([*card_kits.lines_of(kit, src), f"over {src.starters[key]['id']} {kit['name']}"]) + "\n")
+        out = board.run(["kits", path, STARTER_BLOCKS], board.plugin)
+        if not out.startswith("song "):
+            sys.exit(f"{kit['name']} over {key} did not play: {out[:300]}")
+        return max(int(x, 16) * 16 for x in out.splitlines()[1].split()[1:]) * 100 / BLOCK
+
+    jobs = [(k, key) for k in kits for key in dict.fromkeys((card_kits.song_of(k, src)["key"], *KIT_SONGS))]
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        most = list(pool.map(dearest, enumerate(jobs)))
+    over = []
+    for k in kits:
+        songs = [(m, key) for m, (kit, key) in zip(most, jobs) if kit is k]
+        print(f"{k['name']:<16} {'  '.join(f'{key} {m:5.1f}' for m, key in songs)}   % of a block, the dearest")
+        over += [f"{k['name']} over {key} ({m:.1f}%)" for m, key in songs if m > KIT_MOST]
+    if over:
+        sys.exit(f"over {KIT_MOST:.0f}% of a block: {', '.join(over)}. tools/card_kits.py's notes (Dense) say what makes a kit lighter")
+
+
 def why(board, tmp, row, block, slots, control):
     log = os.path.join(tmp, "why.txt")
     board.run([row, row + 1, max(block + 2, 601), *slots, control], f"{board.plugin},from={block + 1},to={block + 1},log={log}")   # (block 0 is mark 1; one block more, or the end of the run is in it)
@@ -249,6 +289,7 @@ def main():
     ap.add_argument("--ahead", action="store_true")
     ap.add_argument("--itcm", type=int, nargs="?", const=16 * 1024, metavar="BYTES")
     ap.add_argument("--starters", nargs="?", const="", metavar="BASE")
+    ap.add_argument("--kits", nargs="?", const="", metavar="BASE")
     ap.add_argument("--why", nargs=2, type=int, metavar=("ROW", "BLOCK"))
     a = ap.parse_args()
     slots, control = (a.slots, *lane_effects(a.fx)), a.control * (1 + a.ahead)
@@ -258,6 +299,8 @@ def main():
             return itcm(board, os.path.abspath(a.build), tmp, a.itcm, slots)
         if a.starters is not None:
             return check_starters(board, a.starters)
+        if a.kits is not None:
+            return check_kits(board, tmp, a.kits)
         why(board, tmp, *a.why, slots, control) if a.why else table(board, a.blocks, a.rows, slots, control)
 
 
