@@ -1,1 +1,1 @@
-| 2026-12-23 | PRNUM | New goldens `step_chord_lane`. None that was there moved | On a CHORD lane STEP draws the notes as far apart as they sound, not a semitone for each chord tone | issue #1484 |
+| 2026-12-23 | #1551 | New goldens `step_chord_lane`. `step_slide` moves: its bend near the top of the field starts where the note before stands | On a CHORD lane STEP draws the notes as far apart as they sound, not a semitone for each chord tone | issue #1484 |
