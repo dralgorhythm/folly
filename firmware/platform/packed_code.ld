@@ -24,6 +24,4 @@
     */src/audio/WaveBanks.cpp.*(.text .text.*)
     */src/board/Card.cpp.*(.text .text.*)
     */ff.c.*(.text .text.*)
-    */src/app/Cards.cpp.*(.text .text.*)
-    */src/app/Deck.cpp.*(.text .text.*)
     */src/storage/CardCheck.cpp.*(.text .text.*)
