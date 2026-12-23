@@ -105,17 +105,18 @@ bool MixPages::fed() const {
 
 // The knob just turned is not heard while another stands at rest: name that one. (No lane with PUMP: FxMode says that)
 void MixPages::whyNot(const Bind& b) const {
+    constexpr int kDepth = 3;   // count-ok: its place in knobs()
     const FxSettings& fx = p_.project().fx;
     const auto rests = [&](int arg) { return !fx_.stepsBring(fx_.lockKey(arg)); };
     switch (page_) {
         case Filter:
-            if (b.arg == punch(kPunchReso) && !punchAmount(fx.punch[kPunchAmount]) && rests(punch(kPunchAmount))) p_.say(Toast::TurnFirst, "FILTER");
+            if (b.arg == punch(kPunchReso) && !punchAmount(fx.punch[kPunchAmount]) && rests(punch(kPunchAmount))) p_.say(Toast::TurnFirst, name());
             break;
         case Comp:
-            if (!fx.comp[0]) p_.say(Toast::TurnFirst, "COMP");
+            if (!fx.comp[0]) p_.say(Toast::TurnFirst, name());
             break;
         case Pump:
-            if (b.arg != comp(kFxDuckDepth) && !fx.comp[kFxDuckDepth] && rests(comp(kFxDuckDepth))) p_.say(Toast::TurnFirst, "DEPTH");
+            if (b.arg != comp(kFxDuckDepth) && !fx.comp[kFxDuckDepth] && rests(comp(kFxDuckDepth))) p_.say(Toast::TurnFirst, knobs()[kDepth].label);
             break;
         case SendA: case SendB:
             if (!fed()) p_.say(Toast::NoLaneSends);
