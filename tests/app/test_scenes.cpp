@@ -92,9 +92,25 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
     std::vector<uint16_t> px;
     std::vector<uint8_t> now, was;   // an art pixel in one byte a colour
     float ringsMs = kDrumMs;
+    uint32_t songMs = 0;
+    // An effect that keeps time with the song (EffectDesc::place) has a song that goes on, and catches as its EVERY and LENGTH say. It starts at beat 13.8:
+    // walkHeard looks at its last picture before beat 16, where every EVERY has its catch.
+    void song() {
+        const fx::lane::Record& e = r.sound(lane).slots.rec[0];
+        if (e.effect != core::unit::LaneStutter || !r.tp.playing) return;
+        constexpr int kEvery = 3, kLength = 4;   // its values (tests/core/ids/lane_fx.ids)
+        constexpr float kEverys[] = {1, 2, 4, 8, 16}, kLengths[] = {0.5f, 1, 2, 3, 4};
+        r.pj->bpm = r.pj->grounds[r.tp.pat].bpm = 120;
+        songMs += kTickMs;
+        const float beat = 13.8f + (float)songMs / 500.0f, every = kEverys[e.v[kEvery]], length = std::min(kLengths[e.v[kLength]], every);
+        r.tp.gstep = (int)(beat * cap::kStepsPerBeat);
+        r.tp.shownStep = r.tp.gstep % cap::kStepsPerBar;
+        r.sv.sweepNow = std::max(0.0f, (fmodf(beat, every) - (every - length)) / length);
+    }
     void pass(uint32_t ms) {
         for (uint32_t t = 0; t < ms; t += kTickMs) {
             r.sv.now += kTickMs;
+            song();
             r.sv.laneNow[lane] = expf(-(float)(r.sv.now - r.tp.hitAtMs[lane]) / ringsMs);   // (as loud as a drum that rings for a quarter of a second)
             r.ui->tick();
         }
@@ -156,6 +172,8 @@ int moves(const char* name, Rig& r, int lane, int most, const std::function<void
         if (n > worst) worst = n, at = i;
     }
     r.sv.active[lane] = 0;
+    r.tp.playing = r.sound(lane).slots.rec[0].effect != core::unit::LaneStutter;   // (its record turns for as long as the song goes)
+    if (!r.tp.playing) r.sv.sweepNow = 0.0f;
     for (int i = 0; before && i < 400; ++i) f.pass(Film::kFrameMs), f.look();   // (a runner on its way to a knob gets on picture by picture, and so does a hill that sinks)
     f.pass(20000);
     f.look();
@@ -336,8 +354,8 @@ void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
     r.sv.now += 1500;
 }
 std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::string("FX ") + d.name + " " + d.params[fx::lane::MODEL].list[model]; }
-// CRUSH's hill, AMP's iron and PHASER's bushes are the lane's sound itself and glide to it picture by picture; the hill comes up whole with a hit
-bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser; }
+// CRUSH's ground, AMP's iron, PHASER's bushes and STUTTER's petals are the lane's sound itself and glide to it picture by picture; the ground comes up whole with a hit
+bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser || d.id == core::unit::LaneStutter; }
 int aliveSlot(const fx::lane::EffectDesc& d, int model) {
     Rig r;
     slotUp(r, d, model);
