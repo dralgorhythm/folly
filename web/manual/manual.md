@@ -441,12 +441,12 @@ Bring it back to the middle and the song is there, still in time. With {{key:TEM
 {{knobs:FX/SLOTS SETUP}}
 {{knobs:FX/SLOTS SEND A}}
 {{knobs:FX/SLOTS SEND B}}
-{{knobs:FX/SLOTS INSERT}}
+{{knobs:FX/SLOTS AMP}}
 {{knobs:FX/SLOTS DUCK}}
 {{knobs:FX/SLOTS MIX}}
 {{knobs:FX/SLOTS COMP}}
 
-`INSERT` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
+`AMP` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
 
 A Ground can play without an effect the others use. While it is on show, pick the row of a send, `DUCK` or `MIX` and press {{key:SHIFT}} + {{key:OK}}: that send's effect, the ducking or `PUNCH` is off in this Ground alone. The echoes already in the air ring out. Press again to bring it back.
 
