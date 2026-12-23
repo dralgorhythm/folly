@@ -390,6 +390,30 @@ int main(int argc, char** argv) {
         }
         ok(slept, "DELAY at full FEEDBACK falls silent, whatever its CRUSH");
     }
+    {   // ... and so does everything else that feeds itself
+        bool slept = true;
+        for (int e = 0; e < count(); ++e) {
+            const EffectDesc& d = *at(e);
+            const auto knob = [&](std::initializer_list<const char*> names) { for (int i = kOwn; i < d.nParams; ++i) for (const char* n : names) if (!std::strcmp(d.params[i].name, n)) return i; return 0; };
+            const int keeps = knob({"FEEDBACK", "DECAY"}), depth = knob({"DEPTH"}), time = knob({"DELAY"});
+            if (!keeps) continue;
+            for (int m = 0; m < d.nModels; ++m) for (int kind : {BASS, PAD}) for (int ends = 0; ends < 4; ++ends) {   // count-ok: DEPTH and DELAY at either end
+                if ((!depth && (ends & 1)) || (!time && (ends & 2))) continue;
+                Lane lane;
+                lane.put(0, &d, 1000);
+                int16_t* const v = lane.s.rec[0].v;
+                v[MODEL] = (int16_t)m;
+                v[keeps] = d.params[keeps].hi;
+                if (depth) v[depth] = (ends & 1) ? d.params[depth].hi : d.params[depth].lo;
+                if (time) v[time] = (ends & 2) ? d.params[time].hi : d.params[time].lo;
+                lane.lay();
+                play(lane, kind, 3.0f);
+                for (int b = 0; b < (int)(60.0f * kSr) / kBlock && lane.chain.ringing(); ++b) { float l[kBlock] = {}, r[kBlock] = {}; lane.block(l, r, false); }
+                if (lane.chain.ringing()) { slept = false; printf("     %s model %d, DEPTH %s, DELAY %s, still rings after a minute\n", d.name, m, (ends & 1) ? "up" : "down", (ends & 2) ? "up" : "down"); }
+            }
+        }
+        ok(slept, "FEEDBACK or DECAY at the top: every effect falls silent and sleeps");
+    }
     {   // echoes and resonances in a row, FEEDBACK full: they pile up to a level and no further
         float peak = 0.0f, most = -99.0f;
         const auto pile = [&](const std::vector<uint16_t>& ids, int kind) {
