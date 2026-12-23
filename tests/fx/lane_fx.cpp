@@ -332,6 +332,19 @@ int main(int argc, char** argv) {
         printf("     LORES's own corner %.3f, turned there and back %.3f\n", own, turned);
         ok(turned < 1.3f * own, "DELAY's MODEL turned to LORES starts on what is there: no click");
     }
+    {   // another preset under a held note: ROOM's lines change length, AMP its model (the two that add next to no harmonics of their own)
+        const auto turned = [&](uint16_t id, int from, int to) {
+            const EffectDesc& d = *find(id);
+            Lane lane;
+            const auto put = [&](int p) { std::memcpy(lane.s.rec[0].v, d.presets[p].v, sizeof lane.s.rec[0].v); lane.s.rec[0].v[WET] = 1000; lane.lay(); };
+            lane.put(0, &d, 1000);
+            put(from);
+            return play(lane, SINE, 5.0f, [&](int b) { if (b > 400 && b % 600 == 0) put(b / 600 % 2 ? to : from); }).jump;
+        };
+        const float room = std::max(turned(core::unit::LaneRoom, 0, 2), turned(core::unit::LaneRoom, 1, 3)), amp = turned(core::unit::LaneAmp, 0, 4);
+        printf("     sharpest corner: ROOM %.4f, AMP %.4f\n", room, amp);   // (0.045 and 0.009 before #1414)
+        ok(room < 0.008f && amp < 0.005f, "ROOM and AMP change preset under a held note: no tick");
+    }
     {   // a tail, then silence, then nothing
         bool rang = true, slept = true;
         for (int e = 0; e < count(); ++e) {

@@ -83,7 +83,8 @@ bool FxAmp::process(float* l, float* r, int n) {
         return true;
     }
     for (int i = 0; i < n; ++i) {
-        const float f = primed_ ? fade_.next() : 0.0f;
+        float f = primed_ ? fade_.next() : 0.0f;
+        f *= f * (3.0f - 2.0f * f);   // flat at both ends: no corner where it starts, and the switch at the bottom is 58 dB down
         l[i] = l[i] * (1.0f - f) + a[i] * f;
         r[i] = r[i] * (1.0f - f) + a[i] * f;
     }
