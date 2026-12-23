@@ -268,7 +268,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
 
 float sweep(const void* p) { const State& s = *(const State*)p; return s.mode == OPEN ? 0.0f : fminf((float)s.at / (float)s.end, 1.0f); }
 
-float cost(const int16_t*) { return 0.5f; }   // an estimate, until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.7f; }   // an estimate (3,841 instructions a block while it repeats), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, EVERY, LENGTH, SPEED, FADE, TONE

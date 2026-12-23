@@ -139,6 +139,15 @@ FEEDBACK: Makes it ring, from a soft swirl to a whistle.
 WIDTH: How far apart the left and the right sweep.
 TONE: How bright what comes out is.
 
+[FX STUTTER]
+WET: How much of it you hear, against the sound as it came in.
+SIZE: How long the bit is that comes again, from a beat to a 64th.
+EVERY: How often it catches.
+LENGTH: How long it goes on, always up to the end.
+SPEED: As it was, at half speed, backwards, slowing down or picking up.
+FADE: How much softer each time.
+TONE: How bright what comes again is.
+
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.
 RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.

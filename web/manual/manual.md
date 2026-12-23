@@ -486,11 +486,14 @@ To turn a knob for several lanes together, hold their lane keys. The page stays 
 {{knobs:FX/CRUSH}}
 {{knobs:FX/AMP}}
 {{knobs:FX/PHASER}}
+{{knobs:FX/STUTTER}}
 
 ### Make an effect move
 An effect's knobs go wherever a sound's knobs go. Set a delay's `WET` to nothing, lock it higher on one step, and one snare gets the echo while the rest stay dry ({{ref:step}}). Turn one while you record the song, and the turn is kept ({{ref:song}}). Teach it to a controller ({{ref:midi}}).
 
 Movers reach them too ({{ref:movers}}): `WET` on every effect, and the knobs that sound best in motion. Try a slow one on `WET` of a `CRUSH`, or let the bar open a `PHASER`.
+
+`STUTTER` keeps time with the song: at the end of every bar, or of every four, it catches the lane and says the same bit again and again. Hits it catches are repeated, and a lane that is silent just then gets its last hit back. Lock its `WET` on a step to choose the moment yourself.
 
 The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL`, and what it sends to A and B has gone through them first.
 
