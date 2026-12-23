@@ -1,0 +1,145 @@
+// The board's memory for tools/board_cost.py: a QEMU plugin that puts a Cortex-M7's caches (32 KB each, 32 B lines; data 4-way with random
+// replacement, instructions 2-way) in front of SDRAM, AXI SRAM and flash, with DTCM and ITCM free, and keeps a running total of cycles: so
+// much an instruction, so much a line fetched. The probe reads that total by calling boardClock(), whose literal this rewrites.
+//
+//   boardmem.so,clock=ADDR,mark=ADDR,itcm0=ADDR,itcm1=ADDR[,<kind>=CYCLES...][,from=N,to=N,log=FILE]
+//     mark: a function the probe calls before each block. from, to, log: write what blocks N..N fetched, a line each: "<pc> <address> <kind> <times>"
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// What this uses of qemu-plugin.h (API version 1; Ubuntu's qemu packages ship no header).
+#define EXPORT __attribute__((visibility("default")))
+typedef uint64_t qemu_plugin_id_t;
+typedef struct qemu_info_t qemu_info_t;
+struct qemu_plugin_tb;
+struct qemu_plugin_insn;
+EXPORT int qemu_plugin_version = 1;
+void qemu_plugin_register_vcpu_tb_trans_cb(qemu_plugin_id_t, void (*)(qemu_plugin_id_t, struct qemu_plugin_tb*));
+void qemu_plugin_register_vcpu_tb_exec_cb(struct qemu_plugin_tb*, void (*)(unsigned, void*), int, void*);
+void qemu_plugin_register_vcpu_insn_exec_cb(struct qemu_plugin_insn*, void (*)(unsigned, void*), int, void*);
+void qemu_plugin_register_vcpu_mem_cb(struct qemu_plugin_insn*, void (*)(unsigned, uint32_t, uint64_t, void*), int, int, void*);
+void qemu_plugin_register_atexit_cb(qemu_plugin_id_t, void (*)(qemu_plugin_id_t, void*), void*);
+size_t qemu_plugin_tb_n_insns(const struct qemu_plugin_tb*);
+struct qemu_plugin_insn* qemu_plugin_tb_get_insn(const struct qemu_plugin_tb*, size_t);
+uint64_t qemu_plugin_insn_vaddr(const struct qemu_plugin_insn*);
+void* qemu_plugin_insn_haddr(const struct qemu_plugin_insn*);
+_Bool qemu_plugin_mem_is_store(uint32_t);
+
+enum { INSN, SD_LOAD, SD_STORE, SD_BACK, AXI_LOAD, AXI_STORE, FLASH, KINDS };   // SD_BACK: a changed line written back to SDRAM
+static const char* const kNames[KINDS] = {"insn", "sdram.load", "sdram.store", "sdram.back", "axi.load", "axi.store", "flash"};
+static double cycles[KINDS];
+static double total;
+
+enum { LINE_BITS = 5, DSETS = 256, DWAYS = 4, ISETS = 512, IWAYS = 2, SDRAM = 0x60000000, PERIPHERALS = 0x70000000, DTCM = 0x20300000, DTCM_END = 0x20400000 };
+static uint32_t dtag[DSETS][DWAYS], itag[ISETS][IWAYS];   // a line's number + 1; 0: empty
+static uint8_t dirty[DSETS][DWAYS], oldest[ISETS];
+static uint32_t dice = 1;
+static uint32_t clockAt, markAt, itcm0, itcm1;
+static uint32_t* clockWord;
+
+enum { SEEN = 1 << 18 };
+static struct { uint32_t pc, line, times; int kind; } seen[SEEN];   // an open hash: what the logged blocks fetched
+static int block, from = -1, to = -1;
+static char logName[256];
+
+static void fetched(uint32_t pc, uint32_t line, int kind) {
+    total += cycles[kind];
+    if (block < from || block > to) return;
+    uint32_t h = (pc * 2654435761u ^ line * 40503u ^ (uint32_t)kind) & (SEEN - 1);
+    while (seen[h].times && (seen[h].pc != pc || seen[h].line != line || seen[h].kind != kind)) h = (h + 1) & (SEEN - 1);
+    seen[h].pc = pc;
+    seen[h].line = line;
+    seen[h].kind = kind;
+    ++seen[h].times;
+}
+
+static void onMark(unsigned cpu, void* p) { ++block; }
+static void onClock(unsigned cpu, void* p) { *clockWord = (uint32_t)(uint64_t)total; }
+
+static void onMemory(unsigned cpu, uint32_t info, uint64_t address, void* pc) {
+    const uint32_t a = (uint32_t)address;
+    if (a >= PERIPHERALS || (a >= DTCM && a < DTCM_END) || (a >= clockAt && a < clockAt + 16)) return;
+    const int store = qemu_plugin_mem_is_store(info), sdram = a >= SDRAM;
+    const uint32_t line = a >> LINE_BITS, set = line % DSETS;
+    int way = -1;
+    for (int k = 0; k < DWAYS; ++k) {
+        if (dtag[set][k] == line + 1) { dirty[set][k] |= store; return; }
+        if (!dtag[set][k]) way = k;
+    }
+    if (way < 0) {
+        dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5;
+        way = dice % DWAYS;
+        if (dirty[set][way] && dtag[set][way] - 1 >= (uint32_t)SDRAM >> LINE_BITS) total += cycles[SD_BACK];
+    }
+    dtag[set][way] = line + 1;
+    dirty[set][way] = store;
+    fetched((uint32_t)(uintptr_t)pc, line, sdram ? (store ? SD_STORE : SD_LOAD) : store ? AXI_STORE : AXI_LOAD);
+}
+
+typedef struct { double cycles; int n; uint32_t line[]; } Run;   // a run of instructions with no branch in it, and the flash lines it lies on
+
+static void onRun(unsigned cpu, void* p) {
+    const Run* r = p;
+    total += r->cycles;
+    for (int i = 0; i < r->n; ++i) {
+        const uint32_t line = r->line[i], set = line % ISETS;
+        if (itag[set][0] == line + 1 || itag[set][1] == line + 1) continue;
+        itag[set][oldest[set]] = line + 1;
+        oldest[set] ^= 1;
+        fetched(line << LINE_BITS, line, FLASH);
+    }
+}
+
+static void onTranslate(qemu_plugin_id_t id, struct qemu_plugin_tb* tb) {
+    const size_t n = qemu_plugin_tb_n_insns(tb);
+    Run* r = malloc(sizeof(Run) + (n + 1) * sizeof(uint32_t));   // (QEMU keeps it: freed with the process)
+    r->cycles = (double)n * cycles[INSN];
+    r->n = 0;
+    uint32_t last = 0xFFFFFFFF;
+    for (size_t i = 0; i < n; ++i) {
+        struct qemu_plugin_insn* in = qemu_plugin_tb_get_insn(tb, i);
+        const uint32_t at = (uint32_t)qemu_plugin_insn_vaddr(in);
+        if (at == clockAt) {
+            clockWord = (uint32_t*)((char*)qemu_plugin_insn_haddr(in) + 8);   // boardClock's literal: tests/qemu/board.cpp
+            qemu_plugin_register_vcpu_insn_exec_cb(in, onClock, 0, 0);
+        }
+        if (at == markAt) qemu_plugin_register_vcpu_insn_exec_cb(in, onMark, 0, 0);
+        if ((at < itcm0 || at >= itcm1) && at >> LINE_BITS != last) r->line[r->n++] = last = at >> LINE_BITS;
+        qemu_plugin_register_vcpu_mem_cb(in, onMemory, 0, 3 /* loads and stores */, (void*)(uintptr_t)at);
+    }
+    qemu_plugin_register_vcpu_tb_exec_cb(tb, onRun, 0, r);
+}
+
+static void onExit(qemu_plugin_id_t id, void* p) {
+    FILE* f = logName[0] ? fopen(logName, "w") : 0;
+    if (!f) return;
+    for (int h = 0; h < SEEN; ++h)
+        if (seen[h].times) fprintf(f, "%x %x %s %u\n", seen[h].pc, seen[h].line << LINE_BITS, kNames[seen[h].kind], seen[h].times);
+    fclose(f);
+}
+
+EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_t* info, int argc, char** argv) {
+    for (int i = 0; i < argc; ++i) {
+        char* v = strchr(argv[i], '=');
+        if (!v) return -1;
+        *v++ = 0;
+        if (!strcmp(argv[i], "clock")) clockAt = strtoul(v, 0, 16);
+        else if (!strcmp(argv[i], "mark")) markAt = strtoul(v, 0, 16);
+        else if (!strcmp(argv[i], "itcm0")) itcm0 = strtoul(v, 0, 16);
+        else if (!strcmp(argv[i], "itcm1")) itcm1 = strtoul(v, 0, 16);
+        else if (!strcmp(argv[i], "from")) from = atoi(v);
+        else if (!strcmp(argv[i], "to")) to = atoi(v);
+        else if (!strcmp(argv[i], "log")) snprintf(logName, sizeof logName, "%s", v);
+        else {
+            int k = 0;
+            while (k < KINDS && strcmp(argv[i], kNames[k])) ++k;
+            if (k == KINDS) return -1;
+            cycles[k] = atof(v);
+        }
+    }
+    qemu_plugin_register_vcpu_tb_trans_cb(id, onTranslate);
+    qemu_plugin_register_atexit_cb(id, onExit, 0);
+    return 0;
+}

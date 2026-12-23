@@ -281,7 +281,11 @@ void BrowseMode::loadAlt(bool now) {
     kitOf(p_.clean(), pj.name, kit_);   // (without what the cards add, or they would add it twice, and without what TEMP holds)
     Sound& s = kit_.sounds[pi];
     const int16_t pan = s.colour[engines::colour::PAN];
+    Mover movers[cap::kMovers];
+    memcpy(movers, s.movers, sizeof movers);
+    bringMovers(movers, h->sound.movers);
     s = h->sound;
+    memcpy(s.movers, movers, sizeof movers);
     s.colour[engines::colour::PAN] = pan;   // (the mix's, as a preset load keeps it)
     const char* name = presetName(h->id);
     Str<40> lab;
@@ -380,7 +384,7 @@ void BrowseMode::open() {
         for (int c = 1; c < catCount(); ++c)
             if ((uint8_t)soundRoleAt(c - 1) == does && any(c)) cat_ = role_ = c;
         const Sound& so = p_.project().sounds[pi];
-        const bool plays = on >= 0 && presetLoad(on) && soundIsPreset(so.engine, so.params, so.colour, on);   // (a card preset is read to compare)
+        const bool plays = on >= 0 && presetLoad(on) && soundIsPreset(so.engine, so.params, so.colour, so.movers, on);   // (a card preset is read to compare)
         for (int i = 0, n = plays ? count() : 0; i < n; ++i)
             if (item(i) == on) { idx_ = i; break; }
         return;
