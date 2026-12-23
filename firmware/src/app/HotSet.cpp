@@ -85,6 +85,7 @@ bool HotSet::step(const Project& pj, const KitAlts& alts) {
         if (engine == core::kNoUnit || !engines::paramsOf(engine, &np) || !presetLoad(id)) { missed_ = true; return true; }
         makeSound(h.sound, engine, engines::paramsOf);
         if (!applyPresetSound(engine, h.sound.params, h.sound.colour, id, &h.sound.trim)) return true;
+        applyPresetMovers(h.sound.movers, id);
         if (presetVoices(id) > 0) h.sound.voices = (uint8_t)presetVoices(id);
         h.sound.preset = (int16_t)id;
         h.sound.role = (uint8_t)role_;

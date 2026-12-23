@@ -187,7 +187,7 @@ int main(int argc, char** argv) {
             }
         ok(worst <= 2.0f, "WET changes the sound and not how loud it is: within 2 dB of dry");
     }
-    {   // hands: an effect, its place, its WET and its knobs change under a held sine
+    {   // hands: an effect, its place and its WET change under a held sine
         float moved = 0.0f;
         const char* where = "";
         for (int e = 0; e < count(); ++e) {
@@ -210,6 +210,52 @@ int main(int argc, char** argv) {
         }
         printf("     the worst: %s. A sample dropped from this sine is %.2f\n", where, 0.3f);
         ok(moved < 0.01f, "another effect, another order, WET thrown from end to end: no click");
+    }
+    {   // every knob of every model, thrown from end to end under a held sine: what comes up above 4 kHz, against the sine
+        const auto above = [](std::vector<float> x) {
+            double e = 0;
+            for (int pass = 0; pass < 2; ++pass) {   // 24 dB an octave
+                const double w = 2 * 3.14159265358979 * 4000 / kSr, a = std::sin(w) / 1.4142135623731, c = std::cos(w), a0 = 1 + a;
+                double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+                for (float& v : x) {
+                    const double y = ((1 + c) / 2 * (v - 2 * x1 + x2) + 2 * c * y1 - (1 - a) * y2) / a0;
+                    x2 = x1; x1 = v; y2 = y1; y1 = y;
+                    v = (float)y;
+                }
+            }
+            for (size_t i = x.size() / 4; i < x.size(); ++i) e = std::max(e, std::fabs((double)x[i]));
+            return (float)(20.0 * std::log10(e / 0.3 + 1e-9));
+        };
+        float worst = -200.0f;
+        std::string where;
+        for (int e = 0; e < count(); ++e)
+            for (int m = 0; m < at(e)->nModels; ++m) {
+                const EffectDesc& d = *at(e);
+                const std::string name = d.params[MODEL].list[m];
+                if (d.id == core::unit::LaneCrush || name == "LORES") continue;   // steps are what they are for
+                for (int p = kOwn; p < d.nParams; ++p) {
+                    const std::string knob = d.params[p].name;
+                    if (knob == "TIME" || knob == "DELAY" || knob == "SIZE") continue;   // two slide like tape; one dips on purpose
+                    Lane lane;
+                    lane.put(0, &d, 1000);
+                    lane.s.rec[0].v[MODEL] = (int16_t)m;
+                    lane.lay();
+                    std::vector<float> out;
+                    uint32_t rng = 7;
+                    for (int b = 0; b < 2800; ++b) {
+                        if (b >= 1400 && b % 100 == 0) { lane.s.rec[0].v[p] = b % 200 ? d.params[p].hi : d.params[p].lo; lane.lay(); }
+                        float l[kBlock], r[kBlock];
+                        for (int i = 0; i < kBlock; ++i) l[i] = r[i] = source(SINE, b * kBlock + i, rng);
+                        lane.block(l, r, true);
+                        out.insert(out.end(), l, l + kBlock);
+                    }
+                    const float a = above(out);
+                    if (a > -60.0f) printf("     %s %s: %.0f dB\n", name.c_str(), knob.c_str(), a);
+                    if (a > worst) { worst = a; where = name + " " + knob; }
+                }
+            }
+        printf("     the worst: %s, %.0f dB\n", where.c_str(), worst);
+        ok(worst < -50.0f, "a knob thrown from end to end glides: no click");
     }
     {   // a tail, then silence, then nothing
         bool rang = true, slept = true;
@@ -250,6 +296,82 @@ int main(int argc, char** argv) {
             good = good && got > 0.6f * want && got < 1.25f * want;
         }
         ok(good, "ROOM falls as fast as DECAY says");
+    }
+    {   // BITS works from the start of its travel
+        const EffectDesc* crush = find(core::unit::LaneCrush);
+        const auto off = [&](int bits) {   // what BITS adds to a pad, against the pad, dB
+            Lane a, b;
+            for (Lane* x : {&a, &b}) { x->put(0, crush, 1000); int16_t* v = x->s.rec[0].v; v[kOwn] = 0; v[kOwn + 1] = 0; v[kOwn + 2] = 0; v[kOwn + 3] = 1000; }
+            b.s.rec[0].v[kOwn] = (int16_t)bits;
+            a.lay();
+            b.lay();
+            double d = 0, e = 0;
+            uint32_t rng = 7;
+            for (int k = 0; k < 1000; ++k) {
+                float l[kBlock], r[kBlock], m[kBlock], n[kBlock];
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = m[i] = n[i] = source(PAD, k * kBlock + i, rng);
+                a.block(l, r, true);
+                b.block(m, n, true);
+                for (int i = 0; i < kBlock && k > 200; ++i) { d += (l[i] - m[i]) * (l[i] - m[i]); e += l[i] * l[i]; }
+            }
+            return (float)(10.0 * std::log10(d / e));
+        };
+        const float third = off(300), all = off(1000);
+        printf("     BITS adds %.0f dB at 300, %.0f dB at 1000\n", third, all);
+        ok(third > -38.0f && all > third + 15.0f, "BITS is heard in its first third");
+    }
+    {   // a hit after a silence long enough for everything to sleep: every effect, in every place, behind every other, hears its attack. WET up all along, or opened by a lock on the hit
+        bool same = true;
+        for (int e = 0; e < count(); ++e)
+            for (const bool lock : {false, true}) {
+                const auto hit = [&](const EffectDesc* front, int fronts) {
+                    Lane lane;
+                    for (int k = 0; k < fronts; ++k) lane.put(k, front, 1);
+                    lane.put(fronts, at(e), lock ? 0 : 1000);
+                    lane.lay();
+                    double sum = 0;
+                    for (int b = 0; b < 9000; ++b) {
+                        if (b == 8000) { lane.s.rec[fronts].v[WET] = 1000; lane.lay(); }
+                        float l[kBlock] = {}, r[kBlock] = {};
+                        const bool plays = b % 8000 < 4;   // count-ok: a short hit, all attack
+                        if (plays) for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.8f * std::exp(-0.02f * (float)(b % 8000 * kBlock + i));
+                        lane.block(l, r, plays);
+                        if (b >= 8000) for (float v : l) sum += v * v;
+                    }
+                    return (float)(10.0 * std::log10(sum));
+                };
+                const float alone = hit(nullptr, 0);
+                for (int f = 0; f < count(); ++f)
+                    for (int fronts = 1; fronts < cap::kLaneFx; ++fronts) {
+                        const float d = hit(at(f), fronts) - alone;
+                        if (std::fabs(d) > 1.0f) {   // (CRUSH matches its level over what came before, the tail in front of it too)
+                            same = false; printf("     %s behind %d of %s%s: %+.1f dB\n", at(e)->name, fronts, at(f)->name, lock ? ", WET opened on the hit" : "", d); }
+                    }
+            }
+        ok(same, "a hit after silence keeps its attack through an effect in every place");
+    }
+    {   // a line somebody else used: an effect waits for the part it uses and no more, and costs nothing until then
+        bool good = true;
+        for (int e = 0; e < count(); ++e) {
+            Lane lane;
+            for (int k = 0; k < cap::kLaneFx; ++k) lane.put(k, find(core::unit::LaneDelay), 1000);
+            lane.lay();
+            play(lane, DRUM, 0.5f);
+            lane.chain.clear();
+            for (int k = 0; k < cap::kLaneFx; ++k) lane.put(k, nullptr, 0);
+            lane.put(0, at(e), 1000);
+            lane.lay();
+            int waits = 0;
+            for (; waits < 400 && lane.chain.cost() == 0.0f; ++waits) {
+                float l[kBlock], r[kBlock];
+                uint32_t rng = 7;
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = source(SINE, i, rng);
+                lane.block(l, r, true);
+            }
+            printf("     %-7s starts after %d blocks\n", at(e)->name, waits);
+            good = good && waits <= 1 + (int)(at(e)->lineBytes / 2048) + 1;
+        }
+        ok(good, "an effect waits for the part of a used line that it needs");
     }
     {   // WET opened by a lock on one hit a bar, 0 for the rest: every one of them is heard as the first, whatever the tempo
         bool same = true, kept = true, still = true;

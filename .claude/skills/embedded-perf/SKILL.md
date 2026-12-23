@@ -20,7 +20,7 @@ decision-relevant subset:
 
 | Region | Size | Reach / cost | Use it for |
 |---|---|---|---|
-| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | *code* that misses the 32 KB I-cache in a full mix (note starts, mode changes), picked by `tools/gen_itcm.py` within its budget. A hot loop gains nothing here (K0, K3B, K6C). Pick again after an engine lands or leaves |
+| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | *code* that misses the 32 KB I-cache in a full mix (note starts, mode changes), picked by `tools/gen_itcm.py`, then `tools/board_cost.py --itcm`, within a budget. A hot loop gains nothing here (K0, K3B, K6C). Pick again after an engine lands or leaves |
 | DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: FIR pools, PD sine table, voice state, **the stack**, the LCD strip (960×20 = 38.4 KB). **Never a DMA1/2/SDMMC2 target** |
 | AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (`gfx::kFrameArenaBytes` 48 KB; busiest frame 33.5 KB, held by the screen tests). ~69% used (2026-12-21) |
 | SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; both MPU non-cacheable | the debug mailbox (19.8 KB, `.RAM_D2`, clocked and cleared by `debugHookEarly`); I2C scratch in `.RAM_D3` |
@@ -47,6 +47,9 @@ decision-relevant subset:
   counts and host ns do **not** track the M7 (the same change measured 25-37% faster on the
   host, 5-10% on M7 code), so they are recorded, never gated. Units come from a **per-kernel**
   host-to-board ratio from DWT runs; a kernel without one is reported as "no board ratio yet".
+- **Instructions miss the waiting.** `tools/board_cost.py BUILD` plays every shipped song through a model of the caches and SDRAM and gives its
+  mean and dearest block, and the room left; `--why ROW BLOCK` names the code and data that waited. Use it for anything that lives in SDRAM or
+  RAM_D1 (an estimate, about 10% off on average; a card decides).
 - **One translation unit per kernel.** Adding code to a shared `.cpp` changed GCC's inlining
   and slowed the old path 2-14% on M7 code only.
 - **Memory ledger** (`docs/LEDGER.md`): budget per owner per region from the ARM `.map`.
@@ -81,7 +84,9 @@ Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step,
    and peak rows have a ceiling.
 6. **No random or cold SDRAM read per sample** (sequential ring and waveguide reads are fine); cold
    records are warmed the block before (W5). A ring's precision is chosen per ring with a measured
-   noise floor (a feedback ring re-quantises every pass).
+   noise floor (a feedback ring re-quantises every pass). A line of SDRAM costs about 130 cycles and is gone by the next block, so count the
+   places a block touches, not the bytes. Rings of one power-of-two size, back to back under one index, push each other out of the cache on
+   every sample (four places for addresses 8 KB apart): leave an odd few hundred samples between them.
 
 ## The cost model — measure, don't guess
 

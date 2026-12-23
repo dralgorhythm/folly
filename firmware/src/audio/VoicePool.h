@@ -79,6 +79,10 @@ class VoicePool {
         peak_ = 0;
     }
     int size() const { return n_; }
+    int index(const void* v) const {   // which voice this is, or -1
+        for (int i = 0; i < n_; ++i) if (v_[i] == v) return i;
+        return -1;
+    }
     int inUse() const {
         int k = 0;
         for (int i = 0; i < n_; ++i) k += own_[i].client != nullptr;
@@ -194,10 +198,6 @@ class VoicePool {
     StealRank rank(int i) const {
         const VoiceClient* c = own_[i].client;
         return StealRank::of(c->voiceHeld(v_[i]), c->voiceFalls(v_[i]), c->voiceLevel(v_[i]), own_[i].at);
-    }
-    int index(const void* v) const {
-        for (int i = 0; i < n_; ++i) if (v_[i] == v) return i;
-        return -1;
     }
 #ifdef NEMESIS_FORK_FAST_DATA
     // On the board the instrument's pool sits in DTCM: a voice's 1.5 KB is touched on every sample, and the SDRAM heap would make it fight the
