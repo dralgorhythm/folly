@@ -207,6 +207,13 @@ if(DBOY_KEEP_PLAYING)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEEP_PLAYING=1)
 endif()
 
+# A block of sound is rendered one ahead, in an interrupt below the audio DMA's, so a heavy block borrows from the light one after it: one block (0.73 ms) more
+# delay, and what the load control may spend goes by the average, not by the one heaviest block. See audio/BlockAhead.h.
+option(DBOY_AUDIO_AHEAD "Render the sound one block ahead (staged: not yet verified on the board)" OFF)
+if(DBOY_AUDIO_AHEAD)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AUDIO_AHEAD=1)
+endif()
+
 # The screen's bus (#75, board/Lcd.cpp).
 option(DBOY_LCD_ID "TEST BUILDS: read the screen controller's identity at start-up into NEMDIAG.TXT (#75)" OFF)
 option(DBOY_LCD_SOFT_EDGES "Slower edges on the screen's lines, for less noise near the codec (staged: not yet verified on the board)" OFF)

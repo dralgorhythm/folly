@@ -153,6 +153,9 @@ static void partOpens(uint32_t now) {
     if (a.max > gS->partMax) gS->partMax = a.max;
     audioEngine.stats.max = 0;
     audioEngine.late.gapMax = 0;
+#if DBOY_AUDIO_AHEAD
+    audioEngine.behindMax = 0;
+#endif
     instrument.resetLevelTrace();
     gS->partVoices = 0;
     gS->partBlocks = a.count;
@@ -170,10 +173,14 @@ static void partLine(uint32_t now) {
     char what[40], t[480];
     snprintf(what, sizeof(what), "part %s:", gS->parts.name());
     int n = splitLine(t, sizeof(t), what);
-    n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d\r\n",
+    n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d",
                   (unsigned long)(now - gS->viewFrom), project->name, (unsigned long)(most / 10u), (unsigned long)(most % 10u), (unsigned long)(avg / 10u), (unsigned long)(avg % 10u),
                   (unsigned long)(a.overruns - gS->viewOverruns), (unsigned long)(audioEngine.late.count - gS->viewLate),
                   (unsigned long)(audioEngine.late.gapMax / (SystemCoreClock / 1000000u)), gS->partVoices, instrument.levelTrace().deepest);
+#if DBOY_AUDIO_AHEAD   // how long after its turn a block was done: over 726 us it borrowed, over 1,451 it was late
+    if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, " behind_us_max=%lu", (unsigned long)(audioEngine.behindMax / (SystemCoreClock / 1000000u)));
+#endif
+    if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, "\r\n");
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
 }
 

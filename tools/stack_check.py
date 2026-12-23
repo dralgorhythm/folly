@@ -19,6 +19,7 @@ OTHERS = 512      # the lower interrupts caught halfway (SysTick, a key, the car
 FP_FRAME = 108    # what the core itself saves on the way into an interrupt, floating point included
 
 MAIN, AUDIO = r"^main$", r"^HAL_I2SEx_TxRx(Half)?CpltCallback$"
+AHEAD = r"^SWPMI1_IRQHandler$"   # DBOY_AUDIO_AHEAD: the render's own interrupt, and the DMA's on top of it
 ENGINE = r"^engines::.*::"
 ACTS = r"(?!.*\) const)"   # not a const function: those are what drawing calls, and ask only for a number
 CALLS = [   # (who calls through a pointer, whom it can reach); demangled names, without return types
@@ -181,6 +182,9 @@ def main():
         sys.exit("FAIL no longer in the image, so a call goes unseen; correct CALLS in tools/stack_check.py: " + "  ".join(lost))
     loop, loop_chain = image.root(MAIN)
     audio, audio_chain = image.root(AUDIO)
+    if any(re.search(r"^AudioEngine::renderAhead", n) for n in image.name.values()):
+        render, chain = image.root(AHEAD)
+        audio, audio_chain = audio + render + FP_FRAME, chain + audio_chain
     used = loop + audio + 2 * FP_FRAME + OTHERS
     bad = size - used < SPARE
     print(f"{'FAIL ' if bad else ''}stack: {used} of {size} B at the deepest (main loop {loop}, audio interrupt {audio}, other interrupts {OTHERS + 2 * FP_FRAME}), {size - used} free, {SPARE} wanted")
