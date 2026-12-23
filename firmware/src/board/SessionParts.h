@@ -14,8 +14,9 @@ class PartTour {
     // Moves: what a player does in the middle of a song that costs the most, first on the full mix, then on the demo.
     // AtOnce: every knob a song can hold gliding on ten busy lanes, then the MORPH pedal sweeping as many again as TEMP can hold: the dearest a player can ask for.
     // Vending, Mirror: the two heaviest Starters, every lane on; one song a run, so the run's split by lane and effect is that song's.
-    enum Kind : uint8_t { Songs, Chords, Moves, AtOnce, Vending, Mirror, Slots };
+    enum Kind : uint8_t { Songs, Chords, Moves, AtOnce, Vending, Mirror, Slots, Twelve };
     // Slots: a lane's own effects (fx/lane/LaneFx.h) over the scene as it plays, one kind at a time and then on more lanes: slotLoad().
+    // Twelve: the three densest Starters, every lane on, AMP, ROOM and ROOM on the first four lanes: as many effects as a song may run (#1427).
     explicit PartTour(Kind k) : kind_(k) {}
     static int count(Kind k);
 
