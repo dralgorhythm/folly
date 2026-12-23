@@ -252,7 +252,7 @@ if(DBOY_KNOCK)
 endif()
 
 # Things a player finds by trying what the instrument can do (app/Finds.h).
-option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in CATHODE/FINDS.TXT, and show it on the third face of INFO (staged: two of its four places are not built)" OFF)
+option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the third face of INFO (staged)" OFF)
 if(DBOY_FINDS)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=1)
 endif()
