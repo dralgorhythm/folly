@@ -1,4 +1,5 @@
 #include "app/FxParams.h"
+#include "fx/FxPunch.h"
 #include "gfx/pages/FxPicture.h"
 #include "gfx/scenes/TheatrePlay.h"
 
@@ -44,7 +45,8 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     w.picked = me;
     w.all = ui.shift();
     w.duck = f.duck;
-    w.filter = fx.punch[kPunchModel] ? 0.0f : fmaxf(-1.0f, fminf((float)punchAmount(fx.punch[kPunchAmount]) / 1000.0f, 1.0f));
+    const float punch = (float)punchAmount(fx.punch[kPunchAmount]) / 1000.0f;   // -1..1
+    (fx.punch[kPunchModel] == fx::FxPunch::REPEAT ? w.repeat : fx.punch[kPunchModel] == fx::FxPunch::TAPE ? w.tape : w.filter) = punch;
     w.tone[0] = toneDb(fx.punch[kPunchLow]);
     w.tone[1] = toneDb(fx.punch[kPunchMid]);
     w.tone[2] = toneDb(fx.punch[kPunchHigh]);
