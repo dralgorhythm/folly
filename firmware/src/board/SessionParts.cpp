@@ -185,9 +185,11 @@ constexpr Part kAtOnce[] = {
     {"SONG KNOBS", 40, songKnobs},
     {"SONG KNOBS AND PEDAL", 60, withPedal, pedalSweep, 8},
 };
+constexpr Part kVending[] = {{"VENDING MACHINE", 20, [](Panel& p) { song(p, "VENDING MACHINE"); }}};
+constexpr Part kMirror[] = {{"MIRROR BALL", 20, [](Panel& p) { song(p, "MIRROR BALL"); }}};
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror)};   // by PartTour::Kind
 
 }  // namespace
 

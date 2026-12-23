@@ -155,6 +155,14 @@ float MoversMode::bar(const Bind& b) const {
 
 float MoversMode::live(const Bind& b) const { return b.id == Depth && p_.sound().movers[b.arg].depth ? 0.5f + 0.5f * shape(b.arg) : -1.0f; }
 
+void MoversMode::depthText(const Mover& m, Text& out) const {
+    if (!m.depth) { out.add("OFF"); return; }
+    if (m.depth > 0) out.ch('+');
+    if (m.target != MTGT_PITCH) { out.num(m.depth / kDetent).ch('%'); return; }
+    const float ct = (float)m.depth * fabsf((float)m.depth) * 0.0012f;   // the square of the knob, an octave at its end
+    if (fabsf(ct) < 100.0f) out.fixed(ct, fabsf(ct) < 10.0f ? 1 : 0).add(" ct"); else out.fixed(ct * 0.01f, 1).add(" st");
+}
+
 bool MoversMode::describe(const Bind& b, int, Cell& c) const {
     if (b.id < Depth || b.id > Start) return false;
     const Mover m = mover(b.arg);
@@ -167,14 +175,7 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
             if (face_ == ALL) { Text to; targetName(m.target, to); c.label.add("TO ").add(to.c_str()); }
             else c.label.add("DEPTH");
             if (c.dis) c.value.ch('-');
-            else if (!m.depth) c.value.add("OFF");
-            else {
-                if (m.depth > 0) c.value.ch('+');
-                if (m.target == MTGT_PITCH) {   // the square of the knob, an octave at its end
-                    const float ct = (float)m.depth * fabsf((float)m.depth) * 0.0012f;
-                    if (fabsf(ct) < 100.0f) c.value.fixed(ct, fabsf(ct) < 10.0f ? 1 : 0).add(" ct"); else c.value.fixed(ct * 0.01f, 1).add(" st");
-                } else c.value.num(m.depth / kDetent).ch('%');
-            }
+            else depthText(m, c.value);
             break;
         case Rate:
             if (!wave) {
@@ -216,12 +217,29 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
 
 void MoversMode::sourceName(uint8_t source, Text& out) const {
     if (isWave(source)) { out.add(kWaveNames[source - MSRC_WAVE]); return; }
-    if (source == MSRC_VEL || source == MSRC_VALUE) { out.add(source == MSRC_VEL ? "VEL" : "VALUE"); return; }
+    static constexpr const char* kHand[] = {"VEL", "VALUE", "WHEEL", "TOUCH"};
+    if (source >= MSRC_VEL && source <= MSRC_TOUCH) { out.add(kHand[source - MSRC_VEL]); return; }
     const int slot = moverSlot(source), index = slot >= 0 ? (source - MSRC_WORLD) % kReadingsRoom : source - MSRC_ZERO;
     if (index < 0 || index >= cap::kReadings) { out.ch('-'); return; }
     const worlds::WorldDesc* w = worlds::find(slot < 0 ? core::unit::Transport : p_.pattern().worlds[slot].type);
     if (slot >= 0) out.ch(slot ? 'B' : 'A').ch(' ');
     if (w && w->readingName[index]) out.add(w->readingName[index]); else if (w) out.num(index + 1); else out.add("WORLD");
+}
+
+int MoversMode::aim(uint8_t target, int d) {
+    Mover* const all = p_.sound().movers;
+    const auto rests = [&](int i) { return all[i].source == MSRC_OFF || !all[i].depth; };
+    int at = -1;
+    for (int i = 0; i < cap::kMovers && at < 0; ++i) if (!rests(i) && all[i].target == target) at = i;
+    for (int i = 0; i < cap::kMovers && at < 0; ++i) if (rests(i) && mover(i).target == target) at = i;
+    for (int i = 0; i < cap::kMovers && at < 0; ++i)
+        if (rests(i)) {
+            at = i;
+            all[i] = target == MTGT_PITCH && reaches(target) ? readied(1) : readied(0);
+            all[i].target = target;
+        }
+    if (at >= 0) apply(Bind::of(Depth, at), d);
+    return at;
 }
 
 bool MoversMode::apply(const Bind& b, int d) {

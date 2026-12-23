@@ -89,6 +89,11 @@ int main() {
         makeDemo(*r.pj);
         for (const PartSeen& p : playParts(r, board::PartTour::Songs)) check(p.song == p.name && p.lanesOn == kLanes, p.name + " is the song that plays, every lane on");
     }
+    for (const auto kind : {board::PartTour::Vending, board::PartTour::Mirror}) {
+        Rig r;
+        makeDemo(*r.pj);
+        for (const PartSeen& p : playParts(r, kind)) check(p.song == p.name && p.lanesOn == kLanes, p.name + " is the song that plays, every lane on");
+    }
     {
         Rig r;
         board::makeChordsScene(*r.pj);
