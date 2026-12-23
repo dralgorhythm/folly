@@ -25,9 +25,14 @@ class Lcd {
     // A frame over several main-loop passes: start() takes its signatures, each resume() sends whole strips until budgetUs is spent (at
     // least one strip a pass; 0 = no limit) and says whether the frame is out. The canvas must stay as it is until then. A start() over a
     // frame not yet out sends every tile of the new one.
+    // Over a new base() (another World's backdrop) nearly every tile goes, 75 to 99 ms on the board. Such a frame ends after pictureUs (0 = never)
+    // with the rest still owed(): draw the next one at once, which sends what is owed along with what changed meanwhile. Its first kFirstStrips
+    // (the top knobs and the Worlds' names under them) and one more always go, so a knob turned during the change is seen in the next picture, not after it all.
     void start(const gfx::Canvas& frame);
     bool resume(uint32_t budgetUs);
     bool busy() const { return frame_ != nullptr; }
+    bool owed() const { return !frame_ && whole_; }
+    uint32_t pictureUs = 0;
     void backlight(bool on);
     // Screen saver: the panel's own display-off command (DISPOFF 0x2800 / DISPON 0x2900) and the backlight. Waking forces the whole next frame out again.
     void sleep(bool off);
@@ -45,11 +50,12 @@ class Lcd {
     uint32_t tilesRastered = 0;   // tiles whose signature moved (the rest were skipped unrasterised)
     // Where present()'s time goes, in cycles, summed over frames since the last resetSplit() (docs/BOARD_TESTING.md, board session):
     // rastering the strips, the rest (signatures, hashing the tiles), sending the changed tiles over the bus
-    struct Split { uint64_t raster = 0, hash = 0, send = 0; uint32_t frames = 0, tiles = 0, maxFrame = 0, maxPass = 0; };   // maxPass: the longest resume()
+    struct Split { uint64_t raster = 0, hash = 0, send = 0; uint32_t frames = 0, tiles = 0, maxFrame = 0, maxPass = 0, maxWhole = 0; };   // maxPass: the longest resume(); maxWhole: from a start() until nothing is owed(), by the clock
     Split split;
     void resetSplit() { split = Split{}; }
 
     static constexpr int kStripRows = 20, kTileW = 32;
+    static constexpr int kFirstStrips = 5;
     static constexpr int kTilesX = gfx::kWidth / kTileW, kStrips = gfx::kHeight / kStripRows;
 
    private:
@@ -62,16 +68,18 @@ class Lcd {
     static uint32_t ticks();                      // a free-running clock (the DWT cycle counter on the board)
     static uint32_t ticksToUs(uint32_t t);
     uint32_t hash_[kStrips][kTilesX];             // each tile's pixels, as last sent
-    uint32_t dirty_[kStrips];                     // the frame in progress: the tiles (bit tx) whose signature moved
+    uint32_t dirty_[kStrips] = {};                // the tiles (bit tx) still to look at: their signature moved in the frame in progress, or in one before that left them owed
     const gfx::Canvas* frame_ = nullptr;          // the frame in progress
-    int strip_ = 0;                               // its next strip
+    int strip_ = 0;                               // how many of its strips are done
+    int from_ = 0;                                // which of the others it goes on with after the first ones: where the last one ended
     uint32_t base_ = 0;                           // the last frame's gfx::Canvas::base()
-    bool whole_ = false;                          // the frame in progress has another base(): changed tiles go whole
+    uint32_t whole_ = 0;                          // the strips (a bit each) the panel still shows over another base(): their tiles go whole
+    uint32_t since_ = 0;                          // when the first frame of the change in progress started (ticks)
     uint32_t sent_ = 0, rastered_ = 0, px_ = 0, spent_ = 0, rasterT_ = 0, sendT_ = 0;   // the frame in progress so far (time in ticks)
     bool first_ = true;                           // the panel shows something the hashes do not know: send every tile
 };
 
-static_assert(Lcd::kTilesX <= 32, "a strip's dirty tiles are the bits of one word");
+static_assert(Lcd::kTilesX <= 32 && Lcd::kStrips < 32, "a strip's dirty tiles are the bits of one word, and so are the strips");
 
 }  // namespace board
 

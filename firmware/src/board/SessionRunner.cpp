@@ -99,9 +99,9 @@ static const char* sceneName(board::SessionScene s) {   // (the names stay: the 
 }
 static int splitLine(char* t, size_t cap, const char* what) {   // the display since the last resetSplit
     const board::Lcd::Split& sp = lcd.split;
-    return snprintf(t, cap, "%s frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu", what, (unsigned long)sp.frames, (unsigned long)sp.tiles,
+    return snprintf(t, cap, "%s frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu whole_us_max=%lu", what, (unsigned long)sp.frames, (unsigned long)sp.tiles,
                     (unsigned long)cyclesToUs(sp.raster, sp.frames), (unsigned long)cyclesToUs(sp.hash, sp.frames), (unsigned long)cyclesToUs(sp.send, sp.frames),
-                    (unsigned long)cyclesToUs(sp.maxFrame, 1), (unsigned long)cyclesToUs(sp.maxPass, 1));
+                    (unsigned long)cyclesToUs(sp.maxFrame, 1), (unsigned long)cyclesToUs(sp.maxPass, 1), (unsigned long)cyclesToUs(sp.maxWhole, 1));
 }
 // before the Ui and the audio: save the scene (LoadSave), or, after a power-on, load the slot over it (LoadPowerOn)
 static void sessionCard() {
