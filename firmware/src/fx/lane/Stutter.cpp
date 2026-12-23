@@ -175,22 +175,24 @@ void record(State& s, int16_t* ring, const float* l, const float* r, int n, floa
     s.rec += (uint32_t)n;
 }
 
+constexpr float kStep = 1.0f / (float)kFade;
+// From one part to the next, a side at a time: `x` is how far the new one has come. (`out` may be either)
+__attribute__((noinline)) void cross(const float* old, const float* next, float* out, int n, float x) {
+    for (int i = 0; i < n; ++i) { x += kStep; out[i] = old[i] + x * (next[i] - old[i]); }
+}
+
 // n samples with no seam to start in them
 void stretch(State& s, int16_t* ring, const float* l, const float* r, float* ol, float* or_, int n) {
     const bool loop = s.mode == LOOP;
     float wl[kMostRun], wr[kMostRun], bl[kMostRun], br[kMostRun];
     const int fading = s.xf < n ? s.xf : n;
-    constexpr float kStep = 1.0f / (float)kFade;
     const float x0 = 1.0f - (float)s.xf * kStep;   // how far the new part has come
     if (loop) {
         read(s.head, ring, wl, wr, n);
         if (fading > 0 && !s.oldDry) {
             read(s.old, ring, bl, br, fading);
-            for (int i = 0; i < fading; ++i) {
-                const float x = x0 + kStep * (float)(i + 1);
-                wl[i] = bl[i] + x * (wl[i] - bl[i]);
-                wr[i] = br[i] + x * (wr[i] - br[i]);
-            }
+            cross(bl, wl, wl, fading, x0);
+            cross(br, wr, wr, fading, x0);
         }
     } else if (fading > 0) read(s.old, ring, wl, wr, fading);
     const int wet = loop ? n : fading;
@@ -203,13 +205,8 @@ void stretch(State& s, int16_t* ring, const float* l, const float* r, float* ol,
     const int kept = loop ? (s.tail < n ? s.tail : n) : s.mode == OPEN && s.hush ? 0 : n;
     if (kept > 0) record(s, ring, l, r, kept, loop ? (float)s.tail * kStep : x0, loop ? -kStep : kStep);   // (before anything is written: the buffers may be the same)
     if (loop) s.tail -= kept;
-    if (fading > 0 && (!loop || s.oldDry)) {
-        for (int i = 0; i < fading; ++i) {
-            const float x = x0 + kStep * (float)(i + 1), in = loop ? 1.0f - x : x;   // the lane's own share
-            wl[i] = in * l[i] + (1.0f - in) * wl[i];
-            wr[i] = in * r[i] + (1.0f - in) * wr[i];
-        }
-    }
+    if (!loop) { cross(wl, l, wl, fading, x0); cross(wr, r, wr, fading, x0); }   // (`l` is the lane's own sound)
+    else if (s.oldDry) { cross(l, wl, wl, fading, x0); cross(r, wr, wr, fading, x0); }
     s.xf -= fading;
     if (!loop) for (int i = fading; i < n; ++i) { wl[i] = l[i]; wr[i] = r[i]; }
     for (int i = 0; i < n; ++i) { ol[i] = wl[i]; or_[i] = wr[i]; }
