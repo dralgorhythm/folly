@@ -256,7 +256,7 @@ D.aftershock = () => {
   p.k(343, 228, "how soon they fade", "", { a: "end" });
   p.o.push(p.o.pop().replace(' class="k"', ""));
   p.k(343, 56, "DRIFT", "walls close in", { a: "end" });
-  return p.svg("sk", "A kick sends a ball between two walls that close in. Each bounce is an echo, nearer and quieter than the last.");
+  return p.svg("sk", "A kick sends a ball between two walls that close in. Each bounce is an answer, nearer and quieter than the last.");
 };
 D.sandpile = () => {
   reseed(51);
