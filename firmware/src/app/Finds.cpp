@@ -25,7 +25,7 @@ template <UnitId World> LaneBits givenTo(const FindsIn& in) {
         return h.source == SRC_WORLD && worldOf(in, h.world) == World;
     });
 }
-LaneBits moved(const FindsIn& in) {   // by a World, through LISTEN
+LaneBits moved(const FindsIn& in) {   // by a World, on MOD
     return lanesWhere([&](int l) {
         for (const Mover& m : in.pj.sounds[l].movers)
             if (moverSlot(m.source) >= 0 && m.depth && worldOf(in, moverSlot(m.source)) != core::kNoUnit) return true;
@@ -60,7 +60,7 @@ constexpr int kBar = cap::kStepsPerBar, kBeat = cap::kStepsPerBeat;
 using R = FindRow;
 // In each place the order of the lane keys. Names and hints may change; an id may not.
 const FindRow kFindRows[kFinds] = {
-    {1, FindPlace::Beach, R::Kept, R::AsItLasts, kBar, "LIGHTHOUSE", "Let a World turn one of your knobs.", "LISTEN", moved},
+    {1, FindPlace::Beach, R::Kept, R::AsItLasts, kBar, "LIGHTHOUSE", "Let a World turn one of your knobs.", "MOD", moved},
     {2, FindPlace::Beach, R::Hand, R::AsItIsLetGo, kBeat, "KITE", "Hold TEMP, bend some knobs, let go.", nullptr, bent},
     {3, FindPlace::Beach, R::Hand, R::AsItLasts, 0, "SAILBOAT", "Throw a lane into the echo.", "FX", echoed},
     {4, FindPlace::Beach, R::Kept, R::AsItLasts, kBar, "TURTLE", "Put CHORUS on something slow.", "FX", slowChorus},

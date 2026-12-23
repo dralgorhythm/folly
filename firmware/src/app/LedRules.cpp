@@ -63,10 +63,10 @@ LedView ledView(const Ui& ui, uint32_t ms) {
         const StepCore& st = stepAt(*v.ground, v.sel, at);
         if (st.flags & kStepOn) v.note = st.note;
     }
-    v.listen = ui.mode() == Mode::Listen;
-    for (int l = 0; v.listen && l < cap::kLanes; ++l)
+    v.movers = ui.mode() == Mode::Movers;
+    for (int l = 0; v.movers && l < cap::kLanes; ++l)
         for (const Mover& p : pj.sounds[l].movers)
-            if (p.source != MSRC_OFF && p.depth) v.listens |= (uint16_t)(1u << l);
+            if (p.source != MSRC_OFF && p.depth) v.moved |= (uint16_t)(1u << l);
     return v;
 }
 
@@ -153,7 +153,7 @@ static uint16_t groundKeys(const LedView& v) {
 
 static uint16_t noteKeys(const LedView& v) { return v.note >= 0 && v.note < cap::kLanes ? (uint16_t)(1u << v.note) : 0; }
 
-static uint16_t listenKeys(const LedView& v) { return slow(v.ms) ? (uint16_t)(v.listens ^ 1u << v.sel) : v.listens; }
+static uint16_t moverKeys(const LedView& v) { return slow(v.ms) ? (uint16_t)(v.moved ^ 1u << v.sel) : v.moved; }
 
 static bool asksMutes(const LedView& v) { return v.mute; }
 static bool asksSolo(const LedView& v) { return v.pickSolo; }
@@ -168,7 +168,7 @@ static uint16_t findKeys(const LedView& v) { return v.finds; }
 #endif
 static bool asksPick(const LedView& v) { return v.pickLane; }
 static bool asksNotes(const LedView& v) { return v.notes; }
-static bool asksListen(const LedView& v) { return v.listen; }
+static bool asksMovers(const LedView& v) { return v.movers; }
 static bool asksSteps(const LedView& v) { return v.stepGrid; }
 static bool asksLock(const LedView& v) { return v.lockOnPage; }
 static bool asksLanes(const LedView&) { return true; }
@@ -194,7 +194,7 @@ static const LedRow kLedRows[] = {
     {"WHICH LANES ARE SOLO", asksSolo, soloKeys},
     {"WHICH STEPS", asksSteps, gridKeys},
     {"WHICH STEP IS LOCKED", asksLock, lockKeys},
-    {"WHICH LANES LISTEN", asksListen, listenKeys},
+    {"WHICH LANES MOVE", asksMovers, moverKeys},
     {"WHICH LANE", asksLanes, laneLights},
 };
 

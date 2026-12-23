@@ -12,7 +12,8 @@
 
 #include "app/Panel.h"
 #include "app/ListenFrom.h"
-#include "app/modes/ListenMode.h"
+#include "app/modes/MoversMode.h"
+#include "app/Toasts.h"
 #include "app/modes/SourceMode.h"
 #include "app/modes/WorldMode.h"
 #include "worlds/Registry.h"
@@ -323,35 +324,51 @@ int main() {
     n.enterMode(Mode::Mixer, -1);
     ok(!n.lockOn, "a mode that does not carry the lock closes it");
 
-    // LISTEN (U05): DEPTH over FROM, named by the engine's points; SHIFT + FROM walks only the modes the point allows
+    // MOD (W100): each mover's DEPTH over its RATE; the one turned last opens on the second face. Nothing is stored until a knob turns
     {
-        ListenMode lm(panel);
+        MoversMode mm(panel);
         panel.ps.sel = 0;
         Sound& s = pj.sounds[panel.curSound()];
-        s.engine = core::unit::Modal;   // every point per hit or per bar: SMOOTH is never offered
-        for (Mover& l : s.movers) l = Mover{};
-        ok(bindAt(lm, 0).id == ListenMode::Depth && bindAt(lm, 4).id == ListenMode::From && bindAt(lm, 7).arg == 3, "LISTEN: DEPTH 1-4 over FROM 1-4");
-        Cell d;
-        lm.describe(bindAt(lm, 0), 0, d);
-        ok(std::string(d.label.c_str()) == "DECAY" && d.idle, "DEPTH 1 is named by MODAL's first point, idle while FROM is OFF");
-        lm.apply(bindAt(lm, 0), -25);
-        ok(s.movers[0].depth == -250, "a DEPTH detent is 10 of 1000");
-        lm.apply(bindAt(lm, 4), kListenZeroFrom);   // OFF + the zero entry's index: world zero's first reading
-        ok(s.movers[0].source == MSRC_ZERO, "FROM walks the list to BAR");
-        Cell f;
-        lm.describe(bindAt(lm, 4), 4, f);
-        ok(std::string(f.value.c_str()) == "BAR", "FROM shows BAR");
-        panel.ps.shift = true;
-        lm.apply(bindAt(lm, 4), 1);
-        const int m1 = s.movers[0].follow;
-        lm.apply(bindAt(lm, 4), 1);
-        const int m2 = s.movers[0].follow;
-        panel.ps.shift = false;
-        ok(m1 != MFOL_SMOOTH && m2 != MFOL_SMOOTH && m1 != m2 && s.movers[0].source == MSRC_ZERO, "SHIFT + FROM turns the mode, never to SMOOTH on a modal point, source kept");
-        s.engine = core::unit::Cathode;
-        Cell n;
-        lm.describe(bindAt(lm, 0), 0, n);
-        ok(n.dis, "a sound with no listen points: the knobs are off");
+        s.engine = core::unit::Modal;   // its points take a value per hit or per bar, never smoothly
+        for (Mover& m : s.movers) m = Mover{};
+        const auto value = [&](int knob) { Cell c; mm.describe(bindAt(mm, knob), knob, c); return std::string(c.value.c_str()); };
+        const auto label = [&](int knob) { Cell c; mm.describe(bindAt(mm, knob), knob, c); return std::string(c.label.c_str()); };
+        ok(bindAt(mm, 0).id == MoversMode::Depth && bindAt(mm, 4).id == MoversMode::Rate && bindAt(mm, 7).arg == 3, "MOD: four DEPTHs over four RATEs");
+        ok(label(0) == "TO FILTER" && value(0) == "OFF" && value(4) == "1 BAR", "the first stands ready as a slow sweep of FILTER");
+        ok(s.movers[0].source == MSRC_OFF, "looking stores nothing");
+        mm.apply(bindAt(mm, 0), 25);
+        ok(s.movers[0].source == moverWave(audio::Wave::Sine) && s.movers[0].depth == 250 && s.movers[0].target == MTGT_FILTER && value(0) == "+25%", "one turn of DEPTH and it sweeps");
+        mm.apply(bindAt(mm, 1), 20);
+        ok(s.movers[1].target == MTGT_PITCH && s.movers[1].start == (uint8_t)audio::WaveStart::EachNote && value(1) == "+48 ct", "the second is a vibrato on each note, in cents");
+        ok(mm.picked() == 1 && mm.reaching() == 1, "the mover turned last is the picked one");
+        for (int up = 1; up >= -1; up -= 2) {   // RATE: every click of the travel is another value, both ways, and the ends hold
+            int16_t was = 0;
+            int clicks = 0;
+            mm.apply(bindAt(mm, 4), -100 * up);
+            for (; s.movers[0].rate != was; ++clicks) { was = s.movers[0].rate; mm.apply(bindAt(mm, 4), up); }
+            ok(clicks == 66, "RATE has 66 stops, " + std::to_string(clicks));
+            ok(value(4) == (up > 0 ? "36.2 Hz" : "8 BARS"), "RATE ends at " + value(4));
+        }
+        mm.setFace(MoversMode::ONE);
+        ok(label(0) == "TO" && label(1) == "DEPTH" && label(2) == "RATE" && label(3) == "SOURCE" && label(4) == "SKEW" && label(7) == "START", "ONE MOVER: TO DEPTH RATE SOURCE over SKEW PHASE FADE START");
+        for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 3), -1);
+        ok(value(3) == "SINE", "SOURCE begins with the waves");
+        mm.apply(bindAt(mm, 3), 3);
+        ok(value(3) == "SQUARE" && label(4) == "WIDTH" && value(4) == "50%", "a square's SKEW is its WIDTH");
+        for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 0), 1);
+        ok(s.movers[0].target == 3 && value(0) == engines::find(s.engine)->listen[3].name, "TO ends with the engine's own points, by name");
+        mm.apply(bindAt(mm, 3), audio::kWaves + kListenZeroFrom - 4);   // from SQUARE to the first of world zero's
+        ok(s.movers[0].source == MSRC_ZERO && value(3) == "BAR" && label(2) == "FOLLOW", "a reading follows, it has no RATE");
+        ok(value(2) != "SMOOTH", "a point that only takes a value per hit never says SMOOTH");
+        Cell off;
+        mm.describe(bindAt(mm, 4), 4, off);
+        ok(off.dis && off.why == Toast::OnlyAWave, "SKEW is off for a reading, and says why");
+        s.engine = core::unit::String;
+        s.movers[0] = Mover{};
+        mm.setFace(MoversMode::ALL);
+        ok(label(1) == "TO PITCH", "what is set stays named");
+        s.movers[1] = Mover{};
+        ok(label(1) == "TO LEVEL", "STRING does not bend: its second stands ready as a tremolo");
     }
 
     // SOURCE (F03): SOURCE walks to PHRASE, which takes the bank's first phrase into the project; PHRASE scrolls within its KIND, KIND jumps

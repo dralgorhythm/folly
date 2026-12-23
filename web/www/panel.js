@@ -43,7 +43,7 @@ const KEYS = [
   [15, 1420, 213, letter("F"), "PROJECTS"], [16, 1521, 213, letter("D"), "SOUNDS"], [17, 1623, 213, letter("M"), "MIX"],
   [18, 1420, 369, glyph("sine"), "WORLD"], [19, 1521, 369, glyph("fork"), "SOURCE"], [20, 1623, 369, glyph("sub"), "STEP"],
   [21, 1420, 470, glyph("lp"), "EXCITE"], [22, 1521, 470, glyph("lp"), "BODY"], [23, 1623, 470, glyph("sliders"), "COLOUR"],
-  [24, 1420, 571, glyph("tgt1"), "LISTEN"], [25, 1521, 571, glyph("tgt1"), "FX"], [26, 1623, 571, glyph("tgt2"), "DECK"],
+  [24, 1420, 571, glyph("tgt1"), "MOD"], [25, 1521, 571, glyph("tgt1"), "FX"], [26, 1623, 571, glyph("tgt2"), "DECK"],
   [27, 1420, 732, letter("L"), "HOME"], [28, 1521, 732, letter("I"), "INFO"], [29, 1623, 732, letter("S"), "UNDO"],
   [30, 1624, 891, glyph("grid"), "SHIFT"],
 ];
@@ -58,7 +58,7 @@ const TIPS = { SHIFT: "SHIFT (the nine dots): click it, and the next key you cli
   ADD: "ADD (the dot): a new rhythm", CLEAR: "CLEAR (the small ring): twice empties the lane, held for a second it empties the Ground, on PROJECTS twice deletes the slot; with SHIFT it undoes",
   UP: "UP (the + key): the lane above, or up a list", DOWN: "DOWN (the minus key): the lane below, or down a list", OK: "OK (the three bars)",
   LEFT: "LEFT: the page's previous face, or the lane before; with SHIFT the step cursor", RIGHT: "RIGHT: the page's next face, or the next lane; with SHIFT the step cursor",
-  WORLD: "WORLD (the sine wave): the world that plays the lanes", SOURCE: "SOURCE (the fork): what plays this lane, its own steps or a world", LISTEN: "LISTEN (the first target): what this lane hears from the others",
+  WORLD: "WORLD (the sine wave): the world that plays the lanes", SOURCE: "SOURCE (the fork): what plays this lane, its own steps or a world", MOD: "MOD (the first target): four movers that turn this lane's knobs in time",
   EXCITE: "EXCITE (the first curve): what starts the sound, the lane's engine's own pages; the arrows move between them",
   BODY: "BODY (the second curve): what shapes it, the engine's own pages", COLOUR: "COLOUR (the two sliders): the same filter, drive, level, pan and sends on every lane, then the engine's deeper pages",
   MIX: "MIX (the M key, top right): the lane's level, voices and priority, and the master" };
@@ -238,7 +238,7 @@ function plateBars(l, r) {
 // on its cap. (On the presets tab the keyboard is the piano.) A held key is a held key: SHIFT, FILL and the lock's long press work.
 const KEYMAP = { " ": "PLAY", Escape: "STOP", Enter: "OK", ArrowUp: "UP", ArrowDown: "DOWN", ArrowLeft: "LEFT", ArrowRight: "RIGHT", Shift: "SHIFT", Backspace: "CLEAR",
   r: "REC", m: "MUTE", f: "FILL", s: "STEP", c: "COPY", p: "PASTE", l: "HOME", i: "INFO", o: "UNDO", x: "FX", b: "SOUNDS", n: "DECK", e: "PROJECTS",
-  q: "WORLD", w: "SOURCE", t: "TEMP", a: "EXCITE", d: "BODY", g: "COLOUR", h: "LISTEN", k: "MIX",
+  q: "WORLD", w: "SOURCE", t: "TEMP", a: "EXCITE", d: "BODY", g: "COLOUR", h: "MOD", k: "MIX",
   "+": "UP", "=": "UP", "-": "DOWN", "_": "DOWN", ".": "ADD", 1: "LAYER 1", 2: "LAYER 2", 3: "LAYER 3", 4: "LAYER 4", 5: "LAYER 5", 6: "LAYER 6", 7: "LAYER 7", 8: "LAYER 8", 9: "LAYER 9", 0: "LAYER 10" };
 const KEYBOARD_HELP = "<b>Keyboard</b>: <kbd>1</kbd>..<kbd>0</kbd> layer keys, <kbd>Space</kbd> play, <kbd>Esc</kbd> stop, <kbd>Enter</kbd> OK, arrows, <kbd>Shift</kbd>, <kbd>Backspace</kbd> clear, <kbd>.</kbd> add, <kbd>+</kbd> (<kbd>=</kbd> on a US keyboard) and <kbd>-</kbd> up and down; " +
   "<kbd>R</kbd> rec <kbd>M</kbd> mute <kbd>F</kbd> fill <kbd>S</kbd> step <kbd>C</kbd> copy <kbd>P</kbd> paste <kbd>L</kbd> home <kbd>I</kbd> info <kbd>O</kbd> undo <kbd>X</kbd> fx <kbd>B</kbd> sounds <kbd>N</kbd> deck <kbd>E</kbd> projects <kbd>K</kbd> mix; " +
