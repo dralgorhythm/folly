@@ -11,7 +11,7 @@ void StonesSeen::follow(const Stone* hits, int n, int len, int onLane, int ofKin
     constexpr float kEaseMs = 70.0f, kSinkMs = 160.0f, kFar = 3.0f;   // a hit further off than kFar steps is another hit
     const float pass = (float)(len ? len : 1), ran = (float)(now - ms);
     const bool fresh = lane != onLane || kind != ofKind || steps != len || now - ms > kAwayMs;
-    const float part = fresh ? 1.0f : 1.0f - expf(-ran / kEaseMs);
+    part = fresh ? 1.0f : 1.0f - expf(-ran / kEaseMs);
     ms = now; lane = onLane; kind = ofKind; steps = len;
     float close = pass, lo = 127.0f, hi = 0.0f;
     for (int i = 0; i < n; ++i) {

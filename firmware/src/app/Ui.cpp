@@ -642,8 +642,9 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
     const Temp::Edit took = temp_.edit(pj_, groundNow(), change, !bd && !to);
     if (song) {
         if (taking() && recHeld_) recUsed_ = true;   // (held for this: letting go does not latch it)
+        hand_.turned(took == Temp::Taken, taking());
         const AudioHold hold(engine_);
-        const KnobHand::What w = hand_.after(took == Temp::Taken, taking());
+        const KnobHand::What w = hand_.after();
         if (w != KnobHand::Fine) say(w == KnobHand::Full ? Toast::SongKnobsFull : Toast::KnobNotKept);
     }
     if (temp_.byPedal() && (bd || to)) temp_.eachMoved(pj_, groundNow(), [this](const TempEdit& m) { morph_.drop(pj_, groundNow(), m.off); });   // (the hand's now)
@@ -1583,7 +1584,7 @@ void Ui::loadNow() {
         card_.loadFactory(i + kFactoryProjects, pj_);
         undo_.beside.slot = i;
         loaded();
-        saysLoaded(false, 0, 0);
+        saysLoaded(false, 0, 0, 0);
         return;
     }
     // read first: a slot that cannot be read costs neither the project in memory nor the undo waiting on the copy
@@ -1597,7 +1598,7 @@ void Ui::loadNow() {
     nameLoad(i, nullptr);
     undo_.beside.slot = i;
     loaded();
-    saysLoaded(card_.loadFellBack(), missing, oldSoundsConverted());
+    saysLoaded(card_.loadFellBack(), missing, oldSoundsConverted(), oldLocksLost());
 }
 void Ui::saysUnread(int slot) {
     if (card_.cardProblem() == Toast::NoCard) say(Toast::NoCard);
@@ -1614,14 +1615,15 @@ void Ui::nameLoad(int slot, const char* name) {
     undo_.name(loadLabel(lab, slot, name), true, Undo::Kind::Song);
 }
 // What a load says, the worst first: the latest save was damaged and this is the one before it; samples it names are not on the card; a
-// project from before N-C5 had its CATHODE lanes turned to PRISM's nearest. The last is told second when one of the others came first; else a song
+// project from before N-C5 had its CATHODE lanes turned to PRISM's nearest, and what of it did not fit. The last is told second when one of the others came first; else a song
 // left with changes no save holds is (UNDO brings it back with them).
-void Ui::saysLoaded(bool fellBack, int missing, int reset) {
+void Ui::saysLoaded(bool fellBack, int missing, int reset, int lost) {
+    const Toast converted = lost ? Toast::LoadedLocksLost : Toast::OldSoundsConverted;
     if (fellBack) say(Toast::OlderSaveLoaded);
     else if (missing) say(Toast::SamplesMissing, missing);
-    else if (reset) say(Toast::OldSoundsConverted, reset);
+    else if (reset) say(converted, lost ? lost : reset);
     else say(Toast::Loaded, pj_.name);
-    if (reset && (fellBack || missing)) toasts_.then({Toast::OldSoundsConverted, reset});
+    if (reset && (fellBack || missing)) toasts_.then({converted, lost ? lost : reset});
     else if (leftName_.size()) toasts_.then({Toast::SongNotSaved, 0, 0, leftName_.c_str()});
     if (const char* kit = slotKitMissing()) toasts_.then({Toast::SlotKitMissing, 0, 0, kit});
 }
@@ -1667,6 +1669,7 @@ void Ui::loadPlaying(int i) {
         n.missing = (int16_t)missing;
         n.fellBack = card_.loadFellBack();
         n.reset = (int16_t)oldSoundsConverted();
+        n.lost = (int16_t)oldLocksLost();
     }
     next.clock = pj_.clock;   // (what the band follows is the stage's: a song kept with CLOCK on MIDI would wait here for a clock nobody sends)
     n.end = songLeft() > cap::kStepsPerBar;
@@ -1779,7 +1782,7 @@ void Ui::songLanded() {
     engine_.wavesChanged();
     card_.songLanded();
     if (ps.mode == Mode::ProjectM) setMode(Mode::Play);
-    saysLoaded(n.fellBack, n.missing, n.reset);
+    saysLoaded(n.fellBack, n.missing, n.reset, n.lost);
     dirty();
 }
 
@@ -2349,6 +2352,7 @@ void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
 void Ui::pressLayer(int i) {
     if (ps.mode == Mode::Mixer && ps.shift) { soloLane(i); return; }
     if (onKnock()) { if (!ps.shift) knockKey(i); else selectLane(i); return; }
+    if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
     if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
         if (!ps.shift) playLane(i);
         selectLane(i);
@@ -2372,7 +2376,6 @@ void Ui::pressLayer(int i) {
         stepWritten(st);
         dirty();
     } else {
-        if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
         selectLane(i);
     }
 }
