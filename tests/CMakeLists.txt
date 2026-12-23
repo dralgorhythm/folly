@@ -61,7 +61,7 @@ set(FW ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 file(GLOB FW_ENGINES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
 # (they build on the DSP fork's headers, as fw_dsp_config gives them, in whichever target lists them)
 set(FW_ENGINES_PROPS INCLUDE_DIRECTORIES "${FORK_DSP}/include")   # (the target's fw_dsp_config gives the fork's definitions)
-set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
+set_source_files_properties(${FW_ENGINES} ${FW_LANE_FX_SRCS} PROPERTIES ${FW_ENGINES_PROPS})
 # ... and the world registry, which the sequencer runs (W00): every target that lists the engines gets it, faces and the Canvas they draw on included
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)
 list(APPEND FW_ENGINES ${FW_LANE_FX_SRCS} ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp ${FW}/gfx/FontBits.cpp)
@@ -464,7 +464,7 @@ target_compile_options(theatre_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME theatre COMMAND theatre_test)
 
 # The effects' own places (gfx/scenes/EffectScenes.h).
-add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/RiceHill.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/CiderPress.cpp ../firmware/src/gfx/scenes/SunField.cpp ../firmware/src/gfx/scenes/Fountains.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/RiceHill.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/CiderPress.cpp ../firmware/src/gfx/scenes/SunField.cpp ../firmware/src/gfx/scenes/Fountains.cpp ../firmware/src/gfx/scenes/Lavender.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(effect_scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(effect_scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME effect_scenes COMMAND effect_scenes_test)
@@ -774,7 +774,7 @@ target_compile_options(memory_march_test PRIVATE -Wall -Wextra)
 add_test(NAME memory_march COMMAND memory_march_test)
 
 # A board session: which run a start goes on with, and the view tour (firmware/src/board/SessionViews.h) walked on the host panel
-add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionViews.cpp ${FX_LANE_SRCS}
+add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionViews.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS}
     ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionParts.cpp
                $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -835,7 +835,7 @@ add_executable(fx_comp fx/fx_comp.cpp ../firmware/src/fx/FxComp.cpp ${FORK_DSP}/
 target_compile_options(fx_comp PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_comp PRIVATE fw_dsp_float)
 add_test(NAME fx_comp COMMAND fx_comp)
-add_executable(lane_fx fx/lane_fx.cpp ${FX_LANE_SRCS})   # the effects a lane holds: any order, any WET, no click, as loud as dry
+add_executable(lane_fx fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # the effects a lane holds: any order, any WET, no click, as loud as dry
 target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
@@ -917,7 +917,7 @@ target_include_directories(mover_lanes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 target_compile_options(mover_lanes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(mover_lanes_test PRIVATE fw_dsp)
 add_test(NAME mover_lanes COMMAND mover_lanes_test)
-# PRISM's old LFO becomes a mover as its sound loads (firmware/src/app/PrismLfo.h, W100): how near it lands, each destination and shape.
+# PRISM's old LFO becomes a mover as its sound loads (firmware/src/app/OldLfo.h, W100): how near it lands, each destination and shape.
 add_executable(prism_lfo_test audio/test_prism_lfo.cpp ${_pool_srcs} ../firmware/src/app/DemoSet.cpp)
 target_include_directories(prism_lfo_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_options(prism_lfo_test PRIVATE -Wall -Wextra -Wno-unused-parameter)

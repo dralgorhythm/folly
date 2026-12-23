@@ -263,6 +263,7 @@ void Ui::heardNow(int16_t* v, int n) const {
     ease_.to(v, n, 1u << 31 | (uint32_t)so.engine << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return i >= nd || isChoice(defs[i]); });
 }
 void Ui::easedPage(int16_t* v, int page) const {
+    for (int i = 0; tp_.playing && i < kParamsPerPage; ++i) if (isSamplerCutoff(page, i) && isSamplerPart(ps.sel)) v[i] = (int16_t)soundMode_.samplerCutoffNow(v[i]);
     ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
 }
 void Ui::easedFx(int16_t* v, int n, int view) const {
@@ -610,7 +611,7 @@ void Ui::turn(int enc, int detents) {
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14
-                                         | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18 | (uint32_t)(face() & 3) << 25);   // (a knob still turning is one gesture)
+                                         | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18 | (uint32_t)(face() & 7) << 25);   // (a knob still turning is one gesture)
     Str<40> lab;
     lab.add(c.label.c_str());
     undo_.name(lab.c_str());
@@ -2788,12 +2789,12 @@ bool Ui::movesBetweenSteps() const {
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
 
-// Whose hits the page moves by: the lane on show; on FX's DUCK row the lane that presses it, on MIX, COMP and MIX's FILTER all of them.
+// Whose hits the page moves by: the lane on show; on FX's DUCK row the lane that presses it, on MIX's PUMP too, on MIX, COMP and MIX's FILTER and COMP all of them.
 void Ui::movesTick(uint32_t now) {
     const int row = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS ? fxMode_.row() : -1;
-    const bool filter = ps.mode == Mode::Mixer && mixerMode_.pages().page() == MixPages::Filter;
-    const bool duck = row == FxMode::ROW_DUCK;
-    if (!duck && !filter && row != FxMode::ROW_MIX && row != FxMode::ROW_COMP) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    const MixPages::Page beside = ps.mode == Mode::Mixer ? mixerMode_.pages().page() : MixPages::Theatre;
+    const bool duck = row == FxMode::ROW_DUCK || beside == MixPages::Pump, all = beside == MixPages::Filter || beside == MixPages::Comp;
+    if (!duck && !all && row != FxMode::ROW_MIX && row != FxMode::ROW_COMP) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
     const uint32_t apart = duck ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
     bool any = false;
     for (int l = 0; l < kLanes; ++l) {

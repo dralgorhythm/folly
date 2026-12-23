@@ -84,7 +84,7 @@ def per_sample(elf, objdump, nm, roots=None):
 ITCM_END = 0x10000
 ALIGN = 8                 # bytes a function may lose to alignment; most lose fewer, which leaves the budget about 2 KB for merges to grow into
 FIRST, ROUND = 20000, 2100   # bytes picked in one go, then per round
-SONGS = 18 * 1024         # of the budget: 16 KB for tools/board_cost.py --itcm, the rest for merges to grow into
+SONGS = 28 * 1024         # of the budget: 26 KB for tools/board_cost.py --itcm, the rest for merges to grow into
 MISS_COST = 20.0          # cycles, as icache.c
 
 
@@ -180,7 +180,7 @@ def add(chosen, played, weight, size, room):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("build")
-    ap.add_argument("--budget", type=int, default=48 * 1024)   # bytes of the 64 KB ITCM region the firmware may use; tools/mem_ratchet.py gates it
+    ap.add_argument("--budget", type=int, default=58 * 1024)   # bytes of the 64 KB ITCM region the firmware may use; tools/mem_ratchet.py gates it
     ap.add_argument("--out", default=os.path.join(qemu_kernels.ROOT, "firmware/platform/itcm_functions.ld"))
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:

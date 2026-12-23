@@ -3,6 +3,7 @@
 
 #include "audio/WaveBanks.h"
 #include "audio/HostRows.h"
+#include "engines/Points.h"
 #include "engines/ColourParams.h"
 
 #include <string.h>
@@ -368,9 +369,8 @@ void Instrument::syncParts() {
         if (whole) desc_[i] = partDesc(*pj_, i, sound(i));
         else recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
         if (whole || ((slotsMoved_ >> i) & 1)) {
-            float units[cap::kLaneFx];
-            fx::lane::unitsOf(fx_.lanes().settings(i), units);
-            cost::setSlots(desc_[i], units);
+            const fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i));
+            cost::setSlots(desc_[i], u.full, u.lite);
         }
         anyChanged = true;
     }
@@ -403,7 +403,7 @@ void Instrument::syncParts() {
         fx_.setDegrade(wanted.actions[kSounds], wanted.actions);
     }
     if (goalMoved || slotsMoved_) {
-        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, desc_[i].slotsMask[wanted.sound[i].slots]);
+        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, desc_[i].slotsMask[wanted.sound[i].slots], wanted.sound[i].slotsLite ? desc_[i].slotsLiteMask : 0);
         slotsMoved_ = 0;
     }
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
@@ -1405,12 +1405,13 @@ void Instrument::updateMovers(int frames) {
         moving_ = (moving_ & ~(1u << p)) | (uint32_t)!quiet << p;   // (a lane gone quiet has one more block: zeros)
         const engines::EngineDesc* d = lanes_->engine(p);
         MoverSum sum;
-        movers_.block(p, m, d, d ? (d->flags & engines::kBends) != 0 : type_[p] == core::unit::Sampler, b, seq_->runSeed(), sum);
+        movers_.block(p, m, d ? d->listen : type_[p] == core::unit::Sampler ? engines::kSamplerPoints : nullptr, d ? (d->flags & engines::kBends) != 0 : type_[p] == core::unit::Sampler, b, seq_->runSeed(), sum);
         lanes_->move(p, sum.lane[app::MTGT_FILTER - app::MTGT_PITCH], sum.lane[app::MTGT_LEVEL - app::MTGT_PITCH], sum.lane[app::MTGT_PAN - app::MTGT_PITCH]);
         for (int s = 0; s < cap::kSendSlots; ++s) fx_.moveSend(p, s, sum.lane[app::MTGT_SEND_A - app::MTGT_PITCH + s]);
         if (memcmp(mod_[p].listen, sum.point, sizeof sum.point) != 0) {
             memcpy(mod_[p].listen, sum.point, sizeof sum.point);
             lanes_->setMod(p, mod_[p]);
+            sampler_[p].setCut(sum.point[0]);
         }
         const uint32_t bit = 1u << p;
         if (sum.notes || (parted_ & bit)) {   // the notes still sounding from hits before the newest

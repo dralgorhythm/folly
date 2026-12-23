@@ -1506,7 +1506,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"STACK MIX", 0, 1000, 0, Display::Permille, 0, nullptr},   // WAVETABLE's STACK: the side members' level (the centre at 1)
     {"SUB INV", 0, 1, 0, Display::List, 0, kOffOn},   // the sub starts half a cycle in: against a saw, CATHODE's polarity
 };
-// Its own LFO has no page: a lane's movers do that, and an old sound's becomes one as it loads (app/PrismLfo.h).
+// Its own LFO has no page: a lane's movers do that, and an old sound's becomes one as it loads (app/OldLfo.h).
 // One home per knob (the map: docs/CONTROLS.md). The top row is played, the bottom row is set and left; a page's name says what its knobs belong to.
 constexpr PageDef kPages[] = {
     {"OSC",      Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, BANK, O2_LEVEL, SUB, NOISE}},   // the tone and what is mixed into it

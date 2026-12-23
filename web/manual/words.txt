@@ -80,7 +80,7 @@ DRIFT: Makes each hit a little different.
 DUCK: How far this sound dips when the kick plays. The FX page's DUCK row picks another lane to do it.
 
 [MOD]
-TO: What it moves: FILTER, PITCH, PAN, LEVEL, a send, or one of the engine's own four.
+TO: What it moves: FILTER, PITCH, PAN, LEVEL, a send, one of the engine's own four, or a sample's CUTOFF.
 DEPTH: How far it goes, in either direction. The middle is off.
 RATE: How long one round takes, from eight bars to a thirty-second, then on in Hz.
 SOURCE: What drives it: seven waves, a world's reading, the place in the bar, or how hard the hit was.
@@ -182,6 +182,22 @@ WIDTH: The whole mix, from mono to extra wide.
 [MIX FILTER]
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
 RESO: Rings at the filter's edge.
+
+[MIX COMP]
+THRESH: How loud the mix gets before it's held down.
+RATIO: How firmly it's held.
+ATTACK: How soon it takes hold. Slower lets the front of each hit through.
+RELEASE: How soon it lets go.
+LOW CUT: Keeps the bass from setting it off.
+MAKE-UP: Turns the result back up.
+COMP: How much of it you hear. All the way down is off.
+
+[MIX PUMP]
+PUSHED BY: The lane that pushes the others down each time it plays.
+LENGTH: How long the others take to come back up.
+FOLLOW: Softer hits push less.
+DEPTH: Scales every lane's PUMP at once.
+PUMP: How far the lane you picked goes down.
 
 [MIX EFFECT A]
 TIME: The time between echoes: the lengths that follow the tempo, then free time.
@@ -306,6 +322,8 @@ RESO: Rings at its edge.
 DRIVE: Pushes into it.
 ENV AMT: How far the envelope opens it.
 HPF: Takes the bottom away.
+ENV AMT+: More of that envelope.
+WHEEL: How far a MIDI keyboard's mod wheel opens it.
 
 [SAMPLER AMP]
 ATTACK: How slowly it fades in.
@@ -316,15 +334,6 @@ VEL SENS: How much a harder hit is louder.
 AMP LEVEL: How loud the envelope gets.
 PAN: Left or right.
 CHOKE: Lanes in the same group cut each other, like an open and a closed hat.
-
-[SAMPLER MOD]
-LFO RATE: How fast the wobble is.
-LFO DEPTH: How far it goes.
-LFO DEST: What it wobbles.
-LFO SHAPE: The shape of the wobble.
-ENV AMT+: More envelope on the filter.
-WHEEL: How much a MIDI keyboard's mod wheel does.
-PRESSURE: How much pressing a MIDI key harder does (aftertouch).
 
 [SAMPLER GRIT]
 BITS: Fewer bits, grainier.

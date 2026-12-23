@@ -87,6 +87,8 @@ static void showSend(const BindCtx& x, int slot, int v, Cell& c) {   // a sound'
 }
 static void showSendA(const BindCtx& x, int v, Cell& c) { showSend(x, 0, v, c); }
 static void showSendB(const BindCtx& x, int v, Cell& c) { showSend(x, 1, v, c); }
+static void showPump(const BindCtx&, int v, Cell& c) { c.value.num(v / 10).ch('%'); }
+static void idlePump(const BindCtx& x, int, Cell& c) { c.idle = x.arg == x.pj.fx.comp[kFxDuckSource]; }   // the lane that pumps never pumps itself
 static void showFilter(const BindCtx&, int v, Cell& c) { c.value.sgn(v / 10).ch('%'); }   // COLOUR FILTER, -1000..1000, as its own page says it
 static void showLevel(const BindCtx&, int v, Cell& c) {   // COLOUR LEVEL, 0.1 dB; its floor is off
     if (v <= -600) c.value.add("OFF");
@@ -188,6 +190,8 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::ProgWander, "WANDER", REF(U8, x.g.prog.wander), lim::kWander.lo, lim::kWander.hi, BF_FINE | BF_PCT, 100.0f},
     // HOME: the selected lane's COLOUR filter, LEVEL's neighbour: left closes a low pass, right a high pass, the middle is open
     {BD::LaneFilter, "FILTER", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::FILTER]), -1000, 1000, BF_FINE, 2000.0f, -1000, 20, nullptr, showFilter},
+    // MIX's PUMP page: how far the lane goes down at each hit of the lane that pumps (its COLOUR DUCK)
+    {BD::LanePump, "PUMP ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DUCK]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showPump, idlePump},
 };
 
 constexpr bool tableInOrder() {
