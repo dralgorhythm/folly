@@ -151,7 +151,9 @@ static void drawAmp(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_
 void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left) {
     const Moves& m = f.moves;
     const int amount = punchAmount(v[kPunchAmount]), model = v[kPunchModel];
-    Surface s{m, 0.0f, 8.0f + 14.0f * m.heard, {}, left};
+    const auto share = [&](int i) { return (float)v[i] / 127.0f; };
+    const float drive = share(kPunchDrive);
+    Surface s{m, 0.0f, (8.0f + 14.0f * m.heard) * (1.0f + 0.9f * drive), {drive, share(kPunchBits), share(kPunchRate)}, left};   // (as COLOUR wears them)
     const int stop = model ? fx::FxRepeat::stopOf(amount) : 0;
     const float all = (float)(kWidth - left);
     if (model == 1 && stop) s.slice = all / (float)((1 << (stop - 1)) * (amount < 0 ? 3 : 2));   // count-ok: REPEAT: a quarter to a thirty-second, triplets on the left
@@ -160,6 +162,7 @@ void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     const FilterShape open(model ? 0 : fx::punchFilter(amount), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
     s.tone(open);
     s.shape();
+    s.flames(cv, drive, kEmber);
     s.line(cv, 5, mix(kWhite, acc, 110), acc, 0x34);
     for (float x = s.slice; s.slice > 0.0f && x < all - 1.0f; x += s.slice) cv.fill(left + nearest(x) - 1, kFlat - 20, 3, kMainTop + kMainH - kFlat + 20, kScreenBg, 150);
 }

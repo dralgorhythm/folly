@@ -87,7 +87,7 @@ void everyValueHasAKnob() {
     turnsEvery(MixPages::Pump, [](FxSettings&) {}, have);
     for (const int v : {FX_DELAY, FX_REVERB, FX_CHORUS, FX_PUNCH, FX_COMP})
         for (int k = 0; k < fxValueCount(v); ++k)
-            if (v != FX_PUNCH || k < kPunchWidth) ok(have.count(wordOf(v, k)), wordOf(v, k) + " has a knob");   // (WIDTH is on MIX itself; LOW, MID and HIGH wait for EQ's page)
+            if (v != FX_PUNCH || k < kPunchWidth || (k >= kPunchDrive && k <= kPunchRate)) ok(have.count(wordOf(v, k)), wordOf(v, k) + " has a knob");   // (WIDTH is on MIX itself; LOW, MID and HIGH wait for EQ's page; INTO REVERB is on MIX's gold layer)
 }
 
 void models() {

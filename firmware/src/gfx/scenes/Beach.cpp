@@ -146,7 +146,9 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     else fernSits(cv, cast, x, kSand + 6, in.turnMs, faces);   // turned round to where she came from
 }
 
-void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
+void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane) { beachMix(cv, in, lane, 0.0f, 0.0f); }
+
+void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float rate) {
     if (!in.cast) return;
     const Backdrop& cast = *in.cast;
     const int16_t* v = in.v;
@@ -157,15 +159,23 @@ void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float hit = thrown(in.moves), drive = (float)v[DRIVE] / 127.0f, high = (float)(v[ENV] + v[ENV2]) / 127.0f, flies = high < 1.0f ? high : 0.75f + 0.25f * high;
     float base = (float)cutHz(v[CUTOFF]) * exp2f(in.cut), k = 1.0f / (0.5f + (float)v[RESO] * 14.0f / 127.0f), hp = v[HPF] > 0 ? (float)cutHz(v[HPF]) / 8.0f : 0.0f;
     constexpr int kFoot = 345, kBands = 2;
+    constexpr float kRest = 114.0f;   // px: how high it stands where the filter lets all through
     int16_t *const ys = gColumns.a, *const rise = gColumns.b;
     auto wave = [&](float env, float swell, uint32_t at) {   // the filter's curve with that much of a hit's envelope on it (as audio/Sampler.cpp throws it), and a swell running along it
         const float cut = clampf(base * (1.0f + env * high * 6.0f), 20.0f, 18000.0f), run = 2.0f * kPi * (float)(at % 3600u) / 3600.0f;
-        for (int x = 0; x < kWidth; ++x) {
+        const float block = rate > 0.0f ? 3.0f + 87.0f * rate : 0.0f;   // px: as wide as RATE holds a sample
+        const float tall = 6.0f + 40.0f * bits, edge = kRest - 0.5f * tall;   // px: BITS' terraces, an edge where the wave rests, so that it always runs over one
+        int held = -1;
+        for (int s = 0; s < kWidth; ++s) {
+            const int b = block > 0.0f ? (int)((float)s / block) : s, x = block > 0.0f ? nearest(((float)b + 0.5f) * block) : s;
+            if (b == held) { rise[s] = rise[s - 1]; continue; }
+            held = b;
             const float hz = 20.0f * exp2f(kOctaves * (float)x / (float)kWidth), r = hz / cut, a = 1.0f - r * r, d = a * a + k * k * r * r;
             float m = (v[MODEL] == 0 ? 1.0f : v[MODEL] == 1 ? k * k * r * r : r * r * r * r) / d;   // power
             if (hp > 0.0f) m *= hz * hz / (hz * hz + hp * hp);
-            const float h = clampf(114.0f + 30.0f * log10f(m > 1e-6f ? m : 1e-6f), 0.0f, 195.0f);   // 3 px a dB
-            rise[x] = (int16_t)nearest(h + swell * (h < 60.0f ? h / 60.0f : 1.0f) * sinf((float)x * 0.019f - run));
+            const float h = clampf(kRest + 30.0f * log10f(m > 1e-6f ? m : 1e-6f), 0.0f, 195.0f);   // 3 px a dB
+            const float up = h + swell * (h < 60.0f ? h / 60.0f : 1.0f) * sinf((float)x * 0.019f - run);
+            rise[s] = (int16_t)nearest(bits > 0.0f ? stair(up - edge, tall, bits < 0.2f ? 5.0f * bits : 1.0f) + edge : up);
         }
     };
     auto shown = [&](float part) { for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(kFoot - nearest((float)rise[x] * part)); };
