@@ -29,12 +29,11 @@ static_assert(PITCH == fx::kDelayModelCount - 1, "a kind of thing on the shore f
 enum ReverbModel { HALL, PLATE, ROOM, SPRING, CLOUD };
 static_assert(CLOUD == fx::kReverbModelCount - 1, "a kind of skyline for each reverb model");
 
-// ---- DELAY (tools/art/delay_lake.py): a lake at dusk that hands every hit back. The lighthouse is the hit. Its stone skips away over the water from boat
-// to boat, and a boat is an echo: always the same one again, each smaller and further out, and its sail lights up as it sounds. TIME is how far apart they sail,
+// ---- DELAY (tools/art/delay_lake.py): a lake at dusk that hands every hit back. The lighthouse is the hit, and a boat is an echo: always the same one again, each smaller and further out, and its sail lights up as it sounds. TIME is how far apart they sail,
 // FEEDBACK how many come, RETURN how large the first is. SPREAD pulls what the water mirrors out of line, and with PINGPONG every other one sails the other way in a
 // row of its own. TONE is the daylight: low, the lake lies dark and the boats go into the dusk, the far ones first; MOD sets water and boats rocking, HPF is the
 // mist that lies on the water. MODEL is the boat: clean sails, TAPE an old one with a ribbed sail that pales with AGE, LORES one of coarser and coarser pixels.
-constexpr Figure kBoats[2][3] = {{{4, 4, 44, 52}, {4, 60, 28, 32}, {4, 96, 17, 19}}, {{54, 4, 44, 52}, {54, 60, 28, 32}, {54, 96, 17, 19}}}, kLight = {190, 1, 38, 65}, kStoneFig = {236, 4, 4, 2}, kGlowing = {243, 1, 17, 17};
+constexpr Figure kBoats[2][3] = {{{4, 4, 44, 52}, {4, 60, 28, 32}, {4, 96, 17, 19}}, {{54, 4, 44, 52}, {54, 60, 28, 32}, {54, 96, 17, 19}}}, kLight = {190, 1, 38, 65}, kGlowing = {243, 1, 17, 17};
 constexpr Figure kBalloon[] = {{178, 4, 7, 10}, {164, 4, 11, 15}, {146, 4, 15, 20}, {124, 4, 19, 25}};
 // TIME as the lake shows it: another MODE's, a click away, slides there in six pictures. (At either end of the list a turn may have changed
 // nothing, so there it is just where it is.)
@@ -58,7 +57,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
     const float worn = model == TAPE ? own : 0.0f, rocks = (float)v[5] / 127.0f, blows = (float)(f.moves.runMs % 1256637u) * 0.0025f;
     // a short TIME takes more of the lake than its share, or its boats would lie in a heap
     const float gap = 560.0f * powf(ms / window, 0.62f);
-    struct Boat { float level, size; int x, foot; } boat[kMost + 1];   // [0]: the lighthouse, where the stone comes from
+    struct Boat { float level, size; int x, foot; } boat[kMost + 1];   // [0]: the lighthouse, where the sound comes from
     boat[0] = {1.0f, 1.0f, kLightX, kLine};
     int n = 0;
     for (float l = back; n < kMost && l * 186.0f >= 5.0f; l *= fb) {
@@ -110,13 +109,13 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
             if (own > 0.02f && model != TAPE && model != PINGPONG && model != LORES)   // SMEAR, SWELL: what it drags along
                 for (int g = model == DIGITAL ? 1 : 2; g; --g) sail(-nearest((float)g * 27.0f * own), alpha / (1 + g));
             sail(0, alpha);
-            if (glow > 0.05f && !side) for (int r = 0; r < 2; ++r) {   // count-ok: the stone's two rings
+            if (glow > 0.05f && !side) for (int r = 0; r < 2; ++r) {   // count-ok: the two rings round it
                 const int wide = nearest((20.0f + 56.0f * (1.0f - glow)) * (0.4f + 0.6f * b.size)) + r * 24;
                 cv.fill(x - wide, b.foot + 3 + r * 9, 2 * wide, kPx, r ? up : kWhite, nearest(glow * (float)(220 - r * 70)));
             }
         }
     }
-    // the lighthouse, and the stone on its way
+    // the lighthouse, and its beam
     const int beam = nearest(150.0f * scenes::ringing(f.moves, 210.0f, 260.0f));
     cv.figure(kLightX - 57, kLine + 3, kLight.w, kLight.h * 3 / 4, cast, kLight.x, kLight.y + kLight.h / 4, acc, up, Canvas::kUpset, 110, 3 + swing, sway);
     const uint32_t air = mix(0xf0b468, 0x2c3860, beam);   // the air round it takes the light, from the sky's own colour up
@@ -130,16 +129,6 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
         }
     }
     if (beam > 8) cv.fill(kLampX - 2 * kPx, kLampY - 2 * kPx, 4 * kPx, 4 * kPx, kWhite, beam * 3 / 2);   // the lamp itself
-    for (int h = Moves::kPast - 1; h >= 0 && n; --h) {   // a stone for every hit that is still out there
-        const float out = (float)f.moves.past[h], u = out / ms, way = u - floorf(u);
-        if (out >= ms * (float)n) continue;
-        const Boat &from = boat[(int)u], &on = boat[(int)u + 1];
-        const int x = nearest(scenes::between((float)from.x, (float)on.x, way)), water = nearest(scenes::between((float)from.foot, (float)on.foot, way)), top = 24 + nearest(110.0f * on.level);
-        const int y = water - nearest(4.0f * way * (1.0f - way) * (float)top);
-        cv.figure(x - 6, y - 6, kStoneFig.w, kStoneFig.h, cast, kStoneFig.x, kStoneFig.y, acc, up);
-        cv.fill(x - 18, y - 3 + (way < 0.5f ? 4 : -4), 6, kPx, kStone, 150);
-        cv.fill(x - 5, water + 9, 9, kPx, kStone, 120);
-    }
 }
 
 // ---- REVERB (tools/art/reverb_fjord.py): a fjord at night, in fog, and you in a boat on it. Later is farther off. A hit is the

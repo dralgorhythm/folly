@@ -14,7 +14,7 @@
 
 #include "core/capacity/Voices.h"
 #include "app/FactoryPrism.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/Starters.h"
@@ -365,7 +365,8 @@ const char* factoryProjectName(int i) { return i == 0 ? "DEMO" : kDemoRow + i ==
 void makeFactoryProject(int i, Project& pj, const KitBank* kits) {
     if (i == 0) { makeDemo(pj); return; }
     makeNewProject(pj);
-    if (kDemoRow + i != kEmptyRow) dealStarter(pj, kStarters[kDemoRow + i - kNewRow].card, 0, true, kits);
+    if (kDemoRow + i == kEmptyRow) emptySong(pj);
+    else dealStarter(pj, kStarters[kDemoRow + i - kNewRow].card, 0, true, kits);
     memset(pj.name, 0, sizeof pj.name);
     strcpy(pj.name, factoryProjectName(i));   // the song is called after its Starter until it is renamed (a saved copy keeps it)
 }

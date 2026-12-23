@@ -36,6 +36,10 @@ bool BrowseMode::listed(int id) const {
 }
 
 bool BrowseMode::any(int cat) const {
+    if (p_.isSamplerPart(p_.curSound())) {
+        for (int i = 0; i < p_.samples().count; ++i) if (sampleIn(i, cat)) return true;
+        return false;
+    }
     const UnitId e = engineFilter();
     for (int k = 0; k < presetCount(); ++k) {
         const int id = presetIdAt(k);
@@ -45,7 +49,7 @@ bool BrowseMode::any(int cat) const {
 }
 
 void BrowseMode::show(int id) {
-    if (!listed(id)) eng_ = cat_ = role_ = 0;
+    if (!listed(id)) eng_ = cat_ = asked_ = 0;
     for (int i = 0, n = count(); i < n; ++i)
         if (item(i) == id) { idx_ = i; return; }
 }
@@ -54,21 +58,13 @@ void BrowseMode::emptyLine(Text& why, Text& todo) const {
     if (alts_) { why.add("NO ALTERNATES FOR THIS LANE"); todo.add("TURN THE FIRST KNOB RIGHT"); return; }
     if (!p_.isSamplerPart(p_.curSound())) { why.add("NO SOUNDS HERE"); return; }
     if (!p_.samples().count) { why.add("NO SAMPLES ON CARD"); todo.add("PUT WAV FILES ON IT"); return; }
-    const char* what = srole_ > 0 ? roleDesc((uint8_t)soundRoleAt(srole_ - 1)).name : "SAMPLES";
-    if (!roleOnCard()) { why.add("NO ").add(what).add(" SAMPLES"); todo.add(GLYPH_SHIFT " + TYPE MAKES IT A SYNTH LANE"); return; }   // (a lead: every one is a synth's)
-    why.add("NO ").add(what).add(" IN ").add(catName(cat_));
-    todo.add("TURN ROLE OR CATEGORY TO ALL");
+    why.add("NO ").add(roleDesc((uint8_t)role()).name).add(" SAMPLES");   // (a role the card has none of, as a lead, which is a synth's: for any other CATEGORY goes to ALL)
+    todo.add(GLYPH_SHIFT " + TYPE MAKES IT A SYNTH LANE");
 }
 
-bool BrowseMode::roleOnCard() const {
-    if (srole_ <= 0) return true;
-    for (int i = 0; i < p_.samples().count; ++i) if (p_.samples().items[i].role == (uint8_t)soundRoleAt(srole_ - 1)) return true;
-    return false;
-}
-
-bool BrowseMode::sampleListed(int i) const {
+bool BrowseMode::sampleIn(int i, int cat) const {
     const SampleItem& it = p_.samples().items[i];
-    return (cat_ == 0 || it.cat == cat_) && (srole_ <= 0 || it.role == (uint8_t)soundRoleAt(srole_ - 1));
+    return (cat == 0 || it.cat == cat) && (srole_ <= 0 || it.role == (uint8_t)soundRoleAt(srole_ - 1));
 }
 
 int BrowseMode::sampleRow(int i) const {
@@ -76,7 +72,7 @@ int BrowseMode::sampleRow(int i) const {
     if (srole_ <= 0) return cat_ == 0 ? i : p_.samples().catPlace(i);
     int n = 0;
     for (int k = 0; k < p_.samples().count; ++k)
-        if (sampleListed(k)) { if (k == i) return n; ++n; }
+        if (sampleIn(k, cat_)) { if (k == i) return n; ++n; }
     return 0;
 }
 
@@ -313,7 +309,7 @@ int BrowseMode::count() const {
     if (kits_) return allKits() + (bank() ? 1 : 0);   // (with a bank: and the KEEP row)
     if (p_.isSamplerPart(p_.curSound())) {
         if (srole_ <= 0) return p_.samples().catSize(cat_);
-        for (int i = 0; i < p_.samples().count; ++i) n += sampleListed(i);
+        for (int i = 0; i < p_.samples().count; ++i) n += sampleIn(i, cat_);
         return n;
     }
     for (int k = 0; k < presetCount(); ++k) n += listed(presetIdAt(k));
@@ -325,7 +321,7 @@ int BrowseMode::item(int row) const {
     if (kits_ || alts_) return row >= 0 && row < count() ? row : -1;
     if (p_.isSamplerPart(p_.curSound())) {
         for (int i = 0; i < p_.samples().count; ++i)
-            if (sampleListed(i)) { if (n == row) return i; ++n; }
+            if (sampleIn(i, cat_)) { if (n == row) return i; ++n; }
     } else {
         for (int k = 0; k < presetCount(); ++k) {
             const int id = presetIdAt(k);
@@ -362,6 +358,7 @@ void BrowseMode::fix() {
     const bool smp = p_.isSamplerPart(p_.curSound());
     if (smp != smp_ && !kits_ && !alts_) open();   // presets and samples have other categories (KITS and ALTERNATES are every lane's)
     if (!kits_ && !alts_) cat_ = clampi(cat_, 0, catCount() - 1);
+    if (!count()) cat_ = 0;   // (a folder whose last sample has gone)
     const int n = count();
     idx_ = clampi(idx_, 0, n > 0 ? n - 1 : 0);
 }
@@ -374,7 +371,7 @@ void BrowseMode::open() {
     cat_ = 0;
     idx_ = 0;
     eng_ = 0;
-    role_ = 0;
+    asked_ = 0;
     srole_ = 0;
     kits_ = false;
     alts_ = false;
@@ -384,7 +381,7 @@ void BrowseMode::open() {
         const int pi = p_.curSound(), on = p_.undoing().beside.loaded[pi];
         const uint8_t lane = p_.project().sounds[pi].role, does = isSoundRole(lane) || on < 0 ? lane : (uint8_t)presetRole(on);
         for (int c = 1; c < catCount(); ++c)
-            if ((uint8_t)soundRoleAt(c - 1) == does && any(c)) cat_ = role_ = c;
+            if ((uint8_t)soundRoleAt(c - 1) == does && any(c)) cat_ = asked_ = c;
         const Sound& so = p_.project().sounds[pi];
         const bool plays = on >= 0 && presetLoad(on) && soundIsPreset(so.engine, so.params, so.colour, so.movers, on);   // (a card preset is read to compare)
         for (int i = 0, n = plays ? count() : 0; i < n; ++i)
@@ -393,21 +390,17 @@ void BrowseMode::open() {
     }
     if (!p_.samples().count) return;
     const Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
-    cat_ = p_.browser().folder(p);
+    cat_ = asked_ = p_.browser().folder(p);
     idx_ = sampleRow(p_.browser().moved(p) ? p_.browser().shown(p) : p.own);
 }
 
 void BrowseMode::catMove(int dir) {
-    if (!p_.isSamplerPart(p_.curSound())) {
-        int to = cat_ + dir;   // (a role this engine has no sound for is passed over)
-        while (to > 0 && to < catCount() && !any(to)) to += dir;
-        if (to < 0 || to >= catCount()) return;
-        cat_ = role_ = to;
-        idx_ = 0;
-        return;
-    }
-    cat_ = p_.samples().catStep(cat_, dir, true);   // (a folder with no samples is passed over; ALL stays, here)
+    int to = cat_ + dir;   // (a role this engine has no sound for, or a folder with no sample of the role, is passed over; ALL stays)
+    while (to > 0 && to < catCount() && !any(to)) to += dir;
+    if (to < 0 || to >= catCount()) return;
+    cat_ = asked_ = to;
     idx_ = 0;
+    if (!p_.isSamplerPart(p_.curSound())) return;
     if (!p_.samples().count) return;
     Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
     const int now = p.own;
@@ -446,7 +439,7 @@ void BrowseMode::preview() {
 // OK: the preset on the part, or the sample on the lane; then back to where the player came from
 void BrowseMode::load() {
     const int it = item(idx_);
-    if (it < 0) { p_.say(!p_.isSamplerPart(p_.curSound()) ? Toast::NoPresetsHere : !p_.samples().count ? Toast::NoSamplesOnCard : roleOnCard() ? Toast::NoPresetsHere : Toast::ShiftForSynth); return; }
+    if (it < 0) { p_.say(!p_.isSamplerPart(p_.curSound()) ? Toast::NoPresetsHere : !p_.samples().count ? Toast::NoSamplesOnCard : Toast::ShiftForSynth); return; }
     if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return; }
     Project& pj = p_.project();
     if (p_.isSamplerPart(p_.curSound())) {
@@ -493,7 +486,7 @@ void BrowseMode::setBank(int to) {
     if (alts_) { altOn_ = -1; idx_ = 0; if (!count()) p_.say(Toast::NoAlternates); return; }   // (no kit, a lane with no role, or a kit that names none)
     if (kits_) { keepNamed(); ask_ = -1; idx_ = kitOn_ >= 0 ? clampi(rowOf(kitOn_), 0, count() - 1) : 0; return; }
     (smp ? srole_ : eng_) = to;   // (back from KITS: ALL)
-    if (!smp) cat_ = any(role_) ? role_ : 0;   // (an engine with no sound for the role shows all it has; the next one that has takes the role up again)
+    cat_ = any(asked_) ? asked_ : 0;   // (an engine with no sound for the role, or a folder with no sample of it, shows all there is; the next stop that has takes it up again)
     idx_ = 0;
 }
 

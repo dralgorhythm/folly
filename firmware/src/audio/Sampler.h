@@ -138,6 +138,7 @@ class Sampler {
     void renderVoice(Voice& v, float* left, float* right, int frames);   // adds one voice's next `frames` samples (the loop its kind names)
     template <int F> void renderAs(Voice& v, float* left, float* right, int frames);
     using RenderFn = void (Sampler::*)(Voice&, float*, float*, int);
+    int sliceEnd(Voice& v, float* left, float* right, int frames, RenderFn render);
     static const RenderFn kRender[];   // renderAs<kind>, one a combination of the parts
     double sr_ = 44100.0;
     // The note-on's libm results and what they came from (NaN: nothing yet), so a hit like the lane's last skips expf, powf, sinf, cosf
