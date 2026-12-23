@@ -682,8 +682,32 @@ int homeLoop() {
 
 }  // namespace
 
+// A turn leans a scene without a jump (gfx::tiltOf): one click, a fast run of them and a run the other way, looked at 30 times a second. 1.0 is all of the lean.
+int leansWithoutAJump() {
+    gfx::TurnWay way;
+    uint32_t at = 0;
+    float was = 0.0f, most = 0.0f, one = 0.0f, up = 0.0f, down = 0.0f;
+    for (uint32_t now = 1000; now < 4000; ++now) {
+        const bool click = now == 1000 || (now >= 2000 && now < 3000 && now % 16 == 0);
+        if (click) {
+            way = {now < 2500 ? 1 : -1, gfx::tiltOf(now - at, way)};
+            at = now;
+        }
+        if (now % 33) continue;
+        const float lean = gfx::tiltOf(now - at, way), step = fabsf(lean - was);
+        was = lean;
+        if (now < 2000 && step > one) one = step;
+        if (step > most) most = step;
+        if (lean > up) up = lean;
+        if (lean < down) down = lean;
+    }
+    const bool good = one > 0.1f && one < 0.4f && most < 0.9f && up > 0.75f && down < -0.75f && fabsf(was) < 0.01f;
+    if (!good) printf("FAIL a turn's lean: one click %.2f a picture, the most %.2f, up to %.2f and %.2f, %.2f at rest\n", (double)one, (double)most, (double)up, (double)down, (double)was);
+    return !good;
+}
+
 int main() {
-    int fails = 0;
+    int fails = leansWithoutAJump();
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Mix, k) + walkPage(Walk::Gold, k);
     for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Home, k);   // (TEMPO is how fast the page moves: no still picture shows it)
     for (const int k : {1, 3, 6}) fails += walkPage(Walk::Notes, k);   // BASE, STRAY, ROOT: they move its stones

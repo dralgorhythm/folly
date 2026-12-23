@@ -498,7 +498,7 @@ void Ui::turn(int enc, int detents) {
     shiftUse();
     endPeek();
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
-    turnWay_ = detents < 0 ? -1 : 1;
+    turnWay_ = {detents < 0 ? -1 : 1, gfx::tiltOf(clock_.nowMs() - turnAt_, turnWay_)};
     turnAt_ = clock_.nowMs();
     settle();
     layers();
