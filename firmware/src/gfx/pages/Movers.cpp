@@ -364,6 +364,9 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
 
 }  // namespace
 
-void drawMovers(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) { (ui.movers().face() == MoversMode::ALL ? drawAll : drawOne)(cv, ui, f, acc); }
+void drawMovers(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    if (ui.movers().face() == MoversMode::ALL) drawAll(cv, ui, f, acc);
+    else drawOne(cv, ui, f, acc);
+}
 
 }  // namespace gfx::page

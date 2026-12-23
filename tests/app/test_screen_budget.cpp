@@ -75,9 +75,9 @@ const std::vector<View>& budgetViews() {
         {"SOUNDS trial", [](Rig& r) { r.key(Key::PartK); r.ui->turn(6, 1); r.sv.now += 400; r.ui->tick(); }, nullptr},
         {"SOUNDS turn", [](Rig& r) { r.key(Key::PartK); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(f / 40 % 2 ? 7 : 6, f / 80 % 2 ? -1 : 1); }},
         // MOD: four balloons at work, each going the whole of its reach, and the one opened on its string (the numbers are the test's, not the engine's)
-        {"MOVERS", [](Rig& r) { fourMovers(r); for (Mover& m : r.pj->sounds[0].movers) m.depth = 1000; r.key(Key::Amp); },
+        {"MOD movers", [](Rig& r) { fourMovers(r); for (Mover& m : r.pj->sounds[0].movers) m.depth = 1000; r.key(Key::Amp); },
          [](Rig& r, int f) { for (int i = 0; i < cap::kMovers; ++i) r.sv.moverNows[i].out = sinf((float)(f + i * 7) * 0.105f); }},   // a cycle in two seconds
-        {"ONE MOVER", [](Rig& r) { fourMovers(r); r.pj->sounds[0].movers[0].depth = 1000; r.key(Key::Amp); r.key(Key::Right); },
+        {"MOD one mover", [](Rig& r) { fourMovers(r); r.pj->sounds[0].movers[0].depth = 1000; r.key(Key::Amp); r.key(Key::Right); },
          [](Rig& r, int f) { r.sv.moverNows[0].out = sinf((float)f * 0.21f); }},
         {"MIX pump", [](Rig& r) { for (int i = 1; i < kSounds; ++i) r.sound(i).colour[engines::colour::DUCK] = 600; r.key(Key::Mixer); }, nullptr},   // nine faders pushed down by the kick
         // COLOUR and FX's two sends on a lane that plays: a bead rides the envelope back, the echoes and the tail light as they sound
