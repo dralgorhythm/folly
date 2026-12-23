@@ -55,7 +55,9 @@ struct Whole {
     Play play;                       // the picked lane's own knobs, and the moves and `pumps` of both layers (not its `dip`)
     float duck = 0.0f;               // how far PUMP's hits press now, 0..1
     // the mix's own, and they show in both layers
-    float filter = 0.0f;             // -1..1: under 0 the high pitches go, over 0 the low ones
+    float filter = 0.0f;             // -1..1: under 0 the high pitches go, over 0 the low ones. The slot of FILTER holds one of three (fx/FxPunch.h), the others are 0:
+    float repeat = 0.0f;             // -1..1: every row is cut in slices, twice as many at each stop; under 0 (triplets) with more air between them
+    float tape = 0.0f;               // -1..1: under 0 it stops, the rows slide down in pitch and sag; over 0 it wobbles
     float tone[kTones] = {};         // dB
     int turned = -1;                 // the part being turned, as in Play
     float width = 1.0f;              // 0..2

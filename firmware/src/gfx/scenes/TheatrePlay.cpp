@@ -45,7 +45,7 @@ struct {
 
 // The mix's knobs glide to where they are turned
 struct Glide {
-    float filter = 0.0f, tone[kTones] = {}, width = 1.0f, comp = 0.0f, lengthMs = 0.0f, sun = 0.0f, into = 0.0f, gain = 0.0f;
+    float filter = 0.0f, tone[kTones] = {}, repeat = 0.0f, tape = 0.0f, width = 1.0f, comp = 0.0f, lengthMs = 0.0f, sun = 0.0f, into = 0.0f, gain = 0.0f;
     struct { int16_t gain = 0; int8_t pan = 0, fore = 0; } lane[kLanes];   // in 1/64 dB; hundredths: how far left or right, how far in front
 };
 Glide gGlide;
@@ -54,6 +54,34 @@ template <typename T>
 void goBy(T& v, float to, float way) {   // (in whole numbers: at least one, so that it arrives)
     const float by = (to - (float)v) * way;
     v = (T)((float)v + (fabsf(by) >= 1.0f ? truncf(by) : fabsf(to - (float)v) < 1.0f ? to - (float)v : by < 0.0f ? -1.0f : 1.0f));
+}
+
+// REPEAT and TAPE take the row itself, whatever it is made of
+void bend(uint8_t* h, uint32_t runMs) {
+    uint8_t* const was = gColumns.pick;
+    if (const float much = 4.0f * fabsf(gGlide.repeat); much > 0.02f) {   // the row again and again, each as short as the slice: twice as many at each of its four stops
+        memcpy(was, h, kAcross);
+        const int stop = much < 4.0f ? (int)much : 3, first = gGlide.repeat < 0.0f ? 3 : 2;   // (triplets: two thirds as long)
+        const auto at = [&](int x, int times) {
+            const int i = x * times % kAcross;
+            int most = 0;
+            for (int k = 0; k < times; k += 2) most = i + k < kAcross && was[i + k] > most ? was[i + k] : most;   // (its peaks stay)
+            return (float)most;
+        };
+        const float on = soft(much - (float)stop);
+        for (int x = 0; x < kAcross; ++x) h[x] = (uint8_t)nearest(scenes::between(at(x, stop ? first << (stop - 1) : 1), at(x, first << stop), on));
+    }
+    if (const float tape = gGlide.tape; fabsf(tape) > 0.005f) {
+        memcpy(was, h, kAcross);
+        const float stops = fmaxf(-tape, 0.0f), wobbles = fmaxf(tape, 0.0f), t = (float)(runMs % 1000000u) * 0.005f;   // FxTape::kWowHz
+        for (int x = 0; x < kAcross; ++x) {
+            const float u = (float)x * (1.0f / (float)kAcross), from = (float)x + 150.0f * stops * sqrtf(stops) + 13.0f * wobbles * (sinf(0.045f * (float)x + t) + 0.5f * sinf(0.17f * (float)x - 1.7f * t));
+            const float at = fminf(fmaxf(from, 0.0f), (float)kAcross - 1.01f);
+            const int i = (int)at;
+            const float v = scenes::between(was[i], was[i + 1], at - (float)i);
+            h[x] = (uint8_t)nearest(v * (1.0f - stops * (0.35f + 0.9f * u * (1.0f - u) + 0.35f * stops)));
+        }
+    }
 }
 
 void blur(float* a, int reach) {   // twice: near enough a bell
@@ -82,6 +110,7 @@ struct Lane {
     float bow = 1.0f, hot = 0.0f, echo = 0.0f, swims = 0.0f, room = 0.0f;
     const Back* rings = nullptr;
     int rail = 0;                 // the bar's row, 0: none
+    bool mixed = false;           // it goes through the mix's own
     float peak = 0.0f;
     float a[2 * kSpan] = {};
     uint8_t h[kAcross] = {}, front[kAcross] = {};
@@ -127,6 +156,7 @@ struct Lane {
         cut(a, kPitches, stand, front);
         const int step = p.step > 1 ? p.step : 1, block = p.block > 1 ? p.block : 1;
         if (step > 1 || block > 1) for (int x = 0; x < kAcross; ++x) front[x] = (uint8_t)whole((float)((front[x - x % block] + step / 2) / step * step), 0, kTallest);
+        if (mixed) bend(front, p.moves.runMs);
         const uint32_t cool = mix(kDusk, p.c, 26), body = mix(0x5c1822, cool, part(hot * sqrtf(hot)));
         Stage::Paper paper{body, mix(0xffe88c, mix(kCream, cool, 217), part(hot)), 2};   // count-ok: how thick
         lights(paper, p.turned, stand.wide);
@@ -231,7 +261,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     constexpr float kSize = 44.0f, kNear = 12.0f, kRow = 5.0f;   // a lane's height for a sound of -22 dB, how much more the one in front has, a step up the stage
     Glide& g = gGlide;
     const float way = share(0.6f, ten.dtMs());
-    go(g.filter, w.filter, way); go(g.width, w.width, way); go(g.comp, w.comp, way); go(g.into, w.into, way); go(g.gain, w.gain, way);
+    go(g.filter, w.filter, way); go(g.repeat, w.repeat, way); go(g.tape, w.tape, way); go(g.width, w.width, way); go(g.comp, w.comp, way); go(g.into, w.into, way); go(g.gain, w.gain, way);
     for (int i = 0; i < kTones; ++i) go(g.tone[i], w.tone[i], way);
     for (int l = 0; l < kLanes; ++l) {
         goBy(g.lane[l].gain, 64.0f * fmaxf(w.lanes[l].gain, kOff), way);
@@ -244,6 +274,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     g.lengthMs = w.lengthMs;
     const float duck = fmaxf(w.duck, 0.8f * g.sun);
     Lane s(heard, w.play);
+    s.mixed = true;
     float tone[kTones];
     for (int i = 0; i < kTones; ++i) tone[i] = (1.0f + kMore) * g.tone[i];
     float all[kSpan], add[kSpan];
@@ -297,6 +328,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         under(s.a, kSpan);
         if (rail) for (int i = 0; i < kSpan; ++i) s.a[i] = fminf(s.a[i], (float)(kBase - rail));
         cut(s.a, kSpan, stand(l), s.h);
+        bend(s.h, w.play.moves.runMs);
         const uint32_t c = mix(kDusk, w.lanes[l].c, w.all ? 61 : 160);
         Stage::Paper paper{c, mix(kCream, c, w.all ? 128 : 56)};
         lights(paper, w.turned, s.stand.wide);
