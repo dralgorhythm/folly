@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app/FxKinds.h"
+#include "app/FxPresets.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
 #include "app/modes/FxMode.h"
@@ -33,20 +34,21 @@ const MixPages::Knob* MixPages::knobs() const {
     constexpr Knob none = {B::None, 0, nullptr};
     static constexpr Knob kNone[FxMode::kKnobs] = {none, none, none, none, none, none, none, none};
     static constexpr Knob kFilter[2][FxMode::kKnobs] = {   // count-ok: the page, and the level above it (so do the sends)
-        {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, none, none, none, none, none, none},
+        {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, none, none, {F, punch(kPunchDrive), nullptr}, {F, punch(kPunchBits), nullptr}, {F, punch(kPunchRate), nullptr}, none},
         {{M, 0, nullptr}, none, none, none, none, none, none, none}};
     static constexpr Knob kComp[] = {{F, comp(1), nullptr}, {F, comp(2), nullptr}, {F, comp(3), nullptr}, {F, comp(4), nullptr},
                                      {F, comp(7), "LOW CUT"}, {F, comp(5), "MAKE-UP"}, none, {MixerMode::MixComp, 0, nullptr}};
     static constexpr Knob kPump[] = {{F, comp(kFxDuckSource), "PUSHED BY"}, {F, comp(kFxDuckRelease), "LENGTH"}, {F, comp(kFxFollow), nullptr}, {F, comp(kFxDuckDepth), "DEPTH"},
                                      none, none, none, {L, (int8_t)BD::LanePump, nullptr}};
     constexpr Knob share = {L, (int8_t)BD::SendA, nullptr};   // the lane's send into this slot (bindings() names the slot)
+    constexpr Knob named = {Preset, 0, nullptr};
     static constexpr Knob kSend[SLOT_EFFECTS][2][FxMode::kKnobs] = {   // count-ok: as above
         {{{Time, 0, nullptr}, {F, delay(2), nullptr}, {F, delay(3), nullptr}, {F, delay(4), nullptr}, {F, delay(5), nullptr}, {F, delay(6), "LOW CUT"}, {F, delay(kFxCharacter), nullptr}, share},
-         {{M, 0, nullptr}, none, none, {F, delay(kReturn), nullptr}, none, none, none, none}},
+         {{M, 0, nullptr}, named, none, {F, delay(kReturn), nullptr}, none, none, none, none}},
         {{{F, reverb(0), nullptr}, {F, reverb(1), nullptr}, {F, reverb(2), nullptr}, {F, reverb(3), nullptr}, {F, reverb(5), nullptr}, {F, reverb(6), nullptr}, {F, reverb(kFxCharacter), nullptr}, share},
-         {{M, 0, nullptr}, none, {F, reverb(4), nullptr}, {F, reverb(kReturn), nullptr}, none, none, none, none}},
+         {{M, 0, nullptr}, named, {F, reverb(4), nullptr}, {F, reverb(kReturn), nullptr}, none, none, none, none}},
         {{{F, chorus(0), nullptr}, {F, chorus(1), nullptr}, {F, chorus(2), nullptr}, {F, chorus(3), nullptr}, {F, chorus(4), nullptr}, {F, chorus(5), nullptr}, {F, chorus(6), "LOW CUT"}, share},
-         {{M, 0, nullptr}, none, none, {F, chorus(kReturn), nullptr}, none, none, none, none}}};
+         {{M, 0, nullptr}, named, none, {F, chorus(kReturn), nullptr}, none, none, none, none}}};
     static_assert(sizeof(kComp) == sizeof(kNone) && sizeof(kPump) == sizeof(kNone), "eight knobs a page");
     switch (page_) {
         case Filter: return kFilter[up_];
@@ -86,6 +88,10 @@ int MixPages::models() const { return page_ == Filter ? kPunchModels : page_ == 
 int MixPages::model() const { return page_ == Filter ? clampi(p_.project().fx.punch[kPunchModel], 0, kPunchModels - 1) : fxKindNow(p_.project().fx, slot()); }
 const char* MixPages::modelName(int i) const { return page_ == Filter ? fxDef(FX_PUNCH, kPunchModel).list[i] : fxKindName(fxKindAt(p_.project().fx, slot(), i)); }
 
+int MixPages::presets() const { return page_ == SendA || page_ == SendB ? fxPresets(view()) : 0; }
+int MixPages::preset() const { return fxPresetNow(p_.project().fx, view()); }
+const char* MixPages::choiceName(int i) const { return presets_ ? fxPresetName(view(), i) : modelName(i); }
+
 const char* MixPages::waitsFor(int knob) const {
     constexpr int kReso = 1, kDepth = 3, kAmount = FxMode::kKnobs - 1;   // count-ok: where knobs() has them
     const FxSettings& fx = p_.project().fx;
@@ -102,7 +108,7 @@ bool MixPages::laneKnob(Page page, int i) { return page == Theatre ? i < kTop : 
 
 void MixPages::open(int page) {
     page_ = (Page)clampi(page, 0, PAGES - 1);
-    up_ = false;
+    up_ = presets_ = false;
     p_.dirty();
 }
 
@@ -127,6 +133,12 @@ bool MixPages::describe(const Bind& b, int i, Cell& c) const {
         c.bar = bar(b);
         return true;
     }
+    if (b.id == Preset) {
+        c.label.add("PRESET");
+        c.value.add(preset() < 0 ? "YOUR OWN" : fxPresetName(view(), preset()));
+        c.bar = bar(b);
+        return true;
+    }
     if (b.id == Time) {
         const DelayTime t = timeNow(fx_);
         c.label.add("TIME");
@@ -144,11 +156,13 @@ bool MixPages::describe(const Bind& b, int i, Cell& c) const {
 
 bool MixPages::apply(const Bind& b, int d) {
     if (b.id == Model) { turnModel(d); return true; }
+    if (b.id == Preset) { turnPreset(d); return true; }
     if (b.id == Time) { turnTime(d); return true; }
     return fx_.apply(b, d);
 }
 
 void MixPages::turnModel(int d) {
+    presets_ = false;
     FxSettings& fx = p_.project().fx;
     const int now = model(), to = clampi(now + (d > 0 ? 1 : -1), 0, models() - 1);
     if (to == now) return;
@@ -158,6 +172,16 @@ void MixPages::turnModel(int d) {
     p_.dirty();   // (the knobs follow it)
 }
 
+// From knobs of the player's own, the first turn takes the nearest end: right the mildest, left the wildest
+void MixPages::turnPreset(int d) {
+    presets_ = true;
+    p_.dirty();
+    const int now = preset(), last = presets() - 1, to = now < 0 ? (d > 0 ? 0 : last) : clampi(now + (d > 0 ? 1 : -1), 0, last);
+    if (to == now) return;
+    const AudioHold hold(p_.engine());
+    setFxPreset(p_.project().fx, view(), to);
+}
+
 void MixPages::turnTime(int d) {
     const DelayTime was = timeNow(fx_), to = delayTimeTurned(was, d);
     if (to.time != was.time) fx_.put(delay(1), to.time);
@@ -165,6 +189,7 @@ void MixPages::turnTime(int d) {
 }
 
 bool MixPages::gap(const Bind& b, float& g) const {
+    if (b.id == Preset) { g = 1.0f / (float)(presets() - 1); return true; }
     if (b.id == Model) { g = 1.0f / (float)(models() - 1); return true; }
     if (b.id == Time) {
         const DelayTime t = timeNow(fx_);
@@ -177,6 +202,7 @@ bool MixPages::gap(const Bind& b, float& g) const {
 
 float MixPages::bar(const Bind& b) const {
     if (b.id == Model) return (float)model() / (float)(models() - 1);
+    if (b.id == Preset) return preset() < 0 ? 0.0f : (float)preset() / (float)(presets() - 1);
     if (b.id == Time) return delayTimeBar(timeNow(fx_));
     return fx_.bar(b);
 }
@@ -188,7 +214,7 @@ bool MixPages::key(Key k) {
             if (p_.ps.shift) {
                 if (off() >= 0) fx_.switchOff(off(), name());
                 else p_.say(Toast::NothingToSave);
-            } else if (models()) { up_ = !up_; p_.dirty(); }
+            } else if (models()) { up_ = !up_; presets_ = false; p_.dirty(); }
             else p_.say(Toast::NothingToPick);
             return true;
         case Key::Clear:

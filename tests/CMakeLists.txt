@@ -508,7 +508,7 @@ target_link_libraries(fw_dsp PUBLIC fw_dsp_config)
 file(GLOB FX_LANE_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/fx/lane/*.cpp)   # a lane's effects: a new one is a file
 add_executable(render_song app/render_song.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES}
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
-    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp)
+    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
 target_sources(render_song PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(render_song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(render_song PRIVATE fw_dsp)
@@ -629,7 +629,7 @@ set_tests_properties(bank_preset PROPERTIES FIXTURES_REQUIRED banks_small)
 
 add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES}
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
-    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp)
+    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
 target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(audio_test PRIVATE fw_dsp)
@@ -678,7 +678,7 @@ target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ${FW_MODEL_SRCS} ${FW_ENGINES}
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp
-    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp)
+    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
 add_library(fw_dsp_exact STATIC ${FW_DSP_SRCS})
 target_link_libraries(fw_dsp_exact PUBLIC fw_dsp_config)
 target_compile_options(fw_dsp_exact PRIVATE -ffp-contract=off)
@@ -809,7 +809,7 @@ endif()
 # rate as the board has them, single-precision literals. A cost bench (ns here, instructions under callgrind) and the render a
 # cost change is held to: fx_cost_render compares it with tests/fx/golden (60 dB, the "same sound" line of design section 12.3).
 set(FX_SRCS ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp
-    ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/engines/Colour.cpp)
+    ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp ../firmware/src/engines/Colour.cpp)
 set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/DelayCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/GampEffect.cpp
     ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp_float STATIC ${FX_DSP_SRCS})
@@ -858,6 +858,12 @@ target_compile_definitions(lane_scope PRIVATE FX_HALF_RATE=1)
 target_compile_options(lane_scope PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_scope PRIVATE fw_dsp_float)
 add_test(NAME lane_scope COMMAND lane_scope)
+add_executable(mix_finish fx/mix_finish.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the mix's DRIVE, BITS and RATE, and INTO REVERB: off nothing runs, a turn never clicks
+target_include_directories(mix_finish PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(mix_finish PRIVATE FX_HALF_RATE=1)
+target_compile_options(mix_finish PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(mix_finish PRIVATE fw_dsp_float)
+add_test(NAME mix_finish COMMAND mix_finish)
 add_executable(fx_tone fx/fx_tone.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/app/FxParams.cpp)   # LOW, MID and HIGH: untouched at 0, each its own part, no click
 target_include_directories(fx_tone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 add_test(NAME fx_tone COMMAND fx_tone)
@@ -877,6 +883,12 @@ target_compile_definitions(fx_tails PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_tails PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_tails PRIVATE fw_dsp_float)
 add_test(NAME fx_tails COMMAND fx_tails)
+add_executable(fx_presets fx/fx_presets.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp ../firmware/src/app/FxPresets.cpp)   # the shared effects' presets: as loud as each other, and each another sound
+target_include_directories(fx_presets PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_presets PRIVATE FX_HALF_RATE=1)
+target_compile_options(fx_presets PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_presets PRIVATE fw_dsp_float)
+add_test(NAME fx_presets COMMAND fx_presets)
 add_executable(fx_switch fx/fx_switch.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # model changes under sound: no click, no stale tail
 target_include_directories(fx_switch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_switch PRIVATE FX_HALF_RATE=1)

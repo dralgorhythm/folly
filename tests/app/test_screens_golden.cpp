@@ -153,7 +153,7 @@ static void everyKnobIsDrawn() {
         {FX_CHORUS, FxMode::ROW_SEND_A, 0},
         {FX_COMP, FxMode::ROW_COMP, 1u << 7},                   // SC HPF: what the detector hears, not what comes out
         {FX_AMP, FxMode::ROW_INSERT, 0},
-        {FX_PUNCH, FxMode::ROW_MIX, 1u << kPunchModel | 1u << kPunchLow | 1u << kPunchMid | 1u << kPunchHigh},   // MODEL is on SETUP's row; the mix's tone has its knobs on MIX (#1187)
+        {FX_PUNCH, FxMode::ROW_MIX, 1u << kPunchModel | 1u << kPunchLow | 1u << kPunchMid | 1u << kPunchHigh | 1u << kPunchDrive | 1u << kPunchBits | 1u << kPunchRate | 1u << kPunchInto},   // MODEL is on SETUP's row; the mix's tone has its knobs on MIX (#1187), and what comes after the filter gets its own on the pages beside it
     };
     for (const Fx& p : kPictures)
         for (int i = 0; i < fxCount(p.view); ++i) {

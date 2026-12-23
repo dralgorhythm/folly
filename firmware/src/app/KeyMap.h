@@ -118,7 +118,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Tap, Where::Fx, "open the SLOTS row of the knob turned last", true},
     {Key::Ok, How::Tap, Where::Slots, "back to the desk", true},
     {Key::Ok, How::Shift, Where::Slots, "a send's row, DUCK's or MIX's (PUNCH): that effect off while this Ground plays, or on again", true, "OFF HERE"},
-    {Key::Ok, How::Tap, Where::MixPage, "up a level: the effect's model and how loud it comes back, on the top knobs; again: down", true},
+    {Key::Ok, How::Tap, Where::MixPage, "up a level: the effect's model, its presets and how loud it comes back, on the top knobs; again: down", true},
     {Key::Ok, How::Shift, Where::MixPage, "the effect on show off while this Ground plays, or on again", true, "OFF HERE"},
     {Key::Ok, How::Tap, Where::World, "choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", true},
     {Key::Add, How::Tap, Where::Any, "PRINT: what the lane played becomes its steps", true},

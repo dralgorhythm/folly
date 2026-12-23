@@ -135,6 +135,7 @@ void prepareFx(Project& pj, int view, int i) {
     if (view == FX_PUNCH && i == kPunchReso) fx.punch[kPunchAmount] = 24;
     if (view == FX_PUNCH && i == kPunchModel) fx.punch[kPunchAmount] = 110;
     if (view == FX_PUNCH && i == kPunchWidth) c[col::REVERB] = 800;            // a stereo mix to widen
+    if (view == FX_PUNCH && i == kPunchInto) { c[col::DELAY] = 800; fx.delay[0] = 0; fx.delay[1] = 24; }   // an echo inside the locked step to send on
     if (view == FX_DELAY || view == FX_REVERB)   // the first model that uses the knob
         for (int m = 0; i != kFxModel && fxIgnored(fx, view, i) && m <= fxMax(fxDef(view, kFxModel)); ++m) setFxModel(fx, view, m);
 }

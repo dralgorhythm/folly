@@ -13,6 +13,7 @@
 #include "fx/FxPunch.h"
 #include "fx/FxReverb.h"
 #include "fx/FxTone.h"
+#include "fx/MixGrit.h"
 #include "fx/lane/LaneRack.h"
 #include "fx/lane/LaneScope.h"
 
@@ -175,6 +176,8 @@ class FxSection {
     Duck duck_;
     FxPunch punch_;
     FxTone tone_;   // the mix's LOW, MID and HIGH
+    MixGrit grit_;
+    Ramp into_;               // INTO REVERB, as a gain on what DELAY gave back in this block
     float duckAmt_[kSounds] = {};
     int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
