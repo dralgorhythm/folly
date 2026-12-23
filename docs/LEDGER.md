@@ -161,9 +161,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.metal.bend | 6652 | As above with the pitch moving every block (`ModIn::bend`, W100): six increments worked out again |
 | resolver.idle | 2372 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved: head, params and COLOUR (#350) compared (the check it replaced, a memcmp per part, was 2,571) |
 | resolver.note | 3025 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
-| engine.fm | 3400 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
-| engine.fm.chord | 9969 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
-| engine.fm.chord.bend | 10449 | As above with the pitch moving every block (`ModIn::bend`, W100): four pairs' increments and band limits. DRUM, PRISM and GRAIN work out their pitch at control rate anyway, so their own rows hold it |
+| engine.fm | 2337 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
+| engine.fm.chord | 7163 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
+| engine.fm.chord.bend | 7612 | As above with the pitch moving every block (`ModIn::bend`, W100): four pairs' increments and band limits. DRUM, PRISM and GRAIN work out their pitch at control rate anyway, so their own rows hold it |
 | engine.grain | 22387 | Grain engine, eight grains an octave up (Hermite, spans copied from SDRAM), one lane re-struck every 8 blocks |
 | engine.grain.shed | 12231 | As above after both shed rungs (straight-line reads; the overlap was already falling) |
 | engine.modal | 6883 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
