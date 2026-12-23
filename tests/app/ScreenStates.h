@@ -76,6 +76,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
         if (name == "movers") id = core::unit::Movers;
         if (name == "theatre") id = core::unit::Theatre;
         if (name == "ricehill") id = core::unit::RiceHill;
+        if (name == "television") id = core::unit::Television;
         if (name == "forge") id = core::unit::Forge;
         if (name == "ciderpress") id = core::unit::CiderPress;
         if (name == "sunfield") id = core::unit::SunField;

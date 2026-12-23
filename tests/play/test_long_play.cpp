@@ -226,6 +226,7 @@ void laneEffects(Project& pj, uint32_t seed) {
     for (int i = 0; i < cap::kLaneFxRunning; ++i) {
         fx::lane::Record& r = pj.sounds[i % kLanes].slots.rec[i / kLanes];
         const fx::lane::EffectDesc& d = i < 2 ? *fx::lane::find(core::unit::LaneAmp) : *fx::lane::at((int)(rng() % (uint32_t)fx::lane::count()));   // count-ok: the two AMPs
+        r = {};   // (the demo's bell has a DELAY here, with more values than most)
         r.effect = d.id;
         for (int k = 0; k < d.nParams; ++k) r.v[k] = (int16_t)(d.params[k].lo + (int)(rng() % (uint32_t)(d.params[k].hi - d.params[k].lo + 1)));
     }
@@ -295,6 +296,8 @@ struct Player {
         ui->startedOn({(int16_t)kDemoRow, false});
         { gfx::Canvas cv(arena.data(), arena.size()); gfx::drawScreen(cv, *ui); }   // (and the pictures' tables)
         pass(8);
+        at = "the start, before any action: the test's own setup";
+        check();
     }
     ~Player() { setSampleLib(nullptr); }
 
