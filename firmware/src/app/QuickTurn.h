@@ -13,15 +13,15 @@ class QuickTurn {
     static constexpr float kSlow = 16.0f, kFast = 48.0f, kMost = 6.0f;   // clicks a second; values a click (as far as SHIFT and a turn)
 
     // `clicks` read at `ms`, + to the right: the values they are worth. Clicks read at one moment are one read, however many calls bring them.
-    int values(int knob, int clicks, uint32_t ms, float most = kMost) {
+    int values(int knob, int clicks, uint32_t ms, float most = kMost, float slow = kSlow, float fast = kFast) {
         const int way = clicks < 0 ? -1 : 1, n = clicks * way;
         if (knob != knob_ || way != way_ || ms - at_ >= kRest) { *this = QuickTurn(); knob_ = (int8_t)knob; way_ = (int8_t)way; at_ = ms; read_ = n; return clicks; }
         if (ms != at_) { before_ = wait_ / (float)read_; wait_ = (float)(ms - at_); read_ = 0; at_ = ms; }
         read_ += n;
         const float now = wait_ / (float)read_, slower = now > before_ ? now : before_;
         const float speed = slower > 0.0f ? 1000.0f / slower : 0.0f;
-        if (speed <= kSlow) { part_ = 0.0f; return clicks; }
-        const float worth = speed >= kFast ? most : 1.0f + (most - 1.0f) * (speed - kSlow) / (kFast - kSlow);
+        if (speed <= slow) { part_ = 0.0f; return clicks; }
+        const float worth = speed >= fast ? most : 1.0f + (most - 1.0f) * (speed - slow) / (fast - slow);
         part_ += worth * (float)n;
         const int whole = (int)part_;
         part_ -= (float)whole;

@@ -386,11 +386,12 @@ class Ui : public Panel, public ViewSource {
         if (ps.shift && !shiftUsed_) { shiftUsed_ = true; dirty(); }
 #if DBOY_KEYS_TRIAL
         trial_.used = true;
+        if (ps.keys && handDown_) deckUsed_ = true;
 #endif
     }
 #if DBOY_KEYS_TRIAL
     struct KeysTrial {
-        uint32_t knobAt = 0, groundsAt = 0;
+        uint32_t knobAt = 0, groundsAt = 0, deckAt = 0;
         int page = 0, soundPage = 0;      // where the knob key went down; the page L left
         Mode mode = Mode::Play;
         bool used = false, opened = false;   // something else was touched while the knob key was down; it opened the level above
@@ -406,8 +407,9 @@ class Ui : public Panel, public ViewSource {
     void homeKeyUp();
     void groundKey(int i);
     void keysTick();
-    float valuesOf(int enc, bool& stops) const;
+    float valuesOf(int enc) const;
     bool stepped(int enc) const;     // its values are stops, not a glide
+    float quickStep(int enc) const;  // ... a quick click: as bigStep, but for a tempo that plays
     float bigStep(int enc) const;    // how many of its values a quick click, or one with the knob key held, is worth
     bool farther(int enc) const { return !ps.keys || bigStep(enc) >= 1.5f; }
     bool byStops_ = false;

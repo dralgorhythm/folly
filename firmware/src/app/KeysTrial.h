@@ -23,8 +23,11 @@ constexpr uint32_t kGroundsMs = 250;   // L held this long: the lane keys are th
 // makes every click a quick one.
 constexpr float kTurnSteps = 20.0f;
 constexpr float kMostStep = 12.0f;     // ... in a list of hundreds: no more than this, or it could not be read as it goes by
+constexpr float kSlow = 12.0f, kFast = 28.0f;   // clicks a second: up to here one step each; from here all of the above (a turn in under a second)
+constexpr float kPlayingTempo = 2.0f;  // TEMPO turned quickly while the song plays: BPM a click, so that it bends and does not jump
 constexpr float kGlide = 125.0f;       // the values of a knob that glides, about
 
+constexpr float kLetters = 40.0f;       // a name's letters
 constexpr float kMover = 200.0f;       // MOD held and any knob: how far a mover goes, -100% to 100%
 
 }  // namespace app::keytrial

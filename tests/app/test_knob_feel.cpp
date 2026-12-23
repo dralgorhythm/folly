@@ -1,6 +1,7 @@
 // How far each knob goes: every knob of every page and face, turned from one end to the other by slow clicks, by quick ones, and with the shift key
 // held. The trial's rule (app/KeysTrial.h) holds on all of them. `knob_feel_test report [trial]` writes the table, one row a knob, tab between: page, face, lane, knob, name, clicks from end to end slow, quick
-// (100 clicks a second) and shift-held slow; 0: it does not turn, 999: no end found.
+// (30 clicks a second; today's keys: 100) and shift-held slow; 0: it does not turn, 999: no end found. Then which held keys take it: T, TEMP brings it
+// home; M, a mover can move it (MOD held); I, a controller can (I held).
 #include <stdio.h>
 
 #include <set>
@@ -61,6 +62,27 @@ int travel(const Page& p, uint8_t trial, int k, int apart, bool shift, std::stri
     r.sv.now += 1000; r.ui->tick();
     return to(1, apart);
 }
+std::string holds(const Page& p, uint8_t trial, int k) {
+    std::string out;
+    for (const int way : {1, -1}) {   // (it may stand at an end)
+        Rig r; open(r, p, trial);
+        const std::string was = look(r, k);
+        r.ui->keyDown(Key::StepK); r.sv.now += 100; r.ui->turn(k, 3 * way);
+        const bool moved = look(r, k) != was;
+        r.ui->keyUp(Key::StepK); r.sv.now += 3000; r.ui->tick();
+        if (moved) { if (look(r, k) == was) out += 'T'; break; }
+    }
+    { Rig r; open(r, p, trial);
+      r.ui->keyDown(Key::Amp); r.sv.now += 100;
+      std::vector<app::Mover> b; for (int i = 0; i < kSounds; ++i) for (const auto& m : r.sound(i).movers) b.push_back(m);
+      r.ui->turn(k, 1);
+      size_t n = 0; bool same = true; for (int i = 0; i < kSounds; ++i) for (const auto& m : r.sound(i).movers) same = same && m.depth == b[n++].depth;
+      if (!same) out += 'M'; }
+    { Rig r; open(r, p, trial);
+      r.ui->keyDown(Key::Info); r.sv.now += 100; r.ui->turn(k, 1);
+      if (const char* t = r.ui->toast(); !t || !strstr(t, "NO CONTROLLER")) out += 'I'; }
+    return out;
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -87,11 +109,11 @@ int main(int argc, char** argv) {
                     const int slow = travel(p, trial, k, 300, false, &name);
                     if (!sound && !seen.insert(face + name + row.name).second) continue;
                     if (!slow) continue;
-                    const int quick = travel(p, trial, k, 10, false, &name), held = above ? 0 : travel(p, trial, k, 300, true, &name);
+                    const int quick = travel(p, trial, k, trial ? 33 : 10, false, &name), held = above ? 0 : travel(p, trial, k, 300, true, &name);
                     ++knobs;
-                    if (report) { printf("%s\t%s\t%s\t%d\t%s\t%d\t%d\t%d\n", row.name, face.c_str(), kind.name.c_str(), k + 1, name.c_str(), slow, quick, held); continue; }
+                    if (report) { printf("%s\t%s\t%s\t%d\t%s\t%d\t%d\t%d\t%s\n", row.name, face.c_str(), kind.name.c_str(), k + 1, name.c_str(), slow, quick, held, holds(p, trial, k).c_str()); continue; }
                     const auto bad = [&](const char* what) { ++fails; printf("FAIL %s, %s, %s lane, %s: %s (%d clicks slow, %d quick, %d with the knob key held)\n", row.name, face.c_str(), kind.name.c_str(), name.c_str(), what, slow, quick, held); };
-                    const bool round = slow >= kMost;   // it goes round: no end
+                    const bool round = slow >= kMost;   // it goes round: no end, so a quick turn is told by how far it got
                     const bool other = name == "KICK" || name == "STEP SAMPLE" || name == "ROW";   // (the knob key goes to the next folder, the next shelf)
                     if (slow <= kShort && quick != slow) bad("a short list goes one a click");
                     if (slow > kShort && !round && quick > kATurn) bad("a quick turn does not cross it");

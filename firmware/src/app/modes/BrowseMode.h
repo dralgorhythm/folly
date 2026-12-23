@@ -34,6 +34,7 @@ class BrowseMode final : public ModeController {
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
+    bool naming() const { return kits_ && keepRow(idx_); }   // the row that keeps a kit, where knobs type its name
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool key(Key k) override;
 

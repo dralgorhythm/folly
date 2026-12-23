@@ -481,7 +481,7 @@ void Ui::handTurn(int enc, int clicks) {
 #if DBOY_KEYS_TRIAL
     if (ps.keys) {   // one feel on every page (app/KeysTrial.h)
         layers();
-        if (clicks && !coarse()) clicks = quick_.values(enc, clicks, clock_.nowMs(), bigStep(enc));
+        if (clicks && !coarse() && !(modDown_ && ps.knobKey)) clicks = quick_.values(enc, clicks, clock_.nowMs(), quickStep(enc), keytrial::kSlow, keytrial::kFast);
         return turn(enc, clicks);
     }
 #endif
@@ -590,9 +590,12 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
         }
         if (ps.mode == Mode::Step) stepMode_.touch(*bd);
 #if DBOY_KEYS_TRIAL
-        for (; byStops_ && (d > 1 || d < -1); d -= signOf(d)) apply(*bd, signOf(d));
-#endif
+        int one = d;
+        for (; byStops_ && (one > 1 || one < -1); one -= signOf(d)) apply(*bd, signOf(d));
+        apply(*bd, one);
+#else
         apply(*bd, d);
+#endif
         Bind other = *bd;
         for (int l = 0; l < kLanes; ++l)
             if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
@@ -904,7 +907,9 @@ void Ui::keyDown(Key k) {
         case Key::Glob:   // DECK: opens on its release, unless a lane key typed a Ground into the song while held (design 13.1)
             deckDown_ = true;
             deckUsed_ = false;
-            if (ps.keys && !(ps.keys & keytrial::kCardsOnKnob)) handDown_ = true;   // (the trial: the cards are here)
+#if DBOY_KEYS_TRIAL
+            if (ps.keys && !(ps.keys & keytrial::kCardsOnKnob)) { handDown_ = true; trial_.deckAt = clock_.nowMs(); }   // (the cards are here)
+#endif
             dirty();
             return;
         case Key::Info:   // INFO: opens on its release, unless a lane key played a chord while held
@@ -967,7 +972,10 @@ void Ui::keyUp(Key k) {
 #if DBOY_KEYS_TRIAL
     if (k == Key::Spare) knobKeyUp();
     if (k == Key::Lane) homeKeyUp();
-    if (k == Key::Glob && ps.keys) handDown_ = false;
+    if (k == Key::Glob && ps.keys) {
+        if (handDown_ && clock_.nowMs() - trial_.deckAt >= keytrial::kTapMs) deckUsed_ = true;   // (held to look at the cards: the page stays)
+        handDown_ = false;
+    }
 #endif
     if (k == Key::Spare && handDown_ && !ps.keys && !peeks(k, handAt_, handUsed_)) { handDown_ = false; dirty(); }
     if (k == Key::Glob && deckDown_) {

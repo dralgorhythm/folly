@@ -101,11 +101,47 @@ void pages() {
         tap(r, Key::Lane); ok(r.ui->mode() == Mode::Play, "L goes home");
     }
 }
+void longHolds() {
+    Rig r; start(r, keytrial::kNew);
+    r.key(Key::Mixer);
+    down(r, Key::Lane); wait(r, 300); lane(r, 1); wait(r, 900); ok(r.ui->mode() == Mode::Mixer, "L held on after a Ground: the page stays"); up(r, Key::Lane);
+    down(r, Key::Glob); wait(r, 900); up(r, Key::Glob); ok(r.ui->mode() == Mode::Mixer, "the double ring held to look at the cards: the page stays");
+    down(r, Key::Glob); r.ui->turn(0, 1); up(r, Key::Glob); ok(r.ui->mode() == Mode::Mixer, "... and a knob turned meanwhile is not a tap");
+    r.key(Key::Glob); r.key(Key::Right);
+    ok(r.ui->mode() == Mode::Song, "DECK's SONG");
+    down(r, Key::Lane); wait(r, 900); ok(r.ui->mode() == Mode::Song, "L held there: HOME waits"); lane(r, 1); up(r, Key::Lane); ok(r.ui->mode() == Mode::Song, "... and typed, it stays");
+    down(r, Key::Lane); r.key(Key::Mixer); up(r, Key::Lane); ok(r.ui->mode() == Mode::Mixer, "another page opened meanwhile: not HOME");
+}
+void ontoAnotherPage() {
+    Rig r; start(r, keytrial::kNew);
+    r.key(Key::Mixer); for (int i = 0; i < MixPages::Filter; ++i) r.key(Key::Right);
+    down(r, Key::Spare); wait(r, 50); while (r.ui->face() != MixPages::SendA) { r.key(Key::Right); wait(r, 50); }
+    const std::string up_ = knob(r, 0);
+    up(r, Key::Spare); wait(r, 50); ok(knob(r, 0) != up_, "the knob key held onto another page: up a level there, and down on release");
+}
+void oneAtATime() {   // folders and shelves go one a click with the knob key
+    Rig r; start(r, keytrial::kNew);
+    r.key(Key::File);
+    r.ui->turn(4, -1); for (int i = 0; i < 60; ++i) r.ui->turn(4, -1);   // count-ok: past the top
+    std::string was = value(r, 4);
+    down(r, Key::Spare);
+    int stops = 0;
+    for (int i = 0; i < 9; ++i) { r.sv.now += 300; r.ui->handTurn(4, 1); if (value(r, 4) != was) ++stops; was = value(r, 4); }   // count-ok: more than the shelf has parts
+    up(r, Key::Spare);
+    ok(stops >= 3, "ROW with the knob key stops at each part of the shelf");
+}
+void tempo() {
+    Rig r; start(r, keytrial::kNew);
+    r.tp.playing = 1;
+    const int was = r.pj->bpm;
+    for (int i = 0; i < 10; ++i) { r.sv.now += 20; r.ui->handTurn(0, 1); }
+    ok(r.pj->bpm - was <= 20 && r.pj->bpm - was > 10, "TEMPO turned quickly while it plays bends, 2 BPM a click");
+}
 }  // namespace
 
 int main() {
     shippedPresets();
-    upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages();
+    upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); ontoAnotherPage(); oneAtATime(); tempo();
     printf(fails ? "keys trial: %d failed\n" : "keys trial: ok\n", fails);
     return fails != 0;
 }
