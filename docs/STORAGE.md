@@ -72,6 +72,8 @@ Deleting a project removes both files, the older one first: a power cut between 
 
 **Presets** are replaced where they lie. The old bytes go to `MY FOLLY/PRESET.JNL`, are read back, and stay until the new ones have been read back. The next start keeps whichever of the two is whole.
 
+**Kits** are kept over the one of their name without a rename: the new kit goes whole to `MY FOLLY/KITS/<name>.NEW` and is read back, then over `<name>.KIT`, and the `.NEW` goes. A power cut leaves one of the two whole. A start reads the `.NEW` when the kit itself does not read, and writes nothing; the next keep of that name writes the kit first if the `.NEW` is all there is of it.
+
 **The D-cache.** No line of a buffer stays in the cache while the DMA works on it, and a buffer is invalidated after a read too, because the core fetches ahead. See the comment at the head of the driver's functions. This is the rule a card lost a folder to: one dirty line of the scratch buffer, evicted on top of a FAT sector the DMA had just delivered, written back by FatFs. Three clusters in use looked free, and a recording then landed on the folder.
 
 **FatFs** is R0.16 with patches 1 and 2 and one change of ours, marked in `ff.c`: a folder's new cluster is cleared before the FAT that links it is written. Upstream does it the other way round, and a cut between the two leaves a folder running into old data. It reads no FSInfo: the free space comes from the FAT. Nothing that can format or relabel a card is compiled in.

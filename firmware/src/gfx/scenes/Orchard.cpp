@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "gfx/SheetRoom.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
@@ -36,6 +37,7 @@ struct State {
 static_assert(sizeof(State) <= sizeof(PictureVoice), "it lives in the pages' scratch, as gfx/Heard.h does");
 State& gState = reinterpret_cast<State&>(gPictureVoice);
 Backdrop gRecord;
+SheetRoom gSheet((size_t)kSheetW * kSheetH / 2), gInks(2 * (size_t)kSheetW * kHigh);   // gInks: a colour each, and which petal it is
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 float wrapped(float v, float round) { return v - round * floorf(v / round); }
@@ -97,7 +99,7 @@ void press(const State& s, const Stutter& to, uint8_t* px) {
     uint8_t which[kPlaces];
     petals(s, to, tops, which);
     const float from = wrapped(s.turned, 1.0f);
-    static uint8_t* const inks = new uint8_t[2 * (size_t)kSheetW * kHigh];   // once, as the sheet: a colour each, and which petal it is
+    uint8_t* const inks = gInks.px();
     uint8_t* const own = inks + kSheetW * kHigh;
     memset(inks, CLEAR, 2 * (size_t)kSheetW * kHigh);
     for (int y = 0; y < kHigh; ++y)
@@ -139,7 +141,7 @@ void press(const State& s, const Stutter& to, uint8_t* px) {
 
 void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint32_t nowMs, const Stutter& to) {
     State& s = gState;
-    static uint8_t* const sheet = new uint8_t[(size_t)kSheetW * kSheetH / 2];   // once: the heap is the SDRAM
+    uint8_t* const sheet = gSheet.px();
     const bool opened = gWaves.key != key;
     const float slow = to.bpm > 112.0f ? 16.0f : 8.0f;   // beats a turn: no more than the eye follows
     if (opened) {

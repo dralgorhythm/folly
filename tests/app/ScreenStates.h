@@ -987,6 +987,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
     if (name.rfind("mark", 0) == 0) gfx::setSplashScenery(name == "mark_nocard" ? nullptr : splashScenery());   // before the card, or none
+    const HeapSealed sealed;   // (the board gives no memory after start-up: what a page needs, the Canvas has taken)
     if (name == "mark") gfx::drawSplash(cv, gfx::SplashState{});
     else if (name == "mark_ready") gfx::drawSplash(cv, gfx::SplashState{200, gfx::splash::kStoneCount});
     else if (name == "mark_new_moon") gfx::drawSplash(cv, gfx::SplashState{0, 3});
