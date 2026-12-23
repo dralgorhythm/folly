@@ -243,12 +243,14 @@ void testLevelGlides() {
     }
 }
 
-// MIX's level meters read after DUCK, so the pump shows there: a held note's meter has to fall on the kick and come back before the next.
+// MIX's level meters read after DUCK, so the pump shows there: a held note's meter has to fall on the kick and come back before the next. The lane's own
+// loudness (laneLoud, #1241) is taken before it and stands.
 void testMeterPumps() {
     static Project pj;
     static SampleLib lib;
     constexpr int kBeat = (int)kRate / 2 / kBlock, kPeriod = 64;   // blocks: a beat at 120 bpm; two of the note's cycles or more
-    double swing[2] = {};
+    double swing[2] = {}, own[2] = {};
+    bool rings = true;
     for (const bool duck : {false, true}) {
         scene(pj);
         pj.sounds[kTone].colour[col::DUCK] = duck ? 1000 : 0;
@@ -259,17 +261,24 @@ void testMeterPumps() {
         inst->init(kRate, pj, tp, lib);
         tp.playing = 1;
         tp.playGen = 1;
-        float l[kBlock], r[kBlock], low = 1e9f, high = 0.0f;
+        float l[kBlock], r[kBlock], low = 1e9f, high = 0.0f, quiet = 1e9f, loud = 0.0f;
         for (int b = 0; b < 3 * kBeat; ++b) {
             inst->beginBlock();
             inst->render(l, r, kBlock);
-            const float at = inst->laneLevel(kTone);
+            const float at = inst->laneLevel(kTone), was = inst->laneLoud(kTone);
             if (b < kBeat + kPeriod) continue;   // the first beat: the notes and the meter start
             low = std::min(low, at);
             high = std::max(high, at);
+            quiet = std::min(quiet, was);
+            loud = std::max(loud, was);
         }
         swing[duck] = 20 * log10((high + 1e-9) / (low + 1e-9));
+        own[duck] = 20 * log10((loud + 1e-9) / (quiet + 1e-9));
+        int head = 0;
+        rings = rings && loud > 0.01f && inst->laneScope(kTone, head) && inst->laneScope(kLanes, head) && !inst->laneScope(kLanes + 1, head) && !inst->laneScope(-1, head);
     }
+    ++checks;
+    if (!rings || std::fabs(own[1] - own[0]) > 0.5) ++failures, printf("  FAIL a lane's own sound can't be read, or PUMP moves it: %.1f dB a beat, %.1f without\n", own[1], own[0]);
     printf("meter: a ducked lane swings %.1f dB a beat, %.1f dB without DUCK\n", swing[1], swing[0]);
     ++checks;
     if (swing[1] > swing[0] + 4.0) return;   // (the meter falls 20 dB in 0.3 s and the pump lets go sooner, so it shows about 6 dB of a full one)

@@ -8,6 +8,8 @@
 //     s <PAGE> <knob> <value>                        a sampler page's knob by its names, a list's value by its word
 //     m <source> <target> <start> <follow> <depth> <rate> <skew> <phase> <fade>   its next mover, as stored (app/Mover.h). `level` and `loud` leave
 //                                                    the movers out: a wave swings round the knob, and the measure is what it swings round
+//     e <EFFECT>\t<PRESET>[\t<KNOB> <value>[, ...]]    the next effect its lane holds (fx/lane): the effect's own preset, and the values that are not its.
+//                                                    `level` and `loud` leave these out too: a lane's own loudness is what it hands them
 //     sample <folder>/<file.wav>                     what a sampler or GRAIN sound plays
 //     write <file.KIT>
 #pragma once
@@ -34,6 +36,7 @@
 #include "app/SampleLib.h"
 #include "audio/Sounds.h"
 #include "engines/Registry.h"
+#include "fx/lane/LaneFx.h"
 
 namespace kitspec {
 using namespace app;
@@ -89,6 +92,31 @@ inline bool setSampler(Sound& s, const std::string& page, const std::string& kno
             audio::sounds::pagesOf(s)[lanePageIndex(id)][i] = (int16_t)v;
             return true;
         }
+    }
+    return false;
+}
+
+// The next effect of a lane: one of its presets, then "KNOB value, KNOB value" over it. A list's value is its place in it.
+inline bool setSlot(Sound& s, const std::string& effect, const std::string& preset, const std::string& sets) {
+    fx::lane::Record* const r = std::find_if(std::begin(s.slots.rec), std::end(s.slots.rec), [](const fx::lane::Record& x) { return x.effect == core::kNoUnit; });
+    if (r == std::end(s.slots.rec)) return false;
+    for (int i = 0; i < fx::lane::count(); ++i) {
+        const fx::lane::EffectDesc& d = *fx::lane::at(i);
+        if (effect != d.name) continue;
+        const fx::lane::Preset* const p = std::find_if(d.presets, d.presets + d.nPresets, [&](const fx::lane::Preset& x) { return preset == x.name; });
+        if (p == d.presets + d.nPresets) return false;
+        r->effect = d.id;
+        memcpy(r->v, p->v, sizeof r->v);
+        std::istringstream in(sets);
+        for (std::string one; std::getline(in >> std::ws, one, ',');) {
+            const size_t cut = one.rfind(' ');
+            const core::ParamDef* const q = std::find_if(d.params, d.params + d.nParams, [&](const core::ParamDef& x) { return one.substr(0, cut) == x.name; });
+            if (cut == std::string::npos || q == d.params + d.nParams) return false;
+            const int v = atoi(one.c_str() + cut);
+            if (v < q->lo || v > q->hi) return false;
+            r->v[q - d.params] = (int16_t)v;
+        }
+        return true;
     }
     return false;
 }
@@ -158,6 +186,9 @@ struct Spec {
             Mover* const to = s ? std::find_if(std::begin(s->movers), end, [](const Mover& m) { return m.source == MSRC_OFF; }) : nullptr;
             ok = ok && s && to != end;
             if (ok) *to = {(uint8_t)v[0], (uint8_t)v[1], (uint8_t)v[2], (uint8_t)v[3], (int16_t)v[4], (int16_t)v[5], (int16_t)v[6], (uint16_t)v[7], (uint16_t)v[8]};
+        } else if (op == "e") {
+            const auto f = tabs();
+            ok = s && setSlot(*s, f[0], f[1], f[2]);
         } else if (op == "sample") {
             const int at = lib->lib.find(rest().c_str());
             ok = s && at >= 0;
@@ -172,7 +203,8 @@ struct Spec {
             ok = writeKit(kit, f, &lib->lib) && readKit(f, scratch, back, &lib->lib, &missing) && missing == 0;   // (what the device will read)
             for (int l = 0; ok && l < cap::kLanes; ++l)
                 ok = back.sounds[l].engine == kit.sounds[l].engine && !memcmp(back.sounds[l].params, kit.sounds[l].params, sizeof kit.sounds[l].params) &&
-                     !memcmp(back.sounds[l].colour, kit.sounds[l].colour, sizeof kit.sounds[l].colour) && !memcmp(back.sounds[l].movers, kit.sounds[l].movers, sizeof kit.sounds[l].movers) && back.sounds[l].trim == kit.sounds[l].trim;
+                     !memcmp(back.sounds[l].colour, kit.sounds[l].colour, sizeof kit.sounds[l].colour) && !memcmp(back.sounds[l].movers, kit.sounds[l].movers, sizeof kit.sounds[l].movers) &&
+                     !memcmp(&back.sounds[l].slots, &kit.sounds[l].slots, sizeof kit.sounds[l].slots) && back.sounds[l].trim == kit.sounds[l].trim;
             ok = ok && !memcmp(&back.fx, &kit.fx, sizeof kit.fx) && back.group == kit.group;
             std::ofstream o(path, std::ios::binary);
             if (ok) o.write((const char*)f.b.data(), (std::streamsize)f.b.size());

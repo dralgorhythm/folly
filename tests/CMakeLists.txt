@@ -571,7 +571,7 @@ add_custom_command(OUTPUT ${_repo}/content/made/kits/.made
     COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:kit_card> PRESET_LAB=$<TARGET_FILE:preset_lab> ${_card_python} ${_repo}/tools/card_kits.py gen
     DEPENDS kit_card preset_lab ${_repo}/content/kits/card.json ${_repo}/content/kits/factory.json ${_repo}/content/deck/cards.json ${_repo}/content/engines/presets.json
             ${_repo}/content/phrases/factory.json ${_pack_tags} ${_repo}/tools/card_kits.py ${_repo}/tools/starters.py ${_repo}/tools/engine_presets.py
-            ${_repo}/tools/phrase_level.py ${_repo}/tools/kept.py ${_repo}/tools/prs.py ${_repo}/tools/sound_places.py
+            ${_repo}/tools/phrase_level.py ${_repo}/tools/kept.py ${_repo}/tools/prs.py ${_repo}/tools/sound_places.py ${_repo}/tools/movers.py
     VERBATIM)
 add_custom_command(OUTPUT ${_repo}/content/made/phrases/.made
     COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${_card_python} ${_repo}/tools/phrases.py card
@@ -852,6 +852,12 @@ target_compile_definitions(lane_rack PRIVATE FX_HALF_RATE=1)
 target_compile_options(lane_rack PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_rack PRIVATE fw_dsp_float)
 add_test(NAME lane_rack COMMAND lane_rack)
+add_executable(lane_scope fx/lane_scope.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp ../firmware/src/gfx/Spectrum.cpp)   # the sound a page reads: each lane's own, before the fader; nothing runs unasked
+target_include_directories(lane_scope PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(lane_scope PRIVATE FX_HALF_RATE=1)
+target_compile_options(lane_scope PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(lane_scope PRIVATE fw_dsp_float)
+add_test(NAME lane_scope COMMAND lane_scope)
 add_executable(fx_tone fx/fx_tone.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/app/FxParams.cpp)   # LOW, MID and HIGH: untouched at 0, each its own part, no click
 target_include_directories(fx_tone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 add_test(NAME fx_tone COMMAND fx_tone)

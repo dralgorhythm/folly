@@ -94,7 +94,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     return pk + 0.0f * (match + bl + br);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float cost(const int16_t*) { return 0.45f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.4f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, BITS, RATE, DRIVE, TONE, LOW CUT

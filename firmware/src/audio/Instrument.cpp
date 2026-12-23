@@ -331,6 +331,14 @@ void Instrument::ctlPressure(int p, float v) {
 }
 
 
+fx::lane::LaneScope* Instrument::scopeOf(int lane) {
+    fx::lane::LaneScope* s = lane >= 0 && lane < fx::lane::LaneScope::kRings ? fx_.scope() : nullptr;
+    if (!s) return s;
+    s->ask();
+    if (lane < kSounds) s->level(lane, snd::levelOf(0, sound(lane).trim));
+    return s;
+}
+
 float Instrument::laneGain(int p, const int16_t* colour) const { return snd::levelOf(colour[engines::colour::LEVEL], sound(p).trim); }
 
 // One walk of the ladder for all the parts: asked part by part, with every lane's rungs taken, it was a twentieth of a block.
@@ -1584,14 +1592,14 @@ void Instrument::render(float* left, float* right, int frames) {
     }
     if (meterAsked_) { meterAsked_ = false; meterLeft_ = (int)(kMeterRest * sr_); }
     else if (meterLeft_ > 0) meterLeft_ -= frames;
-    const bool meters = meterLeft_ > 0;
+    const bool meters = meterLeft_ > 0, looked = fx_.look(frames);
     leaving_ = seq_->soundsLanded() ? enginesGoing() : 0u;
     if (trialStep_ == kTrialAsked) {
         trialStep_ = kTrialKept;
         if (trialOn_ >= 0) leaving_ |= 1u << trialOn_;
         if (trialNext_ >= 0) leaving_ |= 1u << trialNext_;
     }
-    if ((meters || leaving_) && !fxHoldReq_) useFx = true;   // (a lane has a buffer of its own to look at only there)
+    if ((meters || looked || leaving_) && !fxHoldReq_) useFx = true;   // (a lane has a buffer of its own to look at only there)
     if (useFx != useFx_)   // a sampler's fader moves into the section or out of it: its glide goes on from the same level
         for (int p = 0; p < kSounds; ++p) {
             const float g = samplerFader(p);
