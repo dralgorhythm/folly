@@ -69,7 +69,7 @@
 *(.text._ZN5audio11EngineLanes7releaseEil)
 *(.text._ZN5audio7Sampler6renderEPfS1_i)
 *(.text._ZN5audio8Loudness4takeIZNS_10Instrument8hearSongEPKfS4_iEUlvE_EEbS4_S4_ifRKT_)
-*(.text._ZN5audio8Resolver9recomposeEi)
+*(.text._ZN5audio8Resolver9recomposeEim)
 *(.text._ZN5wmath6sinQ15Em)
 *(.text._ZN6worlds9transport12_GLOBAL__N_14tickEPvRKNS_7WorldInERNS_8WorldOutE)
 *(.text._ZN7engines4drum12_GLOBAL__N_110noiseBlockILi3EEEvRNS1_5LayerEPKffPfi)
