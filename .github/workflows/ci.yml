@@ -360,6 +360,16 @@ jobs:
       - name: Kernel instructions (QEMU)
         if: github.event_name != 'pull_request'
         run: python3 tools/qemu_kernels.py firmware/build --check --lag-warns && python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf --check && python3 tools/boot_check.py firmware/build/dboy_cathode.elf && python3 tools/pack_image.py firmware/build/dboy_cathode.elf --check && python3 tools/stack_check.py firmware/build/dboy_cathode.elf && python3 tools/sample_room.py firmware/build/dboy_cathode.elf
+      # What a whole song costs, with the time it waits for memory: no change may make it 2 points dearer unseen (#1538). A minute.
+      - uses: actions/cache/restore@v4
+        if: github.event_name != 'pull_request'
+        with: { path: songs-cost.json, key: "songs-cost-${{ github.sha }}", restore-keys: songs-cost- }
+      - name: The dearest songs against main's last
+        if: github.event_name != 'pull_request'
+        run: python3 tools/board_cost.py --self-test && python3 tools/board_cost.py --watch songs-cost.json
+      - uses: actions/cache/save@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with: { path: songs-cost.json, key: "songs-cost-${{ github.sha }}" }
       # Main's batch: the floors against the last main link that passed (growth is a per-PR rule: a batch may add up past it).
       - uses: actions/cache/restore@v4
         if: github.event_name != 'pull_request'

@@ -56,7 +56,7 @@ Copy a `.PRS` into `/MY FOLLY/PRESETS` on the card and restart. The panel's SAVE
   song's: it stays on the lane and is not saved with a preset. In `presets.json` a preset lists them under `movers`, as a card kit does; `card_kits.py check` fails one nobody hears. A preset that has movers is 320 bytes, one that has none 256 as before.
 - **Bad files are skipped, not trusted**: size, magic, version, checksum, id, engine, role, voices, name, file name. A message at start-up counts them. Two files with one id: the
   smaller file name wins. A bus error while reading writes no index, so the next start reads everything again.
-- **Saving** (SHIFT + OK on a sound page or SOUNDS): NEW takes the next of the player's numbers; REPLACE rewrites one of the player's own where it lies, through a journal, and asks twice. Not saved:
+- **Saving** (SHIFT + OK, three bars, on a sound page or SOUNDS): NEW takes the next of the player's numbers; REPLACE rewrites one of the player's own where it lies, through a journal, and asks twice. Not saved:
   step locks, chords, the lane's level.
 
 ## Wavetables
