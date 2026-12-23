@@ -23,21 +23,7 @@ class KnobHand {
     uint8_t round() const { return round_; }   // Transport::songRound the moves are of (moves.count() > 0)
 
     // Where a change made now is in the song: at the step line that comes next. False: the song is not what plays (a Ground cut in by hand).
-    bool place(int& slot, uint32_t& step) const {
-        int times, pass, ground;
-        if (tp_.draft.on) {
-            slot = tp_.draft.n - 1;
-            const RowSlot& r = tp_.draft.slots[slot];
-            ground = r.ground, times = r.times, pass = times - 1;
-        } else {
-            slot = tp_.playRow;
-            if (!tp_.songPlaying || tp_.songAside || tp_.rowNext != RowNext::None || slot >= pj_.rowLen) return false;
-            ground = pj_.row[slot].ground, times = pj_.row[slot].times, pass = times - tp_.repLeft;
-        }
-        const uint32_t len = (uint32_t)pj_.grounds[ground].bars * cap::kStepsPerBar;
-        step = (uint32_t)(pass > 0 ? pass : 0) * len + tp_.pstep;
-        return step < (uint32_t)times * len;
-    }
+    bool place(int& slot, uint32_t& step) const;
 
     // Round a turn: `before` it, and `after` it with the audio held. Between them the song moves no knob.
     // `when`: the gesture (Undo::opened).
@@ -64,56 +50,10 @@ class KnobHand {
         setup_ = (!temp || rec) && Temp::guardHash(pj_, ground_, kinds_) != guard_;
     }
     // Then, with the audio held
-    DBOY_COLD What after() {
-        const bool temp = temp_, rec = rec_;
-        What w = Fine;
-        uint8_t* p = reinterpret_cast<uint8_t*>(&pj_);
-        const auto one = [&](size_t off, int wide, int was) {
-            if (w == NotKept) return;   // (what follows from it, such as AUTO's CURVE, stays with it)
-            if (tp_.cards.moved != carded_ && tp_.cards.added(pj_, p + off)) return;   // (a card came in the middle of it: whose change it is, nobody can say)
-            SongKnob k;
-            if (!knobAt(pj_, ground_, off, k)) { if (rec) w = NotKept; return; }
-            if (!temp && tp_.temp.pedal)   // (taken from a pedal: home is where the pedal had it from)
-                for (int i = 0; i < tp_.temp.n; ++i) if (tp_.temp.e[i].off == off && tp_.temp.e[i].put == was) was = tp_.temp.e[i].home;
-            if (!temp && !knobs_.turned(k, (uint32_t)off, was, rec)) { w = Full; return; }
-            if (rec) keep(k, valueAt(p + off, wide) - tp_.cards.added(pj_, p + off));
-        };
-        if (tp_.cards.moved != looked_) turned(temp, rec);   // (a card came between the look and the hold, and may have moved the guard)
-        const size_t rest = parts::groundAt(ground_) + offsetof(Ground, rest);
-        if ((!temp || rec) && tp_.pat == ground_ && kits_ == kits() && (tp_.songPlaying || tp_.draft.on)) {
-            if (p[rest] != rest_) one(rest, 1, rest_);
-            else if (!setup_) {   // (a setup turn, such as a MODEL, stays, and what follows from it too)
-                size_t k = 0;
-                tempScope(ground_, kinds_, [&](size_t off, size_t len, int wide, bool) {
-                    eachChanged(was_ + k, p + off, len, wide, [&](size_t b) { one(off + b, wide, valueAt(was_ + k + b, wide)); });
-                    k += len;
-                });
-            }
-        }
-        tempKept_ = tempKept_ || (temp && rec);
-        tp_.knobs.turning = 0;
-        return w;
-    }
+    What after();
     // The last gesture of turns in the take goes, or comes back (`again`): each of its knobs is where the take has it now, else the song's or home. A knob
     // TEMP turned is home by itself. Audio held. Returns the knob it was of.
-    DBOY_COLD SongKnob turnBack(bool again, Overlay& over) {
-        if (again) moves.again();
-        else moves.back();
-        SongKnob name{};
-        SongKnob done{core::kNoUnit, MoveKind::Energy, 0xff, 0xff};   // (no knob's)
-        int slot;
-        uint32_t step;
-        const bool in = place(slot, step), song = in && !tp_.draft.on;
-        moves.eachMoved([&](const SongMove& m) {
-            name = knobOf(m);
-            if (name == done) return;
-            done = name;
-            SongMove last;   // (a slot before this one: it is still there, but for a Ground's knob and one the song has set since)
-            const bool has = in && moves.now(name, last) && (last.slot == slot || !(ofGround(name.kind) || (song && knobNow(pj_.moves, slot, name, step, true).moved)));
-            knobs_.returned(name, tp_.pat, has ? &last.value : nullptr, song ? slot : -1, over);
-        });
-        return name;
-    }
+    SongKnob turnBack(bool again, Overlay& over);
     // A TEMP hold the take has turns of has landed: they go home in the song too, at once or, a listen's DEPTH that glides, over a beat.
     DBOY_COLD void tempWatch() {
         if (tp_.temp.landed == landed_) return;

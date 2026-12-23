@@ -306,22 +306,8 @@ class MoveTake {
     uint32_t lastWhen() const { return when_[n_ - 1]; }   // (some())
     uint32_t nextWhen() const { return when_[n_]; }       // (gone())
     bool some() const { return n_ != 0; }
-    DBOY_COLD void back() {
-        const uint32_t w = lastWhen();
-        int k = n_;
-        for (int i = n_ - 1; i >= 0; --i)   // (a knob turned further on the same step stays where it was in the list)
-            if (when_[i] == w) { --k; std::rotate(s_ + i, s_ + i + 1, s_ + k + 1); std::rotate(when_ + i, when_ + i + 1, when_ + k + 1); }
-        moved_ = n_ - k;
-        n_ = k;
-        gone_ += moved_;
-        at_ = n_;
-    }
-    DBOY_COLD void again() {
-        const uint32_t w = nextWhen();
-        at_ = n_;
-        while (gone_ && when_[n_] == w) { ++n_; --gone_; }
-        moved_ = n_ - at_;
-    }
+    void back();    // (app/KnobHand.cpp, both)
+    void again();
     template <class Fn>   // the turns `back` or `again` has just moved
     void eachMoved(Fn&& fn) const { for (int i = at_; i < at_ + moved_; ++i) fn(s_[i]); }
     // Where the take has knob `k` last. False: nowhere.
