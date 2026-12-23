@@ -38,7 +38,7 @@ constexpr Range kRoot{12, 108};                      // a lane's root, a MIDI no
 constexpr Range kNote{-24, 24};                      // a step's note against the root (a sampler lane: semitones); a slice's pitch too
 constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
-constexpr Range kSongRep{1, 16}, kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127};
+constexpr Range kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127};
 constexpr Range kClock{0, 2};                       // INT, MIDI, SYNC
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // a step's timing offset, ticks
 constexpr Range kLean{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2};          // a whole lane's, on top of its steps' own

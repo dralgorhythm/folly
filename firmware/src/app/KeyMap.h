@@ -121,7 +121,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Shift, Where::Table, "the picked hand slot's card lands or lifts now", true, "NOW"},
     {Key::Ok, How::WithTemp, Where::Table, "mints a card of your own: what TEMP holds, kept to play again from the hand", true, "MINT"},
     {Key::Ok, How::Tap, Where::Deck, "a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1)", true},
-    {Key::Ok, How::Shift, Where::Deck, "deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing)", true, "DEAL"},
+    {Key::Ok, How::Shift, Where::Deck, "deal what the last top knob shows. NEXT PART: a CHORUS, BREAKDOWN, DROP or BRIDGE of the picked slot's Ground, into the next empty Ground and a slot after it. STARTER: that Starter onto the picked slot's Ground (not the Ground that is playing)", true, "DEAL"},
     {Key::Ok, How::Tap, Where::Fx, "while the top knobs choose: done", true},
     {Key::Ok, How::Shift, Where::Mix, "open the page of the gold knob turned last", true, "ITS PAGE"},
     {Key::Ok, How::Tap, Where::MixPage, "while the top knobs choose: done", true},

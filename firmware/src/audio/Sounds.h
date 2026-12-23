@@ -54,7 +54,6 @@ inline uint16_t ampHeld(const Project& pj) { return pj.ampHeld; }
 inline void setAmpHeld(Project& pj, uint16_t bits) { pj.ampHeld = bits; }
 
 // A sampler's value by page id (PG_SMP .. PG_LOOP) and slot, and its lock key (lane = sound: the key is the value's index).
-inline int smpIndex(int page, int i) { return app::lanePageIndex(page) * app::kParamsPerPage + i; }
 inline int16_t smp(const Pages* pg, int page, int i) { return pg[app::lanePageIndex(page)][i]; }
 
 }  // namespace sounds

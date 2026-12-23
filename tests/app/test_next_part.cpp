@@ -12,6 +12,7 @@
 #include "app/NextPart.h"
 #include "app/Roles.h"
 #include "app/Starters.h"
+#include "engines/Registry.h"
 
 using namespace app;
 
@@ -54,6 +55,7 @@ uint32_t degrees(const Ground& g) {
     return m;
 }
 
+int held = 0;   // the breakdowns that hold a bass on such a sound
 void starter(const StarterDef& s) {
     static Project pj;
     static Ground was, first;
@@ -99,6 +101,17 @@ void starter(const StarterDef& s) {
                 for (int l = 0; l < cap::kLanes; ++l) tune = tune || (roleDesc(pj.sounds[l].role).group >= RoleGroup::Harmony && lanePlaysOn(pj, g, l));
                 for (int l = 0; tune && l < cap::kLanes; ++l) if ((Role)pj.sounds[l].role == Role::Kick) ok(!hits(pj, g, l), what + "has no kick");
             }
+            // a bass held on a sound that goes on sounding is let down, so that the drop is louder than what it follows (measured: its page's PR)
+            if (part == NextPart::Breakdown) for (int l = 0; l < cap::kLanes; ++l) {
+                if ((Role)pj.sounds[l].role != Role::Bass || g.lanes[l].source != SRC_STEPS) continue;
+                int defs = 0, loudest = 0, shortest = 127 * kGatePerStep;
+                bool sustains = false;
+                const core::ParamDef* d = engines::paramsOf(pj.sounds[l].engine, &defs);
+                for (int i = 0; i < defs; ++i) sustains = sustains || (!strcmp(d[i].name, "SUSTAIN") && pj.sounds[l].params[i] > 0);
+                for (int i = 0; i < g.lanes[l].len; ++i) if (const StepCore& st = stepAt(g, l, i); stepOn(st)) { loudest = std::max(loudest, (int)st.vel); shortest = std::min(shortest, (int)gateLen(st.gate)); }
+                const bool shorter = was.lanes[l].source == SRC_STEPS && gateLen(was.lanes[l].gate) < 4 * kGatePerStep;
+                if (sustains && shorter && loudest && shortest >= 8 * kGatePerStep) { ++held; ok(loudest <= 64, what + "holds its bass softly: " + std::to_string(loudest)); }
+            }
             if (part == NextPart::Drop) {
                 ok(g.rest >= EN_LIFT, what + "rests high");
                 for (int l = 0; l < cap::kLanes; ++l) if ((Role)pj.sounds[l].role == Role::Kick && hits(pj, was, l) > 0) ok(hits(pj, g, l) >= hits(pj, was, l), what + "keeps every kick");
@@ -114,6 +127,7 @@ void starter(const StarterDef& s) {
 
 int main() {
     for (const StarterDef& s : kStarters) starter(s);
+    ok(held > 0, "some breakdown holds a bass");
 
     static Project pj;
     static Ground was;
