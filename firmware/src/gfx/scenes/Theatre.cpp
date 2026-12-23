@@ -143,9 +143,13 @@ void Stage::bank(const uint8_t* up, int middle, int k, uint32_t runMs, uint32_t 
     }
 }
 
-float under(float tall) {
-    constexpr float kSoft = 0.8f * (float)kTallest, kRoom = (float)kTallest - kSoft;
-    return tall <= kSoft ? tall : kSoft + kRoom * (1.0f - expf((kSoft - tall) / kRoom));
+void under(float* a, int n) {
+    constexpr float kSoft = 0.75f * (float)kTallest, kRoom = (float)kTallest - kSoft;
+    float most = 0.0f;
+    for (int i = 0; i < n; ++i) most = a[i] > most ? a[i] : most;
+    if (most <= kSoft) return;
+    const float by = (kSoft + kRoom * (1.0f - expf((kSoft - most) / kRoom))) / most;
+    for (int i = 0; i < n; ++i) a[i] *= by;
 }
 
 int columnOf(float hz, float wide) {
@@ -181,9 +185,9 @@ void cut(const float* a, int n, const Stand& s, uint8_t* h) {
     for (int i = kAcross - 1; i--;) if (h[i] + kSteep < h[i + 1]) h[i] = (uint8_t)(h[i + 1] - kSteep);
 }
 
-void sun(Canvas& cv, float up, float warm, uint32_t c, float wide) {
+void sun(Canvas& cv, float up, float warm, uint32_t c) {
     constexpr int kX = 160, kY = 88, kRises = 31, kR = 22;
-    const int y = rows(kY - nearest((float)kRises * up)), r = rows(kR) + nearest((float)kPx * (5.0f * up + 9.0f * wide)), x = rows(kX);
+    const int y = rows(kY - nearest((float)kRises * up)), r = rows(kR) + nearest((float)kPx * 5.0f * up), x = rows(kX);
     const uint32_t face = mix(c, 0xfff0ca, nearest(255.0f * unit(warm)));
     art::disc(cv, x, y, r + rows(6), 0xf6ae80, 255, true);
     art::disc(cv, x, y, r + rows(3), 0xfde2ae, 255, true);
@@ -191,9 +195,17 @@ void sun(Canvas& cv, float up, float warm, uint32_t c, float wide) {
     art::disc(cv, x + rows(2), y + rows(2), r - rows(3), face, 255, true);
 }
 
+int barAt(float comp, float top) {
+    constexpr float kLetGo = 0.15f;   // under this it goes up
+    constexpr int kAway = 18;
+    const float u = unit(comp / kLetGo);
+    return nearest((float)kAway + ((float)kBase - top - (float)kAway) * u * (2.0f - u));
+}
+
 void bar(Canvas& cv, int y, uint32_t c, const uint8_t* h) {
-    constexpr int kThick = 2, kFrom = 13, kTo = kAcross - 13;
+    constexpr int kThick = 2, kFrom = 13, kTo = kAcross - 13, kHemRow = 24;
     const int top = y - kThick;
+    if (top <= kHemRow) return;
     for (const int x : {40, kAcross - 41})
         for (int at = 22; at < top; at += 3) cv.fill(rows(x), rows(at), kPx, rows(at + 2 < top ? 2 : top - at), kHem);
     cv.fill(rows(kFrom - 1), rows(top - 1), rows(kTo - kFrom + 2), rows(kThick + 2), 0x140c1a);

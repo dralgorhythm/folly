@@ -20,7 +20,7 @@ float unit(float v) { return within(v, 0.0f, 1.0f); }
 float soft(float v) { v = unit(v); return v * v * (3.0f - 2.0f * v); }
 int whole(float v, int lo, int hi) { const int n = nearest(v); return n < lo ? lo : n > hi ? hi : n; }
 int part(float v) { return nearest(255.0f * unit(v)); }
-float tall(float db, float most = 60.0f) { return most * within((db + 66.0f) / 44.0f, 0.0f, 1.8f); }   // art pixels
+float tall(float db, float most = 60.0f) { return most * within((db + 66.0f) / 44.0f, 0.0f, 3.0f); }   // art pixels
 float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f); }   // of the way, going `part` of it in a thirtieth of a second
 
 // How far a tone lifts a pitch: each part has its share of it
@@ -40,11 +40,12 @@ void lights(Stage::Paper& p, int turned, float wide) {
 struct {
     float tone[kTones] = {};   // the tone the sound that stands there was taken with
     float room = 0.0f;         // how much still rings
+    float comp = 0.0f;         // the bar on its way
 } gKept;
 
 // The mix's knobs glide to where they are turned
 struct Glide {
-    float filter = 0.0f, tone[kTones] = {}, width = 1.0f, comp = 0.0f, length = 0.0f, into = 0.0f, gain = 0.0f;
+    float filter = 0.0f, tone[kTones] = {}, width = 1.0f, comp = 0.0f, lengthMs = 0.0f, sun = 0.0f, into = 0.0f, gain = 0.0f;
     struct { int16_t gain = 0; int8_t pan = 0, fore = 0; } lane[kLanes];   // in 1/64 dB; hundredths: how far left or right, how far in front
 };
 Glide gGlide;
@@ -86,7 +87,8 @@ struct Lane {
     uint8_t h[kAcross] = {}, front[kAcross] = {};
 
     Lane(const Heard& hd, const Play& pl) : heard(hd), p(pl) {
-        if (heard.opened()) gKept.room = 0.0f;
+        if (heard.opened()) gKept.room = 0.0f, gKept.comp = p.comp;
+        gKept.comp += (p.comp - gKept.comp) * share(0.5f, heard.dtMs());
         const float follows = heard.opened() ? 1.0f : heard.loud() ? unit(heard.dtMs() / 90.0f) : 0.0f;   // the sound shown is about a tenth of a second long
         bow = 1.0f - 0.6f * unit(p.dip);
         hot = unit(p.heat);
@@ -113,12 +115,15 @@ struct Lane {
             peak = a[i] > peak ? a[i] : peak;
         }
         float by = 1.0f, top = 200.0f;   // (over any)
-        if (p.comp > 0.0f) {   // loud hits flatten against the bar, quiet ones come up to it
-            top = 78.0f - 34.0f * p.comp;
-            by = peak > 12.0f ? powf(top / peak, 0.92f * p.comp) : 1.0f;
-            rail = kBase - nearest(top);
+        if (const float comp = gKept.comp; comp > 0.005f) {   // loud hits flatten against the bar, quiet ones come up to it
+            top = 78.0f - 34.0f * comp;
+            by = peak > 12.0f ? powf(top / peak, 0.92f * comp) : 1.0f;
+            rail = barAt(comp, top);
+            top = (float)(kBase - rail);
         }
-        for (float& v : a) v = fminf(under(v * by * press + up * soft(v / 9.0f)), top);
+        for (float& v : a) v = v * by * press + up * soft(v / 9.0f);
+        under(a, kPitches);
+        for (float& v : a) v = fminf(v, top);
         cut(a, kPitches, stand, front);
         const int step = p.step > 1 ? p.step : 1, block = p.block > 1 ? p.block : 1;
         if (step > 1 || block > 1) for (int x = 0; x < kAcross; ++x) front[x] = (uint8_t)whole((float)((front[x - x % block] + step / 2) / step * step), 0, kTallest);
@@ -145,12 +150,13 @@ struct Lane {
         const float much = unit(2.4f * b.amount) * unit(2.5f * left) * powf(0.8f, (float)n);
         heard.past((uint32_t)ms, a);
         for (int i = 0; i < kSpan; ++i) {
-            const float v = 60.0f * within((a[i] + lean(i) + 60.0f) / 40.0f, 0.0f, 1.8f) * much;
-            a[i] = under((v + (7.0f + 13.0f * (float)n) * soft(v / 16.0f)) * bow * press);   // the later, the higher on the stage; it comes up from under it
+            const float v = 60.0f * within((a[i] + lean(i) + 60.0f) / 40.0f, 0.0f, 3.0f) * much;
+            a[i] = (v + (7.0f + 13.0f * (float)n) * soft(v / 16.0f)) * bow * press;   // the later, the higher on the stage; it comes up from under it
             loudest = v > loudest ? v : loudest;
         }
         if (loudest < 1.0f) return;
         blur(a, n);
+        under(a, kSpan);
         Stand s = stand;
         s.aside = 17 * n;   // count-ok: a step to the side, in art pixels
         cut(a, kSpan, s, h);
@@ -160,8 +166,9 @@ struct Lane {
     void swim(Stage& stage, const Back& b, uint32_t far) {   // a chorus: two copies beside the sound, to and fro
         for (int n = 1; n <= 2; ++n) {   // count-ok: the two copies
             heard.past(40u * (uint32_t)n, a);
-            for (int i = 0; i < kSpan; ++i) a[i] = under((tall(a[i] + lean(i), size) * 0.9f + 9.0f * (float)n) * soft(2.0f * b.amount) * bow * press);
+            for (int i = 0; i < kSpan; ++i) a[i] = (tall(a[i] + lean(i), size) * 0.9f + 9.0f * (float)n) * soft(2.0f * b.amount) * bow * press;
             blur(a, n);
+            under(a, kSpan);
             const float way = scenes::swaying(p.moves.runMs, (uint32_t)within(b.ms, 700.0f, 9000.0f), (float)n);
             Stand s = stand;
             s.aside = nearest((n == 1 ? 10.0f : -10.0f) * way);
@@ -174,7 +181,8 @@ struct Lane {
         for (int n = 0; n < 2 && much > 0.02f; ++n) {   // count-ok: the two
             for (int i = 0; i < kSpan; ++i) a[i] = heard.rest(2 * i) + 4.0f + lean(i);
             blur(a, n ? 5 : 3);
-            for (int i = 0; i < kSpan; ++i) { const float v = tall(a[i], size); a[i] = under((v * (n ? 0.62f : 0.8f) * bow + (n ? 17.0f : 9.0f) * soft(v / 9.0f)) * much); }
+            for (int i = 0; i < kSpan; ++i) { const float v = tall(a[i], size); a[i] = (v * (n ? 0.62f : 0.8f) * bow + (n ? 17.0f : 9.0f) * soft(v / 9.0f)) * much; }
+            under(a, kSpan);
             cut(a, kSpan, stand, h);
             const uint32_t c = n ? mix(0xeeb096, p.c, 158) : mix(0x245470, p.c, 128);
             stage.ridge(h, {c, mix(0xffecd6, c, 107)});
@@ -223,13 +231,18 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     constexpr float kSize = 44.0f, kNear = 12.0f, kRow = 5.0f;   // a lane's height for a sound of -22 dB, how much more the one in front has, a step up the stage
     Glide& g = gGlide;
     const float way = share(0.6f, ten.dtMs());
-    go(g.filter, w.filter, way); go(g.width, w.width, way); go(g.comp, w.comp, way); go(g.length, w.length, way); go(g.into, w.into, way); go(g.gain, w.gain, way);
+    go(g.filter, w.filter, way); go(g.width, w.width, way); go(g.comp, w.comp, way); go(g.into, w.into, way); go(g.gain, w.gain, way);
     for (int i = 0; i < kTones; ++i) go(g.tone[i], w.tone[i], way);
     for (int l = 0; l < kLanes; ++l) {
         goBy(g.lane[l].gain, 64.0f * fmaxf(w.lanes[l].gain, kOff), way);
         goBy(g.lane[l].pan, 100.0f * w.lanes[l].pan, way);
         goBy(g.lane[l].fore, l == w.picked ? 100.0f : 0.0f, share(0.35f, ten.dtMs()));
     }
+    // LENGTH turned: one kick to see it by
+    const bool turns = g.lengthMs > 0.0f && fabsf(w.lengthMs - g.lengthMs) > 0.5f;
+    g.sun = turns ? g.sun + (1.0f - g.sun) * way : g.sun * expf(-ten.dtMs() / fmaxf(w.lengthMs, 60.0f));
+    g.lengthMs = w.lengthMs;
+    const float duck = fmaxf(w.duck, 0.8f * g.sun);
     Lane s(heard, w.play);
     float tone[kTones];
     for (int i = 0; i < kTones; ++i) tone[i] = (1.0f + kMore) * g.tone[i];
@@ -238,7 +251,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     s.stand.wide = g.width <= 1.0f ? 0.45f + 0.43f * g.width : 0.88f + 0.18f * (g.width - 1.0f);
     const auto stand = [&](int l) { return Stand{s.stand.wide, 0.008f * (float)g.lane[l].pan * fminf(g.width, 1.0f)}; };
     const auto adds = [&](int l) { for (int i = 0; i < kSpan; ++i) add[i] = all[i] + (float)g.lane[l].gain * (1.0f / 64.0f); };
-    const auto bow = [&](int l) { return 1.0f - 0.6f * unit(1.25f * w.lanes[l].pump) * w.duck; };
+    const auto bow = [&](int l) { return 1.0f - 0.6f * unit(1.25f * w.lanes[l].pump) * duck; };
 
     // how tall each stands: what is nearer lifts what is behind it, and a silent lane lifts nothing
     float high[kLanes], most = 0.0f, pumped = 0.0f;
@@ -252,9 +265,10 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         most = fmaxf(most, high[l]);
     }
     const float top = 84.0f - 34.0f * g.comp;
+    const int rail = g.comp > 0.005f ? barAt(g.comp, top) : 0;
     s.press = g.comp > 0.01f && most > 12.0f ? powf(top / (most + 20.0f), 0.8f * g.comp) : 1.0f;
 
-    sun(cv, w.duck * unit(1.25f * (w.all ? pumped : w.play.pump)), 1.6f * (w.all ? pumped : w.play.pump), w.play.pumps, w.all ? g.length : 0.0f);
+    sun(cv, duck * unit(1.25f * (w.all ? pumped : w.play.pump)), 1.6f * (w.all ? pumped : w.play.pump), w.play.pumps);
     Stage stage(cv);
     float rows = 0.0f;
     if (!w.all) {
@@ -278,9 +292,10 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         const float bows = bow(l), size = kSize + (w.all ? 0.0f : kNear * 0.01f * (float)g.lane[l].fore);
         for (int i = 0; i < kSpan; ++i) {
             const float v = tall(ten.at(l, i) + add[i], size) * bows;
-            s.a[i] = under((v + kRow * rows * soft(v / 9.0f)) * s.press);
-            if (g.comp > 0.01f) s.a[i] = fminf(s.a[i], top);
+            s.a[i] = (v + kRow * rows * soft(v / 9.0f)) * s.press;
         }
+        under(s.a, kSpan);
+        if (rail) for (int i = 0; i < kSpan; ++i) s.a[i] = fminf(s.a[i], (float)(kBase - rail));
         cut(s.a, kSpan, stand(l), s.h);
         const uint32_t c = mix(kDusk, w.lanes[l].c, w.all ? 61 : 160);
         Stage::Paper paper{c, mix(kCream, c, w.all ? 128 : 56)};
@@ -292,7 +307,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     s.mist(stage, w.all ? g.into : s.room);
     if (!w.all) sparks(cv, s.front, s.hot, w.play.moves.runMs);
     if (s.rail && !w.all) bar(cv, s.rail, w.play.c, s.front);
-    if (w.all && g.comp > 0.01f) bar(cv, kBase - nearest(top), kGold, nullptr);
+    if (w.all && rail) bar(cv, rail, kGold, nullptr);
 }
 
 }  // namespace theatre
