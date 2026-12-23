@@ -820,13 +820,14 @@ void applyKitSound(Project& pj, int lane, const Sound& in) {
     putKitSound(pj.sounds[lane], in);
 }
 
-DBOY_COLD int ampToSlot(fx::lane::Settings& s, int16_t* amp) {
+DBOY_COLD int ampToSlot(fx::lane::Settings& s, int16_t* amp, bool room) {
     int at = soundsAmp(s);
     if (amp[0] == 0) {
         if (at >= 0) s.rec[at] = {};
         return -1;
     }
     if (at < 0) {
+        if (!room) return -1;
         for (at = 0; at < cap::kLaneFx && s.rec[at].effect != core::kNoUnit;) ++at;
         if (at == cap::kLaneFx) return -1;
         int place = 0;
@@ -843,6 +844,16 @@ DBOY_COLD int ampToSlot(fx::lane::Settings& s, int16_t* amp) {
     }
     s.rec[at] = r;
     return at;
+}
+
+int laneEffects(const Project& pj) {
+    int n = 0;
+    for (const Sound& s : pj.sounds) for (const fx::lane::Record& r : s.slots.rec) n += r.effect != core::kNoUnit;
+    return n;
+}
+
+bool laneEffectFits(const Project& pj, int lane, int record) {
+    return pj.sounds[lane].slots.rec[record].effect != core::kNoUnit || laneEffects(pj) < cap::kLaneFxRunning;
 }
 
 void putLaneEffect(Project& pj, int lane, int record, const fx::lane::Record& r) {

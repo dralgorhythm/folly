@@ -1,8 +1,10 @@
 #pragma once
 // The amp a lane had of its own before it had three slots (FxSettings::amp), in songs, kits and presets from then: it becomes the AMP effect in one of
 // them (#1240), first in the chain as it was, set to do what it did, with its step locks and the song's moves of its knobs. GAIN at OWN keeps the amp's own level and marks it as the
-// sound's: another preset takes it out again, and SAVE puts it in the preset. The insert still plays for a lane whose three slots are taken.
+// sound's: another preset takes it out again, and SAVE puts it in the preset. The insert still plays for a lane whose three slots are taken,
+// and in a song that holds all the effects it can.
 #include "app/FxParams.h"
+#include "app/Kit.h"
 #include "app/Model.h"
 #include "app/SongMoves.h"
 #include "core/Cold.h"
@@ -38,8 +40,9 @@ inline int soundsAmp(const fx::lane::Settings& s) {
 }
 
 // Insert `amp` (kFxParams values) as the sound's amp among `s`, and off as an insert: where the sound's amp is already, else first of all, in an
-// empty record. An insert that is off takes the sound's amp out. The record it went to; -1: none (off, or all three hold something: then it stays an insert).
-int ampToSlot(fx::lane::Settings& s, int16_t* amp);   // (Model.cpp)
+// empty record. An insert that is off takes the sound's amp out. The record it went to; -1: none (off, or all three hold something, or the song has no `room` for
+// one more effect: then it stays an insert).
+int ampToSlot(fx::lane::Settings& s, int16_t* amp, bool room = true);   // (Model.cpp)
 
 // The sound's amp in the insert's values, for a preset file. False: it has none.
 inline bool ampFromSlot(const fx::lane::Settings& s, int16_t* amp) {
@@ -53,7 +56,7 @@ inline bool ampFromSlot(const fx::lane::Settings& s, int16_t* amp) {
 DBOY_COLD inline void oldAmpsMove(Project& pj) {
     for (int l = 0; l < cap::kLanes; ++l) {
         if (pj.fx.amp[l][0] == 0) continue;
-        const int at = ampToSlot(pj.sounds[l].slots, pj.fx.amp[l]);
+        const int at = ampToSlot(pj.sounds[l].slots, pj.fx.amp[l], laneEffects(pj) < cap::kLaneFxRunning);
         if (at < 0) continue;
         for (Ground& g : pj.grounds)
             for (int i = 0; i < g.nLocks; ++i) {
