@@ -20,9 +20,8 @@ How a page is drawn, what it may cost, and how to try it before it is flashed. W
 - **Where the knobs physically are** (stock KiCad, control clarity audit 2026-12-21): the 8 encoders sit 27 mm
   apart, 15 mm above and below the glass, at screen x ≈ 130, 363, 597, 830 px (pitch ≈ 233 px; assumes the panel
   is not mirrored, unconfirmed on the board). The capsules are drawn at 172 + 200·i, up to 58 px off.
-- **Controller is Novatek-class, probably not a true NT35510** (its GRAM caps at 480×864). Do not
-  rely on hardware scroll, partial mode or frame-rate registers until the ID (RDID DA00h-DC00h
-  over RD/PD3) is read. There is **no fill/blit engine** and **no TE line**: no vsync, every
+- **Controller is Novatek-class, not a true NT35510** (its GRAM caps at 480×864; ours answers `00 80 00`). Do not rely on
+  hardware scroll, partial mode or frame-rate registers. There is **no fill/blit engine** and **no TE line**: no vsync, every
   changed pixel crosses the bus.
 - **Bus cost:** 3 GPIO stores/pixel (ODR, WR↓, WR↑) ≈ **65 ns ≈ 36 cycles/pixel best case**
   (~15 Mpx/s; contested low figure ~5 Mpx/s, measure with a logic analyser on PD4). Full frame
@@ -76,7 +75,7 @@ How a page is drawn, what it may cost, and how to try it before it is flashed. W
   first recording and moves only the edge (`Canvas::hold`).
 - **The LCD pixel stream is a golden**: a host build of `Lcd` against a fake bus records
   `(window, pixels)`; a display-path change that alters it is a behaviour change.
-- A changed screen is a deliberate pixel change: regenerate, add a change-manifest line,
+- A changed screen is a deliberate pixel change: regenerate, add a file in `docs/manifest/`,
   review the PGM diff (`verify-and-ship`).
 - A new or changed knob shows up in `docs/CONTROLS.md` (`ctest -R controls`); a blank or unexplained greyed knob
   fails unless already listed (`tests/app/golden/controls_blank.txt`, which only shrinks).

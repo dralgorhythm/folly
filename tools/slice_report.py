@@ -48,15 +48,12 @@ def t0(base, head="HEAD"):
     out.append(f"Local capacities: {caps}" if "\n" not in caps else "Local capacities (for the wave audit):\n" + block(caps))
     _, golden = sh("git", "diff", "--stat", base, head, "--", ":(glob)**/golden/**")
     out.append("Goldens changed:\n" + block(golden) if golden else "Goldens: no change")
-    _, man = sh("git", "diff", "-U0", base, head, "--", "docs/CHANGE_MANIFEST.md", "docs/manifest")
+    _, man = sh("git", "diff", "-U0", base, head, "--", "docs/manifest")
     lines = [l[1:] for l in man.splitlines() if l.startswith("+|")]
     out.append("Manifest lines added:\n" + "\n".join(lines) if lines else "Manifest: no line added")
     if os.environ.get("GH_TOKEN"):
         rc, mins = tool("ci_minutes.py", "--last", "5")
         out.append(f"CI cost: {mins.splitlines()[-1] if rc == 0 and mins else 'unavailable'}")
-    # architecture-contracts §8, soft: each listed row passes only with a reason in docs/CHANGE_MANIFEST.md. Live once S11 freezes C3.
-    out.append("Page groups over cap::kFacesPerKey faces: not checked yet (C3 not frozen, S11)")
-    out.append("`live` parameters not on their group's first face: not checked yet (C3 not frozen, S11)")
     return "\n\n".join(out), failed
 
 

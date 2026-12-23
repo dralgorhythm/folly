@@ -104,8 +104,8 @@ class Card {
     void beginKits(app::KitBank& bank);
     bool readKit(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib);
     int kitsSkipped() const;   // damaged ones so far, and those past the bank
-    // A kit the player keeps from the panel (W12): /MY FOLLY/KITS/<its name>.KIT, written beside the old one and read back before it takes the
-    // name, so a write that fails leaves the kit that was there. false: not written (writeProblem(), lastSaveError()).
+    // A kit the player keeps from the panel (W12): /MY FOLLY/KITS/<its name>.KIT, over the one of that name. A write that fails, or a power cut, leaves the
+    // old kit or the new one. false: not written (writeProblem()).
     bool saveKit(const app::Kit& kit, const app::SampleLib& lib);
     bool deleteKit(const char* name);   // that file. false: it is still there
     // /FOLLY/KITS/ALTS.TXT: each factory kit's role alternates (app/HotSet.h KitAlts), at start-up. Lines it cannot read are counted in

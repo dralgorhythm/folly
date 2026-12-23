@@ -83,7 +83,7 @@ const world = (w) => {
 
 // ---- engines, echoes, rooms
 const engines = [...facts.engines, "SAMPLER"], models = (e) => facts.models[e].map((m) => m[0]);
-known("engine", engines, words.engines); known("echo", models("DELAY"), words.echoes); known("room", models("REVERB"), words.rooms);
+known("engine", engines, words.engines); known("echo", models("DELAY"), words.echoes); known("room", models("REVERB"), words.rooms); known("lane effect", facts.laneEffects, words.laneEffects);
 const next = (says) => `<div class="tile next">${D["e-next"]()}<b>next</b><span>${says}</span></div>`;
 const engine = (n) => {
   const inside = `${drawn(`e-${slug(n)}`, `the engine ${n}`, "e-next")}<b>${n}</b><span>${esc(words.engines[n] ?? manual[`engines/${n}`] ?? "")}</span>`, sound = `film/sound-${slug(n)}.mp3`;
@@ -108,13 +108,14 @@ const lesson = (n) => {
   return `<article class="les${shot ? "" : " open"}">${pic}<div><h3>${title}</h3><p>${says}</p></div><ol>${list.map(([t, s]) => `<li data-t="${t}">${steps(s)}</li>`).join("")}</ol></article>`;
 };
 
-const count = { worlds: plays.length, engines: engines.length, effects: models("DELAY").length + models("REVERB").length, starters: starters.length, cards: cards.length - starters.length };
+const count = { worlds: plays.length, engines: engines.length, effects: facts.laneEffects.length + models("DELAY").length + models("REVERB").length, starters: starters.length, cards: cards.length - starters.length };
 const make = {
   d: (a) => D[a](), chip,
   n: (a) => count[a] ?? facts.numbers[a] ?? wrong.push(`page.html asks for a number ${a}`),
   names: () => plays.map((w) => `<a href="#${slug(w.name)}">${w.name}</a>`).join(""),
   worlds: () => plays.map(world).join("\n"),
   engines: () => engines.map(engine).join("") + next("a new way to make a sound"),
+  laneEffects: () => effects("l", facts.laneEffects, words.laneEffects, "FX"),
   echoes: () => effects("f", models("DELAY"), words.echoes, "DELAY"),
   rooms: () => effects("r", models("REVERB"), words.rooms, "REVERB") + next("somewhere else"),
   cards: hand,

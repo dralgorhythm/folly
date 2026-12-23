@@ -1,15 +1,12 @@
-# Change manifest entries (one file per PR)
+# Change manifest (one file per pull request)
 
-From 2026-12-21, a PR that changes a golden or loosens `docs/LEDGER.md` adds **one new file here**, named
-`<date>-<topic>.md` (for example `2026-12-21-folly-splash.md`), holding its row of the manifest table:
+A pull request that changes a golden (any file under a `golden/` folder) or loosens `docs/LEDGER.md` (a larger growth, a smaller floor, a row removed)
+adds **one new file here**, `<date>-<topic>.md`, holding one table row with every cell filled:
 
 ```
-| 2026-12-21 | R03 | What changed, by how much | Why | Who asked |
+| 2026-12-21 | #196 | What changed, by how much | Why | Who asked |
 ```
 
-The second cell names the work (an issue or a topic). Not the PR's number: nobody knows it before the push.
-
-The rules are those of [../CHANGE_MANIFEST.md](../CHANGE_MANIFEST.md): every cell filled, append-only (a file is never
-edited or removed once merged), and the audit deputy reads every entry at wave close. `tools/check_manifest.py` reads
-the frozen table there and every file here as one list. A new file per PR means two PRs' lines never conflict, so a
-manifest line no longer holds a PR behind the head of a hot-file queue.
+The second cell names the work (an issue or a topic), not the pull request's number: nobody knows it before the push. For audio, give the SNRs the gate printed.
+A file is never edited or removed once merged. CI checks that the row exists (`tools/check_manifest.py`), not that it is right: the audit deputy reads
+every one, and a reason that does not hold up is a finding.

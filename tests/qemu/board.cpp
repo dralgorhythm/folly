@@ -2,6 +2,7 @@
 // and every Starter, each lane sounding and the load control off. `board FIRST LAST BLOCKS [LANES UNIT UNIT UNIT [LOAD]]` plays rows FIRST..LAST-1
 // and writes, a row each, "song <name> <part cycles, the mean of a block>...", "blocks <cycles / 16, a block each>" and "control <the mean rung, in
 // tenths> <the deepest> <what of the lanes' own effects ran, their cost in thousandths of a voice, the mean of a block>".
+// A last line, "lane", has each lane's part cycles, the mean of a block.
 // LANES lanes hold the three effects (core/Id.h; 0: none), and the load control is on if LOAD is 1, fed as main.cpp feeds it, or as with
 // DBOY_AUDIO_AHEAD if it is 2.
 #include <stdint.h>
@@ -9,12 +10,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <memory>
 #include <new>
 
 #include "../app/HostServices.h"
+#include "../app/KitSpec.h"
+#include "../engines/EngineDump.h"
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/SampleLib.h"
+#include "app/Slicer.h"
+#include "app/Starters.h"
 #include "audio/Instrument.h"
 #include "BoardClock.h"
 
@@ -56,10 +62,9 @@ const char* load(int row) {
     return "FULL MIX";
 }
 
-void play(int row, int blocks) {
+void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
     tp.~Transport();
     new (&tp) app::Transport();
-    const char* const name = load(row);
     for (int p = 0; p < withSlots; ++p) {
         fx::lane::Settings& s = pj.sounds[p].slots;
         for (int i = 0; i < cap::kLaneFx; ++i) {
@@ -79,7 +84,7 @@ void play(int row, int blocks) {
     uint32_t behind = 0;
     const uint32_t budget = (uint32_t)(520e6f * (float)kBlock / 44100.0f);
     in->setCycleCounter(boardClock);
-    tp.songPlaying = row == DEMO_SONG;
+    tp.songPlaying = song;
     tp.playing = 1;
     tp.playGen = tp.playGen + 1;
     audio::Instrument::SectionCycles was;
@@ -114,19 +119,89 @@ void play(int row, int blocks) {
            (fx.eff[1] - fxWas.eff[1]) / n, (now.seq - was.seq) / n);
     for (int b = kWarm; b < blocks; ++b) printf(" %x", took[b]);
     printf("\ncontrol %.0f %d %.0f\n", 10 * rungs / n, deepest, 1000 * ran / n);
+    printf("lane");
+    for (int p = 0; p < app::kSounds; ++p) printf(" %.0f", (now.part[p] - was.part[p]) / n);
+    printf("\n");
     in->~Instrument();
 }
 
+// `board dump`: the engines as JSON. `board kits FILE BLOCKS`: FILE's lines (tests/app/KitSpec.h) and, after each kit's, `over <card> <name>`: that Starter with the kit chosen over it, or
+// `voice <note> <name>`: lane 1 alone, its one voice struck every two beats and held for all but the last step of them.
+void cutSlices(const app::SampleLib& lib) {   // as Ui::cutSlices
+    for (const app::Sound& s : pj.sounds) {
+        if (s.engine != core::unit::Sampler || s.params[0] < 0 || s.params[0] >= lib.count) continue;
+        const int16_t* slc = audio::sounds::pagesOf(s)[app::lanePageIndex(app::PG_SLC)];
+        const app::SampleItem& it = lib.items[s.params[0]];
+        app::SliceMap* const to = slc[app::SLC_MODE] == app::SLICE_OFF || !it.data ? nullptr : app::sliceMapFor(pj, s.params[0]);
+        if (!to) continue;
+        static app::SliceMap m;
+        m = app::SliceMap{};
+        m.sample = s.params[0];
+        app::detectSlices(it.data, it.length, it.rate, slc[app::SLC_SENS], app::kSliceGrid[slc[app::SLC_GRID]], m);
+        *to = m;
+    }
+}
+bool playKits(const char* path, int blocks) {
+    auto spec = std::make_unique<kitspec::Spec>();
+    std::ifstream f(path);
+    for (std::string line; std::getline(f, line);) {
+        std::istringstream in(line);
+        std::string op, name;
+        int a = 0;
+        in >> op;
+        if (const auto did = spec->take(op, in)) {
+            if (*did) continue;
+            printf("cannot do: %s\n", line.c_str());
+            return false;
+        }
+        in >> a;
+        std::getline(in >> std::ws, name);
+        app::makeNewProject(pj);
+        if (op == "over") {
+            if (!app::dealStarter(pj, (uint16_t)a, 0, true)) return false;
+            app::applyKit(pj, spec->kit);
+            for (app::Sound& s : pj.sounds) s.mute = 0;
+        } else {
+            constexpr int kEvery = 8;
+            app::applyKit(pj, spec->kit);
+            app::Ground& g = pj.grounds[0];
+            app::makeGround(g);
+            app::LaneHead& h = g.lanes[0];
+            h.source = app::SRC_STEPS;
+            h.len = cap::kStepsPerBar;
+            h.pitch = 0;
+            for (int i = 0; i < cap::kStepsPerBar; i += kEvery) {
+                app::StepCore& st = app::stepAt(g, 0, i);
+                st.flags |= app::kStepOn;
+                st.vel = 100;   // count-ok: a plain hit, as a Starter's x
+                st.gate = app::gateOf((kEvery - 1) * app::kGatePerStep);
+                st.note = (uint8_t)a;
+            }
+        }
+        cutSlices(spec->lib->lib);
+        app::refreshIdle(pj);
+        play(name.c_str(), spec->lib->lib, false, blocks);
+    }
+    return true;
+}
+
+const char* kits;
 int first, last, blocks;
 extern "C" void onStack() {
+    if (kits) exit(playKits(kits, blocks) ? 0 : 1);
     app::buildFactorySamples(lib, store, app::kFactoryFrames);
     app::setSampleLib(&lib);
-    for (int r = first; r < last && r < kRows; ++r) play(r, blocks);
+    for (int r = first; r < last && r < kRows; ++r) {
+        const char* const name = load(r);
+        play(name, lib, r == DEMO_SONG, blocks);
+    }
     exit(0);
 }
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && !strcmp(argv[1], "dump")) return enginedump::dump();
+    if (argc > 3 && !strcmp(argv[1], "kits")) kits = argv[2];
     if (argc < 4) { printf("%d\n", kRows); return 0; }   // count-ok: how many rows there are
     first = atoi(argv[1]);
     last = atoi(argv[2]);

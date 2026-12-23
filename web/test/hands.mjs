@@ -14,9 +14,11 @@ export async function hands({ root, call, ev, ok, goto, viewport }) {
     plateKeyboard.on = false;   // (the page's own listener stays on its own plate, which is gone)
     buildPlate({ send: (m) => __sent.push(m.cmd === "key" ? "k" + m.k + (m.down ? "+" : "-") : m.cmd === "layer" ? "l" + m.i + (m.down ? "+" : "-") : m.cmd === "knob" ? "turn" : m.cmd),   // (a knob whose value has a place says where it is dragged to, any other its steps: one turn by the hand)
       startAudio() {}, master: () => ({ value: 100, dispatchEvent() {} }) });
-    return Object.fromEntries(Object.entries(plateKeys).map(([name, k]) => { const r = k.el.getBoundingClientRect(); return [k.k !== undefined ? "k" + k.k : name.startsWith("LAYER ") ? "l" + (name.slice(6) - 1) : name, { name, x: r.x + r.width / 2, y: r.y + r.height / 2 }]; }));
+    return 1;
   })()`;
-  const at = await ev(setUp);
+  const places = `Object.fromEntries(Object.entries(plateKeys).map(([name, k]) => { const r = k.el.getBoundingClientRect(); return [k.k !== undefined ? "k" + k.k : name.startsWith("LAYER ") ? "l" + (name.slice(6) - 1) : name, { name, x: r.x + r.width / 2, y: r.y + r.height / 2 }]; }))`;
+  await ev(setUp);
+  let at = await ev(places);
   const byName = await ev("KEYMAP");
   const SHIFT = "k30", REC = "k2", TEMP = "k14", KNOBS = "k31";
   const lane = (i) => "l" + i;
@@ -93,4 +95,13 @@ export async function hands({ root, call, ev, ok, goto, viewport }) {
   // a page that is left lets go of everything
   await tried("a pinned key when the page is left", async () => { await click("k13", "right"); await ev(`dispatchEvent(new Event("blur")); 1`); }, press("k13"));
   ok(await ev(`document.querySelectorAll("#plate .down, #plate .pinned").length`) === 0, "hands: every key is up at the end");
+
+  // an upright phone with "All keys" out: one finger holds any key and another turns a knob, and the keys stay out until the first is lifted
+  await viewport(390, 844, true);
+  await goto("online.html");
+  await ev(setUp);
+  for (const k of Object.keys(at).filter((k) => k[0] === "k")) {
+    at = await ev(`document.querySelector("#plate").classList.add("open"); ${places}`);
+    await tried(`phone, all keys: ${at[k].name} held and a knob turned`, async () => { await HANDS.touch.down(k); await HANDS.touch.turn("B2"); await HANDS.touch.up(k); }, during(k, ["turn"]));
+  }
 }
