@@ -26,6 +26,10 @@ constexpr int kBoulderW = 20, kBoulderH = 40, kTall = 62;                     //
 struct Spot { int x, y; float near; };   // near: 0 at the back of the ring, 1 in front, and in a row
 enum class Shown : uint8_t { Ring, Row, Tune };   // steps; a phrase; a phrase with notes, its stones as tall as those are high
 
+// How tall a melody's stones are: the note a stone of `least` (of kTall) stands for, and the notes from there to a whole one
+struct Heights { float low, notes, least; };
+constexpr Heights kHeard = {24.0f, 84.0f, 0.2f};   // NOTES: C1 to C8 whatever the lane plays, so what lifts the lane lifts its stones
+
 struct Meadow {
     Canvas& cv;
     const Backdrop* cast;   // the stones' sheet; none on the card: only what is lit shows
@@ -33,7 +37,9 @@ struct Meadow {
     Shown shown;
     uint32_t lane, answer;  // the lane's colour, and its answer to FILL in it: bright while FILL lifts the lane
     uint8_t onFill;         // ... ER_ACCENT, ER_RATCHET
-    int twin;               // STRAY's
+    Heights tall;
+    int twin;               // STRAY's, and how far it is turned
+    float stray;
     int sky;                // the light goes no higher
     float where, stepMs, struck, hitMs;   // where the lane is (< 0: stopped), how long a step takes, the last hit's light and age
     int last = -1, next = -1;             // the stone that sounded and the one to come
@@ -66,9 +72,9 @@ struct Meadow {
         return nearest(wide * (256.0f / (float)(kBoulderW * art::kPx)) * (0.78f + 0.3f * near) * (0.5f + 0.5f * s.loud));
     }
     int rows(const StonesSeen::Stone& s, int size) const {
-        const float full = shown == Shown::Tune ? (26.0f + (s.pitch - seen.low) * 36.0f / (seen.high - seen.low > 1.0f ? seen.high - seen.low : 1.0f)) * 256.0f / (float)size : (float)kBoulderH;
-        return clampi(nearest(full * s.up), 1, shown == Shown::Tune ? kTall : kBoulderH);
+        return clampi(nearest((shown == Shown::Tune ? tuned(s.pitch) : (float)kBoulderH) * s.up), 1, shown == Shown::Tune ? kTall : kBoulderH);
     }
+    float tuned(float pitch) const { return (float)kTall * (tall.least + (1.0f - tall.least) * clampf((pitch - tall.low) / tall.notes, 0.0f, 1.0f)); }   // rows of a stone at `pitch`
     int top(const StonesSeen::Stone& s) const {
         const Spot p = at(s.at);
         const int z = size(s, p.near);
@@ -127,9 +133,12 @@ struct Meadow {
         constexpr float kAwake[] = {0.75f, 0.6f, 0.45f, 0.3f};   // the next ones' marks wake in turn
         const float awake = next < 0 ? 0.6f : kAwake[order < 3 ? order : 3];
         if (twin) {
-            const Spot t = shown == Shown::Ring ? at(s.at, 0.84f) : Spot{p.x + nearest(room() * 0.45f), p.y, 1.0f};
-            const int h = (p.y - top(s)) / 2;
-            cv.fill(t.x - 4, t.y - h, 9, h, lane, twin, 3);
+            const float h = (float)(p.y - top(s));
+            if (shown == Shown::Tune) cv.fill(p.x - 6, top(s) - nearest(48.0f * stray), 12, nearest(48.0f * stray + 0.5f * h), lane, twin, 3);   // it rises off the stone
+            else {
+                const Spot t = shown == Shown::Ring ? at(s.at, 0.84f) : Spot{p.x + nearest(room() * 0.45f), p.y, 1.0f};
+                cv.fill(t.x - 4, t.y - nearest(h * (0.15f + 0.7f * stray)), 9, nearest(h * (0.15f + 0.7f * stray)), lane, twin, 3);
+            }
         }
         const bool comes = i == next, sounded = i == last;
         Lit lit;
@@ -168,6 +177,18 @@ struct Meadow {
             const bool beat = i % cap::kStepsPerBeat == 0;
             cv.fill(p.x - (beat ? 5 : 3), p.y - (shown == Shown::Ring ? 3 : -6), beat ? 10 : 6, beat ? 6 : 5, beat ? kPebbleBeat : kPebble, 255, 2);
         }
+    }
+    // NOTES on a lane a world plays: a mist as high as the hits spread, RANGE's, and a paler one REACH opens while Energy is up. BASE is its middle
+    void mist(bool raised) const {
+        const int z = size(seen.stone[0], 1.0f);
+        auto level = [&](float pitch) { return kFoot - nearest(tuned(pitch) * (float)z * (1.0f / 256.0f)) * art::kPx; };
+        auto band = [&](float from, float to, int alpha) {
+            const int y0 = level(to), y1 = level(from);
+            cv.fill(0, y0 - 6, kWidth, y1 - y0 + 12, lane, alpha / 2);
+            cv.fill(0, y0, kWidth, y1 - y0 > 3 ? y1 - y0 : 3, lane, alpha);
+        };
+        if (seen.mist[0] < seen.mist[1] - 0.05f || seen.mist[3] > seen.mist[2] + 0.05f) band(seen.mist[0], seen.mist[3], raised ? 70 : 30);
+        band(seen.mist[1], seen.mist[2], 58);
     }
     void ripple() const {   // on the grass, from the stone that sounded
         constexpr float kRippleMs = 700.0f;
@@ -242,49 +263,80 @@ void chordsLine(Canvas& cv, const Project& pj, const PhraseChords& c, int x, int
 
 }  // namespace
 
+// The note a lane's stored one sounds as, in the chord that sounds now (Harmony::note; its first tone, if it is a chord)
+static int heardNote(const Project& pj, const Ui& ui, int note) {
+    const int li = ui.sel();
+    const LaneHead& ln = ui.pattern().lanes[li];
+    const Follow follows = Harmony::followOf(ln, pj.sounds[li].role);
+    if (follows == Follow::Free) return clampi(ln.root + note, 0, 127);
+    return clampi(followNote(follows, ln.base + note, laneTonic(ln.root, pj.key), ui.transport().chordFlags & kChordBorrow ? parallelScale(pj.scale) : pj.scale, ui.transport().chordDegree, kTriad), 0, 127);
+}
+
 // Steps and EUCLID in a ring; a phrase in a row, with its neighbours' names under its own: what the next click either way brings. The light a hit
 // makes is the lane's own (UiFrameState::hitAgeMs), so a muted lane's stones stay dark. LILT is in how loud they stand, LEAN moves them off their
-// pebbles, STRAY puts a dim twin beside each, and FILL's answer is there too, dim until FILL lifts the lane.
-void drawStones(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+// pebbles, STRAY grows a dim twin beside each, and FILL's answer is there too, dim until FILL lifts the lane.
+// `heard`: the page's second face, NOTES. Whatever plays the lane, its hits stand in a row, each as tall as the note it sounds is high.
+void drawStones(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, bool heard) {
     constexpr int kX = 24, kY = kMainTop + 14;
     const Project& pj = ui.project();
     const Ground& g = ui.pattern();
     const int li = ui.sel();
     const LaneHead& ln = g.lanes[li];
+    const bool own = ln.source != SRC_WORLD && ln.source != SRC_FOLLOW;   // else its last pass is all there is to show
     const Phrase* const ph = ln.source == SRC_PHRASE ? phraseAt(pj, ln.phrase) : nullptr;
     const float lean = (float)leanOf(pj, ln, li) / (float)cap::kTicksPerStep, rate = !ph ? 1.0f : ln.rate == PR_HALF ? 0.5f : ln.rate == PR_DOUBLE ? 2.0f : 1.0f;
     const Lift lift = !ph || (ln.rate == PR_NORMAL && !ln.rotate) ? liftOf(f.tp, ln) : Lift{};
     const int n = ph ? ph->len : ln.len;
+    const LaneTrack& pass = f.track[li];
     const RoleGroup group = ph && isPhraseKind(ph->kind) ? kRoles[ph->kind].group : RoleGroup::Floor;
     bool notes = group != RoleGroup::Floor && group != RoleGroup::Motion;
     StonesSeen::Stone hits[cap::kMaxSteps];
     int count = 0, first = -1;
     bool differ = false;
     const bool smp = samplerOf(pj, li);
-    for (int i = 0; i < n; ++i) {
+    for (int k = 0; !own && k < LaneTrack::kPlaces; ++k)
+        if (const int v = pass.at[k] & 0x7f)
+            hits[count++] = {around((float)(k * n) / (float)LaneTrack::kPlaces + lean, (float)n), (float)lift.of(k * n / LaneTrack::kPlaces, v) / 127.0f, (float)heardNote(pj, ui, pass.note[k]), 1.0f, 1.0f, 1, (uint8_t)(k + k / 4), true};
+    for (int i = 0; own && i < n; ++i) {
         const StepView v = ph ? StepView{} : stepView(g, li, i, f.tp.fill, smp);
         const StepCore& s = ph ? ph->steps[i] : v.c;
         if (ph ? !stepOn(s) : !v.on) continue;
         if (first < 0) first = s.note;
         differ = differ || s.note != first;
-        hits[count++] = {around((float)i + lean, (float)n), (float)lift.of(i, s.vel ? s.vel : 1) / 127.0f, (float)s.note, (float)gateLen(s.gate) / (float)kGatePerStep, 1.0f,
+        hits[count++] = {around((float)i + lean, (float)n), (float)lift.of(i, s.vel ? s.vel : 1) / 127.0f, (float)(heard ? heardNote(pj, ui, s.note) : s.note), (float)gateLen(s.gate) / (float)kGatePerStep, 1.0f,
                          (uint8_t)(ph ? ratchet(s) : 1), (uint8_t)(i + i / 4), true};
     }
-    notes = notes && differ;
+    notes = heard || (notes && differ);
     StonesSeen& seen = ui.stonesSeen();
-    seen.follow(hits, count, n, li, ph ? 1 + notes : 0, f.nowMs);
+    seen.follow(hits, count, n, li, heard ? 3 : ph ? 1 + notes : 0, f.nowMs);
+    const bool spreads = heard && ln.source == SRC_WORLD && Harmony::followOf(ln, pj.sounds[li].role) != Follow::Free;
+    if (spreads) {
+        const int to[] = {-ln.range - ln.reach, -ln.range, ln.range, ln.range + ln.reach};
+        for (int k = 0; k < StonesSeen::kEdges; ++k) ease(seen.mist[k], (float)heardNote(pj, ui, to[k]), seen.part);
+    }
 
-    const PhraseChords* const chords = ph ? ui.source().chords() : nullptr;
+    const PhraseChords* const chords = ph && !heard ? ui.source().chords() : nullptr;
     const bool plays = f.tp.playing && f.tp.shownStep >= 0 && n > 0 && ln.len > 0;
     // the sequencer's rule (F02): lane step i plays a phrase's ROTATE + i, HALF every other, DOUBLE two at once
     const float at = plays ? (float)(f.tp.shownStep % ln.len) + (float)f.tp.stepPart * (1.0f / 256.0f) : 0.0f;
     const bool lifted = f.tp.fill || ui.transport().energy > g.rest;
     const uint32_t lane = kPartHex[li];
-    Meadow m{cv, views::backdropOf(core::unit::Transport + kCast), seen, !ph ? Shown::Ring : notes ? Shown::Tune : Shown::Row, lane, lifted ? kInk : mix(lane, kDark, 120), lifted || (!ph && f.active == 3) ? ln.energy : (uint8_t)0,
-             strayAlpha(ln, pj.sounds[li]), !ph ? 100 : chords ? 200 : 178, !plays ? -1.0f : ph ? around((float)ln.rotate + at * rate, (float)n) : at, 15000.0f / ((float)(f.tp.bpm ? f.tp.bpm : 120) * rate),
+    Meadow m{cv, views::backdropOf(core::unit::Transport + kCast), seen, notes ? Shown::Tune : !ph ? Shown::Ring : Shown::Row, lane, lifted ? kInk : mix(lane, kDark, 120), SourceMode::hasFill(ln) && (lifted || f.active == (heard ? 5 : ph ? -1 : 3)) ? ln.energy : (uint8_t)0,
+             heard ? kHeard : Heights{seen.low, seen.high - seen.low > 1.0f ? seen.high - seen.low : 1.0f, 0.42f},
+             strayAlpha(ln, pj.sounds[li]), (float)ln.stray / (float)lim::kStray.hi, heard ? 120 : !ph ? 100 : chords ? 200 : 178, !plays ? -1.0f : ph ? around((float)ln.rotate + at * rate, (float)n) : at, 15000.0f / ((float)(f.tp.bpm ? f.tp.bpm : 120) * rate),
              scenes::struckFor((float)f.hitAgeMs), (float)f.hitAgeMs};
+    if (spreads) m.mist(ui.transport().energy > g.rest);
     m.drawAll(f.turnMs);
 
+    if (heard) {
+        int lo = -1, hi = -1;
+        for (int i = 0; i < count; ++i) { const int p = nearest(hits[i].pitch); lo = lo < 0 || p < lo ? p : lo; hi = p > hi ? p : hi; }
+        Text t;
+        if (count) noteName(t, lo, pj); else t.add("NOTHING PLAYED YET");
+        if (hi > lo) noteName(t.add(" TO "), hi, pj);
+        cv.text(F::kDisplay700_22, kX, kY, t.c_str(), acc, Align::Left, kLs04);
+        return;
+    }
     cv.text(F::kDisplay700_22, kX, kY, ph ? ph->name : SourceMode::sourceName(SourceMode::sourcePlace(ln)), acc, Align::Left, kLs04);
     Text t;
     if (ph) {
