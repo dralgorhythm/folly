@@ -199,7 +199,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.worlds.worst | 7475 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
 | engine.metal | 4014 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | engine.metal.bend | 4446 | As above with the pitch moving every block (`ModIn::bend`): six increments worked out again |
-| resolver.idle | 2595 | Resolver: one block's recompose, nothing moved: ten sounds' heads compared, and two sounds whole (Resolver::kLooks) |
+| resolver.idle | 1039 | Resolver: one block's recompose, nothing moved: ten sounds' heads compared, and two sounds whole (Resolver::kLooks) |
 | resolver.note | 3221 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
 | engine.fm | 2337 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 7163 | FM engine, CHORD (MIN7: four pairs in one voice), as above |

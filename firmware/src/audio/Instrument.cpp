@@ -368,14 +368,16 @@ void Instrument::syncParts() {
     const bool busy = nev_ > 0 || (seq_ && seq_->lineAhead((int)blockFrames_));
     // What a knob of the panel moved is looked for in turn (Resolver::kLooks), but in every sound at once where it has to be there now: notes or a step
     // start, the last block's step line played its cards or TEMP landed, or other sounds came. A knob the song turned says whose it is.
+    // And in the block after one was found: a card, a pedal or a hand often moves several, and the rest must not wait until the next step's notes.
     const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
     const bool landed = from != soundsFrom_;   // another song or kit since the last block
     soundsFrom_ = from;
-    const bool every = busy || wasBusy_ || landed || syncAll_ || binding_ > 0 || tp_->temp.spread;
+    const bool every = busy || wasBusy_ || landed || syncAll_ || binding_ > 0 || tp_->temp.spread || found_;
     wasBusy_ = busy;
-    const uint32_t look = every ? Resolver::kEvery : res_.inTurn() | tp_->knobs.touched;
+    const uint32_t told = tp_->knobs.touched, look = every ? Resolver::kEvery : res_.inTurn() | told;
     tp_->knobs.touched = 0;
     const uint32_t moved = res_.recompose(!tp_->temp.spread || binding_ > 0 ? kSounds : busy ? 0 : 1, look);
+    found_ = moved & ~told;
     if (tp_->temp.spread && !res_.waiting()) tp_->temp.spread = 0;
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
