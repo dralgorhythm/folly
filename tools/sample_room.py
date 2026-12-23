@@ -18,6 +18,7 @@ RAM = ((0, 0x10000), (0x08000000, 0x100000), (0x20000000, 0x20000), (0x24000000,
 PASSED = (r"^HAL_(?!GetTick$)\w+$", r"^(SystemClock_Config|PeriphCommonClock_Config|System_Initialize|Sdram_Initialize)\b",
           r"^memory::mpu\w+\(", r"^board::(paintStack|session\w+|crash\w+|debugHook\w+)\(", r"^board::(Input|Leds)::init\(", r"^board::Lcd::(?!init\()",
           r"^board::Card::openBanks\(", r"^gfx::draw(Screen|Splash)\(")
+CRASH = r"^board::crashBegin\("         # passed over too, but it answers with a record, by the pointer in R0: all zeros, no crash. (Else it is what the stack held)
 MOUNT, MOUNTED = r"^board::Card::mount\(", r"^board::Card::allocateOnce\("   # the first is answered by the second
 POOL = r"^board::Card::openPool\("      # main() calls it once everything else has its memory: the last thing taken in it is the samples'
 NEXT = r"^\(anonymous namespace\)::gNext$"   # memory/SdramHeap.cpp: the first free byte
@@ -54,6 +55,9 @@ def start_up(elf):
         mu.reg_write(r.UC_ARM_REG_R0, 0)
         mu.reg_write(r.UC_ARM_REG_PC, mu.reg_read(r.UC_ARM_REG_LR) | 1)
 
+    def no_crash(*_):
+        mu.mem_write(mu.reg_read(r.UC_ARM_REG_R0), bytes(28))   # (sizeof(board::CrashRecord): board/CrashGuard.h holds it to this)
+
     def mounted(*_):
         mu.reg_write(r.UC_ARM_REG_PC, card_memory | 1)   # (it returns to where mount() would)
 
@@ -66,6 +70,8 @@ def start_up(elf):
             spends.append((value - free[0], named(mu.reg_read(r.UC_ARM_REG_LR))))
             free[0] = value
 
+    begun = first(CRASH)
+    mu.hook_add(u.UC_HOOK_CODE, no_crash, begin=begun, end=begun + 1)   # (before PASSED's, which returns)
     for at in {at for at, n in syms if any(re.search(p, n) for p in PASSED)}:
         mu.hook_add(u.UC_HOOK_CODE, passed, begin=at, end=at + 1)
     mu.hook_add(u.UC_HOOK_CODE, mounted, begin=mount, end=mount + 1)
