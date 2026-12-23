@@ -94,6 +94,38 @@ static std::vector<uint16_t> picture(const Canvas& cv) {
     return px;
 }
 
+// The banks of mist in a picture, by their colours, in art pixels.
+struct Mist {
+    int land = 1000, straight = 0, square = 0, banks = 0;   // the least between two banks, the longest level edge, a highest bank whose end is not round
+    explicit Mist(const std::vector<uint16_t>& px) {
+        const auto at = [&](int x, int y) { return px[(size_t)(y * 3 + 1) * kWidth + (size_t)x * 3 + 1]; };
+        int left = theatre::kAcross, thick[theatre::kAcross] = {};
+        for (int n = 1; n <= 3; ++n) {
+            const uint16_t mine = rgb565(mix(0xecc4c8, 0xfce6d8, 41 * (n - 1)));
+            int was = -1, level = 0, wide = 0;
+            for (int x = 14; x < theatre::kAcross - 14; ++x) {   // (between the curtain's halves)
+                int top = -1, last = -1;
+                for (int y = 40; y < theatre::kBase; ++y) if (at(x, y) == mine) { if (top < 0) top = y; last = y; }
+                wide += top >= 0;
+                level = top >= 0 && top == was ? level + 1 : 0;
+                straight = std::max(straight, level + 1);
+                was = top;
+                if (n == 3 && top >= 0) left = std::min(left, x), thick[x] = last - top + 2;   // count-ok: with its lit row
+                if (last < 0) continue;
+                for (int m = 1; m < n; ++m) {
+                    const uint16_t theirs = rgb565(mix(0xecc4c8, 0xfce6d8, 41 * (m - 1)));
+                    for (int y = last + 1; y < theatre::kBase; ++y) if (at(x, y) == theirs) { land = std::min(land, y - last - 2); break; }   // count-ok: less the lit row
+                }
+            }
+            banks += wide > 40;
+        }
+        if (banks < 3) return;
+        int full = 0;
+        for (int x = left; x < std::min(left + 24, theatre::kAcross); ++x) full = std::max(full, thick[x]);
+        square = left <= 14 || thick[left] * 2 > full + 1;
+    }
+};
+
 static void testStage() {
     const std::string here = __FILE__;
     std::ifstream in(here.substr(0, here.rfind('/')) + "/../board/backdrops/theatre.nbd", std::ios::binary);
@@ -157,6 +189,7 @@ struct Show {   // the lanes play, a picture at a time
         w.play.back[0] = {theatre::Back::Echo, 0.0f, 250.0f, 0.5f};
         w.play.back[1] = {theatre::Back::Room, 0.0f, 2000.0f, 0.0f};
     }
+    size_t fullest = 0;   // the longest list yet
     std::vector<uint16_t> next(bool playing = true, int pictures = 1) {
         for (int n = 0; n < pictures; ++n) {
             now += 33;
@@ -179,6 +212,7 @@ struct Show {   // the lanes play, a picture at a time
             const std::vector<uint16_t> bare = picture(cv);
             cv.begin(*theatre::inColour(&still, w.all ? theatre::kGold : lanes[w.picked].c));
             theatre::playAll(cv, heard, ten, w);
+            fullest = std::max(fullest, cv.used());
             CHECK(!cv.overflowed(), "it fits the list");
             if (n + 1 < pictures) continue;
             std::vector<uint16_t> px = picture(cv);
@@ -202,8 +236,8 @@ static void testAll() {
         const Knob knobs[] = {
             {"LEVEL", false, &s.lanes[4].gain, -9.0f}, {"PAN", false, &s.lanes[4].pan, 0.5f}, {"LOW", false, &s.w.play.tone[0], 6.0f}, {"HIGH", false, &s.w.play.tone[2], 6.0f},
             {"COMP", false, &s.w.play.comp, 0.25f}, {"DELAY", false, &s.w.play.back[0].amount, 0.25f}, {"REVERB", false, &s.w.play.back[1].amount, 0.25f},
-            {"FILTER down", true, &s.w.filter, -0.25f}, {"FILTER up", true, &s.w.filter, 0.25f}, {"WIDTH", true, &s.w.width, -0.5f}, {"LOW", true, &s.w.tone[0], 6.0f}, {"HIGH", true, &s.w.tone[2], 6.0f},
-            {"COMP", true, &s.w.comp, 0.25f}, {"LENGTH", true, &s.w.lengthMs, 100.0f}, {"INTO REVERB", true, &s.w.into, 0.25f}, {"MAIN", true, &s.w.gain, -9.0f}};
+            {"FILTER down", true, &s.w.filter, -0.25f}, {"FILTER up", true, &s.w.filter, 0.25f}, {"REPEAT up", true, &s.w.repeat, 0.25f}, {"REPEAT down", true, &s.w.repeat, -0.25f}, {"TAPE stops", true, &s.w.tape, -0.25f}, {"TAPE wobbles", true, &s.w.tape, 0.25f}, {"WIDTH", true, &s.w.width, -0.5f}, {"LOW", true, &s.w.tone[0], 6.0f}, {"HIGH", true, &s.w.tone[2], 6.0f},
+            {"COMP", true, &s.w.comp, 0.25f}, {"LENGTH", true, &s.w.lengthMs, 100.0f}, {"INTO REVERB", true, &s.w.into, 0.25f}, {"MAIN", true, &s.w.main, -0.25f}};
         s.w.all = all;
         for (const bool playing : {true, false}) {
             std::vector<uint16_t> before = s.next(playing, 30);
@@ -221,6 +255,62 @@ static void testAll() {
         }
         s.next(true, 30);
     }
+    // every click of a knob is seen, up to its end
+    s.next(true, 40);
+    for (const bool all : {false, true}) {
+        struct Knob { const char* name; bool all; float* v; };
+        const Knob knobs[] = {{"DELAY", false, &s.w.play.back[0].amount}, {"REVERB", false, &s.w.play.back[1].amount}, {"PUMP", false, &s.w.play.pump}, {"INTO REVERB", true, &s.w.into}, {"MAIN", true, &s.w.main}, {"COMP", true, &s.w.comp}};
+        s.w.all = all;
+        for (const Knob& k : knobs) {
+            if (k.all != all) continue;
+            const float was = *k.v;
+            *k.v = 0.0f;
+            s.w.duck = k.v == &s.w.play.pump ? 1.0f : 0.0f;
+            s.lanes[s.w.picked].gain = k.v == &s.w.play.back[1].amount ? -12.0f : 0.0f;   // (a quiet lane's reverb)
+            std::vector<uint16_t> last = s.next(false, 60), quarter = last;
+            int same = 0, least = 1 << 30;
+            for (int i = 1; i <= 100; ++i) {
+                *k.v = 0.01f * (float)i;
+                if (k.v == &s.w.play.pump) s.lanes[s.w.picked].pump = *k.v;
+                const std::vector<uint16_t> now = s.next(false, 6);
+                same += differs(last, now) == 0;
+                last = now;
+                if (i % 25 == 0) least = std::min(least, differs(quarter, now)), quarter = now;
+            }
+            if (getenv("SEE")) printf("%s: %d clicks unseen, a quarter at least %d\n", k.name, same, least);
+            CHECK(same <= 10 && least >= 150, "%s%s: %d of 100 clicks change nothing, a quarter of it %d art pixels", all ? "everything: " : "", k.name, same, least);
+            *k.v = was;
+            s.w.duck = s.lanes[s.w.picked].gain = 0.0f;
+        }
+    }
+    s.lanes[s.w.picked].pump = 0.5f;
+    // REVERB's mist stays banks at every setting: land between two of them, no long straight edge, and the highest ends round on the stage
+    for (const bool all : {false, true}) {
+        s.w.all = all;
+        float& v = all ? s.w.into : s.w.play.back[1].amount;
+        const float was = v;
+        int land = 1000, straight = 0, square = 0, seen = 0;
+        for (int i = 1; i <= 20; ++i) {
+            v = 0.05f * (float)i;
+            for (const bool playing : {false, true}) {
+                const Mist m(s.next(playing, playing ? 7 : 40));
+                land = std::min(land, m.land), straight = std::max(straight, m.straight), square += m.square, seen += m.banks == 3;
+            }
+        }
+        if (getenv("SEE")) printf("mist: land %d, straight %d, square %d, all three seen %d\n", land, straight, square, seen);
+        CHECK(seen >= 16 && land >= 6 && straight <= 40 && square == 0, "%sREVERB: %d rows of land between two banks, an edge straight for %d, %d square ends, three banks in %d pictures",
+              all ? "everything: INTO " : "", land, straight, square, seen);
+        v = was;
+    }
+    {   // the same moment drawn twice is the same picture, on its way to another lane too
+        s.w.picked = 6;
+        const std::vector<uint16_t> once = s.next();
+        s.now -= 33;
+        CHECK(differs(once, s.next()) == 0, "drawn again, %d art pixels are others", differs(once, s.next()));
+        s.w.picked = 4;
+    }
+    if (getenv("SEE")) printf("the fullest list: %d bytes\n", (int)s.fullest);
+    CHECK(s.fullest < sizeof arena - 6 * 1024, "its list takes %d bytes: the page round it needs 6 KB", (int)s.fullest);
     CHECK(s.covered == 0, "the curtain hangs before it all: %d art pixels are covered", s.covered);
     // SHIFT changes everything in one picture, and only one
     s.w.all = false;

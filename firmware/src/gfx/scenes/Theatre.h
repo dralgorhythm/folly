@@ -43,9 +43,11 @@ class Stage {
 
    private:
     void band(const uint8_t* h, int from, int rows, int x0, int x1, uint32_t c, int over = -1);   // `rows` of a ridge from `from` under its edge, where it is higher than `over`
+    void seen(int x0, int x1, uint32_t c, uint32_t lit);   // gColumns, a column an art pixel: to the frame's list, less what is hidden
     Canvas& cv_;
     int peak(int x, int h) const;   // how tall a ridge may be there: no higher than its limit, nor into the curtain at the sides
     static constexpr int kSides = 20, kBanks = 3, kStep = 2;   // the curtain's columns; what is nearer than a bank, a row for so many columns
+    static constexpr int kLand = 7;   // rows of land between two banks, at least
     uint8_t top_[kAcross], roof_[2][kSides];   // count-ok: left and right
     uint8_t near_[kBanks][kAcross / kStep];
 };
@@ -63,6 +65,7 @@ void sun(Canvas& cv, float up, float warm, uint32_t c);
 int barAt(float comp, float top);                              // the row it hangs at: let go, it goes up behind the curtain. `top`: the height it holds at 1
 void bar(Canvas& cv, int y, uint32_t c, const uint8_t* h);
 void sparks(Canvas& cv, const uint8_t* h, float heat, uint32_t runMs);   // DRIVE
+void cats(Canvas& cv, const Moves& moves, float where, float dtMs);               // the two in the first row: an ear at a hit now and then, a tail, and they look `where`, 0..1 across
 void sign(Canvas& cv, const char* whose, const char* what, uint32_t c);  // the board that hangs over the stage
 
 }  // namespace theatre
