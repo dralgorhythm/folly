@@ -296,6 +296,7 @@ class BoardServices : public app::Services {
     app::MixNow mixNow() override { return instrument.mixNow(); }
     float listenOut(int lane, int point) override { return instrument.listenOut(lane, point); }
     app::MoverNow moverNow(int lane, int i) override { return instrument.moverNow(lane, i); }
+    float slotLevel(int lane, int record, int k) override { return instrument.slotLevel(lane, record, k); }
     float slotSweep(int lane, int record) override { return instrument.slotSweep(lane, record); }
     uint32_t laneMs(int lane) override { return instrument.laneMs(lane); }
     void setAutoDegrade(bool on) override { instrument.setAutoDegrade(on); }

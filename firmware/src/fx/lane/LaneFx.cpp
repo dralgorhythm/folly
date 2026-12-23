@@ -53,6 +53,13 @@ float peakOf(const float* l, const float* r, int n) {
 }
 }  // namespace
 
+DBOY_COLD float LaneChain::level(int record, int k) const {
+    const Unit* const u = slot_[record].u;   // (once, as in sweep())
+    const EffectDesc* const d = u ? u->d : nullptr;
+    const float at = d && d->level && !slot_[record].asleep ? d->level(u->state, k) : 0.0f;
+    return at >= 0.0f ? fminf(at, 1.0f) : 0.0f;
+}
+
 DBOY_COLD float LaneChain::sweep(int record) const {
     const Unit* const u = slot_[record].u;   // (once: the interrupt may give it back meanwhile, and the units themselves stay where they are)
     const EffectDesc* const d = u ? u->d : nullptr;

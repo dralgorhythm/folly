@@ -62,3 +62,13 @@ phaser.5 FEEDBACK
 phaser.6 WIDTH
 phaser.7 TONE
 phaser.model.0 PHASER
+resonator.0 WET
+resonator.1 MODEL
+resonator.2 NOTE
+resonator.3 CHORD
+resonator.4 RING
+resonator.5 TONE
+resonator.6 WIDTH
+resonator.7 LOW_CUT
+resonator.model.0 STRINGS
+resonator.model.1 PIPES

@@ -240,6 +240,7 @@ struct WebServices : HostServices {
     MixNow mixNow() override;
     float listenOut(int lane, int point) override;
     MoverNow moverNow(int lane, int i) override;
+    float slotLevel(int lane, int record, int k) override;
     float slotSweep(int lane, int record) override;
     uint32_t laneMs(int lane) override;
     // What the panel asks of the instrument; HostServices only notes it for the tests, so a call that is missing here does nothing on the page
@@ -573,6 +574,7 @@ float WebServices::laneLoud(int lane) { return W->inst ? W->inst->laneLoud(lane)
 MixNow WebServices::mixNow() { return W->inst ? W->inst->mixNow() : MixNow{}; }
 float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
 MoverNow WebServices::moverNow(int lane, int i) { return W->inst ? W->inst->moverNow(lane, i) : MoverNow{}; }
+float WebServices::slotLevel(int lane, int record, int k) { return W->inst ? W->inst->slotLevel(lane, record, k) : 0.0f; }
 float WebServices::slotSweep(int lane, int record) { return W->inst ? W->inst->slotSweep(lane, record) : 0.5f; }
 uint32_t WebServices::laneMs(int lane) { return W->inst ? W->inst->laneMs(lane) : 0; }
 const audio::WaveBanks* WebServices::waveBanks() { return W->cardBanks; }

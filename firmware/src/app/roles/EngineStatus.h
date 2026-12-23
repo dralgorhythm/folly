@@ -27,6 +27,7 @@ class EngineStatus {
     virtual MixNow mixNow() { return {}; }
     virtual float listenOut(int lane, int point) { (void)lane; (void)point; return 0.0f; }   // what a lane's listen point gets now, -1..1 (the sound pages' marks)
     virtual MoverNow moverNow(int lane, int i) { (void)lane; (void)i; return {}; }   // a lane's mover i (the MOD page)
+    virtual float slotLevel(int lane, int record, int k) { (void)lane; (void)record; (void)k; return 0.0f; }   // how strong part k of a lane's effect sounds now, 0..1 (RESONATOR's strings)
     virtual float slotSweep(int lane, int record) { (void)lane; (void)record; return 0.5f; }   // where a lane's effect has its own slow motion now, 0..1 (PHASER's page)
     virtual uint32_t laneMs(int lane) { (void)lane; return 0; }   // the lane's own clock (engines::ModIn::t), in ms: where an LFO that runs free is
     virtual const audio::WaveBanks* waveBanks() { return nullptr; }   // PRISM's card banks, for the pictures that draw a sound's wave; null: none

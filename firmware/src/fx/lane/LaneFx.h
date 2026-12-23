@@ -84,6 +84,7 @@ struct EffectDesc {
     float (*sweep)(const void* state) = nullptr;   // for its page: where what it moves by itself is now, 0 low to 1 high. nullptr: it moves nothing a page draws
     // What value `k` of `v` stands for. set() takes it from here too, so the panel says what is heard. nullptr: every knob reads as its ParamDef
     Real  (*real)(const int16_t* v, int k) = nullptr;
+    float (*level)(const void* state, int k) = nullptr;   // for its page: how strong part k of it sounds now, about 0 to 1, for a sound made of parts (RESONATOR's strings)
 };
 
 constexpr bool fitsCaps(const EffectDesc& d) {
@@ -96,6 +97,8 @@ int count();
 
 void defaults(const EffectDesc& d, int16_t* v);
 float echoMs(int time, float bpm);   // what DELAY's TIME says (Delay.cpp): its page draws it
+constexpr int kStrings = 4;   // RESONATOR's (Resonator.cpp)
+void stringNotes(const int16_t* v, const Song& song, uint8_t* notes);   // the MIDI note each is tuned to, for its page
 // What each record costs while it runs, and in its cheaper way (the same, if it has none), for the governor: 0 with its WET at 0, unless a mover opens it (`opened`, a bit a record).
 struct Units { float full[cap::kLaneFx], lite[cap::kLaneFx]; };
 Units unitsOf(const Settings& s, uint8_t opened = 0);
@@ -156,6 +159,7 @@ class LaneChain {
     // n samples (even, 2..64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
     void process(float* l, float* r, int n, bool sounding, bool before);
     void clear();           // every tail gone at once: the lane is silent
+    float level(int record, int k) const;   // as sweep(): EffectDesc::level, 0 if nothing runs or it has no parts
     float sweep(int record) const;   // main loop: EffectDesc::sweep of what runs in it, a block stale at worst; the middle, if nothing does
     float cost() const;     // voice units of what runs now: the meter's. It falls when an effect sleeps
     float fullCost() const; // ... of every effect the lane holds, asleep or not: what the choosing face and the governor's budget count

@@ -17,7 +17,7 @@ enum Param : uint8_t { NOTE = kOwn, CHORD, RING, TONE, WIDTH, LOW_CUT, kParams }
 enum Model { STRINGS, PIPES, kModels };
 const char* const kModelNames[] = {"STRINGS", "PIPES"};
 const char* const kChordNames[] = {"UNISON", "OCTAVES", "FIFTHS", "SUS", "TRIAD", "SEVENTH", "NINTH", "WIDE"};
-constexpr int kStrings = 4, kSides = 2, kOct = 7;   // count-ok: steps of a scale of seven to the octave: how kSteps is written
+constexpr int kOct = 7;   // steps of a scale of seven to the octave: how kSteps is written
 constexpr uint8_t kSteps[][kStrings] = {{0, 0, 0, 0}, {0, 7, 14, 7}, {0, 4, 7, 11}, {0, 3, 4, 7}, {0, 2, 4, 7}, {0, 2, 4, 6}, {0, 4, 6, 8}, {0, 4, 9, 14}};   // count-ok: the chords
 constexpr int kChords = (int)(sizeof(kSteps) / sizeof(kSteps[0]));
 static_assert(kChords == (int)(sizeof(kChordNames) / sizeof(kChordNames[0])), "a name for every chord");
@@ -45,6 +45,7 @@ constexpr float kAlone = 0.25f, kLonger = 1.4f;       // kLonger: the highs go f
 constexpr float kLoud = 1.0f, kOver = 1.0f;                       // its peaks against the peaks of what strikes it
 constexpr int kLook = 4;                                              // the scales look at one sample in so many
 constexpr float kEar = 0.068f;                                       // a one-pole at 120 Hz, every kLook samples
+constexpr int kRootNote = 48;
 constexpr float kRootHz = 130.813f;                                  // C, the octave under the middle one: where NOTE is 0
 
 struct String {
@@ -88,16 +89,19 @@ int semis(int row, int step) {
 }
 int chordStep(int row, int seventh) { return (seventh / kOct) * stepsIn(row) + ((seventh % kOct) * stepsIn(row) + kOct - 1) / kOct; }
 
+int semisUp(const int16_t* v, const Song& song, int k) {
+    const int row = song.scale > 0 && song.scale < app::kScaleCount ? song.scale : kMajor;
+    return song.key + semis(row, v[NOTE] + chordStep(row, kSteps[v[CHORD]][k]));
+}
+
 DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     State& s = *(State*)p;
     const float t60 = kLonger * real(v, RING).x, hf = 0.000965f / expo(v[TONE], 0.015f, 1.5f);   // (what the one-pole has to take for 4 kHz to be gone in that long)
     s.turned = v[MODEL] == PIPES;
-    const int row = song.scale > 0 && song.scale < app::kScaleCount ? song.scale : kMajor;
     float noise = 0.0f;
     for (int k = 0; k < kStrings; ++k) {
         String& t = s.s[k];
-        const int up = song.key + semis(row, v[NOTE] + chordStep(row, kSteps[v[CHORD]][k]));
-        const float hz = kRootHz * lean::fastExp2((float)up * (1.0f / 12.0f)) * (v[CHORD] == 0 ? kDetune[k] : 1.0f);
+        const float hz = kRootHz * lean::fastExp2((float)semisUp(v, song, k) * (1.0f / 12.0f)) * (v[CHORD] == 0 ? kDetune[k] : 1.0f);
         float whole = s.sr / hz * (s.turned ? 0.5f : 1.0f);
         while (whole < 2.0f * (float)kBit) whole *= 2.0f;   // (over about 2.7 kHz: an octave down)
         // the one-pole is late by b / (1 - b) and the read between two points takes a little off the top itself
@@ -245,7 +249,9 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return fmaxf(loud, s.loud) * high + 0.0f * (o + hp);
 }
 
-float cost(const int16_t*) { return 0.7f; }
+float level(const void* p, int k) { return ((const State*)p)->heard[k]; }
+
+float cost(const int16_t*) { return 0.8f; }   // an estimate (4,365 instructions a block, and four short rings), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, NOTE, CHORD, RING, TONE, WIDTH, LOW CUT
@@ -257,12 +263,16 @@ const Preset kPresets[] = {
 
 }  // namespace
 
+DBOY_COLD void stringNotes(const int16_t* v, const Song& song, uint8_t* notes) {
+    for (int k = 0; k < kStrings; ++k) notes[k] = (uint8_t)(kRootNote + semisUp(v, song, k));
+}
+
 extern const EffectDesc kResonator;
 constexpr EffectDesc kResonator = {
     core::unit::LaneResonator, "RESONATOR", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kStrings * kStep * sizeof(float), 0.1f,
     {{NOTE, kOct}, {RING, 1000}, {TONE, 1000}, {CHORD, kChords - 1}},   // count-ok: how far a mover takes each
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
-    false, nullptr, nullptr, nullptr, nullptr, real};
+    false, nullptr, nullptr, nullptr, nullptr, real, level};
 static_assert(fitsCaps(kResonator), "RESONATOR fits its unit");
 
 }  // namespace lane
