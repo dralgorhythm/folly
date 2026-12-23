@@ -2462,6 +2462,9 @@ static void testLearn() {
         int n = 0;
         const core::ParamDef* d = engines::paramsOf(core::unit::LaneDelay, &n);
         ok(k == KnobRef{KnobRef::Effect, 3, 18, core::unit::LaneDelay} && knobSpot(*r.pj, 0, k, at) && at.at == &t.rec[1].v[2] && at.lo == d[2].lo && at.hi == d[2].hi && at.def == d + 2, "a slot's knob can be learned");
+        int16_t amp[kFxParams] = {2, 90, 70, 50, 80, 64, 3, 90};
+        const int in = ampToSlot(r.pj->sounds[5].slots, amp);
+        ok(in >= 0 && knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 5, 1, core::unit::FxAmp}, at) && at.at == &r.pj->sounds[5].slots.rec[in].v[old_amp::slotValue(1)], "a controller that learned an old amp's DRIVE turns it in its slot");
         ok(!knobAt(*r.pj, 0, off(&t.rec[1].effect)).kind && !knobAt(*r.pj, 0, off(&t.rec[0].v[2])).kind && !knobAt(*r.pj, 0, off(&t.order)).kind, "which effect it is, an empty slot and the order are no knobs");
         ok(!strcmp(knobName(SongKnob{core::unit::LaneDelay, MoveKind::Slot, 18, 3}, engines::paramsOf), d[2].name), "it goes by its name");
         LearnedList l, again;
