@@ -3,6 +3,7 @@
 #include "gfx/Screen.h"
 
 #include <new>
+#include <type_traits>
 
 #include "app/KeyMap.h"
 #include "gfx/KnockFace.h"
@@ -421,6 +422,7 @@ void drawToast(Canvas& cv, const Ui& ui) {
 void drawScreen(Canvas& cv, const Ui& ui) {
     alignas(UiFrameState) static uint8_t room[sizeof(UiFrameState)];   // not on the stack, which every page goes on from here (tools/stack_check.py)
     UiFrameState& f = *new (room) UiFrameState;   // what the interrupt moves, copied once: every part of this frame agrees
+    static_assert(std::is_trivially_destructible<UiFrameState>::value, "nobody destroys it");
     ui.frame(f);
     const uint32_t acc = accent(ui);
     const Backdrop* const scene = sceneBackdrop(ui);
