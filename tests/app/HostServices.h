@@ -204,7 +204,7 @@ class HostServices : public app::Services {
         ++keeps;
         return true;
     }
-    bool canKeepPlaying = false;   // the board's DBOY_KEEP_PLAYING
+    bool canKeepPlaying = false;   // the board keeps the song while it plays
     int playKeeps = 0;
     // A song that waits for its bar line (app/SongSwap.h): a test says when its samples are in
     const app::Project* songWaiting = nullptr;

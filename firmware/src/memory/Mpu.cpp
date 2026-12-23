@@ -93,13 +93,8 @@ void mpuConfigure() {
 }
 
 void mpuSealPacked(const void* at, uint32_t bytes) {
-#if DBOY_PACKED_CODE
-    constexpr bool kRuns = true;
-#else
-    constexpr bool kRuns = false;
-#endif
     cleanBeforeDma(at, bytes);
-    setRegion(7, (uint32_t)at, bytes, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, !kRuns);
+    setRegion(7, (uint32_t)at, bytes, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false);   // (the last: code runs from it)
     SCB_InvalidateICache();   // (with its own barriers)
 }
 

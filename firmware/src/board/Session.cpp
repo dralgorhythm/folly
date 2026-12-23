@@ -146,7 +146,7 @@ const SessionRun kK9[] = {
 #endif
     {"the demo, two hours", 520, SessionScene::Kept, 1, LoadShow, 7200, 4000},
 };
-// K10: two builds of one commit on one card, the packed code (DBOY_PACKED_CODE) against the plain one. By hand and then by itself on the packed build, which waits
+// K10: two builds of one commit on one card, the packed code against the plain one. By hand and then by itself on the packed build, which waits
 // in the card's root; then the same without the hands on the plain one, which the session fetches from _next: so the board is left with the plain one.
 const SessionRun kK10[] = {
     {"play by hand", 520, SessionScene::Kept, 1, LoadByHand, 3600, 4000},
