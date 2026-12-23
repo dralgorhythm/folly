@@ -122,8 +122,7 @@ void SlotPages::switchOff() {
     lab.add(d->name).add(offHere() ? " ON" : " OFF");
     p_.undoing().name(lab.c_str());
     g.laneFxOff ^= laneFxBit(p_.ps.sel, recordAt());   // (one word: the audio reads it whole)
-    p_.say(offHere() ? Toast::OffHere : Toast::OnHere, d->name, (int)(&g - p_.project().grounds) + 1);
-    p_.dirty();
+    p_.dirty();   // (the page says it: its title, and the light)
 }
 
 void SlotPages::entered() {
@@ -222,7 +221,8 @@ void SlotPages::title(Text& t) const {
     if (!d) { t.add(record().effect == core::kNoUnit ? "EMPTY" : "UNKNOWN EFFECT"); return; }
     t.add(d->name);
     if (models(*d) > 1 && strcmp(d->name, d->params[MODEL].list[record().v[MODEL]])) t.add(GLYPH_DOT).add(d->params[MODEL].list[record().v[MODEL]]);
-    if (const int at = preset(); at >= 0) t.add(GLYPH_DOT).add(d->presets[at].name);
+    if (offHere()) t.add(GLYPH_DOT "OFF IN G").num((int)(&p_.pattern() - p_.project().grounds) + 1);
+    else if (const int at = preset(); at >= 0) t.add(GLYPH_DOT).add(d->presets[at].name);
 }
 
 SlotPages::Presets SlotPages::presets() const {

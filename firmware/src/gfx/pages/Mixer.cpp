@@ -1,6 +1,7 @@
 #include "app/FxParams.h"
 #include "fx/FxPunch.h"
 #include "gfx/pages/FxPicture.h"
+#include "gfx/pages/Surface.h"
 #include "gfx/scenes/TheatrePlay.h"
 
 // MIX, the paper theatre: the lane picked in front, in its colour, the others behind it, and while SHIFT is held all of them in gold. What stands there is
@@ -64,6 +65,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     const bool heard = takeLane(ui, ten, me, in);
     const Heard front(0x7e000000u + (uint32_t)me, f.nowMs, heard ? in : nullptr, was, f.tp.playing);
     theatre::playAll(cv, front, ten, w);
+    openEdge(cv, w.all ? theatre::kGold : lanes[me].c);
 
     Str<12> whose;
     if (w.all) whose.add("EVERYTHING");

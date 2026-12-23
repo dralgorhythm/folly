@@ -27,6 +27,7 @@ struct Open {
     void turn(int i, int d) { r.ui->turn(i, d); r.sv.now += 1000; r.ui->tick(); }
     FxSettings& fx() { return r.pj->fx; }
     std::string toast() { const char* const t = r.ui->toast(); return t ? t : ""; }
+    std::string title() { Text t; r.ui->mixPages().title(t); return t.c_str(); }
 };
 constexpr int kPages[] = {MixPages::Filter, MixPages::SendA, MixPages::SendB};   // those with a level above them
 
@@ -346,7 +347,7 @@ void everyPageSwitchesOff() {
         Open o(page);
         Ground& g = o.r.pj->grounds[o.r.tp.pat];
         o.r.shiftKey(Key::Ok);
-        ok(g.fxOff == 1u << kOff[page] && o.r.ui->face() == page && o.toast().find(" OFF") != std::string::npos, std::to_string(page) + ": off in this Ground: " + o.toast());
+        ok(g.fxOff == 1u << kOff[page] && o.r.ui->face() == page && o.title().find("OFF IN G") != std::string::npos && o.toast().empty(), std::to_string(page) + ": off in this Ground, and its title says so: " + o.title());
         o.r.shiftKey(Key::Ok);
         ok(!g.fxOff, "and on again");
     }
