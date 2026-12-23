@@ -12,7 +12,7 @@ constexpr int kAcross = kWidth / kPx, kDown = kHeight / kPx;
 constexpr int kFoot = 186;                                      // the row the hill stands on, under the screen
 constexpr float kMeadow = 124.0f, kShore = 150.0f;              // the row it is worn down to at the most, and the one where the page begins to lie over it
 constexpr float kLeast = 7.0f, kNarrowest = 20.0f;              // art pixels: a step to be seen as one, and a paddy
-constexpr uint32_t kBank = 0x6c5038, kShine = 0xfff0d4, kShade = 0x34466c, kShadow = 0x3c6c58;
+constexpr uint32_t kBank = 0x54403c, kLee = 0x302c3c, kShine = 0xfff0d4, kShade = 0x2c3860, kShadow = 0x244848;
 
 struct Glide {
     float coarse, octaves, drive, corner, wet;   // octaves of samples held, columns
@@ -37,7 +37,7 @@ float heightAt(float x) {
 
 // The sky in the water: warm on the hill, cool at its foot
 uint32_t skyIn(float up) {
-    static constexpr uint32_t kSky[] = {0x7480bc, 0xa088bc, 0xd890a8, 0xf8b890, 0xffe8c0};
+    static constexpr uint32_t kSky[] = {0x5464a4, 0x8470ac, 0xc8809c, 0xf4a888, 0xffe0b0};
     const float at = unit(up) * 3.999f;
     return mix(kSky[(int)at + 1], kSky[(int)at], nearest(255.0f * (at - floorf(at))));
 }
@@ -131,7 +131,7 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
     const auto shadeAt = [&](float row) { return corner + ((float)kFoot - row) * 0.5f; };
 
     const int sere = nearest(32.0f * g.drive) * 13 / 2;   // in steps, so that a click paints the hill once
-    const uint32_t grassy = mix(0xc87c34, 0x4c8c48, sere), deep = mix(0xa4582c, 0x3f7a42, sere), tips = mix(0xffc44c, 0xc8e468, sere);
+    const uint32_t grassy = mix(0xd07830, 0x448450, sere), deep = mix(0xa8542c, 0x285c4c, sere), tips = mix(0xffc44c, 0xc0dc70, sere);
     int16_t *const top = gColumns.a, *const foot = gColumns.b, *const lo = gColumns.a + kAcross;   // (they hold a value a screen pixel, three times what a hill needs)
     for (int pass = 0; pass < 2; ++pass) {   // count-ok: the hill's outline is known when all its levels are, and it lies under them
         for (int x = 0; x < kAcross; ++x) top[x] = kDown;
@@ -141,17 +141,18 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
             const float high = (float)n * tall * ofHill * 1.25f, gone = step.goneAt(high), stands = (float)n - (odd ? gone : 0.0f), from0 = (float)n - 0.5f - (odd ? 0.0f : 0.5f * gone);   // in steps
             const float near = stands * tall * (1.0f / 140.0f), full = fullAt(n), shift = (float)(((n << step.twice) * 47) % 80) - 40.0f;
             const float seen = tall * (1.0f + gone);
-            const uint32_t grass = near > 0.55f ? grassy : deep, c = mix(skyIn(near), grass, nearest(255.0f * full)), dull = mix(kShade, c, nearest(150.0f * full)), edge = mix(kBank, grass, nearest(255.0f * full)), light = mix(kShine, c, nearest(190.0f * full * (odd ? 1.0f - gone : 1.0f) * unit((seen - 7.5f) * 0.2f)));
+            const uint32_t grass = near > 0.55f ? grassy : deep, c = mix(skyIn(near), grass, nearest(255.0f * full)), dull = mix(kShade, c, nearest(150.0f * full)), edge = mix(kBank, grass, nearest(255.0f * full)), lee = mix(kLee, grass, nearest(255.0f * full)), light = mix(kShine, c, nearest(190.0f * full * (odd ? 1.0f - gone : 1.0f) * unit((seen - 7.5f) * 0.2f)));
             const int water = nearest(fmaxf(2.0f, fminf(0.55f * seen, 12.0f))), bank = seen < 8.0f ? 1 : 2;
             float middle = -1000.0f;
             int y = kDown, from = 0, was = kDown, end = 0;
             bool dark = false;
-            const auto lay = [&](int x) {   // the run of paddies [from, x)
+            const auto lay = [&](int x, bool falls) {   // the run of paddies [from, x); at its right the wall of a step down is away from the light
                 if (!pass || was >= end) return;
                 const int w = (x - from) * kPx, left = from * kPx, rows = end - was, wet = rows < water ? rows : water;
                 cv.fill(left, was * kPx, w, wet * kPx, dark ? dull : c);
                 if (seen > 7.6f) cv.fill(left, was * kPx, w, kPx, dark ? c : light);
                 if (rows > wet) cv.fill(left, (was + wet) * kPx, w, (rows - wet) * kPx, edge);
+                if (falls && x - from > 3) cv.fill((x - 1) * kPx, was * kPx, kPx, rows * kPx, lee);
                 if (wet < 4 || x - from < 14) return;
                 const uint32_t of = (uint32_t)(n * 7 + (int)middle) * 2654435761u;   // a glint a paddy: it opens, drifts and closes, each in its own time
                 const float t = (float)((moves.runMs + (of >> 20)) % 2400u) * (1.0f / 2400.0f), open = sinf(t * kPi);
@@ -173,7 +174,7 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
                     till = now + water + bank < top[x] ? now + water + bank : top[x];
                 }
                 if (now != was || till != end || ((float)x > shadeAt((float)now)) != dark || x == kAcross) {
-                    lay(x);
+                    lay(x, x < kAcross && now > was);
                     from = x;
                     was = now;
                     end = till;
@@ -194,7 +195,11 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
         g.stands += heard.opened() ? stands - g.stands : (stands - g.stands) * (stands < g.stands ? 0.6f : 0.75f);
         for (int x = 0; x < kAcross; ++x) top[x] = (int16_t)(top[x] * kPx);
         cv.columns(0, top, foot, gColumns.pick, kAcross, grassy, grassy, kPx);
-        for (int x = 0; x < kAcross; ++x) lo[x] = (int16_t)(top[x] + 25 * kPx < kHeight ? top[x] + 25 * kPx : kHeight);
+        for (int x = 0; x < kAcross; ++x) {   // the light is low and from the left: deep on a side that faces it, a rim on the other
+            const float rise = heightAt((float)x + 5.0f) - roundFoot((float)x + 5.0f) - heightAt((float)x - 5.0f) + roundFoot((float)x - 5.0f);
+            const int low = top[x] + nearest(fmaxf(4.0f, fminf(18.0f + 1.8f * rise, 44.0f))) * kPx;
+            lo[x] = (int16_t)(low < kHeight ? low : kHeight);
+        }
         cv.columns(0, lo, foot, gColumns.pick, kAcross, deep, deep, kPx);
         for (int i = 0; i < 40; ++i) {   // count-ok: tufts, the wind goes over them
             const int x = (i * 83 + 11) % (kAcross - 4) + 2 + nearest(1.2f * sinf((float)(moves.runMs % 3142u) * 0.002f + (float)i * 2.4f)), y = 70 + i * 47 % 107;

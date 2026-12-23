@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """PUMP's place: a field of sunflowers in the last hour of the day, on MIX's stage. python3 sun_field.py OUT.png CAST.png, then tools/bake_backdrop.py
-each of them to tests/board/backdrops/sunfield.nbd and sunfield_cast.nbd. What stands still is here: sky, hills, a mill, the field and the theatre's
+each of them to tests/board/backdrops/sunfield.nbd and sunfield_cast.nbd. What stands still is here: sky, hills, the field and the theatre's
 curtain. The sun, the stems and the shadows move, so firmware/src/gfx/scenes/SunField.cpp draws them; the faces of the flowers come from the cast's
 sheet, turned by TURN a picture, and Milo sits among them. The sun is at the right, and all is lit from there."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
@@ -18,14 +18,12 @@ def paint():
         p.m(p.yy >= y0 + 6, c)
     for y, x0, n, c in ((52, 40, 66, SKY2), (54, 70, 30, SKY2), (73, 20, 74, SKY3), (75, 58, 60, SKY3), (71, 262, 40, SKY3)): p.rect(x0, y, x0 + n, y + 1, c)
     p.m(p.ridge(np.round(99 - 6 * np.sin(x / 46.) - 3 * np.sin(x / 17.))), FAR); y = np.round(106 - 3 * np.sin(x / 30. + 2) - 1.5 * np.sin(x / 12.)); p.m(p.ridge(y), HILL)
-    # a mill on the hill, far off, its right side in the sun
-    p.m(p.poly([(147, 107), (149, 90), (155, 90), (157, 107)]), HILL); p.rect(154, 91, 156, 106, SKY2); p.m(p.poly([(148, 90), (152, 85), (156, 90)]), DEEP)
-    for a in (.5, 2.07, 3.64, 5.21):
-        for q in range(2, 13): u, v = round(152 + q * math.cos(a)), round(89 + q * math.sin(a)); p.rect(u, v, u + (2 if q > 4 else 1), v + 1, DEEP)
     # the field behind them: rows of heads to the hills, a thin line far away and heads one by one near by
-    p.rect(0, 110, W, 126, LOW); p.rect(0, 110, W, 111, GOLD2); p.rect(0, 112, W, 113, GOLD2)
-    for y, step, w, h in ((114, 5, 2, 1), (117, 7, 3, 2), (121, 10, 4, 2)):
-        for u in range(-4 + y % 3, W + 6, step): q = u + int(R.randint(0, 2)); p.rect(q, y, q + w, y + h, GOLD2); p.rect(q + w - max(1, w // 2), y, q + w, y + max(1, h - 1), GOLD)
+    p.rect(0, 110, W, 126, LOW); p.rect(0, 110, W, 111, GOLD2)
+    for y, n, wide, h in ((112, 26, 4, 1), (115, 17, 7, 1), (118, 12, 11, 2), (122, 8, 15, 2)):   # in clumps, smaller toward the hills
+        for k in range(n):
+            u = int((k + R.rand() * .7) * W / n)
+            for q in range(max(2, wide // 3)): a, b = u + int(R.randint(0, wide)), y + int(R.randint(0, h + 1)); p.rect(a, b, a + h + 1, b + h, GOLD2); p.rect(a + h, b, a + h + 1, b + 1, GOLD)
     # the ground they stand on, plain, so that their shadows read; and the dark before it
     p.rect(0, 125, W, 150, GRASS)
     for k in range(3): p.dither((p.yy >= 125 + k) & (p.yy < 126 + k), LOW, 3 - k)
