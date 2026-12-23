@@ -13,7 +13,8 @@ namespace {
 
 using scenes::nearest;
 // The curtain as the picture has it (tools/art/paper_theatre.py): cloth, lit, in shade, to be painted over; and what else stands in front of the ridges
-constexpr uint32_t kCloth[3] = {0x5a5a5a, 0x7a7a7a, 0x3a3a3a}, kInFront[3] = {kHem, 0xd69654, kDark};
+constexpr uint32_t kRim = 0xd69654;   // the edge of what stands in the first row
+constexpr uint32_t kCloth[3] = {0x5a5a5a, 0x7a7a7a, 0x3a3a3a}, kInFront[3] = {kHem, kRim, kDark};
 constexpr int kCloths[3] = {128, 173, 76};   // how much of its lane's colour each tone is, of 255; the rest is night
 constexpr int kFlat = 2;   // no higher than this there is no sound: the stage, and no edge to it
 constexpr uint32_t kNight = 0x0e0816, kLit = 0xffe082;
@@ -244,6 +245,55 @@ void sparks(Canvas& cv, const uint8_t* h, float heat, uint32_t runMs) {
             const int s = i % 3 == 0 ? 2 * kPx : kPx;
             cv.fill(x, y, s, s, mix(0xec502c, 0xfff4b4, nearest(255.0f * q)), nearest(255.0f * unit(4.0f * (1.0f - q))));
         }
+}
+
+void cats(Canvas& cv, const Moves& moves, float where) {
+    struct Cat { float x, y, size; int tail; };
+    static constexpr Cat kCats[] = {{82.5f, 146.0f, 1.05f, 1}, {235.5f, 147.0f, 0.9f, -1}};   // tools/art/paper_theatre.py has the rest of them
+    static struct { float looks[2]; uint32_t last; uint8_t hits; } kept;                        // count-ok: a cat each
+    if (moves.past[0] < kept.last) ++kept.hits;
+    kept.last = moves.past[0];
+    for (int i = 0; i < 2; ++i) {   // count-ok: the two
+        const Cat& k = kCats[i];
+        const float s = k.size, want = fmaxf(-1.0f, fminf(1.0f, (where * (float)kAcross - k.x) * (1.0f / 90.0f)));
+        kept.looks[i] += (want - kept.looks[i]) * 0.22f;
+        // the tail, beside it
+        const float sway = scenes::swaying(moves.runMs, 2100, (float)i) * scenes::bout((moves.runMs + (uint32_t)i * 4300u) % 8600u, 500, 5200);
+        for (const bool rim : {true, false})
+            for (int q = 0; q < 11; ++q) {   // count-ok: pieces
+                const float u = (float)q * 0.1f, x = k.x + (float)k.tail * (15.0f + 5.0f * u - 6.0f * u * u) * s + 7.0f * sway * u * u, y = (float)kEdge - 4.0f - 19.0f * s * u;
+                const int more = rim ? kPx : 0;
+                cv.fill(nearest((x - 1.5f) * kPx) - more, nearest(y * kPx) - more, rows(3) + 2 * more, rows(4) + (rim ? kPx : 0), rim ? kRim : kDark);
+            }
+        // the head: round, with an ear on each side
+        constexpr int kWide = 28;
+        const int ear = kept.hits % 7 == 2 + 3 * i ? (kept.hits & 8 ? 1 : -1) : 0;
+        const float flick = ear && moves.past[0] < 220u ? sinf(scenes::kPi * (float)moves.past[0] * (1.0f / 220.0f)) : 0.0f;
+        const int foot = nearest(k.y - 11.0f * s);
+        int top[kWide + 2];
+        for (int c = 0; c < kWide + 2; ++c) {
+            const float d = ((float)c - 0.5f - 0.5f * (float)kWide) / s, round_ = 1.0f - d * d * (1.0f / 68.9f);
+            float y = round_ > 0.0f ? -15.3f - 6.7f * sqrtf(round_) : 0.0f;
+            for (int q = -1; q <= 1; q += 2) {
+                const float f = q == ear ? flick : 0.0f, tip = (float)q * (6.0f + 3.0f * f) + 1.2f * kept.looks[i], tall = -26.0f + 4.0f * f, at = (float)q * 5.0f;
+                const float up = d < tip ? (d - (at - 4.0f)) / (tip - at + 4.0f) : ((at + 4.0f) - d) / (at + 4.0f - tip);
+                if (up > 0.0f && up <= 1.0f) y = fminf(y, -18.0f + (tall + 18.0f) * up);
+            }
+            const int row = nearest(k.y + y * s);
+            top[c] = y < 0.0f && row < foot ? row : foot;
+        }
+        const int x0 = nearest((k.x - 0.5f * (float)kWide + 2.6f * kept.looks[i]) * kPx);
+        int16_t *const lo = gColumns.a, *const hi = gColumns.b;
+        memset(gColumns.pick, 0, kWide);
+        for (const bool rim : {true, false}) {
+            for (int c = 1; c <= kWide; ++c) {
+                const int side = top[c - 1] < top[c + 1] ? top[c - 1] : top[c + 1], edge = side < top[c] - 1 ? side : top[c] - 1;
+                lo[c - 1] = (int16_t)rows(rim ? (edge < foot - 1 ? edge : foot) : top[c]);
+                hi[c - 1] = (int16_t)rows(rim ? top[c] : foot);
+            }
+            cv.columns(x0, lo, hi, gColumns.pick, kWide, rim ? kRim : kDark, kDark, kPx);
+        }
+    }
 }
 
 void sign(Canvas& cv, const char* whose, const char* what, uint32_t c) {

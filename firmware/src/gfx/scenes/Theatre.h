@@ -63,6 +63,7 @@ void sun(Canvas& cv, float up, float warm, uint32_t c);
 int barAt(float comp, float top);                              // the row it hangs at: let go, it goes up behind the curtain. `top`: the height it holds at 1
 void bar(Canvas& cv, int y, uint32_t c, const uint8_t* h);
 void sparks(Canvas& cv, const uint8_t* h, float heat, uint32_t runMs);   // DRIVE
+void cats(Canvas& cv, const Moves& moves, float where);                  // the two in the first row: an ear at a hit now and then, a tail, and they look `where`, 0..1 across
 void sign(Canvas& cv, const char* whose, const char* what, uint32_t c);  // the board that hangs over the stage
 
 }  // namespace theatre
