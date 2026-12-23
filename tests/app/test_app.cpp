@@ -4712,10 +4712,9 @@ static void testSampleBrowser() {
         ok(r.val(0) == "SNARE" && r.ui->browseCount() == snares && only && snares == r.lib->catSize(r.cat("SNARE")) + r.lib->catSize(r.cat("CLAP")),
            "ROLE SNARE lists the Snare and Clap folders' samples, ALL folders: " + std::to_string(r.ui->browseCount()));
         r.key(Key::Right);
-        r.key(Key::Right);
         ok(r.ui->browseCat() == r.cat("SNARE") && r.ui->browseCount() == r.lib->catSize(r.cat("SNARE")), "a folder narrows it again: " + std::string(r.lib->cats[r.ui->browseCat()]));
         r.key(Key::Right);
-        ok(r.ui->browseCount() == 0 && r.ui->browseItem(0) < 0, "a folder of another role lists nothing");
+        ok(r.ui->browseCat() == r.cat("CLAP") && r.ui->browseCount() == r.lib->catSize(r.cat("CLAP")), "the next folder is the next with a snare in it: " + std::string(r.lib->cats[r.ui->browseCat()]));
         r.turn(0, -2);
         ok(r.val(0) == "ALL", "back to ALL");
         r.turn(1, -40);
@@ -4724,6 +4723,31 @@ static void testSampleBrowser() {
         ok(r.val(0) == "ALTERNATES" && r.ui->browseAlts() && r.ui->browseCount() == 0, "left of it the lane's ALTERNATES (none: this rig holds no kit's)");
         r.turn(0, -1);
         ok(r.val(0) == "KITS", "and KITS left of those");
+    }
+
+    {   // ROLE never shows an empty list while the card has a sound for it (#1437): CATEGORY stands at ALL where its folder has none, and comes back
+        Card r;
+        r.key(Key::PartK);
+        const int plays = r.lane(7).sample();
+        int wrong = 0, left = 0;
+        for (int c = 1; c < r.lib->catCount; ++c) {
+            if (r.lib->catFirst(c) < 0) continue;
+            r.turn(0, -40); r.turn(0, 2);   // (KITS, then ALL)
+            r.turn(1, -40);
+            while (r.ui->browseCat() < c) r.turn(1, 1);
+            for (int d : {1, -1})
+                for (int k = 0; k < soundRoleCount(); ++k) {
+                    r.turn(0, d);
+                    const int stop = d > 0 ? k + 1 : soundRoleCount() - 1 - k, role = stop ? (int)soundRoleAt(stop - 1) : 0;
+                    int here = 0, card = 0;
+                    for (int i = 0; i < r.lib->count; ++i) if (!role || r.lib->items[i].role == role) { ++card; here += r.lib->items[i].cat == c; }
+                    r.ui->settle();
+                    wrong += r.ui->browseCount() != (here ? here : card) || r.ui->browseCat() != (here ? c : 0);
+                    left += !here;
+                }
+        }
+        ok(wrong == 0 && left > 0, "every folder and role, there and back: " + std::to_string(wrong) + " wrong, ALL took over " + std::to_string(left) + " times");
+        ok(r.lane(7).sample() == plays, "and the lane plays what it played");
     }
 
     {   // the card is read for each audition: a fast knob must not queue them up
