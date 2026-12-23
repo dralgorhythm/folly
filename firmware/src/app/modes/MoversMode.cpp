@@ -217,7 +217,8 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
 
 void MoversMode::sourceName(uint8_t source, Text& out) const {
     if (isWave(source)) { out.add(kWaveNames[source - MSRC_WAVE]); return; }
-    if (source == MSRC_VEL || source == MSRC_VALUE) { out.add(source == MSRC_VEL ? "VEL" : "VALUE"); return; }
+    static constexpr const char* kHand[] = {"VEL", "VALUE", "WHEEL", "TOUCH"};
+    if (source >= MSRC_VEL && source <= MSRC_TOUCH) { out.add(kHand[source - MSRC_VEL]); return; }
     const int slot = moverSlot(source), index = slot >= 0 ? (source - MSRC_WORLD) % kReadingsRoom : source - MSRC_ZERO;
     if (index < 0 || index >= cap::kReadings) { out.ch('-'); return; }
     const worlds::WorldDesc* w = worlds::find(slot < 0 ? core::unit::Transport : p_.pattern().worlds[slot].type);

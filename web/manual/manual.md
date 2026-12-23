@@ -406,6 +406,10 @@ Watch the balloon to see what it does. The light climbs in the cloth as a tone k
 
 With {{knob:MOD/START}} at `WITH SONG` every lane stays together. At `EACH NOTE` the wave begins again with each hit, and {{knob:MOD/FADE}} lets it come in slowly, as a singer's vibrato does. {{knob:MOD/SKEW}} and {{knob:MOD/PHASE}} shape it and shift it along.
 
+There is a quicker way to begin. Hold {{key:MOD}} and turn any knob that shapes a sound, on any page: a mover starts to move it, and the turn is how far. The knob itself stays where you left it. When all four are at work, set one to `OFF` first.
+
+With a MIDI keyboard, {{knob:MOD/SOURCE}} has two more at its end: `WHEEL` is its mod wheel, `TOUCH` is how hard you press the keys down.
+
 Any sound can be moved in FILTER, PAN, LEVEL and its two sends, and all but STRING in PITCH. Each engine adds four knobs of its own:
 
 {{points}}

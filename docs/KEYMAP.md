@@ -112,6 +112,7 @@ The device's messages say what happened; this page says how. Every page key open
 | curve (middle) | press | anywhere | opens BODY; again: HOME |
 | two sliders | press | anywhere | opens COLOUR (COLOUR, COLOUR+); again: HOME |
 | ring with a dot (left) | press | anywhere | opens MOD (MOVERS, ONE MOVER); again: HOME |
+| ring with a dot (left) | hold | anywhere | MOD: + a turned knob: a mover starts to move what the knob sets, and the turn is how far; the knob itself stays (MIX: the lane whose knob it is) |
 | ring with a dot (middle) | press | anywhere | opens FX (DESK, SLOTS); again: HOME |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
 | double ring | press | anywhere | opens DECK (TABLE, SONG, CHANGES); again: HOME |

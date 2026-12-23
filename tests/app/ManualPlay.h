@@ -840,6 +840,11 @@ void readMovers() {
     r.at("every lane stays together");
     r.turn("SKEW", 20); r.turn("PHASE", 10); r.is(m(0).skew == 200 && m(0).phase == 100, "leaned, and shifted along");
     r.turn("START", 1); r.turn("FADE", 5); r.is(m(0).start == (uint8_t)audio::WaveStart::EachNote && m(0).fade > 0, "each note, coming in slowly");
+    r.at("quicker way to begin");
+    r.press("COLOUR"); r.hold("MOD"); r.turn("PAN", 8); r.letGo("MOD"); r.is(r.ui->place() == Place::Colour && m(r.ui->movers().picked()).target == MTGT_PAN, "a knob aimed at from its own page");
+    r.press("MOD"); r.press("FACE ON");
+    r.at("two more at its end");
+    r.turn("SOURCE", 60); r.is(m(r.ui->movers().picked()).source == MSRC_TOUCH, "TOUCH is the last of them"); r.turn("SOURCE", -1); r.is(m(r.ui->movers().picked()).source == MSRC_WHEEL, "and WHEEL before it");
 }
 
 // ---- The mix
