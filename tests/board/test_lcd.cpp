@@ -382,6 +382,24 @@ static void uncovered() {
     for (int w = kStep; w <= kW / 2; w += kStep) show(core::unit::Loom, w / kStep, 0, w, "from the left, " + std::to_string(w));
     for (int w = kStep; w <= kW; w += kStep) show(core::unit::Fireflies, w / kStep, kW - w, kW, "another half way, " + std::to_string(w));
     show(core::unit::Fireflies, 1, 0, kW, "and it is all there");
+    // one recording, held, opened further each time: only the strip the edge has crossed goes out
+    const gfx::Backdrop* bd = testBackdrops().find(core::unit::Loom);
+    if (!bd) return;
+    cv.begin(*bd);
+    cv.fill(200, 200, 60, 60, 0xf0c060);
+    for (int x = kW - 64; x >= 0; x -= 64) {
+        if (x == kW - 64) { cv.open(x, kW); cv.edge(4, 0xffffff); cv.hold(7); }
+        else { ok(cv.heldFor(7) && !cv.heldFor(8), "the recording is held, by its number"); cv.openHeld(x, kW); }
+        const size_t at = gLcdBus.writes.size();
+        p.lcd.present(cv);
+        for (size_t i = at; i < gLcdBus.writes.size(); ++i) Pair::put(p.panel, gLcdBus.writes[i]);
+        ok((int)p.lcd.tilesSent <= 3 * Lcd::kStrips, "opened further, two tiles and the one the edge has left: " + std::to_string(p.lcd.tilesSent));
+    }
+    cv.begin(*bd);
+    ok(!cv.heldFor(7), "a new recording lets go of it");
+    cv.fill(200, 200, 60, 60, 0xf0c060);
+    for (int y = 0; y < gfx::kHeight; y += Lcd::kStripRows) cv.raster(&want[(size_t)y * gfx::kWidth], y, Lcd::kStripRows);
+    ok(p.panel == want, "and open it is the picture itself, with no edge left on it");
 }
 
 int main() {

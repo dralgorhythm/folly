@@ -139,6 +139,16 @@ void uncovers() {
         o.r.rests();
         ok(!o.frame().uncoverWay, "then it is just there");
     }
+    for (int i = 0; i < 2; ++i) o.click(kWorld, 1);
+    while (o.names().on != worlds::placeOf(o.w().type)) o.pass(10);
+    const uint32_t id = o.frame().uncoverId;
+    o.pass(13);
+    ok(o.frame().uncoverWay && o.frame().uncoverId == id, "the same picture, opened further");
+    ok(o.r.ui->pictureEveryMs() < 20, "and in small steps");
+    o.click(kPreset, 1);
+    ok(o.frame().uncoverId != id, "a knob turned meanwhile is a new picture: it shows at once");
+    o.r.rests();
+    ok(o.r.ui->pictureEveryMs() == 33, "at rest a picture comes as often as ever");
 }
 
 constexpr int kBar = 3072, kBeat = kBar / 4;   // the board's audio blocks, a little more than each takes at 118 BPM

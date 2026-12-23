@@ -106,6 +106,8 @@ void Canvas::begin(uint32_t background) {
     specks_ = 0;
     clipDepth_ = 0;
     open(0, kWidth);
+    edge_ = -1;
+    held_ = 0;
     clips_[0][0] = 0; clips_[0][1] = 0; clips_[0][2] = kWidth; clips_[0][3] = kHeight;
 }
 
@@ -192,6 +194,22 @@ void Canvas::fill(int x, int y, int w, int h, uint32_t col, int alpha, int radiu
     c->c = rgb565(col);
     c->alpha = (uint8_t)clampAlpha(alpha);
     c->radius = (uint8_t)clampRadius(radius, w, h);
+}
+
+static int edgeAt(int x0, int x1, int wide) { return x0 ? x0 : x1 < kWidth ? x1 - wide : -wide; }   // (all of it is open: beside the glass)
+
+void Canvas::edge(int wide, uint32_t c) {
+    if (!openFrom_ && openTo_ == kWidth) return;
+    const size_t at = len_;
+    fill(edgeAt(openFrom_, openTo_, wide), 0, wide, kHeight, c);
+    if (len_ > at) edge_ = (int32_t)at;
+}
+
+void Canvas::openHeld(int x0, int x1) {
+    open(x0, x1);
+    if (edge_ < 0) return;
+    Cmd* const c = reinterpret_cast<Cmd*>(arena_ + edge_);
+    c->x = (int16_t)edgeAt(x0, x1, c->w);
 }
 
 void Canvas::stroke(int x, int y, int w, int h, int width, uint32_t col, bool dashed, int alpha, int radius) {

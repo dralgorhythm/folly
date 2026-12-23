@@ -40,14 +40,17 @@ static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     names::sign(cv, acc, t.c_str());
 }
 
-// A new place is uncovered from the side the knob turned to (Ui::uncovered): what is still covered is not drawn and stays on the glass as it was
+// A new place is uncovered from the side the knob turned to (Ui::uncovered): what is still covered is not drawn and stays on the glass as it was.
+// While that lasts both places stand still: the first picture's list is held, and each one after it moves only the edge, so all that has to go out is the
+// strip the edge has crossed. A turn or a press meanwhile is a new list (UiFrameState::uncoverId).
 static void uncover(Canvas& cv, const UiFrameState& f) {
-    if (!f.uncoverWay || f.uncovered > 0.99f) return;
+    if (!f.uncoverWay) return;
+    if (f.uncovered > 0.99f) { cv.openHeld(0, kWidth); return; }
     constexpr int kOf = kWidth / Canvas::kOpenBy;
     int n = jr(f.uncovered * (float)kOf);
     n = n < 1 ? 1 : n > kOf ? kOf : n;
     const int w = n * Canvas::kOpenBy, x0 = f.uncoverWay > 0 ? kWidth - w : 0;
-    cv.open(x0, x0 + w);
+    cv.openHeld(x0, x0 + w);
 }
 
 static constexpr ModeView kModeViews[] = {
@@ -427,6 +430,11 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     UiFrameState& f = *new (room) UiFrameState;   // what the interrupt moves, copied once: every part of this frame agrees
     static_assert(std::is_trivially_destructible<UiFrameState>::value, "nobody destroys it");
     ui.frame(f);
+    if (f.uncoverWay && cv.heldFor(f.uncoverId)) {
+        uncover(cv, f);
+        drawToast(cv, ui);
+        return;
+    }
     const uint32_t acc = accent(ui);
     const Backdrop* const scene = sceneBackdrop(ui);
     if (ui.mode() == Mode::World) {   // a C4 view (views/View.h): its copy, then its backdrop and scene full-bleed
@@ -463,6 +471,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);
     drawFrame(cv, ui, f, acc);
     cv.keepUnder();
+    if (f.uncoverWay) cv.hold(f.uncoverId);
     drawToast(cv, ui);
 }
 
