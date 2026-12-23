@@ -534,7 +534,7 @@ void Ui::turn(int enc, int detents) {
     lab.add(c.label.c_str());
     undo_.name(lab.c_str());
     if (ps.mode == Mode::Movers && undo_.redos()) oldLfo(true);   // (it waited for this)
-    const int coarse = !this->coarse() ? 1 : (int)(bigStep(enc) + 0.5f);
+    const int coarse = !this->coarse() ? 1 : (int)(bigStep(enc) + 0.51f);   // (a half goes up: thirty values come back from their gap a hair under thirty)
     byStops_ = stepped(enc);   // (a knob that takes only a turn's sign goes as far as the others)
     // hold + turn: edits the held step, never toggles it; an open lock moves to it first, so the turn goes into the held step's lock
     if (ps.held.on && (ps.mode == Mode::Step || (PanelState::modeLocksOnPages(ps.mode) && ps.lockOn))) {

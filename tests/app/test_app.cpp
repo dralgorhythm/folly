@@ -442,7 +442,9 @@ static void testRowFace() {
     r.key(Key::Clear);
     ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 8, "and it can go again");
     {   // the fourth knob picks a Starter; SHIFT + OK deals it onto the picked slot's Ground: the Ground only, and UNDO takes it back
-        ok(r.label(3) == "STARTER" && r.val(3) == kStarters[0].name, "the fourth knob is STARTER: " + r.val(3));
+        ok(r.label(3) == "NEXT PART" && r.val(3) == kNextPartNames[0], "the fourth knob rests on NEXT PART, CHORUS: " + r.val(3));
+        for (int i = 0; i < kNextParts; ++i) { r.sv.now += 200; r.turn(3, 1); }
+        ok(r.label(3) == "STARTER" && r.val(3) == kStarters[0].name, "past the parts it is STARTER: " + r.val(3));
         r.turn(3, 2); r.turn(3, -1);
         ok(r.val(3) == kStarters[1].name, "it scrolls the Starters by name: " + r.val(3));
         const int g = r.pj->row[r.ui->rowCursor()].ground;

@@ -13,6 +13,7 @@ namespace app {
 namespace {
 
 constexpr int kBar = cap::kStepsPerBar, kBeat = cap::kStepsPerBeat, kHalf = kBar / 2;
+constexpr int kLowest = 48;   // count-ok: C3, a MIDI note: under it a line is a bass
 constexpr int kPartBars = cap::kMaxSteps / kBar;   // a part's own lines are this long, a lane's worth
 
 // What a lane does in a part.
@@ -36,7 +37,7 @@ enum class Do : uint8_t {
 };
 struct Moves { Do by[kNextParts]; };   // in NextPart's order: chorus, breakdown, drop, bridge
 constexpr Moves kMoves[] = {   // in Role's order
-    {{Do::Keep, Do::Out, Do::Keep, Do::Keep}},     // none
+    {{Do::Keep, Do::Out, Do::Keep, Do::Keep}},     // none (role() never says it)
     {{Do::Keep, Do::Out, Do::Four, Do::Half}},     // kick
     {{Do::Roll, Do::Tail, Do::Roll, Do::Half}},    // snare
     {{Do::More, Do::Out, Do::More, Do::Beats}},    // hat
@@ -95,10 +96,14 @@ class Maker {
     uint32_t next() { s_ ^= s_ << 13; s_ ^= s_ >> 17; s_ ^= s_ << 5; return s_; }
     int below(int n) { return (int)((next() >> 8) % (uint32_t)n); }
 
-    Role role(int l) const { return (Role)roleDesc(pj_.sounds[l].role).id; }
+    Role role(int l) const {
+        const Role r = (Role)roleDesc(pj_.sounds[l].role).id;
+        if (r != Role::None) return r;   // (a sound with no role: a sample is a drum, a synth a bass or a lead by where it sits)
+        return pj_.sounds[l].engine == core::unit::Sampler ? Role::Perc : laneTonic(a_.lanes[l].root, pj_.key) < kLowest ? Role::Bass : Role::Lead;
+    }
     Follow follow(int l) const { return Harmony::followOf(a_.lanes[l], pj_.sounds[l].role); }
     bool pitched(int l) const {
-        const RoleGroup g = roleDesc(pj_.sounds[l].role).group;
+        const RoleGroup g = roleDesc((uint8_t)role(l)).group;
         return g == RoleGroup::Harmony || g == RoleGroup::Air;
     }
     bool written(int l) const { const uint8_t s = a_.lanes[l].source; return s == SRC_STEPS || s == SRC_EUCLID || s == SRC_PHRASE; }
@@ -214,6 +219,7 @@ class Maker {
         read(l, x);
         if (!x.n) return;
         write(l, d, x);
+        if (part_ == NextPart::Breakdown && pitched(l) && sustains(l)) soften(l, x);
     }
 
     void silence(int l) {
@@ -359,6 +365,21 @@ class Maker {
                 put(l, at, t, t.s.note, t.s.vel * (pitch ? 9 : 7) / 10, gateLen(t.s.gate) < 2 * kGatePerStep ? gateLen(t.s.gate) : 2 * kGatePerStep);
             }
         }
+    }
+    // Does a held note of lane l go on sounding, or die away like a pluck?
+    bool sustains(int l) const {
+        int n = 0;
+        const core::ParamDef* d = engines::paramsOf(pj_.sounds[l].engine, &n);
+        for (int i = 0; i < n; ++i) if (!strcmp(d[i].name, "SUSTAIN")) return pj_.sounds[l].params[i] > 0;
+        return false;
+    }
+    // A line whose notes are held for longer than they were written is louder than it was, and the drop then has nothing to rise from: softer, a bass most.
+    void soften(int l, const Line& x) {
+        int was = 0, now = 0, n = 0;
+        for (int i = 0; i < x.n; ++i) was += gateLen(x.hit[i].s.gate);
+        for (int i = 0; i < steps_; ++i) if (const StepCore& s = stepAt(b_, l, i); stepOn(s)) { now += gateLen(s.gate); ++n; }
+        if (now * x.n <= was * n) return;
+        for (int i = 0; i < steps_; ++i) if (StepCore& s = stepAt(b_, l, i); stepOn(s)) s.vel = loud(role(l) == Role::Bass ? s.vel / 2 : s.vel * 3 / 4);
     }
     void held(int l, const Line& x) {
         const bool low = role(l) == Role::Bass;

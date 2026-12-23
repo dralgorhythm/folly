@@ -26,6 +26,7 @@
     */src/app/FxKinds.cpp.*(.text .text.*)
     */src/app/DemoSet.cpp.*(.text .text.*)
     */src/app/Round.cpp.*(.text .text.*)
+    */src/app/NextPart.cpp.*(.text .text.*)
     */src/app/PanelSessions.cpp.*(.text .text.*)
     */src/app/MidiExport.cpp.*(.text .text.*)
     */src/audio/SongExport.cpp.*(.text .text.*)
