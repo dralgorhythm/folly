@@ -965,6 +965,16 @@ static void testTheory() {
     ok(p1 == "C" && p2 == "L100" && p3 == "R100", "pan L/C/R");
 }
 
+// Each built-in drum at the level its written peak gives it (SampleLib.cpp): 1 / 1.05 of full scale
+static void testFactoryLevels() {
+    const SampleLib& lib = factorySamples();
+    for (int i = 0; i < lib.count; ++i) {
+        int most = 0;
+        for (uint32_t k = 0; k < lib.items[i].length; ++k) most = std::max(most, std::abs((int)lib.items[i].data[k]));
+        ok(most >= 31206 && most <= 31208, std::string(lib.items[i].name) + ": its written peak times " + std::to_string(most / 31207.0) + " is the right one");
+    }
+}
+
 static void testBasics() {
     Rig r;
     ok(partEd(*r.pj, 7).type == PT_SAMPLER && partEd(*r.pj, 0).type == PT_CATHODE, "lane 8 plays a sample by default, lane 1 a synth");
@@ -8684,6 +8694,7 @@ int main() {
     testKickHoldsTheFloor();
     testTheory();
     testStressProject();
+    testFactoryLevels();
     testBasics();
     testSampler();
     testChordsArpSequencer();
