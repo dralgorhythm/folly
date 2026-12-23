@@ -25,14 +25,15 @@ class Lcd {
     // A frame over several main-loop passes: start() takes its signatures, each resume() sends whole strips until budgetUs is spent (at
     // least one strip a pass; 0 = no limit) and says whether the frame is out. The canvas must stay as it is until then. A start() over a
     // frame not yet out sends every tile of the new one.
-    // Over a new base() (another World's backdrop) nearly every tile goes, 75 to 99 ms on the board. Such a frame ends after pictureUs (0 = never)
-    // with the rest still owed(): draw the next one at once, which sends what is owed along with what changed meanwhile. Its first kFirstStrips
-    // (the top knobs and the Worlds' names under them) and one more always go, so a knob turned during the change is seen in the next picture, not after it all.
+    // A frame that takes longer ends after pictureUs (0 = never) with the rest still owed(): draw the next one at once, which goes on where this one
+    // ended and sends what is owed along with what changed meanwhile. Its first kFirstStrips (the top knobs and the Worlds' names under them) and one
+    // more always go, so a knob turned meanwhile is seen in the next picture, not after it all. Over a new base() (another World's backdrop) nearly every
+    // tile goes, 75 to 99 ms on the board; over the same one a knob that recolours a whole scene takes up to 45, by estimate (#1100).
     // Of a frame that is open in part (gfx::Canvas::open) only those tiles are looked at; the panel keeps the others until a frame opens them.
     void start(const gfx::Canvas& frame);
     bool resume(uint32_t budgetUs);
     bool busy() const { return frame_ != nullptr; }
-    bool owed() const { return !frame_ && whole_; }
+    bool owed() const { return !frame_ && cut_; }
     uint32_t pictureUs = 0;
     void backlight(bool on);
     // Screen saver: the panel's own display-off command (DISPOFF 0x2800 / DISPON 0x2900) and the backlight. Waking forces the whole next frame out again.
@@ -72,12 +73,14 @@ class Lcd {
     uint32_t dirty_[kStrips] = {};                // the tiles (bit tx) still to look at: their signature moved in the frame in progress, or in one before that left them owed
     const gfx::Canvas* frame_ = nullptr;          // the frame in progress
     int strip_ = 0;                               // how many of its strips are done
+    bool went_ = false;                           // one of the others went out in it: a frame always gets that far
     int from_ = 0;                                // which of the others it goes on with after the first ones: where the last one ended
     uint32_t base_ = 0;                           // the last frame's gfx::Canvas::base()
     uint32_t open_ = ~0u;                         // the tiles of a strip the frame in progress shows
     uint32_t whole_ = 0;                          // the strips (a bit each) the panel still shows over another base(): their tiles go whole
-    uint32_t since_ = 0;                          // when the first frame of the change in progress started (ticks)
+    uint32_t since_ = 0;                          // when the first of the frames that owe each other started (ticks)
     uint32_t sent_ = 0, rastered_ = 0, px_ = 0, spent_ = 0, rasterT_ = 0, sendT_ = 0;   // the frame in progress so far (time in ticks)
+    bool cut_ = false;                            // the last frame ended early: dirty_ has what it left
     bool first_ = true;                           // the panel shows something the hashes do not know: send every tile
 };
 

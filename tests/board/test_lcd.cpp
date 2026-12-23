@@ -302,18 +302,45 @@ static void anotherWorld() {
     ok(!go() && differ(gfx::kHeight) == 0, "the first picture goes whole");
     p.lcd.pictureUs = 1;   // a strip is longer than this: every picture ends as early as it may
     draw(core::unit::Loom, 1);
-    ok(!go() && differ(gfx::kHeight) == 0, "over the same backdrop a picture goes whole");
+    ok(go() && differ(kTop) == 0, "over the same backdrop a picture that takes too long ends early too, its top the newest");
+    draw(core::unit::Loom, 1);
+    go();
+    ok(!p.lcd.owed() && differ(gfx::kHeight) == 0, "and the next one, with nothing new, sends the rest of it");
+    draw(core::unit::Loom, 1);
+    ok(!go(), "with nothing to send, nothing is owed");
     draw(core::unit::Tombola, 1);
     ok(go() && differ(gfx::kHeight) > 0, "another World's is not all there after one picture");
     int pictures = 1;
-    for (; p.lcd.owed() && pictures < 100; ++pictures) {   // the knob goes on turning
-        draw(core::unit::Tombola, 2 + pictures % 9);
+    for (; p.lcd.owed() && pictures < 100; ++pictures) {   // the knob goes on turning for a while
+        draw(core::unit::Tombola, pictures < 30 ? 2 + pictures % 9 : 2);
         go();
         ok(differ(kTop) == 0, "the top is the newest in every picture");
     }
     ok(!p.lcd.owed() && differ(gfx::kHeight) == 0, "another World is all there in the end (" + std::to_string(pictures) + " pictures)");
     draw(core::unit::Tombola, 3);
-    ok(!go() && differ(gfx::kHeight) == 0, "and a picture goes whole again");
+    go(); go();
+    ok(!p.lcd.owed() && differ(gfx::kHeight) == 0, "and a mark that moved is there after its two pictures");
+    // a scene that changes everywhere in every picture (a knob that recolours it): no part of it waits longer than the pictures one whole one takes
+    std::vector<int> waited((size_t)Lcd::kStrips), worst((size_t)Lcd::kStrips);
+    for (int i = 0; i < 200; ++i) {
+        draw(core::unit::Tombola, 3);
+        for (int s = 0; s < Lcd::kStrips; ++s) cv.fill(600, s * Lcd::kStripRows, 32, Lcd::kStripRows, 0x101010u * (uint32_t)(i % 13 + 1));
+        go();
+        p.ref.wake();
+        const size_t from = p.ref.writes.size();
+        p.ref.present(cv);
+        for (size_t k = from; k < p.ref.writes.size(); ++k) Pair::put(p.refPanel, p.ref.writes[k]);
+        for (int s = 0; s < Lcd::kStrips; ++s) {
+            const size_t at = (size_t)s * Lcd::kStripRows * gfx::kWidth + 610;
+            waited[(size_t)s] = p.panel[at] == p.refPanel[at] ? 0 : waited[(size_t)s] + 1;
+            worst[(size_t)s] = std::max(worst[(size_t)s], waited[(size_t)s]);
+        }
+    }
+    const int longest = *std::max_element(worst.begin(), worst.end());
+    ok(longest <= Lcd::kStrips - Lcd::kFirstStrips, "every strip has its turn (the longest wait: " + std::to_string(longest) + " pictures of one strip each)");
+    draw(core::unit::Tombola, 3);
+    for (int i = 0; i < 100 && (go() || i == 0);) ++i;
+    ok(!p.lcd.owed() && differ(gfx::kHeight) == 0, "and when it rests it is all there");
     // changed again half way, to a third and back to the first
     for (const core::UnitId world : {core::unit::Loom, core::unit::Tombola, core::unit::Loom, core::unit::Tombola}) {
         draw(world, 4);
