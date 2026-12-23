@@ -1,3 +1,4 @@
+#include "core/PictureId.h"
 #include "core/capacity/Screen.h"
 #include "gfx/Screen.h"
 

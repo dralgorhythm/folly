@@ -374,6 +374,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         dropStarts();
         running_ = false;
         ending_ = false;
+        songGone();
         land(0, 0, true);   // what waited for this run's bar line lands now, before the new run
         if (rowOn_ || tp_.knobs.n) rowHome(0);
     }
@@ -381,12 +382,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         readTempo(false);
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; rings_ = true; }   // (till the block has looked)
-        if (drops_ != tp_.drops) {   // (they were another song's, and so were the hits PRINT would keep)
-            drops_ = tp_.drops;
-            tp_.due = core::Landings();
-            performers_.drop();
-            if (ring_) ring_->restart();
-        }
+        songGone();
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
         if (rowOn_ || tp_.knobs.n || tp_.songKit.on) rowStops();   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) performers_.glidesEnd();
@@ -399,6 +395,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         running_ = true;
         ending_ = false;
         gen_ = tp_.playGen;
+        songGone();   // (PLAY on a tape loads and starts in one press: no block stopped between)
         tp_.rowNext = RowNext::None;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
         rowStart(tp_.startRow);   // (before the tempo is read: the row's first Ground is the one that plays)
@@ -1034,6 +1031,15 @@ DBOY_COLD void Sequencer::replayLane(int li, uint32_t place, int nextPs, core::T
     dice_ = dice_ + 1;   // (its own step's dice, as readEarly)
     again(g + 1, true, line + kPosPerStep, place + 1);
     dice_ = dice_ - 1;
+}
+
+// A song has left since this last looked: what waited for a bar line was its own, and so were the hits PRINT would keep.
+DBOY_COLD void Sequencer::songGone() {
+    if (drops_ == tp_.drops) return;
+    drops_ = tp_.drops;
+    tp_.due = core::Landings();
+    performers_.drop();
+    if (ring_) ring_->restart();
 }
 
 DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {

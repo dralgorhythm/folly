@@ -1,0 +1,26 @@
+// The numbers of pictures that belong to no unit: a place of FINDS, the shore of the knock, an effect's scene. A picture is found on the card by
+// its number (/FOLLY/BD/bdNNNNN.nbd, tools/make_sd_content.py), as a World's scenery is by its unit id, so these come from the same run of
+// numbers as core/Id.h's units and follow its rules: append only, never reused, a new one above every id here AND there
+// (tests/core/check_ids.py reads the two files as one list).
+// They have a header of their own because only the drawing code names them: a new picture then rebuilds the pages, not everything that
+// knows what a unit is (on 2026-12-22 ten of eleven changes to core/Id.h were a picture, each rebuilding three quarters of the tests).
+#pragma once
+#include "core/Id.h"
+
+namespace core {
+namespace unit {
+constexpr UnitId FindsBeach = 30;   // no unit: the number of a picture (gfx/pages/Finds.cpp)
+constexpr UnitId Evening = 31;  // no unit either: the shore of the knock (gfx/KnockFace.cpp)
+constexpr UnitId FindsVillage = 32;   // as FindsBeach
+constexpr UnitId FindsWoods = 33;
+constexpr UnitId FindsLake = 34;
+constexpr UnitId Theatre = 39;  // the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
+constexpr UnitId Porch = 40;   // as Evening, its other side (gfx/KnockFace.cpp)
+constexpr UnitId RiceHill = 41;   // CRUSH (gfx/scenes/EffectScenes.h)
+constexpr UnitId Forge = 42;      // AMP
+constexpr UnitId CiderPress = 43; // COMP, and its cast
+constexpr UnitId SunField = 44;   // PUMP, and its cast
+constexpr UnitId Fountains = 45;  // EQ
+constexpr UnitId Lavender = 46;
+}  // namespace unit
+}  // namespace core

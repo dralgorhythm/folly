@@ -289,7 +289,7 @@ void makeGrainScene(app::Project& pj, bool up) {
 }
 
 fx::lane::Settings slotLoad(int part, int lane) {
-    fx::lane::Settings s;
+    fx::lane::Settings s = {};
     if (part < 0 || part >= kSlotParts || lane >= kSlotLoads[part].lanes) return s;
     const SlotLoad& load = kSlotLoads[part];
     for (int k = 0; k < cap::kLaneFx; ++k) {

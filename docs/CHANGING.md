@@ -19,6 +19,7 @@ Then edit, build, and run the test in the row. An edit to one `.cpp` builds in s
 | Add a page | one row of `FOLLY_MODES`; its comment says the rest | `views`, `keymap` |
 | An engine's knob | its enum in `engines/<Engine>.h`; a row of `kParamDefs` and a place on a `PageDef` in the `.cpp`. Append: files store the index, and `tests/core/ids/<engine>.ids` lists them | `engines_test_<engine>`, `param_ids`, `tools/engine_presets.py check` |
 | Add an engine or a World | an id in `core/Id.h`, a file, a row in the folder's `Registry.cpp`: the `add-a-kernel` skill has the rules and the tests it carries | `units` (it names what the new one still lacks), its own test in `tests/engines` or `tests/worlds`, `core_id_lists` |
+| A picture that is no unit (a place, an effect's scene) | a number in `core/PictureId.h`, above every id there and in `core/Id.h`; its file in `tests/board/backdrops` by the same name | `core_id_lists` |
 | A World's preset | its enum in `worlds/<World>.h`, a `kPreset` row in the `.cpp`, inside the bounds in `docs/KERNEL_BOUNDS.md` | `worlds_test_<world>` |
 | Add an effect model | a row at the end of its list in `fx/FxModels.h`, its enum and code in `fx/Fx<Effect>.*`, its drawing in `gfx/pages/FxScene.cpp` | the build stops at each place still missing one; `fx_models` |
 | A factory preset | `content/engines/presets.json`, then `python3 tools/engine_presets.py gen` | `tools/engine_presets.py check` (an `E4` line gives its loudness and the one its role wants) |

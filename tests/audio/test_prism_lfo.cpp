@@ -111,7 +111,8 @@ void each() {
                 levels(a, b, worst, usual);
                 const double left = off(a, b), moves = off(a, c);
                 printf("%-6s %-6s %s: %6.1f dB away (without it %6.1f), level %.2f dB usually, %.2f at worst\n", kDest[dest], kShape[shape], free ? "FREE" : "NOTE", left, moves, usual, worst);
-                ok(usual < 0.6 && worst < 3.2, "as loud as it was, all the way");
+                const bool dice = shape == pr::kHold;   // (its own throws: other values, as loud on the whole)
+                ok(usual < (dice ? 1.0 : 0.6) && worst < (dice ? 5.0 : 3.2), "as loud as it was, all the way");
                 // (HOLD throws its own dice, and MORPH's detuned pulses never meet again after the first sample that differs)
                 if (shape != pr::kHold && dest != pr::kToMorph) ok(left < moves - 8.0, "and far nearer to it than the sound with no LFO");
             }
