@@ -616,7 +616,20 @@ void Sampler::renderVoice(Voice& v, float* left, float* right, int frames) {
     wheelOn_ = wheel;
     if (v.cutShort && (v.stage == 1 || (v.h.mode == 1 && v.stage > 0 && v.stage < 4)) && (v.h.reverse ? v.pos - v.h.start : v.h.end - v.pos) <= v.tail) v.stage = 5;   // (to the block: the voice loop asks for a one-shot alone)
     const int loop = v.kind & kFine ? 3 : v.kind & kGrit ? 2 : v.kind & kLoop;   // (its place in kRender; not inside the call: gcc's sanitizer misreads that)
-    (this->*kRender[loop])(v, left, right, frames);
+    int done = 0;
+    if (v.h.cutLane && v.h.mode != 2 && !v.h.reverse && v.stage > 0 && v.stage < 4 && v.cutIn < 0 && v.h.end < (double)v.h.length - 1.0) {
+        // A slice whose end comes with no next one there to cut it: past the end is that one's attack, so the voice turns back and fades over what it has just played
+        const double left_ = (v.h.end - v.h.sliceTail - v.pos) / (v.h.step * v.stepMul);
+        if (left_ < (double)frames) {
+            done = left_ > 0.0 ? (int)left_ : 0;
+            (this->*kRender[loop])(v, left, right, done);
+            v.h.reverse = true;
+            v.h.start = 0.0;
+            v.pos = fmax(0.0, v.pos - 2.0 * v.h.step * v.stepMul);   // (the frame before the last one played)
+            fade(v, (float)(v.h.sliceTail / (v.h.step * v.stepMul) / sr_));
+        }
+    }
+    (this->*kRender[loop])(v, left + done, right + done, frames - done);
 }
 
 void Sampler::render(float* left, float* right, int frames) {

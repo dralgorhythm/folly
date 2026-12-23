@@ -144,6 +144,9 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
         for (uint32_t i = a > 0 ? a : 1; i < b; ++i) { const int v = d[i] - d[i - 1]; const int m = v < 0 ? -v : v; if (m > biggest) biggest = m; }
         uint32_t at = a;
         for (uint32_t i = a > 0 ? a : 1; i < b; ++i) { const int v = d[i] - d[i - 1]; if ((v < 0 ? -v : v) * 4 >= biggest) { at = i; break; } }
+        // an attack often begins softer than that: back to where it does, or the slice before this one ends on its first moment
+        const uint32_t lo = at > reach / 2 ? at - reach / 2 : 1;
+        for (uint32_t i = at, still = 0; i > lo && still < reach / 8; --i) { const int v = d[i] - d[i - 1]; if ((v < 0 ? -v : v) * 32 >= biggest) { at = i; still = 0; } else ++still; }
         const uint32_t s = zeroBefore(d, at, reach);
         if (s > out.s[out.count - 1].start + reach) clearSlice(out.s[out.count++], s);
     }
