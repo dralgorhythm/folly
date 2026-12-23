@@ -204,7 +204,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int pass = on ? sl.times - f.tp.repLeft : (int)(ps / gl);
         const int step = on && f.tp.shownStep >= 0 ? (int)((uint32_t)f.tp.shownStep % gl) : (int)(ps % gl);
         const bool offered = part && sl.ground == dealt;   // the part not dealt yet: it and the Ground it is made from turn their bars together, with what plays
-        const int bar = part && !live && (offered || sl.ground == madeFrom) && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / kSteps % g.bars : step / kSteps;
+        const int bar = (offered || (part && !live && sl.ground == madeFrom)) && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / kSteps % g.bars : step / kSteps;
         cv.fill(x0, kY, w, kH, on ? kCardStock : kCardLine, 255, 3);
         if (s == cur) cv.stroke(x0 - 2, kY - 2, w + 4, kH + 4, 2, acc, false, 255, 4);
         if (on) {   // where the song is inside the slot
