@@ -73,10 +73,10 @@ The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and turn,
 
 Without it, a slow turn moves a knob by one with each click, and a quick turn goes from one end to the other.
 
-To put a knob back where it began, hold {{key:CLEAR}} and turn it a little.
+To put a knob of a sound, an effect, the mix or a world back to its plain setting, hold {{key:CLEAR}} and turn it a little.
 
 ### The lights
-The light of a lane key says what that key would do right now: hold {{key:FX}} and they show the lanes you have thrown, hold {{key:HOME}} and they show the Grounds with something on them. Slow blinking is where you are. Fast blinking is what comes on the next bar line.
+The light of a lane key says what that key would do right now: hold {{key:FX}} and they show the lanes you have thrown, hold {{key:HOME}} and they show the Grounds with something on them. There a slow blink is the Ground you are on, and a fast one comes on the next bar line.
 
 The bar on the left of the panel is the volume. The bar on the right counts the bar, and shows how much Energy there is. Its top light blinks while something you asked for waits for the bar line, and the whole bar flashes when it lands. With {{key:REC}} on, it starts full and empties.
 
@@ -97,7 +97,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 ## first | Make a first beat
 
 1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on. They stand in six packs, and {{knob:PROJECTS/PACK}} goes from one pack to the next.
-2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:PLAY}}: it loads, takes you home and plays. {{key:OK}} loads it and waits. Bare Bones is the plainest: a kick, a snare and a hat. To start from nothing, pick `EMPTY SONG`, one step before the first of them: ten sounds and no notes.
+2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:PLAY}}: it loads, takes you home and plays. {{key:OK}} loads it and waits. Take Bare Bones for this chapter, in the pack `WORKBENCH`. It is the plainest: a kick, a snare and a hat. To start from nothing, pick `EMPTY SONG`, one step before the first of them: ten sounds and no notes.
 3. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
 4. Press {{key:HOME}}, pick another lane, press {{key:SOURCE}} and turn {{knob:SOURCE/HITS}}. The lane gets that many hits, spread evenly.
 5. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
@@ -309,7 +309,7 @@ With {{key:SHIFT}}, {{key:OK}} swaps at the next step instead of on the bar.
 Your own ten sounds can be a kit too. Go to the last row of `KITS`, `KEEP AS KIT`. The second and third knobs type its name, and {{key:OK}} writes it to the card, with the effects. To delete a kit you kept, go to it and press {{key:CLEAR}} twice. {{key:UNDO}} straight after brings it back.
 
 ### Save a sound of your own
-On {{key:SOUNDS}} or any sound page, hold {{key:SHIFT}} and press {{key:OK}}. Give it a name, and press {{key:OK}}.
+On {{key:SOUNDS}}, with a sound in the picture, or on any sound page, hold {{key:SHIFT}} and press {{key:OK}}. Give it a name, and press {{key:OK}}.
 
 ### Three keys for one sound
 {{key:EXCITE}} is what starts the sound, {{key:BODY}} is what it starts, and {{key:COLOUR}} is what happens to it afterwards. The first two change with the engine. Colour is the same for every lane.

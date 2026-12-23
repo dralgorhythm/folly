@@ -250,7 +250,7 @@ void readPanel() {
     r.press("KNOBS"); r.is(r.knob("MODEL"), "beside the stage, which model, and a tap leaves it up"); r.press("KNOBS"); r.is(!r.knob("MODEL"), "until it is tapped again");
     r.hold("KNOBS"); r.is(r.knob("MODEL"), "held"); r.wait(600); r.letGo("KNOBS"); r.is(!r.knob("MODEL"), "it closes when you let go");
     r.press("HOME");
-    r.at("To put a knob back where it began");
+    r.at("To put a knob of a sound");
     r.press("COLOUR"); r.turn("DRIVE", 9); r.hold("CLEAR"); r.turn("DRIVE", 1); r.letGo("CLEAR"); r.is(!r.snd().colour[engines::colour::DRIVE], "DRIVE back where it began"); r.press("HOME");
     r.at("The light of a lane key says");
     {
@@ -763,7 +763,7 @@ void readSounds() {
     r.is(r.knob("CHARACTER"), "the last row takes a name"); r.press("OK"); r.is(r.sv.kitBank.count() == 1, "kept on the card");
     r.press("CLEAR"); r.is(r.sv.kitBank.count() == 1, "it asks"); r.press("CLEAR"); r.is(!r.sv.kitBank.count(), "deleted");
     r.press("UNDO"); r.is(r.sv.kitBank.count() == 1, "and back"); r.sv.hasKits = false; r.press("HOME");
-    r.at("On {{key:SOUNDS}} or any sound page, hold {{key:SHIFT}}");
+    r.at("On {{key:SOUNDS}}, with a sound in the picture");
     r.press("BODY");
     r.with("SHIFT", "OK"); r.is(r.ui->mode() == Mode::Save, "a name for it");
     r.press("OK"); r.is(r.ui->mode() != Mode::Save || has(toast(r), "NO PRESET FOLDER"), "and OK keeps it, on the card (there is none here)");
