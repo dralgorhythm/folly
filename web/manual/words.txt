@@ -182,6 +182,9 @@ WIDTH: The whole mix, from mono to extra wide.
 [MIX FILTER]
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
 RESO: Rings at the filter's edge.
+DRIVE: Warm at first, then dirty, about as loud as before.
+BITS: Fewer bits: grainy, then broken.
+RATE: A lower sample rate: hollow, then ringing.
 
 [MIX EQ]
 LOW: Turns the bass of everything up or down.

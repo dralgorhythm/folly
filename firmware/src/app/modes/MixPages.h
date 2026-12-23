@@ -13,7 +13,7 @@ class FxMode;
 class MixPages final : public ModeController {
    public:
     enum Page : uint8_t { Theatre, Filter, Eq, Comp, Pump, SendA, SendB, PAGES };   // MIX's faces (app/modes/Views.cpp kMix): Theatre is MIX itself
-    enum Tag : int16_t { Model = B::Mode + 3, Time };   // Model: arg the send slot, what it holds and that effect's model (app/FxKinds.h). Time: DELAY's MODE and TIME
+    enum Tag : int16_t { Model = B::Mode + 3, Time, Preset };   // Model: arg the send slot, what it holds and that effect's model (app/FxKinds.h). Time: DELAY's MODE and TIME. Preset: the effect's knobs by a name (app/FxPresets.h)
     static constexpr uint32_t kEverything = 0xf4c868;    // gold: the bar of a value every lane shares
 
     MixPages(Panel& p, FxMode& fx) : p_(p), fx_(fx) {}
@@ -27,6 +27,9 @@ class MixPages final : public ModeController {
     int models() const;              // how many names the choosing knob goes through; model(), modelName(): the one that is on, and each
     int model() const;
     const char* modelName(int i) const;
+    int choices() const { return presets_ ? presets() : models(); }   // the names on show while choosing: the last knob turned says whose
+    int choice() const { return presets_ ? preset() : model(); }
+    const char* choiceName(int i) const;
     const char* waitsFor(int knob) const;     // why turning it does nothing now: the words that name the knob to turn first. null: it is heard
     static bool laneKnob(Page page, int i);   // the lane's own: with several lane keys held it turns them all
 
@@ -42,14 +45,17 @@ class MixPages final : public ModeController {
     const Knob* knobs() const;   // the page's eight
     const char* name() const;
     int slot() const { return page_ == SendB; }
+    int presets() const;
+    int preset() const;          // -1: the knobs stand on none of them
     void turnModel(int d);
+    void turnPreset(int d);
     void turnTime(int d);
     void reset();
 
     Panel& p_;
     FxMode& fx_;
     Page page_ = Theatre;
-    bool up_ = false;
+    bool up_ = false, presets_ = false;
 };
 
 }  // namespace app

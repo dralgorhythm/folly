@@ -1,0 +1,1 @@
+| 2026-12-23 | #1189 | Golden screen `mix_delay_up` gains the PRESET knob on its second top place; new screen `mix_delay_preset`. No other golden moves | The shared DELAY, REVERB and CHORUS can be picked by name, 14 presets | Jordan, preset strategy (2026-12-22), and #1189 |
