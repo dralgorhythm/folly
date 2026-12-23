@@ -191,7 +191,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const int page = ui.page();
     if (isDescFace(page)) { drawDescFace(cv, ui, f, acc); drawSoundLabel(cv, ui, f, acc); return; }
     int16_t pg[cap::kPageKnobs];
-    for (int i = 0; i < cap::kPageKnobs; ++i) pg[i] = (int16_t)ui.shownValue(page, i);   // an open step lock shows in the picture too
+    for (int i = 0; i < cap::kPageKnobs; ++i) { const PageKnob k = pageKnob(page, i); pg[i] = (int16_t)ui.shownValue(k.page, k.param); }   // an open step lock shows in the picture too
     if (const SceneDraw scene = samplerOf(ui.project(), ui.part()) ? samplerScene(page) : nullptr) {
         const SampleLib& lib = ui.samples();
         const SampleItem* smp = page == PG_SMP && pg[0] >= 0 && pg[0] < lib.count ? &lib.items[pg[0]] : nullptr;
@@ -230,14 +230,6 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     } else if (page == PG_GRIT) {
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
         drawGrit(cv, f, pg, ui.shownValue(PG_SMP, 3) == 2, acc);
-    } else if (page == PG_MOD) {
-        constexpr float kTall = 120.0f;
-        const int sh = pg[3];
-        const float d = (float)pg[1] / 127.0f, laps = 1.0f + (float)pg[0] / 40.0f;
-        for (int x = 0; x <= W; ++x) ys[x] = (int16_t)(T + mid - scenes::nearest(kTall * d * scenes::lfoWave(kLfoOf[sh & 3], laps * (float)x / (float)W)));
-        cv.curve(0, ys, kWidth + 1, 3, acc);
-        t.add("LFO ").add(kWaves[sh]).add(" > ").add(pageDef(PG_MOD).p[2].list[pg[2]]).add("   depth ").num(jr(d * 100)).ch('%');
-        caption(cv, t.c_str());
     }
     drawSoundLabel(cv, ui, f, acc);
 }

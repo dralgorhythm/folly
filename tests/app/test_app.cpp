@@ -19,6 +19,7 @@
 #include "ToRow.h"
 #include "app/Starters.h"
 #include "app/CostBridge.h"
+#include "engines/Points.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 #include "app/MidiMap.h"
@@ -222,7 +223,7 @@ struct Rig {
         static const struct { Key k; const char* synth; Place at; int8_t sampler; } kOld[] = {
             {Key::Osc1, "OSC", Place::Excite, PG_SMP}, {Key::Osc2, "OSC", Place::Excite, PG_SLC}, {Key::Sub, "OSC", Place::Excite, PG_LOOP},
             {Key::Flt1, "FILTER", Place::Body, PG_SFLT}, {Key::Flt2, "FILTER", Place::Body, -1}, {Key::Grit, "COLOUR", Place::Colour, PG_GRIT},
-            {Key::Amp, "AMP", Place::Body, PG_SAMP}, {Key::ModK, "LFO", Place::Colour, PG_MOD}};
+            {Key::Amp, "AMP", Place::Body, PG_SAMP}, {Key::ModK, "LFO", Place::Colour, -1}};
         for (const auto& o : kOld) {
             if (o.k != k) continue;
             const UnitId e = ui->project().sounds[ui->sel()].engine;
@@ -1968,7 +1969,7 @@ static void testAim() {
     ok(r.ui->mode() == Mode::Movers, "tapped, the key opens MOD");
 }
 
-// A lane that kept PRISM's own LFO (app/PrismLfo.h), which no knob reaches: MOD says what keeps it, and once that is gone MOD makes it a mover.
+// A lane that kept PRISM's own LFO (app/OldLfo.h), which no knob reaches: MOD says what keeps it, and once that is gone MOD makes it a mover.
 static void testOldLfo() {
     namespace pr = engines::prism;
     Rig r;
@@ -2230,11 +2231,13 @@ static void testLearn() {
         r.ui->ps.sel = lane;
         int learned = 0;
         std::string bad;
-        for (int page : kLanePageIds)
+        for (int face : kLanePageIds)
             for (int e = 0; e < kParamsPerPage; ++e) {
-                const app::ParamDef& p = pageDef(page).p[e];
+                if (face == PG_MOD) continue;   // (what is left of it is on FILTER)
+                const auto [page, at] = pageKnob(face, e);
+                const app::ParamDef& p = pageDef(page).p[at];
                 r.ui->ps.mode = Mode::Sound;
-                r.ui->ps.page = page;
+                r.ui->ps.page = face;
                 if (!strcmp(p.name, "-")) continue;
                 const Project p0 = *r.pj;
                 learn(r, e);
@@ -2246,14 +2249,14 @@ static void testLearn() {
                 cc(r, 31, 64);
                 for (const int v : {0, 127}) {
                     cc(r, 31, v);
-                    const int want = !!v != countsDown(p) ? samplerMax(page, e, p.max) : p.min, now = r.pj->sounds[lane].params[lanePageIndex(page) * kParamsPerPage + e];
+                    const int want = !!v != countsDown(p) ? samplerMax(page, at, p.max) : p.min, now = r.pj->sounds[lane].params[lanePageIndex(page) * kParamsPerPage + at];
                     app::Text shown;
-                    formatParam(shown, page, e, want, &r.ui->samples());
+                    formatParam(shown, page, at, want, &r.ui->samples());
                     if (now != want) bad += std::string(" ") + p.name + " at " + std::to_string(v) + " is " + std::to_string(now) + ";";
                     if (page != PG_LOOP && r.val(e) != shown.c_str()) bad += std::string(" ") + p.name + " shows " + r.val(e) + ", not " + shown.c_str() + ";";
                 }
             }
-        ok(learned == 51 && bad.empty(), "a sampler's knobs learn: " + std::to_string(learned) + bad);
+        ok(learned == 46 && bad.empty(), "a sampler's knobs learn: " + std::to_string(learned) + bad);
         // GRID by a controller cuts the sample again, as by hand
         makeNewProject(*r.pj);
         r.ui->ps.page = PG_SLC;
@@ -5364,10 +5367,22 @@ static void testGlobalAndMod() {
         delete scratch; delete out; delete kit;
     }
     r.tap(7);
-    r.page(PG_MOD);
-    ok(r.ui->mode() == Mode::Sound && r.label(2) == "LFO DEST", "a sampler lane has MOD");
-    r.turn(2, 8);
-    ok(r.val(2) == "AMP", "its LFO stops at AMP: " + r.val(2));
+    r.page(PG_SFLT);
+    ok(r.label(6) == "ENV AMT+" && r.label(7) == "WHEEL", "a sampler's FILTER page has the two that act on its CUTOFF: " + r.label(6) + ", " + r.label(7));
+    Sound& s = r.pj->sounds[7];
+    const int16_t more = s.params[29], wheel = s.params[30];
+    r.turn(6, 5); r.turn(7, 5);
+    ok(s.params[29] == more + 5 && s.params[30] == wheel + 5 && r.val(6) != r.val(7), "each turns its own value: " + r.val(6) + ", " + r.val(7));
+    for (Mover& m : s.movers) m = Mover{};
+    const int16_t cut = s.params[engines::kSamplerCutoff];
+    r.ui->keyDown(Key::Amp); r.ui->turn(1, 12); r.ui->keyUp(Key::Amp);
+    ok(s.movers[0].source == moverWave(audio::Wave::Sine) && s.movers[0].target == 0 && s.movers[0].depth == 120 && s.params[engines::kSamplerCutoff] == cut, "MOD held, a mover takes the sample's CUTOFF");
+    ok(has(r.toast(), "SINE TO CUTOFF +12%"), "and it says so: " + r.toast());
+    s.movers[0] = Mover{};
+    s.params[31] = 127;   // PRESSURE, from an older song
+    r.page(PG_SFLT);
+    r.key(Key::Amp);
+    ok(s.params[31] == 0 && s.movers[0].source == MSRC_TOUCH && s.movers[0].target == 0 && s.movers[0].depth == 500, "an old PRESSURE is a TOUCH mover as MOD opens");
 }
 
 // BITS and RATE say how much is lost: on every sound a turn right loses more, the bar grows with it, and the number is what is left

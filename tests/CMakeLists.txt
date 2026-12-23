@@ -896,7 +896,7 @@ target_include_directories(mover_lanes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 target_compile_options(mover_lanes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(mover_lanes_test PRIVATE fw_dsp)
 add_test(NAME mover_lanes COMMAND mover_lanes_test)
-# PRISM's old LFO becomes a mover as its sound loads (firmware/src/app/PrismLfo.h, W100): how near it lands, each destination and shape.
+# PRISM's old LFO becomes a mover as its sound loads (firmware/src/app/OldLfo.h, W100): how near it lands, each destination and shape.
 add_executable(prism_lfo_test audio/test_prism_lfo.cpp ${_pool_srcs} ../firmware/src/app/DemoSet.cpp)
 target_include_directories(prism_lfo_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_options(prism_lfo_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
