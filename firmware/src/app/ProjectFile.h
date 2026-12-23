@@ -7,6 +7,7 @@
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/roles/CardStore.h"
+#include "core/Crc32.h"
 
 // One project = one file on the SD card (NMPJ, below). A file is checked (magic, version, size, CRC) and every value is clamped into range
 // before it replaces the project, so a damaged card cannot crash the sequencer.
@@ -25,7 +26,6 @@ class ByteSource {
     virtual bool read(void* data, size_t len) = 0;
 };
 
-uint32_t crc32(const void* data, size_t len, uint32_t crc = 0);
 // The project file (NMPJ, below) with the registries (engines::paramsOf). DBPJ, the file before the type flip, has no importer.
 // The file's bytes into `out`, and their count; 0 if `room` does not hold them (nothing is written past it). `lib`: the samples the project's
 // numbers refer to (their names go into the file); null writes none.
