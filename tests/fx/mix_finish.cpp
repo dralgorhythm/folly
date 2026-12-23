@@ -101,9 +101,39 @@ void testInto() {
     printf("   INTO REVERB thrown: the biggest step %.4f, held up %.4f\n", turned, most);
     ok(turned < 1.2f * most, "INTO REVERB thrown between its ends never clicks");
 }
+
+// A lane's sample that is no sane number is left out of the mix, and only that one: the section asks four at a time.
+void testBadSamples() {
+    constexpr int kN = 32, kP = fx::FxSection::kSounds;
+    auto s = std::make_unique<fx::FxSection>();
+    s->init(44100.0f);
+    app::FxSettings fx;
+    app::defaultFx(fx);
+    s->apply(fx, 120);
+    std::vector<float> buf(2 * kP * kN, 0.0f), outL(kN, 0.0f), outR(kN, 0.0f);
+    float *l[kP], *r[kP], gain[kP];
+    for (int p = 0; p < kP; ++p) { l[p] = &buf[2 * p * kN]; r[p] = l[p] + kN; gain[p] = 0.5f; }
+    for (int i = 0; i < kN; ++i) { l[0][i] = 0.25f; r[0][i] = -0.25f; l[3][i] = r[3][i] = 0.125f; }
+    l[0][5] = NAN;
+    r[0][9] = -INFINITY;
+    l[0][14] = 17.0f;    // 8.5 after the fader: over
+    r[0][15] = 15.0f;    // 7.5: loud, and kept
+    s->process(l, r, gain, 1u << 0 | 1u << 3, outL.data(), outR.data(), kN);
+    bool laneL = true, laneR = true;
+    for (int i = 0; i < kN; ++i) {
+        laneL &= l[0][i] == (i == 5 || i == 14 ? 0.0f : 0.125f);
+        laneR &= r[0][i] == (i == 9 ? 0.0f : i == 15 ? 7.5f : -0.125f);
+    }
+    ok(laneL && laneR, "a bad sample becomes 0 in its lane and the others stay");
+    bool kept = true;
+    for (int i = 0; i < kN; ++i) kept &= l[3][i] == 0.0625f && std::isfinite(outL[i]) && std::isfinite(outR[i]);
+    ok(kept, "and neither the other lanes nor the mix hear of it");
+    ok(s->wrote() == (1u << 0 | 1u << 3), "the section says which lanes' buffers it left something in");
+}
 }  // namespace
 
 int main() {
+    testBadSamples();
     testGrit();
     testInto();
     printf(fails ? "\n%d FAILED\n" : "\nall good\n", fails);

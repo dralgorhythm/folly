@@ -14,6 +14,7 @@
     tools/board_cost.py [FIRMWARE_BUILD] --watch FILE        the dearest block of WATCHED against FILE's, which it writes anew: a rise of more than RISE is a warning
                                                              with the commits since, a block that would come late exits 1 (main's run in CI does it, #1538)
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code ran and waited, and for which data, in one block (rows and blocks as printed)
+    tools/board_cost.py [FIRMWARE_BUILD] --why ROW mean      ... in the average block of the song: what decides how much more fits
     tools/board_cost.py [FIRMWARE_BUILD] --itcm              choose the functions that run from ITCM and write firmware/platform/itcm_functions.ld: those
                                                              the songs' dearest blocks wait for, with and without effects. About ten minutes; then
                                                              tools/gen_itcm.py says what the list does to each engine, World and effect alone
@@ -23,8 +24,9 @@ board PLATE spent two thirds of its time there. This plays whole songs (tests/qe
 (tests/qemu/boardmem.c), with the instrument, the project, the stack and the ITCM list where the board has them.
 
 COSTS below were fitted to 26 timings of cards K7 and K10 (docs/BOARD_TESTING.md): 10% off on average, up to a third on the small parts. Trust a
-difference between two builds more than one number, and a card more than either. Room is what could still be added to every block: today (the
-dearest block may take 93%), and with sound made one block ahead when it may take 75% of the processor (DBOY_AUDIO_AHEAD).
+difference between two builds more than one number, and a card more than either. Room is what could still be added to every block: `alone` before the
+dearest block takes 93%, where the load control begins to take things away, and `ahead` before a block is late or the sound takes 75% of the
+processor. Sound is made one block ahead (DBOY_AUDIO_AHEAD), so a block over its own time borrows from the next.
 
 FIRMWARE_BUILD (default firmware/build) as for qemu_kernels.py. About three minutes on four cores.
 """
@@ -38,7 +40,7 @@ from mem_ratchet import itcm_budget
 
 COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "flash": 60}   # cycles
 BLOCK = 520e6 * 32 / 44100
-LATE, AHEAD = 0.93, 0.75   # of a block: the dearest one today; the mean over a quarter of a second, one block ahead
+LATE, AHEAD = 0.93, 0.75   # of a block: one that has only its own time; the mean over a quarter of a second
 QUARTER = 344              # blocks
 FIRST_STARTER = 3          # its row (tests/qemu/board.cpp Row)
 STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
@@ -161,12 +163,15 @@ def lane_effects(names):
     return ([ids[n] for n in names] + [0, 0, 0])[:3]
 
 
+WHY_MEAN = 400   # blocks
+
+
 def table(board, blocks, rows, slots, control):
     rows = rows or range(int(board.run([]).split()[0]))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         played = list(pool.map(lambda r: board.run([r, r + 1, blocks, *slots, control], board.plugin), rows))
     dearest = []   # (song, % of a block, the block)
-    print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'today':>5} {'ahead':>5}   % of a block" + (" | late, rungs, own effects left" if control else ""))
+    print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'alone':>5} {'ahead':>5}   % of a block" + (" | late, rungs, own effects left" if control else ""))
     for r, out in zip(rows, played):
         if out.count("\n") < 3:
             sys.exit(f"row {r} did not play to its end")
@@ -179,7 +184,7 @@ def table(board, blocks, rows, slots, control):
         dearest.append((name, share(took[most]), most + blocks - len(took)))
         print(f"{r:>3} {name:<17} {share(sum(took) / len(took)):5.1f} {share(took[most]):5.1f} {most + blocks - len(took):>6} | {lanes:5.1f} {sampler:5.1f} {fx:5.1f} {reverb:6.1f} "
               f"{seq:5.1f} |       {share(room(took, False)):5.1f} {share(room(took, True)):5.1f}" +
-              (f"                | {late(took, control == 2):4}, {int(held.split()[1]) / 10:4.1f}, {int(held.split()[3]) / 1000:4.1f} voices' worth" if control else ""))
+              (f"                | {late(took, True):4}, {int(held.split()[1]) / 10:4.1f}, {int(held.split()[3]) / 1000:4.1f} voices' worth" if control else ""))
     return dearest
 
 
@@ -294,21 +299,38 @@ def self_test():
     print("board_cost self-test: a rise is reported once, and small steps add up")
 
 
-def why(board, tmp, row, block, slots, control):
-    log = os.path.join(tmp, "why.txt")
-    board.run([row, row + 1, max(block + 2, 601), *slots, control], f"{board.plugin},from={block + 1},to={block + 1},log={log}")   # (block 0 is mark 1; one block more, or the end of the run is in it)
+def logged(board, args, blocks, stem):
+    """What the blocks of that list fetched and ran, as [program counter, address, kind, times]."""
+    log, only = stem + ".log", stem + ".only"
+    with open(only, "w") as f:
+        f.write(" ".join(str(b + 1) for b in blocks))   # (block 0 is mark 1)
+    row, *rest = args
+    board.run([row, row + 1, max(max(blocks) + 2, 601), *rest], f"{board.plugin},from=0,to={max(blocks) + 1},only={only},log={log}")   # (one block more, or the end of the run is in it)
+    with open(log) as f:
+        return [(int(pc, 16), int(a, 16), kind, int(n)) for pc, a, kind, n in map(str.split, f)]
+
+
+def spread(blocks, count):
+    """`count` blocks evenly over a song's `blocks`, its warm-up not among them. Their distance is odd, so they don't all fall on the same place in a step."""
+    first = 600
+    step = max(1, (blocks - first) // count) | 1
+    return list(range(first, blocks, step))
+
+
+def why(board, tmp, row, block, blocks, slots, control):
+    which = spread(blocks, WHY_MEAN) if block == "mean" else [int(block)]
     code, data, kinds, ran = (collections.Counter() for _ in range(4))
-    for line in open(log):
-        pc, a, kind, n = line.split()
-        cost = int(n) * COSTS[kind]
+    for pc, a, kind, n in logged(board, (row, *slots, control), which, os.path.join(tmp, "why")):
+        n /= len(which)
+        cost = n * COSTS[kind]
         if kind == "insn":
-            ran[board.name(int(pc, 16))] += cost
+            ran[board.name(pc)] += cost
             continue
-        kinds[kind] += int(n)
-        code[board.name(int(pc, 16))] += cost
+        kinds[kind] += n
+        code[board.name(pc)] += cost
         if kind != "flash":
-            data[board.name(int(a, 16))] += cost
-    print("lines fetched:", ", ".join(f"{k} {n}" for k, n in kinds.most_common()), f"= {100 * sum(code.values()) / BLOCK:.1f}% of a block")
+            data[board.name(a)] += cost
+    print("lines fetched:", ", ".join(f"{k} {n:.0f}" for k, n in kinds.most_common()), f"= {100 * sum(code.values()) / BLOCK:.1f}% of a block")
     for title, count in ((f"code that ran, {100 * sum(ran.values()) / BLOCK:.1f}% of a block", ran), ("code that waited", code), ("data it waited for", data)):
         print(f"\n{title}, cycles")
         for name, c in count.most_common(20):
@@ -332,14 +354,11 @@ def itcm(build, tmp):
 
     def waits(n):
         (weight, slots, row), blocks, lines = jobs[n], most[n], collections.Counter()
-        log, only = os.path.join(tmp, f"itcm{n}.txt"), os.path.join(tmp, f"only{n}.txt")
-        open(only, "w").write(" ".join(str(b + 1) for b in blocks))   # (block 0 is mark 1)
-        board.run([row, row + 1, max(blocks) + 2, *slots], f"{board.plugin},from=0,to={max(blocks) + 1},only={only},log={log}")
-        for pc, _, kind, times in map(str.split, open(log)):
+        for pc, _, kind, times in logged(board, (row, *slots), blocks, os.path.join(tmp, f"itcm{n}")):
             if kind == "flash":
-                a, length, name = code[bisect.bisect_right(code, (int(pc, 16), 1 << 40, "")) - 1]
-                if int(pc, 16) < a + length:
-                    lines[name] += weight * int(times) / len(blocks)
+                a, length, name = code[bisect.bisect_right(code, (pc, 1 << 40, "")) - 1]
+                if pc < a + length:
+                    lines[name] += weight * times / len(blocks)
         return lines
 
     names, used = [], 0
@@ -373,7 +392,7 @@ def main():
     ap.add_argument("--kits", nargs="?", const="", metavar="BASE")
     ap.add_argument("--watch", metavar="FILE")
     ap.add_argument("--self-test", action="store_true")
-    ap.add_argument("--why", nargs=2, type=int, metavar=("ROW", "BLOCK"))
+    ap.add_argument("--why", nargs=2, metavar=("ROW", "BLOCK"))
     a = ap.parse_args()
     if a.self_test:
         return self_test()
@@ -388,7 +407,7 @@ def main():
             return check_kits(board, tmp, a.kits)
         if a.watch:
             return watch(board, tmp, os.path.abspath(a.watch))
-        why(board, tmp, *a.why, slots, control) if a.why else table(board, a.blocks, a.rows, slots, control)
+        why(board, tmp, int(a.why[0]), a.why[1], a.blocks, slots, control) if a.why else table(board, a.blocks, a.rows, slots, control)
 
 
 if __name__ == "__main__":

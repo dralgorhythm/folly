@@ -207,6 +207,7 @@ bool FxSection::ducking() const {
 }
 
 void FxSection::process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n) {
+    wrote_ = 0;
     for (int off = 0; off < n; off += kChunk) {
         const int m = n - off < kChunk ? n - off : kChunk;
         float* pl[kSounds];
@@ -298,6 +299,44 @@ __attribute__((noinline)) void FxSection::playPan(int p, float* l, float* r, int
     for (int i = 0; i < n; ++i) { l[i] *= gl += dl; r[i] *= gr += dr; }
 }
 
+// A part times its fader, in place, and added to the output. A sample that is not a sane number becomes 0. That is asked of four at a time: the sum
+// of their squares is under 64 only if each is between -8 and 8 (a NaN or an infinity fails it too), and if it is not, each is asked by itself.
+template <class Gain>
+__attribute__((always_inline)) static inline void addPart(float* xl, float* xr, float* outL, float* outR, int n, Gain gain) {
+    const auto one = [&](int i) {
+        const float gi = gain(i), l = xl[i] * gi, r = xr[i] * gi;
+        const float cl = fabsf(l) < 8.0f ? l : 0.0f, cr = fabsf(r) < 8.0f ? r : 0.0f;
+        xl[i] = cl;
+        xr[i] = cr;
+        outL[i] += cl;
+        outR[i] += cr;
+    };
+    constexpr int kFour = 4;
+    int i = 0;
+    for (; i + kFour <= n; i += kFour) {
+        float l[kFour], r[kFour], sum = 0.0f;
+#pragma GCC unroll 4
+        for (int k = 0; k < kFour; ++k) {
+            const float gi = gain(i + k);
+            l[k] = xl[i + k] * gi;
+            r[k] = xr[i + k] * gi;
+            sum += l[k] * l[k] + r[k] * r[k];
+        }
+        if (!(sum < 64.0f)) {
+            for (int k = 0; k < kFour; ++k) one(i + k);
+            continue;
+        }
+#pragma GCC unroll 4
+        for (int k = 0; k < kFour; ++k) {
+            xl[i + k] = l[k];
+            xr[i + k] = r[k];
+            outL[i + k] += l[k];
+            outR[i + k] += r[k];
+        }
+    }
+    for (; i < n; ++i) one(i);
+}
+
 void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base) {
     float duckEnv[kChunk];
     const bool keyed = (sounding >> duckKey_) & 1u;
@@ -331,28 +370,13 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         float* const xr = partR[p];
         if (ducking && duckAmt_[p] > 0.0f) {   // DUCK: the fader pumps (1 - amount * envelope), so the part's sends pump with it
             const float a = duckAmt_[p] * g;
-            for (int i = 0; i < n; ++i) {
-                const float gi = g - a * duckEnv[i];
-                const float l = xl[i] * gi, r = xr[i] * gi;
-                const float cl = fabsf(l) < 8.0f ? l : 0.0f, cr = fabsf(r) < 8.0f ? r : 0.0f;
-                xl[i] = cl;
-                xr[i] = cr;
-                outL[i] += cl;
-                outR[i] += cr;
-            }
-            continue;
+            addPart(xl, xr, outL, outR, n, [&](int i) { return g - a * duckEnv[i]; });
         }
-        for (int i = 0; i < n; ++i) {
-            const float l = xl[i] * g, r = xr[i] * g;
-            const float cl = fabsf(l) < 8.0f ? l : 0.0f, cr = fabsf(r) < 8.0f ? r : 0.0f;   // (-8 < x < 8, one compare; NaN fails it too)
-            xl[i] = cl;
-            xr[i] = cr;
-            outL[i] += cl;
-            outR[i] += cr;
-        }
+        else addPart(xl, xr, outL, outR, n, [g](int) { return g; });
     }
     uint32_t heard = 0;
     for (int k = 0; k < nLive; ++k) heard |= 1u << live[k];
+    wrote_ |= heard;
     for (uint32_t t = strips_ & ~heard; t; t &= t - 1) {   // a silent lane's knobs land, and its next hit finds nothing held
         lane::LaneStrip& s = rack_->strip[__builtin_ctz(t)];
         s.wake();

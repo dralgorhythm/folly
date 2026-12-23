@@ -108,7 +108,7 @@ Limits for every card since K9:
 
 | `part`, `view` and run | Pass |
 |---|---|
-| every run's block, every `part` and `view` line | `late_blocks` 0 and `overruns` 0, but for `5 LANES, PLAY FIVE TIMES`, `KITS` and `SONGS LOADED AND UNDONE`: read `block_gap_us_max` there (726 is a block) |
+| every run's block, every `part` and `view` line | `late_blocks` 0 (since #1491 an `overruns` alone is time borrowed from the next block and not heard: `behind_us_max` under 1,451 says it was paid back), but for `5 LANES, PLAY FIVE TIMES`, `KITS` and `SONGS LOADED AND UNDONE`: read `block_gap_us_max` there (726 is a block) |
 | songs, demo full | `load_max` 80% or less, `governor=0` |
 | full mix, voices, presets, chords on six lanes, `CARDS` | `load_max` under 100% |
 | views | `frame_us_max` under 33,000 (30 pictures a second). A picture that takes longer goes out over several (another World's backdrop, a knob that recolours a scene); `whole_us_max` is how long until all of it is there: 75,000 to 99,000 in WORLD CHOOSER as one picture on K10, longer while a knob keeps turning |
