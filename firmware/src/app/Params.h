@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Mover.h"
 #include "core/Capacity.h"
 #include "core/Id.h"

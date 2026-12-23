@@ -10,6 +10,7 @@
 #include <set>
 #include <vector>
 
+#include "app/FxParams.h"
 #include "app/Panel.h"
 #include "app/ListenFrom.h"
 #include "app/MoverTrail.h"
