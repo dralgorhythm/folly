@@ -317,6 +317,7 @@
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
     X(NoSongCopied, "NO SONG COPIED: C ON ONE COPIES IT") \
     X(MoversBusy, "ALL FOUR ARE BUSY: SET ONE TO OFF") \
+    X(OldLfo, "OLD LFO HERE: CLEAR ITS LOCKS OR TAKE") \
     X(KitStays, "@ IS NOT ONE YOU KEPT: IT STAYS") \
     X(KitNameTaken, "NAME TAKEN: CHARACTER TYPES ANOTHER") \
     X(KitNeedsName, "NO NAME: CHARACTER TYPES ONE") \

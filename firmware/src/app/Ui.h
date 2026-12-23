@@ -562,6 +562,7 @@ class Ui : public Panel, public ViewSource {
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, int d, const char* name);
     KnobRef knobOf(const Bind& bd, int d, const char* name);   // what a turn of this knob would move: turned a click and put back. kind None: no one value
+    void oldLfo();                                                    // MOD opened on a lane that plays PRISM's own LFO (UiMovers.cpp)
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
