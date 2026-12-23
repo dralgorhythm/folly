@@ -16,7 +16,7 @@ namespace app {
 using core::UnitId;
 
 // Places, append-only (the web state and docs/SCREENS.md name them by position).
-enum class Place : uint8_t { Home, World, Source, Step, Excite, Body, Colour, Listen, Fx, Mix, File, Deck, Memory, Info, Rec, Count };
+enum class Place : uint8_t { Home, World, Source, Step, Excite, Body, Colour, Movers, Fx, Mix, File, Deck, Memory, Info, Rec, Count };
 
 constexpr int kFacesPerKey = 3;   // design 11.2: the soft ceiling on faces (the slice report lists a key over it; it is not a wall)
 
