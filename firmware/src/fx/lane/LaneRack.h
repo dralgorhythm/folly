@@ -30,7 +30,7 @@ class LaneRack {
     void look(int lane) { const uint32_t bit = 1u << lane; busy_ = chain_[lane].idle() ? busy_ & ~bit : busy_ | bit; }
     LaneFxPool pool_;
     LaneChain chain_[cap::kLanes];
-    Settings set_[cap::kLanes];
+    Settings set_[cap::kLanes] = {};
     float bpm_ = 120.0f;
     uint32_t busy_ = 0, before_ = 0;
 };

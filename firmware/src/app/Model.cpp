@@ -474,6 +474,19 @@ void sanitize(Phrase& ph) {
     for (int i = ph.len; i < cap::kPhraseSteps; ++i) freshStep(ph.steps[i], kNewGate);
 }
 
+// A lane's own effects. `left`: how many more the song has lines for; the ones past it go. One this build lacks takes no line and stays as it is.
+static void sanitizeSlots(fx::lane::Settings& s, int& left, ParamsOf paramsOf) {
+    if (s.order >= fx::lane::kOrderCount) s.order = 0;
+    s.spare = 0;
+    for (fx::lane::Record& r : s.rec) {
+        int n = 0;
+        const bool known = r.effect != core::kNoUnit && paramsOf && paramsOf(r.effect, &n);
+        if (r.effect == core::kNoUnit || (known && left <= 0)) { r = {}; continue; }
+        if (known) --left;
+        sanitizeValues(r.v, cap::kFxValues, r.effect, paramsOf);
+    }
+}
+
 void sanitize(Project& pj, ParamsOf paramsOf) {
     pj.name[sizeof(pj.name) - 1] = 0;
     clampTo(pj.bpm, lim::kBpm.lo, lim::kBpm.hi);
@@ -489,6 +502,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     sanitizeMinted(pj);
     int nColour = 0;
     const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;
+    int left = cap::kLaneFxRunning;
     for (Sound& s : pj.sounds) {
         clampTo(s.preset, -1, 32000);   // an id; one the card no longer has shows no name
         clampTo(s.voices, 1, cap::kLaneVoices);
@@ -500,6 +514,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         sanitizeValues(s.params, cap::kSoundParams, s.engine, paramsOf);
         sanitizeValues(s.colour, cap::kColourParams, core::unit::Colour, paramsOf);
         for (Mover& m : s.movers) sanitize(m);
+        sanitizeSlots(s.slots, left, paramsOf);
     }
     sanitizeFx(pj.fx);
     for (int i = 0; i < cap::kProjectPhrases; ++i) {   // one slot per id: a second copy goes

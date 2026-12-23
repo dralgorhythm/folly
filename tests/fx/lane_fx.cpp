@@ -45,7 +45,7 @@ struct Lane {
     std::unique_ptr<LaneFxPool> pool = std::make_unique<LaneFxPool>();
     bool was = false;
     LaneChain chain;
-    Settings s;
+    Settings s = {};
     Lane() { pool->init(kSr, lines.data(), cap::kLaneFx); chain.init(pool.get()); }
     void put(int rec, const EffectDesc* d, int wet) {
         s.rec[rec].effect = d ? d->id : core::kNoUnit;
@@ -198,7 +198,7 @@ int main(int argc, char** argv) {
             lane.put(1, other, 300);
             lane.lay();
             const Heard h = play(lane, SINE, 5.0f, [&](int b) {
-                if (b == 1400) { lane.s.order[0] = 1; lane.s.order[1] = 0; lane.lay(); }
+                if (b == 1400) { lane.s.swap(0, 1); lane.lay(); }
                 if (b == 2400) { lane.s.rec[0].v[WET] = 1000; lane.lay(); }
                 if (b == 2800) { lane.s.rec[0].v[WET] = 0; lane.lay(); }
                 if (b == 3000) { lane.s.rec[0].v[WET] = 600; lane.lay(); }
@@ -480,7 +480,7 @@ int main(int argc, char** argv) {
         std::vector<uint32_t> lines(cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t)));
         pool->init(kSr, lines.data(), cap::kLaneFxRunning);
         std::vector<LaneChain> lanes(cap::kLanes);
-        Settings s;
+        Settings s = {};
         for (Record& r : s.rec) { r.effect = core::unit::LaneChorus; defaults(*find(r.effect), r.v); }
         for (LaneChain& c : lanes) { c.init(pool.get()); c.set(s, 120.0f); }
         bool sane = true;

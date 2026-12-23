@@ -23,6 +23,10 @@ void FxSection::init(float sr) {
     tone_.prepare(sr);
     comp_.prepare(sr);
     if (!rack_) rack_ = new lane::LaneRack;
+    if (laneLinesN_ < 0) {
+        ownLines_ = new uint32_t[(size_t)cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))];
+        setLaneLines(ownLines_, cap::kLaneFxRunning);
+    }
     rack_->init(sr, laneLines_, laneLinesN_);
     for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
     ampWaiting_ = false;

@@ -274,6 +274,16 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t sampler
             scope(c + offsetof(Mover, depth), 2, 2, true);
             guard(c + offsetof(Mover, rate), sizeof(Mover) - offsetof(Mover, rate));
         }
+        const size_t own = s + offsetof(Sound, slots);
+        for (int k = 0; k < cap::kLaneFx; ++k) {   // its own effects: which one it is and its MODEL are setup, WET and the rest are played
+            constexpr size_t kValues = offsetof(fx::lane::Record, v), kModelEnd = kValues + 4;   // (WET, MODEL: fx/lane/LaneFx.h)
+            const size_t r = own + (size_t)k * sizeof(fx::lane::Record);
+            guard(r, kValues);
+            scope(r + kValues, 2, 2, true);
+            guard(r + kValues + 2, 2);
+            scope(r + kModelEnd, sizeof(fx::lane::Record) - kModelEnd, 2, false);
+        }
+        guard(own + offsetof(fx::lane::Settings, order), sizeof(fx::lane::Settings) - offsetof(fx::lane::Settings, order));
         guard(s + offsetof(Sound, engine), offsetof(Sound, mute) - offsetof(Sound, engine));   // engine, preset, VOICES, PRIORITY (mute: a landing's)
         guard(s + offsetof(Sound, midiCh), 2);
     }

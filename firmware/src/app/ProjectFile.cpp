@@ -194,7 +194,7 @@ static_assert(kSliceMaps <= 255 && kLoopFits <= 255 && kSlices <= 255, "slice an
 // Section versions. A section's payload changes meaning: its version moves and an older reader skips it. Appending a field does not.
 constexpr uint16_t kSectionVersion = 1;
 // The size of one table record as written now (a reader takes what it knows of a longer one and defaults what a shorter one lacks).
-constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSliceBytes = 7, kChordSlotBytes = 2;
+constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSlotBytes = 2 + 2 * cap::kFxValues, kSliceBytes = 7, kChordSlotBytes = 2;
 enum LockKind : uint8_t { LK_PARAM, LK_STEP };   // append-only: a lock names a ParamId, or a step extra (LockStep)
 constexpr int kSkipChunk = 64;
 
@@ -395,6 +395,15 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
         o.u8(m.follow);
         for (int v : {(int)m.depth, (int)m.rate, (int)m.skew, (int)m.phase, (int)m.fade}) o.u16(v);
     }
+    const bool own = s.slots.any() || s.slots.order;
+    o.u8(own ? cap::kLaneFx : 0);   // (appended: the lane's own effects; an older file's sounds have none)
+    if (!own) return;
+    o.u8(kSlotBytes);
+    o.u8(s.slots.order);
+    for (const fx::lane::Record& r : s.slots.rec) {
+        o.u16(r.effect);
+        for (int v : r.v) o.u16(v);
+    }
 }
 // A LISTEN column of a file from before the movers: column i drove the engine's point i from a source kind, a slot and a reading.
 void moverOfListen(Cur& r, int i, Mover& m) {
@@ -446,6 +455,16 @@ int getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // what the file's sounds 
             m.skew = r.i16(0);
             m.phase = (uint16_t)r.u16(0);
             m.fade = (uint16_t)r.u16(0);
+        }
+        r.skip();
+    }
+    const int slots = c.u8(0), wide = slots ? c.u8(0) : 0;
+    if (slots) s.slots.order = (uint8_t)c.u8(0);
+    for (int i = 0; i < slots; ++i) {
+        Cur r = c.sub((uint32_t)wide);
+        if (i < cap::kLaneFx) {
+            s.slots.rec[i].effect = (UnitId)r.u16(core::kNoUnit);
+            for (int16_t& v : s.slots.rec[i].v) v = r.i16(0);
         }
         r.skip();
     }

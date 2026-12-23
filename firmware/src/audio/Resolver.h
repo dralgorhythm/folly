@@ -46,10 +46,10 @@ class Resolver {
     static constexpr int kSounds = app::kSounds;
     static constexpr int kWords = (int)(sizeof(sounds::Table) / 4);   // a sound's table, in the words recompose compares
     static_assert(sizeof(sounds::Table) % 4 == 0, "a sound is whole words");
-    static_assert(kWords <= 64, "a sound's dirty bits fit one uint64_t");
     // What recompose watches: the head (engine, preset, voices...), the engine's params (the words makePatch reads) and COLOUR (the sends
     // fx() hands the effects; X04 #138). The movers are read from the project, by audio/Movers.h.
     static constexpr int kWatched = (int)(offsetof(sounds::Table, movers) / 4);
+    static_assert(kWatched <= 64, "a sound's dirty bits fit one uint64_t");
     static constexpr int kColourWord = (int)(offsetof(sounds::Table, colour) / 4);
     static_assert(offsetof(sounds::Table, colour) % 4 == 0 && offsetof(sounds::Table, movers) % 4 == 0 &&
                       offsetof(sounds::Table, params) < offsetof(sounds::Table, colour) && offsetof(sounds::Table, colour) < offsetof(sounds::Table, movers),
@@ -63,7 +63,7 @@ class Resolver {
         over_ = kNoSound;
         fxBase_ = &pj.fx;
         fxReleaseAll();
-        for (int s = 0; s < kSounds; ++s) { eff_[s] = base_[s]; dirty_[s] = ~0ull >> (64 - kWords); gen_[s] = gen_[s] + 1; }
+        for (int s = 0; s < kSounds; ++s) { eff_[s] = base_[s]; dirty_[s] = ~0ull >> (64 - kWatched); gen_[s] = gen_[s] + 1; }
     }
 
     // ---- the audio interrupt

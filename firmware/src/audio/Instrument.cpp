@@ -81,6 +81,7 @@ DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, c
     if (!ring_) ring_ = new HitRing;
     seq_->setHitRing(ring_);
     syncParts();   // the parts' instruments, voices and patches as the project has them, before any request arrives
+    for (int l = 0; l < kSounds; ++l) setLaneFx(l, sound(l).slots);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -1046,6 +1047,14 @@ void Instrument::beginBlock() {
 #endif
     if (trialStep_ == kTrialKept) takeTrial();
     syncParts();
+    laySlots();
+}
+
+// The lanes' own effects as the song has them. A look costs a compare, so it is a lane a block, and every lane when sounds have just landed.
+void Instrument::laySlots() {
+    if (binding_ > 0) { for (int l = 0; l < kSounds; ++l) setLaneFx(l, sound(l).slots); return; }
+    slotTurn_ = slotTurn_ + 1 < kSounds ? slotTurn_ + 1 : 0;
+    setLaneFx(slotTurn_, sound(slotTurn_).slots);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
