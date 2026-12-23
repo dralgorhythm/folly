@@ -1,0 +1,1 @@
+| 2026-12-23 | A cheaper PRISM voice | No golden moves: 1,252 renders of old and new are the same to the bit. Ledger rows of PRISM fall 3 to 4% | Half of what PRISM costs in the shipped songs is what every voice pays, so the fall of a note is worked out in the output's own pass, and the low-pass has a loop of its own | Issue 1272 |
