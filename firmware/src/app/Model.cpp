@@ -676,17 +676,19 @@ int lockFromRuntime(uint8_t key, bool sampler) {
 }
 
 int runtimeLock(uint8_t key, bool sampler, int16_t* value) {
+    if (key < kLockColour) {   // the engine's own, which most locks are: asked first
+        if (!sampler) return key < kSynthPages * kParamsPerPage ? key : -1;
+        static const uint8_t kLanePage[kLanePages] = {PG_SMP, PG_SFLT, PG_SAMP, PG_MOD, PG_GRIT, PG_SLC, PG_LOOP};   // lanePageIndex's inverse
+        const int li = key / kParamsPerPage;
+        return li < kLanePages ? app::lockKey(kLanePage[li], key % kParamsPerPage) : -1;
+    }
     if (key == kLockColour + engines::colour::DELAY || key == kLockColour + engines::colour::REVERB) {
         *value = sendFromColour(*value);
         return app::lockKey(PG_FXSEND, key == kLockColour + engines::colour::DELAY ? 0 : 1);
     }
+    if (key < kLockColour + cap::kColourParams) return kRtColourLock + (key - kLockColour);   // the lane's COLOUR for the step
     if (key >= kLockFx && key < kLockFx + app::kFxLockRows) return app::kRtFxLock + (key - kLockFx);
-    if (key >= kLockColour && key < kLockColour + cap::kColourParams) return kRtColourLock + (key - kLockColour);   // the lane's COLOUR for the step
-    if (key >= kLockColour) return key >= kLockSlot && key < kLockEnd ? kRtSlotLock + (key - kLockSlot) : -1;
-    if (!sampler) return key < kSynthPages * kParamsPerPage ? key : -1;
-    static const uint8_t kLanePage[kLanePages] = {PG_SMP, PG_SFLT, PG_SAMP, PG_MOD, PG_GRIT, PG_SLC, PG_LOOP};   // lanePageIndex's inverse
-    const int li = key / kParamsPerPage;
-    return li < kLanePages ? app::lockKey(kLanePage[li], key % kParamsPerPage) : -1;
+    return key >= kLockSlot && key < kLockEnd ? kRtSlotLock + (key - kLockSlot) : -1;
 }
 
 int16_t sendToColour(int send) { return (int16_t)((send * 1000 + 63) / 127); }   // an effects send (0..127) as COLOUR's 0..1000
