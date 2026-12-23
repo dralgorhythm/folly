@@ -29,6 +29,9 @@ struct MoverSum {
     float point[cap::kListenPoints];   // the engine's points, -1..1 (engines::ModIn::listen)
     float lane[app::kLaneTargets];     // PITCH in octaves (engines::ModIn::bend); the others -1..1 of the knob's whole way
 
+    uint32_t slots;                    // the lane's own effects: which of them have something (target - MTGT_SLOT), and how much, -1..1. The others aren't written
+    float slot[app::kSlotTargets];
+
     // What a sounding note has of its own (MoverHost::note): the movers that go by its hit, on a target each voice reads.
     enum class Own : uint8_t { No, Run, Held, Glide };   // a wave that runs from the note; a value it took; VEL or VALUE, gliding to its own
     struct Each { const app::Mover* mover; uint32_t seed; float gain, mine; Own own; uint8_t target; bool vel, fresh; };
@@ -85,6 +88,7 @@ class MoverHost {
         for (MoverSum::Each& e : out.each) e.own = MoverSum::Own::No;
         out.close = 1.0f;
         out.notes = false;
+        out.slots = 0;
         for (int i = 0; i < cap::kMovers; ++i) {
             Run& R = L.run[i];
             const app::Mover& m = movers[i];
@@ -97,6 +101,7 @@ class MoverHost {
         out.whole[NoteMove::kBend] = out.lane[0];
         for (float& v : out.point) v = lean::fclamp(v, -1.0f, 1.0f);
         for (float& v : out.lane) v = lean::fclamp(v, -1.0f, 1.0f);
+        for (uint32_t m = out.slots; m; m &= m - 1) { float& v = out.slot[__builtin_ctz(m)]; v = lean::fclamp(v, -1.0f, 1.0f); }
     }
 
     app::MoverNow view(int lane, int i) const { const Run& R = lanes_[lane].run[i]; return {R.out, R.phase}; }
@@ -187,11 +192,16 @@ class MoverHost {
     static bool allowed(uint8_t target, const engines::ListenPoint* points, bool bends) {
         if (target < cap::kListenPoints) return points && points[target].name && points[target].modes;
         if (target == app::MTGT_PITCH) return bends;
-        return target > app::MTGT_PITCH && target < app::kMoverTargetsEnd;
+        return (target > app::MTGT_PITCH && target < app::kMoverTargetsEnd) || app::isSlotTarget(target);
     }
     static void add(MoverSum& out, uint8_t target, float v) {
         if (target < cap::kListenPoints) out.point[target] += v;
-        else out.lane[target - app::MTGT_PITCH] += v;
+        else if (target < app::MTGT_SLOT) out.lane[target - app::MTGT_PITCH] += v;
+        else {
+            const int i = target - app::MTGT_SLOT;
+            out.slot[i] = (out.slots >> i) & 1 ? out.slot[i] + v : v;
+            out.slots |= 1u << i;
+        }
     }
 
     static float reading(const Lane& L, const Block& b, uint8_t source) {

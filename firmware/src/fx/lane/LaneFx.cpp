@@ -26,10 +26,10 @@ const EffectDesc* find(UnitId id) {
 void defaults(const EffectDesc& d, int16_t* v) {
     for (int i = 0; i < cap::kFxValues; ++i) v[i] = i < d.nParams ? d.params[i].def : 0;
 }
-DBOY_COLD Units unitsOf(const Settings& s) {
+DBOY_COLD Units unitsOf(const Settings& s, uint8_t opened) {
     Units u;
     for (int k = 0; k < cap::kLaneFx; ++k) {
-        const EffectDesc* d = s.rec[k].v[WET] > 0 ? find(s.rec[k].effect) : nullptr;
+        const EffectDesc* d = s.rec[k].v[WET] > 0 || ((opened >> k) & 1u) ? find(s.rec[k].effect) : nullptr;
         u.full[k] = d ? d->cost(s.rec[k].v) : 0.0f;
         u.lite[k] = d && d->liteCost ? d->liteCost(s.rec[k].v) : u.full[k];
     }

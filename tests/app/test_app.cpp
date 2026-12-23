@@ -6189,6 +6189,13 @@ static void testPresetFx() {
         fx::lane::Settings& t = n.pj->sounds[lane].slots;
         t = s;
         setLock(n.pj->grounds[3], stepPos(lane, 0), slotLockKey(1, 2), 900);
+        Mover* const mv = n.pj->sounds[lane].movers;
+        mv[2] = mv[3] = Mover{};
+        mv[2].source = mv[3].source = moverWorld(0, 0);
+        mv[2].depth = mv[3].depth = 500;
+        mv[2].target = slotTarget(0, 0);   // on the player's own DELAY
+        mv[3].target = slotTarget(1, 1);   // on the amp that came with the sound
+        const auto onRecord = [&](int r) { int c = 0; for (int i = 0; i < cap::kMovers; ++i) c += mv[i].source != MSRC_OFF && isSlotTarget(mv[i].target) && slotRecord(mv[i].target) == r; return c; };
         n.key(Key::PartK);
         int row = 0;
         while (row < n.ui->browseCount() && brings(n.ui->browseItem(row)) != 0) ++row;
@@ -6196,7 +6203,9 @@ static void testPresetFx() {
         n.key(Key::Ok);
         ok(soundsAmp(t) < 0 && !memcmp(&t.rec[0], &mine, sizeof mine) && t.rec[1].effect == core::kNoUnit, "the next sound takes it out, and nothing else");
         ok(n.pj->grounds[3].nLocks == 0, "with the steps' locks on it, in every Ground");
+        ok(onRecord(0) == 1 && onRecord(1) == 0, "and the mover on it; the one on the player's own effect stays");
         n.key(Key::SongK);
+        ok(onRecord(1) == 1, "undo brings that mover back");
         ok(soundsAmp(t) == 1 && lockValue(n.pj->grounds[3], stepPos(lane, 0), slotLockKey(1, 2), -1) == 900, "undo brings both back");
     }
     // a preset whose file cannot be read: a toast, and nothing changes
