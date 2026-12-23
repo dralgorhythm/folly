@@ -271,23 +271,26 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
             scope(s + offsetof(Sound, params) + (kGlob + kParamsPerPage) * 2, (cap::kSoundParams - kGlob - kParamsPerPage) * 2, 2, false);
         } else scope(s + offsetof(Sound, params), cap::kSoundParams * 2, 2, false);
         scope(s + offsetof(Sound, colour), sizeof(Sound::colour), 2, false);
+        const bool effects = (kinds >> (16 + i)) & 1;   // count-ok: the high half
+        static_assert(offsetof(Sound, slots) == offsetof(Sound, movers) + sizeof(Sound::movers), "a lane without effects: its slots go with the last mover's setup");
         for (int k = 0; k < cap::kMovers; ++k) {   // a mover's source, target and shape are setup; its DEPTH is played
             const size_t c = s + offsetof(Sound, movers) + (size_t)k * sizeof(Mover);
             guard(c, offsetof(Mover, depth));
             scope(c + offsetof(Mover, depth), 2, 2, true);
-            guard(c + offsetof(Mover, rate), sizeof(Mover) - offsetof(Mover, rate));
+            guard(c + offsetof(Mover, rate), sizeof(Mover) - offsetof(Mover, rate) + (k + 1 == cap::kMovers && !effects ? sizeof(Sound::slots) : 0));
         }
-        const size_t own = s + offsetof(Sound, slots);
-        if (!((kinds >> (16 + i)) & 1)) guard(own, offsetof(fx::lane::Settings, order));   // count-ok: the high half
-        else for (int k = 0; k < cap::kLaneFx; ++k) {   // its own effects: which one it is and its MODEL are setup, WET and the rest are played
-            constexpr size_t kValues = offsetof(fx::lane::Record, v), kModelEnd = kValues + 4;   // (WET, MODEL: fx/lane/LaneFx.h)
-            const size_t r = own + (size_t)k * sizeof(fx::lane::Record);
-            guard(r, kValues);
-            scope(r + kValues, 2, 2, true);
-            guard(r + kValues + 2, 2);
-            scope(r + kModelEnd, sizeof(fx::lane::Record) - kModelEnd, 2, false);
+        if (effects) {   // its own effects: which one it is and its MODEL are setup, WET and the rest are played
+            const size_t own = s + offsetof(Sound, slots);
+            for (int k = 0; k < cap::kLaneFx; ++k) {
+                constexpr size_t kValues = offsetof(fx::lane::Record, v), kModelEnd = kValues + 4;   // (WET, MODEL: fx/lane/LaneFx.h)
+                const size_t r = own + (size_t)k * sizeof(fx::lane::Record);
+                guard(r, kValues);
+                scope(r + kValues, 2, 2, true);
+                guard(r + kValues + 2, 2);
+                scope(r + kModelEnd, sizeof(fx::lane::Record) - kModelEnd, 2, false);
+            }
+            guard(own + offsetof(fx::lane::Settings, order), sizeof(fx::lane::Settings) - offsetof(fx::lane::Settings, order));
         }
-        guard(own + offsetof(fx::lane::Settings, order), sizeof(fx::lane::Settings) - offsetof(fx::lane::Settings, order));
         guard(s + offsetof(Sound, engine), offsetof(Sound, mute) - offsetof(Sound, engine));   // engine, preset, VOICES, PRIORITY (mute: a landing's)
         guard(s + offsetof(Sound, midiCh), 2);
     }

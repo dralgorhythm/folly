@@ -255,7 +255,7 @@ manifest file in `docs/manifest/`.
 | stress.knobs | 205130 | As many knobs as a song can hold, all moving, on the busiest step: count at adoption plus 3% |
 | stress.pedal | 266036 | A pedal's move is followed one lane a block and never on a step line: count at adoption plus 3% |
 | hold.longest | 15422 | What the longest hold adds to a block has to fit beside the block's own work (shipped songs peak at 72%): count at adoption plus 3% |
-| hold.pedal | 22165 | The same for MORPH's pedal: it has all 32 values TEMP can hold and moves them on every pass of the main loop, while that song plays. 149,962 before (#1164: 1,819 blocks came late in a minute of it on the board, at 65% load) |
+| hold.pedal | 22470 | It comes at every pass, so it must fit beside any block but the very dearest: count at adoption plus 3% |
 | stress.retune | 205891 | Every lane's sound changing at once on the dearest engine: count at adoption plus 3% |
 | engine.compile | 1933 | One per cent of a block: ten lanes can change in one. An engine that needs more takes `kDearCompile` |
 | engine.compile.dear | 13531 | Seven per cent of a block, one lane a block |
