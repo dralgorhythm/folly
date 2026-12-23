@@ -74,7 +74,7 @@ void Ui::bindings(Bind b[8]) const {
     knobPlaces(b);
     if (!ps.knobKey) return;
     const bool smp = isSamplerPart(ps.sel);
-    for (int i = 0; i < 8; ++i) {   // the knob key's big step: on a sample knob that is a folder
+    for (int i = 0; i < cap::kPageKnobs; ++i) {   // the knob key's big step: on a sample knob that is a folder
         const int knob = b[i].id == B::Root && smp ? PickLane : b[i].id == B::StepSample ? PickStep : b[i].id == B::Param && ps.page == PG_SMP && b[i].arg == 0 ? PickPage : -1;
         if (knob >= 0) { b[i].id = B::Folder; b[i].arg = (int8_t)knob; }
     }
