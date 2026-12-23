@@ -16,13 +16,14 @@ enum Phase : uint8_t { kIdle, kCall, kAnswer };
 
 constexpr int kMost = 20;                                    // the hits of a turn that are kept: its first
 constexpr int kTimes = 2;                                    // ROWDY says it all once more, over your next turn
+constexpr int kCallsKept = 2;                                // the one being written, the one being answered
 constexpr int kSaidBytes = (kMost * kTimes + 7) / 8;         // a bit a hit and time round
 constexpr int kVelBits = 7;
 constexpr uint8_t kQuiet = 255;                              // ticks since: this long or longer
 
 // Two calls: held answers still come out of the last one while the next is written.
 struct State {
-    uint16_t hit[2][kMost];                 // where in its turn, in steps of two ticks, << kVelBits | how strong
+    uint16_t hit[kCallsKept][kMost];        // where in its turn, in steps of two ticks, << kVelBits | how strong
     uint8_t  todo[kChannels][kSaidBytes];   // what each owl still has to say of the answered call
     int16_t  now;                           // ticks into the turn that opened last (under 0: its first hit came a little early)
     uint16_t since;                         // ticks since the answered call opened
@@ -30,8 +31,8 @@ struct State {
     uint16_t grid;                          // the ticks an answer can fall on, a bit for every two of a 16th
     uint8_t  sung[kChannels];               // ticks since each owl sang (kQuiet: long ago)
     uint8_t  heard;                         // ... and since the lane did
-    uint8_t  n[2];
-    uint8_t  set[2];                        // each call's TURN and WAIT, as they stood when it opened: turn | wait << 2
+    uint8_t  n[kCallsKept];
+    uint8_t  set[kCallsKept];               // each call's TURN and WAIT, as they stood when it opened: turn | wait << 2
     uint8_t  order;                         // the owls, two bits each, the one quiet longest lowest
     uint8_t  way;                           // how each answers this turn, two bits an owl
     uint8_t  odd : 4, loud : 4;             // a bit an owl. MISCHIEF: its way is another's. And: it last sang out loud

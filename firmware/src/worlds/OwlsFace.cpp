@@ -140,7 +140,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         const bool sings = s.sung[i] < (s.loud >> i & 1 ? kSingLoud : kSingTicks), wings = (manners == kRowdy && !((i + at / (int)kTicksPerBeat) & 1)) || ((s.odd >> i & 1) && since >= 0 && since < kFlapTicks);
         look[i] = i >= awake ? kAsleep : wings && !(sings && manners == kRowdy) ? kFlap : sings ? kSing : manners == kPolite ? kSlim : manners == kRowdy || (theirs && at - turn >= kTurnHead) ? kFront : theirs || (i & 1) ? kHalf : kLeft;
     }
-    for (int pass = 0; pass < 2; ++pass)   // wings behind their neighbours
+    constexpr int kPasses = 2;   // spread wings, then the rest in front of them
+    for (int pass = 0; pass < kPasses; ++pass)
         for (int i = 0; i < kChannels; ++i) {
             if ((look[i] == kFlap) != !pass) continue;
             const Pose& p = kOwl[i][look[i]];
