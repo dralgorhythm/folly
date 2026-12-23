@@ -117,6 +117,15 @@ int main() {
         if ((r.missed > 0) != rule || !inOrder(r)) { check(false, "a random run"); break; }
     }
     check(late > runs / 20 && late < runs * 19 / 20, "the random runs hold both kinds");
+    // the busy spell: two renders with only an interrupt's change between them are one spell, a real pause ends it, and the clock may wrap
+    audio::BusySpell busy;
+    busy.begin(0xFFFFF000u); busy.end(0xFFFFFF00u);
+    check(busy.max == 0xF00, "one render is a spell");
+    busy.begin(0xFFFFFF80u); busy.end(0x1000u);
+    check(busy.max == 0x2000, "a render right after it makes the spell longer");
+    busy.begin(0x3000u); busy.end(0x4000u);
+    check(busy.max == 0x2000, "a pause ends the spell");
+
     printf("block_ahead: %d runs, %d of them late, %d failures\n", runs, late, failures);
     return failures ? 1 : 0;
 }

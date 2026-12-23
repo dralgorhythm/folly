@@ -30,13 +30,15 @@ class AudioEngine {
     void onBlock(int half);
 
 #if DBOY_AUDIO_AHEAD
-    // What a block sends besides sound (MIDI, sync). It is noted when the block is rendered and goes out when the block takes its place before the DMA.
+    // What a block sends besides sound (MIDI, sync). It is noted when the block is rendered and goes out when the block begins to play,
+    // however late the render was.
     struct Sends { uint32_t midi; uint8_t sync; };
     void setSends(Sends (*mark)(), void (*release)(const Sends&)) { mark_ = mark; release_ = release; }
     void startAhead();      // the render's interrupt on; before the DMA starts
     void renderAhead();     // that interrupt
     uint32_t turnAt() const { return turnAt_; }   // the block being rendered: the cycle it is counted from (Instrument::setBlockStart)
     volatile uint32_t behindMax = 0;              // the longest from a block's turn to its render's end, in cycles: over a budget, it borrowed
+    audio::BusySpell busy;                        // the longest the main loop had to wait for renders
 #endif
 
     // Budget for one block in CPU cycles at the current core clock (the "100%" of the CPU meter).
@@ -59,7 +61,7 @@ class AudioEngine {
     uint32_t words_[I2S_BLOCK_SIZE * I2S_CHANNEL_COUNT];
     Sends (*mark_)() = nullptr;
     void (*release_)(const Sends&) = nullptr;
-    Sends spareSends_ = {};
+    Sends spareSends_ = {}, nextSends_ = {};   // of the spare block, and of the block that plays next
     uint32_t turnAt_ = 0;
 #endif
     AudioRenderer* renderer_ = nullptr;

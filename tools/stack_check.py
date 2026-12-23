@@ -184,7 +184,7 @@ def main():
     audio, audio_chain = image.root(AUDIO)
     if any(re.search(r"^AudioEngine::renderAhead", n) for n in image.name.values()):
         render, chain = image.root(AHEAD)
-        audio, audio_chain = audio + render + FP_FRAME, chain + audio_chain
+        audio, audio_chain = audio + render + 2 * FP_FRAME, chain + audio_chain   # (and one between them: MIDI, a key, the knobs)
     used = loop + audio + 2 * FP_FRAME + OTHERS
     bad = size - used < SPARE
     print(f"{'FAIL ' if bad else ''}stack: {used} of {size} B at the deepest (main loop {loop}, audio interrupt {audio}, other interrupts {OTHERS + 2 * FP_FRAME}), {size - used} free, {SPARE} wanted")

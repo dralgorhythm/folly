@@ -22,7 +22,7 @@ class BlockAhead {
     };
 
     // The hand-over. `tx`: the DMA's two halves; `half`: the one that came free, the other begins to play now. `rx`: this half of the input, or null when
-    // nobody listens. True: the spare block is in place, and what it sends (MIDI, sync) may go.
+    // nobody listens. True: the spare block is in place, and plays next.
     bool handOver(uint32_t* tx, int half, const uint32_t* rx, uint32_t now) {
         if (waits_ >= 0) {   // the half that begins now was not written: its old block again, faded out, not cut off
             ++missed;
@@ -47,7 +47,7 @@ class BlockAhead {
     bool due() const { return !spare_; }
     // The turn to render for, or null at the start, for the block that becomes the spare: it has no turn of its own.
     const Turn* turn() const { return turns_ ? &turn_[first_] : nullptr; }
-    // With the hand-over held off. `had`: turn() gave one. True: a half was waiting, and the block is in it already.
+    // With the hand-over held off. `had`: turn() gave one. True: a half was waiting: the block is in it already, and plays next.
     bool finish(uint32_t* tx, const uint32_t* block, bool had) {
         if (had) { first_ = (first_ + 1) % kTurns; --turns_; }
         if (waits_ >= 0) { put(tx, block); return true; }
@@ -71,6 +71,23 @@ class BlockAhead {
     volatile int waits_ = -1;   // the half that came free and has no block yet, or -1
     volatile bool spare_ = false;
     uint32_t block_[Words] = {};
+};
+
+// How long the render runs without a pause for anything below it. While late blocks catch up, one run of its interrupt follows the last within a moment.
+class BusySpell {
+   public:
+    void begin(uint32_t now) { if (!ran_ || now - end_ > kPause) from_ = now; }
+    void end(uint32_t now) {
+        ran_ = true;
+        end_ = now;
+        if (now - from_ > max) max = now - from_;
+    }
+    volatile uint32_t max = 0;   // cycles
+
+   private:
+    static constexpr uint32_t kPause = 1000;   // cycles, 2 us: more than an interrupt's way out and in again
+    bool ran_ = false;
+    uint32_t from_ = 0, end_ = 0;
 };
 
 }  // namespace audio

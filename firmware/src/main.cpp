@@ -399,7 +399,7 @@ int main() {
     instrument.setControlOut(&midiControlQueue);      // PC, CC69 and the effects' CCs come back to the loop (midi/ControlMap.h)
     instrument.setClockInput(true);
 #if DBOY_AUDIO_AHEAD
-    // a block's messages and sync leave when the block goes to the codec, not when it is rendered: that moves with the load
+    // a block's messages and sync leave when the block begins to play, not when it is rendered: that moves with the load
     midi::holdOut();
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) { gSync = (uint8_t)(pulse | gate << 1); });
     instrument.setBlockStart([] { return audioEngine.turnAt(); });

@@ -98,7 +98,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
         DBOY_SD_CLKDIV, DBOY_CPU_520,
-        (unsigned long)gLcdPassUs);
+        (unsigned long)gLcdPassUs, DBOY_AUDIO_AHEAD);
     if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "boot_at");
     for (int i = 0; i < gBoot.count && n > 0 && n < (int)cap; ++i) n += snprintf(t + n, cap - n, " %s=%lu", gBoot.at[i].name, (unsigned long)gBoot.at[i].ms);
     if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "\r\n");

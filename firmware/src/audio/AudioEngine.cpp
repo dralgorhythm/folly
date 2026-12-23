@@ -20,9 +20,10 @@ static inline int32_t toInt32(float v) {
 }
 
 #if DBOY_AUDIO_AHEAD
-// SWPMI1 is a peripheral this board does not use: its line is the render's. One level under the audio DMA, above MIDI, the codec's bus and SysTick, and on a
-// level with the keys: what could not interrupt a render before still cannot, but for the interrupts that share the DMA's level (card, lights).
+// SWPMI1 is a peripheral this board does not use: its line is the render's. Two levels under the audio DMA. The level between is for what may not wait while late
+// blocks catch up, all of it short: the knobs, the keys' lines (there already), and both ends of MIDI, whose receiver holds 5 ms.
 static constexpr IRQn_Type kRenderIrq = SWPMI1_IRQn;
+static constexpr uint32_t kUrgentLevel = 1, kRenderLevel = 2;
 #endif
 
 void AudioEngine::onBlock(int half) {
@@ -43,7 +44,8 @@ void AudioEngine::onBlock(int half) {
     const uint32_t* const rx = &i2s_rxBuffer[half * I2S_BLOCK_SIZE * I2S_CHANNEL_COUNT];
 #if DBOY_AUDIO_AHEAD
     const uint32_t missed = ahead_.missed;
-    if (ahead_.handOver(i2s_txBuffer, half, recorder_ && recorder_->hears() ? rx : nullptr, t0) && release_) release_(spareSends_);
+    if (release_) release_(nextSends_);   // the block that begins to play now (or, if it is missing, the one before it again: nothing new)
+    if (ahead_.handOver(i2s_txBuffer, half, recorder_ && recorder_->hears() ? rx : nullptr, t0)) nextSends_ = spareSends_;
     NVIC_SetPendingIRQ(kRenderIrq);
 #else
     renderBlock(rx);
@@ -80,13 +82,16 @@ void AudioEngine::toCodec(uint32_t* out) const {
 
 #if DBOY_AUDIO_AHEAD
 void AudioEngine::startAhead() {
-    HAL_NVIC_SetPriority(kRenderIrq, 1, 0);
+    HAL_NVIC_SetPriority(USART1_IRQn, kUrgentLevel, 0);   // MIDI IN
+    HAL_NVIC_SetPriority(USART6_IRQn, kUrgentLevel, 0);   // MIDI OUT
+    HAL_NVIC_SetPriority(kRenderIrq, kRenderLevel, 0);
     HAL_NVIC_EnableIRQ(kRenderIrq);
 }
 
 void AudioEngine::renderAhead() {
     static const uint32_t silence[I2S_BLOCK_SIZE * I2S_CHANNEL_COUNT] = {};
     const uint32_t budget = budgetCycles();
+    busy.begin(perf::cycles());
     while (ahead_.due()) {
         const uint32_t t0 = perf::cycles();
         const auto* turn = ahead_.turn();
@@ -97,13 +102,12 @@ void AudioEngine::renderAhead() {
         const Sends sends = mark_ ? mark_() : Sends{};
         const uint32_t was = __get_PRIMASK();
         __disable_irq();
-        const bool placed = ahead_.finish(i2s_txBuffer, words_, turn != nullptr);
-        if (!placed) spareSends_ = sends;
+        (ahead_.finish(i2s_txBuffer, words_, turn != nullptr) ? nextSends_ : spareSends_) = sends;
         __set_PRIMASK(was);
-        if (placed && release_) release_(sends);
         const uint32_t end = perf::cycles();
         if (end - due > behindMax) behindMax = end - due;
         stats.add(end - t0, budget);
     }
+    busy.end(perf::cycles());
 }
 #endif
