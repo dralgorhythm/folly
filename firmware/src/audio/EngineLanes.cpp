@@ -298,8 +298,6 @@ void EngineLanes::drop(int lane, int slot, bool giveBack) {
     if (giveBack) pool_->release(s.v);
     unlock(lanes_[lane], s);
     s = Slot();
-    lanes_[lane].used &= ~(1u << slot);
-    --lanes_[lane].voices;
 }
 
 void EngineLanes::stopAll(int lane) { for (int j = 0; j < cap::kLaneVoices; ++j) drop(lane, j, true); }
@@ -404,8 +402,6 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
         if (own < 0) {
             memset(v, 0, L.d->voiceBytes);   // C3: the pool zeroes a voice when it binds it to an engine; all-zero is idle for every engine
             L.slots[pick].v = v;
-            L.used |= 1u << pick;
-            ++L.voices;
         }
     }
     Slot& s = L.slots[pick];
@@ -517,13 +513,13 @@ void EngineLanes::renderVoices(Lane& L, float* l, float* r, int n) {
     int calls = 0;
     void* vs[cap::kLaneVoices];
     int8_t at[cap::kLaneVoices];
-    for (uint32_t left = L.used; left;) {
-        const Slot& s = L.slots[__builtin_ctz(left)];
+    uint32_t done = 0;
+    for (int j = 0; j < cap::kLaneVoices; ++j) {
+        if (!L.slots[j].v || ((done >> j) & 1)) continue;
+        const Slot& s = L.slots[j];
         int nv = 0;
-        for (uint32_t t = left; t; t &= t - 1) {
-            const int k = __builtin_ctz(t);
-            if (alike(L, L.slots[k], s)) { vs[nv] = L.slots[k].v; at[nv++] = (int8_t)k; left &= ~(1u << k); }
-        }
+        for (int k = j; k < cap::kLaneVoices; ++k)
+            if (L.slots[k].v && alike(L, L.slots[k], s)) { vs[nv] = L.slots[k].v; at[nv++] = (int8_t)k; done |= 1u << k; }
         const uint32_t alive = L.parted || L.slides ? L.d->render(vs, nv, patchOf(L, s), modOf(L, s), l, r, n) : L.d->render(vs, nv, patchOf(L, s), L.mod, l, r, n);
         ++calls;
         for (int i = 0; i < nv; ++i)
@@ -541,9 +537,8 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
         L.clock += (uint32_t)n;   // the lane's time moves on with nothing sounding (an engine's free-running state catches up from it)
         return;
     }
+    float bl[kSeg] = {}, br[kSeg] = {};
     const bool mono = (L.d->flags & engines::kMono) != 0;
-    float bl[kSeg] = {}, br[kSeg];
-    if (!mono) memset(br, 0, sizeof br);
     L.mod.t = L.clock;
     if (L.slides) slideOn(L);
     renderVoices(L, bl, mono ? nullptr : br, n);
@@ -552,11 +547,16 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     L.clock += (uint32_t)n;
 }
 
-int EngineLanes::sounding(int lane) const { return lanes_[lane].voices; }
+int EngineLanes::sounding(int lane) const {
+    int k = 0;
+    for (const Slot& s : lanes_[lane].slots) k += s.v != nullptr;
+    return k;
+}
 
 bool EngineLanes::busy(int lane) const {
     const Lane& L = lanes_[lane];
-    return L.used || L.fade >= 0 || L.rest > 0 || pool_->fadesPlaying(&L) > 0 || colour::ringing(L.cs);
+    for (const Slot& s : L.slots) if (s.v) return true;   // (the first one says it: asked for every lane, in every part of a block a note starts)
+    return L.fade >= 0 || L.rest > 0 || pool_->fadesPlaying(&L) > 0 || colour::ringing(L.cs);
 }
 
 float EngineLanes::cost(int lane) const {

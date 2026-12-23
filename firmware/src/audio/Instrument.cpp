@@ -1543,7 +1543,6 @@ __attribute__((noinline)) void Instrument::renderSamplers(int frames) {
     float tl[kPiece], tr[kPiece];
     for (int p = 0; p < kSounds; ++p) {
         if (type_[p] != core::unit::Sampler && !sampler_[p].busy()) continue;
-        partFilled_ |= 1u << p;
         if (sampler_[p].busy()) sounding_ |= 1u << p;
         for (int off = 0; off < frames; off += kPiece) {
             const int n = frames - off < kPiece ? frames - off : kPiece;
@@ -1691,13 +1690,12 @@ void Instrument::render(float* left, float* right, int frames) {
         if (useFx) {
             outL_[p] = partL_[p];
             outR_[p] = partR_[p];
-            if ((partFilled_ >> p) & 1u) { memset(partL_[p], 0, sizeof partL_[p]); memset(partR_[p], 0, sizeof partR_[p]); }
+            for (int i = 0; i < frames; ++i) partL_[p][i] = partR_[p][i] = 0.0f;
         } else {
             outL_[p] = left;
             outR_[p] = right;
         }
     }
-    if (useFx) partFilled_ = 0;
     // three notes for a sound on trial, on a lane with none
     if (previewPart_ >= 0) {
         const uint64_t end = clock_ + (uint64_t)frames;
@@ -1788,7 +1786,6 @@ void Instrument::render(float* left, float* right, int frames) {
         for (uint32_t m = panAfter_; m; m &= m - 1) if (const int p = __builtin_ctz(m); lanes_->fader(p, frames, !(sounding_ & m & -m) && !fx_.lanes().ringing(p), fx_.lanePan(p))) panned |= m & -m;
         fx_.setPanned(panned);
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
-        partFilled_ |= sounding_ | fx_.wrote();
         if (meters) meterLanes(frames);
     } else fx_.satOut(sounding_);
     if (cyclesFn_) {

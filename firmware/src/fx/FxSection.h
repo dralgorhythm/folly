@@ -66,7 +66,6 @@ class FxSection {
     const lane::LaneStrip& strip(int part) const { return rack_->strip[part]; }
     // What pages read of the lanes' sound and the mix's. `look`: once a block, before the section is or is not run: true while a page asks, and then it has to run
     lane::LaneScope* scope() { return scope_; }
-    uint32_t wrote() const { return wrote_; }   // the parts the last process() left something in the buffers of (a bit each)
     bool look(int n) { return scoped_ = scope_ && scope_->running(n); }
     void shedLane(int part, uint8_t records, uint8_t lite) { rack_->shed(part, records, lite); }   // the governor's (LaneChain::shed)
     // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
@@ -201,7 +200,6 @@ class FxSection {
     lane::LaneRack* rack_ = nullptr;   // made in init (LaneRack's operator new says where)
     lane::LaneScope* scope_ = nullptr;   // on the heap (SDRAM on the board)
     bool scoped_ = false;
-    uint32_t wrote_ = 0;   // the parts with something in their buffers after process()
     uint32_t* laneLines_ = nullptr;
     int laneLinesN_ = -1;            // -1: nobody handed any
     uint32_t* ownLines_ = nullptr;   // 1.5 MB of SDRAM on the board, taken before the samples' share is sized

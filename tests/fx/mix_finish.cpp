@@ -128,7 +128,6 @@ void testBadSamples() {
     bool kept = true;
     for (int i = 0; i < kN; ++i) kept &= l[3][i] == 0.0625f && std::isfinite(outL[i]) && std::isfinite(outR[i]);
     ok(kept, "and neither the other lanes nor the mix hear of it");
-    ok(s->wrote() == (1u << 0 | 1u << 3), "the section says which lanes' buffers it left something in");
 }
 }  // namespace
 

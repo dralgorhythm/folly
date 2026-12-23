@@ -423,7 +423,6 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t duckSound_ = 0;        // the sound its last start had (duckStart)
     void duckStart(int offset);
     float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];
-    uint32_t partFilled_ = ~0u;     // those with anything but zeros in them (bit: sound): the others need no clearing
     uint32_t leaving_ = 0;               // the lanes whose engine goes at the next block's binding, and the last sample each put out
     float last_[app::kSounds][2] = {};
     float* outL_[app::kSounds] = {};
