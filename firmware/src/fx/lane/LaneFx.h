@@ -67,6 +67,9 @@ struct EffectDesc {
     // A cheaper way to sound nearly the same, for the governor, which takes it before it takes the effect. nullptr: it has none
     void  (*lite)(void* state, bool on) = nullptr;
     float (*liteCost)(const int16_t* v) = nullptr;
+    // An effect that shifts the phase of what it changes: turns the lane's own sound, in place, by as much, or the two cancel where WET mixes them.
+    // `wet` is where WET is; near 0 it must do next to nothing, for at 0 it is not called. nullptr: the effect keeps step
+    void  (*turn)(void* state, float* l, float* r, int n, float wet) = nullptr;
 };
 
 constexpr bool fitsCaps(const EffectDesc& d) {
