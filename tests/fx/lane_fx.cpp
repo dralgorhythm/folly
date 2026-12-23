@@ -343,7 +343,16 @@ int main(int argc, char** argv) {
         };
         const float room = std::max(turned(core::unit::LaneRoom, 0, 2), turned(core::unit::LaneRoom, 1, 3)), amp = turned(core::unit::LaneAmp, 0, 4);
         printf("     sharpest corner: ROOM %.4f, AMP %.4f\n", room, amp);   // (0.045 and 0.009 before #1414)
-        ok(room < 0.008f && amp < 0.005f, "ROOM and AMP change preset under a held note: no tick");
+        ok(room < 0.008f && amp < 0.0035f, "ROOM and AMP change preset under a held note: no tick");
+    }
+    {   // AMP's BASS thrown from end to end under a held note: the filters get there in steps too small to hear (0.015 in one go)
+        Lane lane;
+        lane.put(0, find(core::unit::LaneAmp), 1000);
+        lane.s.rec[0].v[MODEL] = 0;
+        lane.lay();
+        const float jump = play(lane, SINE, 5.0f, [&](int b) { if (b > 400 && b % 300 == 0) { lane.s.rec[0].v[kOwn + 1] = b / 300 % 2 ? 120 : -120; lane.lay(); } }).jump;   // count-ok: its ends
+        printf("     AMP's BASS thrown: %.4f\n", jump);
+        ok(jump < 0.006f, "AMP's BASS glides");
     }
     {   // a tail, then silence, then nothing
         bool rang = true, slept = true;

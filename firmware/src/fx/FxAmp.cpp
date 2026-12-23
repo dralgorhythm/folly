@@ -9,6 +9,7 @@ namespace fx {
 using nemesis::dsp::GampEffect;
 
 static const float kRestMs = 500.0f;     // the power amp's sag and the DC blockers have settled: what is left is small on the next note
+static const int kSettle = 256;          // samples a new model runs before it is heard: it starts empty in the middle of a wave, and LEAD makes a crack of that
 static const float kSilent = 1e-7f;      // -140 dBFS: the amp's own gain, near 60 dB at the most, lifts anything louder toward hearing
 
 DBOY_COLD void FxAmp::prepare(float sr) {
@@ -60,6 +61,7 @@ bool FxAmp::process(float* l, float* r, int n) {
     } else if (fade_.cur > 0.02f) {
         fade_.tgt = 0.0f;                                  // a new model (or LITE in or out): fade out first
     } else {
+        settle_ = primed_ ? kSettle : 0;                   // (the first of all starts with its note)
         apply();                                           // switch at the bottom, then fade in
         quiet_ = 0;
         fade_.tgt = 1.0f;
@@ -83,7 +85,7 @@ bool FxAmp::process(float* l, float* r, int n) {
         return true;
     }
     for (int i = 0; i < n; ++i) {
-        float f = primed_ ? fade_.next() : 0.0f;
+        float f = settle_ > 0 ? (--settle_, fade_.cur) : primed_ ? fade_.next() : 0.0f;
         f *= f * (3.0f - 2.0f * f);   // flat at both ends: no corner where it starts, and the switch at the bottom is 58 dB down
         l[i] = l[i] * (1.0f - f) + a[i] * f;
         r[i] = r[i] * (1.0f - f) + a[i] * f;
@@ -96,6 +98,7 @@ void FxAmp::reset() {
     lite_.reset();
     quiet_ = 0;
     fade_.snap(0.0f);
+    settle_ = 0;
     primed_ = false;
 }
 
@@ -105,6 +108,7 @@ DBOY_COLD void FxAmp::begin(const AmpSettings& s) {
     apply();
     amp_.reset();   // (its knobs land)
     quiet_ = 0;
+    settle_ = 0;
     fade_.snap(1.0f);
 }
 
