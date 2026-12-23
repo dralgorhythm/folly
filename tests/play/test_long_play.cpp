@@ -139,6 +139,7 @@ struct PlayServices : HostServices {   // the board's services: HostServices' ca
     float listenOut(int l, int p) override { return inst->listenOut(l, p); }
     MoverNow moverNow(int l, int i) override { return inst->moverNow(l, i); }
     float slotSweep(int l, int r) override { return inst->slotSweep(l, r); }
+    uint8_t slotsResting(int l) override { return inst->slotsResting(l); }
     bool worldView(int s, worlds::SlotView& o) override { return inst->worldView(s, o); }
     void auditionSample(int s) override { inst->auditionSample(s); }
     void auditionSlice(int s, int k) override { inst->auditionSlice(s, k); }

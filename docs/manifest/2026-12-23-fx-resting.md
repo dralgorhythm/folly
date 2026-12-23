@@ -1,0 +1,1 @@
+| 2026-12-23 | An effect that rests says so (#1193) | None: a new state, fx_resting | When the load control holds an effect off, its page on FX dims as OFF does and its title says RESTING; its name in the chain dims too. Before, only a passing message said that some effect had gone | A player hears which of the chosen effects are gone, and that they come back |

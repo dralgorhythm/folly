@@ -283,6 +283,25 @@ void offInAGround() {
     ok(p.r.ui->slotPages().offHere(), "and turned back, it is off again");
 }
 
+// What the load control holds off says so on its page: the player who chose it hears why it is gone
+void restsUnderLoad() {
+    Player p;
+    for (int i = 0; i < 3; ++i) p.r.holds(kBass, i, i == 1 ? LaneRoom : LaneCrush);
+    p.press(Key::ModK);
+    const auto title = [&] { app::Text t; p.r.ui->slotPages().title(t); return std::string(t.c_str()); };
+    const std::string before = title();
+    ok(before.find("RESTING") == std::string::npos && !p.r.ui->slotPages().rests(0), "an effect that is heard does not rest");
+    p.r.sv.restingNow[kBass] = 1;
+    ok(title().find("RESTING") != std::string::npos, "held off by the load control, its title says RESTING: " + title());
+    ok(p.r.ui->slotPages().rests(0) && !p.r.ui->slotPages().rests(1), "and only it");
+    p.turn(kPlace, 0);
+    p.r.shiftKey(Key::Ok);
+    ok(title().find("OFF") != std::string::npos && title().find("RESTING") == std::string::npos, "switched off by the player, OFF is the word: " + title());
+    p.r.shiftKey(Key::Ok);
+    p.r.sv.restingNow[kBass] = 0;
+    ok(title() == before, "and with room again the title is as it was");
+}
+
 void stepLocks() {
     Player p;
     bassSong(p);
@@ -482,6 +501,7 @@ int main() {
     readsInTheWorld();
     tempKeepsSetup();
     offInAGround();
+    restsUnderLoad();
     stepLocks();
     comesBackWhole();
     severalLanes();

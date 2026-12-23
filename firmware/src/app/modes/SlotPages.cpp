@@ -67,6 +67,7 @@ void SlotPages::shown(int16_t* v) const {
 int SlotPages::slotIndex(const Bind& b) const { return desc() && b.id >= Value && b.id < kTagEnd ? recordAt() * kSlotStride + b.id - Value : -1; }
 int SlotPages::recordAt() const { return slots(p_.ps.sel).places()[place_]; }
 bool SlotPages::offHere() const { return desc() && p_.pattern().laneFxOff & laneFxBit(p_.ps.sel, recordAt()); }
+bool SlotPages::rests(int place) const { return inPlace(place) && p_.status().slotsResting(p_.ps.sel) >> slots(p_.ps.sel).places()[place] & 1; }
 uint16_t SlotPages::offIn() const {
     static_assert(cap::kGrounds <= 16, "a bit a Ground");   // count-ok: the bits of the word
     uint16_t all = 0;
@@ -223,6 +224,7 @@ void SlotPages::title(Text& t) const {
     t.add(d->name);
     if (models(*d) > 1 && strcmp(d->name, d->params[MODEL].list[record().v[MODEL]])) t.add(GLYPH_DOT).add(d->params[MODEL].list[record().v[MODEL]]);
     if (offHere()) t.add(GLYPH_DOT "OFF IN G").num((int)(&p_.pattern() - p_.project().grounds) + 1);
+    else if (rests(place_)) t.add(GLYPH_DOT "RESTING");
     else if (const int at = preset(); at >= 0) t.add(GLYPH_DOT).add(d->presets[at].name);
 }
 

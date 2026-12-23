@@ -67,7 +67,7 @@ PRESETS = [
     ("Crushed Hoover",  CHORD, 3, (0, 20, 0),  (SUPERSAW, 900,  700,  200,   0,   0, 600,   0,  650, 300, LP,     300,  250, 400, 800, 200,    0,  500,  300,  200,  600, 150, PITCH,  SAW)),
     ("Chip Chord Arp",  CHORD, 4, (30, 20, 0), (CHIP,     300,  450,  600,   0,   0, 720,   0,  900,   0, LP,       0,  400, 400,   0,   0,    0,  600,  400,  150,  500,   0, PITCH,  SINE)),
     ("Glass Bell Chord", CHORD, 4, (25, 60, 0), (WAVETABLE, 50, 900,    0,   0,   0, 720, 300,  900, 100, LP,     200,  500, 400,   0, 200,    0, 1600,    0, 1200,  500,   0, PITCH,  SINE)),
-    ("Hollow Pluck",    CHORD, 4, (30, 35, 0), (FOLD,     700,  400,    0,   0,   0, 600, 400,  750, 200, LP,     350,  200, 500,   0, 300,    0,  500,    0,  250,  500,   0, PITCH,  SINE)),
+    ("Hollow Pluck",    CHORD, 4, (30, 35, 0), (FOLD,     700,  200,    0,   0,   0, 600, 400,  750, 200, LP,     350,  200, 500,   0, 300,    0,  500,    0,  250,  500,   0, PITCH,  SINE)),
     ("Digital Shard",   CHORD, 4, (35, 25, 0), (WAVETABLE, 850, 300,  700,   0,   0, 600,   0,  800, 300, LP,     300,  150, 400, 200, 450,    0,  300,    0,  120,  500,   0, PITCH,  SINE)),
 ]
 
@@ -85,10 +85,10 @@ LATER = [
                                                   "WOW": 650, "DRIFT": 350, "BITS": 12, "RATE": 220, "COMPAND": 300}),
     ("Phone Call",       LEAD,  1, (20, 15, 0),  {"MODEL": "FORMANT", "SHAPE": 200, "TIMBRE": 500, "TUNE": 720, "CUTOFF": 900, "F ENV": 0, "SUSTAIN": 800, "ATTACK": 15, "BITS": 6, "RATE": 80, "COMPAND": 900,
                                                   "LOW CUT": 350, "LFO RATE": 35, "LFO DEPTH": 500, "LFO DEST": "TIMBRE"}),
-    ("Broken Bell Tower", LEAD, 1, (20, 50, 0),  {"MODEL": "VA", "SHAPE": 0, "TIMBRE": 0, "TUNE": 720, "CUTOFF": 850, "F ENV": 0, "RING": 1000, "O2 LEVEL": 700, "O2 TUNE": 70, "O2 SHAPE": 0, "DECAY": 2200, "SUSTAIN": 0, "RELEASE": 1200}),
+    ("Broken Bell Tower", LEAD, 1, (20, 50, 0),  {"MODEL": "VA", "SHAPE": 0, "TIMBRE": 0, "TUNE": 720, "CUTOFF": 850, "F ENV": 0, "RING": 1000, "SUB": 1000, "O2 LEVEL": 700, "O2 TUNE": 70, "O2 SHAPE": 0, "DECAY": 2200, "SUSTAIN": 0, "RELEASE": 1200}),
     ("Rubber Acid",      BASS,  1, (25, 0, 0),   {"MODEL": "VA", "SHAPE": 333, "TIMBRE": 0, "TUNE": 360, "CUTOFF": 330, "RESO": 850, "FTYPE": "ACID", "F ENV": 600, "F DECAY": 180, "VEL CUT": 700, "DRIVE": 350, "GAIN": 60,
                                                   "DECAY": 300, "SUSTAIN": 300, "RELEASE": 60}),
-    ("Skipping Loop",    CHORD, 3, (15, 25, 0),  {"MODEL": "WAVETABLE", "SHAPE": 350, "TIMBRE": 450, "TUNE": 600, "CUTOFF": 760, "F ENV": 200, "F DECAY": 300, "DECAY": 900, "SUSTAIN": 400, "RELEASE": 200,
+    ("Skipping Loop",    CHORD, 3, (15, 25, 0),  {"MODEL": "WAVETABLE", "SHAPE": 200, "TIMBRE": 450, "TUNE": 600, "CUTOFF": 760, "F ENV": 200, "F DECAY": 300, "DECAY": 900, "SUSTAIN": 400, "RELEASE": 200,
                                                   "LOOP ERR": 700, "BITS": 8, "RATE": 160, "GRIT MIX": 800}),
     ("Folding Paper",    LEAD,  1, (30, 35, 0),  {"MODEL": "FOLD", "SHAPE": 250, "TIMBRE": 80, "TUNE": 600, "CUTOFF": 820, "F ENV": 0, "F DECAY": 350, "ENV TIMB": 800, "VEL TIMB": 400, "DECAY": 700, "SUSTAIN": 500}),
     ("Wide Load",        CHORD, 2, (20, 30, 0),  {"MODEL": "SUPERSAW", "SHAPE": 700, "TIMBRE": 800, "TUNE": 600, "CUTOFF": 700, "RESO": 200, "F ENV": 350, "F DECAY": 220, "DECAY": 380, "SUSTAIN": 200, "RELEASE": 160,
