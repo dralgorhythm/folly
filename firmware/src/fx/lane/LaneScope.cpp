@@ -24,14 +24,20 @@ bool LaneScope::running(int n) {
 }
 
 void LaneScope::take(int i, const float* l, const float* r, int n) {
-    int16_t* const ring = ring_[i];
+    // two samples to one: what lies over 11 kHz comes back, 3 dB down at the edge and less under it. The head moves by the same stretch as a rule, so a
+    // stretch seldom wraps: the inner loop has no wrap in it
     int at = head_;
     float peak = 0.0f;
-    for (int k = 0; k + 1 < n; k += 2) {   // two samples to one: what lies over 11 kHz comes back 3 dB down at the top and less under it
-        const float v = 0.25f * ((l[k] + r[k]) + (l[k + 1] + r[k + 1])), a = fabsf(v);
-        if (a > peak) peak = a;
-        ring[at] = (int16_t)(32767.0f * (a < 1.0f ? v : v > 0.0f ? 1.0f : a >= 1.0f ? -1.0f : 0.0f));   // (what is not a number: silence)
-        at = (at + 1) & (kSamples - 1);
+    for (int left = n / 2; left > 0;) {
+        int16_t* out = ring_[i] + at;
+        const int run = left < kSamples - at ? left : kSamples - at;
+        for (int k = 0; k < run; ++k, l += 2, r += 2) {
+            const float v = 0.25f * ((l[0] + r[0]) + (l[1] + r[1]));
+            peak = fmaxf(peak, fabsf(v));
+            out[k] = (int16_t)(32767.0f * fminf(fmaxf(v, -1.0f), 1.0f));   // (one instruction each on the M7)
+        }
+        left -= run;
+        at = 0;
     }
     const float fell = loud_[i] * keep_;
     loud_[i] = peak > fell ? peak : fell < 1e-5f ? 0.0f : fell;
