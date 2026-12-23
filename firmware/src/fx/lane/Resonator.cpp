@@ -1,3 +1,4 @@
+#include "app/Theory.h"
 #include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
@@ -24,7 +25,7 @@ constexpr int kNotes = 21;   // three octaves of seven steps
 const ParamDef kDefs[kParams] = {
     {"WET", 0, 1000, 500, core::Display::Permille, core::kLive, nullptr},
     {"MODEL", 0, kModels - 1, STRINGS, core::Display::List, 0, kModelNames},
-    {"NOTE", 0, kNotes, kOct, core::Display::Plain, core::kLive, nullptr},
+    {"NOTE", -kOct, kNotes - kOct, 0, core::Display::Plain, core::kLive, nullptr},
     {"CHORD", 0, kChords - 1, 4, core::Display::List, core::kLive, kChordNames},   // count-ok: TRIAD
     {"RING", 0, 1000, 550, core::Display::Permille, core::kLive, nullptr},
     {"TONE", 0, 1000, 600, core::Display::Permille, core::kLive, nullptr},
@@ -40,11 +41,11 @@ constexpr int kMost = 64;                                            // samples 
 constexpr float kPan[kStrings] = {-0.35f, 0.75f, -1.0f, 1.0f};       // at full WIDTH; the last two as far out as each other
 constexpr float kDetune[kStrings] = {1.0f, 1.0029f, 0.9971f, 1.0058f};   // UNISON: 5 and 10 cents
 constexpr float kStrike = 0.5f * (float)kStrings;   // the blow itself: with half of it a string stands a quarter turn from what it does not sing, and WET mixes them without a hole
-constexpr float kAlone = 0.25f;
+constexpr float kAlone = 0.25f, kLonger = 1.4f;       // kLonger: the highs go first and the scales take a little, so the strings are set to ring longer than RING says and are heard to do what it says
 constexpr float kLoud = 1.0f, kOver = 1.0f;                       // its peaks against the peaks of what strikes it
 constexpr int kLook = 4;                                              // the scales look at one sample in so many
 constexpr float kEar = 0.068f;                                       // a one-pole at 120 Hz, every kLook samples
-constexpr float kRootHz = 65.406f;                                   // C, two octaves under the middle one
+constexpr float kRootHz = 130.813f;                                  // C, the octave under the middle one: where NOTE is 0
 
 struct String {
     float len, to, g, gTo, b, bTo, lp;
@@ -68,26 +69,35 @@ void start(void* p, void*, float sr) { ((State*)p)->sr = sr; }
 
 DBOY_COLD Real real(const int16_t* v, int k) {
     switch (k) {
-        case RING: return {expo(v[RING], 0.1f, 12.0f), In::Sec};
+        case RING: return {expo(v[RING], 0.08f, 8.0f), In::Sec};
         case LOW_CUT: return {expo(v[LOW_CUT], 20.0f, 1500.0f), In::Hz};
         default: return {};
     }
 }
 
-#ifndef RESO_KEY
-#define RESO_KEY 0
-#endif
-constexpr uint8_t kMinor[] = {0, 2, 3, 5, 7, 8, 10};
+// How many semitones over the key `step` steps of its scale are. No scale is set: MAJOR's, as its chords are. A scale of five or six has no step for every
+// one of a chord's seven, so a step in the chord takes the next one up
+constexpr int kMajor = 1;   // app/Theory.h kScales' row
+int stepsIn(int row) { return app::kScales[row].count; }
+int semis(int row, int step) {
+    const int n = stepsIn(row);
+    int oct = 0;
+    while (step < 0) { step += n; --oct; }
+    while (step >= n) { step -= n; ++oct; }
+    return 12 * oct + app::kScales[row].deg[step];
+}
+int chordStep(int row, int seventh) { return (seventh / kOct) * stepsIn(row) + ((seventh % kOct) * stepsIn(row) + kOct - 1) / kOct; }
 
-DBOY_COLD void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     State& s = *(State*)p;
-    const float t60 = real(v, RING).x, hf = 0.000965f / expo(v[TONE], 0.015f, 1.5f);   // (what the one-pole has to take for 4 kHz to be gone in that long)
+    const float t60 = kLonger * real(v, RING).x, hf = 0.000965f / expo(v[TONE], 0.015f, 1.5f);   // (what the one-pole has to take for 4 kHz to be gone in that long)
     s.turned = v[MODEL] == PIPES;
+    const int row = song.scale > 0 && song.scale < app::kScaleCount ? song.scale : kMajor;
     float noise = 0.0f;
     for (int k = 0; k < kStrings; ++k) {
         String& t = s.s[k];
-        const int step = v[NOTE] + kSteps[v[CHORD]][k];
-        const float hz = kRootHz * lean::fastExp2((float)(step / kOct) + (float)(kMinor[step % kOct] + RESO_KEY) * (1.0f / 12.0f)) * (v[CHORD] == 0 ? kDetune[k] : 1.0f);
+        const int up = song.key + semis(row, v[NOTE] + chordStep(row, kSteps[v[CHORD]][k]));
+        const float hz = kRootHz * lean::fastExp2((float)up * (1.0f / 12.0f)) * (v[CHORD] == 0 ? kDetune[k] : 1.0f);
         float whole = s.sr / hz * (s.turned ? 0.5f : 1.0f);
         while (whole < 2.0f * (float)kBit) whole *= 2.0f;   // (over about 2.7 kHz: an octave down)
         // the one-pole is late by b / (1 - b) and the read between two points takes a little off the top itself
@@ -239,10 +249,10 @@ float cost(const int16_t*) { return 0.7f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, NOTE, CHORD, RING, TONE, WIDTH, LOW CUT
-    {"SINGING HATS", {600, STRINGS, 7, 4, 550, 700, 700, 500}},   // count-ok: values, as the rows below
-    {"HOLLOW PIPES", {550, PIPES, 7, 2, 450, 450, 400, 400}},
-    {"GLASS NINTH", {600, STRINGS, 14, 6, 700, 900, 1000, 600}},
-    {"LOW DRONE", {500, STRINGS, 0, 1, 850, 350, 500, 300}},
+    {"SINGING HATS", {600, STRINGS, 7, 4, 600, 550, 700, 500}},   // count-ok: values, as the rows below
+    {"HOLLOW PIPES", {550, PIPES, 0, 2, 450, 450, 400, 400}},
+    {"GLASS NINTH", {600, STRINGS, 7, 6, 700, 900, 1000, 600}},
+    {"LOW DRONE", {500, STRINGS, -7, 1, 850, 350, 500, 300}},
 };
 
 }  // namespace
