@@ -67,6 +67,7 @@ static void makeSong(Project& pj, int which) {
 
 struct Rig {
     std::unique_ptr<Project> pj{new Project}, other{new Project}, made{new Project};
+    std::unique_ptr<SongStage> stage{new SongStage};
     Transport tp;
     std::unique_ptr<SampleLib> lib{new SampleLib};
     HostServices sv;
@@ -80,6 +81,7 @@ struct Rig {
         ok(sv.loadSlot(3, *made, missing), "(and reads back)");   // (as a load gives it: what a file does not keep is not compared)
         makeSong(*pj, kOld);
         tp.song.other = other.get();   // (as main() does at start-up)
+        tp.song.stage = stage.get();
         sink.tp = &tp;
         ui.reset(new Ui(*pj, tp, *lib, sv));
         seq.reset(new Sequencer(*pj, tp, sink));
@@ -156,6 +158,30 @@ static void testHalves() {
         for (int i = 1; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 0, false, need);
         c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
         ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and the two songs are whole");
+    }
+    for (const bool row : {false, true}) {   // the song that waits made ready beside: the line reads that copy and not the song, and the two songs are whole again after
+        std::unique_ptr<Project> c(new Project), d(new Project);
+        std::unique_ptr<SongStage> st(new SongStage);
+        *c = *a0; *d = *b0;
+        for (int i = 0; i < cap::kProjectPhrases; i += 2) c->phrases[i].id = (uint16_t)(100 + i), d->phrases[i + 1].id = (uint16_t)(200 + i);
+        for (int i = 0; i < kSliceMaps; i += 3) c->slices[i].sample = (int16_t)(40 + i), d->slices[kSliceMaps - 1 - i].sample = (int16_t)(60 + i);
+        for (int i = 0; i < kLoopFits; i += 5) d->loops[i].sample = (int16_t)(40 + i);
+        c->nRowEvents = 9; d->nRowEvents = 4;
+        for (int i = 0; i < cap::kRowEvents; ++i) c->rowEvents[i].step = (uint16_t)i, d->rowEvents[i].step = (uint16_t)(i + 9);
+        const std::unique_ptr<Project> c0(new Project(*c)), d0(new Project(*d)), c1(new Project(*c)), d1(new Project(*d));
+        SongNeed need{0x0F};
+        const size_t most = songswap::stage(*st, *d, 2, row);
+        ok(most <= sizeof st->bytes && (!row || most + 16 > sizeof st->bytes), "the stage has room for every part, and little more: " + std::to_string(most) + " of " + std::to_string(sizeof st->bytes));
+        c->slices[1].sample = 77;   // (a loop sliced by hand between the press and the line)
+        c1->slices[1].sample = c0->slices[1].sample = 77;
+        const size_t n = songswap::first(*c, *d, 2, row, need, st.get()), direct = songswap::first(*c1, *d1, 2, row, need);
+        ok(!memcmp((const void*)d.get(), (const void*)d0.get(), sizeof(Project)), "the line does not touch the song it brings");
+        ok(n == direct && !memcmp((const void*)c.get(), (const void*)c1.get(), sizeof(Project)), "what plays is what a change without the copy gives: " + std::to_string(n) + " bytes");
+        songswap::unstage(*st, *d, 2, row);
+        ok(!memcmp((const void*)d.get(), (const void*)d1.get(), sizeof(Project)), "and so is the song that left, once it is out of the copy");
+        for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 2, row, need);
+        c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
+        ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and the two change places whole");
     }
     ok(first < 16 * 1024, "the interrupt's half of two ordinary songs is under 16 KB: " + std::to_string(first));
     printf("   the interrupt's half: %zu bytes of %zu\n", first, sizeof(Project));

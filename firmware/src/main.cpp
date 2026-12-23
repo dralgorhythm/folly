@@ -314,6 +314,8 @@ int main() {
     gKits.init(new app::Kit[cap::kKitBank], cap::kKitBank);
     transport.kit.staged = new app::Kit;   // the kit waiting for its bar line (app/KitSwap.h)
     transport.song.other = new app::Project;   // the song that waits for its bar line, then the one that left (app/SongSwap.h)
+    static app::SongStage songStage;   // (in AXI SRAM: the bar line reads the song that comes from here, not from SDRAM)
+    transport.song.stage = &songStage;
     transport.songKit.feeds = true;   // (board/SampleFeed.cpp reads a slot kit's samples before it lands)
     transport.songKit.home = new app::Kit;   // the player's own sounds while the song plays on another kit
     if (cardOk) board::beginKits();
