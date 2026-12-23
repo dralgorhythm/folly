@@ -22,6 +22,7 @@
 #include "app/Transport.h"
 #include "app/roles/EngineControl.h"
 #include "audio/Instrument.h"
+#include "DryInstrument.h"
 #include "audio/WaveBanks.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
@@ -426,7 +427,7 @@ void run(const Scene& s, int arg) {
     s.song();
     if (s.setup) s.setup(arg);
     app::refreshIdle(pj);
-    in = new audio::Instrument;
+    in = dryInstrument();
     in->init(44100.0, pj, tp, lib);
     if (playBanks) in->setBanks(playBanks);
     tp.playing = 1;
