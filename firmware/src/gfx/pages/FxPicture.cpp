@@ -147,6 +147,23 @@ static void drawAmp(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_
     if (!model && f.active > 0) says(cv, "TURN MODEL TO HEAR THE AMP", kMid);
 }
 
+// PUNCH on the whole mix, as the surface it makes of it
+void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left) {
+    const Moves& m = f.moves;
+    const int amount = punchAmount(v[kPunchAmount]), model = v[kPunchModel];
+    Surface s{m, 0.0f, 8.0f + 14.0f * m.heard, {}, left};
+    const int stop = model ? fx::FxRepeat::stopOf(amount) : 0;
+    const float all = (float)(kWidth - left);
+    if (model == 1 && stop) s.slice = all / (float)((1 << (stop - 1)) * (amount < 0 ? 3 : 2));   // count-ok: REPEAT: a quarter to a thirty-second, triplets on the left
+    if (model == 2 && amount < 0 && stop) s.stop = 0.9f * all / (float)(1 << (stop - 1));        // count-ok: TAPE: a half note is the width
+    if (model == 2 && amount > 0) s.w.wow = 4.0f * (float)amount * 0.001f;                       // count-ok: ... and it sways
+    const FilterShape open(model ? 0 : fx::punchFilter(amount), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
+    s.tone(open);
+    s.shape();
+    s.line(cv, 5, mix(kWhite, acc, 110), acc, 0x34);
+    for (float x = s.slice; s.slice > 0.0f && x < all - 1.0f; x += s.slice) cv.fill(left + nearest(x) - 1, kFlat - 20, 3, kMainTop + kMainH - kFlat + 20, kScreenBg, 150);
+}
+
 // MIX: PUNCH on the whole mix, and WIDTH under it, the two lights on the floor as far apart as the mix is wide.
 static void drawMix(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc) {
     const Moves& m = f.moves;
@@ -155,18 +172,8 @@ static void drawMix(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_
     const uint32_t lit = mix(kWhite, acc, nearest(85.0f + 60.0f * struck));
     pool(cv, (float)kMid, 2.0f * reach + wide, 20.0f, acc, 90);
     for (int side = -1; side <= 1; side += 2) pool(cv, (float)kMid + (float)side * reach, wide, 30.0f * (1.0f + 0.35f * struck), lit, 255);
-    Surface s{m, 0.0f, 8.0f + 14.0f * m.heard, {}, kSide};
-    const int stop = model ? fx::FxRepeat::stopOf(amount) : 0;
-    const float all = (float)(kWidth - kSide);
-    if (model == 1 && stop) s.slice = all / (float)((1 << (stop - 1)) * (amount < 0 ? 3 : 2));   // count-ok: REPEAT: a quarter to a thirty-second, triplets on the left
-    if (model == 2 && amount < 0 && stop) s.stop = 0.9f * all / (float)(1 << (stop - 1));        // count-ok: TAPE: a half note is the width
-    if (model == 2 && amount > 0) s.w.wow = 4.0f * (float)amount * 0.001f;                       // count-ok: ... and it sways
-    const FilterShape open(model ? 0 : fx::punchFilter(amount), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
-    s.tone(open);
-    s.shape();
-    s.line(cv, 5, mix(kWhite, acc, 110), acc, 0x34);
-    for (float x = s.slice; s.slice > 0.0f && x < all - 1.0f; x += s.slice) cv.fill(kSide + nearest(x) - 1, kFlat - 20, 3, kMainTop + kMainH - kFlat + 20, kScreenBg, 150);
-    if (f.active == 1 && (model || !open.on)) says(cv, model ? "SET PUNCH TO FILTER TO HEAR RESO" : "TURN PUNCH TO HEAR RESO", kMid);
+    drawPunched(cv, f, v, acc, kSide);
+    if (f.active == 1 && (model || !FilterShape(fx::punchFilter(amount), 0).on)) says(cv, model ? "SET PUNCH TO FILTER TO HEAR RESO" : "TURN PUNCH TO HEAR RESO", kMid);
 }
 
 // PUNCH: the filter it closes on the whole mix, the slice it repeats, cut finer as the knob turns, or the tape's pitch over two beats: falling to

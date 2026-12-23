@@ -26,7 +26,7 @@ void ok(bool c, const char* what) { ++checks; if (!c) { printf("FAIL %s\n", what
 void fromList() {
     for (int f = 0; f < kListenFroms; ++f) ok(listenFrom(listenSource(f)) == f, "a FROM entry round trips");
     ok(listenSource(kListenWorldFrom + cap::kReadings + 1) == moverWorld(1, 1), "slot B's second reading");
-    ok(listenSource(999) == MSRC_VALUE && listenFrom(moverWave(audio::Wave::Sine)) == 0, "past the end is the last entry; a wave is not on the list");
+    ok(listenSource(999) == MSRC_TOUCH && listenFrom(moverWave(audio::Wave::Sine)) == 0, "past the end is the last entry; a wave is not on the list");
 }
 
 SampleLib& lib() {

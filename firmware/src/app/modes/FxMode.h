@@ -21,7 +21,7 @@ class FxMode final : public ModeController {
     static constexpr int kKnobs = 8;   // count-ok: the panel's eight knobs
     // A knob names one effect value: its FxView and index, packed into Bind::arg (view * kArgStride + index; the largest, 7 * 16 + 9, fits a byte)
     static constexpr int kArgStride = 16;   // count-ok: past the largest value index (kFxValues - 1)
-    static int pack(int view, int i) { return view * kArgStride + i; }
+    static constexpr int pack(int view, int i) { return view * kArgStride + i; }
     static int viewOf(int arg) { return arg / kArgStride; }
     static int indexOf(int arg) { return arg % kArgStride; }
 
@@ -40,6 +40,9 @@ class FxMode final : public ModeController {
     int row() const { return row_; }
     int laneColour(int param) const;   // LaneColour's value now: the step's lock, else the lane's own
     bool anyDuck() const;
+    int shown(int arg) const;        // FxParam `arg`'s value now: the step's lock, else the song's
+    void put(int arg, int v);        // ... written there, for a knob that turns two of them at once
+    void switchOff(int fx, const char* name);   // that effect (FxOff) off while the Ground on show plays, or on again
     static const char* rowName(int row);
     // The knobs of a SLOTS row, packed as above (-1: an empty knob, e.g. MODEL while the slot holds the chorus). Returns how many.
     static int rowKnobs(const Project& pj, int row, int out[kKnobs]);
@@ -52,7 +55,7 @@ class FxMode final : public ModeController {
     void lockTo(int key, int v);  // the open step's own value for a knob
     int lockKey(int arg) const;   // the knob's key in the Ground's lock pool (-1: it does not lock)
     void reset();
-    void switchOff(int fx);   // that effect off while the Ground on show plays, or on again
+    void stepsKeep(int arg);      // says so when the Ground's steps hold the value just turned
     void announce();
 
     Panel& p_;

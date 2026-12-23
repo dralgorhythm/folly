@@ -1,0 +1,101 @@
+#include "fx/lane/LaneFx.h"
+#include "lean/LeanDsp.h"
+
+// CRUSH: a cheap converter. RATE holds each sample longer, BITS makes the steps coarser, DRIVE runs it hot, TONE takes the edges off. The steps follow
+// the lane's own level, so a quiet lane or a fading tail is crushed as hard as a loud hit and never falls between two steps into silence. That is
+// also what sets it apart from COLOUR's BITS, whose steps are the instrument's.
+namespace fx {
+namespace lane {
+namespace {
+
+enum Param : uint8_t { BITS = kOwn, RATE, DRIVE, TONE, kParams };
+const char* const kModelNames[] = {"CRUSH"};
+const ParamDef kDefs[kParams] = {
+    {"WET", 0, 1000, 700, core::Display::Permille, core::kLive, nullptr},
+    {"MODEL", 0, 0, 0, core::Display::List, 0, kModelNames},
+    {"BITS", 0, 1000, 500, core::Display::Permille, core::kLive, nullptr},
+    {"RATE", 0, 1000, 450, core::Display::Permille, core::kLive, nullptr},
+    {"DRIVE", 0, 1000, 0, core::Display::Permille, core::kLive, nullptr},
+    {"TONE", 0, 1000, 800, core::Display::Permille, core::kLive, nullptr},
+};
+const uint8_t kPages[1][cap::kPageKnobs] = {{BITS, RATE, DRIVE, TONE, kNoValue, kNoValue, kNoValue, WET}};
+
+constexpr float kMostBits = 10.0f, kLeastBits = 1.0f, kSlowest = 1.0f / 64.0f, kFall = 1.0f / (0.05f * 44100.0f), kFloor = 1e-5f, kMatch = 1.0f / (0.2f * 44100.0f);
+
+struct State {
+    float sr, inc, incTo, half, halfTo, drive, driveTo, tone, toneTo;   // half: half the number of steps from -level to +level
+    float ph, hl, hr, tl, tr, level;
+    float inE, outE, match;   // the energy in and out, and what makes them equal: DRIVE and BITS change the sound, not how loud it is
+    bool set;
+};
+static_assert(sizeof(State) <= cap::kFxStateBytes, "CRUSH's state");
+
+void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
+
+void set(void* p, const int16_t* v, float) {
+    State& s = *(State*)p;
+    s.halfTo = lean::fastExp2(kMostBits - 1.0f - (kMostBits - kLeastBits) * 0.001f * (float)v[BITS]);
+    s.incTo = expo(1000 - v[RATE], kSlowest, 1.0f);
+    s.driveTo = expo(v[DRIVE], 1.0f, 16.0f);
+    s.toneTo = corner(expo(v[TONE], 700.0f, 20000.0f), s.sr);
+    if (!s.set) { s.set = true; s.inc = s.incTo; s.half = s.halfTo; s.drive = s.driveTo; s.tone = s.toneTo; s.match = 1.0f / s.drive; }
+}
+
+float process(void* p, void*, const float* l, const float* r, float* ol, float* or_, int n) {
+    State& s = *(State*)p;
+    const float ease = (float)n * (1.0f / 512.0f);
+    s.inc += ease * (s.incTo - s.inc);
+    s.half += ease * (s.halfTo - s.half);
+    s.drive += ease * (s.driveTo - s.drive);
+    s.tone += ease * (s.toneTo - s.tone);
+    float top = 0.0f, inE = 0.0f, outE = 0.0f;
+    for (int i = 0; i < n; ++i) { top = fmaxf(top, fmaxf(fabsf(l[i]), fabsf(r[i]))); inE += l[i] * l[i] + r[i] * r[i]; }
+    s.level = fmaxf(fmaxf(top, s.level * (1.0f - (float)n * kFall)), kFloor);
+    // in units of the level: driven into the clip, cut into steps, and back
+    const float in = s.drive / s.level, half = s.half, back = s.level / half, inc = s.inc, tone = s.tone;
+    const float keep = 1.0f - (float)n * kMatch;
+    s.inE = s.inE * keep + inE;
+    const float to = s.outE > 1e-9f ? lean::fclamp(sqrtf(s.inE / s.outE), 0.05f, 2.0f) : s.match, dMatch = ease * (to - s.match) / (float)n;
+    constexpr float kUp = 1024.0f;   // count-ok: more than the most steps a side
+    float ph = s.ph, match = s.match, hl = s.hl, hr = s.hr, tl = s.tl, tr = s.tr, pk = 0.0f;
+    for (int i = 0; i < n; ++i) {
+        match += dMatch;
+        ph += inc;
+        if (ph >= 1.0f) {
+            ph -= 1.0f;
+            hl = (float)((int)(fminf(fmaxf(l[i] * in, -1.0f), 1.0f) * half + kUp + 0.5f) - (int)kUp) * back;   // (kUp: above 0, a cast rounds down)
+            hr = (float)((int)(fminf(fmaxf(r[i] * in, -1.0f), 1.0f) * half + kUp + 0.5f) - (int)kUp) * back;
+        }
+        tl += tone * (hl - tl);
+        tr += tone * (hr - tr);
+        outE += tl * tl + tr * tr;
+        ol[i] = tl * match;
+        or_[i] = tr * match;
+        pk = fmaxf(pk, fmaxf(fabsf(ol[i]), fabsf(or_[i])));
+    }
+    s.ph = ph; s.hl = hl; s.hr = hr; s.tl = tl; s.tr = tr; s.match = match;
+    s.outE = s.outE * keep + outE;
+    return pk + 0.0f * (match + tl + tr);   // (fmaxf drops what is not a number: this shows it)
+}
+
+float cost(const int16_t*) { return 0.4f; }   // an estimate, on the high side, until the board has timed it (#1239)
+
+const Preset kPresets[] = {
+    // WET, MODEL, BITS, RATE, DRIVE, TONE
+    {"OLD SAMPLER", {1000, 0, 250, 250, 100, 750}},   // count-ok: values, as the rows below
+    {"PHONE LINE", {1000, 0, 400, 480, 450, 550}},
+    {"ARCADE", {900, 0, 780, 400, 300, 900}},
+    {"SHATTERED", {800, 0, 300, 800, 0, 1000}},
+};
+
+}  // namespace
+
+extern const EffectDesc kCrush;
+constexpr EffectDesc kCrush = {
+    core::unit::LaneCrush, "CRUSH", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), 0, 0.05f,
+    {{BITS, 1000}, {RATE, 1000}, {TONE, 1000}, {DRIVE, 1000}},   // count-ok: how far a mover takes each
+    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0])};
+static_assert(fitsCaps(kCrush), "CRUSH fits its unit");
+
+}  // namespace lane
+}  // namespace fx
