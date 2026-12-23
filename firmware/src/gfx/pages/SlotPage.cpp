@@ -12,7 +12,7 @@ namespace gfx::page {
 
 namespace {
 
-void crushHill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+void crushSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kBits = 2, kRate = 3, kDrive = 4, kTone = 5, kLowCut = 6;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     scenes::Crush c;
     c.wet = (float)v[fx::lane::WET] * 0.001f;
@@ -22,7 +22,7 @@ void crushHill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v
     c.corner = fx::lane::expo(v[kTone], 700.0f, 20000.0f);
     c.lowCut = fx::lane::expo(v[kLowCut], 20.0f, 1200.0f);
     const Heard heard = hear(ui, f, 0x4300u, ui.part());
-    scenes::riceHill(cv, heard, c, f.moves);
+    scenes::television(cv, views::backdropOf(core::unit::Television + kCast), kPartHex[ui.part()], heard, c, f.moves);
 }
 
 void ampForge(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
@@ -96,7 +96,7 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneDelay, core::unit::FxDelay, lake},
     {core::unit::LaneRoom, core::unit::FxReverb, fjord},
     {core::unit::LaneChorus, core::unit::FxChorus, reef},
-    {core::unit::LaneCrush, core::unit::RiceHill, crushHill},
+    {core::unit::LaneCrush, core::unit::Television, crushSet},
     {core::unit::LaneAmp, core::unit::Forge, ampForge},
     {core::unit::LanePhaser, core::unit::Lavender, phaserField},
     {core::unit::LaneStutter, core::unit::Orchard, stutterRecord},

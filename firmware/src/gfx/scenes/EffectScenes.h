@@ -12,9 +12,9 @@
 namespace gfx {
 namespace scenes {
 
-// CRUSH, core::unit::RiceHill (tools/art/rice_hill.py): one big hill at sunrise, and it is the sound. Clean, it is smooth and green. BITS is how tall a
-// step is, RATE how wide a paddy, DRIVE dries the grass and wears the hilltops flat, TONE is where the shade begins: over it the high pitches lie dull;
-// WET is how far up the hill the water has been let in, and LOW CUT wears it down from the left to a low green meadow.
+// CRUSH, core::unit::Television and its cast (tools/art/television.py): an old wooden set in the cabin, and the game on it is the sound. The ground is how loud the lane is, and goes
+// by; Fern runs on it and jumps on the hits. BITS takes colours away until a green hand-held's two are left, RATE makes the picture's blocks larger, DRIVE runs the tube hot and
+// TONE dims it, LOW CUT sinks the ground. WET is how much of the screen has the crushed picture, from the left. The set's own two knobs are BITS and RATE.
 struct Crush {
     float coarse = 0.0f;       // 0..1, BITS' knob
     float held = 1.0f;         // samples, RATE: 1 to 64
@@ -23,7 +23,7 @@ struct Crush {
     float wet = 1.0f;          // 0..1
     float lowCut = 20.0f;      // Hz, LOW CUT: up to 1,200
 };
-void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& moves);
+void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, const Crush& to, const Moves& moves);
 
 // AMP, core::unit::Forge and its cast (tools/art/forge.py): a smithy at night, and the iron on the anvil is the sound. DRIVE is how hot fire and iron are, and it
 // stays hot between the hits; BASS, MID and TREBLE how thick each third of the iron is; PRESENCE how far the sparks fly; CAB the size of the room, LEVEL how thick all of it is; WET

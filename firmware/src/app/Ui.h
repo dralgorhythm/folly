@@ -273,6 +273,7 @@ class Ui : public Panel, public ViewSource {
     bool laneFlashing(int lane) const { return toasts_.laneFlashing(lane, clock_.nowMs()); }
     int flashLeftMs(int lane) const { return toasts_.flashLeftMs(lane, clock_.nowMs()); }
     uint32_t revision() const { return rev_; }   // changes whenever the screen may need redrawing
+    uint32_t pictureEveryMs() const { return uncoverWay_ ? kSlidePictureMs : 33; }   // ... and how soon after the last one: the pictures of a slide are small
 
     bool movesBetweenSteps() const;   // the page on show moves on its own while it plays (Ui.cpp)
     bool sounding() const;            // the selected lane has a voice sounding, or was struck a moment ago
@@ -655,7 +656,7 @@ class Ui : public Panel, public ViewSource {
     static constexpr uint32_t kKeepMs = 800, kKeepPlayingMs = 20000;
     void kitHome();   // the player's own sounds are back from under the song's kit
     void ownSounds() { if (!tp_.playing) kitHome(); }   // (stopped, the kit may still ring out: gone before a hand changes a sound)
-    void touched() { keepDue_ = unsavedDue_ = true; keepAt_ = touchedAt_ = clock_.nowMs(); }
+    void touched() { ++uncoverId_; keepDue_ = unsavedDue_ = true; keepAt_ = touchedAt_ = clock_.nowMs(); }
     void lookUnsaved(uint32_t now);      // edited(), once the hands have rested: playing or not
     bool unsaved_ = false, unsavedDue_ = false;
     void keepWork(uint32_t now);
