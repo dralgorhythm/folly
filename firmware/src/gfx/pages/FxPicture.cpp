@@ -62,6 +62,14 @@ void offHere(Canvas& cv, const Ui& ui) {
     says(cv, t.c_str());
 }
 
+Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane) {
+    uint8_t in[spectrum::kPitches];
+    int head = 0;
+    const int16_t* const ring = ui.laneScope(lane, head);
+    if (ring) spectrum::of(ring, head, in);
+    return Heard(page + (uint32_t)lane, f.nowMs, ring ? in : nullptr, nullptr, f.tp.playing);
+}
+
 // PUNCH: the filter it closes on the whole mix, the slice it repeats, cut finer as the knob turns, or the tape's pitch over two beats: falling to
 // nothing sooner as the knob turns left, swaying further as it turns right.
 void drawPunch(Canvas& cv, const Ui& ui, Box b, uint32_t acc) {

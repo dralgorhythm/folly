@@ -493,6 +493,32 @@
        {"role": "bass", "preset": 167, "colour": {"REVERB": 200, "LOUD": 13}, "movers": [{"wave": "SINE", "to": "LEVEL", "depth": 300, "every": "1/2"}], "level": -74},
        {"role": "pad", "sample": "PORCH PAD/Pipe Organ Far.wav", "voices": 4, "colour": {"REVERB": 350, "LOUD": 13}, "movers": [{"wave": "SINE", "to": "LEVEL", "depth": 600, "every": "4 BARS", "phase": 750}, {"wave": "WANDER", "to": "PAN", "depth": 600, "every": "2 BARS"}, {"wave": "SINE", "to": "PITCH", "depth": 70, "every": "1 BAR"}], "level": -250},
        {"role": "pad", "preset": 228, "voices": 2, "colour": {"REVERB": 350, "FILTER": -250, "LOUD": 11}, "movers": [{"wave": "TRIANGLE", "to": "GRAIN POSITION", "depth": 600, "every": "8 BARS"}, {"from": "WORLD B TENSION", "to": "FILTER", "depth": 300}, {"wave": "SAW", "to": "LEVEL", "depth": 450, "every": "1/4.", "skew": -300}], "level": -306},
-       {"role": "pad", "sample": "SHED FOLEY/Sea Hush.wav", "voices": 1, "colour": {"REVERB": 150, "LOUD": 26}, "movers": [{"wave": "SINE", "to": "FILTER", "depth": -350, "every": "3 BARS"}, {"wave": "SINE", "to": "PAN", "depth": 700, "every": "5 BARS"}], "level": -139}]}
+       {"role": "pad", "sample": "SHED FOLEY/Sea Hush.wav", "voices": 1, "colour": {"REVERB": 150, "LOUD": 26}, "movers": [{"wave": "SINE", "to": "FILTER", "depth": -350, "every": "3 BARS"}, {"wave": "SINE", "to": "PAN", "depth": 700, "every": "5 BARS"}], "level": -139}]},
+    {"name": "SUGAR LIFT", "group": "POP", "starter": "S26", "about": "hyperpop: a blown kick that shoves everything as hard as it was hit, and echoes that climb a staircase",
+     "fx": {"DELAY": {"MODEL": "PITCH", "CHARACTER": "+12", "MODE": "1/8.", "FEEDBACK": 50, "TONE": 7000}, "REVERB": {"MODEL": "PLATE", "CHARACTER": 70, "DECAY": 1.6, "DAMP": 9000}, "COMP": {"DUCK REL": 170, "FOLLOW": 100}},
+     "sounds": [
+       {"role": "kick", "preset": 422, "colour": {"LOUD": 9}, "level": -71},
+       {"role": "snare", "preset": 427, "colour": {"REVERB": 200, "LOUD": 13}, "level": -128},
+       {"role": "hat", "preset": 438, "colour": {"LOUD": 11}, "level": -341},
+       {"role": "perc", "preset": 768, "colour": {"DELAY": 250, "LOUD": 19}, "level": 0},
+       {"role": "chord", "preset": 454, "voices": 3, "colour": {"DUCK": 700, "REVERB": 200, "LOUD": 15}, "level": -151},
+       {"role": "bass", "preset": 166, "colour": {"DUCK": 600, "LOUD": 14}, "level": 2},
+       {"role": "lead", "preset": 884, "colour": {"DELAY": 450, "REVERB": 150, "DUCK": 300, "LOUD": 17}, "level": -148},
+       {"role": "lead", "preset": 711, "voices": 2, "colour": {"DELAY": 350, "DUCK": 400, "LOUD": 22}, "level": -18},
+       {"role": "pad", "preset": 194, "colour": {"DUCK": 550, "REVERB": 250, "LOUD": 21}, "level": -225},
+       {"role": "tom", "preset": 444, "colour": {"REVERB": 200, "LOUD": 8}, "level": -132}]},
+    {"name": "SLOW LUNGS", "group": "TAPE", "starter": "S20", "about": "a heartbeat under a glowing sky: every hit breathes out through the whole room and the room breathes back",
+     "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 60, "MODE": "1/4", "FEEDBACK": 35, "TONE": 2800}, "REVERB": {"MODEL": "CLOUD", "CHARACTER": 65, "DECAY": 6.0, "DAMP": 7000, "LOW CUT": 220}, "COMP": {"DUCK REL": 620, "FOLLOW": 100}},
+     "sounds": [
+       {"role": "kick", "preset": 425, "colour": {"LOUD": 10}, "level": -69},
+       {"role": "snare", "preset": 736, "colour": {"REVERB": 250, "LOUD": 19}, "level": -128},
+       {"role": "perc", "preset": 449, "colour": {"DELAY": 200, "LOUD": 12}, "level": -229},
+       {"role": "lead", "preset": 790, "colour": {"REVERB": 350, "DUCK": 300, "LOUD": 16}, "level": -138},
+       {"role": "chord", "preset": 452, "voices": 3, "colour": {"REVERB": 400, "DUCK": 550, "LOUD": 16}, "level": -166},
+       {"role": "lead", "preset": 172, "colour": {"REVERB": 450, "DELAY": 150, "DUCK": 400, "LOUD": 19}, "level": -135},
+       {"role": "pad", "preset": 230, "voices": 3, "colour": {"REVERB": 350, "DUCK": 900, "LOUD": 12}, "level": -306},
+       {"role": "bass", "preset": 164, "colour": {"DUCK": 600, "LOUD": 9}, "level": -99},
+       {"role": "hat", "preset": 748, "colour": {"REVERB": 150, "LOUD": 20}, "level": -200},
+       {"role": "pad", "preset": 245, "voices": 3, "colour": {"REVERB": 400, "DUCK": 1000, "LOUD": 12}, "level": -338}]}
   ]
 }
