@@ -6,6 +6,8 @@
     tools/board_cost.py [FIRMWARE_BUILD] --slots 3           ... with CRUSH, DELAY and ROOM in the slots of that many lanes, WET at a half
     tools/board_cost.py [FIRMWARE_BUILD] --slots 4 --fx AMP ROOM ROOM --control --blocks 40000    ... or others, and as a player hears it: the load
                                                              control on, how many blocks came late all the same, and how much of the effects was left
+    tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block over its first Ground, exit 1 over STARTER_MOST: a minute, or
+                                                             only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense)
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code ran and waited, and for which data, in one block (rows and blocks as printed)
     tools/board_cost.py [FIRMWARE_BUILD] --itcm [BYTES]      add up to BYTES (16 KB) of the functions that waited most for flash, a byte, over all of
                                                              them to firmware/platform/itcm_functions.ld (after tools/gen_itcm.py's own pick)
@@ -20,16 +22,20 @@ dearest block may take 93%), and with sound made one block ahead when it may tak
 
 FIRMWARE_BUILD (default firmware/build) as for qemu_kernels.py. About three minutes on four cores.
 """
-import argparse, bisect, collections, os, re, subprocess, sys, tempfile
+import argparse, bisect, collections, json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import qemu_kernels as qk
+import starters
 from gen_itcm import ALIGN
 
 COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "flash": 60}   # cycles
 BLOCK = 520e6 * 32 / 44100
 LATE, AHEAD = 0.93, 0.75   # of a block: the dearest one today; the mean over a quarter of a second, one block ahead
 QUARTER = 344              # blocks
+FIRST_STARTER = 3          # its row (tests/qemu/board.cpp Row)
+STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
+STARTER_MOST = 75          # % of a block, no effect added: over about 70 the load control rests most of what a player adds (#1456)
 
 
 def layout():
@@ -125,6 +131,7 @@ def table(board, blocks, rows, slots, control):
     rows = rows or range(int(board.run([]).split()[0]))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         played = list(pool.map(lambda r: board.run([r, r + 1, blocks, *slots, control], board.plugin), rows))
+    dearest = []   # (song, % of a block, the block)
     print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'today':>5} {'ahead':>5}   % of a block" + (" | late, rungs, own effects left" if control else ""))
     for r, out in zip(rows, played):
         if out.count("\n") < 3:
@@ -135,9 +142,30 @@ def table(board, blocks, rows, slots, control):
         share = lambda c: 100 * c / BLOCK
         lanes, sampler, fx, reverb, seq = (share(float(p.split()[1])) for p in parts)
         most = max(range(len(took)), key=took.__getitem__)
+        dearest.append((name, share(took[most]), most + blocks - len(took)))
         print(f"{r:>3} {name:<17} {share(sum(took) / len(took)):5.1f} {share(took[most]):5.1f} {most + blocks - len(took):>6} | {lanes:5.1f} {sampler:5.1f} {fx:5.1f} {reverb:6.1f} "
               f"{seq:5.1f} |       {share(room(took, False)):5.1f} {share(room(took, True)):5.1f}" +
               (f"                | {sum(c > LATE * BLOCK for c in took):4}, {int(held.split()[1]) / 10:4.1f}, {int(held.split()[3]) / 1000:4.1f} voices' worth" if control else ""))
+    return dearest
+
+
+def changed_starters(base):
+    """The rows of the Starters whose brief or kit is not what commit `base` has: all of them if a phrase changed, as a brief only names it."""
+    was = lambda path: json.loads(subprocess.run(["git", "show", f"{base}:{os.path.relpath(path, qk.ROOT)}"], cwd=qk.ROOT, capture_output=True, text=True, check=True).stdout)
+    now = lambda path: json.load(open(path))
+    kits = lambda f: {k["id"]: k for k in f["kits"]}
+    songs = lambda deck, kit: [(c["brief"], kit[c["brief"]["kit"]]) for c in starters.starters(deck)]
+    before = [] if was(starters.PHRASES) != now(starters.PHRASES) else songs(was(starters.DECK), kits(was(starters.KITS)))
+    return [FIRST_STARTER + i for i, song in enumerate(songs(now(starters.DECK), kits(now(starters.KITS)))) if song not in before]
+
+
+def check_starters(board, base):
+    rows = changed_starters(base) if base else list(range(FIRST_STARTER, int(board.run([]).split()[0])))
+    if not rows:
+        return print(f"no Starter's song or kit differs from {base}")
+    most = table(board, STARTER_BLOCKS, rows, (0, 0, 0, 0), 0)
+    if over := [f"{name} ({m:.1f}% at block {at})" for name, m, at in most if m > STARTER_MOST]:
+        sys.exit(f"over {STARTER_MOST}% of a block: {', '.join(over)}. tools/starters.py's notes (Dense) say what makes a song lighter")
 
 
 def why(board, tmp, row, block, slots, control):
@@ -206,6 +234,7 @@ def main():
     ap.add_argument("--fx", nargs="+", type=str.upper, default=["CRUSH", "DELAY", "ROOM"])
     ap.add_argument("--control", action="store_true")
     ap.add_argument("--itcm", type=int, nargs="?", const=16 * 1024, metavar="BYTES")
+    ap.add_argument("--starters", nargs="?", const="", metavar="BASE")
     ap.add_argument("--why", nargs=2, type=int, metavar=("ROW", "BLOCK"))
     a = ap.parse_args()
     slots, control = (a.slots, *lane_effects(a.fx)), int(a.control)
@@ -213,6 +242,8 @@ def main():
         board = Board(os.path.abspath(a.build), tmp)
         if a.itcm:
             return itcm(board, os.path.abspath(a.build), tmp, a.itcm, slots)
+        if a.starters is not None:
+            return check_starters(board, a.starters)
         why(board, tmp, *a.why, slots, control) if a.why else table(board, a.blocks, a.rows, slots, control)
 
 
