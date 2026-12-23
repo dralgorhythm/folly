@@ -79,7 +79,7 @@
                              .text._ZN3app9defaultFx*)
     */src/app/Cards.cpp.*(.text._ZN3app9CardTable8cameBack* .text._ZN3app9CardTable8swingOwn*)
     */src/audio/Instrument.cpp.*(.text._ZN3app9SequencerC* .text._ZN5audio11EngineLanesC* .text._ZN3app11presetSound* .text._ZN5audio9VoicePool4init*)
-    */src/main.cpp.*(.text._ZL12startAndLoopv* .text._ZN3app5PanelC* .text._ZN3app4Undo5start*)
+    */src/main.cpp.*(.text._ZL12startAndLoopv* .text._ZN3app2UiC* .text._ZN3app5PanelC* .text._ZN3app4Undo5start*)
     */src/app/Panel.cpp.*(.text._ZN3app5Panel12switchEngine* .text._ZN3app5Panel7pickPut* .text._ZN3app5Panel13setLaneSample*
                           .text._ZN3app5Panel12copyGroundOn* .text._ZN3app5Panel11rootFollows* .text._ZN3app5Panel10takePhrase*
                           .text._ZN3app5Panel9emptyLane* .text._ZN3app5Panel9putStepEx* .text._ZN3app5Panel6lockTo* .text._ZN3app5Panel5clean*
