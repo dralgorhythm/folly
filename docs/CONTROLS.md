@@ -36,6 +36,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | SLOTS COMP | any | ACTIVE · THRESH · RATIO · ATTACK | RELEASE · MAKEUP · MIX · SC HPF |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · DELAY 1 · REVERB 1 | MAIN · COMP · PUNCH · WIDTH |
 | MIX | FILTER | any | FILTER · RESO · — · — | — · — · — · — |
+| MIX | EQ | any | — · — · — · — | LOW · MID · HIGH · — |
 | MIX | COMP | any | THRESH · RATIO · ATTACK · RELEASE | LOW CUT · MAKE-UP · — · COMP |
 | MIX | PUMP | any | PUSHED BY · LENGTH · FOLLOW · DEPTH | — · — · — · PUMP 1 |
 | MIX | EFFECT A | any | TIME · FEEDBACK · TONE · SPREAD | MOD · LOW CUT · SMEAR · DELAY 1 |
