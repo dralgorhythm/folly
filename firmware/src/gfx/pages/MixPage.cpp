@@ -153,8 +153,7 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         case MixPages::Pump: drawPump(cv, ui, f); break;
         default: drawFxScene(cv, ui, f, p.view()); break;
     }
-    if (p.off() >= 0 && ui.pattern().fxOff >> p.off() & 1) offHere(cv, ui);
-    else if (const char* const first = f.active >= 0 ? p.waitsFor(f.active) : nullptr) says(cv, first);
+    if (ui.pattern().fxOff >> p.off() & 1) offHere(cv, ui);
     Text t;
     if (p.models()) t.add(GLYPH_OK "  ");
     if (p.choosing()) {

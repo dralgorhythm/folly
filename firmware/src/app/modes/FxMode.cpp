@@ -30,6 +30,12 @@ bool FxMode::anyDuck() const {
     return false;
 }
 
+bool FxMode::stepsBring(int key) const {
+    const Ground& g = p_.pattern();
+    for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].key == key) return true;
+    return false;
+}
+
 int FxMode::laneColour(int param) const {
     const int key = kLockColour + param;
     return p_.lockHas(key) ? lockValue(p_.pattern(), p_.lockPos(), (uint8_t)key, 0) : p_.project().sounds[p_.curSound()].colour[param];
@@ -88,7 +94,7 @@ void FxMode::stepsKeep(int arg) {   // (the kick's steps may hold DUCK DEPTH: th
     int n = 0;
     for (int i = 0; i < g.nLocks; ++i) n += g.locks[i].key == key;
     if (n) p_.say(Toast::StepsKeep, fxLabel(fx, view, idx), n);
-    else if (view == FX_COMP && (idx == kFxDuckDepth || idx == kFxDuckRelease) && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor these, with every lane's own DUCK at 0)
+    else if (view == FX_COMP && idx >= kFxDuckDepth && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor PUMP's four, with every lane's own DUCK at 0)
 }
 
 int FxMode::shown(int arg) const {

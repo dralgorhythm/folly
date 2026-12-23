@@ -273,6 +273,12 @@ void FxSection::moveStrip(int part, const float by[lane::LaneStrip::kKnobs]) {
     wantStrip(part);
 }
 
+void FxSection::flatStrips(bool on) {
+    if (on == flat_) return;
+    flat_ = on;
+    for (int p = 0; p < kSounds; ++p) { rack_->strip[p].flat(on); wantStrip(p); }
+}
+
 void FxSection::wantStrip(int part) {
     const uint32_t bit = 1u << part;
     if (rack_->strip[part].running() && !(strips_ & bit)) strips_ |= bit;   // (it glides, whether the lane sounds or not: a silent one lands at the end of the block)

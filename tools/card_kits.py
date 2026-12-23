@@ -289,7 +289,7 @@ def check_comp(data, src, errs):
         if None in at:
             errs.append("%s: COMP: no levels" % k["name"])
         elif any(b < a - COMP_TOL for a, b in zip(at, at[1:])):
-            errs.append("%s: turning COMP up makes the song quieter (off, half, full: %s dB): raise its COMP THRESH or MAKEUP" % (k["name"], ", ".join("%.1f" % x for x in at)))
+            errs.append("%s: turning COMP up makes the song quieter (off, half, full: %s dB): raise its COMP THRESH or MAKE-UP" % (k["name"], ", ".join("%.1f" % x for x in at)))
 
 
 def unevenness(data, src, errs):
@@ -392,7 +392,7 @@ def self_test(data, src):
         "an unknown sampler knob": lambda d: d["kits"][0]["sounds"][0].__setitem__("set", {"SAMPLE SPARKLE": 1}),
         "an unknown word": lambda d: d["kits"][0]["sounds"][9].__setitem__("set", {"SLICE MODE": "MAYBE"}),
         "a kit louder than the others": lambda d: [s.__setitem__("level", s["level"] + 15) for s in d["kits"][0]["sounds"]],
-        "a COMP that takes and doesn't give back": lambda d: d["kits"][0].__setitem__("fx", {"COMP": {"THRESH": -40, "RATIO": "4:1", "MAKEUP": 3}}),
+        "a COMP that takes and doesn't give back": lambda d: d["kits"][0].__setitem__("fx", {"COMP": {"THRESH": -40, "RATIO": "4:1", "MAKE-UP": 3}}),
     }
     bad = 0
     for name, plant in list(plants.items()) + list(late.items()):

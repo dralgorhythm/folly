@@ -7,6 +7,7 @@
 #include "app/ListenFrom.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
+#include "app/modes/SlotPages.h"
 #include "app/modes/SoundMode.h"
 #include "core/Id.h"
 #include "engines/ColourParams.h"
@@ -70,14 +71,13 @@ bool MoversMode::reaches(uint8_t target) const {
 }
 
 // The value of the lane's own effect behind a target; nullptr: no effect there, or none a mover reaches.
-const core::ParamDef* MoversMode::slotDef(uint8_t target, int* value) const {
+const core::ParamDef* MoversMode::slotDef(uint8_t target) const {
     if (!isSlotTarget(target)) return nullptr;
     const fx::lane::Record& r = p_.sound().slots.rec[slotRecord(target)];
     const fx::lane::EffectDesc* d = fx::lane::find(r.effect);
     if (!d) return nullptr;
     const int k = slotPoint(target), at = k ? d->points[k - 1].value : (int)fx::lane::WET;
     if (at >= d->nParams) return nullptr;
-    if (value) *value = r.v[at];
     return &d->params[at];
 }
 
@@ -108,7 +108,12 @@ void MoversMode::targetRest(uint8_t target, Text& out) const {
         const int knob = d && d->listen[target].name ? d->listen[target].knob[0] : engines::kNoParam;
         if (knob != engines::kNoParam) { def = &d->params[knob]; v = s.params[knob]; }
     } else if (target >= MTGT_SLOT) {
-        def = slotDef(target, &v);
+        if ((def = slotDef(target)) == nullptr) return;
+        const fx::lane::Record& r = s.slots.rec[slotRecord(target)];
+        const fx::lane::EffectDesc& e = *fx::lane::find(r.effect);
+        out.ch(' ');
+        SlotPages::formatValue(out, e, r.v, (int)(def - e.params));
+        return;
     } else if (target != MTGT_PITCH && target < kMoverTargetsEnd) {
         static constexpr uint8_t kKnob[] = {colour::FILTER, colour::LEVEL, colour::PAN, colour::DELAY, colour::REVERB, colour::LOW, colour::MID, colour::HIGH, colour::COMP};   // (a send slot's knob keeps its first effect's id)
         def = &colour::kParamDefs[kKnob[target - MTGT_FILTER]];

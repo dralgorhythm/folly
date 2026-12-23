@@ -22,7 +22,7 @@ class MixPages final : public ModeController {
     Page page() const { return page_; }
     bool choosing() const { return up_; }
     int view() const;                // the effect on show, as FxView: a send slot's is what it holds
-    int off() const;                 // what the Ground on show can switch off here (FxOff), -1: nothing
+    int off() const;                 // what the Ground on show can switch off here (FxOff)
     void title(Text& t) const;       // "DELAY · TAPE · EVERY LANE"
     int models() const;              // how many names the choosing knob goes through; model(), modelName(): the one that is on, and each
     int model() const;
@@ -30,7 +30,6 @@ class MixPages final : public ModeController {
     int choices() const { return presets_ ? presets() : models(); }   // the names on show while choosing: the last knob turned says whose
     int choice() const { return presets_ ? preset() : model(); }
     const char* choiceName(int i) const;
-    const char* waitsFor(int knob) const;     // why turning it does nothing now: the words that name the knob to turn first. null: it is heard
     static bool laneKnob(Page page, int i);   // the lane's own: with several lane keys held it turns them all
 
     void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
@@ -50,6 +49,8 @@ class MixPages final : public ModeController {
     void turnModel(int d);
     void turnPreset(int d);
     void turnTime(int d);
+    bool fed() const;
+    void whyNot(const Bind& b) const;
     void reset();
 
     Panel& p_;

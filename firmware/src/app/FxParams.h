@@ -79,6 +79,7 @@ int16_t decayFromOld(int16_t v);            // REVERB DECAY as songs stored it w
 constexpr int kSpringDampTop = 64;          // SPRING's springs carry nothing over 4 kHz (fx/FxSpring.cpp kDampMaxHz), half-way up REVERB's DAMP
 int fxDefault(int view, int i);             // the default as the stored number
 double fxReal(const FxParamDef& d, int v);  // the value in real units (a list: the index)
+void formatReal(Text& out, FxUnit unit, double real);   // "5.0 kHz", "2.5 s"
 void formatFx(Text& out, const FxParamDef& d, int v);
 
 // DELAY: its MODE list is FREE then note lengths. The delay time in ms for the project tempo.
@@ -94,11 +95,11 @@ struct FxSettings {
     int16_t send[kFxParts][kSends];
 };
 // What a Ground can switch off while it plays (Ground::fxOff, a bit each; append-only, projects store them): a send slot's effect by what it is,
-// whichever slot holds it, DUCK and PUNCH. The knobs keep their values.
-enum FxOff : uint8_t { OFF_DELAY, OFF_REVERB, OFF_CHORUS, OFF_DUCK, OFF_PUNCH, kFxOffs };
+// whichever slot holds it, DUCK, PUNCH, COMP and EQ (the mix's and every lane's). The knobs keep their values.
+enum FxOff : uint8_t { OFF_DELAY, OFF_REVERB, OFF_CHORUS, OFF_DUCK, OFF_PUNCH, OFF_COMP, OFF_EQ, kFxOffs };
 static_assert((int)OFF_DELAY == (int)SLOT_DELAY && (int)OFF_REVERB == (int)SLOT_REVERB && (int)OFF_CHORUS == (int)SLOT_CHORUS, "a slot's effect is its own bit");
 constexpr uint8_t kFxOffAll = (1u << kFxOffs) - 1;
-void restFx(FxSettings& fx, uint8_t off);   // those effects as they play switched off: nothing sent in, no dip, PUNCH at its centre. What rings, rings out
+void restFx(FxSettings& fx, uint8_t off);   // those effects as they play switched off: nothing sent in, no dip, PUNCH at its centre, the mix's tone flat. What rings, rings out
 bool fxFrozen(const FxSettings& fx);   // a send slot holds a REVERB on FREEZE
 void defaultFx(FxSettings& fx);
 void sanitizeFx(FxSettings& fx);

@@ -157,6 +157,8 @@
     X(OthersAtBar, "OTHERS BACK AT BAR")                      \
     X(StepsKeep, "# STEPS HOLD @")                          \
     X(NoLaneDucks, "NO LANE HAS PUMP")                  \
+    X(NoLaneSends, "NO LANE SENDS HERE")                    \
+    X(TurnFirst, "TURN @ FIRST")                            \
     X(LaneIsPump, "LANE # PUMPS OTHERS")                    \
     X(PumpDepthOff, "PUMP'S PAGE: DEPTH 0")                 \
     X(IntoNeedsBoth, "NEEDS DELAY AND REVERB")              \
@@ -264,8 +266,6 @@
     /* effects, filters, the CPU governor */                \
     X(FxReset, "@ RESET")                                   \
     X(NoEffectInPlace, "NO EFFECT HERE YET")                \
-    X(EffectsAllTaken, "ALL # EFFECTS TAKEN")               \
-    X(AmpsTaken, "BOTH AMPS IN USE")                        \
     X(EffectCopied, "@ COPIED")                             \
     X(EffectPasted, "@ ON LANE #")                          \
     X(NoEffectCopied, "NO EFFECT COPIED YET")               \
@@ -317,6 +317,8 @@
 // comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
 // named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
+    X(EffectsAllTaken, "ALL # EFFECTS TAKEN: @") \
+    X(AmpsTaken, "BOTH AMPS IN USE: @") \
     X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
