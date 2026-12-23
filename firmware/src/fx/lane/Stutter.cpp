@@ -88,7 +88,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
 // What was asked for and what was there: a slice as long as SIZE, or as much of it as was caught
 float sliceOf(const State& s) { return fminf(s.size / s.beatsEach, (float)s.len); }
 
-void begin(State& s, float beats) {
+DBOY_COLD void begin(State& s, float beats) {
     s.end = (int32_t)(beats / s.beatsEach);
     if (s.end < 8 * kFade) return;   // (it came in at the catch's very end)
     s.mode = FIRST;
@@ -100,7 +100,7 @@ void begin(State& s, float beats) {
 }
 
 // The next repeat, kFade samples ahead of its time
-void again(State& s) {
+DBOY_COLD void again(State& s) {
     s.oldDry = s.mode == FIRST;
     if (s.oldDry) {
         s.head.gain = s.fade;
@@ -124,7 +124,7 @@ void again(State& s) {
     s.xf = kFade;
 }
 
-void letGo(State& s) {
+DBOY_COLD void letGo(State& s) {
     if (s.mode == LOOP) { s.old = s.head; s.oldDry = false; s.xf = kFade; }
     s.mode = OPEN;
 }
