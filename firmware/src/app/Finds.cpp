@@ -159,10 +159,11 @@ void Finds::print(Str<kText>& o) const {
 }
 
 void Finds::parse(const char* t) {
+    constexpr int kMostId = 255;   // (an id is a byte)
     while (*t) {
         int id = 0;
-        for (; *t >= '0' && *t <= '9' && id < 256; ++t) id = id * 10 + (*t - '0');
-        if (*t == ' ' && id > 0 && id < 256) keep((uint8_t)id, t + 1);   // (another build's id too: it is written back)
+        for (; *t >= '0' && *t <= '9' && id <= kMostId; ++t) id = id * 10 + (*t - '0');
+        if (*t == ' ' && id > 0 && id <= kMostId) keep((uint8_t)id, t + 1);   // (another build's id too: it is written back)
         while (*t && *t++ != '\n') {}
     }
 }
