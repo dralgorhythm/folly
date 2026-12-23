@@ -1,5 +1,6 @@
 #include "fx/FxPlate.h"
 
+#include <assert.h>
 #include <math.h>
 
 namespace fx {
@@ -42,21 +43,25 @@ static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz /
 void FxPlate::prepare(float sr) {
     sr_ = sr;
     const float k = sr / 44100.0f;
-    int b = 0;
+    int at[kRings] = {};   // the next free place in the long ring, in the short one
     for (int i = 0; i < kLines - 1; ++i) {
+        int& b = at[isShort(i)];
         base_[i] = b;
-        b += (int)(kLen[i] * kSizeMax * k) + 4 + (i == 9 ? (int)kModMax + 4 : 0);
+        b += (int)(kLen[i] * kSizeMax * k) + 4 + (i == kArmALine ? (int)kModMax + 4 : 0);
+        if (isShort(i)) b = (b + 7) & ~7;   // count-ok: a cache line of floats, so a block's writes fill whole ones
     }
-    base_[kLines - 1] = b;
-    b += (int)((kPreMaxMs + kEarlyMs[1][2]) * 0.001f * sr) + 4;
-    shiftBase_ = b;   // CLOUD's shifter line, after the pre-delay
-    b += kShiftWindow + 4;
-    for (int k = 0; k < kStandIns; ++k) {   // the moving line's stand-ins (glideSize), in what the ring has spare
-        b += kGlideBlock;   // written a block ahead, so each needs that much room below its head too
-        standIn_[k] = b;
-        b += k == TAIL ? kSwing + 4 : 4;
-    }
-    ring_.assign((size_t)pow2Above(b), 0.0f);
+    base_[kLines - 1] = at[0];
+    at[0] += (int)((kPreMaxMs + kEarlyMs[1][2]) * 0.001f * sr) + 4;
+    shiftBase_ = at[0];   // CLOUD's shifter line, after the pre-delay
+    at[0] += kShiftWindow + 4;
+    for (int ring = 0; ring < kRings; ++ring)
+        for (int k = 0; k < kStandIns; ++k) {   // the moving line's stand-ins (glideSize), in what its ring has spare
+            at[ring] += kGlideBlock;   // written a block ahead, so each needs that much room below its head too
+            standIn_[ring][k] = at[ring];
+            at[ring] += k == TAIL && ring == 0 ? kSwing + 4 : 4;
+        }
+    assert(at[1] <= kShort);   // (44.1 kHz: the only rate there is)
+    ring_.assign((size_t)pow2Above(at[0] > kShort ? at[0] : kShort), 0.0f);
     mask_ = (int)ring_.size() - 1;
     const float w = 6.2831853f * 0.5f * 32.0f / sr;   // a 0.5 Hz LFO stepped every 32 samples
     lfoC_ = cosf(w);
@@ -122,7 +127,7 @@ void FxPlate::startLine() {
         fadePos_ = 0;
         // arm A's swing reaches back over what the stand-in would have held: the line as it was
         if (i == kArmALine)
-            for (int d = 0; d < kSwing + 4; ++d) ring_[(size_t)((wp_ + standIn_[TAIL] + d) & mask_)] = ring_[(size_t)((wp_ + from_[TAIL] + d) & mask_)];
+            for (int d = 0; d < kSwing + 4; ++d) ring_[(size_t)((wp_ + standIn_[0][TAIL] + d) & mask_)] = ring_[(size_t)((wp_ + from_[TAIL] + d) & mask_)];
         break;
     }
     gliding_ = moving_ >= 0;
@@ -132,11 +137,12 @@ void FxPlate::startLine() {
 
 // the stand-ins for the next n samples, written ahead (n is under the shortest read, so all of it has been written). Sample s reads w1 - s on
 void FxPlate::glide(int n) {
-    float* const r = ring_.data();
-    const int mask = mask_, w1 = wp_ - 1;
+    const bool sh = isShort(moving_);
+    float* const r = sh ? short_ : ring_.data();
+    const int mask = sh ? kShortMask : mask_, w1 = wp_ - 1;
     for (int k = 0; k < kStandIns; ++k) {
         if (from_[k] < 0) continue;
-        const int out = w1 + standIn_[k], a = w1 + from_[k], b = w1 + to_[k];
+        const int out = w1 + standIn_[sh][k], a = w1 + from_[k], b = w1 + to_[k];
         for (int s = 0; s < n; ++s) {
             const int pos = fadePos_ + s;
             const float g = pos < kFade ? (float)pos * (1.0f / kFade) : 1.0f;   // straight, not equal power: it can never add energy to the loop
@@ -176,26 +182,27 @@ void FxPlate::offsets() {
     if (modCentre_ < depth_ + 1.0f) modCentre_ = depth_ + 1.0f;
     modBase_ = base_[kArmALine];
     cross_ = (int)(modCentre_ - depth_) - 2;   // arm A's lowest read of line 9, back from its head (two spare: the LFO may drift a hair past 1)
+    const int* const in = standIn_[moving_ >= 0 && isShort(moving_)];
     for (int k = 0; k < kTaps; ++k) {
-        tapL_[k] = kTapAt[0][k][0] == moving_ ? standIn_[TAP_L] : base_[kTapAt[0][k][0]] + tapOf(len_[kTapAt[0][k][0]], kTapAt[0][k][1]);
-        tapR_[k] = kTapAt[1][k][0] == moving_ ? standIn_[TAP_R] : base_[kTapAt[1][k][0]] + tapOf(len_[kTapAt[1][k][0]], kTapAt[1][k][1]);
+        tapL_[k] = kTapAt[0][k][0] == moving_ ? in[TAP_L] : base_[kTapAt[0][k][0]] + tapOf(len_[kTapAt[0][k][0]], kTapAt[0][k][1]);
+        tapR_[k] = kTapAt[1][k][0] == moving_ ? in[TAP_R] : base_[kTapAt[1][k][0]] + tapOf(len_[kTapAt[1][k][0]], kTapAt[1][k][1]);
     }
     if (moving_ == kArmALine) {
-        modBase_ = standIn_[TAIL];
+        modBase_ = in[TAIL];
         modCentre_ -= (float)(len_[kArmALine] - kSwing);   // the same place, counted from the near end of the swing
-    } else if (moving_ >= 0) tail_[moving_] = standIn_[TAIL];
+    } else if (moving_ >= 0) tail_[moving_] = in[TAIL];
     for (int k = 0; k < kEarly; ++k) {
         earlyL_[k] = base_[kLines - 1] + pre_ + (int)(kEarlyMs[0][k] * 0.001f * sr_);
         earlyR_[k] = base_[kLines - 1] + pre_ + (int)(kEarlyMs[1][k] * 0.001f * sr_);
     }
-    int n = 0;
-    for (int i = 0; i < kLines - 1; ++i) stream_[n++] = tail_[i];
-    stream_[n++] = head_[kLines - 1] + pre_;
-    for (int k = 0; k < kTaps; ++k) { stream_[n++] = tapL_[k]; stream_[n++] = tapR_[k]; }
-    if (early_ > 0.0f) for (int k = 0; k < kEarly; ++k) { stream_[n++] = earlyL_[k]; stream_[n++] = earlyR_[k]; }
-    stream_[n++] = modBase_ + (int)(modCentre_ - depth_);   // arm A's modulated read: both ends of its swing
-    stream_[n++] = modBase_ + (int)(modCentre_ + depth_) + 1;
-    nStreams_ = n;
+    nStreams_[0] = nStreams_[1] = 0;
+    auto stream = [&](int line, int off) { stream_[isShort(line)][nStreams_[isShort(line)]++] = off; };
+    for (int i = 0; i < kLines - 1; ++i) stream(i, tail_[i]);
+    stream(kLines - 1, head_[kLines - 1] + pre_);
+    for (int k = 0; k < kTaps; ++k) { stream(kTapAt[0][k][0], tapL_[k]); stream(kTapAt[1][k][0], tapR_[k]); }
+    if (early_ > 0.0f) for (int k = 0; k < kEarly; ++k) { stream(kLines - 1, earlyL_[k]); stream(kLines - 1, earlyR_[k]); }
+    modLo_ = modBase_ + (int)(modCentre_ - depth_);
+    modHi_ = modBase_ + (int)(modCentre_ + depth_) + 1;
     flatLeft_ = 0;   // the streams moved: scan again
 }
 
@@ -203,20 +210,20 @@ int FxPlate::flatScan() const {
     const int w1 = wp_ - 1;
     // the block reads (w1 + off) & mask - s for s = 0..n-1 (plus up to span above, for arm A's swing): it stays inside the ring while that
     // first index is at least n - 1 and the span fits above it. So a stream has its first index + 1 samples left, if its span fits
-    int left = mask_ + 1;
-    auto room = [&](int off, int span) { const int a = (w1 + off) & mask_; if (a + span > mask_) left = 0; else if (a + 1 < left) left = a + 1; };
-    for (int k = 0; k < nStreams_ - 2; ++k) room(stream_[k], 0);
-    for (int i = 0; i < kLines; ++i) room(head_[i], 0);
+    int left = kShort;
+    auto room = [&](int off, int span, int mask) { const int a = (w1 + off) & mask; if (a + span > mask) left = 0; else if (a + 1 < left) left = a + 1; };
+    for (int k = 0; k < nStreams_[0]; ++k) room(stream_[0][k], 0, mask_);
+    for (int k = 0; k < nStreams_[1]; ++k) room(stream_[1][k], 0, kShortMask);
+    for (int i = 0; i < kLines; ++i) room(head_[i], 0, isShort(i) ? kShortMask : mask_);
     // arm A's swing, read whole: no wrap between its ends either (two samples spare each side: the LFO's rotation may drift a hair past 1)
-    const int lo = stream_[nStreams_ - 2] - 2, hi = stream_[nStreams_ - 1] + 2;
-    room(lo, hi - lo);
+    room(modLo_ - 2, modHi_ - modLo_ + 4, mask_);
     return left;
 }
 
-bool FxPlate::flat(int n) {
-    if (!flatOn_) return false;
-    if (flatLeft_ < n) flatLeft_ = flatScan();   // (near the end: a scan a block until every stream is past it)
-    return flatLeft_ >= n;
+int FxPlate::flat(int n) {
+    if (!flatOn_) return 0;
+    if (flatLeft_ < n) flatLeft_ = flatScan();
+    return flatLeft_ < n ? flatLeft_ : n;
 }
 
 void FxPlate::process(const float* in, float* outL, float* outR, int n, float scale) {
@@ -235,13 +242,23 @@ void FxPlate::process(const float* in, float* outL, float* outR, int n, float sc
 }
 
 void FxPlate::block(const float* in, float* outL, float* outR, int n, float scale) {
-    const bool shift = shimmer_ > 0.0f;
-    if (n <= kStageMax && n <= cross_ && flat(n)) {
-        if (shift) staged<true>(in, outL, outR, n, kInGain * scale);
-        else staged<false>(in, outL, outR, n, kInGain * scale);
-    } else if (shift) run<true>(in, outL, outR, n, kInGain * scale);
-    else run<false>(in, outL, outR, n, kInGain * scale);
-    flatLeft_ -= n;   // every stream moved n down
+    const bool shift = shimmer_ > 0.0f, stages = n <= kStageMax && n <= cross_;
+    while (n > 0) {   // (cut where a stream reaches its ring's end: with 20 of them on the short ring that is every few blocks)
+        int m = stages ? flat(n) : 0;
+        if (m > 0) {
+            if (shift) staged<true>(in, outL, outR, m, kInGain * scale);
+            else staged<false>(in, outL, outR, m, kInGain * scale);
+        } else {
+            m = n;
+            if (shift) run<true>(in, outL, outR, m, kInGain * scale);
+            else run<false>(in, outL, outR, m, kInGain * scale);
+        }
+        flatLeft_ -= m;   // every stream moved m down
+        in += m;
+        outL += m;
+        outR += m;
+        n -= m;
+    }
 }
 
 template <bool kShift>
@@ -250,6 +267,8 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
     const int mask = mask_, w1 = wp_ - 1;
     // each stream's address at sample 0; sample s is s below it (the write head moves down one a sample and nothing wraps: flat())
     auto P = [&](int off) { return r + ((w1 + off) & mask); };
+    float* const q = short_;
+    auto Q = [&](int off) { return q + ((w1 + off) & kShortMask); };   // the same in the short ring (isShort)
     float xs[kStageMax];
     {   // the input: low cut, the pre-delay
         const float kHp = kHp_;
@@ -268,8 +287,8 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
     {   // the input allpasses: lines 0-1 at kIn, 2-3 at kIn2
         static_assert(kInputAps == 4, "the input allpasses below are written out for four");   // count-ok: Dattorro's four
         const float kIn = kIn_, kIn2 = 0.833f * kIn_;
-        float *const h0 = P(head_[0]), *const h1 = P(head_[1]), *const h2 = P(head_[2]), *const h3 = P(head_[3]);
-        const float *const t0 = P(tail_[0]), *const t1 = P(tail_[1]), *const t2 = P(tail_[2]), *const t3 = P(tail_[3]);
+        float *const h0 = Q(head_[0]), *const h1 = Q(head_[1]), *const h2 = Q(head_[2]), *const h3 = Q(head_[3]);
+        const float *const t0 = Q(tail_[0]), *const t1 = Q(tail_[1]), *const t2 = Q(tail_[2]), *const t3 = Q(tail_[3]);
         for (int s = 0; s < n; ++s) {
             float x = xs[s];
             { const float t = t0[-s]; const float v = x + kIn * t; h0[-s] = v; x = t - kIn * v; }
@@ -285,10 +304,10 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
         float lp1 = lp1_, lfoU = lfoU_, lfoV = lfoV_;
         int step = lfoStep_;
         // arm A's swing on line 9, from its lowest read (flat() checked the swing as one piece, not against the line's head)
-        const int rLo = stream_[nStreams_ - 2] - modBase_;
+        const int rLo = modLo_ - modBase_;
         const float* const m = P(modBase_ + rLo) - rLo;
-        float *const h4 = P(head_[4]), *const h5 = P(head_[5]), *const h6 = P(head_[6]);
-        const float *const t4 = P(tail_[4]), *const t5 = P(tail_[5]);
+        float *const h4 = Q(head_[4]), *const h5 = Q(head_[5]), *const h6 = P(head_[6]);
+        const float *const t4 = Q(tail_[4]), *const t5 = Q(tail_[5]);
         for (int s = 0; s < n; ++s) {
             if (++step >= 32) {
                 step = 0;
@@ -315,8 +334,8 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
         const int shiftBase = shiftBase_;
         int ph = shiftPh_;
         const float* const t6 = P(tail_[6]);
-        float *const h7 = P(head_[7]), *const h8 = P(head_[8]), *const h9 = P(head_[9]);
-        const float *const t7 = P(tail_[7]), *const t8 = P(tail_[8]);
+        float *const h7 = Q(head_[7]), *const h8 = Q(head_[8]), *const h9 = P(head_[9]);
+        const float *const t7 = Q(tail_[7]), *const t8 = Q(tail_[8]);
         for (int s = 0; s < n; ++s) {
             float fb = t6[-s];
             if (kShift) {
@@ -340,8 +359,11 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
     }
     {   // the output taps, and ROOM's early reflections off the pre-delay
         const float og = out_, early = early_;
-        const float *const l0 = P(tapL_[0]), *const l1 = P(tapL_[1]), *const l2 = P(tapL_[2]), *const l3 = P(tapL_[3]);
-        const float *const r0 = P(tapR_[0]), *const r1 = P(tapR_[1]), *const r2 = P(tapR_[2]), *const r3 = P(tapR_[3]);
+        // (which ring each is in: kTapAt's lines)
+        static_assert(!isShort(kTapAt[0][0][0]) && isShort(kTapAt[0][1][0]) && isShort(kTapAt[0][2][0]) && !isShort(kTapAt[0][3][0]) &&
+                      !isShort(kTapAt[1][0][0]) && isShort(kTapAt[1][1][0]) && isShort(kTapAt[1][2][0]) && !isShort(kTapAt[1][3][0]), "the taps below");   // count-ok: four a side
+        const float *const l0 = P(tapL_[0]), *const l1 = Q(tapL_[1]), *const l2 = Q(tapL_[2]), *const l3 = P(tapL_[3]);
+        const float *const r0 = P(tapR_[0]), *const r1 = Q(tapR_[1]), *const r2 = Q(tapR_[2]), *const r3 = P(tapR_[3]);
         if (early > 0.0f) {
             const float* el[kEarly];
             const float* er[kEarly];
@@ -388,6 +410,8 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
     const int* const qer = earlyR_;
     const int qPre = pre, qPreHead = preHead, q9 = arm9;
     auto A = at;
+    float* const q = short_;
+    auto B = [&](int off) -> float& { return q[(wp + off) & kShortMask]; };   // the same in the short ring (isShort)
     for (int s = 0; s < n; ++s) {
         wp = (wp - 1) & mask;
         if (++step >= 32) {
@@ -412,10 +436,10 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
         }
         // the input allpasses, written out (gcc kept them a loop with a select per pass): lines 0-1 at kIn, 2-3 at kIn2
         static_assert(kInputAps == 4, "the input allpasses below are written out for four");   // count-ok: Dattorro's four
-        { const float t = A(qt[0]); const float v = x + kIn * t; A(qh[0]) = v; x = t - kIn * v; }
-        { const float t = A(qt[1]); const float v = x + kIn * t; A(qh[1]) = v; x = t - kIn * v; }
-        { const float t = A(qt[2]); const float v = x + kIn2 * t; A(qh[2]) = v; x = t - kIn2 * v; }
-        { const float t = A(qt[3]); const float v = x + kIn2 * t; A(qh[3]) = v; x = t - kIn2 * v; }
+        { const float t = B(qt[0]); const float v = x + kIn * t; B(qh[0]) = v; x = t - kIn * v; }
+        { const float t = B(qt[1]); const float v = x + kIn * t; B(qh[1]) = v; x = t - kIn * v; }
+        { const float t = B(qt[2]); const float v = x + kIn2 * t; B(qh[2]) = v; x = t - kIn2 * v; }
+        { const float t = B(qt[3]); const float v = x + kIn2 * t; B(qh[3]) = v; x = t - kIn2 * v; }
         // arm A: from arm B's end (modulated), damped, two allpasses, its delay
         const float rp = centre + depth * lfoU;
         const int ri = (int)rp;
@@ -424,8 +448,8 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
         float a = x + kRt * (m0 + rf * (m1 - m0));
         lp1 += kLp * (a - lp1);
         a = lp1;
-        { const float t = A(qt[4]); const float v = a - kArmAp * t; A(qh[4]) = v; a = t + kArmAp * v; }
-        { const float t = A(qt[5]); const float v = a + kArmAp * t; A(qh[5]) = v; a = t - kArmAp * v; }
+        { const float t = B(qt[4]); const float v = a - kArmAp * t; B(qh[4]) = v; a = t + kArmAp * v; }
+        { const float t = B(qt[5]); const float v = a + kArmAp * t; B(qh[5]) = v; a = t - kArmAp * v; }
         A(qh[6]) = a;
         // arm B: from arm A's end; CLOUD swaps part of it for the same signal an octave up
         float fb = A(qt[6]);
@@ -442,20 +466,20 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
         float b = x + kRt * fb;
         lp2 += kLp * (b - lp2);
         b = lp2;
-        { const float t = A(qt[7]); const float v = b + kArmAp * t; A(qh[7]) = v; b = t - kArmAp * v; }
-        { const float t = A(qt[8]); const float v = b - kArmAp * t; A(qh[8]) = v; b = t + kArmAp * v; }
+        { const float t = B(qt[7]); const float v = b + kArmAp * t; B(qh[7]) = v; b = t - kArmAp * v; }
+        { const float t = B(qt[8]); const float v = b - kArmAp * t; B(qh[8]) = v; b = t + kArmAp * v; }
         A(qh[9]) = b;
-        outL[s] = og * (A(qtl[0]) + A(qtl[1]) - A(qtl[2]) + A(qtl[3])) + eL;
-        outR[s] = og * (A(qtr[0]) + A(qtr[1]) - A(qtr[2]) + A(qtr[3])) + eR;
+        outL[s] = og * (A(qtl[0]) + B(qtl[1]) - B(qtl[2]) + A(qtl[3])) + eL;
+        outR[s] = og * (A(qtr[0]) + B(qtr[1]) - B(qtr[2]) + A(qtr[3])) + eR;
     }
     wp_ = wp;
     lp1_ = lp1; lp2_ = lp2; hp_ = hp; lfoU_ = lfoU; lfoV_ = lfoV; lfoStep_ = step; shiftPh_ = ph;
 }
 
 bool FxPlate::clearSome(int samples) {
-    const int total = (int)ring_.size();
+    const int total = kShort + (int)ring_.size();   // the short ring, then the long one
     const int end = clearPos_ + samples > total ? total : clearPos_ + samples;
-    for (int k = clearPos_; k < end; ++k) ring_[(size_t)k] = 0.0f;
+    for (int k = clearPos_; k < end; ++k) (k < kShort ? short_[k] : ring_[(size_t)(k - kShort)]) = 0.0f;
     writePeak_ = end - clearPos_ > writePeak_ ? end - clearPos_ : writePeak_;
     clearPos_ = end;
     if (end < total) return false;
@@ -479,7 +503,7 @@ bool FxPlate::clearSome(int samples) {
 
 void FxPlate::reset() {
     clearPos_ = 0;
-    clearSome((int)ring_.size());
+    clearSome(kShort + (int)ring_.size());
 }
 
 }  // namespace fx

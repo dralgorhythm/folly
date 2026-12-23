@@ -51,6 +51,7 @@ constexpr int kKnobCx[] = {130, 363, 597, 830};   // the encoders' centres on th
 constexpr int kSideW = 92, kSideH = 38, kSideY = kPillY + kPillH / 2 - kSideH / 2, kSideGap = 8;
 constexpr uint32_t kCapFill = 0x14100c, kCapEdge = 0xf2ead8, kCapInk = 0xf2ead8, kCapMute = 0xb4a994;
 constexpr int kCapAlpha = 200, kCapShadow = 70, kCapEdgeAlpha = 40, kCapLitAlpha = 46;
+const Backdrop* mixBackdrop(const Ui& ui);   // the place of the page beside MIX on show, or null
 const Backdrop* fxBackdrop(const Ui& ui);   // FX SLOTS: the place under the row on show, or null
 const Backdrop* byNight(const Backdrop* bd);   // ... with every colour near the dark (gfx/Screen.cpp)
 int capX(int i);   // the left edge of knob capsule i (0-3 above, 4-7 below)
@@ -128,7 +129,7 @@ void findLamp(Canvas&, const Ui&, int key, int cx, int cy, uint32_t);   // in th
 void drawFx(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-void drawListen(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawMovers(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSource(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawStones(Canvas&, const Ui&, const UiFrameState&, uint32_t, bool heard = false);   // ... on a lane that plays its own steps or a phrase (Stones.cpp)
 int strayAlpha(const LaneHead& ln, const Sound& s);

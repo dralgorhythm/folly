@@ -7,8 +7,10 @@
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Ease.h"
+#include "app/MoverTrail.h"
 #include "app/Panel.h"
 #include "app/ProjectMark.h"
+#include "app/QuickTurn.h"
 #include "app/KnobHand.h"
 #include "app/Take.h"
 #include "app/Temp.h"
@@ -31,7 +33,7 @@
 #include "app/modes/SoundMode.h"
 #include "app/modes/StepMode.h"
 #include "app/modes/Views.h"
-#include "app/modes/ListenMode.h"
+#include "app/modes/MoversMode.h"
 #include "app/modes/SourceMode.h"
 #include "app/modes/WorldMode.h"
 #include "app/Finds.h"
@@ -55,7 +57,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), rowMode_(*this), tableMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), moversMode_(*this), rowMode_(*this), tableMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -90,6 +92,7 @@ class Ui : public Panel, public ViewSource {
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
     void turn(int encoder, int detents);
+    void handTurn(int encoder, int clicks);   // the same from a hand on the knob: on MIX a quick one goes further (app/QuickTurn.h)
     // MIDI DIN control (#400), from the main loop; the bodies are in app/UiMidi.cpp
     void pedalTo(int cc) { morphWant_ = (int8_t)cc; }   // MORPH's pedal at 0..127, as its controller says it (a board session has no pedal)
     void midiIn(const midi::Event& e);          // what the audio interrupt hands on: a controller that learned a knob, or the fixed map's
@@ -131,6 +134,8 @@ class Ui : public Panel, public ViewSource {
     bool worldChoosing(int& gives) const override;
     // What a scene of the selected lane is drawn from: its engine's first `n` values as they sound now, LISTEN on them, on their way there (app/Ease.h)
     void heardNow(int16_t* v, int n) const;
+    void easedLamps(int16_t* v, int n) const;   // the MOD page's string, on its way to a new wave
+    const MoverTrail& moverTrail() const { return moverTrail_; }
     uint32_t laneMs() const { return status_.laneMs(ps.sel); }
     void easedPage(int16_t* v, int page) const;   // ... a sampler's page's
     void easedColour(int16_t* v) const;           // ... a lane's COLOUR
@@ -152,7 +157,7 @@ class Ui : public Panel, public ViewSource {
     // ---- the tracker: STEP's third view, the same steps as rows (modes/StepTracker.cpp, docs/TRACKER.md)
     bool tracker() const { return ps.mode == Mode::Step && stepMode_.sub() == 2; }
     const SourceMode& source() const { return sourceMode_; }   // the SOURCE page's phrase walk (gfx/pages/Source.cpp)
-    const ListenMode& listen() const { return listenMode_; }   // the LISTEN page's points and source names (gfx/pages/Listen.cpp)
+    const MoversMode& movers() const { return moversMode_; }   // the MOD page's pick and words (gfx/pages/Movers.cpp)
     int trackerRow() const { return stepMode_.row(); }                // the cursor's row. Its step is cursor(): a lane shorter than the row repeats
     bool popover() const { return stepMode_.popover() && tracker(); }
     int trackerStop() const { return stepMode_.stop(); }              // the last move would have left +-24 semitones: +1 above, -1 below, else 0
@@ -179,6 +184,7 @@ class Ui : public Panel, public ViewSource {
     int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
     int fxLaneDuck() const { return fxMode_.laneColour(engines::colour::DUCK); }   // the lane's DUCK as FX's DUCK row shows it
+    const MixPages& mixPages() const { return mixerMode_.pages(); }   // the pages beside MIX: which is on show (Theatre: MIX itself)
     int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
     // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
     uint32_t thrown(int slot) const { return slot >= 0 && slot < cap::kSendSlots ? throws_.held[slot] | throws_.latch[slot] : 0; }
@@ -232,7 +238,7 @@ class Ui : public Panel, public ViewSource {
     int browseLoaded(int part) const { return undo_.beside.loaded[part]; }
     bool browseOn(int part, int id) const {   // the part plays preset `id` as the shelf has it (a kit may have started from it and changed it)
         const Sound& s = pj_.sounds[part];
-        return browseLoaded(part) == id && soundIsPreset(s.engine, s.params, s.colour, id);
+        return browseLoaded(part) == id && soundIsPreset(s.engine, s.params, s.colour, s.movers, id);
     }
     bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
     const char* browseKitName(int row) const { return browseMode_.kitName(row); }
@@ -311,17 +317,20 @@ class Ui : public Panel, public ViewSource {
     // picture is made, so it lies where it is at that very moment.
     struct Chase { float at = 0.0f, speed = 0.0f; uint32_t ms = 0; int32_t page = -1; bool on = false; };
     void chase(UiFrameState& f) const;
-    mutable Ease ease_;   // heardNow, easedFx
+    mutable Ease ease_;   // heardNow, easedFx, easedLamps
+    MoverTrail moverTrail_;
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
     gfx::MoveClock moves_;   // UiFrameState::moves
     uint32_t mixHitAt_ = 0;  // ... the last hit of any lane it went by
     void movesTick(uint32_t now);
+    void moverTick(uint32_t now);
     gfx::MomentClock moments_;   // UiFrameState::moments
     uint8_t deals_ = 0;          // Rounds that came in on their bar line
     bool dealWaits_ = false;     // one waits for it
     void momentsTick(uint32_t now);
     uint32_t turnAt_ = 0;
+    QuickTurn quick_;
     // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
     uint32_t shiftAt_ = 0;
     bool shiftUsed_ = false;
@@ -493,6 +502,9 @@ class Ui : public Panel, public ViewSource {
     int32_t muteStep_ = -1;                                        // the step playing when M went down
     bool deckDown_ = false, deckUsed_ = false;   // DECK held / a lane key typed a Ground while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
+    bool modDown_ = false;                       // MOD held (a knob aimed at meanwhile: its release opens nothing)
+    struct Aimed { int8_t enc = -1; uint8_t target = 0; };
+    Aimed aimed_;                                // the knob a mover is being given, in this hold
     uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
     void playHand(int slot) override { handKey(slot); }
     void keepNextPhrase(int ln);
@@ -549,6 +561,8 @@ class Ui : public Panel, public ViewSource {
     void writeLearned();
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, int d, const char* name);
+    KnobRef knobOf(const Bind& bd, int d, const char* name);   // what a turn of this knob would move: turned a click and put back. kind None: no one value
+    void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
     void learnFrom(int cc, int channel);
@@ -643,7 +657,7 @@ class Ui : public Panel, public ViewSource {
     FxMode fxMode_;             //   the view
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
     WorldMode worldMode_;       //   the world slot on show
-    ListenMode listenMode_;     //   the selected lane's four listen columns
+    MoversMode moversMode_;     //   the selected lane's four listen columns
     RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
     TableMode tableMode_;       //   DECK's TABLE face: the hand slot picked
     uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (the double ring always opens TABLE: design 13.2)

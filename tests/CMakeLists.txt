@@ -236,7 +236,7 @@ add_executable(phrase_card app/phrase_card.cpp ${_v10_file_srcs})
 target_include_directories(phrase_card PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(phrase_card PRIVATE fw_dsp_config)
 target_compile_definitions(phrase_card PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_TABLE="${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/app/PhraseTable.inc")
-target_compile_definitions(project_file_v10_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_CARD="${CMAKE_CURRENT_SOURCE_DIR}/../content/phrases/card")
+target_compile_definitions(project_file_v10_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_CARD="${CMAKE_CURRENT_SOURCE_DIR}/../content/made/phrases")
 # A keyboard on MIDI IN sets the chord (M15, app/ChordKeys.h).
 add_executable(chord_keys_test app/test_chord_keys.cpp)
 target_include_directories(chord_keys_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -270,7 +270,7 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # The mode controllers (firmware/src/app/modes/) over the app::Panel boundary, with no app::Ui: a host unit test proving each is constructible from
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 set(_panel_srcs ${FW_APP_SRCS})
-list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiMidi|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
+list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
 add_executable(panel_modes_test app/test_panel_modes.cpp ${_panel_srcs} ${FW_ENGINES})
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
@@ -448,6 +448,12 @@ target_include_directories(stones_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_options(stones_test PRIVATE -Wall -Wextra)
 add_test(NAME stones COMMAND stones_test)
 
+# The paper theatre the effects are shown on (gfx/scenes/Theatre.h), and the spectrum its ridges are (gfx/Spectrum.h).
+add_executable(theatre_test app/test_theatre.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+target_include_directories(theatre_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(theatre_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME theatre COMMAND theatre_test)
+
 # A set's big moments (gfx/Moments.h): nothing jumps or blinks, and each comes once.
 add_executable(moments_test app/test_moments.cpp ../firmware/src/gfx/Moments.cpp)
 target_include_directories(moments_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -460,6 +466,20 @@ target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 with_engines(scenes_test)
 target_compile_options(scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME scenes COMMAND scenes_test)
+
+# A quick turn on MIX goes further (firmware/src/app/QuickTurn.h): turned through the board's own knob reader, at a hand's speeds.
+add_executable(quick_turn_test app/test_quick_turn.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(quick_turn_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(quick_turn_test)
+target_compile_options(quick_turn_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME quick_turn COMMAND quick_turn_test)
+
+# The pages beside MIX: their faces, every knob, MODEL, TIME, RESET and the lane's share
+add_executable(mix_pages_test app/test_mix_pages.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(mix_pages_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(mix_pages_test)
+target_compile_options(mix_pages_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME mix_pages COMMAND mix_pages_test)
 
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
 # float variant), the sampler, the sequencer. render_song plays a project into a WAV file.
@@ -517,6 +537,30 @@ add_executable(card_kit app/card_kit.cpp ../firmware/src/audio/WaveBanks.cpp $<F
 target_include_directories(card_kit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_link_libraries(card_kit PRIVATE fw_dsp)
 target_compile_options(card_kit PRIVATE -Wall -Wextra -Wno-unused-parameter)
+# The card's made files, which are not in git (content/made): made again when their data or the format moves, before
+# whatever reads them. Outside this build, tools/card_files.py asks for them. The tools write .made, the list of what they made, last.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(_repo ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(_card_python ${Python3_EXECUTABLE})
+if(DEFINED ENV{SLICES})   # one slice of the build (tools/ccache_slice.sh) links nothing, so there is no tool here to run
+  set(_card_python true)
+endif()
+file(GLOB _pack_tags CONFIGURE_DEPENDS ${_repo}/content/packs/*/Sample/*/TAGS.TXT)
+add_custom_command(OUTPUT ${_repo}/content/made/kits/.made
+    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:card_kit> PRESET_LAB=$<TARGET_FILE:preset_lab> ${_card_python} ${_repo}/tools/card_kits.py gen
+    DEPENDS card_kit preset_lab ${_repo}/content/kits/card.json ${_repo}/content/kits/factory.json ${_repo}/content/deck/cards.json ${_repo}/content/engines/presets.json
+            ${_repo}/content/phrases/factory.json ${_pack_tags} ${_repo}/tools/card_kits.py ${_repo}/tools/starters.py ${_repo}/tools/engine_presets.py
+            ${_repo}/tools/phrase_level.py ${_repo}/tools/kept.py ${_repo}/tools/prs.py ${_repo}/tools/sound_places.py
+    VERBATIM)
+add_custom_command(OUTPUT ${_repo}/content/made/phrases/.made
+    COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${_card_python} ${_repo}/tools/phrases.py card
+    DEPENDS phrase_card ${_repo}/content/phrases/factory.json ${_repo}/content/deck/cards.json ${_repo}/tools/phrases.py
+    VERBATIM)
+add_custom_target(card_kit_files DEPENDS ${_repo}/content/made/kits/.made)
+add_custom_target(card_phrase_files DEPENDS ${_repo}/content/made/phrases/.made)
+add_custom_target(card_files DEPENDS card_kit_files card_phrase_files)
+add_dependencies(project_file_v10_test card_phrase_files)
+add_dependencies(storage_test card_files)
 # GRAIN's samples (N06 #155): projects, kits and presets keep a sample's lasting name, and no grain reads the cache while it moves
 add_executable(grain_samples_test app/test_grain_samples.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
 target_include_directories(grain_samples_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
@@ -736,6 +780,9 @@ add_test(NAME crash_log COMMAND crash_log_test)
 
 # The headless play-through: hit-list goldens, the interrupt-race harness, play_run (tests/play/CMakeLists.txt; the WASM side is web/test/play.mjs)
 add_subdirectory(play)
+if(TARGET long_play_test)
+    add_dependencies(long_play_test card_kit_files)
+endif()
 
 # The effects section on the stress scene in the board's effects configuration (tests/fx/fx_cost.cpp): the DSP in float, the cores at half
 # rate as the board has them, single-precision literals. A cost bench (ns here, instructions under callgrind) and the render a

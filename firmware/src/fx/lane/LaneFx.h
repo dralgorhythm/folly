@@ -56,7 +56,7 @@ struct EffectDesc {
     // Control rate: once when a value moves and, while a mover reaches it, every block. Cheap, no libm call (lean::fastExp2 is one line), and
     // everything audible glides from here.
     void  (*set)(void* state, const int16_t* v, float bpm);
-    // n samples (1..64): the lane's sound in, the effect alone out. The buffers may be the same ones, so read a sample before writing it. The effect comes out about as loud as what came in. Returns the block's peak, before any level of its own,
+    // n samples (even, 2..64): the lane's sound in, the effect alone out. The buffers may be the same ones, so read a sample before writing it. The effect comes out about as loud as what came in. Returns the block's peak, before any level of its own,
     // and not a number when something it keeps is none: the host then starts it again.
     float (*process)(void* state, void* line, const float* l, const float* r, float* outL, float* outR, int n);
     float (*cost)(const int16_t* v);           // voice units while it runs, for the governor and the meter
@@ -89,8 +89,8 @@ struct Unit {
     void* line = nullptr;
     alignas(8) unsigned char state[cap::kFxStateBytes];
     const EffectDesc* d = nullptr;   // nullptr: free
-    uint32_t dirty = 0;              // bytes of the line, from its start, that hold something
-    bool ready = false;              // it has started: a unit taken with a dirty line waits for LaneFxPool::step()
+    uint32_t dirty = 0, clean = 0;   // bytes of the line, from its start, that may hold something, and how many of those are zeros again
+    bool ready = false;              // it has started: an effect that is handed a used line waits until LaneFxPool::step() has cleared as much as it uses
 };
 
 class LaneFxPool {
@@ -100,6 +100,7 @@ class LaneFxPool {
     Unit* take(const EffectDesc* d);
     void give(Unit* u) { u->d = nullptr; u->ready = false; }
     void step();   // once a block, before the lanes: clears a little of a line that has been used
+    void wipe();   // clears every line that no effect runs on, at once. Main loop, with the effects held: megabytes a second, not a block's work
     bool clearing() const { return clearing_; }   // a line still holds something old: step() has work, though no lane may
     float sampleRate() const { return sr_; }
     int inUse() const;
@@ -124,7 +125,7 @@ class LaneChain {
 
     bool idle() const;      // nothing here changes the lane's sound, adds to it or waits to: process() need not be called. Else once a block, played or not
     bool ringing() const;   // an effect is awake: a tail may still sound
-    // n samples (1..64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
+    // n samples (even, 2..64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
     void process(float* l, float* r, int n, bool sounding, bool before);
     void clear();           // every tail gone at once: the lane is silent
     float cost() const;     // voice units of what runs now: the meter's. It falls when an effect sleeps
@@ -136,6 +137,7 @@ class LaneChain {
         Ramp wet;                   // 0: the lane's sound untouched, and nothing runs
         int32_t quiet = 0;          // samples of silence in and out
         bool asleep = true, stale = true;   // stale: values to hand over
+        bool heard = false;         // what it was handed the block before held something
         int32_t fadeIn = 0;         // samples left of what it hears coming up
         float offset[1 + cap::kFxPoints] = {};
     };
@@ -150,6 +152,7 @@ class LaneChain {
     Slot slot_[cap::kLaneFx];
     float bpm_ = 120.0f;
     uint8_t shed_ = 0;
+    bool still_ = true;   // every effect slept at the end of the last process(): what a slot was handed is the lane's own sound
 };
 
 }  // namespace lane

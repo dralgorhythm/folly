@@ -1,5 +1,6 @@
 #include "gfx/Canvas.h"
 
+#include <math.h>
 #include <string.h>
 
 #include "gfx/FontBits.h"
@@ -80,6 +81,12 @@ static inline int roundCover(int px, int py, int w, int h, int r) {
     if (d2 <= in) return 256;
     if (d2 >= out) return 0;
     return 256 - (d2 - in) * 256 / (out - in);   // linear over the pixel straddling the edge
+}
+
+// The first column of row `ry` a round corner reaches, or up to two before it: a big ring's rows start there, not at the edge of its box.
+static int cornerFrom(int ry, int h, int r) {
+    const int fy = 2 * ry + 1, rr = 2 * r, dy = fy < rr ? rr - fy : fy > 2 * h - rr ? fy - 2 * h + rr : 0;
+    return imax(0, (rr - (int)sqrtf((float)((rr + 1) * (rr + 1) - dy * dy))) / 2 - 1);
 }
 
 Canvas::Canvas(uint8_t* arena, size_t size) {
@@ -457,7 +464,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                 for (int y = ya; y < yb && !c.flag; ++y) {
                     const int ry = y - c.y, in = ry < r || ry >= c.h - r ? r : 0;
                     uint16_t* row = strip + (y - y0) * kWidth;
-                    for (int k = 0; k < in; ++k) {
+                    for (int k = in ? cornerFrom(ry, c.h, r) : 0; k < in; ++k) {
                         const int out = roundCover(k, ry, c.w, c.h, r);
                         if (!out) continue;
                         const int hole = roundCover(k - wd, ry - wd, c.w - 2 * wd, c.h - 2 * wd, innerR);
@@ -472,8 +479,9 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                     const int ry = y - c.y;
                     const bool band = ry < wd || ry >= c.h - wd;
                     const int right = c.x + c.w - (ry < r || ry >= c.h - r ? imax(r, wd) : wd);   // where this row's right side starts, its corner included
+                    const int skip = ry < r || ry >= c.h - r ? cornerFrom(ry, c.h, r) : 0, end = imin(xb, c.x + c.w - skip);
                     uint16_t* row = strip + (y - y0) * kWidth;
-                    for (int x = xa; x < xb; ++x) {
+                    for (int x = imax(xa, c.x + skip); x < end; ++x) {
                         const int rx = x - c.x;
                         const bool side = rx < wd || rx >= c.w - wd;
                         int cov = 256;
@@ -655,22 +663,24 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
     mixIn((uint32_t)c.c | (uint32_t)c.c2 << 16);
     mixIn((uint32_t)(uint16_t)c.a2 | (uint32_t)(uint16_t)(c.x + i0) << 16);
     mixIn((uint32_t)(i1 - i0));
-    bool one = true;   // one colour all through
+    int pick = -1;   // one colour all through
+    bool one = true;
     o.within = o.hash * 16777619u + 1u;
     for (int i = i0; i < i1; ++i) {
         const int16_t* at = p + i * each;
+        for (int k = 0; k < each; ++k) mixIn((uint16_t)at[k]);
+        if (!curve && at[0] >= at[1]) { o.within = (o.within ^ (uint32_t)(i - i0)) * 16777619u; continue; }   // a gap between bars: it is one at every height
         o.top = imin(o.top, at[0]);
         o.bot = imax(o.bot, curve ? at[0] + 1 : at[1]);
         o.in0 = imax(o.in0, at[0]);
-        if (!curve) o.in1 = imin(o.in1, at[1]), one = one && at[2] == p[i0 * each + 2];   // count-ok: a column's low, high and pick
-        for (int k = 0; k < each; ++k) mixIn((uint16_t)at[k]);
+        if (!curve) o.in1 = imin(o.in1, at[1]), one = one && (pick < 0 || at[2] == pick), pick = at[2];   // count-ok: a column's low, high and pick
     }
     if (curve) {
         o.top -= half; o.bot += half;
         o.in0 += half + 1;
         o.in1 = c.a2 >= 0 && c.radius ? c.a2 : 0;
         o.bot = imax(o.bot, o.in1);
-    } else if (one && i1 > i0) o.within ^= (uint32_t)p[i0 * each + 2];   // count-ok: the same
+    } else if (one && pick >= 0) o.within ^= (uint32_t)pick;
     else o.in1 = 0;
     return o;
 }

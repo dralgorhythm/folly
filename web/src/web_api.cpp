@@ -235,6 +235,7 @@ struct WebServices : HostServices {
     bool worldView(int slot, worlds::SlotView& out) override;
     float laneLevel(int lane) override;
     float listenOut(int lane, int point) override;
+    MoverNow moverNow(int lane, int i) override;
     uint32_t laneMs(int lane) override;
     // What the panel asks of the instrument; HostServices only notes it for the tests, so a call that is missing here does nothing on the page
     const HitRing* hitRing() override;   // what PRINT keeps
@@ -410,7 +411,8 @@ static void loadBackdrops(gfx::BackdropShelf& shelf) {
         if (cast) name.resize(name.size() - 5);
         core::UnitId id = sameName("sampler", name.c_str()) ? core::unit::Sampler : sameName("fxdelay", name.c_str()) ? core::unit::FxDelay
                         : sameName("fxreverb", name.c_str()) ? core::unit::FxReverb : sameName("fxchorus", name.c_str()) ? core::unit::FxChorus
-                        : sameName("movers", name.c_str()) ? core::unit::Movers : sameName("evening", name.c_str()) ? core::unit::Evening : core::kNoUnit;
+                        : sameName("movers", name.c_str()) ? core::unit::Movers : sameName("evening", name.c_str()) ? core::unit::Evening
+                        : sameName("theatre", name.c_str()) ? core::unit::Theatre : core::kNoUnit;
         for (int i = 0; i < worlds::count(); ++i) if (sameName(worlds::at(i)->name, name.c_str())) id = worlds::at(i)->id;
         for (int i = 0; i < engines::count(); ++i) if (sameName(engines::at(i)->name, name.c_str())) id = engines::at(i)->id;
         if (cast && id != core::kNoUnit) id = (core::UnitId)(id + gfx::kCast);
@@ -561,6 +563,7 @@ int WebServices::recKeep() {
 bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
 float WebServices::laneLevel(int lane) { return W->inst ? W->inst->laneLevel(lane) : 0.0f; }
 float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
+MoverNow WebServices::moverNow(int lane, int i) { return W->inst ? W->inst->moverNow(lane, i) : MoverNow{}; }
 uint32_t WebServices::laneMs(int lane) { return W->inst ? W->inst->laneMs(lane) : 0; }
 const audio::WaveBanks* WebServices::waveBanks() { return W->cardBanks; }
 int WebServices::activeVoices(int part) { return W->inst ? W->inst->activeVoices(part) : 0; }
@@ -829,7 +832,7 @@ EMSCRIPTEN_KEEPALIVE void wb_tracker_note(int offset) {
         was = now;
     }
 }
-EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) { W->ui->turn(enc, detents < -64 ? -64 : detents > 64 ? 64 : detents); }
+EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) { W->ui->handTurn(enc, detents < -64 ? -64 : detents > 64 ? 64 : detents); }
 EMSCRIPTEN_KEEPALIVE uint32_t wb_revision() { return W->ui->revision(); }
 static uint16_t stripBuf[gfx::kWidth * 24];
 static void stripToRgba(uint8_t* rgba, int y0, int rows) {

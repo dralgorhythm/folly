@@ -79,6 +79,16 @@ RATE: A lower sample rate: hollow, then ringing.
 DRIFT: Makes each hit a little different.
 DUCK: How far this sound dips when the kick plays. The FX page's DUCK row picks another lane to do it.
 
+[MOD]
+TO: What it moves: FILTER, PITCH, PAN, LEVEL, a send, or one of the engine's own four.
+DEPTH: How far it goes, in either direction. The middle is off.
+RATE: How long one round takes, from eight bars to a thirty-second, then on in Hz.
+SOURCE: What drives it: seven waves, a world's reading, the place in the bar, or how hard the hit was.
+SKEW: Leans the wave to one side. On SQUARE it is WIDTH, on RANDOM it is SMOOTH.
+PHASE: Where in its round the wave begins.
+FADE: How slowly it comes in after a hit, when it starts with one.
+START: When the wave begins: WITH SONG, again on EACH NOTE, ONCE, or HOLD for one value a hit.
+
 [FX DESK]
 MODE: The echo's time: FREE, or a length that follows the tempo.
 FEEDBACK: How many times the echo comes back.
@@ -168,6 +178,28 @@ MAIN: The volume of everything.
 COMP: The compressor on the whole mix.
 PUNCH: One big gesture on the whole mix.
 WIDTH: The whole mix, from mono to extra wide.
+
+[MIX FILTER]
+FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
+RESO: Rings at the filter's edge.
+
+[MIX EFFECT A]
+TIME: The time between echoes: the lengths that follow the tempo, then free time.
+FEEDBACK: How many times the echo comes back.
+TONE: How bright the echoes are.
+SPREAD: How wide the echoes sit.
+MOD: A slow wobble in the echoes.
+LOW CUT: Keeps low notes out of the echoes.
+SMEAR: The model's own knob, under its own name: PINGPONG's is CROSS, TAPE's is AGE.
+
+[MIX EFFECT B]
+SIZE: How big the room is.
+DECAY: How long it lasts. Its top stop is FREEZE.
+DAMP: How soon it loses its treble.
+PRE-DLY: A gap before it starts.
+MOD: A slow movement in the tail.
+LOW CUT: Keeps low notes out of it.
+DIFFUSION: The model's own knob, under its own name: ROOM's is EARLY, CLOUD's is SHIMMER.
 
 [SOUNDS]
 ENGINE: Shows one engine's sounds, or ALL. If it has none for your ROLE, you see everything it has. Turned left past ALL it shows KITS and ALTERNATES.
@@ -621,6 +653,7 @@ CardFull: Nothing was written. {{key:PROJECTS}} opens your songs, and {{key:CLEA
 ClearWorksOnSlots: On the desk there is nothing to reset. {{key:FACE ON}} shows the slots.
 NoCardOnKey: That lane key holds no card.
 TempHoldsNothing: To make a card, hold {{key:TEMP}}, turn a knob a card can carry, and press again before you let go. The engines' own knobs and the effects cannot go on a card.
+MoversBusy: The lane has four movers and all of them are moving something. On {{key:MOD}} turn one back to `OFF`, then try again.
 KitStays: That kit came with Folly, or with the card. You can delete only the ones you kept yourself.
 KitNameTaken: A kit that came with Folly has that name. The third knob changes the letter that the second one picks.
 KitNeedsName: The second knob picks a place and the third a letter. Then keep the kit again.

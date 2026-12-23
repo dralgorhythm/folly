@@ -54,6 +54,7 @@ class FxSection {
     // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
     // RELEASE and master DEPTH (control rate)
     void duckHit(int offset) { duck_.hit(offset); }
+    void duckSourceIsNew() { duck_.newSource(); }   // before the first start of another source, or of another sound on it
     void noteHit(int offset) { punch_.hit(offset); }   // any lane's start, for PUNCH's REPEAT
     void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
     void setDuckSource(int part) { duckKey_ = (int8_t)part; }   // the part FOLLOW listens to, before its amp and its fader

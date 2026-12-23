@@ -89,6 +89,11 @@ int main() {
         makeDemo(*r.pj);
         for (const PartSeen& p : playParts(r, board::PartTour::Songs)) check(p.song == p.name && p.lanesOn == kLanes, p.name + " is the song that plays, every lane on");
     }
+    for (const auto kind : {board::PartTour::Vending, board::PartTour::Mirror}) {
+        Rig r;
+        makeDemo(*r.pj);
+        for (const PartSeen& p : playParts(r, kind)) check(p.song == p.name && p.lanesOn == kLanes, p.name + " is the song that plays, every lane on");
+    }
     {
         Rig r;
         board::makeChordsScene(*r.pj);
@@ -123,7 +128,7 @@ int main() {
     {
         Rig r;
         board::makeEnginesScene(*r.pj);
-        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "LISTEN", "SLOTS", "SLOTS", "SLOTS", "SOURCE", "NOTES", "STEPS", "MIX", "TABLE", "OSC 2", "MOD", "GRIT", "MORE", "SLICE", "SOURCE", "SOUNDS"};
+        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "MOVERS", "SLOTS", "SLOTS", "SLOTS", "SOURCE", "NOTES", "STEPS", "MIX", "TABLE", "OSC 2", "MOD", "GRIT", "MORE", "SLICE", "SOURCE", "SOUNDS"};
         const std::vector<Part> parts = walk(r, board::ViewTour::Engines);
         for (size_t i = 0; i < parts.size(); ++i) check(parts[i].face == faces[i / 2], parts[i].name + " opens " + parts[i].face);
         const auto knobsOf = [&](const char* name) { for (const Part& p : parts) if (p.name == name) return p.knobs; return std::string(); };

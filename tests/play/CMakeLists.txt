@@ -18,7 +18,7 @@ if(NOT FW_ENGINES_PROPS)   # on its own (the WASM side): the same properties tes
     set(FORK_DSP "${FW}/../dsp")
     set(FW_ENGINES_PROPS INCLUDE_DIRECTORIES "${FORK_DSP}/include")   # (the target's fw_dsp_config gives the fork's definitions)
 endif()
-set_source_files_properties(${FW_ENGINES} ${FW}/gfx/HitFace.cpp PROPERTIES ${FW_ENGINES_PROPS})   # HitFace plays the engines, so it reads their headers
+set_source_files_properties(${FW_ENGINES} ${FW}/gfx/HitFace.cpp ${FW}/gfx/pages/Movers.cpp PROPERTIES ${FW_ENGINES_PROPS})   # HitFace plays the engines and Movers draws the waves it hears, so they read their headers
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)   # the world registry the sequencer runs (W00)
 set(PLAY_SRCS ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES} ${FW_WORLDS})
 add_library(play_core STATIC ${PLAY_SRCS})
@@ -86,7 +86,7 @@ else()
         list(TRANSFORM SAN_FLAGS REPLACE "^-O0$" "-O2")
     endif()
     add_library(play_checked OBJECT ${PLAY_SRCS})
-    target_include_directories(play_checked PUBLIC ${FW} ${CMAKE_CURRENT_SOURCE_DIR}/../app)
+    target_include_directories(play_checked PUBLIC ${FW} ${FW}/../dsp/include ${CMAKE_CURRENT_SOURCE_DIR}/../app)
     target_compile_definitions(play_checked PUBLIC DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_options(play_checked PUBLIC ${SAN_FLAGS})
     target_link_options(play_checked INTERFACE -fsanitize=address,undefined)
