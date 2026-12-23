@@ -17,6 +17,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import itcm_cover  # noqa: E402  (the ITCM placed-bytes line's reader)
 import mem_ratchet  # noqa: E402  (its ledger reader is the one home of the table's format)
+import sample_room  # noqa: E402  (the samples' room line's reader)
 
 MANIFEST, LEDGER = "docs/CHANGE_MANIFEST.md", "docs/LEDGER.md"
 OWED = "content/data/owed_sets.txt"   # features no preset, kit or Starter shows yet (tools/feature_sets.py): it only shrinks
@@ -85,6 +86,9 @@ def budgets_loosened(before, after):
     cb, ca = itcm_cover.ledger_line(before), itcm_cover.ledger_line(after)
     if cb is not None and (ca is None or ca < cb):
         found.append(f"ITCM hot bytes placed: {cb} -> {ca if ca is not None else '-'}")
+    rb, ra = sample_room.floor(before), sample_room.floor(after)
+    if rb is not None and (ra is None or ra < rb):
+        found.append(f"Samples' room: {rb} KB -> {ra if ra is not None else '-'}")
     return found
 
 

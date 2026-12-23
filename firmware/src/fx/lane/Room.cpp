@@ -44,15 +44,21 @@ constexpr float kScale = kStore16, kInv = 1.0f / kStore16;
 constexpr float kNear = 0.6f;  // the diffused sound itself, before the lines: no hole between a hit and its room
 constexpr float kLate = 1.4f;   // the network's level against what goes in (tests/fx/lane_fx.cpp holds the loudness)
 
+// The step to half the rate and back: two all-passes, one for the even samples and one for the odd, that cancel over the half rate's end. What folds there
+// is 24 dB down from 13 kHz and 30 or more from 13.5, and a bass note leaves nothing at the top (an average of neighbours leaves it 9 and 10 down: a bright lead got a second set of notes on top).
+constexpr float kHalfA = 0.18f, kHalfB = 0.6738f, kSoft = 0.3f;   // kSoft: an average of two steps on the way in, which keeps the room's top as mellow as it was tuned
+struct Up { float x, ya, yb; };   // a side's way back up: what both all-passes were handed last, and what each gave
+
 struct State {
     int32_t w;
     float half;                 // the rate it runs at
-    int32_t len[kLines], tap[kTaps], pre, preTo;
-    int32_t sizeAt, sizeTo;     // SIZE: the lines change length while nothing of them is heard
+    int16_t len[kLines], tap[kTaps], pre, preTo;
+    int16_t sizeAt, sizeTo;     // SIZE: the lines change length while nothing of them is heard
     float dip, gate;            // 1 heard, 0 not: the room, and what goes into it (PRE-DLY moves while nothing does)
     float g[kLines], gTo[kLines], inLoop[kLoop], inLoopTo[kLoop], late, lateTo, early, earlyTo, damp, dampTo, cut, cutTo;
     float rt, lp[kLines], hp;
-    float in1, outL, outR;      // the step down and the step up
+    float xa, xb, ya, yb, in1;  // the step down: what each all-pass had last, in and out
+    Up upL, upR;
     bool set;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "ROOM's state");
@@ -62,8 +68,8 @@ void start(void* s, void*, float sr) { ((State*)s)->half = 0.5f * sr; }
 DBOY_COLD void lengths(State& s) {
     // the first echoes say how small a room is. The lines stay longer than that: short ones are too few pitches, and a small room would ring
     const float z = 0.001f * (float)s.sizeTo, lines = 0.55f + 0.45f * z, taps = 0.3f + 0.7f * z;
-    for (int i = 0; i < kLines; ++i) s.len[i] = (int)((float)kLong[i] * lines);
-    for (int i = 0; i < kTaps; ++i) s.tap[i] = (int)((float)kEarly[i] * taps);
+    for (int i = 0; i < kLines; ++i) s.len[i] = (int16_t)((float)kLong[i] * lines);
+    for (int i = 0; i < kTaps; ++i) s.tap[i] = (int16_t)((float)kEarly[i] * taps);
     s.sizeAt = s.sizeTo;
 }
 DBOY_COLD void levels(State& s) {   // what a trip round each line leaves for DECAY to come out right, and what the network then gains
@@ -93,7 +99,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     s.rt = real(v, DECAY).x;
     s.dampTo = corner(real(v, DAMP).x, s.half);
     s.cutTo = corner(real(v, LOW_CUT).x, s.half);
-    s.preTo = 1 + (int)((float)v[PRE_DELAY] * 0.001f * s.half);
+    s.preTo = (int16_t)(1 + (int)((float)v[PRE_DELAY] * 0.001f * s.half));
     s.earlyTo = (float)v[EARLY] * 0.001f;
     const bool first = !s.set;
     if (first) { s.set = true; s.dip = s.gate = 1.0f; s.pre = s.preTo; lengths(s); }
@@ -128,17 +134,22 @@ struct Glide { float at, by; };
 // Each stage does the block by itself: few enough values at once that none waits in memory.
 void hear(State& s, int16_t* pre, const float* l, const float* r, int n) {   // the step down to half the rate, LOW CUT, the pre-delay's line
     int16_t* to = pre + s.w;
-    float in1 = s.in1, hp = s.hp;
+    float in1 = s.in1, hp = s.hp, xa = s.xa, xb = s.xb, ya = s.ya, yb = s.yb;
     const float cut = s.cut;
     for (int i = 0; i < n; ++i) {
-        const float xa = l[0] + r[0], xb = l[1] + r[1];
-        const float x = 0.125f * kScale * in1 + 0.25f * kScale * xa + 0.125f * kScale * xb;   // (nothing at the old Nyquist, 6 dB down at a half)
+        const float a = l[1] + r[1], b = l[0] + r[0];
+        ya = kHalfA * (a - ya) + xa;
+        yb = kHalfB * (b - yb) + xb;
+        xa = a;
+        xb = b;
         l += 2;
         r += 2;
-        in1 = xb;
+        const float in = 0.25f * kScale * (ya + yb), x = in + kSoft * (in1 - in);
+        in1 = in;
         hp += cut * (x - hp);
         *to++ = heard(x - hp);
     }
+    s.xa = xa; s.xb = xb; s.ya = ya; s.yb = yb;
     s.in1 = in1;
     s.hp = hp;
 }
@@ -213,22 +224,23 @@ void inLoop(State& s, int16_t* q, int16_t* a, int m, const Step* t, const Step* 
     s.inLoop[0] = d0; s.inLoop[1] = d1;
 }
 float finish(State& s, const Step* t, const Step* end, float* ol, float* or_, float slope) {   // the sum, and the step up
-    float oL = s.outL, oR = s.outR, level = s.early * kInv, pk = 0.0f;
+    Up a = s.upL, b = s.upR;
+    float level = s.early * kInv, pk = 0.0f;
     const float dLevel = slope * (s.earlyTo - s.early) * kInv;
     for (; t != end; ++t) {
         level += dLevel;
         const float nL = t->nL + level * t->eL + kNear * kInv * t->nearL, nR = t->nR + level * t->eR + kNear * kInv * t->nearR;
         pk = fmaxf(pk, fmaxf(fabsf(nL), fabsf(nR)));
-        ol[0] = 0.5f * (oL + nL);
-        or_[0] = 0.5f * (oR + nR);
-        ol[1] = nL;
-        or_[1] = nR;
+        ol[0] = a.ya = kHalfA * (nL - a.ya) + a.x;
+        ol[1] = a.yb = kHalfB * (nL - a.yb) + a.x;
+        or_[0] = b.ya = kHalfA * (nR - b.ya) + b.x;
+        or_[1] = b.yb = kHalfB * (nR - b.yb) + b.x;
+        a.x = nL;
+        b.x = nR;
         ol += 2;
         or_ += 2;
-        oL = nL;
-        oR = nR;
     }
-    s.outL = oL; s.outR = oR; s.early = level * kScale;
+    s.upL = a; s.upR = b; s.early = level * kScale;
     return pk;
 }
 

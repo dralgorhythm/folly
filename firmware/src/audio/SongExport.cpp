@@ -59,8 +59,7 @@ double songLength(const Project& pj, int song) {
 // land: a lane muted in the project gets its file if the song opens it over a Ground it plays on.
 bool SongExport::lanePlays(const Project& pj, int song, int lane) {
     const Sound& so = pj.sounds[lane];
-    const bool loop = so.engine == core::unit::Sampler && so.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] == SLICE_SYNC;
-    const auto on = [&](int ground) { return loop || app::lanePlaysOn(pj, pj.grounds[ground], lane); };
+    const auto on = [&](int ground) { return app::loopRuns(pj, pj.grounds[ground].lanes[lane], lane) || app::lanePlaysOn(pj, pj.grounds[ground], lane); };
     if (song != app::kRowSong) return !so.mute && on(song);
     bool muted = so.mute != 0;
     for (int s = 0, e = 0; s < pj.rowLen; ++s) {
@@ -179,7 +178,8 @@ bool SongExport::nextFile() {
             name.ch(' ');
             for (const char* p = lib_.items[smp].name; *p; ++p) name.ch(strchr("/\\:?*\"<>|", *p) ? '_' : *p);
         } else {
-            name.add(" part ").add(kPartName[lane_]);
+            name.ch(' ');   // (as HOME calls it)
+            for (const char* p = app::soundName(so.engine, so.preset, so.role); *p; ++p) name.ch(strchr("/\\:?*\"<>|", *p) ? '_' : *p);
         }
     }
     name.add(".wav");

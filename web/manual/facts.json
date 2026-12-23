@@ -316,7 +316,8 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Couples Only", "line": "Slow enough to hold on. Not that slow.", "plain": "Late bass, worn keys, Constellation on A. 104 BPM, swung."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Blown Fuse", "line": "It was loud. Then it was dark. Then loud.", "plain": "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Kite Season", "line": "Let out more string.", "plain": "Every lane drifts by itself. Constellation on A. 112 BPM."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "Lemon Soda", "line": "Shake it first.", "plain": "Synth-pop that skips, in A major. Tombola on A. 148 BPM."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Lemon Soda", "line": "Shake it first.", "plain": "Synth-pop that skips, in A major. Tombola on A. 148 BPM."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Long Cable", "line": "Plug it into everything.", "plain": "Dub. Every lane has its own effects. Sandpile on A. 76 BPM."}
 ],
 "errors": {
   "EffectsAllTaken": "ALL # EFFECTS TAKEN: @",
@@ -324,7 +325,7 @@
   "ShowAgain": " AGAIN PLAYS THE DEMO",
   "AgainReplaces": " +  AGAIN REPLACES @",
   "NoEmptySlot": "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE",
-  "NothingToPlay": "NOTHING TO PLAY YET: TOP F HAS SONGS",
+  "NothingToPlay": "NOTHING TO PLAY:  HAS STEPS, TOP F SONGS",
   "NothingToSave": "NOTHING TO SAVE HERE: TOP F SAVES SONGS",
   "NoPatternCopied": "NO GROUND COPIED:  + C COPIES IT",
   "NothingCopied": "NOTHING COPIED: C COPIES THE LANE",
@@ -404,7 +405,7 @@
   "lane effects": 3,
   "running effects": 12,
   "song slots": 30,
-  "starters": 26,
+  "starters": 27,
   "hand": 10,
   "own cards": 8,
   "card moves": 6

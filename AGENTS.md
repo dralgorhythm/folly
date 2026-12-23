@@ -34,7 +34,7 @@ branches, tests, staging and merges, and on how a release is audited (`docs/AUDI
 - **A new kind of thing is a registry row and a file**, never a `switch` or a count: ids are append-only (`core/Id.h`, `core/ParamId.h`), files
   store ids and not positions, capacities live in `core/Capacity.h` (or `core/capacity/`, when few files use one). A shared resource is slots with defaults.
 - **Contracts are headers** under `firmware/src/`: C1 `core/Tick.h`, `core/NoteEvent.h`; C2 `worlds/World.h`; C3 `engines/Engine.h`,
-  `core/ParamDef.h`; C4 `views/View.h` (draft); C5 `fx/FxModels.h`. The architecture reviewer (thread "Specify architecture contracts for launch") sees a change to one, or to this file or a skill.
+  `core/ParamDef.h`; C4 `views/View.h` (draft); C5 `fx/FxModels.h` (the shared effects' models), `fx/lane/LaneFx.h` (an effect a lane holds). The architecture reviewer (thread "Specify architecture contracts for launch") sees a change to one, or to this file or a skill.
 - **The screen is the instrument.** The first face of a page draws its state as shapes that move with the sound, not a text list or a blank
   field. A control shows the name players use, and says why when it does nothing. Docs name a knob by its label, never by a number.
 - **A feature ships with the presets, kit or Starter that shows it** (`docs/PRESET_STRATEGY.md`).

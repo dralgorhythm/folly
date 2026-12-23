@@ -21,10 +21,10 @@ decision-relevant subset:
 | Region | Size | Reach / cost | Use it for |
 |---|---|---|---|
 | ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | *code* that misses the 32 KB I-cache in a full mix (note starts, mode changes), picked by `tools/gen_itcm.py`, then `tools/board_cost.py --itcm`, within a budget. Packed in flash, and there only after `memory::unpack()`. A hot loop gains nothing here (K0, K3B, K6C). Pick again after an engine lands or leaves |
-| DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: FIR pools, PD sine table, voice state, **the stack**, the LCD strip (960×20 = 38.4 KB). **Never a DMA1/2/SDMMC2 target** |
-| AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (`gfx::kFrameArenaBytes` 48 KB; busiest frame 33.5 KB, held by the screen tests). ~69% used (2026-12-21) |
+| DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: the voices, the lanes' compiled patches (`EngineLanes`), their effects' state (`LaneRack`), shared tables, **the stack**, the LCD strip (38.4 KB). A class puts its first object here with `memory/FirstFast.h`. **Never a DMA1/2/SDMMC2 target** |
+| AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, I2S DMA block (MPU non-cacheable), the note queue, PLATE's short lines, `frameArena` (`gfx::kFrameArenaBytes`) |
 | SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; both MPU non-cacheable | the debug mailbox (19.8 KB, `.RAM_D2`, clocked and cleared by `debugHookEarly`); I2C scratch in `.RAM_D3` |
-| SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; ~110-120 CPU cycles per 32 B line fill (UNVERIFIED) | engine heap + sample pool; texts and rarely read tables, packed in flash and unpacked at start-up (`memory/Packed.h`: a table the interrupt reads stays in flash). Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
+| SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; about 130 CPU cycles per 32 B line fill (fitted to K7 and K10) | the heap; the effects' lines; the samples get what is left; at its end 1 MB of texts, tables and the code of the pages, the panel and the card's files, packed in flash and unpacked at start-up (`memory/Packed.h`). What an interrupt reads or runs stays in flash: `tools/pack_image.py` checks. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
 | Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code (usage: CI's ARM job; floor in LEDGER). Global -O3 overflows the ITCM list |
 
 - **Clock:** 520 MHz (`DBOY_CPU_520`). 550 needs the CPUFREQ_BOOST option bit, which is clear on the board we have.
@@ -53,14 +53,14 @@ decision-relevant subset:
 - **One translation unit per kernel.** Adding code to a shared `.cpp` changed GCC's inlining
   and slowed the old path 2-14% on M7 code only.
 - **Memory ledger** (`docs/LEDGER.md`): budget per owner per region from the ARM `.map`.
-  Floors (RAM_D1 24 KB, DTCM 8 KB, flash as in LEDGER, SDRAM heap 256 KB) are ratchets until met.
+  Its floors are ratchets until met; the samples' room in SDRAM has one too (`tools/sample_room.py`).
   ITCM has no free-bytes floor: what `gen_itcm.py`'s budget leaves free is to be spent on purpose; its gate is
   that the list fits and that the hot code stays in it (`tools/itcm_cover.py`: HOT_FIRST bytes placed,
   a LEDGER line, 512 B under fails: a renamed function leaves the voice in flash with every count
   unchanged), plus the
   share of profile samples running from flash on the board.
 - **One 16 KB stack for the main loop and the audio interrupt, and nothing stops it at its end** (below it is unused DTCM, today)**.** `tools/stack_check.py` adds up the deepest chains and fails
-  under 2 KB to spare. A column array for a picture is `gfx/WaveScratch.h`'s, not a local; a new table of function pointers goes in the tool's `CALLS`.
+  under 3 KB to spare. A column array for a picture is `gfx/WaveScratch.h`'s, a `Sound` or `FxSettings` copy lives in a short scope; a new table of function pointers goes in the tool's `CALLS`.
 - **After start-up nothing allocates; the heap is sealed** (`memory/SdramHeap.h`). Take what is needed once, before `sdramHeapSeal()` in `main()`;
   ctest `first_time` fails on a `new` during a press, and NEMDIAG counts them (`late_allocs`).
 - Board truth (measured vs estimated numbers): the board check log in `docs/BOARD_TESTING.md`;
@@ -71,7 +71,7 @@ decision-relevant subset:
 Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step, the sampler):
 1. **`-O2`.** `firmware/CMakeLists.txt` puts `-Os` on whole folders. An `app/` file the ISR runs is listed in
    `DBOY_ISR_APP` (`firmware/CMakeLists.txt`, -O2) and its edit-time functions take `DBOY_COLD`
-   (`core/Cold.h`). Moving the sequencer files there cut seq.step 14% (W1, PR 557); marking hot
+   (`core/Cold.h`). Moving the sequencer files there cut seq.step 14%; marking hot
    functions alone gave 3.7%, because inline helpers keep the file's level.
 2. **Nothing on first use.** Tables and caches are built in `init`/`warm()` (row `stress.first`); a
    note-on or step makes no library call (libm transcendental, 64-bit divide or modulo, 64-bit

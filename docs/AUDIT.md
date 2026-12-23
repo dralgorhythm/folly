@@ -8,7 +8,7 @@ now, and it makes the next build better, faster and cheaper. A report that only 
 | Kind | When | Who | Output |
 |---|---|---|---|
 | **Gate review** | A PR loosens a budget, moves a golden or changes a gate | Audit | One message with every finding |
-| **Wave close** | A wave has landed | Audit | The checklist at the end of this page |
+| **Milestone close** | A milestone's issues are done | Audit | The checklist at the end of this page |
 | **Release review** | Before a release push | One fresh reviewer per area below | A report each; every finding that stands becomes an issue |
 
 Nobody audits their own work. Architecture reviews audit's changes to gates and agent docs, this page included.
@@ -27,7 +27,7 @@ Nobody audits their own work. Architecture reviews audit's changes to gates and 
 - **Tried against:** the reviewer looked for the reason it is fine. Suspicions that failed go under "What I tried and couldn't break".
 - **Placed:** file and line, root cause, and the smallest fix. Say how strong the proof is: **board**, **host** or **code** (reading only).
 - **Ranked by the promise it breaks,** in this order: it never loses your work; it never glitches or freezes; a stranger can make
-  something good; we can keep changing it cheaply. Which wave fixes it is the integrator's call.
+  something good; we can keep changing it cheaply. Which milestone fixes it is the integrator's call.
 
 **Look here first.** These four hid most of what the 2026-12-21 reviews found: a control that stores its value and changes nothing; a
 part tested against its own table, or only in the default song; a rule that lives in a comment ("taken once at boot"); the second time,
@@ -65,7 +65,7 @@ which includes a new case in an existing test binary. 4. A new test binary. 5. A
 machine can check it: it enforces nothing and costs tokens in every session. 6. A new CI job or commit hook is the last resort.
 
 Give each: **what it stops, what else it improves, its cost (measured: seconds of CI, tokens per session, effort), and what it replaces.**
-**The section costs zero or less in each of CI time and tokens.** Only a check that caught nothing in the last two waves may be
+**The section costs zero or less in each of CI time and tokens.** Only a check that caught nothing in the last two release reviews may be
 named as replaced, so nobody pays with another area's live gate. A finding under the first two promises may add cost if it says so.
 An item with nothing to replace is a proposal. If nothing would have caught a finding, say that too.
 
@@ -83,10 +83,10 @@ probe lives beside the report, never in the repo, and runs against a clean check
   Prevention sections by cause, ranks them by kinds of problem stopped for their cost, and builds them in small PRs.
   It reports PR time, runner-minutes per merged PR and pushes per PR before and after. If one gets worse, the change comes out.
 
-## Wave close
+## Milestone close
 
-On the wave's combined diff: does every manifest line's reason hold up? Any second home for a fact, bypassed registry or bent
-contract? Any fork between board and browser? How did cost and memory move over the whole wave, not per PR? Did it move a feel
+On everything it merged: does every manifest line's reason hold up? Any second home for a fact, bypassed registry or bent
+contract? Any fork between board and browser? How did cost and memory move over all of it, not per PR? Did it move a feel
 test? Did every fix land with the check that would have caught it? Which board rows are open, and what shipped on host or code proof
 only? What was built twice, or redone after a hot-file collision? What did CI and tokens cost, and which check cost more than it
 caught? Which rule did a stream learn that the docs don't say?

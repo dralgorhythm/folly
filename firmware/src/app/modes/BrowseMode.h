@@ -98,9 +98,8 @@ class BrowseMode final : public ModeController {
     const KitBank* bank() const;
     UnitId engineFilter() const;          // kNoUnit: ALL
     bool listed(int id) const;            // preset `id` passes ENGINE and ROLE
-    bool any(int cat) const;              // ENGINE has a preset of that ROLE
-    bool roleOnCard() const;   // a sampler lane: some sample is of ROLE (ALL: yes)
-    bool sampleListed(int i) const;       // sample `i` passes the folder and ROLE
+    bool any(int cat) const;              // the list has something in that category: ENGINE a preset of that role, or the folder a sample of ROLE
+    bool sampleIn(int i, int cat) const;  // sample `i` is in folder `cat` (0: any) and of ROLE
     int sampleRow(int i) const;           // sample `i`'s row in the list on show (0: not in it)
 
     Panel& p_;
@@ -112,7 +111,7 @@ class BrowseMode final : public ModeController {
     bool smp_ = false;                    // the part type the category was picked for
     int cat_ = 0, idx_ = 0;
     int eng_ = 0;                         // ENGINE: 0 ALL, then presetEngineAt(eng_ - 1)
-    int role_ = 0;                        // a synth lane's ROLE as asked for: cat_ follows it, or stands at ALL on an engine with no sound of that role
+    int asked_ = 0;                       // the category as asked for: cat_ follows it, or stands at ALL where the first knob's stop has nothing in it
     int srole_ = 0;                       // a sampler lane's ROLE (the ENGINE knob's place): 0 ALL, then soundRoleAt(srole_ - 1)
     bool kits_ = false;                   // KITS: the ENGINE/BANK knob's stop left of the rest
     int kitOn_ = -1, kitWas_ = -1;        // by number (kitAt): a row moves when the bank changes

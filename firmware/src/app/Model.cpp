@@ -744,6 +744,11 @@ bool lanePlaysOn(const Project& pj, const Ground& g, int lane) {
     return false;
 }
 
+bool loopRuns(const Project& pj, const LaneHead& h, int lane) {
+    const Sound& s = pj.sounds[lane];
+    return s.engine == core::unit::Sampler && (h.source == SRC_STEPS || h.source == SRC_EUCLID) && s.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] == SLICE_SYNC;
+}
+
 bool lanePlays(const Project& pj, int lane) {
     for (const Ground& g : pj.grounds) if (lanePlaysOn(pj, g, lane)) return true;
     return false;

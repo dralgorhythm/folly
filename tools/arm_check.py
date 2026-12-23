@@ -76,7 +76,7 @@ def toolchain():
 
 
 def emulator():
-    """unicorn, for tools/boot_check.py: kept beside the compiler, so nothing is installed into the system's Python."""
+    """unicorn, for tools/boot_check.py and tools/sample_room.py: kept beside the compiler, so nothing is installed into the system's Python."""
     home = os.path.expanduser("~/.cache/folly-arm/python")
     if not os.path.isdir(home + "/unicorn"):   # no pip, no network: boot_check.py says it was skipped, and the rest still runs
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "--target", home, UNICORN])
@@ -170,7 +170,7 @@ def main(argv):
         rc, text = report(base, head)
         print("If a line got looser (a Kernels row up, the ITCM line down), add a docs/manifest/ entry; CI's manifest check decides.")
     for l in text.splitlines():
-        if re.match(r"FAIL|::warning::|(FLASH|RAM_D1|DTCMRAM|ITCMRAM) +\d+ +\d+ +[+-]|ITCM hot bytes placed|start-up:|packed:|stack:", l):
+        if re.match(r"FAIL|::warning::|(FLASH|RAM_D1|DTCMRAM|ITCMRAM) +\d+ +\d+ +[+-]|ITCM hot bytes placed|start-up:|packed:|stack:|samples' room:", l):
             print(l)
     rc |= subprocess.run([os.path.join(ROOT, "tools/staged_build.sh")]).returncode
     print(("FAIL" if rc else "ok") + f": CI's ARM job on this tree (full report: {os.path.relpath(OUT, ROOT)}/report.md)")

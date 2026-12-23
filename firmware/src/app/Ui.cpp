@@ -1231,7 +1231,7 @@ void Ui::pressKey(Key k) {
             start();
             bool any = false;
             const Ground& g = tp_.songPlaying ? pj_.grounds[pj_.row[tp_.startRow].ground] : pattern();   // (the one that starts, not the one on show)
-            for (int l = 0; l < kLanes; ++l) any = any || lanePlaysOn(pj_, g, l);
+            for (int l = 0; l < kLanes; ++l) any = any || lanePlaysOn(pj_, g, l) || (loopRuns(pj_, g.lanes[l], l) && laneHeard(l));
             if (!any) say(Toast::NothingToPlay);
             break;
         }
@@ -2894,7 +2894,13 @@ void Ui::tick() {
     tp_.recKeys = recOn() && tp_.playing;
     writeRecorded();
     fitGround();
-    takeTick();
+    if (!exportSess_.running() && tp_.songEnds != seenSongEnds_) {
+        seenSongEnds_ = tp_.songEnds;
+        recLatched_ = false;   // (a take ends with the song)
+        throwsOver();
+        say(Toast::EndOfSong);
+    }
+    takeTick();   // (after it: how many changes the take kept is what a player needs to know then)
     if (tp_.knobs.moved != seenKnobs_) { seenKnobs_ = tp_.knobs.moved; dirty(); }
     if (tp_.knobs.full != seenFull_) { seenFull_ = tp_.knobs.full; say(Toast::SongKnobsFull); }
     if (show_.on) showTick();
@@ -2947,12 +2953,6 @@ void Ui::tick() {
         ps.closeLock();
         fixPage();
         dirty();
-    }
-    if (tp_.songEnds != seenSongEnds_) {
-        seenSongEnds_ = tp_.songEnds;
-        recLatched_ = false;   // (a take ends with the song)
-        throwsOver();
-        say(Toast::EndOfSong);
     }
     if (tp_.cardRefusals != seenCardRefusals_) {   // a card reached its line and had nothing to change there
         seenCardRefusals_ = tp_.cardRefusals;

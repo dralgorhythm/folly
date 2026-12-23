@@ -116,7 +116,33 @@ void layGround(Project& pj, const StarterDef& s, const StarterPart* part, int gr
     g.fitted = groundFit(pj, g) == g.bars ? g.bars : 0;   // (it follows from here, but for a Starter that cuts its lanes on purpose)
 }
 
+bool putFactoryKit(Project& pj, int id) {
+    const FactoryKitDef* k = factoryKit(id);
+    if (!k) return false;
+    Sound snd;
+    for (int l = 0; l < cap::kLanes; ++l) {
+        factoryKitSound(*k, l, snd);
+        applyKitSound(pj, l, snd);
+    }
+    factoryKitFx(*k, pj.fx);
+    pj.kit = k->id;
+    return true;
+}
+
 }  // namespace
+
+void emptySong(Project& pj) {
+    putFactoryKit(pj, kEmptySongKit);
+    for (Ground& g : pj.grounds) {
+        makeGround(g);
+        for (int l = 0; l < cap::kLanes; ++l) {
+            const Sound& s = pj.sounds[l];
+            g.lanes[l].root = (uint8_t)homeRoot(s.role, s.engine, s.params, engines::paramsOf);
+            g.lanes[l].energy = defaultResponse((Role)s.role);
+        }
+    }
+    refreshIdle(pj);
+}
 
 void dealWindows(Ground& g, int lane, int len, const char* when) {
     const int n = (int)strlen(when);
@@ -142,15 +168,7 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank
         if (onCard >= 0) {
             applyKit(pj, kits->at(onCard));
         } else {
-            const FactoryKitDef* k = factoryKit(s->kit);
-            if (!k) return false;
-            Sound snd;
-            for (int l = 0; l < cap::kLanes; ++l) {
-                factoryKitSound(*k, l, snd);
-                applyKitSound(pj, l, snd);
-            }
-            factoryKitFx(*k, pj.fx);
-            pj.kit = k->id;
+            if (!putFactoryKit(pj, s->kit)) return false;
         }
         for (int l = 0; l < cap::kLanes; ++l) {
             if (l < s->nLanes) pj.sounds[l].colour[engines::colour::LEVEL] = onCard >= 0 ? kStarterLanes[s->lane0 + l].level : kStarterLanes[s->lane0 + l].bare;   // (the mix: every sound's trim is its role's, so another one on the lane keeps it)
