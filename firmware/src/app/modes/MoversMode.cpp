@@ -289,6 +289,8 @@ void MoversMode::setFace(int f) {
     face_ = (uint8_t)f;
 }
 
+const void* MoversMode::value(const Bind& b) const { return b.id == Depth ? &p_.sound().movers[b.arg].depth : nullptr; }
+
 bool MoversMode::apply(const Bind& b, int d) {
     if (b.id < Depth || b.id > Start) return false;
     Mover m = mover(b.arg);

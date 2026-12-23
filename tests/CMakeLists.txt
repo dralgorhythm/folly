@@ -343,8 +343,8 @@ target_compile_definitions(finds_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1 DB
 target_compile_options(finds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME finds COMMAND finds_test)
 
-# How every knob on every page turns: slow, quick, and with the knob key held (app/KeyFeel.h)
-foreach(_t knob_feel two_hands)
+# How every knob on every page turns: slow, quick, and with the knob key held (app/KeyFeel.h), and that one a held key can do nothing for stays put
+foreach(_t knob_feel knob_still two_hands)
     add_executable(${_t}_test app/test_${_t}.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
     target_include_directories(${_t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
     with_engines(${_t}_test)
