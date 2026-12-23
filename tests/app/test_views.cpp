@@ -64,7 +64,7 @@ static std::string screensDoc() {
     o << "\nHeld keys, not pages: SHIFT, FILL, TEMP (S, left keypad), HAND (the ring with a line). UNDO is the S on the right. What each does: docs/KEYMAP.md.\n"
          "\n## The sound pages, by engine\n\n"
          "Built from each engine's C3 row (`EngineDesc::pages`, U02 #157): COLOUR opens on the host's shared page on every lane, then the row's\n"
-         "own pages of that key in list order, then COLOUR+ where the ceiling leaves room. The sampler has no row yet, so its faces are a\n"
+         "own pages of that key in list order. The sampler has no row yet, so its faces are a\n"
          "table in Views.cpp.\n\n"
          "| Engine | EXCITE | BODY | COLOUR |\n|---|---|---|---|\n";
     for (const auto& e : kinds)

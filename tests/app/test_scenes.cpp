@@ -243,13 +243,12 @@ int aliveColour(bool open) {
     colourUp(r, open);
     return moves(open ? "COLOUR, FILTER open" : "COLOUR", r, 3, kMostSweep, [&](int i) { if (i % 15 == 0) r.tp.hitAtMs[0] = r.sv.now; });
 }
-int walkColour(bool deep, int knob) {
-    const uint8_t p = (deep ? cl::kDeepPage : cl::kPage).knob[knob];
+int walkColour(int knob) {
+    const uint8_t p = cl::kPage.knob[knob];
     if (p == engines::kNoParam || p == cl::ENV_DECAY) return 0;   // (ENV DECAY is a pace: seen in time)
     Rig r;
     colourUp(r, p == cl::RESO || p == cl::ENV);   // these two show what waits, too
-    if (deep) r.key(Key::Right);
-    return climb(r, deep ? "COLOUR+" : "COLOUR", cl::kParamDefs[p].name, knob, r.sound(3).colour[p], cl::kParamDefs[p].lo, cl::kParamDefs[p].hi, false);
+    return climb(r, "COLOUR", cl::kParamDefs[p].name, knob, r.sound(3).colour[p], cl::kParamDefs[p].lo, cl::kParamDefs[p].hi, false);
 }
 // MIX's own pages, every knob they have but the last, which is the lane's send.
 struct MixPage { const char* name; int page, effect, model; };
@@ -693,8 +692,7 @@ int main() {
     }
     for (const Case& c : kCases)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walk(c, k);
-    for (const bool deep : {false, true})
-        for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkColour(deep, k);
+    for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkColour(k);
     for (const int page : kSamplerPages)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSampler(page, k);
     printf(fails ? "scenes: %d knob(s) the picture doesn't show\n" : "scenes: every knob shows\n", fails);

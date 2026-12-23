@@ -5459,7 +5459,7 @@ static void testGlobalAndMod() {
 // BITS and RATE say how much is lost: on every sound a turn right loses more, the bar grows with it, and the number is what is left
 static void testGritTurnsOneWay() {
     struct Face { const char* who; UnitId engine; int page; };
-    const Face faces[] = {{"PRISM", core::unit::Prism, enginePage("GRIT")}, {"COLOUR+", core::unit::Drum, kFaceColourDeep}, {"SAMPLER", core::unit::Sampler, PG_GRIT}};
+    const Face faces[] = {{"PRISM", core::unit::Prism, enginePage("GRIT")}, {"COLOUR", core::unit::Drum, kFaceColour}, {"SAMPLER", core::unit::Sampler, PG_GRIT}};
     for (const Face& f : faces) {
         Rig r;
         makeSound(r.pj->sounds[r.ui->part()], f.engine, engines::paramsOf);
