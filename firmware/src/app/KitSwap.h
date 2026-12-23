@@ -205,6 +205,9 @@ inline KitPost postKitSwap(Project& pj, Transport& tp, EngineControl& engine, co
     tp.songKit.asked = 0;
     std::atomic_signal_fence(std::memory_order_seq_cst);
     *ks.staged = k;   // (no swap waits: the interrupt does not read it)
+    bool plays = false;
+    for (const Sound& s : k.sounds) plays = plays || core::playsSample(s.engine);
+    ks.unread = plays && tp.songKit.feeds;   // (where a card reads samples, it lands on the first line of its grid that finds them in memory)
     const uint8_t n = (uint8_t)(ks.posted + 1);
     ks.posted = n;    // (counted first: a landing is never seen before its count)
     if (!postLanding(tp, core::Landing{core::LandKind::KitSwap, grid, (uint8_t)(lane + 1), 0, n})) {
