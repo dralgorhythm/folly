@@ -40,6 +40,7 @@
 #include "fx/FxReverb.h"
 #include "fx/Duck.h"
 #include "fx/FxPunch.h"
+#include "fx/FxTone.h"
 #include "gfx/Backdrop.h"
 #include "gfx/Canvas.h"
 #include "gfx/fonts/Fonts.h"
@@ -74,6 +75,7 @@ int reverbTurn = 0, ampTurn = 0;
 fx::FxDelay delay;
 fx::FxChorus chorus;
 fx::FxComp comp;
+fx::FxTone tone;
 fx::Duck duck;
 fx::FxPunch punch;
 fx::FxLimit limiter;
@@ -1144,6 +1146,8 @@ const Kernel kKernels[] = {
      [] { delay.process(inL, inR, outL, outR, kBlock); }},
     {"fx.chorus", [] { chorus.prepare(kRate); chorus.set(0.6f, 0.5f, 8, 0.2f, 1, 8000, 100, 0.5f); },
      [] { chorus.process(inL, inR, outL, outR, kBlock); }},
+    {"fx.tone", [] { tone.prepare(kRate); tone.set(4, -3, 2); tone.reset(); },   /* the mix's LOW, MID and HIGH off their 0; nothing at 0 */
+     [] { for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; } tone.process(outL, outR, kBlock); }},
     {"fx.comp", [] { comp.prepare(kRate); comp.set(true, -18, 4, 5, 120, 6, 1, 80); },
      [] { comp.process(outL, outR, kBlock); }},
     {"fx.amp", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },

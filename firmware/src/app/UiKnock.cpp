@@ -11,15 +11,17 @@ constexpr uint32_t kSettleMs = 900;    // from the page's opening to the first k
 constexpr uint32_t kQuietMs = 600;     // the hour moves on in a silence, never on a hit
 constexpr uint32_t kWordsMs = 400;     // KNOCK BACK comes up, and goes
 constexpr uint32_t kHits = 3;          // what it knocks: a dotted eighth apart, the clave's three side
-constexpr int kFarLoud = 60;           // of 100: they are across the water
+constexpr int kFarLoud = 82;           // of 100, 3.5 dB: they are across the water, and still to be heard on a small speaker
+constexpr uint8_t kFirstVel = 95;      // what they knock with first
+constexpr int kHigherNotch = 2, kHigherDrum = 4;   // a hit of their own: notches up the key or the chord, semitones on a drum
 }  // namespace
 
-// What an ending of theirs is played on beside a drum: another drum, a lighter one. Also what knocks first.
-int Ui::knockVoice(int lane) const {
-    for (const Role r : {Role::Perc, Role::Tom, Role::Snare, Role::Hat})
+// What knocks first: the snare, the one drum of a kit that a small speaker always gives (tests/app/test_knock_level.cpp measures it in every Starter)
+int Ui::knockLane() const {
+    for (const Role r : {Role::Snare, Role::Perc, Role::Tom, Role::Kick})
         for (int i = 0; i < kLanes; ++i)
-            if (i != lane && (Role)pj_.sounds[i].role == r) return i;
-    return lane < 0 ? 0 : lane;
+            if ((Role)pj_.sounds[i].role == r) return i;
+    return 0;
 }
 
 void Ui::knockKey(int lane) {
@@ -44,7 +46,7 @@ void Ui::knockTick(uint32_t now) {
         if (open) {
             const uint32_t dotted = 45000u / (uint32_t)clampi(bpmOf(pj_, pattern().bpm), 60, 180);
             Rhythm first;
-            for (uint32_t i = 0; i < kHits; ++i) first.add(i * dotted, (uint8_t)knockVoice(-1), kLiveVel);
+            for (uint32_t i = 0; i < kHits; ++i) first.add(i * dotted, (uint8_t)knockLane(), kFirstVel);
             e = Evening{};
             knock_.open(now + kSettleMs, first);
         } else {
@@ -55,11 +57,10 @@ void Ui::knockTick(uint32_t now) {
     if (!open) return;
     const Knock::Who was = knock_.turn();
     while (const Rhythm::Hit* h = knock_.tick(now)) {
-        LiveHit far{h->lane, (uint8_t)(h->vel * kFarLoud / 100), 0, 0, 0};
-        if (h->added) {   // theirs, so a higher voice: up the key on a lane that has one, else a lighter drum
-            if (Harmony::followOf(pattern().lanes[h->lane], pj_.sounds[h->lane].role) == Follow::Free) far.lane = (uint8_t)knockVoice(h->lane);
-            else far.notch = 2;
-        }
+        const bool answer = e.rings > 0;
+        LiveHit far{h->lane, (uint8_t)(answer ? h->vel * kFarLoud / 100 : h->vel), 0, 0, 0};
+        if (h->added)   // theirs, so a higher voice
+            far.notch = Harmony::followOf(pattern().lanes[h->lane], pj_.sounds[h->lane].role) == Follow::Free ? kHigherDrum : kHigherNotch;
         tp_.live.push(far);
         e.farAt = now;
         e.farHit = true;
