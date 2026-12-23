@@ -147,6 +147,7 @@ jobs:
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 250M   # main's 200 and this PR's own
+      CMAKE_GENERATOR: Ninja   # half of Make's time when all is cached; warm.yml's too, or a third of its cache misses
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:

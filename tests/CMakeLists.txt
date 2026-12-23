@@ -823,8 +823,10 @@ add_test(NAME movers COMMAND movers_test)
 # plays every script in web/film and films nothing, so a change that breaks a lesson fails here and not on the site.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../web/backdrops.cmake)
 add_executable(film_lessons ../web/film/film.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
-target_include_directories(film_lessons PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../web/film/host ${CMAKE_CURRENT_SOURCE_DIR}/../web/src ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src
-    ${CMAKE_CURRENT_SOURCE_DIR}/app ${CMAKE_CURRENT_BINARY_DIR}/gen)
+target_include_directories(film_lessons PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+# The browser's folders are for film.cpp alone: on the whole target they made it compile its own copy of 138 firmware files (share_firmware_objects)
+set_property(SOURCE ../web/film/film.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../web/film/host ${CMAKE_CURRENT_SOURCE_DIR}/../web/src ${CMAKE_CURRENT_BINARY_DIR}/gen)
 target_link_libraries(film_lessons PRIVATE fw_dsp)
 target_compile_definitions(film_lessons PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(film_lessons PRIVATE -Wall -Wextra -Wno-unused-parameter)
