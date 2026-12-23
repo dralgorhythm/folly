@@ -234,7 +234,7 @@ inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::Fm, "BELL", Role::Lead, 1, 756, 10, 16},   // VENDING MACHINE
     {core::unit::Drum, "SNARE", Role::Perc, 1, 766, 5, 11},   // VENDING MACHINE
     {core::unit::Drum, "KICK", Role::Kick, 1, 771, 4, 7},   // OWL BARN
-    {core::unit::Drum, "SNARE", Role::Snare, 1, 775, 6, 11},   // OWL BARN
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 775, 6, 10},   // OWL BARN
     {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 781, 3, 23},   // OWL BARN
     {core::unit::String, "BASS", Role::Bass, 1, 784, 7, 7},   // OWL BARN
     {core::unit::Prism, "CHOIR", Role::Pad, 3, 791, 7, 15},   // OWL BARN

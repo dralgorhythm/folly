@@ -318,7 +318,8 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Blown Fuse", "line": "It was loud. Then it was dark. Then loud.", "plain": "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Kite Season", "line": "Let out more string.", "plain": "Every lane drifts by itself. Constellation on A. 112 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Lemon Soda", "line": "Shake it first.", "plain": "Synth-pop that skips, in A major. Tombola on A. 148 BPM."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "Long Cable", "line": "Plug it into everything.", "plain": "Dub. Every lane has its own effects. Sandpile on A. 76 BPM."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Long Cable", "line": "Plug it into everything.", "plain": "Dub. Every lane has its own effects. Sandpile on A. 76 BPM."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Night Owls", "line": "Say something, then wait for them.", "plain": "Owls on A answer the thumb piano, lane 6. 96 BPM, D dorian."}
 ],
 "errors": {
   "EffectsAllTaken": "ALL # EFFECTS TAKEN: @",
@@ -406,7 +407,7 @@
   "lane effects": 3,
   "running effects": 12,
   "song slots": 30,
-  "starters": 27,
+  "starters": 28,
   "hand": 10,
   "own cards": 8,
   "card moves": 6

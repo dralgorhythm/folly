@@ -125,6 +125,7 @@ const std::vector<View>& budgetViews() {
         {"WORLD constellation", [](Rig& r) { r.starter("S06", 3, 0); r.ui->tick(); }, nullptr},
         {"WORLD tombola", [](Rig& r) { r.starter("S07", 2, 0); }, nullptr},
         {"WORLD traffic", [](Rig& r) { r.starter("S08", 1, 0); }, nullptr},
+        {"WORLD owls", [](Rig& r) { r.starter("S28", 6, 0); }, nullptr},
     };
     return v;
 }

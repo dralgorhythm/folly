@@ -263,3 +263,15 @@ the movers, and the demo leans on listens (feel test 10).
   star, so never the loudest of its bar. It is a surprise, not a new downbeat. (Until 2026-12-22 it was one hit at rank 3 on one channel, which
   no lane heard below PEAK.)
 Every-world bounds checked [M]: Energy subset exact (rank is a function of velocity); readings over 8 bars: TENSION 51% (Rattle), PHASE 97% (Drift), SPREAD 32% (Rattle).
+
+## Owls (#1485), from the design thread's rules and measured table, 2026-12-23
+
+Canonical copy: `tests/worlds/OwlsBounds.h`. The bar is Jordan's: each knob is heard and seen.
+
+- **Every stop is heard.** With a new slot's two owls awake, a stop of TURN changes at least 67% of the owls' hits, WAIT 82%, MANNERS 91%, AWAKE 20%, on each
+  of five kinds of lane (a kick, a snare, a five-step loop, a tune, one phrase); on hats that fill every 16th, 60, 28, 100 and 17%. Changed: another moment,
+  another owl, or an eighth louder or softer.
+- **Every stop is seen** on a stopped page: at least 4000, 1500, 2000 and 500 of its 57,600 art pixels with four awake (MANNERS 1000 with two).
+- **No owl that is awake is ever silent**, in any of the 192 settings on any of the six lanes.
+- **Your turn is yours.** With a turn's rest after theirs, no owl sings over you, at any TURN; FAIR and POLITE never land on top of a hit of yours.
+- At most 48 hits a bar (hats on every 16th, ROWDY, MISCHIEF full), and never quiet for longer than four bars while the lane plays.

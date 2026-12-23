@@ -132,7 +132,7 @@ int main() {
             if (p.name == "CARDS") for (int k = 0; k < board::kDearCards; ++k) said(p, (std::string(deckCard(board::kDearCard[k])->name) + " AT THE BAR").c_str());
             if (p.name == "PRESETS SCROLLED") check(p.place == Place::File, "the presets' page");
             if (p.name == "KITS") { said(p, "BELL TOWER ON"); check(p.kitOn, "a kit is on"); }
-            if (p.name == "SONGS LOADED AND UNDONE") { said(p, "HOURGLASS LOADED"); said(p, "UNDONE: LOAD OF HOURGLASS"); }
+            if (p.name == "SONGS LOADED AND UNDONE") { said(p, "KITCHEN TABLE LOADED"); said(p, "UNDONE: LOAD OF KITCHEN TABLE"); }
             if (p.name == "ROUND") { said(p, "SONG FROM SLOT 1"); said(p, "END OF SONG"); }
             if (p.name == "SIX KNOBS PLAYED BACK") { said(p, "CHANGES KEPT"); check(p.asSong && r.pj->moves.n > 0, "knobs are in the song"); }
         }

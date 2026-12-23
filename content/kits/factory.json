@@ -169,7 +169,7 @@
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 45, "MODE": "1/8.", "FEEDBACK": 35, "TONE": 2800}, "REVERB": {"MODEL": "HALL", "SIZE": 55, "DECAY": 2.6, "DAMP": 4500}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"BEND A": 260, "DECAY A": 340}, "colour": {"DRIVE": 150, "LEVEL": -110, "LOUD": 7}},
-       {"role": "snare", "sound": "Drum/SNARE", "set": {"DECAY A": 60, "TUNE B": 900, "DECAY B": 90}, "colour": {"REVERB": 220, "DRIFT": 200, "LEVEL": -85, "LOUD": 11}},
+       {"role": "snare", "sound": "Drum/SNARE", "set": {"DECAY A": 60, "TUNE B": 900, "DECAY B": 90}, "colour": {"REVERB": 220, "DRIFT": 200, "LEVEL": -85, "LOUD": 10}},
        {"role": "hat", "sound": "Metal/CLOSED HAT", "set": {"HI DECAY": 40}, "colour": {"DRIFT": 300, "LEVEL": -100, "LOUD": 23}},
        {"role": "bass", "sound": "String/BASS", "set": {"HARDNESS": 450, "TUNE": 600, "DECAY": 1400, "DAMP": 600}, "colour": {"DUCK": 300, "DRIFT": 150, "LEVEL": -130, "LOUD": 7}},
        {"role": "pad", "sound": "Prism/CHOIR", "voices": 3, "set": {"TUNE": 600, "ATTACK": 1200, "RELEASE": 2400}, "colour": {"FILTER": -250, "REVERB": 550, "DUCK": 350, "LEVEL": -220, "LOUD": 15}},
