@@ -3365,6 +3365,12 @@ static void testLaneDetail() {
     so.colour[col::BITS] = 0; so.colour[col::RATE] = 0;
     ok(partDesc(*pj, 0).details == engineRungs, "the filter's envelope is kept: without it the lane costs the same");
     so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
+    const float bare = voiceTotal(*pj);
+    so.slots.rec[1] = {core::unit::LaneRoom, {500}};
+    ok(voiceTotal(*pj) > bare + 0.5f, "the voice count includes a lane's own effects: " + std::to_string(voiceTotal(*pj) - bare) + " u for a room");
+    so.slots.rec[1].v[0] = 0;   // (WET)
+    ok(voiceTotal(*pj) == bare, "not one with its WET at 0");
+    so.slots = {};
     Ladder lad;
     buildLadder(*pj, lad);
     int details = 0, firstSteal = -1, lastDetail = -1;
@@ -6059,6 +6065,19 @@ static void testPresetFx() {
         const FxSettings fx0 = q.pj->fx;
         presetLoad(amped);
         ok(q.ui->debugLoadPreset(0, amped) && soundsAmp(s) == 1 && s.places()[0] == 1 && q.pj->fx.amp[0][0] == fx0.amp[0][0], "a preset's amp goes first among the lane's effects");
+        {   // a song that holds all the effects it can: the amp is heard as an insert, nobody loses anything, and a file keeps it so (issue 1377)
+            Rig f;
+            for (int i = 0; i < cap::kLaneFxRunning; ++i) f.pj->sounds[kLanes - 1 - i / cap::kLaneFx].slots.rec[i % cap::kLaneFx].effect = core::unit::LaneRoom;
+            ok(!laneEffectFits(*f.pj, 0, 0) && laneEffectFits(*f.pj, kLanes - 1, 0), "the thirteenth has no room, and one that is there may be changed for another");
+            presetLoad(amped);
+            ok(f.ui->debugLoadPreset(0, amped) && !f.pj->sounds[0].slots.any() && f.pj->fx.amp[0][0] > 0 && laneEffects(*f.pj) == cap::kLaneFxRunning, "a preset's amp in a full song stays an insert");
+            const std::unique_ptr<Project> opened(new Project(*f.pj));
+            oldAmpsMove(*opened);
+            sanitize(*opened, engines::paramsOf);
+            bool same = opened->fx.amp[0][0] == f.pj->fx.amp[0][0];
+            for (int l = 0; l < kLanes; ++l) same = same && !memcmp(&opened->sounds[l].slots, &f.pj->sounds[l].slots, sizeof(fx::lane::Settings));
+            ok(same, "and is there when the song opens again, with every other lane's effects");
+        }
         Rig n;
         const int lane = n.ui->part();
         fx::lane::Settings& t = n.pj->sounds[lane].slots;

@@ -37,7 +37,7 @@ constexpr Figure kRuns[] = {{6, 2, 43, 21}, {52, 4, 43, 23}, {98, 3, 43, 23}, {1
 constexpr Figure kHolds[] = {{95, 33, 14, 34}, {123, 33, 11, 34}, {151, 33, 14, 34}}, kSunFig = {178, 34, 45, 45}, kKiteFig = {233, 34, 23, 33}, kFires[] = {{6, 74, 24, 30}, {34, 74, 24, 30}, {62, 74, 24, 30}, {90, 74, 24, 30}};
 constexpr Figure kLogs = {126, 97, 26, 7}, kTent = {160, 78, 41, 26}, kStake = {211, 81, 18, 43}, kBall = {234, 84, 8, 8}, kGate = {248, 82, 31, 22}, kPaw = {288, 87, 5, 5};
 constexpr int kHand[][2] = {{12, 17}, {8, 15}, {12, 24}};   // where each of kHolds has the string: from its left, over its foot
-constexpr uint32_t kRock = 0x2c2c4c, kWater = 0x2c5078, kLit = 0xfff6e6, kCloud = 0x86506e, kGlint = 0xf0b078, kFoam = 0xf0ece8, kDeep = 0x28486c, kFace = 0x4888a0, kFlame = 0xf8a850, kSea = 0x5a5c7c, kRed = 0xd8583c;
+constexpr uint32_t kRock = 0x2c2c4c, kWater = 0x2c5078, kLit = 0xfff6e6, kCloud = 0x86506e, kGlint = 0xf0b078, kFoam = 0xf0ece8, kDeep = 0x24406a, kMidSea = 0x33638a, kShoal = 0x4c8ca0, kFace = 0x4888a0, kFlame = 0xf8a850, kSea = 0x5a5c7c, kRed = 0xd8583c;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
 
@@ -159,7 +159,8 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
     auto thrown = [](const Moves& m) { return ringing(m, 70.0f, 260.0f); };
     const float hit = thrown(in.moves), drive = (float)v[DRIVE] / 127.0f, high = (float)(v[ENV] + v[ENV2]) / 127.0f, flies = high < 1.0f ? high : 0.75f + 0.25f * high;
     float base = (float)cutHz(v[CUTOFF]) * exp2f(in.cut), k = 1.0f / (0.5f + (float)v[RESO] * 14.0f / 127.0f), hp = v[HPF] > 0 ? (float)cutHz(v[HPF]) / 8.0f : 0.0f;
-    constexpr int kFoot = 345, kBands = 2;
+    constexpr int kFoot = 345;
+    constexpr float kSecond = 0.74f, kThird = 0.36f;   // of the wave's height: where its middle tone and its dark one begin
     constexpr float kRest = 114.0f;   // px: how high it stands where the filter lets all through
     int16_t *const ys = gColumns.a, *const rise = gColumns.b;
     auto wave = [&](float env, float swell, uint32_t at) {   // the filter's curve with that much of a hit's envelope on it (as audio/Sampler.cpp throws it), and a swell running along it
@@ -196,13 +197,16 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
     auto comes = [&](const Moves& m) { wave(thrown(m), 3.5f + 5.0f * thrown(m) + 8.0f * fabsf(turn.spring()), m.runMs); };
     comes(in.moves);
     shown(1.0f);
-    cv.curve(0, ys, kWidth, 3 * kPx, kFoam, kFoot, mix(lane, kDeep, 45), 255);
-    comes(slow);
-    for (int b = 0; b < kBands; ++b) {   // the water climbs its face, from the foot up into the foam
-        const float up = (float)b / (float)kBands + (float)(slow.runMs % 9000u) / 9000.0f, part = up - floorf(up);
-        shown(0.12f + 0.7f * part);
-        cv.curve(0, ys, kWidth, 2 * kPx, mix(mix(lane, kFace, 80), mix(lane, kDeep, 45), nearest(255.0f * sinf(kPi * part))));
-    }
+    cv.curve(0, ys, kWidth, 3 * kPx, kFoam, kFoot, mix(lane, kShoal, 40), 255);   // the water in three tones: light where it is thin under the foam, dark at its foot
+    wave(0.0f, 3.5f, slow.runMs);   // (a hit throws the crest; the water under it stays)
+    const auto step = [&](float part) { for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(kFoot - nearest((float)rise[x] * part / (float)kPx) * kPx); };   // in art pixels: it stands still while the swell is small
+    step(kSecond);
+    cv.curve(0, ys, kWidth, kPx, mix(lane, kMidSea, 40), kFoot, mix(lane, kMidSea, 40), 255);
+    step(kThird);
+    cv.curve(0, ys, kWidth, kPx, mix(lane, kDeep, 30), kFoot, mix(lane, kDeep, 30), 255);
+    const float part = (float)(slow.runMs % 9000u) / 9000.0f, climbs = 0.12f + 0.7f * part;   // a glint climbs its face, from the foot up into the foam
+    shown(climbs);
+    cv.curve(0, ys, kWidth, 2 * kPx, mix(mix(lane, 0x6cb0b4, 40), mix(lane, climbs > kSecond ? kShoal : climbs > kThird ? kMidSea : kDeep, 40), nearest(200.0f * sinf(kPi * part))));
     comes(in.moves);
     shown(1.0f);
     for (int i = 0; i < 6 && hit > 0.15f; ++i) {   // count-ok: spray, off the crest where it breaks
@@ -237,7 +241,15 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
         const float u = (float)i / (float)kKnots;
         cv.fill(hx + nearest((float)(kx - hx) * u), hy + nearest((float)(ky - hy) * u + 24.0f * (1.0f - hit) * sinf(kPi * u)), kPx, kPx, kFoam);
     }
-    for (int i = 1; i <= 6; ++i) cv.fill(kx - 7 + nearest((6.0f + 2.5f * (float)i) * swaying(ms, 1300, -0.9f * (float)i) - 5.0f * (float)i * turn.spring()), ky + 42 + i * 12, 15, 6, i & 1 ? kRed : kFoam);   // count-ok: the bows of its tail, each after the one before
+    const auto tailX = [&](float i) { return kx + nearest(((6.0f + 2.5f * i) * swaying(slow.runMs, 1300, -0.9f * i) * fminf(i, 1.0f) - 5.0f * i * turn.spring()) / (float)kPx) * kPx; };
+    for (int k = 0; k <= 24; ++k) cv.fill(tailX(0.25f * (float)k) - 1, ky + 45 + k * 3, kPx, kPx, 0xb89070);   // count-ok: the cord of its tail, from the kite's foot down
+    for (int i = 1; i <= 6; ++i) {   // count-ok: and the bows on it, each after the one before
+        const int x = tailX((float)i);
+        const uint32_t c = i & 1 ? kRed : kFoam;
+        cv.fill(x - 10, ky + 42 + i * 12, 6, 9, c);
+        cv.fill(x + 5, ky + 42 + i * 12, 6, 9, c);
+        cv.fill(x - 4, ky + 45 + i * 12, 9, kPx, c);
+    }
     stand(cv, cast, kKiteFig, kx, ky + 48, lane, kLit, 256, 0);
 }
 
