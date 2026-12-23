@@ -96,7 +96,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Right, How::Tap, Where::World, "the lane's other world (A or B)", true, "WORLD A / B"},
     {Key::Right, How::Tap, Where::Sounds, "the category after", true, "CATEGORY"},
     {Key::Right, How::Shift, Where::Harmony, "the slot cursor on one slot", true, "SLOT ON"},
-    {Key::Ok, How::Tap, Where::Any, "HOME, SOURCE, MIX, LISTEN: open the sound of the lane picked", true},
+    {Key::Ok, How::Tap, Where::Any, "HOME, SOURCE, MIX, MOD: open the sound of the lane picked", true},
     {Key::Ok, How::Shift, Where::Shaping, "save the lane's sound as a preset", true, "SAVE"},
     {Key::Ok, How::Shift, Where::Source, "keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob", true, "SAVE"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},

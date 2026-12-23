@@ -100,5 +100,11 @@ jobs:
           emcmake cmake -S web -B build-web && cmake --build build-web -j"$(nproc)"
           emcmake cmake -S tests/play -B build-play && cmake --build build-play --target play_run -j"$(nproc)"
           ccache -s
+      - name: The card's kits, made as the host build makes them   # ci.yml's web job makes them too
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_LINKER_LAUNCHER: ""
+        run: python3 tools/card_files.py || true   # ci.yml judges it
       - uses: actions/cache/save@v4
         with: { path: .ccache, key: "ccache-web-${{ github.sha }}" }

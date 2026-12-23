@@ -2828,10 +2828,10 @@ static void testFullStart() {
         return n;
     };
     for (const char* d : {"presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"}) putAll(content / d, ".PRS", "FOLLY/PRESETS/");
-    putAll(content / "phrases/card", ".PHR", "FOLLY/PHRASES/");
+    putAll(content / "made/phrases", ".PHR", "FOLLY/PHRASES/");
     put("FOLLY/KITS/ALTS.TXT", bytes(DBOY_KIT_ALTS));
     const std::vector<uint8_t> kit = kitBytes("MINE", 1);
-    for (int kits = putAll(content / "kits/card", ".KIT", "FOLLY/KITS/"); kits < cap::kKitBank; ++kits) put("MY FOLLY/KITS/MY KIT " + std::to_string(kits) + ".KIT", kit);
+    for (int kits = putAll(content / "made/kits", ".KIT", "FOLLY/KITS/"); kits < cap::kKitBank; ++kits) put("MY FOLLY/KITS/MY KIT " + std::to_string(kits) + ".KIT", kit);
     int samples = 0;
     for (const auto& e : files::recursive_directory_iterator(content / "packs")) {
         const bool wav = e.path().extension() == ".wav";
