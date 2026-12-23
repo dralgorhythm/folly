@@ -29,6 +29,7 @@ class LaneRack {
     uint32_t busy() const { return busy_; }
     bool busy(int lane) const { return (busy_ >> lane) & 1u; }   // has to run, whether or not the lane plays
     bool ringing() const;                    // a tail may still sound
+    bool ringing(int lane) const { return chain_[lane].ringing(); }
     void hear(uint32_t sounding) { before_ = sounding; }   // at every block's end, whether the section ran or not: a bit per lane that had sound of its own
     void step() { pool_.step(); }            // once a block that runs, before the lanes
     void process(int lane, float* l, float* r, int n, bool sounding);

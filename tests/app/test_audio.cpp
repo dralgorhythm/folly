@@ -2159,6 +2159,15 @@ static void testSlotPan(SampleLib* lib) {
     off = all = 0;
     for (size_t i = (size_t)8 * kBeat * 32; i < hard.L.size(); ++i) { off += fabs(hard.L[i] - plain.L[i]) + fabs(hard.R[i] - plain.R[i]); all += fabs(plain.L[i]); }
     ok(all > 0 && off / all < 1e-6, "without it the lane is panned as one that never had it: " + std::to_string(off / all));
+    // one that is all but dry comes and goes under a panned lane: no step where the pan changes hands
+    const size_t from = hard.L.size();
+    for (const int wet : {1, 0, 1, 0}) {
+        hard.pj->sounds[0].slots.rec[0] = {core::unit::LaneCrush, {(int16_t)wet, 0, 0, 0}};
+        for (InstRig* r : {&hard, &plain}) r->run(kBeat + 7);
+    }
+    double most = 0, top = 0;
+    for (size_t i = from; i < hard.L.size(); ++i) { most = std::max(most, (double)std::max(fabsf(hard.L[i] - plain.L[i]), fabsf(hard.R[i] - plain.R[i]))); top = std::max(top, (double)fabsf(plain.L[i])); }
+    ok(top > 0.01 && most < 0.01 * top, "the pan changes hands without a step: " + std::to_string(most) + " of " + std::to_string(top));
 }
 
 // The song turns a knob of a lane's effect: from its step on, and the project's own value is home when the song goes back.

@@ -1725,7 +1725,7 @@ void Instrument::render(float* left, float* right, int frames) {
         float gain[app::kSounds];
         for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == core::unit::Sampler ? samplerFader(p) : partGain_[p];
         uint32_t panned = 0;
-        for (uint32_t m = panAfter_; m; m &= m - 1) if (const int p = __builtin_ctz(m); lanes_->fader(p, frames, fx_.lanePan(p))) panned |= m & -m;
+        for (uint32_t m = panAfter_; m; m &= m - 1) if (const int p = __builtin_ctz(m); lanes_->fader(p, frames, !(sounding_ & m & -m) && !fx_.lanes().ringing(p), fx_.lanePan(p))) panned |= m & -m;
         fx_.setPanned(panned);
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
         if (meters) meterLanes(frames);

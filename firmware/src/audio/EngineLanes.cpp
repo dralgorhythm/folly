@@ -175,9 +175,10 @@ DBOY_COLD void EngineLanes::moveTo(Lane& L, float filter, float level, float pan
     }
 }
 
-bool EngineLanes::fader(int lane, int n, fx::lane::Pan& p) {
+bool EngineLanes::fader(int lane, int n, bool silent, fx::lane::Pan& p) {
     Lane& L = lanes_[lane];
     if (!L.outside || !L.swayed) return false;
+    if (silent) { L.swayL = L.swayToL; L.swayR = L.swayToR; L.swayLeft = 0; return false; }
     p.l = L.swayL;
     p.r = L.swayR;
     const float k = n < L.swayLeft ? (float)n / (float)L.swayLeft : 1.0f;

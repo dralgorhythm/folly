@@ -142,8 +142,9 @@ class EngineLanes {
     // PAN, and what movers add to PAN and LEVEL, at the lane's fader: the lane puts out its sound unpanned, for its own effects to hear, and the caller
     // lays fader() on it after them. Once a block, before render(). It takes hold with the next move(), where the sound is the same either way.
     void panAfter(int lane, bool on) { lanes_[lane].outside = on; }
-    // The gains to lay over the coming n samples, from the first pair to the second; false: they are 1.
-    bool fader(int lane, int n, fx::lane::Pan& p);
+    // The gains to lay over the coming n samples, from the first pair to the second; false: they are 1. `silent`: nothing
+    // goes through them, and they are there when it sounds again.
+    bool fader(int lane, int n, bool silent, fx::lane::Pan& p);
     // A lane whose voices are not the host's (a sampler sound, on its own pool: the recorded deviation until its row): its sum (nullptr: silent,
     // only COLOUR's tail rings) through the lane's COLOUR into l, r; and its hits, which restart COLOUR's filter envelope. Bind it silent
     // with its COLOUR values.
