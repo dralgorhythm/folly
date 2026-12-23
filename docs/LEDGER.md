@@ -60,8 +60,8 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | FILTER turn | 231 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
 | MIX pump | 49 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
-| FX echoes | 203 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
-| FX tail | 166 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
+| FX echoes | 212 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
+| FX tail | 157 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
 | FX insert | 53 | the lane's tone as the amp plays it: it swells, every hit rolls through it, DRIVE burns on it (gfx/pages/FxPicture.cpp, Surface.cpp) |
 | FX duck | 85 | the lane's level goes by, a ball in the dent for every hit of the source (gfx/pages/FxPicture.cpp) |
 | FX comp | 90 | the mix goes by as it comes and as it leaves, under the bar of THRESH (gfx/pages/FxPicture.cpp) |
