@@ -179,6 +179,10 @@ Press {{key:FACE ON}} until the page says `CHORD`. A chord needs enough voices o
 
 {{knobs:STEP/CHORD}}
 
+Turn {{knob:STEP/SLIDE}} up and a note held into the next one bends to it instead of being struck, on the whole lane. On `STEPS` you see the two join. Hold a step while you turn, and only the way into that step changes. A note whose {{knob:STEP/GATE}} ends before the next one lets it strike, so you choose where the line slides. An arpeggio slides with {{knob:STEP/ARP GATE}} at 100%.
+
+On a step with a chord the same knob is {{knob:STEP/STRUM}}, which spreads the chord's notes in time. The lane still slides there, each note of the chord to the nearest one.
+
 On a sampler lane this face is `SAMPLES` instead: {{knob:STEP/STEP SAMPLE}} gives one step a sample of its own.
 
 ## tracker | The tracker

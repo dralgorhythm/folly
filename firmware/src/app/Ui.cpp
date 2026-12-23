@@ -229,6 +229,7 @@ void Ui::gestures(UiFrameState& f) const {
 void Ui::easedColour(int16_t* v) const {
     ease_.to(v, engines::colour::kParams, 1u << 29 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [](int) { return false; });
 }
+void Ui::easedSlides(int16_t* v, int n) const { ease_.to(v, n, 3u << 28 | (uint32_t)ps.stepPage << 4 | (uint32_t)ps.sel, clock_.nowMs(), false, [](int) { return false; }); }
 void Ui::easedLamps(int16_t* v, int n) const { ease_.to(v, n, 5u << 29 | (uint32_t)ps.sel, clock_.nowMs(), false, [](int) { return false; }); }
 bool Ui::handOn() const { constexpr uint32_t kMs = 100; return turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kMs; }
 void Ui::heardNow(int16_t* v, int n) const {
@@ -307,6 +308,9 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.shownPass = tp_.shownPass;
     f.tp.groundSteps = (uint16_t)(pj_.grounds[tp_.pat].bars * cap::kStepsPerBar);
     f.tp.gstep = tp_.gstep;
+    f.tp.chordBar = tp_.chordBar;
+    f.tp.chordDegree = tp_.chordDegree;
+    f.tp.chordFlags = tp_.chordFlags;
     if (tp_.playing && f.tp.bpm) {
         const uint32_t stepMs = 60000u / f.tp.bpm / cap::kStepsPerBeat, gone = clock_.nowMs() - shownAt_;
         if (gone < 2 * stepMs) f.tp.stepPart = (uint8_t)(gone < stepMs ? gone * 256 / stepMs : 255);   // (a clock from outside that stands still: on its step)

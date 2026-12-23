@@ -4,7 +4,10 @@
 
 #include "TakeRig.h"
 #include "app/Performers.h"
+#include "app/Slides.h"
 #include "app/Starters.h"
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
 
 using namespace takerig;
 
@@ -151,6 +154,36 @@ void testOneLane() {
     ok(lanes >= 10 && on, std::to_string(lanes) + " lanes that a World plays, " + std::to_string(on) + " hits on the step it was pressed on");
 }
 
+// SLIDE: a line that glides from note to note glides at the same notes in the Ground that was kept, a step's own SLIDE too
+void testSlides() {
+    Rig r;
+    starter(r, 0);
+    Ground& g = r.pj->grounds[r.tp.pat];
+    constexpr int kLane = 0, kLen = cap::kStepsPerBar;
+    makeSound(r.pj->sounds[kLane], core::unit::Prism, engines::paramsOf);
+    r.pj->sounds[kLane].colour[engines::colour::SLIDE] = 60;
+    LaneHead& h = g.lanes[kLane];
+    h.source = SRC_STEPS;
+    h.len = kLen;
+    for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, kLane, i) = StepCore(), stepAt(g, kLane, i).flags = 0;
+    const struct { int at, note; float gate; } line[] = {{0, 0, 1}, {1, 7, 1}, {2, 3, 0.5f}, {4, 5, 3}, {6, 2, 2}, {8, 2, 2}, {10, 9, 4}, {14, 4, 1}};
+    for (const auto& n : line) { StepCore& s = stepAt(g, kLane, n.at); s = playedStep(RingHit{0, (int8_t)n.note, 100, gateOf((int)(n.gate * kGatePerStep)), kNoStep}); }
+    setLock(g, stepPos(kLane, 14), (uint8_t)(kLockColour + engines::colour::SLIDE), 0);
+    r.home();
+    r.key(Key::Play);
+    const std::unique_ptr<Project> was(new Project(*r.pj));
+    const Kept k = keep(r, *was);
+    ok(k.to >= 0, "a sliding line is kept: " + k.said);
+    if (k.to < 0) return;
+    NoteSlide had[kLen][kMaxChordNotes], has_[kLen][kMaxChordNotes];
+    slidesOf(*was, was->grounds[r.tp.pat], *r.lib, kLane, ChordPlace(), false, EN_GROUND, 0, kLen, had);
+    slidesOf(*r.pj, r.pj->grounds[k.to], *r.lib, kLane, ChordPlace(), false, EN_GROUND, 0, kLen, has_);
+    std::string a, b;
+    for (int i = 0; i < kLen; ++i) { a += had[i][0].on ? 'g' : '.'; b += has_[i][0].on ? 'g' : '.'; }
+    ok(a == b && std::count(a.begin(), a.end(), 'g') >= 3, "it glides where it did: " + a + " and " + b);
+    r.stop();
+}
+
 void testLimits() {
     Rig r;
     starter(r, 0);
@@ -226,5 +259,6 @@ void takerig::testKeep() {
     testStarters(false);
     testStarters(true);
     testOneLane();
+    testSlides();
     testLimits();
 }

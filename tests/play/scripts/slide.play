@@ -1,0 +1,35 @@
+# SLIDE (issue 1484) on STEP's CHORD face: a bass line whose notes touch, first struck, then bending from each into the next as the knob goes up, then
+# one step let go early so that the next is struck again. UNDO takes the last turn back.
+project boot
+seed 1
+bars 9
+1.1.0 key Shift down
+1.1.0 lane 1 tap
+1.1.1 key Shift up
+1.1.4 key Sub tap              # STEP
+1.1.6 lane 1 tap
+1.1.8 lane 2 tap
+1.1.10 lane 3 tap
+1.1.12 lane 5 tap
+1.2.0 lane 2 down              # steps 2 and 3 higher and long, held one at a time
+1.2.2 turn 4 7
+1.2.8 lane 2 up
+1.3.0 lane 3 down
+1.3.2 turn 4 3
+1.3.8 lane 3 up
+2.1.0 key Play tap
+4.1.0 key Left tap             # CHORD: SLIDE is on STRUM's place
+4.1.4 turn 7 14
+4.4.0 shot slides
+5.1.0 lane 5 down              # step 5 slower than the rest
+5.1.2 turn 7 12
+5.2.0 lane 5 up
+5.3.0 key Right tap            # STEPS: the notes join
+5.4.0 shot steps
+6.1.0 lane 2 down              # step 2 shorter: 3 is struck again
+6.1.2 turn 6 -12
+6.2.0 lane 2 up
+6.4.0 shot struck
+7.1.0 key Song tap             # UNDO: it reaches again
+7.4.0 shot undone
+8.4.0 key Stop tap

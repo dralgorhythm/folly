@@ -309,8 +309,8 @@ void Canvas::curve(int x0, const int16_t* ys, int n, int thickness, uint32_t col
     c->a2 = (int16_t)fillTo;
 }
 
-void Canvas::columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t a, uint32_t b, int wide) {
-    if (n <= 0) return;
+void Canvas::columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t a, uint32_t b, int wide, int alpha) {
+    if (n <= 0 || alpha <= 0) return;
     if (n > kWidth) n = kWidth;
     // (in a small scene a column an art pixel wide stays one; of the page's own px, every third or two of every three are kept)
     const int from = n, across = small() && wide == kPageArt ? art_ : wide;
@@ -330,6 +330,7 @@ void Canvas::columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t
     c->y = (int16_t)top;
     c->w = (int16_t)(n * across);
     c->a1 = (int16_t)across;
+    c->a2 = (int16_t)(255 - clampAlpha(alpha));   // how much of what is under it stays
     c->h = (int16_t)(bot - top);
     c->c = rgb565(a);
     c->c2 = rgb565(b);
@@ -568,7 +569,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                     const uint16_t col = p[2] ? c.c2 : c.c;
                     const int xa = imax(cx0, x), xb = imin(end, x + wide);
                     for (uint16_t* row = strip + (y - y0) * kWidth; y < last; ++y, row += kWidth)
-                        for (int at = xa; at < xb; ++at) row[at] = col;
+                        for (int at = xa; at < xb; ++at) if (c.a2) blend(row[at], col, 255 - c.a2); else row[at] = col;
                 }
                 break;
             }

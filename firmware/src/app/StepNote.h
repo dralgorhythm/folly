@@ -26,6 +26,12 @@ inline int stepPitch(const Project& pj, const LaneHead& ln, int note) {
     }
 }
 
+// Where a picture puts it: its note, or on a CHORD lane its number over the lane's root
+inline int drawnPitch(const Project& pj, const LaneHead& ln, int note) {
+    const int own = stepPitch(pj, ln, note);
+    return own < 0 ? clampi(ln.root + note, 0, 127) : own;
+}
+
 // The next note of the scale up or down (dir 1 or -1) that is not the one playing now, or `note` at the end of its range: a note outside the scale plays as its
 // neighbour, so going to that neighbour would change nothing you can hear.
 inline int nextInScale(const Project& pj, int root, int note, int dir) {

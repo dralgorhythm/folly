@@ -14,6 +14,7 @@
 #include "app/LedRules.h"
 #include "app/Row.h"
 #include "app/RowEdit.h"
+#include "app/Slides.h"
 #include "app/modes/Views.h"
 #include "midi/ControlMap.h"
 #include "app/Deck.h"
@@ -537,6 +538,18 @@ void readStep() {
     r.at("until the page says `CHORD`");
     for (int i = 0; i < 3 && r.ui->stepSub() != 1; ++i) r.press("FACE ON");
     r.is(r.knob("CHORD"), "the face with the chord");
+    r.at("bends to it instead of being struck");
+    r.hold("SHIFT"); r.lane(1); r.letGo("SHIFT");
+    r.head().arp.mode = 0;
+    r.turn("SLIDE", 12);
+    r.is(r.snd().colour[engines::colour::SLIDE] > 0 && has(r.says("SLIDE"), "ms"), "the lane slides: " + r.says("SLIDE"));
+    const int whole = r.snd().colour[engines::colour::SLIDE];
+    r.laneDown(3); r.turn("SLIDE", 6); r.laneUp(3);
+    r.is(r.snd().colour[engines::colour::SLIDE] == whole && slideOn(r.ground(), *r.pj, r.ui->sel(), 2) > whole && slideOn(r.ground(), *r.pj, r.ui->sel(), 3) == whole, "a step held: only the way into it");
+    r.press("FACE ON"); r.turn("GATE", -1); r.press("FACE BACK");
+    r.turn("ARP", 1); r.turnTo("ARP GATE", "100%"); r.is(r.knob("SLIDE"), "an arpeggio has it too"); r.turn("ARP", -1);
+    r.at("On a step with a chord the same knob is");
+    r.turn("CHORD", 1); r.is(!r.knob("SLIDE"), "a chord takes the knob"); r.turn("STRUM", 1); r.turn("CHORD", -1); r.is(r.knob("SLIDE"), "and gives it back");
     r.at("On a sampler lane this face is `SAMPLES`");
     makeSound(r.sound(7), core::unit::Sampler, engines::paramsOf);
     r.hold("SHIFT"); r.lane(8); r.letGo("SHIFT");
