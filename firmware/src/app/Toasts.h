@@ -102,7 +102,8 @@
     X(LanePrinted, "LANE # PRINTED")                        \
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
     X(GroundKept, "GROUND # KEPT")                          \
-    X(KeptHitsLeft, "KEPT, # HITS CUT")                     \
+    X(KeptMerged, "KEPT, # DOUBLES MERGED")                 \
+    X(KeptHitsCut, "KEPT, # HITS CUT")                      \
     X(KeptLocksLeft, "KEPT, # LOCKS LOST")                  \
     X(PhrasePrinted, "PHRASE PRINTED")                      \
     /* phrases (the SOURCE page) */                         \

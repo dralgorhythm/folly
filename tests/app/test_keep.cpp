@@ -92,9 +92,15 @@ void testStarters(bool peak) {
         for (const Heard::Hit& h : k.heard) if (!isIn(k.kept, h)) gone.push_back(h);
         int more = 0;
         for (const Heard::Hit& h : k.kept) more += !isIn(k.heard, h);
-        const int told = has(k.said, "HITS CUT") ? number(k.said) : 0;
+        const int told = has(k.said, "DOUBLES MERGED") ? number(k.said) : 0;
         ok(!more, in + std::to_string(more) + " hits that nobody heard: " + text(k.kept, 0));
-        ok(gone.empty() == !told, in + std::to_string(gone.size()) + " hits gone, and it said: " + k.said + ": " + text(gone, 0));
+        int apart = 0;   // ... and at another tick than the hit that stands
+        for (const Heard::Hit& h : gone) {
+            bool there = false;
+            for (const Heard::Hit& g : k.kept) there = there || (g.lane == h.lane && g.tick == h.tick);
+            apart += !there;
+        }
+        ok(!apart == !told, in + std::to_string(gone.size()) + " hits gone, and it said: " + k.said + ": " + text(gone, 0));
         for (const Heard::Hit& h : gone) {   // each fell into a step of its lane that holds another
             bool shared = false;
             for (const Heard::Hit& g : k.kept) shared = shared || (g.lane == h.lane && labs(g.tick / cap::kTicksPerStep - h.tick / cap::kTicksPerStep) <= 1);
@@ -137,6 +143,20 @@ void testLimits() {
     ok(to != 0 && !memcmp(&a.lanes[1], &b.lanes[1], sizeof a.lanes[1]), "a muted lane keeps its own steps");
     ok(b.bars == a.bars && b.lanes[0].source == SRC_STEPS && b.lanes[0].len == a.bars * cap::kStepsPerBar, "the others are steps, as long as the Ground");
     r.key(Key::SongK);
+
+    {   // longer than a lane's steps: the first four bars, and it says that the rest is cut
+        Rig l;
+        starter(l, 0);
+        l.pj->grounds[0].bars = cap::kGroundBars;
+        l.home();
+        l.key(Key::Play);
+        l.to(cap::kGroundBars * cap::kStepsPerBar + 2);
+        l.songPage();
+        l.key(Key::Add);
+        const Ground& long_ = l.pj->grounds[l.pj->row[l.ui->rowCursor()].ground];
+        ok(has(l.toast(), "HITS CUT") && long_.bars == cap::kGroundBars && long_.lanes[0].len == cap::kMaxSteps, "a Ground longer than a lane: " + l.toast());
+        l.stop();
+    }
 
     for (int g = 0; g < cap::kGrounds; ++g) if (groundEmpty(*r.pj, r.pj->grounds[g])) r.pj->grounds[g] = r.pj->grounds[0];
     *was = *r.pj;

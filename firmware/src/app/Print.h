@@ -30,7 +30,7 @@ struct PrintPlan {
     uint8_t src[cap::kMaxSteps];      // the old step each printed step takes its locks from, or kNoStep (a world hit, or one from another Ground)
     int len = 0;                      // the lane's new length: the Ground's steps, at most cap::kMaxSteps
     int hits = 0;                     // hits printed. 0: nothing played in the window, and PRINT changes nothing
-    int merged = 0;                   // hits that shared a step with another: a step holds one, the lane's own before a World's or a leader's, then the harder
+    int merged = 0;                   // hits that shared a step with another, some ticks apart: a step holds one, the lane's own before a World's or a leader's, then the harder
     int cut = 0;                      // hits past the lane's length (a Ground longer than a lane)
     int window = 0;                   // the window in steps (the Ground's length)
 };

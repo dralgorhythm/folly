@@ -30,7 +30,7 @@ void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int g
             if (pos >= out.len) { ++out.cut; return; }
             const uint8_t src = ringGround(h) == ground ? h.step : kNoStep;
             if (stepOn(out.steps[pos])) {   // two in one step: the lane's own before a World's or a leader's, then the harder one
-                ++out.merged;
+                out.merged += ringMicro(h) != out.steps[pos].micro;   // (on the same tick they were one hit to the ear)
                 const bool own = src != kNoStep, had = out.src[pos] != kNoStep;
                 if (own != had ? had : h.vel <= out.steps[pos].vel) return;
             } else ++out.hits;

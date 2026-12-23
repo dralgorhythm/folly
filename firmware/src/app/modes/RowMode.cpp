@@ -411,7 +411,7 @@ void RowMode::keepThat() {
     Ground& made = would_->grounds[to];
     made = was;
     keepBegins(made);
-    int hits = 0, left = 0, locks = 0;
+    int hits = 0, cut = 0, merged = 0, locks = 0;
     for (int l = 0; l < kLanes; ++l) {
         {
             const AudioHold hold(p_.engine());   // (a lane at a time: a few hits read, and none is written over before `end` is far behind)
@@ -424,15 +424,17 @@ void RowMode::keepThat() {
         }
         locks += keepLane(pj, was, made, l, plan_);
         hits += plan_.hits;
-        left += plan_.cut + plan_.merged;
+        cut += plan_.cut;
+        merged += plan_.merged;
     }
     if (!hits) { p_.say(Toast::NothingPlaysHere); return; }
     made.fitted = 0;
     Str<cap::kUndoName> what;
     what.add("KEEP GROUND ").num(to + 1);
     addPart(to, made, what.c_str());
-    if (left) p_.say(Toast::KeptHitsLeft, left);
+    if (cut) p_.say(Toast::KeptHitsCut, cut);   // (past a lane's longest)
     else if (locks) p_.say(Toast::KeptLocksLeft, locks);
+    else if (merged) p_.say(Toast::KeptMerged, merged);
     else p_.say(Toast::GroundKept, to + 1);
 }
 
