@@ -9,7 +9,7 @@
     ... --control --ahead                                    ... with the sound made one block ahead (DBOY_AUDIO_AHEAD)
     tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block over its first Ground, exit 1 over STARTER_MOST: a minute, or
                                                              only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense)
-    tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST: six minutes,
+    tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST (CI's compiler can say a point more): six minutes,
                                                              or only the kits that differ from commit BASE, their presets included (CI does it)
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code ran and waited, and for which data, in one block (rows and blocks as printed)
     tools/board_cost.py [FIRMWARE_BUILD] --itcm [BYTES]      add up to BYTES (16 KB) of the functions that waited most for flash, a byte, over all of

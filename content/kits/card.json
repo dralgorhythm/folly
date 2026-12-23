@@ -133,7 +133,7 @@
        {"role": "hat", "preset": 747, "level": -119, "colour": {"LOUD": 23}},
        {"role": "perc", "sample": "SHED BREAK/Loft Slouch 84.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 30}, "level": 13, "colour": {"LOUD": 18}}]},
     {"name": "TAPE CHASE", "group": "CLUB", "starter": "S08", "about": "fast breaks: a runaway loop over a slow round sub, glass on top",
-     "fx": {"DELAY": {"MODEL": "DIGITAL", "MODE": "1/16T", "FEEDBACK": 35}, "REVERB": {"MODEL": "HALL", "DECAY": 3.0, "DAMP": 8000, "LOW CUT": 300}, "COMP": {"DUCK REL": 120}, "PUNCH": {"MODEL": "REPEAT"}},
+     "fx": {"DELAY": {"MODEL": "DIGITAL", "MODE": "1/16T", "FEEDBACK": 35}, "REVERB": {"MODEL": "PLATE", "DECAY": 3.0, "DAMP": 8000, "LOW CUT": 300}, "COMP": {"DUCK REL": 120}, "PUNCH": {"MODEL": "REPEAT"}},
      "sounds": [
        {"role": "kick", "preset": 724, "level": -116, "colour": {"LOUD": 7}},
        {"role": "snare", "sample": "ATTIC SNARE/Snare Snappy.wav", "colour": {"REVERB": 150, "LOUD": 21}, "level": 20, "slots": [{"fx": "STUTTER", "preset": "LAST BEAT"}]},
@@ -457,7 +457,7 @@
        {"role": "lead", "sound": "PRISM/CHOIR", "set": {"ATTACK": 20, "DECAY": 800, "SUSTAIN": 750, "RELEASE": 220, "TIMBRE": 500, "LFO DEPTH": 100}, "colour": {"REVERB": 300, "DELAY": 150, "LOUD": 20}, "level": -135},
        {"role": "perc", "sound": "PRISM/CHIP ARP", "set": {"TUNE": 840, "DECAY": 70, "SUSTAIN": 0, "RELEASE": 40, "LFO DEPTH": 0, "SHAPE": 300}, "colour": {"DELAY": 200, "LOUD": 14}, "level": -138}]},
     {"name": "KITE SHED", "group": "POP", "starter": "S25", "about": "slow house on a windy hill: chords that breathe in dotted eighths, a bass that opens over four bars, a voice that slides between notes, its vibrato late",
-     "fx": {"PUNCH": {"WIDTH": 140}, "DELAY": {"MODEL": "TAPE", "CHARACTER": 35, "MODE": "1/8.", "FEEDBACK": 40, "TONE": 3500, "LOW CUT": 300}, "REVERB": {"MODEL": "HALL", "DECAY": 2.4, "DAMP": 6500, "LOW CUT": 280}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 5, "RELEASE": 120, "MAKE-UP": 10, "MIX": 50, "DUCK REL": 180}},
+     "fx": {"PUNCH": {"WIDTH": 140}, "DELAY": {"MODEL": "TAPE", "CHARACTER": 35, "MODE": "1/8.", "FEEDBACK": 40, "TONE": 3500, "LOW CUT": 300}, "REVERB": {"MODEL": "PLATE", "DECAY": 2.4, "DAMP": 6500, "LOW CUT": 280}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 5, "RELEASE": 120, "MAKE-UP": 10, "MIX": 50, "DUCK REL": 180}},
      "sounds": [
        {"role": "kick", "sample": "BARN DRUMS/Loft Kick.wav", "colour": {"DRIVE": 180, "LOUD": 14}, "level": 43},
        {"role": "snare", "sample": "VAULT DRUMS/Room Clap.wav", "colour": {"REVERB": 220, "LOUD": 20}, "level": 26},
