@@ -241,6 +241,21 @@ void testNinth(Rig& r) {
     ok(sounds(one) && one == wasOne, "the I, whose ninth is clean, plays as it did");
 }
 
+// STRING, MODAL, METAL and DRUM are one object a lane: a chord's notes would end one another there at any VOICES
+void testOneObject(Rig& r) {
+    int objects = 0;
+    for (const uint8_t unit : {core::unit::String, core::unit::Modal, core::unit::Metal, core::unit::Drum, core::unit::Prism}) {
+        r.lane(fm::kOff, 4, Follow::Free, 0, 0);
+        v10::setEngine(*r.pj, 0, unit, engines::paramsOf);
+        r.pj->sounds[0].voices = 4;
+        const bool one = engines::find(unit)->flags & engines::kOneObject;
+        objects += one;
+        const std::vector<float> root = r.play(kSingle);
+        ok(sounds(root) && (r.play({typeOf("MIN"), 0, 0, 0}) == root) == one, std::string(engines::find(unit)->name) + (one ? " plays a chord step's root" : " plays the whole chord"));
+    }
+    ok(objects == 4, "four engines are one object a lane");
+}
+
 void testFile(Rig& r) {
     r.lane(fm::kMin7, 4, Follow::Free, 0, 0);
     std::unique_ptr<Project> back(new Project), scratch(new Project);
@@ -291,6 +306,7 @@ int main() {
     testKept(r);
     testWhich(r);
     testNinth(r);
+    testOneObject(r);
     testFile(r);
     testWidest();
     printf("chord sound: %d checks, %d failed\n", checks, fails);

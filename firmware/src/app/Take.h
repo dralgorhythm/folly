@@ -99,13 +99,28 @@ class Take {
         for (int s = 0; s < n; ++s)
             if (rowSlotInsert(pj, s, d.slots[s].ground)) pj.row[s].times = d.slots[s].times;
     }
-    // ... and what lay on the table at PLAY, from its first step on: a saved song has no table.
-    DBOY_COLD static uint32_t table(Project& pj, const SongDraft& d) {
-        uint32_t places = 0;
+    // The hand's cards on the table, as they lie: at PLAY for a song that is made, and at the end of a take over a song that is there.
+    DBOY_COLD static void lay(SongDraft& d, const CardTable& t) {
+        for (int s = 0; s < kTableSlots; ++s) {
+            const CardOnTable& c = t.slot((CardSlot)s);
+            const bool hand = c.id && !(c.sel & kSongsCard);
+            d.cards[s][0] = hand ? c.id : kNoCard; d.cardSel[s][0] = c.sel;
+            d.cards[s][1] = hand && !(c.coveredSel & kSongsCard) ? c.covered : kNoCard; d.cardSel[s][1] = c.coveredSel;
+        }
+    }
+    // They go into the song from its first step on, as seed() has the values a take found: a saved song has no table. A place the song has a change
+    // for is left to it. Returns how many had no room, and in `places` a bit for each place that is the song's now.
+    DBOY_COLD static int table(Project& pj, const SongDraft& d, uint32_t& places) {
+        uint32_t took = 0;
+        int lost = 0;
+        for (int i = 0; i < pj.nRowEvents; ++i) if (const int s = landSubject(pj, pj.rowEvents[i].what); s >= kSubjectCards) took |= 1u << (s - kSubjectCards);
         for (int s = 0; s < kTableSlots; ++s)
-            for (int under = 1; under >= 0; --under)
-                if (d.cards[s][under] != kNoCard && rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, d.cardSel[s][under], 0, d.cards[s][under]})) places |= 1u << s;
-        return places;
+            for (int under = 1; under >= 0; --under) {
+                if (took >> s & 1 || d.cards[s][under] == kNoCard) continue;
+                if (atStart(pj, core::LandKind::CardLand, d.cardSel[s][under], d.cards[s][under])) places |= 1u << s;
+                else ++lost;
+            }
+        return lost;
     }
     // Into the row, and the take is empty again. The caller holds the audio and names the gesture. Returns how many had no room (or whose slot
     // is gone, cut shorter or taken out since). `places`: a bit for each place on the table the song has a change for now (CardTable::songTakes).
@@ -125,6 +140,7 @@ class Take {
     }
 
    private:
+    DBOY_COLD static bool atStart(Project& pj, core::LandKind k, uint8_t a, uint16_t v) { return rowEventAdd(pj, 0, 0, core::Landing{k, core::LandGrid::Step, a, 0, v}); }
     bool isFill(int i, bool down) const { return hits_[i].e.what.kind == core::LandKind::Fill && (hits_[i].e.what.a != 0) == down; }
     void step(int by) { n_ += by; gone_ -= by; }
     // Nothing in the row sets this value before the take does: the song starts with it as the player had it.
@@ -133,8 +149,8 @@ class Take {
         if (s < 0 || s == kSubjectFill) return;
         const int upTo = rowFirst(pj, h.e.slot, (uint32_t)h.e.step + 1);
         for (int i = 0; i < upTo; ++i) if (landSubject(pj, pj.rowEvents[i].what) == s) return;
-        if (h.e.what.kind == core::LandKind::MuteSet) rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, h.e.what.a, 0, h.was});
-        else if (h.was != kNoCard) rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, h.wasSel, 0, h.was});
+        if (h.e.what.kind == core::LandKind::MuteSet) atStart(pj, core::LandKind::MuteSet, h.e.what.a, h.was);
+        else if (h.was != kNoCard) atStart(pj, core::LandKind::CardLand, h.wasSel, h.was);
     }
     // A card the row already lands or lifts on this step, on the same place of the table: the hand's came instead of it (Sequencer::rowStep).
     static void clearOf(Project& pj, const TakeHit& h) {
