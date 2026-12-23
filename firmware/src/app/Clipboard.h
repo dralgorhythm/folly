@@ -18,6 +18,7 @@ struct LaneClip {
     StepLock locks[cap::kGroundLocks];   // pos is the step (0..kMaxSteps-1), not a pool position
     int nLocks = 0;
     UnitId engine = core::kNoUnit;       // the sound it was copied from played this: an engine lock means nothing to another engine
+    UnitId effect[cap::kLaneFx] = {};    // ... and held these effects: the same for their locks
     Phrase phrase{};                     // the one it plays (id 0: none)
 };
 
@@ -46,6 +47,7 @@ public:
         for (int i = 0; i < g.nLocks; ++i)
             if (g.locks[i].pos / kMaxSteps == lane) { lane_.locks[lane_.nLocks] = g.locks[i]; lane_.locks[lane_.nLocks++].pos = (uint16_t)(g.locks[i].pos % kMaxSteps); }
         lane_.engine = pj.sounds[lane].engine;
+        for (int k = 0; k < cap::kLaneFx; ++k) lane_.effect[k] = pj.sounds[lane].slots.rec[k].effect;
         phraseOf(pj, lane_.head, lane_.phrase);
         hasLane_ = true;
     }
@@ -81,9 +83,9 @@ private:
     bool hasLane_ = false, hasPattern_ = false;
 };
 
-// Lay a held lane over `lane` of `g`: its head and steps, its old locks gone, the clip's locks in their place (an engine lock only when `engine` is the
-// one it was copied from). False: the pool ran out part way (the steps and head are in; some locks are not).
-inline bool pasteLane(Ground& g, int lane, const LaneClip& c, UnitId engine) {
+// Lay a held lane over `lane` of `g`: its head and steps, its old locks gone, the clip's locks in their place (an engine's or an effect's only when `to`, the
+// lane's sound, has the one it was copied from). False: the pool ran out part way (the steps and head are in; some locks are not).
+inline bool pasteLane(Ground& g, int lane, const LaneClip& c, const Sound& to) {
     const uint8_t follow = g.lanes[lane].follow;
     g.lanes[lane] = c.head;
     if (c.head.follow == lane) g.lanes[lane].follow = follow;   // (pasted onto the lane it follows: never itself)
@@ -91,7 +93,8 @@ inline bool pasteLane(Ground& g, int lane, const LaneClip& c, UnitId engine) {
     clearLaneLocks(g, lane);
     bool all = true;
     for (int i = 0; i < c.nLocks; ++i) {
-        if (c.locks[i].key < kLockColour && engine != c.engine) continue;
+        const int key = c.locks[i].key, record = (key - kLockSlot) / cap::kFxValues;
+        if (key < kLockColour ? to.engine != c.engine : key >= kLockSlot && to.slots.rec[record].effect != c.effect[record]) continue;
         if (!setLock(g, stepPos(lane, c.locks[i].pos), c.locks[i].key, c.locks[i].value)) all = false;
     }
     return all;

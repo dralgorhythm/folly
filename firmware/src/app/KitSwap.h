@@ -39,10 +39,10 @@ namespace app {
 // ---- the audio interrupt (Sequencer::kitLand), or the main loop under an AudioHold
 // Kit `k` onto the project, clearing the engine locks of the lanes it changes the engine of in the Grounds that can play next. Returns
 // those lanes. Bounded: ten sound copies, the effects, at most two lock-pool passes, the card table's moves.
-DBOY_COLD inline uint16_t landKit(Project& pj, Transport& tp, const Kit& k, int lane = -1) {
-    uint16_t lanes = kitEngineLanes(pj, k);
+DBOY_COLD inline LockLoss landKit(Project& pj, Transport& tp, const Kit& k, int lane = -1) {
+    LockLoss lanes = kitEngineLanes(pj, k);
     if (lane >= 0) {   // one lane's sound alone (an alternate): what the hand turned on the others and the effects since it was staged stays
-        lanes &= (uint16_t)(1u << lane);
+        lanes &= laneLoss(lane);
         tempVoid(tp.temp, nullptr, lane);
         knobsVoidLane(tp.knobs, lane);
         tp.cards.unbase(pj);
@@ -88,8 +88,8 @@ DBOY_COLD inline void songKitLand(Project& pj, Transport& tp, uint8_t kit) {
         takeKitPart(pj, *s.home);
     }
     const Kit& k = *tp.kit.staged;
-    uint16_t lanes = 0;
-    for (int l = 0; l < cap::kLanes; ++l) if (s.home->sounds[l].engine != k.sounds[l].engine) lanes |= (uint16_t)(1u << l);
+    LockLoss lanes = 0;
+    for (int l = 0; l < cap::kLanes; ++l) lanes |= lockLoss(l, s.home->sounds[l], k.sounds[l]);
     s.lanes = lanes;
     putKitPart(pj, k);
     tp.cards.rebase(pj);
@@ -172,7 +172,7 @@ inline void settleKitSwap(Project& pj, Transport& tp, EngineControl& engine) {
     KitSwapLog& k = tp.kit;
     const uint8_t landed = k.landed;
     if (k.settled == landed) return;
-    const uint16_t lanes = k.engineLanes;   // (written before `landed`)
+    const LockLoss lanes = k.engineLanes;   // (written before `landed`)
     if (lanes) for (Ground& g : pj.grounds) {   // (the two the landing cleared have none left: a skip)
         const AudioHold hold(engine);   // (its pool shifts under the sequencer. A hold for each Ground: all sixteen in one could miss a block)
         clearEngineLocks(g, lanes);
