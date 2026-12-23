@@ -281,12 +281,4 @@ int SampleLib::applyTags(int first, int end, const char* text, size_t n, size_t*
     return tagged;
 }
 
-int SampleLib::keyShift(int i, int key) const {
-    if (i < 0 || i >= count || !items[i].root) return 0;
-    const RoleGroup g = roleDesc(items[i].role).group;
-    if (g != RoleGroup::Harmony && g != RoleGroup::Air) return 0;
-    int s = ((key - items[i].root) % 12 + 12) % 12;
-    return s > 6 ? s - 12 : s;
-}
-
 }  // namespace app

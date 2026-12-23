@@ -1,21 +1,17 @@
 #!/usr/bin/env python3
-"""Choose the functions that run from ITCM and write firmware/platform/itcm_functions.ld.
+"""What the list of functions that run from ITCM (firmware/platform/itcm_functions.ld) does to each part of the instrument alone.
 
-    gen_itcm.py BUILD [--out PATH]      BUILD: a firmware build (tools/arm_check.py leaves one in firmware/build-ci/head)
+    gen_itcm.py BUILD      BUILD: a firmware build made with the list before (tools/arm_check.py leaves one in firmware/build-ci/head)
 
 ITCM pays only for code that misses the instruction cache: a hot loop runs as fast from cached flash (board runs K0, K3B, K6C). So the
-list is picked from misses, not from what is hot. tests/qemu/scenes.cpp plays the whole instrument under QEMU (every engine, world, effect
-model and governor rung), and tests/qemu/icache.c replays its fetches through a model of the M7's cache at the firmware's own addresses.
-First the functions whose misses cost the scenes' dearest blocks most, per byte; then, in rounds, more of what still misses, weighted
-to the scenes that gained least (moving code moves which lines collide, so one pass leaves some scenes slower). It ends with the new
-list against BUILD's own, scene by scene: do not commit one that makes a scene's
-dearest block slower by more than about 0.8%, which is what moving code alone does (one never-run 62 B function out of the list: +0.8%).
-The functions it reports as left out without running need a scene, or a reason no player reaches them.
-Then build with the new list and run tools/board_cost.py --itcm: it adds what whole songs still wait for, ten lanes at once, out of SONGS.
-The board decides: its run of 2026-12-22 (K7B, docs/BOARD_TESTING.md) found such a list level with one twice its size. About six minutes.
-Needs qemu-system-arm, gcc, and BUILD configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON (Makefiles).
+list is picked from misses, not from what is hot: tools/board_cost.py --itcm picks it, from the dearest blocks of whole songs, ten lanes
+and their effects at once. This plays the parts no song may hold: tests/qemu/scenes.cpp runs the whole instrument under QEMU (every engine,
+world, effect model and governor rung), and tests/qemu/icache.c replays its fetches through a model of the M7's cache at the firmware's own
+addresses. It prints the tree's list against BUILD's own, in points of a block: do not commit one that costs a scene more than about 1.5
+points (moving code alone does 0.8%). The board decides: its run of 2026-12-22 (K7B, docs/BOARD_TESTING.md) found a list level with one
+twice its size. About three minutes. Needs qemu-system-arm, gcc, and BUILD configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON (Makefiles).
 
-The call-graph walk below (what CAN run per sample) serves tools/itcm_cover.py's tripwire; the pick does not use it.
+The call-graph walk below (what CAN run per sample) serves tools/itcm_cover.py's tripwire.
 """
 import argparse
 import os
@@ -82,10 +78,8 @@ def per_sample(elf, objdump, nm, roots=None):
 
 
 ITCM_END = 0x10000
+BLOCK = 32 * 520e6 / 44100   # cycles
 ALIGN = 8                 # bytes a function may lose to alignment; most lose fewer, which leaves the budget about 2 KB for merges to grow into
-FIRST, ROUND = 20000, 2100   # bytes picked in one go, then per round
-SONGS = 28 * 1024         # of the budget: 26 KB for tools/board_cost.py --itcm, the rest for merges to grow into
-MISS_COST = 20.0          # cycles, as icache.c
 
 
 class Model:
@@ -163,54 +157,24 @@ def write_list(path, names, note="a trial"):
         o.write(f"/* {note} */\n" + "".join(f"*(.text.{n})\n" for n in sorted(names)))
 
 
-def add(chosen, played, weight, size, room):
-    """CHOSEN and the functions whose misses cost most per byte, up to ROOM more bytes; WEIGHT(scene) says how much a scene matters."""
-    gain = {}
-    for i, (cycles, functions) in enumerate(played):
-        for f, (mean, dearest, empty) in functions.items():
-            gain[f] = gain.get(f, 0.0) + weight(i) * MISS_COST / cycles[0] * (dearest + 0.5 * empty + 0.5 * mean)
-    out = list(chosen)
-    for f in sorted(gain, key=lambda f: -gain[f] / (size(f) + ALIGN)):
-        if gain[f] > 0 and size(f) and f not in chosen and size(f) + ALIGN <= room:
-            out.append(f)
-            room -= size(f) + ALIGN
-    return out
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("build")
     ap.add_argument("--budget", type=int, default=58 * 1024)   # bytes of the 64 KB ITCM region the firmware may use; tools/mem_ratchet.py gates it
-    ap.add_argument("--out", default=os.path.join(qemu_kernels.ROOT, "firmware/platform/itcm_functions.ld"))
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         model = Model(a.build, tmp)
         now = os.path.join(model.build, "dboy_cathode.elf")
         sizes = model.read_symbols(now)
-        size = lambda f: max((s for _, s in sizes.get(f, [])), default=0)   # 0: not in the firmware, never picked
-        used = lambda names: sum(size(f) + ALIGN for f in names)
-        slower = lambda new, old: [max(n / o - 1 for n, o in zip(new[i][0], old[i][0])) * 100 for i in range(len(old))]
-        today = model.play(now)
-        print(f"{len(today)} scenes, today's list played", flush=True)
-        names = add([], model.play(model.link([])), lambda i: 1.0, size, FIRST)
-        played = model.play(model.link(names))
-        while (room := min(ROUND, a.budget - SONGS - used(names))) > ALIGN:
-            print(f"{used(names)} B: worst scene {max(slower(played, today)):+.2f}%", flush=True)
-            by = slower(played, today)
-            more = add(names, played, lambda i: 0.02 + max(0.0, by[i] + 0.5) ** 2, size, room)
-            if more == names:
-                break
-            names, played = more, model.play(model.link(more))
+        tree = open(os.path.join(qemu_kernels.ROOT, "firmware/platform/itcm_functions.ld")).read()
+        names = [n for n in re.findall(r"^\*\(\.text\.(.+)\)$", tree, re.M)]
+        used = sum(max((s for _, s in sizes.get(f, [])), default=0) + ALIGN for f in names)
+        print(f"{len(names)} functions, about {used} B of {a.budget}" + (": TOO MANY" if used > a.budget else ""))
+        old, new = model.play(now), model.play(model.link(names))
         for k, cache in enumerate(("nothing evicts between blocks", "the cache emptied every block")):
-            d = sorted((round((n[0][k] / o[0][k] - 1) * 100, 2), s) for n, o, s in zip(played, today, model.scenes))
-            print(f"Dearest block against BUILD's list, {cache}: median {d[len(d) // 2][0]:+.2f}%, best {d[0][0]:+.2f}% ({d[0][1]}), "
-                  + "worst " + ", ".join(f"{x:+.2f}% ({s})" for x, s in d[:-4:-1]))
-        ran = {f for _, functions in played for f in functions}
-        old = sorted(f for f, places in sizes.items() if any(0 < at < ITCM_END and n for at, n in places) and not f.endswith("_veneer"))
-        blind = [f for f in old if f not in names and f not in ran]
-        print(f"Left the list without running in any scene: {len(blind)} functions, {used(blind)} B" + "".join(f"\n  {size(f):5d} B  {f}" for f in blind))
-        write_list(a.out, names, f"tools/gen_itcm.py: {len(names)} functions, about {used(names)} B, picked from {len(today)} scenes' cache misses")
-        print(f"{a.out}: {len(names)} functions, about {used(names)} B")
+            d = sorted((round((n[0][k] - o[0][k]) / BLOCK * 100, 2), s) for n, o, s in zip(new, old, model.scenes))
+            print(f"Dearest block against BUILD's list, points of a block, {cache}: median {d[len(d) // 2][0]:+.2f}, best "
+                  + ", ".join(f"{x:+.2f} ({s})" for x, s in d[:4]) + "; worst " + ", ".join(f"{x:+.2f} ({s})" for x, s in d[:-7:-1]))
 
 
 if __name__ == "__main__":

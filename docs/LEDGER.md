@@ -15,9 +15,9 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 2. **Floor, once met, holds.** If the base has at least `floor` bytes free, the PR must too.
 3. **Floor not yet met is a ratchet.** If the base has less than `floor` free, the PR may not use more than
    the base (`delta <= 0`), so the region only gets better until a merge lifts it over the floor.
-4. **ITCM has no free-bytes floor.** `tools/gen_itcm.py` picks the functions that miss the instruction
-   cache, and `tools/board_cost.py --itcm` adds what whole songs wait for most, up to `gen_itcm.py`'s `--budget`; the rest of the 64 KB is free on
-   purpose and is spent
+4. **ITCM has no free-bytes floor.** `tools/board_cost.py --itcm` picks the functions that whole songs' dearest blocks
+   wait for, with and without effects, up to `gen_itcm.py`'s `--budget`, and `tools/gen_itcm.py` says what that does to each engine, World and
+   effect alone; the rest of the 64 KB is free on purpose and is spent
    by raising the budget with a manifest file and a board row. Its gate is that the ITCM region's used bytes fit that
    budget (the default in `gen_itcm.py`, read from there), and a layout tripwire: `tools/itcm_cover.py` walks the call graph from the render
    and every per-segment entry reached through a pointer (engine rows, COLOUR) with gen_itcm's own rules, and holds the
@@ -26,7 +26,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    A real shrink lowers the line with a manifest file. The share and the hot code in flash are reported, not gated:
    cached flash is as fast for a hot loop (K0, K3B, K6C).
 
-ITCM hot bytes placed: 9922 B
+ITCM hot bytes placed: 8858 B
 
 Samples' room, at least: 5120 KB
 
