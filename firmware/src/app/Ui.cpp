@@ -586,6 +586,7 @@ void Ui::turn(int enc, int detents) {
         return;
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
+    if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (ps.shift ? 6 : 1), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14
@@ -948,6 +949,11 @@ void Ui::keyDown(Key k) {
             muteStep_ = tp_.gstep;
             dirty();
             return;
+        case Key::Amp:   // MOD: opens on its release, unless a knob was aimed at while held
+            modDown_ = true;
+            aimed_ = Aimed{};
+            dirty();
+            return;
         case Key::ModK:   // FX: opens on its release, unless it threw a lane while held
             fxDown_ = true;
             fxThrew_ = false;
@@ -1004,6 +1010,11 @@ void Ui::keyUp(Key k) {
         // (a tap across the bar line lands on the next step: the player pressed in time)
         const bool crossed = tp_.playing && muteStep_ >= 0 && tp_.gstep / cap::kStepsPerBar != muteStep_ / cap::kStepsPerBar;
         if (!muteUsed_) muteLane(ps.sel, muteNow_ || crossed);
+    }
+    if (k == Key::Amp && modDown_) {
+        modDown_ = false;
+        dirty();
+        if (aimed_.enc < 0) pressKey(Key::Amp);
     }
     if (k == Key::ModK && fxDown_) {
         fxDown_ = false;

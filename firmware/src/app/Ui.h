@@ -493,6 +493,9 @@ class Ui : public Panel, public ViewSource {
     int32_t muteStep_ = -1;                                        // the step playing when M went down
     bool deckDown_ = false, deckUsed_ = false;   // DECK held / a lane key typed a Ground while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
+    bool modDown_ = false;                       // MOD held (a knob aimed at meanwhile: its release opens nothing)
+    struct Aimed { int8_t enc = -1; uint8_t target = 0; };
+    Aimed aimed_;                                // the knob a mover is being given, in this hold
     uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
     void playHand(int slot) override { handKey(slot); }
     void keepNextPhrase(int ln);
@@ -549,6 +552,8 @@ class Ui : public Panel, public ViewSource {
     void writeLearned();
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, int d, const char* name);
+    KnobRef knobOf(const Bind& bd, int d, const char* name);   // what a turn of this knob would move: turned a click and put back. kind None: no one value
+    void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
     void learnFrom(int cc, int channel);
