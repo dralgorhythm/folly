@@ -328,6 +328,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
     uint32_t laneGen_[app::kSounds] = {};   // moves when a sound's values or the banks move: its lane recompiles
     MoverHost movers_;                      // each lane's four movers (W100), once a block: into its ModIn, its COLOUR and its sampler
+    uint32_t parted_ = 0;                   // the lanes with a note that goes its own way (EngineLanes::partNotes)
     uint32_t moving_ = 0;                   // the lanes they moved in the last block
     core::Tick moverTick_ = 0;              // where the song was: a stopped song's waves hang there
     float moverPart_ = 0.0f;

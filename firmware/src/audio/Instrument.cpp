@@ -1277,6 +1277,7 @@ void Instrument::startLaneNote(const Ev& e) {
         const int32_t h = lanes_->start(p, ev, values, spare);
         if (cyclesFn_) countStart(cyclesFn_() - c1, c1 - c0, values != nullptr);   // patch: the lock resolve; noteOn: the lane's start (a late build compiles in it; a prebuilt patch is copied)
         if (h == EngineLanes::kNoVoice) { n.used = false; return; }
+        movers_.begin(p, *lanes_->noteMove(p, EngineLanes::slotOf(h)));
         n.voice = 0;   // sounding: the lane's handle is the note's group
         n.group = (uint64_t)(uint32_t)h;
         return;
@@ -1374,6 +1375,14 @@ void Instrument::updateMovers(int frames) {
         if (memcmp(mod_[p].listen, sum.point, sizeof sum.point) != 0) {
             memcpy(mod_[p].listen, sum.point, sizeof sum.point);
             lanes_->setMod(p, mod_[p]);
+        }
+        const uint32_t bit = 1u << p;
+        if (sum.notes || (parted_ & bit)) {   // the notes still sounding from hits before the newest
+            bool apart = false;
+            for (int j = 0; j < cap::kLaneVoices; ++j)
+                if (NoteMove* n = lanes_->noteMove(p, j)) apart |= movers_.note(p, *n, sum, b);
+            parted_ = (parted_ & ~bit) | (uint32_t)apart << p;
+            lanes_->partNotes(p, apart);
         }
         if (sum.lane[0] != moverBend_[p]) { moverBend_[p] = sum.lane[0]; layBend(p); }
     }
