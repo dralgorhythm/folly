@@ -225,7 +225,7 @@ endif()
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts and rarely read tables, always.
 # With the option also the pages and scenes, run from there: about 60 KB of flash more. PACKED_BYTES is one MPU region, so a power of two;
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-option(DBOY_PACKED_CODE "Pack the drawing code in flash and run it from SDRAM (staged: not yet verified on the board)" OFF)
+option(DBOY_PACKED_CODE "Pack the drawing code in flash and run it from SDRAM (K10 passed)" ON)
 if(DBOY_PACKED_CODE)
     set(PACKED_BYTES 524288)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_CODE=1)
