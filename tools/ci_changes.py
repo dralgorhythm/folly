@@ -49,6 +49,15 @@ TIERS["browser"] = list(TIERS["wasm"])
 TIERS["wasm"] += ["tests/kernels.cmake", "tests/core", "tests/worlds"]
 
 
+# What can move a sound's level: the benches that measure (card_kit, preset_lab) are built from all of the firmware but the panel, the views and the board.
+SOUND = re.compile(r"(firmware/(src|dsp)/|content/|tools/(card_|engine_|phrase_|sample_|sound_|prs|starters|kept|check_all)|tests/(CMakeLists|app/(card_kit|[A-Z]|test_audible)|engines/(preset_lab|EngineHost|Measure)))")
+NO_SOUND = re.compile(r"firmware/src/(app/(Ui[A-Za-z]*\.|modes/|KeyMap|LedRules|Toasts|Undo|MidiExport)|views/|board/|codec/)")
+
+
+def sounds(paths):
+    return any(SOUND.match(p) and not NO_SOUND.match(p) for p in paths)
+
+
 def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
@@ -97,12 +106,16 @@ def self_test():
             assert not docs_only_path("docs/LEDGER.md") and not docs_only_path("web/manual/manual.md") and docs_only_path("docs/NOTES.md") and docs_only_path("tools/README.md")
         finally:
             git = real
+    assert sounds(["docs/NOTES.md", "firmware/src/engines/Prism.cpp"]) and sounds(["tools/kept.py"]) and sounds(["tests/app/Loudness.h"])
+    assert not sounds(["firmware/src/app/Ui.cpp", "firmware/src/app/modes/FxMode.cpp", "web/www/index.html", "tests/app/test_ui.cpp"])
     print("ci_changes self-test: ok")
 
 
 def main(argv):
     if argv == ["--self-test"]:
         return self_test()
+    if argv == ["--sounds"]:   # the changed files on stdin: could one of them move a sound's level? (tools/check_all.sh)
+        return 0 if sounds(sys.stdin.read().splitlines()) else 1
     full = argv[:1] == ["--all"]
     if full:
         argv = argv[1:]
@@ -112,7 +125,7 @@ def main(argv):
     head = argv[1] if len(argv) > 1 else "HEAD"
     changed = [] if full else git("diff", "--name-only", base, head).splitlines()
     docs_only = not full and all(docs_only_path(f) for f in changed)
-    out = {"docs_only": docs_only, "host": not docs_only, "host_key": host_hash(head)}
+    out = {"docs_only": docs_only, "host": not docs_only, "host_key": host_hash(head), "sounds": full or sounds(changed)}
     for tier, spec in TIERS.items():
         key = inputs_hash(head, spec)
         out[tier] = full or key != inputs_hash(base, spec)
@@ -124,4 +137,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

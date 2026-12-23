@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""The host tests in two parts, so CI builds and runs them on two machines at once (check_all.sh --part, ci.yml's T1).
+"""The host checks in parts, so CI builds and runs them on several machines at once (check_all.sh --part, ci.yml's T1).
 
     tools/test_part.py BUILD_DIR content|tests|sounds programs   the programs that part has to build
     tools/test_part.py BUILD_DIR content|tests ctest      the ctest arguments that run its tests
 
-content  what check_all.sh measures on the presets, kits and packs, and the tests named in CONTENT
-tests    everything else: a new test or program is here without being named, so the two always make the whole
+content  check_all.sh's steps on the presets, kits, packs and pages, and the tests named in CONTENT
+tests    every other test: a new test or program is here without being named, so the two always make the whole
+sounds   no test: the programs that measure every sound (check_all.sh measure_sounds), when a change could move one (ci_changes.py)
 
-CONTENT evens the two out: tests that run long and build little that the measuring doesn't. The halves' times are the two T1 jobs' own; when they
-drift more than a minute apart, move a name.
+CONTENT evens the two out: tests that run long and build little that the steps and the others here don't, and the tests that read the card's
+made files, which the steps make. The halves' times are the two T1 jobs' own; when they drift more than a minute apart, move a name.
 """
 import os, re, sys
 
-CONTENT = ["films", "fuzz_midi", "fuzz_project", "long_play", "play_race", "pool_peaks", "take", "text_fit"]
-MEASURING = ["bake_banks", "card_kit", "phrase_card", "preset_lab", "web_state"]   # check_all.sh's steps after the tests run these ("sounds": the measuring alone)
+CONTENT = ["films", "fuzz_midi", "fuzz_project", "long_play", "play_race", "pool_peaks", "project_file_v10", "scenes", "storage", "take", "text_fit", "undo_sweep"]
+MEASURING = ["bake_banks", "card_kit", "preset_lab"]   # what measure_sounds runs
+STEPS = MEASURING + ["phrase_card", "web_state"]   # what the steps after the tests run
 
 
 def tests_of(build):
@@ -29,10 +31,10 @@ def tests_of(build):
 
 def split(tests, programs):
     """({part: programs to build}, the tests or programs named here that are gone)"""
-    gone = [n for n in CONTENT if n not in tests] + [p for p in MEASURING if p not in programs]
+    gone = [n for n in CONTENT if n not in tests] + [p for p in STEPS if p not in programs]
     used = {part: {p for t, ps in tests.items() if (t in CONTENT) == (part == "content") for p in ps & programs} for part in ("content", "tests")}
     used["sounds"] = programs & set(MEASURING)
-    used["content"] |= used["sounds"]
+    used["content"] |= programs & set(STEPS)
     used["tests"] |= programs - used["content"]
     return used, gone
 

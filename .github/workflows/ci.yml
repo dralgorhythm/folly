@@ -4,7 +4,7 @@ name: CI
 #   T0 changes   every run, seconds: maps the diff to tiers (tools/ci_changes.py). A docs-only PR stops here. lint (manifest, count lint,
 #                slice report) runs beside the tiers, not before them.
 #   T1 host      any change that is not docs-only: host build + every host golden suite (check_all --quick), ccache. Exact audio goldens.
-#                Two jobs at once, tests and content (check_all --part; tools/test_part.py says what is in each).
+#                Jobs at once (check_all --part; tools/test_part.py says what is in each): tests, content, and sounds when one could have changed.
 #   T2 arm       an input of the ARM binary changed: the link, its size table, the memory ratchet, the kernels under QEMU, ccache.
 #   T3 wasm      an input of the WASM binaries changed: the WASM build and the web tests (emsdk cached, ccache).
 #   T4 browser   the site in headless Chrome, on main after merges land; on a pull request only when it edits web/test.
@@ -44,7 +44,8 @@ jobs:
     runs-on: ubuntu-26.04   # the image is in every pass-marker key: the same pin as T1
     timeout-minutes: 5
     outputs:
-      host_parts: ${{ steps.parts.outputs.list }}   # the halves of T1 still to run, as a matrix
+      host_parts: ${{ steps.parts.outputs.list }}   # the parts of T1 still to run, as a matrix
+      sounds: ${{ steps.map.outputs.sounds }}
       arm: ${{ steps.map.outputs.arm == 'true' && steps.arm-pass.outputs.cache-hit != 'true' }}
       wasm: ${{ steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' && steps.proven.outputs.wasm_proven != 'true' }}
       browser: ${{ (github.event_name != 'pull_request' || steps.map.outputs.site_tests == 'true') && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' }}
@@ -78,6 +79,10 @@ jobs:
         if: steps.map.outputs.host == 'true' && steps.map.outputs.markers == 'true'
         uses: actions/cache/restore@v4
         with: { path: .ci-pass, key: "pass-host_content-${{ steps.map.outputs.host_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
+      - id: host-sounds-pass
+        if: steps.map.outputs.host == 'true' && steps.map.outputs.markers == 'true'
+        uses: actions/cache/restore@v4
+        with: { path: .ci-pass, key: "pass-host_sounds-${{ steps.map.outputs.host_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
       - id: arm-pass
         if: steps.map.outputs.arm == 'true' && steps.map.outputs.markers == 'true'
         uses: actions/cache/restore@v4
@@ -95,14 +100,18 @@ jobs:
         if: github.event_name != 'pull_request' && steps.map.outputs.markers == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/ci_proven.py "${{ steps.map.outputs.image }}" host_tests=${{ steps.map.outputs.host_key }} host_content=${{ steps.map.outputs.host_key }} wasm=${{ steps.map.outputs.wasm_key }} >> "$GITHUB_OUTPUT"
+        run: python3 tools/ci_proven.py "${{ steps.map.outputs.image }}" host_tests=${{ steps.map.outputs.host_key }} host_content=${{ steps.map.outputs.host_key }} host_sounds=${{ steps.map.outputs.host_key }} wasm=${{ steps.map.outputs.wasm_key }} >> "$GITHUB_OUTPUT"
       - id: parts
         env:
           TESTS: ${{ steps.map.outputs.host == 'true' && steps.host-tests-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_tests_proven != 'true' }}
           CONTENT: ${{ steps.map.outputs.host == 'true' && steps.host-content-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_content_proven != 'true' }}
+          SOUNDS: ${{ steps.map.outputs.host == 'true' && steps.map.outputs.sounds == 'true' && steps.host-sounds-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_sounds_proven != 'true' }}
         run: |
-          case "$TESTS$CONTENT" in truetrue) l='["tests","content"]' ;; truefalse) l='["tests"]' ;; falsetrue) l='["content"]' ;; *) l='[]' ;; esac
-          echo "list=$l" | tee -a "$GITHUB_OUTPUT"
+          l=
+          [ $TESTS = true ] && l+=',"tests"'
+          [ $CONTENT = true ] && l+=',"content"'
+          [ $SOUNDS = true ] && l+=',"sounds"'
+          echo "list=[${l#,}]" | tee -a "$GITHUB_OUTPUT"
 
   # The PR's own checks, beside the tiers rather than in front of them (the slice report reads past runs over the API: ~20 s).
   lint:
@@ -155,7 +164,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2   # HEAD^1, main without the PR: check_all.sh measures the sounds only when the PR could have changed one
+          fetch-depth: 2   # HEAD^1, main without the PR: what the manifest check and the count lint compare with
 
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
@@ -191,10 +200,10 @@ jobs:
       # What the sound benches answered for main (warm-sounds.yml), and for this PR's last push: the same question is not measured twice
       # (tools/kept.py: any other program, line or file is another question). main's own run has no such folder and measures everything.
       - uses: actions/cache/restore@v4
-        if: github.event_name == 'pull_request' && matrix.part == 'content'
+        if: github.event_name == 'pull_request' && matrix.part == 'sounds'
         with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}", restore-keys: "kept-main-${{ steps.image.outputs.version }}-" }
       - uses: actions/cache/restore@v4
-        if: github.event_name == 'pull_request' && matrix.part == 'content'
+        if: github.event_name == 'pull_request' && matrix.part == 'sounds'
         with: { path: .kept, key: "kept-pr-${{ steps.image.outputs.version }}-${{ github.event.pull_request.number }}-${{ github.sha }}", restore-keys: "kept-pr-${{ steps.image.outputs.version }}-${{ github.event.pull_request.number }}-" }
       - name: Quick checks
         env:
@@ -208,7 +217,7 @@ jobs:
         if: always() && github.event_name == 'pull_request'
         run: ccache --evict-older-than 2700s   # (the job's own limit is 30; a hit makes an entry new)
       - uses: actions/cache/save@v4
-        if: always() && github.event_name == 'pull_request' && matrix.part == 'content' && hashFiles('.kept/**') != ''
+        if: always() && github.event_name == 'pull_request' && matrix.part == 'sounds' && hashFiles('.kept/**') != ''
         with: { path: .kept, key: "kept-pr-${{ steps.image.outputs.version }}-${{ github.event.pull_request.number }}-${{ github.sha }}" }
       - name: Slice report (T1)
         if: always() && matrix.part == 'tests'   # the programs it asks are in that half
@@ -226,6 +235,9 @@ jobs:
       - uses: actions/upload-artifact@v4   # main reads it (tools/ci_proven.py): this PR's tree may be main's next
         if: github.event_name == 'pull_request'
         with: { name: "pass-host_${{ matrix.part }}-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
+      - uses: actions/upload-artifact@v4   # no sound changed, so there is no sounds job: main need not measure them for this tree either
+        if: github.event_name == 'pull_request' && matrix.part == 'content' && needs.changes.outputs.sounds == 'false'
+        with: { name: "pass-host_sounds-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
 
       # When the audio goldens fail, the renders this runner makes, to take into the PR (with a manifest line) if the change is meant.
       - name: Regenerate the audio goldens on this toolchain
