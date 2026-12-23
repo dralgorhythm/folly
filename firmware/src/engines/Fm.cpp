@@ -1,5 +1,5 @@
 // The FM engine (engines/Fm.h). Written natively from public techniques: Chowning's two-operator FM, the DX7's averaged one-sample operator
-// feedback, Carson's rule for the band limit, and Drum's sine kernel (lean::fastSinCycles' polynomial, branch-free as dsp::sinCycles) for every operator. Plaits' fm/operator.h
+// feedback, Carson's rule for the band limit, and one branch-free sine kernel (sinFromCrest) for every operator. Plaits' fm/operator.h
 // and fm_engine (MIT, vendored) were read for reference only; that engine oversamples 4x, this one holds the index under the band instead.
 #include "engines/Fm.h"
 
@@ -15,7 +15,6 @@ namespace fm {
 namespace {
 
 using lean::kCtl;                  // the index, the feedback and the idle test move on this grid (segment sizes never move a sample)
-using dsp::sinCycles;
 using dsp::cyclesOf;
 using dsp::kLn1e3;
 constexpr float kIdle = dsp::kTailEnd;   // the envelope below this is over (-60 dB, engines/EngineDsp.h)
@@ -60,7 +59,7 @@ struct Patch {
 };
 
 struct Pair {
-    uint32_t phC, phM, incC, incM;
+    uint32_t phC, phM, incC, incM;     // phases from the crest of the sine (sinFromCrest)
     float y1, y2;                      // the modulator's last two outputs (feedback is their mean)
     float iLim, fbLim;                 // this pair's band limits, cycles
     float idx, fbAmt;                  // what the current control block uses
@@ -135,6 +134,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     const float semis = ev.note >= 0 ? (float)(ev.note - 60) : 0.0f;
     v.pitchMul = lean::fastExp2((semis + (float)ev.detune * 0.01f) * (1.0f / 12.0f));   // detune: cents (design L22)
     v.ratio = P.ratio;
+    for (Pair& p : v.p) p.phC = p.phM = 0xC0000000u;   // a quarter turn before the crest: both sines start at zero, rising
     setPitch(v, P);
     v.vel = dsp::velGain(ev.vel);
     v.idxVel = 1.0f - P.velIdx * (1.0f - dsp::hardOf(ev.vel));
@@ -193,43 +193,58 @@ void envBlock(Voice& v, const Patch& P, float* e, int m) {
     }
 }
 
+// sin(2 pi p) for a phase counted from the wave's crest (p - 1/4): 1/4 - |p| is the way up and the way down, so it needs no sign and no branch.
+// The odd polynomial is the best of its length on the quarter turn: 124 dB under full scale at its worst. kWraps: p may be outside [-0.5, 0.5].
+template <bool kWraps>
+inline float sinFromCrest(float p) {
+    constexpr float kRound = 12582912.0f;            // as dsp::sinCycles: rounds to the nearest whole cycle
+    const float b = 0.25f - fabsf(kWraps ? p - ((p + kRound) - kRound) : p);
+    const float b2 = b * b;
+    return b * (6.28316402f + b2 * (-41.3371429f + b2 * (81.3407669f + b2 * -70.9934311f)));
+}
+
+enum Mods : uint8_t { kAlone, kLeads, kFollows };   // a pair's modulator: its own, its own and kept for the chord under the index envelope, the root's (shed rung 0)
+
 // m samples of one pair into buf (the root's written, the others added), before the envelope. One pair at a time over the block, so a pair's state stays in registers on the
-// M7 (four pairs side by side spill: about 40% more instructions under QEMU). The root's pair leaves its modulator in mods; with shed rung 0
-// the other carriers read it there instead of running their own.
-template <bool kOwnModulator, bool kAdd>
-void pairBlock(Pair& p, float ie, float ik, float* buf, float* mods, int m) {
+// M7 (four pairs side by side spill: about 40% more instructions under QEMU). Returns the index envelope after them (not from
+// kFollows): the same products for every pair, so the pairs and the next block agree to the bit.
+template <Mods kMods, bool kAdd, bool kFeeds>
+float pairBlock(Pair& p, float ie, float ik, float* buf, float* mods, int m) {
     uint32_t phC = p.phC, phM = p.phM;
     const uint32_t incC = p.incC, incM = p.incM;
     float y1 = p.y1, y2 = p.y2;
     const float idx = p.idx, fb = p.fbAmt;
     for (int j = 0; j < m; ++j) {
         float y;
-        if (kOwnModulator) {
+        if (kMods != kFollows) {
             phM += incM;
-            y = sinCycles(cyclesOf(phM) + fb * (y1 + y2));
+            y = sinFromCrest<kFeeds>(kFeeds ? cyclesOf(phM) + fb * (y1 + y2) : cyclesOf(phM));
             y2 = y1; y1 = y;
-            mods[j] = y;
+            y *= ie;
+            ie *= ik;
+            if (kMods == kLeads) mods[j] = y;
         } else {
             y = mods[j];
         }
         phC += incC;
-        const float c = sinCycles(cyclesOf(phC) + ie * idx * y);
+        const float c = sinFromCrest<true>(cyclesOf(phC) + idx * y);
         buf[j] = kAdd ? buf[j] + c : c;
-        ie *= ik;
     }
     p.phC = phC; p.phM = phM; p.y1 = y1; p.y2 = y2;
+    return ie;
 }
 
 void pairs(Voice& v, int n, bool shared, float* buf, int m) {
     float mods[kCtl];
-    pairBlock<true, false>(v.p[0], v.idxEnv, v.idxK, buf, mods, m);
+    const float ie = v.idxEnv, ik = v.idxK;
+    Pair& root = v.p[0];
+    if (shared) v.idxEnv = pairBlock<kLeads, false, true>(root, ie, ik, buf, mods, m);
+    else if (root.fbAmt != 0.0f) v.idxEnv = pairBlock<kAlone, false, true>(root, ie, ik, buf, mods, m);
+    else v.idxEnv = pairBlock<kAlone, false, false>(root, ie, ik, buf, mods, m);
     for (int i = 1; i < n; ++i) {
-        if (shared) pairBlock<false, true>(v.p[i], v.idxEnv, v.idxK, buf, mods, m);
-        else pairBlock<true, true>(v.p[i], v.idxEnv, v.idxK, buf, mods, m);
+        if (shared) pairBlock<kFollows, true, false>(v.p[i], ie, ik, buf, mods, m);
+        else pairBlock<kAlone, true, true>(v.p[i], ie, ik, buf, mods, m);
     }
-    float ie = v.idxEnv;   // the same products the pairs made, so every pair and the next block agree to the bit
-    for (int j = 0; j < m; ++j) ie *= v.idxK;
-    v.idxEnv = ie;
 }
 
 uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
@@ -270,25 +285,38 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 v.ctl = kCtl;
             }
             const int m = n - i < v.ctl ? n - i : v.ctl;
-            float buf[kCtl], e[kCtl];
-            if (v.stage != kIdleStage) {
-                envBlock(v, P, e, m);
-                pairs(v, P.n, shared, buf, m);
-            } else {
-                for (int j = 0; j < m; ++j) { buf[j] = 0.0f; e[j] = 0.0f; }
-            }
+            float buf[kCtl];
+            float y = v.last, pk = 0.0f;
             const float g = P.gain * v.vel;
-            float off = v.off, y = v.last, pk = 0.0f;
-            int32_t offN = v.offN;
-            for (int j = 0; j < m; ++j) {
-                y = g * e[j] * buf[j] + off;
-                pk = fmaxf(pk, fabsf(y));
-                if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
-                buf[j] = y;
-                l[i + j] += y;
+            if (v.stage != kIdleStage) pairs(v, P.n, shared, buf, m);
+            else for (int j = 0; j < m; ++j) buf[j] = 0.0f;
+            if (v.stage >= kDecay && v.offN <= 0) {   // most of a note: its fall and the output in one pass
+                const bool held = v.stage == kDecay && !v.oneShot;
+                const float s = held ? P.sus : 0.0f, k = v.stage == kDecay ? v.decayK : v.relK;
+                float x = v.env - s;
+                for (int j = 0; j < m; ++j) {
+                    x *= k;
+                    y = g * (s + x) * buf[j];
+                    pk = fmaxf(pk, fabsf(y));
+                    buf[j] = y;
+                    l[i + j] += y;
+                }
+                v.env = s + x;
+            } else {
+                float e[kCtl], off = v.off;
+                int32_t offN = v.offN;
+                envBlock(v, P, e, m);
+                for (int j = 0; j < m; ++j) {
+                    y = g * e[j] * buf[j] + off;
+                    pk = fmaxf(pk, fabsf(y));
+                    if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
+                    buf[j] = y;
+                    l[i + j] += y;
+                }
+                v.off = off; v.offN = offN;
             }
             if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // a stereo caller gets the same signal (FM is kMono)
-            v.off = off; v.offN = offN; v.last = y;
+            v.last = y;
             v.ctl -= m;
             v.lv.add(pk, m);
             i += m;
@@ -300,17 +328,16 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     return alive;
 }
 
-// Voice units (1 u = one plain lean voice). Fitted to the M7's instructions under QEMU against lean.voice1 (2026-12-20: one pair 0.62 u,
-// a four-note chord 1.85 u; the chord shed to one modulator about 1.25 u, scaled from the host's callgrind ratio): the voice and its envelope,
-// a carrier, a modulator with its feedback. Instructions, not cycles: no board ratio yet (K3).
+// Voice units (1 u = one plain lean voice), fitted to the M7's instructions under QEMU over the 43 shipped presets (2026-12-23): the voice and its
+// envelope, a carrier, a modulator, and less for a single note without FEEDBACK. Instructions, not cycles.
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    const int mods = P.shared ? 1 : P.n;
-    return 0.21f + 0.21f * (float)P.n + 0.2f * (float)mods;
+    const bool shared = P.shared && P.n > 1;   // (a carrier on the root's modulator does without the index envelope too)
+    return 0.15f + (shared ? 0.155f : 0.165f) * (float)P.n + 0.125f * (float)(shared ? 1 : P.n) - (P.n == 1 && P.fb == 0.0f ? 0.035f : 0.0f);
 }
 
 // Rung 0: a chord's carriers share the root's modulator. Every note still sounds and keeps its pitch; the upper notes' sidebands are spaced by
-// the root's modulator, not their own. A chord falls from about 1.85 to 1.25 u; a single note has nothing to shed (0.62 u).
+// the root's modulator, not their own. A chord falls from about 1.31 to 0.9 u; a single note has nothing to shed (0.44 u).
 void shed(void* patch, uint16_t mask) {
     Patch& P = *static_cast<Patch*>(patch);
     if (mask & 1u) P.shared = 1;

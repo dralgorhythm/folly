@@ -3,8 +3,8 @@
 #   tools/check_all.sh           all of it
 #   tools/check_all.sh --quick   the host tests and the preset files only (a few minutes; ctest runs one test per core)
 #   tools/check_all.sh --text    only what reads files and needs nothing built: seconds (tools/merge_pr.py runs it on the tree a merge would make)
-#   tools/check_all.sh --part tests|content   one of the two halves of --quick, as CI runs them side by side (tools/test_part.py says what is in each)
-#   tools/check_all.sh --part sounds          only the measuring that content does (.github/workflows/warm-sounds.yml)
+#   tools/check_all.sh --part tests|content|sounds   one of the three parts of --quick, as CI runs them side by side (tools/test_part.py says what is in each;
+#                                sounds: every sound measured, always)
 #   --allow-skip                 a full run passes with a step skipped for a missing toolchain or source (without it, a skip fails the run)
 set -u
 cd "$(dirname "$0")/.."
@@ -75,17 +75,16 @@ runf "phrases:|FAILED" python3 tools/phrases.py check
 built runf "reported|FAILED" python3 tools/phrases.py --self-test
 
 # The measuring checks run when something that could change a sound's level did, so the rest of the work does not wait for them; always on main.
-# card_kit and preset_lab, which do the measuring, are built from all of the firmware but the panel, the views and the board, so all of it counts.
 sounds_changed() {
     local base; base=$(git merge-base origin/main HEAD 2>/dev/null) ||
         { git rev-parse -q --verify HEAD^2 >/dev/null && base=$(git rev-parse -q --verify HEAD^1); } || return 0   # CI's checkout of a PR: main with the PR merged in
     [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD && return 0
-    git diff --name-only "$base" | grep -vE '^firmware/src/(app/(Ui[A-Za-z]*\.|modes/|KeyMap|LedRules|Toasts|Undo|MidiExport)|views/|board/|codec/)' |
-        grep -qE '^(firmware/(src|dsp)/|content/|tools/(card_|engine_|phrase_|sample_|sound_|prs|starters|kept|check_all)|tests/(CMakeLists|app/(card_kit|[A-Z]|test_audible)|engines/(preset_lab|EngineHost|Measure)))'
+    git diff --name-only "$base" | python3 tools/ci_changes.py --sounds   # the rule that gives CI its sounds job
 }
 
 step "the sounds (content/engines, content/kits, content/packs: the data against the engines, the files it bakes, each one's level and place)"
 if [ $text = 1 ]; then echo "left out: they measure"
+elif [ "$part" = content ]; then echo "left to --part sounds"
 elif sounds_changed; then measure_sounds
 else echo "no sound changed since main: main checked them"; fi
 

@@ -7,6 +7,8 @@
 //     sound <lane> <unit> <role> <voices> <trim> [<preset id>]   lane 0 first (the id is what the lane is called by); then its values:
 //     p <index> <value> | c <index> <value>          the engine's (a sampler's: see s) and COLOUR's, as stored
 //     s <PAGE> <knob> <value>                        a sampler page's knob by its names, a list's value by its word
+//     m <source> <target> <start> <follow> <depth> <rate> <skew> <phase> <fade>   its next mover, as stored (app/Mover.h). `level` and `loud` leave
+//                                                    the movers out: a wave swings round the knob, and the measure is what it swings round
 //     sample <folder>/<file.wav>                     what a sampler or GRAIN sound plays
 //     write <file.KIT>
 //     banks <BANKS.NPK>                              PRISM's card banks, for the presets that play one (kept from then on)
@@ -21,11 +23,14 @@
 //                                                    how loud the instrument itself hears it (audio/Loudness.h: Project::loud)
 //     play <Starter card> <seconds> <break lane> <out.wav or ->   the Starter's Ground on this kit; the break lane, hit once a pass, joins
 //                                                    half-way: `play <out> <loudness LUFS>: ...`
+//     heard <Starter card> <seconds>                 a line per mover: `heard <lane> <mover> <dB>`, how much of the lane, alone in that song, is
+//                                                    another sound without it (0: as loud as the lane itself), or `-` where the lane is silent there
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -40,6 +45,7 @@
 #include "app/PrismLfo.h"
 #include "app/FxParams.h"
 #include "app/Kit.h"
+#include "app/Mover.h"
 #include "app/Params.h"
 #include "app/ProjectFile.h"
 #include "app/SampleLib.h"
@@ -202,6 +208,8 @@ const Phrase& phraseOf(const Sound& s) {
     return kPhrases[4];   // count-ok: PERC, for a sound with no role
 }
 
+void atRest(Project& pj) { for (Sound& s : pj.sounds) for (Mover& m : s.movers) m = Mover{}; }
+
 void atDrive(Sound& s, int drive) {   // that much DRIVE instead of its own, with no LOUD, BITS, RATE or sends
     namespace col = engines::colour;
     s.colour[col::DRIVE] = (int16_t)drive;
@@ -213,6 +221,7 @@ bool phrase(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L,
     static Project pj;
     makeNewProject(pj);
     applyKit(pj, k);
+    atRest(pj);
     defaultFx(pj.fx);
     cut(pj, lib);
     pj.bpm = kPhraseBpm;
@@ -254,6 +263,7 @@ bool dealt(const Kit& k, const SampleLib& lib, int card, int lane, std::vector<f
     makeNewProject(pj);
     if (!dealStarter(pj, (uint16_t)card, 0, true)) return false;
     applyKit(pj, k);
+    atRest(pj);
     defaultFx(pj.fx);
     cut(pj, lib);
     for (int i = 0; i < cap::kLanes; ++i) {   // (faded, not muted: a world may be listening to them)
@@ -395,6 +405,40 @@ bool over(const Kit& k, const SampleLib& lib, int card, double seconds) {
     return true;
 }
 
+// How much each mover of the kit is heard over Starter `card`: the lane alone, with it and without it.
+bool heard(const Kit& k, const SampleLib& lib, int card, double seconds) {
+    static Project pj;
+    for (int lane = 0; lane < cap::kLanes; ++lane) {
+        std::vector<float> L, R;
+        for (int without = -1; without < cap::kMovers; ++without) {
+            if (without >= 0 && k.sounds[lane].movers[without].source == MSRC_OFF) continue;
+            if (without < 0 && !std::any_of(std::begin(k.sounds[lane].movers), std::end(k.sounds[lane].movers), [](const Mover& m) { return m.source != MSRC_OFF; })) break;
+            makeNewProject(pj);
+            if (!dealStarter(pj, (uint16_t)card, 0, true)) return false;
+            applyKit(pj, k);
+            defaultFx(pj.fx);
+            cut(pj, lib);
+            for (int i = 0; i < cap::kLanes; ++i) {
+                pj.sounds[i].mute = 0;
+                if (i != lane) pj.sounds[i].colour[engines::colour::LEVEL] = engines::colour::kParamDefs[engines::colour::LEVEL].lo;
+            }
+            if (without >= 0) pj.sounds[lane].movers[without] = Mover{};
+            refreshIdle(pj);
+            std::vector<float> l, r;
+            if (!render(pj, lib, (int)(seconds * kRate), l, r, [](int) {})) return false;
+            if (without < 0) { L = std::move(l); R = std::move(r); continue; }
+            double all = 0, off = 0;
+            for (size_t i = 0; i < L.size(); ++i) {
+                all += (double)L[i] * L[i] + (double)R[i] * R[i];
+                off += pow((double)L[i] - l[i], 2) + pow((double)R[i] - r[i], 2);
+            }
+            if (all / (double)L.size() < 1e-9) printf("heard %d %d -\n", lane, without);
+            else printf("heard %d %d %.1f\n", lane, without, 10 * log10((off + 1e-12) / all));
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 int main() {
@@ -457,6 +501,16 @@ int main() {
         } else if (op == "s") {
             const auto f = tabs();
             ok = s && setSampler(*s, f[0], f[1], f[2]);
+        } else if (op == "m") {
+            int v[9];   // count-ok: a mover's fields
+            for (int& x : v) ok = ok && (in >> x);
+            Mover* const end = s ? std::end(s->movers) : nullptr;
+            Mover* const to = s ? std::find_if(std::begin(s->movers), end, [](const Mover& m) { return m.source == MSRC_OFF; }) : nullptr;
+            ok = ok && s && to != end;
+            if (ok) *to = {(uint8_t)v[0], (uint8_t)v[1], (uint8_t)v[2], (uint8_t)v[3], (int16_t)v[4], (int16_t)v[5], (int16_t)v[6], (uint16_t)v[7], (uint16_t)v[8]};
+        } else if (op == "heard") {
+            double seconds = 0;
+            ok = (bool)(in >> a >> seconds) && heard(kit, lib->lib, a, seconds);
         } else if (op == "sample") {
             const int at = lib->lib.find(rest().c_str());
             ok = s && at >= 0;
@@ -471,7 +525,7 @@ int main() {
             ok = writeKit(kit, f, &lib->lib) && readKit(f, scratch, back, &lib->lib, &missing) && missing == 0;   // (what the device will read)
             for (int l = 0; ok && l < cap::kLanes; ++l)
                 ok = back.sounds[l].engine == kit.sounds[l].engine && !memcmp(back.sounds[l].params, kit.sounds[l].params, sizeof kit.sounds[l].params) &&
-                     !memcmp(back.sounds[l].colour, kit.sounds[l].colour, sizeof kit.sounds[l].colour) && back.sounds[l].trim == kit.sounds[l].trim;
+                     !memcmp(back.sounds[l].colour, kit.sounds[l].colour, sizeof kit.sounds[l].colour) && !memcmp(back.sounds[l].movers, kit.sounds[l].movers, sizeof kit.sounds[l].movers) && back.sounds[l].trim == kit.sounds[l].trim;
             ok = ok && !memcmp(&back.fx, &kit.fx, sizeof kit.fx) && back.group == kit.group;
             std::ofstream o(path, std::ios::binary);
             if (ok) o.write((const char*)f.b.data(), (std::streamsize)f.b.size());

@@ -146,6 +146,7 @@ class Sequencer {
     // World zero's are worked out when read (once a block by a LISTEN, L6), at the transport's tick at the start of the block: a pure function of
     // that tick and Energy, so nothing runs for it while nobody listens.
     uint16_t zeroReading(int i) const;
+    void zeroReadings(uint16_t all[cap::kReadings]) const;   // all of them at once: the transport is worked out for each call
     // Where the block that process() plays next starts: the tick, and the part of a tick after it. Stopped: false, and nothing is written.
     bool songPlace(core::Tick& tick, float& part) const;
     // Ghost steps (design-audit 04 S3, "last bar, drawn as they happen"): bit i is set while a world hit sounded on lane `li`'s step i in its
