@@ -6,6 +6,8 @@
 //     level                                          a line per lane: `level <lane> <loudness LUFS> <peak dBFS>`, the lane alone, dry, playing its
 //                                                    (`place` instead: `place <lane> <bright> <length>`, the bytes of Place.h, on the same phrase)
 //                                                    role's phrase (kPhrases): what the ear gets in a song, not what one hit's peak says
+//     note                                           `note <lane> <tune dB> <low %>`: one note held at the lane's own ROOT, in C: how loud its own note is
+//                                                    beside its loudest partial, and how much of it lies under 200 Hz (tools/sound_notes.py)
 //     loud [<Starter card>]                          `loud <lane> <LOUD> <error dB>`: COLOUR's LOUD (engines/ColourParams.h), the one that keeps the
 //                                                    phrase's loudness nearest its own over the whole of DRIVE, and how far off that still is; with a
 //                                                    Starter, on what its lane plays there (its phrase where that is nothing)
@@ -264,6 +266,90 @@ bool levels(const Kit& k, const SampleLib& lib, bool places) {
     return true;
 }
 
+// Lane `lane` alone, dry: one note held for two seconds at the ROOT its role gives it, in C, as the lane plays it when nobody has touched PITCH.
+bool oneNote(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L, std::vector<float>& R) {
+    static Project pj;
+    makeNewProject(pj);
+    applyKit(pj, k);
+    atRest(pj);
+    defaultFx(pj.fx);
+    pj.bpm = 60;   // count-ok: a step is a quarter of a second
+    pj.key = 0;
+    Ground& g = pj.grounds[0];
+    makeGround(g);
+    const Sound& s = pj.sounds[lane];
+    LaneHead& h = g.lanes[lane];
+    h.source = SRC_STEPS;
+    h.len = cap::kStepsPerBar;
+    h.root = (uint8_t)homeRoot(s.role, s.engine, s.params, engines::paramsOf);
+    StepCore& st = stepAt(g, lane, 0);
+    st.flags |= kStepOn;
+    st.vel = 100;
+    st.gate = 127;
+    for (int i = 0; i < cap::kLanes; ++i) {
+        pj.sounds[i].mute = i != lane;
+        pj.sounds[i].colour[engines::colour::DELAY] = pj.sounds[i].colour[engines::colour::REVERB] = 0;
+    }
+    refreshIdle(pj);
+    return render(pj, lib, 3 * kRate, L, R, [](int) {});
+}
+
+// What the ear takes that note for: `tune`, dB, how loud its own note is beside its loudest partial, and `low`, how much of its energy lies under 200 Hz.
+// Its own note: for a bass the first ten harmonics of the C it is played at (a string's fifth harmonic may lead); for a chord, lead or pad a C, from
+// two octaves under where its role is played to one over.
+struct Heard { double tune = -99, low = 0; };
+Heard hear(const std::vector<float>& L, const std::vector<float>& R, Role role) {
+    constexpr size_t kFft = 1 << 17, kAttack = kRate / 100, kLong = kRate * 6 / 5;   // count-ok: 0.34 Hz a bin; 10 ms; 1.2 s from the hit on
+    constexpr double kNear = 0.45;   // semitones
+    const auto power = [](std::vector<std::complex<double>> x) {
+        place::fft(x);
+        std::vector<double> p(kFft / 2);
+        for (size_t k = 0; k < p.size(); ++k) p[k] = std::norm(x[k]);
+        return p;
+    };
+    const auto hz = [](size_t k) { return (double)k * kRate / kFft; };
+    const size_t n = L.size();
+    std::vector<std::complex<double>> whole(kFft), hit(kFft);
+    for (size_t i = 0; i < n && i < kFft; ++i) whole[i] = 0.5 * (L[i] + R[i]);
+    const std::vector<double> all = power(whole);
+    Heard out;
+    double under = 0, sum = 0;
+    for (size_t k = 0; k < all.size(); ++k) {
+        if (hz(k) < 25) continue;
+        sum += all[k];
+        if (hz(k) < 200) under += all[k];
+    }
+    if (sum <= 0) return out;
+    out.low = under / sum;
+    std::vector<double> energy(n);
+    double run = 0, top = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const auto sq = [&](size_t j) { const double v = 0.5 * (L[j] + R[j]); return v * v; };
+        run += sq(i) - (i >= kAttack ? sq(i - kAttack) : 0);
+        top = fmax(top, energy[i] = run);
+    }
+    size_t at = 0;
+    while (at < n && energy[at] < top / 10) ++at;
+    at -= std::min(at, kAttack);
+    for (size_t i = 0; i < kLong && at + i < n; ++i) hit[i] = 0.5 * (L[at + i] + R[at + i]) * (0.5 + 0.5 * cos(M_PI * (double)i / kLong));
+    const std::vector<double> p = power(hit);
+    const int home = roleDesc((uint8_t)role).home / 12 * 12;   // (a C)
+    double loudest = 0, own = 0;
+    for (size_t k = 1; k < p.size(); ++k) {
+        if (hz(k) < 25) continue;
+        const double v = p[k] * place::aWeight(hz(k)), note = 69 + 12 * log2(hz(k) / 440), up = note - home;
+        bool mine = up > -24.5 && up < 12.5 && fabs(up - 12 * round(up / 12)) < kNear;
+        if (role == Role::Bass) {
+            mine = false;
+            for (int h = 1; h <= 10; ++h) mine |= fabs(up - 12 * log2(h)) < kNear;
+        }
+        loudest = fmax(loudest, v);
+        if (mine) own = fmax(own, v);
+    }
+    out.tune = own > 0 ? fmax(-99, 10 * log10(own / loudest)) : -99;
+    return out;
+}
+
 bool writeWav(const std::string& out, const std::vector<float>& L, const std::vector<float>& R) {
     std::vector<int16_t> x;
     for (size_t i = 0; i < L.size(); ++i) for (float v : {L[i], R[i]}) x.push_back((int16_t)lrintf(fmaxf(-1.f, fminf(1.f, v)) * 32767.f));
@@ -414,6 +500,14 @@ int main() {
             ok = !gBanks.b.empty();
         } else if (op == "level" || op == "place") {
             ok = levels(kit, spec.lib->lib, op == "place");
+        } else if (op == "note") {
+            for (int lane = 0; ok && lane < cap::kLanes; ++lane) {
+                if (kit.sounds[lane].engine == core::kNoUnit) continue;
+                std::vector<float> L, R;
+                if (!(ok = oneNote(kit, spec.lib->lib, lane, L, R))) break;
+                const Heard h = hear(L, R, (Role)kit.sounds[lane].role);
+                printf("note %d %ld %ld\n", lane, lrint(h.tune), lrint(h.low * 100));
+            }
         } else if (op == "loud") {
             in >> b;
             ok = driveLoud(kit, spec.lib->lib, b);
