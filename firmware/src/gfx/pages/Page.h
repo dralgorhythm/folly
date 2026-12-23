@@ -122,8 +122,8 @@ void drawInfo(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 #if DBOY_FINDS
 void drawFinds(Canvas&, const Ui&, uint32_t);   // INFO's third face: a place, and what has turned up in it
-const Backdrop* findsBackdrop();                // ... as it is with nothing there
-void findLamp(Canvas&, const Ui&, int i, int cx, int cy, uint32_t);   // in the pill, over its lane key: lit when it is found
+const Backdrop* findsBackdrop(const Ui&);              // ... as it is with nothing there
+void findLamp(Canvas&, const Ui&, int key, int cx, int cy, uint32_t);   // in the pill, over its lane key: lit when it is found
 #endif
 void drawFx(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
