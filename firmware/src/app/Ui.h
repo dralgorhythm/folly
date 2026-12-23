@@ -508,8 +508,9 @@ class Ui : public Panel, public ViewSource {
     struct KnockMode final : ModeController { void bindings(Bind out[8]) const override { (void)out; } } knockMode_;   // no knobs: the scene has the page   // count-ok: ModeController's eight knobs
     Knock knock_;
     struct Evening {
-        bool open = false, words = false, heldLong = false, answered = false;   // words: KNOCK BACK has been said; heldLong: the far window's last hit was one of its own; answered: a step of the hour is due
-        uint8_t hour = 0, rings = 0;                 // rings: how many hits of yours there are, up to all that show
+        bool open = false, words = false, heldLong = false;   // words: KNOCK BACK has been said; heldLong: the far window's last hit was one of its own
+        uint8_t hour = 0;                            // how dark it is
+        uint16_t hits = 0;                           // yours
         uint32_t farAt = 0, wordsAt = 0, ringAt[gfx::kKnockRings] = {};
         bool farHit = false;
     } evening_;
