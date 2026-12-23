@@ -437,6 +437,12 @@ target_include_directories(stones_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_options(stones_test PRIVATE -Wall -Wextra)
 add_test(NAME stones COMMAND stones_test)
 
+# The evening lake the effects are shown on (gfx/scenes/Lake.h): its water, and what a picture of it sends.
+add_executable(lake_test app/test_lake.cpp ../firmware/src/gfx/scenes/Lake.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+target_include_directories(lake_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(lake_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME lake COMMAND lake_test)
+
 # A set's big moments (gfx/Moments.h): nothing jumps or blinks, and each comes once.
 add_executable(moments_test app/test_moments.cpp ../firmware/src/gfx/Moments.cpp)
 target_include_directories(moments_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

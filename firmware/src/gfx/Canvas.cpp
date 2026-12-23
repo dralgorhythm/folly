@@ -655,22 +655,24 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
     mixIn((uint32_t)c.c | (uint32_t)c.c2 << 16);
     mixIn((uint32_t)(uint16_t)c.a2 | (uint32_t)(uint16_t)(c.x + i0) << 16);
     mixIn((uint32_t)(i1 - i0));
-    bool one = true;   // one colour all through
+    int pick = -1;   // one colour all through
+    bool one = true;
     o.within = o.hash * 16777619u + 1u;
     for (int i = i0; i < i1; ++i) {
         const int16_t* at = p + i * each;
+        for (int k = 0; k < each; ++k) mixIn((uint16_t)at[k]);
+        if (!curve && at[0] >= at[1]) { o.within = (o.within ^ (uint32_t)(i - i0)) * 16777619u; continue; }   // a gap between bars: it is one at every height
         o.top = imin(o.top, at[0]);
         o.bot = imax(o.bot, curve ? at[0] + 1 : at[1]);
         o.in0 = imax(o.in0, at[0]);
-        if (!curve) o.in1 = imin(o.in1, at[1]), one = one && at[2] == p[i0 * each + 2];   // count-ok: a column's low, high and pick
-        for (int k = 0; k < each; ++k) mixIn((uint16_t)at[k]);
+        if (!curve) o.in1 = imin(o.in1, at[1]), one = one && (pick < 0 || at[2] == pick), pick = at[2];   // count-ok: a column's low, high and pick
     }
     if (curve) {
         o.top -= half; o.bot += half;
         o.in0 += half + 1;
         o.in1 = c.a2 >= 0 && c.radius ? c.a2 : 0;
         o.bot = imax(o.bot, o.in1);
-    } else if (one && i1 > i0) o.within ^= (uint32_t)p[i0 * each + 2];   // count-ok: the same
+    } else if (one && pick >= 0) o.within ^= (uint32_t)pick;
     else o.in1 = 0;
     return o;
 }
