@@ -53,7 +53,7 @@ struct State {
     uint32_t rec, mark, from;             // frames recorded; the last hit's first; the slice's first
     float markPeak, env, firstPeak;
     Head head, old;
-    float lp[2];
+    float lp[2];   // count-ok: both sides
     float next;                           // samples from the catch's start to the next repeat's
     int32_t at, end, len;                 // samples: since the catch's start, its whole length, the slice's
     int32_t xf, tail;                     // samples left of the crossfade; of recording, once a slice is caught
