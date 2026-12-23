@@ -192,16 +192,22 @@ void FxSection::process(float* const partL[kSounds], float* const partR[kSounds]
     duck_.endCall();
 }
 
+// A send from its knob, 0..127, and what moves it
+static float sendNow(int16_t knob, float by) { return lean::fclamp((float)knob / 127.0f + by, 0.0f, 1.0f); }
+
 void FxSection::pushSends(const FxSettings& fx) {
     for (int e = 0; e < EFFECTS; ++e) {
         int col = -1;
         uint32_t thrown = 0;
         for (int s = 0; s < cap::kSendSlots; ++s) if (slotEff_[s] == e && !((slotOff_ >> s) & 1u)) { col = s; thrown = throw_[s]; }   // (a slot off: no column)
-        for (int p = 0; p < kSounds; ++p) {
-            const int16_t v = (thrown >> p) & 1u ? 127 : col < 0 ? 0 : fx.send[p][col];
-            send_[p][e].set(v < 0 ? 0.0f : v > 127 ? 1.0f : v / 127.0f);
-        }
+        for (int p = 0; p < kSounds; ++p) send_[p][e].set((thrown >> p) & 1u ? 1.0f : col < 0 ? 0.0f : sendNow(fx.send[p][col], moved_[p][col]));
     }
+}
+
+void FxSection::moveSend(int part, int slot, float by) {
+    if (moved_[part][slot] == by) return;
+    moved_[part][slot] = by;
+    if (haveApplied_ && slotOn(slot) && !thrown(part, slot)) send_[part][slotEff_[slot]].set(sendNow(applied_.send[part][slot], by));
 }
 
 void FxSection::setSlot(int slot, int eff) {

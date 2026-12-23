@@ -80,6 +80,8 @@ class FxSection {
     // the knob and the echoes ring out. It plays no hit and never clears a line. Control rate; any number of parts and both slots at once.
     void setThrow(int part, int slot, bool on);
     bool thrown(int part, int slot) const { return (throw_[slot] >> part) & 1u; }
+    // What a mover adds to the part's send on `slot`, -1..1 of the knob's whole way (W100). Once a block; the send glides to it as to a knob.
+    void moveSend(int part, int slot, float by);
     // MIDI DIN control (#400, midi/ControlMap.h): a send slot switched off hears nothing (a throw neither) and its tail rings out; a part's
     // insert switched off fades its amp out as the ladder's AmpOff does (it keeps its amp slot). The device's switches, not the project's:
     // control rate, both on at boot.
@@ -129,6 +131,7 @@ class FxSection {
     bool ampWaiting_ = false;              // a part wants an amp and has no slot: a freed slot makes apply() bind again
     void pushSends(const app::FxSettings& fx);   // each effect's send target from the column of the slot that holds it
     int8_t slotEff_[cap::kSendSlots] = {DELAY, REVERB};
+    float moved_[kSounds][cap::kSendSlots] = {};   // the movers', on the sends
     uint32_t throw_[cap::kSendSlots] = {};       // a bit per part
     uint32_t slotOff_ = 0, insertOff_ = 0;       // MIDI's switches: a bit per send slot, a bit per part
     Smooth send_[kSounds][EFFECTS];
