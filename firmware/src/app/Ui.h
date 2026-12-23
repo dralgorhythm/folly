@@ -179,8 +179,6 @@ class Ui : public Panel, public ViewSource {
     int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
     int fxLaneDuck() const { return fxMode_.laneColour(engines::colour::DUCK); }   // the lane's DUCK as FX's DUCK row shows it
-    int fxLaneColour(int param) const { return fxMode_.laneColour(param); }   // ... and any of its COLOUR, an open step's lock over it
-    bool onLaneFx() const { return ps.mode == Mode::Fx && fxMode_.face() == FxMode::DESK; }
     int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
     // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
     uint32_t thrown(int slot) const { return slot >= 0 && slot < cap::kSendSlots ? throws_.held[slot] | throws_.latch[slot] : 0; }
@@ -333,10 +331,12 @@ class Ui : public Panel, public ViewSource {
     uint8_t mapParts_ = 0;
     uint32_t mapAt_ = 0;
     // A list knob (a MODEL, a filter's TYPE) turned fast swaps the whole picture at every click, which strobes: the sound and the number follow at once,
-    // the picture at most once in kPictureMs. late_: the knob the picture still shows as it was, -1 none
+    // the picture at most once in kPictureMs. late_: the knob the picture still shows as it was, -1 none.
+    // swap_: the knob whose picture changed last, at pictureAt_, from lateValue_: a scene goes over from one to the other (gfx::Swap)
     void pictureLater(int enc, int was);
-    bool pictureIsLate() const { return late_ >= 0 && latePage_ == ps.page && lateLane_ == ps.sel && ps.mode == Mode::Sound; }
-    int8_t late_ = -1, lateLane_ = 0;
+    bool onLatePage() const { return latePage_ == ps.page && lateLane_ == ps.sel && ps.mode == Mode::Sound; }
+    bool pictureIsLate() const { return late_ >= 0 && onLatePage(); }
+    int8_t late_ = -1, swap_ = -1, lateLane_ = 0;
     int16_t lateValue_ = 0;
     int latePage_ = 0;
     uint32_t pictureAt_ = 0;
@@ -510,8 +510,9 @@ class Ui : public Panel, public ViewSource {
     struct KnockMode final : ModeController { void bindings(Bind out[8]) const override { (void)out; } } knockMode_;   // no knobs: the scene has the page   // count-ok: ModeController's eight knobs
     Knock knock_;
     struct Evening {
-        bool open = false, words = false, heldLong = false, answered = false;   // words: KNOCK BACK has been said; heldLong: the far window's last hit was one of its own; answered: a step of the hour is due
-        uint8_t hour = 0, rings = 0;                 // rings: how many hits of yours there are, up to all that show
+        bool open = false, words = false, heldLong = false;   // words: KNOCK BACK has been said; heldLong: the far window's last hit was one of its own
+        uint8_t hour = 0;                            // how dark it is
+        uint16_t hits = 0;                           // yours
         uint32_t farAt = 0, wordsAt = 0, ringAt[gfx::kKnockRings] = {};
         bool farHit = false;
     } evening_;

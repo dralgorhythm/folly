@@ -53,13 +53,13 @@ struct UiFrameState {
     int voices[kSounds] = {};    // the voices each part has sounding (the MIXER meters)
     float level[kSounds] = {};   // what each lane adds to the mix, 0..1 of full scale (the MIX page; 0 elsewhere)
     int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
-    const int16_t* scope = nullptr; // what the lane on show just sounded like, after its effects: gfx/Spectrum.h's samples, null: can't be read (FX)
-    int scopeHead = 0;          // ... the oldest of them
     float duck = 0.0f;          // how far DUCK's envelope is down now, 0..1, its DEPTH in it (MIX and COLOUR; 0 elsewhere)
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
     uint32_t turnMs = kLongAgoMs;   // since a knob last turned
     int turnWay = 0;            // ... and which way: 1 up, -1 down
     int late = -1, lateValue = 0;   // a list knob turned fast: the page's picture still shows this knob at this value (Ui::pictureLater), -1 none
+    int swap = -1;              // ... or has left it `swapMs` ago (gfx::Swap), -1 none
+    uint32_t swapMs = kLongAgoMs;
     uint8_t shiftMap = 0;       // SHIFT held alone: how much of the panel map lies over the page (C2), in kShiftMapParts
     gfx::Moves moves;           // the clocks a scene goes by, for the selected lane
     gfx::Moments moments;       // the big moments of a set: what is in the air over HOME and the Worlds

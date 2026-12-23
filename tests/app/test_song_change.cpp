@@ -412,6 +412,24 @@ static void testLoudness() {
     ok(abs(m.value() - 80) <= 1, "nor what the match put on it: " + std::to_string(m.value()));
     m.forget();
     ok(m.value() == 0, "another song is heard afresh");
+    // Lanes held back (#1227): heard only while there is no better
+    bool thin = true;
+    const auto part = [&](float amp, double seconds) {
+        for (int b = 0; b < (int)(seconds * 44100 / 32); ++b) {
+            for (int i = 0; i < 32; ++i, ++t) l[i] = x[i] = amp * sinf(t * 2 * 3.14159265f * 1000 / 44100);
+            m.take(l, x, 32, 1.0f, [&] { return thin; });
+        }
+    };
+    part(0.07f, 10);
+    ok(m.thin() && abs(m.value() - 92) <= 1, "with lanes muted from the start their level is all there is: " + std::to_string(m.value()));
+    thin = false;
+    part(0.1f, 4);
+    ok(!m.thin() && m.value() == 0, "the lanes back, it is heard afresh");
+    part(0.1f, 4);
+    ok(abs(m.value() - 80) <= 1, "and says the whole song's level: " + std::to_string(m.value()));
+    thin = true;
+    part(0.07f, 40);
+    ok(!m.thin() && abs(m.value() - 80) <= 1, "which half a minute with lanes muted doesn't change: " + std::to_string(m.value()));
 }
 
 static void testSamplesLate() {

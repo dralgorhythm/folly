@@ -8,6 +8,7 @@
 
 #include <deque>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -76,9 +77,10 @@ struct MemPresets : PresetStorage {
         memcpy(index.data() + off, buf, len);
         return true;
     }
-    bool writeFile(const char* name, const uint8_t* buf, size_t n) override { files[name].assign(buf, buf + n); return true; }
+    bool writeFile(const char* name, const uint8_t* buf, size_t n) override { files[name].assign(buf, buf + n); changed.insert(std::string("PRS/") + name); return true; }
     bool fileExists(const char* name) override { return files.count(name) != 0; }
-    bool removeFile(const char* name) override { return files.erase(name) != 0; }
+    bool removeFile(const char* name) override { changed.insert(std::string("PRS/") + name); return files.erase(name) != 0; }
+    std::set<std::string> changed;   // what the player saved or deleted since the page last took it (wb_kept_next)
 };
 
 // PRISM's card bank pack (BANKS.NPK), a piece at a time (web/tools/make_data.py cuts it): the index is the pack's header, its section table and every
@@ -250,8 +252,52 @@ struct WebServices : HostServices {
     void throwSend(int lane, int slot, bool on) override;   // THROW: to the instrument (below, where it is declared)
     bool wavesDirty = false;
 
+    // ---- what the player keeps. The memory here is the card; the page copies every change to the browser's storage and gives it back at the next start
+    // (web/www/keep.js, wb_kept_next and wb_keep_give). A file has the name it would have on a card, more or less:
+    //   SONG00..29, WORK (the song as it was left), KIT/<name>, PRS/<file>, REC/<n>, MIDI.TXT, FINDS.TXT
+    std::set<std::string> changed;
+    static std::string songFile(int slot) { char n[8]; snprintf(n, sizeof(n), "SONG%02d", slot); return n; }
+    static std::string takeFile(int n) { char f[12]; snprintf(f, sizeof(f), "REC/%04d", n); return f; }
+    // A song a newer Folly wrote is no song to this one, but it is the player's: its slot is left alone, as the board leaves a file that is not its own
+    bool unreadable(int slot) {
+        SlotInfo si;
+        return !card[slot].empty() && !slotInfo(slot, si);
+    }
+    bool saveSlot(int slot, const Project& pj) override {
+        notOurs = unreadable(slot) ? slot : -1;
+        if (!HostServices::saveSlot(slot, pj)) return false;
+        changed.insert(songFile(slot));
+        return true;
+    }
+    bool deleteSlot(int slot) override {
+        if (unreadable(slot) || !HostServices::deleteSlot(slot)) return false;
+        changed.insert(songFile(slot));
+        return true;
+    }
+    bool keepWork(const Project& pj, const WorkPlace& at) override {
+        const std::vector<uint8_t> was = work;
+        const WorkPlace wasAt = workAt;
+        if (!HostServices::keepWork(pj, at)) return false;
+        if (work != was || workAt.slot != wasAt.slot || workAt.edited != wasAt.edited) changed.insert("WORK");
+        return true;
+    }
+    bool keepsPlaying() override { return true; }   // (a tab is closed without a STOP)
+    bool writeControllers(const char* text, size_t n) override { changed.insert("MIDI.TXT"); return HostServices::writeControllers(text, n); }
+    bool writeFinds(const char* text, size_t n) override { changed.insert("FINDS.TXT"); return HostServices::writeFinds(text, n); }
+    KitKept keepKit(const Kit& k, int& at) override {
+        const KitKept r = HostServices::keepKit(k, at);
+        if (r == KitKept::Kept) changed.insert(std::string("KIT/") + kitBank.at(at).name);
+        return r;
+    }
+    bool dropKit(int at) override {
+        const std::string name = kitBank.own(at) ? kitBank.at(at).name : "";
+        if (!HostServices::dropKit(at)) return false;
+        changed.insert("KIT/" + name);
+        return true;
+    }
+
     // REC: the firmware's own recorder. A browser has no line input, so a short drum loop made of the built-in samples comes in where the cable would, with a gap after it
-    // for AUTO to start on and AUTO STOP to end on. Takes stay in memory until the page goes.
+    // for AUTO to start on and AUTO STOP to end on.
     bool recAvailable() override { return true; }
     void recListen(const RecSettings& s, bool on) override {
         recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
@@ -273,7 +319,7 @@ struct WebServices : HostServices {
         if (c.autoCapture) linePos = (int)line.size() + kLineGap - (int)(kSr * 0.8);   // armed: the loop comes round in a moment and is taken whole
         return true;
     }
-    app::Toast recNoRoom() override { return app::Toast::NoRoomForTakes; }   // (the page is full of takes: a reload empties it)
+    app::Toast recNoRoom() override { return app::Toast::NoRoomForTakes; }   // (the page is full of takes)
     void recStop() override { recorder.stop(); }
     void recStatus(RecStatus& o) override {
         o.state = (uint8_t)recorder.state();
@@ -319,6 +365,8 @@ struct WebServices : HostServices {
     std::vector<float> line;
     std::vector<int16_t> take;
     std::deque<std::vector<int16_t>> kept;
+    std::map<std::string, const std::vector<int16_t>*> takes;   // by the name of its file
+    bool addTake(int number, const int16_t* frames, size_t n);
     uint32_t rx[2 * kBlock] = {};
     int linePos = 0, nextTake = 1;
     float lineGain = 1.0f;
@@ -482,19 +530,31 @@ bool WebServices::exportStep(ExportStatus& out) {
     return true;
 }
 
-int WebServices::recKeep() {
+// A take among the samples, under its number: a song names it "@REC0001", so the number is what must come back with it
+bool WebServices::addTake(int number, const int16_t* frames, size_t n) {
     SampleLib& lib = *W->lib;
-    if (recorder.state() != audio::Recorder::Done || lib.count >= kMaxSamples || !recorder.frames()) return -1;
-    kept.emplace_back(recorder.data(), recorder.data() + recorder.frames());
+    if (lib.count >= kMaxSamples || !n) return false;
+    kept.emplace_back(frames, frames + n);
     SampleItem& it = lib.items[lib.count];
     memset(&it, 0, sizeof(it));
-    snprintf(it.name, sizeof(it.name), "REC%04d", nextTake++);
+    snprintf(it.name, sizeof(it.name), "REC%04d", number);
     it.cat = (uint8_t)lib.addCategory("REC");
     it.length = (uint32_t)kept.back().size();
     it.rate = (uint32_t)kSr;
     it.data = kept.back().data();
+    takes[takeFile(number)] = &kept.back();
+    if (number >= nextTake) nextTake = number + 1;
+    ++lib.count;
+    return true;
+}
+
+int WebServices::recKeep() {
+    if (recorder.state() != audio::Recorder::Done) return -1;
+    const int number = nextTake;
+    if (!addTake(number, recorder.data(), recorder.frames())) return -1;
+    changed.insert(takeFile(number));
     recorder.clear();
-    return lib.count++;
+    return W->lib->count - 1;
 }
 
 bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
@@ -530,6 +590,7 @@ EMSCRIPTEN_KEEPALIVE void wb_init() {
     makeDefaultProject(*W->pj);
     buildFactorySamples(*W->lib, W->factory.data(), W->factory.size());
     setSampleLib(W->lib);
+    W->sv.lib = W->lib;   // (a song's file names its samples: their numbers change from one start to the next)
     W->sv.makeLine(*W->lib);
     presetsInit(new PresetInfo[kPresetCap], kPresetCap);
     W->ui = new Ui(*W->pj, W->tp, *W->lib, W->sv);
@@ -582,6 +643,104 @@ EMSCRIPTEN_KEEPALIVE int wb_kit_add(const uint8_t* data, int n) {
     return kit && readKit(file, scratch, *kit, W->lib) && W->sv.kitBank.add() ? 1 : 0;
 }
 EMSCRIPTEN_KEEPALIVE int wb_kit_alts(const uint8_t* text, int n) { return n > 0 && W->alts.parse((const char*)text, (size_t)n) > 0 ? 1 : 0; }
+
+// ---- what the player keeps (WebServices::changed): the page takes every file that changed, and gives them all back at the next start.
+// Giving comes after the samples and the kits of the release and before wb_presets_ready, in this order: REC, PRS, KIT, the texts, SONG, WORK; then wb_keep_open.
+static std::string gKeptName;
+static std::vector<uint8_t> gKept;
+// The next file that changed since the page last asked, or null; wb_kept_data and wb_kept_size are its bytes, none when it was deleted
+EMSCRIPTEN_KEEPALIVE const char* wb_song_name() { return W->pj->name; }
+EMSCRIPTEN_KEEPALIVE const char* wb_kept_next() {
+    WebServices& sv = W->sv;
+    std::set<std::string>& from = sv.changed.empty() ? W->presets.changed : sv.changed;
+    if (from.empty()) return nullptr;
+    gKeptName = *from.begin();
+    from.erase(from.begin());
+    gKept.clear();
+    const std::string kind = gKeptName.substr(0, 4), rest = gKeptName.size() > 4 ? gKeptName.substr(4) : "";
+    if (kind == "SONG") gKept = sv.card[atoi(rest.c_str())];
+    else if (kind == "WORK") {   // the slot it came from and whether it was edited since, then the song
+        gKept = {(uint8_t)sv.workAt.slot, (uint8_t)((uint16_t)sv.workAt.slot >> 8), (uint8_t)sv.workAt.edited, 0};
+        gKept.insert(gKept.end(), sv.work.begin(), sv.work.end());
+    } else if (kind == "PRS/") {
+        const auto it = W->presets.files.find(rest);
+        if (it != W->presets.files.end()) gKept = it->second;
+    } else if (kind == "KIT/") {
+        const int at = sv.kitBank.find(rest.c_str());
+        if (at >= 0 && sv.kitBank.own(at)) {
+            static std::vector<uint8_t> room(1 << 20);
+            gKept.assign(room.begin(), room.begin() + encodeKit(sv.kitBank.at(at), room.data(), (uint32_t)room.size(), W->lib));
+        }
+    } else if (kind == "REC/") {
+        const auto it = sv.takes.find(gKeptName);
+        if (it != sv.takes.end()) gKept.assign((const uint8_t*)it->second->data(), (const uint8_t*)(it->second->data() + it->second->size()));
+    } else {
+        const std::string& text = gKeptName == "MIDI.TXT" ? sv.controllers : sv.finds;
+        gKept.assign(text.begin(), text.end());
+    }
+    return gKeptName.c_str();
+}
+EMSCRIPTEN_KEEPALIVE const uint8_t* wb_kept_data() { return gKept.data(); }
+EMSCRIPTEN_KEEPALIVE int wb_kept_size() { return (int)gKept.size(); }
+// A file from the last time (n 0: one the player deleted). 1: taken. What this build can't read stays in the browser's storage as it is
+EMSCRIPTEN_KEEPALIVE int wb_keep_give(const char* file, const uint8_t* data, int n) {
+    WebServices& sv = W->sv;
+    const std::string name = file, kind = name.substr(0, 4), rest = name.size() > 4 ? name.substr(4) : "";
+    if (n < 0) return 0;
+    if (kind == "SONG") {
+        const int slot = atoi(rest.c_str());
+        if (slot < 0 || slot >= kCardSlots) return 0;
+        sv.card[slot].assign(data, data + n);
+        return sv.unreadable(slot) ? 0 : 1;
+    }
+    if (kind == "WORK") {
+        if (n < 4) return 0;
+        sv.workAt = {(int16_t)(data[0] | data[1] << 8), data[2] != 0};
+        sv.work.assign(data + 4, data + n);
+        return 1;
+    }
+    if (kind == "PRS/") {
+        if (n) W->presets.files[rest].assign(data, data + n);
+        else W->presets.files.erase(rest);
+        return 1;
+    }
+    if (kind == "KIT/") {
+        static Project scratch;
+        static Kit kit;
+        const std::vector<uint8_t> bytes(data, data + n);
+        MemSource from(bytes);
+        int at = 0;
+        return readKit(from, scratch, kit, W->lib) && sv.HostServices::keepKit(kit, at) == KitKept::Kept ? 1 : 0;
+    }
+    if (kind == "REC/") {
+        std::vector<int16_t> frames((size_t)n / 2);
+        memcpy(frames.data(), data, frames.size() * 2);
+        return sv.kept.size() < 64 && sv.addTake(atoi(rest.c_str()), frames.data(), frames.size()) ? 1 : 0;
+    }
+    if (name != "MIDI.TXT" && name != "FINDS.TXT") return 0;
+    (name == "MIDI.TXT" ? sv.controllers : sv.finds).assign((const char*)data, (size_t)n);
+    return 1;
+}
+// Everything has been given and the presets are read: the page opens on the song as it was left, as the board does at power-on. 1: it did
+EMSCRIPTEN_KEEPALIVE int wb_keep_open() {
+    W->ui->readControllers();
+    if (W->sv.work.empty()) {   // a first visit: Folly's own song is not work to keep until something changes
+        W->sv.HostServices::keepWork(W->ui->clean(), {(int16_t)W->ui->loadedSlot(), W->ui->edited()});
+        return 0;
+    }
+    MemSource from(W->sv.work);
+    int missing = 0;
+    if (!readProject(from, W->sv.scratch, *W->pj, W->lib, &missing)) { W->ui->say(Toast::FileUnreadable); return 0; }
+    W->ui->startedOn(W->sv.workAt);
+    if (missing) W->ui->say(Toast::SamplesMissing, missing);
+    else W->ui->say(Toast::Resumed, W->pj->name);
+    return 1;
+}
+// The page is being hidden or closed: the song as it is now, without the wait a card needs
+EMSCRIPTEN_KEEPALIVE void wb_keep_now() {
+    if (W->ui->exporting()) return;
+    W->sv.keepWork(W->ui->clean(), {(int16_t)W->ui->loadedSlot(), W->ui->edited()});
+}
 
 // ---- the library
 EMSCRIPTEN_KEEPALIVE int wb_preset_count() { return presetCount(); }

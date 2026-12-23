@@ -2,6 +2,7 @@
 // fetches the preset library and the wavetable banks it needs, and answers the page's messages.
 const MODULE = self.location.search.includes("hr=1") ? "drumboy_hr" : "drumboy";   // ?hr=1: the effects at half the sample rate
 importScripts(MODULE + ".js");
+importScripts("keep.js");         // Keep: what the player makes, in the browser's storage
 importScripts("web-state.js");   // STATE: how many values wb_state gives (made from web/src/WebState.def)
 
 const BLOCK = 128, AHEAD = 1536;   // frames per render call; how far ahead of the sound card the ring is kept
@@ -110,12 +111,38 @@ function loadKits(buf) {
   for (const [name, bytes] of filesOf(buf)) if (!withBytes(bytes, name === "ALTS.TXT" ? M._wb_kit_alts : M._wb_kit_add)) throw new Error(name + " does not read");
 }
 
+function named(name, bytes, fn) {   // a file into the module: its name and its bytes
+  const np = cstr(name);
+  try { return withBytes(bytes, (ptr, n) => fn(np, ptr, n)); } finally { M._free(np); }
+}
+
+// ---- what the player keeps (keep.js)
+const giveKept = (name, bytes) => { if (!named(name, bytes, M._wb_keep_give)) console.warn(name + " does not read here; it stays in the storage"); };
+let opened = false;   // the last time's files are in: what changes from here on is the player's
+let touched = 0;      // when a hand last moved something that is not kept yet
+const HANDS = new Set(["key", "layer", "turn", "knob", "trackerNote", "master"]), REST_MS = 700;
+// The firmware keeps the song at a stop, as a card needs. A tab can go at any moment, and a page that is closing gets no time to write: so the song is also
+// kept whenever the hands have rested, playing or not.
+function lookForWork() {
+  if (touched && performance.now() - touched > REST_MS) { touched = 0; M._wb_keep_now(); }
+  return keep();
+}
+async function keep() {
+  if (!opened) return;
+  for (let p; (p = M._wb_kept_next());) Keep.put(M.UTF8ToString(p), new Uint8Array(mem(), M._wb_kept_data(), M._wb_kept_size()).slice());
+  try { if (await Keep.flush()) postMessage({ ev: "kept", state: "kept" }); } catch (e) { postMessage({ ev: "kept", state: "full" }); }
+}
+function openKept(state) {
+  Keep.giveRest(giveKept);
+  if (!M._wb_keep_open()) Keep.setAside();
+  opened = true;
+  setInterval(lookForWork, 250);
+  postMessage({ ev: "kept", state: state || "ready" });
+}
+
 function loadLibrary(buf) {
-  for (const [name, bytes] of filesOf(buf)) {
-    const np = cstr(name);
-    withBytes(bytes, (ptr, n) => M._wb_preset_add(np, ptr, n));
-    M._free(np);
-  }
+  for (const [name, bytes] of filesOf(buf)) named(name, bytes, M._wb_preset_add);
+  Keep.giveFirst(giveKept);
   M._wb_presets_ready();
   const list = [];
   for (let k = 0, n = M._wb_preset_count(); k < n; ++k) {
@@ -161,6 +188,7 @@ function pump() {
 onmessage = async (e) => {
   const m = e.data;
   if (!M && m.cmd !== "init") return;   // (a new worker: the page's meters ask before it has started)
+  if (HANDS.has(m.cmd)) touched = performance.now();
   try {
     switch (m.cmd) {
       case "init": {
@@ -170,6 +198,7 @@ onmessage = async (e) => {
         samples.catch(() => {});
         const kits = fetchBytes("data/kits.bin");
         kits.catch(() => {});
+        const kept = m.keep ? Keep.open() : null;
         const code = await fetchModule(MODULE + ".wasm");
         M = await createDrumboy({ instantiateWasm(imports, done) { WebAssembly.instantiate(code, imports).then((i) => done(i, code)); return {}; } });
         M._wb_init();
@@ -180,8 +209,10 @@ onmessage = async (e) => {
         pL = M._malloc(BLOCK * 4); pR = M._malloc(BLOCK * 4);
         loadBankIndex().catch(noBank);   // (not waited for: the page opens without it)
         await loadSampleIndex(samples).catch((e) => noSample(e + " (the built-in samples play)"));   // (waited for: a preset finds its sample by name)
+        const keptState = await kept;   // (null: the bench keeps nothing)
         const list = loadLibrary(await library);
         await kits.then(loadKits).catch((e) => postMessage({ ev: "error", msg: "kits: " + e }));
+        if (m.keep) openKept(keptState);
         postMessage({ ev: "ready", list });
         pump();
         break;
@@ -198,6 +229,11 @@ onmessage = async (e) => {
       case "turn": M._wb_turn(m.enc, m.d); break;
       case "knob": M._wb_knob_to(m.enc, m.to); break;
       case "trackerNote": M._wb_tracker_note(m.offset); break;
+      case "keepNow": if (opened) { M._wb_keep_now(); await keep(); } break;
+      case "copyOut": M._wb_keep_now(); await keep(); postMessage({ ev: "copy", blob: await Keep.copyOut() }); break;
+      case "copyIn":
+        try { await Keep.copyIn(m.bytes); postMessage({ ev: "copied" }); } catch (e) { postMessage({ ev: "copied", why: e.message }); }
+        break;
       case "stats": postMessage({ ev: "stats", peakL: M._wb_peak(0), peakR: M._wb_peak(1), voices: M._wb_voices() }); M._wb_clear_peaks(); break;
       case "frame": {
         if (M._wb_export_count() > 0) {
@@ -219,7 +255,7 @@ onmessage = async (e) => {
         const knobs = Array.from(new Float32Array(mem(), kb, 8));
         M._free(kb);
         fetchMissing();
-        postMessage({ ev: "frame", px: px.buffer, rev: M._wb_revision(), leds: M._wb_layer_leds(Date.now() >>> 0), knobs, state }, [px.buffer]);
+        postMessage({ ev: "frame", px: px.buffer, rev: M._wb_revision(), leds: M._wb_layer_leds(Date.now() >>> 0), knobs, state, song: M.UTF8ToString(M._wb_song_name()) }, [px.buffer]);
         break;
       }
     }

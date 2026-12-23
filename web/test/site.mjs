@@ -6,6 +6,7 @@ import fs from "node:fs";
 import zlib from "node:zlib";
 import os from "node:os";
 import path from "node:path";
+import { hands } from "./hands.mjs";
 const args = process.argv.slice(2);
 const base = (args[0] && !args[0].startsWith("--") ? args[0] : "http://localhost:8765/").replace(/\/?$/, "/");
 const shots = args.includes("--shots") ? args[args.indexOf("--shots") + 1] : null;
@@ -30,7 +31,14 @@ async function ev(e) {
   return r.result.value;
 }
 const until = async (e, ms = 8000, what = e) => { const t0 = Date.now(); for (;;) { if (await ev(e)) return true; if (Date.now() - t0 > ms) { ok(false, "timed out waiting for: " + what); return false; } await sleep(40); } };
-async function goto(page) { problems.length = 0; await ev("window.__leaving = 1"); await call("Page.navigate", { url: new URL(page, base).href }); await until("!window.__leaving && document.readyState === 'complete'"); }   // (the mark goes with the old page: its readyState says nothing about the new one)
+// `kept`: with what the page kept there the last time; else as a first visit (web/www/keep.js)
+async function goto(page, kept = false) {
+  if (!kept && page === "online.html") {
+    await call("Page.navigate", { url: "about:blank" });   // (the page that is left keeps its song as it goes)
+    await until("location.href === 'about:blank'");
+    await call("Storage.clearDataForOrigin", { origin: new URL(base).origin, storageTypes: "indexeddb" });
+  }
+  problems.length = 0; await ev("window.__leaving = 1"); await call("Page.navigate", { url: new URL(page, base).href }); await until("!window.__leaving && document.readyState === 'complete'"); }   // (the mark goes with the old page: its readyState says nothing about the new one)
 // after a click that leaves the page: the new page is the one asked for and has loaded (its menu comes from site.js, at the end of the body: on a slow
 // host the address changes well before it is there, #62)
 const landed = (page) => until(`location.pathname.endsWith(${JSON.stringify(page)}) && document.readyState === "complete"`, 8000, "landing on " + page);
@@ -165,7 +173,7 @@ async function startPage() {
   else await films();
   await click('#bar nav a[href="online.html"]');
   await landed("online.html");
-  await click('#bar .logo');
+  await click("#more"); await click('#bar nav a[href="index.html"]');   // (Online Folly has the pages in its menu)
   await landed("index.html");
   await viewport(1366, 768); await goto("index.html"); await wide("start, laptop");
   for (const w of [360, 390]) { await viewport(w, 800, true); await goto("index.html"); await wide(`start, phone ${w}`); }
@@ -205,14 +213,14 @@ async function onlinePage() {
   await frames();
   ok(await ev(`[${WS.preset}].every((i) => window.__st[i] === -1)`), "online: it boots as the hardware does, with no preset forced onto a sound");
   await shot("online_laptop");
-  await click("#start");
-  await until("Nemesis.started", 6000, "the audio to start");
   ok(await ev(`[...document.querySelectorAll("#plate .key")].length`) === 42, "online: the panel has its keys");
+  ok(await text("#song") !== "Folly" && await text("#song") !== "", "online: the song's name is at the top: " + await text("#song"));
   await plateIntact("online");
   const off = await ev(`window.__st[${PLAYING}]`);
   ok(off === 0, "online: it boots stopped");
   await click('[aria-label="PLAY"]');
   await until(`window.__st[${PLAYING}] === 1`, 3000, "PLAY to reach the firmware");
+  await until("Nemesis.started", 6000, "the first key to start the sound");
   await click('[aria-label="STOP"]');
   await until(`window.__st[${PLAYING}] === 0`, 3000, "STOP to reach the firmware");
   const bpm = await ev(`window.__st[${BPM}]`);
@@ -225,10 +233,13 @@ async function onlinePage() {
   await trackerKeys();
   ok(await ev(`(() => { const c = document.querySelector("#screen").getContext("2d").getImageData(0, 0, 960, 540).data; const seen = new Set(); for (let i = 0; i < c.length; i += 4000) seen.add(c[i]); return seen.size > 3; })()`), "online: the firmware's screen is drawn");
   ok(problems.length === 0, "online: still clean after playing: " + problems.join(" | "));
-  await viewport(390, 844, true); await goto("online.html"); await wide("online, phone");
-  ok(await ev(`getComputedStyle(document.querySelector(".wide-note")).display`) === "block", "online, phone: it says it needs a wide screen");
-  for (const [w, h, least] of [[844, 390, 30], [667, 330, 26], [800, 600, 30], [1280, 720, 44]]) {   // a phone on its side, a small window, a laptop
-    await viewport(w, h, w < 860 && h < 500); await goto("online.html");
+  await click("#more");
+  ok(await ev(`document.querySelector("#menu").matches(":popover-open") && document.querySelector("#panelKeysHelp").getBoundingClientRect().height > 100`), "online: the menu opens, with the computer's keys in it");
+  await key("Escape", "Escape", 27);
+  ok(await ev(`!document.querySelector("#menu").matches(":popover-open")`), "online: and Escape closes it");
+  for (const [w, h] of [[390, 844], [393, 727], [360, 640], [844, 390], [844, 340], [667, 330]]) await folded(w, h);   // a phone upright, with the browser's bars and a small one; then on its side
+  for (const [w, h, least] of [[800, 600, 30], [1280, 720, 44]]) {   // a small window, a laptop
+    await viewport(w, h); await goto("online.html");
     const name = `online, ${w}x${h}`;
     await wide(name);
     ok(await ev(`(() => { const p = document.querySelector("#plate").getBoundingClientRect(); return p.top >= 0 && p.left >= 0 && p.bottom <= innerHeight && p.right <= innerWidth; })()`), name + ": the whole panel is in the window");
@@ -237,6 +248,73 @@ async function onlinePage() {
   }
   await viewport(1400, 950);
   await arrival();
+}
+
+// The panel folded for a phone (web/www/play.css): everything is in the window and big enough, nothing lies on anything else, the ten lanes are one row, and
+// with "All keys" out every key of the instrument is there. A key added to the panel and forgotten in play.css fails here.
+async function folded(w, h) {
+  const name = `online, phone ${w}x${h}`;
+  await viewport(w, h, true); await goto("online.html"); await wide(name);
+  const look = () => ev(`[...document.querySelectorAll("#plate .key, #plate .enc, #plate .bezel, #allKeys, #more")].map((e) => { const r = e.getBoundingClientRect(); return { n: e.dataset.key || e.id || "screen", x: r.x, y: r.y, w: r.width, h: r.height, enc: e.classList.contains("enc"), lane: e.classList.contains("step") }; }).filter((r) => r.w)`);
+  const sound = (all, what, least) => {
+    const out = all.filter((r) => r.x < -0.5 || r.y < -0.5 || r.x + r.w > w + 0.5 || r.y + r.h > h + 0.5).map((r) => r.n);
+    ok(out.length === 0, `${name}, ${what}: all of it is in the window: ${out.join(" ")}`);
+    const over = [];
+    all.forEach((a, i) => all.slice(i + 1).forEach((b) => { if (a.x + a.w - b.x > 1 && b.x + b.w - a.x > 1 && a.y + a.h - b.y > 1 && b.y + b.h - a.y > 1) over.push(a.n + " and " + b.n); }));
+    ok(over.length === 0, `${name}, ${what}: nothing lies on anything else: ${over.join(", ")}`);
+    const small = all.filter((r) => r.n !== "screen" && Math.min(r.w, r.h) < (r.lane ? 30 : least)).map((r) => `${r.n} ${r.w.toFixed()}x${r.h.toFixed()}`);
+    ok(small.length === 0, `${name}, ${what}: a thumb finds every key: ${small.join(", ")}`);
+    const lanes = all.filter((r) => r.lane);
+    ok(lanes.length === 10 && lanes.every((r) => r.y === lanes[0].y), `${name}, ${what}: the ten lanes are one row`);
+  };
+  const played = await look();
+  sound(played, "folded", 36);
+  ok(played.filter((r) => r.enc).length === 8, name + ": the eight knobs are out");
+  await click("#allKeys");
+  const all = await look();
+  sound(all, "all keys", 36);
+  const lost = (await ev("Object.keys(plateKeys)")).filter((n) => !/^[TB][1-4]$/.test(n) && !all.some((r) => r.n === n));
+  ok(lost.length === 0, name + ": every key is there with all keys out: " + lost.join(" "));
+  await click('[data-key="WORLD"]');
+  ok(await ev(`!document.querySelector("#plate").classList.contains("open")`), name + ": choosing a page folds the keys again");
+}
+
+// What the player makes is there when the page is opened again, goes into a copy and comes out of one
+async function keptPage() {
+  await viewport(1400, 950);
+  await goto("online.html");
+  await frames();
+  const bpm = () => ev(`window.__st[${BPM}]`), says = () => text("#keptState");
+  const turnTo = async (dy) => { const was = await bpm(); await wheel('[title="T1"]', dy, 3); await until(`window.__st[${BPM}] !== ${was}`, 3000, "the tempo to change"); await sleep(1500); return bpm(); };   // (a rest: then it is kept)
+  await until(`/stay in this browser/.test(document.querySelector("#keptState").textContent)`, 3000, "the page to say where the songs are");
+  const first = await turnTo(-40);
+  await goto("online.html", true);
+  await frames();
+  ok(await bpm() === first, "kept: the song is there when the page is opened again: " + await bpm() + ", left at " + first);
+  // a copy, taken now, and opened after the song has changed
+  await ev(`window.__copy = null; { const make = URL.createObjectURL; URL.createObjectURL = (b) => { b.arrayBuffer().then((x) => (window.__copy = Array.from(new Uint8Array(x)))); return make(b); }; } 1`);
+  await click("#more"); await click("#copyOut");
+  await until("window.__copy", 5000, "a copy to be handed over");
+  const copy = await ev("window.__copy");
+  ok(String.fromCharCode(...copy.slice(0, 12)) === "FOLLY COPY 1", "kept: the copy says what it is");
+  const second = await turnTo(40);
+  ok(second !== first, "kept: the song has changed since the copy");
+  const openFile = (bytes) => ev(`(() => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(${JSON.stringify(bytes)})], "My Folly.folly")); const f = document.querySelector("#copyFile"); f.files = d.files; f.dispatchEvent(new Event("change")); })()`);
+  await openFile(copy.slice(0, -5));
+  await until(`/cut short/.test(document.querySelector("#toast").textContent)`, 3000, "a damaged copy to be refused");
+  ok(await bpm() === second, "kept: and nothing has changed");
+  dialogs.length = 0;
+  await ev("window.__leaving = 1");
+  await openFile(copy);
+  await until("!window.__leaving && document.readyState === 'complete'", 8000, "the page to start again on the copy");
+  ok(dialogs.length === 1 && /replaces/.test(dialogs[0].message), "kept: it asks before it replaces the songs here");
+  await frames();
+  ok(await bpm() === first, "kept: the copy's song is the one that plays: " + await bpm());
+  // a second page on the same browser plays, and says it keeps nothing
+  await ev(`(() => { const f = document.createElement("iframe"); f.id = "twin"; f.src = "online.html"; document.body.append(f); })()`);
+  await until(`/another tab/.test(document.querySelector("#twin").contentDocument?.querySelector("#keptState")?.textContent)`, 20000, "a second page to say it keeps nothing");
+  ok(/stay in this browser/.test(await says()), "kept: the first page still does");
+  ok(problems.length === 0, "kept: the console is clean: " + problems.join(" | "));
 }
 
 // Online Folly before the engine is up, and where it never will be. The page's Worker is wrapped before the page's own script runs.
@@ -343,7 +421,7 @@ async function exportPanel() {
   await viewport(1400, 950);
   await goto("online.html");
   await frames();
-  await click("#start");
+  await ev("Nemesis.startAudio()");
   await until("Nemesis.started", 6000, "the audio to start");
   await click(plateSel("PROJECTS")); await sleep(150);
   await wheel(plateSel("B1"), -40, 100); await sleep(200);   // (well past the list's length: it stops at the last row)
@@ -487,7 +565,7 @@ async function key(name, code, vk) {
     else if (d.method === "Log.entryAdded" && d.params.entry.level === "error") problems.push(d.params.entry.text + " " + (d.params.entry.url || ""));
   };
   for (const dom of ["Runtime", "Log", "Page", "DOM"]) await call(dom + ".enable");
-  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
+  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport })], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
     if (only && only !== name) continue;
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
   }

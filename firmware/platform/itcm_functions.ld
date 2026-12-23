@@ -1,6 +1,6 @@
 /* tools/gen_itcm.py: 104 functions, about 30716 B, picked from 72 scenes' cache misses */
 *(.text._ZN2fx4Duck3hitEi)
-*(.text._ZN2fx4Duck6renderEPfii)
+*(.text._ZN2fx4Duck6struckEPfii)
 *(.text._ZN2fx4Duck7endCallEv)
 *(.text._ZN2fx7FxDelay3runILi0EEEfPKfS3_PfS4_iff)
 *(.text._ZN2fx7FxPlate6stagedILb0EEEvPKfPfS4_if)
@@ -30,7 +30,7 @@
 *(.text._ZN5audio10Instrument10stampBlockEv)
 *(.text._ZN5audio10Instrument11renderLanesEii.part.0)
 *(.text._ZN5audio10Instrument13startLaneNoteERKNS0_2EvE)
-*(.text._ZN5audio10Instrument13updateListensEv)
+*(.text._ZN5audio10Instrument12updateMoversEi)
 *(.text._ZN5audio10Instrument14renderSamplersEi)
 *(.text._ZN5audio10Instrument7sendOffEi)
 *(.text._ZN5audio10Instrument9allocNoteEiib)

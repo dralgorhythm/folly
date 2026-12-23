@@ -43,6 +43,9 @@ static std::vector<PartDesc> randomParts(int n) {
 
 static void testCosts() {
     CHECK(kPlainCycles > 0 && kVoiceBudget >= 15);                             // the board holds the 3 x 5 voices the panel allows
+    // the budget is what the clock it ships with (520 MHz, firmware/CMakeLists.txt DBOY_CPU_520) leaves between idle and the governor's line
+    const double units = (0.85 - 0.039) * 520e6 / 44100.0 / (kPlainCycles * 1.2);
+    CHECK(kVoiceBudget - units < 0.5 && units - kVoiceBudget < 0.5);
     CHECK(kSamplerVoice > 0.0f && kCostReverb > 0.0f && kCostAmp[0] == 0.0f);
     CHECK(ampCost(0, true) == 0.0f && ampCost(2, true) < ampCost(1));          // LITE is cheaper than any whole model
     NEAR(partCost(sound(3, 0, 2)), 3.0f * 1.6f + 0.2f, 1e-5);                  // the voices, and the lane once

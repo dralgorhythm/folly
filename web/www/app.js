@@ -1,5 +1,6 @@
 // The panel's pages: Online Folly and the preset bench with the panel on a tab. The sound is made in engine-worker.js; this file builds the parts of the page's script and joins them.
 //   app-engine.js   the engine worker and its ring          app-audio.js    the audio graph          app-export.js   EXPORT's files to the computer
+//   app-keep.js     the songs kept in this browser
 //   app-player.js   the bench's note patterns and piano     app-library.js  the preset list         app-verdicts.js the listening verdicts
 //   app-panel.js    the meter, the screen and the plate     app-bench.js    the bench's controls
 // Each part owns its state and is told what it needs; nothing is shared but what is passed. (A module script: it runs when the page is parsed, after the classic scripts before it.)
@@ -7,6 +8,7 @@ import { $, BENCH, toast } from "./app-dom.js";
 import { createEngine } from "./app-engine.js";
 import { createAudio } from "./app-audio.js";
 import { createExporter } from "./app-export.js";
+import { createKeeper } from "./app-keep.js";
 import { createPlayer } from "./app-player.js";
 import { createLibrary } from "./app-library.js";
 import { createVerdicts } from "./app-verdicts.js";
@@ -16,15 +18,33 @@ import { createBench, pianoLights } from "./app-bench.js";
 let audioOn = "audio off";   // what the strip says of the sound once the engine is up
 const setMaster = () => engine.send({ cmd: "master", v: +$("#master").value });
 
+let songShown = null;
+function showSong(name) {   // the song's name as a title: the firmware's letters are all capitals
+  if (name === songShown) return;
+  songShown = name;
+  $("#song").textContent = name.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()) || "New song";
+}
+
 // ---- the parts
 const exporter = createExporter();
+const keeper = createKeeper({ send: (m) => engine.send(m), toast });
 const engine = createEngine({
+  keep: keeper.here,
   handlers: {
+    kept: keeper.state,
+    copy: keeper.copy,
+    copied: keeper.copied,
     export: (m) => exporter.save(m.files),
     ready: onReady,
     loaded: (m) => bench.onLoaded(m),
     stats: (m) => panel.stats(m),
-    frame: (m) => panel.frame(m),
+    frame: (m) => {
+      panel.frame(m);
+      const master = $("#master");   // (the level is the song's: the slider follows it, and a hand on the slider sets it)
+      if (BENCH) return;
+      if (!master.matches(":active")) master.value = readState(m.state).master;
+      showSong(m.song);
+    },
     loading: (m) => panel.loading(m),
     error: (m) => { console.error(m.msg); if (!engine.ready) { panel.failed("Folly did not load. Reload the page to try again, or use a current Chrome, Edge, Firefox or Safari."); $("#audioState").textContent = "did not load"; return; } toast("engine error: " + m.msg.split("\n")[0], 6000); },
   },
@@ -35,8 +55,7 @@ const audio = createAudio({
     audioOn = "audio on · " + ctx.sampleRate + " Hz";
     if (engine.ready) $("#audioState").textContent = audioOn;
     document.querySelector(".dot").classList.add("live");
-    $("#start").style.display = "none";
-    setMaster();
+    if (BENCH) { $("#start").style.display = "none"; setMaster(); }
   },
   onUnderruns: (n) => { $("#audioState").textContent = "audio on · underruns " + n; },
   onFail: (e) => toast("The sound did not start: " + e.message + ". Press again.", 6000),
@@ -54,7 +73,7 @@ function onReady(m) {
   $("#audioState").textContent = audioOn;
   panel.ready();
   if (BENCH) library.buildList();
-  if (!BENCH) { setMaster(); return; }
+  if (!BENCH) return;
   bench.onReady(m);
 }
 
@@ -74,8 +93,9 @@ function wire() {
   panel.buildKeys();
   $("#audioState").textContent = "loading";
   plateNote("Loading");
-  $("#start").onclick = () => audio.start();
+  if ($("#start")) $("#start").onclick = () => audio.start();   // (Online Folly has no such button: its first key starts the sound)
   $("#master").oninput = (e) => engine.send({ cmd: "master", v: +e.target.value });
+  keeper.wire();
   setInterval(panel.tick, 80);
   if (BENCH) bench.wire();
 }
@@ -91,4 +111,4 @@ window.Nemesis = {
 };
 
 wire();
-if (!engine.start()) { noEngineNote(); panel.failed(""); $("#audioState").textContent = "no sound here"; $("#start").style.display = "none"; }
+if (!engine.start()) { noEngineNote(); panel.failed(""); $("#audioState").textContent = "no sound here"; if (BENCH) $("#start").style.display = "none"; }

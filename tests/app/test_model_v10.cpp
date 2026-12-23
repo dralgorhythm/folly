@@ -59,9 +59,9 @@ static bool valid(const Project& pj) {
         for (int i = 0; i < engines::colour::kParams; ++i)
             REQ(inRange(s.colour[i], engines::colour::kParamDefs[i].lo, engines::colour::kParamDefs[i].hi));
         for (int i = engines::colour::kParams; i < cap::kColourParams; ++i) REQ(s.colour[i] == 0);
-        for (const Listen& l : s.listens)
-            REQ(l.source < kListenSources && l.slot < cap::kWorldSlots && l.index < cap::kReadings && l.mode < kListenModes &&
-                inRange(l.depth, lim::kDepth.lo, lim::kDepth.hi));
+        for (const app::Mover& m : s.movers)
+            REQ(inRange(m.depth, lim::kDepth.lo, lim::kDepth.hi) && inRange(m.rate, -app::kMostCentiHz, app::kSlowestTicks) && inRange(m.skew, -1000, 1000) &&
+                m.phase < app::kMoverPhase && m.fade <= app::kMoverFade);
     }
     for (const Ground& g : pj.grounds) {
         REQ(inRange(g.bars, 1, cap::kGroundBars) && g.rampBars <= cap::kGroundBars);

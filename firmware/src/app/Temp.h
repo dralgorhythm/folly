@@ -268,11 +268,11 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t sampler
             scope(s + offsetof(Sound, params) + (kGlob + kParamsPerPage) * 2, (cap::kSoundParams - kGlob - kParamsPerPage) * 2, 2, false);
         } else scope(s + offsetof(Sound, params), cap::kSoundParams * 2, 2, false);
         scope(s + offsetof(Sound, colour), sizeof(Sound::colour), 2, false);
-        for (int k = 0; k < cap::kListenPoints; ++k) {   // a column's source, slot, reading and mode are setup; its DEPTH is played
-            const size_t c = s + offsetof(Sound, listens) + (size_t)k * sizeof(Listen);
-            guard(c, offsetof(Listen, depth));
-            scope(c + offsetof(Listen, depth), 2, 2, true);
-            static_assert(offsetof(Listen, depth) + 2 == sizeof(Listen), "DEPTH ends a LISTEN column");
+        for (int k = 0; k < cap::kMovers; ++k) {   // a mover's source, target and shape are setup; its DEPTH is played
+            const size_t c = s + offsetof(Sound, movers) + (size_t)k * sizeof(Mover);
+            guard(c, offsetof(Mover, depth));
+            scope(c + offsetof(Mover, depth), 2, 2, true);
+            guard(c + offsetof(Mover, rate), sizeof(Mover) - offsetof(Mover, rate));
         }
         guard(s + offsetof(Sound, engine), offsetof(Sound, mute) - offsetof(Sound, engine));   // engine, preset, VOICES, PRIORITY (mute: a landing's)
         guard(s + offsetof(Sound, midiCh), 2);

@@ -2,7 +2,6 @@
 #define __APP_MODES_FXMODE_H
 
 #include "app/modes/ModeController.h"
-#include "engines/ColourParams.h"
 
 namespace app {
 
@@ -40,14 +39,12 @@ class FxMode final : public ModeController {
     void setFace(int f);
     int row() const { return row_; }
     int laneColour(int param) const;   // LaneColour's value now: the step's lock, else the lane's own
-    void turnLane(int lane, const Bind& bd, int d);   // a LaneColour knob on one lane: several lane keys held turn together
     bool anyDuck() const;
     static const char* rowName(int row);
     // The knobs of a SLOTS row, packed as above (-1: an empty knob, e.g. MODEL while the slot holds the chorus). Returns how many.
     static int rowKnobs(const Project& pj, int row, int out[kKnobs]);
-    // The lane's page: a value of its COLOUR a knob, -1: not in COLOUR yet (issue 1186)
-    static constexpr int8_t kLane[kKnobs] = {engines::colour::DRIVE, -1, -1, -1, -1, engines::colour::DUCK, engines::colour::DELAY, engines::colour::REVERB};
     static int rowOff(const Project& pj, int row);   // the effect the row can switch off for a Ground (FxOff), -1: none
+    static int deskKnobs(const Project& pj, int out[kKnobs]);
     void entered();   // the FX key from another mode: a step's lock opens on the desk; the toast names the face
 
    private:

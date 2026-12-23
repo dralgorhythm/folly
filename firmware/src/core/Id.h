@@ -44,7 +44,8 @@ constexpr UnitId Grain = 28;  // engines/Grain.cpp (N06 #155)
 constexpr UnitId Movers = 29;  // the MOD page's place: a lane's four movers (W100)
 constexpr UnitId FindsBeach = 30;   // no unit: the number of a picture (gfx/pages/Finds.cpp)
 constexpr UnitId Evening = 31;  // no unit either: the shore of the knock (gfx/KnockFace.cpp)
-constexpr UnitId Theatre = 32;  // ... and the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
+constexpr UnitId FindsVillage = 32;   // as FindsBeach
+constexpr UnitId Theatre = 33;  // ... and the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and

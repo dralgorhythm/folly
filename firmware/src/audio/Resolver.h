@@ -48,11 +48,11 @@ class Resolver {
     static_assert(sizeof(sounds::Table) % 4 == 0, "a sound is whole words");
     static_assert(kWords <= 64, "a sound's dirty bits fit one uint64_t");
     // What recompose watches: the head (engine, preset, voices...), the engine's params (the words makePatch reads) and COLOUR (the sends
-    // fx() hands the effects; X04 #138). The listen points are read from the project where they are used until worlds drive them through here.
-    static constexpr int kWatched = (int)(offsetof(sounds::Table, listens) / 4);
+    // fx() hands the effects; X04 #138). The movers are read from the project, by audio/Movers.h.
+    static constexpr int kWatched = (int)(offsetof(sounds::Table, movers) / 4);
     static constexpr int kColourWord = (int)(offsetof(sounds::Table, colour) / 4);
-    static_assert(offsetof(sounds::Table, colour) % 4 == 0 && offsetof(sounds::Table, listens) % 4 == 0 &&
-                      offsetof(sounds::Table, params) < offsetof(sounds::Table, colour) && offsetof(sounds::Table, colour) < offsetof(sounds::Table, listens),
+    static_assert(offsetof(sounds::Table, colour) % 4 == 0 && offsetof(sounds::Table, movers) % 4 == 0 &&
+                      offsetof(sounds::Table, params) < offsetof(sounds::Table, colour) && offsetof(sounds::Table, colour) < offsetof(sounds::Table, movers),
                   "the watched words are the head, params and COLOUR");
     static constexpr uint64_t kColourWords = (~0ull >> (64 - kWatched)) & ~(~0ull >> (64 - kColourWord));   // dirty bits of COLOUR's words
     static constexpr int kParamWord = (int)(offsetof(sounds::Table, params) / 4);   // the engine's params: up to COLOUR

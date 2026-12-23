@@ -827,11 +827,11 @@ void readListen() {
     r.at("lets a sound be moved");
     r.lane(1); r.press("LISTEN");
     const Sound was = r.snd();
-    r.turn("FROM", 1); r.is(r.snd().listens[0].source != was.listens[0].source, "FROM picks what moves it");
+    r.turn("FROM", 1); r.is(r.snd().movers[0].source != was.movers[0].source, "FROM picks what moves it");
     r.at("sets how it moves");
-    const int mode = r.snd().listens[0].mode;
-    r.hold("SHIFT"); r.turn("FROM", 1); if (r.snd().listens[0].mode == mode) r.turn("FROM", -1); r.letGo("SHIFT");
-    r.is(r.snd().listens[0].mode != mode, "SMOOTH, PER HIT, PER BAR");
+    const int mode = r.snd().movers[0].follow;
+    r.hold("SHIFT"); r.turn("FROM", 1); if (r.snd().movers[0].follow == mode) r.turn("FROM", -1); r.letGo("SHIFT");
+    r.is(r.snd().movers[0].follow != mode, "SMOOTH, PER HIT, PER BAR");
 }
 
 // ---- The mix
@@ -839,7 +839,7 @@ void readListen() {
 void readMix() {
     Reader r("mix");
     r.at("shows every lane");
-    r.press("MIX"); r.sounded(); r.lane(2); r.is(r.ui->sel() == 1 && !r.sounded(), "the lane keys pick in silence");
+    r.press("MIX"); r.sounded(); r.lane(2); r.is(r.ui->sel() == 1 && r.sounded() == 1, "a lane key plays its lane and picks it");
     r.at("hold their lane keys and turn one of the top knobs");
     const Sound a = r.sound(0), b = r.sound(2);
     r.laneDown(1); r.laneDown(3); r.turn("LEVEL", -4); r.laneUp(1); r.laneUp(3);

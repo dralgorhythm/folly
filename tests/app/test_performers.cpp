@@ -496,7 +496,7 @@ void nothingWaitsForTheNextSong() {
 void savedMidGlide() {
     Rig r;
     deal(r, 0);
-    Listen& column = r.pj->sounds[0].listens[0];
+    Mover& column = r.pj->sounds[0].movers[0];
     const int16_t home = column.depth;
     const auto song = copyOf(*r.pj);
     run(r, 1);

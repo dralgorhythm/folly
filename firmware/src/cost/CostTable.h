@@ -6,10 +6,16 @@
 namespace cost {
 
 constexpr int kPlainCycles = 249;   // cycles a sample of the plain voice on the board
-constexpr int kVoiceBudget = 33;    // plain voices that bring the board from idle (3.9%) to the governor's 85%, sounding together (x 1.20)
+constexpr int kVoiceBudget = 32;    // plain voices that bring the board from idle (3.9%) to the governor's 85%, sounding together (x 1.20), at the 520 MHz it ships with (550: 33)
 
 // Measured on the board in the full mix (cards K6 and K7).
 constexpr float kSamplerVoice = 1.04f;   // one voice of a sampler lane, its lane with it
+
+// A lane's movers (app/Mover.h), from the emulator's counts (docs/LEDGER.md, mover.lanes and mover.colour): each one at work, and what a moved FILTER,
+// and a moved LEVEL or PAN, make COLOUR do.
+constexpr float kMover = 0.06f;
+constexpr float kMoverFilter = 0.34f;
+constexpr float kMoverGain = 0.06f;
 
 // the effects
 constexpr float kCostDelay = 1.6f;

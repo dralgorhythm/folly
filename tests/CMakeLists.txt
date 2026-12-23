@@ -843,12 +843,12 @@ target_compile_options(prebuild_test PRIVATE -Wall -Wextra -Wno-unused-parameter
 target_link_libraries(prebuild_test PRIVATE fw_dsp)
 add_test(NAME prebuild COMMAND prebuild_test)
 
-# LISTEN's host half (firmware/src/audio/Listens.h, U05 #160): columns into ModIn::listen[], the modes, and a DRUM lane that listens.
-add_executable(listens_test audio/test_listens.cpp ${_pool_srcs} ../firmware/src/app/DemoSet.cpp)
-target_include_directories(listens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_link_libraries(listens_test PRIVATE fw_dsp)
-add_test(NAME listens COMMAND listens_test)
+# The movers on the instrument's lanes (firmware/src/audio/Movers.h, W100): readings and waves into every kind of target, heard.
+add_executable(mover_lanes_test audio/test_mover_lanes.cpp ${_pool_srcs} ../firmware/src/app/DemoSet.cpp)
+target_include_directories(mover_lanes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_options(mover_lanes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(mover_lanes_test PRIVATE fw_dsp)
+add_test(NAME mover_lanes COMMAND mover_lanes_test)
 
 # A mover's waves (firmware/src/audio/MoverWave.h, W100): range, joins, the transport's place, runs from a note, the counted dice.
 add_executable(mover_wave_test audio/test_mover_wave.cpp)
@@ -876,6 +876,16 @@ target_link_libraries(film_lessons PRIVATE fw_dsp)
 target_compile_definitions(film_lessons PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(film_lessons PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME films COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/../web/tools/film.py --check --tool $<TARGET_FILE:film_lessons>)
+
+# What a player makes in the browser is there the next time (web/src/web_api.cpp, wb_kept_next): the same instrument, closed and opened again.
+add_executable(web_keeps_test app/test_web_keeps.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
+target_include_directories(web_keeps_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+set_property(SOURCE app/test_web_keeps.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../web/film/host ${CMAKE_CURRENT_SOURCE_DIR}/../web/src ${CMAKE_CURRENT_BINARY_DIR}/gen)
+target_link_libraries(web_keeps_test PRIVATE fw_dsp)
+target_compile_definitions(web_keeps_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(web_keeps_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME web_keeps COMMAND web_keeps_test)
 
 # The two sound benches hold only code they can reach, and nothing that names the build: the same bytes give the same answers, so CI can keep them (tools/kept.py)
 if(NOT APPLE)

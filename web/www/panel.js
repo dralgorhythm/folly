@@ -47,15 +47,16 @@ const KEYS = [
   [27, 1420, 732, letter("L"), "HOME"], [28, 1521, 732, letter("I"), "INFO"], [29, 1623, 732, letter("S"), "UNDO"],
   [30, 1624, 891, glyph("grid"), "SHIFT"],
 ];
+const LABELS = { ADD: "Print", LEFT: "Back", RIGHT: "On", OK: "OK", FX: "FX" };   // (where a key has its name under it: play.css)
 // what the keys do, beyond their name (the hover line). One key opens one page, the key again goes home, the arrows move a page's faces.
 const TIPS = { SHIFT: "SHIFT (the nine dots): click it, and the next key you click is pressed with SHIFT held (or hold Shift on your keyboard)", HOME: "HOME (the L key): the lanes, from any screen",
   INFO: "INFO (the I key): one list, the project's key, scale and clock, then each lane's MIDI; up and down pick the row", UNDO: "UNDO (the S key on the right): takes back the last change",
-  STEP: "STEP (the ring with two dots): the lane's steps; the arrows move to the tracker and to chords (a sampler lane: the sample per step)", DECK: "DECK (the double ring): the cards, not built yet",
+  STEP: "STEP (the ring with two dots): the lane's steps; the arrows move to the tracker and to chords (a sampler lane: the sample per step)", DECK: "DECK (the double ring): the cards",
   PROJECTS: "PROJECTS (the F key on the right): new, factory and saved songs, then EXPORT; OK (the three bars) loads, SHIFT + OK saves", FX: "FX (the second target): the effects; up and down pick the view",
   TEMP: "TEMP (the S key on the left): hold it, turn knobs, let go and they go back", HAND: "HAND (the bottom-left key): hold it and play a card on a lane key",
   REC: "REC (the large ring): the recording screen, then start and stop a take. In a browser a drum loop stands in for the line input", SOUNDS: "SOUNDS (the D key): browse and load presets or samples (OK, the three bars, loads)",
   MUTE: "MUTE (the M key): silences the lane", FILL: "FILL (the F key on the left): a fill while held", COPY: "COPY (the C key): the lane; with SHIFT the Ground", PASTE: "PASTE (the P key): the lane; with SHIFT the Ground",
-  ADD: "ADD (the dot): a new rhythm", CLEAR: "CLEAR (the small ring): twice empties the lane, held for a second it empties the Ground, on PROJECTS twice deletes the slot; with SHIFT it undoes",
+  ADD: "PRINT (the dot): writes down what has just played", CLEAR: "CLEAR (the small ring): twice empties the lane, held for a second it empties the Ground, on PROJECTS twice deletes the slot; with SHIFT it undoes",
   UP: "UP (the + key): the lane above, or up a list", DOWN: "DOWN (the minus key): the lane below, or down a list", OK: "OK (the three bars)",
   LEFT: "LEFT: the page's previous face, or the lane before; with SHIFT the step cursor", RIGHT: "RIGHT: the page's next face, or the next lane; with SHIFT the step cursor",
   WORLD: "WORLD (the sine wave): the world that plays the lanes", SOURCE: "SOURCE (the fork): what plays this lane, its own steps or a world", LISTEN: "LISTEN (the first target): what this lane hears from the others",
@@ -73,8 +74,8 @@ function buildPlate(h) {
     const d = document.createElement(tag || "div");
     d.className = cls;
     if (html) d.innerHTML = html;
-    if (x !== undefined) { d.style.left = px(x) + "%"; d.style.top = py(y) + "%"; }
-    if (w) { d.style.width = (w / PLATE.w) * 100 + "%"; d.style.height = (ht / PLATE.h) * 100 + "%"; }
+    if (x !== undefined) { d.style.setProperty("--x", px(x) + "%"); d.style.setProperty("--y", py(y) + "%"); }   // (a phone lays the same parts out its own way: play.css)
+    if (w) { d.style.setProperty("--w", (w / PLATE.w) * 100 + "%"); d.style.setProperty("--h", (ht / PLATE.h) * 100 + "%"); }
     plate.appendChild(d);
     return d;
   };
@@ -118,48 +119,72 @@ function buildPlate(h) {
   bez.appendChild(note);
   window.plateNote = (t) => { note.textContent = t; };
 
-  // one pointer cannot hold SHIFT and press a key: a click on SHIFT stays down until the next key has been pressed and let go, or until SHIFT is clicked again
-  let latched = null;
+  // A key is down while anything holds it: a finger, the mouse, a computer key, or a pin. It goes down with the first and comes up with the last.
+  //   touch: a key is held for as long as the finger is on it, SHIFT too, as on the instrument.
+  //   mouse: one pointer cannot hold a key and press another, so the right button (two fingers on a trackpad, or ctrl and a click) pins a key down until it
+  //   is clicked again, or the page is left. SHIFT needs no pin for one press: a click holds it until the next key has been let go.
   const keyPressed = () => { h.startAudio(); if (document.activeElement?.classList.contains("enc")) document.activeElement.blur(); };   // (a key takes the arrow keys back from a knob)
-  const press = (b, fn) => {
-    b.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; e.preventDefault(); keyPressed(); b.classList.add("down"); b.setPointerCapture?.(e.pointerId); fn(true); });
-    const up = () => { if (b.classList.contains("down")) { b.classList.remove("down"); fn(false); if (latched) latched(); } };
-    b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
-    b.addEventListener("lostpointercapture", up);
+  const pinned = new Set();
+  let latched = null;   // SHIFT, clicked and waiting for its key
+  const holding = (b, name, send) => {
+    const by = new Set();
+    const key = {
+      down(who) { by.add(who); if (by.size === 1) { b.classList.add("down"); send(true); } },
+      up(who) {
+        if (!by.delete(who) || by.size) return;
+        b.classList.remove("down"); send(false);
+        if (name !== "SHIFT" && latched) latched();
+      },
+      pin(on) {
+        b.classList.toggle("pinned", on);
+        if (on) { pinned.add(key); key.down("pin"); hint.textContent = `${name} stays down until you click it again`; }
+        else { pinned.delete(key); key.up("pin"); }
+      },
+    };
+    b.addEventListener("contextmenu", (e) => e.preventDefault());   // (a long touch asks for the menu too)
+    b.addEventListener("pointerdown", (e) => {
+      const right = e.button === 2 || (e.button === 0 && e.ctrlKey);
+      if (e.button !== 0 && !right) return;
+      e.preventDefault(); keyPressed();
+      if (pinned.has(key)) { key.pin(false); return; }
+      if (right) { key.pin(true); return; }
+      if (name === "SHIFT" && e.pointerType !== "touch") {
+        if (latched) { latched(); return; }
+        latched = () => { latched = null; key.up("click"); };
+        key.down("click");
+        return;
+      }
+      b.setPointerCapture?.(e.pointerId);
+      key.down(e.pointerId);
+    });
+    for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(end, (e) => key.up(e.pointerId));
+    return key;
   };
+  window.addEventListener("blur", () => [...pinned].forEach((key) => key.pin(false)));
   window.plateUnshift = () => { if (latched) latched(); };
   const byName = {};   // key name -> {el, send(down)}: what the computer keyboard presses
   window.plateKeys = byName;
   for (const [k, x, y, face, name] of KEYS) {
-    const b = el("key", face, x, y, 92, 92, "button");
+    const b = el("key", face + `<span class="nm">${LABELS[name] || name[0] + name.slice(1).toLowerCase()}</span>`, x, y, 92, 92, "button");
+    b.dataset.key = name;
     byName[name] = { el: b, k, send: (d) => h.send({ cmd: "key", k, down: d }) };
     b.title = name; b.setAttribute("aria-label", name);
     b.addEventListener("pointerenter", () => (hint.textContent = TIPS[name] || name));
-    if (name === "SHIFT") {
-      b.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0) return;
-        e.preventDefault(); keyPressed();
-        if (latched) { latched(); return; }
-        b.classList.add("down"); h.send({ cmd: "key", k, down: true });
-        latched = () => { latched = null; b.classList.remove("down"); h.send({ cmd: "key", k, down: false }); };
-      });
-      continue;
-    }
-    press(b, (d) => h.send({ cmd: "key", k, down: d }));
+    byName[name].hold = holding(b, name, byName[name].send);
   }
   LAYER_X.forEach((x, i) => {
     const b = el("key step", '<i class="led"></i>', x, 888, 97, 100, "button");
-    b.title = "LAYER " + (i + 1); b.setAttribute("aria-label", "layer " + (i + 1));
+    b.style.setProperty("--i", i); b.dataset.key = b.title = "LAYER " + (i + 1); b.setAttribute("aria-label", "layer " + (i + 1));
     byName["LAYER " + (i + 1)] = { el: b, send: (d) => h.send({ cmd: "layer", i, down: d }) };
     b.addEventListener("pointerenter", () => (hint.textContent = "LAYER " + (i + 1) + ": lane " + (i + 1) + " in PLAY, step " + (i + 1) + " in STEP"));
-    press(b, (d) => h.send({ cmd: "layer", i, down: d }));
+    byName["LAYER " + (i + 1)].hold = holding(b, "lane " + (i + 1), byName["LAYER " + (i + 1)].send);
   });
-  // the bottom-left key (the matrix's 16th left-keypad key, Key::Spare): HAND, a held key not built yet. The device's cap carries a ring with a line from its centre down
-  const pw = el("key power", glyph("power"), 309, 890, 92, 92, "button");
-  pw.title = TIPS.HAND; pw.setAttribute("aria-label", "HAND");
+  // the bottom-left key (the matrix's 16th left-keypad key, Key::Spare): HAND. The device's cap carries a ring with a line from its centre down
+  const pw = el("key power", glyph("power") + '<span class="nm">Hand</span>', 309, 890, 92, 92, "button");
+  pw.dataset.key = "HAND"; pw.title = TIPS.HAND; pw.setAttribute("aria-label", "HAND");
   pw.addEventListener("pointerenter", () => (hint.textContent = TIPS.HAND));
-  press(pw, (d) => h.send({ cmd: "key", k: 31, down: d }));
-  byName["HAND"] = { el: pw, send: (d) => h.send({ cmd: "key", k: 31, down: d }) };
+  byName["HAND"] = { el: pw, k: 31, send: (d) => h.send({ cmd: "key", k: 31, down: d }) };
+  byName["HAND"].hold = holding(pw, "HAND", byName["HAND"].send);
 
   // encoders: T1..T4 above the screen, B1..B4 below. On the device they turn for ever and the screen shows the value, which is hard work with a mouse. Here a
   // knob has stops: its pointer shows the value, a drag covers the whole range whatever its steps, and the wheel and the arrow keys go one detent at a time.
@@ -167,20 +192,22 @@ function buildPlate(h) {
   const turn = (i, d) => { h.send({ cmd: "turn", enc: i, d }); };
   for (let i = 0; i < 8; i++) {
     const e = el("enc", '<i class="cap"><u></u></i>', ENC_X[i % 4] + (i < 4 ? 0 : -2), i < 4 ? 200 : 743, 106, 106);
-    e.title = (i < 4 ? "T" : "B") + ((i % 4) + 1);
+    e.style.setProperty("--i", i % 4); e.dataset.key = e.title = (i < 4 ? "T" : "B") + ((i % 4) + 1);
     byName[e.title] = { el: e, turn: (n) => spin(n) };
     e.addEventListener("pointerenter", () => (hint.textContent = "knob " + e.title + ": the screen shows what it does; drag it up or down to set it"));
     const cap = e.firstChild;
     plateKnob[i] = { cap, bar: -1 };
-    let acc = 0, lastY = null, startY = 0, startBar = -1;
+    let acc = 0, lastY = null, startY = 0, startX = 0, startBar = -1;
     const spin = (n) => turn(i, n);
     // (a mouse's notch is one event of 100 or more, a trackpad many small ones: at most one detent an event, or a notch would jump over the middle of a short list)
     e.addEventListener("wheel", (ev) => { ev.preventDefault(); acc += Math.max(-30, Math.min(30, ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 200 : 1))); while (acc <= -30) { acc += 30; spin(1); } while (acc >= 30) { acc -= 30; spin(-1); } }, { passive: false });
-    e.addEventListener("pointerdown", (ev) => { if (ev.button !== 0) return; ev.preventDefault(); h.startAudio(); e.focus({ preventScroll: true }); lastY = startY = ev.clientY; startBar = plateKnob[i].bar; acc = 0; e.setPointerCapture?.(ev.pointerId); e.classList.add("down"); });   // (the arrow keys go to the knob last clicked)
+    e.addEventListener("pointerdown", (ev) => { if (ev.button !== 0) return; ev.preventDefault(); h.startAudio(); e.focus({ preventScroll: true }); lastY = startY = ev.clientY; startX = ev.clientX; startBar = plateKnob[i].bar; acc = 0; e.setPointerCapture?.(ev.pointerId); e.classList.add("down"); });   // (the arrow keys go to the knob last clicked)
     e.addEventListener("pointermove", (ev) => {
       if (lastY === null) return;
       if (startBar >= 0) {
-        const to = Math.min(1, Math.max(0, startBar + (startY - ev.clientY) / KNOB_DRAG_PX));
+        // (a finger on a phone has little room above the top knobs: to the side counts as well, and the way is shorter)
+        const way = ev.pointerType === "touch" ? (startY - ev.clientY + ev.clientX - startX) / KNOB_TOUCH_PX : (startY - ev.clientY) / KNOB_DRAG_PX;
+        const to = Math.min(1, Math.max(0, startBar + way));
         showKnob(i, to);
         h.send({ cmd: "knob", enc: i, to });
         return;
@@ -198,16 +225,34 @@ function buildPlate(h) {
   const help = document.createElement("div");
   help.id = "panelKeysHelp";
   help.innerHTML = KEYBOARD_HELP;
-  wrap.appendChild(help);
+  const shelf = document.getElementById("keysHelp");   // (Online Folly has it in its menu)
+  shelf?.replaceChildren();
+  (shelf || wrap).append(help);
+  foldPlate(plate);
   plateKeyboard(byName, h);
   return { canvas };
 }
+
+// On a phone the plate folds (play.css): the keys that are played stay out, and "All keys" brings the thirty. A page is chosen to be played, so choosing one
+// folds them again; PROJECTS and SOUNDS are lists, worked with the keys beside them, and stay.
+const FOLDS = new Set(["MIX", "WORLD", "SOURCE", "STEP", "EXCITE", "BODY", "COLOUR", "LISTEN", "FX", "DECK", "HOME", "INFO"]);
+function foldPlate(plate) {
+  const name = document.createElement("em"), all = document.createElement("button");
+  name.id = "pageName"; all.id = "allKeys";
+  const open = (on) => { plate.classList.toggle("open", on); all.textContent = on ? "Close" : "All keys"; all.setAttribute("aria-expanded", on); };
+  all.onclick = () => open(!plate.classList.contains("open"));
+  plate.addEventListener("pointerup", (e) => { if (FOLDS.has(e.target.dataset?.key)) open(false); });
+  plate.append(name, all);
+  open(false);
+}
+const PAGE_NAMES = { Play: "Home", Mixer: "Mix", Browse: "Sounds", Project: "Projects", Fx: "FX", Record: "Rec" };   // (the rest are called what the firmware calls them)
+const pageName = (mode) => { const m = Object.keys(MODE).find((k) => MODE[k] === mode) || ""; return PAGE_NAMES[m] || m; };
 
 // What the LEDs show, as the firmware lights them (wb_layer_leds, app/LedRules.h): bits 0..9 the ten lane keys, bits 16..27 the right bar (the
 // bar clock). The left bar is the master peak (the louder side) with the board's thresholds, up fast and down slowly.
 let ledBits = -1;
 // A knob's travel, the way a pot's has stops, and how far a drag has to go for all of it
-const KNOB_SWEEP = 270, KNOB_DRAG_PX = 160;
+const KNOB_SWEEP = 270, KNOB_DRAG_PX = 160, KNOB_TOUCH_PX = 120;
 const plateKnob = [];
 function showKnob(i, bar) {
   const k = plateKnob[i];
@@ -238,17 +283,21 @@ function plateBars(l, r) {
 // on its cap. (On the presets tab the keyboard is the piano.) A held key is a held key: SHIFT, FILL and the lock's long press work.
 const KEYMAP = { " ": "PLAY", Escape: "STOP", Enter: "OK", ArrowUp: "UP", ArrowDown: "DOWN", ArrowLeft: "LEFT", ArrowRight: "RIGHT", Shift: "SHIFT", Backspace: "CLEAR",
   r: "REC", m: "MUTE", f: "FILL", s: "STEP", c: "COPY", p: "PASTE", l: "HOME", i: "INFO", o: "UNDO", x: "FX", b: "SOUNDS", n: "DECK", e: "PROJECTS",
-  q: "WORLD", w: "SOURCE", t: "TEMP", a: "EXCITE", d: "BODY", g: "COLOUR", h: "LISTEN", k: "MIX",
+  q: "WORLD", w: "SOURCE", t: "TEMP", a: "EXCITE", d: "BODY", g: "COLOUR", h: "LISTEN", k: "MIX", v: "HAND",
   "+": "UP", "=": "UP", "-": "DOWN", "_": "DOWN", ".": "ADD", 1: "LAYER 1", 2: "LAYER 2", 3: "LAYER 3", 4: "LAYER 4", 5: "LAYER 5", 6: "LAYER 6", 7: "LAYER 7", 8: "LAYER 8", 9: "LAYER 9", 0: "LAYER 10" };
-const KEYBOARD_HELP = "<b>Keyboard</b>: <kbd>1</kbd>..<kbd>0</kbd> layer keys, <kbd>Space</kbd> play, <kbd>Esc</kbd> stop, <kbd>Enter</kbd> OK, arrows, <kbd>Shift</kbd>, <kbd>Backspace</kbd> clear, <kbd>.</kbd> add, <kbd>+</kbd> (<kbd>=</kbd> on a US keyboard) and <kbd>-</kbd> up and down; " +
-  "<kbd>R</kbd> rec <kbd>M</kbd> mute <kbd>F</kbd> fill <kbd>S</kbd> step <kbd>C</kbd> copy <kbd>P</kbd> paste <kbd>L</kbd> home <kbd>I</kbd> info <kbd>O</kbd> undo <kbd>X</kbd> fx <kbd>B</kbd> sounds <kbd>N</kbd> deck <kbd>E</kbd> projects <kbd>K</kbd> mix; " +
+const KEYBOARD_HELP = "<b>Mouse</b>: the right button (two fingers on a trackpad) keeps a key down until you click it again, so you can press others with it. <b>Keyboard</b>: <kbd>1</kbd>..<kbd>0</kbd> layer keys, <kbd>Space</kbd> play, <kbd>Esc</kbd> stop, <kbd>Enter</kbd> OK, arrows, <kbd>Shift</kbd>, <kbd>Backspace</kbd> clear, <kbd>.</kbd> add, <kbd>+</kbd> (<kbd>=</kbd> on a US keyboard) and <kbd>-</kbd> up and down; " +
+  "<kbd>R</kbd> rec <kbd>M</kbd> mute <kbd>F</kbd> fill <kbd>S</kbd> step <kbd>C</kbd> copy <kbd>P</kbd> paste <kbd>L</kbd> home <kbd>I</kbd> info <kbd>O</kbd> undo <kbd>X</kbd> fx <kbd>B</kbd> sounds <kbd>N</kbd> deck <kbd>E</kbd> projects <kbd>K</kbd> mix <kbd>V</kbd> hand; " +
   "the sound <kbd>A</kbd> excite <kbd>D</kbd> body <kbd>G</kbd> colour (the arrows move between a page's faces). " +
   "<b>In the tracker</b> the letters are a piano: <kbd>A</kbd> to <kbd>K</kbd> with <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> for the black keys write a note and go down a row, <kbd>Z</kbd> <kbd>X</kbd> an octave; hold <kbd>Enter</kbd> and use the arrows to move a note; <kbd>L</kbd> leaves";
 // The tracker on a computer keyboard: the bench's piano (app-bench.js PIANO), a key a note on the cursor's step and then a row down. It goes in through the firmware's own OK and NOTE knob
 // (wb_tracker_note), so this is only a faster way of pressing them. C is the C of the lane's root; a sampler lane's is its pitch 0.
 const TRACKER_PIANO = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
 let plateNow = null, pianoOctave = 0;
-const plateState = (a) => { plateNow = readState(a); };   // (web-state.js, loaded before this: the values by name)
+const plateState = (a) => {
+  const was = plateNow?.mode;
+  plateNow = readState(a);
+  if (plateNow.mode !== was) document.getElementById("pageName").textContent = pageName(plateNow.mode);
+};   // (web-state.js, loaded before this: the values by name)
 const inTracker = () => plateNow && plateNow.mode === MODE.Step && plateNow.stepView === 2;
 const isPianoKey = (letter) => letter === "z" || letter === "x" || TRACKER_PIANO[letter] !== undefined;
 function trackerPiano(letter, byName, h) {
@@ -265,10 +314,10 @@ function plateKeyboard(byName, h) {
   if (plateKeyboard.on) return;
   plateKeyboard.on = true;
   const held = new Map();   // event.code -> the key name it pressed (by code: the letter is the same key whether or not Shift is down when it comes up)
-  const active = (e) => document.getElementById("tab-panel").classList.contains("on") && !e.target.matches("input, textarea, select") && !(e.target.matches(".tab, #start, .menubar a") && (e.key === " " || e.key === "Enter")) && !e.metaKey && !e.ctrlKey && !e.altKey;
+  const active = (e) => document.getElementById("tab-panel").classList.contains("on") && !e.target.matches("input, textarea, select") && !(e.target.matches(".tab, #start, .menubar a, #more, #allKeys, #menu *") && (e.key === " " || e.key === "Enter")) && !e.metaKey && !e.ctrlKey && !e.altKey;
   const name = (e) => (e.code.startsWith("Key") ? KEYMAP[e.code.slice(3).toLowerCase()] : e.code.startsWith("Digit") ? KEYMAP[e.code.slice(5)] : e.code === "Space" ? KEYMAP[" "] : e.code.startsWith("Shift") ? "SHIFT" : KEYMAP[e.key]);
   window.addEventListener("keydown", (e) => {
-    if (!active(e)) return;
+    if (!active(e) || (e.key === "Escape" && document.querySelector("#menu:popover-open"))) return;   // (Escape closes the menu first)
     const letter = e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : "";
     if (inTracker() && !e.shiftKey && !held.has(e.code) && isPianoKey(letter)) {   // (a key held down repeats: one note, and never the panel key under it)
       e.preventDefault(); h.startAudio();
@@ -281,9 +330,9 @@ function plateKeyboard(byName, h) {
     if (!k || held.has(e.code)) { if (k) e.preventDefault(); return; }
     e.preventDefault(); h.startAudio();
     if (document.activeElement?.classList.contains("enc")) document.activeElement.blur();   // (as a click on a key does)
-    held.set(e.code, n); k.el.classList.add("down"); k.send(true);
+    held.set(e.code, n); k.hold.down(e.code);
   });
-  const release = (key) => { const n = held.get(key); if (!n) return; held.delete(key); byName[n].el.classList.remove("down"); byName[n].send(false); if (n === "SHIFT") window.plateUnshift(); };   // (one SHIFT: letting go of this one lets go of a clicked one too)
+  const release = (key) => { const n = held.get(key); if (!n) return; held.delete(key); byName[n].hold.up(key); if (n === "SHIFT") window.plateUnshift(); };   // (one SHIFT: letting go of this one lets go of a clicked one too)
   window.addEventListener("keyup", (e) => release(e.code));
   window.addEventListener("blur", () => [...held.keys()].forEach(release));
 }

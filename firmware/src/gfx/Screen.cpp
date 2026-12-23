@@ -240,7 +240,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const int headW = kPad + nameW + capW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
     int marks = kLanes;
 #if DBOY_FINDS
-    if (ui.onFinds()) marks = kFinds;   // its lane keys are the place's things
+    if (ui.onFinds()) marks = kFindsAPlace;   // its lane keys are the place's things
 #endif
     const int w = headW + marks * kPitch + 8;
     x0 = (kWidth - w) / 2;
@@ -342,12 +342,12 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());
 #endif
 #if DBOY_FINDS
-    if (ui.onFinds()) return page::findsBackdrop();
+    if (ui.onFinds()) return page::findsBackdrop(ui);
 #endif
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {
-        const Backdrop* const world = ui.lane().source == SRC_WORLD ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;
-        return world ? byNight(world) : views::backdropOf(core::unit::Transport);   // the lane plays by itself: the stones' meadow
+        const Backdrop* const world = ui.lane().source == SRC_WORLD && ui.face() == SourceMode::SOURCE ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;
+        return world ? byNight(world) : views::backdropOf(core::unit::Transport);   // the stones' meadow: a lane that plays by itself, and NOTES
     }
     if (ui.mode() != Mode::Sound) return nullptr;
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
