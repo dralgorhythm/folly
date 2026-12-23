@@ -1,0 +1,18 @@
+# KEEP THAT (issue 1482): PRINT on DECK's SONG page keeps what all ten lanes just played as the next empty Ground, with a slot. The demo set's Ground 1
+# plays a pass with FILL held over its end, and is kept; then the song plays from the new slot, so the same hits sound again with no chance, no World
+# and no FILL in them. One UNDO at the end takes the Ground and its slot out. tests/app/test_keep.cpp holds every Starter to it, hit by hit.
+project demo
+seed 1
+bars 11
+1.1.0 key Play tap
+4.1.0 key Fill down
+5.1.0 key Fill up
+5.1.8 key Glob tap
+5.1.9 key Right tap
+5.1.12 key Add tap
+5.1.14 shot kept
+5.2.0 key Stop tap
+5.3.0 key Play tap
+10.1.0 key Stop tap
+10.2.0 key Song tap
+10.2.8 shot undone
