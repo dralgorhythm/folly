@@ -89,12 +89,6 @@ PHASE: Where in its round the wave begins.
 FADE: How slowly it comes in after a hit, when it starts with one.
 START: When the wave begins: WITH SONG, again on EACH NOTE, ONCE, or HOLD for one value a hit.
 
-[FX EMPTY]
-EFFECT: What stands in this place of the lane's chain. EMPTY is nothing.
-MODEL: Which kind of it, where there are several.
-PRESET: A sound to start from.
-PLACE: Where it stands among the lane's three.
-
 [FX DELAY]
 WET: How much of it you hear, against the sound as it came in.
 TIME: The time between echoes, from a slap to lengths that follow the tempo.
@@ -103,7 +97,6 @@ TONE: How bright the echoes are.
 LOW CUT: Keeps low notes out of the echoes.
 MOD: A slow wobble in the echoes.
 AGE: TAPE's own: how worn the tape is.
-CRUSH: LORES's own: how coarse the echoes get.
 
 [FX ROOM]
 WET: How much of it you hear, against the sound as it came in.
@@ -143,6 +136,7 @@ CAB: The speaker box it plays through, or none.
 LEVEL: How loud it comes out.
 
 [MIX CHORUS]
+CHORUS: How much of the lane goes into it.
 RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.
 DEPTH: How far they drift. The further, the more they go out of tune.
 DELAY: How far behind the sound they are.
@@ -633,7 +627,6 @@ KitTookTweak: You were holding {{key:TEMP}} when a new kit or sound came in. Its
 NotExported: Nothing was written. Try again.
 ExportFailed: The files were not finished. Check that the card has room.
 CardFull: Nothing was written. {{key:PROJECTS}} opens your songs, and {{key:CLEAR}}, twice, deletes the one you are on. Samples and exports take far more room, and you delete those on a computer.
-ClearWorksOnSlots: On the desk there is nothing to reset. {{key:FACE ON}} shows the slots.
 NoCardOnKey: That lane key holds no card.
 TempHoldsNothing: To make a card, hold {{key:TEMP}}, turn a knob a card can carry, and press again before you let go. The engines' own knobs and the effects cannot go on a card.
 OldLfo: This lane has an LFO from an older song, and a step or a take still sets it. Clear those locks, or that take, and press {{key:MOD}} again: it becomes one of the four movers.

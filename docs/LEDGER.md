@@ -64,13 +64,14 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | MIX filter | 167 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
 | MIX comp | 88 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
 | MIX pump page | 209 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
-| MIX delay | 214 | DELAY's lake, as on FX |
-| MIX reverb | 190 | REVERB's fjord, as on FX |
-| FX echoes | 212 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
-| FX tail | 180 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
-| FX insert | 53 | the lane's tone as the amp plays it: it swells, every hit rolls through it, DRIVE burns on it (gfx/pages/FxPicture.cpp, Surface.cpp) |
-| FX duck | 85 | the lane's level goes by, a ball in the dent for every hit of the source (gfx/pages/FxPicture.cpp) |
-| FX comp | 90 | the mix goes by as it comes and as it leaves, under the bar of THRESH (gfx/pages/FxPicture.cpp) |
+| MIX delay | 214 | DELAY's lake: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene.cpp) |
+| MIX reverb | 190 | REVERB's fjord: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene.cpp) |
+| FX delay | 88 | a lane's own DELAY on the same lake |
+| FX room | 214 | a lane's own ROOM on the fjord, WET all the way up |
+| FX chorus | 84 | the reef and its shoals (gfx/pages/FxScene.cpp) |
+| FX crush | 38 | the rice hill is the lane's sound, lifted and terraced with each hit (gfx/scenes/RiceHill.cpp) |
+| FX amp | 134 | the forge: the hammer on the hit, the fire and the iron with the sound (gfx/scenes/Forge.cpp) |
+| FX empty | 97 | the lane's sound as one hill (gfx/pages/SlotPage.cpp) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
 | PRISM osc 2 | 193 | the wave and the lights standing on it swell with each note, and one wave melts into the next (gfx/PrismFace) |
 | PRISM voice | 30 | the strings on the keyboard swing while the note is loud, their lights with them |
