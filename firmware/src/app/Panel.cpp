@@ -79,13 +79,8 @@ void Panel::switchEngine(int ln, bool sampler) {
     so.trim = (int16_t)(sampler ? samplerStartTrim(so.role) : kPrismStartTrim);   // (the old one matched the old sound)
     so.colour[engines::colour::LOUD] = sampler ? kSamplerStartLoud : kPrismStartLoud;
     if (sampler) {
-        int16_t synth[kSynthPages][kParamsPerPage];
-        defaultSynthPages(synth);
-        audio::sounds::Pages* pg = audio::sounds::pagesOf(so);
-        memset(so.params, 0, sizeof(so.params));
-        defaultLanePages(pg);
-        pg[lanePageIndex(PG_SMP)][0] = (int16_t)startSample(samples(), so.role);
-        memcpy(pg[PG_GLOB], synth[PG_GLOB], sizeof(synth[PG_GLOB]));   // GLOBAL: the sampler's level, the bend range
+        defaultSampler(so.params);
+        so.params[kSampleKey] = (int16_t)startSample(samples(), so.role);
     } else {
         Sound fresh;
         enginePreset(fresh, core::unit::Prism, kPrismStart);

@@ -757,8 +757,10 @@ class Ui : public Panel, public ViewSource {
     static constexpr int kShowLanes = (int)Key::Count, kShowKnobs = kShowLanes + kLanes, kNoInput = -1;   // what an input is called: a key, a lane key, a knob
     struct Show {
         bool on = false, rec = false;
+        bool waits = false;           // the demo's samples are still being read: it plays once they are in
         uint8_t pat = 0, round = 0;
         int16_t endedBy = kNoInput;   // its release, or the rest of its turn, is the show's too
+        uint32_t since = 0;           // when it began to wait
         uint32_t endedAt = 0, starts = 0, landed = 0;
         int page = -1;                // which of its pages is on
         PanelState ps;
@@ -769,6 +771,7 @@ class Ui : public Panel, public ViewSource {
     bool showTook(int input, bool down);
     void endShow();
     void showTick();
+    void showPlays();
 
     PlayMode playMode_;         // the controllers (modes/): each owns its own view-state
     ProjectMode projectMode_;   //   the view, the MIDI lane

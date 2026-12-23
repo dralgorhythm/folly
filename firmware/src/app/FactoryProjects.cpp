@@ -13,6 +13,7 @@
 #include <initializer_list>
 
 #include "core/capacity/Voices.h"
+#include "app/FactoryKits.h"
 #include "app/FactoryPrism.h"
 #include "app/FxSettings.h"
 #include "app/Model.h"
@@ -49,12 +50,7 @@ Patch patch(UnitId engine, int priority) {
     p.s.priority = (uint8_t)priority;
     for (int16_t& v : p.send) v = 0;   // as defaultFx leaves a row: sends off, an amp OFF with its knobs at their defaults
     for (int k = 0; k < kFxParams; ++k) p.amp[k] = (int16_t)fxDefault(FX_AMP, k);
-    if (engine == core::unit::Sampler) {
-        int16_t synth[kSynthPages][kParamsPerPage];
-        defaultSynthPages(synth);
-        defaultLanePages(pages(p.s));
-        memcpy(pages(p.s)[PG_GLOB], synth[PG_GLOB], sizeof(Page));   // GLOBAL: the sampler's level and bend range
-    }
+    if (engine == core::unit::Sampler) defaultSampler(p.s.params);
     return p;
 }
 // A PRISM sound translated from one of the CATHODE patches these projects were written with (N-C5 #368; tools/factory_prism.py).

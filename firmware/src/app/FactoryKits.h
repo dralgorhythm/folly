@@ -55,6 +55,7 @@ constexpr int kFactoryKitCount = (int)(sizeof(kFactoryKits) / sizeof(kFactoryKit
 // A new sound playing the engine's own preset `name`. False when there is none: the sound is then the engine's plain one. A new engine needs
 // its line in presetValues (FactoryKits.cpp).
 bool enginePreset(Sound& s, core::UnitId engine, const char* name);
+void defaultSampler(int16_t* params);   // a new sampler sound's values (Sound::params): the lane pages, and GLOBAL (its level and bend range)
 const FactoryKitDef* factoryKit(int id);   // nullptr: no such kit
 // Lane `lane`'s sound of kit `k` (silent past its sounds), with a new sound's MIDI channel and note (applyKitSound keeps the lane's own).
 // False when its preset is not found: the sound is then the engine's plain one.

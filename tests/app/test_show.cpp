@@ -204,7 +204,39 @@ static void testWires() {   // MIDI in changes nothing and does not end it; PRIN
     ok(!memcmp(was.pj->grounds, r.pj->grounds, sizeof was.pj->grounds), "PRINT has nothing of the demo's to keep: " + r.toast());
 }
 
+static void testWaitsForSamples() {   // its drums may be on the card: bar 1 has its kick
+    for (const bool comes : {true, false}) {
+        Rig r;
+        prepare(r);
+        const Was was(r);
+        r.sv.songSamplesIn = false;
+        ok(r.ui->startShow() && r.ui->showing(), "started");
+        ok(r.sv.songWaiting == r.pj.get(), "its samples are asked for");
+        r.sink.starts = 0;
+        r.run(500);
+        ok(r.ui->showing() && !r.tp.playing && r.sink.starts == 0, "it waits while they are read");
+        if (comes) {
+            r.sv.songSamplesIn = true;
+            r.run(8);
+            ok(r.tp.playing && r.tp.songPlaying && !r.sv.songWaiting, "it plays once they are in");
+            r.run(100);
+            ok(r.sink.lanes & 1, "the kick of bar 1 is played");
+        } else {
+            r.key(Key::Stop);
+            r.run(400);
+            ok(!r.sv.songWaiting, "a touch ends the wait too");
+            was.check(r, "a touch while it waits");
+            r.run(6000);
+            ok(!r.tp.playing, "and it does not begin later");
+            ok(r.ui->startShow(), "started again");
+            r.run(6000);
+            ok(r.tp.playing, "with a card that does not answer it plays after 4 s");
+        }
+    }
+}
+
 int main() {
+    testWaitsForSamples();
     testAnyInput();
     testUndoGoesOn();
     testGoesRound();

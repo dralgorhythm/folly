@@ -11,6 +11,7 @@
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/Row.h"
+#include "app/SampleLib.h"
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
 #include "engines/Prism.h"
@@ -23,7 +24,7 @@
 namespace app {
 
 // ---- THE DEMO SET (D02 #177): the performable set's skeleton on the v10 model.
-// Ten lanes, one sound each: 1 KICK, 2 CLAP (Drum); 3 HAT, 4 RIDE (Metal); 5 PERC (sampler); 6 TOM (Modal); 7 BASS, 8 STAB (Cathode);
+// Ten lanes, one sound each (1, 2, 3 and 5 are recordings with the card in: cardDrums): 1 KICK, 2 CLAP (Drum); 3 HAT, 4 RIDE (Metal); 5 PERC (sampler); 6 TOM (Modal); 7 BASS, 8 STAB (Cathode);
 // 9 BELL (FM); 10 AIR (sampler). Four 4-bar Grounds: 1 "loose" 100 swung, 1b "build" 116, 2 "break" (no kick, the relative major's chords),
 // 3 "tight" 124 straight. World A is Fireflies (HAT both ways, RIDE, BELL), world B Sandpile (PERC the trickle, TOM the avalanches as
 // marimba runs). Jordan's sound brief (demo-plan.md section 1a): the drums DRIFT and the hat runs 12 against 16 while the set is loose, and
@@ -256,6 +257,40 @@ void demoGround(Ground& g, int which) {
         memcpy(pj.fx.send[l], fresh.send[l], sizeof fresh.send[0]);
     }
 }
+
+// The four drums the set opens with, as recordings from our packs (Jordan chose them by ear, 2026-12-23, #1550). Each lane keeps its place, sends, DUCK
+// and DRIFT, and stands as loud as the sound it had (tests/app/test_demo_drums.cpp). With any of the four not on the card, or no card in, the set
+// plays the firmware's own: a kit is heard whole or not at all.
+[[gnu::noinline]] void cardDrums(Project& pj) {
+    using namespace engines;
+    static constexpr struct { uint8_t lane; const char* sample; int16_t drive, loud, level, trim; } kDrums[] = {
+        {D_KICK, "BARN DRUMS/Parade Kick.wav", 250, 15, 60, 6},
+        {D_CLAP, "BARN DRUMS/Fat Snare.wav", 300, 19, 45, 0},
+        {D_HAT, "VAULT DRUMS/Dirty Hat.wav", 0, 21, -83, 0},
+        {D_PERC, "VAULT DRUMS/Glitch Spill.wav", 0, 24, 60, 35},
+    };
+    constexpr int kCount = (int)(sizeof kDrums / sizeof kDrums[0]);
+    const SampleLib* const lib = sampleLib();
+    int at[kCount];
+    for (int i = 0; i < kCount; ++i)
+        if ((at[i] = lib ? lib->find(kDrums[i].sample) : -1) < 0) return;
+    for (int i = 0; i < kCount; ++i) {
+        const auto& d = kDrums[i];
+        const Sound& was = pj.sounds[d.lane];
+        Sound s;
+        makeSound(s, core::unit::Sampler, paramsOf);
+        defaultSampler(s.params);
+        s.params[0] = (int16_t)at[i];
+        s.priority = was.priority;
+        s.role = was.role;
+        s.trim = d.trim;
+        for (const int c : {(int)colour::PAN, (int)colour::REVERB, (int)colour::DELAY, (int)colour::DRIFT, (int)colour::DUCK}) s.colour[c] = was.colour[c];
+        s.colour[colour::DRIVE] = d.drive;
+        s.colour[colour::LOUD] = d.loud;
+        s.colour[colour::LEVEL] = d.level;
+        putKitSound(pj.sounds[d.lane], s);   // (the lane keeps its mute and MIDI)
+    }
+}
 }  // namespace
 
 bool makeDemo(Project& pj) {
@@ -312,6 +347,7 @@ bool makeDemo(Project& pj) {
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT}) pj.sounds[l].colour[engines::colour::DRIFT] = kDrift;
     pj.sounds[D_PERC].trim = kPercTrim;
     pj.sounds[D_PERC].colour[engines::colour::BITS] = 213;   // about 8 bits: grit you hear, not silence at the trickle's level   // digital grit in the organic groove (the glitch pole, as a thread)
+    cardDrums(pj);
     pj.fx.comp[kFxDuckDepth] = 0;   // no pump until Ground 3's kicks lock it up
     // The set's listens: BELL's FM INDEX follows Fireflies' SPREAD (D03), so the bell is bright while the swarm is scattered and turns pure as
     // it locks; STAB's PRISM CUTOFF follows Sandpile's TENSION (D04, feel test 10), so the stab opens as the pile loads toward an avalanche.
