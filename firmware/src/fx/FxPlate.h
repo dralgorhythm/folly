@@ -7,7 +7,7 @@
 // topology the way Mutable Instruments' fx_engine does it (MIT; Clouds, Rings): every line in ONE float ring with ONE write pointer that
 // moves each sample, so a tap is the pointer plus a constant; full rate; the LFO stepped every 32 samples. Four input allpasses, then a
 // loop of two arms (allpass, allpass, delay, damping) that feed each other, read at a few taps per side. ROOM is the same figure at about
-// a third of the size, with early reflections tapped off the pre-delay line. CLOUD is the figure a little larger, with an octave-up pitch
+// a third of the size (up to twice that at a long DECAY), with early reflections tapped off the pre-delay line. CLOUD is the figure a little larger, with an octave-up pitch
 // shifter in the loop (shimmer): arm B hears part of arm A shifted up each pass, so the tail climbs into a cloud. Mono in, stereo out, wet.
 // FREEZE (DECAY at its top stop, FxReverb): a decay of 0 or less holds the loop: gain 1, damping and shimmer out.
 namespace fx {
@@ -26,6 +26,7 @@ class FxPlate {
     // carries on through a turn of SIZE. A new size mid-way is where the lines not yet moved go next. About 120 ms for all of them
     void glideSize();
     bool gliding() const { return gliding_; }
+    bool resized() const { return layout_ == ROOM && grow_ != grown_; }   // DECAY has asked for another size of room (grow_): glideSize or applySize moves to it
     void process(const float* in, float* outL, float* outR, int n, float scale = 1.0f);   // scale: on the input (FxReverb's share of its bus)
     // silences up to `samples` more of the ring per call; true once it is all silent and the state is clear (the audio interrupt cannot
     // write the whole ring at once: 256 KB)
@@ -57,6 +58,7 @@ class FxPlate {
     void sources(int i, int* at) const;   // where line i's tail and taps are read at its present length (-1: it has no such tap)
     void startLine();
     void glide(int n);
+    float grow_ = 1.0f, grown_ = 1.0f;   // ROOM: how much larger DECAY makes it, and what the lines are at
     Layout layout_ = PLATE;
     float sr_ = 44100.0f, size01_ = 0.6f, decay_ = 2.5f, preMs_ = 20.0f, character_ = 0.7f;
     float kIn_ = 0.75f, kRt_ = 0.7f, kLp_ = 0.6f, kHp_ = 0.02f, depth_ = 0.0f, early_ = 0.0f;
