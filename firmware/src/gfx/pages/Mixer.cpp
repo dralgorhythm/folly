@@ -53,7 +53,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     w.width = mixWidth(fx.punch[kPunchWidth]);
     w.comp = fx.comp[0] ? (float)fx.comp[6] / 127.0f : 0.0f;   // count-ok: COMP's ACTIVE and MIX (app/FxParams.cpp kComp)
     w.lengthMs = (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), fx.comp[kFxDuckRelease]);
-    w.gain = dbOf((float)pj.master / 127.0f);
+    w.main = (float)pj.master / 127.0f;
     w.play.c = lanes[me].c;
     w.play.moves = f.moves;
     w.play.pump = lanes[me].pump;
