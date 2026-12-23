@@ -24,6 +24,7 @@
 #include "../core/Check.h"
 #include "V10File.h"
 #include "app/Deck.h"
+#include "app/FxParams.h"
 
 using namespace v10file;
 using app::Kit;

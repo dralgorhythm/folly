@@ -4,7 +4,7 @@
     tools/stack_check.py ELF [--paths]        fails when the main loop's deepest call chain plus the audio interrupt's leaves less than SPARE bytes
 
 The main loop, the audio interrupt and the small interrupts share one stack, and nothing stops it at the end of the 16 KB the linker reserves: it runs on
-into whatever lies below. Today that is DTCM nobody uses (some 40 KB), so going past costs nothing until somebody takes that room. The board's mark (NEMDIAG.TXT stack_free_min) shows what a session reached, not what a page nobody opened would: on 2026-12-22 PRISM's FILTER page over a
+into whatever lies below. Today that is DTCM nobody uses (18 KB on 2026-12-23), so going past costs nothing until somebody takes that room. The board's mark (NEMDIAG.TXT stack_free_min) shows what a session reached, not what a page nobody opened would: on 2026-12-22 PRISM's FILTER page over a
 playing song came to 20 KB while every board run had reported 8 KB to spare.
 
 Frames are read from each function's own pushes, calls from its branches. A call through a pointer has no target in the image, so CALLS names, for each place
@@ -14,7 +14,7 @@ hook) belongs there. A function is counted once in a chain, so recursion is not 
 import argparse, re, subprocess, sys
 
 sys.setrecursionlimit(20000)
-SPARE = 2048      # kept free: what CALLS does not see, and room to grow
+SPARE = 3072      # kept free: what CALLS does not see, and room to grow
 OTHERS = 512      # the lower interrupts caught halfway (SysTick, a key, the card, the knob timer) and their saved registers
 FP_FRAME = 108    # what the core itself saves on the way into an interrupt, floating point included
 

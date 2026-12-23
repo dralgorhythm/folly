@@ -3,7 +3,7 @@
 // them (#1240), first in the chain as it was, set to do what it did, with its step locks and the song's moves of its knobs. GAIN at OWN keeps the amp's own level and marks it as the
 // sound's: another preset takes it out again, and SAVE puts it in the preset. The insert still plays for a lane whose three slots are taken,
 // and in a song that holds all the effects it can.
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Kit.h"
 #include "app/Model.h"
 #include "app/SongMoves.h"

@@ -50,6 +50,7 @@
 #include "LaneEd.h"
 #include "app/Toasts.h"
 #include "app/Deck.h"
+#include "app/FxParams.h"
 #include <functional>
 
 using namespace app;
@@ -779,7 +780,7 @@ static void testThrowsEnd() {
     r.key(Key::Glob);
     r.ui->keyDown(Key::ModK);
     r.ui->layerDown(0);
-    ok(r.ui->onTable() && r.sv.thrown[0] == 1u && !r.tp.cards.any() && has(r.toast(), "SEND A: LANE 1"), "on TABLE, FX held + lane key 1 throws: " + r.toast());
+    ok(r.ui->onTable() && r.sv.thrown[0] == 1u && !r.tp.cards.any() && has(r.toast(), "LANE 1 INTO DELAY"), "on TABLE, FX held + lane key 1 throws: " + r.toast());
     r.ui->layerUp(0);
     r.ui->keyUp(Key::ModK);
     ok(r.ui->onTable() && !r.sv.thrown[0], "let go: no throw, still on TABLE");
@@ -3231,7 +3232,7 @@ static void testFx() {
         Text t0, t1, t2, t3;
         formatFx(t0, fxDef(FX_COMP, 1), 0); formatFx(t1, fxDef(FX_COMP, 1), fxDefault(FX_COMP, 1));
         formatFx(t2, fxDef(FX_AMP, 2), fxDefault(FX_AMP, 2)); formatFx(t3, fxDef(FX_AMP, 4), 127);
-        ok(t0 == "-60 dB" && t1 == "-18 dB" && t2 == "0 dB" && t3 == "+12 dB", std::string("dB formats: ") + t0.c_str() + " " + t1.c_str() + " " + t2.c_str() + " " + t3.c_str());
+        ok(t0 == "-60 dB" && t1 == "-18 dB" && t2 == "0.0 dB" && t3 == "12.0 dB", std::string("dB formats: ") + t0.c_str() + " " + t1.c_str() + " " + t2.c_str() + " " + t3.c_str());
         Text u0, u1, u2;
         formatFx(u0, fxDef(FX_REVERB, 1), 126); formatFx(u1, fxDef(FX_DELAY, 3), 127); formatFx(u2, fxDef(FX_COMP, 3), 70);
         ok(u0 == "30 s" && u1 == "12 kHz", std::string("units do not round into the next: ") + u0.c_str() + " " + u1.c_str());
@@ -3280,12 +3281,19 @@ static void testFx() {
         r.turn(2, 99);
         ok(r.pj->fx.reverb[2] == 64, "SPRING's DAMP ends at 4 kHz");
     }
+    {
+        Rig r;
+        r.pj->fx.slots[0] = SLOT_CHORUS;
+        r.ui->keyDown(Key::ModK);
+        r.ui->layerDown(2);
+        ok(has(r.toast(), "LANE 3 INTO CHORUS"), "a throw says what the lane goes into: " + r.toast());
+    }
     // THROW (design 12.2, T24): FX held + a lane key throws the lane into slot A (SHIFT: B); again in the same hold latches; FX tapped opens the page
     {
         Rig r;
         r.ui->keyDown(Key::ModK);
         r.ui->layerDown(2);
-        ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2) && has(r.toast(), "SEND A: LANE 3"), "FX held + lane 3: thrown into A");
+        ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2) && has(r.toast(), "LANE 3 INTO DELAY"), "FX held + lane 3: thrown into A");
         r.ui->layerUp(2);
         ok(r.sv.thrown[0] == 0, "let go: the throw ends");
         r.ui->layerDown(2); r.ui->layerUp(2);
@@ -3324,17 +3332,17 @@ static void testFx() {
         ctl(midi::Ctl::Punch, 0, 20);
         ok(r.pj->fx.punch[kPunchAmount] == 20, "CC87 sets PUNCH");
         ctl(midi::Ctl::Throw, 2, 1);
-        ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2) && has(r.toast(), "SEND A: LANE 3"), "CC22 >= 64: lane 3 thrown into A, on screen");
+        ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2) && has(r.toast(), "LANE 3 INTO DELAY"), "CC22 >= 64: lane 3 thrown into A, on screen");
         ctl(midi::Ctl::Throw, 2, 1);
         ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2), "a repeat changes nothing");
         ctl(midi::Ctl::Throw, 2, 0);
         ok(r.sv.thrown[0] == 0 && r.ui->thrown(0) == 0 && has(r.toast(), "THROW OFF"), "CC22 < 64 lets it go");
         r.ui->midiIn({midi::Type::ControlChange, 0, 54, 127});
-        ok(r.sv.thrown[1] == (1u << 2) && r.ui->thrown(1) == (1u << 2) && !r.ui->thrown(0) && has(r.toast(), "SEND B: LANE 3"), "CC54: lane 3 into slot B: " + r.toast());
+        ok(r.sv.thrown[1] == (1u << 2) && r.ui->thrown(1) == (1u << 2) && !r.ui->thrown(0) && has(r.toast(), "LANE 3 INTO REVERB"), "CC54: lane 3 into slot B: " + r.toast());
         r.ui->midiIn({midi::Type::ControlChange, 0, 54, 0});
         ok(!r.sv.thrown[1] && !r.ui->thrown(1), "and out");
         ctl(midi::Ctl::SlotOn, 1, 0);
-        ok(r.sv.slotOff == 2u && has(r.toast(), "SEND B OFF"), "CC86 < 64: slot B off");
+        ok(r.sv.slotOff == 2u && has(r.toast(), "SEND REVERB OFF"), "CC86 < 64: slot B off");
         ctl(midi::Ctl::SlotOn, 1, 1);
         ok(r.sv.slotOff == 0, "and on");
         ctl(midi::Ctl::InsertOn, 7, 0);

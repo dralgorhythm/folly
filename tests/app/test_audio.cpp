@@ -36,6 +36,7 @@
 #include "engines/Registry.h"
 #include "app/Toasts.h"
 #include "app/Deck.h"
+#include "app/FxParams.h"
 
 using namespace app;
 using namespace laneed;
