@@ -127,7 +127,7 @@ class Reader : public Rig {
     bool knob(const char* label) { return place(label) >= 0; }
 
     // ---- time
-    void rest(uint32_t ms) { if (tp.playing) play((int)(ms * 375 / 1000)); else { const HeapSealed s; if (seq) seq->process(128, sv.now); sv.now += ms; ui->tick(); } }   // (stopped, the audio goes on too)
+    void rest(uint32_t ms) { if (tp.playing) play((int)(ms * 375 / 1000)); else { const HeapSealed s; if (seq) { seq->process(128, sv.now); seq->rings(false); } sv.now += ms; ui->tick(); } }   // (stopped, the audio goes on too)
     void wait(uint32_t ms) { rest(ms); }
     void bars(int n) {   // to the start of the n-th bar from here
         const int to = (tp.gstep / cap::kStepsPerBar + n) * cap::kStepsPerBar;
@@ -651,6 +651,7 @@ void readEnergy() {
     makeDemo(*r.pj);
     r.at("sets where the Ground rests");
     for (const char* s : {"BREAK", "GROUND", "LIFT", "PEAK"}) r.turnTo("ENERGY", s, s[0] == 'B' ? -1 : 1);
+    r.press("PLAY"); r.bars(1); r.is(r.tp.energy == EN_PEAK, "it plays at Peak"); r.press("STOP");   // (how hard: tests/play/test_steps.cpp peakTests)
     r.turnTo("ENERGY", "GROUND", -1);
     r.at("Hold {{key:FILL}} and Energy climbs");
     r.press("PLAY"); r.bars(1);
@@ -659,6 +660,10 @@ void readEnergy() {
     r.wait(1200); r.is(r.tp.energy > EN_GROUND, "it climbs"); r.letGo("FILL"); r.bars(2); r.is(r.tp.energy == EN_GROUND, "and comes home");
     r.at("Energy drains instead");
     r.hold("SHIFT"); r.hold("FILL"); r.bars(1); r.is(r.tp.energy < EN_GROUND, "it drains"); r.letGo("FILL"); r.letGo("SHIFT"); r.bars(2);
+    r.at("HOME and the worlds show it as a stage would");
+    const auto light = [&] { UiFrameState f; r.ui->frame(f); return f.moments; };
+    r.press("HOME"); r.hold("FILL"); r.wait(1000); r.is(light().climb > 0.0f, "light climbs"); r.letGo("FILL"); r.bars(2); r.is(light().climb == 0.0f, "and is gone");
+    r.turnTo("ENERGY", "BREAK", -1); r.bars(2); r.is(light().shade == 1.0f, "BREAK is dark"); r.turnTo("ENERGY", "GROUND"); r.bars(2); r.is(light().shade == 0.0f, "and light again");
 }
 
 void readHarmony() {

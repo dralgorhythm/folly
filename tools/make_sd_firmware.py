@@ -5,7 +5,7 @@ The format is the stock Firmware/Drumboy-Pro-Firmware-Builder.cpp's: "RW_DRUMBOY
 each), the image size (u32, < 917504) and its CRC-32 (u32, zlib), then the image (linked for 0x08020000). Put the output in the card's
 root; the bootloader checks it, flashes it, re-reads the flash against the CRC, and moves the file to System/Firmware.
 
-  python3 tools/make_sd_firmware.py firmware/build/dboy_cathode.bin Drumboy_Pro_Fw_CATHODE.bin
+  python3 tools/make_sd_firmware.py firmware/build/dboy_cathode.bin Drumboy_Pro_Fw_Folly.bin
 """
 import struct, sys, zlib
 

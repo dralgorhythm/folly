@@ -16,7 +16,7 @@ A take is mono, 16-bit, at 44.1 kHz. A take that hits full scale says so when it
 
 ## Where it goes
 
-A take is saved as `Sample/REC/RECnnnn.wav` and read back from the card to check it before it counts as saved. If that fails the message says why, and the take stays in memory only, named UNSAV01 and on: it lasts until the next project load or until the power goes, so a project saved with it cannot bring it back.
+A take is saved as `Sample/REC/RECnnnn.wav` and read back from the card to check it before it counts as saved. If that fails the message says why, and the take stays in memory only, named UNSAV01 and on, and nothing else takes its memory. It is written, and gets its REC name, as soon as the card can take it: before the next save, the next load, or the first STOP after a card is put back (`Card::keepLateTakes`). Until then a power-off loses it, and so does a load while there is still no card.
 
 If the card's folder is written with other capitals, `Sample/Rec` say, the take goes into that folder. FAT does not tell them apart, and a project finds a sample whatever its capitals, so the take's key `REC/REC0001.wav` still finds the file after a restart.
 

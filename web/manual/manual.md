@@ -235,10 +235,12 @@ With {{knob:WORLD/MISCHIEF}} at 0 a world always does the same thing, so it is s
 
 ## energy | Energy and FILL
 
-Every hit in Folly has a rank, from the ones that hold the beat up to the ones that only decorate it. **Energy** decides how many ranks you hear. {{knob:HOME/ENERGY}} sets where the Ground rests: `BREAK`, `GROUND`, `LIFT` or `PEAK`.
+Every hit in Folly has a rank, from the ones that hold the beat up to the ones that only decorate it. **Energy** decides how many ranks you hear. {{knob:HOME/ENERGY}} sets where the Ground rests: `BREAK`, `GROUND`, `LIFT` or `PEAK`. At `PEAK` your steps and phrases also play harder.
 
 - Hold {{key:FILL}} and Energy climbs to the bar line. Let go, and it comes home. Tap a lane key while you hold it to accent that lane.
 - Hold {{key:SHIFT}} with {{key:FILL}} and Energy drains instead, down to the bones.
+
+HOME and the worlds show it as a stage would. Light climbs while you hold {{key:FILL}}, and sweeps up through the page when the beat comes back. The lights go down in `BREAK`. When a new song or a Round waits for its bar, a line along the top of the screen burns down to it.
 
 It works on worlds and on your own steps, so one key makes a break or a build out of whatever is playing. A phrase plays as it was written, and only `BREAK` thins it, down to the beats.
 
@@ -497,13 +499,13 @@ To take a card of yours to another song, pick it on the table and press {{key:CO
 
 {{shot:project|The shelf. The demo and the new songs are at the left, your own songs are at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours. It opens on the song you loaded last, or else on your first saved one.
 
 {{knobs:PROJECTS}}
 
 - {{key:SHIFT}} with {{knob:PROJECTS/ROW}} goes from one end of the shelf to the other in four stops: `DEMO`, the new songs with `EMPTY SONG` first, yours, and `EXPORT`.
 - {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
-- While a song plays, the next one comes in without a stop. The old song plays to the end of its bar, and the new one starts on that bar line. A song with a song row plays its row from the first part, so one finished song follows another; a song without one loops its first Ground. {{key:UNDO}} changes back the same way, on the bar, and {{key:SHIFT}} with {{key:UNDO}} brings the new one again.
+- While a song plays, the next one comes in without a stop. The old song plays to the end of its bar, and the new one starts on that bar line. A song with a song row plays its row from the first part, so one finished song follows another; a song without one loops its first Ground. The new song plays as loud as the old one did, up to 9 dB louder than it was saved, and the MAIN knob stays where it is. For a song of your own, play it for ten seconds or more before you save it: that is how Folly learns its level. {{key:UNDO}} changes back the same way, on the bar, and {{key:SHIFT}} with {{key:UNDO}} brings the new one again.
 - {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first. On the song's own tape it saves over the version from before, which can't come back.
 - To keep both versions, turn {{knob:PROJECTS/ROW}} to an empty tape and save there. The new one gets the next number in its name.
 - {{key:COPY}} holds the saved song on the row, and {{key:PASTE}} makes a second one of it, in an empty tape. What you changed since its last save is not in the copy.
@@ -544,7 +546,7 @@ The same number always deals the same Round, as long as your Grounds stay as the
 
 {{shot:project-export|The last tape on the shelf.}}
 
-At the end of the shelf is `EXPORT`: hold {{key:SHIFT}} and turn {{knob:PROJECTS/ROW}} to the right.
+At the end of the shelf is `EXPORT`: turn {{knob:PROJECTS/ROW}} to the right, one click past the first empty tape after your last song.
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 

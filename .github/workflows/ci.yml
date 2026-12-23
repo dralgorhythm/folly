@@ -151,6 +151,8 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # HEAD^1, main without the PR: check_all.sh measures the sounds only when the PR could have changed one
 
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
@@ -328,7 +330,7 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 150M
       EM_COMPILER_WRAPPER: ccache   # emcc hands clang to it; the three builds share most of their files, so it helps even when it starts empty
-      CCACHE_COMPILERCHECK: "%compiler% --version"   # each run unpacks the SDK anew, so by its files' times it is never the same compiler
+      CCACHE_COMPILERCHECK: "%compiler% --version"   # not its files' times: an SDK unpacked again is the same compiler
     steps:
       - uses: actions/checkout@v4
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
@@ -339,10 +341,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: 7.0.5   # pinned so the cached SDK is the one that builds; bump it deliberately
-          actions-cache-folder: emsdk-cache
+      - uses: actions/cache/restore@v4   # warm.yml keeps it
+        with: { path: .emsdk, key: "emsdk-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_emsdk.sh') }}" }
+      - run: tools/ci_emsdk.sh
       - uses: actions/cache/restore@v4   # main's, then this PR's own last one on top, as in T1
         with: { path: .ccache, key: "ccache-web-${{ github.sha }}", restore-keys: ccache-web- }
       - uses: actions/cache/restore@v4
