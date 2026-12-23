@@ -20,17 +20,17 @@ static const char* const kSlotEffectNames[] = {"DELAY", "REVERB", "CHORUS"};
 
 static const FxParamDef kDelay[kFxParams] = {
     LST("MODE", kDelayMode, 3), EXP("TIME", Ms, 20, 1000, 300), LIN("FEEDBACK", Pct, 0, 95, 40), EXP("TONE", Hz, 500, 12000, 5000),
-    LIN("SPREAD", Pct, 0, 100, 50), LIN("MOD", Pct, 0, 100, 10), EXP("HPF", Hz, 20, 1000, 150), LIN("RETURN", Pct, 0, 100, 100)};
+    LIN("SPREAD", Pct, 0, 100, 50), LIN("MOD", Pct, 0, 100, 10), EXP("LOW CUT", Hz, 20, 1000, 150), LIN("RETURN", Pct, 0, 100, 100)};
 static const FxParamDef kReverb[kFxParams] = {
     // DECAY's top stop is FREEZE (fx/FxReverb.h kFreezeSec): the face shows the word there
     LIN("SIZE", Pct, 0, 100, 60), EXP("DECAY", Sec, 0.2, 12, 2.5, "FREEZE", 30), EXP("DAMP", Hz, 1000, 16000, 6000), LIN("PRE-DLY", Ms, 0, 200, 20),
     LIN("WIDTH", Pct, 0, 100, 100), LIN("MOD", Pct, 0, 100, 30), EXP("LOW CUT", Hz, 20, 600, 120), LIN("RETURN", Pct, 0, 100, 100)};
 static const FxParamDef kChorus[kFxParams] = {
     EXP("RATE", Hz, 0.1, 8, 0.8), LIN("DEPTH", Pct, 0, 100, 50), LIN("DELAY", Ms, 5, 30, 12), LIN("FEEDBACK", Pct, 0, 70, 0),
-    LIN("WIDTH", Pct, 0, 100, 100), EXP("TONE", Hz, 1000, 16000, 8000), EXP("HPF", Hz, 20, 1000, 100), LIN("RETURN", Pct, 0, 100, 100)};
+    LIN("WIDTH", Pct, 0, 100, 100), EXP("TONE", Hz, 1000, 16000, 8000), EXP("LOW CUT", Hz, 20, 1000, 100), LIN("RETURN", Pct, 0, 100, 100)};
 static const FxParamDef kComp[kFxParams] = {
     LST("ACTIVE", kOff, 0), LIN("THRESH", Db, -60, 0, -18), LST("RATIO", kRatio, 3), EXP("ATTACK", Ms, 0.1, 100, 0.3),
-    EXP("RELEASE", Ms, 10, 1000, 100), LIN("MAKEUP", Db, 0, 24, 10), LIN("MIX", Pct, 0, 100, 100), EXP("SC HPF", Hz, 20, 300, 60)};
+    EXP("RELEASE", Ms, 10, 1000, 100), LIN("MAKE-UP", Db, 0, 24, 10), LIN("MIX", Pct, 0, 100, 100), EXP("LOW CUT", Hz, 20, 300, 60)};
 // DUCK DEPTH and RELEASE (values 8 and 9 of COMP): DEPTH scales every sound's DUCK amount, RELEASE is the envelope's fall (fx/Duck.h)
 // SOURCE: the lane whose hits pump the others; lane 1, the kick, unless told otherwise (a file without it reads that too)
 static const char* const kDuckSources[] = {"LANE 1", "LANE 2", "LANE 3", "LANE 4", "LANE 5", "LANE 6", "LANE 7", "LANE 8", "LANE 9", "LANE 10"};
@@ -125,12 +125,8 @@ int fxDefault(int view, int i) {
     return v < 0 ? 0 : v > 127 ? 127 : v;
 }
 
-void formatFx(Text& out, const FxParamDef& d, int v) {
-    if (d.list) { out.add(d.list[v < 0 ? 0 : v >= d.nList ? d.nList - 1 : v]); return; }
-    v = v < 0 ? 0 : v > 127 ? 127 : v;
-    if (d.top && v == 127) { out.add(d.top); return; }
-    const double r = fxReal(d, v);
-    switch (d.unit) {
+void formatReal(Text& out, FxUnit unit, double r) {
+    switch (unit) {
         case FxUnit::Pct: out.num((int)floor(r + 0.5)).ch('%'); return;
         case FxUnit::Db: {
             const int x = r < 0 ? -(int)floor(-r + 0.5) : (int)floor(r + 0.5);   // round half away from zero
@@ -139,7 +135,7 @@ void formatFx(Text& out, const FxParamDef& d, int v) {
             return;
         }
         case FxUnit::Sec:
-            if (r < 9.95) out.fixed(r, 1); else out.num((int)floor(r + 0.5));
+            if (r < 9.95) out.fixed(r, r < 0.995 ? 2 : 1); else out.num((int)floor(r + 0.5));   // (under 1 two places, or a turn would move nothing on the panel)
             out.add(" s");
             return;
         case FxUnit::Ms:
@@ -148,11 +144,19 @@ void formatFx(Text& out, const FxParamDef& d, int v) {
             return;
         case FxUnit::Hz:
             if (r >= 999.5) out.fixed(r / 1000.0, r >= 9950 ? 0 : 1).add(" kHz");
-            else if (r < 9.95) out.fixed(r, 1).add(" Hz");
+            else if (r < 9.95) out.fixed(r, r < 0.995 ? 2 : 1).add(" Hz");
             else out.num((int)floor(r + 0.5)).add(" Hz");
             return;
-        default: out.num(v); return;
+        default: out.num((int)r); return;
     }
+}
+
+void formatFx(Text& out, const FxParamDef& d, int v) {
+    if (d.list) { out.add(d.list[v < 0 ? 0 : v >= d.nList ? d.nList - 1 : v]); return; }
+    v = v < 0 ? 0 : v > 127 ? 127 : v;
+    if (d.top && v == 127) { out.add(d.top); return; }
+    const double r = fxReal(d, v);
+    if (d.unit == FxUnit::List) out.num(v); else formatReal(out, d.unit, r);
 }
 
 double delayMs(int mode, int timeValue, int bpm) {

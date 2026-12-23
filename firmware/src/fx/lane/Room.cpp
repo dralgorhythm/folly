@@ -78,12 +78,21 @@ DBOY_COLD void levels(State& s) {   // what a trip round each line leaves for DE
     s.lateTo = kLate * sqrtf(1.0f - left * 0.25f);
 }
 
+DBOY_COLD Real real(const int16_t* v, int k) {
+    switch (k) {
+        case DECAY: return {expo(v[DECAY], 0.12f, 4.0f), In::Sec};
+        case DAMP: return {expo(v[DAMP], 900.0f, 9500.0f), In::Hz};
+        case LOW_CUT: return {expo(v[LOW_CUT], 20.0f, 900.0f), In::Hz};
+        default: return {};
+    }
+}
+
 DBOY_COLD void set(void* p, const int16_t* v, float) {
     State& s = *(State*)p;
     s.sizeTo = v[SIZE];
-    s.rt = expo(v[DECAY], 0.12f, 4.0f);
-    s.dampTo = corner(expo(v[DAMP], 900.0f, 9500.0f), s.half);
-    s.cutTo = corner(expo(v[LOW_CUT], 20.0f, 900.0f), s.half);
+    s.rt = real(v, DECAY).x;
+    s.dampTo = corner(real(v, DAMP).x, s.half);
+    s.cutTo = corner(real(v, LOW_CUT).x, s.half);
     s.preTo = 1 + (int)((float)v[PRE_DELAY] * 0.001f * s.half);
     s.earlyTo = (float)v[EARLY] * 0.001f;
     const bool first = !s.set;
@@ -263,7 +272,8 @@ extern const EffectDesc kRoom;
 constexpr EffectDesc kRoom = {
     core::unit::LaneRoom, "ROOM", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), (kPreStep + (kLines + kDiff + kLoop) * kStep) * sizeof(int16_t), 0.35f,
     {{DECAY, 1000}, {DAMP, 1000}, {kNoValue, 0}, {kNoValue, 0}},   // count-ok: how far a mover takes each
-    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0])};
+    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
+    false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kRoom), "ROOM fits its unit");
 
 }  // namespace lane
