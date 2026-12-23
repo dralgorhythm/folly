@@ -76,7 +76,10 @@ class Board:
     def run(self, args, plugin=None):
         cmd = ["qemu-system-arm", "-M", "mps2-an500", "-nographic", "-monitor", "none", "-icount", f"shift={qk.SHIFT}", "-semihosting-config",
                ",".join(["enable=on,target=native,arg=board", *(f"arg={a}" for a in args)]), "-kernel", self.elf]
-        return subprocess.run(cmd + (["-plugin", plugin] if plugin else []), capture_output=True, text=True, timeout=1200, check=True).stdout
+        p = subprocess.run(cmd + (["-plugin", plugin] if plugin else []), capture_output=True, text=True, timeout=1200)
+        if p.returncode:
+            sys.exit(f"qemu exited {p.returncode}\n{p.stdout[-2000:]}{p.stderr}")
+        return p.stdout
 
     def name(self, a):
         i = bisect.bisect_right(self.symbols, (a, 1 << 40, "")) - 1
