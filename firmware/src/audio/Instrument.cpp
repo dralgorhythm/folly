@@ -548,6 +548,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         const int32_t sh = sampler_[part].start(hit, cap_[part], 0);
         if (sh < 0) return;
         lanes_->hit(part, (float)vel / 127.0f);
+        if (seq_) seq_->handHeard(part, vel);
         m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, false, sh, 0};
         if (!sm) keepKey(m, vel, pitch);   // (a slice is a lock on a step, not its note: not written)
         return;
@@ -563,6 +564,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
     e.vel = vel / 127.0f;
     e.live = 1;
     if (!queue(e)) { notes_[part][k].used = false; return; }
+    if (seq_) seq_->handHeard(part, vel);
     m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, true, k, notes_[part][k].gen};
     keepKey(m, vel, pitch);
 }

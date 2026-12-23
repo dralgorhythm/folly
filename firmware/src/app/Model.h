@@ -298,6 +298,7 @@ struct Ground {
     uint8_t fxOff;     // a bit per effect that is off while this Ground plays (app/FxParams.h FxOff); it sits in the alignment
     uint8_t flatNinths;   // 1: saved before 2026-12-22 with a MIN9 step, so those keep the scale's own ninth on a KEY lane (Theory.h easeNinth); beside fxOff
     uint8_t fitted;    // the length it last fitted itself to (groundFit), 0: none. While `bars` is still that, it follows its lanes and chords (barsToFit)
+    uint8_t plainPeak; // 1: saved before 2026-12-23, so resting at PEAK it plays no harder than below it, until its ENERGY is turned; beside fxOff
     // A bit per step that may hold locks (lane i, step j: bit j of locked[i]). Clear: the step holds none, so the sequencer skips the pool's
     // search (P11, K4: the search is cold SDRAM on every playing step). Derived, never saved: the lock functions below keep it (a bit may be
     // set with no lock left, never clear with one), sanitize() rebuilds it exactly. Not in StepCore::flags: a dozen writers assign that byte whole.

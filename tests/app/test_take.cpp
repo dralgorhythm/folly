@@ -1,6 +1,7 @@
 // A take (app/Take.h): what the player does over a song that plays goes into it. The panel and a sequencer; a binary of its own, as test_song.cpp.
 #include "core/capacity/Hand.h"
 #include "TakeRig.h"
+#include "../play/WorldProjects.h"
 #include "app/Performers.h"
 #include "app/ProjectFile.h"
 #include "engines/Prism.h"
@@ -540,6 +541,44 @@ static void testOwnCard() {
     ok(landSubject(*pj, l) == kSubjectCards + (int)CardSlot::Where, "its own card has the place it was made for");
 }
 
+// A lane key played with REC on sounds once and is heard once by the World that follows the lane, wherever in the step it falls: ahead of its line it is written on the
+// step to come, which has sounded then.
+static void testTapOnce() {
+    for (int into = 0; into < 6; ++into) {   // through the step, a sixth at a time
+        std::vector<Heard::Hit> world[2];
+        for (int rec = 0; rec < 2; ++rec) {
+            Rig r;
+            makeNewProject(*r.pj);
+            r.pj->sounds[0].engine = r.pj->sounds[1].engine = core::unit::Drum;
+            Ground& g = r.pj->grounds[0];
+            g.rest = EN_PEAK;
+            g.bars = 2;
+            play::setWorld(g, 0, core::unit::Aftershock);
+            g.worlds[0].hear = 0;
+            play::tap(g, 1, 0, 0);
+            r.home();
+            if (rec) r.key(Key::Rec);
+            r.key(Key::Play);
+            r.to(5);
+            r.run(into * 27);
+            const size_t from = r.sink.hits.size();
+            r.tap(0);
+            for (int b = 0; b < 1200; ++b) { r.run(1); r.ui->tick(); }
+            int taps = 0;
+            for (size_t i = from; i < r.sink.hits.size(); ++i) {
+                if (r.sink.hits[i].lane == 0) ++taps;
+                else world[rec].push_back(r.sink.hits[i]);
+            }
+            int steps = 0;
+            for (int i = 0; i < 16; ++i) steps += stepOn(stepAt(g, 0, i));
+            ok(taps == 1 && steps == rec, "a tap " + std::to_string(into) + "/6 into its step sounds once" + (rec ? " with REC on" : "") + ": " + std::to_string(taps) + " hits, " + std::to_string(steps) + " steps");
+        }
+        const auto same = [](const Heard::Hit& a, const Heard::Hit& b) { return a.tick == b.tick && a.vel == b.vel; };
+        ok(!world[0].empty() && world[0].size() == world[1].size() && std::equal(world[0].begin(), world[0].end(), world[1].begin(), same),
+           "the World that follows the lane answers it, the same with REC on: " + std::to_string(world[0].size()) + " and " + std::to_string(world[1].size()));
+    }
+}
+
 // The song page with no slot in the song: each key that needs one says so.
 static void testEmptySong() {
     Rig r;
@@ -608,6 +647,7 @@ int main() {
     testTake();
     testGestures();
     testKnobs();
+    testTapOnce();
     testEmptySong();
     testOwnCard();
     testTakeOut();
