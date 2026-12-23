@@ -8,6 +8,7 @@
 
 #include "app/CostBridge.h"
 #include "app/OldSynth.h"
+#include "app/Row.h"
 #include "app/SongMoves.h"
 #include "engines/ColourParams.h"
 #include "engines/Metal.h"
@@ -566,6 +567,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(g.fxOff);   // M23, appended (an older file's Grounds have every effect on)
         r.u8(g.flatNinths);
         r.u8(g.fitted);   // W69, appended (an older file's Grounds keep the BARS they have)
+        r.u8(g.plainPeak);   // #1149, appended (an older file's Grounds keep the PEAK they had)
     });
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
@@ -635,6 +637,7 @@ void getGround(Cur& c, Project& pj) {
         g.fxOff = (uint8_t)r.u8(g.fxOff);
         g.flatNinths = r.u8(1) != 0;   // (an older file: decided below, by its steps)
         g.fitted = (uint8_t)r.u8(0);
+        g.plainPeak = r.u8(1) != 0;
         r.skip();
     }
     const int lanes = c.u8(0);
@@ -805,7 +808,8 @@ void getRow(Cur& c, Project& pj) {
 void putRowKits(Out& o, const Project& pj) {
     o.u8(cap::kRowKits);
     o.u8((int)sizeof(pj.rowKits[0]));
-    o.raw(pj.rowKits, sizeof(pj.rowKits));
+    constexpr char kFree[sizeof(pj.rowKits[0])] = {};   // (a name no slot plays on any more: a load drops it, so a save does)
+    for (int i = 0; i < cap::kRowKits; ++i) o.raw(rowKitUsed(pj, i) ? pj.rowKits[i] : kFree, sizeof(kFree));
 }
 void getRowKits(Cur& c, Project& pj) {
     const int names = c.u8(0), bytes = c.u8(0);
