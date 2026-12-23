@@ -61,9 +61,9 @@ CLOUDS = (((40, 34), [(-12, 4, 8), (13, 4, 8), (-3, 9, 11), (7, 7, 9), (-22, 1, 
           ((122, 40), [(-24, 6, 11), (24, 6, 11), (-9, 13, 16), (11, 10, 14), (-36, 1, 6), (36, 1, 6)], (106, 118), [(-17, 8, 13), (16, 8, 13), (-10, 24, 17), (12, 22, 16), (-3, 37, 16), (5, 47, 11)]),
           ((214, 34), [(-24, 3, 8), (22, 4, 9), (6, 9, 12), (-10, 7, 10), (-34, 1, 5), (34, 1, 5)], (178, 104), [(-13, 6, 11), (13, 6, 11), (6, 16, 13), (-7, 17, 12), (-2, 26, 11)]))
 def patch(s, x, y, half, tall, lean, c, dim, seed):
-    """what a cloud throws on the field, or the sun between two: flat, and its near edge runs out in fingers along the rows, `lean` columns a row. Its
+    """what a cloud throws on the field, or the sun between two: flat, and its near edge is broken along the rows, `lean` columns a row. Its
     side away from the sun is dim"""
-    R = rng(seed); long = [int(3 + R.random() * 6) if k % 2 else 0 for k in range(80)]; far = tall + 9
+    R = rng(seed); long = [int(1 + R.random() * 3) if k % 2 else 0 for k in range(80)]; far = tall + 9
     for j in range(far):
         for q in range(-half - 30, half + 30):
             u = (q + .5) / half; k = math.floor((q - lean * max(0, j - tall * .6)) / 5) + 40; root = (q - lean * max(0, j - tall * .6) + .5) / half

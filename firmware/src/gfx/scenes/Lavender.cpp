@@ -91,7 +91,7 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
     const float other = 44.0f * g.width, halfway = 0.5f * kApart * octave;
     const auto patch = [&](const Figure& f, float x, int y, float alpha) {   // (its middle is the sheet's)
         if (cast && alpha > 0.01f) figure(cv, *cast, f, x - 0.5f * (float)f.w, y, f.h, nearest(255.0f * alpha)); };
-    for (int i = -1; i < kNotches; ++i) patch(kSun, at[i < 0 ? 0 : i] + (i < 0 ? -halfway : halfway), i & 1 ? 110 : 118, 0.66f * hard * g.wet);
+    for (int i = -1; i < kNotches; ++i) patch(kSun, at[i < 0 ? 0 : i] + (i < 0 ? -halfway : halfway), i & 1 ? 110 : 118, 0.6f * hard * g.wet);
     for (int i = 0; i < kNotches; ++i) {
         patch(kShade[i], at[i], kClouds[i].shade, (0.62f + 0.26f * hard) * (1.0f - 0.35f * blurred) * g.wet);
     }

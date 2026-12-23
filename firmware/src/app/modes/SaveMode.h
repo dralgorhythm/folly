@@ -36,7 +36,7 @@ class SaveMode final : public ModeController {
     int targetId() const { return replaces() ? src_ : presetNextId(); }   // -1: no room or no card
 
    private:
-    bool canReplace() const { return src_ >= kPresetIdMin && presetExists(src_); }
+    bool canReplace() const { return presetExists(src_); }
     void initName();
     void stepChar(int d);
     void record(PresetRecord& rec) const;

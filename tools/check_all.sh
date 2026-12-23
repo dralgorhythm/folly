@@ -172,6 +172,10 @@ step "what a merge would make of main (tools/merge_trial.py reads the memory rat
 built runf "reported|FAILED" python3 tools/merge_trial.py --self-test
 built runf "self-test" python3 tools/merge_pr.py --self-test
 
+step "whose a preset is (tools/preset_owner_lint.py: only presetOwner and prs.owner know the numbers)"
+runf "preset_owner:|FAIL" python3 tools/preset_owner_lint.py
+built runf "self-test" python3 tools/preset_owner_lint.py --self-test
+
 step "count lint (no literal count outside firmware/src/core/Capacity.h unless // count-ok: <reason>; committed changes only)"
 if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/count_lint.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
 

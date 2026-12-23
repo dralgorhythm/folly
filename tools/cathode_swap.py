@@ -5,7 +5,7 @@
 
 Reads content/prism-migrated/report.tsv (tools/cathode_migrate.py). A preset that passes (both notes A/B under rule_1win) has its file in
 content/<folder>/ replaced by content/prism-migrated/<folder>/<same name>; one that fails is taken off the card (its translation stays in
-content/prism-migrated, and the CATHODE original in git history). Run after each migrate (it is idempotent).
+content/prism-migrated, and the CATHODE original in git history). Run after each change there (it is idempotent).
 --check: fail if any CATHODE file is left in a swapped folder, or a passing preset's file differs from its translation.
 """
 import csv

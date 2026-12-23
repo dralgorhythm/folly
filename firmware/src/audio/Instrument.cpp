@@ -379,7 +379,7 @@ void Instrument::syncParts() {
         if (whole || ((slotsMoved_ >> i) & 1)) {
             fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i), slotOpened_[i]);
             for (int k = 0; k < cap::kLaneFx; ++k) if ((offOf(i) >> k) & 1) u.full[k] = u.lite[k] = 0.0f;
-            cost::setSlots(desc_[i], u.full, u.lite);
+            cost::setSlots(desc_[i], u.full, u.lite, u.last);
         }
         anyChanged = true;
     }
