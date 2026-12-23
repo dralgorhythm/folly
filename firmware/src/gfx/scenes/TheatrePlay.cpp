@@ -148,6 +148,7 @@ struct Lane {
     float size = 60.0f;           // art pixels for a sound of -22 dB
     float up = 0.0f;              // ... and how far it is lifted
     float press = 1.0f;           // all of it by so much: the mix's COMP
+    float floor = 0.0f;           // and no lower than this: a lane that is up is there, however quiet
     float more[kTones] = {};      // the tone as it is to be seen
     bool leans = false;
     float bow = 1.0f, hot = 0.0f, echo = 0.0f, swims = 0.0f, room = 0.0f;
@@ -195,7 +196,7 @@ struct Lane {
         }
         for (float& v : a) v = v * by * press + up * soft(v / 9.0f);
         under(a, kPitches);
-        for (float& v : a) v = fminf(v, top);
+        for (float& v : a) v = fminf(fmaxf(v, floor), top);
         cut(a, kPitches, stand, front);
         const int step = p.step > 1 ? p.step : 1, block = p.block > 1 ? p.block : 1;
         if (step > 1 || block > 1) for (int x = 0; x < kAcross; ++x) front[x] = (uint8_t)whole((float)((front[x - x % block] + step / 2) / step * step), 0, kTallest);
@@ -385,6 +386,8 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         for (int k = 0; k < l; ++k) s.up += kRow * soft(high[k] / 9.0f);
         s.up *= (1.0f - 0.01f * (float)g.lane[l].fore) * land;   // it comes from its place
         s.bow = bow(l);
+        const float level = (float)g.lane[l].gain * (1.0f / 64.0f) - kOff;   // dB over its fader's end
+        s.floor = land * (3.0f * unit(level / 3.0f) + 9.0f * unit(level / 66.0f));
         s.ridge(stage);
         s.behind(stage);
         rows = 1.0f;

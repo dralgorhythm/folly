@@ -10,6 +10,7 @@
 #include <functional>
 
 #include "ScreenStates.h"
+#include "app/FxParams.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
 #include "engines/Metal.h"

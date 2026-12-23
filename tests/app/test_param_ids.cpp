@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "IdList.h"
+#include "app/FxParams.h"
 #include "app/ParamIds.h"
 #include "fx/FxModels.h"
 #include "app/WaveLib.h"

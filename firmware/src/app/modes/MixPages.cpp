@@ -4,6 +4,7 @@
 
 #include "app/CostBridge.h"
 #include "app/FxKinds.h"
+#include "app/FxParams.h"
 #include "app/FxPresets.h"
 #include "app/Panel.h"
 #include "app/Picker.h"

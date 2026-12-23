@@ -374,6 +374,79 @@ int main(int argc, char** argv) {
         }
         ok(rang && slept, "the tail rings on when the lane stops, and then the effect sleeps");
     }
+    {   // ... at FEEDBACK's top too: LORES' steps fed their own rounding, and rang at half the note's level for good
+        bool slept = true;
+        for (int crush : {0, 500, 750, 1000}) {
+            Lane lane;
+            lane.put(0, find(core::unit::LaneDelay), 1000);
+            int16_t* const v = lane.s.rec[0].v;
+            v[MODEL] = 2;   // count-ok: LORES
+            v[kOwn + 1] = 1000;
+            v[kOwn + 6] = (int16_t)crush;
+            lane.lay();
+            play(lane, PAD, 3.0f);
+            for (int b = 0; b < (int)(60.0f * kSr) / kBlock && lane.chain.ringing(); ++b) { float l[kBlock] = {}, r[kBlock] = {}; lane.block(l, r, false); }
+            if (lane.chain.ringing()) { slept = false; printf("     CRUSH %d still rings after a minute\n", crush); }
+        }
+        ok(slept, "DELAY at full FEEDBACK falls silent, whatever its CRUSH");
+    }
+    {   // echoes and resonances in a row, FEEDBACK full: they pile up to a level and no further
+        float peak = 0.0f, most = -99.0f;
+        const auto pile = [&](const std::vector<uint16_t>& ids, int kind) {
+            Lane lane;
+            int k = 0;
+            for (const uint16_t id : ids) {
+                const EffectDesc& d = *find(id);
+                lane.put(k, &d, 1000);
+                for (int i = kOwn; i < d.nParams; ++i) if (!std::strcmp(d.params[i].name, "FEEDBACK")) lane.s.rec[k].v[i] = d.params[i].hi;
+                ++k;
+            }
+            lane.lay();
+            const Heard h = play(lane, kind, 12.0f);
+            peak = std::max(peak, h.peak);
+            most = std::max(most, db(h));
+        };
+        using namespace core::unit;
+        for (int kind : {BASS, PAD}) {
+            pile({LaneDelay}, kind);
+            pile({LaneDelay, LaneDelay, LaneDelay}, kind);
+            pile({LaneDelay, LaneDelay, LanePhaser}, kind);
+            pile({LaneChorus, LanePhaser, LanePhaser}, kind);
+        }
+        printf("     loudest peak %.2f, %+.1f dB over dry\n", peak, most);   // (above 10, and 30 dB, before #1427)
+        ok(peak < 3.5f && most < 20.0f, "FEEDBACK at full in every slot: no runaway");
+    }
+    {   // ROOM runs at half the rate: what a high note leaves on the wrong side of it
+        const auto wrong = [&](double hz) {
+            Lane lane;
+            lane.put(0, find(core::unit::LaneRoom), 1000);
+            lane.s.rec[0].v[kOwn + 2] = 1000;
+            lane.s.rec[0].v[kOwn + 4] = 1000;
+            lane.lay();
+            double re = 0, im = 0;
+            constexpr int from = (int)kSr, all = 3 * from;
+            const double w = 2 * 3.14159265358979 / kSr, mirror = w * (kSr * 0.5 - hz);
+            for (int b = 0; b < all / kBlock; ++b) {
+                float l[kBlock], r[kBlock];
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = (float)(0.3 * std::sin(w * hz * (b * kBlock + i)));
+                lane.block(l, r, true);
+                for (int i = 0; i < kBlock; ++i) {
+                    const int at = b * kBlock + i;
+                    if (at < from) continue;
+                    re += l[i] * std::cos(mirror * at);
+                    im += l[i] * std::sin(mirror * at);
+                }
+            }
+            return (float)(20.0 * std::log10(2.0 * std::hypot(re, im) / (all - from) / 0.3 + 1e-9));
+        };
+        float worst = -200.0f;
+        for (double hz : {5000.0, 7000.0, 8000.0, 14000.0, 15000.0, 17000.0}) {
+            const float a = wrong(hz);
+            printf("     ROOM, a note at %5.0f Hz: %.0f dB at %5.0f\n", hz, a, kSr * 0.5 - hz);
+            worst = std::max(worst, a);
+        }
+        ok(worst < -26.0f, "ROOM adds no second note over a high one");
+    }
     {   // ROOM's DECAY is the time to -60 dB
         const EffectDesc* room = find(core::unit::LaneRoom);
         bool good = true;

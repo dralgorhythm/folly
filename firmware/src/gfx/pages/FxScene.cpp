@@ -1,6 +1,7 @@
 // The effects a send slot can hold, as places (N7): the whole page on the slot's own row, a window of it on the desk and in SETUP. Time runs from
 // left to right, or from near to far, and what is sounding lights.
 #include "app/FxKinds.h"
+#include "app/FxParams.h"
 #include "fx/lane/LaneFx.h"
 #include "fx/FxModels.h"
 #include "gfx/WaveScratch.h"

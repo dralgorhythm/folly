@@ -259,7 +259,7 @@ bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
             const worlds::WorldDesc* n = coming(h);
             const int at = n ? worlds::placeOf(n->id) : 0;
             c.label.add("WORLD");
-            c.value.add(n ? n->name : "EMPTY");
+            c.value.upper(n ? n->name : "EMPTY");
             if (at) countTag(c.tag, at, worlds::places());
             c.bar = at / (float)worlds::places();
             return true;
@@ -270,7 +270,7 @@ bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add("PRESET");
             if (!n) { c.value.add("-"); c.dis = true; c.why = Toast::NoWorldInSlot; return true; }
             const Presets s = presets();
-            c.value.add(s.at >= s.own ? n->preset[s.at - s.own].name : "YOUR OWN");
+            c.value.upper(s.at >= s.own ? n->preset[s.at - s.own].name : "YOUR OWN");
             if (s.at >= 0) countTag(c.tag, s.at + 1, s.n);
             c.bar = s.at > 0 && s.n > 1 ? s.at / (float)(s.n - 1) : 0.0f;
             return true;
@@ -390,7 +390,7 @@ bool WorldMode::key(Key k) {
     slot_ = (int8_t)((slot() + (k == Key::Right ? 1 : cap::kWorldSlots - 1)) % cap::kWorldSlots);
     if (w[slot_].type != was) p_.uncovers(k == Key::Right ? 1 : -1);
     forLane_ = (int8_t)p_.ps.sel;
-    p_.say(slot_ ? Toast::WorldB : Toast::WorldA);
+    p_.dirty();
     return true;
 }
 

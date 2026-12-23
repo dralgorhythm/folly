@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "PresetHost.h"
+#include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/OldAmp.h"
 #include "app/OldSynth.h"

@@ -7,7 +7,8 @@ summary page (no PR comment). Each CI tier prints its own section, so the report
     tools/slice_report.py memory BASE_LOG PR_LOG [FIRMWARE_BUILD]   T2: memory per region (mem_ratchet.py), memory per
                                                 owner folder (mem_owners.py; against BASE_LOG's .map twin when there is one)
                                                 and instructions per block per kernel under QEMU (qemu_kernels.py), the hot code placed in ITCM (itcm_cover.py)
-                                                the start-up in an emulated core (boot_check.py), what is unpacked to SDRAM (pack_image.py) and the stack's depth (stack_check.py)
+                                                the start-up in an emulated core (boot_check.py), what is unpacked to SDRAM (pack_image.py) the stack's depth (stack_check.py)
+                                                and the SDRAM left for the samples (sample_room.py)
 
 A no-op PR shows an empty delta: no lint finding, no golden or manifest line, every budget equal to its row. The gates
 live in their own tools and tests (count_lint.py, check_manifest.py, mem_ratchet.py, qemu_kernels.py, screen_budget_test);
@@ -103,7 +104,9 @@ def memory(base_log, pr_log, build="firmware/build"):
     out.append(("Packed texts and tables: BROKEN\n" if rp else "Packed texts and tables (tools/pack_image.py):\n") + block(p))
     rs, s = tool("stack_check.py", glob.glob(os.path.join(build, "*.elf"))[0])
     out.append(("The stack: TOO DEEP\n" if rs else "The stack (tools/stack_check.py):\n") + block(s))
-    return "\n\n".join(out), rc or rk or ri or rb or rp or rs
+    rr, m = tool("sample_room.py", glob.glob(os.path.join(build, "*.elf"))[0])
+    out.append(("The samples' room: TOO SMALL\n" if rr else "The samples' room (tools/sample_room.py):\n") + block(m))
+    return "\n\n".join(out), rc or rk or ri or rb or rp or rs or rr
 
 
 def main(argv):

@@ -176,6 +176,7 @@ class LaneChain {
         Gains gains = {1.0f, 0.0f}; // what WET comes to at `gainsAt`, in the way of `gainsFor`: worked out again only when it moves
         float gainsAt = 0.0f;
         Mix gainsFor = Mix::Blend;
+        float loud = 0.0f, held = 1.0f;   // the effect's peak, falling slowly, and what that takes off it
         int32_t quiet = 0;          // samples of silence in and out
         bool asleep = true, stale = true;   // stale: values to hand over
         bool heard = false;         // what it was handed the block before held something

@@ -12,7 +12,7 @@ press WORLD
 on WORLD
 wait 1
 say Turn WORLD until you like the look of one.
-turn WORLD to Loom
+turn WORLD to LOOM
 wait 1
 say Press {OK}, and the lane is the world's to play.
 press OK
