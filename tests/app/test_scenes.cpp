@@ -490,14 +490,16 @@ int behind(const Page& p, int knob) {
 
 // ---- MIX, HOME and SOURCE's NOTES, whose knobs are a lane's and the whole song's: walked as they stand on the panel, while the lanes sound. Each
 // click shows, but for kStillPercent of them, and each quarter of a knob's travel changes at least kLeast art pixels.
-enum class Walk { Mix, Home, Notes };
+enum class Walk { Mix, Gold, Home, Notes };   // Gold: MIX with nine dots held
 int walkPage(Walk page, int knob) {
     const bool home = page == Walk::Home;
     constexpr int kLeast = 150, kQuarters = 4;
     Rig r;
     makeDemo(*r.pj);
     r.ui->layerDown(6); r.ui->layerUp(6);
-    if (page == Walk::Mix) r.key(Key::Mixer);
+    const bool mix = page == Walk::Mix || page == Walk::Gold;
+    if (mix) r.key(Key::Mixer);
+    if (page == Walk::Gold) r.ui->keyDown(Key::Shift);
     if (page == Walk::Notes) {   // a tune of the lane's own, in the key
         LaneHead& h = r.pj->grounds[0].lanes[6];
         h.source = SRC_STEPS; h.root = 60; h.len = 16;
@@ -512,11 +514,12 @@ int walkPage(Walk page, int knob) {
     const auto bar = [&] {   // (some have none)
         const Ground& g = r.pj->grounds[0];
         r.ui->cells(c);
-        if (c[knob].bar >= 0.0f || page == Walk::Mix) return c[knob].bar;
+        if (c[knob].bar >= 0.0f || mix) return c[knob].bar;
         return knob == 1 ? (float)swingOf(*r.pj, g) / (float)lim::kSwing.hi : knob == 2 ? (float)g.rest / (float)EN_PEAK : (float)g.lanes[6].root / 128.0f;   // count-ok: SWING, ENERGY, else ROOT, in MIDI notes
     };
     bar();
     const std::string name = c[knob].label.c_str();
+    if (mix && c[knob].dis) return 0;   // (its sound is not built yet: #1186, #1242)
     for (int i = 0; i < kMostClicks; ++i) r.ui->turn(knob, -1);
     Film f{r, 6, {}, {}, {}};
     r.tp.energy = r.pj->grounds[0].rest;   // (the sequencer's to say)
@@ -546,7 +549,7 @@ int walkPage(Walk page, int knob) {
     }
     const int quarters = (int)((at - from) * kQuarters + 0.001f);
     const bool ok = clicks > 0 && quarters && next - 1 == (clicks < quarters ? clicks : quarters) && still * 100 <= clicks * kStillPercent && least >= kLeast;
-    printf("%s %s %-10s %3d clicks, %3d leave the picture as it was; the least a quarter changes: %d art pixels\n", ok ? "    " : "FAIL", home ? "HOME" : page == Walk::Mix ? "MIX " : "NOTES", name.c_str(), clicks, still, least);
+    printf("%s %s %-10s %3d clicks, %3d leave the picture as it was; the least a quarter changes: %d art pixels\n", ok ? "    " : "FAIL", home ? "HOME" : page == Walk::Mix ? "MIX " : page == Walk::Gold ? "MIX, gold" : "NOTES", name.c_str(), clicks, still, least);
     return ok ? 0 : 1;
 }
 
@@ -584,7 +587,7 @@ int homeRuns() {
 
 int main() {
     int fails = 0;
-    for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Mix, k);
+    for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Mix, k) + walkPage(Walk::Gold, k);
     for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Home, k);   // (TEMPO is how fast the page moves: no still picture shows it)
     for (const int k : {1, 3, 6}) fails += walkPage(Walk::Notes, k);   // BASE, STRAY, ROOT: they move its stones
     fails += homeRuns();

@@ -1,5 +1,6 @@
 #pragma once
 // app::Services for the host: a settable clock, a deterministic random source, an in-memory SD card, and a log of the sound previews.
+#include <cmath>
 #include <stdlib.h>
 
 #include <string>
@@ -63,6 +64,20 @@ class HostServices : public app::Services {
     float listenNow[cap::kListenPoints] = {};   // what the LISTEN page shows the selected lane's points getting
     float laneNow[app::kSounds] = {};   // MIX's meters
     float laneLevel(int lane) override { return laneNow[lane]; }
+    const int16_t* laneScope(int lane, int& head) override {   // a lane that sounds: a note and its overtones, higher from lane to lane
+        constexpr int kSamples = 2048;
+        static int16_t ring[app::kSounds + 1][kSamples];   // (the last: silence)
+        static bool made = false;
+        for (int l = 0; !made && l < app::kSounds; ++l)
+            for (int i = 0; i < kSamples; ++i) {
+                float v = 0.0f;
+                for (int k = 1; k <= 6; ++k) v += sinf(6.2831853f * 55.0f * powf(2.0f, 0.6f * (float)l) * (float)(k * i) / 22050.0f) / (float)(k * k);
+                ring[l][i] = (int16_t)(9000.0f * v);
+            }
+        made = true;
+        head = 0;
+        return ring[laneNow[lane] > 0.0f ? lane : app::kSounds];
+    }
     float listenOut(int, int point) override { return point >= 0 && point < cap::kListenPoints ? listenNow[point] : 0.0f; }
     app::MoverNow moverNows[cap::kMovers];   // what the MOD page shows the selected lane's movers giving out
     app::MoverNow moverNow(int, int i) override { return moverNows[i]; }
