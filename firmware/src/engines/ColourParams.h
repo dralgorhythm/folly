@@ -22,7 +22,6 @@ constexpr bool ofMix(int i) { return i == LEVEL || i == PAN || i >= kOfSound; } 
 
 extern const ParamDef kParamDefs[kParams];
 extern const PageDef kPage;      // the eight on the COLOUR key: face one of COLOUR on every lane (app/modes/Views.h kFaceColour)
-extern const PageDef kDeepPage;  // ENV DECAY, BITS, RATE, DRIFT
 
 // The stage's lane units for values `v` with the shed rungs in `mask` taken (engines/Colour.h cost() after shed(), Rung bits), for the
 // cost model, which does not include the DSP headers (app/CostBridge).

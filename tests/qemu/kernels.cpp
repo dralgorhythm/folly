@@ -542,7 +542,7 @@ void laneFx(std::initializer_list<core::UnitId> effects, int model = 0) {   // a
         s.rec[k].v[fx::lane::MODEL] = (int16_t)model;
         s.rec[k++].v[fx::lane::WET] = 500;
     }
-    laneChain.set(s, 120.0f);
+    laneChain.set(s, {});
 }
 void laneFxBlock() {
     for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; }

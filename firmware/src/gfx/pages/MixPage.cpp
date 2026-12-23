@@ -153,16 +153,15 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         case MixPages::Pump: drawPump(cv, ui, f); break;
         default: drawFxScene(cv, ui, f, p.view()); break;
     }
-    if (ui.pattern().fxOff >> p.off() & 1) offHere(cv, ui);
-    Text t;
-    if (p.models()) t.add(GLYPH_OK "  ");
+    if (ui.pattern().fxOff >> p.off() & 1) dimmed(cv);
+    openEdge(cv, kGold);
     if (p.choosing()) {
-        cv.fill(names::kPadX, names::kTopY, kWidth - 2 * names::kPadX, 2 * names::kLine + 4, names::kPaper, 215, 12);
-        names::draw(cv, kGold, kWidth / 2, names::kTopY + 5, p.choices(), p.choice(), 26, [&](int i) { return p.choiceName(i); });
-        t.add("DONE");
-        cv.text(F::kDisplay600_16, kWidth - 3 * names::kPadX, names::kTopY + 5 + names::kLine, t.c_str(), kGold, Align::Right, 5);
+        names::pick(cv, kGold, {p.choices(), p.choice(), -1}, [&](int i) { return p.choiceName(i); });
+        names::sign(cv, kGold, GLYPH_OK "  DONE");
         return;
     }
+    Text t;
+    if (p.models()) t.add(GLYPH_OK "  ");
     p.title(t);
     names::title(cv, t.c_str(), kGold);
 }
