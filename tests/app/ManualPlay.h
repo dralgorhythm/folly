@@ -602,6 +602,9 @@ void readSource() {
     r.turnTo("SOURCE", "STEPS", -1); r.turn("LEAN", 5);
     r.press("STEP"); r.is(r.says("NUDGE") == "ON GRID", "a step keeps its own: " + r.says("NUDGE")); r.turn("NUDGE", 1); r.turn("NUDGE", -1); r.press("SOURCE");
     r.turnTo("LEAN", "ON GRID", -1);
+    r.at("plays the steps you wrote at another speed");
+    for (const char* v : {"HALF", "DOUBLE"}) { r.turnTo("RATE", v); r.is(r.says("RATE") == v, "a click further: " + r.says("RATE")); }
+    r.turnTo("RATE", "NORMAL", -1); r.is(r.says("RATE") == "NORMAL", "and back: " + r.says("RATE"));
     r.at("gives a lane a shape");
     for (const char* s : {"STEPS", "EUCLID", "WORLD A", "FOLLOW", "PHRASE"}) { r.turnTo("SOURCE", s, s[0] == 'S' ? -1 : 1); r.is(r.knob("LILT"), std::string("whatever plays it: ") + s); }
     r.is(r.says("LILT") == "OFF", "off in the middle: " + r.says("LILT"));
