@@ -121,6 +121,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Tap, Where::MixPage, "up a level: the effect's model and how loud it comes back, on the top knobs; again: down", true},
     {Key::Ok, How::Shift, Where::MixPage, "the effect on show off while this Ground plays, or on again", true, "OFF HERE"},
     {Key::Ok, How::Tap, Where::World, "choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", true},
+    {Key::Ok, How::Shift, Where::Fx, "the effect on show off while this Ground plays, or on again", true, "OFF HERE"},
     {Key::Add, How::Tap, Where::Any, "PRINT: what the lane played becomes its steps", true},
     {Key::Add, How::Tap, Where::Any, "TEMP held: keep the turns made in this hold", true},
     {Key::Add, How::Shift, Where::Deck, "deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song; while anything plays it starts on the next bar", true, "DEAL ROUND"},

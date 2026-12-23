@@ -11,7 +11,7 @@ class FxMode;
 
 class MixerMode final : public ModeController {
    public:
-    // this mode's own knob: COMP's one amount (design 5). PUNCH is the FX desk's own knob, answered by FxMode (one knob, two places)
+    // this mode's own knob: COMP's one amount (design 5). PUNCH and the master WIDTH are answered by FxMode
     enum Tag : int16_t { MixComp = B::Mode + 1 };   // (past FxMode::FxParam, which MIX binds too: PUNCH and the master WIDTH)
     MixerMode(Panel& p, FxMode& fx) : p_(p), fx_(fx), pages_(p, fx) {}
 

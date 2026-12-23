@@ -70,7 +70,7 @@ void drawMaster(Canvas& cv, const Ui& ui, const UiFrameState& f, const Whole& wh
         const int now = whole.sounds(f.level[i]);
         cv.fill(at, kFoot - now, kBar, now, kPartHex[i], 255, 2);
     }
-    drawEffect(cv, ui, f, FX_PUNCH, {cx - kMost / 2, 380, kMost, 60}, acc);
+    drawPunch(cv, ui, {cx - kMost / 2, 380, kMost, 60}, acc);
 }
 }  // namespace
 

@@ -455,17 +455,32 @@ The last thing before the sockets is a limiter. It has no knob. When the mix get
 
 ## fx | Effects
 
-{{shot:fx-sends|The desk: the knobs worth playing.}}
+{{shot:fx_delay|A delay on one lane, and where it stands in the chain.}}
 
-There are two effects that every lane can share, A and B. A starts as a delay and B as a reverb. {{key:FX}} opens the **desk**.
+Every lane has {{word:lane effects}} places for effects of its own. Behind those are two effects that all the lanes share, A and B: A starts as a delay and B as a reverb.
 
-{{knobs:FX/DESK}}
+### A lane's own effects
+{{key:FX}} opens them, a page for each place. The names at the top are the places, in the order the sound goes through them. {{key:FACE ON}} goes to the next one, and a lane key to that lane's.
 
-- **Hold** {{key:FX}} and press a lane key to **throw** that lane into A while you hold it. With {{key:SHIFT}}, it goes to B. Press the lane key again in the same hold and it stays.
-- {{key:OK}} takes you from a knob on the desk to its full set, and back.
+- {{key:OK}} lets you choose, and takes you back when you're done. {{knob:FX/EFFECT}} picks the effect, {{knob:FX/MODEL}} the kind of it and {{knob:FX/PRESET}} a sound to start from.
+- {{knob:FX/PLACE}} moves it along the chain. A delay before a crusher gives you echoes that crumble. After it, the crumbled sound echoes cleanly.
+- {{knob:FX DELAY/WET}} is how much of it you hear. All the way up, the lane plays only through the effect.
+- {{key:COPY}} holds the effect on show, and {{key:PASTE}} puts it in any place of any lane.
+- {{key:CLEAR}} puts it back on its first preset.
+- {{key:SHIFT}} + {{key:OK}} switches it off while this Ground plays. Press again to bring it back.
+
+To turn a knob for several lanes together, hold their lane keys. It moves the same effect on each lane that has it. A song can have up to {{word:running effects}} of these effects at a time.
+
+{{knobs:FX/DELAY}}
+{{knobs:FX/ROOM}}
+{{knobs:FX/CHORUS}}
+{{knobs:FX/CRUSH}}
+
+### Throw a lane into the echo
+**Hold** {{key:FX}} and press a lane key to **throw** that lane into A while you hold it. With {{key:SHIFT}}, it goes to B. Press the lane key again in the same hold and it stays.
 
 ### PUNCH
-{{knob:FX DESK/PUNCH}} is for the big moment. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does is up to {{knob:FX/PUNCH MODEL}}, on the slots:
+{{knob:MIX/PUNCH}} on {{key:MIX}} is for the big moment. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does is up to the `MODEL` of the filter's page:
 
 - `FILTER` closes the mix down to the left, and thins it out to the right.
 - `REPEAT` loops what just played, shorter and shorter. To the left it loops in triplets.
@@ -473,25 +488,10 @@ There are two effects that every lane can share, A and B. A starts as a delay an
 
 Bring it back to the middle and the song is there, still in time. With {{key:TEMP}} held, letting go does that for you.
 
-### The slots
-{{key:FACE ON}} opens the rest, one row each. {{key:CLEAR}} puts a row back as it was.
+### A and B
+Their knobs are on {{ref:mix}}, on the pages beside the faders. {{key:OK}} there picks what each one is: any of the delays and reverbs below, or `CHORUS`, two copies of the sound, each drifting a little, one to the left and one to the right. It makes a thin pad wide.
 
-{{knobs:FX/SLOTS SETUP}}
-{{knobs:FX/SLOTS SEND A}}
-{{knobs:FX/SLOTS SEND B}}
-{{knobs:FX/SLOTS AMP}}
-{{knobs:FX/SLOTS DUCK}}
-{{knobs:FX/SLOTS MIX}}
-{{knobs:FX/SLOTS COMP}}
-
-`AMP` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
-
-A Ground can play without an effect the others use. While it is on show, pick the row of a send, `DUCK` or `MIX` and press {{key:SHIFT}} + {{key:OK}}: that send's effect, the ducking or `PUNCH` is off in this Ground alone. The echoes already in the air ring out. Press again to bring it back.
-
-### The chorus
-The third effect waits in the wings. On the slots' first row, `SETUP`, turn {{knob:FX/SLOT A}} or {{knob:FX/SLOT B}} to `CHORUS`: two copies of the sound, each drifting a little, one to the left and one to the right. It makes a thin pad wide. Each effect stands in one slot at a time.
-
-{{screen:FX CHORUS|The chorus's row|FX CHORUS}}
+{{screen:MIX CHORUS|The shared chorus|MIX CHORUS}}
 
 ### The delays
 {{models:DELAY}}

@@ -36,8 +36,4 @@ void makeViewsScene(app::Project& pj);
 void makeWorldsScene(app::Project& pj);
 void makeEnginesScene(app::Project& pj);
 
-// FX, SLOTS, its rows from the top: wherever the page stood last (it comes back there)
-enum SlotsRow : uint8_t { SlotsSetup, SlotsSendA, SlotsSendB };
-void openSlots(app::Ui& ui, SlotsRow row);
-
 }  // namespace board

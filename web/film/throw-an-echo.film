@@ -13,8 +13,8 @@ bars 1
 let LANE 2
 let FX
 bars 1
-say Tap {FX} for the desk. PUNCH is for the big moment.
-press FX
+say PUNCH, on {MIX}, is for the big moment.
+press MIX
 wait 0.6
 turn PUNCH by -40
 bars 1

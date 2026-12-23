@@ -254,24 +254,6 @@ void demoBreaks() {
     ok(cut > 50, "ENERGY at BREAK takes the floor out of the demo");
 }
 
-// A row's name goes with its page, and MIX names PUNCH and WIDTH alike whichever row was left open on FX.
-void leavingFx() {
-    Rig r;
-    dealDemo(*r.pj);
-    const auto labels = [&] { Cell c[8]; std::string s; r.ui->settle(); r.ui->cells(c); for (const Cell& x : c) s += std::string(x.label.c_str()) + '|'; return s; };
-    r.key(Key::Mixer);
-    const std::string mix = labels();
-    r.key(Key::Mixer);
-    r.key(Key::ModK);
-    r.key(Key::Right);
-    const auto says = [&](const char* w) { return r.ui->toast() && !strcmp(r.ui->toast(), w); };
-    for (int i = 0; i < 12 && !says("SETUP"); ++i) r.key(Key::Up);
-    ok(says("SETUP") && labels().find("PUNCH MODEL") != std::string::npos, "(FX is left open on SETUP)");
-    r.key(Key::Mixer);
-    ok(!r.ui->toast(), "the row's name went with FX");
-    ok(labels() == mix, "MIX reads as it did: " + labels());
-}
-
 // M held with a lane key held: that lane alone from the bar line; the same again brings back the ones that played, and one UNDO takes either back.
 void laneAlone() {
     for (int playing = 0; playing < 2; ++playing) {
@@ -340,20 +322,19 @@ void stepsKeepTheirOwn() {
     Rig r;
     dealDemo(*r.pj);
     r.tp.pat = cap::kGrounds > 3 ? 3 : 0;   // count-ok: Ground 4
-    r.key(Key::ModK);
-    r.key(Key::Right);
-    for (int i = 0; i < 12 && !(r.ui->toast() && !strcmp(r.ui->toast(), "DUCK")); ++i) r.key(Key::Down);
-    r.ui->turn(2, 5);
-    ok(r.ui->toast() && !strcmp(r.ui->toast(), "16 STEPS HOLD DUCK DEPTH"), std::string("DUCK DEPTH says who holds it: ") + (r.ui->toast() ? r.ui->toast() : ""));
+    r.key(Key::Mixer);
+    for (int i = 0; i < MixPages::Pump; ++i) r.key(Key::Right);
     r.ui->turn(3, 5);
+    ok(r.ui->toast() && !strcmp(r.ui->toast(), "16 STEPS HOLD DUCK DEPTH"), std::string("DUCK DEPTH says who holds it: ") + (r.ui->toast() ? r.ui->toast() : ""));
+    r.ui->turn(1, 5);
     ok(!r.ui->toast() || !strstr(r.ui->toast(), "DUCK REL"), "and a knob nobody holds does not");
     // On a Starter where no lane dips, the depth of nothing is nothing: it says so until a lane's own DUCK is up
     dealStarter(*r.pj, cardId("S09"), 0, true);
     r.tp.pat = 0;
     const auto said = [&](int knob) { for (int t = 0; t < 5000; t += 20) { r.sv.now += 20; r.ui->tick(); } r.ui->turn(knob, -5); return std::string(r.ui->toast() ? r.ui->toast() : ""); };
-    ok(said(2) == "NO LANE DUCKS YET" && said(3) == "NO LANE DUCKS YET", "DUCK DEPTH and DUCK REL with no lane to dip: " + said(2));
+    ok(said(3) == "NO LANE DUCKS YET" && said(1) == "NO LANE DUCKS YET", "DEPTH and LENGTH with no lane to dip: " + said(3));
     r.pj->sounds[1].colour[engines::colour::DUCK] = 300;
-    ok(said(2).empty(), "and with one, nothing: " + said(2));
+    ok(said(3).empty(), "and with one, nothing: " + said(3));
 }
 
 // The same landing deals the same beat wherever it comes from: lifted off by another card and back, or played again by the song.
@@ -1001,7 +982,6 @@ int main() {
     pageTurns();
     anotherDrummer();
     demoBreaks();
-    leavingFx();
     laneAlone();
     undoOfOldThings();
     stepsKeepTheirOwn();

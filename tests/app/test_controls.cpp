@@ -56,20 +56,17 @@ int main() {
             if (r.sound(k.lane).engine != k.id) makeSound(r.sound(k.lane), k.id, engines::paramsOf);
             r.ui->keyDown(Key::Shift); r.ui->layerDown(k.lane); r.ui->layerUp(k.lane); r.ui->keyUp(Key::Shift);
             if (row.place != Place::Home) r.key(row.key);
-            const bool fx = row.place == Place::Fx;   // FX: the desk, then each row of SLOTS
-            const int faces = fx ? 1 + FxMode::ROWS : r.ui->faces();
+            const bool fx = row.place == Place::Fx;   // FX: an empty place, then each effect a lane can hold in it
+            const int faces = fx ? 1 + fx::lane::count() : r.ui->faces();
             for (int f = 0; f < faces; ++f) {
                 if (f && !fx) r.key(Key::Right);
-                if (fx && f) {
-                    if (f == 1) r.key(Key::Right);
-                    for (int i = 0; i < FxMode::ROWS; ++i) r.key(Key::Up);
-                    for (int i = 1; i < f; ++i) r.key(Key::Down);
-                }
+                if (fx && f) { r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.key(Key::Ok); }   // EFFECT goes on by one, and three bars: done
                 r.ui->settle();
                 Screen s;
                 s.place = row.name;
-                s.face = !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("DESK") : std::string("SLOTS ") + FxMode::rowName(f - 1);
+                s.face = !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("EMPTY") : std::string(fx::lane::at(f - 1)->name);
                 r.ui->cells(s.c);
+                if (fx && f) r.key(Key::Ok);   // (choosing again)
                 std::string sig;
                 for (const Cell& c : s.c) {   // (a lane's own number, MIX's "LEVEL 8", is not a different knob)
                     std::string l = label(c);

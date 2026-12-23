@@ -38,17 +38,12 @@ constexpr Figure kEchoes[] = {kPoplar, kFir, kPole, kTower, kSail};
 // TIME as the lake shows it: another MODE's, a click away, slides there in six pictures. (At either end of the list a turn may have changed
 // nothing, so there it is just where it is.)
 // `one`: a page where one knob goes through the lengths and then the free time.
-float apartMs(const UiFrameState& f, const int16_t* v, int bpm, bool one) {
+float apartMs(const UiFrameState& f, const int16_t* v, int bpm) {
     constexpr float kSlideMs = 200.0f;
     const float to = (float)delayMs(v[0], v[1], bpm), left = 1.0f - ((float)f.turnMs + 16.0f) / kSlideMs;
-    if (one) {
-        const DelayTime was = delayTimeTurned({v[0], v[1]}, -f.turnWay);
-        if (f.active != 0 || left <= 0.0f || (!was.mode && !v[0])) return to;
-        return to + ((float)delayMs(was.mode, was.time, bpm) - to) * left * left * (3.0f - 2.0f * left);
-    }
-    const int was = v[0] - f.turnWay;
-    if (f.active != 0 || left <= 0.0f || was < 0 || was > fxMax(fxDef(FX_DELAY, 0)) || v[0] == (f.turnWay > 0 ? fxMax(fxDef(FX_DELAY, 0)) : 0)) return to;
-    return to + ((float)delayMs(was, v[1], bpm) - to) * left * left * (3.0f - 2.0f * left);
+    const DelayTime was = delayTimeTurned({v[0], v[1]}, -f.turnWay);
+    if (f.active != 0 || left <= 0.0f || (!was.mode && !v[0])) return to;
+    return to + ((float)delayMs(was.mode, was.time, bpm) - to) * left * left * (3.0f - 2.0f * left);
 }
 
 // `ms`: from one echo to the next
@@ -162,7 +157,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     auto near = [](float ms) { return 1.0f / (1.0f + 0.62f * log2f(1.0f + ms / 90.0f)); };   // how large a thing stands, as many ms away: 1 at your feet
     auto rowOf = [&](float n) { return kFar + nearest((float)kWater * n); };
     auto open = [&](float n) { return 12.0f + (70.0f + 390.0f * v[4] / 127.0f) * powf(n, 1.6f); };   // half the open water there
-    const int glints = 2 + nearest(11.0f * (float)v[1] / 127.0f + 4.0f * (loud - 1.0f));
+    const int glints = 2 + nearest(11.0f * (float)v[1] / 127.0f + 2.0f * (loud - 1.0f));
     const uint32_t fogDim = mix(kFog, kNight, 150);   // a bank no light falls on
     const float mod = v[5] / 127.0f, fall = (20.0f + 0.15f * (dec < 30000.0f ? dec : 30000.0f)) * (0.8f + 0.2f * loud);   // how long an answer stays lit
     // the round a light makes in fog
@@ -175,7 +170,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         const float left = frozen ? 1.0f : 1.0f - at / dec, n = near(at);
         if (left <= 0.0f) continue;
         const float dulled = dull * (0.7f + 0.9f * (1.0f - n)), cold = dulled < 1.0f ? dulled : 1.0f, strong = left * (0.25f + 0.75f * back);
-        const float swell = age < 0.0f ? 0.25f : scenes::ringing(f.moves, fall < 600.0f ? 160.0f + 0.4f * fall : 400.0f, fall, at + (float)((f.moves.past[0] % 1000000u + 33u * (uint32_t)k) % 66u), frozen);   // stopped, they only glimmer; the shores take turns, a picture each, and go by tenths (below), so that few are sent again at once
+        const float swell = age < 0.0f ? 0.25f : scenes::ringing(f.moves, (fall < 600.0f ? 160.0f + 0.4f * fall : 400.0f) * loud, fall, at + (float)((f.moves.past[0] % 1000000u + 33u * (uint32_t)k) % 66u), frozen);   // stopped, they only glimmer; the shores take turns, a picture each, and go by tenths (below), so that few are sent again at once
         const float lit = fminf(floorf(10.0f * loud * swell * (0.2f + 0.8f * strong) * (1.0f - 0.4f * cold) + 0.5f) / 10.0f, 1.0f);
         const Figure& g = model == CLOUD || kHomeOf[k] < 0 ? kShores[model] : kHomes[kHomeOf[k]];   // the model's landmark on one shore near and one far, homes on the others, each its own
         const int s = 6 * nearest((float)kShores[0].w / (float)g.w * 430.0f / 6.0f * n * (1.4f - 0.7f * size) * (model == ROOM && k < 4 ? 0.7f + 0.6f * own : 1.0f)), wide = (g.w * s >> 8) * kPx, high = (g.h * s >> 8) * kPx;
@@ -302,7 +297,7 @@ void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t ac
 
 static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
 
-static void place(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect) {
+void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect) {
     const Backdrop* const cast = views::backdropOf(kUnits[effect] + kCast);
     if (!cast) return;
     int16_t v[kFxValues] = {};
@@ -311,7 +306,7 @@ static void place(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect) {
     ui.easedFx(v, n, effect);
     const uint32_t lane = kPartHex[ui.part()];
     const int bpm = bpmOf(ui.project(), ui.pattern());
-    if (effect == SLOT_DELAY) delayLake(cv, bpm, apartMs(f, v, bpm, ui.mode() == Mode::Mixer), f, v, lane, *cast);
+    if (effect == SLOT_DELAY) delayLake(cv, bpm, apartMs(f, v, bpm), f, v, lane, *cast);
     else if (effect == SLOT_REVERB) reverbFjord(cv, f, v, lane, *cast);
     else chorusReef(cv, f, v, lane, *cast);
 }
@@ -359,23 +354,6 @@ void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, 
         v[4] = 127; v[5] = 38;   // count-ok: WIDTH and MOD, the shared one's as it is chosen: a lane's has neither
         reverbFjord(cv, f, v, lane, *cast, 1.0f + 3.0f * fmaxf((float)own[0] * 0.001f - 0.35f, 0.0f));   // (past the preset's WET the shores are all out of the mist: from there on a hit lights them more)
     } else chorusReef(cv, f, v, lane, *cast);
-}
-
-void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, Box b) {
-    if (b.w == kWidth) { place(cv, ui, f, effect); return; }   // over its own backdrop
-    const Backdrop* const bd = views::backdropOf(kUnits[effect]);
-    if (!bd) { cv.fill(b.x, b.y, b.w, b.h, kBox, 255, 6); return; }
-    // a window of the page, at two screen pixels an art pixel: what every knob moves is in it
-    constexpr int kArt = 2;
-    struct View { int16_t left, top; };   // the art pixel at the window's corner: of a wide window, and of a tall one
-    static constexpr View kWide[SLOT_EFFECTS] = {{98, 34}, {92, 62}, {99, 36}}, kTall[SLOT_EFFECTS] = {{108, 12}, {130, 24}, {130, 24}};
-    const View& at = b.w > b.h * 2 ? kWide[effect] : kTall[effect];
-    cv.pushClip(b.x, b.y, b.w, b.h);
-    cv.picture(b.x, b.y, b.w / kArt, b.h / kArt, *bd, at.left, at.top, kArt);
-    cv.beginSmall(b.x - kArt * at.left, b.y - kArt * at.top, kArt);
-    place(cv, ui, f, effect);
-    cv.endSmall();
-    cv.popClip();
 }
 
 }  // namespace gfx::page

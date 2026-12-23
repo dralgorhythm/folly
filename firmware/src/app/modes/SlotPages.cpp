@@ -37,6 +37,34 @@ void SlotPages::put(const Record& r) {
     record() = r;
 }
 
+int SlotPages::recordAt() const { return slots(p_.ps.sel).places()[place_]; }
+bool SlotPages::offHere() const { return desc() && p_.pattern().laneFxOff & laneFxBit(p_.ps.sel, recordAt()); }
+uint16_t SlotPages::offIn() const {
+    static_assert(cap::kGrounds <= 16, "a bit a Ground");   // count-ok: the bits of the word
+    uint16_t all = 0;
+    for (int g = 0; g < cap::kGrounds; ++g) all |= (uint16_t)((p_.project().grounds[g].laneFxOff & laneFxBit(p_.ps.sel, recordAt()) ? 1 : 0) << g);
+    return all;
+}
+void SlotPages::setOffIn(uint16_t grounds) {
+    const uint32_t bit = laneFxBit(p_.ps.sel, recordAt());
+    for (int g = 0; g < cap::kGrounds; ++g) {
+        uint32_t& off = p_.project().grounds[g].laneFxOff;
+        off = grounds >> g & 1 ? off | bit : off & ~bit;
+    }
+}
+
+void SlotPages::switchOff() {
+    const EffectDesc* const d = desc();
+    if (!d) { p_.say(Toast::NoEffectInPlace); return; }
+    Ground& g = p_.pattern();
+    Str<24> lab;
+    lab.add(d->name).add(offHere() ? " ON" : " OFF");
+    p_.undoing().name(lab.c_str());
+    g.laneFxOff ^= laneFxBit(p_.ps.sel, recordAt());   // (one word: the audio reads it whole)
+    p_.say(offHere() ? Toast::OffHere : Toast::OnHere, d->name, (int)(&g - p_.project().grounds) + 1);
+    p_.dirty();
+}
+
 void SlotPages::entered() {
     lane_ = -1;
     settle();
@@ -123,6 +151,7 @@ void SlotPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindi
 }
 
 bool SlotPages::describe(const Bind& b, int, Cell& c) const {
+    if (p_.ps.lockOn) { c.dis = true; c.why = Toast::SetupNotLockable; }   // (a step holds nothing of a lane's effects yet)
     const EffectDesc* const d = desc();
     if (b.id >= Value && b.id < kTagEnd) {
         if (!d) return false;
@@ -247,8 +276,9 @@ void SlotPages::land() {
     want_ = -1;
     p_.dirty();
     if (record().effect == to.effect) return;
-    if (!kept_) { came_ = record(); kept_ = true; }
+    if (!kept_) { came_ = record(); cameOff_ = offIn(); kept_ = true; }
     put(to);
+    setOffIn(to.effect == came_.effect ? cameOff_ : 0);   // (another effect is heard everywhere)
 }
 
 // An effect as it is when it is chosen: on its first preset
@@ -281,8 +311,8 @@ bool SlotPages::key(Key k) {
     const EffectDesc* const d = desc();
     switch (k) {
         case Key::Ok:
-            if (p_.ps.shift) return false;
-            if (choosing()) close();
+            if (p_.ps.shift) switchOff();
+            else if (choosing()) close();
             else { up_ = true; choice_ = Effect; p_.dirty(); }
             return true;
         case Key::Left: case Key::Right:
@@ -313,6 +343,7 @@ bool SlotPages::key(Key k) {
             const EffectDesc* const has = find(copy_.effect);
             if (!has) { p_.say(Toast::NoEffectCopied); return true; }
             if (record().effect == core::kNoUnit && others(p_.ps.sel, place_) >= cap::kLaneFxRunning) { p_.say(Toast::EffectsAllTaken, cap::kLaneFxRunning); return true; }
+            if (copy_.effect != record().effect) setOffIn(0);
             put(copy_);
             up_ = kept_ = false;
             p_.say(Toast::EffectPasted, has->name, p_.ps.sel + 1);

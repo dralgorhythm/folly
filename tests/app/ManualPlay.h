@@ -899,34 +899,39 @@ void readMix() {
 
 void readFx() {
     Reader r("fx");
-    r.at("opens the **desk**");
-    r.press("FX"); r.is(r.ui->mode() == Mode::Fx && r.ui->face() == FxMode::DESK, "the desk");
+    r.at("opens them, a page for each place");
+    r.press("FX"); r.is(r.ui->mode() == Mode::Fx && r.ui->face() == 0, "the first place");
+    r.press("FACE ON"); r.is(r.ui->face() == 1, "the next one"); r.press("FACE BACK"); r.is(r.ui->face() == 0, "and back");
+    r.lane(2); r.is(r.ui->mode() == Mode::Fx && r.ui->sel() == 1, "lane 2's"); r.lane(1);
+    const auto here = [&]() -> const fx::lane::Record& { const fx::lane::Settings& s = r.sound(r.ui->sel()).slots; return s.rec[s.places()[r.ui->face()]]; };
+    r.at("lets you choose, and takes you back when you're done");
+    r.turnTo("EFFECT", "DELAY"); r.wait(500); r.is(here().effect == core::unit::LaneDelay, "a delay in the first place");
+    r.turn("MODEL", 1); r.is(here().v[fx::lane::MODEL] == 1 + fx::lane::find(core::unit::LaneDelay)->presets[0].v[fx::lane::MODEL], "another kind"); const fx::lane::Record was = here(); r.turn("PRESET", 1); r.is(memcmp(&was, &here(), sizeof was), "a sound to start from");
+    r.press("OK"); r.is(r.knob("TIME"), "its own knobs"); r.press("OK"); r.is(r.knob("EFFECT"), "and choosing again");
+    r.at("moves it along the chain");
+    r.turn("PLACE", 1); r.is(r.ui->face() == 1 && here().effect == core::unit::LaneDelay, "second, and the page goes with it"); r.press("OK");
+    r.at("is how much of it you hear");
+    const int16_t wet = here().v[fx::lane::WET]; r.turn("WET", 5); r.is(here().v[fx::lane::WET] > wet, "more");
+    r.at("holds the effect on show");
+    r.press("COPY"); r.lane(3); r.press("PASTE"); r.is(here().effect == core::unit::LaneDelay && r.ui->sel() == 2, "on lane 3");
+    r.at("puts it back on its first preset");
+    r.press("CLEAR"); r.is(here().v[fx::lane::WET] != r.sound(0).slots.rec[r.sound(0).slots.places()[1]].v[fx::lane::WET], "as it is when you pick it");
+    r.at("switches it off while this Ground plays");
+    r.with("SHIFT", "OK"); r.is(r.ground().laneFxOff && !r.pj->grounds[1].laneFxOff, "off in this Ground alone"); r.with("SHIFT", "OK"); r.is(!r.ground().laneFxOff, "and back");
     r.at("to **throw** that lane into A");
     r.hold("FX"); r.laneDown(3); r.is(r.ui->thrown(0) == 4, "lane 3 into A"); r.laneUp(3); r.is(!r.ui->thrown(0), "while you hold it");
     r.lane(2); r.lane(2); r.is(r.ui->thrown(0) == 2, "again in the same hold, and it stays"); r.lane(2);
     r.hold("SHIFT"); r.laneDown(3); r.is(r.ui->thrown(1) == 4, "with SHIFT into B"); r.laneUp(3); r.letGo("SHIFT"); r.letGo("FX");
-    r.at("takes you from a knob on the desk to its full set");
-    r.open("FX"); r.press("OK"); r.is(r.ui->face() == FxMode::SLOTS, "its full set"); r.press("OK"); r.is(r.ui->face() == FxMode::DESK, "and back");
     r.at("is for the big moment");
-    r.turn("PUNCH", 20); r.is(r.says("PUNCH") != "OFF", "to the right"); r.turnTo("PUNCH", "OFF", -1);
-    r.press("OK"); while (r.ui->fxRow() > FxMode::ROW_SETUP) r.press("LANE UP");
-    for (const char* s : {"FILTER", "REPEAT", "TAPE"}) r.turnTo("PUNCH MODEL", s, s[0] == 'F' ? -1 : 1);
-    r.press("OK");
+    r.press("MIX"); r.turn("PUNCH", 20); r.is(r.says("PUNCH") != "OFF", "to the right"); r.turnTo("PUNCH", "OFF", -1);
+    r.press("FACE ON"); r.press("OK");
+    for (const char* s : {"REPEAT", "TAPE", "FILTER"}) r.turnTo("MODEL", s, s[0] == 'F' ? -1 : 1);
+    r.press("OK"); r.press("FACE BACK");
     r.at("With {{key:TEMP}} held, letting go does that for you");
     r.hold("TEMP"); r.turn("PUNCH", 20); r.is(r.says("PUNCH") != "OFF", "away"); r.letGo("TEMP"); r.wait(200); r.is(r.says("PUNCH") == "OFF", "and home");
-    r.at("opens the rest, one row each");
-    r.press("FACE ON"); r.is(r.ui->face() == FxMode::SLOTS, "the slots");
-    while (r.ui->fxRow() > FxMode::ROW_SEND_A) r.press("LANE UP");
-    while (r.ui->fxRow() < FxMode::ROW_SEND_A) r.press("LANE DOWN");
-    const FxSettings fx = r.pj->fx;
-    r.turn("FEEDBACK", 6); r.is(memcmp(&fx, &r.pj->fx, sizeof fx), "a knob of the delay");
-    r.press("CLEAR");
-    r.at("A Ground can play without an effect");
-    r.with("SHIFT", "OK"); r.is(r.ground().fxOff && !r.pj->grounds[1].fxOff, "off in this Ground alone"); r.with("SHIFT", "OK"); r.is(!r.ground().fxOff, "and back");
-    r.at("The third effect waits in the wings");
-    while (r.ui->fxRow() > FxMode::ROW_SETUP) r.press("LANE UP");
-    r.turnTo("SLOT A", "CHORUS"); r.is(r.pj->fx.slots[0] == SLOT_CHORUS, "the chorus in A");
-    r.turnTo("SLOT B", "CHORUS"); r.is(r.pj->fx.slots[1] == SLOT_CHORUS && r.pj->fx.slots[0] != SLOT_CHORUS, "in B, and so no longer in A");
+    r.at("there picks what each one is");
+    while (r.ui->face() != MixPages::SendA) r.press("FACE ON");
+    r.press("OK"); r.turnTo("MODEL", "CHORUS"); r.is(r.pj->fx.slots[0] == SLOT_CHORUS, "the chorus in A");
 }
 
 void readPerform() {

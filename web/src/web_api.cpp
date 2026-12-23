@@ -888,7 +888,7 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     v[WS_step] = tp.shownStep;
     v[WS_pattern] = tp.pat;
     v[WS_shift] = ui.shift() ? 1 : 0;
-    v[WS_fxView] = ui.place() == Place::Fx && ui.face() == FxMode::SLOTS ? 1 + ui.fxRow() : 0;   // (X10b: 0 the desk, 1 + the SLOTS row)
+    v[WS_fxView] = ui.place() == Place::Fx ? 1 + ui.face() : 0;   // FX: 1 + the lane's place on show
     v[WS_stepPage] = ui.stepPage();
     v[WS_cursor] = ui.cursor();
     v[WS_browseCat] = ui.browseCat();

@@ -32,9 +32,9 @@ static void toastTests() {
     ok(says(t, 1000 + ToastCenter::kToastMs + 5000, nullptr), "stays gone");
 
     t.say(ToastMsg{Toast::Temp}, 2000);
-    t.say(ToastMsg{Toast::Desk}, 2500);
-    ok(says(t, 2500, "DESK"), "a new toast replaces the one showing");
-    ok(says(t, 2000 + ToastCenter::kToastMs, "DESK"), "the replacement's time runs from when it was said");
+    t.say(ToastMsg{Toast::InKey}, 2500);
+    ok(says(t, 2500, "IN KEY"), "a new toast replaces the one showing");
+    ok(says(t, 2000 + ToastCenter::kToastMs, "IN KEY"), "the replacement's time runs from when it was said");
     ok(says(t, 2500 + ToastCenter::kToastMs, nullptr), "and ends at its own deadline");
 
     t.say(ToastMsg{}, 3000);
@@ -57,13 +57,13 @@ static void toastTests() {
         ToastCenter q;
         const uint32_t end = 1000 + ToastCenter::kToastMs;
         q.say(ToastMsg{Toast::Home}, 1000);
-        q.then(ToastMsg{Toast::Desk});
+        q.then(ToastMsg{Toast::InKey});
         q.changed(1000);
         ok(says(q, end - 1, "HOME") && !q.changed(end - 1), "the first toast keeps its time");
-        ok(q.changed(end) && says(q, end, "DESK"), "the waiting toast follows it, and asks for a redraw");
-        ok(says(q, end + ToastCenter::kToastMs - 1, "DESK") && q.changed(end + ToastCenter::kToastMs) && says(q, end + ToastCenter::kToastMs, nullptr), "then ends at its own deadline");
+        ok(q.changed(end) && says(q, end, "IN KEY"), "the waiting toast follows it, and asks for a redraw");
+        ok(says(q, end + ToastCenter::kToastMs - 1, "IN KEY") && q.changed(end + ToastCenter::kToastMs) && says(q, end + ToastCenter::kToastMs, nullptr), "then ends at its own deadline");
         q.say(ToastMsg{Toast::Home}, 9000);
-        q.then(ToastMsg{Toast::Desk});
+        q.then(ToastMsg{Toast::InKey});
         q.say(ToastMsg{Toast::Temp}, 9100);
         q.changed(9100);
         q.changed(9100 + ToastCenter::kToastMs);
@@ -147,7 +147,7 @@ static void changedTests() {
     // replaced while showing: the screen is already showing a toast, the text is the Ui's own dirty()
     t.say(ToastMsg{Toast::Temp}, 5000);
     ok(t.changed(5000), "a toast after another has ended redraws");
-    t.say(ToastMsg{Toast::Desk}, 5200);
+    t.say(ToastMsg{Toast::InKey}, 5200);
     ok(!t.changed(5200), "a toast replaced while showing is no new change here (say() is dirtied by its caller)");
 
     // a toast and a flash that both start and end between two calls are not seen at all

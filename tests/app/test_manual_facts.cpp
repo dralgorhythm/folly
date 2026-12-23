@@ -135,7 +135,7 @@ std::string facts() {
             cells("SOURCE " + last, r);
         }
         const struct { const char* name; const char* state; } kStates[] = {
-            {"WORLD PLAY", "world_fireflies"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"FX CHORUS", "fx-chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
+            {"WORLD PLAY", "world_fireflies"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
         };
         for (const auto& k : kStates)
             for (auto& [name, setup] : screenStates())
@@ -168,7 +168,7 @@ std::string facts() {
         const struct { const char* name; int v; } kRows[] = {
             {"lanes", cap::kLanes}, {"steps", cap::kMaxSteps}, {"grounds", cap::kGrounds}, {"ground bars", cap::kGroundBars}, {"voices", cap::kVoices},
             {"sampler voices", cap::kSamplerVoices}, {"locks per step", cap::kLocksPerStep}, {"chord slots", cap::kChordSlots}, {"undos", cap::kUndoGestures},
-            {"amps", cap::kAmpSlots}, {"song slots", kCardSlots}, {"starters", cap::kStarters}, {"hand", cap::kHandSlots}, {"own cards", cap::kMintedCards}, {"card moves", cap::kMintFx},
+            {"lane effects", cap::kLaneFx}, {"running effects", cap::kLaneFxRunning}, {"song slots", kCardSlots}, {"starters", cap::kStarters}, {"hand", cap::kHandSlots}, {"own cards", cap::kMintedCards}, {"card moves", cap::kMintFx},
         };
         for (const auto& r : kRows) s.row() << q(r.name) << ": " << r.v;
     }

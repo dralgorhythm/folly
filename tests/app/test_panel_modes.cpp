@@ -339,21 +339,6 @@ int main() {
     ok(save.cursor() == 1, "SAVE RIGHT moves the cursor");
     ok(save.key(Key::Lane) && panel.backs == backsBefore + 2, "SAVE L cancels, back through the panel");
 
-    // FX: the desk first (slot A's MODE, slot B's DECAY, PUNCH last; UP and DOWN are the lanes there); OK opens the row of the knob turned last;
-    // on SLOTS the arrows walk the rows and stop at the ends
-    ok(fx.face() == FxMode::DESK && !fx.key(Key::Down), "FX starts on the desk, whose DOWN is the lane's");
-    ok(bindAt(fx, 0).id == FxMode::FxParam && bindAt(fx, 0).arg == FxMode::pack(FX_DELAY, 0), "the desk's T1 is slot A's first pick (DELAY MODE)");
-    ok(bindAt(fx, 4).arg == FxMode::pack(FX_REVERB, 1) && bindAt(fx, 7).arg == FxMode::pack(FX_PUNCH, kPunchAmount), "B1 is slot B's DECAY, B4 is PUNCH");
-    fx.apply(bindAt(fx, 7), 1);
-    fx.key(Key::Ok);
-    ok(fx.face() == FxMode::SLOTS && fx.row() == FxMode::ROW_MIX, "OK opens the row of the knob turned last (PUNCH: MIX)");
-    for (int i = 0; i < FxMode::ROWS; ++i) fx.key(Key::Down);
-    ok(fx.row() == FxMode::ROW_COMP, "SLOTS DOWN stops at the last row");
-    for (int i = 0; i < FxMode::ROWS; ++i) fx.key(Key::Up);
-    ok(fx.row() == FxMode::ROW_SETUP && bindAt(fx, 0).arg == FxMode::pack(FX_SLOTS, 0), "SLOTS UP stops at the setup row, whose T1 is slot A");
-    fx.key(Key::Ok);
-    ok(fx.face() == FxMode::DESK, "OK on SLOTS goes back to the desk");
-
     // MEMORY: B1 and DOWN move the row; INFO (the same controller): row 0 the project's field rows, then a lane's MIDI
     panel.ps.mode = Mode::ProjectM;
     ok(bindAt(project, 4).id == ProjectMode::CardSlot, "MEMORY B1 is the row");
@@ -427,7 +412,7 @@ int main() {
     const Mode bm = n.backTarget(pg);
     n.goBack(bm, pg);
     ok(n.mode == Mode::Step && n.backMode == Mode::Play && n.lockOn, "BACK to STEP keeps the lock; behind it is PLAY");
-    n.enterMode(Mode::Mixer, -1);
+    n.enterMode(Mode::Browse, -1);
     ok(!n.lockOn, "a mode that does not carry the lock closes it");
 
     // MOD (W100): each mover's DEPTH over its RATE; the one turned last opens on the second face. Nothing is stored until a knob turns

@@ -1,6 +1,6 @@
 #include "board/SessionViews.h"
 
-#include "app/FxParams.h"
+#include "app/FxKinds.h"
 #include "app/Model.h"
 #include "engines/Registry.h"
 #include "worlds/Registry.h"
@@ -15,11 +15,11 @@ constexpr View kViews[] = {
     {"PRISM FILTER", 6, app::Key::Flt2, 0, 0, false, 0, 50, 40},
     {"DRUM EXCITE", 0, app::Key::Flt1, 0, 0, false, 0, 50, 40},
     {"STRING BODY", 5, app::Key::Flt2, 0, 0, false, 0, 50, 40},
-    {"FX SLOTS DUCK", 6, app::Key::ModK, 1, 3, false, 2, 50, 40},
+    {"MIX PUMP", 6, app::Key::Mixer, app::MixPages::Pump, 0, false, 3, 50, 40},
     {"WORLD CHOOSER", 2, app::Key::Osc1, 0, 0, true, 0, 400, 6},
 };
 constexpr int8_t kOnWorldLane = 8;
-constexpr uint8_t kChorus = 1;   // FX, `faces`: slot A is made the chorus first
+constexpr uint8_t kChorus = 1;   // MIX, `rows`: send slot A is made the chorus first
 constexpr View kEngines[] = {
     {"DRUM EXCITE", 0, app::Key::Flt1, 0, 0, false, 2, 50, 40},
     {"DRUM BODY", 0, app::Key::Flt2, 0, 0, false, 2, 50, 40},
@@ -38,9 +38,9 @@ constexpr View kEngines[] = {
     {"SAMPLER FILTER", 7, app::Key::Flt2, 0, 0, false, 1, 50, 40},
     {"COLOUR", 6, app::Key::Grit, 0, 0, false, 0, 50, 40},
     {"MOD", 0, app::Key::Amp, 0, 0, false, 0, 50, 40},
-    {"SEND A", 6, app::Key::ModK, 0, SlotsSendA, false, 2, 50, 40},   // (FX: `rows` is the SLOTS row)
-    {"SEND B", 6, app::Key::ModK, 0, SlotsSendB, false, 1, 50, 40},
-    {"CHORUS", 6, app::Key::ModK, kChorus, SlotsSendA, false, 1, 50, 40},
+    {"SEND A", 6, app::Key::Mixer, app::MixPages::SendA, 0, false, 2, 50, 40},
+    {"SEND B", 6, app::Key::Mixer, app::MixPages::SendB, 0, false, 1, 50, 40},
+    {"CHORUS", 6, app::Key::Mixer, app::MixPages::SendA, kChorus, false, 1, 50, 40},
     {"SOURCE", 6, app::Key::Osc2, 0, 0, false, 1, 100, 8},
     {"NOTES", 6, app::Key::Osc2, 1, 0, false, 2, 100, 8},
     {"STEPS", 6, app::Key::Sub, 0, 0, false, 5, 50, 40},
@@ -106,13 +106,6 @@ void makeEnginesScene(app::Project& pj) {
     app::refreshIdle(pj);
 }
 
-void openSlots(app::Ui& ui, SlotsRow row) {
-    constexpr int kSlotsFace = 1;
-    tap(ui, app::Key::ModK);
-    if (ui.face() != kSlotsFace) tap(ui, app::Key::Right);
-    for (int n = 0; n < 8 && ui.fxRow() != row; ++n) tap(ui, ui.fxRow() < row ? app::Key::Down : app::Key::Up);   // count-ok: more rows than there are
-}
-
 int ViewTour::count(Kind k) { return k == Worlds ? worlds::places() : listOf(k).n; }
 
 const char* ViewTour::name() const {
@@ -125,16 +118,14 @@ void ViewTour::open(app::Ui& ui) {
         const View& v = listOf(kind_).view[at_];
         if (kind_ == Engines) tap(ui, app::Key::Lane);   // from HOME, so every page opens on its first face
         select(ui, v.lane);
-        if (kind_ == Engines && v.key == app::Key::ModK) {
-            openSlots(ui, v.faces == kChorus ? SlotsSetup : (SlotsRow)v.rows);
-            if (v.faces == kChorus) {   // SLOT A goes one along a turn, whatever the turn; then its row, SEND A
-                for (int i = 0; i < app::SLOT_CHORUS; ++i) ui.turn(0, 1);
-                tap(ui, app::Key::Down);
-            }
-            return;
-        }
         tap(ui, v.key);
         for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);
+        if (v.key == app::Key::Mixer && v.rows == kChorus) {   // the last of its MODELs
+            tap(ui, app::Key::Ok);
+            for (int i = app::fxKinds(ui.project().fx, 0); i > 0; --i) ui.turn(0, 1);
+            tap(ui, app::Key::Ok);
+            return;
+        }
         for (int i = 0; i < v.rows; ++i) tap(ui, app::Key::Down);
         if (v.ok) tap(ui, app::Key::Ok);
     } else if (at_ == 0) {

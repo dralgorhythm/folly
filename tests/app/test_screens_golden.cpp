@@ -146,39 +146,14 @@ static void everyKnobIsDrawn() {
         const size_t want = hi - lo < 2 ? 2 : 3;
         ok(seen.size() >= want, knob + ": turning it changes its picture (" + std::to_string(seen.size()) + " different drawings of " + std::to_string(want) + ")");
     };
-    struct Fx { int view, row; uint32_t unseen; };   // unseen: a bit for each knob with no picture
-    static const Fx kPictures[] = {
-        {FX_DELAY, FxMode::ROW_SEND_A, 1u << 1},                // TIME: MODE is a note length here (FREE is tried on its own below)
-        {FX_REVERB, FxMode::ROW_SEND_B, 0},
-        {FX_CHORUS, FxMode::ROW_SEND_A, 0},
-        {FX_COMP, FxMode::ROW_COMP, 1u << 7},                   // SC HPF: what the detector hears, not what comes out
-        {FX_AMP, FxMode::ROW_INSERT, 0},
-        {FX_PUNCH, FxMode::ROW_MIX, 1u << kPunchModel | 1u << kPunchLow | 1u << kPunchMid | 1u << kPunchHigh},   // MODEL is on SETUP's row; the mix's tone has its knobs on MIX (#1187)
-    };
-    for (const Fx& p : kPictures)
-        for (int i = 0; i < fxCount(p.view); ++i) {
-            if (p.unseen >> i & 1u) continue;
-            const FxParamDef& d = fxDef(p.view, i);
-            differs(std::string(fxViewName(p.view)) + " " + d.name, [&](Rig& r, int v) {
-                if (p.view == FX_CHORUS) { r.pj->fx.slots[0] = SLOT_CHORUS; r.pj->fx.chorus[3] = 60; }
-                if (p.view == FX_COMP) r.pj->fx.comp[0] = 1;
-                if (p.view == FX_AMP) r.pj->fx.amp[r.ui->part()][0] = 2;
-                if (p.view == FX_PUNCH) r.pj->fx.punch[kPunchAmount] = 30;
-                fxValues(r.pj->fx, p.view, r.ui->part())[i] = (int16_t)v;
-                r.fxRow(p.row);
-            }, 0, fxMax(d));
-        }
-    differs("DELAY TIME, MODE at FREE", [](Rig& r, int v) { r.pj->fx.delay[0] = 0; r.pj->fx.delay[1] = (int16_t)v; r.fxRow(FxMode::ROW_SEND_A); }, 0, 127);
-    // Pages you play from, each knob turned from one end of its travel to the other: FX's desk, and MIX's lower four, which act on the whole mix
-    struct Played { const char* page; Key key; int from; };
+    // Pages you play from, each knob turned from one end of its travel to the other: MIX's lower four, which act on the whole mix (the effects' pages: tests/app/test_scenes.cpp)
     left = 0;
-    for (const Played& p : {Played{"MIX", Key::Mixer, 4}, Played{"FX DESK", Key::ModK, 0}})
-        for (int e = p.from; e < 8; ++e)
-            differs(std::string(p.page) + " knob " + std::to_string(e + 1), [&](Rig& r, int v) {
-                r.key(p.key);
-                for (int k = 0; k < 40; ++k) r.ui->turn(e, -8);
-                for (int k = 0; k < v; ++k) r.ui->turn(e, 8);
-            }, 0, 9);
+    for (int e = 4; e < 8; ++e)
+        differs("MIX knob " + std::to_string(e + 1), [&](Rig& r, int v) {
+            r.key(Key::Mixer);
+            for (int k = 0; k < 40; ++k) r.ui->turn(e, -8);
+            for (int k = 0; k < v; ++k) r.ui->turn(e, 8);
+        }, 0, 9);
     left = 316;
     namespace col = engines::colour;
     for (int i = 0; i < col::kParams; ++i) {

@@ -25,7 +25,7 @@ int MixerMode::compAmount() const {
 }
 
 bool MixerMode::describe(const Bind& b, int i, Cell& c) const {
-    if (b.id != MixComp) return face() ? pages_.describe(b, i, c) : b.id == FxMode::FxParam && fx_.describe(b, i, c);
+    if (b.id != MixComp) return face() ? pages_.describe(b, i, c) : fx_.describe(b, c);
     const int v = compAmount();
     c.label.add("COMP");
     if (face()) c.col = MixPages::kEverything;
@@ -36,7 +36,7 @@ bool MixerMode::describe(const Bind& b, int i, Cell& c) const {
 }
 
 bool MixerMode::apply(const Bind& b, int d) {
-    if (b.id != MixComp) return face() ? pages_.apply(b, d) : b.id == FxMode::FxParam && fx_.apply(b, d);
+    if (b.id != MixComp) return face() ? pages_.apply(b, d) : fx_.apply(b, d);
     FxSettings& fx = p_.project().fx;
     const int v = clampi(compAmount() + d, 0, 127);
     fx.comp[kCompActive] = v > 0;   // 0 turns the compressor off; any amount turns it on at that MIX
@@ -45,17 +45,16 @@ bool MixerMode::apply(const Bind& b, int d) {
 }
 
 bool MixerMode::place(const Bind& b, int& value, int& lo, int& hi) const {
-    if (b.id == FxMode::FxParam) return fx_.place(b, value, lo, hi);
     if (b.id != MixComp) return false;
     value = compAmount(); lo = 0; hi = 127;
     return true;
 }
 
-bool MixerMode::gap(const Bind& b, float& g) const { return face() && b.id != MixComp ? pages_.gap(b, g) : b.id == FxMode::FxParam && fx_.gap(b, g); }
+bool MixerMode::gap(const Bind& b, float& g) const { return face() && b.id != MixComp ? pages_.gap(b, g) : fx_.gap(b, g); }
 
 float MixerMode::bar(const Bind& b) const {
     if (b.id == MixComp) return (float)compAmount() / 127.0f;
-    return face() ? pages_.bar(b) : b.id == FxMode::FxParam ? fx_.bar(b) : -1.0f;
+    return face() ? pages_.bar(b) : fx_.bar(b);
 }
 
 // MIX's key again goes home: the panel map's rule (Ui::openPlace), so MIX itself has no keys of its own

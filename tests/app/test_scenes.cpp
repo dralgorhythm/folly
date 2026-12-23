@@ -248,46 +248,6 @@ int walkColour(bool deep, int knob) {
     if (deep) r.key(Key::Right);
     return climb(r, deep ? "COLOUR+" : "COLOUR", cl::kParamDefs[p].name, knob, r.sound(3).colour[p], cl::kParamDefs[p].lo, cl::kParamDefs[p].hi, false);
 }
-int aliveEffect(int effect, int model) {
-    constexpr const char* kNames[] = {"DELAY", "REVERB", "CHORUS"};
-    static_assert(sizeof kNames / sizeof kNames[0] == SLOT_EFFECTS);
-    Rig r;
-    r.pj->fx.slots[0] = (uint8_t)effect;
-    fxValues(r.pj->fx, effect, 0)[kFxModel] = (int16_t)model;
-    r.ui->layerDown(3); r.ui->layerUp(3);
-    r.fxRow(FxMode::ROW_SEND_A);
-    return moves((std::string(kNames[effect]) + " " + std::to_string(model)).c_str(), r, 3, kMostJump);
-}
-// FX's rows that are no send, each with what it needs to be heard; lane 4 on show, lane 1 sets DUCK off
-struct Row { const char* name; int row; };
-constexpr Row kRows[] = {{"FX comp", FxMode::ROW_COMP}, {"FX insert", FxMode::ROW_INSERT}, {"FX duck", FxMode::ROW_DUCK}, {"FX mix", FxMode::ROW_MIX}};
-void rowUp(Rig& r, const Row& w, int model = 0) {
-    auto& fx = r.pj->fx;
-    r.ui->layerDown(3); r.ui->layerUp(3);
-    r.fxRow(w.row);
-    fx.comp[0] = 1; fx.comp[1] = 50; fx.comp[kFxDuckSource] = 0;
-    fx.amp[3][0] = 2;
-    fx.punch[kPunchModel] = (int16_t)model; fx.punch[kPunchAmount] = 20;
-    r.sound(3).colour[cl::DUCK] = 600;
-}
-int aliveRow(const Row& w, int model = 0) {
-    Rig r;
-    rowUp(r, w, model);
-    return moves((std::string(w.name) + (model ? " " + std::to_string(model) : "")).c_str(), r, w.row == FxMode::ROW_INSERT ? 3 : 0, kMostSweep);
-}
-int walkRow(const Row& w, int knob) {
-    if (w.row == FxMode::ROW_MIX ? knob > 2 : w.row == FxMode::ROW_DUCK && knob > 3) return 0;   // no knob there
-    Rig r;
-    rowUp(r, w);
-    auto& fx = r.pj->fx;
-    if (w.row == FxMode::ROW_DUCK && knob == 1) return climb(r, w.name, "DUCK 4", knob, r.sound(3).colour[cl::DUCK], 0, 1000, false);
-    constexpr int kDuck[] = {kFxDuckSource, 0, kFxDuckDepth, kFxDuckRelease}, kMix[] = {kPunchAmount, kPunchReso, kPunchWidth};
-    const int view = w.row == FxMode::ROW_MIX ? FX_PUNCH : w.row == FxMode::ROW_INSERT ? FX_AMP : FX_COMP;
-    const int at = view == FX_PUNCH ? kMix[knob] : w.row == FxMode::ROW_DUCK ? kDuck[knob] : knob;
-    const FxParamDef& d = fxDef(view, at);
-    return climb(r, w.name, d.name, knob, fxValues(fx, view, 3)[at], 0, d.list ? d.nList - 1 : 127, d.list != nullptr);
-}
-
 // MIX's own pages, every knob they have but the last, which is the lane's send.
 struct MixPage { const char* name; int page, effect, model; };
 constexpr MixPage kMixPages[] = {
@@ -299,6 +259,7 @@ void mixUp(Rig& r, const MixPage& m) {
     r.ui->layerDown(3); r.ui->layerUp(3);
     if (m.effect == FX_PUNCH) r.pj->fx.punch[kPunchModel] = (int16_t)m.model, r.pj->fx.punch[kPunchAmount] = 20;
     if (m.effect == FX_CHORUS) r.pj->fx.slots[0] = SLOT_CHORUS;
+    if (m.effect == FX_DELAY || m.effect == FX_REVERB) setFxModel(r.pj->fx, m.effect, m.model);
     if (m.effect == FX_COMP) {   // held down hard; every lane pushed by the first, and by any other
         const int16_t comp[] = {1, 20, 3, 20, 40, 0, 100};
         memcpy(r.pj->fx.comp, comp, sizeof(comp));
@@ -315,34 +276,18 @@ int aliveMix(const MixPage& m) {
     constexpr int kMostLake = 300;   // (five echoes at once come up out of the lake)
     return moves(m.name, r, heardOn(m), m.effect == FX_PUNCH ? kMostSweep : m.effect == FX_DELAY ? kMostLake : m.effect == FX_COMP ? kMostFling : kMostJump, m.effect == FX_COMP ? [](int) {} : std::function<void(int)>{});   // (a hit throws the apples up and flares the sun; a glide goes on picture by picture)
 }
-// What these knobs do is heard after a hit, so it is looked for there: the same moment of the same three hits, with the knob at every eighth value
-int walkMix(const MixPage& m, int knob) {
-    int step = 8;
-    const char* name = nullptr;
+// What an effect's knob does is heard after a hit, so it is looked for there: the same moment of the same three hits, `set` putting its value at every
+// `step`th up to `most`. `stops`: how many of them must differ, where what is heard goes by lengths (0: nearly all).
+int walkHeard(const char* page, const char* name, int lane, int step, int most, int stops, bool glides, const std::function<void(Rig&, int)>& set) {
     std::vector<uint16_t> was, now;
     int looks = 0, still = 0, first = 0, last = 0;
     for (int v = 0;; v += step) {
         Rig r;
-        mixUp(r, m);
-        Bind b[cap::kPageKnobs] = {};
-        r.ui->mixPages().bindings(b);
-        int most;
-        if (b[knob].id == B::Table && b[knob].arg == (int)BD::LanePump) {
-            name = "PUMP", step = 125, most = 1000;
-            r.sound(3).colour[cl::DUCK] = (int16_t)v;
-        } else {
-            if (b[knob].id != FxMode::FxParam && b[knob].id != MixerMode::MixComp) return 0;   // (TIME goes through two values: mix_pages turns it)
-            constexpr int kCompMix = 6;   // (app/FxParams.cpp kComp)
-            const int at = b[knob].id == MixerMode::MixComp ? kCompMix : FxMode::indexOf(b[knob].arg);
-            const FxParamDef& d = fxDef(m.effect, at);
-            name = d.name, most = fxMax(d);
-            if (d.list) step = 1;
-            fxValues(r.pj->fx, m.effect, 3)[at] = (int16_t)std::min(v, most);
-        }
-        Film f{r, heardOn(m), {}, {}, {}};
+        set(r, std::min(v, most));
+        Film f{r, lane, {}, {}, {}};
         for (int i = 0; i < 2; ++i) f.hit(), f.pass(350);
         f.hit();
-        if (m.effect == FX_COMP) for (int i = 0; i < 12; ++i) f.pass(Film::kFrameMs), scene(r, now);
+        if (glides) for (int i = 0; i < 12; ++i) f.pass(Film::kFrameMs), scene(r, now);
         else f.pass(350);
         scene(r, now);
         if (v) {
@@ -354,10 +299,49 @@ int walkMix(const MixPage& m, int knob) {
         was.swap(now);
         if (v >= most) break;
     }
-    const bool stops = m.model != 0;   // REPEAT and TAPE go from one length to the next, and so does what is heard
-    const bool good = stops ? looks - still >= fx::FxRepeat::STOPS - 1 : looks > 0 && !first && !last && still * 100 <= looks * kStillPercent;
-    printf("%s %-14s %-10s %3d steps, %3d leave the scene as it was%s%s\n", good ? "    " : "FAIL", m.name, name, looks, still, first ? ", the first one" : "", last ? ", the last one" : "");
+    const bool good = stops ? looks - still >= stops : looks > 0 && !first && !last && still * 100 <= looks * kStillPercent;
+    printf("%s %-14s %-10s %3d steps, %3d leave the scene as it was%s%s\n", good ? "    " : "FAIL", page, name, looks, still, first ? ", the first one" : "", last ? ", the last one" : "");
     return good ? 0 : 1;
+}
+int walkMix(const MixPage& m, int knob) {
+    Rig r;
+    mixUp(r, m);
+    Bind b[cap::kPageKnobs] = {};
+    r.ui->mixPages().bindings(b);
+    const bool glides = m.effect == FX_COMP;
+    if (b[knob].id == B::Table && b[knob].arg == (int)BD::LanePump)
+        return walkHeard(m.name, "PUMP", heardOn(m), 125, 1000, 0, glides, [&](Rig& at, int v) { mixUp(at, m); at.sound(3).colour[cl::DUCK] = (int16_t)v; });
+    if (b[knob].id != FxMode::FxParam && b[knob].id != MixerMode::MixComp) return 0;   // (TIME goes through two values: mix_pages turns it)
+    constexpr int kCompMix = 6;   // (app/FxParams.cpp kComp)
+    const int at = b[knob].id == MixerMode::MixComp ? kCompMix : FxMode::indexOf(b[knob].arg);
+    const FxParamDef& d = fxDef(m.effect, at);
+    const bool byLength = m.effect == FX_PUNCH && m.model;   // REPEAT and TAPE go from one length to the next, and so does what is heard
+    return walkHeard(m.name, d.name, heardOn(m), d.list ? 1 : 8, fxMax(d), byLength ? fx::FxRepeat::STOPS - 1 : 0, glides, [&](Rig& to, int v) { mixUp(to, m); fxValues(to.pj->fx, m.effect, 3)[at] = (int16_t)v; });
+}
+
+// FX: a lane's own effects (fx/lane/LaneFx.h), every knob of every model, WET up
+void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
+    r.ui->layerDown(3); r.ui->layerUp(3);
+    r.holds(3, 0, d.id);
+    int16_t* const v = r.sound(3).slots.rec[0].v;
+    v[fx::lane::MODEL] = (int16_t)model;
+    v[fx::lane::WET] = 700;
+    r.key(Key::ModK);
+    r.sv.now += 1500;
+}
+std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::string("FX ") + d.name + " " + d.params[fx::lane::MODEL].list[model]; }
+int aliveSlot(const fx::lane::EffectDesc& d, int model) {
+    Rig r;
+    slotUp(r, d, model);
+    return moves(slotName(d, model).c_str(), r, 3, kMostSweep);
+}
+int walkSlot(const fx::lane::EffectDesc& d, int model, int knob) {
+    const int at = d.pages[model][knob];
+    if (at == fx::lane::kNoValue) return 0;
+    const core::ParamDef& p = d.params[at];
+    const bool list = p.show == core::Display::List;
+    return walkHeard(slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, 0, false,
+                     [&](Rig& r, int v) { slotUp(r, d, model); r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v); });
 }
 
 // ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
@@ -677,11 +661,15 @@ int main() {
     for (const Moving& m : kMovers) fails += moved(m);
     fails += movedSampler();
     for (const int page : kSamplerPages) fails += aliveSampler(page);
-    for (int m = 0; m < fx::kDelayModelCount; ++m) fails += aliveEffect(0, m);
-    for (int m = 0; m < fx::kReverbModelCount; ++m) fails += aliveEffect(1, m);
-    fails += aliveEffect(2, 0);
-    for (const Row& w : kRows) fails += aliveRow(w);
-    for (int m = 1; m < kPunchModels; ++m) fails += aliveRow(kRows[3], m);   // count-ok: MIX: PUNCH's others
+    for (int m = 1; m < fx::kDelayModelCount; ++m) fails += aliveMix({"MIX delays", MixPages::SendA, FX_DELAY, m});
+    for (int m = 1; m < fx::kReverbModelCount; ++m) fails += aliveMix({"MIX reverbs", MixPages::SendB, FX_REVERB, m});
+    for (int i = 0; i < fx::lane::count(); ++i) {
+        const fx::lane::EffectDesc& d = *fx::lane::at(i);
+        for (int m = 0; m < d.nModels; ++m) {
+            fails += aliveSlot(d, m);
+            for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSlot(d, m, k);
+        }
+    }
     for (const MixPage& m : kMixPages) {
         fails += aliveMix(m);
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkMix(m, k);
@@ -690,8 +678,6 @@ int main() {
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walk(c, k);
     for (const bool deep : {false, true})
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkColour(deep, k);
-    for (const Row& w : kRows)
-        for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkRow(w, k);
     for (const int page : kSamplerPages)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSampler(page, k);
     printf(fails ? "scenes: %d knob(s) the picture doesn't show\n" : "scenes: every knob shows\n", fails);

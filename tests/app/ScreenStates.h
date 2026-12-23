@@ -201,15 +201,16 @@ struct Rig {
         ui->keyUp(Key::Mute);
     }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
-    // the keys as the states were first written: FX's key cycled its views, STEP's its faces (STEPS, CHORD, TRACKER), a sound key opened its page
-    void fxNext() { if (ui->mode() != Mode::Fx) key(Key::ModK); else key(Key::Down); }
-    // FX's SLOTS face on a row (FxMode::Row), as test_app's Rig does
+    // the keys as the states were first written: STEP's key cycled its faces (STEPS, CHORD, TRACKER), a sound key opened its page
     void mixPage(int page) { while (ui->mode() != Mode::Mixer) key(Key::Mixer); while (ui->face() != page) key(Key::Right); }
-    void fxRow(int row) {
-        if (ui->mode() != Mode::Fx) key(Key::ModK);
-        for (int i = 0; i < kFacesPerKey && ui->face() != FxMode::SLOTS; ++i) key(Key::Right);
-        for (int i = 0; i < FxMode::ROWS; ++i) key(Key::Up);
-        for (int i = 0; i < row; ++i) key(Key::Down);
+    // Lane `lane` holds an effect in `place` of its FX page, as choosing it there leaves it: on its first preset
+    void holds(int lane, int place, core::UnitId effect) {
+        const fx::lane::EffectDesc& d = *fx::lane::find(effect);
+        fx::lane::Settings& s = pj->sounds[lane].slots;
+        fx::lane::Record& to = s.rec[s.places()[place]];
+        to.effect = effect;
+        fx::lane::defaults(d, to.v);
+        if (d.nPresets) memcpy(to.v, d.presets[0].v, sizeof(int16_t) * d.nParams);
     }
     void stepNext() { if (ui->mode() != Mode::Step) key(Key::Sub); else key(Key::Left); }
     void soundPage(int pg) {
@@ -455,23 +456,16 @@ inline const ScreenStateList& screenStates() {
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::File); }},   // MEMORY
         {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 4); r.page(r.ui->part(), PG_OSC1)[1] = 70; }},
         {"osc-bank-missing", [](Rig& r) { r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 77); }},
-        // FX (X10b): the names are the manual's (tools/make_manual.mjs); fx-sends is the desk now, the sends drawn there per lane
-        {"fx-delay", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); }},
-        {"fx-delay-echo", [](Rig& r) {   // the second echo of the lane's hit is sounding
-             r.fxRow(FxMode::ROW_SEND_A); r.ui->turn(2, 40); r.ui->turn(4, 40); r.ui->turn(5, 60);
-             r.struckLane(r.ui->part(), 530);
-         }},
-        {"fx-reverb", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_B); }},
-        {"fx-chorus", [](Rig& r) { r.pj->fx.slots[0] = SLOT_CHORUS; r.pj->fx.chorus[3] = 60; r.fxRow(FxMode::ROW_SEND_A); }},   // with some feedback
-        {"fx-comp", [](Rig& r) { r.fxRow(FxMode::ROW_COMP); r.ui->turn(0, 1); r.ui->turn(1, 8); }},
-        {"fx-amp", [](Rig& r) { r.fxRow(FxMode::ROW_INSERT); for (int i = 0; i < 2; ++i) r.ui->turn(0, 1); r.ui->turn(2, 6); r.ui->turn(4, 8); }},
-        {"fx-sends", [](Rig& r) {   // the desk: lane sends, lane 4 thrown into B, PUNCH swung left
-             for (int l : {0, 2, 3, 6}) { setSend(*r.pj, l, 0, 30 + l * 10); setSend(*r.pj, l, 1, 90 - l * 8); }
-             r.fxNext();
-             r.ui->turn(7, -30);
-             r.ui->keyDown(Key::ModK); r.ui->keyDown(Key::Shift); r.ui->layerDown(3); r.ui->keyUp(Key::Shift);
-         }},
-        {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
+        // FX: a lane's own effects, a page each (app/modes/SlotPages.h)
+        {"fx_empty", [](Rig& r) { r.key(Key::ModK); }},
+        {"fx_delay", [](Rig& r) { r.holds(0, 0, core::unit::LaneDelay); r.holds(0, 1, core::unit::LaneRoom); r.key(Key::ModK); }},
+        {"fx_room", [](Rig& r) { r.holds(0, 0, core::unit::LaneDelay); r.holds(0, 1, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Right); }},
+        {"fx_chorus", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.key(Key::ModK); }},
+        {"fx_crush", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); }},
+        {"fx_choosing", [](Rig& r) { r.key(Key::ModK); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); }},   // an empty place, EFFECT turned once
+        {"fx_preset", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Ok); r.ui->turn(2, 1); }},
+        {"fx_place", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.holds(0, 1, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Ok); r.ui->turn(3, 1); }},
+        {"fx_off", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.shiftKey(Key::Ok); }},   // in this Ground
         // the pages beside MIX, by the arrows (app/modes/MixPages.h)
         {"mix_filter", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.ui->turn(1, 40); r.ui->turn(0, -30); }},
         {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Ok); r.ui->turn(0, 1); }},
@@ -485,17 +479,10 @@ inline const ScreenStateList& screenStates() {
         {"mix_delay_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(0, 1); }},
         {"mix_reverb", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendB); r.ui->turn(7, 40); }},
         {"mix_reverb_off", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendB); r.shiftKey(Key::Ok); }},
-        {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
-        {"fx-off-row", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); r.shiftKey(Key::Ok); }},
-        {"fx-off", [](Rig& r) {   // the reverb and PUNCH off while this Ground plays: the desk draws both dim and says so
-            r.pj->grounds[0].fxOff = 1u << OFF_REVERB | 1u << OFF_PUNCH;
-            r.key(Key::ModK);
-        }},
-        {"fx-duck", [](Rig& r) {   // a pad under the kick: its DUCK most of the way, DEPTH full
-            r.fxRow(FxMode::ROW_DUCK);
-            r.ui->layerDown(6); r.ui->layerUp(6);
-            r.ui->turn(1, 70);
-        }},
+        {"mix_delay_echo", [](Rig& r) {   // the second echo of the lane's hit is sounding
+             r.mixPage(MixPages::SendA); r.ui->turn(1, 40); r.ui->turn(3, 40); r.ui->turn(4, 60);
+             r.struckLane(r.ui->part(), 530);
+         }},
         {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.key(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
         {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the cursor on III, NOTE shows the degree
             int li = 0;
@@ -617,18 +604,11 @@ inline const ScreenStateList& screenStates() {
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
              for (int i = 0; i < 6; ++i) r.key(Key::Right);
          }},
-        {"fx-lock", [](Rig& r) {
+        {"mix_lock", [](Rig& r) {
              r.stepNext();
              r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
-             r.fxNext();
+             r.mixPage(MixPages::SendA);
              r.ui->turn(2, 40); r.ui->turn(1, 12);
-         }},
-        {"fx-lock-amp", [](Rig& r) {
-             r.stepNext();
-             r.pj->fx.amp[r.ui->part()][0] = 2;
-             r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
-             r.fxRow(FxMode::ROW_INSERT);
-             r.ui->turn(1, 30);
          }},
         {"picker-play", [](Rig& r) { r.card(); r.folder(4, 1); r.pick(4, 12); }},
         {"picker-folder", [](Rig& r) { r.card(); r.folder(4, 3); }},
@@ -843,7 +823,6 @@ inline const ScreenStateList& screenStates() {
              r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Spare);
              r.play(375);
          }},
-        {"fx-return-0", [](Rig& r) { r.pj->fx.delay[kFxParams - 1] = 0; r.fxRow(FxMode::ROW_SETUP); }},   // DELAY's RETURN at 0, nothing ducks, MIX at rest
         {"wait_mix", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.play(3 * 375 + 60); r.muteKeys({1, 3, 9}); }},
         {"wait_cards", [](Rig& r) {   // one card down, one coming, then the first lifting
              handDeal(r);
@@ -930,7 +909,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
     Rig r;
     setup(r);
-    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name != "play_lit" && name != "colour_hit" && name != "mix_duck" && name != "browse-trial" && name != "fx-delay-echo" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; HOME lit reads its hits' ages; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
+    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name != "play_lit" && name != "colour_hit" && name != "mix_duck" && name != "browse-trial" && name != "mix_delay_echo" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; HOME lit reads its hits' ages; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();

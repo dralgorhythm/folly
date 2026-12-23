@@ -19,7 +19,6 @@
     X(Home, "HOME")                                         \
     X(AlreadyHome, "ALREADY HOME")                          \
     X(NotBuilt, "NO @ YET")                                 \
-    X(Desk, "DESK")                                         \
     X(WorldA, "WORLD A")                                    \
     X(WorldB, "WORLD B")                                    \
     X(InKey, "IN KEY")                                      \
@@ -258,7 +257,6 @@
     X(TooLongForWeb, "TOO LONG FOR WEB")                    \
     /* effects, filters, the CPU governor */                \
     X(FxReset, "@ RESET")                                   \
-    X(AmpReset, "LANE # AMP RESET")                         \
     X(NoEffectInPlace, "NO EFFECT HERE YET")                \
     X(EffectsAllTaken, "ALL # EFFECTS TAKEN")               \
     X(EffectCopied, "@ COPIED")                             \
@@ -306,9 +304,7 @@
     X(NotOnThisPage, "NOT ON THIS PAGE")                    \
     X(NotUsedByBanks, "NOT USED BY BANKS")                  \
     X(SetupNotLockable, "SETUP KNOB: NOT LOCKABLE")         \
-    X(AmpIsOff, "THE AMP IS OFF")                           \
-    X(NotUsedByModel, "NOT USED BY MODEL")                  \
-    X(TimeFollowsTempo, "TIME FOLLOWS TEMPO")
+    X(NotUsedByModel, "NOT USED BY MODEL")
 
 // What stops a press: an error, a refusal, or a question before work is lost (Jordan 2026-12-21, control ergonomics). Eyes are on the keys when one
 // comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
@@ -380,7 +376,6 @@
     X(NotExported, "NOT EXPORTED") \
     X(ExportFailed, "EXPORT FAILED") \
     X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING " DELETES A SONG") \
-    X(ClearWorksOnSlots, GLYPH_RING " WORKS ON SLOTS: " GLYPH_RIGHT " GOES THERE") \
     X(NoCardOnKey, "KEY # IS EMPTY")
 
 namespace app {

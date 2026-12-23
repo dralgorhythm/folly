@@ -123,7 +123,7 @@ bool MixPages::describe(const Bind& b, int i, Cell& c) const {
         c.bar = delayTimeBar(t);
         return true;
     }
-    if (!fx_.describe(b, i, c)) return false;
+    if (!fx_.describe(b, c)) return false;
     const char* own = knobs()[i].label;
     if (b.arg == punch(kPunchAmount)) own = modelName(model());   // the knob is what it does: FILTER, REPEAT, TAPE
     if (own) { c.label.clear(); c.label.add(own); }

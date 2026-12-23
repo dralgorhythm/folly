@@ -30,6 +30,7 @@ class SlotPages final : public ModeController {
     const EffectDesc* desc() const { return fx::lane::find(record().effect); }   // null: empty, or an effect this build lacks
     const EffectDesc* inPlace(int place) const;                                  // for the signs of the chain
     const Record& record() const;
+    bool offHere() const;           // switched off while the Ground on show plays (Ground::laneFxOff)
     int preset() const { return presetOf(record()); }   // the preset its values are, or -1
     void title(Text& t) const;      // "CRUSH · ARCADE"
     // The names to choose from while choosing: those of the knob turned last
@@ -50,6 +51,7 @@ class SlotPages final : public ModeController {
     Settings& slots(int lane) const;           // the song's
     Record& at(int lane, int place) const;
     Record& record();
+    int recordAt() const;                      // which of the lane's records is in the place on show
     void put(const Record& r);                 // into the place on show
     const uint8_t* knobs() const;   // which value sits on each knob
     void close();
@@ -59,6 +61,9 @@ class SlotPages final : public ModeController {
     static int presetOf(const Record& r);
     static void fill(Record& r, UnitId effect);
     void movePlace(int to);
+    void switchOff();
+    uint16_t offIn() const;         // the Grounds the effect in the place is off in, a bit each
+    void setOffIn(uint16_t grounds);
     bool resting(uint32_t now);     // a knob still in the hand when the page became another lane's
     int others(int lane, int place) const;   // effects the song holds but for that one: how many units are taken
 
@@ -68,6 +73,7 @@ class SlotPages final : public ModeController {
     int8_t last_[cap::kLanes] = {};         // the place each lane was left on
     bool seen_[cap::kLanes] = {};
     Record came_;                           // what the place held when it was opened for choosing
+    uint16_t cameOff_ = 0;                  // ... and the Grounds it was off in
     bool kept_ = false;
     Record copy_;                           // C: an effect, for any lane's place
     int16_t choice_ = Effect;

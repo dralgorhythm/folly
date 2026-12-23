@@ -3,8 +3,7 @@
 
 #include "gfx/pages/Page.h"
 
-// The effects as pictures: every knob an effect has moves something drawn, and nothing drawn repeats a capsule's number. A picture fits any box
-// (the FX page's one large, the setup row's two halves, the desk's three small).
+// The effects as pictures: every knob an effect has moves something drawn, and nothing drawn repeats a capsule's number.
 namespace gfx::page {
 
 struct Box { int x, y, w, h; };
@@ -21,19 +20,18 @@ constexpr float kLowestHz = 20.0f, kOctavesShown = 10.0f;   // the ear's range, 
 float hzAt(float across);     // 0..1 across the picture
 float acrossOf(float hz);
 
-// What the slots hold, and PUNCH, in a box; and a row of SLOTS as a scene beside the list: FX_COMP, FX_AMP (INSERT) or FX_PUNCH (MIX, with WIDTH).
-void drawEffect(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, Box b, uint32_t acc);
-void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, uint32_t acc);
-// ... and DUCK: `deep` 0..1 is how far it presses the lane at the most
-void drawDuck(Canvas& cv, const UiFrameState& f, float deep, float releaseMs, uint32_t source, uint32_t lane);
+// PUNCH in a box, for MIX: the filter it closes, the slice it repeats or the tape it stops
+void drawPunch(Canvas& cv, const Ui& ui, Box b, uint32_t acc);
 // PUNCH's values `v` as what they make of the mix, from `left` to the right edge
 void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left);
+// The effect on show is off in this Ground: its place in the dark, and the words that say so
+void offHere(Canvas& cv, const Ui& ui);
 // The pages beside MIX (gfx/pages/MixPage.cpp, app/modes/MixPages.h)
 void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f);
-// drawEffect's for what a send slot can hold: a place (FxScene.cpp), at any size
-// ... and for one a lane holds, `own` its values (fx/lane/LaneFx.h)
+// The place of what a send slot can hold (FxScene.cpp), over its backdrop
+void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect);
+// ... and of one a lane holds, `own` its values (fx/lane/LaneFx.h)
 void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, const int16_t* own);
-void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, Box b);
 
 }  // namespace gfx::page
 

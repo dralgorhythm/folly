@@ -125,6 +125,7 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         p->draw(cv, ui, f, v);
     }
     else emptyHill(cv, ui, f);
+    if (s.offHere()) offHere(cv, ui);
     constexpr int kY = names::kTopY + 3;
     if (!s.choosing()) {
         Text t;
