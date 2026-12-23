@@ -47,17 +47,13 @@ void Duck::aim(float t) {
     }
 }
 
-bool Duck::render(float* env, int base, int n, const float* keyL, const float* keyR) {
+bool Duck::followed(float* env, int base, int n, const float* keyL, const float* keyR) {
     follow_.advance(n);
     const bool any = struck(env, base, n);
-    if (follow_.cur == 0.0f && follow_.from == 0.0f) {
-        dip_ = 0.0f;
-        level_ = any ? env[n - 1] : 0.0f;
-        return any;
-    }
     if (!any) for (int i = 0; i < n; ++i) env[i] = 0.0f;
     if (!heard(env, keyL, keyR, n) && !any) { level_ = 0.0f; return false; }
     level_ = env[n - 1];
+    if (!follows()) dip_ = 0.0f;   // (FOLLOW has glided to 0: the starts alone from here)
     return true;
 }
 

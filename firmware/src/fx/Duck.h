@@ -28,10 +28,12 @@ class Duck {
     void hit(int offset);
     // the envelope for samples [base, base + n) of the call into env; false (env untouched) when it is at rest and no start falls in it.
     // keyL, keyR: the source's own sound in those samples (null: it is silent), for FOLLOW
-    bool render(float* env, int base, int n, const float* keyL = nullptr, const float* keyR = nullptr);
+    bool render(float* env, int base, int n, const float* keyL = nullptr, const float* keyR = nullptr) {
+        return follows() ? followed(env, base, n, keyL, keyR) : struck(env, base, n);
+    }
     void endCall();    // the call's starts are used up
     void reset();
-    float level() const { return level_; }   // the dip now, 0..1, the depth in it
+    float level() const { return follows() ? level_ : env_.cur; }   // the dip now, 0..1, the depth in it
     bool follows() const { return follow_.cur > 0.0f || follow_.tgt > 0.0f; }
     float depth() const { return depth_; }
     bool atRest() const { return env_.held() && env_.cur == 0.0f && dip_ == 0.0f; }
@@ -45,6 +47,7 @@ class Duck {
     int hold_ = 0, holdLen_ = 0;
     int hits_[kMaxHits] = {};
     int nHits_ = 0;
+    bool followed(float* env, int base, int n, const float* keyL, const float* keyR);
     bool struck(float* env, int base, int n);                                   // the starts' envelope
     bool heard(float* env, const float* keyL, const float* keyR, int n);        // the source's: laid over env by FOLLOW
     static constexpr int kStep = 8;   // count-ok: samples from one dip to the next
