@@ -10,7 +10,7 @@ namespace {
 constexpr int kLeft = 114, kRight = 216;                                             // the basket between the posts
 constexpr int kFloor = 129, kYoke = 49;                                             // the row it stands on when MAKE-UP is 0; the yoke's lower side
 constexpr int kJarLeft = 26, kJarRight = 80, kJarTop = 78, kJarFoot = 129;          // the jar's inside
-constexpr Figure kHeap = {4, 4, 101, 96}, kPile = {118, 3, 52, 48}, kBig = {170, 3, 20, 19}, kTiny[] = {{202, 7, 27, 20}, {242, 7, 27, 20}};   // asleep, awake
+constexpr Figure kHeap = {4, 4, 101, 96}, kPile = {118, 3, 52, 48}, kBig = {169, 3, 18, 15}, kTiny[] = {{202, 7, 27, 20}, {242, 7, 27, 20}};   // asleep, awake
 constexpr uint32_t kWood = 0x7c5038, kLitWood = 0xb88454, kGap = 0x5c2c2c, kSteel = 0x7c7488, kLitSteel = 0xe0c0b0, kDarkSteel = 0x443c54, kJuice = 0xe88c28;
 
 struct Glide {
@@ -96,8 +96,9 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     for (const int i : {1, 3, 0, 2, 4}) {   // those that lie behind first
         const float leaves = 3.9f - 0.65f * (float)i, up = unit(g.a.lowCutHz / leaves);
         go(g.side[i], cutAt >= leaves ? 1.0f : 0.0f, part(0.72f));
-        const float q = soft(g.side[i]), x = between((float)kLeft + 4.0f + (float)i * 18.0f, 219.0f + (float)i * 9.0f, q);
-        const float y = between(base - 18.0f - 24.0f * up, 128.0f - (float)(i & 1) * 7.0f, q) - 40.0f * sinf(kPi * q);
+        static constexpr struct { uint8_t x, up; } kLies[] = {{5, 0}, {30, 6}, {54, 2}, {78, 4}, {30, 14}};   // each between two staves
+        const float q = soft(g.side[i]), x = between((float)(kLeft + kLies[i].x), 221.0f + (float)i * 9.0f, q);
+        const float y = between(between(base - 14.0f - 0.5f * (float)kLies[i].up, fmaxf(base - 40.0f + (float)kLies[i].up, g.heap - 2.0f), up), 131.0f - (float)(i & 1) * 6.0f, q) - 40.0f * sinf(kPi * q);
         if (cast) cv.figure(nearest(x * kPx), nearest(y * kPx), kBig.w, kBig.h, *cast, kBig.x, kBig.y, 0, 0);
     }
     // the basket's staves, hoops and floor

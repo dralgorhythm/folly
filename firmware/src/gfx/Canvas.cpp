@@ -704,6 +704,19 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
     return o;
 }
 
+// What a live sheet's figure shows in [x0, x1) by [y0, y1): the colours of its stored pixels there. Only one that stands upright and whole is told apart so finely.
+uint32_t Canvas::shownOf(const Cmd& c, int x0, int y0, int x1, int y1) {
+    const int art = (int)reinterpret_cast<const uint32_t*>(payloadOf(c))[1], half = c.bd->w / 2;
+    if (c.flag || c.radius || c.w / art > c.bd->w || art < c.bd->art) { x0 = c.x; y0 = c.y; x1 = c.x + c.w; y1 = c.y + c.h; }
+    uint32_t h = 2166136261u;
+    const int from = ((x0 - c.x) / art + c.a1) / 2, to = ((x1 - 1 - c.x) / art + c.a1) / 2;
+    for (int sy = (y0 - c.y) / art + c.a2; sy <= (y1 - 1 - c.y) / art + c.a2; ++sy) {
+        const uint8_t* const src = c.bd->px + (size_t)sy * half;
+        for (int i = from; i <= to; ++i) h = (h ^ ((uint32_t)c.bd->pal[src[i] & 15] | (uint32_t)c.bd->pal[src[i] >> 4] << 16)) * 16777619u;
+    }
+    return h;
+}
+
 uint32_t Canvas::base() const { return bd_ ? fold(fold(0x811C9DC5u, bg_), bd_->hash) : fold(0x811C9DC5u, bg_); }   // a backdrop: its picture, by hash
 
 void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY, uint32_t* ink) const {
@@ -759,6 +772,8 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
         for (int ty = ty0; ty <= ty1; ++ty) {
             uint32_t* row = sig + ty * tilesX;
             for (int tx = tx0; tx <= tx1; ++tx) row[tx] = fold(row[tx], h);
+            if (c.op != Op::Figure || !c.bd->live) continue;
+            for (int tx = tx0; tx <= tx1; ++tx) row[tx] = fold(row[tx], shownOf(c, imax(xa, tx * tileW), imax(ya, ty * tileH), imin(xb, (tx + 1) * tileW), imin(yb, (ty + 1) * tileH)));
         }
         if (!ink) continue;
         for (int ty = ty0; ty <= ty1; ++ty) {   // the footprint, cut to each tile it reaches

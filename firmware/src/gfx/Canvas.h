@@ -137,6 +137,7 @@ class Canvas {
     // a tile in there hashes as `within`: when the edge over it moves, it stays as it was.
     struct Piece { uint32_t hash, within; int top, bot, in0, in1; };
     static Piece pieceOf(const Cmd& c, int x0, int x1);
+    static uint32_t shownOf(const Cmd& c, int x0, int y0, int x1, int y1);
     static bool textInk(const Cmd& c, int& x0, int& x1);   // the columns a text command's glyphs cover
 
     uint8_t* arena_;
