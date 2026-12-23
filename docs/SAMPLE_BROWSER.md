@@ -1,6 +1,6 @@
 # The sample browser
 
-A card holds up to 4,096 samples (ours has about 2,900 in some 40 folders, which leaves room for about 18 of your own). A sample is reached in two moves: a
+A card holds up to 4,096 samples in 64 folders. Ours has about 2,900, which leaves room for about 1,200 samples and 18 folders of your own. A sample is reached in two moves: a
 folder, then a sample in it.
 
 To put your own samples on a card (any WAV, trimmed, 48 kHz mono, named to fit, tagged by role, a drum machine kept as one folder): `tools/sample_prep.py`
@@ -41,20 +41,19 @@ A folder with no samples is passed over. Takes are in the folder REC.
 
 ## SOUNDS
 
-SOUNDS on a sampler lane is the same list on a whole screen. It opens in the folder the sample knob is in, on that sample, with ROLE on ALL. CATEGORY and the side arrows move the same folder memory as the sample knob, both
-ways, and CATEGORY has ALL too, the whole list. A step's lock is picked with its knob, not here.
+SOUNDS on a sampler lane is the same list on a whole screen. It opens in the folder the sample knob is in, on that sample, with ROLE on ALL. CATEGORY and the
+side arrows move the same folder memory as the sample knob, both ways, and CATEGORY has ALL too, the whole list. A step's lock is picked with its knob, not here.
 
-ROLE narrows the list to one role, across every folder or inside the one CATEGORY is on. Where that folder has no sample of the role, CATEGORY goes to ALL by
+ROLE narrows the list to one role, across every folder or inside the one CATEGORY is on, and CATEGORY passes over the folders without it. Where that folder has no sample of the role, CATEGORY goes to ALL by
 itself, and back at the next role that has one there; the lane plays on.
 
 A sample's role comes from its folder's `TAGS.TXT` (one line a file: name, role, root, notes, and in the factory packs a level in dB that every hit of the file
 takes, so a folder's files play equally loud; `tools/sample_prep.py` and `tools/sample_pack.py` write it), else from the last word of the folder's name (`KICK`,
-`Hats`, `ATTIC SNARE`). A BASS, CHORD, LEAD or PAD sample tagged with a root plays tuned to the song's key, the nearer way; drums play as they are.
+`ATTIC SNARE`; plurals and other words for a role count too, `Hats`, `HIHAT`, `CLAP`). A BASS, CHORD, LEAD or PAD sample tagged with a root plays tuned to the song's key, the nearer way; drums play as they are.
 
 ## Previews
 
 A preview reads the card, tens of milliseconds, and the panel waits for it. A slow turn is heard at every click. A fast turn is heard at its first click and then
 where it stops, 140 ms later.
 
-A sample over about 12 seconds does not fit the preview buffer. The screen says TOO LONG TO PREVIEW, and the sample can still be picked and played on a lane. A
-file that cannot be read says so too.
+A preview is the first 3 seconds of a long sample; on a lane it plays whole. A file that cannot be read says so.

@@ -16,7 +16,7 @@ Two marks stand at the right of a cell: lime on top for locks, white under it fo
 **Rows and lanes.** The longest lane gives the rows, and a shorter one repeats, dim, as the sequencer does: a lane of 5 plays its step 3 on rows 3, 8 and 13.
 A repeat is the step itself: an edit there changes every repeat of it.
 
-**Pages.** Over 16 rows there are two fixed pages, and a strip under the grid shows which one this is and where the playhead is. Nothing scrolls or follows
+**Pages.** There is a fixed page for every 16 rows, up to four, and a strip under the grid shows which one this is and where the playhead is. Nothing scrolls or follows
 the playhead: the display bus is slow, so only the playhead row moves.
 
 ## The keys
@@ -27,7 +27,7 @@ the playhead: the display bus is slow, so only the playhead row moves.
 - The small ring removes the whole step: locks, chord, velocity. With a lock open it clears the locks and leaves the note.
 - A lane key held for a moment and let go opens the lock of that lane's step on this row; held with a knob turned, it edits that step.
 
-The last note is kept for each lane, as an offset from the lane's root: a note from the bass means nothing on the lead. It lasts until the power goes off.
+The last note is kept for each lane, as an offset from the lane's root: a note from the bass means nothing on the lead. A new lane starts on its root. It lasts until the power goes off.
 
 A step that is off in a EUCLID rhythm is switched on by a note the way a tap does it, with `Step.ov`; a hit that was cleared comes back the same way.
 

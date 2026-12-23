@@ -20,8 +20,6 @@ A take is saved as `Sample/REC/RECnnnn.wav` and read back from the card to check
 
 If the card's folder is written with other capitals, `Sample/Rec` say, the take goes into that folder. FAT does not tell them apart, and a project finds a sample whatever its capitals, so the take's key `REC/REC0001.wav` still finds the file after a restart.
 
-After a restart a take over about 12 seconds cannot be previewed in SOUNDS or on a sample knob: the screen says TOO LONG TO PREVIEW. It still plays on a lane.
-
 ## Memory
 
 A take is recorded into the samples' own memory (`audio/MemoryPool.h`): samples fill it from the bottom, and a recording goes in what is free above them, so the room for a take is what the project

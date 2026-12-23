@@ -21,7 +21,7 @@ next grains.
   the knobs keep their values, and switching on brings them back.
 - **The switches belong to the device, not the song.** They hold across Grounds and loads until the controller flips them back, and every switch is on when the
   instrument starts. The screen says each change as it happens.
-- **A MIDI throw is a latch.** FX shows it; FX held and the lane key lets it go too.
+- **A MIDI throw is a latch.** The strip at the top of every page marks it; FX held and the lane key lets it go too.
 - CC 69 follows the HX Stomp's snapshot convention, so its switchers' snapshot buttons pick Grounds as they are.
 
 ## Recording a keyboard
@@ -50,7 +50,7 @@ MIDI clock, what comes in is passed on; on `SYNC` the pulses go out as a clock, 
 
 A lane sends the notes it plays on its MIDI CH. Lanes that share a channel each send one trigger note, so drums on channel 10 play a drum machine.
 
-Lanes 8 to 10 start on channel 10. While one of them is still there and plays a tune (a bass, chords, a lead, a pad, or a synth with no role), its own notes go out on a
+Lanes 8 to 10 start on channel 10. While one of them shares it with another lane and plays a tune (a bass, chords, a lead, a pad, or a synth with no role), its own notes go out on a
 channel no lane is on: 8, 9 or 11, or the next free one. INFO shows it. A MIDI CH you choose is used as it is, and the exported MIDI file has the same notes on the
 same channels.
 
@@ -76,8 +76,9 @@ They are read in the song's key, when Folly starts and at each load; change KEY 
 Hold INFO's key, turn the knob, then move the controller. The knob itself stays where it was while you teach it.
 
 - **Which knobs:** the ones that play. A sound's engine and COLOUR knobs, every knob on a sampler lane's pages but the sample itself, a mover's DEPTH, the effects, a World's
-  knobs, the master. A list that picks a sample or a wave, a MODEL, tempo or a step's own values say NO CONTROLLER FOR it.
-- **Which controllers:** any CC but 1, 64 and 120 up. One of the CCs in the table above can learn too, and then does only that.
+  knobs, the master. A list that picks a sample or a wave, an effect's MODEL, tempo or a step's own values say NO CONTROLLER FOR it.
+- **Which controllers:** any CC but 1, 64 and 120 up, on the channel it was taught on: the same CC on another channel is another controller. One of the CCs in the table above can learn too,
+  and then does only that on that channel.
 - **What it remembers:** the lane and the knob, not the page. A knob of an engine the lane no longer plays waits until that engine is back. A World's knob is that knob of
   whatever World is in the slot, on the Ground that plays.
 - **0 to 127 is the whole knob**, travelled as your hand turns it: a level or a time moves in small steps where small steps are heard. A knob with its rest in the middle
