@@ -3,6 +3,7 @@
 
     tools/merge_pr.py 123          merge #123 when every check on its head is green and main is not red
     tools/merge_pr.py 123 --fix    the same while main is red (the PR fixes it)
+    tools/merge_pr.py --self-test  who holds whom, on a small repository made for it
 
 The PR gate is a smoke check (ci.yml: T0-T3, about 5 minutes). It tested the PR against main as it was at the PR's last push;
 if main moved since, the PR still merges unless GitHub reports a conflict. Main then runs every tier whose inputs have not passed
@@ -12,26 +13,47 @@ green before anything else lands.
 Two PRs that pass alone can still break main together. When main has moved past the PR, tools/merge_trial.py looks at the tree the merge would
 make: the checks that need no build (check_all.sh --text), and main's free memory less what this PR adds. About 10 seconds.
 Right of way (docs/WORKFLOW.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
-and clears the label. Another PR waits for it only if a trial merge (git merge-tree, a second) says that landing first would put the head in
-conflict. Sharing a file is not enough, and a head that conflicts with main already holds nobody.
+and clears the label. Another PR waits for it only if a trial merge (git merge-tree, a second) says that landing first would give the head
+a conflict it doesn't have. Sharing a file is not enough. A head that conflicts with main already keeps its turn while somebody is on it (REPAIR_MIN):
+#1180 lost three green runs on 2026-12-23, then its turn to a PR that landed while it was being put right. Of several heads the lowest number goes first, so
+two can't hold each other, as #1180 and #1191 did.
 Needs `gh` signed in, and git 2.40 or later.
 """
-import json, subprocess, sys, time
+import datetime, json, os, subprocess, sys, tempfile, time
 
 import merge_trial
 from merge_trial import REPO, api, git, trial
 
 GREEN = ("success", "skipped", "neutral")
 HOLD_LABEL = "right-of-way"
+REPAIR_MIN = 45   # a head in conflict holds others this long after it was last touched (a push, a comment, the label), so a forgotten one holds nobody
+
+
+def ahead_of(n, heads, now):
+    """The heads #n waits for, first in line first: all of them, or for a head those with a lower number. With each, whether it holds while in conflict."""
+    n = int(n)
+    first = sorted((h for h in heads if h["number"] != n), key=lambda h: h["number"])
+    if any(h["number"] == n for h in heads):
+        first = [h for h in first if h["number"] < n]
+    return [(h, (now - datetime.datetime.fromisoformat(h["updated_at"].replace("Z", "+00:00"))).total_seconds() < REPAIR_MIN * 60) for h in first]
+
+
+def new_conflicts(base, after, head, in_repair):
+    """The files in which a merge (base becomes after) makes work for the head: conflicts it didn't have, and changes to a file it has in conflict."""
+    had = set(trial(base, head)[1])
+    if had and not in_repair:
+        return []
+    changed = set(git("diff", "--name-only", "--no-renames", base, after).stdout.splitlines())
+    return sorted(set(trial(after, head)[1]) - had | had & changed)
 
 
 def held_by(n, base):
-    """The first open right-of-way PR that merges cleanly now and would conflict once n is in, and where; else None. A head that conflicts
-    already has to merge the base in and run again anyway, so it holds nobody."""
-    heads = [p for p in api(f"repos/{REPO}/issues?state=open&labels={HOLD_LABEL}&per_page=20") if "pull_request" in p and str(p["number"]) != str(n)]
-    if not heads:
+    """The first right-of-way PR that n has to wait for, and in which files; else None."""
+    heads = [p for p in api(f"repos/{REPO}/issues?state=open&labels={HOLD_LABEL}&per_page=20") if "pull_request" in p]
+    ahead = ahead_of(n, heads, datetime.datetime.now(datetime.timezone.utc))
+    if not ahead:
         return None
-    ref = {"base": f"refs/heads/{base}", str(n): f"refs/pull/{n}/head", **{str(h["number"]): f"refs/pull/{h['number']}/head" for h in heads}}
+    ref = {"base": f"refs/heads/{base}", str(n): f"refs/pull/{n}/head", **{str(h["number"]): f"refs/pull/{h['number']}/head" for h, _ in ahead}}
     got = git("fetch", "-q", "--no-write-fetch-head", "origin", *(f"+{r}:refs/merge_pr/{k}" for k, r in ref.items()))
     if got.returncode:
         sys.exit(f"the trial merge needs the branches: {got.stderr.strip()}")
@@ -40,12 +62,10 @@ def held_by(n, base):
     if conflicts:
         sys.exit(f"#{n} conflicts with {base} in {', '.join(conflicts[:4])}: merge {base} into the branch, push, and merge after its CI is green")
     after = git("commit-tree", tree, "-p", at["base"], "-m", f"#{n} squashed").stdout.strip()
-    for h in heads:
-        head = at[str(h["number"])]
-        if not trial(at["base"], head)[1]:
-            shared = trial(after, head)[1]
-            if shared:
-                return h, shared
+    for h, in_repair in ahead:
+        shared = new_conflicts(at["base"], after, at[str(h["number"])], in_repair)
+        if shared:
+            return h, shared
     return None
 
 
@@ -63,7 +83,42 @@ def main_red():
     return None
 
 
+def self_test():
+    now = datetime.datetime(2026, 12, 23, 2, 30, tzinfo=datetime.timezone.utc)
+    heads = [{"number": k, "updated_at": f"2026-12-23T0{t}:00Z"} for k, t in ((1191, "2:19"), (1180, "1:30"))]
+    line = [[(h["number"], fresh) for h, fresh in ahead_of(n, heads, now)] for n in ("1230", "1191", "1180")]
+    ok = line == [[(1180, False), (1191, True)], [(1180, False)], []]
+    here = os.getcwd()
+    with tempfile.TemporaryDirectory() as tmp:
+        os.chdir(tmp)
+        try:
+            git("init", "-q")
+
+            def commit(parent, **files):   # a commit on top of parent with these files changed
+                git("read-tree", parent) if parent else git("read-tree", "--empty")
+                for name, text in files.items():
+                    blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=text, capture_output=True, text=True).stdout.strip()
+                    git("update-index", "--add", "--cacheinfo", f"100644,{blob},{name}")
+                tree = git("write-tree").stdout.strip()
+                return git("-c", "user.name=t", "-c", "user.email=t@localhost", "commit-tree", tree, *(("-p", parent) if parent else ()), "-m", "x").stdout.strip()
+            root = commit(None, ledger="1\n", kit="1\n", other="1\n")
+            head = commit(root, ledger="2\n", kit="2\n")
+            moved = commit(root, ledger="3\n")   # main has moved: the head is in conflict in ledger
+            ok &= new_conflicts(root, commit(root, other="4\n"), head, True) == []
+            ok &= new_conflicts(root, commit(root, kit="4\n"), head, False) == ["kit"]          # a clean head holds, touched lately or not
+            ok &= new_conflicts(moved, commit(moved, other="4\n"), head, True) == []
+            ok &= new_conflicts(moved, commit(moved, kit="4\n"), head, True) == ["kit"]         # in repair: one more file to put right
+            ok &= new_conflicts(moved, commit(moved, ledger="4\n"), head, True) == ["ledger"]   # in repair: the file it is putting right moves again
+            ok &= new_conflicts(moved, commit(moved, kit="4\n"), head, False) == []             # forgotten: holds nobody
+        finally:
+            os.chdir(here)
+    print("merge_pr self-test: " + ("a head keeps its turn, a forgotten one doesn't, and two can't hold each other" if ok else f"FAILED: {line}"))
+    return 0 if ok else 1
+
+
 def main(argv):
+    if argv == ["--self-test"]:
+        sys.exit(self_test())
     args = [a for a in argv if a != "--fix"]
     if len(args) != 1:
         sys.exit(__doc__)
@@ -97,7 +152,7 @@ def main(argv):
     hold = held_by(n, base)
     if hold:
         h, shared = hold
-        sys.exit(f"#{n} holds: #{h['number']} ({h['title'][:60]}) has right of way, and this would put it in conflict in {', '.join(shared[:4])}"
+        sys.exit(f"#{n} holds: #{h['number']} ({h['title'][:60]}) has right of way, and this would give it a conflict to put right in {', '.join(shared[:4])}"
                  f"{' and more' if len(shared) > 4 else ''}. Retry after it lands; merge {base} in only if the retry reports a conflict (docs/WORKFLOW.md, hot files).")
     main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
     red = main_red() if base == "main" else None

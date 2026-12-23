@@ -1,0 +1,1 @@
+| 2026-12-23 | W100 (#1101) | Movers reach the two sends, SEND A and SEND B (target ids 68 and 69, appended) | No golden changes: a send nobody moves is as it was. `stress.movers` sweeps the reverb send where it swung LEVEL, the dearer of the two; RAM_D1's growth per PR is 1,024 B again | Jordan (2026-12-22, "routable just about anywhere") |

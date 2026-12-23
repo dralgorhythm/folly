@@ -7,9 +7,10 @@
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Ease.h"
-#include "app/QuickTurn.h"
+#include "app/MoverTrail.h"
 #include "app/Panel.h"
 #include "app/ProjectMark.h"
+#include "app/QuickTurn.h"
 #include "app/KnobHand.h"
 #include "app/Take.h"
 #include "app/Temp.h"
@@ -32,7 +33,7 @@
 #include "app/modes/SoundMode.h"
 #include "app/modes/StepMode.h"
 #include "app/modes/Views.h"
-#include "app/modes/ListenMode.h"
+#include "app/modes/MoversMode.h"
 #include "app/modes/SourceMode.h"
 #include "app/modes/WorldMode.h"
 #include "app/Finds.h"
@@ -56,7 +57,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), rowMode_(*this), tableMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), moversMode_(*this), rowMode_(*this), tableMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -133,6 +134,8 @@ class Ui : public Panel, public ViewSource {
     bool worldChoosing(int& gives) const override;
     // What a scene of the selected lane is drawn from: its engine's first `n` values as they sound now, LISTEN on them, on their way there (app/Ease.h)
     void heardNow(int16_t* v, int n) const;
+    void easedLamps(int16_t* v, int n) const;   // the MOD page's string, on its way to a new wave
+    const MoverTrail& moverTrail() const { return moverTrail_; }
     uint32_t laneMs() const { return status_.laneMs(ps.sel); }
     void easedPage(int16_t* v, int page) const;   // ... a sampler's page's
     void easedColour(int16_t* v) const;           // ... a lane's COLOUR
@@ -154,7 +157,7 @@ class Ui : public Panel, public ViewSource {
     // ---- the tracker: STEP's third view, the same steps as rows (modes/StepTracker.cpp, docs/TRACKER.md)
     bool tracker() const { return ps.mode == Mode::Step && stepMode_.sub() == 2; }
     const SourceMode& source() const { return sourceMode_; }   // the SOURCE page's phrase walk (gfx/pages/Source.cpp)
-    const ListenMode& listen() const { return listenMode_; }   // the LISTEN page's points and source names (gfx/pages/Listen.cpp)
+    const MoversMode& movers() const { return moversMode_; }   // the MOD page's pick and words (gfx/pages/Movers.cpp)
     int trackerRow() const { return stepMode_.row(); }                // the cursor's row. Its step is cursor(): a lane shorter than the row repeats
     bool popover() const { return stepMode_.popover() && tracker(); }
     int trackerStop() const { return stepMode_.stop(); }              // the last move would have left +-24 semitones: +1 above, -1 below, else 0
@@ -223,6 +226,10 @@ class Ui : public Panel, public ViewSource {
     int deleteAsked() const { return deleteAsked_; }   // the slot CLEAR is asking about, -1: none
     int browseCat() const override { return browseMode_.cat(); }
     void browseReselect(int id) override { browseMode_.show(id); }
+#if DBOY_FINDS
+    void soundKept(int part) override { finds_.soundKept(part); }
+    void kitPosted() override { finds_.kitPosted(); }
+#endif
     const BrowseMode& browse() const { return browseMode_; }
     uint32_t heardAgeMs() const { return clock_.nowMs() - browseMode_.heardAt(); }       // since SOUNDS put a sound on trial
     int trying() const { return trying_; }                                             // the lane that plays a sound of SOUNDS on trial (-1: none)
@@ -309,12 +316,14 @@ class Ui : public Panel, public ViewSource {
     // picture is made, so it lies where it is at that very moment.
     struct Chase { float at = 0.0f, speed = 0.0f; uint32_t ms = 0; int32_t page = -1; bool on = false; };
     void chase(UiFrameState& f) const;
-    mutable Ease ease_;   // heardNow, easedFx
+    mutable Ease ease_;   // heardNow, easedFx, easedLamps
+    MoverTrail moverTrail_;
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
     gfx::MoveClock moves_;   // UiFrameState::moves
     uint32_t mixHitAt_ = 0;  // ... the last hit of any lane it went by
     void movesTick(uint32_t now);
+    void moverTick(uint32_t now);
     gfx::MomentClock moments_;   // UiFrameState::moments
     uint8_t deals_ = 0;          // Rounds that came in on their bar line
     bool dealWaits_ = false;     // one waits for it
@@ -384,6 +393,7 @@ class Ui : public Panel, public ViewSource {
     Str<16> leftName_;   // the song a load leaves with changes that no save holds
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
     SongNeed songNeeds(const Project& next, int ground, bool row) const;
+    void songStages();
     void saysUnread(int slot);   // why that slot could not be read
     void songCalledOff();   // the one that waits gives up its bar line
     void songKits();
@@ -641,7 +651,7 @@ class Ui : public Panel, public ViewSource {
     FxMode fxMode_;             //   the view
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
     WorldMode worldMode_;       //   the world slot on show
-    ListenMode listenMode_;     //   the selected lane's four listen columns
+    MoversMode moversMode_;     //   the selected lane's four listen columns
     RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
     TableMode tableMode_;       //   DECK's TABLE face: the hand slot picked
     uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (the double ring always opens TABLE: design 13.2)

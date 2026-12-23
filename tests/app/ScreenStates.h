@@ -281,6 +281,26 @@ inline void listenKick(Rig& r) {
     s.movers[3] = moverOn(moverWorld(0, 1), 3, 250, MFOL_PER_BAR);
     r.sv.listenNow[0] = 0.42f; r.sv.listenNow[1] = -0.31f; r.sv.listenNow[3] = 0.12f;
 }
+// MOD: the demo's kick with a mover of every kind the page draws, and what they give out as they play (the tests have no sound: the waves are worked out here)
+inline void fourMovers(Rig& r) {
+    makeDemo(*r.pj);
+    Mover* m = r.pj->sounds[0].movers;
+    m[0] = {moverWave(audio::Wave::Sine), MTGT_FILTER, 0, 0, 600, 96, 0, 0, 0};
+    m[1] = {moverWave(audio::Wave::Triangle), MTGT_PITCH, (uint8_t)audio::WaveStart::EachNote, 0, 300, 48, 0, 0, 0};
+    m[2] = moverOn(moverWorld(0, 0), MTGT_PAN, 700);
+    m[3] = moverOn(MSRC_VEL, MTGT_SEND_B, 700, MFOL_PER_HIT);
+}
+inline void playMovers(Rig& r, int blocks) {
+    const Mover* m = r.pj->sounds[0].movers;
+    for (int b = 0; b < blocks; b += 8) {   // count-ok: Rig::play's tick
+        const float t = (float)b / 375.0f * 4.0f;   // count-ok: blocks a second, and sixteenths about as many as a kick needs
+        for (int i = 0; i < cap::kMovers; ++i) {
+            const float d = (float)m[i].depth * 0.001f, w = i < 2 ? sinf(6.2832f * t * 24.0f / (float)m[i].rate) : i == 2 ? sinf(t * 0.7f) : 0.8f;   // count-ok: a full circle; ticks a step
+            r.sv.moverNows[i].out = m[i].target == MTGT_PITCH ? w * d * d : w * d;
+        }
+        r.play(8);   // count-ok: the same
+    }
+}
 inline const ScreenStateList& screenStates() {
     static const ScreenStateList states = [] {
         ScreenStateList all = {
@@ -705,12 +725,14 @@ inline const ScreenStateList& screenStates() {
         {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Ok); }},
         {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.ui->turn(1, 1); }},
         {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); }},
-        // LISTEN (U05): listenKick, and a sound with no listen points
-        {"listen_drum", [](Rig& r) { listenKick(r); r.key(Key::Amp); }},
-        // the same kick on its own pages, playing: TUNE A and B up the octave, BEND and the DECAYs where they sound now
+        // MOD (W100): four movers at work, all of them at rest, and the one turned last opened: a sweep slower than a bar, and a run from each hit
+        {"movers", [](Rig& r) { fourMovers(r); r.key(Key::Amp); playMovers(r, 5 * 375 + 180); }},
+        {"movers_rest", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Amp); }},
+        {"movers_one", [](Rig& r) { fourMovers(r); r.sound(0).movers[0].rate = 768; r.key(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},
+        {"movers_each_note", [](Rig& r) { fourMovers(r); r.key(Key::Amp); r.ui->turn(1, 1); r.key(Key::Right); playMovers(r, 2 * 375); }},
+        // what a mover does shows on the knob it turns: the demo's kick on its own pages, playing: TUNE A and B up the octave, BEND and the DECAYs where they sound now
         {"listen_knobs", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Excite).key); r.play(2 * 375); }},
         {"listen_knobs_body", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Body).key); r.play(2 * 375); }},
-        {"listen_none", [](Rig& r) { r.key(Key::Amp); }},
         // SOURCE (F03): the default lane (EUCLID); a lane on WINDUP BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
         {"source_world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); }},
         {"source_ladder", [](Rig& r) {   // a CHORD lane a world plays, RANGE 4, REACH 3, STRAY 30: its hits at their notes
