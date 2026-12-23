@@ -25,7 +25,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    A real shrink lowers the line with a manifest file. The share and the hot code in flash are reported, not gated:
    cached flash is as fast for a hot loop (K0, K3B, K6C).
 
-ITCM hot bytes placed: 6704 B
+ITCM hot bytes placed: 6026 B
 
 The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
 
@@ -135,9 +135,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.amp.first | 35227 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
 | fx.amp.turn | 43161 | The same amp with every knob moved at once (W28), as a sound that brings its amp does: the refresh, then the 10 ms glide of the cab and the tones re-resolved every eighth sample; worst block. By a setter a knob and every sample it was the 23% of a block that made K9's 114% |
 | fx.amp.lite | 5658 | FxAmp, crunch, drive 0.5, stepped to LITE by the governor (W17: fx/AmpLite.h) |
-| pool.tailrung | 31995 | The governor's tail rung (W13 B, audio/VoicePool.h endQuiet) at a full pool of 24 KICK voices under -40 dB, worst block: ranking the pool (about 1,350) and two voices ended through the steal fade (each fade renders the voice's next 64 frames now). The same block without the rung renders those 24 kicks, about 93,000 (24 x engine.drum.kick): the two it ends stop costing after their fade |
-| engine.drum.snare | 5152 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
-| engine.drum.kick | 3879 | Drum, KICK (two tones), as above |
+| pool.tailrung | 22825 | The governor's tail rung (W13 B, audio/VoicePool.h endQuiet) at a full pool of 24 KICK voices under -40 dB, worst block: ranking the pool (about 1,350) and two voices ended through the steal fade (each fade renders the voice's next 64 frames now). The same block without the rung renders those 24 kicks, about 93,000 (24 x engine.drum.kick): the two it ends stop costing after their fade |
+| engine.drum.snare | 3200 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
+| engine.drum.kick | 2409 | Drum, KICK (two tones), as above |
 | colour.busy | 1847 | COLOUR on a mono lane: filter + envelope + drive |
 | colour.drift | 2354 | COLOUR busy as above with DRIFT at full: a drifted hit every 8 blocks (three draws, the level ramp on the lane sum, the tone moving the cutoff) |
 | colour.locks | 2415 | A step's COLOUR locks taking hold on ten lanes in one block (release review A12): FILTER and PAN move on each, so `colour::lay` works out one cutoff and the gains again, not the whole patch. About 230 instructions a lane; a lock on PAN or LEVEL alone costs no libm call. The most a step can ask (every lane, five libm values each) is about five times this |
