@@ -70,10 +70,10 @@ DBOY_COLD Real real(const int16_t* v, int k) {
     }
 }
 
-DBOY_COLD void set(void* p, const int16_t* v, float bpm) {
+DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     State& s = *(State*)p;
     const float c = (float)(v[MODEL] == TAPE ? v[AGE] : v[CRUSH]) * 0.001f;
-    float samples = timeMs(v[TIME], bpm) * 0.001f * s.sr;
+    float samples = timeMs(v[TIME], song.bpm) * 0.001f * s.sr;
     while (samples > kMostBack - 800.0f) samples *= 0.5f;   // (a half note under 83 BPM: the quarter, which is still in time; 800: MOD and TAPE swing about it)
     s.to = samples;
     s.fbTo = (float)v[FEEDBACK] * 0.001f * kMostFeedback;

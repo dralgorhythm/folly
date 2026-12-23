@@ -1617,6 +1617,7 @@ void Instrument::render(float* left, float* right, int frames) {
         res_.restFx(rests);
         fx_.flatStrips(rests >> app::OFF_EQ & 1);
         const app::FxSettings& fx = res_.fx();
+        fx_.setKey(pj_->key, pj_->scale);
         fx_.apply(fx, bpm(), res_.made());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
         useFx = fx_.active();
     }
