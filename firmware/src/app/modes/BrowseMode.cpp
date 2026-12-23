@@ -284,7 +284,9 @@ void BrowseMode::loadAlt(bool now) {
     Mover movers[cap::kMovers];
     memcpy(movers, s.movers, sizeof movers);
     bringMovers(movers, h->sound.movers);
+    const fx::lane::Settings own = s.slots;
     s = h->sound;
+    s.slots = own;   // (a preset has no effects of the lane's own: the lane keeps what it holds)
     memcpy(s.movers, movers, sizeof movers);
     s.colour[engines::colour::PAN] = pan;   // (the mix's, as a preset load keeps it)
     const char* name = presetName(h->id);

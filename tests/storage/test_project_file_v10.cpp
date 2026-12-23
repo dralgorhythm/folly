@@ -226,11 +226,11 @@ static void takeKeyTrims(Project& want, const Project& got) {   // (and an older
         if (want.sounds[l].engine == core::unit::String || want.sounds[l].engine == core::unit::Metal) want.sounds[l].trim = got.sounds[l].trim;
 }
 
-// A byte near the end of each sound in the file says what it was made for (then STACKS, then the movers): `made` instead.
+// A byte near the end of each sound in the file says what it was made for (then STACKS, the movers, and the byte that says "no effects of its own"): `made` instead.
 static void soundsMade(std::vector<uint8_t>& f, uint8_t made) {
     size_t at = (size_t)findSection(f, kTagKit) + 12;
     const int n = f[at++];
-    constexpr size_t kAfter = 1 + 2 + 14 * cap::kMovers;
+    constexpr size_t kAfter = 1 + 2 + 14 * cap::kMovers + 1;
     for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - kAfter - 1] = made; }
     restamp(f);
 }
@@ -946,7 +946,7 @@ static void testOldFile() {
 // effects and keeps the Grounds, the lanes' MIDI and mutes, and every lock but a changed engine's.
 static Kit ka, kb;
 static void testKits() {
-    static_assert(sizeof(Kit) == 2796, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
+    static_assert(sizeof(Kit) == 3476, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
     makeTypical(a);
     a.sounds[4].colour[engines::colour::PAN] = -300;
     a.fx.reverb[0] = 99;
@@ -1207,6 +1207,40 @@ static void testMovers() {
     ok(m[0].depth == 1000 && m[0].rate == -4000 && m[0].skew == 1000 && m[0].phase == 0 && m[0].fade == 10000, "what no knob can set is brought to the end it passed");   // count-ok: the ends
 }
 
+// A lane's own effects (fx/lane/Slots.h): values, places, an effect of a later build, and the most a song may run.
+static void testLaneFx() {
+    makeTypical(a);
+    const size_t plain = save(a).size();
+    fx::lane::Settings& s = a.sounds[4].slots;
+    s.rec[0] = {core::unit::LaneDelay, {800, 1, 9, 300, 200, 100, 50, 25}};
+    s.rec[2] = {250, {-7, 9000, 3}};   // count-ok: an id no build has yet
+    s.swap(0, 2);
+    sanitize(a, registryParams);
+    ok(s.rec[2].effect == 250 && s.rec[2].v[1] == 9000 && s.places()[0] == 2 && s.places()[2] == 0, "an effect of a later build is kept, in its place");   // count-ok: the same id
+    const std::vector<uint8_t> f = save(a);
+    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a lane's effects come back as they were, in their order");
+    ok(f.size() == plain + 2 + cap::kLaneFx * sizeof(fx::lane::Record), "and a lane without any takes one byte of the file");
+    s.rec[0].v[0] = 2000; s.rec[0].v[1] = -5; s.order = 77; s.spare = 9;   // count-ok: past each end
+    sanitize(a, registryParams);
+    ok(s.rec[0].v[0] == 1000 && s.rec[0].v[1] == 0 && s.order == 0 && s.spare == 0, "what no knob can set is brought to the end it passed");
+
+    for (Sound& so : a.sounds) for (fx::lane::Record& r : so.slots.rec) r = {core::unit::LaneCrush, {500}};
+    sanitize(a, registryParams);
+    int held = 0;
+    bool first = true;
+    for (const Sound& so : a.sounds) for (const fx::lane::Record& r : so.slots.rec) {
+        first = first && (r.effect != core::kNoUnit) == (held < cap::kLaneFxRunning && &r <= &a.sounds[(cap::kLaneFxRunning - 1) / cap::kLaneFx].slots.rec[(cap::kLaneFxRunning - 1) % cap::kLaneFx]);
+        held += r.effect != core::kNoUnit;
+    }
+    ok(held == cap::kLaneFxRunning && first, "a song holds as many effects as it has lines for, the first lanes' first");
+
+    static Kit k;
+    kitOf(a, "OWN", k);
+    makeTypical(b);
+    applyKit(b, k);
+    ok(!memcmp(&b.sounds[1].slots, &a.sounds[1].slots, sizeof(fx::lane::Settings)), "a kit brings its lanes' effects");
+}
+
 // every_field.nmpj was saved on 2026-12-22 with each field below at a value of its own. It loads as this function builds it today, so a field
 // written anywhere but the end of its record fails here: a build with it would read the songs people have one field out. New fields load as a new
 // project's and need nothing here. Never save the file again from a later build: it is what that day's build wrote.
@@ -1287,6 +1321,7 @@ int main() {
     testDamage();
     testRegistryFits();
     testMovers();
+    testLaneFx();
     testKits();
     return done();
 }

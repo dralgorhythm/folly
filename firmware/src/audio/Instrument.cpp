@@ -82,6 +82,7 @@ DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, c
     seq_->setSampleRate(sampleRate);
     if (!ring_) ring_ = new HitRing;
     seq_->setHitRing(ring_);
+    for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots);
     syncParts();   // the parts' instruments, voices and patches as the project has them, before any request arrives
 }
 
@@ -945,6 +946,7 @@ void Instrument::clearFx() {
     fxHoldReq_ = 1;
     // the audio interrupt acknowledges at its next block (< 1 ms); with nothing rendering (a host test) the wait is just a short spin
     for (uint32_t spin = 0; !fxHoldAck_ && spin < 4000000u; ++spin) __atomic_signal_fence(__ATOMIC_SEQ_CST);
+    for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots);   // a loaded song's, before the lines are emptied: or the last song's take them back and its own wait (#1284)
     fx_.clear();
     limit_.reset();
     fxHoldReq_ = 0;
@@ -1059,7 +1061,18 @@ void Instrument::beginBlock() {
     ++trace_.blocks[level_ < kTraceLevels - 1 ? level_ : kTraceLevels - 1];
 #endif
     if (trialStep_ == kTrialKept) takeTrial();
+    laySlots();
     syncParts();
+}
+
+// The lanes' own effects as the song has them (a sound on trial in SOUNDS goes through them). A look costs a compare, so it is a lane a block, and
+// every lane when sounds have just landed. An effect that stays in its record keeps its echoes over a song change; a new one starts on a clean line
+// at once while the pool has any, else as soon as an old one is emptied.
+void Instrument::laySlots() {
+    if (fxHoldReq_) return;   // (clearFx, in the main loop, has them)
+    if (binding_ > 0) { for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots); return; }
+    slotTurn_ = slotTurn_ + 1 < kSounds ? slotTurn_ + 1 : 0;
+    setLaneFx(slotTurn_, pj_->sounds[slotTurn_].slots);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

@@ -173,7 +173,7 @@ DBOY_COLD void LaneChain::handOver(int k) {
 
 // Before a block: which effect each record has a unit for, and where its WET is going.
 void LaneChain::settle() {
-    const bool reorder = memcmp(order_, want_.order, sizeof(order_)) != 0;
+    const bool reorder = memcmp(order_, want_.places(), sizeof(order_)) != 0;
     bool still = true;
     for (int k = 0; k < cap::kLaneFx; ++k) {
         Slot& s = slot_[k];
@@ -198,7 +198,7 @@ void LaneChain::settle() {
         s.wet.set(reorder || !mine ? 0.0f : to);
         still = still && s.wet.cur == 0.0f;
     }
-    if (reorder && still) memcpy(order_, want_.order, sizeof(order_));
+    if (reorder && still) memcpy(order_, want_.places(), sizeof(order_));
 }
 
 bool LaneChain::idle() const {
@@ -207,7 +207,7 @@ bool LaneChain::idle() const {
         if (wetTarget(k) > 0.0f) return false;
         if (s.u && (s.u->d != d_[k] || (s.u->ready && !s.asleep))) return false;   // (at WET 0 and asleep it keeps its unit, and nothing runs)
     }
-    return memcmp(order_, want_.order, sizeof(order_)) == 0;
+    return memcmp(order_, want_.places(), sizeof(order_)) == 0;
 }
 
 bool LaneChain::ringing() const {
@@ -224,6 +224,12 @@ float LaneChain::fullCost() const {
 float LaneChain::cost() const {
     float c = 0.0f;
     for (int k = 0; k < cap::kLaneFx; ++k) if (slot_[k].u && !slot_[k].asleep && slot_[k].u->d == d_[k]) c += d_[k]->cost(want_.rec[k].v);
+    return c;
+}
+
+float LaneChain::asleepCost() const {
+    float c = 0.0f;
+    for (int k = 0; k < cap::kLaneFx; ++k) if (d_[k] && wetTarget(k) > 0.0f && (!slot_[k].u || slot_[k].asleep)) c += d_[k]->cost(want_.rec[k].v);
     return c;
 }
 

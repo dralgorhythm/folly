@@ -2,6 +2,9 @@
 #include "fx/lane/LaneFx.h"
 
 #include <string.h>
+#ifdef __ARM_FEATURE_SAT
+#include <arm_acle.h>
+#endif
 
 #include "lean/LeanDsp.h"
 
@@ -28,9 +31,12 @@ const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, DECAY, DAMP, PRE_DELAY, EARLY
 constexpr int kLines = 4, kDiff = 3, kLoop = 2, kTaps = 4, kSides = 2;   // count-ok: the network's shape
 // kStep: a ring to the next. Back to back they land on the same few lines of the cache and push each other out every sample: 98 lines read a block, 36 with this gap (counted on a model of the board)
 constexpr int kStep = 2048 + 400, kRing = 2048, kMask = kRing - 1, kPre = 4096, kPreMask = kPre - 1;
+constexpr int kMost = 32;   // steps in one process(): two samples each, and fewer than the shortest delay, so a stage can do a whole block before the next one starts
+constexpr int kPreStep = kPre + kMost;   // behind every ring its first steps again: a run of kMost reads straight on, over the ring's end
 constexpr int kLong[kLines] = {1187, 1361, 1559, 1831};   // samples at half the rate, at full SIZE: 54 to 83 ms
 constexpr int kDiffLen[kDiff] = {83, 151, 277};
 constexpr int kLoopLen[kLoop] = {347, 521};
+static_assert(kDiffLen[0] > kMost && kStep >= kRing + kMost, "a block fits in the shortest delay, and behind a ring");
 constexpr float kDiffG = 0.62f, kLoopG = 0.6f;
 constexpr int kEarly[kTaps] = {173, 311, 467, 691};       // at full SIZE; the even ones left, the odd ones right
 constexpr float kEarlyG[kTaps] = {0.84f, 0.74f, 0.6f, 0.5f};
@@ -64,8 +70,9 @@ DBOY_COLD void levels(State& s) {   // what a trip round each line leaves for DE
     float left = 0.0f;
     for (int i = 0; i < kLines; ++i) {
         const int trip = s.len[i] + (i < kLoop ? kLoopLen[i] : 0);
-        s.gTo[i] = lean::fastExp2(-9.965784f * (float)trip / (s.rt * s.half));
-        left += s.gTo[i] * s.gTo[i];
+        const float g = lean::fastExp2(-9.965784f * (float)trip / (s.rt * s.half));
+        left += g * g;
+        s.gTo[i] = 0.5f * g;
     }
     for (int i = 0; i < kLoop; ++i) s.inLoopTo[i] = fminf(kLoopG, lean::fastExp2(-1.5f * 9.965784f * (float)kLoopLen[i] / (s.rt * s.half)));   // (a diffuser rings too: never longer than DECAY)
     s.lateTo = kLate * sqrtf(1.0f - left * 0.25f);
@@ -80,94 +87,167 @@ DBOY_COLD void set(void* p, const int16_t* v, float) {
     s.preTo = 1 + (int)((float)v[PRE_DELAY] * 0.001f * s.half);
     s.earlyTo = (float)v[EARLY] * 0.001f;
     const bool first = !s.set;
-    if (first) { s.set = true; s.dip = s.gate = 1.0f; lengths(s); }
+    if (first) { s.set = true; s.dip = s.gate = 1.0f; s.pre = s.preTo; lengths(s); }
     levels(s);
-    if (first) { memcpy(s.g, s.gTo, sizeof(s.g)); memcpy(s.inLoop, s.inLoopTo, sizeof(s.inLoop)); s.late = s.lateTo; s.early = s.earlyTo; s.damp = s.dampTo; s.cut = s.cutTo; s.pre = s.preTo; }
+    if (first) { memcpy(s.g, s.gTo, sizeof(s.g)); memcpy(s.inLoop, s.inLoopTo, sizeof(s.inLoop)); s.late = s.lateTo; s.early = s.earlyTo; s.damp = s.dampTo; s.cut = s.cutTo; }
 }
 
 inline float open(float at, bool up, int n) { return up ? fminf(1.0f, at + (float)n * (1.0f / 1024.0f)) : fmaxf(0.0f, at - (float)n * (1.0f / 512.0f)); }
-inline int16_t put(float x) { return (int16_t)(int)fminf(fmaxf(x, -32767.0f), 32767.0f); }
+#ifdef __ARM_FEATURE_SAT
+inline int16_t kept(int x) { return (int16_t)__ssat(x, 16); }   // the line below in one instruction, which the compiler does not find
+#else
+inline int16_t kept(int x) { return (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x); }
+#endif
+inline int16_t put(float x) { return kept((int)x); }   // of what was read from a ring: a few times full scale at the most
+inline int16_t heard(float x) { return (int16_t)(int)fminf(fmaxf(x, -32767.0f), 32767.0f); }   // of the lane: anything, even what is not a number
 
 // an allpass: every pitch as loud as before, smeared in time
-inline float through(int16_t* d, int m, int len, float g, float x) {
-    const float y = (float)d[(m - len) & kMask], v = x - g * y;
-    d[m] = put(v);
+inline float through(const int16_t* from, int16_t* to, float g, float x) {
+    const float y = (float)*from, v = x - g * y;
+    *to = put(v);
     return y + g * v;
+}
+// `n` steps were written at `at`, straight on over the ring's end: what stands behind the end and at the start is made the same again
+void close(int16_t* d, int ring, int at, int n) {
+    if (at + n > ring) memcpy(d, d + ring, (size_t)(at + n - ring) * sizeof(int16_t));
+    if (at < kMost) memcpy(d + ring + at, d + at, (size_t)(at + n < kMost ? n : kMost - at) * sizeof(int16_t));
+}
+
+struct Step { float x, eL, eR, nearL, nearR, to0, to1, nL, nR; };   // what a stage hands to the next
+struct Glide { float at, by; };
+
+// Each stage does the block by itself: few enough values at once that none waits in memory.
+void hear(State& s, int16_t* pre, const float* l, const float* r, int n) {   // the step down to half the rate, LOW CUT, the pre-delay's line
+    int16_t* to = pre + s.w;
+    float in1 = s.in1, hp = s.hp;
+    const float cut = s.cut;
+    for (int i = 0; i < n; ++i) {
+        const float xa = l[0] + r[0], xb = l[1] + r[1];
+        const float x = 0.125f * kScale * in1 + 0.25f * kScale * xa + 0.125f * kScale * xb;   // (nothing at the old Nyquist, 6 dB down at a half)
+        l += 2;
+        r += 2;
+        in1 = xb;
+        hp += cut * (x - hp);
+        *to++ = heard(x - hp);
+    }
+    s.in1 = in1;
+    s.hp = hp;
+}
+void early(const State& s, const int16_t* pre, Step* t, const Step* end, Glide gate) {   // what the pre-delay lets through, and the first reflections
+    const auto at = [&](int back) { return pre + ((s.w - s.pre - back) & kPreMask); };
+    const int16_t *p = at(0), *p0 = at(s.tap[0]), *p1 = at(s.tap[1]), *p2 = at(s.tap[2]), *p3 = at(s.tap[3]);
+    for (Step* u = t; u != end; ++u) {
+        u->x = (float)*p++;
+        u->eL = (float)*p0++ * kEarlyG[0] - (float)*p2++ * kEarlyG[2];
+        u->eR = (float)*p1++ * kEarlyG[1] - (float)*p3++ * kEarlyG[3];
+    }
+    if (gate.at == 1.0f && gate.by == 0.0f) return;
+    for (; t != end; ++t) {
+        gate.at += gate.by;
+        t->x *= gate.at;
+        t->eL *= gate.at;
+        t->eR *= gate.at;
+    }
+}
+void diffuse(int16_t* a, int m, Step* t, const Step* end) {
+    int16_t *to0 = a + m, *to1 = to0 + kStep, *to2 = to1 + kStep;
+    const int16_t *p0 = a + ((m - kDiffLen[0]) & kMask), *p1 = a + kStep + ((m - kDiffLen[1]) & kMask), *p2 = a + 2 * kStep + ((m - kDiffLen[2]) & kMask);
+    for (; t != end; ++t) {
+        t->nearR = through(p1++, to1++, kDiffG, through(p0++, to0++, kDiffG, t->x));
+        t->nearL = through(p2++, to2++, kDiffG, t->nearR);
+    }
+}
+void lines(State& s, int16_t* q, int m, Step* t, const Step* end, float slope) {   // the four lines and what they feed each other; two of them have a diffuser to go through yet
+    const auto at = [&](int k) { return q + k * kStep + ((m - s.len[k]) & kMask); };
+    const int16_t *p0 = at(0), *p1 = at(1), *p2 = at(2), *p3 = at(3);
+    int16_t *to2 = q + 2 * kStep + m, *to3 = to2 + kStep;
+    float lp0 = s.lp[0], lp1 = s.lp[1], lp2 = s.lp[2], lp3 = s.lp[3], g0 = s.g[0], g1 = s.g[1], g2 = s.g[2], g3 = s.g[3], late = s.late * kInv;   // (g: half of what a line keeps, the network's share)
+    const float dg0 = slope * (s.gTo[0] - g0), dg1 = slope * (s.gTo[1] - g1), dg2 = slope * (s.gTo[2] - g2), dg3 = slope * (s.gTo[3] - g3), dLate = slope * (s.lateTo - s.late) * kInv, damp = s.damp;
+    for (; t != end; ++t) {
+        lp0 += damp * ((float)*p0++ - lp0);
+        lp1 += damp * ((float)*p1++ - lp1);
+        lp2 += damp * ((float)*p2++ - lp2);
+        lp3 += damp * ((float)*p3++ - lp3);
+        g0 += dg0; g1 += dg1; g2 += dg2; g3 += dg3; late += dLate;
+        const float v0 = lp0 * g0, v1 = lp1 * g1, v2 = lp2 * g2, v3 = lp3 * g3, x = 0.5f * t->nearL;
+        const float b0 = v0 + v1, b1 = v0 - v1, b2 = v2 + v3, b3 = v2 - v3;
+        t->to0 = x + b0 + b2;
+        t->to1 = x + b1 + b3;
+        *to2++ = put(x + b0 - b2);
+        *to3++ = put(x + b1 - b3);
+        t->nL = late * (lp0 - lp2);
+        t->nR = late * (lp1 - lp3);
+    }
+    s.lp[0] = lp0; s.lp[1] = lp1; s.lp[2] = lp2; s.lp[3] = lp3;
+    s.g[0] = g0; s.g[1] = g1; s.g[2] = g2; s.g[3] = g3; s.late = late * kScale;
+}
+void inLoop(State& s, int16_t* q, int16_t* a, int m, const Step* t, const Step* end, float slope) {   // the two diffusers the other lines go through
+    const auto at = [&](int k) { return a + k * kStep + ((m - kLoopLen[k]) & kMask); };
+    const int16_t *p0 = at(0), *p1 = at(1);
+    int16_t *to0 = a + m, *to1 = to0 + kStep, *q0 = q + m, *q1 = q0 + kStep;
+    float d0 = s.inLoop[0], d1 = s.inLoop[1];
+    const float dd0 = slope * (s.inLoopTo[0] - d0), dd1 = slope * (s.inLoopTo[1] - d1);
+    for (; t != end; ++t) {
+        d0 += dd0;
+        d1 += dd1;
+        *q0++ = put(through(p0++, to0++, d0, t->to0));
+        *q1++ = put(through(p1++, to1++, d1, t->to1));
+    }
+    s.inLoop[0] = d0; s.inLoop[1] = d1;
+}
+float finish(State& s, const Step* t, const Step* end, float* ol, float* or_, float slope) {   // the sum, and the step up
+    float oL = s.outL, oR = s.outR, level = s.early * kInv, pk = 0.0f;
+    const float dLevel = slope * (s.earlyTo - s.early) * kInv;
+    for (; t != end; ++t) {
+        level += dLevel;
+        const float nL = t->nL + level * t->eL + kNear * kInv * t->nearL, nR = t->nR + level * t->eR + kNear * kInv * t->nearR;
+        pk = fmaxf(pk, fmaxf(fabsf(nL), fabsf(nR)));
+        ol[0] = 0.5f * (oL + nL);
+        or_[0] = 0.5f * (oR + nR);
+        ol[1] = nL;
+        or_[1] = nR;
+        ol += 2;
+        or_ += 2;
+        oL = nL;
+        oR = nR;
+    }
+    s.outL = oL; s.outR = oR; s.early = level * kScale;
+    return pk;
 }
 
 float process(void* p, void* line, const float* l, const float* r, float* ol, float* or_, int n) {
     State& s = *(State*)p;
     int16_t* const pre = (int16_t*)line;
-    int16_t* const q = pre + kPre;                 // the four lines
+    int16_t* const q = pre + kPreStep;             // the four lines
     int16_t* const a = q + kLines * kStep;         // the diffusers
     if (s.gate == 0.0f) s.pre = s.preTo;
     const float dip0 = s.dip, gate0 = s.gate, inv = 1.0f / (float)n, ease = (float)n * (1.0f / 1024.0f), slope = 2.0f * inv * ease;   // slope: a step of the loop is two samples
     s.dip = open(dip0, s.sizeAt == s.sizeTo, n);
     s.gate = open(gate0, s.pre == s.preTo, n);
-    const float dDip = (s.dip - dip0) * inv, dGate = 2.0f * (s.gate - gate0) * inv;
-    float dip = dip0, gate = gate0, pk = 0.0f;
     s.damp += ease * (s.dampTo - s.damp);
     s.cut += ease * (s.cutTo - s.cut);
-    float lp0 = s.lp[0], lp1 = s.lp[1], lp2 = s.lp[2], lp3 = s.lp[3], hp = s.hp, in1 = s.in1, oL = s.outL, oR = s.outR;
-    float g0 = s.g[0], g1 = s.g[1], g2 = s.g[2], g3 = s.g[3], d0 = s.inLoop[0], d1 = s.inLoop[1], late = s.late * kInv, early = s.early * kInv;
-    const float dg0 = slope * (s.gTo[0] - g0), dg1 = slope * (s.gTo[1] - g1), dg2 = slope * (s.gTo[2] - g2), dg3 = slope * (s.gTo[3] - g3), dd0 = slope * (s.inLoopTo[0] - d0), dd1 = slope * (s.inLoopTo[1] - d1), dLate = slope * (s.lateTo - s.late) * kInv, dEarly = slope * (s.earlyTo - s.early) * kInv;
-    const float damp = s.damp, cut = s.cut;
-    const int t0 = s.len[0], t1 = s.len[1], t2 = s.len[2], t3 = s.len[3], e0 = s.tap[0] + s.pre, e1 = s.tap[1] + s.pre, e2 = s.tap[2] + s.pre, e3 = s.tap[3] + s.pre, back = s.pre;
-    int w = s.w;
-    for (int i = 0; i + 1 < n; i += 2) {
-        const float xa = 0.5f * (l[i] + r[i]), xb = 0.5f * (l[i + 1] + r[i + 1]);
-        float x = (0.25f * in1 + 0.5f * xa + 0.25f * xb) * kScale;   // (nothing at the old Nyquist, 6 dB down at a half)
-        in1 = xb;
-        hp += cut * (x - hp);
-        pre[w & kPreMask] = put(x - hp);
-        gate += dGate;
-        early += dEarly;
-        x = gate * (float)pre[(w - back) & kPreMask];
-        const float in = gate * early;
-        const float eL = (float)pre[(w - e0) & kPreMask] * kEarlyG[0] - (float)pre[(w - e2) & kPreMask] * kEarlyG[2];
-        const float eR = (float)pre[(w - e1) & kPreMask] * kEarlyG[1] - (float)pre[(w - e3) & kPreMask] * kEarlyG[3];
-        const int m = w & kMask;
-        const float nearR = through(a + kStep, m, kDiffLen[1], kDiffG, through(a, m, kDiffLen[0], kDiffG, x));
-        x = through(a + 2 * kStep, m, kDiffLen[2], kDiffG, nearR);
-        const float nearL = x;
-        x *= 0.5f;
-        lp0 += damp * ((float)q[(m - t0) & kMask] - lp0);
-        lp1 += damp * ((float)q[kStep + ((m - t1) & kMask)] - lp1);
-        lp2 += damp * ((float)q[2 * kStep + ((m - t2) & kMask)] - lp2);
-        lp3 += damp * ((float)q[3 * kStep + ((m - t3) & kMask)] - lp3);
-        g0 += dg0;
-        g1 += dg1;
-        g2 += dg2;
-        g3 += dg3;
-        d0 += dd0;
-        d1 += dd1;
-        late += dLate;
-        const float v0 = lp0 * g0 * 0.5f, v1 = lp1 * g1 * 0.5f, v2 = lp2 * g2 * 0.5f, v3 = lp3 * g3 * 0.5f;
-        const float b0 = v0 + v1, b1 = v0 - v1, b2 = v2 + v3, b3 = v2 - v3;
-        q[m] = put(through(a + kDiff * kStep, m, kLoopLen[0], d0, x + b0 + b2));
-        q[kStep + m] = put(through(a + (kDiff + 1) * kStep, m, kLoopLen[1], d1, x + b1 + b3));
-        q[2 * kStep + m] = put(x + b0 - b2);
-        q[3 * kStep + m] = put(x + b1 - b3);
-        const float nL = late * (lp0 - lp2) + in * eL + kNear * kInv * nearL, nR = late * (lp1 - lp3) + in * eR + kNear * kInv * nearR;
-        pk = fmaxf(pk, fmaxf(fabsf(nL), fabsf(nR)));
-        dip += dDip;
-        ol[i] = 0.5f * (oL + nL) * dip;
-        or_[i] = 0.5f * (oR + nR) * dip;
-        dip += dDip;
-        ol[i + 1] = nL * dip;
-        or_[i + 1] = nR * dip;
-        oL = nL;
-        oR = nR;
-        ++w;
+    const int steps = n / 2, m = s.w & kMask;
+    Step t[kMost];
+    const Step* const end = t + steps;
+    hear(s, pre, l, r, steps);
+    if (s.w + steps > kPre || s.w < kMost) close(pre, kPre, s.w, steps);
+    early(s, pre, t, end, {gate0, 2.0f * (s.gate - gate0) * inv});
+    diffuse(a, m, t, end);
+    lines(s, q, m, t, end, slope);
+    inLoop(s, q, a + kDiff * kStep, m, t, end, slope);
+    if (m + steps > kRing || m < kMost) for (int k = 0; k < kLines + kDiff + kLoop; ++k) close(q + k * kStep, kRing, m, steps);
+    const float pk = finish(s, t, end, ol, or_, slope);
+    if (dip0 != 1.0f || s.dip != 1.0f) {
+        float dip = dip0;
+        const float dDip = (s.dip - dip0) * inv;
+        for (int i = 0; i < n; ++i) { dip += dDip; ol[i] *= dip; or_[i] *= dip; }
+        if (s.dip == 0.0f && s.sizeAt != s.sizeTo) { lengths(s); levels(s); }
     }
-    s.g[0] = g0; s.g[1] = g1; s.g[2] = g2; s.g[3] = g3; s.inLoop[0] = d0; s.inLoop[1] = d1; s.late = late * kScale; s.early = early * kScale;
-    s.lp[0] = lp0; s.lp[1] = lp1; s.lp[2] = lp2; s.lp[3] = lp3; s.hp = hp; s.in1 = in1; s.outL = oL; s.outR = oR;
-    s.w = w & kPreMask;
-    if (s.dip == 0.0f && s.sizeAt != s.sizeTo) { lengths(s); levels(s); }
+    s.w = (s.w + steps) & kPreMask;
     return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1] + s.lp[2] + s.lp[3]);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float cost(const int16_t*) { return 1.6f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
+float cost(const int16_t*) { return 1.4f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, DECAY, DAMP, PRE-DLY, EARLY, LOW CUT
@@ -181,7 +261,7 @@ const Preset kPresets[] = {
 
 extern const EffectDesc kRoom;
 constexpr EffectDesc kRoom = {
-    core::unit::LaneRoom, "ROOM", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), (kPre + (kLines + kDiff + kLoop) * kStep) * sizeof(int16_t), 0.35f,
+    core::unit::LaneRoom, "ROOM", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), (kPreStep + (kLines + kDiff + kLoop) * kStep) * sizeof(int16_t), 0.35f,
     {{DECAY, 1000}, {DAMP, 1000}, {kNoValue, 0}, {kNoValue, 0}},   // count-ok: how far a mover takes each
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0])};
 static_assert(fitsCaps(kRoom), "ROOM fits its unit");

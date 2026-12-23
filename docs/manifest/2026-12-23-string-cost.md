@@ -1,0 +1,1 @@
+| 2026-12-23 | Cheaper STRING voices | No golden moves: 564 renders of old and new are the same to the bit. STRING's ledger rows fall | The loop keeps the points it has read and loads one a sample instead of up to eight | Issue 1272 |

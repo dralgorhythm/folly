@@ -1,0 +1,1 @@
+| 2026-12-23 | #1240 | LEDGER kernel `song.land` 16,343 -> 17,178 instructions (+5.1%): a song change on the bar moves 680 B more, the lanes' own effects | A song keeps each lane's three slots, and they have to change on the line with its sounds | Jordan, in the go for the slots (2026-12-23) |

@@ -57,19 +57,18 @@ void play(int row, int blocks) {
     tp.~Transport();
     new (&tp) app::Transport();
     const char* const name = load(row);
-    auto* in = new (room) audio::Instrument;
-    in->setLaneLines(laneLines, cap::kLaneFxRunning);
-    in->init(44100.0, pj, tp, lib);
     for (int p = 0; p < withSlots; ++p) {
-        fx::lane::Settings s;
+        fx::lane::Settings& s = pj.sounds[p].slots;
         const core::UnitId put[cap::kLaneFx] = {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom};
         for (int i = 0; i < cap::kLaneFx; ++i) {
             s.rec[i].effect = put[i];
             fx::lane::defaults(*fx::lane::find(put[i]), s.rec[i].v);
             s.rec[i].v[fx::lane::WET] = 500;
         }
-        in->setLaneFx(p, s);
     }
+    auto* in = new (room) audio::Instrument;
+    in->setLaneLines(laneLines, cap::kLaneFxRunning);
+    in->init(44100.0, pj, tp, lib);
     in->setAutoDegrade(false);
     in->setCycleCounter(boardClock);
     tp.songPlaying = row == DEMO_SONG;
