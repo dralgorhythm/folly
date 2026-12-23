@@ -434,6 +434,31 @@ void testHeardStepsOnTime() {
     }
 }
 
+// A key played by hand on the lane a world follows (C2): the world answers it, from its next tick on. Lane 10 has no steps, so all it hears is the hand.
+void testHandHeard() {
+    const auto setup = [](app::Project& pj, uint8_t quantize) {
+        app::Ground& g = pj.grounds[0];
+        g.worlds[0].type = core::kNoUnit;
+        for (int l = 0; l < 2; ++l) g.lanes[l].source = app::SRC_STEPS;
+        g.worlds[1].hear = 9;
+        g.worlds[1].quantize = quantize;
+        g.worlds[1].grid = app::QG_8;
+    };
+    const auto played = [&](Run& r, int lane, int at) {   // one hit of `lane`, as step `at` plays (-1: none)
+        bool done = false;
+        r.play(2, 32, [&](Run& x) { if (!done && at >= 0 && x.tp.gstep == at) { done = true; x.tp.live.push(app::LiveHit{(uint8_t)lane, 100}); } });
+        return worldHitsOf(r, 2, 4);
+    };
+    for (uint8_t q : {0, 100}) {
+        Run none(play::makeWorldsCoupled), hand(play::makeWorldsCoupled), other(play::makeWorldsCoupled);
+        for (Run* r : {&none, &hand, &other}) setup(*r->pj, q);
+        const auto a = played(none, 9, -1), b = played(hand, 9, 5), c = played(other, 8, 5);
+        CHECK(a.empty() && c.empty(), "nobody plays the lane it hears: silence (%zu, %zu)", a.size(), c.size());
+        CHECK(!b.empty() && b.front().first >= 5u * cap::kTicksPerStep, "QUANTIZE %d: a key on that lane is answered (%zu hits)", q, b.size());
+        if (q) for (const auto& h : b) CHECK(h.first % (2 * cap::kTicksPerStep) == 0, "on its grid: tick %u", h.first);
+    }
+}
+
 int main() {
     testTapsAndCombine();
     testBlockSizeInvariance();
@@ -446,6 +471,7 @@ int main() {
     testOneDearThingPerBlock();
     testWorldPitch();
     testHeardStepsOnTime();
+    testHandHeard();
     printf("world lanes: %d failed\n", fails);
     return fails ? 1 : 0;
 }

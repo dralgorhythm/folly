@@ -94,7 +94,8 @@ static void dearestPresets(app::Project& pj) {
     }
 }
 static const char* sceneName(board::SessionScene s) {   // (the names stay: the board logs compare by them)
-    static const char* const kNames[] = {"demo", "stress", "demoset", "demov0", "demofull", "voices", "kept", "presets", "views", "worlds", "engines", "chords", "grains", "grainsup"};
+    static const char* const kNames[] = {"demo", "stress", "demoset", "demov0", "demofull", "voices", "kept", "presets", "views", "worlds", "engines", "chords", "grains", "grainsup", "atonce"};
+    static_assert(sizeof(kNames) / sizeof(kNames[0]) == (size_t)board::SessionScene::AtOnce + 1, "a name for every scene");
     return kNames[(int)s];
 }
 static int splitLine(char* t, size_t cap, const char* what) {   // the display since the last resetSplit

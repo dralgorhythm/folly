@@ -249,6 +249,10 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
     const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
     const int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);           // (pstep is one past the step played)
     if (ps < 0) return;
+    // played ahead of its line, it is the lane's next step from now on, and has sounded: the line skips it (not a lane whose steps it isn't written to,
+    // nor over a song, nor the first step of a Ground that waits)
+    const LaneHead& h = head(li);
+    if (slot > (int64_t)g && !rowOn_ && !tp_.draft.on && (h.source == SRC_STEPS || (h.source == SRC_WORLD && h.combine == COMB_BOTH)) && placeAfter((int)tp_.pstep - 1) >= 0) early_ |= (uint16_t)(1u << li);
     if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)ps; keyHeld_[key].rec = true; }
     tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps, (int8_t)notch, 0, tp_.pat, key});
 }
@@ -280,6 +284,10 @@ DBOY_COLD void Sequencer::midiKeyUp(int li, int pitch) {
     if (!k.on || midiPitch_[li] != pitch) return;
     k.on = false;
     keyLength(k, clock_);
+}
+
+DBOY_COLD void Sequencer::handHeard(int li, int vel) {
+    if (tp_.gstep >= 0) hear(li, core::tickOf((uint32_t)tp_.gstep, 0), vel, 0, 0, WorldSlots::kFromSteps);
 }
 
 DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of line: the empty-ring look in process() is all a block without taps pays)
@@ -325,6 +333,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
         tp_.hitAtMs[li] = lastMs_;
         probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
         push(e);
+        handHeard(li, h.vel);
         if (h.rec) keepHit(li, h.vel, h.notch, e.at, h.key);
     }
 }
@@ -488,7 +497,7 @@ void Sequencer::step(uint32_t nowMs) {
     const Ground& gr = ground();   // model: the playing Ground, read once a step (its lanes' lengths, the offsets)
     gr_ = &gr;   // (playStep reads it too)
     const bool fill = energy_ >= EN_LIFT;   // a Euclid rhythm's added hits (rank 2)
-    peak_ = energy_ < EN_PEAK ? kBelowPeak : gr.rest < EN_PEAK ? kFillPeak : kRestPeak;   // the lanes' Energy response (L13)
+    peak_ = energy_ < EN_PEAK ? kBelowPeak : gr.rest < EN_PEAK ? kFillPeak : gr.plainPeak ? kBelowPeak : kRestPeak;   // the lanes' Energy response (L13)
     uint32_t follow = 0;
     int lean = 0, accent = 0;
     for (int li = 0; li < kLanes; ++li) {
@@ -1215,7 +1224,7 @@ DBOY_COLD void Sequencer::rowHome(core::Tick t) {
 }
 // Another song on this bar line (app/SongSwap.h). All the old one moved goes home in it first, so it leaves as the player made it; then the
 // two change places as far as a step can read. No voice stops and no echo is cleared: the old song's tails ring over the line. The cards
-// on the table stay and sit on the new values, as over a kit.
+// on the table have gone home with the rest (knobsHome): the new song starts under none.
 DBOY_COLD void Sequencer::songLand(core::Tick t) {
     songDue_ = false;
     SongSwapLog& s = tp_.song;
@@ -1225,15 +1234,12 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     tempOver(tp_.temp);
     knobsHome(pj_, tp_.knobs, tp_.cards);
     tp_.knobs.n = 0;
-    tp_.cards.unbase(pj_);
     const int to = s.ground < kGrounds ? s.ground : 0;
     s.left = tp_.pat;
     const bool row = s.row;
-    if (tp_.cards.any()) s.need = SongNeed();   // (a card on the table can give a lane another phrase on this very line: every phrase comes)
     s.matches(pj_.loud, s.other->loud);
     songswap::first(pj_, *s.other, to, row, s.need);
     pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
-    tp_.cards.rebase(pj_);
     performers_.drop();   // (what glided was the other song's)
     soundsLanded_ = true;
     tp_.nextPat = -1;
