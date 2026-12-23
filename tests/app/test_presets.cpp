@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "PresetHost.h"
+#include "app/FxSettings.h"
 #include "app/Params.h"
 #include "app/PresetFile.h"
 #include "app/Roles.h"
@@ -200,7 +201,7 @@ static void testFormat() {
         ok(parseBytes(b, &r) == PresetParse::Ok, "out-of-range values do not refuse the file");
         ok(r.v[1] == d[1].hi && r.v[3] == d[3].lo, "a value outside its ParamDef is held to it");
         ok(r.send[0] == 127, "a send above 127 is held to 127");
-        ok(r.amp[0] <= fxMax(fxDef(FX_AMP, 0)) && r.delay[1] <= 127, "effect values are held to their parameters");
+        ok(r.amp[0] <= fxTop(FX_AMP, 0) && r.delay[1] <= 127, "effect values are held to their parameters");
         b = good;
         b[12] = 10; b[13] = 4;
         presetWr16(&b[kPresetOffValues + 2 * 20], 1); presetWr16(&b[kPresetOffColour + 2 * 6], 999);

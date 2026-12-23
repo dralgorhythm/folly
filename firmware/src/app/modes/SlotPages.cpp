@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "app/FxParams.h"
 #include "app/KnobTravel.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"

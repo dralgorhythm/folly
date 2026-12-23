@@ -8,6 +8,7 @@
 #include <map>
 #include <set>
 
+#include "app/FxSettings.h"
 #include "app/KeyMap.h"
 #include "app/KitSwap.h"
 #include "app/Learned.h"

@@ -132,7 +132,7 @@ inline int mintSpan(const MintFx& f) {
         case CardDo::Pitch: return lim::kRoot.hi - lim::kRoot.lo;
         case CardDo::Rest: return EN_PEAK - EN_BREAK;
         case CardDo::Swing: return lim::kSwing.hi - lim::kSwing.lo;
-        case CardDo::Duck: return fxMax(fxDef(FX_COMP, kFxDuckDepth));
+        case CardDo::Duck: return fxTop(FX_COMP, kFxDuckDepth);
         default: return f.index == kKnobQuantize ? lim::kQuantize.hi - lim::kQuantize.lo : lim::kWorldKnob.hi - lim::kWorldKnob.lo;
     }
 }

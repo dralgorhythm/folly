@@ -5,6 +5,7 @@
 
 #include <string.h>
 
+#include "app/FxSettings.h"
 #include "app/Params.h"
 #include "app/Roles.h"
 
@@ -360,7 +361,7 @@ uint32_t CardTable::slots(const Ground& g, const CardFx& f) {
 }
 
 CardTable::Spot CardTable::spotOf(Project& pj, Ground& g, const CardMove& m) {
-    if (m.what == CardDo::Duck) return {&pj.fx.comp[kFxDuckDepth], 2, 0, fxMax(fxDef(FX_COMP, kFxDuckDepth))};
+    if (m.what == CardDo::Duck) return {&pj.fx.comp[kFxDuckDepth], 2, 0, fxTop(FX_COMP, kFxDuckDepth)};
     if (m.what == CardDo::Offset) { const core::ParamDef& p = engines::colour::kParamDefs[m.index]; return {&pj.sounds[m.at].colour[m.index], 2, p.lo, p.hi}; }
     if (m.what == CardDo::Swing) {   // (a Ground set to follow while the card was down has nothing of the card's left on it, and nowhere to go: it still follows)
         if (m.index) return {&pj.swing, 1, lim::kSwing.lo, lim::kSwing.hi};

@@ -2,6 +2,7 @@
 #include "app/Model.h"
 
 #include "app/Cards.h"
+#include "app/FxParams.h"
 #include "app/Kit.h"
 #include "app/OldAmp.h"
 #include "app/Row.h"
@@ -819,6 +820,23 @@ void applyKitSound(Project& pj, int lane, const Sound& in) {
         for (Ground& g : pj.grounds) clearEngineLocks(g, lost);
     putKitSound(pj.sounds[lane], in);
 }
+
+namespace old_amp {
+struct Span { int lo, wide; };
+static Span span(const FxParamDef& d) { return {10 * (int)d.a, 10 * (int)(d.b - d.a)}; }
+DBOY_COLD int16_t toSlot(int i, int v) {
+    const FxParamDef& d = fxDef(FX_AMP, i);
+    if (d.list) return (int16_t)(i == 0 ? v - 1 : v);
+    const Span s = span(d);
+    return (int16_t)(s.lo + (s.wide * v + 63) / 127);   // count-ok: the knob's steps, and half of them
+}
+DBOY_COLD int16_t fromSlot(int i, int v) {
+    const FxParamDef& d = fxDef(FX_AMP, i);
+    if (d.list) return (int16_t)(i == 0 ? v + 1 : v);
+    const Span s = span(d);
+    return (int16_t)(((v - s.lo) * 127 + s.wide / 2) / s.wide);   // count-ok: the knob's steps
+}
+}  // namespace old_amp
 
 DBOY_COLD int ampToSlot(fx::lane::Settings& s, int16_t* amp, bool room) {
     int at = soundsAmp(s);

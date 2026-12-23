@@ -11,7 +11,7 @@
 #include <string.h>
 
 #include "app/Cards.h"   // kKnobMischief
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Model.h"
 #include "app/ProjectParts.h"
 #include "app/Params.h"
@@ -146,8 +146,8 @@ DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
         case MoveKind::Fx: {
             const int row = fxLockRow(ParamId{k.unit, k.index});
             if (row < 0) return KnobRange{};
-            const FxParamDef& d = fxDef(kFxLocks.view[row], kFxLocks.index[row]);
-            return KnobRange{0, (int16_t)fxMax(d), d.list != nullptr, true};
+            const int view = kFxLocks.view[row], i = kFxLocks.index[row];
+            return KnobRange{0, (int16_t)fxTop(view, i), fxListed(view, i), true};
         }
         case MoveKind::World: return KnobRange{(int16_t)lim::kWorldKnob.lo, (int16_t)lim::kWorldKnob.hi, false, true};
         case MoveKind::Energy: return KnobRange{EN_BREAK, EN_PEAK, true, true};
@@ -165,7 +165,7 @@ DBOY_COLD inline const char* knobName(const SongKnob& k, ParamsOf paramsOf) {
         case MoveKind::Listen: return "DEPTH";
         case MoveKind::Fx: {
             const int row = fxLockRow(ParamId{k.unit, k.index});
-            return row < 0 ? "KNOB" : fxDef(kFxLocks.view[row], kFxLocks.index[row]).name;
+            return row < 0 ? "KNOB" : fxName(kFxLocks.view[row], kFxLocks.index[row]);
         }
         case MoveKind::Energy: return "ENERGY";
         default: return "WORLD KNOB";

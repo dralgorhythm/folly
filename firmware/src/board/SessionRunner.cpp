@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/ProjectFile.h"
 #include "app/Toasts.h"
 #include "audio/AudioEngine.h"

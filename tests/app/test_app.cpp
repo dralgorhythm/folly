@@ -17,6 +17,7 @@
 #include "PresetHost.h"
 #include "HostServices.h"
 #include "ToRow.h"
+#include "app/FxParams.h"
 #include "app/Starters.h"
 #include "app/CostBridge.h"
 #include "engines/Points.h"

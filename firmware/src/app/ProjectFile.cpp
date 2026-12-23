@@ -1,3 +1,4 @@
+#include "app/FxSettings.h"
 #include "app/LaneBytes.h"
 #include "app/ProjectFile.h"
 

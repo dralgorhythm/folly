@@ -16,6 +16,7 @@
 #include "engines/Modal.h"
 #include "fx/FxModels.h"
 #include "fx/FxRepeat.h"
+#include "app/FxParams.h"
 
 namespace {
 

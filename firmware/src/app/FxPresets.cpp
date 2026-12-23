@@ -1,4 +1,5 @@
 #include "app/FxPresets.h"
+#include "app/FxParams.h"
 
 namespace app {
 

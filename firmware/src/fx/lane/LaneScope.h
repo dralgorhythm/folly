@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #include "core/capacity/Voices.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 
 // The sound of each lane and of the mix as a picture reads it (gfx/Spectrum.h): the last kSamples at half the rate, mono, 16 bits, and how loud it is.
 // A lane is taken after its amp and its slots and before its fader and PUMP; the mix after the whole section, before MAIN.

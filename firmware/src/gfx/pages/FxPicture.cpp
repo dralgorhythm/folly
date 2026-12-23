@@ -5,6 +5,7 @@
 #include "fx/FxModels.h"
 #include "fx/FxRepeat.h"
 #include "gfx/pages/Surface.h"
+#include "app/FxParams.h"
 
 namespace gfx::page {
 

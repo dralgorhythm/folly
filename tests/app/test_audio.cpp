@@ -13,6 +13,7 @@
 
 #include "core/capacity/Voices.h"
 #include "PresetHost.h"
+#include "app/FxParams.h"
 #include "app/OldLfo.h"
 #include "app/PresetSound.h"
 #include "app/KitSwap.h"

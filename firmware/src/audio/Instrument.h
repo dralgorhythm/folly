@@ -5,6 +5,7 @@
 
 #include "core/capacity/Voices.h"
 #include "app/CostBridge.h"
+#include "app/MixNow.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/LockShelf.h"

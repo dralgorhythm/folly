@@ -3,7 +3,7 @@
 // them (#1240), first in the chain as it was, set to do what it did, with its step locks and the song's moves of its knobs. GAIN at OWN keeps the amp's own level and marks it as the
 // sound's: another preset takes it out again, and SAVE puts it in the preset. The insert still plays for a lane whose three slots are taken,
 // and in a song that holds all the effects it can.
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Kit.h"
 #include "app/Model.h"
 #include "app/SongMoves.h"
@@ -16,20 +16,8 @@ constexpr int kWet = 0, kGain = 9, kOwnGain = 1;
 constexpr int slotValue(int i) { return i + 1; }   // the insert's MODEL, DRIVE ... LEVEL are the slot's values 1..8, in the same order (fx/lane/Amp.cpp)
 
 // Value `i` of the insert, stored as 0..127 or a choice, in the slot's units and back: tenths of a percent or of a dB (MODEL has no OFF there).
-struct Span { int lo, wide; };
-inline Span span(const FxParamDef& d) { return {10 * (int)d.a, 10 * (int)(d.b - d.a)}; }
-inline int16_t toSlot(int i, int v) {
-    const FxParamDef& d = fxDef(FX_AMP, i);
-    if (d.list) return (int16_t)(i == 0 ? v - 1 : v);
-    const Span s = span(d);
-    return (int16_t)(s.lo + (s.wide * v + 63) / 127);   // count-ok: the knob's steps, and half of them
-}
-inline int16_t fromSlot(int i, int v) {
-    const FxParamDef& d = fxDef(FX_AMP, i);
-    if (d.list) return (int16_t)(i == 0 ? v + 1 : v);
-    const Span s = span(d);
-    return (int16_t)(((v - s.lo) * 127 + s.wide / 2) / s.wide);   // count-ok: the knob's steps
-}
+int16_t toSlot(int i, int v);     // (these two and ampToSlot: Model.cpp)
+int16_t fromSlot(int i, int v);
 }  // namespace old_amp
 
 // The record that holds the amp that came with the sound, not one chosen for the lane. -1: none.

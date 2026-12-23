@@ -82,6 +82,9 @@ const FxParamDef& fxDef(int view, int i) {
         default: return kSend[i % 3];
     }
 }
+int fxTop(int view, int i) { return fxMax(fxDef(view, i)); }
+bool fxListed(int view, int i) { return fxDef(view, i).list != nullptr; }
+const char* fxName(int view, int i) { return fxDef(view, i).name; }
 int fxCount(int view) { return view == FX_SENDS ? kSendsUsed : view == FX_PUNCH ? kPunchValues : view == FX_SLOTS ? kSlotValues : kFxParams; }
 float mixWidth(int stored) {
     const double w = fxReal(kPunch[kPunchWidth], stored);

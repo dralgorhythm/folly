@@ -1,5 +1,6 @@
 #include "core/capacity/Hand.h"
 #include "app/Ui.h"
+#include "app/FxParams.h"
 #include "app/KeyMap.h"
 #include "app/PhraseBank.h"
 #include "app/ProjectFile.h"

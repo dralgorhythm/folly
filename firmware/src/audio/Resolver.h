@@ -33,7 +33,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Model.h"
 #include "app/ParamIds.h"
 #include "audio/Sounds.h"
@@ -240,7 +240,7 @@ class Resolver {
                 if (!app::rtFxLock(key)) continue;
                 const int row = key - app::kRtFxLock, view = app::kFxLocks.view[row], idx = app::kFxLocks.index[row];
                 // (held to the row's range; X10b part 2: when CHARACTER is stops per model, PITCH INTERVAL, clamp to the model in force)
-                app::fxValues(fxEff_, view, o.part)[idx] = clampFx(o.locks[i].value, app::fxMax(app::fxDef(view, idx)));
+                app::fxValues(fxEff_, view, o.part)[idx] = clampFx(o.locks[i].value, app::fxTop(view, idx));
             }
         }
     }

@@ -12,6 +12,7 @@
 #include "core/capacity/Kits.h"
 #include "core/capacity/Phrases.h"
 #include "app/FactoryPhrases.h"
+#include "app/FxParams.h"
 #include "app/Harmony.h"
 #include "app/Kit.h"
 #include "app/PhraseBank.h"
