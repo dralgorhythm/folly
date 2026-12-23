@@ -286,7 +286,7 @@ const Ground& blank() {
     }
     return *gBlank;
 }
-bool gUsed[kMaxSamples];
+SampleSet gUsed;
 // What a file's sounds are, written after each: 0 (or nothing), then DRIVE and BITS as they are today (engines/ColourParams.h), then STRING and METAL level across the keys,
 // then a chord sound playing a chord step's root (app/ChordSound.h), then REVERB DECAY reaching 30 s
 enum : uint8_t { kSoundsDrive = 1, kSoundsKeys = 2, kSoundsRoot = 3, kSoundsTails = 4, kSoundsNow = kSoundsTails };
@@ -1034,7 +1034,7 @@ void putSamples(Out& o, const Project& pj, const SampleLib* lib) {
 }
 void putKitSamples(Out& o, const Sound* sounds, const SampleLib* lib) {   // a kit's: the samples its sounds play
     const int count = sampleCount(lib);
-    for (int i = 0; i < count; ++i) gUsed[i] = false;
+    gUsed.reset();
     for (int l = 0; l < cap::kLanes; ++l)
         if (core::playsSample(sounds[l].engine) && sounds[l].params[0] >= 0 && sounds[l].params[0] < count) gUsed[sounds[l].params[0]] = true;
     putMarked(o, lib, count);

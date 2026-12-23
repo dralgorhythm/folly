@@ -2877,7 +2877,7 @@ static void testSamplePaths() {
             l.items[i].length = 100;
             used += 100;
         }
-        bool keep[kMaxSamples] = {};
+        SampleSet keep;
         keep[i0] = keep[i2] = true;
         static SampleCache room;
         // a hole where the unused one lies: the others stay where they are. None long enough: nothing is dropped
@@ -4011,7 +4011,7 @@ static void testSlices() {
         ok(sliceMapFor(*p, 200) != nullptr && sliceMapFor(*p, 200)->sample >= 100, "a map no lane plays can go");
         for (int i = 0; i < kSliceMaps; ++i) laneEd(*p, 1 + i / 8, 7).st[i % 8].setLock(lockKey(PG_SMP, 0), (int16_t)(100 + i));   // (step locks: ten sounds are fewer than the maps)
         ok(sliceMapFor(*p, 200) == nullptr, "and all sixteen in use are safe");
-        bool used[kMaxSamples];
+        SampleSet used;
         Project* q = new Project;
         makeDefaultProject(*q);
         setSlices(*q, 321, {0, 10}, 100);

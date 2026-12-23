@@ -572,7 +572,7 @@ const SliceMap* findSlices(const Project& pj, int sample) {
 SliceMap* sliceMapFor(Project& pj, int sample) {
     for (SliceMap& m : pj.slices) if (m.sample == sample) return &m;
     for (SliceMap& m : pj.slices) if (m.sample < 0) return &m;
-    static bool played[kMaxSamples];
+    static SampleSet played;
     samplesUsed(pj, played, kMaxSamples);
     for (SliceMap& m : pj.slices) if (m.sample >= kMaxSamples || !played[m.sample]) return &m;
     return nullptr;
@@ -599,8 +599,8 @@ LoopFit* loopFitFor(Project& pj) {
     return nullptr;
 }
 
-void samplesUsed(const Project& pj, bool* used, int count) {
-    for (int i = 0; i < count; ++i) used[i] = false;
+void samplesUsed(const Project& pj, SampleSet& used, int count) {
+    used.reset();
     for (int l = 0; l < cap::kLanes; ++l) {
         const Sound& so = pj.sounds[l];
         if (!core::playsSample(so.engine)) continue;

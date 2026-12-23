@@ -6,7 +6,7 @@ namespace app {
 
 static bool within(const SampleItem& it, const int16_t* base, size_t frames) { return it.data && it.data >= base && it.data < base + frames; }
 
-void SampleCache::sort(const SampleLib& lib, const int16_t* base, size_t used, const bool* keep) {
+void SampleCache::sort(const SampleLib& lib, const int16_t* base, size_t used, const SampleSet& keep) {
     n_ = 0;
     for (int i = 0; i < lib.count; ++i) {
         if (!keep[i] || !within(lib.items[i], base, used)) continue;
@@ -18,7 +18,7 @@ void SampleCache::sort(const SampleLib& lib, const int16_t* base, size_t used, c
     }
 }
 
-size_t SampleCache::makeHole(SampleLib& lib, const int16_t* base, size_t used, size_t limit, const bool* keep, size_t need) {
+size_t SampleCache::makeHole(SampleLib& lib, const int16_t* base, size_t used, size_t limit, const SampleSet& keep, size_t need) {
     if (!need) return kNone;
     sort(lib, base, used, keep);
     size_t at = 0;
@@ -38,7 +38,7 @@ size_t SampleCache::makeHole(SampleLib& lib, const int16_t* base, size_t used, s
     return kNone;
 }
 
-void SampleCache::lift(SampleLib& lib, const int16_t* base, size_t used, const bool* keep) {
+void SampleCache::lift(SampleLib& lib, const int16_t* base, size_t used, const SampleSet& keep) {
     sort(lib, base, used, keep);
     for (int i = 0; i < lib.count; ++i) if (within(lib.items[i], base, used)) lib.items[i].data = nullptr;
 }
