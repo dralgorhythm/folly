@@ -6,15 +6,15 @@ What the firmware is built to do with a card, and what has and has not been show
 
 ## The aim
 
-On a healthy card: **a save either completes, or the previous version stays, and the card stays readable on a computer.**
+On a healthy card: **a save either completes, or the previous version stays, and the card stays readable on a computer.** Not yet true of a kit saved on the board: a power cut can lose it (#1532).
 
 That is what the design aims at and what the tests below check. It is not a guarantee, and it does not mean a card can never be corrupted. The SD specification gives no protection to data being written when the power goes, and a card can simply fail. A sector of a folder or of the FAT holds many files' records, so if a cut destroys a whole sector of those, or the flash page around it, no scheme of files on FAT can save what it held. What the firmware does is make sure it never makes things worse itself.
 
 ## The rules
 
-**Starting up writes nothing.** The firmware mounts the card, lists it and reads what it needs; the folders it needs are made at the first save.
-Two exceptions: a preset replace that a power cut stopped half way is finished, and an old `/CATHODE` folder gets its new name (both below), after
-the card check. A card that has never been saved to has an empty library.
+**A normal start writes nothing.** The firmware mounts the card, lists it and reads what it needs; the folders it needs are made at the first save.
+The exceptions, all below: a preset replace that a power cut stopped half way is finished, an old `/CATHODE` folder gets its new name (both after the
+card check), and a crash is written down. The test files `NEMRUN.TXT` and `NEMSOAK.TXT` also make a start write. A card that has never been saved to has an empty library.
 
 **The preset index** is rebuilt in memory and goes to the card with the next save, or by itself once the card check has passed, nothing plays and no
 key or knob has moved for 0.8 s (`Card::keepIndex`). So only the first start with new presets reads all their files. It is tried once after each start
@@ -60,7 +60,7 @@ LOCK is written to all the same.
 **A file the firmware did not make is not written over.** A slot, or the kept work, whose files are not songs this build can read counts as somebody
 else's (another firmware's, a newer Folly's), and a save there is refused. A file that does not read beside one that does is a damaged save of ours, and
 the next save replaces it. Takes, exports and new presets only get a name that is free. The other names inside `MY FOLLY` (`PRESETS/INDEX.PIX`,
-`PRESET.JNL`, `CRASH.DBP`, `KEPT.DBP`, `LIGHT.TXT`, `MIDI.TXT`) are the firmware's own and are replaced.
+`PRESET.JNL`, `CRASH.DBP`, `KEPT.DBP`, and the unit's own `.TXT` files below) are the firmware's and are replaced; `CRASH.TXT` is added to.
 
 **What a computer leaves for itself is not read:** names that begin with a dot, and hidden and system files. A Mac puts a `._NAME.KIT` beside each
 `NAME.KIT`, and they sort first.
@@ -103,9 +103,10 @@ what still waited for a bar line; UNDO of the load brings the song back with its
 **The work in memory is kept too**, in `WORK.DBP` and `WORK.BAK`, written and checked as a project's two files are, with its row of PROJECTS and
 whether it was edited.
 
-- Stopped: written when nothing has moved for 0.8 s, if something changed. Never while TEMP is held, never to a slot.
+- Never while TEMP is held or a recording runs, and never to a slot.
+- Stopped: written when nothing has moved for 0.8 s, if something changed.
 - Playing (`DBOY_KEEP_PLAYING`): a changed song is copied in memory every 20 s at most, in the first 0.8 s without a hand on it, and written 4 KB a pass of
-  the main loop. So a power cut costs about the last 20 s, more if the hands never rested, and nothing after a STOP.
+  the main loop. So a power cut costs about the last 20 s, more if the hands never rested or TEMP was held, and nothing after a STOP.
 - The next start loads it. SHIFT held at power-on starts the demo set instead and leaves the files alone. If neither file reads, the demo set loads and
   the screen says so.
 - The device remembers which kept work it loaded or wrote last. The first keep over any other one (another card, a start with SHIFT) first copies that
@@ -113,14 +114,15 @@ whether it was edited.
 - With `DBOY_CRASH_GUARD`, a crash restarts into this song and adds a line to `CRASH.TXT`. A second crash within a minute may be the song's doing: it is
   copied to `CRASH.DBP`, which no keep reaches (renamed `PROJn.DBP` on a computer, it loads), and the demo set starts.
 
-**Three small files belong to the unit, not to a song**, and are written only while nothing plays. No load or UNDO changes them, and a line that does not
+**Four small files belong to the unit, not to a song**, and are written only while nothing plays. No load or UNDO changes them, and a line that does not
 read is passed over.
 
 | In `MY FOLLY` | Builds with | What it holds |
 |---|---|---|
+| `MIDI.TXT` | all | which controller turns which knob (`docs/MIDI.md`) |
 | `LIGHT.TXT` | `DBOY_DIM` | `SCREEN 1` to `10`, `KEYS 0` or `1` (1: dim) |
 | `KNOCK.TXT` | `DBOY_KNOCK` (`app/Knock.h`) | the last rhythm of three hits or more played on the evening shore: `NEXT`, then a line a hit, up to 16, with ms from the first, lane, how hard (`375 2 100`). The next start shows it once, without a sound, and the file then says `HEARD`. With no such file, `FOLLY/KNOCK.TXT` from the release is knocked, and heard |
-| `FINDS.TXT` | `DBOY_FINDS` (`app/Finds.h`) | a line for each thing found: its id and the song it was found in (`2 NIGHT BUS`). An id this build does not know is kept. Id 64 says the shore's last picture has been seen |
+| `FINDS.TXT` | `DBOY_FINDS` (`app/Finds.h`) | a line for each thing found: its id and the song it was found in (`2 NIGHT BUS`). An id this build does not know is kept. Id 64, with `DBOY_KNOCK` too, says the shore's last picture has been seen |
 
 **Presets** are replaced where they lie. The old bytes go to `MY FOLLY/PRESET.JNL`, are read back, and stay until the new ones have been read back. The
 next start keeps whichever of the two is whole.
@@ -141,7 +143,7 @@ independent reader of the image judges the result.
 - Failed, hung, rejected and late transfers: reported, and nothing is written until the card is started again. After each of 60 refused writes across a
   save, the next save works without a restart.
 - A start writes nothing, byte for byte.
-- A power cut across each kind of save, with the sector at the cut torn, or the last acknowledged sector lost, and a second cut during the repair: no
+- A power cut across each save of a song, the kept work, a take and a preset (not a kit: #1532), with the sector at the cut torn, or the last acknowledged sector lost, and a second cut during the repair: no
   save lost, and the card goes on saving. A naive save goes through the same sweep and has to lose projects, so the sweep is known to see them.
 - By hand on an earlier state, 1.2 million cuts with 22 ways of tearing and up to 8 acknowledged sectors lost: no save lost. A tear inside a sector can
   cost a refusal, and the card then needs a disk check on a computer. Tearing a whole sector of a folder or the FAT does lose saves, as said above.

@@ -50,7 +50,7 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
   renders) and `block_gap_us_max` (the longest from one block's start to the next's; 726 is a block), I2S errors, degrade level, LCD frame time (last and slowest since boot),
   tiles sent, free SDRAM, where the stack lives (`stack_at`: 0x2002... DTCM, 0x2405... AXI) and the least stack ever left
   free (`stack_free_min`, bytes; 0 = it reached its bottom), which codec registers did not hold their init value
-  (`codec_readback`, 0 = all held; see `codec/Dac.h`) and the staged options the build was made with (`staged ...`), plus the card test's result (`soak ...`, below),
+  (`codec_readback`, 0 = all held; see `codec/Dac.h`) and some of the staged options the build was made with (`staged ...`: the card's clock, 520 MHz, the display pass, `audio_ahead`, `fill_load`), plus the card test's result (`soak ...`, below),
   the line `boot_at ...`: when each step of the start-up was done, in ms since power-on (`sound`: the audio runs),
   and the line `boot_ms ...`: start-up, the whole-card check behind it (`card_check_ms`, its time in all; `card_checked_at_ms`, when it was done, 0: not yet), how long keeping the work took (last, longest, and the longest main-loop
   pass with one in it) and the longest wait from a PLAY press to the transport starting,
@@ -94,7 +94,7 @@ The card is written only once a lap here.
 
 ### A board session in one card load (`NEMRUN.TXT`)
 
-Build the card with `-DDBOY_BOARD_SESSION=ON`: a normal build leaves the runner out (13 KB of flash) and ignores `NEMRUN.TXT`.
+Build the card with `-DDBOY_BOARD_SESSION=ON`: a normal build leaves the runner out (20 KB of flash) and ignores `NEMRUN.TXT`.
 
 A file `NEMRUN.TXT` at the card's root names a session, `K12` say. The build then plays that table of `board/Session.cpp` by itself: for each run it builds the scene (the demo, a
 song, a stress project), plays it with no one at the keys and appends a block to `NEMDIAG.TXT`: the usual diagnostics, each part's cost in units, the worst block's sections, and the screen's
@@ -125,8 +125,8 @@ in all. K12 plays by hand, then the dearest mixes, the songs, the changes, the t
 
 Every pull request builds the firmware once with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
 
-Changes that only the board can judge land behind a CMake option that defaults to **OFF**, so main always builds what was
-last verified. To test one, build it both ways from the same commit and install each by SD in turn:
+Changes that only the board can judge land behind a CMake option that defaults to **OFF**, so main builds what was
+last verified. The exception is packed code, on before a card has run it: `DBOY_PACKED_MORE` (OFF is the way back) and ITCM's own code. To test one, build it both ways from the same commit and install each by SD in turn:
 
 ```
 cmake -S firmware -B build-a && cmake --build build-a                        # A: as shipped
