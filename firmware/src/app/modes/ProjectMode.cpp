@@ -139,7 +139,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             return true;
         }
         case CardSlot:
-            if (p_.ps.shift) {   // from part to part of the shelf: DEMO, the new songs (the empty one leads them), yours, EXPORT
+            if (p_.ps.knobKey) {   // from part to part of the shelf: DEMO, the new songs (the empty one leads them), yours, EXPORT
                 static constexpr int kShelfStops[] = {kDemoRow, kEmptyRow, 0, kCardSlots};
                 int to = p_.slot_;
                 for (int at : kShelfStops) if (sg > 0 ? at > p_.slot_ && to == p_.slot_ : at < p_.slot_) to = at;

@@ -118,14 +118,14 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     constexpr int kY = names::kTopY + 3;
     if (!s.choosing()) {
         Text t;
-        t.add(GLYPH_OK "  ");
+        t.add(ui.upKey()).add("  ");
         s.title(t);
         chain(cv, s, acc, kY, t.c_str());
         return;
     }
     if (s.choosesPlace()) chain(cv, s, acc, kY, nullptr);
     else names::pick(cv, acc, s.choices(), [&](int i) { return s.choiceName(i); });
-    if (s.desc() || s.darkFor()) names::sign(cv, acc, GLYPH_OK "  DONE");
+    if (s.desc() || s.darkFor()) names::level(cv, acc);
 }
 
 }  // namespace gfx::page

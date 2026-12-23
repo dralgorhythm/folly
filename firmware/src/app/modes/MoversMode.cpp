@@ -58,7 +58,6 @@ int ratePlace(int16_t rate) {   // the nearest
 constexpr int kFades = 50, kFadeStep = kMoverFade / (kFades * kFades);
 int fadePlace(uint16_t ms) { return clampi((int)lroundf(sqrtf((float)ms / (float)kFadeStep)), 0, kFades); }
 
-constexpr int kDetent = 10;   // of a thousand: 1%
 }  // namespace
 
 bool MoversMode::reaches(uint8_t target) const {
