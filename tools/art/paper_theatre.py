@@ -12,10 +12,11 @@ CLOTH, LIT, SHADE, HEM, EDGE, DARK = range(10, 16)
 BASE = 141   # the stage's edge
 def cat(p, cx, by, s):
     """from behind, still: it listens"""
-    body = p.ell(cx, by + 1, 12 * s, 12.7 * s) | p.ell(cx, by - 15.3 * s, 8.3 * s, 6.7 * s)
+    body = p.ell(cx + .5, by + 3, 12.5 * s, 18 * s) | p.ell(cx + .5, by - 15.3 * s, 8.3 * s, 6.7 * s)
     for q in (-1, 1): body |= p.poly([(cx + q * 5 * s - 4 * s, by - 18 * s), (cx + q * 5 * s + 4 * s, by - 18 * s), (cx + q * 6 * s, by - 26 * s)])
+    neck = (np.cumsum(body, 0) > 0) & (p.yy < by) & ~body   # under a cheek: the light behind it fills that, so nothing shows through
     rim = (np.roll(body, -1, 0) | np.roll(body, 1, 1) | np.roll(body, -1, 1)) & ~body
-    p.m(rim & (p.yy < 152), EDGE); p.m(body, DARK)
+    p.m((rim | neck) & (p.yy < 152), EDGE); p.m(body, DARK)
 def paint():
     p = Pic(SKY + HILLS + FRONT); bay = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])[p.yy % 4, p.xx % 4] / 16.
     p.a[:] = np.clip(np.round(np.clip((p.yy - 20) / 88., 0, .999) * 5 + (bay - .5) * .9), 0, 5).astype(np.uint8)

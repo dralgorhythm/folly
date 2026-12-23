@@ -41,7 +41,9 @@ class Stage {
    private:
     void band(const uint8_t* h, int from, int rows, int x0, int x1, uint32_t c);   // `rows` of a ridge from `from` under its edge
     Canvas& cv_;
-    uint8_t top_[kAcross];
+    int peak(int x, int h) const;   // how tall a ridge may be there: no higher than its limit, nor into the curtain at the sides
+    static constexpr int kSides = 20;
+    uint8_t top_[kAcross], roof_[2][kSides];   // count-ok: left and right
 };
 
 // Behind the ridges (so before them): the sun, `up` 0..1 on its way, `warm` 0..1 in `c`.

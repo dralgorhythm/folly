@@ -43,15 +43,27 @@ const Backdrop* inColour(const Backdrop* bd, uint32_t c) {
 
 Stage::Stage(Canvas& cv) : cv_(cv) {
     memset(top_, kEdge, sizeof top_);
+    memset(roof_, kBase - kTallest, sizeof roof_);
     if (!gCurtain.px) return;
     const auto infront = [](int x, int y) { return gFront >> (gCurtain.px[y * (kAcross / 2) + x / 2] >> (x & 1) * 4 & 15) & 1; };
     for (int x = 0; x < kAcross; ++x) while (top_[x] > kBase - kTallest && infront(x, top_[x] - 1)) --top_[x];
+    for (int i = 0; i < 2 * kSides; ++i) {   // the curtain narrows to its cord: over that it hangs before the ridges again
+        const int x = i < kSides ? i : kAcross - 1 - (i - kSides);
+        int y = top_[x];
+        while (y > kBase - kTallest && !infront(x, y - 1)) --y;
+        roof_[i / kSides][i % kSides] = (uint8_t)y;
+    }
+}
+
+int Stage::peak(int x, int h) const {
+    const int side = x < kSides ? x : kAcross - 1 - x, most = side < kSides ? kBase - roof_[x >= kSides][side] : kTallest;
+    return h < most ? h : most;
 }
 
 void Stage::band(const uint8_t* h, int from, int thick, int x0, int x1, uint32_t c) {
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     for (int x = x0; x < x1; ++x) {
-        const int y = kBase - h[x] + from, end = y + thick < top_[x] ? y + thick : top_[x];
+        const int y = kBase - peak(x, h[x]) + from, end = y + thick < top_[x] ? y + thick : top_[x];
         lo[x - x0] = (int16_t)rows(y);
         hi[x - x0] = (int16_t)rows(end > y ? end : y);
     }
@@ -61,7 +73,7 @@ void Stage::band(const uint8_t* h, int from, int thick, int x0, int x1, uint32_t
 
 void Stage::ridge(const uint8_t* h, const Paper& p, int base) {
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
-    const auto cut = [&](int x) { return base - (h[x] < kTallest ? h[x] : kTallest); };
+    const auto cut = [&](int x) { return kBase - peak(x, h[x] + kBase - base); };
     memset(gColumns.pick, 0, kAcross);
     bool any = false;
     for (int x = 0; x < kAcross; ++x) {
@@ -84,12 +96,12 @@ void Stage::ridge(const uint8_t* h, const Paper& p, int base) {
 void Stage::front(const uint8_t* h, const Paper& p, float heat, int snow, int lit0, int lit1) {
     const uint32_t c = p.c;
     band(h, 0, kEdge, 0, kAcross, c);
-    int peak = 0;
-    for (int x = 0; x < kAcross; ++x) peak = h[x] > peak ? h[x] : peak;
-    if (peak > snow) {
+    int tallest = 0;
+    for (int x = 0; x < kAcross; ++x) tallest = h[x] > tallest ? h[x] : tallest;
+    if (tallest > snow) {
         int16_t *const lo = gColumns.a, *const hi = gColumns.b;
         for (int x = 0; x < kAcross; ++x) {
-            const int deep = h[x] > snow ? (h[x] - snow) * 6 / 10 : 0, y = kBase - h[x], end = y + (deep < 9 ? deep : 9);   // count-ok: how deep it lies
+            const int deep = h[x] > snow ? (h[x] - snow) * 6 / 10 : 0, y = kBase - peak(x, h[x]), end = y + (deep < 9 ? deep : 9);   // count-ok: how deep it lies
             lo[x] = (int16_t)rows(y);
             hi[x] = (int16_t)rows(end < top_[x] ? end : y);
         }
@@ -102,7 +114,7 @@ void Stage::front(const uint8_t* h, const Paper& p, float heat, int snow, int li
     }
     band(h, 0, p.rim, 0, kAcross, p.edge);
     if (lit1 > lit0) band(h, 0, 2, lit0, lit1, 0xffe082);   // count-ok: art pixels
-    for (int x = 0; x < kAcross; ++x) if (kBase - h[x] < top_[x]) top_[x] = (uint8_t)(kBase - h[x]);
+    for (int x = 0; x < kAcross; ++x) if (const int y = kBase - peak(x, h[x]); y < top_[x]) top_[x] = (uint8_t)y;
 }
 
 void Stage::bank(const uint8_t* up, int middle, int k, uint32_t runMs, uint32_t c) {
@@ -113,7 +125,7 @@ void Stage::bank(const uint8_t* up, int middle, int k, uint32_t runMs, uint32_t 
         for (int x = 0; x < kAcross; ++x) {
             const float u = (float)x * (2.0f * scenes::kPi / (float)kAcross);
             const int mid = middle + nearest(2.2f * sinf(u * 1.6f + (float)k * 2.1f + 0.8f * a) + 1.2f * sinf(u * 3.9f - (float)k + 0.8f * b));
-            const int y = mid - up[x], under = up[x] ? pass ? y + 1 : mid + (up[x] + 1) / 2 : y, end = under < top_[x] ? under : top_[x];
+            const int y = kBase - peak(x, kBase - mid + up[x]), under = up[x] ? pass ? y + 1 : mid + (up[x] + 1) / 2 : y, end = under < top_[x] ? under : top_[x];
             lo[x] = (int16_t)rows(y);
             hi[x] = (int16_t)rows(end > y ? end : y);
         }

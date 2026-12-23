@@ -121,20 +121,11 @@ void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         Str<64> h;
         h.add("STEP ").num(ui.lockIdx() + 1).add(" LOCK" GLYPH_DOT "LANE ").num(ui.part() + 1);
         cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kLock, Align::Left, 35);
-    } else {
-        if (face == FxMode::SLOTS) {
-            if (fxBackdrop(ui)) cv.fill(784, 93, 164, 38, 0x0c0e18, 150, 6);
-            drawTabs(cv, 944, 97, kFaces, 2, face, acc);   // count-ok: the two faces
-        }
+    } else if (face == FxMode::SLOTS) {   // (the desk's sign says whose it is)
+        if (fxBackdrop(ui)) cv.fill(784, 93, 164, 38, 0x0c0e18, 150, 6);
+        drawTabs(cv, 944, 97, kFaces, 2, face, acc);   // count-ok: the two faces
         Str<40> h;
         h.add("LANE ").num(ui.part() + 1);
-        if (face == FxMode::DESK) {
-            const Sound& so = ui.project().sounds[ui.part()];
-            int more = 0;
-            for (int l = 0; l < kLanes; ++l) more += l != ui.sel() && f.group >> l & 1;
-            if (more) h.add(" AND ").num(more).add(" MORE");
-            else if (const char* name = samplerOf(ui.project(), ui.part()) ? "" : soundName(so.engine, so.preset, so.role); *name) h.add(GLYPH_DOT).add(name);
-        }
         if (fxBackdrop(ui)) cv.fill(20, 95, 24 + Canvas::measure(F::kDisplay700_22, h.c_str(), 35), 32, 0x0c0e18, 150, 6);   // the place behind may be pale
         cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kPartHex[ui.part()], Align::Left, 35);
     }

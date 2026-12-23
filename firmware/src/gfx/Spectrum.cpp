@@ -108,7 +108,7 @@ void of(const int16_t* ring, int head, uint8_t out[kPitches]) {
     // full scale: a sine of 32768 comes out as kSamples / 4 times it, by the window
     const float scale = 2.0f * (float)(1 << halved) / ((float)(1 << up) * 32768.0f * (float)(kSamples / 4)), power = scale * scale;
     constexpr float kStep = kRate / (float)kSamples;
-    float edge = pitchAt(-0.5f) / kStep, before = 0.0f, last = 0.0f;
+    float edge = pitchAt(-0.5f) / kStep;
     for (int i = 0; i < kPitches; ++i) {
         const float next = pitchAt((float)i + 0.5f) / kStep, at = pitchAt((float)i) / kStep;
         int lo = (int)ceilf(edge), hi = (int)ceilf(next);
@@ -126,12 +126,12 @@ void of(const int16_t* ring, int head, uint8_t out[kPitches]) {
         lean = lean < -3.2f ? -3.2f : lean > 19.2f ? 19.2f : lean;
         float db = 2.0f * (decibels(p * power) + lean - kFloorDb);
         db = db < 0.0f ? 0.0f : db > 255.0f ? 255.0f : db;
-        if (i > 1) out[i - 1] = (uint8_t)(0.25f * before + 0.5f * last + 0.25f * db + 0.5f);   // soft from pitch to pitch
-        else if (i == 1) out[0] = (uint8_t)(0.75f * last + 0.25f * db + 0.5f);
-        before = last;
-        last = db;
+        out[i] = (uint8_t)(db + 0.5f);
     }
-    out[kPitches - 1] = (uint8_t)(0.25f * before + 0.75f * last + 0.5f);
+    // each pitch stands as a hill, not as a needle: it falls away to both sides
+    constexpr int kSlope = 7;   // 3.5 dB a pitch
+    for (int i = 1; i < kPitches; ++i) if (out[i] + kSlope < out[i - 1]) out[i] = (uint8_t)(out[i - 1] - kSlope);
+    for (int i = kPitches - 1; i--;) if (out[i] + kSlope < out[i + 1]) out[i] = (uint8_t)(out[i + 1] - kSlope);
 }
 
 }  // namespace spectrum
