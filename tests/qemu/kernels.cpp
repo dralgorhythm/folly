@@ -519,10 +519,16 @@ void stressLateBlock() {
 uint32_t* laneLines = nullptr;
 fx::lane::LaneFxPool lanePool;
 fx::lane::LaneChain laneChain;
+fx::FxAmp* laneAmp;
+int8_t laneAmpHolder;
 void laneFx(std::initializer_list<core::UnitId> effects, int model = 0) {   // a lane with these effects on it, WET at a half
     if (!laneLines) laneLines = new uint32_t[cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t))];
+    if (!laneAmp) { laneAmp = new fx::FxAmp; laneAmp->prepare(kRate); }
+    laneAmpHolder = fx::lane::LaneFxPool::kFreeAmp;
+    lanePool.setAmps(laneAmp, &laneAmpHolder, 1);
     lanePool.init(kRate, laneLines, cap::kLaneFx);
     laneChain.init(&lanePool);
+    laneChain.shed(0, 0);
     fx::lane::Settings s = {};
     int k = 0;
     for (const core::UnitId id : effects) {
@@ -1189,7 +1195,7 @@ void moverLanesRun(bool glide) {
     for (int l = 0; l < app::kLanes; ++l) {
         if (glide) for (app::Mover& m : moverLane[l]) m.rate = (int16_t)(at & 1 ? 96 : 48);   // count-ok: two rates, a click every block
         if (at % 8 == 0) moverHost.hit(l, (uint8_t)(60 + l), 0);
-        moverHost.block(l, moverLane[l], &engines::drum::kDesc, true, moverIn, 7, moverSum);
+        moverHost.block(l, moverLane[l], engines::drum::kDesc.listen, true, moverIn, 7, moverSum);
     }
 }
 // mover.notes: a pad under a mover for each note (W100, audio/NoteMove.h): one PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first
@@ -1199,7 +1205,7 @@ app::Mover padMovers[cap::kMovers];
 int16_t padColour[engines::colour::kParams], padParams[cap::kSoundParams];
 audio::MoverHost::Block padIn;
 void padBlock() {
-    moverHost.block(0, padMovers, engines::find(core::unit::Prism), true, padIn, 7, moverSum);
+    moverHost.block(0, padMovers, engines::find(core::unit::Prism)->listen, true, padIn, 7, moverSum);
     bool apart = false;
     for (int j = 0; j < cap::kLaneVoices; ++j)
         if (audio::NoteMove* n = padLanes->noteMove(0, j)) apart |= moverHost.note(0, *n, moverSum, padIn);
@@ -1239,7 +1245,7 @@ void padPrepare(bool together) {
     for (int n = 0; n < 6; ++n) {   // count-ok: the notes
         if (!together || !n) {
             moverHost.hit(0, 100, 0);
-            moverHost.block(0, padMovers, d, true, padIn, 7, moverSum);
+            moverHost.block(0, padMovers, d->listen, true, padIn, 7, moverSum);
         }
         core::NoteEvent ev{};
         ev.note = (int8_t)(48 + 4 * n);
@@ -1339,6 +1345,8 @@ const Kernel kKernels[] = {
     {"fx.lane.room", [] { laneFx({core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.chorus", [] { laneFx({core::unit::LaneChorus}); }, laneFxBlock},
     {"fx.lane.crush", [] { laneFx({core::unit::LaneCrush}); }, laneFxBlock},
+    {"fx.lane.amp", [] { laneFx({core::unit::LaneAmp}); }, laneFxBlock},
+    {"fx.lane.amp.lite", [] { laneFx({core::unit::LaneAmp}); laneChain.shed(0, 1); }, laneFxBlock},
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
     {"pool.tailrung", rungPrepare, rungRun, kRuns, true},

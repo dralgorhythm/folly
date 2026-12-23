@@ -17,7 +17,7 @@
 #include "worlds/Sandpile.h"
 #include "app/Deck.h"
 #include "app/Energy.h"
-#include "app/PrismLfo.h"
+#include "app/OldLfo.h"
 
 namespace app {
 
@@ -321,7 +321,7 @@ bool makeDemo(Project& pj) {
     static_assert(kHand[0] && kHand[1] && kHand[2] && kHand[3] && kHand[4] && kHand[5] && kHand[6], "the demo's cards are in the deck");
     for (int i = 0; i < (int)(sizeof kHand / sizeof kHand[0]); ++i) pj.hand[i] = kHand[i];
     refreshIdle(pj);
-    prismLfosMove(pj);   // (TUNE's shake)
+    oldLfosMove(pj);   // (TUNE's shake)
     constexpr uint8_t kLoud = 91;   // -22.7 dB over its four Grounds (tests/app/golden/starter_levels.txt)
     pj.loud = kLoud;
     return found;

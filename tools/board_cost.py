@@ -126,9 +126,9 @@ def table(board, blocks, rows, slots):
               f"{seq:5.1f} |       {share(room(took, False)):5.1f} {share(room(took, True)):5.1f}")
 
 
-def why(board, tmp, row, block):
+def why(board, tmp, row, block, slots):
     log = os.path.join(tmp, "why.txt")
-    board.run([row, row + 1, max(block + 2, 601)], f"{board.plugin},from={block + 1},to={block + 1},log={log}")   # (block 0 is mark 1; one block more, or the end of the run is in it)
+    board.run([row, row + 1, max(block + 2, 601), slots], f"{board.plugin},from={block + 1},to={block + 1},log={log}")   # (block 0 is mark 1; one block more, or the end of the run is in it)
     code, data, kinds = collections.Counter(), collections.Counter(), collections.Counter()
     for line in open(log):
         pc, a, kind, n = line.split()
@@ -144,16 +144,19 @@ def why(board, tmp, row, block):
             print(f"{c:8.0f}  {name[:110]}")
 
 
-def itcm(board, build, tmp, room):
+def itcm(board, build, tmp, room, slots):
     """What gen_itcm.py's scenes, one engine or effect at a time, don't show: whole songs, where ten lanes' code doesn't fit the cache together."""
     first, last, tool = 601, 3000, qk.firmware_command(build)[0].replace("g++", "nm")
     nm = lambda elf: [p for p in map(str.split, subprocess.run([tool, "-nS", elf], capture_output=True, text=True, check=True).stdout.splitlines()) if len(p) == 4]
     code = [(int(p[0], 16) & ~1, int(p[1], 16), p[3]) for p in nm(board.elf) if p[2] in "tTwW"]
-    flash = {p[3]: int(p[1], 16) for p in nm(os.path.join(build, "dboy_cathode.elf")) if p[2] in "tTwW" and 0x08000000 <= int(p[0], 16) < 0x08100000}
+    flash = collections.Counter()   # (a file's own functions can share a name: a line of the list takes them all, as each lane effect's `process`)
+    for p in nm(os.path.join(build, "dboy_cathode.elf")):
+        if p[2] in "tTwW" and 0x08000000 <= int(p[0], 16) < 0x08100000:
+            flash[p[3]] += int(p[1], 16) + ALIGN
 
     def play(row):
         log, lines = os.path.join(tmp, f"itcm{row}.txt"), collections.Counter()
-        board.run([row, row + 1, last + 2], f"{board.plugin},from={first},to={last},log={log}")
+        board.run([row, row + 1, last + 2, slots], f"{board.plugin},from={first},to={last},log={log}")
         for pc, _, kind, n in map(str.split, open(log)):
             if kind == "flash":
                 a, size, name = code[bisect.bisect_right(code, (int(pc, 16), 1 << 40, "")) - 1]
@@ -167,12 +170,12 @@ def itcm(board, build, tmp, room):
     path = os.path.join(qk.ROOT, "firmware/platform/itcm_functions.ld")
     head, *old = open(path).read().splitlines()
     new, saved = [], 0.0
-    for name in sorted(lines, key=lambda f: -lines[f] / (flash.get(f, 0) + ALIGN)):
-        if name in flash and f"*(.text.{name})" not in old and flash[name] + ALIGN <= room and lines[name] >= 0.05 * rows:   # (a line every twentieth block, or it is noise)
+    for name in sorted(lines, key=lambda f: -lines[f] / max(flash[f], 1)):
+        if flash[name] and f"*(.text.{name})" not in old and flash[name] <= room and lines[name] >= 0.05 * rows:   # (a line every twentieth block, or it is noise)
             new.append(f"*(.text.{name})")
-            room -= flash[name] + ALIGN
+            room -= flash[name]
             saved += lines[name] / rows
-    head = head.replace(" */", f"; then {len(new)} from whole songs (tools/board_cost.py --itcm) */")
+    head = head.replace(" */", f", then {len(new)} from whole songs (tools/board_cost.py --itcm) */")
     open(path, "w").write("\n".join([head, *sorted(old + new)]) + "\n")
     print(f"{path}: {len(new)} functions more, {room} B left; they waited for {saved:.0f} of the {sum(lines.values()) / rows:.0f} lines an average block fetches from flash")
 
@@ -189,8 +192,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         board = Board(os.path.abspath(a.build), tmp)
         if a.itcm:
-            return itcm(board, os.path.abspath(a.build), tmp, a.itcm)
-        why(board, tmp, *a.why) if a.why else table(board, a.blocks, a.rows, a.slots)
+            return itcm(board, os.path.abspath(a.build), tmp, a.itcm, a.slots)
+        why(board, tmp, *a.why, a.slots) if a.why else table(board, a.blocks, a.rows, a.slots)
 
 
 if __name__ == "__main__":

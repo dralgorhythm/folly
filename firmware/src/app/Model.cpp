@@ -681,9 +681,8 @@ int runtimeLock(uint8_t key, bool sampler, int16_t* value) {
         return app::lockKey(PG_FXSEND, key == kLockColour + engines::colour::DELAY ? 0 : 1);
     }
     if (key >= kLockFx && key < kLockFx + app::kFxLockRows) return app::kRtFxLock + (key - kLockFx);
-    if (key >= kLockSlot && key < kLockEnd) return kRtSlotLock + (key - kLockSlot);
     if (key >= kLockColour && key < kLockColour + cap::kColourParams) return kRtColourLock + (key - kLockColour);   // the lane's COLOUR for the step
-    if (key >= kLockColour) return -1;
+    if (key >= kLockColour) return key >= kLockSlot && key < kLockEnd ? kRtSlotLock + (key - kLockSlot) : -1;
     if (!sampler) return key < kSynthPages * kParamsPerPage ? key : -1;
     static const uint8_t kLanePage[kLanePages] = {PG_SMP, PG_SFLT, PG_SAMP, PG_MOD, PG_GRIT, PG_SLC, PG_LOOP};   // lanePageIndex's inverse
     const int li = key / kParamsPerPage;

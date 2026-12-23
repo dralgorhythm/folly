@@ -1,4 +1,4 @@
-# Flash space *staged* `DBOY_PACKED_PANEL`: the panel, a song's file and its loading, MIDI files, Starters, the presets' pictures packed in flash, run from SDRAM as the pages are
+# Flash space *staged* `DBOY_PACKED_PANEL`: the panel, a song's file and its loading, Starters and prints packed in flash, run from SDRAM as the pages are
 
 **Waits for:** K11, #1176
 

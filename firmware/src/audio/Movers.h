@@ -77,8 +77,8 @@ class MoverHost {
     }
     void skip(int lane) { lanes_[lane].hit = false; }   // a quiet lane's hit, used up without a block() call
 
-    // `d`: the lane's engine (null: silent, or a sampler: no points of its own). `bends`: PITCH reaches it. `seed`: the song's dice.
-    void block(int lane, const app::Mover* movers, const engines::EngineDesc* d, bool bends, const Block& b, uint32_t seed, MoverSum& out) {
+    // `points`: the sound's own (engines/Points.h; null: none). `bends`: PITCH reaches it. `seed`: the song's dice.
+    void block(int lane, const app::Mover* movers, const engines::ListenPoint* points, bool bends, const Block& b, uint32_t seed, MoverSum& out) {
         Lane& L = lanes_[lane];
         for (float& v : out.point) v = 0.0f;   // (each[]'s waves are written where they are used: 200 bytes not cleared for every lane)
         for (float& v : out.lane) v = 0.0f;
@@ -88,9 +88,9 @@ class MoverHost {
         for (int i = 0; i < cap::kMovers; ++i) {
             Run& R = L.run[i];
             const app::Mover& m = movers[i];
-            const bool on = live(m) && allowed(m.target, d, bends);
+            const bool on = live(m) && allowed(m.target, points, bends);
             if (!on && !R.on) continue;
-            one(L, R, m, on, d, b, seed ^ (uint32_t)(lane * cap::kMovers + i + 1) * 0x85EBCA6Bu, out, out.each[i]);
+            one(L, R, m, on, points, b, seed ^ (uint32_t)(lane * cap::kMovers + i + 1) * 0x85EBCA6Bu, out, out.each[i]);
         }
         L.hit = false;
         for (int t = 0; t < cap::kListenPoints; ++t) out.whole[t] = out.point[t];
@@ -184,8 +184,8 @@ class MoverHost {
     static float close(float so, float step, float left) { return left > step && step < so * left ? step / left : so; }
     static float ease(float x) { return x * x * (3.0f - 2.0f * x); }
     static bool live(const app::Mover& m) { return m.source != app::MSRC_OFF && m.depth != 0; }
-    static bool allowed(uint8_t target, const engines::EngineDesc* d, bool bends) {
-        if (target < cap::kListenPoints) return d && d->listen[target].name && d->listen[target].modes;
+    static bool allowed(uint8_t target, const engines::ListenPoint* points, bool bends) {
+        if (target < cap::kListenPoints) return points && points[target].name && points[target].modes;
         if (target == app::MTGT_PITCH) return bends;
         return target > app::MTGT_PITCH && target < app::kMoverTargetsEnd;
     }
@@ -225,7 +225,7 @@ class MoverHost {
         R.to = m.target;
     }
 
-    void one(Lane& L, Run& R, const app::Mover& m, bool on, const engines::EngineDesc* d, const Block& b, uint32_t seed, MoverSum& out, MoverSum::Each& each) {
+    void one(Lane& L, Run& R, const app::Mover& m, bool on, const engines::ListenPoint* points, const Block& b, uint32_t seed, MoverSum& out, MoverSum::Each& each) {
         const uint32_t key = on ? (uint32_t)m.source | (uint32_t)m.target << 8 | (uint32_t)m.start << 16 | (uint32_t)m.follow << 24 : 0u;
         if (key != R.key || (on && m.rate != R.rate)) {
             letGo(R, m);
@@ -234,7 +234,7 @@ class MoverHost {
         }
         float mine = 0.0f;
         if (on) {
-            const uint8_t modes = m.target < cap::kListenPoints ? d->listen[m.target].modes : (uint8_t)(engines::kSmooth | engines::kPerHit | engines::kPerBar);
+            const uint8_t modes = m.target < cap::kListenPoints ? points[m.target].modes : (uint8_t)(engines::kSmooth | engines::kPerHit | engines::kPerBar);
             const bool smooth = (modes & engines::kSmooth) != 0;
             const bool fresh = R.fresh;
             MoverSum::Own own = MoverSum::Own::No;

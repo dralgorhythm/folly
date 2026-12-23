@@ -10,7 +10,7 @@
 #include "app/OldSynth.h"
 #include "app/Row.h"
 #include "app/SongMoves.h"
-#include "app/PrismLfo.h"
+#include "app/OldLfo.h"
 #include "engines/ColourParams.h"
 #include "engines/Metal.h"
 #include "engines/Prism.h"
@@ -1281,7 +1281,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     }
     for (int l = 0; l < cap::kLanes && oldKeys; ++l) keepKeyLevel(scratch, l);
     tidy(scratch);
-    prismLfosMove(scratch);
+    oldLfosMove(scratch);
     out = scratch;
     return true;
 }

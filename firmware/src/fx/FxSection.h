@@ -50,7 +50,7 @@ class FxSection {
     void setLane(int part, const lane::Settings& s) { rack_->set(part, s); }
     void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
     const lane::LaneRack& lanes() const { return *rack_; }
-    void shedLane(int part, uint8_t records) { rack_->shed(part, records); }   // the governor's (LaneChain::shed)
+    void shedLane(int part, uint8_t records, uint8_t lite) { rack_->shed(part, records, lite); }   // the governor's (LaneChain::shed)
     // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
     // RELEASE and master DEPTH (control rate)
     void duckHit(int offset) { duck_.hit(offset); }
@@ -142,9 +142,9 @@ class FxSection {
     bool wantsAmp_[kSounds] = {};   // the project turns the part's amp on (whatever the ladder has bypassed)
     FxAmp amp_[cap::kAmpSlots];
     int8_t slotOf_[kSounds] = {};   // set to -1 (no slot) by init()
-    int8_t partOf_[cap::kAmpSlots] = {};
+    int8_t partOf_[cap::kAmpSlots] = {};   // -1: free, -2: lent to a lane's AMP (lane::LaneFxPool)
     int8_t lastOf_[cap::kAmpSlots] = {};   // the part that last played through the slot: a slot that changes hands starts clean
-    bool ampWaiting_ = false;              // a part wants an amp and has no slot: a freed slot makes apply() bind again
+    bool ampWaiting_ = false;              // a part wants an amp and has no slot, or one is about to be free: apply() binds again
     void pushSends(const app::FxSettings& fx);   // each effect's send target from the column of the slot that holds it
     int8_t slotEff_[cap::kSendSlots] = {DELAY, REVERB};
     float moved_[kSounds][cap::kSendSlots] = {};   // the movers', on the sends
@@ -175,7 +175,7 @@ class FxSection {
     int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
-    lane::LaneRack* rack_ = nullptr;   // on the heap (SDRAM on the board)
+    lane::LaneRack* rack_ = nullptr;   // made in init (LaneRack's operator new says where)
     uint32_t* laneLines_ = nullptr;
     int laneLinesN_ = -1;            // -1: nobody handed any
     uint32_t* ownLines_ = nullptr;   // 1.5 MB of SDRAM on the board, taken before the samples' share is sized

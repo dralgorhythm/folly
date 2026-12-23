@@ -15,7 +15,8 @@ constexpr uint32_t kBank = 0x6c5038, kShine = 0xfff0d4, kShade = 0x34466c, kShad
 
 struct Glide {
     float coarse, octaves, drive, corner, wet;   // octaves of samples held, columns
-    float tall[Heard::kSpan];           // the hill, 0..1 of the sound's share of it
+    float lowCut;                       // octaves over its least
+    float tall[Heard::kSpan];           // the hill, 0..1 of the sound's share of it, and under 0 where LOW CUT has worn it away
     float stands;                       // the egret's row
 };
 Glide gGlide;
@@ -76,6 +77,7 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
     const float shut = log2f(20000.0f / fmaxf(to.corner, 100.0f)) * (1.0f / 4.8f);
     go(g.corner, 312.0f - 220.0f * shut - 16.0f * unit(24.0f * shut));   // (its first steps are where the hill is low)
     go(g.wet, to.wet);
+    go(g.lowCut, log2f(fmaxf(to.lowCut, Crush().lowCut) / Crush().lowCut));
 
     // the hill as it is heard: a pitch and its neighbours
     float loud[Heard::kSpan];
@@ -93,7 +95,9 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
             all += w;
         }
         const float heard = sum / all * (1.0f + 0.9f * g.drive), roof = 1.1f - 0.42f * g.drive;   // DRIVE: up against a roof, and flat there
-        g.tall[i] += ((heard < roof ? heard : roof) - g.tall[i]) * up;
+        // LOW CUT: its one pole's own curve, from the left
+        const float over = Crush().lowCut * exp2f(g.lowCut) / spectrum::pitchAt(2.0f * (float)i), worn = g.lowCut < 0.01f ? 0.0f : 1.25f * unit(g.lowCut * 2.0f) * (1.0f - 1.0f / sqrtf(1.0f + over * over));
+        g.tall[i] += ((heard < roof ? heard : roof) * (1.0f - unit(worn)) - worn - g.tall[i]) * up;
     }
 
     // how far it is from a smooth hill, and its steps
