@@ -316,11 +316,13 @@ void Instrument::layBend(int p) {   // the wheel's and the movers', as one
 }
 void Instrument::ctlWheel(int p, float v) {
     mod_[p].wheel = v;
+    movers_.wheel(p, v);
     lanes_->setMod(p, mod_[p]);
     sampler_[p].setWheel(v);
 }
 void Instrument::ctlPressure(int p, float v) {
     mod_[p].pressure = v;
+    movers_.touch(p, v);
     lanes_->setMod(p, mod_[p]);
     sampler_[p].setPressure(v);
 }

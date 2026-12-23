@@ -11,8 +11,11 @@
 //
 // The caller splits the block at event offsets (C3: segments of 1..16 samples) and calls start/release/render in time order. Audio interrupt
 // only; never allocates after init.
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+
+#include <new>
 
 #include "core/capacity/Voices.h"
 #include "audio/NoteMove.h"
@@ -38,6 +41,10 @@ class EngineLanes {
     // The card's wavetable banks (audio/WaveBanks.h) every lane's HitCtx carries; null: none. The host recompiles a lane when their gen() moves.
     void setBanks(const WaveBanks* banks) { banks_ = banks; for (Lane& L : lanes_) L.ctx.banks = banks; }
     ~EngineLanes() { for (Lane& L : lanes_) delete[] static_cast<unsigned char*>(L.arena); }
+    // On the board the first one made (the instrument's) sits in DTCM, as its voices do (audio/VoicePool.h): every sounding voice reads its
+    // patch each block and a note copies one, which from SDRAM took about a tenth of the heaviest block. Any other is on the heap.
+    static void* operator new(size_t bytes);
+    static void operator delete(void* p);
 
     // The sound a lane plays: its engine id (an id this build lacks, or kNoUnit, plays silent), its values (the engine's own, by ParamDef index)
     // and COLOUR's, its VOICES, and the generation of those values. A changed engine lets go of the old one's voices at once (their state means
@@ -272,6 +279,10 @@ class EngineLanes {
     engines::colour::Fade fade_[cap::kColourFades];
     NoteMove moves_[cap::kVoices];
     PatchBuf spare_[cap::kLanes];   // compileSpare's, one a lane
+#ifdef NEMESIS_FORK_FAST_DATA
+    static uint8_t* fastStorage();
+    static bool fastTaken_;
+#endif
 };
 
 }  // namespace audio
