@@ -2045,7 +2045,15 @@ static void testVoiceAdmission(SampleLib* lib) {
             for (int i = 4; i < 6; ++i) { pj.sounds[i].voices = 1; pj.sounds[i].mute = 1; }   // four lanes: every voice taken is one that sounds
         }, 0, 0.7f);   // (over kTailPeak: no lane is lent a voice for its tails, which no rung prices)
         const audio::VoicePool& pool = r.inst->voicePool();
-        auto loadOf = [](int voices) { return 0.725f + 0.025f * (float)voices; };   // (a voice unit's share of a block; 5 fit under peakExit)
+        float units = 0.0f;   // what one voice of these lanes costs, on the mean: the load moves by what the ladder counts on
+        for (int i = 0; i < 4; ++i) {
+            const engines::EngineDesc& d = *engines::find(r.pj->sounds[i].engine);
+            alignas(16) unsigned char patch[cap::kPatchBytes];
+            d.compile(r.pj->sounds[i].params, engines::HitCtx{44100.0f, nullptr, lib, nullptr}, patch);
+            units += d.cost(patch) / 4.0f;
+        }
+        const float share = 0.0225f * units;   // (a voice unit's share of a block)
+        auto loadOf = [share](int voices) { return 0.85f + share * (float)(voices - 5); };   // (5 fit under peakExit)
         ok(pool.inUse() == 16, "four lanes of four sound: " + std::to_string(pool.inUse()));
         int first = 0;
         for (int b = 0; b < 40; ++b) {   // (inside one step: nothing starts)
