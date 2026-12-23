@@ -15,7 +15,8 @@ class Heard {
     // `now`: the spectrum just taken (gfx/Spectrum.h), or null: the sound can't be read, it stands as it was. `key`: whose it is.
     // `was`: the shape it opens with, kSpan of them in dB; null: a low range, as nothing has been heard yet. `playing`: what has been quiet for some
     // time sinks away; stopped, it stands as it was.
-    Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was = nullptr, bool playing = false);
+    // `arrives`: its place has just been uncovered, where it stood still (gfx/Screen.cpp): it glides from there to the sound of now.
+    Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was = nullptr, bool playing = false, bool arrives = false);
     bool opened() const { return opened_; }
     bool loud() const { return loud_; }                  // something sounds
     float dtMs() const { return dt_; }                   // since the last picture

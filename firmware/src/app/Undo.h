@@ -308,6 +308,16 @@ private:
     DBOY_COLD void songKit();
     // The song that left goes back on the player's own sounds and effects, with what the cards on the table add to those.
     void leftAsOwn(Project& left);
+    // What the cards on the table do under a song's kit, for a gesture made on the player's own sounds.
+    DBOY_COLD void cardsOnOwn();
+    template <class Fn>
+    void cardTable(Fn&& part) const {   // the table's ranges
+        for (int i = kTable; i <= kTable + kTableSlots; ++i) {
+            size_t from, to;
+            range(i, from, to);
+            part(from, to);
+        }
+    }
     static bool ofKit(size_t from, size_t to) { return parts::ofKit(from, to); }
     void absorbKit(bool home = false);
     template <class Fn>
@@ -335,6 +345,7 @@ private:
     void owned(size_t from, size_t to, Look look);
     void take(size_t from, size_t to, bool rest) { owned(from, to, rest ? Look::Rest : Look::Hot); }
     void compare(size_t from, size_t to, bool rest, const uint8_t* as);
+    void joins(size_t from, size_t to, const uint8_t* as);   // the last gesture, which it follows from
 
     void spend(int slot) {   // the deletes from `slot` (-1: every one) can no longer be taken back
         for (int i = 0; i < j_.undos(); ++i) {

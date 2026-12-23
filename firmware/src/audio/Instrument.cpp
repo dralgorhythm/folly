@@ -38,7 +38,6 @@ constexpr float kStartTrust = 0.9f;         // ... and of the room to it only th
 constexpr int kStartWait = 16;              // a note that adds a voice to a full block waits at most this many (12 ms) for what the governor takes off: an effect it gives up is gone by then
 constexpr int kStartsAlways = 1;            // ... but never fewer once some wait, so every note starts (none need start in the block a full instrument is still queueing them)
 constexpr float kQueueUnits = 0.3f;         // what a note that came this block has cost already, where no cycle counter says: read, priced and queued by the sequencer
-constexpr float kUnitLoad = (0.85f - 0.039f) / (float)cost::kVoiceBudget;   // a voice unit as a share of a block: the budget's plain voices take the board from idle, 3.9%, to 85% (CostTable.h)
 constexpr float kUnitCycles = 1.2f * (float)cost::kPlainCycles;   // ... and in cycles a sample
 constexpr float kStepFade = 1.0f / 4096.0f; // per block: how long the dearest step line is remembered (a unit in 3 s)
 constexpr float kLaneLine = 0.80f;          // under this load a block has room to work a lane out again
@@ -1027,7 +1026,7 @@ DBOY_COLD int Instrument::rungsFor(float load) const {
             if (++voices > governor_.config().panicHoldBlocks) break;
         } else if (s.part < kSounds && s.action == cost::Action::Detail && coming[s.part] < desc_[s.part].voices)
             saved *= (float)coming[s.part] / (float)desc_[s.part].voices;
-        over -= saved * kUnitLoad;
+        over -= saved * onceLoad_;
     }
     return rungs;
 }
@@ -1062,20 +1061,23 @@ void Instrument::beginBlock() {
     if (autoDegrade_ && loadFn_) {
         // what descending would give back, as a share of a block, so the governor only descends if the recent peak has room
         const int at = governor_.level();
-        const float giveBack = at > 0 && at <= ladder_.count ? ladder_.steps[at - 1].saved() * kUnitLoad : 0.0f;
+        const float giveBack = at > 0 && at <= ladder_.count ? ladder_.steps[at - 1].saved() * onceLoad_ : 0.0f;
         float load = loadFn_();
+        const float steady = steadyFn_ ? steadyFn_() : 0.0f;
         // the tail rung, the ladder's first (W13 B): a block over the line ends falling voices under -40 dB after their lane's gain, the
         // quietest first and through the steal fade, only as many as the overshoot needs; what it gave back is off the load the ladder judges
         const float line = governor_.config().enter;
-        if (load > line) load -= voicePool_.endQuiet(kTailRung, (load - line) / kUnitLoad) * kUnitLoad;
+        if (load > line) load -= voicePool_.endQuiet(kTailRung, (load - line) / onceLoad_) * onceLoad_;
         // where the load is going: what sounds now, with the notes still waiting for room, on the dearest step line of late. A block is late from
         // about 93% (K9), so what a line needs is given up before the line comes, not after it was late
-        const float ahead = cyclesFn_ ? load + (stepUnits_ - startsCost_ + waitUnits_) * kUnitLoad : 0.0f;
+        const float ahead = cyclesFn_ ? load + (stepUnits_ - startsCost_ + waitUnits_) * onceLoad_ : 0.0f;
         const float most = ahead > load ? ahead : load;
-        level_ = nextLevel(governor_.update(load, ladder_.count, giveBack, most >= governor_.config().panic ? rungsFor(most) : 0, ahead), load);
+        level_ = nextLevel(governor_.update(load, ladder_.count, giveBack, most >= governor_.config().panic ? rungsFor(most) : 0, ahead, steady), load);
         const bool tight = level_ > 0 || load > line;
-        lanes_->setTailRoom(tight ? 0.0f : (kTailPeak - governor_.recentPeak()) / kUnitLoad);
-        startRoom_ = ((kStartLine - load) / kUnitLoad + startsCost_) * kStartTrust;   // (that block's own starts are not in this one)
+        float tails = (kTailPeak - governor_.recentPeak()) / onceLoad_;
+        if (const float kept = (kTailPeak - steady) / (kUnitLoad * AheadLoad::kKept); steadyFn_ && kept < tails) tails = kept;
+        lanes_->setTailRoom(tight ? 0.0f : tails);
+        startRoom_ = ((kStartLine - load) / onceLoad_ + startsCost_) * kStartTrust;   // (that block's own starts are not in this one)
         if (tight) lanes_->trimOne();   // a cap taken from a lane counts at once, not when its tails have rung out (syncParts gives the caps after this: the next block's)
     }
     else if (!autoDegrade_) { governor_.reset(); level_ = 0; lanes_->setTailRoom(0.0f); startRoom_ = kNoLimit; }
