@@ -181,9 +181,28 @@ void comp() {
     o.r.key(Key::SongK);
     ok(o.fx().comp[1] == was, "UNDO brings it back");
 }
+// A page whose one knob keeps the others from being heard is at 0: each of them, turned, names that knob; and once it is up, none does
+void saysWhatToTurn() {
+    const struct { int page, opens; void (*shut)(FxSettings&); } kWaits[] = {
+        {MixPages::Filter, 0, [](FxSettings& fx) { fx.punch[kPunchAmount] = fxDefault(FX_PUNCH, kPunchAmount); }},
+        {MixPages::Comp, kLast, [](FxSettings& fx) { fx.comp[0] = 0; }},
+        {MixPages::Pump, 3, [](FxSettings& fx) { fx.comp[kFxDuckDepth] = 0; }},
+    };
+    for (const auto& w : kWaits) {
+        Open o(w.page);
+        w.shut(o.fx());
+        const std::string first = "TURN " + o.label(w.opens) + " ";
+        const auto said = [&](int i) { const char* const s = o.r.ui->mixPages().waitsFor(i); return std::string(s ? s : ""); };
+        for (int i = 0; i < FxMode::kKnobs; ++i)
+            if (!o.label(i).empty()) ok(i == w.opens ? said(i).empty() : said(i).rfind(first, 0) == 0, o.label(i) + " waits for " + first + "and says so: " + said(i));
+        o.turn(w.opens, 20);
+        for (int i = 0; i < FxMode::kKnobs; ++i) ok(said(i).empty(), std::to_string(w.page) + ": and then nothing waits: " + said(i));
+    }
+}
 }  // namespace
 
 int main() {
+    saysWhatToTurn();
     goesThrough();
     everyValueHasAKnob();
     models();
