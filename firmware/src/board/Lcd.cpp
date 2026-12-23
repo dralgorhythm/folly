@@ -69,13 +69,7 @@ void Lcd::backlight(bool on) {
     else LCD_BL_GPIO_Port->BSRR = (uint32_t)LCD_BL_Pin << 16U;
 }
 
-void Lcd::init(const Meanwhile* work, int count) {
-    const auto wait = [&](uint32_t ms) {
-        const uint32_t from = HAL_GetTick();
-        if (count > 0) { --count; (*work++)(); }
-        const uint32_t gone = HAL_GetTick() - from;
-        if (gone <= ms) HAL_Delay(ms - gone);   // (at least a tick over, as HAL_Delay(ms) itself)
-    };
+void Lcd::begin() {
     backlight(false);
 #if DBOY_LCD_SOFT_EDGES
     softEdges();
@@ -83,8 +77,17 @@ void Lcd::init(const Meanwhile* work, int count) {
     LCD_RD_GPIO_Port->BSRR = LCD_RD_Pin;
     LCD_WR_GPIO_Port->BSRR = LCD_WR_Pin;
     csLow();
+    begunMs_ = HAL_GetTick();
+}
+
+void Lcd::init(const Meanwhile* work, int count) {
+    const auto wait = [&](uint32_t ms, uint32_t from = HAL_GetTick()) {
+        if (count > 0) { --count; (*work++)(); }
+        const uint32_t gone = HAL_GetTick() - from;
+        if (gone <= ms) HAL_Delay(ms - gone);   // (at least a tick over, as HAL_Delay(ms) itself)
+    };
     // the stock reset timing
-    wait(250);
+    wait(250, begunMs_);
     HAL_GPIO_WritePin(LCD_RESET_GPIO_Port, LCD_RESET_Pin, GPIO_PIN_RESET);
     wait(100);
     HAL_GPIO_WritePin(LCD_RESET_GPIO_Port, LCD_RESET_Pin, GPIO_PIN_SET);
@@ -176,7 +179,9 @@ void Lcd::sleep(bool off) {
 }
 
 void Lcd::start(const gfx::Canvas& frame) {
-    const uint32_t t0 = ticks();
+    const uint32_t now = ticks(), t0 = drawing_ ? drawingAt_ : now;
+    drawing_ = false;
+    listT_ = now - t0;
     if (!owed()) { since_ = t0; from_ = 0; }
     if (frame_) first_ = true;   // the last frame is not all out: what the panel shows is a mix, so all of this one goes
     frame_ = &frame;
@@ -280,9 +285,10 @@ bool Lcd::resume(uint32_t budgetUs) {
     pixelsSent = px_;
     tilesRastered = rastered_;
     lastPresentUs = ticksToUs(spent_);
+    split.list += listT_;
     split.raster += rasterT_;
     split.send += sendT_;
-    split.hash += spent_ - rasterT_ - sendT_;   // the rest: the signatures, hashing and comparing the tiles
+    split.hash += spent_ - listT_ - rasterT_ - sendT_;   // the rest: the signatures, hashing and comparing the tiles
     split.tiles += sent_;
     ++split.frames;
     if (spent_ > split.maxFrame) split.maxFrame = spent_;

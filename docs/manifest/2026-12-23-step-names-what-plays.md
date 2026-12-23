@@ -1,0 +1,1 @@
+| 2026-12-23 | STEP names what plays | `step_tabs` moves: under step 1 stands `5 NOTES`, where MIN9 in that scale is no MIN9 | CHORD on STEP and the tracker says the kind of chord you hear, not the one that is stored | Found writing chords from EMPTY SONG |

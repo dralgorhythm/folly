@@ -272,6 +272,7 @@
     X(CpuGaveUp, "CPU: @")                                  \
     X(CpuRestored, "RESTORED: @")                           \
     /* why a knob is greyed (Cell::why) */                  \
+    X(AlwaysInKey, "IN THE KEY ALREADY")                    \
     X(NeedsPitchOnKey, "NEEDS PITCH ON KEY")              \
     X(WorldLanesOnly, "FOR WORLD LANES")                    \
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
