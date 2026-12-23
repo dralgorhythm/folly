@@ -53,7 +53,7 @@ Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane) {
     int head = 0;
     const int16_t* const ring = ui.laneScope(lane, head);
     if (ring) spectrum::of(ring, head, in);
-    return Heard(page + (uint32_t)lane, f.nowMs, ring ? in : nullptr, nullptr, f.tp.playing);
+    return Heard(page + (uint32_t)lane, f.nowMs, ring ? in : nullptr, nullptr, f.tp.playing, f.arrives);
 }
 
 void dimmed(Canvas& cv) {

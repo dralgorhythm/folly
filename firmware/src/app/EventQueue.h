@@ -56,6 +56,13 @@ public:
         return first;
     }
 
+    // the earliest event stays in its slot with a later `at`: pop() and enter() in one
+    void again() {
+        const uint8_t slot = heap_[0];
+        ev_[slot].seq = seq_++;
+        sink(0, slot);
+    }
+
     // takes heap position i off the heap and gives its slot back
     DBOY_COLD void removeAt(int i) {
         const uint8_t slot = heap_[i], last = heap_[--count_];
