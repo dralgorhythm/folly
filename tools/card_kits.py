@@ -27,8 +27,8 @@ Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's targ
 at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a note's ring (a pad's up to 6 s) and the break; the voices fit the pool; no more kits than the device
 holds (core/capacity/Kits.h kKitBank, less OWN, left for the player's own); a Starter that names a card kit is as loud on it as on its factory
 kit, within 2 dB; its dearest block at most 93% of the time there is, over three songs (tools/board_cost.py --kits); chosen from KITS over a song that plays, no kit is louder or quieter than the others (EVEN_TOL, over the five songs of EVEN); COMP turned up never makes a kit quieter. All is read through tests/build/card_kit (tests/app/card_kit.cpp).
-Dense: what costs, by the board's model (#1503): a slot's effect 1 to 7% of a block (ROOM and AMP most, more on a lane that never rests), a grain voice 5% with three grains at once and
-8 with seven (GRAIN DENSITY 720 and 950), a sampler voice about 3 and PRISM's PWM PAD 3, a mover under 1. So: a voice less where the Starter plays one note and the preset rings, the
+Dense: what costs, by the board's model (#1503): a slot's effect 1 to 6% of a block (ROOM and AMP most, more on a lane that never rests), a grain voice 5% with three grains at once and
+8 with seven (GRAIN DENSITY 720 and 950), a sampler voice about 3 and PRISM's PWM PAD 3, a mover under 1, HALL 8 more than PLATE. So: PLATE where HALL is not the point, a voice less where the Starter plays one note and the preset rings, the
 kit's own REVERB with a higher send in place of a ROOM, and movers only where they are heard.
 """
 import copy, json, os, re, statistics, sys, wave
