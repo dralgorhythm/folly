@@ -49,7 +49,7 @@ Copy a `.PRS` into `/MY FOLLY/PRESETS` on the card and restart. The panel's SAVE
 `prs.py export FILE > my.json`, edit it, `prs.py new my.json -d DIR`.
 
 - **The index is a cache of the folder.** `INDEX.PIX` holds 64 bytes a preset, up to 1,024, and a fingerprint of the listing (names, sizes, dates). When it matches, start-up opens no
-  preset file. When it does not, every file is read once and the index goes to the card with the next save (`docs/STORAGE.md`). Delete it to force that.
+  preset file. When it does not, every file is read once, and the index goes to the card a little later, when nothing plays (`docs/STORAGE.md`). Delete it to force that.
 - **A preset's file is read when it is previewed or loaded**, into a cache of the last few.
 - **A sound the player saved from CATHODE** (engine 1, id from 1000) reads as the PRISM sound nearest to it, trimmed for level (`app/OldSynth.h`, as an old song's lanes are).
 - **A sound brings its own movers** (MOD, W100): its waves, and VEL, VALUE, WHEEL and TOUCH, in place of the last sound's. A mover on a World or the bar is the
