@@ -21,6 +21,8 @@ __pycache__/
 /web/feedback/
 /content/data/wtp
 /content/data/banks
+# the card's kits and phrases, made from their JSON (tools/card_files.py)
+/content/made/
 /web/www/drumboy.js
 /web/www/drumboy.wasm
 /web/www/drumboy_hr.js
