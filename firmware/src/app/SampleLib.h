@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <bitset>
+
 // The samples the sampler parts can play: the SD card's (the board indexes every WAV in /Sample/<category>/ at boot and loads a sample's
 // audio into an SDRAM cache when a project or the panel needs it), or the twelve drum sounds the mockup synthesises
 // (buildFactorySamples), so the instrument always has drums. Mono, 16 bit. A sample whose audio is not loaded has data == nullptr and
@@ -13,6 +15,8 @@ namespace app {
 constexpr int kMaxSamples = 4096;     // the stock card has 2500, our packs 384, the built-in ones 12: about 1200 are the player's (one costs 48 B of SDRAM here)
 constexpr int kMaxSampleCats = 64;    // the stock card's 19 folders, our packs' 19, the built-in six, ALL and REC make 46; the rest is the player's own (past the end a folder lands in the last category but one; the last place is REC's)
 constexpr int kSampleNameLen = 24;
+
+using SampleSet = std::bitset<kMaxSamples>;   // some of them, by number: 512 B
 
 struct SampleItem {
     char name[kSampleNameLen];

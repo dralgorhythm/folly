@@ -1081,6 +1081,7 @@ void Instrument::beginBlock() {
 void Instrument::laySlots() {
     if (fxHoldReq_) return;   // (clearFx, in the main loop, has them)
     uint32_t off = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].laneFxOff;
+    if (tp_->songKit.on) off &= ~app::v10::marksLost(tp_->songKit.lanes);   // (the song's kit has another effect there: the mark rests, as that one's locks do)
     for (uint32_t m = insertOffOn_ & ((1u << kSounds) - 1); m; m &= m - 1) {   // MIDI's switch for a lane's AMP, wherever the lane has it
         const int l = __builtin_ctz(m);
         for (int k = 0; k < cap::kLaneFx; ++k) if (sound(l).slots.rec[k].effect == core::unit::LaneAmp) off |= app::v10::laneFxBit(l, k);

@@ -2117,9 +2117,17 @@ static void testLaneSlots(SampleLib* lib) {
     turned.pj->grounds[0].laneFxOff = laneFxBit(0, 1);
     for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
     ok(apart(turned, dry, 13, 3) < 1e-4, "off in this Ground: the lane plays without it");
+    turned.tp.songKit.on = 1;   // (as songKitLand leaves it: the player's own kit has another effect there)
+    turned.tp.songKit.lanes = (v10::LockLoss)laneFxBit(0, 1) << 16;
+    for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
+    ok(apart(turned, dry, 17, 3) > 0.02, "while the song's kit has another effect there the mark rests");
+    turned.tp.songKit.on = 0;
+    turned.tp.songKit.lanes = 0;
+    for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
+    ok(apart(turned, dry, 21, 3) < 1e-4, "and it is back with the player's own");
     turned.pj->grounds[0].laneFxOff = 0;
     for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
-    ok(apart(turned, dry, 17, 3) > 0.02, "and on again");
+    ok(apart(turned, dry, 25, 3) > 0.02, "and on again");
     ok(apart(held, dry, 8, 4) < 1e-4, "and gone when it is taken out: " + std::to_string(apart(held, dry, 8, 4)));
     turned.pj->sounds[0].slots.rec[1] = {core::unit::LaneAmp, {1000, 2, 900, 0, 0, 0, 400, 2, 0, 0}};
     turned.inst->insertOn(0, false);
