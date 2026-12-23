@@ -367,12 +367,15 @@ void Instrument::syncParts() {
     // knobs keep their line. Nor when the notes wait for this block's sounds: binding_)
     const bool busy = nev_ > 0 || (seq_ && seq_->lineAhead((int)blockFrames_));
     // What a knob of the panel moved is looked for in turn (Resolver::kLooks), but in every sound at once where it has to be there now: notes or a step
-    // start, the last block's step line played its cards or TEMP landed, the song turned a knob or brought other sounds.
-    const uint32_t turned = tp_->knobs.moved | (uint32_t)(uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on) << 8;   // count-ok: beside a byte
-    const bool every = busy || wasBusy_ || syncAll_ || binding_ > 0 || tp_->temp.spread || turned != seenTurned_;
+    // start, the last block's step line played its cards or TEMP landed, or other sounds came. A knob the song turned says whose it is.
+    const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
+    const bool landed = from != soundsFrom_;   // another song or kit since the last block
+    soundsFrom_ = from;
+    const bool every = busy || wasBusy_ || landed || syncAll_ || binding_ > 0 || tp_->temp.spread;
     wasBusy_ = busy;
-    seenTurned_ = turned;
-    const uint32_t moved = res_.recompose(!tp_->temp.spread || binding_ > 0 ? kSounds : busy ? 0 : 1, every ? kSounds : Resolver::kLooks);
+    const uint32_t look = every ? Resolver::kEvery : res_.inTurn() | tp_->knobs.touched;
+    tp_->knobs.touched = 0;
+    const uint32_t moved = res_.recompose(!tp_->temp.spread || binding_ > 0 ? kSounds : busy ? 0 : 1, look);
     if (tp_->temp.spread && !res_.waiting()) tp_->temp.spread = 0;
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
@@ -429,9 +432,6 @@ void Instrument::syncParts() {
     // sound's engine, voices, LEVEL and DUCK are among its watched words), the ladder and its level stand, no bank came or went. Then
     // every sound's pass would rebind the same values and write the same gains, so it is skipped (W11). syncAll_ forces one whole pass.
     if (pj_->fx.comp[app::kFxDuckSource] != duckSource_) { duckSource_ = pj_->fx.comp[app::kFxDuckSource]; fx_.setDuckSource(duckSource_); syncAll_ = true; }   // the old source pumps too now, the new one never does
-    const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
-    const bool landed = from != soundsFrom_;   // another song or kit since the last block
-    soundsFrom_ = from;
     if (!syncAll_ && !anyChanged && !ladderMoved && banksGen == banksSeen_) return;
     const bool all = syncAll_ || ladderMoved || banksMoved, first = syncAll_;
     syncAll_ = false;

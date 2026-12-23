@@ -82,23 +82,27 @@ class Resolver {
     // sound that changed. (Phase 1: a memcmp per sound when nothing moved, the cost of the check it replaced.)
     // `patches`: of the sounds that moved in their engine's own params (and COLOUR) alone, how many follow in this block; the rest wait their
     // turn. A patch each is the dearest thing a turn does, and a pedal can turn a knob on every lane at once.
-    // `looks`: of how many sounds every word is compared; the others' turn comes in the next blocks. Their head (engine, voices, trim) is compared
-    // always, and so is all of a sound bind() or lay() just brought. Ten whole tables a block, read from RAM and nearly always as they were, cost
-    // more than most lanes' effects: a host passes kLooks in a block nothing new is struck in, and a knob is then heard 3 ms later at most.
+    // `look`: the sounds every word is compared of (a bit each, and kFx for the shared effects). Of the others the head is (engine, voices, trim),
+    // and all of them after bind() and lay(). Ten whole tables a block, read from RAM and nearly always as they were, cost more than most lanes'
+    // effects: in a block nothing starts in a host passes inTurn(), and a knob is then heard 3 ms later at most.
+    static constexpr uint32_t kFx = 1u << kSounds, kEvery = ~0u;
     static constexpr int kLooks = 2;
-    uint32_t recompose(int patches = kSounds, int looks = kSounds) {
+    uint32_t inTurn() {
+        uint32_t look = 0;
+        for (int k = 0; k < kLooks; ++k) { look |= 1u << lookTurn_; lookTurn_ = lookTurn_ + 1 < kSounds ? lookTurn_ + 1 : 0; }
+        return look & 1u ? look | kFx : look;   // (the effects take their turn with the first sound)
+    }
+    uint32_t recompose(int patches = kSounds, uint32_t look = kEvery) {
         uint32_t changed = 0;
         waiting_ = false;
-        const bool all = looks >= kSounds || lookAll_;
-        uint32_t look = 0;
-        for (int k = 0; k < looks && !all; ++k) { look |= 1u << lookTurn_; lookTurn_ = lookTurn_ + 1 < kSounds ? lookTurn_ + 1 : 0; }
-        lookFx_ = all || (look & 1u);   // (the shared effects take their turn with the first sound)
+        if (lookAll_) look = kEvery;
+        lookFx_ = look & kFx;
         lookAll_ = false;
         for (int k = 0, s = patches < kSounds ? turn_ : 0; k < kSounds; ++k, s = s + 1 < kSounds ? s + 1 : 0) {
             const Word* b = words(s == over_ ? *overAs_ : base_[s]);
             Word* e = words(eff_[s]);
             uint32_t any = 0;
-            if (!all && !((look >> s) & 1u)) {
+            if (!((look >> s) & 1u)) {
                 for (int w = 0; w < kParamWord; ++w) any |= b[w] ^ e[w];
                 if (!any) { dirty_[s] = 0; continue; }
             }
@@ -303,7 +307,7 @@ class Resolver {
     volatile uint32_t gen_[kSounds] = {};
     int turn_ = 0;           // recompose(patches): the sound looked at first
     bool waiting_ = false;   // ... and whether one was left
-    int lookTurn_ = 0;       // recompose(looks): the sound compared whole next
+    int lookTurn_ = 0;       // inTurn(): the sound compared whole next
     bool lookAll_ = true;    // ... or every one of them, once
     bool lookFx_ = true;     // fx() compares the effects' base in this block
     // the effects overlay: a set of locks per lane (fx(): the higher lane wins)

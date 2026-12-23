@@ -14,6 +14,7 @@
 // Threads: the audio interrupt writes the log. The main loop writes it with the audio held, and says when it is in the middle of a turn (`turning`):
 // until then nothing here touches a value, so what the turn found changed is the hand's.
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -45,6 +46,7 @@ struct KnobLog {   // Transport::knobs
     volatile uint8_t n = 0;
     volatile uint8_t turning = 0;   // the main loop is in the middle of a turn
     volatile uint8_t moved = 0;     // counted when the song moves a value: the panel draws it
+    volatile uint32_t touched = 0;  // the sounds it moved one of (a bit each), and kSounds the effects: whoever plays them looks there, and clears it
     volatile uint8_t full = 0;      // counted when the song had a knob more than cap::kSongKnobs
     HeldKnob k[cap::kSongKnobs] = {};
 };
@@ -305,7 +307,7 @@ class SongKnobs {
         const int d = v + (cards_.any() ? cards_.added(pj_, at) : 0) - home;
         if (!d) return Set::There;
         h.last = (int16_t)(home + over.add(at, h.wide, d, h.lo, h.hi));
-        log_.moved = (uint8_t)(log_.moved + 1);
+        said(h);
         return Set::Moved;
     }
     // The slot's knobs are held, and with `before` the last move of each knob in the slots before it that have its kit, the nearest first.
@@ -323,6 +325,12 @@ class SongKnobs {
         for (int i = first; i < l.n && l.v[i].slot == slot; ++i)
             if (i == first || !(knobOf(l.v[i - 1]) == knobOf(l.v[i]))) hold(knobOf(l.v[i]), ground, over);
     }
+    void said(const HeldKnob& h) {
+        constexpr uint32_t sounds = offsetof(Project, sounds), fx = offsetof(Project, fx);
+        log_.moved = (uint8_t)(log_.moved + 1);
+        if (h.off - sounds < sizeof(Project::sounds)) log_.touched = log_.touched | 1u << ((h.off - sounds) / sizeof(Sound));
+        else if (h.off - fx < sizeof(Project::fx)) log_.touched = log_.touched | 1u << kSounds;
+    }
     enum class Part : uint8_t { Ground, Kit, All };
     DBOY_COLD void letGo(Part part, Overlay& over) {
         for (int i = 0; i < log_.n; ++i)
@@ -332,7 +340,7 @@ class SongKnobs {
         void* at = heldAt(pj_, h);
         if (over.home(at, h.wide) != h.last) return;
         cards_.setUnder(pj_, at, h.wide, h.home, h.lo, h.hi, &over);
-        log_.moved = (uint8_t)(log_.moved + 1);
+        said(h);
     }
 
     Project& pj_;

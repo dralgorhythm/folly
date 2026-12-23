@@ -365,7 +365,7 @@ static void testResolver() {
         uint32_t seen = 0;
         int blocks = 0, most = 0;
         for (; seen != whole && blocks < kSounds; ++blocks) {
-            const uint32_t m = res.recompose(kSounds, audio::Resolver::kLooks);
+            const uint32_t m = res.recompose(kSounds, res.inTurn());
             most = std::max(most, __builtin_popcount(m));
             seen |= m;
         }
@@ -374,21 +374,21 @@ static void testResolver() {
         for (int s = 0; s < kSounds; ++s) {
             const uint8_t was = pj->sounds[s].voices;
             pj->sounds[s].voices = (uint8_t)(1 + pj->sounds[s].voices % 4);
-            ok(res.recompose(kSounds, audio::Resolver::kLooks) == 1u << s, "a sound's head never waits its turn");
+            ok(res.recompose(kSounds, res.inTurn()) == 1u << s, "a sound's head never waits its turn");
             pj->sounds[s].voices = was;
             res.recompose();
         }
         (void)res.fx();
         pj->fx.reverb[0] ^= 1;
         blocks = 0;
-        do res.recompose(kSounds, audio::Resolver::kLooks); while (++blocks < kSounds && res.fx().reverb[0] != pj->fx.reverb[0]);
+        do res.recompose(kSounds, res.inTurn()); while (++blocks < kSounds && res.fx().reverb[0] != pj->fx.reverb[0]);
         ok(blocks <= kSounds / audio::Resolver::kLooks, "the shared effects' knobs within the round too");
         turn();
         ok(res.recompose() == whole, "asked for all: all of them, at once");
         pj->fx.reverb[0] ^= 1;
         turn();
         res.lay(audio::Resolver::kNoSound, nullptr, pj->fx);
-        ok(res.recompose(kSounds, audio::Resolver::kLooks) == whole && res.fx().reverb[0] == pj->fx.reverb[0], "a sound laid on or taken off: no turns in that block");
+        ok(res.recompose(kSounds, res.inTurn()) == whole && res.fx().reverb[0] == pj->fx.reverb[0], "a sound laid on or taken off: no turns in that block");
     }
     {   // a pedal's turn: a lane a block follows it, none when the block has no room, each in its turn; what is not an engine's knob never waits
         const auto turn = [&](int by) { for (int s : {1, 4, 8}) pj->sounds[s].params[2] = (int16_t)(pj->sounds[s].params[2] + by); };

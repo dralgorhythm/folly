@@ -1436,7 +1436,7 @@ const Kernel kKernels[] = {
     {"fx.grit", [] { grit.reset(); grit.set(500, 400, 300); memcpy(outL, inL, sizeof outL); memcpy(outR, inR, sizeof outR); },   /* the mix's DRIVE, BITS and RATE, all three */
      [] { grit.process(outL, outR, gritL, gritR, kBlock, kRate); }},
     {"pool.tailrung", rungPrepare, rungRun, kRuns, true},
-    {"resolver.idle", resolverPrepare, [] { resolver.recompose(audio::Resolver::kSounds, audio::Resolver::kLooks); }},
+    {"resolver.idle", resolverPrepare, [] { resolver.recompose(audio::Resolver::kSounds, resolver.inTurn()); }},
     {"resolver.note", resolverPrepare, resolverNote},
     {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
     {"engine.drum.kick", [] { drumPrepare("KICK"); }, drumRun},
