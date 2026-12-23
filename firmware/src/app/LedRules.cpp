@@ -42,7 +42,10 @@ LedView ledView(const Ui& ui, uint32_t ms) {
 #if DBOY_FINDS
     v.findsFace = ui.onFinds();
     const int first = firstOf(kFindRows[ui.findsPage().picked()].place);
-    for (int k = 0; v.findsFace && k < kFindsAPlace; ++k) v.finds |= (uint16_t)(ui.finds().found(first + k) << k);
+    if (v.findsFace && ui.findsPage().onShore())
+        for (int k = 0; k < (int)FindPlace::Count; ++k) v.finds |= (uint16_t)((ui.finds().foundIn((FindPlace)k) > 0) << k);   // a place where something is
+    else
+        for (int k = 0; v.findsFace && k < kFindsAPlace; ++k) v.finds |= (uint16_t)(ui.finds().found(first + k) << k);
 #endif
     v.cards = ui.project().hand;
     for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
