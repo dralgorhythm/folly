@@ -14,7 +14,7 @@ made files, which the steps make. The halves' times are the two T1 jobs' own; wh
 import os, re, sys
 
 CONTENT = ["films", "fuzz_midi", "fuzz_project", "long_play", "play_race", "pool_peaks", "project_file_v10", "scenes", "storage", "take", "text_fit", "undo_sweep"]
-MEASURING = ["bake_banks", "card_kit", "preset_lab"]   # what measure_sounds runs
+MEASURING = ["bake_banks", "card_kit", "preset_lab"]   # what measure_sounds runs: a program one of its tools starts is named here
 STEPS = MEASURING + ["phrase_card", "web_state"]   # what the steps after the tests run
 
 

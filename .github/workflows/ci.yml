@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       host_parts: ${{ steps.parts.outputs.list }}   # the parts of T1 still to run, as a matrix
-      sounds: ${{ steps.map.outputs.sounds }}
+      sounds: ${{ steps.parts.outputs.sounds }}
       arm: ${{ steps.map.outputs.arm == 'true' && steps.arm-pass.outputs.cache-hit != 'true' }}
       wasm: ${{ steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' && steps.proven.outputs.wasm_proven != 'true' }}
       browser: ${{ (github.event_name != 'pull_request' || steps.map.outputs.site_tests == 'true') && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' }}
@@ -101,12 +101,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci_proven.py "${{ steps.map.outputs.image }}" host_tests=${{ steps.map.outputs.host_key }} host_content=${{ steps.map.outputs.host_key }} host_sounds=${{ steps.map.outputs.host_key }} wasm=${{ steps.map.outputs.wasm_key }} >> "$GITHUB_OUTPUT"
+      # A PR that can move no sound has no sounds job, if the main it joins had its sounds measured (by a run of main, or for the same tree by a PR's).
+      - id: base-sounds-pass
+        if: github.event_name == 'pull_request' && steps.map.outputs.host == 'true' && steps.map.outputs.sounds == 'false'
+        uses: actions/cache/restore@v4
+        with: { path: .ci-pass, key: "pass-host_sounds-${{ steps.map.outputs.base_host_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
+      - id: base-proven
+        if: steps.base-sounds-pass.outcome == 'success' && steps.base-sounds-pass.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci_proven.py "${{ steps.map.outputs.image }}" host_sounds=${{ steps.map.outputs.base_host_key }} >> "$GITHUB_OUTPUT"
       - id: parts
         env:
           TESTS: ${{ steps.map.outputs.host == 'true' && steps.host-tests-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_tests_proven != 'true' }}
           CONTENT: ${{ steps.map.outputs.host == 'true' && steps.host-content-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_content_proven != 'true' }}
-          SOUNDS: ${{ steps.map.outputs.host == 'true' && steps.map.outputs.sounds == 'true' && steps.host-sounds-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_sounds_proven != 'true' }}
+          SAME_SOUNDS: ${{ steps.map.outputs.sounds == 'false' && (steps.base-sounds-pass.outputs.cache-hit == 'true' || steps.base-proven.outputs.host_sounds_proven == 'true') }}
+          SOUNDS: ${{ steps.map.outputs.host == 'true' && steps.host-sounds-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_sounds_proven != 'true' }}
         run: |
+          [ $SAME_SOUNDS = true ] && SOUNDS=false
+          [ $SAME_SOUNDS = true ] && echo "sounds=false" >> "$GITHUB_OUTPUT" || echo "sounds=true" >> "$GITHUB_OUTPUT"
           l=
           [ $TESTS = true ] && l+=',"tests"'
           [ $CONTENT = true ] && l+=',"content"'
@@ -235,7 +248,7 @@ jobs:
       - uses: actions/upload-artifact@v4   # main reads it (tools/ci_proven.py): this PR's tree may be main's next
         if: github.event_name == 'pull_request'
         with: { name: "pass-host_${{ matrix.part }}-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
-      - uses: actions/upload-artifact@v4   # no sound changed, so there is no sounds job: main need not measure them for this tree either
+      - uses: actions/upload-artifact@v4   # no sounds job, as no sound changed and main's were measured: main need not measure them for this tree either (a re-run that skips content leans on the first run's)
         if: github.event_name == 'pull_request' && matrix.part == 'content' && needs.changes.outputs.sounds == 'false'
         with: { name: "pass-host_sounds-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
 

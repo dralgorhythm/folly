@@ -50,7 +50,8 @@ TIERS["wasm"] += ["tests/kernels.cmake", "tests/core", "tests/worlds"]
 
 
 # What can move a sound's level: the benches that measure (card_kit, preset_lab) are built from all of the firmware but the panel, the views and the board.
-SOUND = re.compile(r"(firmware/(src|dsp)/|content/|tools/(card_|engine_|phrase_|sample_|sound_|prs|starters|kept|check_all)|tests/(CMakeLists|app/(card_kit|[A-Z]|test_audible)|engines/(preset_lab|EngineHost|Measure)))")
+# And what decides that they run: a change to that has to show that they still do.
+SOUND = re.compile(r"(firmware/(src|dsp)/|content/|\.github/workflows/(ci|warm-sounds)\.yml|tools/(ci_changes|test_part|card_|engine_|phrase_|sample_|sound_|prs|starters|kept|check_all)|tests/(CMakeLists|app/(card_kit|[A-Z]|test_audible)|engines/(preset_lab|EngineHost|Measure)))")
 NO_SOUND = re.compile(r"firmware/src/(app/(Ui[A-Za-z]*\.|modes/|KeyMap|LedRules|Toasts|Undo|MidiExport)|views/|board/|codec/)")
 
 
@@ -107,6 +108,7 @@ def self_test():
         finally:
             git = real
     assert sounds(["docs/NOTES.md", "firmware/src/engines/Prism.cpp"]) and sounds(["tools/kept.py"]) and sounds(["tests/app/Loudness.h"])
+    assert all(sounds([p]) for p in ("tools/ci_changes.py", "tools/test_part.py", "tools/check_all.sh", ".github/workflows/ci.yml", ".github/workflows/warm-sounds.yml"))
     assert not sounds(["firmware/src/app/Ui.cpp", "firmware/src/app/modes/FxMode.cpp", "web/www/index.html", "tests/app/test_ui.cpp"])
     print("ci_changes self-test: ok")
 
@@ -125,7 +127,7 @@ def main(argv):
     head = argv[1] if len(argv) > 1 else "HEAD"
     changed = [] if full else git("diff", "--name-only", base, head).splitlines()
     docs_only = not full and all(docs_only_path(f) for f in changed)
-    out = {"docs_only": docs_only, "host": not docs_only, "host_key": host_hash(head), "sounds": full or sounds(changed)}
+    out = {"docs_only": docs_only, "host": not docs_only, "host_key": host_hash(head), "sounds": full or sounds(changed), "base_host_key": "" if full else host_hash(base)}
     for tier, spec in TIERS.items():
         key = inputs_hash(head, spec)
         out[tier] = full or key != inputs_hash(base, spec)
