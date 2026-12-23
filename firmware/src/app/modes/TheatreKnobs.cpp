@@ -52,8 +52,8 @@ bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {
         c.why = Toast::NothingOnKnob;
         return true;
     }
-    if (b.id != FxMode::FxParam || !fx_.describe(b, i, c)) return false;
-    const char* own = i == Filter ? fxDef(FX_PUNCH, kPunchModel).list[clampi(p_.project().fx.punch[kPunchModel], 0, kPunchModels - 1)] : i == Length ? "LENGTH" : nullptr;   // the knob is what it does: FILTER, REPEAT, TAPE
+    if (!fx_.describe(b, i, c)) return false;
+    const char* own = b.id != FxMode::FxParam ? nullptr : i == Filter ? fxDef(FX_PUNCH, kPunchModel).list[clampi(p_.project().fx.punch[kPunchModel], 0, kPunchModels - 1)] : i == Length ? "LENGTH" : nullptr;   // the knob is what it does: FILTER, REPEAT, TAPE
     if (own) { c.label.clear(); c.label.add(own); }
     return true;
 }

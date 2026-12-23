@@ -12,9 +12,14 @@ namespace {
 constexpr int kCompActive = 0, kCompMix = 6;   // count-ok: COMP's ACTIVE and MIX value indices (app/FxParams.cpp kComp)
 }  // namespace
 
-void MixerMode::bindings(Bind b[8]) const {
-    if (face()) { pages_.bindings(b); return; }
-    theatre_.bindings(b);
+void MixerMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
+    if (face()) pages_.bindings(b);
+    else theatre_.bindings(b);
+    if (!p_.ps.lockOn) return;
+    static constexpr struct { BD bd; int8_t colour; } kOwn[] = {{BD::PartLevel, engines::colour::LEVEL}, {BD::LanePan, engines::colour::PAN}, {BD::LanePump, engines::colour::DUCK},
+                                                              {BD::SendA, engines::colour::DELAY}, {BD::SendB, engines::colour::REVERB}};
+    for (int i = 0; i < FxMode::kKnobs; ++i)   // a step's lock is open: the lane's knobs are that step's
+        for (const auto& o : kOwn) if (b[i].id == B::Table && b[i].bd == o.bd) { b[i] = Bind(); setBind(b, i, FxMode::LaneColour, o.colour); break; }
 }
 
 int MixerMode::compAmount() const {
@@ -30,11 +35,12 @@ bool MixerMode::describe(const Bind& b, int i, Cell& c) const {
     if (v == 0) c.value.add("OFF");
     else c.value.num(v * 100 / 127).ch('%');
     c.bar = (float)v / 127.0f;
+    if (p_.ps.lockOn) { c.dis = true; c.why = Toast::SetupNotLockable; }
     return true;
 }
 
 bool MixerMode::apply(const Bind& b, int d) {
-    if (b.id != MixComp) return face() ? pages_.apply(b, d) : b.id == FxMode::FxParam && fx_.apply(b, d);
+    if (b.id != MixComp) return face() ? pages_.apply(b, d) : fx_.apply(b, d);
     FxSettings& fx = p_.project().fx;
     const int v = clampi(compAmount() + d, 0, 127);
     fx.comp[kCompActive] = v > 0;   // 0 turns the compressor off; any amount turns it on at that MIX
@@ -49,15 +55,16 @@ bool MixerMode::place(const Bind& b, int& value, int& lo, int& hi) const {
     return true;
 }
 
-bool MixerMode::gap(const Bind& b, float& g) const { return face() && b.id != MixComp ? pages_.gap(b, g) : b.id == FxMode::FxParam && fx_.gap(b, g); }
+bool MixerMode::gap(const Bind& b, float& g) const { return face() && b.id != MixComp ? pages_.gap(b, g) : fx_.gap(b, g); }
 
 float MixerMode::bar(const Bind& b) const {
     if (b.id == MixComp) return (float)compAmount() / 127.0f;
-    return face() ? pages_.bar(b) : b.id == FxMode::FxParam ? fx_.bar(b) : -1.0f;
+    return face() ? pages_.bar(b) : b.id == FxMode::FxParam || b.id == FxMode::LaneColour ? fx_.bar(b) : -1.0f;
 }
 
 // MIX's key again goes home: the panel map's rule (Ui::openPlace)
 bool MixerMode::key(Key k) {
+    if (k == Key::Clear && p_.ps.lockOn) return false;   // (the lock clears its own)
     if (face()) return pages_.key(k);
     if (k != Key::Ok || !p_.ps.shift) return theatre_.key(k);
     const int to = theatre_.pageOf();

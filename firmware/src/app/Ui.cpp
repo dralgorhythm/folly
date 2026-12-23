@@ -113,7 +113,7 @@ static bool stepExRow(BD bd) { return bd == BD::Chord || bd == BD::Inversion || 
 
 void Ui::describe(const Bind& bd, int i, Cell& c) const {
     c = Cell();
-    if (bd.id == B::Table) { bindDescribe(bindDesc(bd.bd), bindCtx(bd), c); finishCell(i, c); return; }
+    if (bd.id == B::Table) { bindDescribe(bindDesc(bd.bd), bindCtx(bd), c); if (ps.lockOn && ps.mode == Mode::Mixer) { c.dis = true; c.why = Toast::SetupNotLockable; } finishCell(i, c); return; }
     if (controller().describe(bd, i, c)) { finishCell(i, c); return; }
     const LaneHead& ln = lane();
     const bool smp = isSamplerPart(ps.sel);
@@ -408,7 +408,7 @@ void Ui::songHomes(const Bind b[8], float home[8]) const {   // count-ok: the ei
 bool Ui::layers() { return mixerMode_.theatre() && mixerMode_.theatre()->settle(clock_.nowMs(), ps.shift); }
 uint16_t Ui::mixGroup() const {
     const uint16_t all = (uint16_t)(mixHeld_ | 1u << ps.sel);
-    return ps.mode == Mode::Mixer && mixHeld_ && all != 1u << ps.sel ? all : 0;
+    return ps.mode == Mode::Mixer && !ps.lockOn && mixHeld_ && all != 1u << ps.sel ? all : 0;
 }
 
 // Where each knob goes when the cards that hold its value lift; -1: none does. (An open lock shows the step's value, which no card moves.)

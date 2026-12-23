@@ -76,17 +76,17 @@ struct PanelState {
     // ---- which modes carry the step lock (the lock owner answers, so there is one definition of the subset, not four open-coded `m == Sound || ...` lists)
     //
     // Two subsets that genuinely differ, not an accident to preserve:
-    //  * modeHoldsLock  {Step, Sound, Fx}: the lock stays open while on any of these and closes on a switch to any other (setMode/goBack). A lock opened by
+    //  * modeHoldsLock  {Step, Sound, Fx, Mixer}: the lock stays open while on any of these and closes on a switch to any other (setMode/goBack). A lock opened by
     //    holding a step survives hopping between the STEP grid and the SOUND/FX pages to set its p-locks; dropping STEP would slam the lock shut on the way
     //    back to the grid.
-    //  * modeLocksOnPages  {Sound, Fx}: the subset whose open lock is *edited through the sound/fx page UI* — a held step + a knob turn writes that step's
+    //  * modeLocksOnPages  {Sound, Fx, Mixer}: the subset whose open lock is *edited through the page's knobs* — a held step + a knob turn writes that step's
     //    lock, and layer keys 1-8 pick the locked cell instead of a lane. STEP carries a lock but edits it on its own step grid (a held turn edits the step
     //    itself, the layer keys page the grid), so STEP must stay out of this one or those grid gestures would misroute into lock editing.
-    static bool modeHoldsLock(Mode m) { return m == Mode::Step || m == Mode::Sound || m == Mode::Fx; }
+    static bool modeHoldsLock(Mode m) { return m == Mode::Step || modeLocksOnPages(m); }
     //  * modePlaysLanes    {Play, Sound, Movers, Browse, Fx, Mixer}: HOME, MIX and the pages that shape a sound — a lane key plays the lane as it selects it. The
     //    others (the lists) select in silence, so no hit strays into the song; so does MIX while the song plays (Ui::pressLayer).
     static bool modePlaysLanes(Mode m) { return m == Mode::Play || m == Mode::Sound || m == Mode::Movers || m == Mode::Browse || m == Mode::Fx || m == Mode::Mixer; }
-    static bool modeLocksOnPages(Mode m) { return m == Mode::Sound || m == Mode::Fx; }
+    static bool modeLocksOnPages(Mode m) { return m == Mode::Sound || m == Mode::Fx || m == Mode::Mixer; }
 
     // ---- typed transitions for the lock (one owner, no raw field writes scattered across Ui and the modes)
     void openLock(int pat, int lane, int idx) { lockOn = true; lockPat = pat; lockLane = lane; lockIdx = idx; lockEdited = false; }

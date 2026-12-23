@@ -9,6 +9,7 @@
 #include "gfx/Cast.h"
 #include "gfx/pages/Surface.h"
 #include "gfx/scenes/Scene.h"
+#include "gfx/scenes/Theatre.h"
 #include "views/WorldView.h"
 
 // The pages beside MIX (app/modes/MixPages.h): what is done to every lane, each as a place edge to edge under its title.
@@ -73,7 +74,7 @@ const Backdrop* mixBackdrop(const Ui& ui) {
     static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
     const MixPages& p = ui.mixPages();
     switch (p.page()) {
-        case MixPages::Theatre: return nullptr;
+        case MixPages::Theatre: return theatre::inColour(views::backdropOf(core::unit::Theatre), ui.shift() ? theatre::kGold : kPartHex[ui.sel()]);
         case MixPages::SendA: case MixPages::SendB: return views::backdropOf(kUnits[p.view()]);
         case MixPages::Filter: if (!p.model()) return views::backdropOf(core::unit::Sampler); [[fallthrough]];
         default: return byNight(views::backdropOf(ui.project().sounds[ui.part()].engine));
