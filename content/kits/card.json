@@ -519,6 +519,19 @@
        {"role": "pad", "preset": 230, "voices": 3, "colour": {"REVERB": 350, "DUCK": 900, "LOUD": 12}, "level": -306},
        {"role": "bass", "preset": 164, "colour": {"DUCK": 600, "LOUD": 9, "MID": -30, "COMP": 350}, "level": -82},
        {"role": "hat", "preset": 748, "colour": {"REVERB": 150, "LOUD": 20}, "level": -190},
-       {"role": "pad", "preset": 245, "voices": 3, "colour": {"REVERB": 400, "DUCK": 1000, "LOUD": 12}, "level": -327}]}
+       {"role": "pad", "preset": 245, "voices": 3, "colour": {"REVERB": 400, "DUCK": 1000, "LOUD": 12}, "level": -327}]},
+    {"name": "SPLIT LIP", "group": "BEATS", "starter": "S28", "about": "punk: a big kit squashed in a small room, two guitars through amps turned right up, a picked bass and a crowd that shouts back",
+     "fx": {"PUNCH": {"WIDTH": 130}, "DELAY": {"MODEL": "TAPE", "MODE": "1/8", "FEEDBACK": 20, "LOW CUT": 300}, "REVERB": {"MODEL": "ROOM", "DECAY": 0.7, "LOW CUT": 250}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -26, "ATTACK": 10, "RELEASE": 80, "MAKE-UP": 12, "MIX": 50, "DUCK REL": 70}},
+     "sounds": [
+       {"role": "kick", "sample": "PIT DRUMS/Boot Kick.wav", "colour": {"DRIFT": 120, "DRIVE": 200, "LOUD": 18}, "level": 23},
+       {"role": "snare", "sample": "PIT DRUMS/Knuckle Snare.wav", "colour": {"DRIFT": 260, "DRIVE": 200, "REVERB": 120, "LOUD": 23}, "level": 17},
+       {"role": "hat", "sample": "PIT DRUMS/Sloppy Hat.wav", "colour": {"DRIFT": 350, "LOUD": 23}, "level": -184},
+       {"role": "chord", "sample": "PIT TONES/Power Chord Left.wav", "set": {"SAMPLE PLAY": "GATED", "AMP ENV RELEASE": 12}, "voices": 1, "colour": {"DUCK": 120, "LOUD": 15}, "level": -62},
+       {"role": "bass", "sample": "PIT TONES/Pick Bass.wav", "set": {"SAMPLE PLAY": "GATED", "AMP ENV RELEASE": 12}, "colour": {"DUCK": 250, "DRIVE": 200, "LOUD": 15}, "level": -24},
+       {"role": "bass", "sample": "PIT TONES/Palm Mute.wav", "colour": {"DRIFT": 260, "LOUD": 14}, "level": -85},
+       {"role": "chord", "sample": "PIT TONES/Power Chord Right.wav", "set": {"SAMPLE PLAY": "GATED", "AMP ENV RELEASE": 12}, "voices": 1, "colour": {"DUCK": 120, "LOUD": 15}, "level": -56},
+       {"role": "lead", "sample": "PIT TONES/Lead Guitar.wav", "set": {"SAMPLE PLAY": "GATED", "AMP ENV RELEASE": 12}, "colour": {"REVERB": 200, "DELAY": 150, "LOUD": 22}, "level": -65},
+       {"role": "lead", "sample": "PIT VOX/Crowd No.wav", "colour": {"DRIFT": 200, "REVERB": 150, "LOUD": 22}, "level": -25},
+       {"role": "perc", "sample": "PIT DRUMS/Big Crash.wav", "colour": {"DRIFT": 250, "LOUD": 25}, "level": -100}]}
   ]
 }

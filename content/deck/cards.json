@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 27, "dare": 13, "move": 30},
+  "suits": {"starter": 28, "dare": 13, "move": 30},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light", "pack": "attic",
      "line": "Something blinks out in the yard.",
@@ -827,6 +827,43 @@
                  {"hits": "X...............................", "when": "-", "gate": 127, "level": -51}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["iv", "i", "v", "i"], "rate": 1}, "lanes": {"1": {"hits": "X...o...X..xo...X...o...X.x.o.xx", "when": "-...-...-..!-...-...-...-.!.-.-!"}, "6": {"hits": "....x.x.....x.......x.x.....x.xx", "root": 60, "gate": 20}, "8": {"hits": "x___x_x_x_______x_____x_x_______x___x_x_x___x___x_______________", "len": 64, "root": 71, "gate": 90, "notes": [7, 6, 4, 5, 4, 2, 7, 8, 9, 7, 6, 4]}}},
-                 {"energy": "low", "progression": {"chords": ["i", "iv"], "rate": 2}, "lanes": {"1": null, "3": null, "10": null, "6": {"hits": "....x...........", "len": 16, "root": 60, "gate": 20}, "7": {"hits": "x_______________x_______x_______", "root": 35, "notes": [0, 0, 2]}, "8": {"hits": "x_____x_x_______________________x___x___x_______________________", "len": 64, "root": 71, "gate": 110, "notes": [4, 3, 2, 7, 6, 4]}}}]}}
+                 {"energy": "low", "progression": {"chords": ["i", "iv"], "rate": 2}, "lanes": {"1": null, "3": null, "10": null, "6": {"hits": "....x...........", "len": 16, "root": 60, "gate": 20}, "7": {"hits": "x_______________x_______x_______", "root": 35, "notes": [0, 0, 2]}, "8": {"hits": "x_____x_x_______________________x___x___x_______________________", "len": 64, "root": 71, "gate": 110, "notes": [4, 3, 2, 7, 6, 4]}}}]}},
+    {"id": 71, "key": "S28", "suit": "starter", "name": "Loud Mouth", "pack": "rink",
+     "line": "The middle is yours. Scream into it.",
+     "plain": "Punk. Two guitars, a picked bass, room for a voice. 172 BPM.",
+     "brief": {"bpm": 172, "swing": "none", "world_a": null, "world_b": null, "loud": -22, "energy": "mid", "poles": "none", "kit": 14, "card_kit": "SPLIT LIP", "key": "C", "scale": "MAJOR", "progression": {"chords": ["iii", "iii", "V", "ii"], "rate": 1}, "bars": 4, "hand": ["M18", "M14", "M23", "M13", "D01"],
+               "lanes": [
+                 {"hits": "X.....x.X.x.....X.....x.X.x.x...X.....x.X.x.....X.....x.X.x.x.xx", "len": 64, "when": "......-...-...........-.....-.........-...-...........-.......!!", "level": 1, "bare": 2},
+                 {"hits": "....X.......X.......X.......X..x....X.......X.......X..xXxxxXxXX", "len": 64, "when": "...............................+.......................+.!!!.-!!", "level": 13, "bare": -13},
+                 {"hits": "X.x.X.x.X.x.X.x.", "len": 16, "when": "-", "lean": -1, "level": 3, "bare": -43},
+                 {"hits": "X___......................X_X___X___................X_X_X_x_X___", "len": 64, "root": 36, "gate": 30, "when": "-", "lean": 1, "pan": -85, "level": -5, "bare": -18},
+                 {"phrase": "SPRINT BASS", "root": 24, "when": "-", "lean": 2, "level": -25, "bare": -8},
+                 {"hits": "X.xxx.x.x.xxx.x.X.xxx.x.x.......X.xxx.x.x.xxx.x.X.x.............", "len": 64, "root": 36, "gate": 14, "notes": [0], "when": "-", "lean": 0, "level": -5, "bare": -8},
+                 {"hits": "X___......................X_X___X___................X_X_X_x_X___", "len": 64, "root": 36, "gate": 30, "when": "-", "lean": 3, "pan": 85, "level": -5, "bare": -18},
+                 {"hits": "....................................................x_x_x___x___", "len": 64, "root": 60, "gate": 60, "notes": [9, 8, 6, 9], "when": "+", "lean": 3, "pan": 20, "level": -2, "bare": -13},
+                 {"hits": "............................X...............................X.X.", "len": 64, "root": 60, "pitch": "free", "gate": 60, "when": "-", "notes": [0], "level": 13, "bare": -13},
+                 {"hits": "X...............................X...............................", "len": 64, "gate": 127, "when": "-", "lean": -2, "level": 8, "bare": -53}],
+               "parts": [
+                 {"energy": "high", "progression": {"chords": ["iii", "I", "V", "ii"], "rate": 1}, "lanes": {
+                  "1": {"hits": "X...x.x.X.x...x.X...x.x.X.x.x.x.", "len": 32},
+                  "2": {"hits": "....X.......X.......X.......X.......X.......X.......X..xX.XxXXXX", "len": 64},
+                  "3": null,
+                  "4": {"hits": "X_____x_X_x_x_x_X_____x_X_x_x_x_", "len": 32, "root": 36, "gate": 30, "lean": 1},
+                  "7": {"hits": "X_____x_X_x_x_x_X_____x_X_x_x_x_", "len": 32, "root": 36, "gate": 30, "lean": 3},
+                  "6": null,
+                  "8": {"hits": "................X_____x_x___x___................X___x___x___x___", "len": 64, "root": 60, "gate": 100, "notes": [9, 8, 7, 6, 8, 7, 6, 4], "lean": 3},
+                  "9": {"hits": "........................X...............................X...X...", "len": 64, "root": 60, "pitch": "free", "gate": 60, "notes": [0]},
+                  "10": {"hits": "X...x...X...x...", "len": 16, "gate": 127, "lean": -2}}},
+                 {"energy": "mid", "progression": {"chords": ["iii", "iii", "IV", "V"], "rate": 1}, "lanes": {
+                  "1": {"hits": "X.....X...X...x.X.....X...X.x.xx", "len": 32},
+                  "2": {"hits": "........X...............X...............X...............X...XxXX", "len": 64},
+                  "3": null,
+                  "4": {"hits": "X_______________........X_X_X___", "len": 32, "root": 36, "gate": 30, "lean": 1},
+                  "7": {"hits": "X_______________........X_X_X___", "len": 32, "root": 36, "gate": 30, "lean": 3},
+                  "5": {"hits": "X_____x_..x_..x_X_____x_..x_x_x_", "len": 32, "root": 24, "gate": 30, "notes": [0], "lean": 2},
+                  "6": {"hits": "X.x...x.x.x...x.X.x...x.........", "len": 32, "root": 36, "gate": 14, "notes": [0]},
+                  "8": null,
+                  "9": {"hits": "........................................................X...X...", "len": 64, "root": 60, "pitch": "free", "gate": 60, "notes": [0]},
+                  "10": {"hits": "X.......X.......", "len": 16, "gate": 127, "lean": -2}}}]}}
   ]
 }
