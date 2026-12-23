@@ -17,7 +17,7 @@
                  {"hits": "...x......x..x..", "root": 60, "gate": 40, "chord": "MIN7", "level": 22, "bare": 15, "lean": 2},
                  {"hits": "x.......x...x...........x...y.z.", "len": 32, "root": 69, "gate": 80, "notes": [4, 3, 2, 0, 2, 3], "level": 46, "bare": 32, "lean": 3},
                  {"world": "A", "channel": "FLY 3", "root": 81, "range": 4, "level": 60, "bare": -23, "lean": 1},
-                 {"hits": "X...............................", "len": 32, "gate": 127, "level": -128}],
+                 {"hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": -128}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["III", "IV", "i", "IV"], "rate": 1, "stack": 1}, "lanes": {
                    "1": {"hits": "X..x..x...x..xx.X..x..x..xx..xxx", "when": "...-..-...-..!-....-..-..!-..-!!"},
@@ -46,7 +46,7 @@
                  {"hits": "...x..x....x..x....x..x....x.yx.", "root": 60, "gate": 6, "chord": "MIN", "level": 29, "bare": -28},
                  {"hits": "x...x.......x...x...x...z...x...", "when": "....!.......!.......!.......!...", "len": 32, "root": 72, "gate": 127, "notes": [4, 7, 5, 2, 4, 7, 5], "level": 19, "bare": 2},
                  {"hits": "x...............x...............", "len": 32, "root": 48, "gate": 127, "when": "+...............+...............", "level": 60},
-                 {"hits": "X...............................", "gate": 127, "mute": true, "level": -89}],
+                 {"hits": "X...............................", "gate": 127, "pitch": "auto", "mute": true, "level": -89}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1}, "lanes": {
                    "6": {"hits": "x.x.x.xxx.x.x.xx", "root": 40, "gate": 12, "notes": [0, 0, 2, 0, 3, 0, 2]},
@@ -73,7 +73,7 @@
                  {"hits": "x...............................", "len": 32, "root": 45, "gate": 127, "notes": [0], "level": 60, "bare": 60},
                  {"hits": "x...............................", "len": 32, "root": 48, "gate": 127, "chord": "MIN", "level": 60, "bare": 60},
                  {"hits": "x...............................", "len": 32, "root": 60, "gate": 127, "level": 60},
-                 {"hits": "X...............................", "len": 32, "gate": 127, "level": 51}]}},
+                 {"hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": 51}]}},
     {"id": 4, "key": "S04", "suit": "starter", "name": "Hourglass", "pack": "weather",
      "line": "Grains pile up. Then they don't.",
      "plain": "Sandpile on A for perc, Fireflies on B for hats. 116 BPM.",
@@ -89,7 +89,7 @@
                  {"hits": "x.xx..x.x..x", "len": 12, "root": 72, "notes": [0, 2, 4, 2, 7, 4], "level": -41, "bare": -44},
                  {"hits": "x.......x.x.....x.......x.x..y.z", "root": 60, "notes": [0, 4, 3, 0, 4, 3, 5, 7], "level": -43, "bare": 12},
                  {"hits": "x......x..x..x..", "when": ".............!..", "root": 40, "notes": [0, 0, 2, 0], "level": -8, "bare": 15},
-                 {"hits": "X...............................", "len": 32, "gate": 127, "level": -124}],
+                 {"hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": -124}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["III", "VII", "VI", "i"], "rate": 1, "wander": 15}, "lanes": {
                    "7": {"hits": "x.xx..x.x..xx.x.x.xx..x.x.x.x.x.", "len": 32, "root": 72, "notes": [0, 2, 4, 7, 4, 2, 0, 2, 4, 7, 9, 7, 4, 2]},
@@ -145,7 +145,7 @@
                  {"hits": "x...............................", "len": 32, "root": 60, "gate": 127, "chord": "MIN7", "level": 55, "bare": 21, "lean": 3},
                  {"hits": "x.........x.....", "root": 40, "notes": [0, 2], "level": 20, "bare": 50, "lean": 1},
                  {"hits": "..x...x...x...x...x...x...x...xo", "len": 32, "when": "......+...+...+.......+...+...++", "level": 60},
-                 {"hits": "X...............................", "len": 32, "gate": 127, "level": -10}],
+                 {"hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": -10}],
                "parts": [
                  {"energy": "mid", "progression": {"chords": ["VI", "VII", "i", "V*"], "rate": 1, "stack": 1, "spread": 1}, "lanes": {
                    "1": {"hits": "x.....o...x...o.", "when": "..............!."},
@@ -173,7 +173,7 @@
                  {"hits": "x.xx...x.x..xx..", "root": 96, "gate": 6, "notes": [0, 0, 2, 4, 0, 4], "level": -19, "bare": -80},
                  {"hits": "x..x..x...x.x...", "root": 40, "gate": 10, "notes": [0, 1, 2, 0], "level": -73, "bare": -40},
                  {"hits": "............................y...", "len": 32, "when": "-", "level": 60},
-                 {"hits": "X...............................", "gate": 127, "mute": true, "level": -91}],
+                 {"hits": "X...............................", "gate": 127, "pitch": "auto", "mute": true, "level": -91}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["IV", "V", "I", "vi"], "rate": 1}, "lanes": {
                    "6": {"hits": "x.x.x.x.x...x.x.x.x.x.x.x.x.x...", "root": 72, "gate": 12, "notes": [7, 9, 11, 14, 11, 9, 11, 12, 11, 9, 7, 9, 11, 9, 7]},
@@ -200,7 +200,7 @@
                  {"hits": "..............................y.", "len": 32, "when": "+", "level": 60},
                  {"hits": "......x.........................", "len": 32, "root": 60, "when": "+", "level": 60},
                  {"hits": "..o...x...o...xo", "len": 16, "when": "+", "level": 28},
-                 {"hits": "X...............................", "len": 32, "gate": 127, "level": -108}],
+                 {"hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": -108}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1}, "lanes": {
                    "4": {"hits": "x.....x...x.....x.....x...x..x..", "len": 32, "root": 60, "gate": 48, "chord": "MIN"},
@@ -236,7 +236,7 @@
                  {"hits": "x.....x.x...x...", "when": "............+...", "root": 40, "gate": 30, "notes": [0, 0, 2, 0], "level": 24, "bare": 27},
                  {"hits": "x...x.x.........x.x...x...y.z...", "len": 32, "root": 69, "gate": 40, "notes": [0, 2, 3, 4, 3, 2, 4, 7], "level": 47, "bare": 60},
                  {"hits": "....x.......z...............x...", "len": 32, "when": "............-...............+...", "level": 18},
-                 {"hits": "X...............................", "len": 32, "gate": 127, "level": -117}],
+                 {"hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": -117}],
                "parts": [
                  {"energy": "mid", "progression": {"chords": ["VI", "VII", "i", "VII"], "rate": 1, "stack": 1}, "lanes": {
                    "6": {"hits": "..x...x...x...xx", "root": 60, "gate": 6, "chord": "MIN"},
