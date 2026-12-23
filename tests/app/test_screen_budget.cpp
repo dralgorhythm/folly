@@ -62,6 +62,9 @@ const std::vector<View>& budgetViews() {
         {"STRING body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }, nullptr},
         {"SAMPLER sample", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); }, nullptr},
         {"SAMPLER filter", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT); r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 90; }, nullptr},
+        {"SAMPLER loop", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.page(8, lanePageIndex(PG_SMP))[3] = 2; r.page(8, lanePageIndex(PG_LOOP))[LP_XFADE] = 30; r.soundPage(PG_LOOP); }, nullptr},
+        {"SAMPLER slice", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); int16_t* s = r.page(8, lanePageIndex(PG_SLC)); s[SLC_MODE] = SLICE_STEP; s[SLC_GRID] = 2; s[SLC_RANDOM] = 60; r.soundPage(PG_SLC); }, nullptr},
+        {"DRUM more", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt1, 1); }, nullptr},
         // the song page: the demo's Grounds as a roll, its worlds' holes punched as they play
         {"SONG roll", [](Rig& r) {
             makeDemo(*r.pj);
