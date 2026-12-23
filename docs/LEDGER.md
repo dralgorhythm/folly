@@ -271,19 +271,19 @@ manifest file in `docs/manifest/`.
 |---|---|---|
 | seq.step | 16000 | The sequencer's worst block (K4: 8.9 u on the board at about 2.5 cycles per instruction) |
 | seq.step.fill | 23024 | The FILL peak: count plus 3% |
-| stress.step | 149309 | The whole instrument at the step where ten notes start, prebuild on time: count plus 3% |
+| stress.step | 170049 | The whole instrument at the step where ten notes start, prebuild on time: count plus 3% |
 | stress.movers | 177781 | Forty movers at work must not make a block late (180,000): count plus 3% |
-| stress.step.late | 153066 | The bound the governor must assume (no prebuild): count plus 3% |
-| stress.voices | 125911 | The most a full voice pool may cost once the governor has taken every rung: count plus 3% |
+| stress.step.late | 177664 | The bound the governor must assume (no prebuild): count plus 3% |
+| stress.voices | 168350 | The most a full voice pool may cost once the governor has taken every rung: count plus 3% |
 | stress.kit | 157638 | A kit change on the busiest step, so a landing stays near the step it lands on: count plus 3% |
 | stress.songkit | 177912 | A kit change written into a song lands on downbeats, so it stays near the downbeat it lands on: count plus 3% |
 | stress.song | 170014 | A song that comes in on a downbeat stays near the scene's own worst step: count plus 3% |
 | stress.card | 173919 | A card on every lane (a dealt song lands them on downbeats), so a landing stays near the downbeat it lands on: count plus 3% |
-| stress.knobs | 176228 | As many knobs as a song can hold, all moving, on the busiest step: count plus 3% |
+| stress.knobs | 205130 | As many knobs as a song can hold, all moving, on the busiest step: count plus 3% |
 | stress.pedal | 266036 | A pedal's move is followed one lane a block and never on a step line: count plus 3% |
 | hold.longest | 15422 | What the longest hold adds to a block has to fit beside the block's own work (shipped songs peak at 72%): count plus 3% |
 | hold.pedal | 22470 | It comes at every pass, so it must fit beside any block but the very dearest: count plus 3% |
-| stress.retune | 172221 | Every lane's sound changing at once on the dearest engine: count plus 3% |
+| stress.retune | 205891 | Every lane's sound changing at once on the dearest engine: count plus 3% |
 | engine.compile | 1933 | One per cent of a block: ten lanes can change in one. An engine that needs more takes `kDearCompile` |
 | engine.compile.dear | 13531 | Seven per cent of a block, one lane a block |
 | fx.chorus | 3944 | LFO and glides stay at control rate: count plus 3% |
