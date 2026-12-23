@@ -235,6 +235,9 @@ struct WebFiles : audio::ExportFiles {
 struct WebServices : HostServices {
     bool worldView(int slot, worlds::SlotView& out) override;
     float laneLevel(int lane) override;
+    const int16_t* laneScope(int lane, int& head) override;
+    float laneLoud(int lane) override;
+    MixNow mixNow() override;
     float listenOut(int lane, int point) override;
     MoverNow moverNow(int lane, int i) override;
     uint32_t laneMs(int lane) override;
@@ -566,6 +569,9 @@ int WebServices::recKeep() {
 
 bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
 float WebServices::laneLevel(int lane) { return W->inst ? W->inst->laneLevel(lane) : 0.0f; }
+const int16_t* WebServices::laneScope(int lane, int& head) { return W->inst ? W->inst->laneScope(lane, head) : nullptr; }
+float WebServices::laneLoud(int lane) { return W->inst ? W->inst->laneLoud(lane) : 0.0f; }
+MixNow WebServices::mixNow() { return W->inst ? W->inst->mixNow() : MixNow{}; }
 float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
 MoverNow WebServices::moverNow(int lane, int i) { return W->inst ? W->inst->moverNow(lane, i) : MoverNow{}; }
 uint32_t WebServices::laneMs(int lane) { return W->inst ? W->inst->laneMs(lane) : 0; }
