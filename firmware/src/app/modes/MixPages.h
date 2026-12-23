@@ -49,6 +49,7 @@ class MixPages final : public ModeController {
     void turnModel(int d);
     void turnPreset(int d);
     void turnTime(int d);
+    int tempo() const;
     bool fed() const;
     void whyNot(const Bind& b) const;
     void reset();

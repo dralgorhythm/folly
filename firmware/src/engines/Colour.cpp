@@ -22,8 +22,7 @@ const ParamDef kParamDefs[kParams] = {
     {"LOW", -120, 120, 0, Display::TenthDb, 0, nullptr},       {"MID", -120, 120, 0, Display::TenthDb, 0, nullptr},
     {"HIGH", -120, 120, 0, Display::TenthDb, 0, nullptr},      {"COMP", 0, 1000, 0, Display::Permille, 0, nullptr},
 };
-const PageDef kPage = {"COLOUR", Group::Colour, {FILTER, RESO, ENV, DRIVE, LEVEL, PAN, DELAY, REVERB}};
-const PageDef kDeepPage = {"COLOUR+", Group::Colour, {ENV_DECAY, BITS, RATE, DRIFT, DUCK, kNoParam, kNoParam, kNoParam}};
+const PageDef kPage = {"COLOUR", Group::Colour, {FILTER, RESO, ENV, ENV_DECAY, DRIVE, BITS, RATE, DRIFT}};   // (LEVEL, PAN, the EQ, the sends and DUCK are MIX's)
 
 namespace {
 constexpr int16_t kDeadZone = 10;   // FILTER within +-10 of the centre is off: an endless encoder needs somewhere to rest

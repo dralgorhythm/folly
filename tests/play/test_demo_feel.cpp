@@ -166,7 +166,7 @@ int main() {
     for (const core::ProbeEvent& e : set.lands) if (e.a == (uint8_t)core::LandKind::TempRelease) release = e.tick;
     ok(3, release == bar(40), "TEMP's release lands on 40.1 (tick " + std::to_string(release) + ")");
     {
-        const std::string plain = without(text, {"key Step ", "key Grit ", " turn ", "key Lane tap", "37.1.0 key Shift", "37.1.0 lane 8"});
+        const std::string plain = without(text, {"key Step ", "key Grit ", "key Mixer ", " turn ", "key Lane tap", "37.1.0 key Shift", "37.1.0 lane 8"});
         std::vector<Snap> plainSnaps;
         const Run p = playOnce(plain, ~0u, &plainSnaps);
         const Run t = playOnce(text, release, nullptr, &plainSnaps);

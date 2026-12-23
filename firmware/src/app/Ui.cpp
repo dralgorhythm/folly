@@ -307,7 +307,7 @@ void Ui::frame(UiFrameState& f) const {
     }
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
-    const bool colour = ps.mode == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep);
+    const bool colour = ps.mode == Mode::Sound && page() == kFaceColour;
     if ((ps.mode == Mode::Mixer || colour) && tp_.playing) {   // fx/Duck.h's fall since its source last struck
         const uint32_t at = tp_.hitAtMs[clampi(pj_.fx.comp[kFxDuckSource], 0, kLanes - 1)];
         const float rel = (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), pj_.fx.comp[kFxDuckRelease]);
@@ -2702,7 +2702,7 @@ bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
-    if (m == Mode::Play || m == Mode::World || m == Mode::Movers || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep))) return true;
+    if (m == Mode::Play || m == Mode::World || m == Mode::Movers || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
     if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone
@@ -2736,7 +2736,7 @@ void Ui::moverTick(uint32_t now) {
         if (m.source != MSRC_OFF && m.depth && moversMode_.reaches(m.target)) flies |= (uint8_t)(1u << i);
     }
     const uint32_t since = now - shownAt_;
-    moverTrail_.tick(now, ps.sel, v, flies, tp_.playing ? tp_.shownStep : -1, now - tp_.hitAtMs[ps.sel] <= since);
+    moverTrail_.tick(now, ps.sel, v, flies, tp_.playing ? tp_.shownStep : -1, now - tp_.hitAtMs[ps.sel] <= since, moversMode_.cycleMs(tempoHeard(pj_, tp_, pattern().bpm)));
     if (!moverTrail_.still(flies)) dirty();
 }
 

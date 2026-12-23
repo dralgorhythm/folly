@@ -164,19 +164,53 @@ void presets() {
     ok(!memcmp(mine.delay, o.fx().delay, sizeof(mine.delay)), "UNDO brings your own knobs back after a run of presets");
 }
 
+// TIME only ever gets longer to the right and shorter to the left, at every tempo and from any time a song holds; a fast turn stops at the first length
 void time() {
+    const auto ms = [](DelayTime t, int bpm) { return delayMs(t.mode, t.time, bpm); };
+    for (const int bpm : {40, 59, 60, 61, 100, 118, 180, 300})
+        for (const int way : {1, -1}) {
+            DelayTime t = {0, (int16_t)(way > 0 ? 0 : 127)};
+            if (way < 0) t = delayTimeTurned(delayTimeTurned({1, 0}, 1, bpm), 127, bpm);   // the knob's right end
+            int seen = 0, turns = 0;
+            bool only = true;
+            for (;; ++turns) {
+                seen |= 1 << t.mode;
+                const DelayTime to = delayTimeTurned(t, way, bpm);
+                if (to.mode == t.mode && to.time == t.time) break;
+                only = only && (ms(to, bpm) > ms(t, bpm)) == (way > 0) && (delayTimeBar(to, bpm) > delayTimeBar(t, bpm)) == (way > 0) && turns < 200;
+                if (!only) break;
+                t = to;
+            }
+            ok(only && (seen & 0xfe) == 0xfe, std::to_string(bpm) + " BPM, " + (way > 0 ? "longer" : "shorter") + " at every click and past all seven lengths, " + std::to_string(turns) + " clicks");
+            const float end = delayTimeBar(t, bpm);
+            ok(std::fabs(end - (way > 0 ? 1.0f : 0.0f)) < 1e-4f, "and it ends at the end: " + std::to_string(end));
+        }
+    for (int v = 0; v < 128; ++v)
+        for (const int way : {1, -1}) {
+            const DelayTime t = {0, (int16_t)v}, to = delayTimeTurned(t, way, 118);
+            if (to.mode || to.time != v) if ((ms(to, 118) > ms(t, 118)) != (way > 0)) ok(false, "from a stored " + std::to_string(v) + " the wrong way");
+        }
     Open o(MixPages::SendA);
-    for (int k = 0; k < 10; ++k) o.turn(kTime, -1);
+    o.r.pj->bpm = 118;
+    o.r.pj->grounds[o.r.tp.pat].bpm = kFollowBpm;
+    o.fx().delay[0] = 7;
     float bar = -1.0f;
-    for (const char* l : {"1/16T", "1/16", "1/8T", "1/16.", "1/8", "1/8.", "1/4", "20 ms", "21 ms"}) {
+    for (const char* l : {"1/16T", "1/16", "1/8T", "1/16.", "1/8", "1/8.", "1/4"}) {
         ok(o.value(kTime) == l && o.cell(kTime).bar > bar, std::string("TIME: ") + l + ", shown " + o.value(kTime));
         bar = o.cell(kTime).bar;
         o.turn(kTime, 1);
     }
+    ok(std::atoi(o.value(kTime).c_str()) > 508 && std::atoi(o.value(kTime).c_str()) < 540, "past 1/4 (508 ms) it goes on longer: " + o.value(kTime));
     o.turn(kTime, 200);
-    ok(o.value(kTime) == "1000 ms" && o.cell(kTime).bar == 1.0f, "TIME ends at a second: " + o.value(kTime));
-    o.turn(kTime, -127); o.turn(kTime, -50);
+    ok(o.value(kTime) == "1000 ms" && o.cell(kTime).bar > 0.9999f, "TIME ends at a second: " + o.value(kTime));
+    o.turn(kTime, -127);
     ok(o.value(kTime) == "1/4", "a fast turn down stops at the longest length: " + o.value(kTime));
+    for (int k = 0; k < 7; ++k) o.turn(kTime, -1);
+    ok(o.value(kTime).find(" ms") != std::string::npos && o.fx().delay[0] == 0, "before 1/16T (85 ms) a shorter one: " + o.value(kTime));
+    o.turn(kTime, -127);
+    ok(o.value(kTime) == "20 ms" && o.cell(kTime).bar == 0.0f, "down to 20 ms: " + o.value(kTime));
+    o.turn(kTime, 127);
+    ok(o.value(kTime) == "1/16T", "a fast turn up stops at the shortest length: " + o.value(kTime));
 }
 
 void clearAndOff() {

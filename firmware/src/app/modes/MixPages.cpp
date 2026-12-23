@@ -40,17 +40,17 @@ const MixPages::Knob* MixPages::knobs() const {
         {{M, 0, nullptr}, none, none, none, none, none, none, none}};
     static constexpr Knob kEq[] = {{L, (int8_t)BD::LaneLow, nullptr}, {L, (int8_t)BD::LaneMid, nullptr}, {L, (int8_t)BD::LaneHigh, nullptr}, none, {F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, none};   // the lane's, and under them everything's
     static constexpr Knob kComp[] = {{F, comp(1), nullptr}, {F, comp(2), nullptr}, {F, comp(3), nullptr}, {F, comp(4), nullptr},
-                                     {F, comp(7), "LOW CUT"}, {F, comp(5), "MAKE-UP"}, none, {MixerMode::MixComp, 0, nullptr}};
+                                     {F, comp(7), nullptr}, {F, comp(5), nullptr}, none, {MixerMode::MixComp, 0, nullptr}};
     static constexpr Knob kPump[] = {{F, comp(kFxDuckSource), "PUSHED BY"}, {F, comp(kFxDuckRelease), "LENGTH"}, {F, comp(kFxFollow), nullptr}, {F, comp(kFxDuckDepth), "DEPTH"},
                                      none, none, none, {L, (int8_t)BD::LanePump, nullptr}};
     constexpr Knob share = {L, (int8_t)BD::SendA, nullptr};   // the lane's send into this slot (bindings() names the slot)
     constexpr Knob named = {Preset, 0, nullptr};
     static constexpr Knob kSend[SLOT_EFFECTS][2][FxMode::kKnobs] = {   // count-ok: as above
-        {{{Time, 0, nullptr}, {F, delay(2), nullptr}, {F, delay(3), nullptr}, {F, delay(4), nullptr}, {F, delay(5), nullptr}, {F, delay(6), "LOW CUT"}, {F, delay(kFxCharacter), nullptr}, share},
+        {{{Time, 0, nullptr}, {F, delay(2), nullptr}, {F, delay(3), nullptr}, {F, delay(4), nullptr}, {F, delay(5), nullptr}, {F, delay(6), nullptr}, {F, delay(kFxCharacter), nullptr}, share},
          {{M, 0, nullptr}, named, none, {F, delay(kReturn), nullptr}, none, none, none, none}},
         {{{F, reverb(0), nullptr}, {F, reverb(1), nullptr}, {F, reverb(2), nullptr}, {F, reverb(3), nullptr}, {F, reverb(5), nullptr}, {F, reverb(6), nullptr}, {F, reverb(kFxCharacter), nullptr}, share},
          {{M, 0, nullptr}, named, {F, reverb(4), nullptr}, {F, reverb(kReturn), nullptr}, none, none, none, none}},
-        {{{F, chorus(0), nullptr}, {F, chorus(1), nullptr}, {F, chorus(2), nullptr}, {F, chorus(3), nullptr}, {F, chorus(4), nullptr}, {F, chorus(5), nullptr}, {F, chorus(6), "LOW CUT"}, share},
+        {{{F, chorus(0), nullptr}, {F, chorus(1), nullptr}, {F, chorus(2), nullptr}, {F, chorus(3), nullptr}, {F, chorus(4), nullptr}, {F, chorus(5), nullptr}, {F, chorus(6), nullptr}, share},
          {{M, 0, nullptr}, named, none, {F, chorus(kReturn), nullptr}, none, none, none, none}}};
     static_assert(sizeof(kEq) == sizeof(kNone) && sizeof(kComp) == sizeof(kNone) && sizeof(kPump) == sizeof(kNone), "eight knobs a page");
     switch (page_) {
@@ -150,6 +150,7 @@ void MixPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindin
 }
 
 // DELAY's TIME as it is heard: a step lock's, else the song's
+int MixPages::tempo() const { return bpmOf(p_.project(), p_.pattern()); }
 static DelayTime timeNow(const FxMode& fx) { return {(int16_t)fx.shown(delay(0)), (int16_t)fx.shown(delay(1))}; }
 
 bool MixPages::describe(const Bind& b, int i, Cell& c) const {
@@ -173,7 +174,7 @@ bool MixPages::describe(const Bind& b, int i, Cell& c) const {
         c.label.add("TIME");
         if (t.mode) formatFx(c.value, fxDef(FX_DELAY, 0), t.mode);
         else formatFx(c.value, fxDef(FX_DELAY, 1), t.time);
-        c.bar = delayTimeBar(t);
+        c.bar = delayTimeBar(t, tempo());
         return true;
     }
     if (!fx_.describe(b, c)) return false;
@@ -215,7 +216,7 @@ void MixPages::turnPreset(int d) {
 }
 
 void MixPages::turnTime(int d) {
-    const DelayTime was = timeNow(fx_), to = delayTimeTurned(was, d);
+    const DelayTime was = timeNow(fx_), to = delayTimeTurned(was, d, tempo());
     if (to.time != was.time) fx_.put(delay(1), to.time);
     if (to.mode != was.mode) fx_.put(delay(0), to.mode);
 }
@@ -225,8 +226,8 @@ bool MixPages::gap(const Bind& b, float& g) const {
     if (b.id == Model) { g = 1.0f / (float)(models() - 1); return true; }
     if (b.id == Time) {
         const DelayTime t = timeNow(fx_);
-        g = delayTimeBar(delayTimeTurned(t, 1)) - delayTimeBar(t);
-        if (g <= 0.0f) g = delayTimeBar(t) - delayTimeBar(delayTimeTurned(t, -1));
+        g = delayTimeBar(delayTimeTurned(t, 1, tempo()), tempo()) - delayTimeBar(t, tempo());
+        if (g <= 0.0f) g = delayTimeBar(t, tempo()) - delayTimeBar(delayTimeTurned(t, -1, tempo()), tempo());
         return true;
     }
     return fx_.gap(b, g);
@@ -235,7 +236,7 @@ bool MixPages::gap(const Bind& b, float& g) const {
 float MixPages::bar(const Bind& b) const {
     if (b.id == Model) return (float)model() / (float)(models() - 1);
     if (b.id == Preset) return preset() < 0 ? 0.0f : (float)preset() / (float)(presets() - 1);
-    if (b.id == Time) return delayTimeBar(timeNow(fx_));
+    if (b.id == Time) return delayTimeBar(timeNow(fx_), tempo());
     return fx_.bar(b);
 }
 

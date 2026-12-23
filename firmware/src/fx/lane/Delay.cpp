@@ -62,6 +62,14 @@ void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
 DBOY_COLD float timeMs(int time, float bpm) { return time < kFree ? kMs[time] : kBeats[time - kFree] * 60000.0f / fmaxf(bpm, 20.0f); }
 
+DBOY_COLD Real real(const int16_t* v, int k) {
+    switch (k) {
+        case TONE: return {expo(v[TONE], 500.0f, 14000.0f) * (v[MODEL] == TAPE ? 1.0f - 0.6f * ((float)v[AGE] * 0.001f) : 1.0f), In::Hz};
+        case LOW_CUT: return {expo(v[LOW_CUT], 20.0f, 1500.0f), In::Hz};
+        default: return {};
+    }
+}
+
 DBOY_COLD void set(void* p, const int16_t* v, float bpm) {
     State& s = *(State*)p;
     const float c = (float)(v[MODEL] == TAPE ? v[AGE] : v[CRUSH]) * 0.001f;
@@ -69,8 +77,8 @@ DBOY_COLD void set(void* p, const int16_t* v, float bpm) {
     while (samples > kMostBack - 800.0f) samples *= 0.5f;   // (a half note under 83 BPM: the quarter, which is still in time; 800: MOD and TAPE swing about it)
     s.to = samples;
     s.fbTo = (float)v[FEEDBACK] * 0.001f * kMostFeedback;
-    s.toneTo = corner(expo(v[TONE], 500.0f, 14000.0f) * (v[MODEL] == TAPE ? 1.0f - 0.6f * c : 1.0f), s.sr);
-    s.cutTo = corner(expo(v[LOW_CUT], 20.0f, 1500.0f), s.sr);
+    s.toneTo = corner(real(v, TONE).x, s.sr);
+    s.cutTo = corner(real(v, LOW_CUT).x, s.sr);
     s.mod = (float)v[MOD] * 0.001f * 0.004f * s.sr;   // up to 4 ms
     if (v[MODEL] == LORES && s.model != LORES) s.holdPh = 1.0f;   // it holds a new sample at once, not the one it had when it last ran
     s.model = v[MODEL];
@@ -187,7 +195,8 @@ extern const EffectDesc kDelay;
 constexpr EffectDesc kDelay = {
     core::unit::LaneDelay, "DELAY", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kRing * sizeof(int16_t), 1.6f,
     {{TIME, 6}, {FEEDBACK, 1000}, {TONE, 1000}, {kNoValue, 0}},   // count-ok: how far a mover takes each
-    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0])};
+    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
+    false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kDelay), "DELAY fits its unit");
 
 }  // namespace lane

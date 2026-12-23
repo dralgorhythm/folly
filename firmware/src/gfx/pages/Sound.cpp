@@ -155,7 +155,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     constexpr int kGridRows = 6;   // the faint rules behind the picture, as drawSound's
     if (!views::backdropOf(so.engine)) for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x241e19);
     Text t;
-    if (page == kFaceColour || page == kFaceColourDeep) {
+    if (page == kFaceColour) {
         int16_t v[engines::colour::kParams];
         for (int i = 0; i < engines::colour::kParams; ++i) v[i] = (int16_t)(pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i]) : so.colour[i]);
         namespace col = engines::colour;

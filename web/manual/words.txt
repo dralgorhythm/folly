@@ -69,15 +69,10 @@ FILTER: Left of the middle closes a low-pass, right opens a high-pass. The middl
 RESO: Rings at the filter's edge.
 ENV: How far each hit pushes the filter.
 DRIVE: Warm at first, then dirty, about as loud as before.
-LEVEL: The lane's volume.
-PAN: Left or right.
-DELAY: How much goes to send A, a delay unless you change it.
-REVERB: How much goes to send B, a reverb unless you change it.
 ENV DECAY: How long the filter's push lasts.
 BITS: Fewer bits: grainy, then broken.
 RATE: A lower sample rate: hollow, then ringing.
 DRIFT: Makes each hit a little different.
-DUCK: How far this sound dips when the kick plays. The FX page's DUCK row picks another lane to do it.
 
 [MOD]
 TO: What it moves: FILTER, PITCH, PAN, LEVEL, a send, one of the engine's own four, or a sample's CUTOFF.
@@ -203,7 +198,7 @@ DEPTH: Scales every lane's PUMP at once.
 PUMP: How far the lane you picked goes down.
 
 [MIX EFFECT A]
-TIME: The time between echoes: the lengths that follow the tempo, then free time.
+TIME: The time between echoes, short to long. The lengths that follow the tempo stand between the shortest free times and the longest.
 FEEDBACK: How many times the echo comes back.
 TONE: How bright the echoes are.
 SPREAD: How wide the echoes sit.
@@ -324,7 +319,7 @@ CUTOFF: Where the filter sits.
 RESO: Rings at its edge.
 DRIVE: Pushes into it.
 ENV AMT: How far the envelope opens it.
-HPF: Takes the bottom away.
+LOW CUT: Takes the bottom away.
 ENV AMT+: More of that envelope.
 WHEEL: How far a MIDI keyboard's mod wheel opens it.
 
@@ -381,7 +376,7 @@ SPREAD: Pulls its notes together or apart.
 WAVE: Bright squares or soft triangles.
 RING: Its notes rub against each other.
 NOISE: Hiss.
-HPF: Takes the bottom away.
+LOW CUT: Takes the bottom away.
 LO FREQ: Where the lower band sits.
 LO RES: How narrow it is.
 LO DECAY: How long it lasts.
@@ -602,6 +597,8 @@ SPRING: The twang of an old amp.
 CLOUD: A wash with an octave shimmering above it.
 
 [messages]
+EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:OK}}, {{knob:FX/EFFECT}} to `EMPTY`.
+AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
 ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
 NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.
