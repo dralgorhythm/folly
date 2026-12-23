@@ -9,6 +9,7 @@
 #include "gfx/pages/Surface.h"
 #include "gfx/scenes/EffectScenes.h"
 #include "gfx/scenes/Scene.h"
+#include "gfx/scenes/Theatre.h"
 #include "views/WorldView.h"
 
 // The pages beside MIX (app/modes/MixPages.h): what is done to every lane, each as a place edge to edge under its title.

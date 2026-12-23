@@ -73,6 +73,10 @@ const char* MixPages::name() const {
 }
 
 void MixPages::title(Text& t) const {
+    if (page_ == Pump && p_.curSound() == p_.project().fx.comp[kFxDuckSource]) {   // (it pushes the others, and has no PUMP itself)
+        t.add("LANE ").num(p_.curSound() + 1).add(" PUMPS OTHERS");
+        return;
+    }
     t.add(name());
     if (models()) if (const char* const m = modelName(model()); strcmp(m, name())) t.add(GLYPH_DOT).add(m);
     t.add(page_ == SendA || page_ == SendB ? GLYPH_DOT "EVERY LANE" : GLYPH_DOT "EVERYTHING");
