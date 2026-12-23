@@ -4,7 +4,8 @@ some code) behind the firmware image, and checks it.
 
     tools/pack_image.py ELF            the build runs this: adds it, packed, to the end of the .bin beside ELF, and fails if that is more than the flash
     tools/pack_image.py ELF --check    fails when an interrupt can reach packed code or a packed table (it may cut in before the unpacking, and must not
-                                       wait for SDRAM), or a static constructor or what main() calls before the unpacking can, when packed code is called through a pointer that CALLED does not explain, and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
+                                       wait for SDRAM), or a static constructor or what main() calls before the unpacking can, or when those call a function that runs from ITCM (it is packed too, and copied there), when
+                                       packed code is called through a pointer that CALLED does not explain, and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
                                        but what the linker made (needs `pip install unicorn`). Fails too when more than HELD_MOST bytes of packed code can run while the audio
                                        is held once (app::AudioHold), and names it. Warns when its part of the SDRAM is nearly full
 
@@ -16,6 +17,7 @@ import stack_check
 
 LC, LP, PB = 3, 1, 1
 EARLY = r"^_GLOBAL__sub_I_|(IRQHandler|Fault_Handler|NMI_Handler|SysTick_Handler|HAL_\w+Callback|Error_Handler)$"   # the interrupts, and the static constructors, which run before the unpacking
+BEFORE = r"^_GLOBAL__sub_I_|^(Reset|\w+Fault|NMI|SVC|DebugMon|PendSV|SysTick)_Handler$|^Error_Handler$"   # what else runs, or can, while ITCM is still empty
 UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
 NEARLY_FULL = 0.9    # of PACKED_BYTES: every new text goes there, and past its end nothing links
@@ -43,8 +45,9 @@ def symbols(elf):
 
 
 def content(elf):
+    """What is unpacked, as the linker made it: from _siitcm on the code for ITCM, then .packed."""
     with tempfile.NamedTemporaryFile() as f:
-        subprocess.run([os.environ.get("OBJCOPY", "arm-none-eabi-objcopy"), "-O", "binary", "-j", ".packed", elf, f.name], check=True)
+        subprocess.run([os.environ.get("OBJCOPY", "arm-none-eabi-objcopy"), "-O", "binary", "-j", ".itcm", "-j", ".packed", elf, f.name], check=True)
         return open(f.name, "rb").read()
 
 
@@ -62,6 +65,43 @@ def pack(elf):
     print(f"           FLASH: {size:11d} B {room // 1024:10d} KB {size / room:10.2%}")
     if size > room:
         sys.exit("FAIL the image with its packed part is larger than the flash")
+
+
+def itcm_early(elf):
+    """[the way to a function in ITCM, which is empty until the unpacking has copied it there, from what can run before that; or to one that
+    starts a transfer whose callback runs from ITCM]"""
+    image, at = stack_check.Image(elf), symbols(elf)
+    image.link()
+    itcm = lambda a: at["_sitcm"] <= a < at["_eitcm"]
+
+    def runs_itcm(f):
+        seen, todo = {f}, [f]
+        while todo:
+            new = {t for t in image.calls[todo.pop()] if t in image.name} - seen
+            if any(map(itcm, new)):
+                return True
+            seen |= new
+            todo += new
+        return False
+    late = {m[1] for f, n in image.name.items() if (m := re.match(r"(HAL_[A-Z0-9]+[a-z]*_)\w+Callback$", n)) and runs_itcm(f)}   # HAL_I2SEx_: the sound
+    handlers = {f for f, n in image.name.items() if n.endswith("_IRQHandler") and runs_itcm(f)}   # (may be on from System_Initialize)
+    if image.ahead():   # DBOY_AUDIO_AHEAD: one that the sound's callback asks for, and nothing else
+        late.add("HAL_I2SEx_")
+        handlers = {f for f in handlers if not re.search(stack_check.AHEAD, image.name[f])}
+    arms = {f for f, n in image.name.items() if n.startswith(tuple(late)) and re.search(r"_(DMA|IT)$", n)}
+    if not arms:
+        sys.exit("FAIL no transfer whose callback runs from ITCM: tools/pack_image.py (itcm_early) finds what starts the sound by the HAL's names")
+    way = {f: (n,) for f, n in image.name.items() if re.search(BEFORE, n) or f in handlers} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
+    todo, found = list(way), [w for f, w in way.items() if itcm(f) or f in arms]
+    while todo:
+        f = todo.pop()
+        for t in image.calls[f]:
+            if t in image.name and t not in way and image.name[t] != "main":   # (main's own calls are listed above)
+                way[t] = way[f] + (image.name[t],)
+                todo.append(t)
+                if itcm(t) or t in arms:
+                    found.append(way[t])
+    return found
 
 
 def reached(elf):
@@ -84,7 +124,7 @@ def reached(elf):
     table = {a: n for n, a in at.items() if packed(a) and n != "_spacked"}   # (a text has no name of its own: an interrupt may hold a pointer to one)
     held = tables(elf)
     found, seen = set(), set()
-    todo = [(f, a) for f, a in named(elf) if f in way and (f, a) != (at[UNPACK], at["_spacked"])]   # (where it writes to)
+    todo = [(f, a) for f, a in named(elf) if f in way and (f, a) != (at[UNPACK], at["_siitcm"])]   # (where it writes to)
     while todo:
         f, a = todo.pop()
         if a in table:
@@ -98,7 +138,7 @@ def reached(elf):
 def handed(elf):
     """{what holds the address of a packed function (a table, a virtual table, a function that hands it on): the first such function}"""
     at, image, packed = symbols(elf), open(os.path.splitext(elf)[0] + ".bin", "rb").read(), content(elf)
-    parts = (at["g_pfnVectors"], image), (at["_sdata"], image[at["_sidata"] - at["g_pfnVectors"]:][:at["_edata"] - at["_sdata"]]), (at["_spacked"], packed)
+    parts = (at["g_pfnVectors"], image), (at["_sdata"], image[at["_sidata"] - at["g_pfnVectors"]:][:at["_edata"] - at["_sdata"]]), (at["_siitcm"], packed)
     lines = subprocess.run(["arm-none-eabi-readelf", "-sWC", elf], capture_output=True, text=True, check=True).stdout.splitlines()
     rows = [(int(m[1], 16), int(m[2], 0), m[3], m[4]) for l in lines if (m := re.match(r"\s*\d+: (\w{8})\s+(\w+) (FUNC|OBJECT)\s+\w+\s+\w+\s+\w+ (.+)", l))]
     function = {a: n for a, _, kind, n in rows if kind == "FUNC"}
@@ -201,17 +241,16 @@ def named(elf):
 
 
 def unpacked(elf):
-    """(what the firmware's own unpacking leaves in SDRAM, instructions it took)"""
+    """(what the firmware's own unpacking leaves in SDRAM, nothing if ITCM has something else; instructions it took)"""
     import unicorn as u
     from unicorn import arm_const as r
     at = symbols(elf)
     mu = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB | u.UC_MODE_MCLASS)
     mu.ctl_set_cpu_model(r.UC_CPU_ARM_CORTEX_M7)
-    for base, size in ((0, 0x10000), (0x08000000, 0x100000), (0x20000000, 0x20000), (0x24000000, 0x80000), (0xC0000000, 0x1000000), (0xE0000000, 0x100000)):
+    for base, size in ((0, 0x10000), (0x08000000, 0x200000), (0x20000000, 0x20000), (0x24000000, 0x80000), (0xC0000000, 0x1000000), (0xE0000000, 0x100000)):
         mu.mem_map(base, size)
     image = open(os.path.splitext(elf)[0] + ".bin", "rb").read()
     mu.mem_write(at["g_pfnVectors"], image)
-    mu.mem_write(at["_sitcm"], image[at["_siitcm"] - at["g_pfnVectors"]:][:at["_eitcm"] - at["_sitcm"]])
     ran = [0]
     mu.hook_add(u.UC_HOOK_BLOCK, lambda _uc, _at, size, _: ran.__setitem__(0, ran[0] + size))
     stop = at["Error_Handler"] & ~1   # what it calls when the checksum is wrong
@@ -222,15 +261,22 @@ def unpacked(elf):
     mu.emu_start(at[UNPACK] | 1, back, timeout=STUCK)
     if mu.reg_read(r.UC_ARM_REG_PC) != back:
         return b"", ran[0]
-    return bytes(mu.mem_read(at["_spacked"], at["_epacked"] - at["_spacked"])), ran[0]
+    got, itcm = bytes(mu.mem_read(at["_siitcm"], at["_epacked"] - at["_siitcm"])), bytes(mu.mem_read(at["_sitcm"], at["_eitcm"] - at["_sitcm"]))
+    return got if got.startswith(itcm) else b"", ran[0]
 
 
 def check(elf):
     at = symbols(elf)
-    used, room = at["_epacked"] - at["_spacked"], at["PACKED_BYTES"]
+    used, room = at["_epacked"] - at["_siitcm"], at["PACKED_BYTES"]
     print(f"packed: {used} B of the {room} B kept for it in SDRAM ({used / room:.0%})")
     if used > NEARLY_FULL * room:
         print("::warning::What is unpacked to SDRAM nearly fills its part: double PACKED_BYTES in firmware/CMakeLists.txt before it stops linking")
+    early = itcm_early(elf)
+    for way in early:
+        print("FAIL a function in ITCM, or what starts a transfer whose callback runs there, can be called before the code is there (memory::unpack() copies it): " + " -> ".join(n[:60] for n in way))
+    if early:
+        print("Take it out of firmware/platform/itcm_functions.ld, or call it after memory::unpack().")
+        return 1
     code, read = reached(elf)
     for way in code:
         print("FAIL packed code is reached by an interrupt, or before it is unpacked: " + " -> ".join(n[:60] for n in way))

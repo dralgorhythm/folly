@@ -335,8 +335,8 @@ void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
     r.sv.now += 1500;
 }
 std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::string("FX ") + d.name + " " + d.params[fx::lane::MODEL].list[model]; }
-// CRUSH's hill and AMP's iron are the lane's sound itself and glide to it picture by picture; the hill comes up whole with a hit
-bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp; }
+// CRUSH's hill, AMP's iron and PHASER's bushes are the lane's sound itself and glide to it picture by picture; the hill comes up whole with a hit
+bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser; }
 int aliveSlot(const fx::lane::EffectDesc& d, int model) {
     Rig r;
     slotUp(r, d, model);

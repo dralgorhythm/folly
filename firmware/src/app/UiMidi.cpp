@@ -27,7 +27,7 @@ __attribute__((noinline)) void Ui::writeLearned() {
     learnedDue_ = false;
     char text[LearnedList::kTextMax];
     const int n = learned_.print(text, sizeof(text));
-    if (!card_.writeControllers(text, (size_t)n) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
+    if (!card_.writeText(CardText::Controllers, text, (size_t)n) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
 }
 
 void Ui::midiKnobs() {
@@ -75,7 +75,7 @@ void Ui::morphTo(int cc) {
 
 void Ui::readControllers() {
     char text[LearnedList::kTextMax];
-    if (card_.readControllers(text, sizeof(text))) learned_.parse(text);
+    if (card_.readText(CardText::Controllers, text, sizeof(text), false)) learned_.parse(text);
     readFinds();
     readKnock();
 }

@@ -72,6 +72,7 @@ DBOY_COLD void set(void* p, const int16_t* v, float bpm) {
     s.toneTo = corner(expo(v[TONE], 500.0f, 14000.0f) * (v[MODEL] == TAPE ? 1.0f - 0.6f * c : 1.0f), s.sr);
     s.cutTo = corner(expo(v[LOW_CUT], 20.0f, 1500.0f), s.sr);
     s.mod = (float)v[MOD] * 0.001f * 0.004f * s.sr;   // up to 4 ms
+    if (v[MODEL] == LORES && s.model != LORES) s.holdPh = 1.0f;   // it holds a new sample at once, not the one it had when it last ran
     s.model = v[MODEL];
     s.driveTo = v[MODEL] == TAPE ? 1.0f + 3.0f * c : 1.0f;
     s.wow = v[MODEL] == TAPE ? 0.003f * c : 0.0f;

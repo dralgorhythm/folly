@@ -48,7 +48,7 @@ MEMORY
 {
   ITCMRAM (xrw)    : ORIGIN = 0x00000100,   LENGTH = 64K - 0x100   /* 0x0-0xFF is an MPU no-access null-pointer trap (memory/Mpu.cpp) */
   DTCMRAM (xrw)    : ORIGIN = 0x20000000,   LENGTH = 128K
-  FLASH    (rx)    : ORIGIN = 0x08020000,   LENGTH = 896K  /* 0x08020000 1024K */
+  FLASH    (rx)    : ORIGIN = 0x08020000,   LENGTH = FLASH_BYTES   /* what the bootloader leaves of 1024K: 896K (firmware/CMakeLists.txt) */
   RAM_D1  (xrw)    : ORIGIN = 0x24000000,   LENGTH = 320K
   RAM_D2  (xrw)    : ORIGIN = 0x30000000,   LENGTH = 32K
   RAM_D3  (xrw)    : ORIGIN = 0x38000000,   LENGTH = 16K
@@ -67,8 +67,9 @@ SECTIONS
   } >FLASH
 
   /* The functions that miss the I-cache most run from ITCM (zero wait states). The list is picked by
-     tools/gen_itcm.py (itcm_functions.ld); the startup code copies the section from flash before main(). It comes
-     BEFORE .text so these input sections are not claimed by *(.text*). */
+     tools/gen_itcm.py (itcm_functions.ld); it is packed in flash with .packed, unpacked to the start of PACKED and
+     copied from there (memory/Packed.cpp), so nothing before memory::unpack() may call it. It comes BEFORE .text so these input
+     sections are not claimed by *(.text*). */
   _siitcm = LOADADDR(.itcm);
   .itcm :
   {
@@ -79,7 +80,7 @@ SECTIONS
     INCLUDE itcm_functions.ld
     . = ALIGN(4);
     _eitcm = .;
-  } >ITCMRAM AT> FLASH
+  } >ITCMRAM AT> PACKED
 
   /* The static constructors: they run before SDRAM exists, so .packed must not claim them */
   .startup :

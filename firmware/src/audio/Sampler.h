@@ -86,6 +86,7 @@ class Sampler {
     void setWheel(float v) { wheel_ = v; }
     void setPressure(float v) { pressure_ = v; }
     void stopAll();                              // a fast fade on everything
+    void turnOld(float by);                      // the hits older than the last render, by this gain
     void stopReading(const int16_t* lo, const int16_t* hi);   // the same on the hits whose sample lies in [lo, hi)
     void cut(int cutLane);                       // a fast fade on one lane's slices
     int active() const;          // hits sounding
@@ -152,6 +153,7 @@ class Sampler {
     Voice* v_[kVoices] = {};   // a slot holds a pool voice while its hit sounds (nullptr: idle)
     SamplerPool* pool_ = nullptr;
     uint32_t gen_ = 1, age_ = 0;
+    uint32_t ageWas_[2] = {};    // age_ at the last render and the one before (turnOld)   // count-ok: now and before
     float bend_ = 0, cut_ = 0, wheel_ = 0, pressure_ = 0;
 };
 

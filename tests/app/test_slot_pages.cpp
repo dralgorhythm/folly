@@ -269,6 +269,53 @@ void stepLocks() {
     ok(p.in(1).effect == LaneCrush && p.ground().nLocks == 1 && p.ground().locks[0].key == slotLockKey(p.slots().places()[1], fx::lane::WET), "and UNDO brings both back, to the place the visit began at");
 }
 
+// What an effect left behind in the song (its steps' locks in any Ground, its movers, where it is off) is there again when the hand comes back to it, and
+// a key pressed at once is no gesture between the two
+void comesBackWhole() {
+    Player p;
+    p.r.holds(kBass, 1, LaneRoom);
+    p.r.holds(kBass, 0, LaneCrush);
+    p.press(Key::ModK);
+    p.press(Key::Right);
+    const int record = p.slots().places()[1];
+    for (const int g : {0, 2}) for (int step = 0; step < 16; step += 4)
+        for (const int value : {(int)fx::lane::WET, 2}) setLock(p.r.pj->grounds[g], stepPos(kBass, step), slotLockKey(record, value), (int16_t)(100 + step + value));
+    setLock(p.r.pj->grounds[2], stepPos(kBass, 4), slotLockKey(p.slots().places()[0], 2), 7);   // (the crush's)
+    p.r.pj->grounds[1].laneFxOff |= laneFxBit(kBass, record);
+    Mover& m = p.r.pj->sounds[kBass].movers[1];
+    m.source = moverWave((audio::Wave)0);
+    m.target = slotTarget(record, 1);
+    m.depth = 500;
+    m.rate = 96;
+    p.r.ui->undoing().start();   // (written here, not by a hand)
+    p.press(Key::Ok);
+    const auto was = std::make_unique<Project>(*p.r.pj);
+    const auto same = [&] { return !memcmp(was.get(), p.r.pj, sizeof(Project)); };
+    const int undos = p.r.ui->undoing().undos();
+    p.turn(kEffect, 1);
+    p.rest(400);
+    ok(p.in(1).effect != LaneRoom && !moved(p.r.pj->sounds[kBass].movers, cap::kMovers, slotTarget(record, 1)) && p.r.pj->grounds[2].nLocks == 1, "another effect: none of what was the first one's");
+    p.turn(kEffect, 1);
+    p.rest(400);
+    p.turn(kEffect, -2);
+    p.turn(kEffect, -1);
+    p.rest(400);
+    p.choose("ROOM");
+    ok(same(), "and back at the first: the song as it was, its locks, movers and marks with it");
+    p.turn(kEffect, 1);
+    p.rest(200);
+    ok(p.in(1).effect != LaneRoom, "landed");
+    p.r.key(Key::Ok);   // (at once)
+    const auto then = std::make_unique<Project>(*p.r.pj);
+    p.rest(2000);
+    ok(p.r.ui->undoing().undos() == undos + 1 && p.r.ui->undoing().late() == 0, "a key straight after is no step of UNDO");
+    p.press(Key::SongK);
+    ok(same(), "one UNDO brings all of it back");
+    p.r.shiftKey(Key::SongK);
+    p.rest(400);
+    ok(!memcmp(then.get(), p.r.pj, sizeof(Project)), "and one REDO");
+}
+
 void severalLanes() {
     Player p;
     p.r.holds(kBass, 0, LaneCrush);
@@ -388,6 +435,7 @@ int main() {
     tempKeepsSetup();
     offInAGround();
     stepLocks();
+    comesBackWhole();
     severalLanes();
     copiesToAnotherLane();
     moversByHand();

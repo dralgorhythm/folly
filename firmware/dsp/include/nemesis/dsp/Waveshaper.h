@@ -27,12 +27,11 @@ namespace nemesis::dsp
     class AdaaSoftClip
     {
     public:
-        // Clears the one-sample memory (x[n-1] and its cached antiderivative). Call before
+        // Clears the one-sample memory (x[n-1]). Call before
         // use; there is no sample-rate state (ADAA works in the sample domain).
         void reset() noexcept
         {
             x1_ = 0.0;
-            f1x1_ = antiderivative1 (0.0); // == 0
         }
 
         // Processes one sample. Hot path: inline, pure arithmetic (no libm) so it inlines
@@ -42,28 +41,26 @@ namespace nemesis::dsp
         float processSample (float x) noexcept
         {
             const Real x0 = static_cast<Real> (x);
-            const Real diff = x0 - x1_;
-            const Real f1x0 = antiderivative1 (x0);
-
             Real y;
-            if (fork::kApprox && x0 < 1.0 && x0 > -1.0 && x1_ < 1.0 && x1_ > -1.0) // FIREFORK N2: the closed form inside the knee
+            // FIREFORK N2: the closed form inside the knee, and the flat where both samples stand past it: the divided difference is
+            // left for the few that cross (#1384)
+            if (fork::kApprox && x0 < 1.0 && x0 > -1.0 && x1_ < 1.0 && x1_ > -1.0)
                 y = (x0 + x1_) * (0.5 - (x0 * x0 + x1_ * x1_) * (1.0 / 12.0));
-            else if (diff > kEps || diff < -kEps)
-                y = (f1x0 - f1x1_) / diff;
+            else if (x0 >= 1.0 && x1_ >= 1.0)
+                y = 2.0 / 3.0;
+            else if (x0 <= -1.0 && x1_ <= -1.0)
+                y = -2.0 / 3.0;
             else
-                y = shape (0.5 * (x0 + x1_));
+            {
+                const Real diff = x0 - x1_;
+                if (diff > kEps || diff < -kEps)
+                    y = (antiderivative1 (x0) - antiderivative1 (x1_)) / diff;
+                else
+                    y = shape (0.5 * (x0 + x1_));
+            }
 
             x1_ = x0;
-            f1x1_ = f1x0;
             return static_cast<float> (y);
-        }
-
-        // [T-CMP-37 L3] The two ADAA doubles (x[n-1], F1 (x[n-1])) as values, for the lane-wise drive to take in and give back.
-        [[nodiscard]] std::array<Real, 2> state() const noexcept { return { x1_, f1x1_ }; }
-        void setState (const std::array<Real, 2>& s) noexcept
-        {
-            x1_ = s[0];
-            f1x1_ = s[1];
         }
 
         // Memoryless cubic soft clip f(x). Exposed for reuse and for tests to build the
@@ -106,7 +103,6 @@ namespace nemesis::dsp
         static constexpr Real kEps = 1.0e-5;
 
         Real x1_ = 0.0; // previous input x[n-1]
-        Real f1x1_ = 0.0; // cached F1(x[n-1]) to avoid recomputing the antiderivative
     };
 
     // [D-M-0571 S5R] The in-loop drive's BOUND, faded in with the drive: Scream/Acid/Soviet/Classic/Reed (setLoopDrive)
