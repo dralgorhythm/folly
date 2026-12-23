@@ -12,7 +12,7 @@ inline constexpr CardDef kDeck[] = {   // (inline: one copy in the image, howeve
     {9, CardSuit::Starter, CardSlot::None, 0, 0, 0, "Bare Bones", "Just the frame. You build the house.", "Steps only: kick, snare, hat. No worlds. 120 BPM."},
     {10, CardSuit::Starter, CardSlot::None, 0, 0, 0, "Slow Burn", "Low flame, long night.", "Fireflies on A, Sandpile on B, resting Energy low. 90 BPM."},
     {11, CardSuit::Starter, CardSlot::None, 0, 0, 0, "Two Weathers", "A storm on the left, still air on the right.", "Aftershock on A, Fireflies on B, split across the kit. 124 BPM."},
-    {12, CardSuit::Starter, CardSlot::None, 0, 0, 0, "Hall of Echoes", "Every clap comes back a little smaller.", "Aftershock on A echoes the clap and rim. 96 BPM, swung."},
+    {12, CardSuit::Starter, CardSlot::None, 0, 0, 0, "Hall of Echoes", "Every clap comes back a little smaller.", "Aftershock on A answers the clap and rim. 96 BPM, swung."},
     {13, CardSuit::Dare, CardSlot::When, 0, 1, 0, "Nothing on the One", "Leave the front door open.", "Masks beat one on all lanes."},
     {14, CardSuit::Dare, CardSlot::When, 0, 1, 1, "Nap Time", "The busy one lies down for a bit.", "Halves the rate of the busiest lane."},
     {15, CardSuit::Dare, CardSlot::When, 0, 1, 2, "Espresso", "The quiet one had a strong coffee.", "Doubles the rate of the quietest lane."},

@@ -13,7 +13,7 @@ html:has(.guide){scroll-padding-top:0}
 .guide h1{font-size:76px;line-height:1.05;letter-spacing:-.01em;margin-bottom:22px}
 .guide h2{margin-bottom:8px}
 .guide a.btn{margin:14px 6px 0 0}
-.big{font-size:21px;line-height:1.42;max-width:29em}
+.big{font-size:21px;line-height:1.42;max-width:29em} .big+.txt{margin-top:14px}
 .txt{max-width:35em}
 .txt+.txt{margin-top:10px}
 .btn+.txt{margin-top:18px}
