@@ -28,6 +28,12 @@ export const engines = {
 export const echoes = { DIGITAL: "clean", PINGPONG: "side to side", TAPE: "wears out", LORES: "rougher each time", REVERSE: "backwards", PITCH: "climbs, or falls" };
 export const rooms = { HALL: "large, smooth", PLATE: "dense, bright", ROOM: "small, close", SPRING: "an old amp", CLOUD: "with an octave above" };
 
+// What a lane can hold on FX
+export const laneEffects = {
+  DELAY: "its own echo", ROOM: "walls close by", CHORUS: "two of it, drifting", CRUSH: "crumbles", AMP: "loud, in a box",
+  PHASER: "a slow sweep", STUTTER: "says it again", RESONATOR: "rings in your key",
+};
+
 // Four cards that have a drawing, by the names they carry
 export const cards = {
   "Wrong Foot": ["foot", "The lane you're on gets seven steps to the bar's sixteen."],
@@ -54,17 +60,17 @@ export const lessons = {
 const play = "#d2603a", page = "#3f7ea6", move = "#8b6aa5", sound = "#4d8a68", hold = "#c24d6b", plain = "#9fb0bb";
 export const left = {
   STOP: ["Stop", "", play], PLAY: ["Play", "", play], REC: ["Record", "what you tap", play],
-  PRINT: ["Print", "what a lane played becomes steps", move], "LANE UP": ["Lane up", "", move], CLEAR: ["Clear", "", move],
+  PRINT: ["Print", "what a lane played becomes steps", move], "LANE UP": ["Lane up", "", move], CLEAR: ["Clear", "hold, turn: a knob goes home", move],
   "FACE BACK": ["Back", "the part before", move], OK: ["OK", "yes, that one", move], "FACE ON": ["On", "the next part, on the bar", move],
   COPY: ["Copy", "a lane", move], "LANE DOWN": ["Lane down", "", move], PASTE: ["Paste", "", move],
   MUTE: ["Mute", "hold, tap lanes", hold], FILL: ["Fill", "hold: it builds. Let go: it lands", hold], TEMP: ["Temp", "hold, turn, let go: all back", hold],
-  HAND: ["Hand", "hold to see your cards", plain],
+  KNOBS: ["Knobs", "hold and turn: big steps, or a new choice", plain],
 };
 export const right = {
   PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "tried in the song", page], MIX: ["Mix", "your lanes, on a stage", page],
-  WORLD: ["World", "", sound], SOURCE: ["Source", "who plays this lane", sound], STEP: ["Step", "lane keys become steps", sound],
+  WORLD: ["World", "", sound], SOURCE: ["Source", "who plays this lane, how fast", sound], STEP: ["Step", "lane keys become steps", sound],
   EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter and grit", sound],
-  MOD: ["Movers", "a sound that moves by itself", sound], FX: ["Effects", "three on each lane", sound], DECK: ["Deck", "cards and song order", sound],
-  HOME: ["Home", "the ten lanes", plain], INFO: ["Info", "key and chords", plain], UNDO: ["Undo", "256 back", plain],
+  MOD: ["Movers", "a sound that moves by itself", sound], FX: ["Effects", "three on each lane", sound], DECK: ["Deck", "hold: your cards. Tap: song order too", sound],
+  HOME: ["Home", "the ten lanes. Hold: the Grounds", plain], INFO: ["Info", "key and chords", plain], UNDO: ["Undo", "256 back", plain],
   SHIFT: ["Shift", "hold: the screen names every key", plain],
 };

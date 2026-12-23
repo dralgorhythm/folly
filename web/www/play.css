@@ -33,7 +33,7 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
   .online #plate .key .nm{display:block;font:400 14px/16px var(--read);color:#b9bec7;pointer-events:none}
   .online #plate .key.down{transform:translateY(2px);background:#33363c;box-shadow:0 0 0 1.5px #8a909b}
   .online #plate .key.kept{color:#ffc04d;box-shadow:0 0 0 2px #ffc04d}
-  .online #plate :is([data-key=HAND],[data-key=FILL],[data-key=TEMP],[data-key=PLAY],[data-key=SHIFT],.step),.online #plate.open .key{display:flex}
+  .online #plate :is([data-key=KNOBS],[data-key=FILL],[data-key=TEMP],[data-key=PLAY],[data-key=SHIFT],.step),.online #plate.open .key{display:flex}
   .online #plate .step{margin:0 1.5px;border-radius:8px;background:linear-gradient(#54575e,#33353a 55%,#404349);box-shadow:0 0 0 1px #4a4d54,0 3px 5px #0008}
   .online #plate .step.down{background:#6a6e77}
   .online #plate .step .led{width:9px;height:9px;box-shadow:0 0 0 3px #0a0a0b}
@@ -72,15 +72,21 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
   .online #plate [data-key=LEFT]{grid-area:4/1/auto/span 9} .online #plate [data-key=RIGHT]{grid-area:4/26/auto/span 9}
   .online #plate #pageName{display:grid;place-items:center;grid-area:4/10/auto/span 16;font:400 21px/1 var(--hand)}
   .online #plate #allKeys{grid-area:4/42/auto/-1;margin:4px}
-  .online #plate [data-key=HAND]{grid-area:5/1/auto/span 15} .online #plate [data-key=FILL]{grid-area:5/16/auto/span 15} .online #plate [data-key=TEMP]{grid-area:5/31/auto/span 15} .online #plate [data-key=MUTE]{grid-area:5/46/auto/span 15}
+  .online #plate [data-key=KNOBS]{grid-area:5/1/auto/span 15} .online #plate [data-key=FILL]{grid-area:5/16/auto/span 15} .online #plate [data-key=TEMP]{grid-area:5/31/auto/span 15} .online #plate [data-key=MUTE]{grid-area:5/46/auto/span 15}
   .online #plate [data-key=SHIFT]{grid-area:6/1/auto/span 15} .online #plate [data-key=PLAY]{grid-area:6/16/auto/span 30} .online #plate [data-key=UNDO]{grid-area:6/46/auto/span 15}
   .online #plate:not(.open) [data-key=PLAY] svg{width:42px;height:42px}
   .online #plate .step{grid-row:7;grid-column:span 6;margin-top:6px}
-  .online #plate.open{grid-template-rows:auto 46px repeat(6,minmax(36px,1fr)) minmax(56px,104px)}
-  .online #plate.open :is(.enc,#pageName){display:none}
-  .online #plate.open .key:not(.step){grid-area:calc(3 + var(--r))/calc(1 + var(--c) * 10)/auto/span 10}
-  .online #plate.open [data-key=HAND]{--r:5;--c:0} .online #plate.open [data-key=SHIFT]{--r:5;--c:5}
-  .online #plate.open .bezel{grid-row:1} .online #plate.open #allKeys{grid-row:2} .online #plate.open .step{grid-row:9}
+  /* opened, the knobs stay: a page's key is held while a knob is turned. "Close" stands between Knobs and Shift */
+  .online #plate.open{--knob:44px;grid-template-rows:50px auto 50px repeat(6,minmax(36px,1fr)) minmax(56px,104px)}
+  .online #plate.open #pageName{display:none}
+  .online #plate.open .key:not(.step){grid-area:calc(4 + var(--r))/calc(1 + var(--c) * 10)/auto/span 10}
+  .online #plate.open [data-key=KNOBS]{--r:5;--c:0} .online #plate.open [data-key=SHIFT]{--r:5;--c:5}
+  .online #plate.open #allKeys{grid-area:9/11/auto/span 40;margin:1px 8px} .online #plate.open .step{grid-row:10}
+}
+
+@media (max-width:700px) and (max-height:700px) and (orientation:portrait){   /* a short phone, opened */
+  .online #plate.open{--knob:36px;row-gap:1px;grid-template-rows:40px auto 40px repeat(6,minmax(38px,1fr)) minmax(50px,60px)}
+  .online #plate.open .key svg{width:20px;height:20px} .online #plate.open .key .ch{line-height:20px}
 }
 
 /* ---- on its side: a thumb each end. Opened, the keys stand where the instrument has them */
@@ -92,14 +98,14 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
   .online #plate>*{position:absolute} .online #plate .key:not(.step){margin:0}
   .online #plate .bezel{top:52px;height:calc(var(--tall) - 92px);width:var(--shot);left:calc(50% - var(--shot) / 2)}
   .online #plate .enc{border-width:3px;left:calc(50% + (var(--i) - 1.5) * var(--shot) / 4 - var(--knob) / 2);top:9px} .online #plate .enc[data-key^=B]{top:calc(var(--tall) - 35px)}
-  .online #plate:not(.open) :is([data-key=HAND],[data-key=FILL],[data-key=TEMP]){left:var(--in);width:108px;height:calc(var(--tall) / 3 - 6px);top:calc(7px + var(--at) * var(--tall) / 3)}
-  .online #plate:not(.open) [data-key=HAND]{--at:0} .online #plate:not(.open) [data-key=FILL]{--at:1} .online #plate:not(.open) [data-key=TEMP]{--at:2}
+  .online #plate:not(.open) :is([data-key=KNOBS],[data-key=FILL],[data-key=TEMP]){left:var(--in);width:108px;height:calc(var(--tall) / 3 - 6px);top:calc(7px + var(--at) * var(--tall) / 3)}
+  .online #plate:not(.open) [data-key=KNOBS]{--at:0} .online #plate:not(.open) [data-key=FILL]{--at:1} .online #plate:not(.open) [data-key=TEMP]{--at:2}
   .online #plate:not(.open) :is([data-key=PLAY],[data-key=SHIFT],[id=allKeys]){right:var(--in);width:108px;height:calc(var(--tall) * .28 - 6px);top:calc(7px + var(--tall) * var(--at))}
   .online #plate:not(.open) [data-key=PLAY]{--at:0;height:calc(var(--tall) * .44 - 6px)} .online #plate:not(.open) [data-key=SHIFT]{--at:.44} .online #plate:not(.open) #allKeys{--at:.72}
   .online #plate .step{margin:0;bottom:8px;height:calc(var(--lanes) - 4px);--wide:calc((100% - 2 * var(--in) - 2 * var(--ends,0px)) / 10);width:calc(var(--wide) - 5px);left:calc(var(--in) + var(--ends,0px) + var(--i) * var(--wide) + 2.5px)}
   .online #plate.open .key:not(.step){margin:0;right:auto;width:calc(var(--k) - 4px);height:calc(var(--tall) / 5 - 4px);top:calc(7px + var(--r) * var(--tall) / 5);left:calc(var(--in) + var(--c) * var(--k))}
   .online #plate.open .key:is([data-key=PROJECTS],[data-key=WORLD],[data-key=EXCITE],[data-key=MOD],[data-key=HOME],[data-key=SOUNDS],[data-key=SOURCE],[data-key=BODY],[data-key=FX],[data-key=INFO],[data-key=MIX],[data-key=STEP],[data-key=COLOUR],[data-key=DECK],[data-key=UNDO]){left:auto;right:calc(var(--in) + (5 - var(--c)) * var(--k))}
-  .online #plate.open{--ends:62px} .online #plate.open [data-key=HAND]:not(.step),.online #plate.open [data-key=SHIFT]:not(.step){top:auto;bottom:8px;height:calc(var(--lanes) - 4px);width:56px}
-  .online #plate.open [data-key=HAND]:not(.step){left:var(--in)} .online #plate.open [data-key=SHIFT]:not(.step){left:auto;right:var(--in)}
+  .online #plate.open{--ends:62px} .online #plate.open [data-key=KNOBS]:not(.step),.online #plate.open [data-key=SHIFT]:not(.step){top:auto;bottom:8px;height:calc(var(--lanes) - 4px);width:56px}
+  .online #plate.open [data-key=KNOBS]:not(.step){left:var(--in)} .online #plate.open [data-key=SHIFT]:not(.step){left:auto;right:var(--in)}
   .online #plate.open #allKeys{padding:0;width:52px;height:40px;top:calc(var(--tall) - 35px);right:calc(var(--in) + 3 * var(--k))}
 }

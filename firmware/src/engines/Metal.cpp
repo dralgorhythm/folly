@@ -483,7 +483,7 @@ DBOY_COLD int keyTrim(const int16_t* params, float note) {
     return (int)lroundf(-200.0f * log10f(keyGain(P, lean::fastExp2((note - 60.0f) * (1.0f / 12.0f)))));
 }
 
-// The five presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Metal engine (S11)"). OPEN HAT is CLOSED HAT with longer decays.
+// The five presets the kernel bounds pin (tests/engines/test_metal.cpp). OPEN HAT is CLOSED HAT with longer decays.
 //              SET       TUNE SPRD WAVE       RING NOISE  HPF | LO FREQ RES DECAY LEVEL | HI FREQ RES DECAY LEVEL
 const Preset kPresets[] = {
     {"CLOSED HAT", {k808,     558, 500, kSquare,     0, 150, 1080,  1100, 300,   40, 500,  1190, 400,   60, 900}},

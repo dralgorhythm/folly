@@ -22,10 +22,10 @@ import hashlib, re, subprocess, sys
 # Read by people and agents only: a change to nothing else stops at T0.
 # docs/LEDGER.md is an input of the ARM tier (the memory ratchet), so it still runs that tier.
 DOCS = re.compile(r"^(research/|\.claude/|docs/|LICENSE)|\.md$")
-# ...except the docs the gates read: the ledger (memory ratchet, screen budgets, kernel rows) and the change manifest. They are host
-# inputs, so a ledger-only change runs T1, and merge_pr.py's stale-base rule sees main's ledger change as a host change.
+# ...except the docs the gates read: the ledger (memory ratchet, screen budgets, kernel rows). It is a host
+# input, so a ledger-only change runs T1, and merge_pr.py's stale-base rule sees main's ledger change as a host change.
 # The manual too: first_time plays its chapters.
-GATED = ("docs/LEDGER.md", "docs/CHANGE_MANIFEST.md", "web/manual/manual.md")
+GATED = ("docs/LEDGER.md", "web/manual/manual.md")
 
 
 def docs_only_path(path):
@@ -36,7 +36,8 @@ CI = [".github/workflows/ci.yml", "tools/ci_changes.py", "tools/ci_apt.sh"]
 
 # What each costly tier builds or reads. "!" drops a path under an earlier entry.
 TIERS = {
-    "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/mem_owners.py", "tools/qemu_kernels.py", "tools/itcm_cover.py", "tools/boot_check.py", "tools/stack_check.py", "tools/sample_room.py", "tools/pack_image.py", "tools/staged_build.sh", "tools/gen_itcm.py", "tools/slice_report.py", "tests/qemu"],
+    "arm": ["firmware", "docs/LEDGER.md", "tools/mem_ratchet.py", "tools/mem_owners.py", "tools/qemu_kernels.py", "tools/itcm_cover.py", "tools/boot_check.py", "tools/stack_check.py", "tools/sample_room.py", "tools/pack_image.py", "tools/staged_build.sh", "tools/gen_itcm.py", "tools/slice_report.py", "tests/qemu",
+            "content/kits/card.json"],   # what a card kit costs is measured on the ARM build (tools/board_cost.py --kits)
     "wasm": ["web", "firmware/src", "!firmware/src/board", "!firmware/src/codec",
              "!firmware/src/main.cpp", "!firmware/src/board.cpp", "firmware/dsp",
              "tests/CMakeLists.txt", "tests/share_reach.py", "tests/app", "tests/midi", "tests/play", "content", "tools/prs.py", "tools/bake_banks.cpp", "tools/ci_emsdk.sh",
@@ -98,12 +99,11 @@ def self_test():
                 return git("rev-parse", "HEAD").strip()
             a = commit("tests/x.cpp", "1")
             b = commit("docs/LEDGER.md", "1")
-            c = commit("docs/CHANGE_MANIFEST.md", "1")
+            c = commit("docs/manifest/x.md", "1")
             e = commit("docs/NOTES.md", "1")
             f = commit("research/plan.md", "1")
             assert host_hash(a) != host_hash(b), "the ledger is a host input"
-            assert host_hash(b) != host_hash(c), "the change manifest is a host input"
-            assert host_hash(c) == host_hash(e) == host_hash(f), "other docs are not"
+            assert host_hash(b) == host_hash(c) == host_hash(e) == host_hash(f), "other docs are not"
             assert not docs_only_path("docs/LEDGER.md") and not docs_only_path("web/manual/manual.md") and docs_only_path("docs/NOTES.md") and docs_only_path("tools/README.md")
         finally:
             git = real

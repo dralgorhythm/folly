@@ -94,8 +94,10 @@ class EngineLanes {
     const engines::EngineDesc* compileSpare(int lane, const int16_t* values);
     // The lane's sounding notes keep the engine patch they play now to their end, whatever the lane's values do next (they share one copy).
     void keepPatch(int lane);
+    // SLIDE: the held note glides `semis` further over `seconds`, on top of what bends its lane, and stays there. False, and nothing changes, when it is
+    // gone, has died away (under kSlideLevel) or its engine does not bend: the caller strikes the new note instead.
+    bool slide(int lane, int32_t handle, int semis, float seconds);
     void release(int lane, int32_t handle);     // a handle whose voice was taken since does nothing
-    void releaseAll(int lane);                  // every held voice of the lane goes to its release
     void endAll(int lane);                      // every voice ends through a short fade and reads nothing more (its samples are about to move)
     void stopAll(int lane);                     // every voice back to the pool now
     // The lane's engine is about to change under what it plays: its voices go now (a kit may change all ten lanes in one block, too many to play on
@@ -181,6 +183,9 @@ class EngineLanes {
     struct Locked { PatchBuf p; int8_t lane = -1; uint32_t gen = 0; };
     struct Slot { void* v = nullptr; int8_t patch = -1; bool held = false; int8_t at = 0; uint32_t order = 0; };   // patch: -1 the base, else a Locked index; at: the voice, in moves_
 
+    struct Slide { float from = 0.0f, to = 0.0f, now = 0.0f; uint32_t start = 0, len = 0; };   // octaves; samples of the lane's clock
+    static constexpr float kSlideLevel = 0.06f;   // -24 dB: a pluck that has nearly rung out would swallow the note
+
     struct Lane final : VoiceClient {
         EngineLanes* host = nullptr;
         int index = 0;
@@ -207,6 +212,7 @@ class EngineLanes {
         bool outside = false;                     // panAfter: swayed, and the gains are the caller's to lay on
         float restL = 0.0f, restR = 0.0f;         // leave()'s
         bool parted = false;                      // partNotes
+        bool slides = false;                      // a sounding note is away from the pitch it was struck at (slide)
         uint8_t calls = 1;                        // engine calls the last segment took
         int rest = 0;                             // samples of the slide still to come
         engines::ModIn mod{};
@@ -234,7 +240,8 @@ class EngineLanes {
 
     const void* patchOf(const Lane& L, const Slot& s) const { return s.patch < 0 ? L.base.b : locked_[s.patch].p.b; }
     engines::ModIn modOf(const Lane& L, const Slot& s) const;   // the lane's, with what the note adds
-    bool alike(const Lane& L, const Slot& a, const Slot& b) const { return a.patch == b.patch && (!L.parted || !memcmp(moves_[a.at].apart, moves_[b.at].apart, sizeof(NoteMove::apart))); }
+    bool alike(const Lane& L, const Slot& a, const Slot& b) const { return a.patch == b.patch && (!L.parted || !memcmp(moves_[a.at].apart, moves_[b.at].apart, sizeof(NoteMove::apart))) && (!L.slides || slides_[a.at].now == slides_[b.at].now); }
+    void slideOn(Lane& L);
     void compile(Lane& L);
     void layColour(Lane& L, uint32_t moved);  // its patch from its values (bit i: colour::Param i moved), at 0 dB with faderOutside
     void moveTo(Lane& L, float filter, float level, float pan);
@@ -286,6 +293,7 @@ class EngineLanes {
     Locked locked_[cap::kVoices];
     engines::colour::Fade fade_[cap::kColourFades];
     NoteMove moves_[cap::kVoices];
+    Slide slides_[cap::kVoices];
     PatchBuf spare_[cap::kLanes];   // compileSpare's, one a lane
 };
 

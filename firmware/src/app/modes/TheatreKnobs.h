@@ -7,8 +7,8 @@ namespace app {
 
 class FxMode;
 
-// MIX's first page: eight knobs of the lane picked, in its colour, and behind them, while SHIFT is held, eight of everything, in gold. A knob that is
-// turning stays what it is until it has rested, so SHIFT let go a moment early never lands the last clicks on the other layer.
+// MIX's first page: eight knobs of the lane picked, in its colour, and behind them, while the knob key is held, eight of everything, in gold. A knob that is
+// turning stays what it is until it has rested, so the knob key let go a moment early never lands the last clicks on the other layer.
 class TheatreKnobs final : public ModeController {
    public:
     static constexpr int kKnobs = 8;   // count-ok: the panel's
@@ -19,7 +19,6 @@ class TheatreKnobs final : public ModeController {
     bool settle(uint32_t now, bool shift);   // which layer each knob is on; true: one changed
     void turned(int i, uint32_t now);
     bool gold(int i) const { return gold_ >> i & 1; }
-    int turnedLast() const { return last_; }   // the gold knob turned last
 
     void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
     bool describe(const Bind& b, int i, Cell& c) const override;

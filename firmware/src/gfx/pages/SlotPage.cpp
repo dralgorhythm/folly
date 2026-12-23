@@ -1,5 +1,7 @@
 #include <math.h>
+#include <string.h>
 
+#include "fx/lane/Resonator.h"
 #include "gfx/Heard.h"
 #include "gfx/Names.h"
 #include "gfx/pages/FxPicture.h"
@@ -53,6 +55,59 @@ void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     scenes::lavender(cv, *views::backdropOf(core::unit::Lavender), views::backdropOf(core::unit::Lavender + kCast), heard, p, f.moves);
 }
 
+constexpr int kSinceLast = 740;   // samples of a lane's ring in a picture's time
+void stutterRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kSize = 2, kEvery = 3, kLength = 4, kSpeed = 5, kFade = 6, kTone = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    const fx::lane::EffectDesc& d = *ui.slotPages().onShow();
+    const auto real = [&](int k) { return d.real(v, k).x; };
+    scenes::Stutter t;
+    t.wet = (float)v[fx::lane::WET] * 0.001f;
+    t.size = real(kSize);
+    t.every = real(kEvery);
+    t.length = fminf(real(kLength), t.every);
+    t.speed = v[kSpeed];
+    t.fade = (float)v[kFade] * 0.001f;
+    t.corner = real(kTone);
+    t.playing = f.tp.playing && f.tp.gstep >= 0;
+    if (t.playing) t.beat = ((float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) + (float)f.tp.stepPart * (1.0f / 256.0f)) / (float)cap::kStepsPerBeat;   // count-ok: fx::lane::kPlaceBeats
+    t.bpm = fmaxf((float)f.tp.bpm, 20.0f);
+    t.share = ui.slotSweep(ui.part(), ui.slotPages().recordAt());
+    t.turning = f.turnMs < 400;
+    int head = 0, peak = 0;
+    if (const int16_t* const ring = ui.laneScope(ui.part(), head))
+        for (int i = 1; i <= kSinceLast; ++i) { const int a = abs(ring[(head - i) & (spectrum::kSamples - 1)]); peak = a > peak ? a : peak; }
+    t.peakDb = 20.0f * log10f((float)peak * (1.0f / 32768.0f) + 1e-5f);
+    scenes::orchard(cv, views::backdropOf(core::unit::Orchard + kCast), 0x4700u + (uint32_t)ui.part(), kPartHex[ui.part()], f.nowMs, t);
+}
+
+void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kModel = 1, kNote = 2, kRing = 4, kTone = 5, kWidthOf = 6, kLowCut = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    const core::ParamDef& note = ui.slotPages().onShow()->params[kNote];
+    const int lane = ui.part(), record = ui.slotPages().recordAt();
+    scenes::Sill s;
+    s.wet = (float)v[fx::lane::WET] * 0.001f;
+    s.pipes = v[kModel] != 0;
+    s.note = f.tp.playing ? ui.slotSweep(lane, record) : (float)(v[kNote] - note.lo) / (float)(note.hi - note.lo);   // (as a mover or a step has it)
+    s.ring = (float)v[kRing] * 0.001f;
+    s.tone = (float)v[kTone] * 0.001f;
+    s.width = (float)v[kWidthOf] * 0.001f;
+    s.lowCut = (float)v[kLowCut] * 0.001f;
+    int16_t plain[cap::kFxValues];
+    memcpy(plain, v, sizeof plain);
+    plain[kNote] = 0;
+    uint8_t notes[scenes::Sill::kBottles];
+    const Project& pj = ui.project();
+    fx::lane::stringNotes(plain, {(float)f.tp.bpm, (uint8_t)pj.key, (uint8_t)pj.scale}, notes);
+    int low = notes[0];
+    for (const uint8_t n : notes) low = n < low ? n : low;
+    for (int k = 0; k < scenes::Sill::kBottles; ++k) {
+        s.up[k] = notes[k] - low;
+        s.level[k] = 1.0f + 20.0f * log10f(ui.slotLevel(lane, record, k) + 1e-4f) * (1.0f / 36.0f);   // count-ok: what is 36 dB down is dark
+    }
+    const Heard heard = hear(ui, f, 0x4800u, lane);
+    scenes::windowSill(cv, views::backdropOf(core::unit::Sill + kCast), kPartHex[lane], heard.opened(), heard.dtMs(), s, f.moves);
+}
+
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_DELAY, v); }
 void fjord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_REVERB, v); }
 void reef(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_CHORUS, v); }
@@ -66,6 +121,8 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneCrush, core::unit::Television, crushSet},
     {core::unit::LaneAmp, core::unit::Forge, ampForge},
     {core::unit::LanePhaser, core::unit::Lavender, phaserField},
+    {core::unit::LaneStutter, core::unit::Orchard, stutterRecord},
+    {core::unit::LaneResonator, core::unit::Sill, resonatorSill},
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().onShow();
@@ -118,14 +175,14 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     constexpr int kY = names::kTopY + 3;
     if (!s.choosing()) {
         Text t;
-        t.add(GLYPH_OK "  ");
+        t.add(ui.upKey()).add("  ");
         s.title(t);
         chain(cv, s, acc, kY, t.c_str());
         return;
     }
     if (s.choosesPlace()) chain(cv, s, acc, kY, nullptr);
     else names::pick(cv, acc, s.choices(), [&](int i) { return s.choiceName(i); });
-    if (s.desc() || s.darkFor()) names::sign(cv, acc, GLYPH_OK "  DONE");
+    if (s.desc() || s.darkFor()) names::level(cv, acc);
 }
 
 }  // namespace gfx::page

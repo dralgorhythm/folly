@@ -7,7 +7,7 @@
 #include "audio/StealFade.h"
 #include "audio/VoicePool.h"
 #include "core/Capacity.h"
-#include "lean/LeanDsp.h"
+#include "lean/LeanOld.h"
 
 // A synth part's voices in the lean engine (tests/ref/LEAN_VOICE.md). It takes the same audio::Patch as audio::CathodePart (the panel's nine pages), so the
 // panel, the presets and the project files stay as they are; only what turns the knobs into sound changes. Voices are rendered one after the other

@@ -62,7 +62,7 @@ class Canvas {
     void curve(int x0, const int16_t* ys, int n, int thickness, uint32_t c, int fillTo = -1, uint32_t fillColor = 0, int fillAlpha = 0);
     // Vertical 1-px bars, one per column from x0: rows [lo, hi) in colour a (pick 0) or b (pick 1). A waveform in one command.
     // `wide`: each is that many pixels across (an art pixel: a third of the list's bytes), n of them.
-    void columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t a, uint32_t b, int wide = 1);
+    void columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t a, uint32_t b, int wide = 1, int alpha = 255);
     // CSS repeating-linear-gradient(135deg, transparent 0 9px, colour 9px 18px): the hatch of a read-only cell
     void hatch(int x, int y, int w, int h, uint32_t c, int alpha);
     // A window of a backdrop at `art` screen pixels a stored one (on the page it is kPageArt), w by h stored ones, its top left at (sx, sy) of the

@@ -65,6 +65,8 @@ void AudioEngine::onBlock(int half) {
 #endif
 }
 
+static_assert(I2S_BLOCK_SIZE % 4 == 0 && I2S_BLOCK_SIZE <= 64, "what an effect a lane holds is promised (fx/lane/LaneFx.h, process)");
+
 // The instrument's block into left_ and right_, and the recorder's look at it. `rx`: what the line input heard.
 void AudioEngine::renderBlock(const uint32_t* rx) {
     if (renderer_) {

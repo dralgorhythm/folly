@@ -174,7 +174,7 @@ void everyInput() {
                         }
                         for (int i = 0; i < kLanes; ++i) once(lane, playing, v, f, sh, "lane key " + std::to_string(i + 1), [&](Rig& r) { r.ui->layerDown(i); r.ui->layerUp(i); });
                         for (int i = 0; i < cap::kHandSlots; ++i)
-                            once(lane, playing, v, f, sh, "HAND " + std::to_string(i + 1), [&](Rig& r) { r.ui->keyDown(Key::Spare); r.ui->layerDown(i); r.ui->layerUp(i); r.ui->keyUp(Key::Spare); });
+                            once(lane, playing, v, f, sh, "HAND " + std::to_string(i + 1), [&](Rig& r) { r.ui->keyDown(Key::Glob); r.ui->layerDown(i); r.ui->layerUp(i); r.ui->keyUp(Key::Glob); });
                     }
                 }
     song = false;
@@ -226,7 +226,7 @@ void session(uint32_t seed, bool playing) {
         const bool shift = r1(4) == 0;
         if (what < 5) { if (shift) r.ui->keyDown(Key::Shift); const int e = r1(8); for (int k = r1(6); k >= 0; --k) r.ui->turn(e, r1(7) - 3); }
         else if (what < 7) { if (shift) r.ui->keyDown(Key::Shift); const int l = r1(kLanes); r.ui->layerDown(l); r.ui->layerUp(l); }
-        else if (what < 8) { r.ui->keyDown(Key::Spare); const int l = r1(cap::kHandSlots); r.ui->layerDown(l); r.ui->layerUp(l); r.ui->keyUp(Key::Spare); }
+        else if (what < 8) { r.ui->keyDown(Key::Glob); const int l = r1(cap::kHandSlots); r.ui->layerDown(l); r.ui->layerUp(l); r.ui->keyUp(Key::Glob); }
         else if (what < 9) { r.ui->keyDown(Key::StepK); r.ui->turn(r1(8), 3); blocks(r, 20); r.ui->turn(r1(8), -3); r.ui->keyUp(Key::StepK); }
         else {
             static constexpr Key kKeys[] = {Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit, Key::ModK, Key::Mixer, Key::Info, Key::Lane, Key::Right, Key::Glob, Key::Add, Key::Copy, Key::Paste,

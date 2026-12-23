@@ -14,8 +14,10 @@ namespace {
 
 // The built-in preset id the same preset has on the list (BROWSE, the role), or -1: PRISM's are not on it yet.
 int16_t builtinId(core::UnitId engine, const char* name) {
-    for (int id = kPresetBuiltinFirst; presetExists(id); ++id)   // (one after another, and no card file has the number after the last)
+    for (int k = 0; k < kPresetBuiltins && presetExists(kPresetBuiltinFirst + k); ++k) {   // (one after another; the number after a full block is the player's)
+        const int id = kPresetBuiltinFirst + k;
         if (presetEngine(id) == engine && strcmp(presetName(id), name) == 0) return (int16_t)id;
+    }
     return -1;
 }
 

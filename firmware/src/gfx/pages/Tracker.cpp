@@ -58,10 +58,10 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
         else if (slice > 0) v.num(slice);
         else v.add("AUTO");
         pr.line(4, "SLICE", v.c_str(), slice > 0 ? kLock : kRoVal, nullptr);
-        if (foot.empty()) { if (st.chord) foot.add("PLAYS A CHORD: ").add(kChords[st.chord].name); else foot.add(GLYPH_SHIFT " + STEP SAMPLE: ANOTHER FOLDER"); }
+        if (foot.empty()) { if (st.chord) foot.add("PLAYS A CHORD: ").add(kChords[st.chord].name); else foot.add(GLYPH_KNOB).add(" + STEP SAMPLE: ANOTHER FOLDER"); }
     } else {
         int notes[kMaxChordNotes];
-        const int n = stepPitches(pj, ln, smp, st, notes);
+        const int n = stepPitches(pj, ui.pattern(), li, smp, st, notes);
         const int played = stepPitch(pj, ln, st.c.note);   // (-1: a CHORD lane, it follows the chord)
         if (played >= 0) trackerNoteName(v, played, pj);
         v.add("  ").sgn(st.c.note);
@@ -74,7 +74,8 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
         if (st.chord) v.num(st.inv); else v.add("-");
         pr.line(3, "INVERT", v.c_str(), st.chord ? kInk : kRoVal, nullptr);
         v.clear();
-        for (int i = 0; i < n; ++i) { if (i) v.ch(' '); noteName(v, notes[i], pj); }
+        if (played < 0) v.add("-");
+        else for (int i = 0; i < n; ++i) { if (i) v.ch(' '); noteName(v, notes[i], pj); }
         pr.line(4, "NOTES", v.c_str(), acc, nullptr);
         const int need = ln.arp.mode ? 1 : n, have = pj.sounds[li].voices;
         if (foot.empty() && need > have) { foot.add("CHORD ").num(need).add(" NOTES > ").num(have).add(" VOICES"); footCol = kWarn; }
@@ -130,7 +131,7 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     }
     // the bar's beats, and the playhead: a row on the page, the only thing that moves while it plays
     for (int r = 0; r < shown; r += 4) cv.fill(0, kTrackY + r * kTrackRowH, kWidth, kTrackRowH, kStepB4);
-    if (ph >= r0 && ph < r0 + kTrackerRows) cv.fill(0, kTrackY + (ph - r0) * kTrackRowH, kWidth, kTrackRowH, 0x3a3129);
+    if (ph >= r0 && ph < r0 + kTrackerRows) cv.fill(0, kTrackY + (ph - r0) * kTrackRowH, kWidth, kTrackRowH, kRowNow);
     for (int r = 0; r < shown; ++r) {
         const int row = r0 + r;
         const int y = kTrackY + r * kTrackRowH;
@@ -142,6 +143,10 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             if (!ln.len) continue;
             const int i = row % ln.len, x = kTrackX + li * kTrackColW;
             const bool rep = row >= ln.len, smp = samplerOf(pj, li);
+            if (ownRate(ln) != PR_NORMAL && ph >= 0) {   // at a RATE of its own: the playhead's light is where this lane is, not on the row the others play
+                const bool here = i == (int)stepSounding(tp, ln);
+                if (here != (row == ph)) cv.fill(x, y, kTrackColW, kTrackRowH, here ? kRowNow : r % 4 == 0 ? kStepB4 : kScreenBg);
+            }
             const StepView st = stepView(pat, li, i, tp.fill, smp);
             const bool on = st.on;
             const int a = rep ? kOpacityOff : !ui.laneHeard(li) ? kOpacity60 : 255;

@@ -40,7 +40,7 @@ struct Point { uint8_t value; int16_t by; };
 
 struct Preset { const char* name; int16_t v[cap::kFxValues]; };
 
-// What a value stands for in the world, for a knob whose 0..1000 is a place on a travel: the number the sound is made with. None: it reads as its ParamDef says.
+// What a value stands for in the world, for a knob whose 0..1000 is a place on a travel: the number the sound is made with. None: it reads as its ParamDef says (and `x` may still say what a list's word comes to).
 enum class In : uint8_t { None, Hz, Ms, Sec };
 struct Real { float x; In in; };
 
@@ -50,6 +50,10 @@ struct Song {
     uint8_t key = 0, scale = 0;
     bool operator==(const Song& o) const { return bpm == o.bpm && key == o.key && scale == o.scale; }
 };
+
+// Where the song is as a block starts, in beats since PLAY, round and round in kPlaceBeats (four bars)
+constexpr float kPlaceBeats = 16.0f;   // count-ok: four bars of four
+struct Place { float beat = 0.0f; bool playing = false; };
 
 struct EffectDesc {
     UnitId          id;
@@ -84,6 +88,8 @@ struct EffectDesc {
     float (*sweep)(const void* state) = nullptr;   // for its page: where what it moves by itself is now, 0 low to 1 high. nullptr: it moves nothing a page draws
     // What value `k` of `v` stands for. set() takes it from here too, so the panel says what is heard. nullptr: every knob reads as its ParamDef
     Real  (*real)(const int16_t* v, int k) = nullptr;
+    void  (*place)(void* state, const Place& at) = nullptr;   // before every process(), for an effect that plays in time with the bar
+    float (*level)(const void* state, int k) = nullptr;   // for its page: how strong part k of it sounds now, about 0 to 1, for a sound made of parts (RESONATOR's strings). A k it has no part for answers 0
 };
 
 constexpr bool fitsCaps(const EffectDesc& d) {
@@ -127,6 +133,7 @@ class LaneFxPool {
     void wipe();   // clears every line that no effect runs on, at once. Main loop, with the effects held: megabytes a second, not a block's work
     bool clearing() const { return clearing_; }   // a line still holds something old: step() has work, though no lane may
     float sampleRate() const { return sr_; }
+    Place place;   // of the block being played: LaneRack::at()
     int inUse() const;
 
    private:
@@ -158,6 +165,7 @@ class LaneChain {
     // n samples (a multiple of 4, up to 64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
     void process(float* l, float* r, int n, bool sounding, bool before);
     void clear();           // every tail gone at once: the lane is silent
+    float level(int record, int k) const;   // as sweep(): EffectDesc::level, 0 if nothing runs or it has no parts
     float sweep(int record) const;   // main loop: EffectDesc::sweep of what runs in it, a block stale at worst; the middle, if nothing does
     float cost() const;     // voice units of what runs now: the meter's. It falls when an effect sleeps
     float fullCost() const; // ... of every effect the lane holds, asleep or not: what the choosing face and the governor's budget count

@@ -269,14 +269,15 @@ static void testOneChange() {
 static void testTyping() {
     Rig r;
     makeNewProject(*r.pj);
-    const auto type = [&](int g) { r.ui->keyDown(Key::Glob); r.ui->layerDown(g); r.ui->layerUp(g); r.ui->keyUp(Key::Glob); };
+    r.key(Key::Glob); r.key(Key::Right);   // DECK's song
+    const auto type = [&](int g) { r.ui->keyDown(Key::Lane); r.ui->layerDown(g); r.ui->layerUp(g); r.ui->keyUp(Key::Lane); };
     const int song[] = {0, 0, 1, 0};
     for (int i = 0; i < 4; ++i) {
         type(song[i]);
         const std::string want = "SLOT " + std::to_string(i + 1) + " ";
         ok(has(r.toast(), want.c_str()) && has(r.toast(), ("GROUND " + std::to_string(song[i] + 1)).c_str()), "typed: " + r.toast());
     }
-    ok(r.pj->rowLen == 4 && r.pj->row[2].ground == 1, "four slots, whether the ring is held or pressed for each");
+    ok(r.pj->rowLen == 4 && r.pj->row[2].ground == 1, "four slots, whether L is held or pressed for each");
     r.key(Key::Play);
     ok(r.tp.songPlaying && r.tp.startRow == 0, "PLAY starts on the first slot typed");
     r.key(Key::Stop);
@@ -803,7 +804,7 @@ static void testWouldBe() {
     *would = *r.ui->rowWouldBe(&ground);
     r.ui->keyDown(Key::Shift); r.key(Key::Add); r.ui->keyUp(Key::Shift);
     ok(r.pj->rowLen && rowMark(*r.pj) == rowMark(*would) && !r.ui->rowWouldBe(&ground), "dealt, it is that song, and the picture goes");
-    r.ui->turn(3, 2);
+    for (int i = 0; i <= kNextParts; ++i) { r.sv.now += 200; r.ui->turn(3, 1); }   // (past the parts)
     ok(r.ui->rowWouldBe(&ground) && ground == r.pj->row[0].ground, "STARTER shows the picked slot's Ground");
     *would = *r.ui->rowWouldBe(&ground);
     r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
@@ -816,6 +817,91 @@ static void testWouldBe() {
     ok(r.ui->rowWouldBe(&ground), "it stays a few seconds");
     r.sv.now += 2000; r.ui->tick();
     ok(!r.ui->rowWouldBe(&ground), "and goes by itself");
+}
+
+// The song page's roll (app/SongRoll.h): at the slot picked, after the song when that leaves the screen, and back for a slot picked by hand.
+static void testSongRoll() {
+    constexpr int kSlots = 6, kLong = 3000;
+    SongRoll roll;
+    uint32_t now = 0;
+    int picked = 0, playing = -1;
+    const auto at = [&](uint32_t later) { now += later; return roll.wound(kSlots, picked, playing, now); };
+    const auto rests = [&] { at(0); return at(kLong); };
+    ok(at(0) == 0 && !roll.gliding(), "opened, it is at the slot picked at once");
+    playing = 2;
+    ok(rests() == 0, "a slot that is whole on the screen moves nothing");
+    playing = 3;
+    const int from = at(0), some = at(SongRoll::kGlideMs / 2), there = at(kLong);
+    ok(from == 0 && some > from && some < there && SongRoll::whole(3, there) && !roll.gliding(), "the song moves to one that isn't, and the roll glides there: " + std::to_string(some) + " of " + std::to_string(there));
+    playing = 5;
+    ok(SongRoll::whole(5, rests()), "to the last one too");
+    picked = 1;
+    ok(rests() == SongRoll::woundTo(1, kSlots), "a slot picked by hand is brought back");
+    ok(at(kLong) == SongRoll::woundTo(1, kSlots), "and stays while the song is in the same slot");
+    playing = 0;
+    rests();
+    playing = 4;
+    ok(SongRoll::whole(4, rests()), "until the song moves on");
+    playing = -1;
+    ok(rests() == SongRoll::woundTo(1, kSlots), "stopped, it is at the slot picked again");
+    playing = 5;
+    at(0);
+    int was = at(100);
+    picked = 2;
+    const int turned = at(0);
+    ok(turned == was, "a slot picked in the middle of a glide takes it from where it is");
+    roll.close();
+    ok(SongRoll::whole(5, at(0)) || SongRoll::whole(2, at(0)), "another page and back: it stands somewhere right at once");
+    for (int n = 1; n <= 3; ++n) for (int s = 0; s < n; ++s) ok(!SongRoll::woundTo(s, n), "a song that fits never moves");   // count-ok: the sheets that fit
+    for (int s = 0; s < kSlots; ++s) ok(SongRoll::whole(s, SongRoll::woundTo(s, kSlots)), "every slot is whole where the roll stands for it");
+}
+
+// NEXT PART from the keys: the first entries of STARTER, shown faint, dealt with the Starter's key into the next empty Ground with a slot of its
+// own; the next one comes from the same Ground, one UNDO takes one back, and the same part asked for again is another.
+static void testNextPart() {
+    Rig r;
+    makeFactoryProject(2, *r.pj);   // count-ok: the first Starter: its Grounds 1 to 3 have something in them
+    r.ui->tick();
+    const auto deal = [&] { r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); };
+    const auto undo = [&] { r.key(Key::SongK); };
+    const auto knob = [&] { Cell c[8]; r.ui->settle(); r.ui->cells(c); return std::string(c[3].value.c_str()); };
+    const auto same = [](const Ground& a, const Ground& b) { return !memcmp((const void*)&a, (const void*)&b, sizeof a); };
+    r.key(Key::Glob); r.key(Key::Right);
+    const std::unique_ptr<Project> was(new Project(*r.pj)), would(new Project);
+    int to = -1;
+    ok(knob() == "CHORUS", "the knob rests on CHORUS: " + knob());
+    r.ui->turn(3, -1);
+    int from = -1;
+    ok(r.ui->rowWouldPart(&from) && from == 0 && knob() == "CHORUS", "and a click shows it, a part of the Ground on show");
+    ok(r.ui->rowWouldBe(&to) && to == 3 && !memcmp((const void*)r.pj.get(), (const void*)was.get(), sizeof(Project)), "it is shown in the next empty Ground, and nothing has changed");
+    *would = *r.ui->rowWouldBe(&to);
+    deal();
+    const Ground first = r.pj->grounds[3];
+    ok(same(first, would->grounds[3]), "dealt, it is that Ground");
+    ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 0 && r.pj->row[1].ground == 3 && r.ui->rowCursor() == 1, "the song is the Ground on show and its chorus, which is picked");
+    ok(same(r.pj->grounds[0], was->grounds[0]), "the Ground it came from is as it was");
+    ok(has(r.toast(), "G4 IS G1'S CHORUS"), "and it says so: " + r.toast());
+    undo();
+    ok(!r.pj->rowLen && groundEmpty(*r.pj, r.pj->grounds[3]), "one UNDO takes back the Ground and the song");
+    deal();
+    ok(r.pj->row[1].ground == 3 && !same(r.pj->grounds[3], first), "asked again, it is another chorus");
+    r.ui->turn(3, 1);
+    ok(knob() == "BREAKDOWN", "then the BREAKDOWN: " + knob());
+    deal();
+    ok(r.pj->rowLen == 3 && r.pj->row[2].ground == 4 && has(r.toast(), "G5 IS G1'S BREAKDOWN"), "from the same Ground, not from its chorus: " + r.toast());
+    r.key(Key::Up);
+    deal();
+    ok(r.pj->rowLen == 4 && has(r.toast(), "G4'S"), "a slot picked by hand is where the next comes from: " + r.toast());
+    while (r.pj->rowLen < cap::kGrounds) {   // count-ok: as many slots as Grounds, more than are free
+        const int n = r.pj->rowLen;
+        deal();
+        if (r.pj->rowLen == n) break;
+    }
+    const std::unique_ptr<Project> full(new Project(*r.pj));
+    deal();
+    ok(has(r.toast(), "NO GROUND IS EMPTY") && !memcmp((const void*)full.get(), (const void*)r.pj.get(), sizeof(Project)), "with none left it says so and changes nothing: " + r.toast());
+    r.ui->turn(3, 1);
+    ok(!r.ui->rowWouldBe(&to), "and shows none");
 }
 
 // A chord on the first step of a song's slot sounds there, from the song or by hand. The song queues no Ground, so the chord dealt a step ahead is
@@ -849,6 +935,8 @@ int main() {
     testPlayLooksAhead();
     testSongLeaves();
     testWouldBe();
+    testSongRoll();
+    testNextPart();
     testSongKit();
     testBarsUnderThePlayhead();
     testNextCard();

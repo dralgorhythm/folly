@@ -583,14 +583,14 @@ int main() {
             h.source = source;
             h.lean = 0;
         }
-        // SHIFT + PHRASE while playing: a PhraseNow landing for this lane on the Step grid; without SHIFT, or stopped, none (the bar line's latch)
+        // the knob key + PHRASE while playing: a PhraseNow landing for this lane on the Step grid; without it, or stopped, none (the bar line's latch)
         core::Landing l;
         while (tp.landings.pop(l)) {}
         tp.playing = 1;
-        panel.ps.shift = true;
+        panel.ps.knobKey = true;
         sm.apply(bindAt(sm, 2), 1);
-        ok(tp.landings.pop(l) && l.kind == core::LandKind::PhraseNow && l.grid == core::LandGrid::Step && l.a == 2, "SHIFT + PHRASE lands it now");
-        panel.ps.shift = false;
+        ok(tp.landings.pop(l) && l.kind == core::LandKind::PhraseNow && l.grid == core::LandGrid::Step && l.a == 2, "the knob key + PHRASE lands it now");
+        panel.ps.knobKey = false;
         sm.apply(bindAt(sm, 2), -1);
         ok(tp.landings.empty(), "PHRASE alone waits for the bar line");
         tp.playing = 0;

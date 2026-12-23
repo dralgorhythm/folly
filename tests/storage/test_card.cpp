@@ -57,6 +57,7 @@ static Project* pj;
 static Project* scratch;
 static PresetInfo* presetMem;
 
+static PresetOpen opened;   // what the last start said of the presets
 static bool boot() {
     sd::powerCycle();
     static bool linked = false;
@@ -66,7 +67,8 @@ static bool boot() {
     new (&board::card) board::Card();
     const bool ok = board::card.mount();
     presetsInit(presetMem, kPresetCap);
-    if (ok) presetsOpen(board::card.presets());
+    opened = PresetOpen{};
+    if (ok) opened = presetsOpen(board::card.presets());
     return ok;
 }
 
@@ -1504,6 +1506,64 @@ static void testKits() {
     printf("  card: kits read at boot in name order (%zu bytes each), damaged, foreign and extra files skipped, nothing written\n", zed.size());
 }
 
+// A kit kept over the one of its name (issue 1532), the power cut after each of its sectors, and again during the next keep: the next start lists the
+// kit, the old one or the new, beside the others, and the card takes another
+static void testKitCuts() {
+    static Kit mem[cap::kKitBank];
+    static Kit kit;
+    KitBank bank;
+    bank.init(mem, cap::kKitBank);
+    constexpr const char* kName = "My Longest Kit";   // (a name of more than one entry in its folder)
+    kitOf(*scratch, kName, kit);
+    const auto keep = [](int pan) {
+        kit.sounds[2].colour[engines::colour::PAN] = (int16_t)pan;
+        return board::card.saveKit(kit, *lib);
+    };
+    const auto pan = [&](int kits) {   // what the next start has under that name: 0, not all of the kits
+        if (!boot() || readKits(bank, *lib) != kits) return 0;
+        const int at = bank.find(kName);
+        return at >= 0 && bank.own(at) ? (int)bank.at(at).sounds[2].colour[engines::colour::PAN] : 0;
+    };
+    for (const int kits : {1, 12}) {
+        baseCard();
+        CHECK(boot());
+        for (int i = 1; i < kits; ++i) {
+            Kit other = kit;
+            snprintf(other.name, sizeof other.name, "Kit Number %d", i);
+            CHECK(board::card.saveKit(other, *lib));
+        }
+        CHECK(keep(100));
+        CHECK(pan(kits) == 100);
+        const sd::Image base = sd::copy();
+        long lost = 0, refused = 0, unclean = 0, second = 0;
+        const auto whole = [&](std::initializer_list<int> any) {
+            const int is = pan(kits);
+            if (std::find(any.begin(), any.end(), is) == any.end()) ++lost;
+            if (problems(false)) ++unclean;
+        };
+        const long runs = sweep(base, [&] { keep(200); }, [&](long, int kind) {
+            const sd::Image crashed = sd::copy();
+            whole({100, 200});
+            if (!keep(300) || pan(kits) != 300) ++refused;
+            if (problems(false)) ++unclean;
+            for (long cut = 0; cut < 60 && kind == 0 && kits == 1; ++cut) {
+                sd::restore(crashed);
+                sd::faults = sd::Faults{};
+                sd::faults.cutAfterSectors = cut;
+                if (boot()) keep(300);
+                sd::faults = sd::Faults{};
+                whole({100, 200, 300});
+                ++second;
+            }
+        });
+        printf("  power cuts, a kit kept over itself, %d on the card: %ld cuts, %ld more during the next keep, %ld lost, %ld refused afterwards, %ld unclean\n", kits, runs, second, lost, refused, unclean);
+        CHECK(lost == 0);
+        CHECK(refused == 0);
+        CHECK(unclean == 0);
+        CHECK(boot() && board::card.deleteKit(kName) && pan(kits - 1) == 0 && problems(true) == 0);
+    }
+}
+
 // A full sample cache (A13): the sample just picked goes where unused ones lay, and what the project uses stays where it is, untouched
 static void testFullCache() {
     baseCard();
@@ -2810,6 +2870,94 @@ static void testCheckInPieces() {
     printf("  card: checked in %d pieces of %ld sectors at most; the first save then reads %ld\n", pieces, most, after);
 }
 
+// New sounds on the card: the start that reads them all is followed by the index, once the check is done and with nobody asking, and no start after it opens one.
+static void testIndexItself() {
+    constexpr const char* kAt = "MY FOLLY/PRESETS/INDEX.PIX";
+    FILINFO fi;
+    const auto idle = [] { while (board::card.checkSome()) board::card.keepIndex(); board::card.keepIndex(); };   // the main loop with nobody at it
+    baseCard();
+    CHECK(boot() && opened.rebuilt);
+    sd::resetCounts();
+    board::card.keepIndex();
+    CHECK(sd::stats.sectorsWritten == 0);   // (not before the card is known to be sound)
+    idle();
+    CHECK(f_stat(kAt, &fi) == FR_OK && board::card.problem() == Toast::None && problems(true) == 0);
+    sd::resetCounts();
+    CHECK(boot() && !opened.rebuilt && opened.count == 40 && presetCount() == kCardPresets);
+    idle();
+    CHECK(sd::stats.sectorsWritten == 0);
+
+    // more new sounds, over an index that no longer fits, with the power cut after every sector
+    project(9);
+    CHECK(board::card.saveSlot(4, *pj, *lib));
+    uint8_t body[kPresetSize];
+    PresetRecord r = preset("One more", 1);
+    r.id = 200;
+    encodePresetFile(r, body);
+    putFile("MY FOLLY/PRESETS/0200 One more.PRS", std::vector<uint8_t>(body, body + sizeof body));
+    CHECK(boot() && opened.rebuilt);
+    const sd::Image base = sd::copy();
+    long unclean = 0, wrong = 0, slow = 0, quick = 0;
+    const long runs = sweep(base, idle, [&](long, int) {
+        if (problems(false)) ++unclean;
+        if (!boot() || opened.count != 41 || opened.ignored || loaded(4) != 9) ++wrong;
+        ++(opened.rebuilt ? slow : quick);
+        idle();
+        if (!boot() || opened.rebuilt) ++wrong;
+    });
+    printf("  power cuts, the index by itself: %ld cuts, %ld starts read the files again, %ld did not, %ld wrong, %ld unclean\n", runs, slow, quick, wrong, unclean);
+    CHECK(slow > 0 && quick > 0 && wrong == 0 && unclean == 0);
+
+    // the card turns the write down: one try, no message, and the next save works. Put back, it is tried again.
+    sd::restore(base);
+    CHECK(boot());
+    board::card.checkSome(board::Card::kAllOfIt);
+    sd::faults.writeRejected = 1;
+    board::card.keepIndex();
+    sd::faults = sd::Faults{};
+    sd::resetCounts();
+    for (int i = 0; i < 50; ++i) idle();
+    CHECK(sd::stats.sectorsWritten == 0 && board::card.news() == Toast::None && presetCount() == kCardPresets + 1);
+    project(3);
+    CHECK(board::card.saveSlot(1, *pj, *lib) && loaded(1) == 3 && problems(true) == 0);
+    sd::restore(base);
+    CHECK(boot());
+    pin(false);
+    loopFor(200);
+    presetsForget();
+    idle();
+    pin(true);
+    CHECK(loopFor(200) == 1);
+    presetsOpen(board::card.presets());
+    idle();
+    CHECK(boot() && !opened.rebuilt);
+
+    // a card that must not be written, one with room for a song and little more, and one with no sounds on it: left as they are
+    const auto untouched = [&] {
+        CHECK(boot());
+        sd::resetCounts();
+        idle();
+        CHECK(sd::stats.sectorsWritten == 0 && board::card.news() != Toast::CardFull);
+    };
+    sd::restore(base);
+    hsd2.CSD[3] = 1u << 12;
+    untouched();
+    hsd2.CSD[3] = 0;
+    sd::restore(base);
+    CHECK(boot());
+    uint32_t keep = 1000;   // clusters of a sector: 500 KB
+    for (uint32_t c = 2, n = clustersOf(); c < n; ++c) {
+        const uint32_t part = FatAudit::r32(sector(0) + 446 + 8);
+        if (FatAudit::r32(sector(part + FatAudit::r16(sector(part) + 14)) + (size_t)c * 4) != 0) continue;
+        if (keep) --keep; else setFat(c, 0x0FFFFFFFu);
+    }
+    untouched();
+    CHECK(board::card.keepWork(*pj, WorkPlace{kNoSlot, true}, *lib));
+    sd::open(90000);
+    sd::format(1);
+    untouched();
+}
+
 // A start on the fullest card there can be: what main.cpp asks of the card up to the first sound, step by step, and what it leaves for after it. The
 // time is the card's: K9's start (377 samples of ours and the stock card's 2,500, 6 kits) fits 0.06 ms a sector and 0.5 ms wherever a read does not go on
 // from the last one. The CPU's share is not in it.
@@ -2926,6 +3074,7 @@ void testCard() {
     testWriteErrors();
     testCardComesBack();
     testCheckInPieces();
+    testIndexItself();
     testPackSurvives();
     testSealedHeap();
     testReadsInPieces();
@@ -2946,6 +3095,7 @@ void testCard() {
     testExport();
     testBackdrops();
     testKits();
+    testKitCuts();
     testShippedFolder();
     testOldFolder();
     testReadsOnePass();

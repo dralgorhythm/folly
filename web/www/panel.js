@@ -48,21 +48,34 @@ const KEYS = [
   [30, 1624, 891, glyph("grid"), "SHIFT"],
 ];
 const LABELS = { ADD: "Print", LEFT: "Back", RIGHT: "On", OK: "OK", FX: "FX" };   // (where a key has its name under it: play.css)
-// what the keys do, beyond their name (the hover line). One key opens one page, the key again goes home, the arrows move a page's faces.
-const TIPS = { SHIFT: "SHIFT (the nine dots): click it, and the next key you click is pressed with SHIFT held (or hold Shift on your keyboard)", HOME: "HOME (the L key): the lanes, from any screen",
-  INFO: "INFO (the I key): one list, the project's key, scale and clock, then each lane's MIDI; up and down pick the row", UNDO: "UNDO (the S key on the right): takes back the last change",
-  STEP: "STEP (the ring with two dots): the lane's steps; the arrows move to the tracker and to chords (a sampler lane: the sample per step)", DECK: "DECK (the double ring): the cards",
-  PROJECTS: "PROJECTS (the F key on the right): new, factory and saved songs, then EXPORT; OK (the three bars) loads, SHIFT + OK saves", FX: "FX (the second target): the lane's own effects; the arrows go from one to the next",
-  TEMP: "TEMP (the S key on the left): hold it, turn knobs, let go and they go back", HAND: "HAND (the bottom-left key): hold it and play a card on a lane key",
-  REC: "REC (the large ring): the recording screen, then start and stop a take. In a browser a drum loop stands in for the line input", SOUNDS: "SOUNDS (the D key): browse and load presets or samples (OK, the three bars, loads)",
-  MUTE: "MUTE (the M key): silences the lane", FILL: "FILL (the F key on the left): a fill while held", COPY: "COPY (the C key): the lane; with SHIFT the Ground", PASTE: "PASTE (the P key): the lane; with SHIFT the Ground",
-  ADD: "PRINT (the dot): writes down what has just played", CLEAR: "CLEAR (the small ring): twice empties the lane, held for a second it empties the Ground, on PROJECTS twice deletes the slot; with SHIFT it undoes",
-  UP: "UP (the + key): the lane above, or up a list", DOWN: "DOWN (the minus key): the lane below, or down a list", OK: "OK (the three bars)",
-  LEFT: "LEFT: the page's previous face, or the lane before; with SHIFT the step cursor", RIGHT: "RIGHT: the page's next face, or the next lane; with SHIFT the step cursor",
-  WORLD: "WORLD (the sine wave): the world that plays the lanes", SOURCE: "SOURCE (the fork): what plays this lane, its own steps or a world", MOD: "MOD (the first target): four movers that turn this lane's knobs in time",
-  EXCITE: "EXCITE (the first curve): what starts the sound, the lane's engine's own pages; the arrows move between them",
-  BODY: "BODY (the second curve): what shapes it, the engine's own pages", COLOUR: "COLOUR (the two sliders): the same filter, drive and grit on every lane, then the engine's deeper pages",
-  MIX: "MIX (the M key, top right): the lane's level, voices and priority, and the master" };
+const keyName = (key) => ({ UP: "Lane up", DOWN: "Lane down" })[key] || label(key);   // (in full, where there is room)
+const label = (key) => LABELS[key] || key[0] + key.slice(1).toLowerCase();
+// What each key does (the hover line), after what is printed on it. The words are KeyMap.h's.
+const TIPS = {
+  STOP: "the square: stop", PLAY: "the triangle: play, or stop",
+  REC: "the large ring: records what you play into the steps. With SHIFT: the audio recorder, where a drum loop stands in for the line input",
+  ADD: "the dot: what the lane just played becomes its steps. On DECK's song: what all ten played becomes the next Ground",
+  UP: "+: the lane before, or up a list", DOWN: "\u2212: the lane after, or down a list",
+  CLEAR: "the small ring: clears the lane's edits, twice empties it. Hold it and turn a knob: back where it began",
+  LEFT: "\u25c1: the page's face before. On HOME, the Ground before", RIGHT: "\u25b7: the page's next face. On HOME, the next Ground",
+  OK: "three bars: yes to what is lit",
+  COPY: "C: the lane. With SHIFT, the Ground", PASTE: "P: onto the lane. With SHIFT, the Ground",
+  MUTE: "M on the left: mutes the lane. Hold it and tap lanes", FILL: "F on the left: a fill for as long as you hold it",
+  TEMP: "S on the left: hold it and turn knobs. Let go, and they go back",
+  KNOBS: "the ring with a line: hold it and turn for big steps. On WORLD and FX it opens the choice, on MIX the whole mix",
+  PROJECTS: "F on the right: the songs. OK loads, SHIFT + OK saves", SOUNDS: "D: tries sounds in the song. OK keeps one",
+  MIX: "M on the right: your lanes on a stage, then the effects on the whole mix",
+  WORLD: "the sine wave: the world that plays this lane", SOURCE: "the tuning fork: who plays this lane, and how fast",
+  STEP: "the ring between dots: the lane's steps, the tracker, chords",
+  EXCITE: "the left curve: what strikes the sound", BODY: "the middle curve: what rings", COLOUR: "two sliders: filter and grit",
+  MOD: "the left ring with a dot: four movers. Hold it and turn a knob, and that knob moves by itself",
+  FX: "the middle ring with a dot: the lane's own effects. Hold it and tap a lane: into the echo",
+  DECK: "the double ring: your cards and the order of the song. Hold it and tap a lane: that card",
+  HOME: "L: the ten lanes. Hold it and tap a lane: that Ground", INFO: "I: key, chords and setup. Hold it and tap a lane: that chord",
+  UNDO: "S on the right: takes back the last change. With SHIFT, brings it back",
+  SHIFT: "nine dots: click it, and the next key does its other job",
+};
+const tipOf = (key) => `${keyName(key).toUpperCase()} (${TIPS[key].replace(": ", "): ")}`;
 const ENC_X = [728, 886, 1044, 1202];
 const LAYER_X = [512, 614, 715, 815, 916, 1016, 1115, 1215, 1316, 1417];
 const SCREWS = [[218, 145], [1714, 145], [212, 955], [1713, 957], [625, 213], [1306, 213], [625, 731], [1307, 731]];
@@ -165,26 +178,26 @@ function buildPlate(h) {
   const byName = {};   // key name -> {el, send(down)}: what the computer keyboard presses
   window.plateKeys = byName;
   for (const [k, x, y, face, name] of KEYS) {
-    const b = el("key", face + `<span class="nm">${LABELS[name] || name[0] + name.slice(1).toLowerCase()}</span>`, x, y, 92, 92, "button");
+    const b = el("key", face + `<span class="nm">${label(name)}</span>`, x, y, 92, 92, "button");
     b.dataset.key = name;
     byName[name] = { el: b, k, send: (d) => h.send({ cmd: "key", k, down: d }) };
-    b.title = name; b.setAttribute("aria-label", name);
-    b.addEventListener("pointerenter", () => (hint.textContent = TIPS[name] || name));
+    b.title = keyName(name); b.setAttribute("aria-label", keyName(name));
+    b.addEventListener("pointerenter", () => (hint.textContent = tipOf(name)));
     byName[name].hold = holding(b, name, byName[name].send);
   }
   LAYER_X.forEach((x, i) => {
     const b = el("key step", '<i class="led"></i>', x, 888, 97, 100, "button");
-    b.style.setProperty("--i", i); b.dataset.key = b.title = "LAYER " + (i + 1); b.setAttribute("aria-label", "layer " + (i + 1));
+    b.style.setProperty("--i", i); b.dataset.key = "LAYER " + (i + 1); b.title = "Lane " + (i + 1); b.setAttribute("aria-label", b.title);
     byName["LAYER " + (i + 1)] = { el: b, send: (d) => h.send({ cmd: "layer", i, down: d }) };
-    b.addEventListener("pointerenter", () => (hint.textContent = "LAYER " + (i + 1) + ": lane " + (i + 1) + " in PLAY, step " + (i + 1) + " in STEP"));
+    b.addEventListener("pointerenter", () => (hint.textContent = `LANE ${i + 1}: plays the lane and picks it. On STEP, ${i < 8 ? "a step" : "a page of steps"} or a note`));
     byName["LAYER " + (i + 1)].hold = holding(b, "lane " + (i + 1), byName["LAYER " + (i + 1)].send);
   });
-  // the bottom-left key (the matrix's 16th left-keypad key, Key::Spare): HAND. The device's cap carries a ring with a line from its centre down
-  const pw = el("key power", glyph("power") + '<span class="nm">Hand</span>', 309, 890, 92, 92, "button");
-  pw.dataset.key = "HAND"; pw.title = TIPS.HAND; pw.setAttribute("aria-label", "HAND");
-  pw.addEventListener("pointerenter", () => (hint.textContent = TIPS.HAND));
-  byName["HAND"] = { el: pw, k: 31, send: (d) => h.send({ cmd: "key", k: 31, down: d }) };
-  byName["HAND"].hold = holding(pw, "HAND", byName["HAND"].send);
+  // the bottom-left key (the matrix's 16th left-keypad key, Key::Spare): KNOBS. The device's cap carries a ring with a line from its centre down
+  const pw = el("key power", glyph("power") + '<span class="nm">Knobs</span>', 309, 890, 92, 92, "button");
+  pw.dataset.key = "KNOBS"; pw.title = keyName("KNOBS"); pw.setAttribute("aria-label", pw.title);
+  pw.addEventListener("pointerenter", () => (hint.textContent = tipOf("KNOBS")));
+  byName["KNOBS"] = { el: pw, k: 31, send: (d) => h.send({ cmd: "key", k: 31, down: d }) };
+  byName["KNOBS"].hold = holding(pw, "KNOBS", byName["KNOBS"].send);
 
   // encoders: T1..T4 above the screen, B1..B4 below. On the device they turn for ever and the screen shows the value, which is hard work with a mouse. Here a
   // knob has stops: its pointer shows the value, a drag covers the whole range whatever its steps, and the wheel and the arrow keys go one detent at a time.
@@ -192,9 +205,10 @@ function buildPlate(h) {
   const turn = (i, d) => { h.send({ cmd: "turn", enc: i, d }); };
   for (let i = 0; i < 8; i++) {
     const e = el("enc", '<i class="cap"><u></u></i>', ENC_X[i % 4] + (i < 4 ? 0 : -2), i < 4 ? 200 : 743, 106, 106);
-    e.style.setProperty("--i", i % 4); e.dataset.key = e.title = (i < 4 ? "T" : "B") + ((i % 4) + 1);
-    byName[e.title] = { el: e, turn: (n) => spin(n) };
-    e.addEventListener("pointerenter", () => (hint.textContent = "knob " + e.title + ": the screen shows what it does; drag it up or down to set it"));
+    e.style.setProperty("--i", i % 4); e.dataset.key = (i < 4 ? "T" : "B") + ((i % 4) + 1);
+    e.setAttribute("aria-label", `knob ${(i % 4) + 1} ${i < 4 ? "above" : "below"} the screen`);
+    byName[e.dataset.key] = { el: e, turn: (n) => spin(n) };
+    e.addEventListener("pointerenter", () => (hint.textContent = "The screen names this knob. Drag it up or down to set it"));
     const cap = e.firstChild;
     plateKnob[i] = { cap, bar: -1 };
     let acc = 0, lastY = null, startY = 0, startX = 0, startBar = -1;
@@ -235,7 +249,7 @@ function buildPlate(h) {
 
 // On a phone the plate folds (play.css): the keys that are played stay out, and "All keys" brings the thirty. A page is chosen to be played, so choosing one
 // folds them again; PROJECTS and SOUNDS are lists, worked with the keys beside them, and stay.
-const FOLDS = new Set(["MIX", "WORLD", "SOURCE", "STEP", "EXCITE", "BODY", "COLOUR", "LISTEN", "FX", "DECK", "HOME", "INFO"]);
+const FOLDS = new Set(["MIX", "WORLD", "SOURCE", "STEP", "EXCITE", "BODY", "COLOUR", "MOD", "FX", "DECK", "HOME", "INFO"]);
 function foldPlate(plate) {
   const name = document.createElement("em"), all = document.createElement("button");
   name.id = "pageName"; all.id = "allKeys";
@@ -283,12 +297,12 @@ function plateBars(l, r) {
 // on its cap. (On the presets tab the keyboard is the piano.) A held key is a held key: SHIFT, FILL and the lock's long press work.
 const KEYMAP = { " ": "PLAY", Escape: "STOP", Enter: "OK", ArrowUp: "UP", ArrowDown: "DOWN", ArrowLeft: "LEFT", ArrowRight: "RIGHT", Shift: "SHIFT", Backspace: "CLEAR",
   r: "REC", m: "MUTE", f: "FILL", s: "STEP", c: "COPY", p: "PASTE", l: "HOME", i: "INFO", o: "UNDO", x: "FX", b: "SOUNDS", n: "DECK", e: "PROJECTS",
-  q: "WORLD", w: "SOURCE", t: "TEMP", a: "EXCITE", d: "BODY", g: "COLOUR", h: "MOD", k: "MIX", v: "HAND",
+  q: "WORLD", w: "SOURCE", t: "TEMP", a: "EXCITE", d: "BODY", g: "COLOUR", h: "MOD", k: "MIX", v: "KNOBS",
   "+": "UP", "=": "UP", "-": "DOWN", "_": "DOWN", ".": "ADD", 1: "LAYER 1", 2: "LAYER 2", 3: "LAYER 3", 4: "LAYER 4", 5: "LAYER 5", 6: "LAYER 6", 7: "LAYER 7", 8: "LAYER 8", 9: "LAYER 9", 0: "LAYER 10" };
-const KEYBOARD_HELP = "<b>Mouse</b>: the right button (two fingers on a trackpad) keeps a key down until you click it again, so you can press others with it. <b>Keyboard</b>: <kbd>1</kbd>..<kbd>0</kbd> layer keys, <kbd>Space</kbd> play, <kbd>Esc</kbd> stop, <kbd>Enter</kbd> OK, arrows, <kbd>Shift</kbd>, <kbd>Backspace</kbd> clear, <kbd>.</kbd> add, <kbd>+</kbd> (<kbd>=</kbd> on a US keyboard) and <kbd>-</kbd> up and down; " +
-  "<kbd>R</kbd> rec <kbd>M</kbd> mute <kbd>F</kbd> fill <kbd>S</kbd> step <kbd>C</kbd> copy <kbd>P</kbd> paste <kbd>L</kbd> home <kbd>I</kbd> info <kbd>O</kbd> undo <kbd>X</kbd> fx <kbd>B</kbd> sounds <kbd>N</kbd> deck <kbd>E</kbd> projects <kbd>K</kbd> mix <kbd>V</kbd> hand; " +
-  "the sound <kbd>A</kbd> excite <kbd>D</kbd> body <kbd>G</kbd> colour (the arrows move between a page's faces). " +
-  "<b>In the tracker</b> the letters are a piano: <kbd>A</kbd> to <kbd>K</kbd> with <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> for the black keys write a note and go down a row, <kbd>Z</kbd> <kbd>X</kbd> an octave; hold <kbd>Enter</kbd> and use the arrows to move a note; <kbd>L</kbd> leaves";
+const kbd = (k) => `<kbd>${k}</kbd>`;
+const KEYBOARD_HELP = `<b>Mouse</b>: the right button (two fingers on a trackpad) keeps a key down until you click it again, so you can use others with it. <b>Keyboard</b>: ${kbd(1)} to ${kbd(0)} lanes, ${kbd("Space")} play, ${kbd("Esc")} stop, ${kbd("Enter")} OK, ${kbd("Backspace")} clear, ${kbd(".")} print, ${kbd("+")} ${kbd("-")} lane up and down, arrows, ${kbd("Shift")}, ` +
+  Object.entries(KEYMAP).filter(([k]) => /^[a-z]$/.test(k)).map(([k, name]) => `${kbd(k.toUpperCase())} ${keyName(name).toLowerCase()}`).join(" ") +
+  `. <b>In the tracker</b> the letters are a piano: ${kbd("A")} to ${kbd("K")}, with ${["W", "E", "T", "Y", "U"].map(kbd).join(" ")} for the black keys, write a note and go down a row. ${kbd("Z")} ${kbd("X")} move an octave, ${kbd("Enter")} held with the arrows moves a note, ${kbd("L")} leaves`;
 // The tracker on a computer keyboard: the bench's piano (app-bench.js PIANO), a key a note on the cursor's step and then a row down. It goes in through the firmware's own OK and NOTE knob
 // (wb_tracker_note), so this is only a faster way of pressing them. C is the C of the lane's root; a sampler lane's is its pitch 0.
 const TRACKER_PIANO = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };

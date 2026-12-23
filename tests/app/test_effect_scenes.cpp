@@ -35,6 +35,7 @@ struct Place {
     uint32_t now = 500000, key;
     Moves moves;
     size_t used = 0;
+    bool alone = false;   // its scene keeps things of its own where Heard does
     bool hat = false;   // what plays is quiet and all of it high, as a hat is, and not a loud wide note
     Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d) : draw(std::move(d)), key(k) {
         const std::string here = __FILE__;
@@ -51,7 +52,10 @@ struct Place {
             now += 33;
             uint8_t in[spectrum::kPitches];
             for (int i = 0; i < spectrum::kPitches; ++i) in[i] = hat ? (uint8_t)std::max(0, i - 80) : (uint8_t)(90.0f + 40.0f * sinf((float)i * 0.07f));
+            const Waves waves = gWaves;
+            const PictureVoice voice = gPictureVoice;
             const Heard heard(key, now, playing ? in : nullptr, nullptr, playing);
+            if (alone) gWaves = waves, gPictureVoice = voice;
             cv.begin(still);
             draw(cv, heard, moves);
             CHECK(!cv.overflowed(), "it fits the list");
@@ -226,6 +230,87 @@ int main() {
         const std::vector<uint16_t> low = p.next(true, 60);
         f.place = 0.3f;
         CHECK(differs(low, p.next(true, 3)) > 2000, "the sweep moves %d art pixels", differs(low, p.next(true)));
+    }
+    {
+        scenes::Stutter t;
+        const Place cast("orchard_cast", 0, nullptr);
+        uint32_t at = 700000;
+        bool goes = false;
+        Place p("orchard", 7, [&](Canvas& cv, const Heard&, const Moves&) {
+            t.playing = goes;
+            if (goes) t.beat = fmodf(t.beat + 33.0f * t.bpm / 60000.0f, 16.0f);
+            const float in = fmodf(t.beat, t.every) - (t.every - t.length);
+            t.share = goes && in > 0.0f ? in / t.length : 0.0f;
+            t.peakDb = goes ? -8.0f - 20.0f * fmodf(4.0f * t.beat, 1.0f) : -90.0f;
+            scenes::orchard(cv, &cast.still, 7, 0x68c8a8, at += 33, t);
+        });
+        p.alone = true;
+        for (int i = 0; i < 2; ++i) {   // as it opens, and once it has heard four bars
+            float speed = 0.0f;
+            const auto draw = p.draw;
+            p.draw = [&](Canvas& cv, const Heard& h, const Moves& m) { t.speed = (int)(speed + 0.5f); draw(cv, h, m); };
+            const std::vector<uint16_t> rests = p.next(false, 60);
+            CHECK(differs(rests, p.next(false)) == 0, "the record stands still while nothing plays");
+            const auto turned = [&](const char* name, auto& v, auto to) {
+                const auto was = v;
+                t.turning = true;
+                const std::vector<uint16_t> before = p.next(false, 30);
+                v = to;
+                const std::vector<uint16_t> first = p.next(false);
+                CHECK(differs(before, first) > 20, "%s moves %d art pixels in the next picture", name, differs(before, first));
+                const int moved = differs(before, p.next(false, 20));
+                CHECK(moved >= 150, "%s moves %d art pixels", name, moved);
+                if (getenv("SEE")) printf("%s: %d, at last %d\n", name, differs(before, first), moved);
+                v = was;
+                t.turning = false;
+                p.next(false, 60);
+            };
+            turned("SIZE", t.size, 0.125f);
+            turned("SIZE to a 64th", t.size, 0.0625f);
+            turned("EVERY", t.every, 2.0f);
+            turned("LENGTH", t.length, 2.0f);
+            turned("SPEED", speed, 1.0f);
+            turned("FADE", t.fade, 0.25f);
+            turned("STUTTER-TONE", t.corner, 7000.0f);
+            turned("STUTTER-WET", t.wet, 0.75f);
+            p.draw = draw;
+            goes = true;
+            p.next(true, 4 * 73);
+            goes = false;
+        }
+        CHECK(p.used < 24u * 1024u, "STUTTER leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
+    {
+        scenes::Sill t;
+        const Place cast("sill_cast", 0, nullptr);
+        Place p("sill", 8, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::windowSill(cv, &cast.still, 0x68c8a8, h.opened(), h.dtMs(), t, m); });
+        const auto turned = [&](const char* name, auto& v, auto to) {
+            const auto was = v;
+            const std::vector<uint16_t> before = p.next(false, 40);
+            CHECK(differs(before, p.next(false)) == 0, "the window stands still while nothing plays");
+            v = to;
+            const std::vector<uint16_t> first = p.next(false);
+            CHECK(differs(before, first) > 20, "%s moves %d art pixels in the next picture", name, differs(before, first));
+            const int moved = differs(before, p.next(false, 20));
+            CHECK(moved >= 150, "%s moves %d art pixels", name, moved);
+            if (getenv("SEE")) printf("%s: %d, at last %d\n", name, differs(before, first), moved);
+            v = was;
+        };
+        for (const float sings : {0.0f, 0.7f}) {
+            for (float& l : t.level) l = sings;
+            turned("NOTE", t.note, 0.5f);
+            turned("CHORD", t.up[2], 14);
+            turned("RING", t.ring, 0.75f);
+            turned("RESONATOR-TONE", t.tone, 0.55f);
+            turned("WIDTH", t.width, 0.75f);
+            turned("RESONATOR-LOW CUT", t.lowCut, 0.25f);
+            turned("RESONATOR-WET", t.wet, 0.25f);
+            turned("PIPES", t.pipes, true);
+        }
+        const std::vector<uint16_t> four = p.next(true, 30);
+        t.level[1] = 0.0f;
+        CHECK(differs(four, p.next(true, 30)) > 300, "a note that ends takes its light with it");
+        CHECK(p.used < 24u * 1024u, "RESONATOR leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
     // a place that stood still while it was uncovered glides to the sound of now, and one that did not is there at once
     for (const bool arrives : {true, false}) {

@@ -79,7 +79,7 @@ static void prepare(Rig& r) {   // a song with some work in it, a card on the ta
     r.run(3000);
     r.ui->layerDown(3); r.ui->layerUp(3);
     r.key(Key::Mute);
-    r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
+    r.ui->keyDown(Key::Glob); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Glob);
     r.key(Key::Info); r.key(Key::Right);
     r.rest();
 }

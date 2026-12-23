@@ -117,6 +117,13 @@ class Sequencer {
         const double at = ticks_.sampleUnswung(s);
         return n % 6 ? at + (ticks_.sampleUnswung(s + 1) - at) * (n % 6) / 6.0 : at;
     }
+    // Where the block of `frames` just worked out starts, in beats since PLAY, round and round in the lanes' effects' kPlaceBeats
+    DBOY_COLD float placeBeat(int frames) const {
+        const int step = tp_.gstep < 0 ? 0 : tp_.gstep;
+        const float in = (float)((double)clock_ - frames - ticks_.sampleUnswung((uint32_t)step)) / (float)ticks_.stepSamples();
+        const float beat = ((float)(step & (int)(16 * cap::kStepsPerBeat - 1)) + in) / (float)cap::kStepsPerBeat;   // count-ok: fx::lane::kPlaceBeats
+        return beat < 0.0f ? beat + 16.0f : beat < 16.0f ? beat : beat - 16.0f;   // count-ok: the same
+    }
     // The last block's step line changed the sounds (a kit, a knob of the song's): its notes are for what is bound after it.
     bool soundsLanded() const { return soundsLanded_; }
     void rings(bool on) { rings_ = on; }   // the last block, stopped, had a voice or an echo in it

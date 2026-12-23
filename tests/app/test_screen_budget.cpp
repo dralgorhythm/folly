@@ -104,6 +104,8 @@ const std::vector<View>& budgetViews() {
         {"FX crush", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); }, nullptr},
         {"FX amp", [](Rig& r) { r.holds(0, 0, core::unit::LaneAmp); r.key(Key::ModK); }, nullptr},
         {"FX phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }, nullptr},
+        {"FX stutter", [](Rig& r) { r.holds(0, 0, core::unit::LaneStutter); r.key(Key::ModK); }, nullptr},
+        {"FX resonator", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.levelNow = 0.3f * expf(-(float)(f % 15) * 33.0f / 150.0f); }},
         {"FX empty", [](Rig& r) { r.key(Key::ModK); }, nullptr},
         // HARMONY: eight ninth chords a bar each, so a bar line moves the panel, the pad and the keys at once
         {"HARMONY keys", [](Rig& r) {

@@ -24,6 +24,7 @@
 #include "core/Capacity.h"
 #include "engines/Registry.h"
 #include "fx/FxModels.h"
+#include "fx/lane/LaneFx.h"
 #include "worlds/Registry.h"
 #include "app/Deck.h"
 
@@ -135,11 +136,15 @@ std::string facts() {
             cells("SOURCE " + last, r);
         }
         const struct { const char* name; const char* state; } kStates[] = {
-            {"WORLD PLAY", "world_fireflies"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
+            {"WORLD PLAY", "world_fireflies"}, {"STEP", "step2"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
         };
         for (const auto& k : kStates)
             for (auto& [name, setup] : screenStates())
                 if (name == k.state) { Rig at; setup(at); cells(k.name, at); }
+    }
+    {
+        Section s(o, "laneEffects");   // what a lane can hold on FX
+        for (int i = 0; i < fx::lane::count(); ++i) s.row() << q(fx::lane::at(i)->name);
     }
     {
         Section s(o, "models", '{');   // an effect's models: the name and what CHARACTER is called there

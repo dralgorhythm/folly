@@ -16,7 +16,7 @@ namespace app {
 class StepMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { StepSlice = B::Mode, TrNote, TrOctave, TrInScale, StepNudge, StepRatchet, StepWindow, StepPlays };
+    enum Tag : int16_t { StepSlice = B::Mode, TrNote, TrOctave, TrInScale, StepNudge, StepRatchet, StepWindow, StepPlays, StepSlide };
 
     explicit StepMode(Panel& p) : p_(p) {}
 
@@ -46,6 +46,8 @@ class StepMode final : public ModeController {
     void touch(const Bind& bd);                                 // a knob is about to turn: one that edits the cursor's step puts a note on it first
 
    private:
+    int slidePos() const;    // SLIDE: the step under the finger, or the open lock's, as a pool position; -1: the lane's own value
+    int slideMs() const;
     bool trackerOn() const;                           // this mode is on its tracker view (what Ui::tracker answers for the panel)
     bool inScaleNow() const;                           // IN SCALE as it bites: asked for, a scale set, and not a sampler lane (Ui::inScale)
     void enter();                                     // STEP pressed into the view: the row of the step the editor was on

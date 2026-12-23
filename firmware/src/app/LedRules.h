@@ -10,16 +10,16 @@
 //   - which steps?          STEP's grid: a step that plays is on, the cursor blinks slowly, an open lock blinks fast; keys 9 and 10 say a
 //                           page before / after
 //   - which step is locked? a lock open on a sound or FX page (keys 1-8 pick the locked step there): steps on, the locked one blinks fast
-//   - which cards?          HAND held: a lane key with a card in that slot of the hand is on, and blinks slowly while that card is on the
-//                           table (the key lifts it), fast while it waits for the bar line; an empty slot is dark. DECK's TABLE too
+//   - which cards?          The double ring held: a lane key with a card in that slot of the hand is on, and blinks slowly while that card is on the
+//                           table (the key lifts it), fast while it waits for the bar line; an empty slot is dark. DECK's HAND too
 //   - which lanes are thrown? FX held: a lane thrown into a send is on
 //   - which chord?          INFO held: the degree the band is on; one that waits for the bar line blinks fast
-//   - which Grounds?        DECK held: a Ground something plays on is on, the one playing blinks slowly, the next one fast
+//   - which Grounds?        L held: a Ground something plays on is on, the one playing blinks slowly, the next one fast
 //   - which note?           STEP, a lane that follows the harmony: the key of the note at the cursor; playing, of the step that sounds
 //   - which lanes move?     MOD: a lane with a mover at work is on; the selected one blinks slowly
 //   - which lane, and did it play?  everywhere else (the tracker's keys are lanes, and STEP's with SHIFT): the selected lane is on; a lane
 //                           still thrown blinks slowly; a lane that plays flips for a moment
-// A held key with a question of its own is a row above the page's (HAND and MUTE are).
+// A held key with a question of its own is a row above the page's (the double ring and MUTE are).
 //
 // Bars. Left is the master peak (the louder side), for gain and clipping. Right is the bar clock: it fills across the bar, three segments a
 // beat, so you see the one coming; Energy is how solid the fill is, the "brightness" one-colour segments can show:
@@ -72,6 +72,7 @@ struct LedView {
     bool fill = false;                       // FILL held (a Euclid lane shows its doubled hits)
     // the clock bar
     int shownStep = -1;                      // the step sounding now, from the Ground's start (Transport::shownStep), -1: stopped
+    int laneStep = -1;                       // the selected lane's own step sounding now (stepSounding), -1: stopped
     uint8_t energy = 1;                      // the Energy level playing (EnergyLevel)
     uint8_t fillHold = 0;                    // FILL's key as the sequencer has it (FillHold)
     bool rec = false;                        // REC on: held or latched
@@ -85,12 +86,12 @@ struct LedView {
     bool pickSolo = false;                   // SHIFT held on MIX
     uint16_t solo = 0;                       // the lanes a solo leaves, 0: no solo
     // the hand
-    bool hand = false;                       // HAND held
+    bool hand = false;                       // the double ring held
 #if DBOY_FINDS
     bool findsFace = false;                  // FINDS is on screen
     uint16_t finds = 0;                      // ... and which of its things have been found
 #endif
-    bool tableFace = false;                  // DECK's TABLE is on screen
+    bool tableFace = false;                  // DECK's HAND is on screen
     const uint16_t* cards = nullptr;         // the hand's card ids (Project::hand), cap::kHandSlots of them, 0 an empty slot
     uint16_t table[kTableSlots] = {};        // the table's When, What and Where cards (Transport::cards), 0 none
     // the other keys that hand the lane keys a job while held
@@ -98,9 +99,9 @@ struct LedView {
     uint16_t thrown = 0;                     // the lanes thrown into a send, held or latched
     bool harmony = false;                    // INFO held
     int chord = 0;                           // the degree the band is on
-    bool deck = false;                       // DECK held
+    bool deck = false;                       // L held
     int pat = 0;                             // the Ground playing
-    uint16_t filled = 0;                     // the Grounds something plays on (read only while DECK is held)
+    uint16_t filled = 0;                     // the Grounds something plays on (read only while L is held)
     // the pages whose lane keys are not lanes or steps
     bool pickLane = false;                   // SHIFT on STEP
     bool notes = false;                      // STEP on a lane that follows the harmony

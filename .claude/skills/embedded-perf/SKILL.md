@@ -9,7 +9,7 @@ description: Audio-path rules, memory map and cost model for the STM32H723. Use 
 
 The budgets and invariants that keep audio glitch-free on real silicon, and the rule
 that every perf change carries a measured number. Canonical docs:
-`docs/HARDWARE_AUDIT.md` (silicon ground truth, contract, profiling playbook, backlog) and
+`docs/HARDWARE_AUDIT.md` (silicon ground truth, contract, profiling playbook, what was refused) and
 `docs/LEDGER.md` (what each kernel costs and each region holds, checked by CI). This skill is
 the decision frame; those hold the measured truth.
 
@@ -20,11 +20,11 @@ decision-relevant subset:
 
 | Region | Size | Reach / cost | Use it for |
 |---|---|---|---|
-| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | *code* that misses the 32 KB I-cache in a full mix (note starts, mode changes), picked by `tools/gen_itcm.py`, then `tools/board_cost.py --itcm`, within a budget. Packed in flash, and there only after `memory::unpack()`. A hot loop gains nothing here (K0, K3B, K6C). Pick again after an engine lands or leaves |
+| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | *code* that misses the 32 KB I-cache in a full mix (note starts, mode changes), picked by `tools/board_cost.py --itcm` from the songs' dearest blocks, within a budget; `tools/gen_itcm.py` checks each part alone. Packed in flash, and there only after `memory::unpack()`. A hot loop gains nothing here (K0, K3B, K6C). Pick again after an engine lands or leaves |
 | DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: the voices, the lanes' compiled patches (`EngineLanes`), their effects' state (`LaneRack`), shared tables, **the stack**, the LCD strip (38.4 KB). A class puts its first object here with `memory/FirstFast.h`. **Never a DMA1/2/SDMMC2 target** |
 | AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, I2S DMA block (MPU non-cacheable), the note queue, PLATE's short lines, `frameArena` (`gfx::kFrameArenaBytes`) |
 | SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; both MPU non-cacheable | the debug mailbox (19.8 KB, `.RAM_D2`, clocked and cleared by `debugHookEarly`); I2C scratch in `.RAM_D3` |
-| SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; about 130 CPU cycles per 32 B line fill (fitted to K7 and K10) | the heap; the effects' lines; the samples get what is left; at its end 1 MB of texts, tables and the code of the pages, the panel and the card's files, packed in flash and unpacked at start-up (`memory/Packed.h`). What an interrupt reads or runs stays in flash: `tools/pack_image.py` checks. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
+| SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; about 130 CPU cycles per 32 B line fill (fitted to K7 and K10) | the heap; the effects' lines; the samples get what is left; at its end 1 MB of texts, tables and most of the code only the main loop runs, packed in flash and unpacked at start-up (`memory/Packed.h`). What an interrupt reads or runs stays in flash: `tools/pack_image.py` checks. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
 | Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code (usage: CI's ARM job; floor in LEDGER). Global -O3 overflows the ITCM list |
 
 - **Clock:** 520 MHz (`DBOY_CPU_520`). 550 needs the CPUFREQ_BOOST option bit, which is clear on the board we have.
@@ -99,11 +99,9 @@ Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step,
 
 ## Levers (roughly in order)
 
-0. **Configuration before algorithms** — the audit backlog (`docs/HARDWARE_AUDIT.md` § Audit
-   backlog, with status). What waits for a board A/B is staged (`docs/BOARD_TESTING.md`).
-1. **Placement** — tables and state to DTCM; code that misses the I-cache to ITCM (`tools/gen_itcm.py`).
-2. **Keep SDRAM out of the per-sample loop.** (Staging sample spans in DTCM and splitting the banks were
-   looked at and not built: the backlog's status says why.)
+0. **Look first at what was tried and refused**: `docs/HARDWARE_AUDIT.md`, "Audit backlog". What waits for a card is staged (`docs/BOARD_TESTING.md`).
+1. **Placement** — tables and state to DTCM; code that misses the I-cache to ITCM (`tools/board_cost.py --itcm`).
+2. **Keep SDRAM out of the per-sample loop.**
 3. **Don't compute what isn't routed** — gate the modulation path.
 4. **Precision / math** — single precision or fast-math where goldens allow (deliberate,
    measured, toleranced). `Wide` stays `double` on purpose (phase/pitch); audit *per-sample*

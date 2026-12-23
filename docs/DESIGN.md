@@ -15,7 +15,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L5 | WORLD's knobs: the world's own four on top; CYCLE, MISCHIEF, QUANTIZE and the lane's CHANNEL below. The host does the lower row |
 | L6 | A world publishes three readings, 0 to 65535 read as 0 to 1, never floats. World zero (the transport) gives bar position, beat pulse and Energy |
 | L7 | EXCITE and BODY belong to the engine. COLOUR is one shared stage (filter, drive, level, pan, sends) that runs once a lane, after its voices are summed, and each part of it costs nothing when neutral |
-| L8 | A sound has four movers (`app/Mover.h`). Each has a source (one of seven waves, a world's reading, world zero's, a hit's velocity or value), a target (one of the engine's four points, or the lane's PITCH, FILTER, LEVEL, PAN or one of its two sends) and a DEPTH; readings are followed smoothly, per hit or per bar.MOD is their page |
+| L8 | A sound has four movers (`app/Mover.h`). Each has a source (one of seven waves, a world's reading, world zero's, a hit's velocity or value), a target (one of the engine's four points, the lane's PITCH, FILTER, LEVEL, PAN, LOW, MID, HIGH, COMP or a send, or a value of one of its three effects) and a DEPTH; readings are followed smoothly, per hit or per bar. MOD is their page |
 | L9 | Lane keys on HOME play and select; SHIFT + key selects silently. MIX's do too while nothing plays, and select silently while it does (SHIFT + key is solo there). Velocity is fixed, with accent while FILL is held. While REC is held or latched, what you play is written |
 | L10 | The panel map: what each key opens. `app/KeyMap.h` is the truth, `docs/KEYMAP.md` prints it |
 | L11 | What the redesign cut: parts and the PART key, patterns 1 to 16, the GLOBAL page, the mixer's four views |
@@ -34,6 +34,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L24 | Swing stretches the whole step, and ratchets, arpeggios, slices and gates inside it stretch with it |
 | L25 | Chance is dealt from the Ground's seed, so a song plays the same from every PLAY; a reseed is the way to new dice |
 | L26 | A card may have a LIFE in bars; when it ends the card lifts itself on the bar line, as a hand would |
+| L27 | Two hands. The left corner key (KNOBS, a ring with a line) is for the knobs and the right one (SHIFT, nine dots) for the keys, and neither does the other's job. A key that comes up with nothing used was a tap; one that was used while down was a hold. A page held and used is borrowed, and springs back. One slow click is one step on every knob, and a quick turn crosses it (`app/KeyFeel.h`, ctest two_hands, knob_feel) |
 
 ## Choices of feel (T)
 
@@ -43,7 +44,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 |---|---|
 | T5 | PRINT replaces the lane's steps; it doesn't merge |
 | T7, T8 | Most Dares act, a few only speak. A card has a playful line over a dry line that says what it does |
-| T9 | The names: Starters, Dares, Moves; the eight worlds; EXCITE, BODY, COLOUR |
+| T9 | The names: Starters, Dares, Moves; the worlds' names; EXCITE, BODY, COLOUR |
 | T12a | COLOUR has the same eight knobs on every lane |
 | T14 | The right light bar is a bar clock, not a second meter |
 | T17 | The arrows move between a page's faces; the page's key again goes home |
@@ -81,7 +82,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | 12.3 | Every effect that is awake fits in 5 units together; an amp is priced as lanes. Measured costs: `docs/LEDGER.md` |
 | 13 | A project is one file that holds all it plays, so only loading reads the card |
 | 13.1 | The song row: Grounds in the order they play, how many times, and the changes that land inside them |
-| 13.2 | DECK's first face, TABLE: the three places, the ten hand cards, a cursor that picks one |
+| 13.2 | DECK's first face, HAND: the three places, the ten hand cards, a cursor that picks one |
 | 13.3 | Round, takes and recorded knob moves on the song row |
 | 14, 14.2 | Harmony: one chord the whole band hears. PITCH says how a lane follows: FREE, KEY (a degree of the scale), CHORD (a chord tone), or AUTO by the sound's role. STRAY lets a note land one step off |
 | 14.3 | A Ground's progression: chord slots as degrees, RATE, LENGTH, WANDER, BORROW from the parallel scale, and what moves it on |

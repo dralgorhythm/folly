@@ -34,6 +34,16 @@ struct Moves {
     }
 };
 
+// Which way a knob last turned, and how far the scene still leaned from the turns before as it did (tiltOf): a click goes on from there.
+struct TurnWay {
+    int way = 0;         // 1 up, -1 down
+    float from = 0.0f;
+    operator int() const { return way; }
+};
+// What a turn does to a scene, -1..1 (scenes::Turn::spring): it leans the way the knob went, swings back, and is still again in half a second. It eases
+// into that, so one click is a nudge, a run of them leans it all the way, and one the other way turns it round from where it is.
+float tiltOf(uint32_t ms, const TurnWay& t);
+
 // A list knob (an engine's MATERIAL, a filter's TYPE) has no values in between, so the picture makes them: for a moment after the click a scene is on
 // its way from what the knob was to what it is. Most of the way is behind it when a fast turn's next picture is due (Ui::pictureLater).
 struct Swap {

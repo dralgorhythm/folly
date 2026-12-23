@@ -236,7 +236,7 @@ class Manual:
             for k in [k for k in self.facts["keys"] if k["left"] == left] + ([] if left else [{"key": -1}]):
                 does = [g for g in self.facts["gestures"] if g["key"] == k["key"]]
                 lines = [] if k["key"] < 0 or not k["page"] or any(g["how"] == "press" and g["where"] == "anywhere" for g in does) else \
-                    [f"opens {esc(k['name'])}; again: HOME" if k["built"] else "not built yet"]
+                    [f"opens {esc(k['name'])}; again: the page before" if k["built"] else "not built yet"]
                 for g in does:
                     where = "" if g["where"] == "anywhere" else f' <span class="dim">on {esc(g["where"])}</span>'
                     lines.append(f'<b class="how">{esc(g["how"])}</b>{where} {esc(g["does"])}' + ("" if g["built"] else " (not built yet)"))

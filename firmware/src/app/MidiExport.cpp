@@ -198,7 +198,6 @@ bool laneEvents(const Project& pj, const Collector& c, int lane, uint32_t end, B
 
 bool midiTooManyNotes() { return gTooMany; }
 
-int laneFirstRow(const Project&, int, int) { return 0; }   // one Ground: its only row
 
 void midiExportInit() {
     if (gEvents) return;

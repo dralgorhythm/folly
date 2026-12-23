@@ -545,6 +545,7 @@ void laneFx(std::initializer_list<core::UnitId> effects, int model = 0, bool lit
     laneChain.set(s, {});
 }
 void laneFxBlock() {
+    if (lanePool.place.playing) lanePool.place.beat += (float)kBlock * 2.0f / kRate;   // (120 BPM)
     for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; }
     lanePool.step();
     if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, true, true);
@@ -1262,6 +1263,7 @@ void padBlock() {
     padLanes->setGain(0, 1.0f);
     for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) padLanes->render(0, outL + i, outR + i, audio::EngineLanes::kSeg);
 }
+int32_t padHeld[6];   // count-ok: the notes
 void padPrepare(bool together) {
     static audio::VoicePool pool;
     pool.init(cap::kVoices);
@@ -1298,10 +1300,16 @@ void padPrepare(bool together) {
         ev.gate = 0xFFFF;
         ev.step = core::kNoStep;
         ev.ratchet = 1;
-        const int32_t h = padLanes->start(0, ev);
+        const int32_t h = padHeld[n] = padLanes->start(0, ev);
         moverHost.begin(0, *padLanes->noteMove(0, audio::EngineLanes::slotOf(h)));
         for (int b = 0; !together && b < 40; ++b) padBlock();
     }
+}
+// lane.slide: those six with no mover, each on a glide of its own that never ends (SLIDE, #1484). mover.chord less its movers is what they cost at rest.
+void slideBlock() {
+    if (moverBlock++ % 32 == 0)   // count-ok: a new glide every 23 ms
+        for (int n = 0; n < 6; ++n) padLanes->slide(0, padHeld[n], (moverBlock & 32 ? 1 : -1) * (n + 2), 0.06f);
+    for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) padLanes->render(0, outL + i, outR + i, audio::EngineLanes::kSeg);
 }
 // mover.colour: what movers on FILTER, LEVEL and PAN add to the sound (EngineLanes::move): ten lanes' sums through a COLOUR at rest, each swept, faded and
 // panned at once, so each runs a filter that only its mover opened.
@@ -1478,6 +1486,7 @@ const Kernel kKernels[] = {
     {"mover.glide", moverLanesPrepare, [] { moverLanesRun(true); }},
     {"mover.notes", [] { padPrepare(false); }, padBlock},
     {"mover.chord", [] { padPrepare(true); }, padBlock},
+    {"lane.slide", [] { padPrepare(true); padLanes->setGain(0, 1.0f); moverBlock = 0; }, slideBlock},
     {"mover.colour", swayPrepare, [] { swayRun(0.4f); }},
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
@@ -1525,7 +1534,13 @@ void laneFxRows() {
             char name[64];
             snprintf(name, sizeof name, "fx.lane.%s%s%s", d.name, lite || m ? "." : "", lite ? "lite" : m ? d.params[fx::lane::MODEL].list[m] : "");
             for (char* c = name; *c; ++c) *c = *c == ' ' ? '_' : (char)tolower(*c);
-            measure({name, [] { laneFx({laneRow.id}, laneRow.model, laneRow.lite); }, laneFxBlock});
+            // One that plays with the bar is counted at the end of one, where it works
+            measure({name, [] {
+                laneFx({laneRow.id}, laneRow.model, laneRow.lite);
+                const bool bar = fx::lane::find(laneRow.id)->place != nullptr;
+                lanePool.place = {fx::lane::kPlaceBeats - 1.05f, bar};
+                for (int b = 0; bar && b < 400; ++b) { for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); } laneFxBlock(); }   // count-ok: past the catch's first slice
+            }, laneFxBlock});
         }
     }
     noise = was;

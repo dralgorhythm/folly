@@ -29,7 +29,7 @@
 <section id="worlds"><div class="in">
   <h2>Worlds</h2>
   <p class="txt">A world is a neighbour with one habit. It runs by itself, and what happens there becomes your rhythm. The underlined words are its knobs.</p>
-  <p class="txt">To call one up: pick a lane, press {{chip:WORLD}}, turn WORLD, press {{chip:OK}}.</p>
+  <p class="txt">To call one up: pick a lane, press {{chip:WORLD}}, turn WORLD, press {{chip:KNOBS}}.</p>
   <p class="names">{{names}}</p>
 </div>
 {{worlds}}
@@ -39,17 +39,19 @@
 
 <section id="sounds"><div class="in">
   <h2>Engines</h2>
-  <p class="txt">Each is a different way of making a sound. Tap one to hear it.</p>
+  <p class="txt">Each makes sound its own way. Tap one to hear it.</p>
   <div class="tiles">{{engines}}</div>
-  <h3 class="sub">Echoes</h3>
+  <h3 class="sub">Effects for one lane, three at a time</h3>
+  <div class="tiles lane">{{laneEffects}}</div>
+  <h3 class="sub">Echoes every lane can use</h3>
   <div class="tiles six">{{echoes}}</div>
-  <h3 class="sub">Rooms</h3>
+  <h3 class="sub">Rooms every lane can use</h3>
   <div class="tiles six">{{rooms}}</div>
 </div></section>
 
 <section id="cards"><div class="in">
   <h2>Cards</h2>
-  <p class="txt">A card changes one rule. Hold {{chip:HAND}} to see your hand, press a lane key to play a card on the next bar, and press again to lift it.</p>
+  <p class="txt">A card changes one rule. Hold {{chip:DECK}} to see your hand, press a lane key to play a card on the next bar, and press again to lift it.</p>
   <div class="cards">{{cards}}<div class="card">{{d:c-blank}}<b>Yours</b><span>Hold {{chip:TEMP}}, turn knobs, press {{chip:DECK}}, then {{chip:OK}}.</span></div></div>
 </div></section>
 
@@ -63,8 +65,8 @@
   <h2>From a beat to a song</h2>
   <div class="rows">
     <div><b>Chords</b><span>Pick a key and a row of chords, and the lanes that follow them stay in key. Borrow one from outside when it gets too polite.</span></div>
-    <div><b>Listening</b><span>Let a sound follow the bar, how hard you hit, or what a world is doing.</span></div>
-    <div><b>Parts</b><span>Up to {{n:grounds}} in a song. Move between them by hand, or put them in order.</span></div>
+    <div><b>Movers</b><span>Any knob of a sound can move by itself: with the bar, with each hit, or with a world.</span></div>
+    <div><b>Parts</b><span>Up to {{n:grounds}}. Make a chorus, a breakdown, a drop or a bridge out of one, or keep what all ten lanes just played.</span></div>
     <div><b>Recording</b><span>From the line input, or from Folly itself.</span></div>
     <div><b>Taking it with you</b><span>One WAV, stems for each lane, or a MIDI file.</span></div>
     <div><b>Playing along</b><span>MIDI and the SYNC sockets work both ways.</span></div>
@@ -74,11 +76,11 @@
 
 <div class="grow" id="grow"><div class="in">
   <h2>It keeps growing</h2>
-  <p class="txt">Folly is open source, and more of everything in this guide will come with later releases. You can add your own too, and this is what each one takes.</p>
+  <p class="txt">Folly is open source. Later releases will bring more of everything here, and you can add your own.</p>
   <div class="rows">
-    <div><b>Worlds <i>{{n:worlds}}</i></b><span>One C++ file with your rules in it, and a row in the list. The page, the knobs and the lanes are already there.</span></div>
-    <div><b>Engines <i>{{n:engines}}</i></b><span>One file and a row, the same way. It says what its knobs are, and what it costs the processor.</span></div>
-    <div><b>Effects <i>{{n:effects}}</i></b><span>A row at the end of the echoes or the rooms, the code, and a drawing.</span></div>
+    <div><b>Worlds <i>{{n:worlds}}</i></b><span>One C++ file with your rules in it, and a row in the list.</span></div>
+    <div><b>Engines <i>{{n:engines}}</i></b><span>The same: a file and a row. It names its knobs, and what it costs the processor.</span></div>
+    <div><b>Effects <i>{{n:effects}}</i></b><span>The code, a row in its list, and a drawing.</span></div>
     <div><b>Starters <i>{{n:starters}}</i></b><span>Plain text: tempo, key, chords, and a line of x's and dots for each lane.</span></div>
     <div><b>Cards <i>{{n:cards}}</i></b><span>Plain text as well. Or make one on the instrument, with no computer at all.</span></div>
   </div>
@@ -87,7 +89,7 @@
 
 <section id="keys"><div class="in">
   <h2>Every key</h2>
-  <p class="txt">Laid out as they are on the instrument. The colours are the ones in the drawing at the top.</p>
+  <p class="txt">Laid out as on the instrument, in the colours of the drawing at the top. Hold Mix, World, Source, Step, Excite, Body or Colour, turn a knob, let go, and you are back where you were.</p>
   <div class="sides">
     <div class="side"><h3 class="sub">Left of the screen</h3><div class="caps">{{left}}</div></div>
     <div class="side"><h3 class="sub">Right of the screen</h3><div class="caps">{{right}}</div></div>
@@ -97,7 +99,7 @@
 
 <section id="lessons"><div class="in">
   <h2>Short lessons</h2>
-  <p class="txt">Filmed from the instrument's own screen. The steps are written out underneath as each one plays.</p>
+  <p class="txt">Filmed from the instrument's own screen, with the steps underneath.</p>
   <div class="less">{{lessons}}</div>
 </div></section>
 
@@ -126,7 +128,7 @@
     <p>Block <b>32 samples, 0.73 ms</b></p>
     <p>Processor <b>Cortex-M7, 520 MHz</b></p>
     <p>Two hours of the demo, on the board <b>no dropouts</b></p>
-    <p>Its busiest moment <b>85% of the processor</b></p>
+    <p>Its busiest moment <b>88% of the processor</b></p>
   </div>
 </div></section>
 </main>

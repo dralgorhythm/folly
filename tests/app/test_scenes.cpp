@@ -67,7 +67,7 @@ int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int
     while (v != hi && clicks < kMostClicks) {
         const int before = v;
         r.sv.now += 1000;   // a slow hand: one click, one step
-        r.ui->turn(knob, 1);
+        r.ui->turn(r.ui->placeOfKnob(knob), 1);
         r.sv.now += 1500;   // past any toast
         r.ui->tick();
         if (v == before) break;
@@ -92,9 +92,25 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
     std::vector<uint16_t> px;
     std::vector<uint8_t> now, was;   // an art pixel in one byte a colour
     float ringsMs = kDrumMs;
+    uint32_t songMs = 0;
+    // An effect that keeps time with the song (EffectDesc::place) has a song that goes on, and catches as its EVERY and LENGTH say. It starts at beat 13.8:
+    // walkHeard looks at its last picture before beat 16, where every EVERY has its catch.
+    void song() {
+        const fx::lane::Record& e = r.sound(lane).slots.rec[0];
+        if (e.effect != core::unit::LaneStutter || !r.tp.playing) return;
+        constexpr int kEvery = 3, kLength = 4;   // its values (tests/core/ids/lane_fx.ids)
+        constexpr float kEverys[] = {1, 2, 4, 8, 16}, kLengths[] = {0.5f, 1, 2, 3, 4};
+        r.pj->bpm = r.pj->grounds[r.tp.pat].bpm = 120;
+        songMs += kTickMs;
+        const float beat = 13.8f + (float)songMs / 500.0f, every = kEverys[e.v[kEvery]], length = std::min(kLengths[e.v[kLength]], every);
+        r.tp.gstep = (int)(beat * cap::kStepsPerBeat);
+        r.tp.shownStep = r.tp.gstep % cap::kStepsPerBar;
+        r.sv.sweepNow = std::max(0.0f, (fmodf(beat, every) - (every - length)) / length);
+    }
     void pass(uint32_t ms) {
         for (uint32_t t = 0; t < ms; t += kTickMs) {
             r.sv.now += kTickMs;
+            song();
             r.sv.laneNow[lane] = expf(-(float)(r.sv.now - r.tp.hitAtMs[lane]) / ringsMs);   // (as loud as a drum that rings for a quarter of a second)
             r.ui->tick();
         }
@@ -156,6 +172,8 @@ int moves(const char* name, Rig& r, int lane, int most, const std::function<void
         if (n > worst) worst = n, at = i;
     }
     r.sv.active[lane] = 0;
+    r.tp.playing = r.sound(lane).slots.rec[0].effect != core::unit::LaneStutter;   // (its record turns for as long as the song goes)
+    if (!r.tp.playing) r.sv.sweepNow = 0.0f;
     for (int i = 0; before && i < 400; ++i) f.pass(Film::kFrameMs), f.look();   // (a runner on its way to a knob gets on picture by picture, and so does a hill that sinks)
     f.pass(20000);
     f.look();
@@ -197,7 +215,7 @@ int goesOver(const ListKnob& k) {
         f.look();
         std::vector<uint8_t> film[kPictures], from = f.now;
         const int had = v;
-        r.ui->turn(k.knob, 1);
+        r.ui->turn(r.ui->placeOfKnob(k.knob), 1);
         if (v == had) { fails += !click; break; }
         int moved = 0;
         for (auto& picture : film) {
@@ -336,8 +354,8 @@ void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
     r.sv.now += 1500;
 }
 std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::string("FX ") + d.name + " " + d.params[fx::lane::MODEL].list[model]; }
-// CRUSH's hill, AMP's iron and PHASER's bushes are the lane's sound itself and glide to it picture by picture; the hill comes up whole with a hit
-bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser; }
+// RESONATOR's bottles, CRUSH's ground, AMP's iron, PHASER's bushes and STUTTER's petals are the lane's sound itself and glide to it picture by picture; the ground comes up whole with a hit
+bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser || d.id == core::unit::LaneStutter || d.id == core::unit::LaneResonator; }
 int aliveSlot(const fx::lane::EffectDesc& d, int model) {
     Rig r;
     slotUp(r, d, model);
@@ -349,7 +367,11 @@ int walkSlot(const fx::lane::EffectDesc& d, int model, int knob) {
     const core::ParamDef& p = d.params[at];
     const bool list = p.show == core::Display::List;
     return walkHeard(slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, 0, isTheSound(d),
-                     [&](Rig& r, int v) { slotUp(r, d, model); r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v); }, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
+                     [&](Rig& r, int v) {
+                         slotUp(r, d, model);
+                         r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v);
+                         if (d.id == core::unit::LaneResonator && at == fx::lane::kOwn) r.sv.sweepNow = (float)v / (float)(p.hi - p.lo);   // the water stands where the strings play
+                     }, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
 }
 
 // ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
@@ -571,7 +593,7 @@ int walkPage(Walk page, int knob) {
     const bool mix = page == Walk::Mix || page == Walk::Gold;
     if (mix) r.key(Key::Mixer);
     if (mix) r.pj->fx.comp[kFxDuckDepth] = fxMax(fxDef(FX_COMP, kFxDuckDepth));   // (the demo keeps PUMP's DEPTH down until its third Ground)
-    if (page == Walk::Gold) r.ui->keyDown(Key::Shift);
+    if (page == Walk::Gold) r.ui->keyDown(Key::Spare);
     if (page == Walk::Notes) {   // a tune of the lane's own, in the key
         LaneHead& h = r.pj->grounds[0].lanes[6];
         h.source = SRC_STEPS; h.root = 60; h.len = 16;
@@ -682,8 +704,36 @@ int homeLoop() {
 
 }  // namespace
 
+// A turn leans a scene without a jump (gfx::tiltOf): one click, a fast run of them and a run the other way, looked at 30 times a second. 1.0 is all of the lean.
+int leansWithoutAJump() {
+    gfx::TurnWay way;
+    uint32_t at = 0;
+    float was = 0.0f, most = 0.0f, one = 0.0f, up = 0.0f, down = 0.0f;
+    for (uint32_t now = 1000; now < 4000; ++now) {
+        const bool click = now == 1000 || (now >= 2000 && now < 3000 && now % 16 == 0);
+        if (click) {
+            way = {now < 2500 ? 1 : -1, gfx::tiltOf(now - at, way)};
+            at = now;
+        }
+        if (now % 33) continue;
+        const float lean = gfx::tiltOf(now - at, way), step = fabsf(lean - was);
+        was = lean;
+        if (now < 2000 && step > one) one = step;
+        if (step > most) most = step;
+        if (lean > up) up = lean;
+        if (lean < down) down = lean;
+    }
+    // It goes by milliseconds and keeps nothing from picture to picture, so a picture 100 ms late shows what one in time would: never past the whole lean.
+    bool within = true;
+    for (const float from : {-1.0f, 0.0f, 1.0f})
+        for (uint32_t ms = 0; ms < 1000; ++ms) within = within && fabsf(gfx::tiltOf(ms, {1, from})) <= 1.0f && (ms || fabsf(gfx::tiltOf(0, {1, from}) - from) < 1e-5f);
+    const bool good = within && one > 0.1f && one < 0.4f && most < 0.9f && up > 0.75f && down < -0.75f && fabsf(was) < 0.01f;
+    if (!good) printf("FAIL a turn's lean: one click %.2f a picture, the most %.2f, up to %.2f and %.2f, %.2f at rest\n", (double)one, (double)most, (double)up, (double)down, (double)was);
+    return !good;
+}
+
 int main() {
-    int fails = 0;
+    int fails = leansWithoutAJump();
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Mix, k) + walkPage(Walk::Gold, k);
     for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Home, k);   // (TEMPO is how fast the page moves: no still picture shows it)
     for (const int k : {1, 3, 6}) fails += walkPage(Walk::Notes, k);   // BASE, STRAY, ROOT: they move its stones

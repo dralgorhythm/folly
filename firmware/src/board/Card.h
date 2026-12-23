@@ -24,7 +24,7 @@
 // same while the card does) and their audio is loaded into an SDRAM cache when a project or a lane needs it; a sample browsed or
 // auditioned goes to a separate buffer that the next audition overwrites, so browsing never fills the cache. Main loop only.
 //
-// Starting up reads the card and writes nothing. Everything that writes goes through beginWrite(): the first time after a start that reads the whole file system
+// Starting up reads the card and writes nothing (but see keepIndex). Everything that writes goes through beginWrite(): the first time after a start that reads the whole file system
 // (storage/CardCheck.h), and a card that fails it is only read from then on. One that gave a write error is only read until the next write is asked for: then it is
 // started again as at power-on, check included, a few times in a row at most. A card taken out and put back is started again too (poll). Nothing is ever repaired or
 // formatted. A save either completes, read back from the card, or leaves the previous version in place: docs/STORAGE.md.
@@ -104,8 +104,8 @@ class Card {
     void beginKits(app::KitBank& bank);
     bool readKit(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib);
     int kitsSkipped() const;   // damaged ones so far, and those past the bank
-    // A kit the player keeps from the panel (W12): /MY FOLLY/KITS/<its name>.KIT, written beside the old one and read back before it takes the
-    // name, so a write that fails leaves the kit that was there. false: not written (writeProblem(), lastSaveError()).
+    // A kit the player keeps from the panel (W12): /MY FOLLY/KITS/<its name>.KIT, over the one of that name. A write that fails, or a power cut, leaves the
+    // old kit or the new one. false: not written (writeProblem()).
     bool saveKit(const app::Kit& kit, const app::SampleLib& lib);
     bool deleteKit(const char* name);   // that file. false: it is still there
     // /FOLLY/KITS/ALTS.TXT: each factory kit's role alternates (app/HotSet.h KitAlts), at start-up. Lines it cannot read are counted in
@@ -142,6 +142,10 @@ class Card {
     // the card, so that no write stalls for it (seconds on a big card). A write that comes sooner does the rest at once. True: it is not done yet.
     bool checkSome(uint32_t reads = 2);
     static constexpr uint32_t kAllOfIt = 0xFFFFFFFFu;
+    // After a start that had to read every preset file (new sounds on the card): the index goes to the card, once that check is done, so that the next start is
+    // quick again. A call a main-loop pass while nobody plays or touches anything. One try after each start of the card, and it says nothing when that fails.
+    // True: this pass did it.
+    bool keepIndex();
     // A file too long for memory, written as it is made (audio/SongExport.h): a new file, never one that is there. A WAV's header is put right at the end, by exportRewrite.
     // Closing reads all of it back. False: the file is taken away if the card still takes writes. Otherwise part of it stays, for a computer to delete.
     bool exportOpen(const char* folder, const char* name);
@@ -201,6 +205,7 @@ class Card {
     bool setAside_ = false;   // ... has put a song in a slot: for news()
     bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);
     bool readSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing, app::WorkPlace* at);
+    bool indexTried_ = false;                  // keepIndex has had its try since the card started
     bool looked_ = false, checking_ = false;   // the check has run, and nothing was written since; it has begun
     // the sample cache: one SDRAM block filled from the start, emptied as a whole (sized from what SDRAM has left)
     int16_t* cache_ = nullptr;

@@ -60,6 +60,7 @@ static bool lineInOn = false;
 
 class BoardServices : public app::Services {
    public:
+    [[gnu::section(".text_hold")]]   // (not .text.*: the rest of this file is packed, and this stays in flash)
     void holdAudio(bool hold) override {   // the audio DMA interrupt is priority 0: only PRIMASK holds it. Nested holds: the outermost restores
         if (hold) {
             const uint32_t was = __get_PRIMASK();
@@ -218,13 +219,11 @@ class BoardServices : public app::Services {
         gKeep.inPass = true;
         return ok;
     }
-#if DBOY_KEEP_PLAYING
     bool keepsPlaying() override { return ownSong() && !rendering && board::card.mounted(); }
     bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override {
         gKeep.inPlayPass = true;   // (the copy into memory is the dearest part of it)
         return board::card.beginKeep(pj, at, *samples);
     }
-#endif
     app::Project& draft() override { allKits(); return *scratchProject; }
     void takePeek(app::Project& pj) override {
         beforeLoad();
@@ -296,6 +295,7 @@ class BoardServices : public app::Services {
     app::MixNow mixNow() override { return instrument.mixNow(); }
     float listenOut(int lane, int point) override { return instrument.listenOut(lane, point); }
     app::MoverNow moverNow(int lane, int i) override { return instrument.moverNow(lane, i); }
+    float slotLevel(int lane, int record, int k) override { return instrument.slotLevel(lane, record, k); }
     float slotSweep(int lane, int record) override { return instrument.slotSweep(lane, record); }
     uint8_t slotsResting(int lane) override { return instrument.slotsResting(lane); }
     uint32_t laneMs(int lane) override { return instrument.laneMs(lane); }

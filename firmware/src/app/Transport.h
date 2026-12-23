@@ -117,6 +117,7 @@ struct Transport {
     volatile uint16_t pstep = 0;       // step within the pattern
     volatile int32_t gstep = -1;       // steps since PLAY (swing alternates on it)
     volatile int16_t shownStep = -1;   // the step sounding now (the playhead)
+    volatile uint8_t shownPass = 0;    // and which pass of its Ground it is in: 0 or 1, by turns (a lane at half time takes two, stepSounding)
     // What each world slot runs, as runsWorld() says it: another World chosen, it goes on until the bar line. The audio interrupt's
     volatile uint32_t worldRuns[cap::kWorldSlots] = {};
     static constexpr uint32_t runsWorld(int ground, core::UnitId type) { return (uint32_t)(ground + 1) << 16 | type; }   // (0: nothing yet)
@@ -132,6 +133,7 @@ struct Transport {
     // flags: kChordBorrow (the slot's BORROW) | kChordWandered.
     volatile uint8_t chordSlot = 0, chordDegree = 0, chordFlags = 0;
     volatile uint8_t queuedSlot = 0, queuedDegree = 0, queuedFlags = 0;
+    volatile uint16_t chordBar = 0;    // the bar it sounds in, counted from where its Ground's progression began
     // Landings (core/Landing.h): the main loop posts, the sequencer lands each on its step line. A lane's mute flips are counted on both sides,
     // each side writing only its own counter: flips posted (the UI) and flips landed (the sequencer, from the landing's count).
     core::LandingRing landings;

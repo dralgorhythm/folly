@@ -201,12 +201,6 @@ if(DBOY_KEY_LEVEL)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEY_LEVEL=1)
 endif()
 
-# The song is kept while it plays, not only at a STOP: written in 4 KB pieces between passes of the main loop. On since K10:
-# the longest pass that did any of it was 23 ms, and a song came back after the power was pulled while it played (docs/BOARD_TESTING.md).
-option(DBOY_KEEP_PLAYING "Keep the song every 20 s while it plays" ON)
-if(DBOY_KEEP_PLAYING)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEEP_PLAYING=1)
-endif()
 
 # A block of sound is rendered one ahead, in an interrupt below the audio DMA's, so a heavy block borrows from the light one after it: one block (0.73 ms) more
 # delay, and what the load control may spend goes by the average, not by the one heaviest block. See audio/BlockAhead.h.
@@ -224,13 +218,10 @@ if(DBOY_FILL_LOAD)
 endif()
 
 # The screen's bus (#75, board/Lcd.cpp).
-option(DBOY_LCD_ID "TEST BUILDS: read the screen controller's identity at start-up into NEMDIAG.TXT (#75)" OFF)
 option(DBOY_LCD_SOFT_EDGES "Slower edges on the screen's lines, for less noise near the codec (staged: not yet verified on the board)" OFF)
-foreach(_opt DBOY_LCD_ID DBOY_LCD_SOFT_EDGES)
-    if(${_opt})
-        target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)
-    endif()
-endforeach()
+if(DBOY_LCD_SOFT_EDGES)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_LCD_SOFT_EDGES=1)
+endif()
 
 # The screen's and the key lights' brightness, two knobs on INFO's SETUP (release list M25, board/Dimmer.h).
 option(DBOY_DIM "Dim the backlight with a timer and the key lights through their pull-ups (staged: not yet verified on the board)" OFF)
@@ -250,6 +241,7 @@ if(DBOY_KNOCK)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=1)
 endif()
 
+
 # Things a player finds by trying what the instrument can do (app/Finds.h).
 option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the third face of INFO (staged)" OFF)
 if(DBOY_FINDS)
@@ -257,46 +249,39 @@ if(DBOY_FINDS)
 endif()
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
-# With the options also code that only the main loop runs, run from there. PACKED_BYTES is one MPU region, so a power of two;
+# Also the code that only the main loop runs, run from there (K10 passed; the options say how much of it). PACKED_BYTES is one MPU region, so a power of two;
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-option(DBOY_PACKED_CODE "Pack the drawing code in flash and run it from SDRAM (K10 passed)" ON)
-option(DBOY_PACKED_MORE "Pack the panel's code too (with DBOY_PACKED_CODE; OFF is the way back until a card has passed it)" ON)
-option(DBOY_PACKED_PANEL "Pack the panel's helpers, Starters and prints too (with DBOY_PACKED_CODE; waits for a card)" OFF)
-if(DBOY_PACKED_CODE)
-    set(PACKED_BYTES 1048576)   # 512 KB of it, 24 more with DBOY_PACKED_PANEL (2026-12-23)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_CODE=1)
-    set(_packed ${PLAT}/packed_code.ld)
-    if(DBOY_PACKED_MORE)
-        list(APPEND _packed ${PLAT}/packed_more.ld)
-    endif()
-    if(DBOY_PACKED_PANEL)
-        list(APPEND _packed ${PLAT}/packed_panel.ld)
-        target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_PANEL=1)
-    endif()
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
-    # Its files are linked last. The linker keeps an inline function in the first object that has it, so one that code outside the list
-    # uses too, an interrupt's above all, stays in flash with that code. A file listed by function keeps
-    # its place: its inline functions stay in flash with the rest of it. (That is GNU ld with COMDAT groups; LTO would keep no such order.)
-    get_target_property(_all dboy_cathode.elf SOURCES)
-    set(_choice "")
-    foreach(_p ${_packed})
-        file(READ ${_p} _text)
-        string(APPEND _choice "${_text}")
-        file(STRINGS ${_p} _lines REGEX "^ *\\*/src/.*\\(\\.text ")
-        foreach(_l ${_lines})
-            string(REGEX REPLACE "^ *\\*/(src/[^(]*)\\(.*" "\\1" _g "${_l}")
-            string(REGEX REPLACE "(\\.cpp\\.)?\\*$" "" _g "${_g}")
-            file(GLOB _f ${CMAKE_CURRENT_SOURCE_DIR}/${_g}*.cpp)
-            list(APPEND _last ${_f})
-        endforeach()
-    endforeach()
-    file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "${_choice}" @ONLY)
-    list(REMOVE_ITEM _all ${_last})
-    set_property(TARGET dboy_cathode.elf PROPERTY SOURCES ${_all} ${_last})
-else()
-    set(PACKED_BYTES 262144)
-    file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "")
+option(DBOY_PACKED_MORE "Pack the panel's code too (OFF is the way back until a card has passed it)" ON)
+option(DBOY_PACKED_PANEL "Pack the lamps and the rest of the panel's helpers too (waits for a card)" OFF)
+set(PACKED_BYTES 1048576)   # 656 KB of it, 3 more with DBOY_PACKED_PANEL (2026-12-23)
+set(_packed ${PLAT}/packed_code.ld)
+if(DBOY_PACKED_MORE)
+    list(APPEND _packed ${PLAT}/packed_more.ld)
 endif()
+if(DBOY_PACKED_PANEL)
+    list(APPEND _packed ${PLAT}/packed_panel.ld)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_PANEL=1)
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
+# Its files are linked last. The linker keeps an inline function in the first object that has it, so one that code outside the list
+# uses too, an interrupt's above all, stays in flash with that code. A file listed by function keeps
+# its place: its inline functions stay in flash with the rest of it. (That is GNU ld with COMDAT groups; LTO would keep no such order.)
+get_target_property(_all dboy_cathode.elf SOURCES)
+set(_choice "")
+foreach(_p ${_packed})
+    file(READ ${_p} _text)
+    string(APPEND _choice "${_text}")
+    file(STRINGS ${_p} _lines REGEX "^ *\\*/src/.*\\(\\.text ")
+    foreach(_l ${_lines})
+        string(REGEX REPLACE "^ *\\*/(src/[^(]*)\\(.*" "\\1" _g "${_l}")
+        string(REGEX REPLACE "(\\.cpp\\.)?\\*$" "" _g "${_g}")
+        file(GLOB _f ${CMAKE_CURRENT_SOURCE_DIR}/${_g}*.cpp)
+        list(APPEND _last ${_f})
+    endforeach()
+endforeach()
+file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "${_choice}" @ONLY)
+list(REMOVE_ITEM _all ${_last})
+set_property(TARGET dboy_cathode.elf PROPERTY SOURCES ${_all} ${_last})
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
 target_link_options(dboy_cathode.elf PRIVATE -Wl,--defsym=PACKED_BYTES=${PACKED_BYTES})
 # The flash the image has to fit in: the board's. tools/staged_build.sh, whose image nobody runs, gives it more.

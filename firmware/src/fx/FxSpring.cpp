@@ -12,7 +12,7 @@ static const float kInGain = 0.5f, kOutGain = 1.76f;   // level-matched to the H
 
 static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
 
-void FxSpring::prepare(float sr) {
+DBOY_COLD void FxSpring::prepare(float sr) {
     sr_ = sr;
     lines_.assign((size_t)(kPreLine + kSprings * (kSpringLine + kStages * kApLine + kFarLine)), 0.0f);
     pre_ = lines_.data();

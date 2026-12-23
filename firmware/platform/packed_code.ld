@@ -1,4 +1,4 @@
-/* DBOY_PACKED_CODE: the code that only thinks about and draws pages, INCLUDEd in the linker script's .packed. Only what the main loop alone calls:
+/* The packed code: the code that only thinks about and draws pages, INCLUDEd in the linker script's .packed. Only what the main loop alone calls:
    tools/pack_image.py --check fails when an interrupt can reach any of it. */
     */src/gfx/pages/*(.text .text.*)
     */src/gfx/scenes/*(.text .text.*)
@@ -26,6 +26,7 @@
     */src/app/FxKinds.cpp.*(.text .text.*)
     */src/app/DemoSet.cpp.*(.text .text.*)
     */src/app/Round.cpp.*(.text .text.*)
+    */src/app/NextPart.cpp.*(.text .text.*)
     */src/app/PanelSessions.cpp.*(.text .text.*)
     */src/app/MidiExport.cpp.*(.text .text.*)
     */src/audio/SongExport.cpp.*(.text .text.*)
@@ -33,7 +34,7 @@
     */src/storage/CardCheck.cpp.*(.text .text.*)
     /* A song's or a kit's file, written and read: only Card.cpp and the bench sessions ask for it. */
     */src/app/ProjectFile.cpp.*(.text .text.*)
-    /* From here to the end: not played on a card yet. K12 answers for it by the card's times (docs/board_checks/packed-more.md, which has the way back).
+    /* From here on: not played on a card yet. K12 answers for it by the card's times (docs/board_checks/packed-more.md, which has the way back).
        Next to none of it (12 B) runs while the audio is held. The card's files: the main loop reads and writes them. The driver under them (FATFS/Target,
        ST's HAL) stays: its interrupts call it. */
     */src/board/Card.cpp.*(.text .text.*)
@@ -54,3 +55,35 @@
     */src/fx/FxSection.cpp.*(.text._ZN2fx9FxSection4init*)
     */Oversampler.cpp.*(.text._ZN7nemesis3dsp11Oversampler7prepare*)
     */src/board/Diag.cpp.*(.text._ZN5board10formatDiag* .text._ZN5board8showDiag* .text._ZN5board10knobReport* .text._ZN5board13writeDiagFile*)
+    /* What a page's knobs say, and what one press or the start-up runs. The card after K12 answers for it (the same file). Not Undo.cpp, Starters.cpp, Take.cpp or CardTable::trade:
+       nearly all of each runs while the audio is held (undo alone 5.5 KB). */
+    */src/app/Bindings.cpp.*(.text .text.*)
+    */src/app/Print.cpp.*(.text .text.*)
+    */src/app/SampleLib.cpp.*(.text .text.*)
+    */src/board/BoardServices.cpp.*(.text .text.*)
+    */src/app/Clipboard.cpp.*(.text .text.*)
+    */src/app/HotSet.cpp.*(.text .text.*)
+    */src/gfx/FontBits.cpp.*(.text .text.*)
+    */src/app/Model.cpp.*(.text._ZN3app3v109turnSteps* .text._ZN3app3v1011samplesUsed* .text._ZN3app3v1011makeProject* .text._ZN3app3v109makeSound*
+                          .text._ZN3app3v1010loopFitFor* .text._ZN3app3v109barsToFit* .text._ZN3app3v109groundFit* .text._ZN3app3v1011phraseInUse*
+                          .text._ZN3app3v1010sendsInUse* .text._ZN3app3v1010spreadHits* .text._ZN3app3v1011laneToSteps*
+                          .text._ZN3app3v1011sliceMapFor* .text._ZN3app3v1020clearLaneEngineLocks* .text._ZN3app3v1011lanePlaysOn*
+                          .text._ZN3app3v1013openLaneLocks* .text._ZN3app3v1011refreshIdle* .text._ZN3app3v1017keepLanesSounding*
+                          .text._ZN3app3v1012_GLOBAL__N_113defaultValues* .text._ZN3app13rowGroundBars* .text._ZN3app9movesSort*
+                          .text._ZN3app13putLaneEffect* .text._ZN3app8applyKit* .text._ZN3app13applyKitSound* .text._ZN3app5kitOf*)
+    */src/app/Params.cpp.*(.text._ZN3app13applyPresetFx* .text._ZN3app13soundIsPreset* .text._ZN3app14presetMoversIn* .text._ZN3app12presetNextId*
+                           .text._ZN3app11bringMovers* .text._ZN3app5fmtMs* .text._ZN3app5fmtHz* .text._ZN3app11presetsInit*
+                           .text._ZN3app15parsePresetFile* .text._ZN3app11IndexWriter* .text._ZN3appL11readOneFile* .text._ZN3appL9stampFile*
+                           .text._ZN3appL8listFind* .text._ZN3appL17folderFingerprint* .text._ZN3appL9isPrsName* .text._ZN3appL7placeOf*)
+    */src/app/FxParams.cpp.*(.text._ZN3app10formatReal* .text._ZN3app8formatFx* .text._ZN3app13formatFxValue* .text._ZN3app8fxTurned*
+                             .text._ZN3app9defaultFx*)
+    */src/app/Cards.cpp.*(.text._ZN3app9CardTable8cameBack* .text._ZN3app9CardTable8swingOwn*)
+    */src/audio/Instrument.cpp.*(.text._ZN3app9SequencerC* .text._ZN5audio11EngineLanesC* .text._ZN3app11presetSound* .text._ZN5audio9VoicePool4init*)
+    */src/main.cpp.*(.text._ZL12startAndLoopv* .text._ZN3app5PanelC* .text._ZN3app4Undo5start*)
+    */src/app/Panel.cpp.*(.text._ZN3app5Panel12switchEngine* .text._ZN3app5Panel7pickPut* .text._ZN3app5Panel13setLaneSample*
+                          .text._ZN3app5Panel12copyGroundOn* .text._ZN3app5Panel11rootFollows* .text._ZN3app5Panel10takePhrase*
+                          .text._ZN3app5Panel9emptyLane* .text._ZN3app5Panel9putStepEx* .text._ZN3app5Panel6lockTo* .text._ZN3app5Panel5clean*
+                          .text._ZNK3app5Panel6stepEx* .text._ZNK3app5Panel9rootMoves* .text._ZNK3app5Panel6pickAt* .text._ZNK3app5Panel10lockKeyFor*
+                          .text._ZNK3app5Panel14laneHasContent* .text._ZNK3app5Panel7lockHas* .text._ZNK3app5Panel9shownLoop* .text._ZN3app9copyClean*
+                          .text._ZZN3app9copyClean*)
+    */src/codec/Dac.cpp.*(.text._ZN3Dac10initialize* .text._ZN3Dac10openLineIn*)

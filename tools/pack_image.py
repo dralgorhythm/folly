@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Packs what the firmware uses from SDRAM (.packed in firmware/platform's linker script: texts, rarely read tables, and with the option DBOY_PACKED_CODE
-some code) behind the firmware image, and checks it.
+"""Packs what the firmware uses from SDRAM (.packed in firmware/platform's linker script: texts, rarely read tables, and the code
+only the main loop runs) behind the firmware image, and checks it.
 
     tools/pack_image.py ELF            the build runs this: adds it, packed, to the end of the .bin beside ELF, and fails if that is more than the flash
     tools/pack_image.py ELF --check    fails when an interrupt can reach packed code or a packed table (it may cut in before the unpacking, and must not
@@ -28,15 +28,16 @@ HELD_MOST = 2400     # bytes of packed code one AudioHold may run: at a cold cac
 
 
 CALLED = [   # who calls the packed code that a table, an object's virtual functions or a callback leads to. A new one fails until it has a line here, so
-             # that somebody has asked: can an interrupt call it? It cannot be seen in the image, where such a call names no function
+             # that somebody has asked: can an interrupt call it? It cannot be seen in the image, where such a call names no function. A reason names what was looked through
     (r"^(gfx::kModeViews|gfx::.*::kScenes|gfx::page::kFinds[A-Z]\w+|gfx::page::.*::kPlaces|views::k\w+|app::leds::kLedRows)$|^gfx::samplerScene\(", "a page as it is drawn, and the lamps: the main loop"),
     (r"^worlds::\w+::kDesc$", "draw and face: a page. (The audio interrupt calls start and tick, and those CALLS in tools/stack_check.py follows)"),
     (r"^vtable for app::(Ui|\w+Mode|MixPages|SlotPages|TheatreKnobs)$|^app::kBindDescs$", "the main loop: nothing in audio/, app/Sequencer or app/Performers holds a Panel, a ViewSource, a mode or a Bind"),
     (r"^vtable for app::.*::Collector$", "a NoteSink, as the instrument is, but given only to the sequencer that writeSongMidi makes for itself"),
     (r"^vtable for (app|audio)::.*(Counter|HeadSeen|FileSink)$", "a file being read or written: the main loop"),
     (r"^vtable for board::\(anonymous namespace\)::(CardPack|CardPresets|CardSectors|FileSource)$|^_GLOBAL__sub_I__ZN5board4cardE$", "a file or the card's sectors being read: the main loop. (The constructor only notes how CardSectors would be taken down, which nothing does)"),
+    (r"^vtable for board::(BoardServices|CardExport)$|^_GLOBAL__sub_I__ZN5board10CardExport", "the panel's services: nothing in audio/, engines/, fx/, worlds/, app/Sequencer or app/Performers names them. (The hold itself stays in flash: check(). The constructor only notes how CardExport would be taken down, which nothing does)"),
     (r"^board::Card::(indexSamples|loadPhrases)\(", "how qsort compares two: called back before it returns"),
-    (r"^app::(KnobHand|Temp|Ui)::\w+\(|^app::buildFactorySamples\(", "called back before the function that hands it on returns"),
+    (r"^app::(KnobHand|Temp|Ui)::\w+\(|^app::(buildFactorySamples|folderFingerprint|presetsOpen)\(", "called back before the function that hands it on returns"),
 ]
 
 
@@ -290,6 +291,9 @@ def check(elf):
         print(f"FAIL packed code is called through a pointer, by nobody knows whom: {n[:90]} holds {f[:90]}")
     if unasked:
         print("If no interrupt can call it, say who does in CALLED (tools/pack_image.py). If one can, take its file out of firmware/platform/packed_*.ld.")
+        return 1
+    if own := [n for n, a in at.items() if "holdAudio" in n and at["_spacked"] <= a < at["_epacked"]]:   # (called through a pointer, so held() does not count it)
+        print(f"FAIL what holds the audio is packed itself: {own[0]}. Give it a section packed_code.ld does not take (BoardServices.cpp has one)")
         return 1
     holds = held(elf)
     if not holds:

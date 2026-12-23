@@ -1,6 +1,6 @@
 # Slices
 
-A sampler lane can cut its sample into slices and play them one by one. SLICE is a face of EXCITE; OK there opens SLICE EDIT, one slice at a time, and OK again closes it. The words for players are the manual's.
+A sampler lane can cut its sample into slices and play them one by one. SLICE is a face of EXCITE; OK (three bars) there opens SLICE EDIT, one slice at a time, and OK again closes it. The words for players are the manual's.
 
 ## The SLICE page
 

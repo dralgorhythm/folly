@@ -5,7 +5,7 @@
 
 namespace app {
 
-// TABLE (design 13.2; #171): DECK's first face, where the hand is built. + and − move along the ten hand slots, the CARD knob scrolls the
+// TABLE (design 13.2; #171): DECK's first face, HAND, where the hand is built. + and − move along the ten hand slots, the CARD knob scrolls the
 // deck for the slot under the cursor (a card sits in a hand once; Starters are dealt from the song face and are left out), OK plays the
 // slot's card as its lane key does (Ui::handKey: lands, or lifts when it is down), CLEAR takes the card out of the hand (a card that is
 // down lifts first). The hand is Project::hand: a plain project edit, so UNDO covers it. gfx/pages/Hand.cpp draws it.

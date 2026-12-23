@@ -82,6 +82,8 @@ inline const gfx::BackdropShelf& testBackdrops() {
         if (name == "sunfield") id = core::unit::SunField;
         if (name == "fountains") id = core::unit::Fountains;
         if (name == "lavender") id = core::unit::Lavender;
+        if (name == "orchard") id = core::unit::Orchard;
+        if (name == "sill") id = core::unit::Sill;
         if (id != core::kNoUnit && cast) id = (core::UnitId)(id + gfx::kCast);
         if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
         std::ifstream file(dir + file_ + ".nbd", std::ios::binary);
@@ -234,8 +236,8 @@ struct Rig {
     // a stock card's samples, on lane 8 (the sample browser's shots)
     std::deque<std::string> paths;
     void card() { fillCard(*lib, paths); ui->layerDown(7); ui->layerUp(7); }
-    void folder(int enc, int n) { ui->keyDown(Key::Shift); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }   // (SHIFT stays down)
-    void pick(int enc, int n) { ui->keyUp(Key::Shift); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }
+    void folder(int enc, int n) { ui->keyDown(Key::Spare); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }   // (the knob key stays down)
+    void pick(int enc, int n) { ui->keyUp(Key::Spare); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }
 };
 // Lane 1 plays factory phrase `id` (F03's SOURCE states): kept in the project, the lane on it, as the SOURCE page's PHRASE knob leaves it
 inline void phraseLane(Rig& r, uint16_t id) {
@@ -282,6 +284,14 @@ inline void setupSlice(Rig& r) {
 }
 
 using ScreenSetup = std::function<void(Rig&)>;
+inline void twoRates(Rig& r) {
+    makeDemo(*r.pj);
+    r.pj->grounds[r.tp.pat].bars = 1;
+    for (int li = 0; li < 3; ++li) { r.lane(li).source = SRC_STEPS; r.lane(li).len = 16; }   // count-ok: one of each rate
+    setStepRate(r.lane(0), PR_HALF);
+    setStepRate(r.lane(1), PR_DOUBLE);
+    r.play(24 * 125 + 60);
+}
 using ScreenStateList = std::vector<std::pair<std::string, ScreenSetup>>;
 
 // the states of the mockup reference shots, then the ones the golden gate adds (every mode and sub-view)
@@ -321,6 +331,17 @@ inline void playMovers(Rig& r, int blocks) {
         r.play(8);   // count-ok: the same
     }
 }
+// Lane 1 plays a bass line with SLIDE at 60 ms: long notes that reach the next one, a short one, a pitch played twice, one step's own SLIDE
+inline void slideLine(Rig& r) {
+    LaneHead& h = r.lane(0);
+    h.source = SRC_STEPS; h.len = 16;
+    r.pj->sounds[0].colour[engines::colour::SLIDE] = 60;
+    for (int i = 0; i < 16; ++i) r.st(0, i).flags = 0;
+    struct { int at, note; float gate; int vel; } const line[] = {{0, 0, 1, 110}, {1, 12, 1, 100}, {2, 10, 0.5f, 90}, {4, 3, 2, 105}, {6, 15, 1, 115}, {7, 15, 1, 80}};
+    for (const auto& n : line) { StepCore& s = r.st(0, n.at); s.flags = kStepOn; s.note = (int8_t)n.note; s.gate = gateOf((int)(n.gate * kGatePerStep)); s.vel = (uint8_t)n.vel; s.prob = 100; }
+    r.lock(0, 6, kLockColour + engines::colour::SLIDE, 200);
+}
+
 inline const ScreenStateList& screenStates() {
     static const ScreenStateList states = [] {
         ScreenStateList all = {
@@ -475,15 +496,17 @@ inline const ScreenStateList& screenStates() {
         {"fx_crush", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); }},
         {"fx_amp", [](Rig& r) { r.holds(0, 0, core::unit::LaneAmp); r.key(Key::ModK); }},
         {"fx_phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }},
+        {"fx_stutter", [](Rig& r) { r.holds(0, 0, core::unit::LaneStutter); r.key(Key::ModK); }},
+        {"fx_resonator", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); r.sv.levelNow = 0.2f; r.key(Key::ModK); }},
         {"fx_choosing", [](Rig& r) { r.key(Key::ModK); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // an empty place, EFFECT turned once
-        {"fx_preset", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Ok); r.ui->turn(2, 1); }},
-        {"fx_dark", [](Rig& r) { for (int l = 0; l < 2; ++l) r.holds(l + 1, 0, core::unit::LaneAmp); r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Ok); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // no amp left
-        {"fx_place", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.holds(0, 1, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Ok); r.ui->turn(3, 1); }},
+        {"fx_preset", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(2, 1); }},
+        {"fx_dark", [](Rig& r) { for (int l = 0; l < 2; ++l) r.holds(l + 1, 0, core::unit::LaneAmp); r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // no amp left
+        {"fx_place", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.holds(0, 1, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(3, 1); }},
         {"fx_off", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.shiftKey(Key::Ok); }},   // in this Ground
         {"fx_resting", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.holds(0, 1, core::unit::LaneCrush); r.holds(0, 2, core::unit::LaneDelay); r.sv.restingNow[0] = 5; r.key(Key::ModK); }},   // the load control holds off the first and the last
         // the pages beside MIX, by the arrows (app/modes/MixPages.h)
         {"mix_filter", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.ui->turn(1, 40); r.ui->turn(0, -30); }},
-        {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Ok); r.ui->turn(0, 1); r.rests(); }},
+        {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Spare); r.ui->turn(0, 1); r.rests(); }},
         {"mix_repeat", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 1; r.mixPage(MixPages::Filter); r.ui->turn(0, 30); }},
         {"mix_tape", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 2; r.mixPage(MixPages::Filter); r.ui->turn(0, -30); }},
         {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(6, -6); r.ui->turn(4, 5); }},
@@ -492,8 +515,8 @@ inline const ScreenStateList& screenStates() {
         {"mix_pump_by", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(0); r.ui->layerUp(0); r.mixPage(MixPages::Pump); }},   // the lane that pushes the others
         {"mix_chorus", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.slots[0] = SLOT_CHORUS; r.mixPage(MixPages::SendA); }},
         {"mix_delay", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.ui->turn(7, 40); }},
-        {"mix_delay_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(0, 1); r.rests(); }},
-        {"mix_delay_preset", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.key(Key::Ok); for (int i = 0; i < 6; ++i) r.ui->turn(1, 1); }},
+        {"mix_delay_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.key(Key::Spare); r.ui->turn(0, 1); r.ui->turn(0, 1); r.rests(); }},
+        {"mix_delay_preset", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.key(Key::Spare); for (int i = 0; i < 6; ++i) r.ui->turn(1, 1); }},
         {"mix_reverb", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendB); r.ui->turn(7, 40); }},
         {"mix_reverb_off", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendB); r.shiftKey(Key::Ok); }},
         {"mix_delay_echo", [](Rig& r) {   // the second echo of the lane's hit is sounding
@@ -595,7 +618,14 @@ inline const ScreenStateList& screenStates() {
             const uint8_t g[] = {0, 1, 0, 2};
             for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, g[i]);
             r.key(Key::Glob); r.key(Key::Right); r.key(Key::Down);
-            r.ui->turn(3, 2);
+            for (int i = 0; i < app::kNextParts + 2; ++i) { r.sv.now += 200; r.ui->turn(3, 1); }   // (slowly: a quick turn skips)
+            r.ui->tick();
+        }},
+        {"deck-part-would", [](Rig& r) {   // NEXT PART turned: the breakdown of the picked slot's Ground, faint, in a slot of its own
+            app::makeFactoryProject(2, *r.pj);   // count-ok: the first Starter
+            for (int i = 0; i < 2; ++i) app::rowSlotInsert(*r.pj, i, 0);
+            r.key(Key::Glob); r.key(Key::Right);
+            r.ui->turn(3, 1);
             r.ui->tick();
         }},
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
@@ -749,7 +779,7 @@ inline const ScreenStateList& screenStates() {
         {"world_tombola", [](Rig& r) { r.starter("S07", 2, 8 * 375); }},
         {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
         // choosing (B10): over the scene playing; a slot's first world on a lane of steps, which three bars will give it; one that hears a lane
-        {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Ok); }},
+        {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Spare); }},
         {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.rests(); r.ui->turn(1, 1); r.rests(); }},
         {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); r.rests(); }},
         // MOD (W100): four movers at work, all of them at rest, and the one turned last opened: a sweep slower than a bar, and a run from each hit
@@ -792,6 +822,11 @@ inline const ScreenStateList& screenStates() {
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
         {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); r.lane(0).source = SRC_PHRASE; r.key(Key::Osc2); }},
         {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
+        // RATE on a lane's own steps (#1486), in the second bar of a one-bar Ground: the ring's light at step 12 with the bar half done, and on HOME and the
+        // tracker each lane's where that lane is: 1 at half time, 2 at double, 3 as written
+        {"source_half", [](Rig& r) { twoRates(r); r.key(Key::Osc2); }},
+        {"home_rates", [](Rig& r) { twoRates(r); }},
+        {"tracker_rates", [](Rig& r) { twoRates(r); r.stepNext(); r.key(Key::Right); }},
         // LEAN: a lane's hits off their lines, on SOURCE's pictures, HOME's rows and STEP's field (over a step's own NUDGE)
         {"lean_ring", [](Rig& r) { r.lane(0).euK = 5; r.lane(0).lean = 9; r.play(20 * 8); r.key(Key::Osc2); }},
         {"lean_phrase", [](Rig& r) { phraseLane(r, 18); r.lane(0).lean = -7; r.play(20 * 8); r.key(Key::Osc2); }},
@@ -802,15 +837,15 @@ inline const ScreenStateList& screenStates() {
         {"lilt_ring", [](Rig& r) { r.lane(0).euK = 11; r.lane(0).accent = 80; r.play(20 * 8); r.key(Key::Osc2); }},
         {"lilt_phrase", [](Rig& r) { phraseLane(r, 49); r.lane(0).accent = -90; r.key(Key::Osc2); }},
         {"lilt_home", [](Rig& r) { makeDemo(*r.pj); for (int l = 0; l < app::kLanes; ++l) r.lane(l).accent = (int8_t)(l % 2 ? 90 : -90); r.play(6 * 375); }},
-        // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); SHIFT + a turn: no map, the knobs say FAST
+        // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); the knob key and a turn: no map, big steps
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
         {"shift_map_tracker", [](Rig& r) { r.stepNext(); r.key(Key::Right); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},   // SHIFT + an arrow: the lanes
         {"shift_map_list", [](Rig& r) { r.key(viewOf(Place::Memory).key); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},   // + and − are the rows
         {"shift_map_sound", [](Rig& r) { r.key(Key::Flt1); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},   // three bars reads SAVE
-        {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Shift); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
+        {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Spare); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
         // HAND held (P05, design L15): the table and the hand over the page; then two cards down (stopped: they land at once) and HAND held again
-        {"hand", [](Rig& r) { handDeal(r); r.ui->keyDown(Key::Spare); }},
+        {"hand", [](Rig& r) { handDeal(r); r.ui->keyDown(Key::Glob); }},
         {"deck-table", [](Rig& r) {   // DECK's TABLE face (design 13.2): the hand dealt, one card down, the third slot picked
              handDeal(r);
              r.key(Key::Glob);
@@ -828,11 +863,11 @@ inline const ScreenStateList& screenStates() {
          }},
         {"hand_table", [](Rig& r) {
              handDeal(r);
-             r.ui->keyDown(Key::Spare);
+             r.ui->keyDown(Key::Glob);
              r.ui->layerDown(1); r.ui->layerUp(1);   // Nothing on the One: When
              r.ui->layerDown(2); r.ui->layerUp(2);   // Chop It Up: What
-             r.ui->keyUp(Key::Spare);
-             r.ui->keyDown(Key::Spare);
+             r.ui->keyUp(Key::Glob);
+             r.ui->keyDown(Key::Glob);
          }},
         // What was asked for and waits for the bar line, playing: the one amber mark on HOME, MIX, the hand and the capsule beside the lanes
         {"wait_mutes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({1, 3, 6}); }},
@@ -847,15 +882,15 @@ inline const ScreenStateList& screenStates() {
              for (const CardDef& d : kDeck)
                  for (int i = 0; i < d.nFx; ++i) if (d.fx(i).what == CardDo::Mute && d.fx(i).target == CardTarget::AllButHighest) r.pj->hand[0] = d.id;
              r.play(8);
-             r.ui->keyDown(Key::Spare); r.ui->keyDown(Key::Shift);
+             r.ui->keyDown(Key::Glob); r.ui->keyDown(Key::Shift);
              r.ui->layerDown(0); r.ui->layerUp(0);
-             r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Spare);
+             r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Glob);
              r.play(375);
          }},
         {"wait_mix", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.play(3 * 375 + 60); r.muteKeys({1, 3, 9}); }},
         {"wait_cards", [](Rig& r) {   // one card down, one coming, then the first lifting
              handDeal(r);
-             r.ui->keyDown(Key::Spare);
+             r.ui->keyDown(Key::Glob);
              r.ui->layerDown(1); r.ui->layerUp(1);
              r.play(3 * 375);
              r.ui->layerDown(2); r.ui->layerUp(2);
@@ -865,9 +900,9 @@ inline const ScreenStateList& screenStates() {
         // after they land, on a page that is none of theirs: two cards, one of them part burnt down, lane 2 thrown into A and lane 5 into B, FILL held
         {"strip_live", [](Rig& r) {
              makeDemo(*r.pj); handDeal(r);
-             r.ui->keyDown(Key::Spare);
+             r.ui->keyDown(Key::Glob);
              for (int l : {1, 2}) { r.ui->layerDown(l); r.ui->layerUp(l); }
-             r.ui->keyUp(Key::Spare);
+             r.ui->keyUp(Key::Glob);
              r.ui->keyDown(Key::ModK);
              for (int k = 0; k < 2; ++k) { r.ui->layerDown(1); r.ui->layerUp(1); }   // twice: it stays
              r.ui->keyDown(Key::Shift);
@@ -902,6 +937,17 @@ inline const ScreenStateList& screenStates() {
                            r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT);
                            r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 60;
                            r.struckLane(8, 60); }});
+        // SLIDE: a line whose notes reach one another bends from each into the next; the short one (3) lets go, so 5 is struck. Then on CHORD, and an arpeggio
+        all.push_back({"step_slide", [](Rig& r) { slideLine(r); r.stepNext(); }});
+        all.push_back({"step_slide_chord", [](Rig& r) { slideLine(r); r.stepNext(); r.stepNext(); }});
+        all.push_back({"step_slide_arp", [](Rig& r) { slideLine(r); Arp& a = r.lane(0).arp; a.mode = 3; a.rate = 3; a.oct = 2; a.gate = 100; r.stepNext(); r.stepNext(); }});
+        all.push_back({"step_chord_lane", [](Rig& r) {   // chord tones, at the distance they sound in the Ground's first chord
+             slideLine(r);
+             r.lane(0).pitch = (uint8_t)Follow::Chord;
+             const int tone[] = {0, 4, 7, 0, 3, 0, 2, 2};
+             for (int i = 0; i < 8; ++i) r.st(0, i).note = (int8_t)tone[i];   // count-ok: the page's steps
+             r.stepNext();
+         }});
         // the last one, because it leaves a preset on the list: a sound saved, then saved over (asked twice)
         all.push_back({"save-replace", [](Rig& r) {
              if (presetExists(kPresetFirstUser)) {   // (from this state, drawn before)
@@ -943,6 +989,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
     if (name.rfind("mark", 0) == 0) gfx::setSplashScenery(name == "mark_nocard" ? nullptr : splashScenery());   // before the card, or none
+    const HeapSealed sealed;   // (the board gives no memory after start-up: what a page needs, the Canvas has taken)
     if (name == "mark") gfx::drawSplash(cv, gfx::SplashState{});
     else if (name == "mark_ready") gfx::drawSplash(cv, gfx::SplashState{200, gfx::splash::kStoneCount});
     else if (name == "mark_new_moon") gfx::drawSplash(cv, gfx::SplashState{0, 3});

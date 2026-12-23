@@ -20,7 +20,7 @@ int upperWidth(app::Str<N>& t, const char* s) {
     return Canvas::measure(fonts::kDisplay600_16, t.c_str(), 5);
 }
 
-// Names in a row, centred, the one that is on lit, and a ring at the one the player came with (`came`, -1: none). `sheet`: on a strip of their own, over a
+// Names in a row, centred, the one that is on lit, and a dot at the one the player came with (`came`, -1: none). `sheet`: on a strip of their own, over a
 // bare picture
 constexpr int kRing = 11, kRingGap = 6;
 template <class NameAt>
@@ -45,7 +45,7 @@ Lit draw(Canvas& c, uint32_t accent, int cx, int y, int n, int on, int gap, Name
             lit = {x - 7, tw + 14};
             c.fill(lit.x, y - 1, lit.w, kLine - 3, accent, 255, 4);
         }
-        if (ring) c.stroke(x, y + 4, kRing, kRing, 2, ink, false, 255, kRing / 2);
+        if (ring) c.fill(x + 1, y + 5, kRing - 2, kRing - 2, ink, 255, kRing / 2);
         c.text(fonts::kDisplay600_16, x + ring, y, t.c_str(), ink, Align::Left, 5);
         x += tw + gap;
     }
@@ -63,6 +63,13 @@ Lit pick(Canvas& c, uint32_t accent, const app::Choices& p, NameAt nameAt) {
         n = to - from + 1;
     }
     return draw(c, accent, kWidth / 2, kTopY + 3, n, p.on, kGap, nameAt, true, from, p.came);
+}
+
+// The knobs are up a level: the key that does it, lit, at the left end of the line
+inline void level(Canvas& c, uint32_t accent) {
+    const int w = Canvas::measure(fonts::kDisplay600_16, GLYPH_KNOB, 5) + 14;
+    c.fill(kPadX, kTopY, w, kLine + 2, accent, 255, 4);
+    c.text(fonts::kDisplay600_16, kPadX + w / 2, kTopY + 3, GLYPH_KNOB, kPaper, Align::Center, 0);
 }
 
 // What a key does now, at the right end of the line

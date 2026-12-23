@@ -27,6 +27,26 @@ float l[kBlock], r[kBlock];
 uint32_t noise = 22222;
 float next() { noise = noise * 1664525u + 1013904223u; return (float)(int32_t)noise * (0.25f / 2147483648.0f); }
 
+// One that plays with the bar: the last bar of four, with everything it may do at the end of one, and the dearest kRuns blocks in a row
+constexpr float kFast = 240.0f, kBeat = kFast * (float)kBlock / (60.0f * kRate);   // BPM; beats a block
+unsigned dearest() {
+    uint32_t took[kRuns] = {}, sum = 0, most = 0;
+    int b = 0;
+    for (float beat = kPlaceBeats - 4.0f; beat < kPlaceBeats; beat += kBeat, ++b) {   // count-ok: a bar
+        for (int i = 0; i < kBlock; ++i) { l[i] = next(); r[i] = next(); }
+        pool.place = {beat, true};
+        boardMark();
+        const uint32_t from = boardClock();
+        chain.process(l, r, kBlock, true, true);
+        const uint32_t now = boardClock() - from;
+        sum += now - took[b % kRuns];
+        took[b % kRuns] = now;
+        if (b >= kWarm + kRuns && sum > most) most = sum;
+    }
+    pool.place = {};
+    return most / kRuns;
+}
+
 unsigned counted(const EffectDesc& d, const int16_t* v, bool lite) {
     holder = LaneFxPool::kFreeAmp;
     pool.init(kRate, line, 1);
@@ -36,7 +56,8 @@ unsigned counted(const EffectDesc& d, const int16_t* v, bool lite) {
     Settings s = {};
     s.rec[0].effect = d.id;
     memcpy(s.rec[0].v, v, sizeof s.rec[0].v);
-    chain.set(s, {});
+    chain.set(s, {kFast});
+    if (d.place) return dearest();
     uint32_t cycles = 0;
     for (int b = 0; b < kWarm + kRuns; ++b) {
         for (int i = 0; i < kBlock; ++i) { l[i] = next(); r[i] = next(); }

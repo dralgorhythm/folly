@@ -1,0 +1,17 @@
+# RATE on a lane's own steps (#1486), from the keys on SOURCE: lane 1 at half time over two passes, then double, FILL held on it,
+# and an UNDO for each turn, the last leaving the lane as it was. The song goes on in step all through.
+project demo-v0
+seed 5
+bars 12
+1.1.0 key Play tap
+2.1.0 key Osc2 tap          # SOURCE, on lane 1
+2.1.0 turn 4 1              # RATE: HALF
+4.4.0 key Fill down         # at half time, FILL over the bar line
+5.1.0 key Fill up
+6.1.0 turn 4 1              # DOUBLE
+6.2.0 shot double
+7.3.0 key Fill down
+8.1.0 key Fill up
+9.1.0 key Song tap          # UNDO: HALF again
+10.1.0 key Song tap         # UNDO: as written
+10.2.0 shot undone

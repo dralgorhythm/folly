@@ -46,6 +46,7 @@
     X(PickAChange, "PICK A CHANGE FIRST")                   \
     X(NameRemoved, "@ REMOVED")                             \
     X(GroundFrom, "GROUND # IS @")                              \
+    X(PartOf, "G# IS G#'S @")                                \
     X(RoundDealt, "ROUND # DEALT")                          \
     X(RoundNext, "ROUND # AT BAR")                           \
     X(SongNext, "@ AT BAR")                                 \
@@ -101,6 +102,10 @@
     X(LanePlayedNothing, "LANE # PLAYED NOTHING")           \
     X(LanePrinted, "LANE # PRINTED")                        \
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
+    X(GroundKept, "GROUND # KEPT")                          \
+    X(KeptMerged, "KEPT, # DOUBLES MERGED")                 \
+    X(KeptHitsCut, "KEPT, # HITS CUT")                      \
+    X(KeptLocksLeft, "KEPT, # LOCKS LOST")                  \
     X(PhrasePrinted, "PHRASE PRINTED")                      \
     /* phrases (the SOURCE page) */                         \
     X(NameKept, "@ KEPT")                                   \
@@ -164,7 +169,6 @@
     X(LaneEmpty, "LANE # IS EMPTY")                         \
     X(LaneEmptied, "LANE # EMPTIED")                        \
     X(EditsCleared, "EDITS CLEARED")                        \
-    X(NothingEmptied, "NOTHING EMPTIED")                    \
     X(PatternEmpty, "GROUND # IS EMPTY")                     \
     X(PatternEmptied, "GROUND # EMPTIED")                    \
     X(Undone, "UNDONE: @")                                  \
@@ -230,7 +234,6 @@
     X(MostSamplesCut, "# SAMPLES CUT ALREADY")              \
     X(Slices, "# SLICES, # BEATS")                          \
     X(SliceTooShort, "SLICE TOO SHORT")                     \
-    X(MostSlices, "MAX # SLICES")                           \
     X(OneSliceAtATime, "SLICES ONE BY ONE")                 \
     X(WholeSample, "WHOLE SAMPLE")                          \
     X(LoopFound, "LOOP FOUND")                              \
@@ -266,24 +269,23 @@
     X(NoEffectCopied, "NO EFFECT COPIED YET")               \
     X(NothingToClear, "NOTHING TO CLEAR HERE")              \
     X(AlreadyDefaults, "ALREADY AT DEFAULTS")               \
-    X(FilterNow, "FILTER # NOW @")                          \
-    X(LockNow, "LOCK NOW @")                                \
-    X(OneHeavyFilter, "ONE HEAVY FILTER ONLY")              \
     X(CpuGaveUp, "CPU: @")                                  \
     X(CpuRestored, "RESTORED: @")                           \
     /* why a knob is greyed (Cell::why) */                  \
     X(NeedsPitchOnKey, "NEEDS PITCH ON KEY")              \
     X(WorldLanesOnly, "FOR WORLD LANES")                    \
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
+    X(LoopHasItsTime, "A LOOP KEEPS TIME")                \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
+    X(NoStart, "@ HAS NO START")                            \
     X(NothingToPick, "NOTHING TO PICK HERE")                \
     X(NoSamplesOnCard, "NO SAMPLES ON CARD")                \
     X(NeedsArpMode, "NEEDS AN ARP MODE")                    \
     X(NeedsChord, "NEEDS A CHORD")                          \
     X(ArpSplitsStep, "ARP SPLITS THE STEP")                 \
     X(HitsFirst, "TURN HITS FIRST")                         \
-    X(ArpPlaysChord, "ARP PLAYS THE CHORD")                 \
+    X(AlwaysStruck, "SOUND ALWAYS STRIKES")                 \
     X(NeedsMidiChannel, "NEEDS A MIDI CHANNEL")             \
     X(LineInOnly, "LINE IN ONLY")                           \
     X(WorldMovesChords, "A WORLD MOVES CHORDS")             \
@@ -305,7 +307,6 @@
     X(SlicesFull, "SLICES ARE FULL")                        \
     X(NothingToMerge, "NOTHING BEFORE TO MERGE")            \
     X(NotOnThisPage, "NOT ON THIS PAGE")                    \
-    X(NotUsedByBanks, "NOT USED BY BANKS")                  \
     X(SetupNotLockable, "SETUP KNOB: NOT LOCKABLE")         \
     X(NotUsedByModel, "NOT USED BY MODEL")
 
@@ -374,8 +375,9 @@
     X(NameTaken, "NAME ALREADY TAKEN") \
     X(CannotSaveThat, "CANNOT SAVE THAT") \
     X(PresetUnreadable, "PRESET UNREADABLE") \
-    X(ShiftForSynth, GLYPH_SHIFT " + TYPE: SYNTH LANE") \
-    X(ShiftChangesInstrument, GLYPH_SHIFT " + TURN CHANGES TYPE") \
+    X(ShiftForSynth, GLYPH_KNOB " + TYPE: SYNTH LANE") \
+    X(ShiftChangesInstrument, GLYPH_KNOB " + TURN CHANGES TYPE") \
+    X(HoldAndTurn, GLYPH_KNOB ": HOLD IT AND TURN") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
     X(KitTookTweak, "NEW SOUNDS REPLACED THE KNOBS YOU HELD") \
     X(NotExported, "NOT EXPORTED") \

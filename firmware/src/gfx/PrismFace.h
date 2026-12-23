@@ -24,7 +24,7 @@ struct PrismFaceIn {
     int turning;                      // the knob being turned, or -1: when it waits for something, the page says what
     uint32_t acc;
     uint32_t turnMs;       // since a knob last turned
-    int turnWay;           // ... and which way
+    TurnWay turnWay;       // ... and which way
     Moves moves;           // what its scene goes by
     float chase;           // the runner on the first knob's bar (UiFrameState::chase)
     int chaseWay;          // ... and which way it is running, 0: it sits

@@ -43,7 +43,7 @@ SECTIONS {
   __stack = ORIGIN(RAM) + LENGTH(RAM); __StackTop = __stack;
 }
 L
-SRCS=("$R/tests/fx/fx_cost.cpp" "$R"/firmware/src/fx/*.cpp "$R/firmware/src/app/FxParams.cpp" "$R/firmware/src/engines/Colour.cpp" "$D/src/ReverbCore.cpp" "$D/src/DelayCore.cpp"
+SRCS=("$R/tests/fx/fx_cost.cpp" "$R"/firmware/src/fx/*.cpp "$R/firmware/src/app/FxParams.cpp" "$R/firmware/src/engines/Colour.cpp" "$D/src/ReverbCore.cpp"
       "$D/src/CompEffect.cpp" "$D/src/GampEffect.cpp" "$D/src/EnvelopeFollower.cpp" "$D/src/Svf.cpp")
 arm-none-eabi-g++ "${FL[@]}" "$T/start.cpp" "${SRCS[@]}" -T "$T/link.ld" --specs=rdimon.specs -Wl,--gc-sections -lm -o "$T/fx.elf"
 qemu-system-arm -M mps2-an500 -cpu cortex-m7 -nographic -monitor none -serial none -semihosting-config enable=on,target=native \

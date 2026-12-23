@@ -655,6 +655,45 @@ small("r-cloud", 22, (p) => {
   p.wash(p.curve(c, 5), "#9fb8c4", 0.8);
   p.c(c, { w: 1.8 });
 });
+// what one lane can hold: its delay and room are the drawings above
+D["l-delay"] = D["f-digital"];
+D["l-room"] = D["r-room"];
+small("l-chorus", 41, (p) => {
+  for (const [y, c, w] of [[20, blu, 1.5], [31, undefined, 2.2], [42, red, 1.5]])
+    p.c(Array.from({ length: 17 }, (_, i) => [6 + i * 5.5, y + Math.sin(i * 0.78 + y * 0.05) * 7]), { w, c });
+});
+small("l-crush", 42, (p) => {
+  const step = [[6, 54], [6, 44], [20, 44], [20, 30], [34, 30], [34, 14], [54, 14], [54, 26], [66, 26], [66, 42], [80, 42], [80, 54]];
+  p.wash(step, vio, 0.5);
+  p.line(step, { w: 1.9, step: 5, wob: 0.4 });
+  [[88, 52], [94, 46], [92, 56]].forEach(([x, y]) => p.dot(x, y, 1.8, vio));
+});
+small("l-amp", 43, (p) => {
+  p.rect(18, 8, 64, 48, och, 0.5);
+  p.round(18, 6, 64, 50, 5, { w: 1.9 });
+  p.line([[18, 18], [82, 18]], { w: 1.4 });
+  [28, 37, 46].forEach((x) => p.dot(x, 12, 2));
+  p.ring(50, 37, 15, 15, { w: 1.7 });
+  p.ring(50, 37, 5, 5, { w: 1.3 });
+});
+small("l-phaser", 44, (p) => {
+  p.c(Array.from({ length: 23 }, (_, i) => [6 + i * 4, 18 + 32 * Math.exp(-(((i % 8) - 4) ** 2) / 1.6)]), { w: 2, c: grn });
+  p.arrow([[30, 8], [52, 5], [74, 8]], { w: 1.4, h: 6 });
+});
+small("l-stutter", 45, (p) => {
+  p.line([[8, 54], [8, 12]], { w: 4.6, c: red });
+  p.line([[24, 54], [24, 32]], { w: 4.2, c: red });
+  for (let i = 0; i < 5; ++i) p.line([[44 + i * 11, 54], [44 + i * 11, 24 + i * 5]], { w: 3.8 - i * 0.4, c: red });
+  p.c([[42, 14], [66, 5], [90, 14]], { w: 1.3 });
+});
+small("l-resonator", 46, (p) => {
+  p.line([[8, 8], [8, 56]], { w: 2.4 });
+  p.line([[92, 8], [92, 56]], { w: 2.4 });
+  [red, och, grn, blu].forEach((c, i) => {
+    const y = 14 + i * 12;
+    for (const s of [1, -1]) p.c([[8, y], [50, y + s * (5 - i)], [92, y]], { w: 1.4, c });
+  });
+});
 // installing: three drawings, 160 x 110
 const mid = (n, seed, l, fn) =>
   (D[n] = () => {

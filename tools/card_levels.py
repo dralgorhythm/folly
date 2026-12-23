@@ -20,7 +20,7 @@ import phrase_level, prs, sound_places  # noqa: E402
 LEVELS = os.path.join(REPO, "content", "data", "levels.json")
 BANKS = os.path.join(REPO, "content", "data", "banks", "BANKS.NPK")
 PARAMS = os.path.join(REPO, "firmware", "src", "app", "Params.cpp")
-NOT_CARD = ("content/engines", "content/prism-migrated", "content/candidates")
+NOT_CARD = ("content/engines", "content/prism-migrated")
 TOUCH = os.path.join(REPO, "content", "data", "touch.json")   # preset id -> PRISM's VEL>CUT (W38), set by hand: a struck, plucked or driven sound darkens when it is played softly; pads, organs, chips and the ondes stay even. PRISM's own presets have it in prism_presets.py
 PRISM, VEL_CUT = 25, 15   # core/Id.h, engines/Prism.h
 PM_LEVEL, LEVEL, TOL, TRIM = 16, 4, 1.0, (-600, 60)   # app/PresetFile.h, engines/Colour.h, dB, COLOUR LEVEL's range

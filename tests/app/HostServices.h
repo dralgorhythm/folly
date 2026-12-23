@@ -86,6 +86,8 @@ class HostServices : public app::Services {
     app::MoverNow moverNows[cap::kMovers];   // what the MOD page shows the selected lane's movers giving out
     app::MoverNow moverNow(int, int i) override { return moverNows[i]; }
     float sweepNow = 0.5f;   // where PHASER has its sweep, for its page
+    float levelNow = 0.0f;   // how strong each of RESONATOR's strings sounds
+    float slotLevel(int, int, int) override { return levelNow; }
     float slotSweep(int, int) override { return sweepNow; }
     uint8_t restingNow[cap::kLanes] = {};   // the effects the load control holds off, a bit a record, for FX
     uint8_t slotsResting(int lane) override { return restingNow[lane]; }
@@ -202,7 +204,7 @@ class HostServices : public app::Services {
         ++keeps;
         return true;
     }
-    bool canKeepPlaying = false;   // the board's DBOY_KEEP_PLAYING
+    bool canKeepPlaying = false;   // the board keeps the song while it plays
     int playKeeps = 0;
     // A song that waits for its bar line (app/SongSwap.h): a test says when its samples are in
     const app::Project* songWaiting = nullptr;

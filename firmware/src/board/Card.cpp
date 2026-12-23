@@ -23,9 +23,6 @@
 #ifndef DBOY_SD_CLKDIV   // CMake (firmware/CMakeLists.txt, #70); the host tests build without it
 #define DBOY_SD_CLKDIV 5
 #endif
-#ifndef DBOY_KEEP_PLAYING   // the song kept while it plays
-#define DBOY_KEEP_PLAYING 0
-#endif
 
 namespace board {
 
@@ -46,9 +43,7 @@ static FIL gFile;                         // one, static, in AXI RAM (the SD DMA
 static FIL gSample;                       // the sample being read in pieces, over many passes of the main loop
 static FIL gExport;                       // an export stays open while the main loop goes on, and the card's other work with it
 static FIL gPack;                         // PRISM's card banks (BANKS.NPK): open from boot, read a bank at a time
-#if DBOY_KEEP_PLAYING
 static FIL gKeepFile;                     // the kept work, written in pieces while someone plays
-#endif
 alignas(32) static uint8_t gBuf[4096];    // read buffer for sample conversion
 
 namespace {
@@ -192,7 +187,7 @@ bool Card::mount() {
 constexpr uint32_t kCsdWriteProtect = 3u << 12;   // PERM_WRITE_PROTECT, TMP_WRITE_PROTECT: the card's own word. (The slider on its side is for the slot to read, and this one has no switch for it)
 
 bool Card::start() {
-    mounted_ = readOnly_ = checked_ = looked_ = checking_ = noVolume_ = locked_ = false;
+    mounted_ = readOnly_ = checked_ = looked_ = checking_ = indexTried_ = noVolume_ = locked_ = false;
     gWhy = app::Toast::None;
     gFault = storage::CardFault::None;
     if (!cardPresent()) return false;
@@ -908,10 +903,8 @@ void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {
 
 
 namespace {
-#if DBOY_KEEP_PLAYING
 constexpr uint32_t kKeepBytes = 256u * 1024u;   // a full project is about 135 KB; a bigger one waits for the stop
 uint8_t* gKeepBytes = nullptr;
-#endif
 // The song as it will be in its file (SAVE, the keep at STOP): the card check's memory, which nothing uses between two checks. Every step and lock of
 // every Ground used is 176 KB (tests/storage/test_project_file_v10.cpp), which leaves some 80 KB for the names of its samples. A song past that is not saved.
 constexpr uint32_t kSongRoom = kClusterMapBytes;
@@ -1272,7 +1265,7 @@ struct CardPresets : PresetStorage {
         return card.beginWrite() && f_unlink(path) == FR_OK;
     }
     bool writeIndex(size_t offset, const uint8_t* buf, size_t len) override {
-        if (!card.writesCleared()) return false;   // only ever alongside a save: starting up leaves the card as it is, and the index is rebuilt in memory
+        if (!card.writesCleared()) return false;   // a start leaves the card as it is, and the index is rebuilt in memory: it goes along with a save, or by Card::keepIndex
         if (offset == 0) {                         // one open for all of it: each one searches the folder, and a full folder is 200 sectors
             if (openWrite(gFile, ownPath(kIndex), FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
             indexOpen_ = true;
@@ -1290,7 +1283,18 @@ struct CardPresets : PresetStorage {
 
 app::PresetStorage& Card::presets() { return gPresets; }
 
-// A preset replace that did not get to the end. The journal says what the file was; whichever of the two is whole stays. The only thing a start writes.
+bool Card::keepIndex() {
+    if (indexTried_ || !(looked_ || checked_) || !app::presetsIndexWanted()) return false;
+    indexTried_ = true;
+    if (!mounted() || readOnly_ || gFault != storage::CardFault::None) return false;   // (a card with a fault is not started again for this)
+    // the last room on a card is for songs: both files of the kept work, and the index itself
+    constexpr uint64_t kRoom = 2 * kKeepBytes + kPresetIndexHeader + kPresetCap * kPresetIndexEntry;
+    if (beginWrite() && (uint64_t)SDFatFS.free_clst * SDFatFS.csize * kSectorBytes >= kRoom) app::presetsWriteIndex();
+    gWhy = app::Toast::None;   // (nobody asked for it)
+    return true;
+}
+
+// A preset replace that did not get to the end. The journal says what the file was; whichever of the two is whole stays. With settleHome, all that a start writes.
 void Card::finishPresetReplace() {
     FILINFO fi;
     if (f_stat(ownPath(kJournal), &fi) != FR_OK) return;
@@ -1348,10 +1352,21 @@ bool kitFile(const FILINFO& fi) {
     return e[0] == '.' && (e[1] | 0x20) == 'k' && (e[2] | 0x20) == 'i' && (e[3] | 0x20) == 't';
 }
 // A kept kit's file is its name and .KIT (saveKit), and that is how the bank's entry finds its file again
-void kitPath(char* path, const char* name) {
+constexpr char kKit[] = ".KIT", kFreshKit[] = ".NEW";
+void kitPath(char* path, const char* name, const char* ext = kKit) {
     strcpy(path, ownPath("KITS/"));
     strncat(path, name, sizeof(app::Kit::name) - 1);
-    strcat(path, ".KIT");
+    strcat(path, ext);
+}
+bool kitWhole(const char* path) {   // as its header has it
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
+    FileSource src(gFile);
+    app::ProjectHeader h;
+    bool ok = readHeader(src, h) && f_size(&gFile) == h.size;
+    uint32_t crc = 0;
+    for (UINT got = 1; ok && got; crc = crc32(gBuf, got, crc)) ok = f_read(&gFile, gBuf, sizeof(gBuf), &got) == FR_OK;
+    f_close(&gFile);
+    return ok && crc == h.crc;
 }
 bool kitNamed(const char* file, const char* name) {   // FAT keeps the case it was given and finds any
     const size_t n = strnlen(name, sizeof(app::Kit::name));
@@ -1405,11 +1420,17 @@ bool Card::readKit(app::KitBank& bank, app::Project& scratch, const app::SampleL
     strcpy(path, file.ours ? kShippedKits : ownPath("KITS/"));
     strcat(path, file.name);
     app::Kit* kit = bank.next();
-    bool ok = kit && f_open(&gFile, path, FA_READ) == FR_OK;
-    if (ok) {
+    const auto read = [&] {
+        if (!kit || f_open(&gFile, path, FA_READ) != FR_OK) return false;
         FileSource src(gFile);
-        ok = app::readKit(src, scratch, *kit, &lib);
+        const bool whole = app::readKit(src, scratch, *kit, &lib);
         f_close(&gFile);
+        return whole;
+    };
+    bool ok = read();
+    if (!ok && file.board) {   // (the power went as it was kept: saveKit)
+        strcpy(path + strlen(path) - strlen(kKit), kFreshKit);
+        ok = read();
     }
     // the player's own to replace or delete: the board wrote it, under the kit's name (saveKit), so the name finds the file again
     if (ok) bank.add(file.board && kitNamed(file.name, kit->name));
@@ -1419,43 +1440,37 @@ bool Card::readKit(app::KitBank& bank, app::Project& scratch, const app::SampleL
 
 int Card::kitsSkipped() const { return gKitRead.skipped; }
 
+// The new kit whole in <name>.NEW first, then over the old one where it lies: never a rename (docs/STORAGE.md). So one of the two is whole at any moment, and
+// readKit takes the .NEW when the kit itself does not read. One a power cut left whole may be all there is of the kit: it stays until the kit is.
 bool Card::saveKit(const app::Kit& kit, const app::SampleLib& lib) {
-    saveError_ = 0;
     if (!kit.name[0] || !gCheckMap || !beginWrite()) return false;
     const uint32_t bytes = app::encodeKit(kit, gCheckMap, kSongRoom, &lib);
     if (!bytes) return false;
     f_mkdir(ownPath("KITS"));
-    char fresh[32];
-    strcpy(fresh, ownPath("KITS/KEEP.NEW"));   // never a kit to beginKits: the old file has the name until this one reads back whole
-    FRESULT r = openWrite(gFile, fresh, FA_CREATE_ALWAYS | FA_WRITE);
-    if (r != FR_OK) { saveError_ = (int)r; return false; }
-    bool ok = true;
-    UINT did = 0;
-    for (uint32_t at = 0; ok && at < bytes;) {   // through the internal buffer (the SD DMA and the D-cache)
-        const uint32_t n = bytes - at < sizeof(gBuf) ? bytes - at : (uint32_t)sizeof(gBuf);
-        memcpy(gBuf, gCheckMap + at, n);
-        r = writeAll(gFile, gBuf, n, did);
-        ok = r == FR_OK && did == n;
-        at += n;
-    }
-    const FRESULT closed = f_close(&gFile);
-    if (ok && closed != FR_OK) { ok = false; r = closed; }
-    if (!ok) { saveError_ = r != FR_OK ? (int)r : 100; f_unlink(fresh); return false; }   // (100: the card is full)
-    if (!fileIs(fresh, bytes, crc32(gCheckMap, bytes))) { saveError_ = 101; f_unlink(fresh); return false; }
-    char path[sizeof("MY FOLLY/KITS/") + kKitNameMax];
+    char path[sizeof("MY FOLLY/KITS/") + kKitNameMax], fresh[sizeof(path)];
     kitPath(path, kit.name);
-    r = f_unlink(path);
-    if (r == FR_OK || r == FR_NO_FILE) r = f_rename(fresh, path);
-    if (r != FR_OK) { saveError_ = (int)r; f_unlink(fresh); return false; }
+    kitPath(fresh, kit.name, kFreshKit);
+    const uint32_t crc = crc32(gCheckMap, bytes);
+    const auto put = [&](const char* to) {
+        if (openWrite(gFile, to, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
+        const bool ok = putBytes(gFile, gCheckMap, bytes);
+        return f_close(&gFile) == FR_OK && ok && fileIs(to, bytes, crc);
+    };
+    if (!kitWhole(fresh) && !put(fresh)) { f_unlink(fresh); return false; }
+    if (!put(path)) return false;
+    f_unlink(fresh);
     return true;
 }
 
 bool Card::deleteKit(const char* name) {
     if (!name[0] || !beginWrite()) return false;
     char path[sizeof("MY FOLLY/KITS/") + kKitNameMax];
-    kitPath(path, name);
-    const FRESULT r = f_unlink(path);
-    return r == FR_OK || r == FR_NO_FILE;
+    for (const char* ext : {kFreshKit, kKit}) {
+        kitPath(path, name, ext);
+        const FRESULT r = f_unlink(path);
+        if (r != FR_OK && r != FR_NO_FILE) return false;
+    }
+    return true;
 }
 
 int Card::loadKitAlts(app::KitAlts& alts, int* skipped) {
@@ -1501,9 +1516,7 @@ void Card::allocateOnce() {
     gCheckMap = new uint8_t[kClusterMapBytes];
     gCheckFolders = new uint32_t[storage::kCardCheckFolders];
     gPhraseRead = new PhraseRead;
-#if DBOY_KEEP_PLAYING
     gKeepBytes = new uint8_t[kKeepBytes];
-#endif
 }
 
 int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped) {
@@ -1784,7 +1797,6 @@ SlotMark markFor(uint32_t generation, uint32_t bytes, uint32_t crc) {
 }
 }  // namespace
 
-#if DBOY_KEEP_PLAYING
 namespace {
 // writeSlot's steps, a piece a call
 struct KeepJob {
@@ -1914,11 +1926,6 @@ Card::Keep Card::keepSome() {
     dropKeep();
     return Keep::Failed;
 }
-#else
-bool Card::beginKeep(const Project&, const WorkPlace&, const SampleLib&) { return false; }
-void Card::dropKeep() {}
-Card::Keep Card::keepSome() { return Keep::Idle; }
-#endif
 
 bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const WorkPlace* at) {
     if (slot == kWorkSlot) dropKeep();

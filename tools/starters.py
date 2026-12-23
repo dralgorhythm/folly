@@ -45,7 +45,7 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        With a card_kit, a KEY or CHORD lane's root is the note as heard: a sound's TUNE in whole octaves is taken off it on either kit
         bare           its LEVEL on the factory kit, in a Starter with a card_kit: what plays without the card (default: level)
         root gate lean accent prob mute base range  as the lane head and steps name them (app/Model.h lim::). lean: the whole lane late, or early
-                       under 0, in 24ths of a step (SOURCE's LEAN). accent: how far every third step is lifted, or under 0 the beats (app/Accent.h)
+                       under 0, in 24ths of a step (SOURCE's LEAN). speed: "half" or "double", its steps at that time (SOURCE's RATE). accent: how far every third step is lifted, or under 0 the beats (app/Accent.h)
         phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len: the lane's SOURCE is
                        PHRASE, so CHANNEL scrolls to the next of its kind. It carries its own gate, timing and chances, plays CHORD
                        tones (bass, chord, arp) or KEY degrees (lead) by its kind, and is compiled in (tools/phrases.py gen again)
@@ -83,6 +83,7 @@ SWING = {"none": 0, "light": 8, "medium": 16, "heavy": 24}   # lim::kSwing: an o
 REST = {"low": "EN_BREAK", "mid": "EN_GROUND", "high": "EN_LIFT"}
 POLES = ("Dust", "Haunt", "Glitch")
 COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "silence": "COMB_STEPS_SILENCE"}
+SPEED = ("normal", "half", "double")   # app::PhraseRate
 FOLLOW = {"free": 0, "key": 1, "chord": 2}   # app::Follow (Theory.h)
 PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
 WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent")   # all a phrase lane says: the rest is the phrase's
@@ -413,6 +414,10 @@ def check_lane(lt, ln, bars, slots, fw, errs):
     for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("gate", GATE), ("lean", LEAN), ("accent", ACCENT), ("prob", PROB), ("base", BASE), ("range", RANGE)):
         if k in ln:
             in_range(lt, k, ln[k], r, errs)
+    if ln.get("speed", "normal") not in SPEED:
+        errs.append("%s: speed is one of %s" % (lt, ", ".join(SPEED)))
+    elif "speed" in ln and ln.get("world"):
+        errs.append("%s: speed is for a lane that plays its own steps alone" % lt)
     if "when" in ln:
         if ln.get("world") and ln.get("combine", "world") == "world":
             errs.append("%s: when beside a world that plays the lane alone: its hits come and go by their rank" % lt)
@@ -575,11 +580,11 @@ def lane_row(b, kit, i, ln, notes, fw):
     hits = ln.get("hits", "")
     if on_world and comb == "COMB_WORLD":
         hits = ""   # the world plays it alone: no steps
-    row = "{Role::%s, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %s, %d, %d, %d}" % (
+    row = "{Role::%s, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %s, %d, %d, %d, %d}" % (
         role, 1 if ln.get("mute") else 0, ln.get("level", 0), ln.get("bare", ln.get("level", 0)), src, slot, ch, comb,
         ln.get("len", b["bars"] * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
         ln.get("lean", 0), ln.get("accent", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
-        cstr(hits), cstr(ln.get("when", "")), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0)
+        cstr(hits), cstr(ln.get("when", "")), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0, SPEED.index(ln.get("speed", "normal")))
     return row, (snd["sound"] + (" plays %s" % phrase["name"] if phrase else "") + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else ""))
 
 
@@ -707,6 +712,8 @@ def self_test(deck, kits, fw):
         "a window on a rest": lambda d, k: lane(d, "S09", 0).__setitem__("when", ".-.."),
         "a window on a rest of a phrase": lambda d, k: brief(d, "S09")["lanes"].__setitem__(0, {"phrase": "FOUR FLOOR", "when": ".-.."}),
         "a window on a world's own lane": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world") and "combine" not in l).__setitem__("when", "-"),
+        "an unknown speed": lambda d, k: lane(d, "S09", 0).__setitem__("speed", "quarter"),
+        "a speed on a world's lane": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world")).__setitem__("speed", "half"),
         "long lane": lambda d, k: lane(d, "S01", 0).__setitem__("len", 65),
         "note out of range": lambda d, k: lane(d, "S01", 0).__setitem__("notes", [40]),
         "empty steps lane": lambda d, k: lane(d, "S09", 0).__setitem__("hits", "...."),

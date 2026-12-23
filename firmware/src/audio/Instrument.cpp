@@ -164,6 +164,8 @@ void Instrument::endPreview() {
     previewPart_ = -1;
 }
 
+DBOY_COLD void Instrument::placeFx(int frames) { fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun()); }
+
 // The trial asked for takes over (or the lane's own sound comes back), before this block's sounds are bound.
 DBOY_COLD void Instrument::takeTrial() {
     trialStep_ = kTrialRests;
@@ -1249,7 +1251,7 @@ void Instrument::noteOff(int part, int32_t handle, int offset) {
     e.part = (uint8_t)part;
     e.note = (uint8_t)k;
     e.gen = (uint16_t)gen;
-    e.offset = (int16_t)offset;
+    e.offset = (int16_t)(offset + (maySlide(part) ? kTouch : 0));
     if (!queue(e)) endLaneNote(part, k, gen);   // no room to wait for its sample: end it now rather than never
 }
 
@@ -1325,10 +1327,43 @@ void Instrument::trimNotes(int p, int most) {
     }
 }
 
+// By the lane's value, or by a lock on a step to come: that one is not laid yet when the note before it ends.
+bool Instrument::maySlide(int p) const {
+    if (sound(p).colour[engines::colour::SLIDE] > 0) return true;
+    const app::Ground& g = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0];
+    if (!g.locked[p]) return false;
+    int i = 0;
+    app::findLocks(g, app::stepPos(p, 0), &i);
+    for (; i < g.nLocks && g.locks[i].pos < app::stepPos(p + 1, 0); ++i)
+        if (g.locks[i].key == app::kLockColour + engines::colour::SLIDE) return true;
+    return false;
+}
+
+bool Instrument::slideNote(int p, Note& n) {
+    const int ms = slideMs(p);
+    if (ms <= 0) return false;
+    Note* from = nullptr;
+    const uint32_t least = n.live ? (uint32_t)(0.03f * (float)sr_) : 1;   // a chord under a hand comes within 30 ms, a step's at one tick
+    for (Note& o : notes_[p]) {
+        if (!o.used || o.voice < 0 || o.live != n.live || n.at - o.at < least) continue;
+        if (o.midi == n.midi) { endLaneNote(p, (int)(&o - notes_[p])); return false; }   // its own pitch again, as each hit of a ratchet: struck
+        const int nearer = from ? abs(from->midi - n.midi) - abs(o.midi - n.midi) : 1;
+        if (nearer > 0 || (!nearer && o.order < from->order)) from = &o;   // of a chord's, the nearest: each goes the shortest way (two as near: the one struck first, as the page draws it)
+    }
+    if (!from || !lanes_->slide(p, (int32_t)(uint32_t)from->group, n.midi - from->midi, (float)ms * 0.001f)) return false;
+    n.voice = 0;
+    n.group = from->group;
+    from->used = false;   // (its own end comes later and finds nothing)
+    from->voice = -1;
+    return true;
+}
+
 void Instrument::startLaneNote(const Ev& e) {
     const int p = e.part;
     Note& n = notes_[p][e.note];
     if (!n.used || n.gen != e.gen) return;
+    n.at = e.live ? (uint32_t)clock_ + (uint32_t)e.offset : (uint32_t)e.tick;
+    if (slideNote(p, n)) return;
     trimNotes(p, cap_[p] - 1);   // room for this one
     float vel = e.vel;
     {   // the C3 lane: the note carries its own values (p-locks over eff) or plays the lane's patch
@@ -1413,7 +1448,7 @@ DBOY_COLD void Instrument::recolour() {
         lanes_->recolour(p, c, moved);
         if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = partGoal_[p] = laneGain(p, (laid >> engines::colour::LEVEL) & 1 ? c : sound(p).colour);
         if ((moved >> engines::colour::DUCK) & 1) fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : (float)c[engines::colour::DUCK] * 0.001f);
-        if (moved >> engines::colour::LOW) fx_.setStrip(p, c + engines::colour::LOW);   // (its four are the last)
+        if ((moved >> engines::colour::LOW) & 15) fx_.setStrip(p, c + engines::colour::LOW);   // (its four)
     }
 }
 
@@ -1598,7 +1633,7 @@ void Instrument::render(float* left, float* right, int frames) {
     const uint32_t ms = msFn_ ? msFn_() : 0;
     // the sequencer: engine-lane notes come back as events with their offsets; sampler hits are scheduled inside the sampler
     const uint32_t cSeq = cyclesFn_ ? cyclesFn_() : 0;
-    const int waited = nev_;
+    const int waited = nev_ - lateEnds_;
     seq_->process(frames, ms);
     recolour();
     if (lanes_) lanes_->setSeed(seq_->runSeed());   // DRIFT's dice follow the run's (a reseed holds from the next PLAY, as the steps' do)
@@ -1620,6 +1655,7 @@ void Instrument::render(float* left, float* right, int frames) {
         res_.restFx(rests);
         fx_.flatStrips(rests >> app::OFF_EQ & 1);
         const app::FxSettings& fx = res_.fx();
+        if (fx_.lanes().timed()) placeFx(frames);
         fx_.setKey(pj_->key, pj_->scale);
         fx_.apply(fx, bpm(), res_.made());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
         useFx = fx_.active();
@@ -1700,6 +1736,9 @@ void Instrument::render(float* left, float* right, int frames) {
     for (int i = 1; i < nev_; ++i)
         for (int j = i; j > 0 && ev_[j - 1].offset > ev_[j].offset; --j) { const Ev t = ev_[j]; ev_[j] = ev_[j - 1]; ev_[j - 1] = t; }
     if (level_ > 0) dropSurplusStarts();
+    lateEnds_ = 0;   // the ends kTouch carries past this block: the next one's
+    while (lateEnds_ < nev_ && !ev_[nev_ - 1 - lateEnds_].on && ev_[nev_ - 1 - lateEnds_].offset >= frames) ++lateEnds_;
+    const int due = nev_ - lateEnds_;
     // A block starts the notes it has room for; the rest of a big chord, and what comes after it, waits for the next one (0.7 ms). All of it
     // waits when a step line changed the sounds, so a kit's downbeat plays the kit: the next block binds them, the one after starts the notes.
     if (seq_->soundsLanded()) binding_ = kBinding;
@@ -1710,7 +1749,7 @@ void Instrument::render(float* left, float* right, int frames) {
     startsCost_ = spentUnits(nev_ - waited, lanes_->settleChanges(), &wakes);
     waitUnits_ = 0.0f;
     float room = startRoom_ - startsCost_ - wakes;
-    for (; i < nev_ && !binds; ++i) {
+    for (; i < due && !binds; ++i) {
         const Ev& e = ev_[i];
         if (e.on) {
             const EngineLanes::StartCost c = lanes_->startCost(e.part, e.nLocks > 0, !aheadFits(e.part, e.locks, e.nLocks));
@@ -1728,10 +1767,10 @@ void Instrument::render(float* left, float* right, int frames) {
     }
     renderLanes(pos, frames);
     const int waiting = nev_ - i;
-    waitBlocks_ = waiting && !binds ? waitBlocks_ + 1 : 0;
+    waitBlocks_ = waiting > lateEnds_ && !binds ? waitBlocks_ + 1 : 0;
     for (int j = 0; j < waiting; ++j) {
         ev_[j] = ev_[i + j];
-        ev_[j].offset = 0;
+        ev_[j].offset = (int16_t)(ev_[j].offset >= frames ? ev_[j].offset - frames : 0);
         if (ev_[j].on && !binds) waitUnits_ += stays(ev_[j].part, lanes_->startCost(ev_[j].part).stays);
     }
     nev_ = waiting;

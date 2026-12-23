@@ -34,7 +34,8 @@ uint8_t nextKind(const PhraseShelf& bank, uint8_t k, int dir) {
     return (uint8_t)Role::None;
 }
 
-
+// The rate a lane's RATE knob turns: its phrase's, or its own steps'
+uint8_t rateOf(const LaneHead& h) { return h.source == SRC_PHRASE ? phraseRate(h) : stepRate(h); }
 }  // namespace
 
 void SourceMode::setFace(int f) {
@@ -68,9 +69,9 @@ void SourceMode::take(int bi) {
     if (bi < 0 || bi >= bank.count()) return;
     const Phrase& ph = bank.at(bi);
     if (!p_.takePhrase(p_.ps.sel, ph)) { p_.say(Toast::PhraseTableFull); return; }
-    // SHIFT means now: the lane takes it at the next step line (core/Landing.h), else on the bar line (the sequencer's own latch)
+    // The knob key held means now: the lane takes it at the next step line (core/Landing.h), else on the bar line (the sequencer's own latch)
     Transport& tp = p_.transport();
-    const bool now = p_.ps.shift && tp.playing;
+    const bool now = p_.ps.knobKey && tp.playing;
     if (now && !tp.landings.push(core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)p_.ps.sel, 0, 0})) {
         p_.say(Toast::TooManyWaiting);
         return;
@@ -95,7 +96,7 @@ void SourceMode::keepSteps() {
     p_.undoing().name("KEEP PHRASE");
     if (!p_.takePhrase(p_.ps.sel, ph)) { p_.say(Toast::PhraseTableFull); return; }
     h.rotate = 0;
-    setPhraseRate(h, PR_NORMAL);
+    setPhraseRate(h, stepRate(h));
     if (lost) p_.say(Toast::KeptLocksLost, lost); else p_.say(replaces ? Toast::NameReplaced : Toast::NameKept, ph.name);
     p_.dirty();
 }
@@ -111,10 +112,9 @@ void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bind
     setBind(b, 5, B::Length);
     switch (h.source) {
         case SRC_PHRASE: setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, Rotate); setBind(b, 4, Rate); break;
-        case SRC_EUCLID: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Stray); break;
         case SRC_WORLD: setBind(b, 1, Combine); setBind(b, 2, Channel); setBind(b, 3, Range); setBind(b, 4, Stray); setBind(b, 5, Reach); break;
         case SRC_FOLLOW: setBind(b, 1, Target); break;
-        default: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Stray); break;
+        default: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Rate); break;   // (STRAY: on NOTES)
     }
     setBind(b, 6, Lilt);
     setBind(b, 7, Lean);
@@ -160,8 +160,9 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
         }
         case Rate:
             c.label.add("RATE");
-            c.value.add(kRateNames[phraseRate(h)]);
-            c.bar = phraseRate(h) / (float)(kPhraseRates - 1);
+            if (loopRuns(p_.project(), h, p_.ps.sel)) { c.value.add("-"); c.dis = true; c.why = Toast::LoopHasItsTime; return true; }
+            c.value.add(kRateNames[rateOf(h)]);
+            c.bar = rateOf(h) / (float)(kPhraseRates - 1);
             return true;
         case EuRotate:
             c.label.add("ROTATE");
@@ -243,7 +244,7 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     lo = 0;
     switch (bd.id) {
         case Src: value = sourcePlace(h); hi = kPlaces - 1; return true;
-        case Rate: value = phraseRate(h); hi = kPhraseRates - 1; return true;
+        case Rate: value = rateOf(h); hi = kPhraseRates - 1; return true;
         case Combine: value = h.combine; hi = kCombines - 1; return true;
         case Target: value = h.follow; hi = kLanes - 1; return true;
         case Channel: return placeChannel(p_.pattern(), h, value, hi);
@@ -305,7 +306,12 @@ bool SourceMode::apply(const Bind& bd, int d) {
             h.rotate = (uint8_t)((h.rotate + sg + n) % n);
             return true;
         }
-        case Rate: setPhraseRate(h, clampi(phraseRate(h) + sg, 0, kPhraseRates - 1)); return true;
+        case Rate: {
+            if (loopRuns(p_.project(), h, p_.ps.sel)) return true;
+            const int to = clampi(rateOf(h) + sg, 0, kPhraseRates - 1);
+            if (h.source == SRC_PHRASE) setPhraseRate(h, to); else setStepRate(h, to);
+            return true;
+        }
         case EuRotate:
             if (!h.len) return true;
             if (h.source == SRC_STEPS) {

@@ -38,6 +38,7 @@ class FxSection {
     void setLaneLines(uint32_t* lines, int n) { laneLines_ = lines; laneLinesN_ = n; }
     void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
     void apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again
+    void setPlace(float beat, bool playing) { rack_->setPlace({beat, playing}); }   // LaneRack::setPlace, before process()
     void setKey(uint8_t key, uint8_t scale) { rack_->setSong({rack_->song().bpm, key, scale}); }   // the song's, for the lanes' effects: once a block, a compare while it stays
     // What the CPU governor has taken from the effects (bit n = cost::Action n; cost/Degrade.h): the shared ones in `fxMask`, each part's amp in
     // `ampMask[p]`. The settings stay as they are; the effect is bypassed (faded out and not run) until the ladder gives it back.
@@ -55,6 +56,7 @@ class FxSection {
     void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
     const lane::LaneRack& lanes() const { return *rack_; }
     // The lanes' PAN after their own effects, for one process() of at most kChunk samples: a bit per lane in `which`, its line in lanePan
+    float laneLevel(int part, int record, int k) const { return rack_->level(part, record, k); }
     float laneSweep(int part, int record) const { return rack_->sweep(part, record); }
     lane::Pan& lanePan(int part) { return rack_->pan[part]; }
     void setPanned(uint32_t which) { rack_->panned = which; }
@@ -87,18 +89,15 @@ class FxSection {
     }
     bool unheard() const { return only_ >= 0 && only_ != duckKey_ && duck_.follows(); }
     // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
-    // (the project's PUNCH arrives through apply(): these are the direct hooks for tests and the browser, overwritten by the next apply)
-    void setPunch(int amount, int reso) { punch_.set(amount, reso); }
+    // (the project's PUNCH arrives through apply(): this one is the browser's and the tests', overwritten by the next apply)
     void setPunchModel(int model) { punch_.setModel(model); }   // FxPunch::Model (setup)
     float compHeld() const { return comp_.held(); }   // what COMP leaves of the mix now, 1 all of it (the screen's)
-    bool punchRunning() const { return punch_.running(); }
     // The slots' models (fx/FxModels.h) and CHARACTER, control rate, straight to the engines: the browser's A/B, the debug hook and tests. The
     // project's own MODEL and CHARACTER (FxSettings values 8 and 9, X10) arrive through apply(), which sets them only when they move.
     void setDelayModel(int model) { delay_.setModel(model); }
     void setDelayCharacter(float c01) { delay_.setCharacter(c01); }
     int delayModel() const { return delay_.model(); }
     void setReverbModel(int model) { reverb_.setModel(model); }   // fx/FxReverb.h kReverbModels, the same way
-    void setReverbCharacter(float c01) { reverb_.setCharacter(c01); }
     int reverbModel() const { return reverb_.model(); }
     FxReverb& reverb() { return reverb_; }   // tests (fx_switch's clear probe)
     // The send slots (X10b, design 12.1): A and B each hold one shared effect, DELAY, REVERB or CHORUS (one instance each, so the two never

@@ -63,18 +63,18 @@ header wins and this skill gets fixed.
 
 - Write only the effect, 100% wet, and about as loud as what came in. WET, the order, fades, clearing its line, sleep and movers are the host's.
 - State is at most `cap::kFxStateBytes`, starts as zeros and lives in DTCM. The one line (`cap::kFxLineBytes`) is SDRAM: count the places a block touches.
-- `set()` runs every block while a mover turns a value: no libm, and what is heard glides from there. `process` gets 2 to 64 samples, always even.
+- `set()` runs every block while a mover turns a value: no libm, and what is heard glides from there. `process` gets a multiple of 4 samples, up to 64.
 - Its QEMU rows, `fx.lane.<name>[.<model>]`, come from the registry: write the counts the check names into the ledger. `cost()` is refused when the board's model disagrees (`tests/qemu/lane_costs.cpp`: every model, value and preset); `lite` is a cheaper way to sound nearly the same, for the governor.
 - It also carries: its value ids (`tests/core/ids/lane_fx.ids`), its case in `tests/fx/lane_fx.cpp`, a line in `kSlotLoads` (`board/SessionParts.cpp`),
   its scene (`gfx/scenes/`, a number in `core/PictureId.h`, its row in `kPlaces`, `gfx/pages/SlotPage.cpp`) and a card kit that holds it.
 
 ## Done (tests a kernel PR carries)
 
-1. **Bounds first.** They go into `docs/KERNEL_BOUNDS.md` before you code (the demo deputy writes them; from outside, ask in the pull request): for a
-   world, groove proxies per preset (density per bar, onset histogram against the 16th grid,
-   repetition across bars, longest silence); for an engine, level window, spectral-centroid
-   band, decay within ±10% of the descriptor, max sample jump at re-strike. Commit them before
-   the kernel. A golden pinned outside its bounds fails.
+1. **Bounds first**, in the test and nowhere else, committed before the kernel. A world's `tests/worlds/<World>Bounds.h`: groove
+   per preset (hits a bar, share on the 16th grid, repetition across bars, longest silence), and each named reading moving 15% of
+   full scale within 8 bars in some preset, or movers have nothing to follow. An engine's `kBounds` in `tests/engines/test_<engine>.cpp`:
+   level, spectral centroid, pitch, decay; `Measure.h` checks what holds for all (decay within ±10% of the descriptor, the jump at a
+   re-strike, velocity, idle). A golden outside its bounds fails, even as the kernel's first output.
 2. **Goldens.** Worlds: hit lists `(tick, channel, vel, value, rank)` per preset × 3 seeds
    × 16 bars, exact (a world never knows lanes; those exist only after the host's taps). Engines: renders per preset, **toleranced, never hashed** (float moves with inlining).
 3. **Properties.** Worlds: Mischief 0 with CYCLE loops exactly; rank and value are a pure
@@ -94,5 +94,5 @@ header wins and this skill gets fixed.
 1. Read the bounds and the contract header.
 2. Write the property tests and bounds; then the kernel, one preset at a time.
 3. Host tests green → WASM parity → QEMU instruction count → slice-report delta in the PR.
-4. If a bound fails, the kernel is wrong, not the bound: bounds change only through the demo
-   deputy and a change-manifest line.
+4. If a bound fails, the kernel is wrong, not the bound. A preset that sounds right and breaks one: the bound changes in a pull
+   request of its own with a file in `docs/manifest/`, and the sound's owner or the audit reviews it: no check sees a bound that got looser.

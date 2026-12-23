@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "core/capacity/Hand.h"
+#include "app/SongRoll.h"
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Ease.h"
@@ -80,7 +81,7 @@ class Ui : public Panel, public ViewSource {
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     WaitingView waiting() const;   // what was asked for and has not landed yet (the marks on screen, the lights)
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
-    bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
+    bool deckHeld() const { return groundsHeld(); }      // L held: the lane keys are the Grounds, and type them into the song on DECK (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
     bool soloing() const { return solo_ != 0; }
     bool soloed(int lane) const { return solo_ >> lane & 1; }
@@ -88,7 +89,7 @@ class Ui : public Panel, public ViewSource {
     bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
     bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
-    bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
+    bool handHeld() const { return handDown_; }   // the double ring held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
@@ -147,6 +148,7 @@ class Ui : public Panel, public ViewSource {
     bool worldChoosing(int& gives) const override;
     // What a scene of the selected lane is drawn from: its engine's first `n` values as they sound now, LISTEN on them, on their way there (app/Ease.h)
     void heardNow(int16_t* v, int n) const;
+    void easedSlides(int16_t* v, int n) const;   // STEP's glides, on their way to a new SLIDE, or to a GATE that has just reached the next note
     void easedLamps(int16_t* v, int n) const;   // the MOD page's string, on its way to a new wave
     const MoverTrail& moverTrail() const { return moverTrail_; }
     uint32_t laneMs() const { return status_.laneMs(ps.sel); }
@@ -163,6 +165,7 @@ class Ui : public Panel, public ViewSource {
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
     // travel, 0 when they are too close to matter, so a drag between two values of a short list can go to the nearer one.
     float knobPlace(int encoder, float* stop = nullptr);
+    int placeOfKnob(int own) const;   // where the page's own knob stands (UiKeys.cpp knobOrder)
     Mode mode() const { return ps.mode; }
     int page() const { return ps.page; }
     int sel() const { return ps.sel; }
@@ -183,18 +186,22 @@ class Ui : public Panel, public ViewSource {
     int sliceSel() const { return soundMode_.sliceSel(); }
     bool sliceEdit() const { return soundMode_.editing() && !ps.lockOn; }
     float slotSweep(int lane, int record) const { return status_.slotSweep(lane, record); }   // where PHASER's sweep is, 0..1 (the same)
+    float slotLevel(int lane, int record, int k) const { return status_.slotLevel(lane, record, k); }   // how strong RESONATOR's string k sounds, 0..1 (the same)
     const int16_t* laneScope(int lane, int& head) const { return status_.laneScope(lane, head); }   // a lane's sound itself, kSounds: the mix's (app/roles/EngineStatus.h)
     const RecStatus& recording() const { return recSess_.status(); }
     const RecSettings& recSettings() const { return recSess_.settings(); }
     float recLevel() const { return recSess_.level(); }   // the meter, 0..1
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
+    const char* rowWouldPart(int* from) const { return rowMode_.wouldPart(from); }
+    int songRoll(int n, int picked, int playing) const { return roll_.wound(n, picked, playing, clock_.nowMs()); }   // (app/SongRoll.h) as the page is drawn
+    int rowWouldSlot() const { return rowMode_.wouldSlot(); }
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
     const Project* rowWouldBe(int* ground) const { return rowMode_.wouldBe(ground); }   // what STARTER or ROUND would deal, null none
     int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
-    bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's TABLE face is on screen: the lane keys are the hand's cards
+    bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's HAND face is on screen: the lane keys are the hand's cards
     bool onSong() const { return ps.mode == Mode::Song && deckFace_ != kDeckTable; }   // SONG or CHANGES: the same page (modes/RowMode.h)
     bool onChanges() const { return ps.mode == Mode::Song && deckFace_ == kDeckChanges; }
     int rowPlaySlot() const { return rowMode_.playSlot(); }   // where PLAY would start the song
@@ -222,6 +229,8 @@ class Ui : public Panel, public ViewSource {
     int face() const;      // its face, 0..faces()-1
     int faces() const;
     bool shift() const { return ps.shift; }
+    bool knobShift() const { return ps.knobKey; }   // the knobs show their other layer, or go further
+    const char* upKey() const override { return GLYPH_KNOB; }   // the key that goes up a level, as it is printed
     bool fill() const { return tp_.fill != 0; }
     bool tempHeld() const { return temp_.held(); }
     Temp& temp() { return temp_; }   // (tests: a world knob has no page yet, so a test moves one through temp().edit as a turn would)
@@ -324,7 +333,6 @@ class Ui : public Panel, public ViewSource {
     Take take_;
     uint32_t takeFrom_ = 0;        // Undo::opened() as the song being made began: nothing older is undone under it
     uint8_t takeWaits_ = 0;        // marked landings the sequencer has not answered
-    uint8_t takeRound_ = 0;        // the song's round (Transport::songRound) the take's changes are of
     uint8_t takeKit_ = 0;          // KitSwapLog::landed, as last seen
     bool takeSaid_ = false;        // that taps stay out, once a take
     bool recSaid_ = false;         // that a lane's note keys need REC to write while it plays, once a run
@@ -332,7 +340,7 @@ class Ui : public Panel, public ViewSource {
     uint32_t takeDropped_ = 0;     // Transport::taken's own count, as last seen
     bool recHeld_ = false, recUsed_ = false, recLatched_ = false;   // REC held / something played while held / tapped (or REC + PLAY): on until the next tap or STOP
     int8_t turnEnc_ = -1;   // the knob last turned and when (Ui::frame lights its capsule for kTurnLitMs)
-    int8_t turnWay_ = 0;
+    gfx::TurnWay turnWay_;
     // UiFrameState::chase: where the runner is, how fast it goes (bars a second), when that was worked out, and on which lane's page. Moved on as a
     // picture is made, so it lies where it is at that very moment.
     struct Chase { float at = 0.0f, speed = 0.0f; uint32_t ms = 0; int32_t page = -1; bool on = false; };
@@ -343,6 +351,7 @@ class Ui : public Panel, public ViewSource {
     MoverTrail moverTrail_;
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
+    mutable SongRoll roll_;   // where the song page has its roll (moved on as it is drawn)
     gfx::MoveClock moves_;   // UiFrameState::moves
     uint32_t mixHitAt_ = 0;  // ... the last hit of any lane it went by
     void movesTick(uint32_t now);
@@ -359,7 +368,7 @@ class Ui : public Panel, public ViewSource {
     bool shiftMap() const;
     bool layers();   // MIX's theatre: which of its two layers each knob is on now
     TheatreKnobs* theatre() { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }
-    // SHIFT or HAND tapped and nothing else: what it shows while held stays up for kPeekMs, or until the next touch (HAND's cards play from it)
+    // SHIFT tapped and nothing else: its map stays up for kPeekMs, or until the next touch
     Key peek_ = Key::Count;
     uint32_t peekAt_ = 0;
     void endPeek();
@@ -377,7 +386,77 @@ class Ui : public Panel, public ViewSource {
     int16_t lateValue_ = 0;
     int latePage_ = 0;
     uint32_t pictureAt_ = 0;
-    void shiftUse() { if (ps.shift && !shiftUsed_) { shiftUsed_ = true; dirty(); } }
+    void shiftUse() {
+        if (ps.shift && !shiftUsed_) { shiftUsed_ = true; dirty(); }
+        holds_.used = true;
+        if (handDown_) deckUsed_ = true;
+        holds_.verbUsed = true;
+        if (holds_.borrow != Key::Count && clock_.nowMs() - holds_.borrowAt >= feel::kGroundsMs) holds_.borrowUsed = true;   // (sooner: a key rolled onto a quick tap)
+    }
+    struct Spot {                             // a page as it was: its face, the lock that was open (the step cursor stays where the player left it)
+        Mode mode = Mode::Play;
+        int page = 0, face = 0, sel = 0, lockPat = 0, lockIdx = 0;
+        bool lock = false;
+    };
+    struct KeyHolds {
+        uint32_t knobAt = 0, groundsAt = 0, deckAt = 0;
+        int page = 0, soundPage = 0;      // where the knob key went down; the page L left
+        Mode mode = Mode::Play;
+        bool used = false, opened = false;   // something else was touched while the knob key was down; it opened the level above
+        bool grounds = false, homeWaits = false, typed = false, shown = false;   // L is held; HOME comes when it is let go; a Ground was chosen
+        Spot back, from, fromBack;           // where a page key goes back to; what a held page key covers
+        Key borrow = Key::Count, verb = Key::Count;   // a page key held that opened its page; C, P, the small ring or the dot held
+        bool borrowUsed = false, verbUsed = false, onLane = false;   // something was used meanwhile; the verb works on a lane key's lane now
+        uint32_t borrowAt = 0, groundAt = 0;
+        int8_t rolled = -1;                  // a lane key that went down right after L, C, P, the small ring or the dot
+        int8_t spent = -1;                   // the knob that was turning when a borrowed page went
+        uint32_t spentAt = 0, verbAt = 0;
+        bool verbDid = false;                // the held verb has worked on a lane
+        int8_t clearLane = -1;               // the lane the small ring cleared last
+        uint8_t homed = 0;                   // the knobs put back to their start in this hold, a bit each
+        bool groundAsked = false;
+        int groundAsk = 0;                   // ... which
+    } holds_;
+    bool levelAbove() const;
+    bool levelOpen() const;
+    void openLevel(bool on);
+    int levelPage() const;
+    void knobKeyDown();
+    void knobKeyUp();
+    void homeKeyDown();
+    void homeKeyUp();
+    void groundKey(int i);
+    void rolledDown(int i);
+    Spot spot() const;
+    void goTo(const Spot& s);
+    bool borrowKeyDown(Key k);       // a page of the three upper rows, held: it is on show while something is used
+    void borrowKeyUp(Key k);
+    bool verbHere(Key k) const;
+    void verbKeyDown(Key k);
+    void verbKeyUp(Key k);
+    void verbTap(Key k);
+    void verbLane(int i);
+    void verbPress(int i);
+    bool turnSpent(int enc);         // ... of a turn that began on a page given back
+    void emptyGroundKey();
+    void knobHome(int enc, const Bind& b, const char* name);
+    // The page's own knob that stands in each place, or null: as the page has them. A Bind from bindings() is already in its place; an index into a page's own table is
+    // not: ask placeOfKnob where it stands.
+    const uint8_t* knobOrder() const;
+    void knobPlaces(Bind b[8]) const;   // count-ok: the eight knobs
+    void keysTick();
+    float valuesOf(int enc) const;
+    bool stepped(int enc) const;     // its values are stops, not a glide
+    float quickStep(int enc) const;  // ... a quick click: as bigStep, but for a tempo that plays
+    float bigStep(int enc) const;    // how many of its values a quick click, or one with the knob key held, is worth
+    bool farther(int enc) const { return bigStep(enc) >= 1.5f; }
+    bool byStops_ = false;
+    bool groundsHeld() const;
+    bool verbOnLane() const { return holds_.onLane; }
+   public:
+    const char* verbName() const;    // the held verb whose lane keys wait, or null
+   private:
+    bool coarse() const { return ps.knobKey && !theatre() && !levelAbove(); }   // every knob goes a twentieth of its travel a click
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
@@ -451,7 +530,7 @@ class Ui : public Panel, public ViewSource {
     void exportSong() override;
     void okKey();   // three bars, where the page has no use of its own for it
     void setDeckFace(int f);
-    void rowKey(int key);   // DECK held + a lane key: that Ground into the song
+    void rowKey(int key);   // L held + a lane key: that Ground into the song
     void leaveSong();
     void loaded();
     void clearKey();
@@ -477,12 +556,10 @@ class Ui : public Panel, public ViewSource {
         else undo_.begin(clock_.nowMs());
     }
 
-    bool laneDown_ = false;     // the L key is held: a long hold goes home from wherever the player is
     // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
     // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
     bool fxDown_ = false, fxThrew_ = false;
-    bool handDown_ = false, handUsed_ = false;   // HAND held (or its cards still shown after a tap); a card played, or it was no tap alone
-    uint32_t handAt_ = 0;
+    bool handDown_ = false;   // DECK held: the hand's cards are on show and under the lane keys
     static constexpr uint32_t kOnlyMs = 600;   // M held and a lane key held this long: that lane alone
     void onlyLane(int l, bool now);
     int onlyKey_ = -1;             // the lane key held under M, until it has counted
@@ -526,7 +603,7 @@ class Ui : public Panel, public ViewSource {
     void toldLane(const Undo::Tag& t, bool again, const uint32_t* before);   // UNDO's words, and the one lane it changed lit
     void laneMarks(uint32_t* out) const;
     int32_t muteStep_ = -1;                                        // the step playing when M went down
-    bool deckDown_ = false, deckUsed_ = false;   // DECK held / a lane key typed a Ground while held (its release then opens nothing)
+    bool deckDown_ = false, deckUsed_ = false;   // the double ring held / a lane key laid a card while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
     bool modDown_ = false;                       // MOD held (a knob aimed at meanwhile: its release opens nothing)
     struct Aimed { uint32_t at = ~0u; uint8_t target = 0; };   // `at`: which knob it is (whichKnob); ~0: none yet
@@ -536,7 +613,7 @@ class Ui : public Panel, public ViewSource {
     void keepNextPhrase(int ln);
     void keepNewDrums(uint8_t sel);
     uint8_t drumRoll_ = 0;   // NewDrums: another beat each time the card is played (app/Cards.h kRolls)
-    void handKey(int slot);   // HAND + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
+    void handKey(int slot);   // the double ring + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
     // The lanes thrown into each send slot, a bit a lane: while the key is down, latched, and tapped once in this hold of FX.
     struct Throws { uint32_t held[cap::kSendSlots] = {}, latch[cap::kSendSlots] = {}, tapped[cap::kSendSlots] = {}; };
     Throws throws_;
@@ -629,14 +706,9 @@ class Ui : public Panel, public ViewSource {
     uint16_t keysPlay_ = 0;              // the lane keys whose notes last until they are up
     void noteDone();               // the key that wrote a note is up: the cursor moves on, past it
     void throwSet(int lane, int slot, bool on);
-    uint32_t laneDownAt_ = 0;
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
     bool fillRepost_ = false;      // the queue was full: post it again
     bool fillTaken_ = false;       // the press was in a take, so its release is, REC still on or not
-    bool clearDown_ = false;    // CLEAR on a lane is held, nothing else has been touched: a long hold empties the pattern
-    uint32_t clearDownAt_ = 0;
-    int clearFrom_ = 0;                    // the pattern it began on
-    bool clearTook_ = false;               // the press that started the hold took something
     uint32_t lastClear_ = 0;
     bool hasClearPress_ = false;
     // A press that would lose work asks, and again within kAskMs does it; any other key or knob lets the question go (SHIFT may be let go and held again).
@@ -711,8 +783,8 @@ class Ui : public Panel, public ViewSource {
     WorldMode worldMode_;       //   the world slot on show
     MoversMode moversMode_;     //   the selected lane's four listen columns
     RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
-    TableMode tableMode_;       //   DECK's TABLE face: the hand slot picked
-    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (the double ring always opens TABLE: design 13.2)
+    TableMode tableMode_;       //   DECK's HAND face: the hand slot picked
+    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (the double ring always opens HAND: design 13.2)
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
     uint32_t songKitSeen_ = 0;  // SongKitLog::moved, as last looked at

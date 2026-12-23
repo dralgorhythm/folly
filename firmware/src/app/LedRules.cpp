@@ -22,6 +22,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.lockIdx = ui.lockOpen() && ui.lockLane() == ui.sel() ? ui.lockIdx() : -1;
     v.fill = tp.fill != 0;
     v.shownStep = tp.playing ? tp.shownStep : -1;
+    if (v.shownStep >= 0 && v.len) v.laneStep = (int)stepSounding(ui.lane(), (float)v.shownStep, tp.shownPass, ui.project().grounds[tp.pat].bars * cap::kStepsPerBar);
     v.energy = tp.energy;
     v.mute = ui.muteHeld();
     for (int i = 0; i < cap::kLanes; ++i) {
@@ -62,7 +63,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.pickLane = v.stepGrid && !ui.lockOpen() && ui.shift();
     v.notes = v.stepGrid && !ui.lockOpen() && ui.noteLane();
     if (v.notes && v.len > 0) {
-        const int at = v.shownStep >= 0 ? v.shownStep % v.len : v.cursor % v.len;
+        const int at = v.laneStep >= 0 ? v.laneStep : v.cursor % v.len;
         const StepCore& st = stepAt(*v.ground, v.sel, at);
         if (st.flags & kStepOn) v.note = st.note;
     }
@@ -111,7 +112,7 @@ static uint16_t laneLights(const LedView& v) {
     return bits;
 }
 
-// HAND held: the slots with a card on, the ones on the table blinking slowly
+// The double ring held: the slots with a card on, the ones on the table blinking slowly
 static uint16_t handKeys(const LedView& v) {
     uint16_t bits = 0;
     for (int i = 0; i < cap::kHandSlots && v.cards; ++i) {
@@ -145,7 +146,7 @@ static uint16_t chordKeys(const LedView& v) {
     return (uint16_t)((now & ~next) | (fast(v.ms) ? next : 0));
 }
 
-// DECK held: the Grounds with something on them, the one playing and the one coming
+// L held: the Grounds with something on them, the one playing and the one coming
 static uint16_t groundKeys(const LedView& v) {
     uint16_t bits = v.filled;
     const auto set = [&](int g, bool on) { bits = (uint16_t)(on ? bits | 1u << g : bits & ~(1u << g)); };

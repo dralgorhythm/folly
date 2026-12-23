@@ -105,7 +105,6 @@ extern const char* const kWaves[];
 extern const char* const kModels[];      // the synth MODEL knob
 constexpr int kModelCount = 8;
 
-extern const char* const kPresetCats[];
 constexpr int kPresetCatCount = 12;   // ALL BASS LEAD PAD PLUCK STAB (the factory's) POLY KEYS FX SEQ TEXTURE BELL
 
 // The presets as one numbered list, for every engine (C06 #334): the library on the card (/FOLLY/PRESETS, and the player's in /MY FOLLY/PRESETS), and
@@ -141,7 +140,6 @@ bool soundIsPreset(core::UnitId engine, const int16_t params[cap::kSoundParams],
 // or the bar's stay, for they are the song's. With no free slot left a preset's last ones are dropped. Nothing changes while it is not ready.
 void applyPresetMovers(Mover movers[cap::kMovers], int id);
 bool applyPresetSound(core::UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id, int16_t* trim = nullptr);
-void migratePages(int16_t pages[kSynthPages][kParamsPerPage]);   // a file's pages in today's layout (a retired knob's value moves to the knob that took it over)
 // A preset's effects: how much of its part goes to the delay, reverb and chorus (the sends), its amp, and the character of the shared effects it
 // was made with. Loading a preset sets the part's sends and amp completely; a shared effect takes the preset's settings only if no OTHER part
 // sends to it (`othersSend`: a bit per effect, 0 delay, 1 reverb, 2 chorus; app::sendsInUse), so the project's delay time or reverb decay is
@@ -186,6 +184,7 @@ struct PresetOpen {
 void presetsInit(PresetInfo* mem, int capacity);
 PresetOpen presetsOpen(PresetStorage& st);
 void presetsWriteIndex();                      // after a save or a keep, when the card may be written: the index a start could not write
+bool presetsIndexWanted();                     // it has not been written yet, and the next start would read every file again
 void presetsForget();                          // the library off the list (no card)
 
 // Saves a sound as a preset: `rec` is the sound (everything but the id). overwriteId < 0: a new preset, the player's next id; else the player's

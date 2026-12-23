@@ -175,6 +175,13 @@ static void checkCardPiece() {
     going = more;
 }
 
+// The preset index, after a start with new sounds on the card: under the kept work's rule (Ui::keepWork). A key pressed while it is written waits, as at a stop
+static void keepPresetIndex() {
+    const uint32_t touched = board::input.activityMs();
+    if (gRun || transport.playing || rendering || recording() || ui->exporting() || board::card.reading() || HAL_GetTick() - touched < 800) return;
+    if (board::card.keepIndex()) gKeep.inPass = true;   // (NEMDIAG's keep_pass_ms_max: with keeps=0 it is this one)
+}
+
 static void syncOut(bool pulse, bool gate) {
     SYNC_OUT_PULSE_GPIO_Port->BSRR = pulse ? SYNC_OUT_PULSE_Pin : (uint32_t)SYNC_OUT_PULSE_Pin << 16;
     SYNC_OUT_GATE_GPIO_Port->BSRR = gate ? SYNC_OUT_GATE_Pin : (uint32_t)SYNC_OUT_GATE_Pin << 16;
@@ -202,14 +209,12 @@ static void cardStartedAgain() {
 
 // One piece of the song being kept while it plays (Card::beginKeep)
 static void keepPiece() {
-#if DBOY_KEEP_PLAYING
     if (board::card.reading()) return;   // a sample somebody is waiting for goes first
     const board::Card::Keep k = board::card.keepSome();
     if (k == board::Card::Keep::Idle) return;
     gKeep.inPlayPass = true;
     if (k == board::Card::Keep::Done) ++gKeep.playing;
     if (k == board::Card::Keep::Failed) ++gKeep.playingFailed;
-#endif
 }
 
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
@@ -247,6 +252,9 @@ static void dropBootloaderIrqs() {
     __ISB();
 }
 
+// The start-up from the unpacking on, and the main loop. Apart from main() because it is packed itself (platform/packed_code.ld)
+[[noreturn]] static void startAndLoop();
+
 int main() {
     __disable_irq();
     dropBootloaderIrqs();
@@ -273,7 +281,11 @@ int main() {
 #if DBOY_SDRAM_TEST
     if (!board::kBoardSessions || board::sessionMemoryTest()) board::sdramTest();   // (a session says when, and plays on)
 #endif
-    memory::unpack();   // the texts, and with DBOY_PACKED_CODE the pages and scenes: nothing before here may use them
+    memory::unpack();   // the texts, the pages and scenes: nothing before here may use them
+    startAndLoop();
+}
+
+[[gnu::noinline]] static void startAndLoop() {
     bootAt("unpacked");
     memory::sdramHeapEnable();   // from here on `new` comes from SDRAM (see SdramHeap.h)
     board::debugHookEarly();     // the debug mailbox's RAM (SRAM1/2) clocked and cleared before the audio interrupt writes it
@@ -520,6 +532,7 @@ int main() {
         board::keepLanesSounding();
         keepPiece();
         if (!board::nextKit()) checkCardPiece();
+        keepPresetIndex();
         const bool due = now - lastSamples >= 200;
         if (due && !rendering) { lastSamples = now; board::loadNeededWaves(); }
         if ((due || board::card.reading()) && !rendering) board::loadNeededSamples();   // (a render has what it can have, and must not lose a sample midway)

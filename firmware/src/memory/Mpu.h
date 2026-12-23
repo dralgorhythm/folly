@@ -18,7 +18,7 @@
 //   region 4  0xC0000000 (16 MB, SDRAM)     Normal; cacheable, write-back write-allocate
 //   region 5  0x00000000 (256 B, ITCM)      NO ACCESS                          <- null-pointer trap; .itcm starts at 0x100
 //   region 6  0x30000000 (32 KB, SRAM1/2)   Normal, NON-cacheable, shareable   <- the debug mailbox, read by the probe
-//   region 7  the end of the SDRAM            Normal; cacheable, read-only        <- what was unpacked (memory/Packed.h); runs with DBOY_PACKED_CODE only
+//   region 7  the end of the SDRAM            Normal; cacheable, read-only        <- what was unpacked (memory/Packed.h); code runs from it
 // Everything else uses the default map (flash and AXI SRAM cacheable, TCM uncached, peripherals device).
 //
 // Why the guard: the Cortex-M7 may speculatively read any address in a cacheable region's neighbourhood.

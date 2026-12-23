@@ -75,32 +75,32 @@ async function drag(sel, dy) {
   await call("Input.dispatchMouseEvent", { type: "mouseReleased", x, y: y + dy, button: "left", clickCount: 1, pointerType: "mouse" });
   await sleep(250);
 }
-const knobAngle = (name) => ev(`parseFloat(document.querySelector('[title="${name}"] .cap').style.transform.slice(7))`);
+const knobAngle = (name) => ev(`parseFloat(document.querySelector('[data-key="${name}"] .cap').style.transform.slice(7))`);
 async function knobStops() {
   const bpmNow = () => ev(`window.__st[${BPM}]`);
-  await drag('[title="T1"]', -320);
+  await drag('[data-key="T1"]', -320);
   ok(await bpmNow() === 240, "a knob dragged far past its top is at the firmware's top: " + await bpmNow());
   ok(Math.abs(await knobAngle("T1") - 135) < 0.01, "and its pointer at the top stop: " + await knobAngle("T1"));
-  await wheel('[title="T1"]', -40, 6);
+  await wheel('[data-key="T1"]', -40, 6);
   await sleep(200);
   ok(Math.abs(await knobAngle("T1") - 135) < 0.01, "the wheel does not take it past the stop");
-  await drag('[title="T1"]', 320);
+  await drag('[data-key="T1"]', 320);
   ok(await bpmNow() === 40 && Math.abs(await knobAngle("T1") + 135) < 0.01, "dragged down, the bottom stop: " + await bpmNow());
-  await drag('[title="T1"]', -160);
+  await drag('[data-key="T1"]', -160);
   ok(await bpmNow() === 240, "one short drag covers all of it, 200 steps: " + await bpmNow());
-  await drag('[title="T1"]', 110);
+  await drag('[data-key="T1"]', 110);
   // the arrow keys, on a knob that was clicked, go one step
   const before = await bpmNow();
-  await click('[title="T1"]');
+  await click('[data-key="T1"]');
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
   await until(`window.__st[${BPM}] !== ${before}`, 3000, "an arrow key to move a clicked knob");
   ok(await bpmNow() === before + 1, "an arrow key moves a clicked knob one step: " + before + " to " + await bpmNow());
-  await wheel('[title="T1"]', -120);
+  await wheel('[data-key="T1"]', -120);
   await until(`window.__st[${BPM}] !== ${before + 1}`, 3000, "a notch of a mouse's wheel to move a knob");
   ok(await bpmNow() === before + 2, "one notch of a mouse's wheel is one step: " + (before + 1) + " to " + await bpmNow());
   // a key takes the arrow keys back: they are the panel's UP and DOWN again
-  await click('[aria-label="STOP"]');
+  await click('[data-key="STOP"]');
   const lane = await ev(`window.__st[${WS.lane}]`);
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
@@ -109,22 +109,22 @@ async function knobStops() {
 // a list of a few values: a drag goes to the nearest of them, and does not flip between two as the pointer moves
 async function knobLists() {
   const mode = () => ev(`window.__st[${WS.knob[0]}]`);
-  await click('[aria-label="layer 10"]');
-  await click('[aria-label="EXCITE"]');
-  await click('[aria-label="RIGHT"]');
+  await click('[data-key="LAYER 10"]');
+  await click('[data-key="EXCITE"]');
+  await click('[data-key="RIGHT"]');
   await until(`window.__st[${WS.page}] === 12`, 3000, "the SLICE face");
-  await drag('[title="T1"]', -20);
+  await drag('[data-key="T1"]', -20);
   ok(await mode() === 0, "a short drag on a list of three stays: " + await mode());
-  await drag('[title="T1"]', -60);
+  await drag('[data-key="T1"]', -60);
   ok(await mode() === 1, "60 pixels of 160 is nearest the middle of three: " + await mode());
-  await drag('[title="T1"]', -60);
+  await drag('[data-key="T1"]', -60);
   ok(await mode() === 2, "and on to the top: " + await mode());
-  await drag('[title="T1"]', -60);
+  await drag('[data-key="T1"]', -60);
   ok(await mode() === 2, "and it stays at the stop: " + await mode());
-  await drag('[title="T1"]', 160);
+  await drag('[data-key="T1"]', 160);
   ok(await mode() === 0, "a whole range back: " + await mode());
   // on the way, pixel by pixel: it only ever rises, and exactly half way between two values it holds still
-  const [x, y] = await centre('[title="T1"]');
+  const [x, y] = await centre('[data-key="T1"]');
   await call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   await call("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1, pointerType: "mouse" });
   const seen = [];
@@ -135,8 +135,8 @@ async function knobLists() {
   ok(new Set(atHalf).size === 1, "and exactly half way it does not flip: " + atHalf.join(""));
   await call("Input.dispatchMouseEvent", { type: "mouseReleased", x, y: y - 40, button: "left", clickCount: 1, pointerType: "mouse" });
   await sleep(150);
-  await drag('[title="T1"]', 160);
-  await click('[aria-label="HOME"]');
+  await drag('[data-key="T1"]', 160);
+  await click('[data-key="HOME"]');
 }
 // what every page must be: no errors, nothing from outside, the faces loaded, nothing wider than the screen
 async function common(name) {
@@ -218,13 +218,13 @@ async function onlinePage() {
   await plateIntact("online");
   const off = await ev(`window.__st[${PLAYING}]`);
   ok(off === 0, "online: it boots stopped");
-  await click('[aria-label="PLAY"]');
+  await click('[data-key="PLAY"]');
   await until(`window.__st[${PLAYING}] === 1`, 3000, "PLAY to reach the firmware");
   await until("Nemesis.started", 6000, "the first key to start the sound");
-  await click('[aria-label="STOP"]');
+  await click('[data-key="STOP"]');
   await until(`window.__st[${PLAYING}] === 0`, 3000, "STOP to reach the firmware");
   const bpm = await ev(`window.__st[${BPM}]`);
-  await wheel('[title="T1"]', -40, 4);
+  await wheel('[data-key="T1"]', -40, 4);
   await until(`window.__st[${BPM}] > ${bpm}`, 3000, "a knob on the panel to turn the tempo");
   // a knob has stops: dragged far past the end its pointer stays there, the wheel goes no further, and a short drag covers the whole range
   await knobStops();
@@ -243,7 +243,7 @@ async function onlinePage() {
     const name = `online, ${w}x${h}`;
     await wide(name);
     ok(await ev(`(() => { const p = document.querySelector("#plate").getBoundingClientRect(); return p.top >= 0 && p.left >= 0 && p.bottom <= innerHeight && p.right <= innerWidth; })()`), name + ": the whole panel is in the window");
-    const size = await ev(`document.querySelector('[aria-label="PLAY"]').getBoundingClientRect().width`);
+    const size = await ev(`document.querySelector('[data-key="PLAY"]').getBoundingClientRect().width`);
     ok(size >= least, name + ": a key is wide enough for a finger: " + size);
   }
   await viewport(1400, 950);
@@ -273,8 +273,8 @@ async function folded(w, h) {
   await click("#allKeys");
   const all = await look();
   sound(all, "all keys", 36);
-  const lost = (await ev("Object.keys(plateKeys)")).filter((n) => !/^[TB][1-4]$/.test(n) && !all.some((r) => r.n === n));
-  ok(lost.length === 0, name + ": every key is there with all keys out: " + lost.join(" "));
+  const lost = (await ev("Object.keys(plateKeys)")).filter((n) => !all.some((r) => r.n === n));
+  ok(lost.length === 0, name + ": every key and knob is there with all keys out: " + lost.join(" "));
   await click('[data-key="WORLD"]');
   ok(await ev(`!document.querySelector("#plate").classList.contains("open")`), name + ": choosing a page folds the keys again");
 }
@@ -285,7 +285,7 @@ async function keptPage() {
   await goto("online.html");
   await frames();
   const bpm = () => ev(`window.__st[${BPM}]`), says = () => text("#keptState");
-  const turnTo = async (dy) => { const was = await bpm(); await wheel('[title="T1"]', dy, 3); await until(`window.__st[${BPM}] !== ${was}`, 3000, "the tempo to change"); await sleep(1500); return bpm(); };   // (a rest: then it is kept)
+  const turnTo = async (dy) => { const was = await bpm(); await wheel('[data-key="T1"]', dy, 3); await until(`window.__st[${BPM}] !== ${was}`, 3000, "the tempo to change"); await sleep(1500); return bpm(); };   // (a rest: then it is kept)
   await until(`/stay in this browser/.test(document.querySelector("#keptState").textContent)`, 3000, "the page to say where the songs are");
   const first = await turnTo(-40);
   await goto("online.html", true);
@@ -338,7 +338,7 @@ async function arrival() {
     await until(`window.__st[${PLAYING}] === 1`, 3000, "the early PLAY to play");
     ok(await note() === "" && await count("#plate .kept") === 0 && /^audio on/.test(await state()), "arrival: the note is gone and the sound is on: " + await state());
     // the keyboard alone: Tab reaches a key, and Enter presses that key, not the panel's OK
-    await ev(`document.querySelector('[aria-label="STOP"]').focus()`); await enter();
+    await ev(`document.querySelector('[data-key="STOP"]').focus()`); await enter();
     await until(`window.__st[${PLAYING}] === 0`, 3000, "Enter on the focused STOP key to stop");
   });
   await visit(`{ const W = Worker; window.Worker = class extends W { constructor() { super("no-such-file.js"); } }; }`, async () => {
@@ -357,9 +357,9 @@ async function trackerKeys() {
   const letter = (c) => tap(c, "Key" + c.toUpperCase(), c.toUpperCase().charCodeAt(0));
   const st = (i) => ev(`window.__st[${i}]`);
   const ROW = WS.row, POPOVER = WS.popover, NOTE = WS.note, VIEW = WS.stepView, CURSOR = WS.cursor, STEPS = WS.steps, LANE = WS.lane;
-  await click('[aria-label="HOME"]');
-  await click('[aria-label="layer 3"]');
-  await click('[aria-label="STEP"]');
+  await click('[data-key="HOME"]');
+  await click('[data-key="LAYER 3"]');
+  await click('[data-key="STEP"]');
   await key("keyDown", "ArrowRight", "ArrowRight", 39); await key("keyUp", "ArrowRight", "ArrowRight", 39);
   await until(`window.__st[${VIEW}] === 2`, 3000, "the right arrow to reach the tracker, STEP's second face");
   await key("keyDown", "ArrowDown", "ArrowDown", 40); await key("keyUp", "ArrowDown", "ArrowDown", 40);
@@ -444,7 +444,7 @@ async function exportPanel() {
   ok(problems.length === 0, "export: the console is clean: " + problems.join(" | "));
 }
 
-// The keys as they sit on the plate, row by row, the left block and then the right, are the bits on the port expanders in order (Input.cpp); the left block's last bit is the HAND key, drawn apart. Every other test goes by key name, so a print on the wrong key passes them. Both sides here are code: where a key is on the real plate comes from the board.
+// The keys as they sit on the plate, row by row, the left block and then the right, are the bits on the port expanders in order (Input.cpp); the left block's last bit is the KNOBS key, drawn apart. Every other test goes by key name, so a print on the wrong key passes them. Both sides here are code: where a key is on the real plate comes from the board.
 async function panelWiring() {
   const read = (f) => fs.readFileSync(new URL("../../firmware/src/" + f, import.meta.url), "utf8");
   const names = read("app/PanelState.h").match(/enum class Key[^{]*\{([^}]*)\}/)[1].replace(/\/\/.*/g, "").split(",").map((k) => k.trim()).filter(Boolean);
@@ -477,7 +477,7 @@ async function benchPage() {
   ok(await ev("window.__loaded.samples") === 1, "bench: it has fetched the preset's sample, and no other");
   await click('.tab[data-tab="panel"]');
   await frames();
-  await click('[aria-label="PLAY"]');
+  await click('[data-key="PLAY"]');
   await until(`window.__st[${PLAYING}] === 1`, 3000, "PLAY on the bench's panel");
   ok(problems.length === 0, "bench: the console is clean: " + problems.join(" | "));
 }
@@ -541,7 +541,7 @@ async function creditsPage() {
 }
 
 const count = (sel) => ev(`document.querySelectorAll(${JSON.stringify(sel)}).length`);
-const plateSel = (n) => (n.startsWith("LAYER ") ? `[aria-label="layer ${n.slice(6)}"]` : /^[TB][1-4]$/.test(n) ? `[title="${n}"]` : `[aria-label="${n}"]`);
+const plateSel = (n) => `[data-key="${n}"]`;
 async function key(name, code, vk) {
   await call("Input.dispatchKeyEvent", { type: "rawKeyDown", key: name, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: name, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });

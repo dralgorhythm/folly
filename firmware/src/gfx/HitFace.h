@@ -24,7 +24,7 @@ struct HitFaceIn {
     uint32_t acc;
     const app::SampleLib* samples;   // what GRAIN reads
     uint32_t turnMs = 100000;        // since a knob last turned
-    int turnWay = 0;                 // ... and which way
+    TurnWay turnWay;                 // ... and which way
     Moves moves{};                   // what its scene goes by
     const Backdrop* cast = nullptr;  // the scene's figures (gfx/Cast.h), or null
     Swap swap{};                     // the list knob that changed the picture last

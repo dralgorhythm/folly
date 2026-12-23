@@ -119,7 +119,7 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         }
         case RoundPick: c.label.add("ROUND"); c.value.num(round_); return true;
-        case StarterPick: c.label.add("STARTER"); c.value.add(kStarters[starter_].name); return true;
+        case StarterPick: c.label.add(onPart() ? "NEXT PART" : "STARTER"); c.value.add(onPart() ? kNextPartNames[starter_] : kStarters[starter_ - kNextParts].name); return true;
         case GroundBars: c.label.add("BARS G").num(ground() + 1); c.value.num(pj.grounds[ground()].bars); return true;
         case GroundPace: {
             const Ground& g = pj.grounds[ground()];
@@ -141,8 +141,14 @@ int RowMode::ground() const {
 
 const Project* RowMode::wouldBe(int* ground) const {
     if (shows_ == Shows::Nothing) return nullptr;
-    if (ground) *ground = shows_ == Shows::Round ? -1 : p_.project().rowLen ? p_.project().row[cursor()].ground : p_.transport().pat;
+    if (ground) *ground = shows_ == Shows::Round ? -1 : shows_ == Shows::Part ? would_->row[wouldSlot()].ground : p_.project().rowLen ? p_.project().row[cursor()].ground : p_.transport().pat;
     return would_.get();
+}
+
+const char* RowMode::wouldPart(int* from) const {
+    if (shows_ != Shows::Part) return nullptr;
+    *from = partOf(p_.project());
+    return kNextPartNames[starter_];
 }
 
 bool RowMode::lapsed() {
@@ -155,8 +161,13 @@ bool RowMode::lapsed() {
 void RowMode::show(Shows what) {
     Project& w = *would_;
     copyClean(p_.project(), p_.transport(), p_.engine(), w);
-    const int g = w.rowLen ? w.row[cursor()].ground : p_.transport().pat;
-    const bool any = what == Shows::Round ? app::dealRound(w, round_) : dealStarter(w, kStarters[starter_].card, g, false);
+    bool any = false;
+    if (what == Shows::Round) any = app::dealRound(w, round_);
+    else if (what == Shows::Starter) any = dealStarter(w, kStarters[starter_ - kNextParts].card, w.rowLen ? w.row[cursor()].ground : p_.transport().pat, false);
+    else if (const int from = partOf(w), to = emptyGround(); to >= 0 && makeNext(w, from, to) >= 0) {
+        if (!w.rowLen) rowSlotInsert(w, 0, p_.transport().pat);
+        any = rowSlotInsert(w, cursor() + 1, to);
+    }
     shows_ = any ? what : Shows::Nothing;
     showAt_ = p_.clock().nowMs();
 }
@@ -166,8 +177,8 @@ bool RowMode::apply(const Bind& bd, int d) {
     Project& pj = p_.project();
     RowSlot& s = pj.row[cursor()];
     if (bd.id == StarterPick) {   // (the panel's own: nothing in the project moves until it is dealt)
-        starter_ = (uint8_t)clampi(starter_ + signOf(d), 0, kStarterCount - 1);
-        show(Shows::Starter);
+        starter_ = (uint8_t)clampi(starter_ + signOf(d), 0, kNextParts + kStarterCount - 1);
+        show(onPart() ? Shows::Part : Shows::Starter);
         return true;
     }
     if (bd.id == ChangePick) {   // (the panel's own too)
@@ -259,7 +270,7 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             value = itemStep(pj, it); lo = 0; hi = (int)rowSlotSteps(pj, cursor()) - 1; return true;
         }
         case RoundPick: value = round_; lo = kRoundNumber.lo; hi = kRoundNumber.hi; return true;
-        case StarterPick: value = starter_; lo = 0; hi = kStarterCount - 1; return true;
+        case StarterPick: value = starter_; lo = 0; hi = kNextParts + kStarterCount - 1; return true;
         case GroundBars: value = pj.grounds[ground()].bars; lo = 1; hi = cap::kGroundBars; return true;
         case GroundPace: value = paceAt(pj.grounds[ground()]); lo = 0; hi = 1 + lim::kRampBars.hi; return true;
         default: return false;
@@ -277,12 +288,16 @@ bool RowMode::insert(int at, const RowSlot& as) {
     return true;
 }
 
-int RowMode::roomForPart() {
-    const Project& pj = p_.project();
-    if (pj.rowLen + (pj.rowLen ? 1 : 2) > cap::kRowSlots) { p_.say(Toast::RowFull); return -1; }   // count-ok: the Ground on show and the part
+static bool roomInRow(const Project& pj) { return pj.rowLen + (pj.rowLen ? 1 : 2) <= cap::kRowSlots; }   // count-ok: the Ground on show and the part
+
+int RowMode::emptyGround() const {
     const Transport& tp = p_.transport();
-    const int g = nextEmptyGround(pj, tp.pat, true, tp.playing ? tp.nextPat : -1);   // (not the one it is about to play: the sequencer may be inside it)
-    if (g < 0) p_.say(Toast::NoEmptyGround);
+    return roomInRow(p_.project()) ? nextEmptyGround(p_.project(), tp.pat, true, tp.playing ? tp.nextPat : -1) : -1;   // (not the one it is about to play: the sequencer may be inside it)
+}
+
+int RowMode::roomForPart() {
+    const int g = emptyGround();
+    if (g < 0) p_.say(roomInRow(p_.project()) ? Toast::NoEmptyGround : Toast::RowFull);
     return g;
 }
 
@@ -335,11 +350,12 @@ int RowMode::writeGround(int ground) {
 // swing, chords, worlds and steps): the sounds, the hand, the key and the scale are the song's and stay. Not the Ground that is playing
 // or queued: the sequencer is inside it, and building it there would gap (design 11.2 rule 7); any other Ground is dealt while the song plays.
 void RowMode::deal() {
+    if (onPart()) { dealPart(); return; }
     Project& pj = p_.project();
     const Transport& tp = p_.transport();
     const int g = pj.rowLen ? pj.row[cursor()].ground : tp.pat;
     if (tp.playing && (g == tp.pat || g == tp.nextPat)) { p_.say(Toast::StopToType); return; }
-    const StarterDef& s = kStarters[starter_];
+    const StarterDef& s = kStarters[starter_ - kNextParts];
     Str<24> what;
     what.ch('G').num(g + 1).add(" FROM ").add(s.name);
     p_.undoing().name(what.c_str(), true);
@@ -349,6 +365,47 @@ void RowMode::deal() {
     }
     p_.dirty();
     p_.say(Toast::GroundFrom, s.name, g + 1);
+}
+
+static uint32_t groundMark(const Ground& g) {
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < sizeof g; ++i) h = (h ^ ((const uint8_t*)&g)[i]) * 16777619u;
+    return h;
+}
+
+int RowMode::partOf(const Project& pj) const {
+    const int g = ground();
+    return g == made_ && !groundEmpty(pj, pj.grounds[from_]) && groundMark(pj.grounds[g]) == madeMark_ ? from_ : g;
+}
+
+int RowMode::makeNext(Project& pj, int from, int to) const {
+    constexpr int kTries = 8;   // a sparse Ground has few ways to go: past these, the same one again
+    const bool again = from == from_ && starter_ == part_;
+    for (int take = again ? take_ + 1 : 0, n = 0;; ++take, ++n) {
+        if (!makePart(pj, from, to, (NextPart)starter_, (uint32_t)take)) return -1;
+        if (!again || n == kTries || groundMark(pj.grounds[to]) != madeMark_) return take & 0xff;   // (take_ is a byte)
+    }
+}
+
+// The next part of the song, made on the clean copy the page draws from, then brought over.
+void RowMode::dealPart() {
+    const int to = roomForPart();
+    if (to < 0) return;
+    Project& w = *would_;
+    copyClean(p_.project(), p_.transport(), p_.engine(), w);
+    const int from = partOf(w);
+    const int take = makeNext(w, from, to);
+    if (take < 0) { p_.say(Toast::NothingPlaysHere); return; }
+    const char* const name = kNextPartNames[starter_];
+    Str<24> what;
+    what.add(name).add(" OF G").num(from + 1);
+    addPart(to, w.grounds[to], what.c_str());
+    made_ = (int8_t)to;
+    from_ = (int8_t)from;
+    part_ = starter_;
+    take_ = (uint8_t)take;
+    madeMark_ = groundMark(w.grounds[to]);
+    p_.say(ToastMsg{Toast::PartOf, to + 1, from + 1, name});
 }
 
 int RowMode::round() const {
@@ -390,6 +447,54 @@ void RowMode::dealRound() {
     p_.say(plays ? Toast::RoundNext : Toast::RoundDealt, round_);
 }
 
+// The last pass of the Ground on show, as the hit ring kept it, every lane of it: what is written is what was heard, so it plays the same each time.
+// A muted lane keeps its own steps (it was not heard, and stays muted), and so does a sampler's loop; a lane that had nothing to play is empty.
+void RowMode::keepThat() {
+    const Transport& tp = p_.transport();
+    const Project& pj = p_.project();
+    const HitRing* const ring = p_.status().hitRing();
+    const int from = tp.pat < kGrounds ? tp.pat : 0, steps = pj.grounds[from].bars * cap::kStepsPerBar;
+    int32_t end = -1, heard = 0;
+    if (ring) {
+        const AudioHold hold(p_.engine());   // (the ring is the audio interrupt's)
+        end = ring->lastStep() - 1;   // (a World's and a late hit of the step just read are still to come)
+        heard = ring->heard(from) - 1;
+    }
+    if (heard < steps) { p_.say(Toast::PrintWantsAPass, from + 1); return; }
+    const int to = roomForPart();
+    if (to < 0) return;
+    shows_ = Shows::Nothing;   // (would_ is what it draws from)
+    const Ground& was = pj.grounds[from];
+    Ground& made = would_->grounds[to];
+    made = was;
+    keepBegins(made);
+    int hits = 0, cut = 0, merged = 0, locks = 0;
+    for (int l = 0; l < kLanes; ++l) {
+        {
+            const AudioHold hold(p_.engine());   // (a lane at a time: a few hits read, and none is written over before `end` is far behind)
+            planPrint(*ring, from, l, steps, was.lanes[l].gate, plan_, end);
+        }
+        if (!plan_.hits && (laneMuted(pj, tp, l) || loopRuns(pj, was.lanes[l], l))) {   // (a loop runs by itself: it has no hits)
+            for (int i = 0; i < was.nLocks; ++i)
+                if (was.locks[i].pos / cap::kMaxSteps == l && !setLock(made, was.locks[i].pos, was.locks[i].key, was.locks[i].value)) ++locks;
+            continue;
+        }
+        locks += keepLane(pj, was, made, l, plan_);
+        hits += plan_.hits;
+        cut += plan_.cut;
+        merged += plan_.merged;
+    }
+    if (!hits) { p_.say(Toast::NothingPlaysHere); return; }
+    made.fitted = 0;
+    Str<cap::kUndoName> what;
+    what.add("KEEP GROUND ").num(to + 1);
+    addPart(to, made, what.c_str());
+    if (cut) p_.say(Toast::KeptHitsCut, cut);   // (past a lane's longest)
+    else if (locks) p_.say(Toast::KeptLocksLeft, locks);
+    else if (merged) p_.say(Toast::KeptMerged, merged);
+    else p_.say(Toast::GroundKept, to + 1);
+}
+
 bool RowMode::key(Key k) {
     shows_ = Shows::Nothing;
     Project& pj = p_.project();
@@ -407,9 +512,9 @@ bool RowMode::key(Key k) {
             cursor_ = (uint8_t)(n ? at + 1 : 0);
             p_.say(Toast::SlotAdded, cursor_ + 1);
             return true;
-        case Key::Add:   // SHIFT: deal the Round. (Alone it is PRINT, as anywhere)
-            if (!p_.ps.shift) return false;
-            dealRound();
+        case Key::Add:   // SHIFT: deal the Round. Alone it is PRINT, of the whole Ground
+            if (p_.ps.shift) dealRound();
+            else keepThat();
             return true;
         case Key::Clear:
             if (!n) { p_.say(Toast::SongEmpty); return true; }

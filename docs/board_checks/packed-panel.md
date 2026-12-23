@@ -1,4 +1,4 @@
-# Flash space *staged* `DBOY_PACKED_PANEL`: the panel's helpers (lamps, the clipboard, held-ready sounds, the knobs' table), Starters and prints packed in flash, run from SDRAM as the pages are
+# Flash space *staged* `DBOY_PACKED_PANEL`: the lamps and the rest of the panel's helpers packed in flash, run from SDRAM as the pages are (K11's build also has the clipboard, held-ready sounds, the knobs' table, Starters and prints in it)
 
 **Waits for:** K11, #1176
 

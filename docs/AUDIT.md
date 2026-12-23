@@ -91,5 +91,5 @@ test? Did every fix land with the check that would have caught it? Which board r
 only? What was built twice, or redone after a hot-file collision? What did CI and tokens cost, and which check cost more than it
 caught? Which rule did a stream learn that the docs don't say?
 
-A gate that can be passed while breaking its goal goes to the integrator, who rules within the hour. Its fix is next in line, and
+A gate that can be passed while breaking its goal goes to the integrator, who rules on it first. Its fix is next in line, and
 only merges the broken gate was meant to judge wait for it.

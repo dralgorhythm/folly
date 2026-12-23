@@ -18,7 +18,7 @@
 namespace app {
 
 // The bespoke bindings. Bind::id is an opaque tag: only the few below are shared, the ones more than the owning mode reads (Ui's own switch for the knobs
-// it draws for several modes, its SHIFT remap of the sample knobs, the table marker). Every other tag is the vocabulary of the mode that sets it, an enum
+// it draws for several modes, its knob key remap of the sample knobs, the table marker). Every other tag is the vocabulary of the mode that sets it, an enum
 // in that mode (`enum Tag : int16_t { ... = B::Mode, ... }`) that nobody else sees: a new knob for one mode edits that mode alone. Ui hands a Bind only
 // back to the controller that made it, so two modes' tags may share a number.
 namespace B {
@@ -26,7 +26,7 @@ enum Shared : int16_t {
     None,
     Table,        // a field binding: Bind::bd is its row
     Root, Folder, Length, Hits,   // Ui draws and turns these, for more than one mode
-    StepSample,   // StepMode's own, shared only because Ui's SHIFT remap turns it into Folder
+    StepSample,   // StepMode's own, shared only because Ui's knob key remap turns it into Folder
     Param,        // SoundMode's own, the same (its SAMPLE page's first knob)
     Mode          // the first of a mode's own tags
 };
@@ -86,7 +86,7 @@ struct BindCtx {
 enum class Fld : uint8_t { U8, I8, U16, I16, Bool };   // how the number is stored (Bool: 0 or 1, a turn right is on)
 
 enum BindFlag : uint16_t {
-    BF_FINE = 1,        // a turn is the detents it was given (more with SHIFT), else one step each way
+    BF_FINE = 1,        // a turn is the detents it was given (more with the knob key), else one step each way
     BF_WRAP = 2,        // past one end it goes round to the other
     BF_PLACE = 4,       // the panel shows where it sits between its limits (Ui::knobPlace)
     BF_PART = 8,        // a knob each sound has: the label ends with its lane's name, the cell has its colour

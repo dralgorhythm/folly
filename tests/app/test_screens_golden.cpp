@@ -27,6 +27,8 @@
 #include <set>
 #include <map>
 
+#define HEAP_SEAL_COUNTS
+#include "HeapSeal.h"
 #include "core/capacity/Screen.h"
 #include "ScreenStates.h"
 #include "gfx/pages/Page.h"
@@ -214,6 +216,7 @@ int main() {
     const std::string dir = DBOY_GOLDEN_DIR;
     const bool update = getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") != '0';
     shippedPresets();   // the library, as the card would give it
+    Rig().ui->phrases();   // (a host's own bank of phrases, made on first use)
 
     for (const char* s : {"world_fireflies", "world_sandpile", "world_ringing", "world_loom", "world_constellation", "world_tombola", "world_traffic", "world_empty"}) viewIsPureDraw(s);
     everyKnobIsDrawn();
@@ -229,7 +232,9 @@ int main() {
     for (const auto& [name, setup] : screenStates()) {
         ok(!have.count(name), name + ": the state's name is used once");
         int cuts = 0;
+        const long late = gLateAllocs;
         const size_t used = renderScreen(name, setup, fb, &cuts);
+        ok(gLateAllocs == late, name + " takes memory to draw: the board's heap is sealed after start-up (gfx/SheetRoom.h)");
         ok(used != (size_t)-1, name + ": the display list fits");
         cutsHave[name] = cuts;
         if (!update || want.count(name)) {   // shrink-only, also when rewriting the references (a new state starts at its own count): a text cut with an ellipsis is a label that doesn't say what it is (AGENTS.md "Every control says what it is")
