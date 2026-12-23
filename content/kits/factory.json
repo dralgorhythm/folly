@@ -163,6 +163,20 @@
        {"role": "chord", "sound": "Prism/PD KEYS", "voices": 3, "set": {"MODEL": 0, "SHAPE": 333, "TIMBRE": 447, "CUTOFF": 553, "RESO": 598, "F ENV": 340, "F DECAY": 378, "KEYTRK": 403, "VEL CUT": 0, "ATTACK": 25, "DECAY": 448, "SUSTAIN": 598, "RELEASE": 120, "LFO RATE": 398, "LFO DEST": 2, "ATK CURVE": 1, "LFO FREE": 1, "GATE": 1}, "colour": {"LEVEL": -220, "REVERB": 299, "DUCK": 700, "LOUD": 11}},
        {"role": "lead", "sound": "Prism/HYPER", "voices": 1, "set": {"SHAPE": 500, "TIMBRE": 700, "MORPH": 400, "CUTOFF": 720, "F ENV": 300, "F DECAY": 300, "DRIVE": 250, "DECAY": 500, "SUSTAIN": 700, "RELEASE": 220}, "colour": {"DRIVE": 152, "LEVEL": -215, "REVERB": 236, "DELAY": 245, "DUCK": 200, "LOUD": 14}},
        {"role": "lead", "sound": "FM/BELL", "set": {"RATIO": 6, "INDEX": 500, "IDX DECAY": 250, "TUNE": 720, "DECAY": 900}, "colour": {"LEVEL": -205, "PAN": 208, "BITS": 125, "RATE": 400, "DUCK": 500, "LOUD": 16}},
-       {"role": "perc", "sound": "Drum/SNARE", "set": {"DECAY A": 60, "DECAY B": 70}, "colour": {"LEVEL": -170, "BITS": 400, "REVERB": 150, "LOUD": 11}}]}
+       {"role": "perc", "sound": "Drum/SNARE", "set": {"DECAY A": 60, "DECAY B": 70}, "colour": {"LEVEL": -170, "BITS": 400, "REVERB": 150, "LOUD": 11}}]},
+    {"id": 15, "name": "OWL BARN", "group": "TAPE", "poles": "Dust + Haunt", "about": "a barn after dark: a soft kick, a stick on the rail, a pluck that asks, and four that answer: a high pipe, a low one, a block of wood and a tin cup",
+     "alts": {"bass": [141, 163, 238, 144], "hat": [207, 438, 481, 208], "kick": [226, 434, 424, 425], "lead": [173, 174, 151], "pad": [156, 178, 192, 228], "perc": [161, 184, 195, 214], "snare": [430, 731, 735, 736]},
+     "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 45, "MODE": "1/8.", "FEEDBACK": 35, "TONE": 2800}, "REVERB": {"MODEL": "HALL", "SIZE": 55, "DECAY": 2.6, "DAMP": 4500}},
+     "sounds": [
+       {"role": "kick", "sound": "Drum/KICK", "set": {"BEND A": 260, "DECAY A": 340}, "colour": {"DRIVE": 150, "LEVEL": -110, "LOUD": 7}},
+       {"role": "snare", "sound": "Drum/SNARE", "set": {"DECAY A": 60, "TUNE B": 900, "DECAY B": 90}, "colour": {"REVERB": 220, "DRIFT": 200, "LEVEL": -85, "LOUD": 10}},
+       {"role": "hat", "sound": "Metal/CLOSED HAT", "set": {"HI DECAY": 40}, "colour": {"DRIFT": 300, "LEVEL": -100, "LOUD": 23}},
+       {"role": "bass", "sound": "String/BASS", "set": {"HARDNESS": 450, "TUNE": 600, "DECAY": 1400, "DAMP": 600}, "colour": {"DUCK": 300, "DRIFT": 150, "LEVEL": -130, "LOUD": 7}},
+       {"role": "pad", "sound": "Prism/CHOIR", "voices": 3, "set": {"TUNE": 600, "ATTACK": 1200, "RELEASE": 2400}, "colour": {"FILTER": -250, "REVERB": 550, "DUCK": 350, "LEVEL": -220, "LOUD": 15}},
+       {"role": "lead", "sound": "Modal/MARIMBA", "voices": 2, "set": {"HARDNESS": 800, "MATERIAL": 2, "STRETCH": 600, "DECAY": 700, "DAMP": 450, "POSITION": 300}, "colour": {"PAN": -450, "REVERB": 150, "DELAY": 100, "LEVEL": -130, "LOUD": 16}},
+       {"role": "lead", "sound": "String/PIPE", "set": {"TUNE": 720, "HARDNESS": 350, "NOISE": 450, "DECAY": 900}, "colour": {"PAN": 150, "REVERB": 450, "DELAY": 200, "LEVEL": -85, "LOUD": 21}},
+       {"role": "lead", "sound": "Prism/CHOIR", "voices": 1, "set": {"TUNE": 600, "ATTACK": 25, "DECAY": 700, "SUSTAIN": 500, "RELEASE": 300, "CUTOFF": 450}, "colour": {"PAN": 300, "REVERB": 500, "LEVEL": -30, "LOUD": 25}},
+       {"role": "perc", "sound": "Modal/WOOD", "set": {"HARDNESS": 700, "TUNE": 720, "DECAY": 150, "DAMP": 400}, "colour": {"PAN": 450, "REVERB": 250, "LEVEL": -140, "LOUD": 15}},
+       {"role": "perc", "sound": "Metal/CLOSED HAT", "set": {"NOISE": 100, "LOW CUT": 900, "HI FREQ": 1080, "HI RES": 750, "HI DECAY": 30, "LO LEVEL": 0}, "colour": {"PAN": 650, "REVERB": 300, "DELAY": 200, "LEVEL": 35, "LOUD": 25}}]}
   ]
 }

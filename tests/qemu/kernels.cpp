@@ -60,6 +60,7 @@
 #include "worlds/Fireflies.h"
 #include "worlds/Registry.h"
 #include "worlds/Loom.h"
+#include "worlds/Owls.h"
 #include "worlds/Sandpile.h"
 #include "worlds/Constellation.h"
 #include "worlds/Tombola.h"
@@ -227,6 +228,16 @@ void aftershockTick() {
 void aftershockPrepare() {
     worlds::start(world, &worlds::aftershock::kDesc, 7, worlds::aftershock::kPreset[worlds::aftershock::kSeismic].knobs);
     for (worldTick = 0; worldTick < 8 * core::kTicksPerBar;) aftershockTick();   // settle
+}
+// OWLS' dearest talk: twenty hits kept of a lane that fills every 16th, and ROWDY, so all four owls look through both times round while the next call is written
+const worlds::WorldHit kHat{0, 90, 64, 0};
+void owlsTick() {
+    const bool step = worldTick % cap::kTicksPerStep == 0;
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels, step ? &kHat : nullptr, step);
+}
+void owlsPrepare() {
+    worlds::start(world, &worlds::owls::kDesc, 7, worlds::owls::kPreset[worlds::owls::kParliament].knobs);
+    for (worldTick = 0; worldTick < 10 * core::kTicksPerBar - kRuns / 2;) owlsTick();   // settle, up to where your turn is over and the answers are made
 }
 // Loom's dearest draft: a satin 8, three up, threads breaking (Mischief 64), so every pick draws eight thread errors and
 // works out all eight warps' ranks; the worst tick is a pick's 16th (the draft, the errors, the float counters).
@@ -550,6 +561,14 @@ void laneFxBlock() {
     for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; }
     lanePool.step();
     if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, true, true);
+}
+// ... on a lane that is silent: past their tails, the effects sleep
+void laneSilent(int blocks) {
+    for (; blocks > 0; --blocks) {
+        for (int i = 0; i < kBlock; ++i) outL[i] = outR[i] = 0.0f;
+        lanePool.step();
+        if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, false, false);
+    }
 }
 // fx.scope*: what a page that draws the sound asks of a block (fx/lane/LaneScope.h): ten lanes and the mix kept for its spectrum
 fx::lane::LaneScope* scope = nullptr;
@@ -1431,6 +1450,8 @@ const Kernel kKernels[] = {
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.three.moved", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxMoved},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
+    {"fx.lane.asleep", [] { laneFx({core::unit::LaneAmp, core::unit::LaneDelay, core::unit::LaneRoom}); laneSilent(16384); }, [] { laneSilent(1); }},   // count-ok: 12 seconds, past any tail
+    {"fx.lane.listens", [] { laneFx({core::unit::LaneStutter}); lanePool.place = {}; for (int b = 0; b < 4000; ++b) laneFxBlock(); }, laneFxBlock},   // count-ok: past the catch its first hit starts
     {"fx.scope", scopeSetup, scopeBlock},
     {"fx.strip", stripSetup, stripBlock},
     {"fx.grit", [] { grit.reset(); grit.set(500, 400, 300); memcpy(outL, inL, sizeof outL); memcpy(outR, inR, sizeof outR); },   /* the mix's DRIVE, BITS and RATE, all three */
@@ -1448,6 +1469,8 @@ const Kernel kKernels[] = {
     {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.aftershock", aftershockPrepare, aftershockTick},
+    {"world.owls", owlsPrepare, owlsTick},
+    {"world.owls.worst", owlsPrepare, owlsTick, kRuns, true},
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},
