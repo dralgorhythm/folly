@@ -833,9 +833,20 @@ void mixBlock() {
     mixTook = (from - HoldClock::ticks()) & 0xFFFFFF;
     mixLoad = (float)mixTook / (193300.0f * 1.6f);
 }
-void mixPrepare() {
+// stress.movers: the same mix with the most movers there can be (W100): four at work on every lane, a sweep of the filter, a tremolo, a pan and a vibrato
+// each, over effects and voices as they are. The governor hears what they cost through the load.
+void mixPrepareWith(bool movers) {
+    delete mixed;
     stressScene();
     app::makeStressProject(cardPj);   // (the card rows below make it again)
+    if (movers)
+        for (int l = 0; l < app::kLanes; ++l)
+            for (int i = 0; i < cap::kMovers; ++i) {
+                constexpr uint8_t kTo[cap::kMovers] = {app::MTGT_FILTER, app::MTGT_LEVEL, app::MTGT_PAN, app::MTGT_PITCH};
+                app::Mover& m = cardPj.sounds[l].movers[i];
+                m = app::moverOn(app::moverWave((audio::Wave)((l + i) % audio::kWaves)), kTo[i], 500);
+                m.rate = (int16_t)(i & 1 ? -300 - 40 * l : core::kTicksPerBar >> i);   // count-ok: some by the bar, some in Hz
+            }
     mixed = new audio::Instrument;
     mixed->init(44100.0, cardPj, mixTp, stressLib);
     cardPj.fx.comp[0] = 1;
@@ -850,6 +861,7 @@ void mixPrepare() {
     mixTp.playGen = mixTp.playGen + 1;
     mixTp.playing = 1;
 }
+void mixPrepare() { mixPrepareWith(false); }
 void freeStress() {   // (the emulated board's memory is full: the rows that come after these need the room)
     delete mixed;
     mixed = nullptr;
@@ -1217,6 +1229,7 @@ const Kernel kKernels[] = {
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.mix", mixPrepare, mixBlock, 1400, true, 0, &mixTook},
+    {"stress.movers", [] { mixPrepareWith(true); }, mixBlock, 1400, true, 0, &mixTook},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
     {"stress.kit", kitPrepare, kitBlock, kStressRuns, true, 0},

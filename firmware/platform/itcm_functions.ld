@@ -30,7 +30,7 @@
 *(.text._ZN5audio10Instrument10stampBlockEv)
 *(.text._ZN5audio10Instrument11renderLanesEii.part.0)
 *(.text._ZN5audio10Instrument13startLaneNoteERKNS0_2EvE)
-*(.text._ZN5audio10Instrument13updateListensEv)
+*(.text._ZN5audio10Instrument12updateMoversEi)
 *(.text._ZN5audio10Instrument14renderSamplersEi)
 *(.text._ZN5audio10Instrument7sendOffEi)
 *(.text._ZN5audio10Instrument9allocNoteEiib)

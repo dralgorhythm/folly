@@ -62,7 +62,7 @@ void does(Rig& r, int row) {
     switch (row) {
         case LIGHTHOUSE:
             r.pj->grounds[0].worlds[0].type = core::unit::Fireflies;
-            r.sound(0).listens[0] = Listen{LSRC_WORLD, 0, 0, LM_SMOOTH, 500};
+            r.sound(0).movers[0] = moverOn(moverWorld(0, 0), 0, 500);
             break;
         case KITE:
             bendAndLetGo(r, 0.5);

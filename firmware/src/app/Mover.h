@@ -48,6 +48,7 @@ constexpr int kMoverDepth = 1000, kSlowestTicks = 8 * core::kTicksPerBar, kFaste
 constexpr uint16_t kMoverPhase = 1000, kMoverFade = 10000;   // count-ok: a whole cycle in thousandths; ten seconds
 
 constexpr uint8_t moverWorld(int slot, int reading) { return (uint8_t)(MSRC_WORLD + slot * kReadingsRoom + reading); }
+constexpr int moverSlot(uint8_t source) { return source >= MSRC_WORLD && source < MSRC_ZERO ? (source - MSRC_WORLD) / kReadingsRoom : -1; }   // the world slot it reads, or -1
 // Some mover of these `n` is at work on the target.
 inline bool moved(const Mover* m, int n, uint8_t target) {
     for (int i = 0; i < n; ++i) if (m[i].source != MSRC_OFF && m[i].depth && m[i].target == target) return true;
