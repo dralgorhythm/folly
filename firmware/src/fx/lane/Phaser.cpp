@@ -120,7 +120,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
 
 float sweep(const void* p) { return 0.5f + 0.5f * lean::fastSinCycles(((const State*)p)->phase); }
 
-float cost(const int16_t*) { return 0.75f; }   // an estimate (4,288 instructions a block, and no slow memory), until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.75f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, CENTRE, FEEDBACK, WIDTH, TONE

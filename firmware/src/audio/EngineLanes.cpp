@@ -527,7 +527,8 @@ int EngineLanes::sounding(int lane) const {
 
 bool EngineLanes::busy(int lane) const {
     const Lane& L = lanes_[lane];
-    return sounding(lane) > 0 || L.fade >= 0 || L.rest > 0 || pool_->fadesPlaying(&L) > 0 || colour::ringing(L.cs);
+    for (const Slot& s : L.slots) if (s.v) return true;   // (the first one says it: asked for every lane, in every part of a block a note starts)
+    return L.fade >= 0 || L.rest > 0 || pool_->fadesPlaying(&L) > 0 || colour::ringing(L.cs);
 }
 
 float EngineLanes::cost(int lane) const {

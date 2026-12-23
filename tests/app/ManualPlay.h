@@ -472,9 +472,9 @@ void readStep() {
     rowEventAdd(*r.pj, 0, 4, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1});
     const int changes = rowSlotEvents(*r.pj, 0);
     r.press("DECK"); r.press("DECK"); r.press("FACE ON"); r.press("LANE UP"); r.press("FACE ON"); r.is(r.ui->onChanges(), "the page after the song");
-    r.turn("CHANGE", 1); r.is(r.ui->rowChange() == 0, "a change in the slot");
+    r.turn("CHANGE", 1); r.is(r.ui->rowPicked().at == 0, "a change in the slot");
     const int step = r.pj->rowEvents[0].step;
-    r.turn("WHEN", 1); r.is(r.ui->rowChange() >= 0 && r.pj->rowEvents[r.ui->rowChange()].step > step, "moves a step");
+    r.turn("WHEN", 1); r.is(r.ui->rowPicked().at >= 0 && r.pj->rowEvents[r.ui->rowPicked().at].step > step, "moves a step");
     r.press("CLEAR"); r.is(rowSlotEvents(*r.pj, 0) == changes - 1 && r.pj->rowLen == 2, "CLEAR takes it out, and the slot stays");
 
     r.at("**Hold** a step and turn a knob");

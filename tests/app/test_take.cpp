@@ -651,10 +651,70 @@ static void testGestures() {
     }
 }
 
+// CHANGES has a take's knobs too (#1436): each a row beside the mutes, in the order they play; the small ring takes one out, one UNDO brings it back
+static void testKnobsInChanges() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.pj->grounds[0].bars = 2;
+    for (int l = 0; l < 8; ++l) { r.pj->sounds[l].engine = core::unit::Drum; laneEd(*r.pj, 0, l).st[0].ov = 1; }
+    sanitize(*r.pj);
+    rowSlotInsert(*r.pj, 0, 0);
+    r.ui->undoing().start();
+    const auto to = [&](int step) {
+        for (int b = 0; b < 200000 && r.tp.playing && r.tp.gstep < step; ++b) { r.run(1); if (b % 16 == 0) { r.sv.now += 11; r.ui->tick(); } }
+        r.ui->tick();
+    };
+    const auto rest = [&] { for (int i = 0; i < 80; ++i) { r.sv.now += 20; r.ui->tick(); } };
+    const auto cell = [&](const char* label, bool value) { Cell c[8]; r.ui->settle(); r.ui->cells(c); for (const Cell& x : c) if (!strncmp(x.label.c_str(), label, strlen(label))) return std::string(value ? x.value.c_str() : x.label.c_str()); return std::string("?"); };
+    const auto knob = [&](const char* label) { Cell c[8]; r.ui->settle(); r.ui->cells(c); for (int i = 0; i < 8; ++i) if (!strncmp(c[i].label.c_str(), label, strlen(label))) return i; return 0; };
+    r.key(Key::Glob); r.key(Key::Right);
+    r.ui->keyDown(Key::Rec); r.ui->keyDown(Key::Play); r.ui->keyUp(Key::Play); r.ui->keyUp(Key::Rec); r.run(1);
+    r.home();
+    r.tap(5);
+    const int lv = knob("LEVEL"), en = knob("ENERGY");
+    for (int s = 4; s < 9; ++s) { to(s); r.ui->turn(lv, -4); }
+    r.ui->keyDown(Key::Mute); r.tap(2); r.ui->keyUp(Key::Mute);   // on the bar: step 17
+    to(20); r.ui->turn(en, r.pj->grounds[0].rest ? -1 : 1);
+    to(24); r.key(Key::Stop); r.run(2); r.ui->tick();
+    ok(has(r.toast(), "3 CHANGES KEPT"), "a mute and two knobs: " + r.toast());
+    r.key(Key::Glob); while (!r.ui->onChanges()) r.key(Key::Right);
+    ok(cell("CHANGE", true) == "4 HERE", "CHANGES counts them, and the lane's mute as the song starts (Take::atStart): " + cell("CHANGE", true));
+    std::string list;
+    int steps[4] = {};
+    const std::unique_ptr<Project> was(new Project(*r.pj));
+    for (int i = 0; i < 4; ++i) {
+        r.ui->turn(knob("CHANGE"), 1);
+        const RowItem it = r.ui->rowPicked();
+        steps[i] = it.run ? r.pj->moves.v[it.at].step : r.pj->rowEvents[it.at].step;
+        list += cell("CHANGE", false) + "=" + cell("CHANGE", true) + " ";
+    }
+    ok(list == "CHANGE 1/4=SOUND 3 CHANGE 2/4=LANE 6 LEVEL CHANGE 3/4=MUTE 3 CHANGE 4/4=ENERGY " && steps[0] < steps[1] && steps[1] < steps[2] && steps[2] < steps[3], "each by its name, in the order they play: " + list);
+    const auto same = [&](const Project& p) { return !memcmp(&r.pj->moves, &p.moves, sizeof p.moves) && !memcmp(r.pj->rowEvents, p.rowEvents, sizeof p.rowEvents); };
+    r.ui->turn(knob("CHANGE"), -2);
+    const std::string when = cell("WHEN", true);
+    r.ui->turn(knob("WHEN"), 2);
+    ok(r.pj->moves.v[r.ui->rowPicked().at].step == steps[1] + 2 && cell("WHEN", true) != when && cell("CHANGE", true) == "LANE 6 LEVEL", "WHEN moves the whole turn, and it stays picked");
+    rest(); r.key(Key::SongK);
+    ok(same(*was), "one UNDO puts it back");
+    rest();
+    const RowItem level = r.ui->rowPicked();
+    ok(level.run, "the LEVEL is still picked");
+    const int first = level.at, end = rowRunEnd(was->moves, first), n = was->moves.n;
+    r.key(Key::Clear);
+    bool others = r.pj->moves.n == n - (end - first) && r.pj->nRowEvents == was->nRowEvents && r.pj->rowLen == 1;
+    for (int i = 0; others && i < r.pj->moves.n; ++i) others = !memcmp(&r.pj->moves.v[i], &was->moves.v[i < first ? i : i + end - first], sizeof(SongMove));
+    ok(others && has(r.toast(), "LANE 6 LEVEL REMOVED"), "the small ring takes that knob's turn out, and the rest of the take is as it was: " + r.toast());
+    rest();
+    ok(!r.ui->undoing().late(), "and UNDO saw it at once");
+    r.key(Key::SongK);
+    ok(same(*was), "one UNDO brings it back: " + r.toast());
+}
+
 int main() {
     testTake();
     testGestures();
     testKnobs();
+    testKnobsInChanges();
     testTapOnce();
     testEmptySong();
     testOwnCard();

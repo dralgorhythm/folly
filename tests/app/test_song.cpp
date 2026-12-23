@@ -236,15 +236,15 @@ static void testOneChange() {
     const std::unique_ptr<Project> was(new Project(*r.pj));
     constexpr int kChange = 5, kWhen = 6;
     r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right);
-    ok(says(kChange) == "2 HERE" && r.ui->rowChange() < 0, "nothing is picked until the knob turns");
+    ok(says(kChange) == "2 HERE" && r.ui->rowPicked().at < 0, "nothing is picked until the knob turns");
     r.ui->turn(kWhen, 1);
     ok(same(*was), "and WHEN moves nothing then");
     r.ui->turn(kChange, 2);
-    ok(says(kChange) == "SOUND 4" && says(kWhen) == "1.2.3" && r.ui->rowChange() == 1, "CHANGE picks the second, by what it does and when");
+    ok(says(kChange) == "SOUND 4" && says(kWhen) == "1.2.3" && r.ui->rowPicked().at == 1, "CHANGE picks the second, by what it does and when");
     rest();
     ok(!r.ui->undoing().undos(), "picking is not an edit");
     r.ui->turn(kWhen, -3); r.ui->turn(kWhen, -2);
-    ok(r.pj->nRowEvents == 3 && r.pj->rowEvents[0].step == 1 && r.ui->rowChange() == 0 && says(kChange) == "SOUND 4", "WHEN takes it over the other, and it stays picked");
+    ok(r.pj->nRowEvents == 3 && r.pj->rowEvents[0].step == 1 && r.ui->rowPicked().at == 0 && says(kChange) == "SOUND 4", "WHEN takes it over the other, and it stays picked");
     rest();
     r.key(Key::SongK);
     ok(same(*was), "one UNDO for the turn");
@@ -255,7 +255,7 @@ static void testOneChange() {
     r.key(Key::SongK);
     ok(same(*was), "one UNDO brings it back");
     r.key(Key::Down);
-    ok(r.ui->rowChange() < 0 && says(kChange) == "1 HERE", "on another slot nothing is picked");
+    ok(r.ui->rowPicked().at < 0 && says(kChange) == "1 HERE", "on another slot nothing is picked");
     r.ui->turn(kChange, 1);
     r.key(Key::Clear);
     ok(r.pj->rowLen == 2 && r.pj->nRowEvents == 2 && says(kChange) == "NONE", "the last of a slot goes, and the knob says so");
