@@ -33,6 +33,7 @@ static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
 static uint32_t placeAccent(Place p) { return p == Place::Excite ? 0xd0688c : p == Place::Body ? 0x9cc87a : 0xe06650; }
 
 static uint32_t accent(const Ui& ui) {
+    if (ui.mode() == Mode::Fx) return kPartHex[ui.part()];   // (the lane's own effects)
     if (ui.mode() != Mode::Sound) return modeAccent(ui.mode());
     return isDescFace(ui.page()) ? placeAccent(ui.place()) : pageDef(ui.page()).acc;
 }
@@ -161,7 +162,7 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     if (ui.onFinds()) knobs = 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
 #endif
     if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
-    const bool bare = ui.mode() == Mode::Mixer && ui.face();   // a page beside MIX has a capsule for each knob that does something, and no empty ones
+    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && ui.face());   // FX and a page beside MIX have a capsule for each knob that does something, and no empty ones
     for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);

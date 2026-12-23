@@ -58,7 +58,7 @@ void Ui::settle() {
     browseMode_.fix();
     ensurePage();
     fixPage();
-    if (ps.mode == Mode::Fx) slotPages_.settle();
+    slotPages_.settle();
     stepMode_.fix();
     if (ps.held.on && ps.held.idx >= lane().len) ps.held.off();
     if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].len)) ps.closeLock();

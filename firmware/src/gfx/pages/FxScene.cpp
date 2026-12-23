@@ -322,9 +322,10 @@ constexpr int kNone = -1;
 struct Shown { int8_t to[cap::kFxValues]; uint8_t top[cap::kFxValues]; };
 constexpr Shown kLaneShown[SLOT_EFFECTS] = {   // count-ok: rows of tests/core/ids/lane_fx.ids: WET, MODEL, then the effect's own
     {{7, kNone, kNone, 2, 3, 6, 5, kFxCharacter, kFxCharacter, kNone}, {127, 0, 0, 127, 127, 127, 127, 127, 127, 0}},
-    {{7, kNone, 0, 1, 2, 3, kFxCharacter, 6, kNone, kNone}, {127, 0, 127, 94, 127, 51, 127, 127, 0, 0}},
+    {{7, kNone, 0, 1, 2, 3, kFxCharacter, 6, kNone, kNone}, {127, 0, 127, 66, 127, 51, 127, 127, 0, 0}},
     {{7, kNone, 0, 1, 2, 3, 4, 5, 6, kNone}, {127, 0, 127, 127, 127, 127, 127, 127, 127, 0}},
 };
+constexpr int kRoomStays = 34;   // even its shortest DECAY is long enough to be seen
 constexpr int kPreDelay = 5, kPreMost = 80, kDelayTime = 2, kDelayModel = 1, kDelayTape = 1;   // count-ok: places in the same list
 
 float laneEchoMs(const UiFrameState& f, const int16_t* v, int bpm) {   // TIME slides to a click's new length, as the shared one's does
@@ -352,6 +353,8 @@ void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, 
         delayLake(cv, bpm, laneEchoMs(f, own, bpm), f, v, lane, *cast);
     } else if (effect == SLOT_REVERB) {
         v[kFxModel] = ROOM;
+        v[1] = (int16_t)(v[1] + kRoomStays);
+        v[7] = (int16_t)(127.0f * sqrtf(sqrtf((float)own[0] * 0.001f)));   // count-ok: WET, as the ear has it: a little is plain already
         v[4] = 127; v[5] = 38;   // count-ok: WIDTH and MOD, the shared one's as it is chosen: a lane's has neither
         reverbFjord(cv, f, v, lane, *cast);
     } else chorusReef(cv, f, v, lane, *cast);

@@ -42,16 +42,69 @@ const EffectPlace* placeOf(const Ui& ui) {
     return nullptr;
 }
 
-const char* chainName(const SlotPages& s, int i) {
-    const fx::lane::EffectDesc* const d = s.inPlace(i);
-    return d ? d->name : "-";
+uint32_t hillOf(const Ui& ui) { return mix(kPartHex[ui.part()], 0x1c2c4c, 120); }
+
+// The rice hill's country late in the evening, its foreground the lane's own hill: what lies under the picture's last row is its foot
+const Backdrop* dusk(const Backdrop* bd, uint32_t hill) {
+    static Backdrop late;
+    if (!bd) return nullptr;
+    const uint32_t hash = (bd->hash ^ hill) * 16777619u + 1u;
+    if (late.hash == hash) return &late;
+    late = *bd;
+    late.hash = hash;
+    const int ground = bd->px[bd->w * bd->h / 2 - 1] & 15;
+    for (int i = 0; i < kBackdropColours; ++i) {
+        const uint16_t c = bd->pal[i];
+        const uint32_t full = (uint32_t)((c >> 11) * 255 / 31) << 16 | (uint32_t)((c >> 5 & 63) * 255 / 63) << 8 | (uint32_t)((c & 31) * 255 / 31);
+        late.pal[i] = rgb565(i == ground ? hill : mix(0x202c60, full, 120));
+    }
+    return &late;
+}
+
+// Nothing in the place: the lane's own sound as one hill in its colour, under an evening sky (its real shape comes with #1241)
+void emptyHill(Canvas& cv, const Ui& ui, const UiFrameState& f) {
+    constexpr int kAcross = kWidth / scenes::kPx, kRise = 78, kFoot = 420, kEachEdge = 6;
+    const Heard heard(0x4500u + (uint32_t)ui.part(), f.nowMs, nullptr);
+    const float leap = 1.0f + 0.45f * scenes::ringing(f.moves, 90.0f, 260.0f);
+    int16_t *const top = gColumns.a, *const foot = gColumns.b;
+    for (int x = 0; x < kAcross; ++x) {
+        const float at = (float)x * (float)(Heard::kSpan * 2 - 1) / (float)kAcross;
+        const int i = (int)at;
+        const float db = heard.rest(i) + (at - (float)i) * (heard.rest(i + 1) - heard.rest(i));
+        top[x] = (int16_t)(kFoot - scenes::nearest((db + 72.0f) * (float)kRise / 12.0f * leap / scenes::kPx) * scenes::kPx);
+        foot[x] = kHeight;
+        gColumns.pick[x] = 0;
+    }
+    const uint32_t body = hillOf(ui), edge = mix(kPartHex[ui.part()], kWhite, 150);
+    cv.columns(0, top, foot, gColumns.pick, kAcross, body, body, scenes::kPx);
+    for (int x = 0; x < kAcross; ++x) foot[x] = (int16_t)(top[x] + kEachEdge);
+    cv.columns(0, top, foot, gColumns.pick, kAcross, edge, edge, scenes::kPx);
+}
+
+// The chain in its order, the way the sound goes; the one on show lit, as `shown` says it. An empty place is dim.
+void chain(Canvas& cv, const SlotPages& s, uint32_t acc, int y, const char* shown) {
+    constexpr int kGap = 30;
+    Str<48> t;
+    int w[cap::kLaneFx], all = kGap * (cap::kLaneFx - 1);
+    const auto name = [&](int i) { const fx::lane::EffectDesc* const d = s.inPlace(i); return i == s.place() && shown ? shown : d ? d->name : "EMPTY"; };
+    for (int i = 0; i < cap::kLaneFx; ++i) all += w[i] = names::upperWidth(t, name(i));
+    int x = kWidth / 2 - all / 2;
+    cv.fill(x - names::kPadX, y - 3, all + 2 * names::kPadX, names::kLine + 2, names::kPaper, 190, 13);
+    for (int i = 0; i < cap::kLaneFx; ++i) {
+        const bool on = i == s.place();
+        names::upperWidth(t, name(i));
+        if (on) cv.fill(x - 7, y - 1, w[i] + 14, names::kLine - 3, acc, 255, 4);
+        cv.text(F::kDisplay600_16, x, y, t.c_str(), on ? names::kPaper : names::kInk, Align::Left, 5, 0, on || s.inPlace(i) ? 255 : 120);
+        x += w[i] + kGap;
+        if (i < cap::kLaneFx - 1) cv.text(F::kDisplay600_16, x - kGap / 2, y, ">", names::kInk, Align::Center, 0, 0, 150);
+    }
 }
 
 }  // namespace
 
 const Backdrop* slotBackdrop(const Ui& ui) {
     const EffectPlace* const p = placeOf(ui);
-    return p ? views::backdropOf(p->still) : byNight(views::backdropOf(ui.sound().engine));   // nothing there: the sound as it comes in
+    return p ? views::backdropOf(p->still) : dusk(views::backdropOf(core::unit::RiceHill), hillOf(ui));
 }
 
 void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
@@ -63,20 +116,21 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         ui.easedSlot(v);
         p->draw(cv, ui, f, v);
     }
-    const int on = s.place();
-    if (!s.choosing()) {   // the chain in its order, the one on show with its model and preset
+    else emptyHill(cv, ui, f);
+    constexpr int kY = names::kTopY + 3;
+    if (!s.choosing()) {
         Text t;
         t.add(GLYPH_OK "  ");
         s.title(t);
-        names::draw(cv, acc, kWidth / 2, names::kTopY + 3, cap::kLaneFx, on, 26, [&](int i) { return i == on ? t.c_str() : chainName(s, i); }, true);
+        chain(cv, s, acc, kY, t.c_str());
         return;
     }
-    cv.fill(names::kPadX, names::kTopY, kWidth - 2 * names::kPadX, 2 * names::kLine + 4, names::kPaper, 215, 12);
-    const int n = s.choices();
-    names::draw(cv, acc, kWidth / 2, names::kTopY + 5, n, s.choice(), n > cap::kPageKnobs ? 14 : 26, [&](int i) { return s.choiceName(i); });
-    const int y = names::kTopY + 5 + names::kLine;
-    if (!s.choosesPlace()) names::draw(cv, mix(acc, names::kPaper, 150), kWidth / 2, y, cap::kLaneFx, on, 26, [&](int i) { return chainName(s, i); });
-    if (s.desc()) cv.text(F::kDisplay600_16, kWidth - 3 * names::kPadX, y, GLYPH_OK "  DONE", acc, Align::Right, 5);
+    if (s.choosesPlace()) chain(cv, s, acc, kY, nullptr);
+    else {
+        const int n = s.choices();
+        names::draw(cv, acc, kWidth / 2, kY, n, s.choice(), n > cap::kPageKnobs ? 14 : 26, [&](int i) { return s.choiceName(i); }, true);
+    }
+    if (s.desc()) names::draw(cv, acc, kWidth - 86, kY, 1, -1, 0, [](int) { return GLYPH_OK "  DONE"; }, true);
 }
 
 }  // namespace gfx::page

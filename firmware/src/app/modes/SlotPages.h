@@ -18,11 +18,12 @@ class SlotPages final : public ModeController {
     using Settings = fx::lane::Settings;
     using Record = fx::lane::Record;
     using EffectDesc = fx::lane::EffectDesc;
+    using UnitId = core::UnitId;
 
     SlotPages(Panel& p, Settings* lanes) : p_(p), lanes_(lanes) {}   // `lanes`: cap::kLanes of them, the song's
 
     void entered();                 // on opening the page: the lane's place
-    void settle();                  // the lane may be another one now: its own place, and what the hand was turning rests first
+    void settle();                  // each pass of the main loop: the effect picked lands once the hand rests; the lane may be another one now: its own place, and what the hand was turning rests first
     int place() const { return place_; }
     void setPlace(int place);
     bool choosing() const { return up_ || !desc(); }
@@ -51,6 +52,8 @@ class SlotPages final : public ModeController {
     const uint8_t* knobs() const;   // which value sits on each knob
     void close();
     void turnEffect(int d);
+    void land();                    // the effect picked goes into the place
+    void fill(Record& r, UnitId effect) const;
     void movePlace(int to);
     bool resting(uint32_t now);     // a knob still in the hand when the page became another lane's
     int others(int lane, int place) const;   // effects the song holds but for that one: how many units are taken
@@ -65,6 +68,8 @@ class SlotPages final : public ModeController {
     bool kept_ = false;
     Record copy_;                           // C: an effect, for any lane's place
     int16_t choice_ = Effect;
+    int8_t want_ = -1;                      // EFFECT is still turning: the one its name is at, or -1
+    uint32_t pickedAt_ = 0;
     uint32_t turnedAt_ = 0;
     bool wait_ = false;
 };

@@ -158,14 +158,14 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     p.selectLane(2);
     SlotPages s(p, lanes);
     s.entered();
-    const auto turn = [&](int i, int d) { const Bind b = bindAt(s, i); sv.now += 1000; return s.apply(b, d); };
+    const auto turn = [&](int i, int d) { const Bind b = bindAt(s, i); sv.now += 1000; const bool took = s.apply(b, d); sv.now += 200; s.settle(); return took; };   // (and the hand rests)
     const auto cell = [&](int i) { Cell c; s.describe(bindAt(s, i), i, c); return std::string(c.value.c_str()); };
     ok(s.choosing() && cell(0) == "EMPTY" && bindAt(s, kWet).id == B::None, "an empty place is choosing, and has no knobs of its own");
     // every effect: a page for each of its models, every value it shows moves, and every preset is found again
     for (int e = 0; e < fl::count(); ++e) {
         turn(0, 1);
         const fl::EffectDesc& d = *fl::at(e);
-        ok(s.desc() == &d && s.choosing(), std::string("EFFECT goes on to ") + d.name);
+        ok(s.desc() == &d && s.choosing() && s.preset() == 0, std::string("EFFECT goes on to ") + d.name + ", on its first preset");
         for (int i = 0; i < d.nPresets; ++i) { turn(kPreset, i ? 1 : -1); for (int k = 0; !i && k < d.nPresets; ++k) turn(kPreset, -1); ok(s.preset() == i && cell(kPreset) == d.presets[i].name, std::string("PRESET ") + d.presets[i].name); }
         s.key(Key::Ok);
         ok(!s.choosing(), "three bars: the effect's own knobs");
@@ -182,9 +182,9 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
             ok(bindAt(s, kWet).id == SlotPages::Value + fl::WET, "WET is the last knob");
         }
         s.key(Key::Clear);
-        int16_t def[cap::kFxValues] = {};
-        fl::defaults(d, def);
-        ok(lanes[2].rec[0].v[fl::WET] == def[fl::WET] && lanes[2].rec[0].v[fl::MODEL] == d.nModels - 1, "the small ring: as it is chosen, but for its model");
+        const fl::Preset* first = d.presets;
+        while (first->v[fl::MODEL] != d.nModels - 1) ++first;
+        ok(!memcmp(lanes[2].rec[0].v, first->v, sizeof(int16_t) * d.nParams), "the small ring: the first preset of its model");
         s.key(Key::Ok);
     }
     // there and back while choosing: the values come back; closed, they are gone
@@ -193,6 +193,15 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     s.key(Key::Ok);
     turn(0, -1); turn(0, 1);
     ok(lanes[2].rec[0].v[fl::WET] == 123, "EFFECT turned back brings the values back");
+    {   // the name goes at once, the sound when the hand rests: what is passed on the way never starts
+        const Bind b = bindAt(s, 0);
+        const auto* const was = s.desc();
+        sv.now += 1000; s.apply(b, -1); sv.now += 50; s.apply(b, -1); sv.now += 100; s.settle();
+        ok(s.desc() == was && cell(0) == fl::at(fl::count() - 3)->name, "still turning: the name alone");
+        sv.now += 60; s.settle();
+        ok(s.desc() == fl::at(fl::count() - 3), "rested: the effect");
+        turn(0, 1); turn(0, 1);
+    }
     turn(0, -1); s.key(Key::Ok); s.key(Key::Ok); turn(0, 1);
     ok(lanes[2].rec[0].v[fl::WET] != 123, "not once the choice is closed");
     // PLACE moves the effect and the page goes with it; its record stays the same one
