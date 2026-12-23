@@ -17,7 +17,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    the base (`delta <= 0`), so the region only gets better until a merge lifts it over the floor.
 4. **ITCM has no free-bytes floor.** `tools/gen_itcm.py` picks the functions that miss the instruction
    cache, and `tools/board_cost.py --itcm` adds what whole songs wait for most, up to `gen_itcm.py`'s `--budget`; the rest of the 64 KB is free on
-   purpose (the effects slots' loops, #1193) and is spent
+   purpose and is spent
    by raising the budget with a manifest file and a board row. Its gate is that the ITCM region's used bytes fit that
    budget (the default in `gen_itcm.py`, read from there), and a layout tripwire: `tools/itcm_cover.py` walks the call graph from the render
    and every per-segment entry reached through a pointer (engine rows, COLOUR) with gen_itcm's own rules, and holds the
@@ -37,7 +37,7 @@ The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is chec
 |---|---:|---:|---|
 | FLASH | 24576 | 16384 | 24 KB is never spent, the room the plain half of `DBOY_PACKED_PANEL`'s A/B needs, until that option has passed on a board: the panel's code run from SDRAM as the drawing code is, 53 KB more. Then it is 64 KB again (as it was until 2026-12-23). A card build needs 16.8 KB for `DBOY_BOARD_SESSION` alone and about 24 KB with every staged option; a kernel is about 3 KB. (One-offs so far: the Folly splash, PR 429, 32768; F03 #309, PR 508, 16384 for the phrases, the card reader and the SOURCE page; W1, PR 557, 20480 for the sequencer, harmony and world slots at -O2, back to 8192 in W2's ledger edit, PR 564. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off.) |
 | RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds. (PLATE's short lines, 32 KB, `fx/FxPlate.h`, which take 2.3% of every block off the board, estimated, came in with a one-off growth of 34816) |
-| DTCMRAM | 8192 | 1024 | 8 KB floor; `audio::EngineLanes` (20 KB, the patches every sounding voice reads) came in with PR 1269. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
+| DTCMRAM | 8192 | 7168 | 8 KB floor; `audio::EngineLanes` (20 KB, the patches every sounding voice reads) came in with PR 1269, `fx::lane::LaneRack` (6.6 KB, what the lanes' effects remember) for #1193; 1024 again after it. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
 SDRAM spends (not gated; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), 789,504 B, plus its directory and names, 794,872 B in all (sizeof); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written). The song that waits for its bar line, then the one that left (`Transport::song.other`, `app/SongSwap.h`, W35): one `Project`, 166,440 B (sizeof), taken in main() with the staged kit.

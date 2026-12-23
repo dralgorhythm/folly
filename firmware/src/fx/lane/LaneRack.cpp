@@ -3,9 +3,20 @@
 #include <cstring>
 
 #include "core/Cold.h"
+#include "memory/FirstFast.h"
+#include "nemesis/dsp/ForkConfig.h"   // NEMESIS_FORK_FAST_DATA (the board: DTCM)
 
 namespace fx {
 namespace lane {
+
+#ifdef NEMESIS_FORK_FAST_DATA
+alignas(LaneRack) NEMESIS_FORK_FAST_DATA static uint8_t room[sizeof(LaneRack)];
+#else
+constexpr uint8_t* room = nullptr;
+#endif
+static memory::FirstFast first{room, sizeof(LaneRack), alignof(LaneRack)};
+DBOY_COLD void* LaneRack::operator new(size_t bytes) { return first.take(bytes); }
+DBOY_COLD void LaneRack::operator delete(void* p) { first.give(p); }
 
 DBOY_COLD void LaneRack::init(float sr, uint32_t* lines, int n) {
     pool_.init(sr, lines, n);
