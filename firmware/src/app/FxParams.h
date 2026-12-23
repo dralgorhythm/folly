@@ -28,6 +28,13 @@ constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for late
 constexpr int kSendsUsed = 3;
 constexpr int kFxParts = cap::kSounds;   // a row per sound
 
+// What the effects over all the lanes do to the sound now
+struct MixNow {
+    float pump = 1.0f;     // what PUMP leaves of a lane that follows it all the way, 0..1
+    float comp = 1.0f;     // what COMP leaves of the mix, 0..1
+    float reverb = 0.0f;   // how loud REVERB comes back, 0..1 of full scale
+};
+
 // FX_PUNCH (X10b): the punch slot's MODEL (FILTER, REPEAT, TAPE: setup), AMOUNT (the knob, off at the centre) and RESO. FX_SLOTS: which shared effect each
 // send slot holds (fx::FxSection::setSlot; setup). SENDS is retired from the panel (a sound's sends are its COLOUR; the chorus is a slot's), its
 // ids and file column kept.
