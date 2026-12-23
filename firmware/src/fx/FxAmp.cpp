@@ -9,6 +9,7 @@ namespace fx {
 using nemesis::dsp::GampEffect;
 
 static const float kRestMs = 500.0f;     // the power amp's sag and the DC blockers have settled: what is left is small on the next note
+constexpr int kMost = 64;                 // samples in one process()
 static const int kSettle = 256;          // samples a new model runs before it is heard: it starts empty in the middle of a wave, and LEAD makes a crack of that
 static const float kSilent = 1e-14f;     // the energy of one sample at -140 dBFS: the amp's own gain, near 60 dB at the most, lifts anything louder toward hearing
 
@@ -56,7 +57,7 @@ void FxAmp::process(float* l, float* r, int n) {
 }
 
 bool FxAmp::process(const float* l, const float* r, float* ol, float* or_, int n, float& in) {
-    if (n > 64) n = 64;
+    if (n > kMost) n = kMost;
     if (want_.model <= 0) {
         fade_.tgt = 0.0f;                                  // switched off: out through the dry signal
     } else if (primed_ && have_.model == want_.model && have_.lite == want_.lite) {
@@ -71,7 +72,7 @@ bool FxAmp::process(const float* l, const float* r, float* ol, float* or_, int n
         fade_.tgt = 1.0f;
     }
     const bool all = primed_ && fade_.tgt == 1.0f && fade_.settled();   // all in, as it nearly always is: nothing of the dry signal is wanted after this pass
-    float dry[64], e = 0.0f;
+    float dry[kMost], e = 0.0f;
     float* const a = all ? ol : dry;
     for (int i = 0; i < n; ++i) {
         const float x = l[i], y = r[i];
