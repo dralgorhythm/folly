@@ -499,6 +499,7 @@ int walkPage(Walk page, int knob) {
     r.ui->layerDown(6); r.ui->layerUp(6);
     const bool mix = page == Walk::Mix || page == Walk::Gold;
     if (mix) r.key(Key::Mixer);
+    if (mix) r.pj->fx.comp[kFxDuckDepth] = fxMax(fxDef(FX_COMP, kFxDuckDepth));   // (the demo keeps PUMP's DEPTH down until its third Ground)
     if (page == Walk::Gold) r.ui->keyDown(Key::Shift);
     if (page == Walk::Notes) {   // a tune of the lane's own, in the key
         LaneHead& h = r.pj->grounds[0].lanes[6];
@@ -537,6 +538,10 @@ int walkPage(Walk page, int knob) {
         for (int i = 0; i < 2; ++i) { r.sv.now += 1250; r.ui->tick(); r.ui->settle(); }   // count-ok: what eases sees where to, then gets there
         if (bar() == at) break;
         at = bar();
+        if (mix && name.compare(0, 4, "PUMP") == 0) { r.tp.hitAtMs[r.pj->fx.comp[kFxDuckSource]] = r.sv.now; r.sv.now += 120; r.ui->tick(); }   // count-ok: ms, as low as a kick presses
+        if (name == "LENGTH") {   // its turn sends the sun up once: how low it is a little later is how long it takes
+            r.ui->turn(knob, 1); f.look(); r.ui->turn(knob, -1); r.sv.now += 33; f.look(); r.sv.now += 250; r.ui->tick();   // count-ok: ms
+        }
         f.look();
         still += f.px == was;
         was = f.px;
