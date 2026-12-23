@@ -3366,7 +3366,7 @@ static void testSongExport(SampleLib* lib) {
 
     MemFiles stems;
     ok(run(EXPORT_STEMS, stems) == EXPORT_DONE && stems.kept.size() == 3, "a WAV for each lane that plays: " + std::to_string(stems.kept.size()));
-    ok(stems.kept[0].path.find("Song 1 lane 01 part A") != std::string::npos && stems.kept[1].path.find("Song 1 lane 08 ") != std::string::npos && stems.kept[2].path.find("Song 1 lane 10 ") != std::string::npos,
+    ok(stems.kept[0].path.find(std::string("Song 1 lane 01 ") + app::soundName(pj.sounds[0].engine, pj.sounds[0].preset, pj.sounds[0].role) + ".") != std::string::npos && stems.kept[1].path.find("Song 1 lane 08 ") != std::string::npos && stems.kept[2].path.find("Song 1 lane 10 ") != std::string::npos,
        "named for the lane and what plays it: " + stems.kept[1].path);
     bool sound = true;
     for (const auto& f : stems.kept) sound = sound && wavPeak(f.bytes) > 0.01;

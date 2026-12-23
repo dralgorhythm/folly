@@ -62,6 +62,14 @@ static void testTake() {
         const std::string want = "0:0 " + M + "/2/0; 0:7 " + F + "/1/0; 0:11 " + F + "/0/0; 0:16 " + M + "/2/1; 1:0 " + L + "/4/" + card + "; 1:3 " + C + "/3/2; ";
         ok(lines(*r.pj) == want && !r.ui->take().count(), "STOP: the take is in the song, each change where it landed: " + lines(*r.pj));
         ok(has(r.toast(), "5 CHANGES KEPT"), "and says how many: " + r.toast());
+        {   // the song's own end closes a take: the count is what stays to be read
+            Rig e; setUp(e, false);
+            rec(e); to(e, 3);
+            e.ui->keyDown(Key::Mute); e.tap(2); e.ui->keyUp(Key::Mute);
+            to(e, 1000);
+            e.run(1); e.ui->tick();
+            ok(!e.tp.playing && !e.ui->taking() && has(e.toast(), "1 CHANGES KEPT"), "the song ends, and says what the take kept: " + e.toast());
+        }
         ok(!r.tp.cards.any(), "the card is the song's now, and goes home with it: the next play starts with the table this one started with");
         ok(!memcmp(&r.pj->grounds[0].prog, &was->grounds[0].prog, sizeof(Progression)) && !memcmp(&r.pj->grounds[1].prog, &was->grounds[1].prog, sizeof(Progression)) &&
            laneEd(*r.pj, 0, 4).st[10].ov == 0, "the chord is the song's: no progression is written, and no step");
