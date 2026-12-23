@@ -19,6 +19,12 @@ uint32_t outDropped();             // messages that did not fit
 void startOut();                                    // the transmitter on; call once, after the HAL is up and before the audio starts
 bool send(const uint8_t* bytes, int n);   // whole 3-byte channel messages, all or none (audio interrupt); false: not queued
 
+// With the audio rendered ahead (DBOY_AUDIO_AHEAD) a block's messages wait until the block itself goes to the codec: after holdOut(), send() only queues,
+// outMark() says how far the queue reaches after a block, and releaseOut() lets it go up to there.
+void holdOut();
+uint32_t outMark();
+void releaseOut(uint32_t mark);
+
 }  // namespace midi
 
 #endif

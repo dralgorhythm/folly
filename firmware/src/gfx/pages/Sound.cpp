@@ -6,6 +6,7 @@
 #include "gfx/pages/ColourPicture.h"
 #include "gfx/pages/FxPicture.h"
 #include "gfx/pages/Page.h"
+#include "gfx/pages/Slices.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
 #include "views/WorldView.h"
@@ -14,81 +15,63 @@ namespace gfx::page {
 
 // SOUND: the page's picture (the mockup's drawViz)
 
-// The sample with its loop's START and END, or (`sl`) with the slices it is cut into, the selected one lit when they are being edited.
-// (SAMPLE and FILTER are a scene: gfx/scenes/Beach.cpp.)
-static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg, const SliceMap* sl = nullptr) {
+// The sample with its loop's START and END.
+// (SAMPLE and FILTER are a scene: gfx/scenes/Beach.cpp; SLICE is gfx/pages/Slices.cpp.)
+static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, const int16_t* pg) {
     const SampleLib& lib = ui.samples();
     if (!lib.count) return;
     const SampleItem& smp = lib.items[clampi(pg[0], 0, lib.count - 1)];
     if (!smp.data || !smp.length) { footer(cv, (Text().add(smp.name).add("   (not loaded)")).c_str()); return; }
     const int W = kWidth, H = kMainH, x0 = 30, w = W - 60, mid = H / 2 + 8;
-    const double amp = 125;
-    double s0 = pg[1] / 127.0, s1 = (pg[2] / 127.0 > s0 + 0.004 ? pg[2] / 127.0 : s0 + 0.004);
-    const int selSlice = sl ? clampi(ui.sliceSel(), 0, sl->count - 1) : 0;
-    if (sl) {   // the whole sample, or the one slice
-        s0 = 0.0;
-        s1 = 1.0;
-        if (ui.sliceEdit() && sl->frames) {
-            s0 = (double)sl->s[selSlice].start / sl->frames;
-            s1 = selSlice + 1 < sl->count ? (double)sl->s[selSlice + 1].start / sl->frames : 1.0;
-        }
-    }
+    const float amp = 112.0f / 32767.0f * (1.0f + 0.12f * scenes::ringing(f.moves, 60.0f, 260.0f) + 0.03f * f.moves.heard * scenes::swaying(f.moves.runMs, 1300));   // a hit swells it
+    float s0 = (float)pg[1] / 127.0f, s1 = (float)pg[2] / 127.0f;
+    if (s1 < s0 + 0.004f) s1 = s0 + 0.004f;
     uint32_t loopS = 0, loopE = 0;
     double loopX = 0, loopLap = 0;
-    const bool haveLoop = !sl && pg[3] == 2 && ui.shownLoop(loopS, loopE, loopX, loopLap, ui.shownValue(PG_LOOP, LP_XFADE), pg[0]) && loopE > loopS && smp.length;
-    if (haveLoop) { s0 = (double)loopS / smp.length; s1 = (double)loopE / smp.length; }
-    const bool loop = !sl && pg[3] == 2, rev = !sl && pg[6] == 1;
+    const bool haveLoop = pg[3] == 2 && ui.shownLoop(loopS, loopE, loopX, loopLap, ui.shownValue(PG_LOOP, LP_XFADE), pg[0]) && loopE > loopS && smp.length;
+    if (haveLoop) { s0 = (float)loopS / (float)smp.length; s1 = (float)loopE / (float)smp.length; }
+    const bool loop = pg[3] == 2, rev = pg[6] == 1;
     const int T = kMainTop;
     constexpr int kMarkY = 34, kMarkH = 290;   // the lines over the wave: from under the label to over the footer
-    if (loop) cv.fill(jr(x0 + s0 * w), T + kMarkY, jr((s1 - s0) * w), kMarkH, acc, 0x22);
+    const auto xAt = [&](float at) { return x0 + scenes::nearest(at * (float)w); };
+    if (loop) cv.fill(xAt(s0), T + kMarkY, xAt(s1) - xAt(s0), kMarkH, acc, 0x22);
     const uint32_t n = smp.length;
     int16_t *const lo16 = gColumns.a, *const hi16 = gColumns.b;
     uint8_t* const pick = gColumns.pick;
     for (int x = 0; x < w; ++x) {
-        const uint32_t a = (uint32_t)((double)x / w * n), b0 = (uint32_t)((double)(x + 1) / w * n), b = b0 > a + 1 ? b0 : a + 1;
+        const uint32_t a = (uint32_t)((uint64_t)n * (uint32_t)x / (uint32_t)w), b0 = (uint32_t)((uint64_t)n * (uint32_t)(x + 1) / (uint32_t)w), b = b0 > a + 1 ? b0 : a + 1;
         const uint32_t stride = (b - a) / 12 > 1 ? (b - a) / 12 : 1;
-        double lo = 0, hi = 0;
+        int lo = 0, hi = 0;
         for (uint32_t i = a; i < b && i < n; i += stride) {
-            const double v = smp.data[i] / 32767.0;
+            const int v = smp.data[i];
             if (v < lo) lo = v;
             if (v > hi) hi = v;
         }
-        const double f = (double)x / w;
-        const int hh = (int)((hi - lo) * amp);
-        lo16[x] = (int16_t)(T + jr(mid - hi * amp));
+        const float at = (float)x / (float)w;
+        const int hh = (int)((float)(hi - lo) * amp);
+        lo16[x] = (int16_t)(T + mid - scenes::nearest((float)hi * amp));
         hi16[x] = (int16_t)(lo16[x] + (hh > 1 ? hh : 1));
-        pick[x] = f >= s0 && f <= s1 ? 0 : 1;   // dim outside the playing region
+        pick[x] = at >= s0 && at <= s1 ? 0 : 1;   // dim outside the playing region
     }
     cv.columns(x0, lo16, hi16, pick, w, acc, 0x6a6058);
-    if (sl && sl->frames) {
-        for (int k = 0; k < sl->count; ++k) {
-            const int x = jr(x0 + (double)sl->s[k].start / sl->frames * w);
-            const bool on = ui.sliceEdit() && k == selSlice;
-            cv.fill(x, T + kMarkY, on ? 2 : 1, kMarkH, sl->s[k].flags & SLICE_MUTED ? 0x5a5044 : 0xe2a44c, on ? 255 : 170);
-            Str<8> n;
-            n.num(k + 1);
-            const int next = k + 1 < sl->count ? jr(x0 + (double)sl->s[k + 1].start / sl->frames * w) : x0 + w;
-            if (on || (sl->count <= 16 && x + 3 + Canvas::measure(F::kDisplay600_16, n.c_str()) + 3 <= next)) {   // (a slice too thin for its number has none)
-                cv.text(F::kDisplay600_16, x + 3, T + kMarkY - 3, n.c_str(), on ? kWhite : kDim);
+    if (haveLoop && loopX > 0) {   // where the end melts into the start: the one goes as the other comes, by CURVE (audio/Sampler.cpp)
+        const int fw = scenes::nearest((float)loopX / (float)smp.length * (float)w), curve = ui.shownValue(PG_LOOP, LP_CURVE), foot = T + kMarkY + kMarkH;
+        for (const bool comes : {false, true}) {
+            for (int x = 0; x < fw; ++x) {
+                const float t = ((float)(comes ? x : fw - 1 - x) + 0.5f) / (float)fw, tall = curve == CURVE_LINEAR ? t : curve == CURVE_LOG ? t * (2.0f - t) : sinf(0.5f * scenes::kPi * t);
+                lo16[x] = (int16_t)(foot - scenes::nearest((float)kMarkH * tall));
             }
+            cv.curve(comes ? xAt(s0) : xAt(s1) - fw, lo16, fw, 3, 0x7fb8c8, foot, 0x7fb8c8, 0x38);
         }
-        Text t;
-        t.add(smp.name).add("   ").num(sl->count).add(" SLICES");
-        const int beats = kSliceBeats[clampi(ui.shownValue(PG_SLC, SLC_BEATS), 0, kSliceBeatChoices - 1)];
-        const float secs = lib.seconds(clampi(pg[0], 0, lib.count - 1));
-        if (secs > 0) t.add("   ").num(beats).add(beats == 1 ? " BEAT = " : " BEATS = ").fixed(beats * 60.0 / secs, 1).add(" BPM");
-        footer(cv, t.c_str());
-        return;
     }
-    if (haveLoop && loopX > 0) {   // where the end melts into the start
-        const int fw = jr(loopX / smp.length * w);
-        cv.fill(jr(x0 + s1 * w) - fw, T + kMarkY, fw, kMarkH, 0x7fb8c8, 0x38);
-        cv.fill(jr(x0 + s0 * w), T + kMarkY, fw, kMarkH, 0x7fb8c8, 0x38);
+    if (const float gone = (float)f.hitAgeMs * 0.001f * (float)(smp.rate ? smp.rate : 44100) / (float)n; f.moves.heard > 0.0f && s1 > s0) {   // the light that goes over it, at the sample's own pitch
+        const float way = haveLoop ? gone - (s1 - s0) * floorf(gone / (s1 - s0)) : gone;
+        if (way < s1 - s0) cv.fill(xAt(rev ? s1 - way : s0 + way) - 4, T + mid - 130, 8, 260, kWhite, scenes::nearest(150.0f * f.moves.heard), 4);
     }
     // START is named at the top of its line and END at the foot of its own, so they stay apart however close the lines are
     constexpr int kNameH = 24;
-    const auto mark = [&](double at, int y, const char* name, int nameY) {
-        const int x = jr(x0 + at * w);
+    const auto mark = [&](float at, int y, const char* name, int nameY) {
+        const int x = xAt(at);
         cv.fill(x - 1, y, 2, kMarkH - kNameH, 0xd8805e);
         const bool left = x + 8 + Canvas::measure(F::kDisplay600_16, name) > W - 16;
         cv.text(F::kDisplay600_16, left ? x - 8 : x + 8, nameY, name, kCellText, left ? Align::Right : Align::Left);
@@ -227,14 +210,16 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (page == PG_LOOP) {
         int16_t sp[cap::kPageKnobs];
         for (int i = 0; i < cap::kPageKnobs; ++i) sp[i] = (int16_t)ui.shownValue(PG_SMP, i);
-        drawSample(cv, ui, acc, sp);
+        drawSample(cv, ui, f, acc, sp);
     } else if (page == PG_SLC) {
         int16_t sp[cap::kPageKnobs];
         for (int i = 0; i < cap::kPageKnobs; ++i) sp[i] = (int16_t)ui.shownValue(PG_SMP, i);
         const SliceMap* sl = ui.shownSlices();
         if (sl && sl->sample != sp[0]) sl = nullptr;   // a step lock shows another sample, not this one's cuts
-        if (sl) drawSample(cv, ui, acc, sp, sl);
-        else if (pg[SLC_MODE] == SLICE_OFF) footer(cv, "SLICING IS OFF: TURN MODE TO STEP OR SYNC");
+        const SampleItem* smp = sl && sl->count && sl->frames && sp[0] >= 0 && sp[0] < ui.samples().count ? &ui.samples().items[sp[0]] : nullptr;
+        if (ui.lockPos() < 0) ui.easedPage(pg, page);
+        if (smp && smp->data && smp->length) drawSlices(cv, ui, f, acc, *smp, *sl, pg, (float)bpmOf(ui.project(), ui.pattern()));
+        else if (pg[SLC_MODE] == SLICE_OFF) { drawSample(cv, ui, f, 0x6a6058, sp); caption(cv, "SLICING IS OFF: TURN MODE TO STEP OR SYNC"); }
         else footer(cv, "CUTTING THE SAMPLE");
     } else if (page == PG_SAMP) {
         if (ui.lockPos() < 0) ui.easedPage(pg, page);

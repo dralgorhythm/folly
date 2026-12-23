@@ -265,8 +265,71 @@ static void toastOver() {
     }
 }
 
+// Another World's backdrop: with pictureUs set, the frame ends early and the next ones send the rest. The top of each picture is always the newest,
+// the panel ends as the plain presenter's, and a World changed again before it is all out leaves nothing of the one between.
+static void anotherWorld() {
+    using board::Lcd;
+    constexpr int kTop = Lcd::kFirstStrips * Lcd::kStripRows;
+    Pair p;
+    gfx::Canvas cv(gArena, sizeof(gArena));
+    const auto draw = [&](core::UnitId world, int mark) {
+        const gfx::Backdrop* bd = testBackdrops().find(world);
+        ok(bd != nullptr, "a World's backdrop to draw");
+        if (!bd) return;
+        cv.begin(*bd);
+        cv.fill(20 + mark * 40, 20, 30, 30, 0xf0c060);      // a knob's mark
+        cv.fill(20 + mark * 40, 400, 30, 30, 0xf0c060);     // and something of the scene
+    };
+    const auto go = [&] {   // a frame as main sends it, and whether it left some of itself owed
+        const size_t at = gLcdBus.writes.size();
+        p.lcd.start(cv);
+        while (!p.lcd.resume(1)) {}
+        for (size_t i = at; i < gLcdBus.writes.size(); ++i) Pair::put(p.panel, gLcdBus.writes[i]);
+        ok(p.lcd.tilesSent == gLcdBus.writes.size() - at, "another World: tilesSent counts this picture's");
+        return p.lcd.owed();
+    };
+    const auto differ = [&](int rows) {   // pixels of the panel's first rows that are not the picture drawn last
+        p.ref.wake();
+        const size_t from = p.ref.writes.size();
+        p.ref.present(cv);
+        for (size_t i = from; i < p.ref.writes.size(); ++i) Pair::put(p.refPanel, p.ref.writes[i]);
+        long n = 0;
+        for (size_t i = 0; i < (size_t)rows * gfx::kWidth; ++i) n += p.panel[i] != p.refPanel[i];
+        return n;
+    };
+    draw(core::unit::Loom, 0);
+    ok(!go() && differ(gfx::kHeight) == 0, "the first picture goes whole");
+    p.lcd.pictureUs = 1;   // a strip is longer than this: every picture ends as early as it may
+    draw(core::unit::Loom, 1);
+    ok(!go() && differ(gfx::kHeight) == 0, "over the same backdrop a picture goes whole");
+    draw(core::unit::Tombola, 1);
+    ok(go() && differ(gfx::kHeight) > 0, "another World's is not all there after one picture");
+    int pictures = 1;
+    for (; p.lcd.owed() && pictures < 100; ++pictures) {   // the knob goes on turning
+        draw(core::unit::Tombola, 2 + pictures % 9);
+        go();
+        ok(differ(kTop) == 0, "the top is the newest in every picture");
+    }
+    ok(!p.lcd.owed() && differ(gfx::kHeight) == 0, "another World is all there in the end (" + std::to_string(pictures) + " pictures)");
+    draw(core::unit::Tombola, 3);
+    ok(!go() && differ(gfx::kHeight) == 0, "and a picture goes whole again");
+    // changed again half way, to a third and back to the first
+    for (const core::UnitId world : {core::unit::Loom, core::unit::Tombola, core::unit::Loom, core::unit::Tombola}) {
+        draw(world, 4);
+        for (int i = 0; i < 9; ++i) go();
+    }
+    int more = 0;
+    while (p.lcd.owed() && more++ < 100) go();
+    ok(differ(gfx::kHeight) == 0, "Worlds changed half way: only the last is there");
+    draw(core::unit::Loom, 5);
+    go();
+    p.lcd.present(cv);   // a message before a slow card operation goes at once, whatever is owed
+    ok(!p.lcd.owed(), "present() leaves nothing owed");
+}
+
 int main() {
     shippedPresets();
+    anotherWorld();
     byteStability();
     toastOver();
 

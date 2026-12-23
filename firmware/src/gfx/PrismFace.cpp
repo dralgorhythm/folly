@@ -122,6 +122,30 @@ float filterEnv(const PrismFaceIn& in) {
 
 uint32_t keyOf(const PrismFaceIn& in, uint32_t page) { return waveKey(page, in.v, px::kParams, in.banks ? in.banks->gen() + 1 : 0); }
 
+// The waves on show are on their way to those the knobs make: a knob's click (another MODEL, a finer RATE) melts one wave into the next, a third of
+// what is left a picture. Another page's, and any that no hand is turning, are there at once.
+Waves gTo;
+uint8_t gMelts = 0;   // pictures left of it
+bool stale(const PrismFaceIn& in, uint32_t key) {   // true: make gTo again
+    constexpr uint32_t kTurnedMs = 1500;   // (a list knob's picture comes after the hand has rested: UiFrameState::late)
+    if (gTo.key == key) return false;
+    gTo.key = key;
+    gMelts = in.turnMs < kTurnedMs ? 12 : 0;
+    return true;
+}
+void melt(uint32_t page) {
+    const bool melts = gWaves.key == page && gMelts > 0;
+    if (gMelts) --gMelts;
+    int8_t* const at = gWaves.a.y;
+    const int8_t* const goal = gTo.a.y;
+    static_assert(sizeof(Waves) == sizeof(uint32_t) + 3 * kCols + (sizeof(uint32_t) - 3 * kCols % sizeof(uint32_t)) % sizeof(uint32_t), "a, b and c lie side by side");   // count-ok: the three
+    for (int i = 0; i < 3 * kCols; ++i) {   // count-ok: the three
+        const int d = goal[i] - at[i];
+        at[i] = (int8_t)(melts ? at[i] + (d + 2 * ((d > 0) - (d < 0))) / 3 : goal[i]);
+    }
+    gWaves.key = page;
+}
+
 // How hard the last note still sounds, 0..1: its attack, then its decay toward SUSTAIN (60 dB over DECAY), and out when it is over.
 float level(const PrismFaceIn& in) {
     const int16_t* v = in.v;
@@ -134,20 +158,20 @@ float level(const PrismFaceIn& in) {
 void trace(Canvas& cv, const Wave& w, float amp, uint32_t c, int thickness) {
     int16_t* const ys = gColumns.a;
     for (int i = 0; i < kCols; ++i) {
-        const int y = kMid - art::snap(iround((float)w.y[i] * amp * (float)kAmp / 127.0f));
+        const int y = kMid - iround((float)w.y[i] * amp * (float)kAmp / 127.0f);
         for (int j = 0; j < kPx; ++j) ys[i * kPx + j] = (int16_t)y;
     }
     cv.curve(0, ys, kWidth, thickness, c);
 }
 
-// The wave swells with each note while the lane plays (in steps, so a held level redraws nothing; it comes up over a tenth of a second and a new
-// hit adds to the last, so it never jumps) and stands at full size when it stops.
+// The wave swells with each note while the lane plays (it comes up over a tenth of a second and a new hit adds to the last, so it never jumps), breathes
+// while the note is held, and stands at full size when it stops.
 constexpr float kLeast = 0.7f;
 float swellOf(const PrismFaceIn& in) {
     if (!in.playing) return 1.0f;
     const float d = (float)in.v[px::DECAY], s = u01(in.v[px::SUSTAIN]);
     const float x = in.moves.heard * (s + (1.0f - s) * scenes::ringing(in.moves, 100.0f, sqrtf(d * d + 250.0f * 250.0f) / scenes::kDb60));
-    return kLeast + (1.0f - kLeast) * floorf(12.0f * x + 0.5f) / 12.0f;
+    return kLeast + (1.0f - kLeast) * x + 0.05f * in.moves.heard * scenes::swaying(in.moves.runMs, 1100);
 }
 void struck(Canvas& cv, const Wave& w, const PrismFaceIn& in, float amp = 1.0f) {
     const int lit = in.playing ? iround(4.0f * scenes::struckFor((float)in.ageMs)) : 0;   // the hit's light, in fourths: long enough to see
@@ -264,18 +288,19 @@ void lightsFace(Canvas& cv, const PrismFaceIn& at0) {
     const scenes::Turn turn{in.turnMs, in.turnWay};
     const float o2 = fabsf(u01(v[px::O2_LEVEL])), sub = u01(v[px::SUB]);
     const uint32_t key = keyOf(in, 1u + ((uint32_t)(bend + 32) << 8));
-    if (gWaves.key != key) {
-        gWaves.key = key;
-        play(v, kFull, in.banks, 1.0f, gWaves.a);
-        if (o2 > 0.0f) play(v, kTwoAlone, in.banks, o2, gWaves.b);
-        if (sub > 0.0f) play(v, kSubAlone, in.banks, sub, gWaves.c);
+    if (stale(in, key)) {
+        Waves& w = gTo;
+        play(v, kFull, in.banks, 1.0f, w.a);
+        if (o2 > 0.0f) play(v, kTwoAlone, in.banks, o2, w.b);
+        if (sub > 0.0f) play(v, kSubAlone, in.banks, sub, w.c);
         if (bend) {
             const float ratio = powf(2.0f, (float)bend / 144.0f);
-            squeeze(gWaves.a, ratio);
-            if (o2 > 0.0f) squeeze(gWaves.b, ratio);
-            if (sub > 0.0f) squeeze(gWaves.c, ratio);
+            squeeze(w.a, ratio);
+            if (o2 > 0.0f) squeeze(w.b, ratio);
+            if (sub > 0.0f) squeeze(w.c, ratio);
         }
     }
+    melt(1);
     // the run: from one side to the other and back while the lane sounds, on from where the last note left it
     constexpr int kWay = kWidth - kRun.w * kPx;
     const int gone = (int)((in.moves.runMs * 3 / 4) % (uint32_t)(2 * kWay * kGaits)), leg = gone % (2 * kWay), foxX = leg < kWay ? leg : 2 * kWay - leg;
@@ -338,14 +363,15 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
     const int16_t* v = in.v;
     const float o2 = fabsf(u01(v[px::O2_LEVEL])), sub = u01(v[px::SUB]);
     const uint32_t key = keyOf(in, 2);
-    if (gWaves.key != key) {
-        gWaves.key = key;
-        play(v, kOsc, in.banks, 1.0f, gWaves.a);
-        play(v, kTwoAlone, in.banks, 1.0f, gWaves.b);
-        if (sub > 0.0f) play(v, kSubAlone, in.banks, sub, gWaves.c);
+    if (stale(in, key)) {
+        Waves& w = gTo;
+        play(v, kOsc, in.banks, 1.0f, w.a);
+        play(v, kTwoAlone, in.banks, 1.0f, w.b);
+        if (sub > 0.0f) play(v, kSubAlone, in.banks, sub, w.c);
         if (v[px::RING] > 0 && !px::needs(v, px::RING))
-            for (int i = 0; i < kCols; ++i) gWaves.a.y[i] = (int8_t)iround((float)gWaves.a.y[i] * (1.0f + u01(v[px::RING]) * ((float)gWaves.b.y[i] / 127.0f - 1.0f)));
+            for (int i = 0; i < kCols; ++i) w.a.y[i] = (int8_t)iround((float)w.a.y[i] * (1.0f + u01(v[px::RING]) * ((float)w.b.y[i] / 127.0f - 1.0f)));
     }
+    melt(2);
     const float tall = 1.0f + (float)v[px::OSC_LEVEL] / 600.0f;   // -60 dB: off
     const float swell = tall * swellOf(in);
     const scenes::Turn turn{in.turnMs, in.turnWay};
@@ -379,45 +405,46 @@ int keyX(float note) {   // where a pitch stands: a key's middle, and between ke
     const float f = n - floorf(n);
     return kKeysX + 7 * o * kKeyW + iround(((float)kHalf[k] + f * (float)(kHalf[k + 1] - kHalf[k])) * (float)kKeyW * 0.5f);
 }
-void string(Canvas& cv, float note, int h, uint32_t c, bool ringing, int i, int bead, float spring, bool onHead = false) {
+void string(Canvas& cv, const PrismFaceIn& in, float note, int h, uint32_t c, int i, int bead, bool onHead = false) {
+    const float spring = scenes::Turn{in.turnMs, in.turnWay}.spring(), heard = in.moves.heard, struck = scenes::ringing(in.moves, 60.0f, 220.0f);
     const int x = keyX(note), y = kBase - 57 - h;
+    bead += iround(5.0f * struck);
     if (x < 6 || x > kWidth - 6) return;
     for (int k = 0; k < 5; ++k) {   // count-ok: the light it throws up into the sky, five rays, the tallest in the middle; a turn stirs them
-        const int off = k - 2, away = off < 0 ? -off : off, up = iround((float)(72 - 18 * away + (int)(scatter(iround(note) + k) >> 4)) * (1.0f + 0.5f * spring * (k & 1 ? 1.0f : -1.0f)) * (ringing ? 1.25f : 1.0f)) / kPx * kPx;
+        const int off = k - 2, away = off < 0 ? -off : off, up = iround((float)(72 - 18 * away + (int)(scatter(iround(note) + k) >> 4)) * (1.0f + 0.5f * spring * (k & 1 ? 1.0f : -1.0f)) * (1.0f + 0.25f * heard + 0.12f * heard * scenes::swaying(in.moves.runMs, 700u + 90u * (uint32_t)k, (float)k)));
         cv.fill(x - 1 + off * kPx, y - up, kPx, up * 5 / 8, mix(kHighViolet, kNight, 95));
         cv.fill(x - 1 + off * kPx, y - up * 3 / 8, kPx, up * 3 / 8 + 2 * kPx, mix(c, kNight, k & 1 ? 120 : 150));
     }
-    cv.fill(x - 1, y, kPx, h, c);
-    art::disc(cv, x + 1, onHead ? y + h - bead : y, bead, c);
-    if (ringing) {   // the string's belly: a pixel either side, over the middle
-        const int side = (i & 1) ? -1 : 1;
-        cv.fill(x - 1 + side * 2 * kPx, y + h / 4, kPx, h / 2, mix(c, 0x14110e, 150));
+    constexpr int kPieces = 12;   // it swings between its ends, wide at a hit and less as it is held, each string at a pace of its own
+    const float wide = (4.0f * heard + 7.0f * struck) * sinf((float)(in.moves.runMs % 100000u) * (0.021f + 0.0023f * (float)i) + (float)i);
+    for (int k = 0; k < kPieces; ++k) {
+        const int from = h * k / kPieces;
+        cv.fill(x - 1 + iround(wide * sinf(scenes::kPi * ((float)k + 0.5f) / (float)kPieces)), y + from, kPx, h * (k + 1) / kPieces - from, c);
     }
+    art::disc(cv, x + 1, onHead ? y + h - bead : y, bead, c);
 }
 void voiceFace(Canvas& cv, const PrismFaceIn& in) {
     const int16_t* v = in.v;
     const float note = (float)v[px::TUNE] * 0.1f + (float)v[px::FINE] * 0.01f;
-    const bool ringing = in.playing && swellOf(in) > 0.5f * (1.0f + kLeast);
-    const float spring = scenes::Turn{in.turnMs, in.turnWay}.spring();
-    const int lit = iround(note) - kKeysLo, bead = 6 + v[px::GAIN] / 12;
+    const int lit = iround(note) - kKeysLo, bead = 6 + v[px::GAIN] / 8;
     for (int black = 0; black < 2; ++black)   // count-ok: two colours of key, the black over the white
         for (int k = 0; k <= 12 * kKeysOct; ++k) {
             if (blackKey(k % 12) != (black == 1)) continue;
             const int w = black ? 12 : kKeyW - 1;
             cv.fill(keyX((float)(kKeysLo + k)) - w / 2, kBase - 51, w, black ? 30 : 51, k == lit ? in.acc : black ? 0x241e19 : 0xcdbd9c);
         }
-    if (v[px::SUB] > 0) string(cv, note - 12.0f * (float)(1 + v[px::SUB_OCT]) + (float)v[px::SUB_TUNE] * 0.1f, 90, kSubC, ringing, 1, bead, spring, v[px::SUB_INV] > 0);
-    if (v[px::O2_LEVEL]) string(cv, note + (float)v[px::O2_TUNE] * 0.1f + (float)v[px::O2_FINE] * 0.01f, 150, kTwo, ringing, 0, bead, spring);
+    if (v[px::SUB] > 0) string(cv, in, note - 12.0f * (float)(1 + v[px::SUB_OCT]) + (float)v[px::SUB_TUNE] * 0.1f, 90, kSubC, 1, bead, v[px::SUB_INV] > 0);
+    if (v[px::O2_LEVEL]) string(cv, in, note + (float)v[px::O2_TUNE] * 0.1f + (float)v[px::O2_FINE] * 0.01f, 150, kTwo, 2, bead);
     const bool saws = v[px::MODEL] == px::kSupersaw, stack = (saws || v[px::MODEL] == px::kWavetable) && v[px::STACK] >= 2;
     if (stack) {   // the members, their detune drawn 12 times wide; SUPERSAW's macros set what WAVETABLE has knobs for
         const int n = v[px::STACK], det = v[saws ? px::SHAPE : px::STACK_DET], side = v[saws ? px::MORPH : px::STACK_MIX];
         for (int i = 0; i < n; ++i) {
             const float off = u01(det) * ((float)i / (float)(n - 1) - 0.5f);
             const bool centre = (n & 1) ? i == n / 2 : (i == n / 2 - 1 || i == n / 2);
-            string(cv, note + 12.0f * off, centre ? 210 : 60 + iround(150.0f * u01(side)), in.acc, ringing, i, bead, spring);
+            string(cv, in, note + 12.0f * off, centre ? 210 : 60 + iround(150.0f * u01(side)), in.acc, i, bead);
         }
     } else {
-        string(cv, note, 210, in.acc, ringing, 0, bead, spring);
+        string(cv, in, note, 210, in.acc, 0, bead);
     }
     app::Text t;
     int x = 24;
@@ -667,7 +694,7 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
         cv.text(F::kDisplay600_16, left ? hx - 4 : hx + 4, hx < 190 ? ceilY + 3 : ceilY - 25, "KEY UP", kInk, left ? Align::Right : Align::Left);
     }
     if (in.playing && (float)in.ageMs < total) {
-        const int bx = (int)((float)in.ageMs / total * (float)w) / 6 * 6;
+        const int bx = (int)((float)in.ageMs / total * (float)w);
         art::disc(cv, x0 + bx, ys[bx < w ? bx : w - 1], 9, kHot);
     }
     // 20 Hz .. 20 kHz
@@ -731,11 +758,12 @@ void modFace(Canvas& cv, const PrismFaceIn& in) {
 
 void gritFace(Canvas& cv, const PrismFaceIn& in) {
     const uint32_t key = keyOf(in, 4);
-    if (gWaves.key != key) {
-        gWaves.key = key;
-        play(in.v, kClean, in.banks, 1.0f, gWaves.b);
-        play(in.v, kFull, in.banks, 1.0f, gWaves.a);
+    if (stale(in, key)) {
+        Waves& w = gTo;
+        play(in.v, kClean, in.banks, 1.0f, w.b);
+        play(in.v, kFull, in.banks, 1.0f, w.a);
     }
+    melt(4);
     Band lights[3];   // count-ok: the page's colour, green, violet
     nightLightsOf(in.acc, lights);
     curtain(cv, gWaves.a, lights, 3, 30, 78, scenes::Turn{in.turnMs, in.turnWay}, -1000, 0.0f, kMid, swellOf(in) * (float)kAmp);

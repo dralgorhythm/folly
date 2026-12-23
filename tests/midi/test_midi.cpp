@@ -276,7 +276,32 @@ static void testControlMap() {
             }
 }
 
+// A producer that works ahead: what it puts in waits for its release, and a release that comes twice, or for less than is there, lets nothing else go
+static void testOutRingHeld() {
+    OutRing<16> r(0);
+    uint8_t b = 0;
+    r.put(1, 2, 3);
+    r.hold(true);
+    const uint32_t first = r.head();
+    r.put(4, 5, 6);
+    const uint32_t second = r.head();
+    int n = 0;
+    while (r.take(b)) ++n;
+    CHECK(n == 3 && b == 3);
+    CHECK(!r.empty());
+    r.release(first);
+    CHECK(!r.take(b));
+    r.release(second);
+    r.put(7, 8, 9);
+    for (n = 0; r.take(b);) ++n;
+    CHECK(n == 3 && b == 6);
+    r.hold(false);
+    for (n = 0; r.take(b);) ++n;
+    CHECK(n == 3 && b == 9 && r.empty());
+}
+
 int main() {
+    testOutRingHeld();
     testParserBasics();
     testRunningStatus();
     testRealtimeInsideMessage();

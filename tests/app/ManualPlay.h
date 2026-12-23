@@ -604,7 +604,7 @@ void readWorlds() {
     const auto slot = [&] { worlds::SlotView v; int s = -1; uint8_t c = 0; r.ui->worldView(v, s, c); return s; };
     r.lane(2); r.press("STEP"); r.lane(1); if (!r.on(2, 1)) r.lane(1); r.press("HOME");
     r.lane(4);
-    r.at("shows it running");
+    r.at("shows it at work");
     r.press("PLAY"); r.press("WORLD");
     const int a = slot();
     r.press("FACE ON"); r.is(slot() != a, "the other world"); r.press("FACE BACK"); r.is(slot() == a, "and back");
@@ -898,7 +898,7 @@ void readPerform() {
     r.hold("TEMP"); r.turn("FILTER", -20); r.press("PRINT"); r.letGo("TEMP"); r.bars(1); r.is(filter() != home, "PRINT, and it stays");
     r.press("INFO"); r.press("FACE ON"); r.is(r.knob("TEMP") || r.knob("RELEASE") || r.knob("TEMP LAND"), "how it comes home is on INFO's second face");
     r.press("HOME");
-    r.at("and you see a few cards");
+    r.at("and you see its cards");
     const auto down = [&] { return r.tp.cards.any(); };
     r.hold("HAND"); r.lane(1); r.letGo("HAND"); r.bars(1); r.is(down(), "a card on the next bar");
     r.hold("HAND"); r.lane(1); r.letGo("HAND"); r.bars(1); r.is(!down(), "again, and it lifts");
