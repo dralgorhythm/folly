@@ -52,12 +52,12 @@ float bout(uint32_t ms, uint32_t from, uint32_t to);
 
 inline float between(float from, float to, float part) { return from + (to - from) * part; }
 
-// A knob's turn as the scenes feel it: what it moves leaps past where it is going and swings back.
+// A knob's turn as the scenes feel it: what it moves goes past where it is going and swings back.
 struct Turn {
     uint32_t ms;
-    int way;
+    TurnWay way;
     bool live() const { return ms < 500; }
-    float spring() const;   // -1..1, over in half a second
+    float spring() const { return tiltOf(ms, way); }   // -1..1
 };
 
 // A filled round, `rx` by `ry` (at most 216), in columns an art pixel wide. It works them out in gColumns (gfx/WaveScratch.h), as every wide curve

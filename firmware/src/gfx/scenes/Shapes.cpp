@@ -5,8 +5,6 @@
 namespace gfx {
 namespace scenes {
 
-float Turn::spring() const { return live() ? (float)way * expf(-0.009f * (float)ms) * cosf(0.024f * (float)ms) : 0.0f; }
-
 float ringing(const Moves& m, float rise, float fall, float at, bool held) {
     float most = 0.0f;
     for (const uint32_t ago : m.past) {
