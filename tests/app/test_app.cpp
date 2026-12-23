@@ -2692,7 +2692,18 @@ static void testNoteKeys() {
     r.step();
     r.ui->ps.cursor = 0;
     r.tap(2);
-    ok(stepOn(stepAt(g, li, 0)) && stepAt(g, li, 0).note == 2 && r.ui->ps.cursor == 1, "stopped: lane key 3 writes degree III at the cursor, which moves on");
+    ok(stepOn(stepAt(g, li, 0)) && stepAt(g, li, 0).note == 2 && r.ui->ps.cursor == 0, "stopped: lane key 3 writes degree III at the cursor, which stays on it");
+    r.turn(5, -1);
+    ok(stepAt(g, li, 0).vel != 100 && !stepOn(stepAt(g, li, 1)), "a knob turned next is that note's, and no other step is touched");
+    r.tap(4);
+    ok(stepAt(g, li, 0).note == 2 && stepAt(g, li, 1).note == 4 && r.ui->ps.cursor == 1, "the next key writes on the next step");
+    r.key(Key::Ok);
+    r.tap(5);
+    ok(stepAt(g, li, 1).note == 5 && stepOn(stepAt(g, li, 1)) && !stepOn(stepAt(g, li, 2)), "OK takes the last note off, and the next key writes there");
+    r.ui->keyDown(Key::Shift); r.key(Key::Right); r.key(Key::Left); r.ui->keyUp(Key::Shift);
+    r.tap(6);
+    ok(stepAt(g, li, 1).note == 6 && r.ui->ps.cursor == 1, "a step gone back to is written over");
+    stepAt(g, li, 1).flags &= (uint8_t)~kStepOn; stepAt(g, li, 1).note = 0;
     stepAt(g, li, 4).gate = 120;   // (what a note taken off left)
     r.ui->ps.cursor = 4;   // a held key's note is the knobs' and the arrows' until it is let go
     r.ui->layerDown(4);
@@ -2701,9 +2712,11 @@ static void testNoteKeys() {
     ok(gateLen(stepAt(g, li, 4).gate) == 6 * kGatePerStep && has(r.val(6), "6"), "each right arrow makes it a step longer: " + r.val(6));
     r.key(Key::Left);
     r.ui->layerUp(4);
-    ok(gateLen(stepAt(g, li, 4).gate) == 5 * kGatePerStep && r.ui->ps.cursor == 9, "left, a step shorter; let go, the cursor is past its end");
+    ok(gateLen(stepAt(g, li, 4).gate) == 5 * kGatePerStep && r.ui->ps.cursor == 4, "left, a step shorter; let go, the cursor stays on it");
     r.ui->layerDown(1); r.ui->layerDown(2); r.ui->layerUp(1); r.ui->layerUp(2);
-    ok(stepAt(g, li, 9).note == 1 && stepAt(g, li, 10).note == 2 && r.ui->ps.cursor == 11, "keys that overlap write a step each");
+    ok(stepAt(g, li, 9).note == 1 && stepAt(g, li, 10).note == 2 && r.ui->ps.cursor == 10, "past the long note's end, keys that overlap write a step each");
+    r.ui->keyDown(Key::Shift); r.key(Key::Right); r.ui->keyUp(Key::Shift);
+    ok(r.ui->ps.cursor == 11, "SHIFT + the right arrow goes past the note");
     for (int i = 4; i < 11; ++i) { stepAt(g, li, i).flags &= (uint8_t)~kStepOn; stepAt(g, li, i).note = 0; }
     r.ui->ps.cursor = 0;
     ok(r.label(4) == "NOTE" && has(r.val(4), "III"), "NOTE shows the degree: " + r.val(4));

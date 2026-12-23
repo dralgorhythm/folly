@@ -2385,7 +2385,7 @@ void Ui::pressLayer(int i) {
 }
 
 // STEP on a KEY or CHORD lane (H04c, design 14.5): the lane keys are ten notes, BASE and up (KEY: scale degrees, CHORD: chord tones); a FREE
-// lane keeps the step grid (SHIFT + a key selects that lane either way: layerDown). Stopped, a note is written at the cursor, which moves on; playing, it sounds,
+// lane keeps the step grid (SHIFT + a key selects that lane either way: layerDown). Stopped, a note is written at the cursor, which stays on it, and the next one goes past it; playing, it sounds,
 // and with REC it is written where it fell (writeRecorded).
 bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sample over the lane's tonic, C11b)
     return Harmony::followOf(lane(), sound().role) != Follow::Free;   // (AUTO: by the sound's role)
@@ -2428,7 +2428,8 @@ void Ui::noteKey(int i) {
     if (len <= 0) return;
     if (!writesOwn(lane())) ownSteps(ps.sel);
     if (ps.held.on && ps.held.note) noteDone();   // (the next key before this one is up)
-    const int at = ps.cursor % len;
+    int at = ps.cursor % len;
+    if (ps.wrote.is(ps.sel, tp_.pat, at) && stepOn(step(ps.sel, at))) at = (at + ps.wrote.steps) % len;
     StepCore& st = step(ps.sel, at);
     if (!(st.flags & kStepOn)) st.gate = lane().gate;   // (not the length of a note taken off there before)
     st.note = (int8_t)i;
@@ -2444,10 +2445,7 @@ void Ui::noteKey(int i) {
 void Ui::noteDone() {
     const PanelState::Hold h = ps.held;
     ps.held.off();
-    if (lane().len <= 0 || ps.cursor != h.idx) return;   // (the cursor was moved meanwhile: it stays there)
-    ps.cursor = (h.idx + h.steps) % lane().len;
-    ps.stepPage = ps.cursor / 8;
-    dirty();
+    if (ps.cursor == h.idx) ps.wrote = {ps.sel, tp_.pat, h.idx, h.steps};   // (not one the cursor was moved off meanwhile)
 }
 
 void Ui::playLane(int i) {
