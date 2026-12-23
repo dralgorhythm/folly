@@ -24,6 +24,8 @@ void FxSection::init(float sr) {
     comp_.prepare(sr);
     if (!rack_) rack_ = new lane::LaneRack;
     rack_->init(sr, laneLines_, laneLinesN_);
+    if (!scope_) scope_ = new lane::LaneScope;
+    scope_->init(sr);
     for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
     ampWaiting_ = false;
     for (int p = 0; p < kSounds; ++p) {
@@ -267,6 +269,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         }
         else if (!plays) continue;
         live[nLive++] = p;
+        if (scoped_) scope_->take(p, partL[p], partR[p], n);
         // the fader after the amp; the buffers then hold what the part contributes to the mix, which is added to the output in the same
         // pass (part by part, so each sample sums in the parts' order as before). A sample that is not a sane number is dropped here, before
         // it can enter a feedback loop (and the effects are flagged for clearing if one got in anyway: below).
@@ -403,6 +406,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             outL[i] = m + s;
             outR[i] = m - s;
         }
+    if (scoped_) { scope_->take(lane::LaneScope::kMix, outL, outR, n); scope_->close(n); }
 }
 
 void FxSection::clear() {

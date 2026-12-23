@@ -14,6 +14,7 @@
 #include "fx/FxReverb.h"
 #include "fx/FxTone.h"
 #include "fx/lane/LaneRack.h"
+#include "fx/lane/LaneScope.h"
 
 // The effects section. The parts' signals come in on one buffer pair each:
 //   part -> [AMP insert, if on and it holds an amp slot] -> [its three slots, fx/lane] -> dry bus
@@ -30,7 +31,7 @@ class FxSection {
     static constexpr int kChunk = 64;
     enum Eff { DELAY, REVERB, CHORUS, EFFECTS };
 
-    ~FxSection() { delete rack_; }   // (the board never does; the host tests make hundreds)
+    ~FxSection() { delete rack_; delete scope_; }   // (the board never does; the host tests make hundreds)
     // The lines of the lanes' own effects, `n` of cap::kFxLineBytes, before init. Without them every lane plays dry, and a build with no use for them keeps the room.
     void setLaneLines(uint32_t* lines, int n) { laneLines_ = lines; laneLinesN_ = n; }
     void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
@@ -50,6 +51,9 @@ class FxSection {
     void setLane(int part, const lane::Settings& s) { rack_->set(part, s); }
     void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
     const lane::LaneRack& lanes() const { return *rack_; }
+    // What pages read of the lanes' sound and the mix's. `look`: once a block, before the section is or is not run: true while a page asks, and then it has to run
+    lane::LaneScope* scope() { return scope_; }
+    bool look(int n) { return scoped_ = scope_ && scope_->running(n); }
     void shedLane(int part, uint8_t records) { rack_->shed(part, records); }   // the governor's (LaneChain::shed)
     // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
     // RELEASE and master DEPTH (control rate)
@@ -176,6 +180,8 @@ class FxSection {
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
     lane::LaneRack* rack_ = nullptr;   // on the heap (SDRAM on the board)
+    lane::LaneScope* scope_ = nullptr;   // there too
+    bool scoped_ = false;
     uint32_t* laneLines_ = nullptr;
     int laneLinesN_ = 0;
 };

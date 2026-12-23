@@ -293,6 +293,9 @@ class BoardServices : public app::Services {
     const app::HitRing* hitRing() override { return instrument.hitRing(); }
     bool worldView(int slot, worlds::SlotView& out) override { return instrument.worldView(slot, out); }
     float laneLevel(int lane) override { return instrument.laneLevel(lane); }
+    const int16_t* laneScope(int lane, int& head) override { return instrument.laneScope(lane, head); }
+    float laneLoud(int lane) override { return instrument.laneLoud(lane); }
+    app::MixNow mixNow() override { return instrument.mixNow(); }
     float listenOut(int lane, int point) override { return instrument.listenOut(lane, point); }
     app::MoverNow moverNow(int lane, int i) override { return instrument.moverNow(lane, i); }
     uint32_t laneMs(int lane) override { return instrument.laneMs(lane); }

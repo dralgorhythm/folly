@@ -42,6 +42,7 @@
 #include "fx/FxPunch.h"
 #include "fx/FxTone.h"
 #include "fx/lane/LaneFx.h"
+#include "fx/lane/LaneScope.h"
 #include "gfx/Backdrop.h"
 #include "gfx/Canvas.h"
 #include "gfx/fonts/Fonts.h"
@@ -537,6 +538,19 @@ void laneFxBlock() {
     lanePool.step();
     if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, true, true);
 }
+// fx.scope*: what a page that draws the sound asks of a block (fx/lane/LaneScope.h): ten lanes and the mix kept for its spectrum
+fx::lane::LaneScope* scope = nullptr;
+void scopeSetup() {
+    if (!scope) scope = new fx::lane::LaneScope;
+    scope->init(kRate);
+    scope->ask();
+}
+void scopeBlock() {
+    scope->ask();
+    if (!scope->running(kBlock)) return;
+    for (int i = 0; i < fx::lane::LaneScope::kRings; ++i) scope->take(i, inL, inR, kBlock);
+    scope->close(kBlock);
+}
 // one line after another to be cleared, 2 KB of it a block
 void laneClearBlock() {
     if (!lanePool.clearing()) {
@@ -555,6 +569,8 @@ void voicesPrepare() {
     stressScene();
     delete[] laneLines;   // (every fx.lane row has run, and the emulated board's memory is nearly full)
     laneLines = nullptr;
+    delete scope;
+    scope = nullptr;
     app::makeVoiceStressProject(voicesPj);
     voices = new audio::Instrument;
     voices->init(44100.0, voicesPj, voicesTp, stressLib);
@@ -1340,6 +1356,7 @@ const Kernel kKernels[] = {
     {"fx.lane.crush", [] { laneFx({core::unit::LaneCrush}); }, laneFxBlock},
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
+    {"fx.scope", scopeSetup, scopeBlock},
     {"pool.tailrung", rungPrepare, rungRun, kRuns, true},
     {"resolver.idle", resolverPrepare, [] { resolver.recompose(); }},
     {"resolver.note", resolverPrepare, resolverNote},
