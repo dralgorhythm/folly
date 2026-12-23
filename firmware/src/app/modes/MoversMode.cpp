@@ -1,6 +1,7 @@
 #include "app/modes/MoversMode.h"
 
 #include <math.h>
+#include <string.h>
 
 #include "app/FxParams.h"
 #include "app/ListenFrom.h"
@@ -11,6 +12,7 @@
 #include "engines/ColourParams.h"
 #include "engines/Points.h"
 #include "engines/Registry.h"
+#include "fx/lane/LaneFx.h"
 #include "worlds/Registry.h"
 
 namespace app {
@@ -21,10 +23,12 @@ const char* const kWaveNames[audio::kWaves] = {"SINE", "TRIANGLE", "SAW", "SQUAR
 const char* const kStartNames[audio::kWaveStarts] = {"WITH SONG", "EACH NOTE", "ONCE", "HOLD"};
 const char* const kFollowNames[kMoverFollows] = {"SMOOTH", "PER HIT", "PER BAR"};
 
-// TO: the lane's own first, the ones every sound has, then the engine's points.
+// TO: the lane's own first, the ones every sound has, then the engine's points, then those of the effects it holds (targetAt).
 constexpr uint8_t kTargets[] = {MTGT_FILTER, MTGT_PITCH, MTGT_PAN, MTGT_LEVEL, MTGT_SEND_A, MTGT_SEND_B, MTGT_LOW, MTGT_MID, MTGT_HIGH, MTGT_COMP, 0, 1, 2, 3};
 constexpr int kTargetCount = sizeof kTargets;
 static_assert(kTargetCount == kLaneTargets + cap::kListenPoints, "every target is on TO");
+constexpr int kAllTargets = kTargetCount + cap::kLaneFx * kSlotReach;
+constexpr uint8_t targetAt(int i) { return i < kTargetCount ? kTargets[i] : slotTarget((i - kTargetCount) / kSlotReach, (i - kTargetCount) % kSlotReach); }
 
 // SOURCE: the waves, then the readings (app/ListenFrom.h, without its OFF).
 constexpr int kFroms = audio::kWaves + kListenFroms - 1;
@@ -61,7 +65,20 @@ bool MoversMode::reaches(uint8_t target) const {
     const engines::ListenPoint* pt = engines::pointsOf(p_.sound().engine);
     if (target < cap::kListenPoints) return pt && pt[target].name;
     if (target == MTGT_PITCH) return d ? (d->flags & engines::kBends) != 0 : p_.sound().engine == core::unit::Sampler;
+    if (target >= MTGT_SLOT) return slotDef(target) != nullptr;
     return target > MTGT_PITCH && target < kMoverTargetsEnd;
+}
+
+// The value of the lane's own effect behind a target; nullptr: no effect there, or none a mover reaches.
+const core::ParamDef* MoversMode::slotDef(uint8_t target, int* value) const {
+    if (!isSlotTarget(target)) return nullptr;
+    const fx::lane::Record& r = p_.sound().slots.rec[slotRecord(target)];
+    const fx::lane::EffectDesc* d = fx::lane::find(r.effect);
+    if (!d) return nullptr;
+    const int k = slotPoint(target), at = k ? d->points[k - 1].value : (int)fx::lane::WET;
+    if (at >= d->nParams) return nullptr;
+    if (value) *value = r.v[at];
+    return &d->params[at];
 }
 
 void MoversMode::targetName(uint8_t target, Text& out) const {
@@ -71,6 +88,7 @@ void MoversMode::targetName(uint8_t target, Text& out) const {
     else if (target >= MTGT_LOW && target < kMoverTargetsEnd) out.add(engines::colour::kParamDefs[engines::colour::LOW + target - MTGT_LOW].name);
     else if (target >= MTGT_SEND_A && target < MTGT_LOW) { const int s = target - MTGT_SEND_A; out.add(fxDef(FX_SLOTS, s).list[clampi(p_.project().fx.slots[s], 0, SLOT_EFFECTS - 1)]); }
     else if (target >= MTGT_PITCH && target < MTGT_SEND_A) out.add(kNames[target - MTGT_PITCH]);
+    else if (const core::ParamDef* def = slotDef(target)) out.add(fx::lane::find(p_.sound().slots.rec[slotRecord(target)].effect)->name).ch(' ').add(strcmp(def->name, "FEEDBACK") ? def->name : "FDBK");   // (CHORUS FEEDBACK has no room on a knob)
     else out.ch('-');
 }
 
@@ -89,6 +107,8 @@ void MoversMode::targetRest(uint8_t target, Text& out) const {
     if (target < cap::kListenPoints) {
         const int knob = d && d->listen[target].name ? d->listen[target].knob[0] : engines::kNoParam;
         if (knob != engines::kNoParam) { def = &d->params[knob]; v = s.params[knob]; }
+    } else if (target >= MTGT_SLOT) {
+        def = slotDef(target, &v);
     } else if (target != MTGT_PITCH && target < kMoverTargetsEnd) {
         static constexpr uint8_t kKnob[] = {colour::FILTER, colour::LEVEL, colour::PAN, colour::DELAY, colour::REVERB, colour::LOW, colour::MID, colour::HIGH, colour::COMP};   // (a send slot's knob keeps its first effect's id)
         def = &colour::kParamDefs[kKnob[target - MTGT_FILTER]];
@@ -144,7 +164,10 @@ bool MoversMode::span(const Bind& b, const Mover& m, int& v, int& lo, int& hi) c
             if (wave) { v = ratePlace(m.rate); hi = kRates - 1; }
             else { v = m.target < cap::kListenPoints && reaches(m.target) ? moverFollow(m.follow, engines::pointsOf(p_.sound().engine)[m.target].modes) : m.follow; hi = kMoverFollows - 1; }
             return true;
-        case To: for (v = 0; v < kTargetCount - 1 && kTargets[v] != m.target; ++v) {} hi = kTargetCount - 1; return true;
+        case To:   // (to the last one the lane has, so the knob's travel is the choice there is)
+            for (hi = kAllTargets - 1; hi >= kTargetCount && !reaches(targetAt(hi)); --hi) {}
+            for (v = 0; v < hi && targetAt(v) != m.target; ++v) {}
+            return true;
         case Source: v = sourcePlace(m.source); hi = kFroms - 1; return true;
         case Skew: v = m.skew; hi = kMoverDepth; if (m.source != moverWave(audio::Wave::Random)) lo = -kMoverDepth; else if (v < 0) v = 0; return wave;
         case Phase: v = m.phase; hi = kMoverPhase - kDetent; return wave;
@@ -180,7 +203,7 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
     if (c.bar < 0.0f) { c.dis = true; c.why = b.id == Depth ? Toast::SoundLacksIt : Toast::OnlyAWave; }
     switch (b.id) {
         case Depth:
-            if (face_ == ALL) { Text to; targetName(m.target, to); c.label.add("TO ").add(to.c_str()); }
+            if (face_ == ALL) { Text to; targetName(m.target, to); c.label.add(m.target < MTGT_SLOT ? "TO " : "").add(to.c_str()); }   // (an effect and its knob fill the label)
             else c.label.add("DEPTH");
             if (c.dis) c.value.ch('-');
             else depthText(m, c.value);
@@ -270,8 +293,8 @@ bool MoversMode::apply(const Bind& b, int d) {
             }
             break;
         case To:
-            while (v != was && !reaches(kTargets[v])) { const int next = v + (d > 0 ? 1 : -1); v = next < lo || next > hi ? was : next; }
-            m.target = kTargets[v];
+            while (v != was && !reaches(targetAt(v))) { const int next = v + (d > 0 ? 1 : -1); v = next < lo || next > hi ? was : next; }
+            m.target = targetAt(v);
             break;
         case Source: m.source = sourceAt(v); if (!m.rate) m.rate = core::kTicksPerBar; break;
         case Skew: m.skew = (int16_t)v; break;

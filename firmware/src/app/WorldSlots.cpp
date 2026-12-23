@@ -37,6 +37,7 @@ void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
     worlds::setCycle(r.slot, ws.cycle);
     r.type = ws.type;
     r.ground = (uint8_t)gi;
+    tp_.worldRuns[s] = Transport::runsWorld(gi, ws.type);
     r.seed = ws.seed;
     r.next = at;
     if (at == core::tickOf((uint32_t)(tp_.gstep + 1), 0)) r.ticks = 0;   // (PLAY)

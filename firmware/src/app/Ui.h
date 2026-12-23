@@ -512,6 +512,7 @@ class Ui : public Panel, public ViewSource {
     uint16_t mixGroup() const;   // MIX: the lanes a lane's knob turns together, 0: only the one selected
     const HomeBar* homeOf(const Bind& b) const;
     void songHomes(const Bind b[8], float home[8]) const;   // the same for the knobs the song holds   // count-ok: the eight knobs
+    static constexpr int kOctave = 12;   // semitones: a click of ROOT on a lane that follows the key
     float placeOf(const Bind& b, float* stop) const;   // where a knob stands, 0..1, and how far off its next stop is; < 0: it has no place
     void cardHomes(const Bind* b, float* out) const;
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home

@@ -1,10 +1,10 @@
 #pragma once
 // The amp a lane had of its own before it had three slots (FxSettings::amp), in songs, kits and presets from then: it becomes the AMP effect in one of
-// them (#1240), first in the chain as it was, set to do what it did, with its step locks. GAIN at OWN keeps the amp's own level and marks it as the
-// sound's: another preset takes it out again, and SAVE puts it in the preset. The insert still plays for a lane whose three slots are taken, and
-// for one whose amp the song itself turns.
+// them (#1240), first in the chain as it was, set to do what it did, with its step locks and the song's moves of its knobs. GAIN at OWN keeps the amp's own level and marks it as the
+// sound's: another preset takes it out again, and SAVE puts it in the preset. The insert still plays for a lane whose three slots are taken.
 #include "app/FxParams.h"
 #include "app/Model.h"
+#include "app/SongMoves.h"
 #include "core/Cold.h"
 
 namespace app {
@@ -53,9 +53,7 @@ inline bool ampFromSlot(const fx::lane::Settings& s, int16_t* amp) {
 DBOY_COLD inline void oldAmpsMove(Project& pj) {
     for (int l = 0; l < cap::kLanes; ++l) {
         if (pj.fx.amp[l][0] == 0) continue;
-        bool turned = false;
-        for (int i = 0; i < pj.moves.n; ++i) turned = turned || (pj.moves.v[i].kind == MoveKind::Fx && pj.moves.v[i].unit == core::unit::FxAmp && pj.moves.v[i].at == l);
-        const int at = turned ? -1 : ampToSlot(pj.sounds[l].slots, pj.fx.amp[l]);
+        const int at = ampToSlot(pj.sounds[l].slots, pj.fx.amp[l]);
         if (at < 0) continue;
         for (Ground& g : pj.grounds)
             for (int i = 0; i < g.nLocks; ++i) {
@@ -70,6 +68,17 @@ DBOY_COLD inline void oldAmpsMove(Project& pj) {
                 g.locks[to] = k;
                 if (to != i) --i;   // (another lock stands here now)
             }
+        for (int i = 0; i < pj.moves.n; ++i) {
+            SongMove m = pj.moves.v[i];
+            if (m.kind != MoveKind::Fx || m.unit != core::unit::FxAmp || m.at != l) continue;
+            m.kind = MoveKind::Slot;
+            m.unit = core::unit::LaneAmp;
+            m.value = old_amp::toSlot(m.index, m.value);
+            m.index = (uint8_t)(at * kSlotStride + old_amp::slotValue(m.index));
+            movesCut(pj.moves, i, i + 1);
+            moveSet(pj.moves, m);   // (its slot's last: a kind goes after the older ones)
+            --i;
+        }
     }
 }
 

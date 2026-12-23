@@ -33,6 +33,7 @@
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
 #include "engines/Prism.h"
+#include "fx/lane/LaneFx.h"
 #include "engines/Registry.h"
 #include "gfx/Canvas.h"
 #include "gfx/Cast.h"
@@ -299,6 +300,13 @@ inline void fourMovers(Rig& r) {
     m[1] = {moverWave(audio::Wave::Triangle), MTGT_PITCH, (uint8_t)audio::WaveStart::EachNote, 0, 300, 48, 0, 0, 0};
     m[2] = moverOn(moverWorld(0, 0), MTGT_PAN, 700);
     m[3] = moverOn(MSRC_VEL, MTGT_SEND_B, 700, MFOL_PER_HIT);
+}
+inline void slotMovers(Rig& r) {
+    Sound& s = r.pj->sounds[0];
+    const core::UnitId held[cap::kLaneFx] = {core::unit::LaneChorus, core::unit::LaneAmp, core::unit::LaneDelay};
+    for (int k = 0; k < cap::kLaneFx; ++k) { s.slots.rec[k].effect = held[k]; fx::lane::defaults(*fx::lane::find(held[k]), s.slots.rec[k].v); }
+    const uint8_t to[cap::kMovers] = {slotTarget(0, 2), slotTarget(0, 3), slotTarget(1, 3), slotTarget(2, 0)};   // CHORUS DEPTH and FDBK, AMP TREBLE, DELAY WET
+    for (int i = 0; i < cap::kMovers; ++i) s.movers[i].target = to[i];
 }
 inline void playMovers(Rig& r, int blocks) {
     const Mover* m = r.pj->sounds[0].movers;
@@ -755,6 +763,9 @@ inline const ScreenStateList& screenStates() {
         {"movers_rest", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Amp); }},
         {"movers_one", [](Rig& r) { fourMovers(r); r.sound(0).movers[0].rate = 768; r.key(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},
         {"movers_each_note", [](Rig& r) { fourMovers(r); r.key(Key::Amp); r.ui->turn(1, 1); r.key(Key::Right); playMovers(r, 2 * 375); }},
+        // movers on the lane's own effects (#1240), with the longest names there are
+        {"movers_effects", [](Rig& r) { fourMovers(r); slotMovers(r); r.key(Key::Amp); playMovers(r, 5 * 375); }},
+        {"movers_effects_one", [](Rig& r) { fourMovers(r); slotMovers(r); r.key(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},
         // what a mover does shows on the knob it turns: the demo's kick on its own pages, playing: TUNE A and B up the octave, BEND and the DECAYs where they sound now
         {"listen_knobs", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Excite).key); r.play(2 * 375); }},
         {"listen_knobs_body", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Body).key); r.play(2 * 375); }},

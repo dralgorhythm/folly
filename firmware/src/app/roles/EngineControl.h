@@ -25,11 +25,12 @@ class EngineControl {
 };
 
 // The audio held for the scope: `{ const AudioHold hold(engine); ...edit the sequencer must see whole... }`. The one way to hold it, so a hold
-// can never be left open by an early return, and every copy the audio interrupt reads goes through the same rule.
+// can never be left open by an early return, and every copy the audio interrupt reads goes through the same rule. Never inlined:
+// tools/pack_image.py finds what runs in a hold by these two calls.
 class AudioHold {
    public:
-    explicit AudioHold(EngineControl& e) : e_(e) { e_.holdAudio(true); }
-    ~AudioHold() { e_.holdAudio(false); }
+    __attribute__((noinline)) explicit AudioHold(EngineControl& e) : e_(e) { e_.holdAudio(true); }
+    __attribute__((noinline)) ~AudioHold() { e_.holdAudio(false); }
     AudioHold(const AudioHold&) = delete;
     AudioHold& operator=(const AudioHold&) = delete;
 
