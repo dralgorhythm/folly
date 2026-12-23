@@ -42,6 +42,8 @@ void LaneRack::process(int lane, float* l, float* r, int n, bool sounding) {
 
 DBOY_COLD void LaneRack::clear() {
     for (LaneChain& c : chain_) c.clear();
+    pool_.wipe();   // (a new song's effects are there from its first hit)
+    for (int l = 0; l < cap::kLanes; ++l) look(l);
 }
 
 }  // namespace lane

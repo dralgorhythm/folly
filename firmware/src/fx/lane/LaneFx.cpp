@@ -82,6 +82,16 @@ DBOY_COLD void LaneFxPool::step() {
     if (pick->clean == pick->dirty) pick->dirty = pick->clean = 0;
 }
 
+DBOY_COLD void LaneFxPool::wipe() {
+    for (int i = 0; i < lines_; ++i) {
+        Unit& u = units_[i];
+        if (u.ready || !u.dirty) continue;
+        memset((unsigned char*)u.line + u.clean, 0, u.dirty - u.clean);
+        u.dirty = u.clean = 0;
+    }
+    clearing_ = false;
+}
+
 int LaneFxPool::inUse() const {
     int n = 0;
     for (int i = 0; i < lines_; ++i) n += units_[i].d != nullptr;

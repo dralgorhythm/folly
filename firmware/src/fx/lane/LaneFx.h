@@ -99,6 +99,7 @@ class LaneFxPool {
     Unit* take(const EffectDesc* d);
     void give(Unit* u) { u->d = nullptr; u->ready = false; }
     void step();   // once a block, before the lanes: clears a little of a line that has been used
+    void wipe();   // clears every line that no effect runs on, at once. Main loop, with the effects held: megabytes a second, not a block's work
     bool clearing() const { return clearing_; }   // a line still holds something old: step() has work, though no lane may
     float sampleRate() const { return sr_; }
     int inUse() const;
