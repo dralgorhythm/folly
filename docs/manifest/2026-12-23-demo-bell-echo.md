@@ -1,0 +1,1 @@
+| 2026-12-23 | #1425 | The demo's bell plays through DELAY's BROKEN TOY (TONE 600) in its first slot. The Kernels row `hold.pedal` is read again with it: 20,558 to 21,175 | The demo shows an effect that a lane holds, where a listener notices it; the lane stands no louder. No golden moved | The owner, who picked it from two clips at one loudness; issue #1425 |
