@@ -82,6 +82,7 @@ DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, c
     seq_->setSampleRate(sampleRate);
     if (!ring_) ring_ = new HitRing;
     seq_->setHitRing(ring_);
+    for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots);
     syncParts();   // the parts' instruments, voices and patches as the project has them, before any request arrives
 }
 
@@ -376,9 +377,8 @@ void Instrument::syncParts() {
         if (whole) desc_[i] = partDesc(*pj_, i, sound(i));
         else recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
         if (whole || ((slotsMoved_ >> i) & 1)) {
-            float units[cap::kLaneFx];
-            fx::lane::unitsOf(fx_.lanes().settings(i), units);
-            cost::setSlots(desc_[i], units);
+            const fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i));
+            cost::setSlots(desc_[i], u.full, u.lite);
         }
         anyChanged = true;
     }
@@ -411,7 +411,7 @@ void Instrument::syncParts() {
         fx_.setDegrade(wanted.actions[kSounds], wanted.actions);
     }
     if (goalMoved || slotsMoved_) {
-        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, desc_[i].slotsMask[wanted.sound[i].slots]);
+        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, desc_[i].slotsMask[wanted.sound[i].slots], wanted.sound[i].slotsLite ? desc_[i].slotsLiteMask : 0);
         slotsMoved_ = 0;
     }
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
@@ -572,6 +572,8 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         const int32_t sh = sampler_[part].start(hit, cap_[part], 0);
         if (sh < 0) return;
         lanes_->hit(part, (float)vel / 127.0f);
+        movers_.hit(part, (uint8_t)vel, 0);
+        movers_.begin(part, *sampler_[part].noteMove(sh));
         if (seq_) seq_->handHeard(part, vel);
         m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, false, sh, 0};
         if (!sm) keepKey(m, vel, pitch);   // (a slice is a lock on a step, not its note: not written)
@@ -588,6 +590,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
     e.vel = vel / 127.0f;
     e.live = 1;
     if (!queue(e)) { notes_[part][k].used = false; return; }
+    movers_.hit(part, (uint8_t)vel, 0);
     if (seq_) seq_->handHeard(part, vel);
     m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, true, k, notes_[part][k].gen};
     keepKey(m, vel, pitch);
@@ -952,6 +955,7 @@ void Instrument::clearFx() {
     fxHoldReq_ = 1;
     // the audio interrupt acknowledges at its next block (< 1 ms); with nothing rendering (a host test) the wait is just a short spin
     for (uint32_t spin = 0; !fxHoldAck_ && spin < 4000000u; ++spin) __atomic_signal_fence(__ATOMIC_SEQ_CST);
+    for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots);   // a loaded song's, before the lines are emptied: or the last song's take them back and its own wait (#1284)
     fx_.clear();
     limit_.reset();
     fxHoldReq_ = 0;
@@ -1066,7 +1070,18 @@ void Instrument::beginBlock() {
     ++trace_.blocks[level_ < kTraceLevels - 1 ? level_ : kTraceLevels - 1];
 #endif
     if (trialStep_ == kTrialKept) takeTrial();
+    laySlots();
     syncParts();
+}
+
+// The lanes' own effects as the song has them (a sound on trial in SOUNDS goes through them). A look costs a compare, so it is a lane a block, and
+// every lane when sounds have just landed. An effect that stays in its record keeps its echoes over a song change; a new one starts on a clean line
+// at once while the pool has any, else as soon as an old one is emptied.
+void Instrument::laySlots() {
+    if (fxHoldReq_) return;   // (clearFx, in the main loop, has them)
+    if (binding_ > 0) { for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots); return; }
+    slotTurn_ = slotTurn_ + 1 < kSounds ? slotTurn_ + 1 : 0;
+    setLaneFx(slotTurn_, pj_->sounds[slotTurn_].slots);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -1166,7 +1181,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
             driftHit(p, hit, ns.tick);
             h = sampler_[p].start(hit, cap_[p], offset);
         }
-        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); moverHit(p, ns); struck_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
+        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); moverHit(p, ns); movers_.begin(p, *sampler_[p].noteMove(h)); struck_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
@@ -1415,8 +1430,8 @@ void Instrument::updateMovers(int frames) {
         const uint32_t bit = 1u << p;
         if (sum.notes || (parted_ & bit)) {   // the notes still sounding from hits before the newest
             bool apart = false;
-            for (int j = 0; j < cap::kLaneVoices; ++j)
-                if (NoteMove* n = lanes_->noteMove(p, j)) apart |= movers_.note(p, *n, sum, b);
+            for (int j = 0; j < (d ? cap::kLaneVoices : Sampler::kVoices); ++j)
+                if (NoteMove* n = d ? lanes_->noteMove(p, j) : sampler_[p].noteMove(j)) apart |= movers_.note(p, *n, sum, b);
             parted_ = (parted_ & ~bit) | (uint32_t)apart << p;
             lanes_->partNotes(p, apart);
         }

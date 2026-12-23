@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "core/Cold.h"
+#include "fx/FxAmp.h"
 #include "lean/LeanDsp.h"
 
 #ifdef __FAST_MATH__
@@ -12,10 +13,10 @@
 namespace fx {
 namespace lane {
 
-extern const EffectDesc kDelay, kRoom, kChorus, kCrush;
+extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp;
 
 // The registry: append a row, in the order the choosing face lists them.
-static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush};
+static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp};
 int count() { return (int)(sizeof(kEffects) / sizeof(kEffects[0])); }
 const EffectDesc* at(int i) { return kEffects[i]; }
 const EffectDesc* find(UnitId id) {
@@ -25,11 +26,14 @@ const EffectDesc* find(UnitId id) {
 void defaults(const EffectDesc& d, int16_t* v) {
     for (int i = 0; i < cap::kFxValues; ++i) v[i] = i < d.nParams ? d.params[i].def : 0;
 }
-DBOY_COLD void unitsOf(const Settings& s, float (&units)[cap::kLaneFx]) {
+DBOY_COLD Units unitsOf(const Settings& s) {
+    Units u;
     for (int k = 0; k < cap::kLaneFx; ++k) {
         const EffectDesc* d = s.rec[k].v[WET] > 0 ? find(s.rec[k].effect) : nullptr;
-        units[k] = d ? d->cost(s.rec[k].v) : 0.0f;
+        u.full[k] = d ? d->cost(s.rec[k].v) : 0.0f;
+        u.lite[k] = d && d->liteCost ? d->liteCost(s.rec[k].v) : u.full[k];
     }
+    return u;
 }
 DBOY_COLD float expo(int permille, float lo, float hi) { return lo * lean::fastExp2((float)permille * 0.001f * lean::fastLog2(hi / lo)); }
 DBOY_COLD float corner(float hz, float sr) { return hz >= sr * 0.45f ? 1.0f : 1.0f - lean::fastExp2(-9.0647203f * hz / sr); }
@@ -65,13 +69,32 @@ DBOY_COLD void LaneFxPool::init(float sr, uint32_t* lines, int n) {
 
 // The cleanest line first: an effect that finds an old one waits until it is cleared.
 DBOY_COLD Unit* LaneFxPool::take(const EffectDesc* d) {
+    int amp = 0;
+    if (d->usesAmp) {
+        while (amp < nAmps_ && holder_[amp] != kFreeAmp) ++amp;
+        if (amp == nAmps_) return nullptr;
+    }
     Unit* best = nullptr;
     for (int i = 0; i < lines_; ++i) {
         Unit& u = units_[i];
         if (!u.d && (!best || u.dirty - u.clean < best->dirty - best->clean)) best = &u;
     }
-    if (best) { best->d = d; best->ready = false; }
+    if (best) {
+        best->d = d;
+        best->ready = false;
+        if (d->usesAmp) { best->amp = &amps_[amp]; holder_[amp] = kLentAmp; }
+    }
     return best;
+}
+
+DBOY_COLD void LaneFxPool::give(Unit* u) {
+    if (u->amp) {   // (back as it came: whoever has it next must not hear this lane in it)
+        u->amp->reset();
+        holder_[u->amp - amps_] = kFreeAmp;
+        u->amp = nullptr;
+    }
+    u->d = nullptr;
+    u->ready = false;
 }
 
 DBOY_COLD void LaneFxPool::step() {
@@ -145,11 +168,12 @@ DBOY_COLD void LaneChain::handOver(int k) {
     for (int p = 0; p < cap::kFxPoints; ++p)
         if (d.points[p].value != kNoValue) held(d.points[p].value, (float)v[d.points[p].value] + s.offset[1 + p] * (float)d.points[p].by);
     d.set(s.u->state, v, bpm_);
+    if (d.lite) d.lite(s.u->state, (lite_ >> k) & 1u);
 }
 
 // Before a block: which effect each record has a unit for, and where its WET is going.
 void LaneChain::settle() {
-    const bool reorder = memcmp(order_, want_.order, sizeof(order_)) != 0;
+    const bool reorder = memcmp(order_, want_.places(), sizeof(order_)) != 0;
     bool still = true;
     for (int k = 0; k < cap::kLaneFx; ++k) {
         Slot& s = slot_[k];
@@ -163,7 +187,7 @@ void LaneChain::settle() {
         if (!s.u->ready) {
             if (s.u->clean < s.u->dirty && s.u->clean < s.u->d->lineBytes) continue;
             memset(s.u->state, 0, sizeof(s.u->state));
-            s.u->d->start(s.u->state, s.u->line, pool_->sampleRate());
+            s.u->d->start(s.u->state, s.u->amp ? (void*)s.u->amp : s.u->line, pool_->sampleRate());
             s.u->ready = true;
             s.stale = s.asleep = true;
             s.fadeIn = 0;
@@ -174,7 +198,7 @@ void LaneChain::settle() {
         s.wet.set(reorder || !mine ? 0.0f : to);
         still = still && s.wet.cur == 0.0f;
     }
-    if (reorder && still) memcpy(order_, want_.order, sizeof(order_));
+    if (reorder && still) memcpy(order_, want_.places(), sizeof(order_));
 }
 
 bool LaneChain::idle() const {
@@ -183,7 +207,7 @@ bool LaneChain::idle() const {
         if (wetTarget(k) > 0.0f) return false;
         if (s.u && (s.u->d != d_[k] || (s.u->ready && !s.asleep))) return false;   // (at WET 0 and asleep it keeps its unit, and nothing runs)
     }
-    return memcmp(order_, want_.order, sizeof(order_)) == 0;
+    return memcmp(order_, want_.places(), sizeof(order_)) == 0;
 }
 
 bool LaneChain::ringing() const {
@@ -200,6 +224,12 @@ float LaneChain::fullCost() const {
 float LaneChain::cost() const {
     float c = 0.0f;
     for (int k = 0; k < cap::kLaneFx; ++k) if (slot_[k].u && !slot_[k].asleep && slot_[k].u->d == d_[k]) c += d_[k]->cost(want_.rec[k].v);
+    return c;
+}
+
+float LaneChain::asleepCost() const {
+    float c = 0.0f;
+    for (int k = 0; k < cap::kLaneFx; ++k) if (d_[k] && wetTarget(k) > 0.0f && (!slot_[k].u || slot_[k].asleep)) c += d_[k]->cost(want_.rec[k].v);
     return c;
 }
 

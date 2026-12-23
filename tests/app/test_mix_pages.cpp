@@ -26,7 +26,7 @@ struct Open {
     void turn(int i, int d) { r.ui->turn(i, d); r.sv.now += 1000; r.ui->tick(); }
     FxSettings& fx() { return r.pj->fx; }
 };
-constexpr int kPages[] = {MixPages::Filter, MixPages::SendA, MixPages::SendB};
+constexpr int kPages[] = {MixPages::Filter, MixPages::SendA, MixPages::SendB};   // those with a level above them
 
 std::string wordOf(int view, int i) { return std::string(fxViewName(view)) + " " + fxDef(view, i).name; }
 
@@ -83,9 +83,11 @@ void everyValueHasAKnob() {
         turnsEvery(MixPages::SendB, [](FxSettings& fx) { setFxModel(fx, FX_REVERB, model); }, have);
     }
     turnsEvery(MixPages::SendA, [](FxSettings& fx) { fx.slots[0] = SLOT_CHORUS; }, have);
-    for (const int v : {FX_DELAY, FX_REVERB, FX_CHORUS, FX_PUNCH})
+    turnsEvery(MixPages::Comp, [](FxSettings& fx) { fx.comp[0] = 1; }, have);
+    turnsEvery(MixPages::Pump, [](FxSettings&) {}, have);
+    for (const int v : {FX_DELAY, FX_REVERB, FX_CHORUS, FX_PUNCH, FX_COMP})
         for (int k = 0; k < fxValueCount(v); ++k)
-            if (v != FX_PUNCH || k < kPunchWidth) ok(have.count(wordOf(v, k)), wordOf(v, k) + " has a knob");   // (WIDTH is on MIX itself; LOW, MID and HIGH wait for EQ's page)
+            if (v != FX_PUNCH || k < kPunchWidth || (k >= kPunchDrive && k <= kPunchRate)) ok(have.count(wordOf(v, k)), wordOf(v, k) + " has a knob");   // (WIDTH is on MIX itself; LOW, MID and HIGH wait for EQ's page; INTO REVERB is on MIX's gold layer)
 }
 
 void models() {
@@ -149,6 +151,36 @@ void lanesTogether() {
     ok(send(1) > was[0] && send(2) > was[1] && send(5) == was[2], "two lane keys held: the last knob turns both sends, and no other");
     ok(o.fx().delay[2] != feedback, "and FEEDBACK is still the one that every lane shares");
 }
+
+void pump() {
+    Open o(MixPages::Pump);
+    const auto title = [&] { Text t; o.r.ui->mixPages().title(t); return std::string(t.c_str()); };
+    int16_t& far = o.r.pj->sounds[kLane].colour[engines::colour::DUCK];
+    o.turn(kLast, 10);
+    ok(far > 0 && title().rfind("PUMP", 0) == 0, "the last knob is how far the lane goes down");
+    o.r.ui->layerDown(0); o.r.ui->layerUp(0);
+    ok(title() == "LANE 1 PUMPS OTHERS" && o.cell(kLast).idle, "the lane that pushes has no PUMP itself, and the title says what it does: " + title());
+    o.turn(0, 1);
+    ok(title().rfind("PUMP", 0) == 0 && !o.cell(kLast).idle, "PUSHED BY another lane: now it has one");
+    o.r.shiftKey(Key::Ok);
+    ok(o.r.pj->grounds[o.r.tp.pat].fxOff == 1u << OFF_DUCK && o.r.ui->face() == MixPages::Pump, "SHIFT + the three bars: no pumping in this Ground");
+    o.r.shiftKey(Key::Ok);
+    o.r.key(Key::Ok);
+    ok(!o.r.ui->mixPages().choosing(), "there is no level above");
+}
+
+void comp() {
+    Open o(MixPages::Comp);
+    o.turn(kLast, 20);
+    ok(o.fx().comp[0] && o.fx().comp[6] == 20, "the last knob is how much, and switches it on");
+    o.turn(0, -9);
+    const int16_t was = o.fx().comp[1];
+    o.r.key(Key::Clear);
+    ok(o.fx().comp[1] == fxDefault(FX_COMP, 1), "CLEAR puts the page back");
+    ok(o.fx().comp[kFxDuckDepth] == fxDefault(FX_COMP, kFxDuckDepth), "and PUMP's knobs stay as they were");
+    o.r.key(Key::SongK);
+    ok(o.fx().comp[1] == was, "UNDO brings it back");
+}
 }  // namespace
 
 int main() {
@@ -158,6 +190,8 @@ int main() {
     time();
     clearAndOff();
     lanesTogether();
+    pump();
+    comp();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

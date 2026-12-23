@@ -1967,6 +1967,34 @@ static void testAim() {
     ok(s.movers[0].target == MTGT_LEVEL && s.movers[3].target == MTGT_LEVEL, "and nothing changes");
     r.key(Key::Amp);
     ok(r.ui->mode() == Mode::Movers, "tapped, the key opens MOD");
+
+    // one hold of MOD, and the lane or the page changes under the hand: the same knob aims at what it says now (#1316)
+    makeSound(r.pj->sounds[0], core::unit::Prism, engines::paramsOf);
+    makeSound(r.pj->sounds[1], core::unit::Drum, engines::paramsOf);
+    const auto rest = [&] { for (int l = 0; l < 2; ++l) for (Mover& m : r.pj->sounds[l].movers) m = Mover{}; };
+    const auto go = [&](int l, int face) { r.ui->layerDown(l); r.ui->layerUp(l); for (int i = 0; i < 2; ++i) r.page(face); };
+    const auto after = [&](int l) { std::string o = r.toast(); for (const Mover& m : r.pj->sounds[l].movers) o += " " + std::to_string(m.target) + ":" + std::to_string(m.depth); return o; };
+    int told = 0;
+    r.page(kFaceColour);
+    for (int e = 0; e < 8; ++e)
+        for (const bool arrow : {false, true}) {
+            const int l = arrow ? 0 : 1;
+            rest(); go(0, 0);
+            r.ui->keyDown(Key::Amp);
+            r.ui->turn(e, 5);
+            if (arrow) r.key(Key::Right); else { r.ui->layerDown(1); r.ui->layerUp(1); }
+            const int face = r.ui->page();
+            ok(r.ui->mode() == Mode::Sound, "on a sound's page");
+            rest();
+            r.ui->turn(e, 5);
+            const std::string held = after(l);
+            r.ui->keyUp(Key::Amp);
+            rest(); go(l, face);
+            aim(e, 5);
+            ok(held == after(l), "knob " + std::to_string(e) + (arrow ? " after an arrow: " : " on the next lane: ") + held + ", asked for afresh " + after(l));
+            told += has(held, " TO ");
+        }
+    ok(told >= 4, "and some of them reach something: " + std::to_string(told));
 }
 
 // A lane that kept PRISM's own LFO (app/OldLfo.h), which no knob reaches: MOD says what keeps it, and once that is gone MOD makes it a mover.
@@ -1995,6 +2023,16 @@ static void testOldLfo() {
     r.page(kFaceColour);
     r.key(Key::Amp);
     ok(s.params[pr::LFO_DEPTH] == 0 && s.movers[2].target == MTGT_PITCH, "one set to OFF, it takes that place");
+    r.undoes();
+    ok(s.params[pr::LFO_DEPTH] == 300 && has(r.toast(), "OLD LFO"), "UNDO takes it back and names it: " + r.toast());
+    const int redos = r.ui->undoing().redos();
+    r.page(kFaceColour);
+    r.key(Key::Amp);
+    ok(redos > 0 && r.ui->undoing().redos() == redos && s.params[pr::LFO_DEPTH] == 300, "with something to redo, a look at MOD costs nothing");   // (#1317)
+    r.ui->turn(0, 1);
+    ok(s.params[pr::LFO_DEPTH] == 0 && s.movers[2].target == MTGT_PITCH, "the first turn there makes it a mover");
+    r.undoes();
+    ok(s.params[pr::LFO_DEPTH] == 300, "and is one step with it");
 }
 
 // HARMONY (H04a): INFO's face one. Its knobs, the slot keys, and the arrows to SETUP.
@@ -3326,7 +3364,7 @@ static void testLaneDetail() {
         const float dry = cost::partCost(parts[0]);
         const cost::PartDesc& p = parts[0];
         float units[cost::kLaneFx] = {0.5f, 2.8f, 0.7f};
-        cost::setSlots(parts[0], units);
+        cost::setSlots(parts[0], units, units);
         ok(p.slotsHeld == 3 && p.slotsMask[1] == 2 && p.slotsMask[2] == 6 && p.slotsMask[3] == 7, "the dearest effect goes first, the cheapest last");
         ok(std::fabs(cost::partCost(p) - dry - 4.0f) < 1e-3f && p.slotsAt[3] == 0.0f, "they count while they are held, and not after");
         buildLadder(*pj, parts, lad);
@@ -3338,8 +3376,19 @@ static void testLaneDetail() {
         }
         ok(out == 3 && steal > last, "the ladder takes all three before the lane loses a voice");
         float two[cost::kLaneFx] = {0.5f, 0.0f, 0.7f};
-        cost::setSlots(parts[0], two);
+        cost::setSlots(parts[0], two, two);
         ok(p.slotsHeld == 2 && p.slotsMask[2] == 5, "one that costs nothing is left alone");
+        const float amp[cost::kLaneFx] = {4.4f, 0.0f, 1.6f}, lite[cost::kLaneFx] = {1.2f, 0.0f, 1.6f};
+        cost::setSlots(parts[0], amp, lite);
+        ok(std::fabs(cost::partCost(p) - dry - 6.0f) < 1e-3f && p.slotsLiteMask == 1 && p.slotsMask[1] == 4, "an amp counts in full, and once it is lite a room is dearer");
+        buildLadder(*pj, parts, lad);
+        int litened = -1, firstOut = -1;
+        for (int i = lad.count - 1; i >= 0; --i) {
+            if (lad.steps[i].part != 0) continue;
+            if (lad.steps[i].action == cost::Action::LaneFxLite) litened = i;
+            if (lad.steps[i].action == cost::Action::LaneFx) firstOut = i;
+        }
+        ok(litened >= 0 && litened < firstOut && std::fabs(lad.steps[litened].saved() - 3.2f) < 1e-2f, "its cheaper way comes before any effect goes");
     }
     delete pj;
 }

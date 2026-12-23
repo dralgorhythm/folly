@@ -13,6 +13,7 @@
 #include "fx/FxPunch.h"
 #include "fx/FxReverb.h"
 #include "fx/FxTone.h"
+#include "fx/MixGrit.h"
 #include "fx/lane/LaneRack.h"
 #include "fx/lane/LaneScope.h"
 #include "fx/lane/LaneStrip.h"
@@ -32,8 +33,8 @@ class FxSection {
     static constexpr int kChunk = 64;
     enum Eff { DELAY, REVERB, CHORUS, EFFECTS };
 
-    ~FxSection() { delete rack_; delete scope_; }   // (the board never does; the host tests make hundreds)
-    // The lines of the lanes' own effects, `n` of cap::kFxLineBytes, before init. Without them every lane plays dry, and a build with no use for them keeps the room.
+    ~FxSection() { delete rack_; delete[] ownLines_; delete scope_; }   // (the board never does; the host tests make hundreds)
+    // The lines of the lanes' own effects, `n` of cap::kFxLineBytes, before init, for a bench short of memory (0: every lane plays dry). Without this call init takes room for a song's most.
     void setLaneLines(uint32_t* lines, int n) { laneLines_ = lines; laneLinesN_ = n; }
     void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
     void apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again
@@ -58,7 +59,7 @@ class FxSection {
     // What pages read of the lanes' sound and the mix's. `look`: once a block, before the section is or is not run: true while a page asks, and then it has to run
     lane::LaneScope* scope() { return scope_; }
     bool look(int n) { return scoped_ = scope_ && scope_->running(n); }
-    void shedLane(int part, uint8_t records) { rack_->shed(part, records); }   // the governor's (LaneChain::shed)
+    void shedLane(int part, uint8_t records, uint8_t lite) { rack_->shed(part, records, lite); }   // the governor's (LaneChain::shed)
     // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
     // RELEASE and master DEPTH (control rate)
     void duckHit(int offset) { duck_.hit(offset); }
@@ -150,9 +151,9 @@ class FxSection {
     bool wantsAmp_[kSounds] = {};   // the project turns the part's amp on (whatever the ladder has bypassed)
     FxAmp amp_[cap::kAmpSlots];
     int8_t slotOf_[kSounds] = {};   // set to -1 (no slot) by init()
-    int8_t partOf_[cap::kAmpSlots] = {};
+    int8_t partOf_[cap::kAmpSlots] = {};   // -1: free, -2: lent to a lane's AMP (lane::LaneFxPool)
     int8_t lastOf_[cap::kAmpSlots] = {};   // the part that last played through the slot: a slot that changes hands starts clean
-    bool ampWaiting_ = false;              // a part wants an amp and has no slot: a freed slot makes apply() bind again
+    bool ampWaiting_ = false;              // a part wants an amp and has no slot, or one is about to be free: apply() binds again
     void pushSends(const app::FxSettings& fx);   // each effect's send target from the column of the slot that holds it
     int8_t slotEff_[cap::kSendSlots] = {DELAY, REVERB};
     float moved_[kSounds][cap::kSendSlots] = {};   // the movers', on the sends
@@ -179,6 +180,8 @@ class FxSection {
     Duck duck_;
     FxPunch punch_;
     FxTone tone_;   // the mix's LOW, MID and HIGH
+    MixGrit grit_;
+    Ramp into_;               // INTO REVERB, as a gain on what DELAY gave back in this block
     float duckAmt_[kSounds] = {};
     int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
@@ -192,7 +195,8 @@ class FxSection {
     lane::LaneScope* scope_ = nullptr;   // on the heap (SDRAM on the board)
     bool scoped_ = false;
     uint32_t* laneLines_ = nullptr;
-    int laneLinesN_ = 0;
+    int laneLinesN_ = -1;            // -1: nobody handed any
+    uint32_t* ownLines_ = nullptr;   // 1.5 MB of SDRAM on the board, taken before the samples' share is sized
 };
 
 }  // namespace fx

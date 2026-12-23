@@ -267,7 +267,7 @@ void Ui::easedPage(int16_t* v, int page) const {
     ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
 }
 void Ui::easedFx(int16_t* v, int n, int view) const {
-    ease_.to(v, n, 1u << 30 | (uint32_t)view << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return i >= kFxParams || fxDef(view, i).list != nullptr; });
+    ease_.to(v, n, 1u << 30 | (uint32_t)view << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return (i >= kFxParams && view != FX_PUNCH) || fxDef(view, i).list != nullptr; });
 }
 
 void Ui::chase(UiFrameState& f) const {
@@ -610,11 +610,11 @@ void Ui::turn(int enc, int detents) {
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (ps.shift ? 6 : 1), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
-    else undo_.begin(clock_.nowMs(), Undo::kRunKnob | (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14
-                                         | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18 | (uint32_t)(face() & 3) << 25);   // (a knob still turning is one gesture)
+    else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);   // (a knob still turning is one gesture)
     Str<40> lab;
     lab.add(c.label.c_str());
     undo_.name(lab.c_str());
+    if (ps.mode == Mode::Movers && undo_.redos()) oldLfo(true);   // (it waited for this)
     const int coarse = ps.shift ? 6 : 1;
     // hold + turn: edits the held step, never toggles it; an open lock moves to it first, so the turn goes into the held step's lock
     if (ps.held.on && (ps.mode == Mode::Step || (PanelState::modeLocksOnPages(ps.mode) && ps.lockOn))) {
@@ -1041,7 +1041,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Amp && modDown_) {
         modDown_ = false;
         dirty();
-        if (aimed_.enc < 0) pressKey(Key::Amp);
+        if (aimed_.at == ~0u) pressKey(Key::Amp);
     }
     if (k == Key::ModK && fxDown_) {
         fxDown_ = false;
@@ -2789,12 +2789,12 @@ bool Ui::movesBetweenSteps() const {
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
 
-// Whose hits the page moves by: the lane on show; on FX's DUCK row the lane that presses it, on MIX, COMP and MIX's FILTER all of them.
+// Whose hits the page moves by: the lane on show; on FX's DUCK row the lane that presses it, on MIX's PUMP too, on MIX, COMP and MIX's FILTER and COMP all of them.
 void Ui::movesTick(uint32_t now) {
     const int row = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS ? fxMode_.row() : -1;
-    const bool filter = ps.mode == Mode::Mixer && mixerMode_.pages().page() == MixPages::Filter;
-    const bool duck = row == FxMode::ROW_DUCK;
-    if (!duck && !filter && row != FxMode::ROW_MIX && row != FxMode::ROW_COMP) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    const MixPages::Page beside = ps.mode == Mode::Mixer ? mixerMode_.pages().page() : MixPages::Theatre;
+    const bool duck = row == FxMode::ROW_DUCK || beside == MixPages::Pump, all = beside == MixPages::Filter || beside == MixPages::Comp;
+    if (!duck && !all && row != FxMode::ROW_MIX && row != FxMode::ROW_COMP) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
     const uint32_t apart = duck ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
     bool any = false;
     for (int l = 0; l < kLanes; ++l) {

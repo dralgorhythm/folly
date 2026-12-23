@@ -24,6 +24,7 @@
 #include "core/Random.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
+#include "DryInstrument.h"
 #include "audio/MoverWave.h"
 #include "audio/Movers.h"
 #include "audio/Resolver.h"
@@ -40,6 +41,7 @@
 #include "fx/FxReverb.h"
 #include "fx/Duck.h"
 #include "fx/FxPunch.h"
+#include "fx/MixGrit.h"
 #include "fx/FxTone.h"
 #include "fx/lane/LaneFx.h"
 #include "fx/lane/LaneScope.h"
@@ -81,6 +83,8 @@ fx::FxComp comp;
 fx::FxTone tone;
 fx::Duck duck;
 fx::FxPunch punch;
+fx::MixGrit grit;
+float gritL[kBlock], gritR[kBlock];
 fx::FxLimit limiter;
 float limiterPeak[2];
 fx::FxAmp amp;
@@ -499,7 +503,7 @@ void stressScene() {   // the stress project and the factory samples, built once
 }
 audio::Instrument* stressInstrument(app::Transport& tp) {   // the scene from the top on its own instrument
     stressScene();
-    auto* inst = new audio::Instrument;
+    auto* inst = dryInstrument();
     inst->init(44100.0, stressPj, tp, stressLib);   // (the board's rate)
     tp.playing = 1;
     tp.playGen = 1;
@@ -520,11 +524,17 @@ void stressLateBlock() {
 uint32_t* laneLines = nullptr;
 fx::lane::LaneFxPool lanePool;
 fx::lane::LaneChain laneChain;
+fx::FxAmp* laneAmp;
+int8_t laneAmpHolder;
 void laneFx(std::initializer_list<core::UnitId> effects, int model = 0) {   // a lane with these effects on it, WET at a half
     if (!laneLines) laneLines = new uint32_t[cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t))];
+    if (!laneAmp) { laneAmp = new fx::FxAmp; laneAmp->prepare(kRate); }
+    laneAmpHolder = fx::lane::LaneFxPool::kFreeAmp;
+    lanePool.setAmps(laneAmp, &laneAmpHolder, 1);
     lanePool.init(kRate, laneLines, cap::kLaneFx);
     laneChain.init(&lanePool);
-    fx::lane::Settings s;
+    laneChain.shed(0, 0);
+    fx::lane::Settings s = {};
     int k = 0;
     for (const core::UnitId id : effects) {
         s.rec[k].effect = id;
@@ -586,7 +596,7 @@ void voicesPrepare() {
     delete scope;
     scope = nullptr;
     app::makeVoiceStressProject(voicesPj);
-    voices = new audio::Instrument;
+    voices = dryInstrument();
     voices->init(44100.0, voicesPj, voicesTp, stressLib);
     voices->setLoadSource([] { return 1.0f; });
     voicesTp.playing = 1;
@@ -617,7 +627,7 @@ void kitPrepare() {
     kitTp.kit.staged = &kitStaged;
     delete voices;   // (stress.voices has run, and the emulated board's memory is nearly full)
     voices = nullptr;
-    kitInst = new audio::Instrument;
+    kitInst = dryInstrument();
     kitInst->init(44100.0, kitPj, kitTp, stressLib);
     kitTp.playing = 1;
     kitTp.playGen = 1;
@@ -657,7 +667,7 @@ void songKitPrepare() {
     songKitTp.kit.staged = &songKitStaged;
     songKitTp.songKit.home = &songKitOwn;
     songKitTp.songKit.ready = 2;
-    songKitInst = new audio::Instrument;
+    songKitInst = dryInstrument();
     songKitInst->init(44100.0, songKitPj, songKitTp, stressLib);
     songKitTp.startRow = 0;
     songKitTp.songPlaying = 1;
@@ -693,7 +703,7 @@ void songPrepare() {
     songKitInst = nullptr;
     delete kitInst;
     kitInst = nullptr;
-    songInst = new audio::Instrument;
+    songInst = dryInstrument();
     songInst->init(44100.0, songPj, songTp, stressLib);
     songTp.playing = 1;
     songTp.playGen = 1;
@@ -727,7 +737,7 @@ void cardScene(uint16_t id) {
     for (int i = 0; i < kCardSlots; ++i) app::rowSlotInsert(cardPj, i, 0);
     app::rowEventAdd(cardPj, 1, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
     delete cardInst;   // (stress.card's, when this is stress.replay: the emulated board has no room for one more)
-    cardInst = new audio::Instrument;
+    cardInst = dryInstrument();
     cardInst->init(44100.0, cardPj, cardTp, stressLib);
     cardTp.startRow = 0;
     cardTp.songPlaying = 1;
@@ -782,7 +792,7 @@ void knobsPrepare() {
     for (int i = 0; i < 4; ++i) for (int l = 0; l < cap::kLanes; ++l) glides({knobsPj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l});   // count-ok: an engine's first knobs
     delete cardInst;   // (stress.replay has run: there is not room for one more beside it)
     cardInst = nullptr;
-    knobsInst = new audio::Instrument;
+    knobsInst = dryInstrument();
     knobsInst->init(44100.0, knobsPj, knobsTp, stressLib);
     knobsTp.startRow = 0;
     knobsTp.songPlaying = 1;
@@ -858,7 +868,7 @@ void retunePrepare() {
     stressScene();
     app::makeStressProject(knobsPj);
     for (app::Sound& so : knobsPj.sounds) if (so.engine != core::unit::Sampler) app::makeSound(so, core::unit::Modal, engines::paramsOf);
-    retuned = new audio::Instrument;
+    retuned = dryInstrument();
     retuned->init(44100.0, knobsPj, retuneTp, stressLib);
     retuned->setLoadSource([] { return retuneLoad; });
     retuneTp.playing = 1;
@@ -914,7 +924,7 @@ void mixPrepareWith(bool movers) {
                 m = app::moverOn(app::moverWave((audio::Wave)((l + i) % audio::kWaves)), kTo[i], 500);
                 m.rate = (int16_t)(i & 1 ? -300 - 40 * l : core::kTicksPerBar >> i);   // count-ok: some by the bar, some in Hz
             }
-    mixed = new audio::Instrument;
+    mixed = dryInstrument();
     mixed->init(44100.0, cardPj, mixTp, stressLib);
     cardPj.fx.comp[0] = 1;
     cardPj.fx.slots[0] = app::SLOT_CHORUS;
@@ -1368,10 +1378,14 @@ const Kernel kKernels[] = {
     {"fx.lane.room", [] { laneFx({core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.chorus", [] { laneFx({core::unit::LaneChorus}); }, laneFxBlock},
     {"fx.lane.crush", [] { laneFx({core::unit::LaneCrush}); }, laneFxBlock},
+    {"fx.lane.amp", [] { laneFx({core::unit::LaneAmp}); }, laneFxBlock},
+    {"fx.lane.amp.lite", [] { laneFx({core::unit::LaneAmp}); laneChain.shed(0, 1); }, laneFxBlock},
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
     {"fx.scope", scopeSetup, scopeBlock},
     {"fx.strip", stripSetup, stripBlock},
+    {"fx.grit", [] { grit.reset(); grit.set(500, 400, 300); memcpy(outL, inL, sizeof outL); memcpy(outR, inR, sizeof outR); },   /* the mix's DRIVE, BITS and RATE, all three */
+     [] { grit.process(outL, outR, gritL, gritR, kBlock, kRate); }},
     {"pool.tailrung", rungPrepare, rungRun, kRuns, true},
     {"resolver.idle", resolverPrepare, [] { resolver.recompose(); }},
     {"resolver.note", resolverPrepare, resolverNote},

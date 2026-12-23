@@ -182,6 +182,25 @@ WIDTH: The whole mix, from mono to extra wide.
 [MIX FILTER]
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
 RESO: Rings at the filter's edge.
+DRIVE: Warm at first, then dirty, about as loud as before.
+BITS: Fewer bits: grainy, then broken.
+RATE: A lower sample rate: hollow, then ringing.
+
+[MIX COMP]
+THRESH: How loud the mix gets before it's held down.
+RATIO: How firmly it's held.
+ATTACK: How soon it takes hold. Slower lets the front of each hit through.
+RELEASE: How soon it lets go.
+LOW CUT: Keeps the bass from setting it off.
+MAKE-UP: Turns the result back up.
+COMP: How much of it you hear. All the way down is off.
+
+[MIX PUMP]
+PUSHED BY: The lane that pushes the others down each time it plays.
+LENGTH: How long the others take to come back up.
+FOLLOW: Softer hits push less.
+DEPTH: Scales every lane's PUMP at once.
+PUMP: How far the lane you picked goes down.
 
 [MIX EFFECT A]
 TIME: The time between echoes: the lengths that follow the tempo, then free time.

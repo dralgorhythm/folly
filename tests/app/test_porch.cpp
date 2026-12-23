@@ -3,6 +3,7 @@
 // Run: ctest --test-dir tests/build -R porch
 #include <fstream>
 
+#include "core/PictureId.h"
 #include "ScreenStates.h"
 #include "app/LedRules.h"
 #include "board/Lcd.h"

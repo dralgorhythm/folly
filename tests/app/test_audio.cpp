@@ -1230,6 +1230,23 @@ static void testMidi(SampleLib* lib) {
         send(Off, 1, 60, 0);
         r.run(2000);
         ok(r.inst->activeVoices(0) == 0, "and its note-off ends it");
+        r.pj->sounds[7].midiCh = 12;
+        const auto movedBy = [&](int lane, int vel) {   // VEL as a mover's source: the key's own, as a step's is
+            r.pj->sounds[lane].movers[0] = moverOn(MSRC_VEL, MTGT_LEVEL, 1000, MFOL_PER_HIT);
+            const int ch = lane ? 12 : 1;
+            send(On, ch, 60, vel);
+            r.run(200);
+            const float v = r.inst->moverNow(lane, 0).out;
+            send(Off, ch, 60, 0);
+            r.run(2000);
+            r.pj->sounds[lane].movers[0] = Mover{};
+            r.run(2000);
+            return v;
+        };
+        for (const int lane : {0, 7}) {
+            const float soft = movedBy(lane, 30), hard = movedBy(lane, 120);
+            ok(fabsf(soft - 30 / 127.0f) < 0.02f && fabsf(hard - 120 / 127.0f) < 0.02f, "a key's VEL reaches its mover on lane " + std::to_string(lane + 1) + ": " + std::to_string(soft) + ", " + std::to_string(hard));
+        }
         send(On, 1, 62, 100);
         send(On, 1, 64, 0);   // velocity 0 = off (for a note never on: nothing)
         r.run(100);
@@ -2074,6 +2091,48 @@ static void testVoiceAdmission(SampleLib* lib) {
     }
 }
 
+// A lane's effects are heard as the song has them: from the first note, and after a change while it plays.
+static void testLaneSlots(SampleLib* lib) {
+    constexpr int kBeat = 44100 / 32 / 2;   // blocks, at 120 BPM
+    const fx::lane::Record crush{core::unit::LaneCrush, {1000, 0, 900, 900}};
+    const auto begin = [](InstRig& r) {
+        r.pj->sounds[0].mute = 0;
+        r.tp.playing = 1; r.tp.playGen = 1;
+    };
+    const auto apart = [&](const InstRig& x, const InstRig& y, int beat, int beats) {   // how far x is from y there, of y
+        double d = 0, e = 0;
+        for (size_t i = (size_t)beat * kBeat * 32, n = i + (size_t)beats * kBeat * 32; i < n; ++i) { d += (x.L[i] - y.L[i]) * (x.L[i] - y.L[i]); e += y.L[i] * y.L[i]; }
+        return e > 0 ? sqrt(d / e) : -1.0;
+    };
+    InstRig dry(lib), held(lib), turned(lib);
+    held.pj->sounds[0].slots.rec[1] = crush;
+    held.inst->init(44100.0, *held.pj, held.tp, *lib);
+    for (InstRig* r : {&dry, &held, &turned}) { begin(*r); r->run(4 * kBeat); }
+    turned.pj->sounds[0].slots.rec[1] = crush;
+    held.pj->sounds[0].slots = {};
+    for (InstRig* r : {&dry, &held, &turned}) r->run(8 * kBeat);
+    ok(apart(held, dry, 0, 4) > 0.02, "a song's effects are on from its first note: " + std::to_string(apart(held, dry, 0, 4)));
+    ok(apart(turned, dry, 0, 4) == 0.0, "a lane without any plays as it always did");
+    ok(apart(turned, dry, 8, 4) > 0.02, "one put in while it plays is heard: " + std::to_string(apart(turned, dry, 8, 4)));
+    ok(apart(held, dry, 8, 4) < 1e-4, "and gone when it is taken out: " + std::to_string(apart(held, dry, 8, 4)));
+}
+
+// A song loaded over one full of effects (BoardServices afterLoad): the lines are emptied for its effects, not for the last song's, which would take them back.
+static void testSlotsOfALoadedSong(SampleLib* lib) {
+    InstRig r(lib);
+    for (int l = 0; l < cap::kLaneFxRunning / cap::kLaneFx; ++l) for (fx::lane::Record& e : r.pj->sounds[l].slots.rec) e = {core::unit::LaneDelay, {800}};
+    const auto laid = [&] {
+        bool same = true;
+        for (int l = 0; l < cap::kLanes; ++l) same = same && !memcmp(&r.inst->effects().lanes().settings(l), &r.pj->sounds[l].slots, sizeof(fx::lane::Settings));
+        return same;
+    };
+    r.run(cap::kLanes);
+    ok(laid(), "every lane's effects are looked at within a block a lane");
+    for (Sound& so : r.pj->sounds) { so.slots = {}; so.slots.rec[0] = {core::unit::LaneRoom, {500}}; }
+    r.inst->clearFx();
+    ok(laid(), "a loaded song's effects are in before the lines are emptied");
+}
+
 static void testFxInstrument(SampleLib* lib) {
     {   // under load the governor walks the ladder, and the effects go first: reverb off, then the rest
         InstRig r(lib);
@@ -2095,25 +2154,22 @@ static void testFxInstrument(SampleLib* lib) {
     }
     {   // the effects in a lane's slots go under load and come back when there is room
         InstRig r(lib);
-        std::vector<uint32_t> lines(cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t)));
-        r.inst->setLaneLines(lines.data(), cap::kLaneFx);
-        r.inst->init(44100.0, *r.pj, r.tp, *lib);
         static float load;
         load = 0.3f;
         r.inst->setLoadSource([]() { return load; });
         r.inst->setAutoDegrade(true);
-        fx::lane::Settings s;
+        fx::lane::Settings s = {};
         const core::UnitId put[] = {core::unit::LaneCrush, core::unit::LaneRoom, core::unit::LaneDelay};
         for (int i = 0; i < cap::kLaneFx; ++i) {
             s.rec[i].effect = put[i];
             fx::lane::defaults(*fx::lane::find(put[i]), s.rec[i].v);
             s.rec[i].v[fx::lane::WET] = 500;
         }
-        float units[cap::kLaneFx];
-        fx::lane::unitsOf(s, units);
+        const fx::lane::Units cost = fx::lane::unitsOf(s);
+        const float* const units = cost.full;
         ok(units[1] > units[2] && units[2] > units[0] && units[0] > 0.0f, "ROOM costs the most, then DELAY, then CRUSH");
         r.pj->sounds[0].mute = 0;
-        r.inst->setLaneFx(0, s);
+        r.pj->sounds[0].slots = s;
         r.tp.playing = 1; r.tp.playGen = 1;
         const fx::lane::LaneRack& rack = r.inst->effects().lanes();
         const auto most = [&](int blocks) { float c = 0.0f; while (blocks-- > 0) { r.run(1); c = std::max(c, rack.cost(0)); } return c; };   // (an effect sleeps between hits)
@@ -3309,6 +3365,28 @@ static void testLiveControls(SampleLib* lib) {
             printf("  the sampler's LFO, place %d shape %d: as a mover %.5f away, without it %.5f; level %+.2f dB\n", dest, w, left, moves, 20 * log10(rmsOf(now) / rmsOf(was)));
             ok(left < 0.5 * moves && fabs(20 * log10(rmsOf(now) / rmsOf(was))) < 0.3, "a mover does what the sampler's LFO did");
         }
+    for (int dest = 0; dest < 2; ++dest) {   // hits that overlap, each with its own place in the wave, as the old LFO had: told in 10 ms windows (#1318)
+        const auto two = [&](int depth, bool mover) {
+            return oneNote([&](Project& p) {
+                drum(p);
+                auto l = laneEd(p, 0, 7);
+                l.smpParam(PG_SMP, 3) = 2; l.smpParam(PG_SMP, 1) = 20; l.smpParam(PG_SMP, 2) = 60;   // (a loop held for the whole run, so the first still rings under the second)
+                p.sounds[7].voices = 2;
+                l.st[0].gate = l.st[8].gate = gateOf(24 * kGatePerStep);
+                l.st[8].vel = 1;   // (all but silent: what is told is the first)
+                l.smpParam(PG_SFLT, 1) = 70; l.smpParam(PG_MOD, 0) = 25; l.smpParam(PG_MOD, 1) = (int16_t)depth; l.smpParam(PG_MOD, 2) = (int16_t)dest;
+                if (mover) ok(oldLfoMoves(p, 7) == OldLfo::Moved, "it moves");
+            }, lib, 7, 2);
+        };
+        const std::vector<float> was = two(127, false), now = two(127, true);
+        double worst = 0;
+        for (size_t at = 44100; at + 441 < was.size(); at += 441) {
+            const std::vector<float> a(was.begin() + (long)at, was.begin() + (long)at + 441), b(now.begin() + (long)at, now.begin() + (long)at + 441);
+            if (rmsOf(a) > 0.001) worst = std::max(worst, fabs(20 * log10(rmsOf(b) / rmsOf(a))));
+        }
+        printf("  the sampler's LFO under overlapping hits, place %d: as a mover the worst 10 ms is %.2f dB away\n", dest, worst);
+        ok(worst > 0.0 && worst < 1.0, "a hit that still rings keeps its own mover");
+    }
     changes("MOD ENV AMT+", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_MOD, 5) = 127; }, dry, drum, 7);
     changes("sampler GRIT DRIFT", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 3) = 127; }, dry, drum, 7);
     {   // DRIFT on a sampler lane is each hit's own (W18): at 0 two hits of one step are the same sound, turned up they are not, and a run replays
@@ -3903,6 +3981,8 @@ int main() {
     testReviewFindings(&lib);
     testMidi(&lib);
     testFxSection();
+    testLaneSlots(&lib);
+    testSlotsOfALoadedSong(&lib);
     testFxInstrument(&lib);
     testVoiceAdmission(&lib);
     testSevenParts(&lib);

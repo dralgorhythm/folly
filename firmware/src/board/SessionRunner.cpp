@@ -190,15 +190,9 @@ static void partLine(uint32_t now) {
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
 }
 
-// #1239: what each lane's three slots hold in this part. No song has them yet (#1240), so the runner lays them on the instrument itself
+// #1239: what each lane's three slots hold in this part, as a song would hold them
 static void layPartSlots() {
-    for (int l = 0; l < cap::kLanes; ++l) {
-        const fx::lane::Settings s = slotLoad(gS->parts.at(), l);
-        const uint32_t was = __get_PRIMASK();   // (the render interrupt reads them)
-        __disable_irq();
-        instrument.setLaneFx(l, s);
-        __set_PRIMASK(was);
-    }
+    for (int l = 0; l < cap::kLanes; ++l) project->sounds[l].slots = slotLoad(gS->parts.at(), l);
 }
 
 void sessionService(uint32_t now, uint32_t presentMaxUs) {
@@ -496,7 +490,6 @@ void sessionLoaded(const CrashRecord& crash, Card::Work work) {
 
 void sessionPrepare() {
     if (!kBoardSessions) return;
-    if (gRun && gRun->parts == SessionParts::Slots) instrument.setLaneLines(new uint32_t[(size_t)cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))], cap::kLaneFxRunning);   // (before the instrument starts)
     if (gRun || gRunDone) gS = new SessionState;   // (done too: the end message keeps its time here)
     if (gRun) sessionCard();
 }

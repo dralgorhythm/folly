@@ -42,27 +42,28 @@ uint8_t targetOf(const KnobRef& k, const Sound& s) {
 }
 }  // namespace
 
-// MOD opens on a lane that still plays PRISM's own LFO, which no page shows: it becomes a mover, or a line says what keeps it.
-void Ui::oldLfo() {
-    if (ps.mode != Mode::Movers || !hasOldLfo(sound().engine, sound().params)) return;
+// MOD opens on a lane that still plays its old LFO, which no page shows: it becomes a mover, or a line says what keeps it. With something to redo it
+// waits for the first turn on the page (`turned`), which ends that anyway: to look at a page costs nothing.
+void Ui::oldLfo(bool turned) {
+    if (ps.mode != Mode::Movers || !hasOldLfo(sound().engine, sound().params) || (undo_.redos() && !turned)) return;
     app::OldLfo now;
     {
         const AudioHold hold(engine_);
         now = oldLfoMoves(pj_, ps.sel);
     }
+    if (now == app::OldLfo::Moved && !turned) undo_.name("OLD LFO");
     if (now == app::OldLfo::Set) say(Toast::OldLfo);
     if (now == app::OldLfo::Full) say(Toast::MoversBusy);
 }
 
 void Ui::aimTurn(int enc, const Bind& bd, int d, const char* name) {
-    if (aimed_.enc != enc) {   // another knob than the last click's: what is it?
+    if (aimed_.at != whichKnob(enc)) {   // another knob than the last click's, or the same on another lane or page: what is it?
         const KnobRef k = knobOf(bd, d, name);
-        aimed_.enc = (int8_t)enc;
         if (k.kind && k.unit == core::unit::Colour && k.at < kLanes && k.at != ps.sel) selectLane(k.at);   // (MIX: the lane whose knob it is)
-        aimed_.target = targetOf(k, sound());
+        aimed_ = {whichKnob(enc), targetOf(k, sound())};
     }
     if (aimed_.target == kNoTarget || !moversMode_.reaches(aimed_.target)) { say(Toast::MoverCant, name); return; }
-    undo_.begin(clock_.nowMs(), Undo::kRunKnob | (uint32_t)enc | 63u << 8 | (uint32_t)ps.sel << 14);   // (63: no page's number)
+    undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | 1u << 28);   // (28: a bit no other turn has)
     undo_.name("MOD");
     const int i = moversMode_.aim(aimed_.target, d);
     dirty();

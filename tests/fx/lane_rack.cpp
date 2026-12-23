@@ -31,7 +31,7 @@ struct Rig {
         s->apply(f, bpm);
     }
     void put(int lane, core::UnitId effect, int wet) {
-        fx::lane::Settings w;
+        fx::lane::Settings w = {};
         w.rec[0].effect = effect;
         fx::lane::defaults(*fx::lane::find(effect), w.rec[0].v);
         w.rec[0].v[fx::lane::WET] = (int16_t)wet;
@@ -91,10 +91,12 @@ int main() {
         a.gain[1] = 1.0f;
         a.play(0, 12.0f);
         ok(!a.s->ringing(), "and in the end it sleeps");
+        const float asleep = a.s->asleepUnits();
         a.play(2, 1.0f);
+        ok(asleep > 0.3f && a.s->asleepUnits() == 0.0f, "the governor hears of it before the hit that wakes it, not after");
         a.s->clear();
         ok(!a.s->ringing() && peak(a.play(0, 0.5f)) == 0.0f, "cleared: no echo is left");
-        a.s->setLane(1, fx::lane::Settings());
+        a.s->setLane(1, fx::lane::Settings{});
         a.play(0, 0.1f);
         ok(!a.s->active(), "the slot emptied: the section has nothing to do again");
     }
@@ -105,7 +107,7 @@ int main() {
             for (int l = 0; l < 4; ++l) used.put(l, unit::LaneDelay, 1000);
             used.play(15, 1.0f);
             used.s->clear();
-            for (int l = 0; l < 4; ++l) used.s->setLane(l, fx::lane::Settings());
+            for (int l = 0; l < 4; ++l) used.s->setLane(l, fx::lane::Settings{});
             used.at = 0;
             for (Rig* g : {&used, &fresh}) g->put(5, next, 1000);
             const std::vector<float> a = used.play(32, 0.6f), b = fresh.play(32, 0.6f);
@@ -126,6 +128,24 @@ int main() {
         on(a, got, 0.2f);
         printf("     sharpest corner %.5f\n", corner(got));
         ok(peak(got) > 0.1f && corner(std::vector<float>(got.begin() + 8 * kBlock, got.end())) < 0.004f, "WET opened under a held tone: no edge in what comes out");
+    }
+    {   // there are cap::kAmpSlots amps, for the parts' own and the slots' together
+        Rig a;
+        for (int p = 0; p < cap::kAmpSlots; ++p) a.f.amp[p][0] = 2;   // count-ok: CRUNCH
+        a.play(1, 0.1f);
+        const uint8_t all = a.s->ampHeld();
+        a.put(5, unit::LaneAmp, 1000);
+        a.play(1 << 5, 0.3f);
+        const bool waits = a.s->lanes().cost(5) == 0.0f && a.s->ampHeld() == all;
+        a.f.amp[0][0] = 0;   // a part lets go
+        a.play(1 << 5, 0.3f);
+        ok(waits && a.s->lanes().cost(5) > 0.0f, "an AMP in a slot waits for one a part has, and takes it when the part lets go");
+        a.f.amp[0][0] = 2;   // count-ok: and wants it back
+        a.play(1, 0.3f);
+        const bool dry = !(a.s->ampHeld() & 1);
+        a.s->setLane(5, fx::lane::Settings());
+        a.play(1, 0.3f);
+        ok(dry && (a.s->ampHeld() & 1), "... and the other way round");
     }
     {   // the shared REVERB hears the lane with its effect on it
         Rig a;

@@ -12,6 +12,8 @@ constexpr UnitId kNoUnit = 0;   // "missing": silent, and kept as-is on save. Ne
 // The one allocation home for unit ids, unique across every kind (engines, FX, worlds, cards, listen sources, ...).
 // Append only: one `constexpr UnitId Name = N;` per line, N above every id before it. A unit that goes away keeps its
 // line (mark it `// retired`) so its id is never handed out again. tests/core/check_ids.py holds this list to main's.
+// The numbers of pictures that are no unit (a place of FINDS, an effect's scene) come from the same run of numbers and are in core/PictureId.h,
+// which only the drawing code includes: a new id here or there is above every id in both (check_ids.py reads the two as one list).
 namespace unit {
 constexpr UnitId Cathode = 1;      // the synth's sound pages (OSC1 .. MOD); the Cathode engine row keeps it after the cutover
 constexpr UnitId SoundGlobal = 2;   // a sound's GLOBAL page (today a part's)
@@ -42,23 +44,11 @@ constexpr UnitId FxPunch = 26; // fx/FxPunch.cpp, the PUNCH slot on the whole mi
 constexpr UnitId FxSlot = 27;  // the send slots' assignment (X10b: which shared effect slot A and B hold; app::FX_SLOTS)
 constexpr UnitId Grain = 28;  // engines/Grain.cpp (N06 #155)
 constexpr UnitId Movers = 29;  // the MOD page's place: a lane's four movers (W100)
-constexpr UnitId FindsBeach = 30;   // no unit: the number of a picture (gfx/pages/Finds.cpp)
-constexpr UnitId Evening = 31;  // no unit either: the shore of the knock (gfx/KnockFace.cpp)
-constexpr UnitId FindsVillage = 32;   // as FindsBeach
-constexpr UnitId FindsWoods = 33;
-constexpr UnitId FindsLake = 34;
 constexpr UnitId LaneDelay = 35;   // fx/lane/Delay.cpp: an effect a lane holds (fx/lane/LaneFx.h), as the three below
 constexpr UnitId LaneRoom = 36;
 constexpr UnitId LaneChorus = 37;
 constexpr UnitId LaneCrush = 38;
-constexpr UnitId Theatre = 39;  // the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
-constexpr UnitId Porch = 40;   // as Evening, its other side (gfx/KnockFace.cpp)
-constexpr UnitId RiceHill = 41;   // CRUSH (gfx/scenes/EffectScenes.h)
-constexpr UnitId Forge = 42;      // AMP
-constexpr UnitId CiderPress = 43; // COMP, and its cast
-constexpr UnitId SunField = 44;   // PUMP, and its cast
-constexpr UnitId Fountains = 45;  // EQ
-constexpr UnitId Lavender = 46;   // PHASER
+constexpr UnitId LaneAmp = 47;   // fx/lane/Amp.cpp: an effect a lane holds, as LaneDelay
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and
