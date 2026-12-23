@@ -31,7 +31,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
-import engine_presets as presets, starters  # noqa: E402
+import engine_presets as presets, movers, starters  # noqa: E402
 from phrase_level import bench  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "kits", "card.json")
@@ -61,60 +61,12 @@ class Source:
         self.bank = int(re.search(r"kKitBank\s*= (\d+)", open(os.path.join(REPO, "firmware/src/core/capacity/Kits.h")).read()).group(1))
         views = re.search(r"enum FxView[^{]*\{([^}]*)\}", open(os.path.join(REPO, "firmware/src/app/FxParams.h")).read()).group(1)
         self.views = [v.strip() for v in views.split(",")]
-        self.points = {}   # each engine's own targets, in order
-        for f in os.listdir(os.path.join(REPO, "firmware/src/engines")):
-            names = re.findall(r'\{"([A-Z ]+)", (?:kSmooth \| )?kPerHit \| kPerBar,', open(os.path.join(REPO, "firmware/src/engines", f)).read())
-            if names:
-                self.points[os.path.splitext(f)[0].upper()] = names
+        self.points = movers.points()   # each engine's own targets, in order
 
 
 def spec_of(snd):
     """The engine preset (tools/engine_presets.py's shape) behind a sound that is not a sampler's, or None."""
     return snd["preset_spec"] if "preset_spec" in snd else {"id": 0, "name": "", "role": snd["role"], "sound": snd["sound"], "set": snd.get("set")}
-
-
-WAVES = ("SINE", "TRIANGLE", "SAW", "SQUARE", "PLUCK", "RANDOM", "WANDER")   # audio/Waves.h
-STARTS, FOLLOWS, TARGETS = ("SONG", "NOTE", "ONCE", "HOLD"), ("SMOOTH", "HIT", "BAR"), ("PITCH", "FILTER", "LEVEL", "PAN", "SEND A", "SEND B")
-READINGS = ("TENSION", "PHASE", "SPREAD")   # what every World gives, in its order (worlds/*.cpp)
-READS = {"BAR": 96, "BEAT": 97, "ENERGY": 98, "VEL": 104, "VALUE": 105, "WHEEL": 106, "TOUCH": 107}   # app/Mover.h; the first three are world zero's (docs/DESIGN.md)
-BAR_TICKS = 384   # core/Tick.h
-
-
-def ticks_of(every):
-    """"4 BARS", "1 BAR", "1/8", with T a third shorter or . half as long again -> ticks, or None."""
-    m = re.fullmatch(r"(\d+) BARS?|1/(\d+)([T.]?)", str(every))
-    if not m:
-        return None
-    t = int(m[1]) * BAR_TICKS if m[1] else BAR_TICKS / int(m[2]) * {"": 1, "T": 2 / 3, ".": 1.5}[m[3]]
-    return int(t) if t == int(t) and BAR_TICKS / 32 <= t <= 8 * BAR_TICKS else None
-
-
-def mover_of(m, engine, points):
-    """A mover as stored, app/Mover.h's nine numbers. ValueError: what is wrong with it."""
-    odd = set(m) - {"wave", "every", "hz", "start", "skew", "phase", "fade", "from", "follow", "to", "depth"}
-    if odd or ("wave" in m) == ("from" in m):
-        raise ValueError("%r is not a mover's, or it has not one of wave and from" % sorted(odd))
-    own = ["%s %s" % (engine, n) for n in points.get(engine, ())]
-    if m.get("to") not in TARGETS + tuple(own):
-        raise ValueError("to is one of %s" % ", ".join(TARGETS + tuple(own)))
-    if m["to"] == "PITCH" and engine == "STRING":
-        raise ValueError("STRING does not bend: PITCH moves nothing there")
-    to = own.index(m["to"]) if m["to"] in own else 64 + TARGETS.index(m["to"])
-    v = {k: m.get(k, 0) for k in ("depth", "skew", "phase", "fade")}
-    for k, (lo, hi) in {"depth": (-1000, 1000), "skew": (-1000, 1000), "phase": (0, 999), "fade": (0, 10000)}.items():
-        if type(v[k]) is not int or not lo <= v[k] <= hi:
-            raise ValueError("%s is %d..%d" % (k, lo, hi))
-    if not v["depth"]:
-        raise ValueError("no depth: it moves nothing")
-    if "wave" in m:
-        rate = ticks_of(m["every"]) if "every" in m else -round(m.get("hz", 0) * 100)
-        if m["wave"] not in WAVES or "follow" in m or not rate or rate < -4000 or ("every" in m) == ("hz" in m) or m.get("start", "SONG") not in STARTS:
-            raise ValueError("a wave is one of %s, `every` up to 8 BARS or `hz` up to 40, start one of %s" % (", ".join(WAVES), ", ".join(STARTS)))
-        return [1 + WAVES.index(m["wave"]), to, STARTS.index(m.get("start", "SONG")), 0, v["depth"], rate, v["skew"], v["phase"], v["fade"]]
-    world = re.fullmatch(r"WORLD ([AB]) (%s)" % "|".join(READINGS), m["from"])
-    if not world and m["from"] not in READS or m.get("follow", "SMOOTH") not in FOLLOWS or set(m) & {"every", "hz", "start", "skew", "phase", "fade"}:
-        raise ValueError("from is WORLD A or B and TENSION, PHASE or SPREAD, or one of %s, follow one of %s" % (", ".join(READS), ", ".join(FOLLOWS)))
-    return [32 + "AB".index(world[1]) * 8 + READINGS.index(world[2]) if world else READS[m["from"]], to, 0, FOLLOWS.index(m.get("follow", "SMOOTH")), v["depth"], 0, 0, 0, 0]
 
 
 def is_break(f):
@@ -156,7 +108,7 @@ def lines_of(kit, src):
                 out.append("s %s\t%s\t%s" % (page, knob, v))
         if sample_of(s):
             out.append("sample " + sample_of(s))
-        out += ["m " + " ".join(map(str, mover_of(m, engine_of(s, src), src.points))) for m in s.get("movers", ())]
+        out += ["m " + " ".join(map(str, movers.mover_of(m, engine_of(s, src), src.points))) for m in s.get("movers", ())]
     return out
 
 
@@ -197,7 +149,7 @@ def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD 
                 errs.append("%s: a lane has %d movers" % (st, MOVERS))
             for m in s.get("movers", ()):
                 try:
-                    mover_of(m, eng, src.points)
+                    movers.mover_of(m, eng, src.points)
                 except ValueError as e:
                     errs.append("%s: mover: %s" % (st, e))
             if s["role"] == "chord" and eng in ONE_NOTE:
@@ -284,10 +236,17 @@ def song_of(kit, src):
 
 
 def check_heard(data, src, errs):
-    """Every mover is heard in the kit's song: without it the lane is another sound."""
+    """Every mover is heard in the kit's song: without it the lane is another sound. A preset's are tried in the first kit with a lane of its role."""
     kits = [k for k in data["kits"] if any(s.get("movers") for s in k["sounds"])]
+    for p in src.presets.values():
+        if p.get("movers"):
+            k = next(k for k in data["kits"] if any(s["role"] == p["role"] for s in k["sounds"]))
+            lane = next(i for i, s in enumerate(k["sounds"]) if s["role"] == p["role"])
+            kits.append(dict(k, song=song_of(k, src), name="%s with %s" % (k["name"], p["name"]), sounds=[
+                {"role": p["role"], "preset": p["id"], "voices": p.get("voices", 1), "movers": [m for m in p["movers"] if m.get("from") not in movers.HANDS]}
+                if i == lane else {n: v for n, v in s.items() if n != "movers"} for i, s in enumerate(k["sounds"])]))
     def run(k):
-        c = song_of(k, src)
+        c = k.get("song") or song_of(k, src)
         return bench(lines_of(k, src) + ["heard %d %.3f" % (c["id"], 8 * 240 / c["brief"]["bpm"])])
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         runs = list(pool.map(run, kits))
