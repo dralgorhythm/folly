@@ -229,7 +229,7 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 127 with CYCLE 2: loops identical");
 }
 
-// The demo deputy's additions (kernel-bounds.md, 2026-12-21).
+// The demo deputy's additions (2026-12-21).
 static void testDeputyAdditions() {
     // Velocity monotone in brightness.
     for (int a = 0; a < 255; ++a) CHECK(cn::velOf((uint8_t)a) >= cn::velOf((uint8_t)(a + 1)), "velocity rises from mag %d to %d", a, a + 1);

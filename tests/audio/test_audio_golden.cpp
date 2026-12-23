@@ -342,7 +342,7 @@ int main(int argc, char** argv) {
         if (only) for (const auto& [name, g] : golden) if (!next.count(name)) next[name] = g;
         FILE* f = fopen((dir() + "/index.txt").c_str(), "w");
         if (!f) { printf("FAIL cannot write %s/index.txt\n", dir().c_str()); return 1; }
-        fprintf(f, "# scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs a line in docs/CHANGE_MANIFEST.md\n");
+        fprintf(f, "# scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs a file in docs/manifest/\n");
         fprintf(f, "# toolchain %s\n", here.c_str());
         for (const auto& [name, g] : next) {
             if (std::isinf(g.tolDb)) fprintf(f, "%s %zu %016llx exact\n", name.c_str(), g.frames, (unsigned long long)g.hash);

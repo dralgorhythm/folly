@@ -431,7 +431,7 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
-// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Grain engine (N06)"), on the built-in samples (app/SampleLib.cpp, in order:
+// The presets the kernel bounds pin (tests/engines/test_grain.cpp), on the built-in samples (app/SampleLib.cpp, in order:
 // 7 Crash, 8 Conga, 10 Bass Stab, 6 Hat Open), which every device has with no card in it.
 //               SMP  POS SPRAY SCAN SIZE DENS  REV GAIN | TUNE DET SHIM WIDTH ATK  DEC  SUS  REL
 const Preset kPresets[] = {

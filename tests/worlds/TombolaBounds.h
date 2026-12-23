@@ -1,4 +1,4 @@
-// Tombola groove bounds (docs/KERNEL_BOUNDS.md, "Tombola (W07)"), written by the W07 stream from audit 03 §3.1 and
+// Tombola groove bounds, written by the W07 stream from audit 03 §3.1 and
 // design L19 before the kernel, since no demo set uses Tombola (T2 picked Fireflies and Sandpile); the demo deputy owns
 // them from here. A golden may only be pinned inside them; a preset that sounds right but breaks one goes back to the
 // demo deputy, never a wider number here.
@@ -42,7 +42,7 @@ constexpr int kShakeWithinTicks = 96;
 // Energy: at least two ranks in every preset (so Energy thins it), and hits at level e are a subset of hits at e + 1.
 constexpr int kRanksMin = 2;
 
-// Every world (kernel-bounds.md): each reading moves at least this % of full scale over kReadingBars in at least one preset.
+// Every world: each reading moves at least this % of full scale over kReadingBars in at least one preset.
 constexpr int kReadingMovePct = 15, kReadingBars = 8;
 
 // Contract rules: no channel under the 6-tick gap (the host drops nothing); velocity <= 127; state <= cap::kWorldBytes;

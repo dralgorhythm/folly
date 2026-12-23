@@ -14,7 +14,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DESIGN = "docs/DESIGN.md"
 SCOPE = re.compile(r"^(firmware/src/|tests/|tools/|web/(src|tools|test)/|docs/|README\.md$|AGENTS\.md$|\.claude/)")
 # docs/BOARD_TESTING.md keeps where each card's raw log lies: evidence for a result that is written beside it.
-SKIP = re.compile(r"^(tests/ref/|docs/manifest/|docs/CHANGE_MANIFEST\.md$|tools/(doc_refs|ci_changes)\.py$|docs/DESIGN\.md$)")
+SKIP = re.compile(r"^(tests/ref/|docs/manifest/|tools/(doc_refs|ci_changes)\.py$|docs/DESIGN\.md$)")
 OUTSIDE_OK = re.compile(r"^(docs/BOARD_TESTING\.md$|docs/INSPIRATION\.md$)")
 TEXT = re.compile(r"\.(h|cpp|c|inc|py|sh|md|txt|play|cmake|mjs|js|def)$")
 

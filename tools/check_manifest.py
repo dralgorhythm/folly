@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""The change-manifest check (docs/CHANGE_MANIFEST.md): a PR that changes a golden or loosens docs/LEDGER.md adds a line.
+"""The change-manifest check (docs/manifest/README.md): a PR that changes a golden or loosens docs/LEDGER.md adds a line.
 
     check_manifest.py [BASE]     BASE: the commit the PR is compared with (default HEAD^1: in CI's pull-request checkout,
                                  HEAD is the merge commit and HEAD^1 is the base branch's tip)
 
 Fails when a file under a golden/ folder changed, or the ledger got looser (a row removed, a floor lowered or dropped,
 a growth raised or dropped, a screen or kernel budget raised, the ITCM placed-bytes line lowered), or a feature
-joined the list of those with no example (content/data/owed_sets.txt), and docs/CHANGE_MANIFEST.md gained no filled-in row. Also fails when a manifest row was
-edited or removed: it is append-only.
+joined the list of those with no example (content/data/owed_sets.txt), and docs/manifest/ gained no filled-in row.
+Also fails when a row was edited or removed: it is append-only.
 """
 import os
 import re
@@ -19,9 +19,9 @@ import itcm_cover  # noqa: E402  (the ITCM placed-bytes line's reader)
 import mem_ratchet  # noqa: E402  (its ledger reader is the one home of the table's format)
 import sample_room  # noqa: E402  (the samples' room line's reader)
 
-MANIFEST, LEDGER = "docs/CHANGE_MANIFEST.md", "docs/LEDGER.md"
+LEDGER = "docs/LEDGER.md"
 OWED = "content/data/owed_sets.txt"   # features no preset, kit or Starter shows yet (tools/feature_sets.py): it only shrinks
-ENTRIES = "docs/manifest"   # one file per PR from 2026-12-21: two PRs' lines never touch the same file
+ENTRIES = "docs/manifest"   # one file per PR: two PRs' lines never touch the same file. (The table of before 2026-12-21 is in git at 33d15ff8.)
 GOLDEN = re.compile(r"(^|/)golden(/|$)")
 
 
@@ -45,9 +45,9 @@ def rows(text):
 
 
 def all_rows(ref):
-    """Every entry row at ref: the frozen table in CHANGE_MANIFEST.md plus each one-PR file under docs/manifest/."""
+    """Every entry row at ref: each one-PR file under docs/manifest/."""
     r = subprocess.run(["git", "grep", "-h", "|", ref, "--", f"{ENTRIES}/*.md", f":!{ENTRIES}/README.md"], capture_output=True, text=True)
-    return rows(show(ref, MANIFEST)) + rows(r.stdout)
+    return rows(r.stdout)
 
 
 def ledger_rows(text):

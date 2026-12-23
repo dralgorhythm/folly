@@ -364,7 +364,7 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
-// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "FM engine (N03)"). BELL is the demo's lane 9.
+// The presets the kernel bounds pin (tests/engines/test_fm.cpp). BELL is the demo's lane 9.
 //              RATIO FINE INDEX IDXDEC  FB VELIDX | TUNE ATK DECAY SUS  REL  CHORD
 const Preset kPresets[] = {
     {"BELL",  {2,      0,  450, 1200,    0,  400,    840,   0, 1600,   0, 300, kOff}},
