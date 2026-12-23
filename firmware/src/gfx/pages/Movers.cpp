@@ -125,8 +125,9 @@ void pool(Canvas& cv, int cx, int rx, float light) {
     sheet(rx * 5 / 8, 3, kGround - 4, 0xffce82, a);
 }
 
-// The streamer from `top` down to the ice. `wide(row)`: its width in px and `mid(row, k)`: its middle, `row` rows of 3 px old and k of the way down.
-template <class Wide, class Mid> void streamer(Canvas& cv, int top, float part, Wide wide, Mid mid) {
+// Mover `i`'s streamer from `top` down to the ice, `home` px across, a row of 3 px for each picture past. As wide as the value was; on PAN one width, and
+// hung where the balloon was then, `swing` px at most.
+void streamer(Canvas& cv, const MoverTrail& trail, int i, int top, float part, int home, int swing) {
     constexpr uint32_t kLow = 0x7a3e46, kHigh = 0xffd884;
     constexpr int kShades = 8;
     const int rows = (kGround + 3 - top) / art::kPx, y0 = top + jr(part * 3.0f);
@@ -138,8 +139,8 @@ template <class Wide, class Mid> void streamer(Canvas& cv, int top, float part, 
         if (wasW > 9) cv.fill(wasX + wasW - 3, fromY, 3, y - fromY, mix(c, 0x4a2a3a, 160));
     };
     for (int r = 0; r <= rows; ++r) {
-        const float k = (float)r / (float)rows, v = wide(r), taper = clamp01((float)(rows - r) / 6.0f);
-        const int w = jr((5.0f + 60.0f * v) * taper), x = jr(mid(r, k)) - w / 2, s = jr(v * (float)kShades), y = r ? y0 + r * art::kPx - 3 : top;
+        const float k = (float)r / (float)rows, was = trail.at(i, r), v = swing ? 0.4f : clamp01(0.5f + 0.8f * was), taper = clamp01((float)(rows - r) / 6.0f);
+        const int w = jr((5.0f + 60.0f * v) * taper), x = jr((float)home + was * (float)swing * (1.0f - k * k)) - w / 2, s = jr(v * (float)kShades), y = r ? y0 + r * art::kPx - 3 : top;
         if (w == wasW && x == wasX && s == wasS) continue;
         flush(y);
         fromY = y; wasX = x; wasW = w; wasS = s;
@@ -227,9 +228,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int size = jr(256.0f * (0.35f + 0.65f * puff)), mouth = o.lift > 0.0f ? o.y : kGround + 3 - jr((float)(kGround + 3 - kLow) * puff);
         const int bx = o.home + jr((float)(side * 84) * (1.0f - gone)) - (gone >= 1.0f ? o.home - o.x : 0) - kBasket.w * 3 / 2;
         if (o.lift > 0.05f) {
-            const auto shape = [&](int r) { return clamp01(0.5f + 0.8f * trail.at(i, r)); };
-            if (o.kind == Moves4::Pan) streamer(cv, o.y + 45, part, [](int) { return 0.4f; }, [&](int r, float k) { return (float)o.home + trail.at(i, r) * kSwing * (1.0f - k * k); });
-            else streamer(cv, o.y + 45, part, shape, [&](int, float) { return (float)o.home; });
+            streamer(cv, trail, i, o.y + 45, part, o.home, o.kind == Moves4::Pan ? kSwing : 0);
             for (int s = -1; s <= 1; s += 2) { cv.fill(o.x + s * 10 - 1, mouth - 4, 3, 12, 0x281e28); cv.fill(o.x + s * 13 - 1, mouth + 8, 3, 12, 0x281e28); }
         }
         const float level = (o.kind == Moves4::Tone ? 0.5f + o.v * 0.78f : 1.03f) * puff;
@@ -316,8 +315,7 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const int x = kHome + (kind == Moves4::Pan ? jr(v * kSwing) : 0), y = kMouth - (kind == Moves4::Pitch ? jr(v * 46.0f) : 0);
     const float level = kind == Moves4::Tone ? 0.5f + v * (float)kAmp / 216.0f : 1.03f;   // (as high in the cloth as the lamp hangs)
     pool(cv, kHome + (x - kHome) * 3 / 5, 104, 0.16f + 0.30f * clamp01(level));
-    if (kind == Moves4::Pan) streamer(cv, y + 62, part, [](int) { return 0.4f; }, [&](int r, float k) { return (float)kHome + trail.at(pick, r) * kSwing * (1.0f - k * k); });
-    else streamer(cv, y + 62, part, [&](int r) { return clamp01(0.5f + 0.8f * trail.at(pick, r)); }, [&](int, float) { return (float)kHome; });
+    streamer(cv, trail, pick, y + 62, part, kHome, kind == Moves4::Pan ? kSwing : 0);
     if (c.sheet) {
         for (int s = -1; s <= 1; s += 2) { cv.fill(x + s * 14 - 1, y - 6, 3, 17, 0x281e28); cv.fill(x + s * 17 - 1, y + 11, 3, 17, 0x281e28); }
         const Envelope e = envelope(cv, c, kBig[pick], x, y, level > 0.04f ? level : 0.04f, fire, kind == Moves4::Level ? jr(256.0f * (0.80f + 0.20f * v)) : 256, kind == Moves4::Tone);
