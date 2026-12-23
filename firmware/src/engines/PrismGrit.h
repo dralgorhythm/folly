@@ -89,11 +89,11 @@ __attribute__((noinline)) inline float capture(float x, const Coef& c) {
     return copysignf(a, x);
 }
 
-// The stage's share of a voice, in cost units (QEMU, engine.prism.va.grit and its parts, 2026-12-21): the converter 0.15, mu-law 0.29 a
-// capture per sample, LOOP ERR 0.06, DRIFT and WOW 0.02.
+// The stage's share of a voice, in cost units (the card's presets under QEMU, 2026-12-23): the converter 0.15 and 0.25 a capture per
+// sample, mu-law 0.55 a capture, LOOP ERR 0.06, DRIFT and WOW 0.02.
 inline float cost(const Coef& c) {
     if (!c.on) return 0.0f;
-    return (c.conv ? 0.15f : 0.0f) + (c.mu > 0.0f ? 0.29f * c.inc : 0.0f) + (c.loop > 0.0f ? 0.06f : 0.0f) + (c.move ? 0.02f : 0.0f);
+    return (c.conv ? 0.15f + 0.25f * c.inc : 0.0f) + (c.mu > 0.0f ? 0.55f * c.inc : 0.0f) + (c.loop > 0.0f ? 0.06f : 0.0f) + (c.move ? 0.02f : 0.0f);
 }
 
 // m samples in place (m <= the control block). Only when c.on. Out of line, as PRISM's other optional blocks: a patch without GRIT doesn't

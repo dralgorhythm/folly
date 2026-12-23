@@ -244,7 +244,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const int headW = kPad + nameW + capW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
     int marks = kLanes;
 #if DBOY_FINDS
-    if (ui.onFinds()) marks = kFindsAPlace;   // its lane keys are the place's things
+    if (ui.onFinds()) marks = ui.findsPage().onShore() ? (int)FindPlace::Count : kFindsAPlace;   // its lane keys are the places, or the place's things
 #endif
     const int w = headW + marks * kPitch + 8;
     x0 = (kWidth - w) / 2;

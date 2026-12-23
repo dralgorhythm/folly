@@ -420,7 +420,7 @@ Try a slow SINE on a pad's FILTER, RANDOM on a hat's PAN, or a bass whose bright
 
 {{shot:mix1|Ten faders.}}
 
-{{key:MIX}} shows every lane as a bar as tall as its fader, lit as high as it sounds right now. It stands left or right, where `PAN` puts it. The echoes beside it are what goes to effect A, and the light on the floor is what goes to effect B. A lane key plays its lane and picks it, and the top knobs are for that lane. The bottom ones are for the whole mix.
+{{key:MIX}} shows every lane as a bar as tall as its fader, lit as high as it sounds right now. It stands left or right, where `PAN` puts it. The echoes beside it are what goes to effect A, and the light on the floor is what goes to effect B. A lane key picks a lane, and the top knobs are for that one. While nothing plays you hear the lane too. The bottom ones are for the whole mix.
 
 To move several lanes together, hold their lane keys and turn one of the top knobs. Each lane moves from where it is, and one {{key:UNDO}} takes them all back.
 
