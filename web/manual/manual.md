@@ -380,13 +380,11 @@ That is the recorder for sound. {{key:REC}} on its own records your playing: see
 
 {{shot:colour|The same eight knobs on every lane.}}
 
-{{key:COLOUR}} is the last stop before the mixer, and it is the same for every sound.
+{{key:COLOUR}} is the last thing that happens to a sound before its effects, and it is the same for every sound. The four knobs on top are a filter, and the four below wear the sound down.
 
 {{knobs:COLOUR/COLOUR}}
 
-An engine with room for it has a second face, `COLOUR+`:
-
-{{colourplus}}
+How loud the lane is, where it sits and how much of it goes to the shared effects are on {{key:MIX}}.
 
 ## movers | Movers
 

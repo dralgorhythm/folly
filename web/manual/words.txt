@@ -69,15 +69,10 @@ FILTER: Left of the middle closes a low-pass, right opens a high-pass. The middl
 RESO: Rings at the filter's edge.
 ENV: How far each hit pushes the filter.
 DRIVE: Warm at first, then dirty, about as loud as before.
-LEVEL: The lane's volume.
-PAN: Left or right.
-DELAY: How much goes to send A, a delay unless you change it.
-REVERB: How much goes to send B, a reverb unless you change it.
 ENV DECAY: How long the filter's push lasts.
 BITS: Fewer bits: grainy, then broken.
 RATE: A lower sample rate: hollow, then ringing.
 DRIFT: Makes each hit a little different.
-DUCK: How far this sound dips when the kick plays. The FX page's DUCK row picks another lane to do it.
 
 [MOD]
 TO: What it moves: FILTER, PITCH, PAN, LEVEL, a send, one of the engine's own four, or a sample's CUTOFF.

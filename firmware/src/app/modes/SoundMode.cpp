@@ -82,8 +82,8 @@ void shownParams(const Ground& g, int pos, const Sound& so, int16_t* out, int n)
 bool SoundMode::descKnob(int page, int arg, DescKnob& k) const {
     if (arg < 0 || arg >= cap::kPageKnobs) return false;
     Sound& so = const_cast<Panel&>(p_).sound();
-    if (page == kFaceColour || page == kFaceColourDeep) {
-        const uint8_t i = (page == kFaceColour ? engines::colour::kPage : engines::colour::kDeepPage).knob[arg];
+    if (page == kFaceColour) {
+        const uint8_t i = engines::colour::kPage.knob[arg];
         if (i == engines::kNoParam || i >= engines::colour::kParams || i >= cap::kColourParams) return false;
         k = DescKnob{&engines::colour::kParamDefs[i], &so.colour[i], kLockColour + i};
         return true;
@@ -106,19 +106,12 @@ int SoundMode::descShown(const DescKnob& k) const {
 }
 
 // A descriptor face's knob (U02): the row says its name, range and how it reads; there is no per-engine rule here. Step locks work as on any
-// page (an engine's value under its index, COLOUR's under kLockColour + index); the instrument plays an engine's locks, and COLOUR's sends.
+// page (an engine's value under its index, COLOUR's under kLockColour + index); the instrument plays an engine's locks, and COLOUR's.
 bool SoundMode::describeDesc(int arg, Cell& c) const {
     DescKnob k;
     if (!descKnob(p_.ps.page, arg, k)) { c.dis = true; c.why = Toast::NotUsedByEngine; return true; }
     const int v = descShown(k);
-    // COLOUR's two sends feed the send slots (X10b): each is named by the effect its slot holds (DELAY and REVERB by default)
-    const engines::colour::Param sendA = engines::colour::DELAY, sendB = engines::colour::REVERB;
-    if (k.def == &engines::colour::kParamDefs[sendA] || k.def == &engines::colour::kParamDefs[sendB]) {
-        const int s = k.def == &engines::colour::kParamDefs[sendA] ? 0 : 1;
-        c.label.add(sendName(p_.project(), s));
-    } else {
-        c.label.add(k.def->name);
-    }
+    c.label.add(k.def->name);
     if (p_.sound().engine == core::unit::Prism && k.key < engines::prism::kParams) {   // a knob that waits for another is dim; a macro reads as what it does
         int16_t eff[engines::prism::kParams];
         shownParams(p_.pattern(), p_.lockPos(), p_.sound(), eff, engines::prism::kParams);
