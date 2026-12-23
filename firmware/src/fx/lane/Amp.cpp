@@ -57,6 +57,8 @@ Lattice lattice(float a, float b) {
     return {(b - 1.0f) * d1, 2.0f * sqrtf(b) * d1, (1.0f - a + b) * d2, 2.0f * sqrtf(a * (1.0f + b)) * d2};
 }
 
+constexpr int kSides = 2;
+
 struct State {
     FxAmp* amp;
     AmpSettings want;
@@ -64,7 +66,7 @@ struct State {
     Corners at;     // the model's, gliding
     float open;     // 0: nothing to turn, and the filter is shut
     Lattice now;    // what the filter had at the end of the last block
-    float z1[2], z2[2];
+    float z1[kSides], z2[kSides];
     int wait;
     bool even, moved, set;
 };
@@ -155,8 +157,8 @@ void turn(void* p, float* l, float* r, int n, float wet) {
     const Lattice c = lattice(in * in * lean::fastExp2(kStill.a + t * (s.at.a - kStill.a)), lean::fastExp2(kStill.b + t * (s.at.b - kStill.b)));
     const float per = 1.0f / (float)n;
     const Lattice by = {(c.k1 - s.now.k1) * per, (c.c1 - s.now.c1) * per, (c.k2 - s.now.k2) * per, (c.c2 - s.now.c2) * per};   // (a line between two turns is no longer than either)
-    float* const ch[2] = {l, r};
-    for (int k = 0; k < 2; ++k) {
+    float* const ch[kSides] = {l, r};
+    for (int k = 0; k < kSides; ++k) {
         float z1 = s.z1[k], z2 = s.z2[k], *const x = ch[k];
         Lattice g = s.now;
         for (int i = 0; i < n; ++i) {
