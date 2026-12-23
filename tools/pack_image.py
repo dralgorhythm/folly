@@ -207,7 +207,7 @@ def unpacked(elf):
     at = symbols(elf)
     mu = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB | u.UC_MODE_MCLASS)
     mu.ctl_set_cpu_model(r.UC_CPU_ARM_CORTEX_M7)
-    for base, size in ((0, 0x10000), (0x08000000, 0x100000), (0x20000000, 0x20000), (0x24000000, 0x80000), (0xC0000000, 0x1000000), (0xE0000000, 0x100000)):
+    for base, size in ((0, 0x10000), (0x08000000, 0x200000), (0x20000000, 0x20000), (0x24000000, 0x80000), (0xC0000000, 0x1000000), (0xE0000000, 0x100000)):
         mu.mem_map(base, size)
     image = open(os.path.splitext(elf)[0] + ".bin", "rb").read()
     mu.mem_write(at["g_pfnVectors"], image)

@@ -40,7 +40,7 @@ The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is chec
 | DTCMRAM | 8192 | 1024 | 8 KB floor; `audio::EngineLanes` (20 KB, the patches every sounding voice reads) came in with PR 1269, `fx::lane::LaneRack` (6.6 KB, what the lanes' effects remember) for #1193; 1024 again after it. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
-SDRAM spends (not gated; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), 789,504 B, plus its directory and names, 794,872 B in all (sizeof); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written). The song that waits for its bar line, then the one that left (`Transport::song.other`, `app/SongSwap.h`, W35): one `Project`, 167,304 B (sizeof), taken in main() with the staged kit. The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB = 1,572,864 B, taken in `FxSection::init`, before the samples' share is sized, whether or not a song uses them. The sound pages read (fx/lane/LaneScope.h, #1241): 2,048 int16 for each of ten lanes and the mix, 45,056 B, taken in FxSection::init; written only while a page asks.
+SDRAM spends (not gated; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), 789,504 B, plus its directory and names, 794,872 B in all (sizeof); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written). The song that waits for its bar line, then the one that left (`Transport::song.other`, `app/SongSwap.h`, W35): one `Project`, 167,304 B (sizeof), taken in main() with the staged kit. The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB = 1,572,864 B, taken in `FxSection::init`, before the samples' share is sized, whether or not a song uses them. The sound pages read (fx/lane/LaneScope.h, #1241): 2,048 int16 for each of ten lanes and the mix, 45,056 B, taken in FxSection::init; written only while a page asks. What FX keeps of the steps' locks of the effects it passes (`app/modes/SlotPages.h`, HeldLock): as many as sixteen full Grounds hold, 65,536 B in the Ui.
 
 ## Screens
 
@@ -71,6 +71,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | FX room | 214 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
 | FX chorus | 84 | CHORUS's sea, two shoals after the turtle |
 | FX crush | 75 | CRUSH's rice hill (gfx/scenes) |
+| FX phaser | 39 | PHASER's lavender: smoke and the front row; the clouds and their shade stand until the sweep's place is told |
 | FX amp | 105 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
 | FX empty | 146 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
@@ -145,6 +146,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.room | 4543 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
 | fx.lane.chorus | 3325 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
 | fx.lane.crush | 2442 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
+| fx.lane.phaser | 4288 | PHASER in stereo: six all-passes a side at a corner that glides over the block, FEEDBACK, TONE |
 | fx.lane.clear | 712 | a line that held an old sound, 2 KB of it cleared a block, 64 blocks for a whole one |
 | fx.lane.amp | 25054 | AMP on CLEAN, WET at a half: the amp a part had, lent to a slot, its level listened to and evened |
 | fx.lane.amp.lite | 7701 | the same as the load control steps it down (fx/AmpLite.h) |

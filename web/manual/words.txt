@@ -135,6 +135,15 @@ PRESENCE: The bite at the very top.
 CAB: The speaker box it plays through, or none.
 LEVEL: How loud it comes out.
 
+[FX PHASER]
+WET: How much of it you hear, against the sound as it came in.
+RATE: How fast it sweeps, from twenty seconds a round to a flutter.
+DEPTH: How far it sweeps.
+CENTRE: Where in the sound it sweeps, from low to high.
+FEEDBACK: Makes it ring, from a soft swirl to a whistle.
+WIDTH: How far apart the left and the right sweep.
+TONE: How bright what comes out is.
+
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.
 RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.

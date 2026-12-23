@@ -299,6 +299,10 @@ else()
 endif()
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
 target_link_options(dboy_cathode.elf PRIVATE -Wl,--defsym=PACKED_BYTES=${PACKED_BYTES})
+# The flash the image has to fit in: the board's. tools/staged_build.sh, whose image nobody runs, gives it more.
+set(DBOY_FLASH_KB 896 CACHE STRING "Flash the image may take, KB (the board has 896; more only for a build that never runs on it)")
+math(EXPR _flash_bytes "${DBOY_FLASH_KB} * 1024")
+target_link_options(dboy_cathode.elf PRIVATE -Wl,--defsym=FLASH_BYTES=${_flash_bytes})
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # Core at 520 MHz, the in-spec ceiling without the CPUFREQ_BOOST option bit (#66). Units read cpufreq_boost=0, so 550 MHz runs ~6% over

@@ -36,6 +36,7 @@ const SlotPages::Record& SlotPages::record() const { return at(p_.ps.sel, place_
 const EffectDesc* SlotPages::inPlace(int place) const { return find(at(p_.ps.sel, place).effect); }
 // (another effect is heard in every Ground, and the steps' locks named values of the old one)
 void SlotPages::put(const Record& r) {
+    if (r.effect != record().effect) p_.undoing().wide();
     const AudioHold hold(p_.engine());   // (an effect and its values change together)
     putLaneEffect(p_.project(), p_.ps.sel, recordAt(), r);
 }
@@ -65,6 +66,40 @@ void SlotPages::setOffIn(uint16_t grounds) {
         uint32_t& off = p_.project().grounds[g].laneFxOff;
         off = grounds >> g & 1 ? off | bit : off & ~bit;
     }
+}
+
+SlotPages::Held SlotPages::held() const {
+    Held h{record(), offIn()};
+    const Mover* const m = p_.project().sounds[p_.ps.sel].movers;
+    for (int i = 0; i < cap::kMovers; ++i) if (isSlotTarget(m[i].target) && slotRecord(m[i].target) == recordAt()) h.movers[i] = m[i];
+    return h;
+}
+
+void SlotPages::keepLocks(int effect) {
+    int n = 0;
+    for (int i = 0; i < nLocks_; ++i) if (locks_[i].effect != effect) locks_[n++] = locks_[i];
+    const LockLoss its = (LockLoss)laneFxBit(p_.ps.sel, recordAt()) << 16;   // count-ok: LockLoss's halves
+    for (int t = 0; t < cap::kGrounds; ++t) {
+        const Ground& g = p_.project().grounds[t];
+        for (int i = 0; i < g.nLocks && n < cap::kGrounds * cap::kGroundLocks; ++i)
+            if (lockLost(its, g.locks[i].pos / cap::kMaxSteps, g.locks[i].key)) locks_[n++] = {g.locks[i], (uint8_t)t, (int8_t)effect};
+    }
+    nLocks_ = n;
+}
+
+void SlotPages::giveBack(int effect, const Held& h) {
+    setOffIn(h.offIn);
+    bool all = true;
+    for (int i = 0; i < nLocks_; ++i) {
+        const HeldLock& k = locks_[i];
+        if (k.effect != effect) continue;
+        const AudioHold hold(p_.engine());   // (one at a time: a pattern full of them would hold it too long)
+        all = setLock(p_.project().grounds[k.ground], k.lock.pos, k.lock.key, k.lock.value) && all;
+    }
+    if (!all) p_.say(Toast::PatternLocksFull);
+    const AudioHold hold(p_.engine());
+    Mover* const m = p_.project().sounds[p_.ps.sel].movers;
+    for (int i = 0; i < cap::kMovers; ++i) if (h.movers[i].source != MSRC_OFF && m[i].source == MSRC_OFF) m[i] = h.movers[i];   // (choosing makes none, so its slot is free)
 }
 
 void SlotPages::switchOff() {
@@ -115,6 +150,7 @@ void SlotPages::tick() {
 void SlotPages::open() {
     if (pick_.on()) return;
     pick_.begin(placeOf(record().effect), held());
+    nLocks_ = 0;
     picked_ = record().effect;
 }
 
@@ -355,9 +391,11 @@ void SlotPages::rest() {
     p_.uncovers(to > from ? 1 : -1);
     dark_ = why(to) ? (int8_t)to : (int8_t)0;
     if (dark_ || next.effect == record().effect) return;
-    pick_.keep(placeOf(record().effect), held());
+    const int was = placeOf(record().effect);
+    pick_.keep(was, held());
+    keepLocks(was);
     put(next);
-    if (const Held* const k = pick_.kept(to)) setOffIn(k->offIn);
+    if (const Held* const k = pick_.kept(to)) giveBack(to, *k);
     picked_ = next.effect;
     p_.undoing().more();
 }

@@ -53,3 +53,12 @@ amp.model.0 CLEAN
 amp.model.1 CRUNCH
 amp.model.2 LEAD
 amp.model.3 BASS
+phaser.0 WET
+phaser.1 MODEL
+phaser.2 RATE
+phaser.3 DEPTH
+phaser.4 CENTRE
+phaser.5 FEEDBACK
+phaser.6 WIDTH
+phaser.7 TONE
+phaser.model.0 PHASER
