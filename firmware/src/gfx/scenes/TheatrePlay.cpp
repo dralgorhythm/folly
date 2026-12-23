@@ -240,9 +240,15 @@ struct Lane {
             if (shown < 0.05f) continue;
             for (int i = 0; i < kSpan; ++i) a[i] = heard.rest(2 * i) + (add ? add[i] : 0.0f);
             blur(a, 7);
-            for (int i = 0; i < kSpan; ++i) a[i] = shown * (3.5f + 10.0f * amount + 4.5f * gKept.room) * unit((a[i] + 86.0f) / 14.0f) * (0.45f + 0.55f * unit((a[i] + 64.0f) / 26.0f));   // (a quiet lane has its mist too)
+            for (int i = 0; i < kSpan; ++i) a[i] = shown * (4.0f + 3.5f * amount + 3.0f * gKept.room) * unit((a[i] + 86.0f) / 14.0f) * (0.45f + 0.55f * unit((a[i] + 64.0f) / 26.0f));   // (a quiet lane has its mist too)
             cut(a, kSpan, {}, h);
-            stage.bank(h, kBase - 9 - nearest((9.0f + 6.0f * amount) * (float)n), n, p.moves.runMs, mix(0xecc4c8, 0xfce6d8, 41 * (n - 1)));   // count-ok: a step up the stage, in art pixels
+            // More of it reaches further left and higher up the stage; it stays banks with land between them, billowed, each with a round end.
+            const float end = (float)kAcross * (0.34f + 0.12f * (float)n - 0.56f * amount), by = scenes::swaying(p.moves.runMs, 9300, (float)n);
+            for (int x = 0; x < kAcross; ++x) {
+                const float in = unit(((float)x - end) * (1.0f / 16.0f)), billow = 1.6f * sinf((float)x * 0.137f + (float)n * 1.9f + 0.7f * by) * unit((float)h[x] * 0.5f);
+                h[x] = (uint8_t)nearest(((float)h[x] + billow) * sqrtf(in * (2.0f - in)));
+            }
+            stage.bank(h, kBase - 9 - nearest((9.0f + 12.0f * amount) * (float)n), n, p.moves.runMs, mix(0xecc4c8, 0xfce6d8, 41 * (n - 1)));   // count-ok: a step up the stage, in art pixels
         }
     }
 };

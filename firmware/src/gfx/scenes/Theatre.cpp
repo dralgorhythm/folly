@@ -63,15 +63,29 @@ int Stage::peak(int x, int h) const {
     return h < most ? h : most;
 }
 
+void Stage::seen(int x0, int x1, uint32_t c, uint32_t lit) {
+    constexpr int kGap = 8;   // columns: hidden for as long as this, it is two parts, which the frame's list holds in less room
+    const int16_t *const lo = gColumns.a, *const hi = gColumns.b;
+    int from = -1, last = -1;
+    for (int x = x0; x <= x1; ++x) {
+        const bool here = x < x1 && hi[x] > lo[x];
+        if (from >= 0 && (x == x1 || (here && x - last > kGap))) {
+            cv_.columns(rows(from), lo + from, hi + from, gColumns.pick + from, last + 1 - from, c, lit, kPx);
+            from = -1;
+        }
+        if (here) { if (from < 0) from = x; last = x; }
+    }
+}
+
 void Stage::band(const uint8_t* h, int from, int thick, int x0, int x1, uint32_t c, int over) {
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     for (int x = x0; x < x1; ++x) {
         const int high = peak(x, h[x]), y = kBase - high + from, to = high > over ? y + thick : y, end = to < top_[x] ? to : top_[x];
-        lo[x - x0] = (int16_t)rows(y);
-        hi[x - x0] = (int16_t)rows(end > y ? end : y);
+        lo[x] = (int16_t)rows(y);
+        hi[x] = (int16_t)rows(end > y ? end : y);
     }
-    memset(gColumns.pick, 0, (size_t)(x1 - x0));
-    cv_.columns(rows(x0), lo, hi, gColumns.pick, x1 - x0, c, c, kPx);
+    memset(gColumns.pick, 0, kAcross);
+    seen(x0, x1, c, c);
 }
 
 void Stage::ridge(const uint8_t* h, const Paper& p, int base) {
@@ -86,7 +100,7 @@ void Stage::ridge(const uint8_t* h, const Paper& p, int base) {
         lo[x] = (int16_t)rows(y);
         hi[x] = (int16_t)rows(y < top_[x] ? top_[x] : y);
     }
-    cv_.columns(rows(x0), lo + x0, hi + x0, gColumns.pick, x1 - x0, p.c, p.c, kPx);
+    seen(x0, x1, p.c, p.c);
     for (int x = x0; x < x1; ++x) {
         const int y = cut(x), thick = kBase - y > kFlat ? p.rim : 0, end = y + thick < top_[x] ? y + thick : top_[x];
         lo[x] = (int16_t)rows(y);
@@ -94,7 +108,7 @@ void Stage::ridge(const uint8_t* h, const Paper& p, int base) {
         if (y < top_[x]) top_[x] = (uint8_t)y;
     }
     if (p.lit1 > p.lit0) memset(gColumns.pick + p.lit0, 1, (size_t)(p.lit1 - p.lit0));
-    cv_.columns(rows(x0), lo + x0, hi + x0, gColumns.pick + x0, x1 - x0, p.edge, kLit, kPx);
+    seen(x0, x1, p.edge, kLit);
 }
 
 void Stage::front(const uint8_t* h, const Paper& p, float heat, int snow) {
@@ -109,7 +123,7 @@ void Stage::front(const uint8_t* h, const Paper& p, float heat, int snow) {
             lo[x] = (int16_t)rows(y);
             hi[x] = (int16_t)rows(end < top_[x] ? end : y);
         }
-        cv_.columns(0, lo, hi, gColumns.pick, kAcross, mix(0xfffaee, c, 204), c, kPx);
+        seen(0, kAcross, mix(0xfffaee, c, 204), c);
     }
     if (heat > 0.02f) {
         const int n = nearest(1.0f + 5.0f * heat);
@@ -139,8 +153,9 @@ void Stage::bank(const uint8_t* up, int middle, int k, uint32_t runMs, uint32_t 
             const int y = kBase - peak(x, kBase - mid + up[x]), under = up[x] ? pass ? y + 1 : mid + (up[x] + 1) / 2 : y, near = near_[k - 1][x / kStep], end = under < near ? under : near;
             lo[x] = (int16_t)rows(y);
             hi[x] = (int16_t)rows(end > y ? end : y);
+            if (uint8_t* next = k < kBanks && up[x] ? &near_[k][x / kStep] : nullptr; next && y - kLand < *next) *next = (uint8_t)(y - kLand);
         }
-        cv_.columns(0, lo, hi, gColumns.pick, kAcross, pass ? 0xfff8ea : c, c, kPx);
+        seen(0, kAcross, pass ? 0xfff8ea : c, c);
     }
 }
 
