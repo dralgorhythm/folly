@@ -90,7 +90,7 @@
   {"key": 7, "how": "SHIFT +", "where": "DECK HAND", "does": "the picked hand slot's card lands or lifts now", "built": true},
   {"key": 7, "how": "TEMP held +", "where": "DECK HAND", "does": "mints a card of your own: what TEMP holds, kept to play again from the hand", "built": true},
   {"key": 7, "how": "press", "where": "DECK SONG", "does": "a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1)", "built": true},
-  {"key": 7, "how": "SHIFT +", "where": "DECK SONG", "does": "deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing)", "built": true},
+  {"key": 7, "how": "SHIFT +", "where": "DECK SONG", "does": "deal what the last top knob shows. NEXT PART: a CHORUS, BREAKDOWN, DROP or BRIDGE of the picked slot's Ground, into the next empty Ground and a slot after it. STARTER: that Starter onto the picked slot's Ground (not the Ground that is playing)", "built": true},
   {"key": 7, "how": "press", "where": "FX", "does": "while the top knobs choose: done", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "MIX", "does": "open the page of the gold knob turned last", "built": true},
   {"key": 7, "how": "press", "where": "MIX'S PAGES", "does": "while the top knobs choose: done", "built": true},
@@ -99,6 +99,7 @@
   {"key": 7, "how": "SHIFT +", "where": "FX", "does": "the effect on show off while this Ground plays, or on again", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "PRINT: what the lane played becomes its steps", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "TEMP held: keep the turns made in this hold", "built": true},
+  {"key": 4, "how": "press", "where": "DECK SONG", "does": "KEEP THAT: what every lane just played becomes the next empty Ground, with a slot after the picked one", "built": true},
   {"key": 4, "how": "hold", "where": "anywhere", "does": "+ lane keys: PRINT those lanes", "built": true},
   {"key": 4, "how": "SHIFT +", "where": "DECK SONG", "does": "deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song; while anything plays it starts on the next bar", "built": true},
   {"key": 9, "how": "press", "where": "anywhere", "does": "copy the lane's rhythm and steps (never its sound)", "built": true},
@@ -248,8 +249,8 @@
   "ARP": ["OFF", "UP", "DOWN", "UP/DN", "RAND"]
 },
 "screens": {
-  "SOURCE STEPS": ["SOURCE", "HITS", "ROTATE", "FILL", "STRAY", "LENGTH", "LILT", "LEAN"],
-  "SOURCE EUCLID": ["SOURCE", "HITS", "ROTATE", "FILL", "STRAY", "LENGTH", "LILT", "LEAN"],
+  "SOURCE STEPS": ["SOURCE", "HITS", "ROTATE", "FILL", "RATE", "LENGTH", "LILT", "LEAN"],
+  "SOURCE EUCLID": ["SOURCE", "HITS", "ROTATE", "FILL", "RATE", "LENGTH", "LILT", "LEAN"],
   "SOURCE WORLD A": ["SOURCE", "COMBINE", "CHANNEL", "RANGE", "STRAY", "REACH", "LILT", "LEAN"],
   "SOURCE WORLD B": ["SOURCE", "COMBINE", "CHANNEL", "RANGE", "STRAY", "REACH", "LILT", "LEAN"],
   "SOURCE FOLLOW": ["SOURCE", "LANE", "", "", "", "LENGTH", "LILT", "LEAN"],

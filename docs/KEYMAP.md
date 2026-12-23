@@ -23,6 +23,7 @@ The device's messages say what happened; this page says how. Every page key open
 | + | SHIFT + | STEP TRACKER | a page of steps up |
 | dot | press | anywhere | PRINT: what the lane played becomes its steps |
 | dot | press | anywhere | TEMP held: keep the turns made in this hold |
+| dot | press | DECK SONG | KEEP THAT: what every lane just played becomes the next empty Ground, with a slot after the picked one |
 | dot | hold | anywhere | + lane keys: PRINT those lanes |
 | dot | SHIFT + | DECK SONG | deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song; while anything plays it starts on the next bar |
 | − | press | anywhere | the lane after |
@@ -57,7 +58,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | SHIFT + | DECK HAND | the picked hand slot's card lands or lifts now |
 | three bars | TEMP held + | DECK HAND | mints a card of your own: what TEMP holds, kept to play again from the hand |
 | three bars | press | DECK SONG | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
-| three bars | SHIFT + | DECK SONG | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
+| three bars | SHIFT + | DECK SONG | deal what the last top knob shows. NEXT PART: a CHORUS, BREAKDOWN, DROP or BRIDGE of the picked slot's Ground, into the next empty Ground and a slot after it. STARTER: that Starter onto the picked slot's Ground (not the Ground that is playing) |
 | three bars | press | FX | while the top knobs choose: done |
 | three bars | SHIFT + | MIX | open the page of the gold knob turned last |
 | three bars | press | MIX'S PAGES | while the top knobs choose: done |

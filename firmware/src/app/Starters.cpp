@@ -50,6 +50,7 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     h.range = d.range;
     h.lean = d.lean;
     h.accent = d.accent;
+    setStepRate(h, d.rate);
     h.energy = defaultResponse(d.role);
     if (d.phrase) { dealPhrase(pj, g, lane, d.phrase, d.when); return; }
     const int n = (int)strlen(d.hits);

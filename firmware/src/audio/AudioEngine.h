@@ -50,8 +50,6 @@ class AudioEngine {
     uint32_t budgetCycles() const;
 
     // CPU load of the last / worst block as a fraction of the budget.
-    float loadLast() const { return (float)stats.last / (float)budgetCycles(); }
-    float loadPeak() const { return (float)stats.max / (float)budgetCycles(); }
 
     perf::BlockStats stats;      // how long the renders take
     audio::LateBlocks late;      // ... and whether they were in time, which a hold on the interrupt spoils without a slow render

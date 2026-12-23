@@ -71,7 +71,7 @@ constexpr int soundRoleIndex(int role) {   // -1: not a sound role
     return -1;
 }
 
-// A Cathode preset's category (app/Params.h kPresetCats) as a role (16.10 C04): BASS -> BASS; LEAD, PLUCK, SEQ, BELL -> LEAD;
+// A Cathode preset's category (tools/prs.py CATS) as a role (16.10 C04): BASS -> BASS; LEAD, PLUCK, SEQ, BELL -> LEAD;
 // STAB, POLY, KEYS -> CHORD; PAD, TEXTURE -> PAD; FX -> PERC. ALL or an unknown category: NONE.
 constexpr Role roleOfPresetCat(int cat) {
     constexpr Role kByCat[] = {Role::None, Role::Bass, Role::Lead, Role::Pad, Role::Lead, Role::Chord, Role::Chord,

@@ -23,6 +23,8 @@ struct TransportView {
     uint8_t playing = 0, songPlaying = 0, pat = 0, fill = 0, songIdx = 0, playRow = 0, repLeft = 0;
     int8_t nextPat = -1;
     int16_t shownStep = -1;
+    uint8_t shownPass = 0;
+    uint16_t groundSteps = cap::kStepsPerBar;   // the length of the Ground playing
     int32_t gstep = -1;     // that step counted from PLAY (ACCENT's threes fall by it)
     uint8_t stepPart = 0;   // how far that step has sounded, 0..255 of it: what glides between steps
     uint16_t bpm = 0;   // the tempo heard (app/Transport.h tempoHeard)
@@ -57,7 +59,7 @@ struct UiFrameState {
     float duck = 0.0f;          // how far DUCK's envelope is down now, 0..1, its DEPTH in it (MIX and COLOUR; 0 elsewhere)
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
     uint32_t turnMs = kLongAgoMs;   // since a knob last turned
-    int turnWay = 0;            // ... and which way: 1 up, -1 down
+    gfx::TurnWay turnWay;       // ... and which way
     int late = -1, lateValue = 0;   // a list knob turned fast: the page's picture still shows this knob at this value (Ui::pictureLater), -1 none
     int swap = -1;              // ... or has left it `swapMs` ago (gfx::Swap), -1 none
     uint32_t swapMs = kLongAgoMs;

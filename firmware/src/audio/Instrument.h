@@ -131,6 +131,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const app::HitRing* hitRing() const { return ring_; }   // PRINT's (app/Print.h): read under an AudioHold
     // What lane `lane`'s listen point `point` got in the last block, -1..1 (a float read across threads: one word, a block stale at worst).
     app::MoverNow moverNow(int lane, int i) const { return movers_.view(lane, i); }
+    float slotLevel(int lane, int record, int k) const { return fx_.laneLevel(lane, record, k); }
     float slotSweep(int lane, int record) const { return fx_.laneSweep(lane, record); }
     uint8_t slotsResting(int lane) const { return (uint8_t)(fx_.lanes().resting(lane) & ~offOf(lane)); }   // (not the ones the player switched off)
     float listenOut(int lane, int point) const {
@@ -472,6 +473,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int trialNote(int p, int midi) const { return p == trialOn_ && pj_->sounds[p].preset != trial_[trialAt_].sound.preset ? app::clampi(midi + trialShift_, 0, 127) : midi; }   // (loaded: the ROOT has moved)
     const app::Sound& sound(int p) const { return p == trialOn_ ? trial_[trialAt_].sound : pj_->sounds[p]; }   // what lane p plays
     bool otherEngine(int p) const { return sound(p).engine != pj_->sounds[p].engine; }   // (its steps' locks name another engine's knobs)
+    void placeFx(int frames);   // where the song is, for the lanes' effects that keep time with it
     void takeTrial();
     int previewPart_ = -1;      // three notes for a lane with nothing to play (-1: none)
     int16_t seenTrim_[app::kSounds] = {};

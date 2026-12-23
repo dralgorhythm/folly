@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Preset files for the Drumboy Pro (firmware/src/app/PresetFile.h): one .PRS file per preset in /MY FOLLY/PRESETS on the card.
 Version 2 (256 bytes, 320 with movers, any engine, C06 #334) is what the firmware reads and writes, and what `new` makes. Version 1 (148 bytes, CATHODE only) is read
-here for the translator's originals in tests/ref/content, which the builders (gen_presets, cut_more, genre_presets) still write (#368).
+here for the translator's originals in tests/ref/content, tools/cathode_migrate.py's input (#368).
 
   prs.py show FILE...            print presets
   prs.py export FILE             a preset as JSON on stdout (edit it, then `new`)
@@ -42,47 +42,8 @@ def check_id(pid):
         raise PresetError(f"id {pid} is not a card preset's (" + ", ".join(f"{lo}..{hi}" for lo, hi, who in OWNERS if who != "built in") + ")")
 
 
-def similarity_cuts():
-    """{id: name} of the presets voted out on the similarity page (content/data/similarity_cuts.json); the builders leave them out."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "content/data/similarity_cuts.json")
-    if not os.path.exists(path):
-        return {}
-    try:
-        return {int(c["id"]): str(c["name"]) for c in json.load(open(path))["cut"]}
-    except (ValueError, KeyError, TypeError) as e:
-        raise PresetError(f"content/data/similarity_cuts.json: {type(e).__name__}: {e} (it holds {{\"cut\": [{{\"id\", \"name\"}}, ...]}})")
-
-
-def golden_skips():
-    """{id: name} of the library presets skipped on the Golden Presets page (content/data/golden_votes.json); the builders leave them out. The factory presets are not in it."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "content/data/golden_votes.json")
-    if not os.path.exists(path):
-        return {}
-    try:
-        r = {int(c["id"]): str(c["name"]) for c in json.load(open(path))["skip"]}
-    except (ValueError, KeyError, TypeError) as e:
-        raise PresetError(f"content/data/golden_votes.json: {type(e).__name__}: {e} (it holds {{\"skip\": [{{\"id\", \"name\"}}, ...]}})")
-    if any(i < 10 for i in r):
-        raise PresetError("content/data/golden_votes.json: the factory presets (ids 0-9) are in the firmware and cannot be left out")
-    return r
-
-
-def library_cuts():
-    """{id: name} of every library preset the builders leave out: voted out as too similar (similarity_cuts.json) or skipped on the Golden Presets page (golden_votes.json)."""
-    out = similarity_cuts()
-    for i, n in golden_skips().items():
-        out.setdefault(i, n)
-    return out
-
-
-def cut_names():
-    """The names of library_cuts() as the batches and ratings know them too (a renamed preset is cut under its old name as well)."""
-    names = set(library_cuts().values())
-    return names | {old for old, new in renames().items() if new in names}
-
-
 def renames():
-    """{old name: new name} from content/data/renames.json: presets whose name pointed at an instrument or a voice they do not sound like; the builders write the new name."""
+    """{old name: new name} from content/data/renames.json: presets whose name pointed at an instrument or a voice they do not sound like; `check --renamed` fails one that has the old name."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "content/data/renames.json")
     if not os.path.exists(path):
         return {}
@@ -93,44 +54,6 @@ def renames():
     for new in r.values():
         check_name(new)
     return r
-
-
-def renamed(name):
-    return renames().get(name, name)
-
-
-def trimmed(name, rec):
-    """rec with AMP LEVEL lowered by the dB in content/data/level_trims.json for this (converter) name, if it has an entry."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "content/data/level_trims.json")
-    db = json.load(open(path)).get("trims_db", {}).get(name) if os.path.exists(path) else None
-    if db is None:
-        return rec
-    v = list(rec["v"])
-    i = 6 * 8 + 5   # AMP page, LEVEL
-    v[i] = max(1, min(127, int(round(v[i] * 10 ** (db / 20.0)))))
-    return dict(rec, v=v)
-
-
-def fx_fixed(name, rec):
-    """rec with sends and the delay settings replaced by the ones in content/data/fx_fixes.json for this (converter) name, if it has an entry (raw knob numbers).
-    Optional keys: delay_send, delay (the DELAY page's 8 values), reverb_send."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "content/data/fx_fixes.json")
-    fix = json.load(open(path)).get("fixes", {}).get(name) if os.path.exists(path) else None
-    if fix is None:
-        return rec
-    out = dict(rec)
-    sends = list(rec["sends"])
-    for key, i in (("delay_send", 0), ("reverb_send", 1)):
-        if key in fix:
-            sends[i] = int(fix[key])
-    assert all(0 <= x <= 127 for x in sends), name
-    out["sends"] = sends
-    if "delay" in fix:
-        row = [int(x) for x in fix["delay"]]
-        assert len(row) == 8 and all(0 <= x <= 127 for x in row), name
-        out["delay"] = row
-        out["mask"] = rec["mask"] | 1
-    return out
 
 
 class PresetError(ValueError):
@@ -175,41 +98,6 @@ def validate(p):
 
 
 OF_SOUND = 14   # COLOUR's values a preset file holds (engines/ColourParams.h kOfSound): those after them are the lane's
-
-
-def encode(p):
-    """p: dict(id, name, cat (index), voices, banks [a, b], v (72 ints), sends [3], mask, amp, delay, reverb, chorus (8 ints each)) -> 148 bytes"""
-    check_name(p["name"])
-    check_id(p["id"])
-    if not (1 <= p["cat"] < len(CATS)):
-        raise PresetError("category must be one of " + " ".join(CATS[1:]))
-    if not (1 <= p["voices"] <= VOICES_MAX):
-        raise PresetError(f"voices must be 1-{VOICES_MAX}")
-    if len(p["v"]) != 72 or any(not (-128 <= v <= 127) for v in p["v"]):
-        raise PresetError("pages need 9 x 8 values, each -128..127")
-    for k in ("sends",):
-        if len(p[k]) != 3 or any(not (0 <= v <= 127) for v in p[k]):
-            raise PresetError("sends need 3 values 0..127")
-    for k in ("amp", "delay", "reverb", "chorus"):
-        if len(p[k]) != 8 or any(not (0 <= v <= 127) for v in p[k]):
-            raise PresetError(f"{k} needs 8 values 0..127")
-    b = bytearray(BODY)
-    b[0:4] = b"DBPR"
-    b[4] = 1
-    struct.pack_into("<H", b, 6, p["id"])
-    b[8], b[9] = p["cat"], p["voices"]
-    b[10], b[11] = _bank(p["banks"][0]), _bank(p["banks"][1])
-    b[12:12 + len(p["name"])] = p["name"].encode("ascii")
-    for i, v in enumerate(p["v"]):
-        b[36 + i] = v & 0xFF
-    b[108:111] = bytes(p["sends"])
-    b[111] = p["mask"]
-    b[112:120] = bytes(p["amp"])
-    b[120:128] = bytes(p["delay"])
-    b[128:136] = bytes(p["reverb"])
-    b[136:144] = bytes(p["chorus"])
-    struct.pack_into("<I", b, BODY - 4, zlib.crc32(bytes(b[:BODY - 4])) & 0xFFFFFFFF)
-    return bytes(b)
 
 
 PM_MATCHED = 32   # PresetFile.h: DRIVE (COLOUR 3) and BITS (9) are today's; a file without it that uses either is older and is converted as it loads
@@ -304,49 +192,6 @@ def to_spec(p):
     return {"id": p["id"], "name": p["name"], "category": CATS[p["cat"]] if p["cat"] < len(CATS) else p["cat"], "voices": p["voices"],
             "banks": [None if x == 255 else x for x in p["banks"]],
             "pages": {n: p["v"][i * 8:(i + 1) * 8] for i, n in enumerate(PAGES)}, "fx": fx}
-
-
-def _ints(v, n, what, lo=None, hi=None):
-    if not isinstance(v, (list, tuple)) or len(v) != n or any(isinstance(x, bool) or not isinstance(x, int) for x in v):
-        raise PresetError(f"{what}: {n} whole numbers are needed")
-    if lo is not None and any(not (lo <= x <= hi) for x in v):
-        raise PresetError(f"{what}: values must be {lo}..{hi}")
-    return list(v)
-
-
-def from_spec(s, pid=None):
-    if not isinstance(s, dict):
-        raise PresetError("the description must be a JSON object")
-    for k in ("name", "category", "pages"):
-        if k not in s:
-            raise PresetError(f"the description has no '{k}'")
-    if not isinstance(s["name"], str):
-        raise PresetError("name must be text")
-    cat = s.get("category")
-    if cat not in CATS[1:]:
-        raise PresetError("category must be one of " + " ".join(CATS[1:]))
-    pages = s["pages"]
-    if not isinstance(pages, dict) or set(pages) != set(PAGES):
-        raise PresetError("pages needs " + ", ".join(PAGES) + ", each with 8 values")
-    v = [x for n in PAGES for x in _ints(pages[n], 8, f"page {n}", -128, 127)]
-    fx = s.get("fx") or {}
-    if not isinstance(fx, dict):
-        raise PresetError("fx must be an object")
-    z = [0] * 8
-    parts = {k: (_ints(fx[k], 8, f"fx {k}", 0, 127) if fx.get(k) else None) for k in ("amp", "delay", "reverb", "chorus")}
-    mask = (1 if parts["delay"] else 0) | (2 if parts["reverb"] else 0) | (4 if parts["chorus"] else 0) | (8 if parts["amp"] else 0)
-    banks = s.get("banks") or [None, None]
-    if not isinstance(banks, (list, tuple)) or len(banks) != 2 or any(b is not None and (isinstance(b, bool) or not isinstance(b, int)) for b in banks):
-        raise PresetError("banks must be two entries, each a catalogue number or null")
-    voices = s.get("voices", 1)
-    if isinstance(voices, bool) or not isinstance(voices, int):
-        raise PresetError("voices must be a whole number")
-    pid = pid if pid is not None else s.get("id")
-    if isinstance(pid, bool) or not isinstance(pid, int):
-        raise PresetError("id must be a whole number")
-    return dict(id=pid, name=s["name"], cat=CATS.index(cat), voices=voices, banks=list(banks), v=v,
-                sends=_ints(fx.get("sends") or [0, 0, 0], 3, "fx sends", 0, 127), mask=mask,
-                amp=parts["amp"] or z, delay=parts["delay"] or z, reverb=parts["reverb"] or z, chorus=parts["chorus"] or z)
 
 
 def file_name(p):

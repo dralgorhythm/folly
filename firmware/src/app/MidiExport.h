@@ -17,7 +17,6 @@ constexpr int kMidiMostNotes = 24000;
 // `work` is a copy of the project, which the export may change. False: no such Ground, or `out` refused.
 bool writeSongMidi(Project& work, int song, const SampleLib* lib, ByteSink& out);
 bool midiTooManyNotes();   // the last writeSongMidi failed because the song has more than kMidiMostNotes
-int laneFirstRow(const Project& pj, int song, int lane);   // the row that names a lane in a track and a stem: 0 (one Ground, one row)
 void midiExportInit();   // takes the memory it needs. At start-up on the board, where nothing can be had later
 
 }  // namespace app

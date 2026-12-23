@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "core/capacity/Hand.h"
+#include "app/SongRoll.h"
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Ease.h"
@@ -184,12 +185,16 @@ class Ui : public Panel, public ViewSource {
     int sliceSel() const { return soundMode_.sliceSel(); }
     bool sliceEdit() const { return soundMode_.editing() && !ps.lockOn; }
     float slotSweep(int lane, int record) const { return status_.slotSweep(lane, record); }   // where PHASER's sweep is, 0..1 (the same)
+    float slotLevel(int lane, int record, int k) const { return status_.slotLevel(lane, record, k); }   // how strong RESONATOR's string k sounds, 0..1 (the same)
     const int16_t* laneScope(int lane, int& head) const { return status_.laneScope(lane, head); }   // a lane's sound itself, kSounds: the mix's (app/roles/EngineStatus.h)
     const RecStatus& recording() const { return recSess_.status(); }
     const RecSettings& recSettings() const { return recSess_.settings(); }
     float recLevel() const { return recSess_.level(); }   // the meter, 0..1
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
+    const char* rowWouldPart(int* from) const { return rowMode_.wouldPart(from); }
+    int songRoll(int n, int picked, int playing) const { return roll_.wound(n, picked, playing, clock_.nowMs()); }   // (app/SongRoll.h) as the page is drawn
+    int rowWouldSlot() const { return rowMode_.wouldSlot(); }
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
     const Project* rowWouldBe(int* ground) const { return rowMode_.wouldBe(ground); }   // what STARTER or ROUND would deal, null none
     int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND
@@ -327,7 +332,6 @@ class Ui : public Panel, public ViewSource {
     Take take_;
     uint32_t takeFrom_ = 0;        // Undo::opened() as the song being made began: nothing older is undone under it
     uint8_t takeWaits_ = 0;        // marked landings the sequencer has not answered
-    uint8_t takeRound_ = 0;        // the song's round (Transport::songRound) the take's changes are of
     uint8_t takeKit_ = 0;          // KitSwapLog::landed, as last seen
     bool takeSaid_ = false;        // that taps stay out, once a take
     bool recSaid_ = false;         // that a lane's note keys need REC to write while it plays, once a run
@@ -335,7 +339,7 @@ class Ui : public Panel, public ViewSource {
     uint32_t takeDropped_ = 0;     // Transport::taken's own count, as last seen
     bool recHeld_ = false, recUsed_ = false, recLatched_ = false;   // REC held / something played while held / tapped (or REC + PLAY): on until the next tap or STOP
     int8_t turnEnc_ = -1;   // the knob last turned and when (Ui::frame lights its capsule for kTurnLitMs)
-    int8_t turnWay_ = 0;
+    gfx::TurnWay turnWay_;
     // UiFrameState::chase: where the runner is, how fast it goes (bars a second), when that was worked out, and on which lane's page. Moved on as a
     // picture is made, so it lies where it is at that very moment.
     struct Chase { float at = 0.0f, speed = 0.0f; uint32_t ms = 0; int32_t page = -1; bool on = false; };
@@ -346,6 +350,7 @@ class Ui : public Panel, public ViewSource {
     MoverTrail moverTrail_;
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
+    mutable SongRoll roll_;   // where the song page has its roll (moved on as it is drawn)
     gfx::MoveClock moves_;   // UiFrameState::moves
     uint32_t mixHitAt_ = 0;  // ... the last hit of any lane it went by
     void movesTick(uint32_t now);

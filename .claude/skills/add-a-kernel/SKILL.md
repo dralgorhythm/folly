@@ -66,7 +66,7 @@ header wins and this skill gets fixed.
 
 - Write only the effect, 100% wet, and about as loud as what came in. WET, the order, fades, clearing its line, sleep and movers are the host's.
 - State is at most `cap::kFxStateBytes`, starts as zeros and lives in DTCM. The one line (`cap::kFxLineBytes`) is SDRAM: count the places a block touches.
-- `set()` runs every block while a mover turns a value: no libm, and what is heard glides from there. `process` gets 2 to 64 samples, always even.
+- `set()` runs every block while a mover turns a value: no libm, and what is heard glides from there. `process` gets a multiple of 4 samples, up to 64.
 - Its QEMU rows, `fx.lane.<name>[.<model>]`, come from the registry: write the counts the check names into the ledger. `cost()` is refused when the board's model disagrees (`tests/qemu/lane_costs.cpp`: every model, value and preset); `lite` is a cheaper way to sound nearly the same, for the governor.
 - It also carries: its value ids (`tests/core/ids/lane_fx.ids`), its case in `tests/fx/lane_fx.cpp`, a line in `kSlotLoads` (`board/SessionParts.cpp`),
   its scene (`gfx/scenes/`, a number in `core/PictureId.h`, its row in `kPlaces`, `gfx/pages/SlotPage.cpp`) and a card kit that holds it.

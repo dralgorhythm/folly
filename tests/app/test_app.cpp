@@ -442,7 +442,9 @@ static void testRowFace() {
     r.key(Key::Clear);
     ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 8, "and it can go again");
     {   // the fourth knob picks a Starter; SHIFT + OK deals it onto the picked slot's Ground: the Ground only, and UNDO takes it back
-        ok(r.label(3) == "STARTER" && r.val(3) == kStarters[0].name, "the fourth knob is STARTER: " + r.val(3));
+        ok(r.label(3) == "NEXT PART" && r.val(3) == kNextPartNames[0], "the fourth knob rests on NEXT PART, CHORUS: " + r.val(3));
+        for (int i = 0; i < kNextParts; ++i) { r.sv.now += 200; r.turn(3, 1); }
+        ok(r.label(3) == "STARTER" && r.val(3) == kStarters[0].name, "past the parts it is STARTER: " + r.val(3));
         r.turn(3, 2); r.turn(3, -1);
         ok(r.val(3) == kStarters[1].name, "it scrolls the Starters by name: " + r.val(3));
         const int g = r.pj->row[r.ui->rowCursor()].ground;
@@ -7588,7 +7590,7 @@ static void testOwnPhrase() {
     r.shiftKey(Key::Ok); ok(has(r.toast(), "IS EMPTY"), "nothing to keep: " + r.toast());
 }
 
-// SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, STRAY and FILL on one with steps, greyed with a reason on FREE
+// SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, FILL and RATE on one with steps, greyed with a reason on FREE
 static void testSourceKnobs() {
     Rig r;
     r.key(Key::Osc2);
@@ -7601,7 +7603,7 @@ static void testSourceKnobs() {
     h.pitch = (uint8_t)Follow::Free;
     r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "NEEDS PITCH ON KEY"), "FREE: they do nothing and say why: " + r.toast());
     h.source = SRC_EUCLID; h.energy = ER_BOTH;
-    ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "STRAY" && r.label(5) == "LENGTH", "Euclid: FILL and STRAY in the free places");
+    ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "RATE" && r.label(5) == "LENGTH", "Euclid: FILL in the free place, RATE where a phrase has it");
     r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
     h.source = SRC_PHRASE;
     ok(r.label(5) == "LENGTH", "a phrase lane keeps LENGTH on face one");
@@ -7614,6 +7616,30 @@ static void testSourceKnobs() {
     r.turn(2, 3); ok(h.range == 5, "and turns on a world lane");
     ok(r.cell(5).dis, "where FILL has no steps to answer with");
     r.key(Key::Osc2); r.key(Key::Osc2); ok(r.ui->face() == 0, "the key opens face one again");
+}
+
+// RATE on a lane that plays its own steps (#1486): the knob, one UNDO, and a phrase's own RATE left alone
+static void testLaneRate() {
+    for (const int src : {SRC_STEPS, SRC_EUCLID}) {
+        Rig r;
+        r.key(Key::Osc2);
+        const int li = r.ui->sel();
+        LaneHead& h = r.pj->grounds[r.tp.pat].lanes[li];
+        h.source = (uint8_t)src;
+        const LaneHead was = h;
+        ok(r.val(4) == "NORMAL", "as written: " + r.val(4));
+        r.turn(4, 1); ok(r.val(4) == "HALF" && ownRate(h) == PR_HALF && phraseRate(h) == PR_NORMAL, "a click: HALF");
+        r.turn(4, 1); ok(r.val(4) == "DOUBLE" && ownRate(h) == PR_DOUBLE, "another: DOUBLE");
+        r.turn(4, 1); ok(r.val(4) == "DOUBLE", "where it ends");
+        r.key(Key::SongK); ok(!memcmp(&h, &was, sizeof h), "one UNDO has the lane as it was");
+    }
+    Rig r;
+    r.key(Key::Osc2);
+    LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
+    h.source = SRC_STEPS; h.len = 16;
+    r.turn(4, 1);
+    h.source = SRC_PHRASE; ok(phraseRate(h) == PR_NORMAL && ownRate(h) == PR_NORMAL, "a phrase on the lane keeps its own RATE");
+    h.source = SRC_STEPS; ok(ownRate(h) == PR_HALF, "and the steps have theirs again after it");
 }
 
 // PART moves to another part's lane: a lock open on the old lane closes, as any lane change closes it (#56). Before, the lock stayed on lane 1
@@ -8666,6 +8692,7 @@ int main() {
     testStepKnobs();
     testOwnPhrase();
     testSourceKnobs();
+    testLaneRate();
     testWorldPage();
     testPickedWorldPlays();
     testPasteHoldsAudio();

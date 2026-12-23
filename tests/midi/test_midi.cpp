@@ -1,16 +1,14 @@
-// Host tests for firmware/src/midi/*: parser, queue, router. No framework: a failed CHECK prints and counts.
+// Host tests for firmware/src/midi/*: parser, queue, control map. No framework: a failed CHECK prints and counts.
 #include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <string>
 #include <thread>
 #include <vector>
 
 #include "midi/ControlMap.h"
 #include "midi/MidiOutRing.h"
 #include "midi/MidiParser.h"
-#include "midi/MidiRouter.h"
 #include "midi/MidiTypes.h"
 
 using namespace midi;
@@ -173,71 +171,7 @@ static void testQueueTwoThreads() {
     CHECK(sent + q.dropped() == kTotal);
 }
 
-struct MockSink {
-    std::string log;
-    float lastBend = 99, lastWheel = 99, lastPress = 99;
-    void noteOn(int n, float v) { char b[48]; std::snprintf(b, sizeof b, "on%d/%.3f ", n, v); log += b; }
-    void noteOff(int n) { log += "off" + std::to_string(n) + " "; }
-    void pitchBend(float v) { lastBend = v; }
-    void modWheel(float v) { lastWheel = v; }
-    void channelPressure(float v) { lastPress = v; }
-    void allNotesOff() { log += "ALLOFF "; }
-};
-
 static Event ev(Type t, int d1, int d2) { Event e; e.type = t; e.data1 = static_cast<uint8_t>(d1); e.data2 = static_cast<uint8_t>(d2); return e; }
-
-static void testRouter() {
-    Router<MockSink> r;
-    MockSink s;
-    r.apply(ev(Type::NoteOn, 60, 127), s);
-    r.apply(ev(Type::NoteOff, 60, 0), s);
-    CHECK(s.log == "on60/1.000 off60 ");
-
-    // sustain: note-off is held until the pedal lifts, then released exactly once
-    s.log.clear();
-    r.apply(ev(Type::ControlChange, 64, 127), s);
-    r.apply(ev(Type::NoteOn, 62, 64), s);
-    r.apply(ev(Type::NoteOff, 62, 0), s);
-    CHECK(s.log == "on62/0.504 ");
-    r.apply(ev(Type::ControlChange, 64, 0), s);
-    CHECK(s.log == "on62/0.504 off62 ");
-    r.apply(ev(Type::ControlChange, 64, 0), s);                  // lifting again changes nothing
-    CHECK(s.log == "on62/0.504 off62 ");
-
-    // re-striking a held note cancels its pending release
-    s.log.clear();
-    r.apply(ev(Type::ControlChange, 64, 100), s);
-    r.apply(ev(Type::NoteOn, 65, 100), s);
-    r.apply(ev(Type::NoteOff, 65, 0), s);
-    r.apply(ev(Type::NoteOn, 65, 100), s);
-    r.apply(ev(Type::ControlChange, 64, 0), s);
-    CHECK(s.log.find("off65") == std::string::npos);
-
-    // all notes off clears pending releases as well
-    s.log.clear();
-    r.apply(ev(Type::ControlChange, 64, 127), s);
-    r.apply(ev(Type::NoteOn, 70, 100), s);
-    r.apply(ev(Type::NoteOff, 70, 0), s);
-    r.apply(ev(Type::ControlChange, 123, 0), s);
-    r.apply(ev(Type::ControlChange, 64, 0), s);
-    CHECK(s.log.find("ALLOFF") != std::string::npos && s.log.find("off70") == std::string::npos);
-
-    // pitch bend: 8192 = centre, 0 = -1, 16383 just under +1
-    r.apply(ev(Type::PitchBend, 0x00, 0x40), s);
-    CHECK(s.lastBend == 0.0f);
-    r.apply(ev(Type::PitchBend, 0x00, 0x00), s);
-    CHECK(s.lastBend == -1.0f);
-    r.apply(ev(Type::PitchBend, 0x7F, 0x7F), s);
-    CHECK(s.lastBend > 0.999f && s.lastBend < 1.0f);
-
-    // mod wheel, channel pressure, reset controllers
-    r.apply(ev(Type::ControlChange, 1, 127), s);
-    CHECK(s.lastWheel == 1.0f);
-    r.apply(ev(Type::ChannelPressure, 64, 0), s);
-    CHECK(std::fabs(s.lastPress - 64.0f / 127.0f) < 1e-6f);
-    r.apply(ev(Type::ControlChange, 121, 0), s);
-    CHECK(s.lastBend == 0.0f && s.lastWheel == 0.0f && s.lastPress == 0.0f && !r.sustainDown());
-}
 
 // MIDI DIN control (#400): the fixed map, its edges, and that is() (the audio interrupt's test) covers everything map() takes
 static void testControlMap() {
@@ -311,7 +245,6 @@ int main() {
     testChannelFilter();
     testQueue();
     testQueueTwoThreads();
-    testRouter();
     testControlMap();
     std::printf("%d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;

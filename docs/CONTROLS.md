@@ -10,7 +10,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | HOME | HOME | any | TEMPO · SWING · ENERGY · MAIN | ROOT · LEVEL · LENGTH · FILTER |
 | WORLD | WORLD A | any | WORLD · *PRESET* · *SEED* · *HEARS* | *CYCLE* · *MISCHIEF* · *GRID* · *CHANNEL* |
 | WORLD | WORLD B | any | WORLD · *PRESET* · *SEED* · *HEARS* | *CYCLE* · *MISCHIEF* · *GRID* · *CHANNEL* |
-| SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · FILL | *STRAY* · LENGTH · LILT · LEAN |
+| SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · FILL | RATE · LENGTH · LILT · LEAN |
 | SOURCE | NOTES | any | PITCH · *BASE* · *RANGE* · *STRAY* | ROOT · FILL · LENGTH · *REACH* |
 | STEP | STEPS | any | NUDGE · RATCHET · ENERGY · PLAYS | NOTE · VELOCITY · GATE · PROB |
 | STEP | TRACKER | any | OCTAVE · CHORD · *INVERSION* · *IN SCALE* | NOTE · VELOCITY · GATE · PROB |
@@ -32,6 +32,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | CRUSH | any | BITS · RATE · DRIVE · TONE | — · — · LOW CUT · WET |
 | FX | AMP | any | DRIVE · BASS · MID · TREBLE | PRESENCE · CAB · LEVEL · WET |
 | FX | PHASER | any | RATE · DEPTH · CENTRE · FEEDBACK | WIDTH · TONE · — · WET |
+| FX | STUTTER | any | SIZE · EVERY · LENGTH · SPEED | FADE · TONE · — · WET |
+| FX | RESONATOR | any | NOTE · CHORD · RING · TONE | WIDTH · — · LOW CUT · WET |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |
 | MIX | FILTER | any | FILTER · RESO · — · — | DRIVE · BITS · RATE · — |
 | MIX | EQ | any | LOW 1 · MID 1 · HIGH 1 · — | LOW · MID · HIGH · — |
@@ -42,8 +44,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | MIX | KNOBS HELD | any | FILTER · WIDTH · LOW · HIGH | COMP · LENGTH · INTO REVERB · MAIN |
 | SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE | SCROLL · SCROLL x3 · BRIGHT · LENGTH |
 | DECK | HAND | any | CARD 1 · — · — · — | — · — · — · — |
-| DECK | SONG | any | *GROUND* · *TIMES* · LOOP · STARTER | *KIT* · BARS G1 · TEMPO G1 · ROUND |
-| DECK | CHANGES | any | *GROUND* · *TIMES* · LOOP · STARTER | *KIT* · *CHANGE* · *WHEN* · ROUND |
+| DECK | SONG | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · BARS G1 · TEMPO G1 · ROUND |
+| DECK | CHANGES | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · *CHANGE* · *WHEN* · ROUND |
 | PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · — · — | ROW · PACK · — · — |
 | INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · *ADVANCE* |
 | INFO | SETUP | any | CLOCK · — · — · — | TEMP RELEASE · TEMP LAND · — · — |

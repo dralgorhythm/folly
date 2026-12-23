@@ -34,7 +34,7 @@ CHANNEL: Which of the world's voices this lane listens to.
 LANE: The lane to follow.
 KIND: Which kind of phrase to look through.
 PHRASE: The phrase. It lands on the bar; with KNOBS held, at the next step.
-RATE: The phrase at NORMAL, HALF or DOUBLE speed.
+RATE: The lane's steps, or its phrase, at NORMAL, HALF or DOUBLE speed.
 FILL: What the lane does while FILL is held: OFF, hits harder (ACCENT), rolls into the bar (ROLL), or BOTH.
 LEAN: How far the whole lane plays early or late, up to half a step each way. The steps keep their own NUDGE.
 LILT: Which of a lane's hits are lifted and how far: every third step to the right, the beats to the left, off in the middle.
@@ -139,6 +139,24 @@ FEEDBACK: Makes it ring, from a soft swirl to a whistle.
 WIDTH: How far apart the left and the right sweep.
 TONE: How bright what comes out is.
 
+[FX STUTTER]
+WET: How much of it you hear, against the sound as it came in.
+SIZE: How long the bit is that comes again, from a beat to a 64th.
+EVERY: How often it catches.
+LENGTH: How long it goes on, always up to the end.
+SPEED: As it was, at half speed, backwards, slowing down or picking up.
+FADE: How much softer each time.
+TONE: How bright what comes again is.
+
+[FX RESONATOR]
+WET: How much of it you hear, against the sound as it came in.
+NOTE: How high its strings are tuned. They stay in the song's key.
+CHORD: The notes the four strings make together, from one note to a wide chord.
+RING: How long the strings go on after a hit.
+TONE: How bright they ring.
+WIDTH: How far the strings spread from left to right.
+LOW CUT: Takes the low end out of the ringing, so a kick stays clear.
+
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.
 RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.
@@ -242,7 +260,7 @@ TIMES: How many times it plays before the song moves on.
 BARS: How many bars that Ground is long. Until you turn it, it is as long as its longest lane or its chords. In a song it grows with them and never gets shorter by itself. Making it shorter erases nothing.
 TEMPO: SONG, or OWN to give that Ground a tempo and a swing of its own. {{key:HOME}}'s TEMPO and SWING then turn only that Ground.
 LOOP: At the end, start again or stop.
-STARTER: The Starter that {{key:SHIFT}} with {{key:OK}} deals onto this part's Ground.
+NEXT PART: What {{key:SHIFT}} with {{key:OK}} makes from this part's Ground: a CHORUS, BREAKDOWN, DROP or BRIDGE. Turned on past them, the knob is STARTER, and the same keys deal that Starter onto this part's Ground.
 ROUND: The number of the Round that {{key:SHIFT}} with {{key:PRINT}} deals.
 KIT: The sounds the picked part plays on: YOURS, a factory kit, or a kit on the card.
 

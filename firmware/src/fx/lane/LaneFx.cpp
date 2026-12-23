@@ -13,10 +13,10 @@
 namespace fx {
 namespace lane {
 
-extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser;
+extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator;
 
 // The registry: append a row, in the order the choosing face lists them.
-static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser};
+static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter, &kResonator};
 int count() { return (int)(sizeof(kEffects) / sizeof(kEffects[0])); }
 const EffectDesc* at(int i) { return kEffects[i]; }
 const EffectDesc* find(UnitId id) {
@@ -55,6 +55,13 @@ float peakOf(const float* l, const float* r, int n) {
     return p;
 }
 }  // namespace
+
+DBOY_COLD float LaneChain::level(int record, int k) const {
+    const Unit* const u = slot_[record].u;   // (once, as in sweep())
+    const EffectDesc* const d = u ? u->d : nullptr;
+    const float at = d && d->level && !slot_[record].asleep ? d->level(u->state, k) : 0.0f;
+    return at >= 0.0f ? fminf(at, 1.0f) : 0.0f;
+}
 
 DBOY_COLD float LaneChain::sweep(int record) const {
     const Unit* const u = slot_[record].u;   // (once: the interrupt may give it back meanwhile, and the units themselves stay where they are)
@@ -137,7 +144,7 @@ int LaneFxPool::inUse() const {
     return n;
 }
 
-void LaneChain::init(LaneFxPool* pool) {
+DBOY_COLD void LaneChain::init(LaneFxPool* pool) {
     pool_ = pool;
     for (Slot& s : slot_) {
         if (s.u) pool_->give(s.u);
@@ -280,6 +287,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             ir = wr;
         }
         if (d.lineBytes) { s.u->dirty = s.u->dirty > d.lineBytes ? s.u->dirty : d.lineBytes; s.u->clean = 0; }
+        if (d.place) d.place(s.u->state, pool_->place);
         const float pk = d.process(s.u->state, s.u->line, il, ir, wl, wr, n);
         if (!(pk < kRunaway)) {   // not a number, or running away: the lane goes on without it, and it starts again on a clean line
             pool_->give(s.u);

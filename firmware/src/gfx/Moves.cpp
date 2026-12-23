@@ -1,11 +1,23 @@
 #include "gfx/Moves.h"
 
+#include <math.h>
+
 namespace gfx {
 namespace {
 constexpr uint32_t kFreshMs = 200, kGoesOnMs = 2500;                 // a gap between two notes shorter than this is no rest
 constexpr int kFull = 3072, kUp = 6, kDown = 2,      // of its pace, a millisecond: half a second to come up, one and a half to settle
               kHeard = 3000, kComes = 22, kGoes = 10;      // of `heard`: 140 ms, 300 ms
 }  // namespace
+
+// The swing is way * exp(-9 t) * cos(24 t), t in seconds, and what is seen follows it with a time constant of 60 ms: y' = (swing - y) / 0.06 from y = `from`,
+// worked out here, so that no picture rate changes it.
+float tiltOf(uint32_t ms, const TurnWay& t) {
+    if (ms >= 600) return 0.0f;
+    constexpr float kEase = 1.0f / 0.06f, kDies = 9.0f, kTurns = 24.0f, kBelow = kEase - kDies, kOf = kEase / (kBelow * kBelow + kTurns * kTurns);
+    constexpr float kCos = kOf * kBelow, kSin = kOf * kTurns;
+    const float s = (float)ms * 0.001f;
+    return (float)t.way * expf(-kDies * s) * (kCos * cosf(kTurns * s) + kSin * sinf(kTurns * s)) + (t.from - (float)t.way * kCos) * expf(-kEase * s);
+}
 
 void MoveClock::tick(uint32_t now, int lane, uint32_t hitAt, bool sounding) {
     const uint32_t gone = now - seen_ < 250 ? now - seen_ : 0;

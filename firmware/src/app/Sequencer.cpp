@@ -530,6 +530,7 @@ void Sequencer::step(uint32_t nowMs) {
     if (tp_.cards.replays | held_) replayStep(g);
     energize(tick, (uint32_t)ps);
     harm_.step(tick, ps);   // (after land(): a Ground that landed on this line starts its progression)
+    tp_.shownPass = (uint8_t)(groundPass_ & 1u);
     tp_.shownStep = (int16_t)ps;
     if (ring_) ring_->mark(tp_.gstep, ps, tp_.pat);
     heardLanes_ = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())
@@ -842,7 +843,16 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     }
     flash(li, nowMs);
     counted(li);
-    if (ring_) ring_->keep(li, tick, pat < kGrounds ? pat : 0, st.note, st.vel, kPhrase && chord == kOwnStep ? gateOf((int)(span * gateLen(st.gate) / kPosPerStep)) : st.gate, i);   // what PRINT keeps (app/Print.h)
+    // what PRINT keeps (app/Print.h). A roll at another SPEED or RATE is wider or narrower than a step's: its hits go in one by one
+    if (ring_) {
+        const int ground = pat < kGrounds ? pat : 0;
+        if (!kPhrase || span == kPosPerStep || ratchets == 1)
+            ring_->keep(li, tick, ground, st.note, st.vel, kPhrase && chord == kOwnStep ? gateOf((int)(span * gateLen(st.gate) / kPosPerStep)) : st.gate, i, ratchets);
+        else {
+            const uint32_t ticks = (uint32_t)(span / core::kPosPerTick), n = (uint32_t)ratchets, len = (uint32_t)(span * gateLen(st.gate) / kPosPerStep);
+            for (uint32_t r = 0; r < n; ++r) ring_->keep(li, tick + ticks * r / n, ground, st.note, st.vel, gateOf((int)(len / n)), i);
+        }
+    }
     const bool smp = laneSampler(li);
     // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
     const Follow f = Harmony::followOf(lane, pj_.sounds[li].role);   // a FREE sampler lane reads the note as a pitch offset in semitones

@@ -240,7 +240,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const SampleLib& lib = ui.samples();
     const uint32_t lc = kPartHex[li];
     const bool smp = samplerOf(pj, li);
-    const int pages = (ln.len + 7) / 8, s0 = ui.stepPage() * 8, ph = tp.playing && tp.shownStep >= 0 ? tp.shownStep % ln.len : -1;
+    const int pages = (ln.len + 7) / 8, s0 = ui.stepPage() * 8, ph = (int)stepSounding(tp, ln);
     const StepView cur = stepView(g, li, ui.cursor(), false, smp);
     // header
     Str<16> lane;

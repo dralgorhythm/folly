@@ -38,7 +38,7 @@ constexpr Range kRoot{12, 108};                      // a lane's root, a MIDI no
 constexpr Range kNote{-24, 24};                      // a step's note against the root (a sampler lane: semitones); a slice's pitch too
 constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
-constexpr Range kSongRep{1, 16}, kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127};
+constexpr Range kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127};
 constexpr Range kClock{0, 2};                       // INT, MIDI, SYNC
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // a step's timing offset, ticks
 constexpr Range kLean{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2};          // a whole lane's, on top of its steps' own
@@ -269,6 +269,15 @@ inline bool ownPlace(uint8_t rate, uint32_t place, uint32_t pass, uint32_t len, 
     const uint32_t run = 2 * place + (uint32_t)k;
     o = run < len ? OwnPlace{run, 2 * pass} : OwnPlace{run - len, 2 * pass + 1};
     return true;
+}
+
+// The step of a lane that sounds `place` steps (and a part of one) into pass `pass` of a Ground `len` steps long: the playhead on its own steps
+inline float stepSounding(const LaneHead& h, float place, uint32_t pass, int len) {
+    const uint8_t rate = ownRate(h);
+    if (rate == PR_HALF) place = (place + (float)((int)(pass & 1u) * len)) / 2.0f;
+    else if (rate == PR_DOUBLE) place = 2.0f * place < (float)len ? 2.0f * place : 2.0f * place - (float)len;
+    const int whole = (int)place;
+    return h.len ? (float)(whole % h.len) + (place - (float)whole) : 0.0f;
 }
 
 // ---- a world slot's setup: what a Ground stores, not the running state (worlds/WorldHost.h Slot)

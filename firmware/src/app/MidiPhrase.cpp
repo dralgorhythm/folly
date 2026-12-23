@@ -11,7 +11,7 @@ namespace {
 
 constexpr int kDrumChannel = 9;                       // channel 10, General MIDI's drums
 constexpr int kStepsPerQuarter = cap::kStepsPerBar / 4;
-constexpr int kNoteMin = 0, kNoteMax = 127;
+constexpr int kNoteMax = 127;
 constexpr int kNoNote = -1;
 
 // General MIDI drum notes by the phrase they go to.

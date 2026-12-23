@@ -14,7 +14,6 @@ struct OutStats {
     volatile uint32_t bytes = 0;   // bytes sent
 };
 extern OutStats outStats;
-uint32_t outDropped();             // messages that did not fit
 
 void startOut();                                    // the transmitter on; call once, after the HAL is up and before the audio starts
 bool send(const uint8_t* bytes, int n);   // whole 3-byte channel messages, all or none (audio interrupt); false: not queued

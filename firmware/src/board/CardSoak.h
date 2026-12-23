@@ -17,7 +17,6 @@ enum class SoakError : uint32_t { None, Refused, Open, Write, Close, ReadBack, M
 struct SoakStatus {            // the mailbox's soak words, in this order
     uint32_t running, rounds, target, fileWrites, fileReads, projectSaves, presetSaves, cardChecks, megabytes, error, errorRound, errorDetail;
 };
-constexpr int kSoakWords = sizeof(SoakStatus) / sizeof(uint32_t);
 
 extern SoakStatus soakStatus;
 

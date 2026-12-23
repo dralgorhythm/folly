@@ -556,6 +556,7 @@ void laneFx(std::initializer_list<core::UnitId> effects, int model = 0, bool lit
     laneChain.set(s, {});
 }
 void laneFxBlock() {
+    if (lanePool.place.playing) lanePool.place.beat += (float)kBlock * 2.0f / kRate;   // (120 BPM)
     for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; }
     lanePool.step();
     if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, true, true);
@@ -1546,7 +1547,13 @@ void laneFxRows() {
             char name[64];
             snprintf(name, sizeof name, "fx.lane.%s%s%s", d.name, lite || m ? "." : "", lite ? "lite" : m ? d.params[fx::lane::MODEL].list[m] : "");
             for (char* c = name; *c; ++c) *c = *c == ' ' ? '_' : (char)tolower(*c);
-            measure({name, [] { laneFx({laneRow.id}, laneRow.model, laneRow.lite); }, laneFxBlock});
+            // One that plays with the bar is counted at the end of one, where it works
+            measure({name, [] {
+                laneFx({laneRow.id}, laneRow.model, laneRow.lite);
+                const bool bar = fx::lane::find(laneRow.id)->place != nullptr;
+                lanePool.place = {fx::lane::kPlaceBeats - 1.05f, bar};
+                for (int b = 0; bar && b < 400; ++b) { for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); } laneFxBlock(); }   // count-ok: past the catch's first slice
+            }, laneFxBlock});
         }
     }
     noise = was;
