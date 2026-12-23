@@ -154,6 +154,7 @@ built runf "reported|FAILED" python3 tools/doc_refs.py --self-test
 step "the board's checks (tools/board_checks.py: an option that passed on a card is on, and nothing waits for a card that has been played)"
 runf "board_checks:|FAILED" python3 tools/board_checks.py
 built runf "self-test" python3 tools/board_checks.py --self-test
+built runf "self-test" python3 tools/qemu_kernels.py --self-test   # when a kernel's row has to be written
 
 step "change manifest (a changed golden or a looser docs/LEDGER.md needs a new docs/manifest/ entry; committed changes only)"
 if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/check_manifest.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
