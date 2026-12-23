@@ -1388,6 +1388,7 @@ const Kernel kKernels[] = {
     {"fx.lane.room", [] { laneFx({core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.chorus", [] { laneFx({core::unit::LaneChorus}); }, laneFxBlock},
     {"fx.lane.crush", [] { laneFx({core::unit::LaneCrush}); }, laneFxBlock},
+    {"fx.lane.phaser", [] { laneFx({core::unit::LanePhaser}); }, laneFxBlock},
     {"fx.lane.amp", [] { laneFx({core::unit::LaneAmp}); }, laneFxBlock},
     {"fx.lane.amp.turned", [] { laneFx({core::unit::LaneAmp}, 3); }, laneFxBlock},
     {"fx.lane.amp.lite", [] { laneFx({core::unit::LaneAmp}); laneChain.shed(0, 1); }, laneFxBlock},

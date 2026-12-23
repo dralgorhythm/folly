@@ -357,6 +357,35 @@ int main(int argc, char** argv) {
         }
         ok(good, "ROOM falls as fast as DECAY says");
     }
+    {   // PHASER standing still: three notches at a corner's tan 15, 45 and 75 degrees, what lies between grows with FEEDBACK, and the bass stays
+        const EffectDesc& d = *find(core::unit::LanePhaser);
+        const float hz = 200.0f * std::pow(20.0f, 0.46f);
+        const auto at = [&](int feedback, float times) {   // dB of a sine that many times the corner
+            alignas(8) unsigned char state[cap::kFxStateBytes] = {};
+            const int16_t v[cap::kFxValues] = {1000, 0, 0, 0, 460, (int16_t)feedback, 0, 1000};   // (RATE lowest, DEPTH 0)
+            d.start(state, nullptr, kSr);
+            d.set(state, v, 120.0f);
+            double in = 0, out = 0;
+            for (int i = 0; i < 44100; i += kBlock) {
+                float x[kBlock], l[kBlock], r[kBlock];
+                for (int k = 0; k < kBlock; ++k) x[k] = 0.3f * std::sin(6.2831853f * std::fmod(hz * times / kSr * (float)(i + k), 1.0f));
+                d.process(state, nullptr, x, x, l, r, kBlock);
+                for (int k = 0; i > 22050 && k < kBlock; ++k) { in += x[k] * x[k]; out += l[k] * l[k]; }
+            }
+            return (float)(10.0 * std::log10(out / in + 1e-12));
+        };
+        bool notched = true;
+        for (int fb : {0, 900}) {
+            printf("     PHASER, FEEDBACK %3d:", fb);
+            for (const float times : {0.05f, 0.268f, 0.577f, 1.0f, 1.732f, 3.732f}) {
+                const float g = at(fb, times);
+                printf(" %+.1f", g);
+                notched = notched && (times < 0.1f ? std::fabs(g) < 1.5f : times == 0.268f || times == 1.0f || times == 3.732f ? g < -20.0f : g > (fb ? 6.0f : 1.0f));
+            }
+            printf(" dB\n");
+        }
+        ok(notched, "PHASER takes three notches out, FEEDBACK lifts what is between, and the bass keeps its level");
+    }
     {   // BITS works from the start of its travel
         const EffectDesc* crush = find(core::unit::LaneCrush);
         const auto off = [&](int bits) {   // what BITS adds to a pad, against the pad, dB
