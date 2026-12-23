@@ -15,7 +15,7 @@ anyway. The times are the T1 jobs' own; when they drift more than a minute apart
 """
 import os, re, sys
 
-CONTENT = ["fuzz_midi", "fuzz_project", "long_play", "play_race", "pool_peaks", "project_file_v10", "storage", "take", "text_fit", "undo_sweep"]
+CONTENT = ["fuzz_midi", "fuzz_project", "lane_edges", "long_play", "mid_picture", "play_race", "pool_peaks", "project_file_v10", "storage", "take", "text_fit", "undo_sweep"]
 AUDIO = ["app", "audio", "audio_golden", "audio_golden_fw", "bank_preset", "chord_sound", "engine_exact", "films", "input_queue", "lcd", "mix_pages",
          "mover_lanes", "performers", "round", "scenes", "song_change", "starter_level", "theatre"]
 MEASURING = ["bake_banks", "card_kit", "preset_lab"]   # what measure_sounds runs: a program one of its tools starts is named here

@@ -188,7 +188,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         top = fmaxf(top, fabsf(v));
     }
     s.hp = hp; s.lp = lp; s.earIn = ei;
-    bool moving = fabsf(s.widthTo - s.width) > 1e-4f;
+    bool moving = s.fade || fabsf(s.widthTo - s.width) > 1e-4f;   // (a fade is mixed in `mixed`, a piece at a time, also when its string is still again)
     for (const String& t : s.s) moving = moving || !t.still();
     Out io = {in, mid, side, s.turned ? -1.0f : 1.0f, s.width};
     for (int i = 0, m; i < n; i += m) {

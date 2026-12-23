@@ -151,7 +151,7 @@ float MoversMode::cycleMs(int bpm) const {
 }
 
 float MoversMode::shape(int i) const {
-    const Mover& m = p_.sound().movers[i];
+    const Mover m = p_.sound().movers[i];
     if (m.source == MSRC_OFF || !m.depth || !reaches(m.target)) return 0.0f;
     const float v = p_.status().moverNow(p_.curSound(), i).out, d = fabsf((float)m.depth) * 0.001f;
     return m.target == MTGT_PITCH ? v / d : v;   // (PITCH takes the square of its DEPTH: audio/Movers.h reach)
@@ -173,7 +173,7 @@ bool MoversMode::span(const Bind& b, const Mover& m, int& v, int& lo, int& hi) c
         case Depth: v = m.depth; lo = -kMoverDepth; hi = kMoverDepth; return reaches(m.target);
         case Rate:
             if (wave) { v = ratePlace(m.rate); hi = kRates - 1; }
-            else { v = m.target < cap::kListenPoints && reaches(m.target) ? moverFollow(m.follow, engines::pointsOf(p_.sound().engine)[m.target].modes) : m.follow; hi = kMoverFollows - 1; }
+            else { const auto* const at = m.target < cap::kListenPoints && reaches(m.target) ? engines::pointsOf(p_.sound().engine) : nullptr; v = at ? moverFollow(m.follow, at[m.target].modes) : m.follow; hi = kMoverFollows - 1; }
             return true;
         case To:   // (to the last one the lane has, so the knob's travel is the choice there is)
             for (hi = kAllTargets - 1; hi >= kTargetCount && !reaches(targetAt(hi)); --hi) {}
@@ -305,7 +305,8 @@ bool MoversMode::apply(const Bind& b, int d) {
         case Rate:
             if (isWave(m.source)) m.rate = rateAt(v);
             else {   // the next way its target allows
-                const uint8_t modes = m.target < cap::kListenPoints ? engines::pointsOf(p_.sound().engine)[m.target].modes : (uint8_t)((1u << kMoverFollows) - 1);
+                const auto* const at = m.target < cap::kListenPoints ? engines::pointsOf(p_.sound().engine) : nullptr;   // (none: another song has landed)
+                const uint8_t modes = at ? at[m.target].modes : (uint8_t)((1u << kMoverFollows) - 1);
                 while (v != was && !(modes >> v & 1)) { const int next = v + (d > 0 ? 1 : -1); v = next < lo || next > hi ? was : next; }
                 m.follow = (uint8_t)v;
             }

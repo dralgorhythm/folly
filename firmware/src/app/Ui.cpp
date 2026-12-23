@@ -268,6 +268,7 @@ void Ui::easedFx(int16_t* v, int n, int view) const {
 
 void Ui::easedSlot(int16_t* v) const {
     const fx::lane::EffectDesc* const d = slotPages_.onShow();
+    if (!d) return;   // (a song or a kit has landed since the picture began)
     ease_.to(v, d->nParams, 1u << 28 | (uint32_t)d->id << 8 | (uint32_t)slotPages_.place() << 4 | (uint32_t)ps.sel, clock_.nowMs(), handOn() && !slotPages_.choosing(), [&](int i) { return d->params[i].list != nullptr; });
 }
 
@@ -446,8 +447,15 @@ void Ui::apply(const Bind& bd, int d) {
     const int arg = bd.arg;
     if (bd.id == B::Table) {
         const BindDesc& e = bindDesc(bd.bd);
-        bindApply(e, bindCtx(bd), d);
-        if (stepExRow(bd.bd) && !putStepEx(ps.sel, ps.cursor, ex_)) say(lockRefusal(pattern(), stepPos(ps.sel, ps.cursor)));
+        if (stepExRow(bd.bd)) {   // these are locks: the pool is read and moved in one hold, or a song that lands between has another pool
+            bool fits;
+            {
+                const AudioHold hold(engine());
+                bindApply(e, bindCtx(bd), d);
+                fits = putStepEx(ps.sel, ps.cursor, ex_);
+            }
+            if (!fits) say(lockRefusal(pattern(), stepPos(ps.sel, ps.cursor)));
+        } else bindApply(e, bindCtx(bd), d);
         if (e.flags & BF_RELISTEN) recSess_.listen(true);
         return;
     }

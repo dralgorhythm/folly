@@ -167,7 +167,7 @@ const char* WorldMode::choiceName(int i) const {
     Held h;
     const worlds::WorldDesc* d = coming(h);
     const bool own = presets().own;
-    return own && !i ? "YOUR OWN" : d->preset[i - own].name;
+    return own && !i ? "YOUR OWN" : d && i - own < d->presets ? d->preset[i - own].name : "";
 }
 
 void WorldMode::choose(int place) {
@@ -366,11 +366,12 @@ bool WorldMode::apply(const Bind& bd, int d) {
             return true;
         }
         case Preset: {
+            const AudioHold hold(p_.engine());   // (all four change together, and are this World's: a song can land)
             const worlds::WorldDesc* desc = worlds::find(w.type);
             if (!desc || !desc->presets) return true;
             const Presets s = presets();
+            if (!s.n) return true;
             const int to = s.at < 0 ? (d > 0 ? 0 : s.n - 1) : clampi(s.at + (d > 0 ? 1 : -1), 0, s.n - 1);
-            const AudioHold hold(p_.engine());   // (all four change together)
             memcpy(w.knobs, s.own && !to ? pick_.first()->knobs : desc->preset[to - s.own].knobs, sizeof(w.knobs));
             return true;
         }

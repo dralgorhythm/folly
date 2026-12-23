@@ -40,9 +40,10 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
     if (at == 0) c.value.add("BAR");
     else if (at < 0) c.value.add("NOTHING");   // (its world has gone: the chords stay where they are)
     else {
-        const worlds::WorldDesc* d = worlds::find(g.worlds[g.prog.world].type);
-        const char* name = d->channelName[g.prog.channel];
-        c.value.add(g.prog.world ? "B " : "A ").add(name ? name : "?");
+        const int slot = g.prog.world, ch = g.prog.channel;   // (read again, and asked again: another song can have landed since `at`)
+        const worlds::WorldDesc* d = slot < cap::kWorldSlots ? worlds::find(g.worlds[slot].type) : nullptr;
+        const char* name = d && ch < d->channels ? d->channelName[ch] : nullptr;
+        c.value.add(slot ? "B " : "A ").add(name ? name : "?");
     }
     c.bar = n > 1 && at > 0 ? at / (float)(n - 1) : 0.0f;
     return true;
