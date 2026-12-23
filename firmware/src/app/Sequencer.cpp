@@ -1568,6 +1568,11 @@ DBOY_COLD bool Sequencer::songPlace(core::Tick& tick, float& part) const {
     return true;
 }
 DBOY_COLD uint16_t Sequencer::zeroReading(int i) const {
+    uint16_t all[cap::kReadings];
+    zeroReadings(all);
+    return i >= 0 && i < cap::kReadings ? all[i] : 0;
+}
+void Sequencer::zeroReadings(uint16_t all[cap::kReadings]) const {
     static const worlds::WorldDesc* const zero = worlds::find(core::unit::Transport);
     core::Tick t = 0;
     float part;
@@ -1575,7 +1580,7 @@ DBOY_COLD uint16_t Sequencer::zeroReading(int i) const {
     const uint8_t knobs[cap::kWorldKnobs] = {(uint8_t)(energyLevel() * 127 / (cap::kRanks - 1))};
     worlds::WorldOut out{nullptr, 0, 0, 0, {}};
     zero->tick(nullptr, worlds::WorldIn{t, knobs, 0, 0, nullptr, 0}, out);
-    return i >= 0 && i < cap::kReadings ? out.readings[i] : 0;
+    for (int i = 0; i < cap::kReadings; ++i) all[i] = out.readings[i];
 }
 
 // One world hit, offered to every lane tapping slot `s` on its channel. Each lane's candidate ends as one Hit or one Silenced (C1, core/Probe.h).

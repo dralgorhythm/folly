@@ -227,8 +227,6 @@ int FxMode::shown(int arg) const {
     return p_.lockHas(key) ? Panel::fromLock(key, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)key, 0)) : fxValues(p_.project().fx, viewOf(arg), partOf(viewOf(arg)))[indexOf(arg)];
 }
 
-bool FxMode::locked(int arg) const { return p_.lockHas(lockKey(arg)); }
-
 void FxMode::put(int arg, int v) {
     const int key = lockKey(arg);
     if (p_.lockPos() >= 0) { if (key >= 0) lockTo(key, Panel::toLock(key, v)); return; }

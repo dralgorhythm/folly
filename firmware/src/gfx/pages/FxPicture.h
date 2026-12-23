@@ -25,12 +25,10 @@ float acrossOf(float hz);
 void drawEffect(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, Box b, uint32_t acc);
 void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, uint32_t acc);
 // ... and DUCK: `deep` 0..1 is how far it presses the lane at the most
-constexpr int kBesideList = 316;   // where a picture beside SLOTS' list begins
-void drawDuck(Canvas& cv, const UiFrameState& f, float deep, float releaseMs, uint32_t source, uint32_t lane, int left = kBesideList);
-// On MIX's own pages, over the whole width: PUNCH's values `v` as what they make of the mix, and COMP
+void drawDuck(Canvas& cv, const UiFrameState& f, float deep, float releaseMs, uint32_t source, uint32_t lane);
+// PUNCH's values `v` as what they make of the mix, from `left` to the right edge
 void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left);
-void drawMixComp(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc);
-// The pages themselves (gfx/pages/MixPage.cpp): app/modes/MixPages.h
+// The pages beside MIX (gfx/pages/MixPage.cpp, app/modes/MixPages.h)
 void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f);
 // drawEffect's for what a send slot can hold: a place (FxScene.cpp), at any size
 void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, Box b);

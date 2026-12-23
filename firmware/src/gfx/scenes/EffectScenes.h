@@ -1,0 +1,67 @@
+#ifndef __GFX_SCENES_EFFECTSCENES_H
+#define __GFX_SCENES_EFFECTSCENES_H
+
+#include "gfx/Heard.h"
+#include "gfx/scenes/Shapes.h"
+
+// The effects a lane's slot can hold, as places that are made of the lane's sound: low pitches at the left, high ones at the right, as tall as they are
+// loud. Each takes the effect's real values as they are and lets the picture glide there, so a click is a move and not a cut. The still part of a place
+// is a backdrop on the card under its own id (core/Id.h).
+namespace gfx {
+namespace scenes {
+
+// CRUSH, core::unit::RiceHill (tools/art/rice_hill.py): one big hill at sunrise, and it is the sound. Clean, it is smooth and green. BITS is how tall a
+// step is, RATE how wide a paddy, DRIVE dries the grass and wears the hilltops flat, TONE is where the shade begins: over it the high pitches lie dull;
+// WET is how far up the water has been let in.
+struct Crush {
+    float coarse = 0.0f;       // 0..1, BITS' knob
+    float held = 1.0f;         // samples, RATE: 1 to 64
+    float drive = 0.0f;        // 0..1
+    float corner = 20000.0f;   // Hz, TONE: down to 700
+    float wet = 1.0f;          // 0..1
+};
+void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& moves);
+
+// AMP, core::unit::Forge (tools/art/forge.py): a forge in the evening, and the iron on the anvil is the sound. DRIVE is how hot fire and iron are, and it
+// stays hot between the hits; BASS, MID and TREBLE how thick each third of the iron is; PRESENCE how far the sparks fly; CAB the size of the room, LEVEL how thick all of it is; WET
+// takes it from cold iron to iron out of the fire. The hammer comes down on the hits.
+struct Amp {
+    float drive = 0.0f;        // 0..1
+    float tone[3] = {};        // count-ok: BASS, MID, TREBLE, dB
+    float presence = 0.0f;     // 0..1
+    float cab = 0.0f;          // 0..1, from OFF to the largest
+    float levelDb = 0.0f;
+    float wet = 1.0f;          // 0..1
+};
+void forge(Canvas& cv, const Heard& heard, const Amp& to, const Moves& moves);
+
+// COMP, core::unit::CiderPress and its cast (tools/art/cider_press.py): a cider press, and it goes by loudness, not by pitch. The apples stand as high as
+// the sound; the plate hangs at THRESH and stops them; the jar fills by what was squeezed out. RATIO is how thick the plate is, ATTACK the spring over it,
+// RELEASE how thick a stream the jar runs off in, LOW CUT takes the pumpkins out of the basket, MAKE-UP jacks it all up, and what MIX leaves alone lies in the crate.
+// It stands on MIX's stage: its backdrop goes through theatre::inColour(bd, kGold).
+struct Comp {
+    float threshDb = 0.0f, ratio = 1.0f, attackMs = 1.0f, releaseMs = 100.0f, lowCutHz = 20.0f, makeupDb = 0.0f;
+    float mix = 1.0f;          // 0..1
+    float levelDb = -90.0f;    // how loud what comes in is now
+    float takenDb = 0.0f;      // how much is taken away now, over 0
+};
+void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& moves, float dtMs, bool opened);
+
+// PUMP, core::unit::SunField and its cast (tools/art/sun_field.py): a field of sunflowers, one a lane, and the sun is the lane that pushes them. Its rays
+// shoot out as it sounds, and the flowers bow, each as deep as its lane is set, the nearest to the sun first. LENGTH is how long they stay down, and how
+// long their shadows are; FOLLOW is the rings round the sun, how much they mind its loudness. On MIX's stage, as COMP.
+struct Pump {
+    int by = 0, shown = 1;         // the lane that is the sun (-1: none), the one whose flower stands in front (-1: none)
+    float lengthMs = 160.0f;
+    float follow = 0.0f;           // 0..1
+    const float* lane = nullptr;   // 0..1, how much each of them is pushed, cap::kLanes
+    const uint32_t* colours = nullptr;
+    float dip = 0.0f;              // 0..1 now (fx/Duck.h, level)
+    float pushDb = -90.0f;         // how loud the sun's lane is now
+};
+void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& moves, float dtMs, bool opened);
+
+}  // namespace scenes
+}  // namespace gfx
+
+#endif

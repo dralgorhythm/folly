@@ -14,6 +14,26 @@ namespace audio {
 using engines::EngineDesc;
 namespace colour = engines::colour;
 
+#ifdef NEMESIS_FORK_FAST_DATA
+bool EngineLanes::fastTaken_ = false;
+uint8_t* EngineLanes::fastStorage() {
+    alignas(EngineLanes) NEMESIS_FORK_FAST_DATA static uint8_t at[sizeof(EngineLanes)];
+    return at;
+}
+DBOY_COLD void* EngineLanes::operator new(size_t bytes) {
+    if (fastTaken_ || bytes != sizeof(EngineLanes)) return ::operator new(bytes, std::align_val_t(alignof(EngineLanes)));
+    fastTaken_ = true;
+    return fastStorage();
+}
+DBOY_COLD void EngineLanes::operator delete(void* p) {
+    if (p == fastStorage()) fastTaken_ = false;
+    else ::operator delete(p, std::align_val_t(alignof(EngineLanes)));
+}
+#else
+void* EngineLanes::operator new(size_t bytes) { return ::operator new(bytes, std::align_val_t(alignof(EngineLanes))); }
+void EngineLanes::operator delete(void* p) { ::operator delete(p, std::align_val_t(alignof(EngineLanes))); }
+#endif
+
 void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples, uint32_t arenaBytes) {
     sr_ = sampleRate;
     pool_ = pool;
@@ -408,6 +428,8 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
     if (s.patch < 0) freshen(L);
     s.held = true;
     s.order = ++order_;
+    s.at = (int8_t)pool_->index(s.v);
+    memset(moves_[s.at].apart, 0, sizeof moves_[s.at].apart);
     pool_->touch(s.v);
     // DRIFT (design L22): the hit's own level, pitch and tone, drawn here around the engine, never inside it. At 0 no draw is made.
     core::NoteEvent e = ev;
@@ -444,21 +466,35 @@ void EngineLanes::release(int lane, int32_t handle) {
     if (L.d) L.d->release(s.v);
 }
 
+engines::ModIn EngineLanes::modOf(const Lane& L, const Slot& s) const {
+    engines::ModIn m = L.mod;
+    if (!L.parted) return m;
+    const int16_t* a = moves_[s.at].apart;
+    constexpr float k = 1.0f / NoteMove::kOne;
+    for (int i = 0; i < cap::kListenPoints; ++i)
+        if (a[i]) m.listen[i] = lean::fclamp(m.listen[i] + (float)a[i] * k, -1.0f, 1.0f);
+    m.bend += (float)a[NoteMove::kBend] * k;
+    return m;
+}
+
 void EngineLanes::renderVoices(Lane& L, float* l, float* r, int n) {
-    // one engine call per distinct patch: the base first, then each locked patch the lane's voices hold
+    // one engine call per distinct patch: the base first, then each locked patch the lane's voices hold; and one per note a mover moves by itself
+    int calls = 0;
     void* vs[cap::kLaneVoices];
     int8_t at[cap::kLaneVoices];
     uint32_t done = 0;
     for (int j = 0; j < cap::kLaneVoices; ++j) {
         if (!L.slots[j].v || ((done >> j) & 1)) continue;
-        const int8_t p = L.slots[j].patch;
+        const Slot& s = L.slots[j];
         int nv = 0;
         for (int k = j; k < cap::kLaneVoices; ++k)
-            if (L.slots[k].v && L.slots[k].patch == p) { vs[nv] = L.slots[k].v; at[nv++] = (int8_t)k; done |= 1u << k; }
-        const uint32_t alive = L.d->render(vs, nv, patchOf(L, L.slots[j]), L.mod, l, r, n);
+            if (L.slots[k].v && alike(L, L.slots[k], s)) { vs[nv] = L.slots[k].v; at[nv++] = (int8_t)k; done |= 1u << k; }
+        const uint32_t alive = L.parted ? L.d->render(vs, nv, patchOf(L, s), modOf(L, s), l, r, n) : L.d->render(vs, nv, patchOf(L, s), L.mod, l, r, n);
+        ++calls;
         for (int i = 0; i < nv; ++i)
             if (!((alive >> i) & 1)) drop(L.index, at[i], true);   // its tail has ended: back to the pool
     }
+    L.calls = (uint8_t)calls;
 }
 
 void EngineLanes::render(int lane, float* l, float* r, int n) {
@@ -493,7 +529,8 @@ bool EngineLanes::busy(int lane) const {
 float EngineLanes::cost(int lane) const {
     const Lane& L = lanes_[lane];
     const int v = sounding(lane);
-    return (L.d && v ? L.d->cost(L.base.b) * (float)v : 0.0f) + (busy(lane) ? colour::cost(L.cp) : 0.0f);
+    const float parted = L.parted && L.calls > 1 ? (float)(L.calls - 1) * kPartUnits : 0.0f;
+    return (L.d && v ? L.d->cost(L.base.b) * (float)v : 0.0f) + parted + (busy(lane) ? colour::cost(L.cp) : 0.0f);
 }
 
 bool EngineLanes::Lane::voiceHeld(const void* voice) const {
@@ -511,9 +548,10 @@ void EngineLanes::Lane::fadeVoice(void* voice, float* l, float* r, int frames) {
     if (!s || !d) return;
     const bool mono = (d->flags & engines::kMono) != 0;
     void* vs[1] = {voice};
+    const engines::ModIn m1 = host->modOf(*this, *s);
     for (int i = 0; i < frames; i += kSeg) {
         const int m = frames - i < kSeg ? frames - i : kSeg;
-        d->render(vs, 1, host->patchOf(*this, *s), mod, l + i, mono ? nullptr : r + i, m);
+        d->render(vs, 1, host->patchOf(*this, *s), m1, l + i, mono ? nullptr : r + i, m);
     }
     if (mono) for (int i = 0; i < frames; ++i) r[i] += l[i];   // (the fade buffers start at zero: r is the mono voice again)
 }

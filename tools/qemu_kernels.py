@@ -2,10 +2,13 @@
 """Instructions per audio block per kernel on the Cortex-M7, under QEMU (mps2-an500, -icount: deterministic).
 
     tools/qemu_kernels.py [FIRMWARE_BUILD]            print "kernel instructions" per row of tests/qemu/kernels.cpp
-    tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels" (+3% fails, and so does -3%: lower the row; 1-3% either way warns: re-seed; --lag-warns,
-                                                      main's batch run, makes -3% a warning; a compiler
-                                                      other than the ledger's Toolchain line fails once, before any row;
-                                                      a registered engine or world with no kernel row fails)
+    tools/qemu_kernels.py [FIRMWARE_BUILD] --check    also hold them against docs/LEDGER.md "Kernels", as refused() says; a compiler other than the
+                                                      ledger's Toolchain line fails once, before any row; a registered engine or
+                                                      world with no kernel row fails. --lag-warns, main's batch run: a row only warns
+    tools/qemu_kernels.py --self-test                 what refused() lets through
+
+MAIN_COUNTS=FILE names what the first form printed for the base on main. With it a change answers for its own step, not for the small ones main took before it,
+so two changes that each move the same total by 1% write nothing in the ledger and don't conflict there.
 
 FIRMWARE_BUILD (default firmware/build) is a firmware build configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON and built.
 The harness is compiled with the exact command the firmware compiles src/fx/FxReverb.cpp with, and linked against the
@@ -20,7 +23,7 @@ HARNESS = os.path.join(ROOT, "tests/qemu")
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
 SHIFT = 6          # -icount shift: an instruction is 64 ns of virtual time, finer than SysTick's 40 ns tick
 GROWTH = 0.03      # audit-plan §1.1: +3% over the stored value fails
-DRIFT = 0.01       # 1-3% either way passes but warns: re-seed now, before the next PR spends the rest of the band
+LAG = 0.10         # what small steps may add up to before a row has to be written again
 # object files of the firmware build the kernels link against (everything but the board: main, HAL, drivers)
 SKIP = re.compile(r"/(main|board|syscalls|sysmem|system_stm32\w*|startup_\w*)\.\w+\.obj$|/platform/|/board/|/codec/|/storage/|/midi/|/memory/Mpu")
 
@@ -178,14 +181,44 @@ def ledger_toolchain():
     return m[1] if m else None
 
 
+COUNT = re.compile(r"^([a-z][\w.]*) +(\d+) +(\d+|-) +\S+$", re.M)   # a line of the table main() prints: kernel, count, ledger row, delta
+
+
+def main_counts():
+    path = os.environ.get("MAIN_COUNTS", "")
+    return {k: int(n) for k, n, _ in COUNT.findall(open(path).read())} if os.path.isfile(path) else {}
+
+
+def refused(n, stored, was=None):
+    """Whether this change has to write the kernel's ledger row: it is past GROWTH of the row by this change's own step (from `was`, the base's count),
+    or it is the one that goes past LAG. A row main already left past LAG is not held against a change that hardly moves it."""
+    off = lambda x: abs(x - stored) / stored
+    if not was:
+        return off(n) > GROWTH
+    return off(n) > GROWTH and abs(n - was) > was * GROWTH or off(n) > LAG >= off(was)
+
+
+def self_test():
+    cases = [("as stored", 1000, 1000, None, False), ("+4%, main unknown", 1040, 1000, None, True), ("-4%, main unknown", 960, 1000, None, True),
+             ("+1% on a main at +2.5%", 1035, 1000, 1025, False), ("+4% at once", 1040, 1000, 1000, True), ("+4% on a main at -3%", 1009, 1000, 970, False),
+             ("+5% on a main at +2%", 1071, 1000, 1020, True), ("the small step past +10%", 1110, 1000, 1095, True), ("a small step on a main past it", 1125, 1000, 1110, False),
+             ("+4% on a main past it", 1155, 1000, 1110, True), ("-4% at once", 960, 1000, 1000, True)]
+    bad = [what for what, n, stored, was, want in cases if refused(n, stored, was) != want]
+    print("qemu_kernels self-test: " + ("FAILED: " + ", ".join(bad) if bad else f"{len(cases)} steps judged right"))
+    return 1 if bad else 0
+
+
 def main(argv):
+    if argv == ["--self-test"]:
+        return self_test()
     check = "--check" in argv
-    lag_warns = "--lag-warns" in argv   # main's batch: a cheaper kernel is not a reason to revert anything (the PR side still fails it)
+    lag_warns = "--lag-warns" in argv   # main's batch: steps that each passed may add up here, which is no reason to revert one (the ceilings still fail)
     args = [a for a in argv if a not in ("--check", "--lag-warns")]
     build = args[0] if args else os.path.join(ROOT, "firmware/build")
     counts, units = run(build)
     stored = ledger() if check else {}
     caps = ceilings() if check else {}
+    base = main_counts()
     bad = 0
     have, want = toolchain(build), ledger_toolchain()
     if check and have != want:
@@ -202,21 +235,15 @@ def main(argv):
             print(f"FAIL {k}: {n} instructions per block, over its absolute ceiling {caps[k]} (docs/LEDGER.md Kernel ceilings). "
                   "Make it cheaper, or raise the ceiling with a note to the integrator first and a new docs/manifest/ entry")
             bad += 1
-        if check and s and n > s * (1 + GROWTH):
-            print(f"FAIL {k}: {n} instructions per block, {d} over docs/LEDGER.md (more than +{GROWTH:.0%})")
-            bad += 1
-        elif check and s and n < s * (1 - GROWTH):
-            # a row that lags its kernel stops gating it (fx.delay sat 80% over its count: a 5x slowdown would have passed).
-            # Lowering a row is a tightening: no manifest line, just the edit in the PR that made the kernel cheaper.
-            if lag_warns:
-                print(f"::warning::{k}: {n} instructions per block, {d} under docs/LEDGER.md: lower the row to {n} (any PR may)")
-            else:
-                print(f"FAIL {k}: {n} instructions per block, {d} under docs/LEDGER.md: lower the row to {n} in this PR")
-                bad += 1
-        elif check and s and abs(n - s) > s * DRIFT:
+        if check and s and not lag_warns and refused(n, s, base.get(k)):
+            # a row that lags its kernel stops gating it (fx.delay sat 80% over its count: a 5x slowdown would have passed), so a cheaper kernel is written too
+            step = f", {(n - base[k]) / base[k]:+.1%} from main" if base.get(k) else ""
             how = "lowering it needs no manifest line" if n < s else "raising it needs a docs/manifest/ entry"
-            print(f"::warning::{k}: {n} instructions per block, {d} from docs/LEDGER.md: inside the ±{GROWTH:.0%} gate but past "
-                  f"±{DRIFT:.0%}: re-seed the row to {n} in this PR ({how}), so the next change starts from the truth")
+            print(f"FAIL {k}: {n} instructions per block, {d} from docs/LEDGER.md{step}: write the row to {n} ({how})")
+            bad += 1
+        elif check and s and abs(n - s) > s * GROWTH:
+            todo = f"past {LAG:.0%}, so the integrator has it written" if abs(n - s) > s * LAG else f"small steps; the row stands until {LAG:.0%}"
+            print(f"::warning::{k}: {n} instructions per block, {d} from docs/LEDGER.md ({todo})")
         elif check and not s:
             print(f"FAIL {k}: no row in docs/LEDGER.md (## Kernels): add one with this count")
             bad += 1

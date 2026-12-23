@@ -843,6 +843,11 @@ void readMovers() {
     r.at("every lane stays together");
     r.turn("SKEW", 20); r.turn("PHASE", 10); r.is(m(0).skew == 200 && m(0).phase == 100, "leaned, and shifted along");
     r.turn("START", 1); r.turn("FADE", 5); r.is(m(0).start == (uint8_t)audio::WaveStart::EachNote && m(0).fade > 0, "each note, coming in slowly");
+    r.at("quicker way to begin");
+    r.press("COLOUR"); r.hold("MOD"); r.turn("PAN", 8); r.letGo("MOD"); r.is(r.ui->place() == Place::Colour && m(r.ui->movers().picked()).target == MTGT_PAN, "a knob aimed at from its own page");
+    r.press("MOD"); r.press("FACE ON");
+    r.at("two more at its end");
+    r.turn("SOURCE", 60); r.is(m(r.ui->movers().picked()).source == MSRC_TOUCH, "TOUCH is the last of them"); r.turn("SOURCE", -1); r.is(m(r.ui->movers().picked()).source == MSRC_WHEEL, "and WHEEL before it");
 }
 
 // ---- The mix
@@ -872,7 +877,7 @@ void readMix() {
     const int main = r.pj->master;
     r.hold("SHIFT"); r.turn("MAIN", -5); r.letGo("SHIFT"); r.wait(400); r.is(r.pj->master < main, "MAIN down");
     r.at("goes on from the stage to a page for each effect");
-    for (const int page : {MixPages::Filter, MixPages::Eq, MixPages::Comp, MixPages::Pump, MixPages::SendA}) { r.press("FACE ON"); r.is(r.ui->face() == page, "page " + std::to_string(page)); }
+    for (const int page : {MixPages::Filter, MixPages::Comp, MixPages::Pump, MixPages::SendA}) { r.press("FACE ON"); r.is(r.ui->face() == page, "page " + std::to_string(page)); }
     const auto send = [&](int lane) { return r.sound(lane).colour[engines::colour::DELAY]; };
     const int one = send(0), three = send(2);
     r.laneDown(1); r.laneDown(3); r.turn("DELAY 3", 4); r.laneUp(1); r.laneUp(3);

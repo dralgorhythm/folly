@@ -15,6 +15,7 @@
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "fx/FxModels.h"
+#include "fx/FxRepeat.h"
 
 namespace {
 
@@ -279,6 +280,57 @@ int walkRow(const Row& w, int knob) {
     const int at = view == FX_PUNCH ? kMix[knob] : w.row == FxMode::ROW_DUCK ? kDuck[knob] : knob;
     const FxParamDef& d = fxDef(view, at);
     return climb(r, w.name, d.name, knob, fxValues(fx, view, 3)[at], 0, d.list ? d.nList - 1 : 127, d.list != nullptr);
+}
+
+// MIX's own pages, every knob they have but the last, which is the lane's send.
+struct MixPage { const char* name; int page, effect, model; };
+constexpr MixPage kMixPages[] = {
+    {"MIX filter", MixPages::Filter, FX_PUNCH, 0}, {"MIX repeat", MixPages::Filter, FX_PUNCH, 1}, {"MIX tape", MixPages::Filter, FX_PUNCH, 2},
+    {"MIX delay", MixPages::SendA, FX_DELAY, 0}, {"MIX reverb", MixPages::SendB, FX_REVERB, 0}, {"MIX chorus", MixPages::SendA, FX_CHORUS, 0},
+};
+void mixUp(Rig& r, const MixPage& m) {
+    r.ui->layerDown(3); r.ui->layerUp(3);
+    if (m.effect == FX_PUNCH) r.pj->fx.punch[kPunchModel] = (int16_t)m.model, r.pj->fx.punch[kPunchAmount] = 20;
+    if (m.effect == FX_CHORUS) r.pj->fx.slots[0] = SLOT_CHORUS;
+    r.mixPage(m.page);
+}
+int aliveMix(const MixPage& m) {
+    Rig r;
+    mixUp(r, m);
+    constexpr int kMostLake = 300;   // (five echoes at once come up out of the lake)
+    return moves(m.name, r, 3, m.effect == FX_PUNCH ? kMostSweep : m.effect == FX_DELAY ? kMostLake : kMostJump);
+}
+// What these knobs do is heard after a hit, so it is looked for there: the same moment of the same three hits, with the knob at every eighth value
+int walkMix(const MixPage& m, int knob) {
+    constexpr int kStep = 8;
+    const char* name = nullptr;
+    std::vector<uint16_t> was, now;
+    int looks = 0, still = 0, first = 0, last = 0;
+    for (int v = 0;; v += kStep) {
+        Rig r;
+        mixUp(r, m);
+        Bind b[cap::kPageKnobs] = {};
+        r.ui->mixPages().bindings(b);
+        if (b[knob].id != FxMode::FxParam) return 0;   // (TIME goes through two values: mix_pages turns it)
+        const int at = FxMode::indexOf(b[knob].arg), most = fxMax(fxDef(m.effect, at));
+        name = fxDef(m.effect, at).name;
+        fxValues(r.pj->fx, m.effect, 3)[at] = (int16_t)std::min(v, most);
+        Film f{r, 3, {}, {}, {}};
+        for (int i = 0; i < 3; ++i) f.hit(), f.pass(350);
+        scene(r, now);
+        if (v) {
+            ++looks;
+            last = now == was;
+            still += last;
+            if (looks == 1) first = last;
+        }
+        was.swap(now);
+        if (v >= most) break;
+    }
+    const bool stops = m.model != 0;   // REPEAT and TAPE go from one length to the next, and so does what is heard
+    const bool good = stops ? looks - still >= fx::FxRepeat::STOPS - 1 : looks > 0 && !first && !last && still * 100 <= looks * kStillPercent;
+    printf("%s %-14s %-10s %3d steps, %3d leave the scene as it was%s%s\n", good ? "    " : "FAIL", m.name, name, looks, still, first ? ", the first one" : "", last ? ", the last one" : "");
+    return good ? 0 : 1;
 }
 
 // ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
@@ -612,6 +664,10 @@ int main() {
     fails += aliveEffect(2, 0);
     for (const Row& w : kRows) fails += aliveRow(w);
     for (int m = 1; m < kPunchModels; ++m) fails += aliveRow(kRows[3], m);   // count-ok: MIX: PUNCH's others
+    for (const MixPage& m : kMixPages) {
+        fails += aliveMix(m);
+        for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkMix(m, k);
+    }
     for (const Case& c : kCases)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walk(c, k);
     for (const bool deep : {false, true})

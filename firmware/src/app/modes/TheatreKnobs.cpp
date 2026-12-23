@@ -70,7 +70,7 @@ bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {
 }
 
 int TheatreKnobs::pageOf() const {
-    static constexpr uint8_t kPage[kKnobs] = {MixPages::Filter, 0, MixPages::Eq, MixPages::Eq, MixPages::Comp, MixPages::Pump, MixPages::SendA, 0};
+    static constexpr uint8_t kPage[kKnobs] = {MixPages::Filter, 0, 0, 0, MixPages::Comp, MixPages::Pump, MixPages::SendA, 0};
     return kPage[last_];
 }
 

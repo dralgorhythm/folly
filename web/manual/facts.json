@@ -90,6 +90,8 @@
   {"key": 7, "how": "press", "where": "FX DESK", "does": "open the SLOTS row of the knob turned last", "built": true},
   {"key": 7, "how": "press", "where": "FX SLOTS", "does": "back to the desk", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "FX SLOTS", "does": "a send's row, DUCK's or MIX's (PUNCH): that effect off while this Ground plays, or on again", "built": true},
+  {"key": 7, "how": "press", "where": "MIX'S PAGES", "does": "up a level: the effect's model and how loud it comes back, on the top knobs; again: down", "built": true},
+  {"key": 7, "how": "SHIFT +", "where": "MIX'S PAGES", "does": "the effect on show off while this Ground plays, or on again", "built": true},
   {"key": 7, "how": "press", "where": "WORLD", "does": "choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "PRINT: what the lane played becomes its steps", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "TEMP held: keep the turns made in this hold", "built": true},
@@ -106,6 +108,7 @@
   {"key": 10, "how": "press", "where": "SOUNDS", "does": "on KITS: asks before a kit you kept is deleted, and says why any other row stays (the lane is left alone)", "built": true},
   {"key": 10, "how": "twice", "where": "SOUNDS", "does": "on KITS: the kit you kept is deleted from the card; UNDO straight after puts it back", "built": true},
   {"key": 10, "how": "press", "where": "FX DESK", "does": "nothing: it works on SLOTS", "built": true},
+  {"key": 10, "how": "press", "where": "MIX'S PAGES", "does": "the effect on show back to its defaults (its model stays, and the lane's send)", "built": true},
   {"key": 10, "how": "press", "where": "INFO SETUP", "does": "nothing", "built": true},
   {"key": 10, "how": "press", "where": "FX SLOTS", "does": "the row's effect back to its defaults", "built": true},
   {"key": 10, "how": "press", "where": "DECK SONG", "does": "take the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays)", "built": true},
@@ -123,6 +126,7 @@
   {"key": 14, "how": "hold", "where": "anywhere", "does": "TEMP: knobs turned while held go home when it is let go", "built": true},
   {"key": 31, "how": "hold", "where": "anywhere", "does": "HAND: the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts)", "built": true},
   {"key": 31, "how": "SHIFT +", "where": "anywhere", "does": "HAND + SHIFT + a lane key: the card lands or lifts on the next step", "built": true},
+  {"key": 24, "how": "hold", "where": "anywhere", "does": "MOD: + a turned knob: a mover starts to move what the knob sets, and the turn is how far; the knob itself stays (MIX: the lane whose knob it is)", "built": true},
   {"key": 25, "how": "hold", "where": "anywhere", "does": "THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go", "built": true},
   {"key": 26, "how": "hold", "where": "anywhere", "does": "Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing; stopped, write that Ground into the picked slot and move on", "built": true},
   {"key": 28, "how": "hold", "where": "anywhere", "does": "HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor", "built": true},
@@ -142,7 +146,7 @@
   {"key": -1, "how": "SHIFT +", "where": "STEP", "does": "select the lane", "built": true},
   {"key": -1, "how": "press", "where": "anywhere", "does": "select the lane, in silence", "built": true},
   {"key": -1, "how": "press", "where": "MIX", "does": "select the lane; while nothing plays, hear its sound too", "built": true},
-  {"key": -1, "how": "hold", "where": "MIX", "does": "several at once: the top knobs turn those lanes together, each from where it is", "built": true},
+  {"key": -1, "how": "hold", "where": "MIX", "does": "several at once: the knobs in the lane's colour turn those lanes together, each from where it is", "built": true},
   {"key": -1, "how": "SHIFT +", "where": "MIX", "does": "solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go", "built": true}
 ],
 "worlds": [
@@ -306,7 +310,9 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Mirror Ball", "line": "Everybody is someone else for a song.", "plain": "Four on the floor, slapped bass, Fireflies on A. 120 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Fire Exit", "line": "Prop it open. Let the noise out.", "plain": "Cowbell, growling bass, Loom on A for tambourine. 128 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Couples Only", "line": "Slow enough to hold on. Not that slow.", "plain": "Late bass, worn keys, Constellation on A. 104 BPM, swung."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "Blown Fuse", "line": "It was loud. Then it was dark. Then loud.", "plain": "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Blown Fuse", "line": "It was loud. Then it was dark. Then loud.", "plain": "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Kite Season", "line": "Let out more string.", "plain": "Every lane drifts by itself. Constellation on A. 112 BPM."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Lemon Soda", "line": "Shake it first.", "plain": "Synth-pop that skips, in A major. Tombola on A. 148 BPM."}
 ],
 "errors": {
   "ShowAgain": " AGAIN PLAYS THE DEMO",
@@ -317,6 +323,7 @@
   "NoPatternCopied": "NO GROUND COPIED:  + C COPIES IT",
   "NothingCopied": "NOTHING COPIED: C COPIES THE LANE",
   "NoSongCopied": "NO SONG COPIED: C ON ONE COPIES IT",
+  "MoversBusy": "ALL FOUR ARE BUSY: SET ONE TO OFF",
   "KitStays": "@ IS NOT ONE YOU KEPT: IT STAYS",
   "KitNameTaken": "NAME TAKEN: CHARACTER TYPES ANOTHER",
   "KitNeedsName": "NO NAME: CHARACTER TYPES ONE",
@@ -388,7 +395,7 @@
   "undos": 256,
   "amps": 2,
   "song slots": 30,
-  "starters": 24,
+  "starters": 26,
   "hand": 10,
   "own cards": 8,
   "card moves": 6

@@ -156,6 +156,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::StepK, How::Hold, Where::Any, "TEMP: knobs turned while held go home when it is let go", true},
     {Key::Spare, How::Hold, Where::Any, "HAND: the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts)", true},
     {Key::Spare, How::Shift, Where::Any, "HAND + SHIFT + a lane key: the card lands or lifts on the next step", true, "CARD NOW"},
+    {Key::Amp, How::Hold, Where::Any, "MOD: + a turned knob: a mover starts to move what the knob sets, and the turn is how far; the knob itself stays (MIX: the lane whose knob it is)", true},
     {Key::ModK, How::Hold, Where::Any, "THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go", true},
     {Key::Glob, How::Hold, Where::Any, "Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing; stopped, write that Ground into the picked slot and move on", true},
     {Key::Info, How::Hold, Where::Any, "HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor", true},

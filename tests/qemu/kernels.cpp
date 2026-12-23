@@ -41,6 +41,7 @@
 #include "fx/Duck.h"
 #include "fx/FxPunch.h"
 #include "fx/FxTone.h"
+#include "fx/lane/LaneFx.h"
 #include "gfx/Backdrop.h"
 #include "gfx/Canvas.h"
 #include "gfx/fonts/Fonts.h"
@@ -513,6 +514,38 @@ void stressLateBlock() {
     late->beginBlock();
     late->render(outL, outR, kBlock);
 }
+// fx.lane.*: the effects one lane holds (fx/lane), through the lane's own host: the dry kept aside, WET, the watch for silence.
+uint32_t* laneLines = nullptr;
+fx::lane::LaneFxPool lanePool;
+fx::lane::LaneChain laneChain;
+void laneFx(std::initializer_list<core::UnitId> effects, int model = 0) {   // a lane with these effects on it, WET at a half
+    if (!laneLines) laneLines = new uint32_t[cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t))];
+    lanePool.init(kRate, laneLines, cap::kLaneFx);
+    laneChain.init(&lanePool);
+    fx::lane::Settings s;
+    int k = 0;
+    for (const core::UnitId id : effects) {
+        s.rec[k].effect = id;
+        fx::lane::defaults(*fx::lane::find(id), s.rec[k].v);
+        s.rec[k].v[fx::lane::MODEL] = (int16_t)model;
+        s.rec[k++].v[fx::lane::WET] = 500;
+    }
+    laneChain.set(s, 120.0f);
+}
+void laneFxBlock() {
+    for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; }
+    lanePool.step();
+    if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, true, true);
+}
+// one line after another to be cleared, 2 KB of it a block
+void laneClearBlock() {
+    if (!lanePool.clearing()) {
+        fx::lane::Unit* u = lanePool.take(fx::lane::find(core::unit::LaneDelay));
+        u->dirty = cap::kFxLineBytes;
+        lanePool.give(u);
+    }
+    lanePool.step();
+}
 // stress.voices: K6's voice stress (six lanes asking for 24 held voices, the whole pool, three of them chords) with the ladder at its bottom: a
 // load source that always reads an overrun. What this block costs is what the governor can save a full pool to, so it must fit.
 app::Transport voicesTp;
@@ -520,6 +553,8 @@ audio::Instrument* voices = nullptr;
 app::Project voicesPj __attribute__((section(".sdram")));
 void voicesPrepare() {
     stressScene();
+    delete[] laneLines;   // (every fx.lane row has run, and the emulated board's memory is nearly full)
+    laneLines = nullptr;
     app::makeVoiceStressProject(voicesPj);
     voices = new audio::Instrument;
     voices->init(44100.0, voicesPj, voicesTp, stressLib);
@@ -1027,6 +1062,7 @@ uint8_t pageArt[320 * 180 / 2];
 gfx::Backdrop pageGround;
 gfx::Canvas* page = nullptr;
 void pagePrepare() {
+    freeStress();   // (stress.retune's has run; the page and the rows after it need the room)
     static uint8_t arena[32 * 1024];
     static gfx::Canvas c(arena, sizeof arena);
     uint32_t n = 1;
@@ -1151,6 +1187,66 @@ void moverLanesRun(bool glide) {
         moverHost.block(l, moverLane[l], &engines::drum::kDesc, true, moverIn, 7, moverSum);
     }
 }
+// mover.notes: a pad under a mover for each note (W100, audio/NoteMove.h): one PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first
+// point, both from the note, so each note is an engine call of its own. mover.chord: the same six struck at once, which stay one call.
+audio::EngineLanes* padLanes;
+app::Mover padMovers[cap::kMovers];
+int16_t padColour[engines::colour::kParams], padParams[cap::kSoundParams];
+audio::MoverHost::Block padIn;
+void padBlock() {
+    moverHost.block(0, padMovers, engines::find(core::unit::Prism), true, padIn, 7, moverSum);
+    bool apart = false;
+    for (int j = 0; j < cap::kLaneVoices; ++j)
+        if (audio::NoteMove* n = padLanes->noteMove(0, j)) apart |= moverHost.note(0, *n, moverSum, padIn);
+    padLanes->partNotes(0, apart);
+    engines::ModIn m{};
+    for (int i = 0; i < cap::kListenPoints; ++i) m.listen[i] = moverSum.point[i];
+    m.bend = moverSum.lane[0];
+    padLanes->setMod(0, m);
+    padLanes->setGain(0, 1.0f);
+    for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) padLanes->render(0, outL + i, outR + i, audio::EngineLanes::kSeg);
+}
+void padPrepare(bool together) {
+    static audio::VoicePool pool;
+    pool.init(cap::kVoices);
+    if (!padLanes) padLanes = new audio::EngineLanes;
+    padLanes->init(kRate, &pool, nullptr, nullptr);
+    padLanes->faderOutside(true);
+    const engines::EngineDesc* d = engines::find(core::unit::Prism);
+    for (int i = 0; i < d->nParams; ++i) padParams[i] = d->params[i].def;
+    for (int i = 0; i < engines::colour::kParams; ++i) padColour[i] = engines::colour::kParamDefs[i].def;
+    padLanes->bind(0, core::unit::Prism, padParams, padColour, 6, 1);   // count-ok: six notes
+    moverHost.reset();
+    for (app::Mover& m : padMovers) m = app::Mover{};
+    for (int i = 0; i < 2; ++i) {
+        app::Mover& m = padMovers[i];
+        m.source = app::moverWave(i ? audio::Wave::Triangle : audio::Wave::Sine);
+        m.target = i ? (uint8_t)0 : (uint8_t)app::MTGT_PITCH;
+        m.start = (uint8_t)audio::WaveStart::EachNote;
+        m.depth = 500;
+        m.rate = (int16_t)(i ? 96 : -550);
+        m.fade = 200;
+    }
+    padIn = {};
+    padIn.invRate = 1.0f / kRate;
+    padIn.seconds = (float)kBlock / kRate;
+    padIn.ticksPerSecond = 192.0f;   // count-ok: 120 BPM
+    for (int n = 0; n < 6; ++n) {   // count-ok: the notes
+        if (!together || !n) {
+            moverHost.hit(0, 100, 0);
+            moverHost.block(0, padMovers, d, true, padIn, 7, moverSum);
+        }
+        core::NoteEvent ev{};
+        ev.note = (int8_t)(48 + 4 * n);
+        ev.vel = 100;
+        ev.gate = 0xFFFF;
+        ev.step = core::kNoStep;
+        ev.ratchet = 1;
+        const int32_t h = padLanes->start(0, ev);
+        moverHost.begin(0, *padLanes->noteMove(0, audio::EngineLanes::slotOf(h)));
+        for (int b = 0; !together && b < 40; ++b) padBlock();
+    }
+}
 // mover.colour: what movers on FILTER, LEVEL and PAN add to the sound (EngineLanes::move): ten lanes' sums through a COLOUR at rest, each swept, faded and
 // panned at once, so each runs a filter that only its mover opened.
 audio::EngineLanes* swayLanes;
@@ -1230,6 +1326,16 @@ const Kernel kKernels[] = {
     /* the same amp stepped to LITE by the governor (perf audit W17): the one-stage chain */
     {"fx.amp.lite", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; a.lite = true; amp.set(a); },
      [] { amp.process(outL, outR, kBlock); }},
+    /* the effects a lane holds, one lane, each with its host: the copy, WET and the sleep */
+    {"fx.lane.none", [] { laneFx({}); }, laneFxBlock},
+    {"fx.lane.delay", [] { laneFx({core::unit::LaneDelay}); }, laneFxBlock},
+    {"fx.lane.delay.tape", [] { laneFx({core::unit::LaneDelay}, 1); }, laneFxBlock},
+    {"fx.lane.delay.lores", [] { laneFx({core::unit::LaneDelay}, 2); }, laneFxBlock},
+    {"fx.lane.room", [] { laneFx({core::unit::LaneRoom}); }, laneFxBlock},
+    {"fx.lane.chorus", [] { laneFx({core::unit::LaneChorus}); }, laneFxBlock},
+    {"fx.lane.crush", [] { laneFx({core::unit::LaneCrush}); }, laneFxBlock},
+    {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
+    {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
     {"pool.tailrung", rungPrepare, rungRun, kRuns, true},
     {"resolver.idle", resolverPrepare, [] { resolver.recompose(); }},
     {"resolver.note", resolverPrepare, resolverNote},
@@ -1313,6 +1419,8 @@ const Kernel kKernels[] = {
     {"mover.waves", moversPrepare, moversRun},
     {"mover.lanes", moverLanesPrepare, [] { moverLanesRun(false); }},
     {"mover.glide", moverLanesPrepare, [] { moverLanesRun(true); }},
+    {"mover.notes", [] { padPrepare(false); }, padBlock},
+    {"mover.chord", [] { padPrepare(true); }, padBlock},
     {"mover.colour", swayPrepare, [] { swayRun(0.4f); }},
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},

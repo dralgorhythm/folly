@@ -73,6 +73,10 @@ inline const gfx::BackdropShelf& testBackdrops() {
         if (name == "fxchorus") id = core::unit::FxChorus;
         if (name == "movers") id = core::unit::Movers;
         if (name == "theatre") id = core::unit::Theatre;
+        if (name == "ricehill") id = core::unit::RiceHill;
+        if (name == "forge") id = core::unit::Forge;
+        if (name == "ciderpress") id = core::unit::CiderPress;
+        if (name == "sunfield") id = core::unit::SunField;
         if (id != core::kNoUnit && cast) id = (core::UnitId)(id + gfx::kCast);
         if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
         std::ifstream file(dir + file_ + ".nbd", std::ios::binary);
@@ -469,9 +473,9 @@ inline const ScreenStateList& screenStates() {
         // the pages beside MIX, by the arrows (app/modes/MixPages.h)
         {"mix_filter", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.ui->turn(1, 40); r.ui->turn(0, -30); }},
         {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Ok); r.ui->turn(0, 1); }},
-        {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(4, 40); r.ui->turn(5, -30); r.ui->turn(6, 20); }},
-        {"mix_comp", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Comp); r.ui->turn(7, 70); }},
-        {"mix_pump", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.ui->layerDown(4); r.ui->layerUp(4); r.mixPage(MixPages::Pump); r.ui->turn(7, 60); }},
+        {"mix_repeat", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 1; r.mixPage(MixPages::Filter); r.ui->turn(0, 30); }},
+        {"mix_tape", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 2; r.mixPage(MixPages::Filter); r.ui->turn(0, -30); }},
+        {"mix_chorus", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.slots[0] = SLOT_CHORUS; r.mixPage(MixPages::SendA); }},
         {"mix_delay", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.ui->turn(7, 40); }},
         {"mix_delay_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendA); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(0, 1); }},
         {"mix_reverb", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::SendB); r.ui->turn(7, 40); }},

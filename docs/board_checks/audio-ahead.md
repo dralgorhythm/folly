@@ -1,0 +1,7 @@
+# Sound made one block ahead (#1164) *staged* `DBOY_AUDIO_AHEAD`
+
+**Waits for:** K11, #1164
+
+**Check:** The timed session on both builds (A without it). Then by hand on B: play the pads and keys for a minute; run MIDI clock and notes from OUT to IN of the same board while the demo plays; record 10 s from LINE and play it with the song; pull the card and put it back while a song plays. The timed session with it is K11C, without it K11A.
+
+**Pass:** B: `late_blocks=0` in every part, SONG KNOBS AND PEDAL too (K10: 1,819); `busy_us_max` < 4000; `behind_us_max` < 1451; frames in each part no fewer than A's by more than 3%. Pads feel the same (B is 0.73 ms later). No clock or note lost, tempo as steady as on A; the recording sits where it was played; no gap at the card's return

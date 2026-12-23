@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Preset files for the Drumboy Pro (firmware/src/app/PresetFile.h): one .PRS file per preset in /MY FOLLY/PRESETS on the card.
-Version 2 (256 bytes, any engine, C06 #334) is what the firmware reads and writes, and what `new` makes. Version 1 (148 bytes, CATHODE only) is read
+Version 2 (256 bytes, 320 with movers, any engine, C06 #334) is what the firmware reads and writes, and what `new` makes. Version 1 (148 bytes, CATHODE only) is read
 here for the translator's originals in tests/ref/content, which the builders (gen_presets, cut_more, genre_presets) still write (#368).
 
   prs.py show FILE...            print presets
@@ -9,13 +9,16 @@ here for the translator's originals in tests/ref/content, which the builders (ge
   prs.py check DIR [--renamed]   validate a folder of presets (duplicate ids and names, damaged files); --renamed also fails on a file that still has a name from content/data/renames.json, and on near doubles
 
 The JSON is what `export` prints: "version" 2, "name", "engine" (core/Id.h), "role" (app/Roles.h), "voices", "v" (the engine's values by ParamDef
-index), "colour", "sends" and, where "mask" says so, "amp", "delay", "reverb", "chorus". The firmware brings a value outside a knob's range into it."""
+index), "colour", "sends", "movers" (the sound's own, each with MOVER's names and numbers) and, where "mask" says so, "amp", "delay", "reverb", "chorus". The firmware brings a value outside a knob's range into it."""
 import json, os, re, struct, sys, zlib
 
 CATS = ["ALL", "BASS", "LEAD", "PAD", "PLUCK", "STAB", "POLY", "KEYS", "FX", "SEQ", "TEXTURE", "BELL"]   # = kPresetCats
 PAGES = ["OSC1", "OSC2", "SUB", "FLT1", "FLT2", "GRIT", "AMP", "MOD", "GLOB"]
 BODY = 148
 BODY2 = 256   # version 2: any engine (PresetFile.h)
+MOVING = 320  # ... of a sound that moves by itself: its movers before the CRC
+MOVER = ("source", "target", "start", "follow", "depth", "rate", "skew", "phase", "fade")   # = app/Mover.h, in the file's order
+MOVER_PACK, MOVERS_MAX = "<4B3h2H", 4
 ROLES = ["NONE", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD", "ARP"]   # = app/Roles.h kRoles
 ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM", 28: "GRAIN"}   # = core/Id.h (the engines with presets)
 ID_MIN, ID_MAX = 10, 32000
@@ -201,7 +204,7 @@ PM_MATCHED = 32   # PresetFile.h: DRIVE (COLOUR 3) and BITS (9) are today's; a f
 
 def decode_v2(b):
     """A version 2 file (any engine): dict(id, name, engine, role, voices, v (its value count of int16), colour, sends, mask, amp, delay, reverb, chorus, place)."""
-    if zlib.crc32(b[:BODY2 - 4]) & 0xFFFFFFFF != struct.unpack_from("<I", b, BODY2 - 4)[0]:
+    if zlib.crc32(b[:-4]) & 0xFFFFFFFF != struct.unpack_from("<I", b, len(b) - 4)[0]:
         raise PresetError("the checksum does not match")
     name = bytes(b[16:40]).rstrip(b"\0").decode("ascii", "replace")
     check_name(name)
@@ -220,6 +223,10 @@ def decode_v2(b):
     if p["engine"] in SAMPLE_ENGINES:
         at = 108 + 2 * nv
         p["sample"] = bytes(b[at:min(at + SAMPLE_MAX, BODY2 - 4)]).split(b"\0")[0].decode("ascii", "replace")
+    if len(b) == MOVING:
+        each = b[BODY2 - 3]
+        rows = [struct.unpack_from(MOVER_PACK, b, BODY2 - 2 + i * each) for i in range(min(b[BODY2 - 4], MOVERS_MAX))]
+        p["movers"] = [dict(zip(MOVER, r)) for r in rows if r[0]]
     return p
 
 
@@ -246,12 +253,19 @@ def encode_v2(p):
             raise PresetError("a sample's name goes with an engine that plays one, at most %d characters" % SAMPLE_MAX)
         at = 108 + 2 * len(p["v"])
         b[at:at + len(sb)] = sb
-    struct.pack_into("<I", b, BODY2 - 4, zlib.crc32(bytes(b[:BODY2 - 4])) & 0xFFFFFFFF)
+    if p.get("movers"):
+        if len(p["movers"]) > MOVERS_MAX:
+            raise PresetError(f"at most {MOVERS_MAX} movers")
+        b += bytes(MOVING - BODY2)
+        b[BODY2 - 4], b[BODY2 - 3] = MOVERS_MAX, struct.calcsize(MOVER_PACK)
+        for i, m in enumerate(p["movers"]):
+            struct.pack_into(MOVER_PACK, b, BODY2 - 2 + i * struct.calcsize(MOVER_PACK), *(m.get(k, 0) for k in MOVER))
+    struct.pack_into("<I", b, len(b) - 4, zlib.crc32(bytes(b[:-4])) & 0xFFFFFFFF)
     return bytes(b)
 
 
 def decode(b):
-    if len(b) == BODY2 and b[0:4] == b"DBPR" and b[4] == 2 and b[5] == 0:
+    if len(b) in (BODY2, MOVING) and b[0:4] == b"DBPR" and b[4] == 2 and b[5] == 0:
         return decode_v2(b)
     if len(b) != BODY:
         raise PresetError(f"{len(b)} bytes (a preset file is {BODY})")

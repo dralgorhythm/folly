@@ -43,7 +43,6 @@ class FxMode final : public ModeController {
     bool anyDuck() const;
     int shown(int arg) const;        // FxParam `arg`'s value now: the step's lock, else the song's
     void put(int arg, int v);        // ... written there, for a knob that turns two of them at once
-    bool locked(int arg) const;      // the open step's lock holds it
     void switchOff(int fx, const char* name);   // that effect (FxOff) off while the Ground on show plays, or on again
     static const char* rowName(int row);
     // The knobs of a SLOTS row, packed as above (-1: an empty knob, e.g. MODEL while the slot holds the chorus). Returns how many.

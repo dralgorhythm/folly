@@ -406,6 +406,10 @@ Watch the balloon to see what it does. The light climbs in the cloth as a tone k
 
 With {{knob:MOD/START}} at `WITH SONG` every lane stays together. At `EACH NOTE` the wave begins again with each hit, and {{knob:MOD/FADE}} lets it come in slowly, as a singer's vibrato does. {{knob:MOD/SKEW}} and {{knob:MOD/PHASE}} shape it and shift it along.
 
+There is a quicker way to begin. Hold {{key:MOD}} and turn any knob that shapes a sound, on any page: a mover starts to move it, and the turn is how far. The knob itself stays where you left it. When all four are at work, set one to `OFF` first.
+
+With a MIDI keyboard, {{knob:MOD/SOURCE}} has two more at its end: `WHEEL` is its mod wheel, `TOUCH` is how hard you press the keys down.
+
 Any sound can be moved in FILTER, PAN, LEVEL and its two sends, and all but STRING in PITCH. Each engine adds four knobs of its own:
 
 {{points}}
@@ -438,7 +442,7 @@ Folly plays up to {{n:voices}} synth voices and {{n:sampler voices}} sampler voi
 The last thing before the sockets is a limiter. It has no knob. When the mix gets too loud it is turned down for a moment, so it does not crackle. If loud hits seem to push everything else away, hold {{key:SHIFT}} and turn {{knob:MIX/MAIN}} down, or turn the loudest lanes down.
 
 ### The pages beside it
-{{key:FACE ON}} goes on from the stage to a page for each effect on the whole mix, and round again: the filter, the tone, the compressor, the pump, effect A and effect B. Gold knobs are for every lane. The last knob on an effect's page is in the colour of the lane you picked, and says how much of that lane goes in. Hold several lane keys and it turns them all.
+{{key:FACE ON}} goes on from the stage to a page for each effect on the whole mix, and round again: the filter, the compressor, the pump, effect A and effect B. Gold knobs are for every lane. The last knob on an effect's page is in the colour of the lane you picked, and says how much of that lane goes in. Hold several lane keys and it turns them all.
 
 - {{key:SHIFT}} + {{key:OK}} on the stage opens the page of the gold knob you turned last.
 - {{key:OK}} takes you a level up, where you choose the effect's model and how loud it comes back, and down again.
