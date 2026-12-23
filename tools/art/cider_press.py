@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """COMP's place: a cider press in an orchard at dusk, on the mix's stage. python3 cider_press.py OUT.png CAST.png, then tools/bake_backdrop.py each of
 them to tests/board/backdrops/ciderpress.nbd and ciderpress_cast.nbd. What stands still is here: orchard, posts, benches, crate and the theatre's
-curtain. The heap of apples is one figure and moves whole; it, the pile in the crate, the pumpkins and Tiny are the cast's; the plate, the screw, the
+curtain. The heap of apples is one figure and moves whole; it, the pile in the crate, the big apples and Tiny are the cast's; the plate, the screw, the
 basket's front and the juice are drawn (firmware/src/gfx/scenes/CiderPress.cpp). The light comes from the left."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from cast import *; import pets
@@ -53,26 +53,58 @@ def paint():
     p.rect(274, 121, 278, 141, RUST0); p.rect(227, 120, 279, 122, LITW)
     curtain(p, CLOTH, LIT, SHADE, HEM)
     return p
-GAP, RED0, RED1, RED2, SHINE, GOLD0, GOLD1, LEAF, ORANGE, FUR, RUST, CREAM = range(4, 16)
-SHEET = [0x401c24, 0x8c2430, 0xcc3c34, 0xec7044, 0xffdca4, 0xb86828, 0xf0a840, 0x5c7038, 0xdc6c24, 0xe0a868, 0xb97a42, 0xfaf0de]
+GAP, RED0, RED1, RED2, SHINE, GREEN1, GOLD1, LEAF, GREEN2, FUR, RUST, CREAM = range(4, 16)
+SHEET = [0x401c24, 0x8c2430, 0xcc3c34, 0xec7044, 0xffdca4, 0x84a03c, 0xf0a840, 0x4c6c30, 0xbccc60, 0xe0a868, 0xb97a42, 0xfaf0de]
 def cast():
     s = Sheet(SHEET)
     def ell(cx, cy, rx, ry): return ((s.xx + .5 - cx) / rx) ** 2 + ((s.yy + .5 - cy) / ry) ** 2 <= 1
-    def apple(cx, cy, gold, leaf):
-        a, b, c = (GOLD0, GOLD1, SHINE) if gold else (RED0, RED1, RED2)
-        s.m(ell(cx, cy, 6.8, 6.4), GAP); m = ell(cx, cy, 6, 5.6); s.m(m, a); s.m(m & ell(cx - 1.2, cy - 1.2, 5.2, 4.8), b); s.m(m & ell(cx - 2.2, cy - 2.2, 2.9, 2.5), c)
-        s.rect(int(cx - 3), int(cy - 3), int(cx - 1), int(cy - 2), SHINE); s.rect(int(cx), int(cy - 6), int(cx) + 1, int(cy - 4), GAP)
-        if leaf: s.rect(int(cx) + 1, int(cy - 6), int(cx) + 4, int(cy - 5), LEAF)
+    APPLE = ('....k.......',   # shoulders with a dip between them, narrower at the foot: a stalk and a leaf, a shine at the left
+             '....kGG.....',
+             '..aakGaaa...',
+             '.abbakabbba.',
+             'abccbbbbbbba',
+             'abcwcbbbbbba',
+             'abccbbbbbbaa',
+             'abbbbbbbbbaa',
+             '.abbbbbbbaa.',
+             '.aabbbbbaaa.',
+             '..aabaabaa..')
+    BIG = ('.........kk.........',
+           '........kk..........',
+           '........kk.GGGG.....',
+           '....aaa.kkGGgGG.....',
+           '..aabbbaakGGGaaaa...',
+           '.abbccbbakabbbbbbaa.',
+           '.abcwwcbbabbbbbbbba.',
+           'abbcwwccbbbbbbbbbbaa',
+           'abbccwccbbbbbbbbbbaa',
+           'abbbcccbbbbbbbbbbbaa',
+           'abbbbbbbbbbbbbbbbbaa',
+           'abbbbbbbbbbbbbbbbaaa',
+           '.abbbbbbbbbbbbbbbaa.',
+           '.aabbbbbbbbbbbbbaaa.',
+           '..abbbbbbbbbbbbaaa..',
+           '..aabbbbbbbbbbaaaa..',
+           '...aabbbbbbbbaaaa...',
+           '....aabbbaabbaaa....',
+           '......aaa..aaa......')
+    def fruit(x, y, rows, green):   # with the dark round it that keeps it from the next
+        a, b, c = (LEAF, GREEN1, GREEN2) if green else (RED0, RED1, RED2); of = dict(a=a, b=b, c=c, w=SHINE, k=GAP, G=LEAF, g=GREEN2)
+        body = np.zeros((H, W), bool)
+        for j, row in enumerate(rows):
+            for i, ch in enumerate(row): body[y + j, x + i] = ch in 'abcw'
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)): s.m(np.roll(np.roll(body, dy, 0), dx, 1), GAP)
+        for j, row in enumerate(rows):
+            for i, ch in enumerate(row):
+                if ch != '.': s.a[y + j, x + i] = of[ch]
     def heap(x, y, rows, wide, tops):   # laid like bricks, dark between them, whole at both sides
-        n = int(wide // 12.5); at = [(r, i, x + wide / 2 + (i - (n - r % 2 - 1) / 2) * 12.5, y + 8 + r * 10 + (tops[i % len(tops)] if r == 0 else 0)) for r in range(rows - 1, -1, -1) for i in range(n - r % 2)]
-        s.rect(x + 6, y + 14, x + int(wide) - 6, y + rows * 10, GAP)
-        for r, i, cx, cy in at: apple(cx, cy, (i * 5 + r * 3) % 7 == 2, (i + r * 2) % 5 == 0)
-    heap(4, 4, 10, 100, (1, 0, 2, 0, 1, 0, 2, 1)); s.rect(4, 100, 110, 130, CLEAR)          # the heap in the basket
-    for r in range(5):
-        for i in range(r + 1): apple(144 + (i - r / 2) * 9.4, 10 + r * 8.4, (i * 2 + r) % 5 == 1, (i + r) % 3 == 0)
-    s.m(ell(180, 14, 10, 7.6), GAP); m = ell(180, 13.8, 9, 6.6); s.m(m, GOLD0)                                                # a pumpkin
-    for dx, w in ((-6, 3), (0, 3.6), (6, 2.6)): s.m(m & ell(180 + dx - .6, 13.4, w, 6.6), ORANGE)
-    s.m(m & ell(175, 11, 2, 3), GOLD1); s.m(m & ell(179, 10.4, 1.6, 2.6), GOLD1); s.rect(179, 3, 181, 8, LEAF)
+        n = int(wide // 12.4); s.rect(x + 6, y + 14, x + int(wide) - 6, y + rows * 9, GAP)
+        for r in range(rows - 1, -1, -1):
+            for i in range(n - r % 2): fruit(int(x + wide / 2 + (i - (n - r % 2) / 2) * 12.4), y + 1 + r * 9 + (tops[i % len(tops)] if r == 0 else 0), APPLE, (i * 5 + r * 3) % 7 in (2, 5))
+    heap(4, 4, 11, 100, (1, 0, 2, 0, 1, 0, 2, 1)); s.rect(4, 100, 110, 130, CLEAR)          # the heap in the basket
+    for r in range(4, -1, -1):
+        for i in range(r + 1): fruit(int(138 + (i - r / 2) * 9.6), 4 + int(r * 8.6), APPLE, (i * 2 + r) % 5 == 1)
+    fruit(170, 3, BIG, True)                                                                                                # a big cooking apple
     of = dict(fur=FUR, rust=RUST, glow2=GOLD1, cream=CREAM, nose=RED2, eye=GOLD1, pupil=GAP)
     return s, [pets.stamp(s, pets.tiny_loaf(shut), 200 + 40 * i, 4, of) for i, shut in enumerate((True, False))]
 if __name__ == '__main__': paint().save(sys.argv[1]); s, at = cast(); s.save(sys.argv[2]); print(at)

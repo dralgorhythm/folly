@@ -364,9 +364,19 @@ inline int voiceLead(const int* prev, int np, int root, const int* iv, int n, in
     }
     auto absi = [](int v) { return v < 0 ? -v : v; };
     const int prevTop = prev[np - 1];
+    // (added up only where two voicings tie: it was most of the work, in the block that starts a chord's notes)
+    const auto total = [&](const int* v) {
+        int sum = 0;
+        for (int i = 0; i < n; ++i) {
+            int d = absi(v[i] - prev[0]);
+            for (int j = 1; j < np; ++j) if (absi(v[i] - prev[j]) < d) d = absi(v[i] - prev[j]);
+            sum += d;
+        }
+        return sum;
+    };
     int best[kMaxChordNotes];
     bool bestFits = false;
-    int bestTop = 0, bestSum = 0, bestHigh = 0;
+    int bestTop = 0, bestSum = -1, bestHigh = 0;
     bool found = false;
     for (int inv = 0; inv < n; ++inv) {
         int u[kMaxChordNotes];
@@ -378,17 +388,14 @@ inline int voiceLead(const int* prev, int np, int root, const int* iv, int n, in
             int v[kMaxChordNotes];
             for (int i = 0; i < n; ++i) v[i] = u[i] + near + 12 * oct;
             const bool fits = v[0] >= lo && v[n - 1] <= hi;
-            int sum = 0;
-            for (int i = 0; i < n; ++i) {
-                int d = absi(v[i] - prev[0]);
-                for (int j = 1; j < np; ++j) if (absi(v[i] - prev[j]) < d) d = absi(v[i] - prev[j]);
-                sum += d;
-            }
             const int top = absi(v[n - 1] - prevTop);
-            const bool better = !found || (fits != bestFits ? fits
-                                : top != bestTop ? top < bestTop
-                                : sum != bestSum ? sum < bestSum
-                                : v[n - 1] < bestHigh);
+            bool better = !found || (fits != bestFits ? fits : top < bestTop);
+            int sum = -1;
+            if (found && fits == bestFits && top == bestTop) {
+                if (bestSum < 0) bestSum = total(best);
+                sum = total(v);
+                better = sum != bestSum ? sum < bestSum : v[n - 1] < bestHigh;
+            }
             if (better) {
                 for (int i = 0; i < n; ++i) best[i] = v[i];
                 bestFits = fits; bestTop = top; bestSum = sum; bestHigh = v[n - 1]; found = true;

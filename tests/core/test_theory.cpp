@@ -236,6 +236,43 @@ static void testVoiceLeading() {
 
     // a window no voicing fits is ignored, not obeyed into silence
     ok(voiceLead(c, 3, 53, cmaj, 3, 60, 61, out) == 3 && out[2] == 57, "an impossible window is ignored");
+
+    // whatever the chord, the choice is the comment's over voiceLead: nothing it may take is nearer (it adds the moves up only where two tie)
+    const auto cost = [](const int* prev, int np, const int* v, int n, int lo, int hi) {
+        int sum = 0;
+        for (int i = 0; i < n; ++i) {
+            int d = absi(v[i] - prev[0]);
+            for (int j = 1; j < np; ++j) d = absi(v[i] - prev[j]) < d ? absi(v[i] - prev[j]) : d;
+            sum += d;
+        }
+        const int out = v[0] < lo || v[n - 1] > hi, top = absi(v[n - 1] - prev[np - 1]);
+        return ((out * 1000L + top) * 1000L + sum) * 1000L + v[n - 1];
+    };
+    uint32_t r = 1;
+    const auto roll = [&](int m) { r ^= r << 13; r ^= r >> 17; r ^= r << 5; return (int)(r % (uint32_t)m); };
+    int farther = 0;
+    for (int t = 0; t < 20000; ++t) {
+        int before[kMaxChordNotes], iv[kMaxChordNotes] = {}, got[kMaxChordNotes];
+        const int nb = 1 + roll(kMaxChordNotes), n = 1 + roll(kMaxChordNotes), root = 30 + roll(50), low = 30 + roll(40), high = low + 19;
+        for (int i = 0; i < nb; ++i) before[i] = 40 + roll(40);
+        for (int i = 1; i < n; ++i) iv[i] = iv[i - 1] + 1 + roll(5);
+        sortUp(before, nb);
+        voiceLead(before, nb, root, iv, n, low, high, got);
+        const long mine = cost(before, nb, got, n, low, high);
+        for (int inv = 0; inv < n; ++inv) {
+            int u[kMaxChordNotes];
+            for (int i = 0; i < n; ++i) u[i] = root + iv[i];
+            invertUp(u, n, inv);
+            sortUp(u, n);
+            const int near = 12 * floorDiv(before[nb - 1] - u[n - 1] + 5, 12);
+            for (int oct = -1; oct <= 1; ++oct) {
+                int v[kMaxChordNotes];
+                for (int i = 0; i < n; ++i) v[i] = u[i] + near + 12 * oct;
+                farther += cost(before, nb, v, n, low, high) < mine;
+            }
+        }
+    }
+    ok(farther == 0, "no voicing it may take is nearer than the one it takes");
 }
 
 static void testFollow() {

@@ -26,6 +26,7 @@ class LaneRack {
     void shed(int lane, uint8_t records, uint8_t lite) { chain_[lane].shed(records, lite); look(lane); }   // the governor's: LaneChain::shed
     const Settings& settings(int lane) const { return set_[lane]; }
     float level(int lane, int record, int k) const { return chain_[lane].level(record, k); }   // LaneChain::level
+    uint8_t resting(int lane) const { return chain_[lane].resting(); }   // LaneChain::resting
     float sweep(int lane, int record) const { return chain_[lane].sweep(record); }   // LaneChain::sweep
 
     bool active() const { return busy_ != 0 || pool_.clearing(); }

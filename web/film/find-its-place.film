@@ -1,0 +1,30 @@
+# "Mix": a lane with an effect finds its place on the stage.
+title Find its place in the mix
+starter SLOW BURN
+press HOME
+turn ENERGY to LIFT
+press LANE 8
+press FX
+turn EFFECT to CRUSH
+press OK
+press HOME
+press PLAY
+bars 1
+roll
+say Lane 8 has an effect now, and it stands in the way of the rest. Press {MIX}, the M at the top.
+press MIX
+on MIX
+bars 1
+say Your lanes are hills on a stage. The one you picked is in front. Turn PAN, and it leans to one side.
+turn PAN 8 by -20
+bars 1
+say Turn LOW down. Its low notes make room for the bass.
+turn LOW 8 by -45
+bars 1
+say Turn REVERB up, and it goes back into the mist.
+turn REVERB 8 by 25
+bars 1
+say Now PUMP. The hill bows each time the kick comes, and the whole song breathes.
+turn PUMP 8 by 70
+bars 4
+cut

@@ -71,7 +71,7 @@ struct EffectDesc {
     // n samples (even, 2..64): the lane's sound in, the effect alone out. The buffers may be the same ones, so read a sample before writing it. The effect comes out about as loud as what came in. Returns the block's peak, before any level of its own,
     // and not a number when something it keeps is none: the host then starts it again.
     float (*process)(void* state, void* line, const float* l, const float* r, float* outL, float* outR, int n);
-    float (*cost)(const int16_t* v);           // voice units while it runs, for the governor and the meter
+    float (*cost)(const int16_t* v);           // voice units while it runs, for the governor and the meter: a model of the board says whether it is right (tests/qemu/lane_costs.cpp), until a card has timed it (#1239)
     const Preset*   presets; uint8_t nPresets;
 
     bool  usesAmp = false;                     // its `line` is one of the amps the pool has to lend (LaneFxPool::setAmps); while none is free the lane plays without it
@@ -153,6 +153,8 @@ class LaneChain {
     // The governor's last resort: records whose effect is faded out, stopped and cleared, so nothing old comes back with it (bit i: record i)
     // `lite`: records that sound in their cheaper way (EffectDesc::lite)
     void shed(uint8_t mask, uint8_t lite) { shed_ = mask; if (lite != lite_) { lite_ = lite; for (Slot& s : slot_) s.stale = true; } }
+
+    uint8_t resting() const { return shed_; }   // main loop: the records it holds off, a block stale at worst
 
     bool idle() const;      // nothing here changes the lane's sound, adds to it or waits to: process() need not be called. Else once a block, played or not
     bool ringing() const;   // an effect is awake: a tail may still sound

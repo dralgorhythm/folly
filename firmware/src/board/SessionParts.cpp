@@ -187,6 +187,15 @@ constexpr Part kAtOnce[] = {
 };
 constexpr Part kVending[] = {{"VENDING MACHINE", 20, [](Panel& p) { song(p, "VENDING MACHINE"); }}};
 constexpr Part kMirror[] = {{"MIRROR BALL", 20, [](Panel& p) { song(p, "MIRROR BALL"); }}};
+// One effect in a slot, its knobs as they come and WET at a half
+void put(fx::lane::Record& r, core::UnitId id, int model) {
+    const fx::lane::EffectDesc* d = fx::lane::find(id);
+    if (!d) return;
+    r.effect = d->id;
+    fx::lane::defaults(*d, r.v);
+    r.v[fx::lane::MODEL] = (int16_t)(model < d->nModels ? model : 0);
+    r.v[fx::lane::WET] = 500;   // count-ok: a half
+}
 // #1239: what each effect of a lane costs the board, alone, together, and on how many lanes. The lanes from the first on
 struct SlotLoad { const char* name; uint8_t lanes; uint8_t model; core::UnitId fx[cap::kLaneFx]; };
 constexpr SlotLoad kSlotLoads[] = {
@@ -215,9 +224,25 @@ constexpr SlotPartList slotPartList() {
     return l;
 }
 constexpr SlotPartList kSlotList = slotPartList();
+// #1427: twelve effects on a song as dense as any
+constexpr int kTwelveLanes = cap::kLaneFxRunning / cap::kLaneFx;
+void twelve(Panel& p, const char* name) {
+    constexpr core::UnitId kFx[cap::kLaneFx] = {core::unit::LaneAmp, core::unit::LaneRoom, core::unit::LaneRoom};
+    song(p, name);
+    for (int l = 0; l < kTwelveLanes; ++l) {
+        fx::lane::Settings s = {};
+        for (int k = 0; k < cap::kLaneFx; ++k) put(s.rec[k], kFx[k], 0);
+        p.pj.sounds[l].slots = s;
+    }
+}
+constexpr Part kTwelve[] = {
+    {"VENDING MACHINE", 30, [](Panel& p) { twelve(p, "VENDING MACHINE"); }},
+    {"MIRROR BALL", 30, [](Panel& p) { twelve(p, "MIRROR BALL"); }},
+    {"KITE SEASON", 30, [](Panel& p) { twelve(p, "KITE SEASON"); }},
+};
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve)};   // by PartTour::Kind
 
 }  // namespace
 
@@ -294,14 +319,7 @@ fx::lane::Settings slotLoad(int part, int lane) {
     fx::lane::Settings s = {};
     if (part < 0 || part >= kSlotParts || lane >= kSlotLoads[part].lanes) return s;
     const SlotLoad& load = kSlotLoads[part];
-    for (int k = 0; k < cap::kLaneFx; ++k) {
-        const fx::lane::EffectDesc* d = fx::lane::find(load.fx[k]);
-        if (!d) continue;
-        s.rec[k].effect = d->id;
-        fx::lane::defaults(*d, s.rec[k].v);
-        s.rec[k].v[fx::lane::MODEL] = load.model < d->nModels ? load.model : 0;
-        s.rec[k].v[fx::lane::WET] = 500;   // count-ok: a half
-    }
+    for (int k = 0; k < cap::kLaneFx; ++k) put(s.rec[k], load.fx[k], load.model);
     return s;
 }
 

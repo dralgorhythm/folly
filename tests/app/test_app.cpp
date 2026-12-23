@@ -2092,6 +2092,13 @@ static void testAim() {
     ok(has(r.toast(), "NO MOD ON DRIVE") && !s.movers[1].depth && !s.movers[3].depth, "a knob no mover reaches says so: " + r.toast());
     r.undoes();
     ok(!s.movers[2].depth, "UNDO takes the last one back");
+    fx::lane::Record phaser;
+    phaser.effect = core::unit::LanePhaser;
+    fx::lane::defaults(*fx::lane::find(phaser.effect), phaser.v);
+    putLaneEffect(*r.pj, lane, 0, phaser);
+    r.key(Key::ModK);
+    aim(knob("CENTRE"), 30);
+    ok(has(r.toast(), "PHASER CENTRE +30%"), "a long name leaves out what moves it, never how far: " + r.toast());
     for (Mover& m : s.movers) { m = moverOn(moverWave(audio::Wave::Sine), MTGT_LEVEL, 100); }
     aim(filter, 3);
     ok(has(r.toast(), "ALL FOUR ARE BUSY"), "four at work: " + r.toast());

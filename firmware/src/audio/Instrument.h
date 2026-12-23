@@ -130,6 +130,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     app::MoverNow moverNow(int lane, int i) const { return movers_.view(lane, i); }
     float slotLevel(int lane, int record, int k) const { return fx_.laneLevel(lane, record, k); }
     float slotSweep(int lane, int record) const { return fx_.laneSweep(lane, record); }
+    uint8_t slotsResting(int lane) const { return (uint8_t)(fx_.lanes().resting(lane) & ~offOf(lane)); }   // (not the ones the player switched off)
     float listenOut(int lane, int point) const {
         if (lane >= 0 && lane < cap::kLanes && point >= 0 && point < cap::kListenPoints) return mod_[lane].listen[point];
         (void)lane; (void)point;
