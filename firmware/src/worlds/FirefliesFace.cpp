@@ -4,6 +4,7 @@
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
 #include "worlds/Fireflies.h"
+#include "worlds/Mine.h"
 #include "worlds/Q15Sine.h"
 
 namespace worlds {
@@ -170,15 +171,18 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         whereIs(s, i, x, y);
         cluster(c, i, x, y, 0, 0, 0);
     }
+    if (in.channel < cap::kWorldChannels) {   // the lane's own cluster, or the place one it waits for would have: a dotted ring in the lane's colour (a filled disc read as a bubble)
+        int x, y;
+        whereIs(s, in.channel, x, y);
+        if (in.channel >= n) { x = kHome[in.channel][0]; y = kHome[in.channel][1]; }
+        static constexpr int8_t kRing[16][2] = {{42, 0}, {39, 16}, {30, 30}, {16, 39}, {0, 42}, {-16, 39}, {-30, 30}, {-39, 16}, {-42, 0}, {-39, -16}, {-30, -30}, {-16, -39}, {0, -42}, {16, -39}, {30, -30}, {39, -16}};
+        for (const auto& d : kRing) c.fill(A::snap(x + d[0]) - A::kPx, A::snap(y + d[1]), 3 * A::kPx, 2 * A::kPx, mineIn(in), 230);
+    }
     for (int i = 0; i < n; ++i) {
         int x, y;
         whereIs(s, i, x, y);
         const int flash = s.lastFlash[i] < kFlashTicks ? kFlashSteps - (int)(s.lastFlash[i] * kFlashSteps / kFlashTicks) : 0;
         const int swell = (int)(s.phase[i] >> 24) * kSwellSteps >> 8;
-        if (i == in.channel) {   // the lane's own cluster: a dotted ring of moonlight round it (a filled disc read as a bubble)
-            static constexpr int8_t kRing[16][2] = {{42, 0}, {39, 16}, {30, 30}, {16, 39}, {0, 42}, {-16, 39}, {-30, 30}, {-39, 16}, {-42, 0}, {-39, -16}, {-30, -30}, {-16, -39}, {0, -42}, {16, -39}, {30, -30}, {39, -16}};
-            for (const auto& d : kRing) c.fill(A::snap(x + d[0]), A::snap(y + d[1]), A::kPx, A::kPx, 0xfff0c0, 150);
-        }
         cluster(c, i, x, y, swell, flash, in.lane[i]);
         if (flash) reflect(c, x, y, 256 * flash / kFlashSteps, in.lane[i]);
         else if (swell * 4 >= 3 * kSwellSteps) reflect(c, x, y, 64, 0);

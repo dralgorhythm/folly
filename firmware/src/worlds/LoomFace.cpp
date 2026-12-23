@@ -13,6 +13,7 @@
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
 #include "worlds/Loom.h"
+#include "worlds/Mine.h"
 
 namespace worlds {
 namespace loom {
@@ -107,12 +108,14 @@ void spools(gfx::Canvas& c) {   // eight spools on the shelf, one a band, wound 
 }
 
 // the warp: three threads a band, shaded away from the window, hung to the beam (the cloth covers what is woven)
-void warpThreads(gfx::Canvas& c) {
+// The band the selected lane hears (`mine`) is dressed in the lane's colour from beam to beam, its threads bright.
+void warpThreads(gfx::Canvas& c, int mine, uint32_t lane) {
+    if (mine < kWarps) c.fill(kLx0 + mine * kBand + 6, kWarpTop, kBand - 12, kBeamY - kWarpTop, lane, 120);
     for (int w = 0; w < kWarps; ++w)
         for (int t = 0; t < kThreads; ++t) {
             const int x = kLx0 + w * kBand + kBand / 2 - 12 + t * 9;
-            c.fill(x, kWarpTop, 3, kBeamY - kWarpTop, shade(kWarpC[w], 184));
-            c.fill(x + 3, kWarpTop, 3, kBeamY - kWarpTop, kWarpC[w]);
+            c.fill(x, kWarpTop, 3, kBeamY - kWarpTop, shade(kWarpC[w], w == mine ? 128 : 184));
+            c.fill(x + 3, kWarpTop, 3, kBeamY - kWarpTop, w == mine ? mix(lane, 0xffffff, 150) : kWarpC[w]);
         }
 }
 
@@ -253,7 +256,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     if (n) rows[n - 1] &= s.sounded;   // a float rises as the shuttle sounds it
 
     spools(c);
-    warpThreads(c);
+    warpThreads(c, in.channel, mineIn(in));
     heddles(c, s.lifted);
     for (int w = 0; w < kWarps; ++w) {
         const int since = u - (int)crossAt(s.pick, w);

@@ -1,3 +1,4 @@
+#include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
 
 #if DBOY_FINDS
