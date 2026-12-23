@@ -2395,7 +2395,7 @@ void Ui::pressLayer(int i) {
     if (onKnock()) { if (!ps.shift) knockKey(i); else selectLane(i); return; }
     if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
     if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
-        if (!ps.shift) playLane(i);
+        if (!ps.shift && !(ps.mode == Mode::Mixer && tp_.playing)) playLane(i);   // (MIX: lanes are held to balance them, and that must not strike them over the song)
         selectLane(i);
         return;
     }

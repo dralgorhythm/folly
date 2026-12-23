@@ -145,7 +145,7 @@
   {"key": -1, "how": "hold", "where": "STEP", "does": "a step's note: the knobs change that one alone, the right arrow makes it a step longer, the left a step shorter; a FREE lane, let go without either: the step's lock opens (tap the step again to close it)", "built": true},
   {"key": -1, "how": "SHIFT +", "where": "STEP", "does": "select the lane", "built": true},
   {"key": -1, "how": "press", "where": "anywhere", "does": "select the lane, in silence", "built": true},
-  {"key": -1, "how": "press", "where": "MIX", "does": "play the lane's sound and select the lane", "built": true},
+  {"key": -1, "how": "press", "where": "MIX", "does": "select the lane; while nothing plays, hear its sound too", "built": true},
   {"key": -1, "how": "hold", "where": "MIX", "does": "several at once: the knobs in the lane's colour turn those lanes together, each from where it is", "built": true},
   {"key": -1, "how": "SHIFT +", "where": "MIX", "does": "solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go", "built": true}
 ],
