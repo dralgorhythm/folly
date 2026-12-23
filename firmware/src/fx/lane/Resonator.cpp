@@ -252,7 +252,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
 
 float level(const void* p, int k) { return ((const State*)p)->heard[k]; }
 
-float place(const void* p) { return (float)(((const State*)p)->note + kOct) * (1.0f / (float)kNotes); }   // NOTE on its travel
+float noteAt(const void* p) { return (float)(((const State*)p)->note + kOct) * (1.0f / (float)kNotes); }   // NOTE on its travel
 
 float cost(const int16_t*) { return 0.8f; }   // an estimate (4,365 instructions a block, and four short rings), until the board has timed it (#1239)
 
@@ -275,7 +275,7 @@ constexpr EffectDesc kResonator = {
     core::unit::LaneResonator, "RESONATOR", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kStrings * kStep * sizeof(float), 0.1f,
     {{NOTE, kOct}, {RING, 1000}, {TONE, 1000}, {CHORD, kChords - 1}},   // count-ok: how far a mover takes each
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
-    false, nullptr, nullptr, nullptr, place, real, level};
+    false, nullptr, nullptr, nullptr, noteAt, real, level};
 static_assert(fitsCaps(kResonator), "RESONATOR fits its unit");
 
 }  // namespace lane

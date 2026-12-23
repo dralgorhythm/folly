@@ -1,0 +1,1 @@
+| 2026-12-23 | #1421 | `docs/LEDGER.md`: the rows `fx.lane.resonator` (4363 instructions a block) and `fx.lane.resonator.moved` (7964) are new. `tests/core/ids/lane_fx.ids`: RESONATOR's values and models appended | RESONATOR is the seventh effect a lane can hold | The issue: "Add two that do what neither the six nor the movers can do" |
