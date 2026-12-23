@@ -19,7 +19,7 @@ has stops the build with the line to change. So after a change to the controls:
 
 Tokens: {{key:NAME}} {{knob:PAGE/LABEL}} (PAGE: a page, a page and face "BODY FILTER", an engine, a world, or a facts.json screen)
 {{n:lanes}} {{word:lanes}} (the number, as a word) {{list:PRISM/MODEL}} {{toast:NoCard}} {{ref:chapter}} {{shot:state|caption}}
-Tables: {{panel}} {{keys}} {{knobs:PAGE}} {{knobs:PAGE/FACE|title}} {{screen:NAME|title|words section}} {{engine:PRISM}} {{worlds}} {{engines}} {{colourplus}} {{points}} {{models:DELAY}} {{cards:Starter}} {{messages}}
+Tables: {{panel}} {{keys}} {{knobs:PAGE}} {{knobs:PAGE/FACE|title}} {{screen:NAME|title|words section}} {{engine:PRISM}} {{worlds}} {{engines}} {{points}} {{models:DELAY}} {{cards:Starter}} {{messages}}
 {{install:HEADING}} {{notices}} {{mdtable:docs/MIDI.md}} {{include:credits.md}}"""
 import html, json, os, re, subprocess, sys, tempfile
 
@@ -216,8 +216,8 @@ class Manual:
         return self.grid(title or name, knobs, name, name.split()[0], *filter(None, [also]))
 
     def engine(self, name):
-        """One engine's own pages: everything but the COLOUR faces every lane shares."""
-        rows = [r for r in self.controls.faces("EXCITE", name) + self.controls.faces("BODY", name) + self.controls.faces("COLOUR", name) if r[1] not in ("COLOUR", "COLOUR+")]
+        """One engine's own pages: everything but the COLOUR page every lane shares."""
+        rows = [r for r in self.controls.faces("EXCITE", name) + self.controls.faces("BODY", name) + self.controls.faces("COLOUR", name) if r[1] != "COLOUR"]
         if not rows:
             raise Wrong(f"no engine {name} in docs/CONTROLS.md")
         self.page_named.update(("EXCITE", "BODY"))
@@ -272,13 +272,6 @@ class Manual:
 
     def messages(self):
         return self.table(("The screen says", "What to do"), [(self.toast(i), self.inline(self.words.get(i, "messages"))) for i in self.facts["errors"]])
-
-    def colour_plus(self):
-        """The engines' shared second COLOUR face, once."""
-        row = next((r for r in self.controls.faces("COLOUR") if r[1] == "COLOUR+"), None)
-        if not row:
-            raise Wrong("no face COLOUR+ in docs/CONTROLS.md: take {{colourplus}} out")
-        return self.grid("COLOUR+", row[3], "COLOUR")
 
     def points(self):
         """What each engine lets a mover turn beside what every sound has."""
@@ -342,7 +335,7 @@ class Manual:
         make = {"key": self.key, "knob": self.knob, "n": lambda a: str(self.number(a)), "word": lambda a: NUMBERS[self.number(a)] if self.number(a) < len(NUMBERS) else str(self.number(a)),
                 "list": self.choices, "toast": self.toast, "ref": self.ref, "shot": self.shot, "knobs": self.knobs, "screen": self.screen, "engine": self.engine, "models": self.models,
                 "cards": self.cards, "mdtable": self.mdtable, "install": self.install, "include": lambda a: self.blocks(self.source(a)[1])}
-        whole = {"panel": self.panel, "keys": self.key_table, "worlds": self.world_table, "colourplus": self.colour_plus, "points": self.points, "messages": self.messages, "notices": self.notices,
+        whole = {"panel": self.panel, "keys": self.key_table, "worlds": self.world_table, "points": self.points, "messages": self.messages, "notices": self.notices,
                  "engines": lambda: self.named("engines", self.facts["engines"] + ["SAMPLER"])}
         if arg is None and kind in whole:
             return whole[kind]()

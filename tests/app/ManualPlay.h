@@ -485,7 +485,7 @@ void readStep() {
     r.is(r.st(0, 0).vel != vel && r.st(0, 0).prob != prob && !memcmp(&other, &r.st(0, 1), sizeof other) && r.on(1, 1), "only that step changes");
     r.laneDown(1); r.wait(800); r.laneUp(1); r.is(r.ui->ps.lockOn && has(toast(r), "LOCK"), "let go without turning, its lock opens and the screen says so");
     r.at("3. Tap the step again to close the lock");
-    r.press("COLOUR"); r.turn("LEVEL", -5);
+    r.press("MIX"); r.turn("LEVEL", -5);
     int first = 0;
     r.is(findLocks(r.ground(), stepPos(0, 0), &first) == 1 && !findLocks(r.ground(), stepPos(0, 1), &first), "the step remembers it, the others do not");
     r.press("STEP"); r.lane(1); r.is(!r.ui->ps.lockOn, "the step again closes it");
@@ -821,8 +821,10 @@ void readRecording() {
 
 void readColour() {
     Reader r("colour");
-    r.at("is the last stop before the mixer");
+    r.at("is the last thing that happens to a sound before its effects");
     r.press("COLOUR"); r.is(r.ui->place() == Place::Colour, "its page");
+    r.at("How loud the lane is");
+    r.press("MIX"); r.is(r.knob("LEVEL") && r.knob("PAN") && r.knob("DELAY") && r.knob("REVERB"), "all four on it");
 }
 
 void readMovers() {
@@ -844,7 +846,7 @@ void readMovers() {
     r.turn("SKEW", 20); r.turn("PHASE", 10); r.is(m(0).skew == 200 && m(0).phase == 100, "leaned, and shifted along");
     r.turn("START", 1); r.turn("FADE", 5); r.is(m(0).start == (uint8_t)audio::WaveStart::EachNote && m(0).fade > 0, "each note, coming in slowly");
     r.at("quicker way to begin");
-    r.press("COLOUR"); r.hold("MOD"); r.turn("PAN", 8); r.letGo("MOD"); r.is(r.ui->place() == Place::Colour && m(r.ui->movers().picked()).target == MTGT_PAN, "a knob aimed at from its own page");
+    r.press("MIX"); r.hold("MOD"); r.turn("PAN", 8); r.letGo("MOD"); r.is(r.ui->place() == Place::Mix && m(r.ui->movers().picked()).target == MTGT_PAN, "a knob aimed at from its own page");
     r.press("MOD"); r.press("FACE ON");
     r.at("two more at its end");
     r.turn("SOURCE", 60); r.is(m(r.ui->movers().picked()).source == MSRC_TOUCH, "TOUCH is the last of them"); r.turn("SOURCE", -1); r.is(m(r.ui->movers().picked()).source == MSRC_WHEEL, "and WHEEL before it");
@@ -1161,11 +1163,11 @@ void readSong() {
     r.at("Your sounds stay as you made them.");
     const int own = r.pj->sounds[0].colour[engines::colour::LEVEL];
     const auto level = [&] { return (int)r.pj->sounds[0].colour[engines::colour::LEVEL]; };
-    r.press("PLAY"); r.press("REC"); r.press("HOME"); r.lane(1); r.press("COLOUR"); r.turn("LEVEL", -5); r.bars(1);
+    r.press("PLAY"); r.press("REC"); r.press("HOME"); r.lane(1); r.press("MIX"); r.turn("LEVEL", -5); r.bars(1);
     r.is(level() != own, "a knob turned in a take");
     r.press("STOP"); r.is(level() == own && r.pj->moves.n, "goes home at STOP, and the song has it");
     r.press("DECK"); if (!r.ui->onSong()) r.press("FACE ON");
-    r.press("PLAY"); r.press("HOME"); r.press("COLOUR"); r.bars(1); r.is(level() != own, "the song moves it");
+    r.press("PLAY"); r.press("HOME"); r.press("MIX"); r.bars(1); r.is(level() != own, "the song moves it");
     r.turn("LEVEL", 9); const int mine = level(); r.wait(300); r.is(level() == mine, "turned while it plays, it is yours until the next part");
     r.press("REC"); r.hold("TEMP"); r.turn("LEVEL", -9); r.is(level() != mine, "TEMP over it"); r.letGo("TEMP"); r.bars(1); r.is(level() == mine, "there and back");
     r.press("STOP"); r.is(level() == own, "and at STOP all is home");

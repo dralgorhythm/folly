@@ -380,13 +380,11 @@ That is the recorder for sound. {{key:REC}} on its own records your playing: see
 
 {{shot:colour|The same eight knobs on every lane.}}
 
-{{key:COLOUR}} is the last stop before the mixer, and it is the same for every sound.
+{{key:COLOUR}} is the last thing that happens to a sound before its effects, and it is the same for every sound. The four knobs on top are a filter, and the four below wear the sound down.
 
 {{knobs:COLOUR/COLOUR}}
 
-An engine with room for it has a second face, `COLOUR+`:
-
-{{colourplus}}
+How loud the lane is, where it sits and how much of it goes to the shared effects are on {{key:MIX}}.
 
 ## movers | Movers
 
@@ -472,7 +470,7 @@ Every lane has {{word:lane effects}} places for effects of its own. Behind those
 {{key:FX}} opens them, a page for each place. The names at the top are the places, in the order the sound goes through them. {{key:FACE ON}} goes to the next one, and a lane key to that lane's.
 
 - {{key:OK}} lets you choose, and takes you back when you're done. {{knob:FX/EFFECT}} picks the effect, {{knob:FX/MODEL}} the kind of it and {{knob:FX/PRESET}} a sound to start from, and it leaves `WET` alone. The ring marks what was there when you came, and the settings of what you pass are kept until you leave, so go and look. One {{key:UNDO}} takes back all of it.
-- A place that stays dark says why. A song has two amps, so with both in use `AMP` has to wait, and what was there before plays on.
+- A place that stays dark says why. A song has two amps, so with both in use `AMP` has to wait, and what was there when you came plays on.
 - `EMPTY` takes an effect out.
 - {{knob:FX/PLACE}} moves it along the chain. A delay before a crusher gives you echoes that crumble. After it, the crumbled sound echoes cleanly.
 - {{knob:FX DELAY/WET}} is how much of it you hear. All the way up, the lane plays only through the effect.
@@ -480,7 +478,7 @@ Every lane has {{word:lane effects}} places for effects of its own. Behind those
 - {{key:CLEAR}} puts it back on its first preset.
 - {{key:SHIFT}} + {{key:OK}} switches it off while this Ground plays. Press again to bring it back.
 
-To turn a knob for several lanes together, hold their lane keys. It moves the same effect on each lane that has it. A song can have up to {{word:running effects}} of these effects at a time.
+To turn a knob for several lanes together, hold their lane keys. The page stays with the first one, and the same effect turns on each lane that has it. A song can have up to {{word:running effects}} of these effects at a time.
 
 {{knobs:FX/DELAY}}
 {{knobs:FX/ROOM}}

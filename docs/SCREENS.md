@@ -26,18 +26,18 @@ Held keys, not pages: SHIFT, FILL, TEMP (S, left keypad), HAND (the ring with a 
 ## The sound pages, by engine
 
 Built from each engine's C3 row (`EngineDesc::pages`, U02 #157): COLOUR opens on the host's shared page on every lane, then the row's
-own pages of that key in list order, then COLOUR+ where the ceiling leaves room. The sampler has no row yet, so its faces are a
+own pages of that key in list order. The sampler has no row yet, so its faces are a
 table in Views.cpp.
 
 | Engine | EXCITE | BODY | COLOUR |
 |---|---|---|---|
-| SAMPLER | SAMPLE, SLICE, LOOP | FILTER, AMP | COLOUR, GRIT, COLOUR+ |
-| DRUM | EXCITE, MORE | BODY | COLOUR, COLOUR+ |
-| METAL | EXCITE | BODY | COLOUR, COLOUR+ |
-| FM | EXCITE | BODY | COLOUR, COLOUR+ |
-| MODAL | EXCITE | BODY | COLOUR, COLOUR+ |
-| STRING | EXCITE | BODY | COLOUR, COLOUR+ |
-| PRISM | OSC, OSC 2, VOICE | FILTER, AMP, FILTER 2 | COLOUR, GRIT, COLOUR+ |
-| GRAIN | CLOUD | BODY | COLOUR, COLOUR+ |
+| SAMPLER | SAMPLE, SLICE, LOOP | FILTER, AMP | COLOUR, GRIT |
+| DRUM | EXCITE, MORE | BODY | COLOUR |
+| METAL | EXCITE | BODY | COLOUR |
+| FM | EXCITE | BODY | COLOUR |
+| MODAL | EXCITE | BODY | COLOUR |
+| STRING | EXCITE | BODY | COLOUR |
+| PRISM | OSC, OSC 2, VOICE | FILTER, AMP, FILTER 2 | COLOUR, GRIT |
+| GRAIN | CLOUD | BODY | COLOUR |
 
-Screens: 45. Deepest key: 7 faces (soft ceiling 3).
+Screens: 44. Deepest key: 7 faces (soft ceiling 3).
