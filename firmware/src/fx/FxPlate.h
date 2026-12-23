@@ -4,8 +4,11 @@
 #include <vector>
 
 // The lean reverbs behind the PLATE and ROOM models: the Griesinger/Dattorro figure-eight, written from the
-// topology the way Mutable Instruments' fx_engine does it (MIT; Clouds, Rings): every line in ONE float ring with ONE write pointer that
-// moves each sample, so a tap is the pointer plus a constant; full rate; the LFO stepped every 32 samples. Four input allpasses, then a
+// topology the way Mutable Instruments' fx_engine does it (MIT; Clouds, Rings): the lines share a float ring with ONE write pointer that
+// moves each sample, so a tap is the pointer plus a constant; full rate; the LFO stepped every 32 samples. There are two such rings under the
+// one pointer: the eight allpasses in a short one inside the object (fast memory on the board), the two delays and the pre-delay in SDRAM.
+// Each of the ~28 places a block reads or writes is a few cache lines fetched again every block, about 110 cycles each from SDRAM and 15
+// from the chip's own memory, and 20 of the places are in the short lines. Four input allpasses, then a
 // loop of two arms (allpass, allpass, delay, damping) that feed each other, read at a few taps per side. ROOM is the same figure at about
 // a third of the size (up to twice that at a long DECAY), with early reflections tapped off the pre-delay line. CLOUD is the figure a little larger, with an octave-up pitch
 // shifter in the loop (shimmer): arm B hears part of arm A shifted up each pass, so the tail climbs into a cloud. Mono in, stereo out, wet.
@@ -41,15 +44,20 @@ class FxPlate {
     static constexpr int kTaps = 4;     // count-ok: output taps per side
     static constexpr int kEarly = 3;    // count-ok: ROOM's early reflections per side
     static constexpr int kShiftWindow = 2048;   // count-ok: CLOUD's shifter window, samples (46 ms): a power of two, so the phase wraps by mask
-    std::vector<float> ring_;
+    static constexpr int kRings = 2;   // count-ok: the long one, the short one
+    static constexpr int kShort = 8192;   // count-ok: the short ring's samples (32 KB): the eight allpasses at PLATE's largest size, and their stand-ins
+    static constexpr int kShortMask = kShort - 1;
+    static constexpr bool isShort(int line) { return line != 6 && line < 9; }   // count-ok: 6 and 9 the arms' delays, 10 the pre-delay
+    alignas(32) float short_[kShort] = {};   // count-ok: a cache line
+    std::vector<float> ring_;   // the long lines; a multiple of kShort, so one pointer serves both
     int mask_ = 0, wp_ = 0, base_[kLines] = {}, len_[kLines] = {}, clearPos_ = 0, writePeak_ = 0;
     // glideSize. Every line's whole region holds its last samples whatever its length, so the read at a new length is there already. The line
-    // that is moving is read from a stand-in: a spare line of the ring that glide() writes ahead of each block with the two reads faded. Its
+    // that is moving is read from a stand-in: a spare line of its ring that glide() writes ahead of each block with the two reads faded. Its
     // tail and its taps then point at stand-ins and the loops run as they are, so SIZE costs nothing while it is still
     static constexpr int kFade = 512;   // count-ok: samples a line's fade takes (12 ms)
     static constexpr int kGlideBlock = 32;   // count-ok: the most samples written ahead: under the shortest read of any moving line
     enum StandIn { TAIL, TAP_L, TAP_R, kStandIns };
-    int tgt_[kLines] = {}, standIn_[kStandIns] = {}, from_[kStandIns] = {}, to_[kStandIns] = {};
+    int tgt_[kLines] = {}, standIn_[kRings][kStandIns] = {}, from_[kStandIns] = {}, to_[kStandIns] = {};   // (standIn_: the long ring's, the short ring's)
     int moving_ = -1, next_ = 0, fadePos_ = 0, modBase_ = 0;   // the line that is moving (-1: none), where to look for the next, its fade
     bool gliding_ = false;
     float kRtTo_ = 0.7f;   // the loop gain for the lengths a glide is heading to: kRt_ eases there with it (a step of 2% clicks on a tone)
@@ -67,23 +75,16 @@ class FxPlate {
     bool freeze_ = false;
     float shimmer_ = 0.0f, out_ = 0.6f;   // CLOUD: the shifted share of arm B's feedback (0 in the other layouts, and frozen)
     int head_[kLines] = {}, tail_[kLines] = {}, tapL_[kTaps] = {}, tapR_[kTaps] = {}, earlyL_[kEarly] = {}, earlyR_[kEarly] = {};
-    // the read streams' offsets from the write head (the ring is 256 KB in SDRAM; each stream moves one float a sample)
-    static constexpr int kStreams = kLines + 2 * kTaps + 2 * kEarly + 2;   // count-ok: tails, pre-delay, taps, early, arm A's two reads
-    int stream_[kStreams] = {}, nStreams_ = 0;
-   public:
-    // Board probe (#361, like FxReverb's K2 probe): 1 folds the whole ring into its first kProbeFloats, so every stream reads from the D-cache.
-    // It sounds wrong (the lines overlap); the cost against probe 0 is what the SDRAM misses take. 0 is the ring as built.
-    static constexpr int kProbeFloats = 4096;   // count-ok: 16 KB, half the D-cache
-    void setProbe(int probe) { mask_ = probe && (int)ring_.size() > kProbeFloats ? kProbeFloats - 1 : (int)ring_.size() - 1; wp_ &= mask_; flatLeft_ = 0; }
-
-   private:
+    // the places a block reads, as offsets from the write head in their ring (each moves one float a sample): long ring, short ring
+    static constexpr int kStreams = kLines + 2 * kTaps + 2 * kEarly;   // count-ok: tails, pre-delay, taps, early (arm A's swing is apart)
+    int stream_[kRings][kStreams] = {}, nStreams_[kRings] = {}, modLo_ = 0, modHi_ = 0;   // modLo_, modHi_: both ends of arm A's modulated read
     float modCentre_ = 0.0f;
     void voice();   // the coefficients from the stored knobs and the lengths (those a glide is heading to)
-    // process, with CLOUD's shifter or without: a sample at a time, every index masked (a block where some stream wraps the ring's end)
+    // process, with CLOUD's shifter or without: a sample at a time, every index masked (while arm A's swing lies across the ring's end)
     void block(const float* in, float* outL, float* outR, int n, float scale);
     template <bool kShift>
     void run(const float* in, float* outL, float* outR, int n, float inGain);
-    // #361: a flat block (no stream wraps the ring in it: flat()) a stage at a time (input, input allpasses, arm A, arm B, taps), each a
+    // #361: a flat run of samples (no stream wraps its ring in it: flat(); a block is cut where one does) a stage at a time (input, input allpasses, arm A, arm B, taps), each a
     // short loop over the block with its few streams in registers as plain pointers, where a per-sample loop holds some 25 indices on the
     // stack and reloads them every sample. The arms only meet across their long lines (arm A reads arm B's end at least cross_ samples
     // back; arm B reads arm A's end after A has run), so a block no longer than cross_ computes the same values in the same order: bit for
@@ -92,8 +93,8 @@ class FxPlate {
     void staged(const float* in, float* outL, float* outR, int n, float inGain);
     static constexpr int kStageMax = 64;   // count-ok: the staged path's scratch block (FxReverb hands in at most 64)
     int cross_ = 0;   // the nearest arm A reads arm B's line back (voice())
-    bool flat(int n);   // no stream, head or arm A's swing crosses the ring's end in the next n samples
-    // the samples the streams can still move before the first of them reaches the ring's end (0: one is across it, or not yet scanned).
+    int flat(int n);   // how many of the next n samples no stream, head or arm A's swing crosses its ring's end in
+    // the samples the streams can still move before the first of them reaches their ring's end (0: arm A's swing is across it, or not yet scanned).
     // Every stream moves one a sample, so one scan answers flat() for the blocks until then: a scan is ~30 streams, a block a subtraction
     int flatLeft_ = 0;
     int flatScan() const;

@@ -1062,6 +1062,7 @@ uint8_t pageArt[320 * 180 / 2];
 gfx::Backdrop pageGround;
 gfx::Canvas* page = nullptr;
 void pagePrepare() {
+    freeStress();   // (stress.retune's has run; the page and the rows after it need the room)
     static uint8_t arena[32 * 1024];
     static gfx::Canvas c(arena, sizeof arena);
     uint32_t n = 1;
