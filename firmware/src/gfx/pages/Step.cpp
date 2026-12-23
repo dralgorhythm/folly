@@ -1,6 +1,7 @@
 #include "app/ChordSound.h"
 #include "app/Slides.h"
 #include "app/StepNote.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/pages/Page.h"
 
 namespace gfx::page {
@@ -94,8 +95,8 @@ struct Slides {
 // two layers, and down to `floor` (0: none)
 static void drawBend(Canvas& cv, int x, int w, float from, float to, int run, int h, uint32_t col, uint32_t light, int alpha, int glow, int floor, bool dashed) {
     constexpr int kPx = 2, kMost = kWidth / kPx, kLayers = 2;
-    static int16_t top[kMost], foot[kMost], lo[kMost], hi[kMost];
-    static uint8_t pick[kMost];
+    int16_t *const top = gColumns.a, *const foot = gColumns.b, *const lo = gColumns.a + kMost, *const hi = gColumns.b + kMost;   // (at two px a column each half has room)
+    uint8_t* const pick = gColumns.pick;
     const int n = (w + kPx - 1) / kPx < kMost ? (w + kPx - 1) / kPx : kMost;
     const float r = 0.5f * (float)h;
     const auto at = [&](int px) { return from + (to - from) * (run > 0 ? slidePart((float)px / (float)run) : px >= 0 ? 1.0f : 0.0f); };
@@ -120,7 +121,7 @@ static void drawBend(Canvas& cv, int x, int w, float from, float to, int run, in
     }
     cv.columns(x, top, foot, pick, n, col, col, kPx, alpha);
     if (!dashed) return;
-    for (const int16_t* edge : {top, foot}) {   // a note that may not play: its outline in dashes
+    for (const int16_t* edge : {(const int16_t*)top, (const int16_t*)foot}) {   // a note that may not play: its outline in dashes
         for (int i = 0; i < n; ++i) { const bool ink = i / 3 % 2 == 0; lo[i] = (int16_t)(edge[i] - (edge == foot ? 2 : 0)); hi[i] = (int16_t)(lo[i] + (ink ? 2 : 0)); }
         cv.columns(x, lo, hi, pick, n, light, light, kPx);
     }
