@@ -70,14 +70,25 @@ void bend(uint8_t* h, uint32_t runMs) {
         const bool threes = gGlide.repeat < 0.0f;
         const int first = threes ? 3 : 2, most_ = threes ? 6 : 8, stop = much < 4.0f ? (int)much : 3;
         const auto across = [&](int k) { const int n = first << k; return n < most_ ? n : most_; };
-        const auto at = [&](int x, int times) {
-            const int i = x * times % kAcross;
-            int most = 0;
-            for (int k = 0; k < times; k += 2) most = i + k < kAcross && was[i + k] > most ? was[i + k] : most;   // (its peaks stay)
-            return (float)most;
+        const auto once = [&](int times, uint8_t* to) {   // one of them: its peaks stay
+            for (int x = 0; x * times < kAcross; ++x) {
+                const int i = x * times, end = i + times < kAcross ? i + times : kAcross;
+                int most = was[i];
+                for (int k = i + 2; k < end; k += 2) most = was[k] > most ? was[k] : most;
+                to[x] = (uint8_t)most;
+            }
         };
-        const float on = soft(much - (float)stop), fall = 0.88f * unit((much - (threes ? 2.0f : 3.0f)) * (threes ? 0.5f : 1.0f));
-        for (int x = 0; x < kAcross; ++x) h[x] = (uint8_t)nearest(scenes::between(at(x, stop ? across(stop - 1) : 1), at(x, across(stop)), on) * (1.0f - fall * (float)(x * most_ / kAcross) / (float)(most_ - 1)));
+        const int from = stop ? across(stop - 1) : 1, to = across(stop);
+        uint8_t *const a = was + kAcross, *const b = a + kAcross;
+        static_assert(sizeof gColumns.pick >= 2 * kAcross + kAcross / 2, "the row, one of what it was, one of what it becomes");
+        once(from, a);
+        once(to, b);
+        const int on = part(soft(much - (float)stop));
+        const float fall = 0.88f * unit((much - (threes ? 2.0f : 3.0f)) * (threes ? 0.5f : 1.0f));
+        for (int x = 0; x < kAcross; ++x) {
+            const int low = 255 - part(fall * (float)(x * most_ / kAcross) / (float)(most_ - 1));
+            h[x] = (uint8_t)(((a[x * from % kAcross / from] * (255 - on) + b[x * to % kAcross / to] * on) * low + 32512) / 65025);
+        }
     }
     if (const float tape = gGlide.tape; fabsf(tape) > 0.005f) {
         memcpy(was, h, kAcross);

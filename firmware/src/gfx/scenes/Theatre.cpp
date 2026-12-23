@@ -249,49 +249,54 @@ void sparks(Canvas& cv, const uint8_t* h, float heat, uint32_t runMs) {
 
 void cats(Canvas& cv, const Moves& moves, float where) {
     struct Cat { float x, y, size; int tail; };
-    static constexpr Cat kCats[] = {{82.5f, 146.0f, 1.05f, 1}, {235.5f, 147.0f, 0.9f, -1}};   // tools/art/paper_theatre.py has the rest of them
+    static constexpr Cat kCats[] = {{82.5f, 146.0f, 1.05f, 1}, {235.5f, 147.0f, 0.9f, -1}};   // where it sits, its foot under the stage's edge
     static struct { float looks[2]; uint32_t last; uint8_t hits; } kept;                        // count-ok: a cat each
     if (moves.past[0] < kept.last) ++kept.hits;
     kept.last = moves.past[0];
+    constexpr int kWide = 36, kFoot = kEdge + 2;   // it hides the edge it sits on
     for (int i = 0; i < 2; ++i) {   // count-ok: the two
         const Cat& k = kCats[i];
         const float s = k.size, want = fmaxf(-1.0f, fminf(1.0f, (where * (float)kAcross - k.x) * (1.0f / 90.0f)));
         kept.looks[i] += (want - kept.looks[i]) * 0.22f;
-        // the tail, beside it
-        const float sway = scenes::swaying(moves.runMs, 2100, (float)i) * scenes::bout((moves.runMs + (uint32_t)i * 4300u) % 8600u, 500, 5200);
-        for (const bool rim : {true, false})
-            for (int q = 0; q < 11; ++q) {   // count-ok: pieces
-                const float u = (float)q * 0.1f, x = k.x + (float)k.tail * (15.0f + 5.0f * u - 6.0f * u * u) * s + 7.0f * sway * u * u, y = (float)kEdge - 4.0f - 19.0f * s * u;
-                const int more = rim ? kPx : 0;
-                cv.fill(nearest((x - 1.5f) * kPx) - more, nearest(y * kPx) - more, rows(3) + 2 * more, rows(4) + (rim ? kPx : 0), rim ? kRim : kDark);
+        // the tail: from the hip along the edge, up, and its tip hooks over. Only the end of it moves
+        const float curls = 0.45f * scenes::swaying(moves.runMs, 2600, (float)i) * scenes::bout((moves.runMs + (uint32_t)i * 4300u) % 8600u, 500, 5700);
+        for (const bool rim : {true, false}) {
+            float x = k.x + (float)k.tail * 11.0f * s, y = (float)kEdge - 2.0f, way = 0.0f;   // `way`: 0 along the edge, a quarter turn up
+            for (int q = 0; q < 26; ++q) {   // count-ok: art pixels of tail
+                const float u = (float)q * 0.04f, thick = 4.0f - 2.0f * u;
+                if (q > 9) way += (q > 17 ? 0.30f : 0.19f) * (1.0f + (q > 17 ? curls : 0.0f));
+                x += (float)k.tail * cosf(way);
+                y -= sinf(way);
+                const int more = rim ? kPx : 0, x0 = nearest((x - 0.5f * thick) * kPx) - more, y0 = nearest((y - 0.5f * thick) * kPx) - more, side = nearest(thick * kPx) + 2 * more;
+                const int foot = rows(kEdge);
+                if (y0 < foot) cv.fill(x0, y0, side, y0 + side < foot ? side : foot - y0, rim ? kRim : kDark);
             }
-        // the head: round, with an ear on each side
-        constexpr int kWide = 28;
+        }
+        // the rest is one outline: shoulders that sit, and over them the head, round, with an ear on each side
         const int ear = kept.hits % 7 == 2 + 3 * i ? (kept.hits & 8 ? 1 : -1) : 0;
-        const float flick = ear && moves.past[0] < 220u ? sinf(scenes::kPi * (float)moves.past[0] * (1.0f / 220.0f)) : 0.0f;
-        const int foot = nearest(k.y - 11.0f * s);
+        const float flick = ear && moves.past[0] < 220u ? sinf(scenes::kPi * (float)moves.past[0] * (1.0f / 220.0f)) : 0.0f, turned = 2.6f * kept.looks[i];
         int top[kWide + 2];
         for (int c = 0; c < kWide + 2; ++c) {
-            const float d = ((float)c - 0.5f - 0.5f * (float)kWide) / s, round_ = 1.0f - d * d * (1.0f / 68.9f);
-            float y = round_ > 0.0f ? -15.3f - 6.7f * sqrtf(round_) : 0.0f;
+            const float d = ((float)c - 0.5f - 0.5f * (float)kWide) / s, body = fabsf(d + turned / s), round_ = 1.0f - d * d * (1.0f / 68.9f);
+            float y = body < 5.5f ? -13.0f : body < 12.5f ? -13.0f + 0.857f * (body - 5.5f) : -7.0f + 1.75f * (body - 12.5f);
+            if (round_ > 0.0f) y = fminf(y, -15.3f - 6.7f * sqrtf(round_));
             for (int q = -1; q <= 1; q += 2) {
                 const float f = q == ear ? flick : 0.0f, tip = (float)q * (6.0f + 3.0f * f) + 1.2f * kept.looks[i], tall = -26.0f + 4.0f * f, at = (float)q * 5.0f;
                 const float up = d < tip ? (d - (at - 4.0f)) / (tip - at + 4.0f) : ((at + 4.0f) - d) / (at + 4.0f - tip);
                 if (up > 0.0f && up <= 1.0f) y = fminf(y, -18.0f + (tall + 18.0f) * up);
             }
             const int row = nearest(k.y + y * s);
-            top[c] = y < 0.0f && row < foot ? row : foot;
+            top[c] = row < kEdge ? row : kFoot;
         }
-        const int x0 = nearest((k.x - 0.5f * (float)kWide + 2.6f * kept.looks[i]) * kPx);
         int16_t *const lo = gColumns.a, *const hi = gColumns.b;
         memset(gColumns.pick, 0, kWide);
         for (const bool rim : {true, false}) {
             for (int c = 1; c <= kWide; ++c) {
                 const int side = top[c - 1] < top[c + 1] ? top[c - 1] : top[c + 1], edge = side < top[c] - 1 ? side : top[c] - 1;
-                lo[c - 1] = (int16_t)rows(rim ? (edge < foot - 1 ? edge : foot) : top[c]);
-                hi[c - 1] = (int16_t)rows(rim ? top[c] : foot);
+                lo[c - 1] = (int16_t)rows(rim ? (edge < kEdge ? edge : kFoot) : top[c]);
+                hi[c - 1] = (int16_t)rows(rim ? top[c] : kFoot);
             }
-            cv.columns(x0, lo, hi, gColumns.pick, kWide, rim ? kRim : kDark, kDark, kPx);
+            cv.columns(nearest((k.x - 0.5f * (float)kWide + turned) * kPx), lo, hi, gColumns.pick, kWide, rim ? kRim : kDark, kDark, kPx);
         }
     }
 }
