@@ -66,12 +66,14 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 
 - SPI3 is an I2S master, 32-bit frames, MCLK on PC7. PLL3 gives **44,099.81 Hz** (-4.4 ppm). TX is DMA1 stream 3, RX stream 2; the RX stream's half and full interrupts render.
 - **32 frames a block (0.73 ms).** What a block costs by itself is about 0.1% (estimate), so bigger blocks buy nothing and cost latency.
+- **One block is made ahead** (`DBOY_AUDIO_AHEAD`), so a heavy one borrows from the light one after it. The price is 0.73 ms more from a key to its sound. On K11 it took the
+  worst part from 1,925 late blocks to 0. MIDI and sync leave when their block plays, not when it is made (`audio/BlockAhead.h`).
 - An error on the transfer stops it; `DBOY_I2S_RECOVERY` starts it again from the main loop.
 - **SGTL5000** ([datasheet](https://pjrc.com/teensy/SGTL5000.pdf)): asks for MCLK before any I2C, and about 400 ms for the reference to rise before the outputs open. We write its registers before MCLK
   runs, as the stock firmware does: on every card the registers read back as written (`codec_readback=0`). `DBOY_CODEC_SETTLE` waits for the reference (#73). LINEOUT
   has no zero-cross detector: ramp it. Its own DSP stays off, since the browser has none.
 - **Interrupts** (PRIORITYGROUP_2, from stock): the audio shares level 0 with SDMMC2, I2C4, BDMA, FMC and TIM14, and none of them can interrupt another. Audio alone on its level measured no difference
-  (K0, card being read: `load_max` 85.5% against 85.4%), so it stays so. With `DBOY_AUDIO_AHEAD` that interrupt only hands over a finished block, and the render has a line of its own at
+  (K0, card being read: `load_max` 85.5% against 85.4%), so it stays so. That interrupt only hands over a finished block (`DBOY_AUDIO_AHEAD`, on since K11); the render has a line of its own at
   level 2, with MIDI, keys and knobs between them at 1 (`audio/AudioEngine.cpp`).
 
 ## I2C, knobs, card
@@ -96,7 +98,7 @@ These rules bind every change to `firmware/`.
 8. **SDRAM access pattern.** Read sample data sequentially; never let the render ISR random-walk SDRAM per sample when a block-start staging copy can do it. Put new long-lived engine state in DTCM if it is touched per sample.
 9. **Float discipline.** The firmware DSP is `NEMESIS_DSP_FLOAT`; `Real` is float, `Wide` is intentionally double for phase accumulators and pitch. Do not introduce new per-sample `double` outside `Wide`; do not "fix" `Wide` to float (−3.1 cents at 55 Hz). Do not enable global `-ffast-math`; FP-bit changes need regenerated or toleranced goldens. FZ/DN must hold in handler mode: FPSCR *and* FPDSCR (both set since #79).
 10. **Memory ceilings.** Release `-O2`; CI's ARM job prints what each region uses and `docs/LEDGER.md` holds the floors. Global `-O3` overflows both the ITCM list and flash (it wants 134 KB more). Optimisation-level changes are per function or per file, and the PR states the delta.
-11. **NVIC.** Audio render is the DMA1_Stream2 HT/TC callback; with `DBOY_AUDIO_AHEAD` that one only hands over a finished block, and SWPMI1's interrupt renders at level 2. Nothing may be added at or above audio's preempt level except integer-only, <50-cycle timestamp handlers. New IRQs go below audio. What the main loop does with the audio held (`app::AudioHold`, PRIMASK) is short, and `tools/pack_image.py` limits how much of it runs from SDRAM.
+11. **NVIC.** Audio render is the DMA1_Stream2 HT/TC callback; that one only hands over a finished block, and SWPMI1's interrupt renders at level 2. Nothing may be added at or above audio's preempt level except integer-only, <50-cycle timestamp handlers. New IRQs go below audio. What the main loop does with the audio held (`app::AudioHold`, PRIMASK) is short, and `tools/pack_image.py` limits how much of it runs from SDRAM.
 12. **Shared data.** ISR↔main and ISR↔ISR exchange only through SPSC rings with one writer per index, 32-bit aligned indices, DMB between payload and publish (as `midi::SpscQueue`). Multi-word main→audio state uses a double buffer, a seqlock or a short `AudioHold`, never a lock.
 13. **LCD.** Only the main loop drives the LCD. No ISR may write GPIOB (all 16 pins are LCD data) or PD2-PD5. Send dirty tiles only; budget ~65 ns/px best (≈36 cycles) and read `Lcd::lastPresentUs` / mailbox `presentUs` and `tilesSent` for every UI change. No TE exists: do not design for vsync. Do not move the strip out of DTCM unless introducing a DMA pusher.
 14. **I2C.** I2C3 carries the codec: ≤ 400 kHz, never FM+. Never call I2C from an ISR. No new `HAL_MAX_DELAY`; every transfer has a bounded timeout and a recovery path that can free a chip holding SDA (9 SCL + STOP).

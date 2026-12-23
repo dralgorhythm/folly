@@ -189,7 +189,7 @@ static void syncOut(bool pulse, bool gate) {
 #if DBOY_AUDIO_AHEAD
 static uint8_t gSync = 0;   // the sync outputs as the block being rendered wants them: bit 0 the pulse, bit 1 the gate
 #endif
-#if DBOY_AUDIO_AHEAD
+#if DBOY_AHEAD_LOAD
 static float blockLoad() { return audioEngine.load.block(); }
 #else
 static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEngine.budgetCycles(); }
@@ -427,7 +427,9 @@ int main() {
     midi::holdOut();
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) { gSync = (uint8_t)(pulse | gate << 1); });
     instrument.setBlockStart([] { return audioEngine.turnAt(); });
+#if DBOY_AHEAD_LOAD
     instrument.setAhead([] { return audioEngine.load.steady(); });
+#endif
     audioEngine.setSends([] { return AudioEngine::Sends{midi::outMark(), gSync}; }, [](const AudioEngine::Sends& s) {
         midi::releaseOut(s.midi);
         syncOut(s.sync & 1, s.sync >> 1);
