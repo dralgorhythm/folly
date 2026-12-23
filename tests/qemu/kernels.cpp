@@ -1021,7 +1021,6 @@ void pageBlock() {
 // card, at the most a Ground can play (a phrase a lane). An exchange costs the same each way, so every run is the same work.
 constexpr app::SongNeed kLandGround{(uint16_t)((1u << cap::kLanes) - 1)};
 app::Project &landA = songKitPj, &landB = kitPj;   // (stress.kit and stress.songkit have run: no room for two more songs)
-app::SongStage landStage __attribute__((section(".sdram")));   // (as on the board: the song that comes is read from its copy)
 void landPrepare(bool most) {
     app::makeStressProject(landA);
     app::makeStressProject(landB);
@@ -1031,7 +1030,6 @@ void landPrepare(bool most) {
         for (auto& x : p->loops) x.sample = most ? 0 : -1;
         for (auto& x : p->phrases) x.id = most ? 1 : 0;
     }
-    app::songswap::stage(landStage, landB, 0, most);
 }
 // mover.waves: four waves on each of ten lanes (W100), all seven of them, WITH SONG on the even movers and runs from a note on the odd ones.
 constexpr int kMovers = 40;
@@ -1241,9 +1239,9 @@ const Kernel kKernels[] = {
     {"mover.waves", moversPrepare, moversRun},
     {"mover.lanes", moverLanesPrepare, [] { moverLanesRun(false); }},
     {"mover.glide", moverLanesPrepare, [] { moverLanesRun(true); }},
-    {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false, {}, &landStage); }, 8, true, 0},
-    {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, {}, &landStage); }, 8, true, 0},
-    {"song.land.ground", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, kLandGround, &landStage); }, 8, true, 0},
+    {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
+    {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
+    {"song.land.ground", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, kLandGround); }, 8, true, 0},
     {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last: an instrument more than the rows above leave room for)
 };
 

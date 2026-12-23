@@ -222,6 +222,12 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
+# A song change on the bar line, with less of it in SDRAM (app/SongSwap.h, #1104).
+option(DBOY_SONG_STAGE "A song that comes in on the bar line is copied from SDRAM to AXI SRAM (26 KB) before it, so the line reads one song there and not two (app/SongSwap.h; staged: only the board shows the gain, docs/BOARD_TESTING.md)" OFF)
+if(DBOY_SONG_STAGE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SONG_STAGE=1)
+endif()
+
 # Things a player finds by trying what the instrument can do (app/Finds.h).
 option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in CATHODE/FINDS.TXT (staged: its page and three of its four places are not built)" OFF)
 if(DBOY_FINDS)
@@ -231,7 +237,7 @@ endif()
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts and rarely read tables, always.
 # With the option also the pages and scenes, run from there: about 60 KB of flash more. PACKED_BYTES is one MPU region, so a power of two;
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-option(DBOY_PACKED_CODE "Pack the drawing code in flash and run it from SDRAM (staged: not yet verified on the board)" OFF)
+option(DBOY_PACKED_CODE "Pack the drawing code in flash and run it from SDRAM (K10 passed)" ON)
 if(DBOY_PACKED_CODE)
     set(PACKED_BYTES 524288)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_CODE=1)

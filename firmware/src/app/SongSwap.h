@@ -85,13 +85,20 @@ inline void exchange(void* a, void* b, size_t n) {
     constexpr size_t kWord = sizeof(uint32_t);
     if ((((uintptr_t)x ^ (uintptr_t)y) & (kWord - 1)) == 0) {   // (the same place in two projects: both reach a word's start together)
         for (; n && ((uintptr_t)x & (kWord - 1)); ++x, ++y, --n) { const uint8_t t = *x; *x = *y; *y = t; }
-        for (; n >= kWord; x += kWord, y += kWord, n -= kWord) {
+        const auto word = [](uint8_t* c, uint8_t* d) {
             uint32_t p, q;
-            memcpy(&p, x, kWord);
-            memcpy(&q, y, kWord);
-            memcpy(x, &q, kWord);
-            memcpy(y, &p, kWord);
+            memcpy(&p, c, kWord);
+            memcpy(&q, d, kWord);
+            memcpy(c, &q, kWord);
+            memcpy(d, &p, kWord);
+        };
+        for (; n >= 4 * kWord; x += 4 * kWord, y += 4 * kWord, n -= 4 * kWord) {   // (four a turn: the loop's own work was three instructions in seven)
+            word(x, y);
+            word(x + kWord, y + kWord);
+            word(x + 2 * kWord, y + 2 * kWord);
+            word(x + 3 * kWord, y + 3 * kWord);
         }
+        for (; n >= kWord; x += kWord, y += kWord, n -= kWord) word(x, y);
     }
     for (; n; ++x, ++y, --n) { const uint8_t t = *x; *x = *y; *y = t; }
 }
@@ -102,12 +109,23 @@ inline void exchange(T& a, T& b) { exchange(&a, &b, sizeof(T)); }
 constexpr size_t kHeadFrom = offsetof(Project, bpm), kHeadTo = offsetof(Project, hand);   // bpm, swing, key, scale, master, TEMP's two
 constexpr size_t kTailFrom = offsetof(Project, rowKits), kTailTo = offsetof(Project, kit);   // the row's kit names and its counts
 
-// The phrases Ground `ground` of `next` plays the moment it lands: its lanes'. The main loop's, before it posts the change. (A song that
-// lands under a card, which can give a lane another phrase on the same line, brings all: Sequencer::songLand, Ui::songNeeds.)
-DBOY_COLD __attribute__((noinline)) inline SongNeed needs(const Project& next, int ground) {
+// Where a song that comes in starts: on its first slot's Ground, or, with no row, on its first Ground, which loops.
+struct SongStart { uint8_t ground; bool row; };
+inline SongStart startOf(const Project& next) {
+    const uint8_t g = next.row[0].ground;
+    return next.rowLen && g < kGrounds ? SongStart{g, true} : SongStart{0, false};
+}
+
+// The phrases Ground `ground` of `next` plays the moment it lands: its lanes', and those of `now` with the same number at another place (a
+// player's own are numbered from the start in every song: the old one left there would be found first). The main loop's, before it posts the
+// change. (A song that lands under a card, which can give a lane another phrase on the same line, brings all: Sequencer::songLand, Ui::songNeeds.)
+DBOY_COLD __attribute__((noinline)) inline SongNeed needs(const Project& now, const Project& next, int ground) {
     SongNeed need{0};
-    for (const LaneHead& h : next.grounds[ground].lanes)
-        if (const int at = h.phrase ? findPhrase(next, h.phrase) : -1; at >= 0) need.phrases |= (uint16_t)(1u << at);
+    const auto bring = [&](int at) { if (at >= 0) need.phrases |= (uint16_t)(1u << at); };
+    for (const LaneHead& h : next.grounds[ground].lanes) {
+        bring(findPhrase(next, h.phrase));
+        bring(findPhrase(now, h.phrase));
+    }
     return need;
 }
 
@@ -141,6 +159,7 @@ constexpr FirstPart kFirstParts[] = {
     {offsetof(Project, phrases), sizeof(Phrase), cap::kProjectPhrases},
 };
 static_assert(sizeof kFirstParts / sizeof kFirstParts[0] == FP_COUNT, "a row each");
+static_assert(sizeof(SliceMap) % 4 == 0 && sizeof(LoopFit) % 4 == 0 && sizeof(Phrase) % 4 == 0, "a list's own lie word by word");
 enum class Pass : uint8_t { Exchange, ToStage, FromStage };
 // One walk for all who go over the parts, so what is staged and what the line brings can't drift. `stage`: they lie there one after another,
 // each as far from a word's start as it is in the project (exchange() then takes words). Without one, `b` is a project too.
@@ -151,6 +170,10 @@ DBOY_COLD inline size_t firstPass(Pass pass, Project& a, uint8_t* b, bool stage,
         const uint32_t used = k == FP_SLICES ? u.slices : k == FP_LOOPS ? u.loops : k == FP_PHRASES ? u.phrases : 1u;
         size_t at = part.at + (k == FP_GROUND ? (size_t)ground * sizeof(Ground) : 0);
         for (int i = 0; i < part.count; ++i, at += part.bytes) {
+            if (pass == Pass::Exchange && !(used >> i)) {   // (none of the rest is in use: every one of a list is as long as words)
+                to += (size_t)(part.count - i) * part.bytes;
+                break;
+            }
             to += (at - to) & (sizeof(uint32_t) - 1);
             uint8_t *x = (uint8_t*)&a + at, *y = b + (stage ? to : at);
             to += part.bytes;

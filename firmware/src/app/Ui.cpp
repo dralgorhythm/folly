@@ -1723,9 +1723,9 @@ void Ui::songTick() {
     if (!card_.songReady() && tp_.gstep / cap::kStepsPerBar <= n.bar && (left < 0 || pj_.rowLoop)) return;   // (its samples have until the first bar line, or the music would stop)
     Str<40> lab;
     undo_.lands(loadLabel(lab, n.slot, s.other->name), true);
-    const Project& next = *s.other;   // (a song with a row plays it, from its first slot's Ground; any other loops its first Ground)
-    s.row = next.rowLen > 0 && next.row[0].ground < kGrounds;
-    s.ground = s.row ? next.row[0].ground : 0;
+    const songswap::SongStart start = songswap::startOf(*s.other);
+    s.row = start.row;
+    s.ground = start.ground;
     songStages();
     {
         const AudioHold hold(engine_);
@@ -2737,7 +2737,7 @@ bool Ui::playsByHand() const {
 // that very line: one the row's first slot lands (here), or one on the table, which stays over the new song (the sequencer looks, on the line).
 SongNeed Ui::songNeeds(const Project& next, int ground, bool row) const {
     if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) if (next.rowEvents[i].what.kind == core::LandKind::CardLand) return {};
-    return songswap::needs(next, ground);
+    return songswap::needs(pj_, next, ground);
 }
 // The song that waits is made ready for its line: what the line brings of it, copied to the fast memory (app/SongSwap.h). Before it is posted
 // (nothing else reads any of this until then, so the audio plays on); `ground` and `row` are set.
