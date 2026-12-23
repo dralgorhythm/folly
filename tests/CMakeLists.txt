@@ -270,7 +270,7 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # The mode controllers (firmware/src/app/modes/) over the app::Panel boundary, with no app::Ui: a host unit test proving each is constructible from
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 set(_panel_srcs ${FW_APP_SRCS})
-list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiMidi|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
+list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
 add_executable(panel_modes_test app/test_panel_modes.cpp ${_panel_srcs} ${FW_ENGINES})
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
@@ -468,6 +468,13 @@ target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 with_engines(scenes_test)
 target_compile_options(scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME scenes COMMAND scenes_test)
+
+# The pages beside MIX: their faces, every knob, MODEL, TIME, RESET and the lane's share
+add_executable(mix_pages_test app/test_mix_pages.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(mix_pages_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(mix_pages_test)
+target_compile_options(mix_pages_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME mix_pages COMMAND mix_pages_test)
 
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
 # float variant), the sampler, the sequencer. render_song plays a project into a WAV file.
@@ -803,6 +810,12 @@ add_executable(fx_comp fx/fx_comp.cpp ../firmware/src/fx/FxComp.cpp ${FORK_DSP}/
 target_compile_options(fx_comp PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_comp PRIVATE fw_dsp_float)
 add_test(NAME fx_comp COMMAND fx_comp)
+file(GLOB FX_LANE_SRCS CONFIGURE_DEPENDS ../firmware/src/fx/lane/*.cpp)
+add_executable(lane_fx fx/lane_fx.cpp ${FX_LANE_SRCS})   # the effects a lane holds: any order, any WET, no click, as loud as dry
+target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
+target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(lane_fx PRIVATE fw_dsp_float)
+add_test(NAME lane_fx COMMAND lane_fx)
 add_executable(fx_tone fx/fx_tone.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/app/FxParams.cpp)   # LOW, MID and HIGH: untouched at 0, each its own part, no click
 target_include_directories(fx_tone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 add_test(NAME fx_tone COMMAND fx_tone)

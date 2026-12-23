@@ -41,6 +41,7 @@
 #include "fx/Duck.h"
 #include "fx/FxPunch.h"
 #include "fx/FxTone.h"
+#include "fx/lane/LaneFx.h"
 #include "gfx/Backdrop.h"
 #include "gfx/Canvas.h"
 #include "gfx/fonts/Fonts.h"
@@ -513,6 +514,38 @@ void stressLateBlock() {
     late->beginBlock();
     late->render(outL, outR, kBlock);
 }
+// fx.lane.*: the effects one lane holds (fx/lane), through the lane's own host: the dry kept aside, WET, the watch for silence.
+uint32_t* laneLines = nullptr;
+fx::lane::LaneFxPool lanePool;
+fx::lane::LaneChain laneChain;
+void laneFx(std::initializer_list<core::UnitId> effects, int model = 0) {   // a lane with these effects on it, WET at a half
+    if (!laneLines) laneLines = new uint32_t[cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t))];
+    lanePool.init(kRate, laneLines, cap::kLaneFx);
+    laneChain.init(&lanePool);
+    fx::lane::Settings s;
+    int k = 0;
+    for (const core::UnitId id : effects) {
+        s.rec[k].effect = id;
+        fx::lane::defaults(*fx::lane::find(id), s.rec[k].v);
+        s.rec[k].v[fx::lane::MODEL] = (int16_t)model;
+        s.rec[k++].v[fx::lane::WET] = 500;
+    }
+    laneChain.set(s, 120.0f);
+}
+void laneFxBlock() {
+    for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; }
+    lanePool.step();
+    if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, true, true);
+}
+// one line after another to be cleared, 2 KB of it a block
+void laneClearBlock() {
+    if (!lanePool.clearing()) {
+        fx::lane::Unit* u = lanePool.take(fx::lane::find(core::unit::LaneDelay));
+        u->dirty = cap::kFxLineBytes;
+        lanePool.give(u);
+    }
+    lanePool.step();
+}
 // stress.voices: K6's voice stress (six lanes asking for 24 held voices, the whole pool, three of them chords) with the ladder at its bottom: a
 // load source that always reads an overrun. What this block costs is what the governor can save a full pool to, so it must fit.
 app::Transport voicesTp;
@@ -520,6 +553,8 @@ audio::Instrument* voices = nullptr;
 app::Project voicesPj __attribute__((section(".sdram")));
 void voicesPrepare() {
     stressScene();
+    delete[] laneLines;   // (every fx.lane row has run, and the emulated board's memory is nearly full)
+    laneLines = nullptr;
     app::makeVoiceStressProject(voicesPj);
     voices = new audio::Instrument;
     voices->init(44100.0, voicesPj, voicesTp, stressLib);
@@ -1230,6 +1265,16 @@ const Kernel kKernels[] = {
     /* the same amp stepped to LITE by the governor (perf audit W17): the one-stage chain */
     {"fx.amp.lite", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; a.lite = true; amp.set(a); },
      [] { amp.process(outL, outR, kBlock); }},
+    /* the effects a lane holds, one lane, each with its host: the copy, WET and the sleep */
+    {"fx.lane.none", [] { laneFx({}); }, laneFxBlock},
+    {"fx.lane.delay", [] { laneFx({core::unit::LaneDelay}); }, laneFxBlock},
+    {"fx.lane.delay.tape", [] { laneFx({core::unit::LaneDelay}, 1); }, laneFxBlock},
+    {"fx.lane.delay.lores", [] { laneFx({core::unit::LaneDelay}, 2); }, laneFxBlock},
+    {"fx.lane.room", [] { laneFx({core::unit::LaneRoom}); }, laneFxBlock},
+    {"fx.lane.chorus", [] { laneFx({core::unit::LaneChorus}); }, laneFxBlock},
+    {"fx.lane.crush", [] { laneFx({core::unit::LaneCrush}); }, laneFxBlock},
+    {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
+    {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
     {"pool.tailrung", rungPrepare, rungRun, kRuns, true},
     {"resolver.idle", resolverPrepare, [] { resolver.recompose(); }},
     {"resolver.note", resolverPrepare, resolverNote},

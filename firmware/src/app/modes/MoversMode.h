@@ -30,6 +30,10 @@ class MoversMode final : public ModeController {
     Mover mover(int i) const;                    // the selected lane's, or what stands ready in its place
     bool reaches(uint8_t target) const;          // the lane's sound has it, and it can move
     float shape(int i) const;                    // what mover i gives out now on its knob's own scale, -1..1: the source at its DEPTH
+    // A knob turned with MOD held: a mover reaches `target` by `d` clicks of its DEPTH. The one that does already, else one at rest, that stands ready for
+    // it or takes it on: a SINE of a bar, on PITCH a vibrato. It is the one picked now. -1: all four are at work elsewhere.
+    int aim(uint8_t target, int d);
+    void depthText(const Mover& m, Text& out) const;
     void targetName(uint8_t target, Text& out) const;
     void targetRest(uint8_t target, Text& out) const;   // the same with where its own knob was left: "FILTER 50%". PITCH has no knob: its name
     void sourceName(uint8_t source, Text& out) const;   // "SINE", "A TENSION" (a slot with no world: "A WORLD"), "VEL"

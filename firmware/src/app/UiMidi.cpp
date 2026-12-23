@@ -82,14 +82,12 @@ void Ui::readControllers() {
 
 // The knob is found by turning it: the one value a detent moves is the one a controller gets, and it goes back to where it was. A knob at its
 // end is tried the other way. A knob that moves none of TEMP's values, or several, turns as ever and says it can't be learned.
-bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
+KnobRef Ui::knobOf(const Bind& bd, int d, const char* name) {
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
-    infoUsed_ = true;
-    if (bd.id == B::Param && isSamplerPart(ps.sel) && lanePageIndex(ps.page) >= 0 && lockPos() < 0) {   // a sampler's knob is known without a turn, and one can move others (AUTO sets CURVE) or cut slices
+    if (bd.id == B::Param && isSamplerPart(ps.sel) && lanePageIndex(ps.page) >= 0 && lockPos() < 0) {   // a sampler's knob is known without a turn, and one can move others
         LearnedSpot s;
-        learnKnob_ = KnobRef{KnobRef::Value, (uint8_t)ps.sel, (uint8_t)(lanePageIndex(ps.page) * kParamsPerPage + bd.arg), core::unit::Sampler};
-        if (!knobSpot(pj_, g, learnKnob_, s)) learnKnob_ = KnobRef{};
-        return learnAsk(name);
+        const KnobRef k{KnobRef::Value, (uint8_t)ps.sel, (uint8_t)(lanePageIndex(ps.page) * kParamsPerPage + bd.arg), core::unit::Sampler};
+        return knobSpot(pj_, g, k, s) ? k : KnobRef{};
     }
     undo_.begin(clock_.nowMs());
     undo_.name(name);
@@ -100,9 +98,15 @@ bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
         n = 0;
         temp_.eachMoved(pj_, g, [&](const TempEdit& m) { if (!n++) e = m; });   // (one: what this knob is)
     }
-    learnKnob_ = n == 1 ? knobAt(pj_, g, e.off) : KnobRef{};
+    const KnobRef k = n == 1 ? knobAt(pj_, g, e.off) : KnobRef{};
     dirty();
-    if (learnKnob_.kind) tempPut(pj_, e, e.home);
+    if (k.kind) tempPut(pj_, e, e.home);
+    return k;
+}
+
+bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
+    infoUsed_ = true;
+    learnKnob_ = knobOf(bd, d, name);
     return learnAsk(name);
 }
 

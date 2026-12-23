@@ -1,0 +1,341 @@
+// The effects a lane holds (fx/lane/LaneFx.h): every effect in every place and order, at any WET, without a click, a runaway or a change of loudness;
+// WET at 0 is the lane itself; a tail rings out and then nothing runs. `lane_fx --levels` prints how loud each preset is against dry.
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../core/IdList.h"
+#include "fx/lane/LaneFx.h"
+
+using namespace fx::lane;
+
+namespace {
+constexpr float kSr = 44100.0f;
+constexpr int kBlock = 32;
+int fails = 0;
+void ok(bool good, const char* what) {
+    if (!good) ++fails;
+    printf("%s %s\n", good ? "  " : "FAIL", what);
+}
+using Sound = std::vector<float>;
+
+enum Kind { DRUM, BASS, PAD, SINE, KINDS };
+const char* const kKind[] = {"drum", "bass", "pad", "sine"};
+// four seconds of a lane, from a drum to a chord held through
+float source(int kind, int i, uint32_t& rng) {
+    const float t = (float)i / kSr, beat = std::fmod(t, 0.5f);
+    const auto saw = [&](float hz) { return 2.0f * std::fmod(t * hz, 1.0f) - 1.0f; };
+    rng = rng * 1664525u + 1013904223u;
+    const float noise = (float)(int32_t)rng * (1.0f / 2147483648.0f);
+    switch (kind) {
+        case DRUM: return std::exp(-beat * 18.0f) * (0.5f * std::sin(6.2831853f * 180.0f * beat) + 0.35f * noise);
+        case BASS: return 0.35f * std::exp(-beat * 3.0f) * (saw(55.0f) + 0.4f * std::sin(6.2831853f * 55.0f * t));
+        case PAD: return 0.1f * (saw(220.0f) + saw(277.2f) + saw(329.6f) + saw(221.1f));
+        default: return 0.3f * std::sin(6.2831853f * 220.0f * t);
+    }
+}
+
+struct Lane {
+    std::vector<uint32_t> lines = std::vector<uint32_t>(cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t)));
+    std::unique_ptr<LaneFxPool> pool = std::make_unique<LaneFxPool>();
+    bool was = false;
+    LaneChain chain;
+    Settings s;
+    Lane() { pool->init(kSr, lines.data(), cap::kLaneFx); chain.init(pool.get()); }
+    void put(int rec, const EffectDesc* d, int wet) {
+        s.rec[rec].effect = d ? d->id : core::kNoUnit;
+        if (d) defaults(*d, s.rec[rec].v);
+        s.rec[rec].v[WET] = (int16_t)wet;
+    }
+    void lay() { chain.set(s, 120.0f); }
+    void block(float* l, float* r, bool sounding) {
+        pool->step();
+        if (!chain.idle()) chain.process(l, r, kBlock, sounding, was);
+        was = sounding;
+    }
+};
+
+struct Heard { double dry = 0, wet = 0; float peak = 0, jump = 0; int when = 0; bool sane = true, same = true; };
+// plays `seconds`; `at(block)` may change the lane as it goes. Loudness is taken after the first second
+template <class F>
+Heard play(Lane& lane, int kind, float seconds, F at) {
+    Heard h;
+    uint32_t rng = 7;
+    float last = 0.0f, before = 0.0f;
+    const int blocks = (int)(seconds * kSr) / kBlock;
+    for (int b = 0; b < blocks; ++b) {
+        at(b);
+        float l[kBlock], r[kBlock], x[kBlock];
+        for (int i = 0; i < kBlock; ++i) x[i] = l[i] = r[i] = source(kind, b * kBlock + i, rng);
+        lane.block(l, r, true);
+        for (int i = 0; i < kBlock; ++i) {
+            h.sane = h.sane && std::isfinite(l[i]) && std::isfinite(r[i]);
+            h.same = h.same && l[i] == x[i] && r[i] == x[i];
+            h.peak = std::max({h.peak, std::fabs(l[i]), std::fabs(r[i])});
+            if (std::fabs(l[i] - 2.0f * last + before) > h.jump) h.when = b;
+            h.jump = std::max(h.jump, std::fabs(l[i] - 2.0f * last + before));   // (the second difference: a sine has next to none, a step all of its height)
+            before = last;
+            last = l[i];
+            if (b * kBlock < (int)kSr) continue;
+            h.dry += 2.0 * x[i] * x[i];
+            h.wet += (double)l[i] * l[i] + (double)r[i] * r[i];
+        }
+    }
+    return h;
+}
+Heard play(Lane& lane, int kind, float seconds) { return play(lane, kind, seconds, [](int) {}); }
+float db(const Heard& h) { return (float)(10.0 * std::log10(h.wet / h.dry)); }
+}  // namespace
+
+int main(int argc, char** argv) {
+    const bool levels = argc > 1 && !std::strcmp(argv[1], "--levels");
+    if (levels) {
+        for (int e = 0; e < count(); ++e)
+            for (int p = 0; p < at(e)->nPresets; ++p) {
+                printf("%-8s %-12s", at(e)->name, at(e)->presets[p].name);
+                for (int k = 0; k < SINE; ++k) {
+                    Lane lane;
+                    lane.put(0, at(e), 0);
+                    std::memcpy(lane.s.rec[0].v, at(e)->presets[p].v, sizeof lane.s.rec[0].v);
+                    lane.lay();
+                    const Heard h = play(lane, k, 4.0f);
+                    printf("  %s %+5.1f dB peak %.2f", kKind[k], db(h), h.peak);
+                }
+                printf("\n");
+            }
+        return 0;
+    }
+    {
+        bool ids = true, rows = true;
+        for (int e = 0; e < count(); ++e) {
+            const EffectDesc& d = *at(e);
+            ids = ids && find(d.id) == &d && !std::strcmp(d.params[WET].name, "WET") && !std::strcmp(d.params[MODEL].name, "MODEL") && d.params[MODEL].hi + 1 == d.nModels;
+            for (int m = 0; m < d.nModels; ++m) {
+                rows = rows && d.pages[m][cap::kPageKnobs - 1] == WET;
+                for (const uint8_t k : d.pages[m]) rows = rows && (k == kNoValue || k < d.nParams);
+            }
+            for (int i = 0; i < d.nParams; ++i) {
+                rows = rows && d.params[i].def >= d.params[i].lo && d.params[i].def <= d.params[i].hi;
+                for (int p = 0; p < d.nPresets; ++p) rows = rows && d.presets[p].v[i] >= d.params[i].lo && d.presets[p].v[i] <= d.params[i].hi;
+            }
+        }
+        ok(ids, "every effect is found by its id, and has WET and MODEL first");
+        ok(rows, "every default, preset and page is inside its ranges, WET on the last knob");
+        std::vector<IdRow> live;
+        const auto word = [](std::string t) { for (char& c : t) c = c == ' ' ? '_' : c; return t; };
+        for (int e = 0; e < count(); ++e) {
+            std::string unit = at(e)->name;
+            for (char& c : unit) c = (char)std::tolower(c);
+            for (int i = 0; i < at(e)->nParams; ++i) live.push_back({unit + "." + std::to_string(i), word(at(e)->params[i].name)});
+            for (int m = 0; m < at(e)->nModels; ++m) live.push_back({unit + ".model." + std::to_string(m), word(at(e)->params[MODEL].list[m])});
+        }
+        const std::string wrong = checkIdList(std::string(DBOY_IDS_DIR) + "/lane_fx.ids", live);
+        ok(wrong.empty(), wrong.empty() ? "values and models keep their places (tests/core/ids/lane_fx.ids)" : wrong.c_str());
+        ok(!find(core::unit::Prism), "an id that is no effect finds none");
+    }
+    {
+        bool same = true, idle = true;
+        for (int e = 0; e < count(); ++e) {
+            Lane lane;
+            for (int k = 0; k < cap::kLaneFx; ++k) lane.put(k, at((e + k) % count()), 0);
+            lane.lay();
+            idle = idle && lane.chain.idle();
+            same = same && play(lane, DRUM, 0.5f).same;
+        }
+        Lane unknown;
+        unknown.s.rec[1].effect = 60000;   // count-ok: no unit has it
+        unknown.s.rec[1].v[WET] = 1000;
+        unknown.lay();
+        ok(same && idle && unknown.chain.idle(), "WET at 0, and an effect this build lacks: the lane itself, bit for bit, and nothing runs");
+    }
+    {   // every three of them in every order, at three WETs
+        bool sane = true;
+        float peak = 0.0f;
+        for (int a = 0; a < count(); ++a) for (int b = 0; b < count(); ++b) for (int c = 0; c < count(); ++c)
+            for (int wet : {300, 1000}) {
+                Lane lane;
+                lane.put(0, at(a), wet);
+                lane.put(1, at(b), wet);
+                lane.put(2, at(c), wet);
+                lane.lay();
+                const Heard h = play(lane, DRUM, 1.5f);
+                sane = sane && h.sane;
+                peak = std::max(peak, h.peak);
+            }
+        printf("     loudest peak %.2f (the drum's own is under 0.9)\n", peak);
+        ok(sane && peak < 2.5f, "any three, in any order, the same one twice or three times: nothing runs away");
+    }
+    {
+        float worst = 0.0f;
+        for (int e = 0; e < count(); ++e)
+            for (int k = 0; k < SINE; ++k) {
+                printf("     %-7s %-5s", at(e)->name, kKind[k]);
+                for (int wet = 200; wet <= 1000; wet += 200) {
+                    Lane lane;
+                    lane.put(0, at(e), wet);
+                    lane.lay();
+                    const float d = db(play(lane, k, 4.0f));
+                    worst = std::max(worst, std::fabs(d));
+                    printf(" %+5.1f", d);
+                }
+                printf(" dB at WET 20 to 100%%\n");
+            }
+        ok(worst <= 2.0f, "WET changes the sound and not how loud it is: within 2 dB of dry");
+    }
+    {   // hands: an effect, its place, its WET and its knobs change under a held sine
+        float moved = 0.0f;
+        const char* where = "";
+        for (int e = 0; e < count(); ++e) {
+            if (at(e)->id == core::unit::LaneCrush) continue;   // (its steps are the effect)
+            const EffectDesc* other = at((e + 1) % count())->id == core::unit::LaneCrush ? at(0) : at((e + 1) % count());
+            Lane lane;
+            lane.put(0, at(e), 500);
+            lane.put(1, other, 300);
+            lane.lay();
+            const Heard h = play(lane, SINE, 5.0f, [&](int b) {
+                if (b == 1400) { lane.s.order[0] = 1; lane.s.order[1] = 0; lane.lay(); }
+                if (b == 2400) { lane.s.rec[0].v[WET] = 1000; lane.lay(); }
+                if (b == 2800) { lane.s.rec[0].v[WET] = 0; lane.lay(); }
+                if (b == 3000) { lane.s.rec[0].v[WET] = 600; lane.lay(); }
+                if (b == 3600) { lane.put(0, other, 500); lane.lay(); }
+                if (b == 5000) { lane.put(1, nullptr, 0); lane.lay(); }
+            });
+            printf("     %-7s sharpest corner %.4f, in block %d\n", at(e)->name, h.jump, h.when);
+            if (h.jump > moved) { moved = h.jump; where = at(e)->name; }
+        }
+        printf("     the worst: %s. A sample dropped from this sine is %.2f\n", where, 0.3f);
+        ok(moved < 0.01f, "another effect, another order, WET thrown from end to end: no click");
+    }
+    {   // a tail, then silence, then nothing
+        bool rang = true, slept = true;
+        for (int e = 0; e < count(); ++e) {
+            Lane lane;
+            lane.put(0, at(e), 500);
+            lane.lay();
+            play(lane, DRUM, 1.0f);
+            rang = rang && lane.chain.ringing();
+            for (int b = 0; b < (int)(20.0f * kSr) / kBlock; ++b) { float l[kBlock] = {}, r[kBlock] = {}; lane.block(l, r, false); }
+            slept = slept && !lane.chain.ringing() && lane.chain.cost() == 0.0f;
+        }
+        ok(rang && slept, "the tail rings on when the lane stops, and then the effect sleeps");
+    }
+    {   // ROOM's DECAY is the time to -60 dB
+        const EffectDesc* room = find(core::unit::LaneRoom);
+        bool good = true;
+        for (int decay : {200, 500, 900}) {
+            Lane lane;
+            lane.put(0, room, 1000);
+            lane.s.rec[0].v[kOwn + 1] = (int16_t)decay;
+            lane.s.rec[0].v[kOwn + 2] = 1000;
+            lane.lay();
+            play(lane, PAD, 1.5f);
+            const float want = expo(decay, 0.12f, 4.0f);
+            double e0 = 0, e1 = 0;
+            const int span = (int)(0.5f * want * kSr) / kBlock, from = (int)(0.09f * kSr) / kBlock, win = std::max(8, span / 4);
+            for (int b = 0; b < from + span + win; ++b) {
+                float l[kBlock] = {}, r[kBlock] = {};
+                lane.block(l, r, false);
+                double e = 0;
+                for (int i = 0; i < kBlock; ++i) e += l[i] * l[i] + r[i] * r[i];
+                if (b >= from && b < from + win) e0 += e;
+                if (b >= from + span) e1 += e;
+            }
+            const float fell = (float)(10.0 * std::log10(e0 / e1)), got = 0.5f * want * 60.0f / fell;
+            printf("     DECAY %d: %.2f s, measured %.2f s\n", decay, want, got);
+            good = good && got > 0.6f * want && got < 1.25f * want;
+        }
+        ok(good, "ROOM falls as fast as DECAY says");
+    }
+    {   // WET opened by a lock on one hit a bar, 0 for the rest: every one of them is heard as the first, whatever the tempo
+        bool same = true, kept = true, still = true;
+        for (const int bar : {600, 2760, 5000}) {   // blocks: under half a second, 2 s, 3.6 s
+            Lane lane;
+            lane.put(0, find(core::unit::LaneDelay), 0);
+            lane.s.rec[0].v[kOwn] = 0;   // TIME, its shortest
+            lane.s.rec[0].v[kOwn + 1] = 0;
+            lane.lay();
+            float first = 0.0f;
+            for (int hit = 0; hit < 4; ++hit) {
+                float top = 0.0f;
+                for (int b = 0; b < bar; ++b) {
+                    if (b == 0 || b == 100) { lane.s.rec[0].v[WET] = b ? 0 : 1000; lane.lay(); }
+                    float l[kBlock] = {}, r[kBlock] = {};
+                    const bool plays = b < 4;   // count-ok: a short hit, all attack
+                    if (plays) for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.8f * std::exp(-0.02f * (float)(b * kBlock + i));
+                    lane.block(l, r, plays);
+                    if (b > 12 && b < 100) for (float v : l) top = std::max(top, std::fabs(v));   // count-ok: past the hit and before the lock's end
+                    if (b == bar - 1 && bar > 1000) still = still && lane.chain.idle();   // count-ok: past the half second it waits
+                }
+                kept = kept && lane.pool->inUse() == 1;
+                if (!hit) first = top;
+                same = same && top > 0.1f && std::fabs(top - first) < 0.01f * first;
+            }
+        }
+        ok(kept && still, "WET at 0: the effect keeps its unit, and nothing runs");
+        ok(same, "WET opened on one hit a bar: the echo has the hit's attack, every bar");
+    }
+    {   // the governor takes an effect and gives it back: nothing old comes with it
+        Lane lane;
+        lane.put(0, find(core::unit::LaneDelay), 1000);
+        lane.s.rec[0].v[kOwn + 1] = 1000;
+        lane.lay();
+        play(lane, DRUM, 1.0f);
+        const float full = lane.chain.fullCost();
+        lane.chain.shed(1);
+        const auto quiet = [&](int blocks) { float top = 0.0f; for (int b = 0; b < blocks; ++b) { float l[kBlock] = {}, r[kBlock] = {}; lane.block(l, r, false); if (b > 30) for (float v : l) top = std::max(top, std::fabs(v)); } return top; };
+        quiet(200);
+        const bool none = lane.chain.cost() == 0.0f && lane.chain.fullCost() == full && full > 0.0f;
+        lane.chain.shed(0);
+        ok(none && quiet(4000) == 0.0f, "an effect the governor took comes back clean, and its full cost never changed");
+    }
+    {   // more than there are units for
+        auto pool = std::make_unique<LaneFxPool>();
+        std::vector<uint32_t> lines(cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t)));
+        pool->init(kSr, lines.data(), cap::kLaneFxRunning);
+        std::vector<LaneChain> lanes(cap::kLanes);
+        Settings s;
+        for (Record& r : s.rec) { r.effect = core::unit::LaneChorus; defaults(*find(r.effect), r.v); }
+        for (LaneChain& c : lanes) { c.init(pool.get()); c.set(s, 120.0f); }
+        bool sane = true;
+        for (int b = 0; b < 400; ++b) {
+            pool->step();
+            for (LaneChain& c : lanes) {
+                float l[kBlock], r[kBlock];
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.1f;
+                c.process(l, r, kBlock, true, b > 0);
+                for (float v : l) sane = sane && std::isfinite(v);
+            }
+        }
+        const bool full = pool->inUse() == cap::kLaneFxRunning;
+        for (LaneChain& c : lanes) c.clear();
+        ok(sane && full && pool->inUse() == 0, "more effects than there is room for: the rest play dry, and every unit comes back");
+    }
+    {   // one block that is not a number: each effect is dropped, and is back on a clean line once the pool has cleared it
+        bool well = true;
+        for (int e = 0; e < count(); ++e) {
+            Lane lane;
+            lane.put(0, at(e), 1000);
+            lane.lay();
+            play(lane, PAD, 0.5f);
+            float l[kBlock], r[kBlock];
+            for (int i = 0; i < kBlock; ++i) l[i] = r[i] = std::nanf("");
+            lane.block(l, r, true);
+            float peak = 0.0f;
+            for (int b = 0; b < (int)kSr / kBlock; ++b) {
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.3f * std::sin(0.03f * (float)(b * kBlock + i));
+                lane.block(l, r, true);
+                for (int i = 0; i < kBlock; ++i) { well = well && std::isfinite(l[i]) && std::isfinite(r[i]); peak = std::max(peak, std::fabs(l[i])); }
+            }
+            printf("     %-7s back at peak %.2f, %d unit\n", at(e)->name, peak, lane.pool->inUse());
+            well = well && peak > 0.1f && peak < 1.0f && lane.pool->inUse() == 1;
+        }
+        ok(well, "a block that is not a number: the effect is dropped, and starts again clean");
+    }
+    printf("%s lane_fx\n", fails ? "FAIL" : "ok");
+    return fails ? 1 : 0;
+}
