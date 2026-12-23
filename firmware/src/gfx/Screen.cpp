@@ -400,9 +400,15 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         const Backdrop* bd = v.backdrop(st);
         if (bd) cv.begin(*bd);
         else cv.begin(kScreenBg);
+#if DBOY_KNOCK
+        drawFarLamp(cv, bd, ui.farLamp());
+#endif
         v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});   // edge to edge: the frame's capsules float over it
     } else if (scene) {
         cv.begin(*scene);
+#if DBOY_KNOCK
+        drawFarLamp(cv, scene, ui.farLamp());
+#endif
     } else {
         cv.begin(kScreenBg);
     }

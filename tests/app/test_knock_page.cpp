@@ -6,6 +6,7 @@
 
 #include "core/PictureId.h"
 #include "ScreenStates.h"
+#include "board/Lcd.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
@@ -264,6 +265,66 @@ void draws() {   // a whole evening on the panel fits the frame's arena
     ok(fits, "every picture fits its arena (" + std::to_string(pictures) + ")");
 }
 
+// The lamp in a scene's far window: long after the last sound it grows brighter three times, a dotted eighth apart, once, and the picture is then as it was
+std::vector<uint16_t> picture(Rig& r) {
+    static uint8_t arena[gfx::kFrameArenaBytes];
+    std::vector<uint16_t> px((size_t)gfx::kWidth * gfx::kHeight);
+    gfx::Canvas cv(arena, sizeof(arena));
+    r.ui->settle();
+    gfx::drawScreen(cv, *r.ui);
+    for (int y = 0; y < gfx::kHeight; y += board::Lcd::kStripRows) cv.raster(&px[(size_t)y * gfx::kWidth], y, board::Lcd::kStripRows);
+    return px;
+}
+std::vector<uint32_t> lampOver(Rig& r, uint32_t ms) {   // when it began to brighten, from now
+    std::vector<uint32_t> out;
+    const uint32_t from = r.sv.now;
+    for (int was = r.ui->farLamp(); r.sv.now - from < ms;) {
+        const uint32_t rev = r.ui->revision();
+        listen(r, kTick);
+        const int lit = r.ui->farLamp();
+        if (lit != was) ok(r.ui->revision() != rev, "the page is drawn again when the lamp changes");
+        if (lit && !was) out.push_back(r.sv.now - from);
+        was = lit;
+    }
+    return out;
+}
+void farLamp() {
+    constexpr uint32_t kLong = 20000;
+    const auto sounds = [](Rig& r) { r.tp.playing = true; listen(r, 100); r.tp.playing = false; listen(r, kTick); };
+    for (const char* place : {"world_fireflies", "prism_filter"}) {
+        Rig r;
+        views::setBackdrops(&withShore());
+        for (const auto& [name, setup] : screenStates()) if (name == place) setup(r);
+        r.tp.playing = false;
+        listen(r, 3000);
+        const std::string on = std::string(place) + ": ";
+        sounds(r);
+        const std::vector<uint16_t> before = picture(r);
+        ok(lampOver(r, 11000).empty(), on + "nothing for a good while");
+        const std::vector<uint32_t> at = lampOver(r, 5000);
+        ok(at.size() == 3, on + "it knocks three times, not " + std::to_string(at.size()));   // count-ok: the clave's three
+        if (at.size() == 3) {   // count-ok
+            const int dotted = 45000 / (int)app::bpmOf(*r.pj, r.ui->pattern().bpm);
+            for (int i = 0; i < 2; ++i) ok(abs((int)(at[i + 1] - at[i]) - dotted) <= (int)kTick, on + "a dotted eighth apart");
+        }
+        ok(picture(r) == before, on + "then the picture is as it was");
+        ok(lampOver(r, kLong).empty(), on + "and it was the only time");
+        sounds(r);
+        lampOver(r, 12050);
+        ok(r.ui->farLamp() > 0, on + "after another sound, again");
+        int changed = 0;
+        const std::vector<uint16_t> lit = picture(r);
+        for (size_t i = 0; i < lit.size(); ++i) changed += lit[i] != before[i];
+        ok(changed > 20 && changed < 4000, on + "only round its window: " + std::to_string(changed) + " pixels");
+        r.ui->turn(0, 1);
+        listen(r, kTick);
+        ok(r.ui->farLamp() == 0, on + "a knob ends it at once");
+        ok(lampOver(r, 11000).empty(), on + "and the quiet begins anew");
+    }
+    Rig r;
+    ok(lampOver(r, kLong).empty(), "after a start it waits for a first sound");
+}
+
 }  // namespace
 
 int main() {
@@ -276,6 +337,7 @@ int main() {
     leavesTheSongAlone();
     leavesOne();
     draws();
+    farLamp();
     printf("%d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

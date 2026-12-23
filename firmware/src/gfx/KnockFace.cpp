@@ -5,9 +5,11 @@
 
 #include <initializer_list>
 
+#include "core/PictureId.h"
 #include "gfx/Cast.h"
 #include "gfx/fonts/Fonts.h"
 #include "gfx/scenes/Shapes.h"
+#include "views/WorldView.h"
 
 namespace gfx {
 
@@ -266,6 +268,24 @@ void drawPorch(Canvas& cv, const PorchScene& s) {
     stand(cv, s.cast, kMilo, (looks ? kTurned : milo ? kTurned + milo : 0) * kCatStep);
     stand(cv, s.cast, kTiny, tiny * kCatStep);
     say(cv, "THAT LIGHT IS YOU", s.words);
+}
+#endif
+
+#if DBOY_KNOCK
+// The window and the light it throws before it, in the picture's own pixels. Few on purpose: a lamp that did this everywhere would be an ornament.
+void drawFarLamp(Canvas& cv, const Backdrop* scene, int lit) {
+    static constexpr struct { core::UnitId place; Pane window, before; float halo; } kLamps[] = {
+        {core::unit::Fireflies, {148, 77, 2, 1}, {0, 0, 0, 0}, 3.5f},
+        {core::unit::Prism, {276, 127, 4, 4}, {275, 136, 6, 1}, 7.0f},
+    };
+    if (!scene || !lit) return;
+    const float a = (float)lit / (float)kLampFull;
+    for (const auto& l : kLamps) {
+        if (views::backdropOf(l.place) != scene) continue;
+        glow(cv, (float)l.window.x + 0.5f * (float)l.window.w, (float)l.window.y + 0.5f * (float)l.window.h, l.halo, 0.6f * a);
+        pane(cv, l.window, a);
+        if (l.before.w) pane(cv, l.before, 0.7f * a);
+    }
 }
 #endif
 
