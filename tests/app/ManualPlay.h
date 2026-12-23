@@ -935,7 +935,7 @@ void readFx() {
     r.press("CLEAR"); r.is(here().v[fx::lane::WET] != r.sound(0).slots.rec[r.sound(0).slots.places()[1]].v[fx::lane::WET], "as it is when you pick it");
     r.at("switches it off while this Ground plays");
     r.with("SHIFT", "OK"); r.is(r.ground().laneFxOff && !r.pj->grounds[1].laneFxOff, "off in this Ground alone"); r.with("SHIFT", "OK"); r.is(!r.ground().laneFxOff, "and back");
-    r.at("to **throw** that lane into A");
+    r.at("to **throw** that lane into the shared delay");
     r.hold("FX"); r.laneDown(3); r.is(r.ui->thrown(0) == 4, "lane 3 into A"); r.laneUp(3); r.is(!r.ui->thrown(0), "while you hold it");
     r.lane(2); r.lane(2); r.is(r.ui->thrown(0) == 2, "again in the same hold, and it stays"); r.lane(2);
     r.hold("SHIFT"); r.laneDown(3); r.is(r.ui->thrown(1) == 4, "with SHIFT into B"); r.laneUp(3); r.letGo("SHIFT"); r.letGo("FX");

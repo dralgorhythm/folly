@@ -240,12 +240,12 @@ static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, boo
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1) {
     const Ground& pat = ui.pattern();
     const Place pl = ui.place();
-    Str<24> name, cap, keys;
+    Str<32> name, cap, keys;
     uint32_t nameC = acc;
     if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
     else if (ui.recWaits()) name.add("REC " GLYPH_DOT " PLAY STARTS IT");
     else if (ui.muteHeld()) name.add("MUTE " GLYPH_DOT " LANE KEYS");
-    else if (ui.fxHeld()) name.add(ui.shift() ? "THROW B " GLYPH_DOT " LANE KEYS" : "THROW A " GLYPH_DOT " LANE KEYS");
+    else if (ui.fxHeld()) name.add("THROW ").add(app::sendName(ui.project(), ui.shift())).add(" " GLYPH_DOT " LANE KEYS");
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)

@@ -990,7 +990,7 @@ void Ui::throwKey(int lane) {
         throws_.held[s] |= bit;
         throws_.tapped[s] |= bit;
         throwSet(lane, s, true);
-        say(s ? Toast::ThrownB : Toast::ThrownA, lane + 1);
+        say(Toast::Thrown, sendName(pj_, s), lane + 1);
     }
 
 }
