@@ -311,7 +311,7 @@ void oldAmp(Rig& rig) {
     makeNewProject(*was);
     Sound& so = was->sounds[kLane];
     makeSound(so, core::unit::Prism, engines::paramsOf);
-    so.colour[engines::colour::PAN] = -300;
+    so.colour[engines::colour::PAN] = 0;   // (off centre it differs on purpose: the insert summed a panned lane to the middle, a slot is panned after it)
     Ground& g = was->grounds[0];
     for (int i = 0; i < kMaxSteps; i += 4) { StepCore& s = stepAt(g, kLane, i); s.flags = kStepOn; s.gate = 60; }
     g.lanes[kLane].euK = 0;
