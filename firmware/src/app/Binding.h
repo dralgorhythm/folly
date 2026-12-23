@@ -45,6 +45,7 @@ enum class BD : uint8_t {
     ProgStack, ProgSpread, ProgRate, ProgLength, ProgWander,
     LaneFilter,
     LanePump,
+    LaneLow, LaneHigh, LaneComp,
     Count
 };
 

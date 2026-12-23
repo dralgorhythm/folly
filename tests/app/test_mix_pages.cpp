@@ -5,6 +5,7 @@
 
 #include "ScreenStates.h"
 #include "app/FxKinds.h"
+#include "app/FxPresets.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool good, const std::string& what) {
@@ -13,7 +14,7 @@ static void ok(bool good, const std::string& what) {
 }
 
 namespace {
-constexpr int kLane = 3, kLast = FxMode::kKnobs - 1, kModel = 0, kTime = 0;
+constexpr int kLane = 3, kLast = FxMode::kKnobs - 1, kModel = 0, kPreset = 1, kTime = 0;
 struct Open {
     Rig r;
     explicit Open(int page) {
@@ -26,7 +27,7 @@ struct Open {
     void turn(int i, int d) { r.ui->turn(i, d); r.sv.now += 1000; r.ui->tick(); }
     FxSettings& fx() { return r.pj->fx; }
 };
-constexpr int kPages[] = {MixPages::Filter, MixPages::SendA, MixPages::SendB};
+constexpr int kPages[] = {MixPages::Filter, MixPages::SendA, MixPages::SendB};   // those with a level above them
 
 std::string wordOf(int view, int i) { return std::string(fxViewName(view)) + " " + fxDef(view, i).name; }
 
@@ -83,9 +84,11 @@ void everyValueHasAKnob() {
         turnsEvery(MixPages::SendB, [](FxSettings& fx) { setFxModel(fx, FX_REVERB, model); }, have);
     }
     turnsEvery(MixPages::SendA, [](FxSettings& fx) { fx.slots[0] = SLOT_CHORUS; }, have);
-    for (const int v : {FX_DELAY, FX_REVERB, FX_CHORUS, FX_PUNCH})
+    turnsEvery(MixPages::Comp, [](FxSettings& fx) { fx.comp[0] = 1; }, have);
+    turnsEvery(MixPages::Pump, [](FxSettings&) {}, have);
+    for (const int v : {FX_DELAY, FX_REVERB, FX_CHORUS, FX_PUNCH, FX_COMP})
         for (int k = 0; k < fxValueCount(v); ++k)
-            if (v != FX_PUNCH || k < kPunchWidth) ok(have.count(wordOf(v, k)), wordOf(v, k) + " has a knob");   // (WIDTH is on MIX itself; LOW, MID and HIGH wait for EQ's page)
+            if (v != FX_PUNCH || k < kPunchWidth || (k >= kPunchDrive && k <= kPunchRate)) ok(have.count(wordOf(v, k)), wordOf(v, k) + " has a knob");   // (WIDTH is on MIX itself; LOW, MID and HIGH wait for EQ's page; INTO REVERB is on MIX's gold layer)
 }
 
 void models() {
@@ -98,6 +101,46 @@ void models() {
         for (int k = 0; k < n; ++k) { seen.insert(o.value(kModel)); o.turn(kModel, 1); }
         ok(n > 1 && (int)seen.size() == n && o.fx().slots[slot ^ 1] == other, "MODEL goes through each of them, and the other send stays");
     }
+}
+
+void presets() {
+    for (const int view : {FX_DELAY, FX_REVERB, FX_CHORUS}) {
+        Open o(view == FX_REVERB ? MixPages::SendB : MixPages::SendA);
+        if (view == FX_CHORUS) o.fx().slots[0] = SLOT_CHORUS;
+        const MixPages& p = o.r.ui->mixPages();
+        const std::string name = fxViewName(view);
+        const int n = fxPresets(view), back = kFxParams - 1;
+        const FxSettings was = o.fx();
+        const std::string send = o.value(kLast);
+        fxValues(o.fx(), view, 0)[back] = 90;
+        o.r.key(Key::Ok);
+        ok(o.label(kPreset) == "PRESET" && o.value(kPreset) == "YOUR OWN" && p.choices() == p.models(), name + ": the names are the models' until PRESET turns");
+        std::set<std::string> seen;
+        std::set<int> kinds;
+        for (int i = 0; i < n; ++i) {
+            o.turn(kPreset, 1);
+            seen.insert(o.value(kPreset));
+            kinds.insert(p.model());
+            ok(o.value(kPreset) == fxPresetName(view, i) && p.choices() == n && p.choice() == i, name + ": PRESET " + fxPresetName(view, i));
+        }
+        o.turn(kPreset, 1);
+        ok(p.choice() == n - 1 && (int)seen.size() == n && (view == FX_CHORUS || (int)kinds.size() == fxMax(fxDef(view, kFxModel)) + 1), name + ": it ends at the last, with every model among them");
+        ok(fxValues(o.fx(), view, 0)[back] == 90, name + ": RETURN stays");
+        o.r.key(Key::Ok);
+        ok(o.value(kLast) == send, name + ": and so does the lane's send");
+        o.turn(2, 3); o.r.key(Key::Ok);
+        ok(o.value(kPreset) == "YOUR OWN", name + ": a knob turned makes it your own");
+        o.turn(kPreset, -1);
+        ok(p.choice() == n - 1, name + ": to the left, the wildest comes first");
+        ok(o.fx().slots[0] == was.slots[0] && o.fx().slots[1] == was.slots[1], name + ": the sends hold what they held");
+    }
+    Open o(MixPages::SendA);
+    o.turn(1, 9);
+    const FxSettings mine = o.fx();
+    o.r.key(Key::Ok);
+    for (int i = 0; i < 3; ++i) o.r.ui->turn(kPreset, 1);
+    o.r.key(Key::SongK);
+    ok(!memcmp(mine.delay, o.fx().delay, sizeof(mine.delay)), "UNDO brings your own knobs back after a run of presets");
 }
 
 void time() {
@@ -149,15 +192,69 @@ void lanesTogether() {
     ok(send(1) > was[0] && send(2) > was[1] && send(5) == was[2], "two lane keys held: the last knob turns both sends, and no other");
     ok(o.fx().delay[2] != feedback, "and FEEDBACK is still the one that every lane shares");
 }
+
+void pump() {
+    Open o(MixPages::Pump);
+    const auto title = [&] { Text t; o.r.ui->mixPages().title(t); return std::string(t.c_str()); };
+    int16_t& far = o.r.pj->sounds[kLane].colour[engines::colour::DUCK];
+    o.turn(kLast, 10);
+    ok(far > 0 && title().rfind("PUMP", 0) == 0, "the last knob is how far the lane goes down");
+    o.r.ui->layerDown(0); o.r.ui->layerUp(0);
+    ok(title() == "LANE 1 PUMPS OTHERS" && o.cell(kLast).idle, "the lane that pushes has no PUMP itself, and the title says what it does: " + title());
+    o.turn(0, 1);
+    ok(title().rfind("PUMP", 0) == 0 && !o.cell(kLast).idle, "PUSHED BY another lane: now it has one");
+    o.r.shiftKey(Key::Ok);
+    ok(o.r.pj->grounds[o.r.tp.pat].fxOff == 1u << OFF_DUCK && o.r.ui->face() == MixPages::Pump, "SHIFT + the three bars: no pumping in this Ground");
+    o.r.shiftKey(Key::Ok);
+    o.r.key(Key::Ok);
+    ok(!o.r.ui->mixPages().choosing(), "there is no level above");
+}
+
+void comp() {
+    Open o(MixPages::Comp);
+    o.turn(kLast, 20);
+    ok(o.fx().comp[0] && o.fx().comp[6] == 20, "the last knob is how much, and switches it on");
+    o.turn(0, -9);
+    const int16_t was = o.fx().comp[1];
+    o.r.key(Key::Clear);
+    ok(o.fx().comp[1] == fxDefault(FX_COMP, 1), "CLEAR puts the page back");
+    ok(o.fx().comp[kFxDuckDepth] == fxDefault(FX_COMP, kFxDuckDepth), "and PUMP's knobs stay as they were");
+    o.r.key(Key::SongK);
+    ok(o.fx().comp[1] == was, "UNDO brings it back");
+}
+// A page whose one knob keeps others from being heard is at 0: each of those, turned, names that knob, and a knob that is heard all the same (DRIVE,
+// BITS and RATE with the filter off) says nothing; once it is up, none does
+void saysWhatToTurn() {
+    constexpr uint32_t kAll = ~0u;
+    const struct { int page, opens; uint32_t wait; void (*shut)(FxSettings&); } kWaits[] = {
+        {MixPages::Filter, 0, 1u << 1, [](FxSettings& fx) { fx.punch[kPunchAmount] = fxDefault(FX_PUNCH, kPunchAmount); }},
+        {MixPages::Comp, kLast, kAll, [](FxSettings& fx) { fx.comp[0] = 0; }},
+        {MixPages::Pump, 3, kAll, [](FxSettings& fx) { fx.comp[kFxDuckDepth] = 0; }},
+    };
+    for (const auto& w : kWaits) {
+        Open o(w.page);
+        w.shut(o.fx());
+        const std::string first = "TURN " + o.label(w.opens) + " ";
+        const auto said = [&](int i) { const char* const s = o.r.ui->mixPages().waitsFor(i); return std::string(s ? s : ""); };
+        for (int i = 0; i < FxMode::kKnobs; ++i)
+            if (!o.label(i).empty()) ok(i == w.opens || !(w.wait >> i & 1u) ? said(i).empty() : said(i).rfind(first, 0) == 0, o.label(i) + " says what it waits for, or nothing: " + said(i));
+        o.turn(w.opens, 20);
+        for (int i = 0; i < FxMode::kKnobs; ++i) ok(said(i).empty(), std::to_string(w.page) + ": and then nothing waits: " + said(i));
+    }
+}
 }  // namespace
 
 int main() {
+    saysWhatToTurn();
     goesThrough();
     everyValueHasAKnob();
     models();
+    presets();
     time();
     clearAndOff();
     lanesTogether();
+    pump();
+    comp();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

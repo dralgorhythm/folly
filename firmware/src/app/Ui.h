@@ -114,6 +114,17 @@ class Ui : public Panel, public ViewSource {
     uint32_t nowMs() const { return clock_.nowMs(); }
     bool onFinds() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::FINDS; }   // its page is on screen
 #endif
+#if DBOY_PORCH
+    bool lastEvening() const { return onFinds() && findsMode_.onShore() && finds_.all() && !finds_.across(); }   // everything is found, and somebody knocks
+    bool onPorch() const { return onFinds() && findsMode_.onPorch(); }
+    void porchScene(gfx::PorchScene& s) const;
+    bool hushed() const;   // just cut to, and nothing plays: the frame waits until what is said there has gone
+#else
+    bool lastEvening() const { return false; }
+    bool onPorch() const { return false; }
+    bool hushed() const { return false; }
+#endif
+    bool knocking() const { return onKnock() || lastEvening() || onPorch(); }   // the lane keys knock: they play, and are answered
     void chordKeys(const NoteSet& down);   // the keyboard that sets the chord (app/ChordKeys.h): the notes held, each pass before midiControl; UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
 
@@ -186,6 +197,7 @@ class Ui : public Panel, public ViewSource {
     int fxLaneDuck() const { return fxMode_.laneColour(engines::colour::DUCK); }   // the lane's DUCK as FX's DUCK row shows it
     const TheatreKnobs* theatre() const { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }   // MIX itself on show, else null
     const int16_t* laneScope(int lane, int& head) const { return status_.laneScope(lane, head); }   // MIX: a lane's sound itself (app/roles/EngineStatus.h)
+    float laneLoud(int lane) const { return status_.laneLoud(lane); }
     const MixPages& mixPages() const { return mixerMode_.pages(); }   // the pages beside MIX: which is on show (Theatre: MIX itself)
     int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
     // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
@@ -507,7 +519,7 @@ class Ui : public Panel, public ViewSource {
     bool deckDown_ = false, deckUsed_ = false;   // DECK held / a lane key typed a Ground while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
     bool modDown_ = false;                       // MOD held (a knob aimed at meanwhile: its release opens nothing)
-    struct Aimed { int8_t enc = -1; uint8_t target = 0; };
+    struct Aimed { uint32_t at = ~0u; uint8_t target = 0; };   // `at`: which knob it is (whichKnob); ~0: none yet
     Aimed aimed_;                                // the knob a mover is being given, in this hold
     uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
     void playHand(int slot) override { handKey(slot); }
@@ -536,14 +548,28 @@ class Ui : public Panel, public ViewSource {
         uint16_t hits = 0;                           // yours
         uint32_t farAt = 0, wordsAt = 0, ringAt[gfx::kKnockRings] = {};
         bool farHit = false;
+        bool waved = false, cut = false;             // from the porch; it was cut to, not turned to
+        uint32_t openedAt = 0, waveAt = 0;           // ... since it is on screen
     } evening_;
     void knockKey(int lane);
     void knockTick(uint32_t now);
     int knockLane() const;
+    // The knock left on the card: the last one played on this page stays for the next start, and is knocked then, once
+    struct Left {
+        Rhythm knock;
+        bool heard = false, due = false;       // somebody has heard it; the card is to be written, once stopped
+        bool calls = false, quiet = false;     // it is what knocks now, from the start until the first key; only its light is seen
+        Rhythm mine;                           // the last whole one of this visit
+    } left_;
+    void readKnock();
+    void writeKnock();
+    void guestGoes(bool home);
 #else
     ModeController& knockMode_ = harmonyMode_;
     void knockKey(int) {}
     void knockTick(uint32_t) {}
+    void readKnock() {}
+    void guestGoes(bool) {}
 #endif
     // FINDS (app/Finds.h), nothing in a build without it
 #if DBOY_FINDS
@@ -551,6 +577,7 @@ class Ui : public Panel, public ViewSource {
     FindsMode findsMode_{*this};
     void songCame() { finds_.songCame(pj_, lib_); }   // another song is in memory: loaded, landed, or brought back by UNDO
     void findsTick();
+    bool lastTold_ = false;   // the last find was told just now: the shore is shown next
     bool findsKey(int i);   // a lane key on its page: that thing moves
     void readFinds();
     void writeFinds();
@@ -566,6 +593,8 @@ class Ui : public Panel, public ViewSource {
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, int d, const char* name);
     KnobRef knobOf(const Bind& bd, int d, const char* name);   // what a turn of this knob would move: turned a click and put back. kind None: no one value
+    void oldLfo(bool turned = false);                                 // MOD opened on a lane that plays its old LFO, or a knob turned there (UiMovers.cpp)
+    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? 7 : face() & 7) << 25; }   // one knob of one page of one lane
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller

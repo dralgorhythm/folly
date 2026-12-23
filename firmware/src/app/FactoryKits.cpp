@@ -5,6 +5,7 @@
 
 #include "app/Params.h"
 #include "app/PresetFile.h"
+#include "app/OldLfo.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -50,6 +51,7 @@ bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
         else if (set.key >= kSetColour) s.colour[set.key - kSetColour] = set.value;
         else s.params[set.key] = set.value;
     }
+    oldLfoMoves(d.engine, s.params, s.movers);
     return found;
 }
 

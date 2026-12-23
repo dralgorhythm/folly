@@ -1,3 +1,4 @@
+#include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
@@ -37,7 +38,8 @@ const uint8_t kPages[kModels][cap::kPageKnobs] = {
 };
 
 constexpr int kRing = 65536, kMask = kRing - 1;   // int16
-constexpr float kMostBack = (float)(kRing - 70);  // the read point stays behind the block that is being written
+constexpr int kMost = 64;   // samples in one process()
+constexpr float kMostBack = (float)(kRing - 70), kLeastBack = (float)(kMost + 2);  // the read point stays behind the block that is being written: all of a block's echoes are read before any of it is written
 constexpr float kMostFeedback = 0.95f;
 constexpr float kLoud = 1.12f;   // the echoes against what goes in (tests/fx/lane_fx.cpp holds the loudness)
 constexpr float kGlide = 1.0f / (0.12f * 44100.0f);   // a turn of TIME slides like tape
@@ -58,7 +60,7 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "DELAY's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
-void set(void* p, const int16_t* v, float bpm) {
+DBOY_COLD void set(void* p, const int16_t* v, float bpm) {
     State& s = *(State*)p;
     const float c = (float)(v[MODEL] == TAPE ? v[AGE] : v[CRUSH]) * 0.001f;
     float samples = v[TIME] < kFree ? kMs[v[TIME]] * 0.001f * s.sr : kBeats[v[TIME] - kFree] * 60.0f / fmaxf(bpm, 20.0f) * s.sr;
@@ -82,10 +84,34 @@ inline float sat(float x) {   // flat at +-1.5 in, +-1 out, unity slope at 0
     return x - 0.14814815f * x * x * x;
 }
 
+// The echo of each sample of a block: `from` samples back, `dt` further at each. It lies between two points of the line, and where both ends of the
+// block lie between the same number of samples, one of a sample's two points is the last sample's.
+void echoes(const int16_t* ring, int w, float from, float dt, float* y, int n) {
+    const int whole = (int)(from + dt);
+    if (whole == (int)(from + dt * (float)n)) {
+        const float base = (float)whole;
+        float b = (float)ring[(w - whole - 1) & kMask], f = from - base, k = 0.0f;
+        for (int i = 0; i < n; ++i) {
+            if (dt != 0.0f) { k += 1.0f; f = from + dt * k - base; }
+            const float a = (float)ring[(w + i - whole) & kMask];
+            y[i] = (a + f * (b - a)) * (1.0f / kStore16);
+            b = a;
+        }
+        return;
+    }
+    for (int i = 0; i < n; ++i) {
+        const float back = from + dt * (float)(i + 1);
+        const int far = (int)back, at = w + i - far;
+        const float f = back - (float)far, a = (float)ring[at & kMask], b = (float)ring[(at - 1) & kMask];
+        y[i] = (a + f * (b - a)) * (1.0f / kStore16);
+    }
+}
+
 template <int M>
 float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, float* or_, int n) {
     const float inv = 1.0f / (float)n;
-    float to = s.to + s.mod * lean::fastSinCycles(s.phase);
+    float to = s.to;
+    if (s.mod != 0.0f) to += s.mod * lean::fastSinCycles(s.phase);
     s.phase += 0.7f * (float)n / s.sr;
     if (s.phase >= 1.0f) s.phase -= 1.0f;
     if (M == TAPE) {
@@ -95,22 +121,19 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
         if (s.wowPh >= 1.0f) s.wowPh -= 1.0f;
         if (s.flPh >= 1.0f) s.flPh -= 1.0f;
     }
-    const float from = s.at, next = lean::fclamp(from + (float)n * kGlide * (to - from), 4.0f, kMostBack), dt = (next - from) * inv;
+    const float from = s.at, next = lean::fclamp(from + (float)n * kGlide * (to - from), kLeastBack, kMostBack), dt = (next - from) * inv;
     const float ease = (float)n * (1.0f / 512.0f), dfb = (s.fbTo - s.fb) * ease * inv, dtone = (s.toneTo - s.tone) * ease * inv;
     float fb = s.fb, tone = s.tone, cut = s.cut, lp = s.lp, hp = s.hp, pk = 0.0f;
     if (M == TAPE) s.drive += ease * (s.driveTo - s.drive);
     const float dcut = (s.cutTo - s.cut) * ease * inv, drive = s.drive, invDrive = M == TAPE ? 1.0f / drive : 1.0f, holdInc = s.holdInc;
-    float level = fmaxf(s.level * (1.0f - (float)n / (0.06f * s.sr)), kQuiet);
-    const float step = fminf(s.quant, kFewest * level), invStep = 1.0f / step;
+    float level = M == LORES ? fmaxf(s.level * (1.0f - (float)n / (0.06f * s.sr)), kQuiet) : 0.0f;
+    const float step = fminf(s.quant, kFewest * level), invStep = M == LORES ? 1.0f / step : 0.0f;
     float holdPh = s.holdPh, hold = s.hold, all = 0.0f;
     const int w = s.w;
+    float echo[kMost];
+    echoes(ring, w, from, dt, echo, n);
     for (int i = 0; i < n; ++i) {
-        const float back = from + dt * (float)(i + 1);
-        const int whole = (int)back;
-        const float f = back - (float)whole;
-        const int at = w + i - whole;
-        const float a = (float)ring[at & kMask], b = (float)ring[(at - 1) & kMask];
-        float y = (a + f * (b - a)) * (1.0f / kStore16);
+        float y = echo[i];
         fb += dfb;
         tone += dtone;
         cut += dcut;
@@ -143,7 +166,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return s.model == TAPE ? run<TAPE>(s, ring, l, r, ol, or_, n) : s.model == LORES ? run<LORES>(s, ring, l, r, ol, or_, n) : run<DIGITAL>(s, ring, l, r, ol, or_, n);
 }
 
-float cost(const int16_t*) { return 0.8f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.7f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, TIME, FEEDBACK, TONE, LOW CUT, MOD, AGE, CRUSH

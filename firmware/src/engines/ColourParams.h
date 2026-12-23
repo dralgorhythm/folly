@@ -11,10 +11,14 @@ namespace engines {
 namespace colour {
 
 // Append-only, as every parameter table.
-enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, DRIFT, DUCK, LOUD, kParams };
+enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, DRIFT, DUCK, LOUD, LOW, MID, HIGH, COMP, kParams };
 // DUCK: how far the duck source's starts pull this sound down (fx/Duck.h; applied at the fader by FxSection, not in the stage)
 // LOUD: how loud the sound runs into DRIVE, in dB under full scale, for DRIVE's level match. No knob: it is the sound's, measured with its trim
 // (tools/phrase_level.py) and brought by a preset or a kit. 0: not known.
+// LOW, MID, HIGH, COMP: the lane's strip (fx/lane/LaneStrip.h), after its slots and before its fader. They are the mix's, as PAN and LEVEL are: a preset
+// neither carries nor changes them.
+constexpr int kOfSound = LOW;   // what a preset file holds of COLOUR
+constexpr bool ofMix(int i) { return i == LEVEL || i == PAN || i >= kOfSound; }   // the lane keeps it when its sound changes
 
 extern const ParamDef kParamDefs[kParams];
 extern const PageDef kPage;      // the eight on the COLOUR key: face one of COLOUR on every lane (app/modes/Views.h kFaceColour)

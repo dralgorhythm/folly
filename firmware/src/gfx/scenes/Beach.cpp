@@ -26,7 +26,7 @@ namespace {
 using app::cutHz;
 
 enum { SAMPLE, START, END, PLAY, PITCH, FINE, REVERSE, GAIN };   // count-ok: PG_SMP's knobs (app/Params.cpp)
-enum { MODEL, CUTOFF, RESO, DRIVE, ENV, HPF };                   // count-ok: PG_SFLT's
+enum { MODEL, CUTOFF, RESO, DRIVE, ENV, HPF, ENV2, WHEEL };      // count-ok: PG_SFLT's (app::pageKnob)
 
 // Where tools/art/beach.py paints the beach, in page pixels.
 constexpr int kHorizon = 222, kShallows = 300, kSand = 414;
@@ -138,15 +138,18 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     cv.figure(left ? xs - kStake.w * kPx + 6 : xs - 6, kSand - kStake.h * kPx, kStake.w, kStake.h, cast, kStake.x, kStake.y, 0x70c080, 0xc0f0b8, flip, 255, blows);
     cv.figure(left ? xe - kStake.w * kPx + 6 : xe - 6, kSand - kStake.h * kPx, kStake.w, kStake.h, cast, kStake.x, kStake.y, kRed, kGlint, flip, 255, blows);
     // Fern: a hit sends her from the stake she sits at to the other one, at a dog's pace; she waits there for the next
-    const float far = (float)(to - from), long_ = clampf(fabsf(far) * 3.0f, 500.0f, (float)Moves::kSlowMs - 100.0f), gone = (float)in.moves.slow.ms / long_;
-    const bool back = !(in.moves.slow.n & 1), runs = gone < 1.0f, faces = back != left;   // her first run is the way the sample plays
+    // (from stake to stake whichever way the sample plays: REVERSE turns her round where she sits, and never carries her across the sand)
+    const float far = (float)(xe - xs), long_ = clampf(fabsf(far) * 3.0f, 500.0f, (float)Moves::kSlowMs - 100.0f), gone = (float)in.moves.slow.ms / long_;
+    const bool back = !(in.moves.slow.n & 1), runs = gone < 1.0f, faces = runs ? back : back != left;
     const float u = strides(gone), at = back ? 1.0f - u : u;
-    const int x = from + nearest(at * far), way = nearest(fabsf(u * far));
+    const int x = xs + nearest(at * far), way = nearest(fabsf(u * far));
     if (runs) stand(cv, cast, kRuns[way / 27 & 3], x, kSand + 6, lane, kLit, 256, faces ? Canvas::kMirror : 0);
     else fernSits(cv, cast, x, kSand + 6, in.turnMs, faces);   // turned round to where she came from
 }
 
-void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
+void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane) { beachMix(cv, in, lane, 0.0f, 0.0f); }
+
+void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float rate) {
     if (!in.cast) return;
     const Backdrop& cast = *in.cast;
     const int16_t* v = in.v;
@@ -154,22 +157,38 @@ void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const uint32_t ms = in.moves.runMs;
     const Moves slow = in.moves.every(kLazy);
     auto thrown = [](const Moves& m) { return ringing(m, 70.0f, 260.0f); };
-    const float hit = thrown(in.moves), drive = (float)v[DRIVE] / 127.0f, high = (float)v[ENV] / 127.0f;
-    const float base = (float)cutHz(v[CUTOFF]) * exp2f(in.cut), k = 1.0f / (0.5f + (float)v[RESO] * 14.0f / 127.0f), hp = v[HPF] > 0 ? (float)cutHz(v[HPF]) / 8.0f : 0.0f;
+    const float hit = thrown(in.moves), drive = (float)v[DRIVE] / 127.0f, high = (float)(v[ENV] + v[ENV2]) / 127.0f, flies = high < 1.0f ? high : 0.75f + 0.25f * high;
+    float base = (float)cutHz(v[CUTOFF]) * exp2f(in.cut), k = 1.0f / (0.5f + (float)v[RESO] * 14.0f / 127.0f), hp = v[HPF] > 0 ? (float)cutHz(v[HPF]) / 8.0f : 0.0f;
     constexpr int kFoot = 345, kBands = 2;
+    constexpr float kRest = 114.0f;   // px: how high it stands where the filter lets all through
     int16_t *const ys = gColumns.a, *const rise = gColumns.b;
     auto wave = [&](float env, float swell, uint32_t at) {   // the filter's curve with that much of a hit's envelope on it (as audio/Sampler.cpp throws it), and a swell running along it
         const float cut = clampf(base * (1.0f + env * high * 6.0f), 20.0f, 18000.0f), run = 2.0f * kPi * (float)(at % 3600u) / 3600.0f;
-        for (int x = 0; x < kWidth; ++x) {
+        const float block = rate > 0.0f ? 3.0f + 87.0f * rate : 0.0f;   // px: as wide as RATE holds a sample
+        const float tall = 6.0f + 40.0f * bits, edge = kRest - 0.5f * tall;   // px: BITS' terraces, an edge where the wave rests, so that it always runs over one
+        int held = -1;
+        for (int s = 0; s < kWidth; ++s) {
+            const int b = block > 0.0f ? (int)((float)s / block) : s, x = block > 0.0f ? nearest(((float)b + 0.5f) * block) : s;
+            if (b == held) { rise[s] = rise[s - 1]; continue; }
+            held = b;
             const float hz = 20.0f * exp2f(kOctaves * (float)x / (float)kWidth), r = hz / cut, a = 1.0f - r * r, d = a * a + k * k * r * r;
             float m = (v[MODEL] == 0 ? 1.0f : v[MODEL] == 1 ? k * k * r * r : r * r * r * r) / d;   // power
             if (hp > 0.0f) m *= hz * hz / (hz * hz + hp * hp);
-            const float h = clampf(114.0f + 30.0f * log10f(m > 1e-6f ? m : 1e-6f), 0.0f, 195.0f);   // 3 px a dB
-            rise[x] = (int16_t)nearest(h + swell * (h < 60.0f ? h / 60.0f : 1.0f) * sinf((float)x * 0.019f - run));
+            const float h = clampf(kRest + 30.0f * log10f(m > 1e-6f ? m : 1e-6f), 0.0f, 195.0f);   // 3 px a dB
+            const float up = h + swell * (h < 60.0f ? h / 60.0f : 1.0f) * sinf((float)x * 0.019f - run);
+            rise[s] = (int16_t)nearest(bits > 0.0f ? stair(up - edge, tall, bits < 0.2f ? 5.0f * bits : 1.0f) + edge : up);
         }
     };
     auto shown = [&](float part) { for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(kFoot - nearest((float)rise[x] * part)); };
-    if (v[ENV] > 0) {   // behind, where a hit throws it
+    if (v[WHEEL] > 0) {   // a line in the air: where a keyboard's mod wheel, all the way up, opens it
+        const float at = base;
+        base *= exp2f(2.0f * (float)v[WHEEL] / 127.0f);
+        wave(0.0f, 0.0f, 0);
+        base = at;
+        shown(1.08f);   // (clear of the crest, so that its first click shows)
+        cv.curve(0, ys, kWidth, kPx, mix(kFoam, kDeep, 110));
+    }
+    if (high > 0.0f) {   // behind, where a hit throws it
         wave(1.0f, 0.0f, 0);
         shown(1.0f);
         cv.curve(0, ys, kWidth, kPx, mix(kFoam, kFace, 150), kFoot, kFace, 70);
@@ -211,8 +230,8 @@ void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const Figure& who = kHolds[hold];
     stand(cv, cast, who, kKiteFoot, kSand + 6, lane, kLit);
     const int hx = kKiteFoot - who.w * kPx / 2 + kHand[hold][0] * kPx, hy = kSand + 6 - kHand[hold][1] * kPx;
-    const float wide = 24.0f + 42.0f * high;
-    const int kx = 768 + nearest(wide * swaying(ms, 5200) + 14.0f * swaying(ms, 1900) + 54.0f * turn.spring() + 30.0f * hit), ky = 282 - nearest(144.0f * high + (15.0f + 15.0f * high) * swaying(ms, 2600, 1.2f) + 33.0f * hit + 24.0f * fabsf(turn.spring()));
+    const float wide = 24.0f + 42.0f * flies;
+    const int kx = 768 + nearest(wide * swaying(ms, 5200) + 14.0f * swaying(ms, 1900) + 54.0f * turn.spring() + 30.0f * hit), ky = 282 - nearest(144.0f * flies + (15.0f + 15.0f * flies) * swaying(ms, 2600, 1.2f) + 33.0f * hit + 24.0f * fabsf(turn.spring()));
     constexpr int kKnots = 20;
     for (int i = 1; i <= kKnots; ++i) {   // the string hangs a little, and draws tight as the kite pulls
         const float u = (float)i / (float)kKnots;

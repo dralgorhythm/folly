@@ -78,6 +78,11 @@ class NoteSink {
 
 class Sequencer {
    public:
+    // On the board the first one made (the instrument's) sits in AXI SRAM (memory/FirstFast.h), not on the heap in SDRAM: the block where many
+    // notes start reads and writes some 80 lines of its queue and records. MIDI export makes its own in place.
+    static void* operator new(size_t bytes);
+    static void* operator new(size_t, void* at) { return at; }
+    static void operator delete(void* p);
     Sequencer(Project& pj, Transport& tp, NoteSink& sink) : pj_(pj), tp_(tp), sink_(sink), worlds_(pj, tp, ticks_), harm_(pj, tp), performers_(pj, tp) {}
     void setSampleRate(double sr) { sr_ = sr; clockBpm_ = -1; }   // (a run's tick clock takes the new step length at its next step)
 
@@ -347,6 +352,7 @@ class Sequencer {
     }
     void land(core::Tick t, uint32_t place, bool all) { if (tp_.due.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
+    void songGone();
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport, app/Performers.h plays it; roles are resolved against these counts
     void kitLand(core::Tick t, const core::Landing& l);    // the staged kit lands (app/KitSwap.h)
     void cardsStep(core::Tick t, uint32_t place) {         // a step line: the bar's hit counts roll over; ramps, a spent LIFE lifts on the bar line

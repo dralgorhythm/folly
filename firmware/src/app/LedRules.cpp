@@ -40,7 +40,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.hand = ui.handHeld();
     v.tableFace = ui.onTable();
 #if DBOY_FINDS
-    v.findsFace = ui.onFinds();
+    v.findsFace = ui.onFinds() && !ui.knocking();   // (there they are the lanes)
     const int first = firstOf(kFindRows[ui.findsPage().picked()].place);
     if (v.findsFace && ui.findsPage().onShore())
         for (int k = 0; k < (int)FindPlace::Count; ++k) v.finds |= (uint16_t)((ui.finds().foundIn((FindPlace)k) > 0) << k);   // a place where something is

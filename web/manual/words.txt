@@ -80,7 +80,7 @@ DRIFT: Makes each hit a little different.
 DUCK: How far this sound dips when the kick plays. The FX page's DUCK row picks another lane to do it.
 
 [MOD]
-TO: What it moves: FILTER, PITCH, PAN, LEVEL, a send, or one of the engine's own four.
+TO: What it moves: FILTER, PITCH, PAN, LEVEL, a send, one of the engine's own four, or a sample's CUTOFF.
 DEPTH: How far it goes, in either direction. The middle is off.
 RATE: How long one round takes, from eight bars to a thirty-second, then on in Hz.
 SOURCE: What drives it: seven waves, a world's reading, the place in the bar, or how hard the hit was.
@@ -214,6 +214,25 @@ DIFFUSION: The model's own knob, under its own name: ROOM's is EARLY, CLOUD's is
 [MIX FILTER]
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
 RESO: Rings at the filter's edge.
+DRIVE: Warm at first, then dirty, about as loud as before.
+BITS: Fewer bits: grainy, then broken.
+RATE: A lower sample rate: hollow, then ringing.
+
+[MIX COMP]
+THRESH: How loud the mix gets before it's held down.
+RATIO: How firmly it's held.
+ATTACK: How soon it takes hold. Slower lets the front of each hit through.
+RELEASE: How soon it lets go.
+LOW CUT: Keeps the bass from setting it off.
+MAKE-UP: Turns the result back up.
+COMP: How much of it you hear. All the way down is off.
+
+[MIX PUMP]
+PUSHED BY: The lane that pushes the others down each time it plays.
+LENGTH: How long the others take to come back up.
+FOLLOW: Softer hits push less.
+DEPTH: Scales every lane's PUMP at once.
+PUMP: How far the lane you picked goes down.
 
 [MIX EFFECT A]
 TIME: The time between echoes: the lengths that follow the tempo, then free time.
@@ -338,6 +357,8 @@ RESO: Rings at its edge.
 DRIVE: Pushes into it.
 ENV AMT: How far the envelope opens it.
 HPF: Takes the bottom away.
+ENV AMT+: More of that envelope.
+WHEEL: How far a MIDI keyboard's mod wheel opens it.
 
 [SAMPLER AMP]
 ATTACK: How slowly it fades in.
@@ -348,15 +369,6 @@ VEL SENS: How much a harder hit is louder.
 AMP LEVEL: How loud the envelope gets.
 PAN: Left or right.
 CHOKE: Lanes in the same group cut each other, like an open and a closed hat.
-
-[SAMPLER MOD]
-LFO RATE: How fast the wobble is.
-LFO DEPTH: How far it goes.
-LFO DEST: What it wobbles.
-LFO SHAPE: The shape of the wobble.
-ENV AMT+: More envelope on the filter.
-WHEEL: How much a MIDI keyboard's mod wheel does.
-PRESSURE: How much pressing a MIDI key harder does (aftertouch).
 
 [SAMPLER GRIT]
 BITS: Fewer bits, grainier.
@@ -496,6 +508,7 @@ DETUNE: How far apart the copies are.
 STACK MIX: How loud the outer copies are.
 SUB INV: Turns the sub upside down, for a firmer or a thinner bass.
 GAIN: Makes up for a quiet sound.
+VEL>TIMBRE: Harder hits move TIMBRE.
 
 [PRISM FILTER]
 CUTOFF: How open the filter is.
@@ -525,16 +538,7 @@ ENV: How far each note moves it.
 ROUTE: One after the other, or side by side.
 BALANCE: Side by side: turns the first one down.
 KEY TRACK: Higher notes open it more.
-
-[PRISM MOD]
-LFO RATE: How fast the wobble is.
-LFO DEPTH: How far it goes.
-LFO DEST: What it wobbles.
-LFO SHAPE: The shape of the wobble.
-LFO FREE: ON lets it run on; OFF starts it again with each note.
 ENV>TIMBRE: The filter's envelope moves TIMBRE too.
-VEL>TIMBRE: Harder hits move TIMBRE.
-HIT DRIFT: Makes each hit a little different.
 
 [PRISM GRIT]
 BITS: Fewer bits, grainier.
@@ -685,6 +689,7 @@ CardFull: Nothing was written. {{key:PROJECTS}} opens your songs, and {{key:CLEA
 ClearWorksOnSlots: On the desk there is nothing to reset. {{key:FACE ON}} shows the slots.
 NoCardOnKey: That lane key holds no card.
 TempHoldsNothing: To make a card, hold {{key:TEMP}}, turn a knob a card can carry, and press again before you let go. The engines' own knobs and the effects cannot go on a card.
+OldLfo: This lane has an LFO from an older song, and a step or a take still sets it. Clear those locks, or that take, and press {{key:MOD}} again: it becomes one of the four movers.
 MoversBusy: The lane has four movers and all of them are moving something. On {{key:MOD}} turn one back to `OFF`, then try again.
 KitStays: That kit came with Folly, or with the card. You can delete only the ones you kept yourself.
 KitNameTaken: A kit that came with Folly has that name. The third knob changes the letter that the second one picks.

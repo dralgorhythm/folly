@@ -1,0 +1,48 @@
+#pragma once
+#include "core/capacity/Voices.h"
+#include "fx/lane/LaneFx.h"
+#include "fx/lane/LaneStrip.h"
+
+// Every lane's three slots, and the pool of units they share: the effects section holds one (fx/FxSection.h) and runs a lane's chain where its
+// amp stands, before the fader, PUMP and the sends. A lane with nothing in its slots costs one bit in a mask.
+namespace fx {
+namespace lane {
+
+class LaneRack {
+   public:
+    // On the board the first one made (the instrument's) sits in DTCM (memory/FirstFast.h): what an effect remembers between blocks is a
+    // third of what a lane's effects would wait for in SDRAM. Their lines are there, and stay.
+    static void* operator new(size_t bytes);
+    static void operator delete(void* p);
+    void init(float sampleRate, uint32_t* lines, int n);   // LaneFxPool::init's memory; boot only
+    void setAmps(FxAmp* amps, int8_t* holder, int n) { pool_.setAmps(amps, holder, n); }   // LaneFxPool's; before init
+    void set(int lane, const Settings& s);   // control rate; the same settings again cost a compare
+    void setBpm(float bpm);                  // DELAY's note lengths
+    void move(int lane, int record, int k, float offset) { chain_[lane].move(record, k, offset); look(lane); }   // LaneChain::move
+    void shed(int lane, uint8_t records, uint8_t lite) { chain_[lane].shed(records, lite); look(lane); }   // the governor's: LaneChain::shed
+    const Settings& settings(int lane) const { return set_[lane]; }
+
+    bool active() const { return busy_ != 0 || pool_.clearing(); }
+    bool busy(int lane) const { return (busy_ >> lane) & 1u; }   // has to run, whether or not the lane plays
+    bool ringing() const;                    // a tail may still sound
+    void hear(uint32_t sounding) { before_ = sounding; }   // at every block's end, whether the section ran or not: a bit per lane that had sound of its own
+    void step() { pool_.step(); }            // once a block that runs, before the lanes
+    void process(int lane, float* l, float* r, int n, bool sounding);
+    void clear();   // main loop, with the effects held
+    float asleepCost() const { float c = 0.0f; for (uint32_t m = busy_; m; m &= m - 1) c += chain_[__builtin_ctz(m)].asleepCost(); return c; }   // what the lanes' next hits wake
+    float cost(int lane) const { return chain_[lane].cost(); }           // LaneChain's: what runs now
+    float fullCost(int lane) const { return chain_[lane].fullCost(); }   // ... and all that the lane holds
+
+    LaneStrip strip[cap::kLanes];   // LOW, MID, HIGH and COMP, after the slots: they stand here for this memory, and the section runs them
+
+   private:
+    void look(int lane) { const uint32_t bit = 1u << lane; busy_ = chain_[lane].idle() ? busy_ & ~bit : busy_ | bit; }
+    LaneFxPool pool_;
+    LaneChain chain_[cap::kLanes];
+    Settings set_[cap::kLanes] = {};
+    float bpm_ = 120.0f;
+    uint32_t busy_ = 0, before_ = 0;
+};
+
+}  // namespace lane
+}  // namespace fx

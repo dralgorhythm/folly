@@ -28,14 +28,23 @@ constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for late
 constexpr int kSendsUsed = 3;
 constexpr int kFxParts = cap::kSounds;   // a row per sound
 
+// What the effects over all the lanes do to the sound now
+struct MixNow {
+    float pump = 1.0f;     // what PUMP leaves of a lane that follows it all the way, 0..1
+    float comp = 1.0f;     // what COMP leaves of the mix, 0..1
+    float reverb = 0.0f;   // how loud REVERB comes back, 0..1 of full scale
+};
+
 // FX_PUNCH (X10b): the punch slot's MODEL (FILTER, REPEAT, TAPE: setup), AMOUNT (the knob, off at the centre) and RESO. FX_SLOTS: which shared effect each
 // send slot holds (fx::FxSection::setSlot; setup). SENDS is retired from the panel (a sound's sends are its COLOUR; the chorus is a slot's), its
 // ids and file column kept.
 enum FxView : uint8_t { FX_DELAY, FX_REVERB, FX_CHORUS, FX_COMP, FX_AMP, FX_SENDS, FX_PUNCH, FX_SLOTS, FX_VIEWS };
 constexpr int kPunchModels = 3;   // count-ok: FILTER, REPEAT, TAPE (fx::FxPunch::Model)
-constexpr int kPunchValues = 7;   // count-ok: MODEL, AMOUNT, RESO, and the mix's own: WIDTH, LOW, MID, HIGH
+constexpr int kPunchValues = 11;   // count-ok: MODEL, AMOUNT, RESO, and the mix's own: WIDTH, LOW, MID, HIGH, DRIVE, BITS, RATE, INTO REVERB
 constexpr int kPunchModel = 0, kPunchAmount = 1, kPunchReso = 2, kPunchWidth = 3;   // count-ok: FX_PUNCH's value indices (WIDTH: the master's, on the MIX row)
 constexpr int kPunchLow = 4, kPunchMid = 5, kPunchHigh = 6;   // count-ok: the mix's tone (fx/FxTone.h)
+constexpr int kPunchDrive = 7, kPunchBits = 8, kPunchRate = 9;   // count-ok: after the filter (fx/MixGrit.h)
+constexpr int kPunchInto = 10;   // count-ok: how much of what the shared DELAY gives back goes into REVERB
 constexpr int kSlotValues = 2;    // count-ok: slot A, slot B (cap::kSendSlots)
 enum SlotEffect : uint8_t { SLOT_DELAY, SLOT_REVERB, SLOT_CHORUS, SLOT_EFFECTS };   // = fx::FxSection::Eff
 // PUNCH's AMOUNT as the engine's -1000..1000 (fx::FxPunch::set): the stored 0..127 has no exact centre, so 63 and 64 both read as 0 (off)

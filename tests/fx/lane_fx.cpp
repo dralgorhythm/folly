@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "../core/IdList.h"
+#include "fx/FxAmp.h"
 #include "fx/lane/LaneFx.h"
 
 using namespace fx::lane;
@@ -40,13 +41,22 @@ float source(int kind, int i, uint32_t& rng) {
     }
 }
 
+// its steps, or its clipping, are the effect: corners and new harmonics are no fault there
+bool edgy(const EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp; }
+
 struct Lane {
+    std::unique_ptr<fx::FxAmp[]> amps{new fx::FxAmp[cap::kLaneFx]};
+    int8_t holder[cap::kLaneFx];
     std::vector<uint32_t> lines = std::vector<uint32_t>(cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t)));
     std::unique_ptr<LaneFxPool> pool = std::make_unique<LaneFxPool>();
     bool was = false;
     LaneChain chain;
-    Settings s;
-    Lane() { pool->init(kSr, lines.data(), cap::kLaneFx); chain.init(pool.get()); }
+    Settings s = {};
+    Lane() {
+        for (int i = 0; i < cap::kLaneFx; ++i) { amps[i].prepare(kSr); holder[i] = LaneFxPool::kFreeAmp; }
+        pool->setAmps(amps.get(), holder, cap::kLaneFx);
+        pool->init(kSr, lines.data(), cap::kLaneFx); chain.init(pool.get());
+    }
     void put(int rec, const EffectDesc* d, int wet) {
         s.rec[rec].effect = d ? d->id : core::kNoUnit;
         if (d) defaults(*d, s.rec[rec].v);
@@ -191,14 +201,14 @@ int main(int argc, char** argv) {
         float moved = 0.0f;
         const char* where = "";
         for (int e = 0; e < count(); ++e) {
-            if (at(e)->id == core::unit::LaneCrush) continue;   // (its steps are the effect)
-            const EffectDesc* other = at((e + 1) % count())->id == core::unit::LaneCrush ? at(0) : at((e + 1) % count());
+            if (edgy(*at(e))) continue;
+            const EffectDesc* other = edgy(*at((e + 1) % count())) ? at(0) : at((e + 1) % count());
             Lane lane;
             lane.put(0, at(e), 500);
             lane.put(1, other, 300);
             lane.lay();
             const Heard h = play(lane, SINE, 5.0f, [&](int b) {
-                if (b == 1400) { lane.s.order[0] = 1; lane.s.order[1] = 0; lane.lay(); }
+                if (b == 1400) { lane.s.swap(0, 1); lane.lay(); }
                 if (b == 2400) { lane.s.rec[0].v[WET] = 1000; lane.lay(); }
                 if (b == 2800) { lane.s.rec[0].v[WET] = 0; lane.lay(); }
                 if (b == 3000) { lane.s.rec[0].v[WET] = 600; lane.lay(); }
@@ -232,7 +242,7 @@ int main(int argc, char** argv) {
             for (int m = 0; m < at(e)->nModels; ++m) {
                 const EffectDesc& d = *at(e);
                 const std::string name = d.params[MODEL].list[m];
-                if (d.id == core::unit::LaneCrush || name == "LORES") continue;   // steps are what they are for
+                if (edgy(d) || name == "LORES") continue;   // steps are what they are for
                 for (int p = kOwn; p < d.nParams; ++p) {
                     const std::string knob = d.params[p].name;
                     if (knob == "TIME" || knob == "DELAY" || knob == "SIZE") continue;   // two slide like tape; one dips on purpose
@@ -350,6 +360,66 @@ int main(int argc, char** argv) {
             }
         ok(same, "a hit after silence keeps its attack through an effect in every place");
     }
+    {   // ... and one that rings past the half second an effect stays awake with its WET down: a lock on it is the same in every bar. Then WET opened under a sound that came while the effect slept
+        bool same = true, smooth = true;
+        for (int e = 0; e < count(); ++e) {
+            Lane lane;
+            lane.put(0, at(e), 0);
+            lane.lay();
+            constexpr int bar = 2760, open = 200;   // blocks: 2 s, 0.15 s
+            double first = 0;
+            uint32_t rng = 7;
+            for (int hit = 0; hit < 3; ++hit) {
+                double sum = 0;
+                for (int b = 0; b < bar; ++b) {
+                    if (b == 0 || b == open) { lane.s.rec[0].v[WET] = b ? 0 : 1000; lane.lay(); }
+                    float l[kBlock] = {}, r[kBlock] = {};
+                    const bool plays = b < 1240;
+                    if (plays) for (int i = 0; i < kBlock; ++i) l[i] = r[i] = source(SINE, b * kBlock + i, rng) + 0.5f * std::exp(-0.02f * (float)(b * kBlock + i));
+                    lane.block(l, r, plays);
+                    if (b < 60) for (float v : l) sum += v * v;
+                }
+                if (!hit) first = sum;
+                const double d = 10.0 * std::log10(sum / first);
+                if (std::fabs(d) > 0.3) { same = false; printf("     %s: bar %d is %+.1f dB\n", at(e)->name, hit + 1, d); }
+            }
+            if (edgy(*at(e))) continue;
+            Lane held;
+            held.put(0, at(e), 1000);
+            if (at(e)->id == core::unit::LaneDelay) held.s.rec[0].v[kOwn] = 0;   // TIME, its shortest
+            held.lay();
+            float last = 0.0f, before = 0.0f, corner = 0.0f;
+            for (int b = 0; b < 6000; ++b) {
+                if (b == 1000 || b == 4000) { held.s.rec[0].v[WET] = b == 4000 ? 1000 : 0; held.lay(); }
+                float l[kBlock] = {}, r[kBlock] = {};
+                const bool plays = b < 1200 || b >= 3000;   // silent while the effect falls asleep
+                if (plays) for (int i = 0; i < kBlock; ++i) l[i] = r[i] = source(SINE, b * kBlock + i, rng);
+                held.block(l, r, plays);
+                for (float v : l) { if (b > 3500) corner = std::max(corner, std::fabs(v - 2.0f * last + before)); before = last; last = v; }
+            }
+            if (corner > 0.01f) { smooth = false; printf("     %s: a corner of %.3f\n", at(e)->name, corner); }
+        }
+        ok(same, "a lock on a hit that rings on is the same in every bar");
+        ok(smooth, "WET opened under a sound that came while the effect slept: no click");
+    }
+    {   // every preset is about as loud as the lane without it, and no CRUSH makes it jump out
+        bool loud = true, tame = true;
+        for (int e = 0; e < count(); ++e)
+            for (int p = 0; p < at(e)->nPresets; ++p)
+                for (int k = 0; k < SINE; ++k) {
+                    Lane lane, dry;
+                    lane.put(0, at(e), 0);
+                    std::memcpy(lane.s.rec[0].v, at(e)->presets[p].v, sizeof lane.s.rec[0].v);
+                    lane.lay();
+                    const Heard h = play(lane, k, 4.0f), d = play(dry, k, 4.0f);
+                    const bool thin = !std::strcmp(at(e)->presets[p].name, "PHONE LINE");   // (a telephone has no bass)
+                    const float up = 20.0f * std::log10(h.peak / d.peak);
+                    if (std::fabs(db(h)) > 2.0f && !(thin && db(h) < 0.0f)) { loud = false; printf("     %s on %s: %+.1f dB\n", at(e)->presets[p].name, kKind[k], db(h)); }
+                    if (at(e)->id == core::unit::LaneCrush && up > 3.0f) { tame = false; printf("     %s on %s: peak %+.1f dB\n", at(e)->presets[p].name, kKind[k], up); }
+                }
+        ok(loud, "every preset within 2 dB of the lane without it");
+        ok(tame, "no CRUSH preset raises a peak by more than 3 dB");
+    }
     {   // a line somebody else used: an effect waits for the part it uses and no more, and costs nothing until then
         bool good = true;
         for (int e = 0; e < count(); ++e) {
@@ -408,19 +478,51 @@ int main(int argc, char** argv) {
         lane.lay();
         play(lane, DRUM, 1.0f);
         const float full = lane.chain.fullCost();
-        lane.chain.shed(1);
+        lane.chain.shed(1, 0);
         const auto quiet = [&](int blocks) { float top = 0.0f; for (int b = 0; b < blocks; ++b) { float l[kBlock] = {}, r[kBlock] = {}; lane.block(l, r, false); if (b > 30) for (float v : l) top = std::max(top, std::fabs(v)); } return top; };
         quiet(200);
         const bool none = lane.chain.cost() == 0.0f && lane.chain.fullCost() == full && full > 0.0f;
-        lane.chain.shed(0);
+        lane.chain.shed(0, 0);
         ok(none && quiet(4000) == 0.0f, "an effect the governor took comes back clean, and its full cost never changed");
+    }
+    {   // AMP: thrown knobs and the governor's LITE make no edge sharper than the amp's own, and the lane stays as loud
+        const EffectDesc* amp = find(core::unit::LaneAmp);
+        const auto run = [&](int drive, int model, auto at) {
+            Lane lane;
+            lane.put(0, amp, 1000);
+            lane.s.rec[0].v[MODEL] = (int16_t)model;
+            lane.s.rec[0].v[kOwn] = (int16_t)drive;
+            lane.lay();
+            return play(lane, SINE, 5.0f, [&](int b) { at(lane, b); });
+        };
+        const auto none = [](Lane&, int) {};
+        bool clean = true;
+        for (int m = 0; m < amp->nModels; ++m) {
+            const float own = std::max({run(0, m, none).jump, run(400, m, none).jump, run(1000, m, none).jump});
+            const Heard knob = run(400, m, [&](Lane& l, int b) { if (b > 1400 && b % 200 == 0) { l.s.rec[0].v[kOwn] = b % 400 ? 1000 : 0; l.lay(); } });
+            const Heard level = run(400, m, [&](Lane& l, int b) { if (b > 1400 && b % 200 == 0) { l.s.rec[0].v[8] = b % 400 ? 60 : -240; l.lay(); } });   // count-ok: LEVEL's place
+            const Heard lite = run(400, m, [&](Lane& l, int b) { if (b > 1400 && b % 400 == 0) l.chain.shed(0, b % 800 ? 1 : 0); });
+            printf("     %-6s corner %.3f; DRIVE thrown %.3f, peak %.2f; LEVEL %.3f; LITE %.3f, %+.1f dB\n", amp->params[MODEL].list[m], own, knob.jump, knob.peak, level.jump, lite.jump, db(lite));
+            clean = clean && knob.jump < 1.5f * own && level.jump < 2.2f * own && lite.jump < 1.5f * own && std::fabs(db(lite)) < 2.0f && knob.peak < 1.5f;
+        }
+        ok(clean, "AMP: DRIVE, LEVEL and the governor's LITE move without a click");
+        // no amp left: the lane plays on dry, and gets one when another lane lets go
+        Lane lane;
+        lane.holder[0] = lane.holder[1] = lane.holder[2] = 5;   // count-ok: somebody's
+        lane.put(0, amp, 1000);
+        lane.lay();
+        const bool dry = play(lane, DRUM, 0.3f).same;
+        lane.holder[1] = LaneFxPool::kFreeAmp;
+        const bool wet = !play(lane, DRUM, 0.3f).same && lane.holder[1] == LaneFxPool::kLentAmp;
+        lane.chain.clear();
+        ok(dry && wet && lane.holder[1] == LaneFxPool::kFreeAmp && lane.holder[0] == 5, "a lane waits for an amp, takes a free one only, and hands it back");
     }
     {   // more than there are units for
         auto pool = std::make_unique<LaneFxPool>();
         std::vector<uint32_t> lines(cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t)));
         pool->init(kSr, lines.data(), cap::kLaneFxRunning);
         std::vector<LaneChain> lanes(cap::kLanes);
-        Settings s;
+        Settings s = {};
         for (Record& r : s.rec) { r.effect = core::unit::LaneChorus; defaults(*find(r.effect), r.v); }
         for (LaneChain& c : lanes) { c.init(pool.get()); c.set(s, 120.0f); }
         bool sane = true;

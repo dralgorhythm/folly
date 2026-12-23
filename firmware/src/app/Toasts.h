@@ -157,6 +157,7 @@
     X(NoLaneDucks, "NO LANE DUCKS YET")                     \
     X(LaneIsPump, "LANE # PUMPS OTHERS")                    \
     X(PumpDepthOff, "PUMP'S PAGE: DEPTH 0")                 \
+    X(IntoNeedsBoth, "NEEDS DELAY AND REVERB")              \
     X(StepHeld, "STEP # HELD")                              \
     X(LockStep, "LOCK STEP #")                              \
     X(LockOff, "LOCK OFF")                                  \
@@ -219,6 +220,7 @@
     X(ToLane, "@ > LANE #")                                 \
     X(NameNotKept, "@ NOT KEPT")                            \
     X(NameFound, "@ FOUND")                                 \
+    X(KnockKept, "YOUR KNOCK STAYS HERE")                   \
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
     X(LaneNowSynth, "LANE # NOW SYNTH")                     \
@@ -319,6 +321,7 @@
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
     X(NoSongCopied, "NO SONG COPIED: C ON ONE COPIES IT") \
     X(MoversBusy, "ALL FOUR ARE BUSY: SET ONE TO OFF") \
+    X(OldLfo, "OLD LFO HERE: CLEAR ITS LOCKS OR TAKE") \
     X(KitStays, "@ IS NOT ONE YOU KEPT: IT STAYS") \
     X(KitNameTaken, "NAME TAKEN: CHARACTER TYPES ANOTHER") \
     X(KitNeedsName, "NO NAME: CHARACTER TYPES ONE") \
@@ -376,7 +379,7 @@
     X(ExportFailed, "EXPORT FAILED") \
     X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING " DELETES A SONG") \
     X(ClearWorksBeside, GLYPH_RING " WORKS ON THE PAGES BESIDE: " GLYPH_RIGHT) \
-    X(NoPageBeside, "MAIN AND WIDTH HAVE NO PAGE")          \
+    X(NoPageBeside, "THAT KNOB HAS NO PAGE")                \
     X(ClearWorksOnSlots, GLYPH_RING " WORKS ON SLOTS: " GLYPH_RIGHT " GOES THERE") \
     X(NoCardOnKey, "KEY # IS EMPTY")
 

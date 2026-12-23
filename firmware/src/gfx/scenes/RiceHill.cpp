@@ -10,13 +10,16 @@ namespace {
 
 constexpr int kAcross = kWidth / kPx, kDown = kHeight / kPx;
 constexpr int kFoot = 186;                                      // the row the hill stands on, under the screen
+constexpr float kMeadow = 124.0f, kShore = 150.0f;              // the row it is worn down to at the most, and the one where the page begins to lie over it
 constexpr float kLeast = 7.0f, kNarrowest = 20.0f;              // art pixels: a step to be seen as one, and a paddy
 constexpr uint32_t kBank = 0x6c5038, kShine = 0xfff0d4, kShade = 0x34466c, kShadow = 0x3c6c58;
 
 struct Glide {
     float coarse, octaves, drive, corner, wet;   // octaves of samples held, columns
-    float tall[Heard::kSpan];           // the hill, 0..1 of the sound's share of it
+    float lowCut;                       // octaves over its least
+    float tall[Heard::kSpan];           // the hill, 0..1 of the sound's share of it, and under 0 where LOW CUT has worn it away
     float stands;                       // the egret's row
+    float peak;                         // the hill's highest row, as it has been for some time: WET counts up to it
 };
 Glide gGlide;
 
@@ -28,7 +31,8 @@ float heightAt(float x) {
     const float at = fmaxf(0.0f, fminf(x * ((float)Heard::kSpan / (float)kAcross) - 0.5f, (float)Heard::kSpan - 1.001f));
     const int i = (int)at;
     const float heard = between(gGlide.tall[i], gGlide.tall[i + 1], at - (float)i);
-    return roundFoot(x) - 114.0f + 12.0f * sinf(x * (1.0f / 52.0f) + 0.6f) + 58.0f * heard;
+    const float still = 114.0f - 12.0f * sinf(x * (1.0f / 52.0f) + 0.6f);   // its row when nothing is heard
+    return roundFoot(x) - (heard < 0.0f ? between(still, kMeadow + 0.15f * (still - 114.0f), unit(-heard)) : still - 58.0f * heard);
 }
 
 // The sky in the water: warm on the hill, cool at its foot
@@ -68,7 +72,8 @@ void egret(Canvas& cv, int x, int y) {
 
 void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& moves) {
     Glide& g = gGlide;
-    const float way = heard.opened() ? 1.0f : 1.0f - powf(0.62f, heard.dtMs() * 0.03f), up = heard.opened() ? 1.0f : 1.0f - powf(0.45f, heard.dtMs() * 0.03f);
+    const float way = heard.opened() ? 1.0f : 1.0f - powf(0.62f, heard.dtMs() * 0.03f), up = heard.opened() ? 1.0f : 1.0f - powf(0.45f, heard.dtMs() * 0.03f),
+                sink = heard.opened() ? 1.0f : 1.0f - powf(0.78f, heard.dtMs() * 0.03f);   // up with a hit at once, and down over 400 ms
     const auto go = [&](float& v, float where) { v += (where - v) * way; };
     go(g.coarse, to.coarse);
     go(g.drive, to.drive);
@@ -76,6 +81,7 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
     const float shut = log2f(20000.0f / fmaxf(to.corner, 100.0f)) * (1.0f / 4.8f);
     go(g.corner, 312.0f - 220.0f * shut - 16.0f * unit(24.0f * shut));   // (its first steps are where the hill is low)
     go(g.wet, to.wet);
+    go(g.lowCut, log2f(fmaxf(to.lowCut, Crush().lowCut) / Crush().lowCut));
 
     // the hill as it is heard: a pitch and its neighbours
     float loud[Heard::kSpan];
@@ -93,26 +99,38 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
             all += w;
         }
         const float heard = sum / all * (1.0f + 0.9f * g.drive), roof = 1.1f - 0.42f * g.drive;   // DRIVE: up against a roof, and flat there
-        g.tall[i] += ((heard < roof ? heard : roof) - g.tall[i]) * up;
+        // LOW CUT: its one pole's own curve, from the left
+        const float over = Crush().lowCut * exp2f(g.lowCut) / spectrum::pitchAt(2.0f * (float)i), worn = g.lowCut < 0.01f ? 0.0f : 1.25f * unit(g.lowCut * 2.0f) * (1.0f - 1.0f / sqrtf(1.0f + over * over));
+        const float where = (heard < roof ? heard : roof) * (1.0f - unit(worn)) - worn;
+        g.tall[i] += (where - g.tall[i]) * (where > g.tall[i] ? up : sink);
     }
+    float peak = 0.0f;
+    for (int x = 2; x < kAcross; x += 4) peak = fmaxf(peak, (float)kFoot - 16.0f - roundFoot((float)x) + heightAt((float)x));
+    g.peak += (peak - g.peak) * (heard.opened() ? 1.0f : 1.0f - powf(0.9f, heard.dtMs() * 0.03f));
 
     // how far it is from a smooth hill, and its steps
     const float fromBits = unit(g.coarse * 1.8f), fromRate = unit(g.octaves), rough = 1.0f - (1.0f - fromBits) * (1.0f - fromRate);
     const float doubled = 2.4f * g.coarse * (0.3f + 0.7f * sqrtf(g.coarse));
     const Doubling step(kLeast, doubled), paddy(kNarrowest, 0.43f * g.octaves + 0.6f * fmaxf(doubled - 1.0f, 0.0f));
     const float tall = step.size;
-    const float filled = 30.0f * unit(20.0f * g.wet) + 106.0f * g.wet;   // how high the water has come: what the page's capsules lie over fills at once
+    // how high the water has come: what the page lies over fills at once, and from there WET is a share of the hill one sees
+    const float under = (float)kFoot - 16.0f - kShore, filled = under * unit(20.0f * g.wet) + g.wet * (g.peak - under) + 0.6f * tall * g.wet * g.wet * g.wet * g.wet;
     const bool dry = rough * g.wet < 0.01f;
-    const int levels = dry ? 0 : (int)(filled / tall) + 1;
-    // How much water level `n` has. WET lets it in from the foot up; what BITS and RATE do begins at the top: at 11 bits a few steps, at 9 half the
+    const int levels = dry ? 0 : (int)(filled / tall) + 2;
+    // How much water level `n` has. WET lets it in from the foot up; what BITS and RATE do begins at the top of the hill as it stands: at 11 bits a few steps, at 9 half the
     // hill, at 7 all of it. In eighths, so a step is not painted anew in every picture of a turn.
     const float line = 0.80f - 0.35f * rough - 0.7f * rough * rough * rough * rough;
-    const auto fullAt = [&](int n) { return (float)nearest(8.0f * unit(filled / tall - (float)n) * unit(((float)n * tall * (1.0f / 140.0f) - line) * 4.0f)) * 0.125f; };
+    const float ofHill = 0.8f / fmaxf(g.peak, 20.0f);
+    const auto fullAt = [&](int n) { return (float)nearest(8.0f * unit(filled / tall - (float)n + 1.0f) * unit(((float)n * tall * ofHill - line) * 4.0f)) * 0.125f; };
     constexpr float kSeen = 0.02f;
-    // TONE's shade: it lies on the hill from the right, and its edge leans
-    const auto shadeAt = [&](float row) { return g.corner + ((float)kFoot - row) * 0.5f; };
+    // What LOW CUT takes away there is nothing left of to step: no paddies there, but grass
+    const float ends = log2f(1200.0f / Crush().lowCut);
+    const float meadow = g.lowCut < 0.01f ? 0.0f : g.lowCut / ends * 260.0f + 20.0f * unit(4.0f * g.lowCut);
+    // TONE's shade: it lies on the hill from the right, and its edge leans. With the last of WET it draws back off the hill
+    const float off = 1.0f - unit(5.0f * g.wet), corner = g.corner + ((float)kAcross + 20.0f - g.corner) * off * off;
+    const auto shadeAt = [&](float row) { return corner + ((float)kFoot - row) * 0.5f; };
 
-    const int sere = nearest(16.0f * g.drive) * 13;   // in steps, so that a click paints the hill once
+    const int sere = nearest(32.0f * g.drive) * 13 / 2;   // in steps, so that a click paints the hill once
     const uint32_t grassy = mix(0xc87c34, 0x4c8c48, sere), deep = mix(0xa4582c, 0x3f7a42, sere), tips = mix(0xffc44c, 0xc8e468, sere);
     int16_t *const top = gColumns.a, *const foot = gColumns.b, *const lo = gColumns.a + kAcross;   // (they hold a value a screen pixel, three times what a hill needs)
     for (int pass = 0; pass < 2; ++pass) {   // count-ok: the hill's outline is known when all its levels are, and it lies under them
@@ -120,7 +138,7 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
         for (int n = 0; n < levels; ++n) {
             if (fullAt(n) < kSeen) continue;
             const bool odd = n & 1;
-            const float high = (float)n * tall * (1.0f / 110.0f), gone = step.goneAt(high), stands = (float)n - (odd ? gone : 0.0f), from0 = (float)n - 0.5f - (odd ? 0.0f : 0.5f * gone);   // in steps
+            const float high = (float)n * tall * ofHill * 1.25f, gone = step.goneAt(high), stands = (float)n - (odd ? gone : 0.0f), from0 = (float)n - 0.5f - (odd ? 0.0f : 0.5f * gone);   // in steps
             const float near = stands * tall * (1.0f / 140.0f), full = fullAt(n), shift = (float)(((n << step.twice) * 47) % 80) - 40.0f;
             const float seen = tall * (1.0f + gone);
             const uint32_t grass = near > 0.55f ? grassy : deep, c = mix(skyIn(near), grass, nearest(255.0f * full)), dull = mix(kShade, c, nearest(150.0f * full)), edge = mix(kBank, grass, nearest(255.0f * full)), light = mix(kShine, c, nearest(190.0f * full * (odd ? 1.0f - gone : 1.0f) * unit((seen - 7.5f) * 0.2f)));
@@ -134,6 +152,11 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
                 cv.fill(left, was * kPx, w, wet * kPx, dark ? dull : c);
                 if (seen > 7.6f) cv.fill(left, was * kPx, w, kPx, dark ? c : light);
                 if (rows > wet) cv.fill(left, (was + wet) * kPx, w, (rows - wet) * kPx, edge);
+                if (wet < 4 || x - from < 14) return;
+                const uint32_t of = (uint32_t)(n * 7 + (int)middle) * 2654435761u;   // a glint a paddy: it opens, drifts and closes, each in its own time
+                const float t = (float)((moves.runMs + (of >> 20)) % 2400u) * (1.0f / 2400.0f), open = sinf(t * kPi);
+                const int wide = nearest(9.0f * open * open), gx = from + 2 + (int)((of >> 8) % (uint32_t)(x - from - 12)) + nearest(3.0f * t);
+                if (wide > 1) cv.fill((gx + (9 - wide) / 2) * kPx, (was + 1 + (int)((of >> 4) % 2u)) * kPx, wide * kPx, kPx, mix(kShine, c, nearest(200.0f * full)));
             };
             for (int x = 0; x <= kAcross; ++x) {
                 int now = kDown, till = 0;
@@ -141,10 +164,12 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
                     const float at = middleOf(x, paddy, paddy.goneAt(high), shift);
                     if (at != middle) {
                         middle = at;
-                        const float in = fmaxf(0.0f, fminf(at, (float)kAcross - 1.0f)), h = n ? heightAt(in) / tall - from0 : 1.0f;   // over 0: it stands; the sound lifts it there
+                        const float in = fmaxf(0.0f, fminf(at, (float)kAcross - 1.0f));
+                        const auto over = [&](float x) { return heightAt(fmaxf(0.0f, fminf(x, (float)kAcross - 1.0f))) / tall - from0; };
+                        const float h = n ? fminf(over(in), fmaxf(over(in - paddy.size), over(in + paddy.size))) : 1.0f;   // over 0: it stands; the sound lifts it there, never alone
                         y = h <= 0.0f ? kDown : nearest(roundFoot(in) - tall * (stands - 1.0f + unit(3.0f * h)));
                     }
-                    now = y;
+                    now = (float)x < meadow - 0.4f * (float)(kFoot - y) ? kDown : y;
                     till = now + water + bank < top[x] ? now + water + bank : top[x];
                 }
                 if (now != was || till != end || ((float)x > shadeAt((float)now)) != dark || x == kAcross) {
@@ -171,16 +196,16 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
         cv.columns(0, top, foot, gColumns.pick, kAcross, grassy, grassy, kPx);
         for (int x = 0; x < kAcross; ++x) lo[x] = (int16_t)(top[x] + 25 * kPx < kHeight ? top[x] + 25 * kPx : kHeight);
         cv.columns(0, lo, foot, gColumns.pick, kAcross, deep, deep, kPx);
-        for (int i = 0; i < 40; ++i) {   // count-ok: tufts, they stay where they are
-            const int x = (i * 83 + 11) % (kAcross - 4) + 2, y = 70 + i * 47 % 107;
+        for (int i = 0; i < 40; ++i) {   // count-ok: tufts, the wind goes over them
+            const int x = (i * 83 + 11) % (kAcross - 4) + 2 + nearest(1.2f * sinf((float)(moves.runMs % 3142u) * 0.002f + (float)i * 2.4f)), y = 70 + i * 47 % 107;
             if (y * kPx > top[x] + 6 * kPx) cv.fill(x * kPx, y * kPx, 2 * kPx, kPx, tips, 150);
         }
         for (int x = 0; x < kAcross; ++x) foot[x] = (int16_t)(top[x] + 2 * kPx);
         cv.columns(0, top, foot, gColumns.pick, kAcross, tips, tips, kPx);
-        if (g.corner < (float)kAcross - 1.0f && g.wet > 0.02f) {
-            const int first = nearest(fmaxf(g.corner, 0.0f));
+        if (corner < (float)kAcross - 1.0f) {
+            const int first = nearest(fmaxf(corner, 0.0f));
             for (int x = first; x < kAcross; ++x) {
-                const int y = kPx * nearest((float)kFoot - ((float)x - g.corner) * 2.0f);
+                const int y = kPx * nearest((float)kFoot - ((float)x - corner) * 2.0f);
                 top[x] = (int16_t)(y > top[x] ? y < kHeight ? y : kHeight : top[x]);
                 foot[x] = (int16_t)kHeight;
             }

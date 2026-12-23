@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The append-only id check (contract §0; audit-plan "Registries"). Holds every committed id list to main's copy:
-  - the unit:: list in firmware/src/core/Id.h and the purpose:: list in firmware/src/core/Random.h: `constexpr UnitId Name = N;`, ids unique, above 0 and rising;
+  - the unit:: list in firmware/src/core/Id.h with the pictures' numbers in firmware/src/core/PictureId.h (one run of numbers in two files:
+    a new id in either is above every id main has in both, and a name may move between them with its number), and the purpose:: list in firmware/src/core/Random.h: `constexpr UnitId Name = N;`, ids unique, above 0 and rising;
     every name main has keeps its id (a retired unit keeps its line)
   - enums that files and scripts store by value (app::Key, core::InputKind, core::Origin, core::ProbeKind, core::Why): main's list is a prefix
   - tests/core/ids/*.ids, one `<key> <name>` line per id: main's lines are a prefix; keys unique
@@ -10,6 +11,7 @@ import json
 import os, re, subprocess, sys
 
 UNITS = "firmware/src/core/Id.h"
+PICTURES = "firmware/src/core/PictureId.h"   # the same namespace and the same run of numbers: check_shared()
 # Lists of named constants: (file, namespace, type). Same rules as units: unique, above 0, rising, a name keeps its value.
 LISTS = [(UNITS, "unit", "UnitId"), ("firmware/src/core/Random.h", "purpose", "uint8_t")]
 ENUMS = [("firmware/src/app/PanelState.h", "Key"), ("firmware/src/core/InputEvent.h", "InputKind"),
@@ -64,6 +66,27 @@ def check_units(old, new, what="unit"):
             errs.append(f"{what} {n} ({v}) was removed: keep its line, marked retired")
         elif have[n] != v:
             errs.append(f"{what} {n} was renumbered {v} -> {have[n]}")
+    return errs
+
+
+def check_shared(old, parts, what="unit"):
+    """Lists that share one run of numbers (`parts`, a list per file), against main's ids in all of them (`old`, or None)."""
+    errs = [e for part in parts for e in check_units(None, part, what)]
+    seen = {}
+    for part in parts:
+        for n, v in part:
+            if v in seen and seen[v] != n:
+                errs.append(f"{what} {n} reuses id {v} of {seen[v]}")
+            seen[v] = n
+    have = {n: v for part in parts for n, v in part}
+    was = dict(old or [])
+    for n, v in was.items():
+        if n not in have:
+            errs.append(f"{what} {n} ({v}) was removed: keep its line, marked retired")
+        elif have[n] != v:
+            errs.append(f"{what} {n} was renumbered {v} -> {have[n]}")
+    top = max(was.values(), default=0)
+    errs += [f"{what} {n} = {v}: a new id is above every id of both files ({top} is taken)" for n, v in have.items() if n not in was and v <= top]
     return errs
 
 
@@ -138,6 +161,11 @@ def run(root):
         new = parse_units(read(path), ns, typ)
         if not new:
             errs.append(f"{path}: namespace {ns} has no `constexpr {typ} Name = N;` lines")
+        if path == UNITS:   # with the pictures' numbers, as one list
+            olds = [at(root, ref, f) for f in (UNITS, PICTURES)]
+            old = [x for o in olds if o for x in parse_units(o, ns, typ)]
+            errs += check_shared(old if any(olds) else None, [new, parse_units(read(PICTURES), ns, typ)], ns)
+            continue
         old = at(root, ref, path)
         errs += check_units(parse_units(old, ns, typ) if old else None, new, ns)
     for path, name in ENUMS:
@@ -171,6 +199,14 @@ def self_test():
         ("units: renumbered", check_units(base, u("constexpr UnitId Cathode = 1;\nconstexpr UnitId Sample = 3;")), True),
         ("units: reused", check_units(None, u("constexpr UnitId A = 1;\nconstexpr UnitId B = 1;")), True),
         ("units: zero", check_units(None, u("constexpr UnitId A = 0;")), True),
+        ("shared: a picture moves to its own file", check_shared(u("constexpr UnitId A = 1;\nconstexpr UnitId Pic = 2;\nconstexpr UnitId B = 3;"),
+                                                         [u("constexpr UnitId A = 1;\nconstexpr UnitId B = 3;"), u("constexpr UnitId Pic = 2;")]), False),
+        ("shared: new ids in both", check_shared(u("constexpr UnitId A = 1;"), [u("constexpr UnitId A = 1;\nconstexpr UnitId B = 3;"), u("constexpr UnitId Pic = 2;")]), False),
+        ("shared: the same id in both", check_shared(None, [u("constexpr UnitId A = 1;"), u("constexpr UnitId Pic = 1;")]), True),
+        ("shared: a new id under main's top", check_shared(u("constexpr UnitId A = 1;\nconstexpr UnitId B = 5;"),
+                                                    [u("constexpr UnitId A = 1;\nconstexpr UnitId B = 5;"), u("constexpr UnitId Pic = 3;")]), True),
+        ("shared: lost in the move", check_shared(u("constexpr UnitId A = 1;\nconstexpr UnitId Pic = 2;"), [u("constexpr UnitId A = 1;"), []]), True),
+        ("shared: renumbered in the move", check_shared(u("constexpr UnitId A = 1;\nconstexpr UnitId Pic = 2;"), [u("constexpr UnitId A = 1;"), u("constexpr UnitId Pic = 3;")]), True),
         ("units: not rising", check_units(None, u("constexpr UnitId A = 2;\nconstexpr UnitId B = 1;")), True),
         ("purposes: renumbered", check_units(parse_units("namespace purpose { constexpr uint8_t P = 1; }", "purpose", "uint8_t"),
                                              parse_units("namespace purpose { constexpr uint8_t P = 2; }", "purpose", "uint8_t"), "purpose"), True),

@@ -28,6 +28,7 @@ target_compile_definitions(fw_dsp_config INTERFACE NEMESIS_FORK_EXACT=1 NEMESIS_
 # Under emcmake: only the kernel folders, the same sources and goldens as the host, run by ctest under node (the toolchain's emulator).
 # CI's WASM tier (T3) runs this: a world's hit list or an engine's render that differs from the host's goldens fails there.
 #   emcmake cmake -S tests -B build-kernels && cmake --build build-kernels && ctest --test-dir build-kernels --output-on-failure
+include(${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/sources.cmake)   # FW_MODEL_SRCS, FW_APP_SRCS, FW_GFX_SRCS, FW_LANE_FX_SRCS
 if(EMSCRIPTEN)
     include(kernels.cmake)
     return()
@@ -36,6 +37,7 @@ endif()
 # The engine registry and its rows (and what they draw with): the factory builders hand the model engines::paramsOf (X04's flip); the UI targets link them too (X05)
 file(GLOB _engine_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/FontBits.cpp)
+list(APPEND _engine_srcs ${FW_LANE_FX_SRCS})
 # a UI target builds a factory project, so it links the registry and the DSP the engines draw on
 function(with_engines t)
     target_sources(${t} PRIVATE ${_engine_srcs})
@@ -55,15 +57,14 @@ add_test(NAME midi COMMAND midi_test)
 enable_language(C)
 set(FF ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/platform/FatFs)
 set(FW ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-include(${FW}/sources.cmake)   # FW_MODEL_SRCS, FW_APP_SRCS, FW_GFX_SRCS
 # The engine registry and its rows: the factory builders and the project file hand the model engines::paramsOf (X04's type flip)
 file(GLOB FW_ENGINES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
 # (they build on the DSP fork's headers, as fw_dsp_config gives them, in whichever target lists them)
 set(FW_ENGINES_PROPS INCLUDE_DIRECTORIES "${FORK_DSP}/include")   # (the target's fw_dsp_config gives the fork's definitions)
-set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
+set_source_files_properties(${FW_ENGINES} ${FW_LANE_FX_SRCS} PROPERTIES ${FW_ENGINES_PROPS})
 # ... and the world registry, which the sequencer runs (W00): every target that lists the engines gets it, faces and the Canvas they draw on included
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)
-list(APPEND FW_ENGINES ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp ${FW}/gfx/FontBits.cpp)
+list(APPEND FW_ENGINES ${FW_LANE_FX_SRCS} ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp ${FW}/gfx/FontBits.cpp)
 add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/board/Session.cpp ${FW}/app/HotSet.cpp ${FW}/app/SampleCache.cpp ${FW}/gfx/Backdrop.cpp ${FW_MODEL_SRCS} ${FW_ENGINES} ${FW}/app/ProjectFile.cpp
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
@@ -224,7 +225,7 @@ add_test(NAME cards COMMAND cards_test)
 # NMPJ, the v10 project file (firmware/src/app/ProjectFile.*, app::v10; cutover X02 #136) on the real registries, and its loader fuzzer: a
 # deterministic mutation run sized for CI, under the address and undefined-behaviour sanitizers (tests/fuzz/fuzz_project.cpp; DBOY_FUZZ_ITERS).
 file(GLOB _v10_file_engines CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
-set(_v10_file_srcs ../firmware/src/app/ProjectFile.cpp ${FW_MODEL_SRCS} ${_v10_file_engines})
+set(_v10_file_srcs ../firmware/src/app/ProjectFile.cpp ${FW_MODEL_SRCS} ${_v10_file_engines} ${FW_LANE_FX_SRCS})
 add_executable(project_file_v10_test storage/test_project_file_v10.cpp ${_v10_file_srcs})
 target_include_directories(project_file_v10_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(project_file_v10_test PRIVATE fw_dsp_config)
@@ -288,13 +289,22 @@ target_compile_definitions(screens_golden_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_G
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screens_golden COMMAND screens_golden_test)
 
-# The evening shore (app/UiKnock.cpp), the knock's page, a staged option (tests/app/test_knock_page.cpp)
+# The evening shore (app/UiKnock.cpp), the knock's page, a staged option (tests/app/test_knock_page.cpp). Every test of a staged page has all of them on,
+# as the build that is tried on the board does: one more copy of the whole panel, not one an option
 add_executable(knock_page_test app/test_knock_page.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(knock_page_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(knock_page_test)
-target_compile_definitions(knock_page_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1)
+target_compile_definitions(knock_page_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1 DBOY_FINDS=1)
 target_compile_options(knock_page_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME knock_page COMMAND knock_page_test)
+
+# What the shore shows once everything is found: it takes both staged options (tests/app/test_porch.cpp)
+add_executable(porch_test app/test_porch.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(porch_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(porch_test)
+target_compile_definitions(porch_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1 DBOY_FINDS=1)
+target_compile_options(porch_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME porch COMMAND porch_test)
 
 # Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_first_time.cpp)
 add_executable(fonts_test app/test_fonts.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
@@ -323,7 +333,7 @@ add_test(NAME first_time COMMAND first_time_test)
 add_executable(finds_test app/test_finds.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(finds_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(finds_test)
-target_compile_definitions(finds_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_FINDS=1)
+target_compile_definitions(finds_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1 DBOY_FINDS=1)
 target_compile_options(finds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME finds COMMAND finds_test)
 
@@ -455,7 +465,7 @@ target_compile_options(theatre_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME theatre COMMAND theatre_test)
 
 # The effects' own places (gfx/scenes/EffectScenes.h).
-add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/RiceHill.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/CiderPress.cpp ../firmware/src/gfx/scenes/SunField.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/RiceHill.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/CiderPress.cpp ../firmware/src/gfx/scenes/SunField.cpp ../firmware/src/gfx/scenes/Fountains.cpp ../firmware/src/gfx/scenes/Lavender.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(effect_scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(effect_scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME effect_scenes COMMAND effect_scenes_test)
@@ -495,9 +505,10 @@ set(FW_DSP_SRCS ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/CompEffect.cpp ${
 add_library(fw_dsp STATIC ${FW_DSP_SRCS})
 target_link_libraries(fw_dsp PUBLIC fw_dsp_config)
 
+file(GLOB FX_LANE_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/fx/lane/*.cpp)   # a lane's effects: a new one is a file
 add_executable(render_song app/render_song.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES}
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
-    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp)
+    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
 target_sources(render_song PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(render_song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(render_song PRIVATE fw_dsp)
@@ -526,7 +537,7 @@ add_test(NAME starter_level COMMAND starter_level_test)
 # the knock (DBOY_KNOCK) is heard across the water in every Starter, on a small speaker too
 add_executable(knock_level_test app/test_knock_level.cpp ${_render_srcs})
 target_include_directories(knock_level_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(knock_level_test PRIVATE DBOY_KNOCK=1)
+target_compile_definitions(knock_level_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1)
 target_link_libraries(knock_level_test PRIVATE fw_dsp)
 target_compile_options(knock_level_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME knock_level COMMAND knock_level_test)
@@ -542,6 +553,11 @@ add_executable(card_kit app/card_kit.cpp ../firmware/src/audio/WaveBanks.cpp $<F
 target_include_directories(card_kit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_link_libraries(card_kit PRIVATE fw_dsp)
 target_compile_options(card_kit PRIVATE -Wall -Wextra -Wno-unused-parameter)
+# What writes those kits, without the instrument (app/kit_card.cpp)
+add_executable(kit_card app/kit_card.cpp ${_v10_file_srcs})
+target_include_directories(kit_card PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(kit_card PRIVATE fw_dsp_config)
+target_compile_options(kit_card PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # The card's made files, which are not in git (content/made): made again when their data or the format moves, before
 # whatever reads them. Outside this build, tools/card_files.py asks for them. The tools write .made, the list of what they made, last.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -552,10 +568,10 @@ if(DEFINED ENV{SLICES})   # one slice of the build (tools/ccache_slice.sh) links
 endif()
 file(GLOB _pack_tags CONFIGURE_DEPENDS ${_repo}/content/packs/*/Sample/*/TAGS.TXT)
 add_custom_command(OUTPUT ${_repo}/content/made/kits/.made
-    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:card_kit> PRESET_LAB=$<TARGET_FILE:preset_lab> ${_card_python} ${_repo}/tools/card_kits.py gen
-    DEPENDS card_kit preset_lab ${_repo}/content/kits/card.json ${_repo}/content/kits/factory.json ${_repo}/content/deck/cards.json ${_repo}/content/engines/presets.json
+    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:kit_card> PRESET_LAB=$<TARGET_FILE:preset_lab> ${_card_python} ${_repo}/tools/card_kits.py gen
+    DEPENDS kit_card preset_lab ${_repo}/content/kits/card.json ${_repo}/content/kits/factory.json ${_repo}/content/deck/cards.json ${_repo}/content/engines/presets.json
             ${_repo}/content/phrases/factory.json ${_pack_tags} ${_repo}/tools/card_kits.py ${_repo}/tools/starters.py ${_repo}/tools/engine_presets.py
-            ${_repo}/tools/phrase_level.py ${_repo}/tools/kept.py ${_repo}/tools/prs.py ${_repo}/tools/sound_places.py
+            ${_repo}/tools/phrase_level.py ${_repo}/tools/kept.py ${_repo}/tools/prs.py ${_repo}/tools/sound_places.py ${_repo}/tools/movers.py
     VERBATIM)
 add_custom_command(OUTPUT ${_repo}/content/made/phrases/.made
     COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${_card_python} ${_repo}/tools/phrases.py card
@@ -613,7 +629,7 @@ set_tests_properties(bank_preset PROPERTIES FIXTURES_REQUIRED banks_small)
 
 add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES}
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
-    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp)
+    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
 target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(audio_test PRIVATE fw_dsp)
@@ -662,7 +678,7 @@ target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ${FW_MODEL_SRCS} ${FW_ENGINES}
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp
-    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp)
+    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
 add_library(fw_dsp_exact STATIC ${FW_DSP_SRCS})
 target_link_libraries(fw_dsp_exact PUBLIC fw_dsp_config)
 target_compile_options(fw_dsp_exact PRIVATE -ffp-contract=off)
@@ -764,7 +780,7 @@ target_compile_options(memory_march_test PRIVATE -Wall -Wextra)
 add_test(NAME memory_march COMMAND memory_march_test)
 
 # A board session: which run a start goes on with, and the view tour (firmware/src/board/SessionViews.h) walked on the host panel
-add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionViews.cpp
+add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionViews.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS}
     ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionParts.cpp
                $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -793,7 +809,7 @@ endif()
 # rate as the board has them, single-precision literals. A cost bench (ns here, instructions under callgrind) and the render a
 # cost change is held to: fx_cost_render compares it with tests/fx/golden (60 dB, the "same sound" line of design section 12.3).
 set(FX_SRCS ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp
-    ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/engines/Colour.cpp)
+    ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp ../firmware/src/engines/Colour.cpp)
 set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/DelayCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/GampEffect.cpp
     ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp_float STATIC ${FX_DSP_SRCS})
@@ -825,12 +841,35 @@ add_executable(fx_comp fx/fx_comp.cpp ../firmware/src/fx/FxComp.cpp ${FORK_DSP}/
 target_compile_options(fx_comp PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_comp PRIVATE fw_dsp_float)
 add_test(NAME fx_comp COMMAND fx_comp)
-file(GLOB FX_LANE_SRCS CONFIGURE_DEPENDS ../firmware/src/fx/lane/*.cpp)
-add_executable(lane_fx fx/lane_fx.cpp ${FX_LANE_SRCS})   # the effects a lane holds: any order, any WET, no click, as loud as dry
+add_executable(lane_fx fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # the effects a lane holds: any order, any WET, no click, as loud as dry
 target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
 add_test(NAME lane_fx COMMAND lane_fx)
+add_executable(lane_rack fx/lane_rack.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the slots in the section: only their lane, before the fader and the sends
+target_include_directories(lane_rack PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(lane_rack PRIVATE FX_HALF_RATE=1)
+target_compile_options(lane_rack PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(lane_rack PRIVATE fw_dsp_float)
+add_test(NAME lane_rack COMMAND lane_rack)
+add_executable(lane_scope fx/lane_scope.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp ../firmware/src/gfx/Spectrum.cpp)   # the sound a page reads: each lane's own, before the fader; nothing runs unasked
+target_include_directories(lane_scope PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(lane_scope PRIVATE FX_HALF_RATE=1)
+target_compile_options(lane_scope PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(lane_scope PRIVATE fw_dsp_float)
+add_test(NAME lane_scope COMMAND lane_scope)
+add_executable(lane_strip fx/lane_strip.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # LOW, MID, HIGH and COMP of a lane: untouched at 0, each its own part, no click, as loud as before
+target_include_directories(lane_strip PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(lane_strip PRIVATE FX_HALF_RATE=1)
+target_compile_options(lane_strip PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(lane_strip PRIVATE fw_dsp_float)
+add_test(NAME lane_strip COMMAND lane_strip)
+add_executable(mix_finish fx/mix_finish.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the mix's DRIVE, BITS and RATE, and INTO REVERB: off nothing runs, a turn never clicks
+target_include_directories(mix_finish PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(mix_finish PRIVATE FX_HALF_RATE=1)
+target_compile_options(mix_finish PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(mix_finish PRIVATE fw_dsp_float)
+add_test(NAME mix_finish COMMAND mix_finish)
 add_executable(fx_tone fx/fx_tone.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/app/FxParams.cpp)   # LOW, MID and HIGH: untouched at 0, each its own part, no click
 target_include_directories(fx_tone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 add_test(NAME fx_tone COMMAND fx_tone)
@@ -850,6 +889,12 @@ target_compile_definitions(fx_tails PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_tails PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_tails PRIVATE fw_dsp_float)
 add_test(NAME fx_tails COMMAND fx_tails)
+add_executable(fx_presets fx/fx_presets.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp ../firmware/src/app/FxPresets.cpp)   # the shared effects' presets: as loud as each other, and each another sound
+target_include_directories(fx_presets PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_presets PRIVATE FX_HALF_RATE=1)
+target_compile_options(fx_presets PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_presets PRIVATE fw_dsp_float)
+add_test(NAME fx_presets COMMAND fx_presets)
 add_executable(fx_switch fx/fx_switch.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # model changes under sound: no click, no stale tail
 target_include_directories(fx_switch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_switch PRIVATE FX_HALF_RATE=1)
@@ -902,6 +947,12 @@ target_include_directories(mover_lanes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 target_compile_options(mover_lanes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(mover_lanes_test PRIVATE fw_dsp)
 add_test(NAME mover_lanes COMMAND mover_lanes_test)
+# PRISM's old LFO becomes a mover as its sound loads (firmware/src/app/OldLfo.h, W100): how near it lands, each destination and shape.
+add_executable(prism_lfo_test audio/test_prism_lfo.cpp ${_pool_srcs} ../firmware/src/app/DemoSet.cpp)
+target_include_directories(prism_lfo_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_options(prism_lfo_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(prism_lfo_test PRIVATE fw_dsp)
+add_test(NAME prism_lfo COMMAND prism_lfo_test)
 
 # A mover's waves (firmware/src/audio/MoverWave.h, W100): range, joins, the transport's place, runs from a note, the counted dice.
 add_executable(mover_wave_test audio/test_mover_wave.cpp)

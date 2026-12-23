@@ -83,5 +83,10 @@ void Passing::draw(Canvas& cv, const int16_t* ys, int floor, uint32_t c) const {
     if (b - a >= kPx) cv.curve(a, ys + a, b - a, 7, c);
 }
 
+float stair(float at, float tall, float hard) {
+    const float n = at / tall, k = floorf(n), edge = 0.5f + (n - k - 0.5f) * (1.0f + 11.0f * hard);   // the edge is half way between two floors
+    return tall * (k + (edge < 0.0f ? 0.0f : edge > 1.0f ? 1.0f : edge));
+}
+
 }  // namespace scenes
 }  // namespace gfx

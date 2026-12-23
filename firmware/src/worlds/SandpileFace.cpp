@@ -6,6 +6,7 @@
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
+#include "worlds/Mine.h"
 #include "worlds/Q15Sine.h"
 #include "worlds/Sandpile.h"
 
@@ -160,7 +161,7 @@ void lizard(gfx::Canvas& c, int leap) {
 }
 
 // The hopper on its trolley at x, and the grain it let go, `fall` (Q8) of the way down to y (0: none yet).
-void hopper(gfx::Canvas& c, int x, int fall, int y) {
+void hopper(gfx::Canvas& c, int x, int fall, int y, uint32_t sand) {
     c.fill(x - 12, 69, 24, 6, 0x2c1418);                    // trolley
     c.fill(x - 9, 72, 18, 3, 0xc8845a);
     c.fill(x - 1, 75, 3, 24, 0xe6c48e);                     // its rope
@@ -168,11 +169,11 @@ void hopper(gfx::Canvas& c, int x, int fall, int y) {
     c.fill(x - 9, 99, 18, 12, 0x6a3826);
     c.fill(x - 9, 99, 3, 12, 0xc8845a);
     c.fill(x - 6, 114, 12, 6, 0x2c1418);
-    if (fall <= 0) { c.fill(x - 9, 96, 18, 3, kGrainC); return; }   // heaped, waiting
+    if (fall <= 0) { c.fill(x - 9, 96, 18, 3, sand); if (sand != kGrainC) c.fill(x - 9, 99, 18, 12, sand); return; }   // heaped, waiting
     const int at = kHopperY + (int)((int64_t)(y - kHopperY) * fall * fall >> 16);   // it gathers speed
     const int tail = at - kHopperY < 48 ? at - kHopperY : 48;
-    c.fill(x - 1, at - tail, 3, tail, kGrainC, 130);
-    clod(c, x, at, 12);
+    c.fill(x - 1, at - tail, 3, tail, sand, 130);
+    clod(c, x, at, 12, 255, sand);
 }
 }   // namespace
 
@@ -192,12 +193,16 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     for (int ch = kSlip; ch <= kSlump && !in.part[own]; ++ch) own = in.part[ch] ? ch : own;   // nobody plays the band it started in: a band somebody does
     const uint32_t slide = in.part[own] ? in.part[own] : kNoLane;
     const int drained = s.dust < kWakeTicks ? 0 : 1 + (s.dust - kWakeTicks) / kDrainTicks;
+    // the ground the selected lane listens to, as wide as what it hears: a slip of four cells, a slide of sixteen, a slump of them all
+    const int reach = in.channel == kSlip ? 2 : in.channel == kSlide ? 4 : in.channel == kSlump ? kSide : 0;
     for (int r = 0; r < n; ++r)
         for (int x = 0; x < n; ++x) {
             const int age = bit(s.wakeLo, r, x, n) + 2 * bit(s.wakeHi, r, x, n) - drained;
             ground(c, lo + r, lo + x, age > 0 ? slide : kPad, kWakeAlpha[age > 0 ? age : 0]);
+            if (age <= 0 && 2 * r - n + 1 < reach && n - 1 - 2 * r < reach && 2 * x - n + 1 < reach && n - 1 - 2 * x < reach) ground(c, lo + r, lo + x, mineIn(in), 210);
         }
     if (s.dropAge < kLandTicks) ground(c, cellR(s.lastDrop), cellC(s.lastDrop), laneCol(kGrain), 255);
+    if (in.channel == kGrain) ground(c, cellR(s.aim != kNoAim ? s.aim : s.lastDrop), cellC(s.aim != kNoAim ? s.aim : s.lastDrop), mineIn(in), 255);   // or the one cell the next grain is for
     if (s.aim != kNoAim) {
         const int r = cellR(s.aim), w = kSpan16[r] / 16 - A::kPx;
         c.stroke(siteX(r, cellC(s.aim)) - w / 2, siteY(r) - kDeep[r] + 6, w, kDeep[r], 2, kGrainC, false, 230);
@@ -235,15 +240,16 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
 
     // the hopper: on its way to the next site, then letting the grain go
     const int from = siteX(cellR(s.lastDrop), cellC(s.lastDrop));
+    const uint32_t sand = in.channel == kGrain ? mineIn(in) : kGrainC;
     if (s.aim == kNoAim) {
-        hopper(c, from, 0, 0);
+        hopper(c, from, 0, 0, sand);
     } else {
         constexpr int kSlideTicks = cap::kTicksPerStep / 2;
         const int r = cellR(s.aim), to = siteX(r, cellC(s.aim));
         const int go = s.aimAge || u >= kSlideTicks ? 256 : u * 256 / kSlideTicks, soft = go * go * (768 - 2 * go) >> 16;   // eased both ends
         const int start = s.aimAge ? 0 : kSlideTicks;
         const int fall = s.aimIn == 1 && u > start ? (u - start) * 256 / (cap::kTicksPerStep - start) : 0;
-        hopper(c, from + (to - from) * soft / 256, fall, siteY(r) - kTerrace[r]);
+        hopper(c, from + (to - from) * soft / 256, fall, siteY(r) - kTerrace[r], sand);
     }
     if (s.rolled && s.dropAge < kFlyTicks) {   // off the dam: it bounces away
         const int r = cellR(s.lastDrop), t = s.dropAge;

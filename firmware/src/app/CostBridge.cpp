@@ -9,7 +9,8 @@ namespace snd = audio::sounds;
 static_assert(kSounds + 1 <= cost::kMaxRows, "the degrade ladder has a row per sound and one for the shared effects");
 
 const char* const kActionNames[] = {"release oldest voice", "amp to lite", "amp off",
-                                    "delay off", "reverb off", "chorus off", "compressor off", "less detail"};
+                                    "delay off", "reverb off", "chorus off", "compressor off", "less detail", "effects to lite", "an effect off"};
+static_assert(sizeof(kActionNames) / sizeof(kActionNames[0]) == (size_t)cost::Action::Count, "a name for every action");
 
 // One half of a lane's detail rungs (cost::Action::Detail), cumulative: what is left to pay after each, and the shed mask it means. A rung that
 // saves next to nothing (under kWorth) is folded into the next: the sound would lose something and the load would not notice.
@@ -29,14 +30,20 @@ static float moverUnits(const Sound& so) {
     if (moved(so.movers, cap::kMovers, MTGT_LEVEL) || moved(so.movers, cap::kMovers, MTGT_PAN)) u += cost::kMoverGain;
     return u;
 }
-// COLOUR's (bits, rate, drive, filter quality), for the lane, with its movers
+// A lane's LOW, MID, HIGH and COMP: not given up either
+static float stripUnits(const Sound& so) {
+    bool on = false;
+    for (int i = 0; i < kMoverTargetsEnd - MTGT_LOW; ++i) on = on || so.colour[engines::colour::LOW + i] || moved(so.movers, cap::kMovers, (uint8_t)(MTGT_LOW + i));
+    return on ? cost::kStrip : 0.0f;
+}
+// COLOUR's (bits, rate, drive, filter quality), for the lane, with its movers and its strip
 static Rungs colourRungs(const Sound& so) {
     namespace col = engines::colour;
     Rungs r;
     r.cost[0] = col::costOf(so.colour, 0);
     for (int k = 1; k <= col::kShedRungs; ++k) r.add(col::costOf(so.colour, (uint8_t)((1u << k) - 1)), k);
-    if (const float movers = moverUnits(so); movers > 0.0f)
-        for (int k = 0; k <= r.n; ++k) r.cost[k] += movers;
+    if (const float held = moverUnits(so) + stripUnits(so); held > 0.0f)
+        for (int k = 0; k <= r.n; ++k) r.cost[k] += held;
     return r;
 }
 // ...and an engine row's own shed() rungs, for a voice (nullptr: the sampler, costed by its voices)
@@ -53,6 +60,9 @@ static Rungs engineRungs(const Sound& so, const engines::EngineDesc* row) {
         row->shed(b, (uint8_t)((1u << k) - 1));   // (each rung on the one before, no fresh copy: a mask holds the ones below it)
         r.add(row->cost(b), k);
     }
+    bool turned = moved(so.movers, cap::kMovers, MTGT_PITCH);
+    for (int i = 0; i < cap::kListenPoints; ++i) turned |= moved(so.movers, cap::kMovers, (uint8_t)i);
+    for (int k = 0; k <= r.n && turned; ++k) r.cost[k] += cost::kMoverVoice;
     return r;
 }
 // The two as the ladder walks them: COLOUR's first, then the row's.
@@ -109,6 +119,7 @@ uint8_t fxMaskOf(const Project& pj, uint32_t idleParts) {
         for (int s = 0; s < cap::kSendSlots; ++s)   // a sound's send s feeds the effect in slot s (X10b)
             if (sendOf(pj, p, s) > 0 || moved(pj.sounds[p].movers, cap::kMovers, (uint8_t)(MTGT_SEND_A + s))) m |= kSlotBit[clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1)];
     }
+    if ((m & cost::kFxDelay) && pj.fx.punch[kPunchInto] > 0) m |= cost::kFxReverb;   // INTO REVERB: what DELAY gives back wakes it
     if (pj.fx.comp[0] != 0) m |= cost::kFxComp;
     return m;
 }
@@ -147,7 +158,7 @@ void buildLadder(const Project& pj, const cost::PartDesc* sounds, Ladder& out) {
     cost::PartDesc parts[kSounds + 1];
     for (int i = 0; i < kSounds; ++i) {
         parts[i] = sounds[i];
-        if (snd::idleSound(pj, i)) { parts[i].voices = 1; parts[i].sampler = true; parts[i].amp = 0; }   // nothing to give up on it
+        if (snd::idleSound(pj, i)) { parts[i].voices = 1; parts[i].sampler = true; parts[i].amp = 0; parts[i].slotsHeld = 0; parts[i].slotsAt[0] = parts[i].slotsMore = 0.0f; }   // nothing to give up on it
     }
     parts[kSounds] = fxDesc(pj);   // the shared effects: the ladder's last "part"
     out.count = cost::buildLadderIn(parts, kSounds + 1, out.steps, cost::kMaxSteps);

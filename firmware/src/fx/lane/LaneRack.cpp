@@ -1,0 +1,61 @@
+#include "fx/lane/LaneRack.h"
+
+#include <cstring>
+
+#include "core/Cold.h"
+#include "memory/FirstFast.h"
+#include "nemesis/dsp/ForkConfig.h"   // NEMESIS_FORK_FAST_DATA (the board: DTCM)
+
+namespace fx {
+namespace lane {
+
+#ifdef NEMESIS_FORK_FAST_DATA
+alignas(LaneRack) NEMESIS_FORK_FAST_DATA static uint8_t room[sizeof(LaneRack)];
+#else
+constexpr uint8_t* room = nullptr;
+#endif
+static memory::FirstFast first{room, sizeof(LaneRack), alignof(LaneRack)};
+DBOY_COLD void* LaneRack::operator new(size_t bytes) { return first.take(bytes); }
+DBOY_COLD void LaneRack::operator delete(void* p) { first.give(p); }
+
+DBOY_COLD void LaneRack::init(float sr, uint32_t* lines, int n) {
+    pool_.init(sr, lines, n);
+    for (int l = 0; l < cap::kLanes; ++l) {
+        chain_[l] = LaneChain();
+        chain_[l].init(&pool_);
+        chain_[l].set(set_[l], bpm_);
+        look(l);
+    }
+}
+
+DBOY_COLD void LaneRack::set(int lane, const Settings& s) {
+    if (memcmp(&s, &set_[lane], sizeof s) == 0) return;
+    set_[lane] = s;
+    chain_[lane].set(s, bpm_);
+    look(lane);
+}
+
+DBOY_COLD void LaneRack::setBpm(float bpm) {
+    if (bpm == bpm_) return;
+    bpm_ = bpm;
+    for (int l = 0; l < cap::kLanes; ++l) chain_[l].set(set_[l], bpm);
+}
+
+bool LaneRack::ringing() const {
+    for (uint32_t m = busy_; m; m &= m - 1) if (chain_[__builtin_ctz(m)].ringing()) return true;
+    return false;
+}
+
+void LaneRack::process(int lane, float* l, float* r, int n, bool sounding) {
+    chain_[lane].process(l, r, n, sounding, (before_ >> lane) & 1u);
+    look(lane);
+}
+
+DBOY_COLD void LaneRack::clear() {
+    for (LaneChain& c : chain_) c.clear();
+    pool_.wipe();   // (a new song's effects are there from its first hit)
+    for (int l = 0; l < cap::kLanes; ++l) look(l);
+}
+
+}  // namespace lane
+}  // namespace fx

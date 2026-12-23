@@ -6,6 +6,7 @@
 #include "core/capacity/Voices.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "audio/NoteMove.h"
 #include "audio/Sounds.h"
 #include "audio/StealFade.h"
 #include "core/Capacity.h"
@@ -80,6 +81,8 @@ class Sampler {
     void release(int32_t handle, int offset);   // the step's gate ended (a one-shot ignores it)
     void render(float* left, float* right, int frames);   // adds into the buffers
     void setBend(float octaves) { bend_ = octaves; }
+    void setCut(float v) { cut_ = v; }           // -1..1: four octaves each way on CUTOFF (engines/Points.h)
+    NoteMove* noteMove(int handle) { Voice* v = v_[handle & (kVoices - 1)]; return v ? &v->move : nullptr; }   // a hit's by its handle, or a slot's
     void setWheel(float v) { wheel_ = v; }
     void setPressure(float v) { pressure_ = v; }
     void stopAll();                              // a fast fade on everything
@@ -120,11 +123,14 @@ class Sampler {
         uint32_t rng = 0x9E3779B9u;
         float mu = 0, lmuInv = 0;
         int cutIn = -1;            // a slice: samples until the next slice of its lane cuts it (-1: nothing yet)
+        NoteMove move;             // the lane's movers as this hit has them
         float cutSecs = 0.002f;    // ... over this long: the attack of the slice that takes over, so at the loop's own tempo the two add up to the loop
     };
     struct Voice : Run { SampleHit h; };
     void fade(Voice& v, float seconds);
     void updateFilter(Voice& v);
+    float cutOf(const Voice& v) const { return cut_ + (float)v.move.apart[0] * (1.0f / NoteMove::kOne) + wheel_ * v.h.wheelAmt + pressure_ * v.h.pressAmt; }
+    float bendOf(const Voice& v) const { return bend_ + (float)v.move.apart[NoteMove::kBend] * (1.0f / NoteMove::kOne); }
     void modulate(Voice& v);
     float jitter(Voice& v);
     void drop(int slot);   // the slot's voice has ended: it goes back to the pool
@@ -146,7 +152,7 @@ class Sampler {
     Voice* v_[kVoices] = {};   // a slot holds a pool voice while its hit sounds (nullptr: idle)
     SamplerPool* pool_ = nullptr;
     uint32_t gen_ = 1, age_ = 0;
-    float bend_ = 0, wheel_ = 0, pressure_ = 0;
+    float bend_ = 0, cut_ = 0, wheel_ = 0, pressure_ = 0;
 };
 
 // The voices the samplers share (design: one pool, cap::kSamplerVoices). A slot holds a voice only while its hit sounds: the voice comes from

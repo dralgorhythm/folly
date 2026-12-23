@@ -180,11 +180,12 @@ int main() {
     // MIX: the lane's eight knobs, and everything's behind them while SHIFT is held
     ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 5).bd == BD::LanePump && bindAt(mix, 6).bd == BD::SendA && bindAt(mix, 7).bd == BD::SendB,
        "MIX, the lane's: LEVEL PAN . . / . PUMP DELAY REVERB");
+    ok(bindAt(mix, 2).bd == BD::LaneLow && bindAt(mix, 3).bd == BD::LaneHigh && bindAt(mix, 4).bd == BD::LaneComp, "and between them LOW, HIGH, COMP");
     mix.theatre()->settle(0, true);
     const auto fxAt = [&](int i, int16_t v) { return bindAt(mix, i).id == FxMode::FxParam && bindAt(mix, i).arg == v; };
     ok(fxAt(0, FxMode::pack(FX_PUNCH, kPunchAmount)) && fxAt(1, FxMode::pack(FX_PUNCH, kPunchWidth)) && fxAt(2, FxMode::pack(FX_PUNCH, kPunchLow)) && fxAt(3, FxMode::pack(FX_PUNCH, kPunchHigh)) &&
-           bindAt(mix, 4).id == MixerMode::MixComp && fxAt(5, FxMode::pack(FX_COMP, kFxDuckRelease)) && bindAt(mix, 7).bd == BD::Master,
-       "MIX, everything's: FILTER WIDTH LOW HIGH / COMP LENGTH . MAIN");
+           bindAt(mix, 4).id == MixerMode::MixComp && fxAt(5, FxMode::pack(FX_COMP, kFxDuckRelease)) && fxAt(6, FxMode::pack(FX_PUNCH, kPunchInto)) && bindAt(mix, 7).bd == BD::Master,
+       "MIX, everything's: FILTER WIDTH LOW HIGH / COMP LENGTH INTO MAIN");
     {   // COMP is one amount: 0 is off, a turn up switches the compressor on at that MIX, down to 0 switches it off
         pj.fx.comp[0] = 0;
         Cell cc;

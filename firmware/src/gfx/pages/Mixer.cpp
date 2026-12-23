@@ -37,7 +37,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         p.gain = ui.laneHeard(l) ? level : theatre::kOff;
         p.pan = (float)c[engines::colour::PAN] * 0.001f;
         p.pump = l == src ? 0.0f : (float)clampi(c[engines::colour::DUCK], 0, 1000) * 0.001f;
-        db[l] = dbOf(f.level[l]) - level - dbOf(fmaxf(1.0f - p.pump * f.duck, 0.05f));   // (the meter is after the fader and PUMP)
+        db[l] = dbOf(ui.laneLoud(l));
     }
 
     theatre::Whole w;
@@ -50,6 +50,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     w.tone[0] = toneDb(fx.punch[kPunchLow]);
     w.tone[1] = toneDb(fx.punch[kPunchMid]);
     w.tone[2] = toneDb(fx.punch[kPunchHigh]);
+    w.into = (float)fx.punch[kPunchInto] / 127.0f;
     w.width = mixWidth(fx.punch[kPunchWidth]);
     w.comp = fx.comp[0] ? (float)fx.comp[6] / 127.0f : 0.0f;   // count-ok: COMP's ACTIVE and MIX (app/FxParams.cpp kComp)
     w.lengthMs = (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), fx.comp[kFxDuckRelease]);
@@ -59,6 +60,8 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     w.play.pump = lanes[me].pump;
     w.play.pumps = kPartHex[src];
     const int16_t* const mine = pj.sounds[me].colour;
+    for (int t = 0; t < theatre::kTones; ++t) w.play.tone[t] = (float)mine[engines::colour::LOW + t] * 0.1f;   // LOW, MID, HIGH
+    w.play.comp = (float)mine[engines::colour::COMP] * 0.001f;
     w.play.back[0] = backOf(ui, 0, (float)clampi(mine[engines::colour::DELAY], 0, 1000) * 0.001f);
     w.play.back[1] = backOf(ui, 1, (float)clampi(mine[engines::colour::REVERB], 0, 1000) * 0.001f);
     const int part = f.active == 2 ? 0 : f.active == 3 ? 2 : -1;   // count-ok: LOW's place and HIGH's, and the tone each is

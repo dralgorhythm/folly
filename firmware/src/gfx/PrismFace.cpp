@@ -394,7 +394,7 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
 }
 
 // ---- VOICE: the keyboard C1..C8 with the pitches one played middle C sounds, each a string standing on its key with a bead at its top. GAIN is
-// the size of the beads; SUB INV stands the sub's string on its head.
+// the size of the beads; SUB INV stands the sub's string on its head; VEL>TIMBRE slides a pale bead down from each: how far a soft hit falls short.
 constexpr int kKeysLo = 24, kKeysOct = 7;
 constexpr int kKeyW = 18, kKeysX = (kWidth - (7 * kKeysOct + 1) * kKeyW) / 2;
 constexpr uint8_t kHalf[13] = {1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15};   // a key's middle from C's edge, in half white keys
@@ -420,6 +420,10 @@ void string(Canvas& cv, const PrismFaceIn& in, float note, int h, uint32_t c, in
     for (int k = 0; k < kPieces; ++k) {
         const int from = h * k / kPieces;
         cv.fill(x - 1 + iround(wide * sinf(scenes::kPi * ((float)k + 0.5f) / (float)kPieces)), y + from, kPx, h * (k + 1) / kPieces - from, c);
+    }
+    if (in.v[px::VEL_TIMB] > 0) {
+        const int down = iround(0.8f * (float)h * u01(in.v[px::VEL_TIMB]));
+        art::disc(cv, x + 1, onHead ? y + h - down : y + down, 12, mix(c, kHot, 128));
     }
     art::disc(cv, x + 1, onHead ? y + h - bead : y, bead, c);
 }
@@ -641,6 +645,10 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         burn(tall, turn, -1000, 0.0f);
         Band lights[3];   // count-ok: the page's colour, green, violet
         nightLightsOf(in.acc, lights);
+        const float bright = (float)v[px::ENV_TIMB] * 0.001f * (in.playing ? env : 1.0f);   // ENV>TIMBRE: the tone brightens with each note (or dulls), and the lights with it
+        lights[0].to += 0.4f * bright;
+        lights[1].to += 0.26f * bright;
+        for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)((float)tall[i] * (1.0f + 0.5f * bright));
         rays(cv, ys, tall, lights, 3);
         if (on2) secondMarks(cv, kinds, base + (float)v[px::F2_CUT] / 120.0f, in.playing);
     }
@@ -723,54 +731,6 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     line(cv, x0, "THE BAND THE CUTS LET INTO THE FILTER", kDim);
 }
 
-// ---- MOD: two seconds of the LFO, as tall as its depth, a bead riding it from the note. FREE: the note finds it anywhere, so the wave starts off its
-// beginning. Under it, TIMBRE's travel: from where the knob stands, ENV>TIMBRE throws it along the upper bar and a hit half as hard starts it down the lower.
-void modFace(Canvas& cv, const PrismFaceIn& in) {
-    const int16_t* v = in.v;
-    const float hz = 0.01f * (float)v[px::LFO_RATE], depth = u01(v[px::LFO_DEPTH]);
-    constexpr float kSecs = 2.0f;
-    constexpr int x0 = 24, w = 672;
-    const float from = v[px::LFO_FREE] ? 0.35f : 0.0f;
-    auto wave = [&](float c) { return scenes::lfoWave((scenes::Lfo)v[px::LFO_SHAPE], c + from); };
-    const float show = depth > 0.0f ? 0.12f + 0.88f * depth : 0.5f;
-    auto yAt = [&](int x) { return kMid - art::snap(iround(wave((float)(x / kPx * kPx) / (float)w * kSecs * hz) * show * (float)kAmp)); };
-    if (depth > 0.0f) lightsOn(cv, in.acc, scenes::Turn{in.turnMs, in.turnWay}, x0, w, kMid + kAmp, 0.3f, yAt);
-    int16_t* const ys = gColumns.a;
-    for (int x = 0; x < w; ++x) ys[x] = (int16_t)yAt(x);
-    cv.curve(x0, ys, w, 4, depth > 0.0f ? in.acc : kOff);
-    if (in.sounding && depth > 0.0f) {
-        const int bx = (int)((float)(in.ageMs % 2000u) * 0.001f / kSecs * (float)w) / 6 * 6;
-        art::disc(cv, x0 + bx, ys[bx], 9, kHot);
-    }
-    constexpr int kRailX = x0 + 84, kRailW = x0 + w - kRailX, kThick = 15, kRailY = kBase - 24;   // clear of the ice
-    const float timb = u01(v[px::TIMBRE]);
-    auto railX = [&](float t) { return kRailX + iround(clampf(t, 0.0f, 1.0f) * (float)kRailW); };
-    auto bar = [&](float to, int y, uint32_t c) {
-        const int a = railX(timb), b = railX(to);
-        if (a != b) cv.fill(a < b ? a : b, y, a < b ? b - a : a - b, kThick, c, 255, 3);
-    };
-    cv.text(F::kDisplay600_16, x0, kRailY - 10, "TIMBRE", kDim);
-    cv.fill(kRailX, kRailY, kRailW, 1, kOff);
-    bar(timb + u01(v[px::ENV_TIMB]), kRailY - kThick - 1, in.acc);
-    bar(timb - 0.5f * u01(v[px::VEL_TIMB]), kRailY + 2, kTwo);
-    cv.fill(railX(timb) - 1, kRailY - kThick - 1, kPx, 2 * kThick + 3, kInk);
-    // what it moves: a jack each, the lead patched into one
-    const core::ParamDef& dest = px::kDesc.params[px::LFO_DEST];
-    const int jx = 768;
-    for (int i = 0; i < px::kLfoDests; ++i) {
-        const int y = kTop + 60 + i * 57;
-        const bool on = i == v[px::LFO_DEST] && depth > 0.0f;
-        art::disc(cv, jx, y, 15, on ? in.acc : 0x3a3129);
-        art::disc(cv, jx, y, 6, 0x0f0b08);
-        cv.text(F::kDisplay600_16, jx + 30, y - 10, dest.list[i], on ? kInk : kDim);
-        if (i == v[px::LFO_DEST]) art::dots(cv, x0 + w + 6, kMid, jx - 15, y, 9, on ? in.acc : kOff);
-    }
-    app::Text t;
-    if (depth > 0.0f) t.add(v[px::LFO_FREE] ? "RUNS FREE, NOTES DON'T RESTART IT" : "STARTS AGAIN WITH EACH NOTE");
-    else t.add("LFO AT REST: TURN DEPTH UP");
-    line(cv, x0, t.c_str(), kDim);
-}
-
 void gritFace(Canvas& cv, const PrismFaceIn& in) {
     const uint32_t key = keyOf(in, 4);
     if (stale(in, key)) {
@@ -799,7 +759,6 @@ void drawPrismFace(Canvas& cv, const engines::PageDef& page, const PrismFaceIn& 
         case px::CUTOFF: filterFace(cv, in, false); break;
         case px::F2_TYPE: filterFace(cv, in, true); break;
         case px::ATTACK: ampFace(cv, in); break;
-        case px::LFO_RATE: modFace(cv, in); break;
         case px::BITS: gritFace(cv, in); break;
         default: break;
     }

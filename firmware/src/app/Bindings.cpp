@@ -192,6 +192,10 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::LaneFilter, "FILTER", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::FILTER]), -1000, 1000, BF_FINE, 2000.0f, -1000, 20, nullptr, showFilter},
     // MIX's PUMP page: how far the lane goes down at each hit of the lane that pumps (its COLOUR DUCK)
     {BD::LanePump, "PUMP ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DUCK]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showPump, idlePump},
+    // MIX: the lane's own tone and COMP (fx/lane/LaneStrip.h)
+    {BD::LaneLow, "LOW ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LOW]), -120, 120, BF_FINE | BF_PART, 240.0f, -120, 2, nullptr, showLevel},
+    {BD::LaneHigh, "HIGH ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::HIGH]), -120, 120, BF_FINE | BF_PART, 240.0f, -120, 2, nullptr, showLevel},
+    {BD::LaneComp, "COMP ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::COMP]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showPump},
 };
 
 constexpr bool tableInOrder() {

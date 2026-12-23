@@ -4,6 +4,7 @@
 
 #include "app/Fmt.h"
 #include "app/PresetFile.h"
+#include "app/OldLfo.h"
 #include "app/Roles.h"
 #include "app/SamplerKnob.h"
 #include "app/SampleLib.h"
@@ -358,6 +359,7 @@ bool presetLoad(int id) {
     memcpy(gList[k].place, rec.place, sizeof rec.place);
     memcpy(gList[k].name, rec.name, sizeof(gList[k].name));
     findSample(rec);
+    oldLfoMoves(rec.engine, rec.v, rec.movers);
     cacheStore(rec);
     return true;
 }
@@ -658,9 +660,9 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
         memcpy(params, s->rec.v, sizeof(s->rec.v));
         if (s->rec.sampleAt >= 0) params[0] = s->rec.sampleAt;
     }
-    // COLOUR: the preset's (the built-in presets: its defaults), but the lane's PAN and LEVEL; its own LEVEL (PM_LEVEL) is its trim
-    const int16_t pan = colour[engines::colour::PAN];
-    const int16_t level = colour[engines::colour::LEVEL];
+    // COLOUR: the preset's (the built-in presets: its defaults), but what is the mix's (colour::ofMix); its own LEVEL (PM_LEVEL) is its trim
+    int16_t was[cap::kColourParams];
+    memcpy(was, colour, sizeof was);
     if (trim) *trim = !s ? builtinRow(id)->trim : s->rec.mask & PM_LEVEL ? s->rec.colour[engines::colour::LEVEL] : 0;
     if (s) memcpy(colour, s->rec.colour, sizeof(s->rec.colour));
     else {
@@ -669,8 +671,7 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
         memcpy(colour, d.colour, sizeof(d.colour));
         colour[engines::colour::LOUD] = builtinRow(id)->loud;
     }
-    colour[engines::colour::LEVEL] = level;
-    colour[engines::colour::PAN] = pan;
+    for (int i = 0; i < cap::kColourParams; ++i) if (engines::colour::ofMix(i)) colour[i] = was[i];
     return true;
 }
 

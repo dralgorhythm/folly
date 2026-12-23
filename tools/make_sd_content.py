@@ -22,14 +22,16 @@ out = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else 
 os.makedirs(f"{out}/FOLLY/PRESETS", exist_ok=True)
 os.makedirs(f"{out}/FOLLY/BD", exist_ok=True)
 shutil.copy(f"{ROOT}/content/art/splash.nbd", f"{out}/FOLLY/BD/SPLASH.NBD")
-with open(f"{ROOT}/firmware/src/core/Id.h", encoding="utf-8") as fh:
-    units = {name.lower(): int(n) for name, n in re.findall(r"constexpr UnitId (\w+)\s*=\s*(\d+);", fh.read())}
+units = {}
+for h in ("Id.h", "PictureId.h"):   # a World's scenery by its unit id, any other picture by its own number
+    with open(f"{ROOT}/firmware/src/core/{h}", encoding="utf-8") as fh:
+        units.update({name.lower(): int(n) for name, n in re.findall(r"constexpr UnitId (\w+)\s*=\s*(\d+);", fh.read())})
 nscenes = 0
 for f in sorted(os.listdir(f"{ROOT}/tests/board/backdrops")):
     if f.endswith(".nbd"):
         unit, cast = f[:-4].removesuffix("_cast"), f.endswith("_cast.nbd")   # a scene's figures: gfx/Cast.h's kCast above its unit
         if unit not in units:
-            sys.exit(f"tests/board/backdrops/{f}: no unit of that name in core/Id.h")
+            sys.exit(f"tests/board/backdrops/{f}: no unit or picture of that name in core/Id.h or core/PictureId.h")
         shutil.copy(f"{ROOT}/tests/board/backdrops/{f}", f"{out}/FOLLY/BD/bd{units[unit] + 1000 * cast:05d}.nbd")
         nscenes += 1
 if "--finds" in sys.argv:
@@ -39,6 +41,9 @@ if "--finds" in sys.argv:
 if "--knock" in sys.argv or "--finds" in sys.argv:   # the evening shore
     for f, over in (("evening", 0), ("evening_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}.nbd", f"{out}/FOLLY/BD/bd{units['evening'] + over:05d}.nbd")
+if "--finds" in sys.argv:   # ... and from across the water
+    for cast, over in (("", 0), ("_cast", 1000)):
+        shutil.copy(f"{ROOT}/content/art/porch{cast}.nbd", f"{out}/FOLLY/BD/bd{units['porch'] + over:05d}.nbd")
 nprs = 0
 for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"):
     d = f"{ROOT}/content/{folder}"

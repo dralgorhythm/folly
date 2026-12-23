@@ -21,8 +21,20 @@ void FxSection::init(float sr) {
     duck_.prepare(sr);
     punch_.prepare(sr);
     tone_.prepare(sr);
+    into_.setTime(20.0f, sr);
+    into_.snap(0.0f);
     comp_.prepare(sr);
+    if (!rack_) rack_ = new lane::LaneRack;
+    stripLaw_.prepare(sr);
+    if (!scope_) scope_ = new lane::LaneScope;
+    scope_->init(sr);
+    if (laneLinesN_ < 0) {
+        ownLines_ = new uint32_t[(size_t)cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))];
+        setLaneLines(ownLines_, cap::kLaneFxRunning);
+    }
     for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
+    rack_->setAmps(amp_, partOf_, cap::kAmpSlots);
+    rack_->init(sr, laneLines_, laneLinesN_);
     ampWaiting_ = false;
     for (int p = 0; p < kSounds; ++p) {
         slotOf_[p] = -1;
@@ -73,8 +85,12 @@ void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     punch_.set(punchAmount(fx.punch[kPunchAmount]), (int)(fxReal(fxDef(FX_PUNCH, kPunchReso), fx.punch[kPunchReso]) * 10.0));
     width_.set(mixWidth(fx.punch[kPunchWidth]));   // the master WIDTH, after COMP
     tone_.set(toneDb(fx.punch[kPunchLow]), toneDb(fx.punch[kPunchMid]), toneDb(fx.punch[kPunchHigh]));
+    const auto share = [&](int i) { return (float)fx.punch[i] * (1.0f / 127.0f); };
+    grit_.set((int)(share(kPunchDrive) * 1000.0f + 0.5f), (int)(share(kPunchBits) * 1000.0f + 0.5f), (int)(share(kPunchRate) * 1000.0f + 0.5f));
+    into_.set(share(kPunchInto));
     applied_ = fx;
     bpm_ = bpm;
+    rack_->setBpm((float)bpm);
     punch_.setBpm(bpm);   // REPEAT's slices
     haveApplied_ = true;
     auto R = [&](int view, const int16_t* v, int i) { return (float)fxReal(fxDef(view, i), v[i]); };
@@ -124,15 +140,17 @@ void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
 
 void FxSection::bindAmps() {
     // a slot whose part has its amp off goes back once that amp has faded out (it keeps the part until then: the fade plays through it)
+    ampWaiting_ = false;
     for (int k = 0; k < cap::kAmpSlots; ++k) {
         const int p = partOf_[k];
-        if (p >= 0 && !wantsAmp_[p] && !amp_[k].running()) { slotOf_[p] = -1; partOf_[k] = -1; }
+        if (p < 0 || wantsAmp_[p]) continue;
+        if (amp_[k].running()) ampWaiting_ = true;   // still fading: look again, a lane's AMP may want it
+        else { slotOf_[p] = -1; partOf_[k] = -1; }
     }
-    ampWaiting_ = false;
     for (int p = 0; p < kSounds; ++p) {   // the lowest parts first
         if (!wantsAmp_[p] || slotOf_[p] >= 0) continue;
         int k = 0;
-        while (k < cap::kAmpSlots && partOf_[k] >= 0) ++k;
+        while (k < cap::kAmpSlots && partOf_[k] != lane::LaneFxPool::kFreeAmp) ++k;
         if (k == cap::kAmpSlots) { ampWaiting_ = true; continue; }   // no slot free: this part plays dry until one frees
         if (lastOf_[k] != p) amp_[k].reset();   // another part's tail state must not colour this one
         partOf_[k] = (int8_t)p;
@@ -150,19 +168,22 @@ uint8_t FxSection::ampHeld() const {
 
 float FxSection::asleepUnits() const {
     constexpr float kCost[EFFECTS] = {cost::kCostDelay, cost::kCostReverb, cost::kCostChorus};
-    float u = 0.0f;
+    float u = rack_->asleepCost();
     for (int k = 0; k < cap::kAmpSlots; ++k)
         if (partOf_[k] >= 0 && amp_[k].running() && amp_[k].resting()) u += cost::ampCost(ampSet_[partOf_[k]].model, ampSet_[partOf_[k]].lite);
     for (int e = 0; e < EFFECTS; ++e) {
         if (!sleeping_[e] || byp_[e].tgt < 0.5f) continue;
-        for (int p = 0; p < kSounds; ++p) if (send_[p][e].tgt > 0.0f) { u += kCost[e]; break; }
+        bool fed = false;
+        for (int p = 0; p < kSounds; ++p) fed = fed || send_[p][e].tgt > 0.0f || (e == REVERB && into_.tgt > 0.0f && send_[p][DELAY].tgt > 0.0f);
+        if (fed) u += kCost[e];
     }
     return u;
 }
 
 bool FxSection::active() const {
     if (!inited_ || !haveApplied_) return false;
-    for (int k = 0; k < cap::kAmpSlots; ++k) if (amp_[k].running()) return true;
+    if (rack_->active() || strips_) return true;
+    for (int k = 0; k < cap::kAmpSlots; ++k) if (partOf_[k] >= 0 && amp_[k].running()) return true;
     for (int e = 0; e < EFFECTS; ++e) {
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-3f) continue;
         if (!sleeping_[e]) return true;
@@ -172,7 +193,7 @@ bool FxSection::active() const {
     if (punch_.running() || punch_.model() == FxPunch::REPEAT) return true;
     if (!(width_.held() && width_.cur == 1.0f) || width_.tgt != 1.0f) return true;   // the master WIDTH off its centre (or gliding home)
     if (ducking() || unheard()) return true;
-    return tone_.running() || comp_.running();
+    return tone_.running() || comp_.running() || grit_.running();
 }
 
 // DUCK runs while a lane listens to it and it has a depth, or is still letting go of the last hit. (Between two hits too: a dry song that
@@ -192,6 +213,7 @@ void FxSection::process(float* const partL[kSounds], float* const partR[kSounds]
         block(pl, pr, gain, sounding, outL + off, outR + off, m, off);
     }
     duck_.endCall();
+    rack_->hear(sounding);
 }
 
 // A send from its knob, 0..127, and what moves it
@@ -240,6 +262,27 @@ void FxSection::setInsertOn(int part, bool on) {
     if (insertOff_ != was) degDirty_ = true;   // (the next apply() lays it on the part's amp settings)
 }
 
+void FxSection::setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs]) {
+    rack_->strip[part].set(v);
+    wantStrip(part);
+}
+
+void FxSection::moveStrip(int part, const float by[lane::LaneStrip::kKnobs]) {
+    rack_->strip[part].move(by);
+    wantStrip(part);
+}
+
+void FxSection::wantStrip(int part) {
+    const uint32_t bit = 1u << part;
+    if (rack_->strip[part].running() && !(strips_ & bit)) strips_ |= bit;   // (it glides, whether the lane sounds or not: a silent one lands at the end of the block)
+}
+
+__attribute__((noinline)) void FxSection::playStrip(int p, float* l, float* r, int n) {
+    lane::LaneStrip& s = rack_->strip[p];
+    s.process(stripLaw_, l, r, n);
+    if (!s.running()) strips_ &= ~(1u << p);
+}
+
 void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base) {
     float duckEnv[kChunk];
     const bool keyed = (sounding >> duckKey_) & 1u;
@@ -248,16 +291,22 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     int live[kSounds], nLive = 0;   // the parts with anything in their buffers: most of the seven are silent at any moment
     const uint32_t tMix = cyc_ ? cyc_() : 0;
     uint32_t ampC = 0;
+    const bool slots = rack_->active();
+    if (slots) rack_->step();
     for (int p = 0; p < kSounds; ++p) {
         if (p == kept) continue;
         const int slot = slotOf_[p];
-        if (slot >= 0 && amp_[slot].running()) {
+        const bool amp = slot >= 0 && amp_[slot].running(), own = slots && rack_->busy(p), plays = (sounding >> p) & 1u;
+        if (amp || own) {
             const uint32_t t0 = cyc_ ? cyc_() : 0;
-            amp_[slot].process(partL[p], partR[p], n);
+            if (amp) amp_[slot].process(partL[p], partR[p], n);
+            if (own) rack_->process(p, partL[p], partR[p], n, plays || amp);
             if (cyc_) ampC += cyc_() - t0;
         }
-        else if (!((sounding >> p) & 1)) continue;
+        else if (!plays) continue;
         live[nLive++] = p;
+        if ((strips_ >> p) & 1u) playStrip(p, partL[p], partR[p], n);
+        if (scoped_) scope_->take(p, partL[p], partR[p], n);
         // the fader after the amp; the buffers then hold what the part contributes to the mix, which is added to the output in the same
         // pass (part by part, so each sample sums in the parts' order as before). A sample that is not a sane number is dropped here, before
         // it can enter a feedback loop (and the effects are flagged for clearing if one got in anyway: below).
@@ -286,10 +335,22 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             outR[i] += cr;
         }
     }
+    uint32_t heard = 0;
+    for (int k = 0; k < nLive; ++k) heard |= 1u << live[k];
+    for (uint32_t t = strips_ & ~heard; t; t &= t - 1) {   // a silent lane's knobs land, and its next hit finds nothing held
+        lane::LaneStrip& s = rack_->strip[__builtin_ctz(t)];
+        s.wake();
+        if (!s.running()) strips_ &= ~(t & -t);
+    }
     if (cyc_) { cycles_->amp += ampC; cycles_->mix += (cyc_() - tMix) - ampC; }
+    bool echoed = false;   // DELAY ran in this block, and retL_ and retR_ are what it gave back (it comes right before REVERB)
     for (int e = 0; e < EFFECTS; ++e) {
         bool sending = false;
         for (int p = 0; p < kSounds; ++p) sending = sending || send_[p][e].tgt > 0.0f || !send_[p][e].settled();
+        const bool echo = e == REVERB && echoed && (into_.tgt > 0.0f || !into_.held());   // INTO REVERB
+        if (echo) into_.advance(n);
+        else if (e == REVERB) into_.snap(into_.tgt);
+        sending = sending || echo;
         // bypassed by the ladder: faded out over a few ms, then not run at all (what is in its lines stays frozen until it is given back)
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-3f) { wasByp_[e] = true; continue; }
         if (wasByp_[e]) { wasByp_[e] = false; if (e == DELAY) delay_.wake(); else if (e == REVERB) reverb_.wake(); sleeping_[e] = false; quiet_[e] = 0; }
@@ -297,7 +358,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         if (sleeping_[e]) {   // a send up is not enough: something has to reach it. Woken here, so its settings are the ones just applied
             byp_[e].snap(byp_[e].tgt);        // (a bypass taken while asleep needs no fade: it must not wake the effect just to fade it out)
             if (byp_[e].tgt < 0.5f) { wasByp_[e] = true; continue; }
-            bool heard = false;
+            bool heard = echo && peak_[DELAY] * into_.cur > kSilent;
             for (int k = 0; k < nLive && !heard; ++k) {
                 const int p = live[k];
                 const float g = send_[p][e].tgt;   // the same measure as `fed` below, or it would wake and fall back asleep
@@ -353,6 +414,10 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
                 for (int i = 0; i < n; ++i) { const float g = sm.next(); busL_[i] += xl[i] * g; busR_[i] += xr[i] * g; }
             }
         }
+        if (echo) {
+            const float b = byp_[DELAY].cur;
+            for (int i = 0; i < n; ++i) busL_[i] += (retL_[i] + retR_[i]) * (into_.from + into_.step * (float)(i + 1)) * b;
+        }
         float fed = 0.0f;
         if (mono) {
             for (int i = 0; i < n; ++i) fed = fmaxf(fed, fabsf(busL_[i]));
@@ -373,6 +438,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         else if (byp_[e].held()) { const float b = byp_[e].cur; for (int i = 0; i < n; ++i) { outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; } }
         else for (int i = 0; i < n; ++i) { const float b = byp_[e].next(); outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; }
         peak_[e] = pk;
+        if (e == DELAY) echoed = !bad;
         // asleep: nothing coming in and the tail below -100 dBFS for as long as the effect's longest delay plus a second (an echo is silent
         // until it arrives, so a long delay must not fall asleep between two echoes)
         const int need = (int)(sr_ * (e == DELAY ? FxDelay::kMaxMs * 0.001f + 1.5f : 1.0f));
@@ -382,6 +448,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     }
     const uint32_t tP = cyc_ ? cyc_() : 0;
     punch_.process(outL, outR, n);
+    if (grit_.running()) grit_.process(outL, outR, retL_, retR_, n, sr_);
     if (cyc_) cycles_->punch += cyc_() - tP;
     const uint32_t tC = cyc_ ? cyc_() : 0;
     tone_.process(outL, outR, n);
@@ -394,6 +461,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             outL[i] = m + s;
             outR[i] = m - s;
         }
+    if (scoped_) { scope_->take(lane::LaneScope::kMix, outL, outR, n); scope_->close(n); }
 }
 
 void FxSection::clear() {
@@ -405,7 +473,11 @@ void FxSection::clear() {
     duck_.reset();
     punch_.reset();
     tone_.reset();
+    for (lane::LaneStrip& p : rack_->strip) p.clear();
+    grit_.reset();
+    into_.snap(into_.tgt);
     for (int k = 0; k < cap::kAmpSlots; ++k) amp_[k].reset();
+    rack_->clear();
     for (int p = 0; p < kSounds; ++p)
         for (int e = 0; e < EFFECTS; ++e) send_[p][e].snap(send_[p][e].tgt);
     for (int e = 0; e < EFFECTS; ++e) { sleeping_[e] = true; quiet_[e] = 0; peak_[e] = 0.0f; }

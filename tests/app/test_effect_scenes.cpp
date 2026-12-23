@@ -35,6 +35,7 @@ struct Place {
     uint32_t now = 500000, key;
     Moves moves;
     size_t used = 0;
+    bool hat = false;   // what plays is quiet and all of it high, as a hat is, and not a loud wide note
     Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d) : draw(std::move(d)), key(k) {
         const std::string here = __FILE__;
         std::ifstream in(here.substr(0, here.rfind('/')) + "/../board/backdrops/" + name + ".nbd", std::ios::binary);
@@ -49,7 +50,7 @@ struct Place {
         for (int n = 0; n < pictures; ++n) {
             now += 33;
             uint8_t in[spectrum::kPitches];
-            for (int i = 0; i < spectrum::kPitches; ++i) in[i] = (uint8_t)(90.0f + 40.0f * sinf((float)i * 0.07f));
+            for (int i = 0; i < spectrum::kPitches; ++i) in[i] = hat ? (uint8_t)std::max(0, i - 80) : (uint8_t)(90.0f + 40.0f * sinf((float)i * 0.07f));
             const Heard heard(key, now, playing ? in : nullptr, nullptr, playing);
             cv.begin(still);
             draw(cv, heard, moves);
@@ -72,9 +73,11 @@ static int differs(const std::vector<uint16_t>& a, const std::vector<uint16_t>& 
 struct Knob { const char* name; float* v; float from, to; bool octaves = false; };
 static void turnAll(Place& p, std::initializer_list<Knob> knobs) {
     constexpr int kTurn = 24, kLeast = 20, kGood = 150, kMost = 24000;   // pictures of a whole turn; art pixels, of 57,600
-    for (const bool playing : {true, false}) {
+    for (const char* const sound : {"playing", "a hat", "stopped"}) {
+        const bool playing = strcmp(sound, "stopped") != 0;
+        p.hat = !strcmp(sound, "a hat");
         const std::vector<uint16_t> rests = p.next(playing, 300);
-        CHECK(differs(rests, p.next(playing)) == 0, "%s it moves by itself, %d art pixels", playing ? "on one note" : "stopped,", differs(rests, p.next(playing)));
+        CHECK(differs(rests, p.next(playing)) == 0, "%s: it moves by itself, %d art pixels", sound, differs(rests, p.next(playing)));
         for (const Knob& k : knobs) {
             const float was = *k.v;
             *k.v = k.from;
@@ -89,10 +92,11 @@ static void turnAll(Place& p, std::initializer_list<Knob> knobs) {
                 if (getenv("SEE")) printf("%s %d: %d\n", k.name, i, moved);
                 most = std::max(most, moved);
                 last = now;
-                if (i == kTurn / 4) CHECK(differs(at, now) >= kGood, "%s, %s: a quarter turn moves %d art pixels", k.name, playing ? "playing" : "stopped", differs(at, now));
+                if (i == kTurn / 4) CHECK(differs(at, now) >= kGood, "%s, %s: a quarter turn moves %d art pixels", k.name, sound, differs(at, now));
             }
-            CHECK(still <= 2, "%s, %s: %d of %d pictures of a turn stand still", k.name, playing ? "playing" : "stopped", still, kTurn);
-            CHECK(most <= kMost, "%s, %s: %d art pixels in one picture", k.name, playing ? "playing" : "stopped", most);
+            // (a quiet hill is low and has fewer steps to change)
+            CHECK(still <= (playing && !p.hat ? 2 : 4), "%s, %s: %d of %d pictures of a turn stand still", k.name, sound, still, kTurn);
+            CHECK(most <= kMost, "%s, %s: %d art pixels in one picture", k.name, sound, most);
             *k.v = was;
             p.next(playing, 60);
         }
@@ -105,7 +109,8 @@ int main() {
         c.coarse = 0.6f;
         c.held = 4.0f;
         Place p("ricehill", 1, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::riceHill(cv, h, c, m); });
-        turnAll(p, {{"BITS", &c.coarse, 0.0f, 1.0f}, {"RATE", &c.held, 1.0f, 64.0f, true}, {"DRIVE", &c.drive, 0.0f, 1.0f}, {"TONE", &c.corner, 20000.0f, 700.0f, true}, {"WET", &c.wet, 0.0f, 1.0f}});
+        turnAll(p, {{"BITS", &c.coarse, 0.0f, 1.0f}, {"RATE", &c.held, 1.0f, 64.0f, true}, {"DRIVE", &c.drive, 0.0f, 1.0f}, {"TONE", &c.corner, 20000.0f, 700.0f, true}, {"WET", &c.wet, 0.0f, 1.0f},
+                    {"CRUSH-CUT", &c.lowCut, 20.0f, 1200.0f, true}});
         CHECK(p.used < 34u * 1024u, "CRUSH leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
     {
@@ -130,7 +135,7 @@ int main() {
         const Place cast("ciderpress_cast", 0, nullptr);
         Place p("ciderpress", 3, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::ciderPress(cv, &cast.still, c, m, h.dtMs(), h.opened()); });
         turnAll(p, {{"THRESH", &c.threshDb, 0.0f, -40.0f}, {"RATIO", &c.ratio, 1.0f, 20.0f, true}, {"ATTACK", &c.attackMs, 0.1f, 100.0f, true}, {"RELEASE", &c.releaseMs, 10.0f, 1000.0f, true},
-                    {"LOW CUT", &c.lowCutHz, 20.0f, 300.0f, true}, {"MAKE-UP", &c.makeupDb, 0.0f, 12.0f}, {"MIX", &c.mix, 1.0f, 0.0f}});
+                    {"LOW CUT", &c.lowCutHz, 20.0f, 300.0f, true}, {"MAKE-UP", &c.makeupDb, 0.0f, 24.0f}, {"MIX", &c.mix, 1.0f, 0.0f}});
         // a loud hit: the apples jump, and the jar fills by what is taken away
         c.levelDb = -40.0f;
         c.takenDb = 0.0f;
@@ -159,6 +164,41 @@ int main() {
         p.next(true, 60);
         u.by = 3;   // PUSHED BY: the sun is another lane, its flower goes and the old one's comes
         CHECK(differs(up, p.next(true)) > 150 && differs(up, p.next(true, 60)) > 1000, "PUSHED BY moves %d art pixels", differs(up, p.next(true)));
+    }
+    {
+        theatre::Player lanes[cap::kLanes];
+        for (int l = 0; l < cap::kLanes; ++l) lanes[l].c = 0xe06e3c + (uint32_t)l * 0x0c1408;
+        scenes::Eq e;
+        e.lanes = lanes;
+        e.shown = 7;
+        uint32_t at = 900000;
+        Place p("fountains", 5, [&](Canvas& cv, const Heard& h, const Moves& m) {
+            float db[cap::kLanes];
+            uint8_t sp[spectrum::kPitches];
+            for (int i = 0; i < spectrum::kPitches; ++i) sp[i] = (uint8_t)(80.0f + 30.0f * cosf((float)i * 0.05f));
+            for (float& d : db) d = h.loud() ? -20.0f : -90.0f;
+            Ensemble ten(at += 33, db, h.loud());
+            for (int l = 0; l < cap::kLanes; ++l) ten.take(l, sp);
+            scenes::fountains(cv, h, ten, e, m);
+        });
+        turnAll(p, {{"EQ-LOW", &e.lane[0], -15.0f, 15.0f}, {"EQ-MID", &e.lane[1], -15.0f, 15.0f}, {"EQ-HIGH", &e.lane[2], -15.0f, 15.0f},
+                    {"ALL-LOW", &e.all[0], -15.0f, 15.0f}, {"ALL-MID", &e.all[1], -15.0f, 15.0f}, {"ALL-HIGH", &e.all[2], -15.0f, 15.0f}});
+        e.shown = -1;   // everything's row alone, in front
+        turnAll(p, {{"ONE-LOW", &e.all[0], -15.0f, 15.0f}, {"ONE-MID", &e.all[1], -15.0f, 15.0f}, {"ONE-HIGH", &e.all[2], -15.0f, 15.0f}});
+        CHECK(p.used < 34u * 1024u, "EQ leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
+    {
+        scenes::Phaser f;
+        Place p("lavender", 6, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::lavender(cv, p.still, h, f, m); });
+        for (const float place : {0.5f, 0.8f}) {   // wherever the sweep stands
+            f.place = place;
+            turnAll(p, {{"RATE", &f.rateHz, 0.05f, 6.0f, true}, {"DEPTH", &f.depth, 0.0f, 1.0f}, {"CENTRE", &f.centreHz, 200.0f, 4000.0f, true}, {"PH-FEEDBACK", &f.feedback, 0.0f, 1.0f},
+                        {"PH-WIDTH", &f.width, 0.0f, 1.0f}, {"PH-TONE", &f.corner, 20000.0f, 700.0f, true}, {"PH-WET", &f.wet, 0.0f, 1.0f}});
+        }
+        CHECK(p.used < 34u * 1024u, "PHASER leaves the page's own things %zu B of the list", sizeof arena - p.used);
+        const std::vector<uint16_t> low = p.next(true, 60);
+        f.place = 0.3f;
+        CHECK(differs(low, p.next(true, 3)) > 2000, "the sweep moves %d art pixels", differs(low, p.next(true)));
     }
     if (fails) printf("%d failed\n", fails);
     else printf("the effects' places: ok\n");

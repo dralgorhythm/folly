@@ -88,7 +88,13 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
     int lane;
     std::vector<uint16_t> px;
     std::vector<uint8_t> now, was;   // an art pixel in one byte a colour
-    void pass(uint32_t ms) { for (uint32_t t = 0; t < ms; t += kTickMs) r.sv.now += kTickMs, r.ui->tick(); }
+    void pass(uint32_t ms) {
+        for (uint32_t t = 0; t < ms; t += kTickMs) {
+            r.sv.now += kTickMs;
+            r.sv.laneNow[lane] = expf(-(float)(r.sv.now - r.tp.hitAtMs[lane]) / 90.0f);   // (as loud as a drum that rings for a quarter of a second)
+            r.ui->tick();
+        }
+    }
     void hit() { r.tp.playing = 1; r.tp.hitAtMs[lane] = r.sv.now; r.sv.active[lane] = 1; r.ui->tick(); }
     void look() {
         scene(r, px);
@@ -286,37 +292,58 @@ int walkRow(const Row& w, int knob) {
 struct MixPage { const char* name; int page, effect, model; };
 constexpr MixPage kMixPages[] = {
     {"MIX filter", MixPages::Filter, FX_PUNCH, 0}, {"MIX repeat", MixPages::Filter, FX_PUNCH, 1}, {"MIX tape", MixPages::Filter, FX_PUNCH, 2},
+    {"MIX comp", MixPages::Comp, FX_COMP, 0}, {"MIX pump", MixPages::Pump, FX_COMP, 0},
     {"MIX delay", MixPages::SendA, FX_DELAY, 0}, {"MIX reverb", MixPages::SendB, FX_REVERB, 0}, {"MIX chorus", MixPages::SendA, FX_CHORUS, 0},
 };
 void mixUp(Rig& r, const MixPage& m) {
     r.ui->layerDown(3); r.ui->layerUp(3);
     if (m.effect == FX_PUNCH) r.pj->fx.punch[kPunchModel] = (int16_t)m.model, r.pj->fx.punch[kPunchAmount] = 20;
     if (m.effect == FX_CHORUS) r.pj->fx.slots[0] = SLOT_CHORUS;
+    if (m.effect == FX_COMP) {   // held down hard; every lane pushed by the first, and by any other
+        const int16_t comp[] = {1, 20, 3, 20, 40, 0, 100};
+        memcpy(r.pj->fx.comp, comp, sizeof(comp));
+        for (int l = 0; l < cap::kLanes; ++l) r.sound(l).colour[cl::DUCK] = 800;
+    }
     r.mixPage(m.page);
+    static uint32_t later = 0;   // (COMP and PUMP glide from what they last showed, so no two of their songs are at the same time)
+    r.sv.now += later += 60000;
 }
+int heardOn(const MixPage& m) { return m.page == MixPages::Pump ? 0 : 3; }   // the lane that plays: PUMP's is the one that pushes
 int aliveMix(const MixPage& m) {
     Rig r;
     mixUp(r, m);
     constexpr int kMostLake = 300;   // (five echoes at once come up out of the lake)
-    return moves(m.name, r, 3, m.effect == FX_PUNCH ? kMostSweep : m.effect == FX_DELAY ? kMostLake : kMostJump);
+    return moves(m.name, r, heardOn(m), m.effect == FX_PUNCH ? kMostSweep : m.effect == FX_DELAY ? kMostLake : m.effect == FX_COMP ? kMostFling : kMostJump, m.effect == FX_COMP ? [](int) {} : std::function<void(int)>{});   // (a hit throws the apples up and flares the sun; a glide goes on picture by picture)
 }
 // What these knobs do is heard after a hit, so it is looked for there: the same moment of the same three hits, with the knob at every eighth value
 int walkMix(const MixPage& m, int knob) {
-    constexpr int kStep = 8;
+    int step = 8;
     const char* name = nullptr;
     std::vector<uint16_t> was, now;
     int looks = 0, still = 0, first = 0, last = 0;
-    for (int v = 0;; v += kStep) {
+    for (int v = 0;; v += step) {
         Rig r;
         mixUp(r, m);
         Bind b[cap::kPageKnobs] = {};
         r.ui->mixPages().bindings(b);
-        if (b[knob].id != FxMode::FxParam) return 0;   // (TIME goes through two values: mix_pages turns it)
-        const int at = FxMode::indexOf(b[knob].arg), most = fxMax(fxDef(m.effect, at));
-        name = fxDef(m.effect, at).name;
-        fxValues(r.pj->fx, m.effect, 3)[at] = (int16_t)std::min(v, most);
-        Film f{r, 3, {}, {}, {}};
-        for (int i = 0; i < 3; ++i) f.hit(), f.pass(350);
+        int most;
+        if (b[knob].id == B::Table && b[knob].arg == (int)BD::LanePump) {
+            name = "PUMP", step = 125, most = 1000;
+            r.sound(3).colour[cl::DUCK] = (int16_t)v;
+        } else {
+            if (b[knob].id != FxMode::FxParam && b[knob].id != MixerMode::MixComp) return 0;   // (TIME goes through two values: mix_pages turns it)
+            constexpr int kCompMix = 6;   // (app/FxParams.cpp kComp)
+            const int at = b[knob].id == MixerMode::MixComp ? kCompMix : FxMode::indexOf(b[knob].arg);
+            const FxParamDef& d = fxDef(m.effect, at);
+            name = d.name, most = fxMax(d);
+            if (d.list) step = 1;
+            fxValues(r.pj->fx, m.effect, 3)[at] = (int16_t)std::min(v, most);
+        }
+        Film f{r, heardOn(m), {}, {}, {}};
+        for (int i = 0; i < 2; ++i) f.hit(), f.pass(350);
+        f.hit();
+        if (m.effect == FX_COMP) for (int i = 0; i < 12; ++i) f.pass(Film::kFrameMs), scene(r, now);
+        else f.pass(350);
         scene(r, now);
         if (v) {
             ++looks;
@@ -456,8 +483,8 @@ int walkSlice(int knob) {
 
 // The sampler's four, whose pages are app/Params.h's
 int walkSampler(int page, int knob) {
-    const ParamDef& d = pageDef(page).p[knob];
-    if (page == PG_SFLT && knob > 5) return 0;   // no knob there
+    const PageKnob at = pageKnob(page, knob);
+    const ParamDef& d = pageDef(at.page).p[at.param];
     Rig r;
     r.ui->layerDown(7); r.ui->layerUp(7);
     r.soundPage(page);
@@ -465,7 +492,7 @@ int walkSampler(int page, int knob) {
     if (page == PG_GRIT) worn(r);
     if (page == PG_SFLT) r.page(7, lanePageIndex(PG_SFLT))[1] = 70;   // CUTOFF where ENV AMT can throw it up
     const bool down = d.unit == Unit::Bits || d.unit == Unit::Rate;   // up is grittier: fewer bits, a lower rate
-    return climb(r, samplerName(page), d.name, knob, r.page(7, lanePageIndex(page))[knob], down ? d.max : d.min,
+    return climb(r, samplerName(page), d.name, knob, r.page(7, lanePageIndex(at.page))[at.param], down ? d.max : d.min,
                  down ? d.min : d.unit == Unit::Sample ? r.ui->samples().count - 1 : d.max, d.unit == Unit::Sample || d.list);   // SAMPLE stays in its folder
 }
 
@@ -486,8 +513,7 @@ const Page kBehind[] = {
     {"PRISM voice", core::unit::Prism, Key::Flt1, 2, {{px::MODEL, px::kWavetable}, {px::STACK, 3}, {px::STACK_DET, 300}, {px::STACK_MIX, 500}, {px::SUB, 500}}},
     {"PRISM amp", core::unit::Prism, Key::Flt2, 1, {{px::ATTACK, 300}}},
     {"PRISM filter 2", core::unit::Prism, Key::Flt2, 2, {{px::F2_TYPE, 1}, {px::F2_ROUTE, 1}, {px::CUTOFF, 500}}},
-    {"PRISM mod", core::unit::Prism, Key::Grit, 1, {{px::LFO_DEPTH, 500}, {px::TIMBRE, 500}}},
-    {"PRISM grit", core::unit::Prism, Key::Grit, 2, {{px::BITS, 5}}},
+    {"PRISM grit", core::unit::Prism, Key::Grit, 1, {{px::BITS, 5}}},
 };
 struct Alone { core::UnitId engine; int param; std::initializer_list<Set> set; int from = -1; };   // a knob whose cause would hide another's, or whose 0 is only "off"
 const Alone kAlone[] = {
@@ -548,7 +574,8 @@ int walkPage(Walk page, int knob) {
     constexpr int kLeast = 150, kQuarters = 4;
     Rig r;
     makeDemo(*r.pj);
-    r.ui->layerDown(6); r.ui->layerUp(6);
+    const int me = page == Walk::Mix && knob == 2 ? 0 : 6;   // count-ok: LOW on a lane that has low notes (tests/app/HostServices.h laneScope)
+    r.ui->layerDown(me); r.ui->layerUp(me);
     const bool mix = page == Walk::Mix || page == Walk::Gold;
     if (mix) r.key(Key::Mixer);
     if (mix) r.pj->fx.comp[kFxDuckDepth] = fxMax(fxDef(FX_COMP, kFxDuckDepth));   // (the demo keeps PUMP's DEPTH down until its third Ground)
@@ -572,7 +599,7 @@ int walkPage(Walk page, int knob) {
     };
     bar();
     const std::string name = c[knob].label.c_str();
-    if (mix && c[knob].dis) return 0;   // (its sound is not built yet: #1186, #1242)
+    if (c[knob].dis) { printf("FAIL %s does nothing\n", name.c_str()); return 1; }
     for (int i = 0; i < kMostClicks; ++i) r.ui->turn(knob, -1);
     Film f{r, 6, {}, {}, {}};
     r.tp.energy = r.pj->grounds[0].rest;   // (the sequencer's to say)
@@ -586,7 +613,7 @@ int walkPage(Walk page, int knob) {
     for (; clicks < kMostClicks; ++clicks) {
         r.ui->turn(knob, 1);
         r.tp.energy = r.pj->grounds[0].rest;
-        r.sv.laneNow[6] = 0.3f * powf(10.0f, (float)r.sound(6).colour[engines::colour::LEVEL] / 200.0f);   // (0.1 dB: what comes out follows its fader)
+        if (!mix) r.sv.laneNow[6] = 0.3f * powf(10.0f, (float)r.sound(6).colour[engines::colour::LEVEL] / 200.0f);   // (0.1 dB: what comes out follows its fader)
         for (int i = 0; i < 2; ++i) { r.sv.now += 1250; r.ui->tick(); r.ui->settle(); }   // count-ok: what eases sees where to, then gets there
         if (bar() == at) break;
         at = bar();

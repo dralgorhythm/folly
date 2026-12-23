@@ -8,6 +8,7 @@ fireflies 1ed6ab3e
 fm 8a11278f
 fm_cast c09535ac
 forge 117cd5d5
+fountains 3457b3cb
 fxchorus 49775595
 fxchorus_cast 84fd8162
 fxdelay 9a23ac6e
@@ -16,6 +17,7 @@ fxreverb c218bd0c
 fxreverb_cast cef39fe6
 grain a08d29ac
 grain_cast ff64f465
+lavender 45c52a0b
 loom d9a29fec
 loom_cast e5a7ea27
 metal 03c7b447
@@ -26,7 +28,7 @@ movers c5e78c30
 movers_cast 8d2a8189
 prism 968aecb8
 prism_cast a24066ba
-ricehill 218d54de
+ricehill 8f1e45de
 ringing 029153ce
 sampler 0c0d4ae3
 sampler_cast 142b9654

@@ -10,8 +10,6 @@ namespace app {
 
 namespace {
 enum Gold : int { Filter, Width, Low, High, Comp, Length, Into, Main };   // the knobs' places while SHIFT is held
-constexpr const char* kSoon[2][TheatreKnobs::kKnobs] = {   // count-ok: the lane's and everything's: named, and without a value yet (#1186, #1242)
-    {nullptr, nullptr, "LOW", "HIGH", "COMP", nullptr, nullptr, nullptr}, {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "INTO REVERB", nullptr}};
 }  // namespace
 
 bool TheatreKnobs::settle(uint32_t now, bool shift) {
@@ -30,6 +28,10 @@ void TheatreKnobs::turned(int i, uint32_t now) {
     at_[i] = now;
     if (gold(i)) last_ = (int8_t)i;
     else if (i == kPump) whyNoPump();
+    if (gold(i) && i == Into) {
+        const auto& on = p_.project().fx.slots;
+        if ((on[0] != FX_DELAY && on[1] != FX_DELAY) || (on[0] != FX_REVERB && on[1] != FX_REVERB)) p_.say(Toast::IntoNeedsBoth);
+    }
 }
 
 void TheatreKnobs::whyNoPump() const {   // the lane's PUMP turned, and nothing would be heard
@@ -45,24 +47,19 @@ void TheatreKnobs::whyNoPump() const {   // the lane's PUMP turned, and nothing 
 void TheatreKnobs::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     const int s = p_.curSound();
     const auto lane = [&](int i, BD bd) { if (!gold(i)) setBind(b, i, bd, s); };
-    lane(0, BD::PartLevel); lane(1, BD::LanePan); lane(kPump, BD::LanePump); lane(6, BD::SendA); lane(7, BD::SendB);
+    lane(0, BD::PartLevel); lane(1, BD::LanePan); lane(Low, BD::LaneLow); lane(High, BD::LaneHigh); lane(Comp, BD::LaneComp); lane(kPump, BD::LanePump); lane(6, BD::SendA); lane(7, BD::SendB);
     const auto all = [&](int i, int16_t v) { if (gold(i)) setBind(b, i, FxMode::FxParam, v); };
     all(Filter, FxMode::pack(FX_PUNCH, kPunchAmount));
     all(Width, FxMode::pack(FX_PUNCH, kPunchWidth));
     all(Low, FxMode::pack(FX_PUNCH, kPunchLow));
     all(High, FxMode::pack(FX_PUNCH, kPunchHigh));
     all(Length, FxMode::pack(FX_COMP, kFxDuckRelease));
+    all(Into, FxMode::pack(FX_PUNCH, kPunchInto));
     if (gold(Comp)) setBind(b, Comp, MixerMode::MixComp);
     if (gold(Main)) setBind(b, Main, BD::Master);
 }
 
 bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {
-    if (b.id == B::None && kSoon[gold(i)][i]) {
-        c.label.add(kSoon[gold(i)][i]);
-        c.dis = true;
-        c.why = Toast::NothingOnKnob;
-        return true;
-    }
     if (!fx_.describe(b, i, c)) return false;
     const char* own = b.id != FxMode::FxParam ? nullptr : i == Filter ? fxDef(FX_PUNCH, kPunchModel).list[clampi(p_.project().fx.punch[kPunchModel], 0, kPunchModels - 1)] : i == Length ? "LENGTH" : nullptr;   // the knob is what it does: FILTER, REPEAT, TAPE
     if (own) { c.label.clear(); c.label.add(own); }

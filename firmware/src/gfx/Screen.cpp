@@ -1,3 +1,4 @@
+#include "core/PictureId.h"
 #include "core/capacity/Screen.h"
 #include "gfx/Screen.h"
 
@@ -156,9 +157,10 @@ static void drawFuse(Canvas& cv, const UiFrameState& f) {
 static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const TransportView& tp = f.tp;
     drawFuse(cv, f);
+    if (ui.hushed()) return;
     int knobs = (int)(sizeof(f.cells) / sizeof(f.cells[0]));
 #if DBOY_FINDS
-    if (ui.onFinds()) knobs = 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
+    if (ui.onFinds()) knobs = ui.lastEvening() ? 0 : ui.onPorch() ? 1 : 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
 #endif
     if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
     const bool bare = ui.mode() == Mode::Mixer && ui.face();   // a page beside MIX has a capsule for each knob that does something, and no empty ones
@@ -244,7 +246,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const int headW = kPad + nameW + capW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
     int marks = kLanes;
 #if DBOY_FINDS
-    if (ui.onFinds()) marks = ui.findsPage().onShore() ? (int)FindPlace::Count : kFindsAPlace;   // its lane keys are the places, or the place's things
+    if (ui.onFinds() && !ui.knocking()) marks = ui.findsPage().onShore() ? (int)FindPlace::Count : kFindsAPlace;   // its lane keys are the places, or the place's things
 #endif
     const int w = headW + marks * kPitch + 8;
     x0 = (kWidth - w) / 2;
@@ -266,7 +268,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const int lanes0 = x0 + headW;
     for (int li = 0; li < marks; ++li) {
 #if DBOY_FINDS
-        if (ui.onFinds()) { findLamp(cv, ui, li, lanes0 + kPitch / 2 + li * kPitch, y0 + kPillH / 2, acc); continue; }
+        if (ui.onFinds() && !ui.knocking()) { findLamp(cv, ui, li, lanes0 + kPitch / 2 + li * kPitch, y0 + kPillH / 2, acc); continue; }
 #endif
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
         if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], 0x100d0a, 41), 255, 4);

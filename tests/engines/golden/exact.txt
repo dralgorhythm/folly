@@ -1,5 +1,6 @@
 # tests/engines/exact_engines.cpp: case, FNV-1a 64 of the float output bits (-ffp-contract=off, CI's host runner)
 colour BITS.hi efacc900b8afee83
+colour COMP.hi ced2bffe85b8797f
 colour DELAY.hi ced2bffe85b8797f
 colour DRIFT.hi 05d99733f49e2dfb
 colour DRIVE.hi 41990029fd32148f
@@ -10,9 +11,15 @@ colour ENV.hi ced2bffe85b8797f
 colour ENV.lo ced2bffe85b8797f
 colour FILTER.hi c26336630a05b8a7
 colour FILTER.lo 6797ecf2268b5f6f
+colour HIGH.hi ced2bffe85b8797f
+colour HIGH.lo ced2bffe85b8797f
 colour LEVEL.hi 2d72363d09ebf70f
 colour LEVEL.lo 498b9b56505db7e3
 colour LOUD.hi ced2bffe85b8797f
+colour LOW.hi ced2bffe85b8797f
+colour LOW.lo ced2bffe85b8797f
+colour MID.hi ced2bffe85b8797f
+colour MID.lo ced2bffe85b8797f
 colour PAN.hi 023e7633b876a815
 colour PAN.lo bdddf9aab18ab4f5
 colour RATE.hi 5fd8edcd32b46623
@@ -110,58 +117,58 @@ engine.GRAIN TUNE.lo ebe328cbb4024235
 engine.GRAIN WIDTH.hi 1be386c32ffa507c
 engine.GRAIN WIDTH.lo 4f46acd16ccaba76
 engine.GRAIN default c32410ea3691c077
-engine.METAL HI DECAY.hi 9b8675a97e0eb1b4
-engine.METAL HI DECAY.lo 320d0e492a3df051
-engine.METAL HI FREQ.hi c1496ef606faf18e
-engine.METAL HI FREQ.lo 9ef4a2557948d6fe
-engine.METAL HI LEVEL.hi 6fb6a4d2e244d8a3
-engine.METAL HI LEVEL.lo 7b0b3e14799179dd
-engine.METAL HI RES.hi 7379365625ea1dfa
-engine.METAL HI RES.lo b3148c43e04a3fca
-engine.METAL HPF.hi 9c9022963bd6ab91
-engine.METAL HPF.lo 1e3688eb9ca25c3d
-engine.METAL LO DECAY.hi 7391df724358f455
-engine.METAL LO DECAY.lo ab9e22c5a9a76912
-engine.METAL LO FREQ.hi 0507b9b6dcd5646e
-engine.METAL LO FREQ.lo 98ba8bc100e701fa
-engine.METAL LO LEVEL.hi 053ecb00caedb170
-engine.METAL LO LEVEL.lo e23440c51494f772
-engine.METAL LO RES.hi 254cd2957c68e62f
-engine.METAL LO RES.lo f2b7c7750a8da0ba
-engine.METAL NOISE.hi 7c393bb99556c222
-engine.METAL NOISE.lo beed949e195e59e7
-engine.METAL RING.hi e34c0e6aa6c9d74a
-engine.METAL SET.hi 691f37d39af6a9ad
-engine.METAL SPREAD.hi 06b65751e05065bc
-engine.METAL SPREAD.lo 4dedc75fe2d17729
-engine.METAL TUNE.hi d223dc0ccd2379d1
-engine.METAL TUNE.lo 770c6312fb4eb496
-engine.METAL WAVE.hi a15c13e5912f3f4e
-engine.METAL default c45dfa10dcb415c0
-engine.MODAL BEND TIME.hi 4aa41ae5d7d29a7a
-engine.MODAL BEND TIME.lo 4aa41ae5d7d29a7a
-engine.MODAL BEND.hi 7d1ac479c66561d4
-engine.MODAL BEND.lo f3c462b8e2d341fe
-engine.MODAL BURST.hi 546b2fa01f51b52f
-engine.MODAL BURST.lo 3a7c438d691e1ab0
-engine.MODAL DAMP.hi ba31e97f4823c04c
-engine.MODAL DAMP.lo 0c114f4ebf1f70a0
-engine.MODAL DECAY.hi f295105c222ce3d0
-engine.MODAL DECAY.lo fe5f3570fe1b5c66
-engine.MODAL HARDNESS.hi 29187ddf5672f084
-engine.MODAL HARDNESS.lo a74e1be1ad5b5be8
-engine.MODAL MATERIAL.hi b77dc63e861a2ae9
-engine.MODAL NOISE.hi 268e3504fd0a7c19
-engine.MODAL NOISE.lo 026fb6d6700f0ec8
-engine.MODAL POSITION.hi 7c6cb6a677ccb0ef
-engine.MODAL POSITION.lo bbb0ef8297e4cf1a
-engine.MODAL STRETCH.hi 2b0ef59e518b4890
-engine.MODAL STRETCH.lo 65d690c72b15d30d
-engine.MODAL TUNE.hi 8f46c7209c8cb9a7
-engine.MODAL TUNE.lo aeba9be1d88b4326
-engine.MODAL VEL HARD.hi ad63037d549df557
-engine.MODAL VEL HARD.lo d44d03973a30fe98
-engine.MODAL default 4aa41ae5d7d29a7a
+engine.METAL HI DECAY.hi 842a380728593166
+engine.METAL HI DECAY.lo 86dfd52b7f355a1f
+engine.METAL HI FREQ.hi 5d528a0b52e7f95a
+engine.METAL HI FREQ.lo 4563a2989e199b6e
+engine.METAL HI LEVEL.hi 51175111672b1233
+engine.METAL HI LEVEL.lo 21320b20a0e71b1e
+engine.METAL HI RES.hi b6cdcf6f079a6596
+engine.METAL HI RES.lo 050574a9fa633cd0
+engine.METAL HPF.hi 2665d575bab93154
+engine.METAL HPF.lo 6621e3bb6aa4468d
+engine.METAL LO DECAY.hi 0c42d92cc976c881
+engine.METAL LO DECAY.lo c3e83accadc900df
+engine.METAL LO FREQ.hi a215c61916f787dd
+engine.METAL LO FREQ.lo 1c3c9f555cc055ba
+engine.METAL LO LEVEL.hi 3d7c66c757537813
+engine.METAL LO LEVEL.lo 6d38e181d2dd62d0
+engine.METAL LO RES.hi 7bf1e74d6afd11e6
+engine.METAL LO RES.lo 0adb74779650c1c2
+engine.METAL NOISE.hi 4fc1e795639f7d77
+engine.METAL NOISE.lo 82778cc75d3d65da
+engine.METAL RING.hi 8ef804d1eeded42c
+engine.METAL SET.hi 6ea48d16cca9e787
+engine.METAL SPREAD.hi e99603ee90388f91
+engine.METAL SPREAD.lo 291a597cf72119fe
+engine.METAL TUNE.hi 1e2b78dab0d4d86e
+engine.METAL TUNE.lo 491a910b7adfba27
+engine.METAL WAVE.hi 21a9f877c0ce1b7a
+engine.METAL default 2966f4625da1abc7
+engine.MODAL BEND TIME.hi c96ed5faaeb4c98a
+engine.MODAL BEND TIME.lo c96ed5faaeb4c98a
+engine.MODAL BEND.hi 70e76fb473d84cc6
+engine.MODAL BEND.lo 2964fa12322d05d5
+engine.MODAL BURST.hi e64e03c39737aff8
+engine.MODAL BURST.lo dfd7976b0eb6fbd4
+engine.MODAL DAMP.hi f83393e96e56982b
+engine.MODAL DAMP.lo 5d88a9479fa070df
+engine.MODAL DECAY.hi 2424c09456af4336
+engine.MODAL DECAY.lo 42258df55ba86019
+engine.MODAL HARDNESS.hi 046cf72c2feb5a89
+engine.MODAL HARDNESS.lo 018c76395f8ade06
+engine.MODAL MATERIAL.hi 8e9a0b62d9a74df4
+engine.MODAL NOISE.hi c4ca47fbf848974b
+engine.MODAL NOISE.lo 52e31d4301c7a5d7
+engine.MODAL POSITION.hi 3d5e6e8ab29f802c
+engine.MODAL POSITION.lo 9b51118d2b4c67e8
+engine.MODAL STRETCH.hi 5c9c47534619414d
+engine.MODAL STRETCH.lo 72828ac5c8e42ad7
+engine.MODAL TUNE.hi e150e41d4f99c6ef
+engine.MODAL TUNE.lo a437e9ba7400207a
+engine.MODAL VEL HARD.hi 44c19d7bd6da086c
+engine.MODAL VEL HARD.lo 1c23e114bc6b5395
+engine.MODAL default c96ed5faaeb4c98a
 engine.PRISM ATK CURVE.hi 47630bb93eac6030
 engine.PRISM ATTACK.hi e23200595807de40
 engine.PRISM ATTACK.lo c67a63b3b18eb210

@@ -31,13 +31,7 @@ struct MemSource : app::ByteSource {
 };
 
 // The registries, as the firmware hands them to the model and the file: every engine row and COLOUR.
-inline const core::ParamDef* registryParams(UnitId u, int* n) {
-    if (u == core::unit::Colour) { *n = engines::colour::kParams; return engines::colour::kParamDefs; }
-    const engines::EngineDesc* d = engines::find(u);
-    if (!d) return nullptr;
-    *n = d->nParams;
-    return d->params;
-}
+inline const core::ParamDef* registryParams(UnitId u, int* n) { return engines::paramsOf(u, n); }
 
 inline std::vector<uint8_t> save(const app::Kit& k) {
     std::vector<uint8_t> f(kMaxFileBytes);

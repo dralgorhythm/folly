@@ -1,8 +1,10 @@
 #ifndef __GFX_SCENES_EFFECTSCENES_H
 #define __GFX_SCENES_EFFECTSCENES_H
 
+#include "core/PictureId.h"
 #include "gfx/Heard.h"
 #include "gfx/scenes/Shapes.h"
+#include "gfx/scenes/TheatrePlay.h"
 
 // The effects a lane's slot can hold, as places that are made of the lane's sound: low pitches at the left, high ones at the right, as tall as they are
 // loud. Each takes the effect's real values as they are and lets the picture glide there, so a click is a move and not a cut. The still part of a place
@@ -12,13 +14,14 @@ namespace scenes {
 
 // CRUSH, core::unit::RiceHill (tools/art/rice_hill.py): one big hill at sunrise, and it is the sound. Clean, it is smooth and green. BITS is how tall a
 // step is, RATE how wide a paddy, DRIVE dries the grass and wears the hilltops flat, TONE is where the shade begins: over it the high pitches lie dull;
-// WET is how far up the water has been let in.
+// WET is how far up the hill the water has been let in, and LOW CUT wears it down from the left to a low green meadow.
 struct Crush {
     float coarse = 0.0f;       // 0..1, BITS' knob
     float held = 1.0f;         // samples, RATE: 1 to 64
     float drive = 0.0f;        // 0..1
     float corner = 20000.0f;   // Hz, TONE: down to 700
     float wet = 1.0f;          // 0..1
+    float lowCut = 20.0f;      // Hz, LOW CUT: up to 1,200
 };
 void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& moves);
 
@@ -60,6 +63,32 @@ struct Pump {
     float pushDb = -90.0f;         // how loud the sun's lane is now
 };
 void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& moves, float dtMs, bool opened);
+
+// EQ, core::unit::Fountains (tools/art/fountains.py): the long pool, on MIX's stage as COMP. A jet is a pitch and stands as high as it is loud. The great
+// row in front, in the lane's colour, is the lane on show; the white one behind it is everything. A knob lifts its part of a row, and lights its valves.
+struct Eq {
+    const theatre::Player* lanes = nullptr;    // cap::kLanes of them
+    int shown = 0;                             // -1: none, and everything's row stands in front alone
+    float all[theatre::kTones] = {}, lane[theatre::kTones] = {};   // dB: LOW, MID, HIGH
+    int turned = -1;                           // the knob being turned: 0..2 the lane's, 3..5 everything's
+};
+void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to, const Moves& moves);
+
+// PHASER, core::unit::Lavender (tools/art/lavender.py): cloud shadows over a field of lavender. What a phaser takes out are notches, and each is a cloud's
+// shadow: low pitches left, high ones right, and the front row stands as tall as each pitch sounds and lower in the shade. RATE is the wind, seen in the
+// smoke; DEPTH how far the clouds go and how big they are, CENTRE where they gather, FEEDBACK how hard the shade is and how bright the sun between,
+// WIDTH how far the front row is from the field: the other ear, TONE where the field is not in bloom, WET how much shade there is.
+struct Phaser {
+    float rateHz = 0.35f;
+    float depth = 0.5f;        // 0..1
+    float centreHz = 800.0f;
+    float feedback = 0.0f;     // 0..1
+    float width = 0.0f;        // 0..1
+    float corner = 20000.0f;   // Hz
+    float wet = 1.0f;          // 0..1
+    float place = 0.5f;        // 0..1: where the sweep has it now, low to high
+};
+void lavender(Canvas& cv, const Backdrop& still, const Heard& heard, const Phaser& to, const Moves& moves);
 
 }  // namespace scenes
 }  // namespace gfx

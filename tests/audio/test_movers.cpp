@@ -41,7 +41,7 @@ struct Rig {
         b.tick = (core::Tick)t;
         b.part = (float)(t - (double)b.tick);
         b.sample = n++ * kBlock;
-        h.block(0, m, &d, (d.flags & engines::kBends) != 0, b, 7, s);
+        h.block(0, m, d.listen, (d.flags & engines::kBends) != 0, b, 7, s);
         b.bar = false;
     }
     void run(int blocks) { for (int i = 0; i < blocks; ++i) step(); }

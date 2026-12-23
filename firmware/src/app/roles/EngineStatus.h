@@ -1,6 +1,7 @@
 #ifndef __APP_ROLES_ENGINESTATUS_H
 #define __APP_ROLES_ENGINESTATUS_H
 
+#include "app/FxParams.h"
 #include "worlds/WorldHost.h"
 
 namespace audio { class WaveBanks; }
@@ -19,8 +20,11 @@ class EngineStatus {
     virtual const HitRing* hitRing() { return nullptr; } // the sequencer's per-lane hit ring, for PRINT (read under an AudioHold); null: none
     virtual bool worldView(int slot, worlds::SlotView& out) { (void)slot; (void)out; return false; }   // a world slot, copied (under an AudioHold): the WORLD page
     virtual float laneLevel(int lane) { (void)lane; return 0.0f; }   // a lane's level in the mix now, 0..1 of full scale (MIX's meters; asking keeps the meter running)
-    // the last gfx/Spectrum.h's kSamples of a lane after its effects and before its fader, 16 bits at 22 kHz, the oldest at `head`; null: it can't be read (#1241)
+    // The last gfx/Spectrum.h's kSamples of a lane, after its effects and as loud as with its fader at 0 dB, before PUMP, 16 bits at 22 kHz, the oldest at `head`; kSounds: of the
+    // mix. null: it can't be read. laneLoud: how loud that is, 0..1 of full scale and over. Asking keeps both running, and a page that opens starts from silence.
     virtual const int16_t* laneScope(int lane, int& head) { (void)lane; (void)head; return nullptr; }
+    virtual float laneLoud(int lane) { (void)lane; return 0.0f; }
+    virtual MixNow mixNow() { return {}; }
     virtual float listenOut(int lane, int point) { (void)lane; (void)point; return 0.0f; }   // what a lane's listen point gets now, -1..1 (the sound pages' marks)
     virtual MoverNow moverNow(int lane, int i) { (void)lane; (void)i; return {}; }   // a lane's mover i (the MOD page)
     virtual uint32_t laneMs(int lane) { (void)lane; return 0; }   // the lane's own clock (engines::ModIn::t), in ms: where an LFO that runs free is

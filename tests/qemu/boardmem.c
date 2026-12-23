@@ -78,17 +78,17 @@ static void onMemory(unsigned cpu, uint32_t info, uint64_t address, void* pc) {
     fetched((uint32_t)(uintptr_t)pc, line, sdram ? (store ? SD_STORE : SD_LOAD) : store ? AXI_STORE : AXI_LOAD);
 }
 
-typedef struct { double cycles; int n; uint32_t line[]; } Run;   // a run of instructions with no branch in it, and the flash lines it lies on
+typedef struct { double cycles; int n; uint32_t at[]; } Run;   // a run of instructions with no branch in it, and its first address on each flash line it lies on
 
 static void onRun(unsigned cpu, void* p) {
     const Run* r = p;
     total += r->cycles;
     for (int i = 0; i < r->n; ++i) {
-        const uint32_t line = r->line[i], set = line % ISETS;
+        const uint32_t line = r->at[i] >> LINE_BITS, set = line % ISETS;
         if (itag[set][0] == line + 1 || itag[set][1] == line + 1) continue;
         itag[set][oldest[set]] = line + 1;
         oldest[set] ^= 1;
-        fetched(line << LINE_BITS, line, FLASH);
+        fetched(r->at[i], line, FLASH);
     }
 }
 
@@ -106,7 +106,7 @@ static void onTranslate(qemu_plugin_id_t id, struct qemu_plugin_tb* tb) {
             qemu_plugin_register_vcpu_insn_exec_cb(in, onClock, 0, 0);
         }
         if (at == markAt) qemu_plugin_register_vcpu_insn_exec_cb(in, onMark, 0, 0);
-        if ((at < itcm0 || at >= itcm1) && at >> LINE_BITS != last) r->line[r->n++] = last = at >> LINE_BITS;
+        if ((at < itcm0 || at >= itcm1) && at >> LINE_BITS != last) { last = at >> LINE_BITS; r->at[r->n++] = at; }
         qemu_plugin_register_vcpu_mem_cb(in, onMemory, 0, 3 /* loads and stores */, (void*)(uintptr_t)at);
     }
     qemu_plugin_register_vcpu_tb_exec_cb(tb, onRun, 0, r);

@@ -14,8 +14,10 @@ constexpr float kSamplerVoice = 1.04f;   // one voice of a sampler lane, its lan
 // A lane's movers (app/Mover.h), from the emulator's counts (docs/LEDGER.md, mover.lanes and mover.colour): each one at work, and what a moved FILTER,
 // and a moved LEVEL or PAN, make COLOUR do.
 constexpr float kMover = 0.06f;
+constexpr float kMoverVoice = 0.13f;   // each voice whose PITCH or engine a mover moves: its oscillators are set up again every block (PRISM's own LFO: engines/Prism.cpp cost)
 constexpr float kMoverFilter = 0.34f;
 constexpr float kMoverGain = 0.06f;
+constexpr float kStrip = 0.26f;        // a lane's LOW, MID, HIGH and COMP, one or all (fx/lane/LaneStrip.h; row fx.strip)
 
 // the effects
 constexpr float kCostDelay = 1.6f;
