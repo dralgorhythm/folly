@@ -241,11 +241,11 @@ static void testVoiceLeading() {
     const auto cost = [](const int* prev, int np, const int* v, int n, int lo, int hi) {
         int sum = 0;
         for (int i = 0; i < n; ++i) {
-            int d = abs(v[i] - prev[0]);
-            for (int j = 1; j < np; ++j) d = abs(v[i] - prev[j]) < d ? abs(v[i] - prev[j]) : d;
+            int d = absi(v[i] - prev[0]);
+            for (int j = 1; j < np; ++j) d = absi(v[i] - prev[j]) < d ? absi(v[i] - prev[j]) : d;
             sum += d;
         }
-        const int out = v[0] < lo || v[n - 1] > hi, top = abs(v[n - 1] - prev[np - 1]);
+        const int out = v[0] < lo || v[n - 1] > hi, top = absi(v[n - 1] - prev[np - 1]);
         return ((out * 1000L + top) * 1000L + sum) * 1000L + v[n - 1];
     };
     uint32_t r = 1;
