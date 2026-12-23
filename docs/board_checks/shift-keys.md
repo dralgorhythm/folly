@@ -1,0 +1,7 @@
+# Other shift keys, and one way for every knob to turn (#1440) *staged* `DBOY_KEYS_TRIAL`
+
+**Waits for:** #1440 (Jordan's yes on the browser page), then K12
+
+**Check:** By hand on HOME, SOURCE, FX, MIX and an EXCITE page: turn a knob one click at a time, then a full turn in under a second, then with the ring with a line (bottom left) held. Tap that ring on FX and on WORLD, turn, tap again. While a song plays: hold the double ring and press a lane key; hold L and press a lane key.
+
+**Pass:** One click is one step, a quick turn crosses the knob, and a slow turn never jumps on the board's own encoders (the speeds in `app/KeysTrial.h` were set on a host). The two bottom corner keys can each be held by one hand while the other turns. L goes HOME as fast as before. No card lands and no Ground changes that was not asked for
