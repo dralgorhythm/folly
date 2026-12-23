@@ -164,6 +164,8 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             cv.text(F::kMono600_18, kMarkX, ty, "M", flips ? kAmber : card ? kCardInk : kWarn, Align::Center);
         }
         else if (ln.arp.mode) cv.text(F::kMono600_18, kMarkX, ty, "A", acc, Align::Center);
+        else if (const uint8_t rate = ln.source == SRC_PHRASE ? phraseRate(ln) : ownRate(ln); rate != PR_NORMAL && !loopRuns(pj, ln, li))
+            cv.text(F::kMono600_18, kMarkX, ty, rate == PR_HALF ? "/2" : "x2", acc, Align::Center);   // (its steps do not line up with the other lanes')
         Text nt;
         if (samplerOf(pj, li)) sampleName(nt, ui, li);
         else {   // the sound's name, as a sampler lane's; a sound with neither preset nor role is its engine and its root (ROOT turns it)

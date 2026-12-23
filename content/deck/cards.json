@@ -589,11 +589,12 @@
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 2}, "lanes": {
                    "5": {"hits": "x___..x_x_....x_x___..x_..x_x_x_", "root": 40, "notes": [0, 0, 2, 1, 0, 2, 0, 1, 2]},
+                   "3": {"hits": "x.oxx.xo", "speed": "double"},
                    "7": {"hits": "x.oxx.xo", "when": "-...-..!", "speed": "double"}}},
                  {"energy": "low", "progression": {"chords": ["i", "VI"], "rate": 4}, "lanes": {
                    "1": {"hits": "X.....x...x...x.X.....x...x.....", "when": "......+...+...!.......-...+.....", "speed": "half"},
                    "2": {"hits": "....X..o.o..X.......X..o.o..X.xx", "when": ".......-.-.............-.-....++", "speed": "half"},
-                   "3": null,
+                   "3": {"hits": "o.o."},
                    "5": {"hits": "x_______________x_______x_______", "root": 40, "notes": [0, 2, 1]},
                    "6": null}}]}},
     {"id": 61, "key": "S18", "suit": "starter", "name": "Night Shift", "pack": "workbench",
