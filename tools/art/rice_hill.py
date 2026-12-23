@@ -21,7 +21,7 @@ def paint():
     for (base, amp, seed), (grass, tips) in zip(((98, 12, 20), (110, 10, 31)), ROWS):
         x = np.arange(W); y = np.round(np.interp(x // 13 * 13 + 6, x, hill(base, amp, seed, 46)) / 3) * 3
         p.m(p.ridge(y), C[grass])
-        for k in range(0, 40, 6): p.m(p.ridge(y + k) & ~p.ridge(y + k + 2), C[PADDY]); p.m(p.ridge(y + k + 2) & ~p.ridge(y + k + 3), C[BANK])
+        for k in range(0, 90, 6): p.m(p.ridge(y + k) & ~p.ridge(y + k + 2), C[PADDY]); p.m(p.ridge(y + k + 2) & ~p.ridge(y + k + 3), C[BANK])
         p.m(p.ridge(y) & ~p.ridge(y + 1), C[tips])
     for x, y, flip in ((60, 91, 0), (286, 88, 1)):
         for j, r in enumerate(EGRET):

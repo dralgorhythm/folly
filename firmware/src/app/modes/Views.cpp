@@ -31,15 +31,15 @@ static_assert(sizeof(kViews) / sizeof(kViews[0]) == (int)Place::Count, "one row 
 
 namespace {
 // The faces of STEP, and the sampler's sound pages (it has no C3 row yet: X04 gives it one, and then it is built like the rest). The sampler's
-// GRIT stays reachable as COLOUR's last face until its tape character moves onto COLOUR's own knobs (design 11.3 lists COLOUR, MOD).
+// GRIT stays reachable behind COLOUR until its tape character moves onto COLOUR's own knobs.
 constexpr Face kSampleExcite[] = {{"SAMPLE", PG_SMP}, {"SLICE", PG_SLC}, {"LOOP", PG_LOOP}};
 constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
-constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"MOD", PG_MOD}, {"GRIT", PG_GRIT}};
+constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"GRIT", PG_GRIT}, {"COLOUR+", kFaceColourDeep}};
 constexpr Face kWorld[] = {{"WORLD A", -1}, {"WORLD B", -1}};   // the two world slots (U04): the arrows show the other
 constexpr Face kSource[] = {{"SOURCE", -1}, {"NOTES", -1}};   // SOURCE: where the hits come from, then what every hit plays and does under FILL
 constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // MOD (W100): the lane's four, then the one turned last
 constexpr Face kFx[] = {{"FIRST", -1}, {"SECOND", -1}, {"THIRD", -1}};   // FX: the lane's effects, in the order it goes through them (app/modes/SlotPages.h)
-constexpr Face kMix[] = {{"MIX", -1}, {"FILTER", -1}, {"EFFECT A", -1}, {"EFFECT B", -1}};   // MIX, and the pages of what is done to every lane (app/modes/MixPages.h)
+constexpr Face kMix[] = {{"MIX", -1}, {"FILTER", -1}, {"COMP", -1}, {"PUMP", -1}, {"EFFECT A", -1}, {"EFFECT B", -1}};   // MIX, and the pages of what is done to every lane (app/modes/MixPages.h)
 constexpr Face kDeck[] = {{"TABLE", -1}, {"SONG", -1}, {"CHANGES", -1}};   // DECK (design 13.1, 13.2): the table and the hand, the song, the changes in one slot of it
 constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1},   // INFO (H04a, T34): the harmony to play, then the setup list
 #if DBOY_KNOCK
@@ -52,7 +52,7 @@ constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1},   // INFO (H04a, T34):
 constexpr Face kStep[] = {{"STEPS", -1}, {"TRACKER", -1}, {"CHORD", -1}};
 constexpr Face kStepSampler[] = {{"STEPS", -1}, {"TRACKER", -1}, {"SAMPLES", -1}};
 
-constexpr int kFaceSlots = 4;   // room for a key's faces as built; the soft ceiling (kFacesPerKey) is what trims them, it sizes nothing
+constexpr int kFaceSlots = 6;   // room for a key's faces as built; the soft ceiling (kFacesPerKey) is what trims them, it sizes nothing
 static_assert(kFaceSlots >= kFacesPerKey, "the ceiling fits the list");
 struct Faces {
     Face f[kFaceSlots];

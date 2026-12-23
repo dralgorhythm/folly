@@ -175,7 +175,7 @@ class FxSection {
     int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
-    lane::LaneRack* rack_ = nullptr;   // on the heap (SDRAM on the board)
+    lane::LaneRack* rack_ = nullptr;   // made in init (LaneRack's operator new says where)
     uint32_t* laneLines_ = nullptr;
     int laneLinesN_ = -1;            // -1: nobody handed any
     uint32_t* ownLines_ = nullptr;   // 1.5 MB of SDRAM on the board, taken before the samples' share is sized

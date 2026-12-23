@@ -7,7 +7,9 @@
 #include "gfx/Names.h"
 #include "gfx/Cast.h"
 #include "gfx/pages/Surface.h"
+#include "gfx/scenes/EffectScenes.h"
 #include "gfx/scenes/Scene.h"
+#include "gfx/scenes/Theatre.h"
 #include "views/WorldView.h"
 
 // The pages beside MIX (app/modes/MixPages.h): what is done to every lane, each as a place edge to edge under its title.
@@ -15,6 +17,7 @@ namespace gfx::page {
 
 namespace {
 constexpr uint32_t kGold = MixPages::kEverything;
+constexpr uint32_t kCompKey = 0x4d43u << 8, kPumpKey = 0x4d50u << 8;   // whose picture gfx::Heard keeps
 
 void easedPunch(const Ui& ui, int16_t v[kPunchValues]) {
     memcpy(v, ui.project().fx.punch, sizeof(int16_t) * kPunchValues);
@@ -41,7 +44,66 @@ void drawFilter(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     if (f.active == 1 && !punchAmount(ui.project().fx.punch[kPunchAmount])) says(cv, "TURN FILTER TO HEAR RESO");   // count-ok: RESO's place
 }
 
+// A lane as it sounds now, dB: from its meter (it stands after the fader)
+constexpr float kUnheard = -90.0f;
+float laneDb(const UiFrameState& f, int lane) { return 20.0f * log10f(f.level[lane] + 1e-5f); }
+
+void easedComp(const Ui& ui, int16_t v[kCompValues]) {
+    memcpy(v, ui.project().fx.comp, sizeof(int16_t) * kCompValues);
+    ui.easedFx(v, kCompValues, FX_COMP);
+}
+float compReal(const int16_t* v, int i) { return (float)fxReal(fxDef(FX_COMP, i), v[i]); }
+
+// COMP, the cider press. What it takes away is worked out here from the lanes' meters, as fx/FxComp.cpp would (its own number comes with #1241).
+void drawPress(Canvas& cv, const Ui& ui, const UiFrameState& f) {
+    enum { ACTIVE, THRESH, RATIO, ATTACK, RELEASE, MAKEUP, MIX, LOW_CUT };   // (app/FxParams.cpp)
+    int16_t v[kCompValues];
+    easedComp(ui, v);
+    scenes::Comp c;
+    c.threshDb = compReal(v, THRESH);
+    c.ratio = compRatio(v[RATIO]);
+    c.attackMs = compReal(v, ATTACK);
+    c.releaseMs = compReal(v, RELEASE);
+    c.lowCutHz = compReal(v, LOW_CUT);
+    c.makeupDb = compReal(v, MAKEUP);
+    c.mix = v[ACTIVE] ? compReal(v, MIX) * 0.01f : 0.0f;
+    float power = 0.0f;
+    for (const float l : f.level) power += l * l;
+    c.levelDb = 10.0f * log10f(power + 1e-9f);
+    const float over = c.levelDb - c.threshDb;
+    c.takenDb = v[ACTIVE] && over > 0.0f ? over * (1.0f - 1.0f / c.ratio) : 0.0f;
+    const Heard clock(kCompKey, f.nowMs, nullptr);
+    scenes::ciderPress(cv, views::backdropOf(core::unit::CiderPress + kCast), c, f.moves, clock.dtMs(), clock.opened());
+}
+
+// PUMP, the sunflowers: a flower a lane, and the lane that pushes them is the sun
+void drawPump(Canvas& cv, const Ui& ui, const UiFrameState& f) {
+    int16_t v[kCompValues];
+    easedComp(ui, v);
+    const float depth = compReal(v, kFxDuckDepth) * 0.01f;
+    float lane[cap::kLanes];
+    uint32_t colours[cap::kLanes];
+    for (int l = 0; l < cap::kLanes; ++l) {
+        lane[l] = (float)ui.project().sounds[l].colour[engines::colour::DUCK] * 0.001f * depth;
+        colours[l] = kPartHex[l];
+    }
+    scenes::Pump p;
+    p.by = clampi(v[kFxDuckSource], 0, cap::kLanes - 1);
+    p.shown = ui.sel() == p.by ? -1 : ui.sel();
+    p.lengthMs = compReal(v, kFxDuckRelease);
+    p.follow = compReal(v, kFxFollow) * 0.01f;
+    p.lane = lane;
+    p.colours = colours;
+    p.dip = depth > 0.0f ? f.duck / depth : 0.0f;
+    p.pushDb = depth > 0.0f ? laneDb(f, p.by) + 20.0f * log10f(depth) : kUnheard;   // (at DEPTH 0 its kick moves nobody: the sun stays small)
+    const Heard clock(kPumpKey, f.nowMs, nullptr);
+    scenes::sunField(cv, views::backdropOf(core::unit::SunField + kCast), p, f.moves, clock.dtMs(), clock.opened());
+}
+
 }  // namespace
+
+// What belongs to MIX stands between the theatre's curtains, in gold
+static const Backdrop* onStage(core::UnitId place) { return theatre::inColour(views::backdropOf(place), theatre::kGold); }
 
 const Backdrop* mixBackdrop(const Ui& ui) {
     static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
@@ -49,6 +111,8 @@ const Backdrop* mixBackdrop(const Ui& ui) {
     switch (p.page()) {
         case MixPages::Theatre: return nullptr;
         case MixPages::SendA: case MixPages::SendB: return views::backdropOf(kUnits[p.view()]);
+        case MixPages::Comp: return onStage(core::unit::CiderPress);
+        case MixPages::Pump: return onStage(core::unit::SunField);
         default: return views::backdropOf(core::unit::Sampler);
     }
 }
@@ -57,16 +121,18 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const MixPages& p = ui.mixPages();
     switch (p.page()) {
         case MixPages::Filter: drawFilter(cv, ui, f); break;
+        case MixPages::Comp: drawPress(cv, ui, f); break;
+        case MixPages::Pump: drawPump(cv, ui, f); break;
         default: drawFxScene(cv, ui, f, p.view(), {0, 0, kWidth, kHeight}); break;
     }
-    if (ui.pattern().fxOff >> p.off() & 1) {   // off in this Ground: the place in the dark, and the words that say so
+    if (p.off() >= 0 && ui.pattern().fxOff >> p.off() & 1) {   // off in this Ground: the place in the dark, and the words that say so
         cv.fill(0, kMainTop, kWidth, kMainH, kBox, 150);
         Text t;
         t.add("OFF IN G").num((int)(&ui.pattern() - ui.project().grounds) + 1);
         says(cv, t.c_str());
     }
     Text t;
-    t.add(GLYPH_OK "  ");
+    if (p.models()) t.add(GLYPH_OK "  ");
     if (p.choosing()) {
         cv.fill(names::kPadX, names::kTopY, kWidth - 2 * names::kPadX, 2 * names::kLine + 4, names::kPaper, 215, 12);
         names::draw(cv, kGold, kWidth / 2, names::kTopY + 5, p.models(), p.model(), 26, [&](int i) { return p.modelName(i); });

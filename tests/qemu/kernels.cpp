@@ -1189,7 +1189,7 @@ void moverLanesRun(bool glide) {
     for (int l = 0; l < app::kLanes; ++l) {
         if (glide) for (app::Mover& m : moverLane[l]) m.rate = (int16_t)(at & 1 ? 96 : 48);   // count-ok: two rates, a click every block
         if (at % 8 == 0) moverHost.hit(l, (uint8_t)(60 + l), 0);
-        moverHost.block(l, moverLane[l], &engines::drum::kDesc, true, moverIn, 7, moverSum);
+        moverHost.block(l, moverLane[l], engines::drum::kDesc.listen, true, moverIn, 7, moverSum);
     }
 }
 // mover.notes: a pad under a mover for each note (W100, audio/NoteMove.h): one PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first
@@ -1199,7 +1199,7 @@ app::Mover padMovers[cap::kMovers];
 int16_t padColour[engines::colour::kParams], padParams[cap::kSoundParams];
 audio::MoverHost::Block padIn;
 void padBlock() {
-    moverHost.block(0, padMovers, engines::find(core::unit::Prism), true, padIn, 7, moverSum);
+    moverHost.block(0, padMovers, engines::find(core::unit::Prism)->listen, true, padIn, 7, moverSum);
     bool apart = false;
     for (int j = 0; j < cap::kLaneVoices; ++j)
         if (audio::NoteMove* n = padLanes->noteMove(0, j)) apart |= moverHost.note(0, *n, moverSum, padIn);
@@ -1239,7 +1239,7 @@ void padPrepare(bool together) {
     for (int n = 0; n < 6; ++n) {   // count-ok: the notes
         if (!together || !n) {
             moverHost.hit(0, 100, 0);
-            moverHost.block(0, padMovers, d, true, padIn, 7, moverSum);
+            moverHost.block(0, padMovers, d->listen, true, padIn, 7, moverSum);
         }
         core::NoteEvent ev{};
         ev.note = (int8_t)(48 + 4 * n);

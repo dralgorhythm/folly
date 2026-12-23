@@ -264,6 +264,7 @@ void Ui::heardNow(int16_t* v, int n) const {
     ease_.to(v, n, 1u << 31 | (uint32_t)so.engine << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return i >= nd || isChoice(defs[i]); });
 }
 void Ui::easedPage(int16_t* v, int page) const {
+    for (int i = 0; tp_.playing && i < kParamsPerPage; ++i) if (isSamplerCutoff(page, i) && isSamplerPart(ps.sel)) v[i] = (int16_t)soundMode_.samplerCutoffNow(v[i]);
     ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
 }
 void Ui::easedFx(int16_t* v, int n, int view) const {
@@ -616,7 +617,7 @@ void Ui::turn(int enc, int detents) {
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14
-                                         | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18 | (uint32_t)(face() & 3) << 25);   // (a knob still turning is one gesture)
+                                         | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18 | (uint32_t)(face() & 7) << 25);   // (a knob still turning is one gesture)
     Str<40> lab;
     lab.add(c.label.c_str());
     undo_.name(lab.c_str());
@@ -2794,18 +2795,20 @@ bool Ui::movesBetweenSteps() const {
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
 
-// Whose hits the page moves by: the lane on show; on FX's DUCK row the lane that presses it, on MIX, COMP and MIX's FILTER all of them.
+// Whose hits the page moves by: the lane on show; on MIX's PUMP the lane that pushes, on its FILTER and COMP all of them.
 void Ui::movesTick(uint32_t now) {
-    const bool filter = ps.mode == Mode::Mixer && mixerMode_.pages().page() == MixPages::Filter;
-    if (!filter) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
-    constexpr uint32_t kApart = 160;   // of all the lanes' hits, those the eye can tell apart
+    const MixPages::Page beside = ps.mode == Mode::Mixer ? mixerMode_.pages().page() : MixPages::Theatre;
+    const bool pump = beside == MixPages::Pump;
+    if (!pump && beside != MixPages::Filter && beside != MixPages::Comp) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    const uint32_t apart = pump ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
     bool any = false;
     for (int l = 0; l < kLanes; ++l) {
+        if (pump && l != pj_.fx.comp[kFxDuckSource]) continue;
         const uint32_t at = tp_.hitAtMs[l];
-        if (at >= mixHitAt_ + kApart && at <= now) mixHitAt_ = at;
+        if (at >= mixHitAt_ + apart && at <= now) mixHitAt_ = at;   // (PUSHED BY another: the hits of the last one are still on their way)
         any = any || activeVoices(l) > 0;
     }
-    moves_.tick(now, kLanes, mixHitAt_, any);
+    moves_.tick(now, kLanes + (pump ? 1 : 0), mixHitAt_, any);
 }
 
 // MOD: what its streamers, lamps and balloons remember.

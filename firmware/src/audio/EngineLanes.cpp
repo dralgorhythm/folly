@@ -8,6 +8,7 @@
 #include "core/Cold.h"
 #include "core/Random.h"
 #include "engines/Registry.h"
+#include "memory/FirstFast.h"
 
 namespace audio {
 
@@ -15,24 +16,13 @@ using engines::EngineDesc;
 namespace colour = engines::colour;
 
 #ifdef NEMESIS_FORK_FAST_DATA
-bool EngineLanes::fastTaken_ = false;
-uint8_t* EngineLanes::fastStorage() {
-    alignas(EngineLanes) NEMESIS_FORK_FAST_DATA static uint8_t at[sizeof(EngineLanes)];
-    return at;
-}
-DBOY_COLD void* EngineLanes::operator new(size_t bytes) {
-    if (fastTaken_ || bytes != sizeof(EngineLanes)) return ::operator new(bytes, std::align_val_t(alignof(EngineLanes)));
-    fastTaken_ = true;
-    return fastStorage();
-}
-DBOY_COLD void EngineLanes::operator delete(void* p) {
-    if (p == fastStorage()) fastTaken_ = false;
-    else ::operator delete(p, std::align_val_t(alignof(EngineLanes)));
-}
+alignas(EngineLanes) NEMESIS_FORK_FAST_DATA static uint8_t room[sizeof(EngineLanes)];
 #else
-void* EngineLanes::operator new(size_t bytes) { return ::operator new(bytes, std::align_val_t(alignof(EngineLanes))); }
-void EngineLanes::operator delete(void* p) { ::operator delete(p, std::align_val_t(alignof(EngineLanes))); }
+constexpr uint8_t* room = nullptr;
 #endif
+static memory::FirstFast first{room, sizeof(EngineLanes), alignof(EngineLanes)};
+DBOY_COLD void* EngineLanes::operator new(size_t bytes) { return first.take(bytes); }
+DBOY_COLD void EngineLanes::operator delete(void* p) { first.give(p); }
 
 void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples, uint32_t arenaBytes) {
     sr_ = sampleRate;
