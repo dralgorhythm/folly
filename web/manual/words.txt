@@ -464,6 +464,7 @@ DETUNE: How far apart the copies are.
 STACK MIX: How loud the outer copies are.
 SUB INV: Turns the sub upside down, for a firmer or a thinner bass.
 GAIN: Makes up for a quiet sound.
+VEL>TIMBRE: Harder hits move TIMBRE.
 
 [PRISM FILTER]
 CUTOFF: How open the filter is.
@@ -493,16 +494,7 @@ ENV: How far each note moves it.
 ROUTE: One after the other, or side by side.
 BALANCE: Side by side: turns the first one down.
 KEY TRACK: Higher notes open it more.
-
-[PRISM MOD]
-LFO RATE: How fast the wobble is.
-LFO DEPTH: How far it goes.
-LFO DEST: What it wobbles.
-LFO SHAPE: The shape of the wobble.
-LFO FREE: ON lets it run on; OFF starts it again with each note.
 ENV>TIMBRE: The filter's envelope moves TIMBRE too.
-VEL>TIMBRE: Harder hits move TIMBRE.
-HIT DRIFT: Makes each hit a little different.
 
 [PRISM GRIT]
 BITS: Fewer bits, grainier.
