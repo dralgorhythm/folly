@@ -333,7 +333,12 @@ static void testAsLoud() {
     ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.song.match == 0, "a song nobody has measured comes in as it was saved: " + std::to_string(r.tp.song.match));
     r.tp.song.loud = 60;
     r.load(5); r.to(80);
-    ok(r.tp.song.match == SongSwapLog::kMostUp, "9 dB up at most: " + std::to_string(r.tp.song.match));
+    ok(r.tp.song.match == 120 - 100, "the next is turned to the first song's level, whatever came between: " + std::to_string(r.tp.song.match));
+    SongSwapLog far;
+    far.matches(100, 200);
+    ok(far.match == SongSwapLog::kMostUp, "9 dB up at most: " + std::to_string(far.match));
+    far.matches(200, 100);
+    ok(far.match == 0, "and nothing of that is left on the next: " + std::to_string(far.match));
     r.tp.song.loud = 90;
     r.ui->keyDown(Key::File); r.ui->keyUp(Key::File);
     r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Ok); r.ui->keyUp(Key::Ok); r.ui->keyUp(Key::Shift);
@@ -342,6 +347,27 @@ static void testAsLoud() {
     r.load(3);
     ok(r.tp.song.match == 0 && r.tp.song.loud == 0 && r.pj->loud == 80, "loaded while stopped it plays as it was saved");
 }
+
+// A set of every Starter, twice round, each played harder or thinned out before the next one comes: none drifts from the first one's level (#1142).
+static void testSetHolds() {
+    Rig r;
+    makeFactoryProject(kNewRow - kDemoRow, *r.pj);
+    const int first = r.pj->loud;
+    ok(first > 0, "a song made from a Starter knows how loud it plays");
+    r.play(); r.to(5);
+    int step = 5, off = 0;
+    for (int i = 1; i <= 2 * kStarterCount; ++i) {   // count-ok: twice round
+        makeFactoryProject(kNewRow - kDemoRow + i % kStarterCount, *r.made);
+        ok(r.sv.saveSlot(7, *r.made), "(the next Starter is on the card)");
+        r.tp.song.loud = (uint8_t)(r.pj->loud + (i % 3 ? 24 : -14));   // (thinned out twice, at PEAK once)
+        r.load(7);
+        r.to(step += 16);
+        ok(r.tp.song.landed == i, "(it came in)");
+        off = std::max(off, abs(r.pj->loud - r.tp.song.match - first));
+    }
+    ok(off == 0, "every Starter plays at the first one's level: " + std::to_string(off) + " quarter dB off at most");
+}
+
 static void testLoudness() {
     audio::Loudness m;
     m.prepare(44100.0f);
@@ -551,6 +577,7 @@ int main() {
     testOnTheBar();
     testPhraseOnTheLine();
     testAsLoud();
+    testSetHolds();
     testLoudness();
     testClockStays();
     testSamplesLate();

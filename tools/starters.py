@@ -20,6 +20,8 @@ lane's notes as written), or the lane's notes land off the key: TUNE adds to eve
 
 A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
     bpm, swing (none|light|medium|heavy), energy (low|mid|high: the resting Energy), poles ("Dust + Haunt", design 16.11; "none")
+    loud               how loud it plays, dB (audio/Loudness.h), on its card kit where it names one: a song brought in while another plays is turned to
+                       the set's level by it. starter_level_test and tools/card_kits.py check it and say what they measure
     world_a, world_b   a world's name (design T9) or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A up
     kit, card_kit      the factory kit it plays, by id; and, optional, a card kit (content/kits/card.json) by name, played instead when the card has
                        it. The two have the same roles in lane order. Lanes only the card's kit has are silent without it
@@ -84,6 +86,7 @@ LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8 
 NOTE, ROOT, GATE, LEAN, ACCENT, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), (1, 127), (-12, 12), (-100, 100), (0, 100), (-21, 21), (0, 14), (0, 127)
 SET_COLOUR = 0x80   # app/Starters.h kSetColour
 HAND_CARDS = (3, 5)   # cards a Starter deals (the hand has a slot per lane key)
+LOUD = (-40, -12)   # dB
 LEVEL = (-300, 60)   # a lane's level, 0.1 dB: COLOUR LEVEL goes no higher
 PARTS = 2           # Grounds a Starter fills after its first
 CHORD_SLOTS = 8     # core/Capacity.h kChordSlots
@@ -462,6 +465,8 @@ def check(deck, kits, fw):
             errs.append("%s: swing is one of %s" % (tag, ", ".join(SWING)))
         if b.get("energy") not in REST:
             errs.append("%s: energy is one of %s" % (tag, ", ".join(REST)))
+        if not isinstance(b.get("loud"), (int, float)) or not LOUD[0] <= b["loud"] <= LOUD[1]:
+            errs.append("%s: loud is how loud it plays, %d..%d dB (starter_level_test and card_kits.py check say what it measures)" % ((tag,) + LOUD))
         poles = b.get("poles")
         if poles != "none" and (not isinstance(poles, str) or not all(p.strip() in POLES for p in poles.replace(",", "+").split("+"))):
             errs.append("%s: poles names its pair from %s (design 16.11), or none" % (tag, ", ".join(POLES)))
@@ -599,8 +604,8 @@ def table(deck, kits, fw):
                 changes.append("{%d, %s},   // %s part %d: %s" % ((int(i) - 1,) + lane_row(b, kit, int(i) - 1, ln or {}, notes, fw)[:1] + (c["key"], n + 2, "" if ln else "silent")))
             parts.append("{%s, %s, %d, %d},   // %s part %d" % (REST[part["energy"]], chords_row(part.get("progression", b["progression"])), change0, len(changes) - change0, c["key"], n + 2))
         pr = b["progression"]
-        defs.append("    {%d, %s, %d, %s, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, %s, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
-            c["id"], cstr(c["name"].upper()), b["kit"], cstr(b["card_kit"]) if b.get("card_kit") else "nullptr", b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
+        defs.append("    {%d, %s, %d, %d, %s, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, %s, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
+            c["id"], cstr(c["name"].upper()), b["kit"], round(-4 * b["loud"]), cstr(b["card_kit"]) if b.get("card_kit") else "nullptr", b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
             fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), chords_row(pr), part0, len(parts) - part0,
             ", ".join(str(playable(deck)[k]) for k in b["hand"]),
             c["key"], c["name"], b["poles"], b["key"], b["scale"], " ".join(pr["chords"]), " ".join(b["hand"])))

@@ -17,7 +17,8 @@
 //                                                    phrase's loudness nearest its own over the whole of DRIVE, and how far off that still is; with a
 //                                                    Starter, on what its lane plays there (its phrase where that is nothing)
 //     song <Starter card> <seconds> <lane, 0 all> <out.wav or ->   the Starter as PROJECTS starts it on this kit (`bare`: on its factory kit, as with no
-//                                                    card): `song <card> <loudness LUFS> <peak dBFS>`, then its ten lanes on MIX's meter, dB
+//                                                    card): `song <card> <loudness LUFS> <peak dBFS>`, then its ten lanes on MIX's meter, dB, and
+//                                                    how loud the instrument itself hears it (audio/Loudness.h: Project::loud)
 //     play <Starter card> <seconds> <break lane> <out.wav or ->   the Starter's Ground on this kit; the break lane, hit once a pass, joins
 //                                                    half-way: `play <out> <loudness LUFS>: ...`
 #include <math.h>
@@ -47,6 +48,7 @@
 #include "app/Theory.h"
 #include "audio/CardBanks.h"
 #include "audio/Instrument.h"
+#include "audio/Loudness.h"
 #include "audio/Sounds.h"
 #include "audio/WaveBanks.h"
 #include "engines/ColourParams.h"
@@ -368,9 +370,12 @@ bool song(const Kit& k, bool onCard, const SampleLib& lib, int card, double seco
         })) return false;
     double peak = 0;
     for (size_t i = 0; i < L.size(); ++i) peak = fmax(peak, fmax(fabs(L[i]), fabs(R[i])));
+    audio::Loudness meter;   // (the instrument's own, which a song brought in while another plays is matched by)
+    meter.prepare(kRate);
+    for (size_t i = 0; i + kBlock <= L.size(); i += kBlock) meter.take(&L[i], &R[i], kBlock, 1.0f);
     printf("song %d %.2f %.2f", card, loudness(L, R, kRate), 20 * log10(peak + 1e-12));
     for (double x : lanes) printf(" %.1f", 10 * log10(x / blocks + 1e-12));
-    printf("\n");
+    printf(" %d\n", meter.value());
     return out == "-" || writeWav(out, L, R);
 }
 
