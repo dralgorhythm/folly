@@ -15,7 +15,7 @@ make: the checks that need no build (check_all.sh --text), and main's free memor
 Right of way (docs/WORKFLOW.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
 and clears the label. Another PR waits for it only if a trial merge (git merge-tree, a second) says that landing first would give the head
 a conflict it doesn't have. Sharing a file is not enough. A head that conflicts with main already keeps its turn while somebody is on it (REPAIR_MIN):
-#1180 lost five runs on 2026-12-23, the last to a PR that landed while it was being put right. Of several heads the lowest number goes first, so
+#1180 lost three green runs on 2026-12-23, then its turn to a PR that landed while it was being put right. Of several heads the lowest number goes first, so
 two can't hold each other, as #1180 and #1191 did.
 Needs `gh` signed in, and git 2.40 or later.
 """
