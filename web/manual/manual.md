@@ -432,8 +432,6 @@ To move several lanes together, hold their lane keys and turn a knob. Each lane 
 
 Turn a knob here slowly and it moves by one with each click. Turn it quickly and it goes further: a fast turn takes it from one end to the other.
 
-Turn a knob here slowly and it moves by one with each click. Turn it quickly and it goes further: a fast turn takes it from one end to the other.
-
 Hold {{key:SHIFT}} and tap a lane key to hear that lane alone. Tap others the same way to add them, and tap one again to let it go. It stays on when you leave the page, so you can work on a sound by itself, and the bar at the bottom says `SOLO` until you let the last one go. A solo is not part of the song.
 
 {{knobs:MIX/MIX|The lane}}
@@ -489,8 +487,8 @@ To turn a knob for several lanes together, hold their lane keys. It moves the sa
 ### Throw a lane into the echo
 **Hold** {{key:FX}} and press a lane key to **throw** that lane into A while you hold it. With {{key:SHIFT}}, it goes to B. Press the lane key again in the same hold and it stays.
 
-### PUNCH
-{{knob:MIX/PUNCH}} on {{key:MIX}} is for the big moment. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does is up to the `MODEL` of the filter's page:
+### The big moment
+On {{key:MIX}}, hold {{key:SHIFT}} and turn {{knob:MIX/FILTER}}. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does, and its name, is up to the `MODEL` of the filter's page:
 
 - `FILTER` closes the mix down to the left, and thins it out to the right.
 - `REPEAT` loops what just played, shorter and shorter. To the left it loops in triplets.
@@ -499,7 +497,7 @@ To turn a knob for several lanes together, hold their lane keys. It moves the sa
 Bring it back to the middle and the song is there, still in time. With {{key:TEMP}} held, letting go does that for you.
 
 ### A and B
-Their knobs are on {{ref:mix}}, on the pages beside the faders. {{key:OK}} there picks what each one is: any of the delays and reverbs below, or `CHORUS`, two copies of the sound, each drifting a little, one to the left and one to the right. It makes a thin pad wide.
+Their knobs are on {{ref:mix}}, on the pages beside the stage. {{key:OK}} there picks what each one is: any of the delays and reverbs below, or `CHORUS`, two copies of the sound, each drifting a little, one to the left and one to the right. It makes a thin pad wide.
 
 {{screen:MIX CHORUS|The shared chorus|MIX CHORUS}}
 

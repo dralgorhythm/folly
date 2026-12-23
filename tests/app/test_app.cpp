@@ -5017,7 +5017,7 @@ static void testFxLocks() {
         ok(a.st[2].lockValue(fxk(FX_DELAY, 2), -1) == r.pj->fx.delay[2] + 6 && r.cell(1).lock, "a knob locks on the step; the project's own is not touched");
         const Sound was = r.pj->sounds[r.ui->part()];
         r.turn(7, 6);
-        ok(has(r.toast(), "NOT LOCKABLE") && !memcmp(&was, &r.pj->sounds[r.ui->part()], sizeof was), "the lane's send is not a step's here, and says so: " + r.toast());
+        ok(r.cell(7).lock && !memcmp(&was, &r.pj->sounds[r.ui->part()], sizeof was), "the lane's send locks there too, and the sound keeps its own");
         r.mixPage(MixPages::Filter);
         r.turn(0, 30);
         ok(a.st[2].hasLock(fxk(FX_PUNCH, kPunchAmount)) && r.pj->fx.punch[kPunchAmount] == fxDefault(FX_PUNCH, kPunchAmount), "PUNCH locks too");

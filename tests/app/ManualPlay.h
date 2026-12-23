@@ -927,13 +927,13 @@ void readFx() {
     r.hold("FX"); r.laneDown(3); r.is(r.ui->thrown(0) == 4, "lane 3 into A"); r.laneUp(3); r.is(!r.ui->thrown(0), "while you hold it");
     r.lane(2); r.lane(2); r.is(r.ui->thrown(0) == 2, "again in the same hold, and it stays"); r.lane(2);
     r.hold("SHIFT"); r.laneDown(3); r.is(r.ui->thrown(1) == 4, "with SHIFT into B"); r.laneUp(3); r.letGo("SHIFT"); r.letGo("FX");
-    r.at("is for the big moment");
-    r.press("MIX"); r.turn("PUNCH", 20); r.is(r.says("PUNCH") != "OFF", "to the right"); r.turnTo("PUNCH", "OFF", -1);
+    r.at("In the middle it does nothing");
+    r.press("MIX"); r.hold("SHIFT"); r.turn("FILTER", 20); r.is(r.says("FILTER") != "OFF", "to the right"); r.turnTo("FILTER", "OFF", -1); r.letGo("SHIFT"); r.wait(1000);
     r.press("FACE ON"); r.press("OK");
     for (const char* s : {"REPEAT", "TAPE", "FILTER"}) r.turnTo("MODEL", s, s[0] == 'F' ? -1 : 1);
     r.press("OK"); r.press("FACE BACK");
     r.at("With {{key:TEMP}} held, letting go does that for you");
-    r.hold("TEMP"); r.turn("PUNCH", 20); r.is(r.says("PUNCH") != "OFF", "away"); r.letGo("TEMP"); r.wait(200); r.is(r.says("PUNCH") == "OFF", "and home");
+    r.hold("TEMP"); r.hold("SHIFT"); r.turn("FILTER", 20); r.is(r.says("FILTER") != "OFF", "away"); r.letGo("TEMP"); r.wait(200); r.is(r.says("FILTER") == "OFF", "and home"); r.letGo("SHIFT"); r.wait(1000);
     r.at("there picks what each one is");
     while (r.ui->face() != MixPages::SendA) r.press("FACE ON");
     r.press("OK"); r.turnTo("MODEL", "CHORUS"); r.is(r.pj->fx.slots[0] == SLOT_CHORUS, "the chorus in A");

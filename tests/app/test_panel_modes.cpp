@@ -249,6 +249,7 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     // an effect this build lacks is kept and shown as such
     slots(9).rec[0].effect = 60000;
     ok(cell(0) == "UNKNOWN" && s.choosing(), "an effect of a later build");
+    for (int i = 0; i < cap::kLanes; ++i) slots(i) = fl::Settings();
 }
 
 int main() {
