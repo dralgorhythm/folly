@@ -35,6 +35,7 @@ class LaneRack {
     void hear(uint32_t sounding) { before_ = sounding; }   // at every block's end, whether the section ran or not: a bit per lane that had sound of its own
     // Where the song is as this call of the section starts, beats since PLAY round in kPlaceBeats, and `in`, how many samples of it are played
     void setPlace(const Place& p) { place_ = p; }
+    bool timed() const { return timed_; }   // some lane holds an effect that asks for it
     void at(int in) { pool_.place = place_; pool_.place.beat += (float)in * song_.bpm / (60.0f * pool_.sampleRate()); if (pool_.place.beat >= kPlaceBeats) pool_.place.beat -= kPlaceBeats; }
     void step() { pool_.step(); }            // once a block that runs, before the lanes
     void process(int lane, float* l, float* r, int n, bool sounding);
@@ -54,6 +55,7 @@ class LaneRack {
     Settings set_[cap::kLanes] = {};
     Song song_;
     Place place_;
+    bool timed_ = false;
     uint32_t busy_ = 0, before_ = 0;
 };
 

@@ -39,7 +39,8 @@ const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, EVERY, LENGTH, SPEED, FADE, T
 constexpr uint32_t kRing = 32768, kMask = kRing - 1;   // frames of two int16
 constexpr int kFade = 64;                 // samples
 constexpr float kFaded = 0.65f;           // what FADE at full takes from each repeat
-constexpr float kOnset = 3.0f, kLeast = 1e-3f, kNothing = 0.1f;   // a hit is this far over what was there; a slice this far under the last hit holds nothing
+constexpr float kOnset = 3.0f, kLeast = 1e-3f, kNothing = 0.25f;   // a hit is this far over what was there, and no less than kNothing of the hits before it; a slice as far under the last hit holds nothing
+constexpr float kHush = 0.01f;            // the ring takes nothing this far under the last hit: it holds what sounds, and so reaches further back
 constexpr int kNever = 1 << 30, kMostRun = 64;   // samples: no time soon; the longest process()
 
 struct Head { uint32_t from; float pos, rate, gain; };   // it reads the ring at from + pos
@@ -59,7 +60,7 @@ struct State {
     float beat, expect;                   // where this block starts, and where the last one said it would
     int8_t done;                          // the EVERY whose catch has been, -1: none
     Mode mode;
-    bool oldDry, marked, playing, set;
+    bool oldDry, marked, hush, playing, set;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "STUTTER's state");
 
@@ -103,7 +104,11 @@ void again(State& s) {
     s.oldDry = s.mode == FIRST;
     if (s.oldDry) {
         s.head.gain = s.fade;
-        if (s.marked && s.firstPeak < kNothing * s.markPeak && s.rec - s.mark < kRing - 8u * (uint32_t)kFade) { s.from = s.mark; s.head.gain = 1.0f; }
+        if (s.firstPeak < kNothing * s.markPeak) {
+            if (!s.marked || s.rec - s.mark > kRing - 8u * (uint32_t)kFade) { s.mode = OPEN; return; }   // nothing to repeat: what comes is let through
+            s.from = s.mark;
+            s.head.gain = 1.0f;
+        }
         s.mode = LOOP;
         s.tail = 4 * kFade;
         s.lp[0] = s.lp[1] = 0.0f;
@@ -159,11 +164,13 @@ void read(Head& h, const int16_t* ring, float* l, float* r, int n) {
     h.pos += h.rate * (float)n;
 }
 
-void record(State& s, int16_t* ring, const float* l, const float* r, int n) {
+// The ring's own seams, where it stood still for a while, are silent: `g` is the gain, `by` what it goes up or down by a sample, 0 to 1
+void record(State& s, int16_t* ring, const float* l, const float* r, int n, float g, float by) {
     for (int i = 0; i < n; ++i) {
         int16_t* const at = ring + 2 * ((s.rec + (uint32_t)i) & kMask);
-        at[0] = store16(l[i]);
-        at[1] = store16(r[i]);
+        const float x = fminf(g += by, 1.0f);
+        at[0] = store16(x * l[i]);
+        at[1] = store16(x * r[i]);
     }
     s.rec += (uint32_t)n;
 }
@@ -193,8 +200,8 @@ void stretch(State& s, int16_t* ring, const float* l, const float* r, float* ol,
         s.lp[0] = a;
         s.lp[1] = b;
     }
-    const int kept = !loop || s.tail > n ? n : s.tail;
-    if (kept > 0) record(s, ring, l, r, kept);   // (before anything is written: the buffers may be the same)
+    const int kept = loop ? (s.tail < n ? s.tail : n) : s.mode == OPEN && s.hush ? 0 : n;
+    if (kept > 0) record(s, ring, l, r, kept, loop ? (float)s.tail * kStep : x0, loop ? -kStep : kStep);   // (before anything is written: the buffers may be the same)
     if (loop) s.tail -= kept;
     if (fading > 0 && (!loop || s.oldDry)) {
         for (int i = 0; i < fading; ++i) {
@@ -215,9 +222,10 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     if (fabsf(s.toneTo - s.tone) < 1e-4f) s.tone = s.toneTo;
     float pk = 0.0f, all = 0.0f;
     for (int i = 0; i < n; ++i) { pk = fmaxf(pk, fmaxf(fabsf(l[i]), fabsf(r[i]))); all += l[i] + r[i]; }
-    const bool hit = s.mode == OPEN && pk > kOnset * s.env + kLeast;
+    const bool hit = s.mode == OPEN && pk > kOnset * s.env + kLeast && pk > kNothing * s.markPeak;
     if (hit) { s.mark = s.rec; s.markPeak = pk; s.marked = true; }
-    else if (s.mode == OPEN) s.markPeak = fmaxf(s.markPeak, pk);
+    else if (s.mode == OPEN) s.markPeak = fmaxf(s.markPeak * (1.0f - (float)n * (1.0f / 262144.0f)), pk);   // (forgotten in some 6 s: a lane may be turned down)
+    s.hush = pk < kHush * s.markPeak;
     s.env = fmaxf(pk, s.env * (1.0f - (float)n * (1.0f / 4096.0f)));
     s.firstPeak = fmaxf(s.firstPeak, pk);
 

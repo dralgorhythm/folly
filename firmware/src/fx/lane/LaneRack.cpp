@@ -32,6 +32,9 @@ DBOY_COLD void LaneRack::set(int lane, const Settings& s) {
     if (memcmp(&s, &set_[lane], sizeof s) == 0) return;
     set_[lane] = s;
     chain_[lane].set(s, song_);
+    timed_ = false;
+    for (const Settings& all : set_)
+        for (const Record& r : all.rec) { const EffectDesc* d = find(r.effect); timed_ = timed_ || (d && d->place); }
     look(lane);
 }
 
