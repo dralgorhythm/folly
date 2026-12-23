@@ -7,7 +7,7 @@ from cast import *; import pets
 SKY0, SKY1, SKY2, SKY3, SKY4, SEA0, SEA1, SEA2, SEA3, FOAM, WET, SAND0, SAND1, SAND2, FAR, NEAR = range(16)
 PAL = [0x2a2a50, 0x4c3a66, 0x86506e, 0xc87868, 0xf0b078, 0x5a5c7c, 0x44587c, 0x34507a, 0x2c6488, 0xe4d8d0, 0x7c6660, 0x9c7c68, 0xb8967a, 0x7e6054, 0x3c3458, 0x282440]
 SEA, DRY = 74, 126
-def paint():
+def paint(whole=True):   # not whole: without its lighthouse and its shells (finds_beach.py)
     p = Pic(PAL); X = np.arange(W); p.a[:] = SKY0; R = rng(7)
     for y0, c in ((20, SKY1), (36, SKY2), (52, SKY3), (65, SKY4)):
         for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= y0 + 2 * k) & (p.yy < y0 + 2 * k + 2), c, lv)
@@ -25,14 +25,14 @@ def paint():
     for x in range(X0 + 34, W, 5):
         h = int(R.integers(6, 13)); y = int(top[x]) + 1
         for q in range(h): w = 1 + (q * 4 // h) - (q % 3 == 2); p.rect(x - w // 2, y - h + q, x - w // 2 + w, y - h + q + 1, FAR if x % 2 else NEAR)
-    p.rect(X0 + 21, 47, X0 + 26, 66, FOAM); p.rect(X0 + 25, 47, X0 + 27, 66, SKY3); p.rect(X0 + 20, 45, X0 + 28, 47, NEAR); p.rect(X0 + 22, 41, X0 + 26, 45, SKY4); p.rect(X0 + 21, 40, X0 + 27, 41, NEAR); p.rect(X0 + 23, 38, X0 + 25, 40, NEAR); p.rect(X0 + 10, 62, X0 + 20, 67, NEAR); p.m(p.poly([(X0 + 8, 62), (X0 + 15, 58), (X0 + 22, 62)]), SKY1); p.rect(X0 + 13, 63, X0 + 15, 65, SKY4)
+    if whole: p.rect(X0 + 21, 47, X0 + 26, 66, FOAM); p.rect(X0 + 25, 47, X0 + 27, 66, SKY3); p.rect(X0 + 20, 45, X0 + 28, 47, NEAR); p.rect(X0 + 22, 41, X0 + 26, 45, SKY4); p.rect(X0 + 21, 40, X0 + 27, 41, NEAR); p.rect(X0 + 23, 38, X0 + 25, 40, NEAR); p.rect(X0 + 10, 62, X0 + 20, 67, NEAR); p.m(p.poly([(X0 + 8, 62), (X0 + 15, 58), (X0 + 22, 62)]), SKY1); p.rect(X0 + 13, 63, X0 + 15, 65, SKY4)
     p.rect(X0 + 4, SEA, W, SEA + 1, FAR); [p.rect(X0 + 10 + int(R.integers(0, 60)), SEA + 1 + k, X0 + 24 + int(R.integers(0, 54)), SEA + 2 + k, SEA1) for k in range(4)]
     # the sand: wet where the water goes, then dry, ripples of wind on it
     shore = DRY - 6 + wobble(W, 2.6, 21, 3); p.m(p.ridge(shore), WET); p.m(p.ridge(shore + 7 + wobble(W, 1.4, 9, 6)), SAND0); p.m(p.ridge(shore + 15 + wobble(W, 1.6, 2, 5)), SAND1)
     for k in range(5):
         y0 = 146 + k * 7
         for x in range(-10 + 13 * (k % 2), W, 34): n = int(R.integers(12, 24)); y = y0 + int(R.integers(-1, 2)); p.rect(x, y, x + n, y + 1, SAND0); p.rect(x + 3, y + 1, x + n - 5, y + 2, SAND2 if k > 2 else SAND0)
-    for x, y in ((66, 139), (71, 141), (188, 137), (242, 142), (246, 141), (112, 143)): p.rect(x, y, x + 3, y + 1, SAND2); p.rect(x, y - 1, x + 2, y, WET)
+    for x, y in () if not whole else ((66, 139), (71, 141), (188, 137), (242, 142), (246, 141), (112, 143)): p.rect(x, y, x + 3, y + 1, SAND2); p.rect(x, y - 1, x + 2, y, WET)
     # beach grass at both edges
     for x0, x1, seed in ((0, 24, 3), (300, 320, 8)):
         G = rng(seed)
