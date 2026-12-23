@@ -20,12 +20,23 @@ struct Rungs {
     uint8_t mask[cost::kDetails + 1] = {};
     void add(float c, int k) { if (c < cost[n] - kWorth) { ++n; cost[n] = c; mask[n] = (uint8_t)((1u << k) - 1); } }
 };
-// COLOUR's (bits, rate, drive, filter quality), for the lane
+// A lane's movers, whatever rung it is on: they are not given up.
+static float moverUnits(const Sound& so) {
+    float u = 0.0f;
+    for (const Mover& m : so.movers) if (m.source != MSRC_OFF && m.depth) u += cost::kMover;
+    if (u == 0.0f) return u;
+    if (moved(so.movers, cap::kMovers, MTGT_FILTER)) u += cost::kMoverFilter;
+    if (moved(so.movers, cap::kMovers, MTGT_LEVEL) || moved(so.movers, cap::kMovers, MTGT_PAN)) u += cost::kMoverGain;
+    return u;
+}
+// COLOUR's (bits, rate, drive, filter quality), for the lane, with its movers
 static Rungs colourRungs(const Sound& so) {
     namespace col = engines::colour;
     Rungs r;
     r.cost[0] = col::costOf(so.colour, 0);
     for (int k = 1; k <= col::kShedRungs; ++k) r.add(col::costOf(so.colour, (uint8_t)((1u << k) - 1)), k);
+    if (const float movers = moverUnits(so); movers > 0.0f)
+        for (int k = 0; k <= r.n; ++k) r.cost[k] += movers;
     return r;
 }
 // ...and an engine row's own shed() rungs, for a voice (nullptr: the sampler, costed by its voices)

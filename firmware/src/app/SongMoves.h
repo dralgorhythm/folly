@@ -39,7 +39,7 @@ inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
     switch (k.kind) {
         case MoveKind::Sound: return lane && pj.sounds[k.at].engine == k.unit && k.unit != core::kNoUnit && k.index < cap::kSoundParams ? KnobSpot{&pj.sounds[k.at].params[k.index]} : KnobSpot{};
         case MoveKind::Colour: return lane && k.index < cap::kColourParams ? KnobSpot{&pj.sounds[k.at].colour[k.index]} : KnobSpot{};
-        case MoveKind::Listen: return lane && k.index < cap::kListenPoints ? KnobSpot{&pj.sounds[k.at].listens[k.index].depth} : KnobSpot{};
+        case MoveKind::Listen: return lane && k.index < cap::kMovers ? KnobSpot{&pj.sounds[k.at].movers[k.index].depth} : KnobSpot{};
         case MoveKind::Fx: {
             const int row = lane ? fxLockRow(ParamId{k.unit, k.index}) : -1;
             return row < 0 ? KnobSpot{} : KnobSpot{&fxValues(pj.fx, kFxLocks.view[row], k.at)[kFxLocks.index[row]]};
@@ -78,8 +78,8 @@ DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob
             return true;
         }
         if (part(offsetof(Sound, colour), sizeof(Sound::colour))) { k = SongKnob{core::unit::Colour, MoveKind::Colour, (uint8_t)((at - offsetof(Sound, colour)) / 2), (uint8_t)l}; return true; }
-        if (part(offsetof(Sound, listens), sizeof(Sound::listens)) && (at - offsetof(Sound, listens)) % sizeof(Listen) == offsetof(Listen, depth)) {
-            k = SongKnob{core::kNoUnit, MoveKind::Listen, (uint8_t)((at - offsetof(Sound, listens)) / sizeof(Listen)), (uint8_t)l};
+        if (part(offsetof(Sound, movers), sizeof(Sound::movers)) && (at - offsetof(Sound, movers)) % sizeof(Mover) == offsetof(Mover, depth)) {
+            k = SongKnob{core::kNoUnit, MoveKind::Listen, (uint8_t)((at - offsetof(Sound, movers)) / sizeof(Mover)), (uint8_t)l};
             return true;
         }
         return false;

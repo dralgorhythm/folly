@@ -30,8 +30,8 @@ template <UnitId World> LaneBits givenTo(const FindsIn& in) {
 }
 LaneBits moved(const FindsIn& in) {   // by a World, through LISTEN
     return lanesWhere([&](int l) {
-        for (const Listen& c : in.pj.sounds[l].listens)
-            if (c.source == LSRC_WORLD && c.depth && worldOf(in, c.slot) != core::kNoUnit) return true;
+        for (const Mover& m : in.pj.sounds[l].movers)
+            if (moverSlot(m.source) >= 0 && m.depth && worldOf(in, moverSlot(m.source)) != core::kNoUnit) return true;
         return false;
     });
 }

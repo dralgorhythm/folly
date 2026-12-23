@@ -648,6 +648,7 @@ EMSCRIPTEN_KEEPALIVE int wb_kit_alts(const uint8_t* text, int n) { return n > 0 
 static std::string gKeptName;
 static std::vector<uint8_t> gKept;
 // The next file that changed since the page last asked, or null; wb_kept_data and wb_kept_size are its bytes, none when it was deleted
+EMSCRIPTEN_KEEPALIVE const char* wb_song_name() { return W->pj->name; }
 EMSCRIPTEN_KEEPALIVE const char* wb_kept_next() {
     WebServices& sv = W->sv;
     std::set<std::string>& from = sv.changed.empty() ? W->presets.changed : sv.changed;

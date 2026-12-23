@@ -332,7 +332,7 @@ void temp(int, int block) {   // held for two steps with two turns in it, let go
     const int at = block % (6 * kStep);
     core::Landing l;
     if (at == 60) t.press();
-    if (at == 90 || at == 200) t.edit(pj, 0, [] { for (int i = 0; i < 4; ++i) { pj.sounds[i].colour[engines::colour::FILTER] += 60; pj.sounds[i].listens[0].depth += 10; } });
+    if (at == 90 || at == 200) t.edit(pj, 0, [] { for (int i = 0; i < 4; ++i) { pj.sounds[i].colour[engines::colour::FILTER] += 60; pj.sounds[i].movers[0].depth += 10; } });
     if (at == 380 && t.release(pj, l)) tp.landings.push(l);
 }
 app::Kit kits[2] IN_SDRAM, stagedKit IN_SDRAM;

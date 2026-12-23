@@ -77,11 +77,11 @@ const std::vector<View>& budgetViews() {
         // LISTEN: four needles swinging the whole of their reach, each on a source of its own kind (here the numbers are the test's, not the engine's)
         {"LISTEN meters", [](Rig& r) {
             makeDemo(*r.pj);
-            const Listen l[] = {{LSRC_ZERO, 0, 0, 0, 1000}, {LSRC_VEL, 0, 0, 0, -1000}, {LSRC_VALUE, 0, 0, 0, 500}, {LSRC_WORLD, 0, 1, 0, 1000}};
-            for (int i = 0; i < 4; ++i) r.pj->sounds[0].listens[i] = l[i];
+            const Mover l[] = {moverOn(MSRC_ZERO, 0, 1000), moverOn(MSRC_VEL, 1, -1000), moverOn(MSRC_VALUE, 2, 500), moverOn(moverWorld(0, 1), 3, 1000)};
+            for (int i = 0; i < 4; ++i) r.pj->sounds[0].movers[i] = l[i];
             r.key(Key::Amp);
         }, [](Rig& r, int f) {
-            for (int i = 0; i < 4; ++i) r.sv.listenNow[i] = (float)((f + i * 7) % 60) / 59.0f * (float)r.pj->sounds[0].listens[i].depth / 1000.0f;
+            for (int i = 0; i < 4; ++i) r.sv.listenNow[i] = (float)((f + i * 7) % 60) / 59.0f * (float)r.pj->sounds[0].movers[i].depth / 1000.0f;
         }},
         {"MIX pump", [](Rig& r) { for (int i = 1; i < kSounds; ++i) r.sound(i).colour[engines::colour::DUCK] = 600; r.key(Key::Mixer); }, nullptr},   // nine faders pushed down by the kick
         // COLOUR and FX's two sends on a lane that plays: a bead rides the envelope back, the echoes and the tail light as they sound

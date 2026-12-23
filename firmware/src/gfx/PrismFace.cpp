@@ -482,19 +482,33 @@ int dbY(C h) {
     const float m = sqrtf(h.re * h.re + h.im * h.im), db = 20.0f * log10f(m > 1e-4f ? m : 1e-4f);
     return iround(clampf((float)(kTop + 130) - db * 4.6f, (float)(kTop + 40), (float)kBase));
 }
+// The curves at a column, on the way from the last TYPE to this one: each kind's own, and the picture between the two.
+struct Kinds {
+    const int16_t* v;
+    int16_t old[px::kParams];   // the patch with the TYPE it had
+    float part = 1.0f;
+    Kinds(const PrismFaceIn& in, int knob) : v(in.v), part(in.swap.part(knob)) {
+        if (part >= 1.0f) return;
+        memcpy(old, v, sizeof old);
+        old[knob] = (int16_t)in.swap.was;
+    }
+    template <class Y> int y(Y&& of) const { return part < 1.0f ? iround(scenes::between((float)of(old), (float)of(v), part)) : of(v); }
+    int firstY(float f, float fc) const { return y([&](const int16_t* p) { return dbY(one(p, f, fc)); }); }
+};
 // The first filter page as a scene, on the bay's ice: the curve is a ridge of light, and what the other knobs do to it stands round it.
 //   ENV      the dotted ridge: where a hit throws it open (or shut; while playing, the curve goes there itself), and the pennant on the pole; DECAY the pole its lantern hangs from: how long until it is back
 //   VEL>CUT  the faint ridge, and the small lantern where a soft hit has the cutoff
 //   KEYTRACK the lamps on the ice: where five notes, an octave apart, have it
 //   DRIVE    the harmonics it adds, standing on the curve, and the hut's smoke
 int xOfHz(float hz) { return iround(logf(hz / 20.0f) / logf(1000.0f) * (float)kWidth); }
-void ridge(Canvas& cv, const int16_t* v, float oct, int gap, uint32_t c) {   // dots along the curve for a cutoff `oct`
+void ridge(Canvas& cv, const Kinds& kinds, float oct, int gap, uint32_t c) {   // dots along the curve for a cutoff `oct`
     const float fc = cutHz(oct);
-    for (int x = gap / 2; x < kWidth; x += gap) cv.fill(x, dbY(one(v, 20.0f * powf(1000.0f, (float)x / (float)kWidth), fc)), 2 * kPx, 2 * kPx, c);
+    for (int x = gap / 2; x < kWidth; x += gap) cv.fill(x, kinds.firstY(20.0f * powf(1000.0f, (float)x / (float)kWidth), fc), 2 * kPx, 2 * kPx, c);
 }
-void bayFace(Canvas& cv, const int16_t* v, float base) {
+void bayFace(Canvas& cv, const Kinds& kinds, float base) {
+    const int16_t* v = kinds.v;
     constexpr uint32_t kSteel = 0x8ab0c4, kLamp = 0xf0c070;
-    if (v[px::VEL_CUT]) ridge(cv, v, base - 1.5f * u01(v[px::VEL_CUT]), 9, kSteel);   // where a hit half as hard has it: 3 octaves at the top, times a half
+    if (v[px::VEL_CUT]) ridge(cv, kinds, base - 1.5f * u01(v[px::VEL_CUT]), 9, kSteel);   // where a hit half as hard has it: 3 octaves at the top, times a half
     const int at = xOfHz(cutHz(base)), x = at < 24 ? 24 : at > kWidth - 24 ? kWidth - 24 : at;   // the lantern on its pole, at the cutoff
     cv.fill(x - 1, kIce - 66, kPx, 66, kSteel);
     cv.fill(x - 9, kIce - 63, 18, 21, kLamp);
@@ -527,10 +541,11 @@ void puffs(Canvas& cv, const int16_t* v) {   // DRIVE: the hut's chimney
 }
 // Filter 2's own two: the dotted curve is where a hit throws it (ENV), and the posts are where five notes, an octave apart, have it, middle C the
 // tallest (KEY TRACK).
-void secondMarks(Canvas& cv, const int16_t* v, float oct2, bool playing) {
+void secondMarks(Canvas& cv, const Kinds& kinds, float oct2, bool playing) {
+    const int16_t* v = kinds.v;
     if (v[px::F2_ENV] && !playing) {
         const float fc = cutHz(oct2 + 7.0f * (u01(v[px::FENV]) + u01(v[px::F2_ENV])));
-        for (int x = 6; x < kWidth; x += 12) cv.fill(x, dbY(two(v, 20.0f * powf(1000.0f, (float)x / (float)kWidth), fc)), kPx, kPx, kTwo);
+        for (int x = 6; x < kWidth; x += 12) cv.fill(x, kinds.y([&](const int16_t* p) { return dbY(two(p, 20.0f * powf(1000.0f, (float)x / (float)kWidth), fc)); }), kPx, kPx, kTwo);
     }
     for (int k = -2; k <= 2; ++k) {   // count-ok: C2 to C6
         const int tall = k ? 21 : 36;
@@ -549,19 +564,19 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const float fc2 = stepped(oct1 + (float)v[px::F2_CUT] / 120.0f + 7.0f * u01(v[px::F2_ENV]) * env);
     const bool par = v[px::F2_ROUTE] > 0;
     const scenes::Turn turn{in.turnMs, in.turnWay};
+    const Kinds kinds(in, second ? px::F2_TYPE : px::FTYPE);
     int16_t *const ys = gColumns.a, *const y1 = ys + kCols, *const tall = y1 + kCols;   // an art pixel each; laid out in gColumns.b to be drawn
     auto across = [&](const int16_t* y) { for (int i = 0; i < kWidth; ++i) gColumns.b[i] = y[i / kPx]; return gColumns.b; };
     for (int i = 0; i < kCols; ++i) {
         const float f = 20.0f * powf(1000.0f, (float)i / (float)kCols);
-        C a = one(v, f, fc1), h = a;
-        if (on2) {
-            const C b = two(v, f, fc2);
+        ys[i] = (int16_t)kinds.y([&](const int16_t* p) {
+            const C a = one(p, f, fc1);
+            if (p[px::F2_TYPE] <= 0) return dbY(a);
+            const C b = two(p, f, fc2);
             const float g1 = 1.0f - u01(v[px::F2_BAL]);
-            h = par ? C{a.re * g1 + b.re, a.im * g1 + b.im} : mul(a, b);
-            if (second) a = b;   // the thin curve: the other filter alone
-        }
-        ys[i] = (int16_t)dbY(h);
-        y1[i] = (int16_t)dbY(a);
+            return dbY(par ? C{a.re * g1 + b.re, a.im * g1 + b.im} : mul(a, b));
+        });
+        y1[i] = (int16_t)kinds.y([&](const int16_t* p) { return dbY(second && p[px::F2_TYPE] > 0 ? two(p, f, fc2) : one(p, f, fc1)); });   // the thin curve: the other filter alone
     }
     constexpr float kNote = 110.0f;   // A2: a note whose harmonics fill the picture
     const scenes::Passing light(xOfHz(kNote), in.moves.runMs, level(in));   // the note on its way through, from its fundamental up
@@ -599,7 +614,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         if (v[px::FENV] && !in.playing) {   // where a hit throws the curve: the same lights, faint, waiting there
             const float fc = cutHz(base + 7.0f * u01(v[px::FENV]));
             int16_t* const then = gColumns.b + 2 * kCols;   // (rays() lays out in the two before it)
-            for (int i = 0; i < kCols; ++i) then[i] = (int16_t)dbY(one(v, 20.0f * powf(1000.0f, (float)i / (float)kCols), fc));
+            for (int i = 0; i < kCols; ++i) then[i] = (int16_t)kinds.firstY(20.0f * powf(1000.0f, (float)i / (float)kCols), fc);
             for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)((kBase - then[i]) * 2 / 5);
             const Band ghost[] = {{0.5f, mix(kHighViolet, kNight, 95), mix(kHighViolet, kNight, 70)}, {1.0f, mix(kHighViolet, kNight, 55), mix(kHighViolet, kNight, 35)}};
             rays(cv, then, tall, ghost, 2);
@@ -616,10 +631,10 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         if (v[px::KEYTRK]) for (int o = -2; o <= 2; o += 4) {   // count-ok: KEY TRACK, the same curve for the lowest key and the highest
             int16_t* const far = gColumns.b;
             const float fc = cutHz(base + u01(v[px::KEYTRK]) * (float)o);
-            for (int i = 0; i < kWidth; ++i) far[i] = (int16_t)dbY(one(v, 20.0f * powf(1000.0f, (float)(i / kPx) / (float)kCols), fc));
+            for (int i = 0; i < kWidth; ++i) far[i] = (int16_t)kinds.firstY(20.0f * powf(1000.0f, (float)(i / kPx) / (float)kCols), fc);
             cv.curve(0, far, kWidth, 3, o < 0 ? 0x8a7a58 : 0xc8a868);
         }
-        bayFace(cv, v, base);
+        bayFace(cv, kinds, base);
     }
     else {
         for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)(12 + (kBase - ys[i]) * 2 / 5);
@@ -627,7 +642,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         Band lights[3];   // count-ok: the page's colour, green, violet
         nightLightsOf(in.acc, lights);
         rays(cv, ys, tall, lights, 3);
-        if (on2) secondMarks(cv, v, base + (float)v[px::F2_CUT] / 120.0f, in.playing);
+        if (on2) secondMarks(cv, kinds, base + (float)v[px::F2_CUT] / 120.0f, in.playing);
     }
     if (on2 || second) cv.curve(0, across(y1), kWidth, 2, second && on2 ? kTwo : kOff);
     cv.curve(0, across(ys), kWidth, 5, mix(in.acc, kHot, 120));

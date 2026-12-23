@@ -329,25 +329,25 @@ int main() {
         panel.ps.sel = 0;
         Sound& s = pj.sounds[panel.curSound()];
         s.engine = core::unit::Modal;   // every point per hit or per bar: SMOOTH is never offered
-        for (Listen& l : s.listens) l = Listen{};
+        for (Mover& l : s.movers) l = Mover{};
         ok(bindAt(lm, 0).id == ListenMode::Depth && bindAt(lm, 4).id == ListenMode::From && bindAt(lm, 7).arg == 3, "LISTEN: DEPTH 1-4 over FROM 1-4");
         Cell d;
         lm.describe(bindAt(lm, 0), 0, d);
         ok(std::string(d.label.c_str()) == "DECAY" && d.idle, "DEPTH 1 is named by MODAL's first point, idle while FROM is OFF");
         lm.apply(bindAt(lm, 0), -25);
-        ok(s.listens[0].depth == -250, "a DEPTH detent is 10 of 1000");
+        ok(s.movers[0].depth == -250, "a DEPTH detent is 10 of 1000");
         lm.apply(bindAt(lm, 4), kListenZeroFrom);   // OFF + the zero entry's index: world zero's first reading
-        ok(s.listens[0].source == LSRC_ZERO && s.listens[0].index == 0, "FROM walks the list to BAR");
+        ok(s.movers[0].source == MSRC_ZERO, "FROM walks the list to BAR");
         Cell f;
         lm.describe(bindAt(lm, 4), 4, f);
         ok(std::string(f.value.c_str()) == "BAR", "FROM shows BAR");
         panel.ps.shift = true;
         lm.apply(bindAt(lm, 4), 1);
-        const int m1 = s.listens[0].mode;
+        const int m1 = s.movers[0].follow;
         lm.apply(bindAt(lm, 4), 1);
-        const int m2 = s.listens[0].mode;
+        const int m2 = s.movers[0].follow;
         panel.ps.shift = false;
-        ok(m1 != LM_SMOOTH && m2 != LM_SMOOTH && m1 != m2 && s.listens[0].source == LSRC_ZERO, "SHIFT + FROM turns the mode, never to SMOOTH on a modal point, source kept");
+        ok(m1 != MFOL_SMOOTH && m2 != MFOL_SMOOTH && m1 != m2 && s.movers[0].source == MSRC_ZERO, "SHIFT + FROM turns the mode, never to SMOOTH on a modal point, source kept");
         s.engine = core::unit::Cathode;
         Cell n;
         lm.describe(bindAt(lm, 0), 0, n);
