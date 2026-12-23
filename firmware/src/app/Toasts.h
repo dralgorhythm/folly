@@ -62,8 +62,7 @@
     X(LaneMutesAtBar, "MUTE # AT BAR")                   \
     X(LaneBackAtBar, "UNMUTE # AT BAR")                  \
     X(TooManyWaiting, "TOO MANY CHANGES WAITING")           \
-    X(ThrownA, "SEND A: LANE #")                             \
-    X(ThrownB, "SEND B: LANE #")                             \
+    X(Thrown, "LANE # INTO @")                              \
     X(MoveController, "NOW MOVE A CONTROLLER")              \
     X(ControllerHas, "CC # TURNS @")                        \
     X(ControllerForgot, "CC # FORGOTTEN")                   \

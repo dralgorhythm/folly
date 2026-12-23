@@ -440,7 +440,7 @@ Folly plays up to {{n:voices}} synth voices and {{n:sampler voices}} sampler voi
 The last thing before the sockets is a limiter. It has no knob. When the mix gets too loud it is turned down for a moment, so it does not crackle. If loud hits seem to push everything else away, hold {{key:SHIFT}} and turn {{knob:MIX/MAIN}} down, or turn the loudest lanes down.
 
 ### The pages beside it
-{{key:FACE ON}} goes on from the stage to a page for each effect on the whole mix, and round again: the filter, `EQ`, `COMP`, `PUMP`, effect A and effect B. Gold knobs are for every lane. The last knob on the pages of `PUMP` and the two effects is in the colour of the lane you picked, and says how much of that lane goes in. Hold several lane keys and it turns them all.
+{{key:FACE ON}} goes on from the stage to a page for each effect on the whole mix, and round again: the filter, `EQ`, `COMP`, `PUMP`, and the two effects that every lane shares. Gold knobs are for every lane. The last knob on the pages of `PUMP` and the two effects is in the colour of the lane you picked, and says how much of that lane goes in. Hold several lane keys and it turns them all.
 
 - {{key:SHIFT}} + {{key:OK}} on the stage opens the page of the gold knob you turned last.
 - {{key:OK}} takes you a level up, where you choose the effect's model or one of its presets, and how loud it comes back, and down again.
@@ -464,7 +464,7 @@ The last thing before the sockets is a limiter. It has no knob. When the mix get
 
 {{key:FX}} is one lane, {{key:MIX}} is everything.
 
-Every lane has {{word:lane effects}} places for effects of its own. Behind those are two effects that all the lanes share, A and B: A starts as a delay and B as a reverb.
+Every lane has {{word:lane effects}} places for effects of its own. Behind those are two effects that all the lanes share. The first starts as a delay and the second as a reverb.
 
 ### A lane's own effects
 {{key:FX}} opens them, a page for each place. The names at the top are the places, in the order the sound goes through them. {{key:FACE ON}} goes to the next one, and a lane key to that lane's.
@@ -486,16 +486,19 @@ To turn a knob for several lanes together, hold their lane keys. The page stays 
 {{knobs:FX/CRUSH}}
 {{knobs:FX/AMP}}
 {{knobs:FX/PHASER}}
+{{knobs:FX/STUTTER}}
 
 ### Make an effect move
 An effect's knobs go wherever a sound's knobs go. Set a delay's `WET` to nothing, lock it higher on one step, and one snare gets the echo while the rest stay dry ({{ref:step}}). Turn one while you record the song, and the turn is kept ({{ref:song}}). Teach it to a controller ({{ref:midi}}).
 
 Movers reach them too ({{ref:movers}}): `WET` on every effect, and the knobs that sound best in motion. Try a slow one on `WET` of a `CRUSH`, or let the bar open a `PHASER`.
 
+`STUTTER` keeps time with the song: at the end of every bar, or of every four, it catches the lane and says the same bit again and again. Hits it catches are repeated, and a lane that is silent just then gets its last hit back. Lock its `WET` on a step to choose the moment yourself.
+
 The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL`, and what it sends to A and B has gone through them first.
 
 ### Throw a lane into the echo
-**Hold** {{key:FX}} and press a lane key to **throw** that lane into A while you hold it. With {{key:SHIFT}}, it goes to B. Press the lane key again in the same hold and it stays.
+**Hold** {{key:FX}} and press a lane key to **throw** that lane into the shared delay while you hold it. With {{key:SHIFT}}, it goes into the shared reverb. Press the lane key again in the same hold and it stays.
 
 ### The big moment
 On {{key:MIX}}, hold {{key:SHIFT}} and turn {{knob:MIX/FILTER}}. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does, and its name, is up to the `MODEL` of the filter's page:
@@ -506,7 +509,7 @@ On {{key:MIX}}, hold {{key:SHIFT}} and turn {{knob:MIX/FILTER}}. In the middle i
 
 Bring it back to the middle and the song is there, still in time. With {{key:TEMP}} held, letting go does that for you.
 
-### A and B
+### The two shared effects
 Their knobs are on {{ref:mix}}, on the pages beside the stage. {{key:OK}} there picks what each one is: any of the delays and reverbs below, or `CHORUS`, two copies of the sound, each drifting a little, one to the left and one to the right. It makes a thin pad wide.
 
 {{screen:MIX CHORUS|The shared chorus|MIX CHORUS}}

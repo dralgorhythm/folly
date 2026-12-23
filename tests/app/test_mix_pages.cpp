@@ -5,6 +5,7 @@
 
 #include "ScreenStates.h"
 #include "app/FxKinds.h"
+#include "app/FxParams.h"
 #include "app/FxPresets.h"
 
 static int checks = 0, fails = 0;

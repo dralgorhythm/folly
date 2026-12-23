@@ -11,6 +11,7 @@
 
 #include "app/Cards.h"
 #include "app/Fmt.h"
+#include "app/FxParams.h"
 #include "app/KitSwap.h"
 #include "app/LoopHeld.h"
 #include "app/Looper.h"
@@ -990,7 +991,7 @@ void Ui::throwKey(int lane) {
         throws_.held[s] |= bit;
         throws_.tapped[s] |= bit;
         throwSet(lane, s, true);
-        say(s ? Toast::ThrownB : Toast::ThrownA, lane + 1);
+        say(Toast::Thrown, sendName(pj_, s), lane + 1);
     }
 
 }

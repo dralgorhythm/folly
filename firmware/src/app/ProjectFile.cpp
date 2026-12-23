@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "app/CostBridge.h"
+#include "app/FxParams.h"
 #include "app/OldSynth.h"
 #include "app/Row.h"
 #include "app/SongMoves.h"

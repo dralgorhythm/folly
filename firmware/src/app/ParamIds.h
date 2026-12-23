@@ -231,12 +231,12 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxSend, 0, FX_SENDS, 0, "SENDS.DELAY"),
     R(unit::FxSend, 1, FX_SENDS, 1, "SENDS.REVERB"),
     R(unit::FxSend, 2, FX_SENDS, 2, "SENDS.CHORUS"),
-    // X10: each slot's model and its CHARACTER, values 8 and 9 of the effect (no knob on today's eight-knob view: app/FxParams.h)
+    // X10: each slot's model and its CHARACTER, values 8 and 9 of the effect (no knob on today's eight-knob view: app/FxSettings.h)
     RS(unit::FxDelay, 8, FX_DELAY, kFxModel, "DELAY.MODEL"),
     R(unit::FxDelay, 9, FX_DELAY, kFxCharacter, "DELAY.CHARACTER"),
     RS(unit::FxReverb, 8, FX_REVERB, kFxModel, "REVERB.MODEL"),
     R(unit::FxReverb, 9, FX_REVERB, kFxCharacter, "REVERB.CHARACTER"),
-    // N09: DUCK's master, values 8 and 9 of COMP (app/FxParams.h)
+    // N09: DUCK's master, values 8 and 9 of COMP (app/FxSettings.h)
     R(unit::FxComp, 8, FX_COMP, kFxDuckDepth, "COMP.DUCK_DEPTH"),
     R(unit::FxComp, 9, FX_COMP, kFxDuckRelease, "COMP.DUCK_REL"),
     // X10b: the punch slot (MODEL is setup; AMOUNT is the knob, a TEMP twist and a lock target) and the send slots' effects (setup)

@@ -121,7 +121,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ring with a dot (left) | press | anywhere | opens MOD (MOVERS, ONE MOVER); again: HOME |
 | ring with a dot (left) | hold | anywhere | MOD: + a turned knob: a mover starts to move what the knob sets, and the turn is how far; the knob itself stays (MIX: the lane whose knob it is) |
 | ring with a dot (middle) | press | anywhere | opens FX (FIRST, SECOND, THIRD); again: HOME |
-| ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
+| ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into the shared DELAY while held (SHIFT: REVERB), or what MIX has in their places; the lane key again in the hold latches it, once more lets it go |
 | double ring | press | anywhere | opens DECK (TABLE, SONG, CHANGES); again: HOME |
 | double ring | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing; stopped, write that Ground into the picked slot and move on |
 | L | press | anywhere | HOME |

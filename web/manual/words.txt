@@ -139,6 +139,15 @@ FEEDBACK: Makes it ring, from a soft swirl to a whistle.
 WIDTH: How far apart the left and the right sweep.
 TONE: How bright what comes out is.
 
+[FX STUTTER]
+WET: How much of it you hear, against the sound as it came in.
+SIZE: How long the bit is that comes again, from a beat to a 64th.
+EVERY: How often it catches.
+LENGTH: How long it goes on, always up to the end.
+SPEED: As it was, at half speed, backwards, slowing down or picking up.
+FADE: How much softer each time.
+TONE: How bright what comes again is.
+
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.
 RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.
@@ -156,8 +165,8 @@ LOW: The lane's low notes, more or less.
 HIGH: The lane's high notes, more or less.
 COMP: Evens out the lane's hits.
 PUMP: How far the lane steps back when the kick lands.
-DELAY: How much goes to effect A, a delay unless you change it.
-REVERB: How much goes to effect B, a reverb unless you change it.
+DELAY: How much goes to the first shared effect, a delay unless you change it.
+REVERB: How much goes to the second shared effect, a reverb unless you change it.
 
 [MIX SHIFT HELD]
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off. Its page can make it REPEAT or TAPE.
@@ -166,7 +175,7 @@ LOW: The low notes of everything.
 HIGH: The high notes of everything.
 COMP: The compressor on the whole mix.
 LENGTH: How long the lanes take to come back after a kick.
-INTO REVERB: How much of effect A goes on into effect B.
+INTO REVERB: How much of the delay goes on into the reverb.
 MAIN: The volume of everything.
 
 [MIX FILTER]

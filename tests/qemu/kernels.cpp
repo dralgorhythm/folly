@@ -1391,6 +1391,9 @@ const Kernel kKernels[] = {
     {"fx.lane.chorus", [] { laneFx({core::unit::LaneChorus}); }, laneFxBlock},
     {"fx.lane.crush", [] { laneFx({core::unit::LaneCrush}); }, laneFxBlock},
     {"fx.lane.phaser", [] { laneFx({core::unit::LanePhaser}); }, laneFxBlock},
+    /* a catch that never ends, every repeat slower than the last: between the ring's points, and the ring taking the next slice */
+    {"fx.lane.stutter", [] { laneFx({core::unit::LaneStutter}); fx::lane::Settings s = {}; s.rec[0] = {core::unit::LaneStutter, {500, 0, 5, 0, 1, 3, 150, 800}}; laneChain.set(s, {}); },
+     [] { static float beat = 0.0f; beat += (float)kBlock * 2.0f / kRate; if (beat >= fx::lane::kPlaceBeats) beat -= fx::lane::kPlaceBeats; lanePool.place = {beat, true}; laneFxBlock(); }},
     {"fx.lane.amp", [] { laneFx({core::unit::LaneAmp}); }, laneFxBlock},
     {"fx.lane.amp.turned", [] { laneFx({core::unit::LaneAmp}, 3); }, laneFxBlock},
     {"fx.lane.amp.lite", [] { laneFx({core::unit::LaneAmp}); laneChain.shed(0, 1); }, laneFxBlock},

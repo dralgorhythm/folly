@@ -1,7 +1,7 @@
 #ifndef __APP_FX_PRESETS_H
 #define __APP_FX_PRESETS_H
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 
 // The shared DELAY, REVERB and CHORUS as they can be picked by name (PRESET, app/modes/MixPages.h): one for each model, mild to wild, so a turn to
 // the right is always more. A preset sets the effect's knobs and its MODEL. RETURN stays: it is the song's level, as the lanes' sends are.

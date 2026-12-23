@@ -53,7 +53,7 @@ struct State {
     uint32_t rec, mark, from;             // frames recorded; the last hit's first; the slice's first
     float markPeak, env, firstPeak;
     Head head, old;
-    float lp[2];
+    float lp[2];   // count-ok: both sides
     float next;                           // samples from the catch's start to the next repeat's
     int32_t at, end, len;                 // samples: since the catch's start, its whole length, the slice's
     int32_t xf, tail;                     // samples left of the crossfade; of recording, once a slice is caught
@@ -268,7 +268,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
 
 float sweep(const void* p) { const State& s = *(const State*)p; return s.mode == OPEN ? 0.0f : fminf((float)s.at / (float)s.end, 1.0f); }
 
-float cost(const int16_t*) { return 0.5f; }   // an estimate, until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.7f; }   // an estimate (3,841 instructions a block while it repeats), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, EVERY, LENGTH, SPEED, FADE, TONE

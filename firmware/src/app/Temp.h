@@ -37,7 +37,7 @@
 
 #include "core/capacity/Hand.h"
 #include "app/Cards.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/ProjectParts.h"

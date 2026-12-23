@@ -1,7 +1,7 @@
 #ifndef __APP_ROLES_ENGINESTATUS_H
 #define __APP_ROLES_ENGINESTATUS_H
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "worlds/WorldHost.h"
 
 namespace audio { class WaveBanks; }

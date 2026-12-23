@@ -12,7 +12,7 @@
 
 #include "core/capacity/Hand.h"
 #include "app/Fmt.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/KnobTravel.h"
 #include "app/Model.h"
 #include "app/ParamIds.h"

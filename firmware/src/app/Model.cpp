@@ -2,6 +2,7 @@
 #include "app/Model.h"
 
 #include "app/Cards.h"
+#include "app/FxParams.h"
 #include "app/Kit.h"
 #include "app/OldAmp.h"
 #include "app/Row.h"
