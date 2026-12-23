@@ -24,7 +24,7 @@ class FxComp {
     float th_ = 1e9f, ra_ = 0, at_ = 0, re_ = 0, hp_ = 0;   // as set: only what moved is worked out again
     float slope_ = 0.0f, attack_ = 0.0f, release_ = 0.0f, fall_ = 0.0f;
     float b0_ = 1.0f, b1_ = 0.0f, b2_ = 0.0f, a1_ = 0.0f, a2_ = 0.0f;   // the detector's high pass
-    float z_[2][2] = {};
+    float z_[2][2] = {};   // count-ok: two sides, a second-order filter
     float env_ = 0.0f, down_ = 0.0f, gain_ = 1.0f;           // the peak held, the gain in dB and as a factor
     float now_ = 1.0f, step_ = 0.0f;                         // the whole stage's factor, and what a sample moves it
     int left_ = 0;                                           // samples to the next gain

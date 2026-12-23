@@ -11,6 +11,7 @@ class FxTone {
    public:
     static constexpr float kLowHz = 220.0f, kHighHz = 3200.0f;   // the corners
     static constexpr float kGlideMs = 20.0f;
+    static constexpr int kKnobs = 3, kSides = 2;   // count-ok: LOW, MID, HIGH; left and right
     void prepare(float sampleRate);
     void set(float lowDb, float midDb, float highDb);   // control rate
     bool running() const { return !(flat(low_) && flat(mid_) && flat(high_)); }
@@ -20,8 +21,8 @@ class FxTone {
    private:
     static bool flat(const Ramp& g) { return g.cur == 1.0f && g.tgt == 1.0f; }
     float kl_ = 0.0f, kh_ = 0.0f;
-    float at_[3] = {};          // the knobs as set
-    float p_[2] = {}, q_[2] = {};   // the two filters of each side
+    float at_[kKnobs] = {};          // the knobs as set
+    float p_[kSides] = {}, q_[kSides] = {};   // the two filters of each side
     Ramp low_, mid_, high_;
 };
 

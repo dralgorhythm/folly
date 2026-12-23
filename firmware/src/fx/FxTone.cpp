@@ -15,9 +15,9 @@ void FxTone::prepare(float sr) {
 static float levelOf(float db) { return db == 0.0f ? 1.0f : dbToLin(db < 0.0f ? db * (1.0f - db * (1.0f / 18.0f)) : db); }
 
 void FxTone::set(float lowDb, float midDb, float highDb) {
-    const float db[3] = {lowDb, midDb, highDb};
-    Ramp* const g[3] = {&low_, &mid_, &high_};
-    for (int k = 0; k < 3; ++k) if (db[k] != at_[k]) { at_[k] = db[k]; g[k]->set(levelOf(db[k])); }
+    const float db[kKnobs] = {lowDb, midDb, highDb};
+    Ramp* const g[kKnobs] = {&low_, &mid_, &high_};
+    for (int k = 0; k < kKnobs; ++k) if (db[k] != at_[k]) { at_[k] = db[k]; g[k]->set(levelOf(db[k])); }
 }
 
 // x = high (x - q) + mid (q - p) + low p, with p under the low corner and q under the high one
@@ -46,7 +46,7 @@ void FxTone::process(float* l, float* r, int n) {
 }
 
 void FxTone::reset() {
-    for (int s = 0; s < 2; ++s) p_[s] = q_[s] = 0.0f;
+    for (int s = 0; s < kSides; ++s) p_[s] = q_[s] = 0.0f;
     for (Ramp* g : {&low_, &mid_, &high_}) g->snap(g->tgt);
 }
 
