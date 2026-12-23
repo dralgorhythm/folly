@@ -228,7 +228,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, const S
         const int off = st.c.micro + leanOf(pj, ln, li), nudged = line + off * kPitch / cap::kTicksPerStep, seen = kColX - own / 2, x = nudged < seen ? seen : nudged;   // (the first step, early: half of it stays on the field)
         const int loud = 6 + liftOf(tp, ln).of(s0 + c, st.c.vel) * 18 / 127, h = n > 1 ? loud * 2 / 3 : loud, top = noteY(notes[n - 1]) - h / 2;
         const uint32_t col = s0 + c == ph ? mix(kWhite, lc, 150) : mix(lc, kScreenBg, 90 + st.c.vel * 165 / 127);   // sounding: it lights up
-        const float down = (float)(rowTop(notes[0]) - rowTop(notes[0] + kOctave)) / (float)kOctave;   // px a semitone
+        const float down = (float)(kBot - kTop) / (float)rows;   // px a semitone
         const auto startOf = [&](int k) {   // the height a note comes from: its own, or, bending, the one before's
             const NoteSlide& s = slides.note[c][k];
             return (float)noteY(notes[k]) + (s.on ? ((float)(ln.root + notes[k]) - s.from) * down * joins : 0.0f);

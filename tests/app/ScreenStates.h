@@ -946,6 +946,7 @@ inline const ScreenStateList& screenStates() {
              r.lane(0).pitch = (uint8_t)Follow::Chord;
              const int tone[] = {0, 4, 7, 0, 3, 0, 2, 2};
              for (int i = 0; i < 8; ++i) r.st(0, i).note = (int8_t)tone[i];   // count-ok: the page's steps
+             r.stepNext();
          }});
         // the last one, because it leaves a preset on the list: a sound saved, then saved over (asked twice)
         all.push_back({"save-replace", [](Rig& r) {
