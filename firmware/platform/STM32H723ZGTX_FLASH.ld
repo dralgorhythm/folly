@@ -198,6 +198,7 @@ SECTIONS
   {
     _sbss = .;         /* define a global symbol at bss start */
     __bss_start__ = _sbss;
+    *(.bss.dmaBuffers)   /* a whole 1 KB block (memory/DmaBuffers.h): at the front it leaves no gap */
     *(.bss)
     *(.bss*)
     *(COMMON)

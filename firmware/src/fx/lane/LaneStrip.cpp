@@ -1,4 +1,5 @@
 #include "fx/lane/LaneStrip.h"
+#include "core/Cold.h"
 
 #include <string.h>
 
@@ -17,7 +18,7 @@ static constexpr float kDbToOct = 0.16609640f, kOctToDb = 6.0205999f;
 static constexpr float kThere = 1e-4f;       // this near a knob's place is there
 static constexpr float kRestDb = 1e-3f;      // this near no reduction is none
 
-void LaneStrip::Law::prepare(float sr) {
+DBOY_COLD void LaneStrip::Law::prepare(float sr) {
     const auto by = [&](float ms) { return 1.0f - expf(-(float)kStretch / (ms * 0.001f * sr)); };
     kl = lpCoef(FxTone::kLowHz, sr);
     kh = lpCoef(FxTone::kHighHz, sr);
@@ -41,7 +42,7 @@ void LaneStrip::move(const float by[kKnobs]) {
     aim();
 }
 
-void LaneStrip::aim() {
+DBOY_COLD void LaneStrip::aim() {
     for (int k = LOW; k <= HIGH; ++k) {
         const float db = lean::fclamp(0.1f * (float)seen_[k] + kMostDb * moved_[k], -kMostDb, kMostDb);
         tgt_[k] = db == 0.0f ? 1.0f : lean::fastExp2(FxTone::partDb(db) * kDbToOct);
@@ -55,7 +56,7 @@ bool LaneStrip::neutral() const {
     return cur_[COMP] == 0.0f && tgt_[COMP] == 0.0f && down_ == 0.0f && gain_ == 1.0f;
 }
 
-void LaneStrip::wake() {
+DBOY_COLD void LaneStrip::wake() {
     for (int k = 0; k < kKnobs; ++k) cur_[k] = tgt_[k];
     p_[0] = p_[1] = q_[0] = q_[1] = peak_ = env_ = down_ = 0.0f;
     gain_ = lean::fastExp2(cur_[COMP] * given_ * kDbToOct);
