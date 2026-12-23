@@ -52,6 +52,7 @@ constexpr UnitId LaneRoom = 36;
 constexpr UnitId LaneChorus = 37;
 constexpr UnitId LaneCrush = 38;
 constexpr UnitId Theatre = 39;  // the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
+constexpr UnitId Porch = 40;   // as Evening, its other side (gfx/KnockFace.cpp)
 constexpr UnitId RiceHill = 41;   // CRUSH (gfx/scenes/EffectScenes.h)
 constexpr UnitId Forge = 42;      // AMP
 constexpr UnitId CiderPress = 43; // COMP, and its cast

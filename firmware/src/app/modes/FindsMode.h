@@ -23,8 +23,12 @@ class FindsMode final : public ModeController {
 
     void entered(uint32_t now);
     int picked() const { return row_; }          // of kFindRows
-    bool onShore() const { return shore_; }      // the way in: all the finds as lights on one shore, FIND going through every one of them
+    bool onShore() const { return at_ == At::Shore; }      // the way in: all the finds as lights on one shore, FIND going through every one of them
     void pick(int row) { row_ = (uint8_t)row; }
+    bool inPlace() const { return at_ == At::Place; }
+    bool onPorch() const { return at_ == At::Porch; }   // the shore from across the water: PLACE's last stop, once it is there to go to
+    void porch(bool there) { porch_ = there; if (!there && onPorch()) at_ = At::Shore; }
+    void toPorch() { at_ = At::Porch; }
     void open(FindPlace place, uint32_t now);    // from the shore
     void play(int row, uint32_t now);            // its lane key: it moves at once
     void turnedUp(int row, uint32_t now, bool seen);   // just told: it is the one picked, and comes up on the page (not `seen`: the next time it is opened)
@@ -46,7 +50,11 @@ class FindsMode final : public ModeController {
     float played_[kFinds] = {};                  // what its earlier plays added to its time
     uint32_t live_ = 0, fresh_ = 0;              // a bit per row: playedAt_ and toldAt_ are set; told and its place not opened yet
     uint8_t row_ = 0;
-    bool shore_ = true;
+    enum class At : uint8_t { Shore, Place, Porch } at_ = At::Shore;
+    bool porch_ = false;
+    int stop() const { return onShore() ? 0 : onPorch() ? kPorch : 1 + (int)kFindRows[row_].place; }   // PLACE's
+    int stops() const { return kPorch + porch_; }
+    static constexpr int kPorch = 1 + (int)FindPlace::Count;
 };
 
 }  // namespace app

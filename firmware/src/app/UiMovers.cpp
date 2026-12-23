@@ -1,4 +1,5 @@
 #include "app/Learned.h"
+#include "app/PrismLfo.h"
 #include "app/Toasts.h"
 #include "app/Ui.h"
 #include "engines/ColourParams.h"
@@ -37,6 +38,18 @@ uint8_t targetOf(const KnobRef& k, const Sound& s) {
     return (show == core::Display::Pitch || show == core::Display::Semis) && (d->flags & engines::kBends) ? (uint8_t)MTGT_PITCH : kNoTarget;
 }
 }  // namespace
+
+// MOD opens on a lane that still plays PRISM's own LFO, which no page shows: it becomes a mover, or a line says what keeps it.
+void Ui::oldLfo() {
+    if (ps.mode != Mode::Movers || !hasPrismLfo(sound())) return;
+    app::OldLfo now;
+    {
+        const AudioHold hold(engine_);
+        now = prismLfoMoves(pj_, ps.sel);
+    }
+    if (now == app::OldLfo::Set) say(Toast::OldLfo);
+    if (now == app::OldLfo::Full) say(Toast::MoversBusy);
+}
 
 void Ui::aimTurn(int enc, const Bind& bd, int d, const char* name) {
     if (aimed_.enc != enc) {   // another knob than the last click's: what is it?
