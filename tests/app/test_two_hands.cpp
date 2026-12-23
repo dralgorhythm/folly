@@ -1,4 +1,4 @@
-// The trial of other shift keys (app/KeysTrial.h, option DBOY_KEYS_TRIAL): the knob key, the cards on the double ring, the Grounds on L.
+// Keys one hand holds while the other plays (app/KeyFeel.h): the knob key, the cards on the double ring, the Grounds on L, C P and the small ring over lanes, a page borrowed.
 #include <stdio.h>
 
 #include "ScreenStates.h"
@@ -8,7 +8,7 @@ static void ok(bool is, const char* what) { if (!is) { ++fails; printf("FAIL %s\
 
 namespace {
 void wait(Rig& r, int ms) { for (int i = 0; i < ms; i += 10) { r.sv.now += 10; r.ui->tick(); } }
-void start(Rig& r, uint8_t trial) { makeDemo(*r.pj); r.ui->setKeys(trial); wait(r, 100); }
+void start(Rig& r) { makeDemo(*r.pj); wait(r, 100); }
 void down(Rig& r, Key k) { r.ui->keyDown(k); }
 void up(Rig& r, Key k) { r.ui->keyUp(k); }
 void tap(Rig& r, Key k) { down(r, k); wait(r, 80); up(r, k); wait(r, 80); }
@@ -17,7 +17,7 @@ std::string knob(Rig& r, int k) { Cell c[8]; r.ui->settle(); r.ui->cells(c); ret
 std::string value(Rig& r, int k) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return c[k].value.c_str(); }   // count-ok: the eight knobs
 
 void upALevel() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.key(Key::Mixer); for (int i = 0; i < MixPages::SendA; ++i) r.key(Key::Right);
     const std::string below = knob(r, 0);
     tap(r, Key::Spare);
@@ -30,13 +30,10 @@ void upALevel() {
     ok(value(r, 0) != was, "... and a turn chooses");
     up(r, Key::Spare); ok(knob(r, 0) != above, "... let go: down again, however quick it was");
     down(r, Key::Spare); wait(r, 600); up(r, Key::Spare); ok(knob(r, 0) != above, "held long and let go: down again");
-    tap(r, Key::Ok); ok(knob(r, 0) != above, "three bars does not go up in this way of the keys");
-    r.ui->setKeys(keytrial::kNew | keytrial::kBarsUp);
-    tap(r, Key::Ok); ok(knob(r, 0) == above, "three bars goes up, when it is asked to");
-    tap(r, Key::Ok); tap(r, Key::Spare); ok(knob(r, 0) != above, "... and the knob key only while held");
+    tap(r, Key::Ok); ok(knob(r, 0) != above, "three bars does not go up");
 }
 void gold() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.key(Key::Mixer);
     const std::string lanes = knob(r, 0);
     down(r, Key::Shift); wait(r, 400); ok(knob(r, 0) == lanes, "nine dots leaves MIX's knobs alone"); up(r, Key::Shift);
@@ -45,7 +42,7 @@ void gold() {
     tap(r, Key::Spare); wait(r, 400); ok(knob(r, 0) == lanes, "a tap does not leave them on");
 }
 void worldLook() {   // going up to look, and down again, gives no lane a World
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.key(Key::Osc1);
     const Project was = *r.pj;
     tap(r, Key::Spare); wait(r, 400); tap(r, Key::Spare); wait(r, 400);
@@ -53,7 +50,7 @@ void worldLook() {   // going up to look, and down again, gives no lane a World
     for (int i = 0; i < kLanes; ++i) ok(was.grounds[0].lanes[i].source == r.pj->grounds[0].lanes[i].source, "... and no lane");
 }
 void nineDots() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     const int main = r.pj->master;
     down(r, Key::Shift); r.ui->turn(3, -1); up(r, Key::Shift);
     ok(main - r.pj->master == 1, "nine dots and a turn is a turn");
@@ -61,7 +58,7 @@ void nineDots() {
     ok(main - r.pj->master > 4, "the knob key and a turn goes further");
 }
 void cards() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.key(Key::Mixer);
     r.tp.playing = 1;
     const auto waits = [&] { const WaitingView w = r.ui->waiting(); bool any = w.lifts; for (const auto c : w.card) any = any || c; return any; };
@@ -70,14 +67,9 @@ void cards() {
     ok(waits(), "the double ring held and a lane key: its card, on the bar");
     ok(r.ui->mode() == Mode::Mixer, "... and the page stays");
     tap(r, Key::Glob); ok(r.ui->mode() == Mode::Song, "a tap opens DECK");
-    Rig s; start(s, keytrial::kNew | keytrial::kCardsOnKnob);
-    s.tp.playing = 1;
-    down(s, Key::Spare); lane(s, 0); up(s, Key::Spare);
-    const WaitingView w = s.ui->waiting(); bool any = w.lifts; for (const auto c : w.card) any = any || c;
-    ok(any, "asked to: the cards stay on the knob key");
 }
 void grounds() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.key(Key::Mixer);
     down(r, Key::Lane); ok(r.ui->mode() == Mode::Play, "L is HOME on the press");
     r.ui->layerDown(2); wait(r, 30); up(r, Key::Lane); wait(r, 60); r.ui->layerUp(2);
@@ -90,12 +82,9 @@ void grounds() {
     down(r, Key::Lane); wait(r, 300); lane(r, 1); up(r, Key::Lane);
     ok(r.tp.pat == 1, "L held and a lane key: that Ground");
     ok(r.ui->mode() == Mode::Mixer, "... and back on the page it was pressed on");
-    Rig t; start(t, 0);
-    down(t, Key::Lane); wait(t, 300); lane(t, 1); up(t, Key::Lane);
-    ok(t.tp.pat == 0, "today's keys: L is HOME and nothing more");
 }
 void pages() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     for (int v = 0; v < kViewCount; ++v) {   // no page is lost to a tap, a hold, or a hold across a page key
         if (!kViews[v].built || kViews[v].place == Place::Rec) continue;
         r.key(kViews[v].key);
@@ -106,7 +95,7 @@ void pages() {
     }
 }
 void longHolds() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.key(Key::Mixer);
     down(r, Key::Lane); wait(r, 300); lane(r, 1); wait(r, 900); ok(r.ui->mode() == Mode::Mixer, "L held on after a Ground: the page stays"); up(r, Key::Lane);
     down(r, Key::Glob); wait(r, 900); up(r, Key::Glob); ok(r.ui->mode() == Mode::Mixer, "the double ring held to look at the cards: the page stays");
@@ -117,14 +106,14 @@ void longHolds() {
     down(r, Key::Lane); r.key(Key::Mixer); up(r, Key::Lane); ok(r.ui->mode() == Mode::Mixer, "another page opened meanwhile: not HOME");
 }
 void ontoAnotherPage() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.key(Key::Mixer); for (int i = 0; i < MixPages::Filter; ++i) r.key(Key::Right);
     down(r, Key::Spare); wait(r, 50); while (r.ui->face() != MixPages::SendA) { r.key(Key::Right); wait(r, 50); }
     const std::string up_ = knob(r, 0);
     up(r, Key::Spare); wait(r, 50); ok(knob(r, 0) != up_, "the knob key held onto another page: up a level there, and down on release");
 }
 void oneAtATime() {   // folders and shelves go one a click with the knob key
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.key(Key::File);
     r.ui->turn(4, -1); for (int i = 0; i < 60; ++i) r.ui->turn(4, -1);   // count-ok: past the top
     std::string was = value(r, 4);
@@ -135,7 +124,7 @@ void oneAtATime() {   // folders and shelves go one a click with the knob key
     ok(stops >= 3, "ROW with the knob key stops at each part of the shelf");
 }
 void tempo() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.tp.playing = 1;
     const int was = r.pj->bpm;
     for (int i = 0; i < 10; ++i) { r.sv.now += 20; r.ui->handTurn(0, 1); }
@@ -144,7 +133,7 @@ void tempo() {
 // ---- for two hands: C, P, the small ring and the dot on lanes, borrowed pages, back, the sound strip, one place for a knob
 int written(Rig& r, int l) { int n = 0; for (int i = 0; i < kMaxSteps; ++i) n += (stepAt(r.pj->grounds[0], l, i).flags & kStepOn) != 0; return n; }
 void verbs() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     Ground& g = r.pj->grounds[0];
     for (int l = 0; l < kLanes; ++l) { g.lanes[l].source = SRC_STEPS; for (int i = 0; i < kMaxSteps; ++i) stepAt(g, l, i).flags &= (uint8_t)~kStepOn; }
     for (int i = 0; i < 3; ++i) stepAt(g, 2, i).flags |= kStepOn;   // count-ok: lane 3's hits
@@ -174,7 +163,7 @@ void verbs() {
     r.ui->layerUp(4); up(r, Key::Paste);
 }
 void twoLanesAreNotTwice() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     Ground& g = r.pj->grounds[0];
     for (int l = 2; l < 4; ++l) { g.lanes[l].source = SRC_EUCLID; g.lanes[l].euK = 4; stepAt(g, l, 0).flags |= kStepOn; }
     down(r, Key::Clear); lane(r, 2); lane(r, 3); up(r, Key::Clear);
@@ -182,7 +171,7 @@ void twoLanesAreNotTwice() {
     down(r, Key::Clear); lane(r, 3); up(r, Key::Clear); ok(g.lanes[3].source == SRC_STEPS && g.lanes[2].source == SRC_EUCLID, "one lane twice: it is emptied");
 }
 void borrowed() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.key(Key::Sub); r.key(Key::Right); wait(r, 50);
     const Mode m = r.ui->mode(); const int f = r.ui->face();
     const auto back = [&] { return r.ui->mode() == m && r.ui->face() == f; };
@@ -205,7 +194,7 @@ void borrowed() {
     down(r, Key::Mixer); wait(r, 300); r.key(Key::Osc1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::World, "another page opened meanwhile stays");
 }
 void borrowedUnderALock() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     Ground& g = r.pj->grounds[0];
     g.lanes[r.ui->sel()].source = SRC_STEPS;
     r.key(Key::Sub);
@@ -215,7 +204,7 @@ void borrowedUnderALock() {
     ok(r.ui->lockOpen(), "a page borrowed under an open lock: the lock is open again");
 }
 void strip() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     for (int l = 0; l < kLanes; ++l) {
         down(r, Key::Shift); lane(r, l); up(r, Key::Shift);
         r.key(Key::Lane); r.key(Key::Flt1);
@@ -225,14 +214,14 @@ void strip() {
     }
 }
 void places() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.key(Key::Sub);
     const auto row = [&] { std::string s; for (int k = 4; k < 8; ++k) s += knob(r, k) + " "; return s; };   // count-ok: the bottom row
     const std::string steps = row();
     r.key(Key::Right); ok(row() == steps, "STEPS and TRACKER have one bottom row");
 }
 void knobHome() {
-    Rig r; start(r, keytrial::kNew);
+    Rig r; start(r);
     r.key(Key::Grit); wait(r, 50);
     down(r, Key::Clear); r.ui->turn(0, 1); const std::string home = value(r, 0); r.ui->turn(0, 1); ok(value(r, 0) == home, "one start a hold"); up(r, Key::Clear);
     r.ui->turn(0, 9); ok(value(r, 0) != home, "a turn moves it");
@@ -245,6 +234,6 @@ int main() {
     shippedPresets();
     verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); strip(); places(); knobHome();
     upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); ontoAnotherPage(); oneAtATime(); tempo();
-    printf(fails ? "keys trial: %d failed\n" : "keys trial: ok\n", fails);
+    printf(fails ? "two hands: %d failed\n" : "two hands: ok\n", fails);
     return fails != 0;
 }

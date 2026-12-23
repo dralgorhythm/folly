@@ -375,8 +375,9 @@
     X(NameTaken, "NAME ALREADY TAKEN") \
     X(CannotSaveThat, "CANNOT SAVE THAT") \
     X(PresetUnreadable, "PRESET UNREADABLE") \
-    X(ShiftForSynth, GLYPH_SHIFT " + TYPE: SYNTH LANE") \
-    X(ShiftChangesInstrument, GLYPH_SHIFT " + TURN CHANGES TYPE") \
+    X(ShiftForSynth, GLYPH_KNOB " + TYPE: SYNTH LANE") \
+    X(ShiftChangesInstrument, GLYPH_KNOB " + TURN CHANGES TYPE") \
+    X(HoldAndTurn, GLYPH_KNOB ": HOLD IT AND TURN") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
     X(KitTookTweak, "NEW SOUNDS REPLACED THE KNOBS YOU HELD") \
     X(NotExported, "NOT EXPORTED") \

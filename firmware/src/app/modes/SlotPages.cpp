@@ -460,14 +460,12 @@ void SlotPages::close() {
     p_.dirty();
 }
 
-#if DBOY_KEYS_TRIAL
 void SlotPages::level(bool on) {
     settle();
     rest();
     if (on) { up_ = true; choice_ = Effect; open(); p_.dirty(); }
     else if (desc() || dark_) close();   // (an empty place goes on choosing)
 }
-#endif
 
 bool SlotPages::key(Key k) {
     settle();

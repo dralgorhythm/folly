@@ -21,7 +21,7 @@ class MixPages final : public ModeController {
     void open(int page);
     Page page() const { return page_; }
     bool choosing() const { return up_; }
-    void level(bool on) { up_ = on; presets_ = false; }   // the choosing knobs shown, or put away (app/KeysTrial.h)
+    void level(bool on) { up_ = on; presets_ = false; }   // the choosing knobs shown, or put away (app/KeyFeel.h)
     int view() const;                // the effect on show, as FxView: a send slot's is what it holds
     int off() const;                 // what the Ground on show can switch off here (FxOff)
     void title(Text& t) const;       // "DELAY · TAPE · EVERY LANE"

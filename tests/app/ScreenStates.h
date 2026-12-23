@@ -809,7 +809,7 @@ inline const ScreenStateList& screenStates() {
         {"shift_map_sound", [](Rig& r) { r.key(Key::Flt1); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},   // three bars reads SAVE
         {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Shift); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
         // HAND held (P05, design L15): the table and the hand over the page; then two cards down (stopped: they land at once) and HAND held again
-        {"hand", [](Rig& r) { handDeal(r); r.ui->keyDown(Key::Spare); }},
+        {"hand", [](Rig& r) { handDeal(r); r.ui->keyDown(Key::Glob); }},
         {"deck-table", [](Rig& r) {   // DECK's TABLE face (design 13.2): the hand dealt, one card down, the third slot picked
              handDeal(r);
              r.key(Key::Glob);
@@ -827,11 +827,11 @@ inline const ScreenStateList& screenStates() {
          }},
         {"hand_table", [](Rig& r) {
              handDeal(r);
-             r.ui->keyDown(Key::Spare);
+             r.ui->keyDown(Key::Glob);
              r.ui->layerDown(1); r.ui->layerUp(1);   // Nothing on the One: When
              r.ui->layerDown(2); r.ui->layerUp(2);   // Chop It Up: What
-             r.ui->keyUp(Key::Spare);
-             r.ui->keyDown(Key::Spare);
+             r.ui->keyUp(Key::Glob);
+             r.ui->keyDown(Key::Glob);
          }},
         // What was asked for and waits for the bar line, playing: the one amber mark on HOME, MIX, the hand and the capsule beside the lanes
         {"wait_mutes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({1, 3, 6}); }},
@@ -846,15 +846,15 @@ inline const ScreenStateList& screenStates() {
              for (const CardDef& d : kDeck)
                  for (int i = 0; i < d.nFx; ++i) if (d.fx(i).what == CardDo::Mute && d.fx(i).target == CardTarget::AllButHighest) r.pj->hand[0] = d.id;
              r.play(8);
-             r.ui->keyDown(Key::Spare); r.ui->keyDown(Key::Shift);
+             r.ui->keyDown(Key::Glob); r.ui->keyDown(Key::Shift);
              r.ui->layerDown(0); r.ui->layerUp(0);
-             r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Spare);
+             r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Glob);
              r.play(375);
          }},
         {"wait_mix", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.play(3 * 375 + 60); r.muteKeys({1, 3, 9}); }},
         {"wait_cards", [](Rig& r) {   // one card down, one coming, then the first lifting
              handDeal(r);
-             r.ui->keyDown(Key::Spare);
+             r.ui->keyDown(Key::Glob);
              r.ui->layerDown(1); r.ui->layerUp(1);
              r.play(3 * 375);
              r.ui->layerDown(2); r.ui->layerUp(2);
@@ -864,9 +864,9 @@ inline const ScreenStateList& screenStates() {
         // after they land, on a page that is none of theirs: two cards, one of them part burnt down, lane 2 thrown into A and lane 5 into B, FILL held
         {"strip_live", [](Rig& r) {
              makeDemo(*r.pj); handDeal(r);
-             r.ui->keyDown(Key::Spare);
+             r.ui->keyDown(Key::Glob);
              for (int l : {1, 2}) { r.ui->layerDown(l); r.ui->layerUp(l); }
-             r.ui->keyUp(Key::Spare);
+             r.ui->keyUp(Key::Glob);
              r.ui->keyDown(Key::ModK);
              for (int k = 0; k < 2; ++k) { r.ui->layerDown(1); r.ui->layerUp(1); }   // twice: it stays
              r.ui->keyDown(Key::Shift);

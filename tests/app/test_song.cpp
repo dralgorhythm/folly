@@ -269,7 +269,7 @@ static void testOneChange() {
 static void testTyping() {
     Rig r;
     makeNewProject(*r.pj);
-    const auto type = [&](int g) { r.ui->keyDown(Key::Glob); r.ui->layerDown(g); r.ui->layerUp(g); r.ui->keyUp(Key::Glob); };
+    const auto type = [&](int g) { r.ui->keyDown(Key::Lane); r.ui->layerDown(g); r.ui->layerUp(g); r.ui->keyUp(Key::Lane); };
     const int song[] = {0, 0, 1, 0};
     for (int i = 0; i < 4; ++i) {
         type(song[i]);

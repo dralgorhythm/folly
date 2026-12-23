@@ -250,10 +250,6 @@ if(DBOY_KNOCK)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=1)
 endif()
 
-option(DBOY_KEYS_TRIAL "Other shift keys to try: the knob key for the knobs, nine dots for the buttons, the cards on DECK (app/KeysTrial.h, staged)" OFF)
-if(DBOY_KEYS_TRIAL)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEYS_TRIAL=1)
-endif()
 
 # Things a player finds by trying what the instrument can do (app/Finds.h).
 option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the third face of INFO (staged)" OFF)

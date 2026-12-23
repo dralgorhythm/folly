@@ -134,7 +134,7 @@ void keys(Place place, int face) {
             other = other || act[0] != act[1] || say[0] != say[1];
             ok(act[0] == act[1] || act[1] == did(still) || rowAt(here, k, true, true), words(s) + "SHIFT + " + words(k) + " is not in app/KeyMap.h");   // (a refusal needs no row)
         }
-        if (k == (int)Key::Spare || (k == kLaneKey && place == Place::Home)) continue;   // (SHIFT is for the lane key pressed with it; a lane played or silent is ctest app's)
+        if (k == (int)Key::Glob || (k == kLaneKey && place == Place::Home)) continue;   // (SHIFT is for the lane key pressed with it; a lane played or silent is ctest app's)
         ok(other || !keymap::shiftRow(k == kLaneKey ? keymap::kLaneKeys : (Key)k, here),
            std::string(viewOf(place).name) + " " + std::to_string(face + 1) + ": the SHIFT map names SHIFT + " + words(k) + ", and it does what the key alone does");
     }
@@ -184,7 +184,7 @@ void knobs(const Spot& s) {
 // What a gesture left going shows for as long as it is heard, on every page: not only while it waits, or in the message as it lands (design review
 // 2026-12-22, findings 2 and 4). Two bars on, with the message gone, the page still differs from one where nothing was done.
 struct Left { const char* what; void (*start)(Rig&); };
-void card(Rig& r, int lane) { r.ui->keyDown(Key::Spare); r.ui->layerDown(lane); r.ui->layerUp(lane); r.ui->keyUp(Key::Spare); }
+void card(Rig& r, int lane) { r.ui->keyDown(Key::Glob); r.ui->layerDown(lane); r.ui->layerUp(lane); r.ui->keyUp(Key::Glob); }
 void latch(Rig& r, bool b) {
     r.ui->keyDown(Key::ModK);
     if (b) r.ui->keyDown(Key::Shift);

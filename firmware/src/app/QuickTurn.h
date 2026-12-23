@@ -1,5 +1,5 @@
 // A quick turn goes further: how many values one click of a knob is worth, from how fast the clicks come. The encoder has 24 clicks a turn and most
-// knobs have over a hundred values. A slow click is one value, always. From kSlow clicks a second on each is worth more, up to kMost at kFast, where a turn
+// knobs have over a hundred values. A slow click is one value, always. From `slow` clicks a second on each is worth more, up to `most` at `fast` (app/KeyFeel.h), where a turn
 // goes from one end of a knob to the other. Nothing moves without a click, and a hand that slows down or turns back is slow at once: the speed
 // is the slower of the last two waits, so one click read late, with the next one close behind it, is not taken for a quick hand.
 // The board and the browser both come through here (Ui::handTurn), on the panel's own clock. ctest quick_turn.
@@ -10,10 +10,8 @@ namespace app {
 
 class QuickTurn {
    public:
-    static constexpr float kSlow = 16.0f, kFast = 48.0f, kMost = 6.0f;   // clicks a second; values a click (as far as SHIFT and a turn)
-
     // `clicks` read at `ms`, + to the right: the values they are worth. Clicks read at one moment are one read, however many calls bring them.
-    int values(int knob, int clicks, uint32_t ms, float most = kMost, float slow = kSlow, float fast = kFast) {
+    int values(int knob, int clicks, uint32_t ms, float most, float slow, float fast) {
         const int way = clicks < 0 ? -1 : 1, n = clicks * way;
         if (knob != knob_ || way != way_ || ms - at_ >= kRest) { *this = QuickTurn(); knob_ = (int8_t)knob; way_ = (int8_t)way; at_ = ms; read_ = n; return clicks; }
         if (ms != at_) { before_ = wait_ / (float)read_; wait_ = (float)(ms - at_); read_ = 0; at_ = ms; }

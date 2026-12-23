@@ -125,7 +125,7 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     }
     if (s.choosesPlace()) chain(cv, s, acc, kY, nullptr);
     else names::pick(cv, acc, s.choices(), [&](int i) { return s.choiceName(i); });
-    if (s.desc() || s.darkFor()) { Str<16> t; t.add(ui.upKey()).add("  DONE"); names::sign(cv, acc, t.c_str()); }
+    if (s.desc() || s.darkFor()) names::level(cv, acc);
 }
 
 }  // namespace gfx::page

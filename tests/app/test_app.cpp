@@ -104,10 +104,12 @@ static int usedPatterns(Project& pj) {
 }
 
 static int checks = 0, fails = 0;
+static int gL;
 static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+    if (!c) { ++fails; printf("FAIL %d %s\n", gL, m.c_str()); }
 }
+#define ok(...) (gL = __LINE__, ok(__VA_ARGS__))
 // the presets on the card's list (the built-in ones left out: the factory three, the engines' own)
 static int cardPresets() {
     int n = 0;
@@ -429,9 +431,9 @@ static void testRowFace() {
     r.key(Key::Up); r.key(Key::Down); r.key(Key::Down);
     ok(r.ui->rowCursor() == 1, "+ and - stop at the ends");
     // the ring held: lane keys type Grounds
-    r.ui->keyDown(Key::Glob);
+    r.ui->keyDown(Key::Lane);
     r.tap(8); r.tap(9);
-    r.ui->keyUp(Key::Glob);
+    r.ui->keyUp(Key::Lane);
     ok(r.ui->mode() == Mode::Song && r.pj->rowLen == 3 && r.pj->row[1].ground == 8 && r.pj->row[2].ground == 9 && r.pj->row[2].times == 1,
        "the ring held, lane keys 9 and 10 type Grounds 9 and 10: over the slot picked, then a new one after the end; letting go leaves the page open");
     r.key(Key::Up); r.key(Key::Up); r.key(Key::Up);
@@ -528,7 +530,7 @@ static void testRowFace() {
         h = was; r.pj->grounds[9].worlds[0].type = core::kNoUnit;
         r.sv.ring = nullptr;
     }
-    r.ui->keyDown(Key::Glob); r.tap(2); r.ui->keyUp(Key::Glob);
+    r.ui->keyDown(Key::Lane); r.tap(2); r.ui->keyUp(Key::Lane);
     ok(r.pj->row[1].ground == 9 && has(r.toast(), "STOP FIRST"), "playing, the ring and a lane key rewrite nothing: " + r.toast());
     {   // playing: the Ground the sequencer is in is not rebuilt under it; another Ground is
         const std::unique_ptr<Project> was(new Project(*r.pj));
@@ -754,7 +756,7 @@ static void testUndoWaits() {
     mute(0);
     r.key(Key::Right);   // Ground 2 next
     mute(1);
-    r.ui->keyDown(Key::Spare); r.tap(0); r.ui->keyUp(Key::Spare);
+    r.ui->keyDown(Key::Glob); r.tap(0); r.ui->keyUp(Key::Glob);
     ok(r.tp.nextPat == 1 && mutePending(r.tp, 0) && mutePending(r.tp, 1) && waitsCard(r) == d01, "two mutes, a Ground and a card wait");
     ok(undone("CALLED OFF: Nothing on the One") && !waitsCard(r), "UNDO calls the newest off, the card: " + r.toast());
     ok(undone("CALLED OFF: MUTE OF LANE 2") && !mutePending(r.tp, 1), "then the mute: " + r.toast());
@@ -821,20 +823,13 @@ static void testFirstTenMinutes() {
         r.ui->keyUp(Key::Shift);
         ok(!mapUp(), "SHIFT with a knob was no question");
         r.pj->hand[0] = cardId("D01");
-        r.key(Key::Spare);
-        ok(r.ui->handHeld(), "HAND tapped: its cards stay up");
+        r.key(Key::Glob);
+        ok(r.ui->onTable(), "DECK tapped: its cards stay up");
         r.tap(0);
         ok(r.tp.cards.idAt(CardSlot::When) == cardId("D01"), "and a lane key plays the card it shows");
-        r.sv.now += 3100;
-        r.ui->tick();
-        ok(!r.ui->handHeld(), "then the hand goes");
-        r.key(Key::Spare);
         r.key(Key::Lane);
         r.tap(1);
-        ok(r.ui->sel() == 1, "another key closes it: a lane key is a lane again");
-        r.key(Key::Spare);
-        r.key(Key::Spare);
-        ok(!r.ui->handHeld(), "HAND again closes it");
+        ok(r.ui->sel() == 1, "HOME closes them: a lane key is a lane again");
     }
     {
         Rig r;
@@ -863,7 +858,7 @@ static void testHand() {
     r.pj->hand[0] = d01;
     r.pj->hand[1] = m13;
     r.pj->hand[2] = cardId("S04");
-    r.ui->keyDown(Key::Spare);
+    r.ui->keyDown(Key::Glob);
     ok(r.ui->handHeld(), "HAND held");
     r.tap(0);
     ok(r.tp.cards.idAt(CardSlot::When) == d01, "stopped, HAND + key 1 puts Nothing on the One down at once (" + r.toast() + ")");
@@ -879,14 +874,14 @@ static void testHand() {
     r.pj->hand[3] = m05;
     r.tap(3);
     ok(has(r.toast(), "Lock It In DOES NOTHING HERE") && !r.tp.cards.any() && r.pj->hand[3] == m05, "stopped, a card with nothing to change says so and stays in the hand: " + r.toast());
-    r.ui->keyUp(Key::Spare);
+    r.ui->keyUp(Key::Glob);
     ok(!r.ui->handHeld(), "HAND let go");
     r.tap(1);
     ok(r.ui->sel() == 1 && !r.tp.cards.idAt(CardSlot::What), "let go, a lane key is a lane again");
     // playing: through the landing queue
     r.key(Key::Play);
     r.run(4);
-    r.ui->keyDown(Key::Spare);
+    r.ui->keyDown(Key::Glob);
     r.ui->keyDown(Key::Shift);
     r.tap(1);
     r.ui->keyUp(Key::Shift);
@@ -920,7 +915,7 @@ static void testHand() {
     r.ui->tick();   // (the panel hears of it on its next pass)
     ok(has(r.toast(), "Lock It In DOES NOTHING HERE") && !r.tp.cards.any() && r.pj->hand[3] == m05 && r.tp.cardRefusals == 1,
        "at the bar it is refused: the panel says so, the table is empty and it is still in the hand: " + r.toast());
-    r.ui->keyUp(Key::Spare);
+    r.ui->keyUp(Key::Glob);
 }
 
 static void testTheory() {
@@ -2626,7 +2621,7 @@ static void testMorph() {
                 switch (what) {
                     case 0: case 1: r->ui->keyDown(Key::Mute); r->ui->layerDown(x); r->ui->layerUp(x); r->ui->keyUp(Key::Mute); break;
                     case 2: case 3: r->key(Key::Mixer); r->ui->turn(x % 2, d); break;
-                    case 4: r->ui->keyDown(Key::Spare); r->ui->layerDown(x); r->ui->layerUp(x); r->ui->keyUp(Key::Spare); break;
+                    case 4: r->ui->keyDown(Key::Glob); r->ui->layerDown(x); r->ui->layerUp(x); r->ui->keyUp(Key::Glob); break;
                     case 5: case 6: r->key(Key::SongK); ++undone; break;
                     default: r->ui->keyDown(Key::Shift); r->key(Key::SongK); r->ui->keyUp(Key::Shift); break;
                 }
@@ -7739,18 +7734,18 @@ static void testFrameShowsGestures() {
         r.seq->process(4800, 0);
         r.ui->keyDown(Key::Mute); r.ui->layerDown(2); r.ui->layerUp(2); r.ui->keyUp(Key::Mute);
         ok(frame(r).wait.mutes == 1u << 2, "a mute asked for while playing waits, on its lane");
-        r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
+        r.ui->keyDown(Key::Glob); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Glob);
         const int slot = (int)deckCard(cardId("D01"))->slot;
         ok(frame(r).wait.card[slot] == cardId("D01"), "a card played waits, in its place on the table");
         for (int i = 0; i < 400 && r.tp.gstep < cap::kStepsPerBar; ++i) r.seq->process(480, 0);
         r.seq->process(480, 0);
         const UiFrameState f = frame(r);
         ok(!f.wait.any(-1) && r.pj->sounds[2].mute && r.tp.cards.idAt((CardSlot)slot) == cardId("D01"), "the bar line lands them, and nothing waits");
-        r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
+        r.ui->keyDown(Key::Glob); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Glob);
         ok(frame(r).wait.lifts == 1u << slot, "its key again: it waits to lift");
         landingsGone(r.tp);
         ok(!frame(r).wait.any(-1), "another song in memory drops it, and its mark");
-        r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
+        r.ui->keyDown(Key::Glob); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Glob);
         ok(frame(r).wait.any(-1), "asked for again");
         r.key(Key::Stop);
         ok(!frame(r).wait.any(-1), "STOP: nothing waits any more");
@@ -7812,7 +7807,7 @@ static void testThreeBarsAndGrounds() {
     r.shiftKey(Key::Ok);
     ok(r.lane(3).st[r.ui->cursor()].c.flags == was, "on STEP it changes no step");
 
-    const auto ground = [&](int lane) { r.ui->keyDown(Key::Glob); r.ui->layerDown(lane); r.ui->layerUp(lane); r.ui->keyUp(Key::Glob); };
+    const auto ground = [&](int lane) { r.ui->keyDown(Key::Lane); r.ui->layerDown(lane); r.ui->layerUp(lane); r.ui->keyUp(Key::Lane); };
     r.mix();
     r.key(Key::Play);
     ground(4);

@@ -1,20 +1,12 @@
-// A trial of other shift keys (option DBOY_KEYS_TRIAL, off: the keys are as app/KeyMap.h has them). The key with a knob printed on it, bottom left,
-// changes what the knobs do, nine dots changes what the buttons do, three bars is OK, and the double ring holds the cards. The page chooses while it runs,
-// so the ways can be played one after the other: Ui::setKeys. The bodies are in app/UiKeysTrial.cpp.
+// How the keys that are held and the eight knobs feel: the times and speeds behind Ui's keys (the bodies are in app/UiKeys.cpp). The key with a knob
+// printed on it, bottom left, changes what the knobs do; nine dots changes what the buttons do; three bars is OK; the double ring holds the cards and L the
+// Grounds. Something used while a key is down made it a hold; nothing used, it was a tap. The times below are for a look that must not be a tap, and for
+// two keys that go down almost together.
 #pragma once
 #include <stdint.h>
 
-#ifndef DBOY_KEYS_TRIAL
-#define DBOY_KEYS_TRIAL 0
-#endif
+namespace app::feel {
 
-namespace app::keytrial {
-
-enum Trial : uint8_t {
-    kNew = 1,          // the knob key is the knobs' shift, nine dots the buttons'
-    kBarsUp = 2,       // ... and three bars still goes up a level and down, so the knob key shows it only while held
-    kCardsOnKnob = 4   // ... and the knob key + a lane key still plays a card, so the double ring keeps the Grounds and L is only HOME
-};
 constexpr uint32_t kTapMs = 350;       // let go sooner, with nothing else touched: a tap
 constexpr uint32_t kGroundsMs = 250;   // L held this long: the lane keys are the Grounds (a lane key rolled onto a quick L still plays its lane)
 constexpr uint32_t kSpentMs = 300;     // a borrowed page let go in the middle of a turn: that knob does nothing until it has rested this long
@@ -33,4 +25,4 @@ constexpr float kGlide = 125.0f;       // the values of a knob that glides, abou
 constexpr float kLetters = 40.0f;       // a name's letters
 constexpr float kMover = 200.0f;       // MOD held and any knob: how far a mover goes, -100% to 100%
 
-}  // namespace app::keytrial
+}  // namespace app::feel

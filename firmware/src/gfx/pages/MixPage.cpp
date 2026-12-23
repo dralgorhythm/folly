@@ -157,9 +157,7 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     openEdge(cv, kGold);
     if (p.choosing()) {
         names::pick(cv, kGold, {p.choices(), p.choice(), -1}, [&](int i) { return p.choiceName(i); });
-        Str<16> done;
-        done.add(ui.upKey()).add("  DONE");
-        names::sign(cv, kGold, done.c_str());
+        names::level(cv, kGold);
         return;
     }
     Text t;

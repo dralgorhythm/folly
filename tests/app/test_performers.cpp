@@ -34,7 +34,7 @@ void run(Rig& r, int blocks) {   // the sequencer, whether or not it plays
     if (!r.seq) { r.seq = new Sequencer(*r.pj, r.tp, r.sink); r.seq->setSampleRate(48000); r.sv.seq = r.seq; }
     for (int b = 0; b < blocks; ++b) { r.seq->process(128, r.sv.now); r.seq->rings(false); if (b % 8 == 7) { r.sv.now += 21; r.ui->tick(); } }
 }
-void hand(Rig& r, int slot) { r.ui->keyDown(Key::Spare); r.ui->layerDown(slot); r.ui->layerUp(slot); r.ui->keyUp(Key::Spare); }
+void hand(Rig& r, int slot) { r.ui->keyDown(Key::Glob); r.ui->layerDown(slot); r.ui->layerUp(slot); r.ui->keyUp(Key::Glob); }
 void projects(Rig& r, int row) {
     if (r.ui->mode() != Mode::ProjectM) key(r, Key::File);
     toRow(*r.ui, row);

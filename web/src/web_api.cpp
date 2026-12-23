@@ -845,9 +845,6 @@ EMSCRIPTEN_KEEPALIVE void wb_tracker_note(int offset) {
     }
 }
 EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) { W->ui->handTurn(enc, detents < -64 ? -64 : detents > 64 ? 64 : detents); }
-#if DBOY_KEYS_TRIAL
-EMSCRIPTEN_KEEPALIVE void wb_keys(int trial) { W->ui->setKeys((uint8_t)trial); }   // app/KeysTrial.h
-#endif
 EMSCRIPTEN_KEEPALIVE uint32_t wb_revision() { return W->ui->revision(); }
 static uint16_t glass[gfx::kWidth * gfx::kHeight];   // what the screen shows: a frame may open only in part (gfx::Canvas::open)
 static void toRgba(uint8_t* rgba) {

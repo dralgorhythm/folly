@@ -209,7 +209,6 @@ void WorldMode::done() {
     p_.say(Toast::LanePlaysName, d->name, li + 1);
 }
 
-#if DBOY_KEYS_TRIAL
 void WorldMode::level(bool on) {
     if (on) { choose_ = true; open(); return; }
     rest();   // (the World the knob is at)
@@ -219,7 +218,6 @@ void WorldMode::level(bool on) {
     choose_ = false;
     pick_.end();
 }
-#endif
 
 void WorldMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     if (choosing()) { setBind(b, 0, Type); setBind(b, 1, Preset); setBind(b, 2, Seed); setBind(b, 3, Hears); }

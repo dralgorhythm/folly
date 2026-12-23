@@ -145,13 +145,13 @@ static void handRules() {
     r.pj->hand[0] = app::cardId("D01");
     r.pj->hand[1] = app::cardId("M13");
     r.pj->hand[4] = app::cardId("M01");
-    r.ui->keyDown(Key::Spare);
+    r.ui->keyDown(Key::Glob);
     const uint32_t on = at(true, false), off = at(false, false);
     LedView v = ledView(*r.ui, off);
     ok(!strcmp(laneQuestion(v), "WHICH CARDS") && laneKeys(v) == 0x13u, "HAND lights the slots with a card: " + bin(laneKeys(v), 10));
     r.ui->layerDown(1); r.ui->layerUp(1);   // (stopped: Chop It Up is down at once)
     ok(laneKeys(ledView(*r.ui, on)) == 0x13u && laneKeys(ledView(*r.ui, off)) == 0x11u, "a card on the table blinks its key slowly");
-    r.ui->keyUp(Key::Spare);
+    r.ui->keyUp(Key::Glob);
     ok(!strcmp(laneQuestion(ledView(*r.ui, off)), "WHICH LANE"), "let go, the keys are lanes again");
 }
 
@@ -221,7 +221,7 @@ static void heldKeyRules() {
     ok(lights(off) == lights(fastOn) || r.tp.chordDegree != now, "landed, it waits no more");
     r.ui->keyUp(Key::Info);
     // DECK: the Grounds
-    r.ui->keyDown(Key::Glob);
+    r.ui->keyDown(Key::Lane);
     asks("WHICH GROUNDS", "DECK held");
     const uint16_t dark = lights(off);
     ok(!(dark & 1u << r.tp.pat) && (lights(slowOn) ^ dark) == 1u << r.tp.pat, "the Ground playing blinks slowly: " + bin(dark, 10));
@@ -233,7 +233,7 @@ static void heldKeyRules() {
     const int other = r.tp.pat ? 0 : 1;
     tap(other);
     ok(r.tp.nextPat == other && (lights(fastOn) ^ lights(off)) == 1u << other, "the Ground queued blinks fast: " + bin(lights(fastOn), 10));
-    r.ui->keyUp(Key::Glob);
+    r.ui->keyUp(Key::Lane);
     r.key(Key::Stop);
 }
 

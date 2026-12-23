@@ -4,7 +4,7 @@
 #include "gfx/pages/Surface.h"
 #include "gfx/scenes/TheatrePlay.h"
 
-// MIX, the paper theatre: the lane picked in front, in its colour, the others behind it, and while SHIFT is held all of them in gold. What stands there is
+// MIX, the paper theatre: the lane picked in front, in its colour, the others behind it, and while the knob key is held all of them in gold. What stands there is
 // the sound (app/modes/TheatreKnobs.h has the knobs, gfx/scenes/TheatrePlay.h the picture). A page beside it is on show: MixPage.cpp.
 namespace gfx::page {
 

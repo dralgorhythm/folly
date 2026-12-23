@@ -25,7 +25,7 @@ struct ModeView {
     const char* name;
 };
 
-// WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen). Over it, while choosing, the names and what three bars does.
+// WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen). Over it, while choosing, the names, and the lane that will play it.
 static bool emptySlot(const Ui& ui) { return !worlds::find(ui.worldSetup(ui.worldPage().slot()).type); }
 static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const WorldMode& w = ui.worldPage();
@@ -33,11 +33,10 @@ static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     const names::Lit lit = names::pick(cv, acc, w.choices(), [&](int i) { return w.choiceName(i); });
     if (f.wait.worlds >> w.slot() & 1) waitMark(cv, f.wait, lit.x - 3, names::kTopY - 1, lit.w + 6, names::kLine + 3, 6);   // the World before it plays on to the bar line
     if (emptySlot(ui)) return;
-    Str<48> t;
-    t.add(GLYPH_OK "  ");
-    if (w.gives() >= 0) t.add("LANE ").num(w.gives() + 1).add(" PLAYS IT");
-    else t.add("DONE");
-    if (ui.keysTrial()) { Str<48> k; k.add(ui.upKey()).add("  ").add(w.gives() >= 0 ? t.c_str() + sizeof(GLYPH_OK) + 1 : "DONE"); t = k; }
+    names::level(cv, acc);
+    if (w.gives() < 0) return;
+    Str<24> t;
+    t.add("LANE ").num(w.gives() + 1).add(" PLAYS IT");
     names::sign(cv, acc, t.c_str());
 }
 
@@ -95,6 +94,7 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
             cv.fill(x + 14 + (gw < mid ? gw : mid), y + 4, gw < mid ? mid - gw : gw - mid, 3, col, a, 1);
             cv.fill(x + 14 + mid - 1, y + 2, 2, 7, col, a);
         } else cv.fill(x + 14, y + 4, gw > 2 ? gw : 2, 3, col, a, 1);
+        for (int k = 1; c.cuts && k < app::feel::kTurnSteps; ++k) cv.fill(x + 14 + k * kGw / (int)app::feel::kTurnSteps, y + 3, 2, 5, kCapFill, 255);   // the knob key held: a click is one of these
         if (live >= 0.0f) {   // a mover: from the knob's own place to where it sounds now
             const int at = jr(live * (kGw - 4)), from = at < gw ? at : gw, to = at < gw ? gw : at;
             if (!c.middle) cv.fill(x + 14 + from, y + 4, to - from, 3, kCapInk, kOpacity62, 1);
@@ -106,7 +106,7 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
     upper(lab);
     const uint32_t labC = c.ro ? kDim : c.lock ? kLock : col;
     const int tw = plainTag(c) ? 0 : Canvas::measure(F::kDisplay600_16, c.tag.c_str(), kLs04);
-    // LOCK, INFO, FAST, SHIFT or a page counter: the name on the left, the tag on the right. The name comes first: with no room for both the tag goes
+    // LOCK, INFO or a page counter: the name on the left, the tag on the right. The name comes first: with no room for both the tag goes
     // (a lock's colour and an INFO's hatching say it too).
     if (tw && Canvas::measure(F::kDisplay600_16, lab.c_str(), kLs04) + kTagGap + tw <= kCapW - 2 * kTagPad) {
         cv.text(F::kDisplay600_16, x + kCapW - kTagPad, y + 7, c.tag.c_str(), c.lock ? kLock : c.costTag ? kAmber : kDim, Align::Right, kLs04, 0, a);
@@ -193,7 +193,7 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     if (ui.onFinds()) knobs = ui.lastEvening() ? 0 : ui.onPorch() ? 1 : 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
 #endif
     if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
-    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && ui.face());   // FX and a page beside MIX have a capsule for each knob that does something, and no empty ones
+    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && ui.face()) || ui.onTable();   // FX, DECK's HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
     for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
@@ -250,22 +250,20 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.recWaits()) name.add("REC " GLYPH_DOT " PLAY STARTS IT");
     else if (ui.muteHeld()) name.add("MUTE " GLYPH_DOT " LANE KEYS");
     else if (ui.fxHeld()) name.add("THROW ").add(app::sendName(ui.project(), ui.shift())).add(" " GLYPH_DOT " LANE KEYS");
-#if DBOY_KEYS_TRIAL
     else if (const char* verb = ui.verbName()) name.add(verb).add(" " GLYPH_DOT " LANE KEYS");
-#endif
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
-        name.add(ui.keysTrial() && pl == Place::Deck ? ui.onTable() ? "HAND" : ui.onChanges() ? "CHANGES" : "SONG" : viewOf(pl).name);
+        name.add(pl == Place::Deck ? faceOf(pl, 0, ui.face()).name : viewOf(pl).name);
         if (const app::keymap::Cap* c = app::keymap::capRow(viewOf(pl).key)) {   // (two keys print the same: which one)
             cap.add(GLYPH_DOT);
             if (c->at) cap.add(c->at).ch(' ');
             cap.add(c->print);
         }
         // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
-        if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's TABLE: the lane keys are the hand (design 13.2)
+        if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's HAND: the lane keys are the hand (design 13.2)
         if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteLane() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
@@ -354,10 +352,10 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
             const bool here_ = (v && v->place == pl) || k == Key::Shift;
             capsule(cv, x, y, kCellW, kCellH, here_ ? acc : 0);
             cv.text(F::kDisplay600_16, x + kCellW / 2, y + 1, capOf(k), kCapMute, Align::Center, kLs02, kCellW - 8);
-            const char* name = v ? v->name : ui.keysTrial() && k == Key::Spare ? "KNOBS" : nameOn(k, here);
+            const char* name = v ? v->name : nameOn(k, here);
             const bool built = v ? v->built : true;
             cv.text(F::kDisplay600_16, x + kCellW / 2, y + 19, name ? name : "", built ? kCapInk : kDim, Align::Center, kLs02, kCellW - 8);
-            if (const Brief* g = ui.keysTrial() && k == Key::Spare ? nullptr : shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 37, g->brief, kAmber, Align::Center, kLs02, kCellW - 8);
+            if (const Brief* g = shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 37, g->brief, kAmber, Align::Center, kLs02, kCellW - 8);
         }
 }
 
@@ -414,7 +412,6 @@ void drawToast(Canvas& cv, const Ui& ui) {
     if (!msg) return;
     Str<96> m;
     m.add(msg);
-    if (constexpr int kGlyph = sizeof(GLYPH_SHIFT) - 1; ui.keysTrial() && !strncmp(m.s, GLYPH_SHIFT " + T", kGlyph + 4)) memcpy(m.s, GLYPH_KNOB, kGlyph);   // (the trial: a turn is the knob key's; + TYPE, + TURN)
     upper(m);
     const int w = Canvas::measure(F::kDisplay600_16, m.c_str(), kLs10), bw = w + 32;
     const int bx = 480 - bw / 2 > 4 ? 480 - bw / 2 : 4;
@@ -422,7 +419,8 @@ void drawToast(Canvas& cv, const Ui& ui) {
     // or is a picture), PLAY on the half of the grid the selected lane is not in
     const Mode md = ui.mode();
     const bool lowRow = ui.tracker() && ui.trackerRow() % kTrackerRows >= 8;   // the tracker: as PLAY, on the half the cursor is not in
-    const int ty = ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
+    const bool cards = ui.handHeld() || ui.onTable();   // over the table: the cards and their numbers stay clear
+    const int ty = cards ? kCapTopY + kCapH - 1 : ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
     cv.fill(bx, ty, bw < kWidth - 8 ? bw : kWidth - 8, 37, accent(ui), 255, 4);
     cv.text(F::kDisplay600_16, bx + 16, ty + 8, m.c_str(), kDark, Align::Left, kLs10, kWidth - 8 - 32);
 }

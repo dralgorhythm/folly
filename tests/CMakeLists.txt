@@ -271,7 +271,7 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # The mode controllers (firmware/src/app/modes/) over the app::Panel boundary, with no app::Ui: a host unit test proving each is constructible from
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 set(_panel_srcs ${FW_APP_SRCS})
-list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiKeysTrial|UiMarks|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
+list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiKeys|UiMarks|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
 add_executable(panel_modes_test app/test_panel_modes.cpp ${_panel_srcs} ${FW_ENGINES})
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
@@ -337,12 +337,12 @@ target_compile_definitions(finds_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1 DB
 target_compile_options(finds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME finds COMMAND finds_test)
 
-# How every knob on every page turns: slow, quick, and with the shift keys of the trial (app/KeysTrial.h)
-foreach(_t knob_feel keys_trial)
+# How every knob on every page turns: slow, quick, and with the knob key held (app/KeyFeel.h)
+foreach(_t knob_feel two_hands)
     add_executable(${_t}_test app/test_${_t}.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
     target_include_directories(${_t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
     with_engines(${_t}_test)
-    target_compile_definitions(${_t}_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KEYS_TRIAL=1)
+    target_compile_definitions(${_t}_test PRIVATE DBOY_ALL_PHRASES=1)
     target_compile_options(${_t}_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
     add_test(NAME ${_t} COMMAND ${_t}_test)
 endforeach()

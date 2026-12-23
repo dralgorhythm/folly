@@ -14,7 +14,7 @@ bool Ui::startShow() {
     if (tp_.playing || exportSess_.running() || recSess_.status().state != REC_IDLE) { say(Toast::StopToType); return false; }
     if (temp_.held() || undo_.away()) { say(Toast::LetGoOfTemp); return false; }
     // (a key held now would be let go inside the show, a change still on its way would land in it: both are over in a moment)
-    const bool held = ps.shift || ps.knobShift() || recHeld_ || handDown_ || muteDown_ || fxDown_ || deckDown_ || infoDown_ || laneDown_ || ps.held.on;
+    const bool held = ps.shift || ps.knobShift() || recHeld_ || handDown_ || muteDown_ || fxDown_ || deckDown_ || infoDown_ || groundsHeld() || ps.held.on;
     if (held || kitPending(tp_.kit) || tp_.songKit.on || take_.count() || tp_.draft.n || fillHold_ != FH_NONE) { say(Toast::StopToType); return false; }
 
     const uint32_t now = clock_.nowMs();
