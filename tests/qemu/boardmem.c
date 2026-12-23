@@ -3,7 +3,7 @@
 // much an instruction, so much a line fetched. The probe reads that total by calling boardClock(), whose literal this rewrites.
 //
 //   boardmem.so,clock=ADDR,mark=ADDR,itcm0=ADDR,itcm1=ADDR[,<kind>=CYCLES...][,from=N,to=N,log=FILE]
-//     mark: a function the probe calls before each block. from, to, log: write what blocks N..N fetched, a line each: "<pc> <address> <kind> <times>"
+//     mark: a function the probe calls before each block. from, to, log: write what blocks N..N fetched and ran, a line each: "<pc> <address> <kind> <times>"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +22,7 @@ void qemu_plugin_register_vcpu_insn_exec_cb(struct qemu_plugin_insn*, void (*)(u
 void qemu_plugin_register_vcpu_mem_cb(struct qemu_plugin_insn*, void (*)(unsigned, uint32_t, uint64_t, void*), int, int, void*);
 void qemu_plugin_register_atexit_cb(qemu_plugin_id_t, void (*)(qemu_plugin_id_t, void*), void*);
 size_t qemu_plugin_tb_n_insns(const struct qemu_plugin_tb*);
+uint64_t qemu_plugin_tb_vaddr(const struct qemu_plugin_tb*);
 struct qemu_plugin_insn* qemu_plugin_tb_get_insn(const struct qemu_plugin_tb*, size_t);
 uint64_t qemu_plugin_insn_vaddr(const struct qemu_plugin_insn*);
 void* qemu_plugin_insn_haddr(const struct qemu_plugin_insn*);
@@ -44,15 +45,19 @@ static struct { uint32_t pc, line, times; int kind; } seen[SEEN];   // an open h
 static int block, from = -1, to = -1;
 static char logName[256];
 
-static void fetched(uint32_t pc, uint32_t line, int kind) {
-    total += cycles[kind];
+static void noted(uint32_t pc, uint32_t line, int kind, uint32_t times) {
     if (block < from || block > to) return;
     uint32_t h = (pc * 2654435761u ^ line * 40503u ^ (uint32_t)kind) & (SEEN - 1);
     while (seen[h].times && (seen[h].pc != pc || seen[h].line != line || seen[h].kind != kind)) h = (h + 1) & (SEEN - 1);
     seen[h].pc = pc;
     seen[h].line = line;
     seen[h].kind = kind;
-    ++seen[h].times;
+    seen[h].times += times;
+}
+
+static void fetched(uint32_t pc, uint32_t line, int kind) {
+    total += cycles[kind];
+    noted(pc, line, kind, 1);
 }
 
 static void onMark(unsigned cpu, void* p) { ++block; }
@@ -78,11 +83,12 @@ static void onMemory(unsigned cpu, uint32_t info, uint64_t address, void* pc) {
     fetched((uint32_t)(uintptr_t)pc, line, sdram ? (store ? SD_STORE : SD_LOAD) : store ? AXI_STORE : AXI_LOAD);
 }
 
-typedef struct { double cycles; int n; uint32_t at[]; } Run;   // a run of instructions with no branch in it, and its first address on each flash line it lies on
+typedef struct { double cycles; uint32_t pc, insns; int n; uint32_t at[]; } Run;   // a run of instructions with no branch in it, and its first address on each flash line it lies on
 
 static void onRun(unsigned cpu, void* p) {
     const Run* r = p;
     total += r->cycles;
+    noted(r->pc, 0, INSN, r->insns);
     for (int i = 0; i < r->n; ++i) {
         const uint32_t line = r->at[i] >> LINE_BITS, set = line % ISETS;
         if (itag[set][0] == line + 1 || itag[set][1] == line + 1) continue;
@@ -96,6 +102,8 @@ static void onTranslate(qemu_plugin_id_t id, struct qemu_plugin_tb* tb) {
     const size_t n = qemu_plugin_tb_n_insns(tb);
     Run* r = malloc(sizeof(Run) + (n + 1) * sizeof(uint32_t));   // (QEMU keeps it: freed with the process)
     r->cycles = (double)n * cycles[INSN];
+    r->pc = (uint32_t)qemu_plugin_tb_vaddr(tb);
+    r->insns = (uint32_t)n;
     r->n = 0;
     uint32_t last = 0xFFFFFFFF;
     for (size_t i = 0; i < n; ++i) {
