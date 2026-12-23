@@ -13,7 +13,7 @@
     FOLLY/BD/bdNNNNN.nbd          each world's scenery, NNNNN its unit id in core/Id.h (tests/board/backdrops, baked by bake_backdrop.py; the browser's and the tests' copy too)
 All but the firmware image is in FOLLY, and nothing of the player's ever is: an update replaces that folder whole (docs/INSTALL.txt). Theirs, never in a
 release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir> [--finds]
---finds: for a DBOY_FINDS build (staged), its page's pictures too, two for each place (content/art/finds_*.nbd, made by tools/art/finds_*.py)"""
+--finds: for a DBOY_FINDS build (staged), its page's pictures too: the shore's, and two for each place (content/art/finds_*.nbd, made by tools/art/finds_*.py)"""
 import json, os, re, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
@@ -35,7 +35,7 @@ if "--finds" in sys.argv:
     for place in ("beach", "village", "woods", "lake"):
         for cast, over in (("", 0), ("_cast", 1000)):
             shutil.copy(f"{ROOT}/content/art/finds_{place}{cast}.nbd", f"{out}/FOLLY/BD/bd{units['finds' + place] + over:05d}.nbd")
-if "--knock" in sys.argv:   # the shore of a build with DBOY_KNOCK
+if "--knock" in sys.argv or "--finds" in sys.argv:   # the evening shore
     for f, over in (("evening", 0), ("evening_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}.nbd", f"{out}/FOLLY/BD/bd{units['evening'] + over:05d}.nbd")
 nprs = 0
