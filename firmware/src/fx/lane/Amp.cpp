@@ -1,3 +1,4 @@
+#include "core/Cold.h"
 #include "cost/FxCost.h"
 #include "fx/FxAmp.h"
 #include "fx/lane/LaneFx.h"
@@ -55,7 +56,7 @@ void start(void* p, void* amp, float) {
     s.amp->reset();
 }
 
-void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, float) {
     State& s = *(State*)p;
     AmpSettings a;
     a.model = v[MODEL] + 1;
