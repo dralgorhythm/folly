@@ -9,6 +9,7 @@
 
 #include <chrono>
 #include <random>
+#include <thread>
 
 #include "../app/ScreenStates.h"
 #include "FakeLcdBus.h"
@@ -320,6 +321,17 @@ static void anotherWorld() {
     draw(core::unit::Tombola, 3);
     go(); go();
     ok(!p.lcd.owed() && differ(gfx::kHeight) == 0, "and a mark that moved is there after its two pictures");
+    // working a picture out is part of its time: one that used it all up sends the least a picture may
+    p.lcd.pictureUs = 200000;   // (far more than a frame takes here)
+    draw(core::unit::Loom, 3);
+    ok(!go(), "a picture within its time goes whole");
+    p.lcd.drawing();
+    draw(core::unit::Tombola, 3);
+    std::this_thread::sleep_for(std::chrono::milliseconds(210));   // (a page that took this long to work out)
+    ok(go() && p.lcd.lastPresentUs >= 200000 && differ(kTop) == 0, "and one that took its time to work out ends early, its top the newest");
+    draw(core::unit::Tombola, 3);
+    ok(!go() && differ(gfx::kHeight) == 0, "the next has its own time, and sends the rest");
+    p.lcd.pictureUs = 1;
     // a scene that changes everywhere in every picture (a knob that recolours it): no part of it waits longer than the pictures one whole one takes
     std::vector<int> waited((size_t)Lcd::kStrips), worst((size_t)Lcd::kStrips);
     for (int i = 0; i < 200; ++i) {
