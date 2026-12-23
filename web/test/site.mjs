@@ -273,8 +273,8 @@ async function folded(w, h) {
   await click("#allKeys");
   const all = await look();
   sound(all, "all keys", 36);
-  const lost = (await ev("Object.keys(plateKeys)")).filter((n) => !/^[TB][1-4]$/.test(n) && !all.some((r) => r.n === n));
-  ok(lost.length === 0, name + ": every key is there with all keys out: " + lost.join(" "));
+  const lost = (await ev("Object.keys(plateKeys)")).filter((n) => !all.some((r) => r.n === n));
+  ok(lost.length === 0, name + ": every key and knob is there with all keys out: " + lost.join(" "));
   await click('[data-key="WORLD"]');
   ok(await ev(`!document.querySelector("#plate").classList.contains("open")`), name + ": choosing a page folds the keys again");
 }
