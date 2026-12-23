@@ -2129,6 +2129,44 @@ static void testLaneSlots(SampleLib* lib) {
     for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
     ok(apart(turned, dry, 25, 3) > 0.02, "and on again");
     ok(apart(held, dry, 8, 4) < 1e-4, "and gone when it is taken out: " + std::to_string(apart(held, dry, 8, 4)));
+    turned.pj->sounds[0].slots.rec[1] = {core::unit::LaneAmp, {1000, 2, 900, 0, 0, 0, 400, 2, 0, 0}};
+    turned.inst->insertOn(0, false);
+    for (InstRig* r : {&dry, &turned}) r->run(8 * kBeat);
+    ok(apart(turned, dry, 30, 3) < 1e-4, "MIDI's AMP switch at off: the AMP in a slot is out");
+    turned.inst->insertOn(0, true);
+    for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
+    ok(apart(turned, dry, 37, 3) > 0.02, "and in again");
+}
+
+// The song turns a knob of a lane's effect: from its step on, and the project's own value is home when the song goes back.
+static void testSlotMove(SampleLib* lib) {
+    constexpr int kStep = 44100 * 60 / 120 / 4 / 32;   // blocks a step, at 120 BPM
+    InstRig dry(lib), moved(lib);
+    for (InstRig* r : {&dry, &moved}) {
+        Project& pj = *r->pj;
+        pj.grounds[0].bars = 1;
+        pj.grounds[0].lanes[0].euK = 0;
+        for (int s = 0; s < 16; ++s) stepAt(pj.grounds[0], 0, s).flags = s % 4 ? 0 : kStepOn;
+        pj.sounds[0].slots.rec[2] = {core::unit::LaneCrush, {0, 0, 900, 900}};
+        pj.sounds[0].mute = 0;
+        rowSlotInsert(pj, 0, 0);
+        if (r == &moved) {
+            moveSet(pj.moves, moveOf(0, 7, SongKnob{core::unit::LaneCrush, MoveKind::Slot, 32, 0}, 0));
+            moveSet(pj.moves, moveOf(0, 8, SongKnob{core::unit::LaneCrush, MoveKind::Slot, 32, 0}, 1000));
+        }
+        r->tp.startRow = 0;
+        r->tp.songPlaying = 1;
+        r->tp.playing = 1;
+        r->tp.playGen = 1;
+        r->run(16 * kStep);
+    }
+    const auto apart = [&](int from, int to) {
+        double d = 0, e = 0;
+        for (size_t i = (size_t)from * kStep * 32, n = (size_t)to * kStep * 32; i < n; ++i) { d += (moved.L[i] - dry.L[i]) * (moved.L[i] - dry.L[i]); e += dry.L[i] * dry.L[i]; }
+        return e > 0 ? sqrt(d / e) : -1.0;
+    };
+    ok(apart(0, 6) == 0.0, "before the song's turn of a slot's WET the lane is dry");
+    ok(apart(8, 15) > 0.02, "and from it on its effect is heard: " + std::to_string(apart(8, 15)));
 }
 
 // A step's lock on its lane's effect: WET opens on that step alone, and is home when it ends.
@@ -4018,6 +4056,7 @@ int main() {
     testFxSection();
     testLaneSlots(&lib);
     testSlotLock(&lib);
+    testSlotMove(&lib);
     testSlotsOfALoadedSong(&lib);
     testFxInstrument(&lib);
     testVoiceAdmission(&lib);

@@ -3,7 +3,7 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-// AMP's place. From the back: the wall (the backdrop), the room's sides, the fire, Tiny on the sill, the smith, the iron on the anvil, the sparks.
+// AMP's place. From the back: the wall (the backdrop), Tiny on the sill, the room's sides, the fire, the smith, the iron on the anvil, the sparks.
 // Smith and Tiny are figures of the cast.
 namespace gfx::scenes {
 namespace {
@@ -12,9 +12,9 @@ constexpr int kAcross = kWidth / kPx, kBench = 130, kTones = 3;               //
 constexpr int kHearthX = 104, kHearthFoot = 112, kHearthHalf = 37, kHearthTall = 54;   // as tools/art/forge.py has them
 constexpr int kFrom = 10, kTo = kAcross - 10;                                 // the iron's ends
 constexpr int kStrike = 130;                                                  // where on the iron the hammer lands
-constexpr int kArms = 6, kLow = kArms - 1, kRestsAt = 2;                      // the arm, raised (0) to low
-constexpr Figure kBody = {4, 4, 50, 74}, kBlink = {4, 84, 50, 74}, kTiny = {276, 9, 27, 20};
-constexpr Figure kArm[kArms] = {{58, 2, 68, 80}, {128, 2, 68, 80}, {198, 2, 68, 80}, {58, 86, 68, 80}, {128, 86, 68, 80}, {198, 86, 68, 80}};
+constexpr int kPoses = 6, kLow = kPoses - 1, kFalls = 3, kRestsAt = 2;        // the smith, from raised (0) to the blow
+constexpr struct { Figure f; int x, y; } kSmith[kPoses] = {{{4, 4, 30, 88}, 169, 41}, {{38, 4, 43, 82}, 155, 47}, {{85, 4, 62, 71}, 134, 58}, {{151, 4, 67, 60}, 128, 69}, {{222, 4, 71, 58}, 125, 71}, {{4, 96, 73, 57}, 123, 72}};
+constexpr Figure kTiny = {286, 153, 27, 20};
 constexpr int kFace[2] = {109, 119};                                          // the row its hammer's face comes to in the last two
 constexpr uint32_t kLitBrick = 0x945038, kLitStone = 0x9c8a84;                // what the fire lights: as the painter has them
 
@@ -51,7 +51,7 @@ void sheet(Canvas& cv, int x0, int x1, uint32_t c, uint32_t seam, Edge edge) {
 
 // CAB: a small room is the wall before you; a large one has sides and a roof that run toward it
 void room(Canvas& cv, float cab) {
-    const float in = 48.0f * cab, roof = 2.0f + 28.0f * cab;
+    const float in = 42.0f * cab, roof = 2.0f + 28.0f * cab;   // at the most the window and the horseshoe are just whole
     const int left = nearest(in);
     constexpr uint32_t kBrick = 0x2c1e2c, kGap = 0x1a1420, kBeam = 0x38242a, kLitBeam = 0x7a5038;
     constexpr int kCourses = 13;
@@ -71,7 +71,7 @@ void room(Canvas& cv, float cab) {
     sheet(cv, 0, kAcross, 0x241826, kGap, [&](int x, float& lo, float& hi) {
         const float out = fmaxf(in - (float)x, (float)(x - kAcross + 1) + in);
         lo = 0.0f;
-        hi = fmaxf(roof - (out > 0.0f ? 0.55f * out : 0.0f), 0.0f);
+        hi = fmaxf(roof - (out > 0.0f ? 0.55f * out - 1.0f : 0.0f), 0.0f);   // (a row over the walls' upper edge, or the wall behind shows through)
         return (uint8_t)0;
     });
     for (int k = 0; k < 5; ++k) {   // count-ok: beams
@@ -119,18 +119,20 @@ void fire(Canvas& cv, const Amp& a, uint32_t runMs) {
     }
 }
 
-// The arm, `since` ms after a hit: down, a moment on the iron, and up again a pose a picture. Long after, it rests half way.
-int armAt(float since, int low) {
+// His pose `since` ms after a hit: down, a moment on the iron, and up again a pose a picture. Long after, he rests half way.
+int poseAt(float since, int low) {
     constexpr float kPicture = 33.4f, kStays = 2.0f * kPicture, kWaits = 1500.0f;
     if (since < kStays) return low;
     if (since > kWaits) return since > kWaits + kPicture ? kRestsAt : 1;
     const int up = low - 1 - (int)((since - kStays) * (1.0f / kPicture));
     return up > 0 ? up : 0;
 }
-// ... and now: from the top it comes down by way of one pose
-int armNow(const Moves& moves, int low) {
-    const float since = (float)moves.past[0];
-    return since < 30.0f && armAt((float)moves.past[1] - since, low) < 2 ? 3 : armAt(since, low);   // count-ok: the pose between
+// ... and now: from the top he comes down by way of one pose. On quick hits he doesn't swing all the way: he taps, until they stop
+int poseNow(const Moves& moves, int low) {
+    constexpr float kQuick = 170.0f;
+    const float since = (float)moves.past[0], apart = (float)moves.past[1] - since;
+    if (apart < kQuick) return since < kQuick ? (poseAt(since, low) > kFalls ? poseAt(since, low) : kFalls) : poseAt(since - kQuick + 67.0f + 33.4f * (float)(low - kFalls), low);
+    return since < 30.0f && poseAt(apart, low) < 2 ? kFalls : poseAt(since, low);   // count-ok: the pose between
 }
 
 }  // namespace
@@ -167,6 +169,9 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
     };
 
     if (still) glow(cv, *still, g.a.drive * (0.4f + 0.6f * g.a.wet));
+    const uint32_t litLane = mix(0xffe8d0, lane, 110);
+    const auto stands = [&](const Figure& f, int x, int y) { if (cast) cv.figure(x * kPx, y * kPx, f.w, f.h, *cast, f.x, f.y, lane, litLane); };
+    stands(kTiny, 228, 61);   // on the sill, so behind the sides of a large room
     room(cv, g.a.cab);
     fire(cv, g.a, moves.runMs);
     // the smith: he strikes on the hits, always at one place, and bends to where the iron is there
@@ -177,12 +182,9 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
         g.lean = g.lean > 4 ? 4 : g.lean < -4 ? -4 : g.lean;   // count-ok: art pixels
     }
     g.sinceMs = moves.past[0];
-    const int arm = armNow(moves, g.low), bend = arm >= g.low ? g.lean : arm == g.low - 1 ? g.lean / 2 : 0;
-    const uint32_t litLane = mix(0xffe8d0, lane, 110);
-    const auto stands = [&](const Figure& f, int x, int y) { if (cast) cv.figure(x * kPx, y * kPx, f.w, f.h, *cast, f.x, f.y, lane, litLane); };
-    stands(kTiny, 228, 61);
-    stands(moves.runMs % 3700u < 130u ? kBlink : kBody, 150, 57 + bend);
-    stands(kArm[arm], 115, 40 + bend);
+    const int pose = poseNow(moves, g.low), bend = pose >= g.low ? g.lean : pose == g.low - 1 ? g.lean / 2 : 0;   // all of him goes with the iron's height
+    const int breath = pose == 0 && moves.runMs % 1100u > 550u;   // while he holds it up he sinks a little and comes back
+    stands(kSmith[pose].f, kSmith[pose].x, kSmith[pose].y + bend + breath);
 
     // and what flies from the fire all the time, so PRESENCE answers between the hits too
     const float embers = (2.0f + 12.0f * g.a.presence) * g.a.wet;

@@ -28,6 +28,7 @@ class Lcd {
     // Over a new base() (another World's backdrop) nearly every tile goes, 75 to 99 ms on the board. Such a frame ends after pictureUs (0 = never)
     // with the rest still owed(): draw the next one at once, which sends what is owed along with what changed meanwhile. Its first kFirstStrips
     // (the top knobs and the Worlds' names under them) and one more always go, so a knob turned during the change is seen in the next picture, not after it all.
+    // Of a frame that is open in part (gfx::Canvas::open) only those tiles are looked at; the panel keeps the others until a frame opens them.
     void start(const gfx::Canvas& frame);
     bool resume(uint32_t budgetUs);
     bool busy() const { return frame_ != nullptr; }
@@ -73,6 +74,7 @@ class Lcd {
     int strip_ = 0;                               // how many of its strips are done
     int from_ = 0;                                // which of the others it goes on with after the first ones: where the last one ended
     uint32_t base_ = 0;                           // the last frame's gfx::Canvas::base()
+    uint32_t open_ = ~0u;                         // the tiles of a strip the frame in progress shows
     uint32_t whole_ = 0;                          // the strips (a bit each) the panel still shows over another base(): their tiles go whole
     uint32_t since_ = 0;                          // when the first frame of the change in progress started (ticks)
     uint32_t sent_ = 0, rastered_ = 0, px_ = 0, spent_ = 0, rasterT_ = 0, sendT_ = 0;   // the frame in progress so far (time in ticks)
@@ -80,6 +82,7 @@ class Lcd {
 };
 
 static_assert(Lcd::kTilesX <= 32 && Lcd::kStrips < 32, "a strip's dirty tiles are the bits of one word, and so are the strips");
+static_assert(gfx::Canvas::kOpenBy == Lcd::kTileW, "a frame opens by whole tiles");
 
 }  // namespace board
 

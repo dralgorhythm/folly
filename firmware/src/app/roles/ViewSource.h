@@ -28,6 +28,8 @@ class ViewSource {
     virtual bool worldChoosing(int& gives) const = 0;
     // One of the world's own knobs is being turned: its setting passes through named ones on the way, and is none of them yet.
     virtual bool worldTurning() const = 0;
+    // A world's settings on their way to where they are now (app/Ease.h): a preset moves its scene there and does not swap it.
+    virtual void easedWorld(worlds::SlotView& v) const = 0;
     // The clocks a scene goes by (gfx/Moves.h), for the selected lane: for what lives in a scene and is no part of the World.
     virtual gfx::Moves moves() const = 0;
 };

@@ -40,6 +40,12 @@ inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
         case MoveKind::Sound: return lane && pj.sounds[k.at].engine == k.unit && k.unit != core::kNoUnit && k.index < cap::kSoundParams ? KnobSpot{&pj.sounds[k.at].params[k.index]} : KnobSpot{};
         case MoveKind::Colour: return lane && k.index < cap::kColourParams ? KnobSpot{&pj.sounds[k.at].colour[k.index]} : KnobSpot{};
         case MoveKind::Listen: return lane && k.index < cap::kMovers ? KnobSpot{&pj.sounds[k.at].movers[k.index].depth} : KnobSpot{};
+        case MoveKind::Slot: {
+            const int record = k.index / kSlotStride, value = k.index % kSlotStride;
+            if (!lane || record >= cap::kLaneFx || value >= cap::kFxValues || k.unit == core::kNoUnit) return KnobSpot{};
+            fx::lane::Record& r = pj.sounds[k.at].slots.rec[record];
+            return r.effect == k.unit ? KnobSpot{&r.v[value]} : KnobSpot{};
+        }
         case MoveKind::Fx: {
             const int row = lane ? fxLockRow(ParamId{k.unit, k.index}) : -1;
             return row < 0 ? KnobSpot{} : KnobSpot{&fxValues(pj.fx, kFxLocks.view[row], k.at)[kFxLocks.index[row]]};
@@ -82,6 +88,13 @@ DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob
             k = SongKnob{core::kNoUnit, MoveKind::Listen, (uint8_t)((at - offsetof(Sound, movers)) / sizeof(Mover)), (uint8_t)l};
             return true;
         }
+        if (part(offsetof(Sound, slots), sizeof(fx::lane::Settings::rec))) {
+            const size_t in = at - offsetof(Sound, slots), record = in / sizeof(fx::lane::Record), value = in % sizeof(fx::lane::Record);
+            const UnitId effect = s.slots.rec[record].effect;
+            if (effect == core::kNoUnit || value < offsetof(fx::lane::Record, v)) return false;   // (another effect is not a knob's turn)
+            k = SongKnob{effect, MoveKind::Slot, (uint8_t)(record * kSlotStride + (value - offsetof(fx::lane::Record, v)) / 2), (uint8_t)l};
+            return true;
+        }
         return false;
     }
     if (in(kFxAt, sizeof(Project::fx))) {
@@ -115,14 +128,19 @@ DBOY_COLD inline KnobRange samplerRange(int index) {
     const SamplerKnob& p = samplerKnob(index);
     return KnobRange{p.min, p.max, p.jumps, p.min < p.max};
 }
+// The row of a sound's, COLOUR's or a slot's knob in its unit's table; null: this build has none.
+DBOY_COLD inline const core::ParamDef* knobDef(const SongKnob& k, ParamsOf paramsOf) {
+    int n = 0;
+    const core::ParamDef* d = paramsOf ? paramsOf(k.kind == MoveKind::Colour ? core::unit::Colour : k.unit, &n) : nullptr;
+    const int i = k.kind == MoveKind::Slot ? k.index % kSlotStride : k.index;
+    return d && i < n ? d + i : nullptr;
+}
 DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
     if (k.kind == MoveKind::Sound && k.unit == core::unit::Sampler) return samplerKept(k.index) ? samplerRange(k.index) : KnobRange{};
     switch (k.kind) {
-        case MoveKind::Sound: case MoveKind::Colour: {
-            int n = 0;
-            const core::ParamDef* d = paramsOf ? paramsOf(k.kind == MoveKind::Colour ? core::unit::Colour : k.unit, &n) : nullptr;
-            if (!d || k.index >= n) return KnobRange{};
-            return KnobRange{d[k.index].lo, d[k.index].hi, isChoice(d[k.index]), true, (d[k.index].flags & (core::kOffAtTop | core::kDown)) != 0};
+        case MoveKind::Sound: case MoveKind::Colour: case MoveKind::Slot: {
+            const core::ParamDef* d = knobDef(k, paramsOf);
+            return d ? KnobRange{d->lo, d->hi, isChoice(*d), true, (d->flags & (core::kOffAtTop | core::kDown)) != 0} : KnobRange{};
         }
         case MoveKind::Listen: return KnobRange{(int16_t)lim::kDepth.lo, (int16_t)lim::kDepth.hi, false, true};
         case MoveKind::Fx: {
@@ -140,10 +158,9 @@ DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
 DBOY_COLD inline const char* knobName(const SongKnob& k, ParamsOf paramsOf) {
     if (k.kind == MoveKind::Sound && k.unit == core::unit::Sampler && samplerKept(k.index)) return pageDef(kLanePageIds[k.index / kParamsPerPage]).p[k.index % kParamsPerPage].name;
     switch (k.kind) {
-        case MoveKind::Sound: case MoveKind::Colour: {
-            int n = 0;
-            const core::ParamDef* d = paramsOf ? paramsOf(k.kind == MoveKind::Colour ? core::unit::Colour : k.unit, &n) : nullptr;
-            return d && k.index < n ? d[k.index].name : "KNOB";
+        case MoveKind::Sound: case MoveKind::Colour: case MoveKind::Slot: {
+            const core::ParamDef* d = knobDef(k, paramsOf);
+            return d ? d->name : "KNOB";
         }
         case MoveKind::Listen: return "DEPTH";
         case MoveKind::Fx: {
