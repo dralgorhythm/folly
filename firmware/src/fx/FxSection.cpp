@@ -176,7 +176,8 @@ float FxSection::asleepUnits() const {
     for (int e = 0; e < EFFECTS; ++e) {
         if (!sleeping_[e] || byp_[e].tgt < 0.5f) continue;
         bool fed = false;
-        for (int p = 0; p < kSounds; ++p) fed = fed || send_[p][e].tgt > 0.0f || (e == REVERB && into_.tgt > 0.0f && send_[p][DELAY].tgt > 0.0f);
+        for (uint32_t t = open_[e]; t && !fed; t &= t - 1) fed = send_[__builtin_ctz(t)][e].tgt > 0.0f;
+        if (e == REVERB && into_.tgt > 0.0f) for (uint32_t t = open_[DELAY]; t && !fed; t &= t - 1) fed = send_[__builtin_ctz(t)][DELAY].tgt > 0.0f;
         if (fed) u += kCost[e];
     }
     return u;
@@ -189,7 +190,7 @@ bool FxSection::active() const {
     for (int e = 0; e < EFFECTS; ++e) {
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-3f) continue;
         if (!sleeping_[e]) return true;
-        for (int p = 0; p < kSounds; ++p) if (send_[p][e].tgt > 0.0f) return true;   // asleep with a send up: the section has to see the signal that wakes it
+        for (uint32_t t = open_[e]; t; t &= t - 1) if (send_[__builtin_ctz(t)][e].tgt > 0.0f) return true;   // asleep with a send up: the section has to see the signal that wakes it
     }
     // PUNCH: filtering or looping; REPEAT in the slot records the mix all the time (it grabs what just played)
     if (punch_.running() || punch_.model() == FxPunch::REPEAT) return true;
@@ -226,14 +227,14 @@ void FxSection::pushSends(const FxSettings& fx) {
         int col = -1;
         uint32_t thrown = 0;
         for (int s = 0; s < cap::kSendSlots; ++s) if (slotEff_[s] == e && !((slotOff_ >> s) & 1u)) { col = s; thrown = throw_[s]; }   // (a slot off: no column)
-        for (int p = 0; p < kSounds; ++p) send_[p][e].set((thrown >> p) & 1u ? 1.0f : col < 0 ? 0.0f : sendNow(fx.send[p][col], moved_[p][col]));
+        for (int p = 0; p < kSounds; ++p) aim(p, e, (thrown >> p) & 1u ? 1.0f : col < 0 ? 0.0f : sendNow(fx.send[p][col], moved_[p][col]));
     }
 }
 
 void FxSection::moveSend(int part, int slot, float by) {
     if (moved_[part][slot] == by) return;
     moved_[part][slot] = by;
-    if (haveApplied_ && slotOn(slot) && !thrown(part, slot)) send_[part][slotEff_[slot]].set(sendNow(applied_.send[part][slot], by));
+    if (haveApplied_ && slotOn(slot) && !thrown(part, slot)) aim(part, slotEff_[slot], sendNow(applied_.send[part][slot], by));
 }
 
 void FxSection::setSlot(int slot, int eff) {
@@ -298,6 +299,31 @@ __attribute__((noinline)) void FxSection::playPan(int p, float* l, float* r, int
     for (int i = 0; i < n; ++i) { l[i] *= gl += dl; r[i] *= gr += dr; }
 }
 
+__attribute__((noinline)) static void onlySane(float* l, float* r, int n) {
+    for (int i = 0; i < n; ++i) {
+        l[i] = fabsf(l[i]) < 8.0f ? l[i] : 0.0f;   // (-8 < x < 8, one compare; NaN fails it too)
+        r[i] = fabsf(r[i]) < 8.0f ? r[i] : 0.0f;
+    }
+}
+
+// The parts into the mix, four a pass: the output is read and written once for all four. Each sample still sums in the parts' order.
+static void addParts(float* const part[], const int* live, int count, float* out, int n) {
+    int k = 0;
+    for (; k + 3 < count; k += 4) {
+        const float *const a = part[live[k]], *const b = part[live[k + 1]], *const c = part[live[k + 2]], *const d = part[live[k + 3]];
+        for (int i = 0; i < n; ++i) out[i] = out[i] + a[i] + b[i] + c[i] + d[i];
+    }
+    if (k + 1 < count) {
+        const float *const a = part[live[k]], *const b = part[live[k + 1]];
+        for (int i = 0; i < n; ++i) out[i] = out[i] + a[i] + b[i];
+        k += 2;
+    }
+    if (k < count) {
+        const float* const a = part[live[k]];
+        for (int i = 0; i < n; ++i) out[i] += a[i];
+    }
+}
+
 void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base) {
     float duckEnv[kChunk];
     const bool keyed = (sounding >> duckKey_) & 1u;
@@ -323,9 +349,10 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         if ((strips_ >> p) & 1u) playStrip(p, partL[p], partR[p], n);
         if ((rack_->panned >> p) & 1u) playPan(p, partL[p], partR[p], n);
         if (scoped_) scope_->take(p, partL[p], partR[p], n);
-        // the fader after the amp; the buffers then hold what the part contributes to the mix, which is added to the output in the same
-        // pass (part by part, so each sample sums in the parts' order as before). A sample that is not a sane number is dropped here, before
-        // it can enter a feedback loop (and the effects are flagged for clearing if one got in anyway: below).
+        // the fader after the amp; the buffers then hold what the part contributes to the mix (addParts). A sample that is not a sane number is
+        // dropped here, before it can enter a feedback loop (and the effects are flagged for clearing if one got in anyway: below). The block's
+        // energy says whether there can be one: a test a block, not one a sample.
+        float el = 0.0f, er = 0.0f;
         const float g = gain[p];
         float* const xl = partL[p];
         float* const xr = partR[p];
@@ -334,25 +361,26 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             for (int i = 0; i < n; ++i) {
                 const float gi = g - a * duckEnv[i];
                 const float l = xl[i] * gi, r = xr[i] * gi;
-                const float cl = fabsf(l) < 8.0f ? l : 0.0f, cr = fabsf(r) < 8.0f ? r : 0.0f;
-                xl[i] = cl;
-                xr[i] = cr;
-                outL[i] += cl;
-                outR[i] += cr;
+                xl[i] = l;
+                xr[i] = r;
+                el += l * l;
+                er += r * r;
             }
-            continue;
-        }
-        for (int i = 0; i < n; ++i) {
-            const float l = xl[i] * g, r = xr[i] * g;
-            const float cl = fabsf(l) < 8.0f ? l : 0.0f, cr = fabsf(r) < 8.0f ? r : 0.0f;   // (-8 < x < 8, one compare; NaN fails it too)
-            xl[i] = cl;
-            xr[i] = cr;
-            outL[i] += cl;
-            outR[i] += cr;
-        }
+        } else
+            for (int i = 0; i < n; ++i) {
+                const float l = xl[i] * g, r = xr[i] * g;
+                xl[i] = l;
+                xr[i] = r;
+                el += l * l;
+                er += r * r;
+            }
+        if (!(el < 64.0f && er < 64.0f)) onlySane(xl, xr, n);   // (under 8 x 8 together, every sample is under 8; a NaN fails it too)
     }
     uint32_t heard = 0;
     for (int k = 0; k < nLive; ++k) heard |= 1u << live[k];
+    heard_ = heard;
+    addParts(partL, live, nLive, outL, n);
+    addParts(partR, live, nLive, outR, n);
     for (uint32_t t = strips_ & ~heard; t; t &= t - 1) {   // a silent lane's knobs land, and its next hit finds nothing held
         lane::LaneStrip& s = rack_->strip[__builtin_ctz(t)];
         s.wake();
@@ -362,7 +390,11 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     bool echoed = false;   // DELAY ran in this block, and retL_ and retR_ are what it gave back (it comes right before REVERB)
     for (int e = 0; e < EFFECTS; ++e) {
         bool sending = false;
-        for (int p = 0; p < kSounds; ++p) sending = sending || send_[p][e].tgt > 0.0f || !send_[p][e].settled();
+        for (uint32_t t = open_[e]; t; t &= t - 1) {
+            const Smooth& s = send_[__builtin_ctz(t)][e];
+            if (s.tgt > 0.0f || !s.settled()) { sending = true; break; }
+            if (s.cur == 0.0f) open_[e] &= ~(t & -t);
+        }
         const bool echo = e == REVERB && echoed && (into_.tgt > 0.0f || !into_.held());   // INTO REVERB
         if (echo) into_.advance(n);
         else if (e == REVERB) into_.snap(into_.tgt);
@@ -385,7 +417,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             if (!heard) {
                 // nothing is going through it, so the sends can land at once and the first sound goes in at its level. With sound there they glide: a send
                 // raised on a part already playing must not click
-                for (int p = 0; p < kSounds; ++p) send_[p][e].snap(send_[p][e].tgt);
+                for (uint32_t t = open_[e]; t; t &= t - 1) { Smooth& s = send_[__builtin_ctz(t)][e]; s.snap(s.tgt); }
                 continue;
             }
             sleeping_[e] = false;
@@ -396,11 +428,11 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         }
         const uint32_t tE = cyc_ ? cyc_() : 0;
         int feed[kSounds], nFeed = 0;   // a silent part's send lands at once: nothing is going through it to click
-        for (int p = 0, k = 0; p < kSounds; ++p) {
-            const bool isLive = k < nLive && live[k] == p;
-            if (isLive) ++k;
-            if (isLive && (send_[p][e].tgt > 0.0f || !send_[p][e].settled())) feed[nFeed++] = p;
-            else send_[p][e].snap(send_[p][e].tgt);
+        for (uint32_t t = open_[e]; t; t &= t - 1) {
+            const int p = __builtin_ctz(t);
+            Smooth& s = send_[p][e];
+            if (((heard >> p) & 1u) && (s.tgt > 0.0f || !s.settled())) feed[nFeed++] = p;
+            else s.snap(s.tgt);
         }
         // the bus, part by part (each sample still sums in the parts' order); a send that has landed is one number for the whole block. The
         // reverb is mono in, so its bus is one channel, L + R: half the adds and half the memory traffic of a stereo bus
@@ -434,13 +466,9 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             const float b = byp_[DELAY].cur;
             for (int i = 0; i < n; ++i) busL_[i] += (retL_[i] + retR_[i]) * (into_.from + into_.step * (float)(i + 1)) * b;
         }
-        float fed = 0.0f;
-        if (mono) {
-            for (int i = 0; i < n; ++i) fed = fmaxf(fed, fabsf(busL_[i]));
-            fed *= 0.5f;   // (the same measure as a channel's: the reverb hears half of L + R)
-        } else {
-            for (int i = 0; i < n; ++i) fed = fmaxf(fed, fmaxf(fabsf(busL_[i]), fabsf(busR_[i])));
-        }
+        bool fed = false;   // (the first sample over it says it)
+        if (mono) for (int i = 0; i < n && !fed; ++i) fed = fabsf(busL_[i]) * 0.5f > kSilent;   // (the same measure as a channel's: the reverb hears half of L + R)
+        else for (int i = 0; i < n && !fed; ++i) fed = fabsf(busL_[i]) > kSilent || fabsf(busR_[i]) > kSilent;
         float pk = 0.0f;
         switch (e) {
             case DELAY: pk = delay_.process(busL_, busR_, retL_, retR_, n); break;
@@ -458,7 +486,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         // asleep: nothing coming in and the tail below -100 dBFS for as long as the effect's longest delay plus a second (an echo is silent
         // until it arrives, so a long delay must not fall asleep between two echoes)
         const int need = (int)(sr_ * (e == DELAY ? FxDelay::kMaxMs * 0.001f + 1.5f : 1.0f));
-        if (fed > kSilent || bad || !(pk <= 1e-5f)) quiet_[e] = 0;
+        if (fed || bad || !(pk <= 1e-5f)) quiet_[e] = 0;
         else if ((quiet_[e] += n) > need) { sleeping_[e] = true; quiet_[e] = 0; }
         if (cyc_) cycles_->eff[e] += cyc_() - tE;
     }

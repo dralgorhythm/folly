@@ -184,7 +184,7 @@
        {"role": "lead", "sample": "PORCH LEAD/Mbira.wav", "voices": 2, "colour": {"DELAY": 200, "REVERB": 250, "LOUD": 18}, "level": -122},
        {"role": "tom", "sample": "ATTIC TOM/Slit Drum Deep.wav", "colour": {"REVERB": 200, "LOUD": 18}, "level": 28},
        {"role": "perc", "sample": "SHED BREAK/Rope Walk 118.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 35}, "level": 0, "colour": {"LOUD": 19}}]},
-    {"name": "LOADING DOCK", "group": "CLUB", "starter": "S28", "about": "slow and heavy: a warehouse kick, a snare like a dropped tray, a bass that slides, one minor stab thrown down the hall",
+    {"name": "LOADING DOCK", "group": "CLUB", "starter": "S29", "about": "slow and heavy: a warehouse kick, a snare like a dropped tray, a bass that slides, one minor stab thrown down the hall",
      "fx": {"DELAY": {"MODEL": "DIGITAL", "MODE": "1/8.", "FEEDBACK": 45, "TONE": 3500, "LOW CUT": 300}, "REVERB": {"MODEL": "HALL", "DECAY": 1.8, "DAMP": 6000, "LOW CUT": 300}, "COMP": {"DUCK REL": 140}, "PUNCH": {"MODEL": "FILTER", "RESO": 55}},
      "sounds": [
        {"role": "kick", "sample": "VAULT DRUMS/Warehouse Kick.wav", "colour": {"DRIVE": 350, "LOUD": 18, "DRIFT": 150, "LOW": 25}, "level": 36},

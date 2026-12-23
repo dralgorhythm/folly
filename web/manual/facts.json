@@ -180,7 +180,8 @@
   {"name": "Constellation", "knobs": ["SKY", "SPEED", "TILT", "LIMIT"], "channels": ["STRIP 1", "STRIP 2", "STRIP 3", "STRIP 4", "STRIP 5", "STRIP 6", "STRIP 7", "STRIP 8"]},
   {"name": "Ringing", "knobs": ["METHOD", "BELLS", "RATE", "TAP"], "channels": ["1", "2", "3", "4", "5", "6", "7", "8"]},
   {"name": "Tombola", "knobs": ["SPIN", "GRAVITY", "BOUNCE", "BALLS"], "channels": ["TERRA", "WOAD", "OCHRE", "SAGE", "PLUM", "ROSE", "SLATE", "CREAM"]},
-  {"name": "Traffic", "knobs": ["CARS", "LIMIT", "ROAD", "SENSORS"], "channels": ["FLAG 1", "FLAG 2", "FLAG 3", "FLAG 4"]}
+  {"name": "Traffic", "knobs": ["CARS", "LIMIT", "ROAD", "SENSORS"], "channels": ["FLAG 1", "FLAG 2", "FLAG 3", "FLAG 4"]},
+  {"name": "Owls", "knobs": ["TURN", "WAIT", "MANNERS", "AWAKE"], "channels": ["BARN", "LONG EAR", "TAWNY", "LITTLE"]}
 ],
 "engines": [
   "DRUM",
@@ -347,6 +348,7 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Kite Season", "line": "Let out more string.", "plain": "Every lane drifts by itself. Constellation on A. 112 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Lemon Soda", "line": "Shake it first.", "plain": "Synth-pop that skips, in A major. Tombola on A. 148 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Long Cable", "line": "Plug it into everything.", "plain": "Dub, through all six lane effects. Sandpile on A. 76 BPM."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Night Owls", "line": "Say something, then wait for them.", "plain": "Owls on A answer the thumb piano, lane 6. 96 BPM, D dorian."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Low Ceiling", "line": "Mind your head.", "plain": "Half time, with a sliding bass. Tombola on A. 140 BPM."}
 ],
 "errors": {
@@ -436,7 +438,7 @@
   "lane effects": 3,
   "running effects": 12,
   "song slots": 30,
-  "starters": 28,
+  "starters": 29,
   "hand": 10,
   "own cards": 8,
   "card moves": 6

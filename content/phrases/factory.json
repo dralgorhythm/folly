@@ -33,7 +33,7 @@
 {"id": 31, "name": "HELD CHORD", "kind": "chord", "pole": "Haunt", "for": "S11", "hits": "X___............", "notes": [0]},
 {"id": 32, "name": "FALLING", "kind": "lead", "pole": "Haunt", "for": "S12", "hits": "X___x.x.X___x...x.x.X___x.X___..", "notes": [9, 8, 7, 6, 5, 4, 3, 2, 0]},
 {"id": 33, "name": "PHRYGIAN", "kind": "lead", "pole": "Haunt", "hits": "X___x.X_........X___x.X_.x.X___.", "notes": [0, 1, 0, 4, 3, 1, 0, -1]},
-{"id": 34, "name": "GHOST BASS", "kind": "bass", "pole": "Haunt", "hits": "X___....x_..X___", "notes": [0, -1, 1]},
+{"id": 34, "name": "GHOST BASS", "kind": "bass", "pole": "Haunt", "hits": "X___....x_..X___", "notes": [0, -1, 1], "for": "S28"},
 {"id": 35, "name": "ASCENT", "kind": "lead", "pole": "Haunt", "hits": "X___X___X___X___X___X___........", "notes": [0, 2, 4, 7, 9, 7]},
 {"id": 36, "name": "BREATH", "kind": "chord", "pole": "Haunt", "for": "S16", "hits": "X___....x___....", "notes": [0]},
 {"id": 37, "name": "LULLABY", "kind": "arp", "pole": "Haunt", "hits": "x..x..x.x..x..x.", "notes": [0, 2, 3, 1, 2, 4], "gate": 40},
@@ -66,5 +66,5 @@
 {"id": 64, "name": "CHIP ARP", "kind": "arp", "pole": "Glitch", "for": "S26", "hits": "xxxxxxxxxxxxxxxx", "notes": [0, 1, 2, 3, 4, 3, 2, 1], "gate": 8},
 {"id": 65, "name": "ROUNDABOUT", "kind": "lead", "pole": "Haunt", "for": "S13", "hits": "x_____x_x___x______.x_x_x___x___x_____x_x__________.x_x_x_____..", "notes": [4, 2, 1, 0, 4, 5, 4, 3, 2, 0, 4, 2, 3, 1]},
 {"id": 66, "name": "CELLAR BASS", "kind": "bass", "pole": "Dust", "for": "S27", "hits": "x.x...x...x.x_..x.x...x.....x.x.", "notes": [0, 0, 1, 2, 0, 0, 0, 1, 2, -1], "gate": 60},
-{"id": 67, "name": "BENT NAIL", "kind": "lead", "pole": "Haunt", "for": "S28", "hits": "x_____x___x_____________x_x_____x_____x___x_______x_x___________", "notes": [4, 5, 4, 1, 0, 4, 7, 5, 3, 1], "gate": 100}
+{"id": 67, "name": "BENT NAIL", "kind": "lead", "pole": "Haunt", "for": "S29", "hits": "x_____x___x_____________x_x_____x_____x___x_______x_x___________", "notes": [4, 5, 4, 1, 0, 4, 7, 5, 3, 1], "gate": 100}
 ]}
