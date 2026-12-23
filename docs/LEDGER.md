@@ -160,6 +160,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.resonator | 4384 | RESONATOR: four strings on a chord of the song's key, TRIAD, all standing still. With movers on NOTE and TONE about 8,000 |
 | fx.lane.resonator.pipes | 4384 | the same, PIPES |
 | fx.lane.clear | 712 | a line that held an old sound, 2 KB of it cleared a block, 64 blocks for a whole one |
+| fx.lane.asleep | 596 | AMP, DELAY and ROOM on a lane that has been silent for longer than their tails: all three sleep, and what is left is the bench (about 280) and a look at each slot |
+| fx.lane.listens | 2386 | STUTTER between two catches, where it spends most of its time: it keeps what the lane plays, and lets it through |
 | fx.lane.amp | 8808 | AMP on CLEAN, WET at a half: the amp a part had, lent to a slot, its level listened to and evened |
 | fx.lane.amp.lite | 5935 | the same as the load control steps it down (fx/AmpLite.h) |
 | fx.lane.amp.crunch | 10787 | the same on CRUNCH |
