@@ -280,6 +280,18 @@ int main() {
         }
         CHECK(p.used < 24u * 1024u, "STUTTER leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
+    // a place that stood still while it was uncovered glides to the sound of now, and one that did not is there at once
+    for (const bool arrives : {true, false}) {
+        uint8_t low[spectrum::kPitches], high[spectrum::kPitches];
+        for (int i = 0; i < spectrum::kPitches; ++i) low[i] = 60, high[i] = 120;   // count-ok: half dB
+        uint32_t at = 5000;
+        const uint32_t key = 90 + arrives;
+        for (int n = 0; n < 60; ++n) Heard(key, at += 33, low, nullptr, true);
+        const float was = Heard(key, at += 33, low, nullptr, true).now(40), to = was + 30.0f;
+        const float first = Heard(key, at += 200, high, nullptr, true, arrives).now(40);
+        if (arrives) CHECK(first > was + 5.0f && first < was + 15.0f, "the first picture after goes part of the way: %.1f of 30 dB", first - was);
+        else CHECK(first > to - 3.0f, "a hit is there at once: %.1f of 30 dB", first - was);
+    }
     if (fails) printf("%d failed\n", fails);
     else printf("the effects' places: ok\n");
     return fails != 0;
