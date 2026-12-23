@@ -197,12 +197,24 @@ void darkOnes() {
     p.turn(kEffect, 1);
     p.rest(400);
     p.press(Key::Ok);
-    ok(!s.choosing() && !s.darkFor() && p.toast() == "BOTH AMPS IN USE", "three bars on it: the crush's own knobs, and why: " + p.toast());
+    ok(!s.choosing() && !s.darkFor() && p.toast() == "BOTH AMPS IN USE: LANES 2 6", "three bars on it: the crush's own knobs, and why: " + p.toast());
     p.r.pj->sounds[1].slots.rec[0].effect = core::kNoUnit;
     p.press(Key::Ok);
     p.turn(kEffect, 1);
     p.rest(400);
     ok(p.in(0).effect == LaneAmp, "an amp given back can be had");
+}
+
+void readsInTheWorld() {   // a knob says the number the sound is made with, as MIX's say theirs
+    Player p;
+    bassSong(p);
+    p.r.holds(kBass, 0, LaneRoom);
+    int16_t* const v = p.in(0).v;
+    p.press(Key::ModK);
+    const fx::lane::EffectDesc& d = *fx::lane::find(LaneRoom);
+    v[3] = 1000; v[4] = 0; v[7] = 1000;   // count-ok: DECAY, DAMP, LOW CUT at their ends
+    ok(p.value(1) == "4.0 s" && p.value(2) == "900 Hz" && p.value(5) == "900 Hz", "ROOM in seconds and Hz: " + p.value(1) + ", " + p.value(2) + ", " + p.value(5));
+    ok(d.real(v, 3).x > 3.99f && d.real(v, 3).x < 4.01f && p.value(0).back() == '%', "the same number, and SIZE has none");
 }
 
 void tempKeepsSetup() {
@@ -360,6 +372,7 @@ int main() {
     undoTakesItBack();
     oneVisit();
     darkOnes();
+    readsInTheWorld();
     tempKeepsSetup();
     offInAGround();
     stepLocks();

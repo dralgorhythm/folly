@@ -48,6 +48,8 @@ class SlotPages final : public ModeController {
     const char* choiceName(int i) const;
     bool choosesPlace() const { return choice_ == Place; }
 
+    static void formatValue(Text& out, const EffectDesc& d, const int16_t* v, int k);   // value `k` of `v` as its knob reads: in Hz or seconds where it is one
+
     void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
@@ -77,7 +79,7 @@ class SlotPages final : public ModeController {
     void open();                               // a visit begins, unless one is on
     void leave() { pick_.end(); dark_ = 0; }
     int shownAt() const;                       // where on EFFECT's way the page is
-    ToastMsg why(int effect) const;            // why the place can't have that one; None: it can
+    ToastMsg why(int effect) const;            // why the place can't have that one, and which lanes hold what it needs; None: it can
     Presets presets() const;
     const uint8_t* knobs() const;   // which value sits on each knob
     void close();
@@ -105,6 +107,7 @@ class SlotPages final : public ModeController {
     int nLocks_ = 0;
     UnitId picked_ = core::kNoUnit;         // what the visit put there last: something else is UNDO's
     int8_t dark_ = 0;                       // the effect on show that can't be had, 0: the one in the place is
+    mutable Text on_;                       // the lanes why() names: its message points here
     uint32_t turnedAt_ = 0;
     bool wait_ = false;
 };

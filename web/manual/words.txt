@@ -324,7 +324,7 @@ CUTOFF: Where the filter sits.
 RESO: Rings at its edge.
 DRIVE: Pushes into it.
 ENV AMT: How far the envelope opens it.
-HPF: Takes the bottom away.
+LOW CUT: Takes the bottom away.
 ENV AMT+: More of that envelope.
 WHEEL: How far a MIDI keyboard's mod wheel opens it.
 
@@ -381,7 +381,7 @@ SPREAD: Pulls its notes together or apart.
 WAVE: Bright squares or soft triangles.
 RING: Its notes rub against each other.
 NOISE: Hiss.
-HPF: Takes the bottom away.
+LOW CUT: Takes the bottom away.
 LO FREQ: Where the lower band sits.
 LO RES: How narrow it is.
 LO DECAY: How long it lasts.
@@ -602,6 +602,8 @@ SPRING: The twang of an old amp.
 CLOUD: A wash with an octave shimmering above it.
 
 [messages]
+EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:OK}}, {{knob:FX/EFFECT}} to `EMPTY`.
+AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
 ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
 NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.

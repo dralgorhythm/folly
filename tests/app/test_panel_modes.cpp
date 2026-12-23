@@ -246,7 +246,7 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     p.selectLane(9);
     s.settle(); s.tick();
     turn(0, 1);
-    ok(!s.desc() && s.onShow() == fl::at(0) && s.darkFor().id == Toast::EffectsAllTaken && s.darkFor().a == cap::kLaneFxRunning, "no unit left: the effect is dark, and why");
+    ok(!s.desc() && s.onShow() == fl::at(0) && s.darkFor().id == Toast::EffectsAllTaken && s.darkFor().a == cap::kLaneFxRunning && !strcmp(s.darkFor().name, "LANES 1-4"), "no unit left: the effect is dark, why, and which lanes have them");
     turn(0, -1);
     // an effect this build lacks is kept and shown as such
     slots(9).rec[0].effect = 60000;

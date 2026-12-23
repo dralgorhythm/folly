@@ -41,7 +41,7 @@ class MoversMode final : public ModeController {
    private:
     bool span(const Bind& b, const Mover& m, int& value, int& lo, int& hi) const;   // a knob's place on its travel
     Mover readied(int i) const;
-    const core::ParamDef* slotDef(uint8_t target, int* value = nullptr) const;
+    const core::ParamDef* slotDef(uint8_t target) const;
 
     Panel& p_;
     uint8_t face_ = ALL;
