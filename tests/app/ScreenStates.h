@@ -479,6 +479,7 @@ inline const ScreenStateList& screenStates() {
         {"fx_dark", [](Rig& r) { for (int l = 0; l < 2; ++l) r.holds(l + 1, 0, core::unit::LaneAmp); r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Ok); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // no amp left
         {"fx_place", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.holds(0, 1, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Ok); r.ui->turn(3, 1); }},
         {"fx_off", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.shiftKey(Key::Ok); }},   // in this Ground
+        {"fx_resting", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.holds(0, 1, core::unit::LaneCrush); r.holds(0, 2, core::unit::LaneDelay); r.sv.restingNow[0] = 5; r.key(Key::ModK); }},   // the load control holds off the first and the last
         // the pages beside MIX, by the arrows (app/modes/MixPages.h)
         {"mix_filter", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.ui->turn(1, 40); r.ui->turn(0, -30); }},
         {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Ok); r.ui->turn(0, 1); r.rests(); }},

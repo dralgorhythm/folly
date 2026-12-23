@@ -151,6 +151,8 @@ class LaneChain {
     // `lite`: records that sound in their cheaper way (EffectDesc::lite)
     void shed(uint8_t mask, uint8_t lite) { shed_ = mask; if (lite != lite_) { lite_ = lite; for (Slot& s : slot_) s.stale = true; } }
 
+    uint8_t resting() const { return shed_; }   // main loop: the records it holds off, a block stale at worst
+
     bool idle() const;      // nothing here changes the lane's sound, adds to it or waits to: process() need not be called. Else once a block, played or not
     bool ringing() const;   // an effect is awake: a tail may still sound
     // n samples (even, 2..64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
