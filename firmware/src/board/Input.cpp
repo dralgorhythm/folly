@@ -177,7 +177,7 @@ void Input::drain(app::Ui& ui) {
             case InputKind::KeyUp: ui.keyUp((Key)e.id); break;
             case InputKind::LaneDown: ui.layerDown(e.id, e.block, e.frame); break;
             case InputKind::LaneUp: ui.layerUp(e.id); break;
-            case InputKind::Turn: ui.turn(e.id, e.delta); break;
+            case InputKind::Turn: ui.handTurn(e.id, e.delta); break;
         }
     }
 }

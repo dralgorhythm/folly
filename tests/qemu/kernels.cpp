@@ -946,6 +946,10 @@ void holdFor(int blocks) {
     }
 }
 void holdPrepare() {
+    for (audio::Instrument** done : {&knobsInst, &songInst, &first, &late, &stress, &mixed}) {   // (their rows have run, and the emulated board's memory is nearly full)
+        delete *done;
+        *done = nullptr;
+    }
     stressScene();
     app::makeDemo(holdPj);
     for (int g = 0; g < app::kGrounds; ++g) {

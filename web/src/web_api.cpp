@@ -412,7 +412,9 @@ static void loadBackdrops(gfx::BackdropShelf& shelf) {
         core::UnitId id = sameName("sampler", name.c_str()) ? core::unit::Sampler : sameName("fxdelay", name.c_str()) ? core::unit::FxDelay
                         : sameName("fxreverb", name.c_str()) ? core::unit::FxReverb : sameName("fxchorus", name.c_str()) ? core::unit::FxChorus
                         : sameName("movers", name.c_str()) ? core::unit::Movers : sameName("evening", name.c_str()) ? core::unit::Evening
-                        : sameName("theatre", name.c_str()) ? core::unit::Theatre : core::kNoUnit;
+                        : sameName("theatre", name.c_str()) ? core::unit::Theatre : sameName("ricehill", name.c_str()) ? core::unit::RiceHill
+                        : sameName("forge", name.c_str()) ? core::unit::Forge : sameName("ciderpress", name.c_str()) ? core::unit::CiderPress
+                        : sameName("sunfield", name.c_str()) ? core::unit::SunField : sameName("fountains", name.c_str()) ? core::unit::Fountains : core::kNoUnit;
         for (int i = 0; i < worlds::count(); ++i) if (sameName(worlds::at(i)->name, name.c_str())) id = worlds::at(i)->id;
         for (int i = 0; i < engines::count(); ++i) if (sameName(engines::at(i)->name, name.c_str())) id = engines::at(i)->id;
         if (cast && id != core::kNoUnit) id = (core::UnitId)(id + gfx::kCast);
@@ -832,7 +834,7 @@ EMSCRIPTEN_KEEPALIVE void wb_tracker_note(int offset) {
         was = now;
     }
 }
-EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) { W->ui->turn(enc, detents < -64 ? -64 : detents > 64 ? 64 : detents); }
+EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) { W->ui->handTurn(enc, detents < -64 ? -64 : detents > 64 ? 64 : detents); }
 EMSCRIPTEN_KEEPALIVE uint32_t wb_revision() { return W->ui->revision(); }
 static uint16_t stripBuf[gfx::kWidth * 24];
 static void stripToRgba(uint8_t* rgba, int y0, int rows) {
