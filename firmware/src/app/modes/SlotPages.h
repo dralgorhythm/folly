@@ -37,6 +37,7 @@ class SlotPages final : public ModeController {
     bool offHere() const;           // switched off while the Ground on show plays (Ground::laneFxOff)
     uint16_t holders() const;       // the lanes that hold the effect on show, a bit each: those that several held lane keys turn together
     void shown(int16_t* v) const;   // its values: the open step's locks, else the song's
+    int slotIndex(const Bind& b) const;   // the value a knob sets, as MoveKind::Slot counts them; -1: the knob chooses, or sets none
     int preset() const { return presetOf(record()); }   // the preset its values are, whatever its WET, or -1
     void title(Text& t) const;      // "CRUSH · ARCADE"
     // What the page shows: the effect in the place, or the dark one that can't be had, and why it can't

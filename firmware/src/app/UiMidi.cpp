@@ -90,6 +90,11 @@ KnobRef Ui::knobOf(const Bind& bd, int d, const char* name) {
         const KnobRef k{KnobRef::Value, (uint8_t)ps.sel, (uint8_t)(lanePageIndex(at.page) * kParamsPerPage + at.param), core::unit::Sampler};
         return knobSpot(pj_, g, k, s) ? k : KnobRef{};
     }
+    if (controller().visit(bd)) return {};   // (it chooses: a click there and back is not nothing)
+    if (ps.mode == Mode::Fx) {
+        const int at = slotPages_.slotIndex(bd);
+        return at < 0 ? KnobRef{} : KnobRef{KnobRef::Effect, (uint8_t)ps.sel, (uint8_t)at, slotPages_.desc()->id};
+    }
     undo_.begin(clock_.nowMs());
     undo_.name(name);
     TempEdit e{};
