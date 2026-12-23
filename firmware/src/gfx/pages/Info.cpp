@@ -1,3 +1,4 @@
+#include "core/PictureId.h"
 #include "app/Harmony.h"
 #include "app/KeyMap.h"
 #include "app/MidiMap.h"

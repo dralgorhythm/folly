@@ -9,6 +9,7 @@
 
 #include "HostServices.h"
 #include "LaneEd.h"
+#include "ToRow.h"
 #include "midi/ControlMap.h"
 #include "app/Deck.h"
 #include "app/Model.h"
@@ -589,6 +590,50 @@ static void testStopMeanwhile() {
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
 
+// PLAY on a tape loads it and plays, in one press, with no block stopped between: what the hand posts in the new song is the new song's. STOP before
+// the bar line lands it, and UNDO has it (#1315). What waited in the song that left goes with it.
+static void testTapePlays() {
+    const auto press = [](Rig& r, Key k) { r.ui->keyDown(k); r.ui->keyUp(k); };
+    const std::unique_ptr<Kit> staged(new Kit), kit(new Kit);
+    const uint16_t card = cardId("D07");
+    const auto mute = [](Rig& r, int l) { r.tp.muteFlips[l] = (uint8_t)(r.tp.muteFlips[l] + 1); return postLanding(r.tp, core::Landing{core::LandKind::MuteFlip, core::LandGrid::Bar, (uint8_t)l, 0, r.tp.muteFlips[l]}); };
+    const auto tape = [&](Rig& r) { press(r, Key::File); toRow(*r.ui, 3); press(r, Key::Play); };
+    {
+        Rig r;
+        r.tp.kit.staged = staged.get();
+        tape(r);
+        ok(r.tp.playing && r.isNew(), "(PLAY on the row: the new song is in and plays) " + r.toast());
+        r.to(5);
+        *kit = Kit{};
+        kitOf(*r.pj, "OTHER", *kit);
+        kit->sounds[5].params[3] = 11;
+        r.ui->undoing().name("KIT OTHER", true);
+        r.ui->undoing().lands("KIT OTHER", true);
+        ok(postKitSwap(*r.pj, r.tp, r.sv, *kit) == KitPost::Posted && mute(r, 2) && postLanding(r.tp, core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, card}), "(a kit, a mute and a card wait for the bar)");
+        r.to(8);
+        ok(kitPending(r.tp.kit) && !r.pj->sounds[2].mute && !r.tp.cards.any(), "(and none has landed)");
+        press(r, Key::Stop);
+        for (int b = 0; b < 8; ++b) r.block();
+        ok(!kitPending(r.tp.kit) && r.pj->sounds[5].params[3] == 11, "STOP lands the kit");
+        ok(r.pj->sounds[2].mute && r.tp.muteFlips[2] == r.tp.muteLanded[2], "and the mute");
+        ok(r.tp.cards.any(), "and the card");
+        press(r, Key::SongK);
+        ok(!has(r.toast(), "KIT STILL"), "UNDO is not held for a kit: " + r.toast());
+    }
+    {   // the old song plays, with changes on their way: STOP, the tape and PLAY between two blocks
+        Rig r;
+        r.tp.kit.staged = staged.get();
+        r.play(); r.to(5);
+        ok(mute(r, 2) && postLanding(r.tp, core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, card}), "(a mute and a card wait in the old song)");
+        r.to(8);
+        press(r, Key::Stop);
+        tape(r);
+        ok(r.tp.playing && r.isNew(), "(the new song plays) " + r.toast());
+        r.to(40);
+        ok(!r.pj->sounds[2].mute && !r.tp.cards.any(), "what waited in the song that left does not come over the new one");
+    }
+}
+
 // A second song chosen while the first waits: the last one chosen comes, on the same bar line.
 static void testSecondThoughts() {
     const auto third = [](Rig& r) {
@@ -771,6 +816,7 @@ int main() {
     testReadFails();
     testPulled();
     testStopMeanwhile();
+    testTapePlays();
     printf("song change: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

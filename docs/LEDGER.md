@@ -102,11 +102,11 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | MOD one mover | 75 | the mover opened: its balloon, and the bar on a string with a light going along it |
 | HARMONY keys | 123 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels, the keys and the bar counter do, once (mean 1; the Ground is as long as its eight chords, W69) |
 | WORLD ringing | 25 | S03 Bell Tower: a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
-| WORLD loom | 151 | S05 Warp and Weft: the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which rolls the cloth down over one step (L19 aim ~60: over) |
+| WORLD loom | 152 | S05 Warp and Weft: the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which rolls the cloth down over one step (L19 aim ~60: over) |
 | WORLD aftershock | 47 | S02 Echo Hall: four balls bounce along the chalkboard (mean 45 by film, 16 here), each landing throws chalk; the newest roll's dotted path dims as its ball flies it |
 | WORLD constellation | 31 | S06 Night Map: the line glides across a fixed sky and lights the stars it crosses, a thread from it to each |
-| WORLD tombola | 41 | S07 Raffle: the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
-| WORLD traffic | 88 | S08 Rush Hour: fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; was 102 with cars that hopped a step at a time; 2 are Fern running by the sheep) |
+| WORLD tombola | 42 | S07 Raffle: the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
+| WORLD traffic | 89 | S08 Rush Hour: fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; was 102 with cars that hopped a step at a time; 2 are Fern running by the sheep) |
 
 ## Kernels
 
@@ -140,13 +140,13 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.delay | 3248 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
 | fx.lane.delay.tape | 3821 | the same on TAPE: wow, flutter and the soft clip in the loop |
 | fx.lane.delay.lores | 3555 | the same on LORES: held samples and steps in the loop |
-| fx.lane.room | 5808 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
+| fx.lane.room | 4817 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
 | fx.lane.chorus | 3568 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
-| fx.lane.crush | 2778 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
+| fx.lane.crush | 2562 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.clear | 712 | a line that held an old sound, 2 KB of it cleared a block, 64 blocks for a whole one |
 | fx.lane.amp | 25054 | AMP on CRUNCH, WET at a half: the amp a part had, lent to a slot, its level listened to and evened |
 | fx.lane.amp.lite | 7701 | the same as the load control steps it down (fx/AmpLite.h) |
-| fx.lane.three | 10911 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
+| fx.lane.three | 9877 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
 | fx.comp | 1894 | FxComp, -18 dB, 4:1: one gain every 8 samples with MIX and MAKEUP in it (was 4870 on CompEffect, in part in double) |
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | fx.amp.first | 35227 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
@@ -221,7 +221,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.fine | 9029 | sampler.voice a fifth up: over a step of 1.2 frames a hit is read twice a sample and low-passed, so nothing folds back as a false tone |
 | sampler.bend | 5552 | sampler.voice bent a semitone (W100): its pitch worked out again every block, as with the wheel or an LFO on it |
 | sampler.noteon | 6496 | The four sampled lanes' note-ons in one block: makeHit (pages + a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt (W8 #569: no voice temporary, libm results kept per sampler; 7,967 before) |
-| engine.string | 4004 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
+| engine.string | 3677 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
 | engine.prism.va | 6104 | PRISM engine (N-C1 #364), VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
 | engine.prism.va.hicut | 6874 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
 | engine.prism.va.grit | 10255 | PRISM, VA: SAW BASS through GRIT (engines/PrismGrit.h): BITS 8, RATE 220, COMPAND 1000, DRIFT, LOOP ERR and WOW 500 (CATHODE's character; the converter 0.15 u, mu-law 0.13 u at this rate), the stage out of line in ITCM, its captures in flash |
