@@ -527,15 +527,19 @@ target_compile_options(card_kit PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # whatever reads them. Outside this build, tools/card_files.py asks for them. The tools write .made, the list of what they made, last.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(_repo ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(_card_python ${Python3_EXECUTABLE})
+if(DEFINED ENV{SLICES})   # one slice of the build (tools/ccache_slice.sh) links nothing, so there is no tool here to run
+  set(_card_python true)
+endif()
 file(GLOB _pack_tags CONFIGURE_DEPENDS ${_repo}/content/packs/*/Sample/*/TAGS.TXT)
 add_custom_command(OUTPUT ${_repo}/content/made/kits/.made
-    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:card_kit> PRESET_LAB=$<TARGET_FILE:preset_lab> ${Python3_EXECUTABLE} ${_repo}/tools/card_kits.py gen
+    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:card_kit> PRESET_LAB=$<TARGET_FILE:preset_lab> ${_card_python} ${_repo}/tools/card_kits.py gen
     DEPENDS card_kit preset_lab ${_repo}/content/kits/card.json ${_repo}/content/kits/factory.json ${_repo}/content/deck/cards.json ${_repo}/content/engines/presets.json
             ${_repo}/content/phrases/factory.json ${_pack_tags} ${_repo}/tools/card_kits.py ${_repo}/tools/starters.py ${_repo}/tools/engine_presets.py
             ${_repo}/tools/phrase_level.py ${_repo}/tools/kept.py ${_repo}/tools/prs.py ${_repo}/tools/sound_places.py
     VERBATIM)
 add_custom_command(OUTPUT ${_repo}/content/made/phrases/.made
-    COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${Python3_EXECUTABLE} ${_repo}/tools/phrases.py card
+    COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${_card_python} ${_repo}/tools/phrases.py card
     DEPENDS phrase_card ${_repo}/content/phrases/factory.json ${_repo}/content/deck/cards.json ${_repo}/tools/phrases.py
     VERBATIM)
 add_custom_target(card_kit_files DEPENDS ${_repo}/content/made/kits/.made)
@@ -802,6 +806,12 @@ add_executable(fx_comp fx/fx_comp.cpp ../firmware/src/fx/FxComp.cpp ${FORK_DSP}/
 target_compile_options(fx_comp PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_comp PRIVATE fw_dsp_float)
 add_test(NAME fx_comp COMMAND fx_comp)
+file(GLOB FX_LANE_SRCS CONFIGURE_DEPENDS ../firmware/src/fx/lane/*.cpp)
+add_executable(lane_fx fx/lane_fx.cpp ${FX_LANE_SRCS})   # the effects a lane holds: any order, any WET, no click, as loud as dry
+target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
+target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(lane_fx PRIVATE fw_dsp_float)
+add_test(NAME lane_fx COMMAND lane_fx)
 add_executable(fx_tone fx/fx_tone.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/app/FxParams.cpp)   # LOW, MID and HIGH: untouched at 0, each its own part, no click
 target_include_directories(fx_tone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 add_test(NAME fx_tone COMMAND fx_tone)
