@@ -15,7 +15,7 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
 The engines are read through tests/build/preset_lab (tests/engines/preset_lab.cpp: `cmake --build tests/build --target preset_lab`), so the
 tool never parses C++. A preset (each a dict in "presets"):
     id      stable, in a factory engine block: 720..799 (the first 80), 141..199 and 207..249 (the per-engine counts, T55), 704..719 (GRAIN, #155), 420..455 and 464..484 (never
-            used before 2026-12-22). 10..140 and the scattered 200..703 are CATHODE's card files, 800..899 PRISM's (836.. its reserve); card ids stop at 899;
+            used before 2026-12-22), 880..899 (PRISM sounds that move). 10..140 and the scattered 200..703 are CATHODE's card files, 800..879 PRISM's (content/prism); card ids stop at 899;
             900..999 are the built-in rows, 1000+ the player's saves
     name    1..20 printable ASCII, unique among all the card's presets (prs.py check over the card set catches a clash)
     role    a sound role (app/Roles.h); pole: Dust, Haunt, Glitch or none (design 16.11: what the PRISM translation and the kits judge it by)
@@ -26,6 +26,9 @@ tool never parses C++. A preset (each a dict in "presets"):
             (app/PresetFile.h); SAMPLE in `set` is the built-in sample that plays where a card lacks it (one with no pack)
     pitch   with `sample`, on a role that follows the key or chord: the note the sample sounds at, in tenths of a MIDI semitone, or "none" for
             one with no note to follow (a cymbal, chimes). It must come to a C with TUNE and key_shift, within half a semitone
+    movers  what moves by itself, four at most, as a card kit writes them (tools/card_kits.py): waves, and what a hand does (VEL, VALUE, WHEEL, TOUCH). A
+            World, the bar and ENERGY belong to the song, so a preset has none (app/Mover.h ofSound). LEVEL and LOUD are measured with them
+            off, and card_kits.py checks that each is heard. A kit that names the preset writes its own
 The lints (design 16.8), each over every preset:
     E1 role coverage   every role in "bar" has at least that many presets, from at least two engines (the launch bar of 12 is the full C08)
     E4 level           loudness at rest within +-3 dB of the role's target ("targets", LUFS of its role's phrase, tools/phrase_level.py)
@@ -50,7 +53,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import kept, phrase_level, prs, sound_places  # noqa: E402
+import kept, movers, phrase_level, prs, sound_places  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "engines", "presets.json")
 KITS = os.path.join(REPO, "content", "kits", "factory.json")
@@ -60,14 +63,14 @@ OUT = os.path.join(REPO, "content", "engines")
 PACKS = os.path.join(REPO, "content", "packs")
 BUILT_IN = 12   # app/SampleLib.cpp buildFactorySamples: preset_lab numbers a preset's card samples from here
 LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_lab"))
-ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (704, 799))   # the factory engine blocks (the integrator's; 207..249: once CATHODE files; 704..719 GRAIN's); 800..899 PRISM's (content/prism)
+ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (880, 899), (704, 799))   # the factory engine blocks (the integrator's; 207..249: once CATHODE files; 704..719 GRAIN's; 880..899: PRISM sounds that move); 800..879 PRISM's (content/prism)
 ID_HI = ID_BLOCKS[-1][1]
 POLES = ("Dust", "Haunt", "Glitch", "none")
 ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject): a new note takes the last one's place
 ROOTED = ("BASS", "CHORD", "LEAD", "PAD")   # the TAGS.TXT roles whose root the firmware follows (app/Roles.h: groups Harmony and Air)
 FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc": "free", "tom": "key", "bass": "chord", "chord": "chord",
           "lead": "key", "pad": "chord"}   # = app/Roles.h kRoles' Follow (a role's AUTO)
-KEYS = {"id", "name", "role", "pole", "sound", "set", "colour", "voices", "about", "sample", "pitch"}
+KEYS = {"id", "name", "role", "pole", "sound", "set", "colour", "voices", "about", "sample", "pitch", "movers"}
 # (the lab's hits are at velocity 113, where dsp::velGain is 1: a preset is measured at its own level, no accent on it)
 POSITIONS = (0, 32, 64, 96, 127)
 SILENT_DB, SWEEP_PEAK_DB, LEVEL_TOL = -60.0, 3.0, 3.0
@@ -176,7 +179,7 @@ def key_shift(sample):
 
 
 def check_data(data, engs, colour):
-    errs, ids, names = [], set(), set()
+    errs, ids, names, points = [], set(), set(), movers.points()
     for s in data.get("presets", []):
         tag = "preset %s %r" % (s.get("id"), s.get("name"))
         for k in set(s) - KEYS:
@@ -211,6 +214,16 @@ def check_data(data, engs, colour):
         check_vals(tag, "COLOUR", s.get("colour"), colour, errs)
         if "PAN" in (s.get("colour") or {}):
             errs.append("%s: COLOUR PAN is the lane's (loading a preset keeps it)" % tag)
+        ms = s.get("movers", [])
+        if len(ms) > prs.MOVERS_MAX:
+            errs.append("%s: at most %d movers" % (tag, prs.MOVERS_MAX))
+        for m in ms:
+            try:
+                movers.mover_of(m, en.upper(), points)
+            except ValueError as e:
+                errs.append("%s: mover: %s" % (tag, e))
+            if "from" in m and m["from"] not in movers.OF_SOUND:
+                errs.append("%s: mover: %s belongs to the song, a preset's moves by a wave or %s" % (tag, m["from"], ", ".join(movers.OF_SOUND)))
         if errs:
             continue
         names_ = [p["name"] for p in eng["params"]]
@@ -239,7 +252,8 @@ def record(s, engs, colour):
     c[cn.index("LOUD")] = c[cn.index("LOUD")] or sound_places.loud_of(s["id"])   # (a kit's sound has its own)
     send = lambda k: (c[cn.index(k)] * 127 + 500) // 1000   # COLOUR's 0..1000 as the file's 0..127 send (Model.cpp sendToColour's inverse)
     roles = prs.ROLES
-    return dict(id=s["id"], name=s["name"], engine=eng["id"], role=roles.index(s["role"].upper()), voices=s.get("voices", 1),
+    points = movers.points() if s.get("movers") else {}
+    return dict(movers=[dict(zip(prs.MOVER, movers.mover_of(m, s["sound"].split("/")[0].upper(), points))) for m in s.get("movers", ())], id=s["id"], name=s["name"], engine=eng["id"], role=roles.index(s["role"].upper()), voices=s.get("voices", 1),
                 v=values_of(s, eng), colour=c, sends=[send("DELAY"), send("REVERB"), 0], mask=PM_LEVEL,
                 sample=s.get("sample"), heard=heard_values(s, eng))
 
@@ -709,6 +723,8 @@ def self_test():
         ("an unknown engine preset", dict(good, id=ID_HI - 2, name="Plant B", sound="Drum/NOPE")),
         ("a value out of range", dict(good, id=ID_HI - 3, name="Plant C", set={"TUNE A": 99999})),
         ("COLOUR PAN", dict(good, id=ID_HI - 4, name="Plant D", colour={"PAN": -100})),
+        ("a preset on a World", dict(good, id=ID_HI - 8, name="Plant H", movers=[{"from": "WORLD A TENSION", "to": "FILTER", "depth": 300}])),
+        ("a mover to another engine's point", dict(good, id=ID_HI - 9, name="Plant I", movers=[{"wave": "SINE", "hz": 1, "to": "FM INDEX", "depth": 300}])),
         ("a chord on one string", dict(good, id=ID_HI - 6, name="Plant F", role="chord", sound="STRING/PLUCK", set={})),
         ("a tagged sample tuned twice", dict(next(p for p in data["presets"] if p["id"] == 474), id=ID_HI - 7, name="Plant G", set={"SAMPLE": 7, "TUNE": -30})),
         ("a tom off the key", dict(good, id=ID_HI - 5, name="Plant E", role="tom", sound="Drum/TOM", set={"TUNE A": 450})),

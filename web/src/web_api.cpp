@@ -255,7 +255,7 @@ struct WebServices : HostServices {
 
     // ---- what the player keeps. The memory here is the card; the page copies every change to the browser's storage and gives it back at the next start
     // (web/www/keep.js, wb_kept_next and wb_keep_give). A file has the name it would have on a card, more or less:
-    //   SONG00..29, WORK (the song as it was left), KIT/<name>, PRS/<file>, REC/<n>, MIDI.TXT, FINDS.TXT
+    //   SONG00..29, WORK (the song as it was left), KIT/<name>, PRS/<file>, REC/<n>, MIDI.TXT, FINDS.TXT, KNOCK.TXT
     std::set<std::string> changed;
     static std::string songFile(int slot) { char n[8]; snprintf(n, sizeof(n), "SONG%02d", slot); return n; }
     static std::string takeFile(int n) { char f[12]; snprintf(f, sizeof(f), "REC/%04d", n); return f; }
@@ -285,6 +285,7 @@ struct WebServices : HostServices {
     bool keepsPlaying() override { return true; }   // (a tab is closed without a STOP)
     bool writeControllers(const char* text, size_t n) override { changed.insert("MIDI.TXT"); return HostServices::writeControllers(text, n); }
     bool writeFinds(const char* text, size_t n) override { changed.insert("FINDS.TXT"); return HostServices::writeFinds(text, n); }
+    bool writeKnock(const char* text, size_t n) override { changed.insert("KNOCK.TXT"); return HostServices::writeKnock(text, n); }
     KitKept keepKit(const Kit& k, int& at) override {
         const KitKept r = HostServices::keepKit(k, at);
         if (r == KitKept::Kept) changed.insert(std::string("KIT/") + kitBank.at(at).name);
@@ -414,7 +415,7 @@ static void loadBackdrops(gfx::BackdropShelf& shelf) {
                         : sameName("movers", name.c_str()) ? core::unit::Movers : sameName("evening", name.c_str()) ? core::unit::Evening
                         : sameName("theatre", name.c_str()) ? core::unit::Theatre : sameName("ricehill", name.c_str()) ? core::unit::RiceHill
                         : sameName("forge", name.c_str()) ? core::unit::Forge : sameName("ciderpress", name.c_str()) ? core::unit::CiderPress
-                        : sameName("sunfield", name.c_str()) ? core::unit::SunField : sameName("fountains", name.c_str()) ? core::unit::Fountains : core::kNoUnit;
+                        : sameName("sunfield", name.c_str()) ? core::unit::SunField : sameName("fountains", name.c_str()) ? core::unit::Fountains : sameName("lavender", name.c_str()) ? core::unit::Lavender : core::kNoUnit;
         for (int i = 0; i < worlds::count(); ++i) if (sameName(worlds::at(i)->name, name.c_str())) id = worlds::at(i)->id;
         for (int i = 0; i < engines::count(); ++i) if (sameName(engines::at(i)->name, name.c_str())) id = engines::at(i)->id;
         if (cast && id != core::kNoUnit) id = (core::UnitId)(id + gfx::kCast);
@@ -723,8 +724,8 @@ EMSCRIPTEN_KEEPALIVE int wb_keep_give(const char* file, const uint8_t* data, int
         memcpy(frames.data(), data, frames.size() * 2);
         return sv.kept.size() < 64 && sv.addTake(atoi(rest.c_str()), frames.data(), frames.size()) ? 1 : 0;
     }
-    if (name != "MIDI.TXT" && name != "FINDS.TXT") return 0;
-    (name == "MIDI.TXT" ? sv.controllers : sv.finds).assign((const char*)data, (size_t)n);
+    if (name != "MIDI.TXT" && name != "FINDS.TXT" && name != "KNOCK.TXT") return 0;
+    (name == "MIDI.TXT" ? sv.controllers : name == "FINDS.TXT" ? sv.finds : sv.knock).assign((const char*)data, (size_t)n);
     return 1;
 }
 // Everything has been given and the presets are read: the page opens on the song as it was left, as the board does at power-on. 1: it did

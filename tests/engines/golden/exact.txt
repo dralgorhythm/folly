@@ -138,30 +138,30 @@ engine.METAL TUNE.hi 1e2b78dab0d4d86e
 engine.METAL TUNE.lo 491a910b7adfba27
 engine.METAL WAVE.hi 21a9f877c0ce1b7a
 engine.METAL default 2966f4625da1abc7
-engine.MODAL BEND TIME.hi 4aa41ae5d7d29a7a
-engine.MODAL BEND TIME.lo 4aa41ae5d7d29a7a
-engine.MODAL BEND.hi 7d1ac479c66561d4
-engine.MODAL BEND.lo f3c462b8e2d341fe
-engine.MODAL BURST.hi 546b2fa01f51b52f
-engine.MODAL BURST.lo 3a7c438d691e1ab0
-engine.MODAL DAMP.hi ba31e97f4823c04c
-engine.MODAL DAMP.lo 0c114f4ebf1f70a0
-engine.MODAL DECAY.hi f295105c222ce3d0
-engine.MODAL DECAY.lo fe5f3570fe1b5c66
-engine.MODAL HARDNESS.hi 29187ddf5672f084
-engine.MODAL HARDNESS.lo a74e1be1ad5b5be8
-engine.MODAL MATERIAL.hi b77dc63e861a2ae9
-engine.MODAL NOISE.hi 268e3504fd0a7c19
-engine.MODAL NOISE.lo 026fb6d6700f0ec8
-engine.MODAL POSITION.hi 7c6cb6a677ccb0ef
-engine.MODAL POSITION.lo bbb0ef8297e4cf1a
-engine.MODAL STRETCH.hi 2b0ef59e518b4890
-engine.MODAL STRETCH.lo 65d690c72b15d30d
-engine.MODAL TUNE.hi 8f46c7209c8cb9a7
-engine.MODAL TUNE.lo aeba9be1d88b4326
-engine.MODAL VEL HARD.hi ad63037d549df557
-engine.MODAL VEL HARD.lo d44d03973a30fe98
-engine.MODAL default 4aa41ae5d7d29a7a
+engine.MODAL BEND TIME.hi c96ed5faaeb4c98a
+engine.MODAL BEND TIME.lo c96ed5faaeb4c98a
+engine.MODAL BEND.hi 70e76fb473d84cc6
+engine.MODAL BEND.lo 2964fa12322d05d5
+engine.MODAL BURST.hi e64e03c39737aff8
+engine.MODAL BURST.lo dfd7976b0eb6fbd4
+engine.MODAL DAMP.hi f83393e96e56982b
+engine.MODAL DAMP.lo 5d88a9479fa070df
+engine.MODAL DECAY.hi 2424c09456af4336
+engine.MODAL DECAY.lo 42258df55ba86019
+engine.MODAL HARDNESS.hi 046cf72c2feb5a89
+engine.MODAL HARDNESS.lo 018c76395f8ade06
+engine.MODAL MATERIAL.hi 8e9a0b62d9a74df4
+engine.MODAL NOISE.hi c4ca47fbf848974b
+engine.MODAL NOISE.lo 52e31d4301c7a5d7
+engine.MODAL POSITION.hi 3d5e6e8ab29f802c
+engine.MODAL POSITION.lo 9b51118d2b4c67e8
+engine.MODAL STRETCH.hi 5c9c47534619414d
+engine.MODAL STRETCH.lo 72828ac5c8e42ad7
+engine.MODAL TUNE.hi e150e41d4f99c6ef
+engine.MODAL TUNE.lo a437e9ba7400207a
+engine.MODAL VEL HARD.hi 44c19d7bd6da086c
+engine.MODAL VEL HARD.lo 1c23e114bc6b5395
+engine.MODAL default c96ed5faaeb4c98a
 engine.PRISM ATK CURVE.hi 47630bb93eac6030
 engine.PRISM ATTACK.hi e23200595807de40
 engine.PRISM ATTACK.lo c67a63b3b18eb210

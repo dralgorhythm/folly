@@ -65,6 +65,16 @@ inline float sinCycles(float p) {
 // A 32-bit phase accumulator (a full turn is 2^32) as signed cycles in [-0.5, 0.5): exact to 24 bits, one signed convert.
 inline float cyclesOf(uint32_t ph) { return (float)(int32_t)ph * (1.0f / 4294967296.0f); }
 
+// a b + c, fused where the machine does that. For c a product too: left to itself a compiler fuses either one, and not always the same one at a
+// block's end as inside it, so where the host cuts a block would move a sample.
+inline float mulAdd(float a, float b, float c) {
+#ifdef __FP_FAST_FMAF
+    return __builtin_fmaf(a, b, c);
+#else
+    return a * b + c;
+#endif
+}
+
 inline float hzOfTune(int16_t t) { return 440.0f * powf(2.0f, ((float)t * 0.1f - 69.0f) / 12.0f); }
 
 }  // namespace dsp
