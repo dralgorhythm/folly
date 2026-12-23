@@ -61,7 +61,7 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
         if (foot.empty()) { if (st.chord) foot.add("PLAYS A CHORD: ").add(kChords[st.chord].name); else foot.add(GLYPH_KNOB).add(" + STEP SAMPLE: ANOTHER FOLDER"); }
     } else {
         int notes[kMaxChordNotes];
-        const int n = stepPitches(pj, ln, smp, st, notes);
+        const int n = stepPitches(pj, ui.pattern(), li, smp, st, notes);
         const int played = stepPitch(pj, ln, st.c.note);   // (-1: a CHORD lane, it follows the chord)
         if (played >= 0) trackerNoteName(v, played, pj);
         v.add("  ").sgn(st.c.note);
@@ -74,7 +74,8 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
         if (st.chord) v.num(st.inv); else v.add("-");
         pr.line(3, "INVERT", v.c_str(), st.chord ? kInk : kRoVal, nullptr);
         v.clear();
-        for (int i = 0; i < n; ++i) { if (i) v.ch(' '); noteName(v, notes[i], pj); }
+        if (played < 0) v.add("-");
+        else for (int i = 0; i < n; ++i) { if (i) v.ch(' '); noteName(v, notes[i], pj); }
         pr.line(4, "NOTES", v.c_str(), acc, nullptr);
         const int need = ln.arp.mode ? 1 : n, have = pj.sounds[li].voices;
         if (foot.empty() && need > have) { foot.add("CHORD ").num(need).add(" NOTES > ").num(have).add(" VOICES"); footCol = kWarn; }

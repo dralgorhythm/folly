@@ -34,58 +34,6 @@ bool laneSlides(const Project& pj, const Ground& g, int lane) {
     return false;
 }
 
-// The notes a lane plays through its passes as Harmony gives them: on a KEY lane degrees, on a CHORD lane tones of the chord of the step's bar
-namespace {
-struct Followed {
-    const Project& pj;
-    const Ground& g;
-    const LaneHead& ln;
-    const ChordPlace& place;
-    int bar = INT32_MIN, root = 0, iv[kMaxChordNotes] = {};   // the bar's chord
-    int led[kMaxChordNotes] = {}, nLed = 0, ledBar = INT32_MIN, ledNotch = 0;   // a CHORD lane's last voicing
-
-    void chordOf(int b) {
-        if (b == bar) return;
-        bar = b;
-        const Progression& p = g.prog;
-        const int rate = p.rate > 0 ? p.rate : 1, turn = floorDiv(b, rate);
-        const ChordSlot& s = p.slots[p.advance == ADV_WORLD ? 0 : mod(turn, clampi(p.length, 1, cap::kChordSlots))];
-        const bool heard = place.degree >= 0 && (p.advance == ADV_WORLD || turn == floorDiv(place.bar, rate));
-        const bool borrow = heard ? place.flags & kChordBorrow : s.flags & kSlotBorrow;
-        const int scale = borrow ? parallelScale(pj.scale) : pj.scale, degree = heard ? place.degree : s.degree;
-        root = chordRoot(0, scale, degree);
-        diatonicChord(scale, degree, kMaxChordNotes, iv);
-    }
-    // Harmony::stepNotes, on step `at` of the song
-    int notes(Follow f, int at, int note, int chord, int inv, int spread, int* out) {
-        const int tonic = laneTonic(ln.root, pj.key), notch = ln.base + note;
-        if (f == Follow::Chord) {
-            chordOf(floorDiv(at, cap::kStepsPerBar));
-            if (!chord) { out[0] = tonic + root + chordTone(iv, kTriad, notch); return 1; }
-            const int n = stackNotes(g.prog.stack), oct = 12 * floorDiv(notch, n);   // count-ok: an octave
-            if (ledBar != bar || ledNotch != notch) {
-                int v[kMaxChordNotes], tones[kMaxChordNotes];
-                for (int k = 0; k < kMaxChordNotes; ++k) tones[k] = iv[k];
-                if (g.prog.stack == STACK_NINTH) easeNinth(tones);
-                nLed = voiceLead(led, nLed, tonic + root + oct, tones, n, tonic + oct, tonic + oct + 19, v);
-                for (int k = 0; k < nLed; ++k) led[k] = v[k];
-                ledBar = bar;
-                ledNotch = notch;
-            }
-            for (int k = 0; k < nLed; ++k) out[k] = led[k];
-            spreadVoicing(out, nLed, g.prog.spread);
-            return nLed;
-        }
-        const int low = degreeNote(tonic, pj.scale, notch), n = kChords[chord].count;
-        if (n < kTriad) return chordNotes(low, chord, inv, spread, out);
-        int tones[kMaxChordNotes];
-        diatonicChord(pj.scale, notch, n, tones);
-        if (n == kMaxChordNotes && !g.flatNinths) easeNinth(tones);
-        return voiceChord(low, tones, n, inv, spread, out);
-    }
-};
-}  // namespace
-
 void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane, const ChordPlace& chords, bool fill, int energy, int first, int n, NoteSlide out[][kMaxChordNotes]) {
     for (int c = 0; c < n; ++c) for (int k = 0; k < kMaxChordNotes; ++k) out[c][k] = NoteSlide();
     const LaneHead& ln = g.lanes[lane];
@@ -107,7 +55,7 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
     };
     const Follow f = Harmony::followOf(ln, s.role);
     const uint8_t rate = ownRate(ln);
-    Followed tones{pj, g, ln, chords};
+    LaneNotes tones(pj, g, ln, chords);
     constexpr int kShown = 2, kLaps = kShown + 2;   // the lane twice, to be where it is when it comes round, the pass that is shown, and the one its last notes go on into
     const auto songStep = [&](int lap, int i) {
         const int own = (lap - kShown) * ln.len + i;
@@ -120,22 +68,18 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
         int lap = 0, led[kMaxChordNotes];
         while (songStep(lap, 0) > from) --lap;
         for (; lap < 0; ++lap) for (int i = 0; i < ln.len; ++i)
-            if (chordOf(i) && songStep(lap, i) >= from && sounds(i)) tones.notes(f, songStep(lap, i), stepAt(g, lane, i).note, chordOf(i), 0, 0, led);
+            if (chordOf(i) && songStep(lap, i) >= from && sounds(i)) tones.at(f, songStep(lap, i), stepAt(g, lane, i).note, chordOf(i), 0, 0, led);
     }
     for (int lap = 0; lap < kLaps; ++lap) for (int i = 0; i < ln.len; ++i) {
         if (!sounds(i)) continue;
         const StepCore& st = stepAt(g, lane, i);
-        int locks0 = 0, midi[kMaxChordNotes], seen[kMaxChordNotes], notes = 1, drawn = 1;
+        int locks0 = 0, midi[kMaxChordNotes], seen[kMaxChordNotes], notes, drawn;
         const int pos = stepPos(lane, i), nLocks = findLocks(g, pos, &locks0), inv = lockValue(g, pos, lockKeyOfStep(LS_INV), 0), spread = lockValue(g, pos, lockKeyOfStep(LS_SPREAD), 0);
         int chord = chordOf(i);
         if (rootOnly(s, lib, &g.locks[locks0], nLocks) != RootOnly::No || takesChord(s, &g.locks[locks0], nLocks)) chord = 0;
-        seen[0] = drawnPitch(pj, ln, st.note);
-        if (chord) {
-            drawn = chordNotes(ln.root + st.note, chord, inv, spread, seen);
-            for (int k = 0; k < drawn; ++k) seen[k] = clampi(scaleNote(seen[k], pj.key, pj.scale), 0, 127);
-        }
+        drawn = drawnNotes(pj, g, lane, st.note, chord, inv, spread, seen);
         if (f == Follow::Free) { notes = drawn; for (int k = 0; k < notes; ++k) midi[k] = seen[k]; }
-        else notes = tones.notes(f, songStep(lap, i), st.note, chord, inv, spread, midi);
+        else notes = tones.at(f, songStep(lap, i), st.note, chord, inv, spread, midi);
         const int hits = ratchet(st), share = kSlideUnits / hits, gate = gateLen(st.gate) * cap::kTicksPerStep;
         // a step before its line starts while the step before it still holds its locks (Sequencer::play lets go of them at the line)
         const int micro = rate == PR_DOUBLE ? st.micro / 2 * 2 : st.micro;   // (whole ticks: Sequencer::speedLane)

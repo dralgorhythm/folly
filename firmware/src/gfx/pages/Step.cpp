@@ -143,13 +143,10 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, const S
     const bool smp = samplerOf(pj, li), heard = playsOwnSteps(ln);   // (a lane that plays something else: its steps are outlines)
     // a step's notes, in semitones over the lane's root; returns how many
     auto notesOf = [&](const StepView& st, int* out) {
-        if (st.chord && !smp) {
-            const int n = stepPitches(pj, ln, smp, st, out);
-            for (int k = 0; k < n; ++k) out[k] -= ln.root;
-            return n;
-        }
-        out[0] = smp ? st.c.note : drawnPitch(pj, ln, st.c.note) - ln.root;
-        return 1;
+        if (smp) { out[0] = st.c.note; return 1; }
+        const int n = stepPitches(pj, g, li, smp, st, out);
+        for (int k = 0; k < n; ++k) out[k] -= ln.root;
+        return n;
     };
     // the field's reach: two octaves up from the octave of the page's lowest note (a sampler: one either side of its own pitch), or as many as it takes
     int lo = 0, hi = 0, notes[kMaxChordNotes];
@@ -167,7 +164,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, const S
     constexpr int kOctave = 12, kReach = 2 * kOctave;   // semitones
     int base = floorDiv(lo, kOctave) * kOctave;
     if (smp && lo >= -kOctave && hi <= kOctave) base = -kOctave;
-    const int span = (hi - base > kReach ? (hi - base + kOctave - 1) / kOctave * kOctave : kReach);
+    const int span = hi - base > kReach ? hi - base + 2 : kReach;   // (a row or two over a line that takes more: its highest note, loud, is drawn whole)
     --base;   // a row to spare under the lowest octave: a loud note at its foot is drawn whole
     const int rows = span + 2;
     auto rowTop = [&](int semis) { return kBot - (kBot - kTop) * (clampi(semis, base, base + rows - 1) - base + 1) / rows; };
@@ -187,7 +184,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, const S
         if (mod(semis, kOctave) == 0) {
             cv.fill(kColX, y + h - 1, kCols * kPitch - 6, 1, kTabLine);
             Text t;
-            if (smp) t.sgn(semis); else noteName(t, ln.root + semis, pj);
+            if (smp) t.sgn(semis); else if (stepFollow(ln) != Follow::Chord) noteName(t, ln.root + semis, pj);   // (there a name would be one chord's)
             cv.text(F::kMono400_16, 20, clampi(y + h / 2 - 11, kTop, kBot - 21), t.c_str(), kDim);
         }
     }
@@ -231,7 +228,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, const S
         const int off = st.c.micro + leanOf(pj, ln, li), nudged = line + off * kPitch / cap::kTicksPerStep, seen = kColX - own / 2, x = nudged < seen ? seen : nudged;   // (the first step, early: half of it stays on the field)
         const int loud = 6 + liftOf(tp, ln).of(s0 + c, st.c.vel) * 18 / 127, h = n > 1 ? loud * 2 / 3 : loud, top = noteY(notes[n - 1]) - h / 2;
         const uint32_t col = s0 + c == ph ? mix(kWhite, lc, 150) : mix(lc, kScreenBg, 90 + st.c.vel * 165 / 127);   // sounding: it lights up
-        const float down = (float)(rowTop(notes[0]) - rowTop(notes[0] + kOctave)) / (float)kOctave;   // px a semitone
+        const float down = (float)(kBot - kTop) / (float)rows;   // px a semitone
         const auto startOf = [&](int k) {   // the height a note comes from: its own, or, bending, the one before's
             const NoteSlide& s = slides.note[c][k];
             return (float)noteY(notes[k]) + (s.on ? ((float)(ln.root + notes[k]) - s.from) * down * joins : 0.0f);
@@ -310,10 +307,10 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, const S
             else if (smp) t.sgn(st.c.note);
             else {
                 Text note, chord;
-                if (stepPitch(pj, ln, st.c.note) >= 0) noteName(note, stepPitch(pj, ln, st.c.note), pj); else note.sgn(st.c.note);
+                if (stepPitch(pj, ln, st.c.note) >= 0) noteName(note, stepPitch(pj, ln, st.c.note), pj);   // (a CHORD lane: its tone is its name)
                 if (st.chord) chord.ch(' ').add(kChords[st.chord].name);
                 const auto fits = [&](const Text& more) { return Canvas::measure(F::kDisplay600_16, t.c_str()) + Canvas::measure(F::kDisplay600_16, more.c_str()) <= kFootW; };
-                if (!stepDegree(pj, ln, st.c.note, t)) t.clear(); else t.ch(' ');
+                if (!stepDegree(pj, ln, st.c.note, t)) t.clear(); else if (!note.empty()) t.ch(' ');
                 if (!fits(note)) t.clear();   // what there is room for, its note first
                 t.add(note.c_str());
                 if (fits(chord)) t.add(chord.c_str());
@@ -368,7 +365,9 @@ static void drawSlideLine(Canvas& cv, const Ui& ui, const TransportView& tp, con
         const StepView st = stepView(g, ui.sel(), s0 + c, tp.fill, false);
         lit[c] = st.on;
         if (!st.on || belowWindow(st.c, energy) || aboveWindow(st.c, energy) || !condPlays(st.c.cond, energy)) continue;
-        note[c] = drawnPitch(ui.project(), ln, st.c.note);
+        int all[kMaxChordNotes];
+        stepPitches(ui.project(), g, ui.sel(), false, st, all);
+        note[c] = all[0];
         lo = note[c] < lo ? note[c] : lo;
         hi = note[c] > hi ? note[c] : hi;
     }

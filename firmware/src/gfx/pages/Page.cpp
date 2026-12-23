@@ -1,5 +1,7 @@
 #include "gfx/pages/Page.h"
 
+#include "app/LaneNotes.h"
+
 namespace gfx::page {
 
 StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
@@ -32,10 +34,11 @@ void sampleName(Text& t, const Ui& ui, int lane) {
 }
 int slcMode(const Project& pj, int lane) { return pj.sounds[lane].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE]; }
 
-// the notes a step plays: its chord on the lane's root, in the project's scale (a sampler: semitones), as the sequencer works them out
-int stepPitches(const Project& pj, const LaneHead& l, bool smp, const StepView& st, int* out) {
-    const int n = chordNotes((smp ? 0 : l.root) + st.c.note, st.chord, st.inv, st.spread, out);
-    for (int i = 0; i < n; ++i) out[i] = smp ? clampi(out[i], -48, 48) : clampi(scaleNote(out[i], pj.key, pj.scale), 0, 127);
+// the notes a step plays, where a picture puts them (a synth: drawnNotes; a sampler: semitones)
+int stepPitches(const Project& pj, const Ground& g, int lane, bool smp, const StepView& st, int* out) {
+    if (!smp) return drawnNotes(pj, g, lane, st.c.note, st.chord, st.inv, st.spread, out);
+    const int n = chordNotes(st.c.note, st.chord, st.inv, st.spread, out);
+    for (int i = 0; i < n; ++i) out[i] = clampi(out[i], -48, 48);
     return n;
 }
 
