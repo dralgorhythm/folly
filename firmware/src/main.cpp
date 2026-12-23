@@ -175,6 +175,13 @@ static void checkCardPiece() {
     going = more;
 }
 
+// The preset index, after a start with new sounds on the card: under the kept work's rule (Ui::keepWork). A key pressed while it is written waits, as at a stop
+static void keepPresetIndex() {
+    const uint32_t touched = board::input.activityMs();
+    if (gRun || transport.playing || rendering || recording() || ui->exporting() || board::card.reading() || HAL_GetTick() - touched < 800) return;
+    if (board::card.keepIndex()) gKeep.inPass = true;   // (NEMDIAG's keep_pass_ms_max: with keeps=0 it is this one)
+}
+
 static void syncOut(bool pulse, bool gate) {
     SYNC_OUT_PULSE_GPIO_Port->BSRR = pulse ? SYNC_OUT_PULSE_Pin : (uint32_t)SYNC_OUT_PULSE_Pin << 16;
     SYNC_OUT_GATE_GPIO_Port->BSRR = gate ? SYNC_OUT_GATE_Pin : (uint32_t)SYNC_OUT_GATE_Pin << 16;
@@ -520,6 +527,7 @@ int main() {
         board::keepLanesSounding();
         keepPiece();
         if (!board::nextKit()) checkCardPiece();
+        keepPresetIndex();
         const bool due = now - lastSamples >= 200;
         if (due && !rendering) { lastSamples = now; board::loadNeededWaves(); }
         if ((due || board::card.reading()) && !rendering) board::loadNeededSamples();   // (a render has what it can have, and must not lose a sample midway)

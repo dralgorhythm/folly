@@ -913,7 +913,17 @@ static void testEngines() {
        "and loads back on a DRUM sound from the index and its file");
 }
 
-int main() {
+// Whose each number is, as ranges, for tools/preset_owner_lint.py --against
+static int printOwners() {
+    const char* const names[] = {"none", "factory", "built in", "player"};   // (in PresetOwner's order)
+    int from = 0;
+    for (int id = 0; id <= 65535; ++id)
+        if (id == 65535 || presetOwner(id + 1) != presetOwner(id)) { printf("%d %d %s\n", from, id, names[(int)presetOwner(id)]); from = id + 1; }
+    return 0;
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1 && strcmp(argv[1], "--owners") == 0) return printOwners();
     gMem = new PresetInfo[kPresetCap];
     freshLibrary();
     gBuiltins = presetCount();
