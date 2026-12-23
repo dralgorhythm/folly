@@ -177,9 +177,9 @@ const int kDrumHits[kDrumLanes][4] = {{4, 5, 3, 8}, {2, 2, 2, 3}, {7, 9, 6, 11}}
 constexpr int kDb100 = -42;   // a part and a lane at 100 of 127: -4.2 dB
 
 void defaultKit(Project& pj) {
-    Patch a = synth(fp::NEW_L1, 2), b = synth(fp::NEW_L4, 1), d = drums();
-    put(pj, {0, 1, 2}, a, 1, kDb100);
-    put(pj, {3, 4, 5, 6}, b, 1, kDb100);
+    put(pj, {0, 1, 2}, synth(fp::NEW_L1, 2), 1, kDb100);   // one sound at a time on the stack
+    put(pj, {3, 4, 5, 6}, synth(fp::NEW_L4, 1), 1, kDb100);
+    Patch d = drums();
     put(pj, {7, 8, 9}, d, 2, kDb100);
     for (int j = 0; j < kDrumLanes; ++j) sampled(pj, 7 + j, kDrumSample[j], pages(d.s)[lanePageIndex(PG_SMP)][7], kDrumSample[j] == HAT_CLOSED);
 }
@@ -251,15 +251,18 @@ void demoV0(Project& pj) {
     pj.bpm = 116;
     pj.swing = 0;
 
-    Patch bass = synth(fp::DEMO_SET_L7, 2);
-    Patch stab = synth(fp::DEMO_V0_L4, 1);
-    stab.send[DELAY] = 30;
-    stab.send[REVERB] = 40;
-    Patch kit = drums();
-    kit.send[REVERB] = 12;
-    put(pj, 0, bass, 1, -26);              // -2.6 dB
-    put(pj, {3, 5, 6}, stab, 1, -105);     // -10.5 dB: lane 4 plays it; 6 and 7 hold silent copies
-    put(pj, {1, 2, 4, 7, 8, 9}, kit, 2, kDb100);
+    put(pj, 0, synth(fp::DEMO_SET_L7, 2), 1, -26);   // -2.6 dB
+    {
+        Patch stab = synth(fp::DEMO_V0_L4, 1);
+        stab.send[DELAY] = 30;
+        stab.send[REVERB] = 40;
+        put(pj, {3, 5, 6}, stab, 1, -105);     // -10.5 dB: lane 4 plays it; 6 and 7 hold silent copies
+    }
+    {
+        Patch kit = drums();
+        kit.send[REVERB] = 12;
+        put(pj, {1, 2, 4, 7, 8, 9}, kit, 2, kDb100);
+    }
     sampled(pj, 1, RIM, 76);
     sampled(pj, 2, CONGA, 92);
     sampled(pj, 4, SWEEP, 64);
