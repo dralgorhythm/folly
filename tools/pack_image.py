@@ -4,7 +4,7 @@ some code) behind the firmware image, and checks it.
 
     tools/pack_image.py ELF            the build runs this: adds it, packed, to the end of the .bin beside ELF, and fails if that is more than the flash
     tools/pack_image.py ELF --check    fails when an interrupt can reach packed code or a packed table (it may cut in before the unpacking, and must not
-                                       wait for SDRAM), or a static constructor can, and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
+                                       wait for SDRAM), or a static constructor or what main() calls before the unpacking can, and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
                                        but what the linker made (needs `pip install unicorn`). Warns when its part of the SDRAM is nearly full
 
 The packed form: a CRC-32, then LZMA (Python's own, no header). memory/Packed.cpp is the other end: change both or neither.
@@ -15,6 +15,7 @@ import stack_check
 
 LC, LP, PB = 3, 1, 1
 EARLY = r"^_GLOBAL__sub_I_|(IRQHandler|Fault_Handler|NMI_Handler|SysTick_Handler|HAL_\w+Callback|Error_Handler)$"   # the interrupts, and the static constructors, which run before the unpacking
+UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
 NEARLY_FULL = 0.9    # of PACKED_BYTES: every new text goes there, and past its end nothing links
 STUCK = 60_000_000   # microseconds the emulated unpacking may take (3 s on a slow machine)
@@ -52,7 +53,7 @@ def reached(elf):
     image.link()
     at = symbols(elf)
     packed = lambda a: at["_spacked"] <= a < at["_epacked"]
-    way = {f: (n,) for f, n in image.name.items() if re.search(EARLY, n)}
+    way = {f: (n,) for f, n in image.name.items() if re.search(EARLY, n)} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
     todo, code = list(way), []
     while todo:
         f = todo.pop()
@@ -66,7 +67,7 @@ def reached(elf):
     table = {a: n for n, a in at.items() if packed(a) and n != "_spacked"}   # (a text has no name of its own: an interrupt may hold a pointer to one)
     held = tables(elf)
     found, seen = set(), set()
-    todo = [(f, a) for f, a in named(elf) if f in way]
+    todo = [(f, a) for f, a in named(elf) if f in way and (f, a) != (at[UNPACK], at["_spacked"])]   # (where it writes to)
     while todo:
         f, a = todo.pop()
         if a in table:
@@ -75,6 +76,16 @@ def reached(elf):
             seen.add((f, a))
             todo += [(f, b) for b in held.get(a, ())]
     return code, sorted(found)
+
+
+def before(elf):
+    """What main() calls up to and with memory::unpack()."""
+    text = subprocess.run(["arm-none-eabi-objdump", "-d", "--no-show-raw-insn", "--disassemble=main", elf], capture_output=True, text=True, check=True).stdout
+    calls = re.findall(r"\tblx?\t([0-9a-f]+) <(.+)>", text)
+    names = [n for _, n in calls]
+    if UNPACK not in names:
+        sys.exit("FAIL main() does not call memory::unpack() itself: tools/pack_image.py cannot tell what runs before it")
+    return [int(a, 16) for a, _ in calls[:names.index(UNPACK) + 1]]
 
 
 def tables(elf):
@@ -118,7 +129,7 @@ def unpacked(elf):
     back = 0x24000000   # it returns here, and the run ends
     mu.reg_write(r.UC_ARM_REG_SP, STACK)
     mu.reg_write(r.UC_ARM_REG_LR, back | 1)
-    mu.emu_start(at["_ZN6memory6unpackEv"] | 1, back, timeout=STUCK)
+    mu.emu_start(at[UNPACK] | 1, back, timeout=STUCK)
     if mu.reg_read(r.UC_ARM_REG_PC) != back:
         return b"", ran[0]
     return bytes(mu.mem_read(at["_spacked"], at["_epacked"] - at["_spacked"])), ran[0]
@@ -132,9 +143,9 @@ def check(elf):
         print("::warning::What is unpacked to SDRAM nearly fills its part: double PACKED_BYTES in firmware/CMakeLists.txt before it stops linking")
     code, read = reached(elf)
     for way in code:
-        print("FAIL an interrupt or a static constructor reaches packed code: " + " -> ".join(n[:60] for n in way))
+        print("FAIL packed code is reached by an interrupt, or before it is unpacked: " + " -> ".join(n[:60] for n in way))
     for f, t in read:
-        print(f"FAIL an interrupt or a static constructor reads a packed table: {f[:90]} names {t}")
+        print(f"FAIL a packed table is read by an interrupt, or before it is unpacked: {f[:90]} names {t}")
     if code or read:
         print("Take it out of .packed (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_code.ld).")
         return 1

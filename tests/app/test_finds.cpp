@@ -5,7 +5,11 @@
 #include <set>
 
 #include "ScreenStates.h"
+#include "app/LedRules.h"
+#include "board/Lcd.h"
 #include "engines/ColourParams.h"
+#include "gfx/fonts/Fonts.h"
+#include "views/WorldView.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
@@ -253,11 +257,139 @@ void theTable() {
     }
 }
 
+// ---- the page, INFO's third face
+const gfx::BackdropShelf& withBeach() {   // the card's pictures and FINDS' two (content/art)
+    static gfx::BackdropShelf shelf = testBackdrops();
+    static std::vector<uint8_t> bytes[2];   // count-ok: the beach, and its things
+    static bool loaded = false;
+    if (loaded) return shelf;
+    loaded = true;
+    const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../../content/art/";
+    const std::pair<const char*, int> files[] = {{"finds_beach.nbd", core::unit::FindsBeach}, {"finds_beach_cast.nbd", core::unit::FindsBeach + gfx::kCast}};
+    for (int i = 0; i < 2; ++i) {
+        std::ifstream f(dir + files[i].first, std::ios::binary);
+        bytes[i].assign(std::istreambuf_iterator<char>(f), {});
+        const bool read = shelf.count < cap::kBackdrops && gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), shelf.bd[shelf.count]);
+        ok(read, std::string(files[i].first) + " is a stored picture");
+        if (read) shelf.world[shelf.count++] = (core::UnitId)files[i].second;
+    }
+    return shelf;
+}
+
+using Shot = std::vector<uint16_t>;
+Shot shot(Rig& r, size_t* used = nullptr) {
+    static uint8_t arena[gfx::kFrameArenaBytes];
+    Shot px((size_t)gfx::kWidth * gfx::kHeight);
+    gfx::Canvas cv(arena, sizeof(arena));
+    r.ui->settle();
+    gfx::drawScreen(cv, *r.ui);
+    for (int y = 0; y < gfx::kHeight; y += board::Lcd::kStripRows) cv.raster(&px[(size_t)y * gfx::kWidth], y, board::Lcd::kStripRows);
+    ok(!cv.overflowed(), "the page fits its list");
+    if (used) *used = cv.used();
+    return px;
+}
+std::string keep;   // a folder to write the shots to (the first argument)
+void write(const std::string& name, const Shot& px) {
+    if (keep.empty()) return;
+    std::ofstream f(keep + "/" + name + ".ppm", std::ios::binary);
+    f << "P6\n" << gfx::kWidth << " " << gfx::kHeight << "\n255\n";
+    for (const uint16_t p : px) { f.put((char)((p >> 11) * 255 / 31)); f.put((char)((p >> 5 & 63) * 255 / 63)); f.put((char)((p & 31) * 255 / 31)); }
+}
+int differ(const Shot& a, const Shot& b, int x0 = 0, int y0 = 60, int x1 = gfx::kWidth, int y1 = 440) {   // pixels of the scene, between the knobs and the pill
+    int n = 0;
+    for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) n += a[(size_t)y * gfx::kWidth + x] != b[(size_t)y * gfx::kWidth + x];
+    return n;
+}
+std::unique_ptr<Rig> opened(const std::string& file) {   // FINDS on screen, with what `file` says found
+    auto r = std::make_unique<Rig>();
+    views::setBackdrops(&withBeach());
+    r->sv.finds = file;
+    r->ui->readControllers();
+    r->key(Key::Info);
+    r->key(Key::Right);
+    r->key(Key::Right);
+    wait(*r, 1500);
+    return r;
+}
+std::string all(int but = -1) {
+    std::string s;
+    for (int i = 0; i < kFinds; ++i) if (i != but) s += std::to_string(kFindRows[i].id) + " NIGHT BUS\n";
+    return s;
+}
+
+void thePage() {
+    auto none = opened(""), full = opened(all()), some = opened("2 VELVET\n8 PORCH LIGHT\n3 NIGHT BUS\n");
+    ok(none->ui->onFinds() && none->ui->faces() == 3, "INFO, then the arrow twice, is FINDS");
+    size_t used = 0;
+    const Shot empty = shot(*none);
+    write("none", empty);
+    write("some", shot(*some));
+    const Shot whole = shot(*full, &used);
+    write("full", whole);
+    printf("  FINDS with all of it found: %zu bytes of display list\n", used);
+    ok(used < gfx::kFrameArenaBytes / 2, "and well within the board's");
+    {   // nothing found: a still picture, and no drawing for nothing
+        const uint32_t rev = none->ui->revision();
+        wait(*none, 25000);
+        ok(none->ui->revision() == rev && !differ(empty, shot(*none)), "with nothing found nothing moves");
+    }
+    for (int i = 0; i < kFinds; ++i) {   // each lane key picks its thing; there it is, and it moves at once
+        const std::string n = kFindRows[i].name;
+        none->ui->layerDown(i); none->ui->layerUp(i);
+        full->ui->layerDown(i); full->ui->layerUp(i);
+        ok(none->ui->findsPage().picked() == i && full->ui->findsPage().picked() == i, "its lane key picks " + n);
+        const Shot dim = shot(*none), lit = shot(*full);
+        ok(differ(dim, lit) > 200, n + " found is another picture");
+        ok(i == 0 || differ(dim, empty) > 60, n + " picked has its outline");
+        write("dim_" + n, dim);
+        Shot was = lit;
+        int moved = 0;
+        for (int k = 0; k < 20; ++k) { wait(*full, 100); const Shot now = shot(*full); moved += differ(was, now) > 0; was = now; }
+        ok(moved > 8, n + " moves at once: " + std::to_string(moved));
+        auto lack = opened(all(i));
+        ok(leds::laneKeys(leds::ledView(*lack->ui, 0)) == (0xff & ~(1u << i)), n + "'s lane light is out until it is found");
+        ok(gfx::Canvas::measure(gfx::fonts::kMono400_16, kFindRows[i].hint) <= 365, n + "'s hint fits its plate");
+    }
+    {   // hours open: nothing leaves the picture or jumps
+        Shot was = shot(*full);
+        int most = 0;
+        for (int hour = 0; hour < 3; ++hour) {
+            full->sv.now += 3600000;
+            was = shot(*full);
+            for (int k = 0; k < 60; ++k) { wait(*full, 40); const Shot now = shot(*full); const int d = differ(was, now); most = d > most ? d : most; was = now; }
+        }
+        ok(most < 45000, "from one picture to the next only what moves changes: " + std::to_string(most));
+        write("later", was);
+    }
+    {   // the knob goes through them, and stops at the ends
+        for (int i = 0; i < 12; ++i) full->ui->turn(1, -1);
+        ok(full->ui->findsPage().picked() == 0, "FIND stops at the first");
+        for (int i = 0; i < 12; ++i) full->ui->turn(1, 1);
+        ok(full->ui->findsPage().picked() == kFinds - 1, "and at the last");
+    }
+    {   // told while the page is closed: it comes up when the page is opened
+        auto r = plain();
+        views::setBackdrops(&withBeach());
+        does(*r, BUOY);
+        bars(*r, 5);
+        ok(foundIn(*r) == std::set<int>{BUOY}, "the buoy is found");
+        r->key(Key::Info); r->key(Key::Right); r->key(Key::Right);
+        const uint32_t now = r->sv.now;
+        const FindsMode& page = r->ui->findsPage();
+        ok(page.picked() == BUOY && page.shown(BUOY, now) < 0.2f && page.shown(BUOY, now + 1000) == 1.0f, "and comes up, picked, when FINDS is opened");
+        r->key(Key::Right); r->key(Key::Left);
+        ok(page.shown(BUOY, r->sv.now) == 1.0f, "once");
+    }
+    views::setBackdrops(&testBackdrops());
+}
+
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {   // finds_test [folder for pictures of the page]
+    if (argc > 1) keep = argv[1];
     theTable();
     theFile();
+    thePage();
     eachOnce();
     notForNothing();
     keysAlone();

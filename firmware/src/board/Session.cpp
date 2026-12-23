@@ -181,11 +181,10 @@ const SessionRun kK11[] = {
     {"worlds full mix", 520, SessionScene::Worlds, 1, LoadWorlds, 600, 4000, FxFull},
     {"the demo, three laps", 520, SessionScene::Kept, 1, LoadShow, 600, 4000},
 };
-constexpr int kK10Runs = (int)(sizeof(kK10) / sizeof(kK10[0]));
-constexpr const char *kK10Then = "K10A", *kK10Waits = "_next/Drumboy_Pro_Fw_K10A.bin", *kK10Root = "Drumboy_Pro_Fw_K10A.bin";
-struct Table { const char* id; const SessionRun* runs; int count; };
+struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's second build plays that one next
 #define DBOY_TABLE(id, t) {id, t, (int)(sizeof(t) / sizeof(t[0]))}
-const Table kTables[] = {{kK10Then, kK10 + 1, kK10Runs - 1}, DBOY_TABLE("K10", kK10), DBOY_TABLE("K11", kK11),   // (before K1: a name is found by how it begins)
+#define DBOY_TWO_BUILDS(id, t) {id "A", t + 1, (int)(sizeof(t) / sizeof(t[0])) - 1}, {id, t, (int)(sizeof(t) / sizeof(t[0])), id "A"}   // the second: the same runs without the hands
+const Table kTables[] = {DBOY_TWO_BUILDS("K10", kK10), DBOY_TWO_BUILDS("K11", kK11),   // (before K1: a name is found by how it begins)
                          DBOY_TABLE("K9", kK9), DBOY_TABLE("K8", kK8), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};
 const Table* gTable = &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1];   // K0
@@ -211,10 +210,15 @@ bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next
         if (strncmp(t, tb.id, strlen(tb.id)) == 0) { gTable = &tb; return true; }
     return false;   // not a session this build knows
 }
-// The session is over: what NEMRUN.TXT says then. K10 goes on with its other build, if the card has it: the bootloader installs what is in the root.
+// The session is over: what NEMRUN.TXT says then. A card with two builds goes on with the second: the bootloader installs what is in the root.
 int sessionEnd(char* t, size_t cap) {
-    const bool next = gTable->runs == kK10 && card.moveFile(kK10Waits, kK10Root);
-    return next ? snprintf(t, cap, "%s\r\n", kK10Then) : snprintf(t, cap, "%s done\r\n", gTable->id);
+    char waits[40], root[40];
+    if (gTable->then) {
+        snprintf(waits, sizeof(waits), "_next/Drumboy_Pro_Fw_%s.bin", gTable->then);
+        snprintf(root, sizeof(root), "Drumboy_Pro_Fw_%s.bin", gTable->then);
+        if (card.moveFile(waits, root)) return snprintf(t, cap, "%s\r\n", gTable->then);
+    }
+    return snprintf(t, cap, "%s done\r\n", gTable->id);
 }
 void saySkipped(int run) {
     char h[80];
@@ -282,7 +286,8 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
         gAwaitPower = true;   // the backup registers stay set: a power-off clears them
         return &r;
     }
-    if (kPackedCode && strcmp(gTable->id, kK10Then) == 0 && !gPoweredOn) {   // the bootloader did not see the plain build after a reset: it will after a power cycle
+    const size_t idLen = strlen(gTable->id);
+    if (!kSecondBuild && gTable->id[idLen - 1] == 'A' && !gPoweredOn) {   // the bootloader did not see the second build after a reset: it will after a power cycle
         gAwaitPower = true;
         return &r;
     }
