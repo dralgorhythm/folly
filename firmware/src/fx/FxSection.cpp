@@ -102,7 +102,7 @@ void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     byp_[CHORUS].set(off(degFx_, cost::Action::ChorusOff) ? 0.0f : 1.0f);
     comp_.set(k[0] != 0 && !off(degFx_, cost::Action::CompOff), R(FX_COMP, k, 1), (float)compRatio(k[2]), R(FX_COMP, k, 3), R(FX_COMP, k, 4), R(FX_COMP, k, 5), R(FX_COMP, k, 6) / 100.0f,
               R(FX_COMP, k, 7));
-    duck_.set(R(FX_COMP, k, kFxDuckRelease), R(FX_COMP, k, kFxDuckDepth) / 100.0f);
+    duck_.set(R(FX_COMP, k, kFxDuckRelease), R(FX_COMP, k, kFxDuckDepth) / 100.0f, R(FX_COMP, k, kFxFollow) / 100.0f);
     for (int p = 0; p < kSounds; ++p) {
         const int16_t* a = fx.amp[p];
         AmpSettings& st = ampSet_[p];
@@ -171,7 +171,7 @@ bool FxSection::active() const {
     // PUNCH: filtering or looping; REPEAT in the slot records the mix all the time (it grabs what just played)
     if (punch_.running() || punch_.model() == FxPunch::REPEAT) return true;
     if (!(width_.held() && width_.cur == 1.0f) || width_.tgt != 1.0f) return true;   // the master WIDTH off its centre (or gliding home)
-    if (ducking()) return true;
+    if (ducking() || unheard()) return true;
     return tone_.running() || comp_.running();
 }
 
@@ -236,11 +236,14 @@ void FxSection::setInsertOn(int part, bool on) {
 
 void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base) {
     float duckEnv[kChunk];
-    const bool ducking = duck_.render(duckEnv, base, n);   // (false at rest: then nothing below reads it)
+    const bool keyed = (sounding >> duckKey_) & 1u;
+    const bool ducking = duck_.render(duckEnv, base, n, keyed ? partL[duckKey_] : nullptr, partR[duckKey_]);   // (false at rest: then nothing below reads it)
+    const int kept = unheard() ? duckKey_ : -1;
     int live[kSounds], nLive = 0;   // the parts with anything in their buffers: most of the seven are silent at any moment
     const uint32_t tMix = cyc_ ? cyc_() : 0;
     uint32_t ampC = 0;
     for (int p = 0; p < kSounds; ++p) {
+        if (p == kept) continue;
         const int slot = slotOf_[p];
         if (slot >= 0 && amp_[slot].running()) {
             const uint32_t t0 = cyc_ ? cyc_() : 0;
