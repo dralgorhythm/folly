@@ -790,6 +790,51 @@ static double testKitCutsNoStep(SampleLib* lib, uint8_t fxOff, int root) {
     return peak(bar - 2, bar) / peak(bar - near, bar);   // (the old sound goes within a block of the line)
 }
 
+// A sample still ringing when a kit comes in stays as loud as it was, however far up the kit turns its lane, and there is no step where it lands.
+static void testRingsOverAKit(SampleLib* lib, core::UnitId to, uint8_t fxOff) {
+    constexpr int kFrames = 44100;
+    static std::vector<int16_t> tone(kFrames * 8);
+    for (size_t i = 0; i < tone.size(); ++i) tone[i] = (int16_t)(8000.0 * std::sin(6.283185307 * 110.0 * (double)i / 44100.0));
+    const std::unique_ptr<SampleLib> own(new SampleLib(*lib));
+    for (int i = 0; i < own->count; ++i) { own->items[i].data = tone.data(); own->items[i].length = (uint32_t)tone.size(); own->items[i].rate = 44100; }   // (whichever the lane plays)
+    InstRig r(own.get());
+    Project& pj = *r.pj;
+    makeNewProject(pj);
+    pj.sounds[0] = pj.sounds[kLanes - 1];   // (a new song's last lane is a sample's)
+    for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 0;
+    for (Ground& g : pj.grounds) { g.bars = 1; g.fxOff = fxOff; }
+    stepAt(pj.grounds[0], 0, 0).flags |= kStepOn;
+    const std::unique_ptr<Kit> staged(new Kit), home(new Kit);
+    staged->fx = pj.fx;
+    staged->kit = 1;
+    for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
+    if (to != core::unit::Sampler) makeSound(staged->sounds[0], to, engines::paramsOf);
+    staged->sounds[0].colour[engines::colour::LEVEL] = 60;    // tenths of a dB
+    pj.sounds[0].colour[engines::colour::LEVEL] = -200;
+    pj.rowLen = 0;
+    pj.nRowEvents = 0;
+    pj.moves.n = 0;
+    rowSlotInsert(pj, 0, 0);
+    rowSlotInsert(pj, 1, 1);
+    pj.row[1].kit = 2;
+    r.tp.kit.staged = staged.get();
+    r.tp.songKit.home = home.get();
+    r.tp.songKit.ready = 2;
+    r.tp.startRow = 0;
+    r.tp.songPlaying = 1;
+    r.tp.playing = 1;
+    r.tp.playGen = 1;
+    const size_t bar = (size_t)(4 * 60.0 / pj.bpm * 44100.0), near = 2205;
+    r.run((int)(bar * 5 / 4 / 32));
+    const auto peak = [&](size_t from, size_t till) { double most = 0; for (size_t i = from; i < till; ++i) most = std::max(most, std::fabs((double)r.L[i])); return most; };
+    const auto bend = [&](size_t from, size_t till) { double most = 0; for (size_t i = from; i < till; ++i) most = std::max(most, std::fabs((double)r.L[i] - 2.0 * r.L[i - 1] + r.L[i - 2])); return most; };
+    const double was = peak(bar - near, bar), now = peak(bar, bar + near);
+    const std::string where = std::string(to == core::unit::Sampler ? "sample to sample" : "sample to PRISM") + (fxOff ? ", effects off: " : ": ");
+    ok(pj.sounds[0].colour[engines::colour::LEVEL] == 60 && was > 1e-3, "(a sample rings, and the kit lands)");
+    ok(now < 1.05 * was, where + "it rings on no louder: " + std::to_string(now / was));
+    if (to == core::unit::Sampler) ok(now > 0.95 * was && bend(bar - 64, bar + near) < 1.5 * bend(bar - near, bar - 64), where + "and without a step: " + std::to_string(bend(bar - 64, bar + near) / bend(bar - near, bar - 64)));
+}
+
 // Effects off for one Ground (M23): Ground 1 with all of them off sounds as a project that uses none, Ground 2 plays them.
 static void testFxOff(SampleLib* lib) {
     const auto render = [&](uint8_t off, bool dry, int ground) {
@@ -4075,6 +4120,7 @@ int main() {
     testKitLevelDownbeat(&lib, core::unit::Prism);
     testKitLevelDownbeat(&lib, core::unit::Sampler);
     testLoudWithAllLanes(&lib);
+    for (const uint8_t fxOff : {0, 0xFF}) for (const core::UnitId to : {core::unit::Sampler, core::unit::Prism}) testRingsOverAKit(&lib, to, fxOff);
     for (const uint8_t fxOff : {0, 0xFF}) {
         double high = 0;
         for (const int root : {45, 48, 52}) high = std::max(high, testKitCutsNoStep(&lib, fxOff, root));
