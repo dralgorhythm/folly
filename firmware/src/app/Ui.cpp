@@ -263,8 +263,8 @@ void Ui::easedFx(int16_t* v, int n, int view) const {
 }
 
 void Ui::easedSlot(int16_t* v) const {
-    const fx::lane::EffectDesc* const d = slotPages_.desc();
-    ease_.to(v, d->nParams, 1u << 28 | (uint32_t)d->id << 8 | (uint32_t)slotPages_.place() << 4 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return d->params[i].list != nullptr; });
+    const fx::lane::EffectDesc* const d = slotPages_.onShow();
+    ease_.to(v, d->nParams, 1u << 28 | (uint32_t)d->id << 8 | (uint32_t)slotPages_.place() << 4 | (uint32_t)ps.sel, clock_.nowMs(), handOn() && !slotPages_.choosing(), [&](int i) { return d->params[i].list != nullptr; });
 }
 
 void Ui::chase(UiFrameState& f) const {
@@ -2837,6 +2837,7 @@ void Ui::tick() {
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
     worldMode_.settle();
+    slotPages_.tick();
     tp_.recKeys = recOn() && tp_.playing;
     writeRecorded();
     fitGround();

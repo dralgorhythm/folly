@@ -157,9 +157,10 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     constexpr int kPreset = 2, kPlace = 3, kWet = 7;   // count-ok: where they sit
     p.selectLane(2);
     SlotPages s(p);
+    p.ps.mode = Mode::Fx;
     const auto slots = [&](int l) -> fl::Settings& { return p.project().sounds[l].slots; };
     s.entered();
-    const auto turn = [&](int i, int d) { const Bind b = bindAt(s, i); sv.now += 1000; const bool took = s.apply(b, d); sv.now += 200; s.settle(); return took; };   // (and the hand rests)
+    const auto turn = [&](int i, int d) { const Bind b = bindAt(s, i); sv.now += 1000; const bool took = s.apply(b, d); sv.now += 200; s.settle(); s.tick(); return took; };   // (and the hand rests)
     const auto cell = [&](int i) { Cell c; s.describe(bindAt(s, i), i, c); return std::string(c.value.c_str()); };
     ok(s.choosing() && cell(0) == "EMPTY" && bindAt(s, kWet).id == B::None, "an empty place is choosing, and has no knobs of its own");
     // every effect: a page for each of its models, every value it shows moves, and every preset is found again
@@ -197,10 +198,10 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     {   // the name goes at once, the sound when the hand rests: what is passed on the way never starts
         const Bind b = bindAt(s, 0);
         const auto* const was = s.desc();
-        sv.now += 1000; s.apply(b, -1); sv.now += 50; s.apply(b, -1); sv.now += 100; s.settle();
+        sv.now += 1000; s.apply(b, -1); sv.now += 50; s.apply(b, -1); sv.now += 100; s.settle(); s.tick();
         ok(s.desc() == was && cell(0) == fl::at(fl::count() - 3)->name, "still turning: the name alone");
         ok(cell(2) == fl::at(fl::count() - 3)->presets[0].name, "and its first preset's with it: " + cell(2));
-        sv.now += 60; s.settle();
+        sv.now += 60; s.settle(); s.tick();
         ok(s.desc() == fl::at(fl::count() - 3), "rested: the effect");
         turn(0, 1); turn(0, 1);
     }
@@ -216,7 +217,7 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     // C and P: to another lane, which opens on its own place
     s.key(Key::Copy);
     p.selectLane(5);
-    s.settle();
+    s.settle(); s.tick();
     ok(s.place() == 0 && s.choosing(), "a lane with nothing opens on its first place");
     s.key(Key::Paste);
     ok(slots(5).rec[0].effect == slots(2).rec[0].effect && !s.choosing(), "P puts the effect into the place on show");
@@ -224,7 +225,7 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     s.key(Key::Ok); s.key(Key::Ok);
     turn(kWet, -3);
     p.selectLane(2);
-    s.settle();
+    s.settle(); s.tick();
     ok(s.place() == 1, "back on lane 3: the place it was left on");
     const int16_t wet = slots(2).rec[0].v[fl::WET];
     sv.now += 50; s.apply(bindAt(s, kWet), -1);
@@ -243,9 +244,10 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     // all the units taken: EFFECT says so and nothing changes
     for (int i = 0, n = 0; i < cap::kLanes; ++i) for (auto& r : slots(i).rec) { const bool in = n++ < cap::kLaneFxRunning; r.effect = in ? fl::at(0)->id : core::kNoUnit; }
     p.selectLane(9);
-    s.settle();
+    s.settle(); s.tick();
     turn(0, 1);
-    ok(!s.desc() && p.toasts().toast(sv.now) && std::string(p.toasts().toast(sv.now)) == "ALL 12 EFFECTS TAKEN", "no unit left");
+    ok(!s.desc() && s.onShow() == fl::at(0) && s.darkFor().id == Toast::EffectsAllTaken && s.darkFor().a == cap::kLaneFxRunning, "no unit left: the effect is dark, and why");
+    turn(0, -1);
     // an effect this build lacks is kept and shown as such
     slots(9).rec[0].effect = 60000;
     ok(cell(0) == "UNKNOWN" && s.choosing(), "an effect of a later build");
@@ -261,6 +263,7 @@ int main() {
     FakeServices sv;
     StubPanel panel(pj, tp, lib, sv);
     testSlotPages(panel, sv);
+    panel.ps.mode = Mode::Play;
     sv.now = 0;
     panel.selectLane(0);
     panel.lanePicked = -1;

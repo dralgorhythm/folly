@@ -106,7 +106,7 @@ void WorldMode::settle() {
         else if (pick_.due(p_.clock().nowMs())) rest();
     }
     p_.transport().worldSoon = here && choosing() ? (uint8_t)(1u << slot()) : (uint8_t)0;
-    if (here && choose_) open();   // (UNDO, or the other slot: choosing goes on, from what is there now)
+    if (here && choosing()) open();   // (UNDO, or the other slot: choosing goes on, from what is there now. Before the first turn, which is the visit's own)
 }
 
 void WorldMode::rest() {

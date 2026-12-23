@@ -52,7 +52,7 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneAmp, core::unit::Forge, ampForge},
 };
 const EffectPlace* placeOf(const Ui& ui) {
-    const fx::lane::EffectDesc* const d = ui.slotPages().desc();
+    const fx::lane::EffectDesc* const d = ui.slotPages().onShow();
     for (const EffectPlace& p : kPlaces) if (d && p.effect == d->id) return &p;
     return nullptr;
 }
@@ -93,7 +93,12 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         p->draw(cv, ui, f, v);
     }
     else drawEmpty(cv, ui, f);
-    if (s.offHere()) offHere(cv, ui);
+    if (const ToastMsg why = s.darkFor()) {
+        Str<48> t;
+        toastInto(t, why);
+        inTheDark(cv, t.c_str());
+    } else if (s.offHere()) offHere(cv, ui);
+    openEdge(cv);
     constexpr int kY = names::kTopY + 3;
     if (!s.choosing()) {
         Text t;
@@ -103,11 +108,8 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         return;
     }
     if (s.choosesPlace()) chain(cv, s, acc, kY, nullptr);
-    else {
-        const int n = s.choices();
-        names::draw(cv, acc, kWidth / 2, kY, n, s.choice(), n > cap::kPageKnobs ? 14 : 26, [&](int i) { return s.choiceName(i); }, true);
-    }
-    if (s.desc()) names::draw(cv, acc, kWidth - 86, kY, 1, -1, 0, [](int) { return GLYPH_OK "  DONE"; }, true);
+    else names::pick(cv, acc, s.choices(), [&](int i) { return s.choiceName(i); });
+    if (s.desc() || s.darkFor()) names::sign(cv, acc, GLYPH_OK "  DONE");
 }
 
 }  // namespace gfx::page

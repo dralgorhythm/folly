@@ -108,6 +108,12 @@ void pool(Canvas& cv, float x, float wide, float tall, uint32_t c, int alpha) {
     }
 }
 
+void openEdge(Canvas& cv) {
+    constexpr int kEdge = 4;
+    if (cv.openFrom()) cv.fill(cv.openFrom(), 0, kEdge, kHeight, kDark);
+    else if (cv.openTo() < kWidth) cv.fill(cv.openTo() - kEdge, 0, kEdge, kHeight, kDark);
+}
+
 void says(Canvas& cv, const char* what, int mid) {
     cv.fill(mid - 160, 142, 320, 27, 0x0c0e18, 200, 6);
     cv.text(F::kDisplay600_16, mid, 147, what, kCapInk, Align::Center);

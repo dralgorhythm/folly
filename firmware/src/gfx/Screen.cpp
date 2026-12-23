@@ -6,6 +6,7 @@
 #include "gfx/KnockFace.h"
 #include "gfx/Names.h"
 #include "gfx/pages/Page.h"
+#include "gfx/pages/Surface.h"
 #include "gfx/scenes/Scene.h"
 #include "views/WorldView.h"
 #include "worlds/Registry.h"
@@ -20,13 +21,6 @@ struct ModeView {
     uint32_t accent;
     const char* name;
 };
-
-// The dark edge of what is uncovered: under the page's capsules, over its place
-static void openEdge(Canvas& cv) {
-    constexpr int kEdge = 4;
-    if (cv.openFrom()) cv.fill(cv.openFrom(), 0, kEdge, kHeight, kDark);
-    else if (cv.openTo() < kWidth) cv.fill(cv.openTo() - kEdge, 0, kEdge, kHeight, kDark);
-}
 
 // WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen). Over it, while choosing, the names and what three bars does.
 static bool emptySlot(const Ui& ui) { return !worlds::find(ui.worldSetup(ui.worldPage().slot()).type); }
@@ -443,6 +437,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         drawMoments(cv, f, true);
     } else if (scene) {
         cv.begin(*scene);
+        if (ui.mode() == Mode::Fx) uncover(cv, f);
 #if DBOY_KNOCK
         drawFarLamp(cv, scene, ui.farLamp());
 #endif

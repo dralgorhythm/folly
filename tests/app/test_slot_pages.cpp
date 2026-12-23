@@ -33,6 +33,7 @@ struct Player {
     void press(Key k) { r.key(k); ++presses; rest(400); }
     void turn(int knob, int by) { r.ui->turn(knob, by); clicks += by < 0 ? -by : by; rest(20); }
     std::string value(int i) { Cell c[cap::kPageKnobs]; r.ui->cells(c); return c[i].value.c_str(); }
+    std::string toast() { const char* t = r.ui->toast(); return t ? t : ""; }
     Cell cell(int i) { Cell c[cap::kPageKnobs]; r.ui->cells(c); return c[i]; }
     void choose(const std::string& name) {
         for (int i = 0; i <= fx::lane::count() && value(kEffect) != "EMPTY"; ++i) turn(kEffect, -1);
@@ -141,6 +142,69 @@ void undoTakesItBack() {
     ok(!memcmp(&was, &p.slots(), sizeof was), "and a swap");
 }
 
+// What the picker keeps: WET is the player's, their own settings come first, and all of a visit is one UNDO
+void oneVisit() {
+    Player p;
+    p.press(Key::ModK);
+    p.choose("ROOM");
+    p.press(Key::Ok);
+    p.turn(kWet, 11);
+    p.press(Key::Ok);
+    ok(p.r.ui->slotPages().preset() == 0, "WET alone moves nothing away from its preset");
+    const int16_t wet = p.in(0).v[fx::lane::WET];
+    p.turn(kPreset, 1);
+    ok(p.r.ui->slotPages().preset() == 1 && p.in(0).v[fx::lane::WET] == wet, "PRESET leaves WET where the player has it");
+    p.press(Key::Ok);
+    p.turn(0, 3);
+    const fx::lane::Settings mine = p.slots();
+    p.press(Key::Ok);
+    ok(p.value(kPreset) == "YOUR OWN", "knobs of no preset are YOUR OWN");
+    p.turn(kPreset, 2);
+    p.rest(2000);
+    ok(p.value(kPreset) != "YOUR OWN" && std::string(p.cell(kPreset).tag.c_str()) == "2 OF " + std::to_string(p.r.ui->slotPages().desc()->nPresets + 1), "ours come after it: " + std::string(p.cell(kPreset).tag.c_str()));
+    p.turn(kPreset, -9);
+    ok(p.value(kPreset) == "YOUR OWN" && !memcmp(&mine, &p.slots(), sizeof mine), "and going back brings it back");
+    p.turn(kPreset, 1);
+    p.rest(2000);
+    p.turn(kEffect, 2);
+    p.rest(2000);
+    p.turn(kPlace, 1);
+    ok(p.in(1).effect != LaneRoom && p.in(1).effect != core::kNoUnit, "a preset, two effects on, another place, with rests between");
+    p.press(Key::SongK);
+    ok(!memcmp(&mine, &p.slots(), sizeof mine), "one UNDO takes back the visit");
+}
+
+// An effect that can't be had: its place dark, why, and the one before it plays on
+void darkOnes() {
+    Player p;
+    bassSong(p);
+    p.r.holds(1, 0, LaneAmp);
+    p.r.holds(kOther, 0, LaneAmp);
+    p.r.holds(kBass, 0, LaneCrush);
+    p.press(Key::ModK);
+    p.press(Key::Ok);
+    const fx::lane::Settings was = p.slots();
+    const SlotPages& s = p.r.ui->slotPages();
+    p.turn(kEffect, 1);
+    p.rest(400);
+    ok(p.value(kEffect) == "AMP" && s.darkFor().id == Toast::AmpsTaken && s.onShow()->id == LaneAmp, "a third amp is shown, and dark");
+    ok(!memcmp(&was, &p.slots(), sizeof was), "and the crush plays on");
+    ok(p.cell(kPreset).dis && p.cell(kModel).dis && p.cell(kPreset).why == Toast::AmpsTaken, "its presets say why too");
+    p.turn(kPlace, 1);
+    ok(!memcmp(&was, &p.slots(), sizeof was), "PLACE does not move the one that is not on show");
+    p.press(Key::SongK);
+    ok(!s.darkFor() && p.value(kEffect) == "CRUSH" && !memcmp(&was, &p.slots(), sizeof was), "UNDO: back at the crush, and nothing before it is undone");
+    p.turn(kEffect, 1);
+    p.rest(400);
+    p.press(Key::Ok);
+    ok(!s.choosing() && !s.darkFor() && p.toast() == "BOTH AMPS IN USE", "three bars on it: the crush's own knobs, and why: " + p.toast());
+    p.r.pj->sounds[1].slots.rec[0].effect = core::kNoUnit;
+    p.press(Key::Ok);
+    p.turn(kEffect, 1);
+    p.rest(400);
+    ok(p.in(0).effect == LaneAmp, "an amp given back can be had");
+}
+
 void tempKeepsSetup() {
     Player p;
     p.press(Key::ModK);
@@ -201,7 +265,7 @@ void stepLocks() {
     p.choose("ROOM");
     ok(p.ground().nLocks == 0, "another effect: the old one's locks are gone");
     p.press(Key::SongK);
-    ok(p.in(2).effect == LaneCrush && p.ground().nLocks == 1, "and UNDO brings both back");
+    ok(p.in(1).effect == LaneCrush && p.ground().nLocks == 1 && p.ground().locks[0].key == slotLockKey(p.slots().places()[1], fx::lane::WET), "and UNDO brings both back, to the place the visit began at");
 }
 
 void severalLanes() {
@@ -243,9 +307,12 @@ void copiesToAnotherLane() {
 }  // namespace
 
 int main() {
+    ok(fx::lane::count() < 16, "room in the picker for every effect (SlotPages.h kMostEffects)");
     delayBeforeACrush();
     landsAtRest();
     undoTakesItBack();
+    oneVisit();
+    darkOnes();
     tempKeepsSetup();
     offInAGround();
     stepLocks();

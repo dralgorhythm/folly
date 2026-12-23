@@ -262,6 +262,7 @@
     X(FxReset, "@ RESET")                                   \
     X(NoEffectInPlace, "NO EFFECT HERE YET")                \
     X(EffectsAllTaken, "ALL # EFFECTS TAKEN")               \
+    X(AmpsTaken, "BOTH AMPS IN USE")                        \
     X(EffectCopied, "@ COPIED")                             \
     X(EffectPasted, "@ ON LANE #")                          \
     X(NoEffectCopied, "NO EFFECT COPIED YET")               \
