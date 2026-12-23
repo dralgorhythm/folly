@@ -477,6 +477,7 @@ Every lane has {{word:lane effects}} places for effects of its own. Behind those
 - {{key:COPY}} holds the effect on show, and {{key:PASTE}} puts it in any place of any lane.
 - {{key:CLEAR}} puts it back on its first preset.
 - {{key:SHIFT}} + {{key:OK}} switches it off while this Ground plays. Press again to bring it back.
+- A full song can ask for more than Folly can play at once. Then an effect goes quiet for a while and comes back by itself. Its page dims and says `RESTING`, and its name in the chain dims too.
 
 To turn a knob for several lanes together, hold their lane keys. The page stays with the first one, and the same effect turns on each lane that has it. A song can have up to {{word:running effects}} of these effects at a time.
 

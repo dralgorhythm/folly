@@ -2336,9 +2336,10 @@ static void testFxInstrument(SampleLib* lib) {
         load = 1.5f;
         r.run(3000);
         ok(most(1400) == 0.0f, "over the line they are given up");
+        ok(r.inst->slotsResting(0) == 7 && r.inst->slotsResting(1) == 0, "and FX is told which rest");
         load = 0.2f;
         for (int k = 0; k < 400 && r.inst->degradeLevel() > 0; ++k) r.run(200);
-        ok(r.inst->degradeLevel() == 0 && most(1400) == held, "and with room again they are back");
+        ok(r.inst->degradeLevel() == 0 && r.inst->slotsResting(0) == 0 && most(1400) == held, "and with room again they are back");
     }
     {   // the governor's voice rung reaches notes that are held: a chord down on a pad sheds, not only the next note
         InstRig r(lib);

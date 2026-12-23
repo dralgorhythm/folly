@@ -73,7 +73,7 @@ const EffectPlace* placeOf(const Ui& ui) {
     return nullptr;
 }
 
-// The chain in its order, the way the sound goes; the one on show lit, as `shown` says it. An empty place is dim.
+// The chain in its order, the way the sound goes; the one on show lit, as `shown` says it. An empty place is dim, and so is an effect that rests.
 void chain(Canvas& cv, const SlotPages& s, uint32_t acc, int y, const char* shown) {
     constexpr int kGap = 30, kLit = 7;   // kLit: the lit one's box stands out so far
     Str<48> t;   // (the longest title there is)
@@ -86,7 +86,7 @@ void chain(Canvas& cv, const SlotPages& s, uint32_t acc, int y, const char* show
         const bool on = i == s.place();
         names::upperWidth(t, name(i));
         if (on) cv.fill(x - kLit, y - 1, w[i] + 2 * kLit, names::kLine - 3, acc, 255, 4);
-        cv.text(F::kDisplay600_16, x, y, t.c_str(), on ? names::kPaper : names::kInk, Align::Left, 5, 0, on || s.inPlace(i) ? 255 : 120);
+        cv.text(F::kDisplay600_16, x, y, t.c_str(), on ? names::kPaper : names::kInk, Align::Left, 5, 0, on || (s.inPlace(i) && !s.rests(i)) ? 255 : 120);
         x += w[i] + kGap;
         if (i < cap::kLaneFx - 1) cv.text(F::kDisplay600_16, x - kGap / 2 + (on ? kLit / 2 : i + 1 == s.place() ? -kLit / 2 : 0), y, ">", names::kInk, Align::Center, 0, 0, 150);
     }
@@ -113,7 +113,7 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         Str<48> t;
         toastInto(t, why);
         inTheDark(cv, t.c_str());
-    } else if (s.offHere()) dimmed(cv);
+    } else if (s.offHere() || s.rests(s.place())) dimmed(cv);
     openEdge(cv, acc);
     constexpr int kY = names::kTopY + 3;
     if (!s.choosing()) {
