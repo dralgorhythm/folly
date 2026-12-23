@@ -137,7 +137,7 @@ int LaneFxPool::inUse() const {
     return n;
 }
 
-void LaneChain::init(LaneFxPool* pool) {
+DBOY_COLD void LaneChain::init(LaneFxPool* pool) {
     pool_ = pool;
     for (Slot& s : slot_) {
         if (s.u) pool_->give(s.u);

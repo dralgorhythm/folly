@@ -1,4 +1,5 @@
 #include "fx/FxRepeat.h"
+#include "core/Cold.h"
 
 #include <math.h>
 
@@ -8,7 +9,7 @@ namespace {
 constexpr int kBpmLo = 40, kBpmHi = 240;   // lim::kBpm (app/Model.h; fx does not include app)
 }  // namespace
 
-void FxRepeat::prepare(float sampleRate) {
+DBOY_COLD void FxRepeat::prepare(float sampleRate) {
     sr_ = sampleRate;
     size_ = (int)(sr_ * kMaxSec) + 2 * kFade + 1;   // a whole slice plus its lead-in, never written over while it plays
     ring_.assign((size_t)size_ * 2, 0);
