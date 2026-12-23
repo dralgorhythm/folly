@@ -189,6 +189,15 @@ int main(int argc, char**) {
         r.run(0.2);
         ok(r.starts() == 3 && r.in->voicePool().inUse() == 3, "and glides into the next, voice by voice");
     }
+    const auto line = [&](int slide, float gate, const auto& more) {   // two steps apart, and what `more` puts behind them, once round
+        Rig r(core::unit::Prism, slide, organ);
+        r.step(0, 0, gate);
+        r.step(2, 7, 0.5f);
+        more(r);
+        r.play();
+        r.run(9.0 * 15.0 / r.pj->bpm);
+        return (int)r.starts();
+    };
     const auto steps = [&](int slide, float gate, const auto& more) {   // two steps apart, a bar
         Rig r(core::unit::Prism, slide, organ);
         r.step(0, 0, gate);
@@ -205,6 +214,35 @@ int main(int argc, char**) {
     ok(steps(0, 3.0f, plain) == 2, "nor any with SLIDE at 0");
     ok(steps(0, 2.0f, [](Rig& r) { v10::setLock(r.pj->grounds[0], stepPos(kLane, 2), (uint8_t)(kLockColour + engines::colour::SLIDE), 60); }) == 1, "a step's lock on SLIDE: that one glides");
     ok(steps(60, 2.0f, [](Rig& r) { StepCore& s = stepAt(r.pj->grounds[0], kLane, 0); s.energy = (uint8_t)(s.energy | 1 << 4); s.gate = gateOf(kGatePerStep / 2); }) == 3, "a ratchet's hits are struck, though they touch");
+    const auto arp = [&](int gate) {   // an arpeggio of four notes in one step
+        return steps(20, 0.5f, [gate](Rig& r) {
+            Arp& a = r.pj->grounds[0].lanes[kLane].arp;
+            a.mode = 1; a.oct = 2; a.gate = (uint8_t)gate;
+            a.rate = 0;
+            while (kArpRates[a.rate] != 4) ++a.rate;
+            stepAt(r.pj->grounds[0], kLane, 2).flags = 0;
+        });
+    };
+    const uint32_t shut = arp(50), full = arp(100);
+    ok(shut > 1 && full == 1, "an arpeggio at a gate of 100 % glides from note to note, one at 50 % strikes each: " + std::to_string(full) + " and " + std::to_string(shut));
+    // notes that touch, at every tempo: each time is rounded to a sample by itself, and they may fall either side of a block's edge
+    int wrong = 0;
+    for (int bpm = 61; bpm < 200; bpm += 3) {
+        const auto at = [bpm](Rig& r) { r.pj->bpm = (int16_t)bpm; for (int i = 4; i < 8; ++i) r.step(i, i % 2 ? 5 : 2, 1.0f); };
+        const auto locked = [&](Rig& r) { at(r); for (int i = 0; i < 8; ++i) if (i != 1 && i != 3) v10::setLock(r.pj->grounds[0], stepPos(kLane, i), (uint8_t)(kLockColour + engines::colour::SLIDE), 40); };
+        const auto hits = [&](Rig& r) { at(r); for (int i = 4; i < 8; ++i) r.step(i, 2, 1.0f); };
+        wrong += line(40, 2.0f, at) != 2;        // the first two are one voice, then the four
+        wrong += line(0, 2.0f, locked) != 2;
+        wrong += line(0, 2.0f, at) != 6;
+        wrong += line(40, 2.0f, hits) != 5;      // one pitch over and over: struck
+    }
+    ok(wrong == 0, "at every tempo, by the lane's value and by locks: " + std::to_string(wrong) + " wrong");
+    {   // a glide the next one cuts short goes on from where it is
+        Rig r(core::unit::Prism, 400, organ);
+        r.key(45, true); r.run(0.2); r.key(57, true); r.run(0.15); r.key(50, true); r.run(0.6);
+        ok(r.starts() == 1 && pitch(r, 50, 0.76, 0.95) < 3, "a glide cut short ends on the newest key");
+        ok(jump(r.out, 0.34, 0.37) <= 1.25 * std::max(jump(r.out, 0.25, 0.34), jump(r.out, 0.37, 0.45)), "...without a click where it turns");
+    }
     printf("slide: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

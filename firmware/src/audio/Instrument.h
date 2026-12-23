@@ -311,7 +311,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void renderSamplers(int frames);
     void trimNotes(int part, int most);
     int slideMs(int part) { return res_.colour(part)[engines::colour::SLIDE]; }   // a step's lock on it holds
-    void slidesLast();                      // a note that ends where the next one starts is held into it
+    bool maySlide(int part) const;
+    // Two notes that touch lie up to a sample apart, each rounded by itself: on a lane that may slide a note ends this many samples late, so it is still
+    // held when the next one starts.
+    static constexpr int kTouch = 2;
     bool slideNote(int part, Note& n);      // a held note of the lane glides to `n` and becomes it: `n` is not struck
     void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)
     bool push(const Req& r);
@@ -390,6 +393,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Note notes_[app::kSounds][kNotes];
     uint32_t noteOrder_ = 0;
     Ev ev_[kChordNotes];
+    int lateEnds_ = 0;               // of them, the ends kTouch carried over
     int nev_ = 0;                    // (between blocks: the starts that wait for the next one)
     float startRoom_ = 1e9f;         // what this block's note starts may cost, in voice units; no limit without a load to read
     float startsCost_ = 0.0f;        // what the last block's starts took of it, and will not again
