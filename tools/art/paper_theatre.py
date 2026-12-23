@@ -17,9 +17,12 @@ def curtain(p, CLOTH, LIT, SHADE, HEM):
     fold = np.where(p.yy < 25, (p.xx // 5) % 4, (np.minimum(p.xx, W - 1 - p.xx) // 3) % 4); tone = np.array([SHADE, CLOTH, LIT, CLOTH])[fold]; p.a[m] = tone[m]
     p.m(p.edge(m, 1, 0) | p.edge(m, 0, 1) | p.edge(m, 0, -1), HEM, (p.xx > 0) & (p.xx < W - 1)); p.m(m & (p.yy > 98) & (p.yy < 104) & ((p.xx < side) | (p.xx >= W - side)), HEM)
 def paint():
-    p = Pic(SKY + HILLS + FRONT); bay = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])[p.yy % 4, p.xx % 4] / 16.
-    p.a[:] = np.clip(np.round(np.clip((p.yy - 20) / 88., 0, .999) * 5 + (bay - .5) * .9), 0, 5).astype(np.uint8)
-    for y, x0, x1, c in ((44, 58, 96, 3), (45, 48, 108, 3), (50, 246, 268, 3), (58, 226, 276, 4), (59, 212, 284, 4), (70, 30, 66, 5), (71, 24, 78, 5)): p.rect(x0, y, x1, y + 1, c)
+    p = Pic(SKY + HILLS + FRONT)
+    for c, (y0, y1) in enumerate(((0, 42), (42, 62), (62, 80), (80, 95), (95, H))):   # five level bands; they mix only in two rows of dots, sparse, then dense
+        p.rect(0, y0, W, y1, c)
+        if c: p.m((p.yy == y0 - 2) & (p.xx % 2 == 1), c); p.m((p.yy == y0 - 4) & (p.xx % 4 == 1), c)
+    for y, x0, x1, c in ((48, 52, 100, 2), (55, 236, 276, 2), (70, 206, 288, 3), (76, 24, 82, 3)):   # clouds of paper: flat under, two steps on top
+        p.rect(x0 + 14, y - 2, x1 - 16, y - 1, c); p.rect(x0 + 5, y - 1, x1 - 4, y, c); p.rect(x0, y, x1, y + 1, c)
     R = np.random.RandomState(3)
     for base, c, lit, amp, s in ((104, 6, 8, 11, 16), (113, 7, 9, 9, 9)):
         at = np.arange(0, 340, s); y = np.round(base - np.interp(np.arange(W), at, R.rand(len(at)) * amp)); p.m(p.ridge(y), c); p.m(p.ridge(y) & ~p.ridge(y + 1), lit)

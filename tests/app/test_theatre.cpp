@@ -101,7 +101,7 @@ struct Mist {
         const auto at = [&](int x, int y) { return px[(size_t)(y * 3 + 1) * kWidth + (size_t)x * 3 + 1]; };
         int left = theatre::kAcross, thick[theatre::kAcross] = {};
         for (int n = 1; n <= 3; ++n) {
-            const uint16_t mine = rgb565(mix(0xecc4c8, 0xfce6d8, 41 * (n - 1)));
+            const uint16_t mine = rgb565(theatre::mist(n));
             int was = -1, level = 0, wide = 0;
             for (int x = 14; x < theatre::kAcross - 14; ++x) {   // (between the curtain's halves)
                 int top = -1, last = -1;
@@ -110,18 +110,18 @@ struct Mist {
                 level = top >= 0 && top == was ? level + 1 : 0;
                 straight = std::max(straight, level + 1);
                 was = top;
-                if (n == 3 && top >= 0) left = std::min(left, x), thick[x] = last - top + 2;   // count-ok: with its lit row
+                if (n == 3 && top >= 0) left = std::min(left, x), thick[x] = last - top + 1;
                 if (last < 0) continue;
                 for (int m = 1; m < n; ++m) {
-                    const uint16_t theirs = rgb565(mix(0xecc4c8, 0xfce6d8, 41 * (m - 1)));
-                    for (int y = last + 1; y < theatre::kBase; ++y) if (at(x, y) == theirs) { land = std::min(land, y - last - 2); break; }   // count-ok: less the lit row
+                    const uint16_t theirs = rgb565(theatre::mist(m));
+                    for (int y = last + 1; y < theatre::kBase; ++y) if (at(x, y) == theirs) { land = std::min(land, y - last - 1); break; }
                 }
             }
             banks += wide > 40;
         }
         if (banks < 3) return;
         int full = 0;
-        for (int x = left; x < std::min(left + 24, theatre::kAcross); ++x) full = std::max(full, thick[x]);
+        for (int x = left; x < std::min(left + 44, theatre::kAcross); ++x) full = std::max(full, thick[x]);
         square = left <= 14 || thick[left] * 2 > full + 1;
     }
 };
@@ -140,14 +140,14 @@ static void testStage() {
     const std::vector<uint16_t> empty = picture(cv);
     uint8_t tall[theatre::kAcross], low[theatre::kAcross];
     memset(tall, 255, sizeof tall);
-    memset(low, 12, sizeof low);
+    memset(low, 22, sizeof low);   // (its foot lies in shade, in a darker tone)
     cv.begin(*bd);
     {
         theatre::Stage s(cv);
         s.front(low, {0x00ff00, 0x00ffff}, 0.0f, 54);
         s.keep(1);
         s.ridge(tall, {0xff0000, 0xffff00});
-        s.bank(low, 60, 1, 0, 0x0000ff);
+        s.bank(low, 60, 1, 0x0000ff);
     }
     CHECK(!cv.overflowed(), "it fits the list");
     const std::vector<uint16_t> full = picture(cv);

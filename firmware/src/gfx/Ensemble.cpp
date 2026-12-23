@@ -77,7 +77,7 @@ void Ensemble::take(int lane, const uint8_t in[spectrum::kPitches]) {
     for (int i = 0; i < spectrum::kPitches; ++i) peak = in[i] > peak ? in[i] : peak;
     const float loud = spectrum::kFloorDb + 0.5f * (float)peak;
     if (loud < kLoudDb) return;   // the end of a sound: its shape stays
-    const float over = fine(loud - db_[lane]), way = a.known ? share(0.3f, waited) : 1.0f;
+    const float over = fine(loud - db_[lane]), way = a.known ? fminf(share(0.12f, waited), 0.28f) : 1.0f;   // (what it is made of goes over slowly: its meter has the hits)
     a.over = (int16_t)((float)a.over + (over - (float)a.over) * way);
     a.known = true;
     for (int i = 0; i < kSpan; ++i) {
