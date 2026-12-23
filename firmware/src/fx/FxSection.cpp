@@ -23,8 +23,9 @@ void FxSection::init(float sr) {
     tone_.prepare(sr);
     comp_.prepare(sr);
     if (!rack_) rack_ = new lane::LaneRack;
-    rack_->init(sr, laneLines_, laneLinesN_);
     for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
+    rack_->setAmps(amp_, partOf_, cap::kAmpSlots);
+    rack_->init(sr, laneLines_, laneLinesN_);
     ampWaiting_ = false;
     for (int p = 0; p < kSounds; ++p) {
         slotOf_[p] = -1;
@@ -127,15 +128,17 @@ void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
 
 void FxSection::bindAmps() {
     // a slot whose part has its amp off goes back once that amp has faded out (it keeps the part until then: the fade plays through it)
+    ampWaiting_ = false;
     for (int k = 0; k < cap::kAmpSlots; ++k) {
         const int p = partOf_[k];
-        if (p >= 0 && !wantsAmp_[p] && !amp_[k].running()) { slotOf_[p] = -1; partOf_[k] = -1; }
+        if (p < 0 || wantsAmp_[p]) continue;
+        if (amp_[k].running()) ampWaiting_ = true;   // still fading: look again, a lane's AMP may want it
+        else { slotOf_[p] = -1; partOf_[k] = -1; }
     }
-    ampWaiting_ = false;
     for (int p = 0; p < kSounds; ++p) {   // the lowest parts first
         if (!wantsAmp_[p] || slotOf_[p] >= 0) continue;
         int k = 0;
-        while (k < cap::kAmpSlots && partOf_[k] >= 0) ++k;
+        while (k < cap::kAmpSlots && partOf_[k] != lane::LaneFxPool::kFreeAmp) ++k;
         if (k == cap::kAmpSlots) { ampWaiting_ = true; continue; }   // no slot free: this part plays dry until one frees
         if (lastOf_[k] != p) amp_[k].reset();   // another part's tail state must not colour this one
         partOf_[k] = (int8_t)p;
@@ -166,7 +169,7 @@ float FxSection::asleepUnits() const {
 bool FxSection::active() const {
     if (!inited_ || !haveApplied_) return false;
     if (rack_->active()) return true;
-    for (int k = 0; k < cap::kAmpSlots; ++k) if (amp_[k].running()) return true;
+    for (int k = 0; k < cap::kAmpSlots; ++k) if (partOf_[k] >= 0 && amp_[k].running()) return true;
     for (int e = 0; e < EFFECTS; ++e) {
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-3f) continue;
         if (!sleeping_[e]) return true;
