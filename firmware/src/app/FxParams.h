@@ -112,6 +112,7 @@ int fxStops(const FxSettings& fx, int view, int i);                        // th
 bool fxIgnored(const FxSettings& fx, int view, int i);
 // MODEL changes CHARACTER to the new model's default (the engine does the same: FxDelay/FxReverb::setModel)
 void setFxModel(FxSettings& fx, int view, int model);
+void setPunchModel(FxSettings& fx, int model);   // and its amount to the centre: a little of FILTER is a loop of REPEAT's, and a stopped tape of TAPE's
 // CHARACTER's stored value as the engine's 0..1 for model row `model` (its default gives the row's characterDef exactly)
 float fxCharacter01(int view, int model, int v);
 int fxCharacterDefault(int view, int model);

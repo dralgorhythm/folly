@@ -32,7 +32,7 @@ class FxRepeat {
     void set(int amount, int bpm);    // amount -1000..1000 (right of the dead zone repeats); bpm lim::kBpm
     void process(float* l, float* r, int n);   // in place on the mix
     void reset();                     // forgets what was recorded (main loop only: it writes the whole ring)
-    void stop() { want_ = stop_ = OFF; wantT_ = false; xf_ = 0; nPosted_ = 0; }   // at once, with no fade (a model change)
+    void stop() { want_ = stop_ = OFF; wantT_ = false; xf_ = 0; nPosted_ = 0; forget(); }   // at once, with no fade, and what it held is no longer counted on (a model change: TAPE writes in the same ring)
     bool looping() const { return stop_ != OFF || xf_ > 0; }
     static constexpr int kDead = 10;    // the knob's rest at the centre, as COLOUR's FILTER (engines/Colour.cpp)
     static constexpr int kFull = 1000;  // the knob's end
@@ -52,6 +52,11 @@ class FxRepeat {
     int sliceFor(int stop, bool triplet) const;   // samples
     void record(const float* l, const float* r, int n);
     float level(uint32_t from, int len) const;   // the mean square recorded there, in cum_'s units
+    int longest() const { return size_ - 2 * kFade - 1; }
+    bool ready() const;   // a quarter, the longest slice, has gone by since the sound began
+    void forget() { rec_ = nMarks_ = began_ = 0; sound_ = kLongAgo; }
+    static constexpr uint32_t kLongAgo = 1u << 31;
+    uint32_t began_ = 0, sound_ = kLongAgo;   // the first and the last sound recorded, counted as rec_; a rest as long as the ring starts over
     void pick(int len, bool keep);   // where the slice of this length starts, how loud it plays, and where in it the head is now
     int at(int i) const { return i < 0 ? i + size_ : i >= size_ ? i - size_ : i; }
     std::vector<int16_t> ring_;       // L, R interleaved

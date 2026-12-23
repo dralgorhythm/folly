@@ -19,7 +19,8 @@ void FxRepeat::prepare(float sampleRate) {
 void FxRepeat::reset() {
     for (auto& v : ring_) v = 0;
     for (auto& v : cum_) v = 0;
-    acc_ = rec_ = run_ = from_ = nMarks_ = 0;
+    acc_ = run_ = from_ = 0;
+    forget();
     nPosted_ = 0;
     w_ = 0;
     stop_ = OFF;
@@ -39,7 +40,7 @@ void FxRepeat::set(int amount, int bpm) {
 int FxRepeat::sliceFor(int stop, bool triplet) const {
     const float quarter = sr_ * 60.0f / (float)bpm_ * (triplet ? 2.0f / 3.0f : 1.0f);
     const int len = (int)(quarter / (float)(1 << (stop - QUARTER)));
-    const int most = size_ - 2 * kFade - 1;
+    const int most = longest();
     return len > most ? most : len < 2 * kFade ? 2 * kFade : len;
 }
 
@@ -59,6 +60,10 @@ void FxRepeat::record(const float* l, const float* r, int n) {
         const int32_t m = (store16(l[i]) + store16(r[i])) >> kSumShift;
         acc += (uint32_t)(m * m);
     }
+    if (acc != acc_) {
+        if (rec_ - sound_ > (uint32_t)longest()) began_ = rec_;
+        sound_ = rec_;
+    }
     acc_ = acc;
     for (int i = 0; i < n; ++i) {
         ring_[(size_t)w_ * 2] = store16(l[i]);
@@ -76,8 +81,12 @@ float FxRepeat::level(uint32_t from, int len) const {
     return (float)(cum_[b % kBuckets] - cum_[a % kBuckets]) / (float)(b - a);
 }
 
+bool FxRepeat::ready() const {
+    return rec_ - sound_ <= (uint32_t)longest() && rec_ - began_ >= (uint32_t)(sliceFor(QUARTER, false) + kFade);
+}
+
 void FxRepeat::pick(int len, bool keep) {
-    const uint32_t most = (uint32_t)(size_ - 2 * kFade - 1), held = rec_ < most ? rec_ : most;   // frames there are to loop
+    const uint32_t most = (uint32_t)longest(), held = rec_ < most ? rec_ : most;   // frames there are to loop
     const int beat = sliceFor(QUARTER, false);
     const float mix = level(rec_ - ((uint32_t)beat < held ? (uint32_t)beat : held), beat), enough = mix * kUnder * kUnder;
     uint32_t best = rec_ - (uint32_t)len;
@@ -106,21 +115,23 @@ void FxRepeat::pick(int len, bool keep) {
 void FxRepeat::process(float* l, float* r, int n) {
     // block rate: the knob's stop and the tempo (a seam starts a crossfade from wherever the sound is now)
     const auto seam = [&] { oldPos_ = at(g_ + p_); oldGain_ = gain_; xf_ = kFade; oldDry_ = false; };
-    if (stop_ == OFF && want_ != OFF) {   // grab a slice of what just played
+    // turned (or chosen) before it has heard enough: the mix plays on, and the loop starts when there is something to loop
+    const int want = stop_ == OFF && want_ != OFF && !ready() ? (int)OFF : want_;
+    if (stop_ == OFF && want != OFF) {   // grab a slice of what just played
         run_ = 0;
         pick(sliceFor(want_, wantT_), false);
         xf_ = kFade;
         oldDry_ = true;
-    } else if (stop_ != OFF && want_ == OFF) {   // let go: the loop out, the mix back
+    } else if (stop_ != OFF && want == OFF) {   // let go: the loop out, the mix back
         seam();
     } else if (stop_ != OFF) {
         const int len = sliceFor(want_, wantT_);
-        if (len != len_) {
+        if (len != len_ && rec_ >= (uint32_t)(len + kFade)) {   // (a tempo turned down asks for more than it may hold)
             seam();
             pick(len, true);
         }
     }
-    stop_ = want_;
+    stop_ = want;
     if (stop_ == OFF) record(l, r, n);   // not looping, or letting go: the mix as it came
     nPosted_ = 0;
     if (stop_ == OFF && xf_ == 0) return;   // the mix passes untouched
