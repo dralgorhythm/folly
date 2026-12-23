@@ -125,6 +125,7 @@ class FxSection {
     bool asleep(int e) const { return sleeping_[e]; }
     bool ringing() const { return !(sleeping_[DELAY] && sleeping_[REVERB] && sleeping_[CHORUS]) || (inited_ && rack_->ringing()); }   // an echo, or a tail that has not died away
     bool ampResting(int part) const { return slotOf_[part] < 0 || amp_[slotOf_[part]].resting(); }
+    uint32_t heard() const { return heard_; }   // a bit per part that was in the last block's mix: it sounded, or its own effects ring on
     float sendLevel(int part, int e) const { return send_[part][e].tgt; }
     bool ampRunning(int p) const { return slotOf_[p] >= 0 && amp_[slotOf_[p]].running(); }
     // The amps are cap::kAmpSlots inserts, not one per part: a part whose amp is on takes a free slot (the lowest parts first) and keeps it
@@ -203,6 +204,9 @@ class FxSection {
     uint32_t* laneLines_ = nullptr;
     int laneLinesN_ = -1;            // -1: nobody handed any
     uint32_t* ownLines_ = nullptr;   // 1.5 MB of SDRAM on the board, taken before the samples' share is sized
+    void aim(int p, int e, float v) { send_[p][e].set(v); if (v > 0.0f || send_[p][e].cur != 0.0f) open_[e] |= 1u << p; }
+    uint32_t open_[EFFECTS] = {};    // a bit per part whose send is not at rest at 0: only those are looked at
+    uint32_t heard_ = 0;
 };
 
 }  // namespace fx

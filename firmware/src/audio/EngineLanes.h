@@ -168,7 +168,7 @@ class EngineLanes {
     // Some note's `apart` is not zero: the lane is rendered in one engine call for each set of notes that move alike, until this is false again.
     void partNotes(int lane, bool on) { lanes_[lane].parted = on; }
     static constexpr int slotOf(int32_t handle) { return (int)((uint32_t)handle >> 24); }
-    int sounding(int lane) const;               // voices the lane holds
+    int sounding(int lane) const { return lanes_[lane].voices; }   // voices the lane holds
     bool busy(int lane) const;                  // a voice, a steal fade or COLOUR's tail still sounds
     float cost(int lane) const;                 // voice units now: the engine's cost per sounding voice, plus COLOUR (governor and meter)
     float sendReverb(int lane) const { return lanes_[lane].cp.sendReverb; }   // COLOUR's sends (design L7): what the lane gives the shared effects
@@ -224,6 +224,9 @@ class EngineLanes {
         int8_t shared = -1;                       // the Locked copy of the lane's spare as it is now, for the chord's other notes; -1: none
         uint16_t sharedShed = 0;                  // ... shed this far
         Slot slots[cap::kLaneVoices];
+        uint32_t taken = 0;                       // a bit per slot that holds a voice (start and drop keep it), and how many: every lane is asked in every segment
+        uint8_t voices = 0;
+        static_assert(cap::kLaneVoices <= 32, "a bit a slot");
         Kind voiceKind() const override { return kEngine; }
         bool voiceHeld(const void* voice) const override;
         void fadeVoice(void* voice, float* l, float* r, int frames) override;
