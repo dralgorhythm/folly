@@ -56,9 +56,9 @@ struct EffectDesc {
     // Control rate: once when a value moves and, while a mover reaches it, every block. Cheap, no libm call (lean::fastExp2 is one line), and
     // everything audible glides from here.
     void  (*set)(void* state, const int16_t* v, float bpm);
-    // n samples (1..64) in place: the lane's sound in, the effect alone out, about as loud as what came in. Returns the block's peak, before any level of its own,
+    // n samples (1..64): the lane's sound in, the effect alone out. The buffers may be the same ones, so read a sample before writing it. The effect comes out about as loud as what came in. Returns the block's peak, before any level of its own,
     // and not a number when something it keeps is none: the host then starts it again.
-    float (*process)(void* state, void* line, const float* l, const float* r, float* outL, float* outR, int n);   // (out may be in)
+    float (*process)(void* state, void* line, const float* l, const float* r, float* outL, float* outR, int n);
     float (*cost)(const int16_t* v);           // voice units while it runs, for the governor and the meter
     const Preset*   presets; uint8_t nPresets;
 };
@@ -75,7 +75,7 @@ int count();
 struct Record { UnitId effect = core::kNoUnit; int16_t v[cap::kFxValues] = {}; };
 struct Settings {
     Record rec[cap::kLaneFx];
-    uint8_t order[cap::kLaneFx] = {0, 1, 2};   // count-ok: the record in each place, first to last
+    uint8_t order[cap::kLaneFx] = {0, 1, 2};   // count-ok: the record in each place, first to last. Each once: a file that says otherwise is put right as it loads
 };
 void defaults(const EffectDesc& d, int16_t* v);
 
@@ -94,20 +94,19 @@ struct Unit {
 
 class LaneFxPool {
    public:
-    LaneFxPool() = default;
-    ~LaneFxPool();
-    LaneFxPool(const LaneFxPool&) = delete;
-    LaneFxPool& operator=(const LaneFxPool&) = delete;
-    void init(float sampleRate, int lines = cap::kLaneFxRunning);   // takes the lines: boot only. Fewer for a bench with little memory
+    // `lines`: room for n of them, cap::kFxLineBytes each, handed in at start-up as the kit and phrase banks are. None: every lane plays dry.
+    void init(float sampleRate, uint32_t* lines, int n);
     Unit* take(const EffectDesc* d);
     void give(Unit* u) { u->d = nullptr; u->ready = false; }
     void step();   // once a block, before the lanes: clears a little of a line that has been used
+    bool clearing() const { return clearing_; }   // a line still holds something old: step() has work, though no lane may
     float sampleRate() const { return sr_; }
     int inUse() const;
 
    private:
-    Unit* units_ = nullptr;
+    Unit units_[cap::kLaneFxRunning];
     int lines_ = 0;
+    bool clearing_ = false;
     float sr_ = 44100.0f;
 };
 
@@ -119,28 +118,30 @@ class LaneChain {
     // What a mover adds to a record's WET (k 0) or to its effect's point k - 1, -1..1 of the point's reach; laid on after the knob and the locks,
     // once a block. It stays until the next move().
     void move(int record, int k, float offset);
-    // The governor's: records whose effect is faded out and not run (bit i: record i)
+    // The governor's last resort: records whose effect is faded out, stopped and cleared, so nothing old comes back with it (bit i: record i)
     void shed(uint8_t mask) { shed_ = mask; }
 
     bool idle() const;      // nothing here changes the lane's sound, adds to it or waits to: process() need not be called. Else once a block, played or not
     bool ringing() const;   // an effect is awake: a tail may still sound
-    // n samples (1..64) of the lane in place. `sounding`: the buffers hold something (else they are zeros).
-    void process(float* l, float* r, int n, bool sounding);
+    // n samples (1..64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
+    void process(float* l, float* r, int n, bool sounding, bool before);
     void clear();           // every tail gone at once: the lane is silent
-    float cost() const;     // voice units of what runs now
+    float cost() const;     // voice units of what runs now: the meter's. It falls when an effect sleeps
+    float fullCost() const; // ... of every effect the lane holds, asleep or not: what the choosing face and the governor's budget count
 
    private:
     struct Slot {
         Unit* u = nullptr;
         Ramp wet;                   // 0: the lane's sound untouched, and nothing runs
         int32_t quiet = 0;          // samples of silence in and out
-        bool asleep = true, stale = true, late = false;   // stale: values to hand over; late: it has just started, and has heard nothing yet
+        bool asleep = true, stale = true;   // stale: values to hand over
         int32_t fadeIn = 0;         // samples left of what it hears coming up
         float offset[1 + cap::kFxPoints] = {};
     };
     float wetTarget(int record) const;
     void handOver(int record);
     void settle();
+    void rest(Slot& s) { s.u->ready = false; s.asleep = true; s.wet.snap(0.0f); }   // keeps its unit; the pool clears the line, and it starts again when WET opens
     LaneFxPool* pool_ = nullptr;
     Settings want_;
     const EffectDesc* d_[cap::kLaneFx] = {};   // want_'s effects, looked up once

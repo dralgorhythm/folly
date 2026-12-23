@@ -5,6 +5,10 @@
 #include "core/Cold.h"
 #include "lean/LeanDsp.h"
 
+#ifdef __FAST_MATH__
+#error "an effect that breaks shows it by returning what is not a number, and fast math compiles that away"
+#endif
+
 namespace fx {
 namespace lane {
 
@@ -29,8 +33,8 @@ constexpr int kMost = 64;                 // samples in one process()
 constexpr uint32_t kClearBytes = 2048;    // of one line a block: a whole one takes 64 blocks (46 ms)
 constexpr float kWetMs = 6.0f, kLand = 1e-3f;
 constexpr float kSilentIn = 1e-6f, kSilentOut = 1e-5f, kRunaway = 16.0f;
-constexpr int kFadeIn = 512;              // samples
-constexpr float kDrySec = 2.0f;           // at WET 0 for this long an effect gives its unit back: a hand that comes back sooner finds the echoes still there
+constexpr int kFadeIn = 128;              // samples: short, or a WET opened on a hit loses the hit's attack
+constexpr float kDrySec = 0.5f;           // at WET 0 for this long an effect stops and its line is cleared: a hand that comes back sooner finds the echoes still there
 
 struct Gains { float dry, wet; };
 Gains gains(Mix m, float w) {
@@ -46,16 +50,11 @@ float peakOf(const float* l, const float* r, int n) {
 }
 }  // namespace
 
-void LaneFxPool::init(float sr, int lines) {
+DBOY_COLD void LaneFxPool::init(float sr, uint32_t* lines, int n) {
     sr_ = sr;
-    if (units_) return;
-    lines_ = lines;
-    units_ = new Unit[lines_];
-    for (int i = 0; i < lines_; ++i) units_[i].line = new uint32_t[cap::kFxLineBytes / sizeof(uint32_t)]();
-}
-LaneFxPool::~LaneFxPool() {
-    for (int i = 0; i < lines_; ++i) delete[] static_cast<uint32_t*>(units_[i].line);
-    delete[] units_;
+    lines_ = lines ? (n < cap::kLaneFxRunning ? n : cap::kLaneFxRunning) : 0;
+    if (lines_) memset(lines, 0, (size_t)lines_ * cap::kFxLineBytes);
+    for (int i = 0; i < lines_; ++i) { units_[i] = Unit(); units_[i].line = lines + (size_t)i * (cap::kFxLineBytes / sizeof(uint32_t)); }
 }
 
 // The cleanest line first: an effect that finds an old one waits until it is cleared.
@@ -75,6 +74,7 @@ void LaneFxPool::step() {
         Unit& u = units_[i];
         if (u.dirty && !u.ready && (!pick || (u.d && !pick->d))) pick = &u;   // one that is waited for goes first
     }
+    clearing_ = pick != nullptr;
     if (!pick) return;
     const uint32_t n = pick->dirty < kClearBytes ? pick->dirty : kClearBytes;
     pick->dirty -= n;
@@ -138,8 +138,8 @@ void LaneChain::settle() {
         Slot& s = slot_[k];
         const float to = wetTarget(k);
         if (s.u && s.u->d != d_[k] && (s.wet.cur == 0.0f || !s.u->ready)) { pool_->give(s.u); s.u = nullptr; }   // another effect, and this one has faded out
-        if (!s.u && d_[k] && to > 0.0f) {
-            s.u = pool_->take(d_[k]);   // (none free: the lane plays on without it, and asks again)
+        if (!s.u && d_[k]) {
+            s.u = pool_->take(d_[k]);   // (kLaneFxRunning says why there is one; if not, the lane plays on without it, and asks again)
             s.wet.snap(0.0f);
         }
         if (!s.u) continue;
@@ -148,7 +148,7 @@ void LaneChain::settle() {
             memset(s.u->state, 0, sizeof(s.u->state));
             s.u->d->start(s.u->state, s.u->line, pool_->sampleRate());
             s.u->ready = true;
-            s.stale = s.asleep = s.late = true;
+            s.stale = s.asleep = true;
             s.fadeIn = 0;
             s.quiet = 0;
         }
@@ -161,7 +161,11 @@ void LaneChain::settle() {
 }
 
 bool LaneChain::idle() const {
-    for (int k = 0; k < cap::kLaneFx; ++k) if (slot_[k].u || wetTarget(k) > 0.0f) return false;
+    for (int k = 0; k < cap::kLaneFx; ++k) {
+        const Slot& s = slot_[k];
+        if (wetTarget(k) > 0.0f) return false;
+        if (s.u && (s.u->d != d_[k] || (s.u->ready && !s.asleep))) return false;   // (at WET 0 and asleep it keeps its unit, and nothing runs)
+    }
     return memcmp(order_, want_.order, sizeof(order_)) == 0;
 }
 
@@ -170,27 +174,35 @@ bool LaneChain::ringing() const {
     return false;
 }
 
+float LaneChain::fullCost() const {
+    float c = 0.0f;
+    for (int k = 0; k < cap::kLaneFx; ++k) if (d_[k]) c += d_[k]->cost(want_.rec[k].v);
+    return c;
+}
+
 float LaneChain::cost() const {
     float c = 0.0f;
     for (int k = 0; k < cap::kLaneFx; ++k) if (slot_[k].u && !slot_[k].asleep && slot_[k].u->d == d_[k]) c += d_[k]->cost(want_.rec[k].v);
     return c;
 }
 
-void LaneChain::process(float* l, float* r, int n, bool sounding) {
+void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
     settle();
     bool known = !sounding, some = false;   // is there sound in the buffers: looked at only when an answer hangs on it
     const auto fed = [&] { if (!known) { some = peakOf(l, r, n) > kSilentIn; known = true; } return some; };
     for (const uint8_t k : order_) {
         Slot& s = slot_[k];
         if (!s.u || !s.u->ready) continue;
-        if (((shed_ >> k) & 1u) && s.wet.cur == 0.0f) continue;   // the governor's: its line stays as it is
+        const bool off = s.wet.cur == 0.0f && s.wet.tgt == 0.0f;
+        if (off && ((shed_ >> k) & 1u)) { rest(s); continue; }   // the governor's
         if (s.asleep) {
-            if (!fed()) { s.late = false; s.wet.snap(s.wet.tgt); continue; }   // nothing goes through it: nothing to glide
+            if (off) continue;
+            if (!fed()) { s.wet.snap(s.wet.tgt); continue; }   // nothing goes through it: nothing to glide
             s.asleep = false;
             s.quiet = 0;
-            if (s.late) s.fadeIn = kFadeIn;   // it starts under a sound: what it hears of it comes up, or the edge would echo as a click
+            s.fadeIn = before ? kFadeIn : 0;   // WET opens under a sound: what the effect hears of it comes up, or the edge would echo as a click
         }
-        s.late = false;
+        before = true;   // (what the next one hears has been through this one)
         const EffectDesc& d = *s.u->d;
         float wl[kMost], wr[kMost];
         const float *il = l, *ir = r;
@@ -212,7 +224,6 @@ void LaneChain::process(float* l, float* r, int n, bool sounding) {
             s.u = nullptr;
             continue;
         }
-        const bool off = s.wet.cur == 0.0f && s.wet.tgt == 0.0f;
         s.quiet = off || (pk < kSilentOut && !fed()) ? s.quiet + n : 0;
         if (!off) {
             s.wet.advance(n);
@@ -229,7 +240,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding) {
         }
         if ((float)s.quiet > pool_->sampleRate() * (off ? kDrySec : d.tailSec)) {
             s.quiet = 0;
-            if (off) { pool_->give(s.u); s.u = nullptr; }
+            if (off) rest(s);   // (its line may hold sound from now: it must not come back with it)
             else s.asleep = true;
         }
     }
