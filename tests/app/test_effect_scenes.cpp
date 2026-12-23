@@ -130,7 +130,7 @@ int main() {
         const Place cast("ciderpress_cast", 0, nullptr);
         Place p("ciderpress", 3, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::ciderPress(cv, &cast.still, c, m, h.dtMs(), h.opened()); });
         turnAll(p, {{"THRESH", &c.threshDb, 0.0f, -40.0f}, {"RATIO", &c.ratio, 1.0f, 20.0f, true}, {"ATTACK", &c.attackMs, 0.1f, 100.0f, true}, {"RELEASE", &c.releaseMs, 10.0f, 1000.0f, true},
-                    {"LOW CUT", &c.lowCutHz, 20.0f, 300.0f, true}, {"MAKE-UP", &c.makeupDb, 0.0f, 12.0f}, {"MIX", &c.mix, 1.0f, 0.0f}});
+                    {"LOW CUT", &c.lowCutHz, 20.0f, 300.0f, true}, {"MAKE-UP", &c.makeupDb, 0.0f, 24.0f}, {"MIX", &c.mix, 1.0f, 0.0f}});
         // a loud hit: the apples jump, and the jar fills by what is taken away
         c.levelDb = -40.0f;
         c.takenDb = 0.0f;

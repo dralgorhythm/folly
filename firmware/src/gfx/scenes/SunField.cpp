@@ -40,17 +40,16 @@ void ring(Canvas& cv, float x, float y, float r, float thick, uint32_t c) {
     }
 }
 
-struct Tip { float x, y, midX, midY; };
+struct Tip { float x, y; };
 // A stem of `n` art pixels from (x, y), bent by `turn` radians to the left at its end, more and more on its way up. As few boxes as show it.
 Tip stem(Canvas& cv, float x, float y, int n, float turn, float w, bool lit) {
-    Tip t = {x, y, x, y};
+    Tip t = {x, y};
     float fromX = x, fromY = y;
     const float each = 1.0f / (float)n;
     for (int i = 0; i < n; ++i) {
         const float u = (float)i * each, a = turn * u * (0.4f * u + 0.6f * sqrtf(u) * u);
         t.x -= sinf(a);
         t.y -= cosf(a);
-        if (i == n / 2) t.midX = t.x, t.midY = t.y;
         const float dx = fabsf(t.x - fromX), dy = fabsf(t.y - fromY);
         if ((dx < 1.0f || dy < 1.0f) && i < n - 1) continue;
         const float x0 = fminf(t.x, fromX) - 0.5f * w, y0 = fminf(t.y, fromY);
@@ -60,7 +59,7 @@ Tip stem(Canvas& cv, float x, float y, int n, float turn, float w, bool lit) {
     }
     return t;
 }
-// `side`: -1 to the left, 1 to the right. It hangs the lower the further the flower has bowed.
+// `side`: -1 to the left, 1 to the right
 void leaf(Canvas& cv, float x, float y, int n, int side, float droop) {
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     for (int i = 0; i < n; ++i) {
@@ -102,12 +101,12 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
 
     // the sun: the lane that pushes, in its colour. Its rays shoot out with it, and FOLLOW is the rings round it: how much the flowers mind its loudness
     const uint32_t c = mix(g.c, g.was, nearest(255.0f * g.turned));
-    const float r = 16.0f + 7.0f * g.loud, glow = 22.0f * g.follow * (0.55f + 0.45f * g.loud);
+    const float r = 16.0f + 5.0f * g.loud, glow = 22.0f * g.follow * (0.55f + 0.45f * g.loud);
     const int cx = nearest(kSunX * kPx), cy = nearest(kSunY * kPx);
     for (int i = 1; i <= 3 && glow > 0.2f; ++i) ring(cv, kSunX, kSunY, r + 2.0f + glow * 0.4f * (float)i, fminf(1.0f + 0.05f * glow, 2.0f), mix(c, 0xfff0b8, 110 - 25 * i));   // count-ok: three, thin
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     for (int i = 0; i < 12; ++i) {   // count-ok: rays
-        const float a = (float)i * (kPi / 6.0f), s = sinf(a), k = cosf(a), tip = r + 3.0f + 16.0f * g.loud, foot = r - 1.0f, wide = 0.21f * r;
+        const float a = (float)i * (kPi / 6.0f), s = sinf(a), k = cosf(a), tip = r + 3.0f + 12.0f * g.loud, foot = r - 1.0f, wide = 0.21f * r;
         const float px[3] = {tip * s, foot * s + wide * k, foot * s - wide * k}, py[3] = {-tip * k, -foot * k + wide * s, -foot * k - wide * s};   // count-ok: a triangle
         const int x0 = nearest(fminf(px[0], fminf(px[1], px[2]))), x1 = nearest(fmaxf(px[0], fmaxf(px[1], px[2]))) + 1;
         for (int x = x0; x < x1; ++x) {
@@ -151,7 +150,10 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         const float x = place(l), foot = footOf(l), head = 1.5f + 2.0f * g.length, down = (3.0f + (kPageFrom - 3.5f - foot - 3.0f) * g.length) * g.up[l];
         const float across = (x < kSunX ? -1.0f : 1.0f) * (3.0f + 33.0f * g.length) * unit(0.3f + fabsf(x - kSunX) * 0.007f) * g.up[l], each = across / down;
         for (float y = 0.0f; y < down; y += 1.0f) box(cv, x + each * y - (each < 0.0f ? 1.5f - each : 1.5f), foot + y, 3.0f + fabsf(each), 1.0f, kShadow);
-        round(cv, nearest((x + across) * kPx), nearest((foot + down) * kPx), (6.0f + 3.0f * g.length) * g.up[l] * kPx, head * g.up[l] * kPx, kShadow);
+        for (int petal = -2; petal <= 2; ++petal) {   // count-ok: its head, notched as petals are
+            const float w = (2.6f + 1.2f * g.length) * g.up[l], up = 0.35f * head * (float)((petal & 1) * 2 - 1);
+            round(cv, nearest((x + across + (float)petal * 0.8f * w) * kPx), nearest((foot + down + (petal ? up : 0.0f)) * kPx), w * kPx, (petal ? 0.75f : 1.15f) * head * g.up[l] * kPx, kShadow);
+        }
     }
     for (int l = 0; l < cap::kLanes && cast; ++l) {
         if (l == to.shown || g.up[l] < 0.02f) continue;
@@ -163,15 +165,15 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         const bool sinks = under > 0.3f;
         if (sinks) cv.pushClip(0, 0, kWidth, nearest(foot * kPx));
         const Tip t = stem(cv, x, foot + under, tall, turn, 1.6f, false);
-        leaf(cv, t.midX, t.midY, 8, l & 1 ? 1 : -1, 0.3f + 0.8f * b);
+        leaf(cv, x, foot + under - 9.0f, 8, l & 1 ? 1 : -1, 0.4f);
         face(cv, *cast, t, turn, false, to.colours[l]);
         if (sinks) cv.popClip();
     }
     if (to.shown >= 0 && cast) {
         const float amount = g.lane[to.shown], b = spring(to.shown, g.dips[0] * amount), turn = 0.08f + 0.34f * amount + 2.25f * b + 0.02f * sinf((float)(moves.runMs % 1000000u) * 0.0013f);
         const Tip t = stem(cv, kBigX, 181.0f, 98, turn, 3.0f, true);
-        leaf(cv, t.midX - 1.0f, t.midY + 6.0f, 18, -1, 0.35f + 0.8f * b);
-        leaf(cv, t.midX + 1.0f, t.midY + 13.0f, 18, 1, 0.35f + 0.8f * b);
+        leaf(cv, kBigX - 2.0f, 137.0f, 18, -1, 0.35f);   // (low, where the stem hardly moves)
+        leaf(cv, kBigX, 142.0f, 18, 1, 0.35f);
         face(cv, *cast, t, turn, true, to.colours[to.shown]);
     }
     cv.popClip();

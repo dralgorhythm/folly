@@ -6,6 +6,7 @@
 
 #include "app/Fmt.h"
 #include "app/FxParams.h"
+#include "app/Mover.h"
 #include "core/Capacity.h"
 #include "core/Id.h"
 
@@ -131,7 +132,10 @@ const char* soundName(core::UnitId engine, int preset, int role);   // what a la
 // changed): the preset is not ready, or is for another engine.
 // Whether a sound plays preset `id` as it is on the shelf: its engine values and COLOUR, but for the mix's (LEVEL, PAN, DELAY, REVERB). False for a card preset
 // that has not been read (presetReady).
-bool soundIsPreset(core::UnitId engine, const int16_t params[cap::kSoundParams], const int16_t colour[cap::kColourParams], int id);
+bool soundIsPreset(core::UnitId engine, const int16_t params[cap::kSoundParams], const int16_t colour[cap::kColourParams], const Mover movers[cap::kMovers], int id);
+// A preset's movers on a sound's: its own take the place of the ones that came with the last sound or were set by hand; those on a World's readings
+// or the bar's stay, for they are the song's. With no free slot left a preset's last ones are dropped. Nothing changes while it is not ready.
+void applyPresetMovers(Mover movers[cap::kMovers], int id);
 bool applyPresetSound(core::UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id, int16_t* trim = nullptr);
 void migratePages(int16_t pages[kSynthPages][kParamsPerPage]);   // a file's pages in today's layout (a retired knob's value moves to the knob that took it over)
 // A preset's effects: how much of its part goes to the delay, reverb and chorus (the sends), its amp, and the character of the shared effects it
