@@ -108,9 +108,10 @@ void of(const int16_t* ring, int head, uint8_t out[kPitches]) {
     // full scale: a sine of 32768 comes out as kSamples / 4 times it, by the window
     const float scale = 2.0f * (float)(1 << halved) / ((float)(1 << up) * 32768.0f * (float)(kSamples / 4)), power = scale * scale;
     constexpr float kStep = kRate / (float)kSamples;
-    float edge = pitchAt(-0.5f) / kStep;
-    for (int i = 0; i < kPitches; ++i) {
-        const float next = pitchAt((float)i + 0.5f) / kStep, at = pitchAt((float)i) / kStep;
+    const float half = pitchAt(0.5f) / kFrom;
+    float at = kFrom / kStep, edge = at / half;
+    for (int i = 0; i < kPitches; ++i, at *= half * half) {
+        const float next = at * half;
         int lo = (int)ceilf(edge), hi = (int)ceilf(next);
         hi = hi < kHalf ? hi : kHalf;
         float p = 0.0f;

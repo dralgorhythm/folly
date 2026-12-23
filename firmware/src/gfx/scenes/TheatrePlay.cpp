@@ -57,7 +57,7 @@ void goBy(T& v, float to, float way) {   // (in whole numbers: at least one, so 
 
 void blur(float* a, int reach) {   // twice: near enough a bell
     float b[kSpan];
-    for (int pass = 0; pass < 2; ++pass) {
+    for (int pass = 0; pass < 2; ++pass) {   // count-ok: twice
         for (int i = 0; i < kSpan; ++i) {
             float sum = 0.0f;
             for (int k = -reach; k <= reach; ++k) sum += a[i + k < 0 ? 0 : i + k < kSpan ? i + k : kSpan - 1];
@@ -158,7 +158,7 @@ struct Lane {
         stage.ridge(h, {e, mix(0xfffce2, e, 90 + nearest(150.0f * unit(loudest / 36.0f))), loudest > 16.0f ? 2 : 1});
     }
     void swim(Stage& stage, const Back& b, uint32_t far) {   // a chorus: two copies beside the sound, to and fro
-        for (int n = 1; n <= 2; ++n) {
+        for (int n = 1; n <= 2; ++n) {   // count-ok: the two copies
             heard.past(40u * (uint32_t)n, a);
             for (int i = 0; i < kSpan; ++i) a[i] = under((tall(a[i] + lean(i), size) * 0.9f + 9.0f * (float)n) * soft(2.0f * b.amount) * bow * press);
             blur(a, n);
@@ -245,8 +245,10 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     for (int l = 0; l < kLanes; ++l) {
         high[l] = 0.0f;
         pumped = fmaxf(pumped, w.lanes[l].pump);
-        adds(l);
-        for (int i = 0; i < kSpan; ++i) high[l] = fmaxf(high[l], tall(ten.at(l, i) + add[i], kSize));
+        const float gain = (float)g.lane[l].gain * (1.0f / 64.0f);
+        float loudest = -200.0f;
+        for (int i = 0; i < kSpan; i += 2) loudest = fmaxf(loudest, ten.at(l, i) + all[i]);   // (no hill is narrower)
+        high[l] = tall(loudest + gain, kSize);
         most = fmaxf(most, high[l]);
     }
     const float top = 84.0f - 34.0f * g.comp;
