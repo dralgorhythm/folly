@@ -43,6 +43,8 @@ constexpr int kMost = 64;                 // samples in one process()
 constexpr uint32_t kClearBytes = 2048;    // of one line a block: a whole one takes 64 blocks (46 ms)
 constexpr float kWetMs = 6.0f, kLand = 1e-3f;
 constexpr float kSilentIn = 1e-6f, kSilentOut = 1e-5f, kRunaway = 16.0f;
+constexpr float kMostOut = 2.0f;           // an effect that comes out louder than this is turned down to it: resonances and echoes in a row would multiply, and the mix's limiter duck the song for one lane
+constexpr float kFall = 1.0f / (0.3f * 44100.0f);
 constexpr int kFadeIn = 128;              // samples: short, or a WET opened on a hit loses the hit's attack
 constexpr float kDrySec = 0.5f;           // at WET 0 for this long an effect stops and its line is cleared: a hand that comes back sooner finds the echoes still there
 
@@ -198,6 +200,8 @@ void LaneChain::settle() {
             s.u->ready = true;
             s.stale = s.asleep = true;
             s.fadeIn = 0;
+            s.loud = 0.0f;
+            s.held = 1.0f;
             s.quiet = 0;
         }
         const bool mine = s.u->d == d_[k];
@@ -283,22 +287,25 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             continue;
         }
         s.quiet = off || (pk < kSilentOut && !fed()) ? s.quiet + n : 0;
+        s.loud = fmaxf(pk, s.loud * (1.0f - (float)n * kFall));
+        const float held0 = s.held;
+        s.held = s.loud > kMostOut ? kMostOut / s.loud : 1.0f;
         if (!off) {
             s.wet.advance(n);
             if (s.wet.cur != s.gainsAt || d.mix != s.gainsFor) { s.gains = gains(d.mix, s.wet.cur); s.gainsAt = s.wet.cur; s.gainsFor = d.mix; }
             const Gains b = s.gains;
             if (d.turn && (b.dry > 0.0f || s.wet.from != s.wet.cur)) d.turn(s.u->state, l, r, n, s.wet.cur);
-            float gd = b.dry, gw = b.wet;
-            if (s.wet.from == s.wet.cur) {   // WET stands still, as it nearly always does
+            float gd = b.dry, gw = b.wet * s.held;
+            if (s.wet.from == s.wet.cur && held0 == s.held) {   // WET stands still, as it nearly always does
                 for (int i = 0; i < n; ++i) {
                     l[i] = gd * l[i] + gw * wl[i];
                     r[i] = gd * r[i] + gw * wr[i];
                 }
             } else {
                 const Gains a = gains(d.mix, s.wet.from);
-                const float inv = 1.0f / (float)n, dd = (b.dry - a.dry) * inv, dw = (b.wet - a.wet) * inv;
+                const float inv = 1.0f / (float)n, dd = (b.dry - a.dry) * inv, dw = (gw - a.wet * held0) * inv;
                 gd = a.dry;
-                gw = a.wet;
+                gw = a.wet * held0;
                 for (int i = 0; i < n; ++i) {
                     gd += dd;
                     gw += dw;
