@@ -65,6 +65,7 @@ struct UiFrameState {
     int chaseWay = 0;           // ... and which way it is running: 1 up, -1 down, 0: it is there
     uint32_t nowMs = 0;         // when this frame is: what eases from picture to picture goes by it
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
+    uint8_t hitSlice = 0;       // Transport::hitSlice, the selected lane's
     bool sounding = false;      // that lane has a voice sounding (or was struck a moment ago and is about to)
     bool plays = false;         // its picture plays: the transport runs, or a hit by hand still plays out in it
     const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none

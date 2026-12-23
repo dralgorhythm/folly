@@ -172,6 +172,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // Main loop (any thread but the audio interrupt). The block whose span holds `cycles` (counted as blocks(): the first block is 1) and
     // the sample inside it in `frame`. Before two blocks have run, or with no cycle counter, it answers the current block and frame 0.
     uint32_t blockAt(uint32_t cycles, uint16_t* frame) const;
+    // Where a block does not start when it is rendered (AudioEngine, DBOY_AUDIO_AHEAD): the cycle to count it from. Null: the render's own start.
+    void setBlockStart(uint32_t (*fn)()) { blockStartFn_ = fn; }
     uint32_t blocks() const { return bc_.n; }   // blocks begun since init
     float cpuLoad() const { return governor_.smoothedLoad(); }
     int degradeLevel() const { return level_; }
@@ -452,6 +454,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
 
     volatile int active_[app::kSounds] = {};
     uint32_t (*cyclesFn_)() = nullptr;
+    uint32_t (*blockStartFn_)() = nullptr;
     SectionCycles sec_;
     WorstBlock* worst_ = nullptr;
     void noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles& f0);

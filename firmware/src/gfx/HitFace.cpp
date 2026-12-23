@@ -9,6 +9,7 @@
 #include "gfx/ArtPixel.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/fonts/Fonts.h"
+#include "gfx/scenes/Shapes.h"
 
 namespace gfx {
 namespace {
@@ -22,7 +23,7 @@ constexpr int kTop = 87, kH = 366, kFoot = kTop + kH - 30;
 constexpr float kRate = 48000.0f;
 constexpr int kSeg = 16;            // the most render() takes
 constexpr int kRowCols = kWaveCols / 2;   // a drawn hit is a bar two art pixels wide, so its low and high ends fill one Wave
-constexpr int kMs = 60, kSlowMs = 250, kHead = 6;   // near enough to see the pitch fall, cycle by cycle; the head runs over it in slow motion
+constexpr int kMs = 60, kSlowMs = 700, kHead = 6;   // near enough to see the pitch fall, cycle by cycle; the head runs over it in slow motion
 
 struct Bars { float lo[kRowCols], hi[kRowCols]; };   // (starts at zero)
 void widen(Bars& b, int at, int n, float y) {   // sample `at` of the n on show
@@ -74,7 +75,7 @@ void bars(Canvas& cv, const Wave& w, int mid, int amp, int head, uint32_t c) {
     uint8_t* const pick = gColumns.pick;
     constexpr int kBar = 2 * kPx;
     for (int i = 0; i < kRowCols; ++i) {
-        const int top = mid - art::snap(w.y[kRowCols + i] * amp / 127), bot = mid - art::snap(w.y[i] * amp / 127);
+        const int top = mid - w.y[kRowCols + i] * amp / 127, bot = mid - w.y[i] * amp / 127;
         for (int j = 0; j < kBar; ++j) {
             const int x = i * kBar + j;
             const bool gap = j >= kBar - 1;   // a hairline between bars
@@ -99,16 +100,17 @@ bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) 
         memset(&b, 0, sizeof b);
         play(*d, in.v, in.samples, dr::B_LEVEL, a);
         play(*d, in.v, in.samples, dr::A_LEVEL, b);
-        const float peak = fmaxf(peakOf(a), peakOf(b));
-        keep(a, peak, gWaves.a);
-        keep(b, peak, gWaves.b);
+        const float pa = peakOf(a), pb = peakOf(b), peak = fmaxf(pa, pb);   // (the quieter one is drawn nearer the louder than it is, or its knobs would move a flat line)
+        keep(a, sqrtf(pa * peak), gWaves.a);
+        keep(b, sqrtf(pb * peak), gWaves.b);
     }
     const int head = in.playing && in.ageMs < (uint32_t)kSlowMs ? (int)(in.ageMs * (uint32_t)kRowCols / (uint32_t)kSlowMs) : -1;
     constexpr int kMidA = kTop + 110, kMidB = kTop + 252, kAmp = 66;
+    const int swells = kAmp - 12 + (int)(12.0f * (in.playing ? scenes::ringing(in.moves, 60.0f, 300.0f) : 1.0f));   // with each hit
     cv.fill(0, kMidA, kWidth, 1, kRule);
-    bars(cv, gWaves.a, kMidA, kAmp, head, in.acc);
+    bars(cv, gWaves.a, kMidA, swells, head, in.acc);
     cv.fill(0, kMidB, kWidth, 1, kRule);
-    bars(cv, gWaves.b, kMidB, kAmp, head, kTwo);
+    bars(cv, gWaves.b, kMidB, swells, head, kTwo);
     auto named = [&](int mid, const char* name, uint32_t c) {   // on a plate: the garden's stones are under it
         const int w = Canvas::measure(F::kDisplay600_16, name);
         cv.fill(kWidth - 24 - w - 9, mid + kAmp - 17, w + 18, 27, 0x0c0e18, 170, 6);

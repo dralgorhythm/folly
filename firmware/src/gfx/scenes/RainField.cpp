@@ -120,7 +120,7 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     for (int i = 0; i < kStars; ++i) {
         const int grown = ((v[g::SHIMMER] + 7) / 8 + i) / kStars;   // each click grows one of them
         if (grown == 0) continue;
-        const int sx = 190 + i * 62, sy = 84 + (int)(scatter((uint32_t)i) % 51u), size = 98 + grown * 14;
+        const int sx = 190 + i * 62, sy = 84 + (int)(scatter((uint32_t)i) % 51u), size = 112 + grown * 24 + nearest(48.0f * ringing(in.moves, 60.0f, 300.0f, (float)(i * 37 % 200)));   // (they glitter after a hit)
         cv.figure(sx - (kStarFig.w * size >> 8) * kPx / 2, sy - (kStarFig.h * size >> 8) * kPx / 2, kStarFig.w, kStarFig.h, cast, kStarFig.x, kStarFig.y, lane, kLit, 0, 255, 0, 0, size);
     }
     // Fern, by the pole: she looks up at the crows for a while, and then back over the field

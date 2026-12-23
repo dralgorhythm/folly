@@ -122,6 +122,7 @@ struct Transport {
     volatile uint16_t reread = 0;      // a bit per lane the main loop rewrote between two step lines (PRINT): the sequencer reads its next step again
     volatile uint32_t playGen = 0;     // counts PLAY presses: a STOP + PLAY between two audio blocks is still a new start
     volatile uint32_t hitAtMs[kLanes] = {};   // when each lane last played (the layer LED flash)
+    volatile uint8_t hitSlice[kLanes] = {};   // ... and, a lane that plays slices, which one it was (+ 0x80: the other way round). The audio interrupt's
     // The chord the band hears (design 14.3, H03): the sequencer writes both at the step line, the HARMONY page reads them. The slot of the
     // Ground's progression and the degree it plays (WANDER may have swapped it), and the same for the chord queued for the next change.
     // flags: kChordBorrow (the slot's BORROW) | kChordWandered.
