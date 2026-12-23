@@ -494,6 +494,13 @@ target_compile_definitions(starter_level_test PRIVATE DBOY_GOLDEN_DIR="${CMAKE_C
 target_link_libraries(starter_level_test PRIVATE fw_dsp)
 target_compile_options(starter_level_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME starter_level COMMAND starter_level_test)
+# the knock (DBOY_KNOCK) is heard across the water in every Starter, on a small speaker too
+add_executable(knock_level_test app/test_knock_level.cpp ${_render_srcs})
+target_include_directories(knock_level_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(knock_level_test PRIVATE DBOY_KNOCK=1)
+target_link_libraries(knock_level_test PRIVATE fw_dsp)
+target_compile_options(knock_level_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME knock_level COMMAND knock_level_test)
 # Songs saved by the builds that have been on a card open and sound the same (O2).
 add_executable(old_songs_test app/test_old_songs.cpp ${_render_srcs})
 target_include_directories(old_songs_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
