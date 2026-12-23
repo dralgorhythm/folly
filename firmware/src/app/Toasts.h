@@ -153,7 +153,7 @@
     X(OthersBack, "OTHER LANES BACK")                       \
     X(OthersAtBar, "OTHERS BACK AT BAR")                      \
     X(StepsKeep, "# STEPS HOLD @")                          \
-    X(NoLaneDucks, "NO LANE DUCKS YET")                     \
+    X(NoLaneDucks, "NO LANE HAS PUMP")                  \
     X(LaneIsPump, "LANE # PUMPS OTHERS")                    \
     X(PumpDepthOff, "PUMP'S PAGE: DEPTH 0")                 \
     X(IntoNeedsBoth, "NEEDS DELAY AND REVERB")              \
