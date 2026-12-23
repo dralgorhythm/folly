@@ -1,5 +1,5 @@
 {
-  "about": "Kits for the card that play the sample packs beside the engines (M27): what a flash kit cannot carry. Checked and written to content/kits/card/*.KIT by tools/card_kits.py, whose docstring explains the fields. Each follows the lanes of one Starter, so it drops onto that Ground; the lanes after them are extra, and lane 10 is a break (but in NO DRUMMER).",
+  "about": "Kits for the card that play the sample packs beside the engines (M27): what a flash kit cannot carry. Checked and written to content/made/kits/*.KIT by tools/card_kits.py, whose docstring explains the fields. Each follows the lanes of one Starter, so it drops onto that Ground; the lanes after them are extra, and lane 10 is a break (but in NO DRUMMER).",
   "break_target": -28,
   "kits": [
     {"name": "ATTIC TAPES", "group": "TAPE", "starter": "S01", "about": "a cardboard-box band in an attic: cajon and rope snare, a clock for a shaker, voices for a keyboard",
@@ -443,6 +443,19 @@
        {"role": "lead", "sample": "PORCH LEAD/Alto Recorder.wav", "voices": 2, "colour": {"REVERB": 300, "DELAY": 200, "LOUD": 17}, "level": -125},
        {"role": "ride", "sample": "VAULT DRUMS/Ping Ride.wav", "colour": {"REVERB": 100, "LOUD": 24}, "level": -166},
        {"role": "pad", "preset": 229, "voices": 2, "colour": {"REVERB": 300, "LOUD": 14}, "level": -313}]},
+    {"name": "NEON LAKE", "group": "POP", "starter": "S21", "about": "italo disco, all oscillators: a running saw bass, string machines, a glass bell, a voice that isn't one",
+     "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 20, "MODE": "1/8.", "FEEDBACK": 35, "TONE": 4500}, "REVERB": {"MODEL": "PLATE", "CHARACTER": 40, "DECAY": 1.8, "DAMP": 6000}},
+     "sounds": [
+       {"role": "kick", "preset": 728, "colour": {"LOUD": 8}, "level": -118},
+       {"role": "snare", "sound": "PRISM/SAW BASS", "set": {"MODEL": 0, "OSC LEVEL": -300, "SUB": 0, "NOISE": 1000, "TUNE": 720, "CUTOFF": 820, "FTYPE": 1, "RESO": 250, "F ENV": 200, "F DECAY": 60, "DECAY": 150, "SUSTAIN": 0, "RELEASE": 60, "DRIVE": 300, "ATTACK": 0}, "colour": {"REVERB": 180, "LOUD": 18}, "level": -57},
+       {"role": "hat", "sound": "PRISM/GLASS", "set": {"OSC LEVEL": -600, "NOISE": 1000, "FTYPE": 2, "CUTOFF": 930, "RESO": 300, "F ENV": 0, "DECAY": 45, "SUSTAIN": 0, "RELEASE": 30, "ATTACK": 0, "LFO DEPTH": 0}, "colour": {"LOUD": 20}, "level": -174},
+       {"role": "chord", "sound": "PRISM/PWM PAD", "set": {"ATTACK": 15, "DECAY": 600, "SUSTAIN": 600, "RELEASE": 250, "CUTOFF": 700, "LOW CUT": 220}, "voices": 3, "colour": {"REVERB": 250, "LOUD": 13}, "level": -250},
+       {"role": "bass", "sound": "PRISM/SAW BASS", "set": {"CUTOFF": 480, "RESO": 350, "F ENV": 450, "F DECAY": 140, "DECAY": 220, "SUSTAIN": 250, "RELEASE": 60}, "colour": {"LOUD": 16}, "level": -16},
+       {"role": "bass", "sound": "PRISM/SAW BASS", "set": {"MODEL": 4, "SHAPE": 0, "TIMBRE": 150, "SUB": 0, "CUTOFF": 600, "RESO": 0, "F ENV": 100, "DECAY": 400, "SUSTAIN": 500, "RELEASE": 80}, "colour": {"LOUD": 15}, "level": -51},
+       {"role": "chord", "sound": "PRISM/GLASS", "set": {"DECAY": 500, "SUSTAIN": 0, "RELEASE": 300, "ATTACK": 1}, "voices": 3, "colour": {"REVERB": 300, "DELAY": 150, "LOUD": 11}, "level": -192},
+       {"role": "lead", "sound": "PRISM/PD KEYS", "colour": {"DELAY": 250, "REVERB": 200, "LOUD": 17}, "level": -159},
+       {"role": "lead", "sound": "PRISM/CHOIR", "set": {"ATTACK": 20, "DECAY": 800, "SUSTAIN": 750, "RELEASE": 220, "TIMBRE": 500, "LFO DEPTH": 100}, "colour": {"REVERB": 300, "DELAY": 150, "LOUD": 20}, "level": -135},
+       {"role": "perc", "sound": "PRISM/CHIP ARP", "set": {"TUNE": 840, "DECAY": 70, "SUSTAIN": 0, "RELEASE": 40, "LFO DEPTH": 0, "SHAPE": 300}, "colour": {"DELAY": 200, "LOUD": 14}, "level": -138}]},
     {"name": "KITE SHED", "group": "POP", "starter": "S25", "about": "slow house on a windy hill: chords that breathe in dotted eighths, a bass that opens over four bars, a voice whose vibrato comes late",
      "fx": {"PUNCH": {"WIDTH": 140}, "DELAY": {"MODEL": "TAPE", "CHARACTER": 35, "MODE": "1/8.", "FEEDBACK": 40, "TONE": 3500, "HPF": 300}, "REVERB": {"MODEL": "HALL", "DECAY": 2.4, "DAMP": 6500, "LOW CUT": 280}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 5, "RELEASE": 120, "MAKEUP": 10, "MIX": 50, "DUCK REL": 180}},
      "sounds": [
