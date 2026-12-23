@@ -29,5 +29,5 @@
     */src/audio/SongExport.cpp.*(.text .text.*)
     */src/audio/WaveBanks.cpp.*(.text .text.*)
     */src/storage/CardCheck.cpp.*(.text .text.*)
-    /* A song's or a kit's file, written and read: only Card.cpp, below, and the bench sessions ask for it. */
+    /* A song's or a kit's file, written and read: only Card.cpp and the bench sessions ask for it. */
     */src/app/ProjectFile.cpp.*(.text .text.*)

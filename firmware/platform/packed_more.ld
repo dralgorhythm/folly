@@ -1,10 +1,9 @@
-/* DBOY_PACKED_MORE: with packed_code.ld, what was packed after card K10 and is more than drawing or one press: the panel, the card's files, a song's, a kit's
-   and a preset's file. K11's first build had the panel and the song's file packed, in an older form; no card has played this list. With the option OFF it all
-   runs from flash again. The same rules as packed_code.ld's. */
+/* DBOY_PACKED_MORE: with packed_code.ld, what was packed after card K10 and is more than drawing or one press: the panel, the card's
+   files and a preset's file. K11's first build has the panel packed, in an older form; no card has played this list. With the option OFF it all runs from
+   flash again. (A song's and a kit's file is in packed_code.ld: K11's first build plays it.) The same rules as packed_code.ld's. */
     /* The card's files: the main loop reads and writes them. The driver under them (FATFS/Target, ST's HAL) stays: its interrupts call it. */
     */src/board/Card.cpp.*(.text .text.*)
     */ff.c.*(.text .text.*)
-    */src/app/ProjectFile.cpp.*(.text .text.*)
     /* The panel, and the card's own test. Not UiMarks.cpp: it holds the audio for every frame. */
     */src/app/Ui.cpp.*(.text .text.*)
     */src/app/UiMidi.cpp.*(.text .text.*)
