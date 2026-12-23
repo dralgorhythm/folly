@@ -10,7 +10,6 @@ using cap::kLanes;
 using scenes::nearest;
 using spectrum::kPitches;
 constexpr int kSpan = Heard::kSpan;
-constexpr float kLowHz = 220.0f, kHighHz = 3200.0f;   // fx/FxTone.h's corners
 constexpr float kMore = 0.3f;                          // a tone is seen this much more than it is heard
 constexpr int kMists = 3;   // the banks of REVERB
 constexpr uint32_t kDusk = 0x342854, kCream = 0xfffae2;
@@ -23,12 +22,7 @@ int part(float v) { return nearest(255.0f * unit(v)); }
 float tall(float db, float most = 60.0f) { return most * within((db + 66.0f) / 44.0f, 0.0f, 3.0f); }   // art pixels
 float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f); }   // of the way, going `part` of it in a thirtieth of a second
 
-// How far a tone lifts a pitch: each part has its share of it
-float lift(const float db[kTones], float hz) {
-    const float a = hz / kLowHz, b = hz / kHighHz, low = 1.0f / sqrtf(1.0f + a * a), high = b / sqrtf(1.0f + b * b), mid = a * low / sqrtf(1.0f + b * b);
-    return (db[0] * low + db[1] * mid + db[2] * high) / (low + mid + high);   // count-ok: the three parts
-}
-// ... and as the page draws it: LOW and HIGH move their side, and what lies in the middle hardly
+// lift(), as the page draws it: LOW and HIGH move their side, and what lies in the middle hardly
 float shows(const float db[kTones], float hz) {
     const float a = hz / kLowHz, b = hz / kHighHz, low = 1.0f / (1.0f + a * a), high = b * b / (1.0f + b * b), mid = a * a * low / (1.0f + b * b);
     return (db[0] * low + db[1] * mid + db[2] * high) / (low + mid + high);   // count-ok: the three parts
@@ -268,6 +262,11 @@ float filtered(float hz, float to) {
 }
 
 }  // namespace
+
+float lift(const float db[kTones], float hz) {
+    const float a = hz / kLowHz, b = hz / kHighHz, low = 1.0f / sqrtf(1.0f + a * a), high = b / sqrtf(1.0f + b * b), mid = a * low / sqrtf(1.0f + b * b);
+    return (db[0] * low + db[1] * mid + db[2] * high) / (low + mid + high);   // count-ok: the three parts
+}
 
 void play(Canvas& cv, const Heard& heard, const Play& p) {
     Lane s(heard, p);

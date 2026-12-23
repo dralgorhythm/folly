@@ -13,6 +13,9 @@ constexpr uint32_t kWordsMs = 400;     // KNOCK BACK comes up, and goes
 constexpr uint32_t kHits = 3;          // what it knocks: a dotted eighth apart, the clave's three side
 constexpr int kFarLoud = 82;           // of 100, 3.5 dB: they are across the water, and still to be heard on a small speaker
 constexpr uint8_t kFirstVel = 95;      // what they knock with first
+constexpr uint32_t kHandDownMs = 500;  // after their last hit, before the other hand comes up
+constexpr uint32_t kWaveMs = 2600;     // from the porch's coming on screen to the wave, unless they are still playing
+[[maybe_unused]] constexpr uint32_t kSayMs = 2900, kSaidMs = 9400;   // ... and what is said under it, from then to then
 constexpr int kHigherNotch = 2, kHigherDrum = 4;   // a hit of their own: notches up the key or the chord, semitones on a drum
 }  // namespace
 
@@ -34,12 +37,23 @@ void Ui::knockKey(int lane) {
     for (int i = gfx::kKnockRings - 1; i > 0; --i) evening_.ringAt[i] = evening_.ringAt[i - 1];
     evening_.ringAt[0] = now;
     if (evening_.hits < UINT16_MAX) ++evening_.hits;
+#if DBOY_PORCH
+    constexpr int kTurns = 2;   // on your second, the evening is seen from the other side: a cut, in which your light and theirs change places
+    if (lastEvening() && evening_.farHit && evening_.hits >= kTurns) {
+        finds_.crossed(pj_.name);
+        findsMode_.porch(true);
+        findsMode_.toPorch();
+        evening_.words = false;
+        evening_.cut = true;
+        evening_.openedAt = now;
+    }
+#endif
     dirty();
 }
 
 void Ui::knockTick(uint32_t now) {
     Evening& e = evening_;
-    const bool here = onKnock();
+    const bool here = knocking();
     if (here) dirty();   // (the water moves, song or no song)
     const bool open = here && !tp_.playing && !exportSess_.running() && !show_.on;
     if (open != e.open) {
@@ -48,7 +62,8 @@ void Ui::knockTick(uint32_t now) {
             Rhythm first;
             for (uint32_t i = 0; i < kHits; ++i) first.add(i * dotted, (uint8_t)knockLane(), kFirstVel);
             e = Evening{};
-            knock_.open(now + kSettleMs, first);
+            e.openedAt = now;
+            knock_.open(now + kSettleMs, onPorch() ? Rhythm{} : first);   // (over there nobody knocks at you: they are beside you)
         } else {
             knock_.close();
         }
@@ -67,8 +82,9 @@ void Ui::knockTick(uint32_t now) {
         e.heldLong = h->added;
     }
     if (was == Knock::Who::Far && knock_.turn() == Knock::Who::Nobody) {
-        if (!e.hits && !e.words) { e.words = true; e.wordsAt = now; }
+        if (!e.hits && !e.words && !onPorch()) { e.words = true; e.wordsAt = now; }
     }
+    if (onPorch() && !e.waved && knock_.turn() == Knock::Who::Nobody && now - e.openedAt >= kWaveMs && (!e.farHit || now - e.farAt >= kHandDownMs)) { e.waved = true; e.waveAt = now; }
     if (knock_.turn() == Knock::Who::Nobody && now - e.farAt >= kQuietMs) e.hour = (uint8_t)(clampi(e.hits, 0, gfx::kShoreLights) * gfx::kEveningSteps / gfx::kShoreLights);
 }
 
@@ -80,11 +96,28 @@ void Ui::knockScene(gfx::KnockScene& s) const {
     if (e.farHit) s.farMs = now - e.farAt;
     for (int i = 0; i < e.hits && i < gfx::kKnockRings; ++i) s.ringMs[i] = now - e.ringAt[i];
     s.hits = e.hits;
+    if (lastEvening()) { s.lit = gfx::kShoreLights; s.farStays = e.words || e.hits; }   // (their light is on before the cut, and on through it)
     if (e.words) {
         const uint32_t ms = now - e.wordsAt;
         const float up = ms < kWordsMs ? (float)ms / (float)kWordsMs : 1.0f;
         s.words = e.hits ? 1.0f - up : up;
     }
 }
+
+#if DBOY_PORCH
+bool Ui::hushed() const { return onPorch() && evening_.cut && !tp_.playing && clock_.nowMs() - evening_.openedAt < kSaidMs; }
+void Ui::porchScene(gfx::PorchScene& s) const {
+    const Evening& e = evening_;
+    s.ms = clock_.nowMs();
+    if (e.farHit) s.theirsMs = s.ms - e.farAt;
+    if (e.hits) s.yoursMs = s.ms - e.ringAt[0];
+    if (e.waved) s.waveMs = s.ms - e.waveAt;
+    const uint32_t on = s.ms - e.openedAt;
+    if (e.open && on > kSayMs && on < kSaidMs) {
+        const uint32_t edge = on - kSayMs < kSaidMs - on ? on - kSayMs : kSaidMs - on;
+        s.words = edge < kWordsMs ? (float)edge / (float)kWordsMs : 1.0f;
+    }
+}
+#endif
 }  // namespace app
 #endif
