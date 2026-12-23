@@ -3,6 +3,7 @@
 
 #include <math.h>
 
+#include "app/SlotKitSamples.h"
 #include "app/FactoryPhrases.h"
 #include "app/PresetFile.h"
 #include "app/Toasts.h"
@@ -161,16 +162,15 @@ class BoardServices : public app::Services {
         instrument.endTrial();
     }
     void busy(app::Toast msg) override { showBusy(msg); }
-    bool readControllers(char* text, size_t cap) override { return board::card.readIfPresent(board::ownPath("MIDI.TXT"), text, cap); }
-    bool writeControllers(const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath("MIDI.TXT"), text, n); }
-#if DBOY_FINDS
-    bool readFinds(char* text, size_t cap) override { return board::card.readIfPresent(board::ownPath("FINDS.TXT"), text, cap); }
-    bool writeFinds(const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath("FINDS.TXT"), text, n); }
-#endif
+    // (a text whose feature this build lacks is never asked for: app/Ui.h has no code for it)
+    bool readText(app::CardText which, char* text, size_t cap, bool shipped) override {
 #if DBOY_KNOCK
-    bool readKnock(char* text, size_t cap, bool shipped) override { return !gRun && board::card.readIfPresent(shipped ? "FOLLY/KNOCK.TXT" : board::ownPath("KNOCK.TXT"), text, cap); }
-    bool writeKnock(const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath("KNOCK.TXT"), text, n); }
+        if (which == app::CardText::Knock && gRun) return false;
+        if (shipped) return board::card.readIfPresent("FOLLY/KNOCK.TXT", text, cap);
 #endif
+        return board::card.readIfPresent(board::ownPath(app::kCardTextFile[(int)which]), text, cap);
+    }
+    bool writeText(app::CardText which, const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath(app::kCardTextFile[(int)which]), text, n); }
 #if DBOY_DIM
     const app::Brightness* brightness() override { return &dimmer.now(); }
     void setBrightness(const app::Brightness& b) override { dimmer.set(b); }
@@ -263,13 +263,7 @@ class BoardServices : public app::Services {
         int missing = board::card.ensureProjectSamples(*samples, *project);
         // and those of the card's kits its slots name (app/KitSwap.h): the render reads nothing midway, so a slot's kit lands with what is here now
         if (song == app::kRowSong)
-            for (int i = 0; i < cap::kRowKits; ++i) {
-                const app::Kit* k = app::rowKitUsed(*project, i) ? app::slotKitOnCard(*project, &gKits, (uint8_t)(app::kSlotKitNamed + i)) : nullptr;
-                for (int l = 0; k && l < app::kLanes; ++l) {
-                    const int s = k->sounds[l].params[0];
-                    if (core::playsSample(k->sounds[l].engine) && s >= 0 && s < samples->count && !samples->items[s].data && board::card.ensureLoaded(*samples, s) != board::Card::Load::Ok) ++missing;
-                }
-            }
+            missing += app::slotKitSamples(*project, &gKits, *samples, [&](int s) { return board::card.ensureLoaded(*samples, s) == board::Card::Load::Ok; });
         exporter->setMissing(missing);
         if (exporter->start(kind, song)) { rendering = true; return true; }
         audioEngine.setRenderer(&instrument);

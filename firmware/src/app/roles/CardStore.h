@@ -32,6 +32,10 @@ struct WorkPlace {
 enum class KitKept : uint8_t { Kept, Taken, Full, Failed };
 
 // The SD card: the project slots.
+enum class CardText : uint8_t { Controllers, Finds, Knock, Count };
+inline constexpr const char* kCardTextFile[] = {"MIDI.TXT", "FINDS.TXT", "KNOCK.TXT"};   // in the player's folder
+static_assert(sizeof(kCardTextFile) / sizeof(kCardTextFile[0]) == (size_t)CardText::Count, "a file name for each text");
+
 class CardStore {
    public:
     virtual ~CardStore() {}
@@ -64,15 +68,11 @@ class CardStore {
     virtual bool dropKit(int at) { return false; }       // the bank's kit `at`, off the card and out of the bank. false: it is still there
     virtual const HotSet* hotSet() const { return nullptr; }   // the project's kit's alternates, built (app/HotSet.h); none: BROWSE's ALTERNATES list is empty
     virtual const PhraseBank* phrases() const { return nullptr; }   // the phrases to scroll (app/PhraseBank.h): factory, then the card's, read at each load; none: the factory's only   // the card's kits, read when the device started (app/Kit.h); none: the factory's only
-    // The controllers that learned a knob (app/Learned.h), as text. Written while stopped only. False: there is none, or it was not written.
-    virtual bool readControllers(char* text, size_t cap) { return false; }
-    virtual bool writeControllers(const char* text, size_t n) { return false; }
-    // What the player has found (app/Finds.h), as text, in the same way
-    virtual bool readFinds(char* text, size_t cap) { return false; }
-    virtual bool writeFinds(const char* text, size_t n) { return false; }
-    // The knock somebody left (app/Knock.h), as text, in the same way. `shipped`: the one a new card comes with
-    virtual bool readKnock(char* text, size_t cap, bool shipped) { return false; }
-    virtual bool writeKnock(const char* text, size_t n) { return false; }
+    // The small texts of the player's own folder: the controllers that learned a knob (app/Learned.h), what the player has found (app/Finds.h),
+    // the knock somebody left (app/Knock.h). Written while stopped only. False: there is none, or it was not written. `shipped`: the one a new
+    // card comes with, where there is one (the knock). A new text is a name in CardText and in kCardTextFile.
+    virtual bool readText(CardText which, char* text, size_t cap, bool shipped) { return false; }
+    virtual bool writeText(CardText which, const char* text, size_t n) { return false; }
     virtual void busy(Toast msg) {}                // before a slow card operation: the screen says so (nothing is drawn while it runs)
 };
 

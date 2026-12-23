@@ -124,30 +124,21 @@ class HostServices : public app::Services {
     const app::PhraseBank* bank = nullptr;
     const app::PhraseBank* phrases() const override { return bank; }
     std::string controllers;   // MY FOLLY/MIDI.TXT
-    int controllerWrites = 0;
-    bool readControllers(char* text, size_t cap) override {
-        if (controllers.empty() || controllers.size() >= cap) return false;
-        memcpy(text, controllers.c_str(), controllers.size() + 1);
-        return true;
-    }
-    bool writeControllers(const char* text, size_t n) override { const HeapOpen own; controllers.assign(text, n); ++controllerWrites; return true; }
     std::string finds;   // MY FOLLY/FINDS.TXT
-    int findsWrites = 0;
-    bool readFinds(char* text, size_t cap) override {
-        if (finds.empty() || finds.size() >= cap) return false;
-        memcpy(text, finds.c_str(), finds.size() + 1);
-        return true;
-    }
-    bool writeFinds(const char* text, size_t n) override { const HeapOpen own; finds.assign(text, n); ++findsWrites; return true; }
     std::string knock, newKnock;   // MY FOLLY/KNOCK.TXT, FOLLY/KNOCK.TXT
-    int knockWrites = 0;
-    bool readKnock(char* text, size_t cap, bool shipped) override {
-        const std::string& from = shipped ? newKnock : knock;
+    int controllerWrites = 0, findsWrites = 0, knockWrites = 0;
+    bool readText(app::CardText which, char* text, size_t cap, bool shipped) override {
+        const std::string& from = which == app::CardText::Controllers ? controllers : which == app::CardText::Finds ? finds : shipped ? newKnock : knock;
         if (from.empty() || from.size() >= cap) return false;
         memcpy(text, from.c_str(), from.size() + 1);
         return true;
     }
-    bool writeKnock(const char* text, size_t n) override { const HeapOpen own; knock.assign(text, n); ++knockWrites; return true; }
+    bool writeText(app::CardText which, const char* text, size_t n) override {
+        const HeapOpen own;
+        (which == app::CardText::Controllers ? controllers : which == app::CardText::Finds ? finds : knock).assign(text, n);
+        ++(which == app::CardText::Controllers ? controllerWrites : which == app::CardText::Finds ? findsWrites : knockWrites);
+        return true;
+    }
     static const app::PhraseBank& chordPhrase() {
         static app::PhraseBank b;
         static app::Phrase store;
