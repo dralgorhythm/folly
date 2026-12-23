@@ -38,6 +38,21 @@ void ampForge(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
     scenes::forge(cv, views::backdropOf(core::unit::Forge), views::backdropOf(core::unit::Forge + kCast), kPartHex[ui.part()], heard, a, f.moves);
 }
 
+void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kRate = 2, kDepth = 3, kCentre = 4, kFeedback = 5, kWidthOf = 6, kTone = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    scenes::Phaser p;
+    p.wet = (float)v[fx::lane::WET] * 0.001f;
+    p.rateHz = fx::lane::expo(v[kRate], 0.05f, 6.0f);
+    p.depth = (float)v[kDepth] * 0.001f;
+    p.centreHz = fx::lane::expo(v[kCentre], 200.0f, 4000.0f);
+    p.feedback = (float)v[kFeedback] * 0.001f;
+    p.width = (float)v[kWidthOf] * 0.001f;
+    p.corner = fx::lane::expo(v[kTone], 700.0f, 20000.0f);
+    p.place = 0.5f;   // (the middle of its way: the page isn't told yet where the sweep is)
+    const Heard heard = hear(ui, f, 0x4500u, ui.part());
+    scenes::lavender(cv, *views::backdropOf(core::unit::Lavender), views::backdropOf(core::unit::Lavender + kCast), heard, p, f.moves);
+}
+
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_DELAY, v); }
 void fjord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_REVERB, v); }
 void reef(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_CHORUS, v); }
@@ -50,6 +65,7 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneChorus, core::unit::FxChorus, reef},
     {core::unit::LaneCrush, core::unit::RiceHill, crushHill},
     {core::unit::LaneAmp, core::unit::Forge, ampForge},
+    {core::unit::LanePhaser, core::unit::Lavender, phaserField},
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().onShow();

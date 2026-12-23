@@ -32,6 +32,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | CHORUS | any | RATE · DEPTH · DELAY · FEEDBACK | WIDTH · TONE · LOW CUT · WET |
 | FX | CRUSH | any | BITS · RATE · DRIVE · TONE | LOW CUT · — · — · WET |
 | FX | AMP | any | DRIVE · BASS · MID · TREBLE | PRESENCE · CAB · LEVEL · WET |
+| FX | PHASER | any | RATE · DEPTH · CENTRE · FEEDBACK | WIDTH · TONE · — · WET |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |
 | MIX | FILTER | any | FILTER · RESO · — · — | DRIVE · BITS · RATE · — |
 | MIX | EQ | any | LOW 1 · MID 1 · HIGH 1 · — | LOW · MID · HIGH · — |

@@ -103,6 +103,7 @@ const std::vector<View>& budgetViews() {
         {"FX chorus", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.key(Key::ModK); }, nullptr},
         {"FX crush", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); }, nullptr},
         {"FX amp", [](Rig& r) { r.holds(0, 0, core::unit::LaneAmp); r.key(Key::ModK); }, nullptr},
+        {"FX phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }, nullptr},
         {"FX empty", [](Rig& r) { r.key(Key::ModK); }, nullptr},
         // HARMONY: eight ninth chords a bar each, so a bar line moves the panel, the pad and the keys at once
         {"HARMONY keys", [](Rig& r) {
