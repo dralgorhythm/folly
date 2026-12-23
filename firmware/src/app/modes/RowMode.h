@@ -14,7 +14,7 @@ namespace app {
 // CLEAR takes it out. Bottom row, on the picked slot's Ground: BARS (its length; while it plays, the wrap
 // stays a bar line and no step is erased) and TEMPO, SONG or OWN (OWN: the Ground keeps the tempo and swing heard now as its own, and HOME's
 // TEMPO and SWING then turn that Ground only; SONG: it follows the project again). Stopped, DECK held and a lane key types that Ground into the slot and moves on (Ui::rowKey). PLAY pressed here
-// plays the row from the slot under the cursor, or from the first slot typed if no other was picked since (Ui::start). The fourth knob picks a Starter and SHIFT + OK deals it onto the slot's Ground
+// plays the row from the slot under the cursor, or from the first slot typed if no other was picked since (Ui::start). The fourth knob, past its first entries, picks a Starter and SHIFT + OK deals it onto the slot's Ground
 // (app/Starters.h dealStarter without the kit: the Ground only; the sounds, the hand, the key and the scale stay).
 // The knob's first entries are the next parts of the song (app/NextPart.h): dealt, one is made from the picked slot's Ground into the next empty
 // Ground, with a slot of its own after the picked one. While the part made last is picked, untouched, the next one is made from the Ground it came
@@ -38,13 +38,14 @@ class RowMode final : public ModeController {
     bool key(Key k) override;
     int round() const;              // the Round the song is, as it was dealt; 0: it is none, or has been edited since
 
-    // What STARTER or ROUND would deal, from a turn of it until it is dealt, another knob or key takes over, or kShowMs: the project as it would
+    // What NEXT PART, STARTER or ROUND would deal, from a turn of it until it is dealt, another knob or key takes over, or kShowMs: the project as it would
     // be, for the page to draw faint. Null: none. `ground`: the Ground a Starter would make, -1 for a Round.
     int roundPick() const { return round_; }
     static constexpr uint32_t kShowMs = 5000;
     const Project* wouldBe(int* ground = nullptr) const;
     bool lapsed();   // (every pass) true once, when it goes by itself
 
+    const char* wouldPart(int* from) const;   // the part it shows, and the Ground that part is made from; null: it shows none
     int wouldSlot() const { return cursor() + (shows_ == Shows::Part ? 1 : 0); }   // the slot wouldBe() picks
     int cursor() const;             // the slot picked, inside the row (0 for an empty row)
     RowItem picked() const;         // the change picked in it (app/RowEdit.h); at -1: none
@@ -80,7 +81,7 @@ class RowMode final : public ModeController {
     bool changes_ = false;
     uint16_t pick_ = 0;       // which of the slot's changes, from 1; 0 none. Counted in slot pickSlot_: on another slot there is none
     uint8_t pickSlot_ = 0;
-    uint8_t starter_ = kNextParts;   // what the STARTER knob is on: a next part (NextPart), then the Starters (app/Starters.h kStarters)
+    uint8_t starter_ = 0;            // what the fourth knob is on: a next part (NextPart), which it rests on, then the Starters (app/Starters.h kStarters)
     int8_t made_ = -1, from_ = -1;   // the part dealt last: its Ground, the one it was made from,
     uint8_t part_ = 0, take_ = 0;    // which part and which take of it,
     uint32_t madeMark_ = 0;          // and what it was then

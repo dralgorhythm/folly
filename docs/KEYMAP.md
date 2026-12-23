@@ -55,7 +55,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | SHIFT + | DECK TABLE | the picked hand slot's card lands or lifts now |
 | three bars | TEMP held + | DECK TABLE | mints a card of your own: what TEMP holds, kept to play again from the hand |
 | three bars | press | DECK SONG | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
-| three bars | SHIFT + | DECK SONG | deal what the STARTER knob shows: a Starter onto the picked slot's Ground (not the Ground that is playing), or a CHORUS, BREAKDOWN, DROP or BRIDGE of that Ground into the next empty one, in a slot after it |
+| three bars | SHIFT + | DECK SONG | deal what the last top knob shows. NEXT PART: a CHORUS, BREAKDOWN, DROP or BRIDGE of the picked slot's Ground, into the next empty Ground and a slot after it. STARTER: that Starter onto the picked slot's Ground (not the Ground that is playing) |
 | three bars | press | FX | choose: the top knobs pick the effect, its model, a preset and its place; again: done |
 | three bars | SHIFT + | MIX | open the page of the gold knob turned last |
 | three bars | press | MIX'S PAGES | up a level: the effect's model, its presets and how loud it comes back, on the top knobs; again: down |

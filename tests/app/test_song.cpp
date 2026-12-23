@@ -803,7 +803,7 @@ static void testWouldBe() {
     *would = *r.ui->rowWouldBe(&ground);
     r.ui->keyDown(Key::Shift); r.key(Key::Add); r.ui->keyUp(Key::Shift);
     ok(r.pj->rowLen && rowMark(*r.pj) == rowMark(*would) && !r.ui->rowWouldBe(&ground), "dealt, it is that song, and the picture goes");
-    r.ui->turn(3, 2);
+    for (int i = 0; i <= kNextParts; ++i) r.ui->turn(3, 1);   // (past the parts)
     ok(r.ui->rowWouldBe(&ground) && ground == r.pj->row[0].ground, "STARTER shows the picked slot's Ground");
     *would = *r.ui->rowWouldBe(&ground);
     r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
@@ -831,8 +831,10 @@ static void testNextPart() {
     r.key(Key::Glob); r.key(Key::Right);
     const std::unique_ptr<Project> was(new Project(*r.pj)), would(new Project);
     int to = -1;
-    for (int i = 0; i < kNextParts; ++i) r.ui->turn(3, -1);
-    ok(knob() == "CHORUS", "left of the Starters is the CHORUS: " + knob());
+    ok(knob() == "CHORUS", "the knob rests on CHORUS: " + knob());
+    r.ui->turn(3, -1);
+    int from = -1;
+    ok(r.ui->rowWouldPart(&from) && from == 0 && knob() == "CHORUS", "and a click shows it, a part of the Ground on show");
     ok(r.ui->rowWouldBe(&to) && to == 3 && !memcmp((const void*)r.pj.get(), (const void*)was.get(), sizeof(Project)), "it is shown in the next empty Ground, and nothing has changed");
     *would = *r.ui->rowWouldBe(&to);
     deal();

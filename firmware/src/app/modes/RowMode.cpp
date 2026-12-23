@@ -119,7 +119,7 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         }
         case RoundPick: c.label.add("ROUND"); c.value.num(round_); return true;
-        case StarterPick: c.label.add("STARTER"); c.value.add(onPart() ? kNextPartNames[starter_] : kStarters[starter_ - kNextParts].name); return true;
+        case StarterPick: c.label.add(onPart() ? "NEXT PART" : "STARTER"); c.value.add(onPart() ? kNextPartNames[starter_] : kStarters[starter_ - kNextParts].name); return true;
         case GroundBars: c.label.add("BARS G").num(ground() + 1); c.value.num(pj.grounds[ground()].bars); return true;
         case GroundPace: {
             const Ground& g = pj.grounds[ground()];
@@ -143,6 +143,12 @@ const Project* RowMode::wouldBe(int* ground) const {
     if (shows_ == Shows::Nothing) return nullptr;
     if (ground) *ground = shows_ == Shows::Round ? -1 : shows_ == Shows::Part ? would_->row[wouldSlot()].ground : p_.project().rowLen ? p_.project().row[cursor()].ground : p_.transport().pat;
     return would_.get();
+}
+
+const char* RowMode::wouldPart(int* from) const {
+    if (shows_ != Shows::Part) return nullptr;
+    *from = partOf(p_.project());
+    return kNextPartNames[starter_];
 }
 
 bool RowMode::lapsed() {
