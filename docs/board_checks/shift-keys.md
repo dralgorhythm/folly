@@ -1,6 +1,6 @@
 # Keys for two hands, and one way for every knob to turn (#1440)
 
-**Waits for:** K12
+**Waits for:** K13
 
 **Check:** By hand on HOME, SOURCE, FX, MIX and an EXCITE page: turn a knob one click at a time, then a full turn in under a second, then with the ring with a line (bottom left) held. Tap that ring on FX and on WORLD, turn, tap again. While a song plays: hold the double ring and press a lane key; hold L and press a lane key, slowly and as one quick press. Hold C and press a lane, then P and two others. On STEP hold M (top right), turn a knob, let go. Hold the small ring and turn a knob on FX.
 

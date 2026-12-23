@@ -264,7 +264,7 @@ static void pageRules() {
     r.ui->layerDown(6);
     ok(laneKeys(ledView(*r.ui, off)) == 1u << 6, "the note written at the cursor: " + bin(laneKeys(ledView(*r.ui, off)), 10));
     r.ui->layerUp(6);
-    ok(laneKeys(ledView(*r.ui, off)) == 0, "the cursor moved on to an empty step: dark");
+    ok(laneKeys(ledView(*r.ui, off)) == 1u << 6, "let go, the cursor stays on the note: its key stays lit");
     r.tp.playing = 1; r.tp.shownStep = 16;
     ok(laneKeys(ledView(*r.ui, off)) == 1u << 6, "playing, the note of the step that sounds");
     r.tp.playing = 0; r.tp.shownStep = -1;

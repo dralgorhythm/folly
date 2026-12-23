@@ -262,7 +262,9 @@ bool StepMode::key(Key k) {
             if (p_.ps.held.on && !p_.ps.shift && !p_.ps.lockOn) { lengthen(k == Key::Right ? 1 : -1); return true; }
             if (!p_.ps.shift) return false;
             const int n = p_.lane().len;
-            p_.ps.cursor = (p_.ps.cursor + (k == Key::Right ? 1 : n - 1)) % n;
+            const bool past = k == Key::Right && p_.ps.wrote.is(p_.ps.sel, p_.transport().pat, p_.ps.cursor);   // (a note just written: past its end)
+            p_.ps.cursor = (p_.ps.cursor + (k == Key::Left ? n - 1 : past ? p_.ps.wrote.steps : 1)) % n;
+            p_.ps.wrote.lane = -1;
             p_.ps.stepPage = p_.ps.cursor / 8;
             p_.dirty();
             return true;

@@ -509,7 +509,9 @@ void readStep() {
     r.head().source = SRC_STEPS; r.head().pitch = (uint8_t)Follow::Key;
     r.press("STEP"); r.is(r.ui->noteLane(), "a lane that follows the key");
     const int cursor = r.ui->cursor();
-    r.lane(5); r.is(r.on(4, cursor + 1) && r.st(3, cursor).note == 4 && r.ui->cursor() == cursor + 1, "stopped, the note is written and the cursor moves on");
+    r.lane(5); r.is(r.on(4, cursor + 1) && r.st(3, cursor).note == 4 && r.ui->cursor() == cursor, "stopped, the note is written and the frame stays on it");
+    r.lane(6); r.is(r.on(4, cursor + 2) && r.st(3, cursor + 1).note == 5, "the next one goes after it");
+    r.press("OK"); r.is(!r.on(4, cursor + 2), "OK takes it off");
     r.press("HOME");
     r.at("1. Pick a lane that is empty");
     r.lane(10); r.press("CLEAR"); r.press("CLEAR");
