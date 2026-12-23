@@ -561,9 +561,9 @@ class Temp {
         uint32_t h = 2166136261u;
         const auto hash = [&](size_t off, size_t len) {   // (a word at a time, the high bits folded back down: most of a Ground, twice in every turn)
             const uint8_t* at = p + off;
-            for (; len >= 4; at += 4, len -= 4) {
+            for (; len >= sizeof(uint32_t); at += sizeof(uint32_t), len -= sizeof(uint32_t)) {
                 uint32_t w;
-                memcpy(&w, at, 4);
+                memcpy(&w, at, sizeof w);
                 h = (h ^ w) * 16777619u;
                 h ^= h >> 15;
             }
