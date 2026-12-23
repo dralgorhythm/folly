@@ -44,6 +44,8 @@ Copy a `.PRS` into `/MY FOLLY/PRESETS` on the card and restart. The panel's SAVE
   preset file. When it does not, every file is read once and the index goes to the card with the next save (`docs/STORAGE.md`). Delete it to force that.
 - **A preset's file is read when it is previewed or loaded**, into a cache of the last few.
 - **A sound the player saved from CATHODE** (engine 1, id from 1000) reads as the PRISM sound nearest to it, trimmed for level (`app/OldSynth.h`, as an old song's lanes are).
+- **A sound brings its own movers** (MOD, W100): its waves, and VEL, VALUE, WHEEL and TOUCH, in place of the last sound's. A mover on a World or the bar is the
+  song's: it stays on the lane and is not saved with a preset. A preset that has movers is 320 bytes, one that has none 256 as before.
 - **Bad files are skipped, not trusted**: size, magic, version, checksum, id, engine, role, voices, name, file name. A message at start-up counts them. Two files with one id: the
   smaller file name wins. A bus error while reading writes no index, so the next start reads everything again.
 - **Saving** (SHIFT + OK on a sound page or SOUNDS): NEW takes the next id from 1000; REPLACE rewrites one of the player's own (from 1000) where it lies, through a journal, and asks twice. Not saved:

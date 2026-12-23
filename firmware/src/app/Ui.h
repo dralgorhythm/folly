@@ -236,7 +236,7 @@ class Ui : public Panel, public ViewSource {
     int browseLoaded(int part) const { return undo_.beside.loaded[part]; }
     bool browseOn(int part, int id) const {   // the part plays preset `id` as the shelf has it (a kit may have started from it and changed it)
         const Sound& s = pj_.sounds[part];
-        return browseLoaded(part) == id && soundIsPreset(s.engine, s.params, s.colour, id);
+        return browseLoaded(part) == id && soundIsPreset(s.engine, s.params, s.colour, s.movers, id);
     }
     bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
     const char* browseKitName(int row) const { return browseMode_.kitName(row); }

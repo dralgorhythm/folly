@@ -89,6 +89,7 @@ static void dearestPresets(app::Project& pj) {
         app::Sound& s = pj.sounds[lane++];
         const bool ok = app::presetLoad(id) && s.engine == app::presetEngine(id) && app::applyPresetSound(s.engine, s.params, s.colour, id, &s.trim);
         if (!ok) { ++gPresetsMissing; continue; }
+        app::applyPresetMovers(s.movers, id);
         s.preset = (int16_t)id;
         s.voices = (uint8_t)app::presetVoices(id);
     }
