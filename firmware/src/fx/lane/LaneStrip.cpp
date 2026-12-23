@@ -96,7 +96,18 @@ void LaneStrip::process(const Law& w, float* l, float* r, int n) {
         float was = gain_, soon = peak_;
         if (was > kLifted) for (int i = 0; i < run; ++i) soon = fmaxf(soon, fmaxf(fabsf(l[i]), fabsf(r[i])));   // a hush is lifted: a hit is met as it starts, not a stretch late
         const float next = hear(w, soon);
-        if (next < 0.7f * was) was = next;   // so far down in one stretch is a hit over a hush: its first sample has the new gain, and covers the step
+        if (soon > peak_ && next < was) {   // a hit over a hush: what comes out rises as the hit does, in a line from the old gain to the new, so at once under a hard one
+            const float over = was / next, line = (soon - over * peak_) / (soon - peak_), from0 = (over - line) * peak_;
+            float top = peak_ + 1e-20f;
+            for (int i = 0; i < run; ++i) {
+                top = fmaxf(top, fmaxf(fabsf(l[i]), fabsf(r[i])));
+                const float g = line + from0 / top;
+                l[i] *= g;
+                r[i] *= g;
+            }
+            p *= over; q *= over; p2 *= over; q2 *= over;   // (what the tone holds was heard at the old gain)
+            was = next;
+        }
         parts(was, at, from);
         parts(next, to, cur_);
         const float each = run == kStretch ? 1.0f / (float)kStretch : 1.0f / (float)run;
