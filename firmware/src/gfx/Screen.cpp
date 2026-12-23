@@ -266,7 +266,10 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
     }
-    if (!keys.n && f.tp.playing && f.tp.songPlaying) keys.add(GLYPH_DOT "SONG ").num(f.tp.playRow + 1).ch('/').num(ui.project().rowLen);   // the song is playing, which slot, and of how many: 9/9 is where it ends (design 13.1)
+    if (!keys.n && f.tp.playing && f.tp.songPlaying) {   // the song is playing, which slot, and of how many: 9/9 is where it ends (design 13.1). A take says REC on every page
+        keys.add(ui.taking() ? GLYPH_DOT "REC SONG " : GLYPH_DOT "SONG ").num(f.tp.playRow + 1);
+        if (ui.project().rowLen) keys.ch('/').num(ui.project().rowLen);   // (a song being made has no end yet)
+    }
     if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
     const int faces = ui.faces() > 1 ? ui.faces() : 0;
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
@@ -292,7 +295,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     cv.text(F::kDisplay600_16, x, y0 + 5, name.c_str(), nameC, Align::Left, kLs02);
     x += nameW;
     if (cap.n) { cv.text(F::kDisplay600_16, x, y0 + 5, cap.c_str(), kCapMute, Align::Left, kLs02); x += capW; }
-    if (keys.n) { cv.text(F::kDisplay600_16, x, y0 + 5, keys.c_str(), kCapInk, Align::Left, kLs02); x += keysW; }
+    if (keys.n) { cv.text(F::kDisplay600_16, x, y0 + 5, keys.c_str(), ui.taking() ? kWarn : kCapInk, Align::Left, kLs02); x += keysW; }
     x += faces ? 6 : 0;
     for (int k = 0; k < faces; ++k) {
         const int cx = x + k * kDot + kDot / 2, cy = y0 + kPillH / 2;

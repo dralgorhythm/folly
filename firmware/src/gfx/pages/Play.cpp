@@ -62,10 +62,13 @@ static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, con
         const uint32_t hc = v & LaneTrack::kBefore ? mix(c, bg, 110) : c;
         look.draw(cv, x, mid + h / 2, 8, h, hc, mix(hc, bg, 90), alpha);
     }
-    if (playsOwnSteps(ln)) for (int i = ln.len / 2; i < ln.len; ++i) any = any || stepOn(stepAt(g, li, i));   // (steps of its own where the words would go)
+    const bool loop = loopRuns(pj, ln, li);
+    if (!loop && playsOwnSteps(ln)) for (int i = ln.len / 2; i < ln.len; ++i) any = any || stepOn(stepAt(g, li, i));   // (steps of its own where the words would go)
     if (any) return kTrackX + kTrackW;
     Text t;
-    if (ln.source == SRC_WORLD) {
+    if (loop) {
+        t.add("LOOP IN SYNC");
+    } else if (ln.source == SRC_WORLD) {
         const worlds::WorldDesc* w = ln.world < cap::kWorldSlots ? worlds::find(g.worlds[ln.world].type) : nullptr;
         t.add(w ? w->name : "NO WORLD YET");
         if (w && ln.channel < w->channels && w->channelName[ln.channel]) t.add(GLYPH_DOT).add(w->channelName[ln.channel]);
@@ -173,7 +176,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int n = ln.len;
         const int ph = tp.playing && tp.shownStep >= 0 ? tp.shownStep % n : -1;
         const int ga = sel ? 255 : kOpacity62;   // unselected lanes: the whole step row at .62
-        const bool smp = samplerOf(pj, li), itself = playsByItself(ln), heard = playsOwnSteps(ln);
+        const bool smp = samplerOf(pj, li), loop = loopRuns(pj, ln, li), itself = loop || playsByItself(ln), heard = !loop && playsOwnSteps(ln);
         const Lift lift = liftOf(f.tp, ln);   // LILT: a hit is as tall as it sounds
         const Grid grid = gridOf(n, lift.first);
         const int lean = leanPx(pj, ln, li, (int)grid.pitch);   // (its hits stand off their cells, which stay)

@@ -10,6 +10,7 @@
 #include <functional>
 
 #include "ScreenStates.h"
+#include "LaneEd.h"
 #include "app/FxParams.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
@@ -659,6 +660,26 @@ int homeRuns() {
     return ok ? 0 : 1;
 }
 
+// HOME draws a kit's loop in SYNC as a lane that plays by itself: not as an empty one, and a step nobody hears is hollow.
+int homeLoop() {
+    const auto page = [](bool sync, bool step) {
+        Rig r;
+        makeNewProject(*r.pj);
+        r.pj->sounds[3].engine = core::unit::Sampler;
+        r.pj->sounds[3].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = sync ? SLICE_SYNC : SLICE_OFF;
+        laneed::laneEd(*r.pj, 0, 3).st[4].ov = step;
+        std::vector<uint16_t> px;
+        r.ui->tick();
+        scene(r, px);
+        return px;
+    };
+    const auto inks = [](const std::vector<uint16_t>& a, const std::vector<uint16_t>& b) { int n = 0; for (size_t i = 0; i < a.size(); ++i) n += a[i] != b[i]; return n; };
+    const int shows = inks(page(true, false), page(false, false)), hollow = inks(page(true, true), page(true, false)), filled = inks(page(false, true), page(false, false));
+    const bool ok = shows && hollow && hollow < filled;   // (a step nobody hears is an outline)
+    printf("%s HOME draws a loop in SYNC: %d pixels say so; a step under it %d, one that sounds %d\n", ok ? "    " : "FAIL", shows, hollow, filled);
+    return ok ? 0 : 1;
+}
+
 }  // namespace
 
 int main() {
@@ -667,6 +688,7 @@ int main() {
     for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Home, k);   // (TEMPO is how fast the page moves: no still picture shows it)
     for (const int k : {1, 3, 6}) fails += walkPage(Walk::Notes, k);   // BASE, STRAY, ROOT: they move its stones
     fails += homeRuns();
+    fails += homeLoop();
     for (const Page& p : kBehind)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
     for (const Page& p : kBehind) if (!strstr(p.name, "mod") && !strstr(p.name, "filter 2")) fails += aliveBehind(p);   // (those two are still pictures)
