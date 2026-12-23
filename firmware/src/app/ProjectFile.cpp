@@ -8,6 +8,7 @@
 
 #include "app/CostBridge.h"
 #include "app/OldSynth.h"
+#include "app/Row.h"
 #include "app/SongMoves.h"
 #include "engines/ColourParams.h"
 #include "engines/Metal.h"
@@ -422,8 +423,9 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
 // A LISTEN column of a file from before the movers: column i drove the engine's point i from a source kind, a slot and a reading.
 void moverOfListen(Cur& r, int i, Mover& m) {
     const int kind = r.u8(0), slot = r.u8(0), index = r.u8(0), follow = r.u8(0), depth = r.i16(0);
-    if (kind < 1 || kind > 4 || slot >= cap::kWorldSlots || index >= cap::kReadings) return;   // count-ok: OFF, a World, the song's own, VEL, VALUE
-    const uint8_t source[] = {moverWorld(slot, index), (uint8_t)(MSRC_ZERO + index), MSRC_VEL, MSRC_VALUE};
+    if (kind < 1 || kind > 4) return;   // count-ok: OFF, a World, the song's own, VEL, VALUE
+    const int sl = slot < cap::kWorldSlots ? slot : cap::kWorldSlots - 1, rd = index < cap::kReadings ? index : cap::kReadings - 1;   // (as it was read)
+    const uint8_t source[] = {moverWorld(sl, rd), (uint8_t)(MSRC_ZERO + rd), MSRC_VEL, MSRC_VALUE};
     m = moverOn(source[kind - 1], (uint8_t)i, depth, follow < kMoverFollows ? (MoverFollow)follow : MFOL_SMOOTH);
 }
 int getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // what the file's sounds are (kSoundsNow)
@@ -828,7 +830,8 @@ void getRow(Cur& c, Project& pj) {
 void putRowKits(Out& o, const Project& pj) {
     o.u8(cap::kRowKits);
     o.u8((int)sizeof(pj.rowKits[0]));
-    o.raw(pj.rowKits, sizeof(pj.rowKits));
+    constexpr char kFree[sizeof(pj.rowKits[0])] = {};   // (a name no slot plays on any more: a load drops it, so a save does)
+    for (int i = 0; i < cap::kRowKits; ++i) o.raw(rowKitUsed(pj, i) ? pj.rowKits[i] : kFree, sizeof(kFree));
 }
 void getRowKits(Cur& c, Project& pj) {
     const int names = c.u8(0), bytes = c.u8(0);

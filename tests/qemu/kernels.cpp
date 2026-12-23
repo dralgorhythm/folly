@@ -1029,8 +1029,8 @@ void pageBlock() {
 
 // song.land, song.land.most: a song changed on the bar (app/SongSwap.h), the interrupt's half alone, to add to the step it falls on. Plain: two
 // songs with no slices, loops or phrases in use, coming in on a Ground (11,076 B change places). Most: every slice map, loop fit and phrase in
-// use, and a full song row with all its changes, all of it on the line: what a card on the table asks for. Ground: the same two songs with no
-// card, at the most a Ground can play (a phrase a lane). An exchange costs the same each way, so every run is the same work.
+// use, and a full song row with all its changes, all of it on the line: what a card in the row's first slot asks for. Ground: the same two songs with no
+// such card, at the most a Ground can play (a phrase a lane). An exchange costs the same each way, so every run is the same work.
 constexpr app::SongNeed kLandGround{(uint16_t)((1u << cap::kLanes) - 1)};
 app::Project &landA = songKitPj, &landB = kitPj;   // (stress.kit and stress.songkit have run: no room for two more songs)
 void landPrepare(bool most) {

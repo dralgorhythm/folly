@@ -80,8 +80,8 @@ inline bool neutral(const Patch& p) { return !p.parts && p.gainL == 1.0f && p.ga
 float cost(const Patch& p);
 // Takes the rungs in `mask` (Rung bits). The host re-applies its mask after every compile().
 void shed(Patch& p, uint16_t mask);
-// The filter runs, open, where FILTER at 0 leaves it out: a mover on FILTER sweeps it from there. The host re-applies it after compile(), lay()
-// and shed(). kSweepOct: how far a mover at full takes the cutoff, as far as ENV does.
+// The filter runs, open, where FILTER at 0 leaves it out: a mover on FILTER sweeps it from there. The host hands a lane its patch in one
+// place, and this is the last thing done to it there (EngineLanes::layColour). kSweepOct: how far a mover at full takes the cutoff, as far as ENV does.
 constexpr float kSweepOct = 5.0f;
 void open(Patch& p);
 void reset(State& s);
