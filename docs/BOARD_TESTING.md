@@ -138,9 +138,9 @@ to the root and restarts: the bootloader installs the plain one, and `K10A` does
 bootloader did not see the file after a reset. Every block says `packed=1` or `packed=0`. Limits: the packed build at most 1 point of load and 1,000 us of `frame_us_max` above the plain one, `picture` at most 150 ms later; GRAIN's cost is lane 1 in
 `units_x100` (six grains, on average) and in `worst_block` (eight).
 
-**K11** (run sheet `/mnt/project-files/board/k11-run-sheet.md`): one build, or two of one commit when an option waits for an A/B. The first plays by hand, then K9's loads and parts again, the five songs, the views
+**K11** (run sheet `/mnt/project-files/board/k11-run-sheet.md`): one build, or up to four of one commit when options wait for an A/B. The first plays by hand, then K9's loads and parts again, the five songs, the views
 with the pages under the first ones and SOURCE on a lane a world plays, the worlds and three laps of the demo. If the card holds `_next/Drumboy_Pro_Fw_K11A.bin`, made with
-`-DDBOY_SECOND_BUILD=ON`, the first installs it at its end and `K11A` does the same runs without the hands. Limits as K9's, and 0 late blocks everywhere.
+`-DDBOY_CARD_BUILD=A`, the first installs it at its end and `K11A` does the same runs without the hands; then `K11B` and `K11C` the same way. Limits as K9's, and 0 late blocks everywhere.
 
 ### Staged changes (A/B builds)
 

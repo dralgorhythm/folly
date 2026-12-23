@@ -13,14 +13,14 @@
 #ifndef DBOY_BOARD_SESSION
 #define DBOY_BOARD_SESSION 0
 #endif
-#ifndef DBOY_SECOND_BUILD
-#define DBOY_SECOND_BUILD 0
+#ifndef DBOY_CARD_BUILD
+#define DBOY_CARD_BUILD ""
 #endif
 
 namespace board {
 
 constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
-constexpr bool kSecondBuild = DBOY_SECOND_BUILD;   // of a card that compares two: it waits in _next, and the first one's session installs it
+constexpr const char* kCardBuild = DBOY_CARD_BUILD;   // "A" to "C": the builds after the first on a card that compares them. They wait in _next; the session before installs each
 #if DBOY_PACKED_PANEL
 constexpr int kPackedCode = 2;   // the log's packed=: the panel's code too
 #elif DBOY_PACKED_CODE

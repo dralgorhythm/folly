@@ -97,14 +97,14 @@ target_include_directories(dboy_cathode.elf PRIVATE
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
 # Card builds play the runs that NEMRUN.TXT names (board/Session.h). OFF: compiled in every build, but not linked, which is 13 KB of flash.
 option(DBOY_BOARD_SESSION "Card builds: play the runs NEMRUN.TXT names" OFF)
-option(DBOY_SECOND_BUILD "Card builds: the second of two builds compared on one card" OFF)
+set(DBOY_CARD_BUILD "" CACHE STRING "Card builds: A, B or C, a build after the first on a card that compares them")
 if(DBOY_SEQ_CYCLES OR DBOY_RECOVERY_DRILL OR DBOY_CRASH_DRILL)   # of no use without a session
     set(DBOY_BOARD_SESSION ON)
 endif()
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>
     DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
-    DBOY_SECOND_BUILD=$<BOOL:${DBOY_SECOND_BUILD}>
+    DBOY_CARD_BUILD="${DBOY_CARD_BUILD}"
     DBOY_BOARD_SESSION=$<BOOL:${DBOY_BOARD_SESSION}>   # the runner itself (board/Session.h kBoardSessions)
     FX_HALF_RATE=1   # the reverb and delay cores at half the sample rate (fx/FxUtil.h; the owner's choice, 2026-10-29)
     NEMESIS_FORK_EXACT=1   # the AMP's oversampler (nemesis/dsp/ForkConfig.h)
