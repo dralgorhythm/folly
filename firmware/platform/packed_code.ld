@@ -20,6 +20,8 @@
     */src/app/MidiPhrase.cpp.*(.text .text.*)
     */src/app/FactoryProjects.cpp.*(.text .text.*)
     */src/app/Slicer.cpp.*(.text .text.*)
+    */src/app/FxPresets.cpp.*(.text .text.*)
+    */src/app/FxKinds.cpp.*(.text .text.*)
     */src/app/DemoSet.cpp.*(.text .text.*)
     */src/app/Round.cpp.*(.text .text.*)
     */src/app/PanelSessions.cpp.*(.text .text.*)
