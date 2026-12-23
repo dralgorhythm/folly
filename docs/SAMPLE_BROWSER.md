@@ -4,7 +4,7 @@ A card holds about 2,900 samples in about 40 folders (it takes 4,096 samples, an
 
 To put your own samples on a card (any WAV, trimmed, 48 kHz mono, named to fit, tagged by role, a drum machine kept as one folder): `tools/sample_prep.py` (its docstring is the how-to).
 
-Every knob that picks a sample works the same way. **Turn it** and it moves one sample inside the folder. **Hold SHIFT and turn it** and it moves one folder. SHIFT is the panel's big step on any knob; on a sample knob the big step is a folder.
+Every knob that picks a sample works the same way. **Turn it** and it moves one sample inside the folder. **Hold the ring with a line and turn it** and it moves one folder. That key is the panel's big step on any knob; on a sample knob the big step is a folder.
 
 The same knob is on HOME, on SAMPLE, and as a step's own sample on STEP's SAMPLES and TRACKER faces.
 
@@ -15,7 +15,7 @@ SNARE        12/88
 Snare_010
 ```
 
-While SHIFT is down the cell shows FOLDER, the folder's place among the folders and its name. Each turn also shows the place and all of the name in a toast, as a cell has no room for a long name. At the end of a folder the knob stops and says so.
+While that key is down the cell shows FOLDER, the folder's place among the folders and its name. Each turn also shows the place and all of the name in a toast, as a cell has no room for a long name. At the end of a folder the knob stops and says so.
 
 ## What the folder knob changes
 

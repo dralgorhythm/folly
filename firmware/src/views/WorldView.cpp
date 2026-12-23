@@ -27,6 +27,7 @@ struct State {
     uint32_t lane[cap::kWorldChannels], part[cap::kWorldChannels];   // FaceIn::lane and ::part
     int8_t preset;               // the preset its setup is, or -1
     int8_t slot;                 // A or B
+    const char* up;              // the key that chooses, as it is printed
     gfx::Pets pets;              // sheet null: not on the card
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
@@ -59,6 +60,7 @@ void frame(const app::ViewSource& ui, void* st) {
     int gives = -1;
     worldOnShow(ui, s.v, slot, s.channel);
     s.slot = (int8_t)slot;
+    s.up = ui.upKey();
     for (int ch = 0; ch < cap::kWorldChannels; ++ch) {
         const int l = ui.worldLane(slot, ch);
         s.part[ch] = l < 0 ? 0 : app::kPartHex[l];
@@ -78,7 +80,7 @@ constexpr uint32_t kAccent = 0xf0c060;
 // Over the scene: what world and preset it is and the key that changes it (choosing, the names are the page's: gfx/Screen.cpp)
 void drawTitle(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
     Str<64> t;
-    t.add(GLYPH_OK "  ").ch((char)('A' + s.slot)).add(GLYPH_DOT).add(d->name);
+    t.add(s.up).add("  ").ch((char)('A' + s.slot)).add(GLYPH_DOT).add(d->name);
     if (s.preset >= 0) t.add(GLYPH_DOT).add(d->preset[s.preset].name);
     for (int i = 0; i < t.n; ++i) if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');
     gfx::names::title(c, t.c_str(), gfx::names::kInk);

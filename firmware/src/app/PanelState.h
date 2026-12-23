@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/KeyFeel.h"
 #include "app/Params.h"   // PG_OSC1 (the sound page the panel opens on)
 
 // The shared mutable state of the panel: which mode and page are on screen, the selected lane, the step cursor and page, SHIFT, the open step
@@ -24,7 +25,7 @@ namespace app {
     X(Mixer, "MIX", Mix, mixerMode_, drawMixer, 0xf4c868)        \
     X(Browse, "SOUNDS", File, browseMode_, drawBrowse, 0xd08a50) \
     X(ProjectM, "PROJECTS", Memory, projectMode_, drawProject, 0xd8ccb8) \
-    X(Song, "DECK", Deck, tableMode_, drawDeck, 0xa8c4c8)        /* DECK: the table and hand, then the song (design 13.1, 13.2; the old SONG mode's number) */ \
+    X(Song, "DECK", Deck, tableMode_, drawDeck, 0xa8c4c8)        /* DECK: the hand and its table, then the song (design 13.1, 13.2; the old SONG mode's number) */ \
     X(Fx, "FX", Fx, slotPages_, drawSlots, 0xa894d0)             \
     X(Save, "SAVE", Count, saveMode_, drawSave, 0xd08a50)        \
     X(Record, "REC", Rec, recordMode_, drawRecord, 0xd4604e)     \
@@ -53,6 +54,7 @@ struct PanelState {
     int backPage = PG_OSC1;
     int sel = 0, stepPage = 0, cursor = 0;   // sel: the selected lane, whose sound every sound page edits (there is no PART state)
     bool shift = false;
+    bool knobKey = false;   // the knob key is held
 
     // the open step lock (p-locks): the step at [lockPat][lockLane].st[lockIdx], edited while open
     bool lockOn = false, lockEdited = false;

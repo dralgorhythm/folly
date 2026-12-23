@@ -13,7 +13,7 @@ namespace app {
 // knobs GROUND and TIMES act on it and LOOP on the row, OK puts a copy of the slot in after it (the first slot is the Ground on show),
 // CLEAR takes it out. Bottom row, on the picked slot's Ground: BARS (its length; while it plays, the wrap
 // stays a bar line and no step is erased) and TEMPO, SONG or OWN (OWN: the Ground keeps the tempo and swing heard now as its own, and HOME's
-// TEMPO and SWING then turn that Ground only; SONG: it follows the project again). Stopped, DECK held and a lane key types that Ground into the slot and moves on (Ui::rowKey). PLAY pressed here
+// TEMPO and SWING then turn that Ground only; SONG: it follows the project again). Stopped, L held and a lane key types that Ground into the slot and moves on (Ui::rowKey). PLAY pressed here
 // plays the row from the slot under the cursor, or from the first slot typed if no other was picked since (Ui::start). The fourth knob, past its first entries, picks a Starter and SHIFT + OK deals it onto the slot's Ground
 // (app/Starters.h dealStarter without the kit: the Ground only; the sounds, the hand, the key and the scale stay).
 // The knob's first entries are the next parts of the song (app/NextPart.h): dealt, one is made from the picked slot's Ground into the next empty

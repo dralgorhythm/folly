@@ -416,7 +416,7 @@ struct Player {
         }
         else if (kind < 64) { const bool sh = a % 4 == 0; if (sh) press(Key::Shift); press(any); run(c % 8 ? 15 : c % 1200); if (any != Key::Shift || !sh) lift(any); if (sh) lift(Key::Shift); }
         else if (kind < 78) {   // a key held, and something done with it
-            static constexpr Key kHeld[] = {Key::Rec, Key::Mute, Key::Fill, Key::StepK, Key::StepK, Key::Spare, Key::Spare, Key::ModK, Key::Glob, Key::Info, Key::Shift, Key::Clear, Key::PartK, Key::File};
+            static constexpr Key kHeld[] = {Key::Rec, Key::Mute, Key::Fill, Key::StepK, Key::StepK, Key::Spare, Key::Lane, Key::Copy, Key::Paste, Key::ModK, Key::Glob, Key::Info, Key::Shift, Key::Clear, Key::PartK, Key::File};
             const Key h = kHeld[a % (int)(sizeof kHeld / sizeof kHeld[0])];
             const bool sh = b % 5 == 0;
             if (sh) press(Key::Shift);
@@ -492,14 +492,14 @@ struct Player {
             if (a % 5 < 3) { tap(Key::Glob); tap(Key::Ok); }
             lift(Key::StepK);
             if (a % 5 > 2) for (int n = b % 8; n >= 0; --n) { send(midi::Type::ControlChange, 0, midi::ControlMap::kMorphCC, n ? (c >> n) % 128 : 0); run(c % 200); }
-            else { press(Key::Spare); for (int n = 0; n < cap::kHandSlots; ++n) if (pj->hand[n] >= kMintBase) lane(n, 15); lift(Key::Spare); run(b % 2000); }
+            else { press(Key::Glob); for (int n = 0; n < cap::kHandSlots; ++n) if (pj->hand[n] >= kMintBase) lane(n, 15); lift(Key::Glob); run(b % 2000); }
         }
         else if (kind < 110) {   // the song: typed in or dealt as a Round, played, and played into
             if (tp->playing) tap(Key::Stop);
             tap(Key::Glob);
             if (!ui->onSong()) tap(Key::Right);
             if (a % 3 == 0) { for (int n = 0; n < 8; ++n) turn(n, (b >> n) % 5 - 2); press(Key::Shift); tap(Key::Add); lift(Key::Shift); }
-            else { press(Key::Glob); for (int n = a % 6; n >= 0; --n) lane((b >> (2 * n)) % kLanes, 15); lift(Key::Glob); for (int n = 0; n < 8; ++n) turn(n, (c >> n) % 5 - 2); }
+            else { press(Key::Lane); for (int n = a % 6; n >= 0; --n) lane((b >> (2 * n)) % kLanes, 15); lift(Key::Lane); for (int n = 0; n < 8; ++n) turn(n, (c >> n) % 5 - 2); }
             if (a & 8) tap(Key::Rec);
             tap(Key::Play);
             run(c % 3000);
@@ -554,7 +554,7 @@ struct Player {
         }
         else if (kind < 140) {   // a card of the song's own, copied, into this song or another
             tap(Key::Glob);
-            for (int n = 0; n < cap::kHandSlots; ++n) if (pj->hand[n] >= kMintBase) { press(Key::Spare); lane(n, 15); lift(Key::Spare); break; }
+            for (int n = 0; n < cap::kHandSlots; ++n) if (pj->hand[n] >= kMintBase) { press(Key::Glob); lane(n, 15); lift(Key::Glob); break; }
             for (int n = a % 9; n > 0; --n) tap(Key::Down);
             tap(Key::Copy);
             if (b % 3 == 0) { tap(Key::File); turn(4, c % 9 - 4); tap(Key::Ok); if (ui->asking()) tap(Key::Ok); tap(Key::Glob); }
@@ -564,7 +564,7 @@ struct Player {
             pj->hand[a % cap::kHandSlots] = kDeck[b % kDeckCards].id;
             if (c % 3) for (const auto& d : kDeck) if (!strcmp(d.name, "Another Drummer")) pj->hand[a % cap::kHandSlots] = d.id;
             if (!tp->playing) tap(Key::Play);
-            for (int n = b % 3; n >= 0; --n) { press(Key::Spare); lane(a % cap::kHandSlots, 15); lift(Key::Spare); run(1000 + c % 3000); }
+            for (int n = b % 3; n >= 0; --n) { press(Key::Glob); lane(a % cap::kHandSlots, 15); lift(Key::Glob); run(1000 + c % 3000); }
         }
         else if (kind < 147) {   // a Round over what plays, one after the other, and back
             if (!tp->playing) tap(Key::Play);
@@ -588,7 +588,7 @@ struct Player {
             if (!ui->onSong()) tap(Key::Right);
             press(Key::Rec); tap(Key::Play); lift(Key::Rec);
             for (int n = 2 + b % 6; n > 0; --n) {
-                static constexpr Key kWith[] = {Key::Glob, Key::Glob, Key::Mute, Key::Spare};
+                static constexpr Key kWith[] = {Key::Lane, Key::Lane, Key::Mute, Key::Glob};
                 const Key h = kWith[(c >> n) % 4];
                 press(h); lane((b >> n) % kLanes, 15); lift(h);
                 if (c % 3 == 0) { press(Key::Fill); run(300); lift(Key::Fill); }

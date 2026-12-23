@@ -278,6 +278,7 @@
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
+    X(NoStart, "@ HAS NO START")                            \
     X(NothingToPick, "NOTHING TO PICK HERE")                \
     X(NoSamplesOnCard, "NO SAMPLES ON CARD")                \
     X(NeedsArpMode, "NEEDS AN ARP MODE")                    \
@@ -375,8 +376,9 @@
     X(NameTaken, "NAME ALREADY TAKEN") \
     X(CannotSaveThat, "CANNOT SAVE THAT") \
     X(PresetUnreadable, "PRESET UNREADABLE") \
-    X(ShiftForSynth, GLYPH_SHIFT " + TYPE: SYNTH LANE") \
-    X(ShiftChangesInstrument, GLYPH_SHIFT " + TURN CHANGES TYPE") \
+    X(ShiftForSynth, GLYPH_KNOB " + TYPE: SYNTH LANE") \
+    X(ShiftChangesInstrument, GLYPH_KNOB " + TURN CHANGES TYPE") \
+    X(HoldAndTurn, GLYPH_KNOB ": HOLD IT AND TURN") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
     X(KitTookTweak, "NEW SOUNDS REPLACED THE KNOBS YOU HELD") \
     X(NotExported, "NOT EXPORTED") \

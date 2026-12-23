@@ -4,7 +4,7 @@
 #include "gfx/pages/Surface.h"
 #include "gfx/scenes/TheatrePlay.h"
 
-// MIX, the paper theatre: the lane picked in front, in its colour, the others behind it, and while SHIFT is held all of them in gold. What stands there is
+// MIX, the paper theatre: the lane picked in front, in its colour, the others behind it, and while the knob key is held all of them in gold. What stands there is
 // the sound (app/modes/TheatreKnobs.h has the knobs, gfx/scenes/TheatrePlay.h the picture). A page beside it is on show: MixPage.cpp.
 namespace gfx::page {
 
@@ -33,7 +33,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     theatre::Whole w;
     w.lanes = lanes;
     w.picked = me;
-    w.all = ui.shift();
+    w.all = ui.knobShift();
     w.duck = f.duck;
     const float punch = (float)punchAmount(fx.punch[kPunchAmount]) / 1000.0f;   // -1..1
     (fx.punch[kPunchModel] == fx::FxPunch::REPEAT ? w.repeat : fx.punch[kPunchModel] == fx::FxPunch::TAPE ? w.tape : w.filter) = punch;
