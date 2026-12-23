@@ -18,7 +18,9 @@ namespace board {
 class Lcd {
    public:
     // Reset, start-up sequence, landscape, black, backlight on. The controller asks for waits: `work[i]` runs in the i-th of them, and only what is left is waited.
+    // The first wait begins with begin(): what runs between the two (the unpacking, main.cpp) is not waited for again.
     using Meanwhile = void (*)();
+    void begin();
     void init(const Meanwhile* work = nullptr, int count = 0);
     // A frame, in one go (start + resume to the end). The frame must not change until it is out.
     void present(const gfx::Canvas& frame) { start(frame); while (!resume(0)) {} }
@@ -64,6 +66,7 @@ class Lcd {
     static uint32_t ticksToUs(uint32_t t);
     uint32_t hash_[kStrips][kTilesX];             // each tile's pixels, as last sent
     uint32_t dirty_[kStrips] = {};                // the tiles (bit tx) still to look at: their signature moved in the frame in progress, or in one before that left them owed
+    uint32_t begunMs_ = 0;                        // when begin() was called
     const gfx::Canvas* frame_ = nullptr;          // the frame in progress
     int strip_ = 0;                               // how many of its strips are done
     bool went_ = false;                           // one of the others went out in it: a frame always gets that far

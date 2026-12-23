@@ -56,6 +56,7 @@ struct KitSwapLog {
     volatile uint8_t settled = 0;       // landings whose other Grounds the main loop has cleared (main loop)
     volatile LockLoss engineLanes = 0;  // lockLoss; written before `landed`
     Kit* staged = nullptr;              // the kit waiting to land (main.cpp gives it a slot on the SDRAM heap)
+    volatile bool unread = false;       // its samples are still on the card: it stays posted past its line until the sample feed clears this (main loop)
 };
 // The song's kit (a song slot may name one, RowSlot::kit): on while the song plays on other sounds than the player's (app/KitSwap.h).
 class KitBank;

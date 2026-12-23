@@ -2,7 +2,7 @@
 
 **Waits for:** K12, #1176. The third part, the page's words and rare presses, came after K12's commit and waits for the card after it
 
-**Check:** Both parts are in K12's first build, and each has its own numbers and its own way back. `K12A`, with the option off, plays `moves` and `views` again for the panel. K11's first build has an older form of the panel, so its verdict against K11A is the first answer for that; no card has played the files' part. On K12: `moves` (songs loaded, saved, undone and presets scrolled while playing), `views` with a knob turning, the demo and the full mix. By hand, 5 minutes: fast keys and knobs, save, load, UNDO held and pressed often, a kit and a sample from the card
+**Check:** Both parts are in K12's first build, and each has its own numbers and its own way back. `K12A`, with the option off, plays `moves` and `views` again for the panel. K11's first build has an older form of the panel, and against K11A it cost the sound nothing in the ten runs both played (the log), but `moves` crashed in both (#1554); no card has played the files' part. On K12: `moves` (songs loaded, saved, undone and presets scrolled while playing), `views` with a knob turning, the demo and the full mix. By hand, 5 minutes: fast keys and knobs, save, load, UNDO held and pressed often, a kit and a sample from the card
 
 **Pass:** The panel (`Ui*.cpp`, what the option packs): `overruns`, `late_blocks` and `block_gap_us_max` no worse than `K12A`'s in the runs both have (by the model a hold is at most 10 us longer); `frame_us_max` at most 1,000 above; keys and knobs as quick as before. If it fails: `-DDBOY_PACKED_MORE=OFF`
 

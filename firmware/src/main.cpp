@@ -189,7 +189,7 @@ static void syncOut(bool pulse, bool gate) {
 #if DBOY_AUDIO_AHEAD
 static uint8_t gSync = 0;   // the sync outputs as the block being rendered wants them: bit 0 the pulse, bit 1 the gate
 #endif
-#if DBOY_AUDIO_AHEAD
+#if DBOY_AHEAD_LOAD
 static float blockLoad() { return audioEngine.load.block(); }
 #else
 static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEngine.budgetCycles(); }
@@ -281,6 +281,7 @@ int main() {
 #if DBOY_SDRAM_TEST
     if (!board::kBoardSessions || board::sessionMemoryTest()) board::sdramTest();   // (a session says when, and plays on)
 #endif
+    lcd.begin();        // its first wait, 250 ms, goes by while this unpacks (0.47 ms a KB on card K11)
     memory::unpack();   // the texts, the pages and scenes: nothing before here may use them
     startAndLoop();
 }
@@ -294,14 +295,16 @@ int main() {
     // The panel's own waits, 690 ms in all, are spent on what needs neither it nor what comes later: a piece in each, shorter than its wait as far as we know
     static bool cardOk = false;
     static constexpr board::Lcd::Meanwhile kMeanwhile[] = {
-        // the samples: the twelve built-in drums, then the card's (indexed below, loaded when needed)
+        [] { board::input.init(); board::leds.init(); },   // (in what the unpacking left of the first one)
         [] {
             samples = new app::SampleLib;
+            takeMemory();
+        },
+        // the samples: the twelve built-in drums, then the card's (indexed below, loaded when needed)
+        [] {
             app::buildFactorySamples(*samples, new int16_t[app::kFactoryFrames], app::kFactoryFrames);
             firstCardSample = samples->count;
         },
-        [] { board::input.init(); board::leds.init(); },
-        takeMemory,
         [] {
             cardOk = board::card.mount();
 #if DBOY_DIM
@@ -427,7 +430,9 @@ int main() {
     midi::holdOut();
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) { gSync = (uint8_t)(pulse | gate << 1); });
     instrument.setBlockStart([] { return audioEngine.turnAt(); });
+#if DBOY_AHEAD_LOAD
     instrument.setAhead([] { return audioEngine.load.steady(); });
+#endif
     audioEngine.setSends([] { return AudioEngine::Sends{midi::outMark(), gSync}; }, [](const AudioEngine::Sends& s) {
         midi::releaseOut(s.midi);
         syncOut(s.sync & 1, s.sync >> 1);
