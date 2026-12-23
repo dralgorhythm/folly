@@ -232,7 +232,7 @@ if(DBOY_DIM)
 endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
-option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: its page is not built)" OFF)
+option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
 if(DBOY_KNOCK)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=1)
 endif()

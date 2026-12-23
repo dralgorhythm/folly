@@ -71,6 +71,7 @@ void Ui::settle() {
 // (the song).
 ModeController& Ui::controller() {
     if (ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::LIST) return projectMode_;
+    if (onKnock()) return knockMode_;
 #if DBOY_FINDS
     if (onFinds()) return findsMode_;
 #endif
@@ -2338,6 +2339,7 @@ void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
 
 void Ui::pressLayer(int i) {
     if (ps.mode == Mode::Mixer && ps.shift) { soloLane(i); return; }
+    if (onKnock()) { if (!ps.shift) knockKey(i); else selectLane(i); return; }
     if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
         if (!ps.shift) playLane(i);
         selectLane(i);
@@ -2847,6 +2849,7 @@ void Ui::tick() {
     const uint32_t now = clock_.nowMs();
     movesTick(now);
     findsTick();
+    knockTick(now);
     momentsTick(now);
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
