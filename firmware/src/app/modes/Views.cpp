@@ -39,7 +39,7 @@ constexpr Face kWorld[] = {{"WORLD A", -1}, {"WORLD B", -1}};   // the two world
 constexpr Face kSource[] = {{"SOURCE", -1}, {"NOTES", -1}};   // SOURCE: where the hits come from, then what every hit plays and does under FILL
 constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // MOD (W100): the lane's four, then the one turned last
 constexpr Face kFx[] = {{"DESK", -1}, {"SLOTS", -1}};      // FX (design 12.2): the desk to play, the SLOTS list to set up
-constexpr Face kMix[] = {{"MIX", -1}, {"FILTER", -1}, {"EFFECT A", -1}, {"EFFECT B", -1}};   // MIX, and the pages of what is done to every lane (app/modes/MixPages.h)
+constexpr Face kMix[] = {{"MIX", -1}, {"FILTER", -1}, {"EQ", -1}, {"COMP", -1}, {"PUMP", -1}, {"EFFECT A", -1}, {"EFFECT B", -1}};   // MIX, and the pages of what is done to every lane (app/modes/MixPages.h)
 constexpr Face kDeck[] = {{"TABLE", -1}, {"SONG", -1}, {"CHANGES", -1}};   // DECK (design 13.1, 13.2): the table and the hand, the song, the changes in one slot of it
 constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1},   // INFO (H04a, T34): the harmony to play, then the setup list
 #if DBOY_KNOCK
@@ -52,7 +52,7 @@ constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1},   // INFO (H04a, T34):
 constexpr Face kStep[] = {{"STEPS", -1}, {"TRACKER", -1}, {"CHORD", -1}};
 constexpr Face kStepSampler[] = {{"STEPS", -1}, {"TRACKER", -1}, {"SAMPLES", -1}};
 
-constexpr int kFaceSlots = 4;   // room for a key's faces as built; the soft ceiling (kFacesPerKey) is what trims them, it sizes nothing
+constexpr int kFaceSlots = 7;   // room for a key's faces as built; the soft ceiling (kFacesPerKey) is what trims them, it sizes nothing
 static_assert(kFaceSlots >= kFacesPerKey, "the ceiling fits the list");
 struct Faces {
     Face f[kFaceSlots];

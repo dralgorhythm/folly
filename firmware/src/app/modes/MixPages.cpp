@@ -6,6 +6,7 @@
 #include "app/Panel.h"
 #include "app/Toasts.h"
 #include "app/modes/FxMode.h"
+#include "app/modes/MixerMode.h"
 
 namespace app {
 
@@ -23,6 +24,7 @@ constexpr int8_t at(int view, int i) { return (int8_t)FxMode::pack(view, i); }
 constexpr int8_t delay(int i) { return at(FX_DELAY, i); }
 constexpr int8_t reverb(int i) { return at(FX_REVERB, i); }
 constexpr int8_t chorus(int i) { return at(FX_CHORUS, i); }
+constexpr int8_t comp(int i) { return at(FX_COMP, i); }
 constexpr int8_t punch(int i) { return at(FX_PUNCH, i); }
 }  // namespace
 
@@ -33,6 +35,11 @@ const MixPages::Knob* MixPages::knobs() const {
     static constexpr Knob kFilter[2][FxMode::kKnobs] = {   // count-ok: the page, and the level above it (so do the sends)
         {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, none, none, none, none, none, none},
         {{M, 0, nullptr}, none, none, none, none, none, none, none}};
+    static constexpr Knob kEq[] = {none, none, none, none, {F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, none};   // (the lane's own three stand over them: #1186)
+    static constexpr Knob kComp[] = {{F, comp(1), nullptr}, {F, comp(2), nullptr}, {F, comp(3), nullptr}, {F, comp(4), nullptr},
+                                     {F, comp(7), "LOW CUT"}, {F, comp(5), "MAKE-UP"}, none, {MixerMode::MixComp, 0, nullptr}};
+    static constexpr Knob kPump[] = {{F, comp(kFxDuckSource), "PUSHED BY"}, {F, comp(kFxDuckRelease), "LENGTH"}, {F, comp(kFxFollow), nullptr}, {F, comp(kFxDuckDepth), "DEPTH"},
+                                     none, none, none, {L, (int8_t)BD::LanePump, nullptr}};
     constexpr Knob share = {L, (int8_t)BD::SendA, nullptr};   // the lane's send into this slot (bindings() names the slot)
     static constexpr Knob kSend[SLOT_EFFECTS][2][FxMode::kKnobs] = {   // count-ok: as above
         {{{Time, 0, nullptr}, {F, delay(2), nullptr}, {F, delay(3), nullptr}, {F, delay(4), nullptr}, {F, delay(5), nullptr}, {F, delay(6), "LOW CUT"}, {F, delay(kFxCharacter), nullptr}, share},
@@ -41,8 +48,12 @@ const MixPages::Knob* MixPages::knobs() const {
          {{M, 0, nullptr}, none, {F, reverb(4), nullptr}, {F, reverb(kReturn), nullptr}, none, none, none, none}},
         {{{F, chorus(0), nullptr}, {F, chorus(1), nullptr}, {F, chorus(2), nullptr}, {F, chorus(3), nullptr}, {F, chorus(4), nullptr}, {F, chorus(5), nullptr}, {F, chorus(6), "LOW CUT"}, share},
          {{M, 0, nullptr}, none, none, {F, chorus(kReturn), nullptr}, none, none, none, none}}};
+    static_assert(sizeof(kEq) == sizeof(kNone) && sizeof(kComp) == sizeof(kNone) && sizeof(kPump) == sizeof(kNone), "eight knobs a page");
     switch (page_) {
         case Filter: return kFilter[up_];
+        case Eq: return kEq;
+        case Comp: return kComp;
+        case Pump: return kPump;
         case SendA: case SendB: return kSend[view()][up_];
         default: return kNone;
     }
@@ -50,21 +61,22 @@ const MixPages::Knob* MixPages::knobs() const {
 
 int MixPages::view() const {
     switch (page_) {
+        case Comp: case Pump: return FX_COMP;
         case SendA: case SendB: return clampi(p_.project().fx.slots[slot()], 0, SLOT_EFFECTS - 1);
         default: return FX_PUNCH;
     }
 }
 
-int MixPages::off() const { return page_ == SendA || page_ == SendB ? view() : page_ == Filter ? (int)OFF_PUNCH : -1; }
+int MixPages::off() const { return page_ == SendA || page_ == SendB ? view() : page_ == Pump ? (int)OFF_DUCK : page_ == Filter ? (int)OFF_PUNCH : -1; }
 
 const char* MixPages::name() const {
-    static const char* const kNames[PAGES] = {"MIX", "FILTER", "", ""};
+    static const char* const kNames[PAGES] = {"MIX", "FILTER", "EQ", "COMP", "PUMP", "", ""};
     return page_ == SendA || page_ == SendB ? fxViewName(view()) : kNames[page_];
 }
 
 void MixPages::title(Text& t) const {
     t.add(name());
-    if (const char* const m = modelName(model()); strcmp(m, name())) t.add(GLYPH_DOT).add(m);
+    if (models()) if (const char* const m = modelName(model()); strcmp(m, name())) t.add(GLYPH_DOT).add(m);
     t.add(page_ == SendA || page_ == SendB ? GLYPH_DOT "EVERY LANE" : GLYPH_DOT "EVERYTHING");
 }
 
@@ -72,7 +84,7 @@ int MixPages::models() const { return page_ == Filter ? kPunchModels : page_ == 
 int MixPages::model() const { return page_ == Filter ? clampi(p_.project().fx.punch[kPunchModel], 0, kPunchModels - 1) : fxKindNow(p_.project().fx, slot()); }
 const char* MixPages::modelName(int i) const { return page_ == Filter ? fxDef(FX_PUNCH, kPunchModel).list[i] : fxKindName(fxKindAt(p_.project().fx, slot(), i)); }
 
-bool MixPages::laneKnob(Page page, int i) { return page == Theatre ? i < kTop : i == FxMode::kKnobs - 1 && page != Filter; }
+bool MixPages::laneKnob(Page page, int i) { return page == Theatre ? i < kTop : i == FxMode::kKnobs - 1 && (page == Pump || page == SendA || page == SendB); }
 
 void MixPages::open(int page) {
     page_ = (Page)clampi(page, 0, PAGES - 1);
@@ -159,8 +171,11 @@ bool MixPages::key(Key k) {
     if (page_ == Theatre) return false;
     switch (k) {
         case Key::Ok:
-            if (p_.ps.shift) fx_.switchOff(off(), name());
-            else { up_ = !up_; p_.dirty(); }
+            if (p_.ps.shift) {
+                if (off() >= 0) fx_.switchOff(off(), name());
+                else p_.say(Toast::NothingToSave);
+            } else if (models()) { up_ = !up_; p_.dirty(); }
+            else p_.say(Toast::NothingToPick);
             return true;
         case Key::Clear:
             if (p_.ps.shift) return false;   // (SHIFT + CLEAR says where UNDO is)
@@ -172,11 +187,12 @@ bool MixPages::key(Key k) {
 
 // CLEAR: what the title names, as a new song has it, but for its MODEL. The lane's own share stays: it is the lane's.
 void MixPages::reset() {
-    static constexpr struct { uint8_t from, n; } kOf[PAGES] = {{0, 0}, {kPunchAmount, 2}, {0, kFxParams}, {0, kFxParams}};   // count-ok: the page's stretch of its effect's values
+    static constexpr struct { uint8_t from, n; } kOf[PAGES] = {{0, 0}, {kPunchAmount, 2}, {kPunchLow, 3}, {0, kFxParams}, {kFxDuckDepth, kCompValues - kFxDuckDepth}, {0, kFxParams}, {0, kFxParams}};   // count-ok: the page's stretch of its effect's values
     const int v = view(), from = kOf[page_].from, n = kOf[page_].n;
-    int16_t to[kFxParams];
+    int16_t to[kCompValues];
     FxSettings def;
     defaultFx(def);
+    def.comp[kFxFollow] = (int16_t)fxMax(fxDef(FX_COMP, kFxFollow));   // (as a new song: app/FactoryProjects.cpp)
     memcpy(to, fxValues(def, v, 0) + from, sizeof(int16_t) * (size_t)n);
     int16_t* const now = fxValues(p_.project().fx, v, 0);
     const bool character = v == FX_DELAY || v == FX_REVERB;
