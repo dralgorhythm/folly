@@ -210,6 +210,7 @@ void bootProject(Project& pj, bool hits) {
     pj.bpm = 118;
     pj.swing = 12;
     pj.master = 100;
+    pj.fx.comp[kFxFollow] = (int16_t)fxMax(fxDef(FX_COMP, kFxFollow));   // an empty song's pump hears the kick
     defaultKit(pj);
     defaultGrounds(pj, hits);
     refreshIdle(pj);

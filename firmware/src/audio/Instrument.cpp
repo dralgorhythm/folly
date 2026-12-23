@@ -393,7 +393,7 @@ void Instrument::syncParts() {
     // Most blocks nothing below would change: no sound's values, amp or held slot moved (anyChanged covers recompose's moved bits, and a
     // sound's engine, voices, LEVEL and DUCK are among its watched words), the ladder and its level stand, no bank came or went. Then
     // every sound's pass would rebind the same values and write the same gains, so it is skipped (W11). syncAll_ forces one whole pass.
-    if (pj_->fx.comp[app::kFxDuckSource] != duckSource_) { duckSource_ = pj_->fx.comp[app::kFxDuckSource]; syncAll_ = true; }   // the old source pumps too now, the new one never does
+    if (pj_->fx.comp[app::kFxDuckSource] != duckSource_) { duckSource_ = pj_->fx.comp[app::kFxDuckSource]; fx_.setDuckSource(duckSource_); syncAll_ = true; }   // the old source pumps too now, the new one never does
     if (!syncAll_ && !anyChanged && !ladderMoved && banksGen == banksSeen_) return;
     const bool all = syncAll_ || ladderMoved || banksMoved, first = syncAll_;
     syncAll_ = false;
@@ -1093,8 +1093,9 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     const int p = ns.part;
     if (p >= kSounds) return -1;
     if (p == duckSource_) fx_.duckHit(offset);   // DUCK: the source's starts, not its audio (a start that then finds no voice still pumps, and so does one a stem leaves out)
-    if (onlyLane_ >= 0 && ns.lane != onlyLane_) return -1;
-    fx_.noteHit(offset);
+    const bool kept = onlyLane_ >= 0 && ns.lane != onlyLane_;
+    if (kept && !(p == duckSource_ && fx_.unheard())) return -1;   // (a stem: the source still plays where the pump listens to it, and the section keeps it out)
+    if (!kept) fx_.noteHit(offset);
     // the lane's MIDI channel hears it too: the sent note's slot rides in the handle, so the end goes out where the start did
     const int sent = rendering_ ? 0 : sendOn(ns);
     const int32_t sentBits = (int32_t)sent << kSentShift;
@@ -1451,7 +1452,16 @@ DBOY_COLD void Instrument::newSong() {   // it is turned to its own level, and h
 }
 
 DBOY_COLD void Instrument::hearSong(const float* left, const float* right, int frames) {
-    if (loud_.take(left, right, frames, matchGain_)) tp_->song.loud = loud_.value();
+    // A set thins out before each change, so what plays with lanes held back by hand is the song's level only while there is no better (a mute the
+    // song's row makes is the song).
+    const auto thin = [&] {
+        if (seq_->energyLevel() == EN_BREAK) return true;
+        const uint32_t idle = snd::idle(*pj_);
+        for (int l = 0; l < kLanes; ++l)
+            if (!(idle >> l & 1) && !laneHeard(tp_->solo, l, laneMuted(*pj_, *tp_, l)) && !((tp_->songMutes & tp_->songMuted) >> l & 1)) return true;
+        return false;
+    };
+    if (loud_.take(left, right, frames, matchGain_, thin)) tp_->song.loud = loud_.thin() && pj_->loud ? 0 : loud_.value();
 }
 
 void Instrument::render(float* left, float* right, int frames) {

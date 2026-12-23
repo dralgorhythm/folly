@@ -1157,6 +1157,8 @@ const Kernel kKernels[] = {
      [] { if (reverbTurn++ % 32 == 0) reverb.set(reverbTurn % 64 < 32 ? 0.2f : 0.9f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f);
           reverb.process(inL, outL, outR, kBlock); }},
     // DUCK: the envelope with a start in every block (its dearest case) and one ducked fader (each ducked part costs that loop again)
+    {"fx.pump", [] { duck.prepare(kRate); duck.set(160, 1, 1); duck.reset(); },   /* the same with FOLLOW at the top: the dip worked out from the source's sound */
+     [] { duck.render(outL, 0, kBlock, inL, inR); duck.endCall(); for (int i = 0; i < kBlock; ++i) outR[i] += inL[i] * (1.0f - 0.8f * outL[i]); }},
     {"fx.duck", [] { duck.prepare(kRate); },
      [] { duck.hit(3); duck.render(outL, 0, kBlock); duck.endCall(); for (int i = 0; i < kBlock; ++i) outR[i] += inL[i] * (1.0f - 0.8f * outL[i]); }},
     {"fx.punch", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::FILTER); punch.set(-600, 300); punch.reset(); },   /* PUNCH, a low pass half way down: the filter's steady cost */

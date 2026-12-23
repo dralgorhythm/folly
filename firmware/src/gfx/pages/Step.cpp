@@ -211,6 +211,22 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
     drawLaneStrip(cv, ui, tp, 424, lc, acc, ph);
 }
 
+// What the ARP makes of step `i`, in its cell: a mark a note, as high as it is in the chord over OCT's octaves and as long as its GATE. `part`: how
+// much of the step has sounded, of 256, or -1.
+static void drawArp(Canvas& cv, const Arp& arp, int notes, int i, int x, int y, int h, int part) {
+    constexpr int kIn = 7, kW = 84, kH = 6;
+    const int count = kArpRates[arp.rate], pool = notes * arp.oct, turn = pool > 1 ? 2 * pool - 2 : 1, now = part < 0 ? -1 : part * count / 256;
+    Text t;
+    t.num(i + 1);
+    cv.text(F::kDisplay600_16, x + kIn, y + 3, t.c_str(), kDark, Align::Left, 0, 0, kOpacity75);
+    for (int k = 0; k < count; ++k) {
+        const int up = k % turn;
+        const int at = arp.mode == 1 ? k % pool : arp.mode == 2 ? pool - 1 - k % pool : arp.mode == 3 ? (up < pool ? up : turn - up) : (int)((uint32_t)(i * 8 + k + 1) * 2654435761u >> 16) % pool;   // count-ok: kArpModes in turn
+        const int w = kW * arp.gate / (100 * count);
+        cv.fill(x + kIn + kW * k / count, y + h - 9 - (pool > 1 ? at * (h - 20) / (pool - 1) : (h - 20) / 3), w < 3 ? 3 : w, kH, k == now ? kWhite : kDark, 255, 2);
+    }
+}
+
 static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const LaneHead& ln = ui.lane();
     const Ground& g = ui.pattern();
@@ -313,6 +329,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             const Font* small = on0 && !na ? &F::kMono600_18 : &F::kMono400_16;
             switch (rows[r]) {
                 case RStep:
+                    if (on0 && !smp && ln.arp.mode) { drawArp(cv, ln.arp, st.chord ? kChords[st.chord].count : 1, i, cx, y, h, i == ph ? tp.stepPart : -1); break; }
                     it[ni].kind = Item::Big;
                     if (exists) it[ni].text.num(i + 1); else it[ni].text.add(GLYPH_MIDDOT);
                     ++ni;
