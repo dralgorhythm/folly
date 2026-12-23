@@ -1,4 +1,5 @@
 #include "core/capacity/Voices.h"
+#include "core/Cold.h"
 #include "fx/FxSection.h"
 
 #include <math.h>
@@ -25,6 +26,7 @@ void FxSection::init(float sr) {
     into_.snap(0.0f);
     comp_.prepare(sr);
     if (!rack_) rack_ = new lane::LaneRack;
+    stripLaw_.prepare(sr);
     if (!scope_) scope_ = new lane::LaneScope;
     scope_->init(sr);
     if (laneLinesN_ < 0) {
@@ -54,7 +56,7 @@ void FxSection::setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]) {
     for (int p = 0; p < kSounds; ++p) if (ampMask[p] != degAmp_[p]) { degAmp_[p] = ampMask[p]; degDirty_ = true; }
 }
 
-void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
+DBOY_COLD void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     if (!inited_) return;
     const bool known = made && made == made_;
     made_ = made;
@@ -181,7 +183,7 @@ float FxSection::asleepUnits() const {
 
 bool FxSection::active() const {
     if (!inited_ || !haveApplied_) return false;
-    if (rack_->active()) return true;
+    if (rack_->active() || strips_) return true;
     for (int k = 0; k < cap::kAmpSlots; ++k) if (partOf_[k] >= 0 && amp_[k].running()) return true;
     for (int e = 0; e < EFFECTS; ++e) {
         if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-3f) continue;
@@ -261,6 +263,27 @@ void FxSection::setInsertOn(int part, bool on) {
     if (insertOff_ != was) degDirty_ = true;   // (the next apply() lays it on the part's amp settings)
 }
 
+void FxSection::setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs]) {
+    rack_->strip[part].set(v);
+    wantStrip(part);
+}
+
+void FxSection::moveStrip(int part, const float by[lane::LaneStrip::kKnobs]) {
+    rack_->strip[part].move(by);
+    wantStrip(part);
+}
+
+void FxSection::wantStrip(int part) {
+    const uint32_t bit = 1u << part;
+    if (rack_->strip[part].running() && !(strips_ & bit)) strips_ |= bit;   // (it glides, whether the lane sounds or not: a silent one lands at the end of the block)
+}
+
+__attribute__((noinline)) void FxSection::playStrip(int p, float* l, float* r, int n) {
+    lane::LaneStrip& s = rack_->strip[p];
+    s.process(stripLaw_, l, r, n);
+    if (!s.running()) strips_ &= ~(1u << p);
+}
+
 void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n, int base) {
     float duckEnv[kChunk];
     const bool keyed = (sounding >> duckKey_) & 1u;
@@ -283,6 +306,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         }
         else if (!plays) continue;
         live[nLive++] = p;
+        if ((strips_ >> p) & 1u) playStrip(p, partL[p], partR[p], n);
         if (scoped_) scope_->take(p, partL[p], partR[p], n);
         // the fader after the amp; the buffers then hold what the part contributes to the mix, which is added to the output in the same
         // pass (part by part, so each sample sums in the parts' order as before). A sample that is not a sane number is dropped here, before
@@ -311,6 +335,13 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
             outL[i] += cl;
             outR[i] += cr;
         }
+    }
+    uint32_t heard = 0;
+    for (int k = 0; k < nLive; ++k) heard |= 1u << live[k];
+    for (uint32_t t = strips_ & ~heard; t; t &= t - 1) {   // a silent lane's knobs land, and its next hit finds nothing held
+        lane::LaneStrip& s = rack_->strip[__builtin_ctz(t)];
+        s.wake();
+        if (!s.running()) strips_ &= ~(t & -t);
     }
     if (cyc_) { cycles_->amp += ampC; cycles_->mix += (cyc_() - tMix) - ampC; }
     bool echoed = false;   // DELAY ran in this block, and retL_ and retR_ are what it gave back (it comes right before REVERB)
@@ -443,6 +474,7 @@ void FxSection::clear() {
     duck_.reset();
     punch_.reset();
     tone_.reset();
+    for (lane::LaneStrip& p : rack_->strip) p.clear();
     grit_.reset();
     into_.snap(into_.tgt);
     for (int k = 0; k < cap::kAmpSlots; ++k) amp_[k].reset();

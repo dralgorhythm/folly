@@ -17,6 +17,9 @@ class FxTone {
     bool running() const { return !(flat(low_) && flat(mid_) && flat(high_)); }
     void process(float* l, float* r, int n);            // in place, stereo
     void reset();                                       // the knobs land at once
+    // What a knob at `db` sets its part to, in dB. The parts overlap, so what a neighbour still carries fills a cut up again: a cut goes deeper than it
+    // says, 20 dB for 12, and is heard as deep as it says.
+    static float partDb(float db) { return db < 0.0f ? db * (1.0f - db * (1.0f / 18.0f)) : db; }
 
    private:
     static bool flat(const Ramp& g) { return g.cur == 1.0f && g.tgt == 1.0f; }

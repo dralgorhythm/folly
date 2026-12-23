@@ -1,5 +1,6 @@
 # tests/engines/exact_engines.cpp: case, FNV-1a 64 of the float output bits (-ffp-contract=off, CI's host runner)
 colour BITS.hi efacc900b8afee83
+colour COMP.hi ced2bffe85b8797f
 colour DELAY.hi ced2bffe85b8797f
 colour DRIFT.hi 05d99733f49e2dfb
 colour DRIVE.hi 41990029fd32148f
@@ -10,9 +11,15 @@ colour ENV.hi ced2bffe85b8797f
 colour ENV.lo ced2bffe85b8797f
 colour FILTER.hi c26336630a05b8a7
 colour FILTER.lo 6797ecf2268b5f6f
+colour HIGH.hi ced2bffe85b8797f
+colour HIGH.lo ced2bffe85b8797f
 colour LEVEL.hi 2d72363d09ebf70f
 colour LEVEL.lo 498b9b56505db7e3
 colour LOUD.hi ced2bffe85b8797f
+colour LOW.hi ced2bffe85b8797f
+colour LOW.lo ced2bffe85b8797f
+colour MID.hi ced2bffe85b8797f
+colour MID.lo ced2bffe85b8797f
 colour PAN.hi 023e7633b876a815
 colour PAN.lo bdddf9aab18ab4f5
 colour RATE.hi 5fd8edcd32b46623

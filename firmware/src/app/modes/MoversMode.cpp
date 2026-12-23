@@ -22,7 +22,7 @@ const char* const kStartNames[audio::kWaveStarts] = {"WITH SONG", "EACH NOTE", "
 const char* const kFollowNames[kMoverFollows] = {"SMOOTH", "PER HIT", "PER BAR"};
 
 // TO: the lane's own first, the ones every sound has, then the engine's points.
-constexpr uint8_t kTargets[] = {MTGT_FILTER, MTGT_PITCH, MTGT_PAN, MTGT_LEVEL, MTGT_SEND_A, MTGT_SEND_B, 0, 1, 2, 3};
+constexpr uint8_t kTargets[] = {MTGT_FILTER, MTGT_PITCH, MTGT_PAN, MTGT_LEVEL, MTGT_SEND_A, MTGT_SEND_B, MTGT_LOW, MTGT_MID, MTGT_HIGH, MTGT_COMP, 0, 1, 2, 3};
 constexpr int kTargetCount = sizeof kTargets;
 static_assert(kTargetCount == kLaneTargets + cap::kListenPoints, "every target is on TO");
 
@@ -68,7 +68,8 @@ void MoversMode::targetName(uint8_t target, Text& out) const {
     static const char* const kNames[] = {"PITCH", "FILTER", "LEVEL", "PAN"};
     const engines::ListenPoint* pt = engines::pointsOf(p_.sound().engine);
     if (target < cap::kListenPoints) out.add(pt && pt[target].name ? pt[target].name : "-");
-    else if (target >= MTGT_SEND_A && target < kMoverTargetsEnd) { const int s = target - MTGT_SEND_A; out.add(fxDef(FX_SLOTS, s).list[clampi(p_.project().fx.slots[s], 0, SLOT_EFFECTS - 1)]); }
+    else if (target >= MTGT_LOW && target < kMoverTargetsEnd) out.add(engines::colour::kParamDefs[engines::colour::LOW + target - MTGT_LOW].name);
+    else if (target >= MTGT_SEND_A && target < MTGT_LOW) { const int s = target - MTGT_SEND_A; out.add(fxDef(FX_SLOTS, s).list[clampi(p_.project().fx.slots[s], 0, SLOT_EFFECTS - 1)]); }
     else if (target >= MTGT_PITCH && target < MTGT_SEND_A) out.add(kNames[target - MTGT_PITCH]);
     else out.ch('-');
 }
@@ -89,7 +90,7 @@ void MoversMode::targetRest(uint8_t target, Text& out) const {
         const int knob = d && d->listen[target].name ? d->listen[target].knob[0] : engines::kNoParam;
         if (knob != engines::kNoParam) { def = &d->params[knob]; v = s.params[knob]; }
     } else if (target != MTGT_PITCH && target < kMoverTargetsEnd) {
-        static constexpr uint8_t kKnob[] = {colour::FILTER, colour::LEVEL, colour::PAN, colour::DELAY, colour::REVERB};   // (a send slot's knob keeps its first effect's id)
+        static constexpr uint8_t kKnob[] = {colour::FILTER, colour::LEVEL, colour::PAN, colour::DELAY, colour::REVERB, colour::LOW, colour::MID, colour::HIGH, colour::COMP};   // (a send slot's knob keeps its first effect's id)
         def = &colour::kParamDefs[kKnob[target - MTGT_FILTER]];
         v = s.colour[kKnob[target - MTGT_FILTER]];
     }
