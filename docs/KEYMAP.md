@@ -36,7 +36,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁ | press | WORLD | the lane's other world (A or B) |
 | ◁ | press | SOUNDS | the category before |
 | ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
-| three bars | press | anywhere | HOME, SOURCE, MIX, LISTEN: open the sound of the lane picked |
+| three bars | press | anywhere | HOME, SOURCE, MIX, MOD: open the sound of the lane picked |
 | three bars | SHIFT + | EXCITE, BODY, COLOUR | save the lane's sound as a preset |
 | three bars | SHIFT + | SOURCE | keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob |
 | three bars | press | STEP | the step under the cursor on or off |
@@ -114,7 +114,7 @@ The device's messages say what happened; this page says how. Every page key open
 | curve (left) | press | anywhere | opens EXCITE; again: HOME |
 | curve (middle) | press | anywhere | opens BODY; again: HOME |
 | two sliders | press | anywhere | opens COLOUR (COLOUR, COLOUR+); again: HOME |
-| ring with a dot (left) | press | anywhere | opens LISTEN; again: HOME |
+| ring with a dot (left) | press | anywhere | opens MOD (MOVERS, ONE MOVER); again: HOME |
 | ring with a dot (middle) | press | anywhere | opens FX (DESK, SLOTS); again: HOME |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
 | double ring | press | anywhere | opens DECK (TABLE, SONG, CHANGES); again: HOME |

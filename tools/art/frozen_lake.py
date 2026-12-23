@@ -2,7 +2,7 @@
 
     frozen_lake.py PLACE.png [CAST.png]     then tools/bake_backdrop.py each into tests/board/backdrops/movers.nbd and movers_cast.nbd
 
-The cast holds each cat with its scarf on, looking left, ahead and right, and the scarf's long end as the wind has it, in five."""
+The cast holds each cat with its scarf on, looking left, ahead and right, the scarf's long end as the wind has it, in five, and the balloons."""
 import sys
 from cast import *
 import pets
@@ -101,8 +101,40 @@ def long_end(p, x, y, wool, shade, wind):
         o = REACH + int(round(wind * min(1, k / 8) ** 1.4))
         if k == END - 1: p.a[y + k, x + o] = p.a[y + k, x + o + 2] = WOOL; continue
         stripe = k in (5, 6); p.rect(x + o, y + k, x + o + 3, y + k + 1, WOOL if stripe else wool); p.a[y + k, x + o + 2] = GLOW if stripe else shade
+# ---- the balloons: each envelope once, in six stand-in colours, two cloths of a middle, a light and a dark. gfx/pages/Movers.cpp gives the six the colours
+# of the night, of the light that fills it and of the fire, and cuts between the three. Basket and blanket borrow the same six.
+CLOTH = ((RED, RED1, TEAL), (TEAL1, WOOL, CREAM))
+STAND = np.array(CLOTH)
+def envelope(kind, w, h):
+    """one of the four: gores, bands, a twist, a net; which stand-in each art pixel has, CLEAR outside"""
+    yy, xx = np.mgrid[0:h, 0:w]; t = (yy + .5) / h; u = np.clip((t - .42) / .58, 0, 1)
+    r = np.where(t < .42, np.sqrt(np.clip(1 - ((t - .42) / .42) ** 2, 0, 1)), .17 + .83 * (.75 * np.cos(u * np.pi / 2) + .25 * (1 - u)))
+    return dress(kind, (xx - (w - 1) / 2) / (r * w / 2 + 1e-6), t)
+def heap(kind, w, h):
+    """the same cloth lying on the ice"""
+    yy, xx = np.mgrid[0:h, 0:w]; t = (yy + .5) / h
+    r = np.sqrt(np.clip(1 - (t - 1) ** 2, 0, 1)) * (.86 - .14 * np.cos(xx * .5)); q = (xx - (w - 1) / 2) / (r * w / 2 + 1e-6)
+    return dress(kind, q, .3 + .4 * t)
+def dress(kind, q, t):
+    lon = np.arcsin(np.clip(q, -1, 1)) / np.pi + .5; n = np.floor(lon * 8).astype(int)
+    two = (n % 2, np.floor(t * 7 + np.abs((lon * 8) % 1 - .5) * 1.3).astype(int) % 3 == 1, np.floor(lon * 8 + t * 4).astype(int) % 2, ((n + np.floor(t * 6).astype(int)) % 2) * ((t > .2) & (t < .78)))[kind]
+    tone = np.where(lon > .76, 2, np.where((lon > .2) & (lon < .36) & (t < .55), 1, 0))
+    return np.where(np.abs(q) <= 1, STAND[two.astype(int), tone], CLEAR)
+def basket(w, h):
+    a = np.full((h, w), CLEAR); m, l, d = CLOTH[0]
+    for y in range(h):
+        inn = 0 if y < 2 else 1
+        for x in range(inn, w - inn): a[y, x] = l if y == 0 else m if (x + y) % 2 else d
+    return a
+def blanket(w, h):
+    m, l, _ = CLOTH[1]; a = np.full((h, w), m); a[1::2, ::4] = l; a[0, :2] = a[0, -2:] = CLEAR; return a
 def cast():
     p = Sheet(CAST); at = {}
+    def put(name, x, y, a): h, w = a.shape; p.a[y:y + h, x:x + w] = a; at[name] = (x, y, w, h)
+    for k, (x, y) in enumerate(((172, 4), (244, 4), (172, 80), (244, 80))): put(f'big {k}', x, y, envelope(k, 67, 72))
+    for k, (x, y) in enumerate(((6, 125), (56, 125), (106, 125), (120, 58))): put(f'small {k}', x, y, envelope(k, 47, 54))
+    for k, (x, y) in enumerate(((6, 98), (60, 98), (6, 110), (60, 110))): put(f'heap {k}', x, y, heap(k, 50, 9))
+    put('basket', 6, 86, basket(11, 7)); put('big basket', 22, 86, basket(16, 11)); put('blanket', 44, 86, blanket(44, 5))
     for row, who in enumerate(('milo', 'tiny')):
         wool, shade, neck = SCARF[who]
         for look in range(3):   # left, ahead, right

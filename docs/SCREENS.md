@@ -12,7 +12,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | curve (left) | EXCITE | by engine, below | by engine, below | yes | yes |
 | curve (middle) | BODY | by engine, below | by engine, below | yes | yes |
 | two sliders | COLOUR | by engine, below | by engine, below | yes | yes |
-| ring with a dot (left) | LISTEN | LISTEN | LISTEN | yes | yes |
+| ring with a dot (left) | MOD | MOVERS, ONE MOVER | MOVERS, ONE MOVER | yes | yes |
 | ring with a dot (middle) | FX | DESK, SLOTS | DESK, SLOTS | yes | yes |
 | M (top right row) | MIX | MIX, FILTER, EFFECT A, EFFECT B | MIX, FILTER, EFFECT A, EFFECT B | yes | yes |
 | D | SOUNDS | SOUNDS | SOUNDS | no | yes |
@@ -40,4 +40,4 @@ table in Views.cpp.
 | PRISM | OSC, OSC 2, VOICE | FILTER, AMP, FILTER 2 | COLOUR, MOD, GRIT |
 | GRAIN | CLOUD | BODY | COLOUR, COLOUR+ |
 
-Screens: 41. Deepest key: 4 faces (soft ceiling 3).
+Screens: 42. Deepest key: 4 faces (soft ceiling 3).

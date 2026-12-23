@@ -83,6 +83,7 @@ class Finds {
     void tick(const FindsIn& in, const Transport& tp, bool heard);
 
     bool found(int row) const { return at(kFindRows[row].id) >= 0 && !untold(row); }   // as the page shows it
+    int foundIn(FindPlace p) const { int n = 0; for (int i = firstOf(p), k = 0; k < kFindsAPlace; ++i, ++k) n += found(i); return n; }
     bool untold(int row) const { return untold_ >> row & 1; }
     const char* song(int row) const { const int i = at(kFindRows[row].id); return i < 0 ? "" : kept_[i].song; }   // the song it was found in
     int tell();   // the next row to say, or -1; from here on the page shows it

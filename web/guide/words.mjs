@@ -62,7 +62,7 @@ export const right = {
   PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "tried in the song", page], MIX: ["Mix", "ten faders", page],
   WORLD: ["World", "", sound], SOURCE: ["Source", "who plays this lane", sound], STEP: ["Step", "lane keys become steps", sound],
   EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter and grit", sound],
-  LISTEN: ["Listen", "a sound that follows", sound], FX: ["Effects", "hold, tap a lane: echo", sound], DECK: ["Deck", "cards and song order", sound],
+  MOD: ["Movers", "a sound that moves by itself", sound], FX: ["Effects", "hold, tap a lane: echo", sound], DECK: ["Deck", "cards and song order", sound],
   HOME: ["Home", "the ten lanes", plain], INFO: ["Info", "key and chords", plain], UNDO: ["Undo", "256 back", plain],
   SHIFT: ["Shift", "hold: the screen names every key", plain],
 };

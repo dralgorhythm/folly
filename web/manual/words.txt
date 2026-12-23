@@ -79,6 +79,16 @@ RATE: A lower sample rate: hollow, then ringing.
 DRIFT: Makes each hit a little different.
 DUCK: How far this sound dips when the kick plays. The FX page's DUCK row picks another lane to do it.
 
+[MOD]
+TO: What it moves: FILTER, PITCH, PAN, LEVEL, a send, or one of the engine's own four.
+DEPTH: How far it goes, in either direction. The middle is off.
+RATE: How long one round takes, from eight bars to a thirty-second, then on in Hz.
+SOURCE: What drives it: seven waves, a world's reading, the place in the bar, or how hard the hit was.
+SKEW: Leans the wave to one side. On SQUARE it is WIDTH, on RANDOM it is SMOOTH.
+PHASE: Where in its round the wave begins.
+FADE: How slowly it comes in after a hit, when it starts with one.
+START: When the wave begins: WITH SONG, again on EACH NOTE, ONCE, or HOLD for one value a hit.
+
 [FX DESK]
 MODE: The echo's time: FREE, or a length that follows the tempo.
 FEEDBACK: How many times the echo comes back.

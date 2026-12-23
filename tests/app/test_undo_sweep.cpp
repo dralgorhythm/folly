@@ -152,7 +152,7 @@ void once(int lane, bool playing, int place, int face, bool shift, const std::st
 
 // Whether a page is about the lane picked: what it does on a sampler's or a phrase's lane may be something else. The rest are walked with a synth's.
 bool ofLane(Place p) {
-    return p != Place::World && p != Place::Fx && p != Place::Deck && p != Place::Memory && p != Place::Info && p != Place::Listen;
+    return p != Place::World && p != Place::Fx && p != Place::Deck && p != Place::Memory && p != Place::Info && p != Place::Movers;
 }
 void everyInput() {
     for (int lane = 0; lane < kLaneKinds; ++lane)
