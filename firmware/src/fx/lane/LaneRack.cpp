@@ -23,7 +23,7 @@ DBOY_COLD void LaneRack::init(float sr, uint32_t* lines, int n) {
     for (int l = 0; l < cap::kLanes; ++l) {
         chain_[l] = LaneChain();
         chain_[l].init(&pool_);
-        chain_[l].set(set_[l], bpm_);
+        chain_[l].set(set_[l], song_);
         look(l);
     }
 }
@@ -31,14 +31,14 @@ DBOY_COLD void LaneRack::init(float sr, uint32_t* lines, int n) {
 DBOY_COLD void LaneRack::set(int lane, const Settings& s) {
     if (memcmp(&s, &set_[lane], sizeof s) == 0) return;
     set_[lane] = s;
-    chain_[lane].set(s, bpm_);
+    chain_[lane].set(s, song_);
     look(lane);
 }
 
-DBOY_COLD void LaneRack::setBpm(float bpm) {
-    if (bpm == bpm_) return;
-    bpm_ = bpm;
-    for (int l = 0; l < cap::kLanes; ++l) chain_[l].set(set_[l], bpm);
+DBOY_COLD void LaneRack::setSong(const Song& song) {
+    if (song == song_) return;
+    song_ = song;
+    for (int l = 0; l < cap::kLanes; ++l) chain_[l].set(set_[l], song);
 }
 
 bool LaneRack::ringing() const {

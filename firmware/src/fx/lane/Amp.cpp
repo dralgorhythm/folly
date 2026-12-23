@@ -77,7 +77,7 @@ void start(void* p, void* amp, float) {
     s.amp = (FxAmp*)amp;   // (the first set() begins it)
 }
 
-DBOY_COLD void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     State& s = *(State*)p;
     AmpSettings a;
     a.model = v[MODEL] + 1;
