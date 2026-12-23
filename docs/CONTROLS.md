@@ -33,7 +33,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | CRUSH | any | BITS · RATE · DRIVE · TONE | LOW CUT · — · — · WET |
 | FX | AMP | any | DRIVE · BASS · MID · TREBLE | PRESENCE · CAB · LEVEL · WET |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · DELAY 1 · REVERB 1 | MAIN · COMP · PUNCH · WIDTH |
-| MIX | FILTER | any | FILTER · RESO · — · — | — · — · — · — |
+| MIX | FILTER | any | FILTER · RESO · — · — | DRIVE · BITS · RATE · — |
 | MIX | EQ | any | — · — · — · — | LOW · MID · HIGH · — |
 | MIX | COMP | any | THRESH · RATIO · ATTACK · RELEASE | LOW CUT · MAKE-UP · — · COMP |
 | MIX | PUMP | any | PUSHED BY · LENGTH · FOLLOW · DEPTH | — · — · — · PUMP 1 |

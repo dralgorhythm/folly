@@ -90,7 +90,7 @@
   {"key": 7, "how": "press", "where": "DECK SONG", "does": "a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1)", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "DECK SONG", "does": "deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing)", "built": true},
   {"key": 7, "how": "press", "where": "FX", "does": "choose: the top knobs pick the effect, its model, a preset and its place; again: done", "built": true},
-  {"key": 7, "how": "press", "where": "MIX'S PAGES", "does": "up a level: the effect's model and how loud it comes back, on the top knobs; again: down", "built": true},
+  {"key": 7, "how": "press", "where": "MIX'S PAGES", "does": "up a level: the effect's model, its presets and how loud it comes back, on the top knobs; again: down", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "MIX'S PAGES", "does": "the effect on show off while this Ground plays, or on again", "built": true},
   {"key": 7, "how": "press", "where": "WORLD", "does": "choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "FX", "does": "the effect on show off while this Ground plays, or on again", "built": true},

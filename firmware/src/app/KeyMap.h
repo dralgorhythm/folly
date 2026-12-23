@@ -118,7 +118,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Tap, Where::Deck, "a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1)", true},
     {Key::Ok, How::Shift, Where::Deck, "deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing)", true, "DEAL"},
     {Key::Ok, How::Tap, Where::Fx, "choose: the top knobs pick the effect, its model, a preset and its place; again: done", true},
-    {Key::Ok, How::Tap, Where::MixPage, "up a level: the effect's model and how loud it comes back, on the top knobs; again: down", true},
+    {Key::Ok, How::Tap, Where::MixPage, "up a level: the effect's model, its presets and how loud it comes back, on the top knobs; again: down", true},
     {Key::Ok, How::Shift, Where::MixPage, "the effect on show off while this Ground plays, or on again", true, "OFF HERE"},
     {Key::Ok, How::Tap, Where::World, "choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", true},
     {Key::Ok, How::Shift, Where::Fx, "the effect on show off while this Ground plays, or on again", true, "OFF HERE"},

@@ -67,9 +67,6 @@ blank MIX/EQ T1
 blank MIX/EQ T2
 blank MIX/EQ T3
 blank MIX/EQ T4
-blank MIX/FILTER B1
-blank MIX/FILTER B2
-blank MIX/FILTER B3
 blank MIX/FILTER B4
 blank MIX/FILTER T3
 blank MIX/FILTER T4

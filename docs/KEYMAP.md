@@ -57,7 +57,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | DECK SONG | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
 | three bars | SHIFT + | DECK SONG | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
 | three bars | press | FX | choose: the top knobs pick the effect, its model, a preset and its place; again: done |
-| three bars | press | MIX'S PAGES | up a level: the effect's model and how loud it comes back, on the top knobs; again: down |
+| three bars | press | MIX'S PAGES | up a level: the effect's model, its presets and how loud it comes back, on the top knobs; again: down |
 | three bars | SHIFT + | MIX'S PAGES | the effect on show off while this Ground plays, or on again |
 | three bars | press | WORLD | choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | three bars | SHIFT + | FX | the effect on show off while this Ground plays, or on again |
