@@ -1,5 +1,5 @@
 {
- "about": "Presets renamed because the old name pointed at an instrument or a voice the sound does not resemble (the user, 2026-10-27). The builders (gen_presets.py, cut_more.py, genre_presets.py) write the new name; ids, batch files and the ratings (keyed by the old name) are untouched. tools/prs.py check fails if a file still carries an old name. The factory ten are renamed in firmware/src/app/Params.cpp too.",
+ "about": "Presets renamed because the old name pointed at an instrument or a voice the sound does not resemble (the user, 2026-10-27). tools/prs.py check --renamed fails a file with an old name.",
  "renames": {
   "Wooden Flute": "Wooden Breeze",
   "Breath Flute": "Breath Tone",

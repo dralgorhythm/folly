@@ -31,7 +31,7 @@ of a kernel in `sdk/dsp` (`WavetableKernels.cpp`, `*TableGenerator.cpp`). `conte
   `float*` of frames, FFTs each frame and keeps harmonics `1..(frameLength/2 >> j)` for mip `j = 0..10`, one level per octave. `WavetableOscillator` picks the two
   mips bracketing the note and cross-fades them, and cross-fades the two frames bracketing `position` (0..1 across the frames). So a loader reads the int16, divides by 32768 and calls `build()`.
   Per frame that is 11 x 2048 floats (90 KB), per 32-frame bank 2.9 MB resident, far too much for the 16 MB board: PRISM's card banks are baked from these files instead (`tools/bake_banks.cpp`).
-* **Set.** `set.txt` / `index.tsv` / `index.json` list the files in slot order. The slot number is a preset's `table`; the WAVE knob would
+* **Set.** `index.json` lists the files in slot order. The slot number is a preset's `table`; the WAVE knob would
   select slot `WAVE - 4`. Slot order is by use in the selected presets, most used first. `catalogue.json` describes all 200 banks (frames, five spectral probes each:
   nearest Drumboy shape, similarity, centroid), not only the exported ones.
 * **Basics** (catalogue 0) is the morph saw, square, triangle, sine that the firmware already builds at boot as `SharedTables::shapes`; its file is only there so every slot is uniform.
