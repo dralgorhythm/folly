@@ -194,6 +194,9 @@ void SaveMode::commit() {
             const int part = p_.curSound();
             p_.project().sounds[part].preset = (int16_t)id;
             p_.undoing().beside.loaded[part] = (int16_t)id;
+#if DBOY_FINDS
+            p_.soundKept(part);
+#endif
             p_.goBack();
             if (p_.ps.mode == Mode::Browse) p_.browseReselect(id);   // BROWSE comes back on the preset just saved (a stray OK then loads what it just saved)
             p_.say(Toast::PresetSaved, rec.name);
