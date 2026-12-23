@@ -47,7 +47,7 @@ The kit lints (design 16.8), over the factory kits (content/kits/factory.json), 
                        kit. Over all pairs (design 16.8: at least 80%). Every preset into every kit is reported beside it, not barred
     "kit_bar" holds the counts as they stand (E3, E4 findings at most; E5 passing pairs in % at least): a ratchet, so they only get better.
 Values are in ParamDef units, as the firmware stores them. A key- or chord-following role (tom) needs its TUNE on a C (multiple of 120)."""
-import glob, json, os, sys, tempfile
+import glob, json, math, os, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -110,6 +110,12 @@ def values_of(spec, eng):
     for k, x in (spec.get("set") or {}).items():
         v[names.index(k)] = x
     return v
+
+
+def tuned_by(spec, eng):
+    """How far a sound's own TUNE moves its notes, in whole octaves of semitones (app/Model.cpp tunedBy; GRAIN's signed TUNE is another thing)."""
+    v = values_of(spec, eng)
+    return next((12 * math.floor((x - 600) / 120 + 0.5) for p, x in zip(eng["params"], v) if p["name"] == "TUNE" and p["lo"] >= 0), 0)
 
 
 def sample_param(eng):
@@ -378,8 +384,10 @@ def envelope(ms):
 def kit_lints(data, engs, colour):
     """(findings by lint, E5 passing pairs, E5 pairs): the kits against E3 E4 E5, each sound at its Starter lane's root."""
     kits = json.load(open(KITS))["kits"]
-    roots = {c["brief"]["kit"]: [l.get("root", DEFAULT_ROOT) for l in c["brief"]["lanes"]]
-             for c in json.load(open(DECK))["cards"] if c.get("brief") and c["brief"].get("kit") and not c["brief"].get("card_kit")}   # (a kit follows its own Starter, not one that borrows it for a card kit)
+    own = {}
+    for c in json.load(open(DECK))["cards"]:   # a kit follows its own Starter: the first that names it. The others borrow it, to play without the card
+        if (c.get("brief") or {}).get("kit"):
+            own.setdefault(c["brief"]["kit"], c["brief"])
     targets = data["targets"]
     lines, want = [], {}
     def add(tag, spec, note):
@@ -387,9 +395,11 @@ def kit_lints(data, engs, colour):
         v, c = heard_values(spec, eng), colour_of(spec, colour)
         lines.append("%s %d %d %s %d %s %d 113 %d" % (tag, eng["id"], len(v), " ".join(map(str, v)), len(c), " ".join(map(str, c)), note, RENDER_MS))
     for k in kits:
-        r = roots.get(k["id"], [])
+        b = own.get(k["id"], {"lanes": []})
         for i, snd in enumerate(k["sounds"]):
-            note = r[i] if i < len(r) else DEFAULT_ROOT
+            note = b["lanes"][i].get("root", DEFAULT_ROOT) if i < len(b["lanes"]) else DEFAULT_ROOT
+            if b.get("card_kit") and snd["role"].upper() in ROOTED + ("TOM",):   # its roots are written as heard (tools/starters.py)
+                note -= tuned_by(snd, engs[snd["sound"].split("/")[0].upper()])
             want[(k["id"], i)] = note
             add("k%d_%d" % (k["id"], i), snd, note)
     for p in data["presets"]:   # each preset at every root a lane of its role plays
