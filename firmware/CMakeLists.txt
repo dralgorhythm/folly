@@ -202,11 +202,16 @@ if(DBOY_KEY_LEVEL)
 endif()
 
 
-# A block of sound is rendered one ahead, in an interrupt below the audio DMA's, so a heavy block borrows from the light one after it: one block (0.73 ms) more
-# delay, and what the load control may spend goes by the average, not by the one heaviest block. See audio/BlockAhead.h.
-option(DBOY_AUDIO_AHEAD "Render the sound one block ahead (staged: not yet verified on the board)" OFF)
+# A block of sound is rendered one ahead, in an interrupt below the audio DMA's, so a heavy block borrows from the light one after it, for one block (0.73 ms) more
+# delay. See audio/BlockAhead.h.
+option(DBOY_AUDIO_AHEAD "Render the sound one block ahead" ON)
 if(DBOY_AUDIO_AHEAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AUDIO_AHEAD=1)
+endif()
+# The load control spends that spare block too: it judges the average, not the one heaviest block, and so gives up fewer effects. See audio/AheadLoad.h.
+option(DBOY_AHEAD_LOAD "The load control spends the block made ahead; needs DBOY_AUDIO_AHEAD (staged: not yet timed on the board)" OFF)
+if(DBOY_AHEAD_LOAD)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AHEAD_LOAD=1)
 endif()
 
 # What the pages and the keys are like when sound takes more of the processor than any song does today: every block that ends sooner than DBOY_FILL_PERCENT of

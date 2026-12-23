@@ -548,6 +548,34 @@ static void testSongKit() {
         r.to(32);
         ok(r.tp.songKit.on == kSlotKitNamed && r.pj->sounds[0].colour[col::LEVEL] == -12, "read, it lands on the next bar line");
     }
+    for (int how = 0; how < 3; ++how) {   // and so does a kit a hand picks: read in time, called off, and stopped before it was read
+        KitRig r;
+        r.tp.songKit.feeds = true;
+        Kit k;
+        kitOf(*r.pj, "HAND", k);
+        for (Sound& s : k.sounds) s.engine = core::unit::Prism;
+        k.sounds[0].colour[col::LEVEL] = -12;
+        r.key(Key::Play); r.to(4); *was = *r.pj;
+        ok(postKitSwap(*r.pj, r.tp, r.sv, k) == KitPost::Posted && !r.tp.kit.unread, "a kit with no sample has nothing to wait for");
+        core::Landing off;
+        ok(callOff(r.tp, off) && !kitPending(r.tp.kit), "(called off)");
+        k.sounds[1].engine = core::unit::Sampler;
+        ok(postKitSwap(*r.pj, r.tp, r.sv, k) == KitPost::Posted && r.tp.kit.unread, "a kit with a sample waits for it");
+        r.to(36);
+        ok(kitPending(r.tp.kit) && same(*r.pj, *was), "its bar line passes, and what sounds is whole");
+        if (how == 0) {
+            r.tp.kit.unread = false;
+            r.to(47);
+            ok(kitPending(r.tp.kit), "read, it waits for the next bar line");
+            r.to(50);
+        } else if (how == 1) {
+            ok(callOff(r.tp, off) && !kitPending(r.tp.kit), "UNDO calls it off while it waits");
+            r.to(68);
+            ok(same(*r.pj, *was), "and it never comes");
+            continue;
+        } else r.stop();
+        ok(!kitPending(r.tp.kit) && r.pj->sounds[0].colour[col::LEVEL] == -12, how ? "STOP leaves no kit waiting" : "it lands there");
+    }
     {   // a card by hand over the change of kit, down before it and down after it
         KitRig r;
         const uint16_t water = cardId("D07");
