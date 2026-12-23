@@ -415,11 +415,11 @@ void string(Canvas& cv, const PrismFaceIn& in, float note, int h, uint32_t c, in
         cv.fill(x - 1 + off * kPx, y - up, kPx, up * 5 / 8, mix(kHighViolet, kNight, 95));
         cv.fill(x - 1 + off * kPx, y - up * 3 / 8, kPx, up * 3 / 8 + 2 * kPx, mix(c, kNight, k & 1 ? 120 : 150));
     }
-    constexpr int kParts = 12;   // it swings between its ends, wide at a hit and less as it is held, each string at a pace of its own
+    constexpr int kPieces = 12;   // it swings between its ends, wide at a hit and less as it is held, each string at a pace of its own
     const float wide = (4.0f * heard + 7.0f * struck) * sinf((float)(in.moves.runMs % 100000u) * (0.021f + 0.0023f * (float)i) + (float)i);
-    for (int k = 0; k < kParts; ++k) {
-        const int from = h * k / kParts;
-        cv.fill(x - 1 + iround(wide * sinf(scenes::kPi * ((float)k + 0.5f) / (float)kParts)), y + from, kPx, h * (k + 1) / kParts - from, c);
+    for (int k = 0; k < kPieces; ++k) {
+        const int from = h * k / kPieces;
+        cv.fill(x - 1 + iround(wide * sinf(scenes::kPi * ((float)k + 0.5f) / (float)kPieces)), y + from, kPx, h * (k + 1) / kPieces - from, c);
     }
     art::disc(cv, x + 1, onHead ? y + h - bead : y, bead, c);
 }
