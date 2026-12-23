@@ -32,6 +32,7 @@ static_assert(kWtLen == 1 << (32 - kWtShift), "the table length is the phase's t
 constexpr int kCardShift = 24;     // a card bank's frames (audio/WaveBanks.h) are twice as long
 static_assert(audio::WaveBanks::kLen == 1 << (32 - kCardShift), "the card frame length is the phase's top bits");
 constexpr int kPdPast = 4 * lean::kPdTaps - 3;   // PD's half-band reaches this many steps back from a sample's first (19 taps, two steps)
+constexpr float kNoLine = 1e30f;   // Voice::line: past any sample
 constexpr int kPoles = 4;              // the ladder's four one-pole stages (the SVF uses the first two)
 constexpr int kOscs = kSaws + 1;
 constexpr int kO2 = kOscs - 1;        // OSC 2's phase beside a model other than VA (SUPERSAW's saws use the ones under it)
@@ -182,6 +183,7 @@ struct Voice {
     float ampDev;                      // LFO to LEVEL: this control block's gain change (0: none)
     float clipX, clipF;                // CLIP's antiderivative state: the last input and its integral
     Block b;
+    float line[kOscs];                 // ... and the next sample of the straight line it is on, across a cut in a block (oscBlock; kNoLine: none)
     float held[kOscs];                 // each oscillator's previous sample with its look-ahead corrections (polyBLEP events): one per
                                        // oscillator, so the sum's order never depends on where a block is split
     float iPrev;                       // WAVETABLE: the integral at the current phase, read with the current frames and mix
@@ -241,8 +243,9 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.stack = (uint8_t)((P.model == kSupersaw || P.model == kWavetable) && v[STACK] >= 2 ? (v[STACK] < kStackMax ? v[STACK] : kStackMax) : 0);
     P.stackSaw = v[TIMBRE] >= 328 && v[TIMBRE] <= 338;
     P.hiCut = v[HI_CUT] > 0 ? kHiCutStages : 0;
-    if (ctx.costOnly) return;
     P.tune = (float)v[TUNE] * 0.1f + (float)v[FINE] * 0.01f;
+    P.lfoDepth = u01(v[LFO_DEPTH]);
+    if (ctx.costOnly) return;
     P.cutoff = 4.321928f + 9.965784f * u01(v[CUTOFF]);   // log2(20) .. log2(20000)
     P.fenv = 7.0f * (float)v[FENV] * 0.001f;
     P.fdecBlk = powf(kOf((float)v[FDECAY], P.sr), (float)kCtl);
@@ -253,7 +256,6 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.sus = u01(v[SUSTAIN]);
     P.relK = kOf((float)v[RELEASE], P.sr);
     P.lfoInc = (float)v[LFO_RATE] * 0.01f * P.invSr * (float)kCtl;
-    P.lfoDepth = u01(v[LFO_DEPTH]);
     P.o2Sign = v[O2_LEVEL] < 0 ? -1.0f : 1.0f;   // under 0: OSC 2 inverted
     P.o2Shape = v[O2_SHAPE] > 0 ? u01(v[O2_SHAPE]) : 0.0f;   // under 0: the sine side (o2Sine)
     P.o2Sine = v[O2_SHAPE] < 0 ? -u01(v[O2_SHAPE]) : 0.0f;
@@ -295,8 +297,11 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
         P.bank2 = ctx.banks->find(v[O2_BANK]);
         if (P.bank2.frames) { P.banks = ctx.banks; P.o2Shape = u01(v[O2_SHAPE] > 0 ? v[O2_SHAPE] : 0); P.o2Sine = 0.0f; }
     }
-    uint32_t key = (uint32_t)(uintptr_t)P.bank.frames ^ (uint32_t)(uintptr_t)P.bank2.frames;   // (FNV-1a over the knobs)
-    for (int i = 0; i < kParams; ++i) key = (key ^ (uint16_t)v[i]) * 16777619u;
+    uint32_t key = (uint32_t)(uintptr_t)P.bank.frames ^ (uint32_t)(uintptr_t)P.bank2.frames;
+    auto mix = [&](uint32_t w) { key = ((key << 5 | key >> 27) ^ w) * 0x9E3779B1u; };   // (turned, so a sign bit moves every bit after it)
+    int k = 0;
+    for (; k + 1 < kParams; k += 2) { uint32_t two; memcpy(&two, v + k, sizeof two); mix(two); }
+    if (k < kParams) mix((uint16_t)v[k]);
     P.key = key & ~127u;   // the low bits: setBlock's own
 }
 
@@ -403,9 +408,11 @@ inline float since(uint32_t ph, uint32_t x, uint32_t inc) { return (float)(uint3
 // One oscillator over a block, scaled by g, added into out[0..m-1] one sample late: held is its previous sample, which takes the look-ahead
 // half of each step's correction before it goes out. Between two corners (the wrap, the pulse's edge, the triangle's top) the wave is a straight
 // line, so it is worked out once at the line's first sample and stepped from there; only the sample a corner falls in runs the full sum. A line
-// starts again at least once a control block, so what the steps round off stays under -120 dB. pm: the hard-sync master (incM 0: none), whose
+// starts again with every control block, so what the steps round off stays under -120 dB, and not with every call: line keeps its next sample
+// (kNoLine: none), so where the host cuts a block changes nothing. pm: the hard-sync master (incM 0: none), whose
 // wrap is a corner too.
-__attribute__((noinline)) void oscBlock(uint32_t& psRef, uint32_t* pmRef, uint32_t incS, float rS, uint32_t incM, float rM, const Wave& Wref, float g, float& heldRef, float* out, int m) {
+__attribute__((noinline)) void oscBlock(uint32_t& psRef, uint32_t* pmRef, uint32_t incS, float rS, uint32_t incM, float rM, const Wave& Wref, float g, float& heldRef, float& line, float* out,
+                                        int m) {
     const Wave W = Wref;
     constexpr uint32_t kHalf = 0x80000000u, kEnd = 0xFFFFFFFFu;
     uint32_t ps = psRef, pm = incM ? *pmRef : 0u;
@@ -420,17 +427,19 @@ __attribute__((noinline)) void oscBlock(uint32_t& psRef, uint32_t* pmRef, uint32
         if (k > (uint32_t)m) k = (uint32_t)m;
         if (k > 0) {
             ps += incS;
-            float cur = g * naive(W, ps);
+            float cur = line < kNoLine ? line : g * naive(W, ps);
             const float d = saw + (ps < kHalf ? side : -side);
             *out++ += held;
+            line = kNoLine;
             for (uint32_t j = k - 1u; j > 0; --j) { *out++ += cur; cur += d; }
             held = cur;
             ps += (k - 1u) * incS;
             pm += k * incM;
             m -= (int)k;
-            if (m <= 0) break;
+            if (m <= 0) { line = cur + d; break; }
         }
         // the sample the corner falls in
+        line = kNoLine;
         const uint32_t o = ps, om = pm;
         float cur;
         pm += incM;
@@ -464,10 +473,12 @@ __attribute__((noinline)) void stepBlock(Voice& v, float* buf, int m, float* o2 
     if (kModel == kVa) {
         for (int k = 0; k < 2 * b.n; k += 2) {   // two oscillators at most, each a slave phase and its sync master, each its own wave
             const uint32_t incM = b.sync ? b.inc[k + 1] : 0u;
-            oscBlock(v.ph[k], &v.ph[k + 1], b.inc[k], b.rinc[k], incM, b.rinc[k + 1], b.wave[k >> 1], b.gain[k], v.held[k], k && o2 ? o2 : buf, m);
+            oscBlock(v.ph[k], &v.ph[k + 1], b.inc[k], b.rinc[k], incM, b.rinc[k + 1], b.wave[k >> 1], b.gain[k], v.held[k], v.line[k],
+                     k && o2 ? o2 : buf, m);
         }
     } else {   // PWM: a wave a pulse; SUPERSAW: one for all
-        for (int k = 0; k < b.n; ++k) oscBlock(v.ph[k], nullptr, b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[kModel == kPwm ? k : 0], b.gain[k], v.held[k], buf, m);
+        for (int k = 0; k < b.n; ++k)
+            oscBlock(v.ph[k], nullptr, b.inc[k], b.rinc[k], 0u, 0.0f, b.wave[kModel == kPwm ? k : 0], b.gain[k], v.held[k], v.line[k], buf, m);
     }
     // an oscillator that stopped (fewer saws or pulses, VA's second one faded out) lets its last held sample out, once
     for (int k = kModel == kVa ? 2 * b.n : b.n; k < kOscs; ++k)
@@ -1000,6 +1011,7 @@ PRISM_COLD void setFilter(Voice& v, const Patch& P, float oct) {
 // and its filter once F ENV has settled.
 PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, bool card2) {
     Block& b = v.b;
+    for (float& x : v.line) x = kNoLine;
     const float lfo = P.lfoDepth > 0.0f ? P.lfoDepth * lfoValue(v, P) : 0.0f;   // no depth: no LFO to run
     const float timbre = fclamp(P.timbre + mod.listen[0] + P.velTimb * (v.hard - 1.0f) + (P.dest == kToTimbre ? 0.5f * lfo : 0.0f) + P.envTimb * v.fenv, 0.0f, 1.0f);
     const float morph = fclamp(P.morph + mod.listen[1] + (P.dest == kToMorph ? 0.5f * lfo : 0.0f), 0.0f, 1.0f);
@@ -1278,7 +1290,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 }
                 if (P.oscLevel > 0.0f && P.o2Level > 0.0f && P.model != kVa && v.b.gain[kO2] != 0.0f) {
                     const Block& b = v.b;
-                    oscBlock(v.ph[kO2], nullptr, b.inc[kO2], b.rinc[kO2], 0u, 0.0f, b.o2, b.gain[kO2], v.held[kO2], o2, m);
+                    oscBlock(v.ph[kO2], nullptr, b.inc[kO2], b.rinc[kO2], 0u, 0.0f, b.o2, b.gain[kO2], v.held[kO2], v.line[kO2], o2, m);
                 }
                 if (P.oscLevel > 0.0f) {
                     if (v.b.o2Card) o2WtBlock(v, o2, m);
