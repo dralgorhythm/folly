@@ -328,6 +328,14 @@ void Instrument::ctlPressure(int p, float v) {
 }
 
 
+fx::lane::LaneScope* Instrument::scopeOf(int lane) {
+    fx::lane::LaneScope* s = lane >= 0 && lane < fx::lane::LaneScope::kRings ? fx_.scope() : nullptr;
+    if (!s) return s;
+    s->ask();
+    if (lane < kSounds) s->level(lane, snd::levelOf(0, sound(lane).trim));
+    return s;
+}
+
 float Instrument::laneGain(int p, const int16_t* colour) const { return snd::levelOf(colour[engines::colour::LEVEL], sound(p).trim); }
 
 // One walk of the ladder for all the parts: asked part by part, with every lane's rungs taken, it was a twentieth of a block.
