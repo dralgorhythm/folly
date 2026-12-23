@@ -15,12 +15,8 @@
 #include "app/Params.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
+#include "BoardClock.h"
 
-// boardmem.c rewrites the word at +8 with its running total each time this is called: a cycle counter
-extern "C" uint32_t boardClock();
-__asm(".section .boardclock,\"ax\"\n.balign 8\n.global boardClock\n.thumb_func\n.type boardClock,%function\n"
-      "boardClock: ldr r0,[pc,#4]\n bx lr\n nop\n nop\n .word 0\n .word 0\n.text\n");
-extern "C" __attribute__((noinline, noclone)) void boardMark() { __asm volatile("nop"); }   // before each block
 
 namespace {
 #define IN_SDRAM __attribute__((section(".sdram")))
@@ -114,7 +110,7 @@ void play(int row, int blocks) {
 }
 
 int first, last, blocks;
-extern "C" __attribute__((noinline, used)) void onStack() {
+extern "C" void onStack() {
     app::buildFactorySamples(lib, store, app::kFactoryFrames);
     app::setSampleLib(&lib);
     for (int r = first; r < last && r < kRows; ++r) play(r, blocks);
@@ -131,7 +127,5 @@ int main(int argc, char** argv) {
     for (int i = 0; i < cap::kLaneFx && argc > 5 + i; ++i) put[i] = (core::UnitId)atoi(argv[5 + i]);
     control = argc > 5 + cap::kLaneFx && atoi(argv[5 + cap::kLaneFx]);
     if (blocks <= kWarm || blocks > kMost) return 1;
-    // newlib's start-up leaves the stack at the top of the PSRAM; the board's is in DTCM
-    __asm volatile("ldr r0, =__stack\n msr msp, r0\n isb\n b onStack");
-    __builtin_unreachable();
+    toBoardStack();
 }

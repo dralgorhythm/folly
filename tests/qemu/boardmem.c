@@ -9,13 +9,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-// What this uses of qemu-plugin.h (API version 1; Ubuntu's qemu packages ship no header).
+// What this uses of qemu-plugin.h (API versions 1 and 2; Ubuntu's qemu packages ship no header).
 #define EXPORT __attribute__((visibility("default")))
 typedef uint64_t qemu_plugin_id_t;
 typedef struct qemu_info_t qemu_info_t;
 struct qemu_plugin_tb;
 struct qemu_plugin_insn;
 EXPORT int qemu_plugin_version = 1;
+// QEMU 9 and later refuse version 1. What is used here is the same in both, and only they have this function
+__attribute__((weak)) void* qemu_plugin_scoreboard_new(size_t);
+__attribute__((constructor)) static void pickVersion(void) { if (qemu_plugin_scoreboard_new) qemu_plugin_version = 2; }
 void qemu_plugin_register_vcpu_tb_trans_cb(qemu_plugin_id_t, void (*)(qemu_plugin_id_t, struct qemu_plugin_tb*));
 void qemu_plugin_register_vcpu_tb_exec_cb(struct qemu_plugin_tb*, void (*)(unsigned, void*), int, void*);
 void qemu_plugin_register_vcpu_insn_exec_cb(struct qemu_plugin_insn*, void (*)(unsigned, void*), int, void*);

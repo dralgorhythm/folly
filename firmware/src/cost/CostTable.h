@@ -24,9 +24,8 @@ constexpr float kCostDelay = 1.6f;
 constexpr float kCostReverb = 3.5f;    // PLATE
 constexpr float kCostChorus = 1.5f;
 constexpr float kCostComp = 0.35f;     // an estimate: 0.86 measured before it got its own kernel, by the emulator's counts since (4,870 to 1,894)
-// off, clean, crunch, lead, bass, in a lane's slot at full WET, and the LITE voicing of any. Estimates: the emulator's counts (10,946 on CLEAN) by what the
-// board needed for them before the amp ran a block a stage (K6: crunch 4.43 for 24,987).
+// off, clean, crunch, lead, bass, in a lane's slot, and the LITE voicing of any: estimates, held by tests/qemu/lane_costs.cpp
 constexpr float kCostAmp[5] = {0.0f, 1.9f, 2.1f, 2.3f, 2.4f};
-constexpr float kCostAmpLite = 1.1f;
+constexpr float kCostAmpLite = 1.25f;
 
 }  // namespace cost
