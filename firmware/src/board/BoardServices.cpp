@@ -60,6 +60,7 @@ static bool lineInOn = false;
 
 class BoardServices : public app::Services {
    public:
+    [[gnu::section(".text_hold")]]   // (not .text.*: the rest of this file is packed, and this stays in flash)
     void holdAudio(bool hold) override {   // the audio DMA interrupt is priority 0: only PRIMASK holds it. Nested holds: the outermost restores
         if (hold) {
             const uint32_t was = __get_PRIMASK();
