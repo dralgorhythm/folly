@@ -384,7 +384,7 @@
   "ExportFailed": "EXPORT FAILED",
   "CardFull": "CARD FULL: TOP F, THEN ○ DELETES A SONG",
   "ClearWorksBeside": "○ WORKS ON THE PAGES BESIDE: ▷",
-  "NoPageBeside": "THAT KNOB HAS NO PAGE",
+  "NoPageBeside": "MAIN AND WIDTH HAVE NO PAGE",
   "ClearWorksOnSlots": "○ WORKS ON SLOTS: ▷ GOES THERE",
   "NoCardOnKey": "KEY # IS EMPTY"
 },
