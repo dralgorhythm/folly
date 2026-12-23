@@ -14,7 +14,7 @@ namespace scenes {
 
 // CRUSH, core::unit::RiceHill (tools/art/rice_hill.py): one big hill at sunrise, and it is the sound. Clean, it is smooth and green. BITS is how tall a
 // step is, RATE how wide a paddy, DRIVE dries the grass and wears the hilltops flat, TONE is where the shade begins: over it the high pitches lie dull;
-// WET is how far up the water has been let in, and LOW CUT wears the hill away from the left.
+// WET is how far up the hill the water has been let in, and LOW CUT wears it down from the left to a low green meadow.
 struct Crush {
     float coarse = 0.0f;       // 0..1, BITS' knob
     float held = 1.0f;         // samples, RATE: 1 to 64
