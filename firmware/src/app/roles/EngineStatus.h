@@ -19,6 +19,8 @@ class EngineStatus {
     virtual const HitRing* hitRing() { return nullptr; } // the sequencer's per-lane hit ring, for PRINT (read under an AudioHold); null: none
     virtual bool worldView(int slot, worlds::SlotView& out) { (void)slot; (void)out; return false; }   // a world slot, copied (under an AudioHold): the WORLD page
     virtual float laneLevel(int lane) { (void)lane; return 0.0f; }   // a lane's level in the mix now, 0..1 of full scale (MIX's meters; asking keeps the meter running)
+    // the last gfx/Spectrum.h's kSamples of a lane after its effects and before its fader, 16 bits at 22 kHz, the oldest at `head`; null: it can't be read (#1241)
+    virtual const int16_t* laneScope(int lane, int& head) { (void)lane; (void)head; return nullptr; }
     virtual float listenOut(int lane, int point) { (void)lane; (void)point; return 0.0f; }   // what a lane's listen point gets now, -1..1 (the LISTEN page)
     virtual uint32_t laneMs(int lane) { (void)lane; return 0; }   // the lane's own clock (engines::ModIn::t), in ms: where an LFO that runs free is
     virtual const audio::WaveBanks* waveBanks() { return nullptr; }   // PRISM's card banks, for the pictures that draw a sound's wave; null: none
