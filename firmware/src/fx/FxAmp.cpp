@@ -9,8 +9,9 @@ namespace fx {
 using nemesis::dsp::GampEffect;
 
 static const float kRestMs = 500.0f;     // the power amp's sag and the DC blockers have settled: what is left is small on the next note
+constexpr int kMost = 64;                 // samples in one process()
 static const int kSettle = 256;          // samples a new model runs before it is heard: it starts empty in the middle of a wave, and LEAD makes a crack of that
-static const float kSilent = 1e-7f;      // -140 dBFS: the amp's own gain, near 60 dB at the most, lifts anything louder toward hearing
+static const float kSilent = 1e-14f;     // the energy of one sample at -140 dBFS: the amp's own gain, near 60 dB at the most, lifts anything louder toward hearing
 
 DBOY_COLD void FxAmp::prepare(float sr) {
     lite_.prepare(sr);
@@ -50,9 +51,13 @@ void FxAmp::set(const AmpSettings& s) {
 
 bool FxAmp::running() const { return want_.model > 0 || fade_.cur > 1e-3f; }
 
-bool FxAmp::process(float* l, float* r, int n) {
-    if (!running()) return false;
-    if (n > 64) n = 64;
+void FxAmp::process(float* l, float* r, int n) {
+    float in;
+    if (running() && process(l, r, l, r, n, in)) memcpy(r, l, sizeof(float) * (size_t)n);
+}
+
+bool FxAmp::process(const float* l, const float* r, float* ol, float* or_, int n, float& in) {
+    if (n > kMost) n = kMost;
     if (want_.model <= 0) {
         fade_.tgt = 0.0f;                                  // switched off: out through the dry signal
     } else if (primed_ && have_.model == want_.model && have_.lite == want_.lite) {
@@ -66,29 +71,35 @@ bool FxAmp::process(float* l, float* r, int n) {
         quiet_ = 0;
         fade_.tgt = 1.0f;
     }
-    float pk = 0.0f, a[64];
+    const bool all = primed_ && fade_.tgt == 1.0f && fade_.settled();   // all in, as it nearly always is: nothing of the dry signal is wanted after this pass
+    float dry[kMost], e = 0.0f;
+    float* const a = all ? ol : dry;
     for (int i = 0; i < n; ++i) {
-        pk = fmaxf(pk, fmaxf(fabsf(l[i]), fabsf(r[i])));
-        a[i] = 0.5f * (l[i] + r[i]);
+        const float x = l[i], y = r[i];
+        e += x * x + y * y;
+        a[i] = 0.5f * (x + y);
     }
-    if (pk > kSilent) quiet_ = 0;
-    else if (quiet_ >= rest_) { fade_.snap(fade_.tgt); return false; }   // silence in, silence out: the buffers stay as they are, and the amp picks up where it stopped
+    in = e;
+    if (e > kSilent) quiet_ = 0;
+    else if (quiet_ >= rest_) {   // silence in, silence out: the amp picks up where it stopped
+        fade_.snap(fade_.tgt);
+        if (!all) for (int i = 0; i < n; ++i) { ol[i] = l[i]; or_[i] = r[i]; }
+        return all;
+    }
     else quiet_ += n;
     if (primed_) {
         if (have_.lite) lite_.process(a, n);
         else amp_.process(a, n);
     }
-    if (primed_ && fade_.tgt == 1.0f && fade_.settled()) {   // all in, as it nearly always is
+    if (all) {
         fade_.snap(1.0f);
-        memcpy(l, a, sizeof(float) * (size_t)n);
-        memcpy(r, a, sizeof(float) * (size_t)n);
         return true;
     }
     for (int i = 0; i < n; ++i) {
         float f = settle_ > 0 ? (--settle_, fade_.cur) : primed_ ? fade_.next() : 0.0f;
         f *= f * (3.0f - 2.0f * f);   // flat at both ends: no corner where it starts, and the switch at the bottom is 58 dB down
-        l[i] = l[i] * (1.0f - f) + a[i] * f;
-        r[i] = r[i] * (1.0f - f) + a[i] * f;
+        ol[i] = l[i] * (1.0f - f) + a[i] * f;
+        or_[i] = r[i] * (1.0f - f) + a[i] * f;
     }
     return false;
 }
