@@ -946,7 +946,7 @@ static void testOldFile() {
 // effects and keeps the Grounds, the lanes' MIDI and mutes, and every lock but a changed engine's.
 static Kit ka, kb;
 static void testKits() {
-    static_assert(sizeof(Kit) == 2788, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
+    static_assert(sizeof(Kit) == 2794, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
     makeTypical(a);
     a.sounds[4].colour[engines::colour::PAN] = -300;
     a.fx.reverb[0] = 99;

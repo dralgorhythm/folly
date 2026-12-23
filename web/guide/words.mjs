@@ -8,7 +8,7 @@ export const worlds = {
   Aftershock: ["#33463c", "#f1efe0", "Fusakichi Omori's law of aftershocks, 1894",
     "It listens to another lane. Every hit it hears runs off down a corridor, and what comes back gets closer and quieter, or thins out like real tremors.", "percussion that follows a drum"],
   Sandpile: ["#e9c9a3", "#3c1c17", "Bak, Tang and Wiesenfeld's abelian sandpile, 1987",
-    "Most grains do nothing. Then one sets off its neighbours, and theirs, and you get a fill nobody wrote. It ends on the one.", "percussion and fills"],
+    "Most grains do nothing. Then one sets off the ones beside it, and those the next, and you get a fill nobody wrote. It ends on the one.", "percussion and fills"],
   Loom: ["#e6d8bd", "#3a2616", "A weaver's draft",
     "Eight threads, one row of cloth to a step. A twill makes the drums chase each other. A satin scatters them, in loops of five, seven or eight.", "hats, tambourine, hand drums"],
   Constellation: ["#1b2450", "#e6e8f4", "The HYG star catalogue",

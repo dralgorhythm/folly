@@ -41,6 +41,9 @@ constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // MOD (W100): th
 constexpr Face kFx[] = {{"DESK", -1}, {"SLOTS", -1}};      // FX (design 12.2): the desk to play, the SLOTS list to set up
 constexpr Face kDeck[] = {{"TABLE", -1}, {"SONG", -1}, {"CHANGES", -1}};   // DECK (design 13.1, 13.2): the table and the hand, the song, the changes in one slot of it
 constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1},   // INFO (H04a, T34): the harmony to play, then the setup list
+#if DBOY_KNOCK
+                          {"EVENING", -1},   // somebody across the water knocks (app/UiKnock.cpp)
+#endif
 #if DBOY_FINDS
                           {"FINDS", -1},
 #endif
@@ -55,8 +58,9 @@ struct Faces {
     int n;
 };
 template <int N> Faces table(const Face (&f)[N]) {
+    static_assert(N <= kFaceSlots, "room for them");
     Faces o{};
-    for (int i = 0; i < N && i < kFacesPerKey; ++i) o.f[o.n++] = f[i];
+    for (int i = 0; i < N; ++i) o.f[o.n++] = f[i];
     return o;
 }
 

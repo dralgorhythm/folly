@@ -82,7 +82,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
     return shelf;
 }
 
-// The start-up picture's scenery, as the card holds it (CATHODE/BD/SPLASH.NBD; tools/art/splash.py writes content/art/splash.nbd)
+// The start-up picture's scenery, as the card holds it (MY FOLLY/BD/SPLASH.NBD; tools/art/splash.py writes content/art/splash.nbd)
 inline const gfx::Backdrop* splashScenery() {
     static gfx::Backdrop bd;
     static std::vector<uint8_t> bytes;

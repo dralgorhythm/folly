@@ -16,7 +16,7 @@ bool RecordMode::describe(const Bind& bd, int, Cell& c) const {
     switch (bd.id) {
         case RecSource: c.label.add("SOURCE"); c.value.add(rs.source ? "OUTPUT" : "LINE IN"); return true;
         case RecRoom: {
-            c.label.add("ROOM");
+            c.label.add("TIME LEFT");
             c.ro = true;
             if (st.capacity && st.state != REC_IDLE) c.value.fixed((double)(st.capacity - st.frames) / st.rate, 1).add(" s");
             else c.value.add("-");

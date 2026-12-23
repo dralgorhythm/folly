@@ -161,11 +161,11 @@ class BoardServices : public app::Services {
         instrument.endTrial();
     }
     void busy(app::Toast msg) override { showBusy(msg); }
-    bool readControllers(char* text, size_t cap) override { return board::card.readIfPresent("CATHODE/MIDI.TXT", text, cap); }
-    bool writeControllers(const char* text, size_t n) override { return !gRun && board::card.writeText("CATHODE/MIDI.TXT", text, n); }
+    bool readControllers(char* text, size_t cap) override { return board::card.readIfPresent(board::ownPath("MIDI.TXT"), text, cap); }
+    bool writeControllers(const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath("MIDI.TXT"), text, n); }
 #if DBOY_FINDS
-    bool readFinds(char* text, size_t cap) override { return board::card.readIfPresent("CATHODE/FINDS.TXT", text, cap); }
-    bool writeFinds(const char* text, size_t n) override { return !gRun && board::card.writeText("CATHODE/FINDS.TXT", text, n); }
+    bool readFinds(char* text, size_t cap) override { return board::card.readIfPresent(board::ownPath("FINDS.TXT"), text, cap); }
+    bool writeFinds(const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath("FINDS.TXT"), text, n); }
 #endif
 #if DBOY_DIM
     const app::Brightness* brightness() override { return &dimmer.now(); }

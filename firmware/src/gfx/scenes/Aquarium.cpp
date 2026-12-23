@@ -1,7 +1,7 @@
 // FM's scene: jellyfish in a dark tank, and two cats watching them. FM is one wave shaking another, and so is a jellyfish's hem: the slow wave that runs
 // round it is the note, and the quick one that shakes that wave is the modulator.
 //   RATIO     how quick the second wave is: how many frills
-//   FINE      the spots that go round inside the bell: off the note a little either way
+//   FINE      the brighter bell inside it and the spots that go round there: off the middle as it is off the note, either way
 //   INDEX     how hard the hem is shaken: from a plain slow wave to all frills
 //   FEEDBACK  the frills lean over, one by one, until they break
 //   VEL IDX   the pale one behind is a soft hit's: the plainer its hem, the more a hard hit adds
@@ -37,7 +37,7 @@ float hemAt(const Hem& h, float u) {   // -1..1, `u` -1..1 across
 }
 
 // One of them, the middle of its hem at (x, y): `r` px to each side, `shut` 0..1 how far the bell is drawn in, `glow` 0..1.
-void jelly(Canvas& cv, int x, int y, float r, float shut, const Hem& hem, float arms, float curl, float glow, uint32_t c, uint32_t ms) {
+void jelly(Canvas& cv, int x, int y, float r, float shut, const Hem& hem, float arms, float curl, float glow, uint32_t c, uint32_t ms, float off = 0.0f) {
     const float w = r * (1.0f - 0.16f * shut), tall = r * (0.86f + 0.2f * shut), frill = 6.0f + 0.19f * r;
     const int half = nearest(w) / kPx * kPx, n = 2 * half / kPx;
     const uint32_t lit = mix(c, kLit, 130), body = mix(mix(lit, c, nearest(150.0f * glow)), kSea, 120 + nearest(100.0f * glow)), core = mix(lit, body, 70 + nearest(110.0f * glow));
@@ -57,7 +57,7 @@ void jelly(Canvas& cv, int x, int y, float r, float shut, const Hem& hem, float 
     const float inner[] = {1.0f, 0.62f};
     for (const float part : inner) {   // the bell, and the brighter one inside it
         for (int i = 0; i < n; ++i) {
-            const float u = ((float)i + 0.5f) * 2.0f / (float)n - 1.0f, in = u / part, round_ = in * in < 1.0f ? sqrtf(1.0f - in * in) : 0.0f;
+            const float u = ((float)i + 0.5f) * 2.0f / (float)n - 1.0f, in = (part < 1.0f ? u - off : u) / part, round_ = in * in < 1.0f ? sqrtf(1.0f - in * in) : 0.0f;
             const int foot = y + nearest(frill * hemAt(hem, u)) - nearest(0.12f * r * u * u);
             lo[i] = (int16_t)(part < 1.0f ? y - nearest(0.1f * r) - nearest(0.6f * tall * round_) : y - nearest(tall * root4(round_ * round_ * round_)));
             hi[i] = (int16_t)(part < 1.0f ? y - nearest(0.1f * r) : foot);
@@ -83,7 +83,7 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float idxMs = (float)v[f::IDX_DECAY], ratio = f::ratioOf(v[f::RATIO]);
     const Envelope env{v[f::ATTACK], v[f::DECAY], v[f::SUSTAIN], v[f::RELEASE]};
     // the reef and its fish
-    const EnvelopeLine reef(env, kReefX, kReefTop, kFloor, 8.2f, 24);
+    const EnvelopeLine reef(env, kReefX, kReefTop, kFloor, 9.6f, 24);
     reef.draw(cv, 2 * kPx, kReefLit, kReef);
     for (int k = 0; k < 3; ++k) {   // count-ok: a fish for each time
         const float round_ = 4.0f * turns(reef.ms[k]) + 1.1f * swaying(ms, 8000, 2.0f * (float)k) + (k == 1 ? (float)v[f::SUSTAIN] * 0.007f : 0.0f);
@@ -109,10 +109,11 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     jelly(cv, kX - 152 - v[f::VEL_IDX] / 8 + drift / 2, kY + 12 + v[f::VEL_IDX] / 20 + nearest(9.0f * swaying(ms, 3700, 1.0f)), (0.6f - 0.00014f * (float)v[f::VEL_IDX]) * size, 0.5f + 0.5f * swaying(ms, 3700, 2.5f), soft, 0.5f * (float)arms, curl, 0.35f * beat, kSoft, ms + 900u);
     const int x = kX + drift, y = kY + 18 - nearest(10.0f * swaying(ms, 3300) + 24.0f * beat);
     const float shut = 0.35f + 0.35f * swaying(ms, 3300, 1.6f) + 0.3f * beat;
-    jelly(cv, x, y, size, shut, hem, (float)arms, curl, beat, lane, ms);
+    const float off = 0.0029f * (float)v[f::FINE];
+    jelly(cv, x, y, size, shut, hem, (float)arms, curl, beat, lane, ms, off);
     for (int k = 0; k < 6; ++k) {   // count-ok: the spots, those at the back of the bell faint
         const float a = kPi * (float)k / 3.0f + 0.012f * (float)v[f::FINE] + 2.0f * kPi * (float)(ms % 21000u) / 21000.0f, far = sinf(a);
-        cv.fill(x + nearest(0.44f * size * cosf(a)) - 3, y - nearest(0.44f * size - 0.09f * size * far) - 3, far > 0.0f ? 9 : 6, far > 0.0f ? 9 : 6, kLit, far > 0.0f ? 230 : 110);
+        cv.fill(x + nearest(size * (0.44f * cosf(a) + 0.8f * off)) - 3, y - nearest(0.44f * size - 0.09f * size * far) - 3, far > 0.0f ? 9 : 6, far > 0.0f ? 9 : 6, kLit, far > 0.0f ? 230 : 110);
     }
     // what is fed back: bubbles that leave the bell and curl round into it again, the further the more
     constexpr int kBubbles = 9;

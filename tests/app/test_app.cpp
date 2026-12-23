@@ -3076,13 +3076,13 @@ static void testFx() {
             r.fxRow(FxMode::ROW_DUCK);
             ok(r.labels(0) == "SOURCE,DUCK 4,DUCK DEPTH,DUCK REL", "DUCK's row: " + r.labels(0));
             r.turn(0, 2); r.turn(1, 35); r.turn(2, -20);
-            ok(r.val(0) == "LANE 3" && r.pj->sounds[3].colour[engines::colour::DUCK] == 350, "SOURCE steps by lanes, the lane's DUCK by percent: " + r.val(0) + ", " + r.val(1));
+            ok(r.val(0) == "LANE 3" && r.pj->sounds[3].colour[engines::colour::DUCK] == 280, "SOURCE steps by lanes, the lane's DUCK as on COLOUR+: " + r.val(0) + ", " + r.val(1));
             static_cast<Panel&>(*r.ui).selectLane(2);
             ok(r.cell(1).idle, "the source does not duck itself: its DUCK is dim");
             static_cast<Panel&>(*r.ui).selectLane(3);
             const int comp = r.pj->fx.comp[1] = 50;   // count-ok: any THRESH that is not the default
             r.key(Key::Clear);
-            ok(r.val(0) == "LANE 1" && r.val(2) == "100%" && r.pj->fx.comp[1] == comp && r.pj->sounds[3].colour[engines::colour::DUCK] == 350, "CLEAR resets the pump alone");
+            ok(r.val(0) == "LANE 1" && r.val(2) == "100%" && r.pj->fx.comp[1] == comp && r.pj->sounds[3].colour[engines::colour::DUCK] == 280, "CLEAR resets the pump alone");
             r.key(Key::SongK);
             ok(r.val(0) == "LANE 3" && r.val(2) != "100%", "and it comes back");
             r.pj->fx.comp[1] = (int16_t)fxDefault(FX_COMP, 1);

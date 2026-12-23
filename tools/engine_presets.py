@@ -44,13 +44,13 @@ The kit lints (design 16.8), over the factory kits (content/kits/factory.json), 
                        kit. Over all pairs (design 16.8: at least 80%). Every preset into every kit is reported beside it, not barred
     "kit_bar" holds the counts as they stand (E3, E4 findings at most; E5 passing pairs in % at least): a ratchet, so they only get better.
 Values are in ParamDef units, as the firmware stores them. A key- or chord-following role (tom) needs its TUNE on a C (multiple of 120)."""
-import glob, json, os, subprocess, sys, tempfile
+import glob, json, os, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import phrase_level, prs, sound_places  # noqa: E402
+import kept, phrase_level, prs, sound_places  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "engines", "presets.json")
 KITS = os.path.join(REPO, "content", "kits", "factory.json")
@@ -85,10 +85,10 @@ DEFAULT_ROOT = 60                           # a Starter lane's root when its bri
 def lab(args, stdin=None):
     if not os.path.exists(LAB):
         sys.exit("engine_presets: %s is not built (cmake --build tests/build --target preset_lab)" % LAB)
-    r = subprocess.run([LAB] + args, input=stdin, capture_output=True, text=True)
-    if r.returncode and not r.stdout:
-        sys.exit("engine_presets: preset_lab %s failed: %s" % (" ".join(args), r.stderr))
-    return r.stdout
+    out, err, failed = kept.run([LAB] + args, stdin)
+    if failed and not out:
+        sys.exit("engine_presets: preset_lab %s failed: %s" % (" ".join(args), err))
+    return out
 
 
 def engines():
