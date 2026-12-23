@@ -20,6 +20,7 @@
 #include "lean/LeanDsp.h"
 
 namespace audio {
+static_assert(cost::kLaneFx == cap::kLaneFx, "the ladder has a rung for every slot of a lane");
 
 using namespace app;
 namespace snd = sounds;
@@ -80,8 +81,8 @@ DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, c
     seq_->setSampleRate(sampleRate);
     if (!ring_) ring_ = new HitRing;
     seq_->setHitRing(ring_);
+    for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots);
     syncParts();   // the parts' instruments, voices and patches as the project has them, before any request arrives
-    for (int l = 0; l < kSounds; ++l) setLaneFx(l, sound(l).slots);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -359,12 +360,18 @@ void Instrument::syncParts() {
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
         const int16_t trim = sound(i).trim;
-        changed[i] = amp != seenAmp_[i] || trim != seenTrim_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1);
+        changed[i] = amp != seenAmp_[i] || trim != seenTrim_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1) || ((slotsMoved_ >> i) & 1);
         if (!changed[i]) continue;
         seenAmp_[i] = amp;
         seenTrim_[i] = trim;
-        if (syncAll_ || (res_.dirty(i) & ~Resolver::kColourWords)) desc_[i] = partDesc(*pj_, i, sound(i));
+        const bool whole = syncAll_ || (res_.dirty(i) & ~Resolver::kColourWords);
+        if (whole) desc_[i] = partDesc(*pj_, i, sound(i));
         else recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
+        if (whole || ((slotsMoved_ >> i) & 1)) {
+            float units[cap::kLaneFx];
+            fx::lane::unitsOf(fx_.lanes().settings(i), units);
+            cost::setSlots(desc_[i], units);
+        }
         anyChanged = true;
     }
     const uint8_t fxMask = fxDesc(*pj_).fx;   // the shared effects in use
@@ -394,6 +401,10 @@ void Instrument::syncParts() {
         for (int i = 0; i < kSounds && !ladderMoved; ++i)   // (only a lane that has fewer: a pass over all of them costs a twentieth of a block)
             if (wanted.sound[i].voices != cap_[i]) changed[i] = anyChanged = true;
         fx_.setDegrade(wanted.actions[kSounds], wanted.actions);
+    }
+    if (goalMoved || slotsMoved_) {
+        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, desc_[i].slotsMask[wanted.sound[i].slots]);
+        slotsMoved_ = 0;
     }
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
     const bool banksMoved = banksGen != banksSeen_;              // a card bank landed or went: a PRISM lane takes its Ref again
@@ -932,6 +943,7 @@ void Instrument::clearFx() {
     fxHoldReq_ = 1;
     // the audio interrupt acknowledges at its next block (< 1 ms); with nothing rendering (a host test) the wait is just a short spin
     for (uint32_t spin = 0; !fxHoldAck_ && spin < 4000000u; ++spin) __atomic_signal_fence(__ATOMIC_SEQ_CST);
+    for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots);   // a loaded song's, before the lines are emptied: or the last song's take them back and its own wait (#1284)
     fx_.clear();
     limit_.reset();
     fxHoldReq_ = 0;
@@ -1046,15 +1058,18 @@ void Instrument::beginBlock() {
     ++trace_.blocks[level_ < kTraceLevels - 1 ? level_ : kTraceLevels - 1];
 #endif
     if (trialStep_ == kTrialKept) takeTrial();
-    syncParts();
     laySlots();
+    syncParts();
 }
 
-// The lanes' own effects as the song has them. A look costs a compare, so it is a lane a block, and every lane when sounds have just landed.
+// The lanes' own effects as the song has them (a sound on trial in SOUNDS goes through them). A look costs a compare, so it is a lane a block, and
+// every lane when sounds have just landed. An effect that stays in its record keeps its echoes over a song change; a new one starts on a clean line
+// at once while the pool has any, else as soon as an old one is emptied.
 void Instrument::laySlots() {
-    if (binding_ > 0) { for (int l = 0; l < kSounds; ++l) setLaneFx(l, sound(l).slots); return; }
+    if (fxHoldReq_) return;   // (clearFx, in the main loop, has them)
+    if (binding_ > 0) { for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots); return; }
     slotTurn_ = slotTurn_ + 1 < kSounds ? slotTurn_ + 1 : 0;
-    setLaneFx(slotTurn_, sound(slotTurn_).slots);
+    setLaneFx(slotTurn_, pj_->sounds[slotTurn_].slots);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

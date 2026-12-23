@@ -2099,6 +2099,22 @@ static void testLaneSlots(SampleLib* lib) {
     ok(apart(held, dry, 8, 4) < 1e-4, "and gone when it is taken out: " + std::to_string(apart(held, dry, 8, 4)));
 }
 
+// A song loaded over one full of effects (BoardServices afterLoad): the lines are emptied for its effects, not for the last song's, which would take them back.
+static void testSlotsOfALoadedSong(SampleLib* lib) {
+    InstRig r(lib);
+    for (int l = 0; l < cap::kLaneFxRunning / cap::kLaneFx; ++l) for (fx::lane::Record& e : r.pj->sounds[l].slots.rec) e = {core::unit::LaneDelay, {800}};
+    const auto laid = [&] {
+        bool same = true;
+        for (int l = 0; l < cap::kLanes; ++l) same = same && !memcmp(&r.inst->effects().lanes().settings(l), &r.pj->sounds[l].slots, sizeof(fx::lane::Settings));
+        return same;
+    };
+    r.run(cap::kLanes);
+    ok(laid(), "every lane's effects are looked at within a block a lane");
+    for (Sound& so : r.pj->sounds) { so.slots = {}; so.slots.rec[0] = {core::unit::LaneRoom, {500}}; }
+    r.inst->clearFx();
+    ok(laid(), "a loaded song's effects are in before the lines are emptied");
+}
+
 static void testFxInstrument(SampleLib* lib) {
     {   // under load the governor walks the ladder, and the effects go first: reverb off, then the rest
         InstRig r(lib);
@@ -2117,6 +2133,36 @@ static void testFxInstrument(SampleLib* lib) {
         r.inst->setAutoDegrade(false);   // (back to no degrade) the reverb returns
         r.run(1500);
         ok(r.inst->degradeLevel() == 0, "and with auto degrade off nothing is given up");
+    }
+    {   // the effects in a lane's slots go under load and come back when there is room
+        InstRig r(lib);
+        static float load;
+        load = 0.3f;
+        r.inst->setLoadSource([]() { return load; });
+        r.inst->setAutoDegrade(true);
+        fx::lane::Settings s = {};
+        const core::UnitId put[] = {core::unit::LaneCrush, core::unit::LaneRoom, core::unit::LaneDelay};
+        for (int i = 0; i < cap::kLaneFx; ++i) {
+            s.rec[i].effect = put[i];
+            fx::lane::defaults(*fx::lane::find(put[i]), s.rec[i].v);
+            s.rec[i].v[fx::lane::WET] = 500;
+        }
+        float units[cap::kLaneFx];
+        fx::lane::unitsOf(s, units);
+        ok(units[1] > units[2] && units[2] > units[0] && units[0] > 0.0f, "ROOM costs the most, then DELAY, then CRUSH");
+        r.pj->sounds[0].mute = 0;
+        r.pj->sounds[0].slots = s;
+        r.tp.playing = 1; r.tp.playGen = 1;
+        const fx::lane::LaneRack& rack = r.inst->effects().lanes();
+        const auto most = [&](int blocks) { float c = 0.0f; while (blocks-- > 0) { r.run(1); c = std::max(c, rack.cost(0)); } return c; };   // (an effect sleeps between hits)
+        const float held = most(1400);
+        ok(r.inst->degradeLevel() == 0 && held > 0.9f * rack.fullCost(0), "with room to spare a lane has all its effects");
+        load = 1.5f;
+        r.run(3000);
+        ok(most(1400) == 0.0f, "over the line they are given up");
+        load = 0.2f;
+        for (int k = 0; k < 400 && r.inst->degradeLevel() > 0; ++k) r.run(200);
+        ok(r.inst->degradeLevel() == 0 && most(1400) == held, "and with room again they are back");
     }
     {   // the governor's voice rung reaches notes that are held: a chord down on a pad sheds, not only the next note
         InstRig r(lib);
@@ -3881,6 +3927,7 @@ int main() {
     testMidi(&lib);
     testFxSection();
     testLaneSlots(&lib);
+    testSlotsOfALoadedSong(&lib);
     testFxInstrument(&lib);
     testVoiceAdmission(&lib);
     testSevenParts(&lib);

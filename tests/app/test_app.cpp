@@ -1968,6 +1968,34 @@ static void testAim() {
     ok(r.ui->mode() == Mode::Movers, "tapped, the key opens MOD");
 }
 
+// A lane that kept PRISM's own LFO (app/PrismLfo.h), which no knob reaches: MOD says what keeps it, and once that is gone MOD makes it a mover.
+static void testOldLfo() {
+    namespace pr = engines::prism;
+    Rig r;
+    const int lane = r.ui->sel(), pos = stepPos(lane, 3);
+    makeSound(r.pj->sounds[lane], core::unit::Prism, engines::paramsOf);
+    Sound& s = r.pj->sounds[lane];
+    for (Mover& m : s.movers) m = Mover{};
+    s.params[pr::LFO_DEPTH] = 300;
+    setLock(r.pj->grounds[r.tp.pat], pos, pr::LFO_RATE, 900);
+    r.key(Key::Amp);
+    ok(r.ui->mode() == Mode::Movers && s.params[pr::LFO_DEPTH] == 300 && s.movers[0].source == MSRC_OFF, "a locked step keeps the old LFO");
+    ok(has(r.toast(), "OLD LFO HERE"), "and MOD says so: " + r.toast());
+    clearLocks(r.pj->grounds[r.tp.pat], pos);
+    r.ui->layerDown(lane ? 0 : 1); r.ui->layerUp(lane ? 0 : 1);
+    r.ui->layerDown(lane); r.ui->layerUp(lane);
+    ok(r.ui->mode() == Mode::Movers && s.params[pr::LFO_DEPTH] == 0 && s.movers[0].target == MTGT_PITCH && s.movers[0].depth == 224, "the locks gone, it is a mover as MOD comes to the lane");
+    s.params[pr::LFO_DEPTH] = 300;
+    for (Mover& m : s.movers) m = moverOn(moverWave(audio::Wave::Sine), MTGT_LEVEL, 100);
+    r.page(kFaceColour);
+    r.key(Key::Amp);
+    ok(has(r.toast(), "ALL FOUR ARE BUSY") && s.params[pr::LFO_DEPTH] == 300, "four at work: " + r.toast());
+    s.movers[2] = Mover{};
+    r.page(kFaceColour);
+    r.key(Key::Amp);
+    ok(s.params[pr::LFO_DEPTH] == 0 && s.movers[2].target == MTGT_PITCH, "one set to OFF, it takes that place");
+}
+
 // HARMONY (H04a): INFO's face one. Its knobs, the slot keys, and the arrows to SETUP.
 static void testHarmony() {
     Rig r;
@@ -3289,6 +3317,27 @@ static void testLaneDetail() {
     ok(all.detail == all.details && all.colourMask[all.detail] == 3 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
     ok(partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
+    {   // a lane's own effects (#1193) go before its voices, the dearest first, and one that costs nothing is no rung
+        cost::PartDesc parts[kSounds];
+        for (int i = 0; i < kSounds; ++i) parts[i] = partDesc(*pj, i);
+        const float dry = cost::partCost(parts[0]);
+        const cost::PartDesc& p = parts[0];
+        float units[cost::kLaneFx] = {0.5f, 2.8f, 0.7f};
+        cost::setSlots(parts[0], units);
+        ok(p.slotsHeld == 3 && p.slotsMask[1] == 2 && p.slotsMask[2] == 6 && p.slotsMask[3] == 7, "the dearest effect goes first, the cheapest last");
+        ok(std::fabs(cost::partCost(p) - dry - 4.0f) < 1e-3f && p.slotsAt[3] == 0.0f, "they count while they are held, and not after");
+        buildLadder(*pj, parts, lad);
+        int out = 0, last = -1, steal = -1;
+        for (int i = 0; i < lad.count; ++i) {
+            if (lad.steps[i].part != 0) continue;
+            if (lad.steps[i].action == cost::Action::LaneFx) { ++out; last = i; }
+            if (lad.steps[i].action == cost::Action::StealVoice && steal < 0) steal = i;
+        }
+        ok(out == 3 && steal > last, "the ladder takes all three before the lane loses a voice");
+        float two[cost::kLaneFx] = {0.5f, 0.0f, 0.7f};
+        cost::setSlots(parts[0], two);
+        ok(p.slotsHeld == 2 && p.slotsMask[2] == 5, "one that costs nothing is left alone");
+    }
     delete pj;
 }
 
@@ -8387,6 +8436,7 @@ int main() {
     testCost();
     testHarmony();
     testAim();
+    testOldLfo();
     testHarmonyHold();
     testPhraseChords();
     testLearn();

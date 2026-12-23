@@ -91,7 +91,9 @@ int main() {
         a.gain[1] = 1.0f;
         a.play(0, 12.0f);
         ok(!a.s->ringing(), "and in the end it sleeps");
+        const float asleep = a.s->asleepUnits();
         a.play(2, 1.0f);
+        ok(asleep > 0.3f && a.s->asleepUnits() == 0.0f, "the governor hears of it before the hit that wakes it, not after");
         a.s->clear();
         ok(!a.s->ringing() && peak(a.play(0, 0.5f)) == 0.0f, "cleared: no echo is left");
         a.s->setLane(1, fx::lane::Settings{});

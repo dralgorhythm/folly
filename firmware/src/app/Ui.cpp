@@ -585,6 +585,7 @@ void Ui::turn(int enc, int detents) {
     if (showTook(kShowKnobs + enc, true)) return;
     ownSounds();
     touched();
+    guestGoes(true);
     shiftUse();
     endPeek();
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
@@ -687,6 +688,7 @@ void Ui::setMode(Mode m, int page) {
     if (ps.mode != m) toasts_.turned();
     ps.enterMode(m, page);
     mixHeld_ = 0;
+    oldLfo();
     dirty();
 }
 
@@ -708,6 +710,7 @@ void Ui::selectLane(int i) {
     if (ps.sel != i && ps.mode != Mode::Step) ps.cursor = ps.stepPage = 0;   // (STEP opens another lane at its first step; from lane to lane on STEP the place stays)
     ps.sel = i;
     fixPage();
+    oldLfo();
     dirty();
 }
 
@@ -913,6 +916,7 @@ void Ui::keyDown(Key k) {
     }
     ownSounds();
     touched();
+    guestGoes(true);
     settle();
     const Key peeked = peek_;
     endPeek();

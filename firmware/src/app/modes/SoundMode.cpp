@@ -78,9 +78,6 @@ void shownParams(const Ground& g, int pos, const Sound& so, int16_t* out, int n)
     for (int i = 0; i < n; ++i) out[i] = (int16_t)(pos >= 0 ? lockValue(g, pos, (uint8_t)i, so.params[i]) : so.params[i]);
 }
 
-// An engine whose own pages leave COLOUR+ no room under the COLOUR key (PRISM): a free knob on such a page is COLOUR's DRIFT.
-static bool noColourPlus(UnitId engine) { return faceOf(Place::Colour, engine, facesOf(Place::Colour, engine) - 1).page != kFaceColourDeep; }
-
 bool SoundMode::descKnob(int page, int arg, DescKnob& k) const {
     if (arg < 0 || arg >= cap::kPageKnobs) return false;
     Sound& so = const_cast<Panel&>(p_).sound();
@@ -97,11 +94,6 @@ bool SoundMode::descKnob(int page, int arg, DescKnob& k) const {
     if (!pages || !defs || enginePageOf(page) >= np) return false;
     const engines::PageDef& pg = pages[enginePageOf(page)];
     const uint8_t i = pg.knob[arg];
-    if (i == engines::kNoParam && pg.group == engines::Group::Colour && noColourPlus(so.engine)) {
-        constexpr int d = engines::colour::DRIFT;
-        k = DescKnob{&engines::colour::kParamDefs[d], &so.colour[d], kLockColour + d};
-        return true;
-    }
     if (i == engines::kNoParam || i >= nd || i >= cap::kSoundParams) return false;
     k = DescKnob{&defs[i], &so.params[i], i};
     return true;
@@ -124,8 +116,7 @@ bool SoundMode::describeDesc(int arg, Cell& c) const {
         const int s = k.def == &engines::colour::kParamDefs[sendA] ? 0 : 1;
         c.label.add(sendName(p_.project(), s));
     } else {
-        // (HIT DRIFT on an engine's own page: its GRIT has a DRIFT too, the pitch wander inside a note)
-        c.label.add(k.key == kLockColour + engines::colour::DRIFT && p_.ps.page != kFaceColourDeep ? "HIT DRIFT" : k.def->name);
+        c.label.add(k.def->name);
     }
     if (p_.sound().engine == core::unit::Prism && k.key < engines::prism::kParams) {   // a knob that waits for another is dim; a macro reads as what it does
         int16_t eff[engines::prism::kParams];

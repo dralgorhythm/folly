@@ -167,6 +167,10 @@ class BoardServices : public app::Services {
     bool readFinds(char* text, size_t cap) override { return board::card.readIfPresent(board::ownPath("FINDS.TXT"), text, cap); }
     bool writeFinds(const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath("FINDS.TXT"), text, n); }
 #endif
+#if DBOY_KNOCK
+    bool readKnock(char* text, size_t cap, bool shipped) override { return !gRun && board::card.readIfPresent(shipped ? "FOLLY/KNOCK.TXT" : board::ownPath("KNOCK.TXT"), text, cap); }
+    bool writeKnock(const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath("KNOCK.TXT"), text, n); }
+#endif
 #if DBOY_DIM
     const app::Brightness* brightness() override { return &dimmer.now(); }
     void setBrightness(const app::Brightness& b) override { dimmer.set(b); }

@@ -25,6 +25,12 @@ const EffectDesc* find(UnitId id) {
 void defaults(const EffectDesc& d, int16_t* v) {
     for (int i = 0; i < cap::kFxValues; ++i) v[i] = i < d.nParams ? d.params[i].def : 0;
 }
+DBOY_COLD void unitsOf(const Settings& s, float (&units)[cap::kLaneFx]) {
+    for (int k = 0; k < cap::kLaneFx; ++k) {
+        const EffectDesc* d = s.rec[k].v[WET] > 0 ? find(s.rec[k].effect) : nullptr;
+        units[k] = d ? d->cost(s.rec[k].v) : 0.0f;
+    }
+}
 DBOY_COLD float expo(int permille, float lo, float hi) { return lo * lean::fastExp2((float)permille * 0.001f * lean::fastLog2(hi / lo)); }
 DBOY_COLD float corner(float hz, float sr) { return hz >= sr * 0.45f ? 1.0f : 1.0f - lean::fastExp2(-9.0647203f * hz / sr); }
 
@@ -194,6 +200,12 @@ float LaneChain::fullCost() const {
 float LaneChain::cost() const {
     float c = 0.0f;
     for (int k = 0; k < cap::kLaneFx; ++k) if (slot_[k].u && !slot_[k].asleep && slot_[k].u->d == d_[k]) c += d_[k]->cost(want_.rec[k].v);
+    return c;
+}
+
+float LaneChain::asleepCost() const {
+    float c = 0.0f;
+    for (int k = 0; k < cap::kLaneFx; ++k) if (d_[k] && wetTarget(k) > 0.0f && (!slot_[k].u || slot_[k].asleep)) c += d_[k]->cost(want_.rec[k].v);
     return c;
 }
 

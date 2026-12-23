@@ -157,7 +157,7 @@ uint8_t FxSection::ampHeld() const {
 
 float FxSection::asleepUnits() const {
     constexpr float kCost[EFFECTS] = {cost::kCostDelay, cost::kCostReverb, cost::kCostChorus};
-    float u = 0.0f;
+    float u = rack_->asleepCost();
     for (int k = 0; k < cap::kAmpSlots; ++k)
         if (partOf_[k] >= 0 && amp_[k].running() && amp_[k].resting()) u += cost::ampCost(ampSet_[partOf_[k]].model, ampSet_[partOf_[k]].lite);
     for (int e = 0; e < EFFECTS; ++e) {

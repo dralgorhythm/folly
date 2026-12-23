@@ -12,6 +12,7 @@
 #include "EngineHost.h"
 #include "audio/WaveBanks.h"
 #include "Measure.h"
+#include "app/PrismLfo.h"
 #include "engines/Prism.h"
 #include "engines/PrismGrit.h"
 #include "engines/Registry.h"
@@ -112,6 +113,7 @@ static void testRegistry() {
 static void testDescriptor() {
     const EngineDesc& d = prism::kDesc;
     checkDescriptor(d);
+    for (int i = 0; i < d.nParams; ++i) CHECK(retired(d.name, d.params[i].name) == app::isPrismLfo(i));   // the knobs that left are the LFO that becomes a mover
     CHECK(d.nParams == prism::kParams);
     CHECK((d.flags & kChords) && (d.flags & kMono) && !(d.flags & kOneObject) && d.arenaBytes == 0);
     for (int i = 0; i < prism::kPresetCount; ++i)

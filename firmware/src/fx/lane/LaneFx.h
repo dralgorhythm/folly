@@ -73,6 +73,7 @@ int count();
 
 void defaults(const EffectDesc& d, int16_t* v);
 float echoMs(int time, float bpm);   // what DELAY's TIME says (Delay.cpp): its page draws it
+void unitsOf(const Settings& s, float (&units)[cap::kLaneFx]);   // what each record costs while it runs, for the governor: 0 with its WET at 0
 
 // What an EXP knob reads: 0..1000 on the turn, `lo` to `hi` by equal ratios. No libm.
 float expo(int permille, float lo, float hi);
@@ -124,6 +125,7 @@ class LaneChain {
     void clear();           // every tail gone at once: the lane is silent
     float cost() const;     // voice units of what runs now: the meter's. It falls when an effect sleeps
     float fullCost() const; // ... of every effect the lane holds, asleep or not: what the choosing face and the governor's budget count
+    float asleepCost() const;   // what is asleep and will run again at the next sound
 
    private:
     struct Slot {
