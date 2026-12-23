@@ -159,6 +159,36 @@ static void testSamplerPitchedUp() {
         }
 }
 
+// The bend (W100) moves a hit that already plays, by octaves, and back at 0 the hit plays the still loop's own step again.
+static void testSamplerBend() {
+    constexpr int kFrames = 44100;
+    static int16_t tone[kFrames];
+    for (int i = 0; i < kFrames; ++i) tone[i] = (int16_t)(16000 * sin(2 * M_PI * 1000.0 / 44100.0 * i));
+    SampleHit h;
+    h.data = tone; h.length = kFrames; h.start = 0; h.end = kFrames - 1; h.step = 1.0; h.mode = 0;
+    h.attack = 0.001f; h.decayTau = 10.0f; h.sustain = 1.0f; h.releaseTau = 0.05f;
+    h.level = 1.0f; h.cutoff = h.peak = 18000; h.q = 0.7f; h.bits = 16;
+    audio::Sampler s;
+    s.init(44100.0);
+    s.start(h, 1, 0);
+    const auto hz = [&] {   // over 8,000 samples, by the rises through 0
+        int rises = 0;
+        float was = 0.0f;
+        for (int b = 0; b < 250; ++b) {
+            float l[32] = {}, r[32] = {};
+            s.render(l, r, 32);
+            for (const float x : l) { rises += was < 0.0f && x >= 0.0f; was = x; }
+        }
+        return rises * 44100.0 / (250 * 32);
+    };
+    const double still = hz();
+    s.setBend(1.0f / 6.0f);
+    const double up = hz();
+    s.setBend(0.0f);
+    const double back = hz();
+    ok(near(up / still, 1.1225, 0.01) && near(back / still, 1.0, 0.01), "a bend of two semitones moves a playing sample, and 0 lets it go: " + std::to_string(up / still) + ", " + std::to_string(back / still));
+}
+
 // The shared sampler voice pool (audio::SamplerPool, S03 #130): a sampler sharing it sounds bit for bit as one with voices of its own, it never
 // hands out more than it has, a hit with none free takes the quietest fading voice (across the samplers) before a sounding one, and voices come back.
 static void testSamplerPool(const SampleLib& lib) {
@@ -1167,6 +1197,34 @@ static void testMidi(SampleLib* lib) {
         send(CC, 1, 123, 0);
         r.run(2000);
         ok(r.inst->activeVoices(0) == 0, "all notes off ends what the channel holds");
+    }
+    {   // the wheel bends the note that sounds: two semitones at its end, and nothing at its centre
+        InstRig r(lib);
+        r.inst->setMidi(&in, recordOut);
+        Sound& so = r.pj->sounds[0];
+        app::makeSound(so, core::unit::Fm, engines::paramsOf);
+        so.params[engines::fm::INDEX] = 0;      // a sine, so its rises through 0 are its pitch
+        so.params[engines::fm::SUSTAIN] = 1000;
+        r.run(1);
+        send(On, 1, 60, 100);
+        r.run(50);
+        const auto rises = [&] {
+            const size_t from = r.L.size();
+            r.run(1000);
+            int n = 0;
+            for (size_t i = from + 1; i < r.L.size(); ++i) n += r.L[i - 1] < 0 && r.L[i] >= 0;
+            return n;
+        };
+        const int still = rises();
+        send((uint8_t)midi::Type::PitchBend, 1, 0x7F, 0x7F);
+        r.run(2);
+        const int up = rises();
+        send((uint8_t)midi::Type::PitchBend, 1, 0, 0x40);
+        r.run(2);
+        const int back = rises();
+        ok(still > 50 && near((double)up / still, 1.1225, 0.02) && near((double)back / still, 1.0, 0.02), "the pitch wheel bends a sounding note two semitones and lets it go: " + std::to_string(still) + ", " + std::to_string(up) + ", " + std::to_string(back));
+        send(Off, 1, 60, 0);
+        r.run(400);
     }
     for (const core::UnitId engine : {core::unit::Prism, core::unit::Fm}) {   // a note with SUSTAIN holds until its note-off (it was a one-shot: the lane's gate was 0)
         const bool prism = engine == core::unit::Prism;
@@ -3706,6 +3764,7 @@ int main() {
     testHits(lib);
     testSampler(lib);
     testSamplerPitchedUp();
+    testSamplerBend();
     testSamplerPool(lib);
     testResolver();
     testInstrument(&lib);

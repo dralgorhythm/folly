@@ -48,6 +48,7 @@ branches, tests, staging and merges, and on how a release is audited (`docs/AUDI
 
 | For | Read |
 |---|---|
+| What to work on, who has it, and the merge order | GitHub Issues by milestone; the issue labelled `queue` (`docs/WORKFLOW.md`, Finding work) |
 | How changes go in, and what to do when several PRs touch one file | `docs/WORKFLOW.md` |
 | Build, test, goldens, CI's tiers | the `verify-and-ship` skill |
 | Hardware facts and the rules for touching them | `docs/HARDWARE_AUDIT.md` |

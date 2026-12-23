@@ -127,7 +127,7 @@ class Reader : public Rig {
     bool knob(const char* label) { return place(label) >= 0; }
 
     // ---- time
-    void rest(uint32_t ms) { if (tp.playing) play((int)(ms * 375 / 1000)); else { const HeapSealed s; if (seq) seq->process(128, sv.now); sv.now += ms; ui->tick(); } }   // (stopped, the audio goes on too)
+    void rest(uint32_t ms) { if (tp.playing) play((int)(ms * 375 / 1000)); else { const HeapSealed s; if (seq) { seq->process(128, sv.now); seq->rings(false); } sv.now += ms; ui->tick(); } }   // (stopped, the audio goes on too)
     void wait(uint32_t ms) { rest(ms); }
     void bars(int n) {   // to the start of the n-th bar from here
         const int to = (tp.gstep / cap::kStepsPerBar + n) * cap::kStepsPerBar;
@@ -1120,6 +1120,7 @@ void readExport() {
     r.press("PROJECTS"); r.hold("SHIFT"); r.turn("ROW", 2); r.letGo("SHIFT"); r.is(r.ui->projSub() == 2, "EXPORT");
     r.at("starts, and {{key:STOP}} gives up");
     r.press("OK"); r.is(r.ui->exporting(), "it starts"); r.press("STOP"); r.is(r.sv.exportCancels, "it gives up");
+    r.is(r.pj->rowLen || r.says("EXPORTS") == "G1", "no song row, one Ground: " + r.says("EXPORTS"));
 }
 
 void readShow() {

@@ -7,7 +7,7 @@ host can do. The board session, `NEMDIAG.TXT` and the open checks per change: `d
 ## Installing without an ST-Link
 
 The stock bootloader (flash sector 0, never touched by us) installs firmware from the SD card at every power-on:
-1. `python3 tools/make_sd_firmware.py firmware/build/dboy_cathode.bin Drumboy_Pro_Fw_CATHODE.bin` (the packer reproduces the stock
+1. `python3 tools/make_sd_firmware.py firmware/build/dboy_cathode.bin Drumboy_Pro_Fw_Folly.bin` (the packer reproduces the stock
    package byte for byte, so the format is the bootloader's).
 2. Copy that file to the card's **root**, power on. The bootloader checks the CRC, flashes (about 20 s), re-reads the flash against the CRC, and
    empties `System/Firmware` and moves the file there (so it installs once, and the file that was there is gone). A name over 31

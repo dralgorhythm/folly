@@ -52,6 +52,7 @@
     X(RoundDealt, "ROUND # DEALT")                          \
     X(RoundNext, "ROUND # AT BAR")                           \
     X(SongNext, "@ AT BAR")                                 \
+    X(SongAtEnd, "@ AT SONG END")                           \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "DRAIN TO THE BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
@@ -346,13 +347,14 @@
     X(CardErrorNum, "CARD ERROR #") \
     X(CardWriteFailed, "CARD WRITE FAILED: NOT SAVED") \
     X(NoCard, "NO CARD IN THE SLOT") \
+    X(SongStays, "NO CARD: THIS SONG PLAYS ON") \
     X(CardFormat, "FORMAT THE CARD ON A COMPUTER: FAT32, MBR") \
     X(CardNoAnswer, "CARD DOES NOT ANSWER: TAKE IT OUT, PUT IT BACK") \
     X(CardLocked, "THE CARD IS LOCKED: NOTHING CAN BE SAVED") \
     X(SlotNotOurs, "SLOT HOLDS SOMETHING ELSE: ROW PICKS ANOTHER") \
     X(PresetNotSaved, "PRESET NOT SAVED") \
     X(NoPresetsHere, "NO PRESETS HERE") \
-    X(NotTheLoadedSong, "NOT THE LOADED SONG") \
+    X(NotTheLoadedSong, "TO NAME A SONG, LOAD OR SAVE IT FIRST") \
     X(CloseLockFirst, "CLOSE THE LOCK FIRST: TAP ITS STEP") \
     X(NameNeedsALetter, "NAME NEEDS A LETTER") \
     X(PresetGone, "PRESET TO REPLACE GONE") \

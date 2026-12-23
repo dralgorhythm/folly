@@ -289,6 +289,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
         if (li >= kLanes) continue;
         const uint64_t at = clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1);
         if (h.up) { keyUp(h, at); continue; }
+        if (!tp_.playing) rowKit(0, 0);   // (a song's kit may still ring: the player's own sounds are what is played)
         const bool smp = laneSampler(li), holds = h.key < cap::kLanes;
         if (holds) keyHeld_[h.key] = {at, 0, (uint8_t)li, tp_.pat, h.notch, true, false};
         Ev e;
@@ -360,7 +361,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     if (!tp_.playing) {
         readTempo(false);
         tp_.extSteps = 0;   // (a clock's steps are for this run)
-        if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
+        if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; rings_ = true; }   // (till the block has looked)
         if (drops_ != tp_.drops) {   // (they were another song's, and so were the hits PRINT would keep)
             drops_ = tp_.drops;
             tp_.due = core::Landings();
@@ -368,7 +369,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
             if (ring_) ring_->restart();
         }
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
-        if (rowOn_ || tp_.knobs.n) rowHome(0);   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
+        if (rowOn_ || tp_.knobs.n || tp_.songKit.on) rowStops();   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) performers_.glidesEnd();
         tp_.energy = ground().rest;
         deliver(end, nowMs);
@@ -382,6 +383,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         tp_.rowNext = RowNext::None;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
         rowStart(tp_.startRow);   // (before the tempo is read: the row's first Ground is the one that plays)
+        if (!rowOn_) rowKit(0, 0);   // (the last song's may still ring; another song's first slot says its own)
         if (tp_.startAt >= 0) rowGoTo();
         readTempo(false);
         ramp_.reset();
@@ -1159,7 +1161,7 @@ DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
         rowHome(t);
         return;
     }
-    if (rowAside_ || tp_.rowNext != RowNext::None || row_.slot >= pj_.rowLen) { performers_.knobs().rests(); return; }
+    if (rowAside_ || rowRests() || row_.slot >= pj_.rowLen) { performers_.knobs().rests(); return; }
     const uint8_t knobsMoved = tp_.knobs.moved;
     const bool moves = tp_.song.settled == tp_.song.landed;   // (a song that came on this bar line: its knob moves follow from the main loop, app/SongSwap.h)
     const TempOverlay::ManyLooks looks(performers_);
@@ -1194,6 +1196,17 @@ DBOY_COLD void Sequencer::rowLeave(core::Tick t) {
     performers_.songGoes(t, lastBarHits_);
     if (rowFill_) landOne(t, core::Landing{core::LandKind::Fill, core::LandGrid::Step, FH_NONE, 0, 0}, true);
 }
+// The song is over and nothing plays on: all but its kit goes home. The last notes ring out on the kit they were struck on, until they have died away or
+// a hand wants the player's own sounds (playLive, Ui::ownSounds).
+DBOY_COLD void Sequencer::rowStops() {
+    if (rowOn_ || tp_.knobs.n) {
+        rowGoes_ = rowOn_ = false;
+        rowLeave(0);
+    }
+    bool rings = rings_;
+    for (int i = 0, n = q_.count(); i < n; ++i) rings |= q_.at(i).start;   // (a strum's last notes)
+    if (!rings) rowKit(0, 0);
+}
 // The song is over: all it moved goes home on this line, its cards, mutes, FILL, knobs and kit, and a Ground plays.
 DBOY_COLD void Sequencer::rowHome(core::Tick t) {
     rowGoes_ = rowOn_ = false;
@@ -1216,8 +1229,9 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     const int to = s.ground < kGrounds ? s.ground : 0;
     s.left = tp_.pat;
     const bool row = s.row;
+    if (tp_.cards.any()) s.need = SongNeed();   // (a card on the table can give a lane another phrase on this very line: every phrase comes)
     s.matches(pj_.loud, s.other->loud);
-    songswap::first(pj_, *s.other, to, row);
+    songswap::first(pj_, *s.other, to, row, s.need);
     pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
     tp_.cards.rebase(pj_);
     performers_.drop();   // (what glided was the other song's)
@@ -1330,7 +1344,7 @@ DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
 
 // The same for a song's knobs that jump on the next line (app/SongKnobs.h leap): a TEMP let go in a take.
 DBOY_COLD void Sequencer::knobsLeap(uint64_t end) {
-    if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || rowAside_ || rowGoes_ || tp_.rowNext != RowNext::None || row_.slot >= pj_.rowLen) return;
+    if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || rowAside_ || rowGoes_ || rowRests() || row_.slot >= pj_.rowLen) return;
     if (ticks_.sampleOfStep((uint32_t)(tp_.gstep + 1)) >= (double)end) return;
     const TempOverlay::ManyLooks looks(performers_);
     performers_.knobs().leap(row_.slot, rowPlace(pj_, row_, tp_.pstep), performers_, [&](uint32_t sounds) { sink_.keepSounding(sounds); });

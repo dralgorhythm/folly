@@ -2,7 +2,7 @@
   "about": "The factory kits (design 16.3, 16.7a, 16.11; issue C09 #337): one sound world per Starter, named as its Starter. A kit is the ten lane sounds, lane 1 first; a Starter's lane i plays sound i. Each sound is an engine's own preset by name plus its values by ParamDef name (`set`) and COLOUR's (`colour`), in ParamDef units. `fx` is the effects the kit lands with, in their knobs' own units (tools/starters.py). `alts` names each role's alternates (design 16.7a, E2: 3 to 4 C08 presets by id, card files, no flash), the ones a role scroll offers in this kit; tools/engine_presets.py lints them (E2, E5) and `kits alts` proposes them. Ids are stable and append-only. Checked and baked by tools/starters.py into firmware/src/app/KitTable.inc.",
   "kits": [
     {"id": 1, "name": "PORCH LIGHT", "group": "HANDS", "poles": "Dust + Haunt", "about": "dusty porch soul: a wonky felt kit, a knock on the boards, upright bass, a worn electric piano, a melodica floating over, a thumb piano in the fireflies",
-     "alts": {"bass": [141, 144, 786, 165], "chord": [170, 789, 148, 171], "hat": [753, 746, 747], "kick": [722, 730, 723, 726], "lead": [152, 151, 232, 174], "perc": [161, 182, 196, 772], "snare": [733, 735, 736, 738]},
+     "alts": {"bass": [141, 144, 786, 165], "chord": [237, 450, 454, 477], "hat": [753, 746, 747], "kick": [722, 730, 723, 726], "lead": [152, 151, 232, 174], "perc": [161, 182, 196, 772], "snare": [733, 735, 736, 738]},
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 55, "MODE": "1/8.", "FEEDBACK": 35, "TONE": 2500}, "REVERB": {"MODEL": "SPRING", "CHARACTER": 45, "DECAY": 1.8, "DAMP": 3500}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"DECAY A": 330, "BEND A": 220, "LEVEL B": 90}, "colour": {"LEVEL": -105, "FILTER": -250, "DRIFT": 300, "LOUD": 8}},
@@ -15,7 +15,7 @@
        {"role": "lead", "sound": "FM/CHORD", "set": {"RATIO": 1, "FINE": 3, "INDEX": 160, "IDX DECAY": 8000, "FEEDBACK": 480, "VEL IDX": 300, "ATTACK": 35, "DECAY": 3000, "SUSTAIN": 850, "RELEASE": 160, "CHORD": 0}, "colour": {"LEVEL": -225, "FILTER": -200, "REVERB": 400, "DELAY": 200, "DRIFT": 200, "LOUD": 11}},
        {"role": "lead", "sound": "Modal/MARIMBA", "voices": 2, "set": {"HARDNESS": 650, "MATERIAL": 2, "STRETCH": 560, "DECAY": 750, "DAMP": 500, "POSITION": 300}, "colour": {"LEVEL": -145, "REVERB": 350, "LOUD": 18}}]},
     {"id": 2, "name": "FAULT LINE", "group": "CLUB", "poles": "Glitch + Haunt", "about": "French-house pressure: a driven kick, crushed claps and hats, a distorted pumping saw bass, a filter stab, one lonely sine line on top",
-     "alts": {"bass": [141, 164, 142, 143], "chord": [146, 171, 150, 788], "hat": [748, 752, 749, 751], "kick": [724, 725, 727, 728], "lead": [152, 173, 188, 153], "perc": [160, 183, 196, 772], "snare": [736, 739, 740, 741], "tom": [782, 199, 775]},
+     "alts": {"bass": [141, 164, 142, 143], "chord": [146, 713, 150, 788], "hat": [748, 752, 749, 751], "kick": [724, 725, 727, 728], "lead": [152, 173, 188, 153], "perc": [160, 183, 196, 772], "snare": [736, 739, 740, 741], "tom": [782, 199, 775]},
      "fx": {"DELAY": {"MODEL": "PINGPONG", "MODE": "1/8.", "FEEDBACK": 35, "HPF": 300}, "REVERB": {"DECAY": 1.4, "LOW CUT": 250}, "COMP": {"DUCK REL": 220}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"TUNE A": 320, "BEND A": 360, "TIME A": 34, "DECAY A": 320, "LEVEL B": 420}, "colour": {"LEVEL": -110, "DRIVE": 450, "FILTER": -450, "LOUD": 8}},
@@ -51,7 +51,7 @@
        {"role": "lead", "sound": "String/PLUCK", "voices": 2, "set": {"HARDNESS": 900, "DECAY": 2400, "DAMP": 220, "POSITION": 130, "TUNE": 600}, "colour": {"LEVEL": -90, "PAN": -200, "DELAY": 150, "FILTER": -200, "LOUD": 20}},
        {"role": "bass", "sound": "String/BASS", "set": {"HARDNESS": 350, "DAMP": 720, "DECAY": 1000, "TUNE": 600}, "colour": {"LEVEL": -132, "LOUD": 11}}]},
     {"id": 5, "name": "WARP AND WEFT", "group": "POP", "poles": "Dust + Haunt", "about": "a toy waltz: felt kick, brushed snare, a soft shaker, a wood block, an accordion, upright bass, glockenspiel and toy piano weaving in threes",
-     "alts": {"bass": [141, 163, 144, 167], "chord": [146, 168, 189, 147], "hat": [744, 746, 747, 748], "kick": [720, 730, 722, 726], "lead": [223, 155, 794], "perc": [182, 195, 184, 763], "snare": [731, 734, 735, 736]},
+     "alts": {"bass": [141, 163, 144, 167], "chord": [146, 237, 147, 149], "hat": [744, 746, 747, 748], "kick": [720, 730, 722, 726], "lead": [223, 155, 794], "perc": [182, 195, 184, 763], "snare": [731, 734, 735, 736]},
      "fx": {"DELAY": {"MODEL": "TAPE", "MODE": "1/8T", "FEEDBACK": 25, "TONE": 3000}, "REVERB": {"MODEL": "ROOM", "DECAY": 1.0, "DAMP": 4500}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"DECAY A": 280, "BEND A": 180, "LEVEL B": 50}, "colour": {"LEVEL": -95, "FILTER": -350, "LOUD": 8}},
@@ -63,7 +63,7 @@
        {"role": "lead", "sound": "Modal/BELL", "voices": 2, "set": {"HARDNESS": 950, "MATERIAL": 2, "STRETCH": 500, "DECAY": 1600, "DAMP": 150, "POSITION": 200, "TUNE": 600}, "colour": {"LEVEL": -185, "REVERB": 300, "FILTER": -250, "LOUD": 17}},
        {"role": "lead", "sound": "Modal/MARIMBA", "voices": 2, "set": {"HARDNESS": 900, "MATERIAL": 2, "STRETCH": 720, "DECAY": 500, "DAMP": 450}, "colour": {"LEVEL": -140, "DRIFT": 200, "LOUD": 18}}]},
     {"id": 6, "name": "NIGHT MAP", "group": "TAPE", "poles": "Haunt + Dust", "about": "a star chart after midnight: a soft kick, brushes, a rim, glass bells, a glass pad, an ondes line wavering, a choir far off, upright bass",
-     "alts": {"bass": [141, 164, 144, 784], "chord": [170, 789, 148, 171], "kick": [720, 730, 722, 723], "lead": [187, 173, 175], "pad": [156, 178, 192, 157], "perc": [182, 195, 764, 184], "snare": [731, 743, 733, 734]},
+     "alts": {"bass": [141, 164, 144, 784], "chord": [453, 236, 148, 450], "kick": [720, 730, 722, 723], "lead": [187, 173, 175], "pad": [156, 178, 192, 157], "perc": [182, 195, 764, 184], "snare": [731, 743, 733, 734]},
      "fx": {"DELAY": {"MODEL": "REVERSE", "CHARACTER": 70, "MODE": "1/4", "FEEDBACK": 35, "TONE": 3500}, "REVERB": {"DECAY": 5, "DAMP": 4000, "PRE-DLY": 45, "MOD": 45}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"DECAY A": 380, "LEVEL B": 60}, "colour": {"LEVEL": -115, "FILTER": -350, "LOUD": 8}},
@@ -87,7 +87,7 @@
        {"role": "lead", "sound": "Prism/CHOIR", "voices": 2, "set": {"TUNE": 720, "ATTACK": 2, "DECAY": 120, "SUSTAIN": 0, "RELEASE": 60, "LFO DEPTH": 0}, "colour": {"LEVEL": -25, "LOUD": 23}},
        {"role": "bass", "sound": "FM/BASS", "set": {"RATIO": 4, "FEEDBACK": 0, "INDEX": 650, "IDX DECAY": 300, "VEL IDX": 800, "TUNE": 600}, "colour": {"LEVEL": -130, "DUCK": 500, "LOUD": 15}}]},
     {"id": 8, "name": "RUSH HOUR", "group": "POP", "poles": "Glitch + Haunt", "about": "a hyperpop rush: a distorted 808, stutter claps, crushed hats, a pumping supersaw, a driven saw bass, one haunting bell hook",
-     "alts": {"bass": [142, 164, 143, 145], "chord": [146, 171, 191, 148], "hat": [745, 752, 748, 751], "kick": [721, 724, 727, 728], "lead": [152, 173, 188, 153], "snare": [732, 736, 739, 740]},
+     "alts": {"bass": [142, 164, 143, 145], "chord": [146, 236, 148, 150], "hat": [745, 752, 748, 751], "kick": [721, 724, 727, 728], "lead": [152, 173, 188, 153], "snare": [732, 736, 739, 740]},
      "fx": {"DELAY": {"MODEL": "LORES", "CHARACTER": 35, "MODE": "1/8.", "FEEDBACK": 45}, "REVERB": {"DECAY": 1.2, "DAMP": 12000, "LOW CUT": 250}, "COMP": {"DUCK REL": 200}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"DECAY A": 1500, "BEND A": 140}, "colour": {"LEVEL": -145, "DRIVE": 600, "LOUD": 9}},
@@ -103,7 +103,7 @@
        {"role": "snare", "sound": "Drum/SNARE", "colour": {"LEVEL": -135, "LOUD": 14}},
        {"role": "hat", "sound": "Metal/CLOSED HAT", "colour": {"LEVEL": -110, "LOUD": 24}}]},
     {"id": 10, "name": "SLOW BURN", "group": "BEATS", "poles": "Dust + Haunt", "about": "dub at the end of the night: a deep kick, a rim thrown into the delay, a dusty hat, a conga, bells, an organ skank into the echo, a round sub, a melodica",
-     "alts": {"bass": [141, 163, 144, 167], "chord": [168, 190, 170, 172], "hat": [744, 746, 748, 751], "kick": [720, 730, 722, 723], "lead": [151, 174, 187, 154], "perc": [161, 182, 195, 184], "snare": [731, 743, 733, 734]},
+     "alts": {"bass": [141, 163, 144, 167], "chord": [237, 453, 148, 236], "hat": [744, 746, 748, 751], "kick": [720, 730, 722, 723], "lead": [151, 174, 187, 154], "perc": [161, 182, 195, 184], "snare": [731, 743, 733, 734]},
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 65, "MODE": "1/8.", "FEEDBACK": 62, "TONE": 1800, "HPF": 250}, "REVERB": {"MODEL": "SPRING", "CHARACTER": 60, "DECAY": 2.4}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"DECAY A": 700, "LEVEL B": 120}, "colour": {"LEVEL": -125, "FILTER": -200, "LOUD": 7}},
@@ -115,7 +115,7 @@
        {"role": "bass", "sound": "FM/BASS", "set": {"FEEDBACK": 0, "INDEX": 350, "IDX DECAY": 700, "DECAY": 900, "SUSTAIN": 600, "TUNE": 600}, "colour": {"LEVEL": -155, "LOUD": 10}},
        {"role": "lead", "sound": "FM/CHORD", "set": {"RATIO": 1, "FINE": 3, "INDEX": 170, "IDX DECAY": 8000, "FEEDBACK": 480, "VEL IDX": 300, "ATTACK": 35, "DECAY": 3000, "SUSTAIN": 850, "RELEASE": 200, "CHORD": 0}, "colour": {"LEVEL": -225, "FILTER": -200, "DELAY": 350, "REVERB": 250, "DRIFT": 200, "LOUD": 11}}]},
     {"id": 11, "name": "TWO WEATHERS", "group": "TAPE", "poles": "Glitch + Haunt", "about": "the juxtaposition kit: on the left a storm of crushed, driven drums; on the right still metals, a slow pad and a glass arp",
-     "alts": {"chord": [146, 168, 191, 148], "hat": [745, 752, 749, 751], "kick": [722, 725, 730, 720], "pad": [156, 178, 192, 157], "perc": [160, 769, 184, 195], "snare": [732, 733, 736, 739], "tom": [199, 782, 775, 783]},
+     "alts": {"chord": [146, 236, 148, 150], "hat": [745, 752, 749, 751], "kick": [722, 725, 730, 720], "pad": [156, 178, 192, 157], "perc": [160, 769, 184, 195], "snare": [732, 733, 736, 739], "tom": [199, 782, 775, 783]},
      "fx": {"DELAY": {"MODEL": "PINGPONG", "MODE": "1/16.", "FEEDBACK": 40}, "REVERB": {"MODEL": "CLOUD", "CHARACTER": 45, "DECAY": 4}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"DECAY A": 300, "LEVEL B": 400}, "colour": {"LEVEL": -80, "DRIVE": 400, "FILTER": -450, "LOUD": 9}},
@@ -152,7 +152,7 @@
        {"role": "lead", "sound": "FM/CHORD", "set": {"RATIO": 1, "CHORD": 0, "INDEX": 70, "IDX DECAY": 5000, "FEEDBACK": 80, "VEL IDX": 700, "TUNE": 600, "ATTACK": 70, "DECAY": 5000, "SUSTAIN": 850, "RELEASE": 500}, "colour": {"LEVEL": -225, "REVERB": 500, "DELAY": 250, "DRIFT": 300, "LOUD": 11}},
        {"role": "lead", "sound": "Modal/BELL", "voices": 2, "set": {"HARDNESS": 700, "DECAY": 2600, "DAMP": 200, "TUNE": 480}, "colour": {"LEVEL": -155, "REVERB": 600, "DELAY": 200, "LOUD": 18}}]},
     {"id": 14, "name": "VENDING MACHINE", "group": "POP", "poles": "Glitch + Haunt", "about": "a soda machine at midnight that has learned a pop song: a clicking kick, a crushed clap, blown saws, a chipped bell", "fx": {"DELAY": {"MODEL": "PINGPONG", "MODE": "1/8.", "FEEDBACK": 35}, "REVERB": {"DECAY": 1.4, "LOW CUT": 250}, "COMP": {"ACTIVE": "ON", "MIX": 60}},
-     "alts": {"bass": [141, 164, 167, 220], "chord": [146, 168, 190, 237], "hat": [719, 745, 752, 748], "kick": [721, 724, 725, 727], "lead": [152, 177, 185, 232], "perc": [160, 183, 196, 215], "snare": [736, 740, 743, 734]},
+     "alts": {"bass": [141, 164, 167, 220], "chord": [146, 237, 150, 454], "hat": [719, 745, 752, 748], "kick": [721, 724, 725, 727], "lead": [152, 177, 185, 232], "perc": [160, 183, 196, 215], "snare": [736, 740, 743, 734]},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"TUNE A": 330, "BEND A": 420, "TIME A": 22, "DECAY A": 380, "SRC B": 3, "TUNE B": 1100, "DECAY B": 12, "LEVEL B": 450}, "colour": {"LEVEL": -120, "LOUD": 6}},
        {"role": "snare", "sound": "Drum/CLAP", "set": {"TUNE A": 1000, "TUNE B": 1060}, "colour": {"DRIVE": 250, "LEVEL": -150, "BITS": 300, "LOUD": 12}},

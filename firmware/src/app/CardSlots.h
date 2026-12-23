@@ -40,6 +40,13 @@ public:
     // Read every slot if they were never read: what the first info() query would have done, ahead of a frame that draws them.
     void ensureRead() { if (!read_) refresh(); }
 
+    // Where the shelf opens with no song of its own in memory: the player's first one; none saved yet: the first new song.
+    int first() {
+        ensureRead();
+        for (int i = 0; i < kCardSlots; ++i) if (has_[i]) return i;
+        return kNewRow;
+    }
+
     // Whether the slot held anything when last read. Never reads the card (so before the first read every slot is 'empty').
     bool has(int i) const { return has_[i]; }
 

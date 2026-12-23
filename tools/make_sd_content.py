@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lays out what goes on the SD card, in a folder you copy onto it:
-    Drumboy_Pro_Fw_CATHODE.bin      the firmware image the stock bootloader installs from the card's root (make_sd_firmware.py)
+    Drumboy_Pro_Fw_Folly.bin        the firmware image the stock bootloader installs from the card's root (make_sd_firmware.py)
     FOLLY/PRESETS/*.PRS           the preset library, one file each (content/presets, made by gen_presets.py; content/presets2, made by cut_more.py; content/synthwave, content/techno, content/synthpop, content/trance, content/ebm, content/royksopp, content/delerium and content/voice, made by genre_presets.py; content/prism, made by prism_presets.py; content/engines, the factory engine presets, made by engine_presets.py;
                                     add your own with prs.py)
     FOLLY/PACKS/PRISM/BANKS.NPK   PRISM's card wavetable banks + CREDITS.TXT (content/data/banks, made by bake_banks; made here when missing)
@@ -41,9 +41,9 @@ for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance
         if f.upper().endswith(".PRS") and not f.startswith("."):
             shutil.copy(f"{d}/{f}", f"{out}/FOLLY/PRESETS/{f}")
             nprs += 1
-fw = f"{ROOT}/firmware/build/Drumboy_Pro_Fw_CATHODE.bin"
+fw = f"{ROOT}/firmware/build/Drumboy_Pro_Fw_Folly.bin"
 if os.path.exists(fw):
-    shutil.copy(fw, f"{out}/Drumboy_Pro_Fw_CATHODE.bin")
+    shutil.copy(fw, f"{out}/Drumboy_Pro_Fw_Folly.bin")
 else:
     print("no firmware image yet (build the firmware, then tools/make_sd_firmware.py)")
 os.makedirs(f"{out}/FOLLY/KITS", exist_ok=True)
@@ -67,8 +67,8 @@ if not os.path.exists(banks):
 os.makedirs(f"{out}/FOLLY/PACKS/PRISM", exist_ok=True)
 shutil.copy(banks, f"{out}/FOLLY/PACKS/PRISM/BANKS.NPK")
 with open(f"{out}/FOLLY/PACKS/PRISM/CREDITS.TXT", "w") as fh:
-    fh.write("PRISM's card wavetable banks: baked by tools/bake_banks.cpp from the CATHODE wavetables (content/data/wavetables),\n"
-             "by Ulf Sandfrost, and changes since the import. GPL-3.0-or-later (see LICENSE).\n")
+    fh.write("PRISM's card wavetable banks, made by tools/bake_banks.cpp from the wavetables that came with Nemesis (content/data/wavetables),\n"
+             "by Ulf Sandfrost, with changes since. GNU General Public License, version 3 or later (COPYING.txt).\n")
 npacks += 1
 for p in sorted(os.listdir(f"{ROOT}/content/packs")):
     if os.path.isdir(f"{ROOT}/content/packs/{p}/Sample"):   # a sample pack (tools/sample_pack.py): its folders into FOLLY/SAMPLES, its credits beside the rest

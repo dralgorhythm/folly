@@ -32,13 +32,14 @@ __attribute__((noinline)) void Ui::writeLearned() {
 
 void Ui::midiKnobs() {
     if (learnedDue_ && !tp_.playing && !exportSess_.running()) writeLearned();
-    if (morphWant_ >= 0) { const int cc = morphWant_; morphWant_ = -1; if (!exportSess_.running()) morphTo(cc); }
+    if (morphWant_ >= 0) { const int cc = morphWant_; morphWant_ = -1; if (!exportSess_.running()) { ownSounds(); morphTo(cc); } }
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
     for (int i = 0; i < learned_.count(); ++i) {
         Learned& l = learned_.at(i);
         if (l.want < 0) continue;
         const int cc = l.want;
         l.want = -1;
+        ownSounds();
         LearnedSpot s;
         if (exportSess_.running() || !knobSpot(pj_, g, l.knob, s)) continue;
         const int v = ccValue(s, cc);

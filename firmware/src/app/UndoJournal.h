@@ -100,6 +100,13 @@ public:
             i += n;
         }
     }
+    void restore(size_t from, size_t to) {   // the other way: the block's bytes as the shadow has them
+        for (size_t i = from; i < to;) {
+            size_t n = to - i;
+            memcpy(const_cast<uint8_t*>(bytes(i, n)), shadow_ + i, n);
+            i += n;
+        }
+    }
     // The bytes [from, to) that are not as the shadow has them join the open gesture (`tag` names it if this opens one). True: some were.
     bool take(size_t from, size_t to, const Tag& tag, const uint8_t* as = nullptr) {
         bool any = false;
