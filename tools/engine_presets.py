@@ -15,7 +15,7 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
 The engines are read through tests/build/preset_lab (tests/engines/preset_lab.cpp: `cmake --build tests/build --target preset_lab`), so the
 tool never parses C++. A preset (each a dict in "presets"):
     id      stable, in a factory engine block: 720..799 (the first 80), 141..199 and 207..249 (the per-engine counts, T55), 704..719 (GRAIN, #155), 420..455 and 464..484 (never
-            used before 2026-12-22), 880..899 (PRISM sounds that move). 10..140 and the scattered 200..703 are CATHODE's card files, 800..879 PRISM's (content/prism); card ids stop at 899;
+            used before 2026-12-22), 880..899 (888 and under: PRISM sounds that move). 10..140 and the scattered 200..703 are CATHODE's card files, 800..879 PRISM's (content/prism); card ids stop at 899;
             900..999 are the built-in rows, 1000+ the player's saves
     name    1..20 printable ASCII, unique among all the card's presets (prs.py check over the card set catches a clash)
     role    a sound role (app/Roles.h); pole: Dust, Haunt, Glitch or none (design 16.11: what the PRISM translation and the kits judge it by)
@@ -63,7 +63,7 @@ OUT = os.path.join(REPO, "content", "engines")
 PACKS = os.path.join(REPO, "content", "packs")
 BUILT_IN = 12   # app/SampleLib.cpp buildFactorySamples: preset_lab numbers a preset's card samples from here
 LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_lab"))
-ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (880, 899), (704, 799))   # the factory engine blocks (the integrator's; 207..249: once CATHODE files; 704..719 GRAIN's; 880..899: PRISM sounds that move); 800..879 PRISM's (content/prism)
+ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (880, 899), (704, 799))   # the factory engine blocks (the integrator's; 207..249: once CATHODE files; 704..719 GRAIN's; 880..899: to 888, PRISM sounds that move); 800..879 PRISM's (content/prism)
 ID_HI = ID_BLOCKS[-1][1]
 POLES = ("Dust", "Haunt", "Glitch", "none")
 ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject): a new note takes the last one's place
