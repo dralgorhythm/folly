@@ -410,7 +410,7 @@ void sanitize(Ground& g) {
         if (lk.pos >= cap::kGroundSteps || (lk.key >= kLockStep + kLockSteps && lk.key < kLockFx) || lk.key >= kLockEnd) continue;
         if (lk.key >= kLockFx && lk.key < kLockSlot) {   // an effect lock: held to its knob's range
             const int row = lk.key - kLockFx;
-            clampTo(lk.value, 0, app::fxMax(app::fxDef(app::kFxLocks.view[row], app::kFxLocks.index[row])));
+            clampTo(lk.value, 0, app::fxTop(app::kFxLocks.view[row], app::kFxLocks.index[row]));
         }
         lk.pad = 0;
         switch (lk.key - kLockStep) {
