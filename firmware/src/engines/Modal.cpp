@@ -85,7 +85,7 @@ struct Patch {
 };
 
 // One resonator: its state (u, v), its bent coefficients (c, s), and what the hit set: input gain g, cycles per sample before the bend f,
-// radius per sample r.
+// radius per sample r. While the body rings free (Voice::loose) the same mode is held as its output and the step that led to it: see loosen().
 struct Mode { float u, v, c, s, g, f, r; };
 // All-zero bytes are an idle voice: the pool zeroes a voice once when it binds it to a lane.
 struct Voice {
@@ -94,7 +94,7 @@ struct Voice {
     float vel, hard, pitchMul, bend, bent;   // bend: the hit's own, falling; bent: the octaves the coefficients were made for
     int32_t ctl, blocks;
     dsp::Level lv;                     // level() (W13 B)
-    uint8_t n, nb, lane, active, fresh, exciting;   // n: modes rendered; nb: modes the hit set (the bend moves those)
+    uint8_t n, nb, lane, active, fresh, exciting, loose;   // n: modes rendered; nb: modes the hit set (the bend moves those). A mode from n up is at rest: u = v = 0
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Modal patch over the cap");
 static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "Modal voice over the cap");
@@ -223,6 +223,11 @@ MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     keyGains(P, B);
 }
 
+// sin(2 pi x) for x in [-0.25, 0.25]: lean::fastSinCycles' polynomial without its folds
+inline float sinNear(float x) {
+    const float x2 = x * x;
+    return x * (6.28318529f + x2 * (-41.3416850f + x2 * (81.6027660f + x2 * (-76.5878660f + x2 * 39.8098860f))));
+}
 // The bent coefficients of the modes the hit set: frequency f times 2^bend, radius r.
 void setCoefs(Voice& v, float bendOct) {
     v.bent = bendOct;
@@ -230,8 +235,8 @@ void setCoefs(Voice& v, float bendOct) {
     for (int k = 0; k < v.nb; ++k) {
         Mode& md = v.m[k];
         const float fk = lean::fclamp(md.f * m, 0.0f, kTopCycles);
-        md.c = md.r * lean::fastSinCycles(fk + 0.25f);
-        md.s = md.r * lean::fastSinCycles(fk);
+        md.c = md.r * sinNear(0.25f - fk);
+        md.s = md.r * sinNear(0.25f - fabsf(fk - 0.25f));
     }
 }
 
@@ -259,12 +264,39 @@ inline float keyGain(const Patch& P, float oct) {
     return lean::fastExp2(P.key[i] + (P.key[i + 1] - P.key[i]) * (x - (float)i));
 }
 
+// A mode nothing strikes or bends any more is one falling sine, and its output u needs only the step d that led to it: d = R d - K u, u += d, with
+// R = r^2 and K = |1 - r e^(i w)|^2. Half the work of the turning pair, and exact at the bottom of the keyboard, where K is small but not rounded.
+// The four numbers stand in for the pair's: v holds d, c holds R, s holds K, g holds 1 / s.
+void loosen(Voice& v) {
+    v.loose = 1;
+    for (int k = 0; k < v.n; ++k) {
+        Mode& md = v.m[k];
+        const float c = md.c, s = md.s, R = c * c + s * s;
+        md.v = (md.u * (R - c) - s * md.v) / R;
+        md.c = R;
+        md.s = (1.0f - c) * (1.0f - c) + s * s;
+        md.g = 1.0f / s;
+    }
+}
+inline float pairOf(const Mode& md) { return (0.5f * (md.c + md.s - 1.0f) * md.u - md.c * md.v) * md.g; }   // the pair's v, from a loose mode
+void tighten(Voice& v) {
+    if (!v.loose) return;
+    v.loose = 0;
+    for (int k = 0; k < v.n; ++k) {
+        Mode& md = v.m[k];
+        md.v = pairOf(md);
+        md.c = 0.5f * (1.0f + md.c - md.s);
+        md.s = 1.0f / md.g;
+    }
+}
+
 // The hit's first render: the listens are read once, the exciter struck, every mode's coefficients and gain set.
 void strike(Voice& v, const Patch& P, const ModIn& mod) {
     const float decayScale = lean::fastExp2(2.0f * mod.listen[0]);       // DECAY: x4 to /4
     const float pos = lean::fclamp(P.pos + mod.listen[1], 0.0f, 1.0f);   // POSITION: +-the whole range
     const float tuneOct = mod.listen[3];                                  // TUNE: +-1 octave
     exciter::strike(v.ex, P.ex, v.hard, mod.listen[2], v.lane, P.sr);     // HARDNESS: +-the whole range
+    tighten(v);
     v.exciting = 1;
     const float f0 = topped(P.baseHz * v.pitchMul * lean::fastExp2(tuneOct) * P.invSr);
     float f[kModes], g[kModes];
@@ -276,7 +308,7 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
         v.m[k].g = g[k] * norm;
     }
     // A re-strike with fewer modes (a lock, a higher TUNE) lets the old upper modes ring out on their old coefficients, unexcited.
-    for (int k = n; k < v.n; ++k) v.m[k].g = 0.0f;
+    for (int k = n; k < kModes; ++k) v.m[k].g = 0.0f;
     v.nb = (uint8_t)n;
     if (v.n < n) v.n = (uint8_t)n;
     v.bend = P.bendOct;
@@ -285,28 +317,49 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     v.blocks = 0;
 }
 
-// m samples of the body into y (added). The input x is the exciter's, or none once it is over.
-// Two modes per pass: one load and store of y for two resonators (an odd count runs a last mode whose state is zero, at no cost to the sound).
-template <bool kInput>
+// One mode in registers for a pass: turned (struck by x), or falling (loosen).
+struct Turning {
+    float u, v, c, s, g;
+    explicit Turning(const Mode& m) : u(m.u), v(m.v), c(m.c), s(m.s), g(m.g) {}
+    template <bool kInput> inline float next(float x) {
+        const float un = dsp::mulAdd(-s, v, c * u);
+        v = dsp::mulAdd(s, u, c * v);
+        return u = kInput ? un + g * x : un;
+    }
+    void keep(Mode& m) const { m.u = u; m.v = v; }
+};
+struct Falling {
+    float u, d, R, K;
+    explicit Falling(const Mode& m) : u(m.u), d(m.v), R(m.c), K(m.s) {}
+    template <bool> inline float next(float) { d = dsp::mulAdd(-K, u, R * d); return u += d; }
+    void keep(Mode& m) const { m.u = u; m.v = d; }
+};
+// m samples of four modes (or two) into y (added), kInput: struck by x. Several to a pass: one load and store of y for all of them.
+template <class Held, bool kFour, bool kInput>
+__attribute__((noinline)) void pass(Mode* md, const float* x, float* y, int m) {
+    Held a(md[0]), b(md[1]), c(md[kFour ? 2 : 0]), d(md[kFour ? 3 : 0]);
+    const auto one = [&](int j) __attribute__((always_inline)) {
+        const float in = kInput ? x[j] : 0.0f;
+        float sum = y[j] + a.template next<kInput>(in);
+        sum += b.template next<kInput>(in);
+        if (kFour) { sum += c.template next<kInput>(in); sum += d.template next<kInput>(in); }
+        y[j] = sum;
+    };
+    int j = 0;
+    for (; j + 1 < m; j += 2) { one(j); one(j + 1); }   // (two at a time: each writes where the other read, with nothing to move)
+    if (j < m) one(j);
+    a.keep(md[0]); b.keep(md[1]);
+    if (kFour) { c.keep(md[2]); d.keep(md[3]); }
+}
+constexpr int kWide = 4, kNarrow = 2;   // modes to a pass: as many as the registers hold, and half for a short rest
+static_assert(kModes % kWide == 0, "the last pass may run modes at rest, never past the last");
 void body(Voice& v, const float* x, float* y, int m) {
-    for (int k = 0; k < v.n; k += 2) {
-        Mode& a = v.m[k];
-        Mode& b = v.m[k + 1 < kModes ? k + 1 : k];
-        const bool two = k + 1 < v.n;
-        const float ca = a.c, sa = a.s, ga = a.g;
-        const float cb = two ? b.c : 0.0f, sb = two ? b.s : 0.0f, gb = two ? b.g : 0.0f;
-        float ua = a.u, va = a.v, ub = two ? b.u : 0.0f, vb = two ? b.v : 0.0f;
-        for (int j = 0; j < m; ++j) {
-            const float xa = kInput ? x[j] : 0.0f;
-            const float una = ca * ua - sa * va + ga * xa;
-            const float unb = cb * ub - sb * vb + gb * xa;
-            va = sa * ua + ca * va;
-            vb = sb * ub + cb * vb;
-            ua = una; ub = unb;
-            y[j] += ua + ub;
-        }
-        a.u = ua; a.v = va;
-        if (two) { b.u = ub; b.v = vb; }
+    for (int k = 0; k < v.n; k += kWide) {
+        Mode* md = v.m + k;
+        const bool few = v.n - k <= kNarrow;
+        if (v.loose) { if (few) pass<Falling, false, false>(md, x, y, m); else pass<Falling, true, false>(md, x, y, m); }
+        else if (x) { if (few) pass<Turning, false, true>(md, x, y, m); else pass<Turning, true, true>(md, x, y, m); }
+        else { if (few) pass<Turning, false, false>(md, x, y, m); else pass<Turning, true, false>(md, x, y, m); }
     }
 }
 
@@ -320,30 +373,33 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
         int i = 0;
         while (i < n) {
             if (v.ctl == 0) {   // on the control grid, so the segment sizes never move a sample
-                if (v.blocks++ & 1) {   // every second control block: 0.7 ms steps, under any zipper
+                const bool turn = v.blocks++ & 1;   // every second control block: 0.7 ms steps, under any zipper
+                if (turn) {
                     v.bend *= P.bendK;
                     if (fabsf(v.bend) < kBendDone) v.bend = 0.0f;
-                    if (v.bend + mod.bend != v.bent) setCoefs(v, v.bend + mod.bend);
+                    if (v.bend + mod.bend != v.bent) { tighten(v); setCoefs(v, v.bend + mod.bend); }
                 }
+                if (v.exciting && !exciter::active(v.ex)) v.exciting = 0;   // (asked here, not only when a segment finds it over: loosen() is on the grid)
                 if (!v.exciting) {   // a damped high mode dies long before the body: stop it before it reaches denormals, and run fewer
                     float e = 0.0f;
                     for (int k = 0; k < v.n; ++k) {
                         Mode& md = v.m[k];
-                        const float ek = md.u * md.u + md.v * md.v;
+                        const float w = v.loose ? pairOf(md) : md.v, ek = md.u * md.u + w * w;
                         if (ek < kDead * kDead) { md.u = 0.0f; md.v = 0.0f; }
                         e += ek;
                     }
                     while (v.n > 0 && v.m[v.n - 1].u == 0.0f && v.m[v.n - 1].v == 0.0f) --v.n;
                     if (v.nb > v.n) v.nb = v.n;
                     if (e < kIdle * kIdle) { v.active = 0; break; }
+                    if (!v.loose && v.bend + mod.bend == v.bent && v.bend == 0.0f) loosen(v);
                 }
                 v.ctl = kCtl;
             }
             const int m = n - i < v.ctl ? n - i : v.ctl;
             float x[kCtl], y[kCtl];
             for (int j = 0; j < m; ++j) y[j] = 0.0f;
-            if (v.exciting && exciter::fill(v.ex, v.vel, x, m)) body<true>(v, x, y, m);
-            else { v.exciting = 0; body<false>(v, nullptr, y, m); }
+            if (v.exciting && exciter::fill(v.ex, v.vel, x, m)) body(v, x, y, m);
+            else { v.exciting = 0; body(v, nullptr, y, m); }
             float pk = 0.0f;
             for (int j = 0; j < m; ++j) { l[i + j] += y[j]; pk = fmaxf(pk, fabsf(y[j])); }
             if (r) for (int j = 0; j < m; ++j) r[i + j] += y[j];   // a stereo caller gets the same signal (Modal is kMono)
@@ -357,13 +413,12 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     return alive;
 }
 
-// Voice units (1 u = one plain lean voice, 145 host instructions per voice-sample). Fitted to bench/engine_cost under callgrind, render only,
-// re-struck every 16th at 140 BPM (2026-12-20, host: TOM 1.13, BELL 0.98, CONGA 0.73, MARIMBA 0.37, WOOD 0.27 u), counting every mode as if
-// it rang the whole hit and the bend as always moving, so it is an upper bound. No board ratio yet (K3).
+// Voice units (1 u = one plain lean voice), fitted to the M7's instructions under QEMU re-struck every 8 blocks (tests/qemu/costs.cpp), counting every mode
+// as if it rang the whole hit and the bend as always moving, so it is an upper bound.
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const int n = P.sounding < P.maxModes ? P.sounding : P.maxModes;
-    return 0.10f + 0.075f * (float)n + (P.bendOct != 0.0f ? 0.15f : 0.0f);
+    return 0.23f + 0.05f * (float)n + (P.bendOct != 0.0f ? 0.11f : 0.0f);
 }
 
 // Rung 0: at most 8 modes. Rung 1: at most 6. The low modes, which carry the pitch and most of the body, always stay.
