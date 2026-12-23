@@ -86,7 +86,7 @@
 *(.text._ZN7engines5prism12_GLOBAL__N_18addBlockERNS1_5VoiceEPfi)
 *(.text._ZN7engines5prism12_GLOBAL__N_18oscBlockERmPmmfmfRKNS1_4WaveEfRfS7_Pfi)
 *(.text._ZN7engines5prism12_GLOBAL__N_18subBlockERNS1_5VoiceERKNS1_5PatchEPfi.isra.0)
-*(.text._ZN7engines5prism12_GLOBAL__N_19bodyBlockILi0EEEvRNS1_5VoiceERKNS1_5PatchEiPfi.isra.0)
+*(.text._ZN7engines5prism12_GLOBAL__N_19bodyBlockILi0EEEvRNS1_5VoiceERKNS1_5PatchEiPfi.constprop.0)
 *(.text._ZN7engines5prism12_GLOBAL__N_19bodyBlockILi3EEEvRNS1_5VoiceERKNS1_5PatchEiPfi.constprop.0.isra.0)
 *(.text._ZN7engines5prism12_GLOBAL__N_19ceilBlockERNS1_5VoiceERKNS1_5PatchEPKfPfi.isra.0)
 *(.text._ZN7engines5prism12_GLOBAL__N_19stepBlockILi2EEEvRNS1_5VoiceEPfiS5_.constprop.0)

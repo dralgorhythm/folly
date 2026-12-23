@@ -1,0 +1,114 @@
+// The effects' own places (gfx/scenes/EffectScenes.h): each knob moves its place in the next picture and by a good part at a quarter turn, playing or
+// not; nothing jumps between two pictures; and a place at rest stands still.
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <algorithm>
+#include <fstream>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <string>
+#include <vector>
+
+#include "gfx/WaveScratch.h"
+#include "gfx/scenes/EffectScenes.h"
+
+namespace gfx {   // (the pages' scratch lives beside the first page that used it, which this test leaves out)
+Waves gWaves;
+Columns gColumns;
+PictureVoice gPictureVoice;
+}  // namespace gfx
+
+using namespace gfx;
+
+static int fails = 0;
+#define CHECK(ok, ...) do { if (!(ok)) { printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); ++fails; } } while (0)
+
+static uint8_t arena[kFrameArenaBytes];
+
+struct Place {
+    std::vector<uint8_t> file;
+    Backdrop still;
+    std::function<void(Canvas&, const Heard&, const Moves&)> draw;
+    uint32_t now = 500000, key;
+    Moves moves;
+    size_t used = 0;
+    Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d) : draw(std::move(d)), key(k) {
+        const std::string here = __FILE__;
+        std::ifstream in(here.substr(0, here.rfind('/')) + "/../board/backdrops/" + name + ".nbd", std::ios::binary);
+        file.assign(std::istreambuf_iterator<char>(in), {});
+        CHECK(Backdrop::parse(file.data(), file.size(), still), "%s: the picture is there", name);
+        moves.runMs = 1000;
+        for (uint32_t& p : moves.past) p = 1u << 28;
+    }
+    // an art pixel each. `playing`: a note that goes on; else nothing is heard, and the clock of what moves by itself stands
+    std::vector<uint16_t> next(bool playing, int pictures = 1) {
+        Canvas cv(arena, sizeof arena);
+        for (int n = 0; n < pictures; ++n) {
+            now += 33;
+            uint8_t in[spectrum::kPitches];
+            for (int i = 0; i < spectrum::kPitches; ++i) in[i] = (uint8_t)(90.0f + 40.0f * sinf((float)i * 0.07f));
+            const Heard heard(key, now, playing ? in : nullptr, nullptr, playing);
+            cv.begin(still);
+            draw(cv, heard, moves);
+            CHECK(!cv.overflowed(), "it fits the list");
+            used = std::max(used, cv.used());
+        }
+        std::vector<uint16_t> px((size_t)kWidth * kHeight), art;
+        for (int y = 0; y < kHeight; y += 20) cv.raster(px.data() + (size_t)y * kWidth, y, 20);
+        for (int y = 1; y < kHeight; y += art::kPx) for (int x = 1; x < kWidth; x += art::kPx) art.push_back(px[(size_t)y * kWidth + (size_t)x]);
+        return art;
+    }
+};
+static int differs(const std::vector<uint16_t>& a, const std::vector<uint16_t>& b) {
+    int n = 0;
+    constexpr size_t kSeen = 148u * (kWidth / art::kPx);   // over the page's line and capsules
+    for (size_t i = 0; i < kSeen; ++i) n += a[i] != b[i];
+    return n;
+}
+
+struct Knob { const char* name; float* v; float from, to; bool octaves = false; };
+static void turnAll(Place& p, std::initializer_list<Knob> knobs) {
+    constexpr int kTurn = 24, kLeast = 40, kGood = 150, kMost = 24000;   // pictures of a whole turn; art pixels, of 57,600
+    for (const bool playing : {true, false}) {
+        const std::vector<uint16_t> rests = p.next(playing, 300);
+        CHECK(differs(rests, p.next(playing)) == 0, "%s it moves by itself, %d art pixels", playing ? "on one note" : "stopped,", differs(rests, p.next(playing)));
+        for (const Knob& k : knobs) {
+            const float was = *k.v;
+            *k.v = k.from;
+            std::vector<uint16_t> last = p.next(playing, 60);
+            const std::vector<uint16_t> at = last;
+            int still = 0, most = 0;
+            for (int i = 1; i <= kTurn; ++i) {
+                *k.v = k.octaves ? k.from * powf(k.to / k.from, (float)i / (float)kTurn) : k.from + (k.to - k.from) * (float)i / (float)kTurn;
+                const std::vector<uint16_t> now = p.next(playing);
+                const int moved = differs(last, now);
+                still += moved < kLeast;
+                if (getenv("SEE")) printf("%s %d: %d\n", k.name, i, moved);
+                most = std::max(most, moved);
+                last = now;
+                if (i == kTurn / 4) CHECK(differs(at, now) >= kGood, "%s, %s: a quarter turn moves %d art pixels", k.name, playing ? "playing" : "stopped", differs(at, now));
+            }
+            CHECK(still <= 2, "%s, %s: %d of %d pictures of a turn stand still", k.name, playing ? "playing" : "stopped", still, kTurn);
+            CHECK(most <= kMost, "%s, %s: %d art pixels in one picture", k.name, playing ? "playing" : "stopped", most);
+            *k.v = was;
+            p.next(playing, 60);
+        }
+    }
+}
+
+int main() {
+    {
+        scenes::Crush c;
+        c.coarse = 0.6f;
+        c.held = 4.0f;
+        Place p("ricehill", 1, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::riceHill(cv, h, c, m); });
+        turnAll(p, {{"BITS", &c.coarse, 0.0f, 1.0f}, {"RATE", &c.held, 1.0f, 64.0f, true}, {"DRIVE", &c.drive, 0.0f, 1.0f}, {"TONE", &c.corner, 20000.0f, 700.0f, true}, {"WET", &c.wet, 0.0f, 1.0f}});
+        CHECK(p.used < 34u * 1024u, "CRUSH leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
+    if (fails) printf("%d failed\n", fails);
+    else printf("the effects' places: ok\n");
+    return fails != 0;
+}
