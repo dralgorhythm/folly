@@ -3,6 +3,7 @@
 
 #include "app/Cards.h"
 #include "app/Kit.h"
+#include "app/OldAmp.h"
 #include "app/Row.h"
 
 #include "app/SampleLib.h"
@@ -817,6 +818,31 @@ void applyKitSound(Project& pj, int lane, const Sound& in) {
     if (const LockLoss lost = lockLoss(lane, pj.sounds[lane], in))
         for (Ground& g : pj.grounds) clearEngineLocks(g, lost);
     putKitSound(pj.sounds[lane], in);
+}
+
+DBOY_COLD int ampToSlot(fx::lane::Settings& s, int16_t* amp) {
+    int at = soundsAmp(s);
+    if (amp[0] == 0) {
+        if (at >= 0) s.rec[at] = {};
+        return -1;
+    }
+    if (at < 0) {
+        for (at = 0; at < cap::kLaneFx && s.rec[at].effect != core::kNoUnit;) ++at;
+        if (at == cap::kLaneFx) return -1;
+        int place = 0;
+        while (s.places()[place] != at) ++place;
+        for (; place > 0; --place) s.swap(place, place - 1);
+    }
+    fx::lane::Record r = {};
+    r.effect = core::unit::LaneAmp;
+    r.v[old_amp::kWet] = 1000;   // count-ok: thousandths
+    r.v[old_amp::kGain] = old_amp::kOwnGain;
+    for (int i = 0; i < kFxParams; ++i) {
+        r.v[old_amp::slotValue(i)] = old_amp::toSlot(i, amp[i]);
+        amp[i] = (int16_t)fxDefault(FX_AMP, i);
+    }
+    s.rec[at] = r;
+    return at;
 }
 
 void putLaneEffect(Project& pj, int lane, int record, const fx::lane::Record& r) {

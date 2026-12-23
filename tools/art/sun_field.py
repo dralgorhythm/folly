@@ -1,38 +1,59 @@
 #!/usr/bin/env python3
-"""PUMP's place: a field of sunflowers, on MIX's stage. python3 sun_field.py OUT.png CAST.png, then tools/bake_backdrop.py each of them to
-tests/board/backdrops/sunfield.nbd and sunfield_cast.nbd. What stands still is here: sky, hills, field and the theatre's curtain. The sun, the stems and
-the shadows move, so firmware/src/gfx/scenes/SunField.cpp draws them; the faces of the flowers come from the cast's sheet, turned by TURN a picture."""
+"""PUMP's place: a field of sunflowers in the last hour of the day, on MIX's stage. python3 sun_field.py OUT.png CAST.png, then tools/bake_backdrop.py
+each of them to tests/board/backdrops/sunfield.nbd and sunfield_cast.nbd. What stands still is here: sky, hills, the field and the theatre's
+curtain. The sun, the stems and the shadows move, so firmware/src/gfx/scenes/SunField.cpp draws them; the faces of the flowers come from the cast's
+sheet, turned by TURN a picture, and Milo sits among them. The sun is at the right, and all is lit from there."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *
+from cast import *; import pets
 from paper_theatre import curtain
-PAL = [0x3c94c8, 0x74bcd4, 0xb8dccc, 0xfcecb8, 0x98b8b0, 0x84b074, 0xf4c844, 0xd8a83c, 0x74a04c, 0x4c7c3c, 0x3c6838, 0x2c5034, 0x5a5a5a, 0x7a7a7a, 0x3a3a3a, 0xf4c868]
+PAL = [0x34506c, 0x64748c, 0xb4887c, 0xf0b478, 0x7c6c84, 0x54506c, 0xe8b040, 0xa8742c, 0x586c38, 0x3c5434, 0x243828, 0x182420, 0x5a5a5a, 0x7a7a7a, 0x3a3a3a, 0xf4c868]
 SKY0, SKY1, SKY2, SKY3, FAR, HILL, GOLD, GOLD2, GRASS, LOW, DEEP, DARK, CLOTH, LITC, SHADEC, HEM = range(16)
 BIG, SMALL = 50, 26                      # the two faces' windows
-FACES = [0x5c3828, 0x8c5830, 0x3c2424, 0x4c8c3c, 0x84bc54, 0x346c34]
+BIGS, TURN = 17, 2.3                     # how many of the big one, and how far the last has bowed
+FACES = [0x3c2028, 0x74402c, 0xa8683c]   # a face's middle: its seeds, its brown, the side that looks at the sun
 def paint():
-    p = Pic(PAL); R = np.random.RandomState(4); bay = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])[p.yy % 4, p.xx % 4] / 16. + 1 / 32
-    p.a[:] = np.clip(np.floor(np.clip(p.yy / 104., 0, 1) * 3 + bay), 0, 3).astype(np.uint8); x = np.arange(W)
-    p.m(p.ridge(100 - 9 * np.sin(x / 46.) - 4 * np.sin(x / 17.)), FAR); p.m(p.ridge(108 - 4 * np.sin(x / 30. + 2) - 2 * np.sin(x / 12.)), HILL)
-    p.rect(0, 112, W, 150, GRASS); p.m((p.yy >= 112) & (p.yy < 150) & (bay < (p.yy - 112) / 40.), LOW)
-    for y in range(112, 150, 3):         # the field behind them, row by row to the hills
-        z = (y - 108) / 40.
-        for u in np.arange(-4, 324, 3.5 + 6 * z): q = int(u + (y % 2) * 3 + R.randint(0, 2)); d = 1 + int(z * 2.2); p.rect(q, y, q + d + 1, y + d, [GOLD, GOLD, GOLD2][R.randint(3)])
-    v = np.clip((p.yy - 150) / 28., 0, 1) * 2; p.m((p.yy >= 150) & (v + bay < 1), LOW); p.m((p.yy >= 150) & (v + bay >= 1), DEEP); p.m((p.yy >= 150) & (v + bay >= 2), DARK)
-    for _ in range(260): u, y = R.randint(0, W), R.randint(153, H); p.rect(u, y - 2, u + 1, y, [GRASS, LOW, DARK][R.randint(3)])
+    p = Pic(PAL); R = np.random.RandomState(4); x = np.arange(W); p.a[:] = SKY0
+    for y0, c in ((38, SKY1), (58, SKY2), (78, SKY3)):
+        for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= y0 + 2 * k) & (p.yy < y0 + 2 * k + 2), c, lv)
+        p.m(p.yy >= y0 + 6, c)
+    for y, x0, n, c in ((52, 40, 66, SKY2), (54, 70, 30, SKY2), (73, 20, 74, SKY3), (75, 58, 60, SKY3), (71, 262, 40, SKY3)): p.rect(x0, y, x0 + n, y + 1, c)
+    p.m(p.ridge(np.round(99 - 6 * np.sin(x / 46.) - 3 * np.sin(x / 17.))), FAR); y = np.round(106 - 3 * np.sin(x / 30. + 2) - 1.5 * np.sin(x / 12.)); p.m(p.ridge(y), HILL)
+    # the field behind them: rows of heads to the hills, a thin line far away and heads one by one near by
+    p.rect(0, 110, W, 126, LOW); p.rect(0, 110, W, 111, GOLD2)
+    for y, n, wide, h in ((112, 26, 4, 1), (115, 17, 7, 1), (118, 12, 11, 2), (122, 8, 15, 2)):   # in clumps, smaller toward the hills
+        for k in range(n):
+            u = int((k + R.rand() * .7) * W / n)
+            for q in range(max(2, wide // 3)): a, b = u + int(R.randint(0, wide)), y + int(R.randint(0, h + 1)); p.rect(a, b, a + h + 1, b + h, GOLD2); p.rect(a + h, b, a + h + 1, b + 1, GOLD)
+    # the ground they stand on, plain, so that their shadows read; and the dark before it
+    p.rect(0, 125, W, 150, GRASS)
+    for k in range(3): p.dither((p.yy >= 125 + k) & (p.yy < 126 + k), LOW, 3 - k)
+    for _ in range(46): u, y = R.randint(12, 306), R.randint(129, 145); p.rect(u, y, u + R.randint(3, 8), y + 1, LOW)
+    tip = 149 - np.array([2 + 3 * ((q * 7) % 5) / 4 + (4 if (q * 11) % 17 < 2 else 0) for q in range(W)]); p.m(p.ridge(np.round(tip)), LOW)
+    p.m(p.ridge(np.round(tip + 4)), DEEP); p.rect(0, 162, W, H, DARK)
+    for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= 156 + 2 * k) & (p.yy < 158 + 2 * k), DARK, lv)
     curtain(p, CLOTH, LITC, SHADEC, HEM)
     return p
 def face(s, x0, y0, n, R, turn, big):
-    """a face whose stem points `turn` radians from upright to the left. The further it has bowed, the flatter it is seen"""
-    ux, uy = -np.sin(turn), -np.cos(turn); sq = 1 - .42 * min(1, turn / 2.1); gx, gy = s.xx + .5 - x0 - n / 2 , s.yy + .5 - y0 - n / 2
+    """a face whose stem points `turn` radians from upright to the left. The further it has bowed, the flatter it is seen. Two rows of petals, the
+    back one in the shade; the front one lit where it looks at the sun; a dark line round all of it"""
+    ux, uy = -np.sin(turn), -np.cos(turn); sq = 1 - .42 * min(1, turn / 2.1); gx, gy = s.xx + .5 - x0 - n / 2, s.yy + .5 - y0 - n / 2
     a, b = (gx * ux + gy * uy) / sq, -gx * uy + gy * ux; rr = np.hypot(a, b); aa = np.arctan2(a, b); k = 13 if big else 9; inside = (s.xx >= x0) & (s.xx < x0 + n) & (s.yy >= y0) & (s.yy < y0 + n)
-    for off, out, c in ((.5, 1.30, SHADE), (0, 1.17, LANE)):
-        pt = np.abs(np.cos(aa * k / 2. + off * np.pi / 2)) ** .55; s.m(inside & (rr < R * (.62 + (out - .62) * pt)), c)
-    if big: s.m(inside & (rr < R * 1.05) & (np.abs(np.cos(aa * k / 2.)) > .93), LIT)
-    s.m(inside & (rr < R * .60), 4); s.m(inside & (rr < R * .60) & (rr > R * .48), 5); s.m(inside & (rr < R * .44) & ((s.xx - x0 + s.yy - y0) % 3 == 0), 6)
+    petal = lambda off, out: inside & (rr < R * (.62 + (out - .62) * np.abs(np.cos(aa * k / 2. + off * np.pi / 2)) ** .55))
+    back, front = petal(.5, 1.24), petal(0, 1.14); both = back | front; sun = (gx * .8 - gy * .6) / R
+    grown = both.copy()
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): grown |= np.roll(np.roll(both, dy, 0), dx, 1)
+    s.m(grown & inside, 4); s.m(back, SHADE); s.m(front, LANE); s.m(front & (sun > .42), LIT); s.m(front & (sun < -.72), SHADE)
+    if big: s.m(front & (np.abs(np.cos(aa * k / 2.)) < .30) & (rr > R * .66), SHADE)          # between two petals
+    s.m(inside & (rr < R * .62), 4); s.m(inside & (rr < R * .54), 5); s.m(inside & (rr < R * .54) & (sun > .22), 6)
+    s.m(inside & (rr < R * (.32 if big else .26)), 4)
+    if big: s.m(inside & (rr < R * .50) & (rr > R * .34) & ((s.xx - x0) % 3 == 0) & ((s.yy - y0) % 3 == 0), 4)
 def cast():
-    s = Sheet(FACES)
-    for i in range(18): face(s, 6 + i % 6 * BIG, i // 6 * BIG, BIG, 19, i * 2.3 / 17, True)
-    for i in range(12): face(s, 4 + i * SMALL, 3 * BIG, SMALL, 10, i * 1.95 / 11, False)
+    s = Sheet(FACES + [pets.MILO[n] for n in MILO]); at = []
+    for i in range(BIGS): face(s, 6 + i % 6 * BIG, i // 6 * BIG, BIG, 19, i * TURN / (BIGS - 1), True)
+    for i in range(12): face(s, 4 + i * SMALL, 3 * BIG, SMALL, 9, i * 1.95 / 11, False)
+    of = {n: 7 + i for i, n in enumerate(MILO)}
+    for i in range(2): at.append(pets.stamp(s, pets.milo_sit(i, 0, True), 257 + 25 * i, 102, of))
     s.a[0, :4] = range(4)
-    return s
-if __name__ == '__main__': paint().save(sys.argv[1]); cast().save(sys.argv[2])
+    return s, at
+MILO = ['ink', 'sheen', 'white', 'grey', 'eye', 'nose']
+if __name__ == '__main__': paint().save(sys.argv[1]); s, at = cast(); s.save(sys.argv[2]); print(at)

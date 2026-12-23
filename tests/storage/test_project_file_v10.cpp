@@ -1148,6 +1148,8 @@ template <class T> static std::vector<uint8_t> holes() {
 }
 static bool neverStored(size_t at) {   // what lives only while the box is on, and padding
     const size_t world = offsetof(Project, grounds) + offsetof(Ground, worlds);
+    const size_t amps = offsetof(Project, fx) + offsetof(app::FxSettings, amp);   // (an amp that is on is saved as an effect of its lane: app/OldAmp.h)
+    if (at >= amps && at < amps + sizeof(a.fx.amp) && (at - amps) % sizeof(a.fx.amp[0]) < sizeof(int16_t)) return true;
     return (at >= offsetof(Project, idle) && at < offsetof(Project, ampHeld) + sizeof(a.ampHeld)) || (at >= world + offsetof(WorldSetup, pad) && at < world + offsetof(WorldSetup, seed));
 }
 static void testEveryByteIsSaved() {

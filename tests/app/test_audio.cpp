@@ -2129,6 +2129,13 @@ static void testLaneSlots(SampleLib* lib) {
     for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
     ok(apart(turned, dry, 25, 3) > 0.02, "and on again");
     ok(apart(held, dry, 8, 4) < 1e-4, "and gone when it is taken out: " + std::to_string(apart(held, dry, 8, 4)));
+    turned.pj->sounds[0].slots.rec[1] = {core::unit::LaneAmp, {1000, 2, 900, 0, 0, 0, 400, 2, 0, 0}};
+    turned.inst->insertOn(0, false);
+    for (InstRig* r : {&dry, &turned}) r->run(8 * kBeat);
+    ok(apart(turned, dry, 30, 3) < 1e-4, "MIDI's AMP switch at off: the AMP in a slot is out");
+    turned.inst->insertOn(0, true);
+    for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
+    ok(apart(turned, dry, 37, 3) > 0.02, "and in again");
 }
 
 // A step's lock on its lane's effect: WET opens on that step alone, and is home when it ends.

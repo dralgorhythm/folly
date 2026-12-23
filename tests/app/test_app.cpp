@@ -25,6 +25,7 @@
 #include "app/MidiMap.h"
 #include "app/Mint.h"
 #include "app/Model.h"
+#include "app/OldAmp.h"
 #include "app/Roles.h"
 #include "engines/ColourParams.h"
 #include "engines/Drum.h"
@@ -3727,7 +3728,7 @@ static void testParts() {
         ok(writeProject(*v, sink), "write ten sounds");
         Project* out = new Project; Project* scratch = new Project;
         MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out) && out->sounds[9].colour[engines::colour::LEVEL] == v->sounds[9].colour[engines::colour::LEVEL] && out->fx.amp[9][0] == 4 &&
+        ok(readProject(src, *scratch, *out) && out->sounds[9].colour[engines::colour::LEVEL] == v->sounds[9].colour[engines::colour::LEVEL] && out->sounds[9].slots.rec[0].effect == core::unit::LaneAmp && out->sounds[9].slots.rec[0].v[1] == 3 &&
            out->fx.slots[0] == SLOT_CHORUS && out->fx.slots[1] == SLOT_DELAY && out->fx.punch[kPunchModel] == 1 && out->fx.punch[kPunchAmount] == 100,
            "sound 10 comes back from the card, and the slots and PUNCH with it");
         delete v; delete out; delete scratch;
@@ -6163,6 +6164,49 @@ static void testPresetFx() {
            "undo gives back the part's sends and amp");
         ok(memcmp(&q.pj->fx, &pre, sizeof(pre)) == 0, "and every shared effect");
         ok(q.pj->fx.comp[0] == 1 && sendOf(*q.pj, (part2 + 1) % 3, 0) == 33, "and the compressor and the other part's send");
+    }
+    // a preset that brings an amp puts it in a slot, first, and the next one takes it out again; what the player chose stays
+    {
+        int amped = -1;
+        const auto brings = [](int i) {   // 1 an amp, 0 none, -1: no PRISM sound of the card's
+            if (presetEngine(i) != core::unit::Prism || !presetLoad(i)) return -1;
+            FxSettings x;
+            defaultFx(x);
+            applyPresetFx(x, 0, i);
+            return x.amp[0][0] ? 1 : 0;
+        };
+        for (int k = 0; k < presetCount() && amped < 0; ++k) if (brings(presetIdAt(k)) == 1) amped = presetIdAt(k);
+        ok(amped >= 0, "(a preset with an amp)");
+        Rig q;
+        fx::lane::Settings& s = q.pj->sounds[0].slots;
+        s.rec[0].effect = core::unit::LaneDelay;
+        const fx::lane::Record mine = s.rec[0];
+        const FxSettings fx0 = q.pj->fx;
+        presetLoad(amped);
+        ok(q.ui->debugLoadPreset(0, amped) && soundsAmp(s) == 1 && s.places()[0] == 1 && q.pj->fx.amp[0][0] == fx0.amp[0][0], "a preset's amp goes first among the lane's effects");
+        Rig n;
+        const int lane = n.ui->part();
+        fx::lane::Settings& t = n.pj->sounds[lane].slots;
+        t = s;
+        setLock(n.pj->grounds[3], stepPos(lane, 0), slotLockKey(1, 2), 900);
+        Mover* const mv = n.pj->sounds[lane].movers;
+        mv[2] = mv[3] = Mover{};
+        mv[2].source = mv[3].source = moverWorld(0, 0);
+        mv[2].depth = mv[3].depth = 500;
+        mv[2].target = slotTarget(0, 0);   // on the player's own DELAY
+        mv[3].target = slotTarget(1, 1);   // on the amp that came with the sound
+        const auto onRecord = [&](int r) { int c = 0; for (int i = 0; i < cap::kMovers; ++i) c += mv[i].source != MSRC_OFF && isSlotTarget(mv[i].target) && slotRecord(mv[i].target) == r; return c; };
+        n.key(Key::PartK);
+        int row = 0;
+        while (row < n.ui->browseCount() && brings(n.ui->browseItem(row)) != 0) ++row;
+        while (n.ui->browseIdx() < row) n.key(Key::Down);
+        n.key(Key::Ok);
+        ok(soundsAmp(t) < 0 && !memcmp(&t.rec[0], &mine, sizeof mine) && t.rec[1].effect == core::kNoUnit, "the next sound takes it out, and nothing else");
+        ok(n.pj->grounds[3].nLocks == 0, "with the steps' locks on it, in every Ground");
+        ok(onRecord(0) == 1 && onRecord(1) == 0, "and the mover on it; the one on the player's own effect stays");
+        n.key(Key::SongK);
+        ok(onRecord(1) == 1, "undo brings that mover back");
+        ok(soundsAmp(t) == 1 && lockValue(n.pj->grounds[3], stepPos(lane, 0), slotLockKey(1, 2), -1) == 900, "undo brings both back");
     }
     // a preset whose file cannot be read: a toast, and nothing changes
     {
