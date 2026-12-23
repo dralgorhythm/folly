@@ -24,11 +24,12 @@ class MoversMode final : public ModeController {
     float live(const Bind& b) const override;
 
     int face() const { return face_; }
-    void setFace(int f) { face_ = (uint8_t)f; }
+    void setFace(int f);
     int picked() const { return pick_; }         // the mover turned last: ONE opens it, and it flies the flag
     int reaching() const { return reaching_; }   // ... if it was its DEPTH that turned; -1
     Mover mover(int i) const;                    // the selected lane's, or what stands ready in its place
     bool reaches(uint8_t target) const;          // the lane's sound has it, and it can move
+    float cycleMs(int bpm) const;                // how long the picked one takes to come round; one that goes by a hit a beat, by a bar a bar
     float shape(int i) const;                    // what mover i gives out now on its knob's own scale, -1..1: the source at its DEPTH
     // A knob turned with MOD held: a mover reaches `target` by `d` clicks of its DEPTH. The one that does already, else one at rest, that stands ready for
     // it or takes it on: a SINE of a bar, on PITCH a vibrato. It is the one picked now. -1: all four are at work elsewhere.

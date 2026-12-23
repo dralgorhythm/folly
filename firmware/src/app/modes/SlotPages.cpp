@@ -122,8 +122,7 @@ void SlotPages::switchOff() {
     lab.add(d->name).add(offHere() ? " ON" : " OFF");
     p_.undoing().name(lab.c_str());
     g.laneFxOff ^= laneFxBit(p_.ps.sel, recordAt());   // (one word: the audio reads it whole)
-    p_.say(offHere() ? Toast::OffHere : Toast::OnHere, d->name, (int)(&g - p_.project().grounds) + 1);
-    p_.dirty();
+    p_.dirty();   // (the page says it: its title, and the light)
 }
 
 void SlotPages::entered() {
@@ -222,7 +221,8 @@ void SlotPages::title(Text& t) const {
     if (!d) { t.add(record().effect == core::kNoUnit ? "EMPTY" : "UNKNOWN EFFECT"); return; }
     t.add(d->name);
     if (models(*d) > 1 && strcmp(d->name, d->params[MODEL].list[record().v[MODEL]])) t.add(GLYPH_DOT).add(d->params[MODEL].list[record().v[MODEL]]);
-    if (const int at = preset(); at >= 0) t.add(GLYPH_DOT).add(d->presets[at].name);
+    if (offHere()) t.add(GLYPH_DOT "OFF IN G").num((int)(&p_.pattern() - p_.project().grounds) + 1);
+    else if (const int at = preset(); at >= 0) t.add(GLYPH_DOT).add(d->presets[at].name);
 }
 
 SlotPages::Presets SlotPages::presets() const {
@@ -371,7 +371,10 @@ bool SlotPages::apply(const Bind& b, int d) {
         return true;
     }
     if (p_.lockOpen()) return true;
-    if (visits(b.id)) open();
+    if (visits(b.id)) {
+        open();
+        if (b.id == Effect || (b.id != Place && !pick_.came(placeOf(record().effect)))) p_.undoing().name("EFFECT");   // (UNDO takes back the visit, and with it the effect)
+    }
     if (b.id != Effect) rest();
     if (dark_ && b.id != Effect) return true;   // (what would be turned is not the one on show)
     const EffectDesc* const e = desc();
@@ -411,19 +414,19 @@ Record SlotPages::as(int to) const {
 
 void SlotPages::rest() {
     if (!pick_.turning()) return;
-    const int from = shownAt();
-    const Record next = coming();
-    const int to = pick_.land();
+    const int from = shownAt(), to = pick_.land();
     p_.dirty();
     if (to == from) return;
     p_.uncovers(to > from ? 1 : -1);
     dark_ = why(to) ? (int8_t)to : (int8_t)0;
-    if (dark_ || next.effect == record().effect) return;
+    const int lands = dark_ ? pick_.cameTo() : to;   // (what can't be had leaves the place as the hand found it, not with what it passed)
+    const Record next = as(lands);
+    if (next.effect == record().effect) return;
     const int was = placeOf(record().effect);
     pick_.keep(was, held());
     keepLocks(was);
     put(next);
-    if (const Held* const k = pick_.kept(to)) giveBack(to, *k);
+    if (const Held* const k = pick_.kept(lands)) giveBack(lands, *k);
     picked_ = next.effect;
     p_.undoing().more();
 }

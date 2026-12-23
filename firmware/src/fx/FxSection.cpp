@@ -91,7 +91,7 @@ DBOY_COLD void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     into_.set(share(kPunchInto));
     applied_ = fx;
     bpm_ = bpm;
-    rack_->setBpm((float)bpm);
+    rack_->setSong({(float)bpm, rack_->song().key, rack_->song().scale});
     punch_.setBpm(bpm);   // REPEAT's slices
     haveApplied_ = true;
     auto R = [&](int view, const int16_t* v, int i) { return (float)fxReal(fxDef(view, i), v[i]); };

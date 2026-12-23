@@ -87,7 +87,7 @@ DBOY_COLD Real real(const int16_t* v, int k) {
     }
 }
 
-DBOY_COLD void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     State& s = *(State*)p;
     s.sizeTo = v[SIZE];
     s.rt = real(v, DECAY).x;
@@ -166,12 +166,19 @@ void diffuse(int16_t* a, int m, Step* t, const Step* end) {
         t->nearL = through(p2++, to2++, kDiffG, t->nearR);
     }
 }
-void lines(State& s, int16_t* q, int m, Step* t, const Step* end, float slope) {   // the four lines and what they feed each other; two of them have a diffuser to go through yet
+void lines(State& s, int16_t* q, int m, Step* t, const Step* end, float slope, float dip0, float dip1) {   // the four lines and what they feed each other; two of them have a diffuser to go through yet
     const auto at = [&](int k) { return q + k * kStep + ((m - s.len[k]) & kMask); };
     const int16_t *p0 = at(0), *p1 = at(1), *p2 = at(2), *p3 = at(3);
     int16_t *to2 = q + 2 * kStep + m, *to3 = to2 + kStep;
     float lp0 = s.lp[0], lp1 = s.lp[1], lp2 = s.lp[2], lp3 = s.lp[3], g0 = s.g[0], g1 = s.g[1], g2 = s.g[2], g3 = s.g[3], late = s.late * kInv;   // (g: half of what a line keeps, the network's share)
-    const float dg0 = slope * (s.gTo[0] - g0), dg1 = slope * (s.gTo[1] - g1), dg2 = slope * (s.gTo[2] - g2), dg3 = slope * (s.gTo[3] - g3), dLate = slope * (s.lateTo - s.late) * kInv, damp = s.damp;
+    float dg0 = slope * (s.gTo[0] - g0), dg1 = slope * (s.gTo[1] - g1), dg2 = slope * (s.gTo[2] - g2), dg3 = slope * (s.gTo[3] - g3);
+    const bool dips = dip0 != 1.0f || dip1 != 1.0f;
+    if (dips) {   // SIZE moves the heads while nothing is heard, nor goes round: what stood at their old places against the new is a corner, and it would come back on every pass
+        const float steps = (float)(end - t), inv = 1.0f / steps;
+        const auto dip = [&](int k, float& g, float& by) { const float to = g + steps * by; s.g[k] = to; g *= dip0; by = (to * dip1 - g) * inv; };
+        dip(0, g0, dg0); dip(1, g1, dg1); dip(2, g2, dg2); dip(3, g3, dg3);
+    }
+    const float dLate = slope * (s.lateTo - s.late) * kInv, damp = s.damp;
     for (; t != end; ++t) {
         lp0 += damp * ((float)*p0++ - lp0);
         lp1 += damp * ((float)*p1++ - lp1);
@@ -188,7 +195,8 @@ void lines(State& s, int16_t* q, int m, Step* t, const Step* end, float slope) {
         t->nR = late * (lp1 - lp3);
     }
     s.lp[0] = lp0; s.lp[1] = lp1; s.lp[2] = lp2; s.lp[3] = lp3;
-    s.g[0] = g0; s.g[1] = g1; s.g[2] = g2; s.g[3] = g3; s.late = late * kScale;
+    if (!dips) { s.g[0] = g0; s.g[1] = g1; s.g[2] = g2; s.g[3] = g3; }
+    s.late = late * kScale;
 }
 void inLoop(State& s, int16_t* q, int16_t* a, int m, const Step* t, const Step* end, float slope) {   // the two diffusers the other lines go through
     const auto at = [&](int k) { return a + k * kStep + ((m - kLoopLen[k]) & kMask); };
@@ -242,7 +250,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     if (s.w + steps > kPre || s.w < kMost) close(pre, kPre, s.w, steps);
     early(s, pre, t, end, {gate0, 2.0f * (s.gate - gate0) * inv});
     diffuse(a, m, t, end);
-    lines(s, q, m, t, end, slope);
+    lines(s, q, m, t, end, slope, dip0, s.dip);
     inLoop(s, q, a + kDiff * kStep, m, t, end, slope);
     if (m + steps > kRing || m < kMost) for (int k = 0; k < kLines + kDiff + kLoop; ++k) close(q + k * kStep, kRing, m, steps);
     const float pk = finish(s, t, end, ol, or_, slope);
