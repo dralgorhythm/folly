@@ -229,24 +229,31 @@ bool MixPages::key(Key k) {
 
 // CLEAR: what the title names, as a new song has it, but for its MODEL. The lane's own share stays: it is the lane's.
 void MixPages::reset() {
-    static constexpr struct { uint8_t from, n; } kOf[PAGES] = {{0, 0}, {kPunchAmount, 2}, {kPunchLow, 3}, {0, kFxParams}, {kFxDuckDepth, kCompValues - kFxDuckDepth}, {0, kFxParams}, {0, kFxParams}};   // count-ok: the page's stretch of its effect's values
-    const int v = view(), from = kOf[page_].from, n = kOf[page_].n;
-    int16_t to[kCompValues];
+    static constexpr struct { uint8_t from, n, from2, n2; } kOf[PAGES] = {   // count-ok: the page's one or two stretches of its effect's values
+        {0, 0, 0, 0},
+        {kPunchAmount, 2, kPunchDrive, 3},   // count-ok: AMOUNT and RESO; DRIVE, BITS and RATE
+        {kPunchLow, 3, 0, 0},                // count-ok: LOW, MID, HIGH
+        {0, kFxParams, 0, 0},
+        {kFxDuckDepth, kCompValues - kFxDuckDepth, 0, 0},
+        {0, kFxParams, 0, 0},
+        {0, kFxParams, 0, 0}};
+    const int v = view(), count = fxValueCount(v);
+    const auto& of = kOf[page_];
+    int16_t to[kPunchValues > kCompValues ? kPunchValues : kCompValues];
     FxSettings def;
     defaultFx(def);
     def.comp[kFxFollow] = (int16_t)fxMax(fxDef(FX_COMP, kFxFollow));   // (as a new song: app/FactoryProjects.cpp)
-    memcpy(to, fxValues(def, v, 0) + from, sizeof(int16_t) * (size_t)n);
     int16_t* const now = fxValues(p_.project().fx, v, 0);
-    const bool character = v == FX_DELAY || v == FX_REVERB;
-    const int16_t own = character ? (int16_t)fxCharacterDefault(v, now[kFxModel]) : (int16_t)0;
-    if (!memcmp(now + from, to, sizeof(int16_t) * (size_t)n) && (!character || now[kFxCharacter] == own)) { p_.say(Toast::AlreadyDefaults); return; }
+    const int16_t* const fresh = fxValues(def, v, 0);
+    for (int i = 0; i < count; ++i) to[i] = (i >= of.from && i < of.from + of.n) || (i >= of.from2 && i < of.from2 + of.n2) ? fresh[i] : now[i];
+    if (v == FX_DELAY || v == FX_REVERB) to[kFxCharacter] = (int16_t)fxCharacterDefault(v, now[kFxModel]);
+    if (!memcmp(now, to, sizeof(int16_t) * (size_t)count)) { p_.say(Toast::AlreadyDefaults); return; }
     Str<40> lab;
     lab.add(name()).add(" RESET");
     p_.undoing().name(lab.c_str());
     {
         const AudioHold hold(p_.engine());   // (all of them change together)
-        memcpy(now + from, to, sizeof(int16_t) * (size_t)n);
-        if (character) now[kFxCharacter] = own;
+        memcpy(now, to, sizeof(int16_t) * (size_t)count);
     }
     p_.say(Toast::FxReset, name());
 }

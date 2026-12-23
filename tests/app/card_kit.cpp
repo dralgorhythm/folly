@@ -100,6 +100,8 @@ bool render(Project& pj, const SampleLib& lib, int frames, std::vector<float>& L
     tp->playing = 1;
     tp->playGen = 1;
     float l[kBlock], r[kBlock];
+    L.reserve((size_t)frames + kBlock);
+    R.reserve((size_t)frames + kBlock);
     for (int n = 0; n < frames; n += kBlock) {
         each(n);
         inst->beginBlock();
