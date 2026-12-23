@@ -16,6 +16,7 @@
 #include "app/OldLfo.h"
 #include "app/PresetSound.h"
 #include "app/KitSwap.h"
+#include "app/SlotKitSamples.h"
 #include "app/Model.h"
 #include "app/Roles.h"
 #include "app/SampleLib.h"
@@ -794,6 +795,51 @@ static double testKitCutsNoStep(SampleLib* lib, uint8_t fxOff, int root) {
     ok(pj.sounds[0].engine == core::unit::Fm && peak(bar - near, bar) > 0.05 && peak(bar + near, bar + 2 * near) < 0.02 * peak(bar - near, bar), "(a held note, and the kit ends it)");
     ok(bend(bar - near, bar + near) <= 1.5 * bend(bar / 2, bar - near), std::string("a kit ends a held note without a step, effects ") + (fxOff ? "off" : "on") + ": " + std::to_string(bend(bar - near, bar + near)) + ", its own " + std::to_string(bend(bar / 2, bar - near)));
     return peak(bar - 2, bar) / peak(bar - near, bar);   // (the old sound goes within a block of the line)
+}
+
+// A sample still ringing when a kit comes in stays as loud as it was, however far up the kit turns its lane, and there is no step where it lands.
+static void testRingsOverAKit(SampleLib* lib, core::UnitId to, uint8_t fxOff) {
+    constexpr int kFrames = 44100;
+    static std::vector<int16_t> tone(kFrames * 8);
+    for (size_t i = 0; i < tone.size(); ++i) tone[i] = (int16_t)(8000.0 * std::sin(6.283185307 * 110.0 * (double)i / 44100.0));
+    const std::unique_ptr<SampleLib> own(new SampleLib(*lib));
+    for (int i = 0; i < own->count; ++i) { own->items[i].data = tone.data(); own->items[i].length = (uint32_t)tone.size(); own->items[i].rate = 44100; }   // (whichever the lane plays)
+    InstRig r(own.get());
+    Project& pj = *r.pj;
+    makeNewProject(pj);
+    pj.sounds[0] = pj.sounds[kLanes - 1];   // (a new song's last lane is a sample's)
+    for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 0;
+    for (Ground& g : pj.grounds) { g.bars = 1; g.fxOff = fxOff; }
+    stepAt(pj.grounds[0], 0, 0).flags |= kStepOn;
+    const std::unique_ptr<Kit> staged(new Kit), home(new Kit);
+    staged->fx = pj.fx;
+    staged->kit = 1;
+    for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
+    if (to != core::unit::Sampler) makeSound(staged->sounds[0], to, engines::paramsOf);
+    staged->sounds[0].colour[engines::colour::LEVEL] = 60;    // tenths of a dB
+    pj.sounds[0].colour[engines::colour::LEVEL] = -200;
+    pj.rowLen = 0;
+    pj.nRowEvents = 0;
+    pj.moves.n = 0;
+    rowSlotInsert(pj, 0, 0);
+    rowSlotInsert(pj, 1, 1);
+    pj.row[1].kit = 2;
+    r.tp.kit.staged = staged.get();
+    r.tp.songKit.home = home.get();
+    r.tp.songKit.ready = 2;
+    r.tp.startRow = 0;
+    r.tp.songPlaying = 1;
+    r.tp.playing = 1;
+    r.tp.playGen = 1;
+    const size_t bar = (size_t)(4 * 60.0 / pj.bpm * 44100.0), near = 2205;
+    r.run((int)(bar * 5 / 4 / 32));
+    const auto peak = [&](size_t from, size_t till) { double most = 0; for (size_t i = from; i < till; ++i) most = std::max(most, std::fabs((double)r.L[i])); return most; };
+    const auto bend = [&](size_t from, size_t till) { double most = 0; for (size_t i = from; i < till; ++i) most = std::max(most, std::fabs((double)r.L[i] - 2.0 * r.L[i - 1] + r.L[i - 2])); return most; };
+    const double was = peak(bar - near, bar), now = peak(bar, bar + near);
+    const std::string where = std::string(to == core::unit::Sampler ? "sample to sample" : "sample to PRISM") + (fxOff ? ", effects off: " : ": ");
+    ok(pj.sounds[0].colour[engines::colour::LEVEL] == 60 && was > 1e-3, "(a sample rings, and the kit lands)");
+    ok(now < 1.05 * was, where + "it rings on no louder: " + std::to_string(now / was));
+    if (to == core::unit::Sampler) ok(now > 0.95 * was && bend(bar - 64, bar + near) < 1.5 * bend(bar - near, bar - 64), where + "and without a step: " + std::to_string(bend(bar - 64, bar + near) / bend(bar - near, bar - 64)));
 }
 
 // Effects off for one Ground (M23): Ground 1 with all of them off sounds as a project that uses none, Ground 2 plays them.
@@ -3103,6 +3149,60 @@ static void testStemsCoverTheSong() {
     ok(!(stems(app::kRowSong) & 1u << 8), "a lane closed all through the song has none");
 }
 
+// EXPORT SONG when a slot plays one of the card's kits and that kit's sample is not in memory yet (#1104): a render reads nothing midway, so
+// whoever starts it reads those samples first (app::slotKitSamples, the board's exportStart), and the file then holds them.
+static void testExportLateKit(SampleLib* lib) {
+    static Project pj, scratch;
+    static Transport tp;
+    static audio::Instrument inst;
+    static Kit staged, home, onCard[2];
+    app::KitBank bank;
+    bank.init(onCard, 2);
+    makeNewProject(pj);
+    pj.bpm = 120;
+    const Sound sample = pj.sounds[kLanes - 1];   // (a new song's last lane is a sample's)
+    const int s = sample.params[0];
+    ok(sample.engine == core::unit::Sampler && s >= 0 && s < lib->count && lib->items[s].data, "(a sample lane, its sample in memory)");
+    for (int l = 1; l < kLanes; ++l) pj.sounds[l].engine = core::kNoUnit;
+    makeSound(pj.sounds[0], core::unit::Prism, engines::paramsOf);   // the song's own lane is a synth: silence in the slot means the kit took its place
+    app::kitOf(pj, "LATE", *bank.next());
+    bank.next()->sounds[0] = sample;
+    bank.add();
+    for (int g = 0; g < 2; ++g) { pj.grounds[g].bars = 1; rowSlotInsert(pj, g, g); }
+    for (const int i : {0, 4, 8, 12}) laneEd(pj, 1, 0).st[i].ov = 1;
+    ok(rowKitSet(pj, 1, "LATE"), "(the second slot plays the card's kit)");
+    inst.init(44100.0, pj, tp, *lib);
+    tp.kit.staged = &staged;
+    tp.songKit.home = &home;
+    tp.songKit.bank = &bank;
+    const auto render = [&](int missing, ExportStatus& st) {
+        MemFiles f;
+        audio::SongExport e(pj, tp, inst, *lib, scratch, f);
+        e.setMissing(missing);
+        if (!e.start(EXPORT_WAV, app::kRowSong)) return 0.0;
+        int n = 0;
+        while (e.step(st)) if (++n > 100000) { ok(false, "an export that does not end"); break; }
+        return st.result == EXPORT_DONE && f.kept.size() == 1 ? wavPeak(f.kept[0].bytes) : 0.0;
+    };
+    const int16_t* const data = lib->items[s].data;
+    ExportStatus st;
+
+    lib->items[s].data = nullptr;   // the card has not read it yet
+    int asked = 0;
+    const int lost = app::slotKitSamples(pj, &bank, *lib, [&](int) { ++asked; return false; });
+    ok(lost == 1 && asked == 1, "a sample that cannot be read is counted once");
+    const double without = render(lost, st);
+    ok(without < 0.001 && st.missing == 1, "without it the slot is silent, and the export says one is missing: peak " + std::to_string(without));
+
+    asked = 0;
+    const int none = app::slotKitSamples(pj, &bank, *lib, [&](int i) { ++asked; lib->items[i].data = data; return i == s; });
+    ok(none == 0 && asked == 1 && lib->items[s].data == data, "read before the render starts, nothing is missing");
+    const double with = render(none, st);
+    ok(with > 0.02 && st.missing == 0, "and the kit's sample is in the file: peak " + std::to_string(with));
+    ok(app::slotKitSamples(pj, &bank, *lib, [&](int) { ++asked; return true; }) == 0 && asked == 1, "one that is in memory is not asked for again");
+    ok(!tp.songKit.on && pj.sounds[0].engine == core::unit::Prism, "and the song's own sounds are back after");
+}
+
 static void testSongExport(SampleLib* lib) {
     static Project pj, scratch;
     static Transport tp;
@@ -4081,6 +4181,7 @@ int main() {
     testKitLevelDownbeat(&lib, core::unit::Prism);
     testKitLevelDownbeat(&lib, core::unit::Sampler);
     testLoudWithAllLanes(&lib);
+    for (const uint8_t fxOff : {0, 0xFF}) for (const core::UnitId to : {core::unit::Sampler, core::unit::Prism}) testRingsOverAKit(&lib, to, fxOff);
     for (const uint8_t fxOff : {0, 0xFF}) {
         double high = 0;
         for (const int root : {45, 48, 52}) high = std::max(high, testKitCutsNoStep(&lib, fxOff, root));
@@ -4109,6 +4210,7 @@ int main() {
     testFxLocks(&lib);
     testColourLocks(&lib);
     testSongExport(&lib);
+    testExportLateKit(&lib);
     testStemsCoverTheSong();
     testLiveControls(&lib);
     printf("%d checks, %d failed\n", checks, fails);

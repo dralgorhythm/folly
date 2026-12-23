@@ -317,6 +317,21 @@ int main(int argc, char** argv) {
         printf("     the worst: %s, %.0f dB\n", where.c_str(), worst);
         ok(worst < -50.0f, "a knob thrown from end to end glides: no click");
     }
+    {   // DELAY's MODEL turned to LORES and back: no corner sharper than a held sample's own
+        const auto run = [&](bool turned) {
+            Lane lane;
+            lane.put(0, find(core::unit::LaneDelay), 1000);
+            const int16_t lores = 2;   // count-ok: its place in the list
+            lane.s.rec[0].v[MODEL] = lores;
+            lane.lay();
+            return play(lane, SINE, 5.0f, [&](int b) {
+                if (turned && b > 400 && b % 37 == 0) { lane.s.rec[0].v[MODEL] = (int16_t)(b / 37 % 2 ? 1 : lores); lane.lay(); }
+            });
+        };
+        const float own = run(false).jump, turned = run(true).jump;
+        printf("     LORES's own corner %.3f, turned there and back %.3f\n", own, turned);
+        ok(turned < 1.3f * own, "DELAY's MODEL turned to LORES starts on what is there: no click");
+    }
     {   // a tail, then silence, then nothing
         bool rang = true, slept = true;
         for (int e = 0; e < count(); ++e) {
@@ -356,6 +371,24 @@ int main(int argc, char** argv) {
             good = good && got > 0.6f * want && got < 1.25f * want;
         }
         ok(good, "ROOM falls as fast as DECAY says");
+    }
+    {   // where PHASER's sweep is, for its page: up and down once a cycle, still while the lane is asleep, the middle where nothing runs
+        Lane lane;
+        lane.put(1, find(core::unit::LanePhaser), 1000);
+        lane.s.rec[1].v[kOwn] = 1000;   // (RATE at 6 Hz)
+        lane.lay();
+        float lo = 1.0f, hi = 0.0f, was = -1.0f;
+        int turns = 0;
+        bool up = true, sane = lane.chain.sweep(1) == 0.5f;
+        play(lane, SINE, 2.0f, [&](int b) {
+            const float at = lane.chain.sweep(1);
+            sane = sane && at >= 0.0f && at <= 1.0f && lane.chain.sweep(0) == 0.5f;
+            lo = std::min(lo, at); hi = std::max(hi, at);
+            if (b > 2 && (at > was) != up && at != was) { up = !up; ++turns; }
+            was = at;
+        });
+        printf("     PHASER's sweep: %.2f to %.2f, %d turns in 2 s at 6 Hz\n", lo, hi, turns);
+        ok(sane && lo < 0.01f && hi > 0.99f && turns >= 23 && turns <= 25, "a page can ask where PHASER's sweep is");
     }
     {   // PHASER standing still: three notches at a corner's tan 15, 45 and 75 degrees, what lies between grows with FEEDBACK, and the bass stays
         const EffectDesc& d = *find(core::unit::LanePhaser);

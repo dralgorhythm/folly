@@ -60,16 +60,19 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "DELAY's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
+DBOY_COLD float timeMs(int time, float bpm) { return time < kFree ? kMs[time] : kBeats[time - kFree] * 60000.0f / fmaxf(bpm, 20.0f); }
+
 DBOY_COLD void set(void* p, const int16_t* v, float bpm) {
     State& s = *(State*)p;
     const float c = (float)(v[MODEL] == TAPE ? v[AGE] : v[CRUSH]) * 0.001f;
-    float samples = v[TIME] < kFree ? kMs[v[TIME]] * 0.001f * s.sr : kBeats[v[TIME] - kFree] * 60.0f / fmaxf(bpm, 20.0f) * s.sr;
+    float samples = timeMs(v[TIME], bpm) * 0.001f * s.sr;
     while (samples > kMostBack - 800.0f) samples *= 0.5f;   // (a half note under 83 BPM: the quarter, which is still in time; 800: MOD and TAPE swing about it)
     s.to = samples;
     s.fbTo = (float)v[FEEDBACK] * 0.001f * kMostFeedback;
     s.toneTo = corner(expo(v[TONE], 500.0f, 14000.0f) * (v[MODEL] == TAPE ? 1.0f - 0.6f * c : 1.0f), s.sr);
     s.cutTo = corner(expo(v[LOW_CUT], 20.0f, 1500.0f), s.sr);
     s.mod = (float)v[MOD] * 0.001f * 0.004f * s.sr;   // up to 4 ms
+    if (v[MODEL] == LORES && s.model != LORES) s.holdPh = 1.0f;   // it holds a new sample at once, not the one it had when it last ran
     s.model = v[MODEL];
     s.driveTo = v[MODEL] == TAPE ? 1.0f + 3.0f * c : 1.0f;
     s.wow = v[MODEL] == TAPE ? 0.003f * c : 0.0f;
@@ -177,6 +180,8 @@ const Preset kPresets[] = {
 };
 
 }  // namespace
+
+float echoMs(int time, float bpm) { return timeMs(time < 0 ? 0 : time < kTimesN ? time : kTimesN - 1, bpm); }
 
 extern const EffectDesc kDelay;
 constexpr EffectDesc kDelay = {

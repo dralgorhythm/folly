@@ -506,7 +506,7 @@ add_test(NAME picker COMMAND picker_test)
 # float variant), the sampler, the sequencer. render_song plays a project into a WAV file.
 # What is left of the CATHODE fork: the AMP, COMP and REVERB effects' cores (firmware/CMakeLists.txt DSP_FX_SRCS)
 set(FW_DSP_SRCS ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp
-    ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/Svf.cpp)
+    ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp STATIC ${FW_DSP_SRCS})
 target_link_libraries(fw_dsp PUBLIC fw_dsp_config)
 
@@ -527,6 +527,11 @@ target_include_directories(demo_listen_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 target_link_libraries(demo_listen_test PRIVATE fw_dsp)
 target_compile_options(demo_listen_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME demo_listen COMMAND demo_listen_test)
+add_executable(slot_pages_test app/test_slot_pages.cpp ${_render_srcs})   # FX: a lane's three effects, chosen, swapped, locked and heard
+target_include_directories(slot_pages_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_link_libraries(slot_pages_test PRIVATE fw_dsp)
+target_compile_options(slot_pages_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME slot_pages COMMAND slot_pages_test)
 # What each first-face knob and effect value does to the ear, third by third: a report (app/knob_reach.cpp), not a test. Built with the tests, so that it keeps compiling.
 add_executable(knob_reach app/knob_reach.cpp ${_render_srcs})
 target_include_directories(knob_reach PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -816,7 +821,7 @@ endif()
 set(FX_SRCS ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp
     ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp ../firmware/src/engines/Colour.cpp)
 set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/DelayCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/GampEffect.cpp
-    ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
+    ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp_float STATIC ${FX_DSP_SRCS})
 target_include_directories(fw_dsp_float PUBLIC "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fw_dsp_float PUBLIC NEMESIS_DSP_FLOAT=1 NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)

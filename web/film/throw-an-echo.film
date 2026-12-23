@@ -1,4 +1,4 @@
-# "Effects": the throw, and PUNCH.
+# "Effects": the throw, and the big moment.
 title Throw an echo
 starter FAULT LINE
 press HOME
@@ -13,12 +13,15 @@ bars 1
 let LANE 2
 let FX
 bars 1
-say Tap {FX} for the desk. PUNCH is for the big moment.
-press FX
+say For the big moment, hold {SHIFT} on {MIX} and turn FILTER.
+press MIX
 wait 0.6
-turn PUNCH by -40
+hold SHIFT
+wait 0.4
+turn FILTER by -40
 bars 1
 say Bring it back to the middle, and the song is there, still in time.
-turn PUNCH by 40
+turn FILTER by 40
+let SHIFT
 bars 2
 cut

@@ -39,6 +39,8 @@ int laneEffects(const Project& pj);   // how many the song's lanes hold
 // Whether that record may hold an effect: it does already, or the song holds fewer than cap::kLaneFxRunning, which a file keeps too. Asked before an
 // effect is chosen, by a player's hand or a preset's: none ever goes to make room
 bool laneEffectFits(const Project& pj, int lane, int record);
+// After a sound came to `lane` with effects of its own: the last of them go while the song holds too many. Returns the records that lost theirs, for clearEngineLocks
+LockLoss dropLaneEffects(Project& pj, int lane);
 // The parts of those for a landing (app/KitSwap.h), which clears locks in the Grounds that can play before the main loop sees it land:
 void putKitSound(Sound& s, const Sound& in);                  // `in` onto `s`, keeping the lane's MIDI channel, note and mute
 LockLoss kitEngineLanes(const Project& pj, const Kit& k);     // the lanes whose engine and the records whose effect `k` changes

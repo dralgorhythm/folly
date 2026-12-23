@@ -50,6 +50,8 @@ struct Surface {
 
 // A pool of light on the floor, `wide` across, in rows an art pixel high.
 void pool(Canvas& cv, float x, float wide, float tall, uint32_t c, int alpha);
+// The dark edge of a place that is being uncovered (Panel::uncovers): over it, under the page's capsules and names
+void openEdge(Canvas& cv);
 // Why a knob that was just turned is not heard yet, and what to turn.
 void says(Canvas& cv, const char* what, int mid = kWidth / 2);
 

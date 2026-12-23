@@ -1,0 +1,371 @@
+// FX, a lane's three effects (app/modes/SlotPages.h): a player who puts a delay before a crush on the bass, swaps them and hears it; what lands and
+// when; what UNDO, TEMP, SHIFT + the three bars, a step's lock and several lane keys held do there.
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "ScreenStates.h"
+#include "audio/Instrument.h"
+
+static int checks = 0, fails = 0;
+static void ok(bool good, const std::string& what) {
+    ++checks;
+    if (!good) { ++fails; printf("FAIL %s\n", what.c_str()); }
+}
+
+namespace {
+constexpr int kBass = 3, kOther = 5;
+constexpr int kEffect = 0, kModel = 1, kPreset = 2, kPlace = 3, kWet = cap::kPageKnobs - 1;   // where they stand
+using core::unit::LaneAmp;
+using core::unit::LaneCrush;
+using core::unit::LaneDelay;
+using core::unit::LaneRoom;
+
+struct Player {
+    Rig r;
+    int presses = 0, clicks = 0;
+    Player() { tapLane(kBass); }
+    void rest(int ms) { r.sv.now += ms; r.ui->tick(); }
+    void tapLane(int l) { r.ui->layerDown(l); r.ui->layerUp(l); rest(400); }
+    void press(Key k) { r.key(k); ++presses; rest(400); }
+    void turn(int knob, int by) { r.ui->turn(knob, by); clicks += by < 0 ? -by : by; rest(20); }
+    std::string value(int i) { Cell c[cap::kPageKnobs]; r.ui->cells(c); return c[i].value.c_str(); }
+    std::string toast() { const char* t = r.ui->toast(); return t ? t : ""; }
+    Cell cell(int i) { Cell c[cap::kPageKnobs]; r.ui->cells(c); return c[i]; }
+    void choose(const std::string& name) {
+        for (int i = 0; i <= fx::lane::count() && value(kEffect) != "EMPTY"; ++i) turn(kEffect, -1);
+        for (int i = 0; i <= fx::lane::count() && value(kEffect) != name; ++i) turn(kEffect, 1);
+        rest(400);
+    }
+    fx::lane::Settings& slots(int lane = kBass) { return r.pj->sounds[lane].slots; }
+    fx::lane::Record& in(int place, int lane = kBass) { return slots(lane).rec[slots(lane).places()[place]]; }
+    Ground& ground() { return r.pj->grounds[r.tp.pat]; }
+};
+
+// Two seconds of the song's first Ground through the whole instrument, the left ear
+std::vector<float> render(const Project& from) {
+    constexpr int kBlock = 32, kRate = 48000;
+    static SampleLib lib;
+    static std::vector<int16_t> store;
+    if (store.empty()) { store.resize(kFactoryFrames); buildFactorySamples(lib, store.data(), store.size()); }
+    const auto pj = std::make_unique<Project>(from);
+    const auto inst = std::make_unique<audio::Instrument>();
+    Transport tp;
+    inst->init(kRate, *pj, tp, lib);
+    tp.playing = 1;
+    tp.playGen = 1;
+    std::vector<float> out;
+    float l[kBlock], r[kBlock];
+    for (int b = 0; b < 2 * kRate / kBlock; ++b) {
+        inst->beginBlock();
+        inst->render(l, r, kBlock);
+        out.insert(out.end(), l, l + kBlock);
+    }
+    return out;
+}
+// How far b is from a, in dB of a: nothing in common is 0 or more
+float apart(const std::vector<float>& a, const std::vector<float>& b) {
+    double d = 0.0, s = 0.0;
+    for (size_t i = 0; i < a.size(); ++i) { d += (a[i] - b[i]) * (a[i] - b[i]); s += a[i] * a[i]; }
+    return s > 0.0 ? (float)(10.0 * log10((d + 1e-20) / s)) : -999.0f;
+}
+
+// The bass alone, a note each beat
+void bassSong(Player& p) {
+    for (int l = 0; l < cap::kLanes; ++l)
+        for (int i = 0; i < cap::kMaxSteps; ++i) p.r.st(l, i).flags = 0;
+    makeSound(p.r.sound(kBass), core::unit::Prism, engines::paramsOf);
+    p.r.lane(kBass).source = SRC_STEPS;
+    for (int i = 0; i < p.r.lane(kBass).len; i += 4) p.r.st(kBass, i).flags = kStepOn;
+}
+
+void delayBeforeACrush() {
+    Player p;
+    bassSong(p);
+    const std::vector<float> dry = render(*p.r.pj);
+    p.press(Key::ModK);
+    ok(p.r.ui->slotPages().choosing() && p.value(kEffect) == "EMPTY", "an empty place opens choosing");
+    p.choose("DELAY");
+    p.press(Key::Ok);
+    p.press(Key::Right);
+    p.choose("CRUSH");
+    ok(p.in(0).effect == LaneDelay && p.in(1).effect == LaneCrush, "a delay before a crush");
+    const std::vector<float> first = render(*p.r.pj);
+    p.turn(kPlace, -1);
+    ok(p.in(0).effect == LaneCrush && p.in(1).effect == LaneDelay && p.r.ui->slotPages().place() == 0, "PLACE swaps them, and the page goes along");
+    const std::vector<float> second = render(*p.r.pj);
+    const float heard = apart(dry, first), swapped = apart(first, second);
+    printf("delay, crush, swapped: %d presses and %d clicks. The two change the bass by %.1f dB, their order by %.1f dB\n", p.presses, p.clicks, heard, swapped);
+    ok(heard > -20.0f, "the two are heard");
+    ok(swapped > -30.0f, "and their order is");
+    ok(p.presses <= 4 && p.clicks <= 12, "in 4 presses and 12 clicks at the most");
+}
+
+void landsAtRest() {
+    Player p;
+    p.press(Key::ModK);
+    p.r.ui->turn(kEffect, 1);
+    p.r.ui->turn(kEffect, 1);
+    ok(p.value(kEffect) != "EMPTY" && p.in(0).effect == core::kNoUnit, "the name goes ahead, the place waits for the hand");
+    p.rest(400);
+    ok(p.in(0).effect != core::kNoUnit, "and holds it once the hand rests");
+    p.choose("ROOM");
+    p.press(Key::Ok);
+    p.turn(0, 9);
+    const fx::lane::Record mine = p.in(0);
+    p.press(Key::Ok);
+    p.choose("CRUSH");
+    ok(p.in(0).effect == LaneCrush, "another one");
+    p.choose("ROOM");
+    ok(!memcmp(&p.in(0), &mine, sizeof mine), "turned back before it is closed, its values are as they were");
+}
+
+void undoTakesItBack() {
+    Player p;
+    p.press(Key::ModK);
+    p.choose("DELAY");
+    p.press(Key::Ok);
+    const fx::lane::Settings was = p.slots();
+    p.turn(1, 5);
+    ok(memcmp(&was, &p.slots(), sizeof was) != 0, "a knob turns");
+    p.press(Key::SongK);
+    ok(!memcmp(&was, &p.slots(), sizeof was), "and UNDO puts it back");
+    p.press(Key::Ok);
+    p.choose("CRUSH");
+    p.press(Key::SongK);
+    ok(!memcmp(&was, &p.slots(), sizeof was), "UNDO takes back an effect that landed after the hand rested");
+    p.turn(kPlace, 2);
+    p.press(Key::SongK);
+    ok(!memcmp(&was, &p.slots(), sizeof was), "and a swap");
+}
+
+// What the picker keeps: WET is the player's, their own settings come first, and all of a visit is one UNDO
+void oneVisit() {
+    Player p;
+    p.press(Key::ModK);
+    p.choose("ROOM");
+    p.press(Key::Ok);
+    p.turn(kWet, 11);
+    p.press(Key::Ok);
+    ok(p.r.ui->slotPages().preset() == 0, "WET alone moves nothing away from its preset");
+    const int16_t wet = p.in(0).v[fx::lane::WET];
+    p.turn(kPreset, 1);
+    ok(p.r.ui->slotPages().preset() == 1 && p.in(0).v[fx::lane::WET] == wet, "PRESET leaves WET where the player has it");
+    p.press(Key::Ok);
+    p.turn(0, 3);
+    const fx::lane::Settings mine = p.slots();
+    p.press(Key::Ok);
+    ok(p.value(kPreset) == "YOUR OWN", "knobs of no preset are YOUR OWN");
+    p.turn(kPreset, 2);
+    p.rest(2000);
+    ok(p.value(kPreset) != "YOUR OWN" && std::string(p.cell(kPreset).tag.c_str()) == "2 OF " + std::to_string(p.r.ui->slotPages().desc()->nPresets + 1), "ours come after it: " + std::string(p.cell(kPreset).tag.c_str()));
+    p.turn(kPreset, -9);
+    ok(p.value(kPreset) == "YOUR OWN" && !memcmp(&mine, &p.slots(), sizeof mine), "and going back brings it back");
+    p.turn(kPreset, 1);
+    p.rest(2000);
+    p.turn(kEffect, 2);
+    p.rest(2000);
+    p.turn(kPlace, 1);
+    ok(p.in(1).effect != LaneRoom && p.in(1).effect != core::kNoUnit, "a preset, two effects on, another place, with rests between");
+    p.press(Key::SongK);
+    ok(!memcmp(&mine, &p.slots(), sizeof mine), "one UNDO takes back the visit");
+}
+
+// An effect that can't be had: its place dark, why, and the one before it plays on
+void darkOnes() {
+    Player p;
+    bassSong(p);
+    p.r.holds(1, 0, LaneAmp);
+    p.r.holds(kOther, 0, LaneAmp);
+    p.r.holds(kBass, 0, LaneCrush);
+    p.press(Key::ModK);
+    p.press(Key::Ok);
+    const fx::lane::Settings was = p.slots();
+    const SlotPages& s = p.r.ui->slotPages();
+    p.turn(kEffect, 1);
+    p.rest(400);
+    ok(p.value(kEffect) == "AMP" && s.darkFor().id == Toast::AmpsTaken && s.onShow()->id == LaneAmp, "a third amp is shown, and dark");
+    ok(!memcmp(&was, &p.slots(), sizeof was), "and the crush plays on");
+    ok(p.cell(kPreset).dis && p.cell(kModel).dis && p.cell(kPreset).why == Toast::AmpsTaken, "its presets say why too");
+    p.turn(kPlace, 1);
+    ok(!memcmp(&was, &p.slots(), sizeof was), "PLACE does not move the one that is not on show");
+    p.press(Key::SongK);
+    ok(!s.darkFor() && p.value(kEffect) == "CRUSH" && !memcmp(&was, &p.slots(), sizeof was), "UNDO: back at the crush, and nothing before it is undone");
+    p.turn(kEffect, 1);
+    p.rest(400);
+    p.press(Key::Ok);
+    ok(!s.choosing() && !s.darkFor() && p.toast() == "BOTH AMPS IN USE", "three bars on it: the crush's own knobs, and why: " + p.toast());
+    p.r.pj->sounds[1].slots.rec[0].effect = core::kNoUnit;
+    p.press(Key::Ok);
+    p.turn(kEffect, 1);
+    p.rest(400);
+    ok(p.in(0).effect == LaneAmp, "an amp given back can be had");
+}
+
+void tempKeepsSetup() {
+    Player p;
+    p.press(Key::ModK);
+    p.choose("DELAY");
+    const int16_t wet = p.in(0).v[fx::lane::WET], model = p.in(0).v[fx::lane::MODEL];
+    p.r.ui->keyDown(Key::StepK);
+    p.rest(400);
+    p.turn(kWet, wet > 500 ? -9 : 9);
+    ok(p.in(0).v[fx::lane::WET] != wet, "TEMP: WET turned");
+    p.turn(kModel, 1);
+    p.turn(kPlace, 1);
+    p.r.ui->keyUp(Key::StepK);
+    p.rest(400);
+    ok(p.in(1).effect == LaneDelay && p.in(1).v[fx::lane::MODEL] != model, "let go, MODEL and PLACE stay where they were put");
+    ok(p.in(1).v[fx::lane::WET] == wet, "and WET goes home, wherever its effect stands");
+}
+
+void offInAGround() {
+    Player p;
+    bassSong(p);
+    const std::vector<float> dry = render(*p.r.pj);
+    p.r.holds(kBass, 0, LaneCrush);
+    p.press(Key::ModK);
+    ok(apart(dry, render(*p.r.pj)) > -20.0f, "a crush is heard");
+    p.r.shiftKey(Key::Ok);
+    ok(p.r.ui->slotPages().offHere() && apart(dry, render(*p.r.pj)) < -60.0f, "SHIFT + the three bars: off in this Ground, and the bass is dry");
+    p.turn(kPlace, 0);
+    p.press(Key::Ok);
+    p.turn(kPlace, 1);
+    ok(p.r.ui->slotPages().offHere(), "moved, it stays off");
+    p.choose("DELAY");
+    ok(!p.r.ui->slotPages().offHere(), "another effect in its place is heard");
+    p.choose("CRUSH");
+    ok(p.r.ui->slotPages().offHere(), "and turned back, it is off again");
+}
+
+void stepLocks() {
+    Player p;
+    bassSong(p);
+    p.r.holds(kBass, 1, LaneCrush);
+    const std::vector<float> same = render(*p.r.pj);
+    p.press(Key::ModK);
+    const fx::lane::Record song = p.in(1);
+    p.r.ui->ps.openLock(p.r.tp.pat, kBass, 0);
+    p.turn(kWet, song.v[fx::lane::WET] > 500 ? -90 : 90);
+    ok(p.cell(kWet).lock && !p.cell(0).lock, "a step's lock: the knob it holds is marked");
+    ok(!memcmp(&song, &p.in(1), sizeof song), "the song's own value stays");
+    ok(p.ground().nLocks == 1 && p.ground().locks[0].key == slotLockKey(p.slots().places()[1], fx::lane::WET), "one lock, the record's");
+    ok(apart(same, render(*p.r.pj)) > -40.0f, "and it is heard");
+    p.press(Key::Ok);
+    for (const int i : {kEffect, kModel, kPreset, kPlace}) ok(p.cell(i).dis, "which effect, its model, preset and place are the lane's, no step's");
+    p.turn(kEffect, 1);
+    p.rest(400);
+    ok(p.in(1).effect == LaneCrush, "so EFFECT does nothing there");
+    p.r.ui->ps.closeLock();
+    p.turn(kPlace, 1);
+    ok(p.in(2).effect == LaneCrush && p.ground().locks[0].key == slotLockKey(p.slots().places()[2], fx::lane::WET), "a lock goes along when its effect moves");
+    p.choose("ROOM");
+    ok(p.ground().nLocks == 0, "another effect: the old one's locks are gone");
+    p.press(Key::SongK);
+    ok(p.in(1).effect == LaneCrush && p.ground().nLocks == 1 && p.ground().locks[0].key == slotLockKey(p.slots().places()[1], fx::lane::WET), "and UNDO brings both back, to the place the visit began at");
+}
+
+// What an effect left behind in the song (its steps' locks in any Ground, its movers, where it is off) is there again when the hand comes back to it, and
+// a key pressed at once is no gesture between the two
+void comesBackWhole() {
+    Player p;
+    p.r.holds(kBass, 1, LaneRoom);
+    p.r.holds(kBass, 0, LaneCrush);
+    p.press(Key::ModK);
+    p.press(Key::Right);
+    const int record = p.slots().places()[1];
+    for (const int g : {0, 2}) for (int step = 0; step < 16; step += 4)
+        for (const int value : {(int)fx::lane::WET, 2}) setLock(p.r.pj->grounds[g], stepPos(kBass, step), slotLockKey(record, value), (int16_t)(100 + step + value));
+    setLock(p.r.pj->grounds[2], stepPos(kBass, 4), slotLockKey(p.slots().places()[0], 2), 7);   // (the crush's)
+    p.r.pj->grounds[1].laneFxOff |= laneFxBit(kBass, record);
+    Mover& m = p.r.pj->sounds[kBass].movers[1];
+    m.source = moverWave((audio::Wave)0);
+    m.target = slotTarget(record, 1);
+    m.depth = 500;
+    m.rate = 96;
+    p.r.ui->undoing().start();   // (written here, not by a hand)
+    p.press(Key::Ok);
+    const auto was = std::make_unique<Project>(*p.r.pj);
+    const auto same = [&] { return !memcmp(was.get(), p.r.pj, sizeof(Project)); };
+    const int undos = p.r.ui->undoing().undos();
+    p.turn(kEffect, 1);
+    p.rest(400);
+    ok(p.in(1).effect != LaneRoom && !moved(p.r.pj->sounds[kBass].movers, cap::kMovers, slotTarget(record, 1)) && p.r.pj->grounds[2].nLocks == 1, "another effect: none of what was the first one's");
+    p.turn(kEffect, 1);
+    p.rest(400);
+    p.turn(kEffect, -2);
+    p.turn(kEffect, -1);
+    p.rest(400);
+    p.choose("ROOM");
+    ok(same(), "and back at the first: the song as it was, its locks, movers and marks with it");
+    p.turn(kEffect, 1);
+    p.rest(200);
+    ok(p.in(1).effect != LaneRoom, "landed");
+    p.r.key(Key::Ok);   // (at once)
+    const auto then = std::make_unique<Project>(*p.r.pj);
+    p.rest(2000);
+    ok(p.r.ui->undoing().undos() == undos + 1 && p.r.ui->undoing().late() == 0, "a key straight after is no step of UNDO");
+    p.press(Key::SongK);
+    ok(same(), "one UNDO brings all of it back");
+    p.r.shiftKey(Key::SongK);
+    p.rest(400);
+    ok(!memcmp(then.get(), p.r.pj, sizeof(Project)), "and one REDO");
+}
+
+void severalLanes() {
+    Player p;
+    p.r.holds(kBass, 0, LaneCrush);
+    p.r.holds(kOther, 2, LaneCrush);
+    p.r.holds(1, 0, LaneDelay);
+    p.press(Key::ModK);
+    const fx::lane::Record delay = p.in(0, 1);
+    const int16_t bass = p.in(0).v[2], other = p.in(2, kOther).v[2];
+    p.r.ui->layerDown(1);
+    p.r.ui->layerDown(kOther);
+    p.r.ui->layerDown(kBass);
+    p.rest(400);
+    p.turn(0, 5);
+    ok(p.in(0).v[2] != bass && p.in(2, kOther).v[2] != other, "several lanes held: a knob turns each that holds the effect, wherever it stands");
+    ok(!memcmp(&delay, &p.in(0, 1), sizeof delay), "and leaves the others");
+    const int16_t together = p.in(2, kOther).v[2];
+    p.press(Key::Ok);
+    p.turn(kPreset, 1);
+    ok(p.in(2, kOther).v[2] == together, "PRESET turns only the lane on show");
+    for (const int l : {1, kOther, kBass}) p.r.ui->layerUp(l);
+    p.press(Key::Ok);
+    p.turn(0, -5);
+    ok(p.in(2, kOther).v[2] == together, "let go, a knob is one lane's again");
+}
+
+void copiesToAnotherLane() {
+    Player p;
+    p.r.holds(kBass, 0, LaneAmp);
+    p.press(Key::ModK);
+    p.turn(0, 7);
+    const fx::lane::Record amp = p.in(0);
+    p.press(Key::Copy);
+    p.tapLane(kOther);
+    p.press(Key::Paste);
+    ok(!memcmp(&amp, &p.in(0, kOther), sizeof amp), "C and P take an effect to another lane");
+}
+}  // namespace
+
+int main() {
+    ok(fx::lane::count() < 16, "room in the picker for every effect (SlotPages.h kMostEffects)");
+    delayBeforeACrush();
+    landsAtRest();
+    undoTakesItBack();
+    oneVisit();
+    darkOnes();
+    tempKeepsSetup();
+    offInAGround();
+    stepLocks();
+    comesBackWhole();
+    severalLanes();
+    copiesToAnotherLane();
+    printf("slot pages: %d checks, %d failed\n", checks, fails);
+    return fails != 0;
+}

@@ -47,6 +47,7 @@ DBOY_COLD inline LockLoss landKit(Project& pj, Transport& tp, const Kit& k, int 
         knobsVoidLane(tp.knobs, lane);
         tp.cards.unbase(pj);
         putKitSound(pj.sounds[lane], k.sounds[lane]);
+        lanes |= dropLaneEffects(pj, lane);   // (the hand may have put in the last one since)
     } else {
         for (int l = 0; l < cap::kLanes; ++l) putKitSound(pj.sounds[l], k.sounds[l]);
         pj.fx = k.fx;

@@ -41,7 +41,7 @@ file(GLOB PLAT_SRCS CONFIGURE_DEPENDS ${PLAT}/Src/*.c)
 # What is left of the CATHODE DSP fork (firmware/dsp/, see THIRD_PARTY_NOTICES): the AMP and REVERB effects' cores and what they use.
 set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
 set(DSP_FX_SRCS ${DSP_DIR}/src/GampEffect.cpp ${DSP_DIR}/src/ReverbCore.cpp ${DSP_DIR}/src/EnvelopeFollower.cpp
-    ${DSP_DIR}/src/Oversampler.cpp ${DSP_DIR}/src/Svf.cpp)
+    ${DSP_DIR}/src/Svf.cpp)
 file(GLOB APP_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*/*.cpp)
 # The redesign's folders (src/core, src/worlds, src/engines) are in APP_SRCS by this glob: a new world or engine is a file in its folder.
 # Worlds are integer-only (#pragma GCC poison float double); engines are DSP and take the single-precision literals below.
@@ -97,7 +97,7 @@ target_include_directories(dboy_cathode.elf PRIVATE
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
 # Card builds play the runs that NEMRUN.TXT names (board/Session.h). OFF: compiled in every build, but not linked, which is 13 KB of flash.
 option(DBOY_BOARD_SESSION "Card builds: play the runs NEMRUN.TXT names" OFF)
-set(DBOY_CARD_BUILD "" CACHE STRING "Card builds: A, B or C, a build after the first on a card that compares them")
+set(DBOY_CARD_BUILD "" CACHE STRING "Card builds: A to D, a build after the first on a card that compares them")
 if(DBOY_SEQ_CYCLES OR DBOY_RECOVERY_DRILL OR DBOY_CRASH_DRILL)   # of no use without a session
     set(DBOY_BOARD_SESSION ON)
 endif()
@@ -107,7 +107,6 @@ target_compile_definitions(dboy_cathode.elf PRIVATE
     DBOY_CARD_BUILD="${DBOY_CARD_BUILD}"
     DBOY_BOARD_SESSION=$<BOOL:${DBOY_BOARD_SESSION}>   # the runner itself (board/Session.h kBoardSessions)
     FX_HALF_RATE=1   # the reverb and delay cores at half the sample rate (fx/FxUtil.h; the owner's choice, 2026-10-29)
-    NEMESIS_FORK_EXACT=1   # the AMP's oversampler (nemesis/dsp/ForkConfig.h)
     NEMESIS_FORK_APPROX=1
     NEMESIS_DSP_FLOAT=1   # single precision: the M7 does it in hardware (nemesis/dsp/Real.h)
     NEMESIS_DSP_FAST_MATH=1   # nemesis/dsp/FastMath.h in place of newlib's
@@ -257,7 +256,7 @@ if(DBOY_FINDS)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=1)
 endif()
 
-# What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts and rarely read tables, always.
+# What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # With the options also code that only the main loop runs, run from there. PACKED_BYTES is one MPU region, so a power of two;
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 option(DBOY_PACKED_CODE "Pack the drawing code in flash and run it from SDRAM (K10 passed)" ON)
@@ -276,13 +275,14 @@ if(DBOY_PACKED_CODE)
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
     # Its files are linked last. The linker keeps an inline function in the first object that has it, so one that code outside the list
-    # uses too, an interrupt's above all, stays in flash with that code. (That is GNU ld with COMDAT groups; LTO would keep no such order.)
+    # uses too, an interrupt's above all, stays in flash with that code. A file listed by function keeps
+    # its place: its inline functions stay in flash with the rest of it. (That is GNU ld with COMDAT groups; LTO would keep no such order.)
     get_target_property(_all dboy_cathode.elf SOURCES)
     set(_choice "")
     foreach(_p ${_packed})
         file(READ ${_p} _text)
         string(APPEND _choice "${_text}")
-        file(STRINGS ${_p} _lines REGEX "^ *\\*/src/.*\\(")
+        file(STRINGS ${_p} _lines REGEX "^ *\\*/src/.*\\(\\.text ")
         foreach(_l ${_lines})
             string(REGEX REPLACE "^ *\\*/(src/[^(]*)\\(.*" "\\1" _g "${_l}")
             string(REGEX REPLACE "(\\.cpp\\.)?\\*$" "" _g "${_g}")
@@ -294,7 +294,7 @@ if(DBOY_PACKED_CODE)
     list(REMOVE_ITEM _all ${_last})
     set_property(TARGET dboy_cathode.elf PROPERTY SOURCES ${_all} ${_last})
 else()
-    set(PACKED_BYTES 131072)
+    set(PACKED_BYTES 262144)
     file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "")
 endif()
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
@@ -327,6 +327,6 @@ target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)
 
 add_custom_command(TARGET dboy_cathode.elf POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary -R .packed dboy_cathode.elf dboy_cathode.bin
+    COMMAND ${CMAKE_OBJCOPY} -O binary -R .itcm -R .packed dboy_cathode.elf dboy_cathode.bin
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/pack_image.py dboy_cathode.elf
     COMMENT "Raw application image (flash at 0x08020000)")
