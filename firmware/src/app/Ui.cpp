@@ -1967,7 +1967,7 @@ void Ui::saveSlot() {
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
     memcpy(pj_.name, name.c_str(), name.size() < (int)sizeof(pj_.name) - 1 ? (size_t)name.size() : sizeof(pj_.name) - 1);
-    if (tp_.song.loud) pj_.loud = tp_.song.loud;   // (it has played long enough to know)
+    if (tp_.song.loud) pj_.loud = tp_.song.loud;   // (it has played long enough, with all its lanes, to know)
     while (!card_.saveSlot(i, clean())) {
         const Toast why = cardFailure();
         do ++i; while (i < kCardSlots && cardSlots_.has(i));
