@@ -13,10 +13,10 @@
 namespace fx {
 namespace lane {
 
-extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter;
+extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator;
 
 // The registry: append a row, in the order the choosing face lists them.
-static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter};
+static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter, &kResonator};
 int count() { return (int)(sizeof(kEffects) / sizeof(kEffects[0])); }
 const EffectDesc* at(int i) { return kEffects[i]; }
 const EffectDesc* find(UnitId id) {
@@ -55,6 +55,13 @@ float peakOf(const float* l, const float* r, int n) {
     return p;
 }
 }  // namespace
+
+DBOY_COLD float LaneChain::level(int record, int k) const {
+    const Unit* const u = slot_[record].u;   // (once, as in sweep())
+    const EffectDesc* const d = u ? u->d : nullptr;
+    const float at = d && d->level && !slot_[record].asleep ? d->level(u->state, k) : 0.0f;
+    return at >= 0.0f ? fminf(at, 1.0f) : 0.0f;
+}
 
 DBOY_COLD float LaneChain::sweep(int record) const {
     const Unit* const u = slot_[record].u;   // (once: the interrupt may give it back meanwhile, and the units themselves stay where they are)

@@ -12,6 +12,7 @@
 #include "../core/IdList.h"
 #include "fx/FxAmp.h"
 #include "fx/lane/LaneFx.h"
+#include "fx/lane/Resonator.h"
 
 using namespace fx::lane;
 
@@ -605,6 +606,88 @@ int main(int argc, char** argv) {
             printf(" dB\n");
         }
         ok(notched, "PHASER takes three notches out, FEEDBACK lifts what is between, and the bass keeps its level");
+    }
+    {   // RESONATOR rings the chord of the song's key, in every scale; RING is the time to -60 dB; a page can read each string
+        const EffectDesc& d = *find(core::unit::LaneResonator);
+        const int kNote = kOwn, kChord = kOwn + 1, kRingAt = kOwn + 2, kCut = kOwn + 5, kSeventh = 5, kTriad = 4;   // count-ok: its values, two of its chords
+        alignas(8) unsigned char state[cap::kFxStateBytes];
+        std::vector<uint32_t> line(cap::kFxLineBytes / sizeof(uint32_t));
+        int16_t v[cap::kFxValues];
+        const auto ring = [&](const Song& song, float seconds, std::vector<float>* heard = nullptr) {   // a burst of noise, and what comes of it
+            std::memset(state, 0, sizeof state);
+            std::fill(line.begin(), line.end(), 0u);
+            d.start(state, line.data(), kSr);
+            d.set(state, v, song);
+            Sound out;
+            uint32_t rng = 7;
+            for (int b = 0; b < (int)(seconds * kSr) / kBlock; ++b) {
+                float l[kBlock], r[kBlock];
+                for (int i = 0; i < kBlock; ++i) { rng = rng * 1664525u + 1013904223u; l[i] = r[i] = b < 12 ? 0.3f * (float)(int32_t)rng * (1.0f / 2147483648.0f) : 0.0f; }   // count-ok: 9 ms
+                d.process(state, line.data(), l, r, l, r, kBlock);
+                for (int i = 0; i < kBlock; ++i) out.push_back(0.5f * (l[i] + r[i]));
+                if (heard) for (int k = 0; k < kStrings; ++k) heard->push_back(d.level(state, k));
+            }
+            return out;
+        };
+        const auto strength = [&](const Sound& x, double hz) {
+            double a = 0, q = 0;
+            const int from = 4410, n = (int)x.size() - from;
+            for (int i = 0; i < n; ++i) {
+                const double h = 0.5 - 0.5 * std::cos(6.283185307 * i / n), w = 6.283185307 * hz / kSr * i;
+                a += h * x[from + i] * std::cos(w);
+                q += h * x[from + i] * std::sin(w);
+            }
+            return a * a + q * q;
+        };
+        const auto hzOf = [](double note) { return 440.0 * std::pow(2.0, (note - 69.0) / 12.0); };
+        double worst = 0;
+        bool chords = true;
+        for (int m = 0; m < d.nModels; ++m)
+            for (int note : {-7, 0, 9})
+                for (const Song song : {Song{120.0f, 0, 2}, Song{120.0f, 9, 1}, Song{120.0f, 3, 11}}) {   // C MINOR, A MAJOR, D# MIN PENT
+                    defaults(d, v);
+                    v[MODEL] = (int16_t)m;
+                    v[kNote] = (int16_t)note;
+                    v[kChord] = kSeventh;
+                    v[kRingAt] = 800;
+                    v[kCut] = 0;
+                    const Sound x = ring(song, 2.0f);
+                    uint8_t notes[kStrings];
+                    stringNotes(v, song, notes);
+                    for (const uint8_t n : notes) {
+                        double best = 0, at = 0;
+                        for (int c = -30; c <= 30; c += 2) { const double e = strength(x, hzOf(n + c * 0.01)); if (e > best) { best = e; at = c; } }
+                        worst = std::max(worst, std::fabs(at));
+                        chords = chords && best > 100.0 * strength(x, hzOf(n + 0.5));   // it stands clear of the crack beside it
+                    }
+                }
+        printf("     its strings: at most %.0f cents off\n", worst);
+        ok(chords && worst <= 4.0, "RESONATOR's strings sound the notes its page shows, in tune");
+        defaults(d, v);
+        v[kChord] = kTriad;
+        uint8_t minor[kStrings], major[kStrings], none[kStrings];
+        stringNotes(v, {120.0f, 9, 2}, minor);
+        stringNotes(v, {120.0f, 9, 1}, major);
+        stringNotes(v, {120.0f, 9, 0}, none);
+        ok(minor[0] == 57 && minor[1] == 60 && minor[2] == 64 && minor[3] == 69 && major[1] == 61 && !std::memcmp(major, none, sizeof none), "TRIAD is the key's own chord: A C E in A MINOR, A C# E in A MAJOR and with no scale");
+        bool rings = true;
+        for (int m = 0; m < d.nModels; ++m)
+            for (int at : {300, 600, 900}) {
+                defaults(d, v);
+                v[MODEL] = (int16_t)m;
+                v[kRingAt] = (int16_t)at;
+                const float want = expo(at, 0.08f, 8.0f);
+                std::vector<float> heard;
+                const Sound x = ring({}, want + 0.5f, &heard);
+                const auto energy = [&](int from) { double e = 1e-20; for (int i = from; i < from + 1600; ++i) e += x[i] * x[i]; return e; };
+                const int from = 2205, span = (int)(0.5f * want * kSr);
+                const float got = 0.5f * want * 60.0f / (float)(10.0 * std::log10(energy(from) / energy(from + span)));
+                printf("     %s RING %d: %.2f s, measured %.2f s\n", d.params[MODEL].list[m], at, want, got);
+                float most = 0.0f;
+                for (const float h : heard) most = std::max(most, h);
+                rings = rings && got > 0.6f * want && got < 1.4f * want && most > 0.02f && most < 1.0f && heard.back() < 0.1f * most;
+            }
+        ok(rings, "RESONATOR rings as long as RING says, and each string's level goes with it");
     }
     {   // BITS works from the start of its travel
         const EffectDesc* crush = find(core::unit::LaneCrush);

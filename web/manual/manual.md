@@ -496,6 +496,7 @@ To turn a knob for several lanes together, hold their lane keys. The page stays 
 {{knobs:FX/AMP}}
 {{knobs:FX/PHASER}}
 {{knobs:FX/STUTTER}}
+{{knobs:FX/RESONATOR}}
 
 ### Make an effect move
 An effect's knobs go wherever a sound's knobs go. Set a delay's `WET` to nothing, lock it higher on one step, and one snare gets the echo while the rest stay dry ({{ref:step}}). Turn one while you record the song, and the turn is kept ({{ref:song}}). Teach it to a controller ({{ref:midi}}).

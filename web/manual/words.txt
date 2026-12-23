@@ -148,6 +148,15 @@ SPEED: As it was, at half speed, backwards, slowing down or picking up.
 FADE: How much softer each time.
 TONE: How bright what comes again is.
 
+[FX RESONATOR]
+WET: How much of it you hear, against the sound as it came in.
+NOTE: How high its strings are tuned. They stay in the song's key.
+CHORD: The notes the four strings make together, from one note to a wide chord.
+RING: How long the strings go on after a hit.
+TONE: How bright they ring.
+WIDTH: How far the strings spread from left to right.
+LOW CUT: Takes the low end out of the ringing, so a kick stays clear.
+
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.
 RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.

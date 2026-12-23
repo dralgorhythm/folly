@@ -86,6 +86,8 @@ class HostServices : public app::Services {
     app::MoverNow moverNows[cap::kMovers];   // what the MOD page shows the selected lane's movers giving out
     app::MoverNow moverNow(int, int i) override { return moverNows[i]; }
     float sweepNow = 0.5f;   // where PHASER has its sweep, for its page
+    float levelNow = 0.0f;   // how strong each of RESONATOR's strings sounds
+    float slotLevel(int, int, int) override { return levelNow; }
     float slotSweep(int, int) override { return sweepNow; }
     uint8_t restingNow[cap::kLanes] = {};   // the effects the load control holds off, a bit a record, for FX
     uint8_t slotsResting(int lane) override { return restingNow[lane]; }

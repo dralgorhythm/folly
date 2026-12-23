@@ -109,6 +109,18 @@ struct Stutter {
 };
 void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint32_t nowMs, const Stutter& to);
 
+// RESONATOR, core::unit::Sill and its cast (tools/art/window_sill.py): four old bottles on a window sill in the evening, one for each note that rings. A bottle fills with
+// the lane's colour as its note sounds, and throws that light over the table. CHORD is how tall each is, tall is low; NOTE is the water in all of them, more is higher.
+// RING is how far the light reaches, TONE the sun, WIDTH how far they stand apart, LOW CUT takes the curtain up, and STRINGS are bottles, PIPES tubes.
+struct Sill {
+    static constexpr int kBottles = 4;
+    float level[kBottles] = {};       // 0..1: how strong each sounds now
+    int up[kBottles] = {0, 4, 7, 12}; // semitones over the lowest, NOTE left out
+    float note = 0.33f, ring = 0.5f, tone = 0.8f, width = 0.5f, lowCut = 0.0f, wet = 0.5f;   // each 0..1 on its travel
+    bool pipes = false;
+};
+void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float dtMs, const Sill& to, const Moves& moves);
+
 }  // namespace scenes
 }  // namespace gfx
 
