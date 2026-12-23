@@ -1646,7 +1646,6 @@ void Ui::loadPlaying(int i) {
     n.bar = tp_.gstep / cap::kStepsPerBar;
     if (i < 0) {   // (the firmware's own: nothing can go wrong with it)
         makeFactoryProject(i + kFactoryProjects, next, card_.kits());
-        next.loud = SongSwapLog::kFactory;
     } else {
         // read first: a slot that cannot be read changes nothing, and what plays plays on
         int missing = 0;
@@ -1836,7 +1835,7 @@ void Ui::loaded() {
     syncLoaded();
     engine_.stopAllSound();
     tp_.song.match = 0;   // (a song loaded while stopped plays as it was saved)
-    tp_.song.loud = 0;
+    tp_.song.loud = tp_.song.set = 0;
     tp_.song.fresh = (uint8_t)(tp_.song.fresh + 1);
     tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
     rowMode_.songLoaded();
