@@ -57,7 +57,7 @@ Glide gGlide;
 void go(float& v, float to, float way) { v += (to - v) * way; }
 template <typename T>
 void goBy(T& v, float to, float way) {   // (in whole numbers: at least one, so that it arrives)
-    if (way <= 0.0f) return;   // (the same moment again is the same picture)
+    if (way <= 0.0f) return;
     const float by = (to - (float)v) * way;
     v = (T)((float)v + (fabsf(by) >= 1.0f ? truncf(by) : fabsf(to - (float)v) < 1.0f ? to - (float)v : by < 0.0f ? -1.0f : 1.0f));
 }
@@ -71,14 +71,25 @@ void bend(uint8_t* h, uint32_t runMs) {
         const bool threes = gGlide.repeat < 0.0f;
         const int first = threes ? 3 : 2, most_ = threes ? 6 : 8, stop = much < 4.0f ? (int)much : 3;
         const auto across = [&](int k) { const int n = first << k; return n < most_ ? n : most_; };
-        const auto at = [&](int x, int times) {
-            const int i = x * times % kAcross;
-            int most = 0;
-            for (int k = 0; k < times; k += 2) most = i + k < kAcross && was[i + k] > most ? was[i + k] : most;   // (its peaks stay)
-            return (float)most;
+        const auto once = [&](int times, uint8_t* to) {   // one of them: its peaks stay
+            for (int x = 0; x * times < kAcross; ++x) {
+                const int i = x * times, end = i + times < kAcross ? i + times : kAcross;
+                int most = was[i];
+                for (int k = i + 2; k < end; k += 2) most = was[k] > most ? was[k] : most;
+                to[x] = (uint8_t)most;
+            }
         };
-        const float on = soft(much - (float)stop), fall = 0.88f * unit((much - (threes ? 2.0f : 3.0f)) * (threes ? 0.5f : 1.0f));
-        for (int x = 0; x < kAcross; ++x) h[x] = (uint8_t)nearest(scenes::between(at(x, stop ? across(stop - 1) : 1), at(x, across(stop)), on) * (1.0f - fall * (float)(x * most_ / kAcross) / (float)(most_ - 1)));
+        const int from = stop ? across(stop - 1) : 1, to = across(stop);
+        uint8_t *const a = was + kAcross, *const b = a + kAcross;
+        static_assert(sizeof gColumns.pick >= 2 * kAcross + kAcross / 2, "the row, one of what it was, one of what it becomes");
+        once(from, a);
+        once(to, b);
+        const int on = part(soft(much - (float)stop));
+        const float fall = 0.88f * unit((much - (threes ? 2.0f : 3.0f)) * (threes ? 0.5f : 1.0f));
+        for (int x = 0; x < kAcross; ++x) {
+            const int low = 255 - part(fall * (float)(x * most_ / kAcross) / (float)(most_ - 1));
+            h[x] = (uint8_t)(((a[x * from % kAcross / from] * (255 - on) + b[x * to % kAcross / to] * on) * low + 32512) / 65025);
+        }
     }
     if (const float tape = gGlide.tape; fabsf(tape) > 0.005f) {
         memcpy(was, h, kAcross);
@@ -231,11 +242,11 @@ struct Lane {
     void mist(Stage& stage, float amount) {
         if (amount <= 0.0f) return;
         for (int n = 1; n <= kMists; ++n) {
-            const float shown = soft(3.6f * (amount - 0.26f * (float)(n - 1)) + 0.25f) * unit(4.0f * amount);   // thin and few, then thick and high
+            const float shown = soft(3.6f * (amount - 0.26f * (float)(n - 1)) + 0.25f) * unit(10.0f * amount);   // thin and few, then thick and high
             if (shown < 0.05f) continue;
             for (int i = 0; i < kSpan; ++i) a[i] = heard.rest(2 * i) + (add ? add[i] : 0.0f);
             blur(a, 7);
-            for (int i = 0; i < kSpan; ++i) a[i] = shown * (2.0f + 11.0f * amount + 4.5f * gKept.room) * unit((a[i] + 64.0f) / 26.0f);
+            for (int i = 0; i < kSpan; ++i) a[i] = shown * (3.5f + 10.0f * amount + 4.5f * gKept.room) * unit((a[i] + 86.0f) / 14.0f) * (0.45f + 0.55f * unit((a[i] + 64.0f) / 26.0f));   // (a quiet lane has its mist too)
             cut(a, kSpan, {}, h);
             stage.bank(h, kBase - 9 - nearest((9.0f + 6.0f * amount) * (float)n), n, p.moves.runMs, mix(0xecc4c8, 0xfce6d8, 41 * (n - 1)));   // count-ok: a step up the stage, in art pixels
         }
@@ -262,7 +273,7 @@ void play(Canvas& cv, const Heard& heard, const Play& p) {
     s.mist(stage, s.room);
     sparks(cv, s.front, s.hot, p.moves.runMs);
     if (s.rail) bar(cv, s.rail, p.c, s.front);
-    cats(cv, p.moves, 0.5f);
+    cats(cv, p.moves, 0.5f, heard.dtMs());
 }
 
 void openWith(const Ensemble& ten, int lane, float was[kSpan]) { for (int i = 0; i < kSpan; ++i) was[i] = ten.at(lane, i); }
@@ -354,7 +365,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     if (!w.all) sparks(cv, s.front, s.hot, w.play.moves.runMs);
     if (s.rail && !w.all) bar(cv, s.rail, w.play.c, s.front);
     if (w.all && rail) bar(cv, rail, kGold, nullptr);
-    cats(cv, w.play.moves, (float)w.picked / (float)(kLanes - 1));
+    cats(cv, w.play.moves, (float)w.picked / (float)(kLanes - 1), ten.dtMs());
 }
 
 }  // namespace theatre

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The effects' place: a paper theatre at sunset. python3 paper_theatre.py OUT.png, then tools/bake_backdrop.py OUT.png tests/board/backdrops/theatre.nbd
-Only what stands still is here: sky, far hills, curtain, the front of the stage, two cats in the first row. The sun and every mountain are drawn live
+Only what stands still is here: sky, far hills, curtain, the front of the stage. The sun, every mountain and the two cats in the first row are drawn live
 (firmware/src/gfx/scenes/Theatre.cpp). They go behind the colours of FRONT, column by column, so those must reach up from the stage without a gap; and the
 curtain's three tones are looked for by value and painted over in the lane's colour, so keep them as Theatre.cpp has them."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
@@ -10,13 +10,6 @@ HILLS = [0xd68c84, 0xa87084, 0xe2b49c, 0xc4a292]
 FRONT = [0x5a5a5a, 0x7a7a7a, 0x3a3a3a, 0xf4c868, 0xd69654, 0x1a1222]   # the curtain's cloth, lit, in shade; its gold hem; the stage's edge; the dark
 CLOTH, LIT, SHADE, HEM, EDGE, DARK = range(10, 16)
 BASE = 141   # the stage's edge
-def cat(p, cx, by, s):
-    """from behind: it listens. Its head and its tail move, so Theatre.cpp draws them (cats)"""
-    body = p.ell(cx + .5, by + 1, 14 * s, 13 * s)
-    body |= p.poly([(cx - 5 * s, by - 13 * s), (cx + 6 * s, by - 13 * s), (cx + 13 * s, by - 7 * s), (cx + 17 * s, by), (cx - 16 * s, by), (cx - 12 * s, by - 7 * s)])   # its shoulders slope to the stage
-    body |= (np.cumsum(body, 0) > 0) & (p.yy < by)   # nothing shows through under a cheek
-    rim = (np.roll(body, -1, 0) | np.roll(body, 1, 1) | np.roll(body, -1, 1)) & ~body
-    p.m(rim & (p.yy < BASE + 2), EDGE); p.m(body, DARK)
 def paint():
     p = Pic(SKY + HILLS + FRONT); bay = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])[p.yy % 4, p.xx % 4] / 16.
     p.a[:] = np.clip(np.round(np.clip((p.yy - 20) / 88., 0, .999) * 5 + (bay - .5) * .9), 0, 5).astype(np.uint8)
@@ -29,6 +22,5 @@ def paint():
     fold = np.where(p.yy < 25, (p.xx // 5) % 4, (np.minimum(p.xx, W - 1 - p.xx) // 3) % 4); tone = np.array([SHADE, CLOTH, LIT, CLOTH])[fold]; p.a[m] = tone[m]
     p.m(p.edge(m, 1, 0) | p.edge(m, 0, 1) | p.edge(m, 0, -1), HEM, (p.xx > 0) & (p.xx < W - 1)); p.m(m & (p.yy > 98) & (p.yy < 104) & ((p.xx < side) | (p.xx >= W - side)), HEM)
     p.rect(0, BASE, W, BASE + 2, EDGE); p.rect(0, BASE + 2, W, H, DARK)
-    cat(p, 82, 146, 1.05); cat(p, 235, 147, .9)
     return p
 if __name__ == '__main__': paint().save(sys.argv[1])

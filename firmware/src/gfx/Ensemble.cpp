@@ -55,7 +55,7 @@ Ensemble::Ensemble(uint32_t nowMs, const float db[kLanes], bool playing) : db_(d
 }
 
 int Ensemble::due(int but) const {   // the one that waits longest, but a lane that just got louder by a hit goes first
-    if (dt_ <= 0.0f) return -1;   // (the same moment again is the same picture)
+    if (dt_ <= 0.0f) return -1;           // the same moment again: the same picture
     int best = -1;
     float most = 0.0f;
     for (int l = 0; l < kLanes; ++l) {
