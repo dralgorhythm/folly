@@ -64,6 +64,9 @@ body.tool .menubar{flex:none;max-width:none}
 body.tool main{flex:1;min-height:0;display:flex}
 body.tool #panelKeysHelp,body.tool #panelHint{font:400 16px/24px var(--read);color:var(--ink);flex:none}
 body.tool #toast{background:var(--ink);color:var(--paper);border:0;border-radius:var(--edge);font:400 17px/24px var(--read)}
+body.tool .strip .kept{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto}
+.kept button{font:inherit;color:inherit;background:none;border:0;padding:4px 0;min-height:32px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.kept button:disabled{display:none}
 .wide-note{display:none;background:var(--sun);padding:10px 20px}
 /* the panel fits the height it has, or the ten keys under it are off the screen on a short laptop or a phone on its side */
 @media (min-width:1001px),(orientation:landscape){

@@ -83,9 +83,9 @@ struct PanelState {
     //    lock, and layer keys 1-8 pick the locked cell instead of a lane. STEP carries a lock but edits it on its own step grid (a held turn edits the step
     //    itself, the layer keys page the grid), so STEP must stay out of this one or those grid gestures would misroute into lock editing.
     static bool modeHoldsLock(Mode m) { return m == Mode::Step || m == Mode::Sound || m == Mode::Fx; }
-    //  * modePlaysLanes    {Play, Sound, Listen, Browse, Fx}: HOME and the pages that shape a sound — a lane key plays the lane as it selects it. The others
-    //    (MIX and the lists) select in silence, so no hit strays into the song.
-    static bool modePlaysLanes(Mode m) { return m == Mode::Play || m == Mode::Sound || m == Mode::Listen || m == Mode::Browse || m == Mode::Fx; }
+    //  * modePlaysLanes    {Play, Sound, Listen, Browse, Fx, Mixer}: HOME, MIX and the pages that shape a sound — a lane key plays the lane as it selects it. The
+    //    others (the lists) select in silence, so no hit strays into the song.
+    static bool modePlaysLanes(Mode m) { return m == Mode::Play || m == Mode::Sound || m == Mode::Listen || m == Mode::Browse || m == Mode::Fx || m == Mode::Mixer; }
     static bool modeLocksOnPages(Mode m) { return m == Mode::Sound || m == Mode::Fx; }
 
     // ---- typed transitions for the lock (one owner, no raw field writes scattered across Ui and the modes)
