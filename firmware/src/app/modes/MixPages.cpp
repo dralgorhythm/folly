@@ -35,6 +35,7 @@ const MixPages::Knob* MixPages::knobs() const {
     static constexpr Knob kFilter[2][FxMode::kKnobs] = {   // count-ok: the page, and the level above it (so do the sends)
         {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, none, none, none, none, none, none},
         {{M, 0, nullptr}, none, none, none, none, none, none, none}};
+    static constexpr Knob kEq[] = {none, none, none, none, {F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, none};   // (the lane's own three stand over them: #1186)
     static constexpr Knob kComp[] = {{F, comp(1), nullptr}, {F, comp(2), nullptr}, {F, comp(3), nullptr}, {F, comp(4), nullptr},
                                      {F, comp(7), "LOW CUT"}, {F, comp(5), "MAKE-UP"}, none, {MixerMode::MixComp, 0, nullptr}};
     static constexpr Knob kPump[] = {{F, comp(kFxDuckSource), "PUSHED BY"}, {F, comp(kFxDuckRelease), "LENGTH"}, {F, comp(kFxFollow), nullptr}, {F, comp(kFxDuckDepth), "DEPTH"},
@@ -47,9 +48,10 @@ const MixPages::Knob* MixPages::knobs() const {
          {{M, 0, nullptr}, none, {F, reverb(4), nullptr}, {F, reverb(kReturn), nullptr}, none, none, none, none}},
         {{{F, chorus(0), nullptr}, {F, chorus(1), nullptr}, {F, chorus(2), nullptr}, {F, chorus(3), nullptr}, {F, chorus(4), nullptr}, {F, chorus(5), nullptr}, {F, chorus(6), "LOW CUT"}, share},
          {{M, 0, nullptr}, none, none, {F, chorus(kReturn), nullptr}, none, none, none, none}}};
-    static_assert(sizeof(kComp) == sizeof(kNone) && sizeof(kPump) == sizeof(kNone), "eight knobs a page");
+    static_assert(sizeof(kEq) == sizeof(kNone) && sizeof(kComp) == sizeof(kNone) && sizeof(kPump) == sizeof(kNone), "eight knobs a page");
     switch (page_) {
         case Filter: return kFilter[up_];
+        case Eq: return kEq;
         case Comp: return kComp;
         case Pump: return kPump;
         case SendA: case SendB: return kSend[view()][up_];
@@ -68,7 +70,7 @@ int MixPages::view() const {
 int MixPages::off() const { return page_ == SendA || page_ == SendB ? view() : page_ == Pump ? (int)OFF_DUCK : page_ == Filter ? (int)OFF_PUNCH : -1; }
 
 const char* MixPages::name() const {
-    static const char* const kNames[PAGES] = {"MIX", "FILTER", "COMP", "PUMP", "", ""};
+    static const char* const kNames[PAGES] = {"MIX", "FILTER", "EQ", "COMP", "PUMP", "", ""};
     return page_ == SendA || page_ == SendB ? fxViewName(view()) : kNames[page_];
 }
 
@@ -201,7 +203,7 @@ bool MixPages::key(Key k) {
 
 // CLEAR: what the title names, as a new song has it, but for its MODEL. The lane's own share stays: it is the lane's.
 void MixPages::reset() {
-    static constexpr struct { uint8_t from, n; } kOf[PAGES] = {{0, 0}, {kPunchAmount, 2}, {0, kFxParams}, {kFxDuckDepth, kCompValues - kFxDuckDepth}, {0, kFxParams}, {0, kFxParams}};   // count-ok: the page's stretch of its effect's values
+    static constexpr struct { uint8_t from, n; } kOf[PAGES] = {{0, 0}, {kPunchAmount, 2}, {kPunchLow, 3}, {0, kFxParams}, {kFxDuckDepth, kCompValues - kFxDuckDepth}, {0, kFxParams}, {0, kFxParams}};   // count-ok: the page's stretch of its effect's values
     const int v = view(), from = kOf[page_].from, n = kOf[page_].n;
     int16_t to[kCompValues];
     FxSettings def;

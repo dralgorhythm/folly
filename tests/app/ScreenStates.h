@@ -478,6 +478,7 @@ inline const ScreenStateList& screenStates() {
         {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Ok); r.ui->turn(0, 1); }},
         {"mix_repeat", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 1; r.mixPage(MixPages::Filter); r.ui->turn(0, 30); }},
         {"mix_tape", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 2; r.mixPage(MixPages::Filter); r.ui->turn(0, -30); }},
+        {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(6, -6); r.ui->turn(4, 5); }},
         {"mix_comp", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Comp); r.ui->turn(7, 60); r.ui->turn(0, -20); }},
         {"mix_pump", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.mixPage(MixPages::Pump); r.ui->turn(7, 40); }},
         {"mix_pump_by", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(0); r.ui->layerUp(0); r.mixPage(MixPages::Pump); }},   // the lane that pushes the others

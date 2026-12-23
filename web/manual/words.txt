@@ -183,6 +183,11 @@ WIDTH: The whole mix, from mono to extra wide.
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
 RESO: Rings at the filter's edge.
 
+[MIX EQ]
+LOW: Turns the bass of everything up or down.
+MID: The same for the middle.
+HIGH: The same for the top.
+
 [MIX COMP]
 THRESH: How loud the mix gets before it's held down.
 RATIO: How firmly it's held.

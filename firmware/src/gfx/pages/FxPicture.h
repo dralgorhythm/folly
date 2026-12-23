@@ -1,6 +1,7 @@
 #ifndef __GFX_PAGES_FX_PICTURE_H
 #define __GFX_PAGES_FX_PICTURE_H
 
+#include "gfx/Heard.h"
 #include "gfx/pages/Page.h"
 
 // The effects as pictures: every knob an effect has moves something drawn, and nothing drawn repeats a capsule's number. A picture fits any box
@@ -28,6 +29,8 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, uint32_t
 void drawDuck(Canvas& cv, const UiFrameState& f, float deep, float releaseMs, uint32_t source, uint32_t lane);
 // PUNCH's values `v` as what they make of the mix, from `left` to the right edge
 void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left);
+// What a page hears of a lane now, kSounds: of the mix. `page`: which page it is, so that another one starts from silence
+Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane);
 // The pages beside MIX (gfx/pages/MixPage.cpp, app/modes/MixPages.h)
 void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f);
 // drawEffect's for what a send slot can hold: a place (FxScene.cpp), at any size

@@ -68,11 +68,12 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
 // row in front, in the lane's colour, is the lane on show; the white one behind it is everything. A knob lifts its part of a row, and lights its valves.
 struct Eq {
     const theatre::Player* lanes = nullptr;    // cap::kLanes of them
-    int shown = 0;                             // -1: none, and everything's row stands in front alone
+    int shown = 0;                             // whose row stands in front, as `heard`
     float all[theatre::kTones] = {}, lane[theatre::kTones] = {};   // dB: LOW, MID, HIGH
     int turned = -1;                           // the knob being turned: 0..2 the lane's, 3..5 everything's
 };
-void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to, const Moves& moves);
+// `ten`, null: no lane is shown, `heard` is everything, and its row stands in front alone.
+void fountains(Canvas& cv, const Heard& heard, const Ensemble* ten, const Eq& to, const Moves& moves);
 
 // PHASER, core::unit::Lavender (tools/art/lavender.py): cloud shadows over a field of lavender. What a phaser takes out are notches, and each is a cloud's
 // shadow: low pitches left, high ones right, and the front row stands as tall as each pitch sounds and lower in the shade. RATE is the wind, seen in the

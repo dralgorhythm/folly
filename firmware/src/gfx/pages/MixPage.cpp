@@ -18,7 +18,7 @@ namespace gfx::page {
 
 namespace {
 constexpr uint32_t kGold = MixPages::kEverything;
-constexpr uint32_t kCompKey = 0x4d43u << 8, kPumpKey = 0x4d50u << 8;   // whose picture gfx::Heard keeps
+constexpr uint32_t kEqKey = 0x4d45u << 8, kCompKey = 0x4d43u << 8, kPumpKey = 0x4d50u << 8;   // whose picture gfx::Heard keeps
 
 void easedPunch(const Ui& ui, int16_t v[kPunchValues]) {
     memcpy(v, ui.project().fx.punch, sizeof(int16_t) * kPunchValues);
@@ -47,6 +47,17 @@ void drawFilter(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 // A lane as it sounds now, dB: from its meter (it stands after the fader)
 constexpr float kUnheard = -90.0f;
 float laneDb(const UiFrameState& f, int lane) { return 20.0f * log10f(f.level[lane] + 1e-5f); }
+
+// EQ, the long pool: the jets are the mix as it sounds. (The picked lane's own row stands in front of them once lanes have an EQ: #1186.)
+void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
+    constexpr int kFirst = FxMode::kKnobs / 2;   // count-ok: LOW's place
+    int16_t v[kPunchValues];
+    easedPunch(ui, v);
+    scenes::Eq e;
+    for (int i = 0; i < theatre::kTones; ++i) e.all[i] = toneDb(v[kPunchLow + i]);
+    if (f.active >= kFirst && f.active < kFirst + theatre::kTones) e.turned = theatre::kTones + f.active - kFirst;
+    scenes::fountains(cv, hear(ui, f, kEqKey, kSounds), nullptr, e, f.moves);
+}
 
 void easedComp(const Ui& ui, int16_t v[kCompValues]) {
     memcpy(v, ui.project().fx.comp, sizeof(int16_t) * kCompValues);
@@ -111,6 +122,7 @@ const Backdrop* mixBackdrop(const Ui& ui) {
     switch (p.page()) {
         case MixPages::Theatre: return nullptr;
         case MixPages::SendA: case MixPages::SendB: return views::backdropOf(kUnits[p.view()]);
+        case MixPages::Eq: return onStage(core::unit::Fountains);
         case MixPages::Comp: return onStage(core::unit::CiderPress);
         case MixPages::Pump: return onStage(core::unit::SunField);
         default: return views::backdropOf(core::unit::Sampler);
@@ -121,6 +133,7 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const MixPages& p = ui.mixPages();
     switch (p.page()) {
         case MixPages::Filter: drawFilter(cv, ui, f); break;
+        case MixPages::Eq: drawEq(cv, ui, f); break;
         case MixPages::Comp: drawPress(cv, ui, f); break;
         case MixPages::Pump: drawPump(cv, ui, f); break;
         default: drawFxScene(cv, ui, f, p.view(), {0, 0, kWidth, kHeight}); break;
