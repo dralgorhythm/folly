@@ -127,7 +127,7 @@ const Backdrop* findsBackdrop(const Ui&);              // ... as it is with noth
 void findLamp(Canvas&, const Ui&, int key, int cx, int cy, uint32_t);   // in the pill, over its lane key: lit when it is found
 #endif
 void drawSlots(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-const Backdrop* emptyBackdrop(const Ui&);   // a place that holds nothing yet (EmptyPlace.cpp)
+const Backdrop* emptyBackdrop();   // a place that holds nothing yet (EmptyPlace.cpp)
 void drawEmpty(Canvas&, const Ui&, const UiFrameState&);
 void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);

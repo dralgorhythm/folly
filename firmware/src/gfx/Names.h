@@ -12,7 +12,8 @@ namespace gfx::names {
 constexpr uint32_t kPaper = 0x14100c, kInk = 0xf2ead8;
 constexpr int kTopY = 62, kLine = 24, kPadX = 16;
 
-inline int upperWidth(app::Str<32>& t, const char* s) {
+template <int N>
+int upperWidth(app::Str<N>& t, const char* s) {
     t.clear();
     t.add(s);
     for (int i = 0; i < t.n; ++i) if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');

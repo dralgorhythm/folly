@@ -6,6 +6,7 @@
 #include "app/FxKinds.h"
 #include "app/FxPresets.h"
 #include "app/Panel.h"
+#include "app/Picker.h"
 #include "app/Toasts.h"
 #include "app/modes/FxMode.h"
 #include "app/modes/MixerMode.h"
@@ -78,12 +79,15 @@ const char* MixPages::name() const {
 }
 
 void MixPages::title(Text& t) const {
-    if (page_ == Pump && p_.curSound() == p_.project().fx.comp[kFxDuckSource]) {   // (it pushes the others, and has no PUMP itself)
+    const Ground& g = p_.pattern();
+    const bool dark = g.fxOff >> off() & 1;
+    if (page_ == Pump && !dark && p_.curSound() == p_.project().fx.comp[kFxDuckSource]) {   // (it pushes the others, and has no PUMP itself)
         t.add("LANE ").num(p_.curSound() + 1).add(" PUMPS OTHERS");
         return;
     }
     t.add(name());
     if (models()) if (const char* const m = modelName(model()); strcmp(m, name())) t.add(GLYPH_DOT).add(m);
+    if (dark) { t.add(GLYPH_DOT "OFF IN G").num((int)(&g - p_.project().grounds) + 1); return; }
     if (page_ == Eq) return;   // its upper row is the lane's
     t.add(page_ == SendA || page_ == SendB ? GLYPH_DOT "EVERY LANE" : GLYPH_DOT "EVERYTHING");
 }
@@ -128,7 +132,9 @@ void MixPages::whyNot(const Bind& b) const {
 bool MixPages::laneKnob(Page page, int i) { return page == Theatre ? i < kTop : page == Eq ? i < kTop - 1 : i == FxMode::kKnobs - 1 && (page == Pump || page == SendA || page == SendB); }
 
 void MixPages::open(int page) {
+    const Page was = page_;
     page_ = (Page)clampi(page, 0, PAGES - 1);
+    if (page_ != was && p_.ps.mode == Mode::Mixer) p_.uncovers(page_ == (was + 1) % PAGES ? 1 : -1);
     up_ = presets_ = false;
     p_.dirty();
 }
@@ -152,12 +158,14 @@ bool MixPages::describe(const Bind& b, int i, Cell& c) const {
     if (b.id == Model) {
         c.label.add("MODEL");
         c.value.add(modelName(model()));
+        countTag(c.tag, model() + 1, models());
         c.bar = bar(b);
         return true;
     }
     if (b.id == Preset) {
         c.label.add("PRESET");
         c.value.add(preset() < 0 ? "YOUR OWN" : fxPresetName(view(), preset()));
+        if (preset() >= 0) countTag(c.tag, preset() + 1, presets());
         c.bar = bar(b);
         return true;
     }
@@ -194,7 +202,7 @@ void MixPages::turnModel(int d) {
     const AudioHold hold(p_.engine());
     if (page_ == Filter) setPunchModel(fx, to);
     else setFxKind(fx, slot(), fxKindAt(fx, slot(), to));
-    p_.dirty();   // (the knobs follow it)
+    p_.uncovers(to > now ? 1 : -1);   // (and the knobs follow it)
 }
 
 // From knobs of the player's own, the first turn takes the nearest end: right the mildest, left the wildest
