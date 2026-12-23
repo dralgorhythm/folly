@@ -197,6 +197,12 @@ float LaneChain::cost() const {
     return c;
 }
 
+float LaneChain::asleepCost() const {
+    float c = 0.0f;
+    for (int k = 0; k < cap::kLaneFx; ++k) if (d_[k] && wetTarget(k) > 0.0f && (!slot_[k].u || slot_[k].asleep)) c += d_[k]->cost(want_.rec[k].v);
+    return c;
+}
+
 void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
     settle();
     bool in = sounding;   // in: what the next effect is handed holds something

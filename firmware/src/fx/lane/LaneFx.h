@@ -123,6 +123,7 @@ class LaneChain {
     void clear();           // every tail gone at once: the lane is silent
     float cost() const;     // voice units of what runs now: the meter's. It falls when an effect sleeps
     float fullCost() const; // ... of every effect the lane holds, asleep or not: what the choosing face and the governor's budget count
+    float asleepCost() const;   // what is asleep and will run again at the next sound
 
    private:
     struct Slot {

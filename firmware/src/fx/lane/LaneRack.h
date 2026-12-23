@@ -23,6 +23,7 @@ class LaneRack {
     void step() { pool_.step(); }            // once a block that runs, before the lanes
     void process(int lane, float* l, float* r, int n, bool sounding);
     void clear();   // main loop, with the effects held
+    float asleepCost() const { float c = 0.0f; for (uint32_t m = busy_; m; m &= m - 1) c += chain_[__builtin_ctz(m)].asleepCost(); return c; }   // what the lanes' next hits wake
     float cost(int lane) const { return chain_[lane].cost(); }           // LaneChain's: what runs now
     float fullCost(int lane) const { return chain_[lane].fullCost(); }   // ... and all that the lane holds
 

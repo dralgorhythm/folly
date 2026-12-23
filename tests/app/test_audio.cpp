@@ -2099,6 +2099,22 @@ static void testLaneSlots(SampleLib* lib) {
     ok(apart(held, dry, 8, 4) < 1e-4, "and gone when it is taken out: " + std::to_string(apart(held, dry, 8, 4)));
 }
 
+// A song loaded over one full of effects (BoardServices afterLoad): the lines are emptied for its effects, not for the last song's, which would take them back.
+static void testSlotsOfALoadedSong(SampleLib* lib) {
+    InstRig r(lib);
+    for (int l = 0; l < cap::kLaneFxRunning / cap::kLaneFx; ++l) for (fx::lane::Record& e : r.pj->sounds[l].slots.rec) e = {core::unit::LaneDelay, {800}};
+    const auto laid = [&] {
+        bool same = true;
+        for (int l = 0; l < cap::kLanes; ++l) same = same && !memcmp(&r.inst->effects().lanes().settings(l), &r.pj->sounds[l].slots, sizeof(fx::lane::Settings));
+        return same;
+    };
+    r.run(cap::kLanes);
+    ok(laid(), "every lane's effects are looked at within a block a lane");
+    for (Sound& so : r.pj->sounds) { so.slots = {}; so.slots.rec[0] = {core::unit::LaneRoom, {500}}; }
+    r.inst->clearFx();
+    ok(laid(), "a loaded song's effects are in before the lines are emptied");
+}
+
 static void testFxInstrument(SampleLib* lib) {
     {   // under load the governor walks the ladder, and the effects go first: reverb off, then the rest
         InstRig r(lib);
@@ -3881,6 +3897,7 @@ int main() {
     testMidi(&lib);
     testFxSection();
     testLaneSlots(&lib);
+    testSlotsOfALoadedSong(&lib);
     testFxInstrument(&lib);
     testVoiceAdmission(&lib);
     testSevenParts(&lib);

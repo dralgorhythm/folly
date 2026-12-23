@@ -246,10 +246,13 @@ class TempOverlay : public Overlay {
 
 // The scope and the guard, as byte ranges of the Project. `gi`: the playing Ground (its world knobs are in scope, the rest of it is guarded).
 // scope(off, len, wide, glide): a run of values TEMP may take (glide: GLIDE glides them); guard(off, len): bytes a TEMP move never changes.
-// `samplers`: the sounds a sampler plays (tempSamplers; bit = sound). A sampler keeps part-wide settings in its GLOBAL page (level, bend
+// `kinds` (tempKinds), the low half: the sounds a sampler plays (bit = sound). A sampler keeps part-wide settings in its GLOBAL page (level, bend
 // range, tuning), which are guarded; an engine's values there are its own parameters 64 to 71, in scope as the rest (release review A18).
+// The high half of `kinds`: the lanes that hold effects of their own; one without any has nothing there to look through.
+constexpr uint32_t kTempEffects = 0xFFFF0000u;   // count-ok: every lane may
+static_assert(cap::kLanes <= 16, "tempKinds has two bits a lane");   // count-ok: half a word
 template <class Scope, class Guard>
-constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t samplers = 0) {
+constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds = kTempEffects) {
     constexpr size_t kSounds = parts::kSounds;
     constexpr size_t kGlob = (size_t)PG_GLOB * kParamsPerPage;   // a sound's GLOBAL page: part-wide settings, never a tweak
     static_assert(kGlob + kParamsPerPage <= (size_t)cap::kSoundParams, "GLOBAL is inside a sound's values");
@@ -262,7 +265,7 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t sampler
     guard(offsetof(Project, clock), 1);
     for (int i = 0; i < cap::kLanes; ++i) {
         const size_t s = kSounds + (size_t)i * sizeof(Sound);
-        if ((samplers >> i) & 1) {
+        if ((kinds >> i) & 1) {
             scope(s + offsetof(Sound, params), kGlob * 2, 2, false);
             guard(s + offsetof(Sound, params) + kGlob * 2, kParamsPerPage * 2);
             scope(s + offsetof(Sound, params) + (kGlob + kParamsPerPage) * 2, (cap::kSoundParams - kGlob - kParamsPerPage) * 2, 2, false);
@@ -275,7 +278,8 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t sampler
             guard(c + offsetof(Mover, rate), sizeof(Mover) - offsetof(Mover, rate));
         }
         const size_t own = s + offsetof(Sound, slots);
-        for (int k = 0; k < cap::kLaneFx; ++k) {   // its own effects: which one it is and its MODEL are setup, WET and the rest are played
+        if (!((kinds >> (16 + i)) & 1)) guard(own, offsetof(fx::lane::Settings, order));   // count-ok: the high half
+        else for (int k = 0; k < cap::kLaneFx; ++k) {   // its own effects: which one it is and its MODEL are setup, WET and the rest are played
             constexpr size_t kValues = offsetof(fx::lane::Record, v), kModelEnd = kValues + 4;   // (WET, MODEL: fx/lane/LaneFx.h)
             const size_t r = own + (size_t)k * sizeof(fx::lane::Record);
             guard(r, kValues);
@@ -324,14 +328,14 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t sampler
 // The same for the panel, which walks them in many ways: one copy of the walk, and a call for each run of bytes.
 using TempScopeFn = void (*)(void*, size_t off, size_t len, int wide, bool glide);
 using TempGuardFn = void (*)(void*, size_t off, size_t len);
-DBOY_COLD inline void tempWalk(int gi, uint32_t samplers, void* c, TempScopeFn scope, TempGuardFn guard) {
+DBOY_COLD inline void tempWalk(int gi, uint32_t kinds, void* c, TempScopeFn scope, TempGuardFn guard) {
     tempRanges(gi, [&](size_t off, size_t len, int wide, bool glide) { if (scope) scope(c, off, len, wide, glide); },
-               [&](size_t off, size_t len) { if (guard) guard(c, off, len); }, samplers);
+               [&](size_t off, size_t len) { if (guard) guard(c, off, len); }, kinds);
 }
 template <class Fn>
-inline void tempScope(int gi, uint32_t samplers, Fn&& fn) {   // fn(off, len, wide, glide)
+inline void tempScope(int gi, uint32_t kinds, Fn&& fn) {   // fn(off, len, wide, glide)
     using F = std::remove_reference_t<Fn>;
-    tempWalk(gi, samplers, (void*)&fn, [](void* c, size_t off, size_t len, int wide, bool glide) { (*(F*)c)(off, len, wide, glide); }, nullptr);
+    tempWalk(gi, kinds, (void*)&fn, [](void* c, size_t off, size_t len, int wide, bool glide) { (*(F*)c)(off, len, wide, glide); }, nullptr);
 }
 
 // The values of a run (tempScope's `len` and `wide`) that differ between two copies of it: fn(byte in the run). Nearly all of them are alike, and the audio
@@ -352,10 +356,10 @@ inline void eachChanged(const uint8_t* was, const uint8_t* now, size_t len, int 
     }
 }
 
-// The sounds a sampler plays, for tempRanges. (The engine byte is guarded, so the answer holds through a turn TEMP takes.)
-inline uint32_t tempSamplers(const Project& pj) {
+// The sounds a sampler plays and the lanes with effects of their own, for tempRanges. (Both ids are guarded, so the answer holds through a turn TEMP takes.)
+inline uint32_t tempKinds(const Project& pj) {
     uint32_t m = 0;
-    for (int i = 0; i < cap::kLanes; ++i) m |= pj.sounds[i].engine == core::unit::Sampler ? 1u << i : 0u;
+    for (int i = 0; i < cap::kLanes; ++i) m |= (pj.sounds[i].engine == core::unit::Sampler ? 1u << i : 0u) | (pj.sounds[i].slots.any() ? 0x10000u << i : 0u);
     return m;
 }
 
@@ -370,7 +374,7 @@ inline uint32_t tempSoundsMoved(const Project& pj, const TempLog& log) {
     return m;
 }
 
-// The most bytes the scope covers (no sampler: every sound's values; the main loop's copy before a turn).
+// The most bytes the scope covers (no sampler, effects on every lane: every sound's values; the main loop's copy before a turn).
 constexpr size_t tempScopeBytes() {
     size_t n = 0;
     tempRanges(0, [&](size_t, size_t len, int, bool) { n += len; }, [](size_t, size_t) {});
@@ -444,7 +448,7 @@ class Temp {
     Edit edit(Project& pj, int gi, Fn&& change, bool pedal = false) {
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj);
         const bool held = log_.held && (pedal || !log_.pedal);
-        const uint32_t smp = tempSamplers(pj);   // (as the turn found them: a turn that changes an engine moves the guard, and stays)
+        const uint32_t smp = tempKinds(pj);   // (as the turn found them: a turn that changes an engine moves the guard, and stays)
         const uint32_t g0 = held ? guardHash(pj, gi, smp) : 0;
         {
             const AudioHold hold(engine_);
@@ -503,7 +507,7 @@ class Temp {
                 fn(TempEdit{(uint32_t)(off + b), was, (uint8_t)wide, 0});
             });
             k += len;
-        }, [](size_t, size_t) {}, tempSamplers(pj));
+        }, [](size_t, size_t) {}, tempKinds(pj));
     }
 
     // TEMP up. Returns the landing to post (playing), or false: nothing to land, or stopped (the caller writes home now with home()).
@@ -566,7 +570,7 @@ class Temp {
         return false;
     }
    public:
-    static uint32_t guardHash(const Project& pj, int gi, uint32_t samplers) {   // of what a turn TEMP takes never changes
+    static uint32_t guardHash(const Project& pj, int gi, uint32_t kinds) {   // of what a turn TEMP takes never changes
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
         uint32_t h = 2166136261u;
         const auto hash = [&](size_t off, size_t len) {   // (a word at a time, the high bits folded back down: most of a Ground, twice in every turn)
@@ -579,7 +583,7 @@ class Temp {
             }
             for (; len; ++at, --len) h = (h ^ *at) * 16777619u;
         };
-        tempWalk(gi, samplers, (void*)&hash, nullptr, [](void* c, size_t off, size_t len) { (*(decltype(hash)*)c)(off, len); });
+        tempWalk(gi, kinds, (void*)&hash, nullptr, [](void* c, size_t off, size_t len) { (*(decltype(hash)*)c)(off, len); });
         return h;
     }
    private:
