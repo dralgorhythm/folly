@@ -33,7 +33,7 @@ Take render(bool listen) {
     makeDemo(pj);
     pj.grounds[0] = pj.grounds[1];   // Ground 1b, where the set's STAB comes in (bars 33-48), from PLAY
     for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != kStab;
-    if (!listen) for (Listen& c : pj.sounds[kStab].listens) c.depth = 0;
+    if (!listen) for (Mover& c : pj.sounds[kStab].movers) c.depth = 0;
     Transport tp;
     static SampleLib lib;
     static std::vector<int16_t> store(kFactoryFrames);

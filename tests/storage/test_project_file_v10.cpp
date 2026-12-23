@@ -226,11 +226,12 @@ static void takeKeyTrims(Project& want, const Project& got) {   // (and an older
         if (want.sounds[l].engine == core::unit::String || want.sounds[l].engine == core::unit::Metal) want.sounds[l].trim = got.sounds[l].trim;
 }
 
-// The last byte but one of each sound in the file says what it was made for (then STACKS): `made` instead.
+// A byte near the end of each sound in the file says what it was made for (then STACKS, then the movers): `made` instead.
 static void soundsMade(std::vector<uint8_t>& f, uint8_t made) {
     size_t at = (size_t)findSection(f, kTagKit) + 12;
     const int n = f[at++];
-    for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - 2] = made; }
+    constexpr size_t kAfter = 1 + 2 + 14 * cap::kMovers;
+    for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - kAfter - 1] = made; }
     restamp(f);
 }
 
@@ -945,7 +946,7 @@ static void testOldFile() {
 // effects and keeps the Grounds, the lanes' MIDI and mutes, and every lock but a changed engine's.
 static Kit ka, kb;
 static void testKits() {
-    static_assert(sizeof(Kit) == 2476, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
+    static_assert(sizeof(Kit) == 2796, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
     makeTypical(a);
     a.sounds[4].colour[engines::colour::PAN] = -300;
     a.fx.reverb[0] = 99;
@@ -1191,6 +1192,21 @@ static void testEveryByteIsSaved() {
     }
 }
 
+// The four movers of a sound (app/Mover.h): every field comes back, one a later build wrote is kept as it is, and what is out of range is clamped.
+static void testMovers() {
+    makeTypical(a);
+    app::Mover* m = a.sounds[4].movers;
+    m[0] = {app::moverWave(audio::Wave::Wander), app::MTGT_PITCH, (uint8_t)audio::WaveStart::Once, app::MFOL_PER_BAR, -321, -555, -750, 999, 2345};
+    m[1] = {200, 201, 9, 9, 500, 48, 0, 0, 0};   // count-ok: ids no build has yet
+    m[3] = app::moverOn(app::MSRC_VALUE, app::MTGT_PAN, -1000);
+    sanitize(a, registryParams);
+    ok(m[1].source == 200 && m[1].target == 201 && m[1].start == 9 && m[1].follow == 9, "a mover of a later build is kept");   // count-ok: the same ids
+    ok(load(save(a), b) && !memcmp(&a, &b, sizeof a), "four movers come back as they were, in their places");
+    m[0].depth = 1001; m[0].rate = -4001; m[0].skew = 1001; m[0].phase = 1000; m[0].fade = 10001;   // count-ok: one past each end
+    sanitize(a, registryParams);
+    ok(m[0].depth == 1000 && m[0].rate == -4000 && m[0].skew == 1000 && m[0].phase == 0 && m[0].fade == 10000, "what no knob can set is brought to the end it passed");   // count-ok: the ends
+}
+
 // every_field.nmpj was saved on 2026-12-22 with each field below at a value of its own. It loads as this function builds it today, so a field
 // written anywhere but the end of its record fails here: a build with it would read the songs people have one field out. New fields load as a new
 // project's and need nothing here. Never save the file again from a later build: it is what that day's build wrote.
@@ -1200,7 +1216,7 @@ static void makeEveryField(Project& pj) {
     pj.key = 5; pj.scale = 3; pj.master = 91; pj.tempRelease = 1; pj.tempLand = 2; pj.kit = 7; pj.clock = 1;
     Sound& s = pj.sounds[0];
     s.voices = 3; s.priority = 2; s.mute = 1; s.midiCh = 11; s.midiNote = 47; s.trim = -225; s.role = (uint8_t)app::Role::Lead;
-    s.listens[1] = {LSRC_WORLD, 1, 2, LM_PER_HIT, 613};
+    s.movers[1] = app::moverOn(app::moverWorld(1, 2), 1, 613, app::MFOL_PER_HIT);
     Ground& g = pj.grounds[0];
     g.bars = 3; g.swing = 17; g.bpm = 143; g.rampBars = 2; g.rest = 1; g.seed = 0x12345678u; g.fxOff = 5;
     LaneHead& h = g.lanes[2];
@@ -1270,6 +1286,7 @@ int main() {
     testFxModels();
     testDamage();
     testRegistryFits();
+    testMovers();
     testKits();
     return done();
 }

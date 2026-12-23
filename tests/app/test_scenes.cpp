@@ -12,6 +12,8 @@
 #include "ScreenStates.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
+#include "engines/Metal.h"
+#include "engines/Modal.h"
 #include "fx/FxModels.h"
 
 namespace {
@@ -159,6 +161,53 @@ int alive(const Case& c) {
     for (const auto& [i, v] : c.set) r.sound(3).params[i] = (int16_t)v;
     return moves(c.name, r, 3, c.engine == core::unit::Prism && c.key == Key::Flt2 ? kMostSweep : kMostJump);
 }
+// A list knob has nothing between two of its values, so the scene goes over from one to the other (gfx::Swap): nearly every picture moves, the first is
+// about half way at most, and by the sixth it is all but there. Knob by knob, a click at a time through the list.
+struct ListKnob { const char* name; core::UnitId engine; Key key; int right, param, knob; };
+constexpr ListKnob kLists[] = {
+    {"METAL SET", core::unit::Metal, Key::Flt1, 0, engines::metal::SET, 0},
+    {"MODAL MATERIAL", core::unit::Modal, Key::Flt2, 0, engines::modal::MATERIAL, 0},
+    {"PRISM TYPE", core::unit::Prism, Key::Flt2, 0, px::FTYPE, 4},
+    {"PRISM filter 2 TYPE", core::unit::Prism, Key::Flt2, 2, px::F2_TYPE, 0},
+};
+int goesOver(const ListKnob& k) {
+    constexpr int kPictures = 9;
+    Rig r;
+    r.engine(k.engine, k.key, k.right);
+    int16_t& v = r.sound(3).params[k.param];
+    v = 0;
+    if (k.engine == core::unit::Prism) r.sound(3).params[px::CUTOFF] = 500;
+    Film f{r, 3, {}, {}, {}};
+    int fails = 0;
+    for (int click = 0;; ++click) {
+        f.pass(2000);
+        f.look();
+        f.look();
+        std::vector<uint8_t> film[kPictures], from = f.now;
+        const int had = v;
+        r.ui->turn(k.knob, 1);
+        if (v == had) { fails += !click; break; }
+        int moved = 0;
+        for (auto& picture : film) {
+            f.pass(Film::kFrameMs);
+            f.look();
+            moved += f.now != f.was;
+            picture = f.now;
+        }
+        f.pass(2000);
+        f.look();
+        const auto way = [&](const std::vector<uint8_t>& picture) {   // how far it is, in a hundred: 0 `from`, 100 where it ends
+            int64_t off = 0, left = 0;
+            for (size_t i = 0; i < picture.size(); ++i) off += abs(picture[i] - from[i]), left += abs(picture[i] - f.now[i]);
+            return (int)(100 * off / (off + left + 1));
+        };
+        const int first = way(film[0]), sixth = way(film[5]);
+        const bool ok = film[0] != from && moved >= kPictures - 2 && first < 60 && sixth > 60;
+        printf("%s %-20s click %d: %d of %d pictures move, the first is %d%% of the way, the sixth %d%%\n", ok ? "    " : "FAIL", k.name, click + 1, moved, kPictures, first, sixth);
+        fails += !ok;
+    }
+    return fails;
+}
 const char* samplerName(int page) { return page == PG_SMP ? "SAMPLER sample" : page == PG_SFLT ? "SAMPLER filter" : page == PG_SAMP ? "SAMPLER amp" : "SAMPLER grit"; }
 constexpr int kSamplerPages[] = {PG_SMP, PG_SFLT, PG_SAMP, PG_GRIT};
 // GRIT with a little of everything, so MIX and COMPAND have something to work on
@@ -234,7 +283,7 @@ int walkRow(const Row& w, int knob) {
 
 // ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
 // time. The picture must not be the one of the sound left alone, and must neither jump nor go on when the lane is quiet.
-struct Mover {
+struct Moving {
     const char* name;
     core::UnitId engine;
     Key key;
@@ -243,7 +292,7 @@ struct Mover {
     int listen = -1;                                   // the listen point that goes by the hit, high and low in turn
     int take = -1, from = 0, to = 0;                   // the value that goes there and back in 16ths
 };
-const Mover kMovers[] = {
+const Moving kMovers[] = {
     {"PRISM LFO pitch", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToPitch}}, px::LFO_DEPTH},
     {"PRISM LFO timbre", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}, {px::LFO_FREE, 1}, {px::TIMBRE, 500}}, px::LFO_DEPTH},
     {"PRISM LFO morph", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 100}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToMorph}, {px::MORPH, 400}}, px::LFO_DEPTH},
@@ -260,7 +309,7 @@ const Mover kMovers[] = {
     {"PRISM take", core::unit::Prism, Key::Flt2, {}, -1, -1, px::CUTOFF, 200, 800},
     {"FM take", core::unit::Fm, Key::Flt1, {}, -1, -1, engines::fm::INDEX, 100, 900},
 };
-int moved(const Mover& m) {
+int moved(const Moving& m) {
     std::vector<std::vector<uint8_t>> films[2];   // left alone, and moved
     int fails = 0;
     for (int on = 0; on < 2; ++on) {
@@ -268,7 +317,7 @@ int moved(const Mover& m) {
         r.engine(m.engine, m.key, 0);
         Sound& s = r.sound(3);
         for (const auto& [i, v] : m.set) s.params[i] = (int16_t)(!on && i == m.off ? 0 : v);
-        if (m.listen >= 0) s.listens[m.listen] = Listen{LSRC_VEL, 0, 0, LM_PER_HIT, (int16_t)(on ? 1000 : 0)};
+        if (m.listen >= 0) s.movers[m.listen] = moverOn(MSRC_VEL, (uint8_t)m.listen, on ? 1000 : 0, MFOL_PER_HIT);
         if (m.take >= 0) s.params[m.take] = (int16_t)m.from;
         const auto drive = [&](int i) {
             if (!on) return;
@@ -545,8 +594,9 @@ int main() {
     for (const int page : {PG_LOOP, PG_SLC}) fails += aliveCut(page);
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSlice(k);
     for (const Case& c : kCases) fails += alive(c);
+    for (const ListKnob& k : kLists) fails += goesOver(k);
     for (const bool open : {false, true}) fails += aliveColour(open);
-    for (const Mover& m : kMovers) fails += moved(m);
+    for (const Moving& m : kMovers) fails += moved(m);
     fails += movedSampler();
     for (const int page : kSamplerPages) fails += aliveSampler(page);
     for (int m = 0; m < fx::kDelayModelCount; ++m) fails += aliveEffect(0, m);

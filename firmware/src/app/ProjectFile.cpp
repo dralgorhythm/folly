@@ -110,7 +110,7 @@ static void convertOldSynth(Project& pj, int lane) {
     if (presetEngine(so.preset) != core::unit::Prism) so.preset = -1;   // (a card preset that was translated keeps its number)
     so.trim = (int16_t)clampi(so.trim + trim, lim::kTrim.lo, lim::kTrim.hi);
     so.colour[col::PAN] = (int16_t)clampi(so.colour[col::PAN] + old_synth::pan(old), -1000, 1000);
-    memset(so.listens, 0, sizeof so.listens);   // it had no listen points: a world moved nothing on it
+    memset(so.movers, 0, sizeof so.movers);   // it had no points to move: a world moved nothing on it
     for (Ground& g : pj.grounds)
         for (int s = 0; s < cap::kMaxSteps; ++s) {
             const int pos = stepPos(lane, s);
@@ -194,7 +194,7 @@ static_assert(kSliceMaps <= 255 && kLoopFits <= 255 && kSlices <= 255, "slice an
 // Section versions. A section's payload changes meaning: its version moves and an older reader skips it. Appending a field does not.
 constexpr uint16_t kSectionVersion = 1;
 // The size of one table record as written now (a reader takes what it knows of a longer one and defaults what a shorter one lacks).
-constexpr int kStepBytes = 10, kLockBytes = 8, kListenBytes = 6, kSliceBytes = 7, kChordSlotBytes = 2;
+constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSliceBytes = 7, kChordSlotBytes = 2;
 enum LockKind : uint8_t { LK_PARAM, LK_STEP };   // append-only: a lock names a ParamId, or a step extra (LockStep)
 constexpr int kSkipChunk = 64;
 
@@ -380,19 +380,29 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     o.u8(s.midiNote);
     putValues(o, s.params, valueCount(s.params, cap::kSoundParams, s.engine, paramsOf));
     putValues(o, s.colour, valueCount(s.colour, cap::kColourParams, core::unit::Colour, paramsOf));
-    o.u8(cap::kListenPoints);
-    o.u8(kListenBytes);
-    for (const Listen& l : s.listens) {
-        o.u8(l.source);
-        o.u8(l.slot);
-        o.u8(l.index);
-        o.u8(l.mode);
-        o.u16(l.depth);
-    }
+    o.u8(0);   // (LISTEN's columns were here, each with its bytes: they are movers now, at the end)
+    o.u8(0);
     o.u8(s.role);   // (appended: an older file's sounds play NONE)
     o.u16(s.trim);  // (appended: an older file's sounds have their loudness match inside LEVEL)
     o.u8(kSoundsNow);   // (appended: an older file's sounds are converted)
     o.u8(s.stacks);
+    o.u8(cap::kMovers);   // (appended: an older file's LISTEN columns become movers)
+    o.u8(kMoverBytes);
+    for (const Mover& m : s.movers) {
+        o.u8(m.source);
+        o.u8(m.target);
+        o.u8(m.start);
+        o.u8(m.follow);
+        for (int v : {(int)m.depth, (int)m.rate, (int)m.skew, (int)m.phase, (int)m.fade}) o.u16(v);
+    }
+}
+// A LISTEN column of a file from before the movers: column i drove the engine's point i from a source kind, a slot and a reading.
+void moverOfListen(Cur& r, int i, Mover& m) {
+    const int kind = r.u8(0), slot = r.u8(0), index = r.u8(0), follow = r.u8(0), depth = r.i16(0);
+    if (kind < 1 || kind > 4) return;   // count-ok: OFF, a World, the song's own, VEL, VALUE
+    const int sl = slot < cap::kWorldSlots ? slot : cap::kWorldSlots - 1, rd = index < cap::kReadings ? index : cap::kReadings - 1;   // (as it was read)
+    const uint8_t source[] = {moverWorld(sl, rd), (uint8_t)(MSRC_ZERO + rd), MSRC_VEL, MSRC_VALUE};
+    m = moverOn(source[kind - 1], (uint8_t)i, depth, follow < kMoverFollows ? (MoverFollow)follow : MFOL_SMOOTH);
 }
 int getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // what the file's sounds are (kSoundsNow)
     const uint8_t ch = s.midiCh, note = s.midiNote;   // makeProject's channel map stays unless the file says otherwise
@@ -409,12 +419,7 @@ int getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // what the file's sounds 
     for (int i = 0; i < n; ++i) {
         Cur r = c.sub((uint32_t)bytes);
         if (i < cap::kListenPoints) {
-            Listen& l = s.listens[i];
-            l.source = (uint8_t)r.u8(l.source);
-            l.slot = (uint8_t)r.u8(l.slot);
-            l.index = (uint8_t)r.u8(l.index);
-            l.mode = (uint8_t)r.u8(l.mode);
-            l.depth = r.i16(l.depth);
+            moverOfListen(r, i, s.movers[i]);
         }
         r.skip();
     }
@@ -426,7 +431,24 @@ int getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // what the file's sounds 
         s.trim = (int16_t)(s.trim + engines::colour::driveTrim(s.colour[engines::colour::DRIVE]));   // (sanitize clamps it)
         s.colour[engines::colour::BITS] = engines::colour::bitsFromOld(s.colour[engines::colour::BITS]);
     }
-    s.stacks = made < kSoundsRoot || c.u8(0) != 0;   // (an older song's chords sound as they did)
+    s.stacks = c.u8(0) != 0 || made < kSoundsRoot;   // (an older song's chords sound as they did)
+    const int movers = c.u8(0), each = c.u8(0);
+    for (int i = 0; i < movers; ++i) {
+        Cur r = c.sub((uint32_t)each);
+        if (i < cap::kMovers) {
+            Mover& m = s.movers[i];
+            m.source = (uint8_t)r.u8(0);
+            m.target = (uint8_t)r.u8(0);
+            m.start = (uint8_t)r.u8(0);
+            m.follow = (uint8_t)r.u8(0);
+            m.depth = r.i16(0);
+            m.rate = r.i16(0);
+            m.skew = r.i16(0);
+            m.phase = (uint16_t)r.u16(0);
+            m.fade = (uint16_t)r.u16(0);
+        }
+        r.skip();
+    }
     return made;
 }
 

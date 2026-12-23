@@ -835,9 +835,20 @@ void mixBlock() {
     mixTook = (from - HoldClock::ticks()) & 0xFFFFFF;
     mixLoad = (float)mixTook / (193300.0f * 1.6f);
 }
-void mixPrepare() {
+// stress.movers: the same mix with the most movers there can be (W100): four at work on every lane, a sweep of the filter, a tremolo, a pan and a vibrato
+// each, over effects and voices as they are. The governor hears what they cost through the load.
+void mixPrepareWith(bool movers) {
+    delete mixed;
     stressScene();
     app::makeStressProject(cardPj);   // (the card rows below make it again)
+    if (movers)
+        for (int l = 0; l < app::kLanes; ++l)
+            for (int i = 0; i < cap::kMovers; ++i) {
+                constexpr uint8_t kTo[cap::kMovers] = {app::MTGT_FILTER, app::MTGT_LEVEL, app::MTGT_PAN, app::MTGT_PITCH};
+                app::Mover& m = cardPj.sounds[l].movers[i];
+                m = app::moverOn(app::moverWave((audio::Wave)((l + i) % audio::kWaves)), kTo[i], 500);
+                m.rate = (int16_t)(i & 1 ? -300 - 40 * l : core::kTicksPerBar >> i);   // count-ok: some by the bar, some in Hz
+            }
     mixed = new audio::Instrument;
     mixed->init(44100.0, cardPj, mixTp, stressLib);
     cardPj.fx.comp[0] = 1;
@@ -852,6 +863,7 @@ void mixPrepare() {
     mixTp.playGen = mixTp.playGen + 1;
     mixTp.playing = 1;
 }
+void mixPrepare() { mixPrepareWith(false); }
 void freeStress() {   // (the emulated board's memory is full: the rows that come after these need the room)
     delete mixed;
     mixed = nullptr;
@@ -1136,7 +1148,30 @@ void moverLanesRun(bool glide) {
     for (int l = 0; l < app::kLanes; ++l) {
         if (glide) for (app::Mover& m : moverLane[l]) m.rate = (int16_t)(at & 1 ? 96 : 48);   // count-ok: two rates, a click every block
         if (at % 8 == 0) moverHost.hit(l, (uint8_t)(60 + l), 0);
-        moverHost.block(l, moverLane[l], &engines::drum::kDesc, moverIn, 7, moverSum);
+        moverHost.block(l, moverLane[l], &engines::drum::kDesc, true, moverIn, 7, moverSum);
+    }
+}
+// mover.colour: what movers on FILTER, LEVEL and PAN add to the sound (EngineLanes::move): ten lanes' sums through a COLOUR at rest, each swept, faded and
+// panned at once, so each runs a filter that only its mover opened.
+audio::EngineLanes* swayLanes;
+int16_t swayColour[engines::colour::kParams];
+void swayPrepare() {
+    static audio::VoicePool pool;
+    pool.init(cap::kVoices);
+    if (!swayLanes) swayLanes = new audio::EngineLanes;
+    swayLanes->init(kRate, &pool, nullptr, nullptr);
+    swayLanes->faderOutside(true);
+    for (int i = 0; i < engines::colour::kParams; ++i) swayColour[i] = engines::colour::kParamDefs[i].def;
+    for (int l = 0; l < app::kLanes; ++l) swayLanes->bind(l, core::kNoUnit, nullptr, swayColour, 1, 1);
+    moverBlock = 0;
+}
+void swayRun(float depth) {
+    const int at = (int)(moverBlock++ % 200);
+    const float w = depth * 0.01f * (float)(at < 100 ? at - 50 : 150 - at);   // count-ok: a slow triangle
+    for (int l = 0; l < app::kLanes; ++l) {
+        swayLanes->setGain(l, 1.0f);
+        swayLanes->move(l, w, 0.5f * w, 0.5f - w);
+        for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) swayLanes->renderInput(l, inL + i, inL + i, outL + i, outR + i, audio::EngineLanes::kSeg);
     }
 }
 struct Kernel {
@@ -1231,6 +1266,7 @@ const Kernel kKernels[] = {
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.mix", mixPrepare, mixBlock, 1400, true, 0, &mixTook},
+    {"stress.movers", [] { mixPrepareWith(true); }, mixBlock, 1400, true, 0, &mixTook},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
     {"stress.kit", kitPrepare, kitBlock, kStressRuns, true, 0},
@@ -1277,6 +1313,7 @@ const Kernel kKernels[] = {
     {"mover.waves", moversPrepare, moversRun},
     {"mover.lanes", moverLanesPrepare, [] { moverLanesRun(false); }},
     {"mover.glide", moverLanesPrepare, [] { moverLanesRun(true); }},
+    {"mover.colour", swayPrepare, [] { swayRun(0.4f); }},
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
     {"song.land.ground", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, kLandGround); }, 8, true, 0},

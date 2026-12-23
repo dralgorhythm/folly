@@ -19,6 +19,8 @@ export function createKeeper({ send, toast, again = () => location.reload() }) {
     here: !!line,
     state(m) {
       line.textContent = SAYS[m.state];
+      const kept = m.state === "ready" || m.state === "kept";
+      $("#notKept").textContent = kept ? "" : SAYS[m.state];   // (what a player must know is not left in a menu)
       if (m.state === "kept" && !asked) { asked = true; navigator.storage?.persist?.().catch(() => {}); }   // (asked once there is something to lose)
       $("#copyOut").disabled = false;
       $("#copyIn").disabled = m.state === "browser" || m.state === "tab";
