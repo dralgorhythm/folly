@@ -39,3 +39,17 @@ crush.4 DRIVE
 crush.5 TONE
 crush.model.0 CRUSH
 crush.6 LOW_CUT
+amp.0 WET
+amp.1 MODEL
+amp.2 DRIVE
+amp.3 BASS
+amp.4 MID
+amp.5 TREBLE
+amp.6 PRESENCE
+amp.7 CAB
+amp.8 LEVEL
+amp.9 GAIN
+amp.model.0 CLEAN
+amp.model.1 CRUNCH
+amp.model.2 LEAD
+amp.model.3 BASS
