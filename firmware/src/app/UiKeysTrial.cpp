@@ -154,7 +154,9 @@ void Ui::keysTick() {
         if (trial_.opened) openLevel(true);
         dirty();
     }
-    if (trial_.rolled >= 0 && groundsHeld()) { const int i = trial_.rolled; trial_.rolled = -1; groundKey(i); }
+    if (trial_.rolled >= 0 && trial_.verb != Key::Count) {
+        if (clock_.nowMs() - trial_.verbAt >= keytrial::kGroundsMs) { const int i = trial_.rolled; trial_.rolled = -1; verbLane(i); }
+    } else if (trial_.rolled >= 0 && groundsHeld()) { const int i = trial_.rolled; trial_.rolled = -1; groundKey(i); }
     if (groundsHeld() != trial_.shown) { trial_.shown = !trial_.shown; dirty(); }
 }
 
@@ -207,8 +209,19 @@ void Ui::borrowKeyUp(Key k) {
     trial_.borrow = Key::Count;
     const ViewRow* v = viewOfKey(k);
     if (!trial_.borrowUsed || !v || place() != v->place) return;   // (another page was opened from it)
+    const uint32_t now = clock_.nowMs();
+    trial_.spent = now - turnAt_ < keytrial::kSpentMs ? turnEnc_ : (int8_t)-1;
+    trial_.spentAt = now;
     goTo(trial_.from);
     trial_.back = trial_.fromBack;
+}
+// The hand still turns as the page goes: what is left of that turn was not meant for the page that comes back.
+bool Ui::turnSpent(int enc) {
+    if (trial_.spent != enc) return false;
+    const uint32_t now = clock_.nowMs();
+    if (now - trial_.spentAt >= keytrial::kSpentMs) { trial_.spent = -1; return false; }
+    trial_.spentAt = now;
+    return true;
 }
 
 // ---- C, P, the small ring and the dot: a tap works on the lane picked, held they work on the lanes whose keys are pressed
@@ -228,6 +241,10 @@ const char* Ui::verbName() const {
     }
 }
 void Ui::verbKeyDown(Key k) {
+    if (trial_.rolled >= 0 && trial_.verb != Key::Count) verbLane(trial_.rolled);
+    trial_.rolled = -1;
+    trial_.verbDid = false;
+    trial_.verbAt = clock_.nowMs();
     trial_.verb = k;   // (the last one pressed has the lane keys; another still held does nothing more)
     trial_.verbUsed = false;
     trial_.homed = 0;
@@ -237,8 +254,13 @@ void Ui::verbKeyDown(Key k) {
 void Ui::verbKeyUp(Key k) {
     if (k != trial_.verb) return;
     trial_.verb = Key::Count;
+    const int rolled = trial_.rolled;
+    trial_.rolled = -1;
     dirty();
-    if (trial_.verbUsed || k == Key::Copy) return;
+    if (!trial_.verbUsed && k != Key::Copy && clock_.nowMs() - trial_.verbAt < keytrial::kThoughtMs) verbTap(k);
+    if (rolled >= 0) layerDown(rolled);   // the verb was a tap, and the lane key came early: that lane, after it
+}
+void Ui::verbTap(Key k) {
     if (k == Key::Clear) {
         if (trial_.clearLane != ps.sel) hasClearPress_ = false;
         trial_.clearLane = (int8_t)ps.sel;
@@ -246,8 +268,20 @@ void Ui::verbKeyUp(Key k) {
     pressKey(k);
     clearDown_ = false;   // (held, it empties no Ground: nine dots and it do)
 }
+// A lane key right after the verb: as with L, which of the two comes up first says what was meant
+void Ui::verbPress(int i) {
+    if (!trial_.verbDid && trial_.rolled < 0 && clock_.nowMs() - trial_.verbAt < keytrial::kGroundsMs) {
+        trial_.rolled = (int8_t)i;
+        trial_.verbUsed = false;
+        return;
+    }
+    if (trial_.rolled >= 0) verbLane(trial_.rolled);   // (two of them: it is held)
+    trial_.rolled = -1;
+    verbLane(i);
+}
 void Ui::verbLane(int i) {
     const Key k = trial_.verb;
+    trial_.verbDid = true;
     trial_.verbUsed = true;
     const int sel = ps.sel;
     const bool fx = ps.mode == Mode::Fx && k != Key::Add;

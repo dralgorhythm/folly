@@ -407,7 +407,10 @@ class Ui : public Panel, public ViewSource {
         Key borrow = Key::Count, verb = Key::Count;   // a page key held that opened its page; C, P, the small ring or the dot held
         bool borrowUsed = false, verbUsed = false, onLane = false;   // something was used meanwhile; the verb works on a lane key's lane now
         uint32_t borrowAt = 0, groundAt = 0;
-        int8_t rolled = -1;                  // a lane key that went down right after L
+        int8_t rolled = -1;                  // a lane key that went down right after L, C, P, the small ring or the dot
+        int8_t spent = -1;                   // the knob that was turning when a borrowed page went
+        uint32_t spentAt = 0, verbAt = 0;
+        bool verbDid = false;                // the held verb has worked on a lane
         int8_t clearLane = -1;               // the lane the small ring cleared last
         uint8_t homed = 0;                   // the knobs put back to their start in this hold, a bit each
         bool groundAsked = false;
@@ -429,7 +432,10 @@ class Ui : public Panel, public ViewSource {
     bool verbHere(Key k) const;
     void verbKeyDown(Key k);
     void verbKeyUp(Key k);
+    void verbTap(Key k);
     void verbLane(int i);
+    void verbPress(int i);
+    bool turnSpent(int enc);         // ... of a turn that began on a page given back
     void emptyGroundKey();
     void knobHome(int enc, const Bind& b, const char* name);
     void knobPlaces(Bind b[8]) const;   // count-ok: the eight knobs

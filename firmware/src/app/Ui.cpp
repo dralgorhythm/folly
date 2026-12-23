@@ -501,6 +501,9 @@ void Ui::handTurn(int enc, int clicks) {
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     if (showTook(kShowKnobs + enc, true)) return;
+#if DBOY_KEYS_TRIAL
+    if (turnSpent(enc)) return;
+#endif
     ownSounds();
     touched();
     guestGoes(true);
@@ -509,9 +512,6 @@ void Ui::turn(int enc, int detents) {
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
     turnWay_ = detents < 0 ? -1 : 1;
     turnAt_ = clock_.nowMs();
-#if DBOY_KEYS_TRIAL
-    if (trial_.borrow != Key::Count && turnAt_ - trial_.borrowAt >= keytrial::kSameMoveMs) trial_.borrowUsed = true;
-#endif
     settle();
     layers();
     if (TheatreKnobs* const t = theatre()) t->turned(enc, clock_.nowMs());
@@ -2709,7 +2709,7 @@ void Ui::layerDown(int i) {
         return;
     }
 #if DBOY_KEYS_TRIAL
-    if (trial_.verb != Key::Count && i < kLanes) { verbLane(i); return; }   // C, P, the small ring or the dot held: that lane
+    if (trial_.verb != Key::Count && i < kLanes) { verbPress(i); return; }   // C, P, the small ring or the dot held: that lane
 #endif
     if (peek_ == Key::Shift) endPeek();
     if (handHeld() && i < cap::kHandSlots) { handUsed_ = deckUsed_ = true; handKey(i); return; }   // HAND held: the hand's cards
@@ -2737,7 +2737,7 @@ void Ui::layerDown(int i) {
 void Ui::layerUp(int i) {
     if (onlyKey_ == i) onlyKey_ = -1;
 #if DBOY_KEYS_TRIAL
-    if (trial_.rolled == i) { trial_.rolled = -1; groundKey(i); return; }
+    if (trial_.rolled == i) { trial_.rolled = -1; if (trial_.verb != Key::Count) verbLane(i); else groundKey(i); return; }
 #endif
     if (keysPlay_ >> i & 1) {   // (first: whatever else the key's release does, its note ends)
         keysPlay_ &= (uint16_t)~(1u << i);

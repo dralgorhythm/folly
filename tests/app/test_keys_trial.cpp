@@ -157,12 +157,21 @@ void verbs() {
     down(r, Key::Clear); lane(r, 4); up(r, Key::Clear);
     ok(written(r, 4) == 0 && written(r, 6) == 3 && written(r, sel) == 3, "the small ring + 5: that lane alone");
     r.key(Key::SongK); ok(written(r, 4) == 3, "... and UNDO brings it back");
-    down(r, Key::Clear); wait(r, 1500); up(r, Key::Clear); ok(written(r, 6) == 3, "the small ring held long empties no Ground"); r.key(Key::SongK);
+    down(r, Key::Clear); wait(r, 1500); up(r, Key::Clear); ok(written(r, 6) == 3 && written(r, sel) == 3, "the small ring held long, nothing used: nothing");
     down(r, Key::Shift); r.key(Key::Clear); ok(written(r, 6) == 3, "nine dots and the small ring asks"); wait(r, 300); r.key(Key::Clear); up(r, Key::Shift);
     ok(written(r, 6) == 0 && written(r, 2) == 0, "... twice, the Ground is empty");
     r.key(Key::SongK); ok(written(r, 6) == 3 && written(r, 2) == 3, "... and UNDO brings it back");
     down(r, Key::Copy); down(r, Key::Paste); up(r, Key::Copy); lane(r, 8); up(r, Key::Paste);
     ok(written(r, 8) == 3 && r.ui->sel() == sel, "C rolled into P: P has the lane keys");
+    // copy the lane picked, pick another, paste, all of it early: C up before the lane key is a tap
+    for (int i = 3; i < 5; ++i) stepAt(g, sel, i).flags |= kStepOn;   // count-ok: two more hits, to tell the lanes apart
+    down(r, Key::Copy); wait(r, 60); r.ui->layerDown(9); wait(r, 30); up(r, Key::Copy); wait(r, 60); r.ui->layerUp(9);
+    ok(r.ui->sel() == 9, "a lane key rolled onto a quick C picks its lane"); tap(r, Key::Paste);
+    ok(written(r, 9) == written(r, sel) && written(r, 9) > 3, "... and P puts there the lane that was copied");
+    down(r, Key::Paste); wait(r, 20); r.ui->layerDown(5); r.ui->layerDown(7); r.ui->layerUp(5); r.ui->layerUp(7); up(r, Key::Paste);
+    ok(written(r, 5) == written(r, sel) && written(r, 7) == written(r, sel) && r.ui->sel() == 9, "P and two lane keys at once: both");
+    down(r, Key::Paste); wait(r, 20); r.ui->layerDown(4); wait(r, 400); ok(written(r, 4) == written(r, sel), "P and a lane key held on: pasted, without waiting for a key to come up");
+    r.ui->layerUp(4); up(r, Key::Paste);
 }
 void twoLanesAreNotTwice() {
     Rig r; start(r, keytrial::kNew);
@@ -182,7 +191,13 @@ void borrowed() {
     up(r, Key::Mixer); ok(back(), "... let go: the page and face it was pressed on");
     down(r, Key::Mixer); wait(r, 900); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "held long with nothing touched: it is a tap");
     tap(r, Key::Mixer); ok(back(), "the same key again: back there, not HOME");
-    down(r, Key::Mixer); wait(r, 130); r.ui->turn(0, 1); up(r, Key::Mixer); ok(back(), "a quick hold and a turn is a hold");
+    down(r, Key::Mixer); wait(r, 120); r.ui->turn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "a tap with a knob on the move is a tap"); tap(r, Key::Mixer);
+    r.key(Key::Lane); wait(r, 400); const std::string tempo = value(r, 0);
+    down(r, Key::Mixer); wait(r, 260); r.ui->turn(0, 1); up(r, Key::Mixer);
+    for (int i = 0; i < 4; ++i) { wait(r, 50); r.ui->turn(0, 1); }   // count-ok: the clicks still to come
+    ok(r.ui->mode() == Mode::Play && value(r, 0) == tempo, "the end of a turn does not reach the page that comes back");
+    wait(r, 400); r.ui->turn(0, 1); ok(value(r, 0) != tempo, "... the next one does");
+    r.key(Key::Sub); r.key(Key::Right); wait(r, 50);
     down(r, Key::Mixer); r.ui->turn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "a turn still running as the key is tapped: a tap");
     tap(r, Key::Mixer);
     down(r, Key::Mixer); wait(r, 60); lane(r, 3); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "a lane key rolled onto a quick tap: the page stays");
