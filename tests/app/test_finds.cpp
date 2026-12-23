@@ -4,6 +4,7 @@
 #include <memory>
 #include <set>
 
+#include "core/PictureId.h"
 #include "ScreenStates.h"
 #include "app/LedRules.h"
 #include "board/Lcd.h"
