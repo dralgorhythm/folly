@@ -226,7 +226,7 @@ add_test(NAME cards COMMAND cards_test)
 # deterministic mutation run sized for CI, under the address and undefined-behaviour sanitizers (tests/fuzz/fuzz_project.cpp; DBOY_FUZZ_ITERS).
 file(GLOB _v10_file_engines CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
 set(_v10_file_srcs ../firmware/src/app/ProjectFile.cpp ${FW_MODEL_SRCS} ${_v10_file_engines} ${FW_LANE_FX_SRCS})
-add_executable(project_file_v10_test storage/test_project_file_v10.cpp ${_v10_file_srcs})
+add_executable(project_file_v10_test storage/test_project_file_v10.cpp ../firmware/src/app/Take.cpp ${_v10_file_srcs})
 target_include_directories(project_file_v10_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(project_file_v10_test PRIVATE fw_dsp_config)
 target_compile_definitions(project_file_v10_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
