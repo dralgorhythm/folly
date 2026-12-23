@@ -6,7 +6,9 @@
 #include "app/ListenFrom.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
+#include "app/modes/SoundMode.h"
 #include "core/Id.h"
+#include "engines/Colour.h"
 #include "engines/Registry.h"
 #include "worlds/Registry.h"
 
@@ -67,6 +69,24 @@ void MoversMode::targetName(uint8_t target, Text& out) const {
     else if (target >= MTGT_SEND_A && target < kMoverTargetsEnd) { const int s = target - MTGT_SEND_A; out.add(fxDef(FX_SLOTS, s).list[clampi(p_.project().fx.slots[s], 0, SLOT_EFFECTS - 1)]); }
     else if (target >= MTGT_PITCH && target < MTGT_SEND_A) out.add(kNames[target - MTGT_PITCH]);
     else out.ch('-');
+}
+
+void MoversMode::targetRest(uint8_t target, Text& out) const {
+    namespace colour = engines::colour;
+    targetName(target, out);
+    const Sound& s = p_.sound();
+    const engines::EngineDesc* d = engines::find(s.engine);
+    const core::ParamDef* def = nullptr;
+    int v = 0;
+    if (target < cap::kListenPoints) {
+        const int knob = d && d->listen[target].name ? d->listen[target].knob[0] : engines::kNoParam;
+        if (knob != engines::kNoParam) { def = &d->params[knob]; v = s.params[knob]; }
+    } else if (target != MTGT_PITCH && target < kMoverTargetsEnd) {
+        static constexpr uint8_t kKnob[] = {colour::FILTER, colour::LEVEL, colour::PAN, colour::DELAY, colour::REVERB};   // (a send slot's knob keeps its first effect's id)
+        def = &colour::kParamDefs[kKnob[target - MTGT_FILTER]];
+        v = s.colour[kKnob[target - MTGT_FILTER]];
+    }
+    if (def) { out.ch(' '); formatDisplay(out, *def, v); }
 }
 
 Mover MoversMode::readied(int i) const {
@@ -160,7 +180,11 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
             if (!wave) {
                 int v, lo, hi;
                 span(b, m, v, lo, hi);
-                if (face_ == ALL) { Text from; sourceName(m.source, from); c.label.add(from.c_str()); } else c.label.add("FOLLOW");
+                c.label.add("FOLLOW");
+                if (face_ == ALL) {   // (A or B: whose World; which of its readings, SOURCE says)
+                    const int slot = moverSlot(m.source);
+                    if (slot >= 0) c.tag.ch(slot ? 'B' : 'A'); else { Text from; sourceName(m.source, from); c.tag.add(from.c_str()); }
+                }
                 c.value.add(kFollowNames[clampi(v, 0, kMoverFollows - 1)]);
                 break;
             }

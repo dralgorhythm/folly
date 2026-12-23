@@ -70,9 +70,10 @@ float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 float smooth(float v) { v = clamp01(v); return v * v * (3.0f - 2.0f * v); }
 
 // An envelope with its mouth at (cx, mouth), lit from the mouth up to `level` of its height (1 and more: all of it), the fire's own light `fire` high in
-// it. The light's top edge bows, as on something round: it is cut in five columns. `home`: stitches where the knob was left, at half its height.
+// it. The light's top edge bows, as on something round: it is cut in five columns. `tone`: that edge is lit, and stitches show where the knob was left,
+// at half its height; without it the cloth only fills.
 struct Envelope { int x, y, w, h; };
-Envelope envelope(Canvas& cv, const Cast& c, const Figure& f, int cx, int mouth, float level, float fire, int size, bool home) {
+Envelope envelope(Canvas& cv, const Cast& c, const Figure& f, int cx, int mouth, float level, float fire, int size, bool tone) {
     constexpr int kCuts = 5;
     constexpr float kAt[kCuts + 1] = {0.0f, 0.12f, 0.32f, 0.68f, 0.88f, 1.0f}, kBow[kCuts] = {-0.010f, 0.004f, 0.017f, 0.004f, -0.010f};
     const int w = (f.w * size >> 8) * art::kPx, h = (f.h * size >> 8) * art::kPx, x = cx - w / 2, y = mouth - h;
@@ -89,8 +90,8 @@ Envelope envelope(Canvas& cv, const Cast& c, const Figure& f, int cx, int mouth,
     if (!whole && level > 0.0f) upTo(Glow, level, 0);
     const float hot = (level * 0.42f < 0.16f ? level * 0.42f : 0.16f) + 0.30f * fire;
     if (level > 0.0f) upTo(Hot, hot < level ? hot : level, 0);
-    if (!whole && level > 0.03f) upTo(Edge, level, art::kPx);
-    if (home) for (int s = x + 6; s < x + w - 9; s += 18) cv.fill(s, y + h / 2 - 1, 9, 3, 0x281a2c);   // count-ok: px
+    if (tone && !whole && level > 0.03f) upTo(Edge, level, art::kPx);
+    if (tone) for (int s = x + 6; s < x + w - 9; s += 18) cv.fill(s, y + h / 2 - 1, 9, 3, 0x281a2c);   // count-ok: px
     return {x, y, w, h};
 }
 
@@ -217,6 +218,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int side = o.home < 414 && o.home > 300 ? -1 : 1;   // (its basket stands off the cats' blanket)
         const float gone = smooth(o.up / 0.4f);   // from beside its basket to over it
         if (o.up < 0.2f) {
+            if (pick == i) flag(cv, o.home - side * 14, kGround + 3 - kHeap[i].h * 3, f.nowMs, acc);
             put(cv, c.as[Night], kHeap[i], o.home - side * 14 - 75, kGround + 3 - kHeap[i].h * 3);
             put(cv, c.as[Wicker], kBasket, o.home + side * 84 - kBasket.w * 3 / 2, kGround + 6 - kBasket.h * 3);
             continue;
@@ -235,7 +237,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const Envelope e = envelope(cv, c, kSmall[i], gone < 1.0f ? o.home - jr((float)(side * 14) * (1.0f - gone)) : o.x, mouth, level > 0.06f || !on ? level : 0.06f, fire * puff, swell < 256 ? swell : 256, o.kind == Moves4::Tone && o.lift > 0.5f);
         if (o.lift > 0.0f) flame(cv, o.x, mouth + 14, fire, f.moves.runMs / 90 % 2, 2);
         put(cv, c.as[Wicker], kBasket, bx, o.lift > 0.0f ? mouth + 22 : kGround + 6 - kBasket.h * 3);
-        if (pick == i && o.lift > 0.4f) flag(cv, o.x, e.y, f.nowMs, acc);
+        if (pick == i) flag(cv, e.x + e.w / 2, e.y, f.nowMs, acc);
         const int a = jr((float)reachAlpha(f, mm.reaching() == i) * o.lift);
         const float d = fabsf((float)o.m.depth) * 0.001f;
         if (!a) continue;
@@ -294,6 +296,14 @@ void along(const Ui& ui, const UiFrameState& f, const app::Mover& m, int pick, i
     }
 }
 
+// A wave that comes round in less than four steps.
+bool tooFast(const app::Mover& m, int bpm) {
+    constexpr int kFew = 4 * cap::kTicksPerStep;
+    if (!isWave(m.source) || m.start == (uint8_t)audio::WaveStart::Hold || m.start == (uint8_t)audio::WaveStart::Once) return false;
+    if (m.rate > 0) return m.rate < kFew;
+    return (float)-m.rate * 0.01f * (float)kFew * 60.0f > (float)((bpm ? bpm : 120) * cap::kStepsPerBeat * cap::kTicksPerStep);   // count-ok: seconds a minute
+}
+
 void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Cast& c = cast();
     const MoversMode& mm = ui.movers();
@@ -331,7 +341,11 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     along(ui, f, m, pick, bar, hits, at);
     ui.easedLamps(at, kSteps * kFine + 1);
     const auto lampX = [](int s) { return kX0 + 8 + s * (kX1 - kX0 - 16) * 10 / 156; };
-    {   // the string itself
+    if (tooFast(m, f.tp.bpm)) {   // a string that swings many times between two lamps is a scribble: how far it swings, as a soft band
+        const int swing = m.depth * kAmp / kMoverDepth, up = audio::waveOf(m).oneWay ? 0 : -swing;
+        const int hi = swing > up ? swing : up, lo = swing > up ? up : swing;
+        cv.fill(lampX(0) - 6, kMid - hi, lampX(kSteps - 1) - lampX(0) + 12, hi - lo + 1, 0x968096, 70, 9);
+    } else {   // the string itself
         const int x0 = lampX(0), n = lampX(kSteps - 1) - x0 + 1, points = (kSteps - 1) * kFine;
         int16_t* const ys = gColumns.a;
         for (int k = 0; k < n; ++k) {
@@ -347,14 +361,15 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const float light = hit && since >= 0.0f && since < 6.0f && expf(-0.5f * since) > near ? expf(-0.5f * since) : near;
         if (light > 0.05f) art::disc(cv, lx, ly, jr((float)(20 + 13 * hit) * (0.6f + 0.4f * light)), kGlow, jr(107.0f * light), true);
         const uint32_t paint = mix(kLit, hit ? 0xffbf5c : 0x8e8096, jr(255.0f * (light < 0.9f ? light * 1.1f : 1.0f)));
-        art::disc(cv, lx, ly, 7 + 6 * hit + jr(2.0f * near), paint, 255, true);
+        art::disc(cv, lx, ly, 9 + 4 * hit + jr(2.0f * near), paint, 255, true);
         const bool beat = s % cap::kStepsPerBeat == 0;
         cv.fill(lx - 4, kGround, 9, beat ? 10 : 6, mix(0xffe8a0, beat ? 0xc4d8ec : 0x7c96bc, jr(255.0f * near)));
     }
     Text say;
     mm.targetName(m.target, say);
     if (!m.depth) say.clear(), say.add("TURN DEPTH TO MOVE "), mm.targetName(m.target, say);
-    else if (isWave(m.source) && m.rate > (int)core::kTicksPerBar) say.add("  BAR ").num(bar % (m.rate / (int)core::kTicksPerBar) + 1).add(" OF ").num(m.rate / (int)core::kTicksPerBar);
+    else if (!isWave(m.source) || m.rate <= (int)core::kTicksPerBar) say.clear(), mm.targetRest(m.target, say);
+    else say.add("  BAR ").num(bar % (m.rate / (int)core::kTicksPerBar) + 1).add(" OF ").num(m.rate / (int)core::kTicksPerBar);
     constexpr int kKey = 27;   // two dashes of the straight wire before the name: that line is where this knob was left
     const int w = Canvas::measure(F::kDisplay600_16, say.c_str(), kLs04) + 24 + kKey, wx = kX1 - w;
     cv.fill(wx, kGround - 52, w, 28, 0x0e1428, 220, 7);

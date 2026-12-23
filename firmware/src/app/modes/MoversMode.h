@@ -31,6 +31,7 @@ class MoversMode final : public ModeController {
     bool reaches(uint8_t target) const;          // the lane's sound has it, and it can move
     float shape(int i) const;                    // what mover i gives out now on its knob's own scale, -1..1: the source at its DEPTH
     void targetName(uint8_t target, Text& out) const;
+    void targetRest(uint8_t target, Text& out) const;   // the same with where its own knob was left: "FILTER 50%". PITCH has no knob: its name
     void sourceName(uint8_t source, Text& out) const;   // "SINE", "A TENSION" (a slot with no world: "A WORLD"), "VEL"
 
    private:
