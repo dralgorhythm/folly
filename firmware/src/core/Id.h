@@ -42,7 +42,8 @@ constexpr UnitId FxPunch = 26; // fx/FxPunch.cpp, the PUNCH slot on the whole mi
 constexpr UnitId FxSlot = 27;  // the send slots' assignment (X10b: which shared effect slot A and B hold; app::FX_SLOTS)
 constexpr UnitId Grain = 28;  // engines/Grain.cpp (N06 #155)
 constexpr UnitId Movers = 29;  // the MOD page's place: a lane's four movers (W100)
-constexpr UnitId FindsBeach = 30;   // no unit: the number of a picture (gfx/pages/Finds.cpp); 31 is held for the shore (#1155)
+constexpr UnitId FindsBeach = 30;   // no unit: the number of a picture (gfx/pages/Finds.cpp)
+constexpr UnitId Evening = 31;  // no unit either: the shore of the knock (gfx/KnockFace.cpp)
 constexpr UnitId FindsVillage = 32;   // as FindsBeach
 constexpr UnitId FindsWoods = 33;
 }  // namespace unit

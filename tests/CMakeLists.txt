@@ -13,6 +13,9 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     add_compile_options(-mfma)
 endif()
 
+# A function and a table a section each, so that a program can be linked without what it cannot reach (card_kit and preset_lab, below)
+add_compile_options(-ffunction-sections -fdata-sections)
+
 # Hardware-independent firmware code, tested on the host. Run: ctest --test-dir build
 enable_testing()
 
@@ -284,6 +287,14 @@ with_engines(screens_golden_test)
 target_compile_definitions(screens_golden_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screens_golden COMMAND screens_golden_test)
+
+# The evening shore (app/UiKnock.cpp), the knock's page, a staged option (tests/app/test_knock_page.cpp)
+add_executable(knock_page_test app/test_knock_page.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(knock_page_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(knock_page_test)
+target_compile_definitions(knock_page_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1)
+target_compile_options(knock_page_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME knock_page COMMAND knock_page_test)
 
 # Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_first_time.cpp)
 add_executable(fonts_test app/test_fonts.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
@@ -683,6 +694,11 @@ add_executable(late_blocks_test board/test_late_blocks.cpp)
 target_include_directories(late_blocks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(late_blocks_test PRIVATE -Wall -Wextra)
 add_test(NAME late_blocks COMMAND late_blocks_test)
+# The spare block of DBOY_AUDIO_AHEAD (firmware/src/audio/BlockAhead.h) against the same DMA: order, what is late, which input goes with which block
+add_executable(block_ahead_test board/test_block_ahead.cpp)
+target_include_directories(block_ahead_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(block_ahead_test PRIVATE -Wall -Wextra)
+add_test(NAME block_ahead COMMAND block_ahead_test)
 
 # The SDRAM test's march (firmware/src/memory/MemoryTest.h) finds every broken bit and address line
 add_executable(memory_march_test board/test_memory_test.cpp)
@@ -844,6 +860,13 @@ target_link_libraries(film_lessons PRIVATE fw_dsp)
 target_compile_definitions(film_lessons PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(film_lessons PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME films COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/../web/tools/film.py --check --tool $<TARGET_FILE:film_lessons>)
+
+# The two sound benches hold only code they can reach, and nothing that names the build: the same bytes give the same answers, so CI can keep them (tools/kept.py)
+if(NOT APPLE)
+    foreach(_t card_kit preset_lab)
+        target_link_options(${_t} PRIVATE -Wl,--gc-sections,--strip-all,--build-id=none)
+    endforeach()
+endif()
 
 # The tests' own files at -O1: they are most of a build and little of a run. The firmware they judge stays at -O3, and so
 # does the check that carries the maths it measures in its own file

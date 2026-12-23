@@ -2,6 +2,7 @@
 #include "gfx/Screen.h"
 
 #include "app/KeyMap.h"
+#include "gfx/KnockFace.h"
 #include "gfx/pages/Page.h"
 #include "gfx/scenes/Scene.h"
 #include "views/WorldView.h"
@@ -156,6 +157,7 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
 #if DBOY_FINDS
     if (ui.onFinds()) knobs = 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
 #endif
+    if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
     for (int i = 0; i < knobs; ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
@@ -336,6 +338,9 @@ const Backdrop* page::byNight(const Backdrop* bd) {
 static const Backdrop* sceneBackdrop(const Ui& ui) {
     using page::byNight;
     if (ui.mode() == Mode::Fx) return page::fxBackdrop(ui);
+#if DBOY_KNOCK
+    if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());
+#endif
 #if DBOY_FINDS
     if (ui.onFinds()) return page::findsBackdrop(ui);
 #endif

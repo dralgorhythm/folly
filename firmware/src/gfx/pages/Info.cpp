@@ -2,7 +2,10 @@
 #include "app/KeyMap.h"
 #include "app/MidiMap.h"
 #include "gfx/ArtPixel.h"
+#include "gfx/Cast.h"
+#include "gfx/KnockFace.h"
 #include "gfx/pages/Page.h"
+#include "views/WorldView.h"
 #include "worlds/Registry.h"
 
 namespace gfx::page {
@@ -227,6 +230,15 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
 // 1-10 the lanes' MIDI; UP and DOWN pick the row, the knobs are its.
 void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
     if (ui.face() == 0) { drawHarmony(cv, ui, acc); return; }
+#if DBOY_KNOCK
+    if (ui.onKnock()) {
+        KnockScene s;
+        ui.knockScene(s);
+        s.cast = views::backdropOf(core::unit::Evening + kCast);
+        drawKnock(cv, s);
+        return;
+    }
+#endif
 #if DBOY_FINDS
     if (ui.onFinds()) { drawFinds(cv, ui, acc); return; }
 #endif

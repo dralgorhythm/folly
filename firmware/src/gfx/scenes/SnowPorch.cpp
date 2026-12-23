@@ -63,8 +63,8 @@ void chime(Canvas& cv, const Backdrop& cast, int set, int x0, int y, int sway, b
         cv.figure(xAt(y) - f.w * kPx / 2, y - f.h * kPx, f.w, f.h, cast, f.x, f.y, c, lit);
     }
     cv.fill((xAt(y) + wx) / 2 - 1, y, kPx, 12, kCord);
-    if (point) for (int k = 0; k < 4; ++k) cv.fill(wx - 15 + 4 * k, y + 12 + 2 * kPx * k, 30 - 8 * k, 2 * kPx, weight);   // count-ok: a point in four steps
-    else cv.fill(wx - 13, y + 12, 27, 18, weight);
+    if (point) for (int k = 0; k < 4; ++k) cv.fill(wx - 24 + 6 * k, y + 12 + 3 * kPx * k, 48 - 12 * k, 3 * kPx, weight);   // count-ok: a point in four steps
+    else cv.fill(wx - 18, y + 12, 36, 24, weight);
 }
 
 // A lantern hung with its light at y; `glow`, how much of its hit is left.

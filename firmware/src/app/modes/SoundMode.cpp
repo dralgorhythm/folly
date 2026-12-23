@@ -145,9 +145,11 @@ int SoundMode::descHi(const core::ParamDef& d) const {
     return d.show == core::Display::Sample && p_.samples().count - 1 < d.hi ? p_.samples().count - 1 : d.hi;
 }
 
-int SoundMode::descTurn(const core::ParamDef& d, int v, int detents) const {
-    if (!travelsEvenly(d)) return travelStep(d, descHi(d), v, detents);
-    return stepClamp(v, detents, d.lo, descHi(d), descMul(d) > 1 ? BF_FINE : 0, descMul(d));
+int turnedParam(const core::ParamDef& d, int hi, int v, int detents) {
+    if (!travelsEvenly(d)) return travelStep(d, hi, v, detents);
+    const int range = d.hi - d.lo, step = (range + 64) / 128;
+    const bool each = d.show == core::Display::List || d.show == core::Display::Sample || range <= 24 || step <= 1;   // (a value a detent)
+    return stepClamp(v, detents, d.lo, hi, each ? 0 : BF_FINE, each ? 1 : step);
 }
 
 bool SoundMode::applyDesc(int arg, int d) {

@@ -76,7 +76,7 @@ that talk to it over MIDI or files. What it forbids: shipping a binary without t
 1. **Remove "Nemesis" from everything a user sees** (done; `tools/release_check.py` holds the packages to it): splash, firmware file name
    (`Drumboy_Pro_Fw_Nemesis_*.bin`, `make_install_zip.sh`), the diagnostics text in `board/Diag.cpp`,
    the site (index and manual), and package names (`nemesis-*-install.zip`).
-   Internal identifiers (`nemesis::` namespace, `NEMDIAG.TXT`, `CATHODE/` card folder) carry no legal weight:
+   Internal identifiers (`nemesis::` namespace, `NEMDIAG.TXT`) carry no legal weight:
    rename only when a screen or file the user sees shows them (KISS).
 2. **Allowed (nominative) wording**: "firmware for the Randomwaves Drumboy Pro", "runs on the Drumboy Pro",
    "based on Nemesis by Ulf Sandfrost", "includes Plaits by Emilie Gillet (Mutable Instruments)". Use plain text,

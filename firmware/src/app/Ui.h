@@ -37,6 +37,7 @@
 #include "app/Finds.h"
 #include "app/Learned.h"
 #include "midi/ControlMap.h"
+#include "gfx/KnockFace.h"
 #include "gfx/pages/Stones.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
@@ -96,6 +97,14 @@ class Ui : public Panel, public ViewSource {
     void midiKnobs();                           // each pass, after midiIn: the learned knobs turn, and a changed list is written once stopped
     void readControllers();                     // at start-up: the list on the card
     const LearnedList& controllers() const { return learned_; }
+#if DBOY_KNOCK
+    void knockScene(gfx::KnockScene& s) const;   // (app/UiKnock.cpp)
+    int hour() const { return evening_.hour; }
+    const Knock& knock() const { return knock_; }
+    bool onKnock() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::KNOCK; }   // the evening shore is on screen
+#else
+    bool onKnock() const { return false; }
+#endif
 #if DBOY_FINDS
     const Finds& finds() const { return finds_; }   // (app/UiFinds.cpp)
     const FindsMode& findsPage() const { return findsMode_; }
@@ -169,7 +178,7 @@ class Ui : public Panel, public ViewSource {
     int rowChange() const { return rowMode_.change(); }   // and the change picked in it, an index of Project::rowEvents, or -1
     int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
-    int fxLaneDuck() const { return fxMode_.laneDuck(); }   // the lane's DUCK as FX's DUCK row shows it
+    int fxLaneDuck() const { return fxMode_.laneColour(engines::colour::DUCK); }   // the lane's DUCK as FX's DUCK row shows it
     int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
     // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
     uint32_t thrown(int slot) const { return slot >= 0 && slot < cap::kSendSlots ? throws_.held[slot] | throws_.latch[slot] : 0; }
@@ -497,6 +506,24 @@ class Ui : public Panel, public ViewSource {
     Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr, uint16_t group = 0);   // a turn of `bd` by `d`, `to` set to `d`, or neither: MORPH at `d`. `group`: MIX lanes whose knob turns along. TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
     LearnedList learned_;
+    // The knock (app/Knock.h), nothing in a build without it
+#if DBOY_KNOCK
+    struct KnockMode final : ModeController { void bindings(Bind out[8]) const override { (void)out; } } knockMode_;   // no knobs: the scene has the page   // count-ok: ModeController's eight knobs
+    Knock knock_;
+    struct Evening {
+        bool open = false, words = false, heldLong = false, answered = false;   // words: KNOCK BACK has been said; heldLong: the far window's last hit was one of its own; answered: a step of the hour is due
+        uint8_t hour = 0, rings = 0;                 // rings: how many hits of yours there are, up to all that show
+        uint32_t farAt = 0, wordsAt = 0, ringAt[gfx::kKnockRings] = {};
+        bool farHit = false;
+    } evening_;
+    void knockKey(int lane);
+    void knockTick(uint32_t now);
+    int knockVoice(int lane) const;
+#else
+    ModeController& knockMode_ = harmonyMode_;
+    void knockKey(int) {}
+    void knockTick(uint32_t) {}
+#endif
     // FINDS (app/Finds.h), nothing in a build without it
 #if DBOY_FINDS
     Finds finds_;
