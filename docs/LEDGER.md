@@ -118,6 +118,8 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD constellation | 31 | the line glides across a fixed sky and lights the stars it crosses, a thread from it to each |
 | WORLD tombola | 42 | the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks; the hexagon is fixed |
 | WORLD traffic | 89 | fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; 2 are Fern running by the sheep) |
+| WORLD owls | 77 | S28 Night Owls: a mouse runs along the beam for whose turn it is, an owl leans in and its scarf lights as it sings, a loud hit drifts off as breath (mean 9); the worst is a turn changing hands, all four looking round at once (L19 aim ~60: over) |
+| WORLD owls wait | 106 | the same while a hand turns WAIT, a click every half second: the evening in the door goes by in eight pictures an hour (mean 16) |
 
 ## Kernels
 
@@ -188,6 +190,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.aftershock | 398 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
 | world.sandpile | 299 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean, with the release's plan counted ahead |
 | world.sandpile.release | 1550 | Sandpile's worst tick: the 120-cell avalanche from its grain to the downbeat, the plan counted ahead kPlanWaves waves a tick, then its nine hits |
+| world.owls | 423 | Owls, Parliament preset (four awake, ROWDY) over a lane that hits every 16th: twenty hits kept and each said twice, over the tick where your turn ends: one tick, the mean |
+| world.owls.worst | 6385 | that run's dearest tick: your two bars are over, and what each owl will say is made |
 | world.loom | 468 | Loom, satin 8 three up, Mischief 64 (a thread-error draw a warp a pick): one tick, the mean |
 | world.loom.pick | 1588 | that run's worst tick: a pick's 16th (eight ranks of the draft, eight error draws, the float counters, the first warps the shuttle crosses) |
 | world.constellation | 229 | Constellation, Zodiac preset (a beat a sector): one tick, the mean (a step's stars are looked at on its first tick) |

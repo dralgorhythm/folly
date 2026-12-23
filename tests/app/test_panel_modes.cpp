@@ -638,7 +638,7 @@ int main() {
             if (w.type == was) break;
         }
         ok(!transport && offered == worlds::count() - 1, "WORLD offers every world but world zero, which plays nothing (B3)");
-        ok(named == 32, "and every preset of each: " + std::to_string(named));   // count-ok: eight worlds of four
+        ok(named == 36, "and every preset of each: " + std::to_string(named));   // count-ok: nine worlds of four
         int value = 0, lo = 0, hi = 0;
         ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == offered, "its place runs from EMPTY to the last world");
         Bind own = bindAt(wm, 0);
