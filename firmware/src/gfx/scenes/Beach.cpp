@@ -138,10 +138,11 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     cv.figure(left ? xs - kStake.w * kPx + 6 : xs - 6, kSand - kStake.h * kPx, kStake.w, kStake.h, cast, kStake.x, kStake.y, 0x70c080, 0xc0f0b8, flip, 255, blows);
     cv.figure(left ? xe - kStake.w * kPx + 6 : xe - 6, kSand - kStake.h * kPx, kStake.w, kStake.h, cast, kStake.x, kStake.y, kRed, kGlint, flip, 255, blows);
     // Fern: a hit sends her from the stake she sits at to the other one, at a dog's pace; she waits there for the next
-    const float far = (float)(to - from), long_ = clampf(fabsf(far) * 3.0f, 500.0f, (float)Moves::kSlowMs - 100.0f), gone = (float)in.moves.slow.ms / long_;
-    const bool back = !(in.moves.slow.n & 1), runs = gone < 1.0f, faces = back != left;   // her first run is the way the sample plays
+    // (from stake to stake whichever way the sample plays: REVERSE turns her round where she sits, and never carries her across the sand)
+    const float far = (float)(xe - xs), long_ = clampf(fabsf(far) * 3.0f, 500.0f, (float)Moves::kSlowMs - 100.0f), gone = (float)in.moves.slow.ms / long_;
+    const bool back = !(in.moves.slow.n & 1), runs = gone < 1.0f, faces = runs ? back : back != left;
     const float u = strides(gone), at = back ? 1.0f - u : u;
-    const int x = from + nearest(at * far), way = nearest(fabsf(u * far));
+    const int x = xs + nearest(at * far), way = nearest(fabsf(u * far));
     if (runs) stand(cv, cast, kRuns[way / 27 & 3], x, kSand + 6, lane, kLit, 256, faces ? Canvas::kMirror : 0);
     else fernSits(cv, cast, x, kSand + 6, in.turnMs, faces);   // turned round to where she came from
 }

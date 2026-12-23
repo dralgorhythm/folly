@@ -1,0 +1,1 @@
+| 2026-12-23 | Cheaper DELAY on a lane, and less work around every lane effect | No golden moves: DELAY and whole chains of effects are the same to the bit. The ledger's `fx.lane.*` rows fall | DELAY reads a block's echoes before it writes any of it, and keeps the point two samples share; what WET comes to is worked out only when WET moves | Issue 1193 |
