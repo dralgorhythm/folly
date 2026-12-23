@@ -22,7 +22,8 @@ struct Pane { int16_t x, y, w, h; };
 // Where everything is in the picture, in screen pixels: a new painting changes this and no more
 struct Shore {
     Spot far{335, 237}, water{335, 89 * P};     // the far house's light, and where its path on the water begins
-    Pane farPane[2] = {{324, 228, 3 * P, 6 * P}, {336, 228, 3 * P, 6 * P}};
+    static constexpr int kPanes = 2;
+    Pane farPane[kPanes] = {{324, 228, 3 * P, 6 * P}, {336, 228, 3 * P, 6 * P}};
     Spot lamp{283, 343};                        // your lantern's light
     Pane lampPane{92 * P, 111 * P, 5 * P, 7 * P};
     Spot ringFrom{318, 390}, ringTo{335, 272};  // a hit goes over the water from here to there
