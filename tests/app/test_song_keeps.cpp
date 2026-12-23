@@ -1,7 +1,7 @@
 // A song outlives the build that saved it and everything done with it. Songs saved by builds since 64b9fda98 (tests/storage/fixtures/since, random play
 // there with a song row, knob moves, own cards, phrases and a slot's kit) play the notes they played in their own build. Every song read and saved again is the
 // same file. And sessions of SAVE, load, KEEP, a Ground copied from one song to another, a kit from the card in a slot of the song, UNDO and REDO
-// lose nothing: a slot gives back what was saved in it, UNDO all the way is the first song, and REDO all the way the last.
+// and lanes given effects and movers lose nothing: a slot gives back what was saved in it, UNDO all the way is the first song, and REDO all the way the last.
 //   ctest --test-dir tests/build -R song_keeps       (song_keeps_test <first seed> <sessions>: more of them)
 // A song that plays other notes: convert old files on load (app/ProjectFile.cpp). Where the notes were wrong before and are meant to change,
 // DBOY_UPDATE_GOLDEN=1 writes notes.txt again, and the pull request says which song and why.
@@ -147,7 +147,7 @@ struct Session {
     std::string at;
     std::vector<std::string> done;
     Bytes slots[3];
-    int kept = 0, copied = 0, kits = 0, saved = 0, loaded = 0;
+    int kept = 0, copied = 0, kits = 0, saved = 0, loaded = 0, effects = 0, moved = 0;
 
     explicit Session(uint32_t seed) : rng(seed) {
         static Kit staged, home;
@@ -193,13 +193,17 @@ struct Session {
         toRow(*r.ui, s);
         return s;
     }
+    void aLane() {   // picked, without its sound
+        const int l = one(kLanes);
+        r.ui->keyDown(Key::Shift); r.ui->layerDown(l); r.ui->layerUp(l); r.ui->keyUp(Key::Shift);
+    }
     void fail(const std::string& what) {
         std::string how;
         for (const std::string& d : done) how += d + ", ";
         ok(false, at + ": " + what + " (" + how + ")");
     }
     void step() {
-        const int what = one(8);
+        const int what = one(10);
         const Bytes before = song();
         r.key(Key::Lane);   // HOME
         switch (what) {
@@ -230,8 +234,7 @@ struct Session {
             }
             case 2: {   // a lane's steps kept as a phrase of the song
                 done.push_back("KEEP");
-                const int l = one(kLanes);
-                r.ui->keyDown(Key::Shift); r.ui->layerDown(l); r.ui->layerUp(l); r.ui->keyUp(Key::Shift);
+                aLane();
                 r.key(Key::Osc2);
                 r.shiftKey(Key::Ok);
                 kept += song() != before;
@@ -258,6 +261,33 @@ struct Session {
             }
             case 5: done.push_back("KNOB"); r.ui->turn(one(8), one(9) - 4); break;
             case 6: done.push_back("UNDO"); sure(Key::SongK, false); break;
+            case 7: {   // an effect in one of a lane's places, its values, its place in the chain
+                done.push_back("EFFECT");
+                aLane();
+                r.key(Key::ModK);
+                for (int i = one(cap::kLaneFx); i > 0; --i) r.key(Key::Right);
+                if (!r.ui->slotPages().choosing()) r.key(Key::Ok);
+                r.ui->turn(0, one(2) ? 1 + one(5) : -1 - one(5));
+                rest();
+                for (int i = 1; i < 4; ++i) if (one(2)) { r.ui->turn(i, one(5) - 2); rest(); }   // count-ok: MODEL, PRESET, PLACE
+                if (!r.ui->slotPages().choosing() || r.ui->slotPages().desc()) r.key(Key::Ok);
+                for (int i = 0; i < 8; ++i) if (one(2)) r.ui->turn(i, one(41) - 20);   // count-ok: the knobs
+                if (!one(4)) r.shiftKey(Key::Ok);
+                effects += song() != before;
+                break;
+            }
+            case 8: {   // a mover on one of its values, or on the sound
+                done.push_back("MOVER");
+                aLane();
+                r.key(Key::Amp);
+                r.ui->turn(one(4), one(61) - 30);   // count-ok: the four depths
+                r.key(Key::Right);
+                r.ui->turn(0, one(2) ? 60 : one(30));
+                r.ui->turn(3, one(18));   // count-ok: SOURCE's place
+                r.ui->turn(1, one(61) - 30);
+                moved += song() != before;
+                break;
+            }
             default: done.push_back("REDO"); sure(Key::SongK, true); break;
         }
         rest();
@@ -288,24 +318,56 @@ void kitLetGo(const SampleLib* lib) {
     ok(rowKitSet(pj, 0, "ATTIC") && rowKitSet(pj, 1, "BELFRY") && rowKitSet(pj, 1, "ATTIC") && pj.row[1].kit == pj.row[0].kit, "two slots on one kit");
     sameAgain("a song that let a kit go", pj, lib);
 }
+
+// As many effects as a song holds, a mover on a value of each and a move of each in the song's row: all of it is in the file
+void fullOfEffects(const SampleLib* lib) {
+    static Project pj;
+    makeDemo(pj);
+    pj.rowLen = 0;
+    pj.moves.n = 0;
+    rowSlotInsert(pj, 0, 0);
+    int n = 0;
+    for (int i = 0; i < cap::kLaneFxRunning; ++i) {
+        const int lane = i / cap::kLaneFx, record = i % cap::kLaneFx;
+        const fx::lane::EffectDesc& d = *fx::lane::at(i % fx::lane::count());
+        fx::lane::Record r;
+        r.effect = d.id;
+        fx::lane::defaults(d, r.v);
+        r.v[fx::lane::WET] = (int16_t)(100 + i);
+        if (!laneEffectFits(pj, lane, record)) continue;
+        putLaneEffect(pj, lane, record, r);
+        Mover& m = pj.sounds[lane].movers[record];
+        m.target = slotTarget(record, 0);
+        m.depth = (int16_t)(300 + i);
+        SongMove& w = pj.moves.v[pj.moves.n++];
+        w = SongMove{};
+        w.unit = d.id; w.kind = MoveKind::Slot; w.index = (uint8_t)(record * kSlotStride); w.at = (uint8_t)lane;   // its WET
+        w.step = (uint16_t)i; w.value = (int16_t)(500 + i);
+        ++n;
+    }
+    movesSort(pj.moves.v, pj.moves.n);
+    ok(n > 6, std::to_string(n) + " effects in one song");   // count-ok: more than two lanes' worth
+    sameAgain("a song full of effects", pj, lib);
+}
 }  // namespace
 
 int main(int argc, char** argv) {
     Rig base;
     savedSince(base.lib);
     kitLetGo(base.lib);
+    fullOfEffects(base.lib);
     static Project pj;
     for (int i = 0; i < kFactoryProjects; ++i) { makeFactoryProject(i, pj); sameAgain(factoryProjectName(i), pj, base.lib); }
     const uint32_t seed = argc > 1 ? (uint32_t)atoi(argv[1]) : 1;
     const int sessions = argc > 2 ? atoi(argv[2]) : 12;
-    int kept = 0, copied = 0, kits = 0, saved = 0, loaded = 0;
+    int kept = 0, copied = 0, kits = 0, saved = 0, loaded = 0, effects = 0, moved = 0;
     for (uint32_t s = seed; s < seed + (uint32_t)sessions; ++s) {
         Session x(s);
         x.at = "session " + std::to_string(s);
         x.play(24);
-        kept += x.kept; copied += x.copied; kits += x.kits; saved += x.saved; loaded += x.loaded;
+        kept += x.kept; copied += x.copied; kits += x.kits; saved += x.saved; loaded += x.loaded; effects += x.effects; moved += x.moved;
     }
-    ok(kept && copied && kits && saved && loaded, "the sessions reached everything");
-    printf("%d saves, %d loads, %d kept, %d copied, %d kits; %d checks, %d failed\n", saved, loaded, kept, copied, kits, checks, fails);
+    ok(kept && copied && kits && saved && loaded && effects && moved, "the sessions reached everything");
+    printf("%d saves, %d loads, %d kept, %d copied, %d kits, %d effects, %d movers; %d checks, %d failed\n", saved, loaded, kept, copied, kits, effects, moved, checks, fails);
     return fails ? 1 : 0;
 }
