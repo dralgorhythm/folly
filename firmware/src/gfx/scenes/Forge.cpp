@@ -51,7 +51,7 @@ void sheet(Canvas& cv, int x0, int x1, uint32_t c, uint32_t seam, Edge edge) {
 
 // CAB: a small room is the wall before you; a large one has sides and a roof that run toward it
 void room(Canvas& cv, float cab) {
-    const float in = 48.0f * cab, roof = 2.0f + 28.0f * cab;
+    const float in = 42.0f * cab, roof = 2.0f + 28.0f * cab;   // at the most the window and the horseshoe are just whole
     const int left = nearest(in);
     constexpr uint32_t kBrick = 0x2c1e2c, kGap = 0x1a1420, kBeam = 0x38242a, kLitBeam = 0x7a5038;
     constexpr int kCourses = 13;
@@ -183,7 +183,8 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
     }
     g.sinceMs = moves.past[0];
     const int pose = poseNow(moves, g.low), bend = pose >= g.low ? g.lean : pose == g.low - 1 ? g.lean / 2 : 0;   // all of him goes with the iron's height
-    stands(kSmith[pose].f, kSmith[pose].x, kSmith[pose].y + bend);
+    const int breath = pose == 0 && moves.runMs % 1100u > 550u;   // while he holds it up he sinks a little and comes back
+    stands(kSmith[pose].f, kSmith[pose].x, kSmith[pose].y + bend + breath);
 
     // and what flies from the fire all the time, so PRESENCE answers between the hits too
     const float embers = (2.0f + 12.0f * g.a.presence) * g.a.wet;
