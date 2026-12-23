@@ -1616,6 +1616,16 @@ static void testFxSection() {
         ok(mono < 1e-4, "WIDTH 0: mono (the glide home leaves a trace), " + std::to_string(mono));
         ok(sideA > 1e-3 && sideW > 1.5 * sideA, "WIDTH 200%: the side grows: " + std::to_string(sideA) + " -> " + std::to_string(sideW));
     }
+    {   // the mix's LOW, MID and HIGH: a dry song hears them, and at 0 the section has nothing to do
+        auto st = [](int p, size_t i) { return p == 0 ? 0.3f * sinf((float)i * 0.0071f) : 0.0f; };   // (50 Hz)
+        FxRig a, b;
+        ok(!a.s.active(), "a dry song leaves the effects section alone");
+        b.f.punch[kPunchLow] = 0;
+        a.run(400, st); b.run(400, st);
+        double was = 0, is = 0;
+        for (size_t i = 6000; i < a.L.size(); ++i) { was += (double)a.L[i] * a.L[i]; is += (double)b.L[i] * b.L[i]; }
+        ok(b.s.active() && is < 0.1 * was, "LOW at its foot takes the lows out of a song with no other effect: x" + std::to_string(sqrt(is / was)));
+    }
     {   // CHORUS: finite, wet, no dry; width moves the channels apart
         FxRig r;
         r.f.chorus[4] = 127;

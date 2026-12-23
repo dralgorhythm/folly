@@ -4,7 +4,7 @@ exact-v10 176384 6655eeb4a39298b1 exact
 factory-demo 176384 616b3164bd27214f exact
 fx-amp 132288 19638618f7b00d2f exact
 fx-chorus 132288 28ff0f18af08e55c exact
-fx-comp 132288 9eefd3ad55e1f54b exact
+fx-comp 132288 76fd2c3b72a2edf3 exact
 fx-delay 132288 85a92ce9f9118f33 exact
 fx-reverb 132288 a33dd3d92f3a47dd exact
 presets-library 8995584 45c8943514a7aef1 exact

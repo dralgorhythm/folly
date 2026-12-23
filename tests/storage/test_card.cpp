@@ -98,7 +98,7 @@ static size_t problems(bool print) {
     FatAudit a(sd::view());
     if (print) for (size_t i = 0; i < a.problems.size() && i < 5; ++i) printf("    %s\n", a.problems[i].c_str());
     size_t bad = a.problems.size();
-    for (const auto& p : a.longer) if (p != "/CATHODE/PRESETS/INDEX.PIX") { ++bad; if (print) printf("    chain longer than the file: %s\n", p.c_str()); }
+    for (const auto& p : a.longer) if (p != "/MY FOLLY/PRESETS/INDEX.PIX") { ++bad; if (print) printf("    chain longer than the file: %s\n", p.c_str()); }
     return bad;
 }
 
@@ -113,8 +113,8 @@ static void baseCard() {
     if (!linked) { MX_FATFS_Init(); linked = true; }
     static FATFS fs;
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    CHECK(f_mkdir("CATHODE") == FR_OK);
-    CHECK(f_mkdir("CATHODE/PRESETS") == FR_OK);
+    CHECK(f_mkdir("MY FOLLY") == FR_OK);
+    CHECK(f_mkdir("MY FOLLY/PRESETS") == FR_OK);
     CHECK(f_mkdir("Sample") == FR_OK);
     CHECK(f_mkdir("Sample/Kick") == FR_OK);
     static FIL f;
@@ -126,7 +126,7 @@ static void baseCard() {
         PresetRecord r = preset(name, i);
         r.id = (uint16_t)(100 + i);
         encodePresetFile(r, body);
-        snprintf(p, sizeof p, "CATHODE/PRESETS/%04d %s.PRS", 100 + i, name);
+        snprintf(p, sizeof p, "MY FOLLY/PRESETS/%04d %s.PRS", 100 + i, name);
         CHECK(f_open(&f, p, FA_CREATE_NEW | FA_WRITE) == FR_OK);
         CHECK(f_write(&f, body, sizeof body, &n) == FR_OK);
         CHECK(f_close(&f) == FR_OK);
@@ -259,10 +259,10 @@ static void testSaves() {
         CHECK(board::card.saveSlot(slot, *pj, *lib));
     }
     static FILINFO fi;
-    CHECK(f_stat("CATHODE/PROJ1.DBP", &fi) == FR_OK);
-    CHECK(f_stat("CATHODE/PROJ9.DBP", &fi) == FR_OK);
-    CHECK(f_stat("CATHODE/PROJ10.DBP", &fi) == FR_OK);
-    CHECK(f_stat("CATHODE/PROJ30.DBP", &fi) == FR_OK);
+    CHECK(f_stat("MY FOLLY/PROJ1.DBP", &fi) == FR_OK);
+    CHECK(f_stat("MY FOLLY/PROJ9.DBP", &fi) == FR_OK);
+    CHECK(f_stat("MY FOLLY/PROJ10.DBP", &fi) == FR_OK);
+    CHECK(f_stat("MY FOLLY/PROJ30.DBP", &fi) == FR_OK);
     CHECK(boot());
     for (const int slot : {0, 8, 9, 19, 29}) CHECK(loaded(slot) == slot + 1);
     CHECK(board::card.deleteSlot(29));
@@ -366,7 +366,7 @@ static void testWorkCuts() {
     sd::restore(base);
     CHECK(boot());
     static FIL f;
-    for (const char* p : {"CATHODE/WORK.DBP", "CATHODE/WORK.BAK"}) {
+    for (const char* p : {"MY FOLLY/WORK.DBP", "MY FOLLY/WORK.BAK"}) {
         UINT n;
         CHECK(f_open(&f, p, FA_WRITE) == FR_OK);
         CHECK(f_lseek(&f, 3000) == FR_OK);
@@ -418,7 +418,7 @@ static void testDeleteDamaged() {
     project(2);
     CHECK(board::card.saveSlot(0, *pj, *lib));
     static FIL f;
-    CHECK(f_open(&f, "CATHODE/PROJ1.BAK", FA_READ | FA_WRITE) == FR_OK);
+    CHECK(f_open(&f, "MY FOLLY/PROJ1.BAK", FA_READ | FA_WRITE) == FR_OK);
     uint8_t b = 0;
     UINT n;
     CHECK(f_lseek(&f, 5000) == FR_OK && f_read(&f, &b, 1, &n) == FR_OK && n == 1);
@@ -624,7 +624,7 @@ static void testPowerCuts() {
         static FIL f;
         uint8_t body[kPresetMaxBytes + 1];
         UINT n = 0;
-        if (f_open(&f, "CATHODE/PRESETS/0100 Preset 0.PRS", FA_READ) != FR_OK) return false;
+        if (f_open(&f, "MY FOLLY/PRESETS/0100 Preset 0.PRS", FA_READ) != FR_OK) return false;
         const bool read = f_read(&f, body, sizeof body, &n) == FR_OK;
         f_close(&f);
         PresetRecord r;
@@ -665,7 +665,7 @@ static void testPowerCuts() {
         static FIL f;
         struct : ByteSink { bool write(const void* d, size_t n) override { UINT p; return f_write(&f, d, (UINT)n, &p) == FR_OK; } } sink;
         project(2);
-        if (f_open(&f, "CATHODE/PROJ1.DBP", FA_CREATE_ALWAYS | FA_WRITE) == FR_OK) { writeProject(*pj, sink, lib); f_close(&f); }
+        if (f_open(&f, "MY FOLLY/PROJ1.DBP", FA_CREATE_ALWAYS | FA_WRITE) == FR_OK) { writeProject(*pj, sink, lib); f_close(&f); }
     }, [&](long, int) {
         if (!boot() || loaded(0) < 0) ++lost;
     });
@@ -819,11 +819,11 @@ static void testPackSurvives() {
     std::vector<uint8_t> pack(20000);
     for (size_t i = 0; i < pack.size(); ++i) pack[i] = (uint8_t)(i * 31 + (i >> 8));
     const auto putPack = [&](size_t bytes) {
-        CHECK(f_open(&f, "CATHODE/PACKS/PRISM/BANKS.NPK", FA_CREATE_ALWAYS | FA_WRITE) == FR_OK);
+        CHECK(f_open(&f, "MY FOLLY/PACKS/PRISM/BANKS.NPK", FA_CREATE_ALWAYS | FA_WRITE) == FR_OK);
         CHECK(f_write(&f, pack.data(), (UINT)bytes, &n) == FR_OK && n == bytes);
         CHECK(f_close(&f) == FR_OK);
     };
-    CHECK(f_mkdir("CATHODE/PACKS") == FR_OK && f_mkdir("CATHODE/PACKS/PRISM") == FR_OK);
+    CHECK(f_mkdir("MY FOLLY/PACKS") == FR_OK && f_mkdir("MY FOLLY/PACKS/PRISM") == FR_OK);
     putPack(pack.size());
     f_mount(nullptr, SDPath, 0);
     CHECK(boot());
@@ -931,7 +931,7 @@ static void testReviewCases() {
         CHECK(boot());
         static FIL f;
         UINT n;
-        CHECK(f_open(&f, "CATHODE/PROJ1.BAK", FA_OPEN_EXISTING | FA_WRITE) == FR_OK);   // (save 2 went to the second file)
+        CHECK(f_open(&f, "MY FOLLY/PROJ1.BAK", FA_OPEN_EXISTING | FA_WRITE) == FR_OK);   // (save 2 went to the second file)
         CHECK(f_lseek(&f, 1000) == FR_OK);
         CHECK(f_write(&f, "x", 1, &n) == FR_OK);
         CHECK(f_close(&f) == FR_OK);
@@ -1051,7 +1051,7 @@ static void testAttackCases() {
     CHECK(boot());
     {
         static FIL f;
-        CHECK(f_open(&f, "CATHODE/PRESETS/1000 Again.PRS", FA_CREATE_NEW | FA_WRITE) == FR_OK);
+        CHECK(f_open(&f, "MY FOLLY/PRESETS/1000 Again.PRS", FA_CREATE_NEW | FA_WRITE) == FR_OK);
         CHECK(f_close(&f) == FR_OK);
     }
     CHECK(boot());
@@ -1078,7 +1078,7 @@ static void testAttackCases() {
     CHECK(board::card.saveSlot(0, *pj, *lib));
     {
         static FIL f;
-        CHECK(f_open(&f, "CATHODE/PROJ1.BAK", FA_OPEN_EXISTING | FA_WRITE | FA_READ) == FR_OK);   // (saves 1 and 3 went to .DBP, 2 to .BAK)
+        CHECK(f_open(&f, "MY FOLLY/PROJ1.BAK", FA_OPEN_EXISTING | FA_WRITE | FA_READ) == FR_OK);   // (saves 1 and 3 went to .DBP, 2 to .BAK)
         CHECK(f_lseek(&f, f_size(&f) - 16) == FR_OK);
         UINT n;
         const uint8_t highBit = 0x40;
@@ -1099,7 +1099,7 @@ static void testAttackCases() {
     {
         static FIL f;
         UINT n;
-        CHECK(f_open(&f, "CATHODE/PROJ1.DBP", FA_OPEN_EXISTING | FA_WRITE) == FR_OK);   // (save 1, the older)
+        CHECK(f_open(&f, "MY FOLLY/PROJ1.DBP", FA_OPEN_EXISTING | FA_WRITE) == FR_OK);   // (save 1, the older)
         CHECK(f_lseek(&f, 1000) == FR_OK);
         CHECK(f_write(&f, "x", 1, &n) == FR_OK);
         CHECK(f_close(&f) == FR_OK);
@@ -1110,11 +1110,11 @@ static void testAttackCases() {
     baseCard();
     CHECK(boot());
     FILINFO fi;
-    CHECK(f_stat("CATHODE/PRESETS/INDEX.PIX", &fi) == FR_NO_FILE);
+    CHECK(f_stat("MY FOLLY/PRESETS/INDEX.PIX", &fi) == FR_NO_FILE);
     project(1);
     CHECK(board::card.saveSlot(0, *pj, *lib));
     presetsWriteIndex();
-    CHECK(f_stat("CATHODE/PRESETS/INDEX.PIX", &fi) == FR_OK);
+    CHECK(f_stat("MY FOLLY/PRESETS/INDEX.PIX", &fi) == FR_OK);
     sd::resetCounts();
     CHECK(boot());
     CHECK(sd::stats.sectorsWritten == 0);
@@ -1301,7 +1301,7 @@ static void testTakes() {
     printf("  takes: made with no card, on the card once it is back\n");
 }
 
-// World backdrops (V01): read at boot from CATHODE/BD/bdNNNNN.nbd into memory, in ascending id order, the bad ones skipped, nothing written,
+// World backdrops (V01): read at boot from MY FOLLY/BD/bdNNNNN.nbd into memory, in ascending id order, the bad ones skipped, nothing written,
 // at most cap::kBackdrops. Blocks of backdrop size taken from the heap are counted (the board's SDRAM never gives one back).
 static long gBigBlocks = 0;
 static long gFirmwareBytes = -1;   // counted while >= 0: every byte taken, given back or not, as the board's bump heap sees it
@@ -1353,19 +1353,19 @@ static void testBackdrops() {
     baseCard();
     static FATFS fs;
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    CHECK(f_mkdir("CATHODE/BD") == FR_OK);
-    putFile("CATHODE/BD/bd00011.nbd", ff);
-    putFile("CATHODE/BD/BD00014.NBD", sand);
+    CHECK(f_mkdir("MY FOLLY/BD") == FR_OK);
+    putFile("MY FOLLY/BD/bd00011.nbd", ff);
+    putFile("MY FOLLY/BD/BD00014.NBD", sand);
     for (int i = 0; i < 5; ++i) {   // five that pass the header check and fail the whole file: one block between them
         char p[32];
-        snprintf(p, sizeof p, "CATHODE/BD/bd%05d.nbd", 20 + i);
+        snprintf(p, sizeof p, "MY FOLLY/BD/bd%05d.nbd", 20 + i);
         putFile(p, bad);
     }
-    putFile("CATHODE/BD/bd00030.nbd", std::vector<uint8_t>(ff.begin(), ff.begin() + 5000));   // cut short
-    putFile("CATHODE/BD/bd00000.nbd", ff);   // kNoUnit names no world
-    putFile("CATHODE/BD/bd70000.nbd", ff);   // past a 16-bit id
-    putFile("CATHODE/BD/bd011.nbd", ff);     // the old three-digit name
-    putFile("CATHODE/BD/notes.txt", ff);
+    putFile("MY FOLLY/BD/bd00030.nbd", std::vector<uint8_t>(ff.begin(), ff.begin() + 5000));   // cut short
+    putFile("MY FOLLY/BD/bd00000.nbd", ff);   // kNoUnit names no world
+    putFile("MY FOLLY/BD/bd70000.nbd", ff);   // past a 16-bit id
+    putFile("MY FOLLY/BD/bd011.nbd", ff);     // the old three-digit name
+    putFile("MY FOLLY/BD/notes.txt", ff);
     f_mount(nullptr, SDPath, 0);
     std::vector<uint8_t> before(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
     CHECK(boot());
@@ -1385,10 +1385,10 @@ static void testBackdrops() {
     // more than the shelf holds, written highest id first: the lowest ids load, whatever the directory's order
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    CHECK(f_mkdir("CATHODE/BD") == FR_OK);
+    CHECK(f_mkdir("MY FOLLY/BD") == FR_OK);
     for (int i = cap::kBackdrops + 2; i >= 0; --i) {
         char p[32];
-        snprintf(p, sizeof p, "CATHODE/BD/bd%05d.nbd", 100 + i);
+        snprintf(p, sizeof p, "MY FOLLY/BD/bd%05d.nbd", 100 + i);
         putFile(p, ff);
     }
     f_mount(nullptr, SDPath, 0);
@@ -1400,7 +1400,7 @@ static void testBackdrops() {
            ff.size() + sand.size());
 }
 
-// Kits (app/Kit.h, C07 #335): /CATHODE/KITS/*.KIT read into the bank at boot in name order, whatever the directory's; a damaged file, another
+// Kits (app/Kit.h, C07 #335): /MY FOLLY/KITS/*.KIT read into the bank at boot in name order, whatever the directory's; a damaged file, another
 // kind of file and one past the bank are skipped; nothing is written.
 static std::vector<uint8_t> kitBytes(const char* name, int pan) {
     struct : ByteSink {
@@ -1424,11 +1424,11 @@ static void testKits() {
     baseCard();
     static FATFS fs;
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    CHECK(f_mkdir("CATHODE/KITS") == FR_OK);
-    putFile("CATHODE/KITS/ZED.KIT", zed);
-    putFile("CATHODE/KITS/amber.kit", amber);
-    putFile("CATHODE/KITS/BROKEN.KIT", bad);
-    putFile("CATHODE/KITS/NOTES.TXT", amber);
+    CHECK(f_mkdir("MY FOLLY/KITS") == FR_OK);
+    putFile("MY FOLLY/KITS/ZED.KIT", zed);
+    putFile("MY FOLLY/KITS/amber.kit", amber);
+    putFile("MY FOLLY/KITS/BROKEN.KIT", bad);
+    putFile("MY FOLLY/KITS/NOTES.TXT", amber);
     f_mount(nullptr, SDPath, 0);
     std::vector<uint8_t> before(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
     CHECK(boot());
@@ -1443,10 +1443,10 @@ static void testKits() {
     // more than the bank holds, written last name first: the first names load
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    CHECK(f_mkdir("CATHODE/KITS") == FR_OK);
+    CHECK(f_mkdir("MY FOLLY/KITS") == FR_OK);
     for (int i = cap::kKitBank + 2; i >= 0; --i) {
         char p[40];
-        snprintf(p, sizeof p, "CATHODE/KITS/K%02d.KIT", i);
+        snprintf(p, sizeof p, "MY FOLLY/KITS/K%02d.KIT", i);
         putFile(p, zed);
     }
     f_mount(nullptr, SDPath, 0);
@@ -1481,10 +1481,10 @@ static void testKits() {
         CHECK(board::card.saveKit(k, *lib));   // over itself
         static FATFS fs2;
         FILINFO fi;
-        CHECK(f_stat("CATHODE/KITS/My Kit 2.KIT", &fi) == FR_OK && f_stat("CATHODE/KITS/KEEP.NEW", &fi) == FR_NO_FILE);
+        CHECK(f_stat("MY FOLLY/KITS/My Kit 2.KIT", &fi) == FR_OK && f_stat("MY FOLLY/KITS/KEEP.NEW", &fi) == FR_NO_FILE);
         f_mount(nullptr, SDPath, 0);
         CHECK(f_mount(&fs2, SDPath, 1) == FR_OK);
-        putFile("CATHODE/KITS/COPIED.KIT", zed);   // (the test's own write: dated as the board dates, but its name is not its kit's)
+        putFile("MY FOLLY/KITS/COPIED.KIT", zed);   // (the test's own write: dated as the board dates, but its name is not its kit's)
         f_mount(nullptr, SDPath, 0);
         CHECK(boot());
         CHECK(readKits(bank, *lib, &skipped) == 2 && skipped == 0);
@@ -1498,7 +1498,7 @@ static void testKits() {
         bank.remove(mine);
         CHECK(bank.count() == 2 && bank.find("My Kit 2") < 0 && bank.own(bank.find("QED")) && !bank.own(bank.find("ZED")));
         CHECK(board::card.deleteKit("My Kit 2"));
-        CHECK(f_stat("CATHODE/KITS/My Kit 2.KIT", &fi) == FR_NO_FILE && f_stat("CATHODE/KITS/COPIED.KIT", &fi) == FR_OK);
+        CHECK(f_stat("MY FOLLY/KITS/My Kit 2.KIT", &fi) == FR_NO_FILE && f_stat("MY FOLLY/KITS/COPIED.KIT", &fi) == FR_OK);
         CHECK(board::card.deleteKit("My Kit 2"));   // gone already: gone
     }
     printf("  card: kits read at boot in name order (%zu bytes each), damaged, foreign and extra files skipped, nothing written\n", zed.size());
@@ -1652,9 +1652,9 @@ static void testPhrases() {
     CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 && bank.at(5).kind == (uint8_t)app::Role::Arp);
     // the controllers that learned a knob: a small text, made, rewritten shorter, read back (app/Learned.h)
     char text[32];
-    CHECK(!board::card.readIfPresent("CATHODE/MIDI.TXT", text, sizeof text));
-    CHECK(board::card.writeText("CATHODE/MIDI.TXT", "74 1 V 0 5 12\n75 1 M 0 0 0\n", 27) && board::card.readIfPresent("CATHODE/MIDI.TXT", text, sizeof text) && strlen(text) == 27);
-    CHECK(board::card.writeText("CATHODE/MIDI.TXT", "", 0) && board::card.readIfPresent("CATHODE/MIDI.TXT", text, sizeof text) && !text[0]);
+    CHECK(!board::card.readIfPresent("MY FOLLY/MIDI.TXT", text, sizeof text));
+    CHECK(board::card.writeText("MY FOLLY/MIDI.TXT", "74 1 V 0 5 12\n75 1 M 0 0 0\n", 27) && board::card.readIfPresent("MY FOLLY/MIDI.TXT", text, sizeof text) && strlen(text) == 27);
+    CHECK(board::card.writeText("MY FOLLY/MIDI.TXT", "", 0) && board::card.readIfPresent("MY FOLLY/MIDI.TXT", text, sizeof text) && !text[0]);
     // a chord part keeps its chords beside its phrase (M15); a phrase with none says so
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK && f_mkdir("PHRASES") == FR_OK);
@@ -1802,7 +1802,7 @@ static void testEarlierWork() {
     for (int s = 2; s < kCardSlots; ++s) { project(s); CHECK(board::card.saveSlot(s, *pj, *lib)); }
     CHECK(boot() && works(13) && works(14));   // every slot taken
     FILINFO fi;
-    CHECK(f_stat("CATHODE/KEPT.DBP", &fi) == FR_OK && fi.fsize > 0 && loaded(kCardSlots - 1) == kCardSlots - 1 && resumes() == 14);
+    CHECK(f_stat("MY FOLLY/KEPT.DBP", &fi) == FR_OK && fi.fsize > 0 && loaded(kCardSlots - 1) == kCardSlots - 1 && resumes() == 14);
     CHECK(problems(true) == 0);
 
     // whenever the power goes, the song is the kept one or in the slot
@@ -1830,15 +1830,15 @@ static void testWorkSetAside() {
         UINT got = 0;
         const bool read = f_read(&f, all.data(), (UINT)all.size(), &got) == FR_OK;
         f_close(&f);
-        if (!read || f_open(&f, "CATHODE/PROJ7.DBP", FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return -1;
+        if (!read || f_open(&f, "MY FOLLY/PROJ7.DBP", FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return -1;
         f_write(&f, all.data(), (UINT)all.size(), &got);
         f_close(&f);
         return loaded(6);
     };
     CHECK(board::card.copyWorkAside());
     for (int m = 3; m <= 4; ++m) { project(m); CHECK(board::card.keepWork(*pj, {0, true}, *lib)); }
-    CHECK(bpmOf("CATHODE/CRASH.DBP") == 2);
-    CHECK(board::card.copyWorkAside() && bpmOf("CATHODE/CRASH.DBP") == 4);   // over the one from before
+    CHECK(bpmOf("MY FOLLY/CRASH.DBP") == 2);
+    CHECK(board::card.copyWorkAside() && bpmOf("MY FOLLY/CRASH.DBP") == 4);   // over the one from before
     const sd::Image base = sd::copy();
     long lost = 0, unclean = 0;
     const long runs = sweep(base, [] { board::card.copyWorkAside(); }, [&](long, int) {
@@ -2120,14 +2120,14 @@ static void testReadsOnePass() {
     baseCard();
     static FATFS fs;
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    CHECK(f_mkdir("CATHODE/KITS") == FR_OK);
+    CHECK(f_mkdir("MY FOLLY/KITS") == FR_OK);
     const auto file = [](const std::filesystem::path& p) { std::ifstream in(p, std::ios::binary); return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), {}); };
-    putFile("CATHODE/KITS/ALTS.TXT", file(DBOY_KIT_ALTS));
+    putFile("MY FOLLY/KITS/ALTS.TXT", file(DBOY_KIT_ALTS));
     std::vector<std::filesystem::path> own;
     for (const auto& e : std::filesystem::directory_iterator(DBOY_ENGINE_PRESETS)) if (e.path().extension() == ".PRS") own.push_back(e.path());
     std::sort(own.begin(), own.end());
     int files = 40;   // (baseCard's; count-ok: its loop)
-    for (const auto& p : own) { putFile(("CATHODE/PRESETS/" + p.filename().string()).c_str(), file(p)); ++files; }
+    for (const auto& p : own) { putFile(("MY FOLLY/PRESETS/" + p.filename().string()).c_str(), file(p)); ++files; }
     for (int i = 0; files < kShipped; ++i, ++files) {
         uint8_t body[kPresetSize];
         char name[32], p[64];
@@ -2135,7 +2135,7 @@ static void testReadsOnePass() {
         PresetRecord r = preset(name, i);
         r.id = (uint16_t)(2000 + i);
         encodePresetFile(r, body);
-        snprintf(p, sizeof p, "CATHODE/PRESETS/%04d %s.PRS", 2000 + i, name);
+        snprintf(p, sizeof p, "MY FOLLY/PRESETS/%04d %s.PRS", 2000 + i, name);
         putFile(p, std::vector<uint8_t>(body, body + sizeof body));
     }
     f_mount(nullptr, SDPath, 0);
@@ -2265,20 +2265,20 @@ static void testShippedFolder() {
     // the older release's files (baseCard's presets 100-139 among them) and the player's own, in the same folders
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    for (int i = 0; i < 40; ++i) fromComputer(("CATHODE/PRESETS/" + prs(100 + i, ("Preset " + std::to_string(i)).c_str()).first).c_str());   // count-ok: baseCard's presets
+    for (int i = 0; i < 40; ++i) fromComputer(("MY FOLLY/PRESETS/" + prs(100 + i, ("Preset " + std::to_string(i)).c_str()).first).c_str());   // count-ok: baseCard's presets
     const auto over = prs(105, "Preset 5"), kick = prs(1500, "Copied Kick");
-    put("CATHODE/PRESETS/" + over.first, prs(105, "Mine Over 5").second, true);   // an older build let the player save over a library sound
-    put("CATHODE/PRESETS/808 Kick.PRS", kick.second);                             // one they copied on, whose name starts with a number
-    put("CATHODE/KITS/BELFRY.KIT", kitBytes("OLD BELFRY", 1));
-    put("CATHODE/KITS/MINE.KIT", kitBytes("MINE", 2));
-    put("CATHODE/BD/bd00011.nbd", sand);
+    put("MY FOLLY/PRESETS/" + over.first, prs(105, "Mine Over 5").second, true);   // an older build let the player save over a library sound
+    put("MY FOLLY/PRESETS/808 Kick.PRS", kick.second);                             // one they copied on, whose name starts with a number
+    put("MY FOLLY/KITS/BELFRY.KIT", kitBytes("OLD BELFRY", 1));
+    put("MY FOLLY/KITS/MINE.KIT", kitBytes("MINE", 2));
+    put("MY FOLLY/BD/bd00011.nbd", sand);
     put("PHRASES/Factory/FACTORY1.PHR", phr(300, "OLD"));
     put("PHRASES/Factory/FACTORY4.PHR", phr(301, "GONE"));
     put("PHRASES/MINE.PHR", phr(302, "MINE"));
     put("Sample/Kick/Shared.wav", wav);
     put("Sample/Kick/Mine.wav", wav);
     const auto own = prs(1000, "My Bass");
-    put("CATHODE/PRESETS/" + own.first, own.second);
+    put("MY FOLLY/PRESETS/" + own.first, own.second);
     f_mount(nullptr, SDPath, 0);
     CHECK(boot());
     CHECK(presetCount() == kCardPresets + 2);   // without a /FOLLY the card is as it was
@@ -2345,7 +2345,7 @@ static void testShippedFolder() {
     CHECK(presetSave(r, -1, id) == PresetSave::Ok && id == 1501);
     CHECK(presetSave(r, 1000, id) == PresetSave::Ok);
     FILINFO fi;
-    CHECK(f_stat("CATHODE/PRESETS/1501 Another.PRS", &fi) == FR_OK && f_stat("FOLLY/PRESETS/1501 Another.PRS", &fi) == FR_NO_FILE);
+    CHECK(f_stat("MY FOLLY/PRESETS/1501 Another.PRS", &fi) == FR_OK && f_stat("FOLLY/PRESETS/1501 Another.PRS", &fi) == FR_NO_FILE);
     CHECK(boot());   // ... and the index knows both folders
     CHECK(presetCount() == listed + 1 && !strcmp(presetName(100), "Preset 0 B") && !strcmp(presetName(1000), "Another"));
     CHECK(problems(true) == 0);
@@ -2381,6 +2381,135 @@ static void refuses(const char* what, bool mounts, Toast why) {
     CHECK(sum() == before);
     if (!mounts) CHECK(board::card.news() == Toast::None);   // the start said it
     printf("  card: %s: \"%s\", nothing written\n", what, kToastText[(int)why]);
+}
+
+// The player's folder was called CATHODE (Card::settleHome). A card that has one gets the new name at the first start, whole; one that will not take it goes on
+// under the old one; and a cut at any sector leaves a card that starts, has the song and is sound once it has.
+static void testOldFolder() {
+    static FATFS fs;
+    FILINFO fi;
+    const auto rename = [&](const char* from, const char* to) {
+        CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+        CHECK(f_rename(from, to) == FR_OK);
+        f_mount(nullptr, SDPath, 0);
+    };
+    const auto there = [&](const char* at) {
+        CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+        const bool is = f_stat(at, &fi) == FR_OK;
+        f_mount(nullptr, SDPath, 0);
+        return is;
+    };
+    // the power cut after each sector a start writes (sweep()'s own first start would be the one that renames)
+    const auto startCuts = [&](const sd::Image& base, auto judge) {
+        sd::restore(base);
+        sd::faults = sd::Faults{};
+        sd::resetCounts();
+        CHECK(boot());
+        const long sectors = sd::stats.sectorsWritten;
+        long runs = 0;
+        for (long cut = 0; cut <= sectors; ++cut) {
+            if (cut >= 40 && cut <= sectors - 40 && cut % 41) continue;   // (inside a song's copy one sector is as another)
+            for (int kind = 0; kind < 3; ++kind, ++runs) {
+                sd::restore(base);
+                sd::Faults f;
+                f.seed = (uint32_t)(cut * 3 + kind + 1);
+                f.cutAfterSectors = cut;
+                f.torn = kind == 1;
+                f.lostOnCut = kind == 2 ? 1 : 0;
+                sd::faults = f;
+                boot();
+                sd::faults = sd::Faults{};
+                judge();
+            }
+        }
+        return runs;
+    };
+    // `more`: files in the root, so that the new name lands in another sector than the old one
+    const auto oldCard = [&](int more) {
+        baseCard();
+        CHECK(boot());
+        project(1);
+        CHECK(board::card.saveSlot(0, *pj, *lib));
+        project(2);
+        CHECK(board::card.saveSlot(0, *pj, *lib));
+        CHECK(board::card.writeText(board::ownPath("LIGHT.TXT"), "SCREEN 4", 8));
+        rename("MY FOLLY", "CATHODE");
+        CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+        for (int i = 0; i < more; ++i) putFile(("PAD" + std::to_string(i) + ".TXT").c_str(), {1, 2, 3});
+        f_mount(nullptr, SDPath, 0);
+    };
+    for (const int more : {0, 40}) {
+        oldCard(more);
+        sd::Image base = sd::copy();
+        CHECK(boot());
+        CHECK(loaded(0) == 2 && presetCount() == kCardPresets && !strncmp(board::ownPath(""), "MY FOLLY/", 9));
+        CHECK(board::card.problem() == app::Toast::None);
+        char text[16];
+        CHECK(board::card.readIfPresent(board::ownPath("LIGHT.TXT"), text, sizeof text) && !strcmp(text, "SCREEN 4"));
+        CHECK(problems(true) == 0 && there("MY FOLLY/PROJ1.DBP") && !there("CATHODE"));
+        sd::resetCounts();
+        CHECK(boot());   // once
+        CHECK(sd::stats.sectorsWritten == 0);
+        long lost = 0, unclean = 0, refused = 0, both = 0;
+        const long runs = startCuts(base, [&] {
+            FatAudit cut(sd::view());
+            both += !cut.problems.empty();   // (two names on one folder)
+            if (!boot() || loaded(0) != 2 || presetCount() != kCardPresets) { ++lost; return; }
+            if (problems(false)) ++unclean;
+            project(4);
+            if (!board::card.saveSlot(0, *pj, *lib) || loaded(0) != 4) ++refused;
+            if (there("CATHODE")) ++refused;
+            if (problems(false)) ++unclean;
+        });
+        printf("  the old folder, %d files beside it: %ld cuts, %ld left with both names, %ld lost, %ld unclean, %ld refused afterwards\n", more, runs, both, lost, unclean, refused);
+        CHECK(lost == 0 && unclean == 0 && refused == 0);
+        CHECK(more == 0 || both > 0);   // (the sweep has to meet the case)
+    }
+    // a card that cannot take it: the name is a file's. Everything goes on under the old one
+    oldCard(0);
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    putFile("MY FOLLY", {1, 2, 3});
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    CHECK(loaded(0) == 2 && !strncmp(board::ownPath(""), "CATHODE/", 8));
+    project(5);
+    CHECK(board::card.saveSlot(1, *pj, *lib) && loaded(1) == 5 && problems(true) == 0);
+    // an older build was on the card since: its songs come over, to their own row or the first free one, and are there once
+    oldCard(0);
+    CHECK(boot());
+    project(7);
+    CHECK(board::card.saveSlot(3, *pj, *lib));
+    rename("MY FOLLY", "ASIDE");
+    CHECK(boot());
+    project(8);
+    CHECK(board::card.saveSlot(0, *pj, *lib));   // (row 1 is taken by the song that was there)
+    project(9);
+    CHECK(board::card.saveSlot(4, *pj, *lib));
+    rename("MY FOLLY", "CATHODE");
+    rename("ASIDE", "MY FOLLY");
+    sd::Image two = sd::copy();
+    const auto songs = [&] {
+        std::vector<int> all;
+        SlotInfo info;
+        for (int s = 0; s < kCardSlots; ++s) if (board::card.slotInfo(s, info)) all.push_back(loaded(s));
+        return all;
+    };
+    CHECK(boot());
+    CHECK(songs() == (std::vector<int>{2, 8, 7, 9}) && loaded(3) == 7 && loaded(4) == 9 && problems(true) == 0);
+    CHECK(!there("CATHODE/PROJ1.DBP") && !there("CATHODE/PROJ5.DBP"));
+    sd::resetCounts();
+    CHECK(boot());
+    CHECK(sd::stats.sectorsWritten == 0 && songs().size() == 4);
+    long lost = 0, unclean = 0, twice = 0;
+    const long runs = startCuts(two, [&] {
+        if (!boot()) { ++lost; return; }
+        const std::vector<int> all = songs();
+        for (const int m : {2, 7, 8, 9}) lost += std::count(all.begin(), all.end(), m) == 0;
+        twice += all.size() > 4;
+        if (problems(false)) ++unclean;
+    });
+    printf("  two folders: %ld cuts, %ld songs lost, %ld times one twice, %ld unclean\n", runs, lost, twice, unclean);
+    CHECK(lost == 0 && unclean == 0);
 }
 
 static void testStrangeCards() {
@@ -2496,8 +2625,8 @@ static void testCardSizes() {
             FatAudit a(sd::view());
             uint32_t mine = 0, other = 0;
             for (const auto& o : a.owner) {
-                if (o.second == "/CATHODE/PROJ1.DBP") mine = o.first;   // (its last: the file itself stays whole)
-                if (o.second == "/CATHODE/PROJ1.BAK") other = o.first;
+                if (o.second == "/MY FOLLY/PROJ1.DBP") mine = o.first;   // (its last: the file itself stays whole)
+                if (o.second == "/MY FOLLY/PROJ1.BAK") other = o.first;
             }
             CHECK(mine > n - room - 1 && other > n - room - 1);
             setFat(mine, other);
@@ -2547,7 +2676,7 @@ static void testOtherPeoplesFiles() {
     // songs of another firmware under the names ours have, for a slot, the kept work, or both of a slot's files
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    for (const char* p : {"CATHODE/PROJ1.DBP", "CATHODE/PROJ2.BAK", "CATHODE/WORK.DBP", "CATHODE/PROJ3.DBP", "CATHODE/PROJ3.BAK"}) putFile(p, theirs);
+    for (const char* p : {"MY FOLLY/PROJ1.DBP", "MY FOLLY/PROJ2.BAK", "MY FOLLY/WORK.DBP", "MY FOLLY/PROJ3.DBP", "MY FOLLY/PROJ3.BAK"}) putFile(p, theirs);
     f_mount(nullptr, SDPath, 0);
     CHECK(boot());
     project(3);
@@ -2556,32 +2685,32 @@ static void testOtherPeoplesFiles() {
     CHECK(board::card.saveSlot(3, *pj, *lib) && loaded(3) == 3 && board::card.problem() == Toast::None);
     {
         FatAudit a(sd::view());
-        for (const char* p : {"/CATHODE/PROJ1.DBP", "/CATHODE/PROJ2.BAK", "/CATHODE/WORK.DBP", "/CATHODE/PROJ3.DBP", "/CATHODE/PROJ3.BAK"}) CHECK(a.files[p] == theirs);
-        CHECK(a.problems.empty() && !a.files.count("/CATHODE/PROJ1.BAK"));
+        for (const char* p : {"/MY FOLLY/PROJ1.DBP", "/MY FOLLY/PROJ2.BAK", "/MY FOLLY/WORK.DBP", "/MY FOLLY/PROJ3.DBP", "/MY FOLLY/PROJ3.BAK"}) CHECK(a.files[p] == theirs);
+        CHECK(a.problems.empty() && !a.files.count("/MY FOLLY/PROJ1.BAK"));
     }
     // a file where our folder goes
     sd::open(90000);
     sd::format(1);
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    putFile("CATHODE", theirs);
+    putFile("MY FOLLY", theirs);
     f_mount(nullptr, SDPath, 0);
     CHECK(boot() && !board::card.saveSlot(0, *pj, *lib) && board::card.problem() == Toast::FolderNameTaken);
-    CHECK(FatAudit(sd::view()).files["/CATHODE"] == theirs);
+    CHECK(FatAudit(sd::view()).files["/MY FOLLY"] == theirs);
 
     // what a Mac leaves: a "._" file beside every file, and folders of its own. None is a kit, a phrase or a sample, and none takes the place of one
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    for (const char* d : {".Spotlight-V100", ".fseventsd", ".Trashes", "System Volume Information", "CATHODE/KITS", "PHRASES", "PHRASES/.hidden", "Sample/.hidden"}) CHECK(f_mkdir(d) == FR_OK);
+    for (const char* d : {".Spotlight-V100", ".fseventsd", ".Trashes", "System Volume Information", "MY FOLLY/KITS", "PHRASES", "PHRASES/.hidden", "Sample/.hidden"}) CHECK(f_mkdir(d) == FR_OK);
     const std::vector<uint8_t> kit = kitBytes("ZED", -200);
     for (int i = 0; i < cap::kKitBank; ++i) {
         char p[40];
-        snprintf(p, sizeof p, "CATHODE/KITS/._K%02d.KIT", i);
+        snprintf(p, sizeof p, "MY FOLLY/KITS/._K%02d.KIT", i);
         putFile(p, theirs);
-        p[13] = '_';   // (the kit itself, its name after the other's)
+        p[14] = '_';   // (the kit itself, its name after the other's)
         putFile(p, kit);
     }
-    for (const char* p : {".DS_Store", "CATHODE/.DS_Store", "PHRASES/._A.MID", "PHRASES/.hidden/B.MID", "Sample/._Kick", "Sample/.hidden/C.WAV", "Sample/Kick/._A long sample name.wav", "Sample/Kick/.DS_Store",
-                          "CATHODE/PRESETS/._0100 Preset 0.PRS"}) putFile(p, theirs);
+    for (const char* p : {".DS_Store", "MY FOLLY/.DS_Store", "PHRASES/._A.MID", "PHRASES/.hidden/B.MID", "Sample/._Kick", "Sample/.hidden/C.WAV", "Sample/Kick/._A long sample name.wav", "Sample/Kick/.DS_Store",
+                          "MY FOLLY/PRESETS/._0100 Preset 0.PRS"}) putFile(p, theirs);
     f_mount(nullptr, SDPath, 0);
     CHECK(boot());
     static Kit mem[cap::kKitBank];
@@ -2703,7 +2832,7 @@ static void testFullStart() {
     putAll(content / "phrases/card", ".PHR", "FOLLY/PHRASES/");
     put("FOLLY/KITS/ALTS.TXT", bytes(DBOY_KIT_ALTS));
     const std::vector<uint8_t> kit = kitBytes("MINE", 1);
-    for (int kits = putAll(content / "kits/card", ".KIT", "FOLLY/KITS/"); kits < cap::kKitBank; ++kits) put("CATHODE/KITS/MY KIT " + std::to_string(kits) + ".KIT", kit);
+    for (int kits = putAll(content / "kits/card", ".KIT", "FOLLY/KITS/"); kits < cap::kKitBank; ++kits) put("MY FOLLY/KITS/MY KIT " + std::to_string(kits) + ".KIT", kit);
     int samples = 0;
     for (const auto& e : files::recursive_directory_iterator(content / "packs")) {
         const bool wav = e.path().extension() == ".wav";
@@ -2814,6 +2943,7 @@ void testCard() {
     testBackdrops();
     testKits();
     testShippedFolder();
+    testOldFolder();
     testReadsOnePass();
     testFullSampleList();
     testFullStart();
