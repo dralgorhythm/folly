@@ -90,6 +90,9 @@ const std::vector<View>& budgetViews() {
         }, nullptr},
         {"FX echoes", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); r.ui->turn(2, 60); }, nullptr},
         {"FX tail", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_B); }, nullptr},
+        {"FX insert", [](Rig& r) { r.pj->fx.amp[0][0] = 2; r.fxRow(FxMode::ROW_INSERT); }, nullptr},
+        {"FX duck", [](Rig& r) { r.ui->layerDown(3); r.ui->layerUp(3); r.sound(3).colour[engines::colour::DUCK] = 800; r.fxRow(FxMode::ROW_DUCK); }, nullptr},
+        {"FX comp", [](Rig& r) { r.pj->fx.comp[0] = 1; r.pj->fx.comp[1] = 50; r.fxRow(FxMode::ROW_COMP); }, nullptr},
         // HARMONY: eight ninth chords a bar each, so a bar line moves the panel, the pad and the keys at once
         {"HARMONY keys", [](Rig& r) {
             Progression& pg = r.pj->grounds[0].prog;
