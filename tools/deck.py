@@ -19,7 +19,7 @@ DEFAULT = os.path.join(REPO, "content", "deck", "cards.json")
 
 LIMITS = {"name": 20, "line": 44, "plain": 64}
 PREFIX = {"starter": "S", "dare": "D", "move": "M"}
-WORLDS = ("Aftershock", "Fireflies", "Ringing", "Sandpile", "Loom", "Constellation", "Tombola", "Traffic")   # design T9
+WORLDS = ("Aftershock", "Fireflies", "Ringing", "Sandpile", "Loom", "Constellation", "Tombola", "Traffic", "Owls")   # design T9
 HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/Capacity.h kWorldKnobs comment, L5)
 PENDING = {"COLOUR.DRIFT": "L22 appends DRIFT to COLOUR"}   # named by design, not in the firmware yet
 LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest",

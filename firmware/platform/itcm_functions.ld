@@ -134,7 +134,6 @@
 *(.text._ZNK5audio10Instrument9aheadFitsEiPKN3app4LockEi)
 *(.text._ZNK5audio11EngineLanes11firstToLoseERKNS0_4LaneERi)
 *(.text._ZNK5audio11EngineLanes4busyEi)
-*(.text._ZNK5audio11EngineLanes8soundingEi)
 *(.text._ZNK5audio11SamplerPool5inUseEv)
 *(.text._ZNK5audio7Sampler4busyEv)
 *(.text._ZThn4_N5audio10Instrument6noteOnERKN3app9NoteStartEi)

@@ -39,6 +39,9 @@ header wins and this skill gets fixed.
   repeat them in the world. A world never sees samples, seconds, BPM or another world.
 - `draw` reads a published copy, clamps every index, and stays within design L19 (`docs/DESIGN.md`): a static
   frame plus at most ~16 small moving marks.
+- A knob that jumps between named settings but lies on one line for the eye sets its bit in `glides`: the face then sees the value on its way.
+- Where the setup alone can silence a channel, fill `why`: the page's title says it. Its test walks every setting, both ways: words mean silence, and
+  silence has words (`testWhySilent`, `tests/worlds/test_owls.cpp`). Give each kind of words a state in `tests/app/ScreenStates.h`, so `text_fit` sees it.
 
 ## Engines (C3)
 

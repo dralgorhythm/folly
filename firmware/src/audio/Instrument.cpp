@@ -1574,6 +1574,7 @@ __attribute__((noinline)) void Instrument::renderSamplers(int frames) {
                     continue;
                 }
                 const bool in = sounded || sampler_[p].busy();
+                wrote_ |= 1u << p;   // (its COLOUR may ring on with nothing going in)
                 lanes_->renderInput(p, in ? tl : nullptr, in ? tr : nullptr, ol, orr, n);
                 samplerGain_[p][0] = gl;   // (neutral again: it goes on from here)
                 samplerGain_[p][1] = gr;
@@ -1700,12 +1701,16 @@ void Instrument::render(float* left, float* right, int frames) {
         if (useFx) {
             outL_[p] = partL_[p];
             outR_[p] = partR_[p];
-            for (int i = 0; i < frames; ++i) partL_[p][i] = partR_[p][i] = 0.0f;
+            if ((wrote_ >> p) & 1u) {   // (a lane that said nothing is as empty as it was left)
+                memset(partL_[p], 0, sizeof partL_[p]);
+                memset(partR_[p], 0, sizeof partR_[p]);
+            }
         } else {
             outL_[p] = left;
             outR_[p] = right;
         }
     }
+    if (useFx) wrote_ = 0;
     // three notes for a sound on trial, on a lane with none
     if (previewPart_ >= 0) {
         const uint64_t end = clock_ + (uint64_t)frames;
@@ -1796,6 +1801,7 @@ void Instrument::render(float* left, float* right, int frames) {
         for (uint32_t m = panAfter_; m; m &= m - 1) if (const int p = __builtin_ctz(m); lanes_->fader(p, frames, !(sounding_ & m & -m) && !fx_.lanes().ringing(p), fx_.lanePan(p))) panned |= m & -m;
         fx_.setPanned(panned);
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
+        wrote_ |= sounding_ | fx_.heard();
         if (meters) meterLanes(frames);
     } else fx_.satOut(sounding_);
     if (cyclesFn_) {

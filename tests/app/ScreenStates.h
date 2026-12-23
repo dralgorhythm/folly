@@ -41,6 +41,7 @@
 #include "gfx/Splash.h"
 #include "gfx/scenes/Scene.h"
 #include "views/WorldView.h"
+#include "worlds/Owls.h"
 #include "worlds/Registry.h"
 #include "app/Toasts.h"
 #include "app/Deck.h"
@@ -239,6 +240,22 @@ struct Rig {
     void folder(int enc, int n) { ui->keyDown(Key::Spare); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }   // (the knob key stays down)
     void pick(int enc, int n) { ui->keyUp(Key::Spare); for (int i = 0; i < n; ++i) ui->turn(enc, 1); }
 };
+// OWLS hears the demo's kick, and four lanes are an owl each; the page is that of the first
+inline void owlsAt(Rig& r, int preset) {
+    makeDemo(*r.pj);
+    WorldSetup& w = r.pj->grounds[0].worlds[0];
+    w = WorldSetup{};
+    w.type = core::unit::Owls;
+    memcpy(w.knobs, worlds::owls::kPreset[preset].knobs, sizeof w.knobs);
+    constexpr int kFirstOwl = 4;   // the lane that plays BARN
+    for (int i = 0; i < worlds::owls::kChannels; ++i) {
+        r.lane(kFirstOwl + i).source = SRC_WORLD;
+        r.lane(kFirstOwl + i).world = 0;
+        r.lane(kFirstOwl + i).channel = (uint8_t)i;
+    }
+    r.ui->layerDown(kFirstOwl); r.ui->layerUp(kFirstOwl);
+    r.key(Key::Osc1);
+}
 // Lane 1 plays factory phrase `id` (F03's SOURCE states): kept in the project, the lane on it, as the SOURCE page's PHRASE knob leaves it
 inline void phraseLane(Rig& r, uint16_t id) {
     for (int i = 0; i < factoryPhraseCount(); ++i) {
@@ -779,6 +796,9 @@ inline const ScreenStateList& screenStates() {
         {"world_tombola", [](Rig& r) { r.starter("S07", 2, 8 * 375); }},
         {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
         // choosing (B10): over the scene playing; a slot's first world on a lane of steps, which three bars will give it; one that hears a lane
+        {"world_owls", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.play(5 * 375); }},   // your two beats said, theirs begun
+        {"world_owls_asleep", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kAwake] = 0; r.ui->layerDown(7); r.ui->layerUp(7); r.play(5 * 375); }},   // LITTLE's lane: the title says what wakes it
+        {"world_owls_cut", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kTurn] = 127; r.pj->grounds[0].worlds[0].cycle = 1; r.play(5 * 375); }},   // CYCLE ends before their turn
         {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Spare); }},
         {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.rests(); r.ui->turn(1, 1); r.rests(); }},
         {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); r.rests(); }},
