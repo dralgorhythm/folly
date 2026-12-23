@@ -28,7 +28,7 @@
     X(TurnaroundOff, "TURNAROUND OFF")                      \
     X(NoChordInKey, "NO CHORD IN KEY")                      \
     X(ReadOnlyMidi, "MIDI IS PER LANE")                     \
-    X(ReadOnly, "@ IS READ ONLY")                           \
+    X(ReadOnly, "@ IS ONLY SHOWN")                           \
     /* the transport, patterns and lanes */                 \
     X(WaitingMidiClock, "WAITING FOR MIDI CLOCK")           \
     X(WaitingSync, "WAITING FOR SYNC")                      \
@@ -48,13 +48,13 @@
     X(NoChanges, "NO CHANGES IN SLOT")                      \
     X(PickAChange, "PICK A CHANGE FIRST")                   \
     X(NameRemoved, "@ REMOVED")                             \
-    X(GroundFrom, "G# FROM @")                              \
+    X(GroundFrom, "GROUND # IS @")                              \
     X(RoundDealt, "ROUND # DEALT")                          \
     X(RoundNext, "ROUND # AT BAR")                           \
     X(SongNext, "@ AT BAR")                                 \
     X(SongAtEnd, "@ AT SONG END")                           \
     X(Fill, "FILL TO THE BAR")                              \
-    X(Drain, "DRAIN TO THE BAR")                            \
+    X(Drain, "ENERGY DRAINS TO BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
     X(LaneOn, "LANE # ON")                                  \
     X(LaneSolo, "LANE # SOLO")                              \
@@ -62,24 +62,24 @@
     X(SoloOff, "SOLO OFF")                                  \
     X(LaneStaysMuted, "LANE # STAYS MUTED")                 \
     X(LaneStaysOn, "LANE # STAYS ON")                       \
-    X(LaneMutesAtBar, "BAR MUTES LANE #")                   \
-    X(LaneBackAtBar, "BAR UNMUTES LANE #")                  \
+    X(LaneMutesAtBar, "MUTE # AT BAR")                   \
+    X(LaneBackAtBar, "UNMUTE # AT BAR")                  \
     X(TooManyWaiting, "TOO MANY CHANGES WAITING")           \
-    X(ThrownA, "LANE # INTO A")                             \
-    X(ThrownB, "LANE # INTO B")                             \
+    X(ThrownA, "SEND A: LANE #")                             \
+    X(ThrownB, "SEND B: LANE #")                             \
     X(MoveController, "NOW MOVE A CONTROLLER")              \
     X(ControllerHas, "CC # TURNS @")                        \
     X(ControllerForgot, "CC # FORGOTTEN")                   \
     X(ControllersFull, "CONTROLLER LIST FULL")              \
     X(NotLearnable, "NO CONTROLLER FOR @")                  \
-    X(ThrowLatched, "LANE # THROW LATCHED")                 \
+    X(ThrowLatched, "LANE # THROW STAYS")                 \
     X(ThrowOff, "LANE # THROW OFF")                         \
     X(SendOn, "SEND @ ON")                                  \
     X(SendOff, "SEND @ OFF")                                \
-    X(OnHere, "@ ON IN G#")                                 \
-    X(OffHere, "@ OFF IN G#")                               \
-    X(InsertOn, "LANE # INSERT ON")                         \
-    X(InsertOff, "LANE # INSERT OFF")                       \
+    X(OnHere, "@ ON: GROUND #")                                 \
+    X(OffHere, "@ OFF: GROUND #")                               \
+    X(InsertOn, "LANE # AMP ON")                         \
+    X(InsertOff, "LANE # AMP OFF")                       \
     /* TEMP, REC, PRINT */                                  \
     X(Temp, "TEMP")                                         \
     X(TempFull, "TEMP IS FULL")                             \
@@ -95,10 +95,10 @@
     X(KnobNotKept, "KNOB IS NOT KEPT")                      \
     X(SongKnobsFull, "SONG KNOBS ARE FULL")                 \
     X(ChangesKept, "# CHANGES KEPT")                        \
-    X(ChangesFellOff, "# CHANGES FELL OFF")                 \
+    X(ChangesFellOff, "# CHANGES CUT OFF")                 \
     X(SongMade, "SONG MADE: # SLOTS")                       \
     X(SongFullLost, "SONG FULL: # LOST")                    \
-    X(RecWritesThese, "REC WRITES THESE")                    \
+    X(RecWritesThese, "NOT RECORDED: REC OFF")                    \
     X(LaneOnSteps, "LANE # PLAYS STEPS")                    \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \
@@ -112,13 +112,13 @@
     X(KeptLocksLost, "KEPT, # LOCKS LOST")                  \
     X(PhraseTableFull, "PHRASE TABLE FULL")                 \
     /* cards and harmony */                                 \
-    X(StartersMakeGrounds, "STARTERS MAKE GROUNDS")         \
+    X(StartersMakeGrounds, "STARTERS BEGIN A SONG")         \
     X(NameDown, "@ DOWN")                                   \
     X(NameLifted, "@ LIFTED")                               \
     X(LiftCardFirst, "LIFT @ FIRST")                        \
     X(CardOutOfHand, "@ LEFT THE HAND")                     \
-    X(Minted, "MINTED @")                                   \
-    X(DeckFull, "# MINTED")                                 \
+    X(Minted, "CARD MADE: @")                                   \
+    X(DeckFull, "# OWN CARDS: FULL")                                 \
     X(CardGone, "@ GONE")                                   \
     X(CardCopied, "@ COPIED")                               \
     X(SongPlaysCard, "THE SONG PLAYS IT")                   \
@@ -150,9 +150,9 @@
     X(StepEmpty, "STEP # IS EMPTY")                         \
     X(StepRemoved, "STEP # REMOVED")                        \
     X(Alone, "LANE # ALONE")                                \
-    X(AloneAtBar, "BAR: LANE # ALONE")                      \
+    X(AloneAtBar, "ONLY # AT BAR")                      \
     X(OthersBack, "OTHER LANES BACK")                       \
-    X(OthersAtBar, "BAR: OTHERS BACK")                      \
+    X(OthersAtBar, "OTHERS BACK AT BAR")                      \
     X(StepsKeep, "# STEPS HOLD @")                          \
     X(NoLaneDucks, "NO LANE DUCKS YET")                     \
     X(StepHeld, "STEP # HELD")                              \
@@ -209,12 +209,13 @@
     X(NoAlternates, "NO ALTERNATES HERE")                   \
     X(ReplaceAgain, GLYPH_OK " AGAIN REPLACES @")                  \
     X(PresetSaved, "@ SAVED")                               \
-    X(KitLanding, "KIT STILL LANDING")                      \
+    X(KitLanding, "KIT STILL COMING IN")                      \
     X(SlotKitMissing, "NO KIT @")                          \
-    X(SongKitsFull, "# CARD KITS: FULL")                    \
-    X(SongHasKit, "THE SONG'S KIT: STOP")     \
+    X(SongKitsFull, "SONG HOLDS # KITS")                    \
+    X(SongHasKit, "STOP TO CHANGE SOUNDS")     \
     X(ToLane, "@ > LANE #")                                 \
     X(NameNotKept, "@ NOT KEPT")                            \
+    X(NameFound, "@ FOUND")                                 \
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
     X(LaneNowSynth, "LANE # NOW SYNTH")                     \
@@ -264,11 +265,9 @@
     X(CpuGaveUp, "CPU: @")                                  \
     X(CpuRestored, "RESTORED: @")                           \
     /* why a knob is greyed (Cell::why) */                  \
-    X(BaseIsForKeyChord, "PITCH FREE: NO BASE")             \
-    X(FreeLaneNoRange, "PITCH FREE: NO RANGE")              \
+    X(NeedsPitchOnKey, "NEEDS PITCH ON KEY")              \
     X(WorldLanesOnly, "FOR WORLD LANES")                    \
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
-    X(FreeLaneNoStray, "PITCH FREE: NO STRAY")              \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
     X(NothingToPick, "NOTHING TO PICK HERE")                \
@@ -356,7 +355,7 @@
     X(NotTheLoadedSong, "TO NAME A SONG, LOAD OR SAVE IT FIRST") \
     X(CloseLockFirst, "CLOSE THE LOCK FIRST: TAP ITS STEP") \
     X(NameNeedsALetter, "NAME NEEDS A LETTER") \
-    X(PresetGone, "PRESET TO REPLACE GONE") \
+    X(PresetGone, "NO PRESET TO REPLACE") \
     X(NoPresetFolder, "NO PRESET FOLDER") \
     X(PresetListFull, "PRESET LIST FULL") \
     X(NameTaken, "NAME ALREADY TAKEN") \
@@ -365,7 +364,7 @@
     X(ShiftForSynth, GLYPH_SHIFT " + TYPE: SYNTH LANE") \
     X(ShiftChangesInstrument, GLYPH_SHIFT " + TURN CHANGES TYPE") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
-    X(KitTookTweak, "THE NEW SOUNDS LET YOUR TWEAK GO") \
+    X(KitTookTweak, "NEW SOUNDS REPLACED THE KNOBS YOU HELD") \
     X(NotExported, "NOT EXPORTED") \
     X(ExportFailed, "EXPORT FAILED") \
     X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING " DELETES A SONG") \

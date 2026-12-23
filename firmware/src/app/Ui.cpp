@@ -1760,6 +1760,7 @@ void Ui::songLanded() {
     undo_.beside.ground = 0;
     otherSong();
     markSaved();
+    songCame();
     engine_.wavesChanged();
     card_.songLanded();
     if (ps.mode == Mode::ProjectM) setMode(Mode::Play);
@@ -1787,6 +1788,7 @@ void Ui::songBack(const NextSong& n) {
     engine_.wavesChanged();
     if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;
     undo_.settled();
+    songCame();
     card_.songLanded();
     say(again ? Toast::Redone : Toast::Undone, t.name.c_str());
     dirty();
@@ -1834,6 +1836,7 @@ void Ui::loaded() {
     tp_.nextPat = -1;
     otherSong();
     markSaved();
+    songCame();
     if (ps.mode == Mode::ProjectM) setMode(Mode::Play);   // the song is what comes next: HOME, where PLAY is the next press
 }
 
@@ -1856,6 +1859,7 @@ void Ui::startedOn(const WorkPlace& at) {
     unsaved_ = at.edited;
     if (at.edited) undo_.beside.mark = ~undo_.beside.mark;   // (what the slot holds is not this)
     undo_.start();
+    songCame();
 }
 
 void Ui::keepPlaying(uint32_t now) {
@@ -2267,6 +2271,7 @@ void Ui::undoNow(bool again) {
         tp_.pat = (int)undo_.beside.ground;
         tp_.nextPat = -1;
         ps.closeLock();
+        songCame();
     } else if (tp_.playing) {
         for (int i = 0; i < kLanes; ++i)   // (a phrase is taken on the bar line: this lane would be silent until then)
             if (pattern().lanes[i].phrase != phrase[i]) tp_.landings.push(core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)i, 0, 0});
@@ -2816,6 +2821,7 @@ void Ui::tick() {
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    findsTick();
     momentsTick(now);
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }

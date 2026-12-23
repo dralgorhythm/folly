@@ -27,6 +27,7 @@ jobs:
     env:
       SLICE: ${{ matrix.slice }}
       SLICES: 4   # ci.yml's T1 restores each of them
+      CMAKE_GENERATOR: Ninja   # as T1: a file compiled from another folder is another cache entry
       CCACHE_MAXSIZE: 50M   # a build is 14 MB of it: the last few versions of main
       CMAKE_C_COMPILER_LAUNCHER: ${{ github.workspace }}/tools/ccache_slice.sh
       CMAKE_CXX_COMPILER_LAUNCHER: ${{ github.workspace }}/tools/ccache_slice.sh
