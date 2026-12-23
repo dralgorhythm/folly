@@ -13,12 +13,9 @@ static const float kSilent = 1e-7f;      // -140 dBFS: the amp's own gain, near 
 
 DBOY_COLD void FxAmp::prepare(float sr) {
     lite_.prepare(sr);
-    amp_.prepare(sr, 32, 1);   // every model at 1x: half the cost of 2x, and its soft clips already band-limit themselves (ADAA)
+    amp_.prepare(sr);   // every model at 1x: half the cost of 2x, and its soft clips already band-limit themselves (ADAA)
     rest_ = (int)(kRestMs * 0.001f * sr);
     quiet_ = 0;
-    amp_.setMono(true);
-    amp_.setMixPercent(100.0f);
-    amp_.setMic(0);            // dynamic
     fade_.setTime(1.5f, sr);    // down to nothing in 10 ms: what the governor takes off costs a whole amp till then
     fade_.snap(0.0f);
     primed_ = false;
@@ -52,8 +49,8 @@ void FxAmp::set(const AmpSettings& s) {
 
 bool FxAmp::running() const { return want_.model > 0 || fade_.cur > 1e-3f; }
 
-void FxAmp::process(float* l, float* r, int n) {
-    if (!running()) return;
+bool FxAmp::process(float* l, float* r, int n) {
+    if (!running()) return false;
     if (n > 64) n = 64;
     if (want_.model <= 0) {
         fade_.tgt = 0.0f;                                  // switched off: out through the dry signal
@@ -67,28 +64,30 @@ void FxAmp::process(float* l, float* r, int n) {
         quiet_ = 0;
         fade_.tgt = 1.0f;
     }
-    float pk = 0.0f;
+    float pk = 0.0f, a[64];
     for (int i = 0; i < n; ++i) {
-        const float a = fabsf(l[i]), b = fabsf(r[i]);
-        if (a > pk) pk = a;
-        if (b > pk) pk = b;
+        pk = fmaxf(pk, fmaxf(fabsf(l[i]), fabsf(r[i])));
+        a[i] = 0.5f * (l[i] + r[i]);
     }
     if (pk > kSilent) quiet_ = 0;
-    else if (quiet_ >= rest_) { fade_.snap(fade_.tgt); return; }   // silence in, silence out: the buffers stay as they are, and the amp picks up where it stopped
+    else if (quiet_ >= rest_) { fade_.snap(fade_.tgt); return false; }   // silence in, silence out: the buffers stay as they are, and the amp picks up where it stopped
     else quiet_ += n;
-    float dl[64], dr[64];
-    memcpy(dl, l, sizeof(float) * (size_t)n);
-    memcpy(dr, r, sizeof(float) * (size_t)n);
-    for (int i = 0; i < n; ++i) a_[0][i] = a_[1][i] = 0.5f * (l[i] + r[i]);
     if (primed_) {
-        if (have_.lite) lite_.process(a_[0], n);
-        else amp_.process(a_[0], a_[1], n);
+        if (have_.lite) lite_.process(a, n);
+        else amp_.process(a, n);
+    }
+    if (primed_ && fade_.tgt == 1.0f && fade_.settled()) {   // all in, as it nearly always is
+        fade_.snap(1.0f);
+        memcpy(l, a, sizeof(float) * (size_t)n);
+        memcpy(r, a, sizeof(float) * (size_t)n);
+        return true;
     }
     for (int i = 0; i < n; ++i) {
         const float f = primed_ ? fade_.next() : 0.0f;
-        l[i] = dl[i] * (1.0f - f) + a_[0][i] * f;
-        r[i] = dr[i] * (1.0f - f) + a_[0][i] * f;
+        l[i] = l[i] * (1.0f - f) + a[i] * f;
+        r[i] = r[i] * (1.0f - f) + a[i] * f;
     }
+    return false;
 }
 
 void FxAmp::reset() {
