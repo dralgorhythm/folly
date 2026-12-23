@@ -15,3 +15,4 @@ file(GLOB FW_GFX_SRCS CONFIGURE_DEPENDS ${_fw_src}/gfx/*.cpp ${_fw_src}/gfx/page
 # A lane's own effects. The registry answers for their values (engines::paramsOf), so whatever links engines/ links these; LaneRack.cpp is the instrument's.
 file(GLOB FW_LANE_FX_SRCS CONFIGURE_DEPENDS ${_fw_src}/fx/lane/*.cpp)
 list(REMOVE_ITEM FW_LANE_FX_SRCS ${_fw_src}/fx/lane/LaneRack.cpp)
+list(APPEND FW_LANE_FX_SRCS ${_fw_src}/fx/FxAmp.cpp)   # what AMP plays through

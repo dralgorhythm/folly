@@ -2154,8 +2154,8 @@ static void testFxInstrument(SampleLib* lib) {
             fx::lane::defaults(*fx::lane::find(put[i]), s.rec[i].v);
             s.rec[i].v[fx::lane::WET] = 500;
         }
-        float units[cap::kLaneFx];
-        fx::lane::unitsOf(s, units);
+        const fx::lane::Units cost = fx::lane::unitsOf(s);
+        const float* const units = cost.full;
         ok(units[1] > units[2] && units[2] > units[0] && units[0] > 0.0f, "ROOM costs the most, then DELAY, then CRUSH");
         r.pj->sounds[0].mute = 0;
         r.pj->sounds[0].slots = s;
