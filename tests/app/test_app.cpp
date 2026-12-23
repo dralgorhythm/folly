@@ -1396,7 +1396,10 @@ static void testLaneKeyHands() {
     }
     r.home();
     r.key(Key::Mixer);
-    ok(!plays(5) && r.ui->ps.sel == 5, "MIX: the lane key selects in silence");
+    ok(plays(5) && r.ui->ps.sel == 5 && r.ui->mode() == Mode::Mixer, "MIX: the lane key plays, selects and stays on the page");
+    r.ui->keyDown(Key::Shift);
+    ok(!plays(4) && r.ui->soloed(4), "with nine dots held it is that lane's solo, in silence");
+    r.ui->keyUp(Key::Shift);
     r.home();
     r.tap(1);
     r.ui->keyDown(Key::Mute);
