@@ -562,6 +562,8 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         const int32_t sh = sampler_[part].start(hit, cap_[part], 0);
         if (sh < 0) return;
         lanes_->hit(part, (float)vel / 127.0f);
+        movers_.hit(part, (uint8_t)vel, 0);
+        movers_.begin(part, *sampler_[part].noteMove(sh));
         if (seq_) seq_->handHeard(part, vel);
         m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, false, sh, 0};
         if (!sm) keepKey(m, vel, pitch);   // (a slice is a lock on a step, not its note: not written)
@@ -578,6 +580,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
     e.vel = vel / 127.0f;
     e.live = 1;
     if (!queue(e)) { notes_[part][k].used = false; return; }
+    movers_.hit(part, (uint8_t)vel, 0);
     if (seq_) seq_->handHeard(part, vel);
     m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, true, k, notes_[part][k].gen};
     keepKey(m, vel, pitch);
@@ -1156,7 +1159,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
             driftHit(p, hit, ns.tick);
             h = sampler_[p].start(hit, cap_[p], offset);
         }
-        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); moverHit(p, ns); struck_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
+        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); moverHit(p, ns); movers_.begin(p, *sampler_[p].noteMove(h)); struck_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
@@ -1403,8 +1406,8 @@ void Instrument::updateMovers(int frames) {
         const uint32_t bit = 1u << p;
         if (sum.notes || (parted_ & bit)) {   // the notes still sounding from hits before the newest
             bool apart = false;
-            for (int j = 0; j < cap::kLaneVoices; ++j)
-                if (NoteMove* n = lanes_->noteMove(p, j)) apart |= movers_.note(p, *n, sum, b);
+            for (int j = 0; j < (d ? cap::kLaneVoices : Sampler::kVoices); ++j)
+                if (NoteMove* n = d ? lanes_->noteMove(p, j) : sampler_[p].noteMove(j)) apart |= movers_.note(p, *n, sum, b);
             parted_ = (parted_ & ~bit) | (uint32_t)apart << p;
             lanes_->partNotes(p, apart);
         }

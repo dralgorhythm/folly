@@ -340,7 +340,7 @@ A knob that waits for another one is dim, and the page says what it needs.
 
 {{engine:PRISM}}
 
-The filters are {{list:PRISM/FTYPE}}. The wobble can go to {{list:PRISM/LFO DEST}}.
+The filters are {{list:PRISM/FTYPE}}. A wobble is a mover's job, on the MOD page.
 
 ## sampler | The sampler
 
