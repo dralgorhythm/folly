@@ -41,10 +41,29 @@ constexpr float kDbToOct = 0.16609640f;   // dB / 20 * log2(10)
 constexpr float kListen = 1.0f / (0.2f * 44100.0f);
 constexpr int kEvery = 8;   // blocks between two settings handed on: resolving an amp is a tenth of a block, and a mover would ask for it in each
 
+// The amp turns the phase of low notes, each model by its own filters (measured: BASS by half a turn at 240 Hz, where its two bands part; LEAD at 82
+// Hz; CRUNCH below 50), and the lane's own sound beside it has to go along (#1327). That is a second-order all-pass, whose corners are A and B here in
+// octaves: log2 of a T/2 and of b T^2/4 in (s^2 - as + b) / (s^2 + as + b). kStill's are so high that nothing turns. LITE and CLEAN hardly turn.
+struct Corners { float a, b; };
+constexpr Corners kStill = {7.64f, 13.29f};
+constexpr Corners kTurn[kModels] = {kStill, {-7.55f, -19.10f}, {-6.51f, -15.02f}, {-5.31f, -11.62f}};
+constexpr float kFrom = 5.0f;   // 1 / the WET where the corners have arrived
+constexpr float kIn = 20.0f;    // ... and where the filter is all there: at WET 0 it is shut (c2 = 0), and what it still remembers is not heard
+
+// The all-pass as a normalised lattice: two turns of a vector, so whatever its corners do it never puts out more than went in.
+struct Lattice { float k1, c1, k2, c2; };
+Lattice lattice(float a, float b) {
+    const float d1 = 1.0f / (1.0f + b), d2 = 1.0f / (1.0f + a + b);
+    return {(b - 1.0f) * d1, 2.0f * sqrtf(b) * d1, (1.0f - a + b) * d2, 2.0f * sqrtf(a * (1.0f + b)) * d2};
+}
+
 struct State {
     FxAmp* amp;
     AmpSettings want;
     float base, baseTo, level, levelTo, trim, inE, outE;
+    Corners at;     // the model's, gliding
+    Lattice now;    // what the filter had at the end of the last block
+    float z1[2], z2[2];
     int wait;
     bool even, moved, set;
 };
@@ -77,7 +96,7 @@ DBOY_COLD void set(void* p, const int16_t* v, float) {
     const float louder = by[k - 1] + (by[k] - by[k - 1]) * (a.drive - kAt[k - 1]) / (kAt[k] - kAt[k - 1]);
     s.baseTo = s.even ? lean::fastExp2(-louder * kDbToOct) : 1.0f;
     s.levelTo = s.even ? lean::fastExp2(0.1f * (float)v[LEVEL] * kDbToOct) : 1.0f;
-    if (!s.set) { s.set = true; s.base = s.baseTo; s.level = s.levelTo; s.trim = 1.0f; }
+    if (!s.set) { s.set = true; s.base = s.baseTo; s.level = s.levelTo; s.trim = 1.0f; s.at = kTurn[a.model - 1]; s.now = lattice(0.0f, lean::fastExp2(kStill.b)); }
 }
 
 void lite(void* p, bool on) {
@@ -122,6 +141,36 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     return pk + 0.0f * outE;   // (fmaxf drops what is not a number: this shows it)
 }
 
+void turn(void* p, float* l, float* r, int n, float wet) {
+    State& s = *(State*)p;
+    const Corners to = s.want.lite ? kStill : kTurn[s.want.model - 1];
+    s.at.a += 0.15f * (to.a - s.at.a);
+    s.at.b += 0.15f * (to.b - s.at.b);
+    const float t = lean::fclamp(wet * kFrom, 0.0f, 1.0f);
+    const float in = lean::fclamp(wet * kIn, 0.0f, 1.0f);
+    const Lattice c = lattice(in * in * lean::fastExp2(kStill.a + t * (s.at.a - kStill.a)), lean::fastExp2(kStill.b + t * (s.at.b - kStill.b)));
+    const float per = 1.0f / (float)n;
+    const Lattice by = {(c.k1 - s.now.k1) * per, (c.c1 - s.now.c1) * per, (c.k2 - s.now.k2) * per, (c.c2 - s.now.c2) * per};   // (a line between two turns is no longer than either)
+    float* const ch[2] = {l, r};
+    for (int k = 0; k < 2; ++k) {
+        float z1 = s.z1[k], z2 = s.z2[k], *const x = ch[k];
+        Lattice g = s.now;
+        for (int i = 0; i < n; ++i) {
+            g.k1 += by.k1;
+            g.c1 += by.c1;
+            g.k2 += by.k2;
+            g.c2 += by.c2;
+            const float f = g.c2 * x[i] - g.k2 * z2;
+            x[i] = g.k2 * x[i] + g.c2 * z2;
+            z2 = g.k1 * f + g.c1 * z1;
+            z1 = g.c1 * f - g.k1 * z1;
+        }
+        s.z1[k] = z1;
+        s.z2[k] = z2;
+    }
+    s.now = c;
+}
+
 float cost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1)); }
 float liteCost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1), true); }
 
@@ -141,7 +190,7 @@ extern const EffectDesc kAmp;
 constexpr EffectDesc kAmp = {
     core::unit::LaneAmp, "AMP", kDefs, kParams, kPages, kModels, Mix::Blend, sizeof(State), 0, 0.5f,
     {{DRIVE, 1000}, {BASS, 240}, {TREBLE, 240}, {LEVEL, 240}},   // count-ok: how far a mover takes each
-    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]), true, lite, liteCost};
+    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]), true, lite, liteCost, turn};
 static_assert(fitsCaps(kAmp), "AMP fits its unit");
 
 }  // namespace lane

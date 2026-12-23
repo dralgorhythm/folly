@@ -197,6 +197,56 @@ int main(int argc, char** argv) {
             }
         ok(worst <= 2.0f, "WET changes the sound and not how loud it is: within 2 dB of dry");
     }
+    {   // halfway is halfway: an effect that is the same sound, changed, has to keep step with it, or the two cancel (#1327: AMP turns the low notes)
+        float worst = 0.0f;
+        std::string where;
+        for (int e = 0; e < count(); ++e)
+            for (int m = 0; at(e)->mix == Mix::Blend && m < at(e)->nModels; ++m)
+                for (int k = 0; k < SINE; ++k) {
+                    const auto at100 = [&](int wet) {
+                        Lane lane;
+                        lane.put(0, at(e), wet);
+                        lane.s.rec[0].v[MODEL] = (int16_t)m;
+                        lane.lay();
+                        return db(play(lane, k, 2.5f));
+                    };
+                    const float full = at100(1000);
+                    for (int wet : {250, 500, 750}) {
+                        const float d = at100(wet) - full * (float)wet * 0.001f;
+                        if (std::fabs(d) > std::fabs(worst)) { worst = d; where = std::string(at(e)->name) + " " + at(e)->params[MODEL].list[m] + " on " + kKind[k]; }
+                    }
+                }
+        printf("     the worst: %s, %+.1f dB\n", where.c_str(), worst);
+        ok(std::fabs(worst) < 2.0f, "WET at 25, 50 and 75%: between its two ends, nothing hollow");
+    }
+    {   // AMP under a clean sine, DRIVE down: WET thrown, the cheaper way in and out, another model
+        const EffectDesc* amp = find(core::unit::LaneAmp);
+        float worst = 0.0f, peak = 0.0f;
+        for (int m = 0; m < amp->nModels; ++m)
+            for (int every : {30, 300}) {
+                Lane lane;
+                lane.put(0, amp, 1000);
+                lane.s.rec[0].v[MODEL] = (int16_t)m;
+                lane.s.rec[0].v[kOwn] = 0;
+                lane.lay();
+                const Heard h = play(lane, SINE, 4.0f, [&](int b) { if (b % every == 0) { lane.s.rec[0].v[WET] = (b / every) & 1 ? 0 : 1000; lane.lay(); } });
+                worst = std::max(worst, h.jump);
+                peak = std::max(peak, h.peak);
+                if (every == 30) continue;
+                Lane half;
+                half.put(0, amp, 500);
+                half.s.rec[0].v[MODEL] = (int16_t)m;
+                half.s.rec[0].v[kOwn] = 0;
+                half.lay();
+                const Heard c = play(half, SINE, 4.0f, [&](int b) {
+                    if (b % every == 0) half.chain.shed(0, (b / every) & 1);
+                    if (b % 700 == 699) { half.s.rec[0].v[MODEL] = (int16_t)((half.s.rec[0].v[MODEL] + 1) % amp->nModels); half.lay(); }
+                });
+                worst = std::max(worst, c.jump);
+            }
+        printf("     sharpest corner %.4f, peak %.2f of a sine of 0.30\n", worst, peak);
+        ok(worst < 0.05f && peak < 0.5f, "AMP: no click from WET, its cheaper way or its model");
+    }
     {   // hands: an effect, its place and its WET change under a held sine
         float moved = 0.0f;
         const char* where = "";
