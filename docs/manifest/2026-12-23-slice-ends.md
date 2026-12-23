@@ -1,0 +1,1 @@
+| 2026-12-23 | #1427 | A slice's cut moves back, by at most a millisecond, to where its attack begins: the screens `slice` and `slice_edit` draw their cuts a pixel or so earlier | On a loop played slower than it was recorded, each slice ended with the first moment of the next hit, a tick before the hit itself | Issue #1427, view 1 (level, clicks and feel) |
