@@ -1,6 +1,6 @@
 # Loops
 
-A sample whose PLAY is LOOP plays from START to END and round again. The LOOP page (EXCITE, right arrow) says how the end joins the start. The page is dim until PLAY is LOOP. A lane in SYNC plays slices, not a loop, so the page is dim there too.
+A sample whose PLAY is LOOP plays from START to END and round again. LOOP, a face of EXCITE, says how the end joins the start. The page is dim until PLAY is LOOP. A lane in SYNC plays slices, not a loop, so the page is dim there too.
 
 AUTO looks for better points than the knobs' (below), XFADE melts the end into the start, UNIT makes it milliseconds (up to 2 s) or a share of the loop (up to 50%), and CURVE is the shape. A fade is never more than half the loop. S FINE and E FINE move
 the points by small steps inside one of START's and END's. The words for players are the manual's.
@@ -20,7 +20,7 @@ What fades in is the sound leading up to START, so a fade does not change the la
 
 ## AUTO
 
-The search runs when the knobs have stopped, for each lane on an AUTO loop, whatever pattern it is in. Until it lands the lane plays the knobs' points, and a sound already looping moves to the new points when it next starts.
+The search runs when the knobs have stopped, for each lane on an AUTO loop, whatever Ground it is in. Until it lands the lane plays the knobs' points, and a sound already looping moves to the new points when it next starts.
 
 **EQ AMP** looks for two rising zero crossings where the wave on both sides of the join is most alike. It often needs no fade at all: with XFADE off it was the best setting on most material tested. Use it on anything with a pitch.
 
@@ -54,4 +54,4 @@ A slice whose lane has PLAY on LOOP loops inside itself, with the same fade, and
 
 Found points go with the sample in `Project::loops`: 32 entries, one for each sample, START, END, AUTO, SEARCH and fade in use. With all 32 in use a further lane stays on its knobs' points. Points are for a file of a given length, and are found again if the file changes. A sample missing from the card loses them.
 
-`findLoopPoints` (`app/Looper.cpp`) runs in the main loop. It has been estimated at about 50 ms with the audio idle, several times that with the audio busy, and the panel waits while it runs. The audio does not. It has not been measured on the board.
+`findLoopPoints` (`app/Looper.cpp`) runs in the main loop. The panel waits while it runs, the audio does not: an estimated 50 ms with the audio idle, several times that with it busy, not measured on the board.
