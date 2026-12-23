@@ -1,7 +1,7 @@
 #ifndef __WEB_WEBSTATE_H
 #define __WEB_WEBSTATE_H
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "core/Capacity.h"
 
 // The indices of wb_state's values, from WebState.def: WS_<name> is where a value (or the first of a group) sits, WS_COUNT how many there are.

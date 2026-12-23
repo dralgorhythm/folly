@@ -1,6 +1,6 @@
 // The factory kits (C09 #337): building one from its table. The data and its rules are app/FactoryKits.h and tools/starters.py.
 #include "app/FactoryKits.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 
 #include <string.h>
 

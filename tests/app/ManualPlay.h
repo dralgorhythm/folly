@@ -17,7 +17,7 @@
 #include "app/modes/Views.h"
 #include "midi/ControlMap.h"
 #include "app/Deck.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 
 namespace {
 

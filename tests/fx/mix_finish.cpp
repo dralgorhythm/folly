@@ -6,7 +6,7 @@
 #include <memory>
 #include <vector>
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "fx/FxSection.h"
 
 namespace {

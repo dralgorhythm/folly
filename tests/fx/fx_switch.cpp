@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "fx/FxSection.h"
 
 static constexpr float kClickDb = -50.0f;   // a line jump leaves -5 to -32 dB, the fades -54 or less

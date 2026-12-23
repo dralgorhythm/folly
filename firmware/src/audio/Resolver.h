@@ -33,7 +33,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Model.h"
 #include "app/ParamIds.h"
 #include "audio/Sounds.h"

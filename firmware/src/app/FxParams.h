@@ -26,18 +26,14 @@ int fxCount(int view);                      // knobs in the view that hold a val
 int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB, PUMP's four for COMP
 int16_t decayFromOld(int16_t v);            // REVERB DECAY as songs stored it while it ended at 12 s: the stop nearest that tail now
 constexpr int kSpringDampTop = 64;          // SPRING's springs carry nothing over 4 kHz (fx/FxSpring.cpp kDampMaxHz), half-way up REVERB's DAMP
-int fxDefault(int view, int i);             // the default as the stored number
 double fxReal(const FxParamDef& d, int v);  // the value in real units (a list: the index)
 void formatReal(Text& out, FxUnit unit, double real);   // "5.0 kHz", "2.5 s"
 void formatFx(Text& out, const FxParamDef& d, int v);
 
 // DELAY: its MODE list is FREE then note lengths. The delay time in ms for the project tempo.
-constexpr int kDelayModes = 8;
 double delayMs(int mode, int timeValue, int bpm);
 
-void restFx(FxSettings& fx, uint8_t off);   // those effects as they play switched off: nothing sent in, no dip, PUNCH at its centre, the mix's tone flat. What rings, rings out
 bool fxFrozen(const FxSettings& fx);   // a send slot holds a REVERB on FREEZE
-void defaultFx(FxSettings& fx);
 // The model-aware face of DELAY and REVERB (X10): the CHARACTER knob's label is the running model's, its value may be a stop, and a shared
 // knob the model does not use is dimmed. Any other view or index: the plain definition.
 const char* fxLabel(const FxSettings& fx, int view, int i);
