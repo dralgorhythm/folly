@@ -261,8 +261,8 @@ endif()
 # With the options also code that only the main loop runs, run from there. PACKED_BYTES is one MPU region, so a power of two;
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 option(DBOY_PACKED_CODE "Pack the drawing code in flash and run it from SDRAM (K10 passed)" ON)
-option(DBOY_PACKED_MORE "Pack the panel and the files' code too (with DBOY_PACKED_CODE; OFF is the way back until a card has passed it)" ON)
-option(DBOY_PACKED_PANEL "Pack the panel's code too: about 40 KB of flash more (with DBOY_PACKED_CODE; waits for a card)" OFF)
+option(DBOY_PACKED_MORE "Pack the panel's code too (with DBOY_PACKED_CODE; OFF is the way back until a card has passed it)" ON)
+option(DBOY_PACKED_PANEL "Pack the panel's helpers, Starters and prints too (with DBOY_PACKED_CODE; waits for a card)" OFF)
 if(DBOY_PACKED_CODE)
     set(PACKED_BYTES 1048576)   # 512 KB of it, 24 more with DBOY_PACKED_PANEL (2026-12-23)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_CODE=1)
@@ -299,6 +299,10 @@ else()
 endif()
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
 target_link_options(dboy_cathode.elf PRIVATE -Wl,--defsym=PACKED_BYTES=${PACKED_BYTES})
+# The flash the image has to fit in: the board's. tools/staged_build.sh, whose image nobody runs, gives it more.
+set(DBOY_FLASH_KB 896 CACHE STRING "Flash the image may take, KB (the board has 896; more only for a build that never runs on it)")
+math(EXPR _flash_bytes "${DBOY_FLASH_KB} * 1024")
+target_link_options(dboy_cathode.elf PRIVATE -Wl,--defsym=FLASH_BYTES=${_flash_bytes})
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # Core at 520 MHz, the in-spec ceiling without the CPUFREQ_BOOST option bit (#66). Units read cpufreq_boost=0, so 550 MHz runs ~6% over
