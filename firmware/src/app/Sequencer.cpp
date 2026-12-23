@@ -818,7 +818,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     }
     flash(li, nowMs);
     counted(li);
-    if (ring_) ring_->keep(li, tick, pat < kGrounds ? pat : 0, st.note, st.vel, st.gate, i);   // what PRINT keeps (app/Print.h)
+    if (ring_) ring_->keep(li, tick, pat < kGrounds ? pat : 0, st.note, st.vel, st.gate, i, ratchets);   // what PRINT keeps (app/Print.h)
     const bool smp = laneSampler(li);
     // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
     const Follow f = Harmony::followOf(lane, pj_.sounds[li].role);   // a FREE sampler lane reads the note as a pitch offset in semitones

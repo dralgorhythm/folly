@@ -125,6 +125,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Shift, Where::Fx, "the effect on show off while this Ground plays, or on again", true, "OFF HERE"},
     {Key::Add, How::Tap, Where::Any, "PRINT: what the lane played becomes its steps", true},
     {Key::Add, How::Tap, Where::Any, "TEMP held: keep the turns made in this hold", true},
+    {Key::Add, How::Tap, Where::Deck, "KEEP THAT: what every lane just played becomes the next empty Ground, with a slot after the picked one", true, "KEEP"},
     {Key::Add, How::Shift, Where::Deck, "deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song; while anything plays it starts on the next bar", true, "DEAL ROUND"},
     {Key::Copy, How::Tap, Where::Any, "copy the lane's rhythm and steps (never its sound)", true},
     {Key::Copy, How::Shift, Where::Any, "copy the whole Ground", true, "GROUND"},

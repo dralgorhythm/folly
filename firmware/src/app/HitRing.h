@@ -14,7 +14,7 @@ namespace app {
 
 // One hit, 8 bytes (sequencing plan: hit rings 20 KB in SDRAM for ten lanes).
 struct RingHit {
-    uint32_t at;       // bits 0..27 the hit's tick since PLAY (micro offset included); bits 28..31 the Ground it played in
+    uint32_t at;       // bits 0..24 the hit's tick since PLAY (micro offset included); 25..27 its roll, less 1; 28..31 the Ground it played in
     int8_t note;       // against the lane's root, as a step stores it (a world hit plays the root: 0)
     uint8_t vel;       // 1..127
     uint8_t gate;      // in 32nds of a step
@@ -22,9 +22,9 @@ struct RingHit {
 };
 static_assert(sizeof(RingHit) == 8, "a ring hit is 8 bytes");
 constexpr uint8_t kNoStep = 0xff;
-constexpr int kRingTickBits = 28;                       // 194 hours at 240 BPM before a run's ticks wrap here
+constexpr int kRingTickBits = 25, kRingGroundBit = 28;  // 48 hours at 120 BPM before a run's ticks wrap here (then PRINT and a card's Replay find nothing until the next PLAY)
 constexpr uint32_t kRingTickMask = (1u << kRingTickBits) - 1;
-static_assert(cap::kGrounds <= 16, "the Ground a hit played in is 4 bits of RingHit::at");
+static_assert(cap::kGrounds <= 16 && cap::kRatchets <= 8, "the Ground a hit played in is 4 bits of RingHit::at, and its roll 3");
 static_assert(cap::kMaxSteps < kNoStep, "a lane step is a byte, kNoStep apart");
 static_assert((cap::kHitRing & (cap::kHitRing - 1)) == 0, "the ring wraps with a mask");
 
@@ -33,7 +33,8 @@ constexpr int kReplayBeat = 4;                          // mischief moves whole 
 static_assert(kReplayBars * cap::kStepsPerBar <= cap::kMaxSteps, "a repeat fits a lane, so PRINT can keep it");
 
 inline core::Tick ringTick(const RingHit& h) { return h.at & kRingTickMask; }
-inline int ringGround(const RingHit& h) { return (int)(h.at >> kRingTickBits); }
+inline int ringGround(const RingHit& h) { return (int)(h.at >> kRingGroundBit); }
+inline int ringRoll(const RingHit& h) { return (int)(h.at >> kRingTickBits & 7) + 1; }   // the hits it was split into: its step's, or what a FILL or a card made of it
 inline int32_t ringSlot(const RingHit& h) { return (int32_t)((ringTick(h) + cap::kTicksPerStep / 2) / cap::kTicksPerStep); }   // its nearest step since PLAY
 inline int ringMicro(const RingHit& h) { return (int)((int32_t)ringTick(h) - ringSlot(h) * cap::kTicksPerStep); }              // ... and its ticks off it
 
@@ -46,10 +47,10 @@ class HitRing {
         lastPos_ = 0;
         ground_ = kNoStep;
     }
-    void keep(int lane, core::Tick t, int ground, int note, int vel, int gate, int step) {
+    void keep(int lane, core::Tick t, int ground, int note, int vel, int gate, int step, int roll = 1) {
         if (held(lane)) return;
         RingHit& h = hits_[lane][n_[lane] & (cap::kHitRing - 1)];
-        h.at = (t & kRingTickMask) | ((uint32_t)ground << kRingTickBits);
+        h.at = (t & kRingTickMask) | (uint32_t)(roll - 1) << kRingTickBits | (uint32_t)ground << kRingGroundBit;
         h.note = (int8_t)note;
         h.vel = (uint8_t)vel;
         h.gate = (uint8_t)gate;

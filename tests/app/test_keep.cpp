@@ -1,0 +1,155 @@
+// KEEP THAT (issue 1482, RowMode::keepThat): what every lane of a Ground just played becomes the next empty Ground. Each Starter plays, is kept, and what was
+// kept is played beside what was heard: the same hits, at the same ticks, as hard. Then what it says when it can't, and its one UNDO.
+#include <algorithm>
+
+#include "TakeRig.h"
+#include "app/Performers.h"
+#include "app/Starters.h"
+
+using namespace takerig;
+
+namespace {
+
+constexpr int kTicksPerBar = cap::kStepsPerBar * cap::kTicksPerStep;
+
+// One time round of `bars` bars that ends with step `last` of the run, as heard, each hit at its place in the Ground.
+std::vector<Heard::Hit> pass(const Rig& r, int last, int bars) {
+    std::vector<Heard::Hit> v;
+    const long round = (long)bars * kTicksPerBar;
+    for (Heard::Hit h : r.sink.hits) {
+        const int step = (int)((h.tick + cap::kTicksPerStep / 2) / cap::kTicksPerStep);
+        if (step > last || step <= last - bars * cap::kStepsPerBar) continue;
+        h.tick = (h.tick + cap::kTicksPerStep / 2) % round;
+        v.push_back(h);
+    }
+    std::sort(v.begin(), v.end());
+    return v;
+}
+std::string text(const std::vector<Heard::Hit>& v, int from) {
+    std::string s;
+    for (size_t i = from; i < v.size() && i < (size_t)from + 6; ++i)
+        s += std::to_string(v[i].tick) + "/" + std::to_string(v[i].lane + 1) + "/" + std::to_string(v[i].pitch) + "/" + std::to_string(v[i].vel) + " ";
+    return s;
+}
+void starter(Rig& r, int s) {
+    makeFactoryProject(kNewRow - kDemoRow + s, *r.pj);
+    r.ui->undoing().start();
+    r.seq->setHitRing(&r.ring);
+    r.sv.ring = &r.ring;
+}
+
+// Plays `r`'s Ground twice round and a step, keeps it on the SONG page, and plays what was kept from its own PLAY to the same step.
+struct Kept {
+    std::vector<Heard::Hit> heard, kept;
+    std::string said;
+    int to = -1;   // the Ground it went to
+};
+Kept keep(Rig& r, const Project& was) {
+    Kept v;
+    const int from = r.tp.pat, bars = r.pj->grounds[from].bars, round = bars * cap::kStepsPerBar;
+    r.to(2 * round + 1);
+    r.songPage();
+    r.key(Key::Add);
+    v.said = r.toast();
+    const int last = r.ring.lastStep() - 1;
+    v.heard = pass(r, last, bars);
+    for (int g = 0; g < cap::kGrounds; ++g) if (memcmp(&was.grounds[g], &r.pj->grounds[g], sizeof(Ground))) v.to = g;
+    if (v.to < 0) return v;
+    Rig k;
+    starter(k, 0);
+    *k.pj = *r.pj;
+    k.pj->grounds[from] = r.pj->grounds[v.to];   // (from where it was: the slots stay out of it)
+    k.home();
+    k.key(Key::Play);
+    k.to(last + 2);   // (the same step: a chord is voiced from the one before it, so passes may differ by an inversion)
+    v.kept = pass(k, last, bars);
+    return v;
+}
+bool isIn(const std::vector<Heard::Hit>& v, const Heard::Hit& h) {
+    for (const Heard::Hit& g : v) if (!(h < g) && !(g < h)) return true;
+    return false;
+}
+int number(const std::string& said) {   // the first number it says
+    const size_t at = said.find_first_of("0123456789");
+    return at == std::string::npos ? 0 : atoi(said.c_str() + at);
+}
+
+void testStarters(bool peak) {
+    int cut = 0, all = 0;
+    for (int s = 0; s < kStarterCount; ++s) {
+        Rig r;
+        starter(r, s);
+        r.home();
+        if (peak) { r.ui->keyDown(Key::Fill); r.rest(20); }
+        r.key(Key::Play);
+        const std::unique_ptr<Project> was(new Project(*r.pj));
+        const Kept k = keep(r, *was);
+        if (peak) r.ui->keyUp(Key::Fill);
+        const std::string in = std::string(peak ? "FILL held, " : "") + "Starter " + std::to_string(s + 1) + ": ";
+        ok(has(k.said, "KEPT") && k.to >= 0, in + k.said);
+        ok(r.pj->rowLen == (was->rowLen ? was->rowLen : 1) + 1 && r.pj->row[r.ui->rowCursor()].ground == k.to, in + "a slot of its own, and the picked one: " + slots(*r.pj));
+        std::vector<Heard::Hit> gone;
+        for (const Heard::Hit& h : k.heard) if (!isIn(k.kept, h)) gone.push_back(h);
+        int more = 0;
+        for (const Heard::Hit& h : k.kept) more += !isIn(k.heard, h);
+        const int told = has(k.said, "HITS CUT") ? number(k.said) : 0;
+        ok(!more, in + std::to_string(more) + " hits that nobody heard: " + text(k.kept, 0));
+        ok(gone.empty() == !told, in + std::to_string(gone.size()) + " hits gone, and it said: " + k.said + ": " + text(gone, 0));
+        for (const Heard::Hit& h : gone) {   // each fell into a step of its lane that holds another
+            bool shared = false;
+            for (const Heard::Hit& g : k.kept) shared = shared || (g.lane == h.lane && labs(g.tick / cap::kTicksPerStep - h.tick / cap::kTicksPerStep) <= 1);
+            ok(shared, in + "a lost hit shared its step: " + std::to_string(h.tick) + " on lane " + std::to_string(h.lane + 1));
+        }
+        all += (int)k.heard.size();
+        cut += (int)gone.size();
+        const int locks = was->grounds[r.tp.pat].nLocks;
+        ok(!has(k.said, "LOCKS"), in + "all of its " + std::to_string(locks) + " locks came along");
+        r.key(Key::SongK);
+        ok(!memcmp(was->grounds, r.pj->grounds, sizeof was->grounds) && slots(*r.pj) == slots(*was), in + "one UNDO takes the Ground and its slot back");
+        r.stop();
+    }
+    ok(cut * 20 < all, "of " + std::to_string(all) + " hits " + std::to_string(cut) + " had no step of their own");
+    printf("keep that%s: %d hits heard, %d without a step of their own\n", peak ? ", FILL held" : "", all, cut);
+}
+
+void testLimits() {
+    Rig r;
+    starter(r, 0);
+    r.home();
+    const std::unique_ptr<Project> was(new Project(*r.pj));
+    const auto same = [&] { return !memcmp(was->grounds, r.pj->grounds, sizeof was->grounds) && slots(*r.pj) == slots(*was); };
+    r.songPage();
+    r.key(Key::Add);
+    ok(has(r.toast(), "PLAY GROUND 1 ONCE") && same(), "nothing has played: " + r.toast());
+    r.home();
+    r.key(Key::Play);
+    r.to(r.pj->grounds[0].bars * cap::kStepsPerBar - 2);
+    r.songPage();
+    r.key(Key::Add);
+    ok(has(r.toast(), "PLAY GROUND 1 ONCE") && same(), "not a whole pass yet: " + r.toast());
+
+    r.with(Key::Mute, 1, true);   // lane 2 muted: it was not heard, and stays as it is
+    r.to(3 * r.pj->grounds[0].bars * cap::kStepsPerBar + 1);
+    r.key(Key::Add);
+    ok(has(r.toast(), "KEPT"), r.toast());
+    const int to = r.pj->row[r.ui->rowCursor()].ground;
+    const Ground &a = r.pj->grounds[0], &b = r.pj->grounds[to];
+    ok(to != 0 && !memcmp(&a.lanes[1], &b.lanes[1], sizeof a.lanes[1]), "a muted lane keeps its own steps");
+    ok(b.bars == a.bars && b.lanes[0].source == SRC_STEPS && b.lanes[0].len == a.bars * cap::kStepsPerBar, "the others are steps, as long as the Ground");
+    r.key(Key::SongK);
+
+    for (int g = 0; g < cap::kGrounds; ++g) if (groundEmpty(*r.pj, r.pj->grounds[g])) r.pj->grounds[g] = r.pj->grounds[0];
+    *was = *r.pj;
+    r.to(5 * r.pj->grounds[0].bars * cap::kStepsPerBar + 1);
+    r.key(Key::Add);
+    ok(has(r.toast(), "GROUND") && !has(r.toast(), "KEPT") && same(), "no empty Ground: it says so and changes nothing: " + r.toast());
+    r.stop();
+}
+
+}  // namespace
+
+void takerig::testKeep() {
+    testStarters(false);
+    testStarters(true);
+    testLimits();
+}

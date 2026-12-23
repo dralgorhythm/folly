@@ -724,6 +724,7 @@ int main() {
     testPedal();
     testPerformances();
     testRoundLive();
+    testKeep();
     testSamplerKnobs();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

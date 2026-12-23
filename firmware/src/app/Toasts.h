@@ -101,6 +101,9 @@
     X(LanePlayedNothing, "LANE # PLAYED NOTHING")           \
     X(LanePrinted, "LANE # PRINTED")                        \
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
+    X(GroundKept, "GROUND # KEPT")                          \
+    X(KeptHitsLeft, "KEPT, # HITS CUT")                     \
+    X(KeptLocksLeft, "KEPT, # LOCKS LOST")                  \
     X(PhrasePrinted, "PHRASE PRINTED")                      \
     /* phrases (the SOURCE page) */                         \
     X(NameKept, "@ KEPT")                                   \

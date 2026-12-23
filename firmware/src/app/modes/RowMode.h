@@ -3,6 +3,7 @@
 
 #include <memory>
 
+#include "app/Print.h"
 #include "app/RowEdit.h"
 #include "app/modes/ModeController.h"
 
@@ -18,6 +19,7 @@ namespace app {
 // CHANGES, the face after it, is the same page with BARS and TEMPO given over to one of the slot's changes: CHANGE picks it (first to last; all
 // the way left: none), WHEN moves it, a step a click, and CLEAR takes it out and never the slot (app/RowEdit.h). A knob's recorded moves in the
 // slot are one of them: LANE 6 WET, WHEN it starts.
+// PRINT keeps what all ten lanes just played, luck, Worlds and fills with it, as the next empty Ground, and gives it a slot after the picked one (keepThat).
 // The last knob picks a Round and SHIFT + PRINT deals it: the whole song, shuffled (app/Round.h). While anything plays it starts on the next bar line, and UNDO brings
 // back what played, on the next one.
 // gfx/pages/Row.cpp draws it as a paper roll, a punched sheet a slot.
@@ -59,10 +61,12 @@ class RowMode final : public ModeController {
     int ground() const;   // the Ground the bottom knobs act on: the picked slot's, or the one on show when the song has no slot
     void deal();   // SHIFT + OK: the Starter under the knob makes the picked slot's Ground (an empty row: the Ground on show)
     void dealRound();   // SHIFT + PRINT
+    void keepThat();    // PRINT: what every lane just played, as the next empty Ground
     enum class Shows : uint8_t { Nothing, Starter, Round };
     void show(Shows what);
     Panel& p_;
     const std::unique_ptr<Project> would_{new Project};   // (on the SDRAM heap, at start-up)
+    PrintPlan plan_;    // keepThat's (the panel lives in SDRAM: not on the stack)
     Shows shows_ = Shows::Nothing;
     uint32_t showAt_ = 0;
     uint8_t cursor_ = 0;
