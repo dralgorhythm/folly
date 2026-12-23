@@ -19,7 +19,7 @@ order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py),
     level            the sound's loudness match, 0.1 dB (Sound::trim), set by `trim`
 Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks
 at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a note's ring (a pad's up to 6 s) and the break; the voices fit the pool; no more kits than the device
-holds (core/capacity/Kits.h kKitBank, less half, left for the player's own); a Starter that names a card kit is as loud on it as on its factory
+holds (core/capacity/Kits.h kKitBank, less OWN, left for the player's own); a Starter that names a card kit is as loud on it as on its factory
 kit, within 2 dB; chosen from KITS over a song that plays, no kit is louder or quieter than the others (EVEN_TOL, over the five songs of EVEN); COMP turned up never makes a kit quieter. All is read through tests/build/card_kit (tests/app/card_kit.cpp).
 """
 import copy, json, os, re, statistics, sys, tempfile, wave
@@ -38,7 +38,7 @@ EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5   # five songs whose m
 COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level"}
 ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject)
-OWN = 32   # kits of the bank left for the player's
+OWN = 24   # kits of the bank left for the player's
 
 
 class Source:
@@ -258,7 +258,7 @@ def check_even(data, src, errs):
 def even(data, src, errs):
     for _ in range(2):   # (once more: the master's limiter and COMP answer the level)
         for k, d in zip(data["kits"], unevenness(data, src, errs)):
-            for s in k["sounds"]:
+            for s in k["sounds"] if abs(d) > EVEN_TOL / 2 else ():   # (one that is even stays as it is: its Starter's lanes are set against it)
                 s["level"] = max(TRIM[0], min(TRIM[1], s.get("level", 0) - round(d * 10)))
 
 
