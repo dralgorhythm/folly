@@ -29,7 +29,6 @@ constexpr uint64_t moveKey(int slot, const SongKnob& k, uint32_t step) {   // th
     return (uint64_t)(uint8_t)slot << 56 | (uint64_t)k.kind << 48 | (uint64_t)k.at << 40 | (uint64_t)k.unit << 24 | (uint64_t)k.index << 16 | (step & 0xffff);
 }
 constexpr uint64_t moveKey(const SongMove& m) { return moveKey(m.slot, knobOf(m), m.step); }
-constexpr bool moveKnown(MoveKind k) { return (int)k < kMoveKinds; }
 
 // ---- where a knob's value is
 struct KnobSpot { void* at = nullptr; int wide = 2, lo = 0, hi = 0; const core::ParamDef* def = nullptr; };   // null: nothing here has this knob now. Its range: app/Learned.h fills it in

@@ -67,7 +67,6 @@ constexpr int kPresetVoicesMax = 5;        // a sound's voices a preset may ask 
 constexpr int kPresetSends = 3;            // DELAY, REVERB, CHORUS
 constexpr int kPresetBanks = 2;            // CATHODE's oscillators that can play a wavetable bank: OSC 1, OSC 2
 constexpr int kPresetPlace = 2;            // where a sound sits on the shelf: bright (1 dark..255), length (1 short..255); 0: no place
-constexpr const char* kPresetIndexName = "INDEX.PIX";
 
 // What the list needs: BROWSE draws these without opening any file.
 struct PresetInfo {

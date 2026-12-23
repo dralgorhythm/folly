@@ -191,6 +191,8 @@ class Ui : public Panel, public ViewSource {
     float recLevel() const { return recSess_.level(); }   // the meter, 0..1
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
+    const char* rowWouldPart(int* from) const { return rowMode_.wouldPart(from); }
+    int rowWouldSlot() const { return rowMode_.wouldSlot(); }
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
     const Project* rowWouldBe(int* ground) const { return rowMode_.wouldBe(ground); }   // what STARTER or ROUND would deal, null none
     int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND
@@ -328,7 +330,6 @@ class Ui : public Panel, public ViewSource {
     Take take_;
     uint32_t takeFrom_ = 0;        // Undo::opened() as the song being made began: nothing older is undone under it
     uint8_t takeWaits_ = 0;        // marked landings the sequencer has not answered
-    uint8_t takeRound_ = 0;        // the song's round (Transport::songRound) the take's changes are of
     uint8_t takeKit_ = 0;          // KitSwapLog::landed, as last seen
     bool takeSaid_ = false;        // that taps stay out, once a take
     bool recSaid_ = false;         // that a lane's note keys need REC to write while it plays, once a run

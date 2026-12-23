@@ -12,6 +12,7 @@
 #include "../core/IdList.h"
 #include "fx/FxAmp.h"
 #include "fx/lane/LaneFx.h"
+#include "fx/lane/Resonator.h"
 
 using namespace fx::lane;
 

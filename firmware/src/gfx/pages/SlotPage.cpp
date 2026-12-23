@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "fx/lane/Resonator.h"
 #include "gfx/Heard.h"
 #include "gfx/Names.h"
 #include "gfx/pages/FxPicture.h"

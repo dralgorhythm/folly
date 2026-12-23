@@ -17,11 +17,9 @@
 #define GLYPH_FORK "\xEE\x80\x82"      // the tuning fork
 #define GLYPH_STEP "\xEE\x80\x83"      // the ring between two dots, STEP's key
 #define GLYPH_REC "\xEE\x80\x8A"       // the large ring
-#define GLYPH_DISC "\xE2\x97\x8F"      // "●", the ADD key
 #define GLYPH_ENDASH "\xE2\x80\x93"    // "–", no value
 #define GLYPH_ELLIPSIS "\xE2\x80\xA6"  // "…"
 #define GLYPH_PLUSMINUS "\xC2\xB1"     // "±"
-#define GLYPH_ARROW "\xE2\x86\x92"     // "→"
 #define GLYPH_PLAY "\xE2\x96\xB6"      // "▶"
 #define GLYPH_STOP "\xE2\x96\xA0"      // "■"
 #define GLYPH_NEXT "\xE2\x96\xB8"      // "▸", the pattern queued next

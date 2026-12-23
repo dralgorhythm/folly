@@ -1,6 +1,6 @@
 #include "app/Theory.h"
 #include "core/Cold.h"
-#include "fx/lane/LaneFx.h"
+#include "fx/lane/Resonator.h"
 #include "lean/LeanDsp.h"
 
 // RESONATOR for one lane: four strings tuned to a chord of the song's key, and what the lane plays strikes them all. A hat, a snare or a noise sings the
@@ -250,7 +250,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return fmaxf(loud, s.loud) * high + 0.0f * (o + hp);
 }
 
-float level(const void* p, int k) { return ((const State*)p)->heard[k]; }
+float level(const void* p, int k) { return k >= 0 && k < kStrings ? ((const State*)p)->heard[k] : 0.0f; }
 
 float noteAt(const void* p) { return (float)(((const State*)p)->note + kOct) * (1.0f / (float)kNotes); }   // NOTE on its travel
 

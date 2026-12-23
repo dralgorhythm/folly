@@ -118,6 +118,39 @@ void testStarters(bool peak) {
     printf("keep that%s: %d hits heard, %d without a step of their own\n", peak ? ", FILL held" : "", all, cut);
 }
 
+// PRINT of one lane that a World plays, pressed as a step begins: that step's hit is still to come, so it is kept from the time round before.
+void testOneLane() {
+    int lanes = 0, on = 0;
+    for (int s = 0; s < kStarterCount; ++s) for (int l = 0; l < cap::kLanes; ++l) {
+        Rig r;
+        starter(r, s);
+        const Ground& g = r.pj->grounds[r.tp.pat];
+        if (g.lanes[l].source != SRC_WORLD) continue;
+        const int bars = g.bars;
+        r.home();
+        r.ui->keyDown(Key::Shift); r.tap(l); r.ui->keyUp(Key::Shift);
+        r.key(Key::Play);
+        r.to(2 * bars * cap::kStepsPerBar + 1);
+        const int last = r.ring.lastStep() - 1;
+        std::vector<Heard::Hit> heard, kept;
+        for (const Heard::Hit& h : pass(r, last, bars)) if (h.lane == l) heard.push_back(h);
+        r.key(Key::Add);
+        if (heard.empty()) continue;
+        ++lanes;
+        const std::string in = "Starter " + std::to_string(s + 1) + " lane " + std::to_string(l + 1) + ": ";
+        ok(has(r.toast(), "PRINTED") && g.lanes[l].source == SRC_STEPS, in + r.toast());
+        for (int j = 0; j < bars * cap::kStepsPerBar; ++j) {
+            int n = 0;
+            for (const Heard::Hit& h : heard) n += h.tick / cap::kTicksPerStep == j;
+            if (n && j && stepOn(stepAt(g, l, j - 1)) && ratchet(stepAt(g, l, j - 1)) > 1) continue;   // (the end of a roll)
+            if (stepOn(stepAt(g, l, j)) != (n != 0)) ok(false, in + "step " + std::to_string(j + 1) + (n ? " was heard and is not there" : " is there and was not heard"));
+        }
+        for (const Heard::Hit& h : heard) on += h.tick / cap::kTicksPerStep == 0;
+        r.stop();
+    }
+    ok(lanes >= 10 && on, std::to_string(lanes) + " lanes that a World plays, " + std::to_string(on) + " hits on the step it was pressed on");
+}
+
 void testLimits() {
     Rig r;
     starter(r, 0);
@@ -192,5 +225,6 @@ void testLimits() {
 void takerig::testKeep() {
     testStarters(false);
     testStarters(true);
+    testOneLane();
     testLimits();
 }

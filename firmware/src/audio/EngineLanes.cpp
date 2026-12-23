@@ -330,12 +330,6 @@ void EngineLanes::endAll(int lane) {
     }
 }
 
-void EngineLanes::releaseAll(int lane) {
-    Lane& L = lanes_[lane];
-    for (Slot& s : L.slots)
-        if (s.v && s.held) { s.held = false; if (L.d) L.d->release(s.v); }
-}
-
 const engines::EngineDesc* EngineLanes::compileSpare(int lane, const int16_t* values) {
     Lane& L = lanes_[lane];
     L.shared = -1;   // (what the last chord plays is no copy of the next one's)

@@ -89,7 +89,7 @@ struct EffectDesc {
     // What value `k` of `v` stands for. set() takes it from here too, so the panel says what is heard. nullptr: every knob reads as its ParamDef
     Real  (*real)(const int16_t* v, int k) = nullptr;
     void  (*place)(void* state, const Place& at) = nullptr;   // before every process(), for an effect that plays in time with the bar
-    float (*level)(const void* state, int k) = nullptr;   // for its page: how strong part k of it sounds now, about 0 to 1, for a sound made of parts (RESONATOR's strings)
+    float (*level)(const void* state, int k) = nullptr;   // for its page: how strong part k of it sounds now, about 0 to 1, for a sound made of parts (RESONATOR's strings). A k it has no part for answers 0
 };
 
 constexpr bool fitsCaps(const EffectDesc& d) {
@@ -102,8 +102,6 @@ int count();
 
 void defaults(const EffectDesc& d, int16_t* v);
 float echoMs(int time, float bpm);   // what DELAY's TIME says (Delay.cpp): its page draws it
-constexpr int kStrings = 4;   // RESONATOR's (Resonator.cpp)
-void stringNotes(const int16_t* v, const Song& song, uint8_t* notes);   // the MIDI note each is tuned to, for its page
 // What each record costs while it runs, and in its cheaper way (the same, if it has none), for the governor: 0 with its WET at 0, unless a mover opens it (`opened`, a bit a record).
 struct Units { float full[cap::kLaneFx], lite[cap::kLaneFx]; uint8_t last = 0; };   // last: the records it gives up after the others (cost::setSlots)
 Units unitsOf(const Settings& s, uint8_t opened = 0);
