@@ -22,7 +22,7 @@ let songShown = null;
 function showSong(name) {   // the song's name as a title: the firmware's letters are all capitals
   if (name === songShown) return;
   songShown = name;
-  $("#song").textContent = name.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()) || "New song";
+  $("#song").textContent = !name || name === "PROJECT" ? "New song" : name.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());   // (PROJECT: what the firmware calls one with no name)
 }
 
 // ---- the parts
