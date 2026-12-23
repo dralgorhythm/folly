@@ -37,6 +37,7 @@ NAME_LEN = 23                 # app/SampleLib.h kSampleNameLen 24, less the NUL
 MAX_FILES, MAX_FOLDERS = 4096, 64   # app/SampleLib.h kMaxSamples, kMaxSampleCats
 MAX_SECONDS = 120             # board/Card.cpp readWav keeps at most 120 s
 SILENCE_DB = -60.0
+LATE_S, STRUCK_S = 0.005, 0.010   # a sound that is quiet for longer than the first and then hits within the second speaks late (to_attack)
 PEAK_DB = -1.0
 SHORT_ROLES = {"KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM"}   # Floor and Motion: the 1.5 s rule
 SHORT_LIMIT = 1.5
@@ -143,6 +144,20 @@ def trim(x):
     fade = min(len(y), RATE // 100)
     if fade:
         y[-fade:] *= np.linspace(1.0, 0.0, fade)
+    return y
+
+
+def to_attack(x):
+    """A struck sound from its attack: a recording's hiss or handling before the hit plays every note late. A sound that swells is left as it is."""
+    if not len(x):
+        return x
+    loud = np.abs(x) / max(1e-12, float(np.max(np.abs(x))))
+    first, hit = int(np.argmax(loud > 0.03)), int(np.argmax(loud > 0.3))
+    if first <= LATE_S * RATE or hit - first > STRUCK_S * RATE:
+        return x
+    lead = RATE // 1000
+    y = x[first - 2 * lead:].copy()
+    y[:lead] *= np.linspace(0.0, 1.0, lead)
     return y
 
 
