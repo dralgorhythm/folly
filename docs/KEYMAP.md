@@ -132,5 +132,6 @@ The device's messages say what happened; this page says how. Every page key open
 | lane keys 1-10 | hold | STEP | a step's note: the knobs change that one alone, the right arrow makes it a step longer, the left a step shorter; a FREE lane, let go without either: the step's lock opens (tap the step again to close it) |
 | lane keys 1-10 | SHIFT + | STEP | select the lane |
 | lane keys 1-10 | press | anywhere | select the lane, in silence |
+| lane keys 1-10 | press | MIX | play the lane's sound and select the lane |
 | lane keys 1-10 | hold | MIX | several at once: the top knobs turn those lanes together, each from where it is |
 | lane keys 1-10 | SHIFT + | MIX | solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go |

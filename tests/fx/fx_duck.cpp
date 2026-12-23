@@ -96,6 +96,54 @@ int main() {
         const float want = 0.5f * (1.0f - (float)(depth * 127 / 100) / 127.0f);
         ok(fabsf(least - want) < 0.01f, depth == 0 ? "DEPTH 0: the ducked part stays where it is" : "DEPTH 50%: the ducked part goes to half", least);
     }
+    {   // FOLLOW: the dip is the source as it sounds. A kick 12 dB softer dips half as far, a long one holds, and a stem keeps the source out and the dip in
+        const auto dips = [&](float follow, float hard, float ringMs, bool stem, float& back, float& leak) {
+            static fx::FxSection c;
+            c.init(sr);
+            app::FxSettings fs;
+            app::defaultFx(fs);
+            fs.comp[app::kFxFollow] = (int16_t)(follow * 127.0f);
+            c.setDuckSource(0);
+            c.setOnly(stem ? 1 : -1);
+            c.apply(fs, 120);
+            c.setDuckAmount(1, 1.0f);
+            float low = 1.0f;
+            leak = 0.0f;
+            const int kSoft = (int)(sr / kBlock);   // the loud kick at 0, the one asked about a second later
+            for (int k = 0; k < 2 * kSoft; ++k) {
+                float* pl[kFeeds];
+                float* pr[kFeeds];
+                const float at = k < kSoft ? 0.5f : 0.5f * hard;
+                for (int p = 0; p < kFeeds; ++p) {
+                    for (int i = 0; i < kBlock; ++i) {
+                        const float t = (float)((k % kSoft) * kBlock + i) / sr;
+                        bl[0][p][i] = br[0][p][i] = p == 0 ? at * expf(-t * 1000.0f / ringMs) * sinf(6.2831853f * 60.0f * t) : p == 1 ? 0.5f : 0.0f;
+                    }
+                    pl[p] = bl[0][p];
+                    pr[p] = br[0][p];
+                }
+                float oL[kBlock] = {}, oR[kBlock] = {};
+                if (k % kSoft == 0) c.duckHit(0);
+                c.process(pl, pr, gain, 3u, oL, oR, kBlock);
+                for (int i = 0; i < kBlock; ++i) {
+                    if (k > kSoft) low = fminf(low, bl[0][1][i]);
+                    if (stem) leak = fmaxf(leak, fabsf(oL[i] - bl[0][1][i]));
+                    if (k == kSoft + (int)(0.25f * sr) / kBlock) back = bl[0][1][i] * 2.0f;
+                }
+            }
+            return 1.0f - 2.0f * low;
+        };
+        float back, longBack, leak;
+        const float loud = dips(1, 1, 50, false, back, leak), soft = dips(1, 0.25f, 50, false, back, leak), blind = dips(0, 0.25f, 50, false, back, leak);
+        ok(loud > 0.9f, "FOLLOW: the loudest kick is the whole dip", loud);
+        ok(soft > 0.35f && soft < 0.6f, "a kick 12 dB softer dips half as far", soft);
+        ok(blind > 0.95f, "at FOLLOW 0 it dips like any other", blind);
+        dips(1, 1, 50, false, back, leak);
+        dips(1, 1, 300, false, longBack, leak);
+        ok(longBack < back - 0.2f, "a long kick holds the others down longer: a quarter second on", back - longBack);
+        const float stem = dips(1, 1, 50, true, back, leak);
+        ok(fabsf(stem - loud) < 1e-6f && leak == 0.0f, "a stem dips as the mix does, and the source is not in it", leak);
+    }
     std::printf("%s fx_duck\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }

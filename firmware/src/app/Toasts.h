@@ -184,6 +184,7 @@
     X(OlderSaveLoaded, "OLDER SAVE LOADED")                 \
     X(SamplesMissing, "SAMPLES MISSING: #")                 \
     X(OldSoundsConverted, "# OLD SOUNDS CONVERTED")         \
+    X(LoadedLocksLost, "LOADED, # LOCKS LOST")              \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
     X(SongNotSaved, "@ NOT SAVED")                          \

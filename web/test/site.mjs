@@ -6,6 +6,7 @@ import fs from "node:fs";
 import zlib from "node:zlib";
 import os from "node:os";
 import path from "node:path";
+import { hands } from "./hands.mjs";
 const args = process.argv.slice(2);
 const base = (args[0] && !args[0].startsWith("--") ? args[0] : "http://localhost:8765/").replace(/\/?$/, "/");
 const shots = args.includes("--shots") ? args[args.indexOf("--shots") + 1] : null;
@@ -30,7 +31,14 @@ async function ev(e) {
   return r.result.value;
 }
 const until = async (e, ms = 8000, what = e) => { const t0 = Date.now(); for (;;) { if (await ev(e)) return true; if (Date.now() - t0 > ms) { ok(false, "timed out waiting for: " + what); return false; } await sleep(40); } };
-async function goto(page) { problems.length = 0; await ev("window.__leaving = 1"); await call("Page.navigate", { url: new URL(page, base).href }); await until("!window.__leaving && document.readyState === 'complete'"); }   // (the mark goes with the old page: its readyState says nothing about the new one)
+// `kept`: with what the page kept there the last time; else as a first visit (web/www/keep.js)
+async function goto(page, kept = false) {
+  if (!kept && page === "online.html") {
+    await call("Page.navigate", { url: "about:blank" });   // (the page that is left keeps its song as it goes)
+    await until("location.href === 'about:blank'");
+    await call("Storage.clearDataForOrigin", { origin: new URL(base).origin, storageTypes: "indexeddb" });
+  }
+  problems.length = 0; await ev("window.__leaving = 1"); await call("Page.navigate", { url: new URL(page, base).href }); await until("!window.__leaving && document.readyState === 'complete'"); }   // (the mark goes with the old page: its readyState says nothing about the new one)
 // after a click that leaves the page: the new page is the one asked for and has loaded (its menu comes from site.js, at the end of the body: on a slow
 // host the address changes well before it is there, #62)
 const landed = (page) => until(`location.pathname.endsWith(${JSON.stringify(page)}) && document.readyState === "complete"`, 8000, "landing on " + page);
@@ -237,6 +245,44 @@ async function onlinePage() {
   }
   await viewport(1400, 950);
   await arrival();
+}
+
+// What the player makes is there when the page is opened again, goes into a copy and comes out of one
+async function keptPage() {
+  await viewport(1400, 950);
+  await goto("online.html");
+  await frames();
+  const bpm = () => ev(`window.__st[${BPM}]`), says = () => text("#keptState");
+  const turnTo = async (dy) => { const was = await bpm(); await wheel('[title="T1"]', dy, 3); await until(`window.__st[${BPM}] !== ${was}`, 3000, "the tempo to change"); await sleep(1500); return bpm(); };   // (a rest: then it is kept)
+  await until(`/stay in this browser/.test(document.querySelector("#keptState").textContent)`, 3000, "the page to say where the songs are");
+  const first = await turnTo(-40);
+  await goto("online.html", true);
+  await frames();
+  ok(await bpm() === first, "kept: the song is there when the page is opened again: " + await bpm() + ", left at " + first);
+  // a copy, taken now, and opened after the song has changed
+  await ev(`window.__copy = null; { const make = URL.createObjectURL; URL.createObjectURL = (b) => { b.arrayBuffer().then((x) => (window.__copy = Array.from(new Uint8Array(x)))); return make(b); }; } 1`);
+  await click("#copyOut");
+  await until("window.__copy", 5000, "a copy to be handed over");
+  const copy = await ev("window.__copy");
+  ok(String.fromCharCode(...copy.slice(0, 12)) === "FOLLY COPY 1", "kept: the copy says what it is");
+  const second = await turnTo(40);
+  ok(second !== first, "kept: the song has changed since the copy");
+  const openFile = (bytes) => ev(`(() => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(${JSON.stringify(bytes)})], "My Folly.folly")); const f = document.querySelector("#copyFile"); f.files = d.files; f.dispatchEvent(new Event("change")); })()`);
+  await openFile(copy.slice(0, -5));
+  await until(`/cut short/.test(document.querySelector("#toast").textContent)`, 3000, "a damaged copy to be refused");
+  ok(await bpm() === second, "kept: and nothing has changed");
+  dialogs.length = 0;
+  await ev("window.__leaving = 1");
+  await openFile(copy);
+  await until("!window.__leaving && document.readyState === 'complete'", 8000, "the page to start again on the copy");
+  ok(dialogs.length === 1 && /replaces/.test(dialogs[0].message), "kept: it asks before it replaces the songs here");
+  await frames();
+  ok(await bpm() === first, "kept: the copy's song is the one that plays: " + await bpm());
+  // a second page on the same browser plays, and says it keeps nothing
+  await ev(`(() => { const f = document.createElement("iframe"); f.id = "twin"; f.src = "online.html"; document.body.append(f); })()`);
+  await until(`/another tab/.test(document.querySelector("#twin").contentDocument?.querySelector("#keptState")?.textContent)`, 20000, "a second page to say it keeps nothing");
+  ok(/stay in this browser/.test(await says()), "kept: the first page still does");
+  ok(problems.length === 0, "kept: the console is clean: " + problems.join(" | "));
 }
 
 // Online Folly before the engine is up, and where it never will be. The page's Worker is wrapped before the page's own script runs.
@@ -487,7 +533,7 @@ async function key(name, code, vk) {
     else if (d.method === "Log.entryAdded" && d.params.entry.level === "error") problems.push(d.params.entry.text + " " + (d.params.entry.url || ""));
   };
   for (const dom of ["Runtime", "Log", "Page", "DOM"]) await call(dom + ".enable");
-  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
+  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport })], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
     if (only && only !== name) continue;
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
   }

@@ -47,16 +47,20 @@ class FxSection {
     void duckHit(int offset) { duck_.hit(offset); }
     void noteHit(int offset) { punch_.hit(offset); }   // any lane's start, for PUNCH's REPEAT
     void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
-    void setDuck(float releaseMs, float depth01) { duck_.set(releaseMs, depth01); }
-    float duckLevel() const { return duck_.level(); }
+    void setDuckSource(int part) { duckKey_ = (int8_t)part; }   // the part FOLLOW listens to, before its amp and its fader
+    float duckLevel() const { return duck_.level(); }   // the dip now, 0..1: a part is left with 1 - its amount x this
     void skipDuckHits() { duck_.endCall(); }   // a block the section sat out: its starts are over
-    // A stem: COMP is the mix's, and one lane alone would work it differently. Taken out as the governor's CompOff takes it.
-    void leaveCompOut(bool on) {
+    // A stem, `part` alone (-1: the whole mix). COMP is the mix's, and one lane alone would work it differently: taken out as the governor's CompOff
+    // takes it. The pump goes on, so where FOLLOW listens the source plays for it and is kept out of the stem (unheard()).
+    void setOnly(int part) {
+        const bool on = part >= 0;
+        only_ = (int8_t)part;
         constexpr uint16_t bit = cost::bit(cost::Action::CompOff);
         compOut_ = on;
         degFx_ = (uint16_t)(on ? degFx_ | bit : degFx_ & ~bit);
         degDirty_ = true;
     }
+    bool unheard() const { return only_ >= 0 && only_ != duckKey_ && duck_.follows(); }
     // PUNCH on the whole mix, after the returns and before COMP (fx/FxPunch.h): amount -1000..1000, 0 off; reso 0..1000
     // (the project's PUNCH arrives through apply(): these are the direct hooks for tests and the browser, overwritten by the next apply)
     void setPunch(int amount, int reso) { punch_.set(amount, reso); }
@@ -148,7 +152,7 @@ class FxSection {
     bool haveApplied_ = false;
     uint16_t degFx_ = 0, degAmp_[kSounds] = {};
     bool degDirty_ = false;
-    bool compOut_ = false;   // leaveCompOut (here it fits beside the others: a longer section moves render()'s offsets, and ITCM is full)
+    bool compOut_ = false;   // setOnly (here it fits beside the others: a longer section moves render()'s offsets, and ITCM is full)
     Smooth byp_[EFFECTS];
     Smooth width_;              // the master WIDTH's side gain (app::mixWidth): 1 is no stage at all       // 1: in use, 0: bypassed by the degrade ladder
     bool wasByp_[EFFECTS] = {};
@@ -158,6 +162,7 @@ class FxSection {
     FxPunch punch_;
     FxTone tone_;   // the mix's LOW, MID and HIGH
     float duckAmt_[kSounds] = {};
+    int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
 };

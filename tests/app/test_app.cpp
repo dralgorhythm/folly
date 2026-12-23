@@ -28,6 +28,7 @@
 #include "engines/ColourParams.h"
 #include "engines/Drum.h"
 #include "engines/Prism.h"
+#include "app/OldSynth.h"
 #include "app/ProjectFile.h"
 #include "app/Looper.h"
 #include "app/SampleCache.h"
@@ -1395,7 +1396,10 @@ static void testLaneKeyHands() {
     }
     r.home();
     r.key(Key::Mixer);
-    ok(!plays(5) && r.ui->ps.sel == 5, "MIX: the lane key selects in silence");
+    ok(plays(5) && r.ui->ps.sel == 5 && r.ui->mode() == Mode::Mixer, "MIX: the lane key plays, selects and stays on the page");
+    r.ui->keyDown(Key::Shift);
+    ok(!plays(4) && r.ui->soloed(4), "with nine dots held it is that lane's solo, in silence");
+    r.ui->keyUp(Key::Shift);
     r.home();
     r.tap(1);
     r.ui->keyDown(Key::Mute);
@@ -5191,7 +5195,7 @@ static void testCathodeProject() {
         ok(s.voices == 3 && s.midiCh == 9 && s.movers[0].depth == 0, "with its own voices and MIDI channel, and nothing moving it that did not before");
         ok(s.colour[engines::colour::PAN] == (lane ? -300 : 207), "PAN is the mix's and the old sound's own: " + std::to_string(s.colour[engines::colour::PAN]));
     }
-    ok(oldSoundsConverted() == 2, "two were converted");
+    ok(oldSoundsConverted() == 2 && oldLocksLost() == 0, "two were converted, with room for every lock");
     ok(lockValue(g, stepPos(0, 3), 25, -1) == -1 && lockValue(g, stepPos(0, 3), pr::CUTOFF, -1) > r.pj->sounds[0].params[pr::CUTOFF], "a CUTOFF lock is one on PRISM's, and opens it");
     ok(lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300, "the lane's COLOUR locks and the other lanes' stay");
     ok(r.pj->clock == 1, "and the CLOCK the old file kept on lane 1 is the project's");
@@ -5199,6 +5203,30 @@ static void testCathodeProject() {
     r.shiftKey(Key::Ok);
     r.key(Key::Ok);
     ok(!has(r.toast(), "CONVERTED") && r.pj->clock == 1 && oldSoundsConverted() == 0, "saved again, it loads as any other: " + r.toast());
+    // A step whose old locks need more of PRISM's than it holds: the message counts the ones left out
+    r.pj->sounds[0].engine = core::unit::Cathode;
+    memset(r.pj->sounds[0].params, 0, sizeof r.pj->sounds[0].params);
+    app::defaultSynthPages(audio::sounds::synthPages(*r.pj, 0));
+    const int crowded = stepPos(0, 5);
+    int16_t old[old_synth::kValues], v[pr::kParams], was[pr::kParams];
+    memcpy(old, r.pj->sounds[0].params, sizeof old);
+    old_synth::toPrism(old, was);
+    int put = 0;
+    for (const int key : {PG_OSC1 * 8 + 3, PG_OSC2 * 8 + 0, PG_OSC2 * 8 + 6, PG_SUB * 8 + 0, PG_SUB * 8 + 2, PG_FLT1 * 8 + 1, PG_FLT1 * 8 + 5, PG_AMP * 8 + 1}) {   // octave, OSC 2, sub, noise, filter, decay
+        const ParamDef& d = pageDef(key / kParamsPerPage).p[key % kParamsPerPage];
+        old[key] = (int16_t)(old[key] - d.min > d.max - old[key] ? d.min : d.max);
+        put += setLock(g, crowded, (uint8_t)key, old[key]);
+    }
+    old_synth::toPrism(old, v);
+    r.memory();
+    r.shiftKey(Key::Ok);
+    r.key(Key::Ok);
+    int first = 0, need = 0, kept = 0;
+    for (int k = 0; k < pr::kParams; ++k) need += v[k] != was[k] && !pr::needs(v, k);
+    const int n = findLocks(g, crowded, &first);
+    for (int k = first; k < first + n; ++k) kept += g.locks[k].key < kLockColour;
+    ok(put == cap::kLocksPerStep && n == cap::kLocksPerStep && need > kept && oldLocksLost() == need - kept, "the locks a full step has no room for are counted: " + std::to_string(oldLocksLost()) + ", it needs " + std::to_string(need) + " and kept " + std::to_string(kept));
+    ok(has(r.toast(), ("LOADED, " + std::to_string(oldLocksLost()) + " LOCKS LOST").c_str()), "and the load says so: " + r.toast());
 }
 
 // PROJECT's third view: only STOP while a song goes to files
