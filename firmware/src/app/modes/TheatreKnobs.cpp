@@ -29,12 +29,23 @@ void TheatreKnobs::turned(int i, uint32_t now) {
     turning_ |= (uint8_t)(1u << i);
     at_[i] = now;
     if (gold(i)) last_ = (int8_t)i;
+    else if (i == kPump) whyNoPump();
+}
+
+void TheatreKnobs::whyNoPump() const {   // the lane's PUMP turned, and nothing would be heard
+    const int16_t* const comp = p_.project().fx.comp;
+    const int s = p_.curSound(), key = fx_.lockKey(FxMode::pack(FX_COMP, kFxDuckDepth));
+    if (s == comp[kFxDuckSource]) { p_.say(Toast::LaneIsPump, s + 1); return; }
+    if (comp[kFxDuckDepth]) return;
+    const Ground& g = p_.pattern();
+    for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].key == key) return;   // (its steps bring it)
+    p_.say(Toast::PumpDepthOff);
 }
 
 void TheatreKnobs::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     const int s = p_.curSound();
     const auto lane = [&](int i, BD bd) { if (!gold(i)) setBind(b, i, bd, s); };
-    lane(0, BD::PartLevel); lane(1, BD::LanePan); lane(5, BD::LanePump); lane(6, BD::SendA); lane(7, BD::SendB);
+    lane(0, BD::PartLevel); lane(1, BD::LanePan); lane(kPump, BD::LanePump); lane(6, BD::SendA); lane(7, BD::SendB);
     const auto all = [&](int i, int16_t v) { if (gold(i)) setBind(b, i, FxMode::FxParam, v); };
     all(Filter, FxMode::pack(FX_PUNCH, kPunchAmount));
     all(Width, FxMode::pack(FX_PUNCH, kPunchWidth));

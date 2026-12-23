@@ -39,6 +39,7 @@ class FxMode final : public ModeController {
     void setFace(int f);
     int row() const { return row_; }
     int laneColour(int param) const;   // LaneColour's value now: the step's lock, else the lane's own
+    int lockKey(int arg) const;   // the knob's key in the Ground's lock pool (-1: it does not lock)
     bool anyDuck() const;
     int shown(int arg) const;        // FxParam `arg`'s value now: the step's lock, else the song's
     void put(int arg, int v);        // ... written there, for a knob that turns two of them at once
@@ -54,7 +55,6 @@ class FxMode final : public ModeController {
    private:
     int partOf(int view) const;   // the amp's row is the lane's (a step's lock: its lane's), every other view is shared
     void lockTo(int key, int v);  // the open step's own value for a knob
-    int lockKey(int arg) const;   // the knob's key in the Ground's lock pool (-1: it does not lock)
     void reset();
     void stepsKeep(int arg);      // says so when the Ground's steps hold the value just turned
     void announce();

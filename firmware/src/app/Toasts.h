@@ -155,6 +155,8 @@
     X(OthersAtBar, "OTHERS BACK AT BAR")                      \
     X(StepsKeep, "# STEPS HOLD @")                          \
     X(NoLaneDucks, "NO LANE DUCKS YET")                     \
+    X(LaneIsPump, "LANE # PUMPS OTHERS")                    \
+    X(PumpDepthOff, "PUMP'S DEPTH IS 0")                    \
     X(StepHeld, "STEP # HELD")                              \
     X(LockStep, "LOCK STEP #")                              \
     X(LockOff, "LOCK OFF")                                  \

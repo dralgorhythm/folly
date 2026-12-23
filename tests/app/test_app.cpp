@@ -1376,6 +1376,21 @@ static void testStepRecord() {   // design L9 (U03 #158): held REC writes what t
 }
 
 // MIX (#1188): eight knobs of the lane, and behind them, while nine dots is held, eight of everything
+static void testTheatrePump() {   // a lane's PUMP says why when nothing would be heard of it
+    Rig r;
+    r.home();
+    r.key(Key::Mixer);
+    r.ui->turn(5, 1);
+    ok(has(r.toast(), "LANE 1 PUMPS OTHERS"), "the lane the others follow: " + r.toast());
+    r.sv.now += 5000;
+    r.key(Key::Down);
+    r.ui->turn(5, 1);
+    ok(!has(r.toast(), "PUMP"), "a lane that pumps says nothing: " + r.toast());
+    r.pj->fx.comp[kFxDuckDepth] = 0;
+    r.ui->turn(5, 1);
+    ok(has(r.toast(), "PUMP'S DEPTH IS 0"), "nor does it pump with no DEPTH: " + r.toast());
+}
+
 static void testTheatreLayers() {
     Rig r;
     r.home();
@@ -8430,6 +8445,7 @@ int main() {
     testHand();
     testStepRecord();
     testTheatreLayers();
+    testTheatrePump();
     testTheatreLock();
     testLaneKeyHands();
     testSolo();

@@ -52,6 +52,7 @@ Glide gGlide;
 void go(float& v, float to, float way) { v += (to - v) * way; }
 template <typename T>
 void goBy(T& v, float to, float way) {   // (in whole numbers: at least one, so that it arrives)
+    if (way <= 0.0f) return;   // (the same moment again is the same picture)
     const float by = (to - (float)v) * way;
     v = (T)((float)v + (fabsf(by) >= 1.0f ? truncf(by) : fabsf(to - (float)v) < 1.0f ? to - (float)v : by < 0.0f ? -1.0f : 1.0f));
 }

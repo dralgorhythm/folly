@@ -28,6 +28,9 @@ class TheatreKnobs final : public ModeController {
     int pageOf() const;   // MixPages::Page of that knob, or 0: it has none
 
    private:
+    static constexpr int kPump = 5;   // count-ok: the lane's PUMP, the second of the lower row
+    void whyNoPump() const;
+
     Panel& p_;
     FxMode& fx_;
     uint32_t at_[kKnobs] = {};
