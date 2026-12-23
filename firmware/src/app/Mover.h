@@ -5,7 +5,7 @@
 // Stored in songs, kits and presets: every number here is append-only, and none is a position in a list.
 #include <stdint.h>
 
-#include "audio/MoverWave.h"
+#include "audio/Waves.h"
 #include "core/Capacity.h"
 #include "core/Tick.h"
 
@@ -45,5 +45,15 @@ struct Mover {
 };
 static_assert(sizeof(Mover) == 14, "a mover's size is in every song: say so in docs/LEDGER.md");   // count-ok: bytes
 constexpr int kMoverDepth = 1000, kSlowestTicks = 8 * core::kTicksPerBar, kFastestTicks = cap::kTicksPerStep / 2, kMostCentiHz = 4000;   // count-ok: 8 bars, a 32nd, 40 Hz
+constexpr uint16_t kMoverPhase = 1000, kMoverFade = 10000;   // count-ok: a whole cycle in thousandths; ten seconds
+
+constexpr uint8_t moverWorld(int slot, int reading) { return (uint8_t)(MSRC_WORLD + slot * kReadingsRoom + reading); }
+// Some mover of these `n` is at work on the target.
+inline bool moved(const Mover* m, int n, uint8_t target) {
+    for (int i = 0; i < n; ++i) if (m[i].source != MSRC_OFF && m[i].depth && m[i].target == target) return true;
+    return false;
+}
+// A mover on a reading: a World's, the bar, a hit's VEL.
+constexpr Mover moverOn(uint8_t source, uint8_t target, int depth, MoverFollow follow = MFOL_SMOOTH) { return {source, target, 0, follow, (int16_t)depth, 0, 0, 0, 0}; }
 
 }  // namespace app

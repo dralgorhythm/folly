@@ -275,9 +275,9 @@ using ScreenStateList = std::vector<std::pair<std::string, ScreenSetup>>;
 inline void listenKick(Rig& r) {
     makeDemo(*r.pj);
     Sound& s = r.pj->sounds[0];
-    s.listens[0] = Listen{LSRC_ZERO, 0, 0, LM_SMOOTH, 600};
-    s.listens[1] = Listen{LSRC_VEL, 0, 0, LM_PER_HIT, -400};
-    s.listens[3] = Listen{LSRC_WORLD, 0, 1, LM_PER_BAR, 250};
+    s.movers[0] = moverOn(MSRC_ZERO, 0, 600);
+    s.movers[1] = moverOn(MSRC_VEL, 1, -400, MFOL_PER_HIT);
+    s.movers[3] = moverOn(moverWorld(0, 1), 3, 250, MFOL_PER_BAR);
     r.sv.listenNow[0] = 0.42f; r.sv.listenNow[1] = -0.31f; r.sv.listenNow[3] = 0.12f;
 }
 inline const ScreenStateList& screenStates() {

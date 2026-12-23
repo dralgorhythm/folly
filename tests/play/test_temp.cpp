@@ -72,9 +72,8 @@ Result run(bool temp, const Case& c) {
     r.pj->tempRelease = temp ? (uint8_t)(1 - c.release) : c.release;   // (the script's setup turn makes it the case's)
     r.pj->tempLand = c.land;
     constexpr int lane = 3;   // a lane on B, with a LISTEN column reading world A
-    app::Listen& col = r.pj->sounds[lane].listens[0];
-    col.source = app::LSRC_WORLD;
-    col.slot = 0;
+    app::Mover& col = r.pj->sounds[lane].movers[0];
+    col.source = app::moverWorld(0, 0);
     col.depth = 200;
     Result out;
     out.listenHome = col.depth;
@@ -88,18 +87,18 @@ Result run(bool temp, const Case& c) {
                 app::WorldSetup& w = rr.pj->grounds[0].worlds[kSlotA];
                 w.knobs[0] = (uint8_t)(w.knobs[0] < 64 ? 120 : 10);
                 w.mischief = 90;
-                rr.pj->sounds[lane].listens[0].depth = -800;
+                rr.pj->sounds[lane].movers[0].depth = -800;
                 rr.pj->sounds[3].colour[engines::colour::LEVEL] = -300;
             });
             CHECK(e == app::Temp::Taken, "%s: the edit is TEMP's (%d)", c.name, (int)e);
-            out.listenTweak = rr.pj->sounds[lane].listens[0].depth;
+            out.listenTweak = rr.pj->sounds[lane].movers[0].depth;
         }
         if (temp && out.landBlock == ~0u && rr.tp.temp.landed == rr.tp.temp.posted && rr.tp.temp.posted && !rr.tp.temp.held) {
             out.landBlock = b;                    // the release landed in the block before this one: its values are home here
             out.landStep = (int)rr.tp.gstep;      // the step that block read last (the landing's, when it landed on the line's own block)
         }
         out.scope.push_back(scopeHash(*rr.pj));
-        out.listen.push_back(rr.pj->sounds[lane].listens[0].depth);
+        out.listen.push_back(rr.pj->sounds[lane].movers[0].depth);
         ++b;
     };
     r.run(s);

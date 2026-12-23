@@ -6,10 +6,12 @@
 
 #include "app/Energy.h"
 #include "app/FxParams.h"
+#include "app/Mover.h"
 #include "app/Params.h"
 #include "app/Roles.h"
 #include "app/Theory.h"
 #include "core/Capacity.h"
+#include "core/capacity/Movers.h"
 #include "core/Id.h"
 #include "core/Landing.h"
 #include "core/ParamId.h"
@@ -354,18 +356,6 @@ void clearLaneEngineLocks(Ground& g, int lane);                           // onl
 int openLaneLocks(Ground& g, int lane, int* n);
 void markLocks(Ground& g, int lane);   // lane `lane`'s Ground::locked bits, exact from its locks (the lock functions call it; so may a writer)
 
-// ---- LISTEN (L8): a sound's four columns. The source is a kind plus indexes, never a position in a list that grows with the slots
-enum ListenSource : uint8_t { LSRC_OFF, LSRC_WORLD, LSRC_ZERO, LSRC_VEL, LSRC_VALUE, kListenSources };   // append-only
-// LSRC_WORLD: reading `index` of world slot `slot`; LSRC_ZERO: world zero's reading `index`; hit velocity and hit value take neither.
-enum ListenModeIx : uint8_t { LM_SMOOTH, LM_PER_HIT, LM_PER_BAR, kListenModes };   // engines::ListenMode is 1 << this
-struct Listen {
-    uint8_t source;    // ListenSource
-    uint8_t slot;      // 0..cap::kWorldSlots-1
-    uint8_t index;     // 0..cap::kReadings-1
-    uint8_t mode;      // ListenModeIx
-    int16_t depth;     // lim::kDepth, -1000..1000 (bipolar)
-};
-
 // ---- the sound a lane owns (L3: sound, FX and mix per project; L7: level, pan and sends live in COLOUR)
 struct Sound {
     UnitId engine;     // an engine's id; kNoUnit: silent. An id this build lacks plays silent and is saved back as it was
@@ -381,7 +371,7 @@ struct Sound {
     int16_t trim;      // its loudness match in 0.1 dB (lim::kTrim), under COLOUR LEVEL: a preset or a kit brings it, so LEVEL stays the player's mix
     int16_t params[cap::kSoundParams];   // the engine's own, by its ParamDef index; past its count: 0
     int16_t colour[cap::kColourParams];  // COLOUR's, by its ParamDef index; past its count: 0
-    Listen listens[cap::kListenPoints];  // column i drives the engine's listen point i
+    Mover movers[cap::kMovers];          // what moves its knobs by itself (app/Mover.h, audio/Movers.h)
 };
 
 // TEMP (design L12): on release everything it moved jumps home (PUNCH), or the listen points glide home and the rest jumps (GLIDE). Append-only.
@@ -422,7 +412,7 @@ static_assert(sizeof(RowSlot) == 4 && sizeof(RowEvent) == 10, "the song row's re
 enum class MoveKind : uint8_t {
     Sound,    // unit: the lane's engine; index: its ParamDef index; at: the lane
     Colour,   // unit: core::unit::Colour; index: COLOUR's ParamDef index; at: the lane
-    Listen,   // index: the LISTEN column whose DEPTH it is; at: the lane
+    Listen,   // index: the mover whose DEPTH it is; at: the lane
     Fx,       // unit, index: the effect's ParamId; at: the lane of an amp, else 0
     World,    // unit: the world; index: its knob, or kKnobMischief; at: the world slot
     Energy,   // the Ground's resting ENERGY
@@ -541,7 +531,7 @@ inline uint8_t& swingHome(Project& pj, Ground& g) { return g.swing == kFollowSwi
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
 // the SDRAM heap, 2 x 165,992 B today. Grow either: change the number here and say so in the PR.
 static_assert(sizeof(Ground) == 8616, "Ground changed size. A new field: write it at the END of its record in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
-static_assert(sizeof(Project) == 166120, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
+static_assert(sizeof(Project) == 166440, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // four movers a sound in place of LISTEN's columns: +320 B (10 sounds x 32 B)   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).

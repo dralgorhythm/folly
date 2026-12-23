@@ -303,8 +303,8 @@ bool makeDemo(Project& pj) {
     pj.fx.comp[kFxDuckDepth] = 0;   // no pump until Ground 3's kicks lock it up
     // The set's listens: BELL's FM INDEX follows Fireflies' SPREAD (D03), so the bell is bright while the swarm is scattered and turns pure as
     // it locks; STAB's PRISM CUTOFF follows Sandpile's TENSION (D04, feel test 10), so the stab opens as the pile loads toward an avalanche.
-    pj.sounds[D_BELL].listens[0] = Listen{LSRC_WORLD, 0, 2, LM_SMOOTH, 600};
-    pj.sounds[D_STAB].listens[2] = Listen{LSRC_WORLD, 1, 0, LM_SMOOTH, kStabListen};
+    pj.sounds[D_BELL].movers[0] = moverOn(moverWorld(0, 2), 0, 600);
+    pj.sounds[D_STAB].movers[2] = moverOn(moverWorld(1, 0), 2, kStabListen);
     strcpy(pj.name, "DEMO");
     pj.bpm = 100;
     pj.swing = kSwing58;

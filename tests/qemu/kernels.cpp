@@ -1103,7 +1103,7 @@ void moverLanesRun(bool glide) {
     for (int l = 0; l < app::kLanes; ++l) {
         if (glide) for (app::Mover& m : moverLane[l]) m.rate = (int16_t)(at & 1 ? 96 : 48);   // count-ok: two rates, a click every block
         if (at % 8 == 0) moverHost.hit(l, (uint8_t)(60 + l), 0);
-        moverHost.block(l, moverLane[l], &engines::drum::kDesc, moverIn, 7, moverSum);
+        moverHost.block(l, moverLane[l], &engines::drum::kDesc, true, moverIn, 7, moverSum);
     }
 }
 // mover.colour: what movers on FILTER, LEVEL and PAN add to the sound (EngineLanes::move): ten lanes' sums through a COLOUR at rest, each swept, faded and

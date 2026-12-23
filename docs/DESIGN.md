@@ -15,7 +15,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L5 | WORLD's knobs: the world's own four on top; CYCLE, MISCHIEF, QUANTIZE and the lane's CHANNEL below. The host does the lower row |
 | L6 | A world publishes three readings, 0 to 65535 read as 0 to 1, never floats. World zero (the transport) gives bar position, beat pulse and Energy |
 | L7 | EXCITE and BODY belong to the engine. COLOUR is one shared stage (filter, drive, level, pan, sends) that runs once a lane, after its voices are summed, and each part of it costs nothing when neutral |
-| L8 | LISTEN has four columns a sound. The engine names its four points; a source is a world's reading, world zero's, or a hit's velocity or value; each column samples smoothly, per hit or per bar |
+| L8 | A sound has four movers (`app/Mover.h`). Each has a source (one of seven waves, a world's reading, world zero's, a hit's velocity or value), a target (one of the engine's four points, or the lane's PITCH, FILTER, LEVEL or PAN) and a DEPTH; readings are followed smoothly, per hit or per bar. LISTEN's four columns are movers 1 to 4 |
 | L9 | Lane keys on HOME play and select; SHIFT + key selects silently. Velocity is fixed, with accent while FILL is held. While REC is held or latched, what you play is written |
 | L10 | The panel map: what each key opens. `app/KeyMap.h` is the truth, `docs/KEYMAP.md` prints it |
 | L11 | What the redesign cut: parts and the PART key, patterns 1 to 16, the GLOBAL page, the mixer's four views |

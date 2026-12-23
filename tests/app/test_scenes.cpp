@@ -205,7 +205,7 @@ int aliveEffect(int effect, int model) {
 
 // ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
 // time. The picture must not be the one of the sound left alone, and must neither jump nor go on when the lane is quiet.
-struct Mover {
+struct Moving {
     const char* name;
     core::UnitId engine;
     Key key;
@@ -214,7 +214,7 @@ struct Mover {
     int listen = -1;                                   // the listen point that goes by the hit, high and low in turn
     int take = -1, from = 0, to = 0;                   // the value that goes there and back in 16ths
 };
-const Mover kMovers[] = {
+const Moving kMovers[] = {
     {"PRISM LFO pitch", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToPitch}}, px::LFO_DEPTH},
     {"PRISM LFO timbre", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}, {px::LFO_FREE, 1}, {px::TIMBRE, 500}}, px::LFO_DEPTH},
     {"PRISM LFO morph", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 100}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToMorph}, {px::MORPH, 400}}, px::LFO_DEPTH},
@@ -231,7 +231,7 @@ const Mover kMovers[] = {
     {"PRISM take", core::unit::Prism, Key::Flt2, {}, -1, -1, px::CUTOFF, 200, 800},
     {"FM take", core::unit::Fm, Key::Flt1, {}, -1, -1, engines::fm::INDEX, 100, 900},
 };
-int moved(const Mover& m) {
+int moved(const Moving& m) {
     std::vector<std::vector<uint8_t>> films[2];   // left alone, and moved
     int fails = 0;
     for (int on = 0; on < 2; ++on) {
@@ -239,7 +239,7 @@ int moved(const Mover& m) {
         r.engine(m.engine, m.key, 0);
         Sound& s = r.sound(3);
         for (const auto& [i, v] : m.set) s.params[i] = (int16_t)(!on && i == m.off ? 0 : v);
-        if (m.listen >= 0) s.listens[m.listen] = Listen{LSRC_VEL, 0, 0, LM_PER_HIT, (int16_t)(on ? 1000 : 0)};
+        if (m.listen >= 0) s.movers[m.listen] = moverOn(MSRC_VEL, (uint8_t)m.listen, on ? 1000 : 0, MFOL_PER_HIT);
         if (m.take >= 0) s.params[m.take] = (int16_t)m.from;
         const auto drive = [&](int i) {
             if (!on) return;
@@ -387,7 +387,7 @@ int main() {
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
     for (const Case& c : kCases) fails += alive(c);
     for (const bool open : {false, true}) fails += aliveColour(open);
-    for (const Mover& m : kMovers) fails += moved(m);
+    for (const Moving& m : kMovers) fails += moved(m);
     fails += movedSampler();
     for (const int page : kSamplerPages) fails += aliveSampler(page);
     for (int m = 0; m < fx::kDelayModelCount; ++m) fails += aliveEffect(0, m);

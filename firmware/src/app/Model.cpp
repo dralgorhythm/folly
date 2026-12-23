@@ -498,12 +498,12 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         clampTo(s.trim, lim::kTrim.lo, lim::kTrim.hi);
         sanitizeValues(s.params, cap::kSoundParams, s.engine, paramsOf);
         sanitizeValues(s.colour, cap::kColourParams, core::unit::Colour, paramsOf);
-        for (Listen& l : s.listens) {
-            if (l.source >= kListenSources) l.source = LSRC_OFF;
-            clampTo(l.slot, 0, cap::kWorldSlots - 1);
-            clampTo(l.index, 0, cap::kReadings - 1);
-            if (l.mode >= kListenModes) l.mode = LM_SMOOTH;
-            clampTo(l.depth, lim::kDepth.lo, lim::kDepth.hi);
+        for (Mover& m : s.movers) {   // (a source, target, START or FOLLOW this build lacks stays as it is: it moves nothing)
+            clampTo(m.depth, lim::kDepth.lo, lim::kDepth.hi);
+            clampTo(m.rate, -kMostCentiHz, kSlowestTicks);
+            clampTo(m.skew, -1000, 1000);
+            if (m.phase >= kMoverPhase) m.phase = 0;
+            if (m.fade > kMoverFade) m.fade = kMoverFade;
         }
     }
     sanitizeFx(pj.fx);

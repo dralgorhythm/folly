@@ -6,7 +6,6 @@
 #include "app/Panel.h"
 #include "app/SampleLib.h"
 #include "app/Toasts.h"
-#include "audio/Listens.h"
 #include "audio/Sounds.h"
 #include "app/WaveLib.h"
 #include "app/modes/Views.h"
@@ -387,7 +386,7 @@ float SoundMode::heard(const core::ParamDef& def, int param, float v, bool& move
     const engines::EngineDesc* d = engines::find(so.engine);
     for (int i = 0; d && i < cap::kListenPoints; ++i) {
         const engines::ListenPoint& pt = d->listen[i];
-        if (!audio::listenLive(so.listens[i], pt) || (pt.knob[0] != param && pt.knob[1] != param)) continue;
+        if (!pt.name || !app::moved(so.movers, cap::kMovers, (uint8_t)i) || (pt.knob[0] != param && pt.knob[1] != param)) continue;
         v = engines::listenMoves(pt, def, (uint8_t)param, v, p_.status().listenOut(p_.curSound(), i));
         moved = true;
     }
