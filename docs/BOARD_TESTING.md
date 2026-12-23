@@ -164,7 +164,7 @@ to ON and moves its row from **Open board checks** to the log; the next change t
 | `DBOY_PACKED_PANEL` | its row below: an A/B, or K11 with it on against K10's numbers |
 | `DBOY_SDRAM_BL1` | K9's `memory` run first, then its own A/B |
 | `DBOY_CODEC_SETTLE`, `DBOY_KEY_LEVEL`, `DBOY_LCD_SOFT_EDGES`, `DBOY_DIM` | K9, run 1, by hand; one build carries all four |
-| `DBOY_CPU_520` (ON; OFF is 550 MHz) | an A/B once the debug probe can recover a board that does not start |
+| `DBOY_CPU_520` (ON; OFF is 550 MHz) | an A/B of the full mix from the card, on the owner's board: the clock alone, no option byte written. K0 ran both clocks that way (550 gave about 5% more), a minute or two each; 550 without the boost option is above ST's rating, so a run of an hour is still open |
 
 The rest are tools, not choices: `DBOY_BOARD_SESSION`, `DBOY_SEQ_CYCLES`, `DBOY_SDRAM_TEST`, `DBOY_LCD_ID` and the two drills.
 
