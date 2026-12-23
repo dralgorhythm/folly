@@ -80,39 +80,32 @@ void Ui::readControllers() {
     readKnock();
 }
 
-// The knob is found by turning it: the one value a detent moves is the one a controller gets, and it goes back to where it was. A knob at its
-// end is tried the other way. A knob that moves none of TEMP's values, or several, turns as ever and says it can't be learned.
-KnobRef Ui::knobOf(const Bind& bd, int d, const char* name) {
+// A knob is known by the number it turns: its row's, or the one its page says. Nothing is turned to find out, so the song, a take, UNDO and the audio
+// never know that it was asked.
+KnobRef Ui::knobOf(const Bind& bd) {
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
-    if (bd.id == B::Param && isSamplerPart(ps.sel) && lanePageIndex(ps.page) >= 0 && lockPos() < 0) {   // a sampler's knob is known without a turn, and one can move others
+    const auto named = [&](const void* at) {   // (a step's extras and REC's settings are not in the project)
+        const size_t off = (size_t)((uintptr_t)at - (uintptr_t)&pj_);
+        return off < sizeof(Project) ? knobAt(pj_, g, (uint32_t)off) : KnobRef{};
+    };
+    if (bd.id == B::Table) return named(bindDesc(bd.bd).ref(bindCtx(bd)));
+    if (bd.id == B::Param && isSamplerPart(ps.sel) && lanePageIndex(ps.page) >= 0 && lockPos() < 0) {
         LearnedSpot s;
         const PageKnob at = pageKnob(ps.page, bd.arg);
         const KnobRef k{KnobRef::Value, (uint8_t)ps.sel, (uint8_t)(lanePageIndex(at.page) * kParamsPerPage + at.param), core::unit::Sampler};
         return knobSpot(pj_, g, k, s) ? k : KnobRef{};
     }
-    if (controller().visit(bd)) return {};   // (it chooses: a click there and back is not nothing)
+    if (controller().visit(bd)) return {};   // (it chooses)
     if (ps.mode == Mode::Fx) {
         const int at = slotPages_.slotIndex(bd);
         return at < 0 ? KnobRef{} : KnobRef{KnobRef::Effect, (uint8_t)ps.sel, (uint8_t)at, slotPages_.desc()->id};
     }
-    undo_.begin(clock_.nowMs());
-    undo_.name(name);
-    TempEdit e{};
-    int n = 0;
-    for (int way = signOf(d), tries = 0; !n && tries < 2; way = -way, ++tries) {   // count-ok: there and back
-        tempTurn(&bd, way, nullptr);
-        n = 0;
-        temp_.eachMoved(pj_, g, [&](const TempEdit& m) { if (!n++) e = m; });   // (one: what this knob is)
-    }
-    const KnobRef k = n == 1 ? knobAt(pj_, g, e.off) : KnobRef{};
-    dirty();
-    if (k.kind) tempPut(pj_, e, e.home);
-    return k;
+    return lockPos() < 0 ? named(controller().value(bd)) : KnobRef{};   // (a step's own value has no name)
 }
 
-bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
+bool Ui::learnTurn(const Bind& bd, const char* name) {
     infoUsed_ = true;
-    learnKnob_ = knobOf(bd, d, name);
+    learnKnob_ = knobOf(bd);
     return learnAsk(name);
 }
 

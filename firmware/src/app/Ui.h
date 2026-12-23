@@ -686,8 +686,8 @@ class Ui : public Panel, public ViewSource {
     Str<16> learnName_;
     void writeLearned();
     bool learnedDue_ = false;   // the list changed: written once stopped
-    bool learnTurn(const Bind& bd, int d, const char* name);
-    KnobRef knobOf(const Bind& bd, int d, const char* name);   // what a turn of this knob would move: turned a click and put back. kind None: no one value
+    bool learnTurn(const Bind& bd, const char* name);
+    KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
     void oldLfo(bool turned = false);                                 // MOD opened on a lane that plays its old LFO, or a knob turned there (UiMovers.cpp)
     uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? 7 : face() & 7) << 25; }   // one knob of one page of one lane
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
