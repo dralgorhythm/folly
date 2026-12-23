@@ -624,7 +624,9 @@ audio::Instrument* kitInst = nullptr;
 app::Project kitPj __attribute__((section(".sdram")));
 app::Kit kitStaged __attribute__((section(".sdram")));
 int kitBlocks = 0;
-constexpr int kKitPost = 300, kKitDrums = 6;   // the block the main loop posts it in; the lanes it gives DRUM
+constexpr int kKitPost = 200, kKitRuns = 300, kKitDrums = 6;   // the block the main loop posts it in: it lands on the scene's dearest line, at 295. The lanes it gives DRUM
+// A landing that did not come in the blocks its row counts: the row would say what an ordinary step costs, so it says what no ledger row holds.
+void notInWindow() { for (volatile int i = 0; i < 4000000; i = i + 1) {} }
 void kitPrepare() {
     stressScene();
     app::makeStressProject(kitPj);
@@ -644,13 +646,14 @@ void kitPrepare() {
     kitBlocks = 0;
 }
 void kitBlock() {
-    if (kitBlocks++ == kKitPost) {
+    if (kitBlocks++ == kKitPost) {   // (the first block counted. Block 0 is a fresh instrument's, which is stress.first's to say)
         kitTp.kit.posted = 1;
         kitTp.landings.push(core::Landing{core::LandKind::KitSwap, core::LandGrid::Step, 0, 0, 1});
     }
     kitInst->prebuild();
     kitInst->beginBlock();
     kitInst->render(outL, outR, kBlock);
+    if (kitBlocks == kKitPost + kKitRuns && kitTp.kit.landed == 0) notInWindow();
 }
 // stress.songkit: the same six lanes when the song changes the kit itself on a slot's downbeat (app/KitSwap.h, songKitLand): the player's own
 // sounds are put away first, on a table with a card on every lane's COLOUR.
@@ -730,8 +733,7 @@ void songBlock() {
     songInst->prebuild();
     songInst->beginBlock();
     songInst->render(outL, outR, kBlock);
-    if (songBlocks == kSongKitFrom + kSongKitRuns && !(songTp.song.landed == songTp.song.posted && songTp.songPlaying))   // (no landing in the window: the row would count an ordinary step, so it counts what no ledger row holds)
-        for (volatile int i = 0; i < 4000000; i = i + 1) {}
+    if (songBlocks == kSongKitFrom + kSongKitRuns && !(songTp.song.landed == songTp.song.posted && songTp.songPlaying)) notInWindow();
 }
 // stress.card: the stress scene as a song of one-bar slots when a card that closes every lane's filter (Deep Water) lands on a downbeat: every
 // lane's cost, the governor's ladder and every lane's filter, in one block. The window holds the landing, not the bars before it.
@@ -1430,7 +1432,7 @@ const Kernel kKernels[] = {
     {"stress.movers", [] { mixPrepareWith(true); }, mixBlock, 1400, true, 0, &mixTook},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
-    {"stress.kit", kitPrepare, kitBlock, kStressRuns, true, 0},
+    {"stress.kit", kitPrepare, kitBlock, kKitRuns, true, kKitPost},
     {"stress.songkit", songKitPrepare, songKitBlock, kSongKitRuns, true, kSongKitFrom},
     {"stress.card", cardPrepare, cardBlock, kCardRuns, true, kCardFrom},
     {"stress.replay", replayPrepare, cardBlock, kCardRuns, true, kCardFrom},
