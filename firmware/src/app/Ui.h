@@ -354,6 +354,7 @@ class Ui : public Panel, public ViewSource {
     // The same while the music plays (app/SongSwap.h): the song waits beside the one playing and takes its place on a bar line.
     bool loadsPlaying() const;
     void loadPlaying(int slot);
+    int songLeft() const;
     void nameLoad(int slot, const char* name);                  // a song load, as UNDO calls it
     void saysLoaded(bool fellBack, int missing, int reset);     // what it says once it is in
     Str<16> leftName_;   // the song a load leaves with changes that no save holds
@@ -363,9 +364,11 @@ class Ui : public Panel, public ViewSource {
     void songCalledOff();   // the one that waits gives up its bar line
     void songKits();
     const char* slotKitMissing();
+    void otherSong();
     void songLanded();   // what follows from the project being another song, with the music going on
     struct NextSong {
         bool on = false, posted = false;
+        bool end = false;        // chosen in the last slot of the song that plays: it waits for that song's end, not for the next bar line
         int16_t slot = 0;
         int16_t missing = 0;
         int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
