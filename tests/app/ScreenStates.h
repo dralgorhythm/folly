@@ -462,6 +462,7 @@ inline const ScreenStateList& screenStates() {
         {"fx_room", [](Rig& r) { r.holds(0, 0, core::unit::LaneDelay); r.holds(0, 1, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Right); }},
         {"fx_chorus", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.key(Key::ModK); }},
         {"fx_crush", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); }},
+        {"fx_amp", [](Rig& r) { r.holds(0, 0, core::unit::LaneAmp); r.key(Key::ModK); }},
         {"fx_choosing", [](Rig& r) { r.key(Key::ModK); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); }},   // an empty place, EFFECT turned once
         {"fx_preset", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Ok); r.ui->turn(2, 1); }},
         {"fx_place", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.holds(0, 1, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Ok); r.ui->turn(3, 1); }},

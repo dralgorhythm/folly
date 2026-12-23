@@ -363,6 +363,17 @@ bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap,
     return true;
 }
 
+void Panel::lockTo(int key, int16_t v) {
+    const int pos = lockPos();
+    bool ok;
+    {
+        const AudioHold hold(engine_);   // (the pool shifts under the sequencer)
+        ok = setLock(pattern(), pos, (uint8_t)key, v);
+    }
+    if (!ok) say(lockRefusal(pattern(), pos));
+    ps.markLockEdited();
+}
+
 Toast Panel::lockRefusal(const Ground& g, int pos) { return findLocks(g, pos, nullptr) >= kLocksPerStep ? Toast::StepLocksFull : Toast::PatternLocksFull; }
 Toast Panel::cardFailure() { return cardOr(Toast::CardWriteFailed); }
 

@@ -13,15 +13,29 @@ namespace gfx::page {
 namespace {
 
 void crushHill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kBits = 2, kRate = 3, kDrive = 4, kTone = 5;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kBits = 2, kRate = 3, kDrive = 4, kTone = 5, kLowCut = 6;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     scenes::Crush c;
     c.wet = (float)v[fx::lane::WET] * 0.001f;
     c.coarse = (float)v[kBits] * 0.001f;
     c.held = fx::lane::expo(v[kRate], 1.0f, 64.0f);
     c.drive = (float)v[kDrive] * 0.001f;
     c.corner = fx::lane::expo(v[kTone], 700.0f, 20000.0f);
+    c.lowCut = fx::lane::expo(v[kLowCut], 20.0f, 1200.0f);
     const Heard heard(0x4300u + (uint32_t)ui.part(), f.nowMs, nullptr);   // (the lane's sound comes with #1241)
     scenes::riceHill(cv, heard, c, f.moves);
+}
+
+void ampForge(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kDrive = 2, kBass = 3, kPresence = 6, kCab = 7, kLevel = 8, kLargest = 3;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    scenes::Amp a;
+    a.wet = (float)v[fx::lane::WET] * 0.001f;
+    a.drive = (float)v[kDrive] * 0.001f;
+    for (int i = 0; i < (int)(sizeof(a.tone) / sizeof(a.tone[0])); ++i) a.tone[i] = (float)v[kBass + i] * 0.1f;
+    a.presence = (float)v[kPresence] * 0.001f;
+    a.cab = (float)v[kCab] / (float)kLargest;
+    a.levelDb = (float)v[kLevel] * 0.1f;
+    const Heard heard(0x4400u + (uint32_t)ui.part(), f.nowMs, nullptr);
+    scenes::forge(cv, heard, a, f.moves);
 }
 
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_DELAY, v); }
@@ -35,6 +49,7 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneRoom, core::unit::FxReverb, fjord},
     {core::unit::LaneChorus, core::unit::FxChorus, reef},
     {core::unit::LaneCrush, core::unit::RiceHill, crushHill},
+    {core::unit::LaneAmp, core::unit::Forge, ampForge},
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().desc();
@@ -120,7 +135,7 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     const uint32_t acc = kPartHex[ui.part()];
     if (const EffectPlace* const p = placeOf(ui)) {
         int16_t v[cap::kFxValues];
-        memcpy(v, s.record().v, sizeof v);
+        s.shown(v);
         ui.easedSlot(v);
         p->draw(cv, ui, f, v);
     }

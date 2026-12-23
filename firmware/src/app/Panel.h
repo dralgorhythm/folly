@@ -125,6 +125,7 @@ class Panel {
     // Why a lock did not go in at pool position `pos`: the step is full, or the Ground's pool is
     static Toast lockRefusal(const Ground& g, int pos);
     bool lockHas(int key) const;                 // the open lock's step holds `key`
+    void lockTo(int key, int16_t v);             // ... and holds `v` there from now on, or the player hears why not
     int engineLocks(int pos, Lock* out) const;   // a step's engine-range locks as the cost model reads them (CATHODE's key is page*8+slot, as lockKey's)
     StepEx stepEx(int ln, int i) const;          // a step's chord, inversion, voicing and strum (LS_* locks)
     bool putStepEx(int ln, int i, const StepEx& e);   // ... written back (false: the pool is full; what fit is in)

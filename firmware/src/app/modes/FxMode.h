@@ -33,7 +33,6 @@ class FxMode final {
    private:
     int16_t& song(int arg) const;    // its value in the song
     int lockKey(int arg) const;      // the knob's key in the Ground's lock pool (-1: it does not lock)
-    void lockTo(int key, int v);     // the open step's own value for a knob
     bool anyDuck() const;
     void stepsKeep(int arg);         // says so when the Ground's steps hold the value just turned
 

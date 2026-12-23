@@ -499,8 +499,9 @@ class Ui : public Panel, public ViewSource {
     };
     HomeBar homes_[cap::kTempEdits];
     int homeCount_ = 0;
-    uint16_t mixHeld_ = 0;   // MIX: the lane keys down now, a bit a lane
-    uint16_t mixGroup() const;   // MIX: the lanes a lane's knob turns together, 0: only the one selected
+    uint16_t lanesHeld_ = 0;   // MIX and FX: the lane keys down now, a bit a lane
+    uint16_t heldTogether() const;   // ... and the lanes a lane's knob turns with them (on FX those that hold the effect), 0: only the one selected
+    bool laneKnob(int i) const;      // knob i is the lane's own there
     const HomeBar* homeOf(const Bind& b) const;
     void songHomes(const Bind b[8], float home[8]) const;   // the same for the knobs the song holds   // count-ok: the eight knobs
     float placeOf(const Bind& b, float* stop) const;   // where a knob stands, 0..1, and how far off its next stop is; < 0: it has no place

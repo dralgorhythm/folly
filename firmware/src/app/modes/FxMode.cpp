@@ -28,17 +28,6 @@ bool FxMode::anyDuck() const {
     return false;
 }
 
-void FxMode::lockTo(int key, int v) {
-    const int pos = p_.lockPos();
-    bool ok;
-    {
-        const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
-        ok = setLock(p_.pattern(), pos, (uint8_t)key, (int16_t)v);
-    }
-    if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
-    p_.ps.markLockEdited();
-}
-
 bool FxMode::describe(const Bind& bd, Cell& c) const {
     if (bd.id != FxParam) return false;
     const Project& pj = p_.project();
@@ -83,7 +72,7 @@ int FxMode::shown(int arg) const {
 
 void FxMode::put(int arg, int v) {
     const int key = lockKey(arg);
-    if (p_.lockPos() >= 0) { if (key >= 0) lockTo(key, Panel::toLock(key, v)); return; }   // the step's own: held for the step, then the project's value is back
+    if (p_.lockPos() >= 0) { if (key >= 0) p_.lockTo(key, Panel::toLock(key, v)); return; }   // the step's own: held for the step, then the project's value is back
     song(arg) = (int16_t)v;
     stepsKeep(arg);
 }

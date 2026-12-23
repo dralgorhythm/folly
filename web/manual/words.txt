@@ -132,6 +132,16 @@ DRIVE: Pushes the sound into it.
 TONE: How bright what comes out is.
 LOW CUT: Leaves the low notes as they were.
 
+[FX AMP]
+WET: How much of it you hear, against the sound as it came in.
+DRIVE: How hard you push it: warm at first, then it breaks up. It stays about as loud.
+BASS: More or less of the low end.
+MID: More or less of the middle, where a guitar lives.
+TREBLE: More or less of the bright end.
+PRESENCE: The bite at the very top.
+CAB: The speaker box it plays through, or none.
+LEVEL: How loud it comes out.
+
 [MIX CHORUS]
 RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.
 DEPTH: How far they drift. The further, the more they go out of tune.

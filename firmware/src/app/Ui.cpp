@@ -233,10 +233,10 @@ void Ui::gestures(UiFrameState& f) const {
     float under[8];   // count-ok: the same
     cardHomes(b, under);
     f.energy = energy;   // HOME's embers, the same level as the knob
-    f.group = mixGroup();
+    f.group = heldTogether();
     int more = -1;
     for (int l = 0; l < kLanes; ++l) more += f.group >> l & 1;
-    for (int i = 0; f.group && i < cap::kPageKnobs; ++i) if (MixPages::laneKnob(mixerMode_.pages().page(), i)) f.cells[i].label.add(" +").num(more);   // LEVEL 1 +2: lane 1 and two others
+    for (int i = 0; f.group && i < cap::kPageKnobs; ++i) if (laneKnob(i)) f.cells[i].label.add(" +").num(more);   // LEVEL 1 +2: lane 1 and two others
     const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
     for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
         f.home[i] = homeBar(b[i]);
@@ -411,9 +411,16 @@ void Ui::songHomes(const Bind b[8], float home[8]) const {   // count-ok: the ei
         }
     }
 }
-uint16_t Ui::mixGroup() const {
-    const uint16_t all = (uint16_t)(mixHeld_ | 1u << ps.sel);
-    return ps.mode == Mode::Mixer && !ps.lockOn && mixHeld_ && all != 1u << ps.sel ? all : 0;
+uint16_t Ui::heldTogether() const {
+    const bool fx = ps.mode == Mode::Fx;
+    if ((!fx && ps.mode != Mode::Mixer) || ps.lockOn || !lanesHeld_) return 0;
+    uint16_t all = (uint16_t)(lanesHeld_ | 1u << ps.sel);
+    if (fx) all &= slotPages_.holders();
+    return all & (all - 1) ? all : 0;
+}
+bool Ui::laneKnob(int i) const {
+    if (ps.mode == Mode::Fx) return !slotPages_.choosing() || i == cap::kPageKnobs - 1;   // (WET stays while choosing)
+    return MixPages::laneKnob(mixerMode_.pages().page(), i);
 }
 
 // Where each knob goes when the cards that hold its value lift; -1: none does. (An open lock shows the step's value, which no card moves.)
@@ -634,7 +641,7 @@ void Ui::turn(int enc, int detents) {
     const bool lists = ps.mode == Mode::Sound && isDescFace(ps.page) && soundMode_.descKnob(ps.page, enc, list) && list.def->show == core::Display::List;
     const int was = lists ? soundMode_.descShown(list) : 0;
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, MixPages::laneKnob(mixerMode_.pages().page(), enc) ? mixGroup() : 0);
+    const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, laneKnob(enc) ? heldTogether() : 0);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
     if (lists) pictureLater(enc, was);
@@ -688,7 +695,7 @@ void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
     if (ps.mode != m) toasts_.turned();
     ps.enterMode(m, page);
-    mixHeld_ = 0;
+    lanesHeld_ = 0;
     oldLfo();
     dirty();
 }
@@ -2404,7 +2411,7 @@ void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
 void Ui::pressLayer(int i) {
     if (ps.mode == Mode::Mixer && ps.shift) { soloLane(i); return; }
     if (onKnock()) { if (!ps.shift) knockKey(i); else selectLane(i); return; }
-    if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
+    if (ps.mode == Mode::Mixer || ps.mode == Mode::Fx) lanesHeld_ |= (uint16_t)(1u << i);
     if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
         if (!ps.shift && !(ps.mode == Mode::Mixer && tp_.playing)) playLane(i);   // (MIX: lanes are held to balance them, and that must not strike them over the song)
         selectLane(i);
@@ -2736,7 +2743,7 @@ void Ui::layerUp(int i) {
         tp_.live.push(h);
     }
     if (showTook(kShowLanes + i, false)) return;
-    if (mixHeld_ >> i & 1) { mixHeld_ &= (uint16_t)~(1u << i); press(); dirty(); }   // (what turns next is another gesture)
+    if (lanesHeld_ >> i & 1) { lanesHeld_ &= (uint16_t)~(1u << i); press(); dirty(); }   // (what turns next is another gesture)
     for (int s = 0; s < cap::kSendSlots; ++s) {   // a held throw ends with its key (a latched one stays)
         const uint32_t bit = 1u << i;
         if (!(throws_.held[s] & bit)) continue;

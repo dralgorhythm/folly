@@ -32,9 +32,20 @@ SlotPages::Record& SlotPages::at(int lane, int place) const {
 SlotPages::Record& SlotPages::record() { return at(p_.ps.sel, place_); }
 const SlotPages::Record& SlotPages::record() const { return at(p_.ps.sel, place_); }
 const EffectDesc* SlotPages::inPlace(int place) const { return find(at(p_.ps.sel, place).effect); }
+// (another effect is heard in every Ground, and the steps' locks named values of the old one)
 void SlotPages::put(const Record& r) {
     const AudioHold hold(p_.engine());   // (an effect and its values change together)
-    record() = r;
+    putLaneEffect(p_.project(), p_.ps.sel, recordAt(), r);
+}
+
+// A value's key in the Ground's lock pool. Which effect it is, its MODEL and its place are the lane's: no step holds them.
+int SlotPages::lockKey(int value) const { return slotLockKey(recordAt(), value); }
+int SlotPages::shown(int value) const {
+    const int key = lockKey(value);
+    return p_.lockHas(key) ? lockValue(p_.pattern(), p_.lockPos(), (uint8_t)key, 0) : record().v[value];
+}
+void SlotPages::shown(int16_t* v) const {
+    for (int i = 0; i < cap::kFxValues; ++i) v[i] = (int16_t)shown(i);
 }
 
 int SlotPages::recordAt() const { return slots(p_.ps.sel).places()[place_]; }
@@ -106,6 +117,13 @@ int SlotPages::others(int lane, int place) const {
     return n;
 }
 
+uint16_t SlotPages::holders() const {
+    uint16_t all = 0;
+    for (int l = 0; desc() && l < cap::kLanes; ++l)
+        for (int i = 0; i < cap::kLaneFx; ++i) if (at(l, i).effect == record().effect) all |= (uint16_t)(1u << l);
+    return all;
+}
+
 int SlotPages::presetOf(const Record& r) {
     const EffectDesc* const d = find(r.effect);
     for (int i = 0; d && i < d->nPresets; ++i) if (!memcmp(d->presets[i].v, r.v, sizeof(int16_t) * d->nParams)) return i;
@@ -151,14 +169,14 @@ void SlotPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindi
 }
 
 bool SlotPages::describe(const Bind& b, int, Cell& c) const {
-    if (p_.ps.lockOn) { c.dis = true; c.why = Toast::SetupNotLockable; }   // (a step holds nothing of a lane's effects yet)
     const EffectDesc* const d = desc();
     if (b.id >= Value && b.id < kTagEnd) {
         if (!d) return false;
         const core::ParamDef& def = d->params[b.id - Value];
         c.label.add(def.name);
-        formatDisplay(c.value, def, record().v[b.id - Value]);
+        formatDisplay(c.value, def, shown(b.id - Value));
         c.bar = bar(b);
+        c.lock = p_.lockHas(lockKey(b.id - Value));
         return true;
     }
     const Record soon = coming();   // while EFFECT turns, the three names go ahead of the place and its sound, together
@@ -182,12 +200,13 @@ bool SlotPages::describe(const Bind& b, int, Cell& c) const {
         default: return false;
     }
     c.bar = c.dis ? 0.0f : bar(b);
+    if (!c.dis && p_.lockOpen()) { c.dis = true; c.why = Toast::SetupNotLockable; }
     return true;
 }
 
 float SlotPages::bar(const Bind& b) const {
     const EffectDesc* const d = desc();
-    if (b.id >= Value && b.id < kTagEnd) return d ? travelOf(d->params[b.id - Value], d->params[b.id - Value].hi, record().v[b.id - Value]) : -1.0f;
+    if (b.id >= Value && b.id < kTagEnd) return d ? travelOf(d->params[b.id - Value], d->params[b.id - Value].hi, shown(b.id - Value)) : -1.0f;
     int value, lo, hi;
     return place(b, value, lo, hi) && hi > lo ? (float)(value - lo) / (float)(hi - lo) : 0.0f;
 }
@@ -226,12 +245,14 @@ bool SlotPages::apply(const Bind& b, int d) {
         const EffectDesc* const e = desc();
         if (!e) return true;
         const int i = b.id - Value, lane = b.arg;
+        if (p_.lockOpen()) { p_.lockTo(lockKey(i), (int16_t)turnedParam(e->params[i], e->params[i].hi, shown(i), d)); return true; }
         Record* r = nullptr;
         if (lane == p_.ps.sel) r = &record();
         else for (int k = cap::kLaneFx - 1; k >= 0; --k) if (Record& has = at(lane, k); has.effect == e->id) r = &has;
         if (r) r->v[i] = (int16_t)turnedParam(e->params[i], e->params[i].hi, r->v[i], d);
         return true;
     }
+    if (p_.lockOpen()) return true;
     if (b.id != Effect) land();
     const EffectDesc* const e = desc();
     const int by = d > 0 ? 1 : -1;
@@ -278,7 +299,7 @@ void SlotPages::land() {
     if (record().effect == to.effect) return;
     if (!kept_) { came_ = record(); cameOff_ = offIn(); kept_ = true; }
     put(to);
-    setOffIn(to.effect == came_.effect ? cameOff_ : 0);   // (another effect is heard everywhere)
+    if (to.effect == came_.effect) setOffIn(cameOff_);
 }
 
 // An effect as it is when it is chosen: on its first preset
@@ -320,7 +341,7 @@ bool SlotPages::key(Key k) {
             setPlace((place_ + (k == Key::Right ? 1 : cap::kLaneFx - 1)) % cap::kLaneFx);
             return true;
         case Key::Clear: {   // the effect on show on the first preset of its model
-            if (p_.ps.shift) return false;
+            if (p_.ps.shift || p_.ps.lockOn) return false;
             if (!d) { p_.say(Toast::NoEffectInPlace); return true; }
             Record to;
             fill(to, d->id);
@@ -343,7 +364,6 @@ bool SlotPages::key(Key k) {
             const EffectDesc* const has = find(copy_.effect);
             if (!has) { p_.say(Toast::NoEffectCopied); return true; }
             if (record().effect == core::kNoUnit && others(p_.ps.sel, place_) >= cap::kLaneFxRunning) { p_.say(Toast::EffectsAllTaken, cap::kLaneFxRunning); return true; }
-            if (copy_.effect != record().effect) setOffIn(0);
             put(copy_);
             up_ = kept_ = false;
             p_.say(Toast::EffectPasted, has->name, p_.ps.sel + 1);

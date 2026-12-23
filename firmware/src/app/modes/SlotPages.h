@@ -31,6 +31,8 @@ class SlotPages final : public ModeController {
     const EffectDesc* inPlace(int place) const;                                  // for the signs of the chain
     const Record& record() const;
     bool offHere() const;           // switched off while the Ground on show plays (Ground::laneFxOff)
+    uint16_t holders() const;       // the lanes that hold the effect on show, a bit each: those that several held lane keys turn together
+    void shown(int16_t* v) const;   // its values: the open step's locks, else the song's
     int preset() const { return presetOf(record()); }   // the preset its values are, or -1
     void title(Text& t) const;      // "CRUSH · ARCADE"
     // The names to choose from while choosing: those of the knob turned last
@@ -51,6 +53,8 @@ class SlotPages final : public ModeController {
     Settings& slots(int lane) const;           // the song's
     Record& at(int lane, int place) const;
     Record& record();
+    int lockKey(int value) const;
+    int shown(int value) const;
     int recordAt() const;                      // which of the lane's records is in the place on show
     void put(const Record& r);                 // into the place on show
     const uint8_t* knobs() const;   // which value sits on each knob

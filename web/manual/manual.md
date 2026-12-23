@@ -475,6 +475,7 @@ To turn a knob for several lanes together, hold their lane keys. It moves the sa
 {{knobs:FX/ROOM}}
 {{knobs:FX/CHORUS}}
 {{knobs:FX/CRUSH}}
+{{knobs:FX/AMP}}
 
 ### Throw a lane into the echo
 **Hold** {{key:FX}} and press a lane key to **throw** that lane into A while you hold it. With {{key:SHIFT}}, it goes to B. Press the lane key again in the same hold and it stays.
