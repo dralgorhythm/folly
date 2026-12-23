@@ -74,8 +74,7 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "AMP's state");
 
 void start(void* p, void* amp, float) {
     State& s = *(State*)p;
-    s.amp = (FxAmp*)amp;
-    s.amp->reset();
+    s.amp = (FxAmp*)amp;   // (the first set() begins it)
 }
 
 DBOY_COLD void set(void* p, const int16_t* v, float) {
@@ -99,7 +98,7 @@ DBOY_COLD void set(void* p, const int16_t* v, float) {
     const float louder = by[k - 1] + (by[k] - by[k - 1]) * (a.drive - kAt[k - 1]) / (kAt[k] - kAt[k - 1]);
     s.baseTo = s.even ? lean::fastExp2(-louder * kDbToOct) : 1.0f;
     s.levelTo = s.even ? lean::fastExp2(0.1f * (float)v[LEVEL] * kDbToOct) : 1.0f;
-    if (!s.set) { s.set = true; s.base = s.baseTo; s.level = s.levelTo; s.trim = 1.0f; s.at = kTurn[a.model - 1]; s.open = a.lite || a.model == 1 ? 0.0f : 1.0f; s.now = lattice(0.0f, lean::fastExp2(kStill.b)); }
+    if (!s.set) { s.set = true; s.moved = false; s.amp->begin(a); s.base = s.baseTo; s.level = s.levelTo; s.trim = 1.0f; s.at = kTurn[a.model - 1]; s.open = a.lite || a.model == 1 ? 0.0f : 1.0f; s.now = lattice(0.0f, lean::fastExp2(kStill.b)); }
 }
 
 void lite(void* p, bool on) {
