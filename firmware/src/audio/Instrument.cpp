@@ -316,11 +316,13 @@ void Instrument::layBend(int p) {   // the wheel's and the movers', as one
 }
 void Instrument::ctlWheel(int p, float v) {
     mod_[p].wheel = v;
+    movers_.wheel(p, v);
     lanes_->setMod(p, mod_[p]);
     sampler_[p].setWheel(v);
 }
 void Instrument::ctlPressure(int p, float v) {
     mod_[p].pressure = v;
+    movers_.touch(p, v);
     lanes_->setMod(p, mod_[p]);
     sampler_[p].setPressure(v);
 }
@@ -1096,12 +1098,22 @@ void Instrument::moverHit(int p, const NoteStart& ns) {   // VEL, VALUE, PER HIT
     movers_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), ns.value);
 }
 
+// The source starts. Which sound it is, is asked here and not where one can change (a pick, a kit, a card, a song, SOURCE): a line that changes it starts it too.
+void Instrument::duckStart(int offset) {
+    const app::Sound& s = sound(duckSource_);
+    const uint32_t sample = s.engine == core::unit::Sampler ? (uint16_t)s.params[0] : 0u;   // (one picked by hand has no preset's number)
+    uint32_t now = (uint32_t)(duckSource_ + 1);
+    for (const uint32_t v : {(uint32_t)s.engine, (uint32_t)(uint16_t)s.preset, (uint32_t)(uint16_t)s.trim, sample, (uint32_t)loudSong_}) now = (now ^ v) * 16777619u;
+    if (now != duckSound_) { duckSound_ = now; fx_.duckSourceIsNew(); }
+    fx_.duckHit(offset);
+}
+
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     app::Lock locks[app::kLocksPerStep];   // (the start names its locks by handle: let go of them first, whatever happens to the note)
     const int nLocks = reserved_.take(ns.ahead, locks);
     const int p = ns.part;
     if (p >= kSounds) return -1;
-    if (p == duckSource_) fx_.duckHit(offset);   // DUCK: the source's starts, not its audio (a start that then finds no voice still pumps, and so does one a stem leaves out)
+    if (p == duckSource_) duckStart(offset);   // DUCK: the source's starts, not its audio (a start that then finds no voice still pumps, and so does one a stem leaves out)
     const bool kept = onlyLane_ >= 0 && ns.lane != onlyLane_;
     if (kept && !(p == duckSource_ && fx_.unheard())) return -1;   // (a stem: the source still plays where the pump listens to it, and the section keeps it out)
     if (!kept) fx_.noteHit(offset);

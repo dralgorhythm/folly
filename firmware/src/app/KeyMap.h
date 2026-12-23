@@ -50,7 +50,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }  
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
 
 enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec, WithTemp };   // a press; SHIFT + it; held; pressed twice; with REC held; with TEMP held
-enum class Where : uint8_t { Any, Home, Step, Tracker, Lists, Fx, Slots, Harmony, Setup, Projects, Sounds, Sounding, Shaping, Mix, World, Deck, Table, Source };   // on every page; on HOME; on STEP; on STEP's tracker; on a page with a list; on FX's desk; on FX's SLOTS; on INFO's HARMONY; on INFO's SETUP; on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on SOURCE
+enum class Where : uint8_t { Any, Home, Step, Tracker, Lists, Fx, Slots, Harmony, Setup, Projects, Sounds, Sounding, Shaping, Mix, MixPage, World, Deck, Table, Source };   // on every page; on HOME; on STEP; on STEP's tracker; on a page with a list; on FX's desk; on FX's SLOTS; on INFO's HARMONY; on INFO's SETUP; on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on a page beside MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on SOURCE
 
 struct Gesture {
     Key key;
@@ -96,7 +96,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Right, How::Tap, Where::World, "the lane's other world (A or B)", true, "WORLD A / B"},
     {Key::Right, How::Tap, Where::Sounds, "the category after", true, "CATEGORY"},
     {Key::Right, How::Shift, Where::Harmony, "the slot cursor on one slot", true, "SLOT ON"},
-    {Key::Ok, How::Tap, Where::Any, "HOME, SOURCE, MIX, LISTEN: open the sound of the lane picked", true},
+    {Key::Ok, How::Tap, Where::Any, "HOME, SOURCE, MIX, MOD: open the sound of the lane picked", true},
     {Key::Ok, How::Shift, Where::Shaping, "save the lane's sound as a preset", true, "SAVE"},
     {Key::Ok, How::Shift, Where::Source, "keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob", true, "SAVE"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},
@@ -118,6 +118,8 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Tap, Where::Fx, "open the SLOTS row of the knob turned last", true},
     {Key::Ok, How::Tap, Where::Slots, "back to the desk", true},
     {Key::Ok, How::Shift, Where::Slots, "a send's row, DUCK's or MIX's (PUNCH): that effect off while this Ground plays, or on again", true, "OFF HERE"},
+    {Key::Ok, How::Tap, Where::MixPage, "up a level: the effect's model and how loud it comes back, on the top knobs; again: down", true},
+    {Key::Ok, How::Shift, Where::MixPage, "the effect on show off while this Ground plays, or on again", true, "OFF HERE"},
     {Key::Ok, How::Tap, Where::World, "choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", true},
     {Key::Add, How::Tap, Where::Any, "PRINT: what the lane played becomes its steps", true},
     {Key::Add, How::Tap, Where::Any, "TEMP held: keep the turns made in this hold", true},
@@ -134,6 +136,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Clear, How::Tap, Where::Sounds, "on KITS: asks before a kit you kept is deleted, and says why any other row stays (the lane is left alone)", true},
     {Key::Clear, How::Twice, Where::Sounds, "on KITS: the kit you kept is deleted from the card; UNDO straight after puts it back", true, "DELETE"},
     {Key::Clear, How::Tap, Where::Fx, "nothing: it works on SLOTS", true},
+    {Key::Clear, How::Tap, Where::MixPage, "the effect on show back to its defaults (its model stays, and the lane's send)", true, "RESET"},
     {Key::Clear, How::Tap, Where::Setup, "nothing", true},
     {Key::Clear, How::Tap, Where::Slots, "the row's effect back to its defaults", true, "RESET"},
     {Key::Clear, How::Tap, Where::Deck, "take the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays)", true},
@@ -151,6 +154,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::StepK, How::Hold, Where::Any, "TEMP: knobs turned while held go home when it is let go", true},
     {Key::Spare, How::Hold, Where::Any, "HAND: the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts)", true},
     {Key::Spare, How::Shift, Where::Any, "HAND + SHIFT + a lane key: the card lands or lifts on the next step", true, "CARD NOW"},
+    {Key::Amp, How::Hold, Where::Any, "MOD: + a turned knob: a mover starts to move what the knob sets, and the turn is how far; the knob itself stays (MIX: the lane whose knob it is)", true},
     {Key::ModK, How::Hold, Where::Any, "THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go", true},
     {Key::Glob, How::Hold, Where::Any, "Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing; stopped, write that Ground into the picked slot and move on", true},
     {Key::Info, How::Hold, Where::Any, "HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor", true},
@@ -170,7 +174,7 @@ inline constexpr Gesture kGestures[] = {
     {kLaneKeys, How::Shift, Where::Step, "select the lane", true},
     {kLaneKeys, How::Tap, Where::Any, "select the lane, in silence", true},
     {kLaneKeys, How::Tap, Where::Mix, "play the lane's sound and select the lane", true},
-    {kLaneKeys, How::Hold, Where::Mix, "several at once: the top knobs turn those lanes together, each from where it is", true},
+    {kLaneKeys, How::Hold, Where::Mix, "several at once: the knobs in the lane's colour turn those lanes together, each from where it is", true},
     {kLaneKeys, How::Shift, Where::Mix, "solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go", true, "SOLO"},
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
@@ -208,6 +212,7 @@ constexpr Where wider(Where w) {
     switch (w) {
         case Where::Tracker: return Where::Step;
         case Where::Slots: case Where::Setup: case Where::Projects: case Where::Sounds: case Where::Deck: case Where::Table: return Where::Lists;
+        case Where::MixPage: return Where::Mix;
         default: return Where::Any;
     }
 }
@@ -235,7 +240,7 @@ inline Where whereAt(Place p, int face) {
         case Place::Step: return face == 1 ? Where::Tracker : Where::Step;
         case Place::Fx: return face == 1 ? Where::Slots : Where::Fx;
         case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Setup : Where::Any;
-        case Place::Mix: return Where::Mix;
+        case Place::Mix: return face ? Where::MixPage : Where::Mix;
         case Place::Source: return Where::Source;
         case Place::Deck: return face == 0 ? Where::Table : Where::Deck;
         case Place::Memory: return Where::Projects;
@@ -255,7 +260,7 @@ constexpr const char* howOf(How h) {
 constexpr const char* whereOf(Where w) {
     switch (w) {
         case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEP"; case Where::Tracker: return "STEP TRACKER"; case Where::Lists: return "a list";
-        case Where::Fx: return "FX DESK"; case Where::Slots: return "FX SLOTS"; case Where::Harmony: return "HARMONY"; case Where::Setup: return "INFO SETUP"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, LISTEN, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX"; case Where::Source: return "SOURCE";
+        case Where::Fx: return "FX DESK"; case Where::Slots: return "FX SLOTS"; case Where::Harmony: return "HARMONY"; case Where::Setup: return "INFO SETUP"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, LISTEN, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX"; case Where::MixPage: return "MIX'S PAGES"; case Where::Source: return "SOURCE";
         case Where::World: return "WORLD";
         case Where::Deck: return "DECK SONG"; case Where::Table: return "DECK TABLE";
     }

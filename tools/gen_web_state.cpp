@@ -14,7 +14,7 @@ int main() {
     // the names the page and web/test use for the modes and pages, each tied to the firmware's own value (a mode or page added there must be named here)
     static const struct { const char* name; Mode m; } kModes[] = {
         {"Play", Mode::Play}, {"Step", Mode::Step}, {"Sound", Mode::Sound}, {"Mixer", Mode::Mixer}, {"Browse", Mode::Browse},
-        {"Project", Mode::ProjectM}, {"Song", Mode::Song}, {"Fx", Mode::Fx}, {"Save", Mode::Save}, {"Record", Mode::Record}, {"Info", Mode::Info}, {"World", Mode::World}, {"Listen", Mode::Listen}, {"Source", Mode::Source}};
+        {"Project", Mode::ProjectM}, {"Song", Mode::Song}, {"Fx", Mode::Fx}, {"Save", Mode::Save}, {"Record", Mode::Record}, {"Info", Mode::Info}, {"World", Mode::World}, {"Movers", Mode::Movers}, {"Source", Mode::Source}};
     static_assert(sizeof(kModes) / sizeof(kModes[0]) == (size_t)Mode::Source + 1, "every Mode has a name for the page");
     static const struct { const char* name; int pg; } kPages[] = {
         {"OSC1", PG_OSC1}, {"OSC2", PG_OSC2}, {"SUB", PG_SUB}, {"FLT1", PG_FLT1}, {"FLT2", PG_FLT2}, {"GRIT", PG_GRIT}, {"AMP", PG_AMP},

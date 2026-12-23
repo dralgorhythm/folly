@@ -2,7 +2,7 @@
 """CI's ARM job (T2) on this machine, before the push: the same compiler, so the same numbers.
 
     tools/arm_check.py            build this tree and its base on main, then the memory ratchet, the kernels under QEMU, ITCM placement and the start-up
-    tools/arm_check.py --seed     the same, and first write docs/LEDGER.md's lines that this tree moved (Kernels rows past 1%, the
+    tools/arm_check.py --seed     the same, and first write docs/LEDGER.md's lines that this tree moved (Kernels rows the gate refuses, the
                                   ITCM bytes line past its slack); then it says whether that needs a docs/manifest/ entry
 
 Most PR runs that failed on 2026-12-21 (10 of 11 jobs) failed on these lines, which nobody could see without pushing: another gcc
@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-import itcm_cover, qemu_kernels  # noqa: E402  (the ledger's lines and the drift limit have one home each)
+import itcm_cover, qemu_kernels  # noqa: E402  (the ledger's lines and limits have one home each)
 
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
 OUT = os.path.join(ROOT, "firmware/build-ci")   # build-*/ is ignored by git
@@ -127,24 +127,20 @@ def report(base, head):
     return p.returncode, text
 
 
-COUNT = re.compile(r"^([a-z][\w.]*) +(\d+) +(\d+|-) +\S+$", re.M)   # qemu_kernels.py's table: kernel, count, ledger row, delta
-
-
-def seed(text, base):
-    """Writes the measured figure into each ledger line this tree moved: a Kernels row it moved past DRIFT against the base's own count,
-    or one the gate refuses. Smaller drift that main left stays, and drift that is written says whose it is. New rows are printed: they
-    need a description."""
-    before = {k: int(n) for k, n, _ in COUNT.findall(open(base[:-4] + ".counts").read())}
+def seed(text):
+    """Writes the measured figure into each ledger line the gate refuses, and says how much of it main left. A smaller step is not written: it would
+    only put two changes in conflict. New rows are printed: they need a description."""
+    before = qemu_kernels.main_counts()
     s = open(LEDGER).read()
     at = s.index("\n## Kernels\n")
     end = s.index("\n## ", at + 1)
     rows, done = s[at:end], []
-    for name, n, old in COUNT.findall(text):
+    for name, n, old in qemu_kernels.COUNT.findall(text):
         if old == "-":
             print(f"New row for docs/LEDGER.md Kernels (say what runs):  | {name} | {n} | ... |")
             continue
         n, old, was = int(n), int(old), before.get(name, int(old))
-        if abs(n - was) > was * qemu_kernels.DRIFT or abs(n - old) > old * qemu_kernels.GROWTH:
+        if qemu_kernels.refused(n, old, was):
             rows, hit = re.subn(rf"^\| {re.escape(name)} \| {old} \|", f"| {name} | {n} |", rows, flags=re.M)
             done += [f"{name} {old} -> {n} (main left it at {was / old - 1:+.1%}, this tree adds {n / was - 1:+.1%})"] * hit
     s = s[:at] + rows + s[end:]
@@ -167,9 +163,10 @@ def main(argv):
     os.environ["PYTHONPATH"] = emulator() + ":" + os.environ.get("PYTHONPATH", "")
     os.makedirs(OUT, exist_ok=True)
     base, head = build_base(), os.path.join(OUT, "head.log")
+    os.environ["MAIN_COUNTS"] = base[:-4] + ".counts"
     build(ROOT, os.path.join(OUT, "head"), head)
     rc, text = report(base, head)
-    if "--seed" in argv and seed(text, base):
+    if "--seed" in argv and seed(text):
         rc, text = report(base, head)
         print("If a line got looser (a Kernels row up, the ITCM line down), add a docs/manifest/ entry; CI's manifest check decides.")
     for l in text.splitlines():

@@ -251,6 +251,29 @@ int main(int argc, char** argv) {
         }
         ok(good, "ROOM falls as fast as DECAY says");
     }
+    {   // BITS works from the start of its travel
+        const EffectDesc* crush = find(core::unit::LaneCrush);
+        const auto off = [&](int bits) {   // what BITS adds to a pad, against the pad, dB
+            Lane a, b;
+            for (Lane* x : {&a, &b}) { x->put(0, crush, 1000); int16_t* v = x->s.rec[0].v; v[kOwn] = 0; v[kOwn + 1] = 0; v[kOwn + 2] = 0; v[kOwn + 3] = 1000; }
+            b.s.rec[0].v[kOwn] = (int16_t)bits;
+            a.lay();
+            b.lay();
+            double d = 0, e = 0;
+            uint32_t rng = 7;
+            for (int k = 0; k < 1000; ++k) {
+                float l[kBlock], r[kBlock], m[kBlock], n[kBlock];
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = m[i] = n[i] = source(PAD, k * kBlock + i, rng);
+                a.block(l, r, true);
+                b.block(m, n, true);
+                for (int i = 0; i < kBlock && k > 200; ++i) { d += (l[i] - m[i]) * (l[i] - m[i]); e += l[i] * l[i]; }
+            }
+            return (float)(10.0 * std::log10(d / e));
+        };
+        const float third = off(300), all = off(1000);
+        printf("     BITS adds %.0f dB at 300, %.0f dB at 1000\n", third, all);
+        ok(third > -38.0f && all > third + 15.0f, "BITS is heard in its first third");
+    }
     {   // WET opened by a lock on one hit a bar, 0 for the rest: every one of them is heard as the first, whatever the tempo
         bool same = true, kept = true, still = true;
         for (const int bar : {600, 2760, 5000}) {   // blocks: under half a second, 2 s, 3.6 s

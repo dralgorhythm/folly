@@ -1261,6 +1261,17 @@ static void testMidi(SampleLib* lib) {
         r.run(2);
         const int back = rises();
         ok(still > 50 && near((double)up / still, 1.1225, 0.02) && near((double)back / still, 1.0, 0.02), "the pitch wheel bends a sounding note two semitones and lets it go: " + std::to_string(still) + ", " + std::to_string(up) + ", " + std::to_string(back));
+        for (const bool wheel : {true, false}) {   // MOD's WHEEL and TOUCH (W100): a mover from them to PITCH, all the way: an octave
+            so.movers[0] = app::moverOn(wheel ? app::MSRC_WHEEL : app::MSRC_TOUCH, app::MTGT_PITCH, 1000);
+            r.run(500);
+            const int low = rises();
+            if (wheel) send((uint8_t)midi::Type::ControlChange, 1, 1, 127); else send((uint8_t)midi::Type::ChannelPressure, 1, 127, 0);
+            r.run(500);
+            const int high = rises();
+            ok(near((double)low / still, 1.0, 0.02) && near((double)high / still, 2.0, 0.03), std::string(wheel ? "the mod wheel" : "pressure") + " moves PITCH through a mover: " + std::to_string(low) + ", " + std::to_string(high));
+            if (wheel) send((uint8_t)midi::Type::ControlChange, 1, 1, 0); else send((uint8_t)midi::Type::ChannelPressure, 1, 0, 0);
+            so.movers[0] = app::Mover{};
+        }
         send(Off, 1, 60, 0);
         r.run(400);
     }
@@ -2034,7 +2045,15 @@ static void testVoiceAdmission(SampleLib* lib) {
             for (int i = 4; i < 6; ++i) { pj.sounds[i].voices = 1; pj.sounds[i].mute = 1; }   // four lanes: every voice taken is one that sounds
         }, 0, 0.7f);   // (over kTailPeak: no lane is lent a voice for its tails, which no rung prices)
         const audio::VoicePool& pool = r.inst->voicePool();
-        auto loadOf = [](int voices) { return 0.725f + 0.025f * (float)voices; };   // (a voice unit's share of a block; 5 fit under peakExit)
+        float units = 0.0f;   // what one voice of these lanes costs, on the mean: the load moves by what the ladder counts on
+        for (int i = 0; i < 4; ++i) {
+            const engines::EngineDesc& d = *engines::find(r.pj->sounds[i].engine);
+            alignas(16) unsigned char patch[cap::kPatchBytes];
+            d.compile(r.pj->sounds[i].params, engines::HitCtx{44100.0f, nullptr, lib, nullptr}, patch);
+            units += d.cost(patch) / 4.0f;
+        }
+        const float share = 0.0225f * units;   // (a voice unit's share of a block)
+        auto loadOf = [share](int voices) { return 0.85f + share * (float)(voices - 5); };   // (5 fit under peakExit)
         ok(pool.inUse() == 16, "four lanes of four sound: " + std::to_string(pool.inUse()));
         int first = 0;
         for (int b = 0; b < 40; ++b) {   // (inside one step: nothing starts)
