@@ -216,6 +216,14 @@ if(DBOY_AUDIO_AHEAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AUDIO_AHEAD=1)
 endif()
 
+# What the pages and the keys are like when sound takes more of the processor than any song does today: every block that ends sooner than DBOY_FILL_PERCENT of
+# its time is waited out. Processor time only, no bus traffic. The load control and the log's load_* do not see it.
+option(DBOY_FILL_LOAD "TEST BUILDS: the audio interrupt waits until DBOY_FILL_PERCENT of each block's time is gone" OFF)
+set(DBOY_FILL_PERCENT 75 CACHE STRING "DBOY_FILL_LOAD's share of a block, in percent")
+if(DBOY_FILL_LOAD)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FILL_LOAD=${DBOY_FILL_PERCENT})
+endif()
+
 # The screen's bus (#75, board/Lcd.cpp).
 option(DBOY_LCD_ID "TEST BUILDS: read the screen controller's identity at start-up into NEMDIAG.TXT (#75)" OFF)
 option(DBOY_LCD_SOFT_EDGES "Slower edges on the screen's lines, for less noise near the codec (staged: not yet verified on the board)" OFF)

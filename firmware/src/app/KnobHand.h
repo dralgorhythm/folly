@@ -55,8 +55,17 @@ class KnobHand {
         size_t k = 0;
         tempScope(ground_, samplers_, [&](size_t off, size_t len, int, bool) { memcpy(was_ + k, p + off, len); k += len; });
     }
-    // `temp`: a held TEMP took the turn (its values go home by themselves). `rec`: the take keeps it.
-    DBOY_COLD What after(bool temp, bool rec) {
+    // The turn is made, the audio not held yet. `temp`: a held TEMP took it (its values go home by themselves). `rec`: the take keeps it. TEMP's alone is
+    // nothing to look for here. Did it leave the guard alone? That is a pass over most of a Ground, so not one to make the audio wait for.
+    DBOY_COLD void turned(bool temp, bool rec) {
+        temp_ = temp;
+        rec_ = rec;
+        looked_ = tp_.cards.moved;
+        setup_ = (!temp || rec) && Temp::guardHash(pj_, ground_, samplers_) != guard_;
+    }
+    // Then, with the audio held
+    DBOY_COLD What after() {
+        const bool temp = temp_, rec = rec_;
         What w = Fine;
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj_);
         const auto one = [&](size_t off, int wide, int was) {
@@ -69,15 +78,14 @@ class KnobHand {
             if (!temp && !knobs_.turned(k, (uint32_t)off, was, rec)) { w = Full; return; }
             if (rec) keep(k, valueAt(p + off, wide) - tp_.cards.added(pj_, p + off));
         };
+        if (tp_.cards.moved != looked_) turned(temp, rec);   // (a card came between the look and the hold, and may have moved the guard)
         const size_t rest = parts::groundAt(ground_) + offsetof(Ground, rest);
-        if (tp_.pat == ground_ && kits_ == kits() && (tp_.songPlaying || tp_.draft.on)) {
+        if ((!temp || rec) && tp_.pat == ground_ && kits_ == kits() && (tp_.songPlaying || tp_.draft.on)) {
             if (p[rest] != rest_) one(rest, 1, rest_);
-            else if (Temp::guardHash(pj_, ground_, samplers_) == guard_) {   // (a setup turn, such as a MODEL, stays, and what follows from it too)
+            else if (!setup_) {   // (a setup turn, such as a MODEL, stays, and what follows from it too)
                 size_t k = 0;
                 tempScope(ground_, samplers_, [&](size_t off, size_t len, int wide, bool) {
-                    if (memcmp(was_ + k, p + off, len) != 0)
-                        for (size_t b = 0; b < len; b += (size_t)wide)
-                            if (memcmp(was_ + k + b, p + off + b, (size_t)wide) != 0) one(off + b, wide, valueAt(was_ + k + b, wide));
+                    eachChanged(was_ + k, p + off, len, wide, [&](size_t b) { one(off + b, wide, valueAt(was_ + k + b, wide)); });
                     k += len;
                 });
             }
@@ -151,8 +159,9 @@ class KnobHand {
     Transport& tp_;
     SongKnobs knobs_;
     int ground_ = 0;
+    bool temp_ = false, rec_ = false, setup_ = false;   // turned(): what it was told, and whether the turn moved the guard
     uint32_t samplers_ = 0, guard_ = 0, kits_ = 0, when_ = 0;
-    uint8_t rest_ = 0, carded_ = 0, round_ = 0, landed_ = 0;
+    uint8_t rest_ = 0, carded_ = 0, looked_ = 0, round_ = 0, landed_ = 0;
     bool tempKept_ = false;
     alignas(2) uint8_t was_[kTempScopeBytes];   // count-ok: an alignment. The scope as the turn found it
 };

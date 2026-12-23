@@ -5,7 +5,7 @@ export const CAP = 16384;   // frames in the ring shared with the worklet
 // What the engine needs of the browser and the server: shared memory (the server's two headers), WebAssembly and an audio worklet
 export const canRun = () => !!window.crossOriginIsolated && typeof WebAssembly === "object" && typeof AudioWorkletNode === "function";
 
-export function createEngine({ handlers, fxHalf = true }) {
+export function createEngine({ handlers, fxHalf = true, keep = false }) {
   let worker = null, ring = null, ready = false, frameBusy = false;
   const state = { fxHalf };
 
@@ -22,7 +22,7 @@ export function createEngine({ handlers, fxHalf = true }) {
     worker = new Worker("engine-worker.js" + (state.fxHalf ? "?hr=1" : ""));
     worker.onmessage = (e) => onMessage(e.data);
     worker.onerror = (e) => { e.preventDefault(); onMessage({ ev: "error", msg: e.message || "the engine's script did not load" }); };   // (its script is missing, or this browser cannot read it)
-    worker.postMessage({ cmd: "init", sab: ring, cap: CAP });
+    worker.postMessage({ cmd: "init", sab: ring, cap: CAP, keep });
     return true;
   }
   return {

@@ -47,9 +47,9 @@ def watch(root, done, killed):
 
 
 def build_cost(build):
-    """One line: how long the steps of a Ninja build took, by kind, and the longest five. None for another build."""
+    """One line: how long the steps of a Ninja build took, by kind, and the longest five: every build since the folder was made, in CI one. None for another build."""
     try:
-        steps = [l.split("\t") for l in open(os.path.join(build, ".ninja_log")) if l[0] != "#"]
+        steps = [s for l in open(os.path.join(build, ".ninja_log")) if len(s := l.split("\t")) == 5]   # (not its first line, nor one cut short)
     except OSError:
         return None
     took = sorted(((int(end) - int(start)) / 1000, os.path.basename(out)) for start, end, _, out, _ in steps)[::-1]

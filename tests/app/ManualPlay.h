@@ -841,7 +841,7 @@ void readListen() {
 void readMix() {
     Reader r("mix");
     r.at("shows every lane");
-    r.press("MIX"); r.sounded(); r.lane(2); r.is(r.ui->sel() == 1 && !r.sounded(), "the lane keys pick in silence");
+    r.press("MIX"); r.sounded(); r.lane(2); r.is(r.ui->sel() == 1 && r.sounded() == 1, "a lane key plays its lane and picks it");
     r.at("hold their lane keys and turn one of the top knobs");
     const Sound a = r.sound(0), b = r.sound(2);
     r.laneDown(1); r.laneDown(3); r.turn("LEVEL", -4); r.laneUp(1); r.laneUp(3);

@@ -16,7 +16,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L6 | A world publishes three readings, 0 to 65535 read as 0 to 1, never floats. World zero (the transport) gives bar position, beat pulse and Energy |
 | L7 | EXCITE and BODY belong to the engine. COLOUR is one shared stage (filter, drive, level, pan, sends) that runs once a lane, after its voices are summed, and each part of it costs nothing when neutral |
 | L8 | LISTEN has four columns a sound. The engine names its four points; a source is a world's reading, world zero's, or a hit's velocity or value; each column samples smoothly, per hit or per bar |
-| L9 | Lane keys on HOME play and select; SHIFT + key selects silently. Velocity is fixed, with accent while FILL is held. While REC is held or latched, what you play is written |
+| L9 | Lane keys on HOME play and select; SHIFT + key selects silently. MIX's play and select too (SHIFT + key is solo there). Velocity is fixed, with accent while FILL is held. While REC is held or latched, what you play is written |
 | L10 | The panel map: what each key opens. `app/KeyMap.h` is the truth, `docs/KEYMAP.md` prints it |
 | L11 | What the redesign cut: parts and the PART key, patterns 1 to 16, the GLOBAL page, the mixer's four views |
 | L12 | TEMP takes knob turns on sound, world, mix and effects; never tempo, model or source changes, never key presses. Letting go sends everything home on one landing: PUNCH (a hard cut, the default) or GLIDE |
