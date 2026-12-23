@@ -21,32 +21,6 @@ namespace app {
 #error "the project file is little-endian (host and Cortex-M7 both are)"
 #endif
 
-namespace {
-constexpr uint32_t kNibbleBits = 4, kNibbles = 1u << kNibbleBits;
-struct CrcTable {   // CRC-32, half a byte a step (a bit a step cost 46 instructions a byte; a byte a step takes 1 KB of flash)
-    uint32_t of[kNibbles];
-    constexpr CrcTable() : of{} {
-        for (uint32_t i = 0; i < kNibbles; ++i) {
-            uint32_t c = i;
-            for (uint32_t k = 0; k < kNibbleBits; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
-            of[i] = c;
-        }
-    }
-};
-constexpr CrcTable kCrc;
-}  // namespace
-
-uint32_t crc32(const void* data, size_t len, uint32_t crc) {
-    const uint8_t* p = static_cast<const uint8_t*>(data);
-    crc = ~crc;
-    while (len--) {
-        crc ^= *p++;
-        crc = (crc >> kNibbleBits) ^ kCrc.of[crc & (kNibbles - 1)];
-        crc = (crc >> kNibbleBits) ^ kCrc.of[crc & (kNibbles - 1)];
-    }
-    return ~crc;
-}
-
 // The project file is NMPJ (v10 below), written and read with the registries. DBPJ, the file before the flip, has no importer (sequencing-plan
 // decision 5): its reader went with the type flip (X04).
 // Until the sampler is a registry row (X04 phase 2), the registries don't know its ranges: today's page tables clamp them here.
