@@ -51,6 +51,7 @@ struct SessionState {
     uint32_t partMax = 0, partBlocks = 0;   // the parts: the run's worst block so far, and the counts when this part began
     uint64_t partSum = 0, partSlots = 0;   // partSlots: the lanes' own effects' cycles when this part began
     int partVoices = 0;
+    uint32_t rungSum = 0, rungSeen = 0;   // the governor's rung, looked at once a pass of the main loop
     uint32_t viewFrom = 0, viewOverruns = 0, viewLate = 0;
     uint32_t lastNudge = 0, lastLine = 0;   // LoadLong
     int nudges = 0;
@@ -160,6 +161,7 @@ static void partOpens(uint32_t now) {
 #endif
     instrument.resetLevelTrace();
     gS->partVoices = 0;
+    gS->rungSum = gS->rungSeen = 0;
     gS->partBlocks = a.count;
     gS->partSum = a.sum;
     gS->partSlots = instrument.effects().cycles().amp;
@@ -176,10 +178,11 @@ static void partLine(uint32_t now) {
     char what[40], t[480];
     snprintf(what, sizeof(what), "part %s:", gS->parts.name());
     int n = splitLine(t, sizeof(t), what);
-    n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d",
+    n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d rung_avg_x10=%lu",
                   (unsigned long)(now - gS->viewFrom), project->name, (unsigned long)(most / 10u), (unsigned long)(most % 10u), (unsigned long)(avg / 10u), (unsigned long)(avg % 10u),
                   (unsigned long)(a.overruns - gS->viewOverruns), (unsigned long)(audioEngine.late.count - gS->viewLate),
-                  (unsigned long)(audioEngine.late.gapMax / (SystemCoreClock / 1000000u)), gS->partVoices, instrument.levelTrace().deepest);
+                  (unsigned long)(audioEngine.late.gapMax / (SystemCoreClock / 1000000u)), gS->partVoices, instrument.levelTrace().deepest,
+                  (unsigned long)(gS->rungSeen ? gS->rungSum * 10u / gS->rungSeen : 0u));
 #if DBOY_AUDIO_AHEAD   // how long after its turn a block was done: over 726 us it borrowed, over 1,451 it was late. And how long renders ran without a pause
     if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, " behind_us_max=%lu busy_us_max=%lu", (unsigned long)(audioEngine.behindMax / (SystemCoreClock / 1000000u)),
                                           (unsigned long)(audioEngine.busy.max / (SystemCoreClock / 1000000u)));
@@ -271,6 +274,8 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         for (int p = 0; p < app::kSounds; ++p) v += instrument.activeVoices(p);
         if (v > gS->voicesMax) gS->voicesMax = v;
         if (v > gS->partVoices) gS->partVoices = v;
+        gS->rungSum += (uint32_t)instrument.degradeLevel();
+        ++gS->rungSeen;
     }
     if (!gS->settled && now - startAt >= 1000) {   // a first note's one-off work stays out of the steady worst block and load_max
         gS->settled = true;
