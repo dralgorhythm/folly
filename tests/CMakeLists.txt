@@ -560,6 +560,13 @@ target_compile_definitions(starter_level_test PRIVATE DBOY_GOLDEN_DIR="${CMAKE_C
 target_link_libraries(starter_level_test PRIVATE fw_dsp)
 target_compile_options(starter_level_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME starter_level COMMAND starter_level_test)
+# the demo's drums from the card, and the firmware's own without it: equally loud, and KICK is heard in bar 1
+add_executable(demo_drums_test app/test_demo_drums.cpp ${_render_srcs})
+target_include_directories(demo_drums_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(demo_drums_test PRIVATE DBOY_PACKS="${CMAKE_CURRENT_SOURCE_DIR}/../content/packs")
+target_link_libraries(demo_drums_test PRIVATE fw_dsp)
+target_compile_options(demo_drums_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME demo_drums COMMAND demo_drums_test)
 # the knock (DBOY_KNOCK) is heard across the water in every Starter, on a small speaker too
 add_executable(knock_level_test app/test_knock_level.cpp ${_render_srcs})
 target_include_directories(knock_level_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)

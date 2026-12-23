@@ -46,18 +46,32 @@ bool Ui::startShow() {
         tp_.gstep = -1;
         tp_.shownStep = -1;
         tp_.startRow = 0;
-        tp_.songPlaying = 1;
-        tp_.playGen = tp_.playGen + 1;
-        tp_.playing = 1;   // last: the sequencer starts on this
     }
     show_.on = true;
+    show_.waits = true;
+    show_.since = now;
+    card_.songWaits(&pj_);
     engine_.wavesChanged();
     showTick();
     return true;
 }
 
+void Ui::showPlays() {
+    show_.waits = false;
+    card_.songWaits(nullptr);
+    const AudioHold hold(engine_);
+    tp_.songPlaying = 1;
+    tp_.playGen = tp_.playGen + 1;
+    tp_.playing = 1;   // last: the sequencer starts on this
+}
+
 // Every pass: the page to look at, and the times round. HOME and the worlds that play, in turn.
 void Ui::showTick() {
+    if (show_.waits) {   // its drums may be on the card (DemoSet.cpp): bar 1 has them, or has waited long enough for a card that does not answer
+        constexpr uint32_t kWaitMs = 4000;
+        if (!card_.songReady() && clock_.nowMs() - show_.since < kWaitMs) return;
+        showPlays();
+    }
     if (tp_.songRound != show_.round) { show_.round = tp_.songRound; ++show_.starts; show_.page = -1; }   // (PLAY counts one)
     constexpr int kPageBars = 8, kPages = 4;
     const int step = tp_.gstep < 0 ? 0 : tp_.gstep, page = step / (kPageBars * cap::kStepsPerBar) % kPages;
@@ -76,6 +90,7 @@ void Ui::endShow() {
     performersHome(pj_, tp_, engine_);
     engine_.quiet();
     show_.on = false;
+    if (show_.waits) card_.songWaits(nullptr);
     pj_ = card_.draft();
     {
         const AudioHold hold(engine_);
