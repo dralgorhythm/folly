@@ -20,6 +20,7 @@ class LaneScope {
 
     // ---- main loop
     void ask();   // a page looks: keeps it running for kRest more. After a rest it starts from silence
+    void level(int i, float gain) { gain_[i] = gain; }   // what a lane is taken at: its sound's own trim, for many a sound runs over full scale before it
     const int16_t* ring(int i, int& head) const { head = head_; return ring_[i]; }   // the oldest sample is at `head`
     float loud(int i) const { return loud_[i]; }   // its peak, 0..1 of full scale and over, falling as MIX's meters do
 
@@ -38,6 +39,7 @@ class LaneScope {
     float keep_ = 0.0f;              // how much of loud_ is left after a block
     uint32_t taken_ = 0;             // a bit per ring written in this stretch
     uint16_t quiet_[kRings] = {};    // samples of silence at its end, up to kSamples: then there is nothing left to write
+    volatile float gain_[kRings];    // ask() starts them at 1
     volatile float loud_[kRings] = {};
 };
 

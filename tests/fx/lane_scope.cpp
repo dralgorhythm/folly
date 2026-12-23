@@ -90,6 +90,10 @@ int main() {
         a.gain[2] = 0.0f;
         a.play(4, 0.3f);
         ok(near(a.top(2), pitchOf(2), 0.05f) && near(a.loud(2), 0.25f, 0.05f), "its fader down: the lane's is there all the same");
+        a.s->scope()->level(2, 0.1f);
+        a.play(4, 0.8f);
+        ok(near(a.loud(2), 0.025f, 0.05f), "taken at its sound's own trim");
+        a.s->scope()->level(2, 1.0f);
         ok(a.top(Scope::kMix) == 0.0f, "and the mix's is silence");
         a.looks = false;
         a.play(4, 0.6f);
