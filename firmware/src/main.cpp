@@ -182,7 +182,11 @@ static void syncOut(bool pulse, bool gate) {
 #if DBOY_AUDIO_AHEAD
 static uint8_t gSync = 0;   // the sync outputs as the block being rendered wants them: bit 0 the pulse, bit 1 the gate
 #endif
+#if DBOY_AUDIO_AHEAD
+static float blockLoad() { return audioEngine.load.block(); }
+#else
 static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEngine.budgetCycles(); }
+#endif
 static uint32_t tickMs() { return HAL_GetTick(); }
 
 // The card is back after a pull or a fault (board/Card.h poll): what failed to read meanwhile was the card's trouble, not the file's, so it is tried again.
@@ -411,6 +415,7 @@ int main() {
     midi::holdOut();
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) { gSync = (uint8_t)(pulse | gate << 1); });
     instrument.setBlockStart([] { return audioEngine.turnAt(); });
+    instrument.setAhead([] { return audioEngine.load.steady(); });
     audioEngine.setSends([] { return AudioEngine::Sends{midi::outMark(), gSync}; }, [](const AudioEngine::Sends& s) {
         midi::releaseOut(s.midi);
         syncOut(s.sync & 1, s.sync >> 1);
@@ -539,11 +544,11 @@ int main() {
             screenDark = dark;
         }
 #endif
-        // the screen: redrawn when something changed, at most ~30 times a second
+        // the screen: redrawn when something changed, at most ~30 times a second (a slide from place to place: ~75, each a strip of it)
         // A frame goes out over one or more passes (gLcdPassUs); the display list stays as it is until it is all out.
         bool frameOut = false;
         if (lcd.busy()) frameOut = lcd.resume(gLcdPassUs);
-        else if (!screenDark && (lcd.owed() || (ui->revision() != drawnRev && now - lastFrame >= 33))) {
+        else if (!screenDark && (lcd.owed() || (ui->revision() != drawnRev && now - lastFrame >= ui->pictureEveryMs()))) {
             drawnRev = ui->revision();
             lastFrame = now;
             ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input

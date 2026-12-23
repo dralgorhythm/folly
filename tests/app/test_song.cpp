@@ -668,6 +668,49 @@ static void testSongKit() {
         r.stop();
         ok(same(*r.pj, *was), "and the player's sounds have nothing of it");
     }
+    // A card that moves COLOUR goes off the table by itself while the song's kit is on, after a gesture made on the player's own sounds. Then all undone
+    // and all done again, stopped or as it plays: every value as it was, and what the card adds is there when it is.
+    int lives = 0;
+    for (const CardDef& d : kDeck) {
+        bool moves = false;
+        for (int i = 0; i < d.nFx; ++i) moves = moves || d.fx(i).what == CardDo::Offset;
+        if (!d.life || !moves) continue;
+        ++lives;
+        for (const bool playing : {false, true}) {
+            KitRig r;
+            const std::string at = std::string(d.name) + (playing ? ", as it plays: " : ", stopped: ");
+            r.go(200); *was = *r.pj;
+            r.ui->undoing().lands(d.name);
+            r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, d.id});
+            r.go(200);
+            const std::unique_ptr<Project> down(new Project(*r.pj)), end(new Project);
+            r.turn(0, -50);
+            r.play(1);
+            r.to(d.life * cap::kStepsPerBar + 4);
+            ok(!r.tp.cards.any() && r.tp.songKit.on, at + "(its LIFE is over, and the song's kit is on)");
+            if (!playing) r.stop();
+            copyClean(*r.pj, r.tp, r.sv, *end);
+            const auto redo = [&] { r.sv.now += 5000; r.ui->keyDown(Key::Shift); r.key(Key::SongK); r.ui->keyUp(Key::Shift); r.go(200); };
+            const auto own = [&](const Project& as) {   // the player's own sounds, with what the cards on the table add
+                *copy = *r.pj;
+                if (!r.tp.songKit.on) return same(*copy, as);
+                r.tp.cards.unbase(*copy);
+                putKitPart(*copy, *r.home);
+                r.tp.cards.rebase(*copy);
+                return same(*copy, as);
+            };
+            ok(own(*end), at + "(the song at its end)");
+            r.undo();
+            ok(r.tp.cards.any() && own(*down), at + "UNDO of the turn has the card back, with all it adds");
+            r.undo();
+            ok(!r.tp.cards.any() && own(*was), at + "UNDO of the card has every value as before it");
+            redo();
+            ok(r.tp.cards.any() && own(*down), at + "REDO puts it down");
+            redo();
+            ok(!r.tp.cards.any() && own(*end), at + "REDO to the end has every value as it was");
+        }
+    }
+    ok(lives > 0, "(cards that move COLOUR and lift themselves)");
 }
 
 // A Ground's own tempo reached over its first bars (app/Model.h TempoSlide): by hand, in the song, in a MIDI file and in the length an export is made to.
