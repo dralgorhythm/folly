@@ -93,42 +93,4 @@ void takeOne(const Ui& ui, Ensemble& ten, int but) {
     if (const int l = ten.due(but); l >= 0) takeLane(ui, ten, l, in);
 }
 
-// PUNCH: the filter it closes on the whole mix, the slice it repeats, cut finer as the knob turns, or the tape's pitch over two beats: falling to
-// nothing sooner as the knob turns left, swaying further as it turns right.
-void drawPunch(Canvas& cv, const Ui& ui, Box b, uint32_t acc) {
-    const int16_t* const v = fxValues(ui.project().fx, FX_PUNCH, 0);
-    cv.fill(b.x, b.y, b.w, b.h, kBox, 255, 6);
-    cv.stroke(b.x, b.y, b.w, b.h, 1, kLine, false, 255, 6);
-    const int amount = punchAmount(v[kPunchAmount]), pw = b.w - 2 * kPad, x0 = b.x + kPad, foot = b.y + b.h - 10, top = b.y + 12;
-    const uint32_t c = amount ? acc : kDim;
-    if (v[kPunchModel] == 2) {   // count-ok: TAPE (fx::FxPunch::Model)
-        const int stop = amount < 0 ? fx::FxRepeat::stopOf(amount) : 0;
-        const int level = stop ? top + 4 : (top + foot) / 2, still = stop ? pw >> (stop - 1) : pw;   // where the tape stands: a half note is the width
-        const float sway = amount > 0 ? (float)((foot - top) / 2 - 4) * (float)amount * 0.001f : 0.0f;
-        int16_t* const ys = gColumns.a;
-        for (int i = 0; i < pw; ++i) {
-            const float t = 6.2831853f * (float)i / (float)pw;
-            ys[i] = (int16_t)(stop ? (i < still ? level + (foot - level) * i / still : foot) : level - jr(sway * (0.65f * sinf(2.0f * t) + 0.35f * sinf(1.236f * t))));
-        }
-        cv.curve(x0, ys, pw, 3, c, foot, c, 0x30);
-    } else if (v[kPunchModel] == 1) {   // count-ok: REPEAT (fx::FxPunch::Model)
-        const int stop = fx::FxRepeat::stopOf(amount);   // count-ok: a quarter to a thirty-second, by where the knob sits
-        const int parts = stop ? (1 << (stop - 1)) * (amount < 0 ? 3 : 2) : 1;          // count-ok: triplets on the left
-        for (int k = 0; k < parts; ++k) {
-            const int x = x0 + k * pw / parts, w = (k + 1) * pw / parts - k * pw / parts - 4;
-            cv.fill(x, top, w > 2 ? w : 2, foot - top, mix(kBox, c, k ? 110 : 0), 255, 4);
-        }
-    } else {
-        constexpr float kSpan = 40.0f;   // dB shown under the line
-        const FilterShape s(fx::punchFilter(amount), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
-        const int flat = top + (foot - top) / 3;
-        int16_t* const ys = gColumns.a;
-        for (int i = 0; i < pw; ++i) {
-            const int y = flat - jr(s.db(hzAt((float)i / (float)pw)) * (float)(foot - flat) / kSpan);
-            ys[i] = (int16_t)(y < top ? top : y > foot ? foot : y);
-        }
-        cv.curve(x0, ys, pw, 3, c, foot, c, 0x30);
-    }
-}
-
 }  // namespace gfx::page

@@ -67,11 +67,12 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | MIX pump page | 208 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
 | MIX delay | 208 | DELAY's lake, as on FX |
 | MIX reverb | 191 | REVERB's fjord, as on FX |
-| FX echoes | 208 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
-| FX tail | 180 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
-| FX insert | 53 | the lane's tone as the amp plays it: it swells, every hit rolls through it, DRIVE burns on it (gfx/pages/FxPicture.cpp, Surface.cpp) |
-| FX duck | 85 | the lane's level goes by, a ball in the dent for every hit of the source (gfx/pages/FxPicture.cpp) |
-| FX comp | 90 | the mix goes by as it comes and as it leaves, under the bar of THRESH (gfx/pages/FxPicture.cpp) |
+| FX delay | 82 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes (gfx/pages/SlotPage.cpp) |
+| FX room | 214 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
+| FX chorus | 84 | CHORUS's sea, two shoals after the turtle |
+| FX crush | 75 | CRUSH's rice hill (gfx/scenes) |
+| FX amp | 105 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
+| FX empty | 97 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
 | PRISM osc 2 | 193 | the wave and the lights standing on it swell with each note, and one wave melts into the next (gfx/PrismFace) |
 | PRISM voice | 30 | the strings on the keyboard swing while the note is loud, their lights with them |

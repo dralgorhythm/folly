@@ -469,7 +469,9 @@ Every lane has {{word:lane effects}} places for effects of its own. Behind those
 ### A lane's own effects
 {{key:FX}} opens them, a page for each place. The names at the top are the places, in the order the sound goes through them. {{key:FACE ON}} goes to the next one, and a lane key to that lane's.
 
-- {{key:OK}} lets you choose, and takes you back when you're done. {{knob:FX/EFFECT}} picks the effect, {{knob:FX/MODEL}} the kind of it and {{knob:FX/PRESET}} a sound to start from.
+- {{key:OK}} lets you choose, and takes you back when you're done. {{knob:FX/EFFECT}} picks the effect, {{knob:FX/MODEL}} the kind of it and {{knob:FX/PRESET}} a sound to start from, and it leaves `WET` alone. The ring marks what was there when you came, and the settings of what you pass are kept until you leave, so go and look. One {{key:UNDO}} takes back all of it.
+- A place that stays dark says why. A song has two amps, so with both in use `AMP` has to wait, and what was there before plays on.
+- `EMPTY` takes an effect out.
 - {{knob:FX/PLACE}} moves it along the chain. A delay before a crusher gives you echoes that crumble. After it, the crumbled sound echoes cleanly.
 - {{knob:FX DELAY/WET}} is how much of it you hear. All the way up, the lane plays only through the effect.
 - {{key:COPY}} holds the effect on show, and {{key:PASTE}} puts it in any place of any lane.

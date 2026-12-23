@@ -23,8 +23,6 @@ constexpr float kLowestHz = 20.0f, kOctavesShown = 10.0f;   // the ear's range, 
 float hzAt(float across);     // 0..1 across the picture
 float acrossOf(float hz);
 
-// PUNCH in a box, for MIX: the filter it closes, the slice it repeats or the tape it stops
-void drawPunch(Canvas& cv, const Ui& ui, Box b, uint32_t acc);
 // PUNCH's values `v` as what they make of the mix, from `left` to the right edge
 void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left);
 // What a page hears of a lane now, kSounds: of the mix. `page`: which page it is, so that another one starts from silence
