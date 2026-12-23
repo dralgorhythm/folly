@@ -49,7 +49,7 @@ template <class F> void eachRow(bool left, F f) {
         const ViewRow* v = viewOfKey(k);
         bool ownPress = false;   // a key whose press is a row of its own (L: HOME, REC: the recorder) says so there, not as "opens"
         for (int i = 0; i < kGestureCount; ++i) ownPress = ownPress || (kGestures[i].key == k && kGestures[i].how == How::Tap && kGestures[i].where == Where::Any);
-        if (v && !ownPress) f(Row{capText(k), "press", "anywhere", "opens " + pageOf(k) + "; again: HOME", v->built});
+        if (v && !ownPress) f(Row{capText(k), "press", "anywhere", "opens " + pageOf(k) + "; again: the page before", v->built});
         for (int i = 0; i < kGestureCount; ++i) {
             const Gesture& g = kGestures[i];
             if (g.key == k) f(Row{capText(k), howOf(g.how), whereOf(g.where), g.does, g.built});
