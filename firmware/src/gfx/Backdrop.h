@@ -34,6 +34,7 @@ struct Backdrop {
     const uint8_t* px = nullptr;   // into the file's bytes, which must outlive this
     int16_t w = 0, h = 0;          // stored pixels
     uint8_t art = 0;               // screen pixels a stored pixel, each way
+    bool live = false;             // worked out by a page, picture by picture: a tile then goes by the pixels it shows (Canvas::signatures), not by `hash`
     uint32_t hash = 0;             // of the palette, size and pixels: equal hashes mean equal pictures (Canvas::signatures)
 
     // Checks a stored backdrop (`n` bytes) and points `out` at it. False: not one, or damaged; `out` is left empty.
