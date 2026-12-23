@@ -844,11 +844,11 @@ EMSCRIPTEN_KEEPALIVE void wb_tracker_note(int offset) {
 }
 EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) { W->ui->handTurn(enc, detents < -64 ? -64 : detents > 64 ? 64 : detents); }
 EMSCRIPTEN_KEEPALIVE uint32_t wb_revision() { return W->ui->revision(); }
-static uint16_t stripBuf[gfx::kWidth * 24];
-static void stripToRgba(uint8_t* rgba, int y0, int rows) {
-    for (int i = 0; i < rows * gfx::kWidth; ++i) {
-        const uint16_t p = stripBuf[i];
-        uint8_t* d = rgba + ((size_t)y0 * gfx::kWidth + (size_t)i) * 4;
+static uint16_t glass[gfx::kWidth * gfx::kHeight];   // what the screen shows: a frame may open only in part (gfx::Canvas::open)
+static void toRgba(uint8_t* rgba) {
+    for (int i = 0; i < gfx::kWidth * gfx::kHeight; ++i) {
+        const uint16_t p = glass[i];
+        uint8_t* d = rgba + (size_t)i * 4;
         d[0] = (uint8_t)(((p >> 11) & 31) * 255 / 31);
         d[1] = (uint8_t)(((p >> 5) & 63) * 255 / 63);
         d[2] = (uint8_t)((p & 31) * 255 / 31);
@@ -859,11 +859,10 @@ static void stripToRgba(uint8_t* rgba, int y0, int rows) {
 EMSCRIPTEN_KEEPALIVE void wb_frame(uint8_t* rgba) {
     W->ui->settle();   // (as the board does before each frame)
     gfx::drawScreen(*W->canvas, *W->ui);
-    for (int y0 = 0; y0 < gfx::kHeight; y0 += 24) {
-        const int rows = gfx::kHeight - y0 < 24 ? gfx::kHeight - y0 : 24;
-        W->canvas->raster(stripBuf, y0, rows);
-        stripToRgba(rgba, y0, rows);
-    }
+    constexpr int kRows = 24;
+    for (int y0 = 0; y0 < gfx::kHeight; y0 += kRows)
+        W->canvas->raster(glass + (size_t)y0 * gfx::kWidth, y0, gfx::kHeight - y0 < kRows ? gfx::kHeight - y0 : kRows, W->canvas->openFrom(), W->canvas->openTo());
+    toRgba(rgba);
 }
 
 // The lights, as the board lights them (app/LedRules.h, the same rules): bits 0..9 the lane keys, bits 16..27 the right bar (the bar clock).

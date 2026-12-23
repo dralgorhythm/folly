@@ -380,7 +380,13 @@ void oldAmp(Rig& rig) {
     was->sounds[kLane].slots = {};
     was->rowLen = 1;
     was->moves.v[was->moves.n++] = SongMove{core::unit::FxAmp, 0, 0, 40, MoveKind::Fx, 1, kLane, 0};
-    ok(load() && back->fx.amp[kLane][0] == 2 && !back->sounds[kLane].slots.any(), name, "and so does one whose DRIVE the song turns");
+    was->moves.v[was->moves.n++] = SongMove{core::unit::FxAmp, 8, 1, 127, MoveKind::Fx, 1, kLane, 0};
+    was->moves.v[was->moves.n++] = SongMove{core::unit::FxAmp, 8, 1, 127, MoveKind::Fx, 1, kOther, 0};
+    ok(load() && soundsAmp(back->sounds[kLane].slots) == 0 && back->moves.n == 3 && back->moves.v[0].at == kOther && back->moves.v[0].kind == MoveKind::Fx, name, "one whose DRIVE the song turns goes too");
+    const SongKnob drive{core::unit::LaneAmp, MoveKind::Slot, 2, kLane};
+    ok(knobOf(back->moves.v[1]) == drive && back->moves.v[1].value == old_amp::toSlot(1, 40) && back->moves.v[2].step == 8 && back->moves.v[2].jump && back->moves.v[2].value == 1000, name, "with the song's turns of it");
+    *was = *back;
+    ok(load() && !memcmp(&back->moves, &was->moves, sizeof(MoveList)), name, "which are saved and load again");
 }
 
 int main() {

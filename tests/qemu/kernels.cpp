@@ -584,6 +584,16 @@ void laneClearBlock() {
     }
     lanePool.step();
 }
+// fx.lane.three.moved: the same three with all four of a lane's movers on them, so each hands its values over every block (LaneChain::move)
+uint32_t laneMoves = 0;
+void laneFxMoved() {
+    const float by = (float)(++laneMoves % 64) * (1.0f / 128.0f) - 0.25f;   // count-ok: a saw of 64 blocks, half the travel
+    laneChain.move(0, 1, by);
+    laneChain.move(1, 0, by);
+    laneChain.move(1, 2, by);
+    laneChain.move(2, 1, by);
+    laneFxBlock();
+}
 // stress.voices: K6's voice stress (six lanes asking for 24 held voices, the whole pool, three of them chords) with the ladder at its bottom: a
 // load source that always reads an overrun. What this block costs is what the governor can save a full pool to, so it must fit.
 app::Transport voicesTp;
@@ -1382,6 +1392,7 @@ const Kernel kKernels[] = {
     {"fx.lane.amp.turned", [] { laneFx({core::unit::LaneAmp}, 3); }, laneFxBlock},
     {"fx.lane.amp.lite", [] { laneFx({core::unit::LaneAmp}); laneChain.shed(0, 1); }, laneFxBlock},
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
+    {"fx.lane.three.moved", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxMoved},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
     {"fx.scope", scopeSetup, scopeBlock},
     {"fx.strip", stripSetup, stripBlock},

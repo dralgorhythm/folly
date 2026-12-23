@@ -1,7 +1,11 @@
 #ifndef __APP_MODES_WORLDMODE_H
 #define __APP_MODES_WORLDMODE_H
 
+#include "app/Picker.h"
 #include "app/modes/ModeController.h"
+#include "core/Capacity.h"
+
+namespace worlds { struct WorldDesc; }
 
 namespace app {
 
@@ -9,7 +13,8 @@ namespace app {
 // knobs; bottom row: CYCLE, MISCHIEF, QUANTIZE and the lane's CHANNEL. They edit the slot's setup on the Ground on show, which the sequencer
 // latches at the next step (C2). The arrows show the other slot.
 // Three bars opens CHOOSE over the scene (B10): the top knobs become WORLD, PRESET, SEED and HEARS (and QUANTIZE its GRID), so a world is picked by looking at it. An
-// empty slot is always choosing. Three bars again closes it, and gives the world to the selected lane if no lane plays it yet.
+// empty slot is always choosing. Three bars again closes it, and gives the world to the selected lane if no lane plays it yet. All that the top knobs
+// change from one opening to the next is one step of UNDO (visit), and each world passed on the way keeps the settings it was left with (app/Picker.h).
 class WorldMode final : public ModeController {
    public:
     enum Tag : int16_t { WorldKnob = B::Mode, Cycle, Mischief, Quantize, Channel, Type, Preset, Seed, Hears, Grid };
@@ -21,19 +26,36 @@ class WorldMode final : public ModeController {
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool key(Key k) override;
+    uint32_t visit(const Bind& b) const override;
+    void rest() override;           // the world the knob is at comes now
 
     void entered();                 // on opening the page: the selected lane's slot (its SOURCE's, or A)
     int slot() const;               // the slot on show, following the selected lane until the arrows pick the other
     bool laneTaps() const;          // the selected lane plays this slot (so CHANNEL is its own)
     bool choosing() const;
+    void settle();                  // each pass of the main loop: the world the knob is at comes once the hand rests
+    Choices choices() const;        // the names to choose from: of the worlds, or of the presets, whichever knob turned last
+    const char* choiceName(int i) const;
     int gives() const;              // the lane three bars gives this world to, or -1: a lane plays it already, or there is no world
 
    private:
-    void choose(int place);         // the slot's world, at its own defaults, hearing a lane if it needs one
+    struct Held { uint8_t knobs[cap::kWorldKnobs]; uint8_t shyMischief; };
+    static Held heldOf(const WorldSetup& w);
+    void open();                    // a visit, if none goes on
+    void choose(int place);         // the slot's world, as it was left or at its own defaults, hearing a lane if it needs one
+    const worlds::WorldDesc* coming(Held& h) const;   // what the names say the slot holds: what is there, or the world the knob is at
+    // The presets as PRESET goes through them: what the player came with first, if it is none of them
+    struct Presets { int n, at; bool own; };
+    Presets presets() const;
     int hearable(int from, int dir) const;   // the next lane from `from` this slot may hear, or -1
     void done();
 
     Panel& p_;
+    static constexpr int kMostWorlds = 30;   // count-ok: the registry's, with room (WorldMode.cpp holds it)
+    Picker<Held, kMostWorlds> pick_;
+    int8_t pickGround_ = 0, pickSlot_ = 0;
+    core::UnitId pickType_ = core::kNoUnit;   // what the visit last left in the slot: another there now came from elsewhere (UNDO, a load)
+    int16_t choice_ = Type;
     bool choose_ = false;
     int8_t slot_ = 0;
     int8_t forLane_ = -1;           // the lane slot_ was picked for: another lane selected follows its own slot again

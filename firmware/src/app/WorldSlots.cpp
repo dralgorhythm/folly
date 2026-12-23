@@ -29,6 +29,7 @@ void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
     worlds::setCycle(r.slot, ws.cycle);
     r.type = ws.type;
     r.ground = (uint8_t)gi;
+    tp_.worldRuns[s] = Transport::runsWorld(gi, ws.type);
     r.seed = ws.seed;
     r.next = at;
     if (at == core::tickOf((uint32_t)(tp_.gstep + 1), 0)) r.ticks = 0;   // (PLAY)
@@ -167,7 +168,7 @@ void WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
     r.next = w + 1;
     ++r.ticks;
     const WorldSetup& ws = pj_.grounds[r.ground].worlds[s];
-    if (w % cap::kTicksPerStep == 0) {   // knobs latch at the step boundary (C2), so a turn mid-step waits for the next
+    if (w % cap::kTicksPerStep == 0 && ws.type == r.type) {   // knobs latch at the step boundary (C2), so a turn mid-step waits for the next; another World chosen, the one still playing keeps its own
         const uint8_t* k = home ? shadow_[s].home : ws.knobs;   // (TEMP's home copy: the knobs as they were)
         memcpy(r.slot.knobs, k, sizeof(r.slot.knobs));
         r.slot.mischief = home ? shadow_[s].home[cap::kWorldKnobs] : ws.mischief;

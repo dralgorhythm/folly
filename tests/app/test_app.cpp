@@ -2452,6 +2452,27 @@ static void testLearn() {
         printf("learn: %d knobs learn, %d say no\n", learned, not_);
         ok(learned > 60 && !wrong, "each learned knob moves its own value and nothing else: " + std::to_string(learned) + ", wrong " + std::to_string(wrong));
     }
+    {   // a value of an effect in a lane's slot: one knob to a controller, to the song and to TEMP, for as long as the slot holds that effect
+        Rig r;
+        fx::lane::Settings& t = r.pj->sounds[3].slots;
+        t.rec[1].effect = core::unit::LaneDelay;
+        const auto off = [&](const void* p) { return (uint32_t)((const uint8_t*)p - (const uint8_t*)r.pj); };
+        const KnobRef k = knobAt(*r.pj, 0, off(&t.rec[1].v[2]));
+        LearnedSpot at;
+        int n = 0;
+        const core::ParamDef* d = engines::paramsOf(core::unit::LaneDelay, &n);
+        ok(k == KnobRef{KnobRef::Effect, 3, 18, core::unit::LaneDelay} && knobSpot(*r.pj, 0, k, at) && at.at == &t.rec[1].v[2] && at.lo == d[2].lo && at.hi == d[2].hi && at.def == d + 2, "a slot's knob can be learned");
+        ok(!knobAt(*r.pj, 0, off(&t.rec[1].effect)).kind && !knobAt(*r.pj, 0, off(&t.rec[0].v[2])).kind && !knobAt(*r.pj, 0, off(&t.order)).kind, "which effect it is, an empty slot and the order are no knobs");
+        ok(!strcmp(knobName(SongKnob{core::unit::LaneDelay, MoveKind::Slot, 18, 3}, engines::paramsOf), d[2].name), "it goes by its name");
+        LearnedList l, again;
+        l.learn(20, 0, k);
+        char text[LearnedList::kTextMax];
+        l.print(text, sizeof text);
+        again.parse(text);
+        ok(again.count() == 1 && again.at(0).knob == k, "the card's file keeps it");
+        t.rec[1].effect = core::unit::LaneRoom;
+        ok(!knobSpot(*r.pj, 0, k, at), "another effect there: it does nothing");
+    }
     {   // the file: junk is skipped, the longest list fits
         LearnedList l;
         l.parse("74 3 V 0 65535 12\nhello\n\n300 1 V 0 1 1\n7 0 V 0 1 1\n7 17 V 0 1 1\n8 1 X 0 1 1\n9 1 W 1 0 4\n10 1 V 1");
@@ -6189,6 +6210,13 @@ static void testPresetFx() {
         fx::lane::Settings& t = n.pj->sounds[lane].slots;
         t = s;
         setLock(n.pj->grounds[3], stepPos(lane, 0), slotLockKey(1, 2), 900);
+        Mover* const mv = n.pj->sounds[lane].movers;
+        mv[2] = mv[3] = Mover{};
+        mv[2].source = mv[3].source = moverWorld(0, 0);
+        mv[2].depth = mv[3].depth = 500;
+        mv[2].target = slotTarget(0, 0);   // on the player's own DELAY
+        mv[3].target = slotTarget(1, 1);   // on the amp that came with the sound
+        const auto onRecord = [&](int r) { int c = 0; for (int i = 0; i < cap::kMovers; ++i) c += mv[i].source != MSRC_OFF && isSlotTarget(mv[i].target) && slotRecord(mv[i].target) == r; return c; };
         n.key(Key::PartK);
         int row = 0;
         while (row < n.ui->browseCount() && brings(n.ui->browseItem(row)) != 0) ++row;
@@ -6196,7 +6224,9 @@ static void testPresetFx() {
         n.key(Key::Ok);
         ok(soundsAmp(t) < 0 && !memcmp(&t.rec[0], &mine, sizeof mine) && t.rec[1].effect == core::kNoUnit, "the next sound takes it out, and nothing else");
         ok(n.pj->grounds[3].nLocks == 0, "with the steps' locks on it, in every Ground");
+        ok(onRecord(0) == 1 && onRecord(1) == 0, "and the mover on it; the one on the player's own effect stays");
         n.key(Key::SongK);
+        ok(onRecord(1) == 1, "undo brings that mover back");
         ok(soundsAmp(t) == 1 && lockValue(n.pj->grounds[3], stepPos(lane, 0), slotLockKey(1, 2), -1) == 900, "undo brings both back");
     }
     // a preset whose file cannot be read: a toast, and nothing changes
@@ -7703,7 +7733,7 @@ static void testWorldPage() {
     r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "POUR" && r.val(7) == "-", "the arrows show slot B (Sandpile); this lane does not play it, so CHANNEL is off");
     r.turn(7, 1); ok(g.lanes[3].channel == 2, "and turning it changes nothing");
     r.key(Key::Left); ok(r.ui->face() == 0, "and back to A");
-    r.key(Key::Stop); ok(!asks(), "stopped, WORLD asks for no frame");
+    r.key(Key::Stop); r.sv.now += 5000; r.ui->tick(); ok(!asks(), "stopped, WORLD asks for no frame");
     r.key(Key::Flt2); r.sv.now += 5000; r.ui->tick(); ok(!asks(), "nor does a scene");
     r.tp.hitAtMs[r.ui->sel()] = r.sv.now; ok(asks(), "but a sound played by hand plays out in it");
     r.sv.now += 5000; r.ui->tick(); ok(!asks(), "and then it rests");
@@ -7712,7 +7742,7 @@ static void testWorldPage() {
     ok(r.ui->face() == 1 && r.val(7) == "GRAIN", "another lane selected: the page follows its slot (lane 5 taps B on GRAIN)");
     // an empty slot: nothing to turn, and the page says so
     makeDefaultProject(*r.pj);
-    ok(r.label(0) == "WORLD" && r.val(0) == "NONE" && r.cell(1).dis, "no world in the slot: the top knobs choose one (B10)");
+    ok(r.label(0) == "WORLD" && r.val(0) == "EMPTY" && r.cell(1).dis, "no world in the slot: the top knobs choose one (B10)");
     r.turn(0, 1);
     r.key(Key::Ok);
     ok(r.label(0) == "RATE" && r.pj->grounds[r.tp.pat].lanes[r.ui->sel()].source == SRC_WORLD, "chosen, three bars gives it to the lane and brings its own knobs");

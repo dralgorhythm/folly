@@ -13,6 +13,7 @@
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
 #include "engines/Registry.h"
+#include "fx/lane/LaneFx.h"
 
 using namespace app;
 
@@ -110,6 +111,72 @@ void instrument() {
     ok(play(wave(MTGT_PITCH, 700), core::unit::String) == string, "STRING does not bend");
 }
 
+// The lane's own effects (#1240): a mover reaches the WET and every point of each, and follows its effect to another place.
+std::vector<float> withSlots(const Mover& m, const fx::lane::Settings& slots) {
+    static Project pj;
+    makeDemo(pj);
+    const int lane = laneOf(pj, core::unit::Drum);
+    pj.sounds[lane].movers[1] = m;
+    pj.sounds[lane].slots = slots;
+    Transport tp;
+    auto* inst = new audio::Instrument;
+    inst->init(kRate, pj, tp, lib());
+    tp.playing = 1;
+    tp.playGen = 1;
+    std::vector<float> out;
+    float l[kBlock], r[kBlock];
+    for (int b = 0; b < 2800; ++b) {   // two seconds
+        inst->beginBlock();
+        inst->render(l, r, kBlock);
+        out.insert(out.end(), l, l + kBlock);
+        out.insert(out.end(), r, r + kBlock);
+    }
+    delete inst;
+    return out;
+}
+fx::lane::Settings holding(core::UnitId effect, int record, int wet) {
+    fx::lane::Settings s{};
+    s.rec[record].effect = effect;
+    if (const fx::lane::EffectDesc* d = fx::lane::find(effect)) fx::lane::defaults(*d, s.rec[record].v);
+    s.rec[record].v[fx::lane::WET] = (int16_t)wet;
+    return s;
+}
+void slots() {
+    for (int e = 0; e < fx::lane::count(); ++e) {
+        const fx::lane::EffectDesc& d = *fx::lane::at(e);
+        const int record = e % cap::kLaneFx;
+        const fx::lane::Settings on = holding(d.id, record, 500), shut = holding(d.id, record, 0);
+        const std::vector<float> still = withSlots(Mover{}, on), dry = withSlots(Mover{}, shut);
+        for (int k = 0; k < kSlotReach; ++k) {
+            const std::vector<float> w = withSlots(wave(slotTarget(record, k), 700), on);
+            if (k && d.points[k - 1].value == fx::lane::kNoValue) { ok(w == still, "a point the effect lacks moves nothing"); continue; }
+            if (w == still) printf("  %s point %d\n", d.name, k);
+            ok(w != still, "a wave reaches a lane effect");
+        }
+        ok(withSlots(wave(slotTarget(record, 0), 700), shut) != dry, "a wave opens a WET that stands at 0");
+        ok(withSlots(wave(slotTarget((record + 1) % cap::kLaneFx, 0), 700), on) == still, "one on an empty place moves nothing");
+        fx::lane::Settings other = on;
+        other.swap(0, 2);
+        ok(withSlots(wave(slotTarget(record, 0), 700), other) != withSlots(Mover{}, other), "in another place the effect keeps its mover");
+    }
+    const core::UnitId later = 60000;   // count-ok: an id no build has
+    ok(withSlots(wave(slotTarget(0, 0), 700), holding(later, 0, 500)) == withSlots(Mover{}, holding(later, 0, 500)), "an effect this build lacks: still, and kept");
+
+    static Project pj;
+    makeProject(pj, engines::paramsOf);
+    Mover* m = pj.sounds[2].movers;
+    putLaneEffect(pj, 2, 1, holding(core::unit::LaneChorus, 1, 500).rec[1]);
+    m[0] = wave(slotTarget(1, 0), 500);
+    m[1] = wave(slotTarget(0, 0), 500);
+    m[2] = wave(MTGT_FILTER, 500);
+    putLaneEffect(pj, 2, 1, holding(core::unit::LaneChorus, 1, 900).rec[1]);
+    ok(m[0].source != MSRC_OFF, "another value of the same effect keeps its mover");
+    putLaneEffect(pj, 2, 1, holding(core::unit::LaneDelay, 1, 500).rec[1]);
+    ok(m[0].source == MSRC_OFF && m[1].source != MSRC_OFF && m[2].source != MSRC_OFF, "another effect takes its movers away, and no others");
+    ok(opensSlots(m) == 1, "the first record's WET is opened");
+    ok(!ofSound(m[1]) && ofSound(m[2]), "a mover on the lane's effect stays with the lane when its sound changes");
+}
+
 // The governor counts an effect a mover alone sends to.
 void counted() {
     static Project pj;
@@ -195,6 +262,7 @@ int main() {
     fromList();
     eachNote();
     instrument();
+    slots();
     printf("mover lanes: %d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
 }
