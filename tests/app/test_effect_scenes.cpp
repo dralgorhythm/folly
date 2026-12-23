@@ -105,7 +105,8 @@ int main() {
         c.coarse = 0.6f;
         c.held = 4.0f;
         Place p("ricehill", 1, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::riceHill(cv, h, c, m); });
-        turnAll(p, {{"BITS", &c.coarse, 0.0f, 1.0f}, {"RATE", &c.held, 1.0f, 64.0f, true}, {"DRIVE", &c.drive, 0.0f, 1.0f}, {"TONE", &c.corner, 20000.0f, 700.0f, true}, {"WET", &c.wet, 0.0f, 1.0f}});
+        turnAll(p, {{"BITS", &c.coarse, 0.0f, 1.0f}, {"RATE", &c.held, 1.0f, 64.0f, true}, {"DRIVE", &c.drive, 0.0f, 1.0f}, {"TONE", &c.corner, 20000.0f, 700.0f, true}, {"WET", &c.wet, 0.0f, 1.0f},
+                    {"CRUSH-CUT", &c.lowCut, 20.0f, 1200.0f, true}});
         CHECK(p.used < 34u * 1024u, "CRUSH leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
     {
