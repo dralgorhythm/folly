@@ -79,8 +79,9 @@ inline uint8_t opensSlots(const Mover* m) {
 inline void clearSlotMovers(Mover* m, int record) {
     for (int i = 0; i < cap::kMovers; ++i) if (isSlotTarget(m[i].target) && slotRecord(m[i].target) == record) m[i] = Mover{};
 }
-// Part of the sound itself: a wave, or what a hand does. A World's readings and the bar's belong to the song it plays in, so a preset has none.
-constexpr bool ofSound(const Mover& m) { return m.source != MSRC_OFF && (m.source < MSRC_WORLD || m.source >= MSRC_VEL); }
+// Part of the sound itself: a wave, or what a hand does. A World's readings and the bar's belong to the song it plays in, and the effects to the lane, so a
+// preset has no mover on either.
+constexpr bool ofSound(const Mover& m) { return m.source != MSRC_OFF && !isSlotTarget(m.target) && (m.source < MSRC_WORLD || m.source >= MSRC_VEL); }
 // Another sound comes to a lane: `own`, the movers it brings, in place of those of the sound that was there. The song's stay where they are, and with no
 // slot left the last of `own` are dropped.
 inline void bringMovers(Mover lane[cap::kMovers], const Mover own[cap::kMovers]) {

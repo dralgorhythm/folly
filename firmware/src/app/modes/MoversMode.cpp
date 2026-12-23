@@ -1,6 +1,7 @@
 #include "app/modes/MoversMode.h"
 
 #include <math.h>
+#include <string.h>
 
 #include "app/FxParams.h"
 #include "app/ListenFrom.h"
@@ -86,7 +87,7 @@ void MoversMode::targetName(uint8_t target, Text& out) const {
     if (target < cap::kListenPoints) out.add(pt && pt[target].name ? pt[target].name : "-");
     else if (target >= MTGT_SEND_A && target < kMoverTargetsEnd) { const int s = target - MTGT_SEND_A; out.add(fxDef(FX_SLOTS, s).list[clampi(p_.project().fx.slots[s], 0, SLOT_EFFECTS - 1)]); }
     else if (target >= MTGT_PITCH && target < MTGT_SEND_A) out.add(kNames[target - MTGT_PITCH]);
-    else if (const core::ParamDef* def = slotDef(target)) out.add(fx::lane::find(p_.sound().slots.rec[slotRecord(target)].effect)->name).ch(' ').add(def->name);
+    else if (const core::ParamDef* def = slotDef(target)) out.add(fx::lane::find(p_.sound().slots.rec[slotRecord(target)].effect)->name).ch(' ').add(strcmp(def->name, "FEEDBACK") ? def->name : "FDBK");   // (CHORUS FEEDBACK has no room on a knob)
     else out.ch('-');
 }
 
@@ -201,7 +202,7 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
     if (c.bar < 0.0f) { c.dis = true; c.why = b.id == Depth ? Toast::SoundLacksIt : Toast::OnlyAWave; }
     switch (b.id) {
         case Depth:
-            if (face_ == ALL) { Text to; targetName(m.target, to); c.label.add("TO ").add(to.c_str()); }
+            if (face_ == ALL) { Text to; targetName(m.target, to); c.label.add(m.target < MTGT_SLOT ? "TO " : "").add(to.c_str()); }   // (an effect and its knob fill the label)
             else c.label.add("DEPTH");
             if (c.dis) c.value.ch('-');
             else depthText(m, c.value);

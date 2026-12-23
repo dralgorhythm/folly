@@ -26,6 +26,7 @@
 #include "app/modes/FxMode.h"
 #include "app/modes/ProjectMode.h"
 #include "app/modes/StepMode.h"
+#include "fx/lane/LaneFx.h"
 
 using namespace app;
 
@@ -357,6 +358,19 @@ int main() {
         ok(value(3) == "SQUARE" && label(4) == "WIDTH" && value(4) == "50%", "a square's SKEW is its WIDTH");
         for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 0), 1);
         ok(s.movers[0].target == 3 && value(0) == engines::find(s.engine)->listen[3].name, "TO ends with the engine's own points, by name");
+        {   // ... and with those of the effects the lane holds, each with the names of its page
+            fx::lane::Record& held = s.slots.rec[1];
+            held.effect = core::unit::LaneRoom;
+            fx::lane::defaults(*fx::lane::find(held.effect), held.v);
+            std::string all;
+            for (int i = 0; i < 100; ++i) { const uint8_t was = s.movers[0].target; mm.apply(bindAt(mm, 0), 1); if (s.movers[0].target != was) all += value(0) + ", "; }
+            ok(all == "ROOM WET, ROOM DECAY, ROOM DAMP, " && s.movers[0].target == slotTarget(1, 2), "then what the lane's effects have: " + all);
+            held = fx::lane::Record{};
+            ok(value(0) == "-", "the effect gone, there is nothing to name");
+            mm.apply(bindAt(mm, 0), -1);
+            ok(value(0) != "-", "and TO leads back to what is there: " + value(0));
+            for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 0), 1);
+        }
         mm.apply(bindAt(mm, 3), audio::kWaves + kListenZeroFrom - 4);   // from SQUARE to the first of world zero's
         ok(s.movers[0].source == MSRC_ZERO && value(3) == "BAR" && label(2) == "FOLLOW", "a reading follows, it has no RATE");
         ok(value(2) != "SMOOTH", "a point that only takes a value per hit never says SMOOTH");

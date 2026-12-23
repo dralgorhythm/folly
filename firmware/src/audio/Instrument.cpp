@@ -377,7 +377,7 @@ void Instrument::syncParts() {
         if (whole) desc_[i] = partDesc(*pj_, i, sound(i));
         else recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
         if (whole || ((slotsMoved_ >> i) & 1)) {
-            fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i), app::opensSlots(sound(i).movers));
+            fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i), slotOpened_[i]);
             for (int k = 0; k < cap::kLaneFx; ++k) if ((offOf(i) >> k) & 1) u.full[k] = u.lite[k] = 0.0f;
             cost::setSlots(desc_[i], u.full, u.lite);
         }
@@ -1088,6 +1088,8 @@ void Instrument::laySlots() {
     for (uint32_t m = binding_ > 0 ? (1u << kSounds) - 1 : res_.takeSlotsTouched() | 1u << slotTurn_; m; m &= m - 1) {
         const int l = __builtin_ctz(m);
         fx::lane::Settings s = pj_->sounds[l].slots;
+        const uint8_t opened = app::opensSlots(pj_->sounds[l].movers);
+        if (opened != slotOpened_[l]) { slotOpened_[l] = opened; slotsMoved_ |= 1u << l; }   // (its effect counts from here on)
         res_.laySlots(l, s);   // (what a step holds)
         setLaneFx(l, s);
     }
