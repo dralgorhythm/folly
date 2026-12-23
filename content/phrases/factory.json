@@ -63,6 +63,6 @@
 {"id": 61, "name": "BOUNCE BASS", "kind": "bass", "pole": "Glitch", "for": "S22", "hits": "X..xX..xX..xX..x", "notes": [0, 3, 0, 3, -1, 2, 0, 3], "gate": 12},
 {"id": 62, "name": "PERC 10", "kind": "perc", "pole": "Glitch", "hits": "2.x.4..x.x"},
 {"id": 63, "name": "ROLL OUT", "kind": "snare", "pole": "Glitch", "hits": "x.x.x.x.22224444"},
-{"id": 64, "name": "CHIP ARP", "kind": "arp", "pole": "Glitch", "hits": "xxxxxxxxxxxxxxxx", "notes": [0, 1, 2, 3, 4, 3, 2, 1], "gate": 8},
+{"id": 64, "name": "CHIP ARP", "kind": "arp", "pole": "Glitch", "for": "S26", "hits": "xxxxxxxxxxxxxxxx", "notes": [0, 1, 2, 3, 4, 3, 2, 1], "gate": 8},
 {"id": 65, "name": "ROUNDABOUT", "kind": "lead", "pole": "Haunt", "for": "S13", "hits": "x_____x_x___x______.x_x_x___x___x_____x_x__________.x_x_x_____..", "notes": [4, 2, 1, 0, 4, 5, 4, 3, 2, 0, 4, 2, 3, 1]}
 ]}

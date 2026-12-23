@@ -31,7 +31,7 @@ constexpr int kSides = 2;
 struct State {
     int32_t w;
     float sr;
-    float base, baseTo, sweep, sweepTo, width, widthTo, fb, fbTo, tone, toneTo, cut;   // samples; cycles for the width
+    float base, baseTo, sweep, sweepTo, width, widthTo, fb, fbTo, tone, toneTo, cut, cutTo;   // samples; cycles for the width
     float inc, phase;
     float back[kSides];   // where each side read last
     float hp, lp[kSides];
@@ -50,11 +50,11 @@ void set(void* p, const int16_t* v, float) {
     s.widthTo = (float)v[WIDTH] * 0.0005f * (flange ? 0.5f : 1.0f);
     s.fbTo = (float)v[FEEDBACK] * 0.001f * (flange ? 0.92f : 0.7f);
     s.toneTo = corner(expo(v[TONE], 1000.0f, 18000.0f), s.sr);
-    s.cut = corner(expo(v[LOW_CUT], 20.0f, 1000.0f), s.sr);
+    s.cutTo = corner(expo(v[LOW_CUT], 20.0f, 1000.0f), s.sr);
     s.inc = expo(v[RATE], 0.05f, 8.0f) / s.sr;
     if (!s.set) {
         s.set = true;
-        s.base = s.baseTo; s.sweep = s.sweepTo; s.width = s.widthTo; s.fb = s.fbTo; s.tone = s.toneTo;
+        s.base = s.baseTo; s.sweep = s.sweepTo; s.width = s.widthTo; s.fb = s.fbTo; s.tone = s.toneTo; s.cut = s.cutTo;
         s.back[0] = s.back[1] = s.base;
     }
 }
@@ -66,21 +66,23 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.base += ease * (s.baseTo - s.base);
     s.sweep += ease * (s.sweepTo - s.sweep);
     s.width += ease * (s.widthTo - s.width);
-    s.fb += ease * (s.fbTo - s.fb);
     s.tone += ease * (s.toneTo - s.tone);
+    s.cut += ease * (s.cutTo - s.cut);
     s.phase += s.inc * (float)n;
     if (s.phase >= 1.0f) s.phase -= 1.0f;
     const float inv = 1.0f / (float)n;
     const float toA = fmaxf(s.base + s.sweep * lean::fastSinCycles(s.phase), 2.0f), toB = fmaxf(s.base + s.sweep * lean::fastSinCycles(s.phase + s.width), 2.0f);
     const float da = (toA - s.back[0]) * inv, db = (toB - s.back[1]) * inv;
     float ba = s.back[0], bb = s.back[1], hp = s.hp, la = s.lp[0], lb = s.lp[1], pk = 0.0f;
-    const float cut = s.cut, tone = s.tone, fb = s.fb;
+    const float cut = s.cut, tone = s.tone, dfb = ease * inv * (s.fbTo - s.fb);
+    float fb = s.fb;
     const int w = s.w;
     for (int i = 0; i < n; ++i) {
         const float x = 0.5f * (l[i] + r[i]);
         hp += cut * (x - hp);
         ba += da;
         bb += db;
+        fb += dfb;
         const int ia = (int)ba, ib = (int)bb;
         const float fa = ba - (float)ia, ff = bb - (float)ib;
         const int pa = w + i - ia, pb = w + i - ib;
@@ -93,19 +95,19 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         or_[i] = lb;
     }
     s.back[0] = toA; s.back[1] = toB;
-    s.hp = hp; s.lp[0] = la; s.lp[1] = lb;
+    s.fb = fb; s.hp = hp; s.lp[0] = la; s.lp[1] = lb;
     s.w = (w + n) & kMask;
     return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1]);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float cost(const int16_t*) { return 1.0f; }   // an estimate, on the high side, until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.8f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW CUT
-    {"TWO PLAYERS", {400, CHORUS, 400, 250, 550, 0, 700, 800, 500}},   // count-ok: values, as the rows below
-    {"WIDE EYES", {500, CHORUS, 280, 550, 600, 100, 1000, 850, 400}},
-    {"SEASICK", {650, CHORUS, 400, 1000, 800, 200, 600, 650, 300}},
-    {"GLASS EDGE", {500, FLANGER, 720, 300, 350, 600, 800, 950, 500}},
+    {"TWO PLAYERS", {350, CHORUS, 400, 250, 550, 0, 700, 800, 500}},   // count-ok: values, as the rows below
+    {"WIDE EYES", {600, CHORUS, 250, 700, 700, 100, 1000, 850, 400}},
+    {"GLASS EDGE", {550, FLANGER, 720, 450, 300, 700, 800, 950, 500}},
+    {"SEASICK", {800, CHORUS, 430, 1000, 900, 250, 600, 650, 300}},
 };
 
 }  // namespace

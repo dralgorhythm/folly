@@ -588,6 +588,51 @@ static void testSave() {
     FxSettings fx;
     defaultFx(fx);
     ok(applyPresetFx(fx, 0, 1000) && fx.send[0][0] == 40 && fx.send[0][1] == 20 && fx.amp[0][0] == 2, "and its effects");
+    // a sound that moves by itself (W100)
+    {
+        PresetRecord mv = makeRec(0, "Moving", 4, 3);
+        mv.movers[0] = {moverWave(audio::Wave::Sine), 2, 1, 0, 480, -550, 100, 250, 300};
+        mv.movers[2] = moverOn(MSRC_VEL, MTGT_FILTER, -700);
+        int at = -1;
+        ok(presetSave(mv, -1, at) == PresetSave::Ok && st.files["1001 Moving.PRS"].data.size() == (size_t)kPresetMoving, "a sound with movers is saved with them");
+        freshLibrary();
+        ok(!presetsOpen(st).rebuilt, "(the index lists it)");
+        Mover on[cap::kMovers] = {{moverWave(audio::Wave::Saw), 1, 0, 0, 200, 96, 0, 0, 0}, moverOn(moverWorld(0, 1), 0, 300), {}, moverOn(MSRC_VALUE, 1, 5)};
+        ok(presetLoad(at) && presetLoad(1000), "both load");
+        applyPresetMovers(on, at);
+        ok(!memcmp(&on[0], &mv.movers[0], sizeof on[0]) && on[1].source == moverWorld(0, 1) && !memcmp(&on[2], &mv.movers[2], sizeof on[2]) && on[3].source == MSRC_OFF,
+           "loading brings its own, takes the last sound's away and leaves the song's World where it was");
+        ok(presetLoad(at) && applyPresetSound(core::unit::Prism, pg, col, at) && soundIsPreset(core::unit::Prism, pg, col, on, at), "and the lane plays the preset as it is");
+        on[0].depth = 100;
+        ok(!soundIsPreset(core::unit::Prism, pg, col, on, at), "a mover turned is a change");
+        on[0].source = MSRC_OFF;
+        ok(!soundIsPreset(core::unit::Prism, pg, col, on, at), "and so is one switched off");
+        applyPresetMovers(on, 1000);
+        ok(on[0].source == MSRC_OFF && on[1].source == moverWorld(0, 1) && on[2].source == MSRC_OFF, "a sound with none takes them away");
+        Mover full[cap::kMovers];
+        for (Mover& m : full) m = moverOn(moverWorld(1, 0), 0, 100);
+        full[3] = {};
+        applyPresetMovers(full, at);
+        ok(full[2].source == moverWorld(1, 0) && !memcmp(&full[3], &mv.movers[0], sizeof full[3]), "with one slot free the first of them comes");
+        // replaced by one that stands still: the file is shorter, and the index follows
+        PresetRecord still = makeRec(0, "Moving", 4, 3);
+        ok(presetSave(still, at, at) == PresetSave::Ok && st.files["1001 Moving.PRS"].data.size() == (size_t)kPresetSize, "one that stopped moving is saved short");
+        freshLibrary();
+        ok(!presetsOpen(st).rebuilt && presetLoad(at), "the index follows it");
+        std::vector<uint8_t> f(kPresetMoving);
+        PresetRecord back;
+        mv.id = 1001;
+        ok(presetFileOf(mv, f.data()) == f.size() && parseBytes(f, &back) == PresetParse::Ok && !memcmp(back.movers, mv.movers, sizeof back.movers), "round trip");
+        f[260] ^= 1;
+        ok(parseBytes(f) == PresetParse::Crc, "a damaged one is refused");
+        f[260] ^= 1;
+        f[kPresetOffMovers] = 200;
+        refix(f);
+        ok(parseBytes(f, &back) == PresetParse::Ok && !back.moves(), "a count that can't be is no movers");
+        st.files.erase("1001 Moving.PRS");
+        freshLibrary();
+        presetsOpen(st);
+    }
     // names with characters a file name cannot have
     PresetRecord odd = makeRec(0, "A/B:C*D?E", 1, 1);
     ok(presetSave(odd, -1, id) == PresetSave::Ok && id == 1001 && st.files.count("1001 A_B_C_D_E.PRS") == 1, "odd characters become '_' in the file name only");

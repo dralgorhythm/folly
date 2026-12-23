@@ -1,0 +1,1 @@
+| 2026-12-23 | A lane key on MIX is silent while the song plays | It picks its lane without a hit, and with REC on nothing is written. While nothing plays it is heard, as since PR 1225. Key map, manual | Lanes are held there to turn LEVEL together, and each key struck its lane over the song, and into it with REC on | Review finding, issue 1256; the coordinator chose the repair |

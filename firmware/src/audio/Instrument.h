@@ -329,6 +329,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
     uint32_t laneGen_[app::kSounds] = {};   // moves when a sound's values or the banks move: its lane recompiles
     MoverHost movers_;                      // each lane's four movers (W100), once a block: into its ModIn, its COLOUR and its sampler
+    uint32_t parted_ = 0;                   // the lanes with a note that goes its own way (EngineLanes::partNotes)
     uint32_t moving_ = 0;                   // the lanes they moved in the last block
     core::Tick moverTick_ = 0;              // where the song was: a stopped song's waves hang there
     float moverPart_ = 0.0f;
@@ -364,6 +365,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float startRoom_ = 1e9f;         // what this block's note starts may cost, in voice units; no limit without a load to read
     float startsCost_ = 0.0f;        // what the last block's starts took of it, and will not again
     float waitUnits_ = 0.0f;         // what the notes that wait will add to every block once they sound
+    float fxAsleep_ = 0.0f, fxUnits_ = 0.0f, fxWas_ = 0.0f;   // units: the effects asleep at the last block's notes, and what the section took in the last two blocks
     float stepUnits_ = 0.0f;         // the dearest step line of late: spentUnits
     uint32_t blockFrom_ = 0;         // the cycle this block began at
     int samplersIn_ = 0;             // the sampler's voices at the last block's end
