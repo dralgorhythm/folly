@@ -112,6 +112,8 @@ To put a song on the shelf, open {{key:PROJECTS}} and hold {{key:SHIFT}} while y
 
 Home is where you play. Each row is a lane, with its hits from left to right.
 
+What you turn, you see. A light runs along the embers at the top once a bar, faster with `TEMPO`. `SWING` pushes every second step late, on every row. `ENERGY` stokes the embers, and `MAIN` lets them and every hit sink. On the lane you picked, `LEVEL` lights the row, `FILTER` takes that light from the top or the foot, and the bright spot is `ROOT`: low notes left, high notes right.
+
 {{knobs:HOME}}
 
 - A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound. It does the same on the sound pages, on {{key:LISTEN}}, {{key:FX}} and {{key:SOUNDS}}, so you can turn a knob and hear it with the song stopped.
