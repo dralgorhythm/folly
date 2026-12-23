@@ -58,6 +58,7 @@ constexpr UnitId Forge = 42;      // AMP
 constexpr UnitId CiderPress = 43; // COMP, and its cast
 constexpr UnitId SunField = 44;   // PUMP, and its cast
 constexpr UnitId Fountains = 45;  // EQ
+constexpr UnitId Lavender = 46;   // PHASER
 constexpr UnitId LaneAmp = 47;   // fx/lane/Amp.cpp: an effect a lane holds, as LaneDelay
 }  // namespace unit
 

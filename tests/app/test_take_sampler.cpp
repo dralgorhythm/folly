@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "TakeRig.h"
+#include "app/OldLfo.h"
 #include "app/Looper.h"
 
 using namespace takerig;
@@ -133,11 +134,16 @@ void takerig::testSamplerKnobs() {
         for (int i = 0; i < kLanePages * kParamsPerPage; ++i) {
             const KnobRange range = samplerRange(i);
             if (!range.known) continue;
+            int face = kLanePageIds[i / kParamsPerPage], knob = i % kParamsPerPage;
+            if (face == PG_MOD) {   // (two of the old MOD page's are on FILTER, the others on none)
+                if (isOldLfo(core::unit::Sampler, i)) continue;
+                face = PG_SFLT; ++knob;
+            }
             Rig r; looped(r, wave);
-            r.rec(); page(r, kLanePageIds[i / kParamsPerPage]); r.to(4);
+            r.rec(); page(r, face); r.to(4);
             const int was = value(r, i);
-            r.ui->turn(i % kParamsPerPage, 1);
-            if (value(r, i) == was) r.ui->turn(i % kParamsPerPage, -1);
+            r.ui->turn(knob, 1);
+            if (value(r, i) == was) r.ui->turn(knob, -1);
             const int now = value(r, i);
             r.to(20); r.stop(); r.rest(600);
             const std::string name = pageDef(kLanePageIds[i / kParamsPerPage]).p[i % kParamsPerPage].name;
@@ -146,6 +152,6 @@ void takerig::testSamplerKnobs() {
             if (now == was || value(r, i) != was || back != now) bad += " " + name + " " + std::to_string(was) + ">" + std::to_string(now) + ", played " + std::to_string(back) + ", home " + std::to_string(value(r, i)) + ";";
             else ++kept;
         }
-        ok(kept == 47 && bad.empty(), "a sampler's knobs in a take: " + std::to_string(kept) + bad);
+        ok(kept == 42 && bad.empty(), "a sampler's knobs in a take: " + std::to_string(kept) + bad);
     }
 }

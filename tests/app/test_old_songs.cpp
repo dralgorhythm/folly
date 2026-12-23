@@ -217,7 +217,7 @@ void oldEffects() {
     ok(load(f) && back->fx.punch[kPunchAmount] == 104, name, "PUNCH as it was turned today");
     ok(cutLastByte(f, "FX  ") && load(f) && back->fx.punch[kPunchAmount] == 118, name, "and further out from the build before");
 
-    namespace pr = engines::prism;   // PRISM's own LFO becomes a mover (app/PrismLfo.h), and stays one through the next save
+    namespace pr = engines::prism;   // PRISM's own LFO becomes a mover (app/OldLfo.h), and stays one through the next save
     makeNewProject(*punched);
     Sound& so = punched->sounds[0];
     makeSound(so, core::unit::Prism, engines::paramsOf);
