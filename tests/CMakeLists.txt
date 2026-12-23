@@ -473,6 +473,13 @@ with_engines(scenes_test)
 target_compile_options(scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME scenes COMMAND scenes_test)
 
+# A quick turn on MIX goes further (firmware/src/app/QuickTurn.h): turned through the board's own knob reader, at a hand's speeds.
+add_executable(quick_turn_test app/test_quick_turn.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(quick_turn_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(quick_turn_test)
+target_compile_options(quick_turn_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME quick_turn COMMAND quick_turn_test)
+
 # The pages beside MIX: their faces, every knob, MODEL, TIME, RESET and the lane's share
 add_executable(mix_pages_test app/test_mix_pages.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(mix_pages_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
