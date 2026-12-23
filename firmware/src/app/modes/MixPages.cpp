@@ -83,6 +83,7 @@ void MixPages::title(Text& t) const {
     }
     t.add(name());
     if (models()) if (const char* const m = modelName(model()); strcmp(m, name())) t.add(GLYPH_DOT).add(m);
+    if (page_ == Eq) return;   // its upper row is the lane's
     t.add(page_ == SendA || page_ == SendB ? GLYPH_DOT "EVERY LANE" : GLYPH_DOT "EVERYTHING");
 }
 
