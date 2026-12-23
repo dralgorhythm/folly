@@ -119,7 +119,7 @@ void press(const State& s, const Stutter& to, uint8_t* px) {
             const int i = (int)at & (kPlaces - 1);
             const float top = tops[i] + (at - floorf(at)) * (tops[i + 1] - tops[i]), shine = fabsf(wrapped(a - 0.147f + 0.25f, 0.5f) - 0.25f);
             const bool held = s.held[i] > 127, now = held && (int)((float)s.beat[i] * (1.0f / 256.0f) / to.every) == s.caught;
-            if (d > kFirst && d < top) own[y * kSheetW + x] = which[i], ink = d < kFirst + 0.35f * (top - kFirst) ? (now ? NOW_IN : OPEN_IN) : d > kFirst + 0.70f * (top - kFirst) ? (now ? NOW_EDGE : held ? HELD_EDGE : OPEN_EDGE) : now ? NOW : held ? HELD : OPEN;
+            if (d > kFirst && d < top) own[y * kSheetW + x] = which[i], ink = d < fminf(kFirst + 0.35f * (top - kFirst), 0.52f) ? (now ? NOW_IN : OPEN_IN) : d > kFirst + 0.70f * (top - kFirst) ? (now ? NOW_EDGE : held ? HELD_EDGE : OPEN_EDGE) : now ? NOW : held ? HELD : OPEN;
             else if (d > 0.955f) ink = held ? (now ? NOW : HELD) : RIM;   // (a strip of tape round the edge where a catch is)
             else ink = shine < 0.010f ? SHEEN : shine < 0.020f || (int)(d * 22.0f) % 3 == 0 ? GROOVE : DISC;   // count-ok: a groove every so far
         }
@@ -235,11 +235,11 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     const uint32_t plain = mix(lane, 0x1e2234, 128), edge = mix(lane, 0x5c5c6c, 128);
     const float now = fmaxf(s.glow, s.lit) * s.wet, held = s.lit * s.wet;
     const auto bright = [](uint32_t to_, uint32_t from, float q) { return mix(to_, from, nearest(8.0f * q) * 255 / 8); };   // count-ok: in eighths
-    const uint32_t shine = mix(0xfffae2, 0xd67038, nearest(255.0f * s.tone));
+    const uint32_t shine = mix(mix(0xfffae2, lane, 140), 0xd67038, nearest(255.0f * s.tone));   // (white tips would be a saw)
     const uint32_t inks[kInks] = {0, 0, 0, 0, 0x0e0c12, 0x1a1a24, 0x242430, 0x42424e, 0x34364a, 0xd6c496, 0x964634, bright(lane, plain, held), bright(shine, edge, held), plain, edge, mix(plain, 0x1a1a24, 150)};
-    r.hash = 2166136261u;
-    for (int i = 0; i < kInks; ++i) r.pal[i] = rgb565(inks[i]), r.hash = (r.hash ^ r.pal[i]) * 16777619u;
-    for (int i = 0; i < kSheetW * kSheetH / 2; ++i) r.hash = (r.hash ^ sheet[i]) * 16777619u;
+    r.live = true;
+    ++r.hash;   // another picture
+    for (int i = 0; i < kInks; ++i) r.pal[i] = rgb565(inks[i]);
     cv.figure(kLeft * kPx, kTop * kPx, kSheetW, kHigh, r, 0, 1, bright(lane, plain, now), bright(shine, edge, now));
     stands(kArm, 198.0f, 94.0f, 0, 0);
 
