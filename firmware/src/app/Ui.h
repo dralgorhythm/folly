@@ -224,6 +224,10 @@ class Ui : public Panel, public ViewSource {
     int deleteAsked() const { return deleteAsked_; }   // the slot CLEAR is asking about, -1: none
     int browseCat() const override { return browseMode_.cat(); }
     void browseReselect(int id) override { browseMode_.show(id); }
+#if DBOY_FINDS
+    void soundKept(int part) override { finds_.soundKept(part); }
+    void kitPosted() override { finds_.kitPosted(); }
+#endif
     const BrowseMode& browse() const { return browseMode_; }
     uint32_t heardAgeMs() const { return clock_.nowMs() - browseMode_.heardAt(); }       // since SOUNDS put a sound on trial
     int trying() const { return trying_; }                                             // the lane that plays a sound of SOUNDS on trial (-1: none)
@@ -386,6 +390,7 @@ class Ui : public Panel, public ViewSource {
     Str<16> leftName_;   // the song a load leaves with changes that no save holds
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
     SongNeed songNeeds(const Project& next, int ground, bool row) const;
+    void songStages();
     void saysUnread(int slot);   // why that slot could not be read
     void songCalledOff();   // the one that waits gives up its bar line
     void songKits();

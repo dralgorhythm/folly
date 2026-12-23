@@ -33,6 +33,7 @@ constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long a
 constexpr uint32_t kMapPartMs = 34;    // between two parts of the panel map: a frame
 constexpr uint32_t kPeekMs = 3000;     // SHIFT or HAND tapped and nothing else: its picture stays this long, or until the next touch
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
+constexpr int kOctave = 12;   // semitones: a click of ROOT on a lane that follows the key
 constexpr int kMixLaneKnobs = 4;   // MIX: the top row is the lane's, the bottom the whole mix
 constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
 
@@ -122,6 +123,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
         case B::None: c.dis = true; c.why = Toast::NothingOnKnob; break;
         case B::Root:
             if (smp) browser_.cell(pickFor(PickLane), c);
+            else if (noteLane()) { c.label.add("ROOT"); noteName(c.value, laneTonic(ln.root, pj_.key), pj_); c.tag.add("OCTAVE"); }   // the key says which note
             else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root, pj_); }
             break;
         case B::Folder: {
@@ -504,7 +506,12 @@ float Ui::placeOf(const Bind& b, float* stop) const {
         return p;
     }
     switch (b.id) {   // the limits are apply()'s
-        case B::Root: return isSamplerPart(ps.sel) ? -1.0f : at(ln.root, lim::kRoot.lo, lim::kRoot.hi);   // (a sample knob's place is its cell's bar: below 0 here means no samples)
+        case B::Root: {
+            if (isSamplerPart(ps.sel)) return -1.0f;   // (a sample knob's place is its cell's bar: below 0 here means no samples)
+            const float p = at(ln.root, lim::kRoot.lo, lim::kRoot.hi);
+            if (stop && noteLane()) *stop *= (float)kOctave;
+            return p;
+        }
         default: return -1.0f;
     }
 }
@@ -524,7 +531,10 @@ void Ui::apply(const Bind& bd, int d) {
     switch (bd.id) {
         case B::Root:
             if (isSamplerPart(ps.sel)) pickTurn(pickFor(PickLane), sg);
-            else ln.root = (uint8_t)clampi(ln.root + d, lim::kRoot.lo, lim::kRoot.hi);
+            else if (noteLane()) {   // the key picks the note and ROOT its octave (app/Theory.h laneTonic), so a click is an octave: eleven of twelve would change nothing
+                const int to = ln.root + sg * kOctave;
+                if (to >= lim::kRoot.lo && to <= lim::kRoot.hi) ln.root = (uint8_t)to;
+            } else ln.root = (uint8_t)clampi(ln.root + d, lim::kRoot.lo, lim::kRoot.hi);
             break;
         case B::Folder: pickFolderTurn(pickFor(arg), sg); break;
         case B::Length:
@@ -1717,6 +1727,8 @@ void Ui::songTick() {
     SongSwapLog& s = tp_.song;
     NextSong& n = nextSong_;
     if (s.settled != s.landed) {   // it landed: the rest of it, a piece a hold, before anything can queue a Ground or play the row
+        if (s.staged) songswap::unstage(*s.stage, *s.other, s.ground < kGrounds ? s.ground : 0, s.row);
+        s.staged = false;
         for (int i = 0; i < songswap::kRestPieces; ++i) {
             const AudioHold hold(engine_);
             songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0, s.row, s.need);
@@ -1756,13 +1768,12 @@ void Ui::songTick() {
     if (!card_.songReady() && tp_.gstep / cap::kStepsPerBar <= n.bar && (left < 0 || pj_.rowLoop)) return;   // (its samples have until the first bar line, or the music would stop)
     Str<40> lab;
     undo_.lands(loadLabel(lab, n.slot, s.other->name), true);
+    const songswap::SongStart start = songswap::startOf(*s.other);
+    s.row = start.row;
+    s.ground = start.ground;
+    songStages();
     {
         const AudioHold hold(engine_);
-        const Project& next = *s.other;
-        const songswap::SongStart start = songswap::startOf(next);
-        s.row = start.row;
-        s.ground = start.ground;
-        s.need = songNeeds(next, s.ground, s.row);
         s.back = false;
         s.posted = (uint8_t)(s.posted + 1);
         tp_.rowNext = RowNext::Loop;
@@ -2233,11 +2244,11 @@ void Ui::undoNow(bool again) {
         n.back = again ? kSongRedo : kSongUndo;
         nextSong_ = n;
         undo_.songTurns(true);
+        tp_.song.ground = tp_.song.left;
+        tp_.song.row = 0;   // (back on the Ground it left, looping: where in its row it was is not kept)
+        songStages();
         {
             const AudioHold hold(engine_);
-            tp_.song.ground = tp_.song.left;
-            tp_.song.row = 0;   // (back on the Ground it left, looping: where in its row it was is not kept)
-            tp_.song.need = songNeeds(*tp_.song.other, tp_.song.ground < kGrounds ? tp_.song.ground : 0, false);
             tp_.song.back = true;
             tp_.song.posted = (uint8_t)(tp_.song.posted + 1);
             tp_.rowNext = RowNext::Loop;
@@ -2320,7 +2331,7 @@ void Ui::undoNow(bool again) {
     if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;   // an undo can lead to a slot that has since gone
     undo_.settled();
 #if DBOY_FINDS
-    finds_.undone(pj_);
+    finds_.undone(pj_, again);
 #endif
     toldLane(t, again, before);
     if (temp_.byPedal()) morphTo(morphAt_);   // (from the homes as they are now)
@@ -2409,6 +2420,9 @@ bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sam
 static const char* hitsFrom(uint8_t src) { return src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A WORLD"; }
 
 void Ui::stepWritten(const StepCore& st) {
+#if DBOY_FINDS
+    finds_.tapped(tp_.pat < kGrounds ? tp_.pat : 0, (int)(&st - pattern().steps), stepOn(st));
+#endif
     if (!(st.flags & kStepOn) || playsOwnSteps(lane())) return;
     say(Toast::NotOnSteps, hitsFrom(lane().source), ps.sel + 1);
 }
@@ -2807,6 +2821,15 @@ bool Ui::playsByHand() const {
 SongNeed Ui::songNeeds(const Project& next, int ground, bool row) const {
     if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) if (next.rowEvents[i].what.kind == core::LandKind::CardLand) return {};
     return songswap::needs(pj_, next, ground);
+}
+// The song that waits is made ready for its line: what the line brings of it, copied to the fast memory (app/SongSwap.h). Before it is posted
+// (nothing else reads any of this until then, so the audio plays on); `ground` and `row` are set.
+void Ui::songStages() {
+    SongSwapLog& s = tp_.song;
+    const int ground = s.ground < kGrounds ? s.ground : 0;
+    s.need = songNeeds(*s.other, ground, s.row);
+    s.staged = s.stage != nullptr;
+    if (s.staged) songswap::stage(*s.stage, *s.other, ground, s.row);
 }
 // The kits a slot of the song may name: asked of the card when a song first names one (the board reads the rest of its kits then).
 void Ui::songKits() {

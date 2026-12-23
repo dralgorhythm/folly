@@ -27,7 +27,8 @@ The integrator holds the order in the issue labelled `queue`; read it before you
 
 - **Hot files:** `app/Sequencer.*`, `app/Transport.h`, `app/Ui.*`, `app/modes/Views.*`, each picture in `tests/app/golden/` (a file, not the folder),
   `tests/play/scripts` and `golden`, `web/www/web-state.js`. Several PRs may be open on one: most don't touch the same lines. The queue's head
-  carries the `right-of-way` label, and `merge_pr.py` holds another PR only when a trial merge says it would put the head in conflict. Say in the
+  carries the `right-of-way` label, and `merge_pr.py` holds another PR only when a trial merge says it would give the head a conflict to put right, also
+  while the head is being repaired. With several heads the lowest number goes first; take a label off to change that. Say in the
   PR which hot files it edits.
 - **A generated file is made again after a merge, never merged by hand:** goldens with `DBOY_UPDATE_GOLDEN=1`, `web-state.js` with
   `tests/build/web_state > web/www/web-state.js`, the manual's facts with `DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test`.
