@@ -19,7 +19,7 @@ per folder so packs and your own samples never write the same file (the device r
 
 src/samples.json: "upstream" {name, repo, commit, licence, author, url}: where every file comes from; "prefix"; "caps" {ROLE: seconds}
 (a sample is cut there with a 20 ms fade); "samples" [{role, name, src, sha256}] (src: the path in the upstream repo; licence and author
-may be given per sample). The cut: fold to mono, 48 kHz, trim silence (sample_prep.py's trim), cap, normalise the peak to -1 dBFS, 16-bit.
+may be given per sample). The cut: fold to mono, 48 kHz, trim silence (sample_prep.py's trim), start a struck sound at its hit (to_attack), cap, normalise the peak to -1 dBFS, 16-bit.
 A sample that plays a note also gives "note" (its root, MIDI) and "cents" (what brings the recording onto that note; VCSL's names count octaves
 two ways, so both are measured), and may give "start", the seconds into the recording where it has begun to speak. It is brought to full scale
 before the trim, tuned, and faded over the last third of a second.
@@ -39,6 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
+LATE_S, STRUCK_S = 0.005, 0.010   # = tools/sample_prep.py's, as the next line's
 RATE, NAME_LEN, SHORT_LIMIT = 48000, 23, 1.5   # = tools/sample_prep.py's (imported only to build: CI's check runs without numpy)
 PACKS = os.path.join(REPO, "content", "packs")
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "folly-packs")
@@ -97,7 +98,7 @@ def wav_bytes(pcm):
 def cut(raw_path, cap):
     import sample_prep as sp
     x, rate = sp.read_wav(raw_path)
-    return pcm_of(sp.trim(sp.resample(x, rate)), cap)
+    return pcm_of(sp.to_attack(sp.trim(sp.resample(x, rate))), cap)
 
 
 def cut_note(raw_path, cap, s):
@@ -109,7 +110,7 @@ def cut_note(raw_path, cap, s):
     if s.get("start"):
         n = sp.RATE // 200
         y[:n] *= sp.np.linspace(0.0, 1.0, n)
-    return pcm_of(sp.trim(y), cap, fade=NOTE_FADE_S)
+    return pcm_of(sp.to_attack(sp.trim(y)), cap, fade=NOTE_FADE_S)
 
 
 def read_source(path, name):
@@ -136,7 +137,7 @@ def made(data, s):
             src[a] = sp.trim(src[a])
     x = sm.make(s["name"], s["make"], src)
     x = x / max(1e-9, float(sp.np.max(sp.np.abs(x))))   # (a quiet recording: the trim's floor is under full scale)
-    return pcm_of(x if s["make"]["kind"] == "break" else sp.trim(x), cap_of(data, s), fade=0 if s["make"]["kind"] == "break" else FADE_S)
+    return pcm_of(x if s["make"]["kind"] == "break" else sp.to_attack(sp.trim(x)), cap_of(data, s), fade=0 if s["make"]["kind"] == "break" else FADE_S)
 
 
 def pcm_of(x, cap, fade=FADE_S):
@@ -258,6 +259,18 @@ def tags_ok(line, s, pcm):
     return f[7:] == ["WHOLE"] * bool(s.get("whole")) and len(f) >= 7 and re.fullmatch(r"-?\d+\.[05]", f[6]) and abs(float(f[6])) <= LEVEL_MAX and f[0] == s["name"] + ".wav" and f[1] == s["role"] and f[2] == (root_of(s) or f[2]) and f[4] == bpm_of(s) and f[5] == "%.3f" % (len(pcm) / 2 / RATE)
 
 
+def late(pcm):
+    """The seconds a struck sound waits before its hit, or 0 (sample_prep.to_attack's rule, without numpy)."""
+    import array
+    a = array.array("h", pcm)
+    if sys.byteorder == "big":
+        a.byteswap()
+    top = max(max(a, default=0), -min(a, default=0))
+    first = next((i for i, v in enumerate(a) if abs(v) > 0.03 * top), 0)
+    hit = next((i for i, v in enumerate(a) if abs(v) > 0.3 * top), 0)
+    return first / RATE if first > LATE_S * RATE and hit - first <= STRUCK_S * RATE else 0
+
+
 def check_pack(d, log=print):
     name = os.path.basename(os.path.normpath(d))
     data = json.load(open(os.path.join(d, "src", "samples.json")))
@@ -294,6 +307,8 @@ def check_pack(d, log=print):
                 total += os.path.getsize(p)
                 if cap_of(data, s) and len(pcm) / 2 > cap_of(data, s) * RATE + 1:
                     errs.append("Sample/%s/%s.wav is %.2f s, over its cap" % (folder, s["name"], len(pcm) / 2 / RATE))
+                if s.get("make", {}).get("kind") != "break" and late(pcm):
+                    errs.append("Sample/%s/%s.wav waits %.0f ms before its hit (tools/sample_pack.py build)" % (folder, s["name"], 1000 * late(pcm)))
                 if tags[k] and not tags_ok(tags[k], s, pcm):
                     errs.append("Sample/%s/TAGS.TXT line %d is not %s.wav's (tools/sample_pack.py build)" % (folder, k + 1, s["name"]))
         cp = os.path.join(d, "CREDITS.TXT")
@@ -454,10 +469,13 @@ def self_test():
         if not check_pack(d, quiet):
             print("sample_pack self-test: NOT reported: a stray file"); missed += 1
         os.remove(os.path.join(d, "Sample", "T KICK", "Stray.wav"))
+        open(os.path.join(d, "Sample", "T KICK", "One.wav"), "wb").write(wav_bytes(bytes(RATE // 25) + pcm[RATE // 25:]))
+        if not check_pack(d, quiet):
+            print("sample_pack self-test: NOT reported: a hit that waits 20 ms"); missed += 1
         open(os.path.join(d, "Sample", "T KICK", "One.wav"), "wb").write(wav_bytes(pcm * 3))
         if not check_pack(d, quiet):
             print("sample_pack self-test: NOT reported: a file over its cap"); missed += 1
-    n = len(plants) + len(made_plants) + 2
+    n = len(plants) + len(made_plants) + 3
     print("sample_pack self-test: %d of %d planted faults reported" % (n - missed, n))
     return 1 if missed else 0
 

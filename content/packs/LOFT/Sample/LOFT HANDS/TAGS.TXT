@@ -22,5 +22,5 @@ Chain Drop.wav	PERC	-	-19.0	-	0.515	-6.0
 Smith Anvil.wav	PERC	-	-29.0	-	0.472	5.5
 Pitchfork.wav	PERC	-	-26.9	-	0.482	2.5
 Iron Last.wav	PERC	-	-22.3	-	0.507	-2.0
-Kettle Tap.wav	PERC	-	-22.2	-	0.557	-2.0
+Kettle Tap.wav	PERC	-	-21.9	-	0.529	-2.0
 Kettle Tap High.wav	PERC	-	-19.2	-	0.583	-4.5
