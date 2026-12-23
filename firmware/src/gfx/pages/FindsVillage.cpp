@@ -50,20 +50,6 @@ Seen seen(const Thing& a) {
     return s;
 }
 
-// Hung by its upper edge, the wind in it: a strip of rows at a time, the lower the further to the side. `rim`: the line round the picked one, drawn first
-void hangs(const Thing& a, const Pose& p, float wind, float far, bool rim = false) {
-    constexpr int kRows = 2;
-    if (!rim && a.picked && a.g >= 1.0f) hangs(a, p, wind, far, true);
-    for (int y = 0; y < p.ink.h; y += kRows) {
-        const int h = p.ink.h - y < kRows ? p.ink.h - y : kRows;
-        const float u = (float)(y + kRows) / (float)p.ink.h;
-        const int off = nearest(far * u * sinf(wind - 1.2f * u));
-        if (!rim) { ink(a, {{p.ink.x, (int16_t)(p.ink.y + y), p.ink.w, (int16_t)h}, {}, p.x, (int16_t)(p.y + y)}, {off, 0}); continue; }
-        const Figure strip{p.flat.x, (int16_t)(p.flat.y + y), p.flat.w, (int16_t)h};
-        for (const Spot d : {Spot{-kPx, 0}, {kPx, 0}, {0, kPx}}) put(a, strip, p.x * kPx + off + d.x, (p.y + y) * kPx + d.y, kFindHalo, 255);
-    }
-}
-
 // A light that goes across the wheat, down its rows
 void ripens(const Thing& a) {
     constexpr int kFar = 150, kBand[] = {17, 7};   // art pixels: from one light to the next; how wide, and its middle
@@ -97,12 +83,13 @@ void around(const Thing& a) {
 }
 
 void there(const Thing& a) {
+    constexpr float kCurl = 1.2f;   // cloth in the wind
     const Look& l = a.look();
-    if (a.i == RUG) { hangs(a, l.poses[0], a.t * 1.7f, 4.0f); return; }
+    if (a.i == RUG) { hangs(a, l.poses[0], a.t * 1.7f, 4.0f, kCurl); return; }
     if (a.i == WASHING) {
         constexpr int kHung = 3;
         ink(a, l.poses[0]);
-        for (int k = 1; k <= kHung; ++k) hangs(a, l.poses[k], a.t * 1.7f + (float)k, 6.0f);
+        for (int k = 1; k <= kHung; ++k) hangs(a, l.poses[k], a.t * 1.7f + (float)k, 6.0f, kCurl);
         return;
     }
     stands(a);

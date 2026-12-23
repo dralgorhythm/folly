@@ -107,7 +107,7 @@ uint8_t fxMaskOf(const Project& pj, uint32_t idleParts) {
     for (int p = 0; p < kSounds; ++p) {
         if ((idleParts >> p) & 1) continue;
         for (int s = 0; s < cap::kSendSlots; ++s)   // a sound's send s feeds the effect in slot s (X10b)
-            if (sendOf(pj, p, s) > 0) m |= kSlotBit[clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1)];
+            if (sendOf(pj, p, s) > 0 || moved(pj.sounds[p].movers, cap::kMovers, (uint8_t)(MTGT_SEND_A + s))) m |= kSlotBit[clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1)];
     }
     if (pj.fx.comp[0] != 0) m |= cost::kFxComp;
     return m;

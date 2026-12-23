@@ -32,7 +32,7 @@ for f in sorted(os.listdir(f"{ROOT}/tests/board/backdrops")):
         shutil.copy(f"{ROOT}/tests/board/backdrops/{f}", f"{out}/FOLLY/BD/bd{units[unit] + 1000 * cast:05d}.nbd")
         nscenes += 1
 if "--finds" in sys.argv:
-    for place in ("beach", "village"):
+    for place in ("beach", "village", "woods", "lake"):
         for cast, over in (("", 0), ("_cast", 1000)):
             shutil.copy(f"{ROOT}/content/art/finds_{place}{cast}.nbd", f"{out}/FOLLY/BD/bd{units['finds' + place] + over:05d}.nbd")
 if "--knock" in sys.argv:   # the shore of a build with DBOY_KNOCK

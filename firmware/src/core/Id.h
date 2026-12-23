@@ -45,10 +45,12 @@ constexpr UnitId Movers = 29;  // the MOD page's place: a lane's four movers (W1
 constexpr UnitId FindsBeach = 30;   // no unit: the number of a picture (gfx/pages/Finds.cpp)
 constexpr UnitId Evening = 31;  // no unit either: the shore of the knock (gfx/KnockFace.cpp)
 constexpr UnitId FindsVillage = 32;   // as FindsBeach
-constexpr UnitId LaneDelay = 33;   // fx/lane/Delay.cpp: an effect a lane holds (fx/lane/LaneFx.h), as the three below
-constexpr UnitId LaneRoom = 34;
-constexpr UnitId LaneChorus = 35;
-constexpr UnitId LaneCrush = 36;
+constexpr UnitId FindsWoods = 33;
+constexpr UnitId FindsLake = 34;
+constexpr UnitId LaneDelay = 35;   // fx/lane/Delay.cpp: an effect a lane holds (fx/lane/LaneFx.h), as the three below
+constexpr UnitId LaneRoom = 36;
+constexpr UnitId LaneChorus = 37;
+constexpr UnitId LaneCrush = 38;
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and
