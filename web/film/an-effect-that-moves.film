@@ -1,0 +1,31 @@
+# "A lane's own effects" and "Make an effect move": one on the chords, and a mover on one of its knobs.
+title Put an effect on a lane
+starter SLOW BURN
+press HOME
+turn ENERGY to LIFT
+press PLAY
+bars 1
+roll
+say A song is playing. Tap {LANE 8}, its chords, and press {FX}.
+press LANE 8
+wait 0.4
+press FX
+on FX
+wait 0.6
+say Turn EFFECT until it says CRUSH. The chords start to crumble.
+turn EFFECT to CRUSH
+bars 2
+say Press {OK}, and the knobs are the crusher's own. Turn RATE up, and the crumbs get bigger.
+press OK
+turn RATE by 25
+bars 2
+say Now let that knob move by itself. Hold {MOD}, turn RATE, and let go of both.
+hold MOD
+turn RATE by 30
+shows TO CRUSH RATE +30%
+let MOD
+bars 4
+say Too much? WET, the last knob, is how much of it you hear.
+turn WET by -40
+bars 2
+cut
