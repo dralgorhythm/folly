@@ -10,6 +10,7 @@
 #include "app/MoverTrail.h"
 #include "app/Panel.h"
 #include "app/ProjectMark.h"
+#include "app/QuickTurn.h"
 #include "app/KnobHand.h"
 #include "app/Take.h"
 #include "app/Temp.h"
@@ -91,6 +92,7 @@ class Ui : public Panel, public ViewSource {
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
     void turn(int encoder, int detents);
+    void handTurn(int encoder, int clicks);   // the same from a hand on the knob: on MIX a quick one goes further (app/QuickTurn.h)
     // MIDI DIN control (#400), from the main loop; the bodies are in app/UiMidi.cpp
     void pedalTo(int cc) { morphWant_ = (int8_t)cc; }   // MORPH's pedal at 0..127, as its controller says it (a board session has no pedal)
     void midiIn(const midi::Event& e);          // what the audio interrupt hands on: a controller that learned a knob, or the fixed map's
@@ -247,7 +249,7 @@ class Ui : public Panel, public ViewSource {
     int browseLoaded(int part) const { return undo_.beside.loaded[part]; }
     bool browseOn(int part, int id) const {   // the part plays preset `id` as the shelf has it (a kit may have started from it and changed it)
         const Sound& s = pj_.sounds[part];
-        return browseLoaded(part) == id && soundIsPreset(s.engine, s.params, s.colour, id);
+        return browseLoaded(part) == id && soundIsPreset(s.engine, s.params, s.colour, s.movers, id);
     }
     bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
     const char* browseKitName(int row) const { return browseMode_.kitName(row); }
@@ -339,6 +341,7 @@ class Ui : public Panel, public ViewSource {
     bool dealWaits_ = false;     // one waits for it
     void momentsTick(uint32_t now);
     uint32_t turnAt_ = 0;
+    QuickTurn quick_;
     // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
     uint32_t shiftAt_ = 0;
     bool shiftUsed_ = false;

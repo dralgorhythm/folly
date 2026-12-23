@@ -456,6 +456,12 @@ target_include_directories(stones_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_options(stones_test PRIVATE -Wall -Wextra)
 add_test(NAME stones COMMAND stones_test)
 
+# The paper theatre the effects are shown on (gfx/scenes/Theatre.h), and the spectrum its ridges are (gfx/Spectrum.h).
+add_executable(theatre_test app/test_theatre.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+target_include_directories(theatre_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(theatre_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME theatre COMMAND theatre_test)
+
 # A set's big moments (gfx/Moments.h): nothing jumps or blinks, and each comes once.
 add_executable(moments_test app/test_moments.cpp ../firmware/src/gfx/Moments.cpp)
 target_include_directories(moments_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -468,6 +474,13 @@ target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 with_engines(scenes_test)
 target_compile_options(scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME scenes COMMAND scenes_test)
+
+# A quick turn on MIX goes further (firmware/src/app/QuickTurn.h): turned through the board's own knob reader, at a hand's speeds.
+add_executable(quick_turn_test app/test_quick_turn.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(quick_turn_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(quick_turn_test)
+target_compile_options(quick_turn_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME quick_turn COMMAND quick_turn_test)
 
 # The pages beside MIX: their faces, every knob, MODEL, TIME, RESET and the lane's share
 add_executable(mix_pages_test app/test_mix_pages.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
