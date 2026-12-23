@@ -37,14 +37,15 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     go(g.a.threshDb, to.threshDb, way);
     go(g.a.ratio, unit(log2f(fmaxf(to.ratio, 1.0f)) * (1.0f / 4.3f)), way);         // (from here on 0..1: 1 to 20)
     go(g.a.attackMs, unit(log2f(fmaxf(to.attackMs, 0.1f) * 10.0f) * (1.0f / 10.0f)), way);     // 0.1 to 100 ms
-    go(g.a.releaseMs, unit(log2f(fmaxf(to.releaseMs, 10.0f) * 0.1f) * (1.0f / 7.0f)), way);    // 10 ms to 1.3 s
+    go(g.a.releaseMs, unit(log2f(fmaxf(to.releaseMs, 10.0f) * 0.1f) * (1.0f / 6.65f)), way);   // 10 ms to 1 s
     go(g.a.makeupDb, to.makeupDb, way);
     go(g.a.mix, to.mix, way);
     if (opened) g.turned = g.level = g.jar = 0.0f, g.level = to.levelDb;
     g.turned += g.a.threshDb - (opened ? g.a.threshDb : was);
     go(g.level, to.levelDb, part(to.levelDb > g.level ? 0.25f : 0.84f));
     go(g.taken, to.takenDb, part(to.takenDb > g.taken ? 0.35f : 0.75f));
-    go(g.jar, unit(to.takenDb * (1.0f / 15.0f)), part(to.takenDb * (1.0f / 15.0f) > g.jar ? 0.55f : 0.80f));
+    const float full = 1.0f - unit(1.0f - to.takenDb * (1.0f / 20.0f)) * (0.72f + 0.28f * unit(1.0f - to.takenDb * (1.0f / 20.0f)));   // 6 dB a third, 20 the brim
+    go(g.jar, full, part(full > g.jar ? 0.35f : 0.70f));
 
     const float base = (float)kFloor - 1.1f * fminf(fmaxf(g.a.makeupDb, 0.0f), 12.0f);
     const auto rowOf = [&](float db) { return base - 4.0f - (fmaxf(db, -44.0f) + 44.0f) * 1.45f; };
@@ -125,11 +126,12 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
         cv.columns(kJarLeft * kPx, lo, hi, gColumns.pick, kJarRight - kJarLeft, 0xffe49c, 0xffe49c, kPx);
     }
     if (runs > 0.4f) box(cv, 78.0f, base + 1.0f, (float)kLeft - 78.0f, 1.0f, 0xffb838), span(cv, 72.0f - 0.5f * runs, fminf(base + 2.0f, surface), runs, surface, 0xffc048);
-    // RELEASE: the gate in its block, shut further the slower it lets go
-    const float gate = 135.0f + 14.0f * g.a.releaseMs, pours = unit(g.jar * 8.0f);
-    if (pours > 0.05f) box(cv, 53.0f - 20.0f * pours, gate, 40.0f * pours, 156.0f - gate, kJuice), box(cv, 53.0f - 20.0f * pours, 155.0f, 40.0f * pours, 2.0f, 0xffe49c);
-    span(cv, 33.0f, 135.0f, 40.0f, gate, 0x8c8c9c);
-    box(cv, 33.0f, gate - 1.0f, 40.0f, 2.0f, kLitSteel);
+    // RELEASE: the spout at its foot, and the stream into the bucket: thick when it lets go at once, a thread when it takes its time
+    const float stream = 1.0f + 47.0f * (1.0f - g.a.releaseMs), mouth = stream + 8.0f;
+    box(cv, 53.0f - 0.5f * stream, 136.0f, stream, 11.0f, kJuice);
+    box(cv, 53.0f - 0.5f * stream, 136.0f, 0.3f * stream, 11.0f, 0xffcc60);
+    box(cv, 53.0f - 0.5f * mouth, 131.0f, mouth, 5.0f, kSteel);
+    box(cv, 53.0f - 0.5f * mouth, 131.0f, mouth, 1.0f, kLitSteel);
 
     // MIX: what is not pressed
     const float apart = 1.0f - g.a.mix;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CRUSH's place: rice terraces at sunrise. python3 rice_hill.py OUT.png, then tools/bake_backdrop.py OUT.png tests/board/backdrops/rice_hill.nbd
+"""CRUSH's place: rice terraces at sunrise. python3 rice_hill.py OUT.png, then tools/bake_backdrop.py OUT.png tests/board/backdrops/ricehill.nbd
 Only what stands still is here: sky, mountains, two rows of old terraces and the two egrets on them. The big hill in front is the sound and is drawn live
 (firmware/src/gfx/scenes/RiceHill.cpp)."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))

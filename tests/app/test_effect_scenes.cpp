@@ -101,10 +101,10 @@ static void turnAll(Place& p, std::initializer_list<Knob> knobs) {
 int main() {
     {
         scenes::Crush c;
-        c.bits = 6.0f;
-        c.hz = 8000.0f;
-        Place p("rice_hill", 1, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::riceHill(cv, h, c, m); });
-        turnAll(p, {{"BITS", &c.bits, 16.0f, 2.0f}, {"RATE", &c.hz, 16000.0f, 1000.0f, true}, {"TONE", &c.corner, 16000.0f, 300.0f, true}, {"WET", &c.wet, 0.0f, 1.0f}});
+        c.coarse = 0.6f;
+        c.held = 4.0f;
+        Place p("ricehill", 1, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::riceHill(cv, h, c, m); });
+        turnAll(p, {{"BITS", &c.coarse, 0.0f, 1.0f}, {"RATE", &c.held, 1.0f, 64.0f, true}, {"DRIVE", &c.drive, 0.0f, 1.0f}, {"TONE", &c.corner, 20000.0f, 700.0f, true}, {"WET", &c.wet, 0.0f, 1.0f}});
         CHECK(p.used < 34u * 1024u, "CRUSH leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
     {
@@ -112,7 +112,7 @@ int main() {
         a.drive = a.presence = 0.5f;
         Place p("forge", 2, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::forge(cv, h, a, m); });
         turnAll(p, {{"DRIVE", &a.drive, 0.0f, 1.0f}, {"BASS", &a.tone[0], -12.0f, 12.0f}, {"MID", &a.tone[1], -12.0f, 12.0f}, {"TREBLE", &a.tone[2], -12.0f, 12.0f},
-                    {"PRESENCE", &a.presence, 0.0f, 1.0f}, {"CAB", &a.cab, 0.0f, 1.0f}, {"WET", &a.wet, 0.0f, 1.0f}});
+                    {"PRESENCE", &a.presence, 0.0f, 1.0f}, {"CAB", &a.cab, 0.0f, 1.0f}, {"LEVEL", &a.levelDb, -12.0f, 12.0f}, {"WET", &a.wet, 0.0f, 1.0f}});
         CHECK(p.used < 24u * 1024u, "AMP leaves the page's own things %zu B of the list", sizeof arena - p.used);
         // the hammer comes down on a hit, and goes up again
         const std::vector<uint16_t> up = p.next(true, 60);
@@ -126,9 +126,9 @@ int main() {
         c.ratio = 4.0f;
         c.levelDb = -12.0f;
         c.takenDb = 6.0f;
-        const Place cast("cider_press_cast", 0, nullptr);
-        Place p("cider_press", 3, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::ciderPress(cv, &cast.still, c, m, h.dtMs(), h.opened()); });
-        turnAll(p, {{"THRESH", &c.threshDb, 0.0f, -40.0f}, {"RATIO", &c.ratio, 1.0f, 20.0f, true}, {"ATTACK", &c.attackMs, 0.1f, 100.0f, true}, {"RELEASE", &c.releaseMs, 20.0f, 1000.0f, true},
+        const Place cast("ciderpress_cast", 0, nullptr);
+        Place p("ciderpress", 3, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::ciderPress(cv, &cast.still, c, m, h.dtMs(), h.opened()); });
+        turnAll(p, {{"THRESH", &c.threshDb, 0.0f, -40.0f}, {"RATIO", &c.ratio, 1.0f, 20.0f, true}, {"ATTACK", &c.attackMs, 0.1f, 100.0f, true}, {"RELEASE", &c.releaseMs, 10.0f, 1000.0f, true},
                     {"LOW CUT", &c.lowCutHz, 20.0f, 300.0f, true}, {"MAKE-UP", &c.makeupDb, 0.0f, 12.0f}, {"MIX", &c.mix, 1.0f, 0.0f}});
         // a loud hit: the apples jump, and the jar fills by what is taken away
         c.levelDb = -40.0f;
