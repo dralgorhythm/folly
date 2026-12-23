@@ -56,7 +56,8 @@ struct EffectDesc {
     // Control rate: once when a value moves and, while a mover reaches it, every block. Cheap, no libm call (lean::fastExp2 is one line), and
     // everything audible glides from here.
     void  (*set)(void* state, const int16_t* v, float bpm);
-    // n samples (1..64) in place: the lane's sound in, the effect alone out, about as loud as what came in. Returns the block's peak, before any level of its own.
+    // n samples (1..64) in place: the lane's sound in, the effect alone out, about as loud as what came in. Returns the block's peak, before any level of its own,
+    // and not a number when something it keeps is none: the host then starts it again.
     float (*process)(void* state, void* line, const float* l, const float* r, float* outL, float* outR, int n);   // (out may be in)
     float (*cost)(const int16_t* v);           // voice units while it runs, for the governor and the meter
     const Preset*   presets; uint8_t nPresets;

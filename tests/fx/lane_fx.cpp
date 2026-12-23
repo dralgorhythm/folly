@@ -269,6 +269,27 @@ int main(int argc, char** argv) {
         for (LaneChain& c : lanes) c.clear();
         ok(sane && full && pool->inUse() == 0, "more effects than there is room for: the rest play dry, and every unit comes back");
     }
+    {   // one block that is not a number: each effect is dropped, and is back on a clean line once the pool has cleared it
+        bool well = true;
+        for (int e = 0; e < count(); ++e) {
+            Lane lane;
+            lane.put(0, at(e), 1000);
+            lane.lay();
+            play(lane, PAD, 0.5f);
+            float l[kBlock], r[kBlock];
+            for (int i = 0; i < kBlock; ++i) l[i] = r[i] = std::nanf("");
+            lane.block(l, r, true);
+            float peak = 0.0f;
+            for (int b = 0; b < (int)kSr / kBlock; ++b) {
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.3f * std::sin(0.03f * (float)(b * kBlock + i));
+                lane.block(l, r, true);
+                for (int i = 0; i < kBlock; ++i) { well = well && std::isfinite(l[i]) && std::isfinite(r[i]); peak = std::max(peak, std::fabs(l[i])); }
+            }
+            printf("     %-7s back at peak %.2f, %d unit\n", at(e)->name, peak, lane.pool->inUse());
+            well = well && peak > 0.1f && peak < 1.0f && lane.pool->inUse() == 1;
+        }
+        ok(well, "a block that is not a number: the effect is dropped, and starts again clean");
+    }
     printf("%s lane_fx\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }

@@ -95,7 +95,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.back[0] = toA; s.back[1] = toB;
     s.hp = hp; s.lp[0] = la; s.lp[1] = lb;
     s.w = (w + n) & kMask;
-    return pk;
+    return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1]);   // (fmaxf drops what is not a number: this shows it)
 }
 
 float cost(const int16_t*) { return 1.0f; }   // an estimate, on the high side, until the board has timed it (#1239)

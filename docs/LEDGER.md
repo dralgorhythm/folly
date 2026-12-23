@@ -130,9 +130,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.chorus | 3829 | FxChorus (W2: LFO, glides and tone at control rate, 16 samples, local gcc 13 scaled) |
 | fx.tone | 1002 | FxTone: the mix's LOW, MID and HIGH off their 0, stereo; nothing at 0 |
 | fx.lane.none | 265 | a lane with its three slots empty: the copy of the bench and the pool's look round |
-| fx.lane.delay | 3158 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
+| fx.lane.delay | 3195 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
 | fx.lane.delay.tape | 3645 | the same on TAPE: wow, flutter and the soft clip in the loop |
-| fx.lane.delay.lores | 3383 | the same on LORES: held samples and steps in the loop |
+| fx.lane.delay.lores | 3419 | the same on LORES: held samples and steps in the loop |
 | fx.lane.room | 5260 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
 | fx.lane.chorus | 3428 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
 | fx.lane.crush | 2357 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |

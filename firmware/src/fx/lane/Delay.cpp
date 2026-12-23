@@ -102,7 +102,7 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
     const float cut = s.cut, drive = s.drive, invDrive = s.invDrive, holdInc = s.holdInc;
     float level = fmaxf(s.level * (1.0f - (float)n / (0.06f * s.sr)), kQuiet);
     const float step = fminf(s.quant, kFewest * level), invStep = 1.0f / step;
-    float holdPh = s.holdPh, hold = s.hold;
+    float holdPh = s.holdPh, hold = s.hold, all = 0.0f;
     const int w = s.w;
     for (int i = 0; i < n; ++i) {
         const float back = from + dt * (float)(i + 1);
@@ -126,13 +126,14 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
             y = hold;
         }
         const float x = 0.5f * (l[i] + r[i]) + fb * y;
+        all += x;
         ring[(w + i) & kMask] = store16(M == TAPE ? sat(x * drive) * invDrive : x);
         pk = fmaxf(pk, fabsf(y));
         ol[i] = or_[i] = kLoud * y;
     }
     s.at = next; s.fb = fb; s.tone = tone; s.lp = lp; s.hp = hp; s.holdPh = holdPh; s.hold = hold; s.level = level;
     s.w = (w + n) & kMask;
-    return pk;
+    return pk + 0.0f * (all + s.hp);   // (fmaxf drops what is not a number: this shows it)
 }
 
 float process(void* p, void* line, const float* l, const float* r, float* ol, float* or_, int n) {

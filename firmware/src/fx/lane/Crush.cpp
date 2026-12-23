@@ -75,7 +75,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     }
     s.ph = ph; s.hl = hl; s.hr = hr; s.tl = tl; s.tr = tr; s.match = match;
     s.outE = s.outE * keep + outE;
-    return pk;
+    return pk + 0.0f * (match + tl + tr);   // (fmaxf drops what is not a number: this shows it)
 }
 
 float cost(const int16_t*) { return 0.4f; }   // an estimate, on the high side, until the board has timed it (#1239)

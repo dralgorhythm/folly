@@ -137,7 +137,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.lp[0] = lp0; s.lp[1] = lp1; s.lp[2] = lp2; s.lp[3] = lp3; s.hp = hp; s.in1 = in1; s.outL = oL; s.outR = oR;
     s.w = w & kPreMask;
     if (s.dip == 0.0f && s.sizeAt != s.sizeTo) { lengths(s); levels(s); }
-    return pk;
+    return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1] + s.lp[2] + s.lp[3]);   // (fmaxf drops what is not a number: this shows it)
 }
 
 float cost(const int16_t*) { return 1.8f; }   // an estimate, on the high side, until the board has timed it (#1239)
