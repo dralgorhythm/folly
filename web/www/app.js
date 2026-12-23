@@ -18,6 +18,13 @@ import { createBench, pianoLights } from "./app-bench.js";
 let audioOn = "audio off";   // what the strip says of the sound once the engine is up
 const setMaster = () => engine.send({ cmd: "master", v: +$("#master").value });
 
+let songShown = null;
+function showSong(name) {   // the song's name as a title: the firmware's letters are all capitals
+  if (name === songShown) return;
+  songShown = name;
+  $("#song").textContent = name.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()) || "New song";
+}
+
 // ---- the parts
 const exporter = createExporter();
 const keeper = createKeeper({ send: (m) => engine.send(m), toast });
@@ -34,7 +41,9 @@ const engine = createEngine({
     frame: (m) => {
       panel.frame(m);
       const master = $("#master");   // (the level is the song's: the slider follows it, and a hand on the slider sets it)
-      if (!BENCH && !master.matches(":active")) master.value = readState(m.state).master;
+      if (BENCH) return;
+      if (!master.matches(":active")) master.value = readState(m.state).master;
+      showSong(m.song);
     },
     loading: (m) => panel.loading(m),
     error: (m) => { console.error(m.msg); if (!engine.ready) { panel.failed("Folly did not load. Reload the page to try again, or use a current Chrome, Edge, Firefox or Safari."); $("#audioState").textContent = "did not load"; return; } toast("engine error: " + m.msg.split("\n")[0], 6000); },
@@ -46,8 +55,7 @@ const audio = createAudio({
     audioOn = "audio on · " + ctx.sampleRate + " Hz";
     if (engine.ready) $("#audioState").textContent = audioOn;
     document.querySelector(".dot").classList.add("live");
-    $("#start").style.display = "none";
-    if (BENCH) setMaster();
+    if (BENCH) { $("#start").style.display = "none"; setMaster(); }
   },
   onUnderruns: (n) => { $("#audioState").textContent = "audio on · underruns " + n; },
   onFail: (e) => toast("The sound did not start: " + e.message + ". Press again.", 6000),
@@ -85,7 +93,7 @@ function wire() {
   panel.buildKeys();
   $("#audioState").textContent = "loading";
   plateNote("Loading");
-  $("#start").onclick = () => audio.start();
+  if ($("#start")) $("#start").onclick = () => audio.start();   // (Online Folly has no such button: its first key starts the sound)
   $("#master").oninput = (e) => engine.send({ cmd: "master", v: +e.target.value });
   keeper.wire();
   setInterval(panel.tick, 80);
@@ -103,4 +111,4 @@ window.Nemesis = {
 };
 
 wire();
-if (!engine.start()) { noEngineNote(); panel.failed(""); $("#audioState").textContent = "no sound here"; $("#start").style.display = "none"; }
+if (!engine.start()) { noEngineNote(); panel.failed(""); $("#audioState").textContent = "no sound here"; if (BENCH) $("#start").style.display = "none"; }

@@ -30,17 +30,17 @@ void Ui::knockKey(int lane) {
     if (!evening_.open) return;
     const uint32_t now = clock_.nowMs();
     knock_.hit(now, (uint8_t)lane, vel);
-    if (evening_.words && !evening_.rings) evening_.wordsAt = now;
+    if (evening_.words && !evening_.hits) evening_.wordsAt = now;
     for (int i = gfx::kKnockRings - 1; i > 0; --i) evening_.ringAt[i] = evening_.ringAt[i - 1];
     evening_.ringAt[0] = now;
-    if (evening_.rings < gfx::kKnockRings) ++evening_.rings;
+    if (evening_.hits < UINT16_MAX) ++evening_.hits;
     dirty();
 }
 
 void Ui::knockTick(uint32_t now) {
     Evening& e = evening_;
     const bool here = onKnock();
-    if (here) dirty();   // (the windmill turns, song or no song)
+    if (here) dirty();   // (the water moves, song or no song)
     const bool open = here && !tp_.playing && !exportSess_.running() && !show_.on;
     if (open != e.open) {
         if (open) {
@@ -57,7 +57,7 @@ void Ui::knockTick(uint32_t now) {
     if (!open) return;
     const Knock::Who was = knock_.turn();
     while (const Rhythm::Hit* h = knock_.tick(now)) {
-        const bool answer = e.rings > 0;
+        const bool answer = e.hits > 0;
         LiveHit far{h->lane, (uint8_t)(answer ? h->vel * kFarLoud / 100 : h->vel), 0, 0, 0};
         if (h->added)   // theirs, so a higher voice
             far.notch = Harmony::followOf(pattern().lanes[h->lane], pj_.sounds[h->lane].role) == Follow::Free ? kHigherDrum : kHigherNotch;
@@ -67,13 +67,9 @@ void Ui::knockTick(uint32_t now) {
         e.heldLong = h->added;
     }
     if (was == Knock::Who::Far && knock_.turn() == Knock::Who::Nobody) {
-        if (e.rings) e.answered = true;
-        else if (!e.words) { e.words = true; e.wordsAt = now; }
+        if (!e.hits && !e.words) { e.words = true; e.wordsAt = now; }
     }
-    if (e.answered && knock_.turn() == Knock::Who::Nobody && now - e.farAt >= kQuietMs) {
-        e.answered = false;
-        if (e.hour < gfx::kEveningSteps) ++e.hour;
-    }
+    if (knock_.turn() == Knock::Who::Nobody && now - e.farAt >= kQuietMs) e.hour = (uint8_t)(clampi(e.hits, 0, gfx::kShoreLights) * gfx::kEveningSteps / gfx::kShoreLights);
 }
 
 void Ui::knockScene(gfx::KnockScene& s) const {
@@ -82,12 +78,12 @@ void Ui::knockScene(gfx::KnockScene& s) const {
     s.ms = now;
     s.farLong = e.heldLong;
     if (e.farHit) s.farMs = now - e.farAt;
-    for (int i = 0; i < e.rings; ++i) s.ringMs[i] = now - e.ringAt[i];
-    s.played = e.rings > 0;
+    for (int i = 0; i < e.hits && i < gfx::kKnockRings; ++i) s.ringMs[i] = now - e.ringAt[i];
+    s.hits = e.hits;
     if (e.words) {
         const uint32_t ms = now - e.wordsAt;
         const float up = ms < kWordsMs ? (float)ms / (float)kWordsMs : 1.0f;
-        s.words = e.rings ? 1.0f - up : up;
+        s.words = e.hits ? 1.0f - up : up;
     }
 }
 }  // namespace app

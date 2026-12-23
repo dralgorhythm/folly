@@ -255,7 +255,7 @@ onmessage = async (e) => {
         const knobs = Array.from(new Float32Array(mem(), kb, 8));
         M._free(kb);
         fetchMissing();
-        postMessage({ ev: "frame", px: px.buffer, rev: M._wb_revision(), leds: M._wb_layer_leds(Date.now() >>> 0), knobs, state }, [px.buffer]);
+        postMessage({ ev: "frame", px: px.buffer, rev: M._wb_revision(), leds: M._wb_layer_leds(Date.now() >>> 0), knobs, state, song: M.UTF8ToString(M._wb_song_name()) }, [px.buffer]);
         break;
       }
     }
