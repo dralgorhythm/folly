@@ -4,6 +4,7 @@
 #include "app/Binding.h"   // energyName
 #include "app/Energy.h"
 #include "app/Fmt.h"
+#include "app/Harmony.h"
 #include "app/Model.h"
 #include "app/Theory.h"
 
@@ -11,15 +12,11 @@ namespace app {
 
 // What a synth step's stored note means on screen (H04c, design 14.5): on a FREE lane semitones over ROOT, snapped to the project scale; on
 // a KEY lane a scale degree counted from BASE ("III"); on a CHORD lane a tone of whatever chord sounds ("3RD"), so it has no fixed pitch.
-// One home for the knob, the STEPS grid and the tracker.
-inline Follow stepFollow(const LaneHead& ln) {
-    const Follow f = (Follow)ln.pitch;
-    return f == Follow::Key || f == Follow::Chord ? f : Follow::Free;
-}
+// AUTO is what it means for the lane's sound (Harmony::followOf by its `role`). One home for the knob, the STEPS grid and the tracker.
 
 // The MIDI note the step plays, or -1 on a CHORD lane (it follows the chord).
-inline int stepPitch(const Project& pj, const LaneHead& ln, int note) {
-    switch (stepFollow(ln)) {
+inline int stepPitch(const Project& pj, const LaneHead& ln, uint8_t role, int note) {
+    switch (Harmony::followOf(ln, role)) {
         case Follow::Key: return clampi(degreeNote(laneTonic(ln.root, pj.key), pj.scale, ln.base + note), 0, 127);
         case Follow::Chord: return -1;
         default: return clampi(scaleNote(ln.root + note, pj.key, pj.scale), 0, 127);
@@ -35,21 +32,30 @@ inline int nextInScale(const Project& pj, int root, int note, int dir) {
     return note;
 }
 
-// A KEY or CHORD step's degree: "III", "III +1" (an octave up), "DEG 4" in a scale of other than seven steps, "3RD", "ROOT -1". False on
+// A KEY or CHORD step's degree: "III", "III +1" (an octave up), "DEG 4" in a scale of other than seven steps, "+3" with SCALE OFF, "3RD", "ROOT -1". False on
 // a FREE lane (its number is the semitones).
 template <int N>
-inline bool stepDegree(const Project& pj, const LaneHead& ln, int note, Str<N>& out) {
+inline bool stepDegree(const Project& pj, const LaneHead& ln, uint8_t role, int note, Str<N>& out) {
     static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
     static const char* const kTones[] = {"ROOT", "3RD", "5TH"};
-    const Follow f = stepFollow(ln);
+    const Follow f = Harmony::followOf(ln, role);
     if (f == Follow::Free) return false;
     const int notch = ln.base + note, steps = scaleSteps(pj.scale), n = f == Follow::Key ? steps : kTriad, oct = floorDiv(notch, n);
+    if (f == Follow::Key && steps == 12) { out.sgn(notch); return true; }   // count-ok: SCALE OFF, its degrees are semitones
     if (f == Follow::Chord) out.add(kTones[mod(notch, n)]);
     else if (steps == 7) out.add(kNumerals[mod(notch, n)]);   // count-ok: a seven-step scale has numerals
     else out.add("DEG ").num(mod(notch, n) + 1);
     if (oct) out.ch(' ').sgn(oct);
     return true;
 }
+
+// The NOTE knob's words, on STEP and the tracker: a following lane's degree or chord tone, a FREE one's semitones, and what plays
+void noteWords(const Project& pj, const Ground& g, int lane, int note, Cell& c);
+
+// A chord step of a synth lane (StepNote.cpp). `chord` is what is stored, a row of kChords; what plays is that chord only while the lane has no key to stay in.
+int stepChordSize(const Project& pj, const Ground& g, int lane, int chord);   // how many notes it plays, so how many voices it wants
+void stepChordName(const Project& pj, const Ground& g, int lane, int note, int chord, Str<16>& out);   // what kind it is: "MIN7", "m7b5", "5TH", "OFF"; on a CHORD lane "CHORD"
+int nextStepChord(const Project& pj, const Ground& g, int lane, int note, int chord, int dir);   // the next one up or down that sounds different, or `chord`
 
 // The levels a step plays at, in the ENERGY knob's words: "ALL", "PEAK", "LIFT UP", "TO GROUND", "GROUND-LIFT".
 template <int N>

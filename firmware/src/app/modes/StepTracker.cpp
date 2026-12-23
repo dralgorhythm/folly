@@ -92,9 +92,10 @@ void StepMode::move(int d, bool octave) {
     const int root = p_.lane().root, dir = signOf(d);
     int n = st.note;
     if (octave) {
-        if (n + d * 12 >= -kNoteLimit && n + d * 12 <= kNoteLimit) n += d * 12;
+        const int by = d * notesAnOctave();
+        if (n + by >= -kNoteLimit && n + by <= kNoteLimit) n += by;
         else stop_ = (int8_t)dir;
-    } else if (inScaleNow()) {
+    } else if (inScaleNow() && !follows()) {   // (a lane that follows counts notes of the key as it is)
         for (int k = d < 0 ? -d : d; k > 0; --k) {
             const int to = nextInScale(p_.project(), root, n, dir);
             if (to == n) { stop_ = (int8_t)dir; break; }
