@@ -1,4 +1,5 @@
 #include "fx/FxDelay.h"
+#include "core/Cold.h"
 
 namespace fx {
 
@@ -30,7 +31,7 @@ static inline float sat(float x) {
     return x - 0.14814815f * x * x * x;
 }
 
-void FxDelay::prepare(float sr) {
+DBOY_COLD void FxDelay::prepare(float sr) {
     sr_ = sr;
     const int size = pow2Above((int)(kMaxMs * 0.001f * sr) + 64);
     ringL_.assign(size, 0);
@@ -80,7 +81,7 @@ void FxDelay::setCharacter(float c01) {
     voiceCharacter();
 }
 
-void FxDelay::voiceCharacter() {
+DBOY_COLD void FxDelay::voiceCharacter() {
     const float c = character_;
     const int m = pending_;
     kLp_ = onePole(m == TAPE ? toneHz_ * (1.0f - 0.6f * c) : toneHz_, sr_);   // TAPE darkens with AGE

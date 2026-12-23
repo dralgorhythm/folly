@@ -30,18 +30,18 @@ constexpr uint8_t moverWave(audio::Wave w) { return (uint8_t)(MSRC_WAVE + (int)w
 constexpr bool isWave(uint8_t source) { return source >= MSRC_WAVE && source < MSRC_WAVE + audio::kWaves; }
 
 // 0 .. cap::kListenPoints - 1: the engine's own points. The rest every lane has (architecture 2026-12-22).
-enum MoverTarget : uint8_t { MTGT_POINT = 0, MTGT_PITCH = 64, MTGT_FILTER = 65, MTGT_LEVEL = 66, MTGT_PAN = 67, MTGT_SEND_A = 68, MTGT_SEND_B = 69, kMoverTargetsEnd };
+enum MoverTarget : uint8_t { MTGT_POINT = 0, MTGT_PITCH = 64, MTGT_FILTER = 65, MTGT_LEVEL = 66, MTGT_PAN = 67, MTGT_SEND_A = 68, MTGT_SEND_B = 69, MTGT_LOW = 70, MTGT_MID = 71, MTGT_HIGH = 72, MTGT_COMP = 73, kMoverTargetsEnd };
 constexpr int kLaneTargets = kMoverTargetsEnd - MTGT_PITCH;
-// From 72 the lane's own effects (#1240), by the record that holds one, so a mover follows its effect when the effects change places: its WET, then the
+// From 96 the lane's own effects (#1240), by the record that holds one, so a mover follows its effect when the effects change places: its WET, then the
 // points its row declares (fx::lane::EffectDesc::points).
-constexpr uint8_t MTGT_SLOT = 72;
+constexpr uint8_t MTGT_SLOT = 96;
 constexpr int kSlotRoom = 8, kSlotReach = 1 + cap::kFxPoints, kSlotTargets = cap::kLaneFx * kSlotRoom;   // count-ok: the ids kept for one record
 static_assert(kMoverTargetsEnd <= MTGT_SLOT && kSlotReach <= kSlotRoom && kSlotTargets <= 32, "MoverSum::slots has a bit for each");
 constexpr uint8_t slotTarget(int record, int k) { return (uint8_t)(MTGT_SLOT + record * kSlotRoom + k); }
 constexpr bool isSlotTarget(uint8_t t) { return t >= MTGT_SLOT && t < MTGT_SLOT + kSlotTargets && (t - MTGT_SLOT) % kSlotRoom < kSlotReach; }
 constexpr int slotRecord(uint8_t t) { return (t - MTGT_SLOT) / kSlotRoom; }
 constexpr int slotPoint(uint8_t t) { return (t - MTGT_SLOT) % kSlotRoom; }   // 0 its WET
-constexpr bool hasCentre(uint8_t target) { return target == MTGT_PITCH || target == MTGT_PAN; }   // a World swings both ways round it
+constexpr bool hasCentre(uint8_t target) { return target == MTGT_PITCH || target == MTGT_PAN || (target >= MTGT_LOW && target <= MTGT_HIGH); }   // a World swings both ways round it
 
 enum MoverFollow : uint8_t { MFOL_SMOOTH = 0, MFOL_PER_HIT = 1, MFOL_PER_BAR = 2, kMoverFollows };   // engines::ListenMode is 1 << this
 

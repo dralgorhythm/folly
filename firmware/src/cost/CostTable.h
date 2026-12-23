@@ -17,6 +17,7 @@ constexpr float kMover = 0.06f;
 constexpr float kMoverVoice = 0.13f;   // each voice whose PITCH or engine a mover moves: its oscillators are set up again every block (PRISM's own LFO: engines/Prism.cpp cost)
 constexpr float kMoverFilter = 0.34f;
 constexpr float kMoverGain = 0.06f;
+constexpr float kStrip = 0.26f;        // a lane's LOW, MID, HIGH and COMP, one or all (fx/lane/LaneStrip.h; row fx.strip)
 
 // the effects
 constexpr float kCostDelay = 1.6f;

@@ -761,14 +761,15 @@ static void testEngines() {
     for (int i = 0; i < cap::kColourParams; ++i) colour[i] = 11;
     colour[engines::colour::LEVEL] = -55;
     colour[engines::colour::PAN] = 300;
+    for (int i = engines::colour::kOfSound; i < nc; ++i) colour[i] = 40;
     ok(applyPresetSound(core::unit::Drum, params, colour, kPresetBuiltinFirst + 1), "SNARE goes on a DRUM sound");
     bool values = true;
     for (int i = 0; i < cap::kSoundParams; ++i) values = values && params[i] == (i < engines::drum::kDesc.nParams ? engines::drum::kPresets[1].v[i] : 0);
     bool col = colour[engines::colour::LEVEL] == -55 && colour[engines::colour::PAN] == 300;
-    for (int i = 0; i < nc; ++i) col = col && (i == engines::colour::LEVEL || i == engines::colour::PAN || i == engines::colour::LOUD || colour[i] == cd[i].def);
+    for (int i = 0; i < nc; ++i) col = col && (i >= engines::colour::kOfSound ? colour[i] == 40 : i == engines::colour::LEVEL || i == engines::colour::PAN || i == engines::colour::LOUD || colour[i] == cd[i].def);
     ok(colour[engines::colour::LOUD] > 0, "and how loud it runs into DRIVE");
     ok(values, "all its values, and 0 past DRUM's count");
-    ok(col, "COLOUR at its defaults, the lane's LEVEL and PAN kept");
+    ok(col, "COLOUR at its defaults, the lane's LEVEL, PAN, LOW, MID, HIGH and COMP kept");
     int16_t before[cap::kSoundParams];
     memcpy(before, params, sizeof(params));
     ok(!applyPresetSound(core::unit::Metal, params, colour, kPresetBuiltinFirst + 1) && !applyPresetSound(core::unit::Prism, params, colour, kPresetBuiltinFirst) &&

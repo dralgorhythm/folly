@@ -16,6 +16,7 @@
 #include "fx/MixGrit.h"
 #include "fx/lane/LaneRack.h"
 #include "fx/lane/LaneScope.h"
+#include "fx/lane/LaneStrip.h"
 
 // The effects section. The parts' signals come in on one buffer pair each:
 //   part -> [AMP insert, if on and it holds an amp slot] -> [its three slots, fx/lane] -> dry bus
@@ -52,6 +53,9 @@ class FxSection {
     void setLane(int part, const lane::Settings& s) { rack_->set(part, s); }
     void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
     const lane::LaneRack& lanes() const { return *rack_; }
+    void setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs]);   // a lane's LOW, MID, HIGH and COMP (LaneStrip::set)
+    void moveStrip(int part, const float by[lane::LaneStrip::kKnobs]);                 // what its movers add, -1..1 of each knob's whole way
+    const lane::LaneStrip& strip(int part) const { return rack_->strip[part]; }
     // What pages read of the lanes' sound and the mix's. `look`: once a block, before the section is or is not run: true while a page asks, and then it has to run
     lane::LaneScope* scope() { return scope_; }
     bool look(int n) { return scoped_ = scope_ && scope_->running(n); }
@@ -182,6 +186,10 @@ class FxSection {
     int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
+    void wantStrip(int p);
+    void playStrip(int p, float* l, float* r, int n);
+    lane::LaneStrip::Law stripLaw_ = {};
+    uint32_t strips_ = 0;   // a bit per lane: its strip has something to do
     lane::LaneRack* rack_ = nullptr;   // made in init (LaneRack's operator new says where)
     lane::LaneScope* scope_ = nullptr;   // on the heap (SDRAM on the board)
     bool scoped_ = false;
