@@ -125,7 +125,7 @@ int SlotPages::shownAt() const { return dark_ ? dark_ : placeOf(record().effect)
 ToastMsg SlotPages::why(int effect) const {
     const EffectDesc* const d = atPlace(effect);
     if (!d || d->id == record().effect) return {};
-    if (others(p_.ps.sel, place_) >= cap::kLaneFxRunning) return {Toast::EffectsAllTaken, cap::kLaneFxRunning, 0, nullptr};
+    if (!laneEffectFits(p_.project(), p_.ps.sel, recordAt())) return {Toast::EffectsAllTaken, cap::kLaneFxRunning, 0, nullptr};
     if (!d->usesAmp) return {};
     int amps = 0;
     for (int l = 0; l < cap::kLanes; ++l) {
@@ -146,13 +146,6 @@ void SlotPages::setPlace(int place) {
     leave();
     choice_ = Effect;
     if (place_ != was) p_.uncovers(place_ == (was + 1) % cap::kLaneFx ? 1 : -1);
-}
-
-int SlotPages::others(int lane, int place) const {
-    int n = 0;
-    for (int l = 0; l < cap::kLanes; ++l)
-        for (int i = 0; i < cap::kLaneFx; ++i) n += (l != lane || i != place) && at(l, i).effect != core::kNoUnit;
-    return n;
 }
 
 uint16_t SlotPages::holders() const {

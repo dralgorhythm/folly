@@ -86,7 +86,6 @@ class SlotPages final : public ModeController {
     uint16_t offIn() const;         // the Grounds the effect in the place is off in, a bit each
     void setOffIn(uint16_t grounds);
     bool resting(uint32_t now);     // a knob still in the hand when the page became another lane's
-    int others(int lane, int place) const;   // effects the song holds but for that one: how many units are taken
 
     Panel& p_;
     bool up_ = false;

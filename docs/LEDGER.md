@@ -72,7 +72,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | FX chorus | 84 | CHORUS's sea, two shoals after the turtle |
 | FX crush | 75 | CRUSH's rice hill (gfx/scenes) |
 | FX amp | 105 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
-| FX empty | 97 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
+| FX empty | 146 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
 | PRISM osc 2 | 193 | the wave and the lights standing on it swell with each note, and one wave melts into the next (gfx/PrismFace) |
 | PRISM voice | 30 | the strings on the keyboard swing while the note is loud, their lights with them |
