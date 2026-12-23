@@ -41,7 +41,7 @@ static const char* const kLoopCurves[] = {"LINEAR", "EQ POWER", "LOG", "MATCH"};
 #define P(n, v, lo, hi, u) {n, lo, hi, v, nullptr, Unit::u}
 #define L(n, v, lo, hi, l) {n, lo, hi, v, l, Unit::Plain}
 #define NONE {"-", 0, 0, 0, nullptr, Unit::Plain}
-// a knob that is gone from the panel but whose slot is in the files: it keeps the range (older files are valid), cannot be turned, and migratePages() empties it on load
+// a knob that is gone from the panel but whose slot is in the files: it keeps the range (older files are valid), cannot be turned, and OldSynth.cpp reads it
 #define RETIRED {"-", 0, 127, 0, nullptr, Unit::Plain}
 
 static constexpr PageDef kPages[PG_COUNT] = {
@@ -148,7 +148,6 @@ void formatParam(Text& out, int page, int param, int v, const SampleLib* lib) {
     else out.num(v);
 }
 
-const char* const kPresetCats[] = {"ALL", "BASS", "LEAD", "PAD", "PLUCK", "STAB", "POLY", "KEYS", "FX", "SEQ", "TEXTURE", "BELL"};
 
 // ---- the engines' own presets, built in (the kernel-bound presets of each engine file): ids kPresetBuiltinFirst + the row, in this order. Append
 // only: a project stores the id. tests/app/test_presets.cpp pins each row's name, so a reordered engine table is caught.
@@ -635,14 +634,6 @@ bool applyPresetFx(FxSettings& fx, int part, int id, int16_t sends[kSends], uint
     if ((r.mask & PM_REVERB) && !otherUses(1)) for (int k = 0; k < kFxParams; ++k) fx.reverb[k] = r.reverb[k];
     if ((r.mask & PM_CHORUS) && !otherUses(2)) for (int k = 0; k < kFxParams; ++k) fx.chorus[k] = r.chorus[k];
     return true;
-}
-
-// Older files kept the unison detune on two pages (OSC 1 and SUB, the voice used the larger of the two): SUB's is the one left, and takes the larger value.
-void migratePages(int16_t pg[kSynthPages][kParamsPerPage]) {
-    if (pg[PG_OSC1][7] != 0) {
-        if (pg[PG_OSC1][7] > pg[PG_SUB][5]) pg[PG_SUB][5] = pg[PG_OSC1][7];
-        pg[PG_OSC1][7] = 0;
-    }
 }
 
 bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id, int16_t* trim) {

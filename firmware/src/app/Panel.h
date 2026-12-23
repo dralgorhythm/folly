@@ -101,7 +101,6 @@ class Panel {
     bool isSamplerPart(int s) const { return pj_.sounds[s].engine == core::unit::Sampler; }
     static constexpr int kLenMax = cap::kMaxSteps;   // LENGTH's top: all a lane holds
     int curLaneIndex() const;          // the lane whose sampler pages are edited (the selected one: it owns the sound)
-    bool pageExists(int page) const;
     int trackerRows() const;           // the longest lane on show
     bool laneHasContent(int ln) const; // something plays it (lanePlaysOn), or it has a tapped step: on the Ground on show
     void switchEngine(int ln, bool sampler);   // lane ln's sound to PRISM or the sampler, at its start (its engine locks go)
@@ -131,7 +130,6 @@ class Panel {
     static Toast lockRefusal(const Ground& g, int pos);
     bool lockHas(int key) const;                 // the open lock's step holds `key`
     void lockTo(int key, int16_t v);             // ... and holds `v` there from now on, or the player hears why not
-    int engineLocks(int pos, Lock* out) const;   // a step's engine-range locks as the cost model reads them (CATHODE's key is page*8+slot, as lockKey's)
     StepEx stepEx(int ln, int i) const;          // a step's chord, inversion, voicing and strum (LS_* locks)
     bool putStepEx(int ln, int i, const StepEx& e);   // ... written back (false: the pool is full; what fit is in)
 
@@ -142,7 +140,6 @@ class Panel {
     int paramMax(int page, int param) const;
     int paramMin(int page, int param) const;
 
-    double stepDur() const { return 60.0 / bpmOf(pj_, pattern()) / 4.0; }
 
     // ---- the sample knobs: a folder, then a sample in it (docs/SAMPLE_BROWSER.md)
     using Pick = SampleBrowser::Pick;

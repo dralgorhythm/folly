@@ -87,7 +87,7 @@ def _fx_value(exp, lo, hi, real):
     return max(0, min(127, int(round(127 * t))))
 
 def load_bank_names():
-    return [m.group(1) for m in re.finditer(r'^\{"([^"]+)", \d, \d\},', _read("WaveNames.inc"), re.M)]
+    return [m.group(1) for m in re.finditer(r'^\{"([^"]+)", \d\},', _read("WaveNames.inc"), re.M)]
 
 def available_banks():
     """The catalogue numbers that have a converted wavetable file (content/data/wavetables/wtNNN.wt): the ones the card can be given."""

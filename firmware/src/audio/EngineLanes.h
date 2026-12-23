@@ -98,7 +98,6 @@ class EngineLanes {
     // gone, has died away (under kSlideLevel) or its engine does not bend: the caller strikes the new note instead.
     bool slide(int lane, int32_t handle, int semis, float seconds);
     void release(int lane, int32_t handle);     // a handle whose voice was taken since does nothing
-    void releaseAll(int lane);                  // every held voice of the lane goes to its release
     void endAll(int lane);                      // every voice ends through a short fade and reads nothing more (its samples are about to move)
     void stopAll(int lane);                     // every voice back to the pool now
     // The lane's engine is about to change under what it plays: its voices go now (a kit may change all ten lanes in one block, too many to play on

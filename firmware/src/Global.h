@@ -37,13 +37,6 @@ const MixerHpVolume kMixerHpVolumeDataLibrary[] = {{(char)(kHpBase + 40)}, {(cha
 const MixerLoVolume kMixerLoVolumeDataLibrary[] = {{(char)(kLoBase + 18)}, {(char)(kLoBase + 18)}, {(char)(kLoBase + 18)}, {(char)(kLoBase + 17)}, {(char)(kLoBase + 16)}, {(char)(kLoBase + 15)}, {(char)(kLoBase + 14)}, {(char)(kLoBase + 13)}, {(char)(kLoBase + 12)}, {(char)(kLoBase + 11)}, {(char)(kLoBase + 10)}, {(char)(kLoBase + 9)}, {(char)(kLoBase + 8)}, {(char)(kLoBase + 7)}, {(char)(kLoBase + 6)}, {(char)(kLoBase + 5)}, {(char)(kLoBase + 4)}, {(char)(kLoBase + 3)}, {(char)(kLoBase + 2)}, {(char)(kLoBase + 1)}, {(char)(kLoBase + 0)}};
 
 #define LED0_ON      HAL_GPIO_WritePin(LED0_GPIO_Port, LED0_Pin, GPIO_PIN_SET)
-#define LED1_ON      HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, GPIO_PIN_SET)
-#define LED2_ON      HAL_GPIO_WritePin(LED2_GPIO_Port, LED2_Pin, GPIO_PIN_SET)
-#define LED0_OFF     HAL_GPIO_WritePin(LED0_GPIO_Port, LED0_Pin, GPIO_PIN_RESET)
-#define LED1_OFF     HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, GPIO_PIN_RESET)
-#define LED2_OFF     HAL_GPIO_WritePin(LED2_GPIO_Port, LED2_Pin, GPIO_PIN_RESET)
-#define LED0_TOGGLE  HAL_GPIO_TogglePin(LED0_GPIO_Port, LED0_Pin)
-#define LED1_TOGGLE  HAL_GPIO_TogglePin(LED1_GPIO_Port, LED1_Pin)
 #define LED2_TOGGLE  HAL_GPIO_TogglePin(LED2_GPIO_Port, LED2_Pin)
 
 #endif
