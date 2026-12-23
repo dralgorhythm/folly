@@ -28,6 +28,7 @@ void TheatreKnobs::turned(int i, uint32_t now) {
     at_[i] = now;
     if (gold(i)) last_ = (int8_t)i;
     else if (i == kPump) whyNoPump();
+    if (gold(i) && i == Length) whyNoDepth();   // (no lane with PUMP: FxMode says that)
     if (gold(i) && i == Into) {
         const auto& on = p_.project().fx.slots;
         if ((on[0] != FX_DELAY && on[1] != FX_DELAY) || (on[0] != FX_REVERB && on[1] != FX_REVERB)) p_.say(Toast::IntoNeedsBoth);
@@ -35,10 +36,14 @@ void TheatreKnobs::turned(int i, uint32_t now) {
 }
 
 void TheatreKnobs::whyNoPump() const {   // the lane's PUMP turned, and nothing would be heard
-    const int16_t* const comp = p_.project().fx.comp;
-    const int s = p_.curSound(), key = fx_.lockKey(FxMode::pack(FX_COMP, kFxDuckDepth));
-    if (s == comp[kFxDuckSource]) { p_.say(Toast::LaneIsPump, s + 1); return; }
-    if (comp[kFxDuckDepth]) return;
+    const int s = p_.curSound();
+    if (s == p_.project().fx.comp[kFxDuckSource]) p_.say(Toast::LaneIsPump, s + 1);
+    else whyNoDepth();
+}
+
+void TheatreKnobs::whyNoDepth() const {
+    if (p_.project().fx.comp[kFxDuckDepth]) return;
+    const int key = fx_.lockKey(FxMode::pack(FX_COMP, kFxDuckDepth));
     const Ground& g = p_.pattern();
     for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].key == key) return;   // (its steps bring it)
     p_.say(Toast::PumpDepthOff);
