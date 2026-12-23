@@ -21,10 +21,11 @@ constexpr float kLowestHz = 20.0f, kOctavesShown = 10.0f;   // the ear's range, 
 float hzAt(float across);     // 0..1 across the picture
 float acrossOf(float hz);
 
-// Drive: the harmonics it adds, as bristles standing on a curve, one `every` so many pixels
-void bristles(Canvas& cv, int x0, const int16_t* ys, int n, float drive, int top, uint32_t c, int every = 12);
-
+// What the slots hold, and PUNCH, in a box; and a row of SLOTS as a scene beside the list: FX_COMP, FX_AMP (INSERT) or FX_PUNCH (MIX, with WIDTH).
 void drawEffect(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, Box b, uint32_t acc);
+void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, uint32_t acc);
+// ... and DUCK: `deep` 0..1 is how far it presses the lane at the most
+void drawDuck(Canvas& cv, const UiFrameState& f, float deep, float releaseMs, uint32_t source, uint32_t lane);
 // drawEffect's for what a send slot can hold: a place (FxScene.cpp), at any size
 void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, Box b);
 

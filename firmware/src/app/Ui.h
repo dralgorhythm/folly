@@ -20,6 +20,7 @@
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/ChordKeys.h"
+#include "app/modes/FindsMode.h"
 #include "app/modes/HarmonyMode.h"
 #include "app/modes/RowMode.h"
 #include "app/modes/TableMode.h"
@@ -97,6 +98,9 @@ class Ui : public Panel, public ViewSource {
     const LearnedList& controllers() const { return learned_; }
 #if DBOY_FINDS
     const Finds& finds() const { return finds_; }   // (app/UiFinds.cpp)
+    const FindsMode& findsPage() const { return findsMode_; }
+    uint32_t nowMs() const { return clock_.nowMs(); }
+    bool onFinds() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::FINDS; }   // its page is on screen
 #endif
     void chordKeys(const NoteSet& down);   // the keyboard that sets the chord (app/ChordKeys.h): the notes held, each pass before midiControl; UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
@@ -298,6 +302,8 @@ class Ui : public Panel, public ViewSource {
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
     gfx::MoveClock moves_;   // UiFrameState::moves
+    uint32_t mixHitAt_ = 0;  // ... the last hit of any lane it went by
+    void movesTick(uint32_t now);
     gfx::MomentClock moments_;   // UiFrameState::moments
     uint8_t deals_ = 0;          // Rounds that came in on their bar line
     bool dealWaits_ = false;     // one waits for it
@@ -491,13 +497,16 @@ class Ui : public Panel, public ViewSource {
     // FINDS (app/Finds.h), nothing in a build without it
 #if DBOY_FINDS
     Finds finds_;
+    FindsMode findsMode_{*this};
     void songCame() { finds_.songCame(pj_, lib_); }   // another song is in memory: loaded, landed, or brought back by UNDO
     void findsTick();
+    bool findsKey(int i);   // a lane key on its page: that thing moves
     void readFinds();
     void writeFinds();
 #else
     void songCame() {}
     void findsTick() {}
+    bool findsKey(int) { return false; }
     void readFinds() {}
 #endif
     KnobRef learnKnob_;

@@ -86,6 +86,10 @@ struct LedView {
     uint16_t solo = 0;                       // the lanes a solo leaves, 0: no solo
     // the hand
     bool hand = false;                       // HAND held
+#if DBOY_FINDS
+    bool findsFace = false;                  // FINDS is on screen
+    uint16_t finds = 0;                      // ... and which of its things have been found
+#endif
     bool tableFace = false;                  // DECK's TABLE is on screen
     const uint16_t* cards = nullptr;         // the hand's card ids (Project::hand), cap::kHandSlots of them, 0 an empty slot
     uint16_t table[kTableSlots] = {};        // the table's When, What and Where cards (Transport::cards), 0 none
