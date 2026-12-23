@@ -242,9 +242,9 @@ static void pageRules() {
     const uint32_t off = at(false, false), slowOn = at(true, false);
     const auto asks = [&](const char* q, const std::string& when) { const LedView v = ledView(*r.ui, off); ok(!strcmp(laneQuestion(v), q), when + " asks " + q + ", not " + laneQuestion(v)); };
     // LISTEN: the lanes that listen
-    for (app::Sound& s : r.pj->sounds) for (app::Listen& l : s.listens) l = app::Listen{};
-    r.pj->sounds[4].listens[1] = app::Listen{app::LSRC_ZERO, 0, 0, 0, 300};
-    r.pj->sounds[5].listens[0] = app::Listen{app::LSRC_ZERO, 0, 0, 0, 0};   // no depth: it moves nothing
+    for (app::Sound& s : r.pj->sounds) for (app::Mover& l : s.movers) l = app::Mover{};
+    r.pj->sounds[4].movers[1] = app::moverOn(app::MSRC_ZERO, 1, 300);
+    r.pj->sounds[5].movers[0] = app::moverOn(app::MSRC_ZERO, 0, 0);   // no depth: it moves nothing
     r.key(Key::Amp);
     asks("WHICH LANES LISTEN", "LISTEN");
     ok(laneKeys(ledView(*r.ui, off)) == 1u << 4 && laneKeys(ledView(*r.ui, slowOn)) == (1u << 4 | 1u), "lane 5 listens, lane 1 is selected: " + bin(laneKeys(ledView(*r.ui, slowOn)), 10));

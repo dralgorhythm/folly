@@ -5,7 +5,7 @@
 // Stored in songs, kits and presets: every number here is append-only, and none is a position in a list.
 #include <stdint.h>
 
-#include "audio/MoverWave.h"
+#include "audio/Waves.h"
 #include "core/Capacity.h"
 #include "core/Tick.h"
 
@@ -22,6 +22,8 @@ enum MoverSource : uint8_t {
     MSRC_TOUCH = 107,     // MIDI's pressure
 };
 constexpr int kReadingsRoom = 8;   // count-ok: the ids kept for one slot's readings
+static_assert(audio::kWaves <= MSRC_WORLD - MSRC_WAVE, "the waves have run into the Worlds' ids");
+static_assert(cap::kReadings <= kReadingsRoom && cap::kWorldSlots * kReadingsRoom <= MSRC_ZERO - MSRC_WORLD, "a slot's readings have run into the next ids");
 constexpr uint8_t moverWave(audio::Wave w) { return (uint8_t)(MSRC_WAVE + (int)w); }
 constexpr bool isWave(uint8_t source) { return source >= MSRC_WAVE && source < MSRC_WAVE + audio::kWaves; }
 
@@ -45,5 +47,17 @@ struct Mover {
 };
 static_assert(sizeof(Mover) == 14, "a mover's size is in every song: say so in docs/LEDGER.md");   // count-ok: bytes
 constexpr int kMoverDepth = 1000, kSlowestTicks = 8 * core::kTicksPerBar, kFastestTicks = cap::kTicksPerStep / 2, kMostCentiHz = 4000;   // count-ok: 8 bars, a 32nd, 40 Hz
+static_assert(kSlowestTicks <= INT16_MAX && kMostCentiHz <= INT16_MAX, "Mover::rate holds both");
+constexpr uint16_t kMoverPhase = 1000, kMoverFade = 10000;   // count-ok: a whole cycle in thousandths; ten seconds
+
+constexpr uint8_t moverWorld(int slot, int reading) { return (uint8_t)(MSRC_WORLD + slot * kReadingsRoom + reading); }
+constexpr int moverSlot(uint8_t source) { return source >= MSRC_WORLD && source < MSRC_ZERO ? (source - MSRC_WORLD) / kReadingsRoom : -1; }   // the world slot it reads, or -1
+// Some mover of these `n` is at work on the target.
+inline bool moved(const Mover* m, int n, uint8_t target) {
+    for (int i = 0; i < n; ++i) if (m[i].source != MSRC_OFF && m[i].depth && m[i].target == target) return true;
+    return false;
+}
+// A mover on a reading: a World's, the bar, a hit's VEL.
+constexpr Mover moverOn(uint8_t source, uint8_t target, int depth, MoverFollow follow = MFOL_SMOOTH) { return {source, target, 0, follow, (int16_t)depth, 0, 0, 0, 0}; }
 
 }  // namespace app

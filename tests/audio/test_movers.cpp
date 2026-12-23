@@ -41,7 +41,7 @@ struct Rig {
         b.tick = (core::Tick)t;
         b.part = (float)(t - (double)b.tick);
         b.sample = n++ * kBlock;
-        h.block(0, m, &d, b, 7, s);
+        h.block(0, m, &d, (d.flags & engines::kBends) != 0, b, 7, s);
         b.bar = false;
     }
     void run(int blocks) { for (int i = 0; i < blocks; ++i) step(); }
@@ -94,6 +94,10 @@ void sources() {
 }
 
 void hits() {
+    const auto plays = [](int chosen, int modes) { return app::moverFollow(chosen, (uint8_t)modes); };
+    ok(plays(MFOL_SMOOTH, engines::kPerHit | engines::kPerBar) == MFOL_PER_HIT, "SMOOTH on a per-hit point plays per hit");
+    ok(plays(MFOL_PER_BAR, engines::kSmooth) == MFOL_SMOOTH, "a FOLLOW the point lacks falls to one it has");
+    ok(plays(MFOL_PER_BAR, engines::kPerHit | engines::kPerBar) == MFOL_PER_BAR, "an allowed one is kept");
     Rig r;
     r.m[0] = reads(MSRC_VEL, 1, 1000);   // asked for SMOOTH, on a point read at the hit
     r.h.hit(0, 127, 0);

@@ -837,12 +837,12 @@ target_compile_options(prebuild_test PRIVATE -Wall -Wextra -Wno-unused-parameter
 target_link_libraries(prebuild_test PRIVATE fw_dsp)
 add_test(NAME prebuild COMMAND prebuild_test)
 
-# LISTEN's host half (firmware/src/audio/Listens.h, U05 #160): columns into ModIn::listen[], the modes, and a DRUM lane that listens.
-add_executable(listens_test audio/test_listens.cpp ${_pool_srcs} ../firmware/src/app/DemoSet.cpp)
-target_include_directories(listens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_link_libraries(listens_test PRIVATE fw_dsp)
-add_test(NAME listens COMMAND listens_test)
+# The movers on the instrument's lanes (firmware/src/audio/Movers.h, W100): readings and waves into every kind of target, heard.
+add_executable(mover_lanes_test audio/test_mover_lanes.cpp ${_pool_srcs} ../firmware/src/app/DemoSet.cpp)
+target_include_directories(mover_lanes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_options(mover_lanes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(mover_lanes_test PRIVATE fw_dsp)
+add_test(NAME mover_lanes COMMAND mover_lanes_test)
 
 # A mover's waves (firmware/src/audio/MoverWave.h, W100): range, joins, the transport's place, runs from a note, the counted dice.
 add_executable(mover_wave_test audio/test_mover_wave.cpp)
