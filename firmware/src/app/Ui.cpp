@@ -326,6 +326,8 @@ void Ui::frame(UiFrameState& f) const {
     f.shiftMap = mapParts_;
     f.late = pictureIsLate() ? late_ : -1;
     f.lateValue = lateValue_;
+    f.swap = late_ < 0 && onLatePage() ? swap_ : -1;
+    f.swapMs = clock_.nowMs() - pictureAt_;
     f.hand = handDown_;
     f.nowMs = clock_.nowMs();
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
@@ -613,10 +615,11 @@ void Ui::turn(int enc, int detents) {
 
 void Ui::pictureLater(int enc, int was) {
     if (pictureIsLate() && late_ == enc) return;   // (it waits already, on the value it shows)
-    late_ = -1;
     const uint32_t now = clock_.nowMs();
-    if (now - pictureAt_ >= kPictureMs) { pictureAt_ = now; return; }
-    late_ = (int8_t)enc;
+    const bool waits = now - pictureAt_ < kPictureMs;
+    if (!waits) pictureAt_ = now;
+    late_ = waits ? (int8_t)enc : -1;
+    swap_ = (int8_t)enc;
     lateValue_ = (int16_t)was;
     latePage_ = ps.page;
     lateLane_ = (int8_t)ps.sel;
@@ -1398,6 +1401,9 @@ void Ui::addKey() {
         say(laneMuted(pj_, tp_, li) ? Toast::LaneIsMuted : Toast::LanePlayedNothing, li + 1);
         return;
     }
+#if DBOY_FINDS
+    const bool worlds = g.lanes[li].source == SRC_WORLD;   // (the print turns it to steps)
+#endif
     Str<40> lab;
     lab.add("PRINT LANE ").num(li + 1);
     undo_.name(lab.c_str());
@@ -1413,6 +1419,9 @@ void Ui::addKey() {
             if (stepOn(plan.steps[j]) && !setLock(g, stepPos(li, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
         tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
     }
+#if DBOY_FINDS
+    if (worlds) finds_.printed(pj_, gi, li);
+#endif
     if (lost) say(Toast::PrintedLocksLost, lost);
     else say(ph ? Toast::PhrasePrinted : Toast::LanePrinted, li + 1);
     dirty();
@@ -2299,6 +2308,9 @@ void Ui::undoNow(bool again) {
     if (t.kind == Undo::Kind::Delete) cardSlots_.refresh(t.slot);
     if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;   // an undo can lead to a slot that has since gone
     undo_.settled();
+#if DBOY_FINDS
+    finds_.undone(pj_);
+#endif
     toldLane(t, again, before);
     if (temp_.byPedal()) morphTo(morphAt_);   // (from the homes as they are now)
     dirty();

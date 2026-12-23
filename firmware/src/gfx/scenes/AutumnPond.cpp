@@ -11,7 +11,7 @@
 //   BEND      the koi's leap, over the water or under it, and BEND TIME how far it carries
 // A hit brings the mallet down, stirs the leaves and lights the rings from the rock outwards, each until its own mode is over. The koi leaps with some
 // of them, and swims back under the water before it leaps again.
-// A knob's turn makes the body jump. The place is painted by tools/art/autumn_pond.py, its figures too.
+// A knob's turn makes the body jump; another MATERIAL grows out of the last one, and the rings slide to where its modes are. The place is painted by tools/art/autumn_pond.py, its figures too.
 #include "engines/Modal.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
@@ -73,14 +73,19 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const Turn turn{in.turnMs, in.turnWay};
     const uint32_t up = mix(lane, kLit, 130);
     // the rings, the lowest mode's at the rock
-    const Body& b = kBodies[material];
-    const float stretch = (float)v[md::STRETCH] * 0.001f, last = b.octave[b.n - 1], reach = 0.25f + 0.085f * root4(decay);
-    for (int i = b.n - 1; i >= 0; --i) {
-        const float ms = decay * exp2f(-4.0f * damp * b.octave[i] * stretch);
+    const float part = in.swap.part(md::MATERIAL);
+    const int was = part < 1.0f ? in.swap.was : material;
+    const Body &b = kBodies[material], &old = kBodies[was];
+    const float stretch = (float)v[md::STRETCH] * 0.001f, last = between(old.octave[old.n - 1], b.octave[b.n - 1], part), reach = 0.25f + 0.085f * root4(decay);
+    for (int i = kReeds - 1; i >= 0; --i) {
+        const float there = between(i < old.n ? 1.0f : 0.0f, i < b.n ? 1.0f : 0.0f, part);   // (a mode only one of the two has)
+        if (there <= 0.0f) continue;
+        const float octave = between(old.octave[i < old.n ? i : old.n - 1], b.octave[i < b.n ? i : b.n - 1], part);
+        const float ms = decay * exp2f(-4.0f * damp * octave * stretch);
         const float strong = root4(ms / decay) * (0.3f + 0.7f * fabsf(cosf(0.5f * kPi * pos * (float)i)));
         const float left = floorf(8.0f * ringing(m, 220.0f, 160.0f + 0.16f * ms, kRingMs * (float)i) + 0.5f) * 0.125f;   // in eighths: a ring is sent again only at a step
-        ring(cv, kMiddle, 162.0f + 9.0f * (float)i + 290.0f * reach * b.octave[i] / last * stretch, i, i < 2 ? 2 * kPx : kPx, left > 0.0f ? mix(kLit, up, nearest(255.0f * left)) : up,
-             nearest(35.0f + 110.0f * strong + 80.0f * left));
+        ring(cv, kMiddle, 162.0f + 9.0f * (float)i + 290.0f * reach * octave / last * stretch, i, i < 2 ? 2 * kPx : kPx, left > 0.0f ? mix(kLit, up, nearest(255.0f * left)) : up,
+             nearest(there * (35.0f + 110.0f * strong + 80.0f * left)));
     }
     // the leaves on the water, from the banks in
     for (int i = 0; i < kFallen; ++i) {
@@ -110,12 +115,20 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         cv.fill(kFishX + wide - 15, kFishY + 18, 30, kPx, kPale, 170);
     }
     // the body, and where it is struck
-    const Figure& f = kFigures[material];
     const int size = 268 - v[md::TUNE] * 140 / 1350 + nearest(26.0f * turn.spring() - 14.0f * ringing(m, 45.0f, 70.0f));
-    const int wide = (f.w * size >> 8) * kPx, tall = (f.h * size >> 8) * kPx, top = kRock - tall;
-    cv.fill(kMiddle - wide / 2, kRock - kPx, wide, 2 * kPx, 0x2c2028, 120);
-    cv.figure(kMiddle - wide / 2, top, f.w, f.h, cast, f.x, f.y, lane, up, 0, 255, 0, 0, size);
-    const int sx = kMiddle + nearest(0.44f * pos * (float)wide), sy = top + (kSkinRow[material] * size >> 8) * kPx + (material == md::kBell ? nearest(pos * pos * 0.55f * (float)tall) : 0);
+    struct Spot { float x, y; };   // where the mallet comes down
+    auto stand = [&](int which, float grown) {
+        const Figure& f = kFigures[which];
+        const int big = nearest((float)size * grown), wide = (f.w * big >> 8) * kPx, tall = (f.h * big >> 8) * kPx, top = kRock - tall;
+        if (wide > 0 && tall > 0) {
+            cv.fill(kMiddle - wide / 2, kRock - kPx, wide, 2 * kPx, 0x2c2028, 120);
+            cv.figure(kMiddle - wide / 2, top, f.w, f.h, cast, f.x, f.y, lane, up, 0, 255, 0, 0, big);
+        }
+        const int full = (f.h * size >> 8) * kPx;
+        return Spot{0.44f * pos * (float)((f.w * size >> 8) * kPx), (float)(kRock - full + (kSkinRow[which] * size >> 8) * kPx) + (which == md::kBell ? pos * pos * 0.55f * (float)full : 0.0f)};
+    };
+    const Spot from = part < 1.0f ? stand(was, 1.0f - part) : Spot{}, to = stand(material, part);
+    const int sx = kMiddle + nearest(between(from.x, to.x, part)), sy = nearest(between(from.y, to.y, part));
     if (const float r = ringing(m, 100.0f, 130.0f); r > 0.05f) round(cv, sx, sy, 15.0f + 45.0f * r, 4.0f + 7.0f * r, kLit);
     // the leaves over the stroke
     if (v[md::NOISE] > 0) {

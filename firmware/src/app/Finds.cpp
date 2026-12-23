@@ -51,7 +51,28 @@ LaneBits ownTake(const FindsIn& in) {
         return core::playsSample(s.engine) && smp >= 0 && smp < in.lib.count && !strcmp(in.lib.cats[in.lib.items[smp].cat], "REC");
     });
 }
+LaneBits together(const FindsIn& in) {   // two Worlds, each with a lane that plays
+    LaneBits by[cap::kWorldSlots] = {}, all = 0;
+    int n = 0;
+    for (int s = 0; s < cap::kWorldSlots; ++s) {
+        by[s] = lanesWhere([&](int l) { const LaneHead& h = in.pj.grounds[in.ground].lanes[l]; return h.source == SRC_WORLD && h.world == s && worldOf(in, s) != core::kNoUnit; }) & in.played;
+        all |= by[s];
+        n += by[s] != 0;
+    }
+    return n > 1 ? all : 0;
+}
+LaneBits rewritten(const FindsIn& in) { return in.rewritten; }
 LaneBits bent(const FindsIn& in) { return in.bent ? (LaneBits)((1u << cap::kLanes) - 1) : 0; }
+
+// What lane `lane` plays from its own steps, as one number: the steps, their locks, how many
+uint32_t sumOf(const Ground& g, int lane) {
+    constexpr uint32_t kPrime = 16777619u;   // (FNV-1a)
+    uint32_t h = 2166136261u ^ g.lanes[lane].len;
+    const auto add = [&](const void* p, size_t n) { for (const uint8_t* b = static_cast<const uint8_t*>(p); n--; ++b) h = (h ^ *b) * kPrime; };
+    add(&stepAt(g, lane, 0), sizeof(StepCore) * g.lanes[lane].len);
+    for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].pos >= stepPos(lane, 0) && g.locks[i].pos < stepPos(lane + 1, 0)) add(&g.locks[i], sizeof(StepLock));
+    return h;
+}
 
 constexpr int kBar = cap::kStepsPerBar, kBeat = cap::kStepsPerBeat;
 
@@ -68,6 +89,14 @@ const FindRow kFindRows[kFinds] = {
     {6, FindPlace::Beach, R::Kept, R::AsItLasts, kBar, "JELLYFISH", "Play a lane on the FM engine.", "SOUNDS", onEngine<core::unit::Fm>},
     {7, FindPlace::Beach, R::Kept, R::AsItLasts, kBar, "SANDCASTLE", "Give a lane to Sandpile.", "WORLD", givenTo<core::unit::Sandpile>},
     {8, FindPlace::Beach, R::Kept, R::AsItLasts, kBar, "FERN", "Record a sound and play it back.", "REC", ownTake},
+    {9, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "BELLS", "Give a lane to Ringing.", "WORLD", givenTo<core::unit::Ringing>},
+    {10, FindPlace::Village, R::Hand, R::AsItLasts, kBar, "BRIDGE", "Print what a World played. Change it.", "STEP", rewritten},
+    {11, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "WINDMILL", "Have two Worlds play at once.", "WORLD", together},
+    {12, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "LAST BUS", "Give a lane to Traffic.", "WORLD", givenTo<core::unit::Traffic>},
+    {13, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "WHEAT", "Play a lane on the GRAIN engine.", "SOUNDS", onEngine<core::unit::Grain>},
+    {14, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "WASHING", "Play a lane on the STRING engine.", "SOUNDS", onEngine<core::unit::String>},
+    {15, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "RUG", "Give a lane to Loom.", "WORLD", givenTo<core::unit::Loom>},
+    {16, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "LUCKY DIP", "Give a lane to Tombola.", "WORLD", givenTo<core::unit::Tombola>},
 };
 
 int Finds::at(uint8_t id) const {
@@ -93,12 +122,25 @@ void Finds::rests() {
 
 void Finds::songCame(const Project& pj, const SampleLib& lib) {
     // (a slow part under CHORUS: any part may turn slow, so what counts as given is the CHORUS)
-    FindsIn in{pj, lib, 0, (LaneBits)~0u, {}, false};
+    FindsIn in{pj, lib, 0, (LaneBits)~0u, (LaneBits)~0u, 0, {}, false};
+    printGround_ = -1;
+    rewritten_ = 0;
     for (int g = 0; g < cap::kGrounds; ++g) {
         in.ground = g;
         for (int r = 0; r < kFinds; ++r) given_[g][r] = kFindRows[r].when == FindRow::Kept ? kFindRows[r].lanes(in) : 0;
     }
     rests();
+}
+
+void Finds::printed(const Project& pj, int ground, int lane) {
+    printGround_ = (int8_t)ground;
+    printLane_ = (int8_t)lane;
+    printSum_ = sumOf(pj.grounds[ground], lane);
+    rewritten_ = 0;
+}
+
+void Finds::undone(const Project& pj) {
+    if (printGround_ >= 0 && (pj.grounds[printGround_].lanes[printLane_].source != SRC_STEPS || sumOf(pj.grounds[printGround_], printLane_) != printSum_)) printGround_ = -1;
 }
 
 void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
@@ -110,6 +152,8 @@ void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
         return;
     }
     LaneBits struck = 0;
+    const bool looks = step != step_;   // (once a step is often enough for what reads a lane's steps)
+    step_ = step;
     if (const int32_t bar = step / kBar; bar != bar_) {
         for (int l = 0; l < cap::kLanes; ++l) { hits_[1][l] = bar == bar_ + 1 ? hits_[0][l] : 0; hits_[0][l] = 0; }
         bar_ = bar;
@@ -123,6 +167,12 @@ void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
     }
     FindsIn in = now;
     in.sparse = lanesWhere([&](int l) { return hits_[1][l] && hits_[1][l] <= kSparseHits && hits_[0][l] <= kSparseHits; });
+    in.played = lanesWhere([&](int l) { return hits_[0][l] || hits_[1][l]; });
+    if (looks && printGround_ >= 0) {
+        const Ground& g = in.pj.grounds[printGround_];
+        rewritten_ = g.lanes[printLane_].source == SRC_STEPS && sumOf(g, printLane_) != printSum_ ? (LaneBits)(1u << printLane_) : 0;
+    }
+    in.rewritten = in.ground == printGround_ ? rewritten_ : 0;
     // while the song's own kit, knob moves or cards are on, what a lane does may be the song's doing
     const bool songs = tp.songKit.on || (tp.songPlaying && (tp.knobs.n || tp.cards.any()));
     for (int r = 0; r < kFinds; ++r) {

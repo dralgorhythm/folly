@@ -7,7 +7,7 @@
 //   HPF       the mist lying on the snow: what is under it is not heard
 //   LO, HI    the left and the right lantern. FREQ how high it hangs, RES how narrow its halo, DECAY the tassel under it, LEVEL its size
 // A hit runs along the chimes as a swing, each hit on top of the last, and lights each lantern, which dims over its own DECAY; a knob's turn stirs the
-// chimes too. The hare crosses the snow now and then, Milo bats at the tassel over him, and Tiny sleeps. The place and its figures:
+// chimes too. Another SET is let down from the beam while the last goes up into it. The hare crosses the snow now and then, Milo bats at the tassel over him, and Tiny sleeps. The place and its figures:
 // tools/art/snow_porch.py.
 #include "engines/Metal.h"
 #include "gfx/WaveScratch.h"
@@ -39,10 +39,13 @@ constexpr Hung kHung[] = {
 };
 static_assert(sizeof kHung / sizeof kHung[0] == mt::kPlate + 1, "a set that hangs per Set");
 
-// One of them hung at `x0` with its low end at y, leaning: `sway` px to the side down there. The weight below it says the WAVE.
-void chime(Canvas& cv, const Backdrop& cast, int set, int x0, int y, int sway, bool point, uint32_t c, uint32_t lit, uint32_t weight) {
+// One of them hung at `x0` with its low end at y, leaning: `sway` px to the side down there. The weight below it says the WAVE. `grown`: how much of
+// it is there, 0..1.
+void chime(Canvas& cv, const Backdrop& cast, int set, float grown, int x0, int y, int sway, bool point, uint32_t c, uint32_t lit, uint32_t weight) {
     const uint32_t shade = mix(c, kDark, 140);
-    const int top = set == mt::k808 ? kBeam + 18 : y - 84, wx = x0 + sway * 5 / 4;
+    const int size = nearest(256.0f * grown);
+    if (size < 24) return;   // (gone into the beam)
+    const int body = y - (84 * size >> 8), top = set == mt::k808 || body < kBeam ? kBeam + 18 * size / 256 : body, wx = x0 + sway * 5 / 4;
     auto xAt = [&](int yy) { return x0 + sway * (yy - kBeam) / (y - kBeam > 1 ? y - kBeam : 1); };
     constexpr int kPieces = 4;
     for (int k = 0; k < kPieces; ++k) {   // the cord in four pieces, leaning with the swing
@@ -50,21 +53,24 @@ void chime(Canvas& cv, const Backdrop& cast, int set, int x0, int y, int sway, b
         cv.fill(xAt(a), a, kPx, b - a, kCord);
     }
     if (set == mt::k808) {
+        const int half = 3 + 9 * size / 256;
         for (int k = 0; k < 2 * kPieces; ++k) {   // a rod in eight, each a little further over
             const int a = top + (y - top) * k / (2 * kPieces), n = top + (y - top) * (k + 1) / (2 * kPieces) - a, x = xAt(a);
-            cv.fill(x - 12, a, 24, n, c);
+            cv.fill(x - half, a, 2 * half, n, c);
+            if (half < 12) continue;   // (too thin for its light)
             cv.fill(x - 9, a, 2 * kPx, n, lit);
             cv.fill(x + 6, a, 2 * kPx, n, shade);
         }
-        cv.fill(xAt(top) - 12, top + 6, 24, kPx, shade);
-        cv.fill(xAt(y) - 12, y - kPx, 24, kPx, shade);
+        cv.fill(xAt(top) - half, top + 6, 2 * half, kPx, shade);
+        cv.fill(xAt(y) - half, y - kPx, 2 * half, kPx, shade);
     } else {
         const Figure& f = set == mt::kCowbell ? kBell : kGong;
-        cv.figure(xAt(y) - f.w * kPx / 2, y - f.h * kPx, f.w, f.h, cast, f.x, f.y, c, lit);
+        cv.figure(xAt(y) - (f.w * size >> 8) * kPx / 2, y - (f.h * size >> 8) * kPx, f.w, f.h, cast, f.x, f.y, c, lit, 0, 255, 0, 0, size);
     }
     cv.fill((xAt(y) + wx) / 2 - 1, y, kPx, 12, kCord);
-    if (point) for (int k = 0; k < 4; ++k) cv.fill(wx - 24 + 6 * k, y + 12 + 3 * kPx * k, 48 - 12 * k, 3 * kPx, weight);   // count-ok: a point in four steps
-    else cv.fill(wx - 18, y + 12, 36, 24, weight);
+    const int heavy = 6 * size / 256;
+    if (point) for (int k = 0; k < 4; ++k) cv.fill(wx - (4 - k) * heavy, y + 12 + kPx * (heavy / 2) * k, 2 * (4 - k) * heavy, kPx * (heavy / 2), weight);   // count-ok: a point in four steps
+    else cv.fill(wx - 3 * heavy, y + 12, 6 * heavy, 4 * heavy, weight);
 }
 
 // A lantern hung with its light at y; `glow`, how much of its hit is left.
@@ -110,21 +116,28 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     float glow[2];   // count-ok: LO and HI
     for (int k = 0; k < 2; ++k) glow[k] = ringing(m, 130.0f, 90.0f + 0.3f * (float)bands[k][mt::LO_DECAY - mt::LO_FREQ]);   // count-ok: LO and HI
     // the chimes: the hit swings their weights out, and they settle in the time real ones would
-    const Hung& h = kHung[v[mt::SET] <= mt::kPlate ? v[mt::SET] : 0];
-    const float spread = (float)v[mt::SPREAD] * 0.002f, apart = (h.n == 2 ? 150.0f : 57.0f) + 18.0f * spread;
+    const float spread = (float)v[mt::SPREAD] * 0.002f, part = in.swap.part(mt::SET);
+    auto across = [&](int set) { const int n = kHung[set].n; return ((n == 2 ? 150.0f : 57.0f) + 18.0f * spread) * (float)(n - 1); };   // from the first to the last
+    const int was = part < 1.0f ? in.swap.was : v[mt::SET];
+    const float wide = between(across(was), across(v[mt::SET]), part), x0 = (float)kMiddle - wide * 0.5f;
     const uint32_t c = mix(lane, kSteel, 165), hot = mix(lane, kSnow, 200), weight = mix(hot, mix(c, kSnow, 150), nearest(255.0f * ringing(m, 100.0f, 220.0f)));
     auto sway = [&](int i) {   // the hit runs along them, and they settle in the time real ones would
         const float all = (float)kSwing * shaken(m, 1900.0f, 0.0085f, 45.0f * (float)i) + 22.0f * turn.spring() * cosf(0.8f * (float)i);
         return all > 40.0f ? 40.0f : all < -40.0f ? -40.0f : all;
     };
-    const float x0 = (float)kMiddle - apart * (float)(h.n - 1) * 0.5f;
-    for (int i = 0; i < h.n; ++i) {
-        const int hx = nearest(x0 + apart * (float)i), y = nearest(yOf((float)v[mt::TUNE] + h.octave[i] * spread * (float)kOctave));
-        chime(cv, *in.cast, v[mt::SET], hx, y, nearest(sway(i) * (float)(y - kBeam) / 300.0f), v[mt::WAVE] == mt::kTriangle, c, hot, weight);
-    }
+    auto hang = [&](int set, float down) {   // let `down` from the beam, 0..1
+        const Hung& h = kHung[set];
+        for (int i = 0; i < h.n; ++i) {
+            const int hx = nearest(x0 + wide * (float)i / (float)(h.n - 1));
+            const int y = nearest(between((float)(kBeam + 30), yOf((float)v[mt::TUNE] + h.octave[i] * spread * (float)kOctave), down));
+            chime(cv, *in.cast, set, down, hx, y, nearest(sway(i) * (float)(y - kBeam) / 300.0f), v[mt::WAVE] == mt::kTriangle, c, hot, weight);
+        }
+    };
+    if (part < 1.0f) hang(was, 1.0f - part);
+    hang(v[mt::SET], part);
     // the cord through them
     {
-        const int n = nearest(apart * (float)(h.n - 1)) + 1;
+        const int n = nearest(wide) + 1;
         const float sag = (float)v[mt::RING] * 0.108f;
         int16_t* const ys = gColumns.a;
         for (int i = 0; i < n; ++i) {
