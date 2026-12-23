@@ -60,7 +60,8 @@ static const FxParamDef kReverbModel[2] = {   // count-ok: MODEL, CHARACTER
     {"MODEL", FxUnit::List, false, (int8_t)fx::kReverbModelCount, 0, 0, kReverbDefault, kReverbNames.v},
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kReverbModels[kReverbDefault].characterDef)};
 static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0), LIN("PUNCH", Pct, -100, 100, 0), LIN("RESO", Pct, 0, 100, 20), LIN("WIDTH", Pct, 0, 200, 100),
-    LIN("LOW", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0), LIN("HIGH", Db, -12, 12, 0)};
+    LIN("LOW", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0), LIN("HIGH", Db, -12, 12, 0),
+    LIN("DRIVE", Pct, 0, 100, 0), LIN("BITS", Pct, 0, 100, 0), LIN("RATE", Pct, 0, 100, 0), LIN("INTO REVERB", Pct, 0, 100, 0)};
 static const FxParamDef kSlots[kSlotValues] = {LST("SLOT A", kSlotEffectNames, 0), LST("SLOT B", kSlotEffectNames, 1)};
 static const FxParamDef kSend[3] = {LIN("DELAY", Pct, 0, 100, 0), LIN("REVERB", Pct, 0, 100, 0), LIN("CHORUS", Pct, 0, 100, 0)};
 
@@ -212,6 +213,7 @@ const int16_t* fxValues(const FxSettings& fx, int view, int part) { return fxVal
 void restFx(FxSettings& fx, uint8_t off) {
     for (int s = 0; s < kSlotValues; ++s)
         if (off >> fx.slots[s] & 1) for (int p = 0; p < kFxParts; ++p) fx.send[p][s] = 0;
+    if (off >> OFF_REVERB & 1) fx.punch[kPunchInto] = 0;
     if (off >> OFF_DUCK & 1) fx.comp[kFxDuckDepth] = 0;
     if (off >> OFF_PUNCH & 1) fx.punch[kPunchAmount] = (int16_t)fxDefault(FX_PUNCH, kPunchAmount);
 }

@@ -857,6 +857,12 @@ target_compile_definitions(lane_scope PRIVATE FX_HALF_RATE=1)
 target_compile_options(lane_scope PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_scope PRIVATE fw_dsp_float)
 add_test(NAME lane_scope COMMAND lane_scope)
+add_executable(mix_finish fx/mix_finish.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the mix's DRIVE, BITS and RATE, and INTO REVERB: off nothing runs, a turn never clicks
+target_include_directories(mix_finish PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(mix_finish PRIVATE FX_HALF_RATE=1)
+target_compile_options(mix_finish PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(mix_finish PRIVATE fw_dsp_float)
+add_test(NAME mix_finish COMMAND mix_finish)
 add_executable(fx_tone fx/fx_tone.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/app/FxParams.cpp)   # LOW, MID and HIGH: untouched at 0, each its own part, no click
 target_include_directories(fx_tone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 add_test(NAME fx_tone COMMAND fx_tone)

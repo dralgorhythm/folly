@@ -40,6 +40,7 @@
 #include "fx/FxReverb.h"
 #include "fx/Duck.h"
 #include "fx/FxPunch.h"
+#include "fx/MixGrit.h"
 #include "fx/FxTone.h"
 #include "fx/lane/LaneFx.h"
 #include "fx/lane/LaneScope.h"
@@ -80,6 +81,8 @@ fx::FxComp comp;
 fx::FxTone tone;
 fx::Duck duck;
 fx::FxPunch punch;
+fx::MixGrit grit;
+float gritL[kBlock], gritR[kBlock];
 fx::FxLimit limiter;
 float limiterPeak[2];
 fx::FxAmp amp;
@@ -1365,6 +1368,8 @@ const Kernel kKernels[] = {
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
     {"fx.scope", scopeSetup, scopeBlock},
+    {"fx.grit", [] { grit.reset(); grit.set(500, 400, 300); memcpy(outL, inL, sizeof outL); memcpy(outR, inR, sizeof outR); },   /* the mix's DRIVE, BITS and RATE, all three */
+     [] { grit.process(outL, outR, gritL, gritR, kBlock, kRate); }},
     {"pool.tailrung", rungPrepare, rungRun, kRuns, true},
     {"resolver.idle", resolverPrepare, [] { resolver.recompose(); }},
     {"resolver.note", resolverPrepare, resolverNote},

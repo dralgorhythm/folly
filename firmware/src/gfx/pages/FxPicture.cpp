@@ -220,7 +220,7 @@ void drawEffect(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, Box b
 
 void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, uint32_t acc) {
     const int part = ui.part();
-    int16_t v[kFxParams];
+    int16_t v[kPunchValues];
     const int n = view == FX_PUNCH ? kPunchValues : kFxParams;
     memcpy(v, fxValues(ui.project().fx, view, part), sizeof(int16_t) * (size_t)n);
     ui.easedFx(v, n, view);
