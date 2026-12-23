@@ -17,6 +17,8 @@
 #include "PresetHost.h"
 #include "HostServices.h"
 #include "ToRow.h"
+#include "app/LaneNotes.h"
+#include "app/StepNote.h"
 #include "app/Starters.h"
 #include "app/CostBridge.h"
 #include "engines/Points.h"
@@ -962,6 +964,16 @@ static void testTheory() {
     ok(curves, "cutHz, envMs and semitones tables hold their formulas' values");
     Text p1, p2, p3; formatParam(p1, PG_AMP, 6, 64, nullptr); formatParam(p2, PG_AMP, 6, 0, nullptr); formatParam(p3, PG_AMP, 6, 127, nullptr);
     ok(p1 == "C" && p2 == "L100" && p3 == "R100", "pan L/C/R");
+}
+
+// Each built-in drum at the level its written peak gives it (SampleLib.cpp): 1 / 1.05 of full scale
+static void testFactoryLevels() {
+    const SampleLib& lib = factorySamples();
+    for (int i = 0; i < lib.count; ++i) {
+        int most = 0;
+        for (uint32_t k = 0; k < lib.items[i].length; ++k) most = std::max(most, std::abs((int)lib.items[i].data[k]));
+        ok(most >= 31206 && most <= 31208, std::string(lib.items[i].name) + ": its written peak times " + std::to_string(most / 31207.0) + " is the right one");
+    }
 }
 
 static void testBasics() {
@@ -2692,7 +2704,18 @@ static void testNoteKeys() {
     r.step();
     r.ui->ps.cursor = 0;
     r.tap(2);
-    ok(stepOn(stepAt(g, li, 0)) && stepAt(g, li, 0).note == 2 && r.ui->ps.cursor == 1, "stopped: lane key 3 writes degree III at the cursor, which moves on");
+    ok(stepOn(stepAt(g, li, 0)) && stepAt(g, li, 0).note == 2 && r.ui->ps.cursor == 0, "stopped: lane key 3 writes degree III at the cursor, which stays on it");
+    r.turn(5, -1);
+    ok(stepAt(g, li, 0).vel != 100 && !stepOn(stepAt(g, li, 1)), "a knob turned next is that note's, and no other step is touched");
+    r.tap(4);
+    ok(stepAt(g, li, 0).note == 2 && stepAt(g, li, 1).note == 4 && r.ui->ps.cursor == 1, "the next key writes on the next step");
+    r.key(Key::Ok);
+    r.tap(5);
+    ok(stepAt(g, li, 1).note == 5 && stepOn(stepAt(g, li, 1)) && !stepOn(stepAt(g, li, 2)), "OK takes the last note off, and the next key writes there");
+    r.ui->keyDown(Key::Shift); r.key(Key::Right); r.key(Key::Left); r.ui->keyUp(Key::Shift);
+    r.tap(6);
+    ok(stepAt(g, li, 1).note == 6 && r.ui->ps.cursor == 1, "a step gone back to is written over");
+    stepAt(g, li, 1).flags &= (uint8_t)~kStepOn; stepAt(g, li, 1).note = 0;
     stepAt(g, li, 4).gate = 120;   // (what a note taken off left)
     r.ui->ps.cursor = 4;   // a held key's note is the knobs' and the arrows' until it is let go
     r.ui->layerDown(4);
@@ -2701,9 +2724,11 @@ static void testNoteKeys() {
     ok(gateLen(stepAt(g, li, 4).gate) == 6 * kGatePerStep && has(r.val(6), "6"), "each right arrow makes it a step longer: " + r.val(6));
     r.key(Key::Left);
     r.ui->layerUp(4);
-    ok(gateLen(stepAt(g, li, 4).gate) == 5 * kGatePerStep && r.ui->ps.cursor == 9, "left, a step shorter; let go, the cursor is past its end");
+    ok(gateLen(stepAt(g, li, 4).gate) == 5 * kGatePerStep && r.ui->ps.cursor == 4, "left, a step shorter; let go, the cursor stays on it");
     r.ui->layerDown(1); r.ui->layerDown(2); r.ui->layerUp(1); r.ui->layerUp(2);
-    ok(stepAt(g, li, 9).note == 1 && stepAt(g, li, 10).note == 2 && r.ui->ps.cursor == 11, "keys that overlap write a step each");
+    ok(stepAt(g, li, 9).note == 1 && stepAt(g, li, 10).note == 2 && r.ui->ps.cursor == 10, "past the long note's end, keys that overlap write a step each");
+    r.ui->keyDown(Key::Shift); r.key(Key::Right); r.ui->keyUp(Key::Shift);
+    ok(r.ui->ps.cursor == 11, "SHIFT + the right arrow goes past the note");
     for (int i = 4; i < 11; ++i) { stepAt(g, li, i).flags &= (uint8_t)~kStepOn; stepAt(g, li, i).note = 0; }
     r.ui->ps.cursor = 0;
     ok(r.label(4) == "NOTE" && has(r.val(4), "III"), "NOTE shows the degree: " + r.val(4));
@@ -6231,8 +6256,31 @@ static void testTrackerViews() {
         ok(r.ui->mode() == Mode::Step && r.ui->stepSub() == 0 && !r.ui->tracker(), "STEP once: the step editor");
         ok(r.labels(4) == "NOTE,VELOCITY,GATE,PROB", "and its knobs: " + r.labels(4));
         r.stepNext();
-        ok(r.ui->stepSub() == 1 && has(r.toast(), "CHORD") && r.labels(4) == "CHORD,INVERSION,VOICING,STRUM", "again: the second view: " + r.toast());
+        ok(r.ui->stepSub() == 1 && has(r.toast(), "CHORD") && r.labels(4) == "CHORD,INVERSION,VOICING,SLIDE", "again: the second view: " + r.toast());
         ok(r.label(0) == "ARP", "with the arp on top");
+        {   // SLIDE: the lane's, or the held step's; STRUM on a step with a chord; greyed on a sound that can't bend; one UNDO
+            constexpr uint8_t kKey = kLockColour + engines::colour::SLIDE;
+            Rig s;
+            s.stepNext(); s.stepNext();
+            const int l = s.ui->sel();
+            ok(s.val(7) == "OFF", "SLIDE starts off: " + s.val(7));
+            s.ui->turn(7, 8);
+            const int ms = s.pj->sounds[l].colour[engines::colour::SLIDE];
+            ok(ms > 0 && s.val(7) == std::to_string(ms) + " ms" && !s.pj->grounds[0].nLocks, "no step held, the lane's: " + s.val(7));
+            s.ui->layerDown(2); s.ui->turn(7, 8);
+            ok(s.val(7) != std::to_string(ms) + " ms", "held, the knob has the step's: " + s.val(7));
+            s.ui->layerUp(2);
+            ok(s.pj->sounds[l].colour[engines::colour::SLIDE] == ms && lockValue(s.pj->grounds[0], stepPos(l, 2), kKey, -1) > ms, "a step held, that step's lock");
+            s.key(Key::SongK);
+            ok(lockValue(s.pj->grounds[0], stepPos(l, 2), kKey, -1) == -1 && s.pj->sounds[l].colour[engines::colour::SLIDE] == ms, "one UNDO, and the lock is gone");
+            setLock(s.pj->grounds[0], stepPos(l, s.ui->cursor()), lockKeyOfStep(LS_CHORD), 1);
+            ok(s.label(7) == "STRUM", "a chord on the step: STRUM");
+            s.lane(l).arp.mode = 1;
+            ok(s.label(7) == "SLIDE", "which an arpeggio has no use for");
+            makeSound(s.pj->sounds[l], core::unit::String, engines::paramsOf);
+            s.ui->turn(7, 8);
+            ok(has(s.toast(), "ALWAYS STRIKES"), "a string is struck, and says so: " + s.toast());
+        }
         r.stepNext();
         ok(r.ui->tracker() && has(r.toast(), "TRACKER"), "again: the tracker: " + r.toast());
         ok(r.labels(4) == "NOTE,VELOCITY,GATE,PROB" && r.labels(0) == "OCTAVE,CHORD,INVERSION,IN SCALE", "its knobs: " + r.labels(4) + " " + r.labels(0));
@@ -6732,6 +6780,64 @@ static void testTrackerPopover() {
                 ok(tilesChanged(shut, open) > 20, "and the popover is on the screen");
             }
     }
+    {   // a lane that stays in the key, by its PITCH or by AUTO on a lead: what STEP and the tracker name is what plays
+        const int kLead = (int)Role::Lead;
+        for (const Follow pitch : {Follow::Key, Follow::Auto})
+            for (int note : {0, 3, 8, -5})
+                for (int chord = 0; chord < kChordCount; ++chord)
+                    for (int inv : {0, 2}) {
+                        Rig r;
+                        emptied(r);
+                        r.pj->key = 9; r.pj->scale = (uint8_t)kScaleMinor;
+                        r.pj->sounds[0].role = (uint8_t)kLead;
+                        partEd(*r.pj, 0).voices = 5;
+                        auto l = r.lane(0);
+                        l.h.pitch = (uint8_t)pitch;
+                        auto st = l.st[0];
+                        st.ov = 1; st.chord = (uint8_t)chord; st.inv = (uint8_t)inv; st.note = (int8_t)note; st.strum = 0;
+                        int shown[kMaxChordNotes];
+                        const int n = drawnNotes(*r.pj, r.pj->grounds[0], 0, note, chord, inv, 0, shown);
+                        r.tp.playing = 1;
+                        r.run(10);
+                        bool same = (int)r.rec.ons.size() == n;
+                        for (int i = 0; same && i < n; ++i) same = r.rec.ons[i].pitch == shown[i];
+                        const int root = stepPitch(*r.pj, r.pj->grounds[0].lanes[0], (uint8_t)kLead, note);
+                        ok(same && (inv || shown[0] == root),
+                           "a lane in the key plays what is shown: note " + std::to_string(note) + " chord " + std::to_string(chord));
+                    }
+        for (int note = 0; note < kTriad; ++note) {   // a new bass lane: AUTO is the chord's tones there, in words and in what plays
+            Rig r;
+            emptied(r);
+            r.pj->key = 9; r.pj->scale = (uint8_t)kScaleMinor;
+            r.pj->sounds[0].role = (uint8_t)Role::Bass;
+            r.pj->grounds[0].lanes[0].pitch = (uint8_t)Follow::Auto;
+            auto st = r.lane(0).st[0];
+            st.ov = 1; st.note = (int8_t)note;
+            Str<16> tone;
+            int shown[kMaxChordNotes];
+            const int n = drawnNotes(*r.pj, r.pj->grounds[0], 0, note, 0, 0, 0, shown);
+            r.key(viewOf(Place::Step).key);
+            const std::string knob = r.val(4);
+            r.tp.playing = 1;
+            r.run(10);
+            static const char* const kTones[] = {"ROOT", "3RD", "5TH"};
+            ok(n == 1 && r.rec.ons.size() == 1 && r.rec.ons[0].pitch == shown[0] && knob.find(kTones[note]) == 0, "a new bass lane plays the tone that STEP names: " + knob);
+        }
+        const auto name = [&](const Project& pj, int note, int chord) { Str<16> t; stepChordName(pj, pj.grounds[0], 0, note, chord, t); return std::string(t.c_str()); };
+        Rig r;
+        emptied(r);
+        r.pj->key = 9; r.pj->scale = (uint8_t)kScaleMinor;
+        r.pj->sounds[0].role = (uint8_t)kLead;
+        LaneHead& h = r.pj->grounds[0].lanes[0];
+        h.pitch = (uint8_t)Follow::Auto; h.base = 0;
+        ok(name(*r.pj, 0, 1) == "MIN" && name(*r.pj, 2, 2) == "MAJ" && name(*r.pj, 4, 9) == "MIN7" && name(*r.pj, 1, 1) == "DIM", "A MINOR, the first degree is a minor triad whatever is stored: " + name(*r.pj, 0, 1) + ", " + name(*r.pj, 2, 1) + ", " + name(*r.pj, 4, 9));
+        const auto stops = [&] { std::string s; for (int c = 0, to; (to = nextStepChord(*r.pj, r.pj->grounds[0], 0, 0, c, 1)) != c; c = to) s += name(*r.pj, 0, to) + " "; return s; };
+        ok(stops() == "MIN MIN7 MIN9 5TH OCT ", "and each click of CHORD is another sound: " + stops());
+        h.pitch = (uint8_t)Follow::Chord;
+        ok(stops() == "CHORD " && nextStepChord(*r.pj, r.pj->grounds[0], 0, 0, 7, -1) == 0, "a CHORD lane has the Ground's chord or none: " + stops());
+        h.pitch = (uint8_t)Follow::Free; r.pj->scale = 0;
+        ok(nextStepChord(*r.pj, r.pj->grounds[0], 0, 0, 1, 1) == 2 && name(*r.pj, 0, 1) == "MAJ" && name(*r.pj, 0, 9) == "DOM7", "with no key to stay in every chord is there: " + stops());
+    }
     {   // the notes it shows are the notes that play: every chord, inversion and voicing, on scales, at the limits
         int tried = 0;
         for (int scale : {0, 2, 11})
@@ -6758,6 +6864,30 @@ static void testTrackerPopover() {
                             ++tried;
                         }
         ok(tried == 3 * kChordCount * 4 * 2 * 4, "every chord, inversion, voicing and scale was tried: " + std::to_string(tried));
+        // a lane that follows the key or the chords: as it plays in the first chord
+        for (Follow f : {Follow::Key, Follow::Chord})
+            for (int scale : {1, 2})
+                for (int chord = 0; chord < kChordCount; ++chord)
+                    for (int note : {0, 4, -3}) {
+                        Rig r;
+                        emptied(r);
+                        r.pj->key = 9; r.pj->scale = (uint8_t)scale;
+                        partEd(*r.pj, 0).voices = 5;
+                        Ground& g = r.pj->grounds[0];
+                        g.prog.slots[0] = {5, 0};
+                        g.prog.stack = (uint8_t)(chord % kStacks);
+                        g.prog.spread = (uint8_t)(chord % 3);
+                        g.lanes[0].pitch = (uint8_t)f; g.lanes[0].base = 2;
+                        auto st = r.lane(0).st[0];
+                        st.ov = 1; st.chord = (uint8_t)chord; st.inv = (uint8_t)(chord % 4); st.note = (int8_t)note; st.strum = 0;
+                        int shown[kMaxChordNotes];
+                        const int n = drawnNotes(*r.pj, g, 0, note, chord, chord % 4, 0, shown);
+                        r.tp.playing = 1;
+                        r.run(10);
+                        bool same = (int)r.rec.ons.size() == n;
+                        for (int i = 0; same && i < n; ++i) same = r.rec.ons[(size_t)i].pitch == shown[i];
+                        ok(same, std::string(f == Follow::Key ? "KEY" : "CHORD") + ": what is drawn is what plays: scale " + std::to_string(scale) + " chord " + std::to_string(chord) + " note " + std::to_string(note));
+                    }
         // a sampler lane: pitch offsets, no scale, and a root that means nothing
         Rig r;
         emptied(r);
@@ -8623,6 +8753,7 @@ int main() {
     testKickHoldsTheFloor();
     testTheory();
     testStressProject();
+    testFactoryLevels();
     testBasics();
     testSampler();
     testChordsArpSequencer();

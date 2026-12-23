@@ -62,6 +62,12 @@ float MixerMode::bar(const Bind& b) const {
     return face() ? pages_.bar(b) : fx_.bar(b);
 }
 
+const void* MixerMode::value(const Bind& b) const {   // (COMP at 0 is the compressor off, and its first turn puts it on: two numbers)
+    const FxSettings& fx = p_.project().fx;
+    if (b.id == MixComp) return fx.comp[kCompActive] ? &fx.comp[kCompMix] : nullptr;
+    return face() ? pages_.value(b) : fx_.value(b);
+}
+
 // MIX's key again goes home: the panel map's rule (Ui::openPlace)
 bool MixerMode::key(Key k) {
     if (k == Key::Clear && p_.ps.lockOn) return false;   // (the lock clears its own)

@@ -1147,7 +1147,8 @@ DBOY_COLD void Sequencer::songGone() {
 }
 
 DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
-    tp_.due.land(place, all, [&](const core::Landing& l) {
+    const bool unread = tp_.kit.unread;   // (a stop lands it as it is: no bar line will come)
+    tp_.due.landIf(place, all, [&](const core::Landing& l) { return all || !unread || l.kind != core::LandKind::KitSwap; }, [&](const core::Landing& l) {
         if (l.flags & core::kLandRec) take(t, l);
         else landOne(t, l);
         if (!all && canCallOff(l.kind)) tp_.landedAtMs = lastMs_;

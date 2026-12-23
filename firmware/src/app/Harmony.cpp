@@ -174,6 +174,7 @@ void Harmony::publish() {
     tp_.chordSlot = chord_.slot;
     tp_.chordDegree = chord_.degree;
     tp_.chordFlags = chord_.flags;
+    tp_.chordBar = chord_.bar;
     tp_.queuedSlot = queued_.slot;
     tp_.queuedDegree = queued_.degree;
     tp_.queuedFlags = queued_.flags;

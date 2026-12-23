@@ -241,6 +241,8 @@ float MixPages::bar(const Bind& b) const {
     return fx_.bar(b);
 }
 
+const void* MixPages::value(const Bind& b) const { return fx_.value(b.id == Time ? Bind::of(FxMode::FxParam, delay(1)) : b); }   // (TIME in the MODE it is in)
+
 bool MixPages::key(Key k) {
     if (page_ == Theatre) return false;
     switch (k) {

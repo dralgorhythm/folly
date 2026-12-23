@@ -1,0 +1,7 @@
+# Start-up time: the unpacking in the panel's first wait, the built-in drums in one pass
+
+**Waits for:** the card after K12, #1559
+
+**Check:** `boot_at` in NEMDIAG.TXT of the second start with the same card (the first one may read every preset), and the panel at power-on, ten times, two of them after a minute without power.
+
+**Pass:** `picture` at most 1,143 (K10's). `presets` less than 100 after `scenes`. The picture comes up each time, with no stripes and no wrong colours: the panel is reset as before, but the waits before it are filled with more work. A player's start (no board session) plays its first sound under 2 s after power-on.

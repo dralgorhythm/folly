@@ -98,7 +98,7 @@ inline Lift liftOf(const TransportView& tp, const LaneHead& ln, uint8_t rate) {
     return {ln.accent, (uint32_t)(tp.gstep + 24 * n - gone), rate};   // (+ 24 n: never under 0, and the threes and the beats fall where they did)
 }
 inline Lift liftOf(const TransportView& tp, const LaneHead& ln) { return liftOf(tp, ln, ownRate(ln)); }
-int stepPitches(const Project& pj, const LaneHead& l, bool smp, const StepView& st, int* out);
+int stepPitches(const Project& pj, const Ground& g, int lane, bool smp, const StepView& st, int* out);
 
 template <int N>
 void upper(Str<N>& s) {

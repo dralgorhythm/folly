@@ -40,7 +40,7 @@ inline constexpr CardDef kDeck[] = {   // (inline: one copy in the image, howeve
     {37, CardSuit::Move, CardSlot::What, 2, 2, 28, "Chop It Up", "Cut it up and spit it back.", "Chops the busiest lane in fours and crushes its BITS, 2 bars."},
     {38, CardSuit::Move, CardSlot::When, 1, 1, 30, "Stutter", "The needle sticks on one word.", "Doubles the rate of the busiest lane for one bar."},
     {39, CardSuit::Move, CardSlot::What, 0, 1, 31, "Chipmunk", "Someone breathed the balloon.", "Raises the highest lane's pitch an octave."},
-    {40, CardSuit::Move, CardSlot::What, 0, 2, 32, "Pump", "Let the floor breathe in.", "Raises DUCK on all lanes, so the kick pumps the mix."},
+    {40, CardSuit::Move, CardSlot::What, 0, 2, 32, "Pump", "Let the floor breathe in.", "Raises PUMP on all lanes, so the kick pumps the mix."},
     {41, CardSuit::Move, CardSlot::Where, 2, 3, 34, "Music Box", "Wind it up, watch it turn.", "Mutes all but highest lane, lowers Energy, raises its REVERB."},
     {42, CardSuit::Dare, CardSlot::When, 0, 1, 37, "Wrong Foot", "Seven steps to a four-step dance.", "Sets the selected lane's LENGTH to 7 steps."},
     {43, CardSuit::Move, CardSlot::Where, 1, 1, 38, "Trapdoor", "The floor opens for one bar. Mind the gap.", "Mutes the floor lanes (kick, snare) for one bar."},

@@ -315,7 +315,7 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
     if (holds_.homed >> enc & 1) return;
     holds_.homed |= (uint8_t)(1u << enc);
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
-    const KnobRef k = ps.lockOn || ps.mode == Mode::Step ? KnobRef{} : knobOf(b, 1, name);
+    const KnobRef k = ps.lockOn || ps.mode == Mode::Step ? KnobRef{} : knobOf(b);
     LearnedSpot s;
     int to = 0;
     bool known = k.kind && knobSpot(pj_, g, k, s);

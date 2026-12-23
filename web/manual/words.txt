@@ -54,10 +54,10 @@ GATE: How long the step holds, in steps.
 PROB: The chance that the step plays.
 IN SCALE: On, NOTE moves only to notes of the scale. Needs a scale.
 OCTAVE: The same note, an octave up or down.
-CHORD: Plays a chord on this step.
+CHORD: Plays a chord on this step, and says which kind you hear. On a lane that stays in the key, the key decides that.
 INVERSION: Which note of the chord is lowest.
 VOICING: The chord CLOSE together or OPEN.
-STRUM: Spreads the chord's notes in time.
+SLIDE: How long a note held into the next one takes to bend to it. OFF, every note is struck.
 ARP: Plays the chord one note at a time, for the whole lane.
 ARP RATE: Notes to a step.
 ARP OCT: How many octaves the arpeggio climbs.
@@ -195,7 +195,7 @@ BITS: Fewer bits: grainy, then broken.
 RATE: A lower sample rate: hollow, then ringing.
 
 [MIX EQ]
-LOW: Turns the bass of everything up or down.
+LOW: The bass, up or down. The top row is the lane you picked, the bottom row everything.
 MID: The same for the middle.
 HIGH: The same for the top.
 
@@ -623,7 +623,7 @@ CLOUD: A wash with an octave shimmering above it.
 
 [messages]
 HoldAndTurn: Nothing lies above this page. Hold {{key:KNOBS}} and turn, and the knob takes big steps.
-EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:OK}}, {{knob:FX/EFFECT}} to `EMPTY`.
+EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:KNOBS}}, {{knob:FX/EFFECT}} to `EMPTY`.
 AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
 ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
@@ -641,7 +641,7 @@ NothingToUndo: You are back as far as UNDO goes.
 NothingToRedo: There is nothing to bring back: UNDO has not been used, or you have changed something since.
 LaneIsMuted: A muted lane plays nothing that could be kept. Unmute it, let the Ground go round once, and press {{key:PRINT}} again.
 NotOnSteps: Something other than its own steps plays this lane, so a step you write there is not heard. Press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`.
-UndoIsS: On this key {{key:SHIFT}} does nothing here. The right S is UNDO.
+UndoIsS: {{key:SHIFT}} with this key does nothing on this page. The right S is UNDO.
 NotUndone: UNDO could not take that back. Nothing has changed.
 SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to a new song to start one.
 WorkUnreadable: The song you were on could not be read, so the demo is playing. Your saved songs are still on {{key:PROJECTS}}.

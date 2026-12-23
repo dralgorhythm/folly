@@ -449,7 +449,8 @@ class Temp {
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj);
         const bool held = log_.held && (pedal || !log_.pedal);
         const uint32_t smp = tempKinds(pj);   // (as the turn found them: a turn that changes an engine moves the guard, and stays)
-        const uint32_t g0 = held ? guardHash(pj, gi, smp) : 0;
+        const bool mayMove = held && !pedal;   // (the pedal writes the values it holds and no other)
+        const uint32_t g0 = mayMove ? guardHash(pj, gi, smp) : 0;
         {
             const AudioHold hold(engine_);
             cardsWere_ = cards_;
@@ -457,7 +458,7 @@ class Temp {
             tempScope(gi, smp, [&](size_t off, size_t len, int, bool) { memcpy(before_ + k, p + off, len); k += len; });
         }
         change();
-        const bool setup = held && guardHash(pj, gi, smp) != g0;
+        const bool setup = mayMove && guardHash(pj, gi, smp) != g0;
         const AudioHold hold(engine_);
         const bool came = cards_.moved != cardsWere_.moved;
         if (came) cardsCame(pj, gi, smp, held);

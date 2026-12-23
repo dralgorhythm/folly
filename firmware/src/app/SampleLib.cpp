@@ -121,26 +121,21 @@ struct Gen {
     static double sine(double cycles) { return sinf((float)(6.283185307179586 * (cycles - floor(cycles)))); }
     static double hp(St& st, double x, double a) { st.l = st.l * a + x * (1 - a); return x - st.l; }
 
-    // Two passes over the same random sequence: the first finds the peak, the second writes the normalised 16-bit sample. No float
-    // scratch buffer (the longest sample would need 248 KB of it).
+    // `peak`: the loudest the formula gets, which sets the sample's level. Written down and not found by a first pass as long as the second, at every
+    // start (#1559). After a change to a formula the test says the new one (testFactoryLevels in test_app.cpp).
     template <class Fn>
-    void add(const char* name, const char* cat, double len, Fn fn) {
-        make(name, cat, len, &fn, [](void* f, double t, St& st) -> double { return (*static_cast<Fn*>(f))(t, st); });
+    void add(const char* name, const char* cat, double len, float peak, Fn fn) {
+        make(name, cat, len, peak, &fn, [](void* f, double t, St& st) -> double { return (*static_cast<Fn*>(f))(t, st); });
     }
     // (one loop for all of them, not one a sample: 2 KB of flash)
-    void make(const char* name, const char* cat, double len, void* of, double (*at)(void*, double, St&)) {
+    void make(const char* name, const char* cat, double len, float peak, void* of, double (*at)(void*, double, St&)) {
         const auto fn = [&](double t, St& st) { return at(of, t, st); };
         const size_t n = (size_t)floor(len * kFactoryRate);
         if (used + n > cap || lib.count >= kMaxSamples) return;
-        const uint32_t seed0 = seed;
         St st;
-        double m = 0;
-        for (size_t i = 0; i < n; ++i) { const double v = fabs((double)(float)fn((double)i / kFactoryRate, st)); m = v > m ? v : m; }
-        const double norm = (m > 0 ? m : 1.0) * 1.05;
-        seed = seed0;
-        st = St();
+        const double scale = 32767.0 / ((double)peak * 1.05);
         int16_t* d = storage + used;
-        for (size_t i = 0; i < n; ++i) d[i] = (int16_t)lrint((float)fn((double)i / kFactoryRate, st) / norm * 32767.0);
+        for (size_t i = 0; i < n; ++i) d[i] = (int16_t)lrint((float)fn((double)i / kFactoryRate, st) * scale);
         SampleItem& it = lib.items[lib.count++];
         strncpy(it.name, name, kSampleNameLen - 1);
         it.name[kSampleNameLen - 1] = 0;
@@ -168,28 +163,28 @@ void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
     for (const char* c : kCats) lib.addCategory(c);
     const double SR = kFactoryRate;
     using St = Gen::St;
-    g.add("Kick 808", "KICK", 0.7, [&](double t, St& s) { s.p += (45 + 120 * expf(-t * 28)) / SR; return Gen::sine(s.p) * expf(-t * 4.5) + g.rnd() * expf(-t * 500) * 0.25; });
-    g.add("Kick Punch", "KICK", 0.35, [&](double t, St& s) { s.p += (60 + 200 * expf(-t * 45)) / SR; return (1.0f - 2.0f / (expf(3.2 * Gen::sine(s.p)) + 1.0f)) * expf(-t * 11); });   // (tanh of 1.6 x: the library's own is 0.9 KB, for this one)
-    g.add("Snare Crack", "SNARE", 0.4, [&](double t, St& s) { s.p += (185 + 60 * expf(-t * 40)) / SR; return Gen::sine(s.p) * expf(-t * 22) * 0.7 + Gen::hp(s, g.rnd(), 0.6) * expf(-t * 16); });
-    g.add("Clap Wide", "SNARE", 0.4, [&](double t, St& s) {
+    g.add("Kick 808", "KICK", 0.7, 1.10539234f, [&](double t, St& s) { s.p += (45 + 120 * expf(-t * 28)) / SR; return Gen::sine(s.p) * expf(-t * 4.5) + g.rnd() * expf(-t * 500) * 0.25; });
+    g.add("Kick Punch", "KICK", 0.35, 0.912103415f, [&](double t, St& s) { s.p += (60 + 200 * expf(-t * 45)) / SR; return (1.0f - 2.0f / (expf(3.2 * Gen::sine(s.p)) + 1.0f)) * expf(-t * 11); });   // (tanh of 1.6 x: the library's own is 0.9 KB, for this one)
+    g.add("Snare Crack", "SNARE", 0.4, 1.42671251f, [&](double t, St& s) { s.p += (185 + 60 * expf(-t * 40)) / SR; return Gen::sine(s.p) * expf(-t * 22) * 0.7 + Gen::hp(s, g.rnd(), 0.6) * expf(-t * 16); });
+    g.add("Clap Wide", "SNARE", 0.4, 0.862300217f, [&](double t, St& s) {
         double e = 0;
         constexpr int kSlaps = 3;
         for (int k = 0; k < kSlaps; ++k) { const double u = t - k * 0.011; if (u > 0) e += expf(-u * 160); }
         const double tail = t - 0.033 > 0 ? t - 0.033 : 0;
         return Gen::hp(s, g.rnd(), 0.55) * (e * 0.6 + expf(-tail * 22) * (t > 0.033 ? 1 : 0));
     });
-    g.add("Rim Shot", "PERC", 0.12, [&](double t, St&) { return Gen::sine(1750 * t) * expf(-t * 180) * 0.6 + g.rnd() * expf(-t * 300) * 0.5; });
-    g.add("Hat Closed", "HAT", 0.1, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * expf(-t * 70); });
-    g.add("Hat Open", "HAT", 0.4, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * expf(-t * 10); });
-    g.add("Crash", "HAT", 1.4, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.85) * expf(-t * 3); });
-    g.add("Conga", "PERC", 0.3, [&](double t, St& s) { s.p += (330 + 80 * expf(-t * 40)) / SR; return Gen::sine(s.p) * expf(-t * 14); });
-    g.add("Tom Low", "PERC", 0.5, [&](double t, St& s) { s.p += (118 + 70 * expf(-t * 30)) / SR; return Gen::sine(s.p) * expf(-t * 7); });
-    g.add("Bass Stab", "BASS", 0.7, [&](double t, St& s) {
+    g.add("Rim Shot", "PERC", 0.12, 0.9545753f, [&](double t, St&) { return Gen::sine(1750 * t) * expf(-t * 180) * 0.6 + g.rnd() * expf(-t * 300) * 0.5; });
+    g.add("Hat Closed", "HAT", 0.1, 0.917208254f, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * expf(-t * 70); });
+    g.add("Hat Open", "HAT", 0.4, 1.0900954f, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.9) * expf(-t * 10); });
+    g.add("Crash", "HAT", 1.4, 1.09956169f, [&](double t, St& s) { return Gen::hp(s, g.rnd(), 0.85) * expf(-t * 3); });
+    g.add("Conga", "PERC", 0.3, 0.991776109f, [&](double t, St& s) { s.p += (330 + 80 * expf(-t * 40)) / SR; return Gen::sine(s.p) * expf(-t * 14); });
+    g.add("Tom Low", "PERC", 0.5, 0.990834057f, [&](double t, St& s) { s.p += (118 + 70 * expf(-t * 30)) / SR; return Gen::sine(s.p) * expf(-t * 7); });
+    g.add("Bass Stab", "BASS", 0.7, 0.967715323f, [&](double t, St& s) {
         const double ph = fmod(55 * t, 1.0), x = 2 * ph - 1;
         s.y += (x - s.y) * (0.02 + 0.3 * expf(-t * 9));
         return s.y * expf(-t * 3.5);
     });
-    g.add("FX Sweep", "FX", 1.1, [&](double t, St& s) {
+    g.add("FX Sweep", "FX", 1.1, 0.666440666f, [&](double t, St& s) {
         s.y += (g.rnd() - s.y) * (0.01 + 0.4 * t);
         const double w = sinf(3.141592653589793 * (t / 1.1 < 1 ? t / 1.1 : 1));
         return s.y * w * w;

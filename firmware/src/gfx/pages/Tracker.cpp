@@ -61,20 +61,24 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
         if (foot.empty()) { if (st.chord) foot.add("PLAYS A CHORD: ").add(kChords[st.chord].name); else foot.add(GLYPH_KNOB).add(" + STEP SAMPLE: ANOTHER FOLDER"); }
     } else {
         int notes[kMaxChordNotes];
-        const int n = stepPitches(pj, ln, smp, st, notes);
-        const int played = stepPitch(pj, ln, st.c.note);   // (-1: a CHORD lane, it follows the chord)
+        const int n = stepPitches(pj, ui.pattern(), li, smp, st, notes);
+        const int played = stepPitch(pj, ln, pj.sounds[li].role, st.c.note);   // (-1: a CHORD lane, it follows the chord)
         if (played >= 0) trackerNoteName(v, played, pj);
-        v.add("  ").sgn(st.c.note);
+        v.add("  ");
+        if (!stepDegree(pj, ln, pj.sounds[li].role, st.c.note, v)) v.sgn(st.c.note);
         pr.line(0, "NOTE", v.c_str(), kInk, nullptr);
         v.clear();
         if (played >= 0) v.num(floorDiv(played, 12) - 1); else v.add("-");
         pr.line(1, "OCTAVE", v.c_str(), kInk, nullptr);
-        pr.line(2, "CHORD", kChords[st.chord].name, kInk, nullptr);
+        Str<16> name;
+        stepChordName(pj, ui.pattern(), li, st.c.note, st.chord, name);
+        pr.line(2, "CHORD", name.c_str(), kInk, nullptr);
         v.clear();
         if (st.chord) v.num(st.inv); else v.add("-");
         pr.line(3, "INVERT", v.c_str(), st.chord ? kInk : kRoVal, nullptr);
         v.clear();
-        for (int i = 0; i < n; ++i) { if (i) v.ch(' '); noteName(v, notes[i], pj); }
+        if (played < 0) v.add("-");
+        else for (int i = 0; i < n; ++i) { if (i) v.ch(' '); noteName(v, notes[i], pj); }
         pr.line(4, "NOTES", v.c_str(), acc, nullptr);
         const int need = ln.arp.mode ? 1 : n, have = pj.sounds[li].voices;
         if (foot.empty() && need > have) { foot.add("CHORD ").num(need).add(" NOTES > ").num(have).add(" VOICES"); footCol = kWarn; }
@@ -85,9 +89,9 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
 }
 
 // A CHORD lane's note in the four letters a cell has: R, 3 or 5, and the octave ("5-1")
-static void chordTone(const Project& pj, const LaneHead& ln, int note, Str<8>& out) {
+static void chordTone(const Project& pj, const LaneHead& ln, uint8_t role, int note, Str<8>& out) {
     Text t;
-    stepDegree(pj, ln, note, t);
+    stepDegree(pj, ln, role, note, t);
     out.ch(t.c_str()[0]);
     const char* oct = t.c_str();
     while (*oct && *oct != ' ') ++oct;
@@ -155,8 +159,8 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             }
             Str<8> note;
             if (smp) { note.ch(st.c.note < 0 ? '-' : '+'); note.pad(st.c.note < 0 ? -st.c.note : st.c.note, 2); }
-            else if (stepPitch(pj, ln, st.c.note) >= 0) trackerNoteName(note, stepPitch(pj, ln, st.c.note), pj);
-            else chordTone(pj, ln, st.c.note, note);
+            else if (stepPitch(pj, ln, pj.sounds[li].role, st.c.note) >= 0) trackerNoteName(note, stepPitch(pj, ln, pj.sounds[li].role, st.c.note), pj);
+            else chordTone(pj, ln, pj.sounds[li].role, st.c.note, note);
             cv.text(F::kMono400_16, x + 5, y + ty, note.c_str(), mix(kPartHex[li], kWhite, 200), Align::Left, 0, 0, a);
             Str<4> vel;
             vel.num(st.c.vel);

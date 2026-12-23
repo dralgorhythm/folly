@@ -44,23 +44,16 @@ constexpr bool fldMatches(Fld f) {
     }
 
 // ---- the rows' own words, for a value a number does not say
-static void showNote(const BindCtx& x, int v, Cell& c) {
-    const bool smp = x.pj.sounds[x.lane].engine == core::unit::Sampler;
-    const bool follows = stepFollow(x.ln) != Follow::Free;
-    c.label.add(smp && !follows ? "PITCH" : "NOTE");
-    if (stepDegree(x.pj, x.ln, v, c.value)) {   // a KEY or CHORD lane (H04c): the degree or chord tone, and on a synth KEY lane what plays
-        const int m = smp ? -1 : stepPitch(x.pj, x.ln, v);   // (a sampler's pitch is its sample's root, tuned to the key: no note to name)
-        if (m >= 0) noteName(c.dest, m, x.pj);
-        return;
-    }
-    c.value.sgn(v);
-    if (smp) c.value.add(" st");
-    else noteName(c.dest, clampi(scaleNote(x.ln.root + v, x.pj.key, x.pj.scale), 0, 127), x.pj);   // what plays: a high root and +24 run out of notes (as StepMode::TrNote)
-}
+static void showNote(const BindCtx& x, int v, Cell& c) { noteWords(x.pj, x.g, x.lane, v, c); }
 static void showGate(const BindCtx&, int v, Cell& c) { c.value.fixed(gateLen(v) / (double)kGatePerStep, gateLen(v) < kGateWhole ? 2 : 0); }
 static void showArpMode(const BindCtx&, int v, Cell& c) { c.value.add(kArpModes[v]); }
 static void showArpRate(const BindCtx&, int v, Cell& c) { c.value.ch('x').num(kArpRates[v]); }
-static void showChord(const BindCtx&, int v, Cell& c) { c.value.add(kChords[v].name); }
+static bool groundsChord(const BindCtx& x) { return x.ex.chord && Harmony::followOf(x.ln, x.pj.sounds[x.lane].role) == Follow::Chord; }   // a CHORD lane plays the Ground's, voiced on HARMONY
+static void showChord(const BindCtx& x, int v, Cell& c) {
+    Str<16> name;
+    stepChordName(x.pj, x.g, x.lane, x.st.note, v, name);
+    c.value.add(groundsChord(x) ? "ON" : name.c_str());
+}
 static void showVoicing(const BindCtx&, int v, Cell& c) { c.value.add(v ? "OPEN" : "CLOSE"); }
 static void showStrum(const BindCtx&, int v, Cell& c) { c.value.num(v).add(" ms"); }
 static void showKey(const BindCtx& x, int v, Cell& c) { c.value.add(spelt(v, v, x.pj.scale)); }
@@ -115,11 +108,7 @@ static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.ad
 
 // ---- what a cell says besides its value
 static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mode == 0; if (c.dis) c.why = Toast::NeedsArpMode; }
-static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = x.ex.chord == 0; if (c.dis) c.why = Toast::NeedsChord; }
-static void dimStrum(const BindCtx& x, int, Cell& c) {
-    c.dis = x.ex.chord == 0 || x.ln.arp.mode > 0;
-    if (c.dis) c.why = x.ex.chord == 0 ? Toast::NeedsChord : Toast::ArpPlaysChord;
-}
+static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = !x.ex.chord || groundsChord(x); if (c.dis) c.why = x.ex.chord ? Toast::NeedsPitchOnKey : Toast::NeedsChord; }
 static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x.midiLane].midiCh; if (c.dis) c.why = Toast::NeedsMidiChannel; }
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
 static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; if (c.dis) c.why = Toast::LineInOnly; }
@@ -155,7 +144,7 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::Chord, "CHORD", REF(U8, x.ex.chord), 0, kChordCount - 1, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showChord},
     {BD::Inversion, "INVERSION", REF(U8, x.ex.inv), lim::kInv.lo, lim::kInv.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, nullptr, dimWithoutChord},
     {BD::Voicing, "VOICING", REF(Bool, x.ex.spread), 0, 1, BF_PLACE, 0.0f, 0, 1, nullptr, showVoicing, dimWithoutChord},
-    {BD::Strum, "STRUM", REF(U8, x.ex.strum), lim::kStrum.lo, lim::kStrum.hi, 0, 120.0f, 0, 4, nullptr, showStrum, dimStrum},
+    {BD::Strum, "STRUM", REF(U8, x.ex.strum), lim::kStrum.lo, lim::kStrum.hi, 0, 120.0f, 0, 4, nullptr, showStrum},
     // PROJECT: the key and scale, a lane's MIDI
     {BD::Key, "KEY", REF(U8, x.pj.key), lim::kKey.lo, lim::kKey.hi, BF_WRAP | BF_PLACE, 0.0f, 0, 1, nullptr, showKey},
     {BD::Scale, "SCALE", REF(U8, x.pj.scale), 0, kScaleCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showScale},
@@ -258,10 +247,11 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d) {
     if (e.id == BD::Energy) x.g.plainPeak = 0;   // (an older song's Ground: turned, its PEAK is today's)
     if (e.type == Fld::Bool) { store(e.type, p, d > 0 ? 1 : 0); return; }
     const int v = load(e.type, p);
-    if (e.id == BD::Note && x.pj.sounds[x.lane].engine != core::unit::Sampler && stepFollow(x.ln) == Follow::Free) {   // a FREE synth lane plays the scale: each click is its next note
+    if (e.id == BD::Note && x.pj.sounds[x.lane].engine != core::unit::Sampler && Harmony::followOf(x.ln, x.pj.sounds[x.lane].role) == Follow::Free) {   // a FREE synth lane plays the scale: each click is its next note
         store(e.type, p, nextInScale(x.pj, x.ln.root, v, signOf(d)));
         return;
     }
+    if (e.id == BD::Chord) { store(e.type, p, nextStepChord(x.pj, x.g, x.lane, x.st.note, v, signOf(d))); return; }   // (each click is another sound here too)
     store(e.type, p, stepClamp(v, d, e.lo, bindHi(e, x), e.flags, e.mul));
 }
 

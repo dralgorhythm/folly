@@ -387,6 +387,11 @@ bool WorldMode::apply(const Bind& bd, int d) {
     }
 }
 
+const void* WorldMode::value(const Bind& b) const {
+    const WorldSetup& w = p_.pattern().worlds[slot()];
+    return b.id == WorldKnob && b.arg < cap::kWorldKnobs ? &w.knobs[b.arg] : b.id == Mischief ? &w.mischief : nullptr;
+}
+
 // The arrows show the other slot (design 11.3), three bars chooses; everything else is the panel's
 bool WorldMode::key(Key k) {
     if (k == Key::Ok) {

@@ -26,15 +26,16 @@ class KnobHand {
     bool place(int& slot, uint32_t& step) const;
 
     // Round a turn: `before` it, and `after` it with the audio held. Between them the song moves no knob.
-    // `when`: the gesture (Undo::opened).
-    DBOY_COLD void before(uint32_t when) {
+    // `when`: the gesture (Undo::opened). `pedal`: MORPH's own move, which writes knobs and nothing else, so nobody has to look whether it moved the guard.
+    DBOY_COLD void before(uint32_t when, bool pedal) {
         when_ = when;
         tp_.knobs.turning = 1;
         __atomic_thread_fence(__ATOMIC_SEQ_CST);
         ground_ = tp_.pat < kGrounds ? tp_.pat : 0;
         kinds_ = tempKinds(pj_);
         rest_ = pj_.grounds[ground_].rest;
-        guard_ = Temp::guardHash(pj_, ground_, kinds_);
+        pedal_ = pedal;
+        guard_ = pedal ? 0 : Temp::guardHash(pj_, ground_, kinds_);
         carded_ = tp_.cards.moved;
         kits_ = kits();
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj_);
@@ -47,7 +48,7 @@ class KnobHand {
         temp_ = temp;
         rec_ = rec;
         looked_ = tp_.cards.moved;
-        setup_ = (!temp || rec) && Temp::guardHash(pj_, ground_, kinds_) != guard_;
+        setup_ = !pedal_ && (!temp || rec) && Temp::guardHash(pj_, ground_, kinds_) != guard_;
     }
     // Then, with the audio held
     What after();
@@ -99,7 +100,7 @@ class KnobHand {
     Transport& tp_;
     SongKnobs knobs_;
     int ground_ = 0;
-    bool temp_ = false, rec_ = false, setup_ = false;   // turned(): what it was told, and whether the turn moved the guard
+    bool temp_ = false, rec_ = false, setup_ = false, pedal_ = false;   // turned(): what it was told, and whether the turn moved the guard
     uint32_t kinds_ = 0, guard_ = 0, kits_ = 0, when_ = 0;
     uint8_t rest_ = 0, carded_ = 0, looked_ = 0, round_ = 0, landed_ = 0;
     bool tempKept_ = false;
