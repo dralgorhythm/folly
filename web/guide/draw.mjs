@@ -806,11 +806,15 @@ D.blank = () => {
   p.t(158, 208, "up to four knobs", { a: "middle", z: 16 });
   p.arrow([[8, 88], [32, 85], [62, 88]], { w: 1.7 });
   p.t(6, 74, "the clock", { z: 16 });
-  for (let i = 0; i < 4; ++i) {
-    p.arrow([[252, 52 + i * 24], [272, 51 + i * 24], [290, 52 + i * 24]], { w: 1.5, h: 6 });
-    p.dot(301, 52 + i * 24, 5, [red, blu, grn, och][i]);
+  p.arrow([[251, 86], [263, 85], [275, 86]], { w: 1.7 });
+  // the hits, as steps: the same eight boxes as in D.how
+  for (let i = 0; i < 8; ++i) {
+    const x = 283 + (i % 4) * 15,
+      y = 72 + (i >> 2) * 16;
+    if ([2, 4].includes(i)) p.rect(x, y, 11, 11, red, 0.75);
+    p.box(x, y, 11, 11, { w: 1.2, over: 1 });
   }
-  p.t(286, 156, "hits", { z: 16 });
+  p.t(311, 122, "hits", { a: "middle", z: 16 });
   return p.svg("sk", "An empty frame for the next world: the clock goes in, your rules run, up to four knobs change them, and hits come out.");
 };
 // a key's edge, six ways, and an underline
