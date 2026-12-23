@@ -1,0 +1,43 @@
+# Measure every sound the moment main moves, and keep the answers for the PRs (tools/kept.py). It took 90 to 230 s of every PR's content job, and most
+# PRs change nothing a sound can reach. An answer kept here was measured here, on main; only what this push changed is measured again.
+# ci.yml still judges main, and measures everything without this. A failure here is that run's to report: this one keeps what it has.
+name: warm sounds
+on:
+  push:
+    branches: [main]
+    paths: ["firmware/**", "tests/**", "content/**", "tools/**", .github/workflows/warm-sounds.yml]
+concurrency: { group: warm-sounds, cancel-in-progress: false }   # one runs, and the newest push waits
+permissions:
+  contents: read
+jobs:
+  sounds:
+    runs-on: ubuntu-26.04   # T1's image: the maths library is part of an answer
+    timeout-minutes: 20
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 250M
+      CMAKE_GENERATOR: Ninja
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      KEPT_ANSWERS: ${{ github.workspace }}/.kept
+    steps:
+      - uses: actions/checkout@v4
+      - id: image
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with: { path: .ci-debs, key: "debs-host-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
+      - run: tools/ci_apt.sh host
+      - uses: actions/cache/restore@v4   # warm.yml's four slices
+        with: { path: .ccache, key: "ccache-host-0-${{ github.sha }}", restore-keys: "ccache-host-0-" }
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-host-1-${{ github.sha }}", restore-keys: "ccache-host-1-" }
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-host-2-${{ github.sha }}", restore-keys: "ccache-host-2-" }
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-host-3-${{ github.sha }}", restore-keys: "ccache-host-3-" }
+      - uses: actions/cache/restore@v4
+        with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}", restore-keys: "kept-main-${{ steps.image.outputs.version }}-" }
+      - run: tools/check_all.sh --part sounds || true
+      - run: python3 tools/kept.py clean
+      - uses: actions/cache/save@v4
+        with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}" }
