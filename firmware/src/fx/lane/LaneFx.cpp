@@ -25,8 +25,8 @@ const EffectDesc* find(UnitId id) {
 void defaults(const EffectDesc& d, int16_t* v) {
     for (int i = 0; i < cap::kFxValues; ++i) v[i] = i < d.nParams ? d.params[i].def : 0;
 }
-float expo(int permille, float lo, float hi) { return lo * lean::fastExp2((float)permille * 0.001f * lean::fastLog2(hi / lo)); }
-float corner(float hz, float sr) { return hz >= sr * 0.45f ? 1.0f : 1.0f - lean::fastExp2(-9.0647203f * hz / sr); }
+DBOY_COLD float expo(int permille, float lo, float hi) { return lo * lean::fastExp2((float)permille * 0.001f * lean::fastLog2(hi / lo)); }
+DBOY_COLD float corner(float hz, float sr) { return hz >= sr * 0.45f ? 1.0f : 1.0f - lean::fastExp2(-9.0647203f * hz / sr); }
 
 namespace {
 constexpr int kMost = 64;                 // samples in one process()
@@ -37,7 +37,7 @@ constexpr int kFadeIn = 128;              // samples: short, or a WET opened on 
 constexpr float kDrySec = 0.5f;           // at WET 0 for this long an effect stops and its line is cleared: a hand that comes back sooner finds the echoes still there
 
 struct Gains { float dry, wet; };
-Gains gains(Mix m, float w) {
+DBOY_COLD Gains gains(Mix m, float w) {
     if (w <= 0.0f) return {1.0f, 0.0f};
     if (w >= 1.0f) return {0.0f, 1.0f};
     if (m == Mix::Blend) return {1.0f - w, w};
@@ -58,7 +58,7 @@ DBOY_COLD void LaneFxPool::init(float sr, uint32_t* lines, int n) {
 }
 
 // The cleanest line first: an effect that finds an old one waits until it is cleared.
-Unit* LaneFxPool::take(const EffectDesc* d) {
+DBOY_COLD Unit* LaneFxPool::take(const EffectDesc* d) {
     Unit* best = nullptr;
     for (int i = 0; i < lines_; ++i) {
         Unit& u = units_[i];
@@ -68,7 +68,7 @@ Unit* LaneFxPool::take(const EffectDesc* d) {
     return best;
 }
 
-void LaneFxPool::step() {
+DBOY_COLD void LaneFxPool::step() {
     Unit* pick = nullptr;
     for (int i = 0; i < lines_; ++i) {
         Unit& u = units_[i];
@@ -118,7 +118,7 @@ float LaneChain::wetTarget(int k) const {
     return lean::fclamp((float)want_.rec[k].v[WET] * 0.001f + slot_[k].offset[0], 0.0f, 1.0f);
 }
 
-void LaneChain::handOver(int k) {
+DBOY_COLD void LaneChain::handOver(int k) {
     Slot& s = slot_[k];
     s.stale = false;
     const EffectDesc& d = *s.u->d;
@@ -246,7 +246,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
     }
 }
 
-void LaneChain::clear() {
+DBOY_COLD void LaneChain::clear() {
     for (Slot& s : slot_) {
         if (s.u) pool_->give(s.u);
         s.u = nullptr;

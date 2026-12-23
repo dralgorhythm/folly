@@ -1,3 +1,4 @@
+#include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
@@ -58,7 +59,7 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "DELAY's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
-void set(void* p, const int16_t* v, float bpm) {
+DBOY_COLD void set(void* p, const int16_t* v, float bpm) {
     State& s = *(State*)p;
     const float c = (float)(v[MODEL] == TAPE ? v[AGE] : v[CRUSH]) * 0.001f;
     float samples = v[TIME] < kFree ? kMs[v[TIME]] * 0.001f * s.sr : kBeats[v[TIME] - kFree] * 60.0f / fmaxf(bpm, 20.0f) * s.sr;
