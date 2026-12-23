@@ -217,6 +217,8 @@ void restFx(FxSettings& fx, uint8_t off) {
     if (off >> OFF_REVERB & 1) fx.punch[kPunchInto] = 0;
     if (off >> OFF_DUCK & 1) fx.comp[kFxDuckDepth] = 0;
     if (off >> OFF_PUNCH & 1) fx.punch[kPunchAmount] = (int16_t)fxDefault(FX_PUNCH, kPunchAmount);
+    if (off >> OFF_COMP & 1) fx.comp[0] = 0;   // (its ACTIVE)
+    if (off >> OFF_EQ & 1) fx.punch[kPunchLow] = fx.punch[kPunchMid] = fx.punch[kPunchHigh] = (int16_t)fxDefault(FX_PUNCH, kPunchLow);
 }
 
 bool fxFrozen(const FxSettings& fx) {
@@ -294,6 +296,12 @@ void setFxModel(FxSettings& fx, int view, int model) {
     int16_t* a = fxValues(fx, view, 0);
     a[kFxModel] = (int16_t)model;
     a[kFxCharacter] = (int16_t)fxCharacterDefault(view, model);
+}
+
+void setPunchModel(FxSettings& fx, int model) {
+    if (fx.punch[kPunchModel] == model) return;
+    fx.punch[kPunchModel] = (int16_t)model;
+    fx.punch[kPunchAmount] = (int16_t)fxDefault(FX_PUNCH, kPunchAmount);
 }
 
 const char* fxLabel(const FxSettings& fx, int view, int i) {

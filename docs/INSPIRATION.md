@@ -148,10 +148,10 @@ and the Heatshrink compression library. It shows what to **build from** those bl
 
 How a small box runs many effects and stays playable (borrow note: `research/effects-multifx-borrow.md`).
 - **HX Stomp** greys out a model the DSP cannot fit, and its snapshots recall block on/off and values. We
-  borrow the greying for the SLOTS face; our Grounds already act as snapshots. Its MIDI map (PC preset, CC69
+  borrow the greying for FX's choosing face; our Grounds already act as snapshots. Its MIDI map (PC preset, CC69
   snapshot, 0-63/64-127 bypass) is the draft for DIN control of the effects (#400).
-- **Zoom MS-70CDR** opens an effect's page from its knob. On the FX desk, OK opens the SLOTS row of the knob
-  turned last (one level, design 11). We do not borrow its free effect order: one hand needs a fixed chain.
+- **Zoom MS-70CDR** holds any few effects, in any order, each on a page of its own. FX does that for every lane: three
+  slots, the arrows go from one to the next (#1193). What the lanes share keeps a fixed chain, on MIX.
 - **Syntax Error** gives every mode the same post stage and a latch (TOGG) beside the hold. That is our
   shared knobs across models and THROW's latch (a lane key pressed twice while FX is held).
 

@@ -21,6 +21,7 @@ class LaneStrip {
     // As the song has them: LOW, MID, HIGH in tenths of a dB, COMP in thousandths. Asked often: nothing new, nothing done
     void set(const int16_t v[kKnobs]);
     void move(const float by[kKnobs]);                       // what its movers add, -1..1: LOW, MID and HIGH up to 12 dB either way, COMP its whole way
+    void flat(bool on) { if (on != flat_) { flat_ = on; aim(); } }   // LOW, MID and HIGH as if at 0 dB, whatever the song and its movers say
     bool running() const { return on_; }
     void clear() { wake(); top_ = 0.0f; given_ = kGiven; }   // another song: what COMP has learnt of the lane goes too
     void wake();                                             // the lane is silent: the knobs land, nothing is held
@@ -39,7 +40,7 @@ class LaneStrip {
     float peak_ = 0.0f, env_ = 0.0f, down_ = 0.0f, gain_ = 1.0f;
     float moved_[kKnobs] = {};
     int16_t seen_[kKnobs] = {};
-    bool on_ = false;
+    bool on_ = false, flat_ = false;
 };
 
 }  // namespace lane
