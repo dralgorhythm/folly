@@ -6,7 +6,7 @@ still stiff, one of them the same two bars sample for sample. Changing how they 
 
 ## Write it in this order
 
-1. **A person playing.** Start from a drummer: a pack's break on a lane, heard from the first bar, with the programmed drums on top. Its timing does more
+1. **A person playing.** Start from a drummer: a pack's break on a lane, heard from the first bar, with programmed drums on the hits where the two land together. Its timing does more
    than all the settings below together. A melody or a bass from a recorded take does the same for its part. Without a recording, a phrase's `micro` gives each hit its own timing (`tools/phrases.py`).
 2. **A long way round.** Four bars of chords, not two. The bass and the lead are written out over the whole length (`len` 64), with a change in the last bar.
    Two lanes of different length keep a short beat from lining up the same way twice.
@@ -24,6 +24,18 @@ still stiff, one of them the same two bars sample for sample. Changing how they 
 | `accent`, hats that breathe | up to 20 either way | 30 to 50 |
 
 A song for dancing keeps its kick on the line with little or no DRIFT; the lanes around it move. A stiff machine is a choice too: say so in the pull request.
+
+## Chopped and played recordings
+
+For a song built from takes, as punk and sample-collage ones are. These were worked out on one song and hold as a set; nobody has judged them one by one.
+
+- **Keep the feel, turn down the slop.** Keep whole the offset a player repeats at the same step in every bar. Turn the rest of their timing down to about a fifth.
+- **One clock.** Bass and guitar take the drummer's own offset at that step, never a random one of their own.
+- **One drummer.** Layer a programmed drum only on steps where the played one is within about 5 ms of it. Never lay two loose breaks on each other, nor a melodic
+  loop with drums in it over a break.
+- **Cut on the hit**, about 3 ms before its attack, not on the grid line, and let the chop before it go at that moment. Cut a chord loop where its chords change.
+- **Trim the silence** at the front of every recording first: some libraries open on 20 to 30 ms, which plays as lateness.
+- **Leave gaps for each other.** Bass with the kick; chopped guitars answer where the riff rests.
 
 ## Is it alive?
 
