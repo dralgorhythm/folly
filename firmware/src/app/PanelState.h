@@ -84,7 +84,7 @@ struct PanelState {
     //    itself, the layer keys page the grid), so STEP must stay out of this one or those grid gestures would misroute into lock editing.
     static bool modeHoldsLock(Mode m) { return m == Mode::Step || m == Mode::Sound || m == Mode::Fx; }
     //  * modePlaysLanes    {Play, Sound, Listen, Browse, Fx, Mixer}: HOME, MIX and the pages that shape a sound — a lane key plays the lane as it selects it. The
-    //    others (the lists) select in silence, so no hit strays into the song.
+    //    others (the lists) select in silence, so no hit strays into the song; so does MIX while the song plays (Ui::pressLayer).
     static bool modePlaysLanes(Mode m) { return m == Mode::Play || m == Mode::Sound || m == Mode::Listen || m == Mode::Browse || m == Mode::Fx || m == Mode::Mixer; }
     static bool modeLocksOnPages(Mode m) { return m == Mode::Sound || m == Mode::Fx; }
 

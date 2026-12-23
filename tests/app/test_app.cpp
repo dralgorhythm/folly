@@ -1400,6 +1400,29 @@ static void testLaneKeyHands() {
     r.ui->keyDown(Key::Shift);
     ok(!plays(4) && r.ui->soloed(4), "with nine dots held it is that lane's solo, in silence");
     r.ui->keyUp(Key::Shift);
+    {   // while the song plays, lanes held to balance them are not struck, and with REC on nothing is written (#1256)
+        for (int l = 1; l < 4; ++l) {
+            r.pj->grounds[0].lanes[l].source = SRC_STEPS;
+            for (int i = 0; i < r.pj->grounds[0].lanes[l].len; ++i) stepAt(r.pj->grounds[0], l, i).flags = 0;
+        }
+        r.key(Key::Play);
+        r.key(Key::Rec);
+        ok(r.tp.playing && r.ui->stepRecording(), "MIX: it plays and REC is on");
+        LiveHit h;
+        while (r.tp.live.pop(h)) {}
+        for (int i = 0; i < 300; ++i) { r.run(8); r.ui->tick(); }   // (into the bar)
+        const Ground before = r.pj->grounds[r.tp.pat];
+        const auto level = [&](int l) { return r.pj->sounds[l].colour[engines::colour::LEVEL]; };
+        const int16_t was[] = {level(1), level(2), level(3)};
+        for (int i = 1; i < 4; ++i) { r.ui->layerDown(i, 0, 0); r.run(1); }
+        r.ui->turn(0, -10);
+        ok(level(1) < was[0] && level(2) < was[1] && level(3) < was[2], "and the lanes held still turn together");
+        for (int i = 1; i < 4; ++i) r.ui->layerUp(i);
+        for (int i = 0; i < 64; ++i) { r.run(8); r.ui->tick(); }
+        ok(r.ui->ps.sel == 3 && !memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof before), "MIX: while the song plays a lane key picks in silence, and REC writes nothing");
+        r.key(Key::Rec);
+        r.key(Key::Stop);
+    }
     r.home();
     r.tap(1);
     r.ui->keyDown(Key::Mute);

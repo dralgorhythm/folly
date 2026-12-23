@@ -169,7 +169,7 @@ inline constexpr Gesture kGestures[] = {
     {kLaneKeys, How::Hold, Where::Step, "a step's note: the knobs change that one alone, the right arrow makes it a step longer, the left a step shorter; a FREE lane, let go without either: the step's lock opens (tap the step again to close it)", true},
     {kLaneKeys, How::Shift, Where::Step, "select the lane", true},
     {kLaneKeys, How::Tap, Where::Any, "select the lane, in silence", true},
-    {kLaneKeys, How::Tap, Where::Mix, "play the lane's sound and select the lane", true},
+    {kLaneKeys, How::Tap, Where::Mix, "select the lane; while nothing plays, hear its sound too", true},
     {kLaneKeys, How::Hold, Where::Mix, "several at once: the top knobs turn those lanes together, each from where it is", true},
     {kLaneKeys, How::Shift, Where::Mix, "solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go", true, "SOLO"},
 };
