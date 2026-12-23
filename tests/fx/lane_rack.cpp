@@ -31,7 +31,7 @@ struct Rig {
         s->apply(f, bpm);
     }
     void put(int lane, core::UnitId effect, int wet) {
-        fx::lane::Settings w;
+        fx::lane::Settings w = {};
         w.rec[0].effect = effect;
         fx::lane::defaults(*fx::lane::find(effect), w.rec[0].v);
         w.rec[0].v[fx::lane::WET] = (int16_t)wet;
@@ -94,9 +94,26 @@ int main() {
         a.play(2, 1.0f);
         a.s->clear();
         ok(!a.s->ringing() && peak(a.play(0, 0.5f)) == 0.0f, "cleared: no echo is left");
-        a.s->setLane(1, fx::lane::Settings());
+        a.s->setLane(1, fx::lane::Settings{});
         a.play(0, 0.1f);
         ok(!a.s->active(), "the slot emptied: the section has nothing to do again");
+    }
+    {   // a song that used every line, then another: its effects are there from its first block, as in a fresh instrument
+        bool same = true;
+        for (const UnitId next : {unit::LaneDelay, unit::LaneRoom, unit::LaneChorus, unit::LaneCrush}) {
+            Rig used, fresh;
+            for (int l = 0; l < 4; ++l) used.put(l, unit::LaneDelay, 1000);
+            used.play(15, 1.0f);
+            used.s->clear();
+            for (int l = 0; l < 4; ++l) used.s->setLane(l, fx::lane::Settings{});
+            used.at = 0;
+            for (Rig* g : {&used, &fresh}) g->put(5, next, 1000);
+            const std::vector<float> a = used.play(32, 0.6f), b = fresh.play(32, 0.6f);
+            float d = 0.0f;
+            for (size_t i = 0; i < a.size(); ++i) d = std::fmax(d, std::fabs(a[i] - b[i]));
+            same = same && peak(b) > 0.05f && d < 1e-4f;
+        }
+        ok(same, "after a song that used every line a new song's effects play from its first hit");
     }
     {   // WET opened under a held tone that has played for a while with the section asleep: the effect hears it come up, not begin at full
         Rig a, b;

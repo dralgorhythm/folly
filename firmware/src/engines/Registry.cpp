@@ -11,6 +11,7 @@
 #include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "engines/String.h"
+#include "fx/lane/LaneFx.h"
 
 namespace engines {
 namespace {
@@ -34,6 +35,7 @@ const int16_t* presetValues(const EngineDesc& d, const char* name) {
 
 const ParamDef* paramsOf(UnitId id, int* count) {
     if (id == core::unit::Colour) { *count = colour::kParams; return colour::kParamDefs; }
+    if (const fx::lane::EffectDesc* e = fx::lane::find(id)) { *count = e->nParams; return e->params; }   // (a lane's effect is a unit with values, as an engine is)
     const EngineDesc* d = find(id);
     if (!d) return nullptr;
     *count = d->nParams;

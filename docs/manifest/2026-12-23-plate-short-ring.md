@@ -1,0 +1,1 @@
+| 2026-12-23 | #1268 | `docs/LEDGER.md`: RAM_D1's growth per PR 1,024 to 34,816 B, for this PR only. No golden moves | PLATE's eight short lines leave SDRAM for a 32 KB ring in RAM_D1: about 2.3% of every audio block (emulator and a memory model fitted to cards K7 and K10), room for the lanes' effect slots. 64 KB stay free, floor 24 | #1265 |

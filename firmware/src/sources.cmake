@@ -11,3 +11,7 @@ file(GLOB FW_APP_SRCS CONFIGURE_DEPENDS ${_fw_src}/app/*.cpp ${_fw_src}/app/mode
 
 # What draws the screen.
 file(GLOB FW_GFX_SRCS CONFIGURE_DEPENDS ${_fw_src}/gfx/*.cpp ${_fw_src}/gfx/pages/*.cpp ${_fw_src}/gfx/scenes/*.cpp ${_fw_src}/gfx/fonts/*.cpp ${_fw_src}/views/*.cpp)
+
+# A lane's own effects. The registry answers for their values (engines::paramsOf), so whatever links engines/ links these; LaneRack.cpp is the instrument's.
+file(GLOB FW_LANE_FX_SRCS CONFIGURE_DEPENDS ${_fw_src}/fx/lane/*.cpp)
+list(REMOVE_ITEM FW_LANE_FX_SRCS ${_fw_src}/fx/lane/LaneRack.cpp)

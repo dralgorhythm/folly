@@ -119,9 +119,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // The SYNC sockets. `in`: the input's level; `out`: the output's pulse and gate. Read and written from the audio block, so they must be quick
     void setSyncPins(bool (*in)(), void (*out)(bool pulse, bool gate)) { syncIn_ = in; syncOut_ = out; }
     void setClockInput(bool on) { clockIn_ = on; }   // a clock can arrive here. Not in a browser: there CLOCK stays inside, or PLAY would wait for nothing
-    // A lane's own effects (fx/lane/LaneFx.h): their lines before init, then what each lane holds, set with the audio held or stopped. The project has none yet (#1240)
+    // A lane's own effects (fx/lane/LaneFx.h). Their lines before init, for a bench that has less memory than a song may use (0: every lane plays dry); else init takes them
     void setLaneLines(uint32_t* lines, int n) { fx_.setLaneLines(lines, n); }
-    void setLaneFx(int lane, const fx::lane::Settings& s) { fx_.setLane(lane, s); }
     void setOnlyLane(int lane) { onlyLane_ = lane; fx_.setOnly(lane); }
     void setRendering(bool on) { rendering_ = on; }   // nothing goes out of the MIDI socket and what comes in is dropped: a render is not a performance
     bool autoDegrade() const { return autoDegrade_; }
@@ -276,6 +275,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     };
     void takenAt(int level, Taken& out);
     void syncParts();
+    void laySlots();
+    void setLaneFx(int lane, const fx::lane::Settings& s) { fx_.setLane(lane, s); }
+    int slotTurn_ = 0;   // the lane whose slots were looked at last
     int allocNote(int part, int midi, bool live);   // a slot, or -1
     bool queue(const Ev& e);
     void startLaneNote(const Ev& e);
@@ -332,6 +334,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
     uint32_t laneGen_[app::kSounds] = {};   // moves when a sound's values or the banks move: its lane recompiles
     MoverHost movers_;                      // each lane's four movers (W100), once a block: into its ModIn, its COLOUR and its sampler
+    uint32_t parted_ = 0;                   // the lanes with a note that goes its own way (EngineLanes::partNotes)
     uint32_t moving_ = 0;                   // the lanes they moved in the last block
     core::Tick moverTick_ = 0;              // where the song was: a stopped song's waves hang there
     float moverPart_ = 0.0f;
@@ -367,6 +370,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float startRoom_ = 1e9f;         // what this block's note starts may cost, in voice units; no limit without a load to read
     float startsCost_ = 0.0f;        // what the last block's starts took of it, and will not again
     float waitUnits_ = 0.0f;         // what the notes that wait will add to every block once they sound
+    float fxAsleep_ = 0.0f, fxUnits_ = 0.0f, fxWas_ = 0.0f;   // units: the effects asleep at the last block's notes, and what the section took in the last two blocks
     float stepUnits_ = 0.0f;         // the dearest step line of late: spentUnits
     uint32_t blockFrom_ = 0;         // the cycle this block began at
     int samplersIn_ = 0;             // the sampler's voices at the last block's end

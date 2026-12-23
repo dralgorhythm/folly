@@ -20,7 +20,7 @@ class SlotPages final : public ModeController {
     using EffectDesc = fx::lane::EffectDesc;
     using UnitId = core::UnitId;
 
-    SlotPages(Panel& p, Settings* lanes) : p_(p), lanes_(lanes) {}   // `lanes`: cap::kLanes of them, the song's
+    explicit SlotPages(Panel& p) : p_(p) {}
 
     void entered();                 // on opening the page: the lane's place
     void settle();                  // each pass of the main loop: the effect picked lands once the hand rests; the lane may be another one now: its own place, and what the hand was turning rests first
@@ -47,8 +47,10 @@ class SlotPages final : public ModeController {
     bool key(Key k) override;
 
    private:
-    Settings& lane() const;
+    Settings& slots(int lane) const;           // the song's
+    Record& at(int lane, int place) const;
     Record& record();
+    void put(const Record& r);                 // into the place on show
     const uint8_t* knobs() const;   // which value sits on each knob
     void close();
     void turnEffect(int d);
@@ -61,7 +63,6 @@ class SlotPages final : public ModeController {
     int others(int lane, int place) const;   // effects the song holds but for that one: how many units are taken
 
     Panel& p_;
-    Settings* lanes_;
     bool up_ = false;
     int8_t place_ = 0, lane_ = -1;
     int8_t last_[cap::kLanes] = {};         // the place each lane was left on

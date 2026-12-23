@@ -4,6 +4,7 @@
 
 #include "app/Fmt.h"
 #include "app/PresetFile.h"
+#include "app/PrismLfo.h"
 #include "app/Roles.h"
 #include "app/SamplerKnob.h"
 #include "app/SampleLib.h"
@@ -358,6 +359,7 @@ bool presetLoad(int id) {
     memcpy(gList[k].place, rec.place, sizeof rec.place);
     memcpy(gList[k].name, rec.name, sizeof(gList[k].name));
     findSample(rec);
+    if (rec.engine == core::unit::Prism) prismLfoMoves(rec.v, rec.movers);
     cacheStore(rec);
     return true;
 }
@@ -416,7 +418,7 @@ static void readOneFile(void* p, const char* name, uint32_t size, uint32_t) {
     OpenCtx& c = *static_cast<OpenCtx*>(p);
     if (!isPrsName(name)) return;
     ++c.seen;
-    if (!presetFileNameOk(name) || size != (uint32_t)kPresetSize) { ++c.ignored; return; }
+    if (!presetFileNameOk(name) || !presetSizeOk(size)) { ++c.ignored; return; }
     uint8_t buf[kPresetMaxBytes + 1];
     size_t got = 0;
     PresetRecord rec;
@@ -598,17 +600,18 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
     if (oldFile[0]) strcpy(file, oldFile);
     else presetFileNameFor(id, rec.name, file);
     if (overwriteId < 0 && gStorage->fileExists(file)) return PresetSave::Exists;
-    uint8_t body[kPresetSize];
-    encodePresetFile(rec, body);
-    if (!gStorage->writeFile(file, body, sizeof(body))) return PresetSave::WriteFailed;
+    uint8_t body[kPresetMoving];
+    const bool resized = overwriteId >= 0 && !(presetLoad(id) && cacheFind(id)->rec.moves() == rec.moves());
+    if (!gStorage->writeFile(file, body, presetFileOf(rec, body))) return PresetSave::WriteFailed;
     PresetInfo before;
     memset(&before, 0, sizeof(before));
     const int k0 = listFind(id);
     if (k0 >= 0) before = gList[k0];
     listAdd(rec, file, true);
     cacheDrop(id);
-    // the index: not for a replace that changed nothing it lists (the folder's fingerprint is the same too: a replaced file keeps its name and size)
-    if (k0 < 0 || memcmp(&before, &gList[listFind(id)], sizeof(PresetInfo)) != 0) {
+    // the index: not for a replace that changed nothing it lists (the folder's fingerprint is the same too: a replaced file keeps its name, and its size but
+    // for one that began to move by itself, or stopped)
+    if (k0 < 0 || resized || memcmp(&before, &gList[listFind(id)], sizeof(PresetInfo)) != 0) {
         indexFollows();   // (a preset that is loaded corrects its entry)
     }
     idOut = id;
@@ -673,7 +676,14 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
     return true;
 }
 
-bool soundIsPreset(UnitId engine, const int16_t params[cap::kSoundParams], const int16_t colour[cap::kColourParams], int id) {
+void applyPresetMovers(Mover movers[cap::kMovers], int id) {
+    const CacheSlot* s = builtin(id) ? nullptr : cacheFind(id);
+    if (!builtin(id) && !s) return;
+    const Mover none[cap::kMovers] = {};
+    bringMovers(movers, s ? s->rec.movers : none);
+}
+
+bool soundIsPreset(UnitId engine, const int16_t params[cap::kSoundParams], const int16_t colour[cap::kColourParams], const Mover movers[cap::kMovers], int id) {
     int16_t p[cap::kSoundParams], c[cap::kColourParams];
     memcpy(p, params, sizeof(p));
     memcpy(c, colour, sizeof(c));
@@ -681,6 +691,18 @@ bool soundIsPreset(UnitId engine, const int16_t params[cap::kSoundParams], const
     c[engines::colour::DELAY] = colour[engines::colour::DELAY];   // (LEVEL and PAN are kept as they are)
     c[engines::colour::REVERB] = colour[engines::colour::REVERB];
     c[engines::colour::LOUD] = colour[engines::colour::LOUD];   // (a song from before there was one)
+    // its movers, wherever they lie: loading puts them round the song's
+    const CacheSlot* r = builtin(id) ? nullptr : cacheFind(id);
+    int more = 0;
+    for (int i = 0; r && i < cap::kMovers; ++i) more += ofSound(r->rec.movers[i]);
+    for (int i = 0; i < cap::kMovers; ++i) {
+        if (!ofSound(movers[i]) || !movers[i].depth) continue;
+        bool known = false;
+        for (int k = 0; r && k < cap::kMovers; ++k) known |= !memcmp(&r->rec.movers[k], &movers[i], sizeof(Mover));
+        if (!known) return false;
+        --more;
+    }
+    if (more) return false;
     return !memcmp(p, params, sizeof(p)) && !memcmp(c, colour, sizeof(c));
 }
 

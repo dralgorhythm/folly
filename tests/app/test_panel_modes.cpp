@@ -153,10 +153,10 @@ static void testNearField() {
 // FX, a lane's places for effects (app/modes/SlotPages.h)
 static void testSlotPages(StubPanel& p, FakeServices& sv) {
     namespace fl = fx::lane;
-    static fl::Settings lanes[cap::kLanes];
     constexpr int kPreset = 2, kPlace = 3, kWet = 7;   // count-ok: where they sit
     p.selectLane(2);
-    SlotPages s(p, lanes);
+    SlotPages s(p);
+    const auto slots = [&](int l) -> fl::Settings& { return p.project().sounds[l].slots; };
     s.entered();
     const auto turn = [&](int i, int d) { const Bind b = bindAt(s, i); sv.now += 1000; const bool took = s.apply(b, d); sv.now += 200; s.settle(); return took; };   // (and the hand rests)
     const auto cell = [&](int i) { Cell c; s.describe(bindAt(s, i), i, c); return std::string(c.value.c_str()); };
@@ -170,7 +170,7 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
         s.key(Key::Ok);
         ok(!s.choosing(), "three bars: the effect's own knobs");
         for (int m = 0; m < d.nModels; ++m) {
-            lanes[2].rec[0].v[fl::MODEL] = (int16_t)m;
+            slots(2).rec[0].v[fl::MODEL] = (int16_t)m;
             for (int i = 0; i < cap::kPageKnobs; ++i) {
                 const Bind b = bindAt(s, i);
                 if (b.id == B::None) continue;
@@ -184,15 +184,15 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
         s.key(Key::Clear);
         const fl::Preset* first = d.presets;
         while (first->v[fl::MODEL] != d.nModels - 1) ++first;
-        ok(!memcmp(lanes[2].rec[0].v, first->v, sizeof(int16_t) * d.nParams), "the small ring: the first preset of its model");
+        ok(!memcmp(slots(2).rec[0].v, first->v, sizeof(int16_t) * d.nParams), "the small ring: the first preset of its model");
         s.key(Key::Ok);
     }
     // there and back while choosing: the values come back; closed, they are gone
     s.key(Key::Ok);
-    lanes[2].rec[0].v[fl::WET] = 123;
+    slots(2).rec[0].v[fl::WET] = 123;
     s.key(Key::Ok);
     turn(0, -1); turn(0, 1);
-    ok(lanes[2].rec[0].v[fl::WET] == 123, "EFFECT turned back brings the values back");
+    ok(slots(2).rec[0].v[fl::WET] == 123, "EFFECT turned back brings the values back");
     {   // the name goes at once, the sound when the hand rests: what is passed on the way never starts
         const Bind b = bindAt(s, 0);
         const auto* const was = s.desc();
@@ -204,10 +204,10 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
         turn(0, 1); turn(0, 1);
     }
     turn(0, -1); s.key(Key::Ok); s.key(Key::Ok); turn(0, 1);
-    ok(lanes[2].rec[0].v[fl::WET] != 123, "not once the choice is closed");
+    ok(slots(2).rec[0].v[fl::WET] != 123, "not once the choice is closed");
     // PLACE moves the effect and the page goes with it; its record stays the same one
     turn(kPlace, 1);
-    ok(s.place() == 1 && s.inPlace(1) && !s.inPlace(0) && lanes[2].order[1] == 0, "PLACE");
+    ok(s.place() == 1 && s.inPlace(1) && !s.inPlace(0) && slots(2).places()[1] == 0, "PLACE");
     s.key(Key::Right);
     ok(s.place() == 2 && s.choosing(), "the arrows: the next place");
     s.key(Key::Right); s.key(Key::Left); s.key(Key::Left);
@@ -218,35 +218,35 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     s.settle();
     ok(s.place() == 0 && s.choosing(), "a lane with nothing opens on its first place");
     s.key(Key::Paste);
-    ok(lanes[5].rec[0].effect == lanes[2].rec[0].effect && !s.choosing(), "P puts the effect into the place on show");
+    ok(slots(5).rec[0].effect == slots(2).rec[0].effect && !s.choosing(), "P puts the effect into the place on show");
     // a knob still in the hand does nothing on the new lane's page until it has rested
     s.key(Key::Ok); s.key(Key::Ok);
     turn(kWet, -3);
     p.selectLane(2);
     s.settle();
     ok(s.place() == 1, "back on lane 3: the place it was left on");
-    const int16_t wet = lanes[2].rec[0].v[fl::WET];
+    const int16_t wet = slots(2).rec[0].v[fl::WET];
     sv.now += 50; s.apply(bindAt(s, kWet), -1);
-    ok(lanes[2].rec[0].v[fl::WET] == wet, "the turn goes on: not on this lane");
+    ok(slots(2).rec[0].v[fl::WET] == wet, "the turn goes on: not on this lane");
     sv.now += 400; s.apply(bindAt(s, kWet), -1);
-    ok(lanes[2].rec[0].v[fl::WET] != wet, "after a rest it does");
+    ok(slots(2).rec[0].v[fl::WET] != wet, "after a rest it does");
     // several lanes held: the same effect, wherever it stands; a lane without it keeps what it has
     Bind other = bindAt(s, kWet);
     other.arg = 5;
-    const int16_t five = lanes[5].rec[0].v[fl::WET];
+    const int16_t five = slots(5).rec[0].v[fl::WET];
     sv.now += 1000; s.apply(other, -2);
-    ok(lanes[5].rec[0].v[fl::WET] < five, "a held lane with the same effect turns too");
+    ok(slots(5).rec[0].v[fl::WET] < five, "a held lane with the same effect turns too");
     other.arg = 7;
     s.apply(other, -2);
-    ok(lanes[7].rec[0].effect == core::kNoUnit, "one without it does not");
+    ok(slots(7).rec[0].effect == core::kNoUnit, "one without it does not");
     // all the units taken: EFFECT says so and nothing changes
-    for (int i = 0, n = 0; i < cap::kLanes; ++i) for (auto& r : lanes[i].rec) { const bool in = n++ < cap::kLaneFxRunning; r.effect = in ? fl::at(0)->id : core::kNoUnit; }
+    for (int i = 0, n = 0; i < cap::kLanes; ++i) for (auto& r : slots(i).rec) { const bool in = n++ < cap::kLaneFxRunning; r.effect = in ? fl::at(0)->id : core::kNoUnit; }
     p.selectLane(9);
     s.settle();
     turn(0, 1);
     ok(!s.desc() && p.toasts().toast(sv.now) && std::string(p.toasts().toast(sv.now)) == "ALL 12 EFFECTS TAKEN", "no unit left");
     // an effect this build lacks is kept and shown as such
-    lanes[9].rec[0].effect = 60000;
+    slots(9).rec[0].effect = 60000;
     ok(cell(0) == "UNKNOWN" && s.choosing(), "an effect of a later build");
 }
 

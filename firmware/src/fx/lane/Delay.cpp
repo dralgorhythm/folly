@@ -48,9 +48,9 @@ struct State {
     int32_t w;
     float sr;
     float to, at;                // the read distance: set, and now (0: not started)
-    float fb, fbTo, tone, toneTo, cut;
+    float fb, fbTo, tone, toneTo, cut, cutTo;
     float lp, hp;
-    float drive, invDrive, wow, flutter, mod;   // shares of the distance (wow), samples (the rest)
+    float drive, driveTo, wow, flutter, mod;   // shares of the distance (wow), samples (the rest)
     float phase, wowPh, flPh;
     float holdInc, quant, holdPh, hold, level;
     int32_t model;
@@ -69,16 +69,15 @@ DBOY_COLD void set(void* p, const int16_t* v, float bpm) {
     s.to = samples;
     s.fbTo = (float)v[FEEDBACK] * 0.001f * kMostFeedback;
     s.toneTo = corner(expo(v[TONE], 500.0f, 14000.0f) * (v[MODEL] == TAPE ? 1.0f - 0.6f * c : 1.0f), s.sr);
-    s.cut = corner(expo(v[LOW_CUT], 20.0f, 1500.0f), s.sr);
+    s.cutTo = corner(expo(v[LOW_CUT], 20.0f, 1500.0f), s.sr);
     s.mod = (float)v[MOD] * 0.001f * 0.004f * s.sr;   // up to 4 ms
     s.model = v[MODEL];
-    s.drive = v[MODEL] == TAPE ? 1.0f + 3.0f * c : 1.0f;
-    s.invDrive = 1.0f / s.drive;
+    s.driveTo = v[MODEL] == TAPE ? 1.0f + 3.0f * c : 1.0f;
     s.wow = v[MODEL] == TAPE ? 0.003f * c : 0.0f;
     s.flutter = v[MODEL] == TAPE ? 2.0f * c : 0.0f;
     s.holdInc = v[MODEL] == LORES ? 1.0f / (1.0f + (kMaxHold - 1.0f) * c * c) : 1.0f;
     s.quant = lean::fastExp2(-15.0f + 12.0f * c);
-    if (s.at == 0.0f) { s.at = s.to; s.fb = s.fbTo; s.tone = s.toneTo; }
+    if (s.at == 0.0f) { s.at = s.to; s.fb = s.fbTo; s.tone = s.toneTo; s.cut = s.cutTo; s.drive = s.driveTo; }
 }
 
 inline float sat(float x) {   // flat at +-1.5 in, +-1 out, unity slope at 0
@@ -101,8 +100,9 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
     }
     const float from = s.at, next = lean::fclamp(from + (float)n * kGlide * (to - from), 4.0f, kMostBack), dt = (next - from) * inv;
     const float ease = (float)n * (1.0f / 512.0f), dfb = (s.fbTo - s.fb) * ease * inv, dtone = (s.toneTo - s.tone) * ease * inv;
-    float fb = s.fb, tone = s.tone, lp = s.lp, hp = s.hp, pk = 0.0f;
-    const float cut = s.cut, drive = s.drive, invDrive = s.invDrive, holdInc = s.holdInc;
+    float fb = s.fb, tone = s.tone, cut = s.cut, lp = s.lp, hp = s.hp, pk = 0.0f;
+    if (M == TAPE) s.drive += ease * (s.driveTo - s.drive);
+    const float dcut = (s.cutTo - s.cut) * ease * inv, drive = s.drive, invDrive = M == TAPE ? 1.0f / drive : 1.0f, holdInc = s.holdInc;
     float level = fmaxf(s.level * (1.0f - (float)n / (0.06f * s.sr)), kQuiet);
     const float step = fminf(s.quant, kFewest * level), invStep = 1.0f / step;
     float holdPh = s.holdPh, hold = s.hold, all = 0.0f;
@@ -116,6 +116,7 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
         float y = (a + f * (b - a)) * (1.0f / kStore16);
         fb += dfb;
         tone += dtone;
+        cut += dcut;
         lp += tone * (y - lp);
         hp += cut * (lp - hp);
         y = lp - hp;
@@ -134,7 +135,7 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
         pk = fmaxf(pk, fabsf(y));
         ol[i] = or_[i] = kLoud * y;
     }
-    s.at = next; s.fb = fb; s.tone = tone; s.lp = lp; s.hp = hp; s.holdPh = holdPh; s.hold = hold; s.level = level;
+    s.at = next; s.fb = fb; s.tone = tone; s.cut = cut; s.lp = lp; s.hp = hp; s.holdPh = holdPh; s.hold = hold; s.level = level;
     s.w = (w + n) & kMask;
     return pk + 0.0f * (all + s.hp);   // (fmaxf drops what is not a number: this shows it)
 }
@@ -145,14 +146,14 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return s.model == TAPE ? run<TAPE>(s, ring, l, r, ol, or_, n) : s.model == LORES ? run<LORES>(s, ring, l, r, ol, or_, n) : run<DIGITAL>(s, ring, l, r, ol, or_, n);
 }
 
-float cost(const int16_t*) { return 1.0f; }   // an estimate, on the high side, until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.8f; }   // an estimate (a model of the board's memory), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
     // WET, MODEL, TIME, FEEDBACK, TONE, LOW CUT, MOD, AGE, CRUSH
     {"SLAP BACK", {300, TAPE, 4, 120, 600, 350, 0, 300, 500}},   // count-ok: values, as the rows below
     {"OFF BEAT", {350, DIGITAL, 13, 400, 700, 400, 0, 400, 500}},
-    {"DUB TAIL", {400, TAPE, 13, 720, 450, 450, 100, 700, 500}},
-    {"BROKEN TOY", {450, LORES, 11, 500, 800, 450, 0, 400, 700}},
+    {"DUB TAIL", {450, TAPE, 14, 740, 350, 500, 150, 800, 500}},
+    {"BROKEN TOY", {500, LORES, 11, 500, 800, 450, 0, 400, 750}},
 };
 
 }  // namespace

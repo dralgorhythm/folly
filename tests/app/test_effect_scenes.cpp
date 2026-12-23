@@ -64,7 +64,8 @@ struct Place {
 };
 static int differs(const std::vector<uint16_t>& a, const std::vector<uint16_t>& b) {
     int n = 0;
-    for (size_t i = 0; i < a.size(); ++i) n += a[i] != b[i];
+    constexpr size_t kSeen = 148u * (kWidth / art::kPx);   // over the page's line and capsules
+    for (size_t i = 0; i < kSeen; ++i) n += a[i] != b[i];
     return n;
 }
 

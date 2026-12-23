@@ -62,7 +62,7 @@ DBOY_COLD Unit* LaneFxPool::take(const EffectDesc* d) {
     Unit* best = nullptr;
     for (int i = 0; i < lines_; ++i) {
         Unit& u = units_[i];
-        if (!u.d && (!best || u.dirty < best->dirty)) best = &u;
+        if (!u.d && (!best || u.dirty - u.clean < best->dirty - best->clean)) best = &u;
     }
     if (best) { best->d = d; best->ready = false; }
     return best;
@@ -76,9 +76,20 @@ DBOY_COLD void LaneFxPool::step() {
     }
     clearing_ = pick != nullptr;
     if (!pick) return;
-    const uint32_t n = pick->dirty < kClearBytes ? pick->dirty : kClearBytes;
-    pick->dirty -= n;
-    memset((unsigned char*)pick->line + pick->dirty, 0, n);
+    const uint32_t left = pick->dirty - pick->clean, n = left < kClearBytes ? left : kClearBytes;
+    memset((unsigned char*)pick->line + pick->clean, 0, n);
+    pick->clean += n;
+    if (pick->clean == pick->dirty) pick->dirty = pick->clean = 0;
+}
+
+DBOY_COLD void LaneFxPool::wipe() {
+    for (int i = 0; i < lines_; ++i) {
+        Unit& u = units_[i];
+        if (u.ready || !u.dirty) continue;
+        memset((unsigned char*)u.line + u.clean, 0, u.dirty - u.clean);
+        u.dirty = u.clean = 0;
+    }
+    clearing_ = false;
 }
 
 int LaneFxPool::inUse() const {
@@ -132,19 +143,19 @@ DBOY_COLD void LaneChain::handOver(int k) {
 
 // Before a block: which effect each record has a unit for, and where its WET is going.
 void LaneChain::settle() {
-    const bool reorder = memcmp(order_, want_.order, sizeof(order_)) != 0;
+    const bool reorder = memcmp(order_, want_.places(), sizeof(order_)) != 0;
     bool still = true;
     for (int k = 0; k < cap::kLaneFx; ++k) {
         Slot& s = slot_[k];
         const float to = wetTarget(k);
-        if (s.u && s.u->d != d_[k] && (s.wet.cur == 0.0f || !s.u->ready)) { pool_->give(s.u); s.u = nullptr; }   // another effect, and this one has faded out
+        if (s.u && s.u->d != d_[k] && (s.wet.cur == 0.0f || !s.u->ready)) { pool_->give(s.u); s.u = nullptr; s.asleep = true; }   // another effect, and this one has faded out
         if (!s.u && d_[k]) {
             s.u = pool_->take(d_[k]);   // (kLaneFxRunning says why there is one; if not, the lane plays on without it, and asks again)
             s.wet.snap(0.0f);
         }
         if (!s.u) continue;
         if (!s.u->ready) {
-            if (s.u->dirty) continue;
+            if (s.u->clean < s.u->dirty && s.u->clean < s.u->d->lineBytes) continue;
             memset(s.u->state, 0, sizeof(s.u->state));
             s.u->d->start(s.u->state, s.u->line, pool_->sampleRate());
             s.u->ready = true;
@@ -157,7 +168,7 @@ void LaneChain::settle() {
         s.wet.set(reorder || !mine ? 0.0f : to);
         still = still && s.wet.cur == 0.0f;
     }
-    if (reorder && still) memcpy(order_, want_.order, sizeof(order_));
+    if (reorder && still) memcpy(order_, want_.places(), sizeof(order_));
 }
 
 bool LaneChain::idle() const {
@@ -166,7 +177,7 @@ bool LaneChain::idle() const {
         if (wetTarget(k) > 0.0f) return false;
         if (s.u && (s.u->d != d_[k] || (s.u->ready && !s.asleep))) return false;   // (at WET 0 and asleep it keeps its unit, and nothing runs)
     }
-    return memcmp(order_, want_.order, sizeof(order_)) == 0;
+    return memcmp(order_, want_.places(), sizeof(order_)) == 0;
 }
 
 bool LaneChain::ringing() const {
@@ -188,10 +199,13 @@ float LaneChain::cost() const {
 
 void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
     settle();
+    bool in = sounding;   // in: what the next effect is handed holds something
     bool known = !sounding, some = false;   // is there sound in the buffers: looked at only when an answer hangs on it
     const auto fed = [&] { if (!known) { some = peakOf(l, r, n) > kSilentIn; known = true; } return some; };
     for (const uint8_t k : order_) {
         Slot& s = slot_[k];
+        const bool heard = still_ ? before : s.heard;
+        s.heard = in;
         if (!s.u || !s.u->ready) continue;
         const bool off = s.wet.cur == 0.0f && s.wet.tgt == 0.0f;
         if (off && ((shed_ >> k) & 1u)) { rest(s); continue; }   // the governor's
@@ -200,9 +214,8 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             if (!fed()) { s.wet.snap(s.wet.tgt); continue; }   // nothing goes through it: nothing to glide
             s.asleep = false;
             s.quiet = 0;
-            s.fadeIn = before ? kFadeIn : 0;   // WET opens under a sound: what the effect hears of it comes up, or the edge would echo as a click
+            s.fadeIn = heard && s.wet.cur == 0.0f ? kFadeIn : 0;   // WET opens under a sound: what the effect hears of it comes up, or the edge would echo as a click. One that slept with its WET up slept in silence: there is no edge
         }
-        before = true;   // (what the next one hears has been through this one)
         const EffectDesc& d = *s.u->d;
         float wl[kMost], wr[kMost];
         const float *il = l, *ir = r;
@@ -217,11 +230,12 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             il = wl;
             ir = wr;
         }
-        s.u->dirty = d.lineBytes;
+        if (d.lineBytes) { s.u->dirty = s.u->dirty > d.lineBytes ? s.u->dirty : d.lineBytes; s.u->clean = 0; }
         const float pk = d.process(s.u->state, s.u->line, il, ir, wl, wr, n);
         if (!(pk < kRunaway)) {   // not a number, or running away: the lane goes on without it, and it starts again on a clean line
             pool_->give(s.u);
             s.u = nullptr;
+            s.asleep = true;
             continue;
         }
         s.quiet = off || (pk < kSilentOut && !fed()) ? s.quiet + n : 0;
@@ -237,6 +251,7 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
                 r[i] = gd * r[i] + gw * wr[i];
             }
             known = false;
+            in = pk > kSilentOut || (in && b.dry > 0.0f);
         }
         if ((float)s.quiet > pool_->sampleRate() * (off ? kDrySec : d.tailSec)) {
             s.quiet = 0;
@@ -244,14 +259,18 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             else s.asleep = true;
         }
     }
+    still_ = !ringing();
 }
 
 DBOY_COLD void LaneChain::clear() {
     for (Slot& s : slot_) {
         if (s.u) pool_->give(s.u);
         s.u = nullptr;
+        s.asleep = true;
+        s.heard = false;
         s.wet.snap(0.0f);
     }
+    still_ = true;
 }
 
 }  // namespace lane

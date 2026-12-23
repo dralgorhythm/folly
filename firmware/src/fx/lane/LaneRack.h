@@ -22,7 +22,7 @@ class LaneRack {
     void hear(uint32_t sounding) { before_ = sounding; }   // at every block's end, whether the section ran or not: a bit per lane that had sound of its own
     void step() { pool_.step(); }            // once a block that runs, before the lanes
     void process(int lane, float* l, float* r, int n, bool sounding);
-    void clear();
+    void clear();   // main loop, with the effects held
     float cost(int lane) const { return chain_[lane].cost(); }           // LaneChain's: what runs now
     float fullCost(int lane) const { return chain_[lane].fullCost(); }   // ... and all that the lane holds
 
@@ -30,7 +30,7 @@ class LaneRack {
     void look(int lane) { const uint32_t bit = 1u << lane; busy_ = chain_[lane].idle() ? busy_ & ~bit : busy_ | bit; }
     LaneFxPool pool_;
     LaneChain chain_[cap::kLanes];
-    Settings set_[cap::kLanes];
+    Settings set_[cap::kLanes] = {};
     float bpm_ = 120.0f;
     uint32_t busy_ = 0, before_ = 0;
 };

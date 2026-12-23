@@ -120,11 +120,80 @@ void counted() {
     ok(!(none & cost::kFxReverb) && (fxMaskOf(pj, 0) & cost::kFxReverb), "a send that a mover alone moves is counted");
 }
 
+// Two held notes struck apart under a mover that runs from each note: together they sound as each does with the lane to itself.
+struct Pad {
+    audio::VoicePool pool;
+    audio::EngineLanes lanes;
+    audio::MoverHost host;
+    audio::MoverHost::Block b{};
+    Mover m[cap::kMovers] = {};
+    int16_t params[cap::kSoundParams] = {}, colour[engines::colour::kParams] = {};
+    const engines::EngineDesc* d = engines::find(core::unit::Prism);
+    bool parted = false;
+    Pad() {
+        pool.init(cap::kVoices);
+        lanes.init((float)kRate, &pool, nullptr, nullptr);
+        for (int i = 0; i < d->nParams; ++i) params[i] = d->params[i].def;
+        for (int i = 0; i < engines::colour::kParams; ++i) colour[i] = engines::colour::kParamDefs[i].def;
+        lanes.bind(0, core::unit::Prism, params, colour, 4, 1);
+        lanes.setGain(0, 1.0f);
+        for (int i = 0; i < 2; ++i) {   // a vibrato, and the engine's first point
+            m[i] = moverOn(moverWave(i ? audio::Wave::Triangle : audio::Wave::Sine), i ? (uint8_t)0 : (uint8_t)MTGT_PITCH, 600);
+            m[i].start = (uint8_t)audio::WaveStart::EachNote;
+            m[i].rate = -300;
+        }
+        b.invRate = (float)(1.0 / kRate);
+        b.seconds = kBlock * b.invRate;
+        b.ticksPerSecond = 192.0f;
+    }
+    void block(int note, float* l, float* r) {
+        if (note >= 0) host.hit(0, 100, 0);
+        audio::MoverSum s;
+        host.block(0, m, d, true, b, 7, s);
+        parted = false;
+        for (int j = 0; j < cap::kLaneVoices; ++j)
+            if (audio::NoteMove* n = lanes.noteMove(0, j)) parted |= host.note(0, *n, s, b);
+        lanes.partNotes(0, parted);
+        engines::ModIn in{};
+        for (int i = 0; i < cap::kListenPoints; ++i) in.listen[i] = s.point[i];
+        in.bend = s.lane[0];
+        lanes.setMod(0, in);
+        if (note >= 0) {
+            core::NoteEvent ev{};
+            ev.note = (int8_t)note;
+            ev.vel = 100;
+            ev.gate = 0xFFFF;
+            ev.step = core::kNoStep;
+            ev.ratchet = 1;
+            host.begin(0, *lanes.noteMove(0, audio::EngineLanes::slotOf(lanes.start(0, ev))));
+        }
+        for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.0f;
+        lanes.render(0, l, r, kBlock);
+    }
+};
+void eachNote() {
+    static Pad both, one, two;
+    double off = 0, all = 0;
+    bool parted = false;
+    float l[3][kBlock], r[3][kBlock];
+    for (int k = 0; k < 1200; ++k) {
+        both.block(k == 0 ? 48 : k == 130 ? 55 : -1, l[0], r[0]);
+        one.block(k == 0 ? 48 : -1, l[1], r[1]);
+        two.block(k == 130 ? 55 : -1, l[2], r[2]);
+        parted |= both.parted;
+        for (int i = 0; i < kBlock; ++i) { const double w = l[1][i] + l[2][i]; off += (l[0][i] - w) * (l[0][i] - w); all += w * w; }
+    }
+    ok(parted && !one.parted, "two notes struck apart are rendered apart, one alone is not");
+    printf("  each note: %.1f dB off the two alone\n", 10.0 * log10(off / all + 1e-12));
+    ok(all > 0 && off < all * 1e-5, "and each sounds as it does alone");
+}
+
 }  // namespace
 
 int main() {
     counted();
     fromList();
+    eachNote();
     instrument();
     printf("mover lanes: %d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;

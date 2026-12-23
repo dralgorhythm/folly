@@ -11,6 +11,7 @@ to the scenes that gained least (moving code moves which lines collide, so one p
 list against BUILD's own, scene by scene: do not commit one that makes a scene's
 dearest block slower by more than about 0.8%, which is what moving code alone does (one never-run 62 B function out of the list: +0.8%).
 The functions it reports as left out without running need a scene, or a reason no player reaches them.
+Then build with the new list and run tools/board_cost.py --itcm: it adds what whole songs still wait for, ten lanes at once, out of SONGS.
 The board decides: its run of 2026-12-22 (K7B, docs/BOARD_TESTING.md) found such a list level with one twice its size. About six minutes.
 Needs qemu-system-arm, gcc, and BUILD configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON (Makefiles).
 
@@ -83,6 +84,7 @@ def per_sample(elf, objdump, nm, roots=None):
 ITCM_END = 0x10000
 ALIGN = 8                 # bytes a function may lose to alignment; most lose fewer, which leaves the budget about 2 KB for merges to grow into
 FIRST, ROUND = 20000, 2100   # bytes picked in one go, then per round
+SONGS = 18 * 1024         # of the budget: 16 KB for tools/board_cost.py --itcm, the rest for merges to grow into
 MISS_COST = 20.0          # cycles, as icache.c
 
 
@@ -178,7 +180,7 @@ def add(chosen, played, weight, size, room):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("build")
-    ap.add_argument("--budget", type=int, default=30 * 1024)   # bytes of the 64 KB ITCM region the firmware may use; tools/mem_ratchet.py gates it
+    ap.add_argument("--budget", type=int, default=48 * 1024)   # bytes of the 64 KB ITCM region the firmware may use; tools/mem_ratchet.py gates it
     ap.add_argument("--out", default=os.path.join(qemu_kernels.ROOT, "firmware/platform/itcm_functions.ld"))
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
@@ -192,7 +194,7 @@ def main():
         print(f"{len(today)} scenes, today's list played", flush=True)
         names = add([], model.play(model.link([])), lambda i: 1.0, size, FIRST)
         played = model.play(model.link(names))
-        while (room := min(ROUND, a.budget - used(names))) > ALIGN:
+        while (room := min(ROUND, a.budget - SONGS - used(names))) > ALIGN:
             print(f"{used(names)} B: worst scene {max(slower(played, today)):+.2f}%", flush=True)
             by = slower(played, today)
             more = add(names, played, lambda i: 0.02 + max(0.0, by[i] + 0.5) ** 2, size, room)

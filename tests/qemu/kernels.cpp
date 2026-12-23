@@ -24,6 +24,7 @@
 #include "core/Random.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
+#include "DryInstrument.h"
 #include "audio/MoverWave.h"
 #include "audio/Movers.h"
 #include "audio/Resolver.h"
@@ -497,7 +498,7 @@ void stressScene() {   // the stress project and the factory samples, built once
 }
 audio::Instrument* stressInstrument(app::Transport& tp) {   // the scene from the top on its own instrument
     stressScene();
-    auto* inst = new audio::Instrument;
+    auto* inst = dryInstrument();
     inst->init(44100.0, stressPj, tp, stressLib);   // (the board's rate)
     tp.playing = 1;
     tp.playGen = 1;
@@ -522,7 +523,7 @@ void laneFx(std::initializer_list<core::UnitId> effects, int model = 0) {   // a
     if (!laneLines) laneLines = new uint32_t[cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t))];
     lanePool.init(kRate, laneLines, cap::kLaneFx);
     laneChain.init(&lanePool);
-    fx::lane::Settings s;
+    fx::lane::Settings s = {};
     int k = 0;
     for (const core::UnitId id : effects) {
         s.rec[k].effect = id;
@@ -556,7 +557,7 @@ void voicesPrepare() {
     delete[] laneLines;   // (every fx.lane row has run, and the emulated board's memory is nearly full)
     laneLines = nullptr;
     app::makeVoiceStressProject(voicesPj);
-    voices = new audio::Instrument;
+    voices = dryInstrument();
     voices->init(44100.0, voicesPj, voicesTp, stressLib);
     voices->setLoadSource([] { return 1.0f; });
     voicesTp.playing = 1;
@@ -587,7 +588,7 @@ void kitPrepare() {
     kitTp.kit.staged = &kitStaged;
     delete voices;   // (stress.voices has run, and the emulated board's memory is nearly full)
     voices = nullptr;
-    kitInst = new audio::Instrument;
+    kitInst = dryInstrument();
     kitInst->init(44100.0, kitPj, kitTp, stressLib);
     kitTp.playing = 1;
     kitTp.playGen = 1;
@@ -627,7 +628,7 @@ void songKitPrepare() {
     songKitTp.kit.staged = &songKitStaged;
     songKitTp.songKit.home = &songKitOwn;
     songKitTp.songKit.ready = 2;
-    songKitInst = new audio::Instrument;
+    songKitInst = dryInstrument();
     songKitInst->init(44100.0, songKitPj, songKitTp, stressLib);
     songKitTp.startRow = 0;
     songKitTp.songPlaying = 1;
@@ -663,7 +664,7 @@ void songPrepare() {
     songKitInst = nullptr;
     delete kitInst;
     kitInst = nullptr;
-    songInst = new audio::Instrument;
+    songInst = dryInstrument();
     songInst->init(44100.0, songPj, songTp, stressLib);
     songTp.playing = 1;
     songTp.playGen = 1;
@@ -697,7 +698,7 @@ void cardScene(uint16_t id) {
     for (int i = 0; i < kCardSlots; ++i) app::rowSlotInsert(cardPj, i, 0);
     app::rowEventAdd(cardPj, 1, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
     delete cardInst;   // (stress.card's, when this is stress.replay: the emulated board has no room for one more)
-    cardInst = new audio::Instrument;
+    cardInst = dryInstrument();
     cardInst->init(44100.0, cardPj, cardTp, stressLib);
     cardTp.startRow = 0;
     cardTp.songPlaying = 1;
@@ -752,7 +753,7 @@ void knobsPrepare() {
     for (int i = 0; i < 4; ++i) for (int l = 0; l < cap::kLanes; ++l) glides({knobsPj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l});   // count-ok: an engine's first knobs
     delete cardInst;   // (stress.replay has run: there is not room for one more beside it)
     cardInst = nullptr;
-    knobsInst = new audio::Instrument;
+    knobsInst = dryInstrument();
     knobsInst->init(44100.0, knobsPj, knobsTp, stressLib);
     knobsTp.startRow = 0;
     knobsTp.songPlaying = 1;
@@ -828,7 +829,7 @@ void retunePrepare() {
     stressScene();
     app::makeStressProject(knobsPj);
     for (app::Sound& so : knobsPj.sounds) if (so.engine != core::unit::Sampler) app::makeSound(so, core::unit::Modal, engines::paramsOf);
-    retuned = new audio::Instrument;
+    retuned = dryInstrument();
     retuned->init(44100.0, knobsPj, retuneTp, stressLib);
     retuned->setLoadSource([] { return retuneLoad; });
     retuneTp.playing = 1;
@@ -884,7 +885,7 @@ void mixPrepareWith(bool movers) {
                 m = app::moverOn(app::moverWave((audio::Wave)((l + i) % audio::kWaves)), kTo[i], 500);
                 m.rate = (int16_t)(i & 1 ? -300 - 40 * l : core::kTicksPerBar >> i);   // count-ok: some by the bar, some in Hz
             }
-    mixed = new audio::Instrument;
+    mixed = dryInstrument();
     mixed->init(44100.0, cardPj, mixTp, stressLib);
     cardPj.fx.comp[0] = 1;
     cardPj.fx.slots[0] = app::SLOT_CHORUS;
@@ -946,6 +947,10 @@ void holdFor(int blocks) {
     }
 }
 void holdPrepare() {
+    for (audio::Instrument** done : {&knobsInst, &songInst, &first, &late, &stress, &mixed}) {   // (their rows have run, and the emulated board's memory is nearly full)
+        delete *done;
+        *done = nullptr;
+    }
     stressScene();
     app::makeDemo(holdPj);
     for (int g = 0; g < app::kGrounds; ++g) {
@@ -1062,6 +1067,7 @@ uint8_t pageArt[320 * 180 / 2];
 gfx::Backdrop pageGround;
 gfx::Canvas* page = nullptr;
 void pagePrepare() {
+    freeStress();   // (stress.retune's has run; the page and the rows after it need the room)
     static uint8_t arena[32 * 1024];
     static gfx::Canvas c(arena, sizeof arena);
     uint32_t n = 1;
@@ -1184,6 +1190,66 @@ void moverLanesRun(bool glide) {
         if (glide) for (app::Mover& m : moverLane[l]) m.rate = (int16_t)(at & 1 ? 96 : 48);   // count-ok: two rates, a click every block
         if (at % 8 == 0) moverHost.hit(l, (uint8_t)(60 + l), 0);
         moverHost.block(l, moverLane[l], &engines::drum::kDesc, true, moverIn, 7, moverSum);
+    }
+}
+// mover.notes: a pad under a mover for each note (W100, audio/NoteMove.h): one PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first
+// point, both from the note, so each note is an engine call of its own. mover.chord: the same six struck at once, which stay one call.
+audio::EngineLanes* padLanes;
+app::Mover padMovers[cap::kMovers];
+int16_t padColour[engines::colour::kParams], padParams[cap::kSoundParams];
+audio::MoverHost::Block padIn;
+void padBlock() {
+    moverHost.block(0, padMovers, engines::find(core::unit::Prism), true, padIn, 7, moverSum);
+    bool apart = false;
+    for (int j = 0; j < cap::kLaneVoices; ++j)
+        if (audio::NoteMove* n = padLanes->noteMove(0, j)) apart |= moverHost.note(0, *n, moverSum, padIn);
+    padLanes->partNotes(0, apart);
+    engines::ModIn m{};
+    for (int i = 0; i < cap::kListenPoints; ++i) m.listen[i] = moverSum.point[i];
+    m.bend = moverSum.lane[0];
+    padLanes->setMod(0, m);
+    padLanes->setGain(0, 1.0f);
+    for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) padLanes->render(0, outL + i, outR + i, audio::EngineLanes::kSeg);
+}
+void padPrepare(bool together) {
+    static audio::VoicePool pool;
+    pool.init(cap::kVoices);
+    if (!padLanes) padLanes = new audio::EngineLanes;
+    padLanes->init(kRate, &pool, nullptr, nullptr);
+    padLanes->faderOutside(true);
+    const engines::EngineDesc* d = engines::find(core::unit::Prism);
+    for (int i = 0; i < d->nParams; ++i) padParams[i] = d->params[i].def;
+    for (int i = 0; i < engines::colour::kParams; ++i) padColour[i] = engines::colour::kParamDefs[i].def;
+    padLanes->bind(0, core::unit::Prism, padParams, padColour, 6, 1);   // count-ok: six notes
+    moverHost.reset();
+    for (app::Mover& m : padMovers) m = app::Mover{};
+    for (int i = 0; i < 2; ++i) {
+        app::Mover& m = padMovers[i];
+        m.source = app::moverWave(i ? audio::Wave::Triangle : audio::Wave::Sine);
+        m.target = i ? (uint8_t)0 : (uint8_t)app::MTGT_PITCH;
+        m.start = (uint8_t)audio::WaveStart::EachNote;
+        m.depth = 500;
+        m.rate = (int16_t)(i ? 96 : -550);
+        m.fade = 200;
+    }
+    padIn = {};
+    padIn.invRate = 1.0f / kRate;
+    padIn.seconds = (float)kBlock / kRate;
+    padIn.ticksPerSecond = 192.0f;   // count-ok: 120 BPM
+    for (int n = 0; n < 6; ++n) {   // count-ok: the notes
+        if (!together || !n) {
+            moverHost.hit(0, 100, 0);
+            moverHost.block(0, padMovers, d, true, padIn, 7, moverSum);
+        }
+        core::NoteEvent ev{};
+        ev.note = (int8_t)(48 + 4 * n);
+        ev.vel = 100;
+        ev.gate = 0xFFFF;
+        ev.step = core::kNoStep;
+        ev.ratchet = 1;
+        const int32_t h = padLanes->start(0, ev);
+        moverHost.begin(0, *padLanes->noteMove(0, audio::EngineLanes::slotOf(h)));
+        for (int b = 0; !together && b < 40; ++b) padBlock();
     }
 }
 // mover.colour: what movers on FILTER, LEVEL and PAN add to the sound (EngineLanes::move): ten lanes' sums through a COLOUR at rest, each swept, faded and
@@ -1358,6 +1424,8 @@ const Kernel kKernels[] = {
     {"mover.waves", moversPrepare, moversRun},
     {"mover.lanes", moverLanesPrepare, [] { moverLanesRun(false); }},
     {"mover.glide", moverLanesPrepare, [] { moverLanesRun(true); }},
+    {"mover.notes", [] { padPrepare(false); }, padBlock},
+    {"mover.chord", [] { padPrepare(true); }, padBlock},
     {"mover.colour", swayPrepare, [] { swayRun(0.4f); }},
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},

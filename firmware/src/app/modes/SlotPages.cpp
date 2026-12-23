@@ -24,10 +24,18 @@ int placeOf(UnitId effect) {
 int models(const EffectDesc& d) { return d.params[MODEL].hi - d.params[MODEL].lo + 1; }
 }  // namespace
 
-SlotPages::Settings& SlotPages::lane() const { return lanes_[p_.ps.sel]; }
-SlotPages::Record& SlotPages::record() { return lane().rec[lane().order[place_]]; }
-const SlotPages::Record& SlotPages::record() const { return lane().rec[lane().order[place_]]; }
-const EffectDesc* SlotPages::inPlace(int place) const { return find(lane().rec[lane().order[place]].effect); }
+SlotPages::Settings& SlotPages::slots(int lane) const { return p_.project().sounds[lane].slots; }
+SlotPages::Record& SlotPages::at(int lane, int place) const {
+    Settings& s = slots(lane);
+    return s.rec[s.places()[place]];
+}
+SlotPages::Record& SlotPages::record() { return at(p_.ps.sel, place_); }
+const SlotPages::Record& SlotPages::record() const { return at(p_.ps.sel, place_); }
+const EffectDesc* SlotPages::inPlace(int place) const { return find(at(p_.ps.sel, place).effect); }
+void SlotPages::put(const Record& r) {
+    const AudioHold hold(p_.engine());   // (an effect and its values change together)
+    record() = r;
+}
 
 void SlotPages::entered() {
     lane_ = -1;
@@ -66,7 +74,7 @@ void SlotPages::setPlace(int place) {
 int SlotPages::others(int lane, int place) const {
     int n = 0;
     for (int l = 0; l < cap::kLanes; ++l)
-        for (int i = 0; i < cap::kLaneFx; ++i) n += (l != lane || i != lanes_[l].order[place]) && lanes_[l].rec[i].effect != core::kNoUnit;
+        for (int i = 0; i < cap::kLaneFx; ++i) n += (l != lane || i != place) && at(l, i).effect != core::kNoUnit;
     return n;
 }
 
@@ -98,7 +106,7 @@ const char* SlotPages::choiceName(int i) const {
         case Model: return d ? d->params[MODEL].list[i] : "";
         case Preset: return d ? d->presets[i].name : "";
         case Place: return inPlace(i) ? inPlace(i)->name : "EMPTY";
-        default: return i ? at(i - 1)->name : "EMPTY";
+        default: return i ? fx::lane::at(i - 1)->name : "EMPTY";
     }
 }
 
@@ -191,7 +199,7 @@ bool SlotPages::apply(const Bind& b, int d) {
         const int i = b.id - Value, lane = b.arg;
         Record* r = nullptr;
         if (lane == p_.ps.sel) r = &record();
-        else for (int k = cap::kLaneFx - 1; k >= 0; --k) if (Record& has = lanes_[lane].rec[lanes_[lane].order[k]]; has.effect == e->id) r = &has;
+        else for (int k = cap::kLaneFx - 1; k >= 0; --k) if (Record& has = at(lane, k); has.effect == e->id) r = &has;
         if (r) r->v[i] = (int16_t)turnedParam(e->params[i], e->params[i].hi, r->v[i], d);
         return true;
     }
@@ -205,7 +213,9 @@ bool SlotPages::apply(const Bind& b, int d) {
         case Preset: {
             if (!e || !e->nPresets) return true;
             const int now = preset(), to = now < 0 ? (d > 0 ? 0 : e->nPresets - 1) : clampi(now + by, 0, e->nPresets - 1);
-            memcpy(record().v, e->presets[to].v, sizeof(int16_t) * e->nParams);
+            Record r = record();
+            memcpy(r.v, e->presets[to].v, sizeof(int16_t) * e->nParams);
+            put(r);
             return true;
         }
         case Place: movePlace(clampi(place_ + by, 0, cap::kLaneFx - 1)); return true;
@@ -224,7 +234,7 @@ void SlotPages::turnEffect(int by) {
 
 Record SlotPages::coming() const {
     Record r = record();
-    const UnitId to = want_ < 0 ? r.effect : want_ ? at(want_ - 1)->id : core::kNoUnit;
+    const UnitId to = want_ < 0 ? r.effect : want_ ? fx::lane::at(want_ - 1)->id : core::kNoUnit;
     if (to == r.effect) return r;
     if (kept_ && to == came_.effect) return came_;
     fill(r, to);
@@ -238,7 +248,7 @@ void SlotPages::land() {
     p_.dirty();
     if (record().effect == to.effect) return;
     if (!kept_) { came_ = record(); kept_ = true; }
-    record() = to;
+    put(to);
 }
 
 // An effect as it is when it is chosen: on its first preset
@@ -254,10 +264,7 @@ void SlotPages::fill(Record& r, UnitId effect) {
 // The effect changes places with the one there; the page goes with it.
 void SlotPages::movePlace(int to) {
     if (to == place_) return;
-    uint8_t* const order = lane().order;
-    const uint8_t moved = order[place_];
-    order[place_] = order[to];
-    order[to] = moved;
+    slots(p_.ps.sel).swap(place_, to);
     place_ = last_[lane_] = (int8_t)to;
     seen_[lane_] = true;
 }
@@ -288,7 +295,7 @@ bool SlotPages::key(Key k) {
             for (int i = d->nPresets - 1; i >= 0; --i) if (d->presets[i].v[MODEL] == model) memcpy(to.v, d->presets[i].v, sizeof(int16_t) * d->nParams);
             to.v[MODEL] = model;
             if (!memcmp(to.v, record().v, sizeof to.v)) { p_.say(Toast::AlreadyDefaults); return true; }
-            record() = to;
+            put(to);
             p_.say(Toast::FxReset, d->name);
             return true;
         }
@@ -303,7 +310,7 @@ bool SlotPages::key(Key k) {
             const EffectDesc* const has = find(copy_.effect);
             if (!has) { p_.say(Toast::NoEffectCopied); return true; }
             if (record().effect == core::kNoUnit && others(p_.ps.sel, place_) >= cap::kLaneFxRunning) { p_.say(Toast::EffectsAllTaken, cap::kLaneFxRunning); return true; }
-            record() = copy_;
+            put(copy_);
             up_ = kept_ = false;
             p_.say(Toast::EffectPasted, has->name, p_.ps.sel + 1);
             return true;

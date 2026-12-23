@@ -2073,6 +2073,32 @@ static void testVoiceAdmission(SampleLib* lib) {
     }
 }
 
+// A lane's effects are heard as the song has them: from the first note, and after a change while it plays.
+static void testLaneSlots(SampleLib* lib) {
+    constexpr int kBeat = 44100 / 32 / 2;   // blocks, at 120 BPM
+    const fx::lane::Record crush{core::unit::LaneCrush, {1000, 0, 900, 900}};
+    const auto begin = [](InstRig& r) {
+        r.pj->sounds[0].mute = 0;
+        r.tp.playing = 1; r.tp.playGen = 1;
+    };
+    const auto apart = [&](const InstRig& x, const InstRig& y, int beat, int beats) {   // how far x is from y there, of y
+        double d = 0, e = 0;
+        for (size_t i = (size_t)beat * kBeat * 32, n = i + (size_t)beats * kBeat * 32; i < n; ++i) { d += (x.L[i] - y.L[i]) * (x.L[i] - y.L[i]); e += y.L[i] * y.L[i]; }
+        return e > 0 ? sqrt(d / e) : -1.0;
+    };
+    InstRig dry(lib), held(lib), turned(lib);
+    held.pj->sounds[0].slots.rec[1] = crush;
+    held.inst->init(44100.0, *held.pj, held.tp, *lib);
+    for (InstRig* r : {&dry, &held, &turned}) { begin(*r); r->run(4 * kBeat); }
+    turned.pj->sounds[0].slots.rec[1] = crush;
+    held.pj->sounds[0].slots = {};
+    for (InstRig* r : {&dry, &held, &turned}) r->run(8 * kBeat);
+    ok(apart(held, dry, 0, 4) > 0.02, "a song's effects are on from its first note: " + std::to_string(apart(held, dry, 0, 4)));
+    ok(apart(turned, dry, 0, 4) == 0.0, "a lane without any plays as it always did");
+    ok(apart(turned, dry, 8, 4) > 0.02, "one put in while it plays is heard: " + std::to_string(apart(turned, dry, 8, 4)));
+    ok(apart(held, dry, 8, 4) < 1e-4, "and gone when it is taken out: " + std::to_string(apart(held, dry, 8, 4)));
+}
+
 static void testFxInstrument(SampleLib* lib) {
     {   // under load the governor walks the ladder, and the effects go first: reverb off, then the rest
         InstRig r(lib);
@@ -3854,6 +3880,7 @@ int main() {
     testReviewFindings(&lib);
     testMidi(&lib);
     testFxSection();
+    testLaneSlots(&lib);
     testFxInstrument(&lib);
     testVoiceAdmission(&lib);
     testSevenParts(&lib);
