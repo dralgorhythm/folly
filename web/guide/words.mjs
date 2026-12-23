@@ -19,6 +19,8 @@ export const worlds = {
     "The box stays still and down moves. A sixth of a turn puts a hexagon back on itself, so lazy beads find a loop, and bouncy ones never do.", "crackle, clicks, small percussion"],
   Traffic: ["#cbd8a8", "#22301c", "Nagel and Schreckenberg's road, 1992",
     "Every driver speeds up, minds the gap, and now and then brakes for no reason. That is enough to make a jam out of nothing, and the jam has a rhythm.", "hats, claps, wood"],
+  Owls: ["#2a2029", "#f8ecd8", "Call and response",
+    "It keeps quiet while you play. Then the barn owl says your phrase backwards, the long-eared one says it slowly, the tawny one repeats it, and the little one shouts the loud bits twice.", "plucks, bells and wood, answering a drum or a tune"],
 };
 
 export const engines = {

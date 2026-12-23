@@ -59,6 +59,7 @@
 #include "worlds/Fireflies.h"
 #include "worlds/Registry.h"
 #include "worlds/Loom.h"
+#include "worlds/Owls.h"
 #include "worlds/Sandpile.h"
 #include "worlds/Constellation.h"
 #include "worlds/Tombola.h"
@@ -226,6 +227,16 @@ void aftershockTick() {
 void aftershockPrepare() {
     worlds::start(world, &worlds::aftershock::kDesc, 7, worlds::aftershock::kPreset[worlds::aftershock::kSeismic].knobs);
     for (worldTick = 0; worldTick < 8 * core::kTicksPerBar;) aftershockTick();   // settle
+}
+// OWLS' dearest talk: twenty hits kept of a lane that fills every 16th, and ROWDY, so all four owls look through both times round while the next call is written
+const worlds::WorldHit kHat{0, 90, 64, 0};
+void owlsTick() {
+    const bool step = worldTick % cap::kTicksPerStep == 0;
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels, step ? &kHat : nullptr, step);
+}
+void owlsPrepare() {
+    worlds::start(world, &worlds::owls::kDesc, 7, worlds::owls::kPreset[worlds::owls::kParliament].knobs);
+    for (worldTick = 0; worldTick < 10 * core::kTicksPerBar - kRuns / 2;) owlsTick();   // settle, up to where your turn is over and the answers are made
 }
 // Loom's dearest draft: a satin 8, three up, threads breaking (Mischief 64), so every pick draws eight thread errors and
 // works out all eight warps' ranks; the worst tick is a pick's 16th (the draft, the errors, the float counters).
@@ -1406,6 +1417,8 @@ const Kernel kKernels[] = {
     {"world.transport", [] { static const uint8_t knobs[4] = {64, 0, 0, 0}; worldPrepare(&worlds::transport::kDesc, knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.aftershock", aftershockPrepare, aftershockTick},
+    {"world.owls", owlsPrepare, owlsTick},
+    {"world.owls.worst", owlsPrepare, owlsTick, kRuns, true},
     {"world.sandpile", [] { worldPrepare(&worlds::sandpile::kDesc, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.sandpile.release", sandpilePrepare, sandpileRelease, kRuns, true},

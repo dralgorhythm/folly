@@ -162,7 +162,8 @@
   {"name": "Constellation", "knobs": ["SKY", "SPEED", "TILT", "LIMIT"], "channels": ["STRIP 1", "STRIP 2", "STRIP 3", "STRIP 4", "STRIP 5", "STRIP 6", "STRIP 7", "STRIP 8"]},
   {"name": "Ringing", "knobs": ["METHOD", "BELLS", "RATE", "TAP"], "channels": ["1", "2", "3", "4", "5", "6", "7", "8"]},
   {"name": "Tombola", "knobs": ["SPIN", "GRAVITY", "BOUNCE", "BALLS"], "channels": ["TERRA", "WOAD", "OCHRE", "SAGE", "PLUM", "ROSE", "SLATE", "CREAM"]},
-  {"name": "Traffic", "knobs": ["CARS", "LIMIT", "ROAD", "SENSORS"], "channels": ["FLAG 1", "FLAG 2", "FLAG 3", "FLAG 4"]}
+  {"name": "Traffic", "knobs": ["CARS", "LIMIT", "ROAD", "SENSORS"], "channels": ["FLAG 1", "FLAG 2", "FLAG 3", "FLAG 4"]},
+  {"name": "Owls", "knobs": ["TURN", "WAIT", "MANNERS", "AWAKE"], "channels": ["BARN", "LONG EAR", "TAWNY", "LITTLE"]}
 ],
 "engines": [
   "DRUM",

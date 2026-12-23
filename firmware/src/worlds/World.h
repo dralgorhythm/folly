@@ -143,6 +143,9 @@ struct WorldDesc {
     uint8_t     first = 0;                              // the channel a lane new to it plays: one that is never quiet for long
     KnobStop  (*stop)(const uint8_t* knobs, int knob) = nullptr;   // pure, and never from the audio interrupt; `knobs` whole, as one can set how many another has. Null: every value is a stop
     uint8_t     glides = 0;                             // the knobs, a bit each, whose settings have a word and yet lie on one line: the face sees the value on its way (additive to C2)
+    // Why the channel a player looks at says nothing, in a few words for the page's title, or null: it is silent for a reason the setup holds. Pure
+    // (additive to C2). `cycle`: CYCLE in bars, 0 off
+    const char* (*why)(const uint8_t* knobs, uint8_t channel, uint8_t cycle) = nullptr;
 };
 
 }   // namespace worlds

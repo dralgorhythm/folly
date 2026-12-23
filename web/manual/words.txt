@@ -532,6 +532,7 @@ Constellation: A line sweeps the night sky, and every star it meets is a hit. Th
 Ringing: Church bells rung in order. After each round two bells trade places, until the whole tune has come home.
 Tombola: Beads in a tumbling drum. The floor tips, they fall, and each knock is a hit.
 Traffic: Cars on a ring road. Each one that passes a flag is a hit. Add cars until it jams, and the jam has a rhythm too.
+Owls: It listens to a lane, and takes turns with it. You play, then four owls answer, each in its own way: backwards, at half speed, just as you said it, or only the loud parts. Leave them room.
 
 [Fireflies]
 RATE: How often they blink.
@@ -580,6 +581,12 @@ CARS: How many cars.
 LIMIT: The speed limit.
 ROAD: How long the road is.
 SENSORS: How many flags.
+
+[Owls]
+TURN: How long you talk, and then how long they do.
+WAIT: Whether they start together, or one after another like a round.
+MANNERS: Rowdy owls are loud and say it all twice. Polite ones speak softly, one at a time.
+AWAKE: How many are up. Each one more answers in its own way.
 
 [DELAY]
 DIGITAL: Clean echoes.

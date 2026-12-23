@@ -78,7 +78,7 @@ SRC = os.path.join(REPO, "firmware", "src")
 
 ENGINES = {"Drum": ("Drum.cpp", "Drum"), "Metal": ("Metal.cpp", "Metal"), "FM": ("Fm.cpp", "Fm"), "Modal": ("Modal.cpp", "Modal"),
            "String": ("String.cpp", "String"), "Prism": ("Prism.cpp", "Prism")}   # name in a brief -> (source, core::unit name)
-WORLDS = ("Aftershock", "Fireflies", "Ringing", "Sandpile", "Loom", "Constellation", "Tombola", "Traffic")   # design T9
+WORLDS = ("Aftershock", "Fireflies", "Ringing", "Sandpile", "Loom", "Constellation", "Tombola", "Traffic", "Owls")   # design T9
 SWING = {"none": 0, "light": 8, "medium": 16, "heavy": 24}   # lim::kSwing: an odd 16th late by half this % of a step (16 = 58%)
 REST = {"low": "EN_BREAK", "mid": "EN_GROUND", "high": "EN_LIFT"}
 POLES = ("Dust", "Haunt", "Glitch")

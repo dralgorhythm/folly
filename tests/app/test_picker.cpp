@@ -39,7 +39,7 @@ void namesFirst() {
     }
     o.pass(200);
     ok(o.there() == Open::caps(worlds::atPlace(3)->name) && o.value(kWorld) == o.there(), "the hand rests: the World is there");
-    ok(!strcmp(o.cell(kWorld).tag.c_str(), "3 OF 8"), "the knob's box counts them");
+    ok(!strcmp(o.cell(kWorld).tag.c_str(), "3 OF 9"), "the knob's box counts them");
     o.click(kWorld, 1);
     o.r.key(Key::Ok);
     ok(o.there() == Open::caps(worlds::atPlace(4)->name) && o.r.pj->grounds[o.r.tp.pat].lanes[2].source == SRC_WORLD, "a key does not wait for the hand: it acts on the World whose name is on show");

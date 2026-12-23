@@ -29,6 +29,7 @@ struct State {
     int8_t slot;                 // A or B
     gfx::Pets pets;              // sheet null: not on the card
     uint32_t hears;              // FaceIn::hears
+    const char* why;             // WorldDesc::why, or null
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
 
@@ -71,6 +72,7 @@ void frame(const app::ViewSource& ui, void* st) {
     s.pets = {backdropOf(core::unit::Loom + gfx::kCast), ui.moves()};
     const uint8_t ear = ui.worldSetup(slot).hear;
     s.hears = ear < cap::kLanes ? app::kPartHex[ear] : 0;
+    s.why = s.v.desc && s.v.desc->why ? s.v.desc->why(ui.worldSetup(slot).knobs, s.channel, ui.worldSetup(slot).cycle) : nullptr;
     s.bd = s.v.desc && gShelf ? gShelf->find(s.v.desc->id) : nullptr;
 }
 
@@ -78,11 +80,12 @@ const gfx::Backdrop* backdrop(const void* st) { return static_cast<const State*>
 
 constexpr uint32_t kAccent = 0xf0c060;
 
-// Over the scene: what world and preset it is and the key that changes it (choosing, the names are the page's: gfx/Screen.cpp)
+// Over the scene: what world and preset it is, or why it is silent, and the key that changes it (choosing, the names are the page's: gfx/Screen.cpp)
 void drawTitle(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
     Str<64> t;
     t.add(GLYPH_OK "  ").ch((char)('A' + s.slot)).add(GLYPH_DOT).add(d->name);
-    if (s.preset >= 0) t.add(GLYPH_DOT).add(d->preset[s.preset].name);
+    if (s.why) t.add(GLYPH_DOT).add(s.why);
+    else if (s.preset >= 0) t.add(GLYPH_DOT).add(d->preset[s.preset].name);
     for (int i = 0; i < t.n; ++i) if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');
     gfx::names::title(c, t.c_str(), gfx::names::kInk);
 }

@@ -36,7 +36,22 @@ static_assert(kMaxTurn / 2 <= 1 << (16 - kVelBits), "a place and a strength are 
 constexpr int kLate = 1 << 14, kLateBack = 256 * kStep;           // an answered call this old grows no older: whole 16ths come off
 static_assert(kLate - kLateBack > 5 * kMaxTurn, "and all of it stays due");
 
-bool has(const uint8_t* bits, int i) { return bits[i >> 3] >> (i & 7) & 1; }
+// What an owl still has to say: a word a time round, a bit a hit (State::todo holds the two as one string of bits)
+struct List { uint32_t round[kTimes]; };
+constexpr uint32_t kAll = (1u << kMost) - 1;
+List listOf(const uint8_t* b) {
+    const uint32_t low = b[0] | b[1] << 8 | b[2] << 16;
+    return {{low & kAll, low >> kMost | (uint32_t)b[3] << (24 - kMost) | (uint32_t)b[4] << (32 - kMost)}};   // count-ok: bits in three bytes, in four
+}
+void keep(uint8_t* b, const List& l) {
+    const uint32_t low = l.round[0] | l.round[1] << kMost;
+    b[0] = (uint8_t)low;
+    b[1] = (uint8_t)(low >> 8);
+    b[2] = (uint8_t)(low >> 16);
+    b[3] = (uint8_t)(low >> 24);
+    b[4] = (uint8_t)(l.round[1] >> (32 - kMost));
+}
+static_assert(kTimes == 2 && kMost == 20 && kSaidBytes == 5, "List is written for two times round of twenty");
 uint8_t older(uint8_t ticks) { return ticks < kQuiet ? (uint8_t)(ticks + 1) : ticks; }
 int turnOf(uint8_t set) { return kTurns[set & 3]; }
 
@@ -46,12 +61,16 @@ int answerAt(int way, int p, int t) {
     return q < t ? q : -1;
 }
 
-// Whether hit i is in the strongest third of its call (the earlier of two alike)
-bool strong(const uint16_t* hit, int n, int i) {
-    const int third = n < 3 ? 1 : n / 3;   // count-ok: a third
-    int over = 0;
-    for (int j = 0; j < n; ++j) over += (hit[j] & kVel) > (hit[i] & kVel) || ((hit[j] & kVel) == (hit[i] & kVel) && j < i);
-    return over < third;
+// The strongest third of a call, a bit a hit (the earlier of two alike)
+uint32_t strongest(const uint16_t* hit, int n) {
+    uint32_t all = 0;
+    for (int left = n < 3 ? 1 : n / 3; left > 0; --left) {   // count-ok: a third
+        int best = -1, vel = -1;
+        for (int i = 0; i < n; ++i) if ((hit[i] & kVel) > vel && !(all >> i & 1)) best = i, vel = hit[i] & kVel;
+        if (best < 0) break;
+        all |= 1u << best;
+    }
+    return all;
 }
 
 // Your turn is over: what every owl will say, asleep or not.
@@ -61,7 +80,6 @@ void answers(State& s, const WorldIn& in) {
     s.phase = kAnswer;
     s.since = (uint16_t)s.now;
     s.at = (uint8_t)(c ^ 1);
-    memset(s.todo, 0, sizeof s.todo);
     s.grid = 0;
     s.top = 0;
     for (int i = 0; i < n; ++i) if ((hit[i] & kVel) > s.top) s.top = (uint8_t)(hit[i] & kVel);
@@ -69,6 +87,7 @@ void answers(State& s, const WorldIn& in) {
     s.hush = (s.gap > round ? s.gap : round) > kFree;
     s.odd = s.way = 0;
     const bool again = stopAt(kManners, in.knobs[kManners]) == kRowdy;
+    const uint32_t loudest = strongest(hit, n);
     for (int owl = 0; owl < kChannels; ++owl) {
         int way = owl;
         const uint32_t r = core::rnd(in.seed, (uint8_t)owl, in.tick - (Tick)s.now, kPurposeWay);
@@ -77,12 +96,13 @@ void answers(State& s, const WorldIn& in) {
             s.odd = (uint8_t)(s.odd | 1 << owl);
         }
         s.way |= (uint8_t)(way << 2 * owl);
-        for (int i = 0; i < n; ++i) {
-            const int q = answerAt(way, (hit[i] >> kVelBits) * 2, t);
-            if (q < 0 || (way == kLittle && !strong(hit, n, i))) continue;
-            s.grid |= (uint16_t)(1 << q % kStep / 2);
-            for (int k = i; k < (again ? kTimes : 1) * kMost; k += kMost) s.todo[owl][k >> 3] |= (uint8_t)(1 << (k & 7));
+        uint32_t said = way == kLittle ? loudest : (1u << n) - 1;
+        for (uint32_t more = said; more; more &= more - 1) {
+            const int i = __builtin_ctz(more), q = answerAt(way, (hit[i] >> kVelBits) * 2, t);
+            if (q < 0) said &= ~(1u << i);
+            else s.grid |= (uint16_t)(1 << q % kStep / 2);
         }
+        keep(s.todo[owl], {{said, again ? said : 0}});
     }
 }
 
@@ -112,23 +132,22 @@ struct Said { uint8_t vel, rank; };
 
 // Takes what owl has due now off its list, and gives the first of it (vel 0: nothing)
 Said due(State& s, int owl, bool take) {
-    const int c = s.at ^ 1, n = s.n[c], t = turnOf(s.set[c]), way = s.way >> 2 * owl & 3;
-    uint8_t* const todo = s.todo[owl];
-    Said first = {0, 0};
-    for (int k = 0, late = (int)s.since - startOf(s.set[c], owl); k < kTimes && late >= 0; ++k, late -= t)
-        for (int i = 0; i < n; ++i) {
-            const int bit = k * kMost + i;
-            if (!has(todo, bit)) continue;
-            const int by = late - answerAt(way, (s.hit[c][i] >> kVelBits) * 2, t);
-            if (by < 0 || by % kStep) continue;
-            if (!first.vel) {
-                const uint8_t v = (uint8_t)(s.hit[c][i] & kVel);
-                first = {v, (uint8_t)(v == s.top ? 0 : v * 2 >= s.top ? 1 : 2)};
-            }
-            if (!take) return first;
-            todo[bit >> 3] &= (uint8_t)~(1 << (bit & 7));
+    const int c = s.at ^ 1, t = turnOf(s.set[c]), way = s.way >> 2 * owl & 3, late = (int)s.since - startOf(s.set[c], owl);
+    List l = listOf(s.todo[owl]);
+    if (late < 0) return {0, 0};
+    int first[kTimes] = {};
+    for (uint32_t more = l.round[0] | l.round[1]; more; more &= more - 1) {
+        const int i = __builtin_ctz(more), by = late - answerAt(way, (s.hit[c][i] >> kVelBits) * 2, t);
+        if (by < 0 || by % kStep) continue;   // (a turn is whole 16ths: due once, due again)
+        for (int k = 0; k < kTimes && by >= k * t; ++k) {
+            if (!(l.round[k] >> i & 1)) continue;
+            if (!first[k]) first[k] = s.hit[c][i] & kVel;
+            l.round[k] &= ~(1u << i);
         }
-    return first;
+    }
+    if (take) keep(s.todo[owl], l);
+    const int v = first[0] ? first[0] : first[1];
+    return {(uint8_t)v, (uint8_t)(v == s.top ? 0 : v * 2 >= s.top ? 1 : 2)};
 }
 
 void sing(State& s, int owl, Said it, int manners, WorldOut& out) {
@@ -215,6 +234,12 @@ DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
     return {(uint8_t)i, (int16_t)(i + 1), knob == kAwake ? nullptr : kWord[knob][i]};
 }
 
+DBOY_COLD const char* why(const uint8_t* knobs, uint8_t channel, uint8_t cycle) {
+    static constexpr const char* kAsleep[kChannels] = {nullptr, "ASLEEP: AWAKE 2", "ASLEEP: AWAKE 3", "ASLEEP: AWAKE 4"};
+    if (channel < kChannels && channel > stopAt(kAwake, knobs[kAwake])) return kAsleep[channel];
+    return cycle && cycle * (int)kTicksPerBar < 2 * turnTicks(stopAt(kTurn, knobs[kTurn])) ? "CYCLE CUTS THEM OFF" : nullptr;
+}
+
 const WorldDesc kDesc = {
     core::unit::Owls, "Owls",
     {{"TURN", 48}, {"WAIT", 16}, {"MANNERS", 64}, {"AWAKE", 48}},
@@ -223,7 +248,7 @@ const WorldDesc kDesc = {
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
     reset, tick, draw, face,
-    kPreset, kPresets, Ear::Needs, kBarn, stop, 1 << kTurn | 1 << kWait,
+    kPreset, kPresets, Ear::Needs, kBarn, stop, 1 << kTurn | 1 << kWait, why,
 };
 
 const WorldPreset kPreset[kPresets] = {
