@@ -31,6 +31,17 @@ struct Amp {
 };
 void forge(Canvas& cv, const Heard& heard, const Amp& to, const Moves& moves);
 
+// COMP, core::unit::CiderPress and its cast (tools/art/cider_press.py): a cider press, and it goes by loudness, not by pitch. The apples stand as high as
+// the sound; the plate hangs at THRESH and stops them; the jar fills by what was squeezed out. RATIO is how thick the plate is, ATTACK the spring over it,
+// RELEASE the jar's gate, LOW CUT takes the pumpkins out of the basket, MAKE-UP jacks it all up, and what MIX leaves alone lies in the crate.
+struct Comp {
+    float threshDb = 0.0f, ratio = 1.0f, attackMs = 1.0f, releaseMs = 100.0f, lowCutHz = 20.0f, makeupDb = 0.0f;
+    float mix = 1.0f;          // 0..1
+    float levelDb = -90.0f;    // how loud what comes in is now
+    float takenDb = 0.0f;      // how much is taken away now, over 0
+};
+void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& moves, float dtMs, bool opened);
+
 }  // namespace scenes
 }  // namespace gfx
 

@@ -1,4 +1,6 @@
 aftershock 762e4c5c
+cider_press 1cea90a3
+cider_press_cast 613cf7a1
 constellation 8435be51
 drum 1ce93c56
 drum_cast c7502d1c

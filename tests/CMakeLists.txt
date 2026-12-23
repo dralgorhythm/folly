@@ -455,7 +455,7 @@ target_compile_options(theatre_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME theatre COMMAND theatre_test)
 
 # The effects' own places (gfx/scenes/EffectScenes.h).
-add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/RiceHill.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/RiceHill.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/CiderPress.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(effect_scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(effect_scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME effect_scenes COMMAND effect_scenes_test)

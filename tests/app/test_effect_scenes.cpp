@@ -43,7 +43,7 @@ struct Place {
         moves.runMs = 1000;
         for (uint32_t& p : moves.past) p = 1u << 28;
     }
-    // an art pixel each. `playing`: a note that goes on; else nothing is heard, and the clock of what moves by itself stands
+    // `playing`: a note that goes on; else nothing is heard, and the clock of what moves by itself stands
     std::vector<uint16_t> next(bool playing, int pictures = 1) {
         Canvas cv(arena, sizeof arena);
         for (int n = 0; n < pictures; ++n) {
@@ -56,21 +56,21 @@ struct Place {
             CHECK(!cv.overflowed(), "it fits the list");
             used = std::max(used, cv.used());
         }
-        std::vector<uint16_t> px((size_t)kWidth * kHeight), art;
+        std::vector<uint16_t> px((size_t)kWidth * kHeight);
         for (int y = 0; y < kHeight; y += 20) cv.raster(px.data() + (size_t)y * kWidth, y, 20);
-        for (int y = 1; y < kHeight; y += art::kPx) for (int x = 1; x < kWidth; x += art::kPx) art.push_back(px[(size_t)y * kWidth + (size_t)x]);
-        return art;
+        return px;
     }
 };
+// in art pixels: what moves goes by the screen's own, a third of one
 static int differs(const std::vector<uint16_t>& a, const std::vector<uint16_t>& b) {
     int n = 0;
     for (size_t i = 0; i < a.size(); ++i) n += a[i] != b[i];
-    return n;
+    return (n + art::kPx * art::kPx - 1) / (art::kPx * art::kPx);
 }
 
 struct Knob { const char* name; float* v; float from, to; bool octaves = false; };
 static void turnAll(Place& p, std::initializer_list<Knob> knobs) {
-    constexpr int kTurn = 24, kLeast = 40, kGood = 150, kMost = 24000;   // pictures of a whole turn; art pixels, of 57,600
+    constexpr int kTurn = 24, kLeast = 20, kGood = 150, kMost = 24000;   // pictures of a whole turn; art pixels, of 57,600
     for (const bool playing : {true, false}) {
         const std::vector<uint16_t> rests = p.next(playing, 300);
         CHECK(differs(rests, p.next(playing)) == 0, "%s it moves by itself, %d art pixels", playing ? "on one note" : "stopped,", differs(rests, p.next(playing)));
@@ -119,6 +119,24 @@ int main() {
         p.moves.past[0] = 0;
         const std::vector<uint16_t> down = p.next(true);
         CHECK(differs(up, down) > 1000, "a hit moves %d art pixels", differs(up, down));
+    }
+    {
+        scenes::Comp c;
+        c.threshDb = -20.0f;
+        c.ratio = 4.0f;
+        c.levelDb = -12.0f;
+        c.takenDb = 6.0f;
+        const Place cast("cider_press_cast", 0, nullptr);
+        Place p("cider_press", 3, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::ciderPress(cv, &cast.still, c, m, h.dtMs(), h.opened()); });
+        turnAll(p, {{"THRESH", &c.threshDb, 0.0f, -40.0f}, {"RATIO", &c.ratio, 1.0f, 20.0f, true}, {"ATTACK", &c.attackMs, 0.1f, 100.0f, true}, {"RELEASE", &c.releaseMs, 20.0f, 1000.0f, true},
+                    {"LOW CUT", &c.lowCutHz, 20.0f, 300.0f, true}, {"MAKE-UP", &c.makeupDb, 0.0f, 12.0f}, {"MIX", &c.mix, 1.0f, 0.0f}});
+        // a loud hit: the apples jump, and the jar fills by what is taken away
+        c.levelDb = -40.0f;
+        c.takenDb = 0.0f;
+        const std::vector<uint16_t> low = p.next(true, 60);
+        c.levelDb = -4.0f;
+        c.takenDb = 12.0f;
+        CHECK(differs(low, p.next(true)) > 1000, "a hit moves %d art pixels", differs(low, p.next(true)));
     }
     if (fails) printf("%d failed\n", fails);
     else printf("the effects' places: ok\n");

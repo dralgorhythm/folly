@@ -50,6 +50,7 @@ constexpr UnitId FindsLake = 34;
 constexpr UnitId Theatre = 35;  // ... and the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
 constexpr UnitId RiceHill = 36;   // CRUSH (gfx/scenes/EffectScenes.h)
 constexpr UnitId Forge = 37;      // AMP
+constexpr UnitId CiderPress = 38; // COMP, and its cast
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and
