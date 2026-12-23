@@ -51,6 +51,7 @@ constexpr UnitId LaneDelay = 35;   // fx/lane/Delay.cpp: an effect a lane holds 
 constexpr UnitId LaneRoom = 36;
 constexpr UnitId LaneChorus = 37;
 constexpr UnitId LaneCrush = 38;
+constexpr UnitId LaneAmp = 41;  // fx/lane/Amp.cpp, the fifth of them
 constexpr UnitId Theatre = 39;  // the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
 }  // namespace unit
 

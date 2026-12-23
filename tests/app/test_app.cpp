@@ -3295,7 +3295,7 @@ static void testLaneDetail() {
         const float dry = cost::partCost(parts[0]);
         const cost::PartDesc& p = parts[0];
         float units[cost::kLaneFx] = {0.5f, 2.8f, 0.7f};
-        cost::setSlots(parts[0], units);
+        cost::setSlots(parts[0], units, units);
         ok(p.slotsHeld == 3 && p.slotsMask[1] == 2 && p.slotsMask[2] == 6 && p.slotsMask[3] == 7, "the dearest effect goes first, the cheapest last");
         ok(std::fabs(cost::partCost(p) - dry - 4.0f) < 1e-3f && p.slotsAt[3] == 0.0f, "they count while they are held, and not after");
         buildLadder(*pj, parts, lad);
@@ -3307,8 +3307,19 @@ static void testLaneDetail() {
         }
         ok(out == 3 && steal > last, "the ladder takes all three before the lane loses a voice");
         float two[cost::kLaneFx] = {0.5f, 0.0f, 0.7f};
-        cost::setSlots(parts[0], two);
+        cost::setSlots(parts[0], two, two);
         ok(p.slotsHeld == 2 && p.slotsMask[2] == 5, "one that costs nothing is left alone");
+        const float amp[cost::kLaneFx] = {4.4f, 0.0f, 1.6f}, lite[cost::kLaneFx] = {1.2f, 0.0f, 1.6f};
+        cost::setSlots(parts[0], amp, lite);
+        ok(std::fabs(cost::partCost(p) - dry - 6.0f) < 1e-3f && p.slotsLiteMask == 1 && p.slotsMask[1] == 4, "an amp counts in full, and once it is lite a room is dearer");
+        buildLadder(*pj, parts, lad);
+        int litened = -1, firstOut = -1;
+        for (int i = lad.count - 1; i >= 0; --i) {
+            if (lad.steps[i].part != 0) continue;
+            if (lad.steps[i].action == cost::Action::LaneFxLite) litened = i;
+            if (lad.steps[i].action == cost::Action::LaneFx) firstOut = i;
+        }
+        ok(litened >= 0 && litened < firstOut && std::fabs(lad.steps[litened].saved() - 3.2f) < 1e-2f, "its cheaper way comes before any effect goes");
     }
     delete pj;
 }

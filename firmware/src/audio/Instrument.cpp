@@ -367,9 +367,8 @@ void Instrument::syncParts() {
         if (whole) desc_[i] = partDesc(*pj_, i, sound(i));
         else recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
         if (whole || ((slotsMoved_ >> i) & 1)) {
-            float units[cap::kLaneFx];
-            fx::lane::unitsOf(fx_.lanes().settings(i), units);
-            cost::setSlots(desc_[i], units);
+            const fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i));
+            cost::setSlots(desc_[i], u.full, u.lite);
         }
         anyChanged = true;
     }
@@ -402,7 +401,7 @@ void Instrument::syncParts() {
         fx_.setDegrade(wanted.actions[kSounds], wanted.actions);
     }
     if (goalMoved || slotsMoved_) {
-        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, desc_[i].slotsMask[wanted.sound[i].slots]);
+        for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, desc_[i].slotsMask[wanted.sound[i].slots], wanted.sound[i].slotsLite ? desc_[i].slotsLiteMask : 0);
         slotsMoved_ = 0;
     }
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;

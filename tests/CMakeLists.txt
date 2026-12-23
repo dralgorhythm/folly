@@ -820,7 +820,7 @@ add_executable(fx_comp fx/fx_comp.cpp ../firmware/src/fx/FxComp.cpp ${FORK_DSP}/
 target_compile_options(fx_comp PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_comp PRIVATE fw_dsp_float)
 add_test(NAME fx_comp COMMAND fx_comp)
-add_executable(lane_fx fx/lane_fx.cpp ${FX_LANE_SRCS})   # the effects a lane holds: any order, any WET, no click, as loud as dry
+add_executable(lane_fx fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # the effects a lane holds: any order, any WET, no click, as loud as dry
 target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
