@@ -2097,6 +2097,12 @@ static void testLaneSlots(SampleLib* lib) {
     ok(apart(held, dry, 0, 4) > 0.02, "a song's effects are on from its first note: " + std::to_string(apart(held, dry, 0, 4)));
     ok(apart(turned, dry, 0, 4) == 0.0, "a lane without any plays as it always did");
     ok(apart(turned, dry, 8, 4) > 0.02, "one put in while it plays is heard: " + std::to_string(apart(turned, dry, 8, 4)));
+    turned.pj->grounds[0].laneFxOff = laneFxBit(0, 1);
+    for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
+    ok(apart(turned, dry, 13, 3) < 1e-4, "off in this Ground: the lane plays without it");
+    turned.pj->grounds[0].laneFxOff = 0;
+    for (InstRig* r : {&dry, &turned}) r->run(4 * kBeat);
+    ok(apart(turned, dry, 17, 3) > 0.02, "and on again");
     ok(apart(held, dry, 8, 4) < 1e-4, "and gone when it is taken out: " + std::to_string(apart(held, dry, 8, 4)));
 }
 
