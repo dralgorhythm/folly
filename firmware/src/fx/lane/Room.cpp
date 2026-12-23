@@ -171,7 +171,7 @@ float cost(const int16_t*) { return 1.6f; }   // an estimate (a model of the boa
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, DECAY, DAMP, PRE-DLY, EARLY, LOW CUT
-    {"CLOSET", {400, 0, 150, 150, 550, 0, 900, 350}},   // count-ok: values, as the rows below
+    {"CLOSET", {400, 0, 300, 150, 550, 0, 900, 350}},   // count-ok: values, as the rows below
     {"TILED HALL", {400, 0, 800, 600, 1000, 15, 600, 550}},
     {"SOFT FLOOR", {500, 0, 1000, 900, 350, 35, 100, 250}},
     {"NEXT DOOR", {900, 0, 500, 450, 150, 8, 300, 100}},
