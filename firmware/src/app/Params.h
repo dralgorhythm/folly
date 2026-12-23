@@ -103,7 +103,7 @@ constexpr int kModelCount = 8;
 extern const char* const kPresetCats[];
 constexpr int kPresetCatCount = 12;   // ALL BASS LEAD PAD PLUCK STAB (the factory's) POLY KEYS FX SEQ TEXTURE BELL
 
-// The presets as one numbered list, for every engine (C06 #334): the library on the card (/FOLLY/PRESETS, app/PresetFile.h: ids 10..899, and the player's in /CATHODE/PRESETS from 1000, any engine), and the engines' own presets (built in, ids 900..999: Drum's KICK,
+// The presets as one numbered list, for every engine (C06 #334): the library on the card (/FOLLY/PRESETS, app/PresetFile.h: ids 10..899, and the player's in /MY FOLLY/PRESETS from 1000, any engine), and the engines' own presets (built in, ids 900..999: Drum's KICK,
 // Metal's CLOSED HAT ...). A preset's NUMBER is its id: a project stores it (Sound::preset), and a number never changes meaning. The numbers are
 // not contiguous, so walk the list with presetCount() / presetIdAt(k). The names, engines, roles, voices and banks cost nothing to ask for; a
 // card preset's sound is read from its file by presetLoad() (main loop; it may take a few milliseconds), after which applyPresetSound /

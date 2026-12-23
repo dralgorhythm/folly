@@ -102,7 +102,7 @@ class HostServices : public app::Services {
     // the card's phrases (none: the factory's); chordPhrase() is a bank of one, a chord part from a MIDI file (app/MidiPhrase.h)
     const app::PhraseBank* bank = nullptr;
     const app::PhraseBank* phrases() const override { return bank; }
-    std::string controllers;   // CATHODE/MIDI.TXT
+    std::string controllers;   // MY FOLLY/MIDI.TXT
     int controllerWrites = 0;
     bool readControllers(char* text, size_t cap) override {
         if (controllers.empty() || controllers.size() >= cap) return false;
@@ -110,7 +110,7 @@ class HostServices : public app::Services {
         return true;
     }
     bool writeControllers(const char* text, size_t n) override { const HeapOpen own; controllers.assign(text, n); ++controllerWrites; return true; }
-    std::string finds;   // CATHODE/FINDS.TXT
+    std::string finds;   // MY FOLLY/FINDS.TXT
     int findsWrites = 0;
     bool readFinds(char* text, size_t cap) override {
         if (finds.empty() || finds.size() >= cap) return false;

@@ -30,16 +30,21 @@ class OutRing {
         for (uint32_t i = 0; i < n; ++i) buf_[(h + i) & (N - 1)] = bytes[i];
         barrier();   // the bytes before the new head
         head_ = h + n;
+        if (!held_) limit_ = h + n;
         return true;
     }
     bool put(uint8_t status, uint8_t d1, uint8_t d2) {
         const uint8_t m[3] = {status, d1, d2};
         return put(m, 3);
     }
+    // Held: what is put in waits for release(), up to the head() of a moment before. For a producer that works ahead of the time its messages are for.
+    void hold(bool on) { held_ = on; if (!on) limit_ = head_; }
+    uint32_t head() const { return head_; }
+    void release(uint32_t head) { limit_ = head; }
     bool empty() const { return tail_ == head_; }
     bool take(uint8_t& b) {
         const uint32_t t = tail_;
-        if (t == head_) return false;
+        if (t == limit_) return false;
         barrier();
         b = buf_[t & (N - 1)];
         barrier();
@@ -58,7 +63,8 @@ class OutRing {
 #endif
     }
     uint8_t buf_[N] = {};
-    volatile uint32_t head_ = 0, tail_ = 0;
+    volatile uint32_t head_ = 0, limit_ = 0, tail_ = 0;   // limit_: how far take() may go
+    bool held_ = false;
     volatile uint32_t dropped_ = 0;
     const uint32_t reserve_;
 };
