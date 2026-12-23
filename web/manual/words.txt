@@ -192,31 +192,14 @@ MAIN: The volume of everything.
 [MIX FILTER]
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
 RESO: Rings at the filter's edge.
-
-[MIX EFFECT A]
-TIME: The time between echoes: the lengths that follow the tempo, then free time.
-FEEDBACK: How many times the echo comes back.
-TONE: How bright the echoes are.
-SPREAD: How wide the echoes sit.
-MOD: A slow wobble in the echoes.
-LOW CUT: Keeps low notes out of the echoes.
-SMEAR: The model's own knob, under its own name: PINGPONG's is CROSS, TAPE's is AGE.
-
-[MIX EFFECT B]
-SIZE: How big the room is.
-DECAY: How long it lasts. Its top stop is FREEZE.
-DAMP: How soon it loses its treble.
-PRE-DLY: A gap before it starts.
-MOD: A slow movement in the tail.
-LOW CUT: Keeps low notes out of it.
-DIFFUSION: The model's own knob, under its own name: ROOM's is EARLY, CLOUD's is SHIMMER.
-
-[MIX FILTER]
-FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
-RESO: Rings at the filter's edge.
 DRIVE: Warm at first, then dirty, about as loud as before.
 BITS: Fewer bits: grainy, then broken.
 RATE: A lower sample rate: hollow, then ringing.
+
+[MIX EQ]
+LOW: Turns the bass of everything up or down.
+MID: The same for the middle.
+HIGH: The same for the top.
 
 [MIX COMP]
 THRESH: How loud the mix gets before it's held down.
@@ -640,6 +623,8 @@ NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can 
 NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
 NothingToSave: This page has nothing to keep. Songs are saved on {{key:PROJECTS}}.
 NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
+ClearWorksBeside: The stage has nothing to clear. {{key:FACE ON}} goes to the effects' pages, and there {{key:CLEAR}} puts one back.
+NoPageBeside: Everything these two do is on their knob. The other gold knobs each have a page.
 NothingCopied: Copy a lane first: {{key:COPY}}.
 NoSongCopied: Turn {{knob:PROJECTS/ROW}} to one of your songs and press {{key:COPY}} first.
 StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} empties it.

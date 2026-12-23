@@ -877,7 +877,7 @@ void readMix() {
     const int main = r.pj->master;
     r.hold("SHIFT"); r.turn("MAIN", -5); r.letGo("SHIFT"); r.wait(400); r.is(r.pj->master < main, "MAIN down");
     r.at("goes on from the stage to a page for each effect");
-    for (const int page : {MixPages::Filter, MixPages::Comp, MixPages::Pump, MixPages::SendA}) { r.press("FACE ON"); r.is(r.ui->face() == page, "page " + std::to_string(page)); }
+    for (const int page : {MixPages::Filter, MixPages::Eq, MixPages::Comp, MixPages::Pump, MixPages::SendA}) { r.press("FACE ON"); r.is(r.ui->face() == page, "page " + std::to_string(page)); }
     const auto send = [&](int lane) { return r.sound(lane).colour[engines::colour::DELAY]; };
     const int one = send(0), three = send(2);
     r.laneDown(1); r.laneDown(3); r.turn("DELAY 3", 4); r.laneUp(1); r.laneUp(3);
@@ -895,7 +895,7 @@ void readMix() {
     r.press("FACE ON"); r.is(r.ui->face() == MixPages::SendB, "effect B");
     r.press("FACE ON"); r.is(r.ui->face() == 0, "and round again");
     r.at("makes room for the kick");
-    r.press("FACE ON"); r.press("FACE ON"); r.press("FACE ON"); r.is(r.ui->face() == MixPages::Pump, "PUMP");
+    r.press("FACE ON"); r.press("FACE ON"); r.press("FACE ON"); r.press("FACE ON"); r.is(r.ui->face() == MixPages::Pump, "PUMP");
     const auto pump = [&](int lane) { return r.sound(lane).colour[engines::colour::DUCK]; };
     const int far = pump(2);
     r.lane(3); r.turn("PUMP", 9); r.is(pump(2) > far, "lane 3 goes further down");

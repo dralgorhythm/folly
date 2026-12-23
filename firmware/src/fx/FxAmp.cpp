@@ -1,4 +1,5 @@
 #include "fx/FxAmp.h"
+#include "core/Cold.h"
 
 #include <math.h>
 #include <string.h>
@@ -10,7 +11,7 @@ using nemesis::dsp::GampEffect;
 static const float kRestMs = 500.0f;     // the power amp's sag and the DC blockers have settled: what is left is small on the next note
 static const float kSilent = 1e-7f;      // -140 dBFS: the amp's own gain, near 60 dB at the most, lifts anything louder toward hearing
 
-void FxAmp::prepare(float sr) {
+DBOY_COLD void FxAmp::prepare(float sr) {
     lite_.prepare(sr);
     amp_.prepare(sr, 32, 1);   // every model at 1x: half the cost of 2x, and its soft clips already band-limit themselves (ADAA)
     rest_ = (int)(kRestMs * 0.001f * sr);
@@ -23,7 +24,7 @@ void FxAmp::prepare(float sr) {
     primed_ = false;
 }
 
-void FxAmp::apply() {
+DBOY_COLD void FxAmp::apply() {
     static const int kModel[5] = {0, (int)GampEffect::Model::Clean, (int)GampEffect::Model::Crunch, (int)GampEffect::Model::Lead, (int)GampEffect::Model::Bass};
     static const int kCab[4] = {(int)GampEffect::Cabinet::Direct, (int)GampEffect::Cabinet::Single12, (int)GampEffect::Cabinet::Dual12, (int)GampEffect::Cabinet::Quad12};
     const AmpSettings& s = want_;

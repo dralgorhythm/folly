@@ -1,6 +1,6 @@
 #pragma once
 // app::Services for the host: a settable clock, a deterministic random source, an in-memory SD card, and a log of the sound previews.
-#include <cmath>
+#include <math.h>
 #include <stdlib.h>
 
 #include <string>
@@ -65,19 +65,22 @@ class HostServices : public app::Services {
     float laneNow[app::kSounds] = {};   // MIX's meters
     float laneLevel(int lane) override { return laneNow[lane]; }
     float laneLoud(int lane) override { return laneNow[lane]; }
-    const int16_t* laneScope(int lane, int& head) override {   // a lane that sounds: a note and its overtones, higher from lane to lane
+    const int16_t* laneScope(int lane, int& head) override {   // each lane a note and its overtones, higher from lane to lane, as loud as laneNow says; kSounds: all of them
         constexpr int kSamples = 2048;
-        static int16_t ring[app::kSounds + 1][kSamples];   // (the last: silence)
+        static float tone[app::kSounds][kSamples];
+        static int16_t ring[kSamples];
         static bool made = false;
         for (int l = 0; !made && l < app::kSounds; ++l)
-            for (int i = 0; i < kSamples; ++i) {
-                float v = 0.0f;
-                for (int k = 1; k <= 6; ++k) v += sinf(6.2831853f * 55.0f * powf(2.0f, 0.6f * (float)l) * (float)(k * i) / 22050.0f) / (float)(k * k);
-                ring[l][i] = (int16_t)(9000.0f * v);
-            }
+            for (int i = 0; i < kSamples; ++i)
+                for (int k = 1; k <= 24; ++k) tone[l][i] += 9000.0f * sinf(6.2831853f * fmodf(55.0f * powf(2.0f, 0.4f * (float)l) * (float)(k * i) / 22050.0f, 1.0f)) / (float)k;
         made = true;
+        for (int i = 0; i < kSamples; ++i) {
+            float v = 0.0f;
+            for (int l = 0; l < app::kSounds; ++l) if (l == lane || lane == app::kSounds) v += tone[l][i] * laneNow[l];
+            ring[i] = (int16_t)(v < -32768.0f ? -32768.0f : v > 32767.0f ? 32767.0f : v);
+        }
         head = 0;
-        return ring[laneNow[lane] > 0.0f ? lane : app::kSounds];
+        return ring;
     }
     float listenOut(int, int point) override { return point >= 0 && point < cap::kListenPoints ? listenNow[point] : 0.0f; }
     app::MoverNow moverNows[cap::kMovers];   // what the MOD page shows the selected lane's movers giving out

@@ -18,7 +18,7 @@ namespace gfx::page {
 
 namespace {
 constexpr uint32_t kGold = MixPages::kEverything;
-constexpr uint32_t kCompKey = 0x4d43u << 8, kPumpKey = 0x4d50u << 8;   // whose picture gfx::Heard keeps
+constexpr uint32_t kEqKey = 0x4d45u << 8, kCompKey = 0x4d43u << 8, kPumpKey = 0x4d50u << 8;   // whose picture gfx::Heard keeps
 
 void easedPunch(const Ui& ui, int16_t v[kPunchValues]) {
     memcpy(v, ui.project().fx.punch, sizeof(int16_t) * kPunchValues);
@@ -48,6 +48,31 @@ void drawFilter(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 // A lane as it sounds now, dB: from its meter (it stands after the fader)
 constexpr float kUnheard = -90.0f;
 float laneDb(const UiFrameState& f, int lane) { return 20.0f * log10f(f.level[lane] + 1e-5f); }
+
+// EQ, the long pool: the picked lane's jets in front, in its colour, and everything's behind them
+void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
+    constexpr int kFirst = FxMode::kKnobs / 2;   // count-ok: the mix's LOW's place, under the lane's
+    const int me = ui.sel();
+    int16_t v[kPunchValues];
+    easedPunch(ui, v);
+    theatre::Player lanes[cap::kLanes];
+    float db[cap::kLanes];
+    lanesNow(ui, lanes, db);
+    Ensemble ten(f.nowMs, db, f.tp.playing);
+    takeOne(ui, ten, me);
+    uint8_t in[spectrum::kPitches];
+    const bool heard = takeLane(ui, ten, me, in);
+    scenes::Eq e;
+    e.lanes = lanes;
+    e.shown = me;
+    for (int i = 0; i < theatre::kTones; ++i) {
+        e.all[i] = toneDb(v[kPunchLow + i]);
+        e.lane[i] = (float)ui.project().sounds[me].colour[engines::colour::LOW + i] * 0.1f;
+    }
+    const int row = f.active >= kFirst ? 1 : 0, part = f.active - row * kFirst;
+    if (part >= 0 && part < theatre::kTones) e.turned = row * theatre::kTones + part;
+    scenes::fountains(cv, Heard(kEqKey + (uint32_t)me, f.nowMs, heard ? in : nullptr, nullptr, f.tp.playing), &ten, e, f.moves);
+}
 
 void easedComp(const Ui& ui, int16_t v[kCompValues]) {
     memcpy(v, ui.project().fx.comp, sizeof(int16_t) * kCompValues);
@@ -112,6 +137,7 @@ const Backdrop* mixBackdrop(const Ui& ui) {
     switch (p.page()) {
         case MixPages::Theatre: return theatre::inColour(views::backdropOf(core::unit::Theatre), ui.shift() ? theatre::kGold : kPartHex[ui.sel()]);
         case MixPages::SendA: case MixPages::SendB: return views::backdropOf(kUnits[p.view()]);
+        case MixPages::Eq: return onStage(core::unit::Fountains);
         case MixPages::Comp: return onStage(core::unit::CiderPress);
         case MixPages::Pump: return onStage(core::unit::SunField);
         default: return views::backdropOf(core::unit::Sampler);
@@ -122,6 +148,7 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const MixPages& p = ui.mixPages();
     switch (p.page()) {
         case MixPages::Filter: drawFilter(cv, ui, f); break;
+        case MixPages::Eq: drawEq(cv, ui, f); break;
         case MixPages::Comp: drawPress(cv, ui, f); break;
         case MixPages::Pump: drawPump(cv, ui, f); break;
         default: drawFxScene(cv, ui, f, p.view(), {0, 0, kWidth, kHeight}); break;

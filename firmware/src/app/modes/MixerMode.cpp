@@ -18,7 +18,7 @@ void MixerMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindi
     if (!p_.ps.lockOn) return;
     static constexpr struct { BD bd; int8_t colour; } kOwn[] = {{BD::PartLevel, engines::colour::LEVEL}, {BD::LanePan, engines::colour::PAN}, {BD::LanePump, engines::colour::DUCK},
                                                               {BD::SendA, engines::colour::DELAY}, {BD::SendB, engines::colour::REVERB},
-                                                              {BD::LaneLow, engines::colour::LOW}, {BD::LaneHigh, engines::colour::HIGH}, {BD::LaneComp, engines::colour::COMP}};
+                                                              {BD::LaneLow, engines::colour::LOW}, {BD::LaneMid, engines::colour::MID}, {BD::LaneHigh, engines::colour::HIGH}, {BD::LaneComp, engines::colour::COMP}};
     for (int i = 0; i < FxMode::kKnobs; ++i)   // a step's lock is open: the lane's knobs are that step's
         for (const auto& o : kOwn) if (b[i].id == B::Table && b[i].bd == o.bd) { b[i] = Bind(); setBind(b, i, FxMode::LaneColour, o.colour); break; }
 }

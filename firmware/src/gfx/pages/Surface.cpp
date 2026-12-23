@@ -47,8 +47,8 @@ float Surface::worn(float h) const {
         h = up > most ? most : up < -most ? -most : up;
     }
     if (w.bits <= 0.0f) return h;
-    const float mu = 60.0f * w.compand, all = log1pf(mu), size = fabsf(h);
-    if (mu > 0.0f) h *= kLoudest * log1pf(mu * size / kLoudest) / (all * (size > 0.01f ? size : 0.01f));   // COMPAND: more floors for what is quiet
+    const float mu = 60.0f * w.compand, all = logf(1.0f + mu), size = fabsf(h);
+    if (mu > 0.0f) h *= kLoudest * logf(1.0f + mu * size / kLoudest) / (all * (size > 0.01f ? size : 0.01f));   // COMPAND: more floors for what is quiet
     h = scenes::stair(h * (1.0f + 0.8f * w.bits), 5.0f + 33.0f * w.bits, w.bits < 0.2f ? 5.0f * w.bits : 1.0f);
     if (mu > 0.0f) h = (h < 0.0f ? -kLoudest : kLoudest) * (expf(fabsf(h) * all / kLoudest) - 1.0f) / mu;
     return h;

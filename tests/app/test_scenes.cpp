@@ -151,7 +151,7 @@ int moves(const char* name, Rig& r, int lane, int most, const std::function<void
         if (n > worst) worst = n, at = i;
     }
     r.sv.active[lane] = 0;
-    for (int i = 0; before && i < 90; ++i) f.pass(Film::kFrameMs), f.look();   // (a runner on its way to a knob gets on picture by picture)
+    for (int i = 0; before && i < 400; ++i) f.pass(Film::kFrameMs), f.look();   // (a runner on its way to a knob gets on picture by picture, and so does what stands as the sound was and sinks)
     f.pass(20000);
     f.look();
     f.pass(500);
@@ -292,7 +292,7 @@ int walkRow(const Row& w, int knob) {
 struct MixPage { const char* name; int page, effect, model; };
 constexpr MixPage kMixPages[] = {
     {"MIX filter", MixPages::Filter, FX_PUNCH, 0}, {"MIX repeat", MixPages::Filter, FX_PUNCH, 1}, {"MIX tape", MixPages::Filter, FX_PUNCH, 2},
-    {"MIX comp", MixPages::Comp, FX_COMP, 0}, {"MIX pump", MixPages::Pump, FX_COMP, 0},
+    {"MIX eq", MixPages::Eq, FX_PUNCH, 0}, {"MIX comp", MixPages::Comp, FX_COMP, 0}, {"MIX pump", MixPages::Pump, FX_COMP, 0},
     {"MIX delay", MixPages::SendA, FX_DELAY, 0}, {"MIX reverb", MixPages::SendB, FX_REVERB, 0}, {"MIX chorus", MixPages::SendA, FX_CHORUS, 0},
 };
 void mixUp(Rig& r, const MixPage& m) {
@@ -313,7 +313,8 @@ int aliveMix(const MixPage& m) {
     Rig r;
     mixUp(r, m);
     constexpr int kMostLake = 300;   // (five echoes at once come up out of the lake)
-    return moves(m.name, r, heardOn(m), m.effect == FX_PUNCH ? kMostSweep : m.effect == FX_DELAY ? kMostLake : m.effect == FX_COMP ? kMostFling : kMostJump, m.effect == FX_COMP ? [](int) {} : std::function<void(int)>{});   // (a hit throws the apples up and flares the sun; a glide goes on picture by picture)
+    const bool flung = m.effect == FX_COMP || m.page == MixPages::Eq;
+    return moves(m.name, r, heardOn(m), flung ? kMostFling : m.effect == FX_PUNCH ? kMostSweep : m.effect == FX_DELAY ? kMostLake : kMostJump, flung ? [](int) {} : std::function<void(int)>{});   // (a hit throws the apples and the fountains up and flares the sun; a glide goes on picture by picture)
 }
 // What these knobs do is heard after a hit, so it is looked for there: the same moment of the same three hits, with the knob at every eighth value
 int walkMix(const MixPage& m, int knob) {
@@ -589,6 +590,7 @@ int walkPage(Walk page, int knob) {
     }
     r.tp.playing = 1;
     for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = 0.1f + 0.03f * (float)i;
+    if (mix) r.sv.laneNow[me] = 0.5f;   // (peaks at half of full scale)
     r.sv.now += 1500;
     Cell c[8];   // count-ok: the eight knobs
     const auto bar = [&] {   // (some have none)

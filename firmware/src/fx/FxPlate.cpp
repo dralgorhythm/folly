@@ -1,4 +1,5 @@
 #include "fx/FxPlate.h"
+#include "core/Cold.h"
 
 #include <assert.h>
 #include <math.h>
@@ -40,7 +41,7 @@ static int tapOf(int len, int thousandths) { return len * thousandths / 1000; }
 static int pow2Above(int n) { int p = 1; while (p < n) p <<= 1; return p; }
 static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
 
-void FxPlate::prepare(float sr) {
+DBOY_COLD void FxPlate::prepare(float sr) {
     sr_ = sr;
     const float k = sr / 44100.0f;
     int at[kRings] = {};   // the next free place in the long ring, in the short one
@@ -70,7 +71,7 @@ void FxPlate::prepare(float sr) {
     reset();
 }
 
-void FxPlate::set(float size01, float decaySec, float dampHz, float preMs, float mod01, float lowCutHz, float character01) {
+DBOY_COLD void FxPlate::set(float size01, float decaySec, float dampHz, float preMs, float mod01, float lowCutHz, float character01) {
     size01_ = size01;
     freeze_ = decaySec <= 0.0f;
     decay_ = decaySec;
@@ -154,7 +155,7 @@ void FxPlate::glide(int n) {
     kRt_ += 0.05f * (kRtTo_ - kRt_);
 }
 
-void FxPlate::voice() {
+DBOY_COLD void FxPlate::voice() {
     // a pass round the loop is both arms: krt twice. -60 dB after DECAY seconds
     float loop = 0.0f;
     for (int i = 4; i < kLines - 1; ++i) loop += (float)tgt_[i];
@@ -171,7 +172,7 @@ void FxPlate::voice() {
     offsets();
 }
 
-void FxPlate::offsets() {
+DBOY_COLD void FxPlate::offsets() {
     for (int i = 0; i < kLines - 1; ++i) {
         head_[i] = base_[i];
         tail_[i] = base_[i] + len_[i] - 1;

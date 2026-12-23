@@ -379,7 +379,7 @@
     X(ExportFailed, "EXPORT FAILED") \
     X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING " DELETES A SONG") \
     X(ClearWorksBeside, GLYPH_RING " WORKS ON THE PAGES BESIDE: " GLYPH_RIGHT) \
-    X(NoPageBeside, "THAT KNOB HAS NO PAGE")                \
+    X(NoPageBeside, "MAIN AND WIDTH HAVE NO PAGE")          \
     X(ClearWorksOnSlots, GLYPH_RING " WORKS ON SLOTS: " GLYPH_RIGHT " GOES THERE") \
     X(NoCardOnKey, "KEY # IS EMPTY")
 

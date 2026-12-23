@@ -8,8 +8,6 @@
 namespace gfx::page {
 
 namespace {
-float dbOf(float v) { return v > 1e-5f ? 20.0f * log10f(v) : -100.0f; }
-
 theatre::Back backOf(const Ui& ui, int slot, float sent) {   // what the lane's send comes back as
     const FxSettings& fx = ui.project().fx;
     const int bpm = bpmOf(ui.project(), ui.pattern());
@@ -29,16 +27,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
 
     theatre::Player lanes[kLanes];
     float db[kLanes];
-    for (int l = 0; l < kLanes; ++l) {
-        const int16_t* const c = pj.sounds[l].colour;
-        theatre::Player& p = lanes[l];
-        const float level = (float)c[engines::colour::LEVEL] * 0.1f;
-        p.c = kPartHex[l];
-        p.gain = ui.laneHeard(l) ? level : theatre::kOff;
-        p.pan = (float)c[engines::colour::PAN] * 0.001f;
-        p.pump = l == src ? 0.0f : (float)clampi(c[engines::colour::DUCK], 0, 1000) * 0.001f;
-        db[l] = dbOf(ui.laneLoud(l));
-    }
+    lanesNow(ui, lanes, db);
 
     theatre::Whole w;
     w.lanes = lanes;
@@ -69,18 +58,10 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
 
     Ensemble ten(f.nowMs, db, f.tp.playing);
     uint8_t in[spectrum::kPitches];
-    const auto take = [&](int lane) {
-        int head = 0;
-        const int16_t* const ring = ui.laneScope(lane, head);
-        if (!ring) return false;
-        spectrum::of(ring, head, in);
-        ten.take(lane, in);
-        return true;
-    };
-    if (const int l = ten.due(me); l >= 0) take(l);   // one of the others a picture, and the lane in front in each
+    takeOne(ui, ten, me);
     float was[Heard::kSpan];
     theatre::openWith(ten, me, was);
-    const bool heard = take(me);
+    const bool heard = takeLane(ui, ten, me, in);
     const Heard front(0x7e000000u + (uint32_t)me, f.nowMs, heard ? in : nullptr, was, f.tp.playing);
     theatre::playAll(cv, front, ten, w);
 

@@ -1,4 +1,5 @@
 #include "core/capacity/Voices.h"
+#include "core/Cold.h"
 #include "fx/FxSection.h"
 
 #include <math.h>
@@ -55,7 +56,7 @@ void FxSection::setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]) {
     for (int p = 0; p < kSounds; ++p) if (ampMask[p] != degAmp_[p]) { degAmp_[p] = ampMask[p]; degDirty_ = true; }
 }
 
-void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
+DBOY_COLD void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     if (!inited_) return;
     const bool known = made && made == made_;
     made_ = made;
