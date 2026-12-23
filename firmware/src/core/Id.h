@@ -47,14 +47,14 @@ constexpr UnitId Evening = 31;  // no unit either: the shore of the knock (gfx/K
 constexpr UnitId FindsVillage = 32;   // as FindsBeach
 constexpr UnitId FindsWoods = 33;
 constexpr UnitId FindsLake = 34;
-constexpr UnitId Theatre = 39;  // ... and the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
-constexpr UnitId RiceHill = 41;   // CRUSH (gfx/scenes/EffectScenes.h)
-constexpr UnitId Forge = 42;      // AMP
-constexpr UnitId CiderPress = 43; // COMP, and its cast
 constexpr UnitId LaneDelay = 35;   // fx/lane/Delay.cpp: an effect a lane holds (fx/lane/LaneFx.h), as the three below
 constexpr UnitId LaneRoom = 36;
 constexpr UnitId LaneChorus = 37;
 constexpr UnitId LaneCrush = 38;
+constexpr UnitId Theatre = 39;  // the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
+constexpr UnitId RiceHill = 41;   // CRUSH (gfx/scenes/EffectScenes.h)
+constexpr UnitId Forge = 42;      // AMP
+constexpr UnitId CiderPress = 43; // COMP, and its cast
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and

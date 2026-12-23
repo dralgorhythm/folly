@@ -94,6 +94,38 @@ static std::vector<uint16_t> picture(const Canvas& cv) {
     return px;
 }
 
+// The banks of mist in a picture, by their colours, in art pixels.
+struct Mist {
+    int land = 1000, straight = 0, square = 0, banks = 0;   // the least between two banks, the longest level edge, a highest bank whose end is not round
+    explicit Mist(const std::vector<uint16_t>& px) {
+        const auto at = [&](int x, int y) { return px[(size_t)(y * 3 + 1) * kWidth + (size_t)x * 3 + 1]; };
+        int left = theatre::kAcross, thick[theatre::kAcross] = {};
+        for (int n = 1; n <= 3; ++n) {
+            const uint16_t mine = rgb565(mix(0xecc4c8, 0xfce6d8, 41 * (n - 1)));
+            int was = -1, level = 0, wide = 0;
+            for (int x = 14; x < theatre::kAcross - 14; ++x) {   // (between the curtain's halves)
+                int top = -1, last = -1;
+                for (int y = 40; y < theatre::kBase; ++y) if (at(x, y) == mine) { if (top < 0) top = y; last = y; }
+                wide += top >= 0;
+                level = top >= 0 && top == was ? level + 1 : 0;
+                straight = std::max(straight, level + 1);
+                was = top;
+                if (n == 3 && top >= 0) left = std::min(left, x), thick[x] = last - top + 2;   // count-ok: with its lit row
+                if (last < 0) continue;
+                for (int m = 1; m < n; ++m) {
+                    const uint16_t theirs = rgb565(mix(0xecc4c8, 0xfce6d8, 41 * (m - 1)));
+                    for (int y = last + 1; y < theatre::kBase; ++y) if (at(x, y) == theirs) { land = std::min(land, y - last - 2); break; }   // count-ok: less the lit row
+                }
+            }
+            banks += wide > 40;
+        }
+        if (banks < 3) return;
+        int full = 0;
+        for (int x = left; x < std::min(left + 24, theatre::kAcross); ++x) full = std::max(full, thick[x]);
+        square = left <= 14 || thick[left] * 2 > full + 1;
+    }
+};
+
 static void testStage() {
     const std::string here = __FILE__;
     std::ifstream in(here.substr(0, here.rfind('/')) + "/../board/backdrops/theatre.nbd", std::ios::binary);
@@ -157,6 +189,7 @@ struct Show {   // the lanes play, a picture at a time
         w.play.back[0] = {theatre::Back::Echo, 0.0f, 250.0f, 0.5f};
         w.play.back[1] = {theatre::Back::Room, 0.0f, 2000.0f, 0.0f};
     }
+    size_t fullest = 0;   // the longest list yet
     std::vector<uint16_t> next(bool playing = true, int pictures = 1) {
         for (int n = 0; n < pictures; ++n) {
             now += 33;
@@ -179,6 +212,7 @@ struct Show {   // the lanes play, a picture at a time
             const std::vector<uint16_t> bare = picture(cv);
             cv.begin(*theatre::inColour(&still, w.all ? theatre::kGold : lanes[w.picked].c));
             theatre::playAll(cv, heard, ten, w);
+            fullest = std::max(fullest, cv.used());
             CHECK(!cv.overflowed(), "it fits the list");
             if (n + 1 < pictures) continue;
             std::vector<uint16_t> px = picture(cv);
@@ -250,6 +284,24 @@ static void testAll() {
         }
     }
     s.lanes[s.w.picked].pump = 0.5f;
+    // REVERB's mist stays banks at every setting: land between two of them, no long straight edge, and the highest ends round on the stage
+    for (const bool all : {false, true}) {
+        s.w.all = all;
+        float& v = all ? s.w.into : s.w.play.back[1].amount;
+        const float was = v;
+        int land = 1000, straight = 0, square = 0, seen = 0;
+        for (int i = 1; i <= 20; ++i) {
+            v = 0.05f * (float)i;
+            for (const bool playing : {false, true}) {
+                const Mist m(s.next(playing, playing ? 7 : 40));
+                land = std::min(land, m.land), straight = std::max(straight, m.straight), square += m.square, seen += m.banks == 3;
+            }
+        }
+        if (getenv("SEE")) printf("mist: land %d, straight %d, square %d, all three seen %d\n", land, straight, square, seen);
+        CHECK(seen >= 16 && land >= 6 && straight <= 40 && square == 0, "%sREVERB: %d rows of land between two banks, an edge straight for %d, %d square ends, three banks in %d pictures",
+              all ? "everything: INTO " : "", land, straight, square, seen);
+        v = was;
+    }
     {   // the same moment drawn twice is the same picture, on its way to another lane too
         s.w.picked = 6;
         const std::vector<uint16_t> once = s.next();
@@ -257,6 +309,8 @@ static void testAll() {
         CHECK(differs(once, s.next()) == 0, "drawn again, %d art pixels are others", differs(once, s.next()));
         s.w.picked = 4;
     }
+    if (getenv("SEE")) printf("the fullest list: %d bytes\n", (int)s.fullest);
+    CHECK(s.fullest < sizeof arena - 6 * 1024, "its list takes %d bytes: the page round it needs 6 KB", (int)s.fullest);
     CHECK(s.covered == 0, "the curtain hangs before it all: %d art pixels are covered", s.covered);
     // SHIFT changes everything in one picture, and only one
     s.w.all = false;
