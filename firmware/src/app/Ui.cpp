@@ -762,7 +762,10 @@ void Ui::openPlace(const ViewRow& v) {
             break;
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
-        case Place::Memory: slot_ = undo_.beside.slot == kNoSlot ? cardSlots_.first() : undo_.beside.slot; setMode(Mode::ProjectM); break;   // on the song in memory
+        case Place::Memory:   // on the song in memory; a new one with work in it: on the new songs, where a save goes to an empty slot; none: on the first saved one
+            slot_ = undo_.beside.slot != kNoSlot ? undo_.beside.slot : edited() ? kNewRow : cardSlots_.first();
+            setMode(Mode::ProjectM);
+            break;
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
         case Place::Source: sourceMode_.setFace(SourceMode::SOURCE); setMode(Mode::Source); break;
@@ -799,6 +802,7 @@ void Ui::openSaveMode() { saveMode_.open(); }
 void Ui::start() {
     if (tp_.playing) return;
     writeTake();   // (what the last run left, if nothing has kept it yet)
+    undo_.finish();   // (what the key changed: the song's own cards land from here on, and are no step of UNDO)
     if (tp_.clockExt) say(audio::sounds::clockSource(pj_) == 1 ? Toast::WaitingMidiClock : Toast::WaitingSync);
     tp_.pstep = 0;
     // PLAY on the ROW face plays the song from the slot under the cursor; anywhere else it loops the Ground on show (design 13.1)
@@ -814,11 +818,7 @@ void Ui::start() {
         tp_.draft.slots[0] = RowSlot{tp_.pat, 1, 0, 0};
         tp_.draft.n = 1;
         tp_.draft.at = tp_.draft.full = 0;
-        for (int s = 0; s < kTableSlots; ++s) {
-            const CardOnTable& t = tp_.cards.slot((CardSlot)s);
-            tp_.draft.cards[s][0] = t.id; tp_.draft.cardSel[s][0] = t.sel;
-            tp_.draft.cards[s][1] = t.covered; tp_.draft.cardSel[s][1] = t.coveredSel;
-        }
+        Take::lay(tp_.draft, tp_.cards);
         tp_.draft.on = 1;
     }
     tp_.gstep = -1;
@@ -843,6 +843,7 @@ void Ui::stop() {
     const bool ran = tp_.playing != 0;
     if (ran) recLatched_ = false;   // (a take ends with the run)
     recSaid_ = false;
+    if (ran) undo_.finish();   // (as at PLAY: what the song takes home is no step of UNDO)
     tp_.playing = 0;
     tp_.gstep = -1;
     tp_.pstep = 0;
@@ -1588,11 +1589,14 @@ void Ui::saysUnread(int slot) {
     else say(Toast::SlotUnreadable, slot + 1);
 }
 // What UNDO calls a song load: the slot's number, or the name of one of the firmware's own (slot under 0).
-void Ui::nameLoad(int slot, const char* name) {
-    Str<40> lab;
+static const char* loadLabel(Str<40>& lab, int slot, const char* name) {
     if (slot < 0) lab.add("LOAD OF ").add(name);
     else lab.add("LOAD OF SLOT ").num(slot + 1);
-    undo_.name(lab.c_str(), true, Undo::Kind::Song);
+    return lab.c_str();
+}
+void Ui::nameLoad(int slot, const char* name) {
+    Str<40> lab;
+    undo_.name(loadLabel(lab, slot, name), true, Undo::Kind::Song);
 }
 // What a load says, the worst first: the latest save was damaged and this is the one before it; samples it names are not on the card; a
 // project from before N-C5 had its CATHODE lanes turned to PRISM's nearest. The last is told second when one of the others came first; else a song
@@ -1612,9 +1616,23 @@ void Ui::saysLoaded(bool fellBack, int missing, int reset) {
 bool Ui::loadsPlaying() const {
     return tp_.playing && tp_.song.other && !tp_.draft.on && !takeHas() && !show_.on && !exportSess_.running();
 }
+// How many steps the song has left, in its last slot; -1 before that, and while anything but the song's row plays.
+int Ui::songLeft() const {
+    if (!tp_.playing || !tp_.songPlaying || tp_.songAside || tp_.rowNext != RowNext::None || tp_.playRow + 1 != pj_.rowLen) return -1;
+    return tp_.repLeft * pj_.grounds[pj_.row[tp_.playRow].ground].bars * cap::kStepsPerBar - tp_.pstep;
+}
 void Ui::loadPlaying(int i) {
-    songCalledOff();   // (the last one chosen is the one that comes)
     Project& next = *tp_.song.other;
+    const auto waits = [&] {
+        say(nextSong_.end ? Toast::SongAtEnd : Toast::SongNext, next.name);
+        dirty();
+    };
+    if (nextSong_.end && !nextSong_.posted && nextSong_.slot == i) {   // chosen again: the end is too far off, the bar line will do
+        nextSong_.end = false;
+        waits();
+        return;
+    }
+    songCalledOff();   // (the last one chosen is the one that comes)
     NextSong n;
     n.on = true;
     n.slot = (int16_t)i;
@@ -1637,10 +1655,10 @@ void Ui::loadPlaying(int i) {
         n.reset = (int16_t)oldSoundsConverted();
     }
     next.clock = pj_.clock;   // (what the band follows is the stage's: a song kept with CLOCK on MIDI would wait here for a clock nobody sends)
+    n.end = songLeft() > cap::kStepsPerBar;
     nextSong_ = n;
     card_.songWaits(&next);
-    say(Toast::SongNext, next.name);
-    dirty();
+    waits();
 }
 // The song that waits gives up its line: another was chosen, or the music stopped. If it has landed meanwhile it comes in whole first. It is
 // still the next one (songTick posts it again) until something else is written where it waits; an UNDO called off is not made.
@@ -1666,7 +1684,7 @@ void Ui::songTick() {
     if (s.settled != s.landed) {   // it landed: the rest of it, a piece a hold, before anything can queue a Ground or play the row
         for (int i = 0; i < songswap::kRestPieces; ++i) {
             const AudioHold hold(engine_);
-            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0, s.row);
+            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0, s.row, s.need);
         }
         s.settled = s.landed;
         if (n.back) songBack(n);
@@ -1698,22 +1716,33 @@ void Ui::songTick() {
         dirty();
         return;
     }
-    if (!card_.songReady() && tp_.gstep / cap::kStepsPerBar <= n.bar) return;   // (its samples have until the first bar line)
+    const int left = songLeft();
+    if (n.end && left > cap::kStepsPerBar) return;   // (chosen in the song's last slot: posted in the last bar, it lands where the song ends)
+    if (!card_.songReady() && tp_.gstep / cap::kStepsPerBar <= n.bar && (left < 0 || pj_.rowLoop)) return;   // (its samples have until the first bar line, or the music would stop)
     Str<40> lab;
-    if (n.slot < 0) lab.add("LOAD OF ").add(tp_.song.other->name);
-    else lab.add("LOAD OF SLOT ").num(n.slot + 1);
-    undo_.lands(lab.c_str(), true);
+    undo_.lands(loadLabel(lab, n.slot, s.other->name), true);
     {
         const AudioHold hold(engine_);
         const Project& next = *s.other;   // (a song with a row plays it, from its first slot's Ground; any other loops its first Ground)
         s.row = next.rowLen > 0 && next.row[0].ground < kGrounds;
         s.ground = s.row ? next.row[0].ground : 0;
+        s.need = songNeeds(next, s.ground, s.row);
         s.back = false;
         s.posted = (uint8_t)(s.posted + 1);
         tp_.rowNext = RowNext::Loop;
         tp_.rowNextAt = (uint8_t)kGrounds;   // (no Ground of this project: the first of the other one, which the landing brings)
     }
     n.posted = true;
+}
+// The project is another song: what the panel held of the last one goes.
+void Ui::otherSong() {
+    keysRec_ = 0;
+    browser_.forget();
+    throwsOver();
+    exportSess_.setSong(pj_.rowLen ? kRowSong : 0);   // (EXPORT makes the song when there is one, design 13.1)
+    ps.closeLock();
+    ensurePage();
+    fixPage();
 }
 void Ui::songLanded() {
     const NextSong n = nextSong_;
@@ -1727,16 +1756,11 @@ void Ui::songLanded() {
     songOtherOld_ = true;
     morph_.clear();
     takeKept_ = takeLost_ = takeSlots_ = 0;
-    keysRec_ = 0;
     syncLoaded();
-    browser_.forget();
-    throwsOver();
-    exportSess_.setSong(pj_.rowLen ? kRowSong : 0);
     undo_.beside.ground = 0;
-    ps.closeLock();
-    ensurePage();
-    fixPage();
+    otherSong();
     markSaved();
+    songCame();
     engine_.wavesChanged();
     card_.songLanded();
     if (ps.mode == Mode::ProjectM) setMode(Mode::Play);
@@ -1757,18 +1781,14 @@ void Ui::songBack(const NextSong& n) {
     const Undo::Tag t = top ? *top : Undo::Tag();
     if (again) undo_.redo();
     else undo_.undo();
+    undo_.asKept([this](auto&& back) { const AudioHold hold(engine_); back(); });
     songOtherOld_ = again;
     morph_.clear();
-    keysRec_ = 0;
-    browser_.forget();
-    throwsOver();
-    exportSess_.setSong(pj_.rowLen ? kRowSong : 0);
-    ps.closeLock();
+    otherSong();
     engine_.wavesChanged();
-    ensurePage();
-    fixPage();
     if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;
     undo_.settled();
+    songCame();
     card_.songLanded();
     say(again ? Toast::Redone : Toast::Undone, t.name.c_str());
     dirty();
@@ -1805,23 +1825,18 @@ void Ui::leaveSong() {
 }
 
 void Ui::loaded() {
-    keysRec_ = 0;
     syncLoaded();
-    browser_.forget();
     engine_.stopAllSound();
     tp_.song.match = 0;   // (a song loaded while stopped plays as it was saved)
     tp_.song.loud = 0;
     tp_.song.fresh = (uint8_t)(tp_.song.fresh + 1);
-    throwsOver();
     tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
     rowMode_.songLoaded();
-    exportSess_.setSong(pj_.rowLen ? kRowSong : 0);   // EXPORT makes the song when there is one (design 13.1)
     undo_.beside.ground = 0;
     tp_.nextPat = -1;
-    ps.closeLock();
-    ensurePage();
-    fixPage();
+    otherSong();
     markSaved();
+    songCame();
     if (ps.mode == Mode::ProjectM) setMode(Mode::Play);   // the song is what comes next: HOME, where PLAY is the next press
 }
 
@@ -1844,6 +1859,7 @@ void Ui::startedOn(const WorkPlace& at) {
     unsaved_ = at.edited;
     if (at.edited) undo_.beside.mark = ~undo_.beside.mark;   // (what the slot holds is not this)
     undo_.start();
+    songCame();
 }
 
 void Ui::keepPlaying(uint32_t now) {
@@ -2185,6 +2201,7 @@ void Ui::undoNow(bool again) {
             const AudioHold hold(engine_);
             tp_.song.ground = tp_.song.left;
             tp_.song.row = 0;   // (back on the Ground it left, looping: where in its row it was is not kept)
+            tp_.song.need = songNeeds(*tp_.song.other, tp_.song.ground < kGrounds ? tp_.song.ground : 0, false);
             tp_.song.back = true;
             tp_.song.posted = (uint8_t)(tp_.song.posted + 1);
             tp_.rowNext = RowNext::Loop;
@@ -2254,6 +2271,7 @@ void Ui::undoNow(bool again) {
         tp_.pat = (int)undo_.beside.ground;
         tp_.nextPat = -1;
         ps.closeLock();
+        songCame();
     } else if (tp_.playing) {
         for (int i = 0; i < kLanes; ++i)   // (a phrase is taken on the bar line: this lane would be silent until then)
             if (pattern().lanes[i].phrase != phrase[i]) tp_.landings.push(core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)i, 0, 0});
@@ -2505,10 +2523,11 @@ int Ui::putTake() {
 
 int Ui::putRow() {
     uint32_t places = 0;
-    if (tp_.draft.n) {
+    const bool made = tp_.draft.n;
+    if (made) {
         if (!pj_.rowLen) {
             take_.slots(pj_, tp_.draft, hand_.moves.lastIn(tp_.draft.n - 1));
-            places = Take::table(pj_, tp_.draft);
+            Take::table(pj_, tp_.draft, places);   // (into an empty song: there is room)
         }
         takeSlots_ = pj_.rowLen;
         exportSess_.setSong(kRowSong);   // (as for a first slot put in by hand)
@@ -2517,6 +2536,12 @@ int Ui::putRow() {
         recUsed_ = true;
     }
     const int lost = take_.write(pj_, &places);
+    if (!made) {
+        Take::lay(tp_.draft, tp_.cards);   // (nothing is in the draft now)
+        const int was = pj_.nRowEvents;
+        takeLost_ = (uint16_t)(takeLost_ + Take::table(pj_, tp_.draft, places));
+        takeKept_ = (uint16_t)(takeKept_ + pj_.nRowEvents - was);
+    }
     // The cards the take played are in the song now, so they go home with it: left on the table they would be down from its first step the next time.
     tp_.cards.songTakes(places);
     if (!tp_.playing) {
@@ -2722,6 +2747,12 @@ bool Ui::playsByHand() const {
 }
 
 // A kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h).
+// What the bar line brings of the coming song's phrases: those its first Ground plays. All of them where a card could give a lane another on
+// that very line: one the row's first slot lands (here), or one on the table, which stays over the new song (the sequencer looks, on the line).
+SongNeed Ui::songNeeds(const Project& next, int ground, bool row) const {
+    if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) if (next.rowEvents[i].what.kind == core::LandKind::CardLand) return {};
+    return songswap::needs(next, ground);
+}
 // The kits a slot of the song may name: asked of the card when a song first names one (the board reads the rest of its kits then).
 void Ui::songKits() {
     if (tp_.songKit.bank) return;
@@ -2806,6 +2837,7 @@ void Ui::tick() {
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     movesTick(now);
+    findsTick();
     momentsTick(now);
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }

@@ -52,6 +52,7 @@
     X(RoundDealt, "ROUND # DEALT")                          \
     X(RoundNext, "ROUND # AT BAR")                           \
     X(SongNext, "@ AT BAR")                                 \
+    X(SongAtEnd, "@ AT SONG END")                           \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "DRAIN TO THE BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
@@ -214,6 +215,7 @@
     X(SongHasKit, "THE SONG'S KIT: STOP")     \
     X(ToLane, "@ > LANE #")                                 \
     X(NameNotKept, "@ NOT KEPT")                            \
+    X(NameFound, "@ FOUND")                                 \
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
     X(LaneNowSynth, "LANE # NOW SYNTH")                     \
@@ -352,7 +354,7 @@
     X(SlotNotOurs, "SLOT HOLDS SOMETHING ELSE: ROW PICKS ANOTHER") \
     X(PresetNotSaved, "PRESET NOT SAVED") \
     X(NoPresetsHere, "NO PRESETS HERE") \
-    X(NotTheLoadedSong, "NOT THE LOADED SONG") \
+    X(NotTheLoadedSong, "TO NAME A SONG, LOAD OR SAVE IT FIRST") \
     X(CloseLockFirst, "CLOSE THE LOCK FIRST: TAP ITS STEP") \
     X(NameNeedsALetter, "NAME NEEDS A LETTER") \
     X(PresetGone, "PRESET TO REPLACE GONE") \

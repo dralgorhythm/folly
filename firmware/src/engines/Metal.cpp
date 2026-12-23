@@ -74,7 +74,7 @@ struct Voice {
     lean::Svf hp;
     uint32_t rng;
     float vel, pitchMul;
-    float pitchNow, spreadNow, toneNow;   // the listen values the increments and the band coefficients were made for
+    float pitchNow, spreadNow, toneNow;   // the bend and the listen values the increments and the band coefficients were made for
     float off, offStep; int32_t offN;     // the re-strike declick: the old voice's last value, faded to 0
     float last;
     int32_t ctl;
@@ -333,7 +333,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
         while (i < n) {
             if (v.ctl == 0) {   // on the control grid, so the segment sizes never move a sample
                 for (Band& b : v.b) if (b.env < kIdle) b.env = 0.0f;
-                if (spread != v.spreadNow) setIncs(v, P, v.pitchNow, spread);
+                if (spread != v.spreadNow || mod.bend != v.pitchNow) setIncs(v, P, mod.bend, spread);
                 if (toneOct != v.toneNow) setBands(v, P, toneOct);
                 v.ctl = kCtl;
             }
@@ -426,7 +426,7 @@ const EngineDesc kDesc = {
     kParamDefs, kParams,
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
-    kOneObject | kMono | kDecaysHeld,
+    kOneObject | kMono | kDecaysHeld | kBends,
     {{"DECAY", kPerHit | kPerBar, {LO_DECAY, HI_DECAY}, ListenLaw::Octaves, 3},
      {"TONE", kSmooth | kPerHit | kPerBar, {LO_FREQ, HI_FREQ}, ListenLaw::Add, 120},
      {"SPREAD", kSmooth | kPerHit | kPerBar, {SPREAD, kNoParam}, ListenLaw::Add, 500},

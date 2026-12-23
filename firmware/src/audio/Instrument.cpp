@@ -303,9 +303,12 @@ DBOY_COLD void Instrument::takeRequests() {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // the parts follow the project
 
+// The wheel's whole way: two semitones, as keyboards expect. In octaves, ModIn::bend's unit.
+constexpr float kWheelOct = 2.0f / 12.0f;
 void Instrument::ctlBend(int p, float v) {
-    mod_[p].bend = v;
+    mod_[p].bend = v * kWheelOct;
     lanes_->setMod(p, mod_[p]);
+    sampler_[p].setBend(v * kWheelOct);
 }
 void Instrument::ctlWheel(int p, float v) {
     mod_[p].wheel = v;

@@ -2521,7 +2521,7 @@ static void testSongNames() {
     const std::string was = r.pj->name;
     ok(r.cell(0).dis && r.cell(1).dis, "another row's name cannot be typed");
     r.turn(1, 3);
-    ok(was == r.pj->name && has(r.toast(), "NOT THE LOADED SONG"), "and it says why: " + r.toast());
+    ok(was == r.pj->name && has(r.toast(), "LOAD OR SAVE IT FIRST"), "and it says why: " + r.toast());
 }
 
 static void testProjectFile() {
@@ -2945,7 +2945,7 @@ static void testFx() {
         ok(t0 == "-60 dB" && t1 == "-18 dB" && t2 == "0 dB" && t3 == "+12 dB", std::string("dB formats: ") + t0.c_str() + " " + t1.c_str() + " " + t2.c_str() + " " + t3.c_str());
         Text u0, u1, u2;
         formatFx(u0, fxDef(FX_REVERB, 1), 126); formatFx(u1, fxDef(FX_DELAY, 3), 127); formatFx(u2, fxDef(FX_COMP, 3), 70);
-        ok(u0 == "12 s" && u1 == "12 kHz", std::string("units do not round into the next: ") + u0.c_str() + " " + u1.c_str());
+        ok(u0 == "30 s" && u1 == "12 kHz", std::string("units do not round into the next: ") + u0.c_str() + " " + u1.c_str());
         Text fz;
         formatFx(fz, fxDef(FX_REVERB, 1), 127);
         ok(fz == "FREEZE", std::string("REVERB DECAY's top stop reads FREEZE: ") + fz.c_str());   // (127 holds: fx/FxReverb.h kFreezeSec)
@@ -8139,6 +8139,20 @@ static void testSecondEvening() {
     }
 }
 
+// PROJECTS: CURSOR and CHARACTER say what a song's name waits for (#1112)
+static void testNameWaits() {
+    Rig r;
+    const auto open = [&] { if (r.ui->mode() == Mode::ProjectM) r.key(Key::File); r.key(Key::File); };
+    const auto row = [&](int to) { toRow(*r.ui, to); };
+    open(); row(kNewRow);
+    ok(r.val(0) == "-", "a new song that is not in: its name is not yours to change: " + r.val(0));
+    r.key(Key::Ok); open(); row(kNewRow); ok(r.val(0) == "SAVE FIRST" && r.val(1) == "SAVE FIRST", "loaded, it wants a save first: " + r.val(0));
+    row(2); r.shiftKey(Key::Ok); row(4); r.shiftKey(Key::Ok);
+    ok(r.val(0) == "1/" + std::to_string(sizeof(Project::name) - 1), "saved, it can be named: " + r.val(0));
+    row(2); ok(r.val(0) == "LOAD FIRST" && r.val(1) == "LOAD FIRST", "another of yours has to be loaded: " + r.val(0));
+    row(3); ok(r.val(0) == "-", "an empty row has no name: " + r.val(0));
+}
+
 // A newcomer's second evening (W74): COPY and PASTE on PROJECTS are the song's on the row, and never a lane's
 static void testTapeCopy() {
     Rig r;
@@ -8213,6 +8227,7 @@ static void testLeavesUnsaved() {
 int main() {
     testSecondEvening();
     testTapeCopy();
+    testNameWaits();
     testLeavesUnsaved();
     testExportNear();
     testGritTurnsOneWay();

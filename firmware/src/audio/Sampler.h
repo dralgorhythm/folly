@@ -79,6 +79,7 @@ class Sampler {
     void trim(int most, float seconds);         // no more than `most` hits sound: the oldest fade out over `seconds`
     void release(int32_t handle, int offset);   // the step's gate ended (a one-shot ignores it)
     void render(float* left, float* right, int frames);   // adds into the buffers
+    void setBend(float octaves) { bend_ = octaves; }
     void setWheel(float v) { wheel_ = v; }
     void setPressure(float v) { pressure_ = v; }
     void stopAll();                              // a fast fade on everything
@@ -145,7 +146,7 @@ class Sampler {
     Voice* v_[kVoices] = {};   // a slot holds a pool voice while its hit sounds (nullptr: idle)
     SamplerPool* pool_ = nullptr;
     uint32_t gen_ = 1, age_ = 0;
-    float wheel_ = 0, pressure_ = 0;
+    float bend_ = 0, wheel_ = 0, pressure_ = 0;
 };
 
 // The voices the samplers share (design: one pool, cap::kSamplerVoices). A slot holds a voice only while its hit sounds: the voice comes from
