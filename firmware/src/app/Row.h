@@ -231,6 +231,7 @@ inline void rowCopy(Project& to, const Project& from) {
     memcpy(to.rowEvents, from.rowEvents, sizeof to.rowEvents);
     to.nRowEvents = from.nRowEvents;
     memcpy((void*)&to.moves, &from.moves, sizeof to.moves);
+    memcpy(to.rowKits, from.rowKits, sizeof to.rowKits);   // (a slot holds a place in this list)
     to.rowLen = from.rowLen;
     to.rowLoop = from.rowLoop;
 }

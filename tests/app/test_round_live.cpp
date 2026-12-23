@@ -147,6 +147,20 @@ void takerig::testRoundLive() {
         r.to(50);
         ok(r.tp.playing && !r.tp.songPlaying && !r.tp.pat, "undone, Ground 1 loops again and not the Round's: Ground " + std::to_string(r.tp.pat + 1));
     }
+    {   // over a song on a kit of the player's own (issue 1513): the kit's name goes with the slot that had it, and UNDO brings both back
+        Rig r;
+        fresh(r, 1, true);
+        ok(rowKitSet(*r.pj, 0, "MY KIT"), "the first slot plays on a kit");
+        r.key(Key::Play);
+        r.to(20);
+        const std::unique_ptr<Project> was(new Project(*r.pj)), valid(new Project);
+        deal(r, 7);
+        *valid = *r.pj;
+        sanitize(*valid);
+        ok(!r.pj->rowKits[0][0] && !memcmp((const void*)valid.get(), (const void*)r.pj.get(), sizeof(Project)), "no name of a kit no slot plays on stays: " + std::string(r.pj->rowKits[0]));
+        r.key(Key::SongK);
+        ok(!strcmp(r.pj->rowKits[0], "MY KIT") && r.pj->row[0].kit == was->row[0].kit, "UNDO: the slot's kit has its name again: " + std::string(r.pj->rowKits[0]));
+    }
     {   // what REC has of this run is for the song that plays
         Rig r;
         fresh(r, 1, true);
