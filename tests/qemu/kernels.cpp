@@ -938,6 +938,37 @@ void holdRun() {
     }
     holdLongest = back ? holds->longest : 0xFFFFFF;   // (a run that did not take it back measured something else)
 }
+// hold.pedal: the same for MORPH's pedal, which has all the values TEMP can hold and moves them every pass of the main loop while the song plays. Every
+// block the audio waits for the panel is a block that can come late, however light it is (#1164).
+void holdPedalPrepare() {
+    const auto tap = [](app::Key k) { holdUi->keyDown(k); holdUi->keyUp(k); };
+    app::rowSlotInsert(holdPj, 0, 0);
+    holdPj.rowLoop = true;
+    tap(app::Key::Glob);
+    if (!holdUi->onSong()) tap(app::Key::Right);
+    if (holdTp.playing) tap(app::Key::Stop);
+    tap(app::Key::Play);
+    tap(app::Key::Flt2);
+    holdUi->keyDown(app::Key::StepK);
+    for (int k = 0; k < cap::kPageKnobs; ++k)
+        for (int l = 0; l < app::kLanes && holdTp.temp.n < cap::kTempEdits; ++l) {
+            holdUi->layerDown(l);
+            holdUi->layerUp(l);
+            for (int n = 0; n < 12; ++n) holdUi->turn(k, k % 2 ? 1 : -1);   // count-ok: far enough that each value moves
+        }
+    holdUi->keyUp(app::Key::StepK);
+    holdFor(11);   // count-ok: one pass of the panel
+}
+void holdPedalRun() {
+    const bool all = holdTp.temp.n == cap::kTempEdits && holdTp.songPlaying;
+    holds->longest = 0;
+    for (int cc = 4; cc < app::kCcTop; cc += 3) {   // count-ok: the pedal's steps
+        holdUi->pedalTo(cc);
+        holdUi->midiKnobs();
+        holdFor(11);
+    }
+    holdLongest = all && holdTp.temp.pedal ? holds->longest : 0xFFFFFF;   // (a hold that is not there measured something else)
+}
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 
 // The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
@@ -1203,6 +1234,7 @@ const Kernel kKernels[] = {
     {"stress.knobs", knobsPrepare, knobsBlock, kStressRuns, true, 450},
     {"stress.pedal", pedalPrepare, pedalBlock, kPedalRuns, true, 0},
     {"hold.longest", holdPrepare, holdRun, 1, true, 0, &holdLongest},
+    {"hold.pedal", holdPedalPrepare, holdPedalRun, 1, true, 0, &holdLongest},   // (hold.longest's song, on the same panel)
     {"stress.retune", retunePrepare, retuneBlock, kStressRuns, true, kWarm, &retuneTook},
     {"screen.page", pagePrepare, pageBlock, 1, true, 0, &pageTook},
     {"engine.compile", [] {}, [] { compileRun(false); }, 1, true, 0, &compileWorst},
