@@ -331,10 +331,12 @@ class Ui : public Panel, public ViewSource {
     uint8_t mapParts_ = 0;
     uint32_t mapAt_ = 0;
     // A list knob (a MODEL, a filter's TYPE) turned fast swaps the whole picture at every click, which strobes: the sound and the number follow at once,
-    // the picture at most once in kPictureMs. late_: the knob the picture still shows as it was, -1 none
+    // the picture at most once in kPictureMs. late_: the knob the picture still shows as it was, -1 none.
+    // swap_: the knob whose picture changed last, at pictureAt_, from lateValue_: a scene goes over from one to the other (gfx::Swap)
     void pictureLater(int enc, int was);
-    bool pictureIsLate() const { return late_ >= 0 && latePage_ == ps.page && lateLane_ == ps.sel && ps.mode == Mode::Sound; }
-    int8_t late_ = -1, lateLane_ = 0;
+    bool onLatePage() const { return latePage_ == ps.page && lateLane_ == ps.sel && ps.mode == Mode::Sound; }
+    bool pictureIsLate() const { return late_ >= 0 && onLatePage(); }
+    int8_t late_ = -1, swap_ = -1, lateLane_ = 0;
     int16_t lateValue_ = 0;
     int latePage_ = 0;
     uint32_t pictureAt_ = 0;
