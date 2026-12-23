@@ -8,6 +8,8 @@
     /* The presets' and hits' pictures, and what runs once for a press or a load. None of it runs while the audio waits (AudioHold): a file whose
        functions do belongs in packed_panel.ld, until a card has shown what that costs. */
     */src/gfx/PrismFace.cpp.*(.text .text.*)
+    */src/gfx/Heard.cpp.*(.text .text.*)
+    */src/gfx/Spectrum.cpp.*(.text .text.*)
     */src/gfx/HitFace.cpp.*(.text .text.*)
     */src/gfx/Splash.cpp.*(.text .text.*)
     */src/app/OldSynth.cpp.*(.text .text.*)
