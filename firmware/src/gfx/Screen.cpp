@@ -161,7 +161,8 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     if (ui.onFinds()) knobs = 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
 #endif
     if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
-    for (int i = 0; i < knobs; ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
+    const bool bare = ui.mode() == Mode::Mixer && ui.face();   // a page beside MIX has a capsule for each knob that does something, and no empty ones
+    for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
     // left of the pill: the transport and the tempo heard (the Ground's own, the project's, or the clock's it follows), and a red D-level badge
@@ -341,6 +342,7 @@ const Backdrop* page::byNight(const Backdrop* bd) {
 static const Backdrop* sceneBackdrop(const Ui& ui) {
     using page::byNight;
     if (ui.mode() == Mode::Fx) return page::fxBackdrop(ui);
+    if (ui.mode() == Mode::Mixer) return page::mixBackdrop(ui);
 #if DBOY_KNOCK
     if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());
 #endif

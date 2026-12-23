@@ -1935,6 +1935,39 @@ static void testCost() {
     ok(partEd(*r.pj, 7).priority > partEd(*r.pj, 0).priority && partEd(*r.pj, 7).priority > partEd(*r.pj, 1).priority, "the sampler lanes are kept longest");
 }
 
+// MOD held + a knob (W100): a mover reaches what the knob sets, and the knob stays where it was.
+static void testAim() {
+    Rig r;
+    const int lane = r.ui->sel();
+    Sound& s = r.pj->sounds[lane];
+    for (Mover& m : s.movers) m = Mover{};
+    r.page(kFaceColour);
+    int filter = -1, pan = -1, other = -1;
+    for (int i = 0; i < 8; ++i) { if (r.label(i) == "FILTER") filter = i; else if (r.label(i) == "PAN") pan = i; else if (r.label(i) == "DRIVE") other = i; }
+    ok(filter >= 0 && pan >= 0 && other >= 0, "COLOUR has FILTER, PAN and DRIVE");
+    const int16_t was = s.colour[engines::colour::FILTER];
+    const auto aim = [&](int enc, int d) { r.ui->keyDown(Key::Amp); r.ui->turn(enc, d); r.ui->keyUp(Key::Amp); };
+    aim(filter, 12);
+    ok(s.movers[0].source == moverWave(audio::Wave::Sine) && s.movers[0].target == MTGT_FILTER && s.movers[0].depth == 120, "a SINE takes FILTER, 12%");
+    ok(s.colour[engines::colour::FILTER] == was, "FILTER itself stays");
+    ok(has(r.toast(), "SINE TO FILTER +12%"), "and it says so: " + r.toast());
+    ok(r.ui->mode() == Mode::Sound, "letting go opens nothing");
+    aim(filter, -2);
+    ok(s.movers[0].depth == 100 && !s.movers[1].depth, "again: the same mover");
+    aim(pan, 5);
+    ok(s.movers[2].target == MTGT_PAN && s.movers[2].depth == 50, "PAN goes to the mover that stands ready for it");
+    aim(other, 3);
+    ok(has(r.toast(), "NO MOD ON DRIVE") && !s.movers[1].depth && !s.movers[3].depth, "a knob no mover reaches says so: " + r.toast());
+    r.undoes();
+    ok(!s.movers[2].depth, "UNDO takes the last one back");
+    for (Mover& m : s.movers) { m = moverOn(moverWave(audio::Wave::Sine), MTGT_LEVEL, 100); }
+    aim(filter, 3);
+    ok(has(r.toast(), "ALL FOUR ARE BUSY"), "four at work: " + r.toast());
+    ok(s.movers[0].target == MTGT_LEVEL && s.movers[3].target == MTGT_LEVEL, "and nothing changes");
+    r.key(Key::Amp);
+    ok(r.ui->mode() == Mode::Movers, "tapped, the key opens MOD");
+}
+
 // HARMONY (H04a): INFO's face one. Its knobs, the slot keys, and the arrows to SETUP.
 static void testHarmony() {
     Rig r;
@@ -8353,6 +8386,7 @@ int main() {
     testSoundsList();
     testCost();
     testHarmony();
+    testAim();
     testHarmonyHold();
     testPhraseChords();
     testLearn();
