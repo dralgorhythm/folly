@@ -398,7 +398,7 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
-// The four presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Drum engine (S10)").
+// The four presets the kernel bounds pin (tests/engines/test_drum.cpp).
 //            SRC       TUNE BEND TIME SHAPE  ATK DECAY LVL | layer B ...                              | MOD A, MOD B, RES A, RES B, PH A, PH B, SP A, SP B
 const Preset kPresets[] = {
     {"KICK",  {kSine,     303,  300,  28, kExp,   0,  420, 800,  kSine,     960, 120,  2, kExp,   0,   8, 250,  kFall, kFall, 200, 200,   0, 0,  90, 90}},
