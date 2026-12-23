@@ -56,6 +56,7 @@ struct Patch {
     float spread;        // the ratios' exponent: 1 = the set's own
     float ring, noise;
     float hpHz;
+    float work;          // what the oscillators cost, in voice units (cost)
     lean::SvfCoef hp;
     BandPatch b[kBands];
     float sr, invSr;
@@ -102,6 +103,16 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.hpOn = v[HPF] > 0;
     P.hpHz = dsp::hzOfTune(v[HPF]);
     P.hp = lean::svfCoef(P.hpHz, 0.7071f, P.sr);
+    float edges = 0.0f, high = 0.0f, last = 0.0f;   // a sample's edges, and the pairs that stand high (triangles)
+    for (int i = 0; i < P.n; ++i) {
+        const float f = fminf(P.baseHz * lean::fastExp2(P.lr[i] * P.spread) * P.invSr, 0.45f);
+        edges += 2.0f * f;
+        if (i % 2 && fmaxf(f, last) > kRoundFrom) high += 1.0f;
+        last = f;
+    }
+    // (fitted, see cost(): an edge costs, the time between two does not; the cowbell's are softened)
+    if (P.wave == kTriangle) P.work = P.n == 2 ? 0.05f : 0.37f + 0.085f * high;
+    else P.work = P.n == 2 ? 0.62f * fminf(edges, 0.4f) + 0.26f * edges : 0.035f + 0.115f * edges;
     float peak = 0.0f;
     for (int k = 0; k < kBands; ++k) {
         const int a = k * kBandStride;
@@ -214,101 +225,162 @@ void release(void*) {}   // one-shot: the bands' envelopes end the hit
 
 float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.value(v.vel) : 0.0f; }
 
-inline float osc(uint32_t ph, Wave w) {   // one oscillator in [-1, 1]
-    if (w == kSquare) return 1.0f - 2.0f * (float)(ph >> 31);
-    const int32_t t = (int32_t)ph;
-    return (float)(t ^ (t >> 31)) * (1.0f / 1073741824.0f) - 1.0f;   // |t| / 2^30 - 1: a triangle in [-1, 1)
+constexpr uint32_t kHalf = 1u << 31;   // half a turn: a square's edge is there
+
+// m samples of N squares into buf. Between two edges the cluster does not move, so the edges are looked up and the value held between them: a square
+// is its top bit, and a ring-modulated pair of squares is their XOR. Six are a dense cluster no fold stands out of: they keep their hard edges.
+// The cowbell's two are heard as tones. An edge between two samples: both give way by how near it fell (a two-sample polyBLEP), or it would jump
+// to a whole sample and the harmonics over half the rate fold back as tones the note does not have. (Out of line: the six have a place in fast memory.)
+template <int N>
+__attribute__((noinline)) void squares(Voice& v, float ring, float* buf, int m) {
+    static_assert(N % 2 == 0 && N <= 6, "the ring takes the oscillators in pairs, and a byte holds their edges");
+    constexpr bool kSoft = N == 2;
+    constexpr uint32_t kStates = (1u << N) - 1u, kPairs = 0x15u & kStates;   // (the first of each pair)
+    constexpr int kCuts = 6;                          // the first bit of `turns` that says an oscillator gives way here
+    uint8_t turns[kCtl];
+    float cut[kSoft ? N : 1][kCtl];                   // read only where its bit is set
+    for (int j = 0; j < m; ++j) turns[j] = 0;
+    uint32_t state = 0;
+    for (int i = 0; i < N; ++i) {
+        const uint32_t ph = v.ph[i], inc = v.inc[i];
+        v.ph[i] = ph + inc * (uint32_t)m;
+        state |= (ph >> 31) << i;
+        if (!inc) continue;
+        const float per = kSoft ? 1.0f / (float)inc : 0.0f;
+        const auto giveWay = [&](int j, float q) { if (j >= 0 && j < m) { cut[i][j] = q * q; turns[j] |= (uint8_t)(1u << (kCuts + i)); } };
+        uint32_t left = kHalf - (ph & (kHalf - 1u));   // to the next edge
+        for (uint32_t k = 0;;) {
+            const uint32_t n = (left + inc - 1u) / inc, over = n * inc - left;   // the first sample past it, and by how much
+            k += n;
+            if (k > (uint32_t)m + (kSoft ? 1u : 0u)) break;
+            if (kSoft) {   // (a sample between two edges less than a sample away takes the nearer)
+                const float q = (float)over * per;
+                if (over <= kHalf / 2) giveWay((int)k - 1, 1.0f - q);
+                if (inc - over <= kHalf / 2) giveWay((int)k - 2, q);
+            }
+            if (k > (uint32_t)m) break;
+            turns[k - 1] ^= (uint8_t)(1u << i);
+            left = kHalf - over;
+        }
+    }
+    const float a = (1.0f - ring) / (float)N, b = ring * 2.0f / (float)N;   // of each oscillator, of each pair
+    // (one product to a sum, here and below: with two, a compiler that fuses them may choose differently at a block's end than inside it, and where
+    // the host cuts a block would move a sample)
+    const float a2 = 2.0f * a, b2 = 2.0f * b;
+    const auto held = [&] { return (1.0f - a2 * (float)__builtin_popcount(state)) - b2 * (float)__builtin_popcount((state ^ (state >> 1)) & kPairs); };
+    float flat = held();
+    for (int j = 0; j < m; ++j) {
+        const uint32_t t = turns[j];
+        if (t) {
+            state ^= t & kStates;
+            flat = held();
+            if (kSoft && t >> kCuts) {
+                const float c0 = t & (1u << kCuts) ? cut[0][j] : 0.0f, c1 = t & (2u << kCuts) ? cut[N > 1 && kSoft ? 1 : 0][j] : 0.0f;
+                const bool rung = (state ^ (state >> 1)) & 1u;
+                buf[j] = (flat - a * ((state & 1u ? -c0 : c0) + (state & 2u ? -c1 : c1))) - b * (rung ? -(c0 + c1) : c0 + c1);
+                continue;
+            }
+        }
+        buf[j] = flat;
+    }
 }
 
-// m samples of the cluster through the high-pass and the two bands into buf (overwritten). One loop per wave and set size.
-template <Wave W, int N>
-void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
-    uint32_t ph[N], inc[N];
-    for (int i = 0; i < N; ++i) { ph[i] = v.ph[i]; inc[i] = v.inc[i]; }
-    float step[N];       // 1 / (2 inc): a square's edge as a share of the sample it falls in
-    uint32_t reach[N];   // twice the phase a sample either side of an edge covers (past a quarter of the rate: every sample is by one)
-    for (int i = 0; i < N; ++i) {
-        const bool edges = W == kSquare && N == 2 && inc[i];
-        step[i] = edges ? 0.5f / (float)inc[i] : 0.0f;
-        reach[i] = !edges ? 0u : inc[i] < (1u << 30) ? inc[i] << 2 : ~0u;
+// m samples of two triangles, a of each and b of their product, added to buf. kRound: they stand high (triangles).
+template <bool kRound>
+void trianglePair(uint32_t* ph, const uint32_t* inc, float a, float b, const float* round, float* buf, int m) {
+    uint32_t p0 = ph[0], p1 = ph[1];
+    const uint32_t i0 = inc[0], i1 = inc[1];
+    const float r0 = round[0], r1 = round[1];
+    const auto wave = [](uint32_t p, float r) {
+        const int32_t t = (int32_t)p;
+        const float o = (float)(t ^ (t >> 31)) * (1.0f / 1073741824.0f) - 1.0f;   // |t| / 2^30 - 1: a triangle in [-1, 1)
+        if (!kRound) return o;
+        const float o2 = o * o;
+        return o + r * o * (0.2733f - o2 * (0.5236f - o2 * 0.0645f));   // toward the sine of its own first harmonic
+    };
+    for (int j = 0; j < m; ++j) {
+        p0 += i0; p1 += i1;
+        const float x = wave(p0, r0), y = wave(p1, r1);
+        buf[j] = (buf[j] + x * (a + b * y)) + a * y;
     }
+    ph[0] = p0; ph[1] = p1;
+}
+
+// m samples of N triangles into buf. One played high gives way to a sine as its harmonics near half the rate, and a ringing pair fades as its sum
+// does: past it they come back as low tones, and the bands of a bowl or a bell, which stand low, let little else through.
+template <int N>
+void triangles(Voice& v, float ring, float* buf, int m) {
     static_assert(N % 2 == 0, "the ring takes the oscillators in pairs");
-    // A triangle played high gives way to a sine as its harmonics near half the rate, and a ringing pair fades as its sum does: past it they
-    // come back as low tones, and the bands of a bowl or a bell, which stand low, let little else through.
-    float round[N] = {}, pair[N] = {};
-    bool high = false;
-    constexpr bool kRounds = W == kTriangle && N == kOsc;   // (no shipped sound plays the cowbell's pair as triangles)
-    for (int i = 0; kRounds && i < N; ++i) {
-        const float f = (float)inc[i] * (1.0f / 4294967296.0f);
-        round[i] = lean::fclamp((f - kRoundFrom) * 20.0f, 0.0f, 1.0f);
-        pair[i] = lean::fclamp(5.0f - 10.0f * (f + (float)inc[i ^ 1] * (1.0f / 4294967296.0f)), 0.0f, 1.0f);
-        high |= round[i] > 0.0f;
+    constexpr bool kRounds = N == kOsc;   // (no shipped sound plays the cowbell's pair as triangles)
+    constexpr float kTurn = 1.0f / 4294967296.0f;
+    constexpr uint32_t kFrom = (uint32_t)(kRoundFrom * 4294967296.0f);
+    const float a = (1.0f - ring) / (float)N, b = ring * 2.0f / (float)N;
+    for (int j = 0; j < m; ++j) buf[j] = 0.0f;
+    for (int i = 0; i < N; i += 2) {
+        const float f0 = (float)v.inc[i] * kTurn, f1 = (float)v.inc[i + 1] * kTurn;
+        const float fade = kRounds ? lean::fclamp(5.0f - 10.0f * (f0 + f1), 0.0f, 1.0f) : 1.0f;
+        const float round[2] = {lean::fclamp((f0 - kRoundFrom) * 20.0f, 0.0f, 1.0f), lean::fclamp((f1 - kRoundFrom) * 20.0f, 0.0f, 1.0f)};   // count-ok: the pair
+        if (kRounds && (v.inc[i] > kFrom || v.inc[i + 1] > kFrom)) trianglePair<true>(v.ph + i, v.inc + i, a, b * fade, round, buf, m);
+        else trianglePair<false>(v.ph + i, v.inc + i, a, b * fade, round, buf, m);
     }
-    constexpr float invN = 1.0f / (float)N, invPairs = 2.0f / (float)N;
-    const float ring = P.ring;
-    const bool hpOn = P.hpOn;
-    uint32_t rng = v.rng;
-    lean::Svf hp = v.hp, f0 = v.b[0].f, f1 = v.b[1].f;
-    const lean::SvfCoef c0 = v.b[0].c, c1 = v.b[1].c;
-    float e0 = v.b[0].env, e1 = v.b[1].env;
-    const float k0 = v.b[0].decayK, k1 = v.b[1].decayK;
+}
+
+// The bands' outputs come from lean::Svf's own two states with the steps that leaves: v1 = a1 (ic1 + g (x - ic2)), and both states move by it.
+struct Tick {
+    float a1, g, ic1, ic2;
+    Tick(const lean::Svf& f, const lean::SvfCoef& c) : a1(c.a1), g(c.a2 / c.a1), ic1(f.ic1), ic2(f.ic2) {}
+    inline float band(float x) {
+        const float v1 = a1 * (ic1 + g * (x - ic2));
+        ic1 = 2.0f * v1 - ic1;
+        ic2 += 2.0f * g * v1;
+        return v1;
+    }
+    void keep(lean::Svf& f) const { f.ic1 = ic1; f.ic2 = ic2; }
+};
+
+// x through one band or both, in place, each under its envelope. A band that has ended (or was never on) is not worked out.
+template <bool kBoth>
+void bands(Band& p, Band& q, float gp, float gq, float* x, int m) {
+    Tick f(p.f, p.c), h(q.f, q.c);
+    float ep = p.env, eq = q.env;
+    const float kp = p.decayK, kq = q.decayK;
+    for (int j = 0; j < m; ++j) {
+        const float s = x[j];
+        float y = gp * ep * f.band(s);
+        ep *= kp;
+        if (kBoth) { y += gq * eq * h.band(s); eq *= kq; }
+        x[j] = y;
+    }
+    f.keep(p.f); p.env = ep;
+    if (kBoth) { h.keep(q.f); q.env = eq; }
+}
+
+// m samples of the cluster, NOISE, the high-pass and the two bands into buf (overwritten), a pass each.
+void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
+    if (P.wave == kTriangle) { if (P.n == 2) triangles<2>(v, P.ring, buf, m); else triangles<kOsc>(v, P.ring, buf, m); }
+    else if (P.n == 2) squares<2>(v, P.ring, buf, m);
+    else squares<kOsc>(v, P.ring, buf, m);
+    if (noise > 0.0f) {
+        uint32_t rng = v.rng;
+        for (int j = 0; j < m; ++j) buf[j] += noise * (dsp::white(rng) - buf[j]);
+        v.rng = rng;
+    }
+    if (P.hpOn) {
+        Tick f(v.hp, P.hp);
+        const float k = P.hp.k + f.g;                 // x - k v1 - v2, and v2 = ic2 + g v1
+        for (int j = 0; j < m; ++j) {
+            const float x = buf[j] - f.ic2;
+            buf[j] = x - k * f.band(buf[j]);
+        }
+        f.keep(v.hp);
+    }
     // the SVF's band output has gain Q at the cutoff: back to unity. Near SPREAD 0 the oscillators fall into one frequency and sum in phase,
     // where spread out they partly cancel: the bands come down by up to 3 dB over SPREAD's bottom quarter (#501; 1 above it, bit for bit)
     const float sg = v.spreadNow < kCoherent ? 1.0f - kCoherentCut * (1.0f - v.spreadNow * (1.0f / kCoherent)) : 1.0f;
-    const float g0 = P.b[0].level * c0.k * sg, g1 = P.b[1].level * c1.k * sg;
-    for (int j = 0; j < m; ++j) {
-        float x, rx;
-        for (int i = 0; i < N; ++i) ph[i] += inc[i];
-        if (W == kSquare) {   // a square is its top bit, and a ring-modulated pair of squares is their XOR: count bits, convert once
-            uint32_t hi = 0, ringHi = 0;
-            float soft = 0.0f, ringSoft = 0.0f;
-            for (int i = 0; i < N; ++i) {
-                hi += ph[i] >> 31;
-                if constexpr (N != 2) continue;   // six squares are a dense cluster no fold stands out of: they keep their edges, and their sound
-                // The cowbell's two are heard as tones. An edge between two samples: both give way by how near it fell (a two-sample polyBLEP), or
-                // it would jump to a whole sample and the harmonics over half the rate fold back as tones the note does not have.
-                if (((ph[i] + inc[i]) << 1) < reach[i]) {   // within a sample of an edge
-                    const int32_t t = (int32_t)(ph[i] << 1);
-                    const uint32_t near = t < 0 ? 0u - (uint32_t)t : (uint32_t)t;   // twice the phase to it
-                    const float c = lean::fclamp(1.0f - (float)near * step[i], 0.0f, 1.0f), cut = c * c;
-                    soft += ph[i] >> 31 ? -cut : cut;
-                    ringSoft += (ph[i] ^ ph[i ^ 1]) >> 31 ? -cut : cut;
-                }
-            }
-            for (int i = 0; i + 1 < N; i += 2) ringHi += (ph[i] ^ ph[i + 1]) >> 31;
-            x = 1.0f - 2.0f * invN * (float)hi - invN * soft;
-            rx = 1.0f - 2.0f * invPairs * (float)ringHi - invPairs * ringSoft;
-        } else {
-            float o[N], sum = 0.0f, prod = 0.0f;
-            if (!kRounds || !high) {
-                for (int i = 0; i < N; ++i) { o[i] = osc(ph[i], W); sum += o[i]; }
-                for (int i = 0; i + 1 < N; i += 2) prod += o[i] * o[i + 1];
-            } else {
-                for (int i = 0; i < N; ++i) {   // toward the sine of the triangle's own first harmonic
-                    const float t = osc(ph[i], W), t2 = t * t;
-                    o[i] = t + round[i] * t * (0.2733f - t2 * (0.5236f - t2 * 0.0645f));
-                    sum += o[i];
-                }
-                for (int i = 0; i + 1 < N; i += 2) prod += pair[i] * o[i] * o[i + 1];
-            }
-            x = sum * invN;
-            rx = prod * invPairs;
-        }
-        x += ring * (rx - x);
-        x += noise * (dsp::white(rng) - x);
-        if (hpOn) x = hp.tick(x, P.hp, 2);
-        buf[j] = g0 * e0 * f0.tick(x, c0, 1) + g1 * e1 * f1.tick(x, c1, 1);
-        e0 *= k0; e1 *= k1;
-    }
-    for (int i = 0; i < N; ++i) v.ph[i] = ph[i];
-    v.rng = rng; v.hp = hp; v.b[0].f = f0; v.b[1].f = f1;
-    v.b[0].env = e0; v.b[1].env = e1;
-}
-using ClusterFn = void (*)(Voice&, const Patch&, float, float*, int);
-ClusterFn pick(const Patch& P) {
-    const bool tri = P.wave == kTriangle;
-    if (P.n == 2) return tri ? cluster<kTriangle, 2> : cluster<kSquare, 2>;
-    return tri ? cluster<kTriangle, kOsc> : cluster<kSquare, kOsc>;
+    const float g0 = P.b[0].level * v.b[0].c.k * sg, g1 = P.b[1].level * v.b[1].c.k * sg;
+    if (v.b[0].env == 0.0f) bands<false>(v.b[1], v.b[0], g1, g0, buf, m);
+    else if (v.b[1].env == 0.0f) bands<false>(v.b[0], v.b[1], g0, g1, buf, m);
+    else bands<true>(v.b[0], v.b[1], g0, g1, buf, m);
 }
 
 uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
@@ -316,7 +388,6 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     const float spread = fmaxf(P.spread + mod.listen[2], 0.0f);   // SPREAD: +-500 of the knob
     const float toneOct = mod.listen[1];                          // TONE: the bands +-1 octave
     const float noise = lean::fclamp(P.noise + mod.listen[3], 0.0f, 1.0f);   // NOISE: added to the mix
-    const ClusterFn fn = pick(P);
     uint32_t alive = 0;
     for (int vi = 0; vi < nv; ++vi) {
         Voice& v = *static_cast<Voice*>(voices[vi]);
@@ -339,19 +410,26 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             }
             const int m = n - i < v.ctl ? n - i : v.ctl;
             float buf[kCtl];
-            if (v.b[0].env != 0.0f || v.b[1].env != 0.0f) fn(v, P, noise, buf, m);
+            if (v.b[0].env != 0.0f || v.b[1].env != 0.0f) cluster(v, P, noise, buf, m);
             else for (int j = 0; j < m; ++j) buf[j] = 0.0f;
-            float off = v.off, y = v.last, pk = 0.0f;
-            int32_t offN = v.offN;
-            for (int j = 0; j < m; ++j) {
-                y = buf[j] * v.vel + off;
-                pk = fmaxf(pk, fabsf(y));
-                if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
-                buf[j] = y;
-                l[i + j] += y;
+            float y = v.last, pk = 0.0f;
+            const float g = v.vel;
+            if (v.offN <= 0) {
+                for (int j = 0; j < m; ++j) { y = buf[j] * g; pk = fmaxf(pk, fabsf(y)); buf[j] = y; l[i + j] += y; }
+            } else {
+                float off = v.off;
+                int32_t offN = v.offN;
+                for (int j = 0; j < m; ++j) {
+                    y = buf[j] * g + off;
+                    pk = fmaxf(pk, fabsf(y));
+                    if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
+                    buf[j] = y;
+                    l[i + j] += y;
+                }
+                v.off = off; v.offN = offN;
             }
             if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // a stereo caller gets the same signal (Metal is kMono)
-            v.off = off; v.offN = offN; v.last = y;
+            v.last = y;
             v.ctl -= m;
             v.lv.add(pk, m);
             i += m;
@@ -363,15 +441,10 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     return alive;
 }
 
-// Voice units (1 u = one plain lean voice). Fitted to the M7's instructions (tests/qemu/costs.cpp). Both bands are always computed, so a
-// band turned down saves nothing.
+// Voice units (1 u = one plain lean voice). Fitted to the M7's instructions over the shipped presets and each knob's ends (tests/qemu/costs.cpp).
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    // two squares: their edges are looked for on every sample, and four samples a cycle are near one
-    const float edges = P.wave == kSquare && P.n == 2 ? 0.24f + 0.35f * fminf(4.0f * P.baseHz * P.invSr, 1.0f) : 0.0f;
-    // triangles whose top one is high enough to be rounded (cluster)
-    const float round = P.wave == kTriangle && P.n == kOsc && P.baseHz * lean::fastExp2(P.lr[P.n - 1] * P.spread) * P.invSr > kRoundFrom ? 0.1f * (float)P.n : 0.0f;
-    return 0.27f + (P.wave == kTriangle ? 0.135f : 0.107f) * (float)P.n + (P.hpOn ? 0.09f : 0.0f) + edges + round;
+    return 0.29f + P.work + (P.noise > 0.0f ? 0.07f : 0.0f) + (P.hpOn ? 0.07f : 0.0f) + 0.05f * (float)(P.b[0].on + P.b[1].on);
 }
 
 // Rung 0: drop the high-pass (the bands still shape the cluster).
