@@ -250,6 +250,7 @@ inline constexpr ParamRow kParamRows[] = {
     RS(unit::FxSlot, 0, FX_SLOTS, 0, "SLOTS.A"),
     RS(unit::FxSlot, 1, FX_SLOTS, 1, "SLOTS.B"),
     RS(unit::FxComp, 10, FX_COMP, kFxDuckSource, "COMP.DUCK_SOURCE"),   // B16: the lane whose hits pump the others
+    R(unit::FxComp, 11, FX_COMP, kFxFollow, "COMP.FOLLOW"),   // how much the pump follows the source as it sounds
 };
 #undef R
 #undef RS

@@ -36,7 +36,7 @@ The limits, and where to read what is left today. `docs/LEDGER.md` holds the num
 
 | Budget | Limit | Read it with |
 |---|---|---|
-| Processor, a voice | 1.4 units (u) for an average voice. The board has about 31 u for everything that sounds together: voices, COLOUR on each busy lane, and the effects. (`cost::kVoiceBudget`, which the MIXER warns at, says 33: that is for a 550 MHz clock, and the board runs at 520) | An engine says its own in `cost()`; `arm_check.py` holds it to the emulator. An effect or a sampler voice is a line in `cost/CostTable.h`. `run_tests.py tests/build -R starters` prints every Starter's total |
+| Processor, a voice | 1.4 units (u) for an average voice. The board has about 32 u (`cost::kVoiceBudget`, which the MIXER warns at) for everything that sounds together: voices, COLOUR on each busy lane, and the effects | An engine says its own in `cost()`; `arm_check.py` holds it to the emulator. An effect or a sampler voice is a line in `cost/CostTable.h`. `run_tests.py tests/build -R starters` prints every Starter's total |
 | Processor, a block | a row's own count plus 3%, and never over its ceiling (LEDGER, "Kernels" and "Kernel ceilings") | `arm_check.py` |
 | Flash | the floor and the growth a pull request may add (LEDGER, "Regions"). For scale, linked on 2026-12-22: an engine 6 to 11 KB (PRISM 36), a World 3 to 8, an engine's scene 3 to 6 | the FLASH line of `arm_check.py` |
 | Fast memory | `cap::kVoiceBytes` a voice, `cap::kPatchBytes` a sound, `cap::kWorldBytes` a World (`core/Capacity.h`) | the unit's own test fails over it |

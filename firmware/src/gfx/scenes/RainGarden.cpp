@@ -107,6 +107,7 @@ void pool(Canvas& cv, const Backdrop& cast, int cx, const Layer& l, const HitFac
     const uint32_t hot = mix(lane, kLit, 225), faint = mix(lane, kWater, 70 + l.level * 130 / 1000);
     const Turn turn{in.turnMs, in.turnWay};
     flecks(cv, cx, kPoolY, reach, 0, kEdgeDots, false, kPx, faint, 0.3f + (float)l.level * 0.012f);   // how far it goes
+    if (l.attack > 0) ring(cv, cx, kPoolY, begin, false, 3 * kPx, mix(lane, kLit, 150));   // the edge of the water ATTACK keeps still
     if (l.attack > 0) flecks(cv, cx, kPoolY, begin, 0, kEdgeDots / 2, false, 2 * kPx, hot, sqrtf((float)l.attack) * 0.4f);   // (they turn as they go out: a tenth of a millisecond is less than a pixel)
     // the rings
     float r = 0.0f;

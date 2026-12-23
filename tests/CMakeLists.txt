@@ -871,6 +871,16 @@ target_compile_definitions(film_lessons PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(film_lessons PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME films COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/../web/tools/film.py --check --tool $<TARGET_FILE:film_lessons>)
 
+# What a player makes in the browser is there the next time (web/src/web_api.cpp, wb_kept_next): the same instrument, closed and opened again.
+add_executable(web_keeps_test app/test_web_keeps.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
+target_include_directories(web_keeps_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+set_property(SOURCE app/test_web_keeps.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../web/film/host ${CMAKE_CURRENT_SOURCE_DIR}/../web/src ${CMAKE_CURRENT_BINARY_DIR}/gen)
+target_link_libraries(web_keeps_test PRIVATE fw_dsp)
+target_compile_definitions(web_keeps_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(web_keeps_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME web_keeps COMMAND web_keeps_test)
+
 # The two sound benches hold only code they can reach, and nothing that names the build: the same bytes give the same answers, so CI can keep them (tools/kept.py)
 if(NOT APPLE)
     foreach(_t card_kit preset_lab)

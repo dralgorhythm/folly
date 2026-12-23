@@ -37,7 +37,6 @@
 #include "SaveTo.h"
 #include "Loudness.h"
 #include "Place.h"
-#include "PresetHost.h"
 #include "app/FxParams.h"
 #include "app/Kit.h"
 #include "app/Params.h"
@@ -398,7 +397,6 @@ bool over(const Kit& k, const SampleLib& lib, int card, double seconds) {
 }  // namespace
 
 int main() {
-    shippedPresets();
     auto lib = std::make_unique<Lib>();
     setSampleLib(&lib->lib);
     static Kit kit;
