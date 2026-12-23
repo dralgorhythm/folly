@@ -90,6 +90,7 @@ void hangs(const Thing& a, const Pose& p, float swing, float far, float curl, bo
 }
 
 const Backdrop* findsBackdrop(const Ui& ui) {
+    if (ui.findsPage().onPorch()) return views::backdropOf(core::unit::Porch);
     if (!ui.findsPage().onShore()) return views::backdropOf(kPlaces[placeOf(ui)]->art);
     int n = 0;
     for (int p = 0; p < (int)FindPlace::Count; ++p) n += ui.finds().foundIn((FindPlace)p);
@@ -113,6 +114,22 @@ void drawFinds(Canvas& cv, const Ui& ui, uint32_t acc) {
     const int picked = page.picked(), place = placeOf(ui), first = place * kFindsAPlace;
     const uint32_t now = ui.nowMs();
     const FindScene& in = *kPlaces[place];
+#if DBOY_PORCH
+    if (page.onPorch()) {
+        PorchScene s;
+        ui.porchScene(s);
+        s.cast = views::backdropOf(core::unit::Porch + kCast);
+        drawPorch(cv, s);
+        return;
+    }
+    if (ui.lastEvening()) {
+        KnockScene s;
+        ui.knockScene(s);
+        s.cast = views::backdropOf(core::unit::Evening + kCast);
+        drawKnock(cv, s);
+        return;
+    }
+#endif
     if (page.onShore()) shore(cv, ui);
     else if (const Backdrop* const sheet = views::backdropOf(in.art + kCast)) {
         uint8_t there = 0;

@@ -1663,7 +1663,7 @@ void Instrument::render(float* left, float* right, int frames) {
         for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == core::unit::Sampler ? samplerFader(p) : partGain_[p];
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
         if (meters) meterLanes(frames);
-    } else fx_.skipDuckHits();
+    } else fx_.satOut(sounding_);
     if (cyclesFn_) {
         const uint32_t took = cyclesFn_() - cFx;
         sec_.fx += took;
@@ -1694,7 +1694,7 @@ __attribute__((noinline)) void Instrument::meterLanes(int frames) {
     const float keep = 1.0f - (float)frames / (kMeterFall * sr_);
     for (int p = 0; p < app::kSounds; ++p) {
         float at = laneLevel_[p] * keep;
-        if ((sounding_ >> p) & 1u)
+        if (((sounding_ >> p) & 1u) || fx_.lanes().busy(p))   // (its slots ring on when it has stopped)
             for (int i = 0; i < frames; i += 2) {
                 const float l = fabsf(outL_[p][i]), r = fabsf(outR_[p][i]);
                 if (l > at) at = l;

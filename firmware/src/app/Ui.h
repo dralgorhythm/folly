@@ -114,6 +114,17 @@ class Ui : public Panel, public ViewSource {
     uint32_t nowMs() const { return clock_.nowMs(); }
     bool onFinds() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::FINDS; }   // its page is on screen
 #endif
+#if DBOY_PORCH
+    bool lastEvening() const { return onFinds() && findsMode_.onShore() && finds_.all() && !finds_.across(); }   // everything is found, and somebody knocks
+    bool onPorch() const { return onFinds() && findsMode_.onPorch(); }
+    void porchScene(gfx::PorchScene& s) const;
+    bool hushed() const;   // just cut to, and nothing plays: the frame waits until what is said there has gone
+#else
+    bool lastEvening() const { return false; }
+    bool onPorch() const { return false; }
+    bool hushed() const { return false; }
+#endif
+    bool knocking() const { return onKnock() || lastEvening() || onPorch(); }   // the lane keys knock: they play, and are answered
     void chordKeys(const NoteSet& down);   // the keyboard that sets the chord (app/ChordKeys.h): the notes held, each pass before midiControl; UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
 
@@ -532,6 +543,8 @@ class Ui : public Panel, public ViewSource {
         uint16_t hits = 0;                           // yours
         uint32_t farAt = 0, wordsAt = 0, ringAt[gfx::kKnockRings] = {};
         bool farHit = false;
+        bool waved = false, cut = false;             // from the porch; it was cut to, not turned to
+        uint32_t openedAt = 0, waveAt = 0;           // ... since it is on screen
     } evening_;
     void knockKey(int lane);
     void knockTick(uint32_t now);
@@ -547,6 +560,7 @@ class Ui : public Panel, public ViewSource {
     FindsMode findsMode_{*this};
     void songCame() { finds_.songCame(pj_, lib_); }   // another song is in memory: loaded, landed, or brought back by UNDO
     void findsTick();
+    bool lastTold_ = false;   // the last find was told just now: the shore is shown next
     bool findsKey(int i);   // a lane key on its page: that thing moves
     void readFinds();
     void writeFinds();

@@ -1074,7 +1074,7 @@ inline float soft(float x) {
     return c - c * c * c * (1.0f / 3.0f);
 }
 // The filter, the ceiling's knee and the DC blocker.
-// kType: kLadder, kAcid, or kLp for the whole SVF family (mode picks its output: one branch a sample, half the code of one copy per output).
+// kType: a ladder, kLp, or kBp for the SVF's other outputs (mode: a branch a sample, but most voices are low-passed).
 template <int kType>
 __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, float* buf, int m) {
     const Block& b = v.b;
@@ -1114,7 +1114,7 @@ __attribute__((noinline)) void bodyBlock(Voice& v, const Patch& P, int mode, flo
             const float v1 = a1 * s0 + a2 * (x - s1), t = g * v1, v2 = s1 + t;   // (v2 = s1 + g v1, and 2 v2 - s1 = v2 + g v1)
             s0 = v1 + v1 - s0;
             s1 = v2 + t;
-            y = mode == kLp ? v2 : (mode == kBp ? v1 : x - k * v1 - v2);   // the band-pass as CATHODE's: gain Q at its peak (the ceiling holds it)
+            y = kType == kLp ? v2 : (mode == kBp ? v1 : x - k * v1 - v2);   // the band-pass as CATHODE's: gain Q at its peak (the ceiling holds it)
         }
         // a ceiling (a resonant, driven voice tops out near full scale before the envelope instead of running away), then a DC blocker:
         // the ceiling bends an asymmetric wave (a narrow pulse) into an offset, and lanes sum. Clean up to full scale, as CATHODE's (which
@@ -1266,9 +1266,8 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 v.ctl = kCtl;
             }
             const int m = n - i < v.ctl ? n - i : v.ctl;
-            float buf[kCtl], e[kCtl];
+            float buf[kCtl];
             if (v.stage != kIdleStage) {
-                envBlock(v, P, e, m);
                 float o2b[kCtl];
                 float* o2 = buf;   // OSC 2's output: into buf, or apart for RING
                 if (v.b.ringD > 0.0f) { o2 = o2b; for (int j = 0; j < m; ++j) o2b[j] = 0.0f; }
@@ -1319,34 +1318,51 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, m);
                 else if (ftype == kAcid) bodyBlock<kAcid>(v, P, ftype, buf, m);
                 else if (ftype == kClassic) bodyBlock<kClassic>(v, P, ftype, buf, m);
-                else bodyBlock<kLp>(v, P, ftype, buf, m);
+                else if (ftype == kLp) bodyBlock<kLp>(v, P, ftype, buf, m);
+                else bodyBlock<kBp>(v, P, ftype, buf, m);
                 if (P.f2Type) f2Block(v, P, buf, par ? pre : nullptr, m);
                 if (P.ceil) ceilBlock(v, P, ref, buf, m);
             } else {
-                for (int j = 0; j < m; ++j) { buf[j] = 0.0f; e[j] = 0.0f; }
+                for (int j = 0; j < m; ++j) buf[j] = 0.0f;
             }
             const float g = v.b.outG * v.vel * (1.0f + v.ampDev);
-            if (v.b.clipG > 0.0f) clipBlock(v, e, buf, m);   // CLIP: after the envelope and velocity, as CATHODE's; e now unity
             float y = v.last, pk = 0.0f;
-            int j = 0;
-            if (v.offN > 0) {   // the re-strike's fade
-                float off = v.off;
-                int32_t offN = v.offN;
-                for (; j < m && offN > 0; ++j) {
-                    y = g * e[j] * buf[j] + off;
+            if (v.stage >= kDecay && v.offN <= 0 && v.b.clipG <= 0.0f) {   // most of a note: its fall and the output in one pass
+                const bool falls = v.stage == kDecay;
+                const float s = falls && !v.oneShot ? P.sus : 0.0f, k = falls ? v.decayK : v.relK;
+                float x = v.env - s;
+                for (int j = 0; j < m; ++j) {
+                    x *= k;
+                    y = g * (s + x) * buf[j];
                     pk = fmaxf(pk, fabsf(y));
-                    off -= v.offStep;
-                    --offN;
                     buf[j] = y;
                     l[i + j] += y;
                 }
-                v.off = offN ? off : 0.0f; v.offN = offN;
-            }
-            for (; j < m; ++j) {
-                y = g * e[j] * buf[j];
-                pk = fmaxf(pk, fabsf(y));
-                buf[j] = y;
-                l[i + j] += y;
+                v.env = s + x;
+            } else {
+                float e[kCtl];
+                envBlock(v, P, e, m);
+                if (v.b.clipG > 0.0f) clipBlock(v, e, buf, m);   // CLIP: after the envelope and velocity, as CATHODE's; e now unity
+                int j = 0;
+                if (v.offN > 0) {   // the re-strike's fade
+                    float off = v.off;
+                    int32_t offN = v.offN;
+                    for (; j < m && offN > 0; ++j) {
+                        y = g * e[j] * buf[j] + off;
+                        pk = fmaxf(pk, fabsf(y));
+                        off -= v.offStep;
+                        --offN;
+                        buf[j] = y;
+                        l[i + j] += y;
+                    }
+                    v.off = offN ? off : 0.0f; v.offN = offN;
+                }
+                for (; j < m; ++j) {
+                    y = g * e[j] * buf[j];
+                    pk = fmaxf(pk, fabsf(y));
+                    buf[j] = y;
+                    l[i + j] += y;
+                }
             }
             if (r) for (int k = 0; k < m; ++k) r[i + k] += buf[k];   // a stereo caller gets the same signal (PRISM is kMono)
             v.last = y;
@@ -1366,7 +1382,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 PRISM_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool off = P.oscLevel <= 0.0f, o2 = !off && P.o2Level > 0.0f, ladder = filterOf(P) >= kLadder;
-    float c = 0.53f;   // the voice, its envelopes and the SVF
+    float c = 0.49f;   // the voice, its envelopes and the SVF
     if (ladder) c += P.ftype == kClassic ? 0.17f : 0.13f;
     if (P.ceil) c += 0.28f;
     if (P.drive > 0.0f) c += 0.15f;
