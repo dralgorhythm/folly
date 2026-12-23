@@ -21,7 +21,6 @@ struct Glide {
 };
 Glide gGlide;
 
-float spread(int k, float by) { const float at = (float)k * by; return at - floorf(at); }   // 0..1, each piece its own, evenly
 uint8_t toward(uint8_t at, float to, float share) {
     const float d = to * 255.0f - (float)at, step = d * share;
     return (uint8_t)(fabsf(d) < 2.0f || share >= 1.0f ? to * 255.0f : (float)at + (fabsf(step) < 1.0f ? (d < 0.0f ? -1.0f : 1.0f) : step));
@@ -52,19 +51,18 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         const uint32_t step = (to16 - from) / 8 > 1 ? (to16 - from) / 8 : 1;
         for (uint32_t i = from; i < to16 && i < n; i += step) { const int v = smp.data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
     };
-    float furthest = 0.0f;
-    for (int k = 0; k < m.count; ++k) furthest = spread(k, 0.618f) > furthest ? spread(k, 0.618f) : furthest;
+    const int hop = m.count % 5 ? 5 : 7;   // RND REV turns them round in an order that skips about
     for (int k = 0; k < m.count; ++k) {
         const uint32_t s0 = m.s[k].start, s1 = k + 1 < m.count ? m.s[k + 1].start : n;
         const int xa = (int)((float)s0 / (float)n * kWide), xb = k + 1 < m.count ? (int)((float)s1 / (float)n * kWide) : kWide, wide = xb - xa;
         if (wide < 1 || s1 <= s0) continue;
         const bool on = k == struck;
-        const float goal = on ? lit : 0.0f, turns = on && lit > 0.0f ? (flipped ? 1.0f : 0.0f) : inUnit((turned * (0.4f + furthest) - spread(k, 0.618f)) / 0.4f);
+        const float goal = on ? lit : 0.0f, turns = on && lit > 0.0f ? (flipped ? 1.0f : 0.0f) : inUnit(3.5f * turned - 2.5f * (float)(k * hop % m.count) / (float)(m.count > 1 ? m.count - 1 : 1));
         g.lit[k] = toward(g.lit[k], goal, goal * 255.0f > (float)g.lit[k] ? up : down);
         g.round[k] = toward(g.round[k], turns, up);
         const float glow = (float)g.lit[k] / 255.0f, way = (float)g.round[k] / 255.0f;
         // They lie on the water. RANDOM shakes them loose from the line, each its own way, and the one that plays is back in it
-        const float loose = (0.65f * random + 0.35f * sqrtf(random)) * (1.0f - 0.8f * glow) * (26.0f + 46.0f * spread(k, 0.382f)) * (k % 2 ? -1.0f : 1.0f) + 4.0f * lit * scenes::swaying(f.moves.runMs, 2200, 0.9f * (float)k);
+        const float loose = (0.65f * random + 0.35f * sqrtf(random)) * (1.0f - 0.8f * glow) * (26.0f + 0.18f * (float)(k * 98 & 255)) * (k % 2 ? -1.0f : 1.0f) + 4.0f * lit * scenes::swaying(f.moves.runMs, 2200, 0.9f * (float)k);
         const int mid = kRow + scenes::nearest(loose);
         const float amp = (108.0f + 26.0f * glow) / 32767.0f;
         const float per = (float)(s1 - s0) / ((float)wide * g.fills);

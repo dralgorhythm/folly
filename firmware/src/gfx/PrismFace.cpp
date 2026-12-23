@@ -122,15 +122,22 @@ float filterEnv(const PrismFaceIn& in) {
 
 uint32_t keyOf(const PrismFaceIn& in, uint32_t page) { return waveKey(page, in.v, px::kParams, in.banks ? in.banks->gen() + 1 : 0); }
 
-// The waves on show, on their way to those `make(to)` plays when `key` moves: a knob's click (another MODEL, a finer RATE) melts one wave into the
-// next, a third of what is left a picture. Another page's, and any that no hand is turning, are there at once.
-template <class Make> void waves(const PrismFaceIn& in, uint32_t page, uint32_t key, Make make) {
-    constexpr uint32_t kMeltMs = 400;
-    static Waves to;
-    if (to.key != key) { make(to); to.key = key; }
-    const bool melts = gWaves.key == page && in.turnMs < kMeltMs;
+// The waves on show are on their way to those the knobs make: a knob's click (another MODEL, a finer RATE) melts one wave into the next, a third of
+// what is left a picture. Another page's, and any that no hand is turning, are there at once.
+Waves gTo;
+uint8_t gMelts = 0;   // pictures left of it
+bool stale(const PrismFaceIn& in, uint32_t key) {   // true: make gTo again
+    constexpr uint32_t kTurnedMs = 1500;   // (a list knob's picture comes after the hand has rested: UiFrameState::late)
+    if (gTo.key == key) return false;
+    gTo.key = key;
+    gMelts = in.turnMs < kTurnedMs ? 12 : 0;
+    return true;
+}
+void melt(uint32_t page) {
+    const bool melts = gWaves.key == page && gMelts > 0;
+    if (gMelts) --gMelts;
     int8_t* const at = gWaves.a.y;
-    const int8_t* const goal = to.a.y;
+    const int8_t* const goal = gTo.a.y;
     static_assert(sizeof(Waves) == sizeof(uint32_t) + 3 * kCols + (sizeof(uint32_t) - 3 * kCols % sizeof(uint32_t)) % sizeof(uint32_t), "a, b and c lie side by side");   // count-ok: the three
     for (int i = 0; i < 3 * kCols; ++i) {   // count-ok: the three
         const int d = goal[i] - at[i];
@@ -281,16 +288,19 @@ void lightsFace(Canvas& cv, const PrismFaceIn& at0) {
     const scenes::Turn turn{in.turnMs, in.turnWay};
     const float o2 = fabsf(u01(v[px::O2_LEVEL])), sub = u01(v[px::SUB]);
     const uint32_t key = keyOf(in, 1u + ((uint32_t)(bend + 32) << 8));
-    waves(in, 1, key, [&](Waves& w) {
+    if (stale(in, key)) {
+        Waves& w = gTo;
         play(v, kFull, in.banks, 1.0f, w.a);
         if (o2 > 0.0f) play(v, kTwoAlone, in.banks, o2, w.b);
         if (sub > 0.0f) play(v, kSubAlone, in.banks, sub, w.c);
-        if (!bend) return;
-        const float ratio = powf(2.0f, (float)bend / 144.0f);
-        squeeze(w.a, ratio);
-        if (o2 > 0.0f) squeeze(w.b, ratio);
-        if (sub > 0.0f) squeeze(w.c, ratio);
-    });
+        if (bend) {
+            const float ratio = powf(2.0f, (float)bend / 144.0f);
+            squeeze(w.a, ratio);
+            if (o2 > 0.0f) squeeze(w.b, ratio);
+            if (sub > 0.0f) squeeze(w.c, ratio);
+        }
+    }
+    melt(1);
     // the run: from one side to the other and back while the lane sounds, on from where the last note left it
     constexpr int kWay = kWidth - kRun.w * kPx;
     const int gone = (int)((in.moves.runMs * 3 / 4) % (uint32_t)(2 * kWay * kGaits)), leg = gone % (2 * kWay), foxX = leg < kWay ? leg : 2 * kWay - leg;
@@ -353,13 +363,15 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
     const int16_t* v = in.v;
     const float o2 = fabsf(u01(v[px::O2_LEVEL])), sub = u01(v[px::SUB]);
     const uint32_t key = keyOf(in, 2);
-    waves(in, 2, key, [&](Waves& w) {
+    if (stale(in, key)) {
+        Waves& w = gTo;
         play(v, kOsc, in.banks, 1.0f, w.a);
         play(v, kTwoAlone, in.banks, 1.0f, w.b);
         if (sub > 0.0f) play(v, kSubAlone, in.banks, sub, w.c);
         if (v[px::RING] > 0 && !px::needs(v, px::RING))
             for (int i = 0; i < kCols; ++i) w.a.y[i] = (int8_t)iround((float)w.a.y[i] * (1.0f + u01(v[px::RING]) * ((float)w.b.y[i] / 127.0f - 1.0f)));
-    });
+    }
+    melt(2);
     const float tall = 1.0f + (float)v[px::OSC_LEVEL] / 600.0f;   // -60 dB: off
     const float swell = tall * swellOf(in);
     const scenes::Turn turn{in.turnMs, in.turnWay};
@@ -746,10 +758,12 @@ void modFace(Canvas& cv, const PrismFaceIn& in) {
 
 void gritFace(Canvas& cv, const PrismFaceIn& in) {
     const uint32_t key = keyOf(in, 4);
-    waves(in, 4, key, [&](Waves& w) {
+    if (stale(in, key)) {
+        Waves& w = gTo;
         play(in.v, kClean, in.banks, 1.0f, w.b);
         play(in.v, kFull, in.banks, 1.0f, w.a);
-    });
+    }
+    melt(4);
     Band lights[3];   // count-ok: the page's colour, green, violet
     nightLightsOf(in.acc, lights);
     curtain(cv, gWaves.a, lights, 3, 30, 78, scenes::Turn{in.turnMs, in.turnWay}, -1000, 0.0f, kMid, swellOf(in) * (float)kAmp);
