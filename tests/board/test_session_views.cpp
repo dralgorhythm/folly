@@ -96,6 +96,19 @@ int main() {
     }
     {
         Rig r;
+        makeDemo(*r.pj);
+        const std::vector<PartSeen> parts = playParts(r, board::PartTour::Slots);
+        int dearest = 0;
+        for (int i = 0; i < (int)parts.size(); ++i) {
+            int held = 0;
+            for (int l = 0; l < kLanes; ++l) for (const fx::lane::Record& k : board::slotLoad(i, l).rec) held += k.effect != core::kNoUnit && fx::lane::find(k.effect);
+            check(parts[i].playing && held <= cap::kLaneFxRunning && (held == 0) == (parts[i].name.rfind("NO SLOTS", 0) == 0), parts[i].name + ": plays, and holds what a song may");
+            dearest = std::max(dearest, held);
+        }
+        check(dearest == kLanes, "ten lanes with an effect each");
+    }
+    {
+        Rig r;
         board::makeChordsScene(*r.pj);
         int want = 0;
         for (const PartSeen& p : playParts(r, board::PartTour::Chords)) { want = p.name[0] - '0'; check(p.lanesOn == want + kLanes - 6, p.name + " are on"); }
