@@ -12,11 +12,10 @@
 #include "worlds/Registry.h"
 #include "core/Cold.h"
 #include "memory/FirstFast.h"
-#include "nemesis/dsp/ForkConfig.h"   // NEMESIS_FORK_FAST_DATA: the board
 
 namespace app {
 
-#ifdef NEMESIS_FORK_FAST_DATA
+#ifdef __arm__
 alignas(Sequencer) static uint8_t room[sizeof(Sequencer)];   // (.bss: RAM_D1)
 #else
 constexpr uint8_t* room = nullptr;
