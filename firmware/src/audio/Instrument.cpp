@@ -1380,7 +1380,7 @@ DBOY_COLD void Instrument::recolour() {
         lanes_->recolour(p, c, moved);
         if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = partGoal_[p] = laneGain(p, (laid >> engines::colour::LEVEL) & 1 ? c : sound(p).colour);
         if ((moved >> engines::colour::DUCK) & 1) fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : (float)c[engines::colour::DUCK] * 0.001f);
-        fx_.setStrip(p, c + engines::colour::LOW);
+        if (moved >> engines::colour::LOW) fx_.setStrip(p, c + engines::colour::LOW);   // (its four are the last)
     }
 }
 

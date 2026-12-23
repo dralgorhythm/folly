@@ -263,22 +263,22 @@ void FxSection::setInsertOn(int part, bool on) {
 }
 
 void FxSection::setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs]) {
-    strip_[part].set(v);
+    rack_->strip[part].set(v);
     wantStrip(part);
 }
 
 void FxSection::moveStrip(int part, const float by[lane::LaneStrip::kKnobs]) {
-    strip_[part].move(by);
+    rack_->strip[part].move(by);
     wantStrip(part);
 }
 
 void FxSection::wantStrip(int part) {
     const uint32_t bit = 1u << part;
-    if (strip_[part].running() && !(strips_ & bit)) strips_ |= bit;   // (it glides, whether the lane sounds or not: a silent one lands at the end of the block)
+    if (rack_->strip[part].running() && !(strips_ & bit)) strips_ |= bit;   // (it glides, whether the lane sounds or not: a silent one lands at the end of the block)
 }
 
 __attribute__((noinline)) void FxSection::playStrip(int p, float* l, float* r, int n) {
-    lane::LaneStrip& s = strip_[p];
+    lane::LaneStrip& s = rack_->strip[p];
     s.process(stripLaw_, l, r, n);
     if (!s.running()) strips_ &= ~(1u << p);
 }
@@ -338,7 +338,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     uint32_t heard = 0;
     for (int k = 0; k < nLive; ++k) heard |= 1u << live[k];
     for (uint32_t t = strips_ & ~heard; t; t &= t - 1) {   // a silent lane's knobs land, and its next hit finds nothing held
-        lane::LaneStrip& s = strip_[__builtin_ctz(t)];
+        lane::LaneStrip& s = rack_->strip[__builtin_ctz(t)];
         s.wake();
         if (!s.running()) strips_ &= ~(t & -t);
     }
@@ -473,7 +473,7 @@ void FxSection::clear() {
     duck_.reset();
     punch_.reset();
     tone_.reset();
-    for (lane::LaneStrip& p : strip_) p.clear();
+    for (lane::LaneStrip& p : rack_->strip) p.clear();
     grit_.reset();
     into_.snap(into_.tgt);
     for (int k = 0; k < cap::kAmpSlots; ++k) amp_[k].reset();
