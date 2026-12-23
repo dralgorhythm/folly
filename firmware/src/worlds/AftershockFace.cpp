@@ -9,6 +9,7 @@
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "worlds/Aftershock.h"
+#include "worlds/Mine.h"
 
 namespace worlds {
 namespace aftershock {
@@ -59,15 +60,15 @@ int scaleOf(const Stage& g, const uint8_t* k) {
 uint32_t chalkOf(const uint32_t* lanes, int ch, uint32_t accent) { return !lanes ? accent : lanes[ch] ? lanes[ch] : kFaint; }
 int channelOf(int echo) { return echo < kTail ? echo : (int)kTail; }
 
-// One flight's dotted arc, where the ball's middle goes; what the ball has flown is fainter.
-void arc(gfx::Canvas& c, const Stage& g, int xa, int xb, int h, int upTo, int& dabs) {
+// One flight's dotted arc, where the ball's middle goes; what the ball has flown is fainter. `mine`: the lane's colour, on a flight whose landing it hears.
+void arc(gfx::Canvas& c, const Stage& g, int xa, int xb, int h, int upTo, int& dabs, uint32_t mine) {
     int n = (xb - xa + 2 * h) / g.gap;
     if (n < 2) return;
     if (n > dabs) n = dabs;
     dabs -= n;
     for (int i = 1; i < n; ++i) {
         const int f = i * 1024 / n;
-        c.fill(A::snap(xa + (xb - xa) * i / n), A::snap(g.floor - g.r - lift(h, f)), A::kPx, A::kPx, kChalk, f < upTo ? 70 : 190);
+        c.fill(A::snap(xa + (xb - xa) * i / n), A::snap(g.floor - g.r - lift(h, f)), mine ? 2 * A::kPx : A::kPx, mine ? 2 * A::kPx : A::kPx, mine ? mine : kChalk, f < upTo ? 70 : mine ? 255 : 190);
     }
 }
 
@@ -101,7 +102,7 @@ void ball(gfx::Canvas& c, const Stage& g, int x, int y, uint32_t col) {
 }
 
 // `lanes`: a colour a channel (0: no lane plays it), or none for the small face, which is all accent.
-void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, const uint32_t* lanes) {
+void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, const uint32_t* lanes, int mine = kNoChannel, uint32_t lane = 0) {
     uint8_t k[kKnobs];
     for (int i = 0; i < kKnobs; ++i) k[i] = s.knobs[i] & 127;   // a copy: clamp everything derived from it
     const int px = scaleOf(g, k);
@@ -122,7 +123,7 @@ void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, cons
         const uint32_t v = echoVel(p, k);
         const int end = across(g, px, p.age + p.wait);
         if (end > g.x0 + g.span + g.r) break;
-        arc(c, g, x, end, height(g, px, p.vel, p.gap), flown ? 1025 : flying ? (at.gap - at.wait) * 1024 / at.gap : 0, dabs);
+        arc(c, g, x, end, height(g, px, p.vel, p.gap), flown ? 1025 : flying ? (at.gap - at.wait) * 1024 / at.gap : 0, dabs, v >= kFloor && channelOf(i) == mine ? lane : 0);
         if (v < kFloor) break;
         landing(c, g, end, channelOf(i), chalkOf(lanes, channelOf(i), accent), flown ? 90 : 230);
         p.age = (uint16_t)(p.age + p.wait);
@@ -165,7 +166,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const State& s = *static_cast<const State*>(in.st);
     constexpr Stage kBoard{129, 645, 393, 270, 15, 11, true};   // render.py's X0 and BASE, up to the cat
     if (s.flared < kPawTicks) paw(c, s.flared);
-    rolls(s, c, kBoard, in.accent, in.lane);
+    rolls(s, c, kBoard, in.accent, in.lane, in.channel, mineIn(in));
 }
 
 }   // namespace aftershock
