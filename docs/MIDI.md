@@ -91,7 +91,7 @@ itself stays where it was while you teach it.
 - **TEMP held**, a controller's moves go home on release like any knob's. UNDO takes a sweep back as one.
 - **To forget:** hold HARMONY, turn the knob, press the small ring.
 - One controller a knob, one knob a controller, 32 in all. They belong to the instrument, not the song, and are kept on the
-  card in `CATHODE/MIDI.TXT` (written once you stop). Delete the file to start over.
+  card in `MY FOLLY/MIDI.TXT` (written once you stop). Delete the file to start over.
 
 ## MORPH: a pedal into your last TEMP hold
 

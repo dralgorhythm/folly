@@ -3,7 +3,7 @@
 //
 //  - A thing is found by something HEARD that the player set going: a lane that already did it when the song came in does not count (`given_`).
 //  - It is told after STOP, never over the music.
-//  - It belongs to the instrument and not to a song: no load, UNDO or update takes it back. It is kept in CATHODE/FINDS.TXT.
+//  - It belongs to the instrument and not to a song: no load, UNDO or update takes it back. It is kept in MY FOLLY/FINDS.TXT.
 #pragma once
 
 #ifndef DBOY_FINDS
