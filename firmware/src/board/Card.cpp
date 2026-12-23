@@ -23,9 +23,6 @@
 #ifndef DBOY_SD_CLKDIV   // CMake (firmware/CMakeLists.txt, #70); the host tests build without it
 #define DBOY_SD_CLKDIV 5
 #endif
-#ifndef DBOY_KEEP_PLAYING   // the song kept while it plays
-#define DBOY_KEEP_PLAYING 0
-#endif
 
 namespace board {
 
@@ -46,9 +43,7 @@ static FIL gFile;                         // one, static, in AXI RAM (the SD DMA
 static FIL gSample;                       // the sample being read in pieces, over many passes of the main loop
 static FIL gExport;                       // an export stays open while the main loop goes on, and the card's other work with it
 static FIL gPack;                         // PRISM's card banks (BANKS.NPK): open from boot, read a bank at a time
-#if DBOY_KEEP_PLAYING
 static FIL gKeepFile;                     // the kept work, written in pieces while someone plays
-#endif
 alignas(32) static uint8_t gBuf[4096];    // read buffer for sample conversion
 
 namespace {
@@ -908,10 +903,8 @@ void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {
 
 
 namespace {
-#if DBOY_KEEP_PLAYING
 constexpr uint32_t kKeepBytes = 256u * 1024u;   // a full project is about 135 KB; a bigger one waits for the stop
 uint8_t* gKeepBytes = nullptr;
-#endif
 // The song as it will be in its file (SAVE, the keep at STOP): the card check's memory, which nothing uses between two checks. Every step and lock of
 // every Ground used is 176 KB (tests/storage/test_project_file_v10.cpp), which leaves some 80 KB for the names of its samples. A song past that is not saved.
 constexpr uint32_t kSongRoom = kClusterMapBytes;
@@ -1523,9 +1516,7 @@ void Card::allocateOnce() {
     gCheckMap = new uint8_t[kClusterMapBytes];
     gCheckFolders = new uint32_t[storage::kCardCheckFolders];
     gPhraseRead = new PhraseRead;
-#if DBOY_KEEP_PLAYING
     gKeepBytes = new uint8_t[kKeepBytes];
-#endif
 }
 
 int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped) {
@@ -1806,7 +1797,6 @@ SlotMark markFor(uint32_t generation, uint32_t bytes, uint32_t crc) {
 }
 }  // namespace
 
-#if DBOY_KEEP_PLAYING
 namespace {
 // writeSlot's steps, a piece a call
 struct KeepJob {
@@ -1936,11 +1926,6 @@ Card::Keep Card::keepSome() {
     dropKeep();
     return Keep::Failed;
 }
-#else
-bool Card::beginKeep(const Project&, const WorkPlace&, const SampleLib&) { return false; }
-void Card::dropKeep() {}
-Card::Keep Card::keepSome() { return Keep::Idle; }
-#endif
 
 bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const WorkPlace* at) {
     if (slot == kWorkSlot) dropKeep();

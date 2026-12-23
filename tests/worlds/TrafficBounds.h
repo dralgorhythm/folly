@@ -40,7 +40,7 @@ constexpr int kMinSameChannelGap = 6;
 // Longest silence of the whole world in Ring Road (no noise): one beat.
 constexpr int kRingSilenceTicks = 96;
 
-// Demo deputy's additions (docs/KERNEL_BOUNDS.md, reviewed 2026-12-21):
+// Demo deputy's additions (2026-12-21):
 // every world: Energy subset exact (ticks and channels), and each named reading moves >= kReadingMovePct of full scale over
 // 8 bars in at least one preset; Traffic: (1) free flow at Mischief 0 has TENSION exactly 0; (2) Rush Hour's SPREAD at
 // kJamMischief moves >= kReadingMovePct within every 8 bars; (3) velocity carries speed: mean velocity at LIMIT 5 is at least

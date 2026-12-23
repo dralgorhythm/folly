@@ -89,8 +89,8 @@ SECTIONS
     *(.text.startup .text.startup.*)
   } >FLASH
 
-  /* What is packed in flash and used from SDRAM (memory/Packed.h): every text, the tables that are read when something is chosen or loaded, and with
-     DBOY_PACKED_CODE some code. It is placed where it is used; tools/pack_image.py puts it, packed, behind the image. Before .text and .rodata, so they
+  /* What is packed in flash and used from SDRAM (memory/Packed.h): every text, the tables that are read when something is chosen or loaded, and
+     the code only the main loop runs. It is placed where it is used; tools/pack_image.py puts it, packed, behind the image. Before .text and .rodata, so they
      do not claim it. Nothing may read it before memory::unpack(), and no interrupt may name a table of it (tools/pack_image.py --check). */
   .packed :
   {

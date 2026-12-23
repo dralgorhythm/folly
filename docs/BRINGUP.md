@@ -53,9 +53,9 @@ frame that changes while it is read is torn, and it does not show the panel's ow
 
 Not one change's check but how it feels, for any session with ten minutes to spare:
 
-- **Knobs.** The ring with a line and a knob together, with one hand and with two. A fast spin through a folder of samples while the pattern plays: the knob feels free
+- **Knobs.** KNOBS (the ring with a line) and a knob together, with one hand and with two. A fast spin through a folder of samples while the pattern plays: the knob feels free
   and the audio does not glitch.
-- **Tracker** (STEP, right arrow). 16 px text at arm's length: is `C-4 100`, a sharp, a dimmed repeat readable? Hold OK and press the arrows around it: none is
+- **Tracker** (STEP, right arrow). 16 px text at arm's length: is `C-4 100`, a sharp, a dimmed repeat readable? Hold OK (three bars) and press the arrows around it: none is
   lost, a slow tap still counts, and the note does not move on letting go. At 240 BPM the playhead keeps up.
 - **Step locks.** Lock REVERB to full on one step of a dry lane: that step alone rings on. Listen for clicks at the step's edges. STOP in the middle of it: the send
   does not stay up.

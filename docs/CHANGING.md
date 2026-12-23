@@ -20,7 +20,7 @@ Then edit, build, and run the test in the row. An edit to one `.cpp` builds in s
 | An engine's knob | its enum in `engines/<Engine>.h`; a row of `kParamDefs` and a place on a `PageDef` in the `.cpp`. Append: files store the index, and `tests/core/ids/<engine>.ids` lists them | `engines_test_<engine>`, `param_ids`, `tools/engine_presets.py check` |
 | Add an engine, a World or an effect a lane can hold | an id in `core/Id.h`, a file, a row in the folder's `Registry.cpp` (effects: `kEffects` in `fx/lane/LaneFx.cpp`): the `add-a-kernel` skill has the rules and the tests it carries | `units` (it names what a new engine or World still lacks), its own test in `tests/engines`, `tests/worlds` or `tests/fx/lane_fx.cpp`, `core_id_lists` |
 | A picture that is no unit (a place, an effect's scene) | a number in `core/PictureId.h`, above every id there and in `core/Id.h`; its file in `tests/board/backdrops` by the same name | `core_id_lists` |
-| A World's preset | its enum in `worlds/<World>.h`, a `kPreset` row in the `.cpp`, inside the bounds in `docs/KERNEL_BOUNDS.md` | `worlds_test_<world>` |
+| A World's preset | its enum in `worlds/<World>.h`, a `kPreset` row in the `.cpp`, inside the bounds in `tests/worlds/<World>Bounds.h` | `worlds_test_<world>` |
 | Add a model to a shared effect (MIX's DELAY, REVERB, CHORUS) | a row at the end of its list in `fx/FxModels.h`, its enum and code in `fx/Fx<Effect>.*`, its drawing in `gfx/pages/FxScene.cpp` | the build stops at each place still missing one; `fx_models` |
 | A factory preset | `content/engines/presets.json`, then `python3 tools/engine_presets.py gen` | `tools/engine_presets.py check` (an `E4` line gives its loudness and the one its role wants) |
 | A card | `content/deck/cards.json`, then `python3 tools/deck.py gen` | `tools/deck.py check` |
@@ -37,7 +37,7 @@ The limits, and where to read what is left today. `docs/LEDGER.md` holds the num
 
 | Budget | Limit | Read it with |
 |---|---|---|
-| Processor, a voice | 1.4 units (u) for an average voice. The board has about 32 u (`cost::kVoiceBudget`, which the MIXER warns at) for everything that sounds together: voices, COLOUR on each busy lane, and the effects | An engine says its own in `cost()`; `arm_check.py` holds it to the emulator. An effect or a sampler voice is a line in `cost/CostTable.h`. `run_tests.py tests/build -R starters` prints every Starter's total |
+| Processor, a voice | 1.4 units (u) for an average voice. The board has about 32 u (`cost::kVoiceBudget`) for everything that sounds together: voices, COLOUR on each busy lane, and the effects | An engine says its own in `cost()`; `arm_check.py` holds it to the emulator. An effect or a sampler voice is a line in `cost/CostTable.h`. `run_tests.py tests/build -R starters` prints every Starter's total |
 | Processor, a block | a row's own count plus 3%, and never over its ceiling (LEDGER, "Kernels" and "Kernel ceilings") | `arm_check.py` |
 | Flash | the floor and the growth a pull request may add (LEDGER, "Regions"). For scale, linked on 2026-12-22: an engine 6 to 11 KB (PRISM 36), a World 3 to 8, an engine's scene 3 to 6 | the FLASH line of `arm_check.py` |
 | Fast memory | `cap::kVoiceBytes` a voice, `cap::kPatchBytes` a sound, `cap::kWorldBytes` a World (`core/Capacity.h`) | the unit's own test fails over it |

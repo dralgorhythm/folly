@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Packs what the firmware uses from SDRAM (.packed in firmware/platform's linker script: texts, rarely read tables, and with the option DBOY_PACKED_CODE
-some code) behind the firmware image, and checks it.
+"""Packs what the firmware uses from SDRAM (.packed in firmware/platform's linker script: texts, rarely read tables, and the code
+only the main loop runs) behind the firmware image, and checks it.
 
     tools/pack_image.py ELF            the build runs this: adds it, packed, to the end of the .bin beside ELF, and fails if that is more than the flash
     tools/pack_image.py ELF --check    fails when an interrupt can reach packed code or a packed table (it may cut in before the unpacking, and must not

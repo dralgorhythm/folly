@@ -146,7 +146,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      # A golden changed or the ledger loosened: the PR adds a line to docs/CHANGE_MANIFEST.md (audit B4).
+      # A golden changed or the ledger loosened: the PR adds a file to docs/manifest/ (audit B4).
       - name: Change manifest
         if: github.event_name == 'pull_request'
         run: python3 tools/check_manifest.py HEAD^1
@@ -175,7 +175,7 @@ jobs:
       fail-fast: false   # one push shows everything that is wrong
       matrix: { part: "${{ fromJSON(needs.changes.outputs.host_parts) }}" }
     # Pinned, not ubuntu-latest: the exact audio goldens hold for one g++ and one glibc (tests/audio/test_audio_golden.cpp). Bumping the
-    # image is a regenerate of tests/audio/golden with a line in docs/CHANGE_MANIFEST.md.
+    # image is a regenerate of tests/audio/golden with a file in docs/manifest/.
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
@@ -354,6 +354,9 @@ jobs:
       - name: The dearest block of each Starter this changed   # seconds a Starter (tools/board_cost.py); nothing when no song or kit changed
         if: github.event_name == 'pull_request'
         run: git diff --quiet HEAD^1 -- content/deck/cards.json content/kits/factory.json content/phrases/factory.json || python3 tools/board_cost.py --starters HEAD^1
+      - name: The dearest block of each card kit this changed   # about 25 seconds a kit; a preset counts with the kits that play it
+        if: github.event_name == 'pull_request'
+        run: git diff --quiet HEAD^1 -- content/kits/card.json content/engines/presets.json || python3 tools/board_cost.py --kits HEAD^1
       - name: Kernel instructions (QEMU)
         if: github.event_name != 'pull_request'
         run: python3 tools/qemu_kernels.py firmware/build --check --lag-warns && python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf --check && python3 tools/boot_check.py firmware/build/dboy_cathode.elf && python3 tools/pack_image.py firmware/build/dboy_cathode.elf --check && python3 tools/stack_check.py firmware/build/dboy_cathode.elf && python3 tools/sample_room.py firmware/build/dboy_cathode.elf
