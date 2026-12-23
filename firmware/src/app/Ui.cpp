@@ -757,7 +757,10 @@ void Ui::openPlace(const ViewRow& v) {
             break;
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
-        case Place::Memory: slot_ = undo_.beside.slot == kNoSlot ? cardSlots_.first() : undo_.beside.slot; setMode(Mode::ProjectM); break;   // on the song in memory
+        case Place::Memory:   // on the song in memory; a new one with work in it: on the new songs, where a save goes to an empty slot; none: on the first saved one
+            slot_ = undo_.beside.slot != kNoSlot ? undo_.beside.slot : edited() ? kNewRow : cardSlots_.first();
+            setMode(Mode::ProjectM);
+            break;
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
         case Place::Source: sourceMode_.setFace(SourceMode::SOURCE); setMode(Mode::Source); break;

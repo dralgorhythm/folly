@@ -346,7 +346,7 @@
   "SlotNotOurs": "SLOT HOLDS SOMETHING ELSE: ROW PICKS ANOTHER",
   "PresetNotSaved": "PRESET NOT SAVED",
   "NoPresetsHere": "NO PRESETS HERE",
-  "NotTheLoadedSong": "NOT THE LOADED SONG",
+  "NotTheLoadedSong": "TO NAME A SONG, LOAD OR SAVE IT FIRST",
   "CloseLockFirst": "CLOSE THE LOCK FIRST: TAP ITS STEP",
   "NameNeedsALetter": "NAME NEEDS A LETTER",
   "PresetGone": "PRESET TO REPLACE GONE",
