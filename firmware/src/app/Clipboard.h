@@ -31,6 +31,7 @@ struct GroundClip {
 // What a paste could not bring, or a player should hear about.
 struct Pasted {
     bool phrases = true;   // false: the table was full, and a lane is silent
+    bool effects = true;   // false: the song holds all it may, and a sound that came along left some of its own behind
     uint16_t took = 0;     // the lanes that had no sound here and took the one they were copied with
     bool other = false;    // a lane that plays has another sound here than there
 };
