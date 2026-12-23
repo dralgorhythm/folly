@@ -38,7 +38,7 @@ void putLaneEffect(Project& pj, int lane, int record, const fx::lane::Record& r)
 // The parts of those for a landing (app/KitSwap.h), which clears locks in the Grounds that can play before the main loop sees it land:
 void putKitSound(Sound& s, const Sound& in);                  // `in` onto `s`, keeping the lane's MIDI channel, note and mute
 LockLoss kitEngineLanes(const Project& pj, const Kit& k);     // the lanes whose engine and the records whose effect `k` changes
-void clearEngineLocks(Ground& g, LockLoss lanes);             // the locks those lost: one pass over the pool, however many lanes
+void clearEngineLocks(Ground& g, LockLoss lanes);             // the locks those lost, and the off marks of the effects: one pass over the pool, however many lanes
 
 // A kit swap on the bar (C07b): the main loop stages the kit and posts LandKind::KitSwap; the sequencer lands it on its step line. Each side
 // writes only its own counter. The staged kit is the interrupt's to read from the post until it has landed (posted == landed), so the main loop
