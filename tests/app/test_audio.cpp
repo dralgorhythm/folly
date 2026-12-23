@@ -537,6 +537,44 @@ struct InstRig {
     }
 };
 
+// How loud a song plays is heard with all its lanes (#1227): lanes the hand holds back, a solo or a BREAK don't change it, the song's own mutes do.
+static void testLoudWithAllLanes(SampleLib* lib) {
+    const int second = 44100 / 32;
+    constexpr uint32_t kFew = 7u << 7;   // the last three lanes alone play 1.3 dB quieter
+    const auto start = [&](InstRig& r) {
+        for (Sound& s : r.pj->sounds) s.mute = 0;
+        r.pj->loud = 0;
+        r.tp.playing = 1;
+        r.tp.playGen = 1;
+    };
+    InstRig r(lib);
+    start(r);
+    r.run(12 * second);
+    const int all = r.tp.song.loud;
+    ok(all > 0, "a song that plays says how loud it is");
+    const auto keeps = [&](const char* what) {
+        r.run(32 * second);
+        ok(abs(r.tp.song.loud - all) <= 1, std::string(what) + ": " + std::to_string(r.tp.song.loud) + ", was " + std::to_string(all));
+    };
+    for (int l = 0; l < kLanes; ++l) r.pj->sounds[l].mute = !(kFew >> l & 1);
+    keeps("three lanes left on for half a minute are not the song");
+    for (Sound& s : r.pj->sounds) s.mute = 0;
+    r.tp.solo = kFew;
+    keeps("nor is a solo of them");
+    r.tp.solo = 0;
+    r.tp.songMutes = r.tp.songMuted = (uint16_t)(0x3ff & ~kFew);
+    r.run(40 * second);
+    ok(r.tp.song.loud >= all + 4, "what the song's row mutes is: " + std::to_string(r.tp.song.loud));
+    for (const int known : {0, 77}) {   // muted from the start
+        InstRig t(lib);
+        start(t);
+        t.pj->loud = (uint8_t)known;
+        for (int l = 0; l < kLanes; ++l) t.pj->sounds[l].mute = !(kFew >> l & 1);
+        t.run(12 * second);
+        ok(known ? t.tp.song.loud == 0 : t.tp.song.loud > all, "never heard whole, it is taken only for a song nobody has measured: " + std::to_string(t.tp.song.loud));
+    }
+}
+
 // COLOUR turned under a held note: only COLOUR is worked out again, and it sounds as if the lane's patch had been made anew too.
 static void testColourTurned(SampleLib* lib) {
     const auto play = [&](bool patchToo) {
@@ -3785,6 +3823,7 @@ int main() {
     testSlotDownbeat(&lib);
     testKitLevelDownbeat(&lib, core::unit::Prism);
     testKitLevelDownbeat(&lib, core::unit::Sampler);
+    testLoudWithAllLanes(&lib);
     for (const uint8_t fxOff : {0, 0xFF}) {
         double high = 0;
         for (const int root : {45, 48, 52}) high = std::max(high, testKitCutsNoStep(&lib, fxOff, root));
