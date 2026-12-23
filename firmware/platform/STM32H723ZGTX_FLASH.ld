@@ -103,12 +103,15 @@ SECTIONS
     */src/app/Toasts.cpp.*(.rodata .rodata.*)
     */src/app/Bindings.cpp.*(.rodata.*kBindDescs*)
     */src/app/modes/*(.rodata .rodata.*)
+    */src/gfx/pages/*(.rodata .rodata.*)
+    */src/gfx/scenes/*(.rodata .rodata.*)
     */src/gfx/SplashArt.cpp.*(.rodata .rodata.*)
     */src/gfx/fonts/Fonts.cpp.*(.rodata.*_glyphs*)
     */src/engines/*(.rodata.*8kPresetsE)
     */src/board/Lcd.cpp.*(.rodata.*kNt35510Init*)
     *(.rodata.*3app10kParamRowsE .rodata.*6keymap5kCapsE .rodata.*6keymap7kBriefsE)
-    */src/app/Params.cpp.*(.rodata.*kPages*)
+    */src/app/Params.cpp.*(.rodata.*kPages* .rodata.*14kEnginePresetsE)
+    *(.rodata.*3app11kChordTypesE)
     *(.rodata.str* .rodata.*.str*)
     . = ALIGN(4);
     _epacked = .;
