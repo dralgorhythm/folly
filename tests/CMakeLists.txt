@@ -527,15 +527,19 @@ target_compile_options(card_kit PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # whatever reads them. Outside this build, tools/card_files.py asks for them. The tools write .made, the list of what they made, last.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(_repo ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(_card_python ${Python3_EXECUTABLE})
+if(DEFINED ENV{SLICES})   # one slice of the build (tools/ccache_slice.sh) links nothing, so there is no tool here to run
+  set(_card_python true)
+endif()
 file(GLOB _pack_tags CONFIGURE_DEPENDS ${_repo}/content/packs/*/Sample/*/TAGS.TXT)
 add_custom_command(OUTPUT ${_repo}/content/made/kits/.made
-    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:card_kit> PRESET_LAB=$<TARGET_FILE:preset_lab> ${Python3_EXECUTABLE} ${_repo}/tools/card_kits.py gen
+    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:card_kit> PRESET_LAB=$<TARGET_FILE:preset_lab> ${_card_python} ${_repo}/tools/card_kits.py gen
     DEPENDS card_kit preset_lab ${_repo}/content/kits/card.json ${_repo}/content/kits/factory.json ${_repo}/content/deck/cards.json ${_repo}/content/engines/presets.json
             ${_repo}/content/phrases/factory.json ${_pack_tags} ${_repo}/tools/card_kits.py ${_repo}/tools/starters.py ${_repo}/tools/engine_presets.py
             ${_repo}/tools/phrase_level.py ${_repo}/tools/kept.py ${_repo}/tools/prs.py ${_repo}/tools/sound_places.py
     VERBATIM)
 add_custom_command(OUTPUT ${_repo}/content/made/phrases/.made
-    COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${Python3_EXECUTABLE} ${_repo}/tools/phrases.py card
+    COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${_card_python} ${_repo}/tools/phrases.py card
     DEPENDS phrase_card ${_repo}/content/phrases/factory.json ${_repo}/content/deck/cards.json ${_repo}/tools/phrases.py
     VERBATIM)
 add_custom_target(card_kit_files DEPENDS ${_repo}/content/made/kits/.made)
