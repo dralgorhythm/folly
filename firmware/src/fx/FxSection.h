@@ -183,13 +183,13 @@ class FxSection {
     int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
-    lane::LaneRack* rack_ = nullptr;   // on the heap (SDRAM on the board)
     void wantStrip(int p);
     void playStrip(int p, float* l, float* r, int n);
     lane::LaneStrip strip_[kSounds];
     lane::LaneStrip::Law stripLaw_ = {};
     uint32_t strips_ = 0;   // a bit per lane: its strip has something to do
-    lane::LaneScope* scope_ = nullptr;   // there too
+    lane::LaneRack* rack_ = nullptr;   // made in init (LaneRack's operator new says where)
+    lane::LaneScope* scope_ = nullptr;   // on the heap (SDRAM on the board)
     bool scoped_ = false;
     uint32_t* laneLines_ = nullptr;
     int laneLinesN_ = 0;

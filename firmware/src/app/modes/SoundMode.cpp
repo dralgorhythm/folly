@@ -12,6 +12,7 @@
 #include "engines/ColourParams.h"
 #include "engines/ListenLaw.h"
 #include "engines/Prism.h"
+#include "engines/Points.h"
 #include "engines/Registry.h"
 
 #include <math.h>
@@ -78,9 +79,6 @@ void shownParams(const Ground& g, int pos, const Sound& so, int16_t* out, int n)
     for (int i = 0; i < n; ++i) out[i] = (int16_t)(pos >= 0 ? lockValue(g, pos, (uint8_t)i, so.params[i]) : so.params[i]);
 }
 
-// An engine whose own pages leave COLOUR+ no room under the COLOUR key (PRISM): a free knob on such a page is COLOUR's DRIFT.
-static bool noColourPlus(UnitId engine) { return faceOf(Place::Colour, engine, facesOf(Place::Colour, engine) - 1).page != kFaceColourDeep; }
-
 bool SoundMode::descKnob(int page, int arg, DescKnob& k) const {
     if (arg < 0 || arg >= cap::kPageKnobs) return false;
     Sound& so = const_cast<Panel&>(p_).sound();
@@ -97,11 +95,6 @@ bool SoundMode::descKnob(int page, int arg, DescKnob& k) const {
     if (!pages || !defs || enginePageOf(page) >= np) return false;
     const engines::PageDef& pg = pages[enginePageOf(page)];
     const uint8_t i = pg.knob[arg];
-    if (i == engines::kNoParam && pg.group == engines::Group::Colour && noColourPlus(so.engine)) {
-        constexpr int d = engines::colour::DRIFT;
-        k = DescKnob{&engines::colour::kParamDefs[d], &so.colour[d], kLockColour + d};
-        return true;
-    }
     if (i == engines::kNoParam || i >= nd || i >= cap::kSoundParams) return false;
     k = DescKnob{&defs[i], &so.params[i], i};
     return true;
@@ -124,8 +117,7 @@ bool SoundMode::describeDesc(int arg, Cell& c) const {
         const int s = k.def == &engines::colour::kParamDefs[sendA] ? 0 : 1;
         c.label.add(sendName(p_.project(), s));
     } else {
-        // (HIT DRIFT on an engine's own page: its GRIT has a DRIFT too, the pitch wander inside a note)
-        c.label.add(k.key == kLockColour + engines::colour::DRIFT && p_.ps.page != kFaceColourDeep ? "HIT DRIFT" : k.def->name);
+        c.label.add(k.def->name);
     }
     if (p_.sound().engine == core::unit::Prism && k.key < engines::prism::kParams) {   // a knob that waits for another is dim; a macro reads as what it does
         int16_t eff[engines::prism::kParams];
@@ -208,7 +200,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
         }
         case B::Param: {
             if (isDescFace(p_.ps.page)) return describeDesc(arg, c);
-            const int page = p_.ps.page;
+            const auto [page, arg] = pageKnob(p_.ps.page, bd.arg);
             const ParamDef& p = pageDef(page).p[arg];
             const int key = p_.lockKeyFor(page, arg);
             const bool locked = p_.lockHas(key);
@@ -221,7 +213,6 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             if (c.dis) c.why = Toast::NotOnThisPage;
             c.lock = locked;
             if (p.unit == Unit::Sample) p_.browser().cell(p_.pickFor(Panel::PickPage), c);
-            if (page == PG_MOD && (arg == 0 || arg == 2 || arg == 3) && p_.shownValue(PG_MOD, 1) == 0) c.idle = true;   // the LFO has no depth: its rate, destination and shape do nothing
             if (page == PG_LOOP) {
                 const int li = p_.curLaneIndex();
                 if (arg == LP_XFADE) {
@@ -300,7 +291,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
         case B::Param: {
             if (isDescFace(p_.ps.page)) return applyDesc(arg, d);
             Project& pj = p_.project();
-            const int page = p_.ps.page;
+            const auto [page, arg] = pageKnob(p_.ps.page, bd.arg);
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) { p_.pickTurn(p_.pickFor(Panel::PickPage), sg); return true; }
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
@@ -355,7 +346,7 @@ bool SoundMode::key(Key k) {
 
 bool SoundMode::gap(const Bind& bd, float& g) const {
     if (bd.id != B::Param) return false;
-    const int page = p_.ps.page, arg = bd.arg;
+    const auto [page, arg] = pageKnob(p_.ps.page, bd.arg);
     if (isDescFace(page)) {
         DescKnob k;
         if (!descKnob(page, arg, k) || descHi(*k.def) <= k.def->lo) { g = 0.0f; return true; }
@@ -376,11 +367,20 @@ bool SoundMode::gap(const Bind& bd, float& g) const {
 // The bar describe() sets on these knobs, without building the cell (Ui::knobPlace). Must track describe() above.
 // An open step lock's knob shows the step's value, which no listen has reached yet: no mark.
 float SoundMode::live(const Bind& bd) const {
+    if (bd.id == B::Param && isSamplerCutoff(p_.ps.page, bd.arg)) {
+        if (p_.lockPos() >= 0 || !app::moved(p_.sound().movers, cap::kMovers, 0)) return -1.0f;
+        return pageBar(pageDef(PG_SFLT).p[bd.arg], samplerCutoffNow(p_.shownValue(PG_SFLT, bd.arg)), p_.paramMin(PG_SFLT, bd.arg), p_.paramMax(PG_SFLT, bd.arg));
+    }
     DescKnob k;
     if (bd.id != B::Param || p_.ps.page < kFaceEngine || p_.lockPos() >= 0 || !descKnob(p_.ps.page, bd.arg, k)) return -1.0f;
     bool moved = false;
     const float v = heard(*k.def, k.key, *k.value, moved);
     return moved ? travelOf(*k.def, descHi(*k.def), (int)lroundf(v)) : -1.0f;
+}
+
+// The sampler's CUTOFF knob at `v`, where a mover has it now.
+int SoundMode::samplerCutoffNow(int v) const {
+    return clampi((int)lroundf((float)v + (float)engines::kSamplerPoints[0].by * p_.status().listenOut(p_.curSound(), 0)), 0, 127);   // count-ok: the knob's range
 }
 
 float SoundMode::heard(const core::ParamDef& def, int param, float v, bool& moved) const {
@@ -404,7 +404,7 @@ float SoundMode::bar(const Bind& bd) const {
             return bd.id == SlicePitch ? (s.pitch + 24) / 48.0f : s.level / 127.0f;
         }
         case B::Param: {
-            const int page = p_.ps.page, arg = bd.arg;
+            const auto [page, arg] = pageKnob(p_.ps.page, bd.arg);
             if (isDescFace(page)) {
                 DescKnob k;
                 if (!descKnob(page, arg, k)) return -1.0f;

@@ -101,6 +101,10 @@ void Stage::ridge(const uint8_t* h, const Paper& p, int base) {
         hi[x] = (int16_t)rows(y < top_[x] ? top_[x] : y);
     }
     seen(x0, x1, p.c, p.c);
+    if (!p.rim) {
+        for (int x = x0; x < x1; ++x) if (lo[x] < rows(top_[x])) top_[x] = (uint8_t)(lo[x] / kPx);
+        return;
+    }
     for (int x = x0; x < x1; ++x) {
         const int y = cut(x), thick = kBase - y > kFlat ? p.rim : 0, end = y + thick < top_[x] ? y + thick : top_[x];
         lo[x] = (int16_t)rows(y);

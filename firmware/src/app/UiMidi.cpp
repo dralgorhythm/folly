@@ -77,6 +77,7 @@ void Ui::readControllers() {
     char text[LearnedList::kTextMax];
     if (card_.readControllers(text, sizeof(text))) learned_.parse(text);
     readFinds();
+    readKnock();
 }
 
 // The knob is found by turning it: the one value a detent moves is the one a controller gets, and it goes back to where it was. A knob at its
@@ -85,7 +86,8 @@ KnobRef Ui::knobOf(const Bind& bd, int d, const char* name) {
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
     if (bd.id == B::Param && isSamplerPart(ps.sel) && lanePageIndex(ps.page) >= 0 && lockPos() < 0) {   // a sampler's knob is known without a turn, and one can move others
         LearnedSpot s;
-        const KnobRef k{KnobRef::Value, (uint8_t)ps.sel, (uint8_t)(lanePageIndex(ps.page) * kParamsPerPage + bd.arg), core::unit::Sampler};
+        const PageKnob at = pageKnob(ps.page, bd.arg);
+        const KnobRef k{KnobRef::Value, (uint8_t)ps.sel, (uint8_t)(lanePageIndex(at.page) * kParamsPerPage + at.param), core::unit::Sampler};
         return knobSpot(pj_, g, k, s) ? k : KnobRef{};
     }
     undo_.begin(clock_.nowMs());

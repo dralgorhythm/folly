@@ -263,6 +263,7 @@ void Ui::heardNow(int16_t* v, int n) const {
     ease_.to(v, n, 1u << 31 | (uint32_t)so.engine << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return i >= nd || isChoice(defs[i]); });
 }
 void Ui::easedPage(int16_t* v, int page) const {
+    for (int i = 0; tp_.playing && i < kParamsPerPage; ++i) if (isSamplerCutoff(page, i) && isSamplerPart(ps.sel)) v[i] = (int16_t)soundMode_.samplerCutoffNow(v[i]);
     ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
 }
 void Ui::easedFx(int16_t* v, int n, int view) const {
@@ -579,6 +580,7 @@ void Ui::turn(int enc, int detents) {
     if (showTook(kShowKnobs + enc, true)) return;
     ownSounds();
     touched();
+    guestGoes(true);
     shiftUse();
     endPeek();
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
@@ -681,6 +683,7 @@ void Ui::setMode(Mode m, int page) {
     if (ps.mode != m) toasts_.turned();
     ps.enterMode(m, page);
     mixHeld_ = 0;
+    oldLfo();
     dirty();
 }
 
@@ -702,6 +705,7 @@ void Ui::selectLane(int i) {
     if (ps.sel != i && ps.mode != Mode::Step) ps.cursor = ps.stepPage = 0;   // (STEP opens another lane at its first step; from lane to lane on STEP the place stays)
     ps.sel = i;
     fixPage();
+    oldLfo();
     dirty();
 }
 
@@ -907,6 +911,7 @@ void Ui::keyDown(Key k) {
     }
     ownSounds();
     touched();
+    guestGoes(true);
     settle();
     const Key peeked = peek_;
     endPeek();

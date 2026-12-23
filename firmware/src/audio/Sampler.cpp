@@ -415,7 +415,7 @@ static constexpr int kModEvery = 32;
 void Sampler::modulate(Voice& v) {
     const SampleHit& h = v.h;
     const float sec = kModEvery / (float)sr_;
-    float semis = 12.0f * bend_, cut = wheel_ * h.wheelAmt + pressure_ * h.pressAmt, amp = 1.0f;
+    float semis = 12.0f * bend_, cut = cut_ + wheel_ * h.wheelAmt + pressure_ * h.pressAmt, amp = 1.0f;
     if (h.lfoDepth > 0.0f) {
         v.lfoPhase += h.lfoHz * sec;
         if (v.lfoPhase >= 1.0f) v.lfoPhase -= 1.0f;
@@ -607,8 +607,8 @@ const Sampler::RenderFn Sampler::kRender[] = {
 };
 
 void Sampler::renderVoice(Voice& v, float* left, float* right, int frames) {
-    // The bend, MOD WHL and AFTERT: with all at 0 (and the pitch and the cutoff back where they left them) modulate changes nothing, so the hit plays the still loop
-    const bool wheel = wheel_ * v.h.wheelAmt + pressure_ * v.h.pressAmt != 0.0f || v.cutMul != 1.0f || bend_ != 0.0f || v.stepMul != 1.0;
+    // The bend, a mover on CUTOFF, MOD WHL and AFTERT: with all at 0 (and the pitch and the cutoff back where they left them) modulate changes nothing, so the hit plays the still loop
+    const bool wheel = cut_ + wheel_ * v.h.wheelAmt + pressure_ * v.h.pressAmt != 0.0f || v.cutMul != 1.0f || bend_ != 0.0f || v.stepMul != 1.0;
     wheelOn_ = wheel;
     if (v.cutShort && (v.stage == 1 || (v.h.mode == 1 && v.stage > 0 && v.stage < 4)) && (v.h.reverse ? v.pos - v.h.start : v.h.end - v.pos) <= v.tail) v.stage = 5;   // (to the block: the voice loop asks for a one-shot alone)
     const int loop = v.kind & kFine ? 3 : v.kind & kGrit ? 2 : v.kind & kLoop;   // (its place in kRender; not inside the call: gcc's sanitizer misreads that)

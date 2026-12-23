@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "app/Ui.h"
+#include "fx/lane/LaneFx.h"
 
 // What a board session plays to load the audio (board/Session.h LoadSongs, LoadChords, LoadMoves): one part after another, each with a line of its own in
 // NEMDIAG.TXT. Like the view tour (board/SessionViews.h) it works the panel, so a host test walks it (tests/board/test_session_views.cpp).
@@ -13,7 +14,8 @@ class PartTour {
     // Moves: what a player does in the middle of a song that costs the most, first on the full mix, then on the demo.
     // AtOnce: every knob a song can hold gliding on ten busy lanes, then the MORPH pedal sweeping as many again as TEMP can hold: the dearest a player can ask for.
     // Vending, Mirror: the two heaviest Starters, every lane on; one song a run, so the run's split by lane and effect is that song's.
-    enum Kind : uint8_t { Songs, Chords, Moves, AtOnce, Vending, Mirror };
+    enum Kind : uint8_t { Songs, Chords, Moves, AtOnce, Vending, Mirror, Slots };
+    // Slots: a lane's own effects (fx/lane/LaneFx.h) over the scene as it plays, one kind at a time and then on more lanes: slotLoad().
     explicit PartTour(Kind k) : kind_(k) {}
     static int count(Kind k);
 
@@ -21,6 +23,7 @@ class PartTour {
     bool step(app::Ui& ui, app::Project& pj, app::Transport& tp, uint32_t now);
     bool started() const { return started_; }   // this pass opened a part: what is measured starts here
     const char* name() const;
+    int at() const { return at_; }
     bool done() const { return at_ >= count(kind_); }
 
    private:
@@ -30,6 +33,10 @@ class PartTour {
     uint32_t from_ = 0;
     int steps_ = 0;
 };
+
+// What part `part` of Slots puts on lane `lane`; WET at a half, so an effect and its lane are both heard. The runner lays it on the instrument: no
+// key does yet.
+fx::lane::Settings slotLoad(int part, int lane);
 
 // The cards of Moves' CARDS, by id: the one that closes every filter, and the two that replay every lane
 inline constexpr uint16_t kDearCard[] = {19, 53, 54};
