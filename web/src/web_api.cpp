@@ -827,7 +827,7 @@ EMSCRIPTEN_KEEPALIVE void wb_tracker_note(int offset) {
         was = now;
     }
 }
-EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) { W->ui->turn(enc, detents < -64 ? -64 : detents > 64 ? 64 : detents); }
+EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) { W->ui->handTurn(enc, detents < -64 ? -64 : detents > 64 ? 64 : detents); }
 EMSCRIPTEN_KEEPALIVE uint32_t wb_revision() { return W->ui->revision(); }
 static uint16_t stripBuf[gfx::kWidth * 24];
 static void stripToRgba(uint8_t* rgba, int y0, int rows) {
