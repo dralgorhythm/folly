@@ -144,6 +144,7 @@ void MixPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindin
 }
 
 // DELAY's TIME as it is heard: a step lock's, else the song's
+int MixPages::tempo() const { return bpmOf(p_.project(), p_.pattern()); }
 static DelayTime timeNow(const FxMode& fx) { return {(int16_t)fx.shown(delay(0)), (int16_t)fx.shown(delay(1))}; }
 
 bool MixPages::describe(const Bind& b, int i, Cell& c) const {
@@ -165,7 +166,7 @@ bool MixPages::describe(const Bind& b, int i, Cell& c) const {
         c.label.add("TIME");
         if (t.mode) formatFx(c.value, fxDef(FX_DELAY, 0), t.mode);
         else formatFx(c.value, fxDef(FX_DELAY, 1), t.time);
-        c.bar = delayTimeBar(t);
+        c.bar = delayTimeBar(t, tempo());
         return true;
     }
     if (!fx_.describe(b, c)) return false;
@@ -207,7 +208,7 @@ void MixPages::turnPreset(int d) {
 }
 
 void MixPages::turnTime(int d) {
-    const DelayTime was = timeNow(fx_), to = delayTimeTurned(was, d);
+    const DelayTime was = timeNow(fx_), to = delayTimeTurned(was, d, tempo());
     if (to.time != was.time) fx_.put(delay(1), to.time);
     if (to.mode != was.mode) fx_.put(delay(0), to.mode);
 }
@@ -217,8 +218,8 @@ bool MixPages::gap(const Bind& b, float& g) const {
     if (b.id == Model) { g = 1.0f / (float)(models() - 1); return true; }
     if (b.id == Time) {
         const DelayTime t = timeNow(fx_);
-        g = delayTimeBar(delayTimeTurned(t, 1)) - delayTimeBar(t);
-        if (g <= 0.0f) g = delayTimeBar(t) - delayTimeBar(delayTimeTurned(t, -1));
+        g = delayTimeBar(delayTimeTurned(t, 1, tempo()), tempo()) - delayTimeBar(t, tempo());
+        if (g <= 0.0f) g = delayTimeBar(t, tempo()) - delayTimeBar(delayTimeTurned(t, -1, tempo()), tempo());
         return true;
     }
     return fx_.gap(b, g);
@@ -227,7 +228,7 @@ bool MixPages::gap(const Bind& b, float& g) const {
 float MixPages::bar(const Bind& b) const {
     if (b.id == Model) return (float)model() / (float)(models() - 1);
     if (b.id == Preset) return preset() < 0 ? 0.0f : (float)preset() / (float)(presets() - 1);
-    if (b.id == Time) return delayTimeBar(timeNow(fx_));
+    if (b.id == Time) return delayTimeBar(timeNow(fx_), tempo());
     return fx_.bar(b);
 }
 

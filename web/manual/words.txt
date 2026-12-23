@@ -198,7 +198,7 @@ DEPTH: Scales every lane's PUMP at once.
 PUMP: How far the lane you picked goes down.
 
 [MIX EFFECT A]
-TIME: The time between echoes: the lengths that follow the tempo, then free time.
+TIME: The time between echoes, short to long. The lengths that follow the tempo stand between the shortest free times and the longest.
 FEEDBACK: How many times the echo comes back.
 TONE: How bright the echoes are.
 SPREAD: How wide the echoes sit.
