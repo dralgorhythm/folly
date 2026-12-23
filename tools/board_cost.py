@@ -46,7 +46,7 @@ STARTER_MOST = 65          # % of a block, no effect added: over about 70 the lo
 STARTER_MORE = {"VENDING MACHINE": 72}   # what a song may take instead, and why: ten lanes at 160 BPM, half of them PRISM, and it is what rings that costs, not what starts
 
 KIT_SONGS = ("S01", "S12")   # PORCH LIGHT and VENDING MACHINE: chords in every pad lane, and the most notes a second
-WATCHED = ("FULL MIX", "MIRROR BALL", "VENDING MACHINE", ("TAPE CHASE", "S17"))   # everything at once, the two dearest Starters' kinds, and a card kit over its Starter
+WATCHED = ("FULL MIX", "MIRROR BALL", "VENDING MACHINE", ("TAPE CHASE", "S17"))   # everything at once, two full Starters, and a card kit over its Starter
 RISE = 2                   # points of a block: a new layout of the code alone moves a song by about one
 KIT_MOST = 100 * LATE      # % of a block: a player lays any kit over any song, and what a Starter's own limit leaves for effects a kit has already spent
 
@@ -281,7 +281,7 @@ def watch(board, tmp, path):
         if now > 100 * LATE:
             late.append(f"{name} ({now:.1f}%)")
     if late:
-        sys.exit(f"over {100 * LATE:.0f}% of a block, so sound drops: {', '.join(late)}. tools/board_cost.py --why says what the block waits for")
+        sys.exit(f"over {100 * LATE:.0f}% of a block, so one would come late: {', '.join(late)}. tools/board_cost.py --why says what the block waits for")
     json.dump(new, open(path, "w"), indent=1)
 
 
