@@ -532,6 +532,26 @@ void leanRecTests() {
     }
 }
 
+// A tap on any step of a Ground that plays round is recorded there, on the last step too, whose place has gone round when it comes
+void recEveryStepTests() {
+    for (const int bars : {1, 2}) {
+        Run t([&](app::Project& pj) { blank(pj); pj.bpm = 120; pj.swing = 0; pj.grounds[0].bars = (uint8_t)bars; });
+        t.tp.playing = 1;
+        t.tp.playGen = t.tp.playGen + 1;
+        const int steps = bars * 16;
+        for (int k = 0; k < 2 * steps; ++k) {
+            const uint64_t tap = (uint64_t)((k * kStep + 6) * kLeanTick);
+            for (; t.sink.now < tap + 64; t.sink.now += 32) {
+                if (tap / 32 * 32 == t.sink.now) { app::LiveHit h{}; h.lane = 0; h.vel = 100; h.frame = (uint16_t)(tap % 32); h.rec = 1; t.tp.live.push(h); }
+                t.seq->process(32, (uint32_t)(t.sink.now * 1000 / kRate));
+            }
+            app::RecHit got{};
+            const bool any = t.tp.recorded.pop(got);
+            CHECK(any && got.place == k % steps && got.micro >= 5 && got.micro <= 7, "%d bars, step %d: %s to step %d, %d ticks off", bars, k, any ? "recorded" : "lost, not recorded", got.place, got.micro);
+        }
+    }
+}
+
 // A sampler loop in SYNC leans late; its slices are not known a step ahead, so an early lean leaves it where it is
 void leanSyncTests() {
     auto build = [](app::Project& pj, int lean) {
@@ -716,6 +736,7 @@ int main() {
     aheadTests();
     leanTests();
     leanRecTests();
+    recEveryStepTests();
     accentTests();
     leanSyncTests();
     printf("%s\n", fails ? "FAILED" : "steps ok");

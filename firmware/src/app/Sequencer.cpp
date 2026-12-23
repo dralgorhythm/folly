@@ -257,8 +257,11 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
     const double into = s1 > s0 ? ((double)at - s0) / (s1 - s0) : 0.0;
     const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5)) - head(li).lean;   // (less the lane's LEAN, which it will be played with)
     const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
-    const int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);           // (pstep is one past the step played)
-    if (ps < 0) return;
+    int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);                 // (pstep is one past the step played)
+    if (ps < 0) {   // on the last step of a pass: the place has gone round already
+        if (!groundPass_) return;   // (to another Ground: the tap was the last one's)
+        ps += groundLen();
+    }
     // played ahead of its line, it is the lane's next step from now on, and has sounded: the line skips it (not a lane whose steps it isn't written to,
     // nor over a song, nor the first step of a Ground that waits)
     const LaneHead& h = head(li);
