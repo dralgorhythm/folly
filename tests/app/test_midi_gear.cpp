@@ -17,6 +17,7 @@
 #include "audio/Instrument.h"
 #include "audio/Sounds.h"
 #include "midi/ControlMap.h"
+#include "../play/WorldProjects.h"
 
 using namespace app;
 using namespace laneed;
@@ -452,6 +453,30 @@ static void recorded() {
     ok(!stepOn(stepAt(r.pj->grounds[0], 8, 9)), "and with REC off nothing is written");
 }
 
+// A pad or a key over MIDI on the lane a World follows: the World answers it, as it answers the lane's own key.
+static void worldHears() {
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "LISTENS", 0, 120);
+    for (auto st : laneEd(*a, 0, 0).st) st.ov = 0;
+    Ground& g = a->grounds[0];
+    g.rest = EN_PEAK;
+    play::setWorld(g, 0, core::unit::Aftershock);
+    g.worlds[0].hear = 7;
+    play::tap(g, 1, 0, 0);
+    a->sounds[1].midiCh = 3;   // (its hits go down the cable, to be counted)
+    a->sounds[7].midiCh = 10;
+    for (bool played : {false, true}) {
+        Rig r(*a);
+        r.key(Key::Play);
+        r.to(5);
+        if (played) { r.send(midi::Type::NoteOn, 9, 60, 100); r.blocks(4); r.send(midi::Type::NoteOff, 9, 60, 0); }
+        r.to(14);
+        int n = 0;
+        for (const Follower::Note& x : r.f.notes) n += x.ch == 2;
+        ok(played ? n > 0 : n == 0, std::string("Aftershock ") + (played ? "answers a pad over MIDI: " : "is silent while nobody plays: ") + std::to_string(n) + " hits");
+    }
+}
+
 int main() {
     projectFileInit();
     slicerInit();
@@ -462,6 +487,7 @@ int main() {
     cablePulled();
     keyboard();
     recorded();
+    worldHears();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
