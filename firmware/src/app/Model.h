@@ -9,6 +9,7 @@
 #include "app/Mover.h"
 #include "app/Params.h"
 #include "app/Roles.h"
+#include "app/SampleLib.h"
 #include "app/Theory.h"
 #include "core/Capacity.h"
 #include "core/capacity/Movers.h"
@@ -603,7 +604,7 @@ const SliceMap* findSlices(const Project& pj, int sample);   // the sample's sli
 SliceMap* sliceMapFor(Project& pj, int sample);              // ... a map for it: its own, a free one, or one of a sample nothing plays (nullptr: all in use)
 const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey);
 LoopFit* loopFitFor(Project& pj);                            // an entry to fill: a free one, or one no sampler sound asks for (nullptr: all in use)
-void samplesUsed(const Project& pj, bool* used, int count);  // every sample a sound (core::playsSample) or a step's sample lock names: used[i] for i < count
+void samplesUsed(const Project& pj, SampleSet& used, int count);  // every sample a sound (core::playsSample) or a step's sample lock names: used[i] for i < count
 // A sampler lane whose sample was just picked and is still on its way plays the one it had (SampleItem::standIn). lastHad: what each lane last had in
 // memory, + 1 (0: nothing in this song)
 void keepLanesSounding(const Project& pj, SampleLib& lib, int16_t lastHad[cap::kLanes]);
