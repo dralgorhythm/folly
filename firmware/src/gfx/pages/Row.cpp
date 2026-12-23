@@ -4,6 +4,7 @@
 #include "app/LaneTrack.h"
 #include "app/Row.h"
 #include "app/RowEdit.h"
+#include "engines/Registry.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
 
@@ -67,6 +68,21 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
             if (c == ph) cv.fill(hx - 2, y - 2, kHole + 4, kHole + 4, kCardInk, 255, 5);   // sounding now: ringed in ink
             cv.fill(hx, y, kHole, kHole, old ? mix(col, paper, 110) : out ? mix(col, paper, 90) : col, 255, 4);
         }
+    }
+}
+
+// The knob a run turns, over the bar on the sheet that starts at step `first`: as high as the knob stands on each step, once the run has begun
+void drawRun(Canvas& cv, const Project& pj, int slot, int run, int x, uint32_t first) {
+    const app::SongKnob k = app::knobOf(pj.moves.v[run]);
+    const app::KnobRange r = app::knobRange(k, engines::paramsOf);
+    const bool lane = k.kind != app::MoveKind::Fx && k.kind != app::MoveKind::World && k.kind != app::MoveKind::Energy && k.at < cap::kLanes;
+    const int wide = r.hi - r.lo, tall = cap::kLanes * kRowH - 6;
+    for (int c = 0; c < kSteps; ++c) {
+        const app::KnobNow now = app::knobNow(pj.moves, slot, k, first + (uint32_t)c, r.jumps);
+        if (!now.moved) continue;
+        const int h = wide > 0 ? clampi((now.from - r.lo) * tall / wide, 0, tall) : 0, cx = x + kGridX + c * kColW, y = kGridY + tall - h;
+        cv.fill(cx, y, kColW, h + 6, lane ? kPartHex[k.at] : kCardInk, 90);
+        cv.fill(cx, y, kColW - 1, 4, kCardInk, 255, 2);
     }
 }
 
@@ -155,7 +171,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     for (int s = 0; s < n; ++s) total += slotSteps(s);
     const bool changes = ui.onChanges() && !made && !would;
     if (changes) {
-        const int in = app::rowSlotEvents(pj, cur);
+        const int in = app::rowItems(pj, cur);
         if (in) t.num(in);
         else t.add("NO");
         t.add(in == 1 ? " CHANGE IN SLOT " : " CHANGES IN SLOT ").num(cur + 1);
@@ -180,8 +196,9 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int x0 = kX + (int)((uint64_t)at * kW / total), x1 = kX + (int)((uint64_t)(at + steps) * kW / total);
         const int w = x1 - x0 - 2 > 6 ? x1 - x0 - 2 : 6;   // count-ok: pixels
         const bool on = live && f.tp.playRow == s;
-        const int pick = s == cur && !round ? ui.rowChange() : -1;   // the change picked: its bar is on the sheet, unless the song is in this slot
-        const uint32_t ps = pick >= 0 && pj.rowEvents[pick].step < steps ? pj.rowEvents[pick].step : 0;
+        const app::RowItem it = s == cur && !round ? ui.rowPicked() : app::RowItem{};   // the change picked: its bar is on the sheet, unless the song is in this slot
+        const int pick = it.run ? -1 : it.at, run = it.run ? it.at : -1;
+        const uint32_t from = pick >= 0 ? pj.rowEvents[pick].step : run >= 0 ? pj.moves.v[run].step : 0, ps = from < steps ? from : 0;
         const int pass = on ? sl.times - f.tp.repLeft : (int)(ps / gl);
         const int step = on && f.tp.shownStep >= 0 ? (int)((uint32_t)f.tp.shownStep % gl) : (int)(ps % gl), bar = step / kSteps;
         cv.fill(x0, kY, w, kH, on ? kCardStock : kCardLine, 255, 3);
@@ -231,6 +248,12 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 }
                 cv.stroke(cx, kGridY - 7, kColW + 1, cap::kLanes * kRowH + 9, 2, kCardInk, false, 255, 4);
             }
+        }
+        if (run >= 0) {   // a knob's: how long it turns on the strip, and its way over the sheet
+            const uint32_t to = pj.moves.v[app::rowRunEnd(pj.moves, run) - 1].step;
+            const int a = x0 + (int)((uint64_t)ps * (uint32_t)w / steps), b = x0 + (int)((uint64_t)(to < steps ? to : steps - 1) * (uint32_t)w / steps);
+            cv.fill(a - 1, kY + kH, b - a + 5, 5, acc, 255, 2);
+            if (seen) drawRun(cv, pj, s, run, x, first);
         }
         at += steps;
         if (round || sl.ground == dealt) {

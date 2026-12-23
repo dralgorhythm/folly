@@ -3,8 +3,10 @@
 
     tools/board_cost.py [FIRMWARE_BUILD] [--blocks N]        a table: every Starter, the demo song, the stress song and the full mix
     tools/board_cost.py [FIRMWARE_BUILD] --rows 0 1 15       the same for a few of them, under a minute
-    tools/board_cost.py [FIRMWARE_BUILD] --slots 3           ... with CRUSH, DELAY and ROOM in the slots of that many lanes
-    tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code and which data the caches missed in one block (rows and blocks as printed)
+    tools/board_cost.py [FIRMWARE_BUILD] --slots 3           ... with CRUSH, DELAY and ROOM in the slots of that many lanes, WET at a half
+    tools/board_cost.py [FIRMWARE_BUILD] --slots 4 --fx AMP ROOM ROOM --control --blocks 40000    ... or others, and as a player hears it: the load
+                                                             control on, how many blocks came late all the same, and how much of the effects was left
+    tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code ran and waited, and for which data, in one block (rows and blocks as printed)
     tools/board_cost.py [FIRMWARE_BUILD] --itcm [BYTES]      add up to BYTES (16 KB) of the functions that waited most for flash, a byte, over all of
                                                              them to firmware/platform/itcm_functions.ld (after tools/gen_itcm.py's own pick)
 
@@ -46,15 +48,15 @@ def layout():
 
 
 class Board:
-    def __init__(self, build, tmp):
+    def __init__(self, build, tmp, harness="board.cpp"):
         cxx = qk.firmware_command(build)
         cpu = [a for a in cxx if a.startswith(("-mcpu", "-mthumb", "-mfpu", "-mfloat-abi"))]
         at = lambda name: os.path.join(tmp, name)
         open(at("board.ld"), "w").write(layout())
         open(at("start.cpp"), "w").write(qk.START)
         subprocess.run(["gcc", "-O2", "-shared", "-fPIC", os.path.join(qk.HARNESS, "boardmem.c"), "-o", at("boardmem.so")], check=True)
-        for src, obj in ((at("start.cpp"), "start.o"), (os.path.join(qk.HARNESS, "board.cpp"), "board.o")):
-            subprocess.run([*cxx, "-w", "-c", src, "-o", at(obj)], check=True)
+        for src, obj in ((at("start.cpp"), "start.o"), (os.path.join(qk.HARNESS, harness), "board.o")):
+            subprocess.run([*cxx, "-w", "-I", qk.HARNESS, "-c", src, "-o", at(obj)], check=True)
         self.elf = at("board.elf")
         subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections,--wrap=_sbrk", "-L", os.path.join(qk.ROOT, "firmware/platform"),
                         "-T", at("board.ld"), at("start.o"), at("board.o"), "-Wl,--start-group", *qk.objects(build), "-Wl,--end-group", "-lm",
@@ -76,7 +78,10 @@ class Board:
     def run(self, args, plugin=None):
         cmd = ["qemu-system-arm", "-M", "mps2-an500", "-nographic", "-monitor", "none", "-icount", f"shift={qk.SHIFT}", "-semihosting-config",
                ",".join(["enable=on,target=native,arg=board", *(f"arg={a}" for a in args)]), "-kernel", self.elf]
-        return subprocess.run(cmd + (["-plugin", plugin] if plugin else []), capture_output=True, text=True, timeout=1200, check=True).stdout
+        p = subprocess.run(cmd + (["-plugin", plugin] if plugin else []), capture_output=True, text=True, timeout=1200)
+        if p.returncode:
+            sys.exit(f"qemu exited {p.returncode}\n{p.stdout[-2000:]}{p.stderr}")
+        return p.stdout
 
     def name(self, a):
         i = bisect.bisect_right(self.symbols, (a, 1 << 40, "")) - 1
@@ -108,37 +113,49 @@ def room(blocks, ahead):
     return lo
 
 
-def table(board, blocks, rows, slots):
+def lane_effects(names):
+    """--fx's names as core/Id.h's numbers, three of them, an empty slot being 0."""
+    ids = {n.upper(): i for n, i in re.findall(r"constexpr UnitId Lane(\w+) = (\d+);", open(os.path.join(qk.ROOT, "firmware/src/core/Id.h")).read())}
+    if wrong := [n for n in names if n not in ids]:
+        sys.exit(f"no lane effect {', '.join(wrong)}: {', '.join(ids)}")
+    return ([ids[n] for n in names] + [0, 0, 0])[:3]
+
+
+def table(board, blocks, rows, slots, control):
     rows = rows or range(int(board.run([]).split()[0]))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        played = list(pool.map(lambda r: board.run([r, r + 1, blocks, slots], board.plugin), rows))
-    print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'today':>5} {'ahead':>5}   % of a block")
+        played = list(pool.map(lambda r: board.run([r, r + 1, blocks, *slots, control], board.plugin), rows))
+    print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'today':>5} {'ahead':>5}   % of a block" + (" | late, rungs, own effects left" if control else ""))
     for r, out in zip(rows, played):
-        if out.count("\n") < 2:
+        if out.count("\n") < 3:
             sys.exit(f"row {r} did not play to its end")
-        song, took = out.splitlines()[:2]
+        song, took, held = out.splitlines()[:3]
         name, *parts = song[5:].split("|")
         took = [int(x, 16) * 16 for x in took.split()[1:]]
         share = lambda c: 100 * c / BLOCK
         lanes, sampler, fx, reverb, seq = (share(float(p.split()[1])) for p in parts)
         most = max(range(len(took)), key=took.__getitem__)
         print(f"{r:>3} {name:<17} {share(sum(took) / len(took)):5.1f} {share(took[most]):5.1f} {most + blocks - len(took):>6} | {lanes:5.1f} {sampler:5.1f} {fx:5.1f} {reverb:6.1f} "
-              f"{seq:5.1f} |       {share(room(took, False)):5.1f} {share(room(took, True)):5.1f}")
+              f"{seq:5.1f} |       {share(room(took, False)):5.1f} {share(room(took, True)):5.1f}" +
+              (f"                | {sum(c > LATE * BLOCK for c in took):4}, {int(held.split()[1]) / 10:4.1f}, {int(held.split()[3]) / 1000:4.1f} voices' worth" if control else ""))
 
 
-def why(board, tmp, row, block, slots):
+def why(board, tmp, row, block, slots, control):
     log = os.path.join(tmp, "why.txt")
-    board.run([row, row + 1, max(block + 2, 601), slots], f"{board.plugin},from={block + 1},to={block + 1},log={log}")   # (block 0 is mark 1; one block more, or the end of the run is in it)
-    code, data, kinds = collections.Counter(), collections.Counter(), collections.Counter()
+    board.run([row, row + 1, max(block + 2, 601), *slots, control], f"{board.plugin},from={block + 1},to={block + 1},log={log}")   # (block 0 is mark 1; one block more, or the end of the run is in it)
+    code, data, kinds, ran = (collections.Counter() for _ in range(4))
     for line in open(log):
         pc, a, kind, n = line.split()
         cost = int(n) * COSTS[kind]
+        if kind == "insn":
+            ran[board.name(int(pc, 16))] += cost
+            continue
         kinds[kind] += int(n)
         code[board.name(int(pc, 16))] += cost
         if kind != "flash":
             data[board.name(int(a, 16))] += cost
     print("lines fetched:", ", ".join(f"{k} {n}" for k, n in kinds.most_common()), f"= {100 * sum(code.values()) / BLOCK:.1f}% of a block")
-    for title, count in (("code that waited", code), ("data it waited for", data)):
+    for title, count in ((f"code that ran, {100 * sum(ran.values()) / BLOCK:.1f}% of a block", ran), ("code that waited", code), ("data it waited for", data)):
         print(f"\n{title}, cycles")
         for name, c in count.most_common(20):
             print(f"{c:8.0f}  {name[:110]}")
@@ -156,7 +173,7 @@ def itcm(board, build, tmp, room, slots):
 
     def play(row):
         log, lines = os.path.join(tmp, f"itcm{row}.txt"), collections.Counter()
-        board.run([row, row + 1, last + 2, slots], f"{board.plugin},from={first},to={last},log={log}")
+        board.run([row, row + 1, last + 2, *slots], f"{board.plugin},from={first},to={last},log={log}")
         for pc, _, kind, n in map(str.split, open(log)):
             if kind == "flash":
                 a, size, name = code[bisect.bisect_right(code, (int(pc, 16), 1 << 40, "")) - 1]
@@ -186,14 +203,17 @@ def main():
     ap.add_argument("--blocks", type=int, default=6000)   # 4.4 seconds of each song
     ap.add_argument("--rows", nargs="+", type=int)
     ap.add_argument("--slots", type=int, default=0, metavar="LANES")
+    ap.add_argument("--fx", nargs="+", type=str.upper, default=["CRUSH", "DELAY", "ROOM"])
+    ap.add_argument("--control", action="store_true")
     ap.add_argument("--itcm", type=int, nargs="?", const=16 * 1024, metavar="BYTES")
     ap.add_argument("--why", nargs=2, type=int, metavar=("ROW", "BLOCK"))
     a = ap.parse_args()
+    slots, control = (a.slots, *lane_effects(a.fx)), int(a.control)
     with tempfile.TemporaryDirectory() as tmp:
         board = Board(os.path.abspath(a.build), tmp)
         if a.itcm:
-            return itcm(board, os.path.abspath(a.build), tmp, a.itcm, a.slots)
-        why(board, tmp, *a.why, a.slots) if a.why else table(board, a.blocks, a.rows, a.slots)
+            return itcm(board, os.path.abspath(a.build), tmp, a.itcm, slots)
+        why(board, tmp, *a.why, slots, control) if a.why else table(board, a.blocks, a.rows, slots, control)
 
 
 if __name__ == "__main__":

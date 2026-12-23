@@ -181,7 +181,7 @@ const SessionRun kK11[] = {
     {"worlds full mix", 520, SessionScene::Worlds, 1, LoadWorlds, 600, 4000, FxFull},
     {"the demo, three laps", 520, SessionScene::Kept, 1, LoadShow, 600, 4000},
 };
-// K12: up to five builds of one commit, and each plays only what its question needs. The first plays by hand, then everything the card has to answer.
+// K12: up to six builds of one commit, and each plays only what its question needs. The first plays by hand, then everything the card has to answer.
 const SessionRun kK12[] = {
     {"play by hand", 520, SessionScene::Kept, 1, LoadByHand, 3600, 4000},
     {"demo full gov", 520, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
@@ -197,6 +197,7 @@ const SessionRun kK12[] = {
     {"mirror gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
     {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},   // #1239: what a lane's own effects cost, a line a part; then beside the dearest mix there is, as the governor leaves it
     {"slots full mix gov", 520, SessionScene::Stress, 1, LoadNone, 300, 4000, FxFull, SessionParts::Slots},
+    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},   // #1427: what the governor leaves of them
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
     {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
 };
@@ -204,19 +205,24 @@ const SessionRun kK12A[] = {   // DBOY_PACKED_MORE off: the panel run from flash
     {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
 };
-const SessionRun kK12B[] = {   // DBOY_FILL_LOAD: how slow the pages get
+const SessionRun kK12B[] = {   // DBOY_AUDIO_AHEAD: does sound made a block ahead give the effects back
+    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
+    {"vending gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Vending},
+    {"mirror gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
+};
+const SessionRun kK12C[] = {   // DBOY_FILL_LOAD: how slow the pages get
     {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
     {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
 };
-const SessionRun kK12C[] = {   // DBOY_SDRAM_BL1: the dearest sound, songs loaded, and pages run from the SDRAM
+const SessionRun kK12D[] = {   // DBOY_SDRAM_BL1: the dearest sound, songs loaded, and pages run from the SDRAM
     {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
     {"voices gov", 520, SessionScene::StressVoices, 1, LoadNone, 60, 4000},
     {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
 };
-const SessionRun kK12D[] = {   // DBOY_SONG_STAGE: songs loaded and undone as one plays
+const SessionRun kK12E[] = {   // DBOY_SONG_STAGE: songs loaded and undone as one plays
     {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
 };
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one
@@ -225,7 +231,7 @@ struct Table { const char* id; const SessionRun* runs; int count; const char* th
 #define DBOY_NEXT_BUILD(id, t, then) {id, t + 1, (int)(sizeof(t) / sizeof(t[0])) - 1, then}
 #define DBOY_BUILDS(id, t) DBOY_NEXT_BUILD(id "A", t, id "B"), DBOY_NEXT_BUILD(id "B", t, id "C"), DBOY_NEXT_BUILD(id "C", t, nullptr), {id, t, (int)(sizeof(t) / sizeof(t[0])), id "A"}
 const Table kTables[] = {DBOY_BUILDS("K10", kK10), DBOY_BUILDS("K11", kK11),
-                         DBOY_TABLE("K12A", kK12A, "K12B"), DBOY_TABLE("K12B", kK12B, "K12C"), DBOY_TABLE("K12C", kK12C, "K12D"), DBOY_TABLE("K12D", kK12D), DBOY_TABLE("K12", kK12, "K12A"),   // (before K1: a name is found by how it begins)
+                         DBOY_TABLE("K12A", kK12A, "K12B"), DBOY_TABLE("K12B", kK12B, "K12C"), DBOY_TABLE("K12C", kK12C, "K12D"), DBOY_TABLE("K12D", kK12D, "K12E"), DBOY_TABLE("K12E", kK12E), DBOY_TABLE("K12", kK12, "K12A"),   // (before K1: a name is found by how it begins)
                          DBOY_TABLE("K9", kK9), DBOY_TABLE("K8", kK8), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};
 const Table* gTable = &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1];   // K0

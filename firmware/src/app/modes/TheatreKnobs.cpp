@@ -1,6 +1,6 @@
 #include "app/modes/TheatreKnobs.h"
 
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
 #include "app/modes/FxMode.h"

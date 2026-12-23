@@ -40,7 +40,7 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
 
 // COMP, core::unit::CiderPress and its cast (tools/art/cider_press.py): a cider press, and it goes by loudness, not by pitch. The apples stand as high as
 // the sound; the plate hangs at THRESH and stops them; the jar fills by what was squeezed out. RATIO is how thick the plate is, ATTACK the spring over it,
-// RELEASE how thick a stream the jar runs off in, LOW CUT takes the pumpkins out of the basket, MAKE-UP jacks it all up, and what MIX leaves alone lies in the crate.
+// RELEASE how thick a stream the jar runs off in, LOW CUT takes the big apples, which are the lows, out of the basket, MAKE-UP jacks it all up, and what MIX leaves alone lies in the crate.
 // It stands on MIX's stage: its backdrop goes through theatre::inColour(bd, kGold).
 struct Comp {
     float threshDb = 0.0f, ratio = 1.0f, attackMs = 1.0f, releaseMs = 100.0f, lowCutHz = 20.0f, makeupDb = 0.0f;

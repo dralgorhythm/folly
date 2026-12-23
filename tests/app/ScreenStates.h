@@ -479,6 +479,7 @@ inline const ScreenStateList& screenStates() {
         {"fx_dark", [](Rig& r) { for (int l = 0; l < 2; ++l) r.holds(l + 1, 0, core::unit::LaneAmp); r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Ok); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // no amp left
         {"fx_place", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.holds(0, 1, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Ok); r.ui->turn(3, 1); }},
         {"fx_off", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.shiftKey(Key::Ok); }},   // in this Ground
+        {"fx_resting", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.holds(0, 1, core::unit::LaneCrush); r.holds(0, 2, core::unit::LaneDelay); r.sv.restingNow[0] = 5; r.key(Key::ModK); }},   // the load control holds off the first and the last
         // the pages beside MIX, by the arrows (app/modes/MixPages.h)
         {"mix_filter", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.ui->turn(1, 40); r.ui->turn(0, -30); }},
         {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Ok); r.ui->turn(0, 1); r.rests(); }},
@@ -553,6 +554,15 @@ inline const ScreenStateList& screenStates() {
             app::rowEventAdd(*r.pj, 1, 28, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 0});
             r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right); r.key(Key::Down);
             r.ui->turn(5, 2);
+        }},
+        {"deck-row-knob", [](Rig& r) {   // a knob's recorded turn picked in it (#1436), its way over the second bar of a sheet with a mute on it
+            r.pj->grounds[1].bars = 2;
+            for (int i = 0; i < 3; ++i) app::rowSlotInsert(*r.pj, i, i % 2);
+            app::rowEventAdd(*r.pj, 1, 22, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
+            const auto turn = [&](int step, int value) { app::moveSet(r.pj->moves, app::moveOf(1, (uint32_t)step, app::SongKnob{core::unit::Colour, app::MoveKind::Colour, 1, 5}, value)); };
+            turn(18, 200); turn(24, 900); turn(28, 500);
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right); r.key(Key::Down);
+            r.ui->turn(5, 1);
         }},
         {"deck-row-made", [](Rig& r) {   // no song yet, REC + PLAY: the slots played so far, the last one going round for the second time
             r.pj->grounds[1].bars = 2;

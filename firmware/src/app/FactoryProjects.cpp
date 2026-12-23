@@ -14,7 +14,7 @@
 
 #include "core/capacity/Voices.h"
 #include "app/FactoryPrism.h"
-#include "app/FxParams.h"
+#include "app/FxSettings.h"
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/Starters.h"

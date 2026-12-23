@@ -198,7 +198,7 @@ class Ui : public Panel, public ViewSource {
     bool onSong() const { return ps.mode == Mode::Song && deckFace_ != kDeckTable; }   // SONG or CHANGES: the same page (modes/RowMode.h)
     bool onChanges() const { return ps.mode == Mode::Song && deckFace_ == kDeckChanges; }
     int rowPlaySlot() const { return rowMode_.playSlot(); }   // where PLAY would start the song
-    int rowChange() const { return rowMode_.change(); }   // and the change picked in it, an index of Project::rowEvents, or -1
+    RowItem rowPicked() const { return rowMode_.picked(); }   // and the change picked in it (app/RowEdit.h); at -1: none
     int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
     const TheatreKnobs* theatre() const { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }   // MIX itself on show, else null

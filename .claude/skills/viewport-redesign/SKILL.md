@@ -71,7 +71,8 @@ How a page is drawn, what it may cost, and how to try it before it is flashed. W
 ## Budgets the CI checks
 
 - **Tiles per frame are budgeted per view**, counted while playing, with frames caused by a key press exempt
-  (`docs/LEDGER.md`, "Screens"; ratcheted down only). A picture should stay under 33 ms, one frame.
+  (`docs/LEDGER.md`, "Screens"; ratcheted down only). A picture should stay under 33 ms, one frame: `board::Lcd` ends
+  a longer one at about 24 ms and the next goes on from there, which hides a rare peak and makes a page that is always over drag.
 - **The LCD pixel stream is a golden**: a host build of `Lcd` against a fake bus records
   `(window, pixels)`; a display-path change that alters it is a behaviour change.
 - A changed screen is a deliberate pixel change: regenerate, add a change-manifest line,

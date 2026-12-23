@@ -209,6 +209,7 @@ void Lcd::start(const gfx::Canvas& frame) {
     if (frame_) first_ = true;   // the last frame is not all out: what the panel shows is a mix, so all of this one goes
     frame_ = &frame;
     strip_ = 0;
+    went_ = false;
     sent_ = rastered_ = px_ = 0;
     rasterT_ = sendT_ = 0;
     // the new signatures in the strip (free until the first strip), against the last ones: the tiles to look at
@@ -236,11 +237,16 @@ bool Lcd::resume(uint32_t budgetUs) {
     if (!frame_) return true;
     constexpr int kRest = kStrips - kFirstStrips;
     const uint32_t t0 = ticks();
-    const auto ended = [&] { return pictureUs && budgetUs && whole_ && !first_ && strip_ > kFirstStrips && ticksToUs(spent_ + (ticks() - t0)) >= pictureUs; };
+    const auto over = [&] { return pictureUs && budgetUs && !first_ && ticksToUs(spent_ + (ticks() - t0)) >= pictureUs; };
+    bool cut = false;
     do {
         const int s = strip_ < kFirstStrips ? strip_ : kFirstStrips + (from_ + strip_ - kFirstStrips) % kRest;
-        ++strip_;
         const uint32_t bits = dirty_[s] & open_, whole = whole_ >> s & 1;
+        if (bits && strip_ >= kFirstStrips) {   // (a strip with nothing to look at takes no time, and ends nothing)
+            if (went_ && over()) { cut = true; break; }
+            went_ = true;
+        }
+        ++strip_;
         dirty_[s] &= ~open_;
         whole_ &= ~(1u << s);
         if (!bits) continue;
@@ -289,15 +295,15 @@ bool Lcd::resume(uint32_t budgetUs) {
             ++sent_;
             px_ += (uint32_t)((bx1 - bx0) * (by1 - by0));
         }
-    } while (strip_ < kStrips && (budgetUs == 0 || ticksToUs(ticks() - t0) < budgetUs) && !ended());
-    const bool cut = strip_ < kStrips && ended();
+    } while (strip_ < kStrips && (budgetUs == 0 || ticksToUs(ticks() - t0) < budgetUs));
     const uint32_t pass = ticks() - t0;
     spent_ += pass;
     if (pass > split.maxPass) split.maxPass = pass;
     if (strip_ < kStrips && !cut) return false;
-    if (strip_ > kFirstStrips) from_ = (from_ + strip_ - kFirstStrips) % kRest;
+    if (cut) from_ = (from_ + strip_ - kFirstStrips) % kRest;
     frame_ = nullptr;
     first_ = false;
+    cut_ = cut;
     tilesSent = sent_;
     pixelsSent = px_;
     tilesRastered = rastered_;

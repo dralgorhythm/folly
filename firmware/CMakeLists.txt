@@ -97,7 +97,7 @@ target_include_directories(dboy_cathode.elf PRIVATE
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
 # Card builds play the runs that NEMRUN.TXT names (board/Session.h). OFF: compiled in every build, but not linked, which is 13 KB of flash.
 option(DBOY_BOARD_SESSION "Card builds: play the runs NEMRUN.TXT names" OFF)
-set(DBOY_CARD_BUILD "" CACHE STRING "Card builds: A to D, a build after the first on a card that compares them")
+set(DBOY_CARD_BUILD "" CACHE STRING "Card builds: A to E, a build after the first on a card that compares them")
 if(DBOY_SEQ_CYCLES OR DBOY_RECOVERY_DRILL OR DBOY_CRASH_DRILL)   # of no use without a session
     set(DBOY_BOARD_SESSION ON)
 endif()

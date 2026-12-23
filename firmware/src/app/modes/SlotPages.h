@@ -37,6 +37,7 @@ class SlotPages final : public ModeController {
     const EffectDesc* inPlace(int place) const;                                  // for the signs of the chain
     const Record& record() const;
     bool offHere() const;           // switched off while the Ground on show plays (Ground::laneFxOff)
+    bool rests(int place) const;    // the load control holds off what is in that place: it is not heard, and comes back by itself
     uint16_t holders() const;       // the lanes that hold the effect on show, a bit each: those that several held lane keys turn together
     void shown(int16_t* v) const;   // its values: the open step's locks, else the song's
     int slotIndex(const Bind& b) const;   // the value a knob sets, as MoveKind::Slot counts them; -1: the knob chooses, or sets none

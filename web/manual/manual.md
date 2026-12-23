@@ -146,7 +146,7 @@ While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. W
 
 With no song yet, {{key:REC}} and then {{key:PLAY}} on the empty song page makes one while you play. Every Ground you go to becomes the next slot, as many times over as you let it go round, with your changes in it. Hold {{key:DECK}} and press a lane key to choose the Ground that comes next.
 
-To mend one change, go to `CHANGES`, the page after the song on {{key:DECK}}. {{knob:DECK/CHANGE}} picks a change in the slot, {{knob:DECK/WHEN}} moves it a step at a time, and {{key:CLEAR}} takes it out.
+To mend one change, go to `CHANGES`, the page after the song on {{key:DECK}}. {{knob:DECK/CHANGE}} picks a change in the slot, {{knob:DECK/WHEN}} moves it a step at a time, and {{key:CLEAR}} takes it out. A knob you recorded is one change, from its first move in the slot to its last.
 
 ### One step at a time
 **Hold** a step and turn a knob, and only that step changes. This works for {{knob:STEP/VELOCITY}} and {{knob:STEP/PROB}}, and for the sound too:
@@ -158,7 +158,7 @@ To mend one change, go to `CHANGES`, the page after the song on {{key:DECK}}. {{
 A step holds up to {{word:locks per step}} locks.
 
 ### Lanes that follow the key
-On a lane that follows the key or the chords, the lane keys are ten notes instead of steps, and the top of {{key:STEP}} says `KEYS: NOTES`. When stopped, each one is written where the cursor is, and the cursor moves on when you let go. For a long note, hold its key and press the right arrow: each press makes the note a step longer, up to four bars, and the left arrow takes a step off. The knobs, too, change the note you are holding. {{ref:harmony}} explains what it means to follow.
+On a lane that follows the key or the chords, the lane keys are ten notes instead of steps, and the line under {{key:STEP}} says `KEYS: NOTES`. When stopped, each one is written where the cursor is, and the cursor moves on when you let go. For a long note, hold its key and press the right arrow: each press makes the note a step longer, up to four bars, and the left arrow takes a step off. The knobs, too, change the note you are holding. {{ref:harmony}} explains what it means to follow.
 
 ### Record a melody
 1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. A lead follows the key by itself, so no note is wrong. If the shelf is empty, the lane plays samples: hold {{key:SHIFT}} and turn {{knob:SOUNDS/TYPE}} to `SYNTH` first.
@@ -477,6 +477,7 @@ Every lane has {{word:lane effects}} places for effects of its own. Behind those
 - {{key:COPY}} holds the effect on show, and {{key:PASTE}} puts it in any place of any lane.
 - {{key:CLEAR}} puts it back on its first preset.
 - {{key:SHIFT}} + {{key:OK}} switches it off while this Ground plays. Press again to bring it back.
+- A full song can ask for more than Folly can play at once. Then an effect goes quiet for a while and comes back by itself. Its page dims and says `RESTING`, and its name in the chain dims too.
 
 To turn a knob for several lanes together, hold their lane keys. The page stays with the first one, and the same effect turns on each lane that has it. A song can have up to {{word:running effects}} of these effects at a time.
 
@@ -590,7 +591,7 @@ Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, 
 - A Ground can have a tempo of its own. Turn {{knob:DECK/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. Turn it on to `OVER 4 BARS`, and the tempo slides there from the Ground before instead of jumping.
 
 ### Record a performance
-Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards, chords and knob turns are written into the song where they land, whichever page you are on. A card that was already on the table when you began is in the song too, from its start. The lane keys still sound, but what you tap is not kept, because a Ground can come back many times in a song.
+Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards, chords and knob turns are written into the song where they land, whichever page you are on. The line at the bottom says `REC SONG` until the take ends. A card that was already on the table when you began is in the song too, from its start. The lane keys still sound, but what you tap is not kept, because a Ground can come back many times in a song.
 
 {{key:REC}} again or {{key:STOP}} ends the take. Made a wrong move? {{key:UNDO}} while you record takes back only the last one, and the recording goes on. After {{key:STOP}}, one {{key:UNDO}} takes the whole take out. {{key:SHIFT}} with {{key:CLEAR}} on this page empties the picked part of its changes and keeps the part.
 

@@ -3,6 +3,7 @@
 
 #include <memory>
 
+#include "app/RowEdit.h"
 #include "app/modes/ModeController.h"
 
 namespace app {
@@ -15,7 +16,8 @@ namespace app {
 // plays the row from the slot under the cursor, or from the first slot typed if no other was picked since (Ui::start). The fourth knob picks a Starter and SHIFT + OK deals it onto the slot's Ground
 // (app/Starters.h dealStarter without the kit: the Ground only; the sounds, the hand, the key and the scale stay).
 // CHANGES, the face after it, is the same page with BARS and TEMPO given over to one of the slot's changes: CHANGE picks it (first to last; all
-// the way left: none), WHEN moves it, a step a click, and CLEAR takes it out and never the slot (app/RowEdit.h).
+// the way left: none), WHEN moves it, a step a click, and CLEAR takes it out and never the slot (app/RowEdit.h). A knob's recorded moves in the
+// slot are one of them: LANE 6 WET, WHEN it starts.
 // The last knob picks a Round and SHIFT + PRINT deals it: the whole song, shuffled (app/Round.h). While anything plays it starts on the next bar line, and UNDO brings
 // back what played, on the next one.
 // gfx/pages/Row.cpp draws it as a paper roll, a punched sheet a slot.
@@ -40,7 +42,7 @@ class RowMode final : public ModeController {
     bool lapsed();   // (every pass) true once, when it goes by itself
 
     int cursor() const;             // the slot picked, inside the row (0 for an empty row)
-    int change() const;             // the change picked in it, an index of Project::rowEvents; -1 none
+    RowItem picked() const;         // the change picked in it (app/RowEdit.h); at -1: none
     int playSlot() const;           // the slot PLAY starts the song on
     int playFrom();                 // PLAY: that slot, and the cursor goes there
     void songLoaded() { cursor_ = 0; typed_ = -1; pick_ = 0; }   // another song: from its first slot
