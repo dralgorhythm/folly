@@ -140,7 +140,9 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             if (size == 0) continue;
             const float way = (float)(ms % 6000u) / 6000.0f + (float)(k * 5 % kFeathers) / (float)kFeathers, down = way - floorf(way);
             const int fx = nearest(pickAt + (float)(k * 37 % 140 - 70) + 21.0f * sinf(wind + 12.0f * down + (float)k)), fy = kLineY + 2 * kPx + nearest(reach * down);
-            cv.fill(fx, fy, 2 * size + 6, 2 * kPx, k & 1 ? lit : lane, nearest(255.0f * sinf(kPi * down)));
+            const int alpha = nearest(255.0f * sinf(kPi * down)), span = 4 * size + 6, wide = 2 * kPx + size / 2;   // its vane, and the quill it hangs from
+            cv.fill(fx - span / 2, fy, span, wide, k & 1 ? lit : lane, alpha, wide / 2);
+            cv.fill(fx - span / 2 - 2 * kPx, fy + wide - kPx, span / 2 + 2 * kPx, kPx, kLit, alpha);
         }
     }
 }

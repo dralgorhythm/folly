@@ -1963,7 +1963,7 @@ void Ui::saveSlot() {
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
     memcpy(pj_.name, name.c_str(), name.size() < (int)sizeof(pj_.name) - 1 ? (size_t)name.size() : sizeof(pj_.name) - 1);
-    if (tp_.song.loud) pj_.loud = tp_.song.loud;   // (it has played long enough to know)
+    if (tp_.song.loud) pj_.loud = tp_.song.loud;   // (it has played long enough, with all its lanes, to know)
     while (!card_.saveSlot(i, clean())) {
         const Toast why = cardFailure();
         do ++i; while (i < kCardSlots && cardSlots_.has(i));
@@ -2343,6 +2343,7 @@ void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
 void Ui::pressLayer(int i) {
     if (ps.mode == Mode::Mixer && ps.shift) { soloLane(i); return; }
     if (onKnock()) { if (!ps.shift) knockKey(i); else selectLane(i); return; }
+    if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
     if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
         if (!ps.shift) playLane(i);
         selectLane(i);
@@ -2366,7 +2367,6 @@ void Ui::pressLayer(int i) {
         stepWritten(st);
         dirty();
     } else {
-        if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
         selectLane(i);
     }
 }

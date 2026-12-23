@@ -105,68 +105,9 @@ static void drawFollow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     }
 }
 
-// The lane's own pass as it will play, for a lane no world or leader plays: its steps, or its phrase's
-static void ownPass(const Ui& ui, const UiFrameState& f, LaneTrack& out) {
-    const Ground& g = ui.pattern();
-    const int li = ui.sel();
-    const LaneHead& ln = g.lanes[li];
-    const Phrase* ph = ln.source == SRC_PHRASE ? phraseAt(ui.project(), ln.phrase) : nullptr;
-    const bool smp = samplerOf(ui.project(), li);
-    for (int i = 0; i < ln.len; ++i) {
-        StepCore c;
-        if (ln.source == SRC_PHRASE) {
-            if (!ph || !ph->len || (ln.rate == PR_HALF && (i & 1))) continue;
-            c = ph->steps[(ln.rotate + (ln.rate == PR_HALF ? i / 2 : ln.rate == PR_DOUBLE ? 2 * i : i)) % ph->len];
-            if (!stepOn(c)) continue;
-        } else {
-            const StepView v = stepView(g, li, i, f.tp.fill, smp);
-            if (!v.on) continue;
-            c = v.c;
-        }
-        const int k = i * LaneTrack::kPlaces / ln.len;
-        out.at[k] = c.vel ? c.vel : 1;
-        out.note[k] = c.note;
-    }
-}
-
-// SOURCE's second face, NOTES: on top every hit of the lane's pass at its note, with RANGE, REACH and STRAY round it; under it the same hits by
-// loudness, with the lane's answer to FILL over them, lit while FILL lifts it: ACCENT a taller cap on each, ROLL three ticks on each bar's last hit.
-static void drawNotes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
-    constexpr int kX = 48, kW = kWidth - 2 * kX, kY = kMainTop + 14, kLadderH = 196, kHitsY = kY + kLadderH + 20, kHitsH = 104;
-    const Ground& g = ui.pattern();
-    const int li = ui.sel();
-    const LaneHead& ln = g.lanes[li];
-    const Sound& s = ui.project().sounds[li];
-    const uint32_t lane = kPartHex[li];
-    const bool own = ln.source != SRC_WORLD && ln.source != SRC_FOLLOW, up = ui.transport().energy > g.rest;
-    const int step = f.tp.playing && f.tp.shownStep >= 0 && ln.len ? f.tp.shownStep % ln.len : -1;
-    LaneTrack mine;
-    if (own) ownPass(ui, f, mine);
-    const LaneTrack& tr = own ? mine : f.track[li];
-    LaneHead bands = ln;   // (RANGE and REACH spread a world's hits only)
-    if (ln.source != SRC_WORLD || Harmony::followOf(ln, s.role) == Follow::Free) bands.range = bands.reach = 0;
-    drawLadder(cv, tr, bands, kY, kLadderH, lane, strayAlpha(ln, s), up, step);
-    drawPass(cv, tr, kHitsY, kHitsH, lane, 0, liftOf(f.tp, ln), ln.len);
-    if (!own && (ln.source != SRC_WORLD || ln.combine != COMB_BOTH || !ln.len)) return;   // (then FILL answers the lane's own steps among the world's hits)
-    const uint32_t answer = f.tp.fill || up ? kInk : mix(lane, kDark, 120);
-    const int bar = ln.len ? cap::kStepsPerBar * LaneTrack::kPlaces / ln.len : LaneTrack::kPlaces;   // places a bar takes
-    int last = -1;
-    for (int k = 0; k <= LaneTrack::kPlaces; ++k) {
-        if ((k == LaneTrack::kPlaces || k % (bar > 0 ? bar : 1) == 0) && last >= 0) {
-            if (ln.energy & ER_RATCHET)
-                for (int t = 0; t < kFillRatchets; ++t) cv.fill(kX + 2 + last * kW / LaneTrack::kPlaces + t * 12, kHitsY + kHitsH + 4, 9, 7, answer, 255, 2);
-            last = -1;
-        }
-        if (k == LaneTrack::kPlaces || !tr.at[k] || (!own && !stepPlays(g, li, k * ln.len / LaneTrack::kPlaces, f.tp.fill))) continue;
-        last = k;
-        const int v = tr.at[k] & 0x7f, h = 8 + v * (kHitsH - 16) / 127, louder = v * 5 / 4 < 127 ? v * 5 / 4 : 127, top = 8 + louder * (kHitsH - 16) / 127;
-        if (ln.energy & ER_ACCENT) cv.stroke(kX + 1 + k * kW / LaneTrack::kPlaces, kHitsY + kHitsH - 5 - top, 12, top - h + 4 > 5 ? top - h + 4 : 5, 1, answer, false, 255, 2);
-    }
-}
-
 void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const LaneHead& ln = ui.pattern().lanes[ui.sel()];
-    if (ui.face() == SourceMode::NOTES) { drawNotes(cv, ui, f); return; }
+    if (ui.face() == SourceMode::NOTES) { drawStones(cv, ui, f, acc, true); return; }
     if (ln.source == SRC_WORLD) drawWorldLane(cv, ui, f, acc);
     else if (ln.source == SRC_FOLLOW) drawFollow(cv, ui, f);
     else if (ln.source == SRC_PHRASE && !phraseAt(ui.project(), ln.phrase)) cv.text(F::kMono400_16, kWidth / 2, kMainTop + kMainH / 2, "no phrase: turn PHRASE", kDim, Align::Center);

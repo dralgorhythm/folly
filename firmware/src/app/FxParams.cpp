@@ -35,7 +35,7 @@ static const FxParamDef kComp[kFxParams] = {
 // SOURCE: the lane whose hits pump the others; lane 1, the kick, unless told otherwise (a file without it reads that too)
 static const char* const kDuckSources[] = {"LANE 1", "LANE 2", "LANE 3", "LANE 4", "LANE 5", "LANE 6", "LANE 7", "LANE 8", "LANE 9", "LANE 10"};
 static_assert(sizeof(kDuckSources) / sizeof(kDuckSources[0]) == cap::kSounds, "every sound can be DUCK's source");
-static const FxParamDef kCompDuck[kCompValues - kFxParams] = {LIN("DUCK DEPTH", Pct, 0, 100, 100), EXP("DUCK REL", Ms, 40, 1000, 160), LST("SOURCE", kDuckSources, 0)};
+static const FxParamDef kCompDuck[kCompValues - kFxParams] = {LIN("DUCK DEPTH", Pct, 0, 100, 100), EXP("DUCK REL", Ms, 40, 1000, 160), LST("SOURCE", kDuckSources, 0), LIN("FOLLOW", Pct, 0, 100, 0)};
 static const FxParamDef kAmp[kFxParams] = {
     LST("MODEL", kAmpModel, 0), LIN("DRIVE", Pct, 0, 100, 40), LIN("BASS", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0),
     LIN("TREBLE", Db, -12, 12, 0), LIN("PRESENCE", Pct, 0, 100, 40), LST("CAB", kCab, 2), LIN("LEVEL", Db, -24, 6, 0)};

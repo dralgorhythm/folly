@@ -92,7 +92,12 @@ void answers() {
         ok(same >= 3, "on the lanes you played");
     }
     ok(theirs(listen(r, 30000)).empty(), "it says it once");
-    ok(r.ui->hour() == 1, "the evening moves on a step after an answer");
+    ok(r.ui->hour() == 0, "three lights leave the evening as it was");
+    knock(r, {{0, 0}, {200, 1}, {400, 2}, {600, 3}}, 0);
+    tap(r, 4);
+    ok(r.ui->hour() == 0, "and it never moves on a hit");
+    listen(r, 8000);
+    ok(r.ui->hour() == 1, "eight lights on our shore, and it is a step darker once the answer is over");
 }
 
 void differentRhythms() {   // the answer depends on what was played
@@ -169,7 +174,7 @@ void draws() {   // a whole evening on the panel fits the frame's arena
         }
     };
     look(3000);
-    for (int i = 0; i < 10; ++i) { tap(r, i); look(120); }   // every ring on the water at once
+    for (int i = 0; i < 40; ++i) { tap(r, i % kLanes); look(120); }   // every ring on the water at once, and every light on our shore
     look(4000);
     ok(fits, "every picture fits its arena (" + std::to_string(pictures) + ")");
 }
