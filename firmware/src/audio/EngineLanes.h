@@ -13,10 +13,12 @@
 // only; never allocates after init.
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include <new>
 
 #include "core/capacity/Voices.h"
+#include "audio/NoteMove.h"
 #include "audio/VoicePool.h"
 #include "core/Capacity.h"
 #include "engines/Colour.h"
@@ -152,6 +154,11 @@ class EngineLanes {
     void drift(int lane, core::Tick t, float amount, engines::colour::Drift& d, uint32_t& rStart) const;
     float driftAmount(int lane) const { return lanes_[lane].cp.drift; }   // COLOUR's DRIFT, 0..1 (a sampler lane has no knob for it: a card or TEMP can still move it)
     void setMod(int lane, const engines::ModIn& m) { const uint32_t t = lanes_[lane].mod.t; lanes_[lane].mod = m; lanes_[lane].mod.t = t; }
+    // The note in the lane's slot j, or nullptr: what it keeps of the lane's movers (audio/NoteMove.h). It starts at rest, on the lane's.
+    NoteMove* noteMove(int lane, int j) { const Slot& s = lanes_[lane].slots[j]; return s.v ? &moves_[s.at] : nullptr; }
+    // Some note's `apart` is not zero: the lane is rendered in one engine call for each set of notes that move alike, until this is false again.
+    void partNotes(int lane, bool on) { lanes_[lane].parted = on; }
+    static constexpr int slotOf(int32_t handle) { return (int)((uint32_t)handle >> 24); }
     int sounding(int lane) const;               // voices the lane holds
     bool busy(int lane) const;                  // a voice, a steal fade or COLOUR's tail still sounds
     float cost(int lane) const;                 // voice units now: the engine's cost per sounding voice, plus COLOUR (governor and meter)
@@ -165,7 +172,7 @@ class EngineLanes {
     // A patch that is not the lane's: a step's with locks (one for the whole chord), or the one the lane's notes kept (keepPatch). Free with its
     // last voice.
     struct Locked { PatchBuf p; int8_t lane = -1; uint32_t gen = 0; };
-    struct Slot { void* v = nullptr; int8_t patch = -1; bool held = false; uint32_t order = 0; };   // patch: -1 the base, else a Locked index
+    struct Slot { void* v = nullptr; int8_t patch = -1; bool held = false; int8_t at = 0; uint32_t order = 0; };   // patch: -1 the base, else a Locked index; at: the voice, in moves_
 
     struct Lane final : VoiceClient {
         EngineLanes* host = nullptr;
@@ -191,6 +198,8 @@ class EngineLanes {
         float swayToL = 1.0f, swayToR = 1.0f;
         int swayLeft = 0;                         // samples of their glide still to come
         float restL = 0.0f, restR = 0.0f;         // leave()'s
+        bool parted = false;                      // partNotes
+        uint8_t calls = 1;                        // engine calls the last segment took
         int rest = 0;                             // samples of the slide still to come
         engines::ModIn mod{};
         engines::HitCtx ctx{};
@@ -216,6 +225,8 @@ class EngineLanes {
     };
 
     const void* patchOf(const Lane& L, const Slot& s) const { return s.patch < 0 ? L.base.b : locked_[s.patch].p.b; }
+    engines::ModIn modOf(const Lane& L, const Slot& s) const;   // the lane's, with what the note adds
+    bool alike(const Lane& L, const Slot& a, const Slot& b) const { return a.patch == b.patch && (!L.parted || !memcmp(moves_[a.at].apart, moves_[b.at].apart, sizeof(NoteMove::apart))); }
     void compile(Lane& L);
     void layColour(Lane& L, uint32_t moved);  // its patch from its values (bit i: colour::Param i moved), at 0 dB with faderOutside
     void moveTo(Lane& L, float filter, float level, float pan);
@@ -245,6 +256,7 @@ class EngineLanes {
     static constexpr float kTailWorth = 0.003f;   // -50 dB, after the lane's gain
     static constexpr int kSpareVoices = 4;
     static constexpr float kStealBlocks = 4.0f;   // a steal renders the old voice's fade at once: two blocks of it, at up to twice cost()'s average
+    static constexpr float kPartUnits = 0.25f;    // an engine call of its own for notes a mover parts from the lane's (partNotes)
     static constexpr float kChangeUnits = 2.0f;   // a changed sound: its values resolved, COLOUR, the governor's ladder; its engine's compile() on top
     static float compileUnits(const Lane& L) { return !L.d ? 0.0f : L.d->flags & engines::kDearCompile ? 1.8f : 0.3f; }   // MODAL's; the dearest of the rest
     float changes_ = 0.0f;
@@ -265,6 +277,7 @@ class EngineLanes {
     Lane lanes_[cap::kLanes];
     Locked locked_[cap::kVoices];
     engines::colour::Fade fade_[cap::kColourFades];
+    NoteMove moves_[cap::kVoices];
     PatchBuf spare_[cap::kLanes];   // compileSpare's, one a lane
 #ifdef NEMESIS_FORK_FAST_DATA
     static uint8_t* fastStorage();
