@@ -258,7 +258,7 @@ if(DBOY_PACKED_CODE)
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
     # Its files are linked last. The linker keeps an inline function in the first object that has it, so one that code outside the list
-    # uses too, an interrupt's above all, stays in flash with that code.
+    # uses too, an interrupt's above all, stays in flash with that code. (That is GNU ld with COMDAT groups; LTO would keep no such order.)
     get_target_property(_all dboy_cathode.elf SOURCES)
     set(_choice "")
     foreach(_p ${_packed})
