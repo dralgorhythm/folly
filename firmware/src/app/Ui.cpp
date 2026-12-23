@@ -332,6 +332,7 @@ void Ui::frame(UiFrameState& f) const {
     f.uncoverWay = uncoverWay_;
     f.uncovered = uncovered();
     f.uncoverId = uncoverId_;
+    f.arrives = uncoverAt_ && clock_.nowMs() - uncoverAt_ < kUncoverMs + kArriveMs;
     f.hand = handDown_;
     f.nowMs = clock_.nowMs();
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
