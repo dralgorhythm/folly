@@ -42,8 +42,9 @@ jobs:
       - run: tools/ci_apt.sh host keep
       - uses: actions/cache/restore@v4
         with: { path: .ccache, key: "ccache-host-${{ matrix.slice }}-${{ github.sha }}", restore-keys: "ccache-host-${{ matrix.slice }}-" }
-      - run: cmake -S tests -B tests/build >/dev/null && cmake --build tests/build -j"$(nproc)" >/dev/null && ccache -s
+      - run: cmake -S tests -B tests/build >/dev/null && cmake --build tests/build -j"$(nproc)" -- -k 0 >/dev/null && ccache -s   # (-k 0: one broken step doesn't stop the rest)
       - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}   # what did compile is worth keeping: a failed step here left PRs a cache five merges old (2026-12-23)
         with: { path: .ccache, key: "ccache-host-${{ matrix.slice }}-${{ github.sha }}" }
   arm:
     concurrency: { group: warm-arm, cancel-in-progress: false }
@@ -73,6 +74,7 @@ jobs:
           key: arm-link-map-${{ env.tree }}
       - run: tools/staged_build.sh || true   # its objects too; ci.yml judges it
       - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}" }
   web:
     concurrency: { group: warm-web, cancel-in-progress: false }
@@ -109,4 +111,5 @@ jobs:
           CMAKE_CXX_LINKER_LAUNCHER: ""
         run: python3 tools/card_files.py || true   # ci.yml judges it
       - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}
         with: { path: .ccache, key: "ccache-web-${{ github.sha }}" }
