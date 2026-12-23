@@ -125,6 +125,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void reseed() { if (seq_) seq_->reseed(); }
     const app::HitRing* hitRing() const { return ring_; }   // PRINT's (app/Print.h): read under an AudioHold
     // What lane `lane`'s listen point `point` got in the last block, -1..1 (a float read across threads: one word, a block stale at worst).
+    app::MoverNow moverNow(int lane, int i) const { return movers_.view(lane, i); }
     float listenOut(int lane, int point) const {
         if (lane >= 0 && lane < cap::kLanes && point >= 0 && point < cap::kListenPoints) return mod_[lane].listen[point];
         (void)lane; (void)point;
@@ -324,7 +325,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const WaveBanks* banks_ = nullptr;
     uint32_t banksSeen_ = 0;        // WaveBanks::gen() as the last block saw it
     VoicePool voicePool_;                   // the synth voices the lanes share (cap::kVoices)
-    EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: SDRAM heap on the board, ~9 KB): each synth sound plays its engine row on its lane
+    EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: DTCM on the board, 20 KB): each synth sound plays its engine row on its lane
     engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
     uint32_t laneGen_[app::kSounds] = {};   // moves when a sound's values or the banks move: its lane recompiles
     MoverHost movers_;                      // each lane's four movers (W100), once a block: into its ModIn, its COLOUR and its sampler
@@ -382,6 +383,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     static constexpr int kFxFrames = 32;
     fx::FxSection fx_;
     int duckSource_ = 0;            // DUCK's source sound: the project's SOURCE, as of the last syncParts()
+    uint32_t duckSound_ = 0;        // the sound its last start had (duckStart)
+    void duckStart(int offset);
     float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];
     uint32_t leaving_ = 0;               // the lanes whose engine goes at the next block's binding, and the last sample each put out
     float last_[app::kSounds][2] = {};

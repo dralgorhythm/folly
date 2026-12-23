@@ -15,4 +15,4 @@
 
 ## Checked
 - [ ] `tools/check_all.sh --quick` passes; goldens moved: <!-- none / which -->
-- [ ] only on the board: <!-- the docs/BOARD_TESTING.md row or K-card row it needs, or "nothing" -->
+- [ ] only on the board: <!-- the docs/board_checks/ file it adds, or "nothing" -->

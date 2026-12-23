@@ -58,7 +58,7 @@ enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxF
                           FxFullLite = 7 };   // K6: the full mix with the amp held at LITE (FxSection::setAmpLiteProbe), for LITE's cost beside the full amp's
 
 // The parts a run plays one after another (board/SessionParts.h); the run ends with the last
-enum class SessionParts : uint8_t { None, Songs, Chords, Moves, AtOnce };
+enum class SessionParts : uint8_t { None, Songs, Chords, Moves, AtOnce, Vending, Mirror };
 
 struct SessionRun {
     const char* name;

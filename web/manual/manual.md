@@ -116,9 +116,9 @@ What you turn, you see. A light runs along the embers at the top once a bar, fas
 
 {{knobs:HOME}}
 
-- A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound. It does the same on the sound pages, on {{key:LISTEN}}, {{key:FX}} and {{key:SOUNDS}}, so you can turn a knob and hear it with the song stopped.
+- A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound. It does the same on the sound pages, on {{key:MOD}}, {{key:FX}} and {{key:SOUNDS}}, so you can turn a knob and hear it with the song stopped.
 - {{key:MUTE}} silences the lane at the next bar. With {{key:SHIFT}} it happens on the next step. **Hold** {{key:MUTE}} and tap lane keys to silence those lanes together, and again to bring them back. They make no sound and the picked lane stays picked. A mute is the lane's, not the Ground's: it stays when the next Ground comes.
-- {{key:OK}} opens the sound of the lane you picked. It does the same on {{key:SOURCE}}, {{key:MIX}} and {{key:LISTEN}}.
+- {{key:OK}} opens the sound of the lane you picked. It does the same on {{key:SOURCE}}, {{key:MIX}} and {{key:MOD}}.
 - {{key:COPY}} and {{key:PASTE}} copy a lane's rhythm to another lane. The sound stays where it is.
 - {{key:CLEAR}} clears your edits to the lane: steps you wrote all go, and a rhythm or a world plays on. Press it twice and the lane is empty.
 
@@ -388,20 +388,35 @@ An engine with room for it has a second face, `COLOUR+`:
 
 {{colourplus}}
 
-## listen | Listen
+## movers | Movers
 
-{{shot:listen_drum|A drum that hears the bar.}}
+{{shot:movers|Four movers over the lake: a sweep, a vibrato, a pan and a reverb that opens with each hit.}}
 
-{{key:LISTEN}} lets a sound be moved by what is going on around it. Each engine offers four things that can move. {{knob:LISTEN/FROM}} picks what moves them: a world's mood, the place in the bar, or how hard the hit was. The knob above sets how far, in either direction.
+{{key:MOD}} moves a lane's sound by itself. Every lane has four movers, and each one is a balloon: on the ice while it rests, in the air while it works. Four are ready to go. Turn {{knob:MOD/TO FILTER}} and the sound opens and closes once a bar, turn {{knob:MOD/TO PITCH}} and each note gets a vibrato, {{knob:MOD/TO PAN}} drifts from side to side with the lane's world, and {{knob:MOD/TO REVERB}} sends harder hits further away. The knob is how far it goes, in either direction, and the middle is off.
 
-With {{key:SHIFT}}, {{knob:LISTEN/FROM}} sets how it moves: `SMOOTH` all the time, `PER HIT` once for each hit, `PER BAR` once a bar.
+The knob under each one is how fast: from once in eight bars to a thirty-second, in time with the song, and on from there in Hz. A mover that follows something has no speed. There it says how it follows: `SMOOTH` all the time, `PER HIT` once for each hit, `PER BAR` once a bar.
 
-{{listens}}
-STRING offers the same four as MODAL. A sampler lane has none.
+Watch the balloon to see what it does. The light climbs in the cloth as a tone knob goes up. PITCH makes the balloon rise, PAN makes it swing, LEVEL makes it swell, and a send throws out a ring with each hit. The streamer below is what it did just now.
+
+{{shot:movers_one|One mover on its own: the bar on a string, and the big lamps are the lane's hits.}}
+
+{{key:FACE ON}} opens the one you turned last. {{knob:MOD/TO}} is what it moves and {{knob:MOD/SOURCE}} is what moves it. The bar hangs on a string beside it, a lamp for each step at what that step gets, and the big lamps are the lane's hits.
+
+{{knobs:MOD/ONE MOVER}}
+
+With {{knob:MOD/START}} at `WITH SONG` every lane stays together. At `EACH NOTE` the wave begins again with each hit, and {{knob:MOD/FADE}} lets it come in slowly, as a singer's vibrato does. {{knob:MOD/SKEW}} and {{knob:MOD/PHASE}} shape it and shift it along.
+
+There is a quicker way to begin. Hold {{key:MOD}} and turn any knob that shapes a sound, on any page: a mover starts to move it, and the turn is how far. The knob itself stays where you left it. When all four are at work, set one to `OFF` first.
+
+With a MIDI keyboard, {{knob:MOD/SOURCE}} has two more at its end: `WHEEL` is its mod wheel, `TOUCH` is how hard you press the keys down.
+
+Any sound can be moved in FILTER, PAN, LEVEL and its two sends, and all but STRING in PITCH. Each engine adds four knobs of its own:
+
+{{points}}
 
 While it plays, a knob that something moves shows it on its own page: the bar ends where you set it, and a light mark runs to where it sounds now.
 
-Try a bass whose brightness follows the bar, or a hat that gets shorter when the pond gets busy.
+Try a slow SINE on a pad's FILTER, RANDOM on a hat's PAN, or a bass whose brightness follows the bar.
 
 # The mix
 
@@ -415,11 +430,22 @@ To move several lanes together, hold their lane keys and turn one of the top kno
 
 Hold {{key:SHIFT}} and tap a lane key to hear that lane alone. Tap others the same way to add them, and tap one again to let it go. It stays on when you leave the page, so you can work on a sound by itself, and the bar at the bottom says `SOLO` until you let the last one go. A solo is not part of the song.
 
-{{knobs:MIX}}
+{{knobs:MIX/MIX}}
 
 Folly plays up to {{n:voices}} synth voices and {{n:sampler voices}} sampler voices. If a song asks for more than the box can do, Folly thins the least important things first and says so.
 
 The last thing before the sockets is a limiter. It has no knob. When the mix gets too loud it is turned down for a moment, so it does not crackle. If loud hits seem to push everything else away, turn {{knob:MIX/MAIN}} or the loudest lanes down.
+
+### The pages beside it
+{{key:FACE ON}} goes on from the faders to a page for each effect on the whole mix, and round again: the filter, effect A and effect B. Gold knobs are for every lane. The last knob on an effect's page is in the colour of the lane you picked, and says how much of that lane goes in. Hold several lane keys and it turns them all.
+
+- {{key:OK}} takes you a level up, where you choose the effect's model and how loud it comes back, and down again.
+- {{key:SHIFT}} + {{key:OK}} switches the effect off while this Ground plays. Press again to bring it back.
+- {{key:CLEAR}} puts the page back as it was in a new song. The model stays, and so does what your lanes send.
+
+{{knobs:MIX/FILTER}}
+{{knobs:MIX/EFFECT A}}
+{{knobs:MIX/EFFECT B}}
 
 ## fx | Effects
 
