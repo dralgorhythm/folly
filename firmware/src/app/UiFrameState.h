@@ -53,7 +53,7 @@ struct UiFrameState {
     int voices[kSounds] = {};    // the voices each part has sounding (the MIXER meters)
     float level[kSounds] = {};   // what each lane adds to the mix, 0..1 of full scale (the MIX page; 0 elsewhere)
     int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
-    float duck = 0.0f;          // how far DUCK's envelope is down now, 0..1, its DEPTH in it (the MIX page; 0 elsewhere)
+    float duck = 0.0f;          // how far DUCK's envelope is down now, 0..1, its DEPTH in it (MIX and COLOUR; 0 elsewhere)
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
     uint32_t turnMs = kLongAgoMs;   // since a knob last turned
     int turnWay = 0;            // ... and which way: 1 up, -1 down

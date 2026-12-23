@@ -116,6 +116,7 @@ class Ui : public Panel, public ViewSource {
     void heardNow(int16_t* v, int n) const;
     uint32_t laneMs() const { return status_.laneMs(ps.sel); }
     void easedPage(int16_t* v, int page) const;   // ... a sampler's page's
+    void easedColour(int16_t* v) const;           // ... a lane's COLOUR
     void easedFx(int16_t* v, int n, int view) const;   // ... and an effect's
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }

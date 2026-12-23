@@ -244,6 +244,9 @@ void Ui::gestures(UiFrameState& f) const {
     songHomes(b, f.home);
 }
 
+void Ui::easedColour(int16_t* v) const {
+    ease_.to(v, engines::colour::kParams, 1u << 29 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [](int) { return false; });
+}
 bool Ui::handOn() const { constexpr uint32_t kMs = 100; return turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kMs; }
 void Ui::heardNow(int16_t* v, int n) const {
     const Sound& so = pj_.sounds[ps.sel];
@@ -300,10 +303,12 @@ void Ui::frame(UiFrameState& f) const {
     }
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
-    if (ps.mode == Mode::Mixer && tp_.playing) {   // fx/Duck.h's fall since its source last struck
+    const bool colour = ps.mode == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep);
+    if ((ps.mode == Mode::Mixer || colour) && tp_.playing) {   // fx/Duck.h's fall since its source last struck
         const uint32_t at = tp_.hitAtMs[clampi(pj_.fx.comp[kFxDuckSource], 0, kLanes - 1)];
         const float rel = (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), pj_.fx.comp[kFxDuckRelease]);
         if (at) f.duck = (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), pj_.fx.comp[kFxDuckDepth]) * 0.01f * expf(-(float)(clock_.nowMs() - at) / rel);
+        if (constexpr uint32_t kDownMs = 120; colour && clock_.nowMs() - at < kDownMs) f.duck *= (float)(clock_.nowMs() - at) / (float)kDownMs;   // a whole surface goes under, and is not just there
     }
     if (ps.mode == Mode::Mixer)
         for (int i = 0; i < kSounds; ++i) f.level[i] = status_.laneLevel(i);
@@ -2684,7 +2689,7 @@ bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
-    if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
+    if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep))) return true;
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
     if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone
