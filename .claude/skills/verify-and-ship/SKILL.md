@@ -42,7 +42,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
   manifest check (docs-only PRs stop here). T1 on any C++, test or CMake change, as two jobs (`tests`, `content`): host build
   and **every** host golden suite (screen, LCD pixel stream, audio render, hit list). T2 and T3
   (ARM link + `.map` ratchet, QEMU instruction counts, WASM parity and web tests) run when their
-  inputs changed. T4 (Chrome site + every lesson) runs on `main` (on a PR only if it edits `web/test`), once per batch of merges,
+  inputs changed. T4 (Chrome site + every lesson) runs on `main` (on a PR only if it edits `web/test` or `web/www`), once per batch of merges,
   with every tier whose inputs haven't passed yet; a red `main` auto-reverts the culprit or opens
   a "main is red" issue, and merges wait. Run `web/test/site.mjs` locally when you touch `web/`. Don't push just to re-run CI: minutes are paid for.
 - **A check on `main` compares against a fixed base**: the pushed commit's own parent
@@ -58,13 +58,13 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
 - **Slice report.** Every PR description states its delta: memory per region, instructions
   per audio block per kernel (ARM build under QEMU `-icount`; host ns are recorded, never
   gated), screen tiles per view, `count-ok` waivers, demo score. No delta, no merge.
-- **Two-sided lines.** Kernels rows (±3%) and `ITCM hot bytes placed` (±512 B) fail when you are
+- **Two-sided lines.** Kernels rows (±3% by your own step, ±10% in all) and `ITCM hot bytes placed` (±512 B) fail when you are
   *better* than the line too: a line that lags stops gating. Red for "under" or "rose" is not a
   regression; lower or raise the line to the printed figure in the same PR (a tightening, no
   manifest line). Peak rows also have an absolute ceiling (`## Kernel ceilings`): several legal
-  +3% PRs can't add up past it; raising one is a loosening. **Re-seed your own drift:** a PR
-  whose change moves any Kernels row by more than 1% re-seeds that row (`tools/arm_check.py --seed`), either
-  way; a `docs/manifest/` entry only when the row goes up. The drift never lands on the next PR.
+  +3% PRs can't add up past it; raising one is a loosening. **Write only the
+  rows the gate refuses** (`tools/arm_check.py --seed` does), with a `docs/manifest/` entry when one goes up:
+  a smaller step is held against main's own count, so it lands on nobody, and a row left alone can't conflict.
 
 ## Golden screen gate
 
@@ -97,11 +97,11 @@ green **with no change to the references**.
 
 - Check it against the **Hard Hardware Contract** in `docs/HARDWARE_AUDIT.md` (DMA reach, cache
   alignment, NVIC levels, no I2C/LCD/FatFs in ISRs, flash ceiling) and say so in the PR.
-- Prove it at the highest layer that can see it (`docs/BOARD_TESTING.md` § The line); add the board steps to
-  its **Open board checks** table and the PR.
+- Prove it at the highest layer that can see it (`docs/BOARD_TESTING.md` § The line); add the board steps as
+  a file in `docs/board_checks/` and to the PR.
 - If only the board can prove it, **stage it**: a CMake option defaulting OFF, A/B on the board
   (the `NEMDIAG.TXT` `staged` line names the build), and a one-line PR flips the default when its
-  row passes. Board macros used by files the host tests also compile (e.g. `Card.cpp`) need an
+  check passes. Board macros used by files the host tests also compile (e.g. `Card.cpp`) need an
   `#ifndef` default.
 - Perf changes carry a before/after DWT number (`tools/board_bench.py` / DebugHook mailbox);
   name the playbook step used. No board run ⇒ list it under **Not checked (only on the board)**,

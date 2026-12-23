@@ -7,7 +7,7 @@ name: CI
 #                Two jobs at once, tests and content (check_all --part; tools/test_part.py says what is in each).
 #   T2 arm       an input of the ARM binary changed: the link, its size table, the memory ratchet, the kernels under QEMU, ccache.
 #   T3 wasm      an input of the WASM binaries changed: the WASM build and the web tests (emsdk cached, ccache).
-#   T4 browser   the site in headless Chrome, on main after merges land; on a pull request only when it edits web/test.
+#   T4 browser   the site in headless Chrome, on main after merges land; on a pull request only when it edits web/test or web/www.
 # Pull requests run T0-T3 and merge on their own green without rebasing onto a moved main (tools/merge_pr.py). Main runs every tier
 # whose exact inputs have no pass marker on this runner image yet (pass-<tier>-<inputs hash>-<image> in the Actions cache), so one main
 # run covers every merge since the last, and runs queue rather than cancel. A red main reverts the PR that broke it when only one PR in
@@ -63,7 +63,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = pull_request ]; then
             python3 tools/ci_changes.py HEAD^1 >> "$GITHUB_OUTPUT"
-            git diff --quiet HEAD^1 HEAD -- web/test || echo "site_tests=true" >> "$GITHUB_OUTPUT"   # a PR runs the browser tests only when it edits them (#656 broke its own)
+            git diff --quiet HEAD^1 HEAD -- web/test web/www || echo "site_tests=true" >> "$GITHUB_OUTPUT"   # a PR runs the browser tests when it edits them or the page (#656 and #1258 broke main)
           else
             python3 tools/ci_changes.py --all >> "$GITHUB_OUTPUT"
           fi
@@ -283,12 +283,12 @@ jobs:
         env:
           ARM_GNU_ROOT: /usr
         run: tools/staged_build.sh
-      # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table
-      # is cached by its firmware sources: main's warm.yml writes it as the commit lands, so a PR builds the base only if it got here first. T2 runs whenever an ARM input or the ledger changed.
+      # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table and kernel counts
+      # are cached by their sources: main's warm.yml writes it as the commit lands, so a PR builds the base only if it got here first. T2 runs whenever an ARM input or the ledger changed.
       - name: Base commit
         if: github.event_name == 'pull_request'
         id: base
-        run: echo "tree=$(git rev-parse HEAD^1:firmware)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_OUTPUT"
+        run: echo "tree=$(git rev-parse HEAD^1:firmware)-$(git rev-parse --short HEAD^1:tests/qemu)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         if: github.event_name == 'pull_request'
         id: base-link
@@ -296,6 +296,7 @@ jobs:
           path: |
             base-link.log
             base-link.map
+            base-counts.txt
           key: arm-link-map-${{ steps.base.outputs.tree }}
       - name: Build the base
         if: github.event_name == 'pull_request' && steps.base-link.outputs.cache-hit != 'true'
@@ -304,12 +305,15 @@ jobs:
           ARM_GNU_ROOT: /usr
         run: |
           git worktree add ../base HEAD^1
-          cmake -S ../base/firmware -B ../base/firmware/build
+          cmake -S ../base/firmware -B ../base/firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build ../base/firmware/build -j"$(nproc)" 2>&1 | tee base-link.log
           cp ../base/firmware/build/*.map base-link.map   # memory per owner, against the base (tools/mem_owners.py)
-      # The memory ratchet and the kernels' instructions per block under QEMU (+3% over docs/LEDGER.md fails), as the T2 slice report.
+          python3 ../base/tools/qemu_kernels.py ../base/firmware/build > base-counts.txt   # so a PR answers for its own step (tools/qemu_kernels.py refused())
+      # The memory ratchet and the kernels' instructions per block under QEMU (against docs/LEDGER.md), as the T2 slice report.
       - name: Memory ratchet, kernel instructions, slice report (T2)
         if: github.event_name == 'pull_request'
+        env:
+          MAIN_COUNTS: base-counts.txt
         run: python3 tools/slice_report.py memory base-link.log pr-link.log firmware/build
       - name: Kernel instructions (QEMU)
         if: github.event_name != 'pull_request'

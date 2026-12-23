@@ -21,47 +21,47 @@ colour REVERB.hi ced2bffe85b8797f
 colour busy ab3b5961cabcf5df
 colour busy DRIFT.hi ee59a50ef54ef5a7
 colour default ced2bffe85b8797f
-engine.DRUM ATTACK A.hi c55b12073a2fc5ce
-engine.DRUM ATTACK B.hi cf7d03151e881d7e
-engine.DRUM BEND A.hi 73b2a24a6b71318b
-engine.DRUM BEND A.lo 3aab3d46db740630
-engine.DRUM BEND B.hi 9657214e563d5a58
-engine.DRUM BEND B.lo 450e1c96085b31c5
-engine.DRUM DECAY A.hi 157cc30183cfd6b6
-engine.DRUM DECAY A.lo b0e8840bf05e883c
-engine.DRUM DECAY B.hi a51efc76cbc0f1e6
-engine.DRUM DECAY B.lo 7132ea9b859a215b
-engine.DRUM LEVEL A.hi 58eed87c78e216f6
+engine.DRUM ATTACK A.hi 6457a6eadd78883a
+engine.DRUM ATTACK B.hi 825471ed4fc3ad1f
+engine.DRUM BEND A.hi bb09c30d3f0d7ddc
+engine.DRUM BEND A.lo 4dac6690886a4a7b
+engine.DRUM BEND B.hi cdc6a4922060e20a
+engine.DRUM BEND B.lo dc9e0caf5b62cc95
+engine.DRUM DECAY A.hi 946a941e8b4e031c
+engine.DRUM DECAY A.lo 43ed469f85060edb
+engine.DRUM DECAY B.hi cf1fb7f439867f17
+engine.DRUM DECAY B.lo 7935ca66a3fdd7b0
+engine.DRUM LEVEL A.hi 8ecef570b126ccde
 engine.DRUM LEVEL A.lo c3345460920ef5ed
-engine.DRUM LEVEL B.hi 18f9cc86bab90ae7
-engine.DRUM LEVEL B.lo 220bafaa801c7987
-engine.DRUM MOD A.hi 02531d9b44f02054
-engine.DRUM MOD B.hi 5c3f8993514a4bb8
-engine.DRUM PHASE A.hi 40c02ee77f181961
-engine.DRUM PHASE B.hi 317d612a9bb97d26
-engine.DRUM RES A.hi 317d612a9bb97d26
-engine.DRUM RES A.lo 317d612a9bb97d26
-engine.DRUM RES B.hi 760f69bc12b371d9
-engine.DRUM RES B.lo 8c175af3c622815e
-engine.DRUM SHAPE A.hi 435448a00a227f8f
-engine.DRUM SHAPE A.lo 94dd3c6116bb7045
-engine.DRUM SHAPE B.hi 5b5bce8c89ec24a1
-engine.DRUM SHAPE B.lo 82f756eb97f52f90
-engine.DRUM SPACE A.hi 317d612a9bb97d26
-engine.DRUM SPACE A.lo 317d612a9bb97d26
-engine.DRUM SPACE B.hi 317d612a9bb97d26
-engine.DRUM SPACE B.lo 317d612a9bb97d26
+engine.DRUM LEVEL B.hi d36b5dcb00d5bcca
+engine.DRUM LEVEL B.lo 14ece78705c629f5
+engine.DRUM MOD A.hi 3bdc25beab42077d
+engine.DRUM MOD B.hi 37133c783fc5cffc
+engine.DRUM PHASE A.hi cb717dedd50ad69e
+engine.DRUM PHASE B.hi 66c1fc0a4cc9832c
+engine.DRUM RES A.hi 66c1fc0a4cc9832c
+engine.DRUM RES A.lo 66c1fc0a4cc9832c
+engine.DRUM RES B.hi bd8aceea01b92bc0
+engine.DRUM RES B.lo dcc3de3b8dd745ec
+engine.DRUM SHAPE A.hi 65725762a4132869
+engine.DRUM SHAPE A.lo df0ddfe2647c147d
+engine.DRUM SHAPE B.hi cffe6b951d5dd834
+engine.DRUM SHAPE B.lo db1d6a9de9aa2444
+engine.DRUM SPACE A.hi 66c1fc0a4cc9832c
+engine.DRUM SPACE A.lo 66c1fc0a4cc9832c
+engine.DRUM SPACE B.hi 66c1fc0a4cc9832c
+engine.DRUM SPACE B.lo 66c1fc0a4cc9832c
 engine.DRUM SRC A.hi 7d5ba578d9bc8a9c
-engine.DRUM SRC B.lo 3b3fa49814919292
-engine.DRUM TIME A.hi 56e0376128349c86
-engine.DRUM TIME A.lo 3cb05af3f60added
-engine.DRUM TIME B.hi 317d612a9bb97d26
-engine.DRUM TIME B.lo 317d612a9bb97d26
-engine.DRUM TUNE A.hi 212551e3d058bdd4
-engine.DRUM TUNE A.lo 4ba160611259c310
-engine.DRUM TUNE B.hi 2a599741f96e6c4a
-engine.DRUM TUNE B.lo a17a0a99f10bdb08
-engine.DRUM default 317d612a9bb97d26
+engine.DRUM SRC B.lo 986631ea93f71d14
+engine.DRUM TIME A.hi 16480e0dd5fda588
+engine.DRUM TIME A.lo c40df960fb4415d3
+engine.DRUM TIME B.hi 66c1fc0a4cc9832c
+engine.DRUM TIME B.lo 66c1fc0a4cc9832c
+engine.DRUM TUNE A.hi c18388d922873580
+engine.DRUM TUNE A.lo 8a0b6b38131394de
+engine.DRUM TUNE B.hi 831894f3df8713d8
+engine.DRUM TUNE B.lo 34520234a76b26eb
+engine.DRUM default 66c1fc0a4cc9832c
 engine.FM ATTACK.hi da947256b9c80701
 engine.FM CHORD.hi 236fc249f47a0f22
 engine.FM DECAY.hi bd5205f6f634dc4e

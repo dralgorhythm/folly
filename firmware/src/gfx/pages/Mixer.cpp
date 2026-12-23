@@ -78,6 +78,7 @@ void drawMaster(Canvas& cv, const Ui& ui, const UiFrameState& f, const Whole& wh
 // that stands where PAN and WIDTH put it, lit as high as it sounds now. The send to DELAY stands beside it as echoes, the one to REVERB is the light on the
 // floor round its foot. Past the ten, the whole mix. (What a sound costs is on no page: D-n by the transport says when the CPU gives things up.)
 void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    if (ui.mixPages().page() != MixPages::Theatre) { drawMixPage(cv, ui, f); return; }
     const Project& pj = ui.project();
     const Whole whole(ui, f);
     constexpr int kPadX = 6, kBarW = 24, kReach = kColW / 2 - 14, kFloor = 12;   // (the floor's light: art rows over and under the foot)
