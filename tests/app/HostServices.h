@@ -110,6 +110,14 @@ class HostServices : public app::Services {
         return true;
     }
     bool writeControllers(const char* text, size_t n) override { const HeapOpen own; controllers.assign(text, n); ++controllerWrites; return true; }
+    std::string finds;   // CATHODE/FINDS.TXT
+    int findsWrites = 0;
+    bool readFinds(char* text, size_t cap) override {
+        if (finds.empty() || finds.size() >= cap) return false;
+        memcpy(text, finds.c_str(), finds.size() + 1);
+        return true;
+    }
+    bool writeFinds(const char* text, size_t n) override { const HeapOpen own; finds.assign(text, n); ++findsWrites; return true; }
     static const app::PhraseBank& chordPhrase() {
         static app::PhraseBank b;
         static app::Phrase store;
