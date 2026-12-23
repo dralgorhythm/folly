@@ -1,3 +1,4 @@
+#include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
@@ -48,13 +49,13 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "ROOM's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->half = 0.5f * sr; }
 
-void lengths(State& s) {
+DBOY_COLD void lengths(State& s) {
     const float k = 0.3f + 0.7f * 0.001f * (float)s.sizeTo;
     for (int i = 0; i < kLines; ++i) s.len[i] = (int)((float)kLong[i] * k);
     for (int i = 0; i < kTaps; ++i) s.tap[i] = (int)((float)kEarly[i] * k);
     s.sizeAt = s.sizeTo;
 }
-void levels(State& s) {   // what a trip round each line leaves for DECAY to come out right, and what the network then gains
+DBOY_COLD void levels(State& s) {   // what a trip round each line leaves for DECAY to come out right, and what the network then gains
     float left = 0.0f;
     for (int i = 0; i < kLines; ++i) {
         const int trip = s.len[i] + (i < kLoop ? kLoopLen[i] : 0);
@@ -64,7 +65,7 @@ void levels(State& s) {   // what a trip round each line leaves for DECAY to com
     s.late = kLate * sqrtf(1.0f - left * 0.25f);
 }
 
-void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, float) {
     State& s = *(State*)p;
     s.sizeTo = v[SIZE];
     s.rt = expo(v[DECAY], 0.12f, 4.0f);

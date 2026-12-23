@@ -22,8 +22,8 @@ void FxSection::init(float sr) {
     punch_.prepare(sr);
     tone_.prepare(sr);
     comp_.prepare(sr);
-    delete rack_;
-    rack_ = new lane::LaneRack(sr, laneLines_);
+    if (!rack_) rack_ = new lane::LaneRack;
+    rack_->init(sr, laneLines_, laneLinesN_);
     for (int a = 0; a < cap::kAmpSlots; ++a) { amp_[a].prepare(sr); partOf_[a] = lastOf_[a] = -1; }
     ampWaiting_ = false;
     for (int p = 0; p < kSounds; ++p) {
@@ -196,6 +196,7 @@ void FxSection::process(float* const partL[kSounds], float* const partR[kSounds]
         block(pl, pr, gain, sounding, outL + off, outR + off, m, off);
     }
     duck_.endCall();
+    rack_->hear(sounding);
 }
 
 // A send from its knob, 0..127, and what moves it

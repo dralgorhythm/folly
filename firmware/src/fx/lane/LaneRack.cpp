@@ -7,9 +7,14 @@
 namespace fx {
 namespace lane {
 
-DBOY_COLD LaneRack::LaneRack(float sr, int lines) {
-    pool_.init(sr, lines);
-    for (LaneChain& c : chain_) c.init(&pool_);
+DBOY_COLD void LaneRack::init(float sr, uint32_t* lines, int n) {
+    pool_.init(sr, lines, n);
+    for (int l = 0; l < cap::kLanes; ++l) {
+        chain_[l] = LaneChain();
+        chain_[l].init(&pool_);
+        chain_[l].set(set_[l], bpm_);
+        look(l);
+    }
 }
 
 DBOY_COLD void LaneRack::set(int lane, const Settings& s) {
@@ -31,7 +36,7 @@ bool LaneRack::ringing() const {
 }
 
 void LaneRack::process(int lane, float* l, float* r, int n, bool sounding) {
-    chain_[lane].process(l, r, n, sounding);
+    chain_[lane].process(l, r, n, sounding, (before_ >> lane) & 1u);
     look(lane);
 }
 

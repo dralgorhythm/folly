@@ -31,6 +31,8 @@ class FxSection {
     enum Eff { DELAY, REVERB, CHORUS, EFFECTS };
 
     ~FxSection() { delete rack_; }   // (the board never does; the host tests make hundreds)
+    // The lines of the lanes' own effects, `n` of cap::kFxLineBytes, before init. Without them every lane plays dry, and a build with no use for them keeps the room.
+    void setLaneLines(uint32_t* lines, int n) { laneLines_ = lines; laneLinesN_ = n; }
     void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
     void apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again
     // What the CPU governor has taken from the effects (bit n = cost::Action n; cost/Degrade.h): the shared ones in `fxMask`, each part's amp in
@@ -48,7 +50,7 @@ class FxSection {
     void setLane(int part, const lane::Settings& s) { rack_->set(part, s); }
     void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
     const lane::LaneRack& lanes() const { return *rack_; }
-    static void setLaneLines(int lines) { laneLines_ = lines; }   // before init: a bench with little memory takes fewer (0: every lane plays dry)
+    void shedLane(int part, uint8_t records) { rack_->shed(part, records); }   // the governor's (LaneChain::shed)
     // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
     // RELEASE and master DEPTH (control rate)
     void duckHit(int offset) { duck_.hit(offset); }
@@ -56,7 +58,7 @@ class FxSection {
     void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
     void setDuckSource(int part) { duckKey_ = (int8_t)part; }   // the part FOLLOW listens to, before its amp and its fader
     float duckLevel() const { return duck_.level(); }   // the dip now, 0..1: a part is left with 1 - its amount x this
-    void skipDuckHits() { duck_.endCall(); }   // a block the section sat out: its starts are over
+    void satOut(uint32_t sounding) { duck_.endCall(); rack_->hear(sounding); }   // a block the section sat out: its starts are over, and which lanes played
     // A stem, `part` alone (-1: the whole mix). COMP is the mix's, and one lane alone would work it differently: taken out as the governor's CompOff
     // takes it. The pump goes on, so where FOLLOW listens the source plays for it and is kept out of the stem (unheard()).
     void setOnly(int part) {
@@ -172,8 +174,9 @@ class FxSection {
     int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;
-    lane::LaneRack* rack_ = nullptr;   // on the heap (SDRAM on the board), its lines too
-    static inline int laneLines_ = cap::kLaneFxRunning;
+    lane::LaneRack* rack_ = nullptr;   // on the heap (SDRAM on the board)
+    uint32_t* laneLines_ = nullptr;
+    int laneLinesN_ = 0;
 };
 
 }  // namespace fx

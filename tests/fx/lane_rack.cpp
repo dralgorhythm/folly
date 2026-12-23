@@ -18,12 +18,14 @@ void ok(bool good, const char* what) {
 }
 
 struct Rig {
+    std::vector<uint32_t> lines = std::vector<uint32_t>(4 * (cap::kFxLineBytes / sizeof(uint32_t)));
     std::unique_ptr<fx::FxSection> s = std::make_unique<fx::FxSection>();
     app::FxSettings f;
     float l[P][kBlock], r[P][kBlock], gain[P];
     int at = 0, bpm = 120;
     Rig() {
         app::defaultFx(f);
+        s->setLaneLines(lines.data(), 4);
         s->init(kSr);
         for (float& g : gain) g = 1.0f;
         s->apply(f, bpm);
@@ -95,6 +97,18 @@ int main() {
         a.s->setLane(1, fx::lane::Settings());
         a.play(0, 0.1f);
         ok(!a.s->active(), "the slot emptied: the section has nothing to do again");
+    }
+    {   // WET opened under a held tone that has played for a while with the section asleep: the effect hears it come up, not begin at full
+        Rig a, b;
+        const auto corner = [](const std::vector<float>& v) { float c = 0.0f; for (size_t i = 2; i < v.size(); ++i) c = std::fmax(c, std::fabs(v[i] - 2.0f * v[i - 1] + v[i - 2])); return c; };
+        const auto on = [](Rig& g, std::vector<float>& out, float seconds) { for (int k = (int)(seconds * kSr) / kBlock; k-- > 0;) { g.block(1, out); if (!g.s->active()) g.s->satOut(1); } };
+        std::vector<float> skip, got;
+        a.put(0, unit::LaneChorus, 0);
+        on(a, skip, 0.503f);
+        a.put(0, unit::LaneChorus, 1000);
+        on(a, got, 0.2f);
+        printf("     sharpest corner %.5f\n", corner(got));
+        ok(peak(got) > 0.1f && corner(std::vector<float>(got.begin() + 8 * kBlock, got.end())) < 0.004f, "WET opened under a held tone: no edge in what comes out");
     }
     {   // the shared REVERB hears the lane with its effect on it
         Rig a;

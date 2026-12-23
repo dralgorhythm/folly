@@ -1,3 +1,4 @@
+#include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
@@ -32,7 +33,7 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "CRUSH's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
-void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, float) {
     State& s = *(State*)p;
     s.halfTo = lean::fastExp2(kMostBits - 1.0f - (kMostBits - kLeastBits) * 0.001f * (float)v[BITS]);
     s.incTo = expo(1000 - v[RATE], kSlowest, 1.0f);
