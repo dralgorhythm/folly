@@ -6231,8 +6231,31 @@ static void testTrackerViews() {
         ok(r.ui->mode() == Mode::Step && r.ui->stepSub() == 0 && !r.ui->tracker(), "STEP once: the step editor");
         ok(r.labels(4) == "NOTE,VELOCITY,GATE,PROB", "and its knobs: " + r.labels(4));
         r.stepNext();
-        ok(r.ui->stepSub() == 1 && has(r.toast(), "CHORD") && r.labels(4) == "CHORD,INVERSION,VOICING,STRUM", "again: the second view: " + r.toast());
+        ok(r.ui->stepSub() == 1 && has(r.toast(), "CHORD") && r.labels(4) == "CHORD,INVERSION,VOICING,SLIDE", "again: the second view: " + r.toast());
         ok(r.label(0) == "ARP", "with the arp on top");
+        {   // SLIDE: the lane's, or the held step's; STRUM on a step with a chord; greyed on a sound that can't bend; one UNDO
+            constexpr uint8_t kKey = kLockColour + engines::colour::SLIDE;
+            Rig s;
+            s.stepNext(); s.stepNext();
+            const int l = s.ui->sel();
+            ok(s.val(7) == "OFF", "SLIDE starts off: " + s.val(7));
+            s.ui->turn(7, 8);
+            const int ms = s.pj->sounds[l].colour[engines::colour::SLIDE];
+            ok(ms > 0 && s.val(7) == std::to_string(ms) + " ms" && !s.pj->grounds[0].nLocks, "no step held, the lane's: " + s.val(7));
+            s.ui->layerDown(2); s.ui->turn(7, 8);
+            ok(s.val(7) != std::to_string(ms) + " ms", "held, the knob has the step's: " + s.val(7));
+            s.ui->layerUp(2);
+            ok(s.pj->sounds[l].colour[engines::colour::SLIDE] == ms && lockValue(s.pj->grounds[0], stepPos(l, 2), kKey, -1) > ms, "a step held, that step's lock");
+            s.key(Key::SongK);
+            ok(lockValue(s.pj->grounds[0], stepPos(l, 2), kKey, -1) == -1 && s.pj->sounds[l].colour[engines::colour::SLIDE] == ms, "one UNDO, and the lock is gone");
+            setLock(s.pj->grounds[0], stepPos(l, s.ui->cursor()), lockKeyOfStep(LS_CHORD), 1);
+            ok(s.label(7) == "STRUM", "a chord on the step: STRUM");
+            s.lane(l).arp.mode = 1;
+            ok(s.label(7) == "SLIDE", "which an arpeggio has no use for");
+            makeSound(s.pj->sounds[l], core::unit::String, engines::paramsOf);
+            s.ui->turn(7, 8);
+            ok(has(s.toast(), "ALWAYS STRIKES"), "a string is struck, and says so: " + s.toast());
+        }
         r.stepNext();
         ok(r.ui->tracker() && has(r.toast(), "TRACKER"), "again: the tracker: " + r.toast());
         ok(r.labels(4) == "NOTE,VELOCITY,GATE,PROB" && r.labels(0) == "OCTAVE,CHORD,INVERSION,IN SCALE", "its knobs: " + r.labels(4) + " " + r.labels(0));

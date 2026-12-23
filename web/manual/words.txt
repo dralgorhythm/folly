@@ -57,7 +57,7 @@ OCTAVE: The same note, an octave up or down.
 CHORD: Plays a chord on this step.
 INVERSION: Which note of the chord is lowest.
 VOICING: The chord CLOSE together or OPEN.
-STRUM: Spreads the chord's notes in time.
+SLIDE: How long a note held into the next one takes to bend to it. OFF, every note is struck.
 ARP: Plays the chord one note at a time, for the whole lane.
 ARP RATE: Notes to a step.
 ARP OCT: How many octaves the arpeggio climbs.

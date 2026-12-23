@@ -148,6 +148,7 @@ class Ui : public Panel, public ViewSource {
     bool worldChoosing(int& gives) const override;
     // What a scene of the selected lane is drawn from: its engine's first `n` values as they sound now, LISTEN on them, on their way there (app/Ease.h)
     void heardNow(int16_t* v, int n) const;
+    void easedSlides(int16_t* v, int n) const;   // STEP's glides, on their way to a new SLIDE, or to a GATE that has just reached the next note
     void easedLamps(int16_t* v, int n) const;   // the MOD page's string, on its way to a new wave
     const MoverTrail& moverTrail() const { return moverTrail_; }
     uint32_t laneMs() const { return status_.laneMs(ps.sel); }

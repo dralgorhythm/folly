@@ -285,7 +285,7 @@
     X(NeedsChord, "NEEDS A CHORD")                          \
     X(ArpSplitsStep, "ARP SPLITS THE STEP")                 \
     X(HitsFirst, "TURN HITS FIRST")                         \
-    X(ArpPlaysChord, "ARP PLAYS THE CHORD")                 \
+    X(AlwaysStruck, "SOUND ALWAYS STRIKES")                 \
     X(NeedsMidiChannel, "NEEDS A MIDI CHANNEL")             \
     X(LineInOnly, "LINE IN ONLY")                           \
     X(WorldMovesChords, "A WORLD MOVES CHORDS")             \

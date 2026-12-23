@@ -3225,6 +3225,36 @@ static void testExportLateKit(SampleLib* lib) {
     ok(!tp.songKit.on && pj.sounds[0].engine == core::unit::Prism, "and the song's own sounds are back after");
 }
 
+// SLIDE in the file: a line whose notes touch is one voice in the render too, and the file is not the one without SLIDE
+static void testExportSlides(SampleLib* lib) {
+    static Project pj, scratch;
+    static Transport tp;
+    static audio::Instrument inst;
+    makeNewProject(pj);
+    for (int l = 1; l < kLanes; ++l) pj.sounds[l].engine = core::kNoUnit;
+    makeSound(pj.sounds[0], core::unit::Prism, engines::paramsOf);
+    pj.grounds[0].bars = 1;
+    auto line = laneEd(pj, 0, 0);
+    for (int i = 0; i < 4; ++i) { line.st[4 * i].ov = 1; stepAt(pj.grounds[0], 0, 4 * i).note = (int8_t)(i % 2 ? 7 : 0); stepAt(pj.grounds[0], 0, 4 * i).gate = gateOf(4 * kGatePerStep); }
+    inst.init(44100.0, pj, tp, *lib);
+    inst.setCycleCounter([] { static uint32_t t = 0; return ++t; });   // (it counts the starts only with one)
+    std::vector<uint8_t> files[2];
+    int starts[2];
+    for (const int slides : {0, 1}) {
+        pj.sounds[0].colour[engines::colour::SLIDE] = (int16_t)(slides * 80);
+        MemFiles f;
+        const int before = (int)inst.sectionCycles().starts;
+        audio::SongExport e(pj, tp, inst, *lib, scratch, f);
+        ExportStatus st;
+        ok(e.start(EXPORT_WAV, 0), "a sliding line exports");
+        for (int n = 0; e.step(st) && n < 100000; ++n) {}
+        starts[slides] = (int)inst.sectionCycles().starts - before;
+        if (f.kept.size() == 1) files[slides] = f.kept[0].bytes;
+    }
+    ok(starts[0] == 4 && starts[1] == 1, "four notes struck without SLIDE, one with it: " + std::to_string(starts[0]) + " and " + std::to_string(starts[1]));
+    ok(!files[1].empty() && files[0] != files[1] && wavPeak(files[1]) > 0.02, "and the file has the glides");
+}
+
 static void testSongExport(SampleLib* lib) {
     static Project pj, scratch;
     static Transport tp;
@@ -4233,6 +4263,7 @@ int main() {
     testColourLocks(&lib);
     testSongExport(&lib);
     testExportLateKit(&lib);
+    testExportSlides(&lib);
     testStemsCoverTheSong();
     testLiveControls(&lib);
     printf("%d checks, %d failed\n", checks, fails);
