@@ -285,7 +285,10 @@ bool SlotPages::key(Key k) {
             if (choosing()) close();
             else { up_ = true; choice_ = Effect; p_.dirty(); }
             return true;
-        case Key::Left: case Key::Right: setPlace((place_ + (k == Key::Right ? 1 : cap::kLaneFx - 1)) % cap::kLaneFx); return true;
+        case Key::Left: case Key::Right:
+            if (p_.ps.shift) return false;
+            setPlace((place_ + (k == Key::Right ? 1 : cap::kLaneFx - 1)) % cap::kLaneFx);
+            return true;
         case Key::Clear: {   // the effect on show on the first preset of its model
             if (p_.ps.shift) return false;
             if (!d) { p_.say(Toast::NoEffectInPlace); return true; }
