@@ -7,7 +7,7 @@ namespace {
 
 constexpr int kBigFaces = 18, kFacesRow = 6, kSmallFaces = 12, kBig = 50, kSmall = 26;   // the cast's sheet (tools/art/sun_field.py), from upright to down
 constexpr float kBigTurn = 2.3f, kSmallTurn = 1.95f;                                    // how far the last of each has bowed, in radians
-constexpr float kSunX = 236.0f, kSunY = 66.0f, kBigX = 135.0f;
+constexpr float kSunX = 236.0f, kSunY = 66.0f, kBigX = 138.0f;
 constexpr int kLeft = 15, kRight = 305;                                                 // between the curtain's sides
 constexpr uint32_t kStem = 0x4c8c3c, kLitStem = 0x84bc54, kShadow = 0x1c3c28;
 
@@ -124,7 +124,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         if (fabsf(want - g.bow[l]) + fabsf(g.speed[l]) < 0.0004f) g.bow[l] = want, g.speed[l] = 0.0f;
         return g.bow[l];
     };
-    const auto place = [](int l) { return l < 4 ? 24.0f + 23.0f * (float)l : 160.0f + 26.0f * (float)(l - 4); };   // count-ok: room for the big one
+    const auto place = [](int l) { return l < 4 ? 40.0f + 20.0f * (float)l : 164.0f + 25.0f * (float)(l - 4); };   // count-ok: room for the big one
     for (int l = 0; l < cap::kLanes; ++l) {
         go(g.lane[l], l == to.by ? 0.0f : to.lane[l], way);
         go(g.up[l], l == to.by || l == to.shown ? 0.0f : 1.0f, part(0.75f));
@@ -149,7 +149,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         if (sinks) cv.popClip();
     }
     if (to.shown >= 0 && cast) {
-        const float amount = g.lane[to.shown], b = spring(to.shown, g.dips[0] * amount), turn = 0.08f + 0.34f * amount + 1.85f * b + 0.02f * sinf((float)(moves.runMs % 1000000u) * 0.0013f);
+        const float amount = g.lane[to.shown], b = spring(to.shown, g.dips[0] * amount), turn = 0.08f + 0.34f * amount + 2.25f * b + 0.02f * sinf((float)(moves.runMs % 1000000u) * 0.0013f);
         const Tip t = stem(cv, kBigX, 181.0f, 98, turn, 3.0f, true);
         leaf(cv, t.midX - 1.0f, t.midY + 6.0f, 18, -1, 0.35f + 0.8f * b);
         leaf(cv, t.midX + 1.0f, t.midY + 13.0f, 18, 1, 0.35f + 0.8f * b);
