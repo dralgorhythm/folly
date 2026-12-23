@@ -116,14 +116,24 @@ static bool needKit(const app::Kit& k) {
     return true;
 }
 
+constexpr uint32_t kKitWaitMs = 4000;
+
 // The samples the pattern on screen (and a queued one) needs, loaded before they are played: a lane moved to the sampler part, a
 // sample picked with a knob, a sample lock. Then those of the song that waits: what plays keeps its own (Card::makeHole keeps the project's).
 void loadNeededSamples() {
+    app::KitSwapLog& ks = transport.kit;
+    static uint32_t kitSince = 0;   // when the kit a hand picked was first seen waiting
+    static bool kitWaits = false;
+    if (ks.unread && !kitWaits) kitSince = HAL_GetTick();
+    kitWaits = ks.unread;
+    // called off, or too long on its way (no card, a recording in its room, a cache too small for both): it lands with the samples it has
+    if (ks.unread && (!app::kitPending(ks) || HAL_GetTick() - kitSince > kKitWaitMs)) ks.unread = false;
     if (auditionWanted >= 0) return;   // (one read at a time, and what someone waits to hear goes first)
     if (recording()) return;   // (a recording is in the free memory: nothing moves until it ends)
     const int pats[] = {transport.pat, transport.nextPat};
     for (int pi : pats)
         if (pi >= 0 && !needGround(*project, project->grounds[pi])) return;
+    if (ks.unread && needKit(*ks.staged)) ks.unread = false;
     if (waiting && !waitingReady && needGround(*waiting, waiting->grounds[app::songswap::startOf(*waiting).ground])) waitingReady = true;
     // then those of the kit the song's next slot plays on (app/KitSwap.h): staged by the main loop, which this is, so it does not change under the read
     app::SongKitLog& sk = transport.songKit;

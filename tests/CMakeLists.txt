@@ -184,7 +184,7 @@ target_compile_options(sample_browser_test PRIVATE -Wall -Wextra -Wno-unused-par
 add_test(NAME sample_browser COMMAND sample_browser_test)
 
 # The field-binding descriptor table (firmware/src/app/Binding.h, Bindings.cpp): a host unit test driving every row's load / clamp-edit.
-add_executable(bindings_test app/test_bindings.cpp ../firmware/src/app/Bindings.cpp ${FW_MODEL_SRCS} ${FW_ENGINES} ../firmware/src/app/MidiMap.cpp)
+add_executable(bindings_test app/test_bindings.cpp ../firmware/src/app/Bindings.cpp ../firmware/src/app/StepNote.cpp ../firmware/src/app/LaneNotes.cpp ${FW_MODEL_SRCS} ${FW_ENGINES} ../firmware/src/app/MidiMap.cpp)
 target_include_directories(bindings_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(bindings_test)
 target_compile_options(bindings_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -343,8 +343,8 @@ target_compile_definitions(finds_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1 DB
 target_compile_options(finds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME finds COMMAND finds_test)
 
-# How every knob on every page turns: slow, quick, and with the knob key held (app/KeyFeel.h)
-foreach(_t knob_feel two_hands)
+# How every knob on every page turns: slow, quick, and with the knob key held (app/KeyFeel.h), and that one a held key can do nothing for stays put
+foreach(_t knob_feel knob_still two_hands)
     add_executable(${_t}_test app/test_${_t}.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
     target_include_directories(${_t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
     with_engines(${_t}_test)

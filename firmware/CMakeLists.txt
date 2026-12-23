@@ -65,11 +65,16 @@ foreach(_isr ${DBOY_ISR_APP})
     list(REMOVE_ITEM _cold ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
 endforeach()
 set_property(SOURCE ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS} APPEND PROPERTY COMPILE_OPTIONS -Os)
-# What only thinks (menus, pages, view-models, files, drivers) also drops passes that trade size for speed: DBOY_TIGHT.
-# What the interrupt calls (the app/ files named here), moves pixels (gfx/'s own files, the scenes, the worlds, the LCD) or feeds the sampler does not.
-set(DBOY_TIGHT -fno-schedule-insns2 -fno-tree-loop-im -fno-move-loop-invariants)
+# DBOY_TIGHT: what the audio interrupt never runs also drops passes that trade size for speed, and those that leave code the packer
+# (tools/pack_image.py) finds less alike. Pages are drawn as fast without them (0.5%: 27 Starters on 16 pages in QEMU, 2026-12-23).
+# Not the app/ files the interrupt calls, the Worlds' ticks (TOMBOLA's a third dearer), the pixels' own files, nor what feeds the sampler.
+set(DBOY_TIGHT -fno-schedule-insns2 -fno-tree-loop-im -fno-move-loop-invariants -fno-reorder-blocks -fno-ipa-cp -fno-ipa-sra -fno-caller-saves
+    -fno-tree-sra -fno-inline-functions-called-once -fno-code-hoisting -fno-tree-tail-merge -fno-optimize-sibling-calls)
 set(_tight ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS})
-list(FILTER _tight EXCLUDE REGEX "src/app/(CostBridge|FxParams|Harmony|WorldSlots|Looper|Model|Params|SampleLib)\\.cpp|src/gfx/[A-Za-z]+\\.cpp|src/gfx/scenes/|src/worlds/|Lcd|SampleFeed")
+set(_faces ${_cold})
+list(FILTER _faces INCLUDE REGEX "src/worlds/[A-Za-z]+Face\\.cpp")
+list(FILTER _tight EXCLUDE REGEX "src/app/(CostBridge|FxParams|Harmony|WorldSlots|Looper|Model|Params|SampleLib)\\.cpp|src/gfx/(Canvas|Backdrop)\\.cpp|src/worlds/|Lcd|SampleFeed")
+list(APPEND _tight ${_faces})
 set_property(SOURCE ${_tight} APPEND PROPERTY COMPILE_OPTIONS ${DBOY_TIGHT})
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when it changes.
@@ -202,11 +207,16 @@ if(DBOY_KEY_LEVEL)
 endif()
 
 
-# A block of sound is rendered one ahead, in an interrupt below the audio DMA's, so a heavy block borrows from the light one after it: one block (0.73 ms) more
-# delay, and what the load control may spend goes by the average, not by the one heaviest block. See audio/BlockAhead.h.
-option(DBOY_AUDIO_AHEAD "Render the sound one block ahead (staged: not yet verified on the board)" OFF)
+# A block of sound is rendered one ahead, in an interrupt below the audio DMA's, so a heavy block borrows from the light one after it, for one block (0.73 ms) more
+# delay. See audio/BlockAhead.h.
+option(DBOY_AUDIO_AHEAD "Render the sound one block ahead" ON)
 if(DBOY_AUDIO_AHEAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AUDIO_AHEAD=1)
+endif()
+# The load control spends that spare block too: it judges the average, not the one heaviest block, and so gives up fewer effects. See audio/AheadLoad.h.
+option(DBOY_AHEAD_LOAD "The load control spends the block made ahead; needs DBOY_AUDIO_AHEAD (staged: not yet timed on the board)" OFF)
+if(DBOY_AHEAD_LOAD)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AHEAD_LOAD=1)
 endif()
 
 # What the pages and the keys are like when sound takes more of the processor than any song does today: every block that ends sooner than DBOY_FILL_PERCENT of

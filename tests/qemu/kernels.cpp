@@ -21,6 +21,7 @@
 #include "app/SongSwap.h"
 #include "app/Transport.h"
 #include "app/Ui.h"
+#include "gfx/Screen.h"
 #include "core/Random.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
@@ -550,6 +551,14 @@ void laneFxBlock() {
     lanePool.step();
     if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, true, true);
 }
+// ... on a lane that is silent: past their tails, the effects sleep
+void laneSilent(int blocks) {
+    for (; blocks > 0; --blocks) {
+        for (int i = 0; i < kBlock; ++i) outL[i] = outR[i] = 0.0f;
+        lanePool.step();
+        if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, false, false);
+    }
+}
 // fx.scope*: what a page that draws the sound asks of a block (fx/lane/LaneScope.h): ten lanes and the mix kept for its spectrum
 fx::lane::LaneScope* scope = nullptr;
 void scopeSetup() {
@@ -1075,6 +1084,39 @@ void holdPedalRun() {
     }
     holdLongest = all && holdTp.temp.pedal ? holds->longest : 0xFFFFFF;   // (a hold that is not there measured something else)
 }
+// pass.pedal: what the main loop does for the panel in one pass while that pedal moves, the picture apart (on the board there are eight or so of these to
+// a picture). pass.list: working out the picture of the page the pedal was set on (PRISM's filter), before a pixel of it is drawn.
+uint32_t passLongest = 0;
+void passPedalRun() {
+    passLongest = 0;
+    for (int cc = 4; cc < app::kCcTop; cc += 3) {   // count-ok: the pedal's steps
+        holds->now += 8;   // count-ok: about 8 ms
+        holdUi->pedalTo(cc);
+        const uint32_t from = HoldClock::ticks();
+        holdUi->midiKnobs();
+        holdUi->tick();
+        const uint32_t took = (from - HoldClock::ticks()) & 0xFFFFFF;
+        if (took > passLongest) passLongest = took;
+    }
+    if (!holdTp.temp.pedal) passLongest = 0xFFFFFF;   // (a pass without the hold measured something else)
+}
+void passListRun() {
+    alignas(8) static uint8_t arena[gfx::kFrameArenaBytes] __attribute__((section(".sdram")));
+    gfx::Canvas cv(arena, sizeof arena);
+    int prism = 0;
+    while (prism < app::kLanes - 1 && holdPj.sounds[prism].engine != core::unit::Prism) ++prism;
+    holdUi->keyDown(app::Key::Shift);   // (SHIFT and the lane's key: the lane on screen, and no note)
+    holdUi->layerDown(prism);
+    holdUi->layerUp(prism);
+    holdUi->keyUp(app::Key::Shift);
+    holdUi->settle();
+    gfx::drawScreen(cv, *holdUi);   // (tables made once)
+    holdUi->pedalTo(64);   // count-ok: half way
+    holdUi->midiKnobs();
+    const uint32_t from = HoldClock::ticks();
+    gfx::drawScreen(cv, *holdUi);
+    passLongest = (from - HoldClock::ticks()) & 0xFFFFFF;
+}
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 
 // The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
@@ -1397,6 +1439,8 @@ const Kernel kKernels[] = {
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.three.moved", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxMoved},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
+    {"fx.lane.asleep", [] { laneFx({core::unit::LaneAmp, core::unit::LaneDelay, core::unit::LaneRoom}); laneSilent(16384); }, [] { laneSilent(1); }},   // count-ok: 12 seconds, past any tail
+    {"fx.lane.listens", [] { laneFx({core::unit::LaneStutter}); lanePool.place = {}; for (int b = 0; b < 4000; ++b) laneFxBlock(); }, laneFxBlock},   // count-ok: past the catch its first hit starts
     {"fx.scope", scopeSetup, scopeBlock},
     {"fx.strip", stripSetup, stripBlock},
     {"fx.grit", [] { grit.reset(); grit.set(500, 400, 300); memcpy(outL, inL, sizeof outL); memcpy(outR, inR, sizeof outR); },   /* the mix's DRIVE, BITS and RATE, all three */
@@ -1448,6 +1492,8 @@ const Kernel kKernels[] = {
     {"stress.pedal", pedalPrepare, pedalBlock, kPedalRuns, true, 0},
     {"hold.longest", holdPrepare, holdRun, 1, true, 0, &holdLongest},
     {"hold.pedal", holdPedalPrepare, holdPedalRun, 1, true, 0, &holdLongest},   // (hold.longest's song, on the same panel)
+    {"pass.pedal", [] {}, passPedalRun, 1, true, 0, &passLongest},   // (that song and that hold)
+    {"pass.list", [] {}, passListRun, 1, true, 0, &passLongest},
     {"stress.retune", retunePrepare, retuneBlock, kStressRuns, true, kWarm, &retuneTook},
     {"screen.page", pagePrepare, pageBlock, 1, true, 0, &pageTook},
     {"engine.compile", [] {}, [] { compileRun(false); }, 1, true, 0, &compileWorst},

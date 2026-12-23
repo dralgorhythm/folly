@@ -1,9 +1,11 @@
 #include "gfx/pages/Page.h"
 
+#include "app/LaneNotes.h"
+
 namespace gfx::page {
 
 StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
-    StepView v;
+    StepView v{};
     const LaneHead& h = g.lanes[lane];
     const int pos = stepPos(lane, i);
     v.c = stepAt(g, lane, i);
@@ -11,9 +13,10 @@ StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
     const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
     v.eu = h.source == SRC_EUCLID && h.len && euclidHit(h.len, k, h.euR, i % h.len);
     v.on = v.eu != v.ov;
+    v.smpOwn = -1;
+    if (!(g.locked[lane] >> i & 1)) return v;   // (most steps have no lock, and to look for one is seven searches: HOME and DECK draw every step of ten lanes)
     int first = 0;
     const int n = findLocks(g, pos, &first);
-    v.nLocks = 0;
     for (int j = 0; j < n; ++j) if (g.locks[first + j].key < kLockStep) ++v.nLocks;
     v.chord = clampi(lockValue(g, pos, lockKeyOfStep(LS_CHORD), 0), 0, kChordCount - 1);
     v.inv = lockValue(g, pos, lockKeyOfStep(LS_INV), 0);
@@ -32,10 +35,11 @@ void sampleName(Text& t, const Ui& ui, int lane) {
 }
 int slcMode(const Project& pj, int lane) { return pj.sounds[lane].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE]; }
 
-// the notes a step plays: its chord on the lane's root, in the project's scale (a sampler: semitones), as the sequencer works them out
-int stepPitches(const Project& pj, const LaneHead& l, bool smp, const StepView& st, int* out) {
-    const int n = chordNotes((smp ? 0 : l.root) + st.c.note, st.chord, st.inv, st.spread, out);
-    for (int i = 0; i < n; ++i) out[i] = smp ? clampi(out[i], -48, 48) : clampi(scaleNote(out[i], pj.key, pj.scale), 0, 127);
+// the notes a step plays, where a picture puts them (a synth: drawnNotes; a sampler: semitones)
+int stepPitches(const Project& pj, const Ground& g, int lane, bool smp, const StepView& st, int* out) {
+    if (!smp) return drawnNotes(pj, g, lane, st.c.note, st.chord, st.inv, st.spread, out);
+    const int n = chordNotes(st.c.note, st.chord, st.inv, st.spread, out);
+    for (int i = 0; i < n; ++i) out[i] = clampi(out[i], -48, 48);
     return n;
 }
 

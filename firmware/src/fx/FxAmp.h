@@ -34,7 +34,9 @@ class FxAmp {
     static void setLiteProbe(bool on) { liteProbe_ = on; }   // board K6 only: every amp held at LITE (FxSection::setAmpLiteProbe)
     bool running() const;
     bool resting() const { return quiet_ >= rest_; }
-    bool process(float* l, float* r, int n);   // in place; true: both sides came out the same
+    void process(float* l, float* r, int n);   // in place
+    // From l, r to ol, or_ (or in place). True: it is all in, both sides are the same and stand in ol alone. in: the energy of what came in
+    bool process(const float* l, const float* r, float* ol, float* or_, int n, float& in);
     void reset();
     void begin(const AmpSettings& s);   // afresh, and all in from its first sample with every knob where it stands: for a caller that fades it in itself (a lane's slot, by its WET)
 

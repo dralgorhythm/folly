@@ -148,6 +148,7 @@ class Ui : public Panel, public ViewSource {
     bool worldChoosing(int& gives) const override;
     // What a scene of the selected lane is drawn from: its engine's first `n` values as they sound now, LISTEN on them, on their way there (app/Ease.h)
     void heardNow(int16_t* v, int n) const;
+    void easedSlides(int16_t* v, int n) const;   // STEP's glides, on their way to a new SLIDE, or to a GATE that has just reached the next note
     void easedLamps(int16_t* v, int n) const;   // the MOD page's string, on its way to a new wave
     const MoverTrail& moverTrail() const { return moverTrail_; }
     uint32_t laneMs() const { return status_.laneMs(ps.sel); }
@@ -685,8 +686,8 @@ class Ui : public Panel, public ViewSource {
     Str<16> learnName_;
     void writeLearned();
     bool learnedDue_ = false;   // the list changed: written once stopped
-    bool learnTurn(const Bind& bd, int d, const char* name);
-    KnobRef knobOf(const Bind& bd, int d, const char* name);   // what a turn of this knob would move: turned a click and put back. kind None: no one value
+    bool learnTurn(const Bind& bd, const char* name);
+    KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
     void oldLfo(bool turned = false);                                 // MOD opened on a lane that plays its old LFO, or a knob turned there (UiMovers.cpp)
     uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? 7 : face() & 7) << 25; }   // one knob of one page of one lane
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)

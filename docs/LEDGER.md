@@ -160,20 +160,22 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.resonator | 4384 | RESONATOR: four strings on a chord of the song's key, TRIAD, all standing still. With movers on NOTE and TONE about 8,000 |
 | fx.lane.resonator.pipes | 4384 | the same, PIPES |
 | fx.lane.clear | 712 | a line that held an old sound, 2 KB of it cleared a block, 64 blocks for a whole one |
-| fx.lane.amp | 10946 | AMP on CLEAN, WET at a half: the amp a part had, lent to a slot, its level listened to and evened |
-| fx.lane.amp.lite | 6440 | the same as the load control steps it down (fx/AmpLite.h) |
-| fx.lane.amp.crunch | 13410 | the same on CRUNCH |
-| fx.lane.amp.lead | 14469 | the same on LEAD |
-| fx.lane.amp.bass | 14789 | BASS: the dearest model, and 1,194 of it turn the lane's own sound as the amp turns it (#1327). CRUNCH and LEAD do the same; CLEAN and LITE don't |
+| fx.lane.asleep | 596 | AMP, DELAY and ROOM on a lane that has been silent for longer than their tails: all three sleep, and what is left is the bench (about 280) and a look at each slot |
+| fx.lane.listens | 2386 | STUTTER between two catches, where it spends most of its time: it keeps what the lane plays, and lets it through |
+| fx.lane.amp | 8808 | AMP on CLEAN, WET at a half: the amp a part had, lent to a slot, its level listened to and evened |
+| fx.lane.amp.lite | 5935 | the same as the load control steps it down (fx/AmpLite.h) |
+| fx.lane.amp.crunch | 10787 | the same on CRUNCH |
+| fx.lane.amp.lead | 11953 | the same on LEAD |
+| fx.lane.amp.bass | 12086 | BASS: the dearest model, and about 850 of it turn the lane's own sound as the amp turns it (#1327). CRUNCH and LEAD do the same; CLEAN and LITE don't |
 | fx.lane.three | 8622 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
 | fx.lane.three.moved | 12358 | the same with all four movers of a lane on them: each effect takes new values every block |
 | fx.scope | 4485 | what a page that draws the sound adds to a block while it is open: ten lanes and the mix at half the rate, mono, with their loudness (#1241). Unasked it is a compare |
 | fx.strip | 1551 | a lane's LOW, MID, HIGH and COMP, all four off their 0, in stereo, with the bench's copy (#1186): one loop. A lane with all at 0 is not called |
 | fx.grit | 2116 | the mix's DRIVE, BITS and RATE, all three up (#1242). At 0 it is a compare |
 | fx.comp | 1894 | COMP, -18 dB, 4:1: one gain every 8 samples with MIX and MAKEUP in it |
-| fx.amp | 10260 | FxAmp, crunch, drive 0.5 |
-| fx.amp.first | 16585 | AMP's first block after a reset or a change of model |
-| fx.amp.turn | 19506 | The same amp with every knob moved at once, as a sound that brings its amp does: the refresh, then the 10 ms glide of the cab, tones worked out every eighth sample; worst block |
+| fx.amp | 8503 | FxAmp, crunch, drive 0.5 |
+| fx.amp.first | 13926 | AMP's first block after a reset or a change of model |
+| fx.amp.turn | 16026 | The same amp with every knob moved at once, as a sound that brings its amp does: the refresh, then the 10 ms glide of the cab, tones worked out every eighth sample; worst block |
 | fx.amp.lite | 4641 | AMP, crunch, drive 0.5, stepped to LITE by the governor (fx/AmpLite.h) |
 | pool.tailrung | 22825 | The governor's tail rung (audio/VoicePool.h endQuiet) at a full pool of 24 KICK voices under -40 dB, worst block: ranking them, and two ended through the steal fade. Without the rung the block renders all 24, about 93,000 |
 | engine.drum.snare | 3200 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
@@ -236,6 +238,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.pedal | 238709 | The same song once round, with a MORPH pedal sweeping 32 engine knobs on six lanes and no governor: what the block costs when nothing is given up. With the governor on, the worst block of the scene with chords is 109% of a block at 1.95 cycles an instruction |
 | hold.longest | 13996 | The longest the panel holds the audio interrupt off while a song plays, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back |
 | hold.pedal | 21175 | The same for MORPH's pedal: it has all 32 values TEMP can hold and moves them on every pass of the main loop, while that song plays |
+| pass.pedal | 127428 | What the main loop does for the panel in one pass while that pedal moves, the picture apart. A picture takes eight passes or so, so this counts eight times in it (263,905 when every pass read the preset library and the pedal looked twice whether it had changed the song's setup) |
+| pass.list | 650485 | Working out one picture of PRISM's filter page in that song, before a pixel is drawn: part of a picture's 24 ms (board/Lcd.h drawing()) |
 | stress.retune | 194646 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card |
 | screen.page | 8369441 | Not a block: one page opening, its 27 strips drawn once (gfx::Canvas::raster, the main loop): a noisy backdrop, eight knob caps, forty labels, a filled curve, a comb of columns, a figure. Every key press that opens a page waits for it |
 | engine.compile | 1851 | The dearest `compile()` over 200 random sounds of any engine without `kDearCompile`: it runs in the audio interrupt for every lane that changes in a block |

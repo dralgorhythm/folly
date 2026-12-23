@@ -133,6 +133,7 @@ struct Transport {
     // flags: kChordBorrow (the slot's BORROW) | kChordWandered.
     volatile uint8_t chordSlot = 0, chordDegree = 0, chordFlags = 0;
     volatile uint8_t queuedSlot = 0, queuedDegree = 0, queuedFlags = 0;
+    volatile uint16_t chordBar = 0;    // the bar it sounds in, counted from where its Ground's progression began
     // Landings (core/Landing.h): the main loop posts, the sequencer lands each on its step line. A lane's mute flips are counted on both sides,
     // each side writing only its own counter: flips posted (the UI) and flips landed (the sequencer, from the landing's count).
     core::LandingRing landings;

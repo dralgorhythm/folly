@@ -49,6 +49,7 @@ NOTICES = ("web/www/LICENSES.txt", "THIRD_PARTY_NOTICES.md")   # what a release 
 SHORT = {"KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM"}   # Floor and Motion: the 1.5 s rule (design 16.5)
 ROLES = SHORT | {"BASS", "CHORD", "LEAD", "PAD"}
 FOLDERS = {"BREAK", "FOLEY", "VOX", "DRUMS", "HANDS", "TONES"}   # a made sample's folder, beside the role folders
+LOOPS = ("break", "take")   # kinds that wrap: their length is exact, their first sound where it was played
 LOOP_LIMIT = 8.0        # s: a loop, or a held tone, is the cache's budget (design 16.5)
 MAX_MB = 6.0            # T45: the first factory pack, under 6 MB on the card
 FOLDER_LEN = 11         # the board's category name (app/SampleLib.h)
@@ -74,9 +75,11 @@ def licence_of(data, s):
 
 
 def aliases(s):
-    """The sources a made sample plays: its "from", its break lanes' or its hit layers'."""
+    """The sources a made sample plays: its "from", its break lanes', its take's hits' or its hit layers'."""
     if s["make"].get("kind") == "hit":
         return sorted({l["from"] for l in s["make"]["layers"]})
+    if s["make"].get("kind") == "take":
+        return sorted({hit[0] for bus in s["make"]["buses"] for hit in bus["hits"]})
     if s["make"].get("kind") == "break":
         return sorted({a for lane in s["make"]["lanes"] for pool in lane["from"].values() for a in pool})
     return s.get("from", [])
@@ -89,7 +92,7 @@ def root_of(s):
 
 
 def bpm_of(s):
-    return "%g" % s["make"]["bpm"] if s.get("make", {}).get("kind") == "break" else "-"
+    return "%g" % s["make"]["bpm"] if s.get("make", {}).get("kind") in LOOPS else "-"
 
 
 def wav_bytes(pcm):
@@ -139,7 +142,7 @@ def made(data, s):
             src[a] = sp.trim(src[a])
     x = sm.make(s["name"], s["make"], src)
     x = x / max(1e-9, float(sp.np.max(sp.np.abs(x))))   # (a quiet recording: the trim's floor is under full scale)
-    return pcm_of(x if s["make"]["kind"] == "break" else sp.to_attack(sp.trim(x)), cap_of(data, s), fade=0 if s["make"]["kind"] == "break" else FADE_S)
+    return pcm_of(x if s["make"]["kind"] in LOOPS else sp.to_attack(sp.trim(x)), cap_of(data, s), fade=0 if s["make"]["kind"] in LOOPS else FADE_S)
 
 
 def pcm_of(x, cap, fade=FADE_S):
@@ -320,7 +323,7 @@ def check_pack(d, log=print):
                 total += os.path.getsize(p)
                 if cap_of(data, s) and len(pcm) / 2 > cap_of(data, s) * RATE + 1:
                     errs.append("Sample/%s/%s.wav is %.2f s, over its cap" % (folder, s["name"], len(pcm) / 2 / RATE))
-                if s.get("make", {}).get("kind") != "break" and late(pcm):
+                if s.get("make", {}).get("kind") not in LOOPS and late(pcm):
                     errs.append("Sample/%s/%s.wav waits %.0f ms before its hit (tools/sample_pack.py build)" % (folder, s["name"], 1000 * late(pcm)))
                 if tags[k] and not tags_ok(tags[k], s, pcm):
                     errs.append("Sample/%s/TAGS.TXT line %d is not %s.wav's (tools/sample_pack.py build)" % (folder, k + 1, s["name"]))

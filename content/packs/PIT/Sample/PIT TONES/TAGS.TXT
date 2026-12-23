@@ -1,7 +1,5 @@
 Power Chord Left.wav	CHORD	40	-10.5	-	2.695	-1.5	WHOLE
-Power Chord Right.wav	CHORD	40	-11.4	-	2.683	-1.0	WHOLE
 Palm Mute.wav	BASS	40	-12.7	-	0.408	2.5
 Lead Guitar.wav	LEAD	64	-10.9	-	2.263	-3.5
 Feedback.wav	LEAD	71	-9.9	-	2.700	-3.0
 Pick Bass.wav	BASS	28	-14.1	-	2.181	1.0
-Blown Bass.wav	BASS	28	-13.7	-	2.195	0.0

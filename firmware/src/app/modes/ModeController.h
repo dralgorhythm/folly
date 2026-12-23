@@ -53,6 +53,10 @@ class ModeController {
     // and this mode's keys where it has nothing of its own to do).
     virtual bool key(Key k) { (void)k; return false; }
 
+    // The number of the project this knob turns, for what names a knob by its number (Ui::knobOf: CLEAR, a controller, a mover). Null: not this controller's
+    // knob, or it does something else than turn one number. What cannot be named there (a MODEL, a setup value) app/SongMoves.h's knobAt says.
+    virtual const void* value(const Bind& b) const { (void)b; return nullptr; }
+
     // A knob that is part of a longer choice: all its turns, and those of every other knob with the same number, are one step of UNDO, however long
     // between them. 0: it is not.
     virtual uint32_t visit(const Bind& b) const { (void)b; return 0; }

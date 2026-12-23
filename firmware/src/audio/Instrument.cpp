@@ -1347,7 +1347,8 @@ bool Instrument::slideNote(int p, Note& n) {
     for (Note& o : notes_[p]) {
         if (!o.used || o.voice < 0 || o.live != n.live || n.at - o.at < least) continue;
         if (o.midi == n.midi) { endLaneNote(p, (int)(&o - notes_[p])); return false; }   // its own pitch again, as each hit of a ratchet: struck
-        if (!from || abs(o.midi - n.midi) < abs(from->midi - n.midi)) from = &o;   // of a chord's, the nearest: each goes the shortest way
+        const int nearer = from ? abs(from->midi - n.midi) - abs(o.midi - n.midi) : 1;
+        if (nearer > 0 || (!nearer && o.order < from->order)) from = &o;   // of a chord's, the nearest: each goes the shortest way (two as near: the one struck first, as the page draws it)
     }
     if (!from || !lanes_->slide(p, (int32_t)(uint32_t)from->group, n.midi - from->midi, (float)ms * 0.001f)) return false;
     n.voice = 0;

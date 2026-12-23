@@ -1,2 +1,1 @@
-Crowd No.wav	PERC	-	-15.5	-	0.798	-7.5
-Crowd Go.wav	PERC	-	-14.1	-	0.817	-9.0
+Gang Shouts.wav	-	-	-12.2	142.857	3.360	1.0

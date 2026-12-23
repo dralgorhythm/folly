@@ -343,6 +343,16 @@ bool SoundMode::gap(const Bind& bd, float& g) const {
     return true;
 }
 
+const void* SoundMode::value(const Bind& bd) const {
+    if (bd.id != B::Param) return nullptr;
+    const auto [page, arg] = pageKnob(p_.ps.page, bd.arg);
+    if (isDescFace(page)) {
+        DescKnob k;
+        return descKnob(page, arg, k) && descHi(*k.def) > k.def->lo ? k.value : nullptr;
+    }
+    return pageDef(page).p[arg].unit == Unit::Sample ? nullptr : &p_.pageValue(page, arg);
+}
+
 // The bar describe() sets on these knobs, without building the cell (Ui::knobPlace). Must track describe() above.
 // An open step lock's knob shows the step's value, which no listen has reached yet: no mark.
 float SoundMode::live(const Bind& bd) const {

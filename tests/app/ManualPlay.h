@@ -14,6 +14,7 @@
 #include "app/LedRules.h"
 #include "app/Row.h"
 #include "app/RowEdit.h"
+#include "app/Slides.h"
 #include "app/modes/Views.h"
 #include "midi/ControlMap.h"
 #include "app/Deck.h"
@@ -250,7 +251,7 @@ void readPanel() {
     r.press("KNOBS"); r.is(r.knob("MODEL"), "beside the stage, which model, and a tap leaves it up"); r.press("KNOBS"); r.is(!r.knob("MODEL"), "until it is tapped again");
     r.hold("KNOBS"); r.is(r.knob("MODEL"), "held"); r.wait(600); r.letGo("KNOBS"); r.is(!r.knob("MODEL"), "it closes when you let go");
     r.press("HOME");
-    r.at("To put a knob back where it began");
+    r.at("To put a knob of a sound");
     r.press("COLOUR"); r.turn("DRIVE", 9); r.hold("CLEAR"); r.turn("DRIVE", 1); r.letGo("CLEAR"); r.is(!r.snd().colour[engines::colour::DRIVE], "DRIVE back where it began"); r.press("HOME");
     r.at("The light of a lane key says");
     {
@@ -508,7 +509,9 @@ void readStep() {
     r.head().source = SRC_STEPS; r.head().pitch = (uint8_t)Follow::Key;
     r.press("STEP"); r.is(r.ui->noteLane(), "a lane that follows the key");
     const int cursor = r.ui->cursor();
-    r.lane(5); r.is(r.on(4, cursor + 1) && r.st(3, cursor).note == 4 && r.ui->cursor() == cursor + 1, "stopped, the note is written and the cursor moves on");
+    r.lane(5); r.is(r.on(4, cursor + 1) && r.st(3, cursor).note == 4 && r.ui->cursor() == cursor, "stopped, the note is written and the frame stays on it");
+    r.lane(6); r.is(r.on(4, cursor + 2) && r.st(3, cursor + 1).note == 5, "the next one goes after it");
+    r.press("OK"); r.is(!r.on(4, cursor + 2), "OK takes it off");
     r.press("HOME");
     r.at("1. Pick a lane that is empty");
     r.lane(10); r.press("CLEAR"); r.press("CLEAR");
@@ -537,6 +540,18 @@ void readStep() {
     r.at("until the page says `CHORD`");
     for (int i = 0; i < 3 && r.ui->stepSub() != 1; ++i) r.press("FACE ON");
     r.is(r.knob("CHORD"), "the face with the chord");
+    r.at("bends to it instead of being struck");
+    r.hold("SHIFT"); r.lane(1); r.letGo("SHIFT");
+    r.head().arp.mode = 0;
+    r.turn("SLIDE", 12);
+    r.is(r.snd().colour[engines::colour::SLIDE] > 0 && has(r.says("SLIDE"), "ms"), "the lane slides: " + r.says("SLIDE"));
+    const int whole = r.snd().colour[engines::colour::SLIDE];
+    r.laneDown(3); r.turn("SLIDE", 6); r.laneUp(3);
+    r.is(r.snd().colour[engines::colour::SLIDE] == whole && slideOn(r.ground(), *r.pj, r.ui->sel(), 2) > whole && slideOn(r.ground(), *r.pj, r.ui->sel(), 3) == whole, "a step held: only the way into it");
+    r.press("FACE ON"); r.turn("GATE", -1); r.press("FACE BACK");
+    r.turn("ARP", 1); r.turnTo("ARP GATE", "100%"); r.is(r.knob("SLIDE"), "an arpeggio has it too"); r.turn("ARP", -1);
+    r.at("On a step with a chord the same knob is");
+    r.turn("CHORD", 1); r.is(!r.knob("SLIDE"), "a chord takes the knob"); r.turn("STRUM", 1); r.turn("CHORD", -1); r.is(r.knob("SLIDE"), "and gives it back");
     r.at("On a sampler lane this face is `SAMPLES`");
     makeSound(r.sound(7), core::unit::Sampler, engines::paramsOf);
     r.hold("SHIFT"); r.lane(8); r.letGo("SHIFT");
@@ -763,7 +778,7 @@ void readSounds() {
     r.is(r.knob("CHARACTER"), "the last row takes a name"); r.press("OK"); r.is(r.sv.kitBank.count() == 1, "kept on the card");
     r.press("CLEAR"); r.is(r.sv.kitBank.count() == 1, "it asks"); r.press("CLEAR"); r.is(!r.sv.kitBank.count(), "deleted");
     r.press("UNDO"); r.is(r.sv.kitBank.count() == 1, "and back"); r.sv.hasKits = false; r.press("HOME");
-    r.at("On {{key:SOUNDS}} or any sound page, hold {{key:SHIFT}}");
+    r.at("On {{key:SOUNDS}}, with a sound in the picture");
     r.press("BODY");
     r.with("SHIFT", "OK"); r.is(r.ui->mode() == Mode::Save, "a name for it");
     r.press("OK"); r.is(r.ui->mode() != Mode::Save || has(toast(r), "NO PRESET FOLDER"), "and OK keeps it, on the card (there is none here)");

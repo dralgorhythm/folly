@@ -305,7 +305,11 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
             const Gains b = s.gains;
             if (d.turn && (b.dry > 0.0f || s.wet.from != s.wet.cur)) d.turn(s.u->state, l, r, n, s.wet.cur);
             float gd = b.dry, gw = b.wet * s.held;
-            if (s.wet.from == s.wet.cur && held0 == s.held) {   // WET stands still, as it nearly always does
+            const bool still = s.wet.from == s.wet.cur && held0 == s.held;   // WET stands still, as it nearly always does
+            if (still && gd == 0.0f && gw == 1.0f) {   // ... and all the way up
+                memcpy(l, wl, sizeof(float) * (size_t)n);
+                memcpy(r, wr, sizeof(float) * (size_t)n);
+            } else if (still) {
                 for (int i = 0; i < n; ++i) {
                     l[i] = gd * l[i] + gw * wl[i];
                     r[i] = gd * r[i] + gw * wr[i];

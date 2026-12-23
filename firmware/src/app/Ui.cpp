@@ -229,6 +229,7 @@ void Ui::gestures(UiFrameState& f) const {
 void Ui::easedColour(int16_t* v) const {
     ease_.to(v, engines::colour::kParams, 1u << 29 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [](int) { return false; });
 }
+void Ui::easedSlides(int16_t* v, int n) const { ease_.to(v, n, 3u << 28 | (uint32_t)ps.stepPage << 4 | (uint32_t)ps.sel, clock_.nowMs(), false, [](int) { return false; }); }
 void Ui::easedLamps(int16_t* v, int n) const { ease_.to(v, n, 5u << 29 | (uint32_t)ps.sel, clock_.nowMs(), false, [](int) { return false; }); }
 bool Ui::handOn() const { constexpr uint32_t kMs = 100; return turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kMs; }
 void Ui::heardNow(int16_t* v, int n) const {
@@ -307,6 +308,9 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.shownPass = tp_.shownPass;
     f.tp.groundSteps = (uint16_t)(pj_.grounds[tp_.pat].bars * cap::kStepsPerBar);
     f.tp.gstep = tp_.gstep;
+    f.tp.chordBar = tp_.chordBar;
+    f.tp.chordDegree = tp_.chordDegree;
+    f.tp.chordFlags = tp_.chordFlags;
     if (tp_.playing && f.tp.bpm) {
         const uint32_t stepMs = 60000u / f.tp.bpm / cap::kStepsPerBeat, gone = clock_.nowMs() - shownAt_;
         if (gone < 2 * stepMs) f.tp.stepPart = (uint8_t)(gone < stepMs ? gone * 256 / stepMs : 255);   // (a clock from outside that stands still: on its step)
@@ -527,7 +531,7 @@ void Ui::turn(int enc, int detents) {
     if (ps.mode == Mode::Save) saveMode_.touch();
     if (holds_.verb == Key::Clear) { knobHome(enc, b[enc], c.label.c_str()); return; }   // the small ring held: that knob back to its start
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobKey ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
-    if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
+    if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], c.label.c_str()); return; }
     const uint32_t visit = controller().visit(b[enc]);
     if (!visit) controller().rest();
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
@@ -589,9 +593,10 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
         for (int l = 0; l < kLanes; ++l)
             if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
     };
-    const bool song = songOn();
-    if (song) hand_.before(undo_.opened());
-    const Temp::Edit took = temp_.edit(pj_, groundNow(), change, !bd && !to);
+    const bool song = songOn(), pedal = !bd && !to;
+    if (song) hand_.before(undo_.opened(), pedal);
+    if (bd && temp_.byHand() && ps.mode == Mode::Movers) moversMode_.wake(*bd);
+    const Temp::Edit took = temp_.edit(pj_, groundNow(), change, pedal);
     if (song) {
         if (taking() && recHeld_) recUsed_ = true;   // (held for this: letting go does not latch it)
         hand_.turned(took == Temp::Taken, taking());
@@ -2381,7 +2386,7 @@ void Ui::pressLayer(int i) {
 }
 
 // STEP on a KEY or CHORD lane (H04c, design 14.5): the lane keys are ten notes, BASE and up (KEY: scale degrees, CHORD: chord tones); a FREE
-// lane keeps the step grid (SHIFT + a key selects that lane either way: layerDown). Stopped, a note is written at the cursor, which moves on; playing, it sounds,
+// lane keeps the step grid (SHIFT + a key selects that lane either way: layerDown). Stopped, a note is written at the cursor, which stays on it, and the next one goes past it; playing, it sounds,
 // and with REC it is written where it fell (writeRecorded).
 bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sample over the lane's tonic, C11b)
     return Harmony::followOf(lane(), sound().role) != Follow::Free;   // (AUTO: by the sound's role)
@@ -2424,7 +2429,8 @@ void Ui::noteKey(int i) {
     if (len <= 0) return;
     if (!writesOwn(lane())) ownSteps(ps.sel);
     if (ps.held.on && ps.held.note) noteDone();   // (the next key before this one is up)
-    const int at = ps.cursor % len;
+    int at = ps.cursor % len;
+    if (ps.wrote.is(ps.sel, tp_.pat, at) && stepOn(step(ps.sel, at))) at = (at + ps.wrote.steps) % len;
     StepCore& st = step(ps.sel, at);
     if (!(st.flags & kStepOn)) st.gate = lane().gate;   // (not the length of a note taken off there before)
     st.note = (int8_t)i;
@@ -2440,10 +2446,7 @@ void Ui::noteKey(int i) {
 void Ui::noteDone() {
     const PanelState::Hold h = ps.held;
     ps.held.off();
-    if (lane().len <= 0 || ps.cursor != h.idx) return;   // (the cursor was moved meanwhile: it stays there)
-    ps.cursor = (h.idx + h.steps) % lane().len;
-    ps.stepPage = ps.cursor / 8;
-    dirty();
+    if (ps.cursor == h.idx) ps.wrote = {ps.sel, tp_.pat, h.idx, h.steps};   // (not one the cursor was moved off meanwhile)
 }
 
 void Ui::playLane(int i) {
@@ -2868,7 +2871,7 @@ DBOY_COLD void Ui::fitGround() {
 }
 
 void Ui::tick() {
-    if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; if (temp_.byPedal()) morphTo(morphAt_); else say(Toast::KitTookTweak); }   // (a pedal sweeps the new one)
+    if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; moversMode_.keepWoken(); if (temp_.byPedal()) morphTo(morphAt_); else say(Toast::KitTookTweak); }   // (a pedal sweeps the new one)
     songTick();   // (first: the journal must not look at a song half in)
     kitSettles();
     if (rowMode_.lapsed()) dirty();
@@ -2892,6 +2895,7 @@ void Ui::tick() {
     takeTick();   // (after it: how many changes the take kept is what a player needs to know then)
     if (tp_.knobs.moved != seenKnobs_) { seenKnobs_ = tp_.knobs.moved; dirty(); }
     if (tp_.knobs.full != seenFull_) { seenFull_ = tp_.knobs.full; say(Toast::SongKnobsFull); }
+    if (!undo_.away()) moversMode_.sleep();   // (before the journal looks: a TEMP that went home changed nothing)
     if (show_.on) showTick();
     else undo_.tick(clock_.nowMs());
     if (undoDue_ != DueNone && !undo_.away()) {

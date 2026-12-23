@@ -32,7 +32,8 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
     hand               3 to 5 cards by their deck key ("M01"), dealt onto lane keys 1, 2 .. under HAND when the Starter starts a song. Pick
                        ones that change this Starter: tests/play/test_starters.cpp fails a card that moves neither a hit nor a sound
     lanes              in lane order (lane 1 first), at most the kit's sounds; the rest play nothing. Each (its sound is the kit's):
-        pitch          free|key|chord: what PITCH follows, when not what the kit's sound's role says
+        pitch          free|key|chord|auto: what PITCH follows, when not what the kit's sound's role says. auto: whatever sound the lane holds (a
+                       loop's lane, so a lead a player puts there follows the key by itself)
         hits           X accent, x hit, o ghost, 2 3 4 a ratchet of that many, y a hit on every second pass of the lane,
                        z on every fourth (the turnaround that keeps a loop from standing still), . rest, _ the hit before it lasts a step more; repeated over `len` steps (default the Ground's)
         when           from which ENERGY up to which each hit plays, a character a step, read beside `hits` and repeated like it: . every
@@ -86,7 +87,7 @@ REST = {"low": "EN_BREAK", "mid": "EN_GROUND", "high": "EN_LIFT"}
 POLES = ("Dust", "Haunt", "Glitch")
 COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "silence": "COMB_STEPS_SILENCE"}
 SPEED = ("normal", "half", "double")   # app::PhraseRate
-FOLLOW = {"free": 0, "key": 1, "chord": 2}   # app::Follow (Theory.h)
+FOLLOW = {"free": 0, "key": 1, "chord": 2, "auto": 3}   # app::Follow (Theory.h)
 PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
 WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "pan")   # all a phrase lane says: the rest is the phrase's
 HITS = set("Xxo.234yz_")
@@ -707,7 +708,7 @@ def self_test(deck, kits, fw):
         "an unknown effect model": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"REVERB": {"MODEL": "CAVE"}}),
         "one slot": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"SLOTS": {"SLOT A": "CHORUS"}}),
         "no such kit": lambda d, k: brief(d, "S01").__setitem__("kit", 99),
-        "more lanes than sounds": lambda d, k: kit_by_id(k, 9).__setitem__("sounds", kit_by_id(k, 9)["sounds"][:2]),
+        "more lanes than sounds": lambda d, k: (brief(d, "S09").pop("card_kit"), kit_by_id(k, 9).__setitem__("sounds", kit_by_id(k, 9)["sounds"][:2])),
         "a sound field on a lane": lambda d, k: lane(d, "S01", 0).__setitem__("sound", "Drum/KICK"),
         "bad hit": lambda d, k: lane(d, "S01", 0).__setitem__("hits", "x..q"),
         "a hold after a rest": lambda d, k: lane(d, "S01", 0).__setitem__("hits", "x._."),
@@ -738,7 +739,7 @@ def self_test(deck, kits, fw):
         "unknown phrase": lambda d, k: brief(d, "S09")["lanes"].__setitem__(0, {"phrase": "NOPE"}),
         "hits beside a phrase": lambda d, k: lane(d, "S09", 0).__setitem__("phrase", "FOUR FLOOR"),
         "a part's level": lambda d, k: brief(d, "S01")["parts"][0]["lanes"]["1"].__setitem__("level", 5),
-        "a part's lane past the kit": lambda d, k: brief(d, "S01")["parts"][0]["lanes"].__setitem__("10", None),
+        "a part's lane past the kit": lambda d, k: brief(d, "S01")["parts"][0]["lanes"].__setitem__("11", None),
         "a part with no energy": lambda d, k: brief(d, "S01")["parts"][0].pop("energy"),
         "three parts": lambda d, k: brief(d, "S01").__setitem__("parts", brief(d, "S01")["parts"][:1] * 3),
         "unknown chord": lambda d, k: lane(d, "S01", 0).__setitem__("chord", "MAJ13"),
