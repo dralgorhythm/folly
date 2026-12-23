@@ -66,7 +66,7 @@ header wins and this skill gets fixed.
 - `set()` runs every block while a mover turns a value: no libm, and what is heard glides from there. `process` gets 2 to 64 samples, always even.
 - `cost()` comes from its QEMU row, `fx.lane.<name>` (`tests/qemu/kernels.cpp`); `lite` is a cheaper way to sound nearly the same, for the governor.
 - It also carries: its value ids (`tests/core/ids/lane_fx.ids`), its case in `tests/fx/lane_fx.cpp`, a line in `kSlotLoads` (`board/SessionParts.cpp`),
-  its scene (`gfx/scenes/`, a number in `core/PictureId.h`) and a card kit that holds it.
+  its scene (`gfx/scenes/`, a number in `core/PictureId.h`, its row in `kPlaces`, `gfx/pages/SlotPage.cpp`) and a card kit that holds it.
 
 ## Done (tests a kernel PR carries)
 

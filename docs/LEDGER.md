@@ -283,5 +283,5 @@ manifest file in `docs/manifest/`.
 
 ## Not gated
 
-What a unit costs in voice units is its `cost()`, held to the emulator by `tests/qemu/costs.cpp`; what CI costs is `tools/ci_minutes.py`; the effects section
+What an engine's voice costs is its `cost()`, held to the emulator by `tests/qemu/costs.cpp` (a lane effect's is not yet, #1428); what CI costs is `tools/ci_minutes.py`; the effects section
 alone, by part and model, is `tests/fx/fx_cost_arm.sh`. What a card measured is in the log in `docs/BOARD_TESTING.md`.

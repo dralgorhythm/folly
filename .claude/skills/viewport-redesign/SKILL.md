@@ -16,7 +16,7 @@ How a page is drawn, what it may cost, and how to try it before it is flashed. W
   (COLMOD 0x55). Full screen = 1,036,800 B, so there is **no framebuffer**: `gfx::Canvas`
   rasterizes 20-row strips into `gStrip[960*20]` (38.4 KB, `.dtcm_bss`), split into 32×20 tiles
   (810/frame). A tile whose display list did not move is neither drawn nor hashed; the others are hashed, and only
-  what changed is sent (`firmware/src/board/Lcd.cpp`). Another backdrop is a whole new screen: it goes out in pieces of under 33 ms.
+  what changed is sent (`firmware/src/board/Lcd.cpp`). Another backdrop is a whole new screen: it goes out in pieces of about 24 ms (`kPictureUs`, `main.cpp`).
 - **Where the knobs physically are** (stock KiCad, control clarity audit 2026-12-21): the 8 encoders sit 27 mm
   apart, 15 mm above and below the glass, at screen x ≈ 130, 363, 597, 830 px (pitch ≈ 233 px; assumes the panel
   is not mirrored, unconfirmed on the board). The capsules are drawn at 172 + 200·i, up to 58 px off.
@@ -71,7 +71,7 @@ How a page is drawn, what it may cost, and how to try it before it is flashed. W
 ## Budgets the CI checks
 
 - **Tiles per frame are budgeted per view**, counted while playing, with frames caused by a key press exempt
-  (`docs/LEDGER.md`, "Screens"; ratcheted down only). About 0.15 ms a tile all told; a picture should stay under 33 ms.
+  (`docs/LEDGER.md`, "Screens"; ratcheted down only). A picture should stay under 33 ms, one frame.
 - **The LCD pixel stream is a golden**: a host build of `Lcd` against a fake bus records
   `(window, pixels)`; a display-path change that alters it is a behaviour change.
 - A changed screen is a deliberate pixel change: regenerate, add a change-manifest line,
