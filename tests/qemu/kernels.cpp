@@ -519,10 +519,16 @@ void stressLateBlock() {
 uint32_t* laneLines = nullptr;
 fx::lane::LaneFxPool lanePool;
 fx::lane::LaneChain laneChain;
+fx::FxAmp* laneAmp;
+int8_t laneAmpHolder;
 void laneFx(std::initializer_list<core::UnitId> effects, int model = 0) {   // a lane with these effects on it, WET at a half
     if (!laneLines) laneLines = new uint32_t[cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t))];
+    if (!laneAmp) { laneAmp = new fx::FxAmp; laneAmp->prepare(kRate); }
+    laneAmpHolder = fx::lane::LaneFxPool::kFreeAmp;
+    lanePool.setAmps(laneAmp, &laneAmpHolder, 1);
     lanePool.init(kRate, laneLines, cap::kLaneFx);
     laneChain.init(&lanePool);
+    laneChain.shed(0, 0);
     fx::lane::Settings s;
     int k = 0;
     for (const core::UnitId id : effects) {
@@ -1354,6 +1360,8 @@ const Kernel kKernels[] = {
     {"fx.lane.room", [] { laneFx({core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.chorus", [] { laneFx({core::unit::LaneChorus}); }, laneFxBlock},
     {"fx.lane.crush", [] { laneFx({core::unit::LaneCrush}); }, laneFxBlock},
+    {"fx.lane.amp", [] { laneFx({core::unit::LaneAmp}); }, laneFxBlock},
+    {"fx.lane.amp.lite", [] { laneFx({core::unit::LaneAmp}); laneChain.shed(0, 1); }, laneFxBlock},
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
     {"fx.scope", scopeSetup, scopeBlock},

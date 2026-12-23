@@ -54,7 +54,7 @@ class FxSection {
     // What pages read of the lanes' sound and the mix's. `look`: once a block, before the section is or is not run: true while a page asks, and then it has to run
     lane::LaneScope* scope() { return scope_; }
     bool look(int n) { return scoped_ = scope_ && scope_->running(n); }
-    void shedLane(int part, uint8_t records) { rack_->shed(part, records); }   // the governor's (LaneChain::shed)
+    void shedLane(int part, uint8_t records, uint8_t lite) { rack_->shed(part, records, lite); }   // the governor's (LaneChain::shed)
     // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
     // RELEASE and master DEPTH (control rate)
     void duckHit(int offset) { duck_.hit(offset); }
@@ -146,9 +146,9 @@ class FxSection {
     bool wantsAmp_[kSounds] = {};   // the project turns the part's amp on (whatever the ladder has bypassed)
     FxAmp amp_[cap::kAmpSlots];
     int8_t slotOf_[kSounds] = {};   // set to -1 (no slot) by init()
-    int8_t partOf_[cap::kAmpSlots] = {};
+    int8_t partOf_[cap::kAmpSlots] = {};   // -1: free, -2: lent to a lane's AMP (lane::LaneFxPool)
     int8_t lastOf_[cap::kAmpSlots] = {};   // the part that last played through the slot: a slot that changes hands starts clean
-    bool ampWaiting_ = false;              // a part wants an amp and has no slot: a freed slot makes apply() bind again
+    bool ampWaiting_ = false;              // a part wants an amp and has no slot, or one is about to be free: apply() binds again
     void pushSends(const app::FxSettings& fx);   // each effect's send target from the column of the slot that holds it
     int8_t slotEff_[cap::kSendSlots] = {DELAY, REVERB};
     float moved_[kSounds][cap::kSendSlots] = {};   // the movers', on the sends

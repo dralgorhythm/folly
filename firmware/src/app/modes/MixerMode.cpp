@@ -28,6 +28,7 @@ bool MixerMode::describe(const Bind& b, int i, Cell& c) const {
     if (b.id != MixComp) return face() ? pages_.describe(b, i, c) : b.id == FxMode::FxParam && fx_.describe(b, i, c);
     const int v = compAmount();
     c.label.add("COMP");
+    if (face()) c.col = MixPages::kEverything;
     if (v == 0) c.value.add("OFF");
     else c.value.num(v * 100 / 127).ch('%');
     c.bar = (float)v / 127.0f;
