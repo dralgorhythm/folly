@@ -281,6 +281,7 @@ int main() {
 #if DBOY_SDRAM_TEST
     if (!board::kBoardSessions || board::sessionMemoryTest()) board::sdramTest();   // (a session says when, and plays on)
 #endif
+    lcd.begin();        // its first wait, 250 ms, goes by while this unpacks (0.47 ms a KB on card K11)
     memory::unpack();   // the texts, the pages and scenes: nothing before here may use them
     startAndLoop();
 }
@@ -294,14 +295,16 @@ int main() {
     // The panel's own waits, 690 ms in all, are spent on what needs neither it nor what comes later: a piece in each, shorter than its wait as far as we know
     static bool cardOk = false;
     static constexpr board::Lcd::Meanwhile kMeanwhile[] = {
-        // the samples: the twelve built-in drums, then the card's (indexed below, loaded when needed)
+        [] { board::input.init(); board::leds.init(); },   // (in what the unpacking left of the first one)
         [] {
             samples = new app::SampleLib;
+            takeMemory();
+        },
+        // the samples: the twelve built-in drums, then the card's (indexed below, loaded when needed)
+        [] {
             app::buildFactorySamples(*samples, new int16_t[app::kFactoryFrames], app::kFactoryFrames);
             firstCardSample = samples->count;
         },
-        [] { board::input.init(); board::leds.init(); },
-        takeMemory,
         [] {
             cardOk = board::card.mount();
 #if DBOY_DIM
