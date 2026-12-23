@@ -93,9 +93,11 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project* const would = ui.rowWouldBe(&dealt);   // STARTER or ROUND is being turned: the song as it would be, what is new in it faint
     const Project& pj = would ? *would : ui.project();
     const bool round = would && dealt < 0;
+    int madeFrom = 0;
+    const char* const part = ui.rowWouldPart(&madeFrom);   // it is a next part: this one, of that Ground
     const app::SongDraft* made = f.tp.playing && !would ? ui.draft() : nullptr;   // a song being made by playing it: its slots are not in the project yet
     const app::RowSlot* row = made ? made->slots : pj.row;
-    const int n = made ? f.tp.playRow + 1 : pj.rowLen, cur = made ? n - 1 : round ? 0 : ui.rowCursor();
+    const int n = made ? f.tp.playRow + 1 : pj.rowLen, cur = made ? n - 1 : round ? 0 : ui.rowWouldSlot();
     const auto slotSteps = [&](int s) { return (uint32_t)pj.grounds[row[s].ground].bars * cap::kStepsPerBar * row[s].times; };
     const bool live = f.tp.playing && f.tp.songPlaying && !round;
     constexpr uint8_t kFaint = 130;   // count-ok: an alpha
@@ -138,8 +140,9 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         struct Way { const char* keys[2]; const char* does; };
         const Way ways[] = {{{app::keymap::capOf(Key::Ok), nullptr}, "adds the Ground on show"},
                             {{app::keymap::capOf(Key::Lane), "1-10"}, "hold, and type Grounds on the lane keys"},
-                            {{app::keymap::capOf(Key::Rec), app::keymap::capOf(Key::Play)}, "makes it as you play"}};
-        constexpr int kWays = sizeof(ways) / sizeof(ways[0]), kKeyW = 52, kKeyH = 40, kPitch = 62;
+                            {{app::keymap::capOf(Key::Rec), app::keymap::capOf(Key::Play)}, "makes it as you play"},
+                            {{app::keymap::capOf(Key::Add), nullptr}, "keeps what all lanes just played"}};
+        constexpr int kWays = sizeof(ways) / sizeof(ways[0]), kKeyW = 52, kKeyH = 40, kPitch = 58;
         const int x0 = kX + kSheetW + 44, tx = x0 + 2 * kKeyW + 26;
         for (int w = 0; w < kWays; ++w) {
             const int y = kSheetY + (kSheetH - kWays * kPitch) / 2 + w * kPitch;
@@ -200,7 +203,9 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int pick = it.run ? -1 : it.at, run = it.run ? it.at : -1;
         const uint32_t from = pick >= 0 ? pj.rowEvents[pick].step : run >= 0 ? pj.moves.v[run].step : 0, ps = from < steps ? from : 0;
         const int pass = on ? sl.times - f.tp.repLeft : (int)(ps / gl);
-        const int step = on && f.tp.shownStep >= 0 ? (int)((uint32_t)f.tp.shownStep % gl) : (int)(ps % gl), bar = step / kSteps;
+        const int step = on && f.tp.shownStep >= 0 ? (int)((uint32_t)f.tp.shownStep % gl) : (int)(ps % gl);
+        const bool offered = part && sl.ground == dealt;   // the part not dealt yet: it and the Ground it is made from turn their bars together, with what plays
+        const int bar = (offered || (part && !live && sl.ground == madeFrom)) && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / kSteps % g.bars : step / kSteps;
         cv.fill(x0, kY, w, kH, on ? kCardStock : kCardLine, 255, 3);
         if (s == cur) cv.stroke(x0 - 2, kY - 2, w + 4, kH + 4, 2, acc, false, 255, 4);
         if (on) {   // where the song is inside the slot
@@ -272,11 +277,12 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             if (lanes >> l & 1) cv.fill(x + kSheetW - 7, kGridY + l * kRowH + (kRowH - kHole) / 2, 5, l < cap::kLanes ? kHole : 6, l < cap::kLanes ? kPartHex[l] : kCardInk, 255, 2);
         if (s == cur) cv.stroke(x + 1, kSheetY - 2, kSheetW - 3, kSheetH + 4, 4, acc, false, 255, 4);
         t.clear();
-        t.add("GROUND ").num(sl.ground + 1);
+        if (offered) t.ch('G').num(madeFrom + 1).add("'S ").add(part);
+        else t.add("GROUND ").num(sl.ground + 1);
         cv.text(F::kDisplay600_16, x + 14, kSheetY + 14, t.c_str(), kCardInk, Align::Left, kLs06);
         t.clear();
-        if (g.bars > 1) t.add("BAR ").num(bar + 1).ch('/').num(g.bars).add("  ");
-        t.ch('x').num(sl.times);
+        if (g.bars > 1) t.add("BAR ").num(bar + 1).ch('/').num(g.bars);
+        if (!offered) t.add(g.bars > 1 ? "  x" : "x").num(sl.times);   // (a part's name is long, and it plays once)
         cv.text(F::kMono400_16, x + kSheetW - 14, kSheetY + 13, t.c_str(), kCardInk, Align::Right);
         const char* kit = app::slotKitName(pj, sl.kit);
         const int pitch = kit && sl.times > 8 ? 8 : 16;   // count-ok: pixels, and the times that fit beside a kit's name

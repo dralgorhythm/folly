@@ -493,11 +493,14 @@ To turn a knob for several lanes together, hold their lane keys. The page stays 
 {{knobs:FX/CRUSH}}
 {{knobs:FX/AMP}}
 {{knobs:FX/PHASER}}
+{{knobs:FX/STUTTER}}
 
 ### Make an effect move
 An effect's knobs go wherever a sound's knobs go. Set a delay's `WET` to nothing, lock it higher on one step, and one snare gets the echo while the rest stay dry ({{ref:step}}). Turn one while you record the song, and the turn is kept ({{ref:song}}). Teach it to a controller ({{ref:midi}}).
 
 Movers reach them too ({{ref:movers}}): `WET` on every effect, and the knobs that sound best in motion. Try a slow one on `WET` of a `CRUSH`, or let the bar open a `PHASER`.
+
+`STUTTER` keeps time with the song: at the end of every bar, or of every four, it catches the lane and says the same bit again and again. Hits it catches are repeated, and a lane that is silent just then gets its last hit back. Lock its `WET` on a step to choose the moment yourself.
 
 The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL`, and what it sends to A and B has gone through them first.
 
@@ -592,9 +595,15 @@ Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, 
 - {{key:OK}} adds a copy of the picked part after it. On an empty song it starts with the Ground you were on.
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a part. {{key:CLEAR}} takes it out.
 - With the music stopped, hold {{key:HOME}} here and tap lane keys 1 to 10 to write those Grounds one after another. Then press {{key:PLAY}}.
-- {{knob:DECK/STARTER}} and {{key:SHIFT}} with {{key:OK}} put a Starter on the Ground this part plays. It never touches the Ground that is playing.
+- {{knob:DECK/NEXT PART}} has `CHORUS`, `BREAKDOWN`, `DROP` and `BRIDGE`. {{key:SHIFT}} with {{key:OK}} makes that part from the picked Ground's own lanes, chords and phrases, puts it in the next empty Ground and gives it a place in the song after this one. The picked Ground stays as it is. The same keys again make another one of the same kind, and {{key:UNDO}} takes one back.
+- Turn that knob on past `BRIDGE` and it is `STARTER`. {{key:SHIFT}} with {{key:OK}} then put a Starter on the Ground this part plays. It never touches the Ground that is playing.
 - {{knob:DECK/KIT}} gives the picked part another kit: a factory kit, a kit on the card or one you kept. It changes on the bar, and your own sounds come back at a part that says `YOURS` and when the song stops. So do knobs you turn on the song's kit: they are not kept. The song remembers a card's kit by its name. On a card without that kit the part plays your own sounds, the knob shows the name with a `?`, and the song says `NO KIT` and the name when it loads.
 - A Ground can have a tempo of its own. Turn {{knob:DECK/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. Turn it on to `OVER 4 BARS`, and the tempo slides there from the Ground before instead of jumping.
+
+### Keep that
+Did all ten lanes just do something you would like to hear again? Press {{key:PRINT}} on this page. What the Ground played its last time round becomes the next empty Ground, with the luck, the Worlds, the fill and the cards in it, and a part of the song after the picked one. From then on it plays the same each time, and every hit is a step you can edit. The Ground you kept it from stays as it was, and one {{key:UNDO}} takes all of it back.
+
+A step holds one hit of a lane. Where a World put a second one right beside it, the two become one, and the page says `DOUBLES MERGED` and how many. A Ground of more than four bars keeps its first four, and the page says how many hits were cut. Knobs you turned meanwhile are not in it: that is what recording is for.
 
 ### Record a performance
 Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards, chords and knob turns are written into the song where they land, whichever page you are on. The line at the bottom says `REC SONG` until the take ends. A card that was already on the table when you began is in the song too, from its start. The lane keys still sound, but what you tap is not kept, because a Ground can come back many times in a song.

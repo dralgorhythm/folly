@@ -11,6 +11,8 @@ namespace app {
 
 enum class NextPart : uint8_t { Chorus, Breakdown, Drop, Bridge, Count };
 constexpr int kNextParts = (int)NextPart::Count;
+inline constexpr const char* kNextPartNames[] = {"CHORUS", "BREAKDOWN", "DROP", "BRIDGE"};   // in its order
+static_assert(sizeof(kNextPartNames) / sizeof(kNextPartNames[0]) == (size_t)kNextParts, "a name per part");
 
 // Writes part `part` of Ground `from` over Ground `to`. False, and nothing changes: `from` is `to` or plays nothing. `take`: which one, any number.
 // Main loop only, and never on the Ground that plays.

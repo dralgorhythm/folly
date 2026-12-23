@@ -1124,10 +1124,24 @@ void readSong() {
     r.lane(1); r.is(has(toast(r), "SLOT 3 GROUND 1"), "the third too"); r.letGo("HOME"); r.is(row() == "1 2 1 ", "one after another: " + row());
     r.press("PLAY"); r.is(r.tp.songPlaying && r.tp.pat == 0, "and PLAY plays them from the first"); r.press("STOP");
 
-    r.at("put a Starter on the Ground this part plays");
+    r.at("makes that part from the picked Ground's own lanes");
     while (r.ui->rowCursor() > 1) r.press("LANE UP");
     while (r.ui->rowCursor() < 1) r.press("LANE DOWN");
-    const Ground had = r.pj->grounds[1]; r.turn("STARTER", 1); r.with("SHIFT", "OK"); r.is(memcmp(&had, &r.pj->grounds[1], sizeof had), "another beginning on it");
+    const std::string order = row();
+    r.is(r.says("NEXT PART") == "CHORUS", "it rests on the first");
+    r.turnTo("NEXT PART", "BREAKDOWN");
+    const Ground picked = r.pj->grounds[1];
+    const int was = r.pj->rowLen;
+    r.with("SHIFT", "OK");
+    const int made = r.pj->row[2].ground;
+    r.is(r.pj->rowLen == was + 1 && !memcmp(&picked, &r.pj->grounds[1], sizeof picked) && !groundEmpty(*r.pj, r.pj->grounds[made]), "a place after this one, and the picked Ground as it was: " + row() + toast(r));
+    r.with("SHIFT", "OK"); r.is(r.pj->rowLen == was + 2, "another one of the same kind: " + row() + toast(r));
+    r.press("UNDO"); r.is(r.pj->rowLen == was + 1, "UNDO takes one back");
+    r.press("UNDO"); r.is(row() == order, "(and the other)");
+    r.at("put a Starter on the Ground this part plays");
+    const Ground had = r.pj->grounds[1]; while (r.ui->rowCursor() > 1) r.press("LANE UP");
+    while (r.knob("NEXT PART")) r.turn("NEXT PART", 1);
+    r.turn("STARTER", 1); r.with("SHIFT", "OK"); r.is(memcmp(&had, &r.pj->grounds[1], sizeof had), "another beginning on it");
     r.press("UNDO"); r.is(!memcmp(&had, &r.pj->grounds[1], sizeof had), "(and UNDO)");
     r.at("gives the picked part another kit");
     while (r.ui->rowCursor() > 1) r.press("LANE UP");
@@ -1173,6 +1187,14 @@ void readSong() {
     r.turnTo("TEMPO", "OVER 4 BARS", 1);
     r.press("PLAY"); r.wait(300); r.is(r.tp.slideBpm && r.tp.slideBpm < songs + 20, "it slides in from the Ground before"); r.press("STOP");
     r.turnTo("TEMPO", "SONG", -1);
+    r.at("Press {{key:PRINT}} on this page");
+    {
+        const std::string parts = row();
+        const std::unique_ptr<Project> was(new Project(*r.pj));
+        r.press("HOME"); r.press("PLAY"); r.bars(r.pj->grounds[r.tp.pat].bars + 1); r.press("DECK"); if (!r.ui->onSong()) r.press("FACE ON");
+        r.press("PRINT"); r.is(has(toast(r), "KEPT") && r.pj->rowLen == was->rowLen + 1, "a new Ground and its part: " + row() + toast(r));
+        r.press("UNDO"); r.is(row() == parts && !memcmp(was->grounds, r.pj->grounds, sizeof was->grounds), "one UNDO takes all of it back"); r.press("STOP");
+    }
     r.at("Put your parts in order");
     while (r.ui->rowCursor() > 0) r.press("LANE UP");
     r.press("PLAY"); r.press("REC"); r.is(r.ui->taking(), "a take");

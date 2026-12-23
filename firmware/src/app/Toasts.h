@@ -46,6 +46,7 @@
     X(PickAChange, "PICK A CHANGE FIRST")                   \
     X(NameRemoved, "@ REMOVED")                             \
     X(GroundFrom, "GROUND # IS @")                              \
+    X(PartOf, "G# IS G#'S @")                                \
     X(RoundDealt, "ROUND # DEALT")                          \
     X(RoundNext, "ROUND # AT BAR")                           \
     X(SongNext, "@ AT BAR")                                 \
@@ -101,6 +102,10 @@
     X(LanePlayedNothing, "LANE # PLAYED NOTHING")           \
     X(LanePrinted, "LANE # PRINTED")                        \
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
+    X(GroundKept, "GROUND # KEPT")                          \
+    X(KeptMerged, "KEPT, # DOUBLES MERGED")                 \
+    X(KeptHitsCut, "KEPT, # HITS CUT")                      \
+    X(KeptLocksLeft, "KEPT, # LOCKS LOST")                  \
     X(PhrasePrinted, "PHRASE PRINTED")                      \
     /* phrases (the SOURCE page) */                         \
     X(NameKept, "@ KEPT")                                   \

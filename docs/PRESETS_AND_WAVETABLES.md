@@ -9,10 +9,10 @@ A preset's number is its **id**. It never changes meaning, projects store it, an
 | Ids | Folder | Made by | What |
 |---|---|---|---|
 | 0-2 | in the firmware | `app/Params.cpp` | Iron Squelch, Sub Pressure, Dimension Bloom. 3-9 stay unused |
-| 10-140 | `content/presets` | `tools/gen_presets.py` | the first round, translated to PRISM |
+| 10-140 | `content/presets` | `tools/cathode_swap.py` from `content/prism-migrated` | the first round of the first synth's sounds, as PRISM |
 | 141-199, 207-249, 420-455, 464-484, 704-799, 880-899 | `content/engines` | `tools/engine_presets.py` from `presets.json` | the engines' factory presets: 32 or more each for DRUM, METAL, FM, MODAL, STRING, GRAIN; from 880, PRISM sounds that move by themselves |
-| 200-206, 250-419, 456-463, 485-499, 600-703 | `content/synthwave`, `techno`, `synthpop`, `trance`, `ebm`, `royksopp`, `delerium`, `voice` | `tools/genre_presets.py` | the genre sets, translated to PRISM |
-| 500-596 | `content/presets2` | `tools/cut_more.py` | the second round, translated to PRISM |
+| 200-206, 250-419, 456-463, 485-499, 600-703 | `content/synthwave`, `techno`, `synthpop`, `trance`, `ebm`, `royksopp`, `delerium`, `voice` | the same | the genre sets |
+| 500-596 | `content/presets2` | the same | the second round |
 | 800-879 | `content/prism` | `tools/prism_presets.py` | PRISM's own |
 | 900-999 | in the firmware | `app/Params.cpp` | the engines' built-in rows. Never a card file's |
 | 1000-32000 | the card only | SAVE on the panel, `tools/prs.py new` | the player's |

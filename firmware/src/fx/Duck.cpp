@@ -3,6 +3,7 @@
 #include <math.h>
 
 #include "lean/LeanDsp.h"
+#include "core/Cold.h"
 
 namespace fx {
 
@@ -12,7 +13,7 @@ static constexpr float kForgetMs = 18000.0f;  // the loudest it has been is forg
 static constexpr float kFloor = 0.02f;        // and is never less than this (-34 dB): a lane's rustle is no kick
 static constexpr float kFollowMs = 20.0f;
 
-void Duck::prepare(float sampleRate) {
+DBOY_COLD void Duck::prepare(float sampleRate) {
     sr_ = sampleRate;
     holdLen_ = (int)(kHoldMs * 0.001f * sr_);
     fall_ = expf(-1.0f / (kPeakMs * 0.001f * sr_));
