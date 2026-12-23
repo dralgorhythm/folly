@@ -60,8 +60,8 @@ float rateOf(int speed, float share) {
     }
 }
 
-// How long the petals are at each of the record's places
-void petals(const State& s, const Stutter& to, float tops[kPlaces + 1]) {
+// How long the petals are at each of the record's places, and which petal lies there (1..: a neighbour has another number). Played it is one for each eighth, in a catch one for each slice
+void petals(const State& s, const Stutter& to, float tops[kPlaces + 1], uint8_t which[kPlaces]) {
     // what each catch holds is as loud as the loudest in it: it is one thing again and again
     uint8_t most[kBeats] = {};
     int loudest = 110;   // a quiet lane's petals are as long as a loud one's
@@ -75,14 +75,16 @@ void petals(const State& s, const Stutter& to, float tops[kPlaces + 1]) {
     }
     const float slice = s.size * 60000.0f / to.bpm, deep = 0.22f + 0.78f * unit((slice - 90.0f) * (1.0f / 45.0f));   // (what comes quicker than four pictures is a comb)
     for (int i = 0; i < kPlaces; ++i) {
-        const float b = (float)s.beat[i] * (1.0f / 256.0f), four = 4.0f * b;
-        const int step = (int)four;
-        const float open = (float)s.loud[step % kSteps] * whole * petal(four - (float)step, false);
+        const float b = (float)s.beat[i] * (1.0f / 256.0f), two = 2.0f * b;
+        const int eighth = (int)two, first = 2 * eighth % kSteps, loud = s.loud[first] > s.loud[first + 1] ? s.loud[first] : s.loud[first + 1];
+        const float open = (float)loud * whole * petal(two - (float)eighth, false);
+        which[i] = (uint8_t)(1 + eighth);
         float top = open;
         if (s.held[i]) {
             const float round = floorf(b / to.every), in = fmaxf(b - to.every * round - (to.every - s.length), 0.0f), k = floorf(in / s.size + 1e-3f), u = unit(in / s.size - k);
             const float left = expf(k * logf(1.0f - 0.65f * s.fade));
             const float again = fmaxf((float)most[(int)round % rounds] * whole, 0.35f) * left * (1.0f - deep * (1.0f - petal(u, to.speed == 2)));   // count-ok: BACK
+            if (s.held[i] > 127) which[i] = (uint8_t)(64 + (int)k % 128);
             top += (again - open) * (float)s.held[i] * (1.0f / 255.0f);
         }
         tops[i] = kFirst + (kLast - kFirst) * top;
@@ -92,37 +94,43 @@ void petals(const State& s, const Stutter& to, float tops[kPlaces + 1]) {
 
 void press(const State& s, const Stutter& to, uint8_t* px) {
     float tops[kPlaces + 1];
-    petals(s, to, tops);
+    uint8_t which[kPlaces];
+    petals(s, to, tops, which);
     const float from = wrapped(s.turned, 1.0f);
-    memset(px, 0, (size_t)kSheetW * kSheetH / 2);
-    const auto put = [&](int x, int y, Ink c) { px[(y + 1) * (kSheetW / 2) + (x >> 1)] |= (uint8_t)(c << ((x & 1) * 4)); };
+    static uint8_t* const inks = new uint8_t[2 * (size_t)kSheetW * kHigh];   // once, as the sheet: a colour each, and which petal it is
+    uint8_t* const own = inks + kSheetW * kHigh;
+    memset(inks, CLEAR, 2 * (size_t)kSheetW * kHigh);
     for (int y = 0; y < kHigh; ++y)
         for (int x = 0; x < kSheetW; ++x) {
             const float u = ((float)x + 0.5f) * (1.0f / kAcross) - 1.0f, v = ((float)y + 0.5f) * (1.0f / (kDown + 0.5f)) - 1.0f, far2 = u * u + v * v;
+            uint8_t& ink = inks[y * kSheetW + x];
             if (far2 >= 1.0f) {   // its edge, which is thick
                 const float w = v - (float)kThick * (1.0f / (kDown + 0.5f));
-                if (u * u + w * w < 1.0f && v > 0.0f) put(x, y, UNDER);
+                if (u * u + w * w < 1.0f && v > 0.0f) ink = UNDER;
                 continue;
             }
             const float d = sqrtf(far2), a = turnOf(u, v);
-            Ink c;
             if (d < kLabel) {
                 const float q = wrapped(a - from, 0.5f);
-                c = d < 0.045f ? UNDER : d > 0.325f ? PRINT : d > 0.11f && d < 0.28f && q < 0.10f ? PRINT : PAPER;
-            } else {
-                const float at = wrapped(from - a, 1.0f) * (float)kPlaces;
-                const int i = (int)at & (kPlaces - 1);
-                const float top = tops[i] + (at - floorf(at)) * (tops[i + 1] - tops[i]);
-                const bool held = s.held[i] > 127, now = held && (int)((float)s.beat[i] * (1.0f / 256.0f) / to.every) == s.caught;
-                if (d > kFirst && d < top) {
-                    const bool edge = d > top - 0.075f;
-                    c = edge ? (now ? NOW_EDGE : held ? HELD_EDGE : OPEN_EDGE) : d < kFirst + 0.35f * (top - kFirst) ? (now ? NOW_IN : OPEN_IN) : now ? NOW : held ? HELD : OPEN;
-                } else if (d > 0.955f) c = held ? (now ? NOW : HELD) : RIM;   // (a strip of tape round the edge where a catch is)
-                else if (fabsf(wrapped(a - 0.147f + 0.25f, 0.5f) - 0.25f) < 0.026f) c = SHEEN;
-                else c = (int)(d * 22.0f) % 3 ? DISC : GROOVE;   // count-ok: a groove every so far
+                ink = d < 0.045f ? UNDER : d > 0.325f ? PRINT : d > 0.11f && d < 0.28f && q < 0.10f ? PRINT : PAPER;
+                continue;
             }
-            put(x, y, c);
+            const float at = wrapped(from - a, 1.0f) * (float)kPlaces;
+            const int i = (int)at & (kPlaces - 1);
+            const float top = tops[i] + (at - floorf(at)) * (tops[i + 1] - tops[i]), shine = fabsf(wrapped(a - 0.147f + 0.25f, 0.5f) - 0.25f);
+            const bool held = s.held[i] > 127, now = held && (int)((float)s.beat[i] * (1.0f / 256.0f) / to.every) == s.caught;
+            if (d > kFirst && d < top) own[y * kSheetW + x] = which[i], ink = d < kFirst + 0.35f * (top - kFirst) ? (now ? NOW_IN : OPEN_IN) : d > kFirst + 0.70f * (top - kFirst) ? (now ? NOW_EDGE : held ? HELD_EDGE : OPEN_EDGE) : now ? NOW : held ? HELD : OPEN;
+            else if (d > 0.955f) ink = held ? (now ? NOW : HELD) : RIM;   // (a strip of tape round the edge where a catch is)
+            else ink = shine < 0.010f ? SHEEN : shine < 0.020f || (int)(d * 22.0f) % 3 == 0 ? GROOVE : DISC;   // count-ok: a groove every so far
         }
+    // Every petal is one solid shape: a gap of a pixel closes, a splinter of one goes. Its tip is its light
+    const int cells = kSheetW * (kHigh - 1);
+    for (int i = kSheetW; i < cells; ++i)
+        if (!own[i] && inks[i] >= DISC && inks[i] <= SHEEN && inks[i] != RIM && own[i - kSheetW] && own[i + kSheetW]) own[i] = own[i - kSheetW], inks[i] = inks[i - kSheetW];
+    for (int i = kSheetW; i < cells; ++i)
+        if (own[i] && !own[i - kSheetW] && !own[i + kSheetW]) own[i] = 0, inks[i] = DISC;
+    memset(px, 0, (size_t)kSheetW * kSheetH / 2);
+    for (int i = 0; i < kSheetW * kHigh; ++i) px[(i + kSheetW) >> 1] |= (uint8_t)(inks[i] << ((i & 1) * 4));
     px[0] = CLEAR | NOW << 4;   // the keys (gfx/Cast.h): see-through, and the three a figure is given
     px[1] = NOW_EDGE | NOW_IN << 4;
 }
