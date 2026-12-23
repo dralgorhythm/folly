@@ -27,6 +27,7 @@ class MixPages final : public ModeController {
     int models() const;              // how many names the choosing knob goes through; model(), modelName(): the one that is on, and each
     int model() const;
     const char* modelName(int i) const;
+    const char* waitsFor(int knob) const;     // why turning it does nothing now: the words that name the knob to turn first. null: it is heard
     static bool laneKnob(Page page, int i);   // the lane's own: with several lane keys held it turns them all
 
     void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
