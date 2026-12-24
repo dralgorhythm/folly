@@ -465,7 +465,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     } else {
         cv.begin(kScreenBg);
     }
-    const int top = ui.mode() == Mode::Play ? kCapTopY + kCapH + 2 : scene || ui.mode() == Mode::World ? 0 : kMainTop;   // HOME's embers burn between the knobs and the rows; a scene goes edge to edge, as a world's
+    const int top = ui.mode() == Mode::Play ? kCapTopY + kCapH + 2 : scene || ui.mode() == Mode::World || ui.onKnock() ? 0 : kMainTop;   // HOME's embers burn between the knobs and the rows; a scene goes edge to edge, as a world's
     cv.pushClip(0, top, kWidth, kMainTop + kMainH - top);
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
