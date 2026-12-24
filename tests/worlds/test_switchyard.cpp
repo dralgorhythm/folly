@@ -377,14 +377,14 @@ void testHeld() {   // a held door keeps its tram coming in pieces of CUT, two t
                 }
             }
     const uint8_t k[kKnobs] = {kOff, kOff, cutAt(2), kNever};
-    for (int gone : {0, 1, Hand::kLate, Hand::kLate + 1, kStep, kStep + Hand::kLate, kStep + Hand::kLate + 1}) {   // however short a press is, it plays; let go a little after a line, that line is the clock's
+    for (int gone : {0, 1, kStep, kStep + 1}) {   // however short a press is, it plays; a turn that has begun is played out
         Hands y(k);
         while (y.step() < kRideSteps) y.line();
         y.hold({6});
         y.letGo(gone);
         int n = 0;
         while (n < kDoors && y.read().tram == 6) ++n;
-        CHECK(n == (gone <= kStep + Hand::kLate ? 1 : 2), "held %d ticks at 1/16: %d steps", gone, n);
+        CHECK(n == (gone <= kStep ? 1 : 2), "held %d ticks at 1/16: %d steps", gone, n);
     }
 }
 

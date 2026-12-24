@@ -15,6 +15,10 @@ namespace worlds {
 // A hit placed in transport time: the world's hit, stamped with the tick it was proposed on.
 struct TimedHit { Tick tick; uint8_t channel, vel, value, rank; };
 
+#if DBOY_RIDE
+constexpr int kLateKey = cap::kTicksPerStep * 9 / 20;   // HANDS: ticks after a step line that a key, down or up, still counts for it (count-ok: 45 hundredths of a step)
+#endif
+
 struct Slot {
     const WorldDesc* desc = nullptr;
     alignas(8) uint8_t state[cap::kWorldBytes] = {};

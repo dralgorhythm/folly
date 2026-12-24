@@ -194,10 +194,107 @@ void hands() {
         CHECK(got == "0 1 2 3 8 8 8 7 8 9 ", "printed: %s", got.c_str());
     }
 }
+
+// A key a little late: the line is played again on the lanes it changes. The first hit is cut, and to PRINT, to a World that hears the lane, to a step's
+// condition and to the bar's count the line was played once. It shares no block with a step or a World's tick
+int gBlock = 0;
+std::vector<int> gTicked, gHeard;   // the blocks a World ticked in, and the ticks on which it heard the lane
+void earTick(void*, const worlds::WorldIn& in, worlds::WorldOut&) {
+    gTicked.push_back(gBlock);
+    for (int i = 0; i < in.nHeard; ++i) gHeard.push_back((int)in.tick);
+}
+const worlds::WorldDesc kEar = {998, "Ear", {{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}}, 0, {}, {}, 1, reset, earTick, nullptr};
+struct Sounds : NoteSink {
+    struct Note { int block, lane, pitch, end; };
+    std::vector<Note> all;
+    int32_t noteOn(const NoteStart& s, int) override { all.push_back({gBlock, s.lane, s.pitch, -1}); return (int32_t)all.size(); }
+    void noteOff(int, int32_t handle, int) override { if (handle > 0 && all[(size_t)handle - 1].end < 0) all[(size_t)handle - 1].end = gBlock; }
+};
+void lateKey() {
+    constexpr int kPad = 6, kWith = 7;   // a lane that rides, and one that follows it
+    worlds::lend(&kEar);
+    for (bool phrase : {false, true}) for (uint8_t cond : {(uint8_t)COND_ALWAYS, (uint8_t)COND_FIRST}) for (int lead : {0, -6}) for (int later : {0, 1, 2, 3}) for (int line : {4, 31}) {   // `later`: blocks, so that a World's tick falls due in one of them; `line`: also the Ground's last
+        static Project pj;
+        makeNewProject(pj);
+        Ground& g = pj.grounds[0];
+        g.bars = 2;
+        for (int li = 0; li < kLanes; ++li) g.lanes[li].len = 0;
+        LaneHead& h = g.lanes[kPad];
+        h.source = SRC_STEPS;
+        h.len = 32;
+        for (int i = 0; i < 32; ++i) {
+            StepCore& sc = stepAt(g, kPad, i);
+            freshStep(sc, 8);
+            sc.flags = kStepOn;
+            sc.note = (int8_t)(i - 16);
+            sc.cond = cond;
+            sc.gate = 64;   // two steps: the first hit is still sounding when the second comes (count-ok: 32nds of a step)
+            sc.micro = (int8_t)(i == (line + 1) % 32 ? lead : 0);
+        }
+        if (phrase) {
+            Phrase& ph = pj.phrases[0];
+            ph = Phrase{};
+            ph.id = 7;
+            ph.len = 32;
+            for (int i = 0; i < 32; ++i) ph.steps[i] = stepAt(g, kPad, i);
+            h.source = SRC_PHRASE;
+            h.phrase = 7;
+        }
+        setRide(h, 1);
+        g.lanes[kWith].source = SRC_FOLLOW;
+        g.lanes[kWith].follow = kPad;
+        g.lanes[kWith].len = 32;
+        g.worlds[0].type = core::unit::Switchyard;
+        g.worlds[1].type = kEar.id;
+        g.worlds[1].hear = kPad;
+        const uint8_t knobs[] = {0, 0, 80, 127};   // CUT at 1/16
+        memcpy(g.worlds[0].knobs, knobs, sizeof knobs);
+        Sounds out;
+        const std::unique_ptr<Transport> tp(new Transport);
+        const std::unique_ptr<Sequencer> seq(new Sequencer(pj, *tp, out));
+        static HitRing ring;
+        seq->setHitRing(&ring);
+        tp->pat = 0;
+        tp->playing = 1;
+        gTicked.clear(); gHeard.clear();
+        const double perStep = 44100.0 * 60.0 / pj.bpm / cap::kStepsPerBeat;
+        std::vector<int> stepped;
+        int down = 0;
+        for (gBlock = 0; gBlock * 64 < (line + (line == 4 ? 4.5 : 0.95)) * perStep; ++gBlock) {   // count-ok: a block's samples
+            if (!down && (gBlock - later) * 64 >= (line + 0.3) * perStep) { LiveHit k{LiveHit::kHands, 0, 0, 0, 0}; k.key = 2; tp->live.push(k); down = gBlock; }
+            const int was = tp->gstep;
+            seq->process(64, (uint32_t)gBlock);
+            if (tp->gstep != was) stepped.push_back(gBlock);
+        }
+        const std::string which = std::string(phrase ? "a phrase" : "steps") + (line == 4 ? "" : ", the last line") + (cond ? ", FIRST" : "") + (lead ? ", the next one early" : "");
+        for (int li : {kPad, kWith}) {
+            const Sounds::Note *first = nullptr, *again = nullptr;
+            int starts = 0;
+            for (const Sounds::Note& n : out.all) if (n.lane == li) {
+                const double at = n.block * 64 / perStep;
+                if (at < line - 0.1 || at > line + 0.8) continue;
+                ++starts;
+                (first ? again : first) = &n;
+            }
+            CHECK(starts == 2 && again && again->block <= down + 2, "%s, lane %d: the line's hit, then the hand's at once (%d starts)", which.c_str(), li, starts);
+            if (!again) continue;
+            CHECK(again->pitch - first->pitch == 8 - line || li == kWith, "%s: it is the door's first step (%d on)", which.c_str(), again->pitch - first->pitch);
+            CHECK(first->end >= 0 && first->end <= again->block, "%s, lane %d: the first is let go as the second starts (block %d, %d)", which.c_str(), li, first->end, again->block);
+            CHECK(std::find(stepped.begin(), stepped.end(), again->block) == stepped.end(), "%s: not in a step's block", which.c_str());
+            CHECK(std::find(gTicked.begin(), gTicked.end(), again->block) == gTicked.end(), "%s: not in the block of a World's tick", which.c_str());
+            int kept = 0, note = 0;
+            for (int k = 0; k < ring.count(li); ++k) if (ringSlot(ring.at(li, k)) == line) { ++kept; note = ring.at(li, k).note; }
+            CHECK(kept == 1 && (li == kWith || note == 8 - 16), "%s, lane %d: PRINT has one hit on the line, the hand's (%d, note %d)", which.c_str(), li, kept, note);
+        }
+        if (line == 4) CHECK((int)gHeard.size() == (int)stepped.size(), "%s: a World that hears the lane hears each line once (%d in %d lines)", which.c_str(), (int)gHeard.size(), (int)stepped.size());
+    }
+    worlds::lend(nullptr);
+}
 }   // namespace
 
 int main() {
     hands();
+    lateKey();
     worlds::lend(&kYard);
     const std::vector<Heard> plain = play(0, false);
     const std::vector<int> was = pitches(plain, 0);

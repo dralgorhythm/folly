@@ -296,7 +296,7 @@ int turnOf(const State& s) { const int cut = kCuts[s.knob[kCut] % sizeof kCuts];
 // The tick a hold is over on: whole turns, one at least
 Tick overOn(const State& s, const Hand& h) {
     if (h.let == Hand::kHeld) return Hand::kHeld;
-    const int turn = turnOf(s), held = (int)(h.let - h.from) - Hand::kLate;
+    const int turn = turnOf(s), held = (int)(h.let - h.from);
     return h.from + (Tick)(held <= turn ? turn : (held + turn - 1) / turn * turn);
 }
 

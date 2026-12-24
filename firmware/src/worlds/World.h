@@ -47,10 +47,11 @@
 //     last tick of step s - 2. It may answer otherwise when asked again on the line: a step the host read early is not read again.
 //     The host asks only a slot that runs the playing Ground's world, so the first two steps after a world starts are read as written.
 //  c. Its slot runs with no lead (QUANTIZE has no say): a state ahead of the transport cannot name the next step.
-//  d. Rule 4 holds: with mischief 0 the answer is a function of (state, knobs, tick), and of the hand below.
+//  d. Rule 4 holds: with mischief 0 the answer is a function of (state, knobs, tick), and of `hand` below. `pressed` never reaches it: only tick() changes the state.
+//  e. The host may ask again on a line that has begun (a key that came a little late): what it answers then is played again from there, once.
 //
-// HANDS (additive, staged as DBOY_RIDE). A world with `lights` has the lane keys while its page is on show and the song plays: the first eight are held, the last
-// two pressed. What is held is the host's and lies outside the state, so CYCLE can't bring it back or lose it; a press starts CYCLE's loop again from the next bar.
+// HANDS (additive, staged as DBOY_RIDE): a world whose page has the lane keys (WorldDesc::lights). The first eight are held, the last two pressed.
+// What is held is the host's and lies outside the state, so CYCLE can't bring it back or lose it; a press starts CYCLE's loop again from the next bar.
 #pragma once
 #include <stdint.h>
 
@@ -81,14 +82,13 @@ struct WorldHit {
 };
 
 #if DBOY_RIDE
-// The lane keys a hand holds. A change of them counts from a step line: the next, or the one just gone when it is hardly over.
+// The lane keys a hand holds. A change of them counts from a step line: the next, or the one just gone when it is hardly over (the host says which).
 struct Hand {
     static constexpr int  kKeys = 8;         // the lane keys that can be held
     static constexpr Tick kHeld = ~(Tick)0;
-    static constexpr int  kLate = cap::kTicksPerStep * 9 / 20;   // ticks after a line that a key still counts for it (count-ok: 45 hundredths of a step)
     uint32_t keys = 0;                       // a nibble each, the newest first: the key + 1, 0 after the last
     Tick     from = 0;                       // the line they count from
-    Tick     let  = kHeld;                   // the tick the last one came up on (the keys stay, for what is not over yet)
+    Tick     let  = kHeld;                   // ... to where, once the last is up: what is out by then ends in its own time (the keys stay, for that)
     int key(int i) const { return (int)(keys >> 4 * i & 15) - 1; }
     int count() const { int n = 0; while (n < kKeys && keys >> 4 * n & 15) ++n; return n; }
 };
@@ -104,7 +104,7 @@ struct WorldIn {
     bool            shyMischief = false;   // MISCHIEF as it was before 2026-12-22, for a song saved then: a world that made its own bolder keeps the old one (C2, additive)
 #if DBOY_RIDE
     const Hand*     hand = nullptr;        // what is held on its page, null: nothing
-    uint8_t         pressed = 0;           // the lane keys after those that went down since the last tick, a bit each
+    uint8_t         pressed = 0;           // the lane keys after those that went down since the last tick, a bit each (tick() alone is told)
 #endif
 };
 
@@ -189,7 +189,8 @@ struct WorldDesc {
 #if DBOY_RIDE
     // Which step a lane that RIDES this world reads at the step starting on in.tick (additive to C2; the rules are above). Null: no lane can ride it.
     uint16_t  (*ride)(const void* st, const WorldIn& in) = nullptr;
-    // The lights in the lane keys at the step starting on in.tick, a bit each; not null: the keys are the world's own on its page (HANDS). Pure
+    // The lights in the lane keys on tick in.tick, a bit each, from a copy of the state. Pure. Not null also means the lane keys are the world's own while its page is
+    // on show and the song plays (HANDS): the page's keys light as `lights` says, and nine dots held gives the lanes back.
     uint16_t  (*lights)(const void* st, const WorldIn& in) = nullptr;
 #endif
 };
