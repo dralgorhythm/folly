@@ -533,7 +533,7 @@
        {"role": "lead", "sample": "PIT BREAK/Two Hands 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"DELAY": 120, "REVERB": 60, "LOUD": 19}, "level": 51},
        {"role": "lead", "sample": "PIT VOX/Gang Shouts.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "8"}, "colour": {"REVERB": 160, "DELAY": 100, "LOUD": 14}, "level": -109},
        {"role": "perc", "sample": "PIT BREAK/Garage Chorus 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"REVERB": 60, "LOUD": 19}, "level": 20}]},
-    {"name": "ROSIN ROOM", "group": "HANDS", "starter": "S32", "about": "a small band in a boathouse: a fiddle, a flute and a low reed take turns over a bowed bass and a held cello, with feet, hands and bones for drums",
+    {"name": "ROSIN ROOM", "group": "HANDS", "starter": "S32", "about": "a small band on a ferry: a fiddle, a flute and a low reed take turns over a bowed bass and a held cello, with feet, hands and bones for drums",
      "fx": {"DELAY": {"MODEL": "TAPE", "MODE": "1/8.", "FEEDBACK": 25, "TONE": 3000, "LOW CUT": 300}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.6, "DAMP": 5500, "LOW CUT": 250}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 10, "RELEASE": 120, "MAKE-UP": 8, "MIX": 50, "DUCK REL": 120}},
      "sounds": [
        {"role": "kick", "sample": "BARN DRUMS/Worn Tape Kick.wav", "colour": {"DRIFT": 120, "REVERB": 60, "LOUD": 17}, "level": 60},
