@@ -146,16 +146,16 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.punch.wobble | 3783 | TAPE wobbling, the knob at its end: the same head, moved by a wow and a flutter worked out once a block |
 | fx.limit | 640 | The master limiter (fx/FxLimit.h) on a mix under its knee: MAIN's gain and the meters, as every block pays |
 | fx.limit.work | 1867 | The same turning a loud mix down: the envelope and its gain on every sample (about 0.15 u more) |
-| fx.delay | 3520 | DELAY, 375 ms, feedback 0.45, its line in int16: half the SDRAM lines, about 18 instructions a sample dearer |
-| fx.chorus | 3829 | CHORUS: LFO, glides and tone at control rate, 16 samples |
+| fx.delay | 3317 | DELAY, 375 ms, feedback 0.45, its line in int16 (half the SDRAM lines), read a block at a time (fx/ReadLine.h) |
+| fx.chorus | 2144 | CHORUS: LFO, glides and tone at control rate, 16 samples |
 | fx.tone | 1002 | FxTone: the mix's LOW, MID and HIGH off their 0, stereo; nothing at 0 |
 | fx.lane.none | 285 | the bench itself and a chain with nothing in it: its copy of the input, and the pool's look for a line to clear (a lane with empty slots is not called at all once they are wired) |
-| fx.lane.delay | 2835 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
-| fx.lane.delay.tape | 3461 | the same on TAPE: wow, flutter and the soft clip in the loop |
-| fx.lane.delay.lores | 3217 | the same on LORES: held samples and steps in the loop |
+| fx.lane.delay | 2731 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
+| fx.lane.delay.tape | 3228 | the same on TAPE: wow, flutter and the soft clip in the loop |
+| fx.lane.delay.lores | 3097 | the same on LORES: held samples and steps in the loop |
 | fx.lane.room | 4122 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
-| fx.lane.chorus | 3325 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
-| fx.lane.chorus.flanger | 3351 | the same on FLANGER |
+| fx.lane.chorus | 2820 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
+| fx.lane.chorus.flanger | 2775 | the same on FLANGER |
 | fx.lane.crush | 2442 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.phaser | 4288 | PHASER in stereo: six all-passes a side at a corner that glides over the block, FEEDBACK, TONE |
 | fx.lane.stutter | 2949 | STUTTER in stereo while a catch repeats |
