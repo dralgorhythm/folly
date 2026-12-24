@@ -1,4 +1,5 @@
 #include "core/Cold.h"
+#include "fx/ReadLine.h"
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
@@ -98,29 +99,6 @@ inline float sat(float x) {   // flat at +-1.5 in, +-1 out, unity slope at 0
     return x - 0.14814815f * x * x * x;
 }
 
-// The echo of each sample of a block: `from` samples back, `dt` further at each. It lies between two points of the line, and where both ends of the
-// block lie between the same number of samples, one of a sample's two points is the last sample's.
-void echoes(const int16_t* ring, int w, float from, float dt, float* y, int n) {
-    const int whole = (int)(from + dt);
-    if (whole == (int)(from + dt * (float)n)) {
-        const float base = (float)whole;
-        float b = (float)ring[(w - whole - 1) & kMask], f = from - base, k = 0.0f;
-        for (int i = 0; i < n; ++i) {
-            if (dt != 0.0f) { k += 1.0f; f = from + dt * k - base; }
-            const float a = (float)ring[(w + i - whole) & kMask];
-            y[i] = (a + f * (b - a)) * (1.0f / kStore16);
-            b = a;
-        }
-        return;
-    }
-    for (int i = 0; i < n; ++i) {
-        const float back = from + dt * (float)(i + 1);
-        const int far = (int)back, at = w + i - far;
-        const float f = back - (float)far, a = (float)ring[at & kMask], b = (float)ring[(at - 1) & kMask];
-        y[i] = (a + f * (b - a)) * (1.0f / kStore16);
-    }
-}
-
 template <int M>
 float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, float* or_, int n) {
     const float inv = 1.0f / (float)n;
@@ -147,7 +125,7 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
     float holdPh = s.holdPh, hold = s.hold, all = 0.0f, inE = 0.0f, outE = 0.0f;
     const int w = s.w;
     float echo[kMost];
-    echoes(ring, w, from, dt, echo, n);
+    readLine16(ring, kMask, w, from + dt, dt, echo, n);   // `from` samples back, `dt` further at each
     for (int i = 0; i < n; ++i) {
         float y = echo[i];
         fb += dfb;
@@ -190,7 +168,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return s.model == TAPE ? run<TAPE>(s, ring, l, r, ol, or_, n) : s.model == LORES ? run<LORES>(s, ring, l, r, ol, or_, n) : run<DIGITAL>(s, ring, l, r, ol, or_, n);
 }
 
-float cost(const int16_t*) { return 0.58f; }
+float cost(const int16_t*) { return 0.55f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, TIME, FEEDBACK, TONE, LOW CUT, MOD, AGE, CRUSH

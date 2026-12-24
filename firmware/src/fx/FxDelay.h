@@ -45,7 +45,8 @@ class FxDelay {
     std::vector<int16_t> ringL_, ringR_;   // the line, as int16 (fx::store16): 2 s stereo in 512 KB of SDRAM, not 1 MB
     std::vector<float> apL_, apR_, psL_, psR_;   // psL_/psR_: PITCH's shifter lines
     int mask_ = 0, w_ = 0, apMask_ = 0, apW_ = 0, apLen_ = 0;
-    float sr_ = 44100.0f, timeMs_ = 300.0f, spread_ = 0.0f, mod_ = 0.0f, fb_ = 0.4f, fbCur_ = 0.4f, phase_ = 0.0f;
+    float sr_ = 44100.0f, timeMs_ = 300.0f, spread_ = 0.0f, mod_ = 0.0f, fb_ = 0.4f, fbCur_ = 0.4f, phase_ = 0.0f, glideK_ = 0.0f;
+    int glideN_ = 0;   // the block glideK_, the share a TIME glide covers in one, was worked out for
     float toneHz_ = 5000.0f, kLp_ = 0.5f, kHp_ = 0.02f, glide_ = 0.05f;
     float dL_ = 0.0f, dR_ = 0.0f;                                    // the read distances at the end of the last block
     float lpL_ = 0.0f, lpR_ = 0.0f, hpL_ = 0.0f, hpR_ = 0.0f;        // the loop filters

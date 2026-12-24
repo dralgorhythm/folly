@@ -1,5 +1,6 @@
 #include "fx/FxChorus.h"
 #include "core/Cold.h"
+#include "fx/ReadLine.h"
 
 #include <string.h>
 
@@ -79,20 +80,36 @@ float FxChorus::process(const float* inL, const float* inR, float* outL, float* 
             float* r = ring[c];
             float h = hp[c], l = lp[c];
             int wc = w;
-            for (int j = 0; j < m; ++j) {
-                h += hpA * (x[j] - h);
-                const float hx = x[j] - h;
-                float rp = (float)wc - (d0 + dStep * (float)(j + 1));
-                if (rp < 0) rp += (float)kRing;
-                const int k = (int)rp;
-                const float f = rp - (float)k;
-                const float a = r[k & (kRing - 1)], b = r[(k + 1) & (kRing - 1)];
-                l += toneA * (a + (b - a) * f - l);
-                r[wc] = hx + fb * l;
-                y[j] = l * (g0 + gStep * (float)(j + 1));
-                const float ay = l < 0 ? -l : l;   // (the tail detector looks before the return)
-                if (ay > peak) peak = ay;
-                wc = (wc + 1) & (kRing - 1);
+            // the read steps through the line one sample at a time, but for the odd one passed twice or passed over: runs between those, and up to
+            // the ring's end, with a mix that slides (`at`: how far past sample `k` the read is)
+            const float d = d0 + dStep;
+            int k = (int)d + 1;
+            float at = (float)k - d, g = g0 + gStep;
+            k = wc - k;
+            for (int j = 0; j < m;) {
+                if (at < 0.0f) { at += 1.0f; --k; }
+                else if (at >= 1.0f) { at -= 1.0f; ++k; }
+                k &= kRing - 1;
+                int run = readRun(at, dStep, m - j);
+                run = run < kRing - wc ? run : kRing - wc;
+                run = k == kRing - 1 ? 1 : run < kRing - 1 - k ? run : kRing - 1 - k;   // (from the ring's last sample to its first: one)
+                float a = r[k];
+                const float* p = k == kRing - 1 ? r : r + k + 1;
+                float* q = r + wc;
+                for (const float* const end = x + run; x < end;) {
+                    const float in0 = *x++, b = *p++;
+                    h += hpA * (in0 - h);
+                    l += toneA * (a + (b - a) * at - l);
+                    a = b;
+                    *q++ = (in0 - h) + fb * l;
+                    *y++ = l * g;
+                    peak = fmaxf(peak, fabsf(l));   // (the tail detector looks before the return)
+                    at -= dStep;
+                    g += gStep;
+                }
+                j += run;
+                k += run;
+                wc = (wc + run) & (kRing - 1);
             }
             hp[c] = h;
             lp[c] = l;
