@@ -58,7 +58,7 @@ void goHome(State& s, uint8_t ok, int most = kDoors) {
 
 // How much an order was heard before: the more, the fewer rounds ago
 int stale(const State& s, uint32_t order) {
-    for (int i = 0; i < kPast; ++i) if (s.past[(s.atPast + kPast - 1 - i) % kPast] == order) return kPast - i;
+    for (int n = kPast; n > 0; --n) if (s.past[(uint32_t)(s.atPast + n - 1) % kPast] == order) return n;
     return 0;
 }
 
@@ -72,7 +72,7 @@ int heardOut(uint32_t order) {
 // doors opens two tries, and the dice say in what order the others follow. `soon`: the door that plays now, the sooner the pair is heard the better (-1: any).
 int choose(const State& s, uint32_t dice, uint8_t ok, int most, int soon, uint8_t pair[kPairs]) {
     int top = INT32_MIN, found = 0;
-    for (int t = 0; t < kTries; ++t) {
+    for (int t = 0; t < (most > 1 ? kTries : kLikePairs); ++t) {
         const int stride = kStride[(dice + (uint32_t)t / kLikePairs) % sizeof kStride];
         uint32_t order = s.order;
         uint8_t left = ok, now[kPairs] = {};

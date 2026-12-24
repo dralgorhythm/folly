@@ -64,6 +64,7 @@
 #include "worlds/Loom.h"
 #include "worlds/Owls.h"
 #include "worlds/Sandpile.h"
+#include "worlds/Switchyard.h"
 #include "worlds/Constellation.h"
 #include "worlds/Tombola.h"
 #include "worlds/Traffic.h"
@@ -476,6 +477,23 @@ void seqFillPrepare() {
     seqTransport.fillLanded = app::FH_FILL;
 }
 constexpr int kSeqFillRuns = 3 * kSeqRuns;   // eighteen steps: past the first bar's last step
+#if DBOY_RIDE
+// Every lane rides the depot, three pairs, two trams backwards, the beat before home at 1/32: the same step, read in another order (staged: these rows go
+// into the ledger with the option, docs/board_checks/ride.md)
+constexpr uint8_t kYardKnobs[] = {127, 80, 127, 38};
+void rideAll() {
+    app::Ground& g = seqProject.grounds[0];
+    g.worlds[0].type = worlds::switchyard::kDesc.id;
+    g.worlds[0].quantize = 0;
+    memcpy(g.worlds[0].knobs, kYardKnobs, sizeof kYardKnobs);
+    for (app::LaneHead& h : g.lanes) app::setRide(h, 1);
+}
+void yardPrepare() { worldPrepare(&worlds::switchyard::kDesc, kYardKnobs); }
+void yardTurned() {   // SHUNT turned on every beat line, where the depot has the most to do
+    if (worldTick % core::kTicksPerBeat == 0) world.knobs[0] ^= 64;
+    worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels);
+}
+#endif
 
 // Worlds driving lanes (W00): DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B
 // hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, Sandpile's release alone in
@@ -1523,6 +1541,12 @@ const Kernel kKernels[] = {
     {"world.traffic", [] { world.mischief = 0; worldPrepare(&worlds::traffic::kDesc, worlds::traffic::kPreset[worlds::traffic::kRushHour].knobs); },
      [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }},
     {"world.traffic.step", trafficPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kRuns, true},
+#if DBOY_RIDE
+    {"world.switchyard", yardPrepare, [] { worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels); }, kSeqRuns},
+    {"world.switchyard.turned", yardPrepare, yardTurned, 2 * kSeqRuns, true},
+    {"seq.step.ride", [] { seqPrepare(); rideAll(); }, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
+    {"seq.step.ride.fill", [] { seqFillPrepare(); rideAll(); }, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
+#endif
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
