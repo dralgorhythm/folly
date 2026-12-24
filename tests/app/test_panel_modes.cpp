@@ -84,6 +84,10 @@ struct StubPanel : Panel {
     int degradeLevel() const override { return 0; }
     int browseCat() const override { return 0; }
     void browseReselect(int) override {}
+#if DBOY_FINDS
+    void soundKept(int) override {}
+    void kitPosted() override {}
+#endif
 };
 
 static Bind bindAt(ModeController& mc, int i) {
