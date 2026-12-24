@@ -369,7 +369,8 @@ void allOn(Panel& p, core::UnitId id, const char* preset) {
 void excitePage(Panel& p) { laneTap(p.ui, 4); page(p, app::Key::Flt1); play(p); }   // count-ok: a synth lane, on its engine's first page
 void drive(Panel& p, int n) { for (int k = 1; k <= 2; ++k) p.ui.turn(k, (n / kSweep) % 2 ? -3 : 3); }   // count-ok: PRESS and PLACE, HAND's neighbours
 constexpr Part kNewEngine[] = {DBOY_ALL_ON("PIPE", core::unit::String), DBOY_ALL_ON("CELLO", core::unit::Bow), {"CELLO, PRESS AND PLACE", 15, excitePage, drive, 20},
-                               DBOY_ALL_ON("REED", core::unit::Bow), DBOY_ALL_ON("FLUTE", core::unit::Bow)};
+                               DBOY_ALL_ON("REED", core::unit::Bow), DBOY_ALL_ON("FLUTE", core::unit::Bow),
+                               {"FERRY REEL", kSongSecs, [](Panel& p) { song(p, "FERRY REEL"); }, fillHalf, 1000}};   // its Starter, every lane on (a build without it plays the demo)
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
 constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine)};   // by PartTour::Kind

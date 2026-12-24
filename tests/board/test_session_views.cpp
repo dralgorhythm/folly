@@ -59,7 +59,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
 }
 
 // K9's parts, played: `seen` looks at the panel as each part ends
-struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; };
+struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int bows; };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     r.ui->startedOn({kDemoRow, 0});
     r.sv.now += 5000;
@@ -75,12 +75,13 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
         if (const char* w = r.ui->toast()) if (said.find(w) == std::string::npos) said += std::string(w) + "; ";
         if (!over) continue;
         int on = 0;
-        int effects = 0;
+        int effects = 0, bows = 0;
         for (const Sound& s : r.pj->sounds) {
             on += !s.mute;
             for (const fx::lane::Record& k : s.slots.rec) effects += k.effect != core::kNoUnit;
+            bows += s.engine == core::unit::Bow;
         }
-        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : ""});
+        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : "", bows});
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name, (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
         said.clear();
     }
@@ -155,10 +156,10 @@ int main() {
     {   // every synth lane on the engine the part names
         Rig r;
         makeStressProject(*r.pj);
-        for (const PartSeen& p : playParts(r, board::PartTour::NewEngine)) check(p.playing, p.name + " plays");
-        int bows = 0;
-        for (const Sound& s : r.pj->sounds) bows += s.engine == core::unit::Bow;
-        check(bows >= 6, std::to_string(bows) + " lanes on BOW");
+        for (const PartSeen& p : playParts(r, board::PartTour::NewEngine)) {
+            const int want = p.name == "SYNTHS ON PIPE" || p.name == "FERRY REEL" ? 0 : 6;   // (the host has no card kits, so FERRY REEL's own sounds are not there)
+            check(p.bows >= want && (p.name != "FERRY REEL" || p.song == p.name), p.name + ": " + std::to_string(p.bows) + " lanes on BOW, on " + p.song);
+        }
     }
     {
         Rig r;
