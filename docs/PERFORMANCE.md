@@ -27,7 +27,8 @@ Elsewhere, point to them: a copied number is wrong within a day.
 
 ## Today
 
-`tools/arm_check.py`, then `python3 tools/resources.py`, rewrite this table. Nothing checks that it is fresh, so read its commit first.
+`tools/arm_check.py`, then `python3 tools/resources.py`, rewrite this table: for an audit, a card or a release.
+A feature's pull request leaves it alone, or two of them collide on it. Nothing checks that it is fresh, so read its commit first.
 
 <!-- tools/resources.py writes from here -->
 Of `1a189b20`, 2026-12-24. Memory: counted. Songs: modelled, load control off, every lane sounding.
@@ -158,13 +159,14 @@ picture of a page took what was estimated (0.99 of it at the middle), and up to 
 
 What lies above the floor is all there is to spend, and the floor is not a store for features: it keeps a card build linking, and that build is the real limit (the table).
 On 2026-12-23 about 16 KB lay above it, meant for building in the 446 sounds that need no sample (#1550, 16.7 KB packed). That room has been spent since, on songs and
-faster code, so those sounds stay on the card until something makes new room. A card that passes frees almost none: the last packing option is worth about 3 KB. What is left
-to try costs something: the sound's code compiled smaller (74 KB for 13.6% more cycles, counted, #1176), or built-in content moved to the card. How much a pull request may add
+faster code, so those sounds stay on the card until something makes new room. A card that passes frees almost none: the last packing option is worth about 3 KB. New room is
+looked for in this order, none of it with a number yet (#1176): what a card build adds for itself, what is in flash twice, then which content is built in and which is on the card.
+Compiling the sound's code smaller is the last resort: 74 KB for 13.6% more cycles (counted). How much a pull request may add
 now is in the issue labelled `queue`.
 
 ## Room that nobody uses yet
 
-- **256 KB of SDRAM.** The packed code has 1 MB to itself and fills two thirds. The chip can switch off eighths of that region, so the last two could go to the samples. Not built or tried.
+- **256 KB of SDRAM.** The packed code has 1 MB to itself and fills two thirds. The chip can switch off eighths of that region, so the last two could go to the samples. Planned after card K12 (#1597).
 - **RAM_D3, 16 KB, and 13 KB of RAM_D2.** Neither is cached, so they suit small buffers and not sound. DMA1 and 2 reach both, the CPU only at the bus clock.
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 
