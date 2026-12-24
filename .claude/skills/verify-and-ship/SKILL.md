@@ -40,7 +40,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
 ## The gates (read the CI log, not just the badge)
 
 - **What CI runs.** T0 on every push: the change detector, the literal-count lint and the
-  manifest check (docs-only PRs stop here). T1 on any C++, test or CMake change, as jobs side by side (`tests`, `content`, `audio`, and `sounds` when one could have moved; the last two then measure every sound): host build
+  manifest check (docs-only PRs stop here). T1 on any C++, test or CMake change, as two jobs side by side (`tests`, and `content`, which also measures every sound when one could have moved): host build
   and **every** host golden suite (screen, LCD pixel stream, audio render, hit list). T2 and T3
   (ARM link + `.map` ratchet, QEMU instruction counts, WASM parity and web tests) run when their
   inputs changed. T4 (Chrome site + every lesson) runs on `main` (on a PR only if it edits `web/test`, `web/www`, `web/src` or `DemoSet.cpp`), at most once an hour (`merge_pr.py` starts it when due),
