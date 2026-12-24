@@ -12,9 +12,9 @@
     FOLLY/BD/SPLASH.NBD           the start-up picture's scenery (content/art/splash.nbd, made by tools/art/splash.py); without it the board shows the plain mark
     FOLLY/BD/bdNNNNN.nbd          each world's scenery, NNNNN its unit id in core/Id.h (tests/board/backdrops, baked by bake_backdrop.py; the browser's and the tests' copy too)
 All but the firmware image is in FOLLY, and nothing of the player's ever is: an update replaces that folder whole (docs/INSTALL.txt). Theirs, never in a
-release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir> [--knock] [--finds] [--bad-line] [--ice] [--ride] [--bow]
+release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir> [--knock] [--finds] [--ride] [--bow]
 --finds: for a DBOY_FINDS build (staged), its page's pictures too: the shore's, and two for each place (content/art/finds_*.nbd, made by tools/art/finds_*.py)
---bad-line, --ice: for a build with that effect (staged), its place (content/art/wharf*.nbd, iceship*.nbd); --ride: SWITCHYARD's (switchyard*.nbd) and its kit; --bow: BOW's (bow*.nbd), its presets and its kit (content/staged/bow, tools/staged_content.py); --house: STEP as a house, its picture"""
+--ride: for a build with that World (staged), SWITCHYARD's (switchyard*.nbd) and its kit; --bow: BOW's (bow*.nbd), its presets and its kit (content/staged/bow, tools/staged_content.py); --house: STEP as a house, its picture"""
 import json, os, re, shutil, sys
 import card_files
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,7 +45,7 @@ if "--knock" in sys.argv or "--finds" in sys.argv:   # and who is on it
 if "--finds" in sys.argv:   # ... and from across the water
     for cast, over in (("", 0), ("_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/porch{cast}.nbd", f"{out}/FOLLY/BD/bd{units['porch'] + over:05d}.nbd")
-for option, place in (("--bad-line", "wharf"), ("--ice", "iceship"), ("--ride", "switchyard"), ("--bow", "bow")):
+for option, place in (("--ride", "switchyard"), ("--bow", "bow")):
     for cast, over in (("", 0), ("_cast", 1000)) if option in sys.argv else ():
         shutil.copy(f"{ROOT}/content/art/{place}{cast}.nbd", f"{out}/FOLLY/BD/bd{units[place] + over:05d}.nbd")
 if "--house" in sys.argv:   # STEP as a house (its cat is on the Loom's sheet)

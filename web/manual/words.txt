@@ -107,7 +107,7 @@ WET: How much of it you hear, against the sound as it came in.
 RATE: How fast the copies drift.
 DEPTH: How far they drift. The further, the more they go out of tune.
 DELAY: How far behind the sound they are.
-FEEDBACK: Sends them round again: hollow, then like a jet passing.
+FEEDBACK: Sends them round again: to the right bright, like a jet passing, to the left hollow. The middle is none.
 WIDTH: How far apart the left and the right copy move.
 TONE: How bright the copies are.
 LOW CUT: Keeps low notes out of them, so a bass stays firm.
@@ -156,6 +156,25 @@ RING: How long the strings go on after a hit.
 TONE: How bright they ring.
 WIDTH: How far the strings spread from left to right.
 LOW CUT: Takes the low end out of the ringing, so a kick stays clear.
+
+[FX BAD LINE]
+WET: How much of it you hear, against the sound as it came in.
+LOSS: How many pieces of the sound go missing.
+REPEAT: How many of them hang and say themselves again.
+PIECE: How long a piece is, from a 64th to a beat.
+TOGETHER: Left, low and high notes drop out each on their own. Right, all at once.
+SWIRL: Makes what is left swim, like a call from under water.
+TONE: How bright it is.
+LUCK: Sixteen ways for the line to fail. Each breaks the same four bars the same way every time.
+
+[FX ICE]
+WET: How much of it you hear, against the sound as it came in.
+DISTANCE: How far off the ice cracks. The further, the longer the sound falls.
+BEND: The pitch the fall lands on, from low to high.
+ECHO: How much comes back from the shore.
+SHORE: How long that takes, in time with the song.
+WIDTH: How far the left and the right are apart.
+KEEP LOW: Keeps the low end where it was, so a kick stays on the beat.
 
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.

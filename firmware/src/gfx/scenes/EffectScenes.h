@@ -121,14 +121,6 @@ struct Sill {
 };
 void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float dtMs, const Sill& to, const Moves& moves);
 
-// BAD LINE and ICE are staged (fx/lane/LaneFx.cpp): without their options neither scene is built, nor the room ICE's sheet takes
-#ifndef DBOY_BAD_LINE
-#define DBOY_BAD_LINE 0
-#endif
-#ifndef DBOY_ICE
-#define DBOY_ICE 0
-#endif
-
 // BAD LINE, core::unit::Wharf and its cast (tools/art/wharf.py): a wharf across the water in driving snow, and a telephone box on our side. A house is a band
 // of the sound, the lowest at the left, lit from the ground up as it is loud. A lost piece leaves its house dark behind driving snow; one that hangs is lit cold and stays as it was, and the
 // telephone rings. LOSS is how low the cloud hangs, WET how much it snows and how deep that lies, PIECE how long the pieces are that go along the wire, REPEAT how bright the telephone, TOGETHER how far the lamps' light on the

@@ -174,13 +174,10 @@ int main(int argc, char** argv) {
         ok(same && idle && unknown.chain.idle(), "WET at 0, and an effect this build lacks: the lane itself, bit for bit, and nothing runs");
     }
     {   // every three of them in every order, at three WETs
-        const auto staged = [](int e) { return at(e)->id == core::unit::LaneBadLine || at(e)->id == core::unit::LaneIce; };
-        bool sane = true, all = true;   // all: none is staged. (With one that is, only the threes that hold it: lane_fx has played the others)
-        for (int e = 0; e < count(); ++e) all = all && !staged(e);
+        bool sane = true;
         float peak = 0.0f;
         for (int a = 0; a < count(); ++a) for (int b = 0; b < count(); ++b) for (int c = 0; c < count(); ++c)
             for (int wet : {300, 1000}) {
-                if (!all && !staged(a) && !staged(b) && !staged(c)) continue;
                 Lane lane;
                 lane.put(0, at(a), wet);
                 lane.put(1, at(b), wet);

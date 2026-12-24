@@ -85,7 +85,10 @@ one takes a reason in the pull request.
 | FX crush | 96 | CRUSH's television: the game on its screen goes by, 39 at the mean (gfx/scenes/Television.cpp) |
 | FX phaser | 40 | PHASER's lavender: smoke and the front row; the clouds and their shade stand until the sweep's place is told |
 | FX stutter | 160 | STUTTER's gramophone: the record turns, and its petals with it (gfx/scenes/Orchard.cpp) |
-| FX resonator | 186 | RESONATOR's bottles, their light on the table and the curtain (gfx/scenes/WindowSill.cpp) |
+| FX resonator | 185 | RESONATOR's bottles, their light on the table and the curtain (gfx/scenes/WindowSill.cpp) |
+| FX bad line | 304 | BAD LINE's wharf: driving snow over the whole picture, 184 at the mean. Card K14 drew it in 28 ms at most (gfx/scenes/Wharf.cpp) |
+| FX ice | 129 | ICE's ship: the cracks and the light that runs along them (gfx/scenes/IceShip.cpp) |
+| FX comb | 51 | CHORUS on COMB: the row of sea grass (gfx/pages/FxScene.cpp) |
 | FX amp | 127 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
 | FX empty | 146 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |

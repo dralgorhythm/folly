@@ -1,7 +1,6 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-#if DBOY_BAD_LINE
 // BAD LINE's place. The town and the quay are the backdrop; its lights, the telephone box, the snow before a lost house and Fern are figures of its cast, and the lamps'
 // light and the snow are drawn.
 namespace gfx::scenes {
@@ -158,4 +157,3 @@ void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, 
 }
 
 }  // namespace gfx::scenes
-#endif
