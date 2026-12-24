@@ -1,0 +1,1 @@
+| 2026-12-24 | #1603, the sound is told what changed, repaired | LEDGER kernels `stress.retune` 155,781 -> 177,860 and `resolver.idle` 999 -> 1,355 instructions; `resolver.note` falls 3,221 -> 1,620 | As #1587's row says; now the sequencer names what it moves itself too, and `long_play_test` compares the sound both ways | the performance order, #1560 |

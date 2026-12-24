@@ -240,6 +240,7 @@ bool SongExport::step(ExportStatus& s, int blocks) {
     for (int b = 0; b < blocks; ++b) {
         float l[kBlock], r[kBlock];
         app::songKitStage(pj_, tp_);
+        inst_.watch();   // (these blocks come in the middle of the main loop's pass: what it has turned so far, and startSong's)
         inst_.beginBlock();
         inst_.render(l, r, kBlock);
         if (drain_) {
