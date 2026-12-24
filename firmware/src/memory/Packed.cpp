@@ -176,7 +176,7 @@ void unpack() {
     if (app::crc32(_siitcm, bytes) != *(const uint32_t*)packed) Error_Handler();
     const uint32_t* from = (const uint32_t*)_siitcm;
     for (uint32_t* to = _sitcm; to < _eitcm;) *to++ = *from++;
-    mpuSealPacked(_siitcm, kPackedBytes);   // (its barriers also stand between the copy and the first call of it)
+    mpuSealPacked();   // (its barriers also stand between the copy and the first call of it)
 }
 
 }  // namespace memory
