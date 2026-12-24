@@ -8,6 +8,7 @@
 #include "app/KeyMap.h"
 #include "gfx/KnockFace.h"
 #include "gfx/Names.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/pages/Page.h"
 #include "gfx/pages/Surface.h"
 #include "gfx/scenes/Scene.h"
@@ -391,18 +392,51 @@ const Backdrop* page::byNight(const Backdrop* bd) {
 
 // Our own shore late at night, under the pages that are the player's own and no scene's: HOME, the cards, the song, the sounds, HARMONY. The knock's
 // picture (tools/art/evening.py) in sixteen colours of its own: only outlines are left of what is near, so words and rows read as on a plain ground.
+constexpr uint32_t kNearShore = 0x0a0c20;
 static const Backdrop* shoreByNight() {
     static Backdrop night;
     const Backdrop* const bd = views::backdropOf(core::unit::Evening);
     if (!bd) return nullptr;
     const uint32_t hash = bd->hash * 16777619u + 3u;
     if (night.hash == hash) return &night;
-    static constexpr uint32_t kNight[kBackdropColours] = {0x060818, 0x080a1a, 0x0a0c20, 0x0a0c20, 0x0d1028, 0x0c1328, 0x131534, 0x11142e,
-                                                          0x0f182f, 0x1a1836, 0x241d3c, 0x1b1936, 0x1c2240, 0x2e2340, 0x3a2a40, 0x46323f};   // dark to light, as the file has them
+    static constexpr uint32_t kNight[kBackdropColours] = {0x060818, 0x080a1a, 0x0a0c20, kNearShore, 0x0d1028, 0x0c1328, 0x131534, 0x11142e,
+                                                          0x0f182f, 0x151632, 0x1a1836, 0x161734, 0x171c38, 0x1c1a38, 0x1e1b3a, page::kShoreLight};   // dark to light, as the file has them
     night = *bd;
     night.hash = hash;
     for (int i = 0; i < kBackdropColours; ++i) night.pal[i] = rgb565(kNight[i]);
     return &night;
+}
+
+// Nobody is out and no window is lit, and a dark window would say that nobody lives there: woods stand before the far house, the lighthouse and the village.
+static void drawWoods(Canvas& cv) {
+    using scenes::kPx;
+    struct At { uint8_t x, top, foot; };   // art px, x in twos
+    static constexpr At kWoods[] = {{70, 85, 89}, {74, 78, 89}, {78, 77, 89}, {82, 85, 89}, {92, 89, 89}, {95, 78, 93}, {98, 62, 94}, {103, 58, 94}, {117, 54, 97},
+                                    {127, 49, 101}, {137, 46, 107}, {145, 44, 114}, {153, 41, 122}, {160, 39, 129}};
+    static constexpr uint8_t kPines[] = {0, 1, 3, 5, 3, 1, 0, 2, 4, 2, 0, 1, 2, 4, 6, 4, 2, 0, 1, 3, 1};
+    constexpr int kFirst = 2 * kWoods[0].x, kCols = kWidth / kPx - kFirst;
+    int at = 0;
+    for (int i = 0; i < kCols; ++i) {
+        const int x = kFirst + i;
+        while (x >= 2 * kWoods[at + 1].x) ++at;
+        const At &a = kWoods[at], &b = kWoods[at + 1];
+        const int past = x - 2 * a.x, wide = 2 * (b.x - a.x), foot = a.foot + (b.foot - a.foot) * past / wide;
+        const int top = a.top + (b.top - a.top) * past / wide - kPines[i % (int)sizeof kPines];
+        gColumns.a[i] = (int16_t)(kPx * (top < foot ? top : foot));
+        gColumns.b[i] = (int16_t)(kPx * foot);
+        gColumns.pick[i] = 0;
+    }
+    cv.columns(kFirst * kPx, gColumns.a, gColumns.b, gColumns.pick, kCols, kNearShore, kNearShore, kPx);
+}
+
+void page::coverWithShore(Canvas& cv, int top, int foot) {
+    using scenes::kPx;
+    const Backdrop* const bd = shoreByNight();
+    if (!bd) { cv.fill(0, top, kWidth, foot - top, kScreenBg); return; }
+    cv.pushClip(0, top, kWidth, foot - top);
+    cv.picture(0, top / kPx * kPx, bd->w, (foot - 1) / kPx - top / kPx + 1, *bd, 0, top / kPx, kPx);
+    drawWoods(cv);
+    cv.popClip();
 }
 
 // The still picture under a page, or null (none on the card, or a page that is a board of its own): the first pages of an engine and of an effect
@@ -493,6 +527,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         drawMoments(cv, f, true);
     } else if (scene) {
         cv.begin(*scene);
+        if (scene == shoreByNight()) drawWoods(cv);
         if (ui.mode() == Mode::Fx || ui.mode() == Mode::Mixer || ui.mode() == Mode::Movers) uncover(cv, f);
 #if DBOY_KNOCK
         drawFarLamp(cv, scene, ui.farLamp());

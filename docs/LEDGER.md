@@ -60,8 +60,8 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (the worst frame's bus cost, in tiles). -->
 | View | Budget (tiles) | Today |
 |---|---:|---|
-| PLAY playhead | 100 | every lane's swatch lights and fades as it sounds, a flare runs over the embers and ROOT's light brightens with its lane, every frame; mean 32 (22 ms the dearest picture, estimated); one tick per lane on its own track, the lane pill's lit lane marks and the BAR capsule's beat |
-| PLAY worlds | 57 | swatches and embers as PLAY playhead, mean 21; the demo with every lane on: a mark a hit on the lanes the worlds play |
+| PLAY playhead | 102 | every lane's swatch and the hit it plays light and fade together, a flare runs over the embers and ROOT's light brightens with its lane, every frame; mean 34 (22 ms the dearest picture, estimated); one tick per lane on its own track, the lane pill's lit lane marks and the BAR capsule's beat |
+| PLAY worlds | 60 | swatches and embers as PLAY playhead, mean 22; the demo with every lane on: a mark a hit on the lanes the worlds play |
 | STEP playhead | 24 | the BAR capsule's beat |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat |
 | HOUSE new song | 50 | STEP as a house (staged, `DBOY_HOUSE`; its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
@@ -72,7 +72,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | HOUSE lanes | 326 | the hand goes from lane to lane, two a second: the rooms close and open, a frame each (14 ms, estimated); mean 34 |
 | FILTER turn | 234 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (while turning only; under 33 ms a picture by estimate since #1568) |
 | MIX pump | 28 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
-| COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
+| COLOUR hits | 172 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
 | MIX filter | 159 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
 | MIX eq | 202 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
 | MIX comp | 87 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |

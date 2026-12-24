@@ -39,9 +39,9 @@ if "--finds" in sys.argv:
     for place in ("beach", "village", "woods", "lake"):
         for cast, over in (("", 0), ("_cast", 1000)):
             shutil.copy(f"{ROOT}/content/art/finds_{place}{cast}.nbd", f"{out}/FOLLY/BD/bd{units['finds' + place] + over:05d}.nbd")
-if "--knock" in sys.argv or "--finds" in sys.argv:   # the evening shore
-    for f, over in (("evening", 0), ("evening_cast", 1000)):
-        shutil.copy(f"{ROOT}/content/art/{f}.nbd", f"{out}/FOLLY/BD/bd{units['evening'] + over:05d}.nbd")
+shutil.copy(f"{ROOT}/content/art/evening.nbd", f"{out}/FOLLY/BD/bd{units['evening']:05d}.nbd")   # the evening shore: HOME's ground
+if "--knock" in sys.argv or "--finds" in sys.argv:   # and who is on it
+    shutil.copy(f"{ROOT}/content/art/evening_cast.nbd", f"{out}/FOLLY/BD/bd{units['evening'] + 1000:05d}.nbd")
 if "--finds" in sys.argv:   # ... and from across the water
     for cast, over in (("", 0), ("_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/porch{cast}.nbd", f"{out}/FOLLY/BD/bd{units['porch'] + over:05d}.nbd")

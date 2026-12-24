@@ -28,7 +28,7 @@ constexpr int kSoil = 405, kFar = 300, kPoleX = 831, kPoleY = 150;
 constexpr int kLeft = 80, kBar = 5, kFieldW = kSampleBars * kBar, kTall = 112;
 constexpr Figure kCloud = {5, 4, 104, 43}, kDrop = {113, 4, 6, 12}, kCrows[] = {{141, 3, 23, 15}, {171, 9, 23, 15}, {111, 27, 25, 10}}, kSits[] = {{197, 61, 26, 29}, {229, 60, 25, 30}, {261, 60, 25, 30}}, kSockRing = {204, 4, 10, 13}, kStarFig = {256, 4, 13, 13};
 constexpr int kCrowBody[] = {11, 5, 7}, kSockStep = 12;   // the row of a crow's body, wings up, down and spread; from one ring of the windsock to the next
-constexpr uint32_t kLit = 0xfff6e6, kWheat = 0x9a7c3c, kHill = 0x5c5478, kHillShade = 0x443f64, kCrest = 0xc89a94, kPale = 0xdcdce4, kStorm = 0x3a3c50, kWater = 0x7aa0c0;
+constexpr uint32_t kLit = 0xfff6e6, kWheat = 0x9a7c3c, kHill = 0x4e566c, kCrest = 0x9aa0b4, kPale = 0xdcdce4, kStorm = 0x3a3c50, kWater = 0x7aa0c0;
 constexpr int kDrops = 14, kStars = 20;
 constexpr int kClump = 15, kClumps = kFieldW / kClump, kStalks = 44, kLeans = 7, kLeanStep = 26, kRoot = 9;   // px from one clump of wheat to the next; its window on the sheet, and the column it is rooted at
 
@@ -55,7 +55,7 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const uint32_t hot = mix(lane, kLit, 190);
     // the hills, and a crow for each time: a glide in a slow round, and now and then a few strokes to keep it up
     const EnvelopeLine hills(env, 66, kFar - 132, kFar, 20.0f, 66);
-    hills.draw(cv, kCrest, kHill, kHillShade);
+    hills.draw(cv, 2 * kPx, kCrest, kHill);
     for (int k = 0; k < 3; ++k) {   // count-ok: a bird for each time
         const uint32_t own = ms + 2300u * (uint32_t)k;
         const float round_ = 4.0f * turns(hills.ms[k]) + 0.9f * swaying(ms, 9000, 2.0f * (float)k);
