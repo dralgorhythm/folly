@@ -40,7 +40,7 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^vtable for board::(BoardServices|CardExport)$|^_GLOBAL__sub_I__ZN5board10CardExport", "the panel's services: nothing in audio/, engines/, fx/, worlds/, app/Sequencer or app/Performers names them. (The hold itself stays in flash: check(). The constructor only notes how CardExport would be taken down, which nothing does)"),
     (r"^board::Card::(indexSamples|loadPhrases)\(", "how qsort compares two: called back before it returns"),
     (r"^(app::Temp::Edit )?app::(KnobHand|Temp|Ui)::\w+[(<]|^app::(buildFactorySamples|folderFingerprint|presetsOpen)\(", "called back before the function that hands it on returns"),
-    (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Hands|Mirror|Moves|NewEngine|NewFx|NewPages|NewWorld|Retune|Reverbs|SlotList|Songs|Twelve|Vending)$", "what a card's run turns on the panel (board/SessionParts.cpp): the main loop"),
+    (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Hands|Mirror|Moves|NewEngine|NewFx|NewPages|NewWorld|Retune|Reverbs|SlotList|Songs|Twelve|Vending)$|^board::RandomHands::kGestures$", "what a card's run turns on the panel (board/SessionParts.cpp, board/RandomHands.cpp): the main loop"),
 ]
 EMPTY = r"^\w+f$"   # who may hold an empty text: the C library's nanf("")
 

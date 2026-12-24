@@ -29,36 +29,6 @@ colour SLIDE.hi ced2bffe85b8797f
 colour busy f977c1cf2692399f
 colour busy DRIFT.hi ba378d190b8114cb
 colour default ced2bffe85b8797f
-engine.BOW AIR.hi fa9295f5a995d741
-engine.BOW AIR.lo 996189f8a5e8ffae
-engine.BOW ATTACK.hi 4a7e2279d30cc5d8
-engine.BOW ATTACK.lo ef90500fa76cdd48
-engine.BOW BODY.hi 3975d2d9fc6db953
-engine.BOW BODY.lo 5d962896082019d5
-engine.BOW BRIGHT.hi a4c43a219e8feda3
-engine.BOW BRIGHT.lo 30a0b541581933e5
-engine.BOW DECAY.hi 76c77346e1093124
-engine.BOW DECAY.lo af53802843cf2169
-engine.BOW GLIDE.hi 02bd638fec0cea63
-engine.BOW HAND.hi 0aa0d31b91be15d4
-engine.BOW PLACE.hi 86c2bfcad205fc0e
-engine.BOW PLACE.lo 1b5e5bb020190831
-engine.BOW PRESS.hi dcf143b37d8efea3
-engine.BOW PRESS.lo c0ae3ea5d267cb66
-engine.BOW RELEASE.hi 02bd638fec0cea63
-engine.BOW RELEASE.lo 02bd638fec0cea63
-engine.BOW SIZE.hi 4aac4b30cff4476c
-engine.BOW SIZE.lo f57dbac3d3b5b94f
-engine.BOW SPEED.hi 02bd638fec0cea63
-engine.BOW SPEED.lo 02bd638fec0cea63
-engine.BOW SUSTAIN.lo 02bd638fec0cea63
-engine.BOW TUNE.hi e293ed9710a9fcc5
-engine.BOW TUNE.lo 9f3837afe0dc1b8f
-engine.BOW VEL PRESS.hi 79032a15edcd2bbe
-engine.BOW VEL PRESS.lo 513e9cf0df6de212
-engine.BOW VIBRATO.hi 02bd638fec0cea63
-engine.BOW VIBRATO.lo 02bd638fec0cea63
-engine.BOW default 02bd638fec0cea63
 engine.DRUM ATTACK A.hi 6457a6eadd78883a
 engine.DRUM ATTACK B.hi 825471ed4fc3ad1f
 engine.DRUM BEND A.hi bb09c30d3f0d7ddc

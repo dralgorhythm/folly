@@ -46,7 +46,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
   every sound measured, the staged options, the WASM build and the site in Chrome, each when its inputs haven't passed yet. A red `main` reverts the
   culprit or opens a "main is red" issue; merges wait only while the gate or the ARM job is what's red. Starting `ci.yml` by hand on your branch runs everything there. Don't push just to re-run CI:
   minutes are paid for.
-- **A new test joins the gate by itself.** It goes in `REST`, with the reason, only when it needs the firmware compiled its own way or takes over 20 s.
+- **A new test joins the gate by itself.** One that turns a staged option on goes to `main` by itself. It goes in `REST`, with the reason, only when it needs the firmware compiled its own way or takes over 20 s.
   Before writing one, ask what would have to break for it to fail, and whether a test there already fails then.
 - **A check on `main` compares against a fixed base**: the last commit `main` passed on
   (`MAIN_GREEN`) or its own parent (`HEAD^1`), never the moving `origin/main`, or a later merge makes an
@@ -77,9 +77,9 @@ green **with no change to the references**.
 
 - **Preset/wavetable data** is regenerated and diffed; if it rewrote `content/`, look
   at `git diff` — your generator inputs changed.
-- **FMA:** host tests build with `-mfma` on x86-64 (`tests/CMakeLists.txt`) because the goldens
-  and fast-math tolerances assume fused multiply-add, as on Apple Silicon and the M7. A golden
-  that moves a few pixels on an x86 build without it is this, not your change.
+- **Rounding:** host programs round `a*b+c` twice (`-ffp-contract=off`, `tests/CMakeLists.txt`), as the browser does, so the exact sound goldens
+  hold on the one build every test shares. The board fuses the two: `audio_golden_fused`, on `main`, holds that sound to the same goldens at 60 dB, and a curve
+  on a screen may differ from the board's by a few pixels.
 - **Not caught by `check_all.sh` on macOS:** a missing `<cmath>`/`<math.h>` include
   that only breaks the Linux build. Add includes yourself; confirm on another system.
 - **Label shared WAVs.** Name the binary and commit beside any WAV shared for ears. The host renders (`render_song`, `demo_listen`) play the board's engine lanes.
