@@ -2,7 +2,7 @@
 // every kFrameMs, and each frame up for as long as the panel takes to get it (what the K7 card measured a changed tile to cost). Stills cannot
 // show rough motion, and a test that draws 30 frames a second whether or not the board would hides it: watch this instead.
 //
-//   film <starter, "demo", or "demo2".. for its other Grounds> <lane 1..> <seconds> [skip seconds] [mischief 0..127] [us a tile] [excite | body | colour: the lane's sound page, not its world; excite2: the second face] > out.rgb
+//   film <starter, "demo", or "demo2".. for its other Grounds> <lane 1..> <seconds> [skip seconds] [mischief 0..127] [us a tile] [step | excite | body | colour: the lane's sound page, not its world; excite2: the second face] > out.rgb
 //   ffmpeg -f rawvideo -pix_fmt rgb565le -s 960x540 -r 60 -i out.rgb out.mp4
 //
 // Prints to stderr the frames a second shown, the changed tiles and estimated time of a frame, and how alive the picture is: of the quarter
@@ -51,6 +51,24 @@ int noteMs(const Rig& r, int lane) {
     const int bpm = app::tempoHeard(*r.pj, r.tp, r.pj->grounds[r.tp.pat].bpm);
     return r.ring.at(lane, n - 1).gate * (kStepsPerMinute / 16 / std::max(1, bpm)) / kGateParts + release;
 }
+// What a hand does meanwhile, "ms:what ms:what": 1..10 a lane key down, -1..-10 up, k5+3 and k5-3 knob 5 (1..8), and + - < > s d r (STEP, nine dots, the small ring) pressed
+void hands(Rig& r, const char* script, int ms) {
+    for (const char* p = script; *p; p += strcspn(p, " "), p += strspn(p, " ")) {
+        const char* what = strchr(p, ':');
+        if (!what || atoi(p) != ms) continue;
+        ++what;
+        const int n = atoi(what + (*what == 'k'));
+        if (*what == 'k') r.ui->turn(n - 1, atoi(what + 2));
+        else if (what[0] == '+') r.key(Key::Up);
+        else if (what[0] == '-' && !n) r.key(Key::Down);
+        else if (*what == '<' || *what == '>') r.key(*what == '<' ? Key::Left : Key::Right);
+        else if (*what == 's') r.key(Key::Sub);
+        else if (*what == 'd') r.shiftKey(Key::Sub);
+        else if (*what == 'r') r.key(Key::Clear);
+        else if (n > 0) r.ui->layerDown(n - 1);
+        else if (n < 0) r.ui->layerUp(-n - 1);
+    }
+}
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -64,7 +82,8 @@ int main(int argc, char** argv) {
     else r.starter(argv[1], lane, 0);
     if (argc > 5 && atoi(argv[5]) >= 0)
         for (auto& g : r.pj->grounds) for (auto& w : g.worlds) w.mischief = (uint8_t)atoi(argv[5]);
-    if (argc > 7) {
+    if (argc > 7 && argv[7][0] == 's') r.key(Key::Sub);   // STEP
+    else if (argc > 7) {
         r.key(argv[7][0] == 'b' ? Key::Flt2 : argv[7][0] == 'c' ? Key::Grit : Key::Flt1);
         for (int face = argv[7][strlen(argv[7]) - 1] - '0'; face > 1 && face < 10; --face) r.key(Key::Right);
     }
@@ -88,6 +107,7 @@ int main(int argc, char** argv) {
         ++r.sv.now;
         r.sv.active[lane] = r.tp.hitAtMs[lane] && r.sv.now - r.tp.hitAtMs[lane] < (uint32_t)noteMs(r, lane);
         r.ui->tick();
+        if (argc > 8) hands(r, argv[8], ms - from);
         if (ms == out) shown = next;
         if (ms >= out && r.ui->revision() != drawn && ms - last >= kFrameMs) {
             drawn = r.ui->revision();
