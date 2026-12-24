@@ -6,7 +6,6 @@
 *(.text._ZN2fx4lane10LaneFxPool4takeEPKNS0_10EffectDescE)
 *(.text._ZN2fx4lane12_GLOBAL__N_14costEPKs)
 *(.text._ZN2fx4lane12_GLOBAL__N_14turnEPvPfS3_if)
-*(.text._ZN2fx4lane12_GLOBAL__N_17latticeEff)
 *(.text._ZN2fx4lane8LaneRack7processEiPfS2_ib)
 *(.text._ZN2fx4lane8LaneRack7setSongERKNS0_4SongE)
 *(.text._ZN2fx4lane9LaneChain6settleEv)
