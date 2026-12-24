@@ -14,7 +14,6 @@
 //                           table (the key lifts it), fast while it waits for the bar line; an empty slot is dark. DECK's HAND too
 //   - which lanes are thrown? FX held: a lane thrown into a send is on
 //   - which chord?          INFO held: the degree the band is on; one that waits for the bar line blinks fast
-//   - what does the World say?  the page of a World that has the lane keys, while it plays (worlds/World.h HANDS): its own lights
 //   - which Grounds?        L held: a Ground something plays on is on, the one playing blinks slowly, the next one fast
 //   - which note?           STEP, a lane that follows the harmony: the key of the note at the cursor; playing, of the step that sounds
 //   - which lanes move?     MOD: a lane with a mover at work is on; the selected one blinks slowly
@@ -94,10 +93,6 @@ struct LedView {
     uint16_t finds = 0;                      // ... and which of its things have been found
 #endif
     bool tableFace = false;                  // DECK's HAND is on screen
-#if DBOY_RIDE
-    bool world = false;                      // a World has the lane keys (Ui::handsOn)
-    uint16_t worldKeys = 0;                  // ... and its lights
-#endif
     const uint16_t* cards = nullptr;         // the hand's card ids (Project::hand), cap::kHandSlots of them, 0 an empty slot
     uint16_t table[kTableSlots] = {};        // the table's When, What and Where cards (Transport::cards), 0 none
     // the other keys that hand the lane keys a job while held

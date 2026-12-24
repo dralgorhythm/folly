@@ -5,7 +5,6 @@
 #include <memory>
 
 #include "ScreenStates.h"
-#include "app/LedRules.h"
 #include "board/Lcd.h"
 #include "gfx/pages/Page.h"
 #include "worlds/Switchyard.h"
@@ -309,120 +308,6 @@ void fillRolls() {
     r->ui->keyUp(Key::Fill);
     ok(rolls[0] >= 2 && rolls[0] == rolls[1] && !others, "a FILL rolls the bar's last step, whichever it plays: %d riding, %d not, %d elsewhere", rolls[0], rolls[1], others);
 }
-
-// ---- your hands: the lane keys are the depot's while its page is on show and it plays
-int tramHeard(Rig& r, int li) {   // which beat of its two bars lane `li` played last
-    return r.ring.count(li) ? r.ring.at(li, r.ring.count(li) - 1).step / cap::kStepsPerBeat : -1;
-}
-worlds::SlotView depot(Rig& r) {
-    worlds::SlotView v;
-    int slot;
-    uint8_t channel;
-    ok(r.ui->worldView(v, slot, channel), "a depot runs");
-    return v;
-}
-uint32_t held(Rig& r) {   // the doors held as the World has them, 0 none
-    const worlds::Hand h = depot(r).hand;
-    return h.let == worlds::Hand::kHeld ? h.keys : 0;
-}
-const char* asks(Rig& r) { return leds::laneQuestion(leds::ledView(*r.ui, r.sv.now)); }
-constexpr const char* kSays = "WHAT THE WORLD SAYS";
-
-std::unique_ptr<Rig> yours(uint8_t cut = 80) {   // every lane has every step, the even ones ride; nobody swaps by himself
-    auto r = riding(32);
-    views::setBackdrops(&withDepot());
-    const uint8_t knobs[] = {0, 0, cut, 127};   // CUT 1/16
-    memcpy(r->pj->grounds[0].worlds[0].knobs, knobs, sizeof knobs);
-    r->key(Key::Osc1);
-    return r;
-}
-
-void doorsHeld() {
-    const auto r = yours();
-    r->ui->layerDown(4); r->ui->layerUp(4);
-    ok(r->ui->sel() == 4 && std::string(asks(*r)) != kSays, "stopped, a lane key picks its lane");
-    r->play(200);
-    ok(std::string(asks(*r)) == kSays, "playing, their lights are the depot's");
-    r->ui->layerDown(6);
-    ok(r->ui->sel() == 4, "a door held is no lane picked");
-    for (int i = 0; i < 40; ++i) {   // count-ok: looks, 3 blocks apart
-        r->play(3);
-        ok(i < 20 || (tramHeard(*r, 0) == 6 && held(*r) == 7), "door 7 is held: tram %c is heard", 'A' + tramHeard(*r, 0));
-    }
-    r->ui->keyDown(Key::Shift);
-    ok(std::string(asks(*r)) != kSays, "nine dots held, they are lanes");
-    r->ui->layerDown(2);
-    r->ui->layerUp(2);
-    r->ui->keyUp(Key::Shift);
-    r->play(8);
-    ok(r->ui->sel() == 2 && held(*r) == 7, "nine dots and a key picks a lane, and the door stays held");
-    r->ui->layerUp(6);
-    r->play(100);
-    ok(!held(*r) && tramHeard(*r, 0) == tramHeard(*r, 1), "let go, the tune is where it would have been");
-
-    r->ui->layerDown(3);   // the page left with a door held: it is let go. Back again, still down: it is held
-    r->play(40);
-    r->key(Key::Osc2);
-    r->play(40);
-    ok(!held(*r), "another page, and nothing is held");
-    r->key(Key::Osc1);
-    r->play(40);
-    ok(held(*r) == 4, "back on it, the key that is still down holds its door");
-    r->key(Key::Play);
-    r->play(40);   // (PLAY again)
-    ok(held(*r) == 4 && depot(*r).hand.from == 0, "down at PLAY, it is held from the first line (%x from %d)", (unsigned)held(*r), (int)depot(*r).hand.from);
-    r->ui->layerUp(3);
-    r->play(60);
-    ok(!held(*r), "and let go");
-}
-
-void swapAndHome() {
-    const auto r = yours();
-    r->play(200);
-    const auto order = [&] { const worlds::SlotView v = depot(*r); return reinterpret_cast<const yard::State*>(v.state)->order; };
-    const auto lit = [&](int key) { return leds::laneKeys(leds::ledView(*r->ui, r->sv.now)) >> key & 1; };
-    const auto tap = [&](int key) { r->ui->layerDown(key); r->ui->layerUp(key); r->play(2); };
-    ok(order() == yard::kHomeOrder && !lit(yard::kHomeKey) && lit(yard::kSwapKey), "everyone is home, and the lights say so");
-    tap(yard::kSwapKey);
-    ok(yard::awayFrom(order()) == 2 && lit(yard::kHomeKey) && !lit(yard::kSwapKey), "SWAP: two have swapped, HOME would take them back");
-    r->ui->layerDown(0);
-    r->ui->layerDown(3);
-    r->play(60);
-    const uint32_t was = order();
-    tap(yard::kSwapKey);
-    ok(yard::tramAt(order(), 0) == yard::tramAt(was, 3) && yard::tramAt(order(), 3) == yard::tramAt(was, 0), "two doors held: those two");
-    r->ui->layerUp(0);
-    r->ui->layerUp(3);
-    r->play(8);
-    tap(yard::kHomeKey);
-    r->play(300);
-    ok(order() == yard::kHomeOrder, "HOME: everyone goes home");
-    ok(r->ui->sel() == 0, "and no lane was picked");
-}
-
-void heldOnShow() {   // the page while doors are held: never still, and within what the panel takes
-    for (const uint8_t cut : {(uint8_t)16, (uint8_t)48, (uint8_t)80, (uint8_t)112}) {   // CUT's four
-        const auto r = yours(cut);
-        r->play(400);
-        r->ui->layerDown(5);
-        r->play(30);
-        r->ui->layerDown(1);
-        Shot was = shot(*r);
-        int most = 0, sum = 0, still = 0;
-        for (int f = 0; f < 60; ++f) {   // count-ok: frames
-            r->play(12);
-            const Shot now = shot(*r);
-            const int t = tiles(was, now);
-            most = std::max(most, t);
-            sum += t;
-            still += !differ(was, now);
-            if (f % 20 < 4) write("held-" + std::to_string(cut) + "-" + std::to_string(f / 20 * 4 + f % 20), now);
-            was = now;
-        }
-        printf("  two doors held, CUT %d: %d tiles a frame, %d at most, %d of 60 frames with nothing new\n", yard::stopAt(yard::kCut, cut), sum / 60, most, still);
-        ok(most <= 130 && sum / 60 <= 60 && still <= 15, "it moves, within what the panel can take");
-    }
-}
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -434,9 +319,6 @@ int main(int argc, char** argv) {
     bothSlots();
     shownIsHeard();
     fillRolls();
-    doorsHeld();
-    swapAndHome();
-    heldOnShow();
     printf("yard: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

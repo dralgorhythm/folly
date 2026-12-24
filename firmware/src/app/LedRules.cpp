@@ -56,14 +56,6 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     else
         for (int k = 0; v.findsFace && k < kFindsAPlace; ++k) v.finds |= (uint16_t)(ui.finds().found(first + k) << k);
 #endif
-#if DBOY_RIDE
-    if (ui.handsOn() >= 0 && !ui.shift()) {   // (nine dots held: they pick a lane)
-        worlds::SlotView w;
-        int slot;
-        uint8_t channel;
-        if (ui.worldView(w, slot, channel)) { v.world = true; v.worldKeys = worlds::lights(w); }
-    }
-#endif
     v.cards = ui.project().hand;
     for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
     v.fx = ui.fxHeld();
@@ -186,10 +178,6 @@ static bool asksTable(const LedView& v) { return v.tableFace; }
 static bool asksFinds(const LedView& v) { return v.findsFace; }
 static uint16_t findKeys(const LedView& v) { return v.finds; }
 #endif
-#if DBOY_RIDE
-static bool asksWorld(const LedView& v) { return v.world; }
-static uint16_t worldKeys(const LedView& v) { return v.worldKeys; }
-#endif
 static bool asksPick(const LedView& v) { return v.pickLane; }
 static bool asksNotes(const LedView& v) { return v.notes; }
 static bool asksMovers(const LedView& v) { return v.movers; }
@@ -212,9 +200,6 @@ static const LedRow kLedRows[] = {
     {"WHICH CARDS", asksTable, handKeys},
 #if DBOY_FINDS
     {"WHICH ARE FOUND", asksFinds, findKeys},
-#endif
-#if DBOY_RIDE
-    {"WHAT THE WORLD SAYS", asksWorld, worldKeys},
 #endif
     {"WHICH LANE", asksPick, laneLights},
     {"WHICH NOTE", asksNotes, noteKeys},

@@ -163,7 +163,6 @@ class Ui : public Panel, public ViewSource {
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
 #if DBOY_RIDE
     uint8_t worldLoud(int slot) const override;
-    int handsOn() const;   // the slot whose World has the lane keys now (worlds/World.h HANDS), -1: none
     bool plays() const override { return tp_.playing; }
 #endif
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
@@ -687,12 +686,6 @@ class Ui : public Panel, public ViewSource {
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
-#if DBOY_RIDE
-    void handKeys();                     // the keys that are down become its, or are let go, as its page and PLAY come and go
-    void handPush(int key, bool up) { LiveHit h{(uint8_t)(LiveHit::kHands + handSlot_), 0, keyFrame_, keyBlock_, 0}; h.key = (uint8_t)key; h.up = up; tp_.live.push(h); }
-    uint16_t pageKeys_ = 0;              // the lane keys that went down on a page of steps or lanes, and are not up yet
-    int8_t handSlot_ = -1;               // whose they are now
-#endif
     void keyPlays(int key, LiveHit h);   // the key's note, held on a lane that follows the key or the chord
     uint32_t keysRec_ = 0;               // ... and those REC wrote a note for, whose length is still to come (an UNDO or a load takes that note away: none)
     uint16_t keysPlay_ = 0;              // the lane keys whose notes last until they are up
