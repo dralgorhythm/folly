@@ -108,7 +108,7 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     h.start = region.start;
     h.end = region.end;
     h.loopFade = region.fade;
-    h.loopCurve = (uint8_t)(lp[LP_CURVE] < 0 ? 0 : lp[LP_CURVE] > CURVE_MATCH ? CURVE_MATCH : lp[LP_CURVE]);
+    h.loopCurve = (uint8_t)(lp[LP_CURVE] < 0 ? 0 : lp[LP_CURVE] > CURVE_MATCH ? (int)CURVE_MATCH : lp[LP_CURVE]);
     h.wantS = sm[1];
     h.wantE = sm[2];
     h.loopPct = mode == 2 && lp[LP_UNIT] == LOOP_PCT ? lp[LP_XFADE] / 127.0 * 0.5 : 0.0;

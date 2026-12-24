@@ -1529,7 +1529,7 @@ static void testKitCuts() {
         CHECK(boot());
         for (int i = 1; i < kits; ++i) {
             Kit other = kit;
-            snprintf(other.name, sizeof other.name, "Kit Number %d", i);
+            snprintf(other.name, sizeof other.name, "Kit Number %d", i % 10000);
             CHECK(board::card.saveKit(other, *lib));
         }
         CHECK(keep(100));

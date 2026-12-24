@@ -234,7 +234,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     (void)a;   // the scene is laid out on the full screen, as its backdrop is
     const Draft d = safe(s.d);
     const int row = (int)(s.pick % kRowsShown), u = s.sub < cap::kTicksPerStep ? s.sub : cap::kTicksPerStep - 1;
-    const int flown = !s.begun ? 0 : u < kFlight ? u : kFlight;   // of kFlight: the shuttle's way across the shed
+    const int flown = !s.begun ? 0 : (int)((core::Tick)u < kFlight ? (core::Tick)u : kFlight);   // of kFlight: the shuttle's way across the shed
 
     // the cloth as woven; on the first pick of a bar the last bar's cloth winds down behind the beam, that pick on top of it
     uint8_t rows[kRowsShown];
@@ -252,7 +252,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     constexpr int kShuttleW = 96;
     const int left = kLx0 + 6, right = kLx1 - kShuttleW - 6, way = (right - left) * flown / kFlight;
     const int x = !s.begun ? left : back ? right - way : left + way, mid = x + kShuttleW / 2;
-    const bool landed = flown >= kFlight;
+    const bool landed = (core::Tick)flown >= kFlight;
     if (n) rows[n - 1] &= s.sounded;   // a float rises as the shuttle sounds it
 
     spools(c);

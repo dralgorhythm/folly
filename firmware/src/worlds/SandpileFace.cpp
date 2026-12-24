@@ -189,7 +189,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
 
     // the ground: each cell's, then where the avalanche has been, where the last grain landed, and where the next one will
     const auto laneCol = [&](int ch) { return in.lane[ch] ? in.lane[ch] : kNoLane; };
-    int own = s.began >= kSlip && s.began <= kSlump ? s.began : kSlip;
+    int own = s.began >= kSlip && s.began <= kSlump ? s.began : (int)kSlip;
     for (int ch = kSlip; ch <= kSlump && !in.part[own]; ++ch) own = in.part[ch] ? ch : own;   // nobody plays the band it started in: a band somebody does
     const uint32_t slide = in.part[own] ? in.part[own] : kNoLane;
     const int drained = s.dust < kWakeTicks ? 0 : 1 + (s.dust - kWakeTicks) / kDrainTicks;

@@ -346,7 +346,6 @@ const uint8_t* Ui::knobOrder() const {
     static constexpr Row kTracker = {{5, 6, 7, 3, 4, 0, 1, 2}}, kSamples = {{0, 4, 1, 3, 5, 6, 2, 7}}, kNotes = {{0, 1, 2, 3, 6, 5, 7, 4}},
         kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{0, 2, 1, 6, 3, 5, 4, 7}};
     const Row* r = nullptr;
-    const UnitId e = sound().engine;
     const Place p = place();
     if (p == Place::Step) r = tracker() ? &kTracker : face() == 2 && isSamplerPart(ps.sel) ? &kSamples : nullptr;
     else if (p == Place::Source && face() == 1) r = &kNotes;

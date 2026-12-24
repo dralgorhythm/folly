@@ -1086,7 +1086,6 @@ bool Card::exportRewrite(uint32_t at, const void* data, size_t n) {
     if (!gExportOpen || n > sizeof(gBuf) || (uint64_t)at + n > gExportBytes) return false;
     if (n == kWavHeader) memcpy(gExportHead, data, n);
     memcpy(gBuf, data, n);
-    UINT did = 0;
     const bool ok = f_lseek(&gExport, at) == FR_OK && writeAll(gExport, gBuf, (UINT)n) && f_lseek(&gExport, gExportBytes) == FR_OK;
     if (!ok) saveError_ = 100;
     return ok;
@@ -1227,7 +1226,6 @@ struct CardPresets : PresetStorage {
             st = FR_NO_FILE;
         }
         const uint32_t crc = crc32(buf, n);
-        UINT put = 0;
         if (st != FR_OK) {
             if (openWrite(gFile, path, FA_CREATE_NEW | FA_WRITE) != FR_OK) return false;
             bool ok = writeAll(gFile, buf, (UINT)n);
@@ -1270,7 +1268,6 @@ struct CardPresets : PresetStorage {
             if (openWrite(gFile, ownPath(kIndex), FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
             indexOpen_ = true;
         }
-        UINT put = 0;
         return indexOpen_ && writeAll(gFile, buf, (UINT)len);
     }
     bool endIndex() override {
@@ -1321,7 +1318,6 @@ void Card::finishPresetReplace() {
             f_close(&gFile);
         }
         if (!newOk || parsePresetFile(now, got, r) != PresetParse::Ok) {
-            UINT put = 0;
             if (openWrite(gFile, path, FA_OPEN_ALWAYS | FA_WRITE) != FR_OK) return;
             const bool wrote = writeAll(gFile, j.body, (UINT)j.size) && f_truncate(&gFile) == FR_OK;
             if (f_close(&gFile) != FR_OK || !wrote || !fileIs(path, j.size, crc32(j.body, j.size))) return;
@@ -1895,7 +1891,6 @@ Card::Keep Card::keepSome() {
         case KeepJob::Write: {
             const UINT n = gKeep.bytes - gKeep.done < sizeof(gBuf) ? (UINT)(gKeep.bytes - gKeep.done) : (UINT)sizeof(gBuf);
             memcpy(gBuf, gKeepBytes + gKeep.done, n);   // (the SD DMA does not reach SDRAM)
-            UINT put;
             ok = writeAll(gKeepFile, gBuf, n);
             gKeep.done += n;
             if (!ok || gKeep.done < gKeep.bytes) break;
@@ -2165,7 +2160,6 @@ bool Card::rewriteIfPresent(const char* path, const char* text, size_t n) {
 bool Card::writeText(const char* path, const char* text, size_t n) {
     if (!mounted() || !beginWrite()) return false;
     if (openWrite(gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
-    UINT put = 0;
     bool ok = writeAll(gFile, text, (UINT)n);
     ok = f_close(&gFile) == FR_OK && ok;
     return ok;
@@ -2192,7 +2186,6 @@ bool Card::moveFile(const char* from, const char* to) {
 bool Card::append(const char* path, const char* text, size_t n) {
     if (!mounted() || !beginWrite()) return false;
     if (openWrite(gFile, path, FA_OPEN_APPEND | FA_WRITE) != FR_OK) return false;
-    UINT put = 0;
     bool ok = writeAll(gFile, text, (UINT)n);
     ok = f_close(&gFile) == FR_OK && ok;
     return ok;
