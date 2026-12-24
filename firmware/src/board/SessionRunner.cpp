@@ -29,7 +29,7 @@ namespace board {
 
 static int gRunIndex = 0, gRunCount = 0;
 static bool gRunDone = false;
-static board::BenchResult gBench{};   // (16 bytes)
+static board::BenchResult gBench{};   // (32 bytes)
 
 static void sessionKey(app::Key k) { ui->keyDown(k); ui->keyUp(k); }
 static uint32_t cyclesToUs(uint64_t c, uint32_t n) { return n ? (uint32_t)(c / n * 1000000u / SystemCoreClock) : 0; }
@@ -379,6 +379,9 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         n += snprintf(t + n, kText - n, "lcd_send_cycles_per_tile=%lu\r\n", (unsigned long)(sp.send / sp.tiles));
     n += snprintf(t + n, kText - n, "bench seg16_cycles direct=%lu indirect=%lu itcm=%lu flash=%lu\r\n", (unsigned long)gBench.direct,
                   (unsigned long)gBench.indirect, (unsigned long)gBench.itcm, (unsigned long)gBench.flash);
+    n += snprintf(t + n, kText - n, "bench filter16_cycles");
+    for (int f = 0; f < board::kFilterForms; ++f) n += snprintf(t + n, kText - n, " %s=%u", board::kFilterFormNames[f], (unsigned)gBench.filter[f]);
+    n += snprintf(t + n, kText - n, "\r\n");
     // the effects' split over the run (units x100, as above): faders and dry sum, amps, each shared effect with its send bus, the bus comp
     const fx::FxSection::Cycles& fc = instrument.effects().cycles();
     const fx::FxSection::Cycles& f0 = gS->fx0;
