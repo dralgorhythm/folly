@@ -12,9 +12,8 @@ namespace worlds {
 namespace constellation {
 namespace {
 namespace A = gfx::art;
-constexpr Tick kFlashTicks = kTicksPerBeat / 2;   // how long a sounded star glows
-constexpr int kGlowSteps = 3;
-constexpr int kTrail = 5;                        // a shooting star's dashes, its head last                    // the glow fades in this many steps (each a frame that redraws the star)
+constexpr Tick kFlashTicks = kTicksPerBeat;   // how long a sounded star glows, less and less
+constexpr int kTrail = 5;                        // a shooting star's dashes, its head last
 constexpr uint32_t kStarC = 0xd8dce8, kCream = 0xf2ecd2, kRust = 0xd0603c, kEmber = 0xe88a50, kLineC = 0xf0e0b0, kRule = 0x8890c0, kInk = 0x1c2444;
 constexpr uint8_t kBright = 60, kMid = 85;   // magnitude bytes: V 1 and V 2.25
 
@@ -74,8 +73,8 @@ void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {   // t
 
 // ---- the WORLD page's scene: the visual package's block-print night (worlds/constellation), over its backdrop. Sector ticks along the
 // top (the line's sector in rust), the strip's edges as dotted rules, the lane's strip between finer dotted rules, the stars by brightness, a sounded star
-// a rust glow that fades in steps, the line with its lantern, a shooting star when Mischief throws one, and the farmhouse windows going
-// dark in the last quarter of the cycle (the night wears on).
+// a glow in its lane's colour that fades, the line with its lantern, a shooting star when Mischief throws one, and one warm window in
+// the farmhouse, still.
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
     const State& s = *static_cast<const State*>(in.st);
     (void)area;   // the scene is laid out on the full screen, as its backdrop is
@@ -102,33 +101,32 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         const int ch = litBy(s, i);
         if (ch >= 0) {
             const uint32_t col = in.lane[ch] ? in.lane[ch] : kStarC;   // the lane that plays it; starlight when none does
-            const int step = s.age[ch] * kGlowSteps / (int)kFlashTicks;   // 0 .. kGlowSteps-1
-            const int k = 256 - step * 256 / kGlowSteps;
+            const int left = 256 - s.age[ch] * 256 / (int)kFlashTicks, k = left * left >> 8;   // of 256: how much of its light is left, going fast at first as a struck sound does
             // a sparkle, not a disc (a disc read as a balloon): long arms that draw in as it fades, short diagonal glints, a cream heart
-            const int arm = (kGlowSteps - step) * A::kPx + 2 * A::kPx;
-            if (in.lane[ch] && step < kGlowSteps - 1) {   // the thread from the line
+            const int arm = (2 + (7 * k >> 8)) * A::kPx;
+            if (in.lane[ch] && k > 40) {   // the thread from the line
                 const int from = x < lx ? x : lx, to = x < lx ? lx : x;
                 if (to - from < l.w / 2) c.fill(from, y, to - from, A::kPx, col, 200 * k >> 8);   // (not across the sky, when the line has gone round)
             }
-            c.fill(x - arm, y, 2 * arm + A::kPx, A::kPx, col, 230 * k >> 8);
-            c.fill(x, y - arm, A::kPx, 2 * arm + A::kPx, col, 230 * k >> 8);
-            c.fill(x - 3, y - 3, 9, 9, col, 230 * k >> 8);
+            c.fill(x - arm, y, 2 * arm + A::kPx, A::kPx, col, 110 + (145 * k >> 8));
+            c.fill(x, y - arm, A::kPx, 2 * arm + A::kPx, col, 110 + (145 * k >> 8));
+            c.fill(x - 3, y - 3, 9, 9, col, 110 + (145 * k >> 8));
             for (int q = 0; q < 4; ++q)   // count-ok: the four diagonal glints
-                c.fill(x + (q & 1 ? 6 : -6), y + (q & 2 ? 6 : -6), A::kPx, A::kPx, col, 180 * k >> 8);
+                c.fill(x + (q & 1 ? 6 : -6), y + (q & 2 ? 6 : -6), A::kPx, A::kPx, col, 220 * k >> 8);
             c.fill(x, y, 3, 3, kCream);
         } else if (st.mag <= kBright) {   // a printed star: a cross of glints on a sky-ink pad
             c.fill(x - 3, y - 3, 9, 9, kInk, 200);
-            c.fill(x - 6, y, 15, 3, kStarC, 170);
-            c.fill(x, y - 6, 3, 15, kStarC, 170);
+            c.fill(x - 6, y, 15, 3, kStarC, 220);
+            c.fill(x, y - 6, 3, 15, kStarC, 220);
             c.fill(x, y, 3, 3, kCream);
         } else if (st.mag <= kMid) {
             c.fill(x - 3, y - 3, 9, 9, kInk, 160);
             c.fill(x, y, 3, 3, kCream);
         } else {
-            c.fill(x, y, 3, 3, kStarC, 200);
+            c.fill(x, y, 3, 3, kStarC, 235);
         }
     });
-    c.fill(lx, l.y0 - 12, 3, l.h + 36, kLineC, 110);   // the line, and its lantern at the foot
+    c.fill(lx, l.y0 - 12, 3, l.h + 36, kLineC, 170);   // the line, and its lantern at the foot
     for (int q = 0; q < 4; ++q)   // count-ok: the lantern's four glints (a soft disc read as a bubble)
         c.fill(lx + (q & 1 ? 12 : -12), l.y0 + l.h + 33 + (q & 2 ? 12 : -12), A::kPx, A::kPx, kEmber, 140);
     c.fill(lx - 6, l.y0 + l.h + 27, 15, 15, 0x3a2a20);
@@ -145,10 +143,12 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         in.pets->draw(c, gfx::pets::kMiloBack, look + 3 * in.pets->wags(0, 2), kMiloX, kRidgeY, 0, kNight);
         in.pets->draw(c, gfx::pets::kTinyBack, 2 - look + 3 * in.pets->wags(1, 2), kTinyX, kRidgeY, gfx::Canvas::kMirror, kNight);
     }
-    if (in.cycle >= 0xC000) {   // the farmhouse windows (the backdrop's warm panes) go dark late in the cycle
-        c.fill(117, 357, 27, 24, 0x2a2c44, 200);
-        c.fill(171, 357, 27, 24, 0x2a2c44, 200);
-    }
+    // somebody is up: one window warm, the whole night, and its light on the grass
+    c.fill(117, 357, 27, 24, 0xf0b058, 235);
+    c.fill(129, 357, A::kPx, 24, 0x5a3c28);
+    c.fill(171, 357, 27, 24, 0x2a2c44, 200);   // (the other is asleep)
+    c.fill(114, 414, 36, A::kPx, 0xf0b058, 70);
+    c.fill(108, 420, 48, A::kPx, 0xf0b058, 40);
 }
 
 }   // namespace constellation
