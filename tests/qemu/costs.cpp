@@ -11,6 +11,7 @@
 #include "app/SampleLib.h"
 #include "core/Capacity.h"
 #include "engines/Colour.h"
+#include "engines/Bow.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
 #include "engines/Grain.h"
@@ -30,7 +31,7 @@ volatile uint32_t& kSystRvr = *(volatile uint32_t*)0xE000E014;
 volatile uint32_t& kSystCvr = *(volatile uint32_t*)0xE000E018;
 
 float outL[kBlock], outR[kBlock], in[kBlock];
-alignas(16) unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes], arena[engines::string::kArenaBytes];
+alignas(16) unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes], arena[engines::bow::kArenaBytes];   // the most an engine asks for
 int16_t cloud[1 << 16] __attribute__((section(".sdram")));   // GRAIN's sample
 app::SampleLib* lib;
 uint32_t noise = 22222;
@@ -154,6 +155,9 @@ int main() {
     sweep({string::kDesc, 64, 3, 0}, true);
     sweep({drum::kDesc, 64, 3, 0}, false);
     sweep({grain::kDesc, 384, 1, 128}, false);
+#if DBOY_BOW
+    sweep({bow::kDesc, 64, 3, 0}, true);
+#endif
     for (int i = 0; i < engines::count(); ++i) if (!(swept >> i & 1)) printf("uncosted %s\n", engines::at(i)->name);
     colourStages();
     return 0;

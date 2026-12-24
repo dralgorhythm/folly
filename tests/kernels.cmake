@@ -17,6 +17,7 @@ foreach(_dir core worlds engines)
         target_compile_options(kernel_${_dir} PRIVATE -Wall -Wextra -Wno-unused-parameter)
         if(_dir STREQUAL "engines")
             target_link_libraries(kernel_${_dir} PRIVATE fw_dsp_config)
+            target_compile_definitions(kernel_${_dir} PRIVATE DBOY_BOW=1)
         endif()
         set(_srcs $<TARGET_OBJECTS:kernel_${_dir}>)
     endif()
@@ -30,6 +31,7 @@ foreach(_dir core worlds engines)
         target_compile_options(${_exe} PRIVATE -Wall -Wextra -Wno-unused-parameter)
         if(_dir STREQUAL "engines")
             target_link_libraries(${_exe} PRIVATE fw_dsp_config)   # the fork's headers and defines; a kernel links none of its code
+            target_compile_definitions(${_exe} PRIVATE DBOY_BOW=1)   # the staged engine too: every engine test holds it
         endif()
         if(EMSCRIPTEN)   # node reads the goldens and fixtures straight off the disk; main's return is the exit code
             target_link_options(${_exe} PRIVATE -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
