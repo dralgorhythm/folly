@@ -21,6 +21,8 @@ cheap and checkable: **source → art grid → bake → firmware preview → che
    | busyness | mean neighbour step < 0.06 | calm ground for moving marks |
 5. **Review** against the brief (docs/DESIGN.md 16.11: the three poles), side by side with today's, on the device render.
 
+People and animals come from `people.py` and `pets.py`, never from a painter's own shapes: docs/PEOPLE.md says who our people are and how one is built.
+
 Composition rules learnt: the frame floats (U05), so compose all 540 rows, with the interesting parts between and below
 the capsules; the live layer's colours are fixed in the face code, so a palette that moves
 far from them (e.g. a pink desert under orange clay dunes) needs the face's colours retuned in the same change.
