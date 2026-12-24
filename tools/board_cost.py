@@ -12,7 +12,7 @@
     ... --cold                                               ... each block starting with no code in the cache, as after a main loop that ran much of its own.
                                                              The board lies between this and the table without it: for where code runs from, look at both
     tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block over its first Ground, exit 1 over STARTER_MOST: a minute, or
-                                                             only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense). On the factory kits; --kits is the card's
+                                                             only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense). Each on its card kit, as a player with the card hears it
     tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST (CI's compiler can say a point more): six minutes,
                                                              or only the kits that differ from commit BASE, their presets included (CI does it)
     tools/board_cost.py [FIRMWARE_BUILD] --watch FILE        the dearest block of WATCHED against FILE's, which it writes anew: a rise of more than RISE is a warning
@@ -50,10 +50,10 @@ LATE, AHEAD = 0.93, 0.75   # of a block: one that has only its own time; the mea
 QUARTER = 344              # blocks
 DEMO_SONG, FIRST_STARTER = 2, 3          # their rows (tests/qemu/board.cpp Row)
 STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
-STARTER_MOST = 65          # % of a block, no effect added: over about 70 the load control rests most of what a player adds (#1456)
-STARTER_MORE = {"VENDING MACHINE": 72}   # what a song may take instead, and why: ten lanes at 160 BPM, half of them PRISM, and it is what rings that costs, not what starts
+STARTER_MOST = 70          # % of a block on the Starter's card kit, no effect added: over about 70 the load control rests most of what a player adds (#1456)
+STARTER_MORE = {"KITE SEASON": 77}   # what a song may take instead, and why: card K12 played it, 74 here, with twelve effects on top and no block was late
 
-KIT_SONGS = ("S01", "S12")   # PORCH LIGHT and VENDING MACHINE: chords in every pad lane, and the most notes a second
+KIT_SONGS = ("S01", "S14")   # PORCH LIGHT and VENDING MACHINE: chords in every pad lane, and the most notes a second
 WATCHED = ("FULL MIX", "MIRROR BALL", "VENDING MACHINE", ("TAPE CHASE", "S17"))   # everything at once, two full Starters, and a card kit over its Starter
 RISE = 2                   # points of a block: a new layout of the code alone moves a song by about one
 KIT_MOST = 100 * LATE      # % of a block: a player lays any kit over any song, and what a Starter's own limit leaves for effects a kit has already spent
@@ -216,17 +216,21 @@ def changed_starters(base):
     """The rows of the Starters whose brief or kit is not what commit `base` has: all of them if a phrase changed, as a brief only names it."""
     was = lambda path: json.loads(subprocess.run(["git", "show", f"{base}:{os.path.relpath(path, qk.ROOT)}"], cwd=qk.ROOT, capture_output=True, text=True, check=True).stdout)
     now = lambda path: json.load(open(path))
-    kits = lambda f: {k["id"]: k for k in f["kits"]}
-    songs = lambda deck, kit: [(c["brief"], kit[c["brief"]["kit"]]) for c in starters.starters(deck)]
-    before = [] if was(starters.PHRASES) != now(starters.PHRASES) else songs(was(starters.DECK), kits(was(starters.KITS)))
-    return [FIRST_STARTER + i for i, song in enumerate(songs(now(starters.DECK), kits(now(starters.KITS)))) if song not in before]
+
+    def songs(get):
+        deck, kits = get(starters.DECK), {k["id"]: k for k in get(starters.KITS)["kits"]}
+        card = {k["name"]: k for k in get(os.path.join(qk.ROOT, "content/kits/card.json"))["kits"]}
+        return [(c["brief"], kits[c["brief"]["kit"]], card.get(c["brief"].get("card_kit"))) for c in starters.starters(deck)]
+
+    before = [] if was(starters.PHRASES) != now(starters.PHRASES) else songs(was)
+    return [FIRST_STARTER + i for i, song in enumerate(songs(now)) if song not in before]
 
 
-def check_starters(board, base):
+def check_starters(board, tmp, base):
     rows = changed_starters(base) if base else list(range(FIRST_STARTER, int(board.run([]).split()[0])))
     if not rows:
         return print(f"no Starter's song or kit differs from {base}")
-    most = table(board, STARTER_BLOCKS, rows, (0, 0, 0, 0), 0)
+    most = table(board, STARTER_BLOCKS, rows, (0, 0, 0, 0), 0, on_card(board, tmp))
     if over := [f"{name} ({m:.1f}% at block {at})" for name, m, at in most if m > STARTER_MORE.get(name, STARTER_MOST)]:
         sys.exit(f"over {STARTER_MOST}% of a block, or its own limit in STARTER_MORE: {', '.join(over)}. tools/starters.py's notes (Dense) say what makes a song lighter")
 
@@ -291,9 +295,11 @@ def watch(board, tmp, path):
     kept = json.load(open(path)) if os.path.exists(path) else {}
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=qk.ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
+    cards = on_card(board, tmp)
+
     def dearest(song):
         if isinstance(song, str):
-            return max(int(x, 16) * 16 for x in board.run([rows[song], rows[song] + 1, STARTER_BLOCKS], board.plugin).splitlines()[1].split()[1:]) * 100 / BLOCK
+            return max(int(x, 16) * 16 for x in board.run([*cards.get(rows[song], [rows[song], rows[song] + 1]), STARTER_BLOCKS], board.plugin).splitlines()[1].split()[1:]) * 100 / BLOCK
         return kit_dearest(board, tmp, card_kits, src, next(k for k in kits if k["name"] == song[0]), song[1])
 
     with ThreadPoolExecutor(os.cpu_count()) as pool:
@@ -370,15 +376,16 @@ def itcm(build, tmp):
         if int(p[0], 16) < 0x08100000:
             size[p[3]] += int(p[1], 16) + ALIGN
     board = Board(build, tmp)
+    cards = on_card(board, tmp)
     jobs = [(weight, (lanes, *lane_effects(list(fx)), 0), row) for weight, lanes, fx in ITCM_PLAYED for row in range(int(board.run([]).split()[0]))]
 
     def dearest(job):
-        took = board.run([job[2], job[2] + 1, ITCM_BLOCKS, *job[1]], board.plugin).splitlines()[1].split()[1:]
+        took = board.run([*cards.get(job[2], [job[2], job[2] + 1]), ITCM_BLOCKS, *job[1]], board.plugin).splitlines()[1].split()[1:]
         return [i + ITCM_BLOCKS - len(took) for i in sorted(range(len(took)), key=lambda i: int(took[i], 16))[-ITCM_DEAREST:]]
 
     def waits(n):
         (weight, slots, row), blocks, lines = jobs[n], most[n], collections.Counter()
-        for pc, _, kind, times in logged(board, (row, *slots), blocks, os.path.join(tmp, f"itcm{n}")):
+        for pc, _, kind, times in logged(board, (row, *slots), blocks, os.path.join(tmp, f"itcm{n}"), cards):
             if kind in CODE:
                 a, length, name = code[bisect.bisect_right(code, (pc, 1 << 40, "")) - 1]
                 if pc < a + length:
@@ -429,7 +436,7 @@ def main():
         board = Board(os.path.abspath(a.build), tmp)
         board.plugin += ",cold=1" * a.cold
         if a.starters is not None:
-            return check_starters(board, a.starters)
+            return check_starters(board, tmp, a.starters)
         if a.kits is not None:
             return check_kits(board, tmp, a.kits)
         if a.watch:

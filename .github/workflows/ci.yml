@@ -355,7 +355,7 @@ jobs:
         run: python3 tools/slice_report.py memory base-link.log pr-link.log firmware/build
       - name: The dearest block of each Starter this changed   # seconds a Starter (tools/board_cost.py); nothing when no song or kit changed
         if: github.event_name == 'pull_request'
-        run: git diff --quiet HEAD^1 -- content/deck/cards.json content/kits/factory.json content/phrases/factory.json || python3 tools/board_cost.py --starters HEAD^1
+        run: git diff --quiet HEAD^1 -- content/deck/cards.json content/kits/factory.json content/kits/card.json content/phrases/factory.json || python3 tools/board_cost.py --starters HEAD^1
       - name: The dearest block of each card kit this changed   # about 25 seconds a kit; a preset counts with the kits that play it
         if: github.event_name == 'pull_request'
         run: git diff --quiet HEAD^1 -- content/kits/card.json content/engines/presets.json || python3 tools/board_cost.py --kits HEAD^1

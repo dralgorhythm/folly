@@ -26,7 +26,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    A real shrink lowers the line with a manifest file. The share and the hot code in flash are reported, not gated:
    cached flash is as fast for a hot loop (K0, K3B, K6C).
 
-ITCM hot bytes placed: 8858 B
+ITCM hot bytes placed: 9642 B
 
 Samples' room, at least: 5120 KB
 
