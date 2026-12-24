@@ -837,8 +837,8 @@
                  {"hits": "..x..x....x..x..", "when": "-", "world": "A", "channel": 2, "combine": "both", "bare": -66, "level": -32, "pan": -55},
                  {"hits": "x..x..x...x.x...", "len": 16, "root": 69, "gate": 14, "chord": "MAJ", "when": "-..-..-...+.-...", "bare": 5, "level": -7, "pan": 35},
                  {"hits": "x.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.x.x.xxx.xz", "len": 64, "root": 45, "gate": 14, "notes": [0, 0, 3, 0, 3, 0, 2, 0, 3, 0, 3, 0, 0, 3, 0, 3, 0, 2, 0, 1, 2, 3, 0, 0, 3, 0, 3, 0, 2, 0, 3, 0, 3, 0, 0, 3, 0, 2, 3, 2, 1, -1, 1], "when": "-.-+-.-+-.-+-.-+-.-+-.-+-.-+-.-!-.-+-.-+-.-+-.-+-.-+-.-.-.-+-.--", "bare": 27, "level": -109},
-                 {"phrase": "CHIP ARP", "root": 81, "when": "-", "bare": -35, "level": -98, "pan": -40},
-                 {"hits": "x___x_x_x_______....x___x_x_x___x___x_x_x___x___x___x___x_____y_", "len": 64, "root": 69, "gate": 60, "notes": [2, 4, 5, 8, 7, 5, 4, 2, 2, 4, 5, 9, 8, 7, 5, 4, 2], "bare": -8, "level": 31, "lean": 2},
+                 {"phrase": "CHIP ARP", "root": 81, "when": ".-----.-----.---", "bare": -35, "level": -98, "pan": -40},
+                 {"hits": "x___x_x_x___x___....x___x_x_x_x_x___x_x_x___x___x_x_x___x_____y_", "len": 64, "root": 69, "gate": 60, "notes": [2, 4, 5, 8, 7, 5, 4, 5, 2, 2, 4, 5, 9, 8, 7, 5, 4, 2, 1], "bare": -8, "level": 31, "lean": 2},
                  {"hits": "..x...z...x..z..x.x...y...x.x.x.", "len": 32, "when": "..-...-...-..-..+.-...-...+.!.!.", "level": -45, "lean": 3, "pan": 45},
                  {"hits": "X...............................", "len": 32, "when": "-", "gate": 127, "level": -86}],
                "parts": [
