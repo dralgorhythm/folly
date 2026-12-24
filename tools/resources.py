@@ -5,7 +5,7 @@
     tools/resources.py --print                        the same, and leaves the page alone
 
 It measures nothing of its own. The gates (docs/LEDGER.md) hold each number on every pull request; this puts today's in one place, with the commit they are of, for
-whoever plans a feature or an audit. No check wants the table fresh: read its date, and run this when it matters. The words around the table are written by hand.
+whoever plans a feature or an audit. Run it for an audit, a card or a release; a feature's pull request leaves the table alone. No check wants the table fresh: read its date, and run this when it matters. The words around the table are written by hand.
 """
 import os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor

@@ -435,7 +435,6 @@ void run(const Scene& s, int arg) {
     static float l[kBlock], r[kBlock];
     for (now = 0; now < s.blocks; ++now) {
         if (s.play) s.play(arg, now);
-        in->watch();
         in->prebuild();
         sim_begin();
         in->beginBlock();

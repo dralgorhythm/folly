@@ -36,6 +36,13 @@ export const laneEffects = {
   PHASER: "a slow sweep", STUTTER: "says it again", RESONATOR: "rings in your key",
 };
 
+// What the eight knobs do at each stop down the page, by the names the screen gives them (docs/CONTROLS.md)
+export const knobs = {
+  COLOUR: { FILTER: "darker, or thinner", RESO: "rings at the edge", ENV: "each hit moves it", "ENV DECAY": "for how long", DRIVE: "warm, then dirty", BITS: "grainy", RATE: "hollow", DRIFT: "each hit a bit off" },
+  MIX: { LEVEL: "how loud", PAN: "left, or right", LOW: "low notes", HIGH: "high notes", COMP: "evens out the hits", PUMP: "bows to the kick", DELAY: "how much goes", REVERB: "how much goes" },
+  "KNOBS HELD": { FILTER: "darker, or thinner", WIDTH: "mono to wide", LOW: "all the lows", HIGH: "all the highs", COMP: "holds it together", LENGTH: "how long the bow is", "INTO REVERB": "echoes go in too", MAIN: "the volume" },
+};
+
 // Four cards that have a drawing, by the names they carry
 export const cards = {
   "Wrong Foot": ["foot", "The lane you're on gets seven steps to the bar's sixteen."],

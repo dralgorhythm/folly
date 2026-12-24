@@ -1,4 +1,5 @@
 #include "core/Cold.h"
+#include "fx/ReadLine.h"
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
@@ -88,22 +89,46 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     const float cut = s.cut, tone = s.tone, dfb = ease * inv * (s.fbTo - s.fb);
     float fb = s.fb;
     const int w = s.w;
-    for (int i = 0; i < n; ++i) {
-        const float x = 0.5f * (l[i] + r[i]);
-        hp += cut * (x - hp);
-        ba += da;
-        bb += db;
-        fb += dfb;
-        const int ia = (int)ba, ib = (int)bb;
-        const float fa = ba - (float)ia, ff = bb - (float)ib;
-        const int pa = w + i - ia, pb = w + i - ib;
-        const float a0 = (float)ring[pa & kMask], a1 = (float)ring[(pa - 1) & kMask], b0 = (float)ring[pb & kMask], b1 = (float)ring[(pb - 1) & kMask];
-        la += tone * ((a0 + fa * (a1 - a0)) * (1.0f / kStore16) - la);
-        lb += tone * ((b0 + ff * (b1 - b0)) * (1.0f / kStore16) - lb);
-        ring[(w + i) & kMask] = cut16(x - hp + fb * la);
-        pk = fmaxf(pk, fmaxf(fabsf(la), fabsf(lb)));
-        ol[i] = la;
-        or_[i] = lb;
+    // Each side's read steps through the line one sample at a time, but for the odd one passed twice or passed over. The loop runs between those, and up
+    // to the ring's end, with two mixes that slide
+    ba += da;
+    bb += db;
+    int ia = (int)ba + 1, ib = (int)bb + 1;
+    float fa = (float)ia - ba, fe = (float)ib - bb;   // how far past the line's sample
+    ia = w - ia;
+    ib = w - ib;
+    const auto settle = [](float& f, int& at) {
+        if (f < 0.0f) { f += 1.0f; --at; }
+        else if (f >= 1.0f) { f -= 1.0f; ++at; }
+        at &= kMask;
+        return at == kMask ? 1 : kMask - at;   // (from the ring's last sample to its first: one)
+    };
+    for (int i = 0; i < n;) {
+        const int endA = settle(fa, ia), endB = settle(fe, ib), at = (w + i) & kMask;
+        int run = readRun(fa, da, readRun(fe, db, n - i));
+        run = run < endA ? run : endA;
+        run = run < endB ? run : endB;
+        run = run < kRing - at ? run : kRing - at;
+        const int16_t *pa = ring + ((ia + 1) & kMask), *pb = ring + ((ib + 1) & kMask);
+        int16_t* q = ring + at;
+        float a = (float)ring[ia], b = (float)ring[ib];
+        for (const int end = i + run; i < end; ++i) {
+            const float x = 0.5f * (l[i] + r[i]), a1 = (float)*pa++, b1 = (float)*pb++;
+            hp += cut * (x - hp);
+            fb += dfb;
+            la += tone * ((a + fa * (a1 - a)) * (1.0f / kStore16) - la);
+            lb += tone * ((b + fe * (b1 - b)) * (1.0f / kStore16) - lb);
+            a = a1;
+            b = b1;
+            fa -= da;
+            fe -= db;
+            *q++ = cut16(x - hp + fb * la);
+            pk = fmaxf(pk, fmaxf(fabsf(la), fabsf(lb)));
+            ol[i] = la;
+            or_[i] = lb;
+        }
+        ia += run;
+        ib += run;
     }
     s.back[0] = toA; s.back[1] = toB;
     s.fb = fb; s.hp = hp; s.lp[0] = la; s.lp[1] = lb;
@@ -111,7 +136,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return pk + 0.0f * (s.hp + s.lp[0] + s.lp[1]);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float cost(const int16_t*) { return 0.65f; }
+float cost(const int16_t*) { return 0.52f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW CUT

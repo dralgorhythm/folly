@@ -146,16 +146,16 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.punch.wobble | 3783 | TAPE wobbling, the knob at its end: the same head, moved by a wow and a flutter worked out once a block |
 | fx.limit | 640 | The master limiter (fx/FxLimit.h) on a mix under its knee: MAIN's gain and the meters, as every block pays |
 | fx.limit.work | 1867 | The same turning a loud mix down: the envelope and its gain on every sample (about 0.15 u more) |
-| fx.delay | 3520 | DELAY, 375 ms, feedback 0.45, its line in int16: half the SDRAM lines, about 18 instructions a sample dearer |
-| fx.chorus | 3829 | CHORUS: LFO, glides and tone at control rate, 16 samples |
+| fx.delay | 3317 | DELAY, 375 ms, feedback 0.45, its line in int16 (half the SDRAM lines), read a block at a time (fx/ReadLine.h) |
+| fx.chorus | 2144 | CHORUS: LFO, glides and tone at control rate, 16 samples |
 | fx.tone | 1002 | FxTone: the mix's LOW, MID and HIGH off their 0, stereo; nothing at 0 |
 | fx.lane.none | 285 | the bench itself and a chain with nothing in it: its copy of the input, and the pool's look for a line to clear (a lane with empty slots is not called at all once they are wired) |
-| fx.lane.delay | 2835 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
-| fx.lane.delay.tape | 3461 | the same on TAPE: wow, flutter and the soft clip in the loop |
-| fx.lane.delay.lores | 3217 | the same on LORES: held samples and steps in the loop |
+| fx.lane.delay | 2731 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
+| fx.lane.delay.tape | 3228 | the same on TAPE: wow, flutter and the soft clip in the loop |
+| fx.lane.delay.lores | 3097 | the same on LORES: held samples and steps in the loop |
 | fx.lane.room | 4122 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
-| fx.lane.chorus | 3325 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
-| fx.lane.chorus.flanger | 3351 | the same on FLANGER |
+| fx.lane.chorus | 2820 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
+| fx.lane.chorus.flanger | 2775 | the same on FLANGER |
 | fx.lane.crush | 2442 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.phaser | 4288 | PHASER in stereo: six all-passes a side at a corner that glides over the block, FEEDBACK, TONE |
 | fx.lane.stutter | 2949 | STUTTER in stereo while a catch repeats |
@@ -205,8 +205,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.worlds.worst | 7475 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
 | engine.metal | 4014 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | engine.metal.bend | 4446 | As above with the pitch moving every block (`ModIn::bend`): six increments worked out again |
-| resolver.idle | 1355 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |
-| resolver.note | 1620 | Resolver: the sound the main loop named compared and its knob taken, then a note's eight locks resolved over eff |
+| resolver.idle | 999 | Resolver: one block's recompose, nothing moved: ten sounds' heads compared, and two sounds whole (Resolver::kLooks) |
+| resolver.note | 3221 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
 | engine.fm | 2337 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 7163 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.fm.chord.bend | 7612 | As above with the pitch moving every block (`ModIn::bend`): four pairs' increments and band limits. DRUM, PRISM and GRAIN work out their pitch at control rate anyway, so their own rows hold it |
@@ -244,7 +244,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | hold.pedal | 21175 | The same for MORPH's pedal: it has all 32 values TEMP can hold and moves them on every pass of the main loop, while that song plays |
 | pass.pedal | 127428 | What the main loop does for the panel in one pass while that pedal moves, the picture apart. A picture takes eight passes or so, so this counts eight times in it (263,905 when every pass read the preset library and the pedal looked twice whether it had changed the song's setup) |
 | pass.list | 650485 | Working out one picture of PRISM's filter page in that song, before a pixel is drawn: part of a picture's 24 ms (board/Lcd.h drawing()) |
-| stress.retune | 177860 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card |
+| stress.retune | 155781 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card |
 | screen.page | 8369441 | Not a block: one page opening, its 27 strips drawn once (gfx::Canvas::raster, the main loop): a noisy backdrop, eight knob caps, forty labels, a filled curve, a comb of columns, a figure. Every key press that opens a page waits for it |
 | engine.compile | 1851 | The dearest `compile()` over 200 random sounds of any engine without `kDearCompile`: it runs in the audio interrupt for every lane that changes in a block |
 | engine.compile.dear | 12178 | The same for engines marked `kDearCompile` (MODAL), which take turns, a lane a block |

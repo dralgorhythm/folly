@@ -89,7 +89,7 @@ class Sampler {
     void turnOld(float by);                      // the hits older than the last render, by this gain
     void stopReading(const int16_t* lo, const int16_t* hi);   // the same on the hits whose sample lies in [lo, hi)
     void cut(int cutLane);                       // a fast fade on one lane's slices
-    int active() const { return held_; }   // hits sounding
+    int active() const;          // hits sounding
     bool busy() const;           // a hit sounds, or the fade-out of a voice the pool took to another sampler still plays
 
    private:
@@ -152,7 +152,6 @@ class Sampler {
     } k_;
     bool wheelOn_ = false;
     Voice* v_[kVoices] = {};   // a slot holds a pool voice while its hit sounds (nullptr: idle)
-    int held_ = 0;             // how many do
     SamplerPool* pool_ = nullptr;
     uint32_t gen_ = 1, age_ = 0;
     uint32_t ageWas_[2] = {};    // age_ at the last render and the one before (turnOld)   // count-ok: now and before

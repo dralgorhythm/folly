@@ -100,7 +100,7 @@ table.ref thead{display:table-header-group}
 .doc .kl li{margin:0 0 6px}
 .kl b{color:inherit}
 .doc .world h3{margin:0 0 4px}
-.scroll{overflow-x:auto;margin:12px 0 20px}
+.scroll{position:relative;overflow-x:auto;margin:12px 0 20px}
 .scroll table.ref{margin:0}
 .how{font-weight:600;color:var(--blue)}
 svg.defs{position:absolute;width:0;height:0}
@@ -122,14 +122,20 @@ kbd.k b{color:var(--soft)}
 @media screen and (max-width:860px){
   .side{grid-template-columns:minmax(0,1fr)}
   .toc{columns:1}
-  .doc .knobs ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .doc .knobs ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
   .doc .knobs li.no{display:none}
-  .panel{overflow-x:auto}
+  .panel{position:relative;overflow-x:auto}
   .panel svg{min-width:640px}
   .cover h1{font-size:64px}
   .part h1,.part h2{font-size:42px}
   .ch-head h1,.ch-head h2{font-size:34px}
-  table.ref{display:block;overflow-x:auto}
+  table.ref{display:block;position:relative;overflow-x:auto}
+  /* the licences: each part a block of its own, nothing to scroll to */
+  #credits table.ref,#credits table.ref tbody,#credits table.ref tr,#credits table.ref td{display:block;overflow-wrap:anywhere}
+  #credits table.ref thead{display:none}
+  #credits table.ref tr{padding:12px 0;border-bottom:1px solid var(--line)}
+  #credits table.ref td{padding:0 0 3px;border:0;white-space:normal}
+  #credits table.ref td:first-child{font-weight:600}
 }
 
 /* ---- on paper */
