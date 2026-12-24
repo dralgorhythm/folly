@@ -130,7 +130,7 @@ it, run by run by its name; `K13C` is `DBOY_PLATE_FETCH` with the run `reverbs` 
 Every pull request builds the firmware once with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
 
 Changes that only the board can judge land behind a CMake option that defaults to **OFF**, so main builds what was
-last verified. The exception was packed code, on before a card had run it (passed on K12): `DBOY_PACKED_MORE` (OFF is the way back) and ITCM's own code. To test one, build it both ways from the same commit and install each by SD in turn:
+last verified. To test one, build it both ways from the same commit and install each by SD in turn:
 
 ```
 cmake -S firmware -B build-a && cmake --build build-a                        # A: as shipped

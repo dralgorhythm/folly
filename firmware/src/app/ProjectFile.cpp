@@ -580,6 +580,13 @@ bool nameLock(const StepLock& lk, const Project& pj, Named* out) {
     return true;
 }
 
+bool sameStep(const StepCore& a, const StepCore& b) {
+    uint64_t x, y;   // (no call: every step of every Ground is looked at)
+    static_assert(sizeof(StepCore) == sizeof(x), "read as one number");
+    memcpy(&x, &a, sizeof(x));
+    memcpy(&y, &b, sizeof(y));
+    return x == y;
+}
 void putGround(Out& o, const Ground& g, int index, const Project& pj) {
     const Ground& z = blank();
     o.u8(index);
@@ -620,26 +627,32 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
             r.u32(w.seed);
             r.u8(w.shyMischief);   // (appended: an older song's Worlds keep the MISCHIEF they had)
         });
+    // One look at each step and lock, and the counts filled in after: a song is packed inside one pass of the main loop (#1661)
     int steps = 0;
-    for (int i = 0; i < cap::kGroundSteps; ++i) steps += memcmp(&g.steps[i], &z.steps[i], sizeof(StepCore)) != 0;
-    o.u16(steps);
+    const uint32_t stepsAt = o.n;
+    o.u16(0);
     o.u8(kStepBytes);
     for (int i = 0; i < cap::kGroundSteps; ++i) {
         const StepCore& s = g.steps[i];
-        if (!memcmp(&s, &z.steps[i], sizeof(StepCore))) continue;
-        o.u8(i / cap::kMaxSteps); o.u8(i % cap::kMaxSteps);
-        o.u8(s.flags); o.u8(s.note); o.u8(s.vel); o.u8(s.gate); o.u8(s.prob); o.u8(s.micro); o.u8(s.energy); o.u8(s.cond);
+        if (sameStep(s, z.steps[i])) continue;
+        ++steps;
+        const uint8_t r[kStepBytes] = {(uint8_t)(i / cap::kMaxSteps), (uint8_t)(i % cap::kMaxSteps), s.flags, (uint8_t)s.note, s.vel, s.gate, s.prob, (uint8_t)s.micro, s.energy, s.cond};
+        o.raw(r, sizeof(r));   // (whole: a byte at a time looks for room at each)
     }
+    o.fill(stepsAt, (uint32_t)steps, sizeof(uint16_t));
     const int nLocks = g.nLocks < cap::kGroundLocks ? g.nLocks : cap::kGroundLocks;
     int locks = 0;
     Named l;
-    for (int i = 0; i < nLocks; ++i) locks += nameLock(g.locks[i], pj, &l);
-    o.u16(locks);
+    const uint32_t locksAt = o.n;
+    o.u16(0);
     o.u8(kLockBytes);
     for (int i = 0; i < nLocks; ++i) {
         if (!nameLock(g.locks[i], pj, &l)) continue;
-        o.u8(l.lane); o.u8(l.step); o.u8(l.kind); o.u8(l.index); o.u16(l.unit); o.u16(l.value);
+        ++locks;
+        const uint8_t r[kLockBytes] = {(uint8_t)l.lane, (uint8_t)l.step, (uint8_t)l.kind, (uint8_t)l.index, (uint8_t)l.unit, (uint8_t)(l.unit >> 8), (uint8_t)l.value, (uint8_t)(l.value >> 8)};
+        o.raw(r, sizeof(r));
     }
+    o.fill(locksAt, (uint32_t)locks, sizeof(uint16_t));
 }
 void getGround(Cur& c, Project& pj) {
     const int index = c.u8(-1);
@@ -1133,7 +1146,7 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
         if (!memcmp(&pj.grounds[i], &blank(), sizeof(Ground))) continue;
         section(o, kTagGround, sections, [&](Out& s) { putGround(s, pj.grounds[i], i, pj); });
         bool plays = false;
-        for (int l = 0; l < cap::kLanes; ++l) plays = plays || lanePlaysOn(pj, pj.grounds[i], l);
+        for (int l = 0; l < cap::kLanes && !plays; ++l) plays = lanePlaysOn(pj, pj.grounds[i], l);
         *grounds += plays;   // (a Starter sets all its Grounds up; the slot list counts the ones with something in them)
     }
     section(o, kTagSlices, sections, [&](Out& s) { putSlices(s, pj); });

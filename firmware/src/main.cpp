@@ -207,14 +207,26 @@ static void cardStartedAgain() {
     ui->cardNews(app::Toast::None);
 }
 
-// One piece of the song being kept while it plays (Card::beginKeep)
+void device::workKept() {
+    gKeep.lastMs = HAL_GetTick() - gKeep.from;
+    if (gKeep.lastMs > gKeep.maxMs) gKeep.maxMs = gKeep.lastMs;
+    ++gKeep.kept;
+    if (!transport.playing) app::presetsWriteIndex();   // (once after the library changed: a start may not write, and somebody who never saves would wait for it at every one)
+}
+
+// The song being kept (Card::beginKeep): one piece while it plays; at a stop as many as start within 10 ms, because the player may be about to pull the plug
 static void keepPiece() {
+    using Keep = board::Card::Keep;
     if (board::card.reading()) return;   // a sample somebody is waiting for goes first
-    const board::Card::Keep k = board::card.keepSome();
-    if (k == board::Card::Keep::Idle) return;
-    gKeep.inPlayPass = true;
-    if (k == board::Card::Keep::Done) ++gKeep.playing;
-    if (k == board::Card::Keep::Failed) ++gKeep.playingFailed;
+    const uint32_t t0 = HAL_GetTick();
+    Keep k;
+    do k = board::card.keepSome(); while (k == Keep::More && gKeep.atStop && HAL_GetTick() - t0 < 10);
+    if (k == Keep::Idle) return;
+    (gKeep.atStop ? gKeep.inPass : gKeep.inPlayPass) = true;
+    if (k == Keep::More) return;
+    if (!gKeep.atStop) ++(k == Keep::Done ? gKeep.playing : gKeep.playingFailed);
+    else if (k == Keep::Done) workKept();
+    else gKeep.whole = true, ui->keepAgain();
 }
 
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
@@ -520,6 +532,7 @@ int main() {
             ui->midiIn(e);
         }
         ui->midiKnobs();
+        keepPiece();   // (before the tick, which packs the song: that is all of the keep its pass has)
         ui->tick();
 #if DBOY_DIM
         board::dimmer.keep(now, transport.playing || rendering);
@@ -532,7 +545,6 @@ int main() {
         board::wavesSettled(now);
         if (board::auditionPump() && board::auditionProblem() != app::Toast::None) ui->say(board::auditionProblem());
         board::keepLanesSounding();
-        keepPiece();
         if (!board::nextKit()) checkCardPiece();
         keepPresetIndex();
         const bool due = now - lastSamples >= 200;

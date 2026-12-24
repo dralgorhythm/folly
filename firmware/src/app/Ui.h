@@ -239,6 +239,7 @@ class Ui : public Panel, public ViewSource {
     int lockIdx() const { return ps.lockIdx; }
     // At start-up, before the first tick: the project in memory came from `at` (the work kept at the last stop, or the demo).
     void startedOn(const WorkPlace& at);
+    void keepAgain() { keptMark_ = ~keptMark_; keepDue_ = true; }   // what the last stop kept did not get to the card after all
     void cardNews(Toast why);   // no card, one that was pulled, one that cannot be read or written: at the start, or when it happens
     int slot() const { return slot_; }
     int nameCursor() const { return projectMode_.names() ? projectMode_.nameCursor() : -1; }   // PROJECTS: the place in the loaded song's name (-1: another row)
