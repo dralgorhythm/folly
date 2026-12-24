@@ -201,7 +201,8 @@ void Input::take(int p, uint16_t s, uint32_t at, uint32_t ms) {
     if (!changed) return;
     state_[p] = s;
     activityMs_ = changedMs_[p] = ms;
-    for (int b = 0; b < 16; ++b) {
+    constexpr int kPortPins = 16;   // both halves of an expander
+    for (int b = 0; b < kPortPins; ++b) {
         if (!((changed >> b) & 1)) continue;
         const bool down = !((s >> b) & 1);   // active low
         if (dark_) {   // the screen is dark: this press wakes it and nothing else (nor does its release)
