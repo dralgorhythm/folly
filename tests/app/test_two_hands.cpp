@@ -125,6 +125,46 @@ void handKnobs() {   // HAND has HOME's SWING, ENERGY and MAIN; a card that move
     ok(home == hand, "HAND's top knobs are HOME's");
     const std::string was = value(r, 2); r.ui->turn(2, 1); ok(value(r, 2) != was, "ENERGY turns there");
 }
+void thoughtBetter() {   // a key that acts on its release, held long with nothing used, does nothing; a slow tap still does
+    const Key keys[] = {Key::ModK, Key::Amp, Key::Info};
+    const char* const names[] = {"FX", "MOD", "I"};
+    for (size_t i = 0; i < sizeof keys / sizeof *keys; ++i) {
+        Rig r; start(r);
+        down(r, keys[i]); wait(r, 1500); up(r, keys[i]); if (r.ui->mode() != Mode::Play) printf("%s: ", names[i]);
+        ok(r.ui->mode() == Mode::Play, "held long with nothing used: the page stays");
+        down(r, keys[i]); wait(r, 700); up(r, keys[i]); ok(r.ui->mode() != Mode::Play, "a slow tap opens its page");
+    }
+    Rig r; start(r);
+    const auto muted = [&] { return r.pj->sounds[r.ui->sel()].mute; };
+    const auto was = muted();
+    down(r, Key::Mute); wait(r, 1500); up(r, Key::Mute); wait(r, 100); ok(muted() == was, "left M held long with nothing used mutes nothing");
+}
+void deadKnob() {   // MOD or I held and a knob that only says why: the player used the hold
+    const Key keys[] = {Key::Amp, Key::Info};
+    int found = 0;
+    for (const Key k : keys) {
+        Rig r; start(r);
+        r.key(Key::Mixer);
+        for (int f = 0; f < r.ui->faces(); ++f, r.key(Key::Right)) {
+            Cell c[8]; r.ui->settle(); r.ui->cells(c);   // count-ok: the eight knobs
+            int dead = -1;
+            for (int e = 0; e < 8; ++e) if (c[e].dis && c[e].why != Toast::None) dead = e;   // count-ok: the eight knobs
+            if (dead < 0) continue;
+            ++found;
+            down(r, k); wait(r, 200); r.ui->turn(dead, 1); wait(r, 200); up(r, k);
+            ok(r.ui->mode() == Mode::Mixer, "MOD or I held and a knob greyed: the page stays");
+            break;
+        }
+    }
+    ok(found == 2, "MIX has a greyed knob to try");
+}
+void worldFace() {
+    Rig r; start(r);
+    r.key(Key::Osc1); const int a = r.ui->face();
+    r.key(Key::Right); const int b = r.ui->face(); ok(a != b, "WORLD's other slot");
+    down(r, Key::Mixer); wait(r, 400); r.ui->turn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::World && r.ui->face() == b, "MIX borrowed from WORLD B: back on B");
+    wait(r, 400); tap(r, Key::Mixer); tap(r, Key::Mixer); ok(r.ui->mode() == Mode::World && r.ui->face() == b, "MIX opened and closed again: back on B");
+}
 void ontoAnotherPage() {
     Rig r; start(r);
     r.key(Key::Mixer); for (int i = 0; i < MixPages::Filter; ++i) r.key(Key::Right);
@@ -261,7 +301,7 @@ void knobHome() {
 int main() {
     shippedPresets();
     verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); stepKept(); strip(); places(); knobHome();
-    upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); ontoAnotherPage(); oneAtATime(); tempo();
+    upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
     printf(fails ? "two hands: %d failed\n" : "two hands: ok\n", fails);
     return fails != 0;
 }

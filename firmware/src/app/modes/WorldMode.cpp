@@ -80,6 +80,11 @@ void WorldMode::entered() {
     pick_.end();
 }
 
+void WorldMode::show(int slot) {
+    slot_ = (int8_t)slot;
+    forLane_ = (int8_t)p_.ps.sel;
+}
+
 int WorldMode::slot() const {
 #if DBOY_RIDE
     const LaneHead& l = p_.lane();
