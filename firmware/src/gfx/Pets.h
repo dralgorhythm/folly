@@ -33,6 +33,7 @@ constexpr Figure kMiloFar{110, 40, 10, 9};       // tail up, tail down
 constexpr Figure kFernRuns{140, 40, 14, 7};      // two strides
 constexpr Figure kFernFar{176, 40, 11, 9};       // sitting: tail down, up
 constexpr Figure kFernLies{206, 40, 16, 8};      // head level, looking up with the tail up
+constexpr Figure kPostie{6, 70, 30, 36};         // a person, not a pet: standing, the arm on its way up, waving to one side, up, to the other
 constexpr Figure kTinySuns{246, 40, 13, 7};      // tail down, up
 }  // namespace pets
 

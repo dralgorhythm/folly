@@ -2,7 +2,7 @@
 """DELAY's place: a lake at dusk that hands every hit back. python3 delay_lake.py OUT.png [CAST.png]
 The boats that are its echoes sail in the open water right of the lighthouse (gfx/pages/FxScene.cpp); the page's list floats over the left."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *
+from cast import *; import people
 S0, S1, S2, S3, S4, MOON, H0, H1, H2, W0, W1, W2, W3, REED, REED1, FOAM = range(16)
 PAL = [0x1a2240, 0x2c3860, 0x4c5480, 0x8c7090, 0xd89484, 0xf8e0b8, 0x5c6288, 0x3c4a70, 0x263254, 0x9c7488, 0x4a5078, 0x2c3a5e, 0x1c2846, 0x141c30, 0x3a4a48, 0xc8b8c8]
 SHORE = 96
@@ -44,9 +44,11 @@ def paint():
     reeds(0, 30, 3, 40); reeds(296, 320, 5, 34)
     p.clean(1, keep=(FOAM, MOON, REED, REED1, H0)); return p
 
-STONE, BRICK, LAMP, IRON, BARK, CREAM = range(4, 10)
+STONE, BRICK, LAMP, IRON, BARK, CREAM, COATD, COAT, COATL, SKIN, GREY, CAP = range(4, 16)
+CAST = [0xe8dccc, 0xb8503c, 0xffe2a0, 0x202640, 0x3a3048, 0xb4a8a4, 0x3c5454, 0x68805c, 0xa8b878, 0xc88468, 0x8c84a8, 0x50588c]
+HELD = (-.8, -.35, .1, .55, 1)   # how high the keeper holds the lantern
 def cast():
-    p = Sheet([0xe8dccc, 0xb8503c, 0xffe2a0, 0x202640, 0x3a3048, 0xb4a8a4]); R = rng(2)
+    p = Sheet(CAST); R = rng(2)
     def boat(x, y, s, old):    # `s` of 52 rows tall: two sails full of the wind from the left, a flag, a red hull. The old one's are ribbed and patched, and it has a cabin
         n = lambda v: int(round(v * s)); mast, foot = x + n(20), y + n(44); tall = foot - y - n(3)
         for k in range(tall):
@@ -85,6 +87,13 @@ def cast():
     for k in range(6): p.rect(x0 - 2 - k * 2, 60 + k, x0 + 20 + k * 2, 61 + k, IRON if k > 2 else BARK)
     # the air round the lamp when it lights
     e = p.ell(251.5, 9.5, 5.6, 5.6); p.m(e, LANE); p.m(p.ell(251.5, 9.5, 8, 8) & ~e & ((p.xx + p.yy) % 2 == 0), LANE)
+    # the keeper on our side of the lake, the lantern toward the boats: drawn facing left and turned round
+    to = people.own({c: i + 4 for i, c in enumerate(CAST)}, dict(moss0=BARK, moss1=COATD, moss2=COAT, moss3=COATL, silver0=GREY, silver1=GREY, silver2=STONE, silver3=STONE, black2=IRON, black3=BARK, skin20=BARK, skin21=SKIN, skin22=SKIN, skin23=SKIN, denim2=CAP, denim3=GREY))
+    seen = [people.view(people.keeper(q), 50, 56, (25, 52), .5, -.45)[:, ::-1] for q in HELD]; on = np.logical_or.reduce([a != '' for a in seen]); ys, xs = np.nonzero(on); print('kKeeper', 104, 72, int(xs.max() - xs.min()) + 1, int(ys.max() - ys.min()) + 1)
+    for k, a in enumerate(seen): a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; people.lay(p, a, 104 + (a.shape[1] + 1) * k, 72, to); print('lantern', [round(float(v.mean()), 1) for v in np.nonzero(np.isin(a, ['glow0', 'glow1', 'glow2', 'glow3']))[::-1]])
+    # the end of the landing they stand on
+    x, y = 104, 130; p.rect(x, y, x + 56, y + 4, BARK); p.rect(x, y, x + 56, y + 1, GREY); [p.rect(q, y, q + 1, y + 4, IRON) for q in range(x + 9, x + 56, 11)]
+    for q in (x + 16, x + 46): p.rect(q, y - 5, q + 4, y + 12, BARK); p.rect(q + 3, y - 5, q + 4, y + 12, GREY); p.rect(q, y - 5, q + 4, y - 4, GREY)
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))

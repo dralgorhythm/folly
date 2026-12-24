@@ -12,8 +12,8 @@ Each has an outline nobody else has, that you can tell filled in with one colour
 | **You** | a drop: all coat, short legs, a mop on top | dark mop, mustard coat, teal scarf (Fern's harness is the same teal) | curious, never quite still: up on your toes, heels dug in, a hand on Fern | the knock page, the beach, the boat |
 | **The smith** | a boulder with two great arms | a kerchief in the lane's colour, dark curls, blue sleeves, a dark apron, big pale mitts | minds her work: shuts her eyes at each blow, then rests the hammer on her shoulder | AMP |
 | **The cellist** | a long bend | a silver cloud of hair, a teal jumper, a plum skirt | lost in it: eyes shut, leaning with the bow | BOW |
-| **The keeper** | a post | a long green coat, a white beard like a wave, a lantern held out | patient: the coat hangs still, the lantern moves | no page yet |
-| **The postie** | a ball on two boots | a red coat, a blue cap, straw hair, a bag as large as the coat | pleased to see you: waves | no page yet |
+| **The keeper** | a post | a long green coat, a white beard like a wave, a lantern held out | patient: the coat hangs still, the lantern goes up at every hit | DELAY |
+| **The postie** | a ball on two boots | a red coat, a blue cap, straw hair, a bag as large as the coat | pleased to see you: waves through one row of the bells in four | RINGING |
 
 You are seen from behind or turned away: a cheek and a nose at most, never an eye or a mouth. Where Fern goes with a person, that person is you. A
 neighbour stays in their own place, and most places need nobody: one person or one animal leads.

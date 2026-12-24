@@ -175,6 +175,17 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
 
     if (in.pets) in.pets->draw(c, gfx::pets::kMiloFar, in.pets->wags(), 420, 348);   // Milo on the nearer cottage's ridge
 
+    if (in.pets) {   // the postie stops by, and waves through one row in four
+        constexpr uint32_t kCoat = 0xd04c48, kCoatLit = 0xfc8c6c;
+        static constexpr uint8_t kWave[] = {2, 3, 4, 3};
+        constexpr int kEvery = 4;   // rows
+        const gfx::Figure& f = gfx::pets::kPostie;
+        const int row = d.now % kEvery;
+        const bool moves = row < 2 && s.place == 0;   // count-ok: the arm goes up, and comes down a row later
+        const int pose = moves ? 1 : row == 0 ? kWave[in.pets->moves.runMs / 130u % sizeof kWave] : 0;
+        c.figure(48, 351, f.w, f.h, *in.pets->sheet, f.x + pose * (f.w + gfx::Pets::kGap), f.y, kCoat, kCoatLit);
+    }
+
     // A called lead end, for the first rows of the lead that follows it.
     constexpr int kBubbleRows = 4;
     if (s.lastCall && s.lastCall <= kSingle && d.now < kBubbleRows) {
