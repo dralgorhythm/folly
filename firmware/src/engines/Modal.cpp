@@ -461,7 +461,7 @@ constexpr ParamDef kParamDefs[kParams] = {
 };
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {HARDNESS, NOISE, BURST, VEL_HARD, kNoParam, kNoParam, kNoParam, kNoParam}},
-    {"BODY",   Group::Body,   {MATERIAL, TUNE, STRETCH, DECAY, DAMP, POSITION, BEND, BEND_TIME}},
+    {"BODY",   Group::Body,   {TUNE, DECAY, DAMP, POSITION, MATERIAL, STRETCH, BEND, BEND_TIME}},
 };
 
 }  // namespace
