@@ -777,17 +777,15 @@ mid("i-copy", 23, "Copy the card to a computer", (p) => {
   p.round(86, 18, 70, 50, 4, { w: 1.9 });
   p.line([[76, 82], [86, 70], [156, 70], [167, 82], [76, 83]], { w: 1.9 });
   p.c([[106, 36], [106, 54], [136, 54], [136, 38], [120, 38], [117, 34], [106, 35]], { w: 1.4 });
-  p.t(24, 102, "the card", { a: "middle", z: 15 });
-  p.t(121, 102, "a copy, safe", { a: "middle", z: 15 });
 });
 mid("i-put", 24, "Two things go on the card", (p) => {
   p.round(8, 10, 38, 34, 3, { w: 1.7 });
-  p.t(27, 32, ".bin", { a: "middle", z: 15 });
-  p.wash([[8, 64], [24, 64], [28, 69], [58, 69], [58, 94], [8, 94]], "#d9a441", 0.6);
-  p.line([[8, 94], [8, 63], [24, 63], [28, 69], [58, 69], [58, 94], [8, 94]], { w: 1.7, step: 8 });
-  p.t(33, 87, "FOLLY", { a: "middle", z: 14 });
+  p.t(27, 33, ".bin", { a: "middle", z: 17 });
+  p.wash([[4, 64], [22, 64], [26, 69], [64, 69], [64, 94], [4, 94]], "#d9a441", 0.6);
+  p.line([[4, 94], [4, 63], [22, 63], [26, 69], [64, 69], [64, 94], [4, 94]], { w: 1.7, step: 8 });
+  p.t(34, 88, "FOLLY", { a: "middle", z: 16 });
   p.arrow([[54, 28], [78, 32], [98, 44]], { w: 1.8 });
-  p.arrow([[66, 80], [82, 76], [98, 66]], { w: 1.8 });
+  p.arrow([[71, 80], [84, 76], [98, 66]], { w: 1.8 });
   card(p, 108, 22, 1.7);
 });
 mid("i-on", 25, "Switch on and wait twenty seconds", (p) => {
@@ -802,7 +800,7 @@ mid("i-on", 25, "Switch on and wait twenty seconds", (p) => {
   p.ring(149, 44, 15, 15, { w: 1.7 });
   p.line([[149, 44], [149, 33]], { w: 1.8 });
   p.line([[149, 44], [157, 48]], { w: 1.8 });
-  p.t(149, 78, "20 s", { a: "middle", z: 15 });
+  p.t(149, 78, "20 s", { a: "middle", z: 16 });
 });
 const face = (n, sd, c, fn) =>
   (D[n] = () => {
@@ -921,21 +919,14 @@ D.blank = () => {
 // Down the page: nine more lanes join the one in the margin, the way back from a shared effect, and the water at the end
 D.join = () => {
   reseed(31);
-  const p = new Pen(300, 116),
+  const p = new Pen(300, 110),
     ten = [red, och, grn, "#c24d6b", blu, "#7d9a4a", "#8b6aa5", "#e08f5a", "#b7657f"];
-  p.wash([[6, 116], [7, 98], [17, 98], [19, 116]], "#5b93b8", 0.6);
-  for (const d of [-6.5, 6.5]) p.line([[12 + d * 1.5, 94], [12 + d, 106], [12 + d, 116]], { w: 1.6 });
-  p.line([[12, 0], [12, 40], [12, 104]], { w: 5, c: "#2f8d88", taper: false });
+  p.wash([[6.8, 110], [7, 98], [17, 98], [17.2, 110]], "#5b93b8", 0.6);
+  for (const d of [-5.4, 5.4]) p.line([[12 + d * 1.5, 94], [12 + d, 106], [12 + d, 110]], { w: 1.6 });
+  p.line([[12, 0], [12, 40], [12, 104]], { w: 4.2, c: "#2f8d88", taper: false });
   ten.forEach((c, i) => p.line(p.curve([[42 + i * 31, 14], [38 + i * 29, 38], [30 + i * 9, 64], [13 + i * 0.6, 88], [12, 106]]), { w: 4, c, op: 0.9, taper: false }));
-  p.t(86, 91, "nine more lanes come in,", { z: 18 });
-  p.t(86, 111, "each with its own of all that", { z: 18 });
+  p.t(86, 96, "and nine more lanes", { z: 19 });
   return p.svg("join", "Nine more lanes join, each with its own of everything above");
-};
-D.back = () => {
-  reseed(5);
-  const p = new Pen(54, 26);
-  p.arrow([[52, 2], [44, 14], [26, 17], [5, 16]], { w: 3, c: "#5b93b8", h: 9 });
-  return p.svg("back");
 };
 D.sea = () => {
   reseed(33);
