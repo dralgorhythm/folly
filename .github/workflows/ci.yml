@@ -48,6 +48,7 @@ jobs:
     outputs:
       host_parts: ${{ steps.parts.outputs.list }}   # the parts of T1 still to run, as a matrix
       sounds: ${{ steps.parts.outputs.sounds }}
+      green: ${{ steps.green.outputs.sha }}
       arm: ${{ steps.map.outputs.arm == 'true' && steps.arm-pass.outputs.cache-hit != 'true' }}
       wasm: ${{ steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' && steps.proven.outputs.wasm_proven != 'true' }}
       browser: ${{ (github.event_name != 'pull_request' || steps.map.outputs.site_tests == 'true') && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' }}
@@ -101,6 +102,12 @@ jobs:
         if: steps.map.outputs.browser == 'true' && steps.map.outputs.markers == 'true' && github.event_name != 'pull_request'
         uses: actions/cache/restore@v6
         with: { path: .ci-pass, key: "pass-browser-${{ steps.map.outputs.browser_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
+      # Main: the last commit it passed on, which the append-only id lists are held to (tests/core/check_ids.py).
+      - id: green
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=50" --jq '[.workflow_runs[] | select(.event != "pull_request")][0].head_sha // "" | "sha=" + .' >> "$GITHUB_OUTPUT"
       # Main: a tier a PR run already passed on these exact inputs is proven (its marker artifact; tools/ci_proven.py). T1 and T3 only.
       - id: proven
         if: github.event_name != 'pull_request' && steps.map.outputs.markers == 'true'
@@ -232,6 +239,7 @@ jobs:
         with: { path: .kept, key: "kept-pr-${{ matrix.part }}-${{ steps.image.outputs.version }}-${{ github.event.pull_request.number }}-${{ github.sha }}", restore-keys: "kept-pr-${{ matrix.part }}-${{ steps.image.outputs.version }}-${{ github.event.pull_request.number }}-" }
       - name: Quick checks
         env:
+          MAIN_GREEN: ${{ needs.changes.outputs.green }}
           SOUNDS: ${{ needs.changes.outputs.sounds }}   # audio's share of the measuring
           KEPT_ANSWERS: ${{ github.event_name == 'pull_request' && format('{0}/.kept', github.workspace) || '' }}
         run: |

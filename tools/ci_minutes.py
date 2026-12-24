@@ -34,6 +34,7 @@ def pr_minutes(n):
             (not pr["merged_at"] or t(r["created_at"]) <= t(pr["merged_at"]))]
     if pr["merge_commit_sha"]:
         runs += api(f"repos/{REPO}/actions/runs?head_sha={pr['merge_commit_sha']}&branch=main")["workflow_runs"]
+        runs = [r for r in runs if r["event"] != "schedule"]   # (on a quiet main the hourly run comes again and again)
     return sum(run_minutes(r["id"]) for r in runs), len(runs)
 
 

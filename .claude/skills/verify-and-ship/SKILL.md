@@ -46,8 +46,8 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
   inputs changed. T4 (Chrome site + every lesson) runs on `main` (on a PR only if it edits `web/test`, `web/www`, `web/src` or `DemoSet.cpp`), at most once an hour (`merge_pr.py` starts it when due),
   with every tier whose inputs haven't passed yet; a red `main` auto-reverts the culprit or opens
   a "main is red" issue, and merges wait. Run `web/test/site.mjs` locally when you touch `web/`. Don't push just to re-run CI: minutes are paid for.
-- **A check on `main` compares against a fixed base**: the pushed commit's own parent
-  (`github.event.before` / `HEAD^1`), never the moving `origin/main`, or a later merge makes an
+- **A check on `main` compares against a fixed base**: the last commit `main` passed on
+  (`MAIN_GREEN`) or its own parent (`HEAD^1`), never the moving `origin/main`, or a later merge makes an
   earlier commit's run falsely red. PRs use the base commit their merge ref was built on (`pull_request.base.sha`).
 - **Goldens of every kind** (screens, LCD stream, audio renders within stored tolerance, hit
   lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose

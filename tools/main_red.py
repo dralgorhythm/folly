@@ -13,7 +13,7 @@ the range that changed one of those tiers' inputs (tools/ci_changes.py, the same
   main moved       the confirm run tests main as it is by then, and its range reaches that far
   batches          main keeps one pending run: one started while the confirm run waits replaces it, and its own red starts a new
                    confirm. It converges because merge_pr.py refuses merges while main is red.
-  still red        the hourly run of a main that failed twice as it stands says nothing new, so it starts nothing
+  still red        an hourly run of a commit the open issue already names says nothing new, so it starts nothing
   runner died      (shutdown signal, cancelled step) start CI on main again instead of blaming a PR; twice in a row is an issue
                    (exit code 143 is any SIGTERM, so a step killed by its own time limit also gets that one free run)
 """
@@ -75,9 +75,12 @@ def last_green(head):
     return None
 
 
-def judged(runs, this):
-    """Did two earlier runs of this same commit fail (the first red and its confirm run)?"""
-    return sum(r["id"] < this and r["event"] != "pull_request" and r["conclusion"] == "failure" for r in runs) >= 2
+def reported(head):
+    """Does the open "main is red" issue name this commit already?"""
+    for i in gh(f"repos/{REPO}/issues?state=open&labels=main-red&per_page=1"):
+        said = [i] + gh(f"repos/{REPO}/issues/{i['number']}/comments?per_page=100")
+        return any(head[:7] in (s["body"] or "") for s in said)
+    return False
 
 
 def suspects(green, head, tiers):
@@ -134,15 +137,15 @@ def main(argv):
     run = gh(f"repos/{REPO}/actions/runs/{argv[0]}")
     url, head = run["html_url"], run["head_sha"]
     tiers, infra = failed_tiers(gh(f"repos/{REPO}/actions/runs/{argv[0]}/jobs?per_page=100")["jobs"])
+    if not confirm and reported(head):
+        print(f"the open issue names {head[:7]} already")
+        return
     if infra:
         if confirm:
             return issue(f"Main's CI runner died twice in a row at {head[:7]}: {url}\n\nSo far a test out of memory was the likely cause each time: look at "
                          "what the newest tests hold (tools/run_tests.py stops one at 2 GB and names it). Owner: the integrator thread.")
         print("the runner died: starting CI on main again"); return dispatch("infra")
     if not confirm:
-        if judged(gh(f"repos/{REPO}/actions/workflows/ci.yml/runs?branch=main&head_sha={head}&per_page=50")["workflow_runs"], int(argv[0])):
-            print("this commit failed twice before: its revert or its issue is there already")
-            return
         print(f"red in {', '.join(sorted(tiers))}: confirming with a second run before naming a PR")
         return dispatch(",".join(sorted(tiers)))
     if "infra" not in confirm:
