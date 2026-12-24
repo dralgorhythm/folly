@@ -138,6 +138,12 @@ void onlyHere() {
         if (k == Key::Play) {
             ok(r.tp.playing, "PLAY plays the song");
             ok(theirs(knock(r, {{0, 0}, {300, 0}})).empty(), "and it does not answer over a song");
+            ok(r.ui->onKnock(), "and the page stays");
+            gfx::KnockScene before, after;
+            r.ui->knockScene(before);
+            knock(r, {{0, 1}}, 100);
+            r.ui->knockScene(after);
+            ok(after.hits == before.hits + 1 && after.ringMs[0] < 200, "and a lane key still lights your side of the water");
         }
     }
     Rig r;

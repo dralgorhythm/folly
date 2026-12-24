@@ -41,6 +41,9 @@ class ModeController {
 
     // How far apart a knob's values sit on its travel, 0..1 (Ui::knobPlace's `stop`), for a knob whose cell has a bar, or whose `place` does not say it (an
     // octave is twelve of the 48). True: `g` says it. False: not this controller's knob, Ui's shared switch has it (none: 0).
+    // A knob of this mode's own that takes only which way it is turned: a click worth several is that many of them (Ui::stepped, which answers for the
+    // shared knobs and the sound pages itself).
+    virtual bool clicks(const Bind& b) const { (void)b; return false; }
     virtual bool gap(const Bind& b, float& g) const { (void)b; (void)g; return false; }
 
     // The knob's value bar 0..1 for Ui::knobPlace, without building the cell (hit on every web knob-drag), for this mode's bespoke knobs whose cell carries

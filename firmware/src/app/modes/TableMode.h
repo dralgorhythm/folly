@@ -23,6 +23,7 @@ class TableMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
+    bool clicks(const Bind& b) const override { return b.id == HandCard; }
     bool key(Key k) override;
 
     void pick(int slot) { cursor_ = (uint8_t)slot; }   // (its lane key was pressed: OK and CLEAR are about that card now)

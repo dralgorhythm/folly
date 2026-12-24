@@ -37,6 +37,7 @@ class RowMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
+    bool clicks(const Bind& b) const override { return b.id == StarterPick || b.id == SlotKit; }
     bool key(Key k) override;
     int round() const;              // the Round the song is, as it was dealt; 0: it is none, or has been edited since
 
