@@ -12,6 +12,6 @@
 #define DBOY_RIDE 0    // a lane reads its steps in a World's order (worlds/World.h `ride`), staged (docs/board_checks/ride.md)
 #endif
 #ifndef DBOY_HOUSE
-#define DBOY_HOUSE 0   // STEP as a house (gfx/pages/House.cpp, app/modes/StepHouse.cpp), staged (docs/board_checks/house.md)
+#define DBOY_HOUSE 1   // STEP as a house (gfx/pages/House.cpp, app/modes/StepHouse.cpp), staged (docs/board_checks/house.md)
 #endif
 #define DBOY_PORCH (DBOY_KNOCK && DBOY_FINDS)   // what the shore shows once everything is found: it takes both

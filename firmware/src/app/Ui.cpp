@@ -734,7 +734,11 @@ Place Ui::place() const {   // its row's in FOLLY_MODES; a sound page's is its p
 
 int Ui::face() const {
     const Place p = place();
+#if DBOY_HOUSE
+    if (p == Place::Step) return stepMode_.sub();
+#else
     if (p == Place::Step) return stepMode_.sub() == 0 ? 0 : stepMode_.sub() == 2 ? 1 : 2;
+#endif
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Fx) return slotPages_.place();     // the lane's three places
     if (p == Place::Mix) return mixerMode_.face();     // MIX, then the pages beside it

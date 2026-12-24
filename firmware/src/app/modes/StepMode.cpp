@@ -279,8 +279,12 @@ bool StepMode::key(Key k) {
 
 // The faces in the panel map's order (Views.cpp): STEPS, TRACKER, CHORD (a sampler lane: SAMPLES). sub_ keeps its old numbers (the web state reads them).
 void StepMode::setFace(int f) {
+#if DBOY_HOUSE
+    sub_ = f;   // STEPS, NOTES
+#else
     sub_ = f == 0 ? 0 : f == 1 ? 2 : 1;
     if (sub_ == 2) enter();
+#endif
     p_.dirty();
 }
 
