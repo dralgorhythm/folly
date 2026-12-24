@@ -172,6 +172,7 @@ class Ui : public Panel, public ViewSource {
 #if DBOY_RIDE
     uint8_t worldLoud(int slot) const override;
     int handsOn() const;   // the slot whose World has the lane keys now (worlds/World.h HANDS), -1: none
+    bool handLights(uint16_t& keys) const;   // the lights it gives them. False: the keys are not its own now
     bool plays() const override { return tp_.playing; }
 #endif
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }

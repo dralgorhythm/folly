@@ -4,7 +4,7 @@ only the main loop runs) behind the firmware image, and checks it.
 
     tools/pack_image.py ELF            the build runs this: adds it, packed, to the end of the .bin beside ELF, and fails if that is more than the flash
     tools/pack_image.py ELF --check    fails when an interrupt can reach packed code or a packed table (it may cut in before the unpacking, and must not
-                                       wait for SDRAM), or a static constructor or what main() calls before the unpacking can, or when those call a function that runs from ITCM (it is packed too, and copied there), when
+                                       wait for SDRAM), or a static constructor or what main() calls before the unpacking can (these may not read a table of RAM_D1 either, which is packed too, and copied there), or when those call a function that runs from ITCM (it is packed too, and copied there), when
                                        packed code is called through a pointer that CALLED does not explain, and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
                                        but what the linker made, or the memory protection unit does not guard exactly that part (needs `pip install unicorn`). Fails too when more than HELD_MOST bytes of packed code can run while the audio
                                        is held once (app::AudioHold), and names it. Warns when its part of the SDRAM is nearly full
@@ -52,9 +52,9 @@ def symbols(elf):
 
 
 def content(elf):
-    """What is unpacked, as the linker made it: from _siitcm on the code for ITCM, then .packed."""
+    """What is unpacked, as the linker made it: from _siitcm on the code for ITCM and the tables for RAM_D1, then .packed."""
     with tempfile.NamedTemporaryFile() as f:
-        subprocess.run([os.environ.get("OBJCOPY", "arm-none-eabi-objcopy"), "-O", "binary", "-j", ".itcm", "-j", ".packed", elf, f.name], check=True)
+        subprocess.run([os.environ.get("OBJCOPY", "arm-none-eabi-objcopy"), "-O", "binary", "-j", ".itcm", "-j", ".tables", "-j", ".packed", elf, f.name], check=True)
         return open(f.name, "rb").read()
 
 
@@ -120,8 +120,15 @@ PRESETS = r"^_ZN7engines\d+\w+8kPresetsE$"   # an engine's presets: its row hold
 READS_PRESETS = r"^engines::presetValues\("
 
 
+def fast_tables(elf, at):
+    """(where the tables for RAM_D1 stand there, what the linker put into them)"""
+    size = at["_etables"] - at["_stables"]
+    return at["_stables"], content(elf)[at["_eitcm"] - at["_sitcm"]:][:size]
+
+
 def reached(elf):
-    """([an interrupt's way into the packed code it may not run], [the way to a call through a pointer that nobody has named], [(function an interrupt runs, the packed table it names, itself or through a table in flash)]).
+    """([an interrupt's way into the packed code it may not run], [the way to a call through a pointer that nobody has named], [(function an interrupt runs, the packed table it names, itself or through another table)]).
+    A table of RAM_D1 is one the sound's interrupts may read, and nothing that may run before the unpacking.
     The sound's own interrupts may run what platform/packed_sound*.ld packs, and nothing else of it; the others none."""
     image = stack_check.Image(elf)
     image.link()
@@ -144,6 +151,7 @@ def reached(elf):
                         todo.append(t)
     early = {f: (n,) for f, n in image.name.items() if re.search(EARLY, n)} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
     follow({f: w for f, w in early.items() if not re.search(SOUND, image.name[f])}, lambda t: False)   # (first: what these reach, the sound may not excuse)
+    first = set(way)
     known = "|".join([ST_CALLS] + [who for who, _ in stack_check.CALLS])
     blind = [w for f, w in way.items() if f in image.pointer and not re.search(known, image.name[f])]
     follow(early, sounds)
@@ -152,12 +160,13 @@ def reached(elf):
         sys.exit("FAIL no engines::presetValues in the image: tools/pack_image.py (READS_PRESETS) lets an engine's row hold packed presets as that alone reads them")
     code += [way[f] for f in way if re.search(READS_PRESETS, image.name[f])]
     held = tables(elf)
+    fast = {a: n for n, a in at.items() if at["_stables"] <= a < at["_etables"] and n != "_stables"}
     found, seen = set(), set()
-    todo = [(f, a) for f, a in named(elf) if f in way and (f, a) != (at[UNPACK], at["_siitcm"])]   # (where it writes to)
+    todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], at["_stables"], at["_etables"]))]   # (where it writes to)
     while todo:
         f, a = todo.pop()
-        if a in table:
-            found.add((image.name[f], table[a]))
+        if a in table or a in fast and f in first:
+            found.add((image.name[f], table.get(a) or fast[a]))
         elif (f, a) not in seen:
             seen.add((f, a))
             todo += [(f, b) for b in held.get(a, ()) if not re.search(PRESETS, table.get(b, ""))]
@@ -167,7 +176,7 @@ def reached(elf):
 def handed(elf):
     """{what holds the address of a packed function (a table, a virtual table, a function that hands it on): every such function}"""
     at, image, packed = symbols(elf), open(os.path.splitext(elf)[0] + ".bin", "rb").read(), content(elf)
-    parts = (at["g_pfnVectors"], image), (at["_sdata"], image[at["_sidata"] - at["g_pfnVectors"]:][:at["_edata"] - at["_sdata"]]), (at["_siitcm"], packed)
+    parts = fast_tables(elf, at), (at["g_pfnVectors"], image), (at["_sdata"], image[at["_sidata"] - at["g_pfnVectors"]:][:at["_edata"] - at["_sdata"]]), (at["_siitcm"], packed)
     lines = subprocess.run(["arm-none-eabi-readelf", "-sWC", elf], capture_output=True, text=True, check=True).stdout.splitlines()
     rows = [(int(m[1], 16), int(m[2], 0), m[3], m[4]) for l in lines if (m := re.match(r"\s*\d+: (\w{8})\s+(\w+) (FUNC|OBJECT)\s+\w+\s+\w+\s+\w+ (.+)", l))]
     function = {a: n for a, _, kind, n in rows if kind == "FUNC"}
@@ -248,14 +257,16 @@ def before(elf):
 
 
 def tables(elf):
-    """{a table in flash, by where it starts and, when no other starts there, where it ends or the word before it (a loop may name only that): the addresses it holds}"""
-    image, base = open(os.path.splitext(elf)[0] + ".bin", "rb").read(), symbols(elf)["g_pfnVectors"]
+    """{a table in flash or RAM_D1, by where it starts and, when no other starts there, where it ends or the word before it (a loop may name only that): the addresses it holds}"""
+    at = symbols(elf)
+    parts = (at["g_pfnVectors"], open(os.path.splitext(elf)[0] + ".bin", "rb").read()), fast_tables(elf, at)
     held, ends, ahead = {}, {}, {}
     for line in subprocess.run(["arm-none-eabi-nm", "-S", elf], capture_output=True, text=True, check=True).stdout.splitlines():
         if m := re.match(r"([0-9a-f]{8}) ([0-9a-f]{8}) [RrVu] ", line):
-            at, size = int(m[1], 16), int(m[2], 16)
-            if base <= at < base + len(image):
-                held[at] = ends[at + size] = ahead[at - 4] = {struct.unpack_from("<I", image, p - base)[0] for p in range(at + 3 & ~3, at + size - 3, 4)}
+            a, size = int(m[1], 16), int(m[2], 16)
+            for base, image in parts:
+                if base <= a < base + len(image):
+                    held[a] = ends[a + size] = ahead[a - 4] = {struct.unpack_from("<I", image, p - base)[0] for p in range(a + 3 & ~3, a + size - 3, 4)}
     return ahead | ends | held
 
 
@@ -270,7 +281,7 @@ def named(elf):
 
 
 def unpacked(elf):
-    """(what the firmware's own unpacking leaves in SDRAM, nothing if ITCM has something else; instructions it took; the two registers of the MPU region it sets last)"""
+    """(what the firmware's own unpacking leaves in SDRAM, nothing if ITCM or RAM_D1 has something else; instructions it took; the two registers of the MPU region it sets last)"""
     import unicorn as u
     from unicorn import arm_const as r
     at = symbols(elf)
@@ -284,14 +295,15 @@ def unpacked(elf):
     mu.hook_add(u.UC_HOOK_BLOCK, lambda _uc, _at, size, _: ran.__setitem__(0, ran[0] + size))
     stop = at["Error_Handler"] & ~1   # what it calls when the checksum is wrong
     mu.hook_add(u.UC_HOOK_CODE, lambda uc, *_: uc.emu_stop(), begin=stop, end=stop)
-    back = 0x24000000   # it returns here, and the run ends
+    back = 0x24050000   # it returns here (behind RAM_D1's 320 KB), and the run ends
     mu.reg_write(r.UC_ARM_REG_SP, STACK)
     mu.reg_write(r.UC_ARM_REG_LR, back | 1)
     mu.emu_start(at[UNPACK] | 1, back, timeout=STUCK)
     if mu.reg_read(r.UC_ARM_REG_PC) != back:
         return b"", ran[0], (0, 0)
-    got, itcm = bytes(mu.mem_read(at["_siitcm"], at["_epacked"] - at["_siitcm"])), bytes(mu.mem_read(at["_sitcm"], at["_eitcm"] - at["_sitcm"]))
-    return got if got.startswith(itcm) else b"", ran[0], tuple(struct.unpack("<I", mu.mem_read(a, 4))[0] for a in (MPU_RBAR, MPU_RASR))
+    got = bytes(mu.mem_read(at["_siitcm"], at["_epacked"] - at["_siitcm"]))
+    copied = b"".join(mu.mem_read(at[a], at[b] - at[a]) for a, b in (("_sitcm", "_eitcm"), ("_stables", "_etables")))
+    return got if got.startswith(copied) else b"", ran[0], tuple(struct.unpack("<I", mu.mem_read(a, 4))[0] for a in (MPU_RBAR, MPU_RASR))
 
 
 def sealed(rbar, rasr):
@@ -329,7 +341,7 @@ def check(elf):
         print("Say whom it can call in CALLS (tools/stack_check.py), so that the way is followed.")
         return 1
     if code or read:
-        print("Take it out of .packed (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_*.ld).")
+        print("Take it out of .packed or .tables (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_*.ld).")
         return 1
     sounds = lambda a: at["_spacked_sound"] <= a < at["_epacked_sound"]
     unasked = [(n, f) for n, fs in sorted(handed(elf).items()) if not any(re.search(who, n) for who, _ in CALLED)
