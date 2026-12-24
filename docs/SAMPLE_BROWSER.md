@@ -51,6 +51,10 @@ A sample's role comes from its folder's `TAGS.TXT` (one line a file: name, role,
 takes, so a folder's files play equally loud; `tools/sample_prep.py` and `tools/sample_pack.py` write it), else from the last word of the folder's name (`KICK`,
 `ATTIC SNARE`; plurals and other words for a role count too, `Hats`, `HIHAT`, `CLAP`). A BASS, CHORD, LEAD or PAD sample tagged with a root plays tuned to the song's key, the nearer way; drums play as they are.
 
+A sample put on a lane gives the lane its role, as a preset does: at once with OK, or once the sample knob rests (a sample tried under TEMP, or in a take, gives
+none). One UNDO takes both back. A sample with no role (a break, a voice, your own take) leaves a drum lane's role alone; on a lane that followed the key or the
+chord for the sample before it the lane has no role from then on, so it plays as recorded. PITCH on KEY or CHORD makes it follow again.
+
 ## Previews
 
 A preview reads the card, tens of milliseconds, and the panel waits for it. A slow turn is heard at every click. A fast turn is heard at its first click and then

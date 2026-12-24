@@ -57,7 +57,9 @@ void RecordMode::keepTake(bool toLane) {
     const int li = p_.curLaneIndex();
     if (toLane) {   // three bars, as the screen says: a lane with a synth on it becomes a sampler (UNDO brings the synth back)
         if (!p_.isSamplerPart(li)) p_.switchEngine(li, true);
+        const int was = p_.laneSample(li);
         p_.setLaneSample(li, n);
+        p_.sampleGivesRole(li, was);
     }
     if (const ToastMsg why = p_.recSession().saveNote()) p_.say(why);   // (kept in memory, not on the card: that matters more than where)
     else if (toLane) p_.say(Toast::ToLane, name, li + 1);

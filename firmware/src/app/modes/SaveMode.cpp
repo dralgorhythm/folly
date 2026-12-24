@@ -111,9 +111,9 @@ void SaveMode::open() {
     edited_ = false;
     cur_ = 0;
     armUntil_ = 0;
-    // ROLE: the loaded preset's, else the one BROWSE was filtered on, else BASS
+    // ROLE: the lane's, else the loaded preset's, else the one BROWSE was filtered on, else BASS
     const int browseCat = p_.browseCat();
-    const int own = presetExists(src) ? soundRoleIndex(presetRole(src)) : -1;
+    const int lane = soundRoleIndex(p_.sound().role), own = lane >= 0 ? lane : presetExists(src) ? soundRoleIndex(presetRole(src)) : -1;
     cat_ = own >= 0 ? own : browseCat > 0 ? browseCat - 1 : soundRoleIndex((int)Role::Bass);
     initName();
     openedAt_ = p_.clock().nowMs();
@@ -198,6 +198,7 @@ void SaveMode::commit() {
         case PresetSave::Ok: {
             const int part = p_.curSound();
             p_.project().sounds[part].preset = (int16_t)id;
+            p_.giveRole(part, rec.role);
             p_.undoing().beside.loaded[part] = (int16_t)id;
 #if DBOY_FINDS
             p_.soundKept(part);

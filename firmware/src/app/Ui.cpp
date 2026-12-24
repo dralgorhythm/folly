@@ -3045,6 +3045,7 @@ void Ui::tick() {
         refreshIdle(pj_, busy);
         refreshSlices();
         refreshLoops();
+        if (!undo_.away() && !taking()) sampleRests();   // (under TEMP and in a take the sample goes home)
     }
 }
 
