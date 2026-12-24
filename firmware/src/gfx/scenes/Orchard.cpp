@@ -63,7 +63,8 @@ float rateOf(int speed, float share) {
 }
 
 // How long the petals are at each of the record's places, and which petal lies there (1..: a neighbour has another number). Played it is one for each eighth, in a catch one for each slice
-void petals(const State& s, const Stutter& to, float tops[kPlaces + 1], uint8_t which[kPlaces]) {
+// `sunk`: how many steps of colour FADE has taken from it, 0..2
+void petals(const State& s, const Stutter& to, float tops[kPlaces + 1], uint8_t which[kPlaces], uint8_t sunk[kPlaces]) {
     // what each catch holds is as loud as the loudest in it: it is one thing again and again
     uint8_t most[kBeats] = {};
     int loudest = 110;   // a quiet lane's petals are as long as a loud one's
@@ -81,11 +82,14 @@ void petals(const State& s, const Stutter& to, float tops[kPlaces + 1], uint8_t 
         const int eighth = (int)two, first = 2 * eighth % kSteps, loud = s.loud[first] > s.loud[first + 1] ? s.loud[first] : s.loud[first + 1];
         const float open = (float)loud * whole * petal(two - (float)eighth, false);
         which[i] = (uint8_t)(1 + eighth);
+        sunk[i] = 0;
         float top = open;
         if (s.held[i]) {
             const float round = floorf(b / to.every), in = fmaxf(b - to.every * round - (to.every - s.length), 0.0f), k = floorf(in / s.size + 1e-3f), u = unit(in / s.size - k);
             const float left = expf(k * logf(1.0f - 0.65f * s.fade));
-            const float again = fmaxf((float)most[(int)round % rounds] * whole, 0.35f) * left * (1.0f - deep * (1.0f - petal(u, to.speed == 2)));   // count-ok: BACK
+            sunk[i] = left > 0.7f ? 0 : left > 0.35f ? 1 : 2;   // count-ok: steps of colour
+            const float again = fmaxf(fmaxf((float)most[(int)round % rounds] * whole, 0.35f) * left, 0.16f) * (   // (one that has gone silent leaves a stub)
+                1.0f - deep * (1.0f - petal(u, to.speed == 2)));   // count-ok: BACK
             if (s.held[i] > 127) which[i] = (uint8_t)(64 + (int)k % 128);
             top += (again - open) * (float)s.held[i] * (1.0f / 255.0f);
         }
@@ -96,8 +100,8 @@ void petals(const State& s, const Stutter& to, float tops[kPlaces + 1], uint8_t 
 
 void press(const State& s, const Stutter& to, uint8_t* px) {
     float tops[kPlaces + 1];
-    uint8_t which[kPlaces];
-    petals(s, to, tops, which);
+    uint8_t which[kPlaces], sunk[kPlaces];
+    petals(s, to, tops, which, sunk);
     const float from = wrapped(s.turned, 1.0f);
     uint8_t* const inks = gInks.px();
     uint8_t* const own = inks + kSheetW * kHigh;
@@ -121,7 +125,7 @@ void press(const State& s, const Stutter& to, uint8_t* px) {
             const int i = (int)at & (kPlaces - 1);
             const float top = tops[i] + (at - floorf(at)) * (tops[i + 1] - tops[i]), shine = fabsf(wrapped(a - 0.147f + 0.25f, 0.5f) - 0.25f);
             const bool held = s.held[i] > 127, now = held && (int)((float)s.beat[i] * (1.0f / 256.0f) / to.every) == s.caught;
-            if (d > kFirst && d < top) own[y * kSheetW + x] = which[i], ink = d < fminf(kFirst + 0.35f * (top - kFirst), 0.52f) ? (now ? NOW_IN : OPEN_IN) : d > kFirst + 0.70f * (top - kFirst) ? (now ? NOW_EDGE : held ? HELD_EDGE : OPEN_EDGE) : now ? NOW : held ? HELD : OPEN;
+            if (d > kFirst && d < top) own[y * kSheetW + x] = which[i], ink = sunk[i] > 1 || d < fminf(kFirst + 0.35f * (top - kFirst), 0.52f) ? (now ? NOW_IN : OPEN_IN) : !sunk[i] && d > kFirst + 0.70f * (top - kFirst) ? (now ? NOW_EDGE : held ? HELD_EDGE : OPEN_EDGE) : now ? NOW : held ? HELD : OPEN;
             else if (d > 0.955f) ink = held ? (now ? NOW : HELD) : RIM;   // (a strip of tape round the edge where a catch is)
             else ink = shine < 0.010f ? SHEEN : shine < 0.020f || (int)(d * 22.0f) % 3 == 0 ? GROOVE : DISC;   // count-ok: a groove every so far
         }
@@ -179,9 +183,8 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     }
     const float most = 0.0085f * frames, hand = fmaxf(-most, fminf(most, s.nudge));
     s.nudge -= hand;
-    s.turned += hand;
-    // the needle writes: which beats now lie where it has been
-    const float turn = gone / s.perTurn * (down ? rateOf(to.speed, to.share) : 1.0f);
+    // the needle writes: which beats now lie where it has been, the hand's turn with them, or what it skipped would stand between the new petals like a comb
+    const float turn = hand + gone / s.perTurn * (down ? rateOf(to.speed, to.share) : 1.0f);
     const int over = (int)(fabsf(turn) * (float)kPlaces) + 1;
     for (int i = 0; i <= over && gone > 0.0f; ++i) {
         const float u = (float)i / (float)over, b = wrapped(was + u * gone, (float)kBeats);
@@ -238,7 +241,7 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     const float now = fmaxf(s.glow, s.lit) * s.wet, held = s.lit * s.wet;
     const auto bright = [](uint32_t to_, uint32_t from, float q) { return mix(to_, from, nearest(8.0f * q) * 255 / 8); };   // count-ok: in eighths
     const uint32_t shine = mix(mix(0xfffae2, lane, 140), 0xd67038, nearest(255.0f * s.tone));   // (white tips would be a saw)
-    const uint32_t inks[kInks] = {0, 0, 0, 0, 0x0e0c12, 0x1a1a24, 0x242430, 0x42424e, 0x34364a, 0xd6c496, 0x964634, bright(lane, plain, held), bright(shine, edge, held), plain, edge, mix(plain, 0x1a1a24, 150)};
+    const uint32_t inks[kInks] = {0, 0, 0, 0, 0x0e0c12, 0x1a1a24, 0x242430, 0x42424e, 0x34364a, 0xd6c496, 0x964634, bright(lane, plain, held), bright(shine, edge, held), plain, bright(shine, edge, held), mix(plain, 0x1a1a24, 150)};
     r.live = true;
     ++r.hash;   // another picture
     for (int i = 0; i < kInks; ++i) r.pal[i] = rgb565(inks[i]);
