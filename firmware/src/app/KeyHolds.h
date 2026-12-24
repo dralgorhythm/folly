@@ -1,0 +1,36 @@
+#pragma once
+// What the panel remembers while keys are held (Ui's holds_): the knob key, L, a page key that borrowed its page, a verb (C, P, the small
+// ring, the dot), and what each has done since it went down. The times are the clock's, in ms. app/KeyFeel.h has how long each hold waits;
+// app/UiKeys.cpp reads and writes all of it.
+#include <stdint.h>
+
+#include "app/PanelState.h"
+
+namespace app {
+
+struct PageSpot {                             // a page as it was: its face, the lock that was open (the step cursor stays where the player left it)
+    Mode mode = Mode::Play;
+    int page = 0, face = 0, sel = 0, lockPat = 0, lockIdx = 0;
+    bool lock = false;
+};
+struct KeyHolds {
+    uint32_t knobAt = 0, groundsAt = 0, deckAt = 0;
+    int page = 0, soundPage = 0;      // where the knob key went down; the page L left
+    Mode mode = Mode::Play;
+    bool used = false, opened = false;   // something else was touched while the knob key was down; it opened the level above
+    bool grounds = false, homeWaits = false, typed = false, shown = false;   // L is held; HOME comes when it is let go; a Ground was chosen
+    PageSpot back, from, fromBack;           // where a page key goes back to; what a held page key covers
+    Key borrow = Key::Count, verb = Key::Count;   // a page key held that opened its page; C, P, the small ring or the dot held
+    bool borrowUsed = false, verbUsed = false, onLane = false;   // something was used meanwhile; the verb works on a lane key's lane now
+    uint32_t borrowAt = 0, groundAt = 0;
+    int8_t rolled = -1;                  // a lane key that went down right after L, C, P, the small ring or the dot
+    int8_t spent = -1;                   // the knob that was turning when a borrowed page went
+    uint32_t spentAt = 0, verbAt = 0;
+    bool verbDid = false;                // the held verb has worked on a lane
+    int8_t clearLane = -1;               // the lane the small ring cleared last
+    uint8_t homed = 0;                   // the knobs put back to their start in this hold, a bit each
+    bool groundAsked = false;
+    int groundAsk = 0;                   // ... which
+};
+
+}  // namespace app
