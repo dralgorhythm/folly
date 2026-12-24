@@ -43,7 +43,10 @@ struct NoteStart {
     int8_t toRoot = 0;     // (beside `value`: one store clears both)
     float vel01;
     int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
-    uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
+    uint8_t sliceRev;      // HIT_FLIPPED: this hit plays its slice the other way round (RND REV); HIT_LOOP_BACK
+#if DBOY_RIDE
+    uint8_t sliceAt = 0;   // where in its loop it starts, in kLoopParts: a jump into the middle of a slice. 0: at its own start
+#endif
     core::Tick tick;       // when it falls in musical time, ticks since PLAY (C1): what the hit list pins. A strum's notes share their step's
     uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
     // The step's sound locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: none (X03c: a queued start carries no
@@ -235,24 +238,30 @@ class Sequencer {
     int laneSample(int li) const { return pj_.sounds[li].params[0]; }
     int laneSlice(int li, int i) const { return pj_.sounds[li].params[lanePageIndex(PG_SLC) * kParamsPerPage + i]; }   // the SLICE page knob i
 #if DBOY_RIDE
-    // RIDE (C2, worlds/World.h; app/SequencerRide.cpp): the step a riding lane li reads on the line at `place`, for the clock's own, `clock`. `k`: 0 this line, 1 the next.
+    // RIDE (C2, worlds/World.h; app/SequencerRide.cpp): the step a riding lane li reads on the line at `place`, instead of the clock's own. `k`: 0 this line, 1 the next.
     // This line may begin a held piece with nothing of the lane's in it (kRideHeld): then the first step of that beat that is one
     uint16_t ride_[cap::kWorldSlots][2] = {};   // each slot's answer for this line and the next (0: as written)
     static constexpr int kTwice = 2;   // kRideTwice, as a roll
     static constexpr uint16_t kPlayedAgain = 1u << kLanes;
     uint16_t rode_ = 0;                // the lanes that read this line so, a bit each, and kPlayedAgain once it has been
     uint8_t ridePat_ = 0;              // ... and the Ground it is in
-    int ridden(int li, uint32_t place, int clock, int k, const Phrase* ph);   // `ph`: a phrase lane's
+    static constexpr int16_t kNowhere = -1, kLoopTurned = 0x1000;
+    int16_t loopNext_[cap::kLanes] = {};   // a loop in SYNC aboard: the step of it the next line goes straight on with (+ kLoopTurned: backwards)
+    uint16_t twice_ = 0;               // ... whose step, as they read it last, plays again half a step later (kRideTwice)
+    int ridden(int li, uint32_t place, int k, const Phrase* ph);   // `ph`: a phrase lane's
+    uint32_t ridersOf(int s) const;
     // HANDS: the lane keys down on each slot's page, and what waits for the next line
     struct Fingers {
         uint32_t down = 0;   // as worlds::Hand::keys
-        uint32_t keys = 0;   // ... to be held from the line on,
+        uint32_t keys = 0;   // ... to be held from the line on, if `due` (with none down: let go again before it came, one turn)
         bool due = false;
-        bool up = false;     // ... and let go again before it came: one turn
+        bool fresh = false, tap = false;   // one of them went down since the last line; the hold that is on began with one that did
+        worlds::Hand was;    // the hold before this line's, for when two doors are let go together
     };
     Fingers fingers_[cap::kWorldSlots];
     uint8_t again_ = 0;   // the slots whose riders play the line just gone again, a bit each
     void askRide(core::Tick line);
+    void handsAtPlay();
     void handKey(const LiveHit& h, uint64_t at);
     void takeHand(int s, core::Tick line);
     void rideAgain(uint32_t nowMs);
@@ -339,6 +348,7 @@ class Sequencer {
     int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
 
     void step(uint32_t nowMs);
+    void stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, uint32_t nowMs);
     void readEarly(int li, int j, int mode, core::TickPos line, int micro, uint32_t place, uint32_t g, bool fill, bool carded, uint32_t nowMs);
     void rereadNext(uint32_t nowMs);   // lanes in tp_.reread: their next step, read again
     void playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs);   // place: the step's place in the Ground

@@ -2,8 +2,7 @@
 // replacement, instructions 2-way) in front of SDRAM, AXI SRAM and flash, with DTCM and ITCM free, and keeps a running total of cycles: so
 // much an instruction, so much a line fetched. The probe reads that total by calling boardClock(), whose literal this rewrites.
 //
-//   boardmem.so,clock=ADDR,mark=ADDR,itcm0=ADDR,itcm1=ADDR[,slow0=ADDR,slow1=ADDR][,cold=1][,<kind>=CYCLES...][,from=N,to=N,log=FILE[,only=FILE]]
-//     slow0, slow1: code that runs from SDRAM, a line of it at sdram.load's price (kind sdram.code), and one of the constants behind it the same (sdram.load)
+//   boardmem.so,clock=ADDR,mark=ADDR,itcm0=ADDR,itcm1=ADDR[,cold=1][,<kind>=CYCLES...][,from=N,to=N,log=FILE[,only=FILE]]
 //     cold: every block starts with an empty instruction cache, as if the main loop had run all of its own code in between: the most it can take
 //     mark: a function the probe calls before each block. from, to, log: write what blocks N..N fetched and ran, a line each: "<pc> <address> <kind> <times>".
 //     only: of those blocks, the ones whose numbers FILE holds
@@ -34,8 +33,8 @@ uint64_t qemu_plugin_insn_vaddr(const struct qemu_plugin_insn*);
 void* qemu_plugin_insn_haddr(const struct qemu_plugin_insn*);
 _Bool qemu_plugin_mem_is_store(uint32_t);
 
-enum { INSN, SD_LOAD, SD_STORE, SD_BACK, AXI_LOAD, AXI_STORE, FLASH, SD_CODE, KINDS };   // SD_BACK: a changed line written back to SDRAM
-static const char* const kNames[KINDS] = {"insn", "sdram.load", "sdram.store", "sdram.back", "axi.load", "axi.store", "flash", "sdram.code"};
+enum { INSN, SD_LOAD, SD_STORE, SD_BACK, AXI_LOAD, AXI_STORE, FLASH, KINDS };   // SD_BACK: a changed line written back to SDRAM
+static const char* const kNames[KINDS] = {"insn", "sdram.load", "sdram.store", "sdram.back", "axi.load", "axi.store", "flash"};
 static double cycles[KINDS];
 static double total;
 
@@ -43,7 +42,7 @@ enum { LINE_BITS = 5, DSETS = 256, DWAYS = 4, ISETS = 512, IWAYS = 2, SDRAM = 0x
 static uint32_t dtag[DSETS][DWAYS], itag[ISETS][IWAYS];   // a line's number + 1; 0: empty
 static uint8_t dirty[DSETS][DWAYS], oldest[ISETS];
 static uint32_t dice = 1;
-static uint32_t clockAt, markAt, itcm0, itcm1, slow0, slow1, cold;
+static uint32_t clockAt, markAt, itcm0, itcm1, cold;
 static uint32_t* clockWord;
 
 enum { SEEN = 1 << 18 };
@@ -76,7 +75,7 @@ static void onClock(unsigned cpu, void* p) { *clockWord = (uint32_t)(uint64_t)to
 static void onMemory(unsigned cpu, uint32_t info, uint64_t address, void* pc) {
     const uint32_t a = (uint32_t)address;
     if (a >= PERIPHERALS || (a >= DTCM && a < DTCM_END) || (a >= clockAt && a < clockAt + 16)) return;
-    const int store = qemu_plugin_mem_is_store(info), sdram = a >= SDRAM || (a >= slow0 && a < slow1);   // (a constant behind packed code is read from where the code is)
+    const int store = qemu_plugin_mem_is_store(info), sdram = a >= SDRAM;
     const uint32_t line = a >> LINE_BITS, set = line % DSETS;
     int way = -1;
     for (int k = 0; k < DWAYS; ++k) {
@@ -104,7 +103,7 @@ static void onRun(unsigned cpu, void* p) {
         if (itag[set][0] == line + 1 || itag[set][1] == line + 1) continue;
         itag[set][oldest[set]] = line + 1;
         oldest[set] ^= 1;
-        fetched(r->at[i], line, r->at[i] >= slow0 && r->at[i] < slow1 ? SD_CODE : FLASH);
+        fetched(r->at[i], line, FLASH);
     }
 }
 
@@ -147,8 +146,6 @@ EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_t* info, int
         else if (!strcmp(argv[i], "mark")) markAt = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "itcm0")) itcm0 = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "itcm1")) itcm1 = strtoul(v, 0, 16);
-        else if (!strcmp(argv[i], "slow0")) slow0 = strtoul(v, 0, 16);
-        else if (!strcmp(argv[i], "slow1")) slow1 = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "cold")) cold = atoi(v);
         else if (!strcmp(argv[i], "from")) from = atoi(v);
         else if (!strcmp(argv[i], "to")) to = atoi(v);
@@ -167,7 +164,6 @@ EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_t* info, int
             cycles[k] = atof(v);
         }
     }
-    cycles[SD_CODE] = cycles[SD_LOAD];
     qemu_plugin_register_vcpu_tb_trans_cb(id, onTranslate);
     qemu_plugin_register_atexit_cb(id, onExit, 0);
     return 0;

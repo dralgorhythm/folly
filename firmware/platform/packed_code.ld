@@ -54,6 +54,15 @@
     */src/audio/Instrument.cpp.*(.text._ZN5audio10Instrument4init*)
     */src/fx/FxSection.cpp.*(.text._ZN2fx9FxSection4init*)
     */Oversampler.cpp.*(.text._ZN7nemesis3dsp11Oversampler7prepare*)
+    /* What the effects, the sampler and the lanes are set up with, once at start. */
+    */src/fx/*(.text._ZN2fx*7prepareEf .text._ZN2fx*7prepareEfPsi)
+    */ReverbCore.cpp.*(.text._ZN7nemesis3dsp10ReverbCore7prepare* .text._ZN7nemesis3dsp10ReverbCore7Allpass7prepare*)
+    */src/audio/Sampler.cpp.*(.text._ZN5audio7Sampler4init* .text._ZN5audio11SamplerPool4init*)
+    */src/audio/EngineLanes.cpp.*(.text._ZN5audio11EngineLanes4init*)
+    */src/fx/lane/*(.text._ZN2fx4lane*4initE*)
+    /* FINDS and the knock: they look at what the player did, once a pass of the main loop. */
+    */src/app/Finds.cpp.*(.text .text.* .rodata.*9kFindRowsE)
+    */src/app/Knock.cpp.*(.text .text.*)
     */src/board/Diag.cpp.*(.text._ZN5board10formatDiag* .text._ZN5board8showDiag* .text._ZN5board10knobReport* .text._ZN5board13writeDiagFile*)
     /* What a page's knobs say, and what one press or the start-up runs. Passed on K12. Not Undo.cpp, Starters.cpp, Take.cpp or CardTable::trade:
        nearly all of each runs while the audio is held (undo alone 5.5 KB). */
@@ -67,7 +76,7 @@
     */src/app/Clipboard.cpp.*(.text .text.*)
     */src/app/HotSet.cpp.*(.text .text.*)
     */src/gfx/FontBits.cpp.*(.text .text.*)
-    */src/app/Model.cpp.*(.text._ZN3app3v109turnSteps* .text._ZN3app3v1011samplesUsed* .text._ZN3app3v1011makeProject* .text._ZN3app3v109makeSound*
+    */src/app/Model.cpp.*(.text._ZN3app3v109turnSteps* .text._ZN3app3v1011riddenPlace* .text._ZN3app3v109rideAsked* .text._ZN3app3v1011samplesUsed* .text._ZN3app3v1011makeProject* .text._ZN3app3v109makeSound*
                           .text._ZN3app3v1010loopFitFor* .text._ZN3app3v109barsToFit* .text._ZN3app3v109groundFit* .text._ZN3app3v1011phraseInUse*
                           .text._ZN3app3v1010sendsInUse* .text._ZN3app3v1010spreadHits* .text._ZN3app3v1011laneToSteps*
                           .text._ZN3app3v1011sliceMapFor* .text._ZN3app3v1020clearLaneEngineLocks* .text._ZN3app3v1011lanePlaysOn*

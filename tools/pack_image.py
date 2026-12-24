@@ -33,6 +33,7 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^(gfx::kModeViews|gfx::.*::kScenes|gfx::page::kFinds[A-Z]\w+|gfx::page::.*::kPlaces|views::k\w+|app::leds::kLedRows)$|^gfx::samplerScene\(", "a page as it is drawn, and the lamps: the main loop"),
     (r"^worlds::\w+::kDesc$", "draw and face: a page. (The audio interrupt calls start and tick, and those CALLS in tools/stack_check.py follows)"),
     (r"^vtable for app::(Ui|\w+Mode|MixPages|SlotPages|TheatreKnobs)$|^app::kBindDescs$", "the main loop: nothing in audio/, app/Sequencer or app/Performers holds a Panel, a ViewSource, a mode or a Bind"),
+    (r"^app::kFindRows$", "Finds::tick, which only the panel calls (app/UiFinds.cpp): the main loop"),
     (r"^vtable for app::.*::Collector$", "a NoteSink, as the instrument is, but given only to the sequencer that writeSongMidi makes for itself"),
     (r"^vtable for (app|audio)::.*(Counter|HeadSeen|FileSink)$", "a file being read or written: the main loop"),
     (r"^vtable for board::\(anonymous namespace\)::(CardPack|CardPresets|CardSectors|FileSource)$|^_GLOBAL__sub_I__ZN5board4cardE$", "a file or the card's sectors being read: the main loop. (The constructor only notes how CardSectors would be taken down, which nothing does)"),
@@ -41,10 +42,7 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^(app::Temp::Edit )?app::(KnobHand|Temp|Ui)::\w+[(<]|^app::(buildFactorySamples|folderFingerprint|presetsOpen)\(", "called back before the function that hands it on returns"),
     (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Hands|Mirror|Moves|NewEngine|NewFx|NewPages|NewWorld|Retune|Reverbs|SlotList|Songs|Twelve|Vending)$", "what a card's run turns on the panel (board/SessionParts.cpp): the main loop"),
 ]
-SOUND_CALLED = (r"^engines::.*::(kDesc|kRun)$|^fx::lane::k(BadLine|Delay|Ice|Phaser|Resonator|Stutter)$|^audio::(VoicePool::victim\(|EngineLanes::start\()|^vtable for audio::EngineLanes::Lane$"
-                # an engine, an effect or a voice, and only to what platform/packed_sound.ld packs: the sound's own interrupt calls it, which starts after the
-                # unpacking, and the main loop. reached() fails when another interrupt calls through a pointer nobody has named
-                )
+EMPTY = r"^\w+f$"   # who may hold an empty text: the C library's nanf("")
 
 
 def symbols(elf):
@@ -128,16 +126,14 @@ def fast_tables(elf, at):
 
 def reached(elf):
     """([an interrupt's way into the packed code it may not run], [the way to a call through a pointer that nobody has named], [(function an interrupt runs, the packed table it names, itself or through another table)]).
-    A table of RAM_D1 is one the sound's interrupts may read, and nothing that may run before the unpacking.
-    The sound's own interrupts may run what platform/packed_sound*.ld packs, and nothing else of it; the others none."""
+    A table of RAM_D1 is one the sound's interrupts may read, and nothing that may run before the unpacking."""
     image = stack_check.Image(elf)
     image.link()
     at = symbols(elf)
     packed = lambda a: at["_spacked"] <= a < at["_epacked"]
-    sounds = lambda a: at["_spacked_sound"] <= a < at["_epacked_sound"]
     way, code = {}, []
 
-    def follow(roots, may):
+    def follow(roots):
         todo = [f for f in roots if f not in way]
         way.update((f, roots[f]) for f in todo)
         while todo:
@@ -145,17 +141,22 @@ def reached(elf):
             for t in image.calls[f]:
                 if t in image.name and t not in way:
                     way[t] = way[f] + (image.name[t],)
-                    if packed(t) and not may(t):
+                    if packed(t):
                         code.append(way[t])
                     else:
                         todo.append(t)
     early = {f: (n,) for f, n in image.name.items() if re.search(EARLY, n)} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
-    follow({f: w for f, w in early.items() if not re.search(SOUND, image.name[f])}, lambda t: False)   # (first: what these reach, the sound may not excuse)
+    follow({f: w for f, w in early.items() if not re.search(SOUND, image.name[f])})   # (first: what these reach may not read a table of RAM_D1)
     first = set(way)
     known = "|".join([ST_CALLS] + [who for who, _ in stack_check.CALLS])
     blind = [w for f, w in way.items() if f in image.pointer and not re.search(known, image.name[f])]
-    follow(early, sounds)
+    follow(early)
     table = {a: n for n, a in at.items() if packed(a) and n != "_spacked"}   # (a text has no name of its own: an interrupt may hold a pointer to one)
+    names, bytes_ = {a & ~1 for a in at.values()}, content(elf)
+
+    def nameless(f, a):   # a constant the compiler made (what a start-up copy or an initializer list reads): no name either, but not a text
+        text = bytes_[a - at["_siitcm"]:].split(b"\0", 1)[0]
+        return a & ~1 not in names and not (all(c >= 32 for c in text) and (text or re.search(EMPTY, image.name[f])))
     if not any(re.search(READS_PRESETS, n) for n in image.name.values()):
         sys.exit("FAIL no engines::presetValues in the image: tools/pack_image.py (READS_PRESETS) lets an engine's row hold packed presets as that alone reads them")
     code += [way[f] for f in way if re.search(READS_PRESETS, image.name[f])]
@@ -163,6 +164,7 @@ def reached(elf):
     fast = {a: n for n, a in at.items() if at["_stables"] <= a < at["_etables"] and n != "_stables"}
     found, seen = set(), set()
     todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], at["_stables"], at["_etables"]))]   # (where it writes to)
+    found |= {(image.name[f], f"a constant without a name at {a:#x}") for f, a in todo if packed(a) and nameless(f, a)}
     while todo:
         f, a = todo.pop()
         if a in table or a in fast and f in first:
@@ -343,9 +345,8 @@ def check(elf):
     if code or read:
         print("Take it out of .packed or .tables (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_*.ld).")
         return 1
-    sounds = lambda a: at["_spacked_sound"] <= a < at["_epacked_sound"]
     unasked = [(n, f) for n, fs in sorted(handed(elf).items()) if not any(re.search(who, n) for who, _ in CALLED)
-               for v, f in fs.items() if not (sounds(v) and re.search(SOUND_CALLED, n))]
+               for v, f in fs.items()]
     for n, f in unasked:
         print(f"FAIL packed code is called through a pointer, by nobody knows whom: {n[:90]} holds {f[:90]}")
     if unasked:

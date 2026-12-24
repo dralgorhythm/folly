@@ -49,7 +49,7 @@ constexpr int kExX = 32, kExW = 896, kExY = 140, kExH = 220;   // the picture
 
 // The picture of `kind`; `done`: how far the export is, in thousandths of the whole (a full one when none runs).
 void drawExportCols(Canvas& cv, const ExportCols& c, int kind, int done) {
-    constexpr uint32_t kBand = 0x1c1814;
+    constexpr uint32_t kBand = kStepOff;
     constexpr int kWait = 70, kGap = 2;   // what waits to be written, and the gap between columns
     int lanes = 0;
     for (int li = 0; li < cap::kLanes; ++li) lanes += c.lanes >> li & 1;

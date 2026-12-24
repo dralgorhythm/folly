@@ -9,7 +9,7 @@
 // The strip under the top knobs of a page that is one place edge to edge (WORLD, the pages beside MIX): its name, or, choosing, all there is to choose.
 namespace gfx::names {
 
-constexpr uint32_t kPaper = 0x14100c, kInk = 0xf2ead8;
+constexpr uint32_t kPaper = 0x100c18, kInk = 0xf2ead8;
 constexpr int kTopY = 62, kLine = 24, kPadX = 16;
 
 template <int N>

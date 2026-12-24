@@ -2953,7 +2953,7 @@ static void testLoopAudio(SampleLib* lib) {
         SliceMap m;
         memset(&m, 0, sizeof(m));
         m.sample = 0; m.frames = 44100; m.count = 2; m.s[0].level = 127; m.s[1].start = 800; m.s[1].level = 127;
-        ok(applySlice(h, ln.smp, m, 0, false, 120, 7) && h.end == 800 && fabs(h.loopFade - 800.0 * 25 / 127 * 0.5) < 1.0, "and a looped slice");
+        ok(applySlice(h, ln.smp, m, 0, 0, 120, 7) && h.end == 800 && fabs(h.loopFade - 800.0 * 25 / 127 * 0.5) < 1.0, "and a looped slice");
     }
     {   // backwards too, and it keeps going
         for (int i = 0; i < 44100; ++i) d[i] = (int16_t)(12000.0 * sin(i * 0.00731) + 8000.0 * sin(i * 0.0173));

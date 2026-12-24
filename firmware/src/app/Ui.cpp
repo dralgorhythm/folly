@@ -309,7 +309,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.shownStep = tp_.shownStep;
     f.tp.shownPass = tp_.shownPass;
 #if DBOY_RIDE
-    for (int s = 0; s < cap::kWorldSlots; ++s) f.tp.rideAway[s] = tp_.rideAway[s];
+    f.tp.rideAway = tp_.rideAway;
 #endif
     f.tp.groundSteps = (uint16_t)(pj_.grounds[tp_.pat].bars * cap::kStepsPerBar);
     f.tp.gstep = tp_.gstep;
@@ -400,6 +400,15 @@ int Ui::handsOn() const {
     const int s = worldMode_.slot();
     const worlds::WorldDesc* d = worlds::find(pattern().worlds[s].type);
     return d && d->lights ? s : -1;
+}
+
+bool Ui::handLights(uint16_t& keys) const {
+    worlds::SlotView w;
+    int slot;
+    uint8_t channel;
+    if (ps.shift || handsOn() < 0 || !worldView(w, slot, channel) || !w.desc || !w.desc->lights) return false;   // (nine dots held: they pick a lane. And another World may play on until its bar is over)
+    keys = w.desc->lights(w.state, {w.ran(), w.knobs, 0, 0, nullptr, 0, false, &w.hand});
+    return true;
 }
 
 void Ui::handKeys() {
@@ -538,6 +547,12 @@ void Ui::handTurn(int enc, int clicks) {
     turn(enc, clicks);
 }
 
+// MOD or I is down and a knob that can't be reached was turned: the player used the hold and was told why, so letting go opens nothing
+void Ui::heldForKnob() {
+    if (modDown_ && aimed_.at == ~0u) aimed_.at = ~1u;   // (no knob)
+    if (infoDown_) infoUsed_ = true;
+}
+
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     if (showTook(kShowKnobs + enc, true)) return;
@@ -567,9 +582,11 @@ void Ui::turn(int enc, int detents) {
     if (c.dis) {
         // the disabling controller's describe() put the reason on the cell; whoever set c.dis owns the message
         if (c.why != Toast::None) say(c.why);
+        heldForKnob();
         return;
     }
     if (c.ro) {
+        heldForKnob();
         if (c.value == "IN PROJECT") say(Toast::ReadOnlyMidi);   // the part's old MIDI CH
         else say(Toast::ReadOnly, c.label.c_str());
         return;
@@ -626,6 +643,16 @@ void Ui::pictureLater(int enc, int was) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // navigation
+
+#if DBOY_HOUSE
+template <class F>
+void StepMode::eachOther(F&& f) {
+    const int at = p_.ps.cursor;
+    for (const Down& k : down_)
+        if (k.on && k.idx != at && k.idx < p_.lane().len) { p_.ps.cursor = k.idx; f(); }
+    p_.ps.cursor = at;
+}
+#endif
 
 Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t group) {
     const auto change = [&] {   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
@@ -980,12 +1007,14 @@ void Ui::keyDown(Key k) {
         case Key::Info:   // INFO: opens on its release, unless a lane key played a chord while held
             infoDown_ = true;
             infoUsed_ = false;
+            holds_.infoAt = clock_.nowMs();
             dirty();
             return;
         case Key::Mute:   // M: mutes the lane on its release, unless lane keys muted theirs while held
             if (ps.mode == Mode::Record || ps.mode == Mode::Save) { pressKey(k); return; }
             muteDown_ = true;
             muteUsed_ = false;
+            holds_.muteAt = clock_.nowMs();
             muteNow_ = ps.shift;
             muteStep_ = tp_.gstep;
             dirty();
@@ -993,6 +1022,7 @@ void Ui::keyDown(Key k) {
         case Key::Amp:   // MOD: opens on its release, unless a knob was aimed at while held
             modDown_ = true;
             aimed_ = Aimed{};
+            holds_.modAt = clock_.nowMs();
             dirty();
             return;
         case Key::ModK:   // FX: opens on its release, unless it threw a lane while held
@@ -1001,6 +1031,7 @@ void Ui::keyDown(Key k) {
 #endif
             fxDown_ = true;
             fxThrew_ = false;
+            holds_.fxAt = clock_.nowMs();
             dirty();
             return;
         case Key::Count: return;
@@ -1019,14 +1050,15 @@ void Ui::keyDown(Key k) {
 }
 
 #if DBOY_HOUSE
-// A step held on STEP and a page's key: that page, with the step's own sound under the knobs
+// A step held on STEPS and a page's key (NOTES is one): that page, with the step's own sound under the knobs
 bool Ui::lockHeldStep(Key k) {
     const ViewRow* v = viewOfKey(k);
-    if (!v || !stepMode_.house() || !stepMode_.anyDown() || !(v->mode == Mode::Mixer || v->mode == Mode::Fx || v->mode == Mode::Sound)) return false;
+    if (!v || !stepMode_.house() || !stepMode_.anyDown() || !(v->mode == Mode::Mixer || v->mode == Mode::Fx || v->mode == Mode::Sound || (v->place == Place::Step && !ps.shift && !stepMode_.sub()))) return false;
     if (!stepMode_.mine()) return true;
     const int idx = ps.held.idx;
     stepMode_.usedDown();
     pressKey(k);
+    ps.cursor = idx;
     ps.openLock(tp_.pat, ps.sel, idx);
     say(Toast::LockStep, idx + 1);
     return true;
@@ -1041,6 +1073,7 @@ void Ui::openRecorder() {
 }
 
 void Ui::keyUp(Key k) {
+    const auto quick = [this](uint32_t at) { return clock_.nowMs() - at < feel::kThoughtMs; };   // (held longer with nothing used: thought better of)
     if (showTook((int)k, false)) return;
     undo_.more();
     if (k == Key::Rec && recHeld_) {
@@ -1079,7 +1112,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Info && infoDown_) {
         infoDown_ = false;
         dirty();
-        if (!infoUsed_) pressKey(Key::Info);
+        if (!infoUsed_ && quick(holds_.infoAt)) pressKey(Key::Info);
     }
     if (k == Key::Mute && muteDown_) {
         muteDown_ = false;
@@ -1087,18 +1120,18 @@ void Ui::keyUp(Key k) {
         dirty();
         // (a tap across the bar line lands on the next step: the player pressed in time)
         const bool crossed = tp_.playing && muteStep_ >= 0 && tp_.gstep / cap::kStepsPerBar != muteStep_ / cap::kStepsPerBar;
-        if (!muteUsed_) muteLane(ps.sel, muteNow_ || crossed);
+        if (!muteUsed_ && quick(holds_.muteAt)) muteLane(ps.sel, muteNow_ || crossed);
     }
     if (k == Key::Amp && modDown_) {
         modDown_ = false;
         dirty();
-        if (aimed_.at == ~0u) pressKey(Key::Amp);
+        if (aimed_.at == ~0u && quick(holds_.modAt)) pressKey(Key::Amp);
     }
     if (k == Key::ModK && fxDown_) {
         fxDown_ = false;
         dirty();
         for (uint32_t& t : throws_.tapped) t = 0;
-        if (!fxThrew_) pressKey(Key::ModK);
+        if (!fxThrew_ && quick(holds_.fxAt)) pressKey(Key::ModK);
     }
 }
 
@@ -2760,6 +2793,7 @@ void Ui::layerDown(int i) {
     if (groundsHeld() && i < kLanes) { groundKey(i); return; }
     if (holds_.grounds && i < kLanes) { rolledDown(i); return; }   // (L down a moment ago: which of the two comes up first says what was meant)
     if (onTable() && i < cap::kHandSlots) { tableMode_.pick(i); handKey(i); return; }   // DECK's HAND on screen: the hand's cards, after every held key
+    if (onChords() && i < kLanes) { chordKey(i); return; }   // HARMONY on screen: its chords, with nothing held
     if (findsKey(i)) return;
 #if DBOY_RIDE
     if (ps.mode == Mode::World && !ps.shift && i < kLanes) {   // a World that has the lane keys has them while it plays; stopped they pick lanes, and those still down at PLAY are its from there
@@ -3132,6 +3166,9 @@ void Ui::tick() {
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool byHand = playsByHand();
     if ((tp_.playing || byHand || moves_.at(now).running) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+#if DBOY_HOUSE
+    if (stepMode_.house() && now - stepMode_.openedAt() < StepMode::kOpenMs + 50) dirty();   // (a frame more, for the last of it)
+#endif
     if (roll_.gliding() && onSong()) dirty();
     if (byHand != byHand_) { byHand_ = byHand; dirty(); }
     if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (stopped, its meters still fall)

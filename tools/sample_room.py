@@ -102,8 +102,8 @@ def start_up(elf):
 
 
 # Pictures that only some builds load (make_sd_content.py's --knock, --finds, --bad-line, --ice, --ride, --bow and --house), by the pages that ask for them. Every other picture counts in every build.
-STAGED = {"evening": ("drawKnock", "drawFinds"), "finds_": ("drawFinds",), "porch": ("drawFinds",),
-          "wharf": ("wharf",), "iceship": ("iceShip",), "switchyard": ("switchyard::face",), "bow": ("grasshopper",), "house": ("drawHouse",)}
+STAGED = {"evening_": ("drawKnock", "drawFinds"), "finds_": ("drawFinds",), "porch": ("drawFinds",),
+          "wharf": ("wharf",), "iceship": ("iceShip",), "switchyard": ("switchyard::face",), "bow": ("nextDoor",), "house": ("drawHouse",)}
 
 
 def card(elf):

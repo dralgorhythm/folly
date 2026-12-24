@@ -36,7 +36,7 @@ class WorldSlots {
     }
     // HANDS: what is held on slot `s`'s page, for its home copy as well: whichever plays on has it
     const worlds::Hand& hand(int s) const { return slots_[s].slot.hand; }
-    void hold(int s, const worlds::Hand& h) { slots_[s].slot.hand = home_[s].slot.hand = h; }
+    void hold(int s, const worlds::Hand& h);   // (app/SequencerRide.cpp)
     void press(int s, uint8_t keys) {
         slots_[s].slot.pressed |= keys;
         if (shadow_[s].on) home_[s].slot.pressed |= keys;

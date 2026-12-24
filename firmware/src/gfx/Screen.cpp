@@ -8,6 +8,7 @@
 #include "app/KeyMap.h"
 #include "gfx/KnockFace.h"
 #include "gfx/Names.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/pages/Page.h"
 #include "gfx/pages/Surface.h"
 #include "gfx/scenes/Scene.h"
@@ -260,6 +261,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (const char* verb = ui.verbName()) name.add(verb).add(" " GLYPH_DOT " LANE KEYS");
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
+    else if (ui.modHeld()) name.add("MOD " GLYPH_DOT " TURN A KNOB");
+    else if (ui.bigSteps()) name.add("KNOBS " GLYPH_DOT " BIG STEPS");
     else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
@@ -271,6 +274,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         }
         // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
         if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's HAND: the lane keys are the hand (design 13.2)
+        if (ui.onChords()) keys.add(GLYPH_DOT "KEYS: CHORDS");
         if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteKeys() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
@@ -321,7 +325,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (ui.onFinds() && !ui.knocking()) { findLamp(cv, ui, li, lanes0 + kPitch / 2 + li * kPitch, y0 + kPillH / 2, acc); continue; }
 #endif
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
-        if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], 0x100d0a, 41), 255, 4);
+        if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], kScreenBg, 41), 255, 4);
         laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
         for (int s = 0; s < cap::kSendSlots; ++s) {   // thrown: its echoes trail off, over the mark into slot A, under it into slot B
             if (!(f.thrown[s] >> li & 1)) continue;
@@ -385,8 +389,57 @@ const Backdrop* page::byNight(const Backdrop* bd) {
     constexpr float kLeft = 100.0f, kDark = 45.0f;   // of 256: how much of a colour is left; less of a picture that is pale by day
     const float light = (float)sum / (float)(n ? n : 1);
     const int left = jr(light > kDark ? kLeft * sqrtf(kDark / light) : kLeft);
-    for (uint16_t& c : night.pal) c = (uint16_t)(((c >> 11) * left >> 8) << 11 | ((c >> 5 & 63) * left >> 8) << 5 | ((c & 31) * left >> 8));
+    for (uint16_t& c : night.pal) c = (uint16_t)((((c >> 11) * left + 128) >> 8) << 11 | ((c >> 5 & 63) * left >> 8) << 5 | (((c & 31) * left + 128) >> 8));   // (red and blue rounded, green cut: the other way a dark colour turns green)
     return &night;
+}
+
+// Our own shore late at night, under the pages that are the player's own and no scene's: HOME, the cards, the song, the sounds, HARMONY. The knock's
+// picture (tools/art/evening.py) in sixteen colours of its own: only outlines are left of what is near, so words and rows read as on a plain ground.
+constexpr uint32_t kNearShore = 0x0a0c20;
+static const Backdrop* shoreByNight() {
+    static Backdrop night;
+    const Backdrop* const bd = views::backdropOf(core::unit::Evening);
+    if (!bd) return nullptr;
+    const uint32_t hash = bd->hash * 16777619u + 3u;
+    if (night.hash == hash) return &night;
+    static constexpr uint32_t kNight[kBackdropColours] = {0x060818, 0x080a1a, 0x0a0c20, kNearShore, 0x0d1028, 0x0c1328, 0x131534, 0x11142e,
+                                                          0x0f182f, 0x151632, 0x1a1836, 0x161734, 0x171c38, 0x1c1a38, 0x1e1b3a, page::kShoreLight};   // dark to light, as the file has them
+    night = *bd;
+    night.hash = hash;
+    for (int i = 0; i < kBackdropColours; ++i) night.pal[i] = rgb565(kNight[i]);
+    return &night;
+}
+
+// Nobody is out and no window is lit, and a dark window would say that nobody lives there: woods stand before the far house, the lighthouse and the village.
+static void drawWoods(Canvas& cv) {
+    using scenes::kPx;
+    struct At { uint8_t x, top, foot; };   // art px, x in twos
+    static constexpr At kWoods[] = {{70, 85, 89}, {74, 78, 89}, {78, 77, 89}, {82, 85, 89}, {92, 89, 89}, {95, 78, 93}, {98, 62, 94}, {103, 58, 94}, {117, 54, 97},
+                                    {127, 49, 101}, {137, 46, 107}, {145, 44, 114}, {153, 41, 122}, {160, 39, 129}};
+    static constexpr uint8_t kPines[] = {0, 1, 3, 5, 3, 1, 0, 2, 4, 2, 0, 1, 2, 4, 6, 4, 2, 0, 1, 3, 1};
+    constexpr int kFirst = 2 * kWoods[0].x, kCols = kWidth / kPx - kFirst;
+    int at = 0;
+    for (int i = 0; i < kCols; ++i) {
+        const int x = kFirst + i;
+        while (x >= 2 * kWoods[at + 1].x) ++at;
+        const At &a = kWoods[at], &b = kWoods[at + 1];
+        const int past = x - 2 * a.x, wide = 2 * (b.x - a.x), foot = a.foot + (b.foot - a.foot) * past / wide;
+        const int top = a.top + (b.top - a.top) * past / wide - kPines[i % (int)sizeof kPines];
+        gColumns.a[i] = (int16_t)(kPx * (top < foot ? top : foot));
+        gColumns.b[i] = (int16_t)(kPx * foot);
+        gColumns.pick[i] = 0;
+    }
+    cv.columns(kFirst * kPx, gColumns.a, gColumns.b, gColumns.pick, kCols, kNearShore, kNearShore, kPx);
+}
+
+void page::coverWithShore(Canvas& cv, int top, int foot) {
+    using scenes::kPx;
+    const Backdrop* const bd = shoreByNight();
+    if (!bd) { cv.fill(0, top, kWidth, foot - top, kScreenBg); return; }
+    cv.pushClip(0, top, kWidth, foot - top);
+    cv.picture(0, top / kPx * kPx, bd->w, (foot - 1) / kPx - top / kPx + 1, *bd, 0, top / kPx, kPx);
+    drawWoods(cv);
+    cv.popClip();
 }
 
 // The still picture under a page, or null (none on the card, or a page that is a board of its own): the first pages of an engine and of an effect
@@ -410,7 +463,8 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
         const Backdrop* const world = ui.lane().source == SRC_WORLD && ui.face() == SourceMode::SOURCE ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;
         return world ? byNight(world) : views::backdropOf(core::unit::Transport);   // the stones' meadow: a lane that plays by itself, and NOTES
     }
-    if (ui.mode() != Mode::Sound) return nullptr;
+    if (ui.mode() == Mode::Step) return nullptr;
+    if (ui.mode() != Mode::Sound) return shoreByNight();
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
     const Backdrop* const bd = views::backdropOf(engine);
     if (engine == core::unit::Sampler && samplerScene(ui.page())) return bd;
@@ -429,13 +483,20 @@ void drawToast(Canvas& cv, const Ui& ui) {
     m.add(msg);
     upper(m);
     const int w = Canvas::measure(F::kDisplay600_16, m.c_str(), kLs10), bw = w + 32;
-    const int bx = 480 - bw / 2 > 4 ? 480 - bw / 2 : 4;
+    int bx = 480 - bw / 2 > 4 ? 480 - bw / 2 : 4;
     // 100 px above the bottom, except where that sits on what is being worked on: STEP and the sound pages put it under the top bar (their data starts lower
-    // or is a picture), PLAY on the half of the grid the selected lane is not in
+    // or is a picture), PLAY on the half of the grid the selected lane is not in. By the evening
+    // water it is in the sky: you and Fern sit where it would be
     const Mode md = ui.mode();
     const bool lowRow = ui.tracker() && ui.trackerRow() % kTrackerRows >= 8;   // the tracker: as PLAY, on the half the cursor is not in
     const bool cards = ui.handHeld() || ui.onTable();   // over the table: the cards and their numbers stay clear
-    const int ty = cards ? kCapTopY + kCapH - 1 : ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
+    const bool roof = DBOY_HOUSE && md == Mode::Step;   // (over the house's rooms it would hide a lane)
+    if (roof) {   // over the two dormers the bar on show is not one of
+        constexpr int kLeft = 393, kRight = 753;   // their middles (gfx/pages/House.cpp)
+        bx = (ui.stepPage() / 2 < 2 ? kRight : kLeft) - bw / 2;   // count-ok: two halves a bar, two bars a side
+        bx = bx < 4 ? 4 : bx > kWidth - 4 - bw ? kWidth - 4 - bw : bx;
+    }
+    const int ty = cards || roof ? kCapTopY + kCapH - 1 : ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5) || ui.onKnock() || ui.onFinds()) ? 96 : 403;
     cv.fill(bx, ty, bw < kWidth - 8 ? bw : kWidth - 8, 37, accent(ui), 255, 4);
     cv.text(F::kDisplay600_16, bx + 16, ty + 8, m.c_str(), kDark, Align::Left, kLs10, kWidth - 8 - 32);
 }
@@ -470,6 +531,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         drawMoments(cv, f, true);
     } else if (scene) {
         cv.begin(*scene);
+        if (scene == shoreByNight()) drawWoods(cv);
         if (ui.mode() == Mode::Fx || ui.mode() == Mode::Mixer || ui.mode() == Mode::Movers) uncover(cv, f);
 #if DBOY_KNOCK
         drawFarLamp(cv, scene, ui.farLamp());

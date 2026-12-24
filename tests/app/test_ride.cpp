@@ -188,6 +188,14 @@ void hands() {
         is(press({{4.7, 2, false}, {8.8, 2, true}}, kBeat1, phrase, true), ". . . . . . . 10 . . 10 . . . . . ", "... and whole");
         is(press({{4.7, 3, false}, {8.8, 3, true}}, k16th, phrase, true), ". . . . . . . . . . 10 . . . . . ", "nothing in the beat: silence");
     }
+    // SWAP crosses the two doors held, for as long as it is those two: the one left when the other goes up a little late has a hold that began on the same line
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {5.1, 8, false}, {5.15, 8, true}, {5.3, 5, true}, {12.8, 2, true}}, k16th), "0 1 2 3 4 20 20 20 20 20 20 20 20 13 14 15 ", "SWAP, and one door up at once: the other has the tram that came to it");
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {5.1, 8, false}, {5.15, 8, true}, {5.3, 2, true}, {12.8, 5, true}}, k16th), "0 1 2 3 4 20+8 8 8 8 8 8 8 8 13 14 15 ", "... whichever of them it is");
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {5.1, 8, false}, {5.15, 8, true}, {5.3, 1, false}, {12.8, 1, true}, {12.8, 2, true}, {12.8, 5, true}}, k16th), "0 1 2 3 4 20+4 8 20 4 8 20 4 8 13 14 15 ", "a third door that joins: each has its own");
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {12.8, 2, true}, {12.85, 5, true}}, k16th), "0 1 2 3 4 20 8 20 8 20 8 20 8 13 14 15 ", "two doors let go together: back in time at once");
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {12.1, 5, true}, {12.2, 2, true}}, k16th), "0 1 2 3 4 20 8 20 8 20 8 20 8+12 13 14 15 ", "... or a little after a line");
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {10.1, 5, true}, {10.2, 2, true}}, kBeat1), "0 1 2 3 4 20 21 22 23 8 9+8 10 11 13 14 15 ", "... in the middle of a piece, which goes on to its end");
+    is(press({{4.7, 2, false}, {8.7, 5, false}, {8.8, 2, true}, {8.9, 5, true}}, k16th), "0 1 2 3 4 8 8 8 8 20 10 11 12 13 14 15 ", "a tap as the first door goes up is still one turn");
     const Take twice = press({{4.7, 2, false}, {6.8, 2, true}}, k32nd);
     is(twice, "0 1 2 3 4 8+8 8+8 7 8 9 10 11 12 13 14 15 ", "at 1/32 each step plays twice");
     is(press({{4.7, 2, false}, {8.8, 2, true}}, k16th, false, false, {9}), "0 1 2 3 4 8 8 8 8 9 10 11 12 13 14 15 ", "a step that starts early plays on its line when the clock's door goes on");
@@ -357,12 +365,69 @@ void lateFingers() {
         CHECK((on(piece, 3.9, 6.9) == std::vector<int>{4, 4, 4}), "... and in pieces of a step it comes again on each line (%d hits)", (int)on(piece, 3.9, 6.9).size());
     }
 }
+// A line played again draws the same luck as if the key had been in time: a lane of steps, and one of a phrase behind it (whose steps start early too)
+void sameLuck() {
+    constexpr int kPhraseLane = 6, kDoor = 5;
+    int said = 0;
+    for (int lead : {0, -6}) for (int line = 4; line < 16; ++line) {
+        std::vector<int> heard[2][2];   // by when the key came (in time, late), and by lane: the door's steps, as they sound (count-ok: two of each)
+        for (int late = 0; late < 2; ++late) {
+            static Project pj;
+            makeNewProject(pj);
+            Ground& g = pj.grounds[0];
+            g.bars = 2;
+            Phrase& ph = pj.phrases[0];
+            ph = Phrase{};
+            ph.id = 7;
+            ph.len = 32;
+            for (int li = 0; li < kLanes; ++li) g.lanes[li].len = 0;
+            for (int li : {0, kPhraseLane}) {
+                g.lanes[li].len = 32;
+                g.lanes[li].source = li ? SRC_PHRASE : SRC_STEPS;
+                g.lanes[li].phrase = 7;
+                setRide(g.lanes[li], 1);
+                for (int i = 0; i < 32; ++i) {
+                    StepCore& sc = li ? ph.steps[i] : stepAt(g, li, i);
+                    freshStep(sc, 8);
+                    sc.flags = kStepOn;
+                    sc.note = (int8_t)(i - 16);
+                    sc.prob = 50;
+                    sc.micro = (int8_t)(i % 4 ? lead : 0);
+                }
+            }
+            g.worlds[0].type = core::unit::Switchyard;
+            const uint8_t knobs[] = {0, 0, 0, 127};
+            memcpy(g.worlds[0].knobs, knobs, sizeof knobs);
+            Sounds out;
+            const std::unique_ptr<Transport> tp(new Transport);
+            const std::unique_ptr<Sequencer> seq(new Sequencer(pj, *tp, out));
+            tp->pat = 0;
+            tp->playing = 1;
+            const double perStep = 44100.0 * 60.0 / pj.bpm / cap::kStepsPerBeat;
+            bool down = false;
+            for (gBlock = 0; gBlock * 64 < (line + 3.5) * perStep; ++gBlock) {   // count-ok: a block's samples
+                if (!down && gBlock * 64 >= (line + (late ? 0.2 : -0.4)) * perStep) { LiveHit k{LiveHit::kHands, 0, 0, 0, 0}; k.key = kDoor; tp->live.push(k); down = true; }
+                seq->process(64, (uint32_t)gBlock);
+            }
+            for (const Sounds::Note& n : out.all) {
+                const int step = n.pitch - g.lanes[n.lane].root + 16;
+                if (step / cap::kStepsPerBeat == kDoor) heard[late][n.lane != 0].push_back(step);
+            }
+        }
+        for (int li = 0; li < 2; ++li) {
+            CHECK(heard[0][li] == heard[1][li], "line %d, %s%s: %d hits in time, %d late", line, li ? "a phrase" : "steps", lead ? ", early" : "", (int)heard[0][li].size(), (int)heard[1][li].size());
+            said += (int)heard[0][li].size();
+        }
+    }
+    CHECK(said > 0 && said < 192, "... and it is luck: %d of 192 hits", said);
+}
 }   // namespace
 
 int main() {
     hands();
     lateKey();
     lateFingers();
+    sameLuck();
     worlds::lend(&kYard);
     const std::vector<Heard> plain = play(0, false);
     const std::vector<int> was = pitches(plain, 0);

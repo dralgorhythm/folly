@@ -48,6 +48,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.nextPat = v.playing ? tp.nextPat : -1;
     v.hand = ui.handHeld();
     v.tableFace = ui.onTable();
+    v.chordFace = ui.onChords();
 #if DBOY_FINDS
     v.findsFace = ui.onFinds() && !ui.knocking();   // (there they are the lanes)
     const int first = firstOf(kFindRows[ui.findsPage().picked()].place);
@@ -57,12 +58,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
         for (int k = 0; v.findsFace && k < kFindsAPlace; ++k) v.finds |= (uint16_t)(ui.finds().found(first + k) << k);
 #endif
 #if DBOY_RIDE
-    if (ui.handsOn() >= 0 && !ui.shift()) {   // (nine dots held: they pick a lane)
-        worlds::SlotView w;
-        int slot;
-        uint8_t channel;
-        if (ui.worldView(w, slot, channel)) { v.world = true; v.worldKeys = worlds::lights(w); }
-    }
+    v.world = ui.handLights(v.worldKeys);
 #endif
     v.cards = ui.project().hand;
     for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
@@ -183,6 +179,7 @@ static bool asksThrow(const LedView& v) { return v.fx; }
 static bool asksChord(const LedView& v) { return v.harmony; }
 static bool asksGrounds(const LedView& v) { return v.deck; }
 static bool asksTable(const LedView& v) { return v.tableFace; }
+static bool asksChordFace(const LedView& v) { return v.chordFace; }
 #if DBOY_FINDS
 static bool asksFinds(const LedView& v) { return v.findsFace; }
 static uint16_t findKeys(const LedView& v) { return v.finds; }
@@ -211,6 +208,7 @@ static const LedRow kLedRows[] = {
     {"WHICH CHORD", asksChord, chordKeys},
     {"WHICH GROUNDS", asksGrounds, groundKeys},
     {"WHICH CARDS", asksTable, handKeys},
+    {"WHICH CHORD", asksChordFace, chordKeys},
 #if DBOY_FINDS
     {"WHICH ARE FOUND", asksFinds, findKeys},
 #endif

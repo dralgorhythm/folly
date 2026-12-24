@@ -71,6 +71,9 @@ Values are in ParamDef units, as the firmware stores them. The Starters carry th
 """
 import copy, json, math, os, re, sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import registry  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DECK = os.path.join(REPO, "content", "deck", "cards.json")
 KITS = os.path.join(REPO, "content", "kits", "factory.json")
@@ -80,9 +83,9 @@ TABLE = os.path.join(REPO, "firmware", "src", "app", "StarterTable.inc")
 KIT_TABLE = os.path.join(REPO, "firmware", "src", "app", "KitTable.inc")
 SRC = os.path.join(REPO, "firmware", "src")
 
-ENGINES = {"Drum": ("Drum.cpp", "Drum"), "Metal": ("Metal.cpp", "Metal"), "FM": ("Fm.cpp", "Fm"), "Modal": ("Modal.cpp", "Modal"),
-           "String": ("String.cpp", "String"), "Prism": ("Prism.cpp", "Prism")}   # name in a brief -> (source, core::unit name)
-WORLDS = ("Aftershock", "Fireflies", "Ringing", "Sandpile", "Loom", "Constellation", "Tombola", "Traffic", "Owls")   # design T9
+# What a brief may name: a staged unit waits for its switch, and a factory kit has no sample to give an engine that plays one. A brief spells them "Drum", "FM"
+ENGINES = {e.name: e for e in registry.engines() if not e.staged and "kNeedsSamples" not in e.flags}
+WORLDS = {w.name: w for w in registry.worlds() if not w.staged}
 SWING = {"none": 0, "light": 8, "medium": 16, "heavy": 24}   # lim::kSwing: an odd 16th late by half this % of a step (16 = 58%)
 REST = {"low": "EN_BREAK", "mid": "EN_GROUND", "high": "EN_LIFT"}
 POLES = ("Dust", "Haunt", "Glitch")
@@ -138,17 +141,14 @@ def param_defs(text):
 def firmware():
     """What the briefs may name, read from the C++ (so a brief can never name what the build lacks)."""
     fw = {"engines": {}, "worlds": {}, "roles": {}}
-    for name, (src, _) in ENGINES.items():
-        text = open(os.path.join(SRC, "engines", src)).read()
+    for name, unit in ENGINES.items():
+        text = open(unit.file).read()
         rows = re.findall(r'\{"([A-Z0-9 ]+)",\s*\{([^}]*)\}', block(text, "const Preset kPresets[]"))
         fw["engines"][name] = {"params": param_defs(text), "presets": [n for n, _ in rows],
                                "values": {n: [num(v) for v in vals.split(",")] for n, vals in rows}}   # None where the source names a constant
     fw["colour"] = param_defs(open(os.path.join(SRC, "engines", "Colour.cpp")).read())
-    for w in WORLDS:
-        p = os.path.join(SRC, "worlds", w + ".cpp")
-        if not os.path.exists(p):
-            continue
-        text = open(p).read()
+    for w, unit in WORLDS.items():
+        text = open(unit.file).read()
         desc = block(text, "const WorldDesc kDesc")
         knobs = re.findall(r'\{"([A-Z ]+)",\s*\d+\}', desc)
         lists = re.findall(r'\{\s*("[A-Z0-9 ]+"(?:\s*,\s*"[A-Z0-9 ]+")*)\s*\}', desc)   # string-only lists: the channels, then the readings
@@ -324,7 +324,7 @@ def check_kits(kits, fw):
             if snd.get("role") not in fw["roles"]:
                 errs.append("%s: role %r is not a sound role (%s)" % (st, snd.get("role"), ", ".join(fw["roles"])))
             eng, _, preset = (snd.get("sound") or "").partition("/")
-            e = fw["engines"].get(eng)
+            e = fw["engines"].get(eng.upper())
             if not e:
                 errs.append("%s: sound %r: engine is one of %s" % (st, snd.get("sound"), ", ".join(ENGINES))); continue
             if preset not in e["presets"]:
@@ -652,7 +652,7 @@ def kit_table(kits, fw):
         sound0 = len(sounds)
         for snd in k["sounds"]:
             eng, _, preset = snd["sound"].partition("/")
-            e = fw["engines"][eng]
+            e = fw["engines"][eng.upper()]
             pnames = [p[0] for p in e["params"]]
             cnames = [p[0] for p in fw["colour"]]
             row = ["{%d, %d}" % (pnames.index(n), v) for n, v in (snd.get("set") or {}).items()]
@@ -660,7 +660,7 @@ def kit_table(kits, fw):
             if row:
                 sets.append(", ".join(row) + ",   // %s %s" % (k["name"], snd["sound"]))
             sounds.append("{core::unit::%s, %s, Role::%s, %d, %d, %d, %d},   // %s" % (
-                ENGINES[eng][1], cstr(preset), fw["roles"][snd["role"]][0], snd.get("voices", 1), nsets, len(row), (snd.get("colour") or {}).get("LOUD", 0), k["name"]))
+                ENGINES[eng.upper()].id, cstr(preset), fw["roles"][snd["role"]][0], snd.get("voices", 1), nsets, len(row), (snd.get("colour") or {}).get("LOUD", 0), k["name"]))
             nsets += len(row)
         fx_rows, _ = fx_sets(k.get("fx", {}), fw)
         if fx_rows:

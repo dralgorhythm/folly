@@ -62,7 +62,7 @@ struct Turn {
 
 // A filled round, `rx` by `ry` (at most 216), in columns an art pixel wide. It works them out in gColumns (gfx/WaveScratch.h), as every wide curve
 // here does: the stack has no room for them (tools/stack_check.py). So fill one, draw it, and only then start the next.
-void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c);
+void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha = 255);
 
 // The note going through a filter: a light that runs up its curve from column `first`, again and again, as long as the note is `loud` (0..1), and goes
 // out where the curve comes down to `floor`. `ys`: the curve, a row for each of the page's columns.

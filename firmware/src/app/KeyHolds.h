@@ -15,6 +15,7 @@ struct PageSpot {                             // a page as it was: its face, the
 };
 struct KeyHolds {
     uint32_t knobAt = 0, groundsAt = 0, deckAt = 0;
+    uint32_t infoAt = 0, muteAt = 0, modAt = 0, fxAt = 0;   // when I, M, MOD and FX went down
     int page = 0, soundPage = 0;      // where the knob key went down; the page L left
     Mode mode = Mode::Play;
     bool used = false, opened = false;   // something else was touched while the knob key was down; it opened the level above

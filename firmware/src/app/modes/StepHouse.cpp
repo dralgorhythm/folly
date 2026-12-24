@@ -79,13 +79,13 @@ bool StepMode::caught() {
     follow();
     away_ = true;
     p_.ps.stepPage = p_.ps.cursor / kHalf;
-    p_.say(Toast::StepYours, p_.ps.cursor + 1);
+    p_.say(Toast::StepYours);
     return true;
 }
 
 // A knob while the page follows: the note just heard is the hand's. False: there is none
 bool StepMode::reach(const Bind& b) {
-    const bool lanes = b.id == B::Table && (b.bd == BD::ArpMode || b.bd == BD::ArpRate || b.bd == BD::ArpOct || b.bd == BD::ArpGate);
+    const bool lanes = b.id == B::Root || (b.id == StepSlide && slidePos() < 0) || (b.id == B::Table && (b.bd == BD::ArpMode || b.bd == BD::ArpRate || b.bd == BD::ArpOct || b.bd == BD::ArpGate));   // (the lane's own: no step is touched)
     if (!onMusic() || lanes || anyDown() || !playsOwnSteps(p_.lane())) return true;
     if (heard() < 0) { p_.say(Toast::LanePlayedNothing, p_.ps.sel + 1); return false; }
     return caught();
@@ -284,6 +284,7 @@ bool StepMode::houseKey(Key k) {
             }
             sub_ = sub_ ? 0 : 1;
             letGo();
+            p_.ps.closeLock();
             p_.say(Toast::Name, sub_ ? "NOTES" : "STEPS");
             p_.dirty();
             return true;
@@ -313,7 +314,7 @@ void StepMode::letGo() {
 void StepMode::keep() {
     const PanelState& ps = p_.ps;
     const int pat = p_.transport().pat;
-    if (lane_ != ps.sel || pat_ != pat) { before_ = -1; lane_ = ps.sel; pat_ = pat; }
+    if (lane_ != ps.sel || pat_ != pat) { before_ = -1; if (lane_ != ps.sel) openedAt_ = p_.clock().nowMs(); lane_ = ps.sel; pat_ = pat; }
     for (const Down& d : down_)
         if (d.on && (!house() || d.lane != ps.sel || d.pat != pat || d.idx >= p_.lane().len || !playsOwnSteps(p_.lane()))) { letGo(); return; }
 }

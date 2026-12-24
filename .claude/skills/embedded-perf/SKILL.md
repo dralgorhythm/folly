@@ -102,8 +102,8 @@ Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step,
 ## Levers (roughly in order)
 
 0. **Look first at what was tried and refused**: `docs/HARDWARE_AUDIT.md`, "Audit backlog". What waits for a card is staged (`docs/BOARD_TESTING.md`).
-1. **Placement** — tables and state to DTCM; code that misses the I-cache to ITCM (`tools/board_cost.py --itcm`). To win flash, sound code that songs seldom wait for
-   runs packed from SDRAM (`firmware/platform/packed_sound.ld`): judge a new engine or effect for that list with `board_cost.py` before building anything at `-Os`.
+1. **Placement** — tables and state to DTCM; code that misses the I-cache to ITCM (`tools/board_cost.py --itcm`). Sound code does not
+   run from SDRAM: a third of it there cost 9 to 18 points at a song's peak (card K13).
 2. **Keep SDRAM out of the per-sample loop.**
 3. **Don't compute what isn't routed** — gate the modulation path.
 4. **Precision / math** — single precision or fast-math where goldens allow (deliberate,
