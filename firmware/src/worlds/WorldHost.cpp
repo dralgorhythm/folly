@@ -56,6 +56,13 @@ __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, in
 
 }   // namespace
 
+#if DBOY_RIDE
+uint8_t ride(const Slot& s, Tick t) {
+    if (!s.desc || !s.desc->ride) return 0;
+    const WorldIn in{t, s.knobs, s.mischief, s.seed, nullptr, 0, s.shyMischief};
+    return s.desc->ride(s.state, in);
+}
+#endif
 int tick(Slot& s, Tick t, TimedHit* out, int cap) { return run(s, t, out, cap, nullptr, 0); }
 int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard) { return run(s, t, out, cap, heard, heard ? nHeard : (uint8_t)0); }
 

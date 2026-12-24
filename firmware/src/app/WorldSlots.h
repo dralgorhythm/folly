@@ -27,6 +27,14 @@ class WorldSlots {
     void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
 
     // Readings (L6) for LISTEN: latched every world tick, 0..65535 read as 0..1
+#if DBOY_RIDE
+    // C2 `ride`, 0 unless the slot runs the playing Ground's world: on a new Ground's first line the slot still holds the last one's (it starts
+    // again when it next ticks, after the step). The copy TEMP tweaks answers.
+    uint8_t ride(int slot, core::Tick t) const {
+        const Run& r = slots_[slot];
+        return r.ground == tp_.pat && r.type == pj_.grounds[r.ground].worlds[slot].type ? worlds::ride(r.slot, t) : (uint8_t)0;
+    }
+#endif
     uint16_t reading(int slot, int i) const { return slots_[slot].slot.readings[i]; }
     void view(int slot, worlds::SlotView& out) const { worlds::view(slots_[slot].slot, slots_[slot].next, out); }   // (under an AudioHold)
     uint32_t ticks(int slot) const { return slots_[slot].ticks; }

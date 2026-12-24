@@ -234,6 +234,17 @@ class Sequencer {
     const Arp& laneArp(int li) const { return head(li).arp; }
     int laneSample(int li) const { return pj_.sounds[li].params[0]; }
     int laneSlice(int li, int i) const { return pj_.sounds[li].params[lanePageIndex(PG_SLC) * kParamsPerPage + i]; }   // the SLICE page knob i
+#if DBOY_RIDE
+    // RIDE (C2, worlds/World.h): the step lane li reads on the line at `place`, `clock` when it does not ride. `k`: 0 this line, 1 the next.
+    uint8_t ride_[cap::kWorldSlots][2] = {};   // each slot's answer for this line and the next (0: as written)
+    int rideStep(const LaneHead& h, int clock, uint32_t place, int len, int k) const {
+        const int s = rideOf(h);
+        const uint32_t d = s ? ride_[s - 1][k] & worlds::kRideStep : 0u;
+        if (!d) return clock;
+        const uint32_t w = place % worlds::kRideSteps;   // round the Ground's two bars, then wrapped at the Ground's length and at the lane's
+        return (int)((place - w + (w + d) % worlds::kRideSteps) % (uint32_t)groundLen() % (uint32_t)len);
+    }
+#endif
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
     bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
     // One step, read once: what it asks for, and (locks given) the locks the instrument plays, in today's keys (a step extra or a value the
