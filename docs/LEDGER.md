@@ -128,7 +128,7 @@ Instructions per audio block (`I2S_BLOCK_SIZE` frames) per kernel on the Cortex-
 **a change that moves a kernel more than 3% against main, past 3% of its row, fails**, up or down (write the row in that PR: a row that lags stops gating), and so does the change that takes one more than 10% off its row, however small its step. A smaller step prints and is not written: two changes that each move one total by a little then never conflict here.
 **A row is a gate, not the measurement:** what a kernel costs today is the count the ARM job prints for main. Instructions, not cycles: the board deputy's
 DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added, and so does an engine or world in the registries that no row measures. The rows are CI's
-numbers (the ARM job's apt toolchain on ubuntu-latest); another arm-none-eabi-gcc counts a few percent differently.
+numbers (the ARM job's apt toolchain on ubuntu-26.04); another arm-none-eabi-gcc counts a few percent differently.
 
 Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 

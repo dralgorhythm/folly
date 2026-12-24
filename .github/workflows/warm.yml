@@ -34,38 +34,38 @@ jobs:
       CMAKE_C_LINKER_LAUNCHER: "true"     # a slice has nothing to link
       CMAKE_CXX_LINKER_LAUNCHER: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with: { path: .ci-debs, key: "debs-host-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
       - run: tools/ci_apt.sh host keep
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with: { path: .ccache, key: "ccache-host-${{ matrix.slice }}-${{ github.sha }}", restore-keys: "ccache-host-${{ matrix.slice }}-" }
       - run: cmake -S tests -B tests/build >/dev/null && cmake --build tests/build -j"$(nproc)" -- -k 0 >/dev/null && ccache -s   # (-k 0: one broken step doesn't stop the rest)
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: ${{ !cancelled() }}   # what did compile is worth keeping: a failed step here left PRs a cache five merges old (2026-12-23)
         with: { path: .ccache, key: "ccache-host-${{ matrix.slice }}-${{ github.sha }}" }
   arm:
     concurrency: { group: warm-arm, cancel-in-progress: false }
-    runs-on: ubuntu-latest  # T2's image
+    runs-on: ubuntu-26.04  # T2's image
     timeout-minutes: 20
     env:
       ARM_GNU_ROOT: /usr
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with: { path: .ci-debs, key: "debs-arm-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
       - run: tools/ci_apt.sh arm keep
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}", restore-keys: ccache-arm- }
       - run: cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null && cmake --build firmware/build -j"$(nproc)" > base-link.log 2>&1 && ccache -s
       # the link's memory table: what ci.yml's ARM job compares a PR with, under the key it looks for (the base's firmware sources)
       - run: python3 tools/qemu_kernels.py firmware/build > base-counts.txt   # and what its kernels cost
       - run: cp firmware/build/*.map base-link.map && echo "tree=$(git rev-parse HEAD:firmware)-$(git rev-parse --short HEAD:tests/qemu)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_ENV"
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         with:
           path: |
             base-link.log
@@ -73,12 +73,12 @@ jobs:
             base-counts.txt
           key: arm-link-map-${{ env.tree }}
       - run: tools/staged_build.sh || true   # its objects too; ci.yml judges it
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: ${{ !cancelled() }}
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}" }
   web:
     concurrency: { group: warm-web, cancel-in-progress: false }
-    runs-on: ubuntu-latest  # T3's image
+    runs-on: ubuntu-26.04  # T3's image
     timeout-minutes: 20
     env:
       CCACHE_MAXSIZE: 150M
@@ -88,16 +88,16 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: ""
       CMAKE_CXX_LINKER_LAUNCHER: "true"   # nothing here needs linking
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with: { path: .ci-debs, key: "debs-web-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
       - run: tools/ci_apt.sh web keep
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with: { path: .emsdk, key: "emsdk-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_emsdk.sh') }}" }
       - run: tools/ci_emsdk.sh
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with: { path: .ccache, key: "ccache-web-${{ github.sha }}", restore-keys: ccache-web- }
       - run: |   # the three builds of ci.yml's web job, in its folders
           emcmake cmake -S tests -B build-kernels && cmake --build build-kernels -j"$(nproc)"
@@ -110,6 +110,6 @@ jobs:
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
           CMAKE_CXX_LINKER_LAUNCHER: ""
         run: python3 tools/card_files.py || true   # ci.yml judges it
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: ${{ !cancelled() }}
         with: { path: .ccache, key: "ccache-web-${{ github.sha }}" }

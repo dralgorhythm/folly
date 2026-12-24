@@ -21,23 +21,23 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       KEPT_ANSWERS: ${{ github.workspace }}/.kept
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: image
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with: { path: .ci-debs, key: "debs-host-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
       - run: tools/ci_apt.sh host
-      - uses: actions/cache/restore@v4   # warm.yml's four slices
+      - uses: actions/cache/restore@v6   # warm.yml's four slices
         with: { path: .ccache, key: "ccache-host-0-${{ github.sha }}", restore-keys: "ccache-host-0-" }
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with: { path: .ccache, key: "ccache-host-1-${{ github.sha }}", restore-keys: "ccache-host-1-" }
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with: { path: .ccache, key: "ccache-host-2-${{ github.sha }}", restore-keys: "ccache-host-2-" }
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with: { path: .ccache, key: "ccache-host-3-${{ github.sha }}", restore-keys: "ccache-host-3-" }
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}", restore-keys: "kept-main-${{ steps.image.outputs.version }}-" }
       - run: tools/check_all.sh --part measure || true
       - run: python3 tools/kept.py clean
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         with: { path: .kept, key: "kept-main-${{ steps.image.outputs.version }}-${{ github.sha }}" }
