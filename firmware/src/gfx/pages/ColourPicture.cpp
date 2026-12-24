@@ -73,6 +73,7 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
     live.tone(s, thrown);
     live.shape();
     live.flames(cv, drive, c);
+    if (thrown != 0.0f) live.tone(s);   // (its rays stay where FILTER is: ENV lifts the line off them, and the lane's colour fills what is between)
     live.line(cv, 5, hot, c, 0x34);
     if (s.on) {   // the edge FILTER holds, riding what it does
         const int at = clampi(nearest((acrossOf(s.hz) + thrown / kOctavesShown) * (float)kWidth), 14, kWidth - 15), r = 9 + nearest(7.0f * struck);

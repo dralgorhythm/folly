@@ -57,7 +57,8 @@ float Surface::worn(float h) const {
 void Surface::shape(float off, float own) const {
     const float blocks = w.rate > 0.0f ? 3.0f + 69.0f * w.rate : 0.0f, sway = 0.6f * swell * w.wow * scenes::swaying(m.runMs, 3400, 1.0f), mid = 0.5f * (float)(kWidth - left);
     int16_t* const ys = gColumns.a + left;
-    float last = 0.0f, block = -1e6f, held = 0.0f;
+    int16_t last = 0;
+    float block = -1e6f, held = 0.0f;
     for (int i = 0, n = cols(); i <= n; ++i) {
         const float x = (float)(i * kStep), b = blocks > 0.0f ? floorf((x - mid) / blocks + 0.5f) : (float)i;
         if (b != block) {
@@ -68,13 +69,34 @@ void Surface::shape(float off, float own) const {
         }
         const float h = w.mix < 1.0f ? held * w.mix + (1.0f - w.mix) * raw(x, off, own) : held;
         const int y = clampi(kFlat - nearest(h + lift), kHigh, kLow);
-        if (i) for (int k = 0; k < kStep; ++k) ys[(i - 1) * kStep + k] = (int16_t)nearest(blocks > 0.0f ? last : last + ((float)y - last) * (float)k / (float)kStep);
-        last = (float)y;
+        if (i) for (int k = 0; k < kStep; ++k) ys[(i - 1) * kStep + k] = last;   // (in art pixels across; up and down it goes by one, so that it moves smoothly)
+        last = (int16_t)y;
     }
 }
 
 void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha) const {
-    cv.curve(left, gColumns.a + left, cols() * kStep, thick, ink, alpha ? kMainTop + kMainH : -1, fill, alpha);
+    int16_t* const ys = gColumns.a + left;
+    if (alpha) {   // light falls from the line in rays, fainter the further down; in the lane's colour alone, for the ground under it may be any place's
+        constexpr int kFalls[] = {4, 8, 12}, kRung = 3 * kStep;   // the feet hang from the tone at rest, a rung at a time: a hit moves the line and what is next to it, so that few tiles are sent again
+        static constexpr int8_t kRays[] = {0, 1, 3, 2, 4, 2, 1, 0, 2, 3, 4, 3, 1, 2, 0, 2};
+        int16_t *from = ys + kWidth / kStep, *foot = from + kWidth / kStep;   // (a third of the columns is what a surface has)
+        uint8_t* const pick = gColumns.pick;
+        const int n = cols(), floor_ = kMainTop + kMainH;
+        for (int i = 0; i < n; ++i) { ys[i] = ys[i * kStep]; pick[i] = 0; }   // a value a column while the light is drawn
+        for (int i = 0; i < n; ++i) from[i] = ys[i];
+        for (int k = 0; k < 3; ++k) {   // count-ok: the falls
+            for (int i = 0; i < n; ++i) {
+                const int rest = clampi(kFlat - nearest(kPerDb * (float)gColumns.b[i] / 256.0f + lift), kHigh, kLow), y = (rest / kRung + kFalls[k]) * kRung + kRays[(i / 2 + 5 * k) & 15] * 2 * kStep;
+                foot[i] = (int16_t)(y > floor_ ? floor_ : y < from[i] ? from[i] : y);
+            }
+            cv.columns(left, from, foot, pick, n, fill, fill, kStep, alpha * (3 - k) / 3 + 12 * (2 - k));
+            int16_t* const last = from;
+            from = foot;
+            foot = last;
+        }
+        for (int i = n - 1; i >= 0; --i) for (int k = kStep - 1; k >= 0; --k) ys[i * kStep + k] = ys[i];
+    }
+    cv.curve(left, ys, cols() * kStep, thick, ink);
 }
 
 void Surface::strand(Canvas& cv, const FilterShape& s, float oct, float stray, uint32_t ink) const {
@@ -99,11 +121,12 @@ void Surface::flames(Canvas& cv, float drive, uint32_t c, int every) const {
 }
 
 void pool(Canvas& cv, float x, float wide, float tall, uint32_t c, int alpha) {
+    static constexpr int8_t kCut[] = {0, 4, 1, 3, 0, 5, 2, 3};
     const int rows = nearest(tall / (float)(2 * kStep));   // over and under its middle
     if (alpha <= 0) return;
     for (int r = -rows; r <= rows; ++r) {
         const float up = (float)r / ((float)rows + 0.6f);
-        const int half = nearest(0.5f * wide * sqrtf(1.0f - up * up));
+        const int half = nearest(0.5f * wide * sqrtf(1.0f - up * up)) - kCut[r & 7] * kStep;   // (its rows end unevenly: light on water)
         if (half > 0) cv.fill(nearest(x) - half, kFloorY + r * kStep, 2 * half, kStep, c, alpha);
     }
 }

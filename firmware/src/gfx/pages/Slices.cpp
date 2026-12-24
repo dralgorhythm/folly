@@ -6,6 +6,7 @@
 #include "gfx/pages/Page.h"
 #include "gfx/pages/Slices.h"
 #include "gfx/scenes/Shapes.h"
+#include "worlds/World.h"
 
 namespace gfx::page {
 namespace {
@@ -51,6 +52,22 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         const uint32_t step = (to16 - from) / 8 > 1 ? (to16 - from) / 8 : 1;
         for (uint32_t i = from; i < to16 && i < n; i += step) { const int v = smp.data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
     };
+    float at = 0.0f;   // SYNC: where in the loop the song is, 0 to 1
+    bool rides = false, back = false;
+    if (f.tp.playing && f.tp.gstep >= 0) {
+        const int steps = beats * 4;
+        uint32_t step = (uint32_t)f.tp.gstep;
+        float part = (float)f.tp.stepPart / 256.0f;
+#if DBOY_RIDE
+        const uint32_t asked = rideAsked(ui.lane(), f.tp.rideAway);
+        rides = rideOf(ui.lane()) != 0 && pg[SLC_MODE] == SLICE_SYNC;
+        back = asked & worlds::kRideBack;
+        step = riddenPlace(step, asked & worlds::kRideStep, (uint32_t)steps);
+        if (asked & worlds::kRideTwice) part = fmodf(part, 0.5f);
+        if (back) part = 1.0f - part;
+#endif
+        at = ((float)(step % (uint32_t)steps) + part) / (float)steps;
+    }
     const int hop = m.count % 5 ? 5 : 7;   // RND REV turns them round in an order that skips about
     for (int k = 0; k < m.count; ++k) {
         const uint32_t s0 = m.s[k].start, s1 = k + 1 < m.count ? m.s[k + 1].start : n;
@@ -81,8 +98,11 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         if (glow > 0.0f || k == held) cv.fill(kLeft + xa, kTopY, wide, kTall, acc, scenes::nearest(70.0f * glow) + (k == held ? 26 : 0));
         cv.columns(kLeft + xa, los, his, gColumns.pick, seen > 1 ? seen - (seen > 6) : 1, mix(kWhite, own, scenes::nearest(170.0f * glow)), own);
         if (on && lit > 0.0f) {   // the light goes over it as the ear does
-            const float p = (float)f.hitAgeMs * 0.001f * rate * quick * (pitched ? speed : 1.0f) / (float)(s1 - s0);
-            if (p < 1.0f) cv.fill(kLeft + xa + scenes::nearest((flipped ? 1.0f - p : p) * (float)seen) - 4, mid - 120, 8, 240, kWhite, scenes::nearest(170.0f * lit), 4);
+            float p = (float)f.hitAgeMs * 0.001f * rate * quick * (pitched ? speed : 1.0f) / (float)(s1 - s0);
+            const float here = (at * (float)n - (float)s0) / (float)(s1 - s0);
+            const bool ridden = rides && here >= 0.0f && here <= 1.0f;   // (a loop that rides may start part-way into a slice, and leave it as early)
+            if (ridden) p = here;
+            if (p < 1.0f) cv.fill(kLeft + xa + scenes::nearest((flipped != (ridden && back) ? 1.0f - p : p) * (float)seen) - 4, mid - 120, 8, 240, kWhite, scenes::nearest(170.0f * lit), 4);
         }
     }
     const bool soon = grid && m.count != grid;   // GRID's lines are there at once, the cuts when they are made
@@ -100,8 +120,6 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
     }
     if (!off && beats > 1) for (int i = 0; i < beats; ++i) cv.fill(kLeft + i * kWide / beats, kTopY + kTall - 10, 3, 10, kWhite, i % 4 ? 90 : 190);   // the beats it is said to last
     if (pg[SLC_MODE] == SLICE_SYNC) {   // the song's own clock goes over them, and each piece waits for it
-        const int steps = beats * 4;
-        const float at = f.tp.playing && f.tp.gstep >= 0 ? ((float)(f.tp.gstep % steps) + (float)f.tp.stepPart / 256.0f) / (float)steps : 0.0f;
         cv.fill(kLeft + scenes::nearest(at * (float)kWide) - 7, kTopY + kTall - 13, 14, 14, kCut, 255, 7);
     }
     if (!grid && !off && !edit) {   // SENS: what reaches over the two lines is cut at

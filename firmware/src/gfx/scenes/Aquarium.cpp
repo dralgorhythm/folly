@@ -23,8 +23,8 @@ namespace {
 
 namespace f = engines::fm;
 
-constexpr int kX = 372, kY = 210, kFloor = 384, kReefX = 566, kReefTop = 306, kBench = 432;
-constexpr uint32_t kSea = 0x10284c, kLit = 0xf4f8ff, kSoft = 0x8ca0d0, kReef = 0x243c62, kReefLit = 0x4a6894;
+constexpr int kX = 372, kY = 210, kFloor = 384, kReefX = 620, kReefTop = 279, kBench = 432;
+constexpr uint32_t kSea = 0x10284c, kLit = 0xf4f8ff, kSoft = 0x8ca0d0, kReef = 0x2e4a7a, kReefShade = 0x1c3258, kReefLit = 0x6a90b8;
 constexpr Figure kCats[][4] = {{{12, 4, 22, 33}, {46, 4, 22, 33}, {80, 4, 22, 33}, {114, 4, 22, 33}}, {{11, 42, 24, 34}, {45, 42, 24, 34}, {79, 42, 24, 34}, {113, 42, 24, 34}}};   // count-ok: looking ahead or aside, the tail down or up
 constexpr Figure kFish = {140, 8, 16, 8};
 
@@ -83,8 +83,8 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float idxMs = (float)v[f::IDX_DECAY], ratio = f::ratioOf(v[f::RATIO]);
     const Envelope env{v[f::ATTACK], v[f::DECAY], v[f::SUSTAIN], v[f::RELEASE]};
     // the reef and its fish
-    const EnvelopeLine reef(env, kReefX, kReefTop, kFloor, 9.6f, 24);
-    reef.draw(cv, 2 * kPx, kReefLit, kReef);
+    const EnvelopeLine reef(env, kReefX, kReefTop, kFloor, 8.0f, 24);
+    reef.draw(cv, kReefLit, kReef, kReefShade);
     for (int k = 0; k < 3; ++k) {   // count-ok: a fish for each time
         const float round_ = 4.0f * turns(reef.ms[k]) + 1.1f * swaying(ms, 8000, 2.0f * (float)k) + (k == 1 ? (float)v[f::SUSTAIN] * 0.007f : 0.0f);
         cv.figure(reef.x[k == 2 ? 4 : k + 1] - 24 + nearest(27.0f * cosf(round_)), reef.y[k == 2 ? 4 : k + 1] - 42 + nearest(18.0f * sinf(round_)), kFish.w, kFish.h, cast, kFish.x, kFish.y, lane, kLit, swaying(ms, 8000, 2.0f * (float)k + 0.5f * kPi) < 0.0f ? Canvas::kMirror : 0, 255, 0, 0, 200);
@@ -96,7 +96,7 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const int8_t* semis = f::chordNotes(v[f::CHORD], &n);
         for (int i = 0; i < n; ++i) {
             const Hem plain{1.0f, 0.0f, 0.0f, 2.0f * kPi * (float)((ms + 500u * (uint32_t)i) % 2400u) / 2400.0f};
-            jelly(cv, 640 + 72 * i + nearest(6.0f * swaying(ms, 6100, 1.7f * (float)i)), 246 - 5 * semis[i] - nearest(6.0f * swaying(ms, 3100, 1.1f * (float)i) + 9.0f * loud), 24.0f - 0.4f * (float)semis[i], 0.5f + 0.5f * swaying(ms, 3100, 1.1f * (float)i + 1.5f), plain, 42.0f, 0.0f, loud, lane, ms + 700u * (uint32_t)i);
+            jelly(cv, 640 + 72 * i + nearest(6.0f * swaying(ms, 6100, 1.7f * (float)i)), 212 - 5 * semis[i] - nearest(6.0f * swaying(ms, 3100, 1.1f * (float)i) + 9.0f * loud), 24.0f - 0.4f * (float)semis[i], 0.5f + 0.5f * swaying(ms, 3100, 1.1f * (float)i + 1.5f), plain, 42.0f, 0.0f, loud, lane, ms + 700u * (uint32_t)i);
         }
     }
     // the soft one, then the one that is played

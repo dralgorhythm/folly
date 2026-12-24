@@ -15,7 +15,7 @@ The first lines of every other tool say what it does and how to call it. By name
 
 | Files | For |
 |---|---|
-| `ci_*`, `ccache_slice.sh`, `main_red.py`, `test_part.py`, `slice_report.py` | CI's own; you never need to run them |
+| `ci_*`, `main_red.py`, `test_part.py`, `slice_report.py` | CI's own; you never need to run them |
 | `*_lint.py`, `check_*.py`, `doc_refs.py`, `feature_sets.py`, `board_checks.py` | single checks, which `check_all.sh` runs |
 | `starters.py`, `phrases.py`, `deck.py`, `*_presets.py`, `card_*.py`, `sample_*.py`, `bake_*`, `sound_*.py` | sounds, songs and the card's files: `docs/CHANGING.md` says which for what |
 | `gen_*` | tables the firmware compiles, written again from their source |

@@ -1,6 +1,5 @@
-# Warm the compile caches. A PR's T1, T2 and T3 restore the newest ccache-host-/ccache-arm-/ccache-web- entry, which only main may write.
-# Build only, no tests (ci.yml judges main). tools/merge_pr.py starts it, at most every half hour and only when something compiled here changed (EVERY):
-# on each push it was a fifth of CI's minutes, and a PR one merge behind pays about 5 (2026-12-24). Of each job one runs and the newest waits.
+# Warm the compile caches of what a pull request builds: the gate (ccache-gate-) and the ARM job (ccache-arm-); only main may write them.
+# Build only, no tests (ci.yml judges main). tools/merge_pr.py starts it, at most every half hour and only when something compiled here changed (EVERY).
 name: warm caches
 on:
   workflow_dispatch:
@@ -12,23 +11,15 @@ env:
   CMAKE_C_COMPILER_LAUNCHER: ccache
   CMAKE_CXX_COMPILER_LAUNCHER: ccache
 jobs:
-  # In four slices, each with its own cache (tools/ccache_slice.sh): a changed core header is half the build, 7 minutes on one runner, and with merges
-  # close together the next warm waited behind it. On 2026-12-22 half of the PR runs restored a cache too old for their main, 3.5 minutes each on average.
   host:
-    concurrency: { group: "warm-host-${{ matrix.slice }}", cancel-in-progress: false }
+    concurrency: { group: warm-gate, cancel-in-progress: false }
     runs-on: ubuntu-26.04   # T1's image: ccache keys on the compiler
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix: { slice: [0, 1, 2, 3] }
     env:
-      SLICE: ${{ matrix.slice }}
-      SLICES: 4   # ci.yml's T1 restores each of them
       CMAKE_GENERATOR: Ninja   # as T1: a file compiled from another folder is another cache entry
-      CCACHE_MAXSIZE: 50M   # a build is 14 MB of it: the last few versions of main
-      CMAKE_C_COMPILER_LAUNCHER: ${{ github.workspace }}/tools/ccache_slice.sh
-      CMAKE_CXX_COMPILER_LAUNCHER: ${{ github.workspace }}/tools/ccache_slice.sh
-      CMAKE_C_LINKER_LAUNCHER: "true"     # a slice has nothing to link
+      COMPILE_ONLY: 1   # tests/CMakeLists.txt
+      CCACHE_MAXSIZE: 100M   # the last few versions of main
+      CMAKE_C_LINKER_LAUNCHER: "true"     # nothing to link
       CMAKE_CXX_LINKER_LAUNCHER: "true"
     steps:
       - uses: actions/checkout@v7
@@ -38,11 +29,15 @@ jobs:
         with: { path: .ci-debs, key: "debs-host-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
       - run: tools/ci_apt.sh host keep
       - uses: actions/cache/restore@v6
-        with: { path: .ccache, key: "ccache-host-${{ matrix.slice }}-${{ github.sha }}", restore-keys: "ccache-host-${{ matrix.slice }}-" }
-      - run: cmake -S tests -B tests/build >/dev/null && cmake --build tests/build -j"$(nproc)" -- -k 0 >/dev/null && ccache -s   # (-k 0: one broken step doesn't stop the rest)
+        with: { path: .ccache, key: "ccache-gate-${{ github.sha }}", restore-keys: "ccache-gate-" }
+      # what a pull request's gate compiles (-k 0: one broken step, or one that runs a program not linked here, doesn't stop the rest)
+      - run: |
+          cmake -S tests -B tests/build >/dev/null
+          cmake --build tests/build -j"$(nproc)" --target $(python3 tools/test_part.py tests/build gate programs) -- -k 0 >/dev/null || true
+          ccache -s
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() }}   # what did compile is worth keeping: a failed step here left PRs a cache five merges old (2026-12-23)
-        with: { path: .ccache, key: "ccache-host-${{ matrix.slice }}-${{ github.sha }}" }
+        with: { path: .ccache, key: "ccache-gate-${{ github.sha }}" }
   arm:
     concurrency: { group: warm-arm, cancel-in-progress: false }
     runs-on: ubuntu-26.04  # T2's image
@@ -69,44 +64,6 @@ jobs:
             base-link.map
             base-counts.txt
           key: arm-link-map-${{ env.tree }}
-      - run: tools/staged_build.sh || true   # its objects too; ci.yml judges it
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() }}
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}" }
-  web:
-    concurrency: { group: warm-web, cancel-in-progress: false }
-    runs-on: ubuntu-26.04  # T3's image
-    timeout-minutes: 20
-    env:
-      CCACHE_MAXSIZE: 150M
-      EM_COMPILER_WRAPPER: ccache
-      CCACHE_COMPILERCHECK: "%compiler% --version"   # as in ci.yml, or nothing hits
-      CMAKE_C_COMPILER_LAUNCHER: ""   # emcc calls ccache itself
-      CMAKE_CXX_COMPILER_LAUNCHER: ""
-      CMAKE_CXX_LINKER_LAUNCHER: "true"   # nothing here needs linking
-    steps:
-      - uses: actions/checkout@v7
-      - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
-        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        with: { path: .ci-debs, key: "debs-web-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
-      - run: tools/ci_apt.sh web keep
-      - uses: actions/cache@v6
-        with: { path: .emsdk, key: "emsdk-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_emsdk.sh') }}" }
-      - run: tools/ci_emsdk.sh
-      - uses: actions/cache/restore@v6
-        with: { path: .ccache, key: "ccache-web-${{ github.sha }}", restore-keys: ccache-web- }
-      - run: |   # the three builds of ci.yml's web job, in its folders
-          emcmake cmake -S tests -B build-kernels && cmake --build build-kernels -j"$(nproc)"
-          emcmake cmake -S web -B build-web && cmake --build build-web -j"$(nproc)"
-          emcmake cmake -S tests/play -B build-play && cmake --build build-play --target play_run -j"$(nproc)"
-          ccache -s
-      - name: The card's kits, made as the host build makes them   # ci.yml's web job makes them too
-        env:
-          CMAKE_C_COMPILER_LAUNCHER: ccache
-          CMAKE_CXX_COMPILER_LAUNCHER: ccache
-          CMAKE_CXX_LINKER_LAUNCHER: ""
-        run: python3 tools/card_files.py || true   # ci.yml judges it
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() }}
-        with: { path: .ccache, key: "ccache-web-${{ github.sha }}" }

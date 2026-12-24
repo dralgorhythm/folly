@@ -56,9 +56,10 @@ float fileGain(const app::SampleItem& it);   // the file's own loudness match (S
 bool makeHit(const sounds::Pages* smp, const app::Lock* locks, int nLocks, int semis, float vel, const app::SampleLib& lib,
              double sampleRate, SampleHit& out, int key = -1);
 
-// Narrows a hit to a slice: its region, its own pitch, level and direction, and FIT. `flip`: this hit plays the other way round. False: the map is not for this
-// sample as it is now, or has no such slice. The hit must not play then: the whole sample would sound where a slice was meant.
-bool applySlice(SampleHit& h, const sounds::Pages* smp, const app::SliceMap& m, int slice, bool flip, int bpm, int laneIndex);
+// Narrows a hit to a slice: its region, its own pitch, level and direction, and FIT. `how`: HIT_FLIPPED, HIT_LOOP_BACK. False: the map is not for this
+// sample as it is now, or has no such slice. The hit must not play then: the whole sample would sound where a slice was meant. `from`: where in the loop it
+// starts, in kLoopParts, when that is part-way into the slice.
+bool applySlice(SampleHit& h, const sounds::Pages* smp, const app::SliceMap& m, int slice, int how, int bpm, int laneIndex, int from = 0);
 
 // A hit that loops, on the points AUTO found for its sample. False: none (or not found yet), and it plays on the knobs' points.
 bool applyLoopFit(SampleHit& h, const app::Project& pj, int sample);
