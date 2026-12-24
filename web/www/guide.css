@@ -21,6 +21,7 @@ h3.sub{margin:34px 0 0}
 .top{padding:8px 0 0}
 .hero{width:100%;margin:14px 0 6px}
 .how{width:100%;max-width:520px;margin:16px auto 0}
+.chain{width:100%;max-width:440px;margin:20px auto 0}
 .names{display:flex;flex-wrap:wrap;gap:2px 18px;margin:12px 0 24px;font:400 20px/2.1 var(--hand)}
 .names a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1.5px}
 

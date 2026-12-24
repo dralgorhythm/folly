@@ -17,6 +17,7 @@
 #include "app/KeyMap.h"
 #include "app/Model.h"
 #include "app/Params.h"
+#include "app/SampleLib.h"
 #include "app/Theory.h"
 #include "app/Toasts.h"
 #include "app/modes/Views.h"
@@ -174,6 +175,7 @@ std::string facts() {
             {"lanes", cap::kLanes}, {"steps", cap::kMaxSteps}, {"grounds", cap::kGrounds}, {"ground bars", cap::kGroundBars}, {"voices", cap::kVoices},
             {"sampler voices", cap::kSamplerVoices}, {"locks per step", cap::kLocksPerStep}, {"chord slots", cap::kChordSlots}, {"undos", cap::kUndoGestures},
             {"lane effects", cap::kLaneFx}, {"running effects", cap::kLaneFxRunning}, {"song slots", kCardSlots}, {"starters", cap::kStarters}, {"hand", cap::kHandSlots}, {"own cards", cap::kMintedCards}, {"card moves", cap::kMintFx},
+            {"worlds at once", cap::kWorldSlots}, {"shared effects", cap::kSendSlots}, {"samples", kMaxSamples},
         };
         for (const auto& r : kRows) s.row() << q(r.name) << ": " << r.v;
     }
