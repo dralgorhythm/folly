@@ -5962,6 +5962,22 @@ static void testLaneRole() {
         static_cast<Panel&>(*r.ui).switchEngine(1, true);
         ok(role(r, 1) == Role::Snare, "a drum lane stays its drum");
     }
+    {   // LANE ROLE, the lane's own, beside ROLE, which narrows the list
+        Rig r; sampler(r);
+        const Project before = *r.pj;
+        const int row = r.ui->browseIdx(), rows = r.ui->browseCount();
+        ok(r.label(0) == "ROLE" && r.label(7) == "LANE ROLE" && r.val(7) == "BASS", "SOUNDS on a sampler lane shows the lane's role: " + r.labels(4) + " " + r.val(7));
+        r.turn(7, 1);
+        ok(role(r, kBass) == Role::Chord && r.val(7) == "CHORD" && r.lane(kBass).sample() == 4 && r.ui->browseIdx() == row && r.ui->browseCount() == rows, "its knob changes it, not the sample or the list");
+        r.undoes();
+        ok(memcmp(&before, r.pj, sizeof before) == 0, "UNDO takes it back");
+        r.turn(7, -30);
+        ok(role(r, kBass) == Role::None && r.val(7) == "NONE" && follows(r, kBass) == Follow::Free, "down to NONE");
+        r.turn(7, 30);
+        ok(role(r, kBass) == Role::Pad && r.val(7) == "PAD" && follows(r, kBass) == Follow::Chord, "up to PAD");
+        r.ui->keyDown(Key::StepK); r.turn(7, -1); r.ui->keyUp(Key::StepK); rest(r);
+        ok(role(r, kBass) == Role::Lead, "a choice under TEMP stays, as a MODEL's does");
+    }
     {   // a take
         Rig r; sampler(r);
         r.sv.recOn = true;
