@@ -1,5 +1,6 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
+#include "app/Staged.h"
 
 #if DBOY_FINDS
 // FINDS, INFO's third face (app/Finds.h, app/modes/FindsMode.h): a place at dusk, and in it what the player has turned up. What has not turned up yet is

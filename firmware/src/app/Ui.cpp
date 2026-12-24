@@ -24,6 +24,7 @@
 #include "app/WaveLib.h"
 #include "engines/Registry.h"
 #include "audio/Sounds.h"
+#include "app/Staged.h"
 
 namespace app {
 

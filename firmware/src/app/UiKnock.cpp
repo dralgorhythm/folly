@@ -1,4 +1,5 @@
 #include "app/Harmony.h"
+#include "app/Staged.h"
 #include "app/Toasts.h"
 #include "app/Ui.h"
 

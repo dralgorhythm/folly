@@ -420,6 +420,9 @@ static void loadBackdrops(gfx::BackdropShelf& shelf) {
         core::UnitId id = sameName("sampler", name.c_str()) ? core::unit::Sampler : sameName("fxdelay", name.c_str()) ? core::unit::FxDelay
                         : sameName("fxreverb", name.c_str()) ? core::unit::FxReverb : sameName("fxchorus", name.c_str()) ? core::unit::FxChorus
                         : sameName("movers", name.c_str()) ? core::unit::Movers : sameName("evening", name.c_str()) ? core::unit::Evening
+                        : sameName("porch", name.c_str()) ? core::unit::Porch : sameName("finds_beach", name.c_str()) ? core::unit::FindsBeach
+                        : sameName("finds_village", name.c_str()) ? core::unit::FindsVillage : sameName("finds_woods", name.c_str()) ? core::unit::FindsWoods
+                        : sameName("finds_lake", name.c_str()) ? core::unit::FindsLake
                         : sameName("theatre", name.c_str()) ? core::unit::Theatre : sameName("ricehill", name.c_str()) ? core::unit::RiceHill
                         : sameName("forge", name.c_str()) ? core::unit::Forge : sameName("ciderpress", name.c_str()) ? core::unit::CiderPress
                         : sameName("sunfield", name.c_str()) ? core::unit::SunField : sameName("fountains", name.c_str()) ? core::unit::Fountains : sameName("lavender", name.c_str()) ? core::unit::Lavender

@@ -1,5 +1,6 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
+#include "app/Staged.h"
 
 #if DBOY_FINDS
 // The village of FINDS, on a rise, from the corner of a garden. Painted by tools/art/finds_village.py
