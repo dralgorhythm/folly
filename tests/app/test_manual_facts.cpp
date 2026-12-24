@@ -173,7 +173,7 @@ std::string facts() {
         Section s(o, "numbers", '{');   // what the prose may count: {{n:lanes}}
         const struct { const char* name; int v; } kRows[] = {
             {"lanes", cap::kLanes}, {"steps", cap::kMaxSteps}, {"grounds", cap::kGrounds}, {"ground bars", cap::kGroundBars}, {"voices", cap::kVoices},
-            {"sampler voices", cap::kSamplerVoices}, {"locks per step", cap::kLocksPerStep}, {"chord slots", cap::kChordSlots}, {"undos", cap::kUndoGestures},
+            {"sampler voices", cap::kSamplerVoices}, {"locks per step", cap::kLocksPerStep}, {"chord slots", cap::kChordSlots}, {"undos", cap::kUndoGestures}, {"finds", app::kFinds},
             {"lane effects", cap::kLaneFx}, {"running effects", cap::kLaneFxRunning}, {"song slots", kCardSlots}, {"starters", cap::kStarters}, {"hand", cap::kHandSlots}, {"own cards", cap::kMintedCards}, {"card moves", cap::kMintFx},
             {"worlds at once", cap::kWorldSlots}, {"shared effects", cap::kSendSlots}, {"samples", kMaxSamples},
         };
