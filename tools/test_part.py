@@ -17,6 +17,7 @@ import os, re, sys
 REST = {
     "under a sanitizer": ["fuzz_midi", "fuzz_project", "lane_edges", "long_play", "mid_picture", "play_race"],
     "compiled for half the rate": ["bank_preset"],
+    "rounded as the board rounds": ["audio_golden_fused"],
     "slow": ["films", "lane_fx"],
 }
 MEASURING = ["bake_banks", "card_kit", "preset_lab"]   # what measure_sounds runs: a program one of its tools starts is named here
@@ -24,7 +25,7 @@ STEPS = MEASURING + ["phrase_card", "web_state"]   # what the gate's steps after
 
 
 # the tests here whose files don't carry their name: a pull request that edits a test runs it
-FILES = {"play_race": "test_race", "screen_budget_house": "test_screen_budget", "films": "film"}
+FILES = {"audio_golden_fused": "test_audio_golden", "play_race": "test_race", "screen_budget_house": "test_screen_budget", "films": "film"}
 
 
 def edited(paths, rest):

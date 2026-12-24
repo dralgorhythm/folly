@@ -1,6 +1,9 @@
 // The deck's Starters (app/Starters.h), and those that come with a staged option (content/staged).
 // Apart from core/Capacity.h, so that an engine or a World doesn't see which options are on and is compiled once.
 #pragma once
+#ifndef DBOY_RIDE
+#error "include app/Staged.h first: without it a staged option's Starters are not counted"
+#endif
 
 namespace cap {
 

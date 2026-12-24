@@ -8,7 +8,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # One rounding for every host program: a*b+c is a multiply and then an add, as in the browser, so no inlining changes a result and the exact
-# sound goldens hold on the build every test shares. The board fuses the two (Cortex-M7 VFMA), which sounds the same (over 60 dB, all 18 scenes).
+# sound goldens hold on the build every test shares. The board fuses the two (Cortex-M7 VFMA): audio_golden_fused holds that to the same goldens.
 # -mfma: the code that asks for a fused step by name has one, as on the board.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     add_compile_options(-mfma)
@@ -801,6 +801,16 @@ target_compile_options(audio_golden_test PRIVATE -Wall -Wextra -Wno-unused-param
 target_compile_definitions(audio_golden_test PRIVATE DBOY_AUDIO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/audio/golden" DBOY_AUDIO_GOLDEN_TOL="exact")
 target_link_libraries(audio_golden_test PRIVATE fw_dsp)
 add_test(NAME audio_golden COMMAND audio_golden_test)
+# The same scenes rounded as the board rounds them, against the same goldens at 60 dB
+add_library(fw_dsp_fused STATIC ${FW_DSP_SRCS})
+target_link_libraries(fw_dsp_fused PUBLIC fw_dsp_config)
+target_compile_options(fw_dsp_fused PRIVATE -ffp-contract=fast)
+add_executable(audio_golden_fused_test ${AUDIO_GOLDEN_SRCS})
+target_include_directories(audio_golden_fused_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_options(audio_golden_fused_test PRIVATE -ffp-contract=fast -Wall -Wextra -Wno-unused-parameter)
+target_compile_definitions(audio_golden_fused_test PRIVATE DBOY_AUDIO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/audio/golden" DBOY_AUDIO_GOLDEN_TOL="exact" DBOY_AUDIO_GOLDEN_FUSED=60.0)
+target_link_libraries(audio_golden_fused_test PRIVATE fw_dsp_fused)
+add_test(NAME audio_golden_fused COMMAND audio_golden_fused_test)
 # The same for each engine and COLOUR (tests/engines/exact_engines.cpp, audit A1-F2; tests/engines/golden/exact.txt). The toleranced WAV goldens
 # (engines_test_drum) stay the cross-target gate, and a staged engine's only one until it is on.
 add_executable(engine_exact_test engines/exact_engines.cpp ../firmware/src/app/SampleLib.cpp ${_engine_srcs})

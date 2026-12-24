@@ -78,7 +78,8 @@ green **with no change to the references**.
 - **Preset/wavetable data** is regenerated and diffed; if it rewrote `content/`, look
   at `git diff` — your generator inputs changed.
 - **Rounding:** host programs round `a*b+c` twice (`-ffp-contract=off`, `tests/CMakeLists.txt`), as the browser does, so the exact sound goldens
-  hold on the one build every test shares. The board fuses the two; it sounds the same (over 60 dB).
+  hold on the one build every test shares. The board fuses the two: `audio_golden_fused`, on `main`, holds that sound to the same goldens at 60 dB, and a curve
+  on a screen may differ from the board's by a few pixels.
 - **Not caught by `check_all.sh` on macOS:** a missing `<cmath>`/`<math.h>` include
   that only breaks the Linux build. Add includes yourself; confirm on another system.
 - **Label shared WAVs.** Name the binary and commit beside any WAV shared for ears. The host renders (`render_song`, `demo_listen`) play the board's engine lanes.

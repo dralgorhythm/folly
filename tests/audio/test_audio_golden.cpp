@@ -8,6 +8,10 @@
 // windows, so a reviewer can tell arithmetic drift (about 100 dB: a 1e-5 change of one filter coefficient) from a change in the sound (well
 // under 60). A scene with no golden, a golden with no scene (a rename), a NaN or Inf, or a silent render fails.
 //
+// audio_golden_fused_test is this file and the sound code with a*b+c rounded once, as the board does it, against the same goldens at 60 dB
+// (DBOY_AUDIO_GOLDEN_FUSED): where one rounding against two drifts apart, in a feedback loop say, it fails. It runs on main (tools/test_part.py)
+// and rewrites nothing.
+//
 // The exact hashes hold for one host (x86-64) and one glibc: makeParams calls libm, whose last bits change between versions. CI's runner
 // image is pinned for that reason (.github/workflows/ci.yml); an image bump that moves them is a regenerate. The index
 // records the toolchain the goldens were made on. Never compare these hashes with WASM or ARM.
@@ -282,7 +286,11 @@ double snrDb(const std::vector<float>& ref, const std::vector<float>& got) {
 
 int main(int argc, char** argv) {
     shippedPresets();
+#ifdef DBOY_AUDIO_GOLDEN_FUSED
+    const bool update = false;
+#else
     const bool update = getenv("DBOY_UPDATE_GOLDEN") != nullptr;
+#endif
     const char* only = argc > 1 ? argv[1] : nullptr;
     std::string madeOn;
     std::map<std::string, Golden> golden = readIndex(madeOn), next;
@@ -321,7 +329,11 @@ int main(int argc, char** argv) {
         if (g.hash == h) continue;   // bit-identical
         std::vector<float> ref;
         const double snr = readWindows(sc.name, ref) ? snrDb(ref, w) : -INFINITY;
+#ifdef DBOY_AUDIO_GOLDEN_FUSED
+        const double tol = std::isinf(g.tolDb) ? DBOY_AUDIO_GOLDEN_FUSED : g.tolDb;
+#else
         const double tol = g.tolDb;
+#endif
         ++moved;
         if (snr >= tol) printf("moved %s: not bit-identical, SNR %.1f dB against the golden (passes at %.0f dB)\n", sc.name.c_str(), snr, tol);
         else if (std::isinf(tol)) { printf("FAIL %s: not bit-identical, SNR %.1f dB against the golden (the gate is exact)\n", sc.name.c_str(), snr); ++fails; }
