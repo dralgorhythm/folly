@@ -99,8 +99,9 @@ struct TextFit {
         Box clip{0, 0, kWidth, kHeight};
         for (size_t pos = 0; pos < cv.len_;) {
             const Cmd& c = *reinterpret_cast<const Cmd*>(cv.arena_ + pos);
-            const bool over = cv.under_ && pos >= cv.under_;
+            const bool over = cv.under_ && pos >= cv.under_, edge = (int32_t)pos == cv.edge_;
             pos += c.size;
+            if (edge) continue;   // the edge of a page that opens runs over it once
             const Box b{c.x, c.y, c.x + c.w, c.y + c.h, c.op == Op::Fill || c.op == Op::Stroke ? c.radius : 0}, in = meet(b, clip);
             constexpr int kHides = 110;   // of 255: less than this is a tint
             constexpr int kLight = 30;    // a band of light that goes over the page is at most this deep

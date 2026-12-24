@@ -10,8 +10,10 @@ the range that changed one of those tiers' inputs (tools/ci_changes.py, the same
                    count, so a flake (a T4 site test reverted the innocent #464) ends in a green main, not a revert.
   one suspect      (confirm run) git revert it on main, tell its PR, and start CI on main (a push by the Actions token starts no workflow)
   none or several  open (or add to) the "main is red" issue with the run and the suspects; a fix merges with merge_pr.py --fix
-  batches          main keeps one pending run: a push that lands while the confirm run waits replaces it, and that push's own
-                   red run starts a new confirm. It converges because merge_pr.py refuses merges while main is red.
+  main moved       the confirm run tests main as it is by then, and its range reaches that far
+  batches          main keeps one pending run: one started while the confirm run waits replaces it, and its own red starts a new
+                   confirm. It converges because merge_pr.py refuses merges while main is red.
+  still red        an hourly run of a commit the open issue already names says nothing new, so it starts nothing
   runner died      (shutdown signal, cancelled step) start CI on main again instead of blaming a PR; twice in a row is an issue
                    (exit code 143 is any SIGTERM, so a step killed by its own time limit also gets that one free run)
 """
@@ -73,6 +75,14 @@ def last_green(head):
     return None
 
 
+def reported(head):
+    """Does the open "main is red" issue name this commit already?"""
+    for i in gh(f"repos/{REPO}/issues?state=open&labels=main-red&per_page=1"):
+        said = [i] + gh(f"repos/{REPO}/issues/{i['number']}/comments?per_page=100")
+        return any(head[:7] in (s["body"] or "") for s in said)
+    return False
+
+
 def suspects(green, head, tiers):
     out = []
     for c in git("rev-list", "--first-parent", "--reverse", f"{green}..{head}").split():
@@ -127,15 +137,15 @@ def main(argv):
     run = gh(f"repos/{REPO}/actions/runs/{argv[0]}")
     url, head = run["html_url"], run["head_sha"]
     tiers, infra = failed_tiers(gh(f"repos/{REPO}/actions/runs/{argv[0]}/jobs?per_page=100")["jobs"])
+    if not confirm and reported(head):
+        print(f"the open issue names {head[:7]} already")
+        return
     if infra:
         if confirm:
             return issue(f"Main's CI runner died twice in a row at {head[:7]}: {url}\n\nSo far a test out of memory was the likely cause each time: look at "
                          "what the newest tests hold (tools/run_tests.py stops one at 2 GB and names it). Owner: the integrator thread.")
         print("the runner died: starting CI on main again"); return dispatch("infra")
     if not confirm:
-        if git("rev-parse", "origin/main") != head:
-            print("main moved since this run: its own run will judge the newer commits")   # (and the range it covers includes this one)
-            return
         print(f"red in {', '.join(sorted(tiers))}: confirming with a second run before naming a PR")
         return dispatch(",".join(sorted(tiers)))
     if "infra" not in confirm:

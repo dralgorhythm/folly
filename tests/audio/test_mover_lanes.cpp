@@ -141,6 +141,11 @@ fx::lane::Settings holding(core::UnitId effect, int record, int wet) {
     s.rec[record].v[fx::lane::WET] = (int16_t)wet;
     return s;
 }
+// The first MODEL that has the value on its page: a value of COMB's alone does nothing in CHORUS
+int modelWith(const fx::lane::EffectDesc& d, int value) {
+    for (int m = 0; m < d.nModels; ++m) for (const uint8_t v : d.pages[m]) if (v == value) return m;
+    return 0;
+}
 void slots() {
     for (int e = 0; e < fx::lane::count(); ++e) {
         const fx::lane::EffectDesc& d = *fx::lane::at(e);
@@ -148,10 +153,13 @@ void slots() {
         const fx::lane::Settings on = holding(d.id, record, 500), shut = holding(d.id, record, 0);
         const std::vector<float> still = withSlots(Mover{}, on), dry = withSlots(Mover{}, shut);
         for (int k = 0; k < kSlotReach; ++k) {
-            const std::vector<float> w = withSlots(wave(slotTarget(record, k), 700), on);
-            if (k && d.points[k - 1].value == fx::lane::kNoValue) { ok(w == still, "a point the effect lacks moves nothing"); continue; }
-            if (w == still) printf("  %s point %d\n", d.name, k);
-            ok(w != still, "a wave reaches a lane effect");
+            fx::lane::Settings as = on;
+            const int model = k ? modelWith(d, d.points[k - 1].value) : 0;
+            if (model) as.rec[record].v[fx::lane::MODEL] = (int16_t)model;
+            const std::vector<float> alone = model ? withSlots(Mover{}, as) : still, w = withSlots(wave(slotTarget(record, k), 700), as);
+            if (k && d.points[k - 1].value == fx::lane::kNoValue) { ok(w == alone, "a point the effect lacks moves nothing"); continue; }
+            if (w == alone) printf("  %s point %d\n", d.name, k);
+            ok(w != alone, "a wave reaches a lane effect");
         }
         ok(withSlots(wave(slotTarget(record, 0), 700), shut) != dry, "a wave opens a WET that stands at 0");
         ok(withSlots(wave(slotTarget((record + 1) % cap::kLaneFx, 0), 700), on) == still, "one on an empty place moves nothing");

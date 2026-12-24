@@ -69,15 +69,15 @@ void draw(gfx::Canvas& c, const FaceIn& in, const Tram& t) {
     if (y < 0) c.popClip();
 }
 
-// How far out the tram is whose beat plays, `at` ticks into it: out, and with every piece a step back and out again
-float comesOut(int at, int piece, bool back, float loud) {
+// How far out the tram is whose beat plays: out, and with every piece a step back and out again
+float comesOut(const Heard& p, bool back, float loud) {
     const float out = kOut * (0.72f + 0.28f * loud);
-    const int in = at % piece, again = piece / 3 < 9 ? piece / 3 : 9;   // count-ok: ticks
+    const int piece = p.piece, in = p.into % piece, again = piece / 3 < 9 ? piece / 3 : 9;   // count-ok: ticks
     const float low = piece == kBeat ? 0.0f : piece > kBeat / 4 ? 4.0f : 8.0f;
-    if (piece <= kStep / 2 && at >= piece) return out;   // too quick to step back
-    float y = at < piece ? out * (1.0f - settling(in, kComes)) : low + (out - low) * (1.0f - settling(in, kComes < piece ? kComes : piece));
+    if (piece <= kStep / 2 && p.run >= piece) return out;   // too quick to step back
+    float y = p.run <= in ? out * (1.0f - settling(p.run, kComes)) : low + (out - low) * (1.0f - settling(in, kComes < piece ? kComes : piece));
     if (back) { const int end = piece * 3 / 5 < 26 ? piece * 3 / 5 : 26; if (piece - in < end) y *= (float)(piece - in) / (float)end; }   // count-ok: ticks
-    else if (piece < kBeat && piece - in < again) y = low + (y - low) * (float)(piece - in) / (float)again;
+    else if ((piece < kBeat || p.held) && piece - in < again) y = low + (y - low) * (float)(piece - in) / (float)again;
     return y;
 }
 
@@ -101,19 +101,20 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const bool plays = in.plays && s.from != kNone;
     const uint32_t order = plays ? s.order : kHomeOrder;
     const uint8_t tails = plays ? s.tails : turnedBy(stopAt(kTurned, in.knobs[kTurned]));
-    const int now = s.now % (kDoors * kBeat), door = plays ? now / kBeat : -1, at = now % kBeat, before = plays && (s.round || door) ? (door + kDoors - 1) % kDoors : -1;
+    const Heard p = plays ? heard(s, in.hand, in.now) : Heard{-1, 0, false, kBeat, 0, 0};
+    const int door = p.door, before = plays && (s.round || s.now > p.run) ? heard(s, in.hand, in.now - (Tick)p.run - 1).door : -1;   // the one that was heard before it
+    const Hand* const hand = p.held ? in.hand : nullptr;
     const float loud = (float)in.loud / 255.0f;
-    const int piece = plays ? pieceTicks(s, door) : kBeat;
 
     Tram t[kDoors];
     for (int d = 0; d < kDoors; ++d) {
         Tram& m = t[d];
-        m = {d, tramAt(order, d), (tails >> d & 1) != 0, d == door || (d == before && at < kGlows), 0.0f, 1.0f};
+        m = {d, plays ? tramIn(s, hand, d) : d, (tails >> d & 1) != 0, d == door || (d == before && p.run < kGlows), 0.0f, 1.0f};
         const bool moved = plays && s.movedAgo < kNone && (s.moved >> d & 1);
-        if (d == door) m.y = comesOut(at, piece, m.back, loud);
+        if (d == door) m.y = comesOut(p, m.back, loud);
         else {
-            const float from = d == before && at < kGoes ? (m.back ? 3.0f : 0.8f * kOut) : 0.0f;   // back from its beat
-            m.y = from * settling(at, kGoes);
+            const float from = d == before && p.run < kGoes ? (m.back ? 3.0f : 0.8f * kOut) : 0.0f;   // back from its beat
+            m.y = from * settling(p.run, kGoes);
             if (moved && s.movedAgo < kSinks) {   // the one that was here goes into the dark ...
                 m.id = tramAt(s.was, d);
                 m.back = s.wasTails >> d & 1;
@@ -126,10 +127,11 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     for (const Tram& m : t) if (m.y <= 0.0f) draw(c, in, m);
 
     bool home = true;
+    const int tune = p.held ? doorAt(s, in.now) : -1;   // while a hand plays, the lamp over the door where the tune is burns bright
     for (int d = 0; d < kDoors; ++d) {
         const bool is = tramAt(order, d) == d, moved = plays && s.movedAgo < kBlinks && (s.moved >> d & 1);
         home &= is;
-        const float blink = moved ? 0.3f + 0.7f * left(s.movedAgo, kBlinks) : 0.0f, on = is && blink < 0.42f ? 0.42f : blink;
+        const float blink = moved ? 0.3f + 0.7f * left(s.movedAgo, kBlinks) : 0.0f, on = d == tune ? 1.0f : is && blink < 0.42f ? 0.42f : blink;
         const int cx = (kFirstX + kApart * d) * kPx;
         light(c, in, kLampLight, cx, kLampY * kPx, kLamp, 0.5f * on);
         c.fill(cx - 3 * kPx, (kLampY - 4) * kPx, 6 * kPx, kPx, kInk);
@@ -137,7 +139,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     }
     if (door >= 0) {
         const Tram& m = t[door];
-        const float flick = piece <= kStep / 2 ? 1.0f - 0.7f * (float)(at % piece) / (float)piece : 1.0f;
+        const float flick = p.piece <= kStep / 2 ? 1.0f - 0.7f * (float)(p.into % p.piece) / (float)p.piece : 1.0f;
         light(c, in, kFloorLight, (kFirstX + kApart * door) * kPx, (kFoot + 3) * kPx + px(m.y), m.back ? kTailLight : kHeadlight, (0.3f + 0.4f * loud) * flick, 202 + (int)(54.0f * loud));
     }
     if (before >= 0 && t[before].y > 0.0f) draw(c, in, t[before]);
@@ -145,7 +147,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
 
     // the tower's clock
     const int every = homeEvery(stopAt(kHome, in.knobs[kHome]));
-    const float turn = every == 0 ? 0.5f : every == 1 || !plays ? 0.0f : ((float)((uint16_t)(s.round - s.since) % every + 1) + (float)now / (float)(kDoors * kBeat)) / (float)every;
+    const int gone = (int16_t)(s.round - s.since);   // (below 0: HOME was pressed, and those rounds are at home)
+    const float turn = every == 0 ? 0.5f : every == 1 || !plays || gone < 0 ? 0.0f : ((float)(gone % every + 1) + (float)(s.now % (kDoors * kBeat)) / (float)(kDoors * kBeat)) / (float)every;
     if (home) light(c, in, kClockLight, kClockX * kPx + kPx / 2, kClockY * kPx + kPx / 2, kLamp, 0.4f);
     c.figure((kClockX - 9) * kPx, (kClockY - 9) * kPx, kDial.w, kDial.h, *in.cast, kDial.x, kDial.y, home ? kDialLit : kDialDark, kDialLit);
     for (int r = 1; r < every; ++r) {   // a red mark for each round on the way, so HOME is seen before PLAY

@@ -1,6 +1,6 @@
 name: CI
 
-# A smoke gate on pull requests, the rest on main once per batch (Jordan, 2026-12-20: about 5 minutes a PR, no rebase reruns).
+# A smoke gate on pull requests, the rest on main once an hour (Jordan, 2026-12-20: about 5 minutes a PR, no rebase reruns; 2026-12-24: main on a clock).
 #   T0 changes   every run, seconds: maps the diff to tiers (tools/ci_changes.py). A docs-only PR stops here. lint (manifest, count lint,
 #                slice report) runs beside the tiers, not before them.
 #   T1 host      any change that is not docs-only: host build + every host golden suite (check_all --quick), ccache. Exact audio goldens.
@@ -10,18 +10,18 @@ name: CI
 #   T4 browser   the site in headless Chrome, on main after merges land; on a pull request only when it edits web/test, web/www, web/src or DemoSet.cpp.
 # Pull requests run T0-T3 and merge on their own green without rebasing onto a moved main (tools/merge_pr.py). Main runs every tier
 # whose exact inputs have no pass marker on this runner image yet (pass-<tier>-<inputs hash>-<image> in the Actions cache), so one main
-# run covers every merge since the last, and runs queue rather than cancel. A red main reverts the PR that broke it when only one PR in
+# run covers every merge since the last, and runs queue rather than cancel. A push to main starts nothing: tools/merge_pr.py starts a run when the last
+# began an hour ago, and at once after a --fix; the hourly cron (often late) covers the last merges before a quiet spell, for a minute when nothing changed. A red main reverts the PR that broke it when only one PR in
 # the range touched the failing tier (tools/main_red.py), else opens an issue; merge_pr.py refuses merges while main is red.
-# The nightly run is the same as a main run (markers skip what passed); Sundays run every tier regardless.
+# The nightly run is the same as a main run (markers skip what passed); Sunday's runs every tier regardless.
 # Every job names its image, never ubuntu-latest: a pass marker holds for one image, and the ARM job's compiler is the image's own.
 # New versions of the actions come as one pull request a month (.github/dependabot.yml).
 on:
   pull_request:
-    branches: [main, v10]
-  push:
-    branches: [main, v10]
+    branches: [main]
   schedule:
-    - cron: "17 9 * * *"
+    - cron: "17 9 * * *"    # the nightly: the step "map" knows Sunday's by this line
+    - cron: "47 * * * *"
   workflow_dispatch:
     inputs:
       confirm:   # set by tools/main_red.py: the tiers a red main failed in, run again before anyone is reverted
@@ -37,7 +37,7 @@ permissions:
   actions: read         # tools/ci_minutes.py reads past runs' job timings for the slice report
   pull-requests: read   # ... and the merged PRs it sums them for
 
-# Compile caches: warm.yml writes main's on each push to main; a PR restores main's newest, then its own last
+# Compile caches: warm.yml writes main's, at most every half hour; a PR restores main's newest, then its own last
 # T1 and T3 caches (ccache-pr-<job>-<N>-, holding only what its last build used).
 
 jobs:
@@ -48,6 +48,7 @@ jobs:
     outputs:
       host_parts: ${{ steps.parts.outputs.list }}   # the parts of T1 still to run, as a matrix
       sounds: ${{ steps.parts.outputs.sounds }}
+      green: ${{ steps.green.outputs.sha }}
       arm: ${{ steps.map.outputs.arm == 'true' && steps.arm-pass.outputs.cache-hit != 'true' }}
       wasm: ${{ steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' && steps.proven.outputs.wasm_proven != 'true' }}
       browser: ${{ (github.event_name != 'pull_request' || steps.map.outputs.site_tests == 'true') && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' }}
@@ -71,7 +72,7 @@ jobs:
             python3 tools/ci_changes.py --all >> "$GITHUB_OUTPUT"
           fi
           echo "image=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.event_name }}" = schedule ] && [ "$(date -u +%u)" = 7 ]; then echo "markers=false"; else echo "markers=true"; fi >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event.schedule }}" = "17 9 * * *" ] && [ "$(date -u +%u)" = 7 ]; then echo "markers=false"; else echo "markers=true"; fi >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
       - id: host-tests-pass
         if: steps.map.outputs.host == 'true' && steps.map.outputs.markers == 'true'
@@ -101,6 +102,12 @@ jobs:
         if: steps.map.outputs.browser == 'true' && steps.map.outputs.markers == 'true' && github.event_name != 'pull_request'
         uses: actions/cache/restore@v6
         with: { path: .ci-pass, key: "pass-browser-${{ steps.map.outputs.browser_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
+      # Main: the last commit it passed on, which the append-only id lists are held to (tests/core/check_ids.py).
+      - id: green
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=50" --jq '[.workflow_runs[] | select(.event != "pull_request")][0].head_sha // "" | "sha=" + .' >> "$GITHUB_OUTPUT"
       # Main: a tier a PR run already passed on these exact inputs is proven (its marker artifact; tools/ci_proven.py). T1 and T3 only.
       - id: proven
         if: github.event_name != 'pull_request' && steps.map.outputs.markers == 'true'
@@ -232,6 +239,7 @@ jobs:
         with: { path: .kept, key: "kept-pr-${{ matrix.part }}-${{ steps.image.outputs.version }}-${{ github.event.pull_request.number }}-${{ github.sha }}", restore-keys: "kept-pr-${{ matrix.part }}-${{ steps.image.outputs.version }}-${{ github.event.pull_request.number }}-" }
       - name: Quick checks
         env:
+          MAIN_GREEN: ${{ needs.changes.outputs.green }}
           SOUNDS: ${{ needs.changes.outputs.sounds }}   # audio's share of the measuring
           KEPT_ANSWERS: ${{ github.event_name == 'pull_request' && format('{0}/.kept', github.workspace) || '' }}
         run: |
@@ -322,7 +330,7 @@ jobs:
           ARM_GNU_ROOT: /usr
         run: tools/staged_build.sh
       # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table and kernel counts
-      # are cached by their sources: main's warm.yml writes it as the commit lands, so a PR builds the base only if it got here first. T2 runs whenever an ARM input or the ledger changed.
+      # are cached by their sources: main's warm.yml writes it, so a PR builds the base only when firmware landed since the last warm run. T2 runs whenever an ARM input or the ledger changed.
       - name: Base commit
         if: github.event_name == 'pull_request'
         id: base
@@ -509,7 +517,7 @@ jobs:
       - name: Find the culprit, revert or report
         env:
           GH_TOKEN: ${{ github.token }}
-          CONFIRM: ${{ inputs.confirm }}   # empty on a push or the nightly: a first red only starts the confirm run
+          CONFIRM: ${{ inputs.confirm }}   # empty but for a confirm run: a first red only starts the confirm run
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

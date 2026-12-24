@@ -1,12 +1,10 @@
-# Measure every sound the moment main moves, and keep the answers for the PRs (tools/kept.py). It took 90 to 230 s of every PR, and most
-# PRs change nothing a sound can reach. An answer kept here was measured here, on main; only what this push changed is measured again.
+# Measure every sound on main (tools/merge_pr.py starts it, at most every half hour: EVERY), and keep the answers for the PRs (tools/kept.py). It took 90 to 230 s of every PR, and most
+# PRs change nothing a sound can reach. An answer kept here was measured here, on main; only what changed since is measured again.
 # ci.yml still judges main, and measures everything without this. A failure here is that run's to report: this one keeps what it has.
 name: warm sounds
 on:
-  push:
-    branches: [main]
-    paths: ["firmware/**", "tests/**", "content/**", "tools/**", .github/workflows/warm-sounds.yml]
-concurrency: { group: warm-sounds, cancel-in-progress: false }   # one runs, and the newest push waits
+  workflow_dispatch:
+concurrency: { group: warm-sounds, cancel-in-progress: false }   # one runs, and the newest waits
 permissions:
   contents: read
 jobs:

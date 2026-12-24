@@ -28,7 +28,12 @@ __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, in
     }
     WorldHit hits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
     WorldOut o{hits, (uint8_t)(cap::kWorldChannels * cap::kHitsPerChannelPerStep), 0, 0, {}};
+#if DBOY_RIDE
+    const WorldIn in{t, s.knobs, s.mischief, s.seed, heard, nHeard, s.shyMischief, s.held(), s.pressed};
+    if (s.pressed) { s.pressed = 0; s.armed = false; }
+#else
     const WorldIn in{t, s.knobs, s.mischief, s.seed, heard, nHeard, s.shyMischief};
+#endif
     s.desc->tick(s.state, in, o);
     memcpy(s.readings, o.readings, sizeof(s.readings));
     s.mischiefFired = o.mischiefFired;
@@ -57,10 +62,15 @@ __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, in
 }   // namespace
 
 #if DBOY_RIDE
-uint8_t ride(const Slot& s, Tick t) {
+uint16_t ride(const Slot& s, Tick t) {
     if (!s.desc || !s.desc->ride) return 0;
-    const WorldIn in{t, s.knobs, s.mischief, s.seed, nullptr, 0, s.shyMischief};
+    const WorldIn in{t, s.knobs, s.mischief, s.seed, nullptr, 0, s.shyMischief, s.held()};
     return s.desc->ride(s.state, in);
+}
+uint16_t lights(const SlotView& v) {
+    if (!v.desc || !v.desc->lights) return 0;
+    const WorldIn in{v.ran(), v.knobs, 0, 0, nullptr, 0, false, &v.hand};
+    return v.desc->lights(v.state, in);
 }
 #endif
 int tick(Slot& s, Tick t, TimedHit* out, int cap) { return run(s, t, out, cap, nullptr, 0); }
@@ -77,6 +87,9 @@ void view(const Slot& s, Tick now, SlotView& out) {
     out.cycleBars = s.cycleBars;
     out.armed = s.armed;
     memcpy(out.rank, s.rank, sizeof(out.rank));
+#if DBOY_RIDE
+    out.hand = s.hand;
+#endif
 }
 
 void settle(SlotView& v) {

@@ -81,12 +81,12 @@ int slcMode(const Project& pj, int lane);
 inline int leanPx(const Project& pj, const LaneHead& ln, int lane, int pitch) { return leanOf(pj, ln, lane) * pitch / cap::kTicksPerStep; }
 // Where the playhead is on a lane's own steps, its RATE, the world it rides and all (-1: stopped)
 inline float stepSounding(const TransportView& tp, const LaneHead& ln) {
-    if (!tp.playing || tp.shownStep < 0 || !ln.len) return -1.0f;
-    float place = (float)tp.shownStep + (float)tp.stepPart * (1.0f / 256.0f);
 #if DBOY_RIDE
-    place = riddenPlace(ln, place, tp.rideAway, tp.groundSteps);
+    if (!tp.playing || tp.shownStep < 0 || !ln.len) return -1.0f;
+    return app::stepSounding(ln, riddenPlace(ln, (float)tp.shownStep + (float)tp.stepPart * (1.0f / 256.0f), tp.rideAway, tp.groundSteps), tp.shownPass, tp.groundSteps);
+#else
+    return tp.playing && tp.shownStep >= 0 && ln.len ? app::stepSounding(ln, (float)tp.shownStep + (float)tp.stepPart * (1.0f / 256.0f), tp.shownPass, tp.groundSteps) : -1.0f;
 #endif
-    return app::stepSounding(ln, place, tp.shownPass, tp.groundSteps);
 }
 // ACCENT (LILT) in a picture: how loud, 1..127, a hit of `vel` on the lane's step `i` shows in the pass being played (stopped: the first from PLAY)
 struct Lift {

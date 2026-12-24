@@ -504,6 +504,8 @@ void sessionLoaded(const CrashRecord& crash, Card::Work work) {
     for (const app::Sound& s : project->sounds) n += snprintf(t + n, sizeof(t) - n, "%d ", (int)s.colour[engines::colour::LEVEL]);
     n += snprintf(t + n, sizeof(t) - n, "\r\n");
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
+    n = snprintf(t, sizeof(t), "build card=\"%s\" staged=%s\r\n", board::kCardBuild, DBOY_STAGED);   // which of a card's builds plays, whatever NEMRUN.TXT says
+    writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
 }
 
 void sessionPrepare() {
