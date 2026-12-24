@@ -34,7 +34,6 @@ CALLS = [   # (who calls through a pointer, whom it can reach); demangled names,
     (r"^app::(Ui|Panel|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),   # app/Services.h
     (r"^app::ExportSession::", r"^board::BoardServices::export"),
     (RENDERS, r"^audio::Instrument::(render|beginBlock)\("),
-    (r"^audio::Sampler::render(Voice)?\(", r"^void audio::Sampler::renderAs<|^audio::Sampler::renderAs<"),   # its loop per kind of hit
     (r"^app::Sequencer::", r"^audio::Instrument::(noteOn|noteOff|reserveAhead|releaseAhead|fx\w+|sliceCut|keepSounding)\("),   # app/Sequencer.h NoteSink
     (r"^app::WorldSlots::", r"^app::Sequencer::worldTap\("),   # its Tap
     (r"^worlds::(start|tick)\(", r"^worlds::.*::(start|tick)\("),

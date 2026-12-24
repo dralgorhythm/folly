@@ -117,7 +117,7 @@ class Sampler {
         float gl = 1, gr = 1;
         int coefIn = 0;
         bool moving = false;       // something in MOD or GRIT moves this hit
-        uint8_t kind = 0;          // which voice loop plays it (Sampler.cpp kindOf: the parts it uses)
+        uint8_t kind = 0;          // the parts it uses (Sampler.cpp kindOf)
         int modIn = 0;
         float lfoPhase = 0, wanderT = 0, ampMod = 1, cutMul = 1;
         double stepMul = 1;
@@ -135,11 +135,13 @@ class Sampler {
     void modulate(Voice& v);
     float jitter(Voice& v);
     void drop(int slot);   // the slot's voice has ended: it goes back to the pool
-    void renderVoice(Voice& v, float* left, float* right, int frames);   // adds one voice's next `frames` samples (the loop its kind names)
-    template <int F> void renderAs(Voice& v, float* left, float* right, int frames);
-    using RenderFn = void (Sampler::*)(Voice&, float*, float*, int);
-    int sliceEnd(Voice& v, float* left, float* right, int frames, RenderFn render);
-    static const RenderFn kRender[];   // renderAs<kind>, one a combination of the parts
+    void renderVoice(Voice& v, float* left, float* right, int frames);   // adds one voice's next `frames` samples 
+    int sliceEnd(Voice& v, float* left, float* right, int frames);
+    void renderSpans(Voice& v, float* left, float* right, int frames);   // from one thing that happens to the next, each span in these passes
+    float readOne(Voice& v, double hop);
+    int read(Voice& v, float* x, int m);
+    static void filter(Voice& v, float* x, int m);
+    static void grit(Voice& v, float* x, int m);
     double sr_ = 44100.0;
     // The note-on's libm results and what they came from (NaN: nothing yet), so a hit like the lane's last skips expf, powf, sinf, cosf
     struct Consts {
