@@ -442,6 +442,9 @@
   "starters": 30,
   "hand": 10,
   "own cards": 8,
-  "card moves": 6
+  "card moves": 6,
+  "worlds at once": 2,
+  "shared effects": 2,
+  "samples": 4096
 }
 }

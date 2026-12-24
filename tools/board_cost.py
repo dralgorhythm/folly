@@ -25,7 +25,7 @@ board PLATE spent two thirds of its time there. This plays whole songs (tests/qe
 
 COSTS below were fitted to 26 timings of cards K7 and K10 (docs/BOARD_TESTING.md): 10% off on average, up to a third on the small parts. Trust a
 difference between two builds more than one number, and a card more than either. Room is what could still be added to every block: `alone` before the
-dearest block takes 93%, where the load control begins to take things away, and `ahead` before a block is late or the sound takes 75% of the
+dearest block takes 93%, late in a build that makes no block ahead (the load control acts at 85 to 90%, cost/Governor.h), and `ahead` before a block is late or the sound takes 75% of the
 processor. Sound is made one block ahead (DBOY_AUDIO_AHEAD), so a block over its own time borrows from the next.
 
 FIRMWARE_BUILD (default firmware/build) as for qemu_kernels.py. About three minutes on four cores.

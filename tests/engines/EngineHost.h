@@ -13,7 +13,7 @@
 namespace enginehost {
 
 constexpr float kSr = 44100.0f;
-constexpr int kSeg = 16;   // the contract's largest segment
+constexpr int kSeg = 32;   // the contract's largest segment
 
 struct Hit { int at; uint8_t vel; int8_t note; };
 
