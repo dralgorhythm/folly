@@ -28,6 +28,7 @@ class SourceMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
+    bool clicks(const Bind& b) const override { return b.id == Rotate || b.id == EuRotate || b.id == Pick; }
     bool key(Key k) override;   // three bars: the chords of the phrase's file become the Ground's progression; with nine dots: the lane's own steps are kept as a phrase
 
     const PhraseChords* chords() const;   // what three bars takes; null: the lane's phrase has none
