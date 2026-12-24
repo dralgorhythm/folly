@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-#include "core/PictureId.h"
+#include "../../web/src/PictureNames.h"
 #include "core/capacity/Kits.h"
 #include "core/capacity/Screen.h"
 #include "CardLib.h"
@@ -79,40 +79,18 @@ inline const gfx::BackdropShelf& testBackdrops() {
     };
     std::ifstream list(dir + "frames.txt");
     for (std::string file_, hash; list >> file_ >> hash;) {
-        const bool cast = file_.size() > 5 && file_.substr(file_.size() - 5) == "_cast";   // a scene's figures (gfx/Cast.h)
-        const std::string name = cast ? file_.substr(0, file_.size() - 5) : file_;
-        core::UnitId id = name == "sampler" ? core::unit::Sampler : core::kNoUnit;   // its pages are not in the engine registry
-        for (int i = 0; i < worlds::count(); ++i) if (lowered(worlds::at(i)->name) == name) id = worlds::at(i)->id;
-        for (int i = 0; i < engines::count(); ++i) if (lowered(engines::at(i)->name) == name) id = engines::at(i)->id;
-        if (name == "fxdelay") id = core::unit::FxDelay;
-        if (name == "fxreverb") id = core::unit::FxReverb;
-        if (name == "fxchorus") id = core::unit::FxChorus;
-        if (name == "movers") id = core::unit::Movers;
-        if (name == "theatre") id = core::unit::Theatre;
-        if (name == "ricehill") id = core::unit::RiceHill;
-        if (name == "television") id = core::unit::Television;
-        if (name == "forge") id = core::unit::Forge;
-        if (name == "ciderpress") id = core::unit::CiderPress;
-        if (name == "sunfield") id = core::unit::SunField;
-        if (name == "fountains") id = core::unit::Fountains;
-        if (name == "lavender") id = core::unit::Lavender;
-        if (name == "orchard") id = core::unit::Orchard;
-        if (name == "sill") id = core::unit::Sill;
-        if (id != core::kNoUnit && cast) id = (core::UnitId)(id + gfx::kCast);
-        add(dir + file_ + ".nbd", id);
+        add(dir + file_ + ".nbd", pictureNamed(file_));
     }
-    struct Staged { const char* name; core::UnitId id; bool on; };
+    struct Staged { const char* name; bool on; };
     static const Staged kStaged[] = {
-        {"evening", core::unit::Evening, true}, {"porch", core::unit::Porch, DBOY_PORCH},
-        {"finds_beach", core::unit::FindsBeach, DBOY_FINDS}, {"finds_village", core::unit::FindsVillage, DBOY_FINDS},
-        {"finds_woods", core::unit::FindsWoods, DBOY_FINDS}, {"finds_lake", core::unit::FindsLake, DBOY_FINDS},
-        {"wharf", core::unit::Wharf, DBOY_BAD_LINE}, {"iceship", core::unit::IceShip, DBOY_ICE}, {"bow", core::unit::Bow, DBOY_BOW},
-        {"switchyard", core::unit::Switchyard, DBOY_RIDE},
+        {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
+        {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS}, {"wharf", DBOY_BAD_LINE}, {"iceship", DBOY_ICE}, {"bow", DBOY_BOW},
+        {"switchyard", DBOY_RIDE},
     };
     for (const Staged& p : kStaged)
-        for (const bool cast : {false, true}) {
-            const std::string path = tests + "../content/art/" + p.name + (cast ? "_cast.nbd" : ".nbd");
-            if (p.on && !add(path, (core::UnitId)(p.id + (cast ? gfx::kCast : 0)))) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
+        for (const std::string& name : {std::string(p.name), std::string(p.name) + "_cast"}) {
+            const std::string path = tests + "../content/art/" + name + ".nbd";
+            if (p.on && !add(path, pictureNamed(name))) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
         }
 #if DBOY_HOUSE   // (one picture, with no cast)
     if (const std::string path = tests + "../content/art/house.nbd"; !add(path, core::unit::House)) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
