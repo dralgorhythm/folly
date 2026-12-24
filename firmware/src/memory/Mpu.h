@@ -33,8 +33,8 @@ namespace memory {
 // Configure the MPU and enable the D-cache. Call after Sdram_Initialize().
 void mpuConfigure();
 
-// What memory::unpack() wrote: out of the D-cache, then a region of its own that can't be written. `bytes` a power of two, `at` on a multiple of it.
-void mpuSealPacked(const void* at, uint32_t bytes);
+// What memory::unpack() wrote, the last kPackedBytes of the SDRAM: out of the D-cache, then a region of its own that can't be written.
+void mpuSealPacked();
 
 void cleanBeforeDma(const void* p, size_t len);      // CPU wrote it, DMA will read it
 void invalidateAfterDma(void* p, size_t len);        // DMA wrote it, CPU will read it. p and len must be 32-byte aligned (else Error_Handler)

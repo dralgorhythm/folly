@@ -2,6 +2,8 @@
 
 #include "main.h"
 #include "memory/DmaBuffers.h"
+#include "memory/Packed.h"
+#include "memory/SdramHeap.h"
 
 namespace {
 
@@ -16,13 +18,13 @@ constexpr uint8_t sizeField(uint32_t bytes) {
 }
 
 void setRegion(uint8_t number, uint32_t base, uint32_t bytes, uint8_t access, uint8_t typeExt, bool cacheable,
-               bool bufferable, bool shareable, bool executeNever) {
+               bool bufferable, bool shareable, bool executeNever, uint8_t eighthsOff = 0) {
     MPU_Region_InitTypeDef r = {};
     r.Enable = MPU_REGION_ENABLE;
     r.Number = number;
     r.BaseAddress = base;
     r.Size = sizeField(bytes);
-    r.SubRegionDisable = 0x00;
+    r.SubRegionDisable = eighthsOff;   // a bit for each eighth, the lowest first: there the region under it applies
     r.TypeExtField = typeExt;
     r.AccessPermission = access;
     r.DisableExec = executeNever ? MPU_INSTRUCTION_ACCESS_DISABLE : MPU_INSTRUCTION_ACCESS_ENABLE;
@@ -92,9 +94,12 @@ void mpuConfigure() {
     SCB_EnableDCache();
 }
 
-void mpuSealPacked(const void* at, uint32_t bytes) {
-    cleanBeforeDma(at, bytes);
-    setRegion(7, (uint32_t)at, bytes, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false);   // (the last: code runs from it)
+void mpuSealPacked() {
+    // A region is a power of two, on a multiple of itself: the smallest that holds the packed part, whose lowest eighths are the heap's (region 4).
+    constexpr uint32_t region = 2u << sizeField(kPackedBytes), heaps = region - kPackedBytes, end = kSdram + kSdramBytes;
+    static_assert(heaps % (region / 8) == 0 && end % region == 0, "PACKED_BYTES (firmware/CMakeLists.txt): 4 to 8 eighths of a power of two");
+    cleanBeforeDma((const void*)(end - kPackedBytes), kPackedBytes);
+    setRegion(7, end - region, region, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, (1u << heaps / (region / 8)) - 1);   // (not execute-never: code runs from it)
     SCB_InvalidateICache();   // (with its own barriers)
 }
 
