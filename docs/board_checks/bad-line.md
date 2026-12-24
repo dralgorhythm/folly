@@ -1,0 +1,9 @@
+# BAD LINE on a lane (#1612) *staged* `DBOY_BAD_LINE`
+
+**Waits for:** K13
+
+**What it is:** a lane effect that loses pieces of the sound, or sticks on them, band by band (`fx/lane/BadLine.cpp`). It reads and writes 128 KB of SDRAM in a row and draws anew at each PIECE, so the block a piece starts in is its dearest
+
+**Check:** the `slots` tour of a build with the option on: the BAD LINE part beside RESONATOR and NO SLOTS. Then by hand, on a break: PIECE through all five while it plays, LUCK through all sixteen, STOP and play a lane by its key
+
+**Pass:** the part costs at most 1.4 units over NO SLOTS in its dearest second (1.19 estimated; RESONATOR 0.9), and no block comes late. No click when a piece goes or comes. The same four bars break the same way each time round

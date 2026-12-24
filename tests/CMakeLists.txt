@@ -898,6 +898,11 @@ target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
 add_test(NAME lane_fx COMMAND lane_fx)
+add_executable(lane_fx_wave fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # ... and with the two that are not switched on yet (#1612)
+target_compile_definitions(lane_fx_wave PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids" DBOY_BAD_LINE=1 DBOY_ICE=1)
+target_compile_options(lane_fx_wave PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(lane_fx_wave PRIVATE fw_dsp_float)
+add_test(NAME lane_fx_wave COMMAND lane_fx_wave)
 add_executable(lane_rack fx/lane_rack.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the slots in the section: only their lane, before the fader and the sends
 target_include_directories(lane_rack PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(lane_rack PRIVATE FX_HALF_RATE=1)

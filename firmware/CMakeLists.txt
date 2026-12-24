@@ -248,6 +248,16 @@ if(DBOY_PLATE_FETCH)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PLATE_FETCH=1)
 endif()
 
+# Two more effects a lane can hold (fx/lane/BadLine.cpp, Ice.cpp; #1612), each on its own: they wait for the flash DBOY_PACKED_SOUND frees (#1608).
+option(DBOY_BAD_LINE "BAD LINE, a lane effect: pieces of the sound go missing or stick (staged: not timed on the board, docs/board_checks/bad-line.md)" OFF)
+if(DBOY_BAD_LINE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BAD_LINE=1)
+endif()
+option(DBOY_ICE "ICE, a lane effect: a crack that crosses a frozen lake (staged: not timed on the board, docs/board_checks/ice.md)" OFF)
+if(DBOY_ICE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_ICE=1)
+endif()
+
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
 option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
 if(DBOY_KNOCK)
