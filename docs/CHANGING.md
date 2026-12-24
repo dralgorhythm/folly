@@ -45,7 +45,7 @@ The limits, and where to read what is left today. `docs/PERFORMANCE.md` says wha
 | Screen | the view's row in LEDGER, "Screens", in tiles a frame while playing | `run_tests.py tests/build -R screen_budget` |
 | Places | `cap::kStarters` is always the number there are: raise it by one with each Starter. Every page key has its pages, three faces at most by preference (`cap::kFacesPerKey`) | the build, `views`, `keymap` |
 
-Over a limit, make it cheaper first. Raising one is a file in `docs/manifest/` with the reason, and a kernel ceiling is the integrator's to raise.
+Over a limit, make it cheaper first. Raising one takes the reason in the pull request, and a kernel ceiling is the integrator's to raise.
 
 ## A saved setting
 

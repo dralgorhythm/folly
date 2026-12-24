@@ -280,6 +280,8 @@ TRIG NOTE: The note that plays the lane when lanes share a channel.
 SHARING: How many lanes are on this channel, or, for a tune on lanes 8 to 10, the channel its notes go out on. It only shows.
 VOICES: How many notes the lane can hold at once.
 PRIO: Who keeps its notes when the box runs out.
+PLACE: Where you look: the whole shore, or one of its four places.
+FIND: Which of the things to find you look at. Its hint and its page stand beside it.
 
 [REC]
 SOURCE: What to record.

@@ -36,6 +36,7 @@
 #include "audio/SongExport.h"
 #include "midi/ControlMap.h"
 #include "midi/MidiTypes.h"
+#include "app/Finds.h"
 #include "app/Performers.h"
 #include "app/Sequencer.h"
 
@@ -233,6 +234,20 @@ void laneEffects(Project& pj, uint32_t seed) {
     }
 }
 
+#if DBOY_RIDE
+// SWITCHYARD in slot A of every Ground, with the lanes that can aboard: its doors are for the hands (Player::doors)
+void depot(Project& pj, uint32_t seed) {
+    std::mt19937 rng(seed + 1723);
+    for (Ground& g : pj.grounds) {
+        WorldSetup& w = g.worlds[0];
+        w = WorldSetup{};
+        w.type = core::unit::Switchyard;
+        for (uint8_t& k : w.knobs) k = (uint8_t)(rng() % 128);
+        for (LaneHead& h : g.lanes) if (canRide(h) && rng() % 4) setRide(h, 1);
+    }
+}
+#endif
+
 // Every block's sound in a hash that goes on from block to block, for hearing() to compare two plays of one session.
 bool everywhere = false;
 std::vector<uint32_t>* heard = nullptr;
@@ -253,6 +268,7 @@ struct Player {
     std::mt19937 noise{1};
     std::string at;   // the action being played
     bool bad = false;
+    bool waits = false;   // the hands go to the shores and to STEP's held keys
 
     explicit Player(uint32_t seed) {
         static std::vector<int16_t> store(kFactoryFrames);
@@ -267,6 +283,9 @@ struct Player {
         tp->song.other = other.get();
         makeFactoryProject(seed % 3 ? 0 : (int)(seed / 3 % kFactoryProjects), *pj);
         if (!(seed & 1)) laneEffects(*pj, seed);
+#if DBOY_RIDE
+        if (seed % 4 == 3) depot(*pj, seed);
+#endif
         hotSet.init(hotRoom.get(), cap::kHotSet);
         hotSet.fill(*pj, cardFiles().alts);
         sv.hot = &hotSet;
@@ -278,6 +297,10 @@ struct Player {
             if (sv.kitBank.next() && readKit(src, *copy, *sv.kitBank.next(), lib.get())) sv.kitBank.add();
         }
         sv.hasKits = true;
+        waits = seed % 4 == 1;
+#if DBOY_FINDS
+        if (waits && seed & 4) for (const FindRow& r : kFindRows) sv.finds += std::to_string(r.id) + " LAST NIGHT\n";   // every one of them found: the porch
+#endif
         sv.seed = seed * 2654435761u + 1;
         sv.canKeepPlaying = seed & 2;
         sv.inst = inst.get();
@@ -408,6 +431,61 @@ struct Player {
     void lane(int i, int ms) { sealed([&] { ui->layerDown(i, inst->blocks() + 1, (uint16_t)(i % kBlock)); }); run(ms); sealed([&] { ui->layerUp(i); }); }
     void send(midi::Type t, int ch, int a, int b) { in.push({t, (uint8_t)ch, (uint8_t)a, (uint8_t)b}); }
 
+    // INFO's shores: a rhythm knocked on the lane keys, with rests long enough for the answer, and the places looked through
+    void shore(const Act& x) {
+        std::mt19937 rng((uint32_t)x.a << 16 | x.c);
+        if (tp->playing) tap(Key::Stop);
+        tap(viewOf(Place::Info).key);
+        for (int n = 0; n < 4 && !ui->onKnock() && !ui->onFinds(); ++n) tap(Key::Right);   // count-ok: INFO's faces
+        if (x.b % 3 == 0) tap(Key::Right);
+        ++reached[ui->onKnock() ? "the knock" : ui->onPorch() ? "the porch" : ui->onFinds() ? "FINDS" : "INFO, no shore"];
+        if (x.b % 2) run(1500);
+        for (int n = 4 + x.c % 12; n > 0; --n) {
+            const int k = (int)(rng() % 16);
+            if (k < kLanes) lane(k, 15);
+            else if (k < 14) turn((int)(rng() % 8), (int)(rng() % 9) - 4);
+            else { draw(); run((int)(rng() % 4000)); }
+            run((int)(rng() % 500));
+        }
+        if (ui->onPorch()) ++reached["the porch"];
+    }
+    // STEP: its keys held, together, over a knob, another key and a line that passes
+    void steps(const Act& x) {
+        static constexpr Key kWith[] = {Key::Copy, Key::Paste, Key::Clear, Key::Right, Key::Left, Key::Up, Key::Down, Key::Ok, Key::ModK, Key::Spare, Key::Osc1, Key::Mute, Key::Play, Key::Rec, Key::SongK, Key::Shift};
+        std::mt19937 rng((uint32_t)x.a << 16 | x.c);
+        tap(viewOf(Place::Step).key);
+        uint32_t held = 0;
+        for (int n = 8 + x.c % 24; n > 0; --n) {
+            const int k = (int)(rng() % 20);
+            if (k >= 15) tap(kWith[rng() % (sizeof kWith / sizeof kWith[0])]);
+            else if (k >= kLanes) turn((int)(rng() % 8), (int)(rng() % 9) - 4);
+            else { sealed([&] { if (held >> k & 1) ui->layerUp(k); else ui->layerDown(k, inst->blocks() + 1, (uint16_t)(k * 3)); }); held ^= 1u << k; }
+            run((int)(rng() % 4 ? rng() % 60 : rng() % 500));
+            if (n % 8 == 0) draw();
+        }
+        for (int k = 0; k < kLanes; ++k) if (held >> k & 1) sealed([&] { ui->layerUp(k); });
+    }
+
+#if DBOY_RIDE
+    // The ten lane keys on SWITCHYARD's page, down and up at any moment while it plays: doors held, SWAP and HOME among them, sometimes CUT turned under them
+    void doors(const Act& x) {
+        std::mt19937 rng((uint32_t)x.a << 16 | x.b);
+        tap(viewOf(Place::World).key);
+        if (!tp->playing) tap(Key::Play);
+        uint32_t held = 0;
+        for (int n = 8 + x.c % 24; n > 0; --n) {
+            const int k = (int)(rng() % 14);
+            if (k >= kLanes) turn(k - kLanes, (int)(rng() % 41) - 20);
+            else if (held >> k & 1) sealed([&] { ui->layerUp(k); });
+            else sealed([&] { ui->layerDown(k, inst->blocks() + 1, (uint16_t)(k * 3)); });
+            if (k < kLanes) held ^= 1u << k;
+            pass((int)(rng() % (rng() % 4 ? 12 : 120)));   // (a step at 120 BPM is 172 blocks)
+        }
+        for (int k = 0; k < kLanes; ++k) if (held >> k & 1) { sealed([&] { ui->layerUp(k); }); pass((int)(rng() % 6)); }
+    }
+    bool hasDepot() const { return pj->grounds[tp->pat].worlds[0].type == core::unit::Switchyard; }
+#endif
+
     void play(const Act& x, int i) {
         const int a = x.a, b = x.b, c = x.c, kind = x.what % 156;
         const Key any = (Key)(b % (int)Key::Count);
@@ -416,6 +494,10 @@ struct Player {
         at = t;
         if (loud) { printf("%s on %s %d%s\n", t, ui->mode() == Mode::Save ? "SAVE" : viewOf(ui->place()).name, ui->face() + 1, tp->playing ? ", playing" : ""); fflush(stdout); }
         ++acts;
+#if DBOY_RIDE
+        if (kind < 40 && a % 3 && hasDepot()) doors(x); else
+#endif
+        if (kind < 40 && a % 3 && waits) { if (b & 1) shore(x); else steps(x); } else
         if (kind < 22) for (int n = a % 5; n >= 0; --n) { turn(b % 8, (c >> n) % 9 - 4); pass(3); }
         else if (kind < 30) { if (a & 1) press(Key::Shift); for (int n = 0; n < 3; ++n) turn((b >> n) % 8, (c >> n) % 7 - 3); if (a & 1) lift(Key::Shift); }
         else if (kind < 40) { const bool sh = a % 4 == 0; if (sh) press(Key::Shift); lane(b % kLanes, c % 3 ? 20 : c % 700); if (sh) lift(Key::Shift); }
@@ -689,7 +771,7 @@ struct Player {
             if (again) lift(Key::Shift);
         };
         tap(Key::Lane);
-        run(100);
+        run(1500);   // (what a TEMP kept is looked at once the hands have rested, and is a gesture then)
         song(was);
         int back = 0, again = 0;
         for (int left = ui->undoing().undos(); left; ++back) {
@@ -821,11 +903,13 @@ bool failsAlone(uint32_t seed, const std::vector<Act>& v) {
 }
 // What long plays found and shrank, played again: a slot's kit lands over a card that then goes, and all of it is undone and done again (#1469)
 // A slot's kit comes off it, or the slot goes, and the kit's name stayed in the song (#1650)
+// SWAP on the depot, and one of the two doors let go at once (#1723)
 bool foundBefore() {
     return session(73002, {{146, 29359, 51092, 31868, 477}, {97, 12452, 45507, 51696, 22786}, {119, 44412, 1018, 39370, 16066}, {153, 12630, 3869, 3110, 43419}, {146, 36178, 41435, 3799, 11663},
                            {27, 48289, 65297, 18988, 46616}, {120, 3579, 6198, 48083, 36501}, {114, 20479, 42393, 55172, 25667}}) &&
            session(9601, {{145, 55725, 22458, 7135, 9447}, {86, 1897, 3055, 58429, 28615}, {148, 38137, 62813, 38987, 982}, {85, 55812, 42059, 14065, 24185}, {144, 48898, 1743, 2758, 54083},
-                          {102, 11566, 39025, 62147, 60807}, {148, 22007, 34954, 19550, 20303}, {41, 3376, 58326, 43577, 56907}, {144, 51506, 27358, 12672, 41999}, {106, 58909, 17668, 31001, 15258}});
+                          {102, 11566, 39025, 62147, 60807}, {148, 22007, 34954, 19550, 20303}, {41, 3376, 58326, 43577, 56907}, {144, 51506, 27358, 12672, 41999}, {106, 58909, 17668, 31001, 15258}}) &&
+           session(651, {{15, 63347, 41626, 25800, 11648}});
 }
 int shrink(uint32_t seed, int n) {
     std::vector<Act> v = actsOf(seed, n);

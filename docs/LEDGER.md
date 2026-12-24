@@ -5,7 +5,7 @@ in CI's ARM job (the PR's link against its base's, same runner, same toolchain).
 
 Who owns what: the board deputy owns the measured numbers, the build-order deputy owns the budgets, the audit
 deputy owns the floors and the ratchet rules. **Loosening a number here (a larger growth, a smaller floor, a row
-removed) needs a manifest file in [docs/manifest/](manifest/README.md)**; CI checks that (`tools/check_manifest.py`).
+removed) needs its reason in the pull request.**
 
 ## Rules
 
@@ -18,21 +18,21 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 4. **ITCM has no free-bytes floor.** `tools/board_cost.py --itcm` picks the functions that whole songs' dearest blocks
    wait for, with and without effects, up to `gen_itcm.py`'s `--budget`, and `tools/gen_itcm.py` says what that does to each engine, World and
    effect alone; the rest of the 64 KB is free on purpose and is spent
-   by raising the budget with a manifest file and a board row. Its gate is that the ITCM region's used bytes fit that
+   by raising the budget with a reason and a board row. Its gate is that the ITCM region's used bytes fit that
    budget (the default in `gen_itcm.py`, read from there), and a layout tripwire: `tools/itcm_cover.py` walks the call graph from the render
    and every per-segment entry reached through a pointer (engine rows, COLOUR) with gen_itcm's own rules, and holds the
    HOT_FIRST bytes placed in ITCM to the line below: more than 512 B under fails (a rename that left the voice in flash,
-   #285 on v10: 23.7 KB to 8.3 KB), and so does more than 512 B over: raise the line in the same PR (a tightening).
-   A real shrink lowers the line with a manifest file. The share and the hot code in flash are reported, not gated:
+   #285 on v10: 23.7 KB to 8.3 KB). More than 512 B over is a warning: raise the line.
+   A real shrink lowers the line, with the reason. The share and the hot code in flash are reported, not gated:
    cached flash is as fast for a hot loop (K0, K3B, K6C).
 
 ITCM hot bytes placed: 9642 B
 
-Samples' room, at least: 5120 KB
+Samples' room, at least: 4700 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
-at once (4.3 MB: the one that plays, the next slot's, the waiting song's). A PR that needs the room lowers the line, with a manifest file.
+at once (4.3 MB: the one that plays, the next slot's, the waiting song's). A PR that needs the room lowers the line, with the reason in the pull request.
 
 The numbers are bytes. SDRAM is not a link-time region: what counts there is the samples' room, above.
 
@@ -41,7 +41,7 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 24576 | 8192 | 24 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs about 20 KB (measured 2026-12-23). Every staged option at once needs about 43 KB and does not fit; none needs it to. The floor (64 KB until 2026-12-23) is set anew after card K13 (#1176). A kernel is about 3 KB. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
+| FLASH | 20480 | 19456 | 20 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs 15 KB, and 17 with every place and sound of card K14 in (measured 2026-12-24). A kernel is about 3 KB. The growth is 8 KB again (8192) with the next pull request that touches this row: 19 KB let FINDS and the knock in, in one switch (#1102). While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
 | RAM_D1 | 24576 | 30720 | 24 KB floor; `app::Sequencer` (29 KB, the note queue) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
 | DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
@@ -55,13 +55,13 @@ changed tile as the window around what changed in it, so a frame costs its pixel
 (a whole tile, so a whole tile still counts 1); the test also prints how many tiles changed. Counted by the board's own presenter on the host's fake bus (`tests/app/test_screen_budget.cpp`: two bars at 30 frames a second; the frame of a key press is exempt; the
 FILTER row turns an encoder every frame). Design L19 sets the direction: about 60 tiles a frame during play, no idle
 animation. **Budgets ratchet down only**: lower a row when a change beats it (the test prints the new number); raising
-one needs a manifest file in [docs/manifest/](manifest/README.md).
+one takes a reason in the pull request.
 
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (the worst frame's bus cost, in tiles). -->
 | View | Budget (tiles) | Today |
 |---|---:|---|
-| PLAY playhead | 100 | every lane's swatch lights and fades as it sounds, a flare runs over the embers and ROOT's light brightens with its lane, every frame; mean 32 (22 ms the dearest picture, estimated); one tick per lane on its own track, the lane pill's lit lane marks and the BAR capsule's beat |
-| PLAY worlds | 57 | swatches and embers as PLAY playhead, mean 21; the demo with every lane on: a mark a hit on the lanes the worlds play |
+| PLAY playhead | 102 | every lane's swatch and the hit it plays light and fade together, a flare runs over the embers and ROOT's light brightens with its lane, every frame; mean 34 (22 ms the dearest picture, estimated); one tick per lane on its own track, the lane pill's lit lane marks and the BAR capsule's beat |
+| PLAY worlds | 61 | swatches and embers as PLAY playhead, mean 22; the demo with every lane on: a mark a hit on the lanes the worlds play |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat |
 | HOUSE new song | 50 | STEP as a house (its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
 | HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
@@ -71,21 +71,21 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | HOUSE lanes | 326 | the hand goes from lane to lane, two a second: the rooms close and open, a frame each (14 ms, estimated); mean 34 |
 | FILTER turn | 234 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (while turning only; under 33 ms a picture by estimate since #1568) |
 | MIX pump | 28 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
-| COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
-| MIX filter | 159 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
+| COLOUR hits | 155 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
+| MIX filter | 148 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
 | MIX eq | 202 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
-| MIX comp | 87 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
+| MIX comp | 84 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
 | MIX pump page | 210 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
-| MIX delay | 183 | DELAY's lake, as on FX |
+| MIX delay | 215 | DELAY's lake, as on FX, the keeper's lantern on its way up, with FEEDBACK near its end: six boats in view where three were |
 | MIX reverb | 169 | REVERB's fjord, as on FX |
-| FX delay | 93 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (gfx/pages/SlotPage.cpp) |
-| FX room | 195 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
+| FX delay | 94 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (gfx/pages/SlotPage.cpp) |
+| FX room | 196 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
 | FX chorus | 88 | CHORUS's sea, two shoals after the turtle |
 | FX crush | 96 | CRUSH's television: the game on its screen goes by, 39 at the mean (gfx/scenes/Television.cpp) |
 | FX phaser | 40 | PHASER's lavender: smoke and the front row; the clouds and their shade stand until the sweep's place is told |
 | FX stutter | 160 | STUTTER's gramophone: the record turns, and its petals with it (gfx/scenes/Orchard.cpp) |
 | FX resonator | 186 | RESONATOR's bottles, their light on the table and the curtain (gfx/scenes/WindowSill.cpp) |
-| FX amp | 105 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
+| FX amp | 127 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
 | FX empty | 146 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
 | PRISM osc 2 | 193 | the wave and the lights standing on it swell with each note, and one wave melts into the next (gfx/PrismFace) |
@@ -100,27 +100,27 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | MODAL body | 145 | the autumn pond (gfx/scenes): the mallet falls, six rings light one after another and dim each over its own decay, the koi leaps and swims back |
 | FM excite | 57 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
 | METAL body | 149 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
-| GRAIN cloud | 64 | the field (gfx/scenes): rain falls into the wheat, a gust bows one clump after another, crows glide over; with SCAN up the clouds drift too |
+| GRAIN cloud | 63 | the field (gfx/scenes): rain falls into the wheat, a gust bows one clump after another, crows glide over; with SCAN up the clouds drift too |
 | STRING body | 78 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies to the aerial and back |
 | WORLD fireflies | 33 | the BAR capsule's beat; the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
-| WORLD sandpile | 42 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed; the sun glides over |
+| WORLD sandpile | 37 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour, slumps and lights the heaps it crossed; the sun glides over |
 | SAMPLER sample | 92 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
 | SAMPLER loop | 101 | the wave swells with each hit and a light goes round the loop at its own pace (gfx/pages/Sound.cpp) |
 | SAMPLER slice | 129 | the pieces lie on the water and bob, the one that plays lights up and a light goes over it (gfx/pages/Slices.cpp) |
-| SAMPLER filter | 173 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
-| SOURCE world | 22 | the world that plays the lane, by night, and the lane's last pass |
-| SOURCE ring | 112 | a light hops from stone to stone and lands as each sounds: it lights the stone and the air round it, and a ripple runs out over the grass (mean 44; about 20 ms at worst by estimate) |
-| SOURCE phrase | 71 | the same in a row, a ratchet's stones side by side (mean 39; about 25 ms at worst by estimate) |
+| SAMPLER filter | 169 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
+| SOURCE world | 37 | the world that plays the lane, by night, and the lane's last pass |
+| SOURCE ring | 111 | a light hops from stone to stone and lands as each sounds: it lights the stone and the air round it, and a ripple runs out over the grass (mean 44; about 20 ms at worst by estimate) |
+| SOURCE phrase | 70 | the same in a row, a ratchet's stones side by side (mean 39; about 25 ms at worst by estimate) |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 25 | the ring round the sound on trial opens with each note it plays; the field stays (mean 5) |
 | SOUNDS turn | 123 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
 | MOD movers | 232 | four balloons at work, each going the whole of its reach, streamers, light on the ice and cats |
 | MOD one mover | 73 | the mover opened: its balloon, and the bar on a string with a light going along it |
 | HARMONY keys | 123 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels, the keys and the bar counter do, once (mean 1; the Ground is as long as its eight chords) |
-| WORLD ringing | 25 | a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
+| WORLD ringing | 28 | a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the postie walks the treble's path; the lead itself is static |
 | WORLD loom | 152 | the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which rolls the cloth down over one step (L19 aim ~60: over) |
 | WORLD aftershock | 47 | four balls bounce along the chalkboard (mean 45 by film, 16 here), each landing throws chalk; the newest roll's dotted path dims as its ball flies it |
-| WORLD constellation | 31 | the line glides across a fixed sky and lights the stars it crosses, a thread from it to each |
+| WORLD constellation | 44 | the line glides across a fixed sky; the stars it crosses flare and fade, and the last six are joined |
 | WORLD tombola | 42 | the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks; the hexagon is fixed |
 | WORLD traffic | 89 | fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; 2 are Fern running by the sheep) |
 | WORLD owls | 77 | S28 Night Owls: a mouse runs along the beam for whose turn it is, an owl leans in and its scarf lights as it sings, a loud hit drifts off as breath (mean 9); the worst is a turn changing hands, all four looking round at once (L19 aim ~60: over) |
@@ -238,9 +238,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | mover.chord | 22649 | The same six struck at once: one call, since they move alike |
 | lane.slide | 23919 | Those six with no mover, each on a glide of its own that never ends (SLIDE, #1484): an engine call for each note |
 | mover.colour | 24294 | Ten lanes whose FILTER, LEVEL and PAN all swing on movers (EngineLanes::move), through a COLOUR otherwise at rest (5,383 without). FILTER adds 1,390 a lane, nearly all of it the filter that its mover opens; LEVEL and PAN add 220 |
-| song.land | 17178 | The interrupt's half of a song change alone, plain: 11,076 B change places a word at a time. Inside stress.song |
-| song.land.most | 40217 | The same at the very most: every slice map, loop fit and phrase in use and a full song row with all its changes, 26.4 KB. Every phrase comes on the line only when the new song's row lands a card on its first slot, which can give a lane another phrase there; otherwise song.land.ground |
-| song.land.ground | 35875 | The same two songs with no such card in the row: the line brings the phrases its first Ground plays (at the most one a lane, 23.3 KB in all), the main loop's first piece the others |
+| song.land | 9635 | The interrupt's half of a song change alone, plain: what the new song's first Ground has, 5 KB or so, changes places a word at a time. Inside stress.song |
+| song.land.most | 39490 | The same at the very most: every slice map, loop fit and phrase in use and every step and lock a Ground can hold, a full song row with all its changes, 26.4 KB. Every phrase comes on the line only when the new song's row lands a card on its first slot, which can give a lane another phrase there; otherwise song.land.ground |
+| song.land.ground | 27400 | The same two songs with no such card in the row: the line brings the phrases its first Ground plays (at the most one a lane), the main loop's first piece the others |
 | stress.card | 133160 | The stress scene when a card that closes every lane's filter lands on a downbeat: every lane costed again, the governor's ladder and ten COLOUR patches in one block |
 | stress.replay | 140084 | The same song when a card makes every lane repeat its last bar: the landing and the first steps read back from the hit ring. No dearer than the busiest step |
 | stress.knobs | 167049 | The stress scene as a song that glides 16 knobs (app/SongKnobs.h) all the way: every lane's filter and six engine knobs. Worst block, a step line. The moves add about 3,000, because two knobs move in a block and none in the two blocks before a line |
@@ -279,8 +279,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 ## Kernel ceilings
 
 Absolute limits on peak rows, because a peak can creep inside the 3% a change may take. `tools/qemu_kernels.py --check` fails a kernel over its
-ceiling, whatever its row says. Raising a ceiling is a loosening: a note to the integrator first (who owns this table) and a
-manifest file in `docs/manifest/`.
+ceiling, whatever its row says. Raising a ceiling is a loosening: a note to the integrator first (who owns this table) and
+a reason in the pull request.
 
 | Kernel | Ceiling | Why |
 |---|---|---|

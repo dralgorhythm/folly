@@ -80,6 +80,9 @@ struct LaneMidi {
 // its own, on top of what a step's locks do to it.
 constexpr int kSliceMaps = 16;
 enum : uint8_t { SLICE_REVERSE = 1, SLICE_MUTED = 2 };
+// ... and how one hit plays it (NoteStart::sliceRev): the other way round than it is set, in a loop that a World turned round
+enum : uint8_t { HIT_FLIPPED = 1, HIT_LOOP_BACK = 2 };
+constexpr int kLoopParts = 256;   // count-ok: a byte's (NoteStart::sliceAt, a place in the loop)
 struct Slice {
     uint32_t start;   // frame
     int8_t pitch;     // semitones, -24..24
@@ -274,7 +277,9 @@ inline uint32_t riddenPlace(uint32_t place, uint32_t away, uint32_t len) {
     const uint32_t w = place % kRound;
     return (place - w + (w + away) % kRound) % len;
 }
-// ... and where a lane is when the line shown is `place`: `away` as the sequencer read the slots' worlds for that line (Transport::rideAway)
+// What was asked of a lane for the line shown: the low byte of worlds/World.h's answer (kRideStep, kRideBack, kRideTwice; of kRideHeld only a part), from
+// `away` as the sequencer read the slots' worlds for that line (Transport::rideAway). 0: as written. And where the lane is when that line is `place`
+uint32_t rideAsked(const LaneHead& h, uint32_t away);
 float riddenPlace(const LaneHead& h, float place, uint32_t away, int len);
 #endif
 inline void setRates(LaneHead& h, int both) { h.rates = (uint8_t)((h.rates & ~((1u << 2 * kOwnRateAt) - 1u)) | (unsigned)both); }   // SPEED and the phrase's in one, as a card keeps them (count-ok: two rates)

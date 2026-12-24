@@ -4,8 +4,8 @@
 
 With KEPT_ANSWERS=FOLDER an answer is kept there under a hash of all it comes from: the program's own bytes, its arguments, every line it is given and
 every file those lines name. Any difference is another name, so nothing can be out of date. The two programs are linked without the code they cannot
-reach (tests/CMakeLists.txt), so a change to the panel or a page leaves their bytes alone. Without the variable nothing is kept: your own machine
-measures, and so does CI on main (ci.yml). What PRs read was measured on main too, by .github/workflows/warm-sounds.yml.
+reach (tests/CMakeLists.txt), so a change to the panel or a page leaves their bytes alone. tools/check_all.sh sets it, on main too (ci.yml);
+Sunday's run starts with an empty folder and measures every sound.
 The two read no environment and no folder (--self-test looks). A new line that takes a file names it whole, at one of the places name()
 looks. A kept answer has no stderr, so a bench says what matters on stdout or by failing (a failure is never kept).
 An answer nobody asked for in KEEP_DAYS is deleted by `tools/kept.py clean`.

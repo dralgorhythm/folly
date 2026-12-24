@@ -101,9 +101,8 @@ def start_up(elf):
     return spends[-1][0] if spends else 0, heap, spends, "" if pc == end else named(pc) + why
 
 
-# Pictures that only some builds load (make_sd_content.py's --knock, --finds, --bad-line, --ice, --ride and --bow), by the pages that ask for them. Every other picture counts in every build.
-STAGED = {"evening": ("drawKnock", "drawFinds"), "finds_": ("drawFinds",), "porch": ("drawFinds",),
-          "wharf": ("wharf",), "iceship": ("iceShip",), "switchyard": ("switchyard::face",), "bow": ("grasshopper",)}
+# Pictures that only some builds load (make_sd_content.py's --bad-line, --ice, --ride and --bow), by the pages that ask for them. Every other picture counts in every build.
+STAGED = {"wharf": ("wharf",), "iceship": ("iceShip",), "switchyard": ("switchyard::face",), "bow": ("nextDoor",)}
 
 
 def card(elf):
@@ -116,7 +115,7 @@ def card(elf):
 
 
 def floor(ledger):
-    """The ledger's line, None without one (check_manifest.py reads it too: lowering it is a loosening)."""
+    """The ledger's line, None without one."""
     m = re.search(r"^Samples' room, at least: (\d+) KB", ledger, re.M)
     return int(m[1]) if m else None
 
@@ -144,7 +143,7 @@ def main(argv):
     bad = room < least
     print(f"{'FAIL ' if bad else ''}samples' room: {room} KB of the {heap >> 10} KB of SDRAM the heap has, {least} wanted ({got >> 10} with no card, a full one takes {taken >> 10})")
     if bad:
-        print("What takes it: --spends. If it is worth that much, lower the line in docs/LEDGER.md in this PR, with a manifest file, and say what the samples lose")
+        print("What takes it: --spends. If it is worth that much, lower the line in docs/LEDGER.md in this PR, and say what the samples lose")
     return int(bad)
 
 

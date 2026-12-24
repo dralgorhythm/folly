@@ -2928,8 +2928,9 @@ bool Ui::playsByHand() const {
 // What the bar line brings of the coming song's phrases: those its first Ground plays. All of them where a card could give a lane another on
 // that very line: one the row's first slot lands. (The table itself is empty there: the old song's cards go home on the line.)
 SongNeed Ui::songNeeds(const Project& next, int ground, bool row) const {
-    if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) if (next.rowEvents[i].what.kind == core::LandKind::CardLand) return {};
-    return songswap::needs(pj_, next, ground);
+    bool card = false;
+    if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) card |= next.rowEvents[i].what.kind == core::LandKind::CardLand;
+    return songswap::needs(pj_, next, ground, card);
 }
 // The song that waits is made ready for its line: which of its phrases the line brings (app/SongSwap.h). Before it is posted
 // (nothing else reads this until then, so the audio plays on); `ground` and `row` are set.

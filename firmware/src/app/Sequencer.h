@@ -43,7 +43,10 @@ struct NoteStart {
     int8_t toRoot = 0;     // (beside `value`: one store clears both)
     float vel01;
     int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
-    uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
+    uint8_t sliceRev;      // HIT_FLIPPED: this hit plays its slice the other way round (RND REV); HIT_LOOP_BACK
+#if DBOY_RIDE
+    uint8_t sliceAt = 0;   // where in its loop it starts, in kLoopParts: a jump into the middle of a slice. 0: at its own start
+#endif
     core::Tick tick;       // when it falls in musical time, ticks since PLAY (C1): what the hit list pins. A strum's notes share their step's
     uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
     // The step's sound locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: none (X03c: a queued start carries no
@@ -242,6 +245,8 @@ class Sequencer {
     static constexpr uint16_t kPlayedAgain = 1u << kLanes;
     uint16_t rode_ = 0;                // the lanes that read this line so, a bit each, and kPlayedAgain once it has been
     uint8_t ridePat_ = 0;              // ... and the Ground it is in
+    static constexpr int16_t kNowhere = -1, kLate = -2, kLoopTurned = 0x1000;
+    int16_t loopNext_[cap::kLanes] = {};   // a loop in SYNC aboard: the step of it the next line goes straight on with (+ kLoopTurned: backwards). kLate: this line is played again, for a late key
     uint16_t twice_ = 0;               // ... whose step, as they read it last, plays again half a step later (kRideTwice)
     int ridden(int li, uint32_t place, int k, const Phrase* ph);   // `ph`: a phrase lane's
     uint32_t ridersOf(int s) const;
@@ -250,6 +255,8 @@ class Sequencer {
         uint32_t down = 0;   // as worlds::Hand::keys
         uint32_t keys = 0;   // ... to be held from the line on, if `due` (with none down: let go again before it came, one turn)
         bool due = false;
+        bool fresh = false, tap = false;   // one of them went down since the last line; the hold that is on began with one that did
+        worlds::Hand was;    // the hold before this line's, for when two doors are let go together
     };
     Fingers fingers_[cap::kWorldSlots];
     uint8_t again_ = 0;   // the slots whose riders play the line just gone again, a bit each

@@ -3010,7 +3010,7 @@ static void testFullStart() {
         for (const auto& e : files::directory_iterator(from)) if (e.path().extension() == ext) { put(to + e.path().filename().string(), bytes(e.path())); ++n; }
         return n;
     };
-    for (const char* d : {"presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"}) putAll(content / d, ".PRS", "FOLLY/PRESETS/");
+    for (const char* d : {"presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "downtempo", "ambient", "voice", "prism", "engines"}) putAll(content / d, ".PRS", "FOLLY/PRESETS/");
     putAll(content / "made/phrases", ".PHR", "FOLLY/PHRASES/");
     put("FOLLY/KITS/ALTS.TXT", bytes(DBOY_KIT_ALTS));
     const std::vector<uint8_t> kit = kitBytes("MINE", 1);
@@ -3104,6 +3104,7 @@ void testCard() {
     testSessionLeavesARelease({"K13", "K13B", "K13C", "K13D", "PLAY"});
     testSessionLeavesARelease({"K13", "K13B", "K13D", "PLAY"});   // a build left off the card
     testSessionLeavesARelease({"K14", "K14B", "K14C", "K14D", "PLAY"});
+    testSessionLeavesARelease({"K15", "K15B", "K15C", "PLAY"});
     testDamagedCard();
     testWriteErrors();
     testCardComesBack();

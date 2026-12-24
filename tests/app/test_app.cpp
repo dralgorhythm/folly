@@ -3744,6 +3744,23 @@ static void testSlices() {
         SliceMap hi, lo;
         const int nHi = detectSlices(mix.data(), frames, rate, 127, 0, hi), nLo = detectSlices(mix.data(), frames, rate, 0, 0, lo);
         ok(nHi > nLo, "a higher SENS finds more: " + std::to_string(nHi) + " against " + std::to_string(nLo));
+        {   // a kick under a ringing hat: the top end hardly moves, and the kick is a hit all the same. A bass note that only rings on is not
+            std::vector<int16_t> ring(frames, 0);
+            uint32_t x = 99;
+            for (uint32_t i = 0; i < frames; ++i) {
+                x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+                const uint32_t in = i % 22050, k = (i + 11025) % 22050;   // (a hat every half second, a kick half way between)
+                const double kick = k < 9000 && i >= 11025 ? 9000.0 * exp(-(double)k / 4000.0) * sin(2.0 * 3.14159265 * 55.0 * k / rate) : 0.0;
+                ring[i] = (int16_t)(6000.0 * exp(-(double)in / 9000.0) * ((double)(x >> 16) / 32768.0 - 1.0) + kick);
+            }
+            const int both = detectSlices(ring.data(), frames, rate, 64, 0, m);
+            bool found = both == 8;
+            for (int i = 1; found && i < 8; ++i) found = fabs((double)m.s[i].start - i * 11025) < rate * 0.01;
+            ok(found, "a kick under a ringing hat is cut as the hat is: " + std::to_string(both) + " of 8");
+            std::vector<int16_t> note(frames);
+            for (uint32_t i = 0; i < frames; ++i) note[i] = (int16_t)(12000.0 * exp(-(double)i / 60000.0) * sin(2.0 * 3.14159265 * 41.2 * i / rate));
+            ok(detectSlices(note.data(), frames, rate, 64, 0, m) == 1, "a low note that rings is one slice");
+        }
         const std::vector<int16_t> silent(frames, 0);
         ok(detectSlices(silent.data(), frames, rate, 127, 0, m) == 1, "silence is one slice");
         {   // a take that waited for its first sound, in a room that is not quite silent

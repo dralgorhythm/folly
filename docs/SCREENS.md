@@ -18,7 +18,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | D | SOUNDS | SOUNDS | SOUNDS | no | yes |
 | double ring | DECK | HAND, SONG, CHANGES | HAND, SONG, CHANGES | yes | yes |
 | F (top right row) | PROJECTS | PROJECTS | PROJECTS | no | yes |
-| I | INFO | HARMONY, SETUP | HARMONY, SETUP | yes | yes |
+| I | INFO | HARMONY, SETUP, EVENING, FINDS | HARMONY, SETUP, EVENING, FINDS | yes | yes |
 | large ring | REC | REC | REC | yes | yes |
 
 Held keys, not pages: SHIFT, FILL, TEMP (S, left keypad), KNOBS (the ring with a line). UNDO is the S on the right. What each does: docs/KEYMAP.md.

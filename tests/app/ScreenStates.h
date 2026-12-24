@@ -83,7 +83,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
     }
     struct Staged { const char* name; bool on; };
     static const Staged kStaged[] = {
-        {"evening", DBOY_KNOCK || DBOY_FINDS}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
+        {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
         {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS}, {"wharf", DBOY_BAD_LINE}, {"iceship", DBOY_ICE}, {"bow", DBOY_BOW},
         {"switchyard", DBOY_RIDE},
     };
@@ -517,6 +517,7 @@ inline const ScreenStateList& screenStates() {
             r.ui->tick();
         }},
         {"deck-row-empty", [](Rig& r) { r.key(Key::Glob); r.key(Key::Right); }},   // DECK's ROW face with no song yet: it names the keys that start one
+        {"deck-changes-empty", [](Rig& r) { r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right); }},   // CHANGES with no song yet: what it needs first
         {"deck-row", [](Rig& r) {   // ROW (design 13.1): A A B A with a turnaround, the second slot playing, the third picked, two changes placed
             r.pj->grounds[1].bars = 2; r.pj->grounds[2].bars = 4;
             const uint8_t g[] = {0, 1, 0, 2, 0}, times[] = {2, 1, 2, 1, 4};
@@ -607,6 +608,18 @@ inline const ScreenStateList& screenStates() {
             r.ui->turn(3, 1);
             r.ui->tick();
         }},
+#if DBOY_KNOCK
+        {"evening", [](Rig& r) { r.key(Key::Info); r.key(Key::Right); r.key(Key::Right); for (int i = 0; i < 40; ++i) r.sv.now += 100, r.ui->tick(); for (int l : {0, 7, 8}) r.ui->layerDown(l), r.ui->layerUp(l); }},   // INFO's third: three knocks from the other shore, and yours
+#endif
+#if DBOY_FINDS
+        {"finds", [](Rig& r) {   // INFO's last: a light for each thing found
+             for (int id : {2, 3, 5, 6, 8, 9, 13, 14, 16, 19, 21, 25, 26, 32}) r.sv.finds += std::to_string(id) + " NIGHT BUS\n";
+             r.ui->readControllers();
+             r.key(Key::Info); r.ui->turn(0, 0);
+             for (int i = 0; i < 3; ++i) r.key(Key::Right);
+             r.ui->turn(1, 1);
+         }},
+#endif
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;

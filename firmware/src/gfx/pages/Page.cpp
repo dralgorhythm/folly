@@ -134,7 +134,7 @@ int capX(int i) { return kKnobCx[i % 4] - kCapW / 2; }
 
 // A capsule: a soft drop shadow, the translucent body, and a faint edge; `lit` (a colour, 0 none) tints it and draws its edge in that colour.
 void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit, int r) {
-    cv.fill(x + 2, y + 3, w, h, 0x14110e, kCapShadow, r);
+    cv.fill(x + 2, y + 3, w, h, kScreenBg, kCapShadow, r);
     cv.fill(x, y, w, h, kCapFill, kCapAlpha, r);
     if (lit) {
         cv.fill(x, y, w, h, lit, kCapLitAlpha, r);

@@ -2,14 +2,8 @@
 # module (V01's rule: otherwise the web screens and the demo differ from the board). Named by world (fireflies.nbd is the world "Fireflies").
 # Writes gen/WebBackdrops.inc in the build folder of whoever includes this: the web build, and tests/ for the filming tool.
 file(GLOB _web_nbd CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/../tests/board/backdrops/*.nbd)
-if(DBOY_KNOCK OR DBOY_FINDS)   # (-DDBOY_KNOCK=ON, -DDBOY_FINDS=ON: the evening shore, and FINDS' places; no other build has their pictures)
-    file(GLOB _shore ${CMAKE_CURRENT_LIST_DIR}/../content/art/evening*.nbd)
-    list(APPEND _web_nbd ${_shore})
-endif()
-if(DBOY_FINDS)
-    file(GLOB _places ${CMAKE_CURRENT_LIST_DIR}/../content/art/finds_*.nbd ${CMAKE_CURRENT_LIST_DIR}/../content/art/porch*.nbd)
-    list(APPEND _web_nbd ${_places})
-endif()
+file(GLOB _shore ${CMAKE_CURRENT_LIST_DIR}/../content/art/evening*.nbd ${CMAKE_CURRENT_LIST_DIR}/../content/art/finds_*.nbd ${CMAKE_CURRENT_LIST_DIR}/../content/art/porch*.nbd)
+list(APPEND _web_nbd ${_shore})   # (the evening shore, which lies under HOME too, and FINDS' places)
 foreach(_place "BAD_LINE wharf" "ICE iceship" "RIDE switchyard" "BOW bow")   # (-DDBOY_BAD_LINE=ON, -DDBOY_ICE=ON, -DDBOY_RIDE=ON: the staged effects' places, and the staged World's; -DDBOY_BOW=ON: the staged engine's)
     separate_arguments(_place)
     list(GET _place 0 _option)

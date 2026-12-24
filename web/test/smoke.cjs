@@ -3,7 +3,7 @@
 const fs = require("fs"), path = require("path");
 const www = path.join(__dirname, "..", "www"), root = path.join(__dirname, "..", "..");
 const createDrumboy = require(path.join(www, "drumboy.js"));
-const FOLDERS = ["presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice"];
+const FOLDERS = ["presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "downtempo", "ambient", "voice"];
 (async () => {
   const M = await createDrumboy();
   const put = (bytes) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); return p; };

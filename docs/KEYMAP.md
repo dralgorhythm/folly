@@ -145,7 +145,7 @@ The device's messages say what happened; this page says how. Every page key open
 | double ring | SHIFT + | anywhere | + a lane key: the card lands or lifts on the next step |
 | L | press | anywhere | HOME |
 | L | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing, and the page you were on stays; on DECK SONG, stopped, write that Ground into the picked slot and move on |
-| I | press | anywhere | opens INFO (HARMONY, SETUP); again: the page before |
+| I | press | anywhere | opens INFO (HARMONY, SETUP, EVENING, FINDS); again: the page before |
 | I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |
 | I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
 | S (right) | press | anywhere | undo: what still waits for the bar, then every press and every turn, the last first |
@@ -165,3 +165,5 @@ The device's messages say what happened; this page says how. Every page key open
 | lane keys 1-10 | press | MIX | select the lane; while nothing plays, hear its sound too |
 | lane keys 1-10 | hold | MIX | several at once: the knobs in the lane's colour turn those lanes together, each from where it is |
 | lane keys 1-10 | SHIFT + | MIX | solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go |
+| lane keys 1-10 | press | INFO EVENING | knock back: the lane plays, and while the song is stopped it is answered |
+| lane keys 1-10 | SHIFT + | INFO EVENING | select the lane without playing it |
