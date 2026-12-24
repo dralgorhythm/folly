@@ -79,7 +79,7 @@ bool StepMode::caught() {
     follow();
     away_ = true;
     p_.ps.stepPage = p_.ps.cursor / kHalf;
-    p_.say(Toast::StepYours, p_.ps.cursor + 1);
+    p_.say(Toast::StepYours);
     return true;
 }
 
@@ -164,7 +164,40 @@ void StepMode::eachPicked(F&& f) {
     if (p_.ps.held.on) p_.ps.held.markEdited();
 }
 
+// On a sliced lane, four slices up or down; a step's own slice goes down to AUTO, below the first
+bool StepMode::fourSlices(int dir) {
+    const int sel = p_.ps.sel;
+    if (!p_.isSamplerPart(sel) || p_.soundValue(sel, PG_SLC, SLC_MODE) == SLICE_OFF) return false;
+    const uint8_t key = (uint8_t)p_.lockKeyFor(PG_SLC, SLC_SLICE);
+    const Ground& g = p_.pattern();
+    // the one it plays, as the page draws it, counted from 1; where it goes (0: AUTO, -1: nowhere)
+    const auto to = [&](int i, int& count) {
+        const int pos = stepPos(sel, i);
+        const SliceMap* m = findSlices(p_.project(), lockValue(g, pos, Panel::kSampleKey, (int16_t)p_.laneSample(sel)));
+        count = m ? m->count : 0;
+        const int own = lockValue(g, pos, key, p_.soundValue(sel, PG_SLC, SLC_SLICE));
+        const int next = (own > 0 ? own - 1 : i) % (count ? count : 1) + 1 + dir * 4;   // count-ok: a beat of sixteenths
+        return !count || next > count ? -1 : next > 0 ? next : lockValue(g, pos, key, 0) > 0 ? 0 : -1;
+    };
+    bool any = false, fits = true, room = true;
+    eachPicked([&](int i) { int n = 0; const int v = to(i, n); any = any || n; fits = fits && v >= 0; });
+    if (!any) return false;
+    if (!fits) { p_.say(dir > 0 ? Toast::NoHigher : Toast::NoLower); return true; }
+    eachPicked([&](int i) {
+        int n = 0;
+        const int v = to(i, n);
+        const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+        if (v == 0) { removeLock(p_.pattern(), stepPos(sel, i), key); return; }
+        if (setLock(p_.pattern(), stepPos(sel, i), key, (int16_t)v)) put(i, true);
+        else room = false;
+    });
+    if (!room) p_.say(Panel::lockRefusal(p_.pattern(), stepPos(sel, p_.ps.cursor)));
+    p_.dirty();
+    return true;
+}
+
 void StepMode::octave(int dir) {
+    if (fourSlices(dir)) return;
     const int by = dir * notesAnOctave();
     bool fits = true;
     eachPicked([&](int i) { const int n = p_.step(p_.ps.sel, i).note + by; fits = fits && n >= lim::kNote.lo && n <= lim::kNote.hi; });
@@ -280,7 +313,7 @@ void StepMode::letGo() {
 void StepMode::keep() {
     const PanelState& ps = p_.ps;
     const int pat = p_.transport().pat;
-    if (lane_ != ps.sel || pat_ != pat) { before_ = -1; lane_ = ps.sel; pat_ = pat; }
+    if (lane_ != ps.sel || pat_ != pat) { before_ = -1; if (lane_ != ps.sel) openedAt_ = p_.clock().nowMs(); lane_ = ps.sel; pat_ = pat; }
     for (const Down& d : down_)
         if (d.on && (!house() || d.lane != ps.sel || d.pat != pat || d.idx >= p_.lane().len || !playsOwnSteps(p_.lane()))) { letGo(); return; }
 }

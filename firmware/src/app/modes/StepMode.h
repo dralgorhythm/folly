@@ -54,6 +54,8 @@ class StepMode final : public ModeController {
     bool house() const;                               // this mode is on it
     bool onMusic() const;                             // ... and goes with the song
     bool isDown(int idx) const;                       // the step's key is held
+    static constexpr uint32_t kOpenMs = 150;          // a lane's room opens in so long
+    uint32_t openedAt() const { return openedAt_; }
     bool anyDown() const;
     bool holds(int i) const { return i < kHeldKeys && down_[i].on; }   // the lane key went down as a step
     bool taps(int i) const { return !down_[i].used; }                  // ... and nothing has been done with it yet
@@ -69,12 +71,7 @@ class StepMode final : public ModeController {
     void stops();                                     // STOP
     bool knobHome(const Bind& b);                     // false: this knob has no start here
     template <class F>
-    void eachOther(F&& f) {                           // the other steps held with the one the cursor is on
-        const int at = p_.ps.cursor;
-        for (const Down& k : down_)
-            if (k.on && k.idx != at && k.idx < p_.lane().len) { p_.ps.cursor = k.idx; f(); }
-        p_.ps.cursor = at;
-    }
+    void eachOther(F&& f);                            // the other steps held with the one the cursor is on (Ui.cpp, its one caller: Panel is whole there)
 #endif
 
    private:
@@ -95,6 +92,7 @@ class StepMode final : public ModeController {
 
 #if DBOY_HOUSE
     static constexpr int kHeldKeys = 8;               // the lane keys that are steps
+    uint32_t openedAt_ = 0u - kOpenMs;                // when the picked lane last became another
     struct Down { bool on, used; uint8_t idx, lane, pat; uint32_t at; };
     struct From { int page, cursor, lane, pat; uint32_t opened; };
     float soundsAt() const;                           // where the lane sounds, in its steps (-1: stopped)
@@ -103,6 +101,7 @@ class StepMode final : public ModeController {
     bool caught();
     bool along(int to);
     void octave(int dir);
+    bool fourSlices(int dir);
     void longer(int dir);
     bool verb(Key k);
     bool houseKey(Key k);

@@ -58,11 +58,9 @@ class HitRing {
         ++n_[lane];
     }
 #if DBOY_RIDE
-    // The lane plays the line at `t` again: what it had from there on, `most` hits (up to kSpare), was not to be. How many it had
-    int again(int lane, core::Tick t, int most) {
-        int k = 0;
-        while (k < most && !held(lane) && n_[lane] && ringTick(hits_[lane][(n_[lane] - 1) & (cap::kHitRing - 1)]) >= (t & kRingTickMask)) { --n_[lane]; ++k; }
-        return k;
+    // The lane plays the line at `t` again: what it had from there on, `most` hits (up to kSpare), was not to be
+    void again(int lane, core::Tick t, int most) {
+        for (uint32_t& n = n_[lane]; most-- && n && !held(lane) && ringTick(hits_[lane][(n - 1) & (cap::kHitRing - 1)]) >= (t & kRingTickMask);) --n;
     }
 #endif
     // The step just read: steps since PLAY, and its place in the Ground then playing. What was heard ends with it.

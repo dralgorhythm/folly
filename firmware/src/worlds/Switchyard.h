@@ -26,10 +26,10 @@ constexpr uint32_t kHomeOrder = 0x76543210u;
 struct State {
     uint32_t order;          // the tram in each door, a nibble a door
     uint32_t past[kPast];    // the orders of the last rounds, so that none comes again soon (0: none yet)
+    uint32_t pairs;          // this round's swaps, still to be made, a byte each: door | door << 4 (0: none)
     uint16_t round, since;   // the round that plays, from 0; the one HOME counts from
     uint16_t swaps;          // the swaps made: what a draw is counted by, so a loop repeats its draws
     uint8_t atPast;
-    uint8_t pair[kPairs];    // this round's swaps, still to be made: door | door << 4 (0: none)
     uint8_t ahead;           // a bit a door: its tram is there for the next round
     uint8_t turned, tails;   // a bit a door: to stand backwards; as they stand, the one that plays kept as it started
     uint8_t knob[kKnobs];    // the settings as last seen
@@ -51,6 +51,8 @@ constexpr int kSwapKey = Hand::kKeys, kHomeKey = kSwapKey + 1;   // the lane key
 extern const WorldDesc kDesc;
 void draw(const void* st, gfx::Canvas&, WorldRect area, uint32_t accent);
 void face(const FaceIn&, gfx::Canvas&, WorldRect area);
+KnobStop stop(const uint8_t* knobs, int knob);
+const char* why(const uint8_t* knobs, uint8_t channel, uint8_t cycle);
 extern const WorldPreset kPreset[kPresets];
 
 // For the kernel, the page and the tests alike
@@ -71,7 +73,6 @@ struct Heard {
     int run;          // ticks since this door came to be the one that is heard
 };
 Heard heard(const State& s, const Hand* h, Tick t);
-bool handPlays(const State& s, const Hand* h, Tick t);
 int tramIn(const State& s, const Hand* h, int door);   // the tram that is heard from a door while the hand plays (h null: the one that stands there)
 
 }   // namespace switchyard

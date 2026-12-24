@@ -446,7 +446,9 @@ void BrowseMode::load() {
     Project& pj = p_.project();
     if (p_.isSamplerPart(p_.curSound())) {
         const int li = p_.curLaneIndex();
+        const int was = p_.laneSample(li);
         p_.setLaneSample(li, it);
+        p_.sampleGivesRole(li, was);
         p_.say(Toast::ToLane, p_.samples().items[it].name, li + 1);
     } else {
         const int pi = p_.curSound();
@@ -494,7 +496,7 @@ void BrowseMode::setBank(int to) {
 
 void BrowseMode::bindings(Bind b[8]) const {
     setBind(b, 0, Bank); setBind(b, 1, Category); setBind(b, 2, BrowseLane); setBind(b, 3, Instrument); setBind(b, 4, Scroll); setBind(b, 5, Scroll3);
-    setBind(b, 6, sounds() ? Bright : BrowseOk); setBind(b, 7, sounds() ? Length : BrowsePreview);
+    setBind(b, 6, sounds() ? Bright : BrowseOk); setBind(b, 7, sounds() ? Length : kits_ || alts_ ? BrowsePreview : LaneRole);
 }
 
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
@@ -539,7 +541,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case Scroll: c.label.add("SCROLL"); c.value.num(count() ? idx_ + 1 : 0).ch('/').num(count()); return true;
         case Scroll3: c.label.add("SCROLL x3"); c.value.num(count() ? idx_ + 1 : 0).ch('/').num(count()); return true;
         case BrowseOk: c.label.add(GLYPH_OK); c.value.add("LOADS IT"); c.ro = true; return true;   // the keys that act here, as PROJECT's SD CARD line says its own
-        case BrowsePreview: c.label.add("SCROLLING"); c.value.add("PLAYS IT"); c.ro = true; return true;
+        case LaneRole: c.label.add("LANE ROLE"); c.value.add(roleDesc(p_.sound().role).name); return true;   // what the lane does in the song, whatever sample is on it
         case Bright: case Length: {   // where the sound on show stands among the list's
             c.label.add(bd.id == Bright ? "BRIGHT" : "LENGTH");
             const NearField& f = field();
@@ -601,6 +603,11 @@ bool BrowseMode::apply(const Bind& bd, int d) {
         }
         case Scroll: idx_ = clampi(idx_ + sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
         case Scroll3: idx_ = clampi(idx_ + 3 * sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
+        case LaneRole: {   // NONE, then the roles
+            const int to = clampi(soundRoleIndex(p_.sound().role) + sg, -1, soundRoleCount() - 1);
+            p_.giveRole(p_.curSound(), to < 0 ? 0 : (uint8_t)soundRoleAt(to));
+            return true;
+        }
         case Bright: case Length: {   // the next sound that way
             field();
             const int to = field_.step(idx_, bd.id == Bright ? NearField::Bright : NearField::Length, sg);
@@ -617,6 +624,7 @@ bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             value = kits_ ? -2 : alts_ ? -1 : p_.isSamplerPart(p_.curSound()) ? srole_ : eng_; lo = -2; hi = p_.isSamplerPart(p_.curSound()) ? soundRoleCount() : presetEngineCount(); return true;
         case Category: if (kits_ || alts_) return false; value = cat_; lo = 0; hi = catCount() - 1; return true;
         case BrowseLane: if (kits_) return false; value = p_.ps.sel; lo = 0; hi = kLanes - 1; return true;
+        case LaneRole: value = soundRoleIndex(p_.sound().role); lo = -1; hi = soundRoleCount() - 1; return true;
         case Scroll: case Scroll3: value = idx_; lo = 0; hi = count() > 0 ? count() - 1 : 0; return true;
         case Bright: case Length: {
             const int k = field().find(idx_);

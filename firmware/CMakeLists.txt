@@ -386,6 +386,6 @@ target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)
 
 add_custom_command(TARGET dboy_cathode.elf POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary -R .itcm -R .packed dboy_cathode.elf dboy_cathode.bin
+    COMMAND ${CMAKE_OBJCOPY} -O binary -R .itcm -R .tables -R .packed dboy_cathode.elf dboy_cathode.bin
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/pack_image.py dboy_cathode.elf
     COMMENT "Raw application image (flash at 0x08020000)")

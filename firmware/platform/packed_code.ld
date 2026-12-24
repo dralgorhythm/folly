@@ -67,7 +67,7 @@
     */src/app/Clipboard.cpp.*(.text .text.*)
     */src/app/HotSet.cpp.*(.text .text.*)
     */src/gfx/FontBits.cpp.*(.text .text.*)
-    */src/app/Model.cpp.*(.text._ZN3app3v109turnSteps* .text._ZN3app3v1011samplesUsed* .text._ZN3app3v1011makeProject* .text._ZN3app3v109makeSound*
+    */src/app/Model.cpp.*(.text._ZN3app3v109turnSteps* .text._ZN3app3v1011riddenPlace* .text._ZN3app3v1011samplesUsed* .text._ZN3app3v1011makeProject* .text._ZN3app3v109makeSound*
                           .text._ZN3app3v1010loopFitFor* .text._ZN3app3v109barsToFit* .text._ZN3app3v109groundFit* .text._ZN3app3v1011phraseInUse*
                           .text._ZN3app3v1010sendsInUse* .text._ZN3app3v1010spreadHits* .text._ZN3app3v1011laneToSteps*
                           .text._ZN3app3v1011sliceMapFor* .text._ZN3app3v1020clearLaneEngineLocks* .text._ZN3app3v1011lanePlaysOn*

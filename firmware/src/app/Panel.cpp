@@ -76,12 +76,14 @@ void Panel::switchEngine(int ln, bool sampler) {
     laneSoundGoes(tp_, ln);
     so.engine = sampler ? core::unit::Sampler : core::unit::Prism;
     so.preset = -1;
-    so.trim = (int16_t)(sampler ? samplerStartTrim(so.role) : kPrismStartTrim);   // (the old one matched the old sound)
     so.colour[engines::colour::LOUD] = sampler ? kSamplerStartLoud : kPrismStartLoud;
     if (sampler) {
         defaultSampler(so.params);
         so.params[kSampleKey] = (int16_t)startSample(samples(), so.role);
+        sampleGivesRole(ln, -1);   // (a card with no sample for the lane's role)
+        so.trim = (int16_t)samplerStartTrim(so.role);   // (the old one matched the old sound)
     } else {
+        so.trim = (int16_t)kPrismStartTrim;
         Sound fresh;
         enginePreset(fresh, core::unit::Prism, kPrismStart);
         memcpy(so.params, fresh.params, sizeof(so.params));
@@ -292,11 +294,47 @@ void Panel::setLaneSample(int li, int sample) {
     loopKnobAt_ = clock_.nowMs();
 }
 
+void Panel::giveRole(int li, uint8_t role) {
+    Sound& so = pj_.sounds[li];
+    if (so.role == role) return;
+    undo_.wide();   // (ROOT, in every Ground)
+    const AudioHold hold(engine_);   // (the sequencer reads the role and the lane's head together)
+    if (isSamplerPart(li)) {
+        Sound to = so;
+        to.role = role & 0x7f;
+        rootFollows(li, to, false);
+    }
+    so.role = role & 0x7f;
+}
+
+void Panel::sampleGivesRole(int li, int was) {
+    const auto roleOf = [this](int i) { return i >= 0 && i < lib_.count ? lib_.items[i].role : (uint8_t)0; };
+    const uint8_t has = pj_.sounds[li].role, own = roleOf(laneSample(li));
+    if (isSoundRole(own)) giveRole(li, own);
+    else if (roleDesc(has).autoFollow != Follow::Free && (was < 0 || roleOf(was))) giveRole(li, 0);   // (after another with none, the role is one a hand gave)
+}
+
+void Panel::sampleRests() {
+    if (roleLane_ < 0 || (int32_t)(clock_.nowMs() - roleAt_) < (int32_t)SampleBrowser::kPreviewDelayMs) return;
+    const int li = roleLane_;
+    roleLane_ = -1;
+    if (!isSamplerPart(li) || laneSample(li) == roleWas_) return;   // (UNDO, or TEMP let go, brought the one before back)
+    undo_.follows();   // (the turn takes it back with it)
+    sampleGivesRole(li, roleWas_);
+}
+
 // `sample` < 0: a step with no lock of its own
 void Panel::pickPut(const Pick& p, int sample) {
     ToastMsg note;
     if (p.step < 0) {
+        const int was = laneSample(p.lane);
         setLaneSample(p.lane, sample);
+        if (roleLane_ != p.lane) {
+            if (roleLane_ >= 0) { roleAt_ = clock_.nowMs() - SampleBrowser::kPreviewDelayMs; sampleRests(); }   // (another lane's was still to come)
+            roleLane_ = (int8_t)p.lane;
+            roleWas_ = (int16_t)was;
+        }
+        roleAt_ = clock_.nowMs();
         note = browser_.note(p, sample);
     } else {
         Ground& g = pattern();

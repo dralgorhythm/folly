@@ -17,7 +17,7 @@
     X(StepOn, "STEP # ON")                                  \
     X(StepOff, "STEP # OFF")                                \
     X(StepsSwitched, "# STEPS SWITCHED")                    \
-    X(StepYours, "STEP # IS YOURS")                         \
+    X(StepYours, "THIS STEP IS YOURS")                      \
     X(WithTheMusic, "WITH THE MUSIC")                       \
     X(AlreadyFollows, "ALREADY WITH THE MUSIC")             \
     X(PressPlayFirst, "PRESS PLAY FIRST")                   \
@@ -27,6 +27,7 @@
     X(NoHigher, "NO HIGHER THAN THIS")                      \
     X(NoLower, "NO LOWER THAN THIS")
 #define FOLLY_HOUSE_ERRORS(X) \
+    X(BarsChordSets, "THE BAR'S CHORD SETS THIS") \
     X(DotKeeps, "@ PLAYS THIS LANE: " GLYPH_KEEP " KEEPS IT AS STEPS") \
     X(EightAreSteps, "KEYS 1 TO 8 ARE STEPS, ARROWS GO ON") \
     X(NoStepCopied, "NO STEP COPIED: C COPIES ONE") \

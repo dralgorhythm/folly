@@ -67,11 +67,6 @@ uint16_t ride(const Slot& s, Tick t) {
     const WorldIn in{t, s.knobs, s.mischief, s.seed, nullptr, 0, s.shyMischief, s.held()};
     return s.desc->ride(s.state, in);
 }
-uint16_t lights(const SlotView& v) {
-    if (!v.desc || !v.desc->lights) return 0;
-    const WorldIn in{v.ran(), v.knobs, 0, 0, nullptr, 0, false, &v.hand};
-    return v.desc->lights(v.state, in);
-}
 #endif
 int tick(Slot& s, Tick t, TimedHit* out, int cap) { return run(s, t, out, cap, nullptr, 0); }
 int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard) { return run(s, t, out, cap, heard, heard ? nHeard : (uint8_t)0); }

@@ -309,7 +309,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.shownStep = tp_.shownStep;
     f.tp.shownPass = tp_.shownPass;
 #if DBOY_RIDE
-    for (int s = 0; s < cap::kWorldSlots; ++s) f.tp.rideAway[s] = tp_.rideAway[s];
+    f.tp.rideAway = tp_.rideAway;
 #endif
     f.tp.groundSteps = (uint16_t)(pj_.grounds[tp_.pat].bars * cap::kStepsPerBar);
     f.tp.gstep = tp_.gstep;
@@ -400,6 +400,15 @@ int Ui::handsOn() const {
     const int s = worldMode_.slot();
     const worlds::WorldDesc* d = worlds::find(pattern().worlds[s].type);
     return d && d->lights ? s : -1;
+}
+
+bool Ui::handLights(uint16_t& keys) const {
+    worlds::SlotView w;
+    int slot;
+    uint8_t channel;
+    if (ps.shift || handsOn() < 0 || !worldView(w, slot, channel) || !w.desc || !w.desc->lights) return false;   // (nine dots held: they pick a lane. And another World may play on until its bar is over)
+    keys = w.desc->lights(w.state, {w.ran(), w.knobs, 0, 0, nullptr, 0, false, &w.hand});
+    return true;
 }
 
 void Ui::handKeys() {
@@ -626,6 +635,16 @@ void Ui::pictureLater(int enc, int was) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // navigation
+
+#if DBOY_HOUSE
+template <class F>
+void StepMode::eachOther(F&& f) {
+    const int at = p_.ps.cursor;
+    for (const Down& k : down_)
+        if (k.on && k.idx != at && k.idx < p_.lane().len) { p_.ps.cursor = k.idx; f(); }
+    p_.ps.cursor = at;
+}
+#endif
 
 Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t group) {
     const auto change = [&] {   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
@@ -3132,6 +3151,9 @@ void Ui::tick() {
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool byHand = playsByHand();
     if ((tp_.playing || byHand || moves_.at(now).running) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+#if DBOY_HOUSE
+    if (stepMode_.house() && now - stepMode_.openedAt() < StepMode::kOpenMs + 50) dirty();   // (a frame more, for the last of it)
+#endif
     if (roll_.gliding() && onSong()) dirty();
     if (byHand != byHand_) { byHand_ = byHand; dirty(); }
     if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (stopped, its meters still fall)
@@ -3152,6 +3174,7 @@ void Ui::tick() {
         refreshIdle(pj_, busy);
         refreshSlices();
         refreshLoops();
+        if (!undo_.away() && !taking()) sampleRests();   // (under TEMP and in a take the sample goes home)
     }
 }
 
