@@ -12,14 +12,14 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Lead, 0, 46, 32, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 69, 80, 1, 0, 0, 3, 0, 100, 0, "....x...x.x...........x...x.........x...x.x.x...x.......y...z...", "", 21, 12, 0, 0},   // FM/CHORD
     {Role::Lead, 0, 60, -23, 55, SRC_WORLD, 0, 2, COMB_WORLD, 32, 81, 16, 1, 0, 4, 1, 0, 100, 0, "", "", 33, 0, 0, 0},   // Modal/MARIMBA on Fireflies
     {Role::Perc, 0, -128, -128, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 33, 0, 0, 0},   // ATTIC TAPES's own
-    {Role::Kick, 0, 11, 13, 0, SRC_STEPS, 0, 0, COMB_WORLD, 12, 60, 20, 0, 0, 0, 0, 0, 100, 0, "X...x...o.o.", "....!...-.+.", 58, 0, 0, 0},   // Drum/KICK
-    {Role::Snare, 0, -119, -19, 0, SRC_STEPS, 0, 0, COMB_WORLD, 12, 60, 16, 0, 0, 0, 2, 0, 100, 0, "..o.x..ox.oo", "..+.-..!-.+!", 58, 0, 0, 0},   // Drum/SNARE
+    {Role::Kick, 0, 14, 13, 0, SRC_STEPS, 0, 0, COMB_WORLD, 12, 60, 20, 0, 0, 0, 0, 0, 100, 0, "X...x...o.o.", "....!...-.+.", 58, 0, 0, 0},   // Drum/KICK
+    {Role::Snare, 0, -116, -19, 0, SRC_STEPS, 0, 0, COMB_WORLD, 12, 60, 16, 0, 0, 0, 2, 0, 100, 0, "..o.x..ox.oo", "..+.-..!-.+!", 58, 0, 0, 0},   // Drum/SNARE
     {Role::Hat, 0, 60, 38, -25, SRC_WORLD, 0, 1, COMB_WORLD, 12, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "", 58, 0, 0, 0},   // Metal/CLOSED HAT on Loom
-    {Role::Perc, 0, -36, 38, 45, SRC_WORLD, 0, 3, COMB_WORLD, 12, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "", 58, 0, 0, 0},   // Modal/WOOD on Loom
-    {Role::Chord, 0, 50, 60, -40, SRC_STEPS, 0, 0, COMB_WORLD, 12, 60, 20, 2, 0, 0, 2, 0, 100, 1, "....x...x...", "", 58, 0, 0, 0},   // FM/CHORD
-    {Role::Bass, 0, 5, 22, 0, SRC_STEPS, 0, 0, COMB_WORLD, 48, 40, 16, 2, 0, 0, 1, 0, 100, 0, "", "....+.!...+.......!.+.!.", 58, 0, 91, 0},   // String/BASS plays ROUND THREE
-    {Role::Lead, 0, -15, -2, 55, SRC_STEPS, 0, 0, COMB_WORLD, 48, 84, 16, 2, 0, 0, 2, 0, 100, 0, "", "", 58, 0, 19, 0},   // Modal/BELL plays BOX ARP
-    {Role::Lead, 0, -58, -7, 0, SRC_STEPS, 0, 0, COMB_WORLD, 48, 72, 16, 1, 0, 0, 2, 0, 100, 0, "x..x..x.....x..x..x.....x..x..x.....x..x..x.y.z.", "", 58, 14, 0, 0},   // Modal/MARIMBA
+    {Role::Perc, 0, -33, 38, 45, SRC_WORLD, 0, 3, COMB_WORLD, 12, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "", 58, 0, 0, 0},   // Modal/WOOD on Loom
+    {Role::Chord, 0, 53, 60, -40, SRC_STEPS, 0, 0, COMB_WORLD, 12, 60, 20, 2, 0, 0, 2, 0, 100, 1, "....x...x...", "", 58, 0, 0, 0},   // FM/CHORD
+    {Role::Bass, 0, 8, 22, 0, SRC_STEPS, 0, 0, COMB_WORLD, 48, 40, 16, 2, 0, 0, 1, 0, 100, 0, "", "....+.!...+.......!.+.!.", 58, 0, 91, 0},   // String/BASS plays ROUND THREE
+    {Role::Lead, 0, -12, -2, 55, SRC_STEPS, 0, 0, COMB_WORLD, 48, 84, 16, 2, 0, 0, 2, 0, 100, 0, "", "", 58, 0, 19, 0},   // Modal/BELL plays BOX ARP
+    {Role::Lead, 0, -55, -7, 0, SRC_STEPS, 0, 0, COMB_WORLD, 48, 72, 16, 1, 0, 0, 2, 0, 100, 0, "x..x..x.....x..x..x.....x..x..x.....x..x..x.y.z.", "", 58, 14, 0, 0},   // Modal/MARIMBA
     {Role::Perc, 0, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "-", 72, 0, 0, 0},   // SUGAR LIFT's own
     {Role::Kick, 0, 16, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 16, 60, 20, 0, 0, 0, 0, 0, 100, 0, "x...o...X...o...", "+...!.......!...", 96, 0, 0, 0},   // Drum/KICK
     {Role::Snare, 0, 26, 16, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 2, 0, 100, 0, "...o....x..o..o.", "...!.......!..+.", 96, 0, 0, 0},   // Drum/SNARE
@@ -51,15 +51,15 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Lead, 0, 3, -202, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 127, 0, 0, 0, 0, 0, 100, 0, "XXXXXXXXXXXXXXXXXXXXXXXXXXXX....XXXXXXXXXXXX....XXXXXXXX........", "", 235, 1, 0, 0},   // FM/CHORD
     {Role::Lead, 0, 40, -164, -25, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 127, 0, 0, 0, 0, 0, 100, 0, "............................XXXX............XXXX........22XXXXXX", "............................----............++++........!!------", 236, 1, 0, 0},   // Modal/MARIMBA
     {Role::Perc, 0, -63, -63, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 237, 0, 0, 0},   // SPINNING HORN's own
-    {Role::Kick, 0, 27, 30, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "x.........x.....x.....x.........", "..........!.....-.....-.........", 257, 0, 0, 0},   // Drum/KICK
-    {Role::Snare, 0, 60, 55, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 2, 0, 100, 0, "....x..o....x.o.", ".......!......!.", 257, 0, 0, 0},   // Drum/CLAP
-    {Role::Lead, 0, 60, 60, -35, SRC_WORLD, 0, 0, COMB_WORLD, 13, 72, 16, 1, 0, 0, 2, 0, 100, 0, "", "", 257, 6, 0, 0},   // Modal/BELL on Ringing
-    {Role::Lead, 0, 39, 41, 35, SRC_WORLD, 0, 1, COMB_WORLD, 11, 60, 16, 1, 0, 0, 2, 0, 100, 0, "", "", 263, 3, 0, 0},   // Modal/BELL on Ringing
-    {Role::Tom, 0, 60, 35, -20, SRC_WORLD, 0, 2, COMB_WORLD, 32, 36, 16, 1, 0, 0, 0, 0, 100, 0, "", "", 266, 3, 0, 0},   // Modal/TOM on Ringing
-    {Role::Bass, 0, 60, 60, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 45, 127, 2, 0, 0, 1, 0, 100, 0, "x...............................", "", 269, 1, 0, 0},   // String/PIPE
-    {Role::Pad, 0, 60, 60, -15, SRC_STEPS, 0, 0, COMB_WORLD, 32, 48, 127, 2, 0, 0, 0, 0, 100, 2, "x...............................", "", 270, 0, 0, 0},   // Prism/CHOIR
-    {Role::Pad, 0, 60, 60, 15, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 2, 0, 0, 0, 0, 100, 0, "x...............................", "", 270, 0, 0, 0},   // TIDE TABLE's own
-    {Role::Pad, 0, 51, 51, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 270, 0, 0, 0},   // TIDE TABLE's own
+    {Role::Kick, 0, 25, 30, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "x.........x.....x.....x.........", "..........!.....-.....-.........", 257, 0, 0, 0},   // Drum/KICK
+    {Role::Snare, 0, 58, 55, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 2, 0, 100, 0, "....x..o....x.o.", ".......!......!.", 257, 0, 0, 0},   // Drum/CLAP
+    {Role::Lead, 0, 58, 60, -35, SRC_WORLD, 0, 0, COMB_WORLD, 13, 72, 16, 1, 0, 0, 2, 0, 100, 0, "", "", 257, 6, 0, 0},   // Modal/BELL on Ringing
+    {Role::Lead, 0, 37, 41, 35, SRC_WORLD, 0, 1, COMB_WORLD, 11, 60, 16, 1, 0, 0, 2, 0, 100, 0, "", "", 263, 3, 0, 0},   // Modal/BELL on Ringing
+    {Role::Tom, 0, 58, 35, -20, SRC_WORLD, 0, 2, COMB_WORLD, 32, 36, 16, 1, 0, 0, 0, 0, 100, 0, "", "", 266, 3, 0, 0},   // Modal/TOM on Ringing
+    {Role::Bass, 0, 58, 60, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 45, 127, 2, 0, 0, 1, 0, 100, 0, "x...............................", "", 269, 1, 0, 0},   // String/PIPE
+    {Role::Pad, 0, 58, 60, -15, SRC_STEPS, 0, 0, COMB_WORLD, 32, 48, 127, 2, 0, 0, 0, 0, 100, 2, "x...............................", "", 270, 0, 0, 0},   // Prism/CHOIR
+    {Role::Pad, 0, 58, 60, 15, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 2, 0, 0, 0, 0, 100, 0, "x...............................", "", 270, 0, 0, 0},   // TIDE TABLE's own
+    {Role::Pad, 0, 49, 51, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 270, 0, 0, 0},   // TIDE TABLE's own
     {Role::Kick, 0, 7, 31, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "x......o..x.....", ".......!........", 270, 0, 0, 0},   // Drum/KICK
     {Role::Snare, 0, -55, -13, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 2, 0, 100, 0, "", "", 270, 0, 8, 0},   // Drum/SNARE plays BRUSH
     {Role::Perc, 0, 54, 11, 35, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, -1, 0, 100, 0, "...o..x.", "...+....", 270, 0, 0, 0},   // Modal/WOOD
@@ -273,16 +273,16 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Lead, 0, -34, -15, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 72, 30, 1, 0, 0, 2, 0, 100, 0, "..x.x_x_x_____....x_x_x_..x_x_x_x___......x_x_x_..x_x_x_x_____..", "..+.+.+.+.........+.+.+...................+.+.+.................", 1305, 18, 0, 0},   // FM/CHORD
     {Role::Lead, 0, -37, -21, 40, SRC_WORLD, 0, 1, COMB_BOTH, 32, 84, 16, 1, 0, 4, 2, 0, 100, 0, "......x...x...x.......x...x...x.", "......+...+...........+...+.....", 1323, 6, 0, 0},   // Modal/MARIMBA on Constellation
     {Role::Perc, 0, -136, -146, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 0, 0, 0, 1, 0, 100, 0, "X...............................", "-", 1329, 0, 0, 0},   // VELVET ROPE's own
-    {Role::Kick, 0, -39, -14, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "-", 1351, 0, 56, 0},   // Drum/KICK plays PUMP KICK
-    {Role::Snare, 0, -2, -15, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 2, 0, 100, 0, "....X..o....X.......X..ox.xxXxy3", ".......+...............+!.!!.!..", 1351, 0, 0, 0},   // Drum/CLAP
+    {Role::Kick, 0, -36, -14, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "-", 1351, 0, 56, 0},   // Drum/KICK plays PUMP KICK
+    {Role::Snare, 0, 1, -15, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 2, 0, 100, 0, "....X..o....X.......X..ox.xxXxy3", ".......+...............+!.!!.!..", 1351, 0, 0, 0},   // Drum/CLAP
     {Role::Hat, 0, 60, 16, 15, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 0, 0, 0, -1, 0, 100, 0, "", "-", 1351, 0, 55, 0},   // Metal/CLOSED HAT plays CRUSH HAT
-    {Role::Tom, 0, -61, -35, -30, SRC_STEPS, 0, 0, COMB_WORLD, 32, 48, 16, 1, 0, 0, -2, 0, 100, 0, "......x.....xxxx......x.x.xxy.xx", "......+.....!!+!......+.!.!!....", 1351, 12, 0, 0},   // Drum/TOM
-    {Role::Perc, 0, -25, 16, 45, SRC_WORLD, 0, 1, COMB_BOTH, 32, 60, 16, 0, 0, 0, -1, 0, 60, 0, "..............x...............zy", "", 1363, 0, 0, 0},   // Modal/WOOD on Traffic
-    {Role::Bass, 0, -55, -1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 38, 11, 2, 0, 0, 1, 0, 100, 0, "X..X.xx.X.xX..xxX..X.xx.X.xXx.xx", "-..-.--.-.--..---..-.--.-.---.--", 1363, 19, 0, 0},   // Prism/SAW BASS
-    {Role::Chord, 0, -67, -22, -20, SRC_STEPS, 0, 0, COMB_WORLD, 32, 62, 16, 2, 0, 0, 2, 0, 100, 2, "X__X__X_x_x_x_x_X__X__X_..x.x.x.", "........b.b.b.b.................", 1382, 0, 0, 0},   // Prism/HYPER
-    {Role::Lead, 0, -42, 56, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 74, 9, 2, 0, 0, -1, 0, 100, 0, "x.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xx", "+.+++.+++.+++.+++.+++.++........+.+++.+++.+++.++................", 1382, 48, 0, 0},   // FM/BELL
-    {Role::Pad, 0, 22, -1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 16, 62, 127, 2, 0, 0, 3, 0, 100, 2, "x_______x_______", "........!.......", 1430, 0, 0, 0},   // HOT FUSE's own
-    {Role::Perc, 0, -109, -135, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 0, 0, 0, 0, 0, 100, 0, "X...............................", "-", 1430, 0, 0, 0},   // HOT FUSE's own
+    {Role::Tom, 0, -58, -35, -30, SRC_STEPS, 0, 0, COMB_WORLD, 32, 48, 16, 1, 0, 0, -2, 0, 100, 0, "......x.....xxxx......x.x.xxy.xx", "......+.....!!+!......+.!.!!....", 1351, 12, 0, 0},   // Drum/TOM
+    {Role::Perc, 0, -22, 16, 45, SRC_WORLD, 0, 1, COMB_BOTH, 32, 60, 16, 0, 0, 0, -1, 0, 60, 0, "..............x...............zy", "", 1363, 0, 0, 0},   // Modal/WOOD on Traffic
+    {Role::Bass, 0, -52, -1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 38, 11, 2, 0, 0, 1, 0, 100, 0, "X..X.xx.X.xX..xxX..X.xx.X.xXx.xx", "-..-.--.-.--..---..-.--.-.---.--", 1363, 19, 0, 0},   // Prism/SAW BASS
+    {Role::Chord, 0, -64, -22, -20, SRC_STEPS, 0, 0, COMB_WORLD, 32, 62, 16, 2, 0, 0, 2, 0, 100, 2, "X__X__X_x_x_x_x_X__X__X_..x.x.x.", "........b.b.b.b.................", 1382, 0, 0, 0},   // Prism/HYPER
+    {Role::Lead, 0, -39, 56, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 74, 9, 2, 0, 0, -1, 0, 100, 0, "x.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xx", "+.+++.+++.+++.+++.+++.++........+.+++.+++.+++.++................", 1382, 48, 0, 0},   // FM/BELL
+    {Role::Pad, 0, 25, -1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 16, 62, 127, 2, 0, 0, 3, 0, 100, 2, "x_______x_______", "........!.......", 1430, 0, 0, 0},   // HOT FUSE's own
+    {Role::Perc, 0, -106, -135, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 0, 0, 0, 0, 0, 100, 0, "X...............................", "-", 1430, 0, 0, 0},   // HOT FUSE's own
     {Role::Kick, 0, 5, -43, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "X...X...X...X.x.X...X...X..xX.z.", "-...-...-...-.+.-...-...-..!-.-.", 1452, 0, 0, 0},   // Drum/KICK
     {Role::Snare, 0, -48, -21, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 2, 0, 100, 0, "....X..o....X.o.....X..o.o..X.zz", ".......+......+........-.!....--", 1452, 0, 0, 0},   // Drum/SNARE
     {Role::Hat, 0, 27, 16, 20, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, -35, 100, 0, "x.x.x.xxx.x.x.x.x.x.x.xxx.x.xxxx", "!.-.!.-+!.-.!.-.!.-.!.-+!.-.!+-!", 1452, 0, 0, 0},   // Metal/CLOSED HAT
