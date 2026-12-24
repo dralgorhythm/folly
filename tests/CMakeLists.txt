@@ -482,7 +482,9 @@ target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_L
 target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screen_budget COMMAND screen_budget_test)
 # STEP as a house (DBOY_HOUSE, #1690): what its pictures cost, and that each knob is seen in it
-add_executable(screen_budget_house_test $<TARGET_PROPERTY:screen_budget_test,SOURCES>)
+# (its files listed as screen_budget_test's are: one list named through another's is linked with the objects of the option's off side, see share_firmware_objects)
+add_executable(screen_budget_house_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
+    $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_test app/test_house.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 foreach(_t screen_budget_house house)
     target_include_directories(${_t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
