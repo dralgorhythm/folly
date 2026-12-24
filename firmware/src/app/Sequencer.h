@@ -236,13 +236,35 @@ class Sequencer {
     int laneSlice(int li, int i) const { return pj_.sounds[li].params[lanePageIndex(PG_SLC) * kParamsPerPage + i]; }   // the SLICE page knob i
 #if DBOY_RIDE
     // RIDE (C2, worlds/World.h): the step lane li reads on the line at `place`, `clock` when it does not ride. `k`: 0 this line, 1 the next.
-    uint8_t ride_[cap::kWorldSlots][2] = {};   // each slot's answer for this line and the next (0: as written)
+    uint16_t ride_[cap::kWorldSlots][2] = {};   // each slot's answer for this line and the next (0: as written)
     static constexpr int kTwice = 2;   // kRideTwice, as a roll
     int rideStep(const LaneHead& h, int clock, uint32_t place, int len, int k) const {
         const int s = rideOf(h);
         const uint32_t d = s ? ride_[s - 1][k] & worlds::kRideStep : 0u;
         return d ? (int)(riddenPlace(place, d, (uint32_t)groundLen()) % (uint32_t)len) : clock;
     }
+    // Step i of lane li on this line, or, where a held piece begins that has nothing of the lane's in it (kRideHeld), the first step of its beat that `set` says is one
+    template <class Set> int heldStep(int li, int i, uint32_t place, int len, Set set) const {
+        const int s = rideOf(head(li));
+        const uint32_t a = s ? ride_[s - 1][0] : 0u, n = a >> worlds::kRideHeldAt;
+        if (__builtin_expect(!n, 1)) return i;
+        const uint32_t from = (uint32_t)riddenPlace(place, a & worlds::kRideStep, (uint32_t)groundLen()), beat = from - from % cap::kStepsPerBeat;
+        for (uint32_t k = 0; k < n; ++k) if (set((int)((a & worlds::kRideBack ? from - k : from + k) % (uint32_t)len))) return i;
+        for (uint32_t k = 0; k < cap::kStepsPerBeat; ++k) if (const int j = (int)((beat + k) % (uint32_t)len); set(j)) return j;
+        return i;
+    }
+    // HANDS: the lane keys down on each slot's page, and what waits for the next line
+    struct Fingers {
+        uint32_t down = 0;   // as worlds::Hand::keys
+        uint32_t keys = 0;   // ... to be held from the line on,
+        bool due = false;
+        bool up = false;     // ... and let go again before it came: one turn
+    };
+    Fingers fingers_[cap::kWorldSlots];
+    void askRide(int s, core::Tick line);
+    void handKey(const LiveHit& h, uint64_t at, uint32_t nowMs);
+    void takeHand(int s, core::Tick line);
+    void rideAgain(int s, uint32_t nowMs);
 #endif
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
     bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
@@ -414,6 +436,9 @@ class Sequencer {
     // ---- phrases (F02): a SRC_PHRASE lane
     const Phrase* phraseFor(int li, uint32_t place);   // its phrase (taken on a bar line), or nullptr: silence
     void latchPhrase(int li);   // the lane takes LaneHead::phrase now (a bar line, or a PhraseNow landing)
+#if DBOY_RIDE
+    int phraseStep(int li, const Phrase& ph, uint32_t place, int len) const;   // the lane step a riding phrase lane reads on this line
+#endif
     void phraseLane(int li, int len, uint32_t place, int nextPs, core::TickPos line, int mode, bool playedEarly, uint32_t nowMs);
     void playRead(int li, int i, const StepCore& sc, int mode, core::TickPos line, int micro, uint32_t place, core::TickPos span, int chord, uint32_t nowMs);
     void phraseHits(int li, const Phrase& ph, int i, uint32_t place, core::TickPos line, int mode, int early, uint32_t nowMs);

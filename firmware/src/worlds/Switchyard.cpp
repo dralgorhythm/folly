@@ -25,6 +25,7 @@ constexpr uint8_t kLeads[] = {6, 2, 4};               // TURNED: only trams that
 constexpr uint8_t kHomes[] = {1, 2, 4, 8, 0};         // HOME's stops: every so many rounds, 0 never
 constexpr uint8_t kCuts[] = {kBeatSteps, 2, 1, 0};    // CUT's: steps, 0 half a step
 constexpr uint8_t kStops[kKnobs] = {kPairs + 1, sizeof kLeads + 1, sizeof kCuts, sizeof kHomes};
+constexpr int kRest = 2;                              // rounds played as written after HOME is pressed
 constexpr int kLongestHome = 8;                       // rounds: the largest of kHomes
 enum : uint8_t { kPurposePick = 1, kPurposeStray };
 
@@ -48,6 +49,7 @@ void swap(State& s, int a, int b, bool ahead) {
     leaves(s, both);
     s.order = swapped(s.order, a, b);
     ++s.swaps;
+    s.byHand &= (uint8_t)~both;
     s.ahead = (uint8_t)(ahead ? s.ahead | both : s.ahead & ~both);
 }
 
@@ -112,6 +114,14 @@ void turnTails(State& s, int playing) {   // the tram that is out keeps the way 
     s.tails ^= turns;
 }
 
+uint8_t heldDoors(const Hand* h) {
+    uint8_t doors = 0;
+    if (h && h->let == Hand::kHeld) for (int i = 0; i < h->count(); ++i) doors |= (uint8_t)(1u << h->key(i));
+    return doors;
+}
+
+uint16_t holdOf(const Hand& h) { return (uint16_t)(h.from / kStep << 1 | 1); }   // names a hold, by the line it began on
+
 // This round's pairs
 DBOY_COLD void deal(State& s, const WorldIn& in, int beat, WorldOut& out) {
     memset(s.pair, 0, sizeof s.pair);
@@ -134,26 +144,25 @@ DBOY_COLD void deal(State& s, const WorldIn& in, int beat, WorldOut& out) {
 // At the start of each beat but the first. Door `beat` plays now, `done` doors have had their turn in the round that is ending or has just ended.
 DBOY_COLD void yard(State& s, const WorldIn& in, int beat, WorldOut& out) {
     const int done = beat ? beat : kDoors, next = beat ? s.round + 1 : s.round;   // `next`: the round a swap made now is for
-    const uint8_t quiet = (uint8_t)~(1u << beat);
+    const uint8_t quiet = (uint8_t)~(1u << beat | heldDoors(in.hand) | (s.byHand & s.unheard));   // (a swap by hand stands until it was heard)
     if (done == 1) deal(s, in, beat, out);
     if (homeRound(s, s.round)) goHome(s, (uint8_t)(quiet & ~s.ahead));               // everyone is due home: whoever is not, goes as soon as the door is free
     if (homeRound(s, next)) goHome(s, (uint8_t)(quiet & ((1u << done) - 1)));        // the round before: each goes home after its turn
-    else if (!s.knob[kShunt]) goHome(s, quiet);
+    else if (!s.knob[kShunt]) goHome(s, (uint8_t)(quiet & ~s.byHand));
     else for (int i = 0; i < s.knob[kShunt]; ++i) {
         const int a = s.pair[i] & 7, b = s.pair[i] >> 4;
-        if (s.pair[i] && b + 1 == done) swap(s, a, b, beat != 0);   // both have had their turn
+        if (s.pair[i] && b + 1 == done && (quiet >> a & quiet >> b & 1)) swap(s, a, b, beat != 0);   // both have had their turn
     }
 }
 
-// The doors that have time for a move now: not the one that plays, nor the next with its step about to be read
-uint8_t freeNow(int beat, int sub) {
-    uint8_t ok = (uint8_t)~(1u << beat);
+// The doors that have time for a move now: not one that plays, nor the next with its step about to be read
+uint8_t freeNow(const Hand* h, int beat, int sub) {
+    uint8_t ok = (uint8_t)~(1u << beat | heldDoors(h));
     if (kBeat - sub <= kSpare) ok &= (uint8_t)~(1u << (beat + 1) % kDoors);
     return ok;
 }
 
-DBOY_COLD void turn(State& s, int n, int beat, int sub) {   // the next that can still turn, turns first
-    const uint8_t ok = freeNow(beat, sub);
+DBOY_COLD void turn(State& s, int n, int beat, uint8_t ok) {   // the next that can still turn, turns first
     for (int have; (have = __builtin_popcount(s.turned)) != n;) {
         int pick = -1, near = 2 * kDoors;
         for (const uint8_t d : kLeads) {
@@ -166,28 +175,54 @@ DBOY_COLD void turn(State& s, int n, int beat, int sub) {   // the next that can
     turnTails(s, beat);
 }
 
+// Two trams swap now, by the hand: the best that are free, the sooner heard the better, or (`key`: SWAP) the two whose doors are held
+DBOY_COLD void swapNow(State& s, const WorldIn& in, int beat, int sub, bool key) {
+    uint8_t q[kPairs];
+    int a, b;
+    if (key && __builtin_popcount(heldDoors(in.hand)) == 2) {   // count-ok: two doors
+        a = in.hand->key(0);
+        b = in.hand->key(1);
+        s.crossed = s.crossed == holdOf(*in.hand) ? (uint16_t)0 : holdOf(*in.hand);
+    } else {
+        const uint8_t ok = freeNow(in.hand, beat, sub), still = s.movedAgo ? ok : (uint8_t)(ok & ~s.moved);   // (not the pair that swapped on this very line, back again)
+        if (!choose(s, core::rnd(in.seed, kDoors, s.swaps, kPurposePick), still, 1, beat, q)) return;
+        a = q[0] & 7;
+        b = q[0] >> 4;
+    }
+    swap(s, a, b, false);
+    const uint8_t both = (uint8_t)(1u << a | 1u << b);
+    s.byHand |= both;
+    s.unheard |= both;
+}
+
+// Everyone home as soon as their door is free, and home for two rounds
+DBOY_COLD void homeNow(State& s, uint8_t ok, int beat) {
+    s.rest = (uint16_t)(s.round + (beat == kDoors - 1));
+    s.since = (uint16_t)(s.rest + kRest);
+    s.byHand = s.ahead = 0;
+    memset(s.pair, 0, sizeof s.pair);
+    goHome(s, ok);
+}
+
 // A knob moved: it answers now, on the first door that has the time
 DBOY_COLD void knobs(State& s, const WorldIn& in, int beat, int sub) {
     for (int k = 0; k < kKnobs; ++k) {
         const int v = stopAt(k, in.knobs[k]), was = s.knob[k];
         if (v == was) continue;
         s.knob[k] = (uint8_t)v;
-        const uint8_t ok = freeNow(beat, sub);
+        const uint8_t ok = freeNow(in.hand, beat, sub);
         switch (k) {
             case kShunt:
                 if (v < was) goHome(s, ok, was - v);
-                else {
-                    uint8_t q[kPairs];
-                    const uint8_t still = s.movedAgo ? ok : (uint8_t)(ok & ~s.moved);   // (not the pair that swapped on this very line, back again)
-                    if (choose(s, core::rnd(in.seed, kDoors, s.swaps, kPurposePick), still, 1, beat, q)) swap(s, q[0] & 7, q[0] >> 4, false);
-                }
+                else swapNow(s, in, beat, sub, false);
                 break;
-            case kTurned: turn(s, v, beat, sub); break;
-            case kCut:
-                if (v) s.tryCut = (uint8_t)((beat + (kBeat - sub < kLateCut ? 2 : 1)) % kDoors);
+            case kTurned: turn(s, v, beat, ok); break;
+            case kCut:   // (a held door's pieces are the new length already)
+                if (v && !heldDoors(in.hand)) s.tryCut = (uint8_t)((beat + (kBeat - sub < kLateCut ? 2 : 1)) % kDoors);
                 break;
             default:
                 s.since = s.round;
+                s.rest = kNever;
                 if (kHomes[v] == 1) goHome(s, ok);
         }
     }
@@ -198,6 +233,7 @@ void reset(void* st, uint32_t, const uint8_t* k) {
     memset(&s, 0, sizeof s);
     s.order = kHomeOrder;
     s.from = s.tryCut = s.movedAgo = kNone;
+    s.rest = kNever;
     for (int i = 0; i < kKnobs; ++i) s.knob[i] = (uint8_t)stopAt(i, k[i]);
     s.tails = s.turned = turnedBy(s.knob[kTurned]);
 }
@@ -230,16 +266,22 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
                 ++s.round;
                 s.now = 0;
                 s.ahead = 0;
-                if ((uint16_t)(s.round - s.since) >= 2 * kLongestHome) s.since = (uint16_t)(s.since + kLongestHome);   // (so the count can go round)
+                if ((int16_t)(s.round - s.since) >= 2 * kLongestHome) s.since = (uint16_t)(s.since + kLongestHome);   // (so the count can go round)
             }
             if (((beat - 1) & (kDoors - 1)) == s.tryCut) s.tryCut = kNone;
             yard(s, in, beat, out);
             turnTails(s, beat);
+            s.unheard &= (uint8_t)~(1u << beat);
             if (!beat) keep(s);
         }
         bool turnedOne = false;
         for (int k = 0; k < kKnobs; ++k) turnedOne |= stopAt(k, in.knobs[k]) != s.knob[k];
         if (turnedOne) knobs(s, in, beat, sub);
+    }
+    if (in.pressed) {
+        const int beat = doorAt(s, in.tick), sub = (int)(in.tick % kTicksPerBeat);
+        if (in.pressed & 1) swapNow(s, in, beat, sub, true);
+        if (in.pressed & 2) homeNow(s, freeNow(in.hand, beat, sub), beat);
     }
     out.readings[0] = (uint16_t)(awayFrom(s.order) * (UINT16_MAX / kDoors));
 }
@@ -248,16 +290,38 @@ int cutOf(const State& s, int door) {   // the piece of door `door`'s beat that 
     const bool last = door == kDoors - 1 && homeEvery(s.knob[kHome]) > 1 && homeRound(s, s.round + 1) && !homeRound(s, s.round);   // the last beat before everyone is home
     return last || door == s.tryCut ? kCuts[s.knob[kCut] % sizeof kCuts] : kBeatSteps;
 }
+int ticksOf(int cut) { return cut ? cut * kStep : kStep / 2; }
+int turnOf(const State& s) { const int cut = kCuts[s.knob[kCut] % sizeof kCuts]; return cut ? cut * kStep : kStep; }   // a held door's turn: a piece, or the step it plays twice
 
-uint8_t ride(const void* st, const WorldIn& in) {
+// The tick a hold is over on: whole turns, one at least
+Tick overOn(const State& s, const Hand& h) {
+    if (h.let == Hand::kHeld) return Hand::kHeld;
+    const int turn = turnOf(s), held = (int)(h.let - h.from) - Hand::kLate;
+    return h.from + (Tick)(held <= turn ? turn : (held + turn - 1) / turn * turn);
+}
+
+uint16_t ride(const void* st, const WorldIn& in) {
+    const State& s = *static_cast<const State*>(st);
+    if (s.from == kNone && !in.hand) return 0;
+    const Heard p = heard(s, in.hand, in.tick);
+    const int piece = p.piece < kStep ? 1 : p.piece / kStep, gone = p.into / kStep % piece;
+    const bool back = s.tails >> p.door & 1;
+    const int step = p.tram * kBeatSteps + (back ? piece - 1 - gone : gone), clock = doorAt(s, in.tick) * kBeatSteps + (int)(in.tick / kStep % kBeatSteps);
+    const int begins = p.held && !gone && piece < kBeatSteps ? piece : 0;
+    return (uint16_t)(((step - clock) & kRideStep) | (back ? kRideBack : 0) | (p.piece < kStep ? kRideTwice : 0) | begins << kRideHeldAt);
+}
+
+// A door's light: on while its tram is home, turned over as its beat begins. SWAP's goes out for a moment when two have swapped; HOME's is on while somebody is away
+uint16_t lights(const void* st, const WorldIn& in) {
     const State& s = *static_cast<const State*>(st);
     if (s.from == kNone) return 0;
-    const int door = doorAt(s, in.tick), at = (int)(in.tick / kStep % kBeatSteps);
-    const int cut = cutOf(s, door);
-    const int piece = cut ? cut : 1, gone = at % piece;
-    const bool back = s.tails >> door & 1;
-    const int step = tramAt(s.order, door) * kBeatSteps + (back ? piece - 1 - gone : gone);
-    return (uint8_t)(((step - (door * kBeatSteps + at)) & kRideStep) | (back ? kRideBack : 0) | (cut ? 0 : kRideTwice));
+    const Heard p = heard(s, in.hand, in.tick);
+    uint16_t bits = 0;
+    for (int d = 0; d < kDoors; ++d) if (tramAt(s.order, d) == d) bits |= (uint16_t)(1u << d);
+    if (p.into % (p.piece < kStep ? kStep : p.piece) < (p.piece < kBeat / 2 ? kStep / 2 : kStep)) bits ^= (uint16_t)(1u << p.door);
+    if (s.movedAgo > kStep) bits |= 1u << kSwapKey;
+    if (awayFrom(s.order)) bits |= 1u << kHomeKey;
+    return bits;
 }
 
 constexpr const char* kShuntName[] = {"OFF", "1 PAIR", "2 PAIRS", "3 PAIRS"};
@@ -279,7 +343,20 @@ uint8_t turnedBy(int stop) {
     for (int i = 0; i < stop; ++i) t |= (uint8_t)(1u << kLeads[i]);
     return t;
 }
-int pieceTicks(const State& s, int door) { const int cut = cutOf(s, door); return cut ? cut * kStep : kStep / 2; }
+bool handPlays(const State& s, const Hand* h, Tick t) { return h && h->keys && t >= h->from && t < overOn(s, *h); }
+int tramIn(const State& s, const Hand* h, int d) {
+    if (h && s.crossed == holdOf(*h)) d = d == h->key(0) ? h->key(1) : d == h->key(1) ? h->key(0) : d;
+    return tramAt(s.order, d);
+}
+Heard heard(const State& s, const Hand* h, Tick t) {
+    if (handPlays(s, h, t)) {
+        const int turn = turnOf(s), gone = (int)(t - h->from), n = h->count(), door = h->key(gone / turn % n);
+        return {door, tramIn(s, h, door), true, ticksOf(kCuts[s.knob[kCut] % sizeof kCuts]), gone % turn, n > 1 ? gone % turn : gone};
+    }
+    const int door = doorAt(s, t), into = (int)(t % kTicksPerBeat);
+    const bool after = h && h->keys && h->from <= t && t - overOn(s, *h) < (Tick)into;
+    return {door, tramAt(s.order, door), false, ticksOf(cutOf(s, door)), into, after ? (int)(t - overOn(s, *h)) : into};
+}
 
 int awayFrom(uint32_t order) {
     int n = 0;
@@ -289,10 +366,10 @@ int awayFrom(uint32_t order) {
 
 bool homeRound(const State& s, int round) {
     const int h = homeEvery(s.knob[kHome]);
-    return h == 1 || (h && ((uint16_t)(round - s.since) & (h - 1)) == h - 1);
+    return h == 1 || (s.rest != kNever && (uint16_t)(round - s.rest) < kRest) || (h && ((uint16_t)(round - s.since) & (h - 1)) == h - 1);
 }
 
-int doorAt(const State& s, Tick t) { return (int)((t / kStep - s.from) % kRideSteps / kBeatSteps); }
+int doorAt(const State& s, Tick t) { return s.from == kNone ? 0 : (int)((t / kStep - s.from) % kRideSteps / kBeatSteps); }
 
 const WorldPreset kPreset[kPresets] = {
     {"Last Tram", {80, 0, 48, 64}},
@@ -305,7 +382,7 @@ const WorldDesc kDesc = {
     core::unit::Switchyard, "Switchyard",
     {{"SHUNT", 80}, {"TURNED", 0}, {"CUT", 48}, {"HOME", 64}},
     0, {}, {"AWAY"}, sizeof(State), reset, tick, draw, face,
-    kPreset, kPresets, Ear::Deaf, 0, stop, 0, nullptr, ride,
+    kPreset, kPresets, Ear::Deaf, 0, stop, 0, nullptr, ride, lights,
 };
 
 }   // namespace switchyard

@@ -1,7 +1,9 @@
 // RIDE (C2, worlds/World.h `ride`; staged as DBOY_RIDE): a lane reads its own steps in the order a world gives. No world rides yet, so this
 // brings one: it reads the two bars last to first, or as the clock does.
 //   ctest --test-dir tests/build -R ride
+#include <algorithm>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "ScreenStates.h"
@@ -14,13 +16,13 @@ static int checks = 0, fails = 0;
 namespace {
 int gAsked = 0;
 bool gPlain = false;
-uint8_t gFlags = 0;
+uint16_t gFlags = 0;
 void reset(void*, uint32_t, const uint8_t*) {}
 void tick(void*, const worlds::WorldIn&, worlds::WorldOut&) {}
-uint8_t ride(const void*, const worlds::WorldIn& in) {
+uint16_t ride(const void*, const worlds::WorldIn& in) {
     ++gAsked;
     const int w = (int)(in.tick / cap::kTicksPerStep % worlds::kRideSteps);   // (the tests that turn the order play two bars from PLAY, so this is the window's own place)
-    return (uint8_t)(gPlain ? 0 : (((worlds::kRideSteps - 1 - 2 * w) & worlds::kRideStep) | gFlags));   // how far round from the clock's step: 0 as written, or to its mirror
+    return (uint16_t)(gPlain ? 0 : (((worlds::kRideSteps - 1 - 2 * w) & worlds::kRideStep) | gFlags));   // how far round from the clock's step: 0 as written, or to its mirror
 }
 worlds::WorldDesc yard() {
     worlds::WorldDesc d = {997, "Yard", {{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}}, 0, {}, {}, 1, reset, tick, nullptr};
@@ -84,9 +86,118 @@ std::vector<core::Tick> ticks(const std::vector<Heard>& h, int lane) {
     for (const Heard& x : h) if (x.lane == lane && x.tick < (core::Tick)(2 * cap::kStepsPerBar * cap::kTicksPerStep)) p.push_back(x.tick);
     return p;
 }
+
+// ---- HANDS (C2): the depot's doors held while lanes ride it. SHUNT is off, so every tram is at home and door d plays steps 4d to 4d + 3
+struct Press { double at; int key; bool up; };   // `at` in steps; below 0: before PLAY
+struct Take { std::vector<Heard> all; std::vector<double> when; int root[2]; PrintPlan printed; };   // each hit, and the step it was heard at (count-ok: two lanes)
+Take press(const std::vector<Press>& keys, int cut, bool phrase = false, bool only10 = false, const std::vector<int>& early = {}) {
+    static Project pj;
+    makeNewProject(pj);
+    Ground& g = pj.grounds[0];
+    g.bars = 2;
+    for (int li = 0; li < kLanes; ++li) g.lanes[li].len = 0;
+    for (int li = 0; li < 2; ++li) {   // lane 0 rides, lane 1 does not
+        g.lanes[li].source = SRC_STEPS;
+        g.lanes[li].len = 32;
+        for (int i = 0; i < 32; ++i) {
+            StepCore& sc = stepAt(g, li, i);
+            freshStep(sc, 8);
+            sc.flags = !only10 || i == 10 ? kStepOn : 0;
+            sc.note = (int8_t)(i - 16);
+            sc.micro = (int8_t)(std::find(early.begin(), early.end(), i) != early.end() ? -6 : 0);
+        }
+    }
+    if (phrase) {
+        Phrase& ph = pj.phrases[0];
+        ph = Phrase{};
+        ph.id = 7;
+        ph.len = 32;
+        for (int i = 0; i < 32; ++i) ph.steps[i] = stepAt(g, 0, i);
+        g.lanes[0].source = SRC_PHRASE;
+        g.lanes[0].phrase = 7;
+    }
+    setRide(g.lanes[0], 1);
+    g.worlds[0].type = core::unit::Switchyard;
+    g.worlds[0].quantize = 0;
+    const uint8_t knobs[] = {0, 0, (uint8_t)(cut * 32 + 16), 127};
+    memcpy(g.worlds[0].knobs, knobs, sizeof knobs);
+    Take out;
+    Notes notes;
+    const std::unique_ptr<Transport> tp(new Transport);
+    const std::unique_ptr<Sequencer> seq(new Sequencer(pj, *tp, notes));
+    static HitRing ring;
+    seq->setHitRing(&ring);
+    tp->pat = 0;
+    const auto send = [&](const Press& p) { LiveHit h{LiveHit::kHands, 0, 0, 0, 0}; h.key = (uint8_t)p.key; h.up = p.up; tp->live.push(h); };
+    size_t next = 0;
+    for (; next < keys.size() && keys[next].at < 0; ++next) { send(keys[next]); seq->process(64, 0); }
+    tp->playing = 1;
+    const double perStep = 44100.0 * 60.0 / pj.bpm / cap::kStepsPerBeat;
+    for (int b = 0; b * 64 < 32 * perStep; ++b) {
+        const double at = b * 64 / perStep;
+        for (; next < keys.size() && keys[next].at <= at; ++next) send(keys[next]);
+        seq->process(64, (uint32_t)b);
+        while (out.when.size() < notes.all.size()) out.when.push_back(at);
+    }
+    out.all = notes.all;
+    planPrint(ring, 0, 0, 32, 8, out.printed);
+    for (int li = 0; li < 2; ++li) out.root[li] = g.lanes[li].root;
+    return out;
+}
+std::string steps(const Take& t, int lane = 0, int from = 0, int to = 16) {   // the steps it plays, a word a line; two on a line are joined
+    std::vector<std::string> on((size_t)to);
+    for (const Heard& h : t.all) {
+        const int s = (int)(h.tick / cap::kTicksPerStep);
+        if (h.lane == lane && s < to) on[(size_t)s] += (on[(size_t)s].empty() ? "" : "+") + std::to_string(h.pitch - t.root[lane] + 16);
+    }
+    std::string out;
+    for (int s = from; s < to; ++s) out += (on[(size_t)s].empty() ? "." : on[(size_t)s]) + " ";
+    return out;
+}
+
+void hands() {
+    enum { kBeat1, k8th, k16th, k32nd };   // CUT's stops
+    const auto is = [](const Take& t, const char* want, const char* what, int lane = 0) { const std::string got = steps(t, lane); CHECK(got == want, "%s:\n  plays %s\n  wants %s", what, got.c_str(), want); };
+    for (bool phrase : {false, true}) {
+        is(press({}, k16th, phrase), "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 ", "nothing held");
+        const Take held = press({{4.7, 2, false}, {8.8, 2, true}}, k16th, phrase);
+        is(held, "0 1 2 3 4 8 8 8 8 9 10 11 12 13 14 15 ", "door 3 held at 1/16, from the next line until its piece ends");
+        is(held, "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 ", "... the lane beside it plays on", 1);
+        is(press({{4.7, 2, false}, {7.2, 2, true}}, k8th, phrase), "0 1 2 3 4 8 9 8+7 8 9 10 11 12 13 14 15 ", "at 1/8, let go just after its piece ended");
+        is(press({{4.7, 2, false}, {7.8, 2, true}}, k8th, phrase), "0 1 2 3 4 8 9 8 9 9 10 11 12 13 14 15 ", "... and in the next one: it ends");
+        is(press({{4.7, 2, false}, {10.5, 2, true}}, kBeat1, phrase), "0 1 2 3 4 8 9 10 11 8 9 10 11 13 14 15 ", "a beat at a time");
+        const Take late = press({{4.3, 2, false}, {6.8, 2, true}}, k16th, phrase);
+        is(late, "0 1 2 3 4+8 8 8 7 8 9 10 11 12 13 14 15 ", "a little late, it plays on the line just gone");
+        for (size_t i = 0; i < late.all.size(); ++i) if (late.all[i].lane == 0 && late.all[i].pitch == late.root[0] + 8 - 16) { CHECK(late.when[i] >= 4.25 && late.when[i] < 4.4, "... at once: at step %.2f", late.when[i]); break; }
+        is(press({{4.7, 2, false}, {6.3, 2, true}}, k16th, phrase), "0 1 2 3 4 8 8+6 7 8 9 10 11 12 13 14 15 ", "let go a little late, that line is the clock's");
+        is(press({{4.6, 2, false}, {4.8, 2, true}}, k16th, phrase), "0 1 2 3 4 8 6 7 8 9 10 11 12 13 14 15 ", "a tap between two lines plays once");
+        is(press({{4.2, 2, false}, {4.3, 2, true}}, k16th, phrase), "0 1 2 3 4+8 5 6 7 8 9 10 11 12 13 14 15 ", "... and one just after a line too");
+        is(press({{4.2, 1, false}, {5.8, 1, true}}, k16th, phrase), "0 1 2 3 4 4 6 7 8 9 10 11 12 13 14 15 ", "the step that sounds already is not struck twice");
+        is(press({{4.7, 2, false}, {6.7, 5, false}, {10.7, 5, true}, {11.7, 2, true}}, k16th, phrase), "0 1 2 3 4 8 8 20 8 20 8 8 12 13 14 15 ", "two doors take turns, the newest first");
+        is(press({{4.7, 2, false}, {6.6, 5, false}, {6.8, 5, true}, {8.8, 2, true}}, k16th, phrase), "0 1 2 3 4 8 8 8 8 9 10 11 12 13 14 15 ", "a second key that comes and goes between two lines leaves the first alone");
+        is(press({{-1, 2, false}, {3.8, 2, true}}, k16th, phrase), "8 8 8 8 4 5 6 7 8 9 10 11 12 13 14 15 ", "down at PLAY, it plays from the first line");
+        is(press({{-1, 2, false}, {-1, 2, true}}, k16th, phrase), "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 ", "... and not when it was up again");
+        // a lane with nothing in the piece plays the first step it has in that beat; a whole beat plays as it is
+        is(press({{4.7, 2, false}, {8.8, 2, true}}, k16th, phrase, true), ". . . . . 10 10 10 10 . 10 . . . . . ", "one hit in the beat, in pieces of 1/16");
+        is(press({{4.7, 2, false}, {8.8, 2, true}}, k8th, phrase, true), ". . . . . 10 . 10 . . 10 . . . . . ", "... of 1/8");
+        is(press({{4.7, 2, false}, {8.8, 2, true}}, kBeat1, phrase, true), ". . . . . . . 10 . . 10 . . . . . ", "... and whole");
+        is(press({{4.7, 3, false}, {8.8, 3, true}}, k16th, phrase, true), ". . . . . . . . . . 10 . . . . . ", "nothing in the beat: silence");
+    }
+    const Take twice = press({{4.7, 2, false}, {6.8, 2, true}}, k32nd);
+    is(twice, "0 1 2 3 4 8+8 8+8 7 8 9 10 11 12 13 14 15 ", "at 1/32 each step plays twice");
+    is(press({{4.7, 2, false}, {8.8, 2, true}}, k16th, false, false, {9}), "0 1 2 3 4 8 8 8 8 9 10 11 12 13 14 15 ", "a step that starts early plays on its line when the clock's door goes on");
+    is(press({{4.9, 2, false}, {8.8, 2, true}}, k16th, false, false, {5}), "0 1 2 3 4+5 8 8 8 8 9 10 11 12 13 14 15 ", "one that has sounded ahead of the line a hold begins on doesn't take the hold's first piece away");
+    for (bool phrase : {false, true}) {   // PRINT writes what was meant: the late press, not the step under it
+        const Take t = press({{4.3, 2, false}, {6.8, 2, true}}, k16th, phrase);
+        std::string got;
+        for (int i = 0; i < 10; ++i) got += (stepOn(t.printed.steps[i]) ? std::to_string(t.printed.steps[i].note + 16) : std::string(".")) + " ";
+        CHECK(got == "0 1 2 3 8 8 8 7 8 9 ", "printed: %s", got.c_str());
+    }
+}
 }   // namespace
 
 int main() {
+    hands();
     worlds::lend(&kYard);
     const std::vector<Heard> plain = play(0, false);
     const std::vector<int> was = pitches(plain, 0);

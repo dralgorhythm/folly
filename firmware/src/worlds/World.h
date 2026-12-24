@@ -47,7 +47,10 @@
 //     last tick of step s - 2. It may answer otherwise when asked again on the line: a step the host read early is not read again.
 //     The host asks only a slot that runs the playing Ground's world, so the first two steps after a world starts are read as written.
 //  c. Its slot runs with no lead (QUANTIZE has no say): a state ahead of the transport cannot name the next step.
-//  d. Rule 4 holds: with mischief 0 the answer is a function of (state, knobs, tick).
+//  d. Rule 4 holds: with mischief 0 the answer is a function of (state, knobs, tick), and of the hand below.
+//
+// HANDS (additive, staged as DBOY_RIDE). A world with `lights` has the lane keys while its page is on show and the song plays: the first eight are held, the last
+// two pressed. What is held is the host's and lies outside the state, so CYCLE can't bring it back or lose it; a press starts CYCLE's loop again from the next bar.
 #pragma once
 #include <stdint.h>
 
@@ -77,6 +80,20 @@ struct WorldHit {
     uint8_t rank;      // 0 .. cap::kRanks-1
 };
 
+#if DBOY_RIDE
+// The lane keys a hand holds. A change of them counts from a step line: the next, or the one just gone when it is hardly over.
+struct Hand {
+    static constexpr int  kKeys = 8;         // the lane keys that can be held
+    static constexpr Tick kHeld = ~(Tick)0;
+    static constexpr int  kLate = cap::kTicksPerStep * 9 / 20;   // ticks after a line that a key still counts for it (count-ok: 45 hundredths of a step)
+    uint32_t keys = 0;                       // a nibble each, the newest first: the key + 1, 0 after the last
+    Tick     from = 0;                       // the line they count from
+    Tick     let  = kHeld;                   // the tick the last one came up on (the keys stay, for what is not over yet)
+    int key(int i) const { return (int)(keys >> 4 * i & 15) - 1; }
+    int count() const { int n = 0; while (n < kKeys && keys >> 4 * n & 15) ++n; return n; }
+};
+#endif
+
 struct WorldIn {
     Tick            tick;       // world time: the transport tick plus the slot's lead (bar-aligned: tick % kTicksPerBar == 0 on a bar line)
     const uint8_t*  knobs;      // kKnobs values 0..127, latched at the step boundary
@@ -85,6 +102,10 @@ struct WorldIn {
     const WorldHit* heard;      // the input bus: this tick's hits of the followed lane, in world time (null if none)
     uint8_t         nHeard;
     bool            shyMischief = false;   // MISCHIEF as it was before 2026-12-22, for a song saved then: a world that made its own bolder keeps the old one (C2, additive)
+#if DBOY_RIDE
+    const Hand*     hand = nullptr;        // what is held on its page, null: nothing
+    uint8_t         pressed = 0;           // the lane keys after those that went down since the last tick, a bit each
+#endif
 };
 
 struct WorldOut {
@@ -117,6 +138,8 @@ struct FaceIn {
 #if DBOY_RIDE
     uint8_t        loud = 0;                  // how loud the lanes that ride it are now: 255 as one is struck, 0 a quarter of a second later
     bool           plays = false;             // the transport runs (stopped, the state is as STOP left it)
+    Tick           now = 0;                   // the last tick in the state copy
+    const Hand*    hand = nullptr;            // WorldIn::hand
 #endif
 };
 constexpr uint8_t kNoChannel = 0xFF;
@@ -165,16 +188,19 @@ struct WorldDesc {
     const char* (*why)(const uint8_t* knobs, uint8_t channel, uint8_t cycle) = nullptr;
 #if DBOY_RIDE
     // Which step a lane that RIDES this world reads at the step starting on in.tick (additive to C2; the rules are above). Null: no lane can ride it.
-    uint8_t   (*ride)(const void* st, const WorldIn& in) = nullptr;
+    uint16_t  (*ride)(const void* st, const WorldIn& in) = nullptr;
+    // The lights in the lane keys at the step starting on in.tick, a bit each; not null: the keys are the world's own on its page (HANDS). Pure
+    uint16_t  (*lights)(const void* st, const WorldIn& in) = nullptr;
 #endif
 };
 
 // What `ride` answers. 0 is the lane as written: a world needs no place to count from, and one that sends everything home is right in a Ground of any length.
 constexpr int     kRideSteps = 2 * cap::kStepsPerBar;   // the window: the Ground's current two bars
-constexpr uint8_t kRideStep  = 0x1f;   // how far round that window from the clock's own step the step to read is, 0 .. kRideSteps-1
-constexpr uint8_t kRideBack  = 0x20;   // a sampler plays it backwards (the host does not act on it yet)
-constexpr uint8_t kRideTwice = 0x40;   // it plays again half a step later
-constexpr uint8_t kRideHeld  = 0x80;   // nothing on that step: the first set step of its beat instead (not yet)
+constexpr uint16_t kRideStep  = 0x01f;   // how far round that window from the clock's own step the step to read is, 0 .. kRideSteps-1
+constexpr uint16_t kRideBack  = 0x020;   // a sampler plays it backwards (the host does not act on it yet)
+constexpr uint16_t kRideTwice = 0x040;   // it plays again half a step later
+constexpr uint16_t kRideHeld  = 0x180;   // a held piece shorter than a beat begins here, this many steps long: a lane with nothing in it plays the first set step of that beat
+constexpr int      kRideHeldAt = 7;      // count-ok: kRideHeld's lowest bit
 static_assert(kRideSteps == kRideStep + 1, "a place in two bars of steps fits its bits");
 
 }   // namespace worlds

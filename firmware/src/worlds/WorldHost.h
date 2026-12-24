@@ -30,6 +30,11 @@ struct Slot {
     uint8_t  mischiefFired = 0;   // the last tick's
     uint8_t  stepHits[cap::kWorldChannels] = {};   // hits per channel in the current step
     uint8_t  rank[cap::kWorldChannels] = {};       // each channel's last hit's, for the page: is it one Energy holds back?
+#if DBOY_RIDE
+    Hand     hand;                // the lane keys held on its page (World.h HANDS); no keys: none
+    uint8_t  pressed = 0;         // WorldIn::pressed, for the next tick
+    const Hand* held() const { return hand.keys ? &hand : nullptr; }
+#endif
     uint32_t dropped = 0;         // hits over cap::kHitsPerChannelPerStep (or on a channel the world lacks), for the diagnostics
 };
 
@@ -49,6 +54,9 @@ struct SlotView {
     uint8_t  cycleBars = 0;
     bool     armed = false;
     uint8_t  rank[cap::kWorldChannels] = {};        // Slot::rank
+#if DBOY_RIDE
+    Hand     hand;                                  // Slot::hand
+#endif
 };
 // Copy only: called under the AudioHold. `now` is the world tick the slot runs next (its own time).
 void view(const Slot& s, Tick now, SlotView& out);
@@ -64,7 +72,8 @@ inline void setCycle(Slot& s, uint8_t bars) { s.cycleBars = bars; s.armed = fals
 // queue); when a tick's hits overflow it, the highest rank numbers are dropped first.
 // `heard` is the input bus for this tick (see World.h): the followed lane's hits, never this slot's own.
 #if DBOY_RIDE
-uint8_t ride(const Slot& s, Tick t);   // what the slot's world answers for the step starting on t (WorldDesc::ride), 0: as written, or it gives no order
+uint16_t ride(const Slot& s, Tick t);     // what the slot's world answers for the step starting on t (WorldDesc::ride), 0: as written, or it gives no order
+uint16_t lights(const SlotView& v);       // the lights in the lane keys (WorldDesc::lights), 0: they are not its own
 #endif
 int tick(Slot& s, Tick t, TimedHit* out, int cap);
 int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard);

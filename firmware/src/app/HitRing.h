@@ -57,6 +57,12 @@ class HitRing {
         h.step = (uint8_t)step;
         ++n_[lane];
     }
+#if DBOY_RIDE
+    // The lane plays the line at `t` again: what it had there is not what was heard
+    void again(int lane, core::Tick t) {
+        while (!held(lane) && n_[lane] && (hits_[lane][(n_[lane] - 1) & (cap::kHitRing - 1)].at & kRingTickMask) == (t & kRingTickMask)) --n_[lane];
+    }
+#endif
     // The step just read: steps since PLAY, and its place in the Ground then playing. What was heard ends with it.
     void mark(int32_t gstep, int pos, int ground = 0) {
         if (ground != ground_) { ground_ = (uint8_t)ground; since_ = gstep; }
