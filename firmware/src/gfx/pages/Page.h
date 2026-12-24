@@ -137,11 +137,7 @@ void footer(Canvas& cv, const char* s);
 // the pages, a file each
 void drawPlay(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawStepMode(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-#if DBOY_HOUSE
-void drawHouse(Canvas&, const Ui&, const UiFrameState&, uint32_t);   // STEP as a house (staged): it takes the place of STEPS and CHORD
 const Backdrop* houseBackdrop();
-#endif
-void drawTracker(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSound(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);

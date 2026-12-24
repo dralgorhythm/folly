@@ -1,4 +1,4 @@
-// The hands on STEP as a house (DBOY_HOUSE, app/modes/StepHouse.cpp): what every key does there, stopped, following the music and away from it.
+// The hands on STEP as a house (app/modes/StepHouse.cpp): what every key does there, stopped, following the music and away from it.
 #include "ScreenStates.h"
 
 using namespace app;

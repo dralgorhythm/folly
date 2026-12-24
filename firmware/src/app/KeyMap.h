@@ -81,25 +81,13 @@ inline constexpr Gesture kGestures[] = {
     {Key::Down, How::Tap, Where::Lists, "the row below", true, "ROW DOWN"},
     {Key::Up, How::Tap, Where::Harmony, "the slot's chord a degree up", true, "DEGREE UP"},
     {Key::Down, How::Tap, Where::Harmony, "the slot's chord a degree down", true, "DEGREE DOWN"},
-#if DBOY_HOUSE
     {Key::Up, How::Shift, Where::Step, "the bar after", true, "BAR ON"},
     {Key::Down, How::Shift, Where::Step, "the bar before", true, "BAR BACK"},
-#else
-    {Key::Up, How::Tap, Where::Tracker, "the step above", true, "STEP BACK"},
-    {Key::Up, How::Shift, Where::Tracker, "a page of steps up", true, "PAGE BACK"},
-    {Key::Down, How::Tap, Where::Tracker, "the step below", true, "STEP ON"},
-    {Key::Down, How::Shift, Where::Tracker, "a page of steps down", true, "PAGE ON"},
-#endif
     {Key::Left, How::Tap, Where::Any, "the page's face before (a page of one face: the lane before)", true},
     {Key::Left, How::Tap, Where::Home, "the Ground before", true, "GROUND BACK"},
     {Key::Left, How::Tap, Where::Shaping, "the page before in the row EXCITE, BODY, COLOUR; the lane stays", true},
-#if DBOY_HOUSE
     {Key::Left, How::Tap, Where::Step, "the eight steps before (a step held: it is a step shorter)", true, "EIGHT BACK"},
-#endif
     {Key::Left, How::Shift, Where::Step, "the cursor back one step", true, "STEP BACK"},
-#if !DBOY_HOUSE
-    {Key::Left, How::Shift, Where::Tracker, "the lane before", true, "LANE BACK"},
-#endif
     {Key::Left, How::Tap, Where::World, "the lane's other world (A or B)", true, "WORLD A / B"},
     {Key::Left, How::Tap, Where::Fx, "the lane's effect before, in the order the sound goes through them", true, "PLACE BACK"},
     {Key::Left, How::Tap, Where::Sounds, "the category before", true, "CATEGORY"},
@@ -108,13 +96,8 @@ inline constexpr Gesture kGestures[] = {
     {Key::Right, How::Tap, Where::Home, "the Ground after", true, "GROUND ON"},
     {Key::Right, How::Shift, Where::Home, "a copy of this Ground in the next empty one, and go there", true, "COPY ON"},
     {Key::Right, How::Tap, Where::Shaping, "the page after in the row EXCITE, BODY, COLOUR; the lane stays", true},
-#if DBOY_HOUSE
     {Key::Right, How::Tap, Where::Step, "the eight steps after (a step held: it is a step longer)", true, "EIGHT ON"},
-#endif
     {Key::Right, How::Shift, Where::Step, "the cursor on one step", true, "STEP ON"},
-#if !DBOY_HOUSE
-    {Key::Right, How::Shift, Where::Tracker, "the lane after", true, "LANE ON"},
-#endif
     {Key::Right, How::Tap, Where::World, "the lane's other world (A or B)", true, "WORLD A / B"},
     {Key::Right, How::Tap, Where::Fx, "the lane's effect after", true, "PLACE ON"},
     {Key::Right, How::Tap, Where::Sounds, "the category after", true, "CATEGORY"},
@@ -123,9 +106,6 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Shift, Where::Shaping, "save the lane's sound as a preset", true, "SAVE"},
     {Key::Ok, How::Shift, Where::Source, "keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob", true, "SAVE"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},
-#if !DBOY_HOUSE
-    {Key::Ok, How::Hold, Where::Tracker, "+ an arrow, + or \xE2\x88\x92: change the value under the cursor", true},
-#endif
     {Key::Ok, How::Tap, Where::Harmony, "BORROW the slot's chord from the parallel scale, or put it back in key", true},
     {Key::Ok, How::Shift, Where::Harmony, "TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I", true, "TURNAROUND"},
     {Key::Ok, How::Tap, Where::Source, "a phrase from a MIDI file with chords: they become the Ground's chords (any other: as anywhere)", true},
@@ -157,9 +137,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Copy, How::Tap, Where::Table, "hold the picked card, when it is one you minted, to paste here or in another song", true},
     {Key::Copy, How::Tap, Where::Projects, "hold the saved song on the row", true, "COPY SONG"},
     {Key::Copy, How::Tap, Where::Fx, "hold the effect on show, for any place of any lane", true, "COPY FX"},
-#if DBOY_HOUSE
     {Key::Copy, How::Tap, Where::Step, "hold the step under your finger, or the one framed: its note, its knobs and its locks", true, "COPY STEP"},
-#endif
     {Key::Clear, How::Tap, Where::Any, "clear the lane's edits: written steps all go, a rhythm or a world plays on (a step lock open: its locks)", true},
     {Key::Clear, How::Twice, Where::Any, "empty the lane", true},
     {Key::Clear, How::Hold, Where::Any, "+ a lane key: clear that lane's edits (the same lane twice: empty it); + a knob: back to the value it starts with. The lane picked stays", true},
@@ -169,9 +147,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Clear, How::Tap, Where::Sounds, "on KITS: asks before a kit you kept is deleted, and says why any other row stays (the lane is left alone)", true},
     {Key::Clear, How::Twice, Where::Sounds, "on KITS: the kit you kept is deleted from the card; UNDO straight after puts it back", true, "DELETE"},
     {Key::Clear, How::Tap, Where::Fx, "the effect on show back to the first preset of its model", true, "RESET"},
-#if DBOY_HOUSE
     {Key::Clear, How::Tap, Where::Step, "take away the steps held, or the one framed; never the lane", true, "REMOVE"},
-#endif
     {Key::Clear, How::Tap, Where::Mix, "nothing: it works on the pages beside", true},
     {Key::Clear, How::Tap, Where::MixPage, "the effect on show back to its defaults (its model stays, and the lane's send)", true, "RESET"},
     {Key::Clear, How::Tap, Where::Setup, "nothing", true},
@@ -182,9 +158,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Paste, How::Hold, Where::Any, "+ lane keys: paste onto each of those lanes. The lane picked stays", true},
     {Key::Paste, How::Shift, Where::Any, "paste the whole Ground", true, "GROUND"},
     {Key::Paste, How::Tap, Where::Fx, "the held effect into the place on show", true, "PASTE FX"},
-#if DBOY_HOUSE
     {Key::Paste, How::Tap, Where::Step, "the held step onto the steps held, or the one framed", true, "PASTE STEP"},
-#endif
     {Key::Paste, How::Tap, Where::Table, "the held card becomes one of this song's own, in the hand", true},
     {Key::Paste, How::Tap, Where::Projects, "a second one of the held song, with the next number in its name: in this slot, or the first empty one", true, "PASTE SONG"},
     {Key::Mute, How::Tap, Where::Any, "mute or unmute the lane (playing: on the bar)", true},
@@ -208,10 +182,8 @@ inline constexpr Gesture kGestures[] = {
     {Key::Osc1, How::Hold, Where::Any, kBorrow, true},
     {Key::Osc2, How::Hold, Where::Any, kBorrow, true},
     {Key::Sub, How::Hold, Where::Any, kBorrow, true},
-#if DBOY_HOUSE
     {Key::Sub, How::Tap, Where::Step, "from STEPS to NOTES, and back", true, "STEPS/NOTES"},
     {Key::Sub, How::Shift, Where::Step, "back to the music: the page goes with the song again", true, "FOLLOW"},
-#endif
     {Key::Flt1, How::Hold, Where::Any, kBorrow, true},
     {Key::Flt2, How::Hold, Where::Any, kBorrow, true},
     {Key::Grit, How::Hold, Where::Any, kBorrow, true},
@@ -225,13 +197,8 @@ inline constexpr Gesture kGestures[] = {
     {kLaneKeys, How::Tap, Where::Sounding, "play the lane's sound and select the lane (nine dots held: select it in silence)", true},
     {kLaneKeys, How::Tap, Where::Table, "the hand's cards: key n lands card n on the bar, or lifts it when it is down", true},
     {kLaneKeys, How::Shift, Where::Table, "the hand's card lands or lifts now", true, "NOW"},
-#if DBOY_HOUSE
     {kLaneKeys, How::Tap, Where::Step, "STEPS: 1 to 8 are the eight steps on show, on or off. NOTES: ten notes from BASE (stopped: written at the cursor, which moves on past it when you let go; REC: written where played, as long as held)", true},
     {kLaneKeys, How::Hold, Where::Step, "STEPS: a step, or several: the knobs change those alone, and so do the arrows (longer, shorter), + and \xE2\x88\x92 (an octave; on a sliced lane four slices), C, P and the small ring; another lane key plays on", true},
-#else
-    {kLaneKeys, How::Tap, Where::Step, "a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on past it when you let go; REC: written where played, as long as held); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on", true},
-    {kLaneKeys, How::Hold, Where::Step, "a step's note: the knobs change that one alone, the right arrow makes it a step longer, the left a step shorter; a FREE lane, let go without either: the step's lock opens (tap the step again to close it)", true},
-#endif
     {kLaneKeys, How::Shift, Where::Step, "select the lane", true},
     {kLaneKeys, How::Tap, Where::Any, "select the lane, in silence", true},
     {kLaneKeys, How::Tap, Where::Mix, "select the lane; while nothing plays, hear its sound too", true},
@@ -302,11 +269,7 @@ inline Where whereAt(Place p, int face) {
     switch (p) {
         case Place::Home: return Where::Home;
         case Place::World: return Where::World;
-#if DBOY_HOUSE
         case Place::Step: return Where::Step;
-#else
-        case Place::Step: return face == 1 ? Where::Tracker : Where::Step;
-#endif
         case Place::Fx: return Where::Fx;
         case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Setup : DBOY_KNOCK && face == 2 ? Where::Evening : Where::Any;
         case Place::Mix: return face ? Where::MixPage : Where::Mix;

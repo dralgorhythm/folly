@@ -1,6 +1,5 @@
 #include "gfx/pages/Page.h"
 
-#if DBOY_HOUSE
 #include "app/ChordSound.h"
 #include "app/Slides.h"
 #include "app/StepNote.h"
@@ -539,7 +538,7 @@ struct Shown { int lane = -1, bar = 0, before = 0; uint32_t since = 0; };
 
 const Backdrop* houseBackdrop() { return views::backdropOf(core::unit::House); }
 
-void drawHouse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     static Shown shown;
     House h{cv, ui, f, acc};
     h.at = stepSounding(f.tp, h.own);
@@ -578,4 +577,3 @@ void drawHouse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
 }
 
 }  // namespace gfx::page
-#endif

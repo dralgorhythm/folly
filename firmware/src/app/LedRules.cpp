@@ -104,11 +104,7 @@ static uint16_t stepKeys(const LedView& v, bool cursor) {
 }
 
 static uint16_t gridKeys(const LedView& v) {
-    uint16_t bits = stepKeys(v, true);
-    if (DBOY_HOUSE) return bits;                                              // (its arrows go on, not the keys)
-    if (v.stepPage > 0) bits |= 1u << kStepKeys;                              // a page before
-    if ((v.stepPage + 1) * kStepKeys < v.len) bits |= 1u << (kStepKeys + 1);   // and after
-    return bits;
+    return stepKeys(v, true);
 }
 
 static uint16_t lockKeys(const LedView& v) { return stepKeys(v, false); }

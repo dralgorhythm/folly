@@ -81,12 +81,8 @@ class Ui : public Panel, public ViewSource {
     const MoveTake& takeMoves() const { return hand_.moves; }   // and of knob turns
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     WaitingView waiting() const;   // what was asked for and has not landed yet (the marks on screen, the lights)
-#if DBOY_HOUSE
     bool noteKeys() const { return stepMode_.sub() == 1; }   // STEP: the lane keys are notes
     const StepMode& stepMode() const { return stepMode_; }
-#else
-    bool noteKeys() const { return noteLane(); }
-#endif
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return groundsHeld(); }      // L held: the lane keys are the Grounds, and type them into the song on DECK (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
@@ -465,9 +461,7 @@ class Ui : public Panel, public ViewSource {
     float knobBar(const Bind& b) const;   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
     void apply(const Bind& b, int d);
     void tapStep(int idx);
-#if DBOY_HOUSE
     bool lockHeldStep(Key k);
-#endif
 
     // ---- actions (the mockup's functions of the same names)
     void pressKey(Key k) override;

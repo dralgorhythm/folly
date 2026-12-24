@@ -307,7 +307,6 @@ void Ui::emptyGroundKey() {
 void Ui::knobHome(int enc, const Bind& b, const char* name) {
     if (holds_.homed >> enc & 1) return;
     holds_.homed |= (uint8_t)(1u << enc);
-#if DBOY_HOUSE
     if (stepMode_.house()) {
         undo_.begin(clock_.nowMs());
         undo_.name(name);
@@ -315,7 +314,6 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
         dirty();
         return;
     }
-#endif
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
     const KnobRef k = ps.lockOn || ps.mode == Mode::Step ? KnobRef{} : knobOf(b);
     LearnedSpot s;

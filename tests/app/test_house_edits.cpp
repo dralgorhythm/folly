@@ -1,4 +1,4 @@
-// Every edit the tracker, STEPS and CHORD can make, on STEP as a house (DBOY_HOUSE): the tracker's hands on one song and the house's on another leave
+// Every edit the tracker, STEPS and CHORD can make, on STEP as a house: the tracker's hands on one song and the house's on another leave
 // the same steps, and one UNDO takes each back. The tracker goes when this holds (#1690).
 #include "ScreenStates.h"
 
