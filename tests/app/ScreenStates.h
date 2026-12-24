@@ -941,6 +941,7 @@ inline const ScreenStateList& screenStates() {
         {"mark_ready", [](Rig&) {}},
         {"mark_new_moon", [](Rig&) {}},
         {"mark_nocard", [](Rig&) {}},
+        {"mix_everything", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.ui->keyDown(Key::Spare); r.sv.now += 300; r.ui->tick(); }},   // KNOBS held: gold, the eight knobs are for everything (Last: the cats remember where they looked, and the pages after MIX were drawn without this one)
         };
         // every engine that has a scene, 80 ms into a hit
         for (int i = 0; i < engines::count(); ++i) {

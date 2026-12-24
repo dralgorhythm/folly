@@ -1,0 +1,1 @@
+| 2026-12-24 | The site, down the page (#1500) | tests/app/golden: one new state, mix_everything (MIX with KNOBS held). No picture that was there changes | The site and the manual show the gold stage, and no state drew it | Jordan: the site must show all eight knobs |
