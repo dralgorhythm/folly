@@ -116,15 +116,8 @@ bool Ui::stepped(int enc) const {
         case B::Table: return !(bindDesc(b.bd).flags & BF_FINE) || b.bd == BD::Note;
         default: break;
     }
-    switch (ps.mode) {
-        case Mode::Browse: return b.id == BrowseMode::Scroll || b.id == BrowseMode::Scroll3;
-        case Mode::Source: return b.id == SourceMode::Rotate || b.id == SourceMode::EuRotate || b.id == SourceMode::Pick;
-        case Mode::Step: return b.id == StepMode::StepPlays || b.id == StepMode::StepSlice || b.id == B::StepSample;
-        case Mode::Song: return deckFace_ == kDeckTable ? b.id == TableMode::HandCard : b.id == RowMode::StarterPick || b.id == RowMode::SlotKit;
-        case Mode::ProjectM: return b.id == ProjectMode::CardSlot;
-        case Mode::Sound: { float stop = 0.0f; placeOf(b, &stop); return stop > 0.0f; }
-        default: return false;
-    }
+    if (ps.mode == Mode::Sound) { float stop = 0.0f; placeOf(b, &stop); return stop > 0.0f; }
+    return ps.mode != Mode::Info && controller().clicks(b);   // (INFO: its list is PROJECTS' controller, and no knob there is one)
 }
 float Ui::bigStep(int enc) const {
     const float w = valuesOf(enc) / feel::kTurnSteps;

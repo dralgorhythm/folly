@@ -25,6 +25,7 @@ class ProjectMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
+    bool clicks(const Bind& b) const override { return b.id == CardSlot; }
     bool key(Key k) override;
 
     int sub() const;                           // what is on screen: 0 MEMORY's slots, 1 INFO, 2 MEMORY's EXPORT row
