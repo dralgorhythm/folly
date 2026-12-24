@@ -27,14 +27,18 @@ runt() { local n=$1; shift; local out; out=$("$@" 2>&1); local rc=$?; printf '%s
 # what a --text run leaves out: a line that needs tests/build or measures, and the checkers' own self-tests (one commit can't break them for another)
 [ $text = 1 ] && nobuild=--no-build || nobuild=
 built() { [ $text = 1 ] || "$@"; }
-step() { printf '\n== %s\n' "$1"; }
+# each step says how long it took, when that is worth knowing
+took() { [ $((SECONDS - since)) -lt 5 ] || echo "   ($((SECONDS - since)) s)"; since=$SECONDS; }
+since=0
+step() { took; printf '\n== %s\n' "$1"; }
 run() { "$@" || { echo "FAILED: $*"; fail=1; return 1; }; }
-# runs a command, shows only the lines of its output that match $1, and fails if the command did (a pipe into grep would hide that)
-runf() { local pat=$1; shift; local out; out=$("$@" 2>&1); local rc=$?; printf '%s\n' "$out" | grep -E "$pat"; [ $rc = 0 ] || { echo "FAILED ($rc): $*"; fail=1; }; }
-finish() { echo; [ $fail = 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $fail; }
+# runs a command, shows only the lines of its output that match $1, as they come, and fails if the command did
+runf() { local pat=$1; shift; "$@" 2>&1 | grep --line-buffered -E "$pat"; local rc=${PIPESTATUS[0]}; [ $rc = 0 ] || { echo "FAILED ($rc): $*"; fail=1; }; }
+finish() { took; echo; [ $fail = 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $fail; }
 
 if [ $text = 0 ]; then
 step "host tests (tests/build)"
+[ -e tests/build/CMakeCache.txt ] || ! command -v ninja >/dev/null || export CMAKE_GENERATOR=${CMAKE_GENERATOR:-Ninja}   # a new build directory: Ninja finds what to do in half the time
 run cmake -S tests -B tests/build >/dev/null
 only=; pick=
 if [ -n "$part" ]; then
@@ -44,7 +48,8 @@ fi
 runf "error|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $only
 mkdir -p content/data/banks
 if [ ! -f content/data/banks/BANKS.NPK ]; then echo "baking PRISM's card banks (content/data/banks/BANKS.NPK)"; runf "banks" tests/build/bake_banks content/data/wavetables content/data/banks/BANKS.NPK; fi
-# what takes minutes: every sound rendered on its role's phrase, or its answer kept (tools/kept.py)
+# what takes minutes: every sound rendered on its role's phrase, or its answer kept (tools/kept.py). CI says for itself what it keeps: its run of main measures everything
+[ -n "${GITHUB_ACTIONS:-}" ] || export KEPT_ANSWERS=${KEPT_ANSWERS:-$PWD/.kept}
 measure_presets() {
     runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|reported|FAILED|kept answers" python3 tools/engine_presets.py check --self-test
     runf "card_levels:|kept answers" python3 tools/card_levels.py check   # every other preset on its role's level too (B14)
@@ -55,7 +60,7 @@ measure_places() {
     runf "sound_notes:|kept answers" python3 tools/sound_notes.py check --self-test   # in tune, in its octave, and its weight where its role has it (#1447)
     runf "card_kits:|FAILED|kept answers" python3 tools/card_kits.py check   # the card's kits: the data, each sound's level
 }
-measure_sounds() { measure_presets; measure_places; }
+measure_sounds() { measure_presets; measure_places; [ -n "${GITHUB_ACTIONS:-}" ] || python3 tools/kept.py clean; }
 if [ "$part" = sounds ]; then step "the sounds, measured"; measure_places; finish; fi
 if [ "$part" = measure ]; then step "the sounds, measured"; measure_sounds; finish; fi
 runf "tests passed|tests failed|Failed|FAIL|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick

@@ -16,7 +16,7 @@ here can be done and undone on your own machine. Only the last section reaches t
 ## Make
 
 Needs the Arm GNU toolchain CI uses, 14.2 (`ARM_GNU_ROOT`; `tools/arm_check.py` fetches it into `~/.cache/folly-arm`, and another version gives another image), a C++ compiler,
-Emscripten at the version in `.github/workflows/ci.yml`, node, Chrome (`CHROME=`), poppler's `pdfinfo`, and `zip`. In a clean clone, in this order:
+Emscripten at the version in `tools/ci_emsdk.sh`, node, Chrome (`CHROME=`), poppler's `pdfinfo`, and `zip`. In a clean clone, in this order:
 
 ```sh
 tools/check_all.sh                                                               # everything: host, ARM, WASM, the site in Chrome
