@@ -33,8 +33,8 @@ HOT_FIRST = re.compile(r"processPoly|processMono|midPass|ampPass|processSample|c
 
 ROOTS = ["_ZN5audio10Instrument6renderEPfS1_i"]   # the audio render
 # Entries the host calls per segment through a pointer, which a direct-call walk can't follow. Every C3 engine row's render
-# (engines::<name>::(anon)::render, clones included) COLOUR (C5 later) and the sampler's voice loops (Sampler::kRender, W10): any C3/C5 entry called per segment belongs here.
-PER_SEGMENT = re.compile(r"^_ZN7engines\w*?6renderE|^_ZN7engines6colour7processE|^_ZN7engines6colour12_GLOBAL__N_19runEither|^_ZN5audio7Sampler8renderAsI")
+# (engines::<name>::(anon)::render, clones included) and COLOUR (C5 later): any C3/C5 entry called per segment belongs here.
+PER_SEGMENT = re.compile(r"^_ZN7engines\w*?6renderE|^_ZN7engines6colour7processE|^_ZN7engines6colour12_GLOBAL__N_19runEither")
 
 
 def per_sample(elf, objdump, nm, roots=None):
