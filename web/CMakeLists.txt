@@ -111,6 +111,6 @@ target_include_directories(render_song_wasm PRIVATE ${FW}/src)
 target_link_libraries(render_song_wasm PRIVATE fw_dsp)
 target_compile_definitions(render_song_wasm PRIVATE
     DBOY_PRESET_DIR="${PRESETS}/presets"
-    DBOY_PRESET_MORE="${PRESETS}/presets2:${PRESETS}/synthwave:${PRESETS}/techno:${PRESETS}/synthpop:${PRESETS}/trance:${PRESETS}/ebm:${PRESETS}/royksopp:${PRESETS}/delerium:${PRESETS}/voice")
+    DBOY_PRESET_MORE="${PRESETS}/presets2:${PRESETS}/synthwave:${PRESETS}/techno:${PRESETS}/synthpop:${PRESETS}/trance:${PRESETS}/ebm:${PRESETS}/downtempo:${PRESETS}/ambient:${PRESETS}/voice")
 target_compile_options(render_song_wasm PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_options(render_song_wasm PRIVATE -sNODERAWFS=1 -sENVIRONMENT=node -sINITIAL_MEMORY=256MB -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1MB)

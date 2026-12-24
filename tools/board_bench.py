@@ -16,7 +16,7 @@ import prs
 
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 PART_FIXED_PCT = 5.8   # the part's share with no voice sounding but one configured (measured: tools/board_script.py profile, docs/BRINGUP.md)
-FOLDERS = ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice")
+FOLDERS = ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "downtempo", "ambient", "voice")
 
 
 def library():

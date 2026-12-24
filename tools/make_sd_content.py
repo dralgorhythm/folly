@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lays out what goes on the SD card, in a folder you copy onto it:
     Drumboy_Pro_Fw_Folly.bin        the firmware image the stock bootloader installs from the card's root (make_sd_firmware.py)
-    FOLLY/PRESETS/*.PRS           the preset library, one file each (content/presets, presets2, synthwave, techno, synthpop, trance, ebm, royksopp, delerium and voice, made by cathode_swap.py; content/prism, made by prism_presets.py; content/engines, the factory engine presets, made by engine_presets.py;
+    FOLLY/PRESETS/*.PRS           the preset library, one file each (content/presets, presets2, synthwave, techno, synthpop, trance, ebm, downtempo, ambient and voice, made by cathode_swap.py; content/prism, made by prism_presets.py; content/engines, the factory engine presets, made by engine_presets.py;
                                     add your own with prs.py)
     FOLLY/PACKS/PRISM/BANKS.NPK   PRISM's card wavetable banks + CREDITS.TXT (content/data/banks, made by bake_banks; made here when missing)
     FOLLY/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py); a sample pack's CREDITS.TXT
@@ -51,7 +51,7 @@ for option, place in (("--bad-line", "wharf"), ("--ice", "iceship"), ("--ride", 
 if "--house" in sys.argv:   # STEP as a house (its cat is on the Loom's sheet)
     shutil.copy(f"{ROOT}/content/art/house.nbd", f"{out}/FOLLY/BD/bd{units['house']:05d}.nbd")
 nprs = 0
-for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"):
+for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "downtempo", "ambient", "voice", "prism", "engines"):
     d = f"{ROOT}/content/{folder}"
     for f in sorted(os.listdir(d) if os.path.isdir(d) else []):
         if f.upper().endswith(".PRS") and not f.startswith("."):
