@@ -224,14 +224,19 @@ void drawMoments(Canvas& cv, const UiFrameState& f, bool scene) {
         head = kHeight - 2 * kEach - jr(t * (1.6f - 0.6f * t) * (float)(kHeight + kTail - 2 * kEach));
         foot = head + kTail < kHeight ? head + kTail : kHeight;
     }
-    const float glow = m.climb > 0.0f ? m.climb * 0.66f : m.swell * 0.24f;
-    if (const int front = kHeight - jr(glow * (float)kHeight); front < foot) {   // up from the foot, and gone where the drop has been
-        for (int r = front / kRow; r < kRows && r * kRow < foot; ++r) {
-            const int y0 = r * kRow > front ? r * kRow : front, y1 = (r + 1) * kRow < foot ? (r + 1) * kRow : foot;
-            const int a = m.climb > 0.0f ? 24 + 86 * r / kRows : 90 * (r - kRows * 3 / 4 + 1) / (kRows - kRows * 3 / 4);
-            if (y1 > y0 && a > 0) cv.fill(0, y0, kWidth, y1 - y0, kLimelight, a);
-        }
-        if (m.climb > 0.0f) cv.fill(0, front - 3, kWidth, 3, kLimelight, 150);
+    // Up from the foot, and gone where the drop has been. Each row comes in on its own, the foot first, and the higher it is the less it gets, down to the least the
+    // screen can show: so the light has no edge, on its way or when it is full. kStep: what Canvas tells apart, a smaller change would only send the row again.
+    constexpr int kStep = 8, kLeast = 2 * kStep, kSwell = 9;   // kSwell: the rows PEAK's beat reaches
+    constexpr uint32_t kFaint = 0xffb060;   // the least light: the panel has more greens than reds, and limelight this thin looks green on HOME's black
+    const auto lit = [](float in, int up, int rows, int most) {   // `up`: rows from the foot
+        constexpr float kAfter = 1.2f;   // how long the top row waits, in a row's own time
+        const float far = (float)up / (float)(rows - 1), on = in * (1.0f + kAfter) - kAfter * far;
+        const int a = on <= 0.0f || up >= rows ? 0 : (int)(((float)most - (float)(most - kLeast) * far) * (on < 1.0f ? on : 1.0f)) / kStep * kStep;
+        return a < kLeast ? 0 : a;
+    };
+    for (int r = 0; r < kRows && r * kRow < foot; ++r) {
+        const int climb = lit(m.climb, kRows - 1 - r, kRows, 110), swell = lit(m.swell, kRows - 1 - r, kSwell, 80), a = climb > swell ? climb : swell;
+        if (a) cv.fill(0, r * kRow, kWidth, (r + 1) * kRow < foot ? kRow : foot - r * kRow, a == kLeast ? kFaint : kLimelight, a);
     }
     if (m.drop < Moments::kSweepMs)   // up and out at the top, its tail after it
         for (int k = 0; k < kBands; ++k) cv.fill(0, head + k * kEach, kWidth, kEach, kLimelight, 190 * (kBands - k) / kBands);

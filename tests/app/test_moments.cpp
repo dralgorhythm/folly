@@ -33,7 +33,8 @@ struct Set {
         clock.tick(now, in);
         const Moments was = m;
         m = clock.at(now, (float)(now % kBeatMs) / (float)kBeatMs);
-        for (const float d : {m.climb - was.climb, m.shade - was.shade, m.frost - was.frost, (m.heat - was.heat) / 3.0f}) most = fmaxf(most, fabsf(d));
+        const bool swept = was.drop < Moments::kSweepMs && m.drop >= Moments::kSweepMs;   // the drop has gone up through FILL's light, and none of it is on the page
+        for (const float d : {swept ? 0.0f : m.climb - was.climb, m.shade - was.shade, m.frost - was.frost, (m.heat - was.heat) / 3.0f}) most = fmaxf(most, fabsf(d));
         drops += m.drop < was.drop;
         songs += m.song < was.song;
         deals += m.deal < was.deal;
@@ -63,6 +64,22 @@ void fill() {
     s.run(kBarMs);
     ok(s.drops == 1 && s.m.climb == 0.0f && !s.stillMoves, "once, and then there is rest");
     ok(s.most < kSmooth, "and no light has jumped");
+
+    Set held;   // on over the line
+    held.in.fill = true;
+    held.run(kBarMs - 3 * kFrameMs);
+    held.in.energy = kPeak;
+    held.toLine();
+    held.in.energy = kGround;   // (a FILL comes home on its line, and one still held goes back up a step later: app/Energy.h)
+    held.run(kStepMs);
+    held.in.energy = kPeak;
+    held.run(Moments::kSweepMs - kStepMs + 2 * kFrameMs);
+    ok(held.drops == 1 && held.m.climb < 0.2f, "FILL held over the line drops there, and its light starts again from the foot");
+    held.toLine();
+    ok(held.drops == 1 && held.m.climb > 0.9f, "to be full on the next one");
+    held.in.fill = false;
+    held.run(kFrameMs * 3);
+    ok(held.m.climb > 0.5f && held.most < kSmooth, "let go, it sinks and does not go out");
 }
 
 void energy() {
