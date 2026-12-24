@@ -146,7 +146,12 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             if (!ln.len) continue;
             const int i = row % ln.len, x = kTrackX + li * kTrackColW;
             const bool rep = row >= ln.len, smp = samplerOf(pj, li);
-            if (ownRate(ln) != PR_NORMAL && ph >= 0) {   // at a RATE of its own: the playhead's light is where this lane is, not on the row the others play
+#if DBOY_RIDE
+            const bool apart = ownRate(ln) != PR_NORMAL || rideOf(ln);
+#else
+            const bool apart = ownRate(ln) != PR_NORMAL;
+#endif
+            if (apart && ph >= 0) {   // at a RATE of its own: the playhead's light is where this lane is, not on the row the others play
                 const bool here = i == (int)stepSounding(tp, ln);
                 if (here != (row == ph)) cv.fill(x, y, kTrackColW, kTrackRowH, here ? kRowNow : r % 4 == 0 ? kStepB4 : kScreenBg);
             }

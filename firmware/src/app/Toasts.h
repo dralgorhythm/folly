@@ -335,6 +335,9 @@
     X(NotThisLanesWorld, "NOT THIS LANE'S WORLD")           \
     X(WorldHearsNothing, "WORLD HEARS NO LANE")             \
     X(OnlyOneSetting, "ONLY ONE SETTING HERE")              \
+    X(LanesAboard, "LANES ABOARD: #")                       \
+    X(LanesKeepTiming, "LANES KEEP THEIR TIMING")           \
+    X(NeedsNormalSpeed, "NEEDS NORMAL SPEED")               \
     X(LanePlaysName, "LANE # PLAYS @")                      \
     X(NotUsedByEngine, "NOT USED BY ENGINE")                \
     X(NoSampleToSlice, "NO SAMPLE TO SLICE")                \

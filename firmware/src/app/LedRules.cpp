@@ -23,7 +23,14 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.lockIdx = ui.lockOpen() && ui.lockLane() == ui.sel() ? ui.lockIdx() : -1;
     v.fill = tp.fill != 0;
     v.shownStep = tp.playing ? tp.shownStep : -1;
-    if (v.shownStep >= 0 && v.len) v.laneStep = (int)stepSounding(ui.lane(), (float)v.shownStep, tp.shownPass, ui.project().grounds[tp.pat].bars * cap::kStepsPerBar);
+    if (v.shownStep >= 0 && v.len) {
+        const int len = ui.project().grounds[tp.pat].bars * cap::kStepsPerBar;
+        float place = (float)v.shownStep;
+#if DBOY_RIDE
+        place = riddenPlace(ui.lane(), place, tp.rideAway, len);
+#endif
+        v.laneStep = (int)stepSounding(ui.lane(), place, tp.shownPass, len);
+    }
     v.energy = tp.energy;
     v.mute = ui.muteHeld();
     for (int i = 0; i < cap::kLanes; ++i) {

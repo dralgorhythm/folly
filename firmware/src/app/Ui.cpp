@@ -308,6 +308,9 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.repLeft = d ? 1 : tp_.repLeft;
     f.tp.shownStep = tp_.shownStep;
     f.tp.shownPass = tp_.shownPass;
+#if DBOY_RIDE
+    for (int s = 0; s < cap::kWorldSlots; ++s) f.tp.rideAway[s] = tp_.rideAway[s];
+#endif
     f.tp.groundSteps = (uint16_t)(pj_.grounds[tp_.pat].bars * cap::kStepsPerBar);
     f.tp.gstep = tp_.gstep;
     f.tp.chordBar = tp_.chordBar;

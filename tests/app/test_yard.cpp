@@ -6,6 +6,7 @@
 
 #include "ScreenStates.h"
 #include "board/Lcd.h"
+#include "gfx/pages/Page.h"
 #include "worlds/Switchyard.h"
 
 namespace {
@@ -144,12 +145,180 @@ void playing() {   // two rounds of the busiest preset, a frame every 33 ms: how
     ok(most <= 130 && sum / n <= 50, "the page stays within what the panel can take");
     ok(still <= n / 4, "it moves");
 }
+
+// ---- ABOARD: three bars, the knob, UNDO, PRINT
+Cell cellOf(Rig& r, int i) { Cell c[cap::kPageKnobs]; r.ui->cells(c); return c[i]; }
+uint32_t aboard(Rig& r, int slot = 0) {
+    uint32_t on = 0;
+    for (int li = 0; li < kLanes; ++li) on |= (uint32_t)(rideOf(r.pj->grounds[r.tp.pat].lanes[li]) == slot + 1) << li;
+    return on;
+}
+constexpr int kCycleKnob = 4, kQuantizeKnob = 6, kAboardKnob = 7;   // places on the page
+enum : uint32_t { kKick = 1u, kSnare = 2u, kHats = 4u, kBass = 8u, kLeft = 16u, kSlow = 32u, kDrums = kKick | kSnare | kHats | kLeft };
+
+std::unique_ptr<Rig> chosen() {   // a Ground with drums, a bass, a lane the last world played and a drum lane at half SPEED, and the depot picked by its knob
+    auto r = std::make_unique<Rig>();
+    views::setBackdrops(&withDepot());
+    Ground& g = r->pj->grounds[0];
+    const Role role[] = {Role::Kick, Role::Snare, Role::Hat, Role::Bass, Role::Perc, Role::Perc};
+    for (int li = 0; li < kLanes; ++li) {
+        g.lanes[li].source = SRC_STEPS;
+        g.lanes[li].len = 32;
+        r->pj->sounds[li].role = (uint8_t)(li < 6 ? role[li] : Role::Pad);   // count-ok: the lanes above
+    }
+    g.lanes[4].source = SRC_WORLD;
+    g.lanes[4].world = 0;
+    setStepRate(g.lanes[5], PR_HALF);
+    g.worlds[0].type = core::kNoUnit;
+    g.worlds[0].cycle = 3;
+    r->key(Key::Osc1);
+    for (int i = 0; i < worlds::places(); ++i) r->ui->turn(0, 1);
+    r->rests();
+    ok(g.worlds[0].type == core::unit::Switchyard, "the depot is the last World there is (%d)", (int)g.worlds[0].type);
+    return r;
+}
+
+void getsOn() {
+    const auto r = chosen();
+    Ground& g = r->pj->grounds[0];
+    ok(!aboard(*r) && r->ui->worldPage().boards() == __builtin_popcount(kDrums) && r->ui->worldPage().gives() < 0, "nobody rides until three bars: %d would get on", r->ui->worldPage().boards());
+    write("choosing", shot(*r));
+    r->key(Key::Ok);
+    ok(aboard(*r) == kDrums, "three bars: the drums get on, and the lane whose world left (%x)", (unsigned)aboard(*r));
+    ok(g.lanes[4].source == SRC_STEPS && stepRate(g.lanes[5]) == PR_HALF, "that lane plays its steps again, and a lane at half SPEED stays as it was");
+    ok(std::string(r->ui->toast()) == "LANES ABOARD: 4", "it says so: %s", r->ui->toast());
+    r->sv.now += 3000;
+    r->key(Key::SongK);
+    ok(!aboard(*r) && g.lanes[4].source == SRC_WORLD, "one UNDO takes them all off");
+    r->key(Key::SongK);
+    ok(g.worlds[0].type == core::kNoUnit, "and the next the World");
+}
+
+void theKnob() {
+    const auto r = chosen();
+    Ground& g = r->pj->grounds[0];
+    r->key(Key::Ok);
+    const auto pick = [&](int li) { r->ui->layerDown(li); r->ui->layerUp(li); };
+    pick(3);
+    ok(std::string(cellOf(*r, kAboardKnob).label.c_str()) == "ABOARD" && std::string(cellOf(*r, kAboardKnob).value.c_str()) == "OFF", "the bass is not aboard");
+    r->ui->turn(kAboardKnob, 1);
+    ok(aboard(*r) == (kDrums | kBass), "the knob puts the selected lane on");
+    r->ui->turn(kAboardKnob, 1);
+    pick(0);
+    ok(std::string(cellOf(*r, kAboardKnob).value.c_str()) == "ON", "the kick is");
+    r->ui->turn(kAboardKnob, -1);
+    ok(aboard(*r) == ((kDrums | kBass) & ~kKick), "and takes it off");
+    pick(5);
+    r->ui->turn(kAboardKnob, 1);
+    ok(cellOf(*r, kAboardKnob).dis && cellOf(*r, kAboardKnob).why == Toast::NeedsNormalSpeed && !(aboard(*r) & kSlow), "a lane at half SPEED can't, and says why");
+    g.lanes[5].source = SRC_FOLLOW;
+    ok(cellOf(*r, kAboardKnob).dis && cellOf(*r, kAboardKnob).why == Toast::SourceMakesHits, "nor can one without steps");
+    ok(cellOf(*r, kQuantizeKnob).dis && cellOf(*r, kQuantizeKnob).why == Toast::LanesKeepTiming, "QUANTIZE has nothing to move, and says why");
+    std::string stops;
+    ok(!g.worlds[0].cycle, "a loop another World left, of three bars, is off");
+    for (int i = 0; i < 5; ++i, r->ui->turn(kCycleKnob, 1)) stops += std::to_string(g.worlds[0].cycle) + " ";
+    ok(stops == "0 4 8 16 16 ", "CYCLE goes by whole rounds: %s", stops.c_str());
+    r->key(Key::Ok);
+    ok(cellOf(*r, kQuantizeKnob).dis && r->ui->worldPage().boards() == 0, "choosing again, nobody has to get on");
+    r->key(Key::Ok);
+    ok(aboard(*r) == ((kDrums | kBass) & ~kKick), "and who is off stays off");
+}
+
+void bothSlots() {   // a lane rides one World: the other slot's takes it over
+    const auto r = chosen();
+    Ground& g = r->pj->grounds[0];
+    r->key(Key::Ok);
+    g.worlds[1] = g.worlds[0];
+    r->key(Key::Right);
+    ok(r->ui->worldPage().slot() == 1 && std::string(cellOf(*r, kAboardKnob).value.c_str()) == "OFF", "slot B's depot is another");
+    r->ui->turn(kAboardKnob, 1);
+    ok(aboard(*r, 1) == kKick && aboard(*r) == (kDrums & ~kKick), "the lane changes over");
+    const auto pick = [&](int li) { r->ui->layerDown(li); r->ui->layerUp(li); return r->ui->worldPage().slot(); };
+    ok(pick(3) == 1, "a lane on neither is picked to go on the one on show");
+    ok(pick(1) == 0, "one on the other shows that");
+    ok(pick(0) == 1, "and back");
+}
+
+// ---- on the other pages: the light is on the step that is heard; and a FILL's roll
+std::unique_ptr<Rig> riding(int len) {   // every lane has every step, half the lanes ride the busiest depot
+    auto r = std::make_unique<Rig>();
+    Ground& g = r->pj->grounds[0];
+    for (int li = 0; li < kLanes; ++li) {
+        LaneHead& h = g.lanes[li];
+        h = LaneHead{};
+        h.len = (uint8_t)len;
+        h.energy = ER_RATCHET;
+        for (int i = 0; i < len; ++i) { StepCore& s = stepAt(g, li, i); freshStep(s, 8); s.flags = kStepOn; }
+        if (li % 2 == 0) setRide(h, 1);
+    }
+    g.worlds[0] = WorldSetup{};
+    g.worlds[0].type = core::unit::Switchyard;
+    memcpy(g.worlds[0].knobs, yard::kPreset[yard::kNightLine].knobs, sizeof g.worlds[0].knobs);
+    return r;
+}
+
+const RingHit* heardAt(Rig& r, int li, int32_t line) {   // the hit of step line `line`, if it has been
+    for (int k = r.ring.count(li) - 1; k >= 0; --k)
+        if ((int32_t)(ringTick(r.ring.at(li, k)) / cap::kTicksPerStep) == line) return &r.ring.at(li, k);
+    return nullptr;
+}
+
+void shownIsHeard() {
+    for (const int len : {32, 16, 12}) {
+        const auto r = riding(len);
+        int seen = 0, moved = 0;
+        for (int b = 0; b < 6000; ++b) {   // count-ok: blocks, eight bars
+            r->play(1);
+            UiFrameState f;
+            r->ui->frame(f);
+            for (int li = 0; li < 2; ++li) {   // one that rides and one that doesn't
+                const RingHit* h = heardAt(*r, li, f.tp.gstep);
+                if (!h) continue;
+                const LaneHead& ln = r->ui->pattern().lanes[li];
+                const int shown = (int)gfx::page::stepSounding(f.tp, ln), plain = f.tp.shownStep % len;
+                ++seen;
+                moved += shown != plain;
+                ok(shown == h->step, "%d steps, lane %d, line %d: the light is on step %d, step %d is heard", len, li, (int)f.tp.gstep, shown, h->step);
+                ok(!li || shown == plain, "a lane that doesn't ride reads on");
+                if (fails > 5) return;
+            }
+        }
+        ok(seen > 1000 && moved > 100, "%d steps: %d looked at, %d out of their place", len, seen, moved);
+    }
+}
+
+void fillRolls() {
+    const auto r = riding(32);
+    r->play(1);
+    r->ui->keyDown(Key::Fill);
+    int rolls[2] = {}, others = 0;
+    int32_t last = -1;
+    for (int b = 0; b < 3000; ++b) {   // count-ok: blocks, four bars
+        r->play(1);
+        if (r->tp.gstep == last) continue;
+        const int32_t line = last;   // the one that is over
+        last = r->tp.gstep;
+        for (int li = 0; li < 2 && line >= 0; ++li) {
+            const RingHit* h = heardAt(*r, li, line);
+            if (!h || ringRoll(*h) == 1) continue;
+            if ((line + 1) % cap::kStepsPerBar == 0) ++rolls[li];
+            else ++others;
+        }
+    }
+    r->ui->keyUp(Key::Fill);
+    ok(rolls[0] >= 2 && rolls[0] == rolls[1] && !others, "a FILL rolls the bar's last step, whichever it plays: %d riding, %d not, %d elsewhere", rolls[0], rolls[1], others);
+}
 }   // namespace
 
 int main(int argc, char** argv) {
     if (argc > 1) keep = argv[1];
     stopped();
     playing();
+    getsOn();
+    theKnob();
+    bothSlots();
+    shownIsHeard();
+    fillRolls();
     printf("yard: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

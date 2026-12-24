@@ -1,6 +1,6 @@
 # COMB, CHORUS's third MODEL (#1612) *staged* `DBOY_COMB`
 
-**Waits for:** K15, after K14 has passed
+**Waits for:** K14
 
 **What it is:** a comb filter on a lane (`fx/lane/Chorus.cpp`): CHORUS's line at the length of a note, so that what plays rings there. NOTE counts from the song's key and is a knob a mover can ride; FEEDBACK under the middle rings hollow, with the odd harmonics alone. With the option on, CHORUS and FLANGER can turn their FEEDBACK under the middle too
 
