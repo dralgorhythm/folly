@@ -33,13 +33,22 @@ uint32_t swapped(uint32_t o, int a, int b) {
     return o ^ x << 4 * a ^ x << 4 * b;
 }
 
+void leaves(State& s, uint8_t doors) {   // what stands in them now is seen to go (the face)
+    if (s.movedAgo) {
+        s.was = s.order;
+        s.wasTails = s.tails;
+        s.moved = 0;
+        s.movedAgo = 0;
+    }
+    s.moved |= doors;
+}
+
 void swap(State& s, int a, int b, bool ahead) {
+    const uint8_t both = (uint8_t)(1u << a | 1u << b);
+    leaves(s, both);
     s.order = swapped(s.order, a, b);
     ++s.swaps;
-    const uint8_t both = (uint8_t)(1u << a | 1u << b);
     s.ahead = (uint8_t)(ahead ? s.ahead | both : s.ahead & ~both);
-    s.moved = (uint8_t)(s.movedAgo ? both : s.moved | both);
-    s.movedAgo = 0;
 }
 
 // Whoever is out of place goes home, as far as both doors are free (`ok`), `most` swaps at most
@@ -58,7 +67,7 @@ void goHome(State& s, uint8_t ok, int most = kDoors) {
 
 // How much an order was heard before: the more, the fewer rounds ago
 int stale(const State& s, uint32_t order) {
-    for (int i = 0; i < kPast; ++i) if (s.past[(s.atPast + kPast - 1 - i) % kPast] == order) return kPast - i;
+    for (int n = kPast; n > 0; --n) if (s.past[(uint32_t)(s.atPast + n - 1) % kPast] == order) return n;
     return 0;
 }
 
@@ -72,7 +81,7 @@ int heardOut(uint32_t order) {
 // doors opens two tries, and the dice say in what order the others follow. `soon`: the door that plays now, the sooner the pair is heard the better (-1: any).
 int choose(const State& s, uint32_t dice, uint8_t ok, int most, int soon, uint8_t pair[kPairs]) {
     int top = INT32_MIN, found = 0;
-    for (int t = 0; t < kTries; ++t) {
+    for (int t = 0; t < (most > 1 ? kTries : kLikePairs); ++t) {
         const int stride = kStride[(dice + (uint32_t)t / kLikePairs) % sizeof kStride];
         uint32_t order = s.order;
         uint8_t left = ok, now[kPairs] = {};
@@ -97,8 +106,10 @@ int choose(const State& s, uint32_t dice, uint8_t ok, int most, int soon, uint8_
 }
 
 void turnTails(State& s, int playing) {   // the tram that is out keeps the way it came out
-    const uint8_t out = (uint8_t)(1u << playing);
-    s.tails = (uint8_t)((s.tails & out) | (s.turned & ~out));
+    const uint8_t turns = (uint8_t)((s.tails ^ s.turned) & ~(1u << playing));
+    if (!turns) return;
+    leaves(s, turns);
+    s.tails ^= turns;
 }
 
 // This round's pairs
@@ -188,13 +199,13 @@ void reset(void* st, uint32_t, const uint8_t* k) {
     s.order = kHomeOrder;
     s.from = s.tryCut = s.movedAgo = kNone;
     for (int i = 0; i < kKnobs; ++i) s.knob[i] = (uint8_t)stopAt(i, k[i]);
-    for (int i = 0; i < s.knob[kTurned]; ++i) s.turned |= (uint8_t)(1u << kLeads[i]);
-    s.tails = s.turned;
+    s.tails = s.turned = turnedBy(s.knob[kTurned]);
 }
 
 // PLAY or a new Ground: its first swaps are made at once and heard from the second beat, or a song of two-bar Grounds would never have any
 DBOY_COLD void begin(State& s, const WorldIn& in, WorldOut& out) {
     s.from = (uint8_t)(in.tick / kStep % kRideSteps);
+    s.now = 0;
     if (homeRound(s, 0)) return;
     deal(s, in, 0, out);
     for (int i = 0; i < s.knob[kShunt]; ++i) if (s.pair[i]) swap(s, s.pair[i] & 7, s.pair[i] >> 4, false);
@@ -209,6 +220,7 @@ void keep(State& s) {   // the order this round is heard in
 void tick(void* st, const WorldIn& in, WorldOut& out) {
     State& s = *static_cast<State*>(st);
     if (s.movedAgo < kNone) ++s.movedAgo;
+    ++s.now;
     if (in.tick % kStep == 0) {
         const bool first = s.from == kNone;
         if (first) { begin(s, in, out); keep(s); }
@@ -216,6 +228,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         if (!sub && !first) {
             if (!beat) {
                 ++s.round;
+                s.now = 0;
                 s.ahead = 0;
                 if ((uint16_t)(s.round - s.since) >= 2 * kLongestHome) s.since = (uint16_t)(s.since + kLongestHome);   // (so the count can go round)
             }
@@ -231,13 +244,16 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
     out.readings[0] = (uint16_t)(awayFrom(s.order) * (UINT16_MAX / kDoors));
 }
 
+int cutOf(const State& s, int door) {   // the piece of door `door`'s beat that plays again and again, in steps; 0: half a step
+    const bool last = door == kDoors - 1 && homeEvery(s.knob[kHome]) > 1 && homeRound(s, s.round + 1) && !homeRound(s, s.round);   // the last beat before everyone is home
+    return last || door == s.tryCut ? kCuts[s.knob[kCut] % sizeof kCuts] : kBeatSteps;
+}
+
 uint8_t ride(const void* st, const WorldIn& in) {
     const State& s = *static_cast<const State*>(st);
     if (s.from == kNone) return 0;
     const int door = doorAt(s, in.tick), at = (int)(in.tick / kStep % kBeatSteps);
-    const int homes = kHomes[s.knob[kHome] % sizeof kHomes];
-    const bool last = door == kDoors - 1 && homes > 1 && homeRound(s, s.round + 1) && !homeRound(s, s.round);   // the last beat before everyone is home
-    const int cut = last || door == s.tryCut ? kCuts[s.knob[kCut] % sizeof kCuts] : kBeatSteps;
+    const int cut = cutOf(s, door);
     const int piece = cut ? cut : 1, gone = at % piece;
     const bool back = s.tails >> door & 1;
     const int step = tramAt(s.order, door) * kBeatSteps + (back ? piece - 1 - gone : gone);
@@ -257,6 +273,13 @@ KnobStop stop(const uint8_t* k, int knob) {
 }   // namespace
 
 int stopAt(int knob, uint8_t v) { return (v & 127) * kStops[knob] >> 7; }
+int homeEvery(int stop) { return kHomes[(uint32_t)stop % sizeof kHomes]; }
+uint8_t turnedBy(int stop) {
+    uint8_t t = 0;
+    for (int i = 0; i < stop; ++i) t |= (uint8_t)(1u << kLeads[i]);
+    return t;
+}
+int pieceTicks(const State& s, int door) { const int cut = cutOf(s, door); return cut ? cut * kStep : kStep / 2; }
 
 int awayFrom(uint32_t order) {
     int n = 0;
@@ -265,7 +288,7 @@ int awayFrom(uint32_t order) {
 }
 
 bool homeRound(const State& s, int round) {
-    const int h = kHomes[s.knob[kHome] % sizeof kHomes];
+    const int h = homeEvery(s.knob[kHome]);
     return h == 1 || (h && ((uint16_t)(round - s.since) & (h - 1)) == h - 1);
 }
 
@@ -281,7 +304,7 @@ const WorldPreset kPreset[kPresets] = {
 const WorldDesc kDesc = {
     core::unit::Switchyard, "Switchyard",
     {{"SHUNT", 80}, {"TURNED", 0}, {"CUT", 48}, {"HOME", 64}},
-    0, {}, {"AWAY"}, sizeof(State), reset, tick, nullptr, nullptr,
+    0, {}, {"AWAY"}, sizeof(State), reset, tick, draw, face,
     kPreset, kPresets, Ear::Deaf, 0, stop, 0, nullptr, ride,
 };
 
