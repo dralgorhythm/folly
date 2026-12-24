@@ -17,7 +17,7 @@ GOLDEN = re.compile(r"differs? from (its reference|golden|\S*golden/)|DBOY_UPDAT
 HINT = """
 golden: something the tests compare with a committed copy has changed (the FAIL lines above say what).
 golden: not meant? The change reached further than you thought: fix the code, not the copy.
-golden: meant? Write the copies again, read the diff, and give the reason in one new file (docs/manifest/README.md):
+golden: meant? Write the copies again, read the diff, and give the reason in the pull request:
 golden:   DBOY_UPDATE_GOLDEN=1 ctest --test-dir {build} --rerun-failed; git diff --stat
 """
 

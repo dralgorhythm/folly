@@ -85,7 +85,7 @@ probe lives beside the report, never in the repo, and runs against a clean check
 
 ## Milestone close
 
-On everything it merged: does every manifest line's reason hold up? Any second home for a fact, bypassed registry or bent
+On everything it merged: does every changed golden's and looser budget's reason, in its pull request, hold up? Any second home for a fact, bypassed registry or bent
 contract? Any fork between board and browser? How did cost and memory move over all of it, not per PR? Did it move a feel
 test? Did every fix land with the check that would have caught it? Which board rows are open, and what shipped on host or code proof
 only? What was built twice, or redone after a hot-file collision? What did CI and tokens cost, and which check cost more than it

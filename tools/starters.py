@@ -56,6 +56,7 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        the diatonic chord of that size on its note
         world, channel, combine   "A" or "B", the world's channel by name (or 1-based number), world|both|agree|silence. A world
                        this build lacks leaves its slot empty and the lane plays `hits` until the world lands (gen again then)
+        aboard         "A" or "B": the lane plays its steps, or its phrase's, in the order of that slot's world, one that has an order (Switchyard)
     parts              optional, at most 2: the Grounds after the first when the Starter starts a song. The first is home, the next the lift (a
                        chorus, a drop), the last the break. Kit, key, tempo, worlds, levels and mutes are the song's. Each part has its `energy`,
                        its `progression` (default the first's) and `lanes`: {"6": the lane, written whole, "1": null for a silent one}; a lane
@@ -91,9 +92,10 @@ REST = {"low": "EN_BREAK", "mid": "EN_GROUND", "high": "EN_LIFT"}
 POLES = ("Dust", "Haunt", "Glitch")
 COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "silence": "COMB_STEPS_SILENCE"}
 SPEED = ("normal", "half", "double")   # app::PhraseRate
+ABOARD = {"A": 4, "B": 8}   # the slot a lane rides, over SPEED's two bits (app/Model.h kRideAt)
 FOLLOW = {"free": 0, "key": 1, "chord": 2, "auto": 3}   # app::Follow (Theory.h)
 PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
-WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "pan")   # all a phrase lane says: the rest is the phrase's
+WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "pan", "aboard")   # all a phrase lane says: the rest is the phrase's
 HITS = set("Xxo.234yz_")
 WHEN = set(".-+!bg")   # app/Starters.cpp kWindows
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
@@ -155,7 +157,7 @@ def firmware():
         chans = re.findall(r'"([A-Z0-9 ]+)"', lists[0])
         presets = {m.group(1): [int(x) for x in m.group(2).split(",")]
                    for m in re.finditer(r'\{"([^"]+)",\s*\{([\d,\s]+)\}\}', block(text, "const WorldPreset kPreset"))}
-        fw["worlds"][w] = {"knobs": knobs[:KNOBS], "channels": chans[:CHANNELS], "presets": presets}
+        fw["worlds"][w] = {"knobs": knobs[:KNOBS], "channels": chans[:CHANNELS], "presets": presets, "rides": bool(re.search(r"\bride\b", desc))}
     theory = open(os.path.join(SRC, "app", "Theory.h")).read()
     fw["notes"] = re.findall(r'"([A-G]#?)"', block(theory, "kNoteNames[12]"))
     fw["scales"] = re.findall(r'\{"([A-Z ]+)",\s*\d+,', block(theory, "Scale kScales[]"))
@@ -392,6 +394,12 @@ def check_chords(tag, pr, errs):
 
 
 def check_lane(lt, ln, bars, slots, fw, errs):
+    if "aboard" in ln:
+        name, built = slots.get(ln["aboard"], (None, None))
+        if not built or not built["rides"]:
+            errs.append("%s: aboard %r: that slot has no world with an order to ride" % (lt, ln["aboard"]))
+        if ln.get("world") or "speed" in ln:
+            errs.append("%s: a lane aboard plays its own steps, at the song's speed" % lt)
     for key in SOUND_KEYS:
         if key in ln:
             errs.append("%s: %r belongs to the kit's sound, not the lane" % (lt, key))
@@ -589,7 +597,7 @@ def lane_row(b, kit, i, ln, notes, fw):
         role, 1 if ln.get("mute") else 0, ln.get("level", 0), ln.get("bare", ln.get("level", 0)), ln.get("pan", 0), src, slot, ch, comb,
         ln.get("len", b["bars"] * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
         ln.get("lean", 0), ln.get("accent", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
-        cstr(hits), cstr(ln.get("when", "")), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0, SPEED.index(ln.get("speed", "normal")))
+        cstr(hits), cstr(ln.get("when", "")), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0, SPEED.index(ln.get("speed", "normal")) | ABOARD.get(ln.get("aboard"), 0))
     return row, (snd["sound"] + (" plays %s" % phrase["name"] if phrase else "") + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else ""))
 
 
@@ -719,6 +727,7 @@ def self_test(deck, kits, fw):
         "a window on a world's own lane": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world") and "combine" not in l).__setitem__("when", "-"),
         "an unknown speed": lambda d, k: lane(d, "S09", 0).__setitem__("speed", "quarter"),
         "a speed on a world's lane": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world")).__setitem__("speed", "half"),
+        "aboard a world without an order": lambda d, k: lane(d, "S01", 0).__setitem__("aboard", "A"),
         "long lane": lambda d, k: lane(d, "S01", 0).__setitem__("len", 65),
         "note out of range": lambda d, k: lane(d, "S01", 0).__setitem__("notes", [40]),
         "empty steps lane": lambda d, k: lane(d, "S09", 0).__setitem__("hits", "...."),

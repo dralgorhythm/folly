@@ -277,8 +277,8 @@ inline uint32_t riddenPlace(uint32_t place, uint32_t away, uint32_t len) {
     const uint32_t w = place % kRound;
     return (place - w + (w + away) % kRound) % len;
 }
-// What was asked of a lane for the line shown, in the low bits of worlds/World.h's answer (kRideStep, kRideBack, kRideTwice): `away` as the sequencer
-// read the slots' worlds for that line (Transport::rideAway). 0: as written. And where the lane is when that line is `place`
+// What was asked of a lane for the line shown: the low byte of worlds/World.h's answer (kRideStep, kRideBack, kRideTwice; of kRideHeld only a part), from
+// `away` as the sequencer read the slots' worlds for that line (Transport::rideAway). 0: as written. And where the lane is when that line is `place`
 uint32_t rideAsked(const LaneHead& h, uint32_t away);
 float riddenPlace(const LaneHead& h, float place, uint32_t away, int len);
 #endif

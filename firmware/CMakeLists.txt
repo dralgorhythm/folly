@@ -272,8 +272,11 @@ option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the b
 if(DBOY_BOW)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BOW=1)
 endif()
+# RIDE: a lane reads its own steps in the order a world gives (worlds/World.h `ride`, C2), and SWITCHYARD, the world that gives one (#1612)
+option(DBOY_RIDE "SWITCHYARD, a World: lanes ride its trams, two bars' beats in another order (staged: not timed on the board, docs/board_checks/ride.md)" OFF)
+target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE}>)
 include(${CMAKE_CURRENT_SOURCE_DIR}/staged.cmake)
-if(STAGED_INCLUDE)   # its Starter, FERRY REEL
+if(STAGED_INCLUDE)   # their Starters
     target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
 endif()
 
@@ -289,10 +292,6 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=$<BOOL:${DBOY_FIN
 # STEP as a house (gfx/pages/House.cpp, #1690): in place of its STEPS and CHORD faces, which are then left out.
 option(DBOY_HOUSE "STEP as a house: a room for each lane, a window for each step (staged: not timed on the board, docs/board_checks/house.md)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_HOUSE=$<BOOL:${DBOY_HOUSE}>)
-
-# RIDE: a lane reads its own steps in the order a world gives (worlds/World.h `ride`, C2). The groundwork for SWITCHYARD: no world gives an order yet.
-option(DBOY_RIDE "RIDE: a lane reads its steps in a world's order (staged: no world rides yet, and its cost is not measured on the board)" OFF)
-target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE}>)
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10 and K12 passed; DBOY_PACKED_PANEL adds more: K13). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is one MPU region, less the

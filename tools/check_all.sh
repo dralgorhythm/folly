@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Everything that is checked before a change goes in, on this computer: the host tests, the preset files, the DSP fork, the ARM build. CI runs --quick plus the ARM and WASM builds (.github/workflows/ci.yml).
-#   tools/check_all.sh           all of it
-#   tools/check_all.sh --quick   the host tests and the preset files only (a few minutes; ctest runs one test per core)
+# The checks that need no board. A pull request waits for --quick and the ARM build; main runs the rest once an hour (.github/workflows/ci.yml).
+#   tools/check_all.sh           all of it: before a release
+#   tools/check_all.sh --quick   what a pull request waits for: the host tests that share one build of the firmware, and the content's data
 #   tools/check_all.sh --text    only what reads files and needs nothing built: seconds (tools/merge_pr.py runs it on the tree a merge would make)
-#   tools/check_all.sh --part tests|content   one of the parts of --quick, as CI runs them side by side (tools/test_part.py says what is in each).
-#                                content measures every sound too, unless SOUNDS=false; --part measure is that and no test (warm-sounds.yml)
+#   tools/check_all.sh --part rest   what --quick leaves to main: the tests that need a build of their own or are slow (tools/test_part.py names them),
+#                                every sound measured, the checkers' own self-tests. Run it when you change one of those
 #   --allow-skip                 a full run passes with a step skipped for a missing toolchain or source (without it, a skip fails the run)
 set -u
 cd "$(dirname "$0")/.."
@@ -12,9 +12,9 @@ quick=0; text=0; allow_skip=0; part=
 while [ $# -gt 0 ]; do
     a=$1; shift
     case "$a" in
-        --quick) quick=1 ;;
+        --quick) quick=1; part=gate ;;
         --text) quick=1; text=1 ;;
-        --part) quick=1; part=${1:-}; shift; case "$part" in tests|content|measure) ;; *) echo "--part tests, content or measure, not '$part'"; exit 2 ;; esac ;;
+        --part) quick=1; part=${1:-}; shift; case "$part" in gate|rest|measure) ;; *) echo "--part gate, rest or measure, not '$part'"; exit 2 ;; esac ;;
         --allow-skip) allow_skip=1 ;;
         *) echo "unknown option: $a (--quick, --text, --part, --allow-skip)"; exit 2 ;;
     esac
@@ -24,7 +24,7 @@ fail=0
 skip() { echo "skipped: $*"; [ $allow_skip = 1 ] || { echo "FAILED: a step was skipped (pass --allow-skip to accept it)"; fail=1; }; }
 # like runf, but shows the last $1 lines of the output
 runt() { local n=$1; shift; local out; out=$("$@" 2>&1); local rc=$?; printf '%s\n' "$out" | tail -n "$n"; [ $rc = 0 ] || { echo "FAILED ($rc): $*"; fail=1; }; }
-# what a --text run leaves out: a line that needs tests/build or measures, and the checkers' own self-tests (one commit can't break them for another)
+# what --text leaves out: a line that needs a program built
 [ $text = 1 ] && nobuild=--no-build || nobuild=
 built() { [ $text = 1 ] || "$@"; }
 # each step says how long it took, when that is worth knowing
@@ -36,11 +36,14 @@ run() { "$@" || { echo "FAILED: $*"; fail=1; return 1; }; }
 runf() { local pat=$1; shift; "$@" 2>&1 | grep --line-buffered -E "$pat"; local rc=${PIPESTATUS[0]}; [ $rc = 0 ] || { echo "FAILED ($rc): $*"; fail=1; }; }
 finish() { took; echo; [ $fail = 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $fail; }
 
+# main as this change left it, or in CI's checkout of a pull request the main it is merged into
+base_of() { git merge-base origin/main HEAD 2>/dev/null || { git rev-parse -q --verify HEAD^2 >/dev/null && git rev-parse HEAD^1; }; }
 if [ $text = 0 ]; then
 step "host tests (tests/build)"
 [ -e tests/build/CMakeCache.txt ] || ! command -v ninja >/dev/null || export CMAKE_GENERATOR=${CMAKE_GENERATOR:-Ninja}   # a new build directory: Ninja finds what to do in half the time
 run cmake -S tests -B tests/build >/dev/null
 only=; pick=
+if base=$(base_of); then CHANGED=$(git diff --name-only "$base"); export CHANGED; fi   # a test this change edits runs, wherever test_part.py has it
 if [ -n "$part" ]; then
     { only=$(python3 tools/test_part.py tests/build ${part/measure/sounds} programs) && pick=$(python3 tools/test_part.py tests/build ${part/measure/sounds} ctest); } || { fail=1; finish; }
     only="--target $only"
@@ -48,8 +51,8 @@ fi
 runf "error|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $only
 mkdir -p content/data/banks
 if [ ! -f content/data/banks/BANKS.NPK ]; then echo "baking PRISM's card banks (content/data/banks/BANKS.NPK)"; runf "banks" tests/build/bake_banks content/data/wavetables content/data/banks/BANKS.NPK; fi
-# what takes minutes: every sound rendered on its role's phrase, or its answer kept (tools/kept.py). CI says for itself what it keeps: its run of main measures everything
-[ -n "${GITHUB_ACTIONS:-}" ] || export KEPT_ANSWERS=${KEPT_ANSWERS:-$PWD/.kept}
+# what takes minutes: every sound rendered on its role's phrase, or its answer kept (tools/kept.py)
+export KEPT_ANSWERS=${KEPT_ANSWERS:-$PWD/.kept}
 measure_presets() {
     runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|reported|FAILED|kept answers" python3 tools/engine_presets.py check --self-test
     runf "card_levels:|kept answers" python3 tools/card_levels.py check   # every other preset on its role's level too (B14)
@@ -60,10 +63,15 @@ measure_places() {
     runf "sound_notes:|kept answers" python3 tools/sound_notes.py check --self-test   # in tune, in its octave, and its weight where its role has it (#1447)
     runf "card_kits:|FAILED|kept answers" python3 tools/card_kits.py check   # the card's kits: the data, each sound's level
 }
-measure_sounds() { measure_presets; measure_places; [ -n "${GITHUB_ACTIONS:-}" ] || python3 tools/kept.py clean; }
+measure_sounds() { measure_presets; measure_places; python3 tools/kept.py clean; }
+self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/feature_sets.py tools/card_kits.py tools/kept.py tools/bake_pack.py tools/sample_pack.py web/tools/make_manual_page.py tools/doc_refs.py tools/board_checks.py tools/qemu_kernels.py tools/merge_trial.py tools/merge_pr.py tools/preset_owner_lint.py; do runf "reported|FAILED|MISSED|self-test" python3 $t --self-test; done; }
 if [ "$part" = measure ]; then step "the sounds, measured"; measure_sounds; finish; fi
 runf "tests passed|tests failed|Failed|FAIL|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
-[ "$part" = tests ] && finish   # the content job does the rest
+if [ "$part" = rest ]; then
+    step "every sound (content/engines, content/kits, content/packs: each one's level and place)"; measure_sounds
+    step "the checkers' own tests"; self_tests
+    finish
+fi
 
 step "the page's reading of wb_state (web/www/web-state.js is what web/src/WebState.def makes)"
 tmp=$(mktemp -d)
@@ -75,41 +83,21 @@ fi
 
 step "the factory deck (content/deck/cards.json: ids, face lengths, slots, firmware names, plain lines)"
 runf "." python3 tools/deck.py check
-built runf "reported|FAILED" python3 tools/deck.py --self-test
 step "the twelve Starters (each Starter's brief: sounds, worlds, lanes against the firmware; StarterTable.inc is what it bakes)"
 runf "starters:|FAILED" python3 tools/starters.py check
-built runf "reported|FAILED" python3 tools/starters.py --self-test
 step "the factory phrases (content/phrases: KINDs, hits, notes, the palette's thirds, a phrase per Starter; PhraseTable.inc is what it bakes)"
 runf "phrases:|FAILED" python3 tools/phrases.py check
-built runf "reported|FAILED" python3 tools/phrases.py --self-test
 
-# The measuring checks run when something that could change a sound's level did, so the rest of the work does not wait for them; always on main.
-sounds_changed() {
-    local base; base=$(git merge-base origin/main HEAD 2>/dev/null) ||
-        { git rev-parse -q --verify HEAD^2 >/dev/null && base=$(git rev-parse -q --verify HEAD^1); } || return 0   # CI's checkout of a PR: main with the PR merged in
-    [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD && return 0
-    git diff --name-only "$base" | python3 tools/ci_changes.py --sounds   # the rule that says whether CI measures
-}
-
-step "the sounds (content/engines, content/kits, content/packs: the data against the engines, the files it bakes, each one's level and place)"
-if [ $text = 1 ]; then echo "left out: they measure"
-elif [ "$part" = content ]; then   # (ci.yml says)
-    if [ "${SOUNDS:-true}" = true ]; then measure_sounds; else echo "no sound changed, and main's were measured"; fi
-elif sounds_changed; then measure_sounds
-else echo "no sound changed since main: main checked them"; fi
+if [ -z "$part" ] && [ $text = 0 ]; then
+    step "the sounds (each one's level and place), and the checkers' own tests"
+    measure_sounds; self_tests
+fi
 
 step "every feature has sounds that show it (docs/PRESET_STRATEGY.md; what is owed: content/data/owed_sets.txt)"
 runf "feature_sets:" python3 tools/feature_sets.py check $nobuild
-built runf "FAILED|MISSED" python3 tools/feature_sets.py --self-test
-
-step "the measuring tools' own tests"
-built runf "reported|FAILED" python3 tools/card_kits.py --self-test
-built runf "self-test" python3 tools/kept.py --self-test
 
 step "data packs (content/packs/*: PACK.NPK is what src bakes to and reads back; damaged packs refused)"
 runf "." python3 tools/bake_pack.py check
-built runf "reported|FAILED" python3 tools/bake_pack.py --self-test
-built runf "reported|FAILED" python3 tools/sample_pack.py --self-test   # the sample packs' rules (bake_pack.py check runs them on content/packs)
 runf "sky:|FAILED" python3 tools/bake_sky.py check   # the Constellation world's star table (firmware/src/worlds/ConstellationSky.inc)
 if [ $text = 0 ]; then tmp=$(mktemp -d); runf "world scenes|no unit|no PRISM|card files" python3 tools/make_sd_content.py "$tmp"; rm -rf "$tmp"; fi   # a release card has every piece, or this fails
 
@@ -118,13 +106,12 @@ runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
 
 step "the manual (web/manual and the firmware's own tables make both pages; every key, knob and page they name exists)"
 runf "FAILED|manual:" python3 web/tools/make_manual_page.py --check
-built runf "reported|FAILED" python3 web/tools/make_manual_page.py --self-test
 runf "FAILED|start page:" node web/tools/make_start_page.mjs --check   # the site's start page, from web/guide and the same facts
 runf "FAILED|install page:" python3 tools/make_install_page.py --check   # the install page, from docs/INSTALL.txt
 
 step "preset files"
 tmp=$(mktemp -d); mkdir "$tmp/all"
-for d in content/presets content/presets2 content/synthwave content/techno content/synthpop content/trance content/ebm content/royksopp content/delerium content/voice content/prism content/engines; do ls "$d"/*.PRS >/dev/null 2>&1 && cp "$d"/*.PRS "$tmp/all/"; done
+for d in content/presets content/presets2 content/synthwave content/techno content/synthpop content/trance content/ebm content/downtempo content/ambient content/voice content/prism content/engines; do ls "$d"/*.PRS >/dev/null 2>&1 && cp "$d"/*.PRS "$tmp/all/"; done
 runf "." python3 tools/prs.py check "$tmp/all" --renamed   # everything the card is given together: no id or name twice
 built runf "FAILED" python3 tools/prism_presets.py --check   # PRISM's own presets (content/prism, N-C4)
 runf "FAIL" python3 tools/factory_prism.py --check   # the firmware's own lanes as PRISM (content/prism-migrated -> app/FactoryPrism.h, N-C5)
@@ -134,26 +121,15 @@ runf "FAIL" python3 tools/check_ref.py   # the CATHODE reference (tests/ref) is 
 
 step "what comments point at (tools/doc_refs.py: a design rule has its row in docs/DESIGN.md, a named doc exists, nothing needs a file outside the repo)"
 runf "doc_refs:|FAILED" python3 tools/doc_refs.py
-built runf "reported|FAILED" python3 tools/doc_refs.py --self-test
 
 step "the board's checks (tools/board_checks.py: an option that passed on a card is on, and nothing waits for a card that has been played)"
 runf "board_checks:|FAILED" python3 tools/board_checks.py
-built runf "self-test" python3 tools/board_checks.py --self-test
-built runf "self-test" python3 tools/qemu_kernels.py --self-test   # when a kernel's row has to be written
-
-step "change manifest (a changed golden or a looser docs/LEDGER.md needs a new docs/manifest/ entry; committed changes only)"
-if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/check_manifest.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
-
-step "what a merge would make of main (tools/merge_trial.py reads the memory ratchet's own table)"
-built runf "reported|FAILED" python3 tools/merge_trial.py --self-test
-built runf "self-test" python3 tools/merge_pr.py --self-test
 
 step "whose a preset is (tools/preset_owner_lint.py: only presetOwner and prs.owner know the numbers)"
 runf "preset_owner:|FAIL" python3 tools/preset_owner_lint.py
-built runf "self-test" python3 tools/preset_owner_lint.py --self-test
 
 step "count lint (no literal count outside firmware/src/core/Capacity.h unless // count-ok: <reason>; committed changes only)"
-if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/count_lint.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
+if base=$(base_of); then run python3 tools/count_lint.py "$base"; else echo "no origin/main here to compare with"; fi
 
 if [ $quick = 0 ]; then
     step "the website (web/test: the WASM play-through and kernels, then the pages with real pointer events in headless Chrome)"

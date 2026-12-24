@@ -33,7 +33,7 @@ struct __attribute__((packed)) StarterLane {
     uint16_t note0;       // its notes in kStarterNotes: one per hit, repeated
     uint8_t nNotes;
     uint16_t phrase;      // the factory phrase it plays (app/FactoryPhrases.h id, SOURCE = PHRASE), 0 none
-    uint8_t rate;         // PhraseRate its own steps play at (SOURCE's RATE)
+    uint8_t rate;         // PhraseRate its own steps play at (SOURCE's RATE), and over its bits the slot it rides, as LaneHead::rates has them
 };
 
 struct StarterWorld {

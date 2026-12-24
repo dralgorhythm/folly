@@ -17,8 +17,8 @@ The features come from the firmware, so a new row is covered with nothing to edi
     world W               a Starter or the demo plays it (a world preset is an example itself: `list` names those nobody plays, and none is owed)
     card KEY              a Starter or the demo has it in its hand
 A setting counts only where it can be heard (NEEDS: a filter 2 knob on a sound whose filter 2 is off shows nothing).
-content/data/owed_sets.txt holds what today's features still owe, one a line, sorted. It only shrinks: a line added to it needs a change manifest
-entry (tools/check_manifest.py). That an example is good is for ears."""
+content/data/owed_sets.txt holds what today's features still owe, one a line, sorted. It only shrinks: a line added to it needs its
+reason in the pull request. That an example is good is for ears."""
 import glob, json, os, re, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

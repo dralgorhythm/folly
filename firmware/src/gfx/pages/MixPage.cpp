@@ -115,7 +115,12 @@ void drawPump(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     }
     scenes::Pump p;
     p.by = clampi(v[kFxDuckSource], 0, cap::kLanes - 1);
-    p.shown = ui.sel() == p.by ? -1 : ui.sel();
+    p.shown = ui.sel();
+    if (p.shown == p.by) {   // the lane that pushes is the sun: the one it pushes most stands in front, so that every knob is seen on it
+        p.shown = p.by ? 0 : 1;
+        const auto pushed = [&](int l) { return ui.project().sounds[l].colour[engines::colour::DUCK]; };   // (its own amount: DEPTH at 0 doesn't change who it is)
+        for (int l = 0; l < cap::kLanes; ++l) if (l != p.by && pushed(l) > pushed(p.shown)) p.shown = l;
+    }
     p.lengthMs = compReal(v, kFxDuckRelease);
     p.follow = compReal(v, kFxFollow) * 0.01f;
     p.lane = lane;

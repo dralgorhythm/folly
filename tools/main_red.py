@@ -4,7 +4,7 @@
     tools/main_red.py RUN_ID [CONFIRM]   in a full clone of main (fetch-depth 0), with GH_TOKEN allowed to push, comment and dispatch
 
 PRs merge on a smoke gate without rebasing (tools/merge_pr.py), and main runs every tier once per batch, so a red main run covers
-every commit since the last green one. The failing tiers (host, arm, wasm, browser) are read off the failed jobs; the commits in
+every commit since the last green one. The failing tiers (gate, rest, arm, wasm, browser) are read off the failed jobs; the commits in
 the range that changed one of those tiers' inputs (tools/ci_changes.py, the same hashes CI skips by) are the suspects.
   first red        nobody is named yet: start a confirm run on main (CONFIRM = the failing tiers). Only the tiers that fail again there
                    count, so a flake (a T4 site test reverted the innocent #464) ends in a green main, not a revert.
@@ -13,7 +13,7 @@ the range that changed one of those tiers' inputs (tools/ci_changes.py, the same
   main moved       the confirm run tests main as it is by then, and its range reaches that far
   batches          main keeps one pending run: one started while the confirm run waits replaces it, and its own red starts a new
                    confirm. It converges because merge_pr.py refuses merges while main is red.
-  still red        an hourly run of a commit the open issue already names says nothing new, so it starts nothing
+  still red        an hourly run of a commit or of failing tiers the open issue already names says nothing new, so it starts nothing
   runner died      (shutdown signal, cancelled step) start CI on main again instead of blaming a PR; twice in a row is an issue
                    (exit code 143 is any SIGTERM, so a step killed by its own time limit also gets that one free run)
 """
@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_changes  # noqa: E402
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "dralgorhythm/drumboy-nemesis")
+HASH = {"gate": "host", "rest": "host"}   # both parts of the host tests are built from the same files
 INFRA = re.compile(r"runner has received a shutdown signal|The operation was canceled|lost communication with the server|exit code 143\b|the packages did not download")
 
 
@@ -58,8 +59,10 @@ def failed_tiers(jobs):
             continue
         infra = infra and bool(INFRA.search(job_notes(j["id"])))
         failed_steps = [s["name"] for s in j.get("steps", []) if s["conclusion"] == "failure"]
-        if j["name"].startswith("check_all") or j["name"].startswith("changes"):
-            tiers.add("host")
+        if j["name"].startswith("check_all rest"):
+            tiers.add("rest")
+        elif j["name"].startswith("check_all") or j["name"].startswith("changes"):
+            tiers.add("gate")
         elif j["name"].startswith("firmware"):
             tiers.add("arm")
         elif j["name"].startswith("web"):
@@ -75,11 +78,13 @@ def last_green(head):
     return None
 
 
-def reported(head):
-    """Does the open "main is red" issue name this commit already?"""
+def reported(head, tiers):
+    """Does the open "main is red" issue name this commit, or these tiers, already? Merges go on while only a tier no pull request runs is red (merge_pr.py), so the
+    hourly run meets the same fault on a new commit each time."""
     for i in gh(f"repos/{REPO}/issues?state=open&labels=main-red&per_page=1"):
         said = [i] + gh(f"repos/{REPO}/issues/{i['number']}/comments?per_page=100")
-        return any(head[:7] in (s["body"] or "") for s in said)
+        named = set(re.findall(r"^Main's CI failed in the ([\w, ]+) tier", "\n".join(s["body"] or "" for s in said), re.M))
+        return any(head[:7] in (s["body"] or "") for s in said) or tiers <= {t for n in named for t in n.split(", ")}
     return False
 
 
@@ -87,7 +92,7 @@ def suspects(green, head, tiers):
     out = []
     for c in git("rev-list", "--first-parent", "--reverse", f"{green}..{head}").split():
         before, after = ci_changes.tier_hashes(f"{c}^"), ci_changes.tier_hashes(c)
-        if any(before[t] != after[t] for t in tiers):
+        if any(before[HASH.get(t, t)] != after[HASH.get(t, t)] for t in tiers):
             out.append(c)
     return out
 
@@ -137,8 +142,8 @@ def main(argv):
     run = gh(f"repos/{REPO}/actions/runs/{argv[0]}")
     url, head = run["html_url"], run["head_sha"]
     tiers, infra = failed_tiers(gh(f"repos/{REPO}/actions/runs/{argv[0]}/jobs?per_page=100")["jobs"])
-    if not confirm and reported(head):
-        print(f"the open issue names {head[:7]} already")
+    if not confirm and reported(head, tiers):
+        print(f"the open issue names {head[:7]} or {', '.join(sorted(tiers))} already")
         return
     if infra:
         if confirm:

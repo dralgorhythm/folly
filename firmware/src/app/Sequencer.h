@@ -245,8 +245,8 @@ class Sequencer {
     static constexpr uint16_t kPlayedAgain = 1u << kLanes;
     uint16_t rode_ = 0;                // the lanes that read this line so, a bit each, and kPlayedAgain once it has been
     uint8_t ridePat_ = 0;              // ... and the Ground it is in
-    static constexpr int16_t kNowhere = -1, kLoopTurned = 0x1000;
-    int16_t loopNext_[cap::kLanes] = {};   // a loop in SYNC aboard: the step of it the next line goes straight on with (+ kLoopTurned: backwards)
+    static constexpr int16_t kNowhere = -1, kLate = -2, kLoopTurned = 0x1000;
+    int16_t loopNext_[cap::kLanes] = {};   // a loop in SYNC aboard: the step of it the next line goes straight on with (+ kLoopTurned: backwards). kLate: this line is played again, for a late key
     uint16_t twice_ = 0;               // ... whose step, as they read it last, plays again half a step later (kRideTwice)
     int ridden(int li, uint32_t place, int k, const Phrase* ph);   // `ph`: a phrase lane's
     uint32_t ridersOf(int s) const;
