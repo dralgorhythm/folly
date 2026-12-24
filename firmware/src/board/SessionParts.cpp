@@ -347,7 +347,7 @@ void depot(Panel& p, const char* name) {
         for (app::LaneHead& h : g.lanes) if (h.source == app::SRC_STEPS || h.source == app::SRC_PHRASE) app::setRide(h, slot + 1);
     }
     page(p, app::Key::Osc1);
-    if (slot) tap(p.ui, app::Key::Right);
+    if (p.ui.face() != slot) tap(p.ui, app::Key::Right);   // (it opens on the slot the lane rides, where it does)
 #endif
 }
 #define DBOY_DEPOT(name) {name ", DEPOT", 24, [](Panel& p) { depot(p, name); }}, {name ", DEPOT TURNED", 24, play, turnDepot, 50}

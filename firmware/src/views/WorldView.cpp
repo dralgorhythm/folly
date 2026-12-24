@@ -82,7 +82,7 @@ void frame(const app::ViewSource& ui, void* st) {
 #if DBOY_RIDE
     s.loud = ui.worldLoud(slot);
     s.plays = ui.plays();
-    if (!s.plays && s.v.desc && s.v.desc->ride) memcpy(s.v.knobs, ui.worldSetup(slot).knobs, sizeof s.v.knobs);   // (stopped no tick reads them, and the yard shows them)
+    if (!s.plays && s.v.desc && s.v.desc->ride) memcpy(s.v.knobs, ui.worldSetup(slot).knobs, sizeof s.v.knobs);   // (stopped no tick reads them, and the yard shows them. Another world's picture is its state: it would jump to knobs it has not played yet)
 #endif
     s.bd = s.v.desc && gShelf ? gShelf->find(s.v.desc->id) : nullptr;
 }

@@ -31,6 +31,7 @@
 #include "app/Cards.h"
 #include "app/Ui.h"
 #include "app/WaveLib.h"
+#include "engines/Bow.h"
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
 #include "engines/Prism.h"
@@ -105,13 +106,16 @@ inline const gfx::BackdropShelf& testBackdrops() {
         {"evening", core::unit::Evening, DBOY_KNOCK || DBOY_FINDS}, {"porch", core::unit::Porch, DBOY_PORCH},
         {"finds_beach", core::unit::FindsBeach, DBOY_FINDS}, {"finds_village", core::unit::FindsVillage, DBOY_FINDS},
         {"finds_woods", core::unit::FindsWoods, DBOY_FINDS}, {"finds_lake", core::unit::FindsLake, DBOY_FINDS},
-        {"wharf", core::unit::Wharf, DBOY_BAD_LINE}, {"iceship", core::unit::IceShip, DBOY_ICE},
+        {"wharf", core::unit::Wharf, DBOY_BAD_LINE}, {"iceship", core::unit::IceShip, DBOY_ICE}, {"bow", core::unit::Bow, DBOY_BOW},
     };
     for (const Staged& p : kStaged)
         for (const bool cast : {false, true}) {
             const std::string path = tests + "../content/art/" + p.name + (cast ? "_cast.nbd" : ".nbd");
             if (p.on && !add(path, (core::UnitId)(p.id + (cast ? gfx::kCast : 0)))) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
         }
+#if DBOY_HOUSE   // (one picture, with no cast)
+    if (const std::string path = tests + "../content/art/house.nbd"; !add(path, core::unit::House)) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
+#endif
     return shelf;
 }
 

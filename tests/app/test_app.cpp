@@ -7890,6 +7890,9 @@ static void testPickedWorldPlays() {
         r.key(Key::Ok);
         const LaneHead& l = r.pj->grounds[r.tp.pat].lanes[2];
         const char* name = worlds::atPlace(w)->name;
+#if DBOY_RIDE
+        if (worlds::atPlace(w)->ride) { ok(l.source != SRC_WORLD, std::string(name) + " gives an order and no hits: the lane keeps its own"); continue; }
+#endif
         ok(l.source == SRC_WORLD && r.pj->grounds[r.tp.pat].worlds[0].type == worlds::atPlace(w)->id, std::string("the lane plays ") + name);
         const int before = ring.count(2);
         r.key(Key::Play);

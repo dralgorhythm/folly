@@ -1,0 +1,396 @@
+#include "gfx/pages/Page.h"
+
+#if DBOY_HOUSE
+#include "app/Slides.h"
+#include "app/StepNote.h"
+#include "core/PictureId.h"
+#include "engines/Registry.h"
+#include "gfx/ArtPixel.h"
+#include "gfx/Pets.h"
+#include "views/WorldView.h"
+
+// STEP as a house at dusk: a room for each lane and a window for each step of the bar. The picked lane's room is open, and its notes hang in it as paper
+// lanterns: as high as they sound, as long as their GATE, as big and as bright as they are loud. The one that sounds is lit, and nothing else in the room
+// is warm. Its bars are the dormers in the roof. What stands still is painted (tools/art/house.py, which shares the measures here).
+namespace gfx::page {
+
+namespace {
+using art::kPx;
+// all in art pixels
+constexpr int kCols = cap::kStepsPerBar, kX = 68, kEach = 15, kWall = 63, kWide = 248, kTop = 30, kThin = 5, kOpen = 70;   // the first window, one every so far; the wall; the rooms
+constexpr int kIn = kWall + 2, kInWide = kWide - 4;      // a room between its walls
+constexpr int kDormers = 4, kDormerEach = 60, kDormerY = 21, kDormerW = 50;   // count-ok: the lane's longest is four bars
+constexpr int kNameX = 182, kKeys = 8;                   // screen pixels: where the names end. The lane keys that are steps
+constexpr uint32_t kRoom = 0x2b1c34, kLowRoom = 0x33213b, kPane = 0x2a1d36, kPaneOff = 0x38273f, kPaneBeat = 0x2c1e36, kJoist = 0x5a4458, kFloor = 0x3a2a3c, kBeat = 0x3d2b48, kCord = 0x3a2844;
+constexpr uint32_t kPickedCol = 0x4a2f48, kHeldCol = 0x6a4c62, kName = 0xd0cae6, kSoft = 0xb8a8c0, kHeart = 0xffe6a4, kWarm = 0xe8a640;
+constexpr uint32_t kTile = 0x3a2b46, kFrame = 0x4e4260, kFrameOn = 0x7c7086;
+constexpr uint32_t kTurnMs = 270;                        // the next bar comes in from the left: no picture has all of it to draw
+
+void put(Canvas& cv, uint32_t c, int x, int y, int w, int h, int alpha = 255) {
+    if (w > 0 && h > 0) cv.fill(x * kPx, y * kPx, w * kPx, h * kPx, c, alpha);
+}
+
+// A lantern's look
+struct Paper {
+    uint32_t col;      // the lane's
+    int size, vel;     // 0..2 and 1..127: how loud
+    int chance;        // of 100: the paper is there as far as that, 0 only its two ends
+    bool lit, face, marked, faint;
+};
+
+// how far row r of h is in from the side: round, but flat where it is held
+int inset(int r, int h, int w) {
+    if (r < 0 || r >= h) return 99;   // count-ok: out of sight
+    if (w < 7) return r == 0 || r == h - 1;
+    const int u = 2 * r + 1 - h, n = (u < 0 ? -u : u) * 16 / h;   // 0..16 from the middle to an end
+    return (n * n * n * (w < 13 ? w : 13) * 3 + 20480) / 40960;
+}
+
+void drawPaper(Canvas& cv, int x, int y, int w, int h, const Paper& p) {
+    constexpr uint32_t kEnds = 0x7a5a58, kEyes = 0x7a4028, kMark = 0xd8d0e4;
+    const uint32_t rest = mix(p.col, kRoom, p.faint ? 60 : 140 + p.vel * 115 / 127);
+    const uint32_t body = p.lit ? mix(0xffffff, rest, 64) : rest, heart = p.lit ? kHeart : mix(0xffffff, rest, p.faint ? 12 : 40 + p.vel * 76 / 127);
+    const int wide = p.chance >= 100 || (p.lit && !p.chance) ? w : p.chance * w / 100;
+    if (p.marked) cv.stroke(x * kPx - kPx, y * kPx - kPx, (w + 2) * kPx, (h + 2) * kPx, kPx, kMark, false, 255, kPx * (w < 7 ? 1 : 3));
+    for (int r = 0, n = 1; r < h; r += n) {   // paper on hoops, a run of like rows at a time
+        const int in = inset(r, h, w);
+        const auto ink = [&](int q) { return (q == 0 || q == h - 1) && w > 6 ? kEnds : p.lit ? body : q == 1 ? mix(0xffffff, body, 56) : q == h - 2 ? mix(kRoom, body, 76) : body; };
+        for (n = 1; r + n < h && inset(r + n, h, w) == in && ink(r + n) == ink(r); ++n) {}
+        const bool ends = r == 0 || r + n == h;
+        put(cv, ink(r), x + in, y + r, (ends ? w - in : wide < w - in ? wide : w - in) - in, n);
+        if (!ends && wide <= in) put(cv, ink(r), x + in, y + r, 1, n, 150);   // the rest of it is only a line
+        if (!ends && wide < w - in) put(cv, ink(r), x + w - in - 1, y + r, 1, n, 150);
+    }
+    if (h > 5 && wide > 4 && !p.faint) {   // thinner paper in the middle: more of it, a louder note
+        const int tall = p.lit ? h - 4 : h > 10 ? 5 : h > 8 ? 3 : 1, from = w < 7 ? 1 : 2, top = y + (h - tall) / 2, far = wide - 2 * from;
+        put(cv, heart, x + from + (tall > 2), top, far - 2 * (tall > 2), tall);
+        if (tall > 2) put(cv, heart, x + from, top + 1, far, tall - 2);
+    }
+    if (p.face && p.lit && w > 8 && h > 6 && p.chance >= 100) {
+        const int mid = w > 16 ? x + 7 : x + w / 2, eye = y + h / 2 - 1, apart = w > 11 ? 3 : 2;
+        for (int e = mid - apart; e <= mid + apart; e += 2 * apart) { put(cv, kEyes, e, eye, 1, 1); put(cv, kEyes, e - 1, eye + 1, 1, 1); put(cv, kEyes, e + 1, eye + 1, 1, 1); }
+    }
+}
+
+// the light a lantern throws on the wall: two rounds, drawn out as long as it is
+void drawLight(Canvas& cv, int cx, int cy, int half, int r, int top, int foot, uint32_t c) {
+    int from = -r, was = -1;
+    for (int y = -r; y <= r + 1; ++y) {
+        const int w = y > r ? -2 : (int)sqrtf((float)(r * r - y * y));
+        if (w == was) continue;
+        const int a = cy + from < top ? top : cy + from, b = cy + y > foot ? foot : cy + y, x0 = cx - half - was, x1 = cx + half + was;
+        if (was >= 0) put(cv, c, x0 < kIn ? kIn : x0, a, (x1 > kIn + kInWide ? kIn + kInWide : x1) - (x0 < kIn ? kIn : x0), b - a);
+        from = y;
+        was = w;
+    }
+}
+
+// The rooms while one bar is in them
+struct House {
+    Canvas& cv;
+    const Ui& ui;
+    const UiFrameState& f;
+    uint32_t acc;
+    const Ground& g = ui.pattern();
+    const Project& pj = ui.project();
+    const LaneHead& own = ui.lane();
+    const int sel = ui.sel();
+    const bool smp = samplerOf(pj, sel), steps = playsOwnSteps(own);
+    int bar = 0;          // of the picked lane
+    float at = -1.0f;     // where it sounds, in its steps; -1: nothing does in this picture
+    int low = 0, rows = 12;   // the lowest note in the open room, and how many semitones it is high
+
+    bool playing() const { return at >= 0.0f; }
+    int first() const { return bar * kCols; }
+    int longest() const { return own.len ? own.len : 1; }
+    uint32_t colour() const { return kPartHex[sel]; }
+
+    // What a lane that plays by itself played at step i, 0: nothing
+    int heard(int lane, int i, int* note = nullptr) const {
+        const LaneTrack& t = f.track[lane];
+        const int n = g.lanes[lane].len ? g.lanes[lane].len : 1;
+        for (int k = i * LaneTrack::kPlaces / n; k < (i + 1) * LaneTrack::kPlaces / n; ++k)
+            if (t.at[k]) { if (note) *note = t.note[k]; return t.at[k] & 0x7f; }
+        return 0;
+    }
+    int notesOf(const StepView& st, int* out) const {   // in semitones over the lane's root
+        const int n = stepPitches(pj, g, sel, smp, st, out);
+        for (int k = 0; !smp && k < n; ++k) out[k] -= own.root;
+        return smp ? 1 : n;
+    }
+    StepView stepOf(int i) const {   // the open room's step i: the lane's own, or what was heard there
+        StepView st = stepView(g, sel, i, f.tp.fill, smp);
+        if (steps) return st;
+        int note = 0;
+        const int vel = heard(sel, i, &note);
+        st = StepView{};
+        st.smpOwn = -1;
+        st.on = vel > 0;
+        st.c.vel = (uint8_t)vel;
+        st.c.note = (int8_t)note;
+        st.c.prob = 100;
+        st.c.gate = gateOf(kGatePerStep);
+        st.c.energy = packEnergy(EN_BREAK, EN_PEAK, 1);
+        return st;
+    }
+    // The room is as high as the lane's line needs, an octave at the least, and stays so from bar to bar
+    void fit() {
+        constexpr int kOctave = 12, kMost = 2 * kOctave;   // semitones
+        int lo = 0, hi = 0, notes[kMaxChordNotes];
+        bool any = false;
+        for (int i = 0; i < own.len; ++i) {
+            const StepView st = stepOf(i);
+            if (!st.on) continue;
+            const int n = notesOf(st, notes);
+            for (int k = 0; k < n; ++k) {
+                lo = !any || notes[k] < lo ? notes[k] : lo;
+                hi = !any || notes[k] > hi ? notes[k] : hi;
+                any = true;
+            }
+        }
+        low = lo >= -5 && hi <= 7 ? -5 : floorDiv(lo, kOctave) * kOctave;   // count-ok: a line round its root hangs in the middle
+        if (hi - low > kMost) low = lo;
+        rows = clampi(hi - low, kOctave, kMost);
+    }
+    int middle(int semis, int floor) const { return floor - 7 - (clampi(semis, low, low + rows) - low) * 48 / rows; }   // a lantern's
+
+    bool left(const StepCore& s) const { return belowWindow(s, f.energy) || aboveWindow(s, f.energy) || !condPlays(s.cond, f.energy); }   // its ENERGY or PLAYS leaves it out now
+    // Step i of the open room sounds: the playhead is on it, and it was struck there (a chance may have left it out)
+    bool sounds(int i, const StepCore& s) const {
+        if (!playing()) return false;
+        const float gone = at - (float)i;
+        const int gate = gateLen(s.gate);
+        const float held = !steps || gate < kGatePerStep ? 0.7f : (float)gate / kGatePerStep;
+        return gone >= 0.0f && gone < held && (float)f.hitAgeMs < gone * stepMs(pj, g, sel) + 120.0f && !(steps && left(s));
+    }
+
+    // a lane that is not picked: a window a step, lit as it plays
+    void thin(int lane, int y) const {
+        const LaneHead& ln = g.lanes[lane];
+        const int n = ln.len ? ln.len : 1;
+        const bool mine = playsOwnSteps(ln), sampler = samplerOf(pj, lane), muted = !ui.laneHeard(lane);
+        const int now = playing() ? (int)stepSounding(f.tp, ln) : -1;
+        // the window under the playhead is the one that sounds, whatever the lanes' lengths; a lane at a pace of its own shows its bar
+        const int shift = now >= 0 && ownRate(ln) == ownRate(own) ? now - (int)at + first() : first();
+        put(cv, 0x3a2742, kWall + 1, y - 1, kWide - 3, 1);
+        for (int q = 0; q < kCols; ++q) {
+            const int i = mod(shift + q, n), x = kX + q * kEach + 2;
+            StepCore c = stepAt(g, lane, i);
+            const bool on = mine ? stepView(g, lane, i, f.tp.fill, sampler).on : heard(lane, i) > 0;
+            if (!on) { put(cv, q % 4 ? kPaneOff : kPaneBeat, x, y + 1, 9, 3); continue; }
+            if (!mine) { c.vel = (uint8_t)heard(lane, i); c.prob = 0; }
+            const bool lit = i == now && !muted;
+            const uint32_t k = lit ? mix(0xffffff, kPartHex[lane], 115) : mix(kPartHex[lane], kPane, muted ? 50 : 107 + c.vel * 98 / 127);
+            put(cv, k, x, y + 1, 9, 3);
+            if (c.prob < 100) put(cv, kPane, x + 1 + 7 * c.prob / 100, y + 2, 7 - 7 * c.prob / 100, 1);   // as much paper as there is chance
+        }
+    }
+
+    void lantern(int i, int x0, int y0, int fl) const {
+        const StepView st = stepOf(i);
+        if (!st.on) return;
+        const StepCore& s = st.c;
+        int notes[kMaxChordNotes];
+        const int n = notesOf(st, notes), size = (s.vel > 50) + (s.vel > 95), hits = own.arp.mode ? 1 : ratchet(s), gate = gateLen(s.gate);
+        const bool on = sounds(i, s), longer = gate > kGatePerStep, picked = i == ui.cursor() && playing() && steps;
+        const int w = longer ? gate * kEach / kGatePerStep - 3 : hits > 1 ? 12 + (size == 2) : 8 + size + (4 * gate + kGatePerStep / 2) / kGatePerStep;   // (under a step: up to four narrower)
+        const int h = n > 1 ? 6 + size : hits > 1 ? 9 + size : 7 + 2 * size;
+        const int x = x0 + 1 + (s.micro + leanOf(pj, own, sel)) * kEach / cap::kTicksPerStep + (longer ? 0 : (12 - w) / 2), hang = longer ? 5 : w / 2;
+        const Paper look{colour(), size, s.vel, steps ? s.prob : 0, on, false, picked, steps && left(s)};
+        const int top = middle(notes[n - 1], fl), foot = middle(notes[0], fl);
+        // the string, from the ceiling through every note of it
+        put(cv, kCord, x + hang, y0 + 3, 1, foot - y0 - 3);
+        if (w > 16) put(cv, kCord, x + w - 6, y0 + 3, 1, top - y0 - 3);
+        for (int k = 0; k < n; ++k) {
+            const int y = clampi(middle(notes[k], fl) - h / 2, y0 + 4, fl - h);
+            for (int r = 0; r < hits; ++r) {
+                const int a = r * w / hits, b = (r + 1) * w / hits;
+                Paper p = look;
+                p.face = k == n - 1 && hits == 1;
+                drawPaper(cv, x + a, y, b - a - (hits > 1), h, p);
+            }
+            if (k == n - 1) put(cv, 0xa07848, x + hang - 1, y - 1, 3, 1);
+        }
+        if (!steps) return;
+        const int under = clampi(foot + h / 2 + 2, y0 + 4, fl - 3), mid = x + (longer ? 6 : w / 2);
+        constexpr uint32_t kYes = 0xe8d8c0, kNo = 0x5a4870;
+        if (s.cond >= kCondAofB) {   // which time round it plays
+            const int of = condB(s.cond), each = of > 4 ? 2 : 3;
+            for (int k = 0; k < of; ++k) put(cv, k == condA(s.cond) - 1 ? kYes : kNo, mid - of * each / 2 + k * each, under, each - 1, 2);
+        } else if (s.cond != COND_ALWAYS) {
+            put(cv, s.cond == COND_FIRST ? kYes : s.cond == COND_FILL ? kAmber : kNo, mid - 3, under, 6, 2);
+        }
+        if (energyLo(s) != EN_BREAK || energyHi(s) != EN_PEAK)   // the levels it plays at, along its string's hook, the lowest at the left
+            for (int e = EN_BREAK; e <= EN_PEAK; ++e) put(cv, e >= energyLo(s) && e <= energyHi(s) ? kSoft : kNo, x + hang - 5 + 3 * e, y0 + 4, 2, 2);
+        if (st.nLocks) put(cv, kLock, x + hang + 3, top - h / 2 - 2, 2, 2);
+    }
+
+    // the picked lane's room
+    void open(int y0) const {
+        const int fl = y0 + kOpen - 9, from = first(), last = own.len - from < kCols ? own.len - from : kCols;   // where the lane ends, when that is in this bar
+        const int now = playing() ? (int)at : -1, half = ui.stepPage() % 2 * kKeys, cur = ui.cursor() - from;
+        put(cv, kRoom, kIn, y0, kInWide, fl - y0 - 20);
+        put(cv, kLowRoom, kIn, fl - 20, kInWide, 20);
+        put(cv, kJoist, kIn, y0, kInWide, 2);
+        put(cv, 0x171230, kIn, y0 + 2, kInWide, 1);
+        if (!f.tp.playing && cur >= 0 && cur < last) put(cv, ui.heldStep() >= 0 ? kHeldCol : kPickedCol, kX + cur * kEach, y0 + 3, kEach - 1, fl - y0 - 3);
+        for (int q = 4; q < kCols; q += 4) put(cv, kBeat, kX + q * kEach - 1, y0 + 3, 1, fl - y0 - 3);
+        for (int k = low; k <= low + rows; ++k) if (mod(k, 12) == 0) put(cv, 0x3a2540, kIn, middle(k, fl), kInWide, 1);   // count-ok: a rail at each root
+        cv.pushClip(kIn * kPx, (y0 + 3) * kPx, kInWide * kPx, (fl - y0 - 3) * kPx);
+        const int back = from >= kCols ? from - kCols : 0;   // (a long note of the bar before still hangs in this one)
+        for (int far = 2; playing() && far > 0; --far)
+            for (int i = back; i <= now && i < own.len; ++i) {
+                const StepView st = stepOf(i);
+                if (!st.on || !sounds(i, st.c)) continue;
+                int notes[kMaxChordNotes];
+                const int n = notesOf(st, notes), gate = gateLen(st.c.gate), more = gate > kGatePerStep ? (gate - kGatePerStep) * kEach / kGatePerStep / 2 : 0;
+                drawLight(cv, kX + (i - from) * kEach + 7 + more, (middle(notes[0], fl) + middle(notes[n - 1], fl)) / 2, more, far * (4 + 5 * st.c.vel / 127) + 3, y0 + 3, fl, far == 2 ? 0x4e2e3a : 0x7a443a);
+            }
+        for (int i = back; i < from + kCols && i < own.len; ++i) {
+            if (i < from && i * kGatePerStep + gateLen(stepAt(g, sel, i).gate) <= from * kGatePerStep) continue;
+            lantern(i, kX + (i - from) * kEach, y0, fl);
+        }
+        cv.popClip();
+        if (last < kCols) {   // past the lane's end
+            put(cv, kRoom, kX + last * kEach, y0 + 3, kIn + kInWide - kX - last * kEach, fl - y0 - 3, 166);
+            put(cv, 0x7a6078, kX + last * kEach - 1, y0 + 2, 2, fl - y0 - 2);
+        }
+        // the floor: a mark a step, and the eight the keys are
+        put(cv, kFloor, kIn, fl, kInWide, 8);
+        put(cv, kJoist, kIn, fl, kInWide, 1);
+        for (int q = 0; q < last; ++q) put(cv, q % 4 ? 0x4a3652 : 0x8a7088, kX + q * kEach + 5, fl - 1, 4, 1);
+        if (now >= from && now < from + kCols) {   // the playhead, to the pixel
+            const uint32_t c = ui.stepRecording() ? 0xff7a6a : kWarm;
+            const int x = kX * kPx + jr((at - (float)from) * kEach * kPx);
+            cv.fill(x, (y0 + 3) * kPx, kPx, (fl - y0 - 3) * kPx, mix(c, kRoom, 115));
+            cv.fill(x - 3 * kPx, fl * kPx, 7 * kPx, 2 * kPx, c);
+        }
+        if (!steps || ui.stepSub()) return;
+        for (int q = half; q < half + kKeys && q < last; ++q) {
+            const bool down = ui.heldStep() == from + q;
+            put(cv, down ? kWarm : 0x54405a, kX + q * kEach + 1, fl + 2, kEach - 3, 6);
+            Str<4> t;
+            t.num(q - half + 1);
+            cv.text(F::kDisplay600_16, (kX + q * kEach + 7) * kPx, fl * kPx + 4, t.c_str(), down ? 0x241a10u : 0xd8c8d8u, Align::Center);
+        }
+        if (const int there = kKeys - half; last > there)   // the other eight
+            cv.text(F::kDisplay600_16, (kX + (there + (last - there) / 2) * kEach) * kPx, fl * kPx + 4, half ? GLYPH_LEFT : GLYPH_RIGHT, 0xd8c8d8, Align::Center);
+    }
+
+    // one bar in every room; between two of them `y` is where the open one starts
+    void rooms() const {
+        int y = kTop;
+        for (int l = 0; l < kLanes; ++l) {
+            if (l == sel) open(y); else thin(l, y);
+            y += l == sel ? kOpen : kThin;
+        }
+    }
+
+    // The roof: a dormer for each bar of the lane with its steps in it; the open one is the bar below
+    void roof() const {
+        const int bars = (longest() + kCols - 1) / kCols, now = playing() ? (int)at : -1;
+        for (int b = 0; b < kDormers; ++b) {
+            const int x = kX + 8 + b * kDormerEach, y = kDormerY;
+            if (b >= bars) { put(cv, kTile, x, y - 1, kDormerW, 6, 140); continue; }   // where a longer lane would have one
+            const uint32_t c = b == bar ? kFrameOn : kFrame;
+            for (int q = 0; q < 3; ++q) put(cv, c, x + 5 + q * 7, y - 1 - q, kDormerW - 10 - q * 14, 1);   // count-ok: the rows of its little roof
+            put(cv, c, x, y, kDormerW, 5);
+            put(cv, b == bar ? 0x3a2c44 : 0x1a1432, x + 1, y + 1, kDormerW - 2, 3);
+            for (int q = 0; q < kCols && b * kCols + q < own.len; ++q) {
+                const int i = b * kCols + q;
+                if (stepOf(i).on) put(cv, i == now ? 0xffe2a0 : mix(colour(), kRoom, b == bar ? 204 : 115), x + 1 + q * 3, y + 1, 2, 3);
+            }
+            if (b == bar && !ui.stepSub()) put(cv, kWarm, x + 1 + ui.stepPage() % 2 * 24, y + 5, 24, 2);   // the eight the keys are
+            Str<4> t;
+            t.num(b + 1);
+            cv.text(b == bar ? F::kMono600_18 : F::kMono400_16, (x - 5) * kPx, y * kPx - (b == bar ? 4 : 2), t.c_str(), b == bar ? kWarm : kName, Align::Center);
+        }
+    }
+
+    // Beside the house: every lane's name, and of the open room its key and the bar in it
+    void names() const {
+        int y = kTop;
+        for (int l = 0; l < kLanes; ++l) {
+            const Sound& so = pj.sounds[l];
+            Text t;
+            if (samplerOf(pj, l)) sampleName(t, ui, l); else t.add(soundName(so.engine, so.preset, so.role));
+            upper(t);
+            if (l != sel) {
+                cv.text(F::kDisplay600_16, kNameX, y * kPx - 3, t.c_str(), ui.laneHeard(l) ? kName : 0x8a80aa, Align::Right, 0, kNameX - 12);
+                y += kThin;
+                continue;
+            }
+            const bool big = Canvas::measure(F::kDisplay700_22, t.c_str()) < 118;   // (clear of the moon)
+            cv.text(big ? F::kDisplay700_22 : F::kDisplay600_16, kNameX, y * kPx + (big ? 2 : 6), t.c_str(), ui.laneHeard(l) ? kInk : kDim, Align::Right, 0, kNameX - 12);
+            const bool key = !smp && pj.scale > 0 && Harmony::followOf(own, so.role) == Follow::Key;
+            if (key) {
+                t.clear();
+                t.add(spelt(pj.key, pj)).ch(' ').add(kScales[pj.scale].name);
+                cv.text(F::kDisplay600_16, kNameX, y * kPx + 32, t.c_str(), kSoft, Align::Right, 0, kNameX - 12);
+            }
+            t.clear();
+            t.add("BAR ").num(bar + 1).add(" OF ").num((longest() + kCols - 1) / kCols);
+            cv.text(F::kDisplay600_16, kNameX, y * kPx + (key ? 56 : 34), t.c_str(), kWarm, Align::Right);
+            if (const int i = ui.cursor(); !playing() && steps && i / kCols == bar && stepOf(i).on) pickedNote(i, y + kOpen - 9, y);
+            if (!steps) {
+                const char* const who = own.source == SRC_WORLD ? "A WORLD PLAYS THIS LANE" : own.source == SRC_FOLLOW ? "THIS LANE FOLLOWS ANOTHER" : "A PHRASE PLAYS THIS LANE";
+                t.clear();
+                t.add(who).add(". " "\xE2\x97\x8F KEEPS IT AS STEPS");
+                cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + 5) * kPx, t.c_str(), kSoft, Align::Center);
+            }
+            y += kOpen;
+        }
+    }
+    // The name of the picked step's note, over it, or under it where it hangs high
+    void pickedNote(int i, int fl, int y0) const {
+        const StepView st = stepOf(i);
+        int notes[kMaxChordNotes];
+        const int n = notesOf(st, notes);
+        const uint8_t role = pj.sounds[sel].role;
+        Text t;
+        if (smp) t.sgn(st.c.note);
+        else if (const int m = stepPitch(pj, own, role, st.c.note); m >= 0) noteName(t, m, pj);
+        else stepDegree(pj, own, role, st.c.note, t);
+        if (st.chord && !smp) { Str<16> c; stepChordName(pj, g, sel, st.c.note, st.chord, c); t.ch(' ').add(c.c_str()); }
+        const int top = middle(notes[n - 1], fl), y = top - y0 < 18 ? middle(notes[0], fl) * kPx + 18 : top * kPx - 44;   // count-ok: room for the word over it
+        const int half = Canvas::measure(F::kMono600_18, t.c_str()) / 2, x = (kX + i % kCols * kEach + 7) * kPx, most = (kIn + kInWide) * kPx - half - 4, least = kIn * kPx + half + 4;
+        cv.text(F::kMono600_18, x > most ? most : x < least ? least : x, y, t.c_str(), acc, Align::Center);
+    }
+};
+
+// The bar on show, and the one that was there until a moment ago
+struct Shown { int lane = -1, bar = 0, before = 0; uint32_t since = 0; };
+}  // namespace
+
+const Backdrop* houseBackdrop() { return views::backdropOf(core::unit::House); }
+
+void drawHouse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    static Shown shown;
+    House h{cv, ui, f, acc};
+    h.at = stepSounding(f.tp, h.own);
+    h.bar = h.playing() ? (int)h.at / kCols : ui.stepPage() / 2;
+    h.fit();
+    if (shown.lane != h.sel || !h.playing()) shown = {h.sel, h.bar, h.bar, f.nowMs - kTurnMs};
+    else if (shown.bar != h.bar) shown = {h.sel, h.bar, shown.bar, f.nowMs};
+    const uint32_t gone = f.nowMs - shown.since;
+    h.roof();
+    if (gone >= kTurnMs) {
+        h.rooms();
+    } else {
+        const int edge = (kIn + (int)(gone * kInWide / kTurnMs)) * kPx, top = kTop * kPx - kPx, tall = (kLanes * kThin + kOpen) * kPx;
+        cv.pushClip(0, top, edge, tall);
+        h.rooms();
+        cv.popClip();
+        cv.pushClip(edge, top, kWidth - edge, tall);
+        House was = h;
+        was.bar = shown.before;
+        was.at = -1.0f;
+        was.rooms();
+        cv.popClip();
+    }
+    h.names();
+    if (const Backdrop* const sheet = views::backdropOf(core::unit::Loom + kCast)) Pets{sheet, f.moves}.draw(cv, pets::kTinyNaps, f.tp.playing, 6 * kPx, (131 + 13) * kPx);
+}
+
+}  // namespace gfx::page
+#endif
