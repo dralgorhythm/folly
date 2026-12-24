@@ -195,7 +195,6 @@ struct Voice {
     float clipX, clipF;                // CLIP's antiderivative state: the last input and its integral
     Block b;
     float body[kCtl];                  // this control block after the filter, before the envelope: the host may cut a block anywhere, so it is rendered whole
-    float peak;                        // its loudest sample
     float held[kHelds];                // the step waves' previous sample, which still takes the look-ahead half of a corner's correction (Steps)
     uint32_t lead;                     // ADDITIVE: how far ph runs early (addBlock)
     float iPrev;                       // WAVETABLE: the integral at the current phase, read with the current frames and mix
@@ -229,12 +228,16 @@ float u01(int16_t v) { return (float)v * 0.001f; }
 
 // What render() asks of a patch every control block, asked once: at compile() and after shed().
 enum Part : uint8_t { kBefore = 1, kSubPart = 2, kNoisePart = 4, kDrivePart = 8, kAfter = 16 };
+// Nothing but the lane's hands and the filter's envelope moves a held note. (PWM's pulses and CHIP's arpeggio have a clock of their own;
+// OSC 2's sine goes back to its phase every control block.)
+PRISM_COLD bool steadyOf(const Patch& P) {
+    return P.lfoDepth <= 0.0f && P.envTimb == 0.0f && !P.grit.move && (P.o2Sine <= 0.0f || P.o2Level <= 0.0f) && P.model != kPwm && P.model != kChip;
+}
 PRISM_COLD void plan(Patch& P) {
     const bool before = P.o2Level > 0.0f || P.oscLevel < 1.0f || P.hiCut || P.lowCut > 0.0f || P.grit.on || P.ceil;
     P.parts = (uint8_t)((before ? kBefore : 0) | (P.sub > 0.0f ? kSubPart : 0) | (P.noise > 0.0f ? kNoisePart : 0) | (P.drive > 0.0f ? kDrivePart : 0) |
                         (P.f2Type || P.ceil ? kAfter : 0));
-    // (PWM's pulses and CHIP's arpeggio have a clock of their own; OSC 2's sine goes back to its phase every control block)
-    P.steady = P.lfoDepth <= 0.0f && P.envTimb == 0.0f && !P.grit.move && (P.o2Sine <= 0.0f || P.o2Level <= 0.0f) && P.model != kPwm && P.model != kChip;
+    P.steady = steadyOf(P);
 }
 PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
@@ -266,9 +269,12 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.hiCut = v[HI_CUT] > 0 ? kHiCutStages : 0;
     P.tune = (float)v[TUNE] * 0.1f + (float)v[FINE] * 0.01f;
     P.lfoDepth = u01(v[LFO_DEPTH]);
+    P.o2Sine = v[O2_SHAPE] < 0 ? -u01(v[O2_SHAPE]) : 0.0f;
+    P.envTimb = (float)v[ENV_TIMB] * 0.001f;
+    P.fenv = 7.0f * (float)v[FENV] * 0.001f;
+    P.steady = steadyOf(P);
     if (ctx.costOnly) return;
     P.cutoff = 4.321928f + 9.965784f * u01(v[CUTOFF]);   // log2(20) .. log2(20000)
-    P.fenv = 7.0f * (float)v[FENV] * 0.001f;
     P.fdecBlk = powf(kOf((float)v[FDECAY], P.sr), (float)kCtl);
     P.keytrk = u01(v[KEYTRK]); P.velCut = u01(v[VEL_CUT]);
     P.attackN = (int32_t)((float)v[ATTACK] * 0.001f * P.sr + 0.5f);
@@ -279,7 +285,6 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.lfoInc = (float)v[LFO_RATE] * 0.01f * P.invSr * (float)kCtl;
     P.o2Sign = v[O2_LEVEL] < 0 ? -1.0f : 1.0f;   // under 0: OSC 2 inverted
     P.o2Shape = v[O2_SHAPE] > 0 ? u01(v[O2_SHAPE]) : 0.0f;   // under 0: the sine side (o2Sine)
-    P.o2Sine = v[O2_SHAPE] < 0 ? -u01(v[O2_SHAPE]) : 0.0f;
     P.o2Ratio = v[O2_FINE] == 0 ? powf(2.0f, (float)v[O2_TUNE] * (1.0f / 120.0f))   // (O2 FINE 0: bit-identical to the tenths alone)
                                 : powf(2.0f, ((float)v[O2_TUNE] * 10.0f + (float)v[O2_FINE]) * (1.0f / 1200.0f));
     P.subRatio = v[SUB_TUNE] == 0 ? powf(2.0f, -1.0f - (float)v[SUB_OCT])   // (SUB TUNE 0: bit-identical to the octaves alone)
@@ -293,7 +298,6 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
     P.gate = v[GATE] > 0;
     P.subInv = v[SUB_INV] > 0;
-    P.envTimb = (float)v[ENV_TIMB] * 0.001f;
     P.f2Par = v[F2_ROUTE] > 0;
     P.f2Off = (float)v[F2_CUT] * (1.0f / 120.0f);   // tenths of a semitone
     P.f2Env = 7.0f * (float)v[F2_ENV] * 0.001f;
@@ -1329,16 +1333,13 @@ __attribute__((noinline)) float bodyLoop(Voice& v, const Patch& P, int mode, con
     return top;
 }
 template <int kType>
-inline float bodyBlock(Voice& v, const Patch& P, int mode, const float* in, float* out) {
+inline void bodyBlock(Voice& v, const Patch& P, int mode, const float* in, float* out) {
     if (kType == kLp || kType == kLadder) {   // the two most voices play: a loop without the knee while they stay under it
         if (!v.loud) {
-            const float top = bodyLoop<kType, false>(v, P, mode, in, out);
-            if (top <= 2.0f) return top;
+            if (bodyLoop<kType, false>(v, P, mode, in, out) <= 2.0f) return;
         }
     }
-    const float top = bodyLoop<kType, true>(v, P, mode, in, out);
-    v.loud = top > 2.0f;
-    return top;
+    v.loud = bodyLoop<kType, true>(v, P, mode, in, out) > 2.0f;
 }
 // OSC 2's sine (O2 SHAPE under 0), added to the oscillator's block: a pass of its own, so no other voice pays for it.
 __attribute__((noinline)) void o2SineBlock(Voice& v, float* buf, int m) {
@@ -1521,16 +1522,18 @@ inline void voiceBlock(Voice& v, const Patch& P) {
     if (parts & kDrivePart) driveBlock(v, buf, m);
     float* const out = v.body;
     const int ftype = v.b.ftype;
-    if (ftype == kLp) v.peak = bodyBlock<kLp>(v, P, ftype, buf, out);
-    else if (ftype == kLadder) v.peak = bodyBlock<kLadder>(v, P, ftype, buf, out);
-    else if (ftype == kAcid) v.peak = bodyBlock<kAcid>(v, P, ftype, buf, out);
-    else if (ftype == kClassic) v.peak = bodyBlock<kClassic>(v, P, ftype, buf, out);
-    else v.peak = bodyBlock<kBp>(v, P, ftype, buf, out);
+    if (ftype == kLp) bodyBlock<kLp>(v, P, ftype, buf, out);
+    else if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, out);
+    else if (ftype == kAcid) bodyBlock<kAcid>(v, P, ftype, buf, out);
+    else if (ftype == kClassic) bodyBlock<kClassic>(v, P, ftype, buf, out);
+    else bodyBlock<kBp>(v, P, ftype, buf, out);
     if (parts & kAfter) {
         if (P.f2Type) f2Block(v, P, out, par ? pre : nullptr, m);
-        v.peak = 0.0f;
-        for (float x : v.body) v.peak = fmaxf(v.peak, fabsf(x));
-        if (P.ceil) ceilBlock(v, P, ref, out, m, v.peak);   // (it only ever turns down)
+        if (P.ceil) {
+            float top = 0.0f;
+            for (float x : v.body) top = fmaxf(top, fabsf(x));
+            ceilBlock(v, P, ref, out, m, top);
+        }
     }
 }
 
@@ -1561,25 +1564,27 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 v.fresh = 0;
                 v.ctl = kCtl;
                 if (v.stage != kIdleStage) voiceBlock(v, P);
-                else { v.peak = 0.0f; for (float& x : v.body) x = 0.0f; }
+                else for (float& x : v.body) x = 0.0f;
             }
             const int m = n - i < v.ctl ? n - i : v.ctl;
             float* const body = v.body + (kCtl - v.ctl);
-            const float g = v.b.outG * v.vel * (1.0f + v.ampDev), from = v.env;
+            const float g = v.b.outG * v.vel * (1.0f + v.ampDev);
             float apart[kCtl], *to = l + i;
             if (r) { to = apart; for (int j = 0; j < m; ++j) apart[j] = 0.0f; }   // a stereo caller gets the same signal (PRISM is kMono)
             if (v.stage >= kDecay && v.offN <= 0 && v.b.clipG <= 0.0f) {   // most of a note: its fall and the output in one pass
                 const bool falls = v.stage == kDecay;
                 const float s = falls && !v.oneShot ? P.sus : 0.0f, gs = g * s, k = falls ? v.decayK : v.relK;
-                float x = v.env - s;
+                float x = v.env - s, y = 0.0f, pk = 0.0f;
 #pragma GCC unroll 4
                 for (int j = 0; j < m; ++j) {
                     x *= k;
-                    to[j] = dsp::mulAdd(dsp::mulAdd(g, x, gs), body[j], to[j]);
+                    y = dsp::mulAdd(g, x, gs) * body[j];
+                    pk = __builtin_fmaxf(pk, fabsf(y));
+                    to[j] += y;
                 }
                 v.env = s + x;
-                v.last = dsp::mulAdd(g, x, gs) * body[m - 1];
-                v.lv.add(v.peak * fabsf(g) * fmaxf(from, v.env), m);
+                v.last = y;
+                v.lv.add(pk, m);
             } else {
                 float e[kCtl], y = v.last, pk = 0.0f;
                 envBlock(v, P, e, m);
