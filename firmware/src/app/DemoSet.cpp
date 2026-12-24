@@ -50,7 +50,7 @@ constexpr int16_t kStabCutoff = 300, kStabListen = 1000;   // STAB's resting cut
 // The mix: COLOUR LEVEL in 0.1 dB per lane, from renders of each lane alone on the lean voice, the board's (never the plain host render_song: it
 // plays every engine row as a sine). 2026-12-22, after Jordan heard it as harsh and unbalanced: the kick leads but isn't the whole mix, HAT and
 // RIDE hold the top, and BELL (darker, lower, nearer the middle) no longer fills 1 to 8 kHz by itself.
-constexpr int16_t kLevel[kDemoLanes] = {-80, -83, -20, -91, 60, 30, 60, -117, -148, -85};
+constexpr int16_t kLevel[kDemoLanes] = {-80, -83, -20, -91, 60, 60, 60, -117, -148, -85};
 constexpr int16_t kDrift = 250;     // KICK, CLAP and HAT while the set is loose (COLOUR DRIFT, per mille); Ground 3 locks it off but on CLAP
 constexpr int16_t kDuck[kDemoLanes] = {0, 0, 0, 0, 0, 0, 700, 750, 0, 450};   // COLOUR DUCK under the kick; Ground 3's kicks raise the depth
 // The room (2026-12-21, C2): the kick, the bass and the stab hold the middle; the two worlds' lanes sit either side of it, and the tune, the
@@ -61,6 +61,8 @@ constexpr int16_t kReverb[kDemoLanes] = {0, 160, 0, 120, 200, 300, 0, 220, 420, 
 constexpr int16_t kFilter[kDemoLanes] = {0, 0, 200, 0, 0, -250, 0, 0, -260, 0};
 // COLOUR LOUD: how loud each runs into DRIVE on its own pattern, as tools/phrase_level.py measures a preset's (TOM: the preset's)
 constexpr uint8_t kLoud[kDemoLanes] = {9, 17, 26, 27, 51, 21, 28, 14, 19, 22};
+// TOM's avalanches come at velocities 20 to 73 and its LEVEL is set for them, so a tap, at 100, stood over the whole song (#1619): a hard hit is held down
+constexpr int16_t kTomDrive = 400, kTomHeld = -600;
 constexpr int16_t kPercTrim = 140;   // 0.1 dB: the trickle's hits are soft, and LEVEL alone left it 44 dB under the mix
 constexpr int16_t kBellIndex = 280;   // FM INDEX (of 1000): at the preset's 450 the bell alone filled 2 to 8 kHz
 constexpr int kClapLate = 5;        // ticks: the clap sits behind the beat
@@ -353,6 +355,8 @@ bool makeDemo(Project& pj) {
     // it locks; STAB's PRISM CUTOFF follows Sandpile's TENSION (D04, feel test 10), so the stab opens as the pile loads toward an avalanche.
     pj.sounds[D_BELL].movers[0] = moverOn(moverWorld(0, 2), 0, 600);
     pj.sounds[D_STAB].movers[2] = moverOn(moverWorld(1, 0), 2, kStabListen);
+    pj.sounds[D_TOM].colour[engines::colour::DRIVE] = kTomDrive;
+    pj.sounds[D_TOM].movers[0] = moverOn(MSRC_VEL, MTGT_LEVEL, kTomHeld, MFOL_PER_HIT);
     // BELL through DELAY's BROKEN TOY, its TONE down from 800: the broken echo is heard and the bell's lane stands no louder
     putLaneEffect(pj, D_BELL, 0, {core::unit::LaneDelay, {500, 2, 11, 500, 600, 450, 0, 400, 750}});
     strcpy(pj.name, "DEMO");
