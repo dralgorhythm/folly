@@ -10,6 +10,8 @@ if main moved since, the PR still merges unless GitHub reports a conflict. Main 
 yet, once per batch of merges, and a red main reverts the PR that broke it (tools/main_red.py). So the only refusals are: a check
 not green, a conflict, a conflict it would cause for the head of a hot-file queue, or a red main: from a failed main run until a later main run finishes green, so a revert or a fix shows
 green before anything else lands.
+A merge starts what is due on main (EVERY): its checks when the last began an hour ago, the compile and sound caches when theirs did half an hour ago and
+something they hold has changed since. A push starts nothing, so a burst of merges is checked once. A --fix is checked at once. ci.yml's hourly run covers what lands last.
 Two PRs that pass alone can still break main together. When main has moved past the PR, tools/merge_trial.py looks at the tree the merge would
 make: the checks that need no build (check_all.sh --text), and main's free memory less what this PR adds. About 10 seconds.
 Right of way (docs/WORKFLOW.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
@@ -26,6 +28,11 @@ from merge_trial import REPO, api, git, trial
 
 GREEN = ("success", "skipped", "neutral")
 HOLD_LABEL = "right-of-way"
+EVERY = {   # workflow: (minutes from one start to the next, what must have changed since: None is anything)
+    "ci.yml": (60, None),   # the hourly cron too, but GitHub starts those late
+    "warm.yml": (30, ["firmware", "tests", "web", "tools", ".github/workflows/warm.yml"]),
+    "warm-sounds.yml": (30, ["firmware", "tests", "content", "tools", ".github/workflows/warm-sounds.yml"]),
+}
 REPAIR_MIN = 45   # a head in conflict holds others this long after it was last touched (a push, a comment, the label), so a forgotten one holds nobody
 
 
@@ -83,11 +90,45 @@ def main_red():
     return None
 
 
+def last_start(runs):
+    """Main's newest run in this list, but for a PR's and those cancelled in the queue (a newer one took their place)."""
+    return next((r for r in runs if r["event"] != "pull_request" and r["conclusion"] != "cancelled"), None)
+
+
+def due(run, minutes, now):
+    return run is None or now - datetime.datetime.fromisoformat(run["created_at"].replace("Z", "+00:00")) >= datetime.timedelta(minutes=minutes)
+
+
+def changed_since(sha, paths):
+    """Has main changed one of these since that commit? Yes when this clone can't say (a shallow one may not have the commit)."""
+    git("fetch", "-q", "--no-write-fetch-head", "origin", "+main:refs/merge_pr/main")
+    return git("diff", "--quiet", sha, "refs/merge_pr/main", "--", *paths).returncode != 0
+
+
+def start_due(now_too=()):
+    """Start main's workflows that are due, and those named. The merge has landed: nothing here may fail it."""
+    for name, (minutes, paths) in EVERY.items():
+        try:
+            last = last_start(api(f"repos/{REPO}/actions/workflows/{name}/runs?branch=main&per_page=30")["workflow_runs"])
+            if name not in now_too and not (due(last, minutes, datetime.datetime.now(datetime.timezone.utc)) and
+                                            (paths is None or last is None or changed_since(last["head_sha"], paths))):
+                continue
+            subprocess.run(["gh", "api", "-X", "POST", f"repos/{REPO}/actions/workflows/{name}/dispatches", "-f", "ref=main"],
+                           check=True, capture_output=True, text=True)
+            print(f"started {name} on main")
+        except Exception as e:
+            print(f"could not start {name} on main ({getattr(e, 'stderr', '') or e}): the next merge tries again")
+
+
 def self_test():
     now = datetime.datetime(2026, 12, 23, 2, 30, tzinfo=datetime.timezone.utc)
     heads = [{"number": k, "updated_at": f"2026-12-23T0{t}:00Z"} for k, t in ((1191, "2:19"), (1180, "1:30"))]
     line = [[(h["number"], fresh) for h, fresh in ahead_of(n, heads, now)] for n in ("1230", "1191", "1180")]
     ok = line == [[(1180, False), (1191, True)], [(1180, False)], []]
+    runs = [{"event": e, "conclusion": c, "created_at": f"2026-12-23T0{t}:00Z"} for e, c, t in
+            (("pull_request", "success", "2:29"), ("workflow_dispatch", "cancelled", "2:20"), ("schedule", None, "1:45"), ("push", "success", "0:10"))]
+    ok &= last_start(runs) is runs[2] and last_start(runs[:2]) is None
+    ok &= [due(runs[2], m, now) for m in (30, 45, 60)] == [True, True, False] and due(None, 60, now)
     here = os.getcwd()
     with tempfile.TemporaryDirectory() as tmp:
         os.chdir(tmp)
@@ -177,6 +218,8 @@ def main(argv):
             sys.exit(f"#{n} conflicts with {base}: merge {base} into the branch, push, and merge after its CI is green")
         sys.exit(f"#{n}: GitHub refused the merge: {why}")
     print(f"#{n} squash-merged onto {base} {main_head[:7]}")
+    if base == "main":
+        start_due(["ci.yml"] if fix else ())
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@
   - enums that files and scripts store by value (app::Key, core::InputKind, core::Origin, core::ProbeKind, core::Why): main's list is a prefix
   - tests/core/ids/*.ids, one `<key> <name>` line per id: main's lines are a prefix; keys unique
 Run from anywhere: check_ids.py <repo root>. `--self-test` runs the rules on built-in cases.
-"Main" is the base branch (base_branch(): the PR's base, so v10 PRs are held to v10); on CI (GITHUB_ACTIONS) it is fetched, and a missing base fails; a run is held to a fixed base (pushed_before(): a push's event.before, a PR's base.sha). Locally origin/main is used if present, else the check is skipped."""
+"Main" is the base branch (base_branch(): the PR's base, so v10 PRs are held to v10); on CI (GITHUB_ACTIONS) it is fetched, and a missing base fails; a run is held to a fixed base (pushed_before(): a PR's base.sha, the last commit main passed on). Locally origin/main is used if present, else the check is skipped."""
 import json
 import os, re, subprocess, sys
 
@@ -109,7 +109,10 @@ def base_branch():
 
 def pushed_before():
     """The fixed base this CI run is held to: on a push, the commit before the push (github.event.before); on a pull request,
-    the base commit its merge ref was built on (pull_request.base.sha). None for new branches or outside an event."""
+    the base commit its merge ref was built on (pull_request.base.sha); on main, which runs on a clock and so covers several merges,
+    the last commit main passed on (MAIN_GREEN, from ci.yml). None for new branches or outside an event."""
+    if os.environ.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
+        return os.environ.get("MAIN_GREEN") or None
     try:
         with open(os.environ.get("GITHUB_EVENT_PATH", "")) as f:
             ev = json.load(f)

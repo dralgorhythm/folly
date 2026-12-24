@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runner-minutes per merged PR: every CI run of the PR's branch, plus the push run of its merge commit on main.
+"""Runner-minutes per merged PR: every CI run of the PR's branch, plus main's runs that started on its merge commit (the checks and caches run once for several merges).
 
     tools/ci_minutes.py 109 107 ...      those PRs
     tools/ci_minutes.py --last 10        the last 10 merged PRs
@@ -33,7 +33,8 @@ def pr_minutes(n):
     runs = [r for r in runs if t(r["created_at"]) >= t(pr["created_at"]) and
             (not pr["merged_at"] or t(r["created_at"]) <= t(pr["merged_at"]))]
     if pr["merge_commit_sha"]:
-        runs += api(f"repos/{REPO}/actions/runs?head_sha={pr['merge_commit_sha']}&event=push")["workflow_runs"]
+        runs += api(f"repos/{REPO}/actions/runs?head_sha={pr['merge_commit_sha']}&branch=main")["workflow_runs"]
+        runs = [r for r in runs if r["event"] != "schedule"]   # (on a quiet main the hourly run comes again and again)
     return sum(run_minutes(r["id"]) for r in runs), len(runs)
 
 
