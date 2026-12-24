@@ -34,12 +34,12 @@
     {"id": 2, "key": "S02", "suit": "starter", "name": "Fault Line", "pack": "arcade",
      "line": "The floor remembers every kick.",
      "plain": "Aftershock on A rolls after each kick. 128 BPM, straight.",
-     "brief": {"bpm": 128, "swing": "none", "world_a": "Aftershock", "world_b": null, "loud": -23.5, "energy": "high", "poles": "Glitch + Haunt", "kit": 2, "card_kit": "VOLT GARDEN", "key": "G", "scale": "HARM MIN", "progression": {"chords": ["i", "i", "VI", "V"], "rate": 1}, "bars": 2, "a": {"preset": "Dropped ball", "mischief": 45, "hear": 1},
+     "brief": {"bpm": 128, "swing": "none", "world_a": "Aftershock", "world_b": null, "loud": -23.5, "energy": "high", "poles": "Glitch + Haunt", "kit": 2, "card_kit": "VOLT GARDEN", "key": "G", "scale": "HARM MIN", "progression": {"chords": ["i", "i", "iv", "V"], "rate": 1}, "bars": 2, "a": {"preset": "Dropped ball", "mischief": 45, "hear": 1},
                "hand": ["D03", "D13", "M13", "D09", "M18"],
                "lanes": [
                  {"hits": "X...X...X...X...X...X...X...X.x.X...X...X...X...X...X...X.....x.", "len": 64, "when": "....-...-...-.......-...-...-.+.....-...-...-.......-...-.....+.", "level": -8, "bare": 1},
                  {"hits": "....x..o....x.......x..o.o..x.......x..o....x.......x..o.oy.4.yz", "len": 64, "lean": 3, "level": 8, "bare": 6},
-                 {"hits": "..xo..xo..xo.yxz", "when": "..-!..-!..-!.--.", "lean": -1, "pan": 25, "level": 12, "bare": -9},
+                 {"hits": "..xo..xo..xo.yxz", "when": "..-!..-!..-!.--.", "lean": -1, "pan": 25, "level": 12, "bare": -23},
                  {"world": "A", "channel": "FIRST", "pan": -55, "level": -39, "bare": -34},
                  {"world": "A", "channel": "SECOND", "pan": 55, "level": 56, "bare": -13},
                  {"hits": "..x..xx...x..x....x..xx...x.x.xx..x..xx...x..x....x..xy.x.z.xxyx", "len": 64, "when": "..+..-....+..-....+..-....+.-.+!..+..-....+..-....+..-..!.+.-+--", "root": 40, "gate": 14, "notes": [0, 0, 3, 2, 0, 0, 0, 3, 2, 0, 1, -1, 0, 0, 3, 2, 0, 0, 0, 3, 2, 1, 0, -1, -1, 2], "lean": 2, "level": -65, "bare": -29},
@@ -48,7 +48,7 @@
                  {"hits": "x...............x...............", "len": 32, "when": "+...............+...............", "root": 48, "gate": 127, "pan": 35, "level": 56},
                  {"hits": "X...............................", "pitch": "auto", "gate": 127, "level": -31}],
                "parts": [
-                 {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1}, "lanes": {
+                 {"energy": "high", "progression": {"chords": ["VI", "V", "i", "iv"], "rate": 1}, "lanes": {
                    "6": {"hits": "..x.xxx...x.xxx...x.xxx.x.x.xxxx", "len": 32, "root": 40, "gate": 12, "notes": [0, 3, 0, 2, 0, 3, 0, 1, 0, 3, 0, 2, 0, 3, 2, 1, -1, 2], "lean": 2},
                    "8": {"hits": "..x_____x_x_____....x_x_x_______..x_____x_x_____x_x_x___x_______", "len": 64, "root": 72, "notes": [1, 2, 6, 5, 4, 2, 1, 2, 8, 7, 6, 5, 4]}}},
                  {"energy": "low", "progression": {"chords": ["i", "VII"], "rate": 2}, "lanes": {
@@ -77,21 +77,21 @@
     {"id": 4, "key": "S04", "suit": "starter", "name": "Hourglass", "pack": "weather",
      "line": "Grains pile up. Then they don't.",
      "plain": "Sandpile on A for perc, Fireflies on B for hats. 116 BPM.",
-     "brief": {"bpm": 116, "swing": "light", "world_a": "Sandpile", "world_b": "Fireflies", "loud": -24.5, "energy": "mid", "poles": "Dust + Glitch", "kit": 4, "card_kit": "CUT SAND", "key": "B", "scale": "HARM MIN", "progression": {"chords": ["i", "VI", "iv", "V"], "rate": 1, "wander": 15}, "bars": 2, "a": {"preset": "Scree"}, "b": {"preset": "Flams"},
+     "brief": {"bpm": 116, "swing": "light", "world_a": "Sandpile", "world_b": "Fireflies", "loud": -24.5, "energy": "mid", "poles": "Dust + Glitch", "kit": 4, "card_kit": "CUT SAND", "key": "B", "scale": "HARM MIN", "progression": {"chords": ["i", "iv", "V", "i"], "rate": 1, "wander": 15}, "bars": 2, "a": {"preset": "Scree"}, "b": {"preset": "Flams"},
                "hand": ["D04", "M05", "M15", "M17", "M19"],
                "lanes": [
                  {"hits": "X..x..x...x...o.X..x..x...x..xo.X..x..x...x...o.X..x..x.x.x..yoz", "len": 64, "when": "...-..!...-...+....-..!...-..!+....-..!...-...+....-..!.!.-..-+!", "level": 6, "bare": 5},
                  {"hits": "..o.x..o.oo.x..o", "when": "..!....+.!+....+", "lean": 3, "level": -57, "bare": -20},
                  {"world": "B", "channel": "FLY 1", "combine": "both", "hits": "x.xxx.x.x.xxx.xx", "when": "..-!..-...-!..-!", "lean": 1, "accent": -35, "pan": -35, "level": 60, "bare": 15},
                  {"world": "A", "channel": "GRAIN", "pan": 55, "level": 60, "bare": 60},
-                 {"euclid": [7, 2], "len": 16, "lean": 3, "pan": -60, "level": 44, "bare": 35},
+                 {"euclid": [7, 2], "len": 16, "lean": 3, "pan": -60, "level": 44, "bare": 57},
                  {"world": "A", "channel": "SLIDE", "pan": 40, "level": 60, "bare": 5},
                  {"hits": "x.xx..x.x..x", "len": 12, "root": 72, "notes": [0, 2, 4, 2, 7, 4], "pan": -25, "level": -39, "bare": -44},
                  {"hits": "..x...x.x.........x...x.....x.....x...x.x...x...x.....y...z.....", "len": 64, "when": "......-.....................+.........-.....+.........-...+.....", "root": 60, "gate": 30, "notes": [5, 6, 4, 2, 3, 1, 5, 6, 7, 8, 6, 4, 2], "lean": 3, "level": -35, "bare": 18},
                  {"hits": "x..x..x...x.....x..x....x.x.x...x..x..x...x..x..x..x..x.x...y.y.", "len": 64, "when": "..........!.................!................!..................", "root": 40, "gate": 26, "notes": [0, 0, 2, 3, 0, 2, 1, 0, -1, 0, 0, 2, 3, 2, 0, 2, 3, 1, -1, 2], "lean": 2, "level": -6, "bare": 15},
                  {"hits": "X...............................", "len": 32, "pitch": "auto", "gate": 127, "level": -122}],
                "parts": [
-                 {"energy": "high", "progression": {"chords": ["III", "VII", "VI", "i"], "rate": 1, "wander": 15}, "lanes": {
+                 {"energy": "high", "progression": {"chords": ["VI", "iv", "V", "i"], "rate": 1, "wander": 15}, "lanes": {
                    "7": {"hits": "x.xx..x.x..xx.x.x.xx..x.x.x.x.x.", "len": 32, "root": 72, "notes": [0, 2, 4, 7, 4, 2, 0, 2, 4, 7, 9, 7, 4, 2]},
                    "8": {"hits": "..x.x.x.x...x.....x.x.x...........x.x.x.x...x.x.x...x...x.......", "len": 64, "root": 60, "notes": [5, 6, 7, 8, 9, 6, 5, 4, 5, 6, 7, 9, 8, 7, 6, 4, 2], "lean": 3},
                    "9": {"hits": "x..x..x...x..xx.", "root": 40, "notes": [0, 0, 2, 0, 3, 2], "lean": 2}}},
@@ -171,7 +171,7 @@
                  {"world": "A", "channel": 2, "hits": "..x.....x..x....", "pan": 40, "level": 7, "bare": 26},
                  {"world": "A", "channel": 3, "hits": "x..x..x...x..x..", "lean": 2, "pan": -60, "level": 60, "bare": 20},
                  {"hits": "..x.x.x...x.x...x..x..x...........x.x.x...x.x...x.x.x...y.z.....", "len": 64, "root": 72, "gate": 14, "notes": [2, 4, 6, 5, 3, 2, 1, -1, 2, 4, 6, 8, 6, 5, 3, 1, 2, 4], "level": -34, "bare": 14},
-                 {"follow": 6, "root": 96, "lean": 6, "pan": -40, "level": -5, "bare": -66},
+                 {"follow": 6, "root": 96, "lean": 6, "pan": -40, "level": -5, "bare": -50},
                  {"hits": "x..x..x...x.x...x..x....x.x.....x..x..x...x.x..xx..x..x.y.x.x...", "len": 64, "root": 40, "gate": 12, "notes": [0, 2, 3, 1, 2, 0, 2, 3, 1, 0, 2, 3, 1, 2, -1, 0, 2, 3, 1, -1, 1], "lean": 2, "level": -73, "bare": -40},
                  {"hits": "............................y...", "len": 32, "when": "-", "pan": 60, "level": 60},
                  {"hits": "X...............................", "pitch": "auto", "gate": 127, "level": -37}],
@@ -195,9 +195,9 @@
                  {"hits": "X..x..x...X..x..X..x..x...X..x..X..x..x...X..x..X..x..x.........", "len": 64, "when": "...!..+...-..!..-..!..+...-..!.....!..+...-..!..-..!..+.........", "level": 23, "bare": 41},
                  {"world": "A", "channel": 1, "combine": "agree", "hits": "....x.......4...", "lean": 4, "level": -48, "bare": 6},
                  {"world": "A", "channel": 2, "combine": "both", "hits": "x.x.x.x.x.3.x.x.x.x.x.x.4.x.x2x.", "len": 32, "accent": -40, "pan": -25, "level": -11, "bare": -24},
-                 {"hits": "x.....x...........x.....x.......x.....x...........x...x...x...y.", "len": 64, "when": "..........................................................-.....", "root": 60, "gate": 48, "chord": "MIN", "pan": -35, "level": 33, "bare": 11},
+                 {"hits": "x.....x...........x.....x.......x.....x...........x...x...x...y.", "len": 64, "when": "..........................................................-.....", "root": 60, "gate": 48, "chord": "MIN", "pan": -35, "level": 33, "bare": 27},
                  {"phrase": "808 SLIDE", "root": 40, "lean": 2, "level": -109, "bare": -19},
-                 {"phrase": "TIN HEART", "root": 72, "lean": 2, "level": 22, "bare": -4},
+                 {"phrase": "TIN HEART", "root": 72, "lean": 2, "level": 22, "bare": 18},
                  {"hits": "..............................y.", "len": 32, "when": "+", "pan": 60, "level": 60},
                  {"hits": "..............................x_", "len": 32, "when": "+", "root": 60, "chord": "MIN", "arp": ["UP", 3, 2], "pan": 40, "level": 60},
                  {"hits": "..o...x...o...xo", "len": 16, "when": "+", "pan": -60, "level": 28},
@@ -235,7 +235,7 @@
                  {"world": "B", "channel": "GRAIN", "pan": 55, "level": 60, "bare": 60},
                  {"world": "A", "channel": "FLY 1", "root": 84, "range": 4, "lean": 2, "pan": -40, "level": 33, "bare": 60},
                  {"hits": "..x...x...x...x.", "root": 60, "gate": 6, "chord": "MIN", "lean": 2, "pan": 35, "level": 60, "bare": -3},
-                 {"phrase": "LATE BASS", "root": 40, "lean": 1, "level": 6, "bare": 9},
+                 {"phrase": "LATE BASS", "root": 40, "lean": 1, "level": 6, "bare": -5},
                  {"hits": "x...x.x.........x.x...x...y.z...", "len": 32, "root": 69, "gate": 40, "notes": [0, 2, 3, 4, 3, 2, 4, 7], "lean": 2, "level": 47, "bare": 60},
                  {"hits": "....x.......z...............x...", "len": 32, "when": "............-...............+...", "pan": -45, "level": 18},
                  {"hits": "X...............................", "len": 32, "pitch": "auto", "gate": 127, "level": -62}],
@@ -265,7 +265,7 @@
                  {"world": "B", "channel": "FLY 1", "combine": "both", "hits": "..o.", "when": "..!.", "pan": 55, "level": 60, "bare": -20},
                  {"world": "B", "channel": "FLY 2", "lean": 4, "pan": 65, "level": 5, "bare": 5},
                  {"hits": "x...............................", "len": 32, "root": 60, "gate": 127, "chord": "MIN7", "pan": -30, "level": 60, "bare": 60},
-                 {"hits": "x..........x..........x.........x..........x..........x.....y...", "len": 64, "root": 72, "gate": 127, "chord": "MIN7", "strum": 70, "lean": 4, "pan": 50, "level": 60, "bare": 10},
+                 {"hits": "x..........x..........x.........x..........x..........x.....y...", "len": 64, "root": 72, "gate": 127, "chord": "MIN7", "strum": 22, "lean": 4, "pan": 50, "level": 60, "bare": -28},
                  {"hits": "x.....x.....x...x.....x.....x.z.", "len": 32, "when": "+", "accent": 40, "pan": 35, "level": 60},
                  {"hits": "X...............................", "len": 32, "when": "-", "pitch": "auto", "gate": 127, "level": -13}],
                "parts": [

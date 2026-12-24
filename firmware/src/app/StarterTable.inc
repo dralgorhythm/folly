@@ -27,7 +27,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Perc, 0, 60, 60, 55, SRC_WORLD, 1, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "", 96, 0, 0, 0},   // Modal/CONGA on Sandpile
     {Role::Lead, 0, 33, 60, -40, SRC_WORLD, 0, 0, COMB_WORLD, 32, 84, 16, 1, 0, 4, 2, 0, 100, 0, "", "", 96, 0, 0, 0},   // FM/BELL on Fireflies
     {Role::Chord, 0, 60, -3, 35, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 6, 2, 0, 0, 2, 0, 100, 2, "..x...x...x...x.", "", 96, 0, 0, 0},   // Prism/DRAWBAR
-    {Role::Bass, 0, 6, 9, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 1, 0, 100, 0, "", "", 96, 0, 89, 0},   // FM/BASS plays LATE BASS
+    {Role::Bass, 0, 6, -5, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 1, 0, 100, 0, "", "", 96, 0, 89, 0},   // FM/BASS plays LATE BASS
     {Role::Lead, 0, 47, 60, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 69, 40, 1, 0, 0, 2, 0, 100, 0, "x...x.x.........x.x...x...y.z...", "", 96, 8, 0, 0},   // FM/CHORD
     {Role::Perc, 0, 18, 18, -45, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "....x.......z...............x...", "............-...............+...", 104, 0, 0, 0},   // LAST BUS's own
     {Role::Perc, 0, -62, -62, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 104, 0, 0, 0},   // LAST BUS's own
@@ -102,7 +102,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Perc, 0, -30, -30, 0, SRC_WORLD, 0, 3, COMB_WORLD, 64, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "", 396, 0, 0, 0},   // Metal/CLOSED HAT on Owls
     {Role::Kick, 0, -8, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 0, 0, 0, 0, 0, 100, 0, "X...X...X...X...X...X...X...X.x.X...X...X...X...X...X...X.....x.", "....-...-...-.......-...-...-.+.....-...-...-.......-...-.....+.", 417, 0, 0, 0},   // Drum/KICK
     {Role::Snare, 0, 8, 6, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 0, 0, 0, 3, 0, 100, 0, "....x..o....x.......x..o.o..x.......x..o....x.......x..o.oy.4.yz", "", 417, 0, 0, 0},   // Drum/CLAP
-    {Role::Hat, 0, 12, -9, 25, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, -1, 0, 100, 0, "..xo..xo..xo.yxz", "..-!..-!..-!.--.", 417, 0, 0, 0},   // Metal/CLOSED HAT
+    {Role::Hat, 0, 12, -23, 25, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, -1, 0, 100, 0, "..xo..xo..xo.yxz", "..-!..-!..-!.--.", 417, 0, 0, 0},   // Metal/CLOSED HAT
     {Role::Tom, 0, -39, -34, -55, SRC_WORLD, 0, 0, COMB_WORLD, 32, 60, 16, 1, 0, 0, 0, 0, 100, 0, "", "", 417, 0, 0, 0},   // Drum/TOM on Aftershock
     {Role::Perc, 0, 56, -13, 55, SRC_WORLD, 0, 1, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "", 417, 0, 0, 0},   // Modal/WOOD on Aftershock
     {Role::Bass, 0, -65, -29, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 40, 14, 2, 0, 0, 2, 0, 100, 0, "..x..xx...x..x....x..xx...x.x.xx..x..xx...x..x....x..xy.x.z.xxyx", "..+..-....+..-....+..-....+.-.+!..+..-....+..-....+..-..!.+.-+--", 417, 26, 0, 0},   // Prism/SAW BASS
@@ -116,16 +116,16 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Perc, 0, 7, 26, 40, SRC_WORLD, 0, 1, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "", 492, 0, 0, 0},   // Metal/COWBELL on Tombola
     {Role::Perc, 0, 60, 20, -60, SRC_WORLD, 0, 2, COMB_WORLD, 32, 60, 16, 0, 0, 0, 2, 0, 100, 0, "", "", 492, 0, 0, 0},   // Modal/CONGA on Tombola
     {Role::Lead, 0, -34, 14, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 72, 14, 1, 0, 0, 0, 0, 100, 0, "..x.x.x...x.x...x..x..x...........x.x.x...x.x...x.x.x...y.z.....", "", 492, 18, 0, 0},   // Modal/BELL
-    {Role::Lead, 0, -5, -66, -40, SRC_FOLLOW, 5, 0, COMB_WORLD, 32, 96, 16, 1, 0, 0, 6, 0, 100, 0, "", "", 510, 0, 0, 0},   // Prism/CHOIR
+    {Role::Lead, 0, -5, -50, -40, SRC_FOLLOW, 5, 0, COMB_WORLD, 32, 96, 16, 1, 0, 0, 6, 0, 100, 0, "", "", 510, 0, 0, 0},   // Prism/CHOIR
     {Role::Bass, 0, -73, -40, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 40, 12, 2, 0, 0, 2, 0, 100, 0, "x..x..x...x.x...x..x....x.x.....x..x..x...x.x..xx..x..x.y.x.x...", "", 510, 21, 0, 0},   // FM/BASS
     {Role::Perc, 0, 60, 60, 60, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "............................y...", "-", 531, 0, 0, 0},   // HELIUM FAIR's own
     {Role::Perc, 0, -37, -37, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 531, 0, 0, 0},   // HELIUM FAIR's own
     {Role::Kick, 0, 23, 41, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 0, 0, 0, 0, 0, 100, 0, "X..x..x...X..x..X..x..x...X..x..X..x..x...X..x..X..x..x.........", "...!..+...-..!..-..!..+...-..!.....!..+...-..!..-..!..+.........", 570, 0, 0, 0},   // Drum/KICK
     {Role::Snare, 0, -48, 6, 0, SRC_WORLD, 0, 0, COMB_AGREE, 32, 60, 16, 0, 0, 0, 4, 0, 100, 0, "....x.......4...", "", 570, 0, 0, 0},   // Drum/CLAP on Traffic
     {Role::Hat, 0, -11, -24, -25, SRC_WORLD, 0, 1, COMB_BOTH, 32, 60, 16, 0, 0, 0, 0, -40, 100, 0, "x.x.x.x.x.3.x.x.x.x.x.x.4.x.x2x.", "", 570, 0, 0, 0},   // Metal/CLOSED HAT on Traffic
-    {Role::Chord, 0, 33, 11, -35, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 48, 2, 0, 0, 0, 0, 100, 2, "x.....x...........x.....x.......x.....x...........x...x...x...y.", "..........................................................-.....", 570, 0, 0, 0},   // Prism/HYPER
+    {Role::Chord, 0, 33, 27, -35, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 48, 2, 0, 0, 0, 0, 100, 2, "x.....x...........x.....x.......x.....x...........x...x...x...y.", "..........................................................-.....", 570, 0, 0, 0},   // Prism/HYPER
     {Role::Bass, 0, -109, -19, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 2, 0, 100, 0, "", "", 570, 0, 53, 0},   // Prism/SAW BASS plays 808 SLIDE
-    {Role::Lead, 0, 22, -4, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 16, 1, 0, 0, 2, 0, 100, 0, "", "", 570, 0, 118, 0},   // FM/BELL plays TIN HEART
+    {Role::Lead, 0, 22, 18, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 16, 1, 0, 0, 2, 0, 100, 0, "", "", 570, 0, 118, 0},   // FM/BELL plays TIN HEART
     {Role::Perc, 0, 60, 60, 60, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "..............................y.", "+", 570, 0, 0, 0},   // GHOST CLUB's own
     {Role::Chord, 0, 60, 60, 40, SRC_STEPS, 0, 0, 81, 32, 60, 16, 2, 0, 0, 0, 0, 100, 2, "..............................x_", "+", 570, 0, 0, 0},   // GHOST CLUB's own
     {Role::Perc, 0, 28, 28, -60, SRC_STEPS, 0, 0, COMB_WORLD, 16, 60, 16, 0, 0, 0, 0, 0, 100, 0, "..o...x...o...xo", "+", 570, 0, 0, 0},   // GHOST CLUB's own
@@ -154,7 +154,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Snare, 0, -57, -20, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 3, 0, 100, 0, "..o.x..o.oo.x..o", "..!....+.!+....+", 684, 0, 0, 0},   // Drum/SNARE
     {Role::Hat, 0, 60, 15, -35, SRC_WORLD, 1, 0, COMB_BOTH, 32, 60, 16, 0, 0, 0, 1, -35, 100, 0, "x.xxx.x.x.xxx.xx", "..-!..-...-!..-!", 684, 0, 0, 0},   // Metal/CLOSED HAT on Fireflies
     {Role::Perc, 0, 60, 60, 55, SRC_WORLD, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "", 684, 0, 0, 0},   // Modal/WOOD on Sandpile
-    {Role::Perc, 0, 44, 35, -60, SRC_EUCLID, 7, 2, COMB_WORLD, 16, 60, 16, 0, 0, 0, 3, 0, 100, 0, "", "", 684, 0, 0, 0},   // Modal/CONGA
+    {Role::Perc, 0, 44, 57, -60, SRC_EUCLID, 7, 2, COMB_WORLD, 16, 60, 16, 0, 0, 0, 3, 0, 100, 0, "", "", 684, 0, 0, 0},   // Modal/CONGA
     {Role::Perc, 0, 60, 5, 40, SRC_WORLD, 0, 2, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "", 684, 0, 0, 0},   // Metal/CLOSED HAT on Sandpile
     {Role::Lead, 0, -39, -44, -25, SRC_STEPS, 0, 0, COMB_WORLD, 12, 72, 16, 1, 0, 0, 0, 0, 100, 0, "x.xx..x.x..x", "", 684, 6, 0, 0},   // Modal/MARIMBA
     {Role::Lead, 0, -35, 18, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 30, 1, 0, 0, 3, 0, 100, 0, "..x...x.x.........x...x.....x.....x...x.x...x...x.....y...z.....", "......-.....................+.........-.....+.........-...+.....", 690, 13, 0, 0},   // String/PLUCK
@@ -167,7 +167,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Hat, 0, 60, -20, 55, SRC_WORLD, 1, 0, COMB_BOTH, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "..o.", "..!.", 765, 0, 0, 0},   // Metal/CLOSED HAT on Fireflies
     {Role::Perc, 0, 5, 5, 65, SRC_WORLD, 1, 1, COMB_WORLD, 32, 60, 16, 0, 0, 0, 4, 0, 100, 0, "", "", 765, 0, 0, 0},   // Metal/BELL on Fireflies
     {Role::Pad, 0, 60, 60, -30, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 2, 0, 0, 0, 0, 100, 8, "x...............................", "", 765, 0, 0, 0},   // Prism/PWM PAD
-    {Role::Chord, 0, 60, 10, 50, SRC_STEPS, 70, 0, COMB_WORLD, 64, 72, 127, 2, 0, 0, 4, 0, 100, 8, "x..........x..........x.........x..........x..........x.....y...", "", 765, 0, 0, 0},   // FM/BELL
+    {Role::Chord, 0, 60, -28, 50, SRC_STEPS, 22, 0, COMB_WORLD, 64, 72, 127, 2, 0, 0, 4, 0, 100, 8, "x..........x..........x.........x..........x..........x.....y...", "", 765, 0, 0, 0},   // FM/BELL
     {Role::Ride, 0, 60, 60, 35, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 40, 100, 0, "x.....x.....x...x.....x.....x.z.", "+", 765, 0, 0, 0},   // TWO TENTS's own
     {Role::Perc, 0, -13, -13, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "-", 765, 0, 0, 0},   // TWO TENTS's own
     {Role::Kick, 0, -7, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 14, 60, 16, 0, 0, 0, 0, 0, 100, 0, "X..x......x.x.", "...-......-.-.", 807, 0, 0, 0},   // Drum/KICK
@@ -575,7 +575,7 @@ inline constexpr StarterPart kStarterParts[] = {
     {EN_BREAK, {{{5, 0}, {3, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 63, 8},   // S13 part 3
     {EN_LIFT, {{{6, 0}, {3, 0}, {0, 0}, {0, 0}}, 4, 1, 0, 0, 0}, 71, 2},   // S28 part 2
     {EN_BREAK, {{{0, 0}, {3, 0}}, 2, 2, 0, 0, 0}, 73, 2},   // S28 part 3
-    {EN_LIFT, {{{5, 0}, {6, 0}, {0, 0}, {2, 0}}, 4, 1, 0, 0, 0}, 75, 2},   // S02 part 2
+    {EN_LIFT, {{{5, 0}, {4, 0}, {0, 0}, {3, 0}}, 4, 1, 0, 0, 0}, 75, 2},   // S02 part 2
     {EN_BREAK, {{{0, 0}, {6, 0}}, 2, 2, 0, 0, 0}, 77, 7},   // S02 part 3
     {EN_LIFT, {{{3, 0}, {4, 0}, {0, 0}, {5, 0}}, 4, 1, 0, 0, 0}, 84, 2},   // S07 part 2
     {EN_BREAK, {{{1, 0}, {4, 0}}, 2, 2, 0, 0, 0}, 86, 6},   // S07 part 3
@@ -585,7 +585,7 @@ inline constexpr StarterPart kStarterParts[] = {
     {EN_BREAK, {{{5, 0}, {6, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 105, 8},   // S14 part 3
     {EN_LIFT, {{{0, 0}, {1, 0}, {0, 0}, {2, 0}}, 4, 1, 0, 0, 0}, 113, 4},   // S29 part 2
     {EN_BREAK, {{{0, 0}, {6, 0}}, 2, 2, 0, 0, 0}, 117, 5},   // S29 part 3
-    {EN_LIFT, {{{2, 0}, {6, 0}, {5, 0}, {0, 0}}, 4, 1, 0, 0, 15}, 122, 3},   // S04 part 2
+    {EN_LIFT, {{{5, 0}, {3, 0}, {4, 0}, {0, 0}}, 4, 1, 0, 0, 15}, 122, 3},   // S04 part 2
     {EN_BREAK, {{{5, 0}, {0, 0}}, 2, 2, 0, 0, 15}, 125, 7},   // S04 part 3
     {EN_LIFT, {{{5, 0}, {2, 0}, {6, 0}, {0, 0}}, 4, 1, 1, 2, 20}, 132, 1},   // S11 part 2
     {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 1, 2, 0}, 133, 5},   // S11 part 3
@@ -627,12 +627,12 @@ inline constexpr StarterDef kStarters[] = {
     {55, "LAST CAROUSEL", 13, 96, "SLOW CHROME", 84, 24, EN_GROUND, 4, 68, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 2, 2, {{{0, 0}, {5, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 12, 2, {41, 19, 26, 50, 22}},   // S13 Last Carousel, Dust + Haunt; D MINOR i VI iv v; hand M17 D07 M02 M25 D10
     {59, "LOW TIDE", 3, 99, "NO DRUMMER", 72, 0, EN_BREAK, 4, 78, 10, {{core::unit::Ringing, {0, 30, 46, 100}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Constellation, {0, 0, 80, 88}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 2, {{{0, 0}, {5, 0}, {3, 0}, {0, 0}}, 4, 2, 1, 1, 0}, 14, 0, {51, 26, 19, 50, 41}},   // S16 Low Tide, Haunt + Dust; A MINOR i VI iv i; hand M26 M02 D07 M25 M17
     {71, "NIGHT OWLS", 15, 91, nullptr, 96, 16, EN_GROUND, 4, 88, 10, {{core::unit::Owls, {80, 16, 64, 112}, 0, 0, 0, 5, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 2, 3, {{{0, 0}, {0, 0}, {3, 0}, {0, 0}}, 4, 1, 0, 0, 0}, 14, 2, {48, 36, 26, 42, 49}},   // S28 Night Owls, Dust + Haunt; D DORIAN i i IV i; hand M23 M12 M02 D13 M24
-    {2, "FAULT LINE", 2, 94, "VOLT GARDEN", 128, 0, EN_LIFT, 2, 98, 10, {{core::unit::Aftershock, {120, 64, 24, 30}, 45, 0, 0, 0, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 7, 8, {{{0, 0}, {0, 0}, {5, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 16, 2, {15, 42, 37, 21, 43}},   // S02 Fault Line, Glitch + Haunt; G HARM MIN i i VI V; hand D03 D13 M13 D09 M18
+    {2, "FAULT LINE", 2, 94, "VOLT GARDEN", 128, 0, EN_LIFT, 2, 98, 10, {{core::unit::Aftershock, {120, 64, 24, 30}, 45, 0, 0, 0, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 7, 8, {{{0, 0}, {0, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 16, 2, {15, 42, 37, 21, 43}},   // S02 Fault Line, Glitch + Haunt; G HARM MIN i i iv V; hand D03 D13 M13 D09 M18
     {7, "RAFFLE", 7, 96, "HELIUM FAIR", 120, 8, EN_GROUND, 2, 108, 10, {{core::unit::Tombola, {88, 72, 40, 48}, 40, 0, 2, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 5, {{{0, 0}, {1, 0}, {5, 0}, {1, 0}}, 4, 1, 0, 0, 15}, 18, 2, {17, 28, 39, 42, 30}},   // S07 Raffle, Dust + Glitch; A LYDIAN I II vi II; hand D05 M04 M15 D13 M06
     {8, "RUSH HOUR", 8, 87, "GHOST CLUB", 132, 0, EN_LIFT, 2, 118, 10, {{core::unit::Traffic, {72, 127, 127, 127}, 40, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 3, 2, {{{5, 0}, {3, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 20, 2, {18, 42, 39, 22, 46}},   // S08 Rush Hour, Glitch + Haunt; D# MINOR VI iv i v; hand D06 D13 M15 D10 M21
     {57, "VENDING MACHINE", 14, 92, "BROKEN VENDOR", 160, 0, EN_GROUND, 4, 128, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 5, 2, {{{5, 0}, {6, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 22, 2, {37, 38, 56, 49, 20}},   // S14 Vending Machine, Glitch + Haunt; F MINOR VI VII i v; hand M13 M14 M30 M24 D08
     {72, "LOW CEILING", 2, 90, "LOADING DOCK", 140, 0, EN_GROUND, 4, 138, 10, {{core::unit::Tombola, {72, 64, 48, 48}, 25, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 4, {{{0, 0}, {0, 0}, {1, 0}, {6, 0}}, 4, 1, 0, 0, 0}, 24, 2, {18, 36, 43, 16, 39}},   // S29 Low Ceiling, Glitch + Haunt; C PHRYGIAN i i II vii; hand D06 M12 M18 D04 M15
-    {4, "HOURGLASS", 4, 98, "CUT SAND", 116, 8, EN_GROUND, 2, 148, 10, {{core::unit::Sandpile, {64, 127, 100, 60}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Fireflies, {64, 44, 42, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 11, 8, {{{0, 0}, {5, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 15}, 26, 2, {16, 29, 39, 41, 44}},   // S04 Hourglass, Dust + Glitch; B HARM MIN i VI iv V; hand D04 M05 M15 M17 M19
+    {4, "HOURGLASS", 4, 98, "CUT SAND", 116, 8, EN_GROUND, 2, 148, 10, {{core::unit::Sandpile, {64, 127, 100, 60}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Fireflies, {64, 44, 42, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 11, 8, {{{0, 0}, {3, 0}, {4, 0}, {0, 0}}, 4, 1, 0, 0, 15}, 26, 2, {16, 29, 39, 41, 44}},   // S04 Hourglass, Dust + Glitch; B HARM MIN i iv V i; hand D04 M05 M15 M17 M19
     {11, "TWO WEATHERS", 11, 93, "TWO TENTS", 124, 0, EN_LIFT, 2, 158, 10, {{core::unit::Aftershock, {40, 64, 40, 100}, 45, 0, 0, 1, kDefaultSeed}, {core::unit::Fireflies, {64, 44, 77, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 10, 2, {{{0, 0}, {2, 0}, {3, 0}, {5, 0}}, 4, 1, 1, 2, 20}, 28, 2, {16, 38, 40, 21, 28}},   // S11 Two Weathers, Glitch + Haunt; A# MINOR i III iv VI; hand D04 M14 M16 D09 M04
     {12, "HALL OF ECHOES", 12, 93, "BRASS PARADE", 96, 16, EN_GROUND, 2, 168, 10, {{core::unit::Aftershock, {72, 64, 64, 64}, 45, 0, 0, 1, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 1, 2, {{{0, 0}, {6, 0}, {5, 0}, {4, kSlotBorrow}}, 4, 1, 0, 0, 15}, 30, 2, {29, 34, 22, 41, 27}},   // S12 Hall of Echoes, Dust + Haunt; C# MINOR i VII VI V*; hand M05 M10 D10 M17 M03
     {60, "FLASH FLOOD", 8, 90, "TAPE CHASE", 168, 0, EN_LIFT, 2, 178, 10, {{core::unit::Aftershock, {40, 92, 72, 64}, 20, 0, 0, 1, kDefaultSeed}, {core::unit::Sandpile, {28, 0, 127, 110}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 2, {{{5, 0}, {2, 0}}, 2, 4, 0, 0, 0}, 32, 2, {54, 16, 18, 43, 38}},   // S17 Flash Flood, Glitch + Haunt; E MINOR VI III; hand M29 D04 D06 M18 M14

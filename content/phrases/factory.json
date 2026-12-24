@@ -4,7 +4,7 @@
 {"id": 2, "name": "LAZY KICK", "kind": "kick", "pole": "Dust", "for": "S01", "hits": "X.....o...X..x..", "micro": [0, 4, -2, 3]},
 {"id": 3, "name": "SHAKER 7", "builtin": true, "kind": "perc", "pole": "Dust", "for": "S01", "hits": "x.ox.oo", "micro": [0, 5, 0, 4, 2]},
 {"id": 4, "name": "SPARSE TOMS", "kind": "perc", "pole": "Dust", "for": "S03", "hits": "X.........o.......x.......o.....", "prob": [100, 70, 90, 50]},
-{"id": 5, "name": "PERC 5", "kind": "perc", "pole": "Dust", "for": "S04", "hits": "Xo.x."},
+{"id": 5, "name": "PERC 5", "builtin": true, "kind": "perc", "pole": "Dust", "for": "S04", "hits": "Xo.x."},
 {"id": 6, "name": "WALTZ KICK", "kind": "kick", "pole": "Dust", "for": "S05", "hits": "X.......o..."},
 {"id": 7, "name": "WALTZ HAT", "kind": "hat", "pole": "Dust", "for": "S05", "hits": "....x.o.x.o.", "micro": [2, 4, 0, 5]},
 {"id": 8, "name": "BRUSH", "kind": "snare", "pole": "Dust", "for": "S06", "hits": "o.o.Xoo.o.o.Xo.o", "micro": [0, 7, 3, 0, 8, 0, 7, 3, 0, 8]},

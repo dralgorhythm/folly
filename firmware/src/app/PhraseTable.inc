@@ -6,6 +6,7 @@ inline constexpr FactoryPhraseDef kFactoryPhrases[] = {
     {1, Role::Snare, "LATE SNARE", "....X..o....X..o", 0, 0, 0, 4, 0, 0, 0},
     {2, Role::Kick, "LAZY KICK", "X.....o...X..x..", 0, 0, 4, 4, 0, 0, 0},
     {3, Role::Perc, "SHAKER 7", "x.ox.oo", 0, 0, 8, 5, 0, 0, 0},
+    {5, Role::Perc, "PERC 5", "Xo.x.", 0, 0, 13, 0, 0, 0, 0},
     {8, Role::Snare, "BRUSH", "o.o.Xoo.o.o.Xo.o", 0, 0, 13, 10, 0, 0, 0},
     {10, Role::Snare, "LEFT FIRST", "...X.....X..X..o", 0, 0, 23, 4, 0, 0, 0},
     {12, Role::Hat, "DRUNK HAT", "x.o.x.oox.o.x.o.", 0, 0, 27, 9, 0, 0, 0},
