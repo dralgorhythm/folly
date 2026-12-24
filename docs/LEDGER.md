@@ -41,7 +41,7 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 18432 | 8192 | 18 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs 15 KB, also with every place and sound of card K14 in (measured 2026-12-24), and the other 3 KB are for more runs. A kernel is about 3 KB. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
+| FLASH | 18432 | 14848 | 18 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs 15 KB, also with every place and sound of card K14 in (measured 2026-12-24), and the other 3 KB are for more runs. A kernel is about 3 KB. The growth is 8 KB again (8192) with the next pull request that touches this row: 14.5 KB let BAD LINE, ICE and COMB in, in one switch (#1612). While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
 | RAM_D1 | 24576 | 30720 | 24 KB floor; `app::Sequencer` (29 KB, the note queue) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
 | DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
@@ -165,6 +165,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.room | 4122 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
 | fx.lane.chorus | 2758 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
 | fx.lane.chorus.flanger | 2713 | the same on FLANGER |
+| fx.lane.chorus.comb | 3666 | the same on COMB: one line in tune, its FEEDBACK evened to the loudness of what came in |
+| fx.lane.bad_line | 4365 | BAD LINE: eight bands, each lost, stuck or let through a piece at a time, playing with the bar |
+| fx.lane.ice | 4268 | ICE: a row of 88 all-passes at a quarter of the rate, and its echo |
 | fx.lane.crush | 2491 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.phaser | 4846 | PHASER in stereo: six all-passes a side at a corner that glides over the block, FEEDBACK, TONE |
 | fx.lane.stutter | 3364 | STUTTER in stereo while a catch repeats |
