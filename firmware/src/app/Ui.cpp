@@ -627,6 +627,16 @@ void Ui::pictureLater(int enc, int was) {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // navigation
 
+#if DBOY_HOUSE
+template <class F>
+void StepMode::eachOther(F&& f) {
+    const int at = p_.ps.cursor;
+    for (const Down& k : down_)
+        if (k.on && k.idx != at && k.idx < p_.lane().len) { p_.ps.cursor = k.idx; f(); }
+    p_.ps.cursor = at;
+}
+#endif
+
 Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t group) {
     const auto change = [&] {   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
         if (!bd) {

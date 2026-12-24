@@ -71,12 +71,7 @@ class StepMode final : public ModeController {
     void stops();                                     // STOP
     bool knobHome(const Bind& b);                     // false: this knob has no start here
     template <class F>
-    void eachOther(F&& f) {                           // the other steps held with the one the cursor is on
-        const int at = p_.ps.cursor;
-        for (const Down& k : down_)
-            if (k.on && k.idx != at && k.idx < p_.lane().len) { p_.ps.cursor = k.idx; f(); }
-        p_.ps.cursor = at;
-    }
+    void eachOther(F&& f);                            // the other steps held with the one the cursor is on (Ui.cpp, its one caller: Panel is whole there)
 #endif
 
    private:
