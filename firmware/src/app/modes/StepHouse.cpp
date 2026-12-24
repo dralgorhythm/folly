@@ -284,6 +284,7 @@ bool StepMode::houseKey(Key k) {
             }
             sub_ = sub_ ? 0 : 1;
             letGo();
+            p_.ps.closeLock();
             p_.say(Toast::Name, sub_ ? "NOTES" : "STEPS");
             p_.dirty();
             return true;

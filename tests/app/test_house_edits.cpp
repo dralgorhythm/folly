@@ -149,6 +149,17 @@ void theRest() {
         Hands s(SYNTH, false);
         s.notes(); s.turn(7, 10);
         CHECK(s.pj->sounds[0].colour[engines::colour::SLIDE] > 0, "SLIDE, the lane's");
+        Hands o(SYNTH, false);
+        o.held(4, [&] { o.press(Key::Sub); });
+        CHECK(o.ui->noteKeys() && o.ui->lockOpen() && o.ui->cursor() == 4 && stepPlays(o.pj->grounds[0], 0, 4, false), "a step held and STEP: NOTES, on that step");
+        o.turn(7, 10);
+        int at = 0;
+        CHECK(findLocks(o.pj->grounds[0], stepPos(0, 4), &at) == 1 && !o.pj->sounds[0].colour[engines::colour::SLIDE], "SLIDE, only the way into it");
+        o.press(Key::Sub);
+        CHECK(!o.ui->lockOpen() && !o.ui->noteKeys(), "STEP again: STEPS, the lock closed");
+        o.held(4, [&] { o.press(Key::Sub); });
+        o.ui->keyDown(Key::Shift); o.press(Key::Right); o.ui->keyUp(Key::Shift);
+        CHECK(!o.ui->lockOpen(), "the frame leaves the step: the knob is the lane's again");
     }
     {   // a sound of its own: the tracker's long hold of a lane key, here the step's key and a sound's
         Hands h(SYNTH, false);
