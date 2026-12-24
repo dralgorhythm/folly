@@ -40,10 +40,11 @@ void MoveClock::tick(uint32_t now, int lane, uint32_t hitAt, bool sounding) {
     pace_ = (int16_t)(pace < 0 ? 0 : pace > kFull ? kFull : pace);
     const int heard = heard_ + (int)gone * (sounding ? kComes : -kGoes);
     heard_ = (int16_t)(heard < 0 ? 0 : heard > kHeard ? kHeard : heard);
-    constexpr float kEases = 50.0f, kStroke = 200.0f;   // ms: a stroke turns round over three or four pictures. Half of its way is behind it after kStroke, two thirds after twice that, and so on: a long note never runs out of bow
-    const float ms = (float)gone;
+    constexpr float kEases = 50.0f, kStroke = 220.0f, kLeast = 0.00038f;   // ms: a stroke turns round over three or four pictures, and has half of its way behind it after kStroke. Then it slows, down to kLeast a ms
+    const float ms = (float)gone, room = speed_ > 0.0f ? 1.0f - stroke_ : 1.0f + stroke_, slowing = room / (kStroke + (float)(now - hits_[0]));
     speed_ += ((float)(way_ * heard_) / (float)kHeard - speed_) * ms / (ms + kEases);
-    stroke_ += speed_ * ms / (kStroke + (float)(now - hits_[0])) * (speed_ > 0.0f ? 1.0f - stroke_ : 1.0f + stroke_);
+    stroke_ += speed_ * ms * (slowing > kLeast ? slowing : kLeast);
+    if (stroke_ * (float)way_ >= 1.0f) { stroke_ = (float)way_; way_ = (int8_t)-way_; }   // a note longer than the bow: it turns by itself
     part_ += gone * (uint32_t)pace_;
     runMs_ += part_ / kFull;
     part_ %= kFull;

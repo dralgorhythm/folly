@@ -230,7 +230,7 @@ void grasshopper(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         draw(cv, cast, kBow, bx, by, lane, lit);
         constexpr int kLocks = 24, kRows = 3;   // the hair: VEL PRESS widens one lock after the other
         for (int k = 0; k < kLocks; ++k)
-            cv.fill(bx + kPx * (23 - 15 * k / kLocks), by + kPx * kRows * k, 3 + nearest(6.0f * give + 9.0f * struck + (float)(k * 7 % kLocks) / (float)kLocks - 0.5f), kPx * kRows, kGut);
+            cv.fill(bx + kPx * (23 - 15 * k / kLocks), by + kPx * kRows * k, 3 + nearest(6.0f * give + 3.0f * struck + (float)(k * 7 % kLocks) / (float)kLocks - 0.5f), kPx * kRows, kGut);
     } else {
         const float blush = 4.0f + 8.0f * give + 4.0f * struck;
         round(cv, 249 + over, top + 51, blush, 0.7f * blush, blend(0xf06048, kNear[1], 0.3f + 0.7f * give));
