@@ -95,6 +95,8 @@ class Ui : public Panel, public ViewSource {
     bool muted(int lane) const { return laneMuted(pj_, tp_, lane); }   // by the hand, the song or a card (Transport.h)
     bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
     bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
+    bool modHeld() const { return modDown_; }     // MOD held: a turned knob is given to a mover
+    bool bigSteps() const { return coarse(); }    // the knob key held where nothing is above: every knob goes further a click
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
     bool handHeld() const { return handDown_; }   // the double ring held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
@@ -217,6 +219,7 @@ class Ui : public Panel, public ViewSource {
     int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
+    bool onChords() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::HARMONY; }   // HARMONY is on screen: the lane keys are chords, as with I held
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's HAND face is on screen: the lane keys are the hand's cards
     bool onSong() const { return ps.mode == Mode::Song && deckFace_ != kDeckTable; }   // SONG or CHANGES: the same page (modes/RowMode.h)
     bool onChanges() const { return ps.mode == Mode::Song && deckFace_ == kDeckChanges; }

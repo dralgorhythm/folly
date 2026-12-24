@@ -39,6 +39,25 @@ static void fresh() {
     pj.grounds[0].rest = EN_GROUND;
     before = pj;
 }
+// Three phrases of a kick's kind and one of a bass's, on lanes 0 to 3, a progression and a pump: something for every kind of move to do
+static void phrasesAndChords() {
+    const Role roles[4] = {Role::Kick, Role::Kick, Role::Kick, Role::Bass};
+    for (int l = 0; l < 4; ++l) {
+        pj.sounds[l].role = (uint8_t)roles[l];
+        Phrase& p = pj.phrases[l];
+        p.id = (uint16_t)(l + 1);
+        p.kind = (uint8_t)roleDesc((uint8_t)roles[l]).phraseKind;
+        p.len = (uint8_t)(16 - 2 * l);
+        LaneHead& h = pj.grounds[0].lanes[l];
+        h.source = SRC_PHRASE;
+        h.phrase = p.id;
+        h.len = p.len;
+    }
+    pj.fx.comp[kFxDuckDepth] = 40;   // (room to go up)
+    Progression& prog = pj.grounds[0].prog;
+    prog.length = 4;
+    for (int i = 0; i < 4; ++i) prog.slots[i].degree = (uint8_t)i;
+}
 static bool same() { return !memcmp(&pj, &before, sizeof(pj)); }
 static int colour(int lane, int p) { return pj.sounds[lane].colour[p]; }
 
@@ -316,6 +335,41 @@ int main() {
     for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = 0;
     ok(!memcmp(&pj, &under, sizeof pj) && t.lift(pj, CardSlot::What, ctx()) && same(), "and Deep Water still lifts exactly");
     t = CardTable{};
+
+    // ... whatever the card does: each card of the deck, under one that is refused, stays as it landed, and then lifts exactly
+    uint32_t verbs = 0;
+    for (int i = 0; i < kDeckCards; ++i) {
+        const CardDef& d = kDeck[i];
+        if (d.slot == CardSlot::None) continue;
+        fresh();
+        pj.minted[0] = MintedCard{};   // FILTER by nothing: always refused
+        pj.minted[0].id = kMintBase + 1;
+        pj.minted[0].slot = (uint8_t)d.slot;
+        pj.minted[0].nFx = 1;
+        pj.minted[0].fx[0] = MintFx{(uint8_t)CardDo::Offset, (uint8_t)CardTarget::Selected, engines::colour::FILTER, 0, 0, 0};
+        phrasesAndChords();
+        before = pj;
+        CardTable one;
+        if (!one.land(pj, d.id, ctx())) continue;
+        for (uint32_t s2 = 1; s2 <= cap::kStepsPerBar / 2; ++s2) one.step(pj, s2, ctx());   // (a ramp has given something by then)
+        const Project down = pj;
+        bool silent = false;   // (no knob has a place for these: Cards.h, beneath)
+        for (int k = 0; k < d.nFx; ++k) {
+            const CardDo what = d.fx(k).what;
+            verbs |= 1u << (int)what;
+            silent = silent || what == CardDo::Reseed || what == CardDo::Swap || what == CardDo::TurnChords;
+        }
+        bool under = true;
+        one.beneath(pj, [&] { under = silent || same(); });
+        under = under && !memcmp(&pj, &down, sizeof pj);
+        const bool refused = !one.land(pj, kMintBase + 1, ctx());
+        const bool kept = refused && !memcmp(&pj, &down, sizeof pj) && one.idAt(d.slot) == d.id;
+        const bool lifted = one.lift(pj, d.slot, ctx()) && same();
+        if (!under || !kept || !lifted) printf("%s %s: %s\n", kDeckKeys[i], d.name, !under ? "beneath() doesn't show what it covers, or doesn't put it back" : !kept ? "not as it landed after a refused card" : "lifting it leaves the project changed");
+        ok(under && kept && lifted, "a card shows what is beneath it, stays as it landed under a refused one, and lifts exactly");
+    }
+    for (int k = 0; k < kCardDos; ++k) if (!(verbs >> k & 1)) printf("CardDo %d: no card of the deck that lands here does it\n", k);
+    ok(verbs == (1u << kCardDos) - 1u, "every kind of move has been under a refused card");
 
     // ---- the deck: every card resolves, ids run 1..N
     bool ids = true;

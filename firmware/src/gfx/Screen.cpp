@@ -261,6 +261,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (const char* verb = ui.verbName()) name.add(verb).add(" " GLYPH_DOT " LANE KEYS");
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
+    else if (ui.modHeld()) name.add("MOD " GLYPH_DOT " TURN A KNOB");
+    else if (ui.bigSteps()) name.add("KNOBS " GLYPH_DOT " BIG STEPS");
     else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
@@ -272,6 +274,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         }
         // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
         if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's HAND: the lane keys are the hand (design 13.2)
+        if (ui.onChords()) keys.add(GLYPH_DOT "KEYS: CHORDS");
         if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteKeys() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
