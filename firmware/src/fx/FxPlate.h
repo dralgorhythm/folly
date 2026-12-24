@@ -3,10 +3,6 @@
 
 #include <vector>
 
-#ifndef DBOY_PLATE_FETCH
-#define DBOY_PLATE_FETCH 0   // the long lines are copied to fast memory a block ahead (memory/LineFetch.h; staged: docs/board_checks/plate-fetch.md)
-#endif
-
 // The lean reverbs behind the PLATE and ROOM models: the Griesinger/Dattorro figure-eight, written from the
 // topology the way Mutable Instruments' fx_engine does it (MIT; Clouds, Rings): the lines share a float ring with ONE write pointer that
 // moves each sample, so a tap is the pointer plus a constant; full rate; the LFO stepped every 32 samples. There are two such rings under the
@@ -106,17 +102,6 @@ class FxPlate {
     void setFlat(bool on) { flatOn_ = on; }   // tests: off forces the masked loop (fx_plate_flat compares the two)
   private:
     bool flatOn_ = true;
-#if DBOY_PLATE_FETCH
-    // Every place the next block reads in the long ring, fetched while other things run: the pre-delay, arm A's end, four taps, six early reflections, arm
-    // A's swing over arm B's end. Whatever the next block turns out to read elsewhere (a knob moved a line), or finds not yet there, it reads from the ring
-    enum Place { PRE, END_A, TAPS, EARLY = TAPS + kTaps, SWING = EARLY + 2 * kEarly, kPlaces };   // count-ok: left, right
-    int places(int* at) const;   // each place's offset from the write head (-1: not read); the swing's span over its own
-    void fetch();                // ask for the next block's
-    void wrote(int w1, int n);   // the block from write place w1 has been written: the three heads
-    const float* fetched(int place, int off, int back) const;   // where place `off` stands `back` samples into the block asked for, or null
-    int askedW1_ = 0, asked_[kPlaces] = {}, askedSpan_ = 0, lo_[kPlaces] = {};   // the block asked for: its first write place, its places, each copy's first index
-    bool asking_ = false, here_ = false;   // a block is asked for; it has come
-#endif
 };
 
 }  // namespace fx
