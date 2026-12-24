@@ -7,7 +7,7 @@
 
 // The linker's: where it is unpacked to (the code for ITCM first, then the tables for RAM_D1), where those two go, and the end of the image, where tools/pack_image.py puts the packed form
 extern "C" uint8_t _siitcm[], _epacked[], _sdata[], _edata[];
-extern "C" uint32_t _sitcm[], _eitcm[], _stables[], _etables[];
+extern "C" uint32_t _sitcm[], _eitcm[], _stables[], _etables[], _sd2code[], _ed2code[], _sd3code[], _ed3code[];
 extern "C" const uint8_t _sidata[];
 
 namespace {
@@ -177,6 +177,8 @@ void unpack() {
     const uint32_t* from = (const uint32_t*)_siitcm;
     for (uint32_t* to = _sitcm; to < _eitcm;) *to++ = *from++;
     for (uint32_t* to = _stables; to < _etables;) *to++ = *from++;
+    for (uint32_t* to = _sd2code; to < _ed2code;) *to++ = *from++;   // (nothing, without DBOY_SOUND_IN_SRAM)
+    for (uint32_t* to = _sd3code; to < _ed3code;) *to++ = *from++;
     mpuSealPacked();   // (its barriers also stand between the copy and the first call of it)
 }
 
