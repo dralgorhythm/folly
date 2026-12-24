@@ -73,7 +73,7 @@ namespace songswap {
 inline void exchange(void* a, void* b, size_t n) {
     auto* x = static_cast<uint8_t*>(a);
     auto* y = static_cast<uint8_t*>(b);
-    const auto swap = [&](auto p) {
+    const auto swap = [&](auto p) __attribute__((always_inline)) {   // (built for size it was a call a word, and a landing cost four times as much)
         auto q = p;
         memcpy(&p, x, sizeof p);
         memcpy(&q, y, sizeof q);
