@@ -15,6 +15,9 @@ constexpr int kMarkX = 92, kNameX = 108;        // before them the middle of a l
 constexpr uint32_t kCell = 0x20234a, kCellB4 = 0x2e3264;
 constexpr uint32_t kHush = 0x545070;   // a hit nobody hears
 
+// A sounding hit pales, and keeps its lane's colour
+static uint32_t pale(uint32_t c, int glow) { return mix(kWhite, c, glow * 3 / 5); }
+
 // The step whose hit still lights the lane's lamp (-1: none): where the lane was when it last played, so a step that chance or its condition kept
 // silent stays dark
 static int struckStep(const Ui& ui, const UiFrameState& f, int li, const LaneHead& ln, float at) {
@@ -63,19 +66,21 @@ struct Block {
 // The row of a lane that plays by itself: a thin track in its colour with what it just played on it, a mark a hit, as tall as it was loud. The
 // playhead writes over the pass before, which stays dim ahead of it. Nothing played yet: the track says what will play it. Returns where the words
 // start (the track's end when there are none).
-static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted, Lift lift, const Grid& grid, const Block& look) {
+static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted, Lift lift, const Grid& grid, const Block& look, int glow) {
     const LaneHead& ln = g.lanes[li];
     const int mid = top + 18;
     cv.fill(kTrackX, mid - 1, kTrackW, 2, mix(c, bg, 90), alpha);
     const int lean = leanPx(pj, ln, li, kTrackW / (ln.len ? ln.len : 1));
     bool any = false;
+    int newest = glow ? LaneTrack::kPlaces - 1 : -1;   // the hit that lights the lane's lamp
+    while (newest >= 0 && (!tr.at[newest] || tr.at[newest] & LaneTrack::kBefore)) --newest;
     for (int k = 0; k < LaneTrack::kPlaces; ++k) {
         const uint8_t v = tr.at[k];
         if (!v) continue;
         any = true;
         const int h = 3 + lift.of(k * ln.len / LaneTrack::kPlaces, v & 0x7f) * (look.high - 3) / 127, step = k * ln.len / LaneTrack::kPlaces, from = grid.at(step), at = from + (k * ln.len % LaneTrack::kPlaces) * (grid.at(step + 1) - from) / LaneTrack::kPlaces + lean, x = at < kTrackX ? kTrackX : at;   // count-ok: a hit is never nothing
-        const uint32_t hc = v & LaneTrack::kBefore ? mix(c, bg, 110) : c;
-        look.draw(cv, x, mid + h / 2, 8, h, hc, mix(hc, bg, 90), alpha);
+        const uint32_t hc = v & LaneTrack::kBefore ? mix(c, bg, 110) : k == newest ? pale(c, glow) : c;
+        look.draw(cv, x, mid + h / 2, 8, h, hc, mix(hc, bg, 90), k == newest ? 255 : alpha);
     }
     const bool loop = loopRuns(pj, ln, li);
     if (!loop && playsOwnSteps(ln)) for (int i = ln.len / 2; i < ln.len; ++i) any = any || stepOn(stepAt(g, li, i));   // (steps of its own where the words would go)
@@ -199,7 +204,8 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         Grid grid = gridOf(n, lift.first);
         if (lift.rate != PR_NORMAL) grid.late = 0.0f;   // (its steps no longer fall on every other line)
         const int lean = leanPx(pj, ln, li, (int)grid.pitch);   // (its hits stand off their cells, which stay)
-        const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? kHush : lc, rowBg, rowA, ui.muted(li), lift, grid, look);
+        const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? kHush : lc, rowBg, rowA, ui.muted(li), lift, grid, look, mute ? 0 : f.glow[li]);
+        struct { int x, foot, w, high; uint32_t c, back; } sounds{};   // the selected lane's hit that sounds: over ROOT's light
         for (int k = 0; k < n; ++k) {
             const int i = lean > 0 ? n - 1 - k : k;   // (a late hit lies over the cell after it)
             const int x = grid.at(i), next = grid.at(i + 1) - 3, w = next - x > 2 ? next - x : 2;
@@ -209,7 +215,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             const uint32_t idle = sel ? mix(kScreenBg, rowBg, b4 ? 80 : 140) : (b4 ? kCellB4 : kCell);
             const bool out = on && (belowWindow(sv.c, f.energy) || aboveWindow(sv.c, f.energy));   // ENERGY leaves it out now: dim, until the level that plays it
             const bool lit = i == struck && on && heard && !out;
-            const uint32_t hc = mute ? kHush : out ? mix(lc, idle, 90) : lit ? mix(kWhite, lc, f.glow[li] * 3 / 5) : lc;   // (a sounding hit pales and keeps its lane's colour)
+            const uint32_t hc = mute ? kHush : out ? mix(lc, idle, 90) : lit ? pale(lc, f.glow[li]) : lc;
             const int ga = lit ? 255 : rowA;
             if (on && !heard) {   // a step of its own on a lane that plays something else: hollow, it will not sound
                 if (x + w <= words) cv.stroke(x, y + 4, w, sh - 8, 2, mix(hc, rowBg, 130), false, ga, 2);
@@ -235,6 +241,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             } else if (!itself) {
                 cv.fill(x, y, w, sh, idle, ga, 2);
             }
+            if (lit && sel) sounds = {hx, y + sh, w, high, hc, mix(hc, idle, 90)};
             if (sv.nLocks && x + w <= words) cv.fill(x + w / 4, y + 3, w / 2, 3, kLock, ga, 2);
             if (sv.chord) cv.fill(x, y + sh - 4, w, 4, kWhite, 204 * ga / 255);
             if (smp && sv.smpOwn >= 0) cv.fill(x + w / 2 - 3, y + sh / 2 - 3, 6, 6, kWhite, ga, 3);
@@ -244,6 +251,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             constexpr int kLow = 24, kHigh = 96, kWide = 46;   // MIDI notes over the row; half its width
             const int cx = kTrackX + kWide + (clampi(ln.root, kLow, kHigh) - kLow) * (kTrackW - 2 * kWide) / (kHigh - kLow);
             for (int r = kWide; r > 0; r -= 5) cv.fill(cx - r, top + 1, 2 * r, h - 2, lc, 20 + glow / 20, r < 15 ? r : 15);
+            if (sounds.w) look.draw(cv, sounds.x, sounds.foot, sounds.w, sounds.high, sounds.c, sounds.back, 255);
         }
     }
 }
