@@ -406,7 +406,7 @@ static void testRowPlays() {
 }
 
 static std::vector<uint16_t> frameOf(Rig& r);
-// The ROW face (design 13.1): the double ring opens the song; OK starts it with the Ground on show and copies a slot; the knobs set a
+// The ROW face (design 13.1): DECK's key opens the song; OK starts it with the Ground on show and copies a slot; the knobs set a
 // slot's Ground and times and the row's LOOP; CLEAR removes a slot; the ring held, the lane keys type Grounds; PLAY here plays the song
 // from the slot under the cursor, PLAY anywhere else loops the Ground on show; EXPORT makes the song once there is one.
 static void testRowFace() {
@@ -560,7 +560,7 @@ static void testRowFace() {
     ok(r.pj->rowLen == cap::kRowSlots && has(r.toast(), "SONG IS FULL"), "the song fills and then says so: " + r.toast());
 }
 
-// DECK's TABLE face (design 13.2): the double ring always opens it; + and - pick a hand slot, the CARD knob fills it from the deck (a card
+// DECK's TABLE face (design 13.2): DECK's key always opens it; + and - pick a hand slot, the CARD knob fills it from the deck (a card
 // once in a hand, no Starters), a lane key or OK plays the card with no hold, CLEAR takes it out of the hand (lifting it first), the right
 // arrow shows the song, and UNDO takes a hand edit back.
 // M5, M6: the song face's bottom row turns the picked slot's Ground: BARS, and TEMPO SONG or OWN (tempo and swing together).
@@ -696,7 +696,7 @@ static void testTableFace() {
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
     for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = 0;
     r.key(Key::Glob);
-    ok(r.ui->place() == Place::Deck && r.ui->onTable() && r.ui->faces() == 3 && r.ui->face() == 0 && r.label(0) == "CARD 1" && r.val(0) == "-", "the double ring opens TABLE, face one of three: " + r.labels(0));
+    ok(r.ui->place() == Place::Deck && r.ui->onTable() && r.ui->faces() == 3 && r.ui->face() == 0 && r.label(0) == "CARD 1" && r.val(0) == "-", "DECK's key opens TABLE, face one of three: " + r.labels(0));
     r.turn(0, 1);
     const uint16_t first = r.pj->hand[0];
     const CardDef* fd = deckCard(first);
@@ -735,7 +735,7 @@ static void testTableFace() {
     r.tap(1);
     ok(!r.tp.cards.any(), "there, lane keys are not cards");
     r.key(Key::Glob); r.key(Key::Glob);
-    ok(r.ui->onTable(), "home and back: the double ring opens TABLE again, not the face last used");
+    ok(r.ui->onTable(), "home and back: DECK's key opens TABLE again, not the face last used");
     r.key(Key::Glob);
     r.tap(1);
     ok(!r.tp.cards.any() && r.ui->sel() == 1, "on HOME a lane key is a lane");
@@ -8127,7 +8127,7 @@ static void testFrameShowsGestures() {
 }
 
 // Three bars opens the lane picked where a page has no use of its own for it, and says so where there is nothing to pick or save (release review C5);
-// the double ring held + a lane key goes to that Ground from any page while one plays (C7)
+// L held + a lane key goes to that Ground from any page while one plays (C7)
 static void testThreeBarsAndGrounds() {
     Rig r;
     for (const Key page : {Key::Lane, Key::Mixer, Key::Amp, Key::Osc2}) {
@@ -8154,7 +8154,7 @@ static void testThreeBarsAndGrounds() {
     r.mix();
     r.key(Key::Play);
     ground(4);
-    ok(r.tp.nextPat == 4 && r.ui->mode() == Mode::Mixer && r.pj->rowLen == 0, "playing, the double ring + lane 5 goes to Ground 5 next, from MIX, and writes no song");
+    ok(r.tp.nextPat == 4 && r.ui->mode() == Mode::Mixer && r.pj->rowLen == 0, "playing, L + lane 5 goes to Ground 5 next, from MIX, and writes no song");
     ground(r.tp.pat);
     ok(r.tp.nextPat == -1, "... the Ground playing: it stays");
     r.key(Key::Stop);
@@ -8510,7 +8510,7 @@ static void testMint() {
     const int16_t held = r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER];
     ok(held < filter, "TEMP holds FILTER down");
     r.key(Key::Glob);
-    ok(r.ui->onTable(), "the double ring opens TABLE with TEMP still held");
+    ok(r.ui->onTable(), "DECK's key opens TABLE with TEMP still held");
     r.key(Key::Down);
     r.key(Key::Ok);
     const uint16_t id = r.pj->minted[0].id;

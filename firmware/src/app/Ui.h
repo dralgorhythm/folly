@@ -98,7 +98,7 @@ class Ui : public Panel, public ViewSource {
     bool modHeld() const { return modDown_; }     // MOD held: a turned knob is given to a mover
     bool bigSteps() const { return coarse(); }    // the knob key held where nothing is above: every knob goes further a click
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
-    bool handHeld() const { return handDown_; }   // the double ring held: the lane keys are the hand's cards (design L15)
+    bool handHeld() const { return handDown_; }   // DECK's key held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
@@ -606,7 +606,7 @@ class Ui : public Panel, public ViewSource {
     void toldLane(const Undo::Tag& t, bool again, const uint32_t* before);   // UNDO's words, and the one lane it changed lit
     void laneMarks(uint32_t* out) const;
     int32_t muteStep_ = -1;                                        // the step playing when M went down
-    bool deckDown_ = false, deckUsed_ = false;   // the double ring held / a lane key laid a card while held (its release then opens nothing)
+    bool deckDown_ = false, deckUsed_ = false;   // DECK's key held / a lane key laid a card while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
     bool modDown_ = false;                       // MOD held (a knob aimed at meanwhile: its release opens nothing)
     struct Aimed { uint32_t at = ~0u; uint8_t target = 0; };   // `at`: which knob it is (whichKnob); ~0: none yet
@@ -616,7 +616,7 @@ class Ui : public Panel, public ViewSource {
     void keepNextPhrase(int ln);
     void keepNewDrums(uint8_t sel);
     uint8_t drumRoll_ = 0;   // NewDrums: another beat each time the card is played (app/Cards.h kRolls)
-    void handKey(int slot);   // the double ring + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
+    void handKey(int slot);   // DECK's key + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
     // The lanes thrown into each send slot, a bit a lane: while the key is down, latched, and tapped once in this hold of FX.
     struct Throws { uint32_t held[cap::kSendSlots] = {}, latch[cap::kSendSlots] = {}, tapped[cap::kSendSlots] = {}; };
     Throws throws_;
@@ -797,7 +797,7 @@ class Ui : public Panel, public ViewSource {
     MoversMode moversMode_;     //   the selected lane's four listen columns
     RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
     TableMode tableMode_;       //   DECK's HAND face: the hand slot picked
-    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (the double ring always opens HAND: design 13.2)
+    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (DECK's key always opens HAND: design 13.2)
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
     uint32_t songKitSeen_ = 0;  // SongKitLog::moved, as last looked at

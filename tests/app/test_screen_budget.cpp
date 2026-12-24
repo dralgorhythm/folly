@@ -89,7 +89,7 @@ const std::vector<View>& budgetViews() {
         {"SONG roll", [](Rig& r) {
             makeDemo(*r.pj);
             for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, i);
-            r.key(Key::Glob); r.key(Key::Right);   // (the double ring opens on TABLE)
+            r.key(Key::Glob); r.key(Key::Right);   // (DECK's key opens on TABLE)
         }, nullptr},
         // SOUNDS: a sound on trial rings with each note; and a hand that turns BRIGHT four clicks a second, back and forth, with the trail behind it
         {"SOUNDS trial", [](Rig& r) { r.key(Key::PartK); r.ui->turn(6, 1); r.sv.now += 400; r.ui->tick(); }, nullptr},

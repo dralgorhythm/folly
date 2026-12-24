@@ -1158,7 +1158,7 @@ void Ui::throwKey(int lane) {
 
 }
 
-// The double ring + a lane key (design L15): the card in that slot of the hand lands on the table, covering the card of its type (When, What, Where), or
+// DECK's key + a lane key (design L15): the card in that slot of the hand lands on the table, covering the card of its type (When, What, Where), or
 // lifts if it is the one there, bringing back what it covered. Playing, it goes through the landing queue: on the bar line, SHIFT on the next
 // step (Sequencer::cardLand, which latches its roles against the last bar's hits). Stopped, it lands here and now, roles against no hits.
 // The bank's phrase after lane `ln`'s, of its KIND, is put in the project for a card about to land on it: the card lands in the interrupt, which

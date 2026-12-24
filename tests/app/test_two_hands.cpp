@@ -1,4 +1,4 @@
-// Keys one hand holds while the other plays (app/KeyFeel.h): the knob key, the cards on the double ring, the Grounds on L, C P and the small ring over lanes, a page borrowed.
+// Keys one hand holds while the other plays (app/KeyFeel.h): the knob key, the cards on DECK's key, the Grounds on L, C P and the small ring over lanes, a page borrowed.
 #include <stdio.h>
 
 #include "ScreenStates.h"
@@ -64,7 +64,7 @@ void cards() {
     const auto waits = [&] { const WaitingView w = r.ui->waiting(); bool any = w.lifts; for (const auto c : w.card) any = any || c; return any; };
     down(r, Key::Spare); lane(r, 0); up(r, Key::Spare); ok(!waits(), "the knob key and a lane key: no card");
     down(r, Key::Glob); lane(r, 0); up(r, Key::Glob);
-    ok(waits(), "the double ring held and a lane key: its card, on the bar");
+    ok(waits(), "DECK's key held and a lane key: its card, on the bar");
     ok(r.ui->mode() == Mode::Mixer, "... and the page stays");
     tap(r, Key::Glob); ok(r.ui->mode() == Mode::Song, "a tap opens DECK");
 }
@@ -98,7 +98,7 @@ void longHolds() {
     Rig r; start(r);
     r.key(Key::Mixer);
     down(r, Key::Lane); wait(r, 300); lane(r, 1); wait(r, 900); ok(r.ui->mode() == Mode::Mixer, "L held on after a Ground: the page stays"); up(r, Key::Lane);
-    down(r, Key::Glob); wait(r, 900); up(r, Key::Glob); ok(r.ui->mode() == Mode::Mixer, "the double ring held to look at the cards: the page stays");
+    down(r, Key::Glob); wait(r, 900); up(r, Key::Glob); ok(r.ui->mode() == Mode::Mixer, "DECK's key held to look at the cards: the page stays");
     down(r, Key::Glob); r.ui->turn(0, 1); up(r, Key::Glob); ok(r.ui->mode() == Mode::Mixer, "... and a knob turned meanwhile is not a tap");
     r.key(Key::Glob); r.key(Key::Right);
     ok(r.ui->mode() == Mode::Song, "DECK's SONG");

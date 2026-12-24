@@ -1,5 +1,5 @@
 // How the keys that are held and the eight knobs feel: the times and speeds behind Ui's keys (the bodies are in app/UiKeys.cpp). The key with a knob
-// printed on it, bottom left, changes what the knobs do; nine dots changes what the buttons do; three bars is OK; the double ring holds the cards and L the
+// printed on it, bottom left, changes what the knobs do; nine dots changes what the buttons do; three bars is OK; DECK's key holds the cards and L the
 // Grounds. Something used while a key is down made it a hold; nothing used, it was a tap. The times below are for a look that must not be a tap, and for
 // two keys that go down almost together.
 #pragma once

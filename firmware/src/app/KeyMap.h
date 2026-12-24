@@ -31,10 +31,10 @@ inline constexpr Cap kCaps[] = {
     {Key::Left, "\xE2\x97\x81", "left", "\xE2\x97\x81"}, {Key::Ok, GLYPH_OK, "bars", "three bars"}, {Key::Right, "\xE2\x96\xB7", "right", "\xE2\x96\xB7"},
     {Key::Copy, "C", "C", "C"}, {Key::Clear, GLYPH_RING, "ringS", "small ring"}, {Key::Paste, "P", "P", "P"},
     {Key::Mute, "M", "M", "M (left)", "LEFT"}, {Key::Fill, "F", "F", "F (left)", "LEFT"}, {Key::StepK, "S", "S", "S (left)", "LEFT"},
-    {Key::File, "F", "F", "F (top right row)", "TOP"}, {Key::PartK, "D", "D", "D"}, {Key::Mixer, "M", "M", "M (top right row)", "TOP"},
+    {Key::File, "F", "F", "F (top right row)", "TOP"}, {Key::PartK, "D", "D", "D"}, {Key::Glob, "M", "M", "M (top right row)", "TOP"},
     {Key::Osc1, "\xEE\x80\x81", "sine", "sine wave"}, {Key::Osc2, "\xEE\x80\x82", "fork", "tuning fork"}, {Key::Sub, "\xEE\x80\x83", "sub", "ring between dots"},
     {Key::Flt1, "\xEE\x80\x84", "lp", "curve (left)", "LEFT"}, {Key::Flt2, "\xEE\x80\x84", "lp", "curve (middle)", "MIDDLE"}, {Key::Grit, "\xEE\x80\x85", "sliders", "two sliders"},
-    {Key::Amp, "\xEE\x80\x86", "tgt1", "ring with a dot (left)", "LEFT"}, {Key::ModK, "\xEE\x80\x86", "tgt1", "ring with a dot (middle)", "MIDDLE"}, {Key::Glob, "\xEE\x80\x87", "tgt2", "double ring"},
+    {Key::Amp, "\xEE\x80\x86", "tgt1", "ring with a dot (left)", "LEFT"}, {Key::ModK, "\xEE\x80\x86", "tgt1", "ring with a dot (middle)", "MIDDLE"}, {Key::Mixer, "\xEE\x80\x87", "tgt2", "double ring"},
     {Key::Lane, "L", "L", "L"}, {Key::Info, "I", "I", "I"}, {Key::SongK, "S", "S", "S (right)", "RIGHT"}, {Key::Shift, GLYPH_SHIFT, "grid", "nine dots"},
     {Key::Spare, "\xEE\x80\x89", "power", "ring with a line"},
 };
