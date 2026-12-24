@@ -271,6 +271,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         }
         // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
         if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's HAND: the lane keys are the hand (design 13.2)
+        if (ui.onChords()) keys.add(GLYPH_DOT "KEYS: CHORDS");
         if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteKeys() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);

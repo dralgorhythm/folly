@@ -1,0 +1,1 @@
+| 2026-12-24 | HARMONY and HAND, #1722 | Screens `harmony`, `harmony_turn` (the strip says KEYS: CHORDS), `deck-table`, `deck-table-mint` (SWING, ENERGY and MAIN on the top knobs) | HARMONY's lane keys play its chords with nothing held, and HAND has HOME's knobs beside the cards | Jordan, picking both on a card |

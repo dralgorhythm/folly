@@ -214,6 +214,7 @@ class Ui : public Panel, public ViewSource {
     int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
+    bool onChords() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::HARMONY; }   // HARMONY is on screen: the lane keys are chords, as with I held
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's HAND face is on screen: the lane keys are the hand's cards
     bool onSong() const { return ps.mode == Mode::Song && deckFace_ != kDeckTable; }   // SONG or CHANGES: the same page (modes/RowMode.h)
     bool onChanges() const { return ps.mode == Mode::Song && deckFace_ == kDeckChanges; }

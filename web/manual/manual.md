@@ -273,7 +273,7 @@ It works on worlds and on your own steps, so one key makes a break or a build ou
 
 - {{key:SHIFT}} with {{key:FACE BACK}} or {{key:FACE ON}} picks a slot. {{key:LANE UP}} and {{key:LANE DOWN}} change its chord. {{key:OK}} borrows the chord from the parallel key, which is where the sad ones come from.
 - {{key:SHIFT}} with {{key:OK}} turns the turnaround on. The last bar of a held {{key:FILL}} then plays the fifth chord, and the bar line comes home.
-- **Hold** {{key:INFO}} on any page and the lane keys play chords: 1 to 7 are the chords of the key, 8 is the last one again, 9 and 10 move the key. They land on the bar, or at once with {{key:SHIFT}}, and stay until the Ground's next chord.
+- **Hold** {{key:INFO}} on any page and the lane keys play chords: 1 to 7 are the chords of the key, 8 is the last one again, 9 and 10 move the key. They land on the bar, or at once with {{key:SHIFT}}, and stay until the Ground's next chord. On `HARMONY` itself they do the same with nothing held. While the song is stopped, a chord goes into the picked slot and the next slot is picked.
 
 ### What a lane follows
 {{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. `BASE` sets where in the key or chord the lane sits, and `ROOT` which octave, a click each.
@@ -557,6 +557,7 @@ The demo comes with a hand of cards. Tap {{key:DECK}} and its first page, `HAND`
 
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a place in the hand, and {{knob:DECK/CARD}} chooses the card that sits there.
 - The lane keys play the cards here with nothing held. {{key:OK}} plays the one you picked. With {{key:SHIFT}}, either way, a card lands at once.
+- `SWING`, `ENERGY` and `MAIN` are on the top knobs, where HOME has them. A card that moved one of them takes back only its own part when it lifts.
 - {{key:CLEAR}} takes the picked card out of the hand.
 
 ### Make a card

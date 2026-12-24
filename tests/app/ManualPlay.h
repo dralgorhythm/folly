@@ -723,6 +723,9 @@ void readHarmony() {
     r.bars(2); chord(8, false); r.bars(1); r.is(r.tp.chordDegree == 5, "8 is the last one again");
     const int key = r.pj->key;
     chord(9, false); r.bars(1); r.is(r.pj->key != key, "9 moves the key"); chord(10, false); r.bars(1); r.is(r.pj->key == key, "10 back");
+    r.at("do the same with nothing held");
+    r.press("INFO"); r.bars(1); const int lane = r.ui->sel(); r.lane(3); r.bars(1); r.is(r.tp.chordDegree == 2 && r.ui->sel() == lane, "a chord from the page, and the lane stays picked");
+    r.press("STOP"); const int slot = r.ui->harmonySlot(); r.lane(6); r.is(p.slots[slot].degree == 5 && r.ui->harmonySlot() != slot, "stopped: into the slot, and on to the next"); r.press("UNDO"); r.press("PLAY");
     r.at("says how a lane listens");
     r.press("SOURCE"); r.face(1);
     for (const char* s : {"FREE", "KEY", "CHORD", "AUTO"}) r.turnTo("PITCH", s, s[0] == 'F' ? -1 : 1);
