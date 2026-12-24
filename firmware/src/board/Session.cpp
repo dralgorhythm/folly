@@ -214,6 +214,32 @@ const SessionRun kK12C[] = {   // DBOY_FILL_LOAD: how slow the pages get
     {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
 };
+// K13: up to four builds of one commit. K13 is DBOY_PACKED_SOUND, by hand first; K13B is main as it is, the same runs, and what the others are held against;
+// K13C is DBOY_PLATE_FETCH and K13D is DBOY_PACKED_PANEL, each with the runs its question needs. Last the release, as on K12.
+const SessionRun kK13[] = {
+    {"play by hand", 520, SessionScene::Kept, 1, LoadByHand, 3600, 4000},
+    {"demo full gov", 520, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
+    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
+    {"voices gov", 520, SessionScene::StressVoices, 1, LoadNone, 60, 4000},
+    {"every engine gov", 520, SessionScene::Engines, 1, LoadNone, 60, 4000},   // STRING, GRAIN and the sampler, which no Starter has together
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"vending gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Vending},
+    {"mirror gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
+    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},
+    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
+    {"reverbs", 520, SessionScene::Stress, 1, LoadNone, 200, 4000, FxFull, SessionParts::Reverbs},
+    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
+    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
+};
+const SessionRun kK13C[] = {
+    {"reverbs", 520, SessionScene::Stress, 1, LoadNone, 200, 4000, FxFull, SessionParts::Reverbs},
+};
+const SessionRun kK13D[] = {
+    {"demo full gov", 520, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
+    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
+    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
+    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
+};
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
 // A card that compares builds of one commit: the first, then up to three more, each the same runs without the hands.
@@ -221,6 +247,7 @@ struct Table { const char* id; const SessionRun* runs; int count; const char* th
 #define DBOY_BUILDS(id, t) DBOY_NEXT_BUILD(id "A", t, id "B"), DBOY_NEXT_BUILD(id "B", t, id "C"), DBOY_NEXT_BUILD(id "C", t, nullptr), {id, t, (int)(sizeof(t) / sizeof(t[0])), id "A"}
 const Table kTables[] = {DBOY_BUILDS("K10", kK10), DBOY_BUILDS("K11", kK11),
                          DBOY_TABLE("K12B", kK12B, "K12C"), DBOY_TABLE("K12C", kK12C, "PLAY"), DBOY_TABLE("K12", kK12, "K12B"),   // (before K1: a name is found by how it begins)
+                         DBOY_NEXT_BUILD("K13B", kK13, "K13C"), DBOY_TABLE("K13C", kK13C, "K13D"), DBOY_TABLE("K13D", kK13D, "PLAY"), DBOY_TABLE("K13", kK13, "K13B"),
                          DBOY_TABLE("K9", kK9), DBOY_TABLE("K8", kK8), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};
 const Table* gTable = &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1];   // K0

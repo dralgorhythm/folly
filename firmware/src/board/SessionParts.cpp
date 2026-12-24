@@ -10,6 +10,7 @@
 #include "engines/Prism.h"
 #include "board/SessionViews.h"
 #include "engines/Registry.h"
+#include "fx/FxReverb.h"
 
 namespace board {
 namespace {
@@ -59,6 +60,12 @@ template <int Model> void reverbSize(Panel& p) {   // MIX, send B's page: SIZE i
     play(p);
 }
 void sweepFirst(Panel& p, int n) { sweep(p, 0, n); }
+template <int Model> void reverb(Panel& p) { app::setFxModel(p.pj.fx, app::FX_REVERB, Model); play(p); }
+void stopAndPlay(Panel& p, int n) { if (n % 2) play(p); else stop(p); }   // the tail rings on alone, then the mix comes back over it
+void nextReverb(Panel& p, int n) {   // the three that share one memory, one after another while it plays
+    constexpr int kModels[] = {fx::FxReverb::PLATE, fx::FxReverb::ROOM, fx::FxReverb::CLOUD};
+    app::setFxModel(p.pj.fx, app::FX_REVERB, kModels[n % (int)(sizeof(kModels) / sizeof(kModels[0]))]);
+}
 void tape(Panel& p) {
     p.pj.fx.punch[app::kPunchModel] = 2;   // count-ok: TAPE, by its place in the list
     page(p, app::Key::Mixer);
@@ -164,6 +171,7 @@ constexpr Part kSongs[] = {
     {"TWO WEATHERS", kSongSecs, [](Panel& p) { song(p, "TWO WEATHERS"); }, fillHalf, 1000},
     {"RUSH HOUR", kSongSecs, [](Panel& p) { song(p, "RUSH HOUR"); }, fillHalf, 1000},
     {"FAULT LINE", kSongSecs, [](Panel& p) { song(p, "FAULT LINE"); }, fillHalf, 1000},
+    {"SUNDAY RADIO", kSongSecs, [](Panel& p) { song(p, "SUNDAY RADIO"); }, fillHalf, 1000},
 };
 constexpr Part kChords[] = {
     {"1 LANE", 20, lanes<1>}, {"2 LANES", 20, lanes<2>}, {"3 LANES", 20, lanes<3>}, {"4 LANES", 20, lanes<4>}, {"5 LANES", 20, lanes<5>}, {"6 LANES", 20, lanes<6>},
@@ -241,9 +249,18 @@ constexpr Part kTwelve[] = {
     {"MIRROR BALL", 30, [](Panel& p) { twelve(p, "MIRROR BALL"); }},
     {"KITE SEASON", 30, [](Panel& p) { twelve(p, "KITE SEASON"); }},
 };
+// #1599: the reverbs whose long lines are in SDRAM, on the full mix
+constexpr Part kReverbs[] = {
+    {"PLATE", 30, reverb<fx::FxReverb::PLATE>},
+    {"PLATE, STOP AND PLAY", 15, reverb<fx::FxReverb::PLATE>, stopAndPlay, 4000},
+    {"ROOM", 30, reverb<fx::FxReverb::ROOM>},
+    {"CLOUD", 30, reverb<fx::FxReverb::CLOUD>},
+    {"PLATE SIZE", 20, reverbSize<fx::FxReverb::PLATE>, sweepFirst, 80},
+    {"PLATE, ROOM, CLOUD", 23, reverb<fx::FxReverb::PLATE>, nextReverb, 2000},
+};
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs)};   // by PartTour::Kind
 
 }  // namespace
 
