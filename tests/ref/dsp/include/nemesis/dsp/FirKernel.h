@@ -24,7 +24,9 @@ namespace nemesis::dsp::fir
         double acc = 0.0;
         const int u = unfusedEnd (taps);
         {
+#ifdef __clang__
 #pragma clang fp contract(off)
+#endif
             for (int j = 0; j < u; ++j)
                 acc = acc + c[j] * newest[-j];
         }

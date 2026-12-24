@@ -17,6 +17,11 @@ endif()
 # A function and a table a section each, so that a program can be linked without what it cannot reach (card_kit and preset_lab, below)
 add_compile_options(-ffunction-sections -fdata-sections)
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/../firmware/cmake/warnings.cmake)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    add_compile_options(${DBOY_CLEARED})
+endif()
+
 # Hardware-independent firmware code, tested on the host. Run: ctest --test-dir build
 enable_testing()
 

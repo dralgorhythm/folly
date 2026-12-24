@@ -867,7 +867,7 @@ void readMovers() {
     r.turn("TO PAN", 10); r.is(moverSlot(m(2).source) == 0 && m(2).target == MTGT_PAN, "the lane's world pans it");
     r.turn("TO REVERB", 10); r.is(m(3).source == MSRC_VEL && m(3).target == MTGT_SEND_B, "a hard hit goes further");
     r.turn("TO REVERB", -20); r.is(m(3).depth < 0, "either direction");
-    r.turn("RATE", 2); r.is(m(0).rate > 0 && m(0).rate < core::kTicksPerBar, "in time with the song"); r.turn("RATE", 30); r.is(m(0).rate < 0, "then Hz");
+    r.turn("RATE", 2); r.is(m(0).rate > 0 && m(0).rate < (int)core::kTicksPerBar, "in time with the song"); r.turn("RATE", 30); r.is(m(0).rate < 0, "then Hz");
     r.at("opens the one you turned last");
     r.press("FACE ON"); r.is(r.ui->movers().face() == MoversMode::ONE && r.ui->movers().picked() == 0, "it opens");
     r.turn("TO", 2); r.is(m(0).target == MTGT_PAN, "TO is what it moves");

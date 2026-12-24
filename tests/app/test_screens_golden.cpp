@@ -257,7 +257,7 @@ int main() {
             for (int x = 0; x < gfx::kWidth; ++x)
                 if (g[(size_t)y * gfx::kWidth + x] != ref[(size_t)y * gfx::kWidth + x]) {
                     ++wrong;
-                    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                    x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y);
                 }
         const auto it = want.find(name);
         if (wrong) {
