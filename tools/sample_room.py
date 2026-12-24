@@ -96,7 +96,7 @@ def start_up(elf):
     except u.UcError as e:
         why = f" ({e})"
     pc = mu.reg_read(r.UC_ARM_REG_PC) & ~1
-    packed = [at for at, n in syms if n == "_siitcm"]   # the packed code's region ends the SDRAM: a power of two, and the heap stops where it starts
+    packed = [at for at, n in syms if n == "_siitcm"]   # the packed part ends the SDRAM, and the heap stops where it starts
     heap = (packed[0] if packed and packed[0] > SDRAM else SDRAM + SDRAM_BYTES) - SDRAM
     return spends[-1][0] if spends else 0, heap, spends, "" if pc == end else named(pc) + why
 

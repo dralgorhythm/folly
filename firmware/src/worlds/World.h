@@ -115,7 +115,7 @@ struct FaceIn {
     const gfx::Backdrop* cast;                // the world's own sheet of figures (gfx/Cast.h), or null
     uint32_t       hears;                     // the colour of the lane it hears, 0: none
 #if DBOY_RIDE
-    uint8_t        loud = 0;                  // how loud the lanes that ride it are now: 255 as one is struck, 0 a quarter of a second later
+    uint8_t        loud = 0;                  // how lately a lane that rides it was struck, whatever its level: 255 as it is, 0 a quarter of a second later
     bool           plays = false;             // the transport runs (stopped, the state is as STOP left it)
 #endif
 };

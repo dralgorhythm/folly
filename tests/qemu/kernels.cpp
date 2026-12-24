@@ -33,6 +33,7 @@
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "audio/WaveBanks.h"
+#include "engines/Bow.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
@@ -306,7 +307,7 @@ struct EngineLane {
     const engines::EngineDesc* d = nullptr;
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[cap::kVoiceBytes];
-    alignas(16) unsigned char arena[engines::string::kArenaBytes > 64 ? engines::string::kArenaBytes : 64];   // the largest arena a registered engine or host row asks for
+    alignas(16) unsigned char arena[engines::string::kArenaBytes];   // the largest arena a registered engine or host row asks for
     engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
     engines::ModIn mod{};
     int blocks = 0;
@@ -1587,6 +1588,9 @@ const Kernel kKernels[] = {
     {"engine.modal.bend", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "BELL")); }, [] { lane.bendBlock(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "TOM")); }, [] { lane.block(); }},
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::presetValues(engines::string::kDesc, "PIPE")); }, [] { lane.block(); }},
+#if DBOY_BOW
+    {"engine.bow", [] { lane.prepare(engines::bow::kDesc, engines::presetValues(engines::bow::kDesc, "CELLO")); }, [] { lane.block(); }},
+#endif
     {"engine.grain", [] { grainPrepare(false); }, [] { lane.block(); }},
     {"engine.grain.shed", [] { grainPrepare(true); }, [] { lane.block(); }},
     {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "SAW BASS")); }, [] { lane.block(); }},

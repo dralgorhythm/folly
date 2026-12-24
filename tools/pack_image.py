@@ -6,7 +6,7 @@ only the main loop runs) behind the firmware image, and checks it.
     tools/pack_image.py ELF --check    fails when an interrupt can reach packed code or a packed table (it may cut in before the unpacking, and must not
                                        wait for SDRAM), or a static constructor or what main() calls before the unpacking can, or when those call a function that runs from ITCM (it is packed too, and copied there), when
                                        packed code is called through a pointer that CALLED does not explain, and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
-                                       but what the linker made (needs `pip install unicorn`). Fails too when more than HELD_MOST bytes of packed code can run while the audio
+                                       but what the linker made, or the memory protection unit does not guard exactly that part (needs `pip install unicorn`). Fails too when more than HELD_MOST bytes of packed code can run while the audio
                                        is held once (app::AudioHold), and names it. Warns when its part of the SDRAM is nearly full
 
 The packed form: a CRC-32, then LZMA (Python's own, no header). memory/Packed.cpp is the other end: change both or neither.
@@ -20,7 +20,8 @@ EARLY = r"^_GLOBAL__sub_I_|(IRQHandler|Fault_Handler|NMI_Handler|SysTick_Handler
 BEFORE = r"^_GLOBAL__sub_I_|^(Reset|\w+Fault|NMI|SVC|DebugMon|PendSV|SysTick)_Handler$|^Error_Handler$"   # what else runs, or can, while ITCM is still empty
 UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
-NEARLY_FULL = 0.9    # of PACKED_BYTES: every new text goes there, and past its end nothing links
+NEARLY_FULL = 32768  # bytes left of PACKED_BYTES: every new text goes there, and past its end nothing links
+SDRAM_END, MPU_RBAR, MPU_RASR = 0xC1000000, 0xE000ED9C, 0xE000EDA0
 STUCK = 60_000_000   # microseconds the emulated unpacking may take (3 s on a slow machine)
 HELD_MOST = 2400     # bytes of packed code one AudioHold may run: at a cold cache 75 lines of 32 B, 130 cycles each from SDRAM and 60 from flash
                      # (tools/board_cost.py), so the audio waits 10 us longer than it did in flash, 1.4% of a block. What holds it for every frame
@@ -269,7 +270,7 @@ def named(elf):
 
 
 def unpacked(elf):
-    """(what the firmware's own unpacking leaves in SDRAM, nothing if ITCM has something else; instructions it took)"""
+    """(what the firmware's own unpacking leaves in SDRAM, nothing if ITCM has something else; instructions it took; the two registers of the MPU region it sets last)"""
     import unicorn as u
     from unicorn import arm_const as r
     at = symbols(elf)
@@ -288,17 +289,29 @@ def unpacked(elf):
     mu.reg_write(r.UC_ARM_REG_LR, back | 1)
     mu.emu_start(at[UNPACK] | 1, back, timeout=STUCK)
     if mu.reg_read(r.UC_ARM_REG_PC) != back:
-        return b"", ran[0]
+        return b"", ran[0], (0, 0)
     got, itcm = bytes(mu.mem_read(at["_siitcm"], at["_epacked"] - at["_siitcm"])), bytes(mu.mem_read(at["_sitcm"], at["_eitcm"] - at["_sitcm"]))
-    return got if got.startswith(itcm) else b"", ran[0]
+    return got if got.startswith(itcm) else b"", ran[0], tuple(struct.unpack("<I", mu.mem_read(a, 4))[0] for a in (MPU_RBAR, MPU_RASR))
+
+
+def sealed(rbar, rasr):
+    """[start, end) of what an MPU region covers read-only (ARMv7-M, B3.5): its size is a power of two, and a bit each switches its eighths off. None if it is off or can be written"""
+    if not rasr & 1 or rasr >> 24 & 7 not in (5, 6, 7):
+        return None
+    size = 2 << (rasr >> 1 & 31)
+    on = [n for n in range(8) if not rasr >> 8 + n & 1]
+    if not on or on != list(range(on[0], on[-1] + 1)):
+        return None
+    base = rbar & -size & 0xFFFFFFFF
+    return base + on[0] * size // 8, base + (on[-1] + 1) * size // 8
 
 
 def check(elf):
     at = symbols(elf)
     used, room = at["_epacked"] - at["_siitcm"], at["PACKED_BYTES"]
     print(f"packed: {used} B of the {room} B kept for it in SDRAM ({used / room:.0%})")
-    if used > NEARLY_FULL * room:
-        print("::warning::What is unpacked to SDRAM nearly fills its part: double PACKED_BYTES in firmware/CMakeLists.txt before it stops linking")
+    if room - used < NEARLY_FULL:
+        print(f"::warning::What is unpacked to SDRAM has {room - used} B left in its part: give it the next eighth (PACKED_BYTES in firmware/CMakeLists.txt) before it stops linking. The samples pay")
     early = itcm_early(elf)
     for way in early:
         print("FAIL a function in ITCM, or what starts a transfer whose callback runs there, can be called before the code is there (memory::unpack() copies it): " + " -> ".join(n[:60] for n in way))
@@ -345,7 +358,13 @@ def check(elf):
         ci = "GITHUB_ACTIONS" in os.environ
         print("FAIL unicorn is not installed" if ci else "packed: its unpacking is NOT CHECKED here, unicorn is not installed (CI's ARM job checks it)")
         return int(ci)
-    got, ran = unpacked(elf)
+    got, ran, region = unpacked(elf)
+    kept = SDRAM_END - at["PACKED_BYTES"], SDRAM_END
+    if got and (at["_siitcm"], sealed(*region)) != (kept[0], kept):   # (the heap ends where they start: memory/SdramHeap.cpp)
+        covers = sealed(*region)
+        print(f"FAIL the packed part is {kept[0]:#x} to {kept[1]:#x}, and what the memory protection unit keeps from being written is "
+              + (f"{covers[0]:#x} to {covers[1]:#x}" if covers else "nothing") + " (memory/Mpu.cpp, mpuSealPacked)")
+        return 1
     if got != content(elf):
         print("FAIL the firmware's unpacking (memory/Packed.cpp) does not give back what the linker made")
         return 1

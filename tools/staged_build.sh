@@ -12,6 +12,7 @@ mkdir -p "$out"
 if cmake -S firmware -B "$out" -DDBOY_FLASH_KB=1152 $(printf -- '-D%s=ON ' $on) > "$out/log" 2>&1 && cmake --build "$out" -j"$(getconf _NPROCESSORS_ONLN)" >> "$out/log" 2>&1; then
     echo "staged options: all $(echo "$on" | wc -l) on, builds: $(($(wc -c < "$out/dboy_cathode.bin") / 1024)) KB, where the board has 896 (it need not fit)"
     python3 tools/pack_image.py "$out/dboy_cathode.elf" --check
+    python3 tools/itcm_cover.py "$out/dboy_cathode.elf" --check   # DBOY_SMALL_SOUND's own ITCM list, which no other build links with
 else
     grep -E -A6 "error|undefined reference|overflowed|multiple definition" "$out/log" | head -60 || tail -40 "$out/log"
     echo "FAIL staged options: the firmware does not build with all of them on (tools/staged_build.sh): $(echo $on)"
