@@ -432,7 +432,7 @@ void resolverPrepare() {
 }
 void resolverNote() {
     audio::sounds::synthPages(resolverProject, 0)[app::PG_FLT1][1] = (int16_t)(resolverTurn++ & 127);
-    resolver.recompose(audio::Resolver::kSounds, 1u);   // (told whose: Instrument::watch)
+    resolver.recompose();
     resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
 }
 
@@ -522,7 +522,6 @@ audio::Instrument* stressInstrument(app::Transport& tp) {   // the scene from th
     return inst;
 }
 void stressBlock() {
-    stress->watch();
     stress->prebuild();
     stress->beginBlock();
     stress->render(outL, outR, kBlock);
@@ -635,7 +634,6 @@ void voicesPrepare() {
     voicesTp.playGen = 1;
 }
 void voicesBlock() {
-    voices->watch();
     voices->prebuild();
     voices->beginBlock();
     voices->render(outL, outR, kBlock);
@@ -673,7 +671,6 @@ void kitBlock() {
         kitTp.kit.posted = 1;
         kitTp.landings.push(core::Landing{core::LandKind::KitSwap, core::LandGrid::Step, 0, 0, 1});
     }
-    kitInst->watch();
     kitInst->prebuild();
     kitInst->beginBlock();
     kitInst->render(outL, outR, kBlock);
@@ -712,7 +709,6 @@ void songKitPrepare() {
     songKitTp.playGen = 1;
 }
 void songKitBlock() {
-    songKitInst->watch();
     songKitInst->prebuild();
     songKitInst->beginBlock();
     songKitInst->render(outL, outR, kBlock);
@@ -755,7 +751,6 @@ void songBlock() {
         songTp.rowNext = app::RowNext::Loop;
         songTp.rowNextAt = (uint8_t)app::kGrounds;
     }
-    songInst->watch();
     songInst->prebuild();
     songInst->beginBlock();
     songInst->render(outL, outR, kBlock);
@@ -799,7 +794,6 @@ void replayPrepare() {
     cardScene(app::kMintBase);
 }
 void cardBlock() {
-    cardInst->watch();
     cardInst->prebuild();
     cardInst->beginBlock();
     cardInst->render(outL, outR, kBlock);
@@ -839,7 +833,6 @@ void knobsPrepare() {
     knobsTp.playGen = knobsTp.playGen + 1;
 }
 void knobsBlock() {
-    knobsInst->watch();
     knobsInst->prebuild();
     knobsInst->beginBlock();
     knobsInst->render(outL, outR, kBlock);
@@ -919,7 +912,6 @@ void retuneBlock() {
         for (app::Sound& so : knobsPj.sounds)
             if (so.engine == core::unit::Modal)
                 for (int p = 0; p < engines::modal::kDesc.nParams; ++p) so.params[p] = (int16_t)retuneDraw(engines::modal::kDesc.params[p]);
-    retuned->watch();
     retuned->prebuild();
     const uint32_t from = HoldClock::ticks();
     retuned->beginBlock();
