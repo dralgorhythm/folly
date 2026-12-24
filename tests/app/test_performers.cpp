@@ -489,7 +489,7 @@ void savedMidGlide() {
     t.e[1] = TempEdit{kTempVoid, 0, 2, 1};   // (one a new sound made void meanwhile: nothing to glide)
     t.n = 2;   // count-ok: the two above
     column.depth = (int16_t)(home + 500);
-    t.posted = (uint8_t)(t.posted + 1);
+    tempLetGo(*r.pj, t);
     r.tp.landings.push(core::Landing{core::LandKind::TempRelease, core::LandGrid::Step, 1, 0, t.posted});
     for (int b = 0; b < 400 && (tempPending(t) || column.depth > home + 400); ++b) run(r, 1);
     ok(!tempPending(t) && t.gliding && column.depth > home, "a GLIDE is on its way");

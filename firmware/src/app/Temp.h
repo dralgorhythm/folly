@@ -101,6 +101,13 @@ inline bool tempByHand(const TempLog& t) { return t.held && !t.pedal; }
 inline bool tempLeaves(const TempLog& t) { return t.pedal || (!t.held && tempPending(t)); }
 inline bool tempMine(const Project& pj, const TempLog& t, const TempEdit& e) { return e.off != kTempVoid && (!tempLeaves(t) || tempGet(pj, e) == e.put); }
 
+// The hold ends and its release is posted: what the values are now is TEMP's, and what is written after this is not. The audio held.
+inline void tempLetGo(const Project& pj, TempLog& t) {
+    for (int i = 0; i < t.n; ++i) if (t.e[i].off != kTempVoid) t.e[i].put = (int16_t)tempGet(pj, t.e[i]);
+    t.held = 0;
+    t.posted = (uint8_t)(t.posted + 1);
+}
+
 // What is away goes home in `pj`: all of it, or once a GLIDE has landed what still glides. The log stays as it is.
 DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
     const bool all = tempAway(t);
@@ -518,13 +525,11 @@ class Temp {
 
     // TEMP up. Returns the landing to post (playing), or false: nothing to land, or stopped (the caller writes home now with home()).
     bool release(const Project& pj, core::Landing& out) {
+        if (!log_.n) { log_.held = 0; return false; }
         {
             const AudioHold hold(engine_);
-            for (int i = 0; i < log_.n; ++i) if (log_.e[i].off != kTempVoid) log_.e[i].put = (int16_t)tempGet(pj, log_.e[i]);
+            tempLetGo(pj, log_);
         }
-        log_.held = 0;
-        if (!log_.n) return false;
-        log_.posted = (uint8_t)(log_.posted + 1);
         out = core::Landing{core::LandKind::TempRelease, tempGrid(pj.tempLand), (uint8_t)(pj.tempRelease == TEMP_GLIDE), 0, log_.posted};
         return true;
     }

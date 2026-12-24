@@ -4179,8 +4179,7 @@ static void testTempInTake(SampleLib* lib) {
                 while (r.tp.gstep < line - 1) r.run(1);
                 r.run(8);
                 if (how == Live) {
-                    t.held = 0;
-                    t.posted = (uint8_t)(t.posted + 1);
+                    tempLetGo(pj, t);
                     r.tp.landings.push(core::Landing{core::LandKind::TempRelease, core::LandGrid::Step, 0, 0, t.posted});
                 }
                 while (r.tp.gstep < line + 6) r.run(1);
