@@ -54,6 +54,15 @@
     */src/audio/Instrument.cpp.*(.text._ZN5audio10Instrument4init*)
     */src/fx/FxSection.cpp.*(.text._ZN2fx9FxSection4init*)
     */Oversampler.cpp.*(.text._ZN7nemesis3dsp11Oversampler7prepare*)
+    /* What the effects, the sampler and the lanes are set up with, once at start. */
+    */src/fx/*(.text._ZN2fx*7prepareEf .text._ZN2fx*7prepareEfPsi)
+    */ReverbCore.cpp.*(.text._ZN7nemesis3dsp10ReverbCore7prepare* .text._ZN7nemesis3dsp10ReverbCore7Allpass7prepare*)
+    */src/audio/Sampler.cpp.*(.text._ZN5audio7Sampler4init* .text._ZN5audio11SamplerPool4init*)
+    */src/audio/EngineLanes.cpp.*(.text._ZN5audio11EngineLanes4init*)
+    */src/fx/lane/*(.text._ZN2fx4lane*4initE*)
+    /* FINDS and the knock: they look at what the player did, once a pass of the main loop. */
+    */src/app/Finds.cpp.*(.text .text.* .rodata.*9kFindRowsE)
+    */src/app/Knock.cpp.*(.text .text.*)
     */src/board/Diag.cpp.*(.text._ZN5board10formatDiag* .text._ZN5board8showDiag* .text._ZN5board10knobReport* .text._ZN5board13writeDiagFile*)
     /* What a page's knobs say, and what one press or the start-up runs. Passed on K12. Not Undo.cpp, Starters.cpp, Take.cpp or CardTable::trade:
        nearly all of each runs while the audio is held (undo alone 5.5 KB). */
