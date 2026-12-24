@@ -12,6 +12,7 @@
 #include "app/Panel.h"
 #include "app/ProjectMark.h"
 #include "app/QuickTurn.h"
+#include "app/KeyHolds.h"
 #include "app/KnobHand.h"
 #include "app/Take.h"
 #include "app/Temp.h"
@@ -393,30 +394,8 @@ class Ui : public Panel, public ViewSource {
         holds_.verbUsed = true;
         if (holds_.borrow != Key::Count && clock_.nowMs() - holds_.borrowAt >= feel::kGroundsMs) holds_.borrowUsed = true;   // (sooner: a key rolled onto a quick tap)
     }
-    struct Spot {                             // a page as it was: its face, the lock that was open (the step cursor stays where the player left it)
-        Mode mode = Mode::Play;
-        int page = 0, face = 0, sel = 0, lockPat = 0, lockIdx = 0;
-        bool lock = false;
-    };
-    struct KeyHolds {
-        uint32_t knobAt = 0, groundsAt = 0, deckAt = 0;
-        int page = 0, soundPage = 0;      // where the knob key went down; the page L left
-        Mode mode = Mode::Play;
-        bool used = false, opened = false;   // something else was touched while the knob key was down; it opened the level above
-        bool grounds = false, homeWaits = false, typed = false, shown = false;   // L is held; HOME comes when it is let go; a Ground was chosen
-        Spot back, from, fromBack;           // where a page key goes back to; what a held page key covers
-        Key borrow = Key::Count, verb = Key::Count;   // a page key held that opened its page; C, P, the small ring or the dot held
-        bool borrowUsed = false, verbUsed = false, onLane = false;   // something was used meanwhile; the verb works on a lane key's lane now
-        uint32_t borrowAt = 0, groundAt = 0;
-        int8_t rolled = -1;                  // a lane key that went down right after L, C, P, the small ring or the dot
-        int8_t spent = -1;                   // the knob that was turning when a borrowed page went
-        uint32_t spentAt = 0, verbAt = 0;
-        bool verbDid = false;                // the held verb has worked on a lane
-        int8_t clearLane = -1;               // the lane the small ring cleared last
-        uint8_t homed = 0;                   // the knobs put back to their start in this hold, a bit each
-        bool groundAsked = false;
-        int groundAsk = 0;                   // ... which
-    } holds_;
+    using Spot = PageSpot;
+    KeyHolds holds_;   // what is held and what it has done (app/KeyHolds.h)
     bool levelAbove() const;
     bool levelOpen() const;
     void openLevel(bool on);
