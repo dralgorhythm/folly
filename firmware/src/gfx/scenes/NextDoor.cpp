@@ -238,6 +238,7 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         if (!flute) limb(cv, off(a, way, 0.86f * n), end, 6.0f * wide, 18.0f * wide, dark);
         limb(cv, a, off(a, way, 6.0f), 2.0f, 3.0f, 0xc89068);   // where her lips are
         line(cv, off(off(a, way, 15.0f), across, -3.0f), off(off(end, way, -6.0f), across, -4.0f * wide), shine);
+        if (dropped < 0.1f) for (int k = -1; k < 2; ++k) { const Dot d = off(off(stop, way, 6.0f * (float)k), across, -1.0f); limb(cv, d, d, 4.0f, 4.0f, k ? kSkin : 0xd89474); }   // count-ok: the far hand's fingers, over the wood
         reach(cv, cast, nearer, second, second);
         // the breath, in the lamp's own light: a band that comes apart as it goes, and is gone over the table. A flute's is one round wave, a reed's has its buzz on it
         const int x0 = nearest(end.x) / kPx * kPx + 9, cols = (684 - x0) / kPx;
