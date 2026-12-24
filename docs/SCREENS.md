@@ -40,4 +40,4 @@ table in Views.cpp.
 | PRISM | OSC, OSC 2, VOICE | FILTER, AMP, FILTER 2 | COLOUR, GRIT |
 | GRAIN | CLOUD | BODY | COLOUR |
 
-Screens: 42. Deepest key: 7 faces (soft ceiling 3).
+Screens: 44. Deepest key: 7 faces (soft ceiling 3).
