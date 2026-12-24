@@ -13,6 +13,7 @@
 #include "gfx/scenes/Scene.h"
 #include "views/WorldView.h"
 #include "worlds/Registry.h"
+#include "app/Staged.h"
 
 namespace gfx {
 

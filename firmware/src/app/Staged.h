@@ -1,0 +1,11 @@
+// The knock and FINDS, on or off: the one place that says so for a build that doesn't (the host tests; firmware/CMakeLists.txt always does).
+// A file with an #if on one of these includes this, or a header that does: without it the #if is quietly false.
+#pragma once
+
+#ifndef DBOY_KNOCK
+#define DBOY_KNOCK 0   // app/Knock.h, staged (docs/board_checks/knock.md)
+#endif
+#ifndef DBOY_FINDS
+#define DBOY_FINDS 0   // app/Finds.h, staged (docs/board_checks/finds.md)
+#endif
+#define DBOY_PORCH (DBOY_KNOCK && DBOY_FINDS)   // what the shore shows once everything is found: it takes both

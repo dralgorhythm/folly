@@ -1,4 +1,5 @@
 #include "gfx/KnockFace.h"
+#include "app/Staged.h"
 
 #if DBOY_KNOCK || DBOY_FINDS
 #include <math.h>

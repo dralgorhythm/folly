@@ -1,5 +1,6 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
+#include "app/Staged.h"
 
 #if DBOY_FINDS
 // The beach of FINDS: the sampler's, on another evening, seen from the dunes. Painted by tools/art/finds_beach.py

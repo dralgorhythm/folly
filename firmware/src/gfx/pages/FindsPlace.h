@@ -3,6 +3,7 @@
 #pragma once
 
 #include "gfx/pages/Page.h"
+#include "app/Staged.h"
 
 #if DBOY_FINDS
 #include "gfx/scenes/Shapes.h"

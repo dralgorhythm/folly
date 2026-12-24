@@ -7,6 +7,7 @@
 #include "app/Fmt.h"
 #include "app/Lean.h"
 #include "app/Params.h"
+#include "app/Staged.h"
 #include "app/Ui.h"
 #include "gfx/Canvas.h"
 #include "gfx/fonts/Fonts.h"
