@@ -205,6 +205,19 @@ static inline void pitchRead(const float* lineL, const float* lineR, int w, floa
     yr = r2 + g1 * (r1 - r2);
 }
 
+// Both sides' echoes, each from so far back, moving by so much a sample. What is older than the model that plays (`young` samples) is silent. One copy
+// for the five models that read this way: 1.2 KB
+struct Back { float d, s; };
+static __attribute__((noinline)) void readSides(const int16_t* rl, const int16_t* rr, int mask, int w, Back l, Back r, float young, float (*ys)[32], int m) {   // count-ok: run()'s piece
+    readLine16(rl, mask, w, l.d, l.s, ys[0], m);
+    readLine16(rr, mask, w, r.d, r.s, ys[1], m);
+    if (fmaxf(l.d, r.d) + (fmaxf(fabsf(l.s), fabsf(r.s)) + 1.0f) * (float)m < young) return;
+    for (int j = 0; j < m; ++j) {   // the model just changed: what was written before it is not this model's
+        if (l.d + l.s * (float)j + 1.0f >= young + (float)j) ys[0][j] = 0.0f;
+        if (r.d + r.s * (float)j + 1.0f >= young + (float)j) ys[1][j] = 0.0f;
+    }
+}
+
 template <int M>
 float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep) {
     float tl, tr;
@@ -272,13 +285,7 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
         } else {
             // (PITCH: the distances are already kPitchLag nearer; its cells' age is the read distance plus the lag)
             const float dl = dL0 + sl * (float)(i0 + 1), dr = dR0 + sr * (float)(i0 + 1);
-            readLine16(rl, mask, w, dl, sl, ys[0], m);
-            readLine16(rr, mask, w, dr, sr, ys[1], m);
-            const bool old = fmaxf(dl, dr) + (fmaxf(fabsf(sl), fabsf(sr)) + 1.0f) * (float)m + lag >= young;
-            for (int j = 0; old && j < m; ++j) {   // the model just changed: what was written before it is not this model's
-                if (dl + sl * (float)j + lag + 1.0f >= young + (float)j) ys[0][j] = 0.0f;
-                if (dr + sr * (float)j + lag + 1.0f >= young + (float)j) ys[1][j] = 0.0f;
-            }
+            readSides(rl, rr, mask, w, {dl, sl}, {dr, sr}, young - lag, ys, m);
         }
         const float *const xl = inL + i0, *const xr = inR + i0;
         float *const ol = outL + i0, *const oR = outR + i0;
