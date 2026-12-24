@@ -4,7 +4,7 @@ import os, re
 from collections import namedtuple
 
 SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "firmware", "src")
-Unit = namedtuple("Unit", "name id file staged flags")   # name: as the player reads it; id: its core::unit name; file: its source; flags: an engine's
+Unit = namedtuple("Unit", "name id file staged flags")   # name: as the player reads it; id: its core::unit name; file: its source; staged: the option its row waits for, or ""; flags: an engine's
 
 
 def units(folder):
@@ -13,16 +13,16 @@ def units(folder):
     with open(os.path.join(at, "Registry.cpp"), encoding="utf-8") as f:
         rows = re.search(r"kRows\[\] = \{(.*?)\n?\};", f.read(), re.S)
     files = {f[:-4].lower(): os.path.join(at, f) for f in os.listdir(at) if f.endswith(".cpp")}
-    out, staged = [], False
-    for m in re.finditer(r"^#(if|endif)|&(\w+)::kDesc", rows.group(1) if rows else "", re.M):
+    out, staged = [], ""
+    for m in re.finditer(r"^#(if|endif)\b *(\w*)|&(\w+)::kDesc", rows.group(1) if rows else "", re.M):
         if m[1]:
-            staged = m[1] == "if"
+            staged = m[2] if m[1] == "if" else ""
             continue
-        path = files.get(m[2])
+        path = files.get(m[3])
         text = open(path, encoding="utf-8").read() if path else ""
         desc = re.search(r'Desc kDesc\s*=\s*\{\s*(?:core::)?unit::(\w+),\s*"([^"]+)"(.*)', text, re.S)
         if not desc:
-            raise ValueError("%s/Registry.cpp: %s::kDesc was not read from %s" % (folder, m[2], path or "a file of its name"))
+            raise ValueError("%s/Registry.cpp: %s::kDesc was not read from %s" % (folder, m[3], path or "a file of its name"))
         flags = re.search(r"^\s*(k\w+(?: \| k\w+)*),$", desc[3], re.M) if folder == "engines" else None
         out.append(Unit(desc[2], desc[1], path, staged, frozenset(flags[1].split(" | ")) if flags else frozenset()))
     if not out:

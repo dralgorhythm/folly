@@ -52,22 +52,13 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
   (`MAIN_GREEN`) or its own parent (`HEAD^1`), never the moving `origin/main`, or a later merge makes an
   earlier commit's run falsely red. PRs use the base commit their merge ref was built on (`pull_request.base.sha`).
 - **Goldens of every kind** (screens, LCD stream, audio renders within stored tolerance, hit
-  lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose
-  with a manifest line: one new file `docs/manifest/<date>-<topic>.md` per PR (what, why, who
-  asked; see its README), so two PRs' lines never conflict. CI fails a golden change
-  with no line; the audit deputy reviews every line when a milestone closes.
+  lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose, with the reason in the pull request.
 - **Ledger.** `docs/LEDGER.md` holds a budget per owner per region. A floor not yet met is a
-  ratchet: the region may not get worse than `main`. Loosening a budget needs a manifest line.
-- **Slice report.** Every PR description states its delta: memory per region, instructions
-  per audio block per kernel (ARM build under QEMU `-icount`; host ns are recorded, never
-  gated), screen tiles per view, `count-ok` waivers, demo score. No delta, no merge.
-- **Two-sided lines.** Kernels rows (±3% by your own step, ±10% in all) and `ITCM hot bytes placed` (±512 B) fail when you are
-  *better* than the line too: a line that lags stops gating. Red for "under" or "rose" is not a
-  regression; lower or raise the line to the printed figure in the same PR (a tightening, no
-  manifest line). Peak rows also have an absolute ceiling (`## Kernel ceilings`): several legal
-  +3% PRs can't add up past it; raising one is a loosening. **Write only the
-  rows the gate refuses** (`tools/arm_check.py --seed` does), with a `docs/manifest/` entry when one goes up:
-  a smaller step is held against main's own count, so it lands on nobody, and a row left alone can't conflict.
+  ratchet: the region may not get worse than `main`. Loosening a budget takes a reason in the pull request,
+  beside the cost delta its template asks for (`tools/arm_check.py` prints it).
+- **Kernels rows** stop a kernel that got slower: more than 3% over its row by your own step, 10% in all, or past its absolute ceiling
+  (`## Kernel ceilings`). Make it cheaper, or write the row and say what it buys. A cheaper one is a warning, and `tools/arm_check.py --seed`
+  writes the rows your change moved; leave the others alone.
 
 ## Golden screen gate
 

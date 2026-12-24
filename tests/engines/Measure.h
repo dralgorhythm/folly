@@ -291,7 +291,7 @@ inline void checkGolden(const std::string& file, const std::vector<float>& x, do
 
 // Depth is a bias, not a gate (design section 11): an engine over cap::kFacesPerKey on a key, or with a kLive parameter off its key's first
 // face, prints a DEPTH line for the slice report and passes only with a row here. Each row is one sentence of reason; adding one needs a
-// change-manifest line.
+// reason in the pull request.
 struct DepthWaiver { const char* engine; const char* reason; };
 constexpr DepthWaiver kDepthWaivers[] = {
     {"CATHODE", "it keeps all 72 of its values (full fidelity, Jordan 2026-12-19), so GLOBAL is a fourth BODY face until its MIDI CH and CLOCK move to the project"},

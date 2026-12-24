@@ -9,7 +9,7 @@ summary page (no PR comment). Each CI tier prints its own section, so the report
                                                 the start-up in an emulated core (boot_check.py), what is unpacked to SDRAM (pack_image.py) the stack's depth (stack_check.py)
                                                 and the SDRAM left for the samples (sample_room.py)
 
-A no-op PR shows an empty delta: no lint finding, no golden or manifest line, every budget equal to its row. The gates
+A no-op PR shows an empty delta: no lint finding, every budget equal to its row. The gates
 live in their own tools and tests (mem_ratchet.py, qemu_kernels.py, screen_budget_test);
 this gathers their output and exits non-zero when one of the gates it ran failed, so the CI step is gate and report at once.
 """

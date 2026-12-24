@@ -204,17 +204,17 @@ def main_counts():
 def refused(n, stored, was=None):
     """Whether this change has to write the kernel's ledger row: it is past GROWTH of the row by this change's own step (from `was`, the base's count),
     or it is the one that goes past LAG. A row main already left past LAG is not held against a change that hardly moves it."""
-    off = lambda x: abs(x - stored) / stored
+    off = lambda x: (x - stored) / stored
     if not was:
         return off(n) > GROWTH
-    return off(n) > GROWTH and abs(n - was) > was * GROWTH or off(n) > LAG >= off(was)
+    return off(n) > GROWTH and n - was > was * GROWTH or off(n) > LAG >= off(was)
 
 
 def self_test():
-    cases = [("as stored", 1000, 1000, None, False), ("+4%, main unknown", 1040, 1000, None, True), ("-4%, main unknown", 960, 1000, None, True),
+    cases = [("as stored", 1000, 1000, None, False), ("+4%, main unknown", 1040, 1000, None, True), ("-4%, main unknown", 960, 1000, None, False),
              ("+1% on a main at +2.5%", 1035, 1000, 1025, False), ("+4% at once", 1040, 1000, 1000, True), ("+4% on a main at -3%", 1009, 1000, 970, False),
              ("+5% on a main at +2%", 1071, 1000, 1020, True), ("the small step past +10%", 1110, 1000, 1095, True), ("a small step on a main past it", 1125, 1000, 1110, False),
-             ("+4% on a main past it", 1155, 1000, 1110, True), ("-4% at once", 960, 1000, 1000, True)]
+             ("+4% on a main past it", 1155, 1000, 1110, True), ("-4% at once", 960, 1000, 1000, False), ("half the price", 500, 1000, 1000, False)]
     bad = [what for what, n, stored, was, want in cases if refused(n, stored, was) != want]
     costs = "cost A|P|x|1000|5300\ncost A|P|x, lite|500|4900\ncost B|P|x|700|2500\ncost B|Q|x|700|3000\nuncosted C\n"   # A's LITE claims half and saves little, B's cost() is off by 0.23
     if [b.split(",")[0].split(":")[0] for b in wrong_costs(costs)] != ["C", "A P", "A P", "B P"]:
@@ -239,7 +239,7 @@ def main(argv):
     if check and have != want:
         # another compiler moves every count by a few percent, as much as the gate: one failure, not one per kernel
         print(f"FAIL toolchain changed: this build is `{have}`, docs/LEDGER.md Kernels was counted with `{want}`.\n"
-              "Re-seed the Kernels rows (and the Toolchain line) from CI's numbers, with a new docs/manifest/ entry.")
+              "Re-seed the Kernels rows (and the Toolchain line) from CI's numbers, and say so in the pull request.")
         check, bad = False, 1
     print(f"{'kernel':<14} {'instr/block':>12} {'stored':>8} {'delta':>7}")
     for k, n in counts.items():
@@ -248,14 +248,14 @@ def main(argv):
         print(f"{k:<14} {n:>12} {s if s else '-':>8} {d:>7}")
         if check and k in caps and n > caps[k]:
             print(f"FAIL {k}: {n} instructions per block, over its absolute ceiling {caps[k]} (docs/LEDGER.md Kernel ceilings). "
-                  "Make it cheaper, or raise the ceiling with a note to the integrator first and a new docs/manifest/ entry")
+                  "Make it cheaper, or raise the ceiling with a note to the integrator first")
             bad += 1
         if check and s and not lag_warns and refused(n, s, base.get(k)):
-            # a row that lags its kernel stops gating it (fx.delay sat 80% over its count: a 5x slowdown would have passed), so a cheaper kernel is written too
             step = f", {(n - base[k]) / base[k]:+.1%} from main" if base.get(k) else ""
-            how = "lowering it needs no manifest line" if n < s else "raising it needs a docs/manifest/ entry"
-            print(f"FAIL {k}: {n} instructions per block, {d} from docs/LEDGER.md{step}: write the row to {n} ({how})")
+            print(f"FAIL {k}: {n} instructions per block, {d} from docs/LEDGER.md{step}: make it cheaper, or write the row to {n} and say in the pull request what it buys")
             bad += 1
+        elif check and s and n < s * (1 - GROWTH):   # a row far over its kernel would let a slowdown through (fx.delay's sat 80% over), but a cheaper kernel is no reason to stop
+            print(f"::warning::{k}: {n} instructions per block, {d} from docs/LEDGER.md: cheaper than its row (tools/arm_check.py --seed writes it)")
         elif check and s and abs(n - s) > s * GROWTH:
             todo = f"past {LAG:.0%}, so the integrator has it written" if abs(n - s) > s * LAG else f"small steps; the row stands until {LAG:.0%}"
             print(f"::warning::{k}: {n} instructions per block, {d} from docs/LEDGER.md ({todo})")
@@ -268,7 +268,7 @@ def main(argv):
             bad += 1
     for k in stored:
         if check and k not in counts:
-            print(f"FAIL {k}: a docs/LEDGER.md row no kernel measures any more: remove it (a removed row needs a new docs/manifest/ entry)")
+            print(f"FAIL {k}: a docs/LEDGER.md row no kernel measures any more: remove it")
             bad += 1
     for line in wrong_costs(emulate(build, "costs.cpp")) + wrong_costs(lane_costs(build)):
         print(f"FAIL {line} (its cost(), or tests/qemu/costs.cpp, lane_costs.cpp)")
