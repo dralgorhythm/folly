@@ -8,10 +8,11 @@
 1. Hold a door for a bar and let go, at CUT 1 BEAT and at 1/32. Then a second door while the first is down
 2. Tap a door on the beat, a little before it and a little after it, at the song's own pace and at 160 BPM
 3. SWAP with nothing held, SWAP with two doors held, HOME
-4. Two doors held at 1/32 for a minute with FILL over the last bars, SHUNT and TURNED all the way up. Then ABOARD off, lane by lane
+4. A kit with a break (SHED BREAK): SLICES, the loop's page, while its lane is aboard, then the depot's page with a door held at 1/8 and at 1/32
+5. Two doors held at 1/32 for a minute with FILL over the last bars, SHUNT and TURNED all the way up. Then ABOARD off, lane by lane
 
 **Pass:** no block comes late and `overruns` stays as it was. The tram that comes out is the beat you hear, and the page moves smoothly. A door answers at once, a key a little late still plays from its line, and let go the song is where it would have been. No hit is doubled or lost. With nobody aboard the song is as it was
 
-Counted with CI's compiler, option on (rows for the ledger when the switch is on, their ceilings the count plus 3%): `world.switchyard` 165 instructions a tick on average, `world.switchyard.turned` 5,557 at worst (a knob turned on a beat line, every pair swapping), `seq.step.ride` 17,020 (`seq.step`'s scene, all ten lanes riding), `seq.step.ride.fill` 26,335, and `seq.ride.again` 25,754 (a line played again for a key that came a little late: in a block with no step and no World's tick). FLASH: +11.3 KB so far.
+Counted with CI's compiler, option on (rows for the ledger when the switch is on, their ceilings the count plus 3%): `world.switchyard` 170 instructions a tick on average, `world.switchyard.turned` 5,760 at worst (a knob turned on a beat line, every pair swapping), `seq.step.ride` 16,617 (`seq.step`'s scene, all ten lanes riding), `seq.step.ride.fill` 23,136, and `seq.ride.again` 26,703 (a line played again for a key that came a little late: in a block with no step and no World's tick). FLASH: 11,196 B, whole breaks in it.
 
-Before it is on for good: `sliceMode` SYNC lanes do not ride yet. A build without RIDE loads a song saved with it and plays its lanes straight (it finds their `rates` out of range, `app/Model.cpp`); saved there, the song has forgotten who rode.
+Before it is on for good: a build without RIDE loads a song saved with it and plays its lanes straight (it finds their `rates` out of range, `app/Model.cpp`); saved there, the song has forgotten who rode.

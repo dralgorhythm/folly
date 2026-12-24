@@ -635,6 +635,13 @@ target_compile_definitions(knock_level_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1)
 target_link_libraries(knock_level_test PRIVATE fw_dsp)
 target_compile_options(knock_level_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME knock_level COMMAND knock_level_test)
+# RIDE, staged (DBOY_RIDE): a whole break that rides SWITCHYARD, as it is heard
+add_executable(ride_break_test app/test_ride_break.cpp ${_render_srcs})
+target_include_directories(ride_break_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(ride_break_test PRIVATE DBOY_RIDE=1)
+target_link_libraries(ride_break_test PRIVATE fw_dsp)
+target_compile_options(ride_break_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME ride_break COMMAND ride_break_test)
 # Songs saved by the builds that have been on a card open and sound the same (O2).
 add_executable(old_songs_test app/test_old_songs.cpp ${_render_srcs})
 target_include_directories(old_songs_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
