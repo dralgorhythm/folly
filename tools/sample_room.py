@@ -102,10 +102,11 @@ def start_up(elf):
 
 
 def card(elf):
-    """What a card with everything on it adds: PRISM's banks and the scenery (the .nbd files make_sd_content.py copies, with --knock and --finds for a build that has them)"""
+    """What a card with everything on it adds: PRISM's banks and the scenery (the .nbd files make_sd_content.py copies, with --knock, --finds, --bad-line and --ice for a build that has them)"""
     names = " ".join(n for _, n in symbols(elf))
     knock, finds = (re.search(rf"\b{page}\(", names) is not None for page in ("drawKnock", "drawFinds"))
-    art = ["splash"] + ["evening*"] * (knock or finds) + ["finds_*", "porch*"] * finds
+    places = [f"{file}*" for scene, file in (("wharf", "wharf"), ("iceShip", "iceship")) if re.search(rf"\b{scene}\(", names)]
+    art = ["splash"] + places + ["evening*"] * (knock or finds) + ["finds_*", "porch*"] * finds
     return CARD_BANKS + sum(os.path.getsize(f) for g in ["tests/board/backdrops/*"] + ["content/art/" + a for a in art] for f in glob.glob(f"{ROOT}/{g}.nbd"))
 
 

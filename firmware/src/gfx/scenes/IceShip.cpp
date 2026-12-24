@@ -4,6 +4,7 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
+#if DBOY_ICE
 // ICE's place. The sky and the ice are the backdrop, the ship and the seal figures of its cast, and so are the old cracks once more, to be lit; the new
 // crack, and the snow we stand on, are drawn.
 namespace gfx::scenes {
@@ -139,7 +140,7 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     uint8_t* const pick = gColumns.pick;
     const float up = 3.0f - 15.0f * s.keep;
-    static constexpr struct { uint8_t down; uint32_t c; } kLayers[] = {{0, kSnow}, {2, 0x9cc4c8}, {5, 0x8cb8c0}, {20, 0x6ca0ac}, {34, 0x4c8494}, {100, 0}};
+    static constexpr struct { uint8_t down; uint32_t c; } kLayers[] = {{0, kSnow}, {2, 0x9cc4c8}, {5, 0x90c0c0}, {20, 0x5c98a4}, {100, 0}};
     static constexpr uint8_t kWall[] = {4, 9, 8, 17, 15, 13, 24, 22, 19, 15, 20, 18, 12, 14, 10, 6, 3};   // count-ok: its height, a step three wide
     const int wallAt = nearest(landing) - 25;
     const auto topOf = [&](int layer, int x) {
@@ -169,3 +170,4 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
 }
 
 }  // namespace gfx::scenes
+#endif

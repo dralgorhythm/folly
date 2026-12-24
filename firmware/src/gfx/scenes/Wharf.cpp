@@ -1,6 +1,7 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
+#if DBOY_BAD_LINE
 // BAD LINE's place. The town and the quay are the backdrop; its lights, the telephone box, the snow before a lost house and Fern are figures of its cast, and the lamps'
 // light and the snow are drawn.
 namespace gfx::scenes {
@@ -136,18 +137,19 @@ void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, 
     figure(kFern[(hit > 0.5f ? 2 : 0) + (int)(moves.runMs / 420u % 2u)], 52 * kPx, 109 * kPx, 0, 0, 255);
 
     // the snow: how much is WET and LOSS, how long a streak the pieces' length, and it curls with SWIRL
-    constexpr int kFlakes = 32;
+    constexpr int kFlakes = 28, kSeen = 152;   // kSeen: rows, a page shows no more of a scene
     const int flakes = nearest((float)kFlakes * s.wet * (0.4f + 0.6f * s.loss)), streak = nearest(3.0f + 13.0f * s.piece);
     const float t = (float)(moves.runMs % 960000u) * 0.03f;
     for (int i = 0; i < flakes; ++i) {
         const uint32_t h = (uint32_t)(i + 1) * 2654435761u;
         const int near = i % 3;
         const float pace = 2.2f + 2.4f * (float)near, curl = (float)(h >> 7 & 255u) * 0.0246f + t * 0.13f;
-        const int span = kAcross + 40, x = (int)((h >> 20) % (uint32_t)span) - (int)fmodf(pace * t, (float)span), y = (int)((h >> 9) % 180u) + (int)fmodf(pace * 0.5f * t, 180.0f);
-        const float sx = (float)((x + span) % span - 20) + 13.0f * s.swirl * sinf(curl), sy = (float)(y % 180) + 11.0f * s.swirl * cosf(curl);
+        const int span = kAcross + 40, x = (int)((h >> 20) % (uint32_t)span) - (int)fmodf(pace * t, (float)span), y = (int)((h >> 9) % (uint32_t)kSeen) + (int)fmodf(pace * 0.5f * t, (float)kSeen);
+        const float sx = (float)((x + span) % span - 20) + 13.0f * s.swirl * sinf(curl), sy = (float)(y % kSeen) + 11.0f * s.swirl * cosf(curl);
         const int wide = near ? streak : (streak + 1) / 2;
         figure({kFlake.x, (int16_t)(kFlake.y + 10 * near), (int16_t)wide, kFlake.h}, nearest(sx * kPx), nearest(sy * kPx), 0xb8c6dc, 0xf4f8fc, 255);
     }
 }
 
 }  // namespace gfx::scenes
+#endif

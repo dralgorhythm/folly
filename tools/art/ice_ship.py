@@ -7,6 +7,10 @@ from pk import *; from PIL import ImageDraw; import cast as C
 S0, S1, S2, S3, S4, S5, S6, I0, I1, I2, I3, SNW, SN1, FAR, FARL, DK = range(16)
 PAL = [0x1c3450, 0x28506c, 0x3c7488, 0x6c9c9c, 0xb4b49c, 0xecb884, 0xf8d098, 0x28586e, 0x3a7086, 0x5c98a4, 0x90c0c0, 0xe4f0ec, 0x9cc4c8, 0x34586c, 0xc8a890, 0x0c2230]
 FAR_ICE, NEAR = 80, 108   # the first row of the ice, and the first the old cracks are lit in
+PAGE = 150   # the page's scene ends here: below, under the lower capsules, the backdrop is all there is
+def bank(p):   # our side under that, as gfx/scenes/IceShip.cpp has it (edgeAt, kLayers) with KEEP LOW where it starts
+    X = np.arange(W); d = (X - 146.) / 160; k = .4; top = 151 - 23 * abs(d) * (.45 + .55 * abs(d)) + .9 * np.sin(X * .21) + .6 * np.sin(X * .09 + 1) + 3 - 15 * k
+    for down, c in ((-9, SN1), (5, I3), (20, I2), (34, I1)): p.m((p.yy >= PAGE) & (p.yy >= np.round(top + down * (1 + .4 * k if down > 5 else 1))[None, :]), c)
 def plates(p):   # the plates she and we lie on: their edges, and which of them each pixel is on
     deep = np.maximum(p.yy - FAR_ICE, 1.); gx = (p.xx - 160) / deep * 2.2; gz = 95 / deep; r = rng(21); at = np.stack([r.random(150) * 24 - 12, r.random(150) * 10], 1)
     on = np.sqrt((gx[..., None] - at[:, 0]) ** 2 + ((gz[..., None] - at[:, 1]) * 1.6) ** 2).argmin(2)
@@ -72,5 +76,6 @@ def sheet(ground):
     s = C.Sheet(CPAL); ship(s, SHIP[0] + 58, SHIP[1] + 79, .88); seal(s, SEALS[0], SEALS[1], 0); seal(s, SEALS[0], SEALS[1] + 32, 1)
     s.a[0, :4] = range(4); e, _ = plates(s); g = ground.a; s.m(e & (s.yy >= NEAR) & ((g == I2) | (g == I1)), C.LANE); return s
 if __name__ == '__main__':
-    p = scenery(); p.save(sys.argv[1]); print('orphans %.4f' % p.orphans())
+    p = scenery()
     if len(sys.argv) > 2: sheet(p).save(sys.argv[2])
+    bank(p); p.save(sys.argv[1]); print('orphans %.4f' % p.orphans())
