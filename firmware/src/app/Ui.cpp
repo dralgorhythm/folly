@@ -361,8 +361,13 @@ void Ui::frame(UiFrameState& f) const {
     f.plays = tp_.playing || playsByHand();
     f.banks = status_.waveBanks();
     const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
-    if (ps.mode != Mode::Play && ps.mode != Mode::Source && !song) return;
-    const bool home = ps.mode == Mode::Play || song;   // SOURCE draws the selected lane, and the one it follows with every hit it has
+#if DBOY_HOUSE
+    const bool house = ps.mode == Mode::Step && !tracker();   // a window for every step of every lane
+#else
+    constexpr bool house = false;
+#endif
+    if (ps.mode != Mode::Play && ps.mode != Mode::Source && !song && !house) return;
+    const bool home = ps.mode == Mode::Play || song || house;   // SOURCE draws the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
     if (ps.mode == Mode::Play)
         for (int li = 0; li < kLanes; ++li) {
@@ -2769,6 +2774,9 @@ bool Ui::movesBetweenSteps() const {
     const Mode m = mode();
     const Place p = place();
     if (m == Mode::Play || m == Mode::World || m == Mode::Movers || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
+#if DBOY_HOUSE
+    if (m == Mode::Step && !tracker()) return true;             // the light crossing the room
+#endif
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
     if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone

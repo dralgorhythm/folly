@@ -112,6 +112,9 @@ inline const gfx::BackdropShelf& testBackdrops() {
             const std::string path = tests + "../content/art/" + p.name + (cast ? "_cast.nbd" : ".nbd");
             if (p.on && !add(path, (core::UnitId)(p.id + (cast ? gfx::kCast : 0)))) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
         }
+#if DBOY_HOUSE   // (one picture, with no cast)
+    if (const std::string path = tests + "../content/art/house.nbd"; !add(path, core::unit::House)) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
+#endif
     return shelf;
 }
 

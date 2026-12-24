@@ -396,6 +396,9 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
 #if DBOY_FINDS
     if (ui.onFinds()) return page::findsBackdrop(ui);
 #endif
+#if DBOY_HOUSE
+    if (ui.mode() == Mode::Step && !ui.tracker()) return page::houseBackdrop();
+#endif
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {

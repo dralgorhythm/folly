@@ -286,6 +286,10 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=$<BOOL:${DBOY_KNO
 option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the third face of INFO (staged)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=$<BOOL:${DBOY_FINDS}>)
 
+# STEP as a house (gfx/pages/House.cpp, #1690): in place of its STEPS and CHORD faces, which are then left out.
+option(DBOY_HOUSE "STEP as a house: a room for each lane, a window for each step (staged: not timed on the board, docs/board_checks/house.md)" OFF)
+target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_HOUSE=$<BOOL:${DBOY_HOUSE}>)
+
 # RIDE: a lane reads its own steps in the order a world gives (worlds/World.h `ride`, C2). The groundwork for SWITCHYARD: no world gives an order yet.
 option(DBOY_RIDE "RIDE: a lane reads its steps in a world's order (staged: no world rides yet, and its cost is not measured on the board)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE}>)
