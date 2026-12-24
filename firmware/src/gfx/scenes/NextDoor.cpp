@@ -158,7 +158,7 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     // the finger: where TUNE stops the string, sliding in by GLIDE, rocking by VIBRATO and SPEED
     const float slid = (m.quick.n & 1 ? 42.0f : -42.0f) * expf(-3.0f * (float)m.past[0] / (1.0f + (float)v[bw::GLIDE]));
     const float rock = 30.0f * part(bw::VIBRATO), shake = loud * swung(m, Lfo::Sine, 0.01f * (float)v[bw::SPEED]), at = slid + rock * shake;
-    const float streak = 6.0f + 17.0f * turns((float)v[bw::GLIDE]);
+    const float streak = 2.0f + 18.0f * turns((float)v[bw::GLIDE]);
     const uint32_t gut = blend(blend(lane, 0xfff0d8, 0.5f), 0xb89080, 0.55f + 0.45f * loud);
     // the tremble of a shake, a ripple `x` pixels off: it leaves the finger, or rides on a pipe's breath
     const float shiver = 0.047f + 0.00025f * (float)v[bw::SPEED];
@@ -254,7 +254,7 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     // GLIDE: the streak a slide leaves beside the neck
     if (v[bw::GLIDE] > 0 && dropped < 0.1f) {
         const Dot side = off(stop, {-way.y, way.x}, 16.0f);
-        limb(cv, side, off(side, way, streak), 6.5f, 1.5f, kPale, 130 + nearest(80.0f * loud));
+        limb(cv, side, off(side, way, streak), 1.5f + 0.06f * streak, 1.5f, kPale, 130 + nearest(80.0f * loud));
     }
     if (dropped < 0.1f) round(cv, nearest(stop.x), nearest(stop.y), 9.0f, 9.0f, dark);
 
