@@ -509,7 +509,7 @@ Movers reach them too ({{ref:movers}}): `WET` on every effect, and the knobs tha
 
 `STUTTER` keeps time with the song: at the end of every bar, or of every four, it catches the lane and says the same bit again and again. A lane that is silent just then gets its last hit back. Lock its `WET` on a step to choose the moment yourself.
 
-The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL`, and what it sends to A and B has gone through them first.
+The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL`, and what it sends to the two shared effects has gone through them first.
 
 ### Throw a lane into the echo
 **Hold** {{key:FX}} and press a lane key to **throw** that lane into the shared delay while you hold it. With {{key:SHIFT}}, it goes into the shared reverb. Press the lane key again in the same hold and it stays.

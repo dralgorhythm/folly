@@ -2,7 +2,7 @@
 
 What to edit for each kind of change, and what tells you it is right.
 
-**Set up once** (Linux or macOS; about 8 minutes on 4 cores, most of it the first compile). You need CMake, a C++20 compiler and Python 3.
+**Set up once** (Linux or macOS; about 8 minutes on 4 cores, most of it the first compile). You need CMake, a C++17 compiler and Python 3.
 
 ```sh
 cmake -S tests -B tests/build && cmake --build tests/build -j
