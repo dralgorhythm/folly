@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "fx/lane/BadLine.h"
 #include "fx/lane/Resonator.h"
 #include "gfx/Heard.h"
 #include "gfx/Names.h"
@@ -108,6 +109,59 @@ void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
     scenes::windowSill(cv, views::backdropOf(core::unit::Sill + kCast), kPartHex[lane], heard.opened(), heard.dtMs(), s, f.moves);
 }
 
+#if DBOY_BAD_LINE
+void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kLoss = 2, kRepeat = 3, kPiece = 4, kTogether = 5, kSwirl = 6, kTone = 7, kLuck = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kBands = scenes::BadLine::kBands;
+    static_assert(kBands == fx::lane::badline::kBands, "a house a band");
+    const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneBadLine);
+    const auto part = [&](int k) { return (float)(v[k] - d.params[k].lo) / (float)(d.params[k].hi - d.params[k].lo); };
+    const int lane = ui.part(), record = ui.slotPages().recordAt();
+    scenes::BadLine s;
+    s.wet = part(fx::lane::WET);
+    s.loss = part(kLoss);
+    s.repeat = part(kRepeat);
+    s.piece = part(kPiece);
+    s.together = part(kTogether);
+    s.swirl = part(kSwirl);
+    s.tone = part(kTone);
+    s.luck = v[kLuck];
+    // What becomes of each band is what the sound says; if nothing runs that could, or all of it is lost, the same deal is worked out here
+    float some = 0.0f;
+    if (f.tp.playing) for (int k = 0; k < kBands; ++k) some += s.through[k] = ui.slotLevel(lane, record, k), s.stuck[k] = ui.slotLevel(lane, record, kBands + k);
+    if (some <= 0.0f) {
+        const float beat = f.tp.playing && f.tp.gstep >= 0 ? (float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) / (float)cap::kStepsPerBeat : 0.0f;   // count-ok: fx::lane::kPlaceBeats
+        const fx::lane::badline::Odds odds = fx::lane::badline::odds(v);
+        for (int k = 0; k < kBands; ++k) {
+            const auto fate = fx::lane::badline::dealt(odds, (int)(beat / d.real(v, kPiece).x), k);
+            s.through[k] = fate != fx::lane::badline::LOST;
+            s.stuck[k] = fate == fx::lane::badline::STUCK;
+        }
+    }
+    const Heard heard = hear(ui, f, 0x4900u, lane);
+    scenes::wharf(cv, views::backdropOf(core::unit::Wharf + kCast), kPartHex[lane], heard, s, f.moves);
+}
+#endif
+
+#if DBOY_ICE
+void iceSea(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kDistance = 2, kBend = 3, kEcho = 4, kShore = 5, kWidthOf = 6, kKeepLow = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneIce);
+    const auto part = [&](int k) { return (float)v[k] / (float)d.params[k].hi; };
+    scenes::Ice s;
+    s.wet = part(fx::lane::WET);
+    s.far = part(kDistance);
+    s.bend = part(kBend);
+    s.echo = part(kEcho);
+    s.shore = part(kShore);
+    s.width = part(kWidthOf);
+    s.keepLow = part(kKeepLow);
+    s.shoreMs = d.real(v, kShore).x * 60000.0f / fmaxf((float)f.tp.bpm, 20.0f);
+    const Heard heard = hear(ui, f, 0x4a00u, ui.part());
+    scenes::iceShip(cv, views::backdropOf(core::unit::IceShip + kCast), kPartHex[ui.part()], heard.opened(), heard.dtMs(), s, f.moves);
+}
+#endif
+
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_DELAY, v); }
 void fjord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_REVERB, v); }
 void reef(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_CHORUS, v); }
@@ -123,6 +177,12 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LanePhaser, core::unit::Lavender, phaserField},
     {core::unit::LaneStutter, core::unit::Orchard, stutterRecord},
     {core::unit::LaneResonator, core::unit::Sill, resonatorSill},
+#if DBOY_BAD_LINE
+    {core::unit::LaneBadLine, core::unit::Wharf, badLineWharf},
+#endif
+#if DBOY_ICE
+    {core::unit::LaneIce, core::unit::IceShip, iceSea},
+#endif
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().onShow();

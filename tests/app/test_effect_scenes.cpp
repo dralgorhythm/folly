@@ -37,9 +37,9 @@ struct Place {
     size_t used = 0;
     bool alone = false;   // its scene keeps things of its own where Heard does
     bool hat = false;   // what plays is quiet and all of it high, as a hat is, and not a loud wide note
-    Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d) : draw(std::move(d)), key(k) {
+    Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d, bool staged = false) : draw(std::move(d)), key(k) {
         const std::string here = __FILE__;
-        std::ifstream in(here.substr(0, here.rfind('/')) + "/../board/backdrops/" + name + ".nbd", std::ios::binary);
+        std::ifstream in(here.substr(0, here.rfind('/')) + (staged ? "/../../content/art/" : "/../board/backdrops/") + name + ".nbd", std::ios::binary);
         file.assign(std::istreambuf_iterator<char>(in), {});
         CHECK(Backdrop::parse(file.data(), file.size(), still), "%s: the picture is there", name);
         moves.runMs = 1000;
@@ -311,6 +311,39 @@ int main() {
         t.level[1] = 0.0f;
         CHECK(differs(four, p.next(true, 30)) > 300, "a note that ends takes its light with it");
         CHECK(p.used < 24u * 1024u, "RESONATOR leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
+    {
+        scenes::BadLine b;
+        const Place cast("wharf_cast", 0, nullptr, true);
+        Place p("wharf", 9, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::wharf(cv, &cast.still, 0xd8a83c, h, b, m); }, true);
+        b.stuck[4] = 1.0f;
+        turnAll(p, {{"LOSS", &b.loss, 0.0f, 1.0f}, {"REPEAT", &b.repeat, 0.0f, 1.0f}, {"PIECE", &b.piece, 0.0f, 1.0f}, {"TOGETHER", &b.together, 0.0f, 1.0f}, {"SWIRL", &b.swirl, 0.0f, 1.0f},
+                    {"BAD LINE-TONE", &b.tone, 0.0f, 1.0f}, {"BAD LINE-WET", &b.wet, 0.0f, 1.0f}});
+        const std::vector<uint16_t> whole = p.next(true, 30);
+        b.through[2] = 0.0f;
+        const std::vector<uint16_t> first = p.next(true);
+        CHECK(differs(whole, first) > 300, "a lost piece moves %d art pixels in the next picture", differs(whole, first));
+        CHECK(differs(whole, p.next(true, 20)) > 1500, "a lost piece is behind its squall");
+        for (float& t : b.through) t = 1.0f;
+        const std::vector<uint16_t> dealt = p.next(false, 60);
+        b.luck = 1.0f;
+        b.through[7] = 0.0f;
+        CHECK(differs(dealt, p.next(false, 3)) > 150, "LUCK's gust sets off");
+        const std::vector<uint16_t> after = p.next(false, 60);
+        CHECK(differs(after, p.next(false)) == 0 && differs(dealt, after) > 1000, "... and is over, with other houses gone: %d art pixels", differs(dealt, after));
+        for (float& t : b.through) t = 0.0f;
+        b.loss = b.swirl = b.piece = 1.0f;
+        p.next(true, 30);
+        CHECK(p.used < 34u * 1024u, "BAD LINE leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
+    {
+        scenes::Ice c;
+        c.echo = 0.5f;
+        const Place cast("iceship_cast", 0, nullptr, true);
+        Place p("iceship", 10, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::iceShip(cv, &cast.still, 0xd85c70, h.opened(), h.dtMs(), c, m); }, true);
+        turnAll(p, {{"DISTANCE", &c.far, 0.0f, 1.0f}, {"BEND", &c.bend, 0.0f, 1.0f}, {"ECHO", &c.echo, 0.0f, 1.0f}, {"SHORE", &c.shore, 0.0f, 1.0f}, {"ICE-WIDTH", &c.width, 0.0f, 1.0f},
+                    {"KEEP LOW", &c.keepLow, 0.0f, 1.0f}, {"ICE-WET", &c.wet, 0.0f, 1.0f}});
+        CHECK(p.used < 24u * 1024u, "ICE leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
     // a place that stood still while it was uncovered glides to the sound of now, and one that did not is there at once
     for (const bool arrives : {true, false}) {
