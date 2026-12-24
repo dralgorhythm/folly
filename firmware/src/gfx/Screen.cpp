@@ -414,7 +414,7 @@ static const Backdrop* shoreByNight() {
 static void drawWoods(Canvas& cv) {
     using scenes::kPx;
     struct At { uint8_t x, top, foot; };   // art px, x in twos
-    static constexpr At kWoods[] = {{70, 85, 89}, {74, 78, 89}, {78, 77, 89}, {82, 85, 89}, {92, 89, 89}, {95, 78, 93}, {98, 62, 94}, {103, 58, 94}, {117, 54, 97},
+    static constexpr At kWoods[] = {{70, 85, 89}, {74, 78, 89}, {78, 77, 89}, {82, 85, 89}, {85, 86, 89}, {90, 77, 91}, {94, 68, 94}, {97, 59, 94}, {103, 56, 94}, {117, 54, 97},
                                     {127, 49, 101}, {137, 46, 107}, {145, 44, 114}, {153, 41, 122}, {160, 39, 129}};
     static constexpr uint8_t kPines[] = {0, 1, 3, 5, 3, 1, 0, 2, 4, 2, 0, 1, 2, 4, 6, 4, 2, 0, 1, 3, 1};
     constexpr int kFirst = 2 * kWoods[0].x, kCols = kWidth / kPx - kFirst;

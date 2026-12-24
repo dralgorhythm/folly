@@ -1,9 +1,21 @@
+#include "gfx/ArtPixel.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/pages/Page.h"
 
 namespace gfx::page {
 
-// REC: the input's level with the threshold on it, and the take as it grows
+// REC, on the beach late at night: the input's level is a string of lamps with the threshold as a post among them, and the take grows out of the water,
+// its upper half in the light and its lower half the reflection
+
+static constexpr int kPx = art::kPx;
+
+// A take over the water line `mid`, a column an art pixel wide: from `lo` down to it, and its reflection from there to `hi`
+static void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, uint8_t* pick, int n, uint32_t c) {
+    int16_t* const line = gColumns.a + kWidth / 2;   // (free: a take has a third as many columns)
+    for (int i = 0; i < n; ++i) line[i] = (int16_t)mid;
+    cv.columns(x, line, hi, pick, n, mix(c, kStepOff, 95), mix(c, kStepOff, 150), kPx);
+    cv.columns(x, lo, line, pick, n, c, mix(kWhite, c, 170), kPx);
+}
 
 void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const RecStatus& r = ui.recording();
@@ -19,31 +31,38 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const int mx = 32, mw = kWidth - 64, my = 142;
     auto toX = [&](float db) { return mx + jr((db + 60.0f) / 60.0f * mw); };
     const float level = ui.recLevel(), db = level > 0.001f ? 20.0f * log10f(level) : -60.0f;
-    cv.fill(mx, my, mw, 18, kStepOff, 255, 3);
-    const int fw = toX(db) - mx;
-    if (fw > 0) cv.fill(mx, my, fw, 18, db > -3.0f ? kWarn : kGood, 255, 3);
+    constexpr int kLamps = 56;   // count-ok: about a decibel each
+    cv.fill(mx, my, mw, kPx, kLine);   // the string
+    for (int i = 0, fw = toX(db) - mx; i < kLamps; ++i) {
+        const int at = i * mw / kLamps;
+        const bool on = fw > at;
+        const uint32_t c = at >= toX(-3.0f) - mx ? kWarn : at >= toX(-12.0f) - mx ? 0xffb050 : 0xe8c070;
+        cv.fill(mx + at + kPx, my + kPx, 3 * kPx, 5 * kPx, on ? c : kStepB4);
+        if (on) cv.fill(mx + at + kPx, my + 2 * kPx, kPx, 2 * kPx, kWhite);
+    }
     if (s.autoCapture || s.stop) {
         const int tx = toX((float)s.thresholdDb);
-        cv.fill(tx - 1, my - 6, 3, 30, kWhite);
+        cv.fill(tx - 1, my - 6, kPx, 30, kWhite);
+        cv.fill(tx - 1 - kPx, my - 9, 3 * kPx, kPx, kWhite);
     }
     // the take
     const int T = 180, H = 250, mid = T + H / 2;
-    cv.fill(mx, mid, mw, 1, kLine);
     if ((r.state == REC_TAKING || r.state == REC_DONE) && r.data && r.frames > 1) {
         int16_t *const lo = gColumns.a, *const hi = gColumns.b;
         uint8_t* const pick = gColumns.pick;
         const uint32_t span = r.frames > r.rate * 4 ? r.frames : r.rate * 4;   // four seconds, then the whole take
-        for (int x = 0; x < mw; ++x) {
-            const uint32_t a = (uint32_t)((uint64_t)x * span / mw), b = (uint32_t)((uint64_t)(x + 1) * span / mw);
+        const int cols = mw / kPx, wrote = (int)((uint64_t)r.frames * (uint32_t)cols / span);
+        for (int x = 0; x < cols; ++x) {
+            const uint32_t a = (uint32_t)((uint64_t)x * span / (uint32_t)cols), b = (uint32_t)((uint64_t)(x + 1) * span / (uint32_t)cols);
             int mn = 0, mxv = 0;
             const uint32_t stride = (b - a) / 12 > 1 ? (b - a) / 12 : 1;
             for (uint32_t i = a; i < b && i < r.frames; i += stride) { const int v = r.data[i]; if (v < mn) mn = v; if (v > mxv) mxv = v; }
-            lo[x] = (int16_t)(mid - mxv * (H / 2) / 32768);
-            const int h = (mxv - mn) * (H / 2) / 32768;
-            hi[x] = (int16_t)(lo[x] + (h > 1 ? h : 1));
-            pick[x] = 0;
+            const int up = mxv * (H / 2) / 32768 / kPx * kPx, down = -mn * (H / 2) / 32768 / kPx * kPx;
+            lo[x] = (int16_t)(mid - (x < wrote && up < kPx ? kPx : up));
+            hi[x] = (int16_t)(mid + (x & 1 ? down * 3 / 4 / kPx * kPx : down));   // (ripples)
+            pick[x] = r.state == REC_TAKING && x + 2 >= wrote;   // what is being written is bright
         }
-        cv.columns(mx, lo, hi, pick, mw, acc, 0x3a3129);
+        reflect(cv, mx, mid, lo, hi, pick, cols, acc);
     }
     if (r.state == REC_DONE) footer(cv, r.clipped ? "CLIPPED: LOWER THE GAIN AND GO AGAIN" : GLYPH_OK " KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, " GLYPH_REC " GOES AGAIN");
     else if (r.state == REC_IDLE) footer(cv, s.autoCapture ? GLYPH_REC " WAITS FOR THE FIRST SOUND" : GLYPH_REC " STARTS");
