@@ -351,6 +351,19 @@ endif()
 set(DBOY_SD_CLKDIV 5 CACHE STRING "SDMMC2 ClockDiv (5 = 24 MHz; 32 = stock 3.75 MHz)")
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SD_CLKDIV=${DBOY_SD_CLKDIV})
 
+# The staged options that are on, by name, for a card's log (board/SessionRunner.cpp): two builds of one card must not look alike.
+get_cmake_property(_cached CACHE_VARIABLES)
+set(_staged "")
+foreach(_opt ${_cached})
+    get_property(_help CACHE ${_opt} PROPERTY HELPSTRING)
+    if(_opt MATCHES "^DBOY_" AND _help MATCHES "staged|waits for a card" AND ${_opt})
+        string(REPLACE "DBOY_" "" _opt ${_opt})
+        list(APPEND _staged ${_opt})
+    endif()
+endforeach()
+string(REPLACE ";" "," _staged "${_staged}")
+set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/board/SessionRunner.cpp APPEND PROPERTY COMPILE_DEFINITIONS "DBOY_STAGED=\"${_staged}\"")
+
 # ST's HAL and CubeMX output are not held to our warning bar. (APPEND: setting the property would drop their -Os.)
 set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
