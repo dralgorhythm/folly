@@ -32,6 +32,14 @@ SIT = ['......DCC..', '......DCKCK', '......DCCC.', '.....CCPP..', '....CCVPP..'
 LIE = ['.........DCC....', '.........DCKCK..', '.........DCCC...', '...GGGGGGCPP....', '..CCCCCVCCPP....', '..CCCCCVCCCC....', '..CCCCCCCCCCCCC.', '..PPPPPPPP.DDDD.']
 LOOK = ['...........CKK..', '.........CKCC...', '.........DDCP...'] + LIE[3:]
 NAP = ['........F..F.', '..FFFF..FFFF.', '.FRFRFFFFRFRn', '.FRFRFFFFFWW.', '.FFFFFFFFWWW.', '.LLFFFFFWWW..', '..WWWWWWWW...']
+# The postie, as tall as a cottage's wall and in the village's own colours: standing, two strides, then waving
+HEAD = ['...KKKK', '..KKKKKc', '..VVVVVKK', '..PPLKL', '..PPLLLL', '..PRLLL']
+STAND = HEAD + ['...CCCC', '..DCCCCG', '.RRCCCCG', '.RRCDCCG', '.RRCDLCG', '..DCCCC', '...KKKK', '...K.K', '...KK.KK']
+STRIDE = HEAD + ['...CCCC', '..DCCCCG', '.RRCCCDG', '.RRCCCDL', '.RRCCCCG', '..DCCCC', '...KKKK', '..KK..KK', '..K....KK']
+STRIDE2 = HEAD + ['...CCCC', '..DCCCCG', '.RRCDCCG', '.RRDCCCG', '.RLCCCCG', '..DCCCC', '...KKKK', '...KKK.K', '..KK..KK']
+WAVE = ['...KKKK', '..KKKKKc.L', '..VVVVVKKL', '..PPLKL.CC', '..PPLLLLCC', '..PRLLLCC', '...CCCCCC'] + STAND[7:9] + ['.RRCCCCG', '.RRCCCCG'] + STAND[11:]
+WAVE2 = ['...KKKK...L', '..KKKKKc..L', '..VVVVVKKCC', '..PPLKL.CC', '..PPLLLLCC', '..PRLLLCC', '...CCCCCC'] + WAVE[7:]
+POSTIE = STAND, STRIDE, STRIDE2, WAVE, WAVE2
 def cast():
     p = Sheet([COL[n] for n in NAMES]); at = {}
     def put(name, s, x, y, col): stamp(p, s, x, y, col); at[name] = (x, y, s.w, s.h)
@@ -48,6 +56,7 @@ def cast():
     for i, e in enumerate(({7: 'P', 8: 'PP'}, {6: 'P', 7: 'PP', 8: '.P'})): text(f'fern far {i}', 176 + 13 * i, 40, [e.get(k, '') + r[len(e.get(k, '')):] for k, r in enumerate(SIT)])
     for i, r in enumerate(((LIE, {5: 'P', 6: 'PP'}), (LOOK, {4: 'P', 5: 'PP'}))): text(f'fern lie {i}', 206 + 18 * i, 40, [r[1].get(k, '') + q[len(r[1].get(k, '')):] for k, q in enumerate(r[0])])
     for i, e in enumerate(({5: 'L', 6: 'WW'}, {3: 'W', 4: 'LL'})): text(f'tiny sun {i}', 246 + 15 * i, 40, [e.get(k, '') + r[len(e.get(k, '')):] for k, r in enumerate(NAP)])
+    for i, r in enumerate(POSTIE): text(f'postie {i}', 6 + 13 * i, 70, [q.ljust(11, '.') for q in r])
     return p, at
 if __name__ == '__main__':
     p, at = cast(); p.save(sys.argv[1])

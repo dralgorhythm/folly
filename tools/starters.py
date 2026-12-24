@@ -49,8 +49,12 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        the card, the factory kit's own PAN stands
         root gate lean accent prob mute base range  as the lane head and steps name them (app/Model.h lim::). lean: the whole lane late, or early
                        under 0, in 24ths of a step (SOURCE's LEAN). speed: "half" or "double", its steps at that time (SOURCE's RATE). accent: how far every third step is lifted, or under 0 the beats (app/Accent.h)
+        euclid         [hits, rotation] over `len`, in place of hits: SOURCE EUCLID. `notes` are then one per step, not one per hit
+        follow         a lane's number, in place of hits: SOURCE FOLLOW, every hit and note of that lane, from this one's own root
+        arp            [mode, rate, octaves]: UP, DOWN, UP/DN or RAND, 1 2 3 4 6 or 8 notes a step, 1..4 octaves (the lane's own steps only)
+        strum          ms between the notes of a `chord`
         phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len: the lane's SOURCE is
-                       PHRASE, so CHANNEL scrolls to the next of its kind. It carries its own gate, timing and chances, plays CHORD
+                       PHRASE, so CHANNEL scrolls to the next of its kind. `rotate` (the step it starts on) and `speed` are the lane's. It carries its own gate, timing and chances, plays CHORD
                        tones (bass, chord, arp) or KEY degrees (lead) by its kind, and is compiled in (tools/phrases.py gen again)
         chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane then plays the Ground's chord voiced, a KEY lane
                        the diatonic chord of that size on its note
@@ -95,7 +99,7 @@ SPEED = ("normal", "half", "double")   # app::PhraseRate
 ABOARD = {"A": 4, "B": 8}   # the slot a lane rides, over SPEED's two bits (app/Model.h kRideAt)
 FOLLOW = {"free": 0, "key": 1, "chord": 2, "auto": 3}   # app::Follow (Theory.h)
 PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
-WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "pan", "aboard")   # all a phrase lane says: the rest is the phrase's
+WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "pan", "aboard", "rotate", "speed")   # all a phrase lane says: the rest is the phrase's
 HITS = set("Xxo.234yz_")
 WHEN = set(".-+!bg")   # app/Starters.cpp kWindows
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
@@ -104,6 +108,8 @@ SET_COLOUR = 0x80   # app/Starters.h kSetColour
 HAND_CARDS = (3, 5)   # cards a Starter deals (the hand has a slot per lane key)
 LOUD = (-40, -12)   # dB
 PAN = (-100, 100)
+STRUM, ROTATE = (0, 120), (0, 63)
+ARP_MODES, ARP_RATES, ARP_OCTAVES = ("OFF", "UP", "DOWN", "UP/DN", "RAND"), (1, 2, 3, 4, 6, 8), (1, 4)   # app/Theory.h
 LEVEL = (-300, 60)   # a lane's level, 0.1 dB: COLOUR LEVEL goes no higher
 PARTS = 2           # Grounds a Starter fills after its first
 CHORD_SLOTS = 8     # core/Capacity.h kChordSlots
@@ -398,7 +404,7 @@ def check_lane(lt, ln, bars, slots, fw, errs):
         name, built = slots.get(ln["aboard"], (None, None))
         if not built or not built["rides"]:
             errs.append("%s: aboard %r: that slot has no world with an order to ride" % (lt, ln["aboard"]))
-        if ln.get("world") or "speed" in ln:
+        if ln.get("world") or "follow" in ln or "speed" in ln:
             errs.append("%s: a lane aboard plays its own steps, at the song's speed" % lt)
     for key in SOUND_KEYS:
         if key in ln:
@@ -408,12 +414,16 @@ def check_lane(lt, ln, bars, slots, fw, errs):
             errs.append("%s: no factory phrase is called %r" % (lt, ln["phrase"]))
         for key in set(ln) - set(WITH_PHRASE):
             errs.append("%s: %r beside a phrase (a phrase lane has %s)" % (lt, key, ", ".join(WITH_PHRASE)))
-        for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("base", BASE), ("range", RANGE), ("pan", PAN)):
+        for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("base", BASE), ("range", RANGE), ("pan", PAN), ("rotate", ROTATE)):
             if k in ln:
                 in_range(lt, k, ln[k], r, errs)
         if "when" in ln and ln["phrase"] in fw["phrases"]:
             own = fw["phrases"][ln["phrase"]]["hits"]
             check_when(lt, ln["when"], own, len(own), errs)
+        if ln.get("speed", "normal") not in SPEED:
+            errs.append("%s: speed is one of %s" % (lt, ", ".join(SPEED)))
+        if "when" in ln and set(ln) & {"rotate", "speed"}:
+            errs.append("%s: rotate and speed turn a phrase as it is: `when` makes it the lane's own steps" % lt)
         return
     if ln.get("pitch") is not None and ln["pitch"] not in FOLLOW:
         errs.append("%s: pitch is one of %s" % (lt, ", ".join(FOLLOW)))
@@ -441,6 +451,8 @@ def check_lane(lt, ln, bars, slots, fw, errs):
     if "chord" in ln and ln["chord"] not in fw["chords"][1:]:
         errs.append("%s: chord is one of %s" % (lt, ", ".join(fw["chords"][1:])))
     w = ln.get("world")
+    if check_way(lt, ln, n, errs):
+        return
     if w is None:
         if not hits.strip("."):
             errs.append("%s: a steps lane with no hits plays nothing" % lt)
@@ -460,6 +472,31 @@ def check_lane(lt, ln, bars, slots, fw, errs):
         errs.append("%s: combine is one of %s" % (lt, ", ".join(COMBINE)))
     if (not built or ln.get("combine", "world") != "world") and not hits.strip("."):
         errs.append("%s: needs hits (%s)" % (lt, "its steps until %s lands" % name if not built else "COMBINE uses them"))
+
+
+def check_way(lt, ln, n, errs):
+    """The lane's other ways to play (euclid, follow, arp, strum). True: it needs no hits of its own, so the rest of check_lane is not for it."""
+    if "arp" in ln:
+        a = ln["arp"]
+        if not isinstance(a, list) or len(a) != 3 or a[0] not in ARP_MODES[1:] or a[1] not in ARP_RATES or not isinstance(a[2], int) or not ARP_OCTAVES[0] <= a[2] <= ARP_OCTAVES[1]:
+            errs.append("%s: arp is [%s, %s, octaves %d..%d]" % (lt, " or ".join(ARP_MODES[1:]), " ".join(map(str, ARP_RATES)), *ARP_OCTAVES))
+        if ln.get("world") or "follow" in ln:
+            errs.append("%s: arp is for a lane that plays its own steps" % lt)
+    if "strum" in ln:
+        in_range(lt, "strum", ln["strum"], STRUM, errs)
+        if "chord" not in ln or ln.get("world") or "euclid" in ln or "arp" in ln:
+            errs.append("%s: strum spreads the notes of a chord on the lane's own hits" % lt)
+    ways = [k for k in ("euclid", "follow") if k in ln]
+    for k in ways:
+        for other in {"hits", "world", "when", "chord", "speed", "follow" if k == "euclid" else "len"} & set(ln):
+            errs.append("%s: %s beside %s" % (lt, other, k))
+    if "euclid" in ln:
+        e = ln["euclid"]
+        if not isinstance(e, list) or len(e) != 2 or not all(isinstance(v, int) for v in e) or not 1 <= e[0] <= n or not 0 <= e[1] < n:
+            errs.append("%s: euclid is [hits 1..len, rotation 0..len-1]" % lt)
+    if "follow" in ln and (not isinstance(ln["follow"], int) or not 1 <= ln["follow"] <= LANES or lt.endswith("lane %d" % ln["follow"])):
+        errs.append("%s: follow is another lane's number" % lt)
+    return bool(ways)
 
 
 def check_parts(tag, b, bars, slots, fw, errs):
@@ -593,11 +630,23 @@ def lane_row(b, kit, i, ln, notes, fw):
     hits = ln.get("hits", "")
     if on_world and comb == "COMB_WORLD":
         hits = ""   # the world plays it alone: no steps
+    rate = SPEED.index(ln.get("speed", "normal"))
+    if "euclid" in ln:      # a lane no world plays keeps its way of playing where a world's slot, channel and COMBINE go (app/Starters.h)
+        src, (slot, ch) = "SRC_EUCLID", ln["euclid"]
+    elif "follow" in ln:
+        src, slot = "SRC_FOLLOW", ln["follow"] - 1
+    elif phrase:
+        slot, comb, rate = ln.get("rotate", 0), rate or comb, 0
+    elif not on_world:
+        slot = ln.get("strum", 0)
+    if "arp" in ln:
+        mode, notes_a_step, octaves = ln["arp"]
+        comb = ARP_MODES.index(mode) | ARP_RATES.index(notes_a_step) << 3 | (octaves - 1) << 6
     row = "{Role::%s, %d, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %s, %d, %d, %d, %d}" % (
-        role, 1 if ln.get("mute") else 0, ln.get("level", 0), ln.get("bare", ln.get("level", 0)), ln.get("pan", 0), src, slot, ch, comb,
+        role, 1 if ln.get("mute") else 0, ln.get("level", 0), ln.get("bare", ln.get("level", 0)), ln.get("pan", 0), src, slot, ch, str(comb),
         ln.get("len", b["bars"] * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
         ln.get("lean", 0), ln.get("accent", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
-        cstr(hits), cstr(ln.get("when", "")), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0, SPEED.index(ln.get("speed", "normal")) | ABOARD.get(ln.get("aboard"), 0))
+        cstr(hits), cstr(ln.get("when", "")), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0, rate | ABOARD.get(ln.get("aboard"), 0))
     return row, (snd["sound"] + (" plays %s" % phrase["name"] if phrase else "") + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else ""))
 
 
@@ -725,6 +774,11 @@ def self_test(deck, kits, fw):
         "a window on a rest": lambda d, k: lane(d, "S09", 0).__setitem__("when", ".-.."),
         "a window on a rest of a phrase": lambda d, k: brief(d, "S09")["lanes"].__setitem__(0, {"phrase": "FOUR FLOOR", "when": ".-.."}),
         "a window on a world's own lane": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world") and "combine" not in l).__setitem__("when", "-"),
+        "more euclid hits than steps": lambda d, k: lane(d, "S09", 2).update(euclid=[20, 0], hits="") or lane(d, "S09", 2).pop("hits"),
+        "hits beside euclid": lambda d, k: lane(d, "S09", 0).__setitem__("euclid", [3, 0]),
+        "a lane that follows itself": lambda d, k: brief(d, "S09")["lanes"].__setitem__(2, {"follow": 3}),
+        "no such arp": lambda d, k: lane(d, "S09", 0).__setitem__("arp", ["SIDEWAYS", 2, 1]),
+        "a strum with no chord": lambda d, k: lane(d, "S09", 0).__setitem__("strum", 20),
         "an unknown speed": lambda d, k: lane(d, "S09", 0).__setitem__("speed", "quarter"),
         "a speed on a world's lane": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world")).__setitem__("speed", "half"),
         "aboard a world without an order": lambda d, k: lane(d, "S01", 0).__setitem__("aboard", "A"),

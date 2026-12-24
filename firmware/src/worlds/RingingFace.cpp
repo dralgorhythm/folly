@@ -175,6 +175,21 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
 
     if (in.pets) in.pets->draw(c, gfx::pets::kMiloFar, in.pets->wags(), 420, 348);   // Milo on the nearer cottage's ridge
 
+    if (in.pets) {   // the postie walks the treble's path, the red one: from the gate at the lead up to the tower, and home. Standing over, a wave
+        constexpr int kGateX = 36, kPlace = 4, kFeetY = 432, kStride = 2;   // kPlace: art px a place; kStride: art px a step
+        uint8_t next[kMaxBells];
+        for (int p = 0; p < kMaxBells; ++p) next[p] = d.rows[d.now][p];
+        apply(next, (uint8_t)d.w, placesMade(d.method, (uint8_t)d.w, d.now, s.call <= kSingle ? s.call : (uint8_t)kPlain));
+        int to = 0;
+        while (to < d.n - 1 && next[to]) ++to;
+        const int from = placeOf(d, d.now, 0), age = s.age < cap::kTicksPerStep ? s.age : cap::kTicksPerStep;   // the row's strikes carry them over
+        const int gone = kPlace * ((s.place < d.n ? s.place : d.n - 1) * cap::kTicksPerStep + age) / (d.n * cap::kTicksPerStep);
+        const int at = from * kPlace + (to - from) * gone, foot = at / kStride % 4;
+        const bool walks = to != from;
+        const int pose = !walks ? 3 + (int)(in.pets->moves.runMs / 260u % 2) : foot & 1 ? 0 : 1 + foot / 2;
+        in.pets->draw(c, gfx::pets::kPostie, pose, kGateX + at * A::kPx, kFeetY, walks && to < from);
+    }
+
     // A called lead end, for the first rows of the lead that follows it.
     constexpr int kBubbleRows = 4;
     if (s.lastCall && s.lastCall <= kSingle && d.now < kBubbleRows) {
