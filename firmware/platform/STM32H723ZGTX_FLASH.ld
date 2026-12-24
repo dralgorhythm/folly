@@ -115,7 +115,11 @@ SECTIONS
     */src/app/Params.cpp.*(.rodata.*kPages* .rodata.*14kEnginePresetsE)
     *(.rodata.*3app11kChordTypesE)
     *(.rodata.str* .rodata.*.str*)
+    . = ALIGN(32);
+    _spacked_sound = .;   /* what the sound's interrupt may run (DBOY_PACKED_SOUND) */
+    INCLUDE packed_sound_choice.ld
     . = ALIGN(4);
+    _epacked_sound = .;
     _epacked = .;
   } >PACKED
   _flash_end = ORIGIN(FLASH) + LENGTH(FLASH);
