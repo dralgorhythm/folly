@@ -222,22 +222,22 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.mix | 150096 | The full mix from PLAY with an amp, the chorus, the reverb and COMP on, the load of the block before and the cycle counter fed as on the board: worst of two seconds, the block where every effect wakes included. Without the block made ahead, one is late from about 180,000 (93%, K9) |
 | stress.movers | 168329 | stress.mix with the most movers there can be: four at work on every lane, a filter sweep, a sweep of the reverb send, a pan and a vibrato each. They add about 23,000 at the worst block. Under 180,000 because a note that waits for room waits until a given-up effect is gone (`kStartWait`, 16 blocks) |
 | stress.step.late | 149463 | The same as stress.step with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a pass of the main loop under a redraw (52-80 ms) can outlast a 16th |
-| stress.voices | 123688 | 24 held voices, the whole pool, three lanes of chords, with the ladder at its bottom: worst block |
+| stress.voices | 113878 | 24 held voices, the whole pool, three lanes of chords, with the ladder at its bottom: worst block |
 | stress.kit | 146521 | The stress scene when a kit lands on its dearest line, six lanes changing engine: the governor's ladder and every moved sound's patch. No dearer than the line without it: the line starts the notes, the block after it sets up the new sounds |
 | stress.songkit | 159895 | The stress scene when the song itself changes the kit on a slot's downbeat (six lanes changing engine, a card on every lane's COLOUR): the player's own sounds put away, then the landing of stress.kit |
 | stress.song | 160606 | The stress scene when another song comes in on a downbeat and plays its row (app/SongSwap.h): six lanes change engine, the sounds, the effects and the Ground change places, a card lands on the new song's first step. No slices, loops or phrases in use |
 | mover.waves | 3932 | A mover's waves (audio/MoverWave.h): forty of them, four on each of ten lanes, all seven waves, half WITH SONG and half runs from a note, each smoothed. 2.0% of a block; a mover at DEPTH 0 is not asked |
 | mover.lanes | 11474 | Forty movers as a song plays them (audio/Movers.h): ten lanes of two waves, a World and VEL on four targets, a hit on every lane every 8 blocks. 4.9% of a block, about 235 a mover |
 | mover.glide | 14226 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
-| mover.notes | 32898 | One PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first point, both on EACH NOTE (audio/NoteMove.h): an engine call for each note |
-| mover.chord | 30004 | The same six struck at once: one call, since they move alike |
-| lane.slide | 29020 | Those six with no mover, each on a glide of its own that never ends (SLIDE, #1484): an engine call for each note |
+| mover.notes | 27005 | One PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first point, both on EACH NOTE (audio/NoteMove.h): an engine call for each note |
+| mover.chord | 23416 | The same six struck at once: one call, since they move alike |
+| lane.slide | 23919 | Those six with no mover, each on a glide of its own that never ends (SLIDE, #1484): an engine call for each note |
 | mover.colour | 27062 | Ten lanes whose FILTER, LEVEL and PAN all swing on movers (EngineLanes::move), through a COLOUR otherwise at rest (5,383 without). FILTER adds 1,390 a lane, nearly all of it the filter that its mover opens; LEVEL and PAN add 220 |
 | song.land | 17178 | The interrupt's half of a song change alone, plain: 11,076 B change places a word at a time. Inside stress.song |
 | song.land.most | 40217 | The same at the very most: every slice map, loop fit and phrase in use and a full song row with all its changes, 26.4 KB. Every phrase comes on the line only when the new song's row lands a card on its first slot, which can give a lane another phrase there; otherwise song.land.ground |
 | song.land.ground | 35875 | The same two songs with no such card in the row: the line brings the phrases its first Ground plays (at the most one a lane, 23.3 KB in all), the main loop's first piece the others |
-| stress.card | 153750 | The stress scene when a card that closes every lane's filter lands on a downbeat: every lane costed again, the governor's ladder and ten COLOUR patches in one block |
-| stress.replay | 151257 | The same song when a card makes every lane repeat its last bar: the landing and the first steps read back from the hit ring. No dearer than the busiest step |
+| stress.card | 146119 | The stress scene when a card that closes every lane's filter lands on a downbeat: every lane costed again, the governor's ladder and ten COLOUR patches in one block |
+| stress.replay | 145336 | The same song when a card makes every lane repeat its last bar: the landing and the first steps read back from the hit ring. No dearer than the busiest step |
 | stress.knobs | 172938 | The stress scene as a song that glides 16 knobs (app/SongKnobs.h) all the way: every lane's filter and six engine knobs. Worst block, a step line. The moves add about 3,000, because two knobs move in a block and none in the two blocks before a line |
 | stress.pedal | 238709 | The same song once round, with a MORPH pedal sweeping 32 engine knobs on six lanes and no governor: what the block costs when nothing is given up. With the governor on, the worst block of the scene with chords is 109% of a block, estimated at 1.95 cycles an instruction (songs take 1.6 to 2.1) |
 | hold.longest | 13996 | The longest the panel holds the audio interrupt off while a song plays, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back |
@@ -254,20 +254,20 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.bend | 5552 | sampler.voice bent a semitone: its pitch worked out again every block, as with the wheel or an LFO on it |
 | sampler.noteon | 6496 | The four sampled lanes' note-ons in one block: makeHit (pages and a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt |
 | engine.string | 3677 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
-| engine.prism.va | 6104 | PRISM engine, VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
-| engine.prism.va.hicut | 6874 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
-| engine.prism.va.grit | 10255 | PRISM, VA: SAW BASS through GRIT (engines/PrismGrit.h): BITS 8, RATE 220, COMPAND 1000, DRIFT, LOOP ERR and WOW 500 (CATHODE's character; the converter 0.15 u, mu-law 0.13 u at this rate), the stage out of line in ITCM, its captures in flash |
-| engine.prism.pwm | 6275 | PRISM, PWM: PWM PAD (three-pulse ensemble, the SVF low-pass), as above |
-| engine.prism.supersaw | 6410 | PRISM, SUPERSAW: HYPER (seven saws), as above |
-| engine.prism.supersaw.stack | 5021 | PRISM, SUPERSAW with STACK 4 on the square (CATHODE's unison, VA's mixed-wave loop, 0.31 u a member), as above |
-| engine.prism.wavetable | 4228 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
+| engine.prism.va | 4721 | PRISM engine, VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
+| engine.prism.va.hicut | 5589 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
+| engine.prism.va.grit | 9293 | PRISM, VA: SAW BASS through GRIT (engines/PrismGrit.h): BITS 8, RATE 220, COMPAND 1000, DRIFT, LOOP ERR and WOW 500 (CATHODE's character; the converter 0.15 u, mu-law 0.13 u at this rate), the stage out of line in ITCM, its captures in flash |
+| engine.prism.pwm | 5243 | PRISM, PWM: PWM PAD (three-pulse ensemble, the SVF low-pass), as above |
+| engine.prism.supersaw | 2775 | PRISM, SUPERSAW: HYPER (seven saws), as above |
+| engine.prism.supersaw.stack | 3184 | PRISM, SUPERSAW with STACK 4 on the square (CATHODE's unison, VA's mixed-wave loop, 0.31 u a member), as above |
+| engine.prism.wavetable | 4081 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
 | engine.prism.wavetable.card | 4463 | PRISM, WAVETABLE on a card bank: GLASS with BANK 0, its 64 frames of 256 in the SDRAM store (audio/WaveBanks.h; an integrated saw), as above |
 | engine.prism.wavetable.card2 | 6223 | PRISM, WAVETABLE with O2 BANK: the card row plus OSC 2 on the same bank (O2 LEVEL 790, frame 0.8, a fifth up): CATHODE's bank + bank |
-| engine.prism.fold | 4660 | PRISM, FOLD: FOLD PLUCK (sine-to-triangle source through a sine folder, gain capped by pitch), as above |
-| engine.prism.chip | 3729 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
-| engine.prism.additive | 7472 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
-| engine.prism.formant | 6151 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
-| engine.prism.pd | 5541 | PRISM, PD: PD KEYS (CATHODE's phase distortion, lean pdTick: two steps and a 19-tap half-band a sample), as above |
+| engine.prism.fold | 3579 | PRISM, FOLD: FOLD PLUCK (sine-to-triangle source through a sine folder, gain capped by pitch), as above |
+| engine.prism.chip | 3240 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
+| engine.prism.additive | 5547 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
+| engine.prism.formant | 4534 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
+| engine.prism.pd | 4915 | PRISM, PD: PD KEYS (CATHODE's phase distortion, lean pdTick: two steps and a 19-tap half-band a sample), as above |
 
 ## Kernel ceilings
 

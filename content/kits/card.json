@@ -519,6 +519,19 @@
        {"role": "pad", "preset": 230, "voices": 3, "colour": {"REVERB": 350, "DUCK": 900, "LOUD": 12}, "level": -297},
        {"role": "bass", "preset": 164, "colour": {"DUCK": 600, "LOUD": 9, "MID": -30, "COMP": 350}, "level": -82},
        {"role": "hat", "preset": 748, "colour": {"REVERB": 150, "LOUD": 20}, "level": -190},
-       {"role": "pad", "preset": 245, "voices": 3, "colour": {"REVERB": 400, "DUCK": 1000, "LOUD": 12}, "level": -328}]}
+       {"role": "pad", "preset": 245, "voices": 3, "colour": {"REVERB": 400, "DUCK": 1000, "LOUD": 12}, "level": -328}]},
+    {"name": "SPLIT LIP", "group": "BEATS", "starter": "S30", "about": "a garage band on tape, cut in slices: two played breaks, a fuzz bass, two loud guitars, hands on a record, a crowd, and strings from a yard sale",
+     "fx": {"PUNCH": {"WIDTH": 120}, "DELAY": {"MODEL": "TAPE", "MODE": "1/8", "FEEDBACK": 20, "LOW CUT": 300}, "REVERB": {"MODEL": "ROOM", "DECAY": 0.7, "LOW CUT": 250}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -25, "ATTACK": 10, "RELEASE": 80, "MAKE-UP": 8, "MIX": 50, "DUCK REL": 70}},
+     "sounds": [
+       {"role": "kick", "sample": "PIT DRUMS/Boot Kick.wav", "colour": {"DRIFT": 120, "DRIVE": 200, "LOUD": 16}, "level": 17},
+       {"role": "snare", "sample": "PIT DRUMS/Knuckle Snare.wav", "colour": {"DRIFT": 260, "DRIVE": 200, "REVERB": 120, "LOUD": 23}, "level": -4},
+       {"role": "hat", "sample": "PIT BREAK/Garage Verse 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"REVERB": 60, "LOUD": 20}, "level": 34},
+       {"role": "chord", "sample": "PIT BREAK/Left Hand Guitar 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "voices": 1, "colour": {"REVERB": 60, "LOUD": 19}, "level": 30},
+       {"role": "bass", "sample": "PIT BREAK/Fuzz Bass 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"LOUD": 17}, "level": 25},
+       {"role": "bass", "sample": "PIT BREAK/Yard Sale Strings 84.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"REVERB": 80, "LOUD": 20}, "level": 33},
+       {"role": "chord", "sample": "PIT BREAK/Right Hand Guitar 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "voices": 1, "colour": {"REVERB": 60, "LOUD": 20}, "level": 34},
+       {"role": "lead", "sample": "PIT BREAK/Two Hands 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"DELAY": 120, "REVERB": 60, "LOUD": 19}, "level": 51},
+       {"role": "lead", "sample": "PIT VOX/Gang Shouts.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "8"}, "colour": {"REVERB": 160, "DELAY": 100, "LOUD": 14}, "level": -109},
+       {"role": "perc", "sample": "PIT BREAK/Garage Chorus 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"REVERB": 60, "LOUD": 19}, "level": 20}]}
   ]
 }

@@ -1,0 +1,7 @@
+Garage Verse 168.wav	-	-	-11.6	168	5.714	-4.5
+Garage Chorus 168.wav	-	-	-10.6	168	5.714	-6.0
+Fuzz Bass 168.wav	-	-	-12.8	168	5.714	-3.5
+Left Hand Guitar 168.wav	-	-	-11.8	168	5.714	-5.0
+Right Hand Guitar 168.wav	-	-	-11.2	168	5.714	-5.5
+Yard Sale Strings 84.wav	-	-	-7.4	84	5.714	-8.5
+Two Hands 168.wav	-	-	-13.3	168	2.857	-2.0

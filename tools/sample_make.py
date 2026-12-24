@@ -20,7 +20,19 @@ gives the same sound. Times are seconds, unless a name says ms.
     recordings laid over each other, each at full scale before its gain (LOFT, BARN, VAULT). A layer: "st": semitones it is moved (by speed, as a
     sampler does), "gain": dB, "at": ms it starts late, "skip": seconds left out of its start, "cut": seconds kept, "decay": seconds to fall
     60 dB, "low", "high" (Hz), "reverse": true. "note" is the root it is tagged with; none for a drum. "attack", "release"
-Then, for any kind: "sampler": [bits, Hz] (an old sampler's converter: fewer steps, held samples), "low" and "high" (Hz: cuts below, cuts above), "drive" (1: none), "room": [level, seconds], "wow": cents, "dust": level.
+"make": {"kind": "take", "bpm", "beats", "buses": [{"hits": [[alias, at, gain, {...}], ...], "gain": dB, ...}, ...], ...}
+    a part played through, as a loop: every hit of a performance written down, in seconds, and what it hit (PIT). A hit may say "cents" (it is
+    moved by speed), "end" (when it is choked) and "fade" (seconds that takes), "skip" (seconds left out of its start), "fall" (it dies by this time
+    constant: a palm on the strings), "low", "high" (Hz), and "needle": [[seconds after `at`, seconds into the recording], ...], a hand moving a
+    record under the needle. A bus has its own treatment (any below), so a whole guitar part goes through one amp and its notes push on each
+    other; "hum": dB, what that amp hears besides the strings. What comes before 0 or rings past the end is heard on the way round
+Then, for any kind: "sampler": [bits, Hz] (an old sampler's converter: fewer steps, held samples), "low" and "high" (Hz: cuts below, cuts above), "drive" (1: none), "room": [level, seconds], "wow": cents, "dust": level. Before those:
+"amp": {"gain": dB into it, "tight": Hz cut before it (palm mutes stay firm), "eq": as below, on the speaker's side, "box": Hz where the
+    speaker begins, "cab": Hz where it ends, "clean": how much of its lows, under 160 Hz, comes round the amp untouched (a bass keeps its floor)},
+    a guitar or a bass played straight into the desk put through a valve amp turned right up and a closed cabinet. Strings summed before it growl
+    against each other as a power chord does: one amp for the whole chord
+and after them: "eq": [[Hz, dB, width in octaves], ...]; "squash": [dB, ms], a hard compressor that brings what rings after a hit up by that much, and how
+    long it takes to let go (a drum room, slammed). "tape": as "drive", last of all: it rounds the peaks the squash let through.
 """
 import zlib
 
@@ -49,6 +61,44 @@ def attack_of(x, rate=RATE):
     return max(0.0, (4 + int(np.argmax(rise))) * h / rate - 0.006)
 
 
+def peaking(y, bands, rate=RATE):
+    for hz, db, octaves in bands:
+        w, a = 2 * np.pi * hz / rate, 10 ** (db / 40)
+        alpha = np.sin(w) * np.sinh(np.log(2) / 2 * octaves * w / np.sin(w))
+        b = np.array([1 + alpha * a, -2 * np.cos(w), 1 - alpha * a])
+        y = signal.lfilter(b, [1 + alpha / a, -2 * np.cos(w), 1 - alpha / a], y)
+    return y
+
+
+def amp(x, a):
+    """Two valve stages and a power stage at eight times the rate (what clipping adds past 24 kHz would fold back as whistles), then the cabinet."""
+    over, rate = 8, 8 * RATE
+    cut = lambda y, hz, kind, order=1: signal.sosfilt(signal.butter(order, hz, kind, fs=rate, output="sos"), y)
+    y = signal.resample_poly(x / max(1e-9, np.max(np.abs(x))), over, 1)
+    y = cut(cut(y, a.get("tight", 110), "hp", 2), 720, "hp") + 0.5 * cut(y, a.get("tight", 110), "hp", 2)
+    y = np.tanh(10 ** (a["gain"] / 20) * y + 0.25) - np.tanh(0.25)
+    y = cut(cut(y, 60, "hp"), 6500, "lp")
+    y = np.tanh(4.0 * y - 0.15) + np.tanh(0.15)
+    y = np.tanh(1.4 * cut(cut(y, 40, "hp"), 8000, "lp"))
+    cab = a.get("cab", 5000)
+    y = cut(cut(y, a.get("box", 75), "hp", 2), cab, "lp", 4)
+    y = peaking(signal.resample_poly(y, 1, over)[: len(x)], a.get("eq", [[115, 4, 1.2], [420, -4, 1.4], [2600, 5, 1.2]]))
+    if a.get("clean"):
+        lows = signal.sosfiltfilt(signal.butter(2, 160, "lp", fs=RATE, output="sos"), x)
+        y = signal.sosfiltfilt(signal.butter(2, 160, "hp", fs=RATE, output="sos"), y) + a["clean"] * np.max(np.abs(y)) * lows / max(1e-9, np.max(np.abs(lows)))
+    return y
+
+
+def squash(y, db, ms):
+    """Peaks held to a level `db` under full scale, then all of it brought up: an envelope that jumps up and lets go over `ms`."""
+    y = y / max(1e-9, np.max(np.abs(y)))
+    e, fall = np.abs(y), np.exp(-1000.0 / (ms * RATE))
+    for i in range(1, len(e)):
+        e[i] = max(e[i], e[i - 1] * fall)
+    soft = signal.lfilter([0.02], [1, -0.98], e)   # (1 ms: the hit's front goes through)
+    return y * np.maximum(1.0, soft / 10 ** (-db / 20)) ** -0.8
+
+
 def after(x, m, rng, loop):
     """The treatment every kind shares. `loop`: the sample wraps, so filters, room and wow run round it."""
     n = len(x)
@@ -56,6 +106,8 @@ def after(x, m, rng, loop):
     y = np.concatenate([x[n - pad:], x]) if pad else x
     if m.get("low"):
         y = signal.sosfilt(signal.butter(2, m["low"], "hp", fs=RATE, output="sos"), y)
+    if m.get("amp"):
+        y = amp(y, m["amp"])
     if m.get("sampler"):
         bits, rate = m["sampler"]
         y = signal.sosfilt(signal.butter(4, 0.46 * rate, "lp", fs=RATE, output="sos"), y / max(1e-9, np.max(np.abs(y))))
@@ -75,6 +127,9 @@ def after(x, m, rng, loop):
         wet = signal.fftconvolve(y, ir)
         y = np.concatenate([y, np.zeros(0 if loop else len(ir) - 1)])
         y = y + level * wet[: len(y)]
+    y = peaking(y, m.get("eq", []))
+    if m.get("squash"):
+        y = squash(y, *m["squash"])
     y = y[pad:]
     n = len(y)
     if m.get("wow"):   # whole turns over a loop, so it still closes
@@ -88,6 +143,8 @@ def after(x, m, rng, loop):
         hiss = rng.standard_normal(n) * 0.05
         bed = signal.sosfilt(signal.butter(1, [900, 7000], "bp", fs=RATE, output="sos"), ticks * 6 + hiss)
         y = y + m["dust"] * np.max(np.abs(y)) * bed
+    if m.get("tape"):
+        y = np.tanh(m["tape"] * y / max(1e-9, np.max(np.abs(y))))
     return y
 
 
@@ -226,7 +283,54 @@ def make_hit(name, m, src):
     return after(y, m, rng_of(name), False)
 
 
-KINDS = {"hit": make_hit, "break": make_break, "foley": make_foley, "vox": make_vox}
+def play(hit, src, y, late):
+    """One hit of a take, mixed into y `late` seconds on."""
+    alias, at, gain, o = (hit + [{}])[:4]
+    x = src[alias][int(o.get("skip", 0) * RATE):]
+    i = int(round((at + late) * RATE))
+    if not 0 <= i < len(y):
+        return
+    n = len(x) if "end" not in o else int((o["end"] - at + o.get("fade", 0.01)) * RATE)
+    if "needle" in o:
+        t, where = np.array(o["needle"], float).T
+        t = np.interp(np.arange(int(t[-1] * RATE)), t * RATE, where) * RATE
+        x = np.interp(t, np.arange(len(x)), x) * np.clip(1.6 * np.abs(np.gradient(t)), 0, 1)   # (a needle standing still makes no sound)
+    elif o.get("cents"):
+        x = np.interp(np.arange(min(n, int(len(x) / 2 ** (o["cents"] / 1200)))) * 2 ** (o["cents"] / 1200), np.arange(len(x)), x)
+    x = x[: min(n, len(y) - i)] * gain
+    if not len(x):
+        return
+    if o.get("fall"):
+        x = x * np.exp(-np.arange(len(x)) / RATE / o["fall"])
+    for edge, kind in (("low", "hp"), ("high", "lp")):
+        if o.get(edge):
+            x = signal.sosfilt(signal.butter(1, o[edge], kind, fs=RATE, output="sos"), x)
+    f = min(len(x), int(o.get("fade", 0.01) * RATE))
+    if f and ("end" in o or "needle" in o):
+        x[-f:] *= np.linspace(1, 0, f)
+    y[i: i + len(x)] += x
+
+
+def make_take(name, m, src):
+    secs, rng = m["beats"] * 60 / m["bpm"], rng_of(name)
+    n = int(round(secs * RATE))
+    out = np.zeros(n)
+    for bus in m["buses"]:
+        y = np.zeros(2 * n)
+        for r in range(3):   # the round before rings into this one, and the next one's early hits land at its end
+            for hit in bus["hits"]:
+                play(hit, src, y, r * secs)
+        y = y[n:]
+        if "hum" in bus:
+            t = np.arange(n) / RATE
+            lines = sum(g * np.sin(2 * np.pi * round(hz * secs) / secs * t + hz) for hz, g in ((60, 1), (180, 0.6), (300, 0.5), (540, 0.35)))
+            y = y + 10 ** (bus["hum"] / 20) * np.max(np.abs(y)) * (lines + 1.2 * rng.standard_normal(n))
+        y = after(y, bus, rng, True)
+        out += y / max(1e-9, np.max(np.abs(y))) * 10 ** (bus.get("gain", 0) / 20)
+    return after(out, m, rng, True)
+
+
+KINDS = {"take": make_take, "hit": make_hit, "break": make_break, "foley": make_foley, "vox": make_vox}
 
 
 def make(name, m, src):

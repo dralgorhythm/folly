@@ -45,6 +45,8 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        kits trim), so another sound on the lane keeps the mix. tests/app/test_starter_level.cpp holds them within 3 dB
                        With a card_kit, a KEY or CHORD lane's root is the note as heard: a sound's TUNE in whole octaves is taken off it on either kit
         bare           its LEVEL on the factory kit, in a Starter with a card_kit: what plays without the card (default: level)
+        pan            where it stands, -100 (left) to 100, when the Starter starts a song and the card's kit lands. Without a card_kit, or without
+                       the card, the factory kit's own PAN stands
         root gate lean accent prob mute base range  as the lane head and steps name them (app/Model.h lim::). lean: the whole lane late, or early
                        under 0, in 24ths of a step (SOURCE's LEAN). speed: "half" or "double", its steps at that time (SOURCE's RATE). accent: how far every third step is lifted, or under 0 the beats (app/Accent.h)
         phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len: the lane's SOURCE is
@@ -88,7 +90,7 @@ COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "s
 SPEED = ("normal", "half", "double")   # app::PhraseRate
 FOLLOW = {"free": 0, "key": 1, "chord": 2, "auto": 3}   # app::Follow (Theory.h)
 PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
-WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent")   # all a phrase lane says: the rest is the phrase's
+WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "pan")   # all a phrase lane says: the rest is the phrase's
 HITS = set("Xxo.234yz_")
 WHEN = set(".-+!bg")   # app/Starters.cpp kWindows
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
@@ -96,6 +98,7 @@ NOTE, ROOT, GATE, LEAN, ACCENT, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), 
 SET_COLOUR = 0x80   # app/Starters.h kSetColour
 HAND_CARDS = (3, 5)   # cards a Starter deals (the hand has a slot per lane key)
 LOUD = (-40, -12)   # dB
+PAN = (-100, 100)
 LEVEL = (-300, 60)   # a lane's level, 0.1 dB: COLOUR LEVEL goes no higher
 PARTS = 2           # Grounds a Starter fills after its first
 CHORD_SLOTS = 8     # core/Capacity.h kChordSlots
@@ -397,7 +400,7 @@ def check_lane(lt, ln, bars, slots, fw, errs):
             errs.append("%s: no factory phrase is called %r" % (lt, ln["phrase"]))
         for key in set(ln) - set(WITH_PHRASE):
             errs.append("%s: %r beside a phrase (a phrase lane has %s)" % (lt, key, ", ".join(WITH_PHRASE)))
-        for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("base", BASE), ("range", RANGE)):
+        for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("base", BASE), ("range", RANGE), ("pan", PAN)):
             if k in ln:
                 in_range(lt, k, ln[k], r, errs)
         if "when" in ln and ln["phrase"] in fw["phrases"]:
@@ -413,7 +416,7 @@ def check_lane(lt, ln, bars, slots, fw, errs):
         errs.append("%s: hits uses only %s" % (lt, "".join(sorted(HITS)))); hits = ""
     elif re.search(r"(^|\.)_", hits):
         errs.append("%s: _ holds the hit before it, and there is none" % lt)
-    for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("gate", GATE), ("lean", LEAN), ("accent", ACCENT), ("prob", PROB), ("base", BASE), ("range", RANGE)):
+    for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("gate", GATE), ("lean", LEAN), ("accent", ACCENT), ("prob", PROB), ("base", BASE), ("range", RANGE), ("pan", PAN)):
         if k in ln:
             in_range(lt, k, ln[k], r, errs)
     if ln.get("speed", "normal") not in SPEED:
@@ -470,7 +473,7 @@ def check_parts(tag, b, bars, slots, fw, errs):
             lt = "%s lane %s" % (pt, i)
             if i not in map(str, range(1, len(b["lanes"]) + 1)):
                 errs.append("%s: the Starter has %d lanes" % (lt, len(b["lanes"]))); continue
-            for key in set(ln or {}) & {"level", "bare", "mute"}:
+            for key in set(ln or {}) & {"level", "bare", "mute", "pan"}:
                 errs.append("%s: %r is the lane's in the whole song, not a part's" % (lt, key))
             if ln is not None:
                 check_lane(lt, ln, bars, slots, fw, errs)
@@ -582,8 +585,8 @@ def lane_row(b, kit, i, ln, notes, fw):
     hits = ln.get("hits", "")
     if on_world and comb == "COMB_WORLD":
         hits = ""   # the world plays it alone: no steps
-    row = "{Role::%s, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %s, %d, %d, %d, %d}" % (
-        role, 1 if ln.get("mute") else 0, ln.get("level", 0), ln.get("bare", ln.get("level", 0)), src, slot, ch, comb,
+    row = "{Role::%s, %d, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %s, %d, %d, %d, %d}" % (
+        role, 1 if ln.get("mute") else 0, ln.get("level", 0), ln.get("bare", ln.get("level", 0)), ln.get("pan", 0), src, slot, ch, comb,
         ln.get("len", b["bars"] * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
         ln.get("lean", 0), ln.get("accent", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
         cstr(hits), cstr(ln.get("when", "")), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0, SPEED.index(ln.get("speed", "normal")))

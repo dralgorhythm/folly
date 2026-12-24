@@ -173,6 +173,7 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank
         }
         for (int l = 0; l < cap::kLanes; ++l) {
             if (l < s->nLanes) pj.sounds[l].colour[engines::colour::LEVEL] = onCard >= 0 ? kStarterLanes[s->lane0 + l].level : kStarterLanes[s->lane0 + l].bare;   // (the mix: every sound's trim is its role's, so another one on the lane keeps it)
+            if (l < s->nLanes && onCard >= 0 && kStarterLanes[s->lane0 + l].pan) pj.sounds[l].colour[engines::colour::PAN] = (int16_t)(10 * kStarterLanes[s->lane0 + l].pan);   // (0.1 %; none said: where the kit has it)
             pj.sounds[l].mute = l < s->nLanes ? kStarterLanes[s->lane0 + l].mute : 0;
         }
         pj.key = s->key;
