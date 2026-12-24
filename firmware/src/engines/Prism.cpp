@@ -1192,11 +1192,12 @@ PRISM_COLD void setFilter(Voice& v, const Patch& P, float oct) {
 constexpr float kStill = 5e-5f;   // octaves: 0.06 cents of cutoff
 inline uint32_t keyOf(const Patch& P, bool card, bool card2) { return P.key ^ ((uint32_t)P.shed << 2 | (uint32_t)card << 1 | (uint32_t)card2); }
 inline uint32_t heardOf(const ModIn& mod) {
-    uint32_t w[4];
+    constexpr int kWords = 4;
+    uint32_t w[kWords];
     memcpy(w, &mod.bend, sizeof(uint32_t));
     memcpy(w + 1, mod.listen, 3 * sizeof(uint32_t));
     uint32_t h = w[0];
-    for (int i = 1; i < 4; ++i) h = ((h << 5 | h >> 27) ^ w[i]) * 0x9E3779B1u;
+    for (int i = 1; i < kWords; ++i) h = ((h << 5 | h >> 27) ^ w[i]) * 0x9E3779B1u;
     return h;
 }
 // The control block: the LFO and the macros after their listens, then only what they move. A held note with nothing moving keeps its oscillators,
