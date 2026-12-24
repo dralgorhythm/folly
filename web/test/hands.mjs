@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export async function hands({ root, call, ev, ok, goto, viewport }) {
+export async function hands({ root, call, ev, ok, goto, viewport, freshTab }) {
   const facts = JSON.parse(fs.readFileSync(path.join(root, "web/manual/facts.json"), "utf8"));
   await viewport(1400, 950);
   await goto("online.html");
@@ -97,6 +97,7 @@ export async function hands({ root, call, ev, ok, goto, viewport }) {
   ok(await ev(`document.querySelectorAll("#plate .down, #plate .pinned").length`) === 0, "hands: every key is up at the end");
 
   // an upright phone with "All keys" out: one finger holds any key and another turns a knob, and the keys stay out until the first is lifted
+  await freshTab();
   await viewport(390, 844, true);
   await goto("online.html");
   await ev(setUp);
