@@ -9,6 +9,7 @@
 #include <string>
 
 #include "app/Energy.h"
+#include "app/Harmony.h"
 #include "app/NextPart.h"
 #include "app/Roles.h"
 #include "app/Starters.h"
