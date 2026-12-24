@@ -257,7 +257,6 @@ SamplerPool::Voice* SamplerPool::victim(const Sampler* asking, int& ownSlot) {
         Sampler* o = own_[pick].s;
         fadeOut(o, v_[pick]);
         o->v_[own_[pick].slot] = nullptr;
-        --o->held_;
     }
     return &v_[pick];
 }
@@ -269,7 +268,6 @@ DBOY_COLD void Sampler::init(double sampleRate, SamplerPool* pool) {
     if (!pool) { pool = new SamplerPool(); pool->init(kVoices); }
     pool_ = pool;
     for (Voice*& v : v_) v = nullptr;
-    held_ = 0;
 }
 
 void Sampler::drop(int slot) {
@@ -277,11 +275,16 @@ void Sampler::drop(int slot) {
     if (!v) return;
     v->on = false;
     v_[slot] = nullptr;
-    --held_;
     pool_->release(v);
 }
 
 bool Sampler::busy() const { return active() > 0 || pool_->fades_.playing(this) > 0; }
+
+int Sampler::active() const {
+    int n = 0;
+    for (const Voice* v : v_) n += v != nullptr;
+    return n;
+}
 
 void Sampler::fade(Voice& v, float seconds) {
     if (!v.on) return;
@@ -346,7 +349,6 @@ int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
             if (own >= 0) slot = own;
             else pool_->give(got, this, slot);
         }
-        held_ += !v_[slot];
         v_[slot] = got;
     } else {   // every slot busy (some still fading): take the quietest fading one
         for (int i = 0; i < kVoices; ++i)
