@@ -15,7 +15,7 @@ left 718 of 2,146 objects; of the 2,300 pull request runs of the nine days befor
 import os, re, sys
 
 REST = {
-    "a staged option on": ["effect_scenes", "finds", "house", "house_edits", "house_keys", "knock_level", "knock_page", "lane_fx_wave", "porch", "ride",
+    "a staged option on": ["effect_scenes", "finds", "house", "house_edits", "house_hands", "house_keys", "knock_level", "knock_page", "lane_fx_wave", "porch", "ride",
                            "scenes", "screen_budget_house", "session_views", "staged_effects", "yard"],
     "under a sanitizer": ["fuzz_midi", "fuzz_project", "lane_edges", "long_play", "mid_picture", "play_race"],
     "compiled for half the rate": ["bank_preset"],
