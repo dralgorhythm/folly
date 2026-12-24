@@ -395,6 +395,13 @@ with_engines(ride_test)
 target_compile_definitions(ride_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_RIDE=1)
 target_compile_options(ride_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME ride COMMAND ride_test)
+# ... and SWITCHYARD, the World they ride, on its page
+add_executable(yard_test app/test_yard.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(yard_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(yard_test)
+target_compile_definitions(yard_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_RIDE=1)
+target_compile_options(yard_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME yard COMMAND yard_test)
 
 # board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
 # forced full resends, frames over several passes and random display lists. Prints the host time per frame.
