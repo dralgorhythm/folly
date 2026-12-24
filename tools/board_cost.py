@@ -7,6 +7,8 @@
     tools/board_cost.py [FIRMWARE_BUILD] --slots 4 --fx AMP ROOM ROOM --control --blocks 40000    ... or others, and as a player hears it: the load
                                                              control on, how many blocks came late all the same, and how much of the effects was left
     ... --control --ahead                                    ... spending the block made ahead (DBOY_AHEAD_LOAD)
+    ... --cold                                               ... each block starting with no code in the cache, as after a main loop that ran much of its own.
+                                                             The board lies between this and the table without it: for where code runs from, look at both
     tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block over its first Ground, exit 1 over STARTER_MOST: a minute, or
                                                              only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense)
     tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST (CI's compiler can say a point more): six minutes,
@@ -21,7 +23,7 @@
 
 tools/qemu_kernels.py counts instructions, which is right for comparing two versions of a loop. It cannot see that a loop waits for SDRAM: on the
 board PLATE spent two thirds of its time there. This plays whole songs (tests/qemu/board.cpp) through a model of the M7's caches
-(tests/qemu/boardmem.c), with the instrument, the project, the stack and the ITCM list where the board has them.
+(tests/qemu/boardmem.c), with the instrument, the project, the stack, the ITCM list and the sound code that runs from SDRAM (DBOY_PACKED_SOUND) where the board has them.
 
 COSTS below were fitted to 26 timings of cards K7 and K10 (docs/BOARD_TESTING.md): 10% off on average, up to a third on the small parts. Trust a
 difference between two builds more than one number, and a card more than either. Room is what could still be added to every block: `alone` before the
@@ -39,6 +41,7 @@ from gen_itcm import ALIGN, write_list
 from mem_ratchet import itcm_budget
 
 COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "flash": 60}   # cycles
+CODE = {"flash": "flash", "sdram.code": "sdram.load"}   # a line of code, by where it runs from (DBOY_PACKED_SOUND), and what it costs as
 BLOCK = 520e6 * 32 / 44100
 LATE, AHEAD = 0.93, 0.75   # of a block: one that has only its own time; the mean over a quarter of a second
 QUARTER = 344              # blocks
@@ -64,7 +67,8 @@ def layout():
     out = qk.LINKER
     for was, now in (("ORIGIN = 0x20000000, LENGTH = 4M", "ORIGIN = 0x20000000, LENGTH = 3M DTCM (rwx) : ORIGIN = 0x20300000, LENGTH = 1M"),
                      (".text : { KEEP(*(.vectors)) ", ".text : { KEEP(*(.vectors)) . = ALIGN(8); boardClock = .; KEEP(*(.boardclock)) . = ALIGN(32); itcm0 = .; "
-                                                      "*(.itcm*) INCLUDE itcm_functions.ld . = ALIGN(32); itcm1 = .; "),
+                                                      "*(.itcm*) INCLUDE itcm_functions.ld . = ALIGN(32); itcm1 = .; "
+                                                      "slow0 = .; INCLUDE packed_sound_choice.ld . = ALIGN(32); slow1 = .; "),
                      (" *(.dtcm*)", ""),
                      (".sdram (NOLOAD)", ".dtcm (NOLOAD) : { *(.dtcm*) } > DTCM\n  .sdram (NOLOAD)"),
                      ("ORIGIN(RAM) + LENGTH(RAM); __StackTop", "ORIGIN(DTCM) + LENGTH(DTCM); __StackTop")):
@@ -89,7 +93,7 @@ class Board:
         if itcm is not None:
             lists = tmp
             write_list(at("itcm_functions.ld"), itcm)
-        subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections,--wrap=_sbrk", "-L", lists,
+        subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections,--wrap=_sbrk", "-L", lists, "-L", os.path.abspath(build),
                         "-T", at("board.ld"), at("start.o"), at("board.o"), "-Wl,--start-group", *qk.objects(build), "-Wl,--end-group", "-lm",
                         "-o", self.elf], check=True)
         names = subprocess.run([cxx[0].replace("g++", "nm"), "-nSC", self.elf], capture_output=True, text=True, check=True).stdout
@@ -103,7 +107,7 @@ class Board:
                 a = int(p[0], 16) & (~1 if p[2] in "tTwW" else ~0)
                 place[p[3]] = a
                 self.symbols.append((a, a + int(p[1], 16), p[3]))
-        self.plugin = f"{at('boardmem.so')},clock={place['boardClock'] & ~1:x},mark={place['boardMark']:x},itcm0={place['itcm0']:x},itcm1={place['itcm1']:x}," + \
+        self.plugin = f"{at('boardmem.so')},clock={place['boardClock'] & ~1:x},mark={place['boardMark']:x},itcm0={place['itcm0']:x},itcm1={place['itcm1']:x},slow0={place['slow0']:x},slow1={place['slow1']:x}," + \
             ",".join(f"{k}={v}" for k, v in COSTS.items())
 
     def run(self, args, plugin=None):
@@ -322,13 +326,13 @@ def why(board, tmp, row, block, blocks, slots, control):
     code, data, kinds, ran = (collections.Counter() for _ in range(4))
     for pc, a, kind, n in logged(board, (row, *slots, control), which, os.path.join(tmp, "why")):
         n /= len(which)
-        cost = n * COSTS[kind]
+        cost = n * COSTS[CODE.get(kind, kind)]
         if kind == "insn":
             ran[board.name(pc)] += cost
             continue
         kinds[kind] += n
         code[board.name(pc)] += cost
-        if kind != "flash":
+        if kind not in CODE:
             data[board.name(a)] += cost
     print("lines fetched:", ", ".join(f"{k} {n:.0f}" for k, n in kinds.most_common()), f"= {100 * sum(code.values()) / BLOCK:.1f}% of a block")
     for title, count in ((f"code that ran, {100 * sum(ran.values()) / BLOCK:.1f}% of a block", ran), ("code that waited", code), ("data it waited for", data)):
@@ -355,10 +359,10 @@ def itcm(build, tmp):
     def waits(n):
         (weight, slots, row), blocks, lines = jobs[n], most[n], collections.Counter()
         for pc, _, kind, times in logged(board, (row, *slots), blocks, os.path.join(tmp, f"itcm{n}")):
-            if kind == "flash":
+            if kind in CODE:
                 a, length, name = code[bisect.bisect_right(code, (pc, 1 << 40, "")) - 1]
                 if pc < a + length:
-                    lines[name] += weight * times / len(blocks)
+                    lines[name] += weight * times / len(blocks) * COSTS[CODE[kind]] / COSTS["flash"]
         return lines
 
     names, used = [], 0
@@ -387,6 +391,7 @@ def main():
     ap.add_argument("--fx", nargs="+", type=str.upper, default=["CRUSH", "DELAY", "ROOM"])
     ap.add_argument("--control", action="store_true")
     ap.add_argument("--ahead", action="store_true")
+    ap.add_argument("--cold", action="store_true")
     ap.add_argument("--itcm", action="store_true")
     ap.add_argument("--starters", nargs="?", const="", metavar="BASE")
     ap.add_argument("--kits", nargs="?", const="", metavar="BASE")
@@ -401,6 +406,7 @@ def main():
         if a.itcm:
             return itcm(os.path.abspath(a.build), tmp)
         board = Board(os.path.abspath(a.build), tmp)
+        board.plugin += ",cold=1" * a.cold
         if a.starters is not None:
             return check_starters(board, a.starters)
         if a.kits is not None:

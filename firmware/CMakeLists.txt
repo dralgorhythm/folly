@@ -259,10 +259,11 @@ if(DBOY_FINDS)
 endif()
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
-# Also the code that only the main loop runs, run from there (K10 passed; the options say how much of it). PACKED_BYTES is one MPU region, so a power of two;
+# Also the code that only the main loop runs, run from there (K10 passed; the options say how much of it), and with DBOY_PACKED_SOUND part of the sound's. PACKED_BYTES is one MPU region, so a power of two;
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 option(DBOY_PACKED_MORE "Pack the panel's code too (OFF is the way back until a card has passed it)" ON)
 option(DBOY_PACKED_PANEL "Pack the lamps and the rest of the panel's helpers too (waits for a card)" OFF)
+option(DBOY_PACKED_SOUND "Pack the sound code that songs seldom wait for too, and run it from SDRAM (waits for a card)" OFF)
 set(PACKED_BYTES 1048576)   # how much of it is used: docs/PERFORMANCE.md
 set(_packed ${PLAT}/packed_code.ld)
 if(DBOY_PACKED_MORE)
@@ -272,24 +273,34 @@ if(DBOY_PACKED_PANEL)
     list(APPEND _packed ${PLAT}/packed_panel.ld)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_PANEL=1)
 endif()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
+set(_sound "")
+if(DBOY_PACKED_SOUND)
+    set(_sound ${PLAT}/packed_sound.ld)
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed} ${_sound})
 # Its files are linked last. The linker keeps an inline function in the first object that has it, so one that code outside the list
 # uses too, an interrupt's above all, stays in flash with that code. A file listed by function keeps
 # its place: its inline functions stay in flash with the rest of it. (That is GNU ld with COMDAT groups; LTO would keep no such order.)
 get_target_property(_all dboy_cathode.elf SOURCES)
 set(_choice "")
-foreach(_p ${_packed})
+set(_choice_sound "")
+foreach(_p ${_packed} ${_sound})
     file(READ ${_p} _text)
-    string(APPEND _choice "${_text}")
-    file(STRINGS ${_p} _lines REGEX "^ *\\*/src/.*\\(\\.text ")
+    if(_p IN_LIST _sound)
+        string(APPEND _choice_sound "${_text}")
+    else()
+        string(APPEND _choice "${_text}")
+    endif()
+    file(STRINGS ${_p} _lines REGEX "^ *\\*/(dsp/)?src/.*\\(\\.text ")
     foreach(_l ${_lines})
-        string(REGEX REPLACE "^ *\\*/(src/[^(]*)\\(.*" "\\1" _g "${_l}")
+        string(REGEX REPLACE "^ *\\*/((dsp/)?src/[^(]*)\\(.*" "\\1" _g "${_l}")
         string(REGEX REPLACE "(\\.cpp\\.)?\\*$" "" _g "${_g}")
         file(GLOB _f ${CMAKE_CURRENT_SOURCE_DIR}/${_g}*.cpp)
         list(APPEND _last ${_f})
     endforeach()
 endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "${_choice}" @ONLY)
+file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_sound_choice.ld CONTENT "${_choice_sound}" @ONLY)   # (empty without DBOY_PACKED_SOUND; tools/board_cost.py reads it too)
 list(REMOVE_ITEM _all ${_last})
 set_property(TARGET dboy_cathode.elf PROPERTY SOURCES ${_all} ${_last})
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
@@ -316,7 +327,7 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SD_CLKDIV=${DBOY_SD_CLK
 set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when either changes.
-set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld")
+set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/packed_sound_choice.ld")
 target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${PLAT} -L${CMAKE_BINARY_DIR} -specs=nano.specs -specs=nosys.specs
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)
