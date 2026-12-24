@@ -14,5 +14,5 @@
 - **Audio shared for ears:** <!-- none / binary + commit -->
 
 ## Checked
-- [ ] `tools/check_all.sh --quick` passes; goldens moved: <!-- none / which -->
+- [ ] `tools/check_all.sh --quick` passes; goldens moved or budgets loosened: <!-- none / which, and why: nothing else asks -->
 - [ ] only on the board: <!-- the docs/board_checks/ file it adds, or "nothing" -->

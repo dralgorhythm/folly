@@ -117,7 +117,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     cv.text(F::kDisplay600_16, kX, 102, t.c_str(), kDim, Align::Left, kLs04);
     t.clear();
     if (!n) {   // the first sheet waits off the roll: the Ground on show, and the key that puts it on
-        t.add(would ? "NOT DEALT YET" : "NO SONG YET").add(pj.rowLoop ? GLYPH_DOT "LOOPS" : GLYPH_DOT "PLAYS ONCE");
+        t.add(would ? "NOT DEALT YET" : ui.onChanges() ? "NOTHING TO CHANGE YET" : "NO SONG YET").add(pj.rowLoop ? GLYPH_DOT "LOOPS" : GLYPH_DOT "PLAYS ONCE");
         cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
         t.clear();
         // the strip is the Ground's bars, as BARS makes them; over the first of them TEMPO climbs to the Ground's own, and past its end if it takes longer
@@ -139,14 +139,19 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         cv.stroke(kX + kSheetW + 12, kSheetY, kW - kSheetW - 12, kSheetH, 2, kOffText, true, 255, 4);
         // the ways to start one, the keys drawn as keys
         struct Way { const char* keys[2]; const char* does; };
-        const Way ways[] = {{{app::keymap::capOf(Key::Ok), nullptr}, "adds the Ground on show"},
+        const Way starts[] = {{{app::keymap::capOf(Key::Ok), nullptr}, "adds the Ground on show"},
                             {{app::keymap::capOf(Key::Lane), "1-10"}, "hold, and type Grounds on the lane keys"},
                             {{app::keymap::capOf(Key::Rec), app::keymap::capOf(Key::Play)}, "makes it as you play"},
                             {{app::keymap::capOf(Key::Add), nullptr}, "keeps what all lanes just played"}};
-        constexpr int kWays = sizeof(ways) / sizeof(ways[0]), kKeyW = 52, kKeyH = 40, kPitch = 58;
+        const Way first[] = {{{app::keymap::capOf(Key::Left), nullptr}, "SONG, to put a Ground in first"},   // CHANGES: what they need, and what makes them
+                             {{app::keymap::capOf(Key::Rec), app::keymap::capOf(Key::Play)}, "keeps mutes, fills and cards as you play"}};
+        const bool none = ui.onChanges() && !would;
+        const Way* const ways = none ? first : starts;
+        const int count = none ? 2 : (int)(sizeof(starts) / sizeof(starts[0]));
+        constexpr int kKeyW = 52, kKeyH = 40, kPitch = 58;
         const int x0 = kX + kSheetW + 44, tx = x0 + 2 * kKeyW + 26;
-        for (int w = 0; w < kWays; ++w) {
-            const int y = kSheetY + (kSheetH - kWays * kPitch) / 2 + w * kPitch;
+        for (int w = 0; w < count; ++w) {
+            const int y = kSheetY + (kSheetH - count * kPitch) / 2 + w * kPitch;
             for (int k = 0; k < 2; ++k) {   // count-ok: a key, or two together
                 if (!ways[w].keys[k]) continue;
                 const int kx = x0 + (ways[w].keys[1] ? k : 1) * (kKeyW + 6);

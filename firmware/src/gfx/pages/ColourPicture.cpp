@@ -53,7 +53,7 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
         for (int side = -1; side <= 1; side += 2) pool(cv, x + (float)(side * i) * 112.0f, 92.0f * size, 27.0f * size, mix(kWhite, acc, nearest(120.0f * lit)), 80 + nearest(175.0f * lit));
     }
     const float struck = scenes::ringing(m, 70.0f, 200.0f);
-    pool(cv, x, 112.0f * body * (1.0f + 0.35f * struck), 33.0f * body * (1.0f + 0.35f * struck), mix(kWhite, acc, nearest(85.0f + 60.0f * struck)), 255);
+    shines(cv, x, 112.0f * body * (1.0f + 0.35f * struck), 33.0f * body * (1.0f + 0.35f * struck), mix(kWhite, acc, nearest(85.0f + 60.0f * struck)));
 
     // what the hits stray to, where ENV throws the tone, and how deep DUCK pushes it
     live.frayed(cv, s, drift, c);
@@ -132,7 +132,7 @@ void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     }
     if (pg[VEL_SENS] > 0) hill(1.0f - 0.8f * (float)pg[VEL_SENS] * kAll, kStep, mix(kWhite, acc, 40), 0);
     const float struck = scenes::ringing(m, 70.0f, 200.0f);
-    pool(cv, 480.0f + 6.2f * (float)(pg[PAN] - 64), 112.0f * (1.0f + 0.35f * struck), 33.0f * (1.0f + 0.35f * struck), mix(kWhite, acc, nearest(85.0f + 60.0f * struck)), 255);
+    shines(cv, 480.0f + 6.2f * (float)(pg[PAN] - 64), 112.0f * (1.0f + 0.35f * struck), 33.0f * (1.0f + 0.35f * struck), mix(kWhite, acc, nearest(85.0f + 60.0f * struck)));
     for (int l = 0, x = kWidth - 40; pg[CHOKE] && l < kLanes; ++l) {
         if (!samplerOf(ui.project(), l) || ui.project().sounds[l].params[lanePageIndex(PG_SAMP) * kParamsPerPage + CHOKE] != pg[CHOKE]) continue;
         cv.fill(x - 15, 99 + 38 * pg[CHOKE], 30, 30, kPartHex[l], 255, 15);

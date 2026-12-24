@@ -366,7 +366,7 @@ void doors(Panel& p, int n) {   // every second
     for (const int door : {kDoorA, kDoorB, kDoorC}) p.ui.layerUp(door);
 }
 #define DBOY_DEPOT(name) {name ", DEPOT", 24, [](Panel& p) { depot(p, name); }}, {name ", DEPOT TURNED", 24, play, turnDepot, 50}, {name ", DOORS HELD", kDoorSecs, doorsDown, doors, 1000}
-constexpr Part kNewWorld[] = {DBOY_DEPOT("VENDING MACHINE"), DBOY_DEPOT("RUSH HOUR")};
+constexpr Part kNewWorld[] = {DBOY_DEPOT("VENDING MACHINE"), DBOY_DEPOT("RUSH HOUR"), DBOY_DEPOT("DEPOT CAT")};   // the last with a whole break aboard (a build without it plays the demo)
 // ... and BOW beside STRING's PIPE, the dearest engine of its kind: every synth lane of the full mix on one preset. (A build without BOW leaves them on STRING)
 void allOn(Panel& p, core::UnitId id, const char* preset) {
     if (const engines::EngineDesc* d = engines::find(id)) {

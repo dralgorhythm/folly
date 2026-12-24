@@ -559,6 +559,7 @@ inline const ScreenStateList& screenStates() {
             r.ui->tick();
         }},
         {"deck-row-empty", [](Rig& r) { r.key(Key::Glob); r.key(Key::Right); }},   // DECK's ROW face with no song yet: it names the keys that start one
+        {"deck-changes-empty", [](Rig& r) { r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right); }},   // CHANGES with no song yet: what it needs first
         {"deck-row", [](Rig& r) {   // ROW (design 13.1): A A B A with a turnaround, the second slot playing, the third picked, two changes placed
             r.pj->grounds[1].bars = 2; r.pj->grounds[2].bars = 4;
             const uint8_t g[] = {0, 1, 0, 2, 0}, times[] = {2, 1, 2, 1, 4};

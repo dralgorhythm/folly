@@ -22,7 +22,7 @@ UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
 NEARLY_FULL = 32768  # bytes left of PACKED_BYTES: every new text goes there, and past its end nothing links
 SDRAM_END, MPU_RBAR, MPU_RASR = 0xC1000000, 0xE000ED9C, 0xE000EDA0
-STUCK = 60_000_000   # microseconds the emulated unpacking may take (3 s on a slow machine)
+STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 140 M. Not seconds: a busy machine is slow, not stuck
 HELD_MOST = 2400     # bytes of packed code one AudioHold may run: at a cold cache 75 lines of 32 B, 130 cycles each from SDRAM and 60 from flash
                      # (tools/board_cost.py), so the audio waits 10 us longer than it did in flash, 1.4% of a block. What holds it for every frame
                      # or pass belongs in a file that stays in flash (app/UiMarks.cpp, app/Undo.cpp). Estimated: no card has timed it
@@ -294,13 +294,18 @@ def unpacked(elf):
     image = open(os.path.splitext(elf)[0] + ".bin", "rb").read()
     mu.mem_write(at["g_pfnVectors"], image)
     ran = [0]
-    mu.hook_add(u.UC_HOOK_BLOCK, lambda _uc, _at, size, _: ran.__setitem__(0, ran[0] + size))
+
+    def block(uc, _at, size, _):
+        ran[0] += size
+        if ran[0] > STUCK:
+            uc.emu_stop()
+    mu.hook_add(u.UC_HOOK_BLOCK, block)
     stop = at["Error_Handler"] & ~1   # what it calls when the checksum is wrong
     mu.hook_add(u.UC_HOOK_CODE, lambda uc, *_: uc.emu_stop(), begin=stop, end=stop)
     back = 0x24050000   # it returns here (behind RAM_D1's 320 KB), and the run ends
     mu.reg_write(r.UC_ARM_REG_SP, STACK)
     mu.reg_write(r.UC_ARM_REG_LR, back | 1)
-    mu.emu_start(at[UNPACK] | 1, back, timeout=STUCK)
+    mu.emu_start(at[UNPACK] | 1, back)
     if mu.reg_read(r.UC_ARM_REG_PC) != back:
         return b"", ran[0], (0, 0)
     got = bytes(mu.mem_read(at["_siitcm"], at["_epacked"] - at["_siitcm"]))
@@ -377,6 +382,9 @@ def check(elf):
         covers = sealed(*region)
         print(f"FAIL the packed part is {kept[0]:#x} to {kept[1]:#x}, and what the memory protection unit keeps from being written is "
               + (f"{covers[0]:#x} to {covers[1]:#x}" if covers else "nothing") + " (memory/Mpu.cpp, mpuSealPacked)")
+        return 1
+    if ran > STUCK:
+        print(f"FAIL the firmware's unpacking (memory/Packed.cpp) does not end: {ran // 3 / 1e6:.0f} M instructions")
         return 1
     if got != content(elf):
         print("FAIL the firmware's unpacking (memory/Packed.cpp) does not give back what the linker made")

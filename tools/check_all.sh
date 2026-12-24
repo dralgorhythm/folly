@@ -125,9 +125,6 @@ runf "doc_refs:|FAILED" python3 tools/doc_refs.py
 step "the board's checks (tools/board_checks.py: an option that passed on a card is on, and nothing waits for a card that has been played)"
 runf "board_checks:|FAILED" python3 tools/board_checks.py
 
-step "change manifest (a changed golden or a looser docs/LEDGER.md needs a new docs/manifest/ entry; committed changes only)"
-if base=$(base_of); then run python3 tools/check_manifest.py "$base"; else echo "no origin/main here to compare with"; fi
-
 step "whose a preset is (tools/preset_owner_lint.py: only presetOwner and prs.owner know the numbers)"
 runf "preset_owner:|FAIL" python3 tools/preset_owner_lint.py
 

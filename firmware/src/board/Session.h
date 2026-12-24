@@ -64,7 +64,7 @@ struct SessionRun {
     SessionScene scene;
     uint8_t governor;      // 1: the degrade governor runs
     uint16_t load;         // SessionLoad
-    uint16_t secs;
+    uint16_t secs;         // how long, for a run without parts: one with parts is over when they are
     uint16_t passUs = 0;   // the display's time per main-loop pass (gLcdPassUs; 0 = a frame in one pass)
     uint8_t fx = FxPlain;  // SessionFx, the stress scenes only
     SessionParts parts = SessionParts::None;

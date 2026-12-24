@@ -2,7 +2,7 @@
 // faces, and docs/SCREENS.md is this table written out.
 //   tests/build/views_test                         check the map, drive every key through a real Ui, diff docs/SCREENS.md
 //   DBOY_UPDATE_GOLDEN=1 tests/build/views_test    rewrite docs/SCREENS.md (a change to the map is a change to that file, reviewed with it)
-// A key over the soft ceiling of faces (kFacesPerKey) is reported, not failed: design 11.2 lets it pass with a manifest reason.
+// A key over the soft ceiling of faces (kFacesPerKey) is reported, not failed: design 11.2 lets it pass with a reason in the pull request.
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -83,7 +83,7 @@ int main() {
         ok(keys.insert((int)v.key).second, std::string(v.name) + ": its key opens no other page");
         ok(viewOfKey(v.key) == &v, std::string(v.name) + " is what its key opens");
         for (const auto& e : engineKinds())
-            if (facesOf(v.place, e.first) > kFacesPerKey) printf("REPORT %s on %s has %d faces, over the soft ceiling of %d: it needs a manifest reason\n", v.name, e.second.c_str(), facesOf(v.place, e.first), kFacesPerKey);
+            if (facesOf(v.place, e.first) > kFacesPerKey) printf("REPORT %s on %s has %d faces, over the soft ceiling of %d: it needs a reason in the pull request\n", v.name, e.second.c_str(), facesOf(v.place, e.first), kFacesPerKey);
     }
     for (Key k : {Key::Shift, Key::Fill, Key::StepK, Key::Spare, Key::SongK, Key::Play, Key::Stop, Key::Ok})
         ok(viewOfKey(k) == nullptr, std::string("a held or acting key is no page: ") + std::to_string((int)k));
