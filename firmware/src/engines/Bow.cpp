@@ -65,7 +65,7 @@ struct Voice {                          // all-zero is idle
     float dA, dB, drive, gain;          // the lines' lengths, the bow's speed and the gain at the end of the last control block
     float hx, hy, w1, w2, top;          // what takes out all that lies under the note, and the wood
     float turn;                         // the note's cycles a sample at its start, for what was laid
-    Laid laid[2];                       // the bridge's line, the neck's
+    Laid laid[2];                       // count-ok: the bridge's line and the neck's
     uint32_t w, born, rng;              // the next sample's place, and the first one's
     int32_t age32;                      // samples since that, counted no further than the lines are long
     int32_t ctl;                        // samples of this control block still to hand out
