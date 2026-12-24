@@ -60,6 +60,7 @@ struct SlotView {
     uint8_t  rank[cap::kWorldChannels] = {};        // Slot::rank
 #if DBOY_RIDE
     Hand     hand;                                  // Slot::hand
+    Tick ran() const { return now ? now - 1 : 0; }   // the last tick it ran (`now` is the one it runs next)
 #endif
 };
 // Copy only: called under the AudioHold. `now` is the world tick the slot runs next (its own time).

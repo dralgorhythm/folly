@@ -295,11 +295,74 @@ void lateKey() {
     }
     worlds::lend(nullptr);
 }
+
+// Fingers that land a moment after a line, one after another: the line is played again once, by the first of them. And a door whose step sounds already is not struck again,
+// nor is the next one when it was read ahead
+struct Finger { double at; int door; bool up = false; };
+std::vector<std::pair<double, int>> attacks(const std::vector<Finger>& fingers, uint8_t cut, int lead) {   // (step, the step of the lane it is)
+    static Project pj;
+    makeNewProject(pj);
+    Ground& g = pj.grounds[0];
+    g.bars = 2;
+    for (int li = 0; li < kLanes; ++li) g.lanes[li].len = 0;
+    g.lanes[0].source = SRC_STEPS;
+    g.lanes[0].len = 32;
+    for (int i = 0; i < 32; ++i) {
+        StepCore& sc = stepAt(g, 0, i);
+        freshStep(sc, 8);
+        sc.flags = kStepOn;
+        sc.note = (int8_t)(i - 16);
+        sc.micro = (int8_t)(i == 5 ? lead : 0);
+    }
+    setRide(g.lanes[0], 1);
+    g.worlds[0].type = core::unit::Switchyard;
+    const uint8_t knobs[] = {0, 0, cut, 127};
+    memcpy(g.worlds[0].knobs, knobs, sizeof knobs);
+    Sounds out;
+    const std::unique_ptr<Transport> tp(new Transport);
+    const std::unique_ptr<Sequencer> seq(new Sequencer(pj, *tp, out));
+    static HitRing ring;
+    seq->setHitRing(&ring);
+    tp->pat = 0;
+    tp->playing = 1;
+    const double perStep = 44100.0 * 60.0 / pj.bpm / cap::kStepsPerBeat;
+    size_t down = 0;
+    int zero = 0;
+    for (gBlock = 0; gBlock * 64 < 12.5 * perStep; ++gBlock) {   // count-ok: a block's samples
+        for (; down < fingers.size() && gBlock * 64 >= fingers[down].at * perStep; ++down) { LiveHit k{LiveHit::kHands, 0, 0, 0, 0}; k.key = (uint8_t)fingers[down].door; k.up = fingers[down].up; tp->live.push(k); }
+        seq->process(64, (uint32_t)gBlock);
+        if (!zero && !out.all.empty()) zero = out.all[0].pitch;
+    }
+    std::vector<std::pair<double, int>> said;
+    for (const Sounds::Note& n : out.all) said.push_back({n.block * 64 / perStep, n.pitch - zero});
+    int kept[13] = {};   // count-ok: the lines
+    for (int k = 0; k < ring.count(0); ++k) if (ringSlot(ring.at(0, k)) < 13) ++kept[ringSlot(ring.at(0, k))];
+    CHECK(kept[4] == 1 && kept[5] + (lead ? 1 : 0) >= 1, "PRINT has one hit on the line (%d, and %d on the next)", kept[4], kept[5]);
+    return said;
+}
+void lateFingers() {
+    constexpr uint8_t kBeatCut = 0, k16th = 80;
+    const auto on = [](const std::vector<std::pair<double, int>>& a, double from, double to) { std::vector<int> s; for (const auto& x : a) if (x.first > from && x.first < to) s.push_back(x.second); return s; };
+    for (const auto& f : {std::vector<Finger>{{4.10, 2}, {4.20, 5}}, std::vector<Finger>{{4.08, 2}, {4.18, 5}, {4.28, 6}}}) {
+        const auto beat = attacks(f, kBeatCut, 0), piece = attacks(f, k16th, 0);
+        CHECK((on(beat, 3.9, 4.9) == std::vector<int>{4, 8}), "%d fingers: the line's hit, then the hand's once (%d)", (int)f.size(), (int)on(beat, 3.9, 4.9).size());
+        CHECK((on(beat, 4.9, 11.9) == std::vector<int>{9, 10, 11, 20, 21, 22, 23}), "... the first door's beat to its end, then the second's");
+        CHECK((on(piece, 3.9, 4.9) == std::vector<int>{4, 8}) && on(piece, 4.9, 5.9) == std::vector<int>{20}, "... and in pieces of a step the second door has the next");
+    }
+    const auto off = attacks({{4.08, 2}, {4.18, 5}, {4.28, 2, true}}, kBeatCut, 0);
+    CHECK((on(off, 3.9, 5.9) == std::vector<int>{4, 8, 21}), "the first finger up again at once: that strikes nothing either, and the other's beat goes on (%d hits)", (int)on(off, 3.9, 5.9).size());
+    for (int lead : {0, -6}) {   // door 2, on whose first step the key goes down
+        const auto beat = attacks({{4.10, 1}}, kBeatCut, lead), piece = attacks({{4.10, 1}}, k16th, lead);
+        CHECK((on(beat, 3.9, 6.9) == std::vector<int>{4, 5, 6}), "the door that plays, held: nothing is struck twice (%d hits, the next %s)", (int)on(beat, 3.9, 6.9).size(), lead ? "early" : "on its line");
+        CHECK((on(piece, 3.9, 6.9) == std::vector<int>{4, 4, 4}), "... and in pieces of a step it comes again on each line (%d hits)", (int)on(piece, 3.9, 6.9).size());
+    }
+}
 }   // namespace
 
 int main() {
     hands();
     lateKey();
+    lateFingers();
     worlds::lend(&kYard);
     const std::vector<Heard> plain = play(0, false);
     const std::vector<int> was = pitches(plain, 0);

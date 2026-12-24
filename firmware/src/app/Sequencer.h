@@ -239,7 +239,8 @@ class Sequencer {
     // This line may begin a held piece with nothing of the lane's in it (kRideHeld): then the first step of that beat that is one
     uint16_t ride_[cap::kWorldSlots][2] = {};   // each slot's answer for this line and the next (0: as written)
     static constexpr int kTwice = 2;   // kRideTwice, as a roll
-    uint16_t rode_ = 0;                // the lanes that read this line so, a bit each
+    static constexpr uint16_t kPlayedAgain = 1u << kLanes;
+    uint16_t rode_ = 0;                // the lanes that read this line so, a bit each, and kPlayedAgain once it has been
     uint8_t ridePat_ = 0;              // ... and the Ground it is in
     int ridden(int li, uint32_t place, int clock, int k, const Phrase* ph);   // `ph`: a phrase lane's
     // HANDS: the lane keys down on each slot's page, and what waits for the next line
