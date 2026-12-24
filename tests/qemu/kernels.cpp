@@ -789,6 +789,7 @@ void songBlock() {
     if (songBlocks++ == kSongKitFrom + 2) {   // (before the bar's last step is played at block 2215, where the turn is taken: it lands on the downbeat at 2363)
         songTp.song.ground = 0;
         songTp.song.row = 1;
+        songTp.song.need = app::songswap::needs(songPj, songNext, 0);
         songTp.song.posted = (uint8_t)(songTp.song.posted + 1);
         songTp.rowNext = app::RowNext::Loop;
         songTp.rowNextAt = (uint8_t)app::kGrounds;
@@ -1265,10 +1266,10 @@ void pageBlock() {
 }
 
 // song.land, song.land.most: a song changed on the bar (app/SongSwap.h), the interrupt's half alone, to add to the step it falls on. Plain: two
-// songs with no slices, loops or phrases in use, coming in on a Ground (11,076 B change places). Most: every slice map, loop fit and phrase in
+// songs with no slices, loops or phrases in use, coming in on a Ground (songswap::needs). Most: every slice map, loop fit and phrase in
 // use, and a full song row with all its changes, all of it on the line: what a card in the row's first slot asks for. Ground: the same two songs with no
 // such card, at the most a Ground can play (a phrase a lane). An exchange costs the same each way, so every run is the same work.
-constexpr app::SongNeed kLandGround{(uint16_t)((1u << cap::kLanes) - 1)};
+app::SongNeed landNeed;
 app::Project &landA = songKitPj, &landB = kitPj;   // (stress.kit and stress.songkit have run: no room for two more songs)
 void landPrepare(bool most) {
     app::makeStressProject(landA);
@@ -1279,6 +1280,8 @@ void landPrepare(bool most) {
         for (auto& x : p->loops) x.sample = most ? 0 : -1;
         for (auto& x : p->phrases) x.id = most ? 1 : 0;
     }
+    landNeed = app::songswap::needs(landA, landB, 0);
+    if (most) landNeed.phrases = (1u << cap::kLanes) - 1;
 }
 // mover.waves: four waves on each of ten lanes (W100), all seven of them, WITH SONG on the even movers and runs from a note on the odd ones.
 constexpr int kMovers = 40;
@@ -1625,9 +1628,9 @@ const Kernel kKernels[] = {
     {"mover.chord", [] { padPrepare(true); }, padBlock},
     {"lane.slide", [] { padPrepare(true); padLanes->setGain(0, 1.0f); moverBlock = 0; }, slideBlock},
     {"mover.colour", swayPrepare, [] { swayRun(0.4f); }},
-    {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
+    {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false, landNeed); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
-    {"song.land.ground", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, kLandGround); }, 8, true, 0},
+    {"song.land.ground", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, landNeed); }, 8, true, 0},
     {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last: an instrument more than the rows above leave room for)
 };
 
