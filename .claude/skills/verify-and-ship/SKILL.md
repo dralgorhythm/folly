@@ -36,7 +36,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    a pass for the target you skipped. Toolchains: `ARM_GNU_ROOT` (firmware; apt's
    `gcc-arm-none-eabi` with `ARM_GNU_ROOT=/usr` works), Emscripten (web). See `docs/BRINGUP.md`.
    **Long random play** (a change to the sequencer, the engines, UNDO, TEMP or a load): `tools/long_play.sh 10` plays everything at random for ten
-   minutes under the sanitizers and prints the shortest list of actions for each failure. `ctest -R long_play` is 4 s of it.
+   minutes under the sanitizers and prints the shortest list of actions for each failure. `ctest -R long_play` is a minute of it.
 5. If red → fix → back to the smallest step that was green. If green → ship.
 
 ## The gates (read the CI log, not just the badge)
