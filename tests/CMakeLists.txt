@@ -500,11 +500,11 @@ target_include_directories(effect_scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR
 target_compile_definitions(effect_scenes_test PRIVATE DBOY_BAD_LINE=1 DBOY_ICE=1)
 target_compile_options(effect_scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME effect_scenes COMMAND effect_scenes_test)
-# BAD LINE and ICE, two staged effects, on their pages
+# BAD LINE, ICE and COMB, staged effects, on their pages
 add_executable(staged_effects_test app/test_staged_effects.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(staged_effects_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(staged_effects_test)
-target_compile_definitions(staged_effects_test PRIVATE DBOY_BAD_LINE=1 DBOY_ICE=1)
+target_compile_definitions(staged_effects_test PRIVATE DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1)
 target_compile_options(staged_effects_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME staged_effects COMMAND staged_effects_test)
 
@@ -915,7 +915,7 @@ target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
 add_test(NAME lane_fx COMMAND lane_fx)
 add_executable(lane_fx_wave fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # ... and with the two that are not switched on yet (#1612)
-target_compile_definitions(lane_fx_wave PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids" DBOY_BAD_LINE=1 DBOY_ICE=1)
+target_compile_definitions(lane_fx_wave PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids" DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1)
 target_compile_options(lane_fx_wave PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx_wave PRIVATE fw_dsp_float)
 add_test(NAME lane_fx_wave COMMAND lane_fx_wave)

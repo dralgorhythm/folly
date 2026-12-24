@@ -234,7 +234,31 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
 // after it: DELAY is how deep they go, DEPTH how far they rise and dive, RATE how often, WIDTH how far out of step the two are, FEEDBACK their
 // shadows further down, RETURN how plain they are to see. TONE is how far the daylight reaches down, HPF how high the sand lies.
 constexpr Figure kFishFig[] = {{8, 4, 14, 8}, {26, 4, 14, 8}}, kTurtle = {4, 22, 64, 44}, kBoatFig = {178, 8, 36, 26};
-void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
+//
+// COMB is sea grass where the shoals were, and as evenly set as its harmonics: `octaves` (NOTE and the key, over C) sets the blades apart, FEEDBACK is
+// how tall they stand, and under the middle every other one is gone, as the harmonic is. DEPTH bends them, RATE is how many bends run along the row.
+#if DBOY_COMB
+void combGrass(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, float octaves, int bed) {
+    constexpr int kPx = scenes::kPx, kStep = 5 * kPx;
+    const float apart = 45.0f * exp2f(0.7f * octaves), swum = (float)(f.moves.runMs % 6283u) * 0.002f, spring = 0.1f * scenes::Turn{f.turnMs, f.turnWay}.spring();   // (two waves before it wraps)
+    const int most = 60 + 200 * abs(v[3]) / 127, seen = 150 + v[7] * 105 / 127, ran = (int)f.moves.past[0] * 4 / 5;
+    const uint32_t tones[2] = {acc, 0xf0d8a8};   // count-ok: left, right
+    for (int side = 1; side >= 0; --side)   // count-ok: right, left
+        for (int k = 1;; k += v[3] < 0 ? 2 : 1) {
+            const float along = apart * (float)k;
+            const int x = nearest(along) + side * v[4] / 8;
+            if (x > kWidth) break;
+            const bool lit = x < ran && x > ran - 90;   // a hit runs along the row
+            const int tall = most - most * (127 - v[5]) / 160 * x / kWidth;
+            const float leans = ((0.03f + 0.0022f * (float)v[1]) * sinf(along * (0.004f + 0.00016f * (float)v[0]) - swum) + spring) / (float)kPx;
+            for (int up = 0; up < tall; up += kStep) {
+                const int wide = (4 - 3 * up / tall) * kPx, high = tall - up < kStep ? tall - up : kStep;
+                cv.fill(x + nearest(leans * (float)up) * kPx - wide / 2, bed - up - high, wide, high, lit ? kWhite : mix(tones[side], 0x204048, 90 + 160 * up / tall), side ? seen / 2 : seen);
+            }
+        }
+}
+#endif
+void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast, [[maybe_unused]] const float* comb = nullptr) {
     constexpr int kSurface = 102, kDry = 150, kFrom = 316, kSpan = kWidth - kFrom + 42, kFish = 9, kPx = scenes::kPx;
     constexpr float kTurn = 2.0f * scenes::kPi, kShownSec = 2.0f, kLatestMs = 45.0f;
     const float depth = real(FX_CHORUS, v, 1) / 100.0f, late = real(FX_CHORUS, v, 2), fb = real(FX_CHORUS, v, 3) / 100.0f, apart = 0.5f * kTurn * real(FX_CHORUS, v, 4) / 100.0f, back = real(FX_CHORUS, v, 7) / 100.0f, tone = v[5] / 127.0f, rises = 0.4f + 3.4f * v[0] / 127.0f;   // (rises: as many waves as nine fish a side can draw)
@@ -253,6 +277,11 @@ void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t ac
         const int y = kDry + 60 + nearest(low + wave), bed = 408 - high;
         return y < bed ? y : bed;   // over the sand
     };
+#if DBOY_COMB
+    if (comb) combGrass(cv, f, v, acc, *comb, 441 - high);
+    else
+#endif
+    {
     const int swum = (int)(f.moves.runMs / 14 % (uint32_t)kSpan);
     const uint32_t tones[2] = {acc, 0xf0d8a8};   // count-ok: left, right
     for (int again = fb > 0.02f ? 1 : 0; again >= 0; --again)
@@ -268,6 +297,7 @@ void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t ac
                 cv.figure(kFrom - 42 + x, y - 12, g.w, g.h, cast, g.x, g.y, lit ? kWhite : tones[side], lit ? kWhite : mix(tones[side], kWhite, 120), 0, lit ? 255 : seen, 0, 0, size);
             }
         }
+    }
     // the sand
     if (high > 0) {
         int16_t *const lo = gColumns.a, *const hi = gColumns.a + kWidth / kPx;
@@ -355,7 +385,15 @@ void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, 
         v[7] = (int16_t)(127.0f * sqrtf(sqrtf((float)own[0] * 0.001f)));   // count-ok: WET, as the ear has it: a little is plain already
         v[4] = 127; v[5] = 38;   // count-ok: WIDTH and MOD, the shared one's as it is chosen: a lane's has neither
         reverbFjord(cv, f, v, lane, *cast, 1.0f + 3.0f * fmaxf((float)own[0] * 0.001f - 0.35f, 0.0f));   // (past the preset's WET the shores are all out of the mist: from there on a hit lights them more)
-    } else chorusReef(cv, f, v, lane, *cast);
+    } else {
+#if DBOY_COMB
+        constexpr int kOwnModel = 1, kOwnNote = 9, kComb = 2;   // count-ok: places in the same list, and one in its MODELs
+        const float octaves = (float)(own[kOwnNote] + 10 * ui.project().key) / 120.0f;   // count-ok: tenths of a semitone
+        if (own[kOwnModel] == kComb) return chorusReef(cv, f, v, lane, *cast, &octaves);
+        v[3] = (int16_t)abs(v[3]);   // (turned over, the shadows are as plain)
+#endif
+        chorusReef(cv, f, v, lane, *cast);
+    }
 }
 
 }  // namespace gfx::page

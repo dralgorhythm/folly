@@ -273,6 +273,10 @@ option(DBOY_ICE "ICE, a lane effect: a crack that crosses a frozen lake (staged:
 if(DBOY_ICE)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_ICE=1)
 endif()
+option(DBOY_COMB "COMB, a third MODEL of the CHORUS a lane holds (staged: not timed on the board, docs/board_checks/comb.md)" OFF)
+if(DBOY_COMB)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_COMB=1)
+endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
 option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
