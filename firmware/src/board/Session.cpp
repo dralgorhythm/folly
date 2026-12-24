@@ -278,7 +278,7 @@ const Table kTables[] = {DBOY_BUILDS("K10", kK10), DBOY_BUILDS("K11", kK11),
                          {"K14B", kK14 + kK14Own, kK14Shared, "K14C"}, {"K14C", kK14 + kK14Own, kK14Shared, "K14D"}, {"K14D", kK14Bl1, 2, "PLAY"}, DBOY_TABLE("K14", kK14, "K14B"),
                          DBOY_TABLE("K9", kK9), DBOY_TABLE("K8", kK8), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};
-const Table* gTable = &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1];   // K0
+const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;   // K0. (A player's build names no table, so the linker leaves them all out)
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
 
 // RTC backup registers: kept across a system reset while the board has power (VBAT or not), lost at power-off
@@ -337,7 +337,7 @@ int sessionClock(int buildMhz) {
 
 bool sessionMemoryTest() { return kBoardSessions && backupValid() && (RTC->BKP2R & kBitMemory); }
 
-const char* sessionId() { return gTable->id; }
+const char* sessionId() { return kBoardSessions ? gTable->id : ""; }
 bool sessionActive() { return kBoardSessions && gActive; }
 static bool gDiagKeeps = false;
 void diagKeeps() { gDiagKeeps = true; }
@@ -411,6 +411,7 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
 }
 
 void sessionFinish(int index, const char* block, size_t n) {
+    if (!kBoardSessions) return;
     writeDiag(block, n);
     char t[32];
     const int next = index + 1;
