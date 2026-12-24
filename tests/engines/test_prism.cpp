@@ -931,6 +931,30 @@ static void testModelUnderANote() {
         }
 }
 
+// Where the host cuts a block changes no sample of a note: a control block is rendered whole and handed out in pieces (Voice::body).
+static void testCuts() {
+    for (int model = 0; model < prism::kModelCount; ++model)
+        for (int rich = 0; rich < 2; ++rich) {
+            std::vector<int16_t> v = plain(model);
+            v[prism::MORPH] = 400;
+            if (rich) { v[prism::SUB] = 400; v[prism::NOISE] = 200; v[prism::DRIVE] = 300; v[prism::O2_LEVEL] = 500; v[prism::RING] = 500; v[prism::CLIP] = 300; v[prism::LFO_DEPTH] = 300; }
+            const auto play = [&](bool cut) {
+                enginehost::Lane L(prism::kDesc, v.data());
+                strikeEv(L, 110, 52, 0xffff);
+                std::vector<float> x(4096, 0.0f);
+                uint32_t dice = 7;
+                for (int i = 0; i < (int)x.size();) {
+                    dice = dice * 1664525u + 1013904223u;
+                    const int n = std::min((int)x.size() - i, cut ? 1 + (int)(dice >> 28) : 16);
+                    L.render(x.data() + i, n);
+                    i += n;
+                }
+                return x;
+            };
+            CHECK(play(false) == play(true));
+        }
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -948,6 +972,7 @@ int main() {
     testCostAndShed();
     testShedUnderANote();
     testModelUnderANote();
+    testCuts();
     testOsc2();
     testCharacter();
     testBank();
