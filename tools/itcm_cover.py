@@ -19,7 +19,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_itcm  # noqa: E402  (the walk and the hot/cold rules have one home)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ITCM_LD = os.path.join(ROOT, "firmware/platform/itcm_functions.ld")
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
 REGISTRY = os.path.join(ROOT, "firmware/src/engines/Registry.cpp")
 ITCM_END = gen_itcm.ITCM_END   # ITCMRAM is 0x100..0xFFFF (the null page below it traps: #80)
@@ -52,7 +51,7 @@ def stale_names(elf, ld_text=None):
     any clone of the same function is linked, since which clones a gcc makes varies by version."""
     syms = set(subprocess.run(["arm-none-eabi-nm", elf], capture_output=True, text=True, check=True).stdout.split())
     stems = {s.split(".", 1)[0] for s in syms}
-    text = open(ITCM_LD).read() if ld_text is None else ld_text
+    text = open(gen_itcm.list_of(os.path.dirname(elf))).read() if ld_text is None else ld_text
     names = re.findall(r"^\*\(\.text\.([^)\s*?]+)\)\s*$", text, re.M)
     return [n for n in names if n not in syms and n.split(".", 1)[0] not in stems]
 

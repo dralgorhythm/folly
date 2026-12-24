@@ -168,11 +168,16 @@ block (`--cold`), and the board lies between the two (1be0264c; the last row fa6
 
 | Way | Back | Mean | Mean, cold | Dearest block, average | State |
 |---|---:|---:|---:|---:|---|
-| A third of the sound's code packed and run from SDRAM (`DBOY_PACKED_SOUND`) | 46.6 KB | +0.5 | +1.1 | +1.3, cold +2.0 | built, off, waits for K13 (`board_checks/packed-sound.md`) |
-| The rest of the sound's code the same way | about 63 KB | +0.6 | +6.3 | +5.6, cold +13.4 | not built: K13's price decides. Static constructors, the scale tables and the SDRAM left stand in the way |
-| All of the sound's code at `-Os` instead | 65.9 KB | +3.8 | not run | +6.0 | the other way to the rest, if K13 says that code from SDRAM is dear |
+| Most of the sound's code compiled for size, with an ITCM list of its own (`DBOY_SMALL_SOUND`) | 49.4 KB | +1.5 | +0.5 | +0.8, cold +0.8 | built, off, waits for a card (`board_checks/small-sound.md`). Takes no SDRAM |
+| A third of the sound's code packed and run from SDRAM (`DBOY_PACKED_SOUND`) | 46.7 KB | +1.2 | +3.8 | +4.6, cold +7.2 | built, off, waits for K13 (`board_checks/packed-sound.md`). Takes 112 KB of SDRAM |
+| Both of them | 89.0 KB | +2.0 | +4.0 | +4.6, cold +7.1 | each option may go on without the other |
+| The rest of the sound's code packed too | about 63 KB | +0.6 | +6.3 | +5.6, cold +13.4 | not built. Static constructors and the scale tables stand in the way, and its 158 KB of SDRAM would leave 67 of the 1,024: none for the samples (#1597) |
+| All of the sound's code at a plain `-Os` | 65.6 KB | +3.8 | +3.5 | +6.1, cold +6.4 | no: with effects on four lanes the mean rises by 13 points |
 
-With AMP, ROOM and DELAY on four lanes of nine dense songs the first way costs 2.8 points of the mean, cold. Copying COLOUR, the lanes' code and their faders to RAM_D1 instead
+The first three rows are of 23b30bd2, with the card's kits in the songs (#1664), which play far more of the code that is packed: before, that way seemed to cost +0.5, cold +1.1. The last
+two are older and leave the kits out, so they are too low. With AMP, ROOM and DELAY on four lanes of nine dense songs the mean rises by 0.2 for the first way, warm and cold, and by 0.5 and
+4.8 for the second. The first way's worst cases, every knob and a pedal at once, count 2.3 to 9.6 points more instructions (`tools/qemu_kernels.py`, `stress.*`). A fresh ITCM list alone is
+worth 0.2 to 0.9 points to today's code as well (3ad7558b). Copying COLOUR, the lanes' code and their faders to RAM_D1 instead
 of running them from SDRAM saves at most half a point for 20 KB of it (modelled), so it is not done. How much a pull request may add
 now is in the issue labelled `queue`.
 

@@ -37,7 +37,7 @@ struct Notes : NoteSink {
 };
 
 // Two bars of lane 0 and lane 1: every step on, each with a note of its own (lane 0) or only the even ones (lane 1)
-std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0, int bars = 2) {
+std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0, int bars = 2, int phraseRateOf = -1) {
     static Project pj;
     makeNewProject(pj);
     Ground& g = pj.grounds[0];
@@ -54,6 +54,16 @@ std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0, int 
         }
     }
     for (int li = 2; li < kLanes; ++li) g.lanes[li].len = 0;
+    if (phraseRateOf >= 0) {   // lane 0 plays a phrase that holds what its steps held
+        Phrase& ph = pj.phrases[0];
+        ph = Phrase{};
+        ph.id = 7;
+        ph.len = (uint8_t)len;
+        for (int i = 0; i < len; ++i) ph.steps[i] = stepAt(g, 0, i);
+        g.lanes[0].source = SRC_PHRASE;
+        g.lanes[0].phrase = 7;
+        setPhraseRate(g.lanes[0], phraseRateOf);
+    }
     setRide(g.lanes[0], ride0);
     if (world) { g.worlds[0].type = kYard.id; g.worlds[0].quantize = 0; }
     Notes out;
@@ -153,6 +163,26 @@ int main() {
         plan.len = 16;
         applyPrint(pj.grounds[0], 0, plan, nullptr, 0);
         CHECK(rideOf(pj.grounds[0].lanes[0]) == 0, "a printed lane rides no more");
+    }
+
+    // a phrase lane rides as a lane of steps does: the same hits at the clock's times, each the phrase step named; early ones too
+    {
+        gPlain = false;
+        const std::vector<Heard> pw = play(0, false, 32, 0, 2, PR_NORMAL), pr = play(1, true, 32, 0, 2, PR_NORMAL);
+        const std::vector<int> a = pitches(pw, 0), b = pitches(pr, 0);
+        bool ok = a.size() == 32 && b.size() == 32;
+        for (size_t i = 0; ok && i < 32; ++i) ok = b[i] == a[31 - i];
+        CHECK(ok, "a phrase lane reads its phrase in the world's order (%d hits as written, %d ridden)", (int)a.size(), (int)b.size());
+        CHECK(ticks(pr, 0) == ticks(pw, 0), "... at the clock's times");
+        const std::vector<int> ea = pitches(play(0, false, 32, -6, 2, PR_NORMAL), 0), eb = pitches(play(1, true, 32, -6, 2, PR_NORMAL), 0);
+        bool early2 = ea.size() == 32 && eb.size() == 33 && eb[32] == ea[31];
+        for (size_t i = 0; early2 && i < 32; ++i) early2 = eb[i] == ea[31 - i];
+        CHECK(early2, "... and its early hits ride with it, none twice (%d as written, %d ridden)", (int)ea.size(), (int)eb.size());
+        gPlain = true;
+        CHECK(pitches(play(1, true, 32, 0, 2, PR_NORMAL), 0) == a, "all home, the phrase plays as written");
+        gPlain = false;
+        for (int rate : {(int)PR_HALF, (int)PR_DOUBLE})
+            CHECK(pitches(play(1, true, 32, 0, 2, rate), 0) == pitches(play(0, false, 32, 0, 2, rate), 0), "a phrase at another rate (%d) reads the plain order", rate);
     }
 
     worlds::lend(nullptr);

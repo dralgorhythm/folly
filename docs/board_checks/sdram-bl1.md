@@ -1,6 +1,6 @@
 # #71 *staged* `DBOY_SDRAM_BL1`
 
-**Waits for:** #71, a build of its own
+**Waits for:** K14, #71
 
 **Check:** `burst=1 pipe=2` had `errors=0` on K9. A/B: full mix 2 min, save, load, STOP
 
