@@ -818,6 +818,9 @@ void readSampler() {
     r.hold("KNOBS"); r.ui->turn(0, 1); r.letGo("KNOBS"); r.ui->turn(0, 1);
     const int now = r.lib->items[r.snd().params[Rig::kSmpKey]].cat;
     r.is(now != folder, "another folder");
+    r.at("The sample tells the lane its job");
+    r.press("SOUNDS"); r.turnTo("LANE ROLE", "BASS"); r.is(Harmony::followOf(r.ui->lane(), r.snd().role) == Follow::Chord, "set to BASS it follows the chords");
+    r.press("EXCITE");
     r.at("Put a loop on the lane, go to `SLICE`");
     setupSlice(r); r.turnTo("MODE", "SYNC"); r.turnTo("MODE", "STEP", -1); r.wait(500);
     r.is(r.knob("MODE"), "each step plays its slice");
