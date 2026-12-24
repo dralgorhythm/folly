@@ -116,7 +116,7 @@ const packs = Map.groupBy(starters, (s) => s.pack);
 const pack = ([id, songs]) => `<div class="pack"><h4>${id[0].toUpperCase() + id.slice(1)}</h4>${songs.map((s) => `<p><span>${esc(s.name)}</span><i>${s.brief.bpm}</i></p>`).join("")}</div>`;
 const films = fs.readdirSync(path.join(ROOT, "web/film")).filter((f) => f.endsWith(".film")).map((f) => f.slice(0, -5)).filter((f) => !/^(world|sound|page)-/.test(f));
 known("lesson", films, words.lessons);
-const steps = (t) => esc(t).replace(/\{(.+?)\}/g, (_, k) => chip(k));
+const steps = (t) => esc(t).replace(/\{(.+?)\}([.,:;]?)/g, (_, k, stop) => stop ? `<span class="keep">${chip(k)}${stop}</span>` : chip(k));   // a stop stays on its key's line
 const lesson = (n) => {
   const script = read(`web/film/${n}.film`), [title, says] = words.lessons[n] ?? [script.match(/^title (.+)$/m)[1], ""];
   const shot = there(`film/${n}.json`) && there(`film/${n}.mp4`) ? JSON.parse(fs.readFileSync(path.join(WWW, `film/${n}.json`), "utf8")) : null;

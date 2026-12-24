@@ -17,13 +17,14 @@ namespace {
 
 void crushSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kBits = 2, kRate = 3, kDrive = 4, kTone = 5, kLowCut = 6;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneCrush);
     scenes::Crush c;
     c.wet = (float)v[fx::lane::WET] * 0.001f;
     c.coarse = (float)v[kBits] * 0.001f;
     c.held = fx::lane::expo(v[kRate], 1.0f, 64.0f);
     c.drive = (float)v[kDrive] * 0.001f;
-    c.corner = fx::lane::expo(v[kTone], 700.0f, 20000.0f);
-    c.lowCut = fx::lane::expo(v[kLowCut], 20.0f, 1200.0f);
+    c.corner = d.real(v, kTone).x;
+    c.lowCut = d.real(v, kLowCut).x;
     const Heard heard = hear(ui, f, 0x4300u, ui.part());
     scenes::television(cv, views::backdropOf(core::unit::Television + kCast), kPartHex[ui.part()], heard, c, f.moves);
 }
@@ -43,14 +44,15 @@ void ampForge(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
 
 void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kRate = 2, kDepth = 3, kCentre = 4, kFeedback = 5, kWidthOf = 6, kTone = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LanePhaser);
     scenes::Phaser p;
     p.wet = (float)v[fx::lane::WET] * 0.001f;
-    p.rateHz = fx::lane::expo(v[kRate], 0.05f, 6.0f);
+    p.rateHz = d.real(v, kRate).x;
     p.depth = (float)v[kDepth] * 0.001f;
-    p.centreHz = fx::lane::expo(v[kCentre], 200.0f, 4000.0f);
+    p.centreHz = d.real(v, kCentre).x;
     p.feedback = (float)v[kFeedback] * 0.001f;
     p.width = (float)v[kWidthOf] * 0.001f;
-    p.corner = fx::lane::expo(v[kTone], 700.0f, 20000.0f);
+    p.corner = d.real(v, kTone).x;
     p.place = ui.slotSweep(ui.part(), ui.slotPages().recordAt());
     const Heard heard = hear(ui, f, 0x4600u, ui.part());
     scenes::lavender(cv, *views::backdropOf(core::unit::Lavender), views::backdropOf(core::unit::Lavender + kCast), heard, p, f.moves);

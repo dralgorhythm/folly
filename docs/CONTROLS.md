@@ -42,7 +42,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | MIX | EFFECT B | any | SIZE · DECAY · DAMP · PRE-DLY | MOD · DIFFUSION · LOW CUT · REVERB 1 |
 | MIX | KNOBS HELD | any | FILTER · WIDTH · LOW · HIGH | COMP · LENGTH · INTO REVERB · MAIN |
 | SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE | SCROLL · SCROLL x3 · BRIGHT · LENGTH |
-| DECK | HAND | any | CARD 1 · — · — · — | — · — · — · — |
+| DECK | HAND | any | CARD 1 · SWING · ENERGY · MAIN | — · — · — · — |
 | DECK | SONG | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · BARS G1 · TEMPO G1 · ROUND |
 | DECK | CHANGES | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · *CHANGE* · *WHEN* · ROUND |
 | PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · — · — | ROW · PACK · — · — |

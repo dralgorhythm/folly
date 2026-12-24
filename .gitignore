@@ -34,6 +34,7 @@ __pycache__/
 /web/www/credits.html
 /web/www/downloads/
 .ci-debs/
+/.emsdk/
 
 # what screens_golden_test writes beside where it is run, when a picture differs
 golden_actual/

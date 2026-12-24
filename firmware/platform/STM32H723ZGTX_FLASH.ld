@@ -92,6 +92,10 @@ SECTIONS
     */src/fx/lane/*(.rodata.*5kDefsE)
     */src/app/*(.rodata.*10kLaneBytesE .rodata.*13kSamplerKnobsE)
     */src/app/FxParams.cpp.*(.rodata.*L4kAmpE .rodata.*L5kCompE .rodata.*L6kDelayE .rodata.*L6kPunchE .rodata.*L7kChorusE .rodata.*L7kReverbE)
+    /* What an engine, an effect and a World is: the calls the sound makes through it, and an effect's own presets */
+    */src/engines/*(.rodata.*5kDescE)
+    */src/worlds/*(.rodata.*5kDescE)
+    */src/fx/lane/*(.rodata._ZN2fx4lane*k*E)
     . = ALIGN(4);
     _etables = .;
   } >RAM_D1 AT> PACKED
@@ -116,15 +120,26 @@ SECTIONS
     */src/app/DemoSet.cpp.*(.rodata .rodata.*)
     */src/app/WaveLib.cpp.*(.rodata .rodata.*)
     */src/app/Toasts.cpp.*(.rodata .rodata.*)
+    */src/app/LedRules.cpp.*(.rodata .rodata.*)
+    */src/app/NextPart.cpp.*(.rodata .rodata.*)
+    */src/app/FxPresets.cpp.*(.rodata .rodata.*)
+    */src/app/OldSynth.cpp.*(.rodata .rodata.*)
+    */src/app/SampleLib.cpp.*(.rodata .rodata.*)
+    */src/app/ProjectFile.cpp.*(.rodata.*kHeardFirst*)
     */src/app/Bindings.cpp.*(.rodata.*kBindDescs*)
     */src/app/modes/*(.rodata .rodata.*)
     */src/gfx/pages/*(.rodata .rodata.*)
     */src/gfx/scenes/*(.rodata .rodata.*)
+    */src/gfx/*Face.cpp.*(.rodata .rodata.*)
+    */src/gfx/Screen.cpp.*(.rodata .rodata.*)
+    */src/worlds/*Face.cpp.*(.rodata .rodata.*)
     */src/gfx/SplashArt.cpp.*(.rodata .rodata.*)
     */src/gfx/Spectrum.cpp.*(.rodata .rodata.*)
     */src/gfx/fonts/Fonts.cpp.*(.rodata.*_glyphs*)
     */src/engines/*(.rodata.*8kPresetsE)
     */src/board/Lcd.cpp.*(.rodata.*kNt35510Init*)
+    */src/board/Session.cpp.*(.rodata.*)   /* its runs. (Not .rodata itself: what a static constructor copies) */
+    */ffunicode.c.*(.rodata .rodata.*)
     *(.rodata.*3app10kParamRowsE .rodata.*6keymap5kCapsE .rodata.*6keymap7kBriefsE)
     */src/app/Params.cpp.*(.rodata.*kPages* .rodata.*14kEnginePresetsE)
     *(.rodata.*3app11kChordTypesE)

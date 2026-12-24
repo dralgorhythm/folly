@@ -153,9 +153,11 @@ The device's messages say what happened; this page says how. Every page key open
 | nine dots | hold | anywhere | the other half of a key (SHIFT + it) |
 | lane keys 1-10 | press | HOME | play the lane's sound and select the lane |
 | lane keys 1-10 | SHIFT + | HOME | select the lane without playing it |
-| lane keys 1-10 | press | the sound pages, LISTEN, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |
+| lane keys 1-10 | press | the sound pages, MOD, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |
 | lane keys 1-10 | press | DECK HAND | the hand's cards: key n lands card n on the bar, or lifts it when it is down |
 | lane keys 1-10 | SHIFT + | DECK HAND | the hand's card lands or lifts now |
+| lane keys 1-10 | press | HARMONY | keys 1-7 play chords I-VII on the bar, 8 the last again, 9 and 10 move the key, as with I held; stopped, they write the slot at the cursor |
+| lane keys 1-10 | SHIFT + | HARMONY | the chord plays now |
 | lane keys 1-10 | press | STEP | STEPS: 1 to 8 are the eight steps on show, on or off. NOTES: ten notes from BASE (stopped: written at the cursor, which moves on past it when you let go; REC: written where played, as long as held) |
 | lane keys 1-10 | hold | STEP | STEPS: a step, or several: the knobs change those alone, and so do the arrows (longer, shorter), + and − (an octave; on a sliced lane four slices), C, P and the small ring; another lane key plays on |
 | lane keys 1-10 | SHIFT + | STEP | select the lane |
