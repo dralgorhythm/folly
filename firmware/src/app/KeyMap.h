@@ -195,6 +195,8 @@ inline constexpr Gesture kGestures[] = {
     {kLaneKeys, How::Tap, Where::Sounding, "play the lane's sound and select the lane (nine dots held: select it in silence)", true},
     {kLaneKeys, How::Tap, Where::Table, "the hand's cards: key n lands card n on the bar, or lifts it when it is down", true},
     {kLaneKeys, How::Shift, Where::Table, "the hand's card lands or lifts now", true, "NOW"},
+    {kLaneKeys, How::Tap, Where::Harmony, "keys 1-7 play chords I-VII on the bar, 8 the last again, 9 and 10 move the key, as with I held; stopped, they write the slot at the cursor", true},
+    {kLaneKeys, How::Shift, Where::Harmony, "the chord plays now", true, "NOW"},
     {kLaneKeys, How::Tap, Where::Step, "a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on past it when you let go; REC: written where played, as long as held); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on", true},
     {kLaneKeys, How::Hold, Where::Step, "a step's note: the knobs change that one alone, the right arrow makes it a step longer, the left a step shorter; a FREE lane, let go without either: the step's lock opens (tap the step again to close it)", true},
     {kLaneKeys, How::Shift, Where::Step, "select the lane", true},
@@ -290,7 +292,7 @@ constexpr const char* howOf(How h) {
 constexpr const char* whereOf(Where w) {
     switch (w) {
         case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEP"; case Where::Tracker: return "STEP TRACKER"; case Where::Lists: return "a list";
-        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Setup: return "INFO SETUP"; case Where::Evening: return "INFO EVENING"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, LISTEN, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX"; case Where::MixPage: return "MIX'S PAGES"; case Where::Source: return "SOURCE";
+        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Setup: return "INFO SETUP"; case Where::Evening: return "INFO EVENING"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, MOD, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX"; case Where::MixPage: return "MIX'S PAGES"; case Where::Source: return "SOURCE";
         case Where::World: return "WORLD";
         case Where::Deck: return "DECK SONG"; case Where::Table: return "DECK HAND";
     }

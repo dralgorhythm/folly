@@ -11,7 +11,7 @@
 namespace app {
 
 void TableMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight knobs
-    setBind(b, 0, HandCard);
+    setBind(b, 0, HandCard); setBind(b, 1, BD::Swing); setBind(b, 2, BD::Energy); setBind(b, 3, BD::Master);   // (as on HOME)
 }
 
 static_assert(kDeckCards <= 255, "TableMode::kList has room for the deck");   // count-ok: the bound kList names

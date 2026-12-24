@@ -2793,6 +2793,7 @@ void Ui::layerDown(int i) {
     if (groundsHeld() && i < kLanes) { groundKey(i); return; }
     if (holds_.grounds && i < kLanes) { rolledDown(i); return; }   // (L down a moment ago: which of the two comes up first says what was meant)
     if (onTable() && i < cap::kHandSlots) { tableMode_.pick(i); handKey(i); return; }   // DECK's HAND on screen: the hand's cards, after every held key
+    if (onChords() && i < kLanes) { chordKey(i); return; }   // HARMONY on screen: its chords, with nothing held
     if (findsKey(i)) return;
 #if DBOY_RIDE
     if (ps.mode == Mode::World && !ps.shift && i < kLanes) {   // a World that has the lane keys has them while it plays; stopped they pick lanes, and those still down at PLAY are its from there

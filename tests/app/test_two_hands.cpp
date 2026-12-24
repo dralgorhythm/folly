@@ -105,6 +105,26 @@ void longHolds() {
     down(r, Key::Lane); wait(r, 900); ok(r.ui->mode() == Mode::Song, "L held there: HOME waits"); lane(r, 1); up(r, Key::Lane); ok(r.ui->mode() == Mode::Song, "... and typed, it stays");
     down(r, Key::Lane); r.key(Key::Mixer); up(r, Key::Lane); ok(r.ui->mode() == Mode::Mixer, "another page opened meanwhile: not HOME");
 }
+void chordsOnTheirPage() {   // HARMONY's lane keys are its chords, and what is held comes first
+    Rig r; start(r);
+    r.key(Key::Info);
+    const int sel = r.ui->sel();
+    const auto slots = [&] { const app::Progression& p = r.pj->grounds[0].prog; std::string s; for (const auto& c : p.slots) s += (char)('0' + c.degree); return s; };
+    const std::string was = slots();
+    down(r, Key::Lane); wait(r, 300); lane(r, 1); lane(r, 0); up(r, Key::Lane); wait(r, 100);
+    ok(slots() == was, "L held there: Grounds, not chords");
+    lane(r, 4); ok(slots() != was && r.ui->sel() == sel, "a lane key writes its chord and picks no lane");
+    r.key(Key::SongK); ok(slots() == was, "... and UNDO takes it back");
+}
+void handKnobs() {   // HAND has HOME's SWING, ENERGY and MAIN; a card that moved ENERGY takes only its own part back
+    Rig r; start(r);
+    std::string home, hand;
+    for (int k = 1; k < 4; ++k) home += knob(r, k) + " ";   // count-ok: the top row but its first
+    r.key(Key::Glob);
+    for (int k = 1; k < 4; ++k) hand += knob(r, k) + " ";   // count-ok: the top row but its first
+    ok(home == hand, "HAND's top knobs are HOME's");
+    const std::string was = value(r, 2); r.ui->turn(2, 1); ok(value(r, 2) != was, "ENERGY turns there");
+}
 void thoughtBetter() {   // a key that acts on its release, held long with nothing used, does nothing; a slow tap still does
     const Key keys[] = {Key::ModK, Key::Amp, Key::Info};
     const char* const names[] = {"FX", "MOD", "I"};
@@ -281,7 +301,7 @@ void knobHome() {
 int main() {
     shippedPresets();
     verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); stepKept(); strip(); places(); knobHome();
-    upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
+    upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
     printf(fails ? "two hands: %d failed\n" : "two hands: ok\n", fails);
     return fails != 0;
 }
