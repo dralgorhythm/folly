@@ -1,4 +1,4 @@
-# PLATE's long lines fetched a block ahead *staged* `DBOY_PLATE_FETCH`
+# PLATE's long lines fetched a block ahead (#1599) *staged* `DBOY_PLATE_FETCH`
 
 **Waits for:** the card after K12
 
