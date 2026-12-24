@@ -138,10 +138,11 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
 // ember, the far ones first, LOW CUT the fog lying on the water, MOD how it drifts, RETURN how bright
 // the answers are. MODEL is what stands on the shores: a cathedral (DIFFUSE: more of them behind), a shipyard's steel (DIFFUSION), a village (EARLY:
 // how large its near houses are), pylons and their wire (TENSION: how level it hangs), clouds that let stars go up (SHIMMER).
-// The dog in the boat is half asleep: nothing here hurries.
+// The dog in the boat is half asleep, and you stroke her: nothing here hurries.
 constexpr Figure kShores[] = {{0, 0, 112, 36}, {0, 36, 112, 36}, {0, 72, 112, 36}, {0, 108, 112, 36}, {0, 144, 112, 34}}, kHomes[] = {{118, 104, 112, 36}, {118, 140, 112, 36}, {230, 104, 88, 36}, {230, 140, 88, 36}}, kBanks[] = {{118, 0, 200, 27}, {118, 30, 200, 27}}, kGlow = {118, 63, 61, 34};
 constexpr uint32_t kDogCoat = 0xa8481f;   // as DOG in tools/art/reverb_fjord.py
-constexpr Figure kBoat = {190, 59, 60, 34}, kDog = {262, 71, 15, 15}, kDogLooks = {280, 66, 17, 10}, kDogFaces = {300, 66, 17, 10}, kDogTail[] = {{282, 86, 16, 7}, {300, 80, 10, 15}};
+constexpr Figure kHull = {190, 57, 60, 15}, kLantern = {240, 73, 10, 18}, kDog = {252, 57, 15, 15}, kDogLooks = {268, 57, 17, 10}, kDogFaces = {286, 57, 17, 10}, kDogTail[] = {{268, 68, 16, 7}, {304, 57, 10, 15}};
+constexpr Figure kStrokes[] = {{190, 73, 25, 23}, {215, 73, 25, 23}, {252, 76, 25, 23}, {278, 76, 25, 23}};   // you, a hand going over her back
 static_assert(sizeof kShores / sizeof kShores[0] == fx::kReverbModelCount, "a shore for each reverb model");
 // `loud`: how much more a hit lights than the shared REVERB's at its loudest (1: that)
 void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast, float loud = 1.0f) {
@@ -226,7 +227,9 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     put(kDog, dx, dy);
     put(h, hx, hy, looks < 0 ? Canvas::kMirror : 0);
     if (!looks) for (int e = 0; e < 2; ++e) cv.fill(hx + (6 + 4 * e) * kPx, hy + 3 * kPx, kPx, kPx, kDogCoat);   // count-ok: her two eyes, the lids half down
-    put(kBoat, bx, by);
+    put(kStrokes[nearest(1.5f - 1.5f * cosf(time * 0.8f))], bx + 12 * kPx, by - 2 * kPx);
+    put(kLantern, bx + 49 * kPx, by);
+    put(kHull, bx, by + 18 * kPx);
     if (flare > 0.0f) cv.fill(lx - 6, ly - 6, 12, 15, kWhite, nearest(255.0f * flare));
 }
 

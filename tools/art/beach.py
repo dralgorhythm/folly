@@ -3,7 +3,7 @@
 gfx/scenes/Beach.cpp stands the rocks (the sample) in the shallows, rolls the wave (the filter) in, and lets Fern run on the sand. The sea, the sky and
 the sand stay calm where it draws: row 74 is the horizon, row 126 where the sand is dry."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *; import pets
+from cast import *; import pets, people
 SKY0, SKY1, SKY2, SKY3, SKY4, SEA0, SEA1, SEA2, SEA3, FOAM, WET, SAND0, SAND1, SAND2, FAR, NEAR = range(16)
 PAL = [0x2a2a50, 0x4c3a66, 0x86506e, 0xc87868, 0xf0b078, 0x5a5c7c, 0x44587c, 0x34507a, 0x2c6488, 0xe4d8d0, 0x7c6660, 0x9c7c68, 0xb8967a, 0x7e6054, 0x3c3458, 0x282440]
 SEA, DRY = 74, 126
@@ -41,11 +41,7 @@ def paint(whole=True):   # not whole: without its lighthouse and its shells (fin
             for q in range(h): xx = int(x + lean * q * q / 12); p.rect(xx, b - q, xx + 1, b - q + 1, NEAR if i % 3 else FAR)
     p.clean(1, keep=(FOAM, SKY4)); return p
 NAMES = ['coat', 'deep', 'pale', 'dark', 'vest', 'red', 'sun', 'lamp', 'white', 'wood', 'glow', 'skin']
-def person(arms=0, look=0):   # looking right; arms 0 the string held low, 1 pulled in, 2 let up high
-    s = pets.Pose(26, 36); s.limb([(10, 21, 2.3), (9.4, 27, 1.9), (9, 33, 1.5)], 'wood'); s.limb([(13, 21, 2.3), (14, 27, 1.9), (14.6, 33, 1.5)], 'wood'); s.dot(8, 33, 4, 2, 'dark'); s.dot(14, 33, 4, 2, 'dark')
-    s.limb([(11.4, 12.6, 3.2), (11.4, 20, 3.4)], 'lane'); s.limb([(9.4, 12.6, 1.8), (9, 19, 2)], 'shade')
-    hand = ((20, 15), (15.6, 17), (20, 7.6))[arms]; elbow = ((15.6, 17), (12, 18), (16, 12))[arms]; s.limb([(12.6, 12.6, 1.8), (*elbow, 1.6), (*hand, 1.3)], 'lit'); s.ell(*hand, 1.4, 1.3, 'skin')
-    s.ell(12.4 - look * .6, 7, 3.4, 3.6, 'skin'); s.ell(11.6 - look, 4.8 + look * .6, 3.9, 2.9, 'red'); s.dot(9, 5, 6 - look, 1, 'white'); s.ell(10.6 - look * 1.4, 1.8 + look * .4, 1.3, 1.2, 'white'); s.dot(14, 7 - look, 1, 1, 'dark'); return s
+HAND = []
 def cast():
     pal = {**pets.FERN, 'red': 0xd8583c, 'sun': 0xf8a850, 'lamp': 0xfff0c0, 'white': 0xf0e4dc, 'wood': 0x54382c, 'skin': 0xdca47c}
     p = Sheet([pal[n] for n in NAMES]); C = pets.colours(p, NAMES, {'tongue': 9, 'lane': LANE, 'lit': LIT, 'shade': SHADE}); out = {}
@@ -53,7 +49,13 @@ def cast():
     for k in range(4): out[f'kRuns{k}'] = pets.stamp(p, pets.fern_run(k), x, 0, C); x += 46
     out['kSits'] = pets.stamp(p, pets.fern_sit(), 192, 0, C); out['kLooksUp'] = pets.stamp(p, pets.fern_sit(1), 224, 0, C); out['kWagsUp'] = pets.stamp(p, pets.fern_sit(1, 1), 256, 0, C)
     out['kLies'] = pets.stamp(p, pets.fern_lie(), 6, 32, C); out['kLiesWags'] = pets.stamp(p, pets.fern_lie(False, 1), 46, 32, C)
-    for k in range(3): out[f'kHolds{k}'] = pets.stamp(p, person(k, int(k == 2)), 88 + 28 * k, 32, C)
+    # you, with Fern: turned away, to the kite. Four of you waiting, a breath and the wind in the scarf; three letting the string up; two hauling it in
+    YOU = {**C, 'knit': C['sun'], 'toplit': C['lamp'], 'topdk': C['pale'], 'mane': C['wood'], 'manedk': C['dark'], 'hairlit': C['wood'], 'scarf': C['vest'], 'scarfdk': C['vest'], 'scarfl': C['vest'],
+           'leg': C['wood'], 'legdk': C['dark'], 'boot': C['deep'], 'bootdk': C['dark'], 'bootl': C['coat'], 'skinl': C['skin'], 'skind': C['pale']}; held = []
+    for k, how in enumerate([dict(breath=(0, .7, 1, .4)[q], wave=q * math.pi / 2) for q in range(4)] + [dict(up=a, wave=a * 3) for a in (.4, .75, 1)] + [dict(pull=a, wave=-a * 2) for a in (.5, 1)]):
+        x = 2 + 35 * k; s = people.you_stand(**how); f = pets.stamp(p, s, x, 131, YOU); held.append((x, f, s.hand))
+    left, right, top, foot = min(f[0] - x for x, f, _ in held), max(f[0] + f[2] - x for x, f, _ in held), min(f[1] for _, f, _ in held), max(f[1] + f[3] for _, f, _ in held)   # one window for them all, so that their feet stay where they are
+    for k, (x, f, hand) in enumerate(held): out[f'kHolds{k}'] = (x + left, top, right - left, foot - top); HAND.append((int(hand[0] - left), int(foot - 131 - hand[1])))   # and where the string is held: from its left, over its foot
     # the sun, 46 round
     X, Y = 200, 56; r = np.hypot(p.xx - X, p.yy - Y); p.m(r < 22.6, C['sun']); p.m(p.ell(X - 6, Y - 8, 11, 9) & (r < 21), C['lamp']); p.m((r < 22.6) & (p.yy > Y + 7), C['red']); p.dither((r < 22.6) & (p.yy > Y + 3) & (p.yy <= Y + 7), C['red'], 2); out['kSunFig'] = (178, 34, 45, 45)
     # the kite; its tail is the scene's
@@ -74,7 +76,7 @@ def cast():
     out['kGate'] = (248, 82, 31, 22)
     p.m(p.ell(290, 90, 1.6, 1.2), SHADE); [p.rect(q, w, q + 1, w + 1, SHADE) for q, w in ((288, 88), (290, 87), (292, 88))]; out['kPaw'] = (288, 87, 5, 5)
     for n, f in out.items(): print(f'{n} = {{{f[0]}, {f[1]}, {f[2]}, {f[3]}}}', end=', ')
-    print(); return p
+    print('kHand', HAND); return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
     if len(sys.argv) > 2: cast().save(sys.argv[2])

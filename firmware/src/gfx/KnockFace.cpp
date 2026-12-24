@@ -20,7 +20,7 @@ constexpr int P = art::kPx;
 constexpr uint32_t kFlame = 0xfff4c4, kGlow = 0xffb050, kRoad = 0xffc870, kRing = 0xffe0a8;
 // tools/art/evening.py's windows
 constexpr Figure kYou{6, 4, 44, 42}, kFern{4, 50, 34, 36}, kDrum{240, 8, 14, 9}, kBoathouse{280, 8, 12, 9};
-constexpr int kYouStep = 46, kFernStep = 36, kFernWags = 4, kDrumStep = 20;
+constexpr int kYouStep = 46, kYouBetween = 92, kFernStep = 36, kFernWags = 4, kDrumStep = 20;
 struct Stand { int16_t x, y; Figure at; };   // where on the picture, and where on the sheet
 struct Spot { int16_t x, y; };
 struct Pane { int16_t x, y, w, h; };
@@ -49,7 +49,10 @@ constexpr ShoreLight kLights[kShoreLights] = {
     {275, 74, 3, 2, 9, Lit::Fire}, {269, 72, 1, 1, 6, Lit::Firefly}, {280, 76, 1, 1, 6, Lit::Firefly}, {256, 73, 1, 1, 6, Lit::Firefly}, {286, 72, 1, 1, 6, Lit::Firefly}, {299, 66, 1, 1, 6, Lit::Firefly}, {309, 70, 1, 1, 6, Lit::Firefly}, {293, 78, 1, 1, 6, Lit::Firefly},
     {291, 52, 2, 2, 8, Lit::Window}, {294, 52, 2, 2, 8, Lit::Window}, {297, 52, 2, 2, 8, Lit::Window},
     {238, 22, 1, 1, 7, Lit::Star}, {258, 30, 1, 1, 7, Lit::Star}, {302, 23, 1, 1, 7, Lit::Star}, {312, 30, 1, 1, 7, Lit::Star}, {214, 26, 1, 1, 7, Lit::Star}};   // (the stars clear of the plate at the top)
-enum : int { Resting, Lifting, Lifted, Struck, Looking };
+// You, as evening.py paints them: a row of five, and under it the ways between
+enum : int { Resting, Lifting, Lifted, Struck, Looking, Between, Rising = Between, Lowering, Settling, HalfLooking };
+struct Beat { uint32_t until; int pose; };   // ms after a knock
+constexpr Beat kKnock[] = {{80, Struck}, {120, Rising}, {200, Lifted}, {260, Lowering}, {330, Lifting}, {400, Settling}};
 
 // (each of these is called from many places, and the scene must stay small: noinline)
 __attribute__((noinline)) int nearest(float v) { return scenes::nearest(v); }
@@ -166,12 +169,15 @@ void drawKnock(Canvas& cv, const KnockScene& s) {
     const float us = scenes::struckFor((float)s.ringMs[0] * 0.7f);
     if (all) lantern(cv, us, us > 0.42f ? us : 0.42f);
     const uint32_t ago = s.ringMs[0];
-    const int k = ago < 130 ? Struck : ago < 230 ? Lifted : ago < 330 ? Lifting : s.farMs > 220 && s.farMs < 1700 ? Looking : Resting;   // a head turns a little after the light
-    stand(cv, s.cast, kShore.you, k * kYouStep);
+    int k = Resting;
+    for (const Beat& b : kKnock)
+        if (ago < b.until) { k = b.pose; break; }
+    if (k == Resting && s.farMs > 180 && s.farMs < 1760) k = s.farMs < 240 || s.farMs > 1700 ? HalfLooking : Looking;   // a head turns a little after the light
+    stand(cv, s.cast, {kShore.you.x, kShore.you.y, {kYou.x, (int16_t)(kYou.y + (k < Between ? 0 : kYouBetween)), kYou.w, kYou.h}}, (k < Between ? k : k - Between) * kYouStep);
     stand(cv, s.cast, kShore.drum, ago < 130 ? kDrumStep : 0);
     const uint32_t heard = ago < s.farMs ? ago : s.farMs;   // Fern wags for either of you, then lies still again
     const float wag = heard < 2600 ? (1.0f - (float)heard / 2600.0f) * (0.5f - 0.5f * cosf((float)heard * 0.0132f)) : 0.0f;
-    stand(cv, s.cast, kShore.fern, (nearest((float)(kFernWags - 1) * wag) + (k == Looking ? kFernWags : 0)) * kFernStep);
+    stand(cv, s.cast, kShore.fern, (nearest((float)(kFernWags - 1) * wag) + (k == Looking || k == HalfLooking ? kFernWags : 0)) * kFernStep);
     say(cv, "KNOCK BACK", s.words);
 }
 

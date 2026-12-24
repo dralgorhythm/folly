@@ -9,7 +9,7 @@
 //   MODEL, CUTOFF, RESO, HPF   the wave
 //   ENV AMT   how high the kite flies; the pale crest behind is where a hit throws the wave
 //   DRIVE     the campfire
-// The wave, the fire and the kite answer every hit; whoever holds the kite, and Fern, only now and then. The place and all in it: tools/art/beach.py.
+// The wave, the fire and the kite answer every hit; you with the kite, and Fern, only now and then. The place and all in it: tools/art/beach.py.
 #include <string.h>
 
 #include "app/Params.h"
@@ -34,9 +34,13 @@ constexpr int kLeft = 80, kBar = 5, kRowW = kSampleBars * kBar;
 constexpr uint32_t kLazy = 100;         // ms: what moves less than two pixels in that long is drawn again only that often
 constexpr float kOctaves = 9.965784f;   // 20 Hz to 20 kHz, the page's width
 constexpr Figure kRuns[] = {{6, 2, 43, 21}, {52, 4, 43, 23}, {98, 3, 43, 23}, {144, 2, 43, 25}}, kSits = {193, 1, 26, 29}, kLooksUp[] = {{225, 0, 25, 30}, {257, 0, 25, 30}}, kLies[] = {{6, 32, 37, 21}, {46, 32, 37, 21}};
-constexpr Figure kHolds[] = {{95, 33, 14, 34}, {123, 33, 11, 34}, {151, 33, 14, 34}}, kSunFig = {178, 34, 45, 45}, kKiteFig = {233, 34, 23, 33}, kFires[] = {{6, 74, 24, 30}, {34, 74, 24, 30}, {62, 74, 24, 30}, {90, 74, 24, 30}};
+constexpr Figure kSunFig = {178, 34, 45, 45}, kKiteFig = {233, 34, 23, 33}, kFires[] = {{6, 74, 24, 30}, {34, 74, 24, 30}, {62, 74, 24, 30}, {90, 74, 24, 30}};
 constexpr Figure kLogs = {126, 97, 26, 7}, kTent = {160, 78, 41, 26}, kStake = {211, 81, 18, 43}, kBall = {234, 84, 8, 8}, kGate = {248, 82, 31, 22}, kPaw = {288, 87, 5, 5};
-constexpr int kHand[][2] = {{12, 17}, {8, 15}, {12, 24}};   // where each of kHolds has the string: from its left, over its foot
+// You at the kite, a window every kHoldStep: waiting (a breath, the wind in the scarf), letting the string up further and further, hauling it in
+constexpr Figure kHolds = {8, 135, 24, 41};
+constexpr int kHoldStep = 35, kWaits = 4, kUps = 3, kPulls = 2;   // count-ok: the poses tools/art/beach.py paints
+constexpr struct { int8_t x, up; } kHand[] = {{23, 20}, {23, 20}, {23, 21}, {23, 20}, {23, 26}, {23, 31}, {23, 35}, {20, 21}, {17, 21}};   // where each has the string: from its left, over its foot
+static_assert(sizeof kHand / sizeof *kHand == kWaits + kUps + kPulls, "a hand for each pose");
 constexpr uint32_t kRock = 0x2c2c4c, kWater = 0x2c5078, kLit = 0xfff6e6, kCloud = 0x86506e, kGlint = 0xf0b078, kFoam = 0xf0ece8, kDeep = 0x24406a, kMidSea = 0x33638a, kShoal = 0x4c8ca0, kFace = 0x4888a0, kFlame = 0xf8a850, kSea = 0x5a5c7c, kRed = 0xd8583c;
 
 float clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
@@ -229,11 +233,12 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
     const bool doing = act.ms < 1800u, up = turn.live() || (doing && act.n % 3 == 1);
     const int wags = doing || turn.live() ? (int)((doing ? act.ms : in.turnMs) / 150u) & 1 : 0;
     stand(cv, cast, up ? kLooksUp[wags] : kLies[wags], 462, kSand + 9, lane, kLit);
-    // whoever flies the kite: pulls it in with some hits, lets it up with others, and mostly just holds it. It sways in the wind and dances with every hit
-    const int hold = turn.live() ? (in.turnWay > 0 ? 2 : 1) : doing && act.n % 3 == 2 ? 1 : doing && act.n % 6 == 3 ? 2 : 0;
-    const Figure& who = kHolds[hold];
-    stand(cv, cast, who, kKiteFoot, kSand + 6, lane, kLit);
-    const int hx = kKiteFoot - who.w * kPx / 2 + kHand[hold][0] * kPx, hy = kSand + 6 - kHand[hold][1] * kPx;
+    // you fly the kite: pull it in with some hits, let it up with others, and mostly just hold it. It sways in the wind and dances with every hit
+    const float does = act.n % 3 == 2 ? 1.0f : act.n % 6 == 3 ? -1.0f : 0.0f, hold = clampf(1.7f * (does * bout(act.ms, 0, 2200) - turn.spring()), -1.0f, 1.0f);   // 1 the string let all the way up, -1 hauled in
+    const int far = hold > 0.0f ? nearest(hold * (float)kUps) : nearest(hold * (float)kPulls);
+    const int pose = far > 0 ? kWaits + far - 1 : far < 0 ? kWaits + kUps - far - 1 : (int)(slow.runMs / 600u % kWaits);
+    stand(cv, cast, {(int16_t)(kHolds.x + pose * kHoldStep), kHolds.y, kHolds.w, kHolds.h}, kKiteFoot, kSand + 6, lane, kLit);
+    const int hx = kKiteFoot - kHolds.w * kPx / 2 + kHand[pose].x * kPx, hy = kSand + 6 - kHand[pose].up * kPx;
     const float wide = 24.0f + 42.0f * flies;
     const int kx = 768 + nearest(wide * swaying(ms, 5200) + 14.0f * swaying(ms, 1900) + 54.0f * turn.spring() + 30.0f * hit), ky = 282 - nearest(144.0f * flies + (15.0f + 15.0f * flies) * swaying(ms, 2600, 1.2f) + 33.0f * hit + 24.0f * fabsf(turn.spring()));
     constexpr int kKnots = 20;

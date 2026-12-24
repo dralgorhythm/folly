@@ -12,16 +12,23 @@ constexpr int kAcross = kWidth / kPx, kBench = 130, kTones = 3;               //
 constexpr int kHearthX = 104, kHearthFoot = 112, kHearthHalf = 37, kHearthTall = 54;   // as tools/art/forge.py has them
 constexpr int kFrom = 10, kTo = kAcross - 10;                                 // the iron's ends
 constexpr int kStrike = 130;                                                  // where on the iron the hammer lands
-constexpr int kPoses = 6, kLow = kPoses - 1, kFalls = 3, kRestsAt = 2;        // the smith, from raised (0) to the blow
-constexpr struct { Figure f; int x, y; } kSmith[kPoses] = {{{4, 4, 30, 88}, 169, 41}, {{38, 4, 43, 82}, 155, 47}, {{85, 4, 62, 71}, 134, 58}, {{151, 4, 67, 60}, 128, 69}, {{222, 4, 71, 58}, 125, 71}, {{4, 96, 73, 57}, 123, 72}};
-constexpr Figure kTiny = {286, 153, 27, 20};
-constexpr int kFace[2] = {109, 119};                                          // the row its hammer's face comes to in the last two
+// The smith, from the hammer on his shoulder to the two blows (on thick iron, on thin). `at`: how far along the swing each is, as tools/art/forge.py has it
+constexpr struct { float at; Figure f; int x, y; } kSmith[] = {
+    {0.0f, {1, 1, 55, 71}, 152, 58}, {0.5f, {57, 1, 52, 81}, 152, 48}, {1.0f, {110, 1, 45, 87}, 152, 42},
+    {1.5f, {156, 1, 44, 85}, 152, 44}, {2.1f, {201, 1, 49, 81}, 146, 48}, {2.7f, {251, 1, 60, 74}, 135, 55},
+    {3.3f, {1, 89, 67, 63}, 128, 66}, {3.9f, {69, 89, 70, 61}, 125, 68}, {4.45f, {140, 89, 72, 59}, 123, 70},
+    {5.0f, {213, 89, 73, 58}, 122, 71},
+};
+constexpr int kPoses = sizeof kSmith / sizeof *kSmith, kBlows = kPoses - 2;   // count-ok: the last two
+constexpr float kRests = 0.0f, kRaised = 1.0f, kFalls = 3.3f;                 // places on the swing
+constexpr Figure kTiny = {6, 157, 27, 20};
+constexpr int kFace[] = {111, 122};                                           // the row under its hammer's face in each blow
 constexpr uint32_t kLitBrick = 0x945038, kLitStone = 0x9c8a84;                // what the fire lights: as the painter has them
 
 struct Glide {
     Amp a;
     float thick[Heard::kSpan];
-    int low, lean;       // the pose this blow lands in, and how far he bends for it
+    int blow, lean;      // which of the two this one is, and how far he bends for it
     uint32_t sinceMs;
 };
 Glide gGlide;
@@ -119,20 +126,16 @@ void fire(Canvas& cv, const Amp& a, uint32_t runMs) {
     }
 }
 
-// His pose `since` ms after a hit: down, a moment on the iron, and up again a pose a picture. Long after, he rests half way.
-int poseAt(float since, int low) {
-    constexpr float kPicture = 33.4f, kStays = 2.0f * kPicture, kWaits = 1500.0f;
-    if (since < kStays) return low;
-    if (since > kWaits) return since > kWaits + kPicture ? kRestsAt : 1;
-    const int up = low - 1 - (int)((since - kStays) * (1.0f / kPicture));
-    return up > 0 ? up : 0;
+// Where he is on the swing `since` ms after a blow at `low`: a moment on the iron, off it fast and slower toward the top, and a good while later the hammer
+// goes to his shoulder. A quick next blow finds him wherever he has come to, so on fast hits he taps
+float swing(float since, float low) {
+    constexpr float kStays = 75.0f, kRises = 460.0f, kWaits = 1700.0f, kShoulders = 420.0f;
+    const float left = 1.0f - unit((since - kStays) * (1.0f / kRises)), u = unit((since - kWaits) * (1.0f / kShoulders));
+    return kRaised + (low - kRaised) * left * left + (kRests - kRaised) * u * u * (3.0f - 2.0f * u);
 }
-// ... and now: from the top he comes down by way of one pose. On quick hits he doesn't swing all the way: he taps, until they stop
-int poseNow(const Moves& moves, int low) {
-    constexpr float kQuick = 170.0f;
-    const float since = (float)moves.past[0], apart = (float)moves.past[1] - since;
-    if (apart < kQuick) return since < kQuick ? (poseAt(since, low) > kFalls ? poseAt(since, low) : kFalls) : poseAt(since - kQuick + 67.0f + 33.4f * (float)(low - kFalls), low);
-    return since < 30.0f && poseAt(apart, low) < 2 ? kFalls : poseAt(since, low);   // count-ok: the pose between
+float swingNow(const Moves& moves, float low) {
+    const float since = (float)moves.past[0];
+    return since < 30.0f && swing((float)moves.past[1] - since, low) < kFalls - 1.0f ? kFalls : swing(since, low);   // from high up he is seen once on his way down
 }
 
 }  // namespace
@@ -177,14 +180,19 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
     // the smith: he strikes on the hits, always at one place, and bends to where the iron is there
     if (moves.past[0] < g.sinceMs || heard.opened()) {
         const int row = nearest((float)kBench - thickAt(kStrike));
-        g.low = row < (kFace[0] + kFace[1]) / 2 ? kLow - 1 : kLow;
-        g.lean = row - kFace[g.low - (kLow - 1)];
+        g.blow = row >= (kFace[0] + kFace[1]) / 2;
+        g.lean = row - kFace[g.blow];
         g.lean = g.lean > 4 ? 4 : g.lean < -4 ? -4 : g.lean;   // count-ok: art pixels
     }
     g.sinceMs = moves.past[0];
-    const int pose = poseNow(moves, g.low), bend = pose >= g.low ? g.lean : pose == g.low - 1 ? g.lean / 2 : 0;   // all of him goes with the iron's height
-    const int breath = pose == 0 && moves.runMs % 1100u > 550u;   // while he holds it up he sinks a little and comes back
-    stands(kSmith[pose].f, kSmith[pose].x, kSmith[pose].y + bend + breath);
+    const float low = kSmith[kBlows + g.blow].at, at = swingNow(moves, low);
+    int pose = at >= low - 0.1f ? kBlows + g.blow : 0;
+    while (pose < kBlows - 1 && at > 0.5f * (kSmith[pose].at + kSmith[pose + 1].at)) ++pose;
+    const float down = unit((at - kRaised) / (low - kRaised)), waits = unit(((float)moves.past[0] - 500.0f) * 0.002f);
+    const int bend = nearest((float)g.lean * down), breath = nearest(0.5f - 0.5f * cosf((float)(moves.runMs % 2600u) * (2.0f * kPi / 2600.0f)) * waits);   // all of him goes with the iron's height; waiting, he breathes
+    const Figure& f = kSmith[pose].f;
+    const int top = kSmith[pose].y + bend + breath;
+    stands({f.x, f.y, f.w, (int16_t)(f.h < kBench - top ? f.h : kBench - top)}, kSmith[pose].x, top);   // (the anvil is before him)
 
     // and what flies from the fire all the time, so PRESENCE answers between the hits too
     const float embers = (2.0f + 12.0f * g.a.presence) * g.a.wet;
@@ -227,7 +235,7 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
             const float way = -0.35f - 2.45f * (float)((i * 17 + h * 5) % 23) * (1.0f / 23.0f), fast = (40.0f + 190.0f * g.a.presence) * (0.35f + 0.65f * (float)(i * 11 % 19) * (1.0f / 19.0f));
             const float out = 0.32f * fast * (1.0f - expf(-4.0f * age));
             const float size = (u < 0.5f ? 2.0f : 1.0f) + (g.a.presence > 0.5f ? 1.0f : 0.0f), px = (float)kStrike + cosf(way) * out * 2.2f;
-            const float py = (float)(kFace[g.low - (kLow - 1)] + g.lean) - 2.0f + sinf(way) * out * 1.6f + 90.0f * age * age;
+            const float py = (float)(kFace[g.blow] + g.lean) - 2.0f + sinf(way) * out * 1.6f + 90.0f * age * age;
             if (px > 0.0f && px < (float)kAcross && py > 0.0f && py < (float)kBench) box(cv, px, py, size, size, heat(1.0f - 0.6f * u));
         }
 }

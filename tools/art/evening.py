@@ -9,7 +9,7 @@ python3 evening.py OUT.png --cast    the figures"""
 import sys, math; sys.path.insert(0, __import__('os').path.dirname(__file__))
 import numpy as np
 from PIL import Image
-import pets
+import pets, people
 from pk import *
 from cast import KEYS
 H0, VX = 88, 150   # the horizon, and the far light's column
@@ -117,15 +117,14 @@ def fit(px, n, seed=2, rounds=40):   # n colours for these pixels: a colour coun
             if (of == i).any(): c[i] = np.average(u[of == i], 0, w[of == i])
     of = ((u[:, None] - c[None]) ** 2).sum(-1).argmin(1); return of[back_.ravel()].reshape(px.shape[:-1]), c
 # ---- the figures: you from behind at a small drum, four ways (resting, lifting, lifted, on the lid) and once with the head turned up the water; Fern beside you, from behind
-YOU = dict(knit=0xe8b048, toplit=0xfcd888, topdk=0xb87c40, skin=0xd89c7c, mane=0x5c3c40, hairlit=0x8c5c50, scarf=0x4c9898, scarfdk=0x38707c, leg=0x4c4c74)
 pets.LIGHT.update(knit=('toplit', 'topdk'), mane=('hairlit', None))
 HAND = ((32.4, 30.4, 27.4, 28.4), (32, 27, 28, 27), (30.6, 22.4, 28.6, 26.4), (32.6, 31.2, 27.2, 28.8))
-def you(k, tilt=0):
-    s = pets.Pose(44, 42); d = .8 if k == 3 else 0; hx, hy, ex, ey = HAND[k]; x = 18 + tilt   # the shoulders drop with the hit: the whole back knocks
+def you(k, tilt=0):   # (k between two of the four: half way there)
+    s = pets.Pose(44, 42); d = .8 * max(0, k - 2); hx, hy, ex, ey = people.mix(HAND[int(k)], HAND[math.ceil(k)], k % 1); x = 18 + tilt   # the shoulders drop with the hit: the whole back knocks
     s.limb([(11.6, 36.6, 2.6), (24.4, 36.6, 2.6)], 'leg'); s.limb([(18, 34, 7), (18, 28 + d, 6.2), (18, 23.4 + d, 5.4)], 'knit'); s.limb([(13.4, 22.6 + d, 2.6), (22.6, 22.6 + d, 2.6)], 'knit')
     s.limb([(12.4, 23.6 + d, 2.4), (9.4, 29, 2), (10.6, 34.6, 1.7)], 'knit'); s.limb([(12.6, 26, .45), (12.2, 33, .45)], 'topdk')
     s.limb([(23.4, 23.6 + d, 2.5), (ex, ey, 2), (hx - 1.4, hy - .4, 1.5)], 'knit'); s.ell(hx, hy, 1.7, 1.3 if k == 3 else 1.6, 'skin'); s.limb([(18, 21, 2.1), (x, 18, 2.1)], 'skin')
-    s.ell(x, 13, 5.3, 5.2, 'mane'); s.poly([(x - 3.4, 16), (x + 3.4, 16), (x + 1.6, 19.4), (x - 1.8, 19.4)], 'mane'); s.ell(x + 5.2, 14, .9, 1.5, 'skin'); s.limb([(x - 1, 8, .9), (x + 1.6, 7.4, .6)], 'mane')
+    s.ell(x, 13, 5.3, 5.2, 'mane'); s.poly([(x - 3.4, 16), (x + 3.4, 16), (x + 1.6, 19.4), (x - 1.8, 19.4)], 'mane'); s.ell(x + 5.2, 14, .9, 1.5, 'skin'); people.tuft(s, x, 13.2)
     s.limb([(13.8, 20.6 + d, 1.4), (18, 21.8 + d, 1.5), (22.2, 20.6 + d, 1.4)], 'scarf'); s.limb([(14.6, 22 + d, .5), (18, 23 + d, .5), (21.4, 22 + d, .5)], 'scarfdk')
     return s
 def fern_back(turn=0, wag=0):   # sitting: a broad back, ears hanging, her plume along the boards
@@ -145,7 +144,8 @@ def cast():
         for i, n in enumerate(pose.names):
             if i and (s == i).any(): k = np.zeros((H, W), bool); k[y:y + pose.h, x:x + s.shape[1]] = s == i; a[k] = rgb(pets.named(cols, n)) * DUSK; on[k] = True
     def box(x, y, w, h, c): a[y:y + h, x:x + w] = rgb(c); on[y:y + h, x:x + w] = True
-    for i, pose in enumerate([you(k) for k in range(4)] + [you(0, 1.5)]): put(pose, 6 + 46 * i, 4, YOU)
+    for i, pose in enumerate([you(k) for k in range(4)] + [you(0, 1.5)]): put(pose, 6 + 46 * i, 4, people.YOU)
+    for i, pose in enumerate([you(2.5), you(1.5), you(.5), you(0, .8)]): put(pose, 6 + 46 * i, 96, people.YOU)   # and between them, so that no movement is a jump
     for i in range(8): put(fern_back(-.8 if i > 3 else 0, i % 4 / 3), 4 + 36 * i, 50, pets.FERN, 6, 34)   # her tail's four ways, then the same with her head turned to the light
     for i in range(2):   # the drum, and its skin as it is struck
         x = 240 + 20 * i; box(x, 8, 14, 9, 0x8c5040); box(x, 8, 14, 2, 0xfff0c8 if i else 0xf0b878); box(x + 11, 10, 3, 7, 0x5c3040); box(x + 5, 12, 3, 3, 0x2c1c38)
