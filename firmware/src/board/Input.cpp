@@ -31,7 +31,7 @@ static const Key kRightKeys[16] = {Key::File, Key::PartK, Key::Mixer, Key::Osc1,
 //                                 EQ         EFFECT_0    EFFECT_1    REVERB      LFO         LAYER_INST LAYER_SONG  KNOB
 
 // MCP23017 registers (IOCON.BANK = 0)
-enum : uint8_t { MCP_IODIRA = 0x00, MCP_IPOLA = 0x02, MCP_GPINTENA = 0x04, MCP_DEFVALA = 0x06, MCP_INTCONA = 0x08, MCP_IOCONA = 0x0A, MCP_GPPUA = 0x0C, MCP_GPIOA = 0x12 };
+enum : uint8_t { MCP_IODIRA = 0x00, MCP_IPOLA = 0x02, MCP_GPINTENA = 0x04, MCP_DEFVALA = 0x06, MCP_INTCONA = 0x08, MCP_IOCONA = 0x0A, MCP_GPPUA = 0x0C, MCP_INTFA = 0x0E, MCP_GPIOA = 0x12 };
 
 // The levels of all eight encoders, A of encoder n in bit 2n + 1 and B in bit 2n
 static uint32_t knobLevels() {
@@ -99,14 +99,16 @@ void Input::init() {
     TIM7->CR1 = TIM_CR1_CEN;
 }
 
-bool Input::readPad(int pad, uint16_t& state) {
+bool Input::readPad(int pad, uint16_t& state, uint16_t* first) {
 #if DBOY_I2C_RECOVERY
     if (!i2cReady(I2cBus::Keys)) return false;
 #endif
-    uint8_t b[2];
-    // reading GPIOA/GPIOB also clears the expander's interrupt
-    if (HAL_I2C_Mem_Read(&hi2c3, kAddr[pad], MCP_GPIOA, I2C_MEMADD_SIZE_8BIT, b, 2, 3) != HAL_OK) return false;
-    state = (uint16_t)(b[0] | (b[1] << 8));
+    uint8_t b[6];   // count-ok: three register pairs in a row, INTF, INTCAP and GPIO: the key that spoke first on each port, its port as it stood then, and now
+    // reading INTCAP or GPIO also clears the expander's interrupt
+    if (HAL_I2C_Mem_Read(&hi2c3, kAddr[pad], MCP_INTFA, I2C_MEMADD_SIZE_8BIT, b, sizeof b, 3) != HAL_OK) return false;
+    const auto pair = [&b](int i) { return (uint16_t)(b[i] | (b[i + 1] << 8)); };
+    state = pair(4);
+    if (first) *first = (uint16_t)((state_[pad] & ~pair(0)) | (pair(2) & pair(0)));
     return true;
 }
 
@@ -193,6 +195,29 @@ constexpr uint32_t kSweepMs = 250;   // the line says when a pad must be read: t
 constexpr uint32_t kSweepMs = 50;
 #endif
 
+// The pad stands at `s` now: a press or a release for each key that differs.
+void Input::take(int p, uint16_t s, uint32_t at, uint32_t ms) {
+    const uint16_t changed = (uint16_t)(s ^ state_[p]);
+    if (!changed) return;
+    state_[p] = s;
+    activityMs_ = changedMs_[p] = ms;
+    for (int b = 0; b < 16; ++b) {
+        if (!((changed >> b) & 1)) continue;
+        const bool down = !((s >> b) & 1);   // active low
+        if (dark_) {   // the screen is dark: this press wakes it and nothing else (nor does its release)
+            if (down) wakeAsked_ = true;
+            continue;
+        }
+        if (p == Layer) {
+            if (b >= 10) continue;
+            queue(down ? InputKind::LaneDown : InputKind::LaneUp, (uint8_t)b, 0, at);
+        } else {
+            const Key k = p == Left ? kLeftKeys[b] : kRightKeys[b];
+            queue(down ? InputKind::KeyDown : InputKind::KeyUp, (uint8_t)k, 0, at);
+        }
+    }
+}
+
 void Input::collect() {
     const uint32_t ms = HAL_GetTick();
     // an expander holds its interrupt line until it is read; a missed edge would leave it held, so every pad is also read now and then
@@ -216,8 +241,8 @@ void Input::collect() {
         armed_[p] = false;
         const uint32_t now = perf::cycles(), at = stamp_[p].take(now);
         if (now - at > stats_.maxWaitCycles) stats_.maxWaitCycles = now - at;
-        uint16_t s;
-        if (!readPad(p, s)) {
+        uint16_t s, first;
+        if (!readPad(p, s, &first)) {
 #if DBOY_I2C_RECOVERY
             ok_[p] = false;
             lostAt_[p] = ms;
@@ -227,27 +252,15 @@ void Input::collect() {
             continue;
         }
         failures_ = 0;
-        const uint16_t changed = (uint16_t)(s ^ state_[p]);
-        state_[p] = s;
+        // A key tapped while a pass took long (a song loading or being kept, #1626) is up again by now: it is taken as the pad stood when it spoke, then
+        // as it stands. Only then: a read that comes soon finds the key still down, and an edge just after a change is that key's bounce, not another tap.
+        const uint32_t waited = (now - at) / (SystemCoreClock / 1000u);
+        if (waited < kBounceMs || (int32_t)(ms - waited - changedMs_[p]) < (int32_t)kBounceMs) first = s;
 #if DBOY_KEY_LEVEL
-        line_[p].read(changed != 0, lineLow(p));
+        line_[p].read(first != state_[p] || s != first, lineLow(p));
 #endif
-        for (int b = 0; b < 16; ++b) {
-            if (!((changed >> b) & 1)) continue;
-            const bool down = !((s >> b) & 1);   // active low
-            activityMs_ = ms;
-            if (dark_) {   // the screen is dark: this press wakes it and nothing else (nor does its release)
-                if (down) wakeAsked_ = true;
-                continue;
-            }
-            if (p == Layer) {
-                if (b >= 10) continue;
-                queue(down ? InputKind::LaneDown : InputKind::LaneUp, (uint8_t)b, 0, at);
-            } else {
-                const Key k = p == Left ? kLeftKeys[b] : kRightKeys[b];
-                queue(down ? InputKind::KeyDown : InputKind::KeyUp, (uint8_t)k, 0, at);
-            }
-        }
+        take(p, first, at, ms);
+        take(p, s, at, ms);
     }
     for (int i = 0; i < kKnobs; ++i) {
         __disable_irq();
