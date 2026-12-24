@@ -41,6 +41,9 @@ def read(path):
         return f.read()
 
 
+VERSION = read("docs/VERSION.txt").strip()
+
+
 class Words:
     """words.txt: `[section]` lines, then `NAME: what it is`. A line nobody asked for is an error: what it described is gone."""
 
@@ -284,7 +287,7 @@ class Manual:
 
     def install(self, heading):
         """A section of docs/INSTALL.txt, the text that ships in the package."""
-        text = read("docs/INSTALL.txt").replace("@VERSION@", self.meta["short"]).replace("@SHORT@", self.meta["short"])
+        text = read("docs/INSTALL.txt").replace("@VERSION@", VERSION).replace("@FILE@", VERSION.replace(".", "_"))
         parts = re.split(r"\n\n\n", text)
         for p in parts:
             head, _, body = p.strip().partition("\n\n")
@@ -452,17 +455,16 @@ class Manual:
         for page in [k["name"] for k in self.facts["keys"] if k["page"] and k["built"]]:
             if page not in self.page_named and page != "REC":
                 self.words.missing.append(f"a chapter with {{{{knobs:{page}}}}}")
-        version = self.meta["version"]
         note = f'<div class="warn"><b class="h">Draft</b><p>{self.inline(self.meta["draft"])}</p></div>\n' if "draft" in self.meta else ""
         margin = "font:400 12pt Mansalva,cursive"   # (Chrome has no running strings: each part is a named page with its name in the margin)
-        css = "<style>\n" + f'@page{{@bottom-left{{content:"{esc(version)}"}}}}\n' + "".join(
+        css = "<style>\n" + f'@page{{@bottom-left{{content:"Folly {esc(VERSION)}"}}}}\n' + "".join(
             f'@page p{i}{{@top-right{{content:"{esc(part)}";{margin};color:#4a5a6a;vertical-align:bottom;padding-bottom:2.5mm}}}}\n' for i, (part, _) in enumerate(parts)) + "</style>\n"
         main = f"""{self.symbols()}
 <main class="wrap doc">
 <section class="cover" aria-label="Cover">
   <p class="name">Folly</p>
   <h1>Manual</h1>
-  <p class="sub">{esc(version)}, for the Drumboy Pro</p>
+  <p class="sub">Version {esc(VERSION)}, for the Drumboy Pro</p>
   <img src="img/folly.png" width="960" height="540" alt="The screen as Folly starts: its name in stone letters by a moonlit pond, under an arch of eight lit stones">
 </section>
 {note}<section class="pdf-get"><p class="btns"><a class="btn go" id="pdf" href="downloads/folly-manual.pdf" download>Download the PDF</a></p></section>
@@ -472,7 +474,7 @@ class Manual:
 </section>
 {chr(10).join(body)}
 </main>"""
-        return self.shell(f"Folly manual, {esc(version)}", "The manual for Folly, free firmware for the Drumboy Pro: getting started, every page, and every key and knob.", css, main, "contents")
+        return self.shell("Folly manual", "The manual for Folly, free firmware for the Drumboy Pro: getting started, every page, and every key and knob.", css, main, "contents")
 
     def credits(self):
         _, lines = self.source("credits.md")
@@ -509,7 +511,7 @@ def draw_shots(m):
 
 def self_test():
     m = Manual()
-    m.meta, m.chapters, m.file = {"short": "X"}, [("here", "Here")], "self-test"
+    m.meta, m.chapters, m.file = {}, [("here", "Here")], "self-test"
     bad = ["{{key:NOPE}}", "{{knob:HOME/NOPE}}", "{{n:nope}}", "{{list:nope}}", "{{toast:Nope}}", "{{ref:nowhere}}", "{{knobs:NOPE}}", "{{engine:NOPE}}", "{{install:NOPE}}", "{{nope}}", "{{screen:NOPE}}"]
     caught = 0
     for t in bad:

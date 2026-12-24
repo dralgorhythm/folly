@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Writes web/www/install.html from docs/INSTALL.txt, so the page and the instructions in the download cannot say different things. Usage: make_install_page.py"""
-import html, os, re
+"""Writes web/www/install.html from docs/INSTALL.txt, so the page and the instructions in the download cannot say different things.
+    make_install_page.py             write the page
+    make_install_page.py --check     write nothing; fail if the page is not what the text makes, or if a page calls this release a beta (tools/check_all.sh)"""
+import glob, html, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VERSION, ZIP = "Beta2", "downloads/folly-beta-2-install.zip"
-text = open(os.path.join(ROOT, "docs/INSTALL.txt"), encoding="utf-8").read().replace("@VERSION@", VERSION).replace("@SHORT@", VERSION.replace("Beta", "B"))
+read = lambda name: open(os.path.join(ROOT, name), encoding="utf-8").read()
+VERSION = read("docs/VERSION.txt").strip()
+ZIP = f"downloads/folly-{VERSION}-install.zip"
+text = read("docs/INSTALL.txt").replace("@VERSION@", VERSION).replace("@FILE@", VERSION.replace(".", "_"))
 blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", text) if b.strip()]
-title = blocks.pop(0).title().replace("Beta 2 On A Drumboy Pro", "Beta 2")
+blocks.pop(0)   # the title: the page has its own
 
 out, opened = [], False
 
@@ -42,23 +46,33 @@ page = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" href="img/icon.png">
-<title>Install Folly Beta 2</title>
+<title>Install Folly</title>
 <link rel="stylesheet" href="site.css">
 </head>
 <body class="site">
 <a class="skip" href="#top">Skip to the page</a>
 <header id="bar" class="menubar"></header>
 <main id="top" class="wrap">
-  <section class="heading"><h1>Install Beta 2</h1></section>
+  <section class="heading"><h1>Install Folly</h1></section>
   <section class="box">
     <p>The firmware, every preset and wavetable, and these instructions. Your samples are already on your Drumboy's card and are not changed. Read the steps below first.</p>
-    <p class="btns"><a class="btn go" id="download" href="%s" download>Download Folly Beta 2</a></p>
+    <p class="btns"><a class="btn go" id="download" href="%s" download>Download Folly %s</a></p>
   </section>
 %s
 </main>
 <script src="site.js"></script>
 </body>
 </html>
-""" % (ZIP, "\n".join(out))
-open(os.path.join(ROOT, "web/www/install.html"), "w", encoding="utf-8").write(page)
-print("web/www/install.html")
+""" % (ZIP, VERSION, "\n".join(out))
+PAGE = "web/www/install.html"
+if "--check" not in sys.argv:
+    open(os.path.join(ROOT, PAGE), "w", encoding="utf-8").write(page)
+    sys.exit(print(PAGE))
+wrong = [] if read(PAGE) == page else [f"{PAGE} is not what docs/INSTALL.txt makes: tools/make_install_page.py"]
+said = ["README.md", "docs/INSTALL.txt", "docs/RELEASE.md"] + [os.path.relpath(f, ROOT) for d in ("web/guide/*", "web/manual/*.*", "web/www/install.html", "web/www/online.html", "web/www/*.js") for f in glob.glob(os.path.join(ROOT, d))]
+for name in said:   # (the pages that are made are left to what makes them; Nemesis had betas, and the lines that credit it say so)
+    wrong += [f"{name}:{n}: calls this release a beta" for n, line in enumerate(read(name).split("\n"), 1) if re.search(r"\bbeta", line, re.I) and "Nemesis" not in line]
+for w in wrong:
+    print(f"FAILED: install page: {w}")
+print(f"install page: Folly {VERSION}" + ("" if wrong else ", ok"))
+sys.exit(bool(wrong))

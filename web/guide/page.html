@@ -34,7 +34,7 @@
 </div>
 {{worlds}}
 <article class="leaf open" id="next-world"><div class="in"><div class="draw"><h3>The next one</h3><p class="idea">Ours, or yours</p><div class="blank">{{d:blank}}</div></div>
-  <div class="tell"><p>One file: the clock comes in, your rules run, hits go out. <a href="#grow">Add yours</a>.</p></div></div></article>
+  <div class="tell"><p>One file: the clock comes in, your rules run, hits go out. <a href="{{how}}">Add yours</a>.</p></div></div></article>
 </section>
 
 <section id="sounds" class="run one"><div class="in">
@@ -77,7 +77,7 @@
 <section id="songs"><div class="in">
   <h2>Starters</h2>
   <p class="txt">Unfinished songs, each with a kit, chords and cards. The number is the tempo.</p>
-  <div class="packs">{{packs}}<div class="pack open"><h4>The next pack</h4></div></div>
+  <div class="packs">{{packs}}<a class="pack open" href="{{how}}"><h4>The next pack</h4><span>add one</span></a></div>
 </div></section>
 
 <section id="more"><div class="in">
@@ -93,19 +93,6 @@
   </div>
   <a class="btn" href="manual.html">The manual</a>
 </div></section>
-
-<div class="grow" id="grow"><div class="in">
-  <h2>It keeps growing</h2>
-  <p class="txt">Folly is open source. Each release brings more of these, and you can add your own.</p>
-  <div class="rows">
-    <div><b>Worlds <i>{{n:worlds}}</i></b><span>A C++ file, and one line.</span></div>
-    <div><b>Engines <i>{{n:engines}}</i></b><span>A C++ file, and one line.</span></div>
-    <div><b>Effects <i>{{n:effects}}</i></b><span>The code, a line, a drawing.</span></div>
-    <div><b>Starters <i>{{n:starters}}</i></b><span>Plain text.</span></div>
-    <div><b>Cards <i>{{n:cards}}</i></b><span>Plain text, or made on the instrument.</span></div>
-  </div>
-  <a class="btn go" href="https://github.com/dralgorhythm/drumboy-nemesis">The source</a><a class="btn" href="https://github.com/dralgorhythm/drumboy-nemesis/blob/main/docs/CHANGING.md">How to add one</a>
-</div></div>
 
 <section id="keys"><div class="in">
   <h2>Every key</h2>
@@ -132,7 +119,7 @@
   </div>
   <a class="btn go" href="install.html">Download and install</a>
   <p class="txt">To go back, put your old firmware file at the top of the card and switch on.</p>
-  <p class="txt" id="status">This is a test version, tried on few devices, so expect bugs. Stop the music before you pull the plug: that is when your work is saved.</p>
+  <p class="txt" id="status">This is the first release, tried on a few devices, so you may meet a new bug. Stop the music before you pull the plug: that is when your work is saved.</p>
 </div></section>
 
 <section id="numbers"><div class="in">
@@ -158,7 +145,7 @@
 </div></section>
 </main>
 <footer class="foot"><div class="in">
-  <p>Folly is based on Nemesis by Ulf Sandfrost, and is free software under the GNU GPL, version 3 or later. It is an independent project, not made or supported by Randomwaves, who make the Drumboy Pro. <a href="credits.html">Everyone whose work is in it</a>.</p>
+  <p>Folly is based on Nemesis by Ulf Sandfrost, and is free software under the GNU GPL, version 3 or later: <a href="https://github.com/dralgorhythm/drumboy-nemesis">the source</a>. It is an independent project, not made or supported by Randomwaves, who make the Drumboy Pro. <a href="credits.html">Everyone whose work is in it</a>.</p>
   <p>It is given as it is, with no warranty of any kind, and you use it at your own risk. Keep a copy of your SD card: a power cut during a save, or a failing card, can lose data, and installing other firmware on your device is your own choice. The makers accept no liability for lost data or for damage to cards or devices.</p>
 </div></footer>
 <nav class="jump" aria-label="Sections"><div><a href="#worlds">Worlds</a><a href="#sounds">Sounds</a><a href="#keys">Keys</a><a href="#lessons">Lessons</a><a href="#install">Install</a></div></nav>

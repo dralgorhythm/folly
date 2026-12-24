@@ -104,14 +104,15 @@ D.hero = () => {
   const n = (s, x, y, a, path, c) => {
     p.t(x, y, s, { a, z: 16.5 });
     p.c(path, { w: 1.3, c });
+    p.dot(...path.at(-1), 2.6, c);
   };
-  n("play, record", 14, 114, "start", [[58, 119], [60, 125], [61, 131]], C.play);
-  n("eight knobs", 116, 114, "start", [[162, 119], [165, 124], [166, 130]], C.knob);
-  n("songs, sounds, mix", 346, 110, "end", [[292, 115], [290, 122], [287, 131]], C.page);
-  n("move, edit", 4, 322, "start", [[14, 306], [7, 270], [10, 210], [31, 199]], C.move);
-  n("hold these", 62, 346, "start", [[92, 330], [93, 306], [68, 288], [57, 268]], C.hold);
-  n("ten lanes", 158, 322, "start", [[190, 306], [191, 299], [189, 290]], C.lane);
-  n("shape a sound", 346, 346, "end", [[331, 330], [343, 262], [341, 210], [320, 199]], C.sound);
+  n("play, record", 14, 114, "start", [[58, 119], [62, 127], [63.5, 139]], C.play);
+  n("eight knobs", 116, 114, "start", [[162, 119], [163, 124], [160, 136]], C.knob);
+  n("songs, sounds, mix", 346, 110, "end", [[292, 115], [290, 124], [286, 139]], C.page);
+  n("move, edit", 4, 322, "start", [[14, 306], [7, 270], [12, 206], [40, 196]], C.move);
+  n("hold these", 62, 346, "start", [[92, 330], [90, 308], [66, 290], [64, 253]], C.hold);
+  n("ten lanes", 158, 322, "start", [[190, 306], [190, 299], [185, 284]], C.lane);
+  n("shape a sound", 346, 346, "end", [[331, 330], [343, 262], [337, 206], [309, 196]], C.sound);
   return p.svg(
     "hero",
     "A pen drawing of the Drumboy Pro beside a cup of tea, its parts named: play and record, eight knobs, songs, sounds and mix, move and edit, keys to hold, ten lanes, and shape a sound",

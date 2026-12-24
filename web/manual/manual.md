@@ -1,5 +1,3 @@
-version: Beta 2
-short: B2
 draft: This is the new manual, written while the last features land.
 ---
 # Getting started
@@ -22,7 +20,7 @@ Folly is based on Nemesis by Ulf Sandfrost. It is an independent project, not ma
 
 {{install:PLEASE READ THIS FIRST}}
 
-! An early version: It works on the devices it has been tried on, and it has not yet been proven on many others. Expect bugs, and keep your backup.
+! The first release: It has been tried on a few devices, so you may meet a bug that nobody has met yet. Keep your backup.
 
 ## install | Installing
 
