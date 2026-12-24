@@ -34,6 +34,7 @@ HOT_FIRST = re.compile(r"processPoly|processMono|midPass|ampPass|processSample|c
 ROOTS = ["_ZN5audio10Instrument6renderEPfS1_i"]   # the audio render
 # Entries the host calls per segment through a pointer, which a direct-call walk can't follow. Every C3 engine row's render
 # (engines::<name>::(anon)::render, clones included) and COLOUR (C5 later): any C3/C5 entry called per segment belongs here.
+ITCM_LD = os.path.join(qemu_kernels.ROOT, "firmware/platform/itcm_functions.ld")
 PER_SEGMENT = re.compile(r"^_ZN7engines\w*?6renderE|^_ZN7engines6colour7processE|^_ZN7engines6colour12_GLOBAL__N_19runEither")
 
 
@@ -152,16 +153,6 @@ class Model:
             return list(ex.map(one, range(len(self.scenes))))
 
 
-def is_small(build):
-    cache = os.path.join(build, "CMakeCache.txt")
-    return os.path.exists(cache) and "DBOY_SMALL_SOUND:BOOL=ON" in open(cache).read()
-
-
-def list_of(build):
-    """The list a firmware build links with: DBOY_SMALL_SOUND has its own (firmware/CMakeLists.txt)."""
-    return os.path.join(qemu_kernels.ROOT, "firmware/platform", "small_sound" if is_small(build) else "", "itcm_functions.ld")
-
-
 def write_list(path, names, note="a trial"):
     with open(path, "w") as o:
         o.write(f"/* {note} */\n" + "".join(f"*(.text.{n})\n" for n in sorted(names)))
@@ -176,7 +167,7 @@ def main():
         model = Model(a.build, tmp)
         now = os.path.join(model.build, "dboy_cathode.elf")
         sizes = model.read_symbols(now)
-        tree = open(list_of(model.build)).read()
+        tree = open(ITCM_LD).read()
         names = [n for n in re.findall(r"^\*\(\.text\.(.+)\)$", tree, re.M)]
         used = sum(max((s for _, s in sizes.get(f, [])), default=0) + ALIGN for f in names)
         print(f"{len(names)} functions, about {used} B of {a.budget}" + (": TOO MANY" if used > a.budget else ""))
