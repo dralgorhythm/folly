@@ -90,6 +90,20 @@ void one(const EngineDesc& d, int p, int note, uint8_t vel, bool gated, Worst& w
     }
 }
 
+// One call for the board's whole block is, to the bit, the same as two for its halves (audio/EngineLanes.h, kSeg).
+void halves(const EngineDesc& d) {
+    for (int p = 0; p < d.presets.count; ++p) {
+        std::vector<float> out[2];
+        for (int cut = 0; cut < 2; ++cut) {
+            Lane L(d, d.presets.values(p));
+            L.strike(100, 48);
+            out[cut].resize(8 * (size_t)dsp::Level::kBucket, 0.0f);
+            L.render(out[cut].data(), (int)out[cut].size(), {cut ? kSeg / 2 : kSeg});
+        }
+        CHECK(out[0] == out[1]);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -97,6 +111,7 @@ int main() {
     for (int e = 0; e < count(); ++e) {
         const EngineDesc& d = *at(e);
         CHECK(d.level != nullptr);   // (tests/app/test_units.cpp names the engine)
+        halves(d);
         if (!d.level) continue;
         CHECK(d.level(zero) == 0.0f);
         Worst w;

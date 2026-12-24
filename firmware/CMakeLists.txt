@@ -269,7 +269,7 @@ endif()
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 option(DBOY_PACKED_MORE "Pack the panel's code too (OFF is the way back until a card has passed it)" ON)
 option(DBOY_PACKED_PANEL "Pack the lamps and the rest of the panel's helpers too (waits for a card)" OFF)
-set(PACKED_BYTES 1048576)   # 656 KB of it, 3 more with DBOY_PACKED_PANEL (2026-12-23)
+set(PACKED_BYTES 1048576)   # how much of it is used: docs/PERFORMANCE.md
 set(_packed ${PLAT}/packed_code.ld)
 if(DBOY_PACKED_MORE)
     list(APPEND _packed ${PLAT}/packed_more.ld)

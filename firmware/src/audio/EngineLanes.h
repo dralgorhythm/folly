@@ -9,7 +9,7 @@
 // its own from a pool of cap::kVoices, owned by the voice that started with it and freed with that voice; each patch carries the generation it
 // was built from (P11 #235 fills them a step ahead). render() calls the engine once per distinct patch, so voices sharing a patch render together.
 //
-// The caller splits the block at event offsets (C3: segments of 1..16 samples) and calls start/release/render in time order. Audio interrupt
+// The caller splits the block at event offsets (C3: segments of 1..32 samples) and calls start/release/render in time order. Audio interrupt
 // only; never allocates after init.
 #include <stddef.h>
 #include <stdint.h>
@@ -33,7 +33,8 @@ class WaveBanks;
 
 class EngineLanes {
    public:
-    static constexpr int kSeg = 16;               // the contract's longest segment
+    static constexpr int kSeg = 32;               // the contract's longest segment: the board's whole block in one call
+    static constexpr int kGlide = 16;             // a sliding lane is rendered this many samples at a time
     static constexpr int32_t kNoVoice = -1;
 
     // `pool`: the shared voices (the instrument's). Arenas for engines that ask for one are taken here, sized to the largest registered engine's

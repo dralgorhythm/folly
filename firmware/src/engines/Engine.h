@@ -6,7 +6,7 @@
 // to this header goes through the architecture reviewer, and an engine that does not fit it says so in its PR rather than bending it.
 //
 // An engine is a table row plus one .cpp. It never allocates, never touches SD, and sees no sample offsets: the host splits a block at event
-// offsets and calls render() for each segment (1..16 samples). Float output is toleranced, never hashed.
+// offsets and calls render() for each segment (1..32 samples). Float output is toleranced, never hashed.
 #include <stddef.h>
 #include <stdint.h>
 
@@ -101,7 +101,7 @@ struct EngineDesc {
     // pool serves them all). kOneObject engines: start() on a voice that is still sounding is a re-strike, and the engine declicks it itself.
     void  (*start  )(void* voice, const void* patch, const NoteEvent&, const HitCtx&);
     void  (*release)(void* voice);
-    // Adds n samples (1..16) of nv voices of ONE lane into l (and r; r is nullptr for kMono engines). Returns a bit per voice still sounding.
+    // Adds n samples (1..32) of nv voices of ONE lane into l (and r; r is nullptr for kMono engines). Returns a bit per voice still sounding.
     uint32_t (*render)(void* const* voices, int nv, const void* patch, const ModIn&, float* l, float* r, int n);
     float (*cost   )(const void* patch);        // voice units, for the governor and the meter
     void  (*shed   )(void* patch, uint16_t mask);   // the degrade rungs this engine honours

@@ -534,6 +534,10 @@ void EngineLanes::renderVoices(Lane& L, float* l, float* r, int n) {
 
 void EngineLanes::render(int lane, float* l, float* r, int n) {
     Lane& L = lanes_[lane];
+    if (L.slides && n > kGlide) {   // a glide's pitch moves on this finer grid
+        render(lane, l, r, kGlide);
+        return render(lane, l + kGlide, r + kGlide, n - kGlide);
+    }
     pool_->playFades(&L, l, r, n);   // a voice the pool took from this lane fades out first
     if (L.rest) playRest(L, l, r, n);
     if (!L.d || sounding(lane) == 0) {

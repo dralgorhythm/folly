@@ -99,8 +99,8 @@ The chip has 0.73 milliseconds to make each block of sound. Percentages are shar
 
 **What the board taught**
 
-- The peak matters, not the average. The full mix averages 47% on the last card, and its heaviest block takes 85%.
-- The real ceiling is about 93%, because the audio code can start some 50 microseconds late.
+- The peak mattered, not the average. The full mix averaged 47% on card K10, and its heaviest block takes 85%.
+- The real ceiling was about 93%, because the audio code can start some 50 microseconds late. Making sound one block ahead lifted it: a heavy block may now run over, if the next is light.
 - Models flatter you. One change saved 12% in the emulator and 5% on the board.
 - Three ideas that looked right on paper gained nothing there, and came out: fetching the next step early, merging the reverb's loops, and moving it to fast memory.
 - Slower was right. The inherited 550 MHz clock ran without a setting the chip's maker requires above 520. Folly runs at 520, for about 5%.

@@ -5,7 +5,7 @@
 // Climbing is quick (a dropout is audible), descending is slow and needs a clear margin (so it never flaps).
 //
 //   panic      one block this heavy, or one the caller sees coming, climbs at once, even while settling; after a climb it waits `panicHoldBlocks`
-//              so the new level can show in the measurement first. A block is late from about 93%, not 100: the interrupt can start 50 us late (K9)
+//              so the new level can show in the measurement first. Without a block made ahead, one is late from about 93%, not 100: the interrupt can start 50 us late (K9)
 //   enter      the smoothed load stays at or above this for `enterBlocks` blocks -> climb a step
 //   exit       the smoothed load stays at or below this for `exitBlocks` blocks -> descend a step
 //   steady     a second reading for enter and exit alone, where the load of a block does not say what is left over time (audio/AheadLoad.h)
