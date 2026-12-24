@@ -1,6 +1,5 @@
 #include "worlds/Switchyard.h"
 
-#if DBOY_RIDE
 #include <string.h>
 
 #include "core/Cold.h"
@@ -365,4 +364,3 @@ const WorldDesc kDesc = {
 
 }   // namespace switchyard
 }   // namespace worlds
-#endif

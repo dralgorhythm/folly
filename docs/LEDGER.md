@@ -126,6 +126,7 @@ one takes a reason in the pull request.
 | WORLD traffic | 89 | fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; 2 are Fern running by the sheep) |
 | WORLD owls | 77 | S28 Night Owls: a mouse runs along the beam for whose turn it is, an owl leans in and its scarf lights as it sings, a loud hit drifts off as breath (mean 9); the worst is a turn changing hands, all four looking round at once (L19 aim ~60: over) |
 | WORLD owls wait | 106 | the same while a hand turns WAIT, a click every half second: the evening in the door goes by in eight pictures an hour (mean 16) |
+| WORLD switchyard | 137 | S32 Depot Cat: the tram whose beat plays rolls out of its door and back with its lamp lit, over a depot that never changes (mean 25); the worst is the bar line at which trams swap doors, up to six moving at once (L19 aim ~60: over) |
 
 ## Kernels
 

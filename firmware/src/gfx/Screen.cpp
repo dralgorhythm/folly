@@ -37,9 +37,7 @@ static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     if (emptySlot(ui)) return;
     names::level(cv, acc);
     Str<24> t;
-#if DBOY_RIDE
     if (const int on = w.boards()) names::sign(cv, acc, t.num(on).add(on == 1 ? " LANE GETS ON" : " LANES GET ON").c_str());
-#endif
     if (w.gives() < 0) return;
     t.add("LANE ").num(w.gives() + 1).add(" PLAYS IT");
     names::sign(cv, acc, t.c_str());

@@ -26,9 +26,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     if (v.shownStep >= 0 && v.len) {
         const int len = ui.project().grounds[tp.pat].bars * cap::kStepsPerBar;
         float place = (float)v.shownStep;
-#if DBOY_RIDE
         place = riddenPlace(ui.lane(), place, tp.rideAway, len);
-#endif
         v.laneStep = (int)stepSounding(ui.lane(), place, tp.shownPass, len);
     }
     v.energy = tp.energy;
@@ -57,9 +55,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     else
         for (int k = 0; v.findsFace && k < kFindsAPlace; ++k) v.finds |= (uint16_t)(ui.finds().found(first + k) << k);
 #endif
-#if DBOY_RIDE
     v.world = ui.handLights(v.worldKeys);
-#endif
     v.cards = ui.project().hand;
     for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
     v.fx = ui.fxHeld();
@@ -184,10 +180,8 @@ static bool asksChordFace(const LedView& v) { return v.chordFace; }
 static bool asksFinds(const LedView& v) { return v.findsFace; }
 static uint16_t findKeys(const LedView& v) { return v.finds; }
 #endif
-#if DBOY_RIDE
 static bool asksWorld(const LedView& v) { return v.world; }
 static uint16_t worldKeys(const LedView& v) { return v.worldKeys; }
-#endif
 static bool asksPick(const LedView& v) { return v.pickLane; }
 static bool asksNotes(const LedView& v) { return v.notes; }
 static bool asksMovers(const LedView& v) { return v.movers; }
@@ -212,9 +206,7 @@ static const LedRow kLedRows[] = {
 #if DBOY_FINDS
     {"WHICH ARE FOUND", asksFinds, findKeys},
 #endif
-#if DBOY_RIDE
     {"WHAT THE WORLD SAYS", asksWorld, worldKeys},
-#endif
     {"WHICH LANE", asksPick, laneLights},
     {"WHICH NOTE", asksNotes, noteKeys},
     {"WHICH LANES ARE SOLO", asksSolo, soloKeys},

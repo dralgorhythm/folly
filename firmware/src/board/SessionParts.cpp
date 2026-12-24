@@ -340,7 +340,6 @@ constexpr Part kNewPages[] = {
 void turnDepot(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kWorldKnobs, (n / (cap::kWorldKnobs * kSweep)) % 2 ? -4 : 4); }   // each knob through its travel, and back the next time round
 void depot(Panel& p, const char* name) {
     song(p, name);
-#if DBOY_RIDE
     int slot = 0;
     for (const app::Ground& g : p.pj.grounds) for (const app::LaneHead& h : g.lanes) if (h.source == app::SRC_WORLD && h.world == 0) slot = 1;
     for (app::Ground& g : p.pj.grounds) {
@@ -353,7 +352,6 @@ void depot(Panel& p, const char* name) {
     }
     page(p, app::Key::Osc1);
     if (p.ui.face() != slot) tap(p.ui, app::Key::Right);   // (it opens on the slot the lane rides, where it does)
-#endif
 }
 // ... and a player's hands on it: CUT at 1/32, two doors held and a third in and out, FILL over the last third: the most lines a World can ask for
 constexpr int kDoorSecs = 30, kDoorA = 0, kDoorB = 1, kDoorC = 4, kCutKnob = 2;   // count-ok: doors, and CUT's place on the page

@@ -4,7 +4,7 @@
 file(GLOB _web_nbd CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/../tests/board/backdrops/*.nbd)
 file(GLOB _shore ${CMAKE_CURRENT_LIST_DIR}/../content/art/evening*.nbd ${CMAKE_CURRENT_LIST_DIR}/../content/art/finds_*.nbd ${CMAKE_CURRENT_LIST_DIR}/../content/art/porch*.nbd)
 list(APPEND _web_nbd ${_shore})   # (the evening shore, which lies under HOME too, and FINDS' places)
-foreach(_place "BAD_LINE wharf" "ICE iceship" "RIDE switchyard" "BOW bow" "HOUSE house")   # (-DDBOY_BAD_LINE=ON, -DDBOY_ICE=ON, -DDBOY_RIDE=ON: the staged effects' places, and the staged World's; -DDBOY_BOW=ON: the staged engine's; -DDBOY_HOUSE=ON: STEP's house)
+foreach(_place "BAD_LINE wharf" "ICE iceship" "BOW bow" "HOUSE house")   # (-DDBOY_BAD_LINE=ON, -DDBOY_ICE=ON: the staged effects' places; -DDBOY_BOW=ON: the staged engine's; -DDBOY_HOUSE=ON: STEP's house)
     separate_arguments(_place)
     list(GET _place 0 _option)
     if(DBOY_${_option})

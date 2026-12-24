@@ -31,10 +31,8 @@ struct State {
     gfx::Pets pets;              // sheet null: not on the card
     uint32_t hears;              // FaceIn::hears
     const char* why;             // WorldDesc::why, or null
-#if DBOY_RIDE
     uint8_t loud;                // FaceIn::loud
     bool plays;
-#endif
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
 
@@ -79,11 +77,9 @@ void frame(const app::ViewSource& ui, void* st) {
     const uint8_t ear = ui.worldSetup(slot).hear;
     s.hears = ear < cap::kLanes ? app::kPartHex[ear] : 0;
     s.why = s.v.desc && s.v.desc->why ? s.v.desc->why(ui.worldSetup(slot).knobs, s.channel, ui.worldSetup(slot).cycle) : nullptr;
-#if DBOY_RIDE
     s.loud = ui.worldLoud(slot);
     s.plays = ui.plays();
     if (!s.plays && s.v.desc && s.v.desc->ride) memcpy(s.v.knobs, ui.worldSetup(slot).knobs, sizeof s.v.knobs);   // (stopped no tick reads them, and the yard shows them. Another world's picture is its state: it would jump to knobs it has not played yet)
-#endif
     s.bd = s.v.desc && gShelf ? gShelf->find(s.v.desc->id) : nullptr;
 }
 
@@ -107,12 +103,10 @@ void drawScene(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d, Rect 
         memcpy(in.lane, s.lane, sizeof in.lane);
         memcpy(in.part, s.part, sizeof in.part);
         for (int i = 0; i < cap::kReadings; ++i) in.readings[i] = s.v.readings[i];
-#if DBOY_RIDE
         in.loud = s.loud;
         in.plays = s.plays;
         in.now = s.v.ran();
         in.hand = &s.v.hand;
-#endif
         d->face(in, c, a);
     } else if (d->draw) {
         d->draw(s.v.state, c, a, kAccent);

@@ -85,7 +85,6 @@ inline const gfx::BackdropShelf& testBackdrops() {
     static const Staged kStaged[] = {
         {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
         {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS}, {"wharf", DBOY_BAD_LINE}, {"iceship", DBOY_ICE}, {"bow", DBOY_BOW},
-        {"switchyard", DBOY_RIDE},
     };
     for (const Staged& p : kStaged)
         for (const std::string& name : {std::string(p.name), std::string(p.name) + "_cast"}) {
@@ -813,6 +812,7 @@ inline const ScreenStateList& screenStates() {
         {"world_tombola", [](Rig& r) { r.starter("S07", 2, 8 * 375); }},
         {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
         // choosing (B10): over the scene playing; a slot's first world on a lane of steps, which three bars will give it; one that hears a lane
+        {"world_switchyard", [](Rig& r) { r.starter("S32", 0, 18 * 375); }},   // DEPOT CAT, its drums aboard: two trams have swapped doors
         {"world_owls", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.play(5 * 375); }},   // your two beats said, theirs begun
         {"world_owls_asleep", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kAwake] = 0; r.ui->layerDown(7); r.ui->layerUp(7); r.play(5 * 375); }},   // LITTLE's lane: the title says what wakes it
         {"world_owls_cut", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kTurn] = 127; r.pj->grounds[0].worlds[0].cycle = 1; r.play(5 * 375); }},   // CYCLE ends before their turn

@@ -532,6 +532,34 @@
        {"role": "chord", "sample": "PIT BREAK/Right Hand Guitar 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "voices": 1, "colour": {"REVERB": 60, "LOUD": 20}, "level": 34},
        {"role": "lead", "sample": "PIT BREAK/Two Hands 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"DELAY": 120, "REVERB": 60, "LOUD": 19}, "level": 51},
        {"role": "lead", "sample": "PIT VOX/Gang Shouts.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "8"}, "colour": {"REVERB": 160, "DELAY": 100, "LOUD": 14}, "level": -109},
-       {"role": "perc", "sample": "PIT BREAK/Garage Chorus 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"REVERB": 60, "LOUD": 19}, "level": 20}]}
+       {"role": "perc", "sample": "PIT BREAK/Garage Chorus 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"REVERB": 60, "LOUD": 19}, "level": 20}]},
+    {"name": "TROLLEY BELL", "group": "CLUB", "starter": "S32", "about": "a tram depot at midnight: a broken beat, a bell, a voice on the platform and a thumbed mbira, over a chapel organ and a low piano",
+     "fx": {"DELAY": {"MODEL": "TAPE", "MODE": "1/8.", "FEEDBACK": 35, "TONE": 2800, "LOW CUT": 300}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.6, "DAMP": 6000, "LOW CUT": 280}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 10, "RELEASE": 120, "MAKE-UP": 8, "MIX": 50, "DUCK REL": 140}},
+     "sounds": [
+       {"role": "kick", "sample": "VAULT DRUMS/Tape Techno Kick.wav", "colour": {"DRIFT": 100, "LOUD": 18}, "level": 47},
+       {"role": "snare", "sample": "BARN DRUMS/Hall Snare.wav", "colour": {"REVERB": 160, "DRIFT": 200, "LOUD": 20}, "level": 28},
+       {"role": "hat", "sample": "BARN DRUMS/Dust Hat.wav", "colour": {"DRIFT": 250, "LOUD": 24}, "level": -175},
+       {"role": "perc", "sample": "ATTIC RIDE/Cymbal Bell Two.wav", "colour": {"REVERB": 140, "DRIFT": 200, "LOUD": 18}, "level": -98},
+       {"role": "perc", "sample": "SHED VOX/Radio Stop.wav", "colour": {"DELAY": 200, "REVERB": 120, "DRIFT": 150, "LOUD": 14}, "slots": [{"fx": "CRUSH", "preset": "PHONE LINE"}], "level": -173},
+       {"role": "bass", "sample": "PORCH BASS/Old Grand Bass.wav", "voices": 1, "colour": {"DUCK": 400, "DRIVE": 200, "DRIFT": 200, "LOUD": 15}, "level": -77},
+       {"role": "chord", "sample": "PORCH CHORD/Chapel Organ.wav", "voices": 3, "colour": {"FILTER": -300, "DUCK": 350, "REVERB": 220, "DRIFT": 200, "LOUD": 12}, "level": -170},
+       {"role": "lead", "sample": "PORCH LEAD/Mbira.wav", "voices": 2, "colour": {"DELAY": 120, "REVERB": 180, "DUCK": 200, "DRIFT": 200, "LOUD": 16}, "level": -109},
+       {"role": "lead", "sample": "PORCH LEAD/Hand Chime.wav", "voices": 2, "colour": {"DELAY": 220, "REVERB": 320, "DRIFT": 250, "LOUD": 18}, "level": -121},
+       {"role": "perc", "sample": "BARN BREAK/Broken Gate 122.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 80}, "colour": {"DUCK": 120, "DRIFT": 200, "LOUD": 21}, "level": 45}
+     ]},
+    {"name": "SLEEPER CAR", "group": "TAPE", "starter": "S33", "about": "the last tram through a wet town: a zither with a slow bend, a bass recorder, wine glasses for chords and a bowed bass under a broken old break",
+     "fx": {"DELAY": {"MODEL": "TAPE", "MODE": "1/8.", "FEEDBACK": 45, "TONE": 2200, "LOW CUT": 350}, "REVERB": {"MODEL": "PLATE", "DECAY": 2.8, "DAMP": 4200, "PRE-DLY": 20, "LOW CUT": 260}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 12, "RELEASE": 140, "MAKE-UP": 8, "MIX": 50, "DUCK REL": 180}},
+     "sounds": [
+       {"role": "kick", "sample": "BARN DRUMS/Worn Tape Kick.wav", "colour": {"DRIFT": 120, "LOUD": 19}, "level": 43},
+       {"role": "snare", "sample": "BARN DRUMS/Paper Snare.wav", "colour": {"REVERB": 220, "DRIFT": 250, "LOUD": 18}, "level": 23},
+       {"role": "hat", "sample": "BARN DRUMS/Worn Hat.wav", "colour": {"REVERB": 60, "DRIFT": 300, "LOUD": 23}, "level": -177},
+       {"role": "bass", "sample": "LOFT TONES/Rosin Reese.wav", "voices": 1, "colour": {"DUCK": 350, "DRIFT": 200, "LOUD": 13}, "level": -75},
+       {"role": "pad", "sample": "PORCH PAD/Wine Glass.wav", "voices": 3, "colour": {"DUCK": 300, "REVERB": 300, "DRIFT": 250, "LOUD": 10}, "level": -251},
+       {"role": "lead", "preset": 171, "voices": 2, "colour": {"DELAY": 200, "REVERB": 200, "DRIFT": 250, "LOUD": 19}, "level": -151},
+       {"role": "lead", "sample": "PORCH LEAD/Bass Recorder.wav", "voices": 1, "colour": {"DELAY": 160, "REVERB": 340, "DRIFT": 300, "LOUD": 19}, "level": -113},
+       {"role": "lead", "sample": "SHED VOX/Slow Down.wav", "voices": 1, "colour": {"REVERB": 300, "DELAY": 220, "DRIFT": 200, "LOUD": 19}, "level": -115},
+       {"role": "perc", "sample": "SHED FOLEY/Train Whistle.wav", "set": {"SAMPLE PITCH": -5}, "colour": {"REVERB": 420, "DELAY": 300, "DRIFT": 200, "LOUD": 26}, "level": -90},
+       {"role": "perc", "sample": "SHED BREAK/Back Stairs 98.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 40}, "colour": {"DUCK": 80, "DRIFT": 200, "LOUD": 18}, "level": 6}
+     ]}
   ]
 }

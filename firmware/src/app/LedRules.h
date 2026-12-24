@@ -94,10 +94,8 @@ struct LedView {
     uint16_t finds = 0;                      // ... and which of its things have been found
 #endif
     bool tableFace = false;                  // DECK's HAND is on screen
-#if DBOY_RIDE
     bool world = false;                      // a World has the lane keys (Ui::handsOn)
     uint16_t worldKeys = 0;                  // ... and its lights
-#endif
     const uint16_t* cards = nullptr;         // the hand's card ids (Project::hand), cap::kHandSlots of them, 0 an empty slot
     uint16_t table[kTableSlots] = {};        // the table's When, What and Where cards (Transport::cards), 0 none
     // the other keys that hand the lane keys a job while held

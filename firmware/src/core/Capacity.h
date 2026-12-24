@@ -47,11 +47,8 @@ constexpr int kStagedStarters = 0      // the Starters that come with a staged o
 #if DBOY_BOW
     + 1   // FERRY REEL
 #endif
-#if DBOY_RIDE
-    + 2   // DEPOT CAT, WRONG STOP
-#endif
     ;
-constexpr int kStarters       = 31 + kStagedStarters;   // the deck's Starters (app/Starters.h): a row each on PROJECTS, after DEMO
+constexpr int kStarters       = 33 + kStagedStarters;   // the deck's Starters (app/Starters.h): a row each on PROJECTS, after DEMO
 constexpr int kRowSlots       = 32;    // slots in the song row (app/Model.h Project::row): a Ground and how many times (4 B each)
 constexpr int kRowKits        = 8;     // kits of the card's and the player's own one song row names (Project::rowKits, 16 B each; a bit each in SongKitLog::missing)
 constexpr int kRowEvents      = 128;   // changes the song row holds, placed in its slots (Project::rowEvents; 10 B each)

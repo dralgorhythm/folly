@@ -553,6 +553,7 @@ Ringing: Church bells rung in order. After each round two bells trade places, un
 Tombola: Beads in a hexagon. The box stays still and down moves, so they fall again, and each knock is a hit.
 Traffic: Cars on a ring road. Each one that passes a flag is a hit. Add cars until it jams, and the jam has a rhythm too.
 Owls: It listens to a lane, and takes turns with it. You play, then four owls answer, each in its own way: backwards, at half speed, just as you said it, or only the loud parts. Leave them room.
+Switchyard: A tram depot, with a beat of your own two bars in every tram. Two trams swap doors, and two beats swap places: what you see is what plays. It has no hits of its own. The lanes you put aboard ride it, and the rest stay in time.
 
 [Fireflies]
 RATE: How often they blink.
@@ -607,6 +608,12 @@ TURN: How long you talk, and then how long they do.
 WAIT: Whether they start together, or one after another like a round.
 MANNERS: Rowdy owls are loud and say it all twice. Polite ones speak softly, one at a time.
 AWAKE: How many are up. Each one more answers in its own way.
+
+[Switchyard]
+SHUNT: How many pairs of trams swap doors in two bars.
+TURNED: How many trams stand the other way round. Their steps play in reverse, and a whole break plays backwards.
+CUT: The piece of a beat that repeats, under a door you hold and just before everyone goes home.
+HOME: How often all of them go back to their own doors, and you hear the beat as you wrote it.
 
 [DELAY]
 DIGITAL: Clean echoes.

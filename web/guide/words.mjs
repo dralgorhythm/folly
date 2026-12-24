@@ -21,6 +21,8 @@ export const worlds = {
     "Drivers mind the gap, and now and then one brakes for no reason. The jam has a rhythm.", "hats, claps, wood"],
   Owls: ["#2a2029", "#f8ecd8", "Call and response",
     "They keep quiet while you play. Then each one answers in its own way.", "plucks, bells and wood"],
+  Switchyard: ["#7a3b2e", "#f8e9cf", "A tram depot, and the chopped break",
+    "Every tram is a beat you wrote. They swap doors, and your own drums come out in another order.", "kicks, snares, hats and whole breaks"],
 };
 
 export const engines = {
