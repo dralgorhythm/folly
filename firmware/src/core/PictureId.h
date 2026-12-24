@@ -25,5 +25,7 @@ constexpr UnitId Lavender = 46;
 constexpr UnitId Television = 52; // CRUSH, and its cast
 constexpr UnitId Orchard = 53;    // STUTTER, and its cast
 constexpr UnitId Sill = 56;       // RESONATOR, and its cast
+constexpr UnitId Wharf = 60;      // BAD LINE, and its cast (staged, as IceShip)
+constexpr UnitId IceShip = 61;    // ICE, and its cast
 }  // namespace unit
 }  // namespace core
