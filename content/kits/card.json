@@ -377,7 +377,7 @@
        {"role": "pad", "preset": 231, "voices": 2, "colour": {"REVERB": 250, "LOUD": 24, "DRIFT": 200}, "level": -225},
        {"role": "chord", "sample": "PORCH CHORD/Folk Harp.wav", "voices": 4, "colour": {"REVERB": 250, "LOUD": 15, "DRIFT": 350}, "level": -156},
        {"role": "ride", "sample": "ATTIC RIDE/Finger Cymbal.wav", "colour": {"REVERB": 250, "LOUD": 26, "DRIFT": 400}, "level": -166},
-       {"role": "tom", "sample": "ATTIC TOM/Frame High Ring.wav", "colour": {"REVERB": 150, "LOUD": 22, "DRIFT": 450}, "level": 45}]},
+       {"role": "perc", "sample": "VAULT BREAK/Canvas Hands 124.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 70}, "colour": {"REVERB": 120, "LOUD": 19, "DRIFT": 250}, "level": -12}]},
     {"name": "BRONZE YARD", "group": "HANDS", "starter": "S16", "about": "struck metal and wood: gongs, bowls, a balafon, a brake drum for a snare",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 30, "MODE": "1/4", "FEEDBACK": 40, "TONE": 3500}, "REVERB": {"MODEL": "HALL", "CHARACTER": 50, "DECAY": 3.5, "DAMP": 4500}},
      "sounds": [
@@ -429,7 +429,7 @@
        {"role": "bass", "sample": "PORCH BASS/Tenor Sax Low.wav", "colour": {"DRIVE": 150, "LOUD": 19, "DRIFT": 200}, "level": -73},
        {"role": "lead", "sample": "PORCH LEAD/Saxello.wav", "voices": 2, "colour": {"REVERB": 200, "LOUD": 16, "DRIFT": 200}, "level": -134},
        {"role": "tom", "sample": "BARN DRUMS/Dust Tom Mid.wav", "colour": {"REVERB": 150, "LOUD": 19, "DRIFT": 200}, "level": 34},
-       {"role": "ride", "sample": "ATTIC RIDE/Crash Short.wav", "colour": {"REVERB": 150, "LOUD": 23, "DRIFT": 200}, "level": -175}]},
+       {"role": "perc", "sample": "PIT BREAK/Second Line 96.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 70}, "colour": {"DUCK": 350, "LOUD": 19, "DRIFT": 250}, "level": -11}]},
     {"name": "LOG FIRE", "group": "CLUB", "starter": "S18", "about": "amapiano: a log drum that plays the tune, shakers, a warm sub, vibes and a far horn",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 25, "MODE": "1/8.", "FEEDBACK": 40, "TONE": 3500}, "REVERB": {"MODEL": "PLATE", "CHARACTER": 45, "DECAY": 2.2, "DAMP": 5000}},
      "sounds": [
@@ -505,7 +505,7 @@
        {"role": "bass", "preset": 166, "colour": {"DUCK": 600, "LOUD": 14, "DRIFT": 200}, "level": -55},
        {"role": "lead", "preset": 884, "colour": {"DELAY": 450, "REVERB": 150, "DUCK": 300, "LOUD": 18, "MID": 30, "COMP": 800, "DRIFT": 200}, "level": -189},
        {"role": "lead", "preset": 711, "voices": 1, "colour": {"DELAY": 350, "DUCK": 400, "LOUD": 22, "DRIFT": 200}, "level": -21},
-       {"role": "pad", "preset": 194, "colour": {"DUCK": 550, "REVERB": 250, "LOUD": 21, "LOW": -60, "DRIFT": 200}, "level": -223},
+       {"role": "perc", "sample": "BARN BREAK/Loom Hands 110.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 90}, "colour": {"DUCK": 500, "LOUD": 19, "DRIFT": 250}, "level": -8},
        {"role": "tom", "preset": 444, "colour": {"REVERB": 200, "LOUD": 7, "DRIFT": 200}, "level": -135}]},
     {"name": "SLOW LUNGS", "group": "TAPE", "starter": "S20", "about": "a heartbeat under a glowing sky: every hit breathes out through the whole room and the room breathes back",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 60, "MODE": "1/4", "FEEDBACK": 35, "TONE": 2800}, "REVERB": {"MODEL": "CLOUD", "CHARACTER": 65, "DECAY": 6.0, "DAMP": 7000, "LOW CUT": 220}, "COMP": {"DUCK REL": 620, "FOLLOW": 100}},

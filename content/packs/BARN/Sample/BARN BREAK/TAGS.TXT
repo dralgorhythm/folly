@@ -7,3 +7,4 @@ Half Barrel 140.wav	-	-	-16.1	140	3.429	2.5
 Loose Boards 160.wav	-	-	-11.4	160	3.000	-1.5
 Stampede 170.wav	-	-	-12.8	170	2.824	-0.5
 Splinter 174.wav	-	-	-11.5	174	2.759	-1.0
+Loom Hands 110.wav	-	-	-15.6	110	4.364	-1.0
