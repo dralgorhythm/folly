@@ -339,7 +339,7 @@ struct Player {
             for (int i = 0; i < kBlock; ++i)
                 if (!(fabsf(l[i]) <= kFull && fabsf(r[i]) <= kFull)) { char t[80]; snprintf(t, sizeof t, "the sound is at %g, %g", (double)l[i], (double)r[i]); fail(t); break; }
             sv.recorder.block(rx, l, r, kBlock);
-            if (heard) {
+            if (heard && heard->size() < heard->capacity()) {   // (its room is taken before: nothing may take memory here)
                 uint32_t h = heard->empty() ? 2166136261u : heard->back(), w = 0;
                 for (const float* side : {l, r}) for (int i = 0; i < kBlock; ++i) { memcpy(&w, side + i, 4); h = (h ^ w) * 16777619u; }
                 heard->push_back(h);
@@ -664,6 +664,7 @@ struct Player {
             for (int b = 0; b < 400; ++b, samples += kBlock) {
                 if (b % 12 == 0) { sv.now = 1000 + (uint32_t)(samples * 1000 / (uint64_t)kRate); ui->tick(); }
                 if (b == 200) ui->layerUp(l);
+                inst->watch();
                 inst->beginBlock();
                 inst->render(x, y, kBlock);
                 for (int i = 0; i < kBlock; ++i) peak[l] = std::max(peak[l], std::max(fabsf(x[i]), fabsf(y[i])));
@@ -775,16 +776,19 @@ std::vector<uint32_t> hearing(uint32_t seed, const std::vector<Act>& v, bool all
     if (child == 0) {
         alarm(600);
         everywhere = all;
+        out.reserve(size_t{1} << 23);   // (a session with its end is a tenth of this)
         heard = &out;
         Player p(seed);
         for (size_t i = 0; i < v.size() && !p.bad; ++i) p.play(v[i], (int)i);
         if (!p.bad) p.finish();
         fwrite(out.data(), 4, out.size(), f);
         fflush(f);
-        _exit(0);
+        fflush(stdout);
+        _exit(p.bad ? 1 : 0);
     }
     int status = 0;
     waitpid(child, &status, 0);
+    if (!WIFEXITED(status) || WEXITSTATUS(status)) { fclose(f); return out; }   // (it failed by itself: nothing to compare)
     rewind(f);
     for (uint32_t h; fread(&h, 4, 1, f) == 1;) out.push_back(h);
     fclose(f);
@@ -793,6 +797,7 @@ std::vector<uint32_t> hearing(uint32_t seed, const std::vector<Act>& v, bool all
 bool soundsTheSame(uint32_t seed, int n) {
     const std::vector<Act> v = actsOf(seed, n);
     const std::vector<uint32_t> told = hearing(seed, v, false), all = hearing(seed, v, true);
+    if (loud) printf("seed %u: %zu and %zu blocks\n", seed, told.size(), all.size());
     if (!told.empty() && told == all) return true;
     size_t b = 0;
     while (b < told.size() && b < all.size() && told[b] == all[b]) ++b;
@@ -843,6 +848,7 @@ int main(int argc, char** argv) {
     cardFiles();
     if (argc > 2 && !strcmp(argv[1], "shrink")) return shrink((uint32_t)atol(argv[2]), argc > 3 ? atoi(argv[3]) : 400);
     if (argc > 2 && !strcmp(argv[1], "both")) {
+        loud = getenv("DBOY_LOUD") != nullptr;
         const uint32_t from = (uint32_t)atol(argv[2]);
         const int n = argc > 3 ? atoi(argv[3]) : 1, each = argc > 4 ? atoi(argv[4]) : 60;
         for (uint32_t s = from; s < from + (uint32_t)n; ++s) if (!soundsTheSame(s, each)) ++fails;
