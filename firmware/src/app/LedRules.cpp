@@ -58,12 +58,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
         for (int k = 0; v.findsFace && k < kFindsAPlace; ++k) v.finds |= (uint16_t)(ui.finds().found(first + k) << k);
 #endif
 #if DBOY_RIDE
-    if (ui.handsOn() >= 0 && !ui.shift()) {   // (nine dots held: they pick a lane)
-        worlds::SlotView w;
-        int slot;
-        uint8_t channel;
-        if (ui.worldView(w, slot, channel)) { v.world = true; v.worldKeys = worlds::lights(w); }
-    }
+    v.world = ui.handLights(v.worldKeys);
 #endif
     v.cards = ui.project().hand;
     for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
