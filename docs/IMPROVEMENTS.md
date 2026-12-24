@@ -1,6 +1,6 @@
 # What Folly changed, before and after
 
-Kept so the numbers can be found again, with how each was won. State of 24 December 2026, with card K11 the last one read; `docs/PERFORMANCE.md` and the log in `docs/BOARD_TESTING.md` hold today's.
+Kept so the numbers can be found again, with how each was won. State of 24 December 2026, with card K13 the last one read; `docs/PERFORMANCE.md` and the log in `docs/BOARD_TESTING.md` hold today's.
 
 ## How to read the numbers
 
@@ -71,7 +71,7 @@ All of these were played by a script on the real panel code. It finds dead ends 
 | --- | --- | --- | --- |
 | Songs to start from | Five projects on its card | Three | 31 Starters in six packs, and a demo |
 | Kits | Five on its card | Not counted | 56: 15 built in, 41 on the card |
-| Sounds | 2,500 samples on its card | 200 presets | 486 preset files on the card, and 418 samples in eight packs, all free to share |
+| Sounds | 2,500 samples on its card | 200 presets | 486 preset files on the card, and 420 samples in eight packs, all free to share |
 | Ready-made parts | Seven fill types | Euclid rhythms | 68 phrases, and 43 cards to play over a song |
 
 The rule that keeps it honest: a feature ships with the sounds that show it, and a check lists any that doesn't.
@@ -84,12 +84,12 @@ The chip has 0.73 milliseconds to make each block of sound. Percentages are shar
 | --- | --- | --- | --- |
 | Dropouts, full mix with every effect | 37 (card K3) | 0 (K10) | Lighter effects, a flatter worst beat, and a cheaper amp to swap in when it gets heavy |
 | Dropouts in the first second, the six dearest sounds under a full mix | 30 (K9) | 0 (K10) | Load control looks ahead and acts at 90%, where it had acted after the miss (PR 970) |
-| Late blocks in a minute, every song knob and the pedal at once | 1,925 | 0 (K11) | Sound is made one block ahead, so a heavy block borrows from the light one after it, for 0.73 ms more delay (PR 1491) |
+| Late blocks in a minute, every song knob and the pedal at once | 1,925 | 0 (K11 to K13) | Sound is made one block ahead, so a heavy block borrows from the light one after it, for 0.73 ms more delay (PR 1491) |
 | The sequencer, when ten sounds land on one beat | 24% | 16% | Smaller numbers, one search in place of five, and the next step's sounds built early (cards K2 to K3, PRs 295, 299). With more features it is 19% on K10 |
 | Delay | 6.9% | 3.3% | Settled knobs are read once a block, not once a sample. The first round's output was identical (PR 222) |
 | Reverb | 11.6% | 7.3% | The same trick, then PLATE, a lean design made for small chips |
 | Amp, as the fallback | 9.4% | 2.5% | A light version the load control can swap in (PR 586) |
-| Power-on to sound | 9.6 s | 3.7 s | The SD card's clock went from 3.75 to 24 MHz, and the card check moved behind the first picture (PRs 705, 864) |
+| Power-on to sound | 9.6 s | 4.5 s (K12) | 2.2 s of it is a test build's whole-card check, which a player's start leaves until later. The SD card's clock went from 3.75 to 24 MHz, and the card check moved behind the first picture (PRs 705, 864) |
 | Worst wait for a key press, one scripted test | 20.8 ms | 10.9 ms | Drawing in slices (card K1, PR 234). Not solved: 14 minutes of play by hand on K9 had one wait of 74 ms |
 | Fast memory left free | 13.7 KB | 69.4 KB | Ten lanes borrow voices and amps from one shared pool. As it stood on 19 December (firmware build, PRs 219, 229, 231) |
 | Synth voices | 16 | 24 | Smaller voices in the same memory, and the one you'd miss least gives way (code, PR 877) |
@@ -107,7 +107,7 @@ The chip has 0.73 milliseconds to make each block of sound. Percentages are shar
 - Slower was right. The inherited 550 MHz clock ran without a setting the chip's maker requires above 520. Folly runs at 520, for about 5%.
 - The governor that sheds load came from Nemesis. A test of many held voices broke it: 91 dropouts. It capped held notes while the released ones rang on.
 
-**On the last card, K11,** the build that makes sound a block ahead had no late block in any of its 12 runs, the three that failed on K10 among them. Another run crashed both other builds: a song landed while SOUNDS was drawing (fixed in PR 1554). Since then the five dearest songs' average block fell by about a third, by the model (PRs 1569 to 1611). Card K12 has not said so yet.
+**On card K11** the build that makes sound a block ahead had no late block in any of its 12 runs, the three that failed on K10 among them. Another run crashed both other builds: a song landed while SOUNDS was drawing (fixed in PR 1554). Since then the five dearest songs' average block fell by about a third, by the model (PRs 1569 to 1611). The next two cards had no late block and no crash either: 25 runs on K12, 34 on K13. On K13 the demo took 24.8% of a block on average and 43.0% at its peak, and a full mix with every effect 36.3% and 74.8%.
 
 ## When something goes wrong
 
