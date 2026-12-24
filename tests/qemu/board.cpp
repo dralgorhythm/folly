@@ -126,7 +126,8 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
     in->~Instrument();
 }
 
-// `board dump`: the engines as JSON. `board kits FILE BLOCKS`: FILE's lines (tests/app/KitSpec.h) and, after each kit's, `over <card> <name>`: that Starter with the kit chosen over it, or
+// `board dump`: the engines as JSON. `board kits FILE BLOCKS`: FILE's lines (tests/app/KitSpec.h) and, after each kit's, `starter <card> <name>`: that Starter as a card with
+// this kit starts it, `demo 0 <name>`: the demo song with the samples named, `over <card> <name>`: that Starter with the kit chosen over it, or
 // `voice <note> <name>`: lane 1 alone, its one voice struck every two beats and held for all but the last step of them.
 void cutSlices(const app::SampleLib& lib) {   // as Ui::cutSlices
     for (const app::Sound& s : pj.sounds) {
@@ -158,7 +159,17 @@ bool playKits(const char* path, int blocks) {
         in >> a;
         std::getline(in >> std::ws, name);
         app::makeNewProject(pj);
-        if (op == "over") {
+        if (op == "demo") {
+            app::makeDemo(pj);
+            app::makeDemoSong(pj);
+        } else if (op == "starter") {
+            app::KitBank bank;
+            bank.init(&spec->kit, 1);
+            bank.add();
+            if (!app::dealStarter(pj, (uint16_t)a, 0, true, &bank)) return false;
+            if (pj.kit) { printf("%s names another card kit\n", name.c_str()); return false; }
+            for (app::Sound& s : pj.sounds) s.mute = 0;
+        } else if (op == "over") {
             if (!app::dealStarter(pj, (uint16_t)a, 0, true)) return false;
             app::applyKit(pj, spec->kit);
             for (app::Sound& s : pj.sounds) s.mute = 0;
@@ -181,7 +192,7 @@ bool playKits(const char* path, int blocks) {
         }
         cutSlices(spec->lib->lib);
         app::refreshIdle(pj);
-        play(name.c_str(), spec->lib->lib, false, blocks);
+        play(name.c_str(), spec->lib->lib, op == "demo", blocks);
     }
     return true;
 }

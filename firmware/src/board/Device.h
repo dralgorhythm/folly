@@ -51,9 +51,11 @@ struct BootSteps { static constexpr int kMax = 12; struct Step { const char* nam
 extern BootSteps gBoot;
 void bootAt(const char* step);
 extern volatile uint32_t gIsrFpscr;       // the FP mode the audio render ran in
-// Keeping the work at a stop (BoardServices::keepWork), for NEMDIAG.TXT: how long a write took, and the longest main-loop pass with one in it
-struct KeepStats { uint32_t checkUs = 0, checkedAtMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0, playing = 0, playingFailed = 0, playPassMaxMs = 0; bool inPass = false, inPlayPass = false; };
+// Keeping the work at a stop (BoardServices::keepWork), for NEMDIAG.TXT: how long until it was kept, and the longest main-loop pass with a piece of it in it.
+// atStop: the job under way is a stop's. whole: the last one failed in pieces, so the next goes in one, which can set earlier work aside and say why not.
+struct KeepStats { uint32_t checkUs = 0, checkedAtMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0, playing = 0, playingFailed = 0, playPassMaxMs = 0; bool inPass = false, inPlayPass = false, atStop = false, whole = false; uint32_t from = 0; };
 extern KeepStats gKeep;
+void workKept();   // a stop's work is on the card
 
 void showBusy(app::Toast msg);
 inline bool recording() { return recorder.state() != audio::Recorder::Idle; }

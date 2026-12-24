@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the board has left, written into docs/PERFORMANCE.md: memory, stack, samples' room and every song's share of the processor, for the tree as it is.
 
-    tools/arm_check.py && tools/resources.py          two or three minutes more the first time, most of it the two card builds; it writes the page's table and prints what moved
+    tools/arm_check.py && tools/resources.py          two or three minutes more the first time, most of it the card build; it writes the page's table and prints what moved
     tools/resources.py --print                        the same, and leaves the page alone
 
 It measures nothing of its own. The gates (docs/LEDGER.md) hold each number on every pull request; this puts today's in one place, with the commit they are of, for
@@ -16,9 +16,8 @@ from mem_ratchet import ledger, usage
 ROOT = arm_check.ROOT
 PAGE, BUILD = os.path.join(ROOT, "docs/PERFORMANCE.md"), os.path.join(arm_check.OUT, "head")
 BEGIN, END = "<!-- tools/resources.py writes from here -->\n", "<!-- to here -->"
-# the builds that go on a card, beside the one that ships: what each adds to FLASH
-CARDS = {"the same with a board session (`DBOY_BOARD_SESSION`)": ["-DDBOY_BOARD_SESSION=ON"],
-         "... and the panel not packed (`DBOY_PACKED_MORE=OFF`)": ["-DDBOY_BOARD_SESSION=ON", "-DDBOY_PACKED_MORE=OFF"]}
+# what goes on a card beside the build that ships: what it adds to FLASH
+CARDS = {"the same with a board session (`DBOY_BOARD_SESSION`)": ["-DDBOY_BOARD_SESSION=ON"]}
 REGIONS = {"FLASH": "", "ITCMRAM": " (its limit is `gen_itcm.py --budget`)", "DTCMRAM": "", "RAM_D1": "", "RAM_D2": " (the debug mailbox)", "RAM_D3": "",
            "PACKED": ": the end of the SDRAM, what flash holds packed"}
 SONGS = 5   # the dearest ones listed
@@ -87,7 +86,7 @@ def measure():
     rows += [show(s[4], *s[:3], split(s)) for s in starters[:SONGS] + [s for s in songs if s[3] < first]]
     rows.append(show(f"The middle of the {len(starters)} Starters, column by column", *middle, [""] * 5))
     sha, day = arm_check.git("log", "-1", "--format=%h %cs").split()
-    return f"Of `{sha}`, {day}. Memory: counted. Songs: modelled, load control off, every lane sounding.\n\n" + "\n".join(rows) + "\n"
+    return f"Of `{sha}`, {day}. Memory: counted. Songs: modelled on a full card, load control off, every lane sounding.\n\n" + "\n".join(rows) + "\n"
 
 
 def main(argv):

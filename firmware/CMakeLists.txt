@@ -268,16 +268,12 @@ option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and kee
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=$<BOOL:${DBOY_FINDS}>)
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
-# Also the code that only the main loop runs, run from there (K10 passed; the options say how much of it), and with DBOY_PACKED_SOUND part of the sound's. PACKED_BYTES is one MPU region, so a power of two;
+# Also the code that only the main loop runs, run from there (K10 and K12 passed; DBOY_PACKED_PANEL adds more), and with DBOY_PACKED_SOUND part of the sound's. PACKED_BYTES is one MPU region, so a power of two;
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-option(DBOY_PACKED_MORE "Pack the panel's code too (OFF is the way back)" ON)
 option(DBOY_PACKED_PANEL "Pack the lamps and the rest of the panel's helpers too (waits for a card)" OFF)
 option(DBOY_PACKED_SOUND "Pack the sound code that songs seldom wait for too, and run it from SDRAM (waits for a card)" OFF)
 set(PACKED_BYTES 1048576)   # how much of it is used: docs/PERFORMANCE.md
-set(_packed ${PLAT}/packed_code.ld)
-if(DBOY_PACKED_MORE)
-    list(APPEND _packed ${PLAT}/packed_more.ld)
-endif()
+set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld)
 if(DBOY_PACKED_PANEL)
     list(APPEND _packed ${PLAT}/packed_panel.ld)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_PANEL=1)

@@ -101,13 +101,18 @@ def start_up(elf):
     return spends[-1][0] if spends else 0, heap, spends, "" if pc == end else named(pc) + why
 
 
+# Pictures that only some builds load (make_sd_content.py's --knock, --finds, --bad-line and --ice), by the pages that ask for them. Every other picture counts in every build.
+STAGED = {"evening": ("drawKnock", "drawFinds"), "finds_": ("drawFinds",), "porch": ("drawFinds",),
+          "wharf": ("wharf",), "iceship": ("iceShip",)}
+
+
 def card(elf):
-    """What a card with everything on it adds: PRISM's banks and the scenery (the .nbd files make_sd_content.py copies, with --knock, --finds, --bad-line and --ice for a build that has them)"""
+    """What a card with everything on it adds: PRISM's banks and the scenery, every .nbd in the repo but those of a staged page this build has not got"""
     names = " ".join(n for _, n in symbols(elf))
-    knock, finds = (re.search(rf"\b{page}\(", names) is not None for page in ("drawKnock", "drawFinds"))
-    places = [f"{file}*" for scene, file in (("wharf", "wharf"), ("iceShip", "iceship")) if re.search(rf"\b{scene}\(", names)]
-    art = ["splash"] + places + ["evening*"] * (knock or finds) + ["finds_*", "porch*"] * finds
-    return CARD_BANKS + sum(os.path.getsize(f) for g in ["tests/board/backdrops/*"] + ["content/art/" + a for a in art] for f in glob.glob(f"{ROOT}/{g}.nbd"))
+    has = {page: re.search(rf"\b{page}\(", names) is not None for pages in STAGED.values() for page in pages}
+    away = tuple(start for start, pages in STAGED.items() if not any(has[p] for p in pages))
+    art = glob.glob(ROOT + "/tests/board/backdrops/*.nbd") + glob.glob(ROOT + "/content/art/*.nbd")
+    return CARD_BANKS + sum(os.path.getsize(f) for f in art if not os.path.basename(f).startswith(away))
 
 
 def floor(ledger):

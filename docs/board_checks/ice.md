@@ -6,4 +6,4 @@
 
 **Check:** the `slots` tour of a build with the option on, and its card made with `make_sd_content.py --ice` for its picture: the ICE part beside RESONATOR and NO SLOTS. Then by hand, its FX page on screen, on a drum lane with a kick: DISTANCE and BEND turned slowly from end to end while it plays, KEEP LOW all the way down and up
 
-**Pass:** on the page: the crack leaves the ship with each hit and gets to our side. the part costs at most 0.95 units over NO SLOTS (0.74 estimated; 0.98 with DISTANCE all the way up), and no block comes late. The turns glide. The kick stays on the beat
+**Pass:** on the page: the crack leaves the ship with each hit and gets to our side. The part costs at most 0.95 units over NO SLOTS (0.74 estimated; 0.98 with DISTANCE all the way up), and no block comes late. The turns glide. The kick stays on the beat

@@ -16,6 +16,8 @@
 #include "app/KitSwap.h"
 #include "app/Learned.h"
 #include "app/Model.h"
+#include "app/ProjectFile.h"
+#include "app/ProjectMark.h"
 #include "app/Sequencer.h"
 #include "app/SongKnobs.h"
 #include "app/SongSwap.h"
@@ -1407,6 +1409,14 @@ void swayRun(float depth) {
         for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) swayLanes->renderInput(l, inL + i, inL + i, outL + i, outR + i, audio::EngineLanes::kSeg);
     }
 }
+// pass.keep: that song copied, compared and packed to be kept while it plays (Ui::keepPlaying, Card::beginKeep): the longest step of a keep, all in one pass.
+void passKeepRun() {
+    const uint32_t from = HoldClock::ticks();
+    const app::Project& song = holdUi->clean();
+    const uint32_t mark = app::projectMark(song);
+    const uint32_t bytes = app::encodeProject(song, (uint8_t*)&songKitPj, sizeof(songKitPj), &stressLib);   // (whose rows have run: the emulated board has no room for one more)
+    passLongest = mark && bytes > 64 * 1024 ? (from - HoldClock::ticks()) & 0xFFFFFF : 0xFFFFFF;   // (a smaller song measured something else)
+}
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -1528,6 +1538,7 @@ const Kernel kKernels[] = {
     {"pass.pedal", [] {}, passPedalRun, 1, true, 0, &passLongest},   // (that song and that hold)
     {"pass.list", [] {}, passListRun, 1, true, 0, &passLongest},
     {"pass.home", [] {}, passHomeRun, 1, true, 0, &passLongest},
+    {"pass.keep", [] {}, passKeepRun, 1, true, 0, &passLongest},
     {"stress.retune", retunePrepare, retuneBlock, kStressRuns, true, kWarm, &retuneTook},
     {"screen.page", pagePrepare, pageBlock, 1, true, 0, &pageTook},
     {"engine.compile", [] {}, [] { compileRun(false); }, 1, true, 0, &compileWorst},

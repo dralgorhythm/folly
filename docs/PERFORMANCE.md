@@ -6,12 +6,12 @@ fast code in the `embedded-perf` skill.
 
 ## In short
 
-- **Processor:** the dearest songs take just under a third of it on average, their worst block about half. A block may
+- **Processor:** the dearest songs take about half of it on average, and on card K12 their worst block took 75 to 97%. A block may
   now borrow from the next, so the average limits what fits, except that the load control still thins the sound when one block reaches 90%.
 - **Samples' memory:** the tightest of all. With a full card it is a few dozen KB over its floor.
 - **Flash:** under 1 KB over its floor, so whatever adds code must bring its own room. A build for a card has only 2 KB free.
 - **Fast memory:** little in DTCM and ITCM, more in RAM_D1. The stack has about 1 KB more than the margin it must keep.
-- **Screen:** no page takes more than 33 ms for a picture, by estimate (30.9 the longest, #1568). On card K11, before that change, seven of 90 did, up to 53.
+- **Screen:** on card K12 none of 74 pages took more than 33 ms for a picture. One picture did while presets were scrolled (106 ms).
 
 ## How sure a number is
 
@@ -19,7 +19,7 @@ fast code in the `embedded-perf` skill.
 |---|---|---|
 | **measured** | a card or the probe read it on the board; the card's name says which build | for that build. Older cards describe older code |
 | **counted** | from the linked image, or instructions in the emulator | to the byte or the instruction, for the commit named. Instructions are not time |
-| **modelled** | `tools/board_cost.py`: instructions plus the waits for memory | the mean of a song within about 10%; a single block or a small part, much less (below) |
+| **modelled** | `tools/board_cost.py`: instructions plus the waits for memory | the mean of a song within about 10%, if the song is played as the card plays it; a single block or a small part, much less (below) |
 | **estimated** | worked out by hand from the others | as a direction |
 
 Write the word, the commit or card, and the command beside any number you add. A total goes in the table below, a limit in LEDGER, a card's reading in the log.
@@ -31,40 +31,39 @@ Elsewhere, point to them: a copied number is wrong within a day.
 A feature's pull request leaves it alone, or two of them collide on it. Nothing checks that it is fresh, so read its commit first.
 
 <!-- tools/resources.py writes from here -->
-Of `42a542ee4`, 2026-12-24. Memory: counted. Songs: modelled, load control off, every lane sounding.
+Of `b26f8e61`, 2026-12-24. Memory: counted. Songs: modelled on a full card, load control off, every lane sounding.
 
 | Where | Used | Free | Floor | Over the floor |
 |---|---:|---:|---:|---:|
-| FLASH | 871.3 KB of 896.0 KB | 24.7 KB | 24.0 KB | 0.7 KB |
+| FLASH | 871.4 KB of 896.0 KB | 24.6 KB | 24.0 KB | 0.6 KB |
 | ITCMRAM (its limit is `gen_itcm.py --budget`) | 58.0 KB of 63.8 KB | 5.8 KB |  |  |
 | DTCMRAM | 114.2 KB of 128.0 KB | 13.8 KB | 8.0 KB | 5.8 KB |
 | RAM_D1 | 275.0 KB of 320.0 KB | 45.0 KB | 24.0 KB | 21.0 KB |
 | RAM_D2 (the debug mailbox) | 19.3 KB of 32.0 KB | 12.7 KB |  |  |
 | RAM_D3 | 0.0 KB of 16.0 KB | 16.0 KB |  |  |
-| PACKED: the end of the SDRAM, what flash holds packed | 687.5 KB of 1,024.0 KB | 336.5 KB |  |  |
-| FLASH, the same with a board session (`DBOY_BOARD_SESSION`) | 893.8 KB | 2.2 KB | | |
-| FLASH, ... and the panel not packed (`DBOY_PACKED_MORE=OFF`) | 920.7 KB | **24.7 KB too big** | | |
+| PACKED: the end of the SDRAM, what flash holds packed | 687.9 KB of 1,024.0 KB | 336.1 KB |  |  |
+| FLASH, the same with a board session (`DBOY_BOARD_SESSION`) | 887.4 KB | 8.6 KB | | |
 | Stack, the deepest path the code has | 11.9 KB of 16.0 KB | 4.1 KB | 3.0 KB | 1.1 KB |
 | SDRAM: what a full card leaves the samples | 10,172.0 KB of 15,360.0 KB | 5,188.0 KB | 5,120.0 KB | 68.0 KB |
 
 | Song | Mean of a block | Dearest block | Could be added to every block | Lanes | Sampler | Effects | Sequencer | The rest |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| SUNDAY RADIO | 30% | 48% | 41% | 16.1 | 0.2 | 8.3 | 2.9 | 2.3 |
-| TWO WEATHERS | 29% | 48% | 44% | 15.9 | 0.2 | 9.3 | 0.9 | 2.3 |
-| MIRROR BALL | 27% | 49% | 45% | 14.8 | 0.2 | 9.0 | 0.8 | 2.3 |
-| VENDING MACHINE | 26% | 50% | 44% | 13.9 | 0.2 | 9.3 | 0.4 | 2.3 |
-| NIGHT OWLS | 26% | 44% | 46% | 6.5 | 0.2 | 14.8 | 2.4 | 2.1 |
-| STRESS | 31% | 67% | 43% | 8.5 | 8.2 | 11.0 | 0.4 | 2.9 |
-| FULL MIX | 35% | 72% | 39% | 8.8 | 8.3 | 14.7 | 0.5 | 2.6 |
-| DEMO SONG | 12% | 32% | 56% | 2.3 | 0.3 | 5.0 | 2.8 | 2.1 |
-| The middle of the 31 Starters, column by column | 18% | 38% | 54% |  |  |  |  |  |
+| KITE SEASON | 52% | 75% | 18% | 21.0 | 10.7 | 11.2 | 6.2 | 2.5 |
+| SUNDAY RADIO | 47% | 69% | 21% | 6.6 | 19.8 | 16.9 | 0.8 | 2.6 |
+| VENDING MACHINE | 46% | 67% | 25% | 20.6 | 10.3 | 12.3 | 0.6 | 2.4 |
+| LOW TIDE | 45% | 59% | 26% | 10.2 | 13.3 | 18.4 | 0.9 | 2.2 |
+| LONG CABLE | 43% | 67% | 23% | 0.6 | 13.9 | 25.3 | 0.9 | 2.6 |
+| STRESS | 31% | 68% | 43% | 8.6 | 8.3 | 11.0 | 0.4 | 2.7 |
+| FULL MIX | 35% | 72% | 39% | 8.7 | 8.3 | 14.7 | 0.5 | 2.6 |
+| DEMO SONG | 16% | 36% | 53% | 1.1 | 4.2 | 5.2 | 3.0 | 2.0 |
+| The middle of the 31 Starters, column by column | 34% | 57% | 36% |  |  |  |  |  |
 <!-- to here -->
 
 A floor is free room that no pull request may use (LEDGER). DTCMRAM's free part lies under the stack. PACKED is reserved whether or not it is used, and is not in the
 samples' 15,360 KB.
 
-The songs are their first 4.4 seconds. Played for half a minute, the dearest came within two points on the mean and six on the dearest block, but the demo, which starts
-nearly empty, goes from 12 and 32% to 17 and 40 (at 8c94b6b6).
+The songs are their first 4.4 seconds, on the kits and samples of a full card. Played for 20 seconds, the seven of K12's comparison below moved by at most half a point on the mean and
+eight on the dearest block, but the demo, which starts nearly empty, goes from 16 to 20% and from 36 to 46 in half a minute.
 
 *Could be added* is what would fit in every block before one is late or the sound takes 75% of the processor. Today less fits unnoticed: until `DBOY_AHEAD_LOAD` is on, the
 load control acts when one block reaches 90%, so take the dearest block from 90 as well, and the smaller of the two is the room. The last columns are the shares of the mean.
@@ -73,11 +72,13 @@ load control acts when one block reaches 90%, so take the dearest block from 90 
 
 A block is 32 samples: 0.73 ms, or 377,324 cycles at 520 MHz.
 
-1. **The lanes' voices, PRISM first.** In four of the five dearest songs they are more than half of the mean. They compute; they hardly wait.
-2. **The shared effects**, a quarter to more than half. PLATE spends more time waiting for its lines in SDRAM than computing. DELAY mostly computes.
-3. **COLOUR and the mix**, spread thin over every busy lane.
-4. **The sequencer.** Small on average. Where ten lanes start a note at once it takes 14,000 instructions, about a tenth of the full mix's worst block (counted).
-5. **The rest**: what the instrument looks up in every block whether or not anything changed.
+1. **The sampler and GRAIN.** Every Starter but NIGHT OWLS plays sampled drums from the card. In the five dearest the sampler takes 10 to 20 points of a block, and in three of them GRAIN is
+   the dearest engine or close to it. They compute; they hardly wait.
+2. **The shared effects**, 11 to 25 points. PLATE and HALL spend much of theirs waiting for their lines in SDRAM. DELAY mostly computes.
+3. **The other voices**, PRISM first where a song leans on it.
+4. **COLOUR and the mix**, spread thin over every busy lane.
+5. **The sequencer.** Small on average. Where ten lanes start a note at once it takes 14,000 instructions, about a tenth of the full mix's worst block (counted).
+6. **The rest**: what the instrument looks up in every block whether or not anything changed.
 
 About a fifth of an average block is waiting for memory. A line of 32 bytes from SDRAM costs 92 cycles, or 130 when it lies in another row (measured, K9); from AXI memory about 15 and from
 flash about 60 (both fitted). So one voice that touches ten new SDRAM lines a block pays about 0.3% of the processor for that alone.
@@ -92,32 +93,33 @@ Sound is made one block ahead (`DBOY_AUDIO_AHEAD`, on in every build since #1491
 - `behind_us_max` is how far it borrowed; under 1,451 us it was paid back.
 - A block over 100% does no harm by itself. Several in a row do, and so does a high mean: the screen lives on what the sound leaves.
 - The load control still acts on the old lines, in time or not: at 85% on average it takes something away, at 90% in one block it acts at once
-  (`cost/Governor.h`). `DBOY_AHEAD_LOAD` lets it use the spare block, and waits for a card.
+  (`cost/Governor.h`). `DBOY_AHEAD_LOAD` lets it use the spare block: no late block on K12, but one stretch over its limit, so it is off and waits for the next card (#1610).
 - **Older notes say a block is late from 93%, or from 180,000 instructions.** That was right up to card K10, and still is for a build with `DBOY_AUDIO_AHEAD=OFF`.
 
 What a card must show is in the limits table of `docs/BOARD_TESTING.md`.
 
 ## How far to trust the model
 
-It was fitted to cards K7 and K10, then compared with K11's first build (65e70928, which did not yet make a block ahead). The songs were new to it; the demo with every lane on
-is a scene K10 played too. *Thinned*: the board's load control was taking things away and the model's was not. Shares of a block:
+It was fitted to cards K7 and K10, then compared with two it had not seen. Here is K12 (851f1e45, both sides; the model played 20 s, the card 20 to 60). *Thinned*: the
+board's load control took something away and the model's was off. Shares of a block:
 
 | Scene | Mean, model | Mean, board | Dearest, model | Dearest, board |
 |---|---:|---:|---:|---:|
-| Demo, every lane on | 32.0 | 31.9 | 58.0 | 55.9 |
-| NIGHT MAP | 39.4 | 39.9 | 91.9 | 82.5 |
-| FAULT LINE | 41.8 | 44.2 | 76.4 | 85.2 |
-| RUSH HOUR, thinned | 40.1 | 40.4 | 78.0 | 110.6 |
-| TWO WEATHERS, thinned | 50.4 | 45.7 | 87.3 | 105.7 |
+| Demo, every lane on | 25.5 | 24.2 | 47.8 | 42.9 |
+| Full mix | 35.0 | 36.1 | 72.5 | 74.8 |
+| VENDING MACHINE | 46.1 | 43.1 | 70.7 | 85.0 |
+| MIRROR BALL | 42.5 | 45.5 | 65.9 | 75.1 |
+| RUSH HOUR | 29.9 | 31.3 | 67.4 | 84.2 |
+| FAULT LINE | 28.8 | 31.2 | 47.1 | 83.0 |
+| NIGHT MAP, thinned | 34.2 | 32.4 | 53.2 | 83.3 |
+| TWO WEATHERS, thinned | 38.2 | 36.3 | 65.0 | 97.3 |
 
-- **The mean holds:** within 6% in the three where both played the same thing. The thinned two say little, and the full mix is left out: the board had PLATE off
-  (47.9 and 84.4%), the model on (62.6 and 107.7%).
-- **The dearest block does not.** The model misses the block in which a song comes in, the two readings over 100%. Take a peak from a card.
-- **PRISM was 5 to 22% dearer on the board** than the model says. It has been rewritten since (#1592, a third cheaper by the model), so read it again on the next card. PLATE, CHORUS and the demo's sequencer are within 4%, COMP, METAL and the mix within 7 to 15%, DELAY and
-  the sampler within 18%: a part's figure is a direction, not a price.
-- One part does not fit: K11's part DEMO read 25.6% against 32.1 modelled. K9 read 32.2 for that part, and K11 had fewer voices sounding (5, not 7). Not explained.
-
-Cards older than K7 say that PLATE computes more than it waits. The model says the opposite, and the lines it counts, at the price K9 measured, bear it out.
+- **The mean holds:** within 3 points, or 8% of itself, in every scene. K11 said the same (within 6% in the three scenes that could be compared).
+- **The dearest block of a song does not:** the board's was 9 to 36 points higher. The model leaves out the block in which a song comes in. Take a peak from a card.
+- **A part is nearer than it was, not exact.** In VENDING MACHINE the sampler is right to a tenth of a point (10.3), the effects half a point high, the lanes' voices 3 high; in MIRROR BALL the voices are 1.5 low.
+- **Play a song as the card does.** Starters got card kits after K11, and until 24 December the tool went on playing them on the factory kits: 3 to 30 points too low
+  (`--bare` still does it). **A song's figure from before that day, here, in an issue or in a pull request, is too low**, and so is a sum over songs. A saving measured there still
+  holds for the code it touched, but its share of a real song is smaller.
 
 **Instructions are not cycles.** Whole songs take 1.6 to 2.1 cycles an instruction (modelled), a loop that stays in fast memory about 1.4 (fitted). A saving counted in the emulator shrinks on the board: 12% was 5% once.
 
@@ -130,14 +132,14 @@ Cards older than K7 say that PLATE computes more than it waits. The model says t
 
 So 1 u of `cost()` reads as about 1.2 u in a log. Say which you mean, or use a share of a block.
 
-## Start-up, on card K11 (measured)
+## Start-up, on card K12 (measured)
 
-The first picture came 1.3 s after power-on and the sound after 7.3 s, 3.2 of them spent reading every preset file, which later builds do only once (#1512). K10's sound took 3.7 s. Both
-were board sessions, which also check the whole card first. A player's own start has not been timed: the aim is sound in under 2 s, and an estimate from K10's steps says about that. `boot_at` in NEMDIAG.TXT times each step, and [start-up.md](board_checks/start-up.md) says what the next card must show.
+The first picture came 1.0 s after power-on and the sound after 4.5 s (K11: 1.3 and 7.3). That was a board session, whose log checks the whole card before the sound: 2.2 s of it. A player's
+own start has not been timed: the aim is sound in under 2 s. `boot_at` in NEMDIAG.TXT times each step, and [start-up.md](board_checks/start-up.md) says what the next card must show.
 
 ## The screen
 
-A pixel costs three stores to the bus, about 65 ns, so the whole screen takes 34 ms and a page redraws only what changed. Each page's budget is in LEDGER, "Screens". On K11 the longest
+A pixel costs three stores to the bus, about 65 ns, so the whole screen takes 34 ms and a page redraws only what changed. K12 drew each of 74 pages in under 33 ms. Each page's budget is in LEDGER, "Screens". On K11 the longest
 picture of a page took what was estimated (0.99 of it at the middle), and up to 1.54 times that under a dense song (#1568), so estimates are multiplied by 1.54.
 
 ## How to measure
@@ -145,7 +147,7 @@ picture of a page took what was estimated (0.99 of it at the middle), and up to 
 | To know | Run | Takes |
 |---|---|---|
 | What a change costs: flash, memory, stack, instructions | `tools/arm_check.py` (`--seed` writes the ledger's rows) | 2 to 7 min |
-| The table above | `python3 tools/resources.py` | 2 min more |
+| The table above | `python3 tools/resources.py` | 3 min more |
 | What a song costs, with the waits | `tools/board_cost.py BUILD --rows N` | a minute; every song, two |
 | Which code and data cost it | `tools/board_cost.py BUILD --why N mean` | under a minute |
 | Who took the SDRAM | `tools/sample_room.py ELF --spends` | seconds |
@@ -186,4 +188,4 @@ now is in the issue labelled `queue`.
 - What AXI memory and flash cost a line. Both are fitted.
 - A player's own start, without a board session.
 - The SDRAM from cold and at 60 °C (#71). Current draw and heat.
-- Anything merged after card K11's build (65e70928), until the next card is in the log.
+- Anything merged after card K12's build (851f1e45), until the next card is in the log.
