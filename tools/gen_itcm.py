@@ -152,11 +152,14 @@ class Model:
             return list(ex.map(one, range(len(self.scenes))))
 
 
+def is_small(build):
+    cache = os.path.join(build, "CMakeCache.txt")
+    return os.path.exists(cache) and "DBOY_SMALL_SOUND:BOOL=ON" in open(cache).read()
+
+
 def list_of(build):
     """The list a firmware build links with: DBOY_SMALL_SOUND has its own (firmware/CMakeLists.txt)."""
-    cache = os.path.join(build, "CMakeCache.txt")
-    small = os.path.exists(cache) and "DBOY_SMALL_SOUND:BOOL=ON" in open(cache).read()
-    return os.path.join(qemu_kernels.ROOT, "firmware/platform", "small_sound" if small else "", "itcm_functions.ld")
+    return os.path.join(qemu_kernels.ROOT, "firmware/platform", "small_sound" if is_small(build) else "", "itcm_functions.ld")
 
 
 def write_list(path, names, note="a trial"):
