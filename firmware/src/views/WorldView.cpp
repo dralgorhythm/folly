@@ -110,7 +110,7 @@ void drawScene(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d, Rect 
 #if DBOY_RIDE
         in.loud = s.loud;
         in.plays = s.plays;
-        in.now = s.v.now - 1;   // (it holds the one it runs next)
+        in.now = s.v.ran();
         in.hand = &s.v.hand;
 #endif
         d->face(in, c, a);

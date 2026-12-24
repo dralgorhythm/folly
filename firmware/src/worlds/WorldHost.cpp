@@ -69,7 +69,7 @@ uint16_t ride(const Slot& s, Tick t) {
 }
 uint16_t lights(const SlotView& v) {
     if (!v.desc || !v.desc->lights) return 0;
-    const WorldIn in{v.now - 1, v.knobs, 0, 0, nullptr, 0, false, &v.hand};   // (the last tick it ran)
+    const WorldIn in{v.ran(), v.knobs, 0, 0, nullptr, 0, false, &v.hand};
     return v.desc->lights(v.state, in);
 }
 #endif

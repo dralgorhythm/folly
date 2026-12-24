@@ -269,7 +269,12 @@ DBOY_COLD void Sequencer::keyUp(const LiveHit& h, uint64_t at) {
 }
 
 // How far `at` is into the step that plays: 0 on its line, 1 on the next
-DBOY_COLD double Sequencer::intoStep(uint64_t at) const {
+#if DBOY_RIDE
+DBOY_COLD
+#else
+__attribute__((always_inline)) inline   // (keepHit alone asks)
+#endif
+double Sequencer::intoStep(uint64_t at) const {
     const uint32_t g = (uint32_t)tp_.gstep;
     const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
     return s1 > s0 ? ((double)at - s0) / (s1 - s0) : 0.0;

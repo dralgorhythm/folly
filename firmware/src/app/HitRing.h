@@ -58,11 +58,11 @@ class HitRing {
         ++n_[lane];
     }
 #if DBOY_RIDE
-    // The lane plays the line at `t` again: what it had from there on, kSpare hits at the most, was not to be. True: it had something
-    bool again(int lane, core::Tick t) {
+    // The lane plays the line at `t` again: what it had from there on, `most` hits (up to kSpare), was not to be. How many it had
+    int again(int lane, core::Tick t, int most) {
         int k = 0;
-        while (k < kSpare && !held(lane) && n_[lane] && ringTick(hits_[lane][(n_[lane] - 1) & (cap::kHitRing - 1)]) >= (t & kRingTickMask)) { --n_[lane]; ++k; }
-        return k != 0;
+        while (k < most && !held(lane) && n_[lane] && ringTick(hits_[lane][(n_[lane] - 1) & (cap::kHitRing - 1)]) >= (t & kRingTickMask)) { --n_[lane]; ++k; }
+        return k;
     }
 #endif
     // The step just read: steps since PLAY, and its place in the Ground then playing. What was heard ends with it.
@@ -126,9 +126,13 @@ class HitRing {
         return hits_[lane][(first + (uint32_t)k) & (cap::kHitRing - 1)];
     }
 
+#if DBOY_RIDE
+    static constexpr int kSpare = 4;   // hits that may be taken back (again), each written over one of the oldest: count() is that many short, for every lane
+#endif
+
    private:
 #if DBOY_RIDE
-    static constexpr int kSpare = 4, kKept = cap::kHitRing - kSpare;   // (hits taken back have written over the oldest: again)
+    static constexpr int kKept = cap::kHitRing - kSpare;
 #else
     static constexpr int kKept = cap::kHitRing;
 #endif

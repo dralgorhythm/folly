@@ -48,7 +48,8 @@
 //     The host asks only a slot that runs the playing Ground's world, so the first two steps after a world starts are read as written.
 //  c. Its slot runs with no lead (QUANTIZE has no say): a state ahead of the transport cannot name the next step.
 //  d. Rule 4 holds: with mischief 0 the answer is a function of (state, knobs, tick), and of `hand` below. `pressed` never reaches it: only tick() changes the state.
-//  e. The host may ask again on a line that has begun (a key that came a little late): what it answers then is played again from there, once.
+//  e. The host may ask again on a line that has begun (a key that came a little late): what it answers then is played again from there, once a
+//     line, where the step or its direction (kRideStep, kRideBack) is another. How often it plays, or how long a piece is, waits for the next line.
 //
 // HANDS (additive, staged as DBOY_RIDE): a world whose page has the lane keys (WorldDesc::lights). The first eight are held, the last two pressed.
 // What is held is the host's and lies outside the state, so CYCLE can't bring it back or lose it; a press starts CYCLE's loop again from the next bar.
@@ -189,7 +190,7 @@ struct WorldDesc {
 #if DBOY_RIDE
     // Which step a lane that RIDES this world reads at the step starting on in.tick (additive to C2; the rules are above). Null: no lane can ride it.
     uint16_t  (*ride)(const void* st, const WorldIn& in) = nullptr;
-    // The lights in the lane keys on tick in.tick, a bit each, from a copy of the state. Pure. Not null also means the lane keys are the world's own while its page is
+    // The lights in the lane keys on tick in.tick, a bit each, from a copy of the state. Pure, and of the knobs, the tick and the hand alone: the rest of `in` is empty. Not null also means the lane keys are the world's own while its page is
     // on show and the song plays (HANDS): the page's keys light as `lights` says, and nine dots held gives the lanes back.
     uint16_t  (*lights)(const void* st, const WorldIn& in) = nullptr;
 #endif

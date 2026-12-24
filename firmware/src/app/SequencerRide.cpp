@@ -42,7 +42,9 @@ void Sequencer::handKey(const LiveHit& h, uint64_t at) {
     uint32_t down = 0;
     int n = 0;
     for (uint32_t k = f.down; k; k >>= 4) if ((k & 15) != h.key + 1u) down |= (k & 15) << 4 * n++;   // count-ok: a nibble a key
-    if (!h.up) down = down << 4 | (h.key + 1u);
+    // A second finger a moment later: the line has been played again, and is not once more. The first door has the first turn then, as was heard
+    const bool behind = down && (rode_ & kPlayedAgain) && running_ && intoStep(at) * cap::kTicksPerStep < worlds::kLateKey;
+    if (!h.up) down = behind ? down | (h.key + 1u) << 4 * n : down << 4 | (h.key + 1u);
     else if (down == f.down) return;
     f.down = down;
     if (!running_ || tp_.gstep < 0) {   // (what is down at PLAY plays from its first line)
@@ -80,30 +82,36 @@ void Sequencer::rideAgain(uint32_t nowMs) {
     const uint32_t g = (uint32_t)tp_.gstep, heard = heardLanes_, ps = (uint32_t)tp_.shownStep;
     const bool turned = tp_.pstep == 0;   // (its last step, and it goes round: that step is still of the pass before)
     groundPass_ -= turned;
-    const uint16_t was[] = {ride_[0][0], ride_[1][0]}, rode = rode_;
+    uint16_t was[cap::kWorldSlots][2];
+    memcpy(was, ride_, sizeof was);
+    const uint16_t rode = rode_;
     askRide(core::tickOf(g, 0));
     const Ground& gr = ground();
     gr_ = &gr;
-    uint32_t riders = 0, lanes = 0, back = 0;
+    uint32_t riders = 0, lanes = 0, back = 0, ahead = 0;   // who reads another step now, and who has it on this line; both with those who follow them
     for (int li = 0; li < kLanes; ++li) {
         const int s = rideOf(gr.lanes[li]) - 1;
         if (s < 0 || !(again_ >> s & 1)) continue;
-        riders |= 1u << li;
-        if (!(rode >> li & 1) || !((was[s] ^ ride_[s][0]) & (worlds::kRideStep | worlds::kRideBack))) continue;   // (the same step sounds already)
-        lanes |= 1u << li;
-        back |= 1u << li | followers_[li];
+        const auto other = [&](int k) { return ((was[s][k] ^ ride_[s][k]) & (worlds::kRideStep | worlds::kRideBack)) != 0; };
+        const uint32_t bit = 1u << li, with = bit | followers_[li];
+        if ((rode & (bit | kPlayedAgain)) == bit && other(0)) { lanes |= bit; back |= with; }
+        else if (!(early_ & bit) || !other(1)) continue;   // (what sounds is right, and so is what was read ahead)
+        riders |= bit;
+        ahead |= with;
     }
-    // what they had queued from the line on goes, and what has begun on it ends
+    // what they had queued from the line on goes, or from the next one where this one stands, and what has begun on it ends
     for (int i = q_.count(); i-- > 0;) {
         Ev& e = q_.at(i);
-        if (e.fx || !(back >> e.note.lane & 1)) continue;
-        if (e.start && e.rule == OnStep && !(e.ghost & ~kLights)) { forget(e); removeAt(i); if (i < q_.count()) ++i; }   // (another stands there now)
-        else if (!e.start && e.rule == After && e.from >= line_) { e.rule = Fixed; e.at = clock_; }
+        if (e.fx) continue;
+        const uint32_t bit = 1u << e.note.lane;
+        if (e.start) { if ((e.from > line_ ? ahead : back) & bit && e.rule == OnStep && !(e.ghost & ~kLights)) { forget(e); removeAt(i); if (i < q_.count()) ++i; } }   // (another stands there now)
+        else if (back & bit && e.rule == After && e.from >= line_) { e.rule = Fixed; e.at = clock_; }
     }
     q_.reorder();
     for (int li = 0; li < kLanes; ++li)
-        if ((back >> li & 1) && ring_ && ring_->again(li, core::tickAt(line_))) { heardLanes_ &= ~(1u << li); --barHits_[li]; }
-    heardEarly_ |= early_ & lanes;   // (a World has heard the next line's step, which now is not to be)
+        if (const int n = (ahead >> li & 1) && ring_ ? ring_->again(li, core::tickAt(line_), back >> li & 1 ? HitRing::kSpare : 1) : 0) { heardLanes_ &= ~(1u << li); barHits_[li] = (uint16_t)(barHits_[li] - n); }
+    heardEarly_ |= early_ & riders;   // (a World has heard the next line's step, which now is not to be)
+    rode_ = lanes ? rode | kPlayedAgain : rode;
     for (; lanes; lanes &= lanes - 1) {
         const int li = __builtin_ctz(lanes), clock = (int)(ps % gr.lanes[li].len), mode = sliceMode(li);
         const Phrase* ph = gr.lanes[li].source == SRC_PHRASE ? phraseFor(li, ps) : nullptr;
@@ -115,7 +123,6 @@ void Sequencer::rideAgain(uint32_t nowMs) {
     dice_ = g;
     early_ &= (uint16_t)~riders;   // what was read ahead was the clock's: the hand's is played on its line
     heardLanes_ = heard;
-    rode_ = rode;
 }
 
 }   // namespace app
