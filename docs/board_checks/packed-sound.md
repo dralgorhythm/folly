@@ -1,6 +1,6 @@
 # Flash space *staged* `DBOY_PACKED_SOUND`: a third of the sound's code packed in flash and run from SDRAM, 46.6 KB back
 
-**Waits for:** K13, #1176
+**Waits for:** #1176 (timed 2026-12-24 and failed, in the log: kept in reserve while [small-sound.md](small-sound.md) is not answered)
 
 **Check:** A/B of one commit, the option the only difference, both with `DBOY_BOARD_SESSION=ON`: the demo, the full mix, `all at once`, the densest Starters (VENDING MACHINE, MIRROR BALL, SUNDAY RADIO, TWO WEATHERS), a song on STRING, GRAIN and samples, the lane effects (`slots`), `views` with a knob turning over the full mix (its drawing empties the instruction cache and shares the SDRAM), and `moves`. By hand on the build with it: start from power off five times, then ten minutes of playing.
 

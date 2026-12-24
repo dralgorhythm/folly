@@ -555,13 +555,11 @@ async function key(name, code, vk) {
   await sleep(40);
 }
 
-(async () => {
-  let targets;
-  // a cold Chrome on a fresh CI runner can take well over 10 s to open its debug port (PR #106): wait up to 30 s, and say which it was
-  for (let k = 0; k < 150 && chrome.exitCode === null; k++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.find((t) => t.type === "page")) break; } catch {} await sleep(200); }
-  const tab = targets?.find((t) => t.type === "page");
-  if (!tab) throw new Error(chrome.exitCode !== null ? `Chrome exited (${chrome.exitCode}) before its debug port opened` : `Chrome's debug port ${port} did not open in 30 s`);
-  ws = new WebSocket(tab.webSocketDebuggerUrl);
+// drives this tab from now on
+let tabId;
+async function attach(id) {
+  tabId = id;
+  ws = new WebSocket(`ws://127.0.0.1:${port}/devtools/page/${id}`);
   await new Promise((r) => (ws.onopen = r));
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
@@ -572,7 +570,22 @@ async function key(name, code, vk) {
     else if (d.method === "Log.entryAdded" && d.params.entry.level === "error") problems.push(d.params.entry.text + " " + (d.params.entry.url || ""));
   };
   for (const dom of ["Runtime", "Log", "Page", "DOM"]) await call(dom + ".enable");
-  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport })], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
+}
+// a tab nobody has touched, in place of this one: Chrome loses the touches it is told to make in a tab where two fingers were down before its last page change (#1688)
+async function freshTab() {
+  const old = tabId, { targetId } = await call("Target.createTarget", { url: "about:blank" });
+  await attach(targetId);
+  await call("Target.closeTarget", { targetId: old });
+}
+
+(async () => {
+  let targets;
+  // a cold Chrome on a fresh CI runner can take well over 10 s to open its debug port (PR #106): wait up to 30 s, and say which it was
+  for (let k = 0; k < 150 && chrome.exitCode === null; k++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.find((t) => t.type === "page")) break; } catch {} await sleep(200); }
+  const tab = targets?.find((t) => t.type === "page");
+  if (!tab) throw new Error(chrome.exitCode !== null ? `Chrome exited (${chrome.exitCode}) before its debug port opened` : `Chrome's debug port ${port} did not open in 30 s`);
+  await attach(tab.id);
+  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport, freshTab })], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
     if (only && only !== name) continue;
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
   }
