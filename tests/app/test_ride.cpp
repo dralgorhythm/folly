@@ -142,10 +142,23 @@ int main() {
     }
     // a flag beside the order does not turn the order off
     gPlain = false;
-    gFlags = worlds::kRideHeld | worlds::kRideBack | worlds::kRideTwice;
+    gFlags = worlds::kRideHeld | worlds::kRideBack;
     const std::vector<int> flagged = pitches(play(1, true), 0);
-    gFlags = 0;
     CHECK(flagged == now, "an answer with its flags set still rides");
+    // kRideTwice: every hit again half a step on, a phrase's too; a lane that doesn't ride hears nothing of it
+    gFlags = worlds::kRideTwice;
+    for (int rate : {-1, (int)PR_NORMAL}) for (int micro : {0, -6}) {
+        const std::vector<Heard> twice = play(1, true, 32, micro, 2, rate);
+        gFlags = 0;
+        const std::vector<Heard> once = play(1, true, 32, micro, 2, rate);
+        gFlags = worlds::kRideTwice;
+        const std::vector<int> a = pitches(once, 0), b = pitches(twice, 0);
+        bool ok = !a.empty() && b.size() + (micro != 0) == 2 * a.size();   // (the last early hit is the next two bars': its second falls after these)
+        for (size_t i = 0; ok && 2 * i + 1 < b.size(); ++i) ok = b[2 * i] == a[i] && b[2 * i + 1] == a[i] && ticks(twice, 0)[2 * i + 1] - ticks(twice, 0)[2 * i] == cap::kTicksPerStep / 2;
+        CHECK(ok, "an answer that says twice plays each hit again, half a step on (%d hits, %d; phrase rate %d, %d ticks off)", (int)a.size(), (int)b.size(), rate, micro);
+        CHECK(pitches(twice, 1) == pitches(once, 1), "... and only on the lane that rides");
+    }
+    gFlags = 0;
 
     // a turn of SPEED leaves RIDE alone; PRINT writes the order down and ends the ride
     {

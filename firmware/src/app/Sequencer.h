@@ -237,6 +237,7 @@ class Sequencer {
 #if DBOY_RIDE
     // RIDE (C2, worlds/World.h): the step lane li reads on the line at `place`, `clock` when it does not ride. `k`: 0 this line, 1 the next.
     uint8_t ride_[cap::kWorldSlots][2] = {};   // each slot's answer for this line and the next (0: as written)
+    static constexpr int kTwice = 2;   // kRideTwice, as a roll
     int rideStep(const LaneHead& h, int clock, uint32_t place, int len, int k) const {
         const int s = rideOf(h);
         const uint32_t d = s ? ride_[s - 1][k] & worlds::kRideStep : 0u;

@@ -847,6 +847,9 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     }
     int ratchets = ratchet(again && i != kNoStep ? stepAt(*gr_, li, i) : sc);
     if ((tp_.cards.carded >> li & 1) && tp_.cards.repeat[li] > ratchets) ratchets = tp_.cards.repeat[li];   // a card chops the lane (Chop It Up)
+#if DBOY_RIDE
+    if (const int s = rideOf(lane); __builtin_expect(s, 0) && ratchets < kTwice && (!kPhrase || (span == kPosPerStep && !again)) && (ride_[s - 1][place != (uint32_t)tp_.shownStep] & worlds::kRideTwice)) ratchets = kTwice;
+#endif
     if (peak_ && !again) {   // Peak, by FILL or by the knob, plays harder (a hit played again was heard with its accent)
         const uint8_t resp = lane.energy;
         if (resp & ER_ACCENT) st.vel = st.vel * 5 / 4 < 127 ? st.vel * 5 / 4 : 127;   // accent: a quarter again (medium, Jordan's pick), to the top
