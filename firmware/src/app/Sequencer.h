@@ -435,7 +435,7 @@ class Sequencer {
     __attribute__((always_inline)) void hear(int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side = 0) { worlds_.hear(running_, li, t, vel, value, rank, from, side); }   // side: a shadowed slot's sideTag, else 0
     void syncLane(int li, uint32_t nowMs, int laneStep);
     // ---- phrases (F02): a SRC_PHRASE lane
-    const Phrase* phraseFor(int li, uint32_t place);   // its phrase (taken on a bar line), or nullptr: silence
+    const Phrase* phraseFor(int li);   // its phrase (taken on a bar line, stepLanes), or nullptr: silence
     void latchPhrase(int li);   // the lane takes LaneHead::phrase now (a bar line, or a PhraseNow landing)
     void phraseLane(int li, int len, uint32_t place, int nextPs, core::TickPos line, int mode, bool playedEarly, uint32_t nowMs);
     void playRead(int li, int i, const StepCore& sc, int mode, core::TickPos line, int micro, uint32_t place, core::TickPos span, int chord, uint32_t nowMs);
@@ -539,7 +539,7 @@ class Sequencer {
     uint32_t held_ = 0;           // the lanes the ring holds (replayStep), a bit each
     int32_t replayFrom_[kLanes] = {};   // a lane waiting to be held: the step its bars are counted from
     uint32_t dice_ = 0;           // the step whose dice are drawn: the one being read (a step read early for its negative offset keeps its own)
-    uint16_t phraseId_[kLanes] = {};   // a phrase lane's phrase, taken on its last bar line (phraseFor), and its slot in pj_.phrases (-1 none)
+    uint16_t phraseId_[kLanes] = {};   // a phrase lane's phrase, taken on its last bar line (stepLanes), and its slot in pj_.phrases (-1 none)
     int8_t phraseSlot_[kLanes] = {};
     core::TickPos line_ = 0;      // the step line being played, or the last one that was
     bool leans_ = false;          // some lane of the Ground leans, at the last step line (hardly ever: one test where it matters)

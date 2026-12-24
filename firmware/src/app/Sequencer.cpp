@@ -592,6 +592,8 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
     leans_ = (lean | accent) != 0;
     if (follow | followLanes_) findFollowers(follow);   // (most Grounds: no FOLLOW lane, and followers_ stays clear)
     dice_ = g;
+    if (ps % cap::kStepsPerBar == 0)   // (a muted lane's too: unmuted inside the bar it plays on at once)
+        for (int li = 0; li < kLanes; ++li) if ((only >> li & 1) && gr.lanes[li].source == SRC_PHRASE) latchPhrase(li);
     const uint32_t cardLanes = tp_.cards.carded;
     for (int li = 0; li < kLanes; ++li) {
         if (!(only >> li & 1)) continue;
@@ -1044,8 +1046,7 @@ void Sequencer::latchPhrase(int li) {
     phraseSlot_[li] = (int8_t)findPhrase(pj_, phraseId_[li]);
 }
 
-const Phrase* Sequencer::phraseFor(int li, uint32_t place) {
-    if (place % cap::kStepsPerBar == 0) latchPhrase(li);
+const Phrase* Sequencer::phraseFor(int li) {
     const int k = phraseSlot_[li];
     if (k < 0 || pj_.phrases[k].id != phraseId_[li] || !phraseId_[li] || !pj_.phrases[k].len) return nullptr;
     return &pj_.phrases[k];
@@ -1053,7 +1054,7 @@ const Phrase* Sequencer::phraseFor(int li, uint32_t place) {
 
 __attribute__((noinline)) void Sequencer::phraseLane(int li, int len, uint32_t place, int nextPs, core::TickPos line, int mode, bool playedEarly,
                                                      uint32_t nowMs) {
-    const Phrase* ph = phraseFor(li, place);
+    const Phrase* ph = phraseFor(li);
     if (!ph) return;
     const int clock = (int)(place % (uint32_t)len);
     int i = clock;
