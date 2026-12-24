@@ -39,6 +39,12 @@ void sampleName(Text& t, const Ui& ui, int lane) {
 int slcMode(const Project& pj, int lane) { return pj.sounds[lane].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE]; }
 
 // the notes a step plays, where a picture puts them (a synth: drawnNotes; a sampler: semitones)
+ChordPlace chordPlace(const Ui& ui, const TransportView& tp) {
+    if (!tp.playing || tp.shownStep < 0 || &ui.pattern() != &ui.project().grounds[tp.pat]) return {};
+    const int now = tp.chordBar * cap::kStepsPerBar + tp.shownStep % cap::kStepsPerBar;
+    return {now - (int)((uint32_t)tp.gstep + 24u * (uint32_t)ui.lane().len - liftOf(tp, ui.lane()).first), tp.chordBar, tp.chordDegree, tp.chordFlags};
+}
+
 int stepPitches(const Project& pj, const Ground& g, int lane, bool smp, const StepView& st, int* out) {
     if (!smp) return drawnNotes(pj, g, lane, st.c.note, st.chord, st.inv, st.spread, out);
     const int n = chordNotes(st.c.note, st.chord, st.inv, st.spread, out);

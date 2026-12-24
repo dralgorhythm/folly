@@ -55,6 +55,63 @@ void knobs() {
     }
 }
 
+// NOTES' own pictures: a chord, an arpeggio's stairs, SLIDE's bends, slices, a lane that follows the chords
+void line(Rig& r, int l, UnitId engine) {
+    r.pj->sounds[l].engine = engine;
+    r.lane(l).source = SRC_STEPS;
+    r.lane(l).len = 16;
+    r.lane(l).pitch = (uint8_t)Follow::Free;
+    static constexpr int kLine[] = {0, 7, 3, 12};
+    for (int i = 0; i < 16; ++i) { StepCore& s = r.st(l, i); s.flags = i % 2 ? 0 : kStepOn; s.note = (int8_t)kLine[i / 2 % 4]; s.gate = gateOf(2 * kGatePerStep); }
+}
+void notes() {
+    const auto seen = [](Rig& r, const char* name, const char* what, const std::function<void()>& change) {
+        open(r, 9);
+        const Shot was = shot(r);
+        change();
+        r.sv.now += 1000; r.ui->tick();
+        const int moved = differ(was, shot(r, name));
+        CHECK(moved >= 60, "%s is seen (%d pixels)", what, moved);
+    };
+    { Rig r; line(r, 9, core::unit::Prism); seen(r, "n-chord", "a chord", [&] { for (int i = 0; i < 16; i += 4) r.lock(9, i, lockKeyOfStep(LS_CHORD), 2); }); }
+    for (int mode = 1; mode < kArpModeCount; ++mode) {
+        Rig r;
+        line(r, 9, core::unit::Prism);
+        for (int i = 0; i < 16; i += 4) r.lock(9, i, lockKeyOfStep(LS_CHORD), 2);
+        char n[16];
+        snprintf(n, sizeof n, "n-arp%d", mode);
+        seen(r, n, "an arpeggio", [&] { r.lane(9).arp = {(uint8_t)mode, 3, 2, 80}; });
+        if (mode == 1) { r.play(330); r.sv.now += 30; shot(r, "n-arp-plays"); }
+    }
+    { Rig r; line(r, 9, core::unit::Prism); seen(r, "n-slide", "SLIDE", [&] { r.pj->sounds[9].colour[engines::colour::SLIDE] = 90; }); }
+    for (const int mode : {SLICE_STEP, SLICE_SYNC}) {
+        Rig r;
+        r.lane(8).source = SRC_STEPS;
+        r.lane(8).len = 16;
+        for (int i = 0; i < 16; ++i) { r.st(8, i).flags = i % 2 ? 0 : kStepOn; r.st(8, i).note = 0; }
+        SliceMap& m = r.pj->slices[0];
+        m.sample = r.pj->sounds[8].params[Panel::kSampleKey];
+        m.count = 16;   // (even ones)
+        m.frames = r.lib->items[m.sample].length;   // (another length is cut anew)
+        for (int k = 0; k < 16; ++k) { m.s[k] = Slice{}; m.s[k].start = (uint32_t)k * (m.frames / 16); }
+        r.pj->sounds[8].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = (int16_t)mode;
+        r.ui->layerDown(8); r.ui->layerUp(8);
+        r.key(Key::Sub); r.rests();
+        const int key = lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE;
+        r.ui->layerDown(4); r.key(Key::Up); r.ui->layerUp(4);
+        CHECK(lockValue(r.pj->grounds[0], stepPos(8, 4), (uint8_t)key, 0) == 9, "held and +, four slices on (%d)", lockValue(r.pj->grounds[0], stepPos(8, 4), (uint8_t)key, 0));
+        CHECK(r.st(8, 4).note == 0, "and not an octave");
+        r.ui->layerDown(0); r.key(Key::Down); r.ui->layerUp(0);
+        CHECK(lockValue(r.pj->grounds[0], stepPos(8, 0), (uint8_t)key, 0) == 0, "no slice below the first");
+        r.st(8, 6).note = 14;
+        r.sv.now += 2000; r.ui->tick();
+        shot(r, mode == SLICE_STEP ? "n-slices" : "n-sync");
+        r.play(300); r.sv.now += 30;
+        shot(r, mode == SLICE_STEP ? "n-slices-play" : "n-sync-play");
+    }
+    { Rig r; line(r, 9, core::unit::Prism); r.pj->scale = 1; seen(r, "n-follows", "a lane on the chords", [&] { r.lane(9).pitch = (uint8_t)Follow::Chord; }); }
+}
+
 void pictures() {
     { Rig r; makeDemo(*r.pj); open(r, 0); shot(r, "stopped"); }
     for (int l = 0; l < kLanes; ++l) { Rig r; makeDemo(*r.pj); { open(r, l); char n[16]; snprintf(n, sizeof n, "lane%d", l + 1); shot(r, n); } }
@@ -75,6 +132,7 @@ void pictures() {
 int main(int argc, char** argv) {
     if (argc > 1) gOut = argv[1];
     knobs();
+    notes();
     pictures();
     if (!fails) printf("house: ok\n");
     return fails != 0;

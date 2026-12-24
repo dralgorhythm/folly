@@ -164,7 +164,38 @@ void StepMode::eachPicked(F&& f) {
     if (p_.ps.held.on) p_.ps.held.markEdited();
 }
 
+// On a sliced lane, four slices up or down
+bool StepMode::fourSlices(int dir) {
+    const int sel = p_.ps.sel;
+    if (!p_.isSamplerPart(sel) || p_.soundValue(sel, PG_SLC, SLC_MODE) == SLICE_OFF) return false;
+    const uint8_t key = (uint8_t)p_.lockKeyFor(PG_SLC, SLC_SLICE);
+    const Ground& g = p_.pattern();
+    // the one it plays, as the page draws it, counted from 1; where it goes
+    const auto to = [&](int i, int& count) {
+        const int pos = stepPos(sel, i);
+        const SliceMap* m = findSlices(p_.project(), lockValue(g, pos, Panel::kSampleKey, (int16_t)p_.laneSample(sel)));
+        count = m ? m->count : 0;
+        const int own = lockValue(g, pos, key, p_.soundValue(sel, PG_SLC, SLC_SLICE));
+        return count ? (own > 0 ? own - 1 : i) % count + 1 + dir * 4 : 0;   // count-ok: a beat of sixteenths
+    };
+    bool any = false, fits = true, room = true;
+    eachPicked([&](int i) { int n = 0; const int v = to(i, n); any = any || n; fits = fits && v >= 1 && v <= n; });
+    if (!any) return false;
+    if (!fits) { p_.say(dir > 0 ? Toast::NoHigher : Toast::NoLower); return true; }
+    eachPicked([&](int i) {
+        int n = 0;
+        const int v = to(i, n);
+        const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+        room = setLock(p_.pattern(), stepPos(sel, i), key, (int16_t)v) && room;
+        put(i, true);
+    });
+    if (!room) p_.say(Panel::lockRefusal(p_.pattern(), stepPos(sel, p_.ps.cursor)));
+    p_.dirty();
+    return true;
+}
+
 void StepMode::octave(int dir) {
+    if (fourSlices(dir)) return;
     const int by = dir * notesAnOctave();
     bool fits = true;
     eachPicked([&](int i) { const int n = p_.step(p_.ps.sel, i).note + by; fits = fits && n >= lim::kNote.lo && n <= lim::kNote.hi; });
