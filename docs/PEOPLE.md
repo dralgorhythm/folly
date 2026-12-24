@@ -45,6 +45,9 @@ says which where the nearest is wrong.
 - **Quick there, slow back.** A blow is one falling picture and then held for two; the way back starts fast and slows toward the top. No movement is a jump between two poses: a pose
   is worked out from a number, so paint as many between as the sheet has room for, and let the scene ease that number, not count pictures.
 - **An interrupted movement goes on from where it is.** A quick next hit finds the hammer half way up, so on fast hits she taps.
+- **An arm that follows something live** (a bow, a string, a pipe) is drawn live by the painter's own rule: the shoulder fixed to the trunk, the elbow found
+  from the hand, the same lamp and tones (`gfx/scenes/NextDoor.cpp`). Painted poses are for people who hold still, step, or swing through a set way of
+  their own, like the smith.
 - **Waiting is alive.** They breathe, a pixel and slowly, and after a while do one small thing of their own. By the time sounded, never by the hits.
 
 ## Before anyone is shown
