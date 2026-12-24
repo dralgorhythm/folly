@@ -82,32 +82,50 @@ The chip has 0.73 milliseconds to make each block of sound. Percentages are shar
 
 | What | Before | After | How |
 | --- | --- | --- | --- |
-| Dropouts, full mix with every effect | 37 (card K3) | 0 (K10) | Lighter effects, a flatter worst beat, and a cheaper amp to swap in when it gets heavy |
+| Late blocks, full mix with amp, reverb, chorus and compressor all playing | 37 with load control helping, 100 without (card K3) | 0, and load control took nothing away (K12, K13) | Lighter effects, a flatter worst beat, and voices that cost less for the same sound. K3's mix had the shared delay in it too, 3% of a block; the later one does not |
+| Heaviest block of that mix | 171% (K3) | 75% (K13) | The same work |
 | Dropouts in the first second, the six dearest sounds under a full mix | 30 (K9) | 0 (K10) | Load control looks ahead and acts at 90%, where it had acted after the miss (PR 970) |
-| Late blocks in a minute, every song knob and the pedal at once | 1,925 | 0 (K11 to K13) | Sound is made one block ahead, so a heavy block borrows from the light one after it, for 0.73 ms more delay (PR 1491) |
+| Late blocks in a minute, every song knob and the pedal at once | 1,925 | 0 (K11) | Sound is made one block ahead, so a heavy block borrows from the light one after it, for 0.73 ms more delay (PR 1491) |
 | The sequencer, when ten sounds land on one beat | 24% | 16% | Smaller numbers, one search in place of five, and the next step's sounds built early (cards K2 to K3, PRs 295, 299). With more features it is 19% on K10 |
-| Delay | 6.9% | 3.3% | Settled knobs are read once a block, not once a sample. The first round's output was identical (PR 222) |
-| Reverb | 11.6% | 7.3% | The same trick, then PLATE, a lean design made for small chips |
-| Amp, as the fallback | 9.4% | 2.5% | A light version the load control can swap in (PR 586) |
-| Power-on to sound | 9.6 s | 4.5 s (K12) | 2.2 s of it is a test build's whole-card check, which a player's start leaves until later. The SD card's clock went from 3.75 to 24 MHz, and the card check moved behind the first picture (PRs 705, 864) |
-| Worst wait for a key press, one scripted test | 20.8 ms | 10.9 ms | Drawing in slices (card K1, PR 234). Not solved: 14 minutes of play by hand on K9 had one wait of 74 ms |
+| Delay, the shared one | 6.9% (K1) | 2.8% (K12) | Settled knobs are read once a block, not once a sample. The first round's output was identical (PRs 222, 1594) |
+| Reverb | 11.6% (K1) | 4.7% in the full mix, 4.1% in the demo (K13) | The same trick, then PLATE, a lean design made for small chips. Then its short delay lines moved into the chip's own memory (PR 1268) |
+| Amp at full quality | 9.7% (K7) | 4.1% (K12) | Filters with nothing to do are skipped, and its state stays in registers (PRs 1399, 1573) |
+| Amp, the light version | 9.4% | 2.5% | A light version the load control can swap in (PR 586) |
+| Power-on to sound, on a test card | 9.6 s | 4.8 s (K13; 3.3 to 7.2 s since K9) | The SD card's clock went from 3.75 to 24 MHz, and the card check moved behind the first picture (PRs 705, 864). About 2.2 s of it is the test's own check of the whole card. A player's own start hasn't been timed |
+| Power-on to the first picture | 1.14 s (K11) | 1.00 s (K13) | Less is read before it is drawn |
+| Worst wait for a key press, one scripted test | 20.8 ms | 10.9 ms | Drawing in slices (card K1, PR 234). By hand the longest wait was 74 ms in 14 minutes on K9, and 23.9 ms in 8 minutes on K12 |
 | Fast memory left free | 13.7 KB | 69.4 KB | Ten lanes borrow voices and amps from one shared pool. As it stood on 19 December (firmware build, PRs 219, 229, 231) |
 | Synth voices | 16 | 24 | Smaller voices in the same memory, and the one you'd miss least gives way (code, PR 877) |
 
-**The road wasn't straight.** Dropouts in the full mix, card by card: 30, 37, 19, 0, 0, 1, 0. The build kept getting bigger.
+**The road wasn't straight.** Dropouts in the full mix went 30, 37, 19, 0, 0, 1, 0 on the first cards. The later zeros up to K11 flatter it: load control had switched the amp and the reverb off to get there. K12 is the first card where everything played and nothing was late.
+
+| Average / heaviest block | K11 | K12 | K13 |
+| --- | --- | --- | --- |
+| Demo | 31.8 / 55.9% | 24.2 / 42.9% | 24.8 / 43.0% |
+| Full mix | 48.0 / 84.1% (thinned) | 36.1 / 74.8% | 36.3 / 74.8% |
+| Every voice | 46.4 / 81.4% | 39.9 / 81.3% | 39.6 / 81.0% |
+| Songs | 38.9 / 111.1% | 29.9 / 97.3% | 32.2 / 97.8% |
+| Everything at once | 63.4 / 107.6% | 49.3 / 93.6% | 49.4 / 90.2% |
+
+A block over 100% is on time if the one after it is light, because sound is made a block ahead. K12 had no late block and no crash in 25 runs, and K13 none in 34.
+
+**The same sound for less.** Engine by engine, the instructions a voice takes: METAL 40% fewer (PR 1290), DRUM 37% (1275), FM 29% (1281), MODAL 18% (1303), STRING 14 to 17% with the output the same to the bit (1312). PRISM had been called near its floor; it then lost another 35% across the Starters, with a difference 102 dB down or more (1592). These are counted in the emulator.
 
 **The worst beat.** When ten sounds start together, all their work lands in the same 0.73 milliseconds. The clock did 64-bit division, which this chip does in software, so the numbers were made to fit in 32. The queue shuffled whole notes of 128 bytes; now it shuffles one-byte slot numbers and the notes stay put. Each step searched its settings five times, and now does it once. Together that took the worst step from 36,600 instructions to 15,900 in the emulator, with every hit and sample the same. Then the part of the program that isn't in a hurry began building the next step's sounds ahead of time.
 
 **What the board taught**
 
-- The peak mattered, not the average. The full mix averaged 47% on card K10, and its heaviest block takes 85%.
+- The peak mattered, not the average. On K13 the full mix averages 36%, and its heaviest block takes 75%.
 - The real ceiling was about 93%, because the audio code can start some 50 microseconds late. Making sound one block ahead lifted it: a heavy block may now run over, if the next is light.
 - Models flatter you. One change saved 12% in the emulator and 5% on the board.
-- Three ideas that looked right on paper gained nothing there, and came out: fetching the next step early, merging the reverb's loops, and moving it to fast memory.
+- Two ideas that looked right on paper gained nothing there, and came out: fetching the next step early, and merging the reverb's loops. A third, moving the reverb to fast memory, looked too small to keep on card K4. A better version of it on K12 took the reverb from 7.4% to 4.7%.
 - Slower was right. The inherited 550 MHz clock ran without a setting the chip's maker requires above 520. Folly runs at 520, for about 5%.
 - The governor that sheds load came from Nemesis. A test of many held voices broke it: 91 dropouts. It capped held notes while the released ones rang on.
 
-**On card K11** the build that makes sound a block ahead had no late block in any of its 12 runs, the three that failed on K10 among them. Another run crashed both other builds: a song landed while SOUNDS was drawing (fixed in PR 1554). Since then the five dearest songs' average block fell by about a third, by the model (PRs 1569 to 1611). The next two cards had no late block and no crash either: 25 runs on K12, 34 on K13. On K13 the demo took 24.8% of a block on average and 43.0% at its peak, and a full mix with every effect 36.3% and 74.8%.
+- A model needs the whole instrument. Ours read songs 8 to 18 points low, because it played them without their card kits (fixed in PR 1664).
+- Slow memory costs the peak. With a third of the sound code run from the outside memory, the songs' heaviest blocks rose 9 to 18 points on K13, so that idea came out.
+
+**Three effects on a lane** cost 8.5 points on the demo and 11.8 on the full mix (K12), where the estimate had said 16. One effect costs 1.3 to 3.2.
 
 ## When something goes wrong
 
@@ -140,4 +158,7 @@ The chip has 0.73 milliseconds to make each block of sound. Percentages are shar
 | Playing a card and saving changed the song, for 20 of 30 cards | Each feature passed its tests alone | A save takes a clean copy, and temporary changes have one owner |
 | Controls passed their tests and did nothing | The tests read the stored value | A test turns each control and asks what changed in the sound, the hits or the picture |
 | Songs in a set drifted up to 12 dB | Each was matched to the last one as it was being played | It holds within 1.5 dB after twelve songs (computer, PR 1171) |
+| Turned knobs reached the sound up to 23 ms late | A change to save work let the main loop name what had moved, and it could fall behind the song | Two builds replay the same random sessions, and must sound the same. It was taken back, repaired and landed again (PRs 1588, 1604, 1611) |
+| A song landing while SOUNDS was open crashed the device | The picture read the sample before the first one (card K11) | Fixed in PR 1554, and later cards play that moment on purpose |
+| A DELAY on a lane never fell silent, and its feedback could reach +30 dB | It was safe alone, not after another effect | Random chains are played at their extremes (PR 1441) |
 | Test instructions named a key nobody could find | They said "OK", and no key says OK. It has three bars on it | Keys are named by what is printed on them |

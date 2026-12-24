@@ -60,8 +60,8 @@ The same C++ runs on the board and, as WebAssembly, in the browser. The board ma
 | Measured on the board | Before | Now |
 |---|---:|---:|
 | Late blocks in a minute, every song knob and the pedal turning at once | 1,925 | 0 |
-| Power on to first sound | 9.6 s | 4.5 s |
-| The reverb's share of the processor | 11.6% | 7.3% |
+| The demo song's share of the processor, average | 31.8% | 24.8% |
+| The reverb's share of the processor | 11.6% | 4.7% |
 
 "Before" is mostly our own earlier work. [What changed, and how](docs/IMPROVEMENTS.md) has the rest, with the ideas that failed.
 
