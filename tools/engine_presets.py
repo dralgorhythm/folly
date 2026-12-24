@@ -53,7 +53,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import kept, movers, phrase_level, prs, sound_places  # noqa: E402
+import kept, movers, phrase_level, prs, registry, sound_places  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "engines", "presets.json")
 KITS = os.path.join(REPO, "content", "kits", "factory.json")
@@ -66,7 +66,6 @@ LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_
 ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (880, 899), (32001, 32024), (704, 799))   # the factory engine blocks (the integrator's; 207..249: once CATHODE files; 704..719 GRAIN's; 880..899: to 888, PRISM sounds that move); 800..879 PRISM's (content/prism)
 ID_HI = ID_BLOCKS[-1][1]
 POLES = ("Dust", "Haunt", "Glitch", "none")
-ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING", "BOW")   # the engines that are one object (engines/Engine.h kOneObject): a new note takes the last one's place
 ROOTED = ("BASS", "CHORD", "LEAD", "PAD")   # the TAGS.TXT roles whose root the firmware follows (app/Roles.h: groups Harmony and Air)
 FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc": "free", "tom": "key", "bass": "chord", "chord": "chord",
           "lead": "key", "pad": "chord"}   # = app/Roles.h kRoles' Follow (a role's AUTO)
@@ -211,7 +210,7 @@ def check_data(data, engs, colour):
             errs.append("%s: voices is 1..%d" % (tag, prs.VOICES_MAX))
         en, _, base = (s.get("sound") or "").partition("/")
         eng = engs.get(en.upper())
-        if s.get("role") == "chord" and en.upper() in ONE_NOTE:
+        if s.get("role") == "chord" and en.upper() in registry.ONE_NOTE:
             errs.append("%s: %s plays one note at a time, so it can't be a chord (W68)" % (tag, en.upper()))
         if eng is None or not any(p["name"] == base for p in eng["presets"]):
             errs.append("%s: sound %r is ENGINE/PRESET, an engine's own preset" % (tag, s.get("sound")))

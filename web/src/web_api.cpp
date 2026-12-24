@@ -14,7 +14,7 @@
 
 #include <emscripten.h>
 
-#include "core/PictureId.h"
+#include "PictureNames.h"
 #include "core/capacity/Screen.h"
 #include "HostServices.h"
 #include "app/LedRules.h"
@@ -407,32 +407,10 @@ struct WebBackdrop { const char* unit; const uint8_t* bytes; size_t n; };
 #include "WebBackdrops.inc"
 #include "app/Toasts.h"
 
-// The shelf the WORLD page and the engines' scenes draw over: each file under the world or the engine whose name it carries (fireflies.nbd: "Fireflies")
-static bool sameName(const char* a, const char* b) {
-    while (*a && *b && (*a | 0x20) == (*b | 0x20)) { ++a; ++b; }
-    return !*a && !*b;
-}
+// The shelf the WORLD page and the scenes draw over
 static void loadBackdrops(gfx::BackdropShelf& shelf) {
     for (const WebBackdrop& b : kWebBackdrops) {
-        std::string name = b.unit;
-        const bool cast = name.size() > 5 && name.substr(name.size() - 5) == "_cast";   // a scene's figures (gfx/Cast.h)
-        if (cast) name.resize(name.size() - 5);
-        core::UnitId id = sameName("sampler", name.c_str()) ? core::unit::Sampler : sameName("fxdelay", name.c_str()) ? core::unit::FxDelay
-                        : sameName("fxreverb", name.c_str()) ? core::unit::FxReverb : sameName("fxchorus", name.c_str()) ? core::unit::FxChorus
-                        : sameName("movers", name.c_str()) ? core::unit::Movers : sameName("evening", name.c_str()) ? core::unit::Evening
-                        : sameName("porch", name.c_str()) ? core::unit::Porch : sameName("finds_beach", name.c_str()) ? core::unit::FindsBeach
-                        : sameName("finds_village", name.c_str()) ? core::unit::FindsVillage : sameName("finds_woods", name.c_str()) ? core::unit::FindsWoods
-                        : sameName("finds_lake", name.c_str()) ? core::unit::FindsLake
-                        : sameName("theatre", name.c_str()) ? core::unit::Theatre : sameName("ricehill", name.c_str()) ? core::unit::RiceHill
-                        : sameName("forge", name.c_str()) ? core::unit::Forge : sameName("ciderpress", name.c_str()) ? core::unit::CiderPress
-                        : sameName("sunfield", name.c_str()) ? core::unit::SunField : sameName("fountains", name.c_str()) ? core::unit::Fountains : sameName("lavender", name.c_str()) ? core::unit::Lavender
-                        : sameName("television", name.c_str()) ? core::unit::Television
-                        : sameName("orchard", name.c_str()) ? core::unit::Orchard
-                        : sameName("sill", name.c_str()) ? core::unit::Sill
-                        : sameName("wharf", name.c_str()) ? core::unit::Wharf : sameName("iceship", name.c_str()) ? core::unit::IceShip : sameName("house", name.c_str()) ? core::unit::House : core::kNoUnit;
-        for (int i = 0; i < worlds::count(); ++i) if (sameName(worlds::at(i)->name, name.c_str())) id = worlds::at(i)->id;
-        for (int i = 0; i < engines::count(); ++i) if (sameName(engines::at(i)->name, name.c_str())) id = engines::at(i)->id;
-        if (cast && id != core::kNoUnit) id = (core::UnitId)(id + gfx::kCast);
+        const core::UnitId id = pictureNamed(b.unit);
         if (id != core::kNoUnit && shelf.count < cap::kBackdrops && gfx::Backdrop::parse(b.bytes, b.n, shelf.bd[shelf.count])) shelf.world[shelf.count++] = id;
     }
 }

@@ -165,6 +165,7 @@ void Ui::goTo(const Spot& s) {
     else if (m == Mode::Info) harmonyMode_.setFace(s.face);
     else if (m == Mode::Source) sourceMode_.setFace(s.face);
     else if (m == Mode::Movers) moversMode_.setFace(s.face);
+    else if (m == Mode::World && s.sel == ps.sel) worldMode_.show(s.face);   // (another lane since: its own world)
     ensurePage();
     turnEnc_ = -1;   // (the capsule that lit was the other page's)
     fixPage();

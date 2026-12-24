@@ -33,6 +33,7 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^(gfx::kModeViews|gfx::.*::kScenes|gfx::page::kFinds[A-Z]\w+|gfx::page::.*::kPlaces|views::k\w+|app::leds::kLedRows)$|^gfx::samplerScene\(", "a page as it is drawn, and the lamps: the main loop"),
     (r"^worlds::\w+::kDesc$", "draw and face: a page. (The audio interrupt calls start and tick, and those CALLS in tools/stack_check.py follows)"),
     (r"^vtable for app::(Ui|\w+Mode|MixPages|SlotPages|TheatreKnobs)$|^app::kBindDescs$", "the main loop: nothing in audio/, app/Sequencer or app/Performers holds a Panel, a ViewSource, a mode or a Bind"),
+    (r"^app::kFindRows$", "Finds::tick, which only the panel calls (app/UiFinds.cpp): the main loop"),
     (r"^vtable for app::.*::Collector$", "a NoteSink, as the instrument is, but given only to the sequencer that writeSongMidi makes for itself"),
     (r"^vtable for (app|audio)::.*(Counter|HeadSeen|FileSink)$", "a file being read or written: the main loop"),
     (r"^vtable for board::\(anonymous namespace\)::(CardPack|CardPresets|CardSectors|FileSource)$|^_GLOBAL__sub_I__ZN5board4cardE$", "a file or the card's sectors being read: the main loop. (The constructor only notes how CardSectors would be taken down, which nothing does)"),
@@ -41,6 +42,7 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^(app::Temp::Edit )?app::(KnobHand|Temp|Ui)::\w+[(<]|^app::(buildFactorySamples|folderFingerprint|presetsOpen)\(", "called back before the function that hands it on returns"),
     (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Hands|Mirror|Moves|NewEngine|NewFx|NewPages|NewWorld|Retune|Reverbs|SlotList|Songs|Twelve|Vending)$", "what a card's run turns on the panel (board/SessionParts.cpp): the main loop"),
 ]
+EMPTY = r"^\w+f$"   # who may hold an empty text: the C library's nanf("")
 SOUND_CALLED = (r"^engines::.*::(kDesc|kRun)$|^fx::lane::k(BadLine|Delay|Ice|Phaser|Resonator|Stutter)$|^audio::(VoicePool::victim\(|EngineLanes::start\()|^vtable for audio::EngineLanes::Lane$"
                 # an engine, an effect or a voice, and only to what platform/packed_sound.ld packs: the sound's own interrupt calls it, which starts after the
                 # unpacking, and the main loop. reached() fails when another interrupt calls through a pointer nobody has named
@@ -156,6 +158,11 @@ def reached(elf):
     blind = [w for f, w in way.items() if f in image.pointer and not re.search(known, image.name[f])]
     follow(early, sounds)
     table = {a: n for n, a in at.items() if packed(a) and n != "_spacked"}   # (a text has no name of its own: an interrupt may hold a pointer to one)
+    names, bytes_ = {a & ~1 for a in at.values()}, content(elf)
+
+    def nameless(f, a):   # a constant the compiler made (what a start-up copy or an initializer list reads): no name either, but not a text
+        text = bytes_[a - at["_siitcm"]:].split(b"\0", 1)[0]
+        return a & ~1 not in names and not (all(c >= 32 for c in text) and (text or re.search(EMPTY, image.name[f])))
     if not any(re.search(READS_PRESETS, n) for n in image.name.values()):
         sys.exit("FAIL no engines::presetValues in the image: tools/pack_image.py (READS_PRESETS) lets an engine's row hold packed presets as that alone reads them")
     code += [way[f] for f in way if re.search(READS_PRESETS, image.name[f])]
@@ -163,6 +170,7 @@ def reached(elf):
     fast = {a: n for n, a in at.items() if at["_stables"] <= a < at["_etables"] and n != "_stables"}
     found, seen = set(), set()
     todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], at["_stables"], at["_etables"]))]   # (where it writes to)
+    found |= {(image.name[f], f"a constant without a name at {a:#x}") for f, a in todo if packed(a) and nameless(f, a)}
     while todo:
         f, a = todo.pop()
         if a in table or a in fast and f in first:

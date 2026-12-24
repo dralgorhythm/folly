@@ -41,6 +41,7 @@ h3.sub{margin:34px 0 0}
 .tell .pic{margin-top:12px}
 .tell div.pic{display:block} .note{display:inline-block;vertical-align:middle;width:calc(100% - 134px);font-size:16px;line-height:1.3;margin-top:10px}
 .chip{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border:1.6px solid currentColor;border-radius:9px 5px 8px 6px/6px 9px 5px 8px;vertical-align:middle;margin:-.2em .05em 0;line-height:1}
+.keep{white-space:nowrap}
 .chip svg{width:1.05em;height:1.05em}
 .chip b{font:400 .85em/1 var(--hand)}
 
@@ -140,7 +141,7 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 
 @media (max-width:640px){ .guide .menubar{font-size:calc(18px*var(--k,1))} .rows div{grid-template-columns:112px 1fr;gap:12px} .rows b{font-size:calc(20px*var(--k,1))} .rows span{line-height:1.36} }
 @media (max-width:375px){ .packs{column-gap:14px} .pack p{font-size:calc(15.5px*var(--k,1));gap:4px} }
-@media (max-width:350px){ .tile b{font-size:calc(16px*var(--k,1))} .tiles{column-gap:8px} .inst div{display:block} .inst .md{max-width:170px;margin-bottom:6px} .cap span,.tile span{font-size:14.5px} .eight ul{gap:0 5px} .eight b{font-size:calc(14px*var(--k,1))} .stop h3{font-size:27px} .rows div{grid-template-columns:100px 1fr} }
+@media (max-width:350px){ .jump a{font-size:calc(16.5px*var(--k,1))} .tile b{font-size:calc(16px*var(--k,1))} .tiles{column-gap:8px} .inst div{display:block} .inst .md{max-width:170px;margin-bottom:6px} .cap span,.tile span{font-size:14.5px} .eight ul{gap:0 5px} .eight b{font-size:calc(14px*var(--k,1))} .stop h3{font-size:27px} .rows div{grid-template-columns:100px 1fr} }
 @media (min-width:700px){
   .tiles{grid-template-columns:repeat(5,minmax(0,1fr))} .tiles.six{grid-template-columns:repeat(6,minmax(0,1fr))}
   .cards{grid-template-columns:repeat(5,minmax(0,1fr))} .cards{gap:22px 20px} .card,.card.own div{display:block} .cd{margin-bottom:9px} .packs{grid-template-columns:repeat(4,minmax(0,1fr))} .pack.open{grid-column:auto}

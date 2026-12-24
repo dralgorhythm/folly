@@ -108,7 +108,7 @@ function buildPlate(h) {
   const hint = document.createElement("div");
   hint.id = "panelHint";
   hint.textContent = matchMedia("(hover:none)").matches ? "Press a key to see what it is. Drag a knob up or down to set it."
-    : "Hover a key to see what it is. Drag a knob up or down: 160 pixels is its whole range. Wheel, or arrows on a clicked knob: one step.";
+    : "Hover a key to see what it is. Drag a knob up or down. The wheel, or the arrow keys on a clicked knob, turn it one step.";
 
   // LINE ▽ △ turn the master volume (the same as the slider in the header); SYNC and MIDI have nothing to do on the web
   const tri = (x, y, up, fn, title) => {

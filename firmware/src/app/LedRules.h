@@ -104,6 +104,7 @@ struct LedView {
     bool fx = false;                         // FX held
     uint16_t thrown = 0;                     // the lanes thrown into a send, held or latched
     bool harmony = false;                    // INFO held
+    bool chordFace = false;                  // HARMONY is on screen
     int chord = 0;                           // the degree the band is on
     bool deck = false;                       // L held
     int pat = 0;                             // the Ground playing

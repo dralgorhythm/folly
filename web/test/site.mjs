@@ -475,7 +475,7 @@ async function manualPage() {
   ok(t.indexOf("no warranty") < t.toLowerCase().indexOf("installing on windows"), "manual: the disclaimer comes before the steps");
   await wide("manual, wide");
   await shot("manual_top");
-  await ev(`document.documentElement.style.scrollBehavior = "auto"; document.querySelector("#tracker").scrollIntoView(); 1`);
+  await ev(`document.documentElement.style.scrollBehavior = "auto"; document.querySelector("#step").scrollIntoView(); 1`);
   await sleep(300);
   await shot("manual_chapter");
   await viewport(390, 844, true);

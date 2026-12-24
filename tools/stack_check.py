@@ -11,8 +11,9 @@ Frames are read from each function's own pushes, calls from its branches. A call
 that makes one worth following, what it can reach. A chain through a pointer that is not in CALLS is not seen: a new kind of table (a role, a face, a kernel
 hook) belongs there. A function is counted once in a chain, so recursion is not multiplied.
 """
-import argparse, re, subprocess, sys
+import argparse, os, re, subprocess, sys
 
+MODES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../firmware/src/app/modes")
 sys.setrecursionlimit(20000)
 SPARE = 3072      # kept free: what CALLS does not see, and room to grow
 OTHERS = 512      # the lower interrupts caught halfway (SysTick, a key, the card, the knob timer) and their saved registers
@@ -23,13 +24,17 @@ AHEAD = r"^SWPMI1_IRQHandler$"   # DBOY_AUDIO_AHEAD: the render's own interrupt,
 RENDERS = r"^AudioEngine::"
 ENGINE = r"^engines::.*::"
 ACTS = r"(?!.*\) const)"   # not a const function: those are what drawing calls, and ask only for a number
+PANEL = "setMode|goBack|selectLane|selectPattern|settle|ensurePage|pressKey|loadSlot|saveSlot|deleteSlot|exportSong|playHand|openSaveMode|browseReselect|refreshSlices"
+# STEP's pointers are the clock's alone. Taken for PANEL's, settle() would call itself round through every page, and the search never ends.
+ASKS_NOTHING = "StepMode::"
+QUIET = ["StepHouse.cpp", "StepMode.cpp"]   # ... which these files have to keep true
 CALLS = [   # (who calls through a pointer, whom it can reach); demangled names, without return types
     (r"^gfx::drawScreen\(", r"^gfx::page::draw\w+\(|^(worlds|views)::.*::(face|frame|scene|draw)\("),
     (r"^gfx::page::drawSound\(", r"^gfx::scenes::"),
     (r"^gfx::.*::play\(", ENGINE + r"(compile|start|render|tail)\("),
     (r"^app::Ui::(turn|apply|key\w+|pageKey|press\w*|layerDown|tick|rowKey|loadNow)\(", r"^app::\w+Mode::(apply|key|rest)\("),       # ModeController
     (r"^app::Ui::(bindings|describe|turn|apply|touched)\(", r"^app::\w+Mode::(bindings|describe|place|gap|bar|visit)\("),
-    (r"^app::\w+Mode::" + ACTS, r"^app::Ui::(setMode|goBack|selectLane|selectPattern|settle|ensurePage|pressKey|loadSlot|saveSlot|deleteSlot|exportSong|playHand|openSaveMode|browseReselect|refreshSlices)\("),   # app/Panel.h
+    (r"^app::(?!" + ASKS_NOTHING + r")\w+Mode::" + ACTS, r"^app::Ui::(" + PANEL + r")\("),   # app/Panel.h
     (r"^app::Panel::(?!say\()" + ACTS, r"^app::Ui::(settle|ensurePage|selectLane|refreshSlices)\("),
     (r"^app::(Ui|Panel|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),   # app/Services.h
     (r"^app::ExportSession::", r"^board::BoardServices::export"),
@@ -182,6 +187,10 @@ def main():
     ap.add_argument("elf")
     ap.add_argument("--paths", action="store_true", help="show both chains, frames of 64 bytes and more")
     a = ap.parse_args()
+    for f in QUIET:
+        with open(os.path.join(MODES, f), encoding="utf-8") as fh:
+            if m := re.search(rf"\bp_\.({PANEL})\(", fh.read()):
+                sys.exit(f"FAIL {f} calls Panel::{m[1]}: take STEP out of ASKS_NOTHING in tools/stack_check.py")
     image, size = Image(a.elf), stack_size(a.elf)
     lost = image.link()
     if lost:
