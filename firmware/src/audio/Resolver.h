@@ -64,7 +64,6 @@ class Resolver {
         fxBase_ = &pj.fx;
         fxReleaseAll();
         lookAll_ = true;
-        rest_ = kFx - 1;
         for (int s = 0; s < kSounds; ++s) { eff_[s] = base_[s]; dirty_[s] = ~0ull >> (64 - kWatched); gen_[s] = gen_[s] + 1; }
     }
 
@@ -86,7 +85,6 @@ class Resolver {
     // `look`: the sounds every word is compared of (a bit each, and kFx for the shared effects). Of the others the head is (engine, voices, trim),
     // and all of them after bind() and lay(). Ten whole tables a block, read from RAM and nearly always as they were, cost more than most lanes'
     // effects: in a block nothing starts in a host passes inTurn(), and a knob is then heard 3 ms later at most.
-    // The rest of a looked at sound, its movers and its lane's own effects, is compared with it: takeRest() says whose moved.
     static constexpr uint32_t kFx = 1u << kSounds, kEvery = ~0u;
     static constexpr int kLooks = 2;
     uint32_t inTurn() {
@@ -100,13 +98,9 @@ class Resolver {
         if (lookAll_) look = kEvery;
         lookFx_ = look & kFx;
         lookAll_ = false;
-        for (uint32_t m = look & (kFx - 1); m; m &= m - 1) if (const int s = __builtin_ctz(m); restMoved(s)) {
-            memcpy(words(eff_[s]) + kWatched, words(from(s)) + kWatched, kRest);
-            rest_ |= 1u << s;
-        }
         for (uint32_t m = ~look & (kFx - 1); m; m &= m - 1) {
             const int s = __builtin_ctz(m);
-            const Word *b = words(from(s)), *e = words(eff_[s]);
+            const Word *b = words(s == over_ ? *overAs_ : base_[s]), *e = words(eff_[s]);
             uint32_t head = 0;
             for (int w = 0; w < kParamWord; ++w) head |= b[w] ^ e[w];
             dirty_[s] = 0;
@@ -114,7 +108,7 @@ class Resolver {
         }
         for (int k = 0, s = patches < kSounds ? turn_ : 0; k < kSounds; ++k, s = s + 1 < kSounds ? s + 1 : 0) {
             if (!((look >> s) & 1u)) continue;
-            const Word* b = words(from(s));
+            const Word* b = words(s == over_ ? *overAs_ : base_[s]);
             Word* e = words(eff_[s]);
             uint32_t any = 0;
 #pragma GCC unroll 8
@@ -132,15 +126,6 @@ class Resolver {
             changed |= 1u << s;
         }
         return changed;
-    }
-    void stand() { lookFx_ = false; }   // a block with nothing to look at: no recompose, and fx() is what it was
-    uint32_t takeRest() { const uint32_t t = rest_; rest_ = 0; return t; }
-    // ---- the main loop: what the next recompose has to look at (`look`). It may read a sound the interrupt is just bringing up to date: then it names one
-    // too many, never one too few.
-    uint32_t moved() const {
-        uint32_t m = sameFx(fxSeen_, *fxBase_) ? 0u : kFx;
-        for (int s = 0; s < kSounds; ++s) if (watchedMoved(s) || restMoved(s)) m |= 1u << s;
-        return m;
     }
     bool waiting() const { return waiting_; }   // the last recompose left a sound for a later block
     const sounds::Table& eff(int sound) const { return eff_[sound]; }
@@ -318,22 +303,6 @@ class Resolver {
         for (int w = kParamWord; w < kColourWord; ++w) params |= b[w] ^ e[w];
         return params && !head;
     }
-    static constexpr size_t kRest = sizeof(sounds::Table) - 4 * kWatched;
-    const sounds::Table& from(int s) const { return s == over_ ? *overAs_ : base_[s]; }
-    bool watchedMoved(int s) const {
-        const Word *b = words(from(s)), *e = words(eff_[s]);
-        uint32_t any = 0;
-#pragma GCC unroll 8
-        for (int w = 0; w < kWatched; ++w) any |= b[w] ^ e[w];
-        return any;
-    }
-    bool restMoved(int s) const {
-        const Word *b = words(from(s)), *e = words(eff_[s]);
-        uint32_t any = 0;
-#pragma GCC unroll 4
-        for (int w = kWatched; w < kWords; ++w) any |= b[w] ^ e[w];
-        return any;
-    }
     static_assert(offsetof(app::Project, sounds) % 4 == 0, "the project's sounds start on a word");
     const sounds::Table* base_ = nullptr;
     const sounds::Table* overAs_ = nullptr;   // lay()
@@ -343,7 +312,6 @@ class Resolver {
     volatile uint32_t gen_[kSounds] = {};
     int turn_ = 0;           // recompose(patches): the sound looked at first
     bool waiting_ = false;   // ... and whether one was left
-    uint32_t rest_ = 0;      // takeRest()
     int lookTurn_ = 0;       // inTurn(): the sound compared whole next
     bool lookAll_ = true;    // ... or every one of them, once
     bool lookFx_ = true;     // fx() compares the effects' base in this block

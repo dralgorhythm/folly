@@ -320,7 +320,6 @@ struct Player {
         ui->tick();
         { const HeapOpen files; hotSet.step(*pj, cardFiles().alts); }
         inst->setLivePart(ui->part());
-        inst->watch();
         inst->prebuild();
         if (inst->fxFault()) { fail("an effect went non-finite"); inst->clearFx(); }
         float l[kBlock], r[kBlock];

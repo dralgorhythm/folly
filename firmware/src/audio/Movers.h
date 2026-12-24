@@ -71,10 +71,6 @@ class MoverHost {
     void wheel(int lane, float v) { lanes_[lane].wheel = v; }
     void touch(int lane, float v) { lanes_[lane].touch = v; }
 
-    static bool anyLive(const app::Mover* m) {
-        for (int i = 0; i < cap::kMovers; ++i) if (live(m[i])) return true;
-        return false;
-    }
     // Nothing set and nothing still letting go: block() would only write zeros.
     bool quiet(int lane, const app::Mover* m) const {
         const Lane& L = lanes_[lane];
