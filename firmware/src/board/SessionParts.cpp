@@ -7,6 +7,7 @@
 #include "core/capacity/Hand.h"
 #include "engines/ColourParams.h"
 #include "engines/Grain.h"
+#include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "board/SessionViews.h"
 #include "engines/Registry.h"
@@ -258,9 +259,30 @@ constexpr Part kReverbs[] = {
     {"PLATE SIZE", 20, reverbSize<fx::FxReverb::PLATE>, sweepFirst, 80},
     {"PLATE, ROOM, CLOUD", 23, reverb<fx::FxReverb::PLATE>, nextReverb, 2000},
 };
+// #1603: every knob of every synth lane in one block, on the engine that is dearest to work out again: tests/qemu/kernels.cpp, stress.retune
+void allModal(Panel& p) {
+    for (app::Sound& s : p.pj.sounds) if (s.engine != core::unit::Sampler) app::makeSound(s, core::unit::Modal, engines::paramsOf);
+    app::refreshIdle(p.pj);
+    play(p);
+}
+void turnAll(Panel& p, int n) {
+    uint32_t dice = (uint32_t)n * 2654435761u + 1u;
+    for (app::Sound& s : p.pj.sounds) {
+        if (s.engine != core::unit::Modal) continue;
+        for (int k = 0; k < engines::modal::kDesc.nParams; ++k) {
+            const core::ParamDef& d = engines::modal::kDesc.params[k];
+            dice = dice * 1664525u + 1013904223u;
+            s.params[k] = (int16_t)(d.lo + (int)((dice >> 8) % (uint32_t)(d.hi - d.lo + 1)));
+        }
+    }
+}
+constexpr Part kRetune[] = {
+    {"SYNTHS ON MODAL", 15, allModal},
+    {"EVERY KNOB AT ONCE", 30, play, turnAll, 27},   // (37 blocks apart, as the kernel)
+};
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune)};   // by PartTour::Kind
 
 }  // namespace
 

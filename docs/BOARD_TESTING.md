@@ -123,7 +123,7 @@ The panel run from SDRAM is judged by its own numbers in `moves` and beside K11A
 
 **K13** (tables `kK13`, `kK13C`, `kK13D`): up to four builds of one commit, then the release, handed over as on K12. `K13` is `DBOY_PACKED_SOUND`, by hand first; `K13B` is main as it is and plays the same runs, so each option is held against
 it, run by run by its name; `K13C` is `DBOY_PLATE_FETCH` with the run `reverbs` alone (PLATE, ROOM and CLOUD on the full mix, a stop over PLATE's tail, SIZE turned, MODEL changed); `K13D` is `DBOY_PACKED_PANEL` with the mixes, `moves` and `views`.
-A build that is left off the card is passed over. Limits as K9's, and 0 late blocks everywhere; what each option may cost is in its file in `docs/board_checks/`.
+`every knob gov` moves every knob of the synth lanes in one block, on MODAL: the block the kernel `stress.retune` counts. A build that is left off the card is passed over. Limits as K9's, and 0 late blocks everywhere; what each option may cost is in its file in `docs/board_checks/`.
 
 ### Staged changes (A/B builds)
 

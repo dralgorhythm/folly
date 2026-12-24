@@ -227,6 +227,7 @@ const SessionRun kK13[] = {
     {"mirror gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
     {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},
     {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
+    {"every knob gov", 520, SessionScene::Stress, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Retune},
     {"reverbs", 520, SessionScene::Stress, 1, LoadNone, 200, 4000, FxFull, SessionParts::Reverbs},
     {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},

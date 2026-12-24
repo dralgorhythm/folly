@@ -9,6 +9,7 @@
 
 #include "app/ScreenStates.h"
 #include "engines/Grain.h"
+#include "engines/Modal.h"
 #include "worlds/Registry.h"
 
 static int bad = 0, checks = 0;
@@ -122,6 +123,19 @@ int main() {
         makeStressProject(*r.pj);
         const std::map<std::string, int> model = {{"PLATE", 1}, {"PLATE, STOP AND PLAY", 1}, {"ROOM", 2}, {"CLOUD", 4}, {"PLATE SIZE", 1}, {"PLATE, ROOM, CLOUD", 4}};
         for (const PartSeen& p : playParts(r, board::PartTour::Reverbs)) check(p.reverb == model.at(p.name), p.name + " ends on model " + std::to_string(p.reverb));
+    }
+    {
+        Rig r;
+        makeStressProject(*r.pj);
+        playParts(r, board::PartTour::Retune);
+        int modal = 0;
+        bool within = true;
+        for (const Sound& s : r.pj->sounds) {
+            if (s.engine != core::unit::Modal) continue;
+            ++modal;
+            for (int k = 0; k < engines::modal::kDesc.nParams; ++k) within = within && s.params[k] >= engines::modal::kDesc.params[k].lo && s.params[k] <= engines::modal::kDesc.params[k].hi;
+        }
+        check(modal >= 6 && within, std::to_string(modal) + " lanes on MODAL, every knob inside its range");
     }
     {
         Rig r;
