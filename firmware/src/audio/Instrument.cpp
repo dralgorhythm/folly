@@ -368,7 +368,7 @@ void Instrument::findMoved() {
     soundsFrom_ = from;
     const bool watched = watched_ > 0;
     if (watched) watched_ = (uint8_t)(watched_ - 1);
-    const bool every = nev_ > 0 || (!watched && (step ? !lookedAhead_ : soon)) || wasStep_ || landed_ || syncAll_ || binding_ > 0 || tp_->temp.spread || tp_->temp.gliding || found_;
+    const bool every = everywhere_ || res_.laid() || nev_ > 0 || (!watched && (step ? !lookedAhead_ : soon)) || wasStep_ || landed_ || syncAll_ || binding_ > 0 || tp_->temp.spread || tp_->temp.gliding || found_;
     lookedAhead_ = soon && !step;
     wasStep_ = step;
     const uint32_t told = told_ | tp_->knobs.touched, look = every ? Resolver::kEvery : watched ? told : res_.inTurn() | told;
@@ -1692,6 +1692,7 @@ void Instrument::render(float* left, float* right, int frames) {
         const uint8_t rests = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].fxOff;
         res_.restFx(rests);
         fx_.flatStrips(rests >> app::OFF_EQ & 1);
+        if (tp_->knobs.touched) res_.lookFx();   // (a kit or a song that landed inside this block brought its effects)
         const app::FxSettings& fx = res_.fx();
         if (fx_.lanes().timed()) placeFx(frames);
         fx_.setKey(pj_->key, pj_->scale);

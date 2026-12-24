@@ -418,7 +418,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         songGone();
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
         if (rowOn_ || tp_.knobs.n || tp_.songKit.on) rowStops();   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
-        if (performers_.gliding()) performers_.glidesEnd();
+        if (performers_.gliding()) { performers_.glidesEnd(); moved(); }
         tp_.energy = ground().rest;
         deliver(end, nowMs);
         clock_ = end;
@@ -1157,6 +1157,7 @@ DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
 #pragma GCC diagnostic push
 #pragma GCC diagnostic error "-Wswitch"
 DBOY_COLD bool Sequencer::landOne(core::Tick t, const core::Landing& l, bool song) {
+    moved();
     if (song && l.kind == core::LandKind::Fill && !rowFill_ && (l.a == FH_NONE || tp_.fillLanded != FH_NONE)) return false;   // a hand has FILL: the song neither takes it nor lets it go
     using K = core::LandKind;
     const auto landed = [&] { probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff); return true; };
@@ -1313,6 +1314,7 @@ DBOY_COLD bool Sequencer::rowKit(core::Tick t, uint8_t kit) {
     SongKitLog& k = tp_.songKit;
     if (kit >= kSlotKitNamed && kit < kSlotKitNamed + cap::kRowKits && (k.missing >> (kit - kSlotKitNamed) & 1)) kit = 0;   // (the card has no kit of that name: the player's own sounds)
     if (kit == k.on || (kit && (kit != k.ready || kitPending(tp_.kit)))) return false;
+    moved();
     performers_.knobs().kitGoes(performers_);
     if (kit) songKitLand(pj_, tp_, kit);
     else songKitHome(pj_, tp_);
@@ -1323,6 +1325,7 @@ DBOY_COLD bool Sequencer::rowKit(core::Tick t, uint8_t kit) {
 }
 // The song leaves the project as it found it: at STOP, at its end, and before it is entered anywhere but by playing on into it.
 DBOY_COLD void Sequencer::rowLeave(core::Tick t) {
+    moved();
     performers_.songGoes(t, lastBarHits_);
     if (rowFill_) landOne(t, core::Landing{core::LandKind::Fill, core::LandGrid::Step, FH_NONE, 0, 0}, true);
 }
@@ -1350,6 +1353,7 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     songDue_ = false;
     SongSwapLog& s = tp_.song;
     if (!s.waits() || !s.other) return;   // (called off since the bar's end)
+    moved();
     rowHome(t);
     tempHome(pj_, tp_.temp);
     tempOver(tp_.temp);

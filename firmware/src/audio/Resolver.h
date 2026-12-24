@@ -133,6 +133,8 @@ class Resolver {
         }
         return changed;
     }
+    bool laid() const { return lookAll_; }   // bind() or lay() since the last recompose: every sound has to be looked at
+    void lookFx() { lookFx_ = true; }        // fx() compares the shared effects in this block
     void stand() { lookFx_ = false; }   // a block with nothing to look at: no recompose, and fx() is what it was
     uint32_t takeRest() { const uint32_t t = rest_; rest_ = 0; return t; }
     // ---- the main loop: what the next recompose has to look at (`look`). It may read a sound the interrupt is just bringing up to date: then it names one

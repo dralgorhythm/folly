@@ -368,6 +368,9 @@ class Sequencer {
         else if (e.fx == 1) fxShelf_.release(e.note.ahead);
     }
     void land(core::Tick t, uint32_t place, bool all) { if (tp_.due.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
+    // The song or a landing wrote into the sounds or the effects from inside a block: whoever plays them has to look at all of them (KnobLog::touched), as
+    // the main loop names only what it moved itself.
+    void moved() { tp_.knobs.touched = ~0u; }
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     void songGone();
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport, app/Performers.h plays it; roles are resolved against these counts

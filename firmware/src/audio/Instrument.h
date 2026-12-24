@@ -157,6 +157,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // main loop, once a pass, after what the pass turned: the sounds and effects it moved are named to the interrupt, which then compares nothing for
     // kWatchHolds blocks. Without it the interrupt looks for itself, a few sounds a block (findMoved).
     void watch();
+    void lookEverywhere(bool on) { everywhere_ = on; }   // (tests: every sound compared in every block, for what the short way must sound like)
     struct AheadCounts { uint32_t used = 0, late = 0; };   // locked starts that took a prebuilt patch / built their own in the interrupt
     const AheadCounts& aheadCounts() const { return ahead_; }
 
@@ -416,6 +417,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int laneWait_ = 0;               // blocks the governor's next detail rung has waited for room
     bool wasStep_ = true;            // the last block had a step line in it (syncParts)
     bool lookedAhead_ = false;       // the last block looked at every sound for the line in this one
+    bool everywhere_ = false;        // lookEverywhere
     bool found_ = false;             // it found a sound moved that nobody had told it of
     bool looked_ = true, landed_ = false;   // findMoved: this block has sounds to go through; another song or kit came in
     uint32_t moved_ = 0;             // ... the sounds that moved (a bit each)
