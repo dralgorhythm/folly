@@ -177,6 +177,7 @@ class Ui : public Panel, public ViewSource {
     int part() const { return curSound(); }   // the selected lane's sound
     int stepPage() const { return ps.stepPage; }
     int cursor() const { return ps.cursor; }
+    int heldStep() const { return ps.held.on && !ps.held.tracker ? ps.held.idx : -1; }   // the step whose lane key is down, -1: none
     int stepSub() const { return stepMode_.sub(); }
     // ---- the tracker: STEP's third view, the same steps as rows (modes/StepTracker.cpp, docs/TRACKER.md)
     bool tracker() const { return ps.mode == Mode::Step && stepMode_.sub() == 2; }

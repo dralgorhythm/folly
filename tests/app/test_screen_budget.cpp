@@ -41,6 +41,21 @@ void loudThenQuiet(Rig& r, int f) { for (float& l : r.sv.laneNow) l = expf(-(flo
 void mixThenQuiet(Rig& r, int f) { loudThenQuiet(r, f); for (float& l : r.sv.laneNow) l *= 0.2f; }   // all ten at once as loud as the limiter lets a mix be
 
 const std::vector<View>& budgetViews() {
+#if DBOY_HOUSE   // the build with STEP as a house (screen_budget_house_test): its page alone
+    static const auto lane = [](Rig& r, int l) { r.ui->layerDown(l); r.ui->layerUp(l); r.key(Key::Sub); };
+    static const std::vector<View> v = {
+        {"HOUSE new song", [](Rig& r) { r.stepNext(); }, nullptr},
+        {"HOUSE demo", [](Rig& r) { makeDemo(*r.pj); lane(r, 0); }, nullptr},
+        {"HOUSE full", [](Rig& r) {   // 64 steps, chords among them, over nine lanes that play every step
+            makeDemo(*r.pj);
+            for (int l = 0; l < kLanes; ++l) { r.lane(l).source = SRC_STEPS; r.lane(l).len = l == 3 ? 64 : 16; for (int i = 0; i < r.lane(l).len; ++i) { StepCore& s = r.st(l, i); s.flags |= kStepOn; s.vel = 110; if (l == 3) s.note = (int8_t)(i * 5 % 13); } }
+            for (int i = 0; i < 64; i += 8) r.chord(3, i, 2);
+            lane(r, 3);
+        }, nullptr},
+        {"HOUSE lanes", [](Rig& r) { makeDemo(*r.pj); lane(r, 0); }, [](Rig& r, int f) { if (f % 15 == 14) r.key(Key::Down); }},   // from lane to lane, two a second
+    };
+    return v;
+#else
     static const std::vector<View> v = {
         {"PLAY playhead", [](Rig&) {}, nullptr},
         {"PLAY worlds", [](Rig& r) { makeDemo(*r.pj); for (int i = 0; i < kSounds; ++i) r.pj->sounds[i].mute = 0; }, nullptr},   // the demo with every lane on
@@ -131,6 +146,7 @@ const std::vector<View>& budgetViews() {
         {"WORLD owls wait", [](Rig& r) { r.starter("S28", 6, 0); }, [](Rig& r, int f) { if (f % 15 == 0) r.ui->turn(1, f / 15 % 6 < 3 ? 1 : -1); }},   // the evening going by under the hand, a click every half second
     };
     return v;
+#endif
 }
 
 struct Result { int maxTiles = 0, maxRastered = 0, maxWindows = 0; double meanTiles = 0; };

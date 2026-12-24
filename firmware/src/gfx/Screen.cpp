@@ -35,8 +35,11 @@ static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     if (f.wait.worlds >> w.slot() & 1) waitMark(cv, f.wait, lit.x - 3, names::kTopY - 1, lit.w + 6, names::kLine + 3, 6);   // the World before it plays on to the bar line
     if (emptySlot(ui)) return;
     names::level(cv, acc);
-    if (w.gives() < 0) return;
     Str<24> t;
+#if DBOY_RIDE
+    if (const int on = w.boards()) names::sign(cv, acc, t.num(on).add(on == 1 ? " LANE GETS ON" : " LANES GET ON").c_str());
+#endif
+    if (w.gives() < 0) return;
     t.add("LANE ").num(w.gives() + 1).add(" PLAYS IT");
     names::sign(cv, acc, t.c_str());
 }
@@ -392,6 +395,9 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
 #endif
 #if DBOY_FINDS
     if (ui.onFinds()) return page::findsBackdrop(ui);
+#endif
+#if DBOY_HOUSE
+    if (ui.mode() == Mode::Step && !ui.tracker()) return page::houseBackdrop();
 #endif
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be

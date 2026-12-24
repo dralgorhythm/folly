@@ -481,6 +481,18 @@ with_engines(screen_budget_test)
 target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
 target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screen_budget COMMAND screen_budget_test)
+# STEP as a house (DBOY_HOUSE, #1690): what its pictures cost, and that each knob is seen in it
+# (its files listed as screen_budget_test's are: one list named through another's is linked with the objects of the option's off side, see share_firmware_objects)
+add_executable(screen_budget_house_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
+    $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+add_executable(house_test app/test_house.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+foreach(_t screen_budget_house house)
+    target_include_directories(${_t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+    with_engines(${_t}_test)
+    target_compile_definitions(${_t}_test PRIVATE DBOY_HOUSE=1 $<$<STREQUAL:${_t},screen_budget_house>:DBOY_LCD_FAKE_BUS=1> DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
+    target_compile_options(${_t}_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    add_test(NAME ${_t} COMMAND ${_t}_test)
+endforeach()
 
 # A page filmed as the board shows it while it plays, for looking at motion (film.cpp says how); no test runs it.
 add_executable(film $<FILTER:$<TARGET_PROPERTY:screen_budget_test,SOURCES>,EXCLUDE,test_screen_budget> app/film.cpp)
@@ -864,7 +876,7 @@ add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_S
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BAD_LINE=1 DBOY_ICE=1)   # what K14 plays
+target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1 DBOY_BOW=1 DBOY_RIDE=1)   # what K14 plays
 add_test(NAME session_views COMMAND session_views_test)
 
 # The board's small library routines (firmware/src/board/SmallLibc.h) against the host's
@@ -997,11 +1009,6 @@ target_compile_definitions(fx_plate_flat PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_plate_flat PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_plate_flat PRIVATE fw_dsp_float)
 add_test(NAME fx_plate_flat COMMAND fx_plate_flat)
-add_executable(fx_plate_fetch fx/fx_plate_flat.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/memory/LineFetch.cpp)   # and with the long lines copied a block ahead (DBOY_PLATE_FETCH)
-target_include_directories(fx_plate_fetch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(fx_plate_fetch PRIVATE DBOY_PLATE_FETCH=1)
-target_compile_options(fx_plate_fetch PRIVATE -fsingle-precision-constant -ffp-contract=off)   # (the two loops fuse differently)
-add_test(NAME fx_plate_fetch COMMAND fx_plate_fetch)
 add_executable(fx_amp_lite fx/fx_amp_lite.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the amp's LITE voicing: the full model's loudness, and FxAmp's step to it and back
 target_include_directories(fx_amp_lite PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_amp_lite PRIVATE FX_HALF_RATE=1)

@@ -11,6 +11,7 @@
 #include "engines/Grain.h"
 #include "engines/Modal.h"
 #include "worlds/Registry.h"
+#include "worlds/Switchyard.h"
 
 static int bad = 0, checks = 0;
 static void check(bool good, const std::string& what) {
@@ -141,6 +142,23 @@ int main() {
             check(p.name.rfind(p.song, 0) == 0 && p.lanesOn == kLanes && p.effects >= lanes, p.name + ": " + std::to_string(p.effects) + " effects on " + p.song);
         }
         for (const PartSeen& p : playParts(r, board::PartTour::NewPages)) check(p.face == (p.name == "KNOCK" ? "KNOCK" : "FINDS"), p.name + " opens " + p.face);
+        for (const PartSeen& p : playParts(r, board::PartTour::NewWorld)) {
+            int riders = 0, depots = 0;
+            for (const LaneHead& h : r.pj->grounds[0].lanes) riders += rideOf(h) != 0;
+            for (const WorldSetup& w : r.pj->grounds[0].worlds) depots += w.type == core::unit::Switchyard;
+            check(p.name.rfind(p.song, 0) == 0 && p.lanesOn == kLanes && p.place == Place::World, p.name + ": its own song, on the WORLD page");
+            check(depots == 1 && riders >= 3, p.name + ": " + std::to_string(riders) + " lanes ride");
+        }
+        const WorldSetup& w = r.pj->grounds[0].worlds[r.ui->face()];
+        check(w.type == core::unit::Switchyard && memcmp(w.knobs, worlds::switchyard::kPreset[worlds::switchyard::kShiftChange].knobs, sizeof w.knobs) != 0, "the depot's page is the one that is open, and its knobs were turned");
+    }
+    {   // every synth lane on the engine the part names
+        Rig r;
+        makeStressProject(*r.pj);
+        for (const PartSeen& p : playParts(r, board::PartTour::NewEngine)) check(p.playing, p.name + " plays");
+        int bows = 0;
+        for (const Sound& s : r.pj->sounds) bows += s.engine == core::unit::Bow;
+        check(bows >= 6, std::to_string(bows) + " lanes on BOW");
     }
     {
         Rig r;
@@ -239,7 +257,8 @@ int main() {
             if (!t.step(*r.ui, r.sv.now) || !t.turning()) continue;
             const LaneHead& l = r.pj->grounds[0].lanes[9];
             check(r.ui->place() == Place::World, std::string(t.name()) + " is on WORLD");
-            check(r.pj->grounds[0].worlds[0].type == worlds::atPlace(++seen)->id && l.source == SRC_WORLD && l.world == 0, std::string(t.name()) + " is the one playing");
+            const worlds::WorldDesc* d = worlds::atPlace(++seen);   // (one that gives an order has no hits: no lane plays it)
+            check(r.pj->grounds[0].worlds[0].type == d->id && (d->ride || (l.source == SRC_WORLD && l.world == 0)), std::string(t.name()) + " is the one playing");
         }
         check(seen == worlds::places(), "every world");
     }

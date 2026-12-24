@@ -134,6 +134,8 @@ Looked at and not built, so that nobody does it again:
 - **`-O3`** on every audio file: 2.8 to 3.4% off the worst blocks (emulator) for 134 KB of flash. No single file reaches 2%.
 - **Samples staged in DTCM.** Copying with the CPU meets the same cache misses, only earlier; it would need MDMA a block ahead. Four sampler lanes fetch about 5 lines a voice a block, an estimated 1%.
   Worth another look only for many stereo voices two octaves up.
+- **PLATE's long lines copied to DTCM by the MDMA, a block ahead** (#1599, built and taken out again; git at `4bd92bc8`). On card K13 the copier did all of it (178,387 blocks found their lines there, 18 did not) and the average load
+  fell by 0.2 points (0.4, 0.4 and -0.3 in three parts), less than ROOM and CLOUD moved by the new layout alone (0.9 and 0.2). The memory model had said 0.9. Not worth 2.4 KB of DTCM.
 - **Samples in their own SDRAM bank:** 2 MB of their memory for at most 2% of a block.
 - **Audio alone on its interrupt level:** no difference on the board (K0).
 - **An I2C queue run by interrupts:** nothing left for it to fix.
