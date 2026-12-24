@@ -174,7 +174,8 @@ set_property(SOURCE ${PRE_SRCS} APPEND PROPERTY COMPILE_OPTIONS -ftree-pre)
 # Most of what the audio interrupt runs is compiled for size too (47 KB of flash, #1176, card K14). Two things keep it from being dear
 # (tools/board_cost.py; everything at a plain -Os gave 66 KB and cost 13 points of a block with effects on four lanes). The effects whose loops
 # are small functions called for every sample stay at -O2: at -Os they are calls, and ROOM even grows (ICE took 60% more). So do FM's chords and COLOUR with a mover
-# on it. And where a voice (BOW, DRUM, METAL, MODAL, the sampler) or the mix is made of small functions, they are still put inline up to a size.
+# on it. The sampler, GRAIN's voice and TAPE are at -O2 because card K14 timed them 13 to 20% dearer than the counts said. And where a voice (BOW, DRUM, METAL,
+# MODAL) or the mix is made of small functions, they are still put inline up to a size.
 set(_small ${_audio_srcs} ${DSP_FX_SRCS})
 foreach(_isr ${DBOY_ISR_APP})
     list(APPEND _small ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
