@@ -502,6 +502,11 @@ target_include_directories(film PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/
 with_engines(film)
 target_compile_definitions(film PRIVATE DBOY_LCD_FAKE_BUS=1)
 target_compile_options(film PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_executable(film_house app/film.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(film_house PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(film_house)
+target_compile_definitions(film_house PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_HOUSE=1)
+target_compile_options(film_house PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # SOURCE's stones on their way to where a knob sent them.
 add_executable(stones_test app/test_stones.cpp ../firmware/src/gfx/pages/StonesSeen.cpp)
