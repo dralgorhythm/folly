@@ -40,7 +40,7 @@ constexpr float kLetGo = 1.0f / 256.0f;              // the echo down and up aga
 struct Split { float a0, a1, b0, b1; };              // two all-passes in each of two rows: what lies under half of what a rate holds, and what over it
 struct State {
     float row[kGroups][kGroup];
-    Split in[2], out[2];                 // there and back, the lane's rate first
+    Split in[2], out[2];                 // count-ok: two halvings, there and back, the lane's rate first
     float sr, a, aTo, low1, low2, cut, cutTo, echo, echoTo, gate, width, widthTo, cross, aside, soft, even, apart;
     int16_t w, back, backTo;             // samples at the row's rate
     uint8_t groups, next, groupsTo, set;

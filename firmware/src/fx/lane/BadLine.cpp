@@ -1,6 +1,7 @@
 #include "core/Cold.h"
 #include "core/Half.h"
 #include "core/Random.h"
+#include "fx/lane/BadLine.h"
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
@@ -33,7 +34,8 @@ const ParamDef kDefs[kParams] = {
 };
 const uint8_t kPages[1][cap::kPageKnobs] = {{LOSS, REPEAT, PIECE, TOGETHER, SWIRL, TONE, LUCK, WET}};
 
-constexpr int kBands = 8, kSteady = 4;   // the lowest kSteady of them don't swim
+using badline::kBands;
+constexpr int kSteady = 4;   // the lowest kSteady of them don't swim
 constexpr float kLowest = 175.0f, kApart = 1.78f, kWide = 0.8f;   // Hz, the middle of the first band; from one middle to the next; 1 / Q
 constexpr uint32_t kRing = 65536, kMask = kRing - 1;   // samples of the lane's middle
 constexpr int kFade = 256;                // samples a band takes to go or come. A piece starts so much early, and a hit on its line is whole
@@ -44,18 +46,19 @@ constexpr float kMostLost = 0.85f, kMostStuck = 0.9f;   // LOSS and REPEAT all t
 constexpr float kSwim = 0.03f;            // seconds a band swims one way
 constexpr float kQuiet = 1e-4f, kNewSec = 0.25f;   // while the song stands still, a hit after so much silence starts the count again: it is broken the same way each time
 
-enum Fate : uint8_t { OPEN, STUCK, LOST };
+using badline::OPEN; using badline::STUCK; using badline::LOST;
 struct Band { float a1, a2, g2, s1, s2, way, out, swim, swimTo; };   // the band pass (lean::Svf's); how far it is on its way out, and how much of it that takes, 0 to 1
 struct State {
     Band band[kBands];
     float sr, beatsEach, piece, pieceTo;  // beats a sample; beats
     float beat, free, expect;
-    float loss, stuck, together, swirl, tone, toneTo, level, levelTo, side, lp[3];   // count-ok: two one-poles on the middle, one on what the sides differ by
+    badline::Odds odds;
+    float swirl, tone, toneTo, level, levelTo, side, lp[3];   // count-ok: two one-poles on the middle, one on what the sides differ by
     uint32_t rec, mark, from;             // samples recorded; where this piece started, and the one that is stuck
     int32_t at, since, len, index, held, silent;   // samples into this piece, and since it was dealt; the stuck one's length; the piece's number; how long it is stuck, pieces; samples of silence
     int32_t swimIn;
     uint32_t swims;
-    uint8_t luck, fate[kBands];
+    uint8_t fate[kBands];
     bool playing, known, kept, set;       // known: `mark` holds; kept: there is a piece to be stuck on
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "BAD LINE's state");
@@ -88,13 +91,10 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     s.beatsEach = fmaxf(song.bpm, 20.0f) / (60.0f * s.sr);
     s.pieceTo = kPieceBeats[v[PIECE]];
     while (s.pieceTo / s.beatsEach > (float)(kRing / 2 - 1024)) s.pieceTo *= 0.5f;   // (a quarter under 84 BPM: an eighth, which is still in time)
-    s.loss = (float)v[LOSS] * 0.001f * kMostLost;
-    s.stuck = (float)v[REPEAT] * 0.001f * kMostStuck;
-    s.together = (float)v[TOGETHER] * 0.001f;
+    s.odds = badline::odds(v);
     s.swirl = (float)v[SWIRL] * 0.001f;
     s.toneTo = corner(real(v, TONE).x, s.sr);
-    s.luck = (uint8_t)v[LUCK];
-    s.levelTo = 1.0f + 0.75f * s.loss + 0.1f * s.swirl;   // what comes through makes up for a part of what does not
+    s.levelTo = 1.0f + 0.75f * s.odds.loss + 0.1f * s.swirl;   // what comes through makes up for a part of what does not
     if (s.set) return;
     s.set = true;
     s.piece = s.pieceTo;
@@ -113,7 +113,7 @@ DBOY_COLD void place(void* p, const Place& at) {
     s.playing = at.playing;
 }
 
-// A piece begins: what becomes of each band in it
+// A piece begins
 DBOY_COLD void deal(State& s, int index, int into) {
     if (!s.known) { s.swims = 0; s.swimIn = 0; }
     bool any = false;
@@ -131,11 +131,9 @@ DBOY_COLD void deal(State& s, int index, int into) {
     s.index = index;
     s.at = into;
     s.since = 0;
-    const uint32_t all = draw(s.luck, (uint32_t)index, 99u);   // count-ok: no band's
     for (int k = 0; k < kBands; ++k) {
-        const uint32_t own = draw(s.luck, (uint32_t)index, (uint32_t)k), r = unit(core::nth(own, 3)) < s.together ? all : own;   // count-ok: the draw's own numbers
-        const bool lost = unit(core::nth(r, 1)) < s.loss, stuck = unit(core::nth(r, 2)) < s.stuck;
-        s.fate[k] = lost ? LOST : stuck && s.kept ? STUCK : OPEN;
+        const badline::Fate f = badline::dealt(s.odds, index, k);
+        s.fate[k] = f == STUCK && !s.kept ? OPEN : f;
     }
 }
 
@@ -144,7 +142,7 @@ DBOY_COLD void swim(State& s) {
     s.swimIn += (int32_t)(kSwim * s.sr);
     ++s.swims;
     for (int k = kSteady; k < kBands; ++k) {
-        const float r = unit(draw(s.luck, s.swims, 200u + (uint32_t)k));   // count-ok: away from the pieces' draws
+        const float r = unit(draw(s.odds.luck, s.swims, 200u + (uint32_t)k));   // count-ok: away from the pieces' draws
         s.band[k].swimTo = r < 0.7f ? 0.0f : fminf(5.0f * (r - 0.7f), 1.0f);
     }
 }
@@ -222,7 +220,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     const float most = (float)n * (1.0f / (float)kFade), swims = 0.25f * most, inv = 1.0f / (float)n, ease = (float)n * (1.0f / 512.0f);
     float open = 0.0f;
     Band none = {};
-    Take two[2];
+    Take two[2];   // count-ok: a pair
     int have = 0;
     const auto both = [&] {
         if (two[0].q + two[1].q > 0.0f) take<true>(two[0], two[1], mid, kept, n);
@@ -274,10 +272,11 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
 }
 
 // For its page: how much of band k comes through, 0 lost to 1; and from kBands on, whether it is stuck
-float level(const void* p, int k) {
+DBOY_COLD float level(const void* p, int k) {
     const State& s = *(const State*)p;
     if (k < 0 || k >= 2 * kBands) return 0.0f;
-    return k < kBands ? s.fate[k] == STUCK ? 1.0f : 1.0f - s.band[k].out : s.fate[k - kBands] == STUCK ? 1.0f : 0.0f;
+    const bool stuck = s.fate[k % kBands] == STUCK;
+    return k < kBands && !stuck ? 1.0f - s.band[k].out : stuck ? 1.0f : 0.0f;
 }
 
 float cost(const int16_t* v) { return v[REPEAT] == 0 ? 0.9f : 1.15f; }   // (counted: 0.78 and 1.07 to 1.19)
@@ -291,6 +290,17 @@ const Preset kPresets[] = {
 };
 
 }  // namespace
+
+DBOY_COLD badline::Odds badline::odds(const int16_t* v) {
+    return {(float)v[LOSS] * 0.001f * kMostLost, (float)v[REPEAT] * 0.001f * kMostStuck, (float)v[TOGETHER] * 0.001f, (uint32_t)v[LUCK]};
+}
+
+DBOY_COLD badline::Fate badline::dealt(const Odds& o, int piece, int band) {
+    const uint32_t own = draw(o.luck, (uint32_t)piece, (uint32_t)band);
+    const uint32_t r = unit(core::nth(own, 3)) < o.together ? draw(o.luck, (uint32_t)piece, 99u) : own;   // count-ok: the draw's own numbers, and no band's
+    if (unit(core::nth(r, 1)) < o.loss) return LOST;
+    return unit(core::nth(r, 2)) < o.stuck ? STUCK : OPEN;   // count-ok: as above
+}
 
 extern const EffectDesc kBadLine;
 constexpr EffectDesc kBadLine = {

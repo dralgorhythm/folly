@@ -6,11 +6,13 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "../core/IdList.h"
 #include "fx/FxAmp.h"
+#include "fx/lane/BadLine.h"
 #include "fx/lane/LaneFx.h"
 #include "fx/lane/Resonator.h"
 
@@ -982,6 +984,17 @@ int main(int argc, char** argv) {
             kept += a > b;
         }
         printf("     BAD LINE, LOSS 700 and TOGETHER all the way up: of 64 pieces of a chord %d are lost, %d come through\n", lost, kept);
+        const auto houses = [&](int loss, int repeat, int luck) {   // what the page shows of a song that stands still: the bands that are not whole, as bits
+            int16_t v[cap::kFxValues];
+            defaults(*bad, v);
+            v[kOwn] = (int16_t)loss; v[kOwn + 1] = (int16_t)repeat; v[bad->nParams - 1] = (int16_t)luck;
+            int bits = 0;
+            for (int k = 0; k < badline::kBands; ++k) bits = bits << 2 | badline::dealt(badline::odds(v), 0, k);
+            return bits;
+        };
+        std::set<int> hands;
+        for (int luck = 1; luck <= 16; ++luck) hands.insert(houses(500, 500, luck));   // count-ok: LUCK's own
+        ok(houses(0, 0, 1) == 0 && hands.size() > 8, "BAD LINE's deal: every band is whole with LOSS and REPEAT down, and each LUCK deals another hand");
         ok(lost > 20 && kept > 15 && lost + kept >= 60, "BAD LINE's TOGETHER: a piece is there or it is not");
     }
     if (const EffectDesc* ice = find(core::unit::LaneIce)) {
