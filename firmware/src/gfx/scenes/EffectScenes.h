@@ -54,7 +54,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
 // shoot out as it sounds, and the flowers bow, each as deep as its lane is set, the nearest to the sun first. LENGTH is how long they stay down, and how
 // long their shadows are; FOLLOW is the rings round the sun, how much they mind its loudness. On MIX's stage, as COMP.
 struct Pump {
-    int by = 0, shown = 1;         // the lane that is the sun (-1: none), the one whose flower stands in front (-1: none)
+    int by = 0, shown = 1;         // the lane that is the sun (-1: none), the one whose flower stands in front: never the sun (-1: none)
     float lengthMs = 160.0f;
     float follow = 0.0f;           // 0..1
     const float* lane = nullptr;   // 0..1, how much each of them is pushed, cap::kLanes
