@@ -945,7 +945,7 @@ static void testCuts() {
                 uint32_t dice = 7;
                 for (int i = 0; i < (int)x.size();) {
                     dice = dice * 1664525u + 1013904223u;
-                    const int n = std::min((int)x.size() - i, cut ? 1 + (int)(dice >> 28) : 16);
+                    const int n = std::min((int)x.size() - i, cut ? 1 + (int)(dice >> 27) : enginehost::kSeg);
                     L.render(x.data() + i, n);
                     i += n;
                 }

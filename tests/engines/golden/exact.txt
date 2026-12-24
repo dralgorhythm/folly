@@ -2,7 +2,7 @@
 colour BITS.hi efacc900b8afee83
 colour COMP.hi ced2bffe85b8797f
 colour DELAY.hi ced2bffe85b8797f
-colour DRIFT.hi 05d99733f49e2dfb
+colour DRIFT.hi a698040bba835cf3
 colour DRIVE.hi 41990029fd32148f
 colour DUCK.hi ced2bffe85b8797f
 colour ENV DECAY.hi ced2bffe85b8797f
@@ -26,8 +26,8 @@ colour RATE.hi 5fd8edcd32b46623
 colour RESO.hi ced2bffe85b8797f
 colour REVERB.hi ced2bffe85b8797f
 colour SLIDE.hi ced2bffe85b8797f
-colour busy ab3b5961cabcf5df
-colour busy DRIFT.hi ee59a50ef54ef5a7
+colour busy f977c1cf2692399f
+colour busy DRIFT.hi ba378d190b8114cb
 colour default ced2bffe85b8797f
 engine.DRUM ATTACK A.hi 6457a6eadd78883a
 engine.DRUM ATTACK B.hi 825471ed4fc3ad1f
