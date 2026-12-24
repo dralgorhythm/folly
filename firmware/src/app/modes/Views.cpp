@@ -3,6 +3,7 @@
 #include "app/Params.h"
 #include "core/Capacity.h"
 #include "engines/Registry.h"
+#include "app/Staged.h"
 
 namespace app {
 

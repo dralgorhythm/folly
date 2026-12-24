@@ -48,6 +48,7 @@
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "gfx/TrackerLayout.h"
+#include "gfx/pages/Page.h"
 #include "worlds/Registry.h"
 #include "LaneEd.h"
 #include "app/Toasts.h"
@@ -6243,6 +6244,41 @@ static int tilesChanged(const std::vector<uint16_t>& a, const std::vector<uint16
         }
     return n;
 }
+// FILL's light and PEAK's beat (gfx/Moments.h): however far they are, no row of the screen is much lighter than the one over it, so no line shows
+static void testLightHasNoEdge() {
+    static app::UiFrameState f;
+    static uint8_t arena[8 * 1024];
+    const auto sharpest = [](float climb, float swell, bool& whole) {
+        f = app::UiFrameState{};
+        f.moments.climb = climb;
+        f.moments.swell = swell;
+        gfx::Canvas cv(arena, sizeof(arena));
+        cv.begin(0x101010);   // about HOME's black
+        gfx::page::drawMoments(cv, f, false);
+        static uint16_t strip[gfx::kWidth * 20];
+        int most = 0, last = 2;   // of red, 0..31: the ground's own is 2
+        whole = true;
+        for (int y = 0; y < gfx::kHeight; y += 20) {
+            cv.raster(strip, y, 20);
+            for (int i = 0; i < 20; ++i) {
+                const int red = strip[i * gfx::kWidth] >> 11;
+                most = std::max(most, abs(red - last));
+                last = red;
+                whole = whole && red > 2;
+            }
+        }
+        return most;
+    };
+    bool whole = false, foot = false;
+    int fill = 0, peak = 0;
+    for (int i = 0; i <= 100; ++i) {
+        fill = std::max(fill, sharpest((float)i / 100.0f, 0.0f, whole));
+        peak = std::max(peak, sharpest(0.0f, (float)i / 100.0f, foot));
+    }
+    ok(whole, "a full FILL lights the whole page, to the top");
+    ok(!foot, "PEAK's beat only its foot");
+    ok(fill <= 2 && peak <= 3, "and neither has an edge: " + std::to_string(fill) + ", " + std::to_string(peak));
+}
 static void toTracker(Rig& r) { for (int i = 0; i < 3 && !r.ui->tracker(); ++i) r.stepNext(); }
 // an empty pattern on screen: every lane 16 steps with no rhythm, so a test says what is on it
 static void emptied(Rig& r) { for (int i = 0; i < kLanes; ++i) { auto l = r.lane(i); l.eu = 0; l.n = 16; l.k = 0; l.r = 0; for (auto s : l.st) s.ov = 0; } }
@@ -8892,6 +8928,7 @@ int main() {
     testRecordFixes();
     testNames();
     testFxLocks();
+    testLightHasNoEdge();
     testTrackerViews();
     testTrackerCursor();
     testTrackerEntry();

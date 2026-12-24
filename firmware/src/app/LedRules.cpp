@@ -1,6 +1,7 @@
 #include "app/LedRules.h"
 
 #include "app/Energy.h"
+#include "app/Staged.h"
 #include "app/Ui.h"
 
 namespace app {

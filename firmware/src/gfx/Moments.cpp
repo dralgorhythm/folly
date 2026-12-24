@@ -3,7 +3,7 @@
 namespace gfx {
 namespace {
 constexpr uint8_t kPeak = 3, kBreak = 0;   // app/Energy.h EnergyLevel
-constexpr float kHeatMs = 420.0f, kFallMs = 600.0f, kShadeMs = 1600.0f, kFrostMs = 900.0f, kPeakMs = 500.0f;   // from one Energy to the next; all the way for the others
+constexpr float kHeatMs = 420.0f, kFallMs = 1000.0f, kShadeMs = 1600.0f, kFrostMs = 900.0f, kPeakMs = 500.0f;   // from one Energy to the next; all the way for the others
 
 void toward(float& v, float to, float step) { v = v < to ? (v + step < to ? v + step : to) : (v - step > to ? v - step : to); }
 bool since(uint32_t at, uint32_t now, uint32_t ms) { return at && now - at < ms; }
@@ -33,8 +33,10 @@ void MomentClock::tick(uint32_t now, const Now& n) {
     const float was[] = {heat_, climb_, shade_, frost_, peak_};
     const float ms = (float)gone;
     toward(heat_, n.energy, ms / kHeatMs);
-    if (!fill) toward(climb_, 0.0f, ms / kFallMs);
-    else toward(climb_, 1.0f, n.toLineMs > gone ? ms * (1.0f - climb_) / (float)n.toLineMs : 1.0f);
+    const bool sweeping = since(drop_, now, Moments::kSweepMs), swept = !sweeping && since(drop_, now - gone, Moments::kSweepMs);
+    if (swept) climb_ = 0.0f;   // the drop has taken FILL's light with it, up and out: held on, it climbs again from the foot
+    else if (!sweeping && !fill) toward(climb_, 0.0f, ms / kFallMs);
+    else if (!sweeping) toward(climb_, 1.0f, n.toLineMs > gone ? ms * (1.0f - climb_) / (float)n.toLineMs : 1.0f);
     toward(shade_, shade, ms / kShadeMs);
     toward(frost_, frost, ms / kFrostMs);
     toward(peak_, peak ? 1.0f : 0.0f, ms / kPeakMs);

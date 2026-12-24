@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
+#include "app/Knock.h"
 #include "app/PanelState.h"
 #include "app/modes/Views.h"
 
@@ -50,7 +51,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }  
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
 
 enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec, WithTemp };   // a press; SHIFT + it; held; pressed twice; with REC held; with TEMP held
-enum class Where : uint8_t { Any, Home, Step, Tracker, Lists, Fx, Harmony, Setup, Projects, Sounds, Sounding, Shaping, Mix, MixPage, World, Deck, Table, Source };   // on every page; on HOME; on STEP; on STEP's tracker; on a page with a list; on FX; on INFO's HARMONY; on INFO's SETUP; on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on a page beside MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on SOURCE
+enum class Where : uint8_t { Any, Home, Step, Tracker, Lists, Fx, Harmony, Setup, Evening, Projects, Sounds, Sounding, Shaping, Mix, MixPage, World, Deck, Table, Source };   // on every page; on HOME; on STEP; on STEP's tracker; on a page with a list; on FX; on INFO's HARMONY; on INFO's SETUP; on INFO's evening shore (staged: app/Knock.h); on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on a page beside MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on SOURCE
 
 struct Gesture {
     Key key;
@@ -201,6 +202,10 @@ inline constexpr Gesture kGestures[] = {
     {kLaneKeys, How::Tap, Where::Mix, "select the lane; while nothing plays, hear its sound too", true},
     {kLaneKeys, How::Hold, Where::Mix, "several at once: the knobs in the lane's colour turn those lanes together, each from where it is", true},
     {kLaneKeys, How::Shift, Where::Mix, "solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go", true, "SOLO"},
+#if DBOY_KNOCK
+    {kLaneKeys, How::Tap, Where::Evening, "knock back: the lane plays, and while the song is stopped it is answered", true},
+    {kLaneKeys, How::Shift, Where::Evening, "select the lane without playing it", true, "SELECT"},
+#endif
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
 
@@ -264,7 +269,7 @@ inline Where whereAt(Place p, int face) {
         case Place::World: return Where::World;
         case Place::Step: return face == 1 ? Where::Tracker : Where::Step;
         case Place::Fx: return Where::Fx;
-        case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Setup : Where::Any;
+        case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Setup : DBOY_KNOCK && face == 2 ? Where::Evening : Where::Any;
         case Place::Mix: return face ? Where::MixPage : Where::Mix;
         case Place::Source: return Where::Source;
         case Place::Deck: return face == 0 ? Where::Table : Where::Deck;
@@ -285,7 +290,7 @@ constexpr const char* howOf(How h) {
 constexpr const char* whereOf(Where w) {
     switch (w) {
         case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEP"; case Where::Tracker: return "STEP TRACKER"; case Where::Lists: return "a list";
-        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Setup: return "INFO SETUP"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, LISTEN, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX"; case Where::MixPage: return "MIX'S PAGES"; case Where::Source: return "SOURCE";
+        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Setup: return "INFO SETUP"; case Where::Evening: return "INFO EVENING"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, LISTEN, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX"; case Where::MixPage: return "MIX'S PAGES"; case Where::Source: return "SOURCE";
         case Where::World: return "WORLD";
         case Where::Deck: return "DECK SONG"; case Where::Table: return "DECK HAND";
     }

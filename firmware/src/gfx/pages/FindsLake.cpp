@@ -1,5 +1,6 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
+#include "app/Staged.h"
 
 #if DBOY_FINDS
 // The high lake of FINDS: snow and still water under the mountains, the last of the sun on their tops. Painted by tools/art/finds_lake.py

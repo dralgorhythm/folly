@@ -1,4 +1,5 @@
 #include "app/modes/FindsMode.h"
+#include "app/Staged.h"
 
 #if DBOY_FINDS
 #include <math.h>
@@ -69,7 +70,7 @@ bool FindsMode::apply(const Bind& b, int d) {
     }
     if (b.id != Which) return false;
     const int first = onShore() ? 0 : firstOf((FindPlace)at);
-    pick(clampi(row_ + (d > 0 ? 1 : -1), first, first + (onShore() ? kFinds : kFindsAPlace) - 1));
+    pick(clampi(row_ + d, first, first + (onShore() ? kFinds : kFindsAPlace) - 1));
     return true;
 }
 

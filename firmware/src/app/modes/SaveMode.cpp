@@ -5,6 +5,7 @@
 #include "app/Panel.h"
 #include "app/Toasts.h"
 #include "audio/Sounds.h"
+#include "app/Staged.h"
 
 namespace app {
 

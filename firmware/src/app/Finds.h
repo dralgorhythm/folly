@@ -6,9 +6,7 @@
 //  - It belongs to the instrument and not to a song: no load, UNDO or update takes it back. It is kept in MY FOLLY/FINDS.TXT.
 #pragma once
 
-#ifndef DBOY_FINDS
-#define DBOY_FINDS 0   // staged (docs/BOARD_TESTING.md)
-#endif
+#include "app/Staged.h"
 
 #if DBOY_FINDS
 #include <stdint.h>
