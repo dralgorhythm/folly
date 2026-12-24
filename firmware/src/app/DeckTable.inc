@@ -73,6 +73,7 @@ inline constexpr CardDef kDeck[] = {   // (inline: one copy in the image, howeve
     {70, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Long Cable", "Plug it into everything.", "Dub, through all six lane effects. Sandpile on A. 76 BPM."},
     {71, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Night Owls", "Say something, then wait for them.", "Owls on A answer the thumb piano, lane 6. 96 BPM, D dorian."},
     {72, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Low Ceiling", "Mind your head.", "Half time, with a sliding bass. Tombola on A. 140 BPM."},
+    {73, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Loud Mouth", "The middle is yours. Scream into it.", "A garage band, cut up like a record. Room for a voice. 168 BPM."},
 };
 // Every card's effects in deck order (a row's fx0 is its first): no card pays for effect slots it leaves empty.
 inline constexpr CardFx kDeckFx[] = {
@@ -132,4 +133,4 @@ inline constexpr CardFx kDeckFx[] = {
     {CardDo::NewDrums, CardTarget::None, 0, 0, 0, 0},
 };
 // The deck keys ("M01"), for cardId at compile time: a build that only names cards in constant expressions stores none.
-constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "D13", "M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27", "M28", "M29", "S13", "M30", "S14", "S15", "S16", "S17", "S18", "S19", "S20", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28", "S29"};
+constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "D13", "M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27", "M28", "M29", "S13", "M30", "S14", "S15", "S16", "S17", "S18", "S19", "S20", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28", "S29", "S30"};

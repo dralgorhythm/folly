@@ -25,7 +25,8 @@ order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py),
     slots            the effects the lane holds itself, three at most, in the order it plays them (fx/lane). Each: `fx` ("DELAY"), `preset` (the effect's own,
                      "DUB TAIL") and, optional, `set` {KNOB: value} over it. A kit holds twelve at most
 Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks
-at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a note's ring (a pad's up to 6 s) and the break; the voices fit the pool; no more kits than the device
+at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a note's ring (a pad's up to 6 s), and apart from them at most 4.2 MB of breaks and
+other takes a lane plays by slices (a song's own room for samples is about 5.1 MB); the voices fit the pool; no more kits than the device
 holds (core/capacity/Kits.h kKitBank, less OWN, left for the player's own); a Starter that names a card kit is as loud on it as on its factory
 kit, within 2 dB; its dearest block at most 93% of the time there is, over three songs (tools/board_cost.py --kits); chosen from KITS over a song that plays, no kit is louder or quieter than the others (EVEN_TOL, over the five songs of EVEN); COMP turned up never makes a kit quieter. All is read through tests/build/card_kit (tests/app/card_kit.cpp).
 Dense: what costs, by the board's model (#1503): a slot's effect 1 to 6% of a block (ROOM and AMP most, more on a lane that never rests), a grain voice 5% with three grains at once and
@@ -43,14 +44,14 @@ from phrase_level import bench  # noqa: E402
 DATA = os.path.join(REPO, "content", "kits", "card.json")
 OUT = os.path.join(REPO, "content", "made", "kits")
 BREAK = "SHED BREAK/"          # a folder of breaks is any pack's "NAME BREAK" (is_break)
-KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, LOUD_TOL, TRIM = 1500000, 1.5, 3.0, 2.0, 1.0, (-600, 120)
+KIT_BYTES, SLICED_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, LOUD_TOL, TRIM = 1500000, 4200000, 1.5, 3.0, 2.0, 1.0, (-600, 120)
 EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5   # five songs whose mean is within 0.2 dB of the mean over all 24 (2026-12-22); dB from the middle kit, so two kits are 1 dB apart at most
 COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
 MOVERS, SLOTS, KIT_SLOTS, HEARD = 4, 3, 12, -30.0   # core/Capacity.h kMovers, capacity/LaneFx.h kLaneFx and kLaneFxRunning; dB of the lane that must be another sound without the mover or the effect
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level", "movers", "slots"}
 ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject)
 ALIKE = 0.9   # over this a Starter repeats like a machine: `check` names it and passes. The songs that play well are at 0.3 to 0.8, the stiff ones were at 0.83 to 1 (2026-12-23)
-OWN = 24   # kits of the bank left for the player's
+OWN = 23   # kits of the bank left for the player's
 
 
 class Source:
@@ -78,6 +79,11 @@ def spec_of(snd):
 
 def is_break(f):
     return f.split("/")[0].endswith(" BREAK")
+
+
+def is_sliced(snd):
+    """A take a lane cuts up: a break, or any recording it plays by its slices."""
+    return is_break(snd.get("sample") or "") or snd.get("set", {}).get("SLICE MODE", "OFF") != "OFF"
 
 
 def sample_of(snd):
@@ -140,7 +146,7 @@ def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD 
         want = src.lanes.get(k.get("starter"))
         if want is None or [s.get("role") for s in sounds[:len(want)]] != want:
             errs.append("%s: its first lanes are Starter %s's roles, in order: %s" % (tag, k.get("starter"), ", ".join(want or ["no such Starter"])))
-        voices, files = 0, {}
+        voices, files, sliced = 0, {}, {}
         for i, s in enumerate(sounds):
             st = "%s sound %d" % (tag, i + 1)
             errs += ["%s: %r is not a sound's (%s)" % (st, x, ", ".join(sorted(SOUND_KEYS))) for x in set(s) - SOUND_KEYS]
@@ -190,13 +196,17 @@ def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD 
                     errs.append("%s: no pack has %r" % (st, f)); continue
                 with wave.open(path) as w:
                     files[f] = w.getnframes() * 2
-                    if not is_break(f) and w.getnframes() / w.getframerate() > SAMPLE_SECONDS + {"pad": 4.6, "lead": 1.0, "chord": 1.3, "bass": 1.6}.get(s["role"], 0.35):
+                    if is_sliced(s):
+                        sliced[f] = files.pop(f)
+                    elif w.getnframes() / w.getframerate() > SAMPLE_SECONDS + {"pad": 4.6, "lead": 1.0, "chord": 1.3, "bass": 1.6}.get(s["role"], 0.35):
                         errs.append("%s: %s is %.1f s (at most about %.1f)" % (st, f, w.getnframes() / w.getframerate(), SAMPLE_SECONDS))
         n = sum(len(s.get("slots", ())) for s in sounds)
         if n > KIT_SLOTS:
             errs.append("%s: %d effects in its lanes, a song has %d" % (tag, n, KIT_SLOTS))
         if voices > starters.VOICES:
             errs.append("%s: the kit asks for %d voices, the pool has %d" % (tag, voices, starters.VOICES))
+        if sum(sliced.values()) > SLICED_BYTES:
+            errs.append("%s: its sliced takes are %.2f MB (at most %.1f)" % (tag, sum(sliced.values()) / 1e6, SLICED_BYTES / 1e6))
         if sum(files.values()) > KIT_BYTES:
             errs.append("%s: its samples are %.2f MB (at most %.1f)" % (tag, sum(files.values()) / 1e6, KIT_BYTES / 1e6))
     return errs

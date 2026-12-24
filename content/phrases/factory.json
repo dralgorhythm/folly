@@ -66,5 +66,6 @@
 {"id": 64, "name": "CHIP ARP", "kind": "arp", "pole": "Glitch", "for": "S26", "hits": "xxxxxxxxxxxxxxxx", "notes": [0, 1, 2, 3, 4, 3, 2, 1], "gate": 8},
 {"id": 65, "name": "ROUNDABOUT", "kind": "lead", "pole": "Haunt", "for": "S13", "hits": "x_____x_x___x______.x_x_x___x___x_____x_x__________.x_x_x_____..", "notes": [4, 2, 1, 0, 4, 5, 4, 3, 2, 0, 4, 2, 3, 1]},
 {"id": 66, "name": "CELLAR BASS", "kind": "bass", "pole": "Dust", "for": "S27", "hits": "x.x...x...x.x_..x.x...x.....x.x.", "notes": [0, 0, 1, 2, 0, 0, 0, 1, 2, -1], "gate": 60},
-{"id": 67, "name": "BENT NAIL", "kind": "lead", "pole": "Haunt", "for": "S29", "hits": "x_____x___x_____________x_x_____x_____x___x_______x_x___________", "notes": [4, 5, 4, 1, 0, 4, 7, 5, 3, 1], "gate": 100}
+{"id": 67, "name": "BENT NAIL", "kind": "lead", "pole": "Haunt", "for": "S29", "hits": "x_____x___x_____________x_x_____x_____x___x_______x_x___________", "notes": [4, 5, 4, 1, 0, 4, 7, 5, 3, 1], "gate": 100},
+{"id": 68, "name": "SPRINT BASS", "kind": "bass", "pole": "Dust", "for": "S30", "hits": "X.x.x.x.X.x.x.x.X.x.x.x.X.x.x.x.", "notes": [0], "gate": 44}
 ]}
