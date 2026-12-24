@@ -1,6 +1,6 @@
 # ICE on a lane (#1612) *staged* `DBOY_ICE`
 
-**Waits for:** K13
+**Waits for:** K14, #1674
 
 **What it is:** a lane effect in which the highs arrive first and the rest falls after them, as a crack does across a frozen lake (`fx/lane/Ice.cpp`): up to 88 all-passes in a row at a quarter of the sample rate, with the lows led round them
 

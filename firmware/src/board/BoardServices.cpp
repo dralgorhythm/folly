@@ -172,7 +172,7 @@ class BoardServices : public app::Services {
 #endif
         return board::card.readIfPresent(board::ownPath(app::kCardTextFile[(int)which]), text, cap);
     }
-    bool writeText(app::CardText which, const char* text, size_t n) override { return !gRun && board::card.writeText(board::ownPath(app::kCardTextFile[(int)which]), text, n); }
+    bool writeText(app::CardText which, const char* text, size_t n) override { return ownSong() && board::card.writeText(board::ownPath(app::kCardTextFile[(int)which]), text, n); }
 #if DBOY_DIM
     const app::Brightness* brightness() override { return &dimmer.now(); }
     void setBrightness(const app::Brightness& b) override { dimmer.set(b); }

@@ -1,6 +1,6 @@
 # The knock (#1155) *staged* `DBOY_KNOCK`
 
-**Waits for:** #1155
+**Waits for:** K14, #1155
 
 **Check:** A build with the option and a card from `make_sd_content.py --knock`, by hand, 3 min: INFO, FACE twice. Listen for three knocks, then knock back on the lane keys: a slow rhythm, a fast one, all ten keys at once. Knock again while it answers. PLAY in the middle of an answer; STOP. Leave the page in the middle of an answer
 

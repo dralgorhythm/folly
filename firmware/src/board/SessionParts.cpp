@@ -298,9 +298,38 @@ void turnTwo(Panel& p, int n) { for (int k = 0; k < 2; ++k) p.ui.turn(k, (n / kS
 void throwAndLetGo(Panel& p, int n) { if (n % 2 == 0) throwKnobs(p); else p.ui.keyUp(app::Key::StepK); }
 #define DBOY_HANDS(name) {name, 12, [](Panel& p) { song(p, name); twoKnobs(p); }, turnTwo, 20}, {name " TEMP", 15, play, throwAndLetGo, 2000}
 constexpr Part kHands[] = {DBOY_HANDS("TWO WEATHERS"), DBOY_HANDS("VENDING MACHINE"), DBOY_HANDS("SUNDAY RADIO"), DBOY_HANDS("MIRROR BALL")};
+// K14: BAD LINE and ICE on the two heaviest Starters. (A build without the effect plays the song as it is)
+template <int Lanes> void effectOn(Panel& p, const char* name, core::UnitId id) {
+    song(p, name);
+    for (int l = 0; l < Lanes; ++l) {
+        fx::lane::Settings s = {};
+        put(s.rec[0], id, 0);
+        p.pj.sounds[l].slots = s;
+    }
+}
+#define DBOY_EFFECT(name, fx, id) {name ", " fx, 15, [](Panel& p) { effectOn<1>(p, name, id); }}, {name ", " fx " 3", 15, [](Panel& p) { effectOn<3>(p, name, id); }}
+constexpr Part kNewFx[] = {DBOY_EFFECT("VENDING MACHINE", "BAD LINE", core::unit::LaneBadLine), DBOY_EFFECT("VENDING MACHINE", "ICE", core::unit::LaneIce),
+                           DBOY_EFFECT("MIRROR BALL", "BAD LINE", core::unit::LaneBadLine), DBOY_EFFECT("MIRROR BALL", "ICE", core::unit::LaneIce)};
+// ... and the knock's page and FINDS: INFO's third and last face. (A build without them stays on the face it has)
+void face(Panel& p, int right) {
+    page(p, app::Key::Info);
+    for (int i = 0; i < right && p.ui.face() < p.ui.faces() - 1; ++i) tap(p.ui, app::Key::Right);
+}
+void knockPage(Panel& p) { face(p, 2); play(p); }
+void findsPage(Panel& p) { face(p, 3); play(p); }
+void hitLanes(Panel& p, int n) { laneTap(p.ui, n % cap::kLanes); }
+void turnFinds(Panel& p, int n) {   // FIND through the place, and every so often PLACE to the next picture
+    constexpr int kFind = 1, kPlace = 0, kStay = 12;
+    p.ui.turn(n % kStay ? kFind : kPlace, (n / (4 * kStay)) % 2 ? -1 : 1);   // count-ok: the four places, there and back
+}
+constexpr Part kNewPages[] = {
+    {"KNOCK", 20, [](Panel& p) { song(p, "VENDING MACHINE"); knockPage(p); }, hitLanes, 300},
+    {"FINDS", 24, findsPage, turnFinds, 250},
+    {"FINDS, PLAYED", 12, findsPage, hitLanes, 300},
+};
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages)};   // by PartTour::Kind
 
 }  // namespace
 

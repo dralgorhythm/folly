@@ -125,6 +125,10 @@ The panel run from SDRAM is judged by its own numbers in `moves` and beside K11A
 it, run by run by its name; `K13C` is `DBOY_PLATE_FETCH` with the run `reverbs` alone (PLATE, ROOM and CLOUD on the full mix, a stop over PLATE's tail, SIZE turned, MODEL changed); `K13D` is `DBOY_PACKED_PANEL` with the mixes, `moves` and `views`.
 `hands gov` plays the four densest Starters with two knobs turned fast, then with TEMP's knobs thrown and let go. A run's `input` line has `pass_ms_max_playing` and `pass_ms_max_stopped`, the longest pass of the main loop: a key can wait that long, and one tapped inside it while the song is stopped goes unheard (#1626). `every knob gov` moves every knob of the synth lanes in one block, on MODAL: the block the kernel `stress.retune` counts. A build that is left off the card is passed over. Limits as K9's, and 0 late blocks everywhere; what each option may cost is in its file in `docs/board_checks/`.
 
+**K14** (table `kK14`, #1674): three builds of one commit, a short fourth, then the release. `K14` has everything new switched on (`DBOY_SMALL_SOUND`, `DBOY_FINDS`, `DBOY_KNOCK`, `DBOY_BAD_LINE`, `DBOY_ICE`) and is played by hand first; it alone
+has the runs `new effects gov` (BAD LINE and ICE on one lane and on three of VENDING MACHINE and MIRROR BALL) and `new pages gov` (the knock's page and FINDS open while VENDING MACHINE plays). `K14B` is `DBOY_SMALL_SOUND` alone and `K14C` is main as it is, with the same runs: the two give that option's price, and K14 against K14B says what the new pages and effects cost while nobody uses them.
+`K14D` is `DBOY_SDRAM_BL1` with the full mix and `all at once`, held against K14C. The card needs the pictures of all four new places (`make_sd_content.py --knock --finds --bad-line --ice`). In the run by hand FINDS.TXT is written as in a release; a knock left on the card is not read back in any session. Limits as K13's.
+
 ### Staged changes (A/B builds)
 
 Every pull request builds the firmware once with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
