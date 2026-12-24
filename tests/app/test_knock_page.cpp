@@ -1,10 +1,8 @@
 // The evening shore (app/UiKnock.cpp, option DBOY_KNOCK), INFO's third face: it knocks, waits, and answers the lane keys with the lanes' own sounds, softer. It
 // is heard on its own page only and with the song stopped, and it leaves the song as it found it.
 // Run: ctest --test-dir tests/build -R knock_page
-#include <fstream>
 #include <set>
 
-#include "core/PictureId.h"
 #include "ScreenStates.h"
 #include "board/Lcd.h"
 
@@ -36,20 +34,6 @@ std::vector<Heard> listen(Rig& r, uint32_t ms) {   // what is played while time 
 }
 void add(std::vector<Heard>& to, const std::vector<Heard>& more) { to.insert(to.end(), more.begin(), more.end()); }
 void tap(Rig& r, int lane) { r.ui->layerDown(lane); r.ui->layerUp(lane); }
-const gfx::BackdropShelf& withShore() {   // the tests' pictures, and the shore's, which a card has only for a build with the option
-    static gfx::BackdropShelf shelf = testBackdrops();
-    static std::vector<uint8_t> bytes[2];
-    const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../../content/art/";
-    const std::pair<const char*, int> files[] = {{"evening.nbd", core::unit::Evening}, {"evening_cast.nbd", core::unit::Evening + gfx::kCast}};
-    for (int i = 0; i < 2 && bytes[i].empty(); ++i) {
-        std::ifstream f(dir + files[i].first, std::ios::binary);
-        bytes[i].assign(std::istreambuf_iterator<char>(f), {});
-        const bool read = shelf.count < cap::kBackdrops && gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), shelf.bd[shelf.count]);
-        ok(read, std::string(files[i].first) + " is a picture, and there is room for it");
-        if (read) shelf.world[shelf.count++] = (core::UnitId)files[i].second;
-    }
-    return shelf;
-}
 // Taps at these times, then a silence: everything heard, yours and theirs
 std::vector<Heard> knock(Rig& r, std::initializer_list<std::pair<uint32_t, int>> taps, uint32_t after = 6000) {
     std::vector<Heard> out;
@@ -249,7 +233,6 @@ void leavesOne() {
 void draws() {   // a whole evening on the panel fits the frame's arena
     static uint8_t arena[gfx::kFrameArenaBytes];
     Rig r;
-    views::setBackdrops(&withShore());
     openPage(r);
     int pictures = 0;
     bool fits = true;
@@ -299,7 +282,6 @@ void farLamp() {
     const auto sounds = [](Rig& r) { r.tp.playing = true; listen(r, 100); r.tp.playing = false; listen(r, kTick); };
     for (const char* place : {"world_fireflies", "prism_filter"}) {
         Rig r;
-        views::setBackdrops(&withShore());
         for (const auto& [name, setup] : screenStates()) if (name == place) setup(r);
         r.tp.playing = false;
         listen(r, 3000);

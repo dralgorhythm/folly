@@ -4,7 +4,6 @@
 #include <memory>
 #include <set>
 
-#include "core/PictureId.h"
 #include "ScreenStates.h"
 #include "app/LedRules.h"
 #include "board/Lcd.h"
@@ -473,29 +472,6 @@ void theTable() {
 }
 
 // ---- the page, INFO's third face
-const gfx::BackdropShelf& withPlaces() {   // the card's pictures and FINDS' own (content/art)
-    static gfx::BackdropShelf shelf = testBackdrops();
-    static std::vector<uint8_t> bytes[2 * (1 + (int)FindPlace::Count)];   // count-ok: the shore and each place, and its things
-    static bool loaded = false;
-    if (loaded) return shelf;
-    loaded = true;
-    const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../../content/art/";
-    const std::pair<const char*, int> files[] = {{"finds_beach.nbd", core::unit::FindsBeach}, {"finds_beach_cast.nbd", core::unit::FindsBeach + gfx::kCast},
-                                                 {"finds_village.nbd", core::unit::FindsVillage}, {"finds_village_cast.nbd", core::unit::FindsVillage + gfx::kCast},
-                                                 {"finds_woods.nbd", core::unit::FindsWoods}, {"finds_woods_cast.nbd", core::unit::FindsWoods + gfx::kCast},
-                                                 {"finds_lake.nbd", core::unit::FindsLake}, {"finds_lake_cast.nbd", core::unit::FindsLake + gfx::kCast},
-                                                 {"evening.nbd", core::unit::Evening}, {"evening_cast.nbd", core::unit::Evening + gfx::kCast}};
-    static_assert(sizeof(files) / sizeof(files[0]) == sizeof(bytes) / sizeof(bytes[0]), "the shore's two, and every place's");
-    for (int i = 0; i < (int)(sizeof(files) / sizeof(files[0])); ++i) {
-        std::ifstream f(dir + files[i].first, std::ios::binary);
-        bytes[i].assign(std::istreambuf_iterator<char>(f), {});
-        const bool read = shelf.count < cap::kBackdrops && gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), shelf.bd[shelf.count]);
-        ok(read, std::string(files[i].first) + " is a stored picture");
-        if (read) shelf.world[shelf.count++] = (core::UnitId)files[i].second;
-    }
-    return shelf;
-}
-
 using Shot = std::vector<uint16_t>;
 Shot shot(Rig& r, size_t* used = nullptr) {
     static uint8_t arena[gfx::kFrameArenaBytes];
@@ -523,7 +499,6 @@ int differ(const Shot& a, const Shot& b, int x0 = 0, int y0 = 60, int x1 = gfx::
 void toFinds(Rig& r) { r.key(Key::Info); for (int i = 0; i < 3 && !r.ui->onFinds(); ++i) r.key(Key::Right); }
 std::unique_ptr<Rig> opened(const std::string& file) {   // FINDS on screen, with what `file` says found
     auto r = std::make_unique<Rig>();
-    views::setBackdrops(&withPlaces());
     r->sv.finds = file;
     r->ui->readControllers();
     toFinds(*r);
@@ -646,7 +621,6 @@ void thePage() {
     for (int p = 0; p < (int)FindPlace::Count; ++p) aPlace(p);
     {   // told while the page is closed: it comes up when the page is opened
         auto r = plain();
-        views::setBackdrops(&withPlaces());
         does(*r, BUOY);
         bars(*r, 5);
         ok(foundIn(*r) == std::set<int>{BUOY}, "the buoy is found");
@@ -662,7 +636,6 @@ void thePage() {
         r->ui->turn(0, -1); r->ui->turn(0, 1);
         ok(page.shown(BUOY, r->sv.now) == 1.0f, "once");
     }
-    views::setBackdrops(&testBackdrops());
 }
 
 }  // namespace

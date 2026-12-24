@@ -386,6 +386,16 @@ int Ui::glowStep(int lane) const {
     return at && age < (uint32_t)(kGlowSteps * kGlowMs) ? kGlowSteps - (int)age / kGlowMs : 0;
 }
 
+#if DBOY_RIDE
+uint8_t Ui::worldLoud(int slot) const {
+    constexpr uint32_t kLoudMs = 250;
+    uint32_t since = kLoudMs;
+    for (int li = 0; li < kLanes; ++li)
+        if (const uint32_t at = tp_.hitAtMs[li]; at && rideOf(pattern().lanes[li]) == slot + 1 && clock_.nowMs() - at < since) since = clock_.nowMs() - at;
+    return (uint8_t)((kLoudMs - since) * 255 / kLoudMs);
+}
+#endif
+
 uint32_t Ui::glowSteps() const {
     uint32_t all = 0;
     for (int li = 0; li < kLanes; ++li) all |= (uint32_t)glowStep(li) << (2 * li);

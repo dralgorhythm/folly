@@ -154,8 +154,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.delay.tape | 3228 | the same on TAPE: wow, flutter and the soft clip in the loop |
 | fx.lane.delay.lores | 3097 | the same on LORES: held samples and steps in the loop |
 | fx.lane.room | 4122 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
-| fx.lane.chorus | 2820 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
-| fx.lane.chorus.flanger | 2775 | the same on FLANGER |
+| fx.lane.chorus | 2758 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
+| fx.lane.chorus.flanger | 2713 | the same on FLANGER |
 | fx.lane.crush | 2442 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.phaser | 4288 | PHASER in stereo: six all-passes a side at a corner that glides over the block, FEEDBACK, TONE |
 | fx.lane.stutter | 2949 | STUTTER in stereo while a catch repeats |
