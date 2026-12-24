@@ -11,7 +11,7 @@
 4. A kit with a break (SHED BREAK): SLICES, the loop's page, while its lane is aboard, then the depot's page with a door held at 1/8 and at 1/32
 5. Two doors held at 1/32 for a minute with FILL over the last bars, SHUNT and TURNED all the way up. Then ABOARD off, lane by lane
 
-**Pass:** no block comes late and `overruns` stays as it was. The tram that comes out is the beat you hear, and the page moves smoothly. A door answers at once, a key a little late still plays from its line, and let go the song is where it would have been. No hit is doubled or lost. With nobody aboard the song is as it was
+**Pass:** no block comes late and `overruns` stays as it was. The tram that comes out is the beat you hear, and the page moves smoothly. A door answers at once, a key a little late still plays from its line (a whole break is back in time with the next step), and let go the song is where it would have been. No hit is doubled or lost. With nobody aboard the song is as it was
 
 Counted with CI's compiler, option on (rows for the ledger when the switch is on, their ceilings the count plus 3%): `world.switchyard` 170 instructions a tick on average, `world.switchyard.turned` 5,760 at worst (a knob turned on a beat line, every pair swapping), `seq.step.ride` 16,617 (`seq.step`'s scene, all ten lanes riding), `seq.step.ride.fill` 23,136, and `seq.ride.again` 26,703 (a line played again for a key that came a little late: in a block with no step and no World's tick). FLASH: 11,196 B, whole breaks in it.
 
