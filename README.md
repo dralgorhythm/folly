@@ -1,6 +1,6 @@
 # Folly
 
-Free firmware for the Randomwaves Drumboy Pro, based on Nemesis by Ulf Sandfrost, with a web version that runs the same code in a browser. Beta 2.
+Free firmware for the Randomwaves Drumboy Pro, based on Nemesis by Ulf Sandfrost, with a web version that runs the same code in a browser.
 
 Folly is an independent project, not made or supported by Randomwaves.
 

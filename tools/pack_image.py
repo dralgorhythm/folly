@@ -39,6 +39,10 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^board::Card::(indexSamples|loadPhrases)\(", "how qsort compares two: called back before it returns"),
     (r"^(app::Temp::Edit )?app::(KnobHand|Temp|Ui)::\w+[(<]|^app::(buildFactorySamples|folderFingerprint|presetsOpen)\(", "called back before the function that hands it on returns"),
 ]
+SOUND_CALLED = (r"^engines::.*::(kDesc|kRun)$|^fx::lane::k(Delay|Phaser|Resonator|Stutter)$|^audio::(Sampler::kRender$|VoicePool::victim\(|EngineLanes::start\()|^vtable for audio::EngineLanes::Lane$"
+                # an engine, an effect or a voice, and only to what platform/packed_sound.ld packs: the sound's own interrupt calls it, which starts after the
+                # unpacking, and the main loop. reached() fails when another interrupt calls through a pointer nobody has named
+                )
 
 
 def symbols(elf):
@@ -105,23 +109,38 @@ def itcm_early(elf):
     return found
 
 
+SOUND = stack_check.AHEAD + r"|^DMA1_Stream2_IRQHandler$|^HAL_I2SEx_TxRx(Half)?CpltCallback$"   # the sound's own interrupts: nothing starts them before the unpacking (itcm_early).
+        # (HAL_I2S_IRQHandler, the SPI's own, can end in the same callback through ST's pointer; what arms it is the same HAL_I2SEx_ call)
+ST_CALLS = r"^HAL_(DMA_IRQHandler|DMA_Abort_IT|I2C_EV_IRQHandler|I2S_IRQHandler|UART_IRQHandler)$|^I2C_ITError$"   # ST's drivers: their own callbacks, set by the HAL
+
+
 def reached(elf):
-    """([an interrupt's way into the packed code], [(function an interrupt runs, the packed table it names, itself or through a table in flash)])"""
+    """([an interrupt's way into the packed code it may not run], [the way to a call through a pointer that nobody has named], [(function an interrupt runs, the packed table it names, itself or through a table in flash)]).
+    The sound's own interrupts may run what platform/packed_sound*.ld packs, and nothing else of it; the others none."""
     image = stack_check.Image(elf)
     image.link()
     at = symbols(elf)
     packed = lambda a: at["_spacked"] <= a < at["_epacked"]
-    way = {f: (n,) for f, n in image.name.items() if re.search(EARLY, n)} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
-    todo, code = list(way), []
-    while todo:
-        f = todo.pop()
-        for t in image.calls[f]:
-            if t in image.name and t not in way:
-                way[t] = way[f] + (image.name[t],)
-                if packed(t):
-                    code.append(way[t])
-                else:
-                    todo.append(t)
+    sounds = lambda a: at["_spacked_sound"] <= a < at["_epacked_sound"]
+    way, code = {}, []
+
+    def follow(roots, may):
+        todo = [f for f in roots if f not in way]
+        way.update((f, roots[f]) for f in todo)
+        while todo:
+            f = todo.pop()
+            for t in image.calls[f]:
+                if t in image.name and t not in way:
+                    way[t] = way[f] + (image.name[t],)
+                    if packed(t) and not may(t):
+                        code.append(way[t])
+                    else:
+                        todo.append(t)
+    early = {f: (n,) for f, n in image.name.items() if re.search(EARLY, n)} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
+    follow({f: w for f, w in early.items() if not re.search(SOUND, image.name[f])}, lambda t: False)   # (first: what these reach, the sound may not excuse)
+    known = "|".join([ST_CALLS] + [who for who, _ in stack_check.CALLS])
+    blind = [w for f, w in way.items() if f in image.pointer and not re.search(known, image.name[f])]
+    follow(early, sounds)
     table = {a: n for n, a in at.items() if packed(a) and n != "_spacked"}   # (a text has no name of its own: an interrupt may hold a pointer to one)
     held = tables(elf)
     found, seen = set(), set()
@@ -133,11 +152,11 @@ def reached(elf):
         elif (f, a) not in seen:
             seen.add((f, a))
             todo += [(f, b) for b in held.get(a, ())]
-    return code, sorted(found)
+    return code, blind, sorted(found)
 
 
 def handed(elf):
-    """{what holds the address of a packed function (a table, a virtual table, a function that hands it on): the first such function}"""
+    """{what holds the address of a packed function (a table, a virtual table, a function that hands it on): every such function}"""
     at, image, packed = symbols(elf), open(os.path.splitext(elf)[0] + ".bin", "rb").read(), content(elf)
     parts = (at["g_pfnVectors"], image), (at["_sdata"], image[at["_sidata"] - at["g_pfnVectors"]:][:at["_edata"] - at["_sdata"]]), (at["_siitcm"], packed)
     lines = subprocess.run(["arm-none-eabi-readelf", "-sWC", elf], capture_output=True, text=True, check=True).stdout.splitlines()
@@ -151,7 +170,7 @@ def handed(elf):
     found = {}
     for n, v in holds:
         if v in function and at["_spacked"] <= v < at["_epacked"]:
-            found.setdefault(n, function[v])
+            found.setdefault(n, {})[v] = function[v]
     return found
 
 
@@ -278,15 +297,22 @@ def check(elf):
     if early:
         print("Take it out of firmware/platform/itcm_functions.ld, or call it after memory::unpack().")
         return 1
-    code, read = reached(elf)
+    code, blind, read = reached(elf)
     for way in code:
         print("FAIL packed code is reached by an interrupt, or before it is unpacked: " + " -> ".join(n[:60] for n in way))
     for f, t in read:
         print(f"FAIL a packed table is read by an interrupt, or before it is unpacked: {f[:90]} names {t}")
+    for way in blind:
+        print("FAIL an interrupt that is not the sound's, or what runs before the unpacking, calls through a pointer, and nobody has said whom: " + " -> ".join(n[:60] for n in way))
+    if blind:
+        print("Say whom it can call in CALLS (tools/stack_check.py), so that the way is followed.")
+        return 1
     if code or read:
         print("Take it out of .packed (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_*.ld).")
         return 1
-    unasked = [(n, f) for n, f in sorted(handed(elf).items()) if not any(re.search(who, n) for who, _ in CALLED)]
+    sounds = lambda a: at["_spacked_sound"] <= a < at["_epacked_sound"]
+    unasked = [(n, f) for n, fs in sorted(handed(elf).items()) if not any(re.search(who, n) for who, _ in CALLED)
+               for v, f in fs.items() if not (sounds(v) and re.search(SOUND_CALLED, n))]
     for n, f in unasked:
         print(f"FAIL packed code is called through a pointer, by nobody knows whom: {n[:90]} holds {f[:90]}")
     if unasked:

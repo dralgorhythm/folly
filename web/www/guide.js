@@ -1,28 +1,38 @@
 "use strict";
-// The start page's films and sounds: nothing plays until it is tapped, and one thing plays at a time.
+// The start page's films and sounds: nothing sounds until it is tapped, and one thing sounds at a time.
+// Two screens (.moves) run without their sound while they are in sight, and not at all for someone who asks for less motion.
 (() => {
   const all = (q, e = document) => [...e.querySelectorAll(q)];
   const sound = new Audio();
   let lit = null;   // the engine that is sounding
   const hush = () => { lit?.classList.remove("on"); lit = null; };
   sound.onpause = sound.onended = hush;
+  const still = matchMedia("(prefers-reduced-motion: reduce)"), seen = new Set();
+  const load = (v) => { if (!v.src) v.src = v.dataset.src; };
+  const roll = (v) => { load(v); v.play().catch(() => {}); };
+  function quiet(v) {   // no sound from this one: a moving screen goes on without it
+    if (!v.matches(".moves")) return v.pause();
+    v.muted = v.loop = true;
+    if (still.matches || !seen.has(v)) v.pause();
+  }
 
   function engine(tile) {
     const again = lit === tile;
     sound.pause();
     hush();
     if (again) return;
-    all("video").forEach((v) => v.pause());
+    all("video").forEach(quiet);
     lit = tile;
     tile.classList.add("on");
     sound.src = tile.dataset.a;
     sound.play().catch(hush);
   }
   function film(video) {
-    if (!video.paused) return video.pause();
-    all("video").forEach((v) => v !== video && v.pause());
+    if (!video.paused && !video.muted) return video.pause();
+    all("video").forEach((v) => v !== video && quiet(v));
     sound.pause();
-    if (!video.src) video.src = video.dataset.src;
+    load(video);
+    if (video.muted) { video.currentTime = 0; video.muted = video.loop = false; }   // from the start, once
     const lesson = video.closest(".les");   // a lesson opens to its whole width, with its steps
     if (lesson) {
       all(".les.open").forEach((l) => l !== lesson && l.classList.remove("open"));
@@ -33,11 +43,24 @@
     video.play().catch(() => {});
   }
   document.addEventListener("click", (e) => {
-    const pic = e.target.closest("button.pic"), tile = e.target.closest("button.tile");
+    const pic = e.target.closest("button.pic"), tile = e.target.closest("button.tile"), hear = e.target.closest("button.hear");
     if (pic) film(pic.querySelector("video"));
     if (tile) engine(tile);
+    if (hear) film(hear.parentElement.querySelector("video"));
   });
-  for (const v of all("video")) {
+  const eyes = new IntersectionObserver((list) => {
+    for (const { target: v, isIntersecting } of list) {
+      if (isIntersecting) { seen.add(v); if (v.muted && !still.matches) roll(v); }
+      else { seen.delete(v); if (v.muted) v.pause(); }
+    }
+  }, { threshold: 0.5 });
+  for (const v of all("video.moves")) {
+    const button = v.parentElement.querySelector("button.hear");
+    v.onplay = v.onpause = v.onvolumechange = () => button.setAttribute("aria-pressed", String(!v.paused && !v.muted));
+    v.onended = () => { quiet(v); if (seen.has(v) && !still.matches) roll(v); };
+    eyes.observe(v);
+  }
+  for (const v of all(".pic video")) {
     const button = v.closest("button"), steps = v.closest(".les") ? all("li", v.closest(".les")) : [];
     const from = steps.map((s) => +s.dataset.t);
     v.onplay = () => button.setAttribute("aria-pressed", "true");

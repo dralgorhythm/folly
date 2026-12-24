@@ -2137,23 +2137,23 @@ static void testSessionNextBuild(const std::string& card) {
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
 }
 
-// K12: three builds, and last a release to play on. That one writes NEMDIAG.TXT over at every STOP, so the session's log goes by another name first.
-static void testSessionLeavesARelease() {
+// K12, K13: a few builds, and last a release to play on. That one writes NEMDIAG.TXT over at every STOP, so the session's log goes by another name first.
+static void testSessionLeavesARelease(const std::vector<std::string>& builds) {   // as the card holds them: the first from the root, the rest from _next
     baseCard();
     CHECK(boot());
     CHECK(f_mkdir("_next") == FR_OK);
-    for (const char* b : {"K12B", "K12C", "PLAY"}) putText((std::string("_next/Drumboy_Pro_Fw_") + b + ".bin").c_str(), b);
-    putText("NEMRUN.TXT", "K12");
+    for (size_t b = 1; b < builds.size(); ++b) putText(("_next/Drumboy_Pro_Fw_" + builds[b] + ".bin").c_str(), "x");
+    putText("NEMRUN.TXT", builds[0].c_str());
     putText("NEMDIAG.TXT", "");
     std::string log;
     char t[64] = "";
     int index = 0, count = 0;
     bool done = false;
-    for (const char* next : {"K12B\r\n", "K12C\r\n", "PLAY\r\n"}) {
-        CHECK(board::sessionBegin(index, count, done) && diagText() == log);
+    for (size_t b = 1; b < builds.size(); ++b) {
+        CHECK(board::sessionBegin(index, count, done) && diagText() == log && board::sessionId() == builds[b - 1]);
         try { board::sessionFinish(count - 1, "end\r\n", 5); } catch (const Restart&) {}
         log += "end\r\n";
-        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind(next, 0) == 0);
+        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t) == builds[b] + "\r\n");
     }
     CHECK(board::card.readIfPresent("Drumboy_Pro_Fw_PLAY.bin", t, sizeof t));
     CHECK(board::card.readIfPresent("NEMDIAG_CARD.TXT", t, sizeof t) && std::string(t).rfind(log, 0) == 0);
@@ -3095,7 +3095,9 @@ void testCard() {
     testSaves();
     testSessionLog();
     testSessionNextBuild("K11");
-    testSessionLeavesARelease();
+    testSessionLeavesARelease({"K12", "K12B", "K12C", "PLAY"});
+    testSessionLeavesARelease({"K13", "K13B", "K13C", "K13D", "PLAY"});
+    testSessionLeavesARelease({"K13", "K13B", "K13D", "PLAY"});   // a build left off the card
     testDamagedCard();
     testWriteErrors();
     testCardComesBack();

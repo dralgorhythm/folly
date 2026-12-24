@@ -6,8 +6,7 @@ here can be done and undone on your own machine. Only the last section reaches t
 ## Before
 
 1. `main` is green, and the board has run a build of it: `docs/BOARD_TESTING.md`. Only options whose log row there says pass are on.
-2. **The version.** `git grep -nE 'B(ETA|eta) ?2|beta-2'` finds every place that says it: `docs/INSTALL.txt`, `web/manual/manual.md` (front matter), `web/www/site.js`,
-   `web/test/site.mjs`, `tools/make_install_page.py`, `tools/make_site_zip.sh`. Leave the lines about Nemesis beta 2. Then run `tools/make_install_page.py`.
+2. **The version** is `docs/VERSION.txt`, and everything reads it from there. After a change, run `tools/make_install_page.py`.
 3. **The manual.** Take the `draft` line out of `web/manual/manual.md`. `python3 web/tools/make_manual_page.py --release` lists the pictures that have gone stale, and
    `--shots` draws them again. (Words cannot be missing by then: a new knob, message or gesture with none fails its own pull request.)
 4. **The credit's wording** follows how much of the code is still Nemesis's: run the count in `docs/RELEASE_LICENSING.md` (d) again.
@@ -21,8 +20,7 @@ Emscripten at the version in `.github/workflows/ci.yml`, node, Chrome (`CHROME=`
 
 ```sh
 tools/check_all.sh                                                               # everything: host, ARM, WASM, the site in Chrome
-mkdir -p web/www/downloads
-tools/make_install_zip.sh Beta2 web/www/downloads/folly-beta-2-install.zip       # the card's package
+tools/make_install_zip.sh                                                        # the card's package
 emcmake cmake -S web -B build-web && cmake --build build-web -j8                 # the web version
 python3 web/tools/make_data.py                                                   # its presets and wavetables
 tools/make_manual.sh                                                             # the manual as a PDF
@@ -34,7 +32,7 @@ git archive --prefix=folly/ -o folly-source.zip HEAD                            
 ## Check
 
 ```sh
-tools/release_check.py web/www/downloads/folly-beta-2-install.zip folly-website.zip
+tools/release_check.py web/www/downloads/folly-$(cat docs/VERSION.txt)-install.zip folly-website.zip
 ```
 
 It holds both packages to one commit, the bootloader's format, the licences, notices and sample credits, and the name. The image is made the same every time: a second clone, or

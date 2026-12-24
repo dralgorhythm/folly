@@ -35,8 +35,8 @@ h3.sub{margin:34px 0 0}
 .blank{margin-top:14px} .blank svg{max-width:480px}
 .pic{display:block;width:100%}   /* the button is under the screen: all eight knobs stay in sight */
 .pic video,.pic img{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000;border-radius:5px;object-fit:cover}
-.guide .pic .btn{min-height:46px;padding:2px 16px 0 12px;margin:10px 12px 0 0;border:2px solid;font-size:19px;color:inherit;vertical-align:middle}
-.pic .btn svg{width:15px;height:15px;fill:currentColor}
+.guide :is(.pic .btn,.hear){min-height:46px;padding:2px 16px 0 12px;margin:10px 12px 0 0;border:2px solid;font-size:19px;color:inherit;vertical-align:middle}
+.pic .btn svg,.hear svg{width:15px;height:15px;fill:currentColor}
 .guide .pic[aria-pressed=true] .btn{opacity:.55}
 .tell .pic{margin-top:12px}
 .tell div.pic{display:block} .note{display:inline-block;vertical-align:middle;width:calc(100% - 134px);font-size:16px;line-height:1.3;margin-top:10px}
@@ -55,7 +55,7 @@ h3.sub{margin:34px 0 0}
 .guide button.tile{line-height:1.22;padding:4px 0 6px;border:2px solid transparent;border-radius:var(--edge);text-align:center}
 button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
 .guide button.tile.on{border-color:var(--red);color:var(--red)}
-.next{opacity:.8}
+.next{color:inherit;text-decoration:none} .next svg{opacity:.8} :is(.next,.open) span{text-decoration:underline;text-underline-offset:3px}
 .cards{display:grid;gap:14px;margin-top:16px}
 .card{display:grid;grid-template-columns:72px 1fr;gap:0 16px} .card.own div{display:contents}
 .cd{width:100%;max-width:150px;grid-row:1/3} .card b{align-self:end}
@@ -67,7 +67,7 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 .pack p{display:flex;justify-content:space-between;gap:8px;line-height:1.7;font-size:calc(17px*var(--k,1));white-space:nowrap}
 .pack i{font-style:normal;color:var(--soft)}
 .pack.open h4{border-bottom-style:dashed;color:var(--soft)}
-.pack.open{grid-column:1/-1}
+.pack.open{grid-column:1/-1;color:inherit;text-decoration:none}
 
 /* lists: a name in the hand, and what it is */
 /* down the page: the way of a sound is a line in the margin, thin for one lane and broad for all ten */
@@ -87,17 +87,15 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 .guide .in.joined{padding-top:12px;background:linear-gradient(#2f8d88,#2f8d88) 8.9px 0/4.2px 13px no-repeat}
 .sea{width:calc(100% + 48px);max-width:600px;margin:-2px 0 0 -28px}
 .eight{max-width:600px;margin-top:14px;display:grid;gap:12px}
-.eight img{display:block;width:100%;height:auto;border-radius:5px}
+.eight :is(img,video){display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:5px} .guide .hear{justify-self:start;margin:0;font-family:var(--hand)} .guide .hear[aria-pressed=true]{opacity:.55}
 .eight ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,minmax(min-content,1fr));gap:0 8px}
 .eight li{text-align:center}
-.eight svg{width:100%;max-width:76px;height:42px;margin:0 auto 4px}
+.eight li svg{width:100%;max-width:76px;height:42px;margin:0 auto 4px}
 .eight b{display:block;font:400 calc(16px*var(--k,1))/1.1 var(--hand)}
 
-.grow{background:var(--sun);margin-top:46px;padding:38px 0 40px}
 .rows{margin-top:16px;border-top:2px solid}
 .rows div{padding:8px 0;align-items:baseline;border-bottom:1.5px solid var(--line);display:grid;grid-template-columns:7.2em 1fr;gap:2px 12px}
 .rows b{font:400 22px/1.2 var(--hand)}
-.rows b i{font:400 17px/1.3 var(--read);opacity:.8;margin-left:.2em}
 .nums{margin-top:12px;max-width:36em}
 .nums p{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1.5px solid var(--line)}
 .nums b{font:600 18px/1.5 var(--read);text-align:right;white-space:nowrap}

@@ -34,7 +34,6 @@ body.site .menubar{width:100%}
 .menubar nav{display:flex;gap:0 18px}
 .menubar nav a:hover{text-decoration:underline}
 .menubar nav a[aria-current=page]{text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2.5px;text-underline-offset:5px}
-.menubar .aside{margin-left:auto;font-size:16px;color:var(--soft)}
 
 .in,.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
 .wrap{padding-bottom:56px}
@@ -54,7 +53,7 @@ a.btn.go:hover,button.btn.go:hover{background:var(--blue);border-color:var(--blu
 .box.warn{background:var(--sun);max-width:none;margin-left:-20px;margin-right:-20px;padding:20px}
 .box.warn>*{max-width:42em}
 .steps{margin:0 0 12px;padding-left:26px}
-.steps li{margin:0 0 8px;padding-left:4px}
+.steps li{margin:0 0 8px;padding-left:4px;overflow-wrap:anywhere}
 .steps li::marker{font-weight:600;color:var(--red)}
 
 .foot{padding:40px 0 26px;font-size:16px;line-height:24px} .foot p{max-width:44em}
@@ -76,7 +75,7 @@ body.tool .strip .kept{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto
 @media (max-width:640px){
   h1{font-size:44px}
   .menubar{padding:6px 20px 0;gap:0;font-size:calc(18px*var(--k,1))}
-  .menubar .logo,.menubar .aside{display:none}
+  .menubar .logo{display:none}
   .menubar nav{flex:1;justify-content:space-between;gap:0}
 }
 @media (min-width:920px){ h2{font-size:46px} }

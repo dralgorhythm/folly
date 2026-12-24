@@ -154,6 +154,17 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // interrupt, which then copies it at the note's start instead of building it there. A patch is used only if the note's locks and the
     // sound's generation (Resolver) are still what it was built from; anything else builds in the interrupt as before and counts as late.
     void prebuild();
+    // main loop, once a pass, after what the pass turned: the sounds and effects it moved are named to the interrupt, which then compares nothing for
+    // kWatchHolds blocks. Without it the interrupt looks for itself, a few sounds a block (findMoved).
+    void watch();
+    // (tests, after a block: what moved in it that the next block will not look at, a bit a sound; and Resolver::kFx for effects that this one should have
+    // played already)
+    uint32_t unnamed() const {
+        const bool all = wasStep_ || found_ || syncAll_ || res_.laid() || nev_ > 0 || binding_ > 0 || tp_->temp.spread || tp_->temp.gliding;
+        const uint32_t m = fxHoldReq_ ? res_.moved() & ~Resolver::kFx : res_.moved();
+        return all ? m & Resolver::kFx : m & ~((told_ | tp_->knobs.touched) & ~Resolver::kFx);
+    }
+    void lookEverywhere(bool on) { everywhere_ = on; }   // (tests: every sound compared in every block, for what the short way must sound like)
     struct AheadCounts { uint32_t used = 0, late = 0; };   // locked starts that took a prebuilt patch / built their own in the interrupt
     const AheadCounts& aheadCounts() const { return ahead_; }
 
@@ -290,13 +301,14 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t slotMoved_[cap::kLanes] = {};   // what of a lane's effects a mover holds off its knob (MoverSum::slots)
     uint8_t slotOpened_[cap::kLanes] = {};   // the records whose WET a mover opens (app::opensSlots)
     uint32_t slotsMoved_ = 0;   // lanes whose slots were set since syncParts last costed them (a bit each)
+    void findMoved();   // beginBlock: which sounds the block has to work out again
     void syncParts();
     void laySlots();
     uint32_t panAfter_ = 0;   // lanes panned at their fader, after their own effects (EngineLanes::panAfter)
     uint32_t slotsOff_ = 0;   // Ground::laneFxOff of the Ground that plays, as laid
     uint8_t offOf(int lane) const { return (uint8_t)(slotsOff_ >> (lane * cap::kLaneFx) & ((1u << cap::kLaneFx) - 1)); }
     void setLaneFx(int lane, const fx::lane::Settings& s) { if (memcmp(&s, &fx_.lanes().settings(lane), sizeof s)) { fx_.setLane(lane, s); slotsMoved_ |= 1u << lane; } }
-    int slotTurn_ = 0;   // the lane whose slots were looked at last
+    uint32_t slotsDue_ = 0;   // the lanes whose slots or movers moved, for laySlots (a bit each)
     int allocNote(int part, int midi, bool live);   // a slot, or -1
     bool queue(const Ev& e);
     void startLaneNote(const Ev& e);
@@ -363,6 +375,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t laneGen_[app::kSounds] = {};   // moves when a sound's values or the banks move: its lane recompiles
     MoverHost movers_;                      // each lane's four movers (W100), once a block: into its ModIn, its COLOUR and its sampler
     uint32_t parted_ = 0;                   // the lanes with a note that goes its own way (EngineLanes::partNotes)
+    uint32_t movable_ = 0;                  // the lanes with a mover set (a bit each)
     uint32_t moving_ = 0;                   // the lanes they moved in the last block
     core::Tick moverTick_ = 0;              // where the song was: a stopped song's waves hang there
     float moverPart_ = 0.0f;
@@ -411,7 +424,13 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int laneWait_ = 0;               // blocks the governor's next detail rung has waited for room
     bool wasStep_ = true;            // the last block had a step line in it (syncParts)
     bool lookedAhead_ = false;       // the last block looked at every sound for the line in this one
-    bool found_ = false;             // it found a sound moved that nobody had told it of (syncParts)
+    bool everywhere_ = false;        // lookEverywhere
+    bool found_ = false;             // it found a sound moved that nobody had told it of
+    bool looked_ = true, landed_ = false;   // findMoved: this block has sounds to go through; another song or kit came in
+    uint32_t moved_ = 0;             // ... the sounds that moved (a bit each)
+    static constexpr uint8_t kWatchHolds = 32;   // blocks: 23 ms, a slow pass of the main loop
+    volatile uint8_t watched_ = 0;   // blocks until the interrupt looks for itself again
+    volatile uint32_t told_ = 0;     // watch(): the sounds to look at, and Resolver::kFx
     int seenGoal_ = -1;              // the level the effects were last thinned to
     static constexpr int kBinding = 2;   // blocks a note waits when its step line changed the sounds
     int binding_ = 0;
@@ -458,7 +477,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint8_t seenAmp_[app::kSounds];
     uint8_t seenHeld_ = 0;   // the amp slots' binding the descriptions were made with (Project::ampHeld)
     cost::PartDesc desc_[app::kSounds];
-    uint8_t seenFx_ = 0xFF, seenIdle_ = 0xFF;
+    uint8_t seenFx_ = 0xFF;
+    uint32_t seenIdle_ = ~0u;   // (a bit a sound: ten do not fit a byte, and the ladder was gone over in every block of a song with an idle ninth or tenth)
     int seenLevel_ = -1;
     uint32_t colourLaid_[app::kSounds] = {};   // the COLOUR parameters a step's lock holds on each sound now (bit: colour::Param)
     void recolour();

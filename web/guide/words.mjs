@@ -37,7 +37,7 @@ export const laneEffects = {
 };
 
 // The pages whose eight knobs are on the page: the screen between them, or none (the names are docs/CONTROLS.md's)
-export const knobs = { COLOUR: "colour", MIX: "mix_demo", "KNOBS HELD": "" };
+export const knobs = { COLOUR: "colour", MIX: "mix_demo", "KNOBS HELD": "" };   // (and web/film/page-NAME.film moves it)
 
 // Four cards that have a drawing, by the names they carry
 export const cards = {

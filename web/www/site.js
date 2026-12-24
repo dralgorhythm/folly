@@ -6,7 +6,7 @@
   const here = stem(location.pathname.split("/").pop() || "index");
   const bar = document.getElementById("bar");
   if (bar) bar.innerHTML = `<a class="logo" href="index.html">Folly</a><nav aria-label="Pages">` +
-    PAGES.map(([href, label]) => `<a href="${href}"${stem(href) === here ? ' aria-current="page"' : ""}>${label}</a>`).join("") + `</nav><span class="aside">Beta 2</span>`;
+    PAGES.map(([href, label]) => `<a href="${href}"${stem(href) === here ? ' aria-current="page"' : ""}>${label}</a>`).join("") + `</nav>`;
 
   // A phone set to larger text makes every word wider inside an app, whatever the page asks for. Reading text may grow; a label in a drawing, a name in a
   // column and this line have a place to fit in, so they keep their size: --k is what undoes it. (664.7 is how wide RESONATOR is in 100 px Mansalva.)

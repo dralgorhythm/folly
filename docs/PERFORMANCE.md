@@ -159,14 +159,24 @@ picture of a page took what was estimated (0.99 of it at the middle), and up to 
 
 What lies above the floor is all there is to spend, and the floor is not a store for features: it keeps a card build linking, and that build is the real limit (the table).
 On 2026-12-23 about 16 KB lay above it, meant for building in the 446 sounds that need no sample (#1550, 16.7 KB packed). That room has been spent since, on songs and
-faster code, so those sounds stay on the card until something makes new room. A card that passes frees almost none: the last packing option is worth about 3 KB. New room is
-looked for in this order, none of it with a number yet (#1176): what a card build adds for itself, what is in flash twice, then which content is built in and which is on the card.
-Compiling the sound's code smaller is the last resort: 74 KB for 13.6% more cycles (counted). How much a pull request may add
+faster code, so those sounds stay on the card until something makes new room. There is
+one copy of nearly everything (256 B of identical functions, counted), and the built-in songs, kits and texts are only 28 KB packed, so neither is a way out. What is left
+costs load. Bytes are counted, load is modelled over the 33 songs of `tools/board_cost.py`, in points of a block; *cold* is the same with an empty instruction cache at every
+block (`--cold`), and the board lies between the two (1be0264c; the last row fa6d2847; the first counts the constants behind the code as read from SDRAM too, the second does not yet, so it is a little low):
+
+| Way | Back | Mean | Mean, cold | Dearest block, average | State |
+|---|---:|---:|---:|---:|---|
+| A third of the sound's code packed and run from SDRAM (`DBOY_PACKED_SOUND`) | 46.6 KB | +0.5 | +1.1 | +1.3, cold +2.0 | built, off, waits for K13 (`board_checks/packed-sound.md`) |
+| The rest of the sound's code the same way | about 63 KB | +0.6 | +6.3 | +5.6, cold +13.4 | not built: K13's price decides. Static constructors, the scale tables and the SDRAM left stand in the way |
+| All of the sound's code at `-Os` instead | 65.9 KB | +3.8 | not run | +6.0 | the other way to the rest, if K13 says that code from SDRAM is dear |
+
+With AMP, ROOM and DELAY on four lanes of nine dense songs the first way costs 2.8 points of the mean, cold. Copying COLOUR, the lanes' code and their faders to RAM_D1 instead
+of running them from SDRAM saves at most half a point for 20 KB of it (modelled), so it is not done. How much a pull request may add
 now is in the issue labelled `queue`.
 
 ## Room that nobody uses yet
 
-- **256 KB of SDRAM.** The packed code has 1 MB to itself and fills two thirds. The chip can switch off eighths of that region, so the last two could go to the samples. Planned after card K12 (#1597).
+- **256 KB of SDRAM.** The packed code has 1 MB to itself and fills two thirds. The chip can switch off eighths of that region, so the last two could go to the samples, or the last one with `DBOY_PACKED_SOUND` on (#1597).
 - **RAM_D3, 16 KB, and 13 KB of RAM_D2.** Neither is cached, so they suit small buffers and not sound. DMA1 and 2 reach both, the CPU only at the bus clock.
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 

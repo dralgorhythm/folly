@@ -93,6 +93,7 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
     int deepest = 0;
     for (int b = 0; b < blocks; ++b) {
         if (b == kWarm) { was = in->sectionCycles(); fxWas = in->effects().cycles(); }
+        in->watch();
         in->prebuild();
         boardMark();
         const uint32_t from = boardClock();
