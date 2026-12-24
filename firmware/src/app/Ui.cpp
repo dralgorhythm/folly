@@ -1462,6 +1462,7 @@ void Ui::pasteKey() {
             for (int l = 0; l < kLanes; ++l) if (got.took >> l & 1) laneSoundGoes(tp_, l);
             tp_.cards.rebase(pj_);
         }
+        groundCame(i);
         if (!got.phrases) say(Toast::PhraseTableFull);
         else if (!got.effects) say(Toast::PastedEffectsFull);
         else if (got.other) say(Toast::PastedSoundsDiffer);

@@ -133,7 +133,12 @@ void does(Rig& r, int row) {
         case WASHING: makeSound(r.sound(0), core::unit::String, engines::paramsOf); break;
         case RUG: toWorld(r, 0, 0, core::unit::Loom); break;
         case LUCKY_DIP: toWorld(r, 0, 0, core::unit::Tombola); break;
-        case OWL: r.st(1, 0).flags = kStepOn; r.lane(1).len = 12; break;
+        case OWL:
+            toWorld(r, 0, 0, core::unit::Owls);
+            for (uint8_t& k : r.pj->grounds[0].worlds[0].knobs) k = 60;
+            r.pj->grounds[0].worlds[0].hear = 1;
+            r.st(1, 0).flags = kStepOn;
+            break;   // (it answers what another lane plays)
         case SWING: r.key(Key::Lane); r.ui->turn(1, 3); bars(r, 0.2); r.key(Key::SongK); bars(r, 0.2); r.shiftKey(Key::SongK); break;
         case FIREFLIES: toWorld(r, 0, 0, core::unit::Fireflies); break;
         case TENT:
@@ -153,7 +158,7 @@ void does(Rig& r, int row) {
             toWorld(r, 0, 0, core::unit::Fireflies);
             r.pj->grounds[0].worlds[0].mischief = 110;
             break;
-        case FROG: makeSound(r.sound(1), core::unit::Drum, engines::paramsOf); r.st(1, 0).flags = kStepOn; break;
+        case FROG: r.st(1, 0).flags = kStepOn; r.lane(1).len = 12; break;
         case FOX:
             r.pj->scale = 1;
             r.lane(0).pitch = (uint8_t)Follow::Chord;
@@ -266,6 +271,56 @@ void notForNothing() {
         does(*r, TURTLE);
         bars(*r, 5);
         ok(foundIn(*r).empty(), "CHORUS on sixteenths is not the slow thing");
+    }
+    {   // CHORUS on the FX page is the lane's own: as good as the shared one, and as deaf to a busy part
+        for (const bool busy : {false, true}) {
+            auto r = plain();
+            if (busy) for (int i = 0; i < 16; ++i) r->st(0, i).flags = kStepOn;
+            r->sound(0).slots.rec[1].effect = core::unit::LaneChorus;
+            r->sound(0).slots.rec[1].v[fx::lane::WET] = 500;
+            bars(*r, 5);
+            const std::set<int> got = foundIn(*r);
+            ok(got == (busy ? std::set<int>{} : std::set<int>{TURTLE}), std::string("a lane's own CHORUS on ") + (busy ? "sixteenths finds nothing: " : "a slow part is the turtle: ") + names(got));
+        }
+    }
+    {   // a Ground the machine wrote from one that came with the song: nothing in it is the player's
+        for (const char* const how : {"COPY", "PASTE", "KEEP THAT", "CHORUS", "BREAKDOWN", "DROP", "BRIDGE"}) {
+            auto r = plain();
+            toWorld(*r, 0, 0, core::unit::Fireflies);
+            toWorld(*r, 1, 1, core::unit::Loom);
+            for (int i = 0; i < 16; i += 4) r->st(2, i).flags = r->st(3, i).flags = kStepOn;
+            r->pj->grounds[0].prog.slots[0].flags = kSlotBorrow;
+            r->ui->startedOn({(int16_t)kNoSlot, false});
+            bars(*r, r->pj->grounds[0].bars * 2 + 1);
+            ok(foundIn(*r).empty(), std::string("the song finds nothing before ") + how);
+            bars(*r, r->pj->grounds[0].bars * 2 + 1);
+            const std::string what = how;
+            if (what == "COPY") r->shiftKey(Key::Right);
+            else if (what == "PASTE") {
+                r->shiftKey(Key::Copy);
+                r->key(Key::Stop);
+                r->tp.pat = 5;
+                r->shiftKey(Key::Paste);
+            } else {
+                r->key(Key::Glob);
+                r->key(Key::Right);
+                if (what == "KEEP THAT") r->key(Key::Add);
+                else {
+                    for (int i = 0; i < 60; ++i) r->ui->turn(3, -1);
+                    for (int i = 0; i < 4 && std::string(kNextPartNames[i]) != what; ++i) r->ui->turn(3, 1);
+                    r->shiftKey(Key::Ok);
+                }
+            }
+            int to = -1;
+            for (int g = 1; g < cap::kGrounds; ++g) if (!groundEmpty(*r->pj, r->pj->grounds[g])) to = g;
+            ok(to > 0, what + " made a Ground: " + toast(*r));
+            r->key(Key::Lane);
+            r->key(Key::Stop);
+            r->tp.pat = to;
+            bars(*r, 8);
+            const std::set<int> got = foundIn(*r);
+            ok(got.empty(), "a Ground made by " + what + " finds nothing, got " + names(got));
+        }
     }
     {   // TEMP tapped, or one knob
         auto r = plain();
@@ -408,6 +463,12 @@ void theTable() {
     for (const FindRow& r : kFindRows) {
         ok(ids.insert(r.id).second && r.id > 0, std::string(r.name) + " has its own id");
         ok((int)strlen(r.hint) <= kHintMax, std::string(r.name) + "'s hint fits");
+        bool there = !r.page;
+        for (int v = 0; r.page && v < kViewCount; ++v) {
+            there = there || !strcmp(kViews[v].name, r.page);
+            for (int f = 0; f < facesOf(kViews[v].place, core::unit::Prism); ++f) there = there || !strcmp(faceOf(kViews[v].place, core::unit::Prism, f).name, r.page);
+        }
+        ok(there, std::string(r.name) + " names a page there is: " + (r.page ? r.page : ""));
     }
 }
 
