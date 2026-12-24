@@ -53,7 +53,7 @@
        {"role": "lead", "sample": "SHED VOX/Chip Ah.wav", "voices": 2, "colour": {"DELAY": 200, "LOUD": 16, "DRIFT": 350}, "level": -102, "slots": [{"fx": "CRUSH", "preset": "PHONE LINE"}]},
        {"role": "bass", "preset": 787, "colour": {"DUCK": 500, "LOUD": 13, "DRIFT": 250}, "level": -71},
        {"role": "perc", "sample": "SHED VOX/Stutter Go.wav", "colour": {"DELAY": 250, "LOUD": 17, "DRIFT": 250}, "level": -170},
-       {"role": "perc", "sample": "SHED BREAK/Flat Run 136.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 45}, "colour": {"DUCK": 400, "LOUD": 19, "DRIFT": 250}, "level": 24}]},
+       {"role": "perc", "sample": "VAULT BREAK/Lucky Ticket 120.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 45}, "colour": {"DUCK": 400, "LOUD": 19, "DRIFT": 250}, "level": 12}]},
     {"name": "GHOST CLUB", "group": "CLUB", "starter": "S08", "about": "a club with nobody in it: pressure kick, crowd stabs, one small voice on top, a radio left on",
      "fx": {"DELAY": {"MODEL": "LORES", "CHARACTER": 35, "MODE": "1/8.", "FEEDBACK": 45}, "REVERB": {"DECAY": 1.4, "DAMP": 11000, "LOW CUT": 250}, "COMP": {"DUCK REL": 200}},
      "sounds": [
@@ -66,7 +66,7 @@
        {"role": "perc", "sample": "SHED VOX/Radio Up.wav", "colour": {"DELAY": 300, "LOUD": 15, "DRIFT": 250}, "level": -161},
        {"role": "chord", "sample": "SHED VOX/Hyper Stack.wav", "voices": 3, "colour": {"DUCK": 600, "REVERB": 200, "LOUD": 13, "DRIFT": 200}, "level": -147},
        {"role": "perc", "preset": 225, "colour": {"DELAY": 250, "LOUD": 15, "DRIFT": 500}, "level": -184},
-       {"role": "perc", "sample": "SHED BREAK/Flat Run 136.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 45}, "colour": {"DUCK": 500, "LOUD": 19, "DRIFT": 250}, "level": 28}]},
+       {"role": "perc", "sample": "VAULT BREAK/Late Bus 132.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 45}, "colour": {"DUCK": 500, "LOUD": 19, "DRIFT": 250}, "level": 11}]},
     {"name": "LAST BUS", "group": "BEATS", "starter": "S10", "about": "dub at the last stop: rain on the roof, drips in the echo, a word slowed until it sings",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 65, "MODE": "1/8.", "FEEDBACK": 60, "TONE": 1800, "LOW CUT": 250}, "REVERB": {"MODEL": "SPRING", "CHARACTER": 60, "DECAY": 2.4}},
      "sounds": [
@@ -105,7 +105,7 @@
        {"role": "chord", "preset": 149, "voices": 3, "colour": {"DELAY": 250, "REVERB": 150, "LOUD": 10, "DRIFT": 300}, "level": -236},
        {"role": "lead", "sample": "SHED VOX/Chip Yes.wav", "colour": {"DELAY": 250, "LOUD": 13, "DRIFT": 300}, "level": -115},
        {"role": "pad", "preset": 473, "voices": 1, "colour": {"REVERB": 300, "DUCK": 600, "LOUD": 13, "DRIFT": 200}, "level": -333},
-       {"role": "perc", "sample": "SHED BREAK/Flat Run 136.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 60}, "level": 20, "colour": {"LOUD": 20, "DRIFT": 250}}]},
+       {"role": "perc", "sample": "VAULT BREAK/Cracked Floor 128.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 60}, "level": 11, "colour": {"LOUD": 20, "DRIFT": 250}}]},
     {"name": "LATE TRAIN", "group": "CLUB", "starter": "S04", "about": "garage: a knocking kick, a clap that is not quite together, a balafon, a voice from the platform",
      "fx": {"DELAY": {"MODEL": "LORES", "CHARACTER": 40, "MODE": "1/8.", "FEEDBACK": 40}, "REVERB": {"MODEL": "ROOM", "CHARACTER": 26, "DECAY": 0.8}, "COMP": {"DUCK REL": 140}, "PUNCH": {"MODEL": "REPEAT"}},
      "sounds": [
