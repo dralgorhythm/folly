@@ -491,7 +491,7 @@ float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voi
 
 DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    return P.hand == kFlute ? 0.5f : 0.6f;
+    return P.hand == kFlute ? 0.58f : 0.68f;
 }
 
 void shed(void*, uint16_t) {}           // nothing in it can go and leave the note
