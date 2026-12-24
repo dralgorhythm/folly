@@ -27,6 +27,9 @@ class WorldSlots {
     void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
 
     // Readings (L6) for LISTEN: latched every world tick, 0..65535 read as 0..1
+#if DBOY_RIDE
+    int ride(int slot, core::Tick t) const { return worlds::ride(slots_[slot].slot, t); }   // (C2 `ride`; the copy TEMP tweaks answers)
+#endif
     uint16_t reading(int slot, int i) const { return slots_[slot].slot.readings[i]; }
     void view(int slot, worlds::SlotView& out) const { worlds::view(slots_[slot].slot, slots_[slot].next, out); }   // (under an AudioHold)
     uint32_t ticks(int slot) const { return slots_[slot].ticks; }

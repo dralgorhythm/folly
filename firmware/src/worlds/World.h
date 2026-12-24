@@ -39,9 +39,18 @@
 //
 // What a row may add for its page (WorldDesc, null or 0 where a world has no use for it): `stop`, the settings of a knob; `glides`, which of
 // those a face sees move between two settings; `why`, the reason a channel is silent, held by its test to be true of every setting.
+//
+// RIDE (additive, staged as DBOY_RIDE). A lane that rides a world reads its own steps in the order the world's `ride` gives: what a step holds
+// (on or off, note, velocity, gate, locks, slice) comes from the step named; conditions, chance, a card's mask and chords stay the clock's.
+//  a. `ride` is pure and integer, proposes no hits, and is called from the audio interrupt with in.heard null.
+//  b. It is asked for a step before the tick that starts it has run, and a step ahead of that: whatever decides step s is in the state by the
+//     last tick of step s - 2. It may answer otherwise when asked again on the line: a step the host read early is not read again.
+//  c. Its slot runs with no lead (QUANTIZE has no say): a state ahead of the transport cannot name the next step.
+//  d. Rule 4 holds: with mischief 0 the answer is a function of (state, knobs, tick).
 #pragma once
 #include <stdint.h>
 
+#include "app/Staged.h"
 #include "core/Capacity.h"
 #include "core/Id.h"
 #include "core/Tick.h"
@@ -149,6 +158,18 @@ struct WorldDesc {
     // Why the channel a player looks at says nothing, in a few words for the page's title, or null: it is silent for a reason the setup holds. Pure
     // (additive to C2). `cycle`: CYCLE in bars, 0 off
     const char* (*why)(const uint8_t* knobs, uint8_t channel, uint8_t cycle) = nullptr;
+#if DBOY_RIDE
+    // Which step a lane that RIDES this world reads at the step starting on in.tick (additive to C2; the rules are above). Null: no lane can ride it.
+    uint8_t   (*ride)(const void* st, const WorldIn& in) = nullptr;
+#endif
 };
+
+// What `ride` answers. The plain order is the step's own place in the two bars and no flag.
+constexpr int     kRideSteps = 2 * cap::kStepsPerBar;   // the window: the lane's current two bars
+constexpr uint8_t kRideStep  = 0x1f;   // the step to read, 0 .. kRideSteps-1 of that window
+constexpr uint8_t kRideBack  = 0x20;   // a sampler plays it backwards (the host does not act on it yet)
+constexpr uint8_t kRideTwice = 0x40;   // it plays again half a step later (not yet)
+constexpr uint8_t kRideHeld  = 0x80;   // nothing on that step: the first set step of its beat instead (not yet)
+static_assert(kRideSteps == kRideStep + 1, "a place in two bars of steps fits its bits");
 
 }   // namespace worlds

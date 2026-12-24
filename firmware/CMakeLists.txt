@@ -257,6 +257,10 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=$<BOOL:${DBOY_KNO
 option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the third face of INFO (staged)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=$<BOOL:${DBOY_FINDS}>)
 
+# RIDE: a lane reads its own steps in the order a world gives (worlds/World.h `ride`, C2). The groundwork for SWITCHYARD: no world gives an order yet.
+option(DBOY_RIDE "RIDE: a lane reads its steps in a world's order (staged: no world rides yet, and its cost is not measured on the board)" OFF)
+target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE}>)
+
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10 and K12 passed; DBOY_PACKED_PANEL adds more), and with DBOY_PACKED_SOUND part of the sound's. PACKED_BYTES is one MPU region, so a power of two;
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.

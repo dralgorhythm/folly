@@ -9,6 +9,7 @@
 #include "app/Mover.h"
 #include "app/Params.h"
 #include "app/Roles.h"
+#include "app/Staged.h"
 #include "app/SampleLib.h"
 #include "app/Theory.h"
 #include "core/Capacity.h"
@@ -249,8 +250,17 @@ struct LaneHead {
 constexpr int kOwnRateAt = 2;   // count-ok: the bits a phrase's rate has
 constexpr uint8_t kRatesMask = (1u << kOwnRateAt) - 1u;
 static_assert(kPhraseRates <= kRatesMask + 1, "a rate fits its bits");
-inline uint8_t phraseRate(const LaneHead& h) { return h.rates & kRatesMask; }
+#if DBOY_RIDE
+// RIDE, staged: the world slot whose order the lane reads its steps in, 1 .. cap::kWorldSlots, 0 none. In the two bits of `rates` above SPEED's, which
+// every file before it wrote as 0. (A build without it reads them as part of SPEED: docs/board_checks/ride.md says what has to be settled before it is on.)
+constexpr int kRideAt = 4;   // count-ok: the bits the two rates have
+inline uint8_t rideOf(const LaneHead& h) { return (uint8_t)(h.rates >> kRideAt & 3); }
+inline void setRide(LaneHead& h, int slot) { h.rates = (uint8_t)((h.rates & ((1u << kRideAt) - 1u)) | slot << kRideAt); }
+inline uint8_t stepRate(const LaneHead& h) { return (uint8_t)(h.rates >> kOwnRateAt & kRatesMask); }   // SPEED as it is set, whatever the lane plays now
+#else
 inline uint8_t stepRate(const LaneHead& h) { return (uint8_t)(h.rates >> kOwnRateAt); }   // SPEED as it is set, whatever the lane plays now
+#endif
+inline uint8_t phraseRate(const LaneHead& h) { return h.rates & kRatesMask; }
 inline uint8_t ownRate(const LaneHead& h) { return h.source <= SRC_EUCLID ? stepRate(h) : (uint8_t)PR_NORMAL; }   // SPEED as it is heard: a lane that plays its own steps
 inline void setPhraseRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~kRatesMask) | r); }
 inline void setStepRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & kRatesMask) | r << kOwnRateAt); }

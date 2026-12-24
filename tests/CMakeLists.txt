@@ -388,6 +388,14 @@ target_compile_definitions(song_keeps_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_STORA
 target_compile_options(song_keeps_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME song_keeps COMMAND song_keeps_test)
 
+# RIDE, staged (DBOY_RIDE): a lane reads its steps in a world's order (C2 `ride`; tests/app/test_ride.cpp brings the world)
+add_executable(ride_test app/test_ride.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(ride_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(ride_test)
+target_compile_definitions(ride_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_RIDE=1)
+target_compile_options(ride_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME ride COMMAND ride_test)
+
 # board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
 # forced full resends, frames over several passes and random display lists. Prints the host time per frame.
 add_executable(lcd_test board/test_lcd.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp

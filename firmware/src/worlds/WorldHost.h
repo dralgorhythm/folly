@@ -63,6 +63,9 @@ inline void setCycle(Slot& s, uint8_t bars) { s.cycleBars = bars; s.armed = fals
 // At most cap::kHitsPerChannelPerStep hits per channel per step pass (that bound sizes the event
 // queue); when a tick's hits overflow it, the highest rank numbers are dropped first.
 // `heard` is the input bus for this tick (see World.h): the followed lane's hits, never this slot's own.
+#if DBOY_RIDE
+int ride(const Slot& s, Tick t);   // what the slot's world answers for the step starting on t (WorldDesc::ride), -1: it gives no order
+#endif
 int tick(Slot& s, Tick t, TimedHit* out, int cap);
 int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard);
 
