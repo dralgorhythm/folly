@@ -115,6 +115,10 @@ SOUND = stack_check.AHEAD + r"|^DMA1_Stream2_IRQHandler$|^HAL_I2SEx_TxRx(Half)?C
 ST_CALLS = r"^HAL_(DMA_IRQHandler|DMA_Abort_IT|I2C_EV_IRQHandler|I2S_IRQHandler|UART_IRQHandler)$|^I2C_ITError$"   # ST's drivers: their own callbacks, set by the HAL
 
 
+PRESETS = r"^_ZN7engines\d+\w+8kPresetsE$"   # an engine's presets: its row holds them, and the sound reads the row, but only this reads them (engines/Engine.h):
+READS_PRESETS = r"^engines::presetValues\("
+
+
 def reached(elf):
     """([an interrupt's way into the packed code it may not run], [the way to a call through a pointer that nobody has named], [(function an interrupt runs, the packed table it names, itself or through a table in flash)]).
     The sound's own interrupts may run what platform/packed_sound*.ld packs, and nothing else of it; the others none."""
@@ -143,6 +147,9 @@ def reached(elf):
     blind = [w for f, w in way.items() if f in image.pointer and not re.search(known, image.name[f])]
     follow(early, sounds)
     table = {a: n for n, a in at.items() if packed(a) and n != "_spacked"}   # (a text has no name of its own: an interrupt may hold a pointer to one)
+    if not any(re.search(READS_PRESETS, n) for n in image.name.values()):
+        sys.exit("FAIL no engines::presetValues in the image: tools/pack_image.py (READS_PRESETS) lets an engine's row hold packed presets as that alone reads them")
+    code += [way[f] for f in way if re.search(READS_PRESETS, image.name[f])]
     held = tables(elf)
     found, seen = set(), set()
     todo = [(f, a) for f, a in named(elf) if f in way and (f, a) != (at[UNPACK], at["_siitcm"])]   # (where it writes to)
@@ -152,7 +159,7 @@ def reached(elf):
             found.add((image.name[f], table[a]))
         elif (f, a) not in seen:
             seen.add((f, a))
-            todo += [(f, b) for b in held.get(a, ())]
+            todo += [(f, b) for b in held.get(a, ()) if not re.search(PRESETS, table.get(b, ""))]
     return code, blind, sorted(found)
 
 
@@ -240,15 +247,15 @@ def before(elf):
 
 
 def tables(elf):
-    """{a table in flash, by where it starts and, when no other starts there, where it ends (a loop may name only that): the addresses it holds}"""
+    """{a table in flash, by where it starts and, when no other starts there, where it ends or the word before it (a loop may name only that): the addresses it holds}"""
     image, base = open(os.path.splitext(elf)[0] + ".bin", "rb").read(), symbols(elf)["g_pfnVectors"]
-    held, ends = {}, {}
+    held, ends, ahead = {}, {}, {}
     for line in subprocess.run(["arm-none-eabi-nm", "-S", elf], capture_output=True, text=True, check=True).stdout.splitlines():
         if m := re.match(r"([0-9a-f]{8}) ([0-9a-f]{8}) [RrVu] ", line):
             at, size = int(m[1], 16), int(m[2], 16)
             if base <= at < base + len(image):
-                held[at] = ends[at + size] = {struct.unpack_from("<I", image, p - base)[0] for p in range(at + 3 & ~3, at + size - 3, 4)}
-    return ends | held
+                held[at] = ends[at + size] = ahead[at - 4] = {struct.unpack_from("<I", image, p - base)[0] for p in range(at + 3 & ~3, at + size - 3, 4)}
+    return ahead | ends | held
 
 
 def named(elf):

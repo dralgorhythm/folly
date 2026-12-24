@@ -172,6 +172,22 @@ endforeach()
 target_compile_options(dboy_cathode.elf PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-tree-pre>)
 set_property(SOURCE ${PRE_SRCS} APPEND PROPERTY COMPILE_OPTIONS -ftree-pre)
 
+# The other way to room in flash, beside DBOY_PACKED_SOUND: most of what the audio interrupt runs is compiled for size too. It takes no SDRAM. Two things keep it
+# from being dear (tools/board_cost.py; everything at a plain -Os gave 66 KB and cost 13 points of a block with effects on four lanes). The effects whose loops
+# are small functions called for every sample stay at -O2: at -Os they are calls, and ROOM even grows. So do FM's chords and COLOUR with a mover on it. And where a voice or the mix is made of small functions, they
+# are still put inline up to a size. Smaller code also lets more of it fit in ITCM, so it has a list of its own: platform/small_sound/itcm_functions.ld.
+option(DBOY_SMALL_SOUND "Compile most of the sound code for size (staged: waits for a card)" OFF)
+if(DBOY_SMALL_SOUND)
+    set(_small ${_audio_srcs} ${DSP_FX_SRCS})
+    foreach(_isr ${DBOY_ISR_APP})
+        list(APPEND _small ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
+    endforeach()
+    list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crush|Delay|LaneFx|Room)\\.cpp|/(Colour|Duck|Fm|FxAmp|FxDelay|FxPlate|FxSection|GampEffect)\\.cpp")
+    set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -Os)
+    list(FILTER _small INCLUDE REGEX "/(Drum|EngineLanes|Instrument|Metal|Modal|Sampler)\\.cpp")
+    set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-functions --param=max-inline-insns-size=12)
+endif()
+
 # Staged for the board: the outputs open once the codec's reference is up (0.4 s after its set-up, no thump), and the line input settles
 # between passes of the main loop, not in a 150 to 450 ms stop of the panel (#73). See codec/Settle.h.
 option(DBOY_CODEC_SETTLE "Wait for the codec without stopping the main loop (staged: not yet verified on the board)" OFF)
@@ -332,9 +348,13 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SD_CLKDIV=${DBOY_SD_CLK
 set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when either changes.
-set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/packed_sound_choice.ld")
+set(_itcm ${PLAT})
+if(DBOY_SMALL_SOUND)
+    set(_itcm ${PLAT}/small_sound)   # (tools/gen_itcm.py list_of() looks for it there too)
+endif()
+set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${_itcm}/itcm_functions.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/packed_sound_choice.ld")
 target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
-    -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${PLAT} -L${CMAKE_BINARY_DIR} -specs=nano.specs -specs=nosys.specs
+    -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${_itcm} -L${PLAT} -L${CMAKE_BINARY_DIR} -specs=nano.specs -specs=nosys.specs
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)
 
 add_custom_command(TARGET dboy_cathode.elf POST_BUILD
