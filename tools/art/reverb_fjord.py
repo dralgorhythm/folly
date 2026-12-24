@@ -3,7 +3,7 @@
 You sit in a boat and ring out once. What answers stands farther and farther off (gfx/pages/FxScene.cpp, reverbFjord), so all that is painted
 here is what is always there: the moon behind the fog, and the water. MID and HORIZON are art pixels, a third of the page's."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *
+from cast import *; import people
 MID, HORIZON = 213, 86
 N0, N1, N2, N3, F0, F1, F2, HALO, MOON, MOON1, W0, W1, W2, GL, STAR, W3 = range(16)
 PAL = [0x070a1a, 0x0c1024, 0x131832, 0x1c2242, 0x283052, 0x384064, 0x4c5478, 0x5c6488, 0xe4e4dc, 0xb4b8c4, 0x20284a, 0x161d3a, 0x0e142c, 0x7c88a8, 0x8890b0, 0x0a0e20]
@@ -29,11 +29,16 @@ def paint():
         y = int(HORIZON + 6 + 88 * R.random() ** .8); n = int(2 + (y - HORIZON) * .16 * (1 + R.random())); x = int(R.integers(0, W)); p.rect(x, y, x + n, y + 1, F0 if y < HORIZON + 24 else W0 if y < HORIZON + 50 else W1)
     p.clean(1, keep=(STAR, MOON1, GL, F1)); return p
 
-K0, K1, K2, DOG, DOG1, WOOD, WOOD1, COAT, SKIN, LAMP, WHITE, DOG2 = range(4, 16)
+K0, K1, TEAL, DOG, DOG1, WOOD, WOOD1, COAT, SKIN, LAMP, COAT1, DOG2 = range(4, 16)
+YOU_AT = (184, 73), (208, 73), (246, 76), (271, 76)   # where no window of FxScene.cpp's comes
+CAST = [0x0a0e20, 0x141a32, 0x386870, 0xa8481f, 0x702a2c, 0x3a2838, 0x6c4a48, 0xc08c40, 0xc09080, 0xffd890, 0x7c5434, 0xe09450]
+OWN = dict(mustard1=COAT1, mustard2=COAT, mustard3=DOG2, skin1=SKIN, skin2=SKIN, skin3=SKIN, teal3=TEAL, mop0=K1, mop1=WOOD, mop2=WOOD1, mop3=WOOD1)
+def stroking(u):   # you in the boat, `u` of the way along her back
+    return people.you((-26 + 2 * u, 22 - 6 * u, 9), (10, 12, 12), lean=.10 + .05 * u, turn=-.45, nod=.10 + .06 * u, wind=2.4 * u, rise=1.5 * u, sit=True)
 def cast():
     """Five shores, a model's landmark each, and four with houses that stand between them: the left bank of the fjord, its open end at the right (the page mirrors it for the other bank). LANE is what
     glimmers along them when a sound comes by, LIT their windows; the rest is dark, and the page lets the fog have it."""
-    p = Sheet([0x0a0e20, 0x141a32, 0x222a48, 0xa8481f, 0x74301c, 0x3a2838, 0x6c4a48, 0x2c3458, 0xc09080, 0xffd890, 0xf4f0e4, 0xe09450]); L = 112
+    p = Sheet(CAST); L = 112
     def shore(top, seed, steep, h=9):
         xs = np.arange(W); hh = (h + steep * np.maximum(0, 1 - xs / 100.) ** 1.3 + wobble(W, 1.6, seed, 16)) * np.clip((L - xs) / 22., 0, 1) ** .55
         land = (p.yy >= top + 36 - hh[None, :]) & (p.yy < top + 36) & (p.xx < L); land &= p.yy >= top
@@ -118,22 +123,26 @@ def cast():
         m |= p.ell(218, top + 22, 99, 3.6); m &= (p.xx >= 118) & (p.xx < 318); p.m(m, LANE); p.m(p.edge(m, -1, 0) & (p.yy < top + 20), LIT)
     # the round a light makes in fog, 60 by 34
     p.m(p.ell(148, 80, 29.6, 16.6), LANE)
-    # you, in your boat, 60 by 34: a lantern on its pole at the bow. Your dog is drawn apart, so that it can look about
-    x, y = 190, 66
+    # your boat, 60 by 15, and the lantern on its pole at the bow. You and your dog are drawn apart, behind its side, so that you can move
+    x, y = 190, 46
     p.m(p.poly([(x + 1, y + 16), (x + 58, y + 16), (x + 52, y + 24), (x + 7, y + 24)]), WOOD); p.rect(x, y + 14, x + 60, y + 17, WOOD1); p.rect(x, y + 12, x + 4, y + 15, WOOD1); p.rect(x + 55, y + 11, x + 60, y + 15, WOOD1)
     p.rect(x + 5, y + 20, x + 55, y + 21, WOOD1); p.rect(x + 8, y + 24, x + 52, y + 26, K0)
-    p.m(p.poly([(x + 6, y + 14), (x + 7, y + 6), (x + 11, y + 3), (x + 16, y + 5), (x + 19, y + 14)]), COAT); p.m(p.poly([(x + 6, y + 14), (x + 7, y + 6), (x + 9, y + 5), (x + 9, y + 14)]), K2); p.rect(x + 13, y + 8, x + 22, y + 11, COAT); p.rect(x + 21, y + 8, x + 24, y + 11, SKIN)
-    p.m(p.ell(x + 13, y - 1, 4, 4), SKIN); p.rect(x + 8, y - 4, x + 18, y - 2, WOOD1); p.rect(x + 10, y - 7, x + 16, y - 3, WOOD1); p.rect(x + 9, y - 2, x + 11, y + 3, K0); p.rect(x + 15, y - 1, x + 16, y, K0); p.m(p.ell(x + 14, y + 3, 2.6, 1.6), K0)
-    for k in range(18): p.rect(x + 53 + k // 6, y + 12 - k, x + 55 + k // 6, y + 13 - k, WOOD1)
+    pole = lambda k: p.rect(x + 53 + k // 6, y + 12 - k, x + 55 + k // 6, y + 13 - k, WOOD1)
+    for k in range(2): pole(k)
+    x, y = 191, 80
+    for k in range(2, 18): pole(k)
     p.rect(x + 50, y - 7, x + 57, y - 5, WOOD1); p.rect(x + 49, y - 5, x + 55, y + 2, K0); p.rect(x + 50, y - 4, x + 54, y + 1, LAMP)
+    # you, turned away, the lantern on the edge that looks at it; the boat hides the rest. A hand goes over the dog's back, in four
+    to = people.own({c: i + 4 for i, c in enumerate(CAST)}, OWN)
+    print('kStrokes', [people.lay(p, people.view(stroking(k / 3), 31, 34, (13, 31), .5, math.pi - .55, people.RIGHT)[:23], *at, to) for k, at in enumerate(YOU_AT)])
     # the dog: a red golden retriever, sitting, its chest toward the bow; its head looking to the right and back to the left; its tail down and up
-    x, y = 260, 70
+    x, y = 250, 56
     p.m(p.poly([(x + 2, y + 16), (x + 2, y + 10), (x + 6, y + 3), (x + 13, y + 1), (x + 15, y + 6), (x + 14, y + 16)]), DOG); p.m(p.poly([(x + 2, y + 16), (x + 2, y + 10), (x + 5, y + 6), (x + 8, y + 11), (x + 7, y + 16)]), DOG1); p.m(p.poly([(x + 11, y + 2), (x + 15, y + 3), (x + 16, y + 9), (x + 13, y + 11)]), DOG2); p.rect(x + 11, y + 10, x + 14, y + 16, DOG); p.rect(x + 12, y + 14, x + 16, y + 16, DOG2)
     HEAD = [".....dddddd......", "...ddDDDDDDd.....", "..dDDDDDDDDDD....", ".ddDDDDDDDkDDD...", ".ddDDDDDDDkDLLLk.", ".dddDDDDDDDLLLLkk", ".dddDDDDDDLLLLLL.", ".ddd.DDDDDDLkkk..", ".dd..DDDDDDDpp...", "......DDDDD.p...."]
-    p.text(280, 66, HEAD, {'d': DOG1, 'D': DOG, 'L': DOG2, 'k': K0, 'p': SKIN})
-    p.text(300, 66, ["......DDDDD......", "....DDDDDDDDD....", "...dDDDDDDDDDd...", "..ddDDkDDDkDDdd..", "..ddDDkDLDkDDdd..", "..dddDDLLLDDddd..", "..ddd.LLkLL.ddd..", "..ddd.LkkkL.ddd..", "...d...LpL...d...", "........p........"], {'d': DOG1, 'D': DOG, 'L': DOG2, 'k': K0, 'p': SKIN})
-    p.m(p.poly([(282, 92), (290, 86), (296, 86), (297, 89), (290, 92)]), DOG); p.m(p.poly([(282, 92), (290, 89), (296, 88), (290, 92)]), DOG2)
-    p.m(p.poly([(309, 93), (306, 84), (302, 80), (300, 83), (303, 90), (305, 94)]), DOG); p.m(p.poly([(303, 88), (301, 82), (303, 82), (306, 90)]), DOG2)
+    p.text(268, 57, HEAD, {'d': DOG1, 'D': DOG, 'L': DOG2, 'k': K0, 'p': SKIN})
+    p.text(286, 57, ["......DDDDD......", "....DDDDDDDDD....", "...dDDDDDDDDDd...", "..ddDDkDDDkDDdd..", "..ddDDkDLDkDDdd..", "..dddDDLLLDDddd..", "..ddd.LLkLL.ddd..", "..ddd.LkkkL.ddd..", "...d...LpL...d...", "........p........"], {'d': DOG1, 'D': DOG, 'L': DOG2, 'k': K0, 'p': SKIN})
+    p.m(p.poly([(268, 74), (276, 68), (282, 68), (283, 71), (276, 74)]), DOG); p.m(p.poly([(268, 74), (276, 71), (282, 70), (276, 74)]), DOG2)
+    p.m(p.poly([(313, 70), (310, 61), (306, 57), (304, 60), (307, 67), (309, 71)]), DOG); p.m(p.poly([(307, 65), (305, 59), (307, 59), (310, 67)]), DOG2)
     return p
 if __name__ == '__main__':
     paint().save(sys.argv[1])
