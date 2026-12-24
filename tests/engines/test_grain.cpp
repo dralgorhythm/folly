@@ -1,7 +1,7 @@
 // Host tests for the Grain engine (firmware/src/engines/Grain.cpp). The sound bounds are kBounds. The goldens may only be pinned inside them.
 //   tests/build/engines_test_grain                          check
 //   DBOY_UPDATE_GOLDEN=1 tests/build/engines_test_grain     rewrite tests/engines/golden/grain_*.wav (a change that MEANS to change the
-//                                                           sound: add a line to the change manifest)
+//                                                           sound: say why in the pull request)
 // The presets play the built-in samples, as the device does with no card. The rest plays samples made here, whose pitch and place are known.
 #include <algorithm>
 #include <cstdlib>

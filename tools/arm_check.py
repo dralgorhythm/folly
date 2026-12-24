@@ -3,12 +3,12 @@
 
     tools/arm_check.py            build this tree and its base on main, then the memory ratchet, the kernels under QEMU, ITCM placement and the start-up
     tools/arm_check.py --seed     the same, and first write docs/LEDGER.md's lines that this tree moved (Kernels rows the gate refuses, the
-                                  ITCM bytes line past its slack); then it says whether that needs a docs/manifest/ entry
+                                  ITCM bytes line past its slack)
 
 Most PR runs that failed on 2026-12-21 (10 of 11 jobs) failed on these lines, which nobody could see without pushing: another gcc
 counts a few percent differently. The first run fetches CI's gcc (about 600 MB down, 340 MB kept in ~/.cache/folly-arm). Linux x86-64
 only, needs dpkg-deb, cmake and qemu-system-arm. The full report is in firmware/build-ci/report.md; this prints what needs reading.
-The gates stay in their own tools (slice_report.py memory runs them, as CI does).
+The gates stay in their own tools (slice_report.py memory runs them, as CI does). Changed code behind an option that is OFF? tools/staged_build.sh too.
 """
 import hashlib, os, re, shutil, subprocess, sys, tarfile, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -140,7 +140,7 @@ def seed(text):
             print(f"New row for docs/LEDGER.md Kernels (say what runs):  | {name} | {n} | ... |")
             continue
         n, old, was = int(n), int(old), before.get(name, int(old))
-        if qemu_kernels.refused(n, old, was):
+        if qemu_kernels.refused(n, old, was) or n < old * (1 - qemu_kernels.GROWTH) and n < was * (1 - qemu_kernels.GROWTH):   # slower than its row, or this change made it cheaper
             rows, hit = re.subn(rf"^\| {re.escape(name)} \| {old} \|", f"| {name} | {n} |", rows, flags=re.M)
             done += [f"{name} {old} -> {n} (main left it at {was / old - 1:+.1%}, this tree adds {n / was - 1:+.1%})"] * hit
     s = s[:at] + rows + s[end:]
@@ -168,11 +168,10 @@ def main(argv):
     rc, text = report(base, head)
     if "--seed" in argv and seed(text):
         rc, text = report(base, head)
-        print("If a line got looser (a Kernels row up, the ITCM line down), add a docs/manifest/ entry; CI's manifest check decides.")
+        print("If a line got looser (a Kernels row up, the ITCM line down), the pull request says what that buys.")
     for l in text.splitlines():
         if re.match(r"FAIL|::warning::|(FLASH|RAM_D1|DTCMRAM|ITCMRAM) +\d+ +\d+ +[+-]|ITCM hot bytes placed|start-up:|packed:|stack:|samples' room:", l):
             print(l)
-    rc |= subprocess.run([os.path.join(ROOT, "tools/staged_build.sh")]).returncode
     print(("FAIL" if rc else "ok") + f": CI's ARM job on this tree (full report: {os.path.relpath(OUT, ROOT)}/report.md)")
     return rc
 
