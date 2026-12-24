@@ -76,10 +76,9 @@ void Surface::shape(float off, float own) const {
 
 void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha) const {
     int16_t* const ys = gColumns.a + left;
-    if (alpha) {   // it hangs from the line as a northern light does, in rays: the lane's colour, then green, then violet, fainter the further down
-        constexpr int kFalls[] = {3, 7, 12}, kRung = 6 * kStep;   // the feet hang from the tone at rest, a rung at a time: a hit moves the line and what is next to it, so that few tiles are sent again
+    if (alpha) {   // light falls from the line in rays, fainter the further down; in the lane's colour alone, for the ground under it may be any place's
+        constexpr int kFalls[] = {2, 4, 6}, kRung = 6 * kStep;   // the feet hang from the tone at rest, a rung at a time: a hit moves the line and what is next to it, so that few tiles are sent again
         static constexpr int8_t kRays[] = {0, 1, 3, 2, 4, 2, 1, 0, 2, 3, 4, 3, 1, 2, 0, 2};
-        const uint32_t inks[] = {fill, 0x2c9070, 0x6848b0};
         int16_t *from = ys + kWidth / kStep, *foot = from + kWidth / kStep;   // (a third of the columns is what a surface has)
         uint8_t* const pick = gColumns.pick;
         const int n = cols(), floor_ = kMainTop + kMainH;
@@ -90,7 +89,7 @@ void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha
                 const int rest = clampi(kFlat - nearest(kPerDb * (float)gColumns.b[i] / 256.0f + lift), kHigh, kLow), y = (rest / kRung + kFalls[k]) * kRung + kRays[(i / 2 + 5 * k) & 15] * 2 * kStep;
                 foot[i] = (int16_t)(y > floor_ ? floor_ : y < from[i] ? from[i] : y);
             }
-            cv.columns(left, from, foot, pick, n, inks[k], inks[k], kStep, alpha - 8 * k);
+            cv.columns(left, from, foot, pick, n, fill, fill, kStep, alpha * (3 - k) / 3 + 20 * (2 - k));
             int16_t* const last = from;
             from = foot;
             foot = last;
@@ -122,11 +121,12 @@ void Surface::flames(Canvas& cv, float drive, uint32_t c, int every) const {
 }
 
 void pool(Canvas& cv, float x, float wide, float tall, uint32_t c, int alpha) {
+    static constexpr int8_t kCut[] = {0, 4, 1, 3, 0, 5, 2, 3};
     const int rows = nearest(tall / (float)(2 * kStep));   // over and under its middle
     if (alpha <= 0) return;
     for (int r = -rows; r <= rows; ++r) {
         const float up = (float)r / ((float)rows + 0.6f);
-        const int half = nearest(0.5f * wide * sqrtf(1.0f - up * up)) - (r & 1) * 3 * kStep;   // (every other row shorter: light on water)
+        const int half = nearest(0.5f * wide * sqrtf(1.0f - up * up)) - kCut[r & 7] * kStep;   // (its rows end unevenly: light on water)
         if (half > 0) cv.fill(nearest(x) - half, kFloorY + r * kStep, 2 * half, kStep, c, alpha);
     }
 }

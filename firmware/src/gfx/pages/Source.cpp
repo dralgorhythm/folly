@@ -29,7 +29,7 @@ static int newestLit(const LaneTrack& tr, int playing, int len) {
 // sounding, -1 stopped). `lean`: the lane's LEAN in px, each hit off its line, a tick on the line it left. `lift`: its LILT over its `len` steps, each hit as tall as it sounds
 static void drawPass(Canvas& cv, const LaneTrack& tr, int y, int h, uint32_t c, int lean, Lift lift, int len, int playing) {
     constexpr int kX = 48, kW = kWidth - 2 * kX, kBeats = LaneTrack::kPlaces / cap::kStepsPerBeat;
-    constexpr int kPx = art::kPx, kWide = 4 * kPx;
+    constexpr int kPx = art::kPx, kWide = 3 * kPx;
     cv.fill(kX, y + h - kPx, kW, kPx, kPebble);   // the ground they stand on
     for (int b = 0; b <= kBeats / cap::kStepsPerBeat; ++b) cv.fill(kX + b * (kW - 2 * kPx) * cap::kStepsPerBeat / kBeats, y + h - 3 * kPx, 2 * kPx, 2 * kPx, kPebble);   // a stone a bar
     const int lit = newestLit(tr, playing, len);
@@ -39,7 +39,7 @@ static void drawPass(Canvas& cv, const LaneTrack& tr, int y, int h, uint32_t c, 
         const int bar = 8 + lift.of(k * len / LaneTrack::kPlaces, v & 0x7f) * (h - 16) / 127;
         const int line = kX + 2 + k * kW / LaneTrack::kPlaces, x = line + lean < kX ? kX : line + lean;
         if (lean) cv.fill(line, y + h - 4, 2, 4, kOffText);
-        const uint32_t ink = v & LaneTrack::kBefore ? mix(c, kStepOff, 90) : k == lit ? mix(kWhite, c, 150) : c;
+        const uint32_t ink = v & LaneTrack::kBefore ? mix(c, kScreenBg, 105) : k == lit ? mix(kWhite, c, 150) : c;
         const int tall = bar / kPx * kPx, top = y + h - kPx - tall;
         cv.fill(x, top, kWide, tall, ink);
         cv.fill(x, top, kPx, tall, mix(kWhite, ink, 60));
@@ -58,11 +58,14 @@ static void drawLadder(Canvas& cv, const LaneTrack& tr, const LaneHead& ln, int 
     for (int k = 0; k < LaneTrack::kPlaces; ++k) if (tr.at[k]) far = tr.note[k] > far ? tr.note[k] : -tr.note[k] > far ? -tr.note[k] : far;
     for (int s : kSpans) if (!span && (far <= s || s == lim::kRange.hi + lim::kReach.hi)) span = s;
     auto at = [&](int notch) { return notch * (h / 2 - 5) / span; };
-    cv.fill(kX, y, kW, h, kStepOff, 120);
-    if (ln.reach) cv.fill(kX, mid - at(wide) - 4, kW, 2 * at(wide) + 8, mix(c, kStepOff, raised ? 90 : 26), 170);
-    cv.fill(kX, mid - at(ln.range) - 4, kW, 2 * at(ln.range) + 8, mix(c, kStepOff, 60), 190);
-    for (int b = 1; b < kBars; ++b) cv.fill(kX + b * kW / kBars, y, 1, h, kLine);
-    cv.fill(kX, mid, kW, 1, mix(c, kStepOff, 150));
+    constexpr int kPx = art::kPx;
+    const auto rung = [&](int ry, uint32_t ink, int gap, int alpha) { for (int x = kX; x < kX + kW; x += gap * kPx) cv.fill(x, ry / kPx * kPx, 2 * kPx, kPx, ink, alpha); };
+    for (int way = -1; way <= 1; way += 2) {   // RANGE: a dotted line over and under BASE; REACH: a thinner one beyond it
+        rung(mid + way * (at(ln.range) + 6), c, 5, 170);
+        if (ln.reach) rung(mid + way * (at(wide) + 6), c, 10, raised ? 170 : 90);
+    }
+    cv.fill(kX, mid, kW, kPx, mix(c, kStepOff, 110));
+    for (int b = 0; b <= kBars; ++b) cv.fill(kX + b * (kW - 2 * kPx) / kBars, mid - kPx, 2 * kPx, 3 * kPx, kPebble);
     const int head = playing < 0 ? -1 : (playing + 1) * LaneTrack::kPlaces / (ln.len ? ln.len : 1) - 1;
     const int lit = newestLit(tr, playing, ln.len);
     for (int k = 0; k < LaneTrack::kPlaces; ++k) {

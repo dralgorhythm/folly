@@ -389,7 +389,13 @@ const Backdrop* page::byNight(const Backdrop* bd) {
     constexpr float kLeft = 100.0f, kDark = 45.0f;   // of 256: how much of a colour is left; less of a picture that is pale by day
     const float light = (float)sum / (float)(n ? n : 1);
     const int left = jr(light > kDark ? kLeft * sqrtf(kDark / light) : kLeft);
-    for (uint16_t& c : night.pal) c = (uint16_t)((((c >> 11) * left + 128) >> 8) << 11 | ((c >> 5 & 63) * left >> 8) << 5 | (((c & 31) * left + 128) >> 8));   // (red and blue rounded, green cut: the other way a dark colour turns green)
+    for (uint16_t& c : night.pal) {   // nearest step of each, and green gives way only where it would be the strongest
+        int r = ((c >> 11) * left + 128) >> 8, g = ((c >> 5 & 63) * left + 128) >> 8, b = ((c & 31) * left + 128) >> 8;
+        const int top = 2 * (r > b ? r : b);
+        const bool leaves = (c >> 5 & 63) > 2 * ((c & 31) > (c >> 11) ? (c & 31) : (c >> 11)) + 2;
+        if (g > top && !leaves) g = top;
+        c = (uint16_t)(r << 11 | g << 5 | b);
+    }
     return &night;
 }
 

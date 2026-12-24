@@ -27,23 +27,24 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (r.state == REC_TAKING || r.state == REC_DONE) t.fixed((double)r.frames / r.rate, 2).add(" s");
         cv.text(F::kMono600_18, kWidth - 32, 99, t.c_str(), kInk, Align::Right);
     }
-    // the meter: -60 dB to 0 across the screen
-    const int mx = 32, mw = kWidth - 64, my = 142;
-    auto toX = [&](float db) { return mx + jr((db + 60.0f) / 60.0f * mw); };
+    // the level is light on the far edge of the water, from the left up to the headland; too hot, and the lighthouse shows it
+    const int mx = 32, mw = kWidth - 64, far = 690, hy = 222;
+    auto toX = [&](float db) { return mx + jr((db + 60.0f) / 60.0f * far) / kPx * kPx; };
     const float level = ui.recLevel(), db = level > 0.001f ? 20.0f * log10f(level) : -60.0f;
-    constexpr int kLamps = 56;   // count-ok: about a decibel each
-    cv.fill(mx, my, mw, kPx, kLine);   // the string
-    for (int i = 0, fw = toX(db) - mx; i < kLamps; ++i) {
-        const int at = i * mw / kLamps;
-        const bool on = fw > at;
-        const uint32_t c = at >= toX(-3.0f) - mx ? kWarn : at >= toX(-12.0f) - mx ? 0xffb050 : 0xe8c070;
-        cv.fill(mx + at + kPx, my + kPx, 3 * kPx, 5 * kPx, on ? c : kStepB4);
-        if (on) cv.fill(mx + at + kPx, my + 2 * kPx, kPx, 2 * kPx, kWhite);
+    cv.fill(mx, hy, far, kPx, kStepB4);
+    static constexpr int8_t kGlint[] = {4, 2, 6, 1, 3, 5, 2, 4, 1, 5, 3, 2};
+    for (int x = mx, end = toX(db), k = 0; x < end; x += 4 * kPx, ++k) {
+        const int w = end - x < 4 * kPx ? end - x : 4 * kPx;
+        const uint32_t c = x >= toX(-12.0f) ? 0xffb050 : 0xe8c070;
+        cv.fill(x, hy - kPx, w, 2 * kPx, x + w >= end ? kWhite : c);
+        for (int r = 1; r <= kGlint[k % 12]; r += 1) cv.fill(x + (r * 5 + k) % 3 * kPx, hy + r * 2 * kPx, 2 * kPx, kPx, c, 200 - 28 * r);
     }
-    if (s.autoCapture || s.stop) {
+    if (db > -3.0f) { cv.fill(795, 120, 18, 12, kWarn); cv.fill(777, 123, 54, 6, kWarn, 90); }
+    if (s.autoCapture || s.stop) {   // THRESHOLD: a post in the water
         const int tx = toX((float)s.thresholdDb);
-        cv.fill(tx - 1, my - 6, kPx, 30, kWhite);
-        cv.fill(tx - 1 - kPx, my - 9, 3 * kPx, kPx, kWhite);
+        cv.fill(tx - kPx, hy - 7 * kPx, 2 * kPx, 12 * kPx, 0x14122c);
+        cv.fill(tx - kPx, hy - 7 * kPx, kPx, 9 * kPx, kInk);
+        cv.fill(tx - 2 * kPx, hy - 8 * kPx, 4 * kPx, kPx, kInk);
     }
     // the take
     const int T = 180, H = 250, mid = T + H / 2;
