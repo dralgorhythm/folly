@@ -273,8 +273,12 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
     if (!running_ || tp_.gstep < 0) return;
     // in ticks from the last step played, on that step's own length (swing and tempo as they are now)
     const uint32_t g = (uint32_t)tp_.gstep;
+#if DBOY_RIDE
+    const double into = intoStep(at);
+#else
     const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
     const double into = s1 > s0 ? ((double)at - s0) / (s1 - s0) : 0.0;
+#endif
     const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5)) - head(li).lean;   // (less the lane's LEAN, which it will be played with)
     const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
     int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);                 // (pstep is one past the step played)
@@ -337,6 +341,9 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
     LiveHit h;
     while (tp_.live.pop(h)) {
         const int li = h.lane;
+#if DBOY_RIDE
+        if (li >= LiveHit::kHands && li < LiveHit::kHands + cap::kWorldSlots) { handKey(h, clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1)); continue; }
+#endif
         if (li >= kLanes) continue;
         const uint64_t at = clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1);
         if (h.up) { keyUp(h, at); continue; }
@@ -443,6 +450,9 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         clockSwing_ = swing();
         worlds_.newAnchor();
         worlds_.start(core::tickOf((uint32_t)(tp_.gstep + 1), 0));
+#if DBOY_RIDE
+        for (int s = 0; s < cap::kWorldSlots; ++s) { worlds_.hold(s, worlds::Hand{}); fingers_[s] = {fingers_[s].down, fingers_[s].down, fingers_[s].down != 0, false}; }   // (what is down plays from the first line)
+#endif
         memset(ghost_, 0, sizeof(ghost_));
         harm_.start(core::tickOf((uint32_t)(tp_.gstep + 1), 0), runSeed_);
         early_ = 0;
@@ -494,7 +504,15 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         if (at >= endAt) break;
         step(nowMs);
     }
-    if (tp_.gstep >= 0 && (uint32_t)tp_.gstep >= worlds_.firstStep()) worlds_.run(end, tp_.gstep != stepBefore, running_, worldTap, this, nowMs);
+    const bool stepped = tp_.gstep != stepBefore;
+#if DBOY_RIDE
+    const bool again = !stepped && again_;   // (else the next line has come: it is played as it should be)
+    if (__builtin_expect(again, 0)) rideAgain(nowMs);
+    again_ = 0;
+#else
+    constexpr bool again = false;
+#endif
+    if (!again && tp_.gstep >= 0 && (uint32_t)tp_.gstep >= worlds_.firstStep()) worlds_.run(end, stepped, running_, worldTap, this, nowMs);   // (again: the block's one dear thing. The worlds' ticks wait for the next)
     deliver(end, nowMs);
     clock_ = end;
 }
@@ -543,11 +561,7 @@ void Sequencer::step(uint32_t nowMs) {
     const int nextPs = placeAfter(ps);
     const Ground& gr = ground();   // model: the playing Ground, read once a step (its lanes' lengths, the offsets)
 #if DBOY_RIDE
-    for (int s = 0; s < cap::kWorldSlots; ++s) {   // (asked afresh on every line: what was asked a step ahead may have changed, and a step read early is not read again)
-        ride_[s][0] = worlds_.ride(s, tick);
-        ride_[s][1] = worlds_.ride(s, tick + cap::kTicksPerStep);
-        tp_.rideAway[s] = ride_[s][0] & worlds::kRideStep;
-    }
+    askRide(tick);
 #endif
     gr_ = &gr;   // (playStep reads it too)
     const bool fill = energy_ >= EN_LIFT;   // a Euclid rhythm's added hits (rank 2)
@@ -599,7 +613,7 @@ void Sequencer::step(uint32_t nowMs) {
             if (const int rate = withCard(speed, carded ? tp_.cards.rate[li] : 0); rate != PR_NORMAL) { speedLane(li, len, rate, nextPs, at, mode, playedEarly, fill, carded, nowMs); continue; }
         } else if (carded && tp_.cards.rate[li]) { ratedStep(li, len, mode, at, (uint32_t)ps, fill, nowMs); continue; }   // (no early read on a halved or doubled lane)
 #if DBOY_RIDE
-        i = rideStep(h, clockStep, (uint32_t)ps, len, 0);   // (from here the lane's own steps at their own rate: the content is the step named, the place stays the clock's)
+        if (__builtin_expect(rideOf(h), 0)) i = ridden(li, (uint32_t)ps, i, 0, nullptr);   // (from here the lane's own steps at their own rate: the content is the step named, the place stays the clock's)
 #endif
         if (!playedEarly && app::stepPlays(gr, li, i, fill) && !(carded && cardMasked(li, (uint32_t)ps, tick))) {
             const StepCore& sc = stepAt(gr, li, i);
@@ -609,7 +623,8 @@ void Sequencer::step(uint32_t nowMs) {
         if (heardNow_) heardNow_ &= ~(1u << li);   // (spent on this line's step: one read early below hears as it is read)
         if (nextPs < 0) continue;
 #if DBOY_RIDE
-        const int j = rideStep(h, nextPs == 0 || clockStep + 1 >= len ? 0 : clockStep + 1, (uint32_t)nextPs, len, 1);
+        int j = nextPs == 0 || clockStep + 1 >= len ? 0 : clockStep + 1;
+        if (__builtin_expect(rideOf(h), 0)) j = ridden(li, (uint32_t)nextPs, j, 1, nullptr);
 #else
         const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;   // ((ps + 1) % len)
 #endif
@@ -796,10 +811,9 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
         const bool carded = tp_.cards.carded >> li & 1;
         if (ownRate(h) != PR_NORMAL || (carded && tp_.cards.rate[li])) continue;   // (its line reads it)
         const int i = ps % len;
+        int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;
 #if DBOY_RIDE
-        const int j = rideStep(h, nextPs == 0 || i + 1 >= len ? 0 : i + 1, (uint32_t)nextPs, len, 1);
-#else
-        const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;
+        if (rideOf(h)) j = ridden(li, (uint32_t)nextPs, j, 1, nullptr);
 #endif
         const int micro = stepAt(gr, li, j).micro;
         if (micro + earliest(li) < 0) readEarly(li, j, mode, next, micro, (uint32_t)ps + 1, g, fill, carded, nowMs);
@@ -1035,21 +1049,18 @@ __attribute__((noinline)) void Sequencer::phraseLane(int li, int len, uint32_t p
                                                      uint32_t nowMs) {
     const Phrase* ph = phraseFor(li, place);
     if (!ph) return;
+    const int clock = (int)(place % (uint32_t)len);
+    int i = clock;
 #if DBOY_RIDE
-    const int clockStep = (int)(place % (uint32_t)len);
-    const bool rides = phraseRate(head(li)) == PR_NORMAL;   // (a phrase at half or double time reads the plain order, as a lane at another SPEED does)
-    const int i = rides ? rideStep(head(li), clockStep, place, len, 0) : clockStep;
-#else
-    const int i = (int)(place % (uint32_t)len);
+    const bool rides = rideOf(head(li)) && phraseRate(head(li)) == PR_NORMAL;   // (a phrase at half or double time reads the plain order, as a lane at another SPEED does)
+    if (rides) i = ridden(li, place, clock, 0, ph);
 #endif
     phraseHits(li, *ph, i, place, line, mode, playedEarly ? 1 : 0, nowMs);
     // the next lane step's first hit, read now when it starts before its line (as step() reads a lane's): not across a bar line that changes the phrase
     if (nextPs < 0 || ((place + 1) % cap::kStepsPerBar == 0 && head(li).phrase != phraseId_[li])) return;
+    int j = nextPs == 0 || clock + 1 >= len ? 0 : clock + 1;
 #if DBOY_RIDE
-    const int clockNext = nextPs == 0 || clockStep + 1 >= len ? 0 : clockStep + 1;
-    const int j = rides ? rideStep(head(li), clockNext, (uint32_t)nextPs, len, 1) : clockNext;
-#else
-    const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;
+    if (rides) j = ridden(li, (uint32_t)nextPs, j, 1, ph);
 #endif
     phraseHits(li, *ph, j, place + 1, line + kPosPerStep, mode, -1, nowMs);
 }
