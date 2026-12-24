@@ -35,16 +35,15 @@ void Ui::knockKey(int lane) {
     const uint8_t vel = tp_.fill ? kLiveAccent : kLiveVel;
     keyPlays(lane, LiveHit{(uint8_t)lane, vel, keyFrame_, keyBlock_, 0});
     guestGoes(false);
-    if (!evening_.open) return;
     const uint32_t now = clock_.nowMs();
-    knock_.hit(now, (uint8_t)lane, vel);
+    if (evening_.open) knock_.hit(now, (uint8_t)lane, vel);   // (while the song plays nobody answers: your own light shows the hit all the same)
     if (evening_.words && !evening_.hits) evening_.wordsAt = now;
     for (int i = gfx::kKnockRings - 1; i > 0; --i) evening_.ringAt[i] = evening_.ringAt[i - 1];
     evening_.ringAt[0] = now;
     if (evening_.hits < UINT16_MAX) ++evening_.hits;
 #if DBOY_PORCH
     constexpr int kTurns = 2;   // on your second, the evening is seen from the other side: a cut, in which your light and theirs change places
-    if (lastEvening() && evening_.farHit && evening_.hits >= kTurns) {
+    if (evening_.open && lastEvening() && evening_.farHit && evening_.hits >= kTurns) {
         finds_.crossed(pj_.name);
         findsMode_.porch(true);
         findsMode_.toPorch();
