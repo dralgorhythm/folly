@@ -1,7 +1,7 @@
-# The lamp in a far window *staged* `DBOY_KNOCK`
+# The lamp in a far window
 
-**Waits for:** K14, #1155
+**Waits for:** K15, #1155
 
-**Check:** A build with the option, by hand, 2 min: play any song, stop it on FIREFLIES' WORLD page, touch nothing for 15 s. The same on a PRISM lane's EXCITE page, and once more turning a knob after 10 s
+**Check:** By hand, 2 min: play any song, stop it on FIREFLIES' WORLD page, touch nothing for 15 s. The same on a PRISM lane's EXCITE page, and once more turning a knob after 10 s
 
 **Pass:** The lit window far off grows brighter three times, a dotted eighth apart, once, with no sound and nothing else moving. It is steady and soft, not a flicker. A knob puts it off for another 12 s. Playing again and stopping brings it back
