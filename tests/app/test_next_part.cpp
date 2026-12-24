@@ -39,8 +39,10 @@ double hits(const Project& pj, const Ground& g, int l) {
     if (h.source == SRC_PHRASE && !ph) return 0;
     int n = 0;
     const int steps = 4 * cap::kStepsPerBar;
-    for (int p = 0; h.len && p < steps; ++p) {
-        if (ph) { n += stepOn(ph->steps[p % h.len % ph->len]); continue; }
+    for (int p = 0; ph && h.len && p < steps; ++p) n += stepOn(ph->steps[p % h.len % ph->len]);
+    const uint8_t rate = ownRate(h);   // (a lane's SPEED: as many of its own steps as it plays in that time)
+    const int own = rate == PR_HALF ? steps / 2 : rate == PR_DOUBLE ? 2 * steps : steps;
+    for (int p = 0; !ph && h.len && p < own; ++p) {
         const int i = p % h.len;
         n += stepPlays(g, l, i, false) && energyLo(stepAt(g, l, i)) <= g.rest && energyHi(stepAt(g, l, i)) >= g.rest;
     }
@@ -111,7 +113,7 @@ void starter(const StarterDef& s) {
                 const core::ParamDef* d = engines::paramsOf(pj.sounds[l].engine, &defs);
                 for (int i = 0; i < defs; ++i) sustains = sustains || (!strcmp(d[i].name, "SUSTAIN") && pj.sounds[l].params[i] > 0);
                 for (int i = 0; i < g.lanes[l].len; ++i) if (const StepCore& st = stepAt(g, l, i); stepOn(st)) { loudest = std::max(loudest, (int)st.vel); shortest = std::min(shortest, (int)gateLen(st.gate)); }
-                const bool shorter = was.lanes[l].source == SRC_STEPS && gateLen(was.lanes[l].gate) < 4 * kGatePerStep;
+                const bool shorter = was.lanes[l].source == SRC_STEPS && gateLen(was.lanes[l].gate) * (ownRate(was.lanes[l]) == PR_HALF ? 2 : 1) < 4 * kGatePerStep;   // as heard
                 if (sustains && shorter && loudest && shortest >= 8 * kGatePerStep) { ++held; ok(loudest <= 64, what + "holds its bass softly: " + std::to_string(loudest)); }
             }
             if (part == NextPart::Drop) {
