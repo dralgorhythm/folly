@@ -8,6 +8,6 @@
 
 **Pass:** no block comes late and `overruns` stays as it was. The tram that comes out is the beat you hear, and the page moves smoothly. No hit is doubled or lost. With nobody aboard the song is as it was
 
-Counted with CI's compiler, option on (rows for the ledger when the switch is on, their ceilings the count plus 3%): `world.switchyard` 154 instructions a tick on average, `world.switchyard.turned` 5,543 at worst (a knob turned on a beat line, every pair swapping), `seq.step.ride` COUNT1 (`seq.step`'s scene, all ten lanes riding), `seq.step.ride.fill` COUNT2. FLASH: +SIZE KB so far.
+Counted with CI's compiler, option on (rows for the ledger when the switch is on, their ceilings the count plus 3%): `world.switchyard` 154 instructions a tick on average, `world.switchyard.turned` 5,543 at worst (a knob turned on a beat line, every pair swapping), `seq.step.ride` 15,789 (`seq.step`'s scene, all ten lanes riding), `seq.step.ride.fill` 24,955. FLASH: +7.5 KB so far.
 
 Before it is on for good: a build without RIDE reads the two bits RIDE keeps in a lane's `rates` as part of SPEED (`app/Model.h`), so the switch cannot go back once songs are saved with it; and `sliceMode` SYNC lanes do not ride yet.
