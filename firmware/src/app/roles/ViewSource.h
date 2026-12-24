@@ -23,7 +23,7 @@ class ViewSource {
     // The lane a slot's channel is heard on (the first, when several tap it), or -1: none plays it, or none that is heard.
     virtual int worldLane(int slot, int channel) const = 0;
 #if DBOY_RIDE
-    // How loud the lanes are that ride a slot's world (LaneHead RIDE): 255 as one of them is struck, 0 a quarter of a second later.
+    // How lately a lane that rides a slot's world (LaneHead RIDE) was struck, in the Ground on show (pattern()): 255 as it is, 0 a quarter of a second later.
     virtual uint8_t worldLoud(int slot) const = 0;
     virtual bool plays() const = 0;   // the transport runs
 #endif

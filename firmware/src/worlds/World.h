@@ -115,7 +115,7 @@ struct FaceIn {
     const gfx::Backdrop* cast;                // the world's own sheet of figures (gfx/Cast.h), or null
     uint32_t       hears;                     // the colour of the lane it hears, 0: none
 #if DBOY_RIDE
-    uint8_t        loud = 0;                  // how loud the lanes that ride it are now: 255 as one is struck, 0 a quarter of a second later
+    uint8_t        loud = 0;                  // how lately a lane that rides it was struck, whatever its level: 255 as it is, 0 a quarter of a second later
     bool           plays = false;             // the transport runs (stopped, the state is as STOP left it)
 #endif
 };
@@ -173,7 +173,7 @@ struct WorldDesc {
 constexpr int     kRideSteps = 2 * cap::kStepsPerBar;   // the window: the Ground's current two bars
 constexpr uint8_t kRideStep  = 0x1f;   // how far round that window from the clock's own step the step to read is, 0 .. kRideSteps-1
 constexpr uint8_t kRideBack  = 0x20;   // a sampler plays it backwards (the host does not act on it yet)
-constexpr uint8_t kRideTwice = 0x40;   // it plays again half a step later (not yet)
+constexpr uint8_t kRideTwice = 0x40;   // it plays again half a step later
 constexpr uint8_t kRideHeld  = 0x80;   // nothing on that step: the first set step of its beat instead (not yet)
 static_assert(kRideSteps == kRideStep + 1, "a place in two bars of steps fits its bits");
 
