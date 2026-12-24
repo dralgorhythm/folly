@@ -124,8 +124,8 @@ constexpr uint32_t kDiagAfterMs = 4000;   // NEMDIAG.TXT is written this long af
 #define DBOY_LCD_PASS_US 4000
 #endif
 uint32_t gLcdPassUs = DBOY_LCD_PASS_US;
-// A longer picture (another World's backdrop, a knob that recolours a whole scene) goes as pictures of about this long (board/Lcd.h pictureUs), a strip (up to 5 ms) under the 33 ms limit.
-constexpr uint32_t kPictureUs = 24000;
+// A longer picture (another World's backdrop, a knob that recolours a whole scene) goes as pictures of at most about this long (board/Lcd.h pictureUs): under the 33 ms limit by one pass of this loop, whatever that is busy with.
+constexpr uint32_t kPictureUs = 29000;
 alignas(8) static uint8_t frameArena[gfx::kFrameArenaBytes];   // one frame's display list (its size and the tests that hold it: gfx/Canvas.h)
 
 // The start-up picture (gfx/Splash.h, design section 18): the moon's phase comes from what RAM_D3 powered up with (not cleared at start,
@@ -569,8 +569,7 @@ int main() {
             ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input
             lcd.drawing();
             gfx::drawScreen(*canvas, *ui);
-            lcd.start(*canvas);
-            frameOut = lcd.resume(gLcdPassUs);
+            lcd.start(*canvas);   // (its first strips go on the next pass: a key waits for the one or the other)
         }
         if (frameOut && lcd.lastPresentUs > presentMaxUs) presentMaxUs = lcd.lastPresentUs;
         if (board::sessionActive()) board::sessionService(now, presentMaxUs);   // a board session drives itself, and writes its own blocks

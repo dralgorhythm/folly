@@ -46,7 +46,7 @@
                  {"hits": "...x..x....x..x....x..x....x.yx.", "root": 60, "gate": 6, "chord": "MIN", "level": 25, "bare": -29, "lean": 3},
                  {"hits": "x...x.......x...x...x...z...x...", "when": "....!.......!.......!.......!...", "len": 32, "root": 72, "gate": 127, "notes": [4, 7, 5, 2, 4, 7, 5], "level": 15, "bare": 1},
                  {"hits": "x...............x...............", "len": 32, "root": 48, "gate": 127, "when": "+...............+...............", "level": 56},
-                 {"hits": "X...............................", "gate": 127, "pitch": "auto", "level": -93}],
+                 {"hits": "X...............................", "gate": 127, "pitch": "auto", "level": -59}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1}, "lanes": {
                    "6": {"hits": "x.x.x.xxx.x.x.xx", "root": 40, "gate": 12, "notes": [0, 0, 2, 0, 3, 0, 2], "lean": 2},
@@ -173,7 +173,7 @@
                  {"hits": "x.xx...x.x..xx..", "root": 96, "gate": 6, "notes": [0, 0, 2, 4, 0, 4], "level": -19, "bare": -80, "lean": 2},
                  {"hits": "x..x..x...x.x...", "root": 40, "gate": 10, "notes": [0, 1, 2, 0], "level": -73, "bare": -40, "lean": 2},
                  {"hits": "............................y...", "len": 32, "when": "-", "level": 60},
-                 {"hits": "X...............................", "gate": 127, "pitch": "auto", "level": -91}],
+                 {"hits": "X...............................", "gate": 127, "pitch": "auto", "level": -54}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["IV", "V", "I", "vi"], "rate": 1}, "lanes": {
                    "6": {"hits": "x.x.x.x.x...x.x.x.x.x.x.x.x.x...", "root": 72, "gate": 12, "notes": [7, 9, 11, 14, 11, 9, 11, 12, 11, 9, 7, 9, 11, 9, 7]},
@@ -200,7 +200,7 @@
                  {"hits": "..............................y.", "len": 32, "when": "+", "level": 60},
                  {"hits": "......x.........................", "len": 32, "root": 60, "when": "+", "level": 60},
                  {"hits": "..o...x...o...xo", "len": 16, "when": "+", "level": 28},
-                 {"hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": -108}],
+                 {"hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": -51}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1}, "lanes": {
                    "4": {"hits": "x.....x...x.....x.....x...x..x..", "len": 32, "root": 60, "gate": 48, "chord": "MIN"},
@@ -832,7 +832,7 @@
                  {"energy": "low", "progression": {"chords": ["ii", "IV"], "rate": 2}, "lanes": {"1": null, "2": {"hits": "....o.......x...", "len": 16, "lean": 2}, "3": null, "5": {"hits": "x_______________", "len": 16, "root": 69, "gate": 127, "chord": "MAJ"}, "6": {"hits": "x_______________x_______x_______", "len": 32, "root": 45, "notes": [0, 0, 2]}, "8": {"hits": "x_______x___x___x_______________", "len": 32, "root": 69, "gate": 110, "notes": [4, 2, 1, 2], "lean": 2}}}]}},
     {"id": 70, "key": "S27", "suit": "starter", "name": "Long Cable", "pack": "workbench",
      "line": "Plug it into everything.",
-     "plain": "Dub, through all six lane effects. Sandpile on A. 76 BPM.",
+     "plain": "Dub, with effects on most of its lanes. Sandpile on A. 76 BPM.",
      "brief": {"bpm": 76, "swing": "light", "world_a": "Sandpile", "a": {"preset": "Drip", "mischief": 35}, "world_b": null, "loud": -23.5, "energy": "mid", "poles": "Dust + Haunt", "kit": 10, "card_kit": "SPRING TANK", "key": "B", "scale": "MINOR", "progression": {"chords": ["i", "i", "iv", "v"], "rate": 1}, "bars": 4, "hand": ["M02", "M12", "M18", "M10", "D07"],
                "lanes": [
                  {"hits": "x...x...X...x...x...x.x.X...x.x.", "when": "!...!...-...!...!...!.+.-...!.!.", "level": 38, "bare": 39},

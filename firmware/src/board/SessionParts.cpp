@@ -147,7 +147,7 @@ void songKnobs(Panel& p) {
     stop(p);
     playBack(p);
 }
-void withPedal(Panel& p) {   // a TEMP hold turns as many knobs as it can, spread over the synth lanes: the pedal has them from then on
+void throwKnobs(Panel& p) {   // TEMP down, and as many knobs turned as it can hold, spread over the synth lanes
     constexpr int kSynths = 6, kAway = 12;   // count-ok: the stress scene's synth lanes
     page(p, app::Key::Flt2);
     p.ui.keyDown(app::Key::StepK);
@@ -156,6 +156,9 @@ void withPedal(Panel& p) {   // a TEMP hold turns as many knobs as it can, sprea
             laneTap(p.ui, l);
             for (int n = 0; n < kAway; ++n) p.ui.turn(k, k % 2 ? 1 : -1);
         }
+}
+void withPedal(Panel& p) {   // the pedal has them from then on
+    throwKnobs(p);
     p.ui.keyUp(app::Key::StepK);
 }
 void pedalSweep(Panel& p, int n) {   // down in a third of a second, and up again; never all the way home, which would let the hold go
@@ -280,9 +283,18 @@ constexpr Part kRetune[] = {
     {"SYNTHS ON MODAL", 15, allModal},
     {"EVERY KNOB AT ONCE", 30, play, turnAll, 27},   // (37 blocks apart, as the kernel)
 };
+// A player's hands on the densest Starters: two knobs turned fast, then TEMP held, its knobs thrown, and let go, so they all go home together
+void twoKnobs(Panel& p) {
+    laneTap(p.ui, 4);   // count-ok: a synth lane in each of these songs
+    page(p, app::Key::Flt2);
+}
+void turnTwo(Panel& p, int n) { for (int k = 0; k < 2; ++k) p.ui.turn(k, (n / kSweep) % 2 ? -3 : 3); }   // count-ok: two hands
+void throwAndLetGo(Panel& p, int n) { if (n % 2 == 0) throwKnobs(p); else p.ui.keyUp(app::Key::StepK); }
+#define DBOY_HANDS(name) {name, 12, [](Panel& p) { song(p, name); twoKnobs(p); }, turnTwo, 20}, {name " TEMP", 15, play, throwAndLetGo, 2000}
+constexpr Part kHands[] = {DBOY_HANDS("TWO WEATHERS"), DBOY_HANDS("VENDING MACHINE"), DBOY_HANDS("SUNDAY RADIO"), DBOY_HANDS("MIRROR BALL")};
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands)};   // by PartTour::Kind
 
 }  // namespace
 
