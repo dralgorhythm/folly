@@ -140,7 +140,7 @@ DBOY_COLD void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     bindAmps();
 }
 
-void FxSection::bindAmps() {
+DBOY_COLD void FxSection::bindAmps() {
     // a slot whose part has its amp off goes back once that amp has faded out (it keeps the part until then: the fade plays through it)
     ampWaiting_ = false;
     for (int k = 0; k < cap::kAmpSlots; ++k) {
@@ -508,7 +508,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     if (scoped_) { scope_->take(lane::LaneScope::kMix, outL, outR, n); scope_->close(n); }
 }
 
-void FxSection::clear() {
+DBOY_COLD void FxSection::clear() {
     if (!inited_) return;
     delay_.reset();
     reverb_.reset();

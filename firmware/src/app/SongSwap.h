@@ -32,8 +32,7 @@ struct SongNeed {
     uint32_t loops = ~0u;
     uint16_t phrases = 0xFFFF, slices = 0xFFFF;   // count-ok: every bit (and one each, as in `loops`)
     uint16_t locks = cap::kGroundLocks;
-    uint8_t len[cap::kLanes];   // steps of each lane
-    SongNeed() { for (uint8_t& n : len) n = cap::kMaxSteps; }
+    uint8_t later[cap::kLanes] = {};   // steps of each lane past its length: not on the line
 };
 static_assert(cap::kProjectPhrases <= 16 && kSliceMaps <= 16 && kLoopFits <= 32, "SongNeed has a bit for each");   // count-ok: the bits of SongNeed
 struct SongSwapLog {
@@ -69,30 +68,25 @@ struct SongSwapLog {
 
 namespace songswap {
 
-// `n` bytes change places, a word at a time where both are aligned alike (every part of a Project is): four memory accesses a word. (Through a
-// buffer on the stack and three memcpy it was six, and 2.2 instructions a byte on the emulator.)
+// `n` bytes change places, a word at a time where both lie on one (the same place in two projects: both reach a word's start together): four memory
+// accesses a word. (Through a buffer on the stack and three memcpy it was six, and 2.2 instructions a byte on the emulator.)
 inline void exchange(void* a, void* b, size_t n) {
     auto* x = static_cast<uint8_t*>(a);
     auto* y = static_cast<uint8_t*>(b);
+    const auto swap = [&](auto p) {
+        auto q = p;
+        memcpy(&p, x, sizeof p);
+        memcpy(&q, y, sizeof q);
+        memcpy(x, &q, sizeof q);
+        memcpy(y, &p, sizeof p);
+        x += sizeof p, y += sizeof p, n -= sizeof p;
+    };
     constexpr size_t kWord = sizeof(uint32_t);
-    if ((((uintptr_t)x ^ (uintptr_t)y) & (kWord - 1)) == 0) {   // (the same place in two projects: both reach a word's start together)
-        for (; n && ((uintptr_t)x & (kWord - 1)); ++x, ++y, --n) { const uint8_t t = *x; *x = *y; *y = t; }
-        const auto word = [](uint8_t* c, uint8_t* d) {
-            uint32_t p, q;
-            memcpy(&p, c, kWord);
-            memcpy(&q, d, kWord);
-            memcpy(c, &q, kWord);
-            memcpy(d, &p, kWord);
-        };
-        for (; n >= 4 * kWord; x += 4 * kWord, y += 4 * kWord, n -= 4 * kWord) {   // (four a turn: the loop's own work was three instructions in seven)
-            word(x, y);
-            word(x + kWord, y + kWord);
-            word(x + 2 * kWord, y + 2 * kWord);
-            word(x + 3 * kWord, y + 3 * kWord);
-        }
-        for (; n >= kWord; x += kWord, y += kWord, n -= kWord) word(x, y);
+    while (n) {
+        if (n < kWord || (((uintptr_t)x | (uintptr_t)y) & (kWord - 1))) { swap(uint8_t{}); continue; }
+        for (; n >= 4 * kWord; swap(uint32_t{})) { swap(uint32_t{}); swap(uint32_t{}); swap(uint32_t{}); }   // (the loop's own work was three instructions in seven)
+        if (n >= kWord) swap(uint32_t{});
     }
-    for (; n; ++x, ++y, --n) { const uint8_t t = *x; *x = *y; *y = t; }
 }
 template <typename T>
 inline void exchange(T& a, T& b) { exchange(&a, &b, sizeof(T)); }
@@ -119,7 +113,7 @@ DBOY_COLD __attribute__((noinline)) inline SongNeed needs(const Project& now, co
     const auto bring = [&](int at) { if (at >= 0) need.phrases |= (uint16_t)(1u << at); };
     const Ground& g = next.grounds[ground];
     for (int l = 0; l < cap::kLanes; ++l) {
-        need.len[l] = g.lanes[l].len < cap::kMaxSteps ? g.lanes[l].len : cap::kMaxSteps;
+        if (g.lanes[l].len < cap::kMaxSteps) need.later[l] = (uint8_t)(cap::kMaxSteps - g.lanes[l].len);
         bring(findPhrase(next, g.lanes[l].phrase));
         bring(findPhrase(now, g.lanes[l].phrase));
     }
@@ -158,20 +152,20 @@ static_assert(sizeof kFirstParts / sizeof kFirstParts[0] == FP_COUNT, "a row eac
 static_assert(sizeof(SliceMap) % 4 == 0 && sizeof(LoopFit) % 4 == 0 && sizeof(Phrase) % 4 == 0, "a list's own lie word by word");
 constexpr size_t kStepsTo = kStepsAt + sizeof(Ground::steps), kGap = offsetof(Ground, locks) - kStepsTo;   // (a byte the compiler left between the two)
 // A Ground's steps and locks: those the line needs (`line`), or the others
-DBOY_COLD __attribute__((noinline)) inline size_t groundSteps(Ground& a, Ground& b, const SongNeed& need, bool line) {
+DBOY_COLD __attribute__((noinline, noclone)) inline size_t groundSteps(Ground& a, Ground& b, const SongNeed& need, bool line) {
     size_t n = 0;
     const auto part = [&](auto* x, auto* y, int count, int all) {
         const int from = line ? 0 : count, some = line ? count : all - count;
         exchange(x + from, y + from, some * sizeof *x);
         n += some * sizeof *x;
     };
-    for (int l = 0; l < cap::kLanes; ++l) part(&a.steps[stepPos(l, 0)], &b.steps[stepPos(l, 0)], need.len[l], cap::kMaxSteps);
+    for (int l = 0; l < cap::kLanes; ++l) part(&a.steps[stepPos(l, 0)], &b.steps[stepPos(l, 0)], cap::kMaxSteps - need.later[l], cap::kMaxSteps);
     part(a.locks, b.locks, need.locks, cap::kGroundLocks);
     if (!line) exchange((uint8_t*)&a + kStepsTo, (uint8_t*)&b + kStepsTo, kGap);
     return n;
 }
 // The slice maps, loop fits and phrases: those the line needs, or the others
-DBOY_COLD __attribute__((noinline)) inline size_t lists(Project& a, Project& b, const SongNeed& need, bool line) {
+DBOY_COLD __attribute__((noinline, noclone)) inline size_t lists(Project& a, Project& b, const SongNeed& need, bool line) {
     const uint32_t which[] = {need.slices, need.loops, need.phrases};
     size_t n = 0;
     for (int k = FP_SLICES; k < FP_COUNT; ++k) {
