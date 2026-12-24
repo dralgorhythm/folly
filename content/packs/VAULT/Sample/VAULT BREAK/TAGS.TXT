@@ -1,3 +1,4 @@
 Late Bus 132.wav	-	-	-14.2	132	7.273	-4.0
 Cracked Floor 128.wav	-	-	-15.5	128	7.500	-2.5
 Lucky Ticket 120.wav	-	-	-14.0	120	8.000	-2.5
+Canvas Hands 124.wav	-	-	-15.2	124	3.871	-1.5
