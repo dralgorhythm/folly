@@ -499,7 +499,7 @@ void testLights() {   // a door's light is its tram at home, turned over as it b
     const uint8_t k[kKnobs] = {kOff, kOff, 48, kNever};
     Hands y(k);
     SlotView v;
-    const auto now = [&] { view(y.slot, y.t, v); return lights(v); };
+    const auto now = [&] { view(y.slot, y.t, v); return kDesc.lights(v.state, {v.ran(), v.knobs, 0, 0, nullptr, 0, false, &v.hand}); };   // (as Ui::handLights)
     for (int i = 0; i < kRideSteps; ++i) y.line();
     y.ticks(2);
     CHECK(now() == (0xfe | 1 << kSwapKey), "all home, door 1 plays: %x", now());

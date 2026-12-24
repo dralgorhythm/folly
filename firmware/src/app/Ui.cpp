@@ -309,7 +309,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.shownStep = tp_.shownStep;
     f.tp.shownPass = tp_.shownPass;
 #if DBOY_RIDE
-    for (int s = 0; s < cap::kWorldSlots; ++s) f.tp.rideAway[s] = tp_.rideAway[s];
+    f.tp.rideAway = tp_.rideAway;
 #endif
     f.tp.groundSteps = (uint16_t)(pj_.grounds[tp_.pat].bars * cap::kStepsPerBar);
     f.tp.gstep = tp_.gstep;
@@ -400,6 +400,15 @@ int Ui::handsOn() const {
     const int s = worldMode_.slot();
     const worlds::WorldDesc* d = worlds::find(pattern().worlds[s].type);
     return d && d->lights ? s : -1;
+}
+
+bool Ui::handLights(uint16_t& keys) const {
+    worlds::SlotView w;
+    int slot;
+    uint8_t channel;
+    if (ps.shift || handsOn() < 0 || !worldView(w, slot, channel) || !w.desc || !w.desc->lights) return false;   // (nine dots held: they pick a lane. And another World may play on until its bar is over)
+    keys = w.desc->lights(w.state, {w.ran(), w.knobs, 0, 0, nullptr, 0, false, &w.hand});
+    return true;
 }
 
 void Ui::handKeys() {

@@ -274,12 +274,8 @@ inline uint32_t riddenPlace(uint32_t place, uint32_t away, uint32_t len) {
     const uint32_t w = place % kRound;
     return (place - w + (w + away) % kRound) % len;
 }
-// ... and where a lane is when the line shown is `place`: `away` as the sequencer read each slot's world for that line (Transport::rideAway)
-template <class Aways>
-inline float riddenPlace(const LaneHead& h, float place, const Aways& away, int len) {
-    const int s = rideOf(h), whole = (int)place;
-    return s && s <= cap::kWorldSlots && away[s - 1] && canRide(h) ? (float)riddenPlace((uint32_t)whole, away[s - 1], (uint32_t)len) + (place - (float)whole) : place;
-}
+// ... and where a lane is when the line shown is `place`: `away` as the sequencer read the slots' worlds for that line (Transport::rideAway)
+float riddenPlace(const LaneHead& h, float place, uint32_t away, int len);
 #endif
 inline void setRates(LaneHead& h, int both) { h.rates = (uint8_t)((h.rates & ~((1u << 2 * kOwnRateAt) - 1u)) | (unsigned)both); }   // SPEED and the phrase's in one, as a card keeps them (count-ok: two rates)
 inline void setPhraseRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~kRatesMask) | r); }
