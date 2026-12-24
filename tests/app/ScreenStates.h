@@ -23,6 +23,7 @@
 #include "HostServices.h"
 #include "ToRow.h"
 #include "app/Row.h"
+#include "app/Staged.h"
 #include "app/FactoryPhrases.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
@@ -39,6 +40,7 @@
 #include "gfx/Cast.h"
 #include "gfx/Screen.h"
 #include "gfx/Splash.h"
+#include "gfx/scenes/EffectScenes.h"
 #include "gfx/scenes/Scene.h"
 #include "views/WorldView.h"
 #include "worlds/Owls.h"
@@ -56,14 +58,24 @@ inline std::string lowered(std::string s) {
 }
 
 // The backdrops the card holds, preloaded for the host (V01's baked test files, tests/board/backdrops): the worlds' and the engines' scenes draw
-// over them. frames.txt lists them, each named as its world or engine is, so a new one is a file and a line there.
+// over them. frames.txt lists them, each named as its world or engine is, so a new one is a file and a line there. A build with a staged page has its
+// pictures too (content/art), as its card does.
 inline const gfx::BackdropShelf& testBackdrops() {
     static gfx::BackdropShelf shelf;
     static std::vector<uint8_t> bytes[cap::kBackdrops];
     static bool loaded = false;
     if (loaded) return shelf;
     loaded = true;
-    const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../board/backdrops/";
+    const std::string here = __FILE__, tests = here.substr(0, here.rfind('/')) + "/../", dir = tests + "board/backdrops/";
+    const auto add = [&](const std::string& path, core::UnitId id) {
+        if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", path.c_str()); exit(1); }
+        std::ifstream file(path, std::ios::binary);
+        std::vector<uint8_t>& b = bytes[shelf.count];
+        b.assign(std::istreambuf_iterator<char>(file), {});
+        if (!gfx::Backdrop::parse(b.data(), b.size(), shelf.bd[shelf.count])) return false;
+        shelf.world[shelf.count++] = id;
+        return true;
+    };
     std::ifstream list(dir + "frames.txt");
     for (std::string file_, hash; list >> file_ >> hash;) {
         const bool cast = file_.size() > 5 && file_.substr(file_.size() - 5) == "_cast";   // a scene's figures (gfx/Cast.h)
@@ -86,17 +98,22 @@ inline const gfx::BackdropShelf& testBackdrops() {
         if (name == "orchard") id = core::unit::Orchard;
         if (name == "sill") id = core::unit::Sill;
         if (id != core::kNoUnit && cast) id = (core::UnitId)(id + gfx::kCast);
-        if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
-        std::ifstream file(dir + file_ + ".nbd", std::ios::binary);
-        std::vector<uint8_t>& b = bytes[shelf.count];
-        b.assign(std::istreambuf_iterator<char>(file), {});
-        if (gfx::Backdrop::parse(b.data(), b.size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = id;
+        add(dir + file_ + ".nbd", id);
     }
-#if DBOY_HOUSE
-    std::ifstream file(dir + "../../../content/art/house.nbd", std::ios::binary);   // (staged: on no card yet)
-    std::vector<uint8_t>& b = bytes[shelf.count];
-    b.assign(std::istreambuf_iterator<char>(file), {});
-    if (gfx::Backdrop::parse(b.data(), b.size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = core::unit::House;
+    struct Staged { const char* name; core::UnitId id; bool on; };
+    static const Staged kStaged[] = {
+        {"evening", core::unit::Evening, DBOY_KNOCK || DBOY_FINDS}, {"porch", core::unit::Porch, DBOY_PORCH},
+        {"finds_beach", core::unit::FindsBeach, DBOY_FINDS}, {"finds_village", core::unit::FindsVillage, DBOY_FINDS},
+        {"finds_woods", core::unit::FindsWoods, DBOY_FINDS}, {"finds_lake", core::unit::FindsLake, DBOY_FINDS},
+        {"wharf", core::unit::Wharf, DBOY_BAD_LINE}, {"iceship", core::unit::IceShip, DBOY_ICE},
+    };
+    for (const Staged& p : kStaged)
+        for (const bool cast : {false, true}) {
+            const std::string path = tests + "../content/art/" + p.name + (cast ? "_cast.nbd" : ".nbd");
+            if (p.on && !add(path, (core::UnitId)(p.id + (cast ? gfx::kCast : 0)))) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
+        }
+#if DBOY_HOUSE   // (one picture, with no cast)
+    if (const std::string path = tests + "../content/art/house.nbd"; !add(path, core::unit::House)) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
 #endif
     return shelf;
 }
