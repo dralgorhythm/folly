@@ -231,6 +231,16 @@ void powerOff() {
     for (int i = 0; i < 40; ++i) { knob(r); playFor(1); }
     ok(r.sv.playKeeps >= 2 && r.sv.playKeeps <= 4, "forty seconds at a knob: a keep every twenty: " + std::to_string(r.sv.playKeeps));
     ok(r.sv.keeps == keeps, "the stop's own keep waits for the stop");
+    {   // the card did not take what a stop handed it (the board writes it in pieces, and learns so later): it is handed over again, once
+        Rig p;
+        tapNotes(p);
+        wait(p, 2000);
+        const int first = p.sv.keeps;
+        p.ui->keepAgain();
+        wait(p, 2000);
+        wait(p, 2000);
+        ok(first == 1 && p.sv.keeps == 2, "a keep that failed on its way is tried again: " + std::to_string(p.sv.keeps - first));
+    }
     {   // an edit kept while playing, taken back before the stop: the stop writes the song as it is
         Rig p;
         wait(p, 10);

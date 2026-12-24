@@ -132,8 +132,9 @@ class Card {
     // power cut during one leaves the one before it. loadWork: Damaged when there is a file and neither holds up. It uses `pj` and `scratch` both.
     enum class Work : uint8_t { None, Loaded, Damaged };
     bool keepWork(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
-    // The same while someone plays: the song is copied into memory at once, and written, a piece a pass, by keepSome until it says something else
-    // than More. True: it is on its way. Nothing slow is started for it: a card that needs a look or a restart first is left for the next stop.
+    // The same in pieces, so that no pass of the main loop waits for all of it: the song is copied into memory at once, and written by keepSome until it
+    // says something else than More. True: it is on its way. Nothing slow is started for it: a card that needs a look or a restart first, and another
+    // song's work that wants a slot, are left for keepWork.
     enum class Keep : uint8_t { Idle, More, Done, Failed };
     bool beginKeep(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
     Keep keepSome();
