@@ -35,7 +35,7 @@ static_assert(CLOUD == fx::kReverbModelCount - 1, "a kind of skyline for each re
 // mist that lies on the water. On our side the keeper holds up a lantern at every hit. MODEL is the boat: clean sails, TAPE an old one with a ribbed sail that pales with AGE, LORES one of coarser and coarser pixels.
 constexpr Figure kBoats[2][3] = {{{4, 4, 44, 52}, {4, 60, 28, 32}, {4, 96, 17, 19}}, {{54, 4, 44, 52}, {54, 60, 28, 32}, {54, 96, 17, 19}}}, kLight = {190, 1, 38, 65}, kGlowing = {243, 1, 17, 17};
 constexpr Figure kKeeper = {104, 72, 29, 51}, kLanding = {104, 125, 56, 17};
-constexpr struct { int8_t x, y; } kHeld[] = {{25, 38}, {26, 33}, {26, 27}, {26, 22}, {26, 16}};   // the keeper's lantern, low to high: one window beside the other
+constexpr struct { int8_t x, y; } kHeld[] = {{25, 38}, {25, 34}, {26, 31}, {26, 27}, {26, 24}, {26, 20}, {26, 16}};   // the keeper's lantern, low to high: one window beside the other
 constexpr Figure kBalloon[] = {{178, 4, 7, 10}, {164, 4, 11, 15}, {146, 4, 15, 20}, {124, 4, 19, 25}};
 // TIME as the lake shows it: another MODE's, a click away, slides there in six pictures. (At either end of the list a turn may have changed
 // nothing, so there it is just where it is.)
@@ -131,9 +131,11 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
         }
     }
     if (beam > 8) cv.fill(kLampX - 2 * kPx, kLampY - 2 * kPx, 4 * kPx, 4 * kPx, kWhite, beam * 3 / 2);   // the lamp itself
-    // the keeper, on the end of a landing: the lantern goes up at the hit and comes down slowly
+    // the keeper, on the end of a landing. An old man takes his time: one slow act in three (Moves::slow) the lantern goes up, is held, and comes down
     constexpr int kStandX = 14 * kPx, kStandY = 99 * kPx, kHolds = sizeof kHeld / sizeof *kHeld;
-    const float held = scenes::ringing(f.moves, 160.0f, 420.0f);
+    constexpr float kRaised = 1000.0f, kLowers = 1500.0f;   // ms
+    const float act = f.moves.slow.n % 3 == 1 ? (float)f.moves.slow.ms : (float)Moves::kSlowMs;
+    const float way = act < kRaised ? act / kRaised : act < kLowers ? 1.0f : fmaxf(1.0f - (act - kLowers) / ((float)Moves::kSlowMs - kLowers), 0.0f), held = way * way * (3.0f - 2.0f * way);
     const int pose = nearest((float)(kHolds - 1) * held);
     cv.figure(0, kStandY + (kKeeper.h - 6) * kPx, kLanding.w, kLanding.h, cast, kLanding.x, kLanding.y, acc, up);
     const uint32_t shines = mix(0xf0b468, 0x1c2846, nearest(150.0f * held));

@@ -46,7 +46,7 @@ def paint():
 
 STONE, BRICK, LAMP, IRON, BARK, CREAM, COATD, COAT, COATL, SKIN, GREY, CAP = range(4, 16)
 CAST = [0xe8dccc, 0xb8503c, 0xffe2a0, 0x202640, 0x3a3048, 0xb4a8a4, 0x3c5454, 0x68805c, 0xa8b878, 0xc88468, 0x8c84a8, 0x50588c]
-HELD = (-.8, -.35, .1, .55, 1)   # how high the keeper holds the lantern
+HELD = (-.8, -.5, -.2, .1, .4, .7, 1)   # how high the keeper holds the lantern
 def cast():
     p = Sheet(CAST); R = rng(2)
     def boat(x, y, s, old):    # `s` of 52 rows tall: two sails full of the wind from the left, a flag, a red hull. The old one's are ribbed and patched, and it has a cabin

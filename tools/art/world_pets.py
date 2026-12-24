@@ -2,7 +2,7 @@
 Near ones are the poses of pets.py; far ones, on a roof or across a field, are set pixel by pixel at that place's own size."""
 import sys
 from cast import *
-import pets, people
+import pets
 from pets import Pose, stamp, FERN, MILO, TINY, MILO_FACE, MILO_DOZE, TINY_FACE, TINY_DOZE, M, T
 NAMES = ['coat', 'deep', 'glow', 'pale', 'ink', 'white', 'nose', 'fur', 'rust', 'glow2', 'eye', 'vest']
 COL = {**MILO, **TINY, **FERN, 'eye': MILO['eye'], 'nose': MILO['nose']}
@@ -32,6 +32,14 @@ SIT = ['......DCC..', '......DCKCK', '......DCCC.', '.....CCPP..', '....CCVPP..'
 LIE = ['.........DCC....', '.........DCKCK..', '.........DCCC...', '...GGGGGGCPP....', '..CCCCCVCCPP....', '..CCCCCVCCCC....', '..CCCCCCCCCCCCC.', '..PPPPPPPP.DDDD.']
 LOOK = ['...........CKK..', '.........CKCC...', '.........DDCP...'] + LIE[3:]
 NAP = ['........F..F.', '..FFFF..FFFF.', '.FRFRFFFFRFRn', '.FRFRFFFFFWW.', '.FFFFFFFFWWW.', '.LLFFFFFWWW..', '..WWWWWWWW...']
+# The postie, as tall as a cottage's wall and in the village's own colours: standing, two strides, then waving
+HEAD = ['...KKKK', '..KKKKKc', '..VVVVVKK', '..PPLKL', '..PPLLLL', '..PRLLL']
+STAND = HEAD + ['...CCCC', '..DCCCCG', '.RRCCCCG', '.RRCDCCG', '.RRCDLCG', '..DCCCC', '...KKKK', '...K.K', '...KK.KK']
+STRIDE = HEAD + ['...CCCC', '..DCCCCG', '.RRCCCDG', '.RRCCCDL', '.RRCCCCG', '..DCCCC', '...KKKK', '..KK..KK', '..K....KK']
+STRIDE2 = HEAD + ['...CCCC', '..DCCCCG', '.RRCDCCG', '.RRDCCCG', '.RLCCCCG', '..DCCCC', '...KKKK', '...KKK.K', '..KK..KK']
+WAVE = ['...KKKK', '..KKKKKc.L', '..VVVVVKKL', '..PPLKL.CC', '..PPLLLLCC', '..PRLLLCC', '...CCCCCC'] + STAND[7:9] + ['.RRCCCCG', '.RRCCCCG'] + STAND[11:]
+WAVE2 = ['...KKKK...L', '..KKKKKc..L', '..VVVVVKKCC', '..PPLKL.CC', '..PPLLLLCC', '..PRLLLCC', '...CCCCCC'] + WAVE[7:]
+POSTIE = STAND, STRIDE, STRIDE2, WAVE, WAVE2
 def cast():
     p = Sheet([COL[n] for n in NAMES]); at = {}
     def put(name, s, x, y, col): stamp(p, s, x, y, col); at[name] = (x, y, s.w, s.h)
@@ -48,10 +56,7 @@ def cast():
     for i, e in enumerate(({7: 'P', 8: 'PP'}, {6: 'P', 7: 'PP', 8: '.P'})): text(f'fern far {i}', 176 + 13 * i, 40, [e.get(k, '') + r[len(e.get(k, '')):] for k, r in enumerate(SIT)])
     for i, r in enumerate(((LIE, {5: 'P', 6: 'PP'}), (LOOK, {4: 'P', 5: 'PP'}))): text(f'fern lie {i}', 206 + 18 * i, 40, [r[1].get(k, '') + q[len(r[1].get(k, '')):] for k, q in enumerate(r[0])])
     for i, e in enumerate(({5: 'L', 6: 'WW'}, {3: 'W', 4: 'LL'})): text(f'tiny sun {i}', 246 + 15 * i, 40, [e.get(k, '') + r[len(e.get(k, '')):] for k, r in enumerate(NAP)])
-    # the postie, waving: the arm on its way up, then from side to side; the coat in the sheet's three key colours
-    to = people.own({COL[n]: OF[n] for n in NAMES}, dict(red0=OF['deep'], red1=SHADE, red2=LANE, red3=LIT, blue0=OF['ink'], blue1=OF['vest'], blue2=OF['vest'], blue3=OF['eye'], skin0=OF['deep'], skin1=OF['rust'], skin2=OF['glow2'], skin3=OF['white'],
-                                                         straw1=OF['glow'], straw2=OF['pale'], straw3=OF['pale'], leather1=OF['deep'], leather2=OF['coat'], leather3=OF['glow'], boot0=OF['ink'], boot1=OF['deep'], boot2=OF['deep'], lash=OF['ink'], blush=OF['nose'], mouth=OF['deep']))
-    for k, how in enumerate(((0, 0), (.5, 0), (1, -1), (1, 0), (1, 1))): x = 6 + 32 * k; people.lay(p, people.view(people.postie(*how), 30, 36, (16, 33), .5, -.35), x, 70, to); at[f'postie {k}'] = (x, 70, 30, 36)
+    for i, r in enumerate(POSTIE): text(f'postie {i}', 6 + 13 * i, 70, [q.ljust(11, '.') for q in r])
     return p, at
 if __name__ == '__main__':
     p, at = cast(); p.save(sys.argv[1])
