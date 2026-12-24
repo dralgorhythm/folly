@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sandpile backdrop painter, v1 (desert at dusk). python3 sandpile.py a|b [OUT.png]: a = Clay dusk, b = Rose dusk.
-The field, rope posts and lizard rock sit where worlds/SandpileFace.cpp draws (kRows, kSpan16, kCx, rope kPost)."""
+Not the desert that ships: that one is an outside picture, mended by lift_bed.py and desert.py. This one still has rope posts, which the face draws now."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from pk import *
 INK, SKY0, SKY1, SKY2, SKY3, GLOW, MESD, MESA, MESL, SANDD, SAND, SANDL, CLAYD, CACT, CACTL, BONE = range(16)

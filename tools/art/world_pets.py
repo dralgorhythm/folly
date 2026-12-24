@@ -1,8 +1,8 @@
-"""Fern, Milo and Tiny as the Worlds have them: one sheet of figures for all eight (gfx/Pets.h names its windows), baked to loom_cast.nbd.
+"""Fern, Milo and Tiny as the Worlds have them, and Sandpile's lizard: one sheet of figures for all of them (gfx/Pets.h names its windows), baked to loom_cast.nbd.
 Near ones are the poses of pets.py; far ones, on a roof or across a field, are set pixel by pixel at that place's own size."""
 import sys
 from cast import *
-import pets
+import lizard, pets
 from pets import Pose, stamp, FERN, MILO, TINY, MILO_FACE, MILO_DOZE, TINY_FACE, TINY_DOZE, M, T
 NAMES = ['coat', 'deep', 'glow', 'pale', 'ink', 'white', 'nose', 'fur', 'rust', 'glow2', 'eye', 'vest']
 COL = {**MILO, **TINY, **FERN, 'eye': MILO['eye'], 'nose': MILO['nose']}
@@ -48,6 +48,8 @@ def cast():
     for i, e in enumerate(({7: 'P', 8: 'PP'}, {6: 'P', 7: 'PP', 8: '.P'})): text(f'fern far {i}', 176 + 13 * i, 40, [e.get(k, '') + r[len(e.get(k, '')):] for k, r in enumerate(SIT)])
     for i, r in enumerate(((LIE, {5: 'P', 6: 'PP'}), (LOOK, {4: 'P', 5: 'PP'}))): text(f'fern lie {i}', 206 + 18 * i, 40, [r[1].get(k, '') + q[len(r[1].get(k, '')):] for k, q in enumerate(r[0])])
     for i, e in enumerate(({5: 'L', 6: 'WW'}, {3: 'W', 4: 'LL'})): text(f'tiny sun {i}', 246 + 15 * i, 40, [e.get(k, '') + r[len(e.get(k, '')):] for k, r in enumerate(NAP)])
+    of = lizard.tones((SHADE, LANE, OF['vest'], LIT), (OF['coat'], OF['pale'], OF['glow2'], OF['white']), OF['ink'], OF['white'])   # its shaded and its lit green are the sheet's keys
+    for i, s in enumerate(lizard.frames()): x, y = 6 + i % 6 * (lizard.W + 2), 64 + i // 6 * (lizard.H + 2); lizard.lay(p, s, x, y, of); at[f'lizard {i}'] = (x, y, lizard.W, lizard.H)
     return p, at
 if __name__ == '__main__':
     p, at = cast(); p.save(sys.argv[1])
