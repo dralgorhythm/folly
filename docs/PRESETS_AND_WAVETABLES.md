@@ -41,7 +41,7 @@ by the same tool. 0 is not known (a song or a sound saved before 2026-12-22): on
 **A name promises nothing the sound does not keep.** Presets that broke it were renamed (`content/data/renames.json`; `prs.py check --renamed` holds it).
 
 `tools/make_sd_content.py <dir>` lays out the whole card. Kits are `content/kits/factory.json` (in the firmware) and `content/kits/card.json` (`tools/card_kits.py`); the
-device holds the first 16 kit files by name.
+device holds the first `cap::kKitBank` (64) kit files by name.
 
 ## Adding presets without building the firmware
 

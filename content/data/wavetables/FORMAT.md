@@ -1,5 +1,7 @@
 # DBWT v1: wavetables for the Drumboy's SD card
 
+> `content/tools/` made these files and is in git history at `f91b0c7`; `sdk/` is upstream's tree and was never in this one.
+
 One file per bank, `wtNNN.wt` where NNN is the upstream catalogue index (0..199, `sdk/core/src/WavetableCatalogue.cpp` order: Basic 30, Vocal 25,
 Metallic 35, Harmonic 40, Chip 30, Mask-complex 3 + Complex 37). All 200 banks are procedural: upstream stores no table data, every frame is the output
 of a kernel in `sdk/dsp` (`WavetableKernels.cpp`, `*TableGenerator.cpp`). `content/tools/wt_export.cpp` runs those kernels unmodified and writes the files.

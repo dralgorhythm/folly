@@ -1,6 +1,6 @@
 # What Folly changed, before and after
 
-Kept so the numbers can be found again, with how each was won. State of 23 December 2026; `docs/LEDGER.md` and `docs/BOARD_TESTING.md` hold today's.
+Kept so the numbers can be found again, with how each was won. State of 24 December 2026, with card K11 the last one read; `docs/PERFORMANCE.md` and the log in `docs/BOARD_TESTING.md` hold today's.
 
 ## How to read the numbers
 
@@ -12,23 +12,24 @@ Kept so the numbers can be found again, with how each was won. State of 23 Decem
 
 | What | Before | Folly | How, and where it's proven |
 | --- | --- | --- | --- |
-| What plays a lane | Stock: beats, up to 128 a bank, with probability, fills, arpeggios and ten LFOs. Nemesis: Euclid rhythms and steps, with probability, chords and settings locked to a step | All of Nemesis's, plus phrases, another lane, or one of eight Worlds: small simulations whose events become hits | Each World is one file behind one small contract, in whole-number maths so it plays the same on the board and in a browser (code) |
+| What plays a lane | Stock: beats, up to 128 a bank, with probability, fills, arpeggios and ten LFOs. Nemesis: Euclid rhythms and steps, with probability, chords and settings locked to a step | All of Nemesis's, plus phrases, another lane, or one of nine Worlds: small simulations whose events become hits | Each World is one file behind one small contract, in whole-number maths so it plays the same on the board and in a browser (code) |
 | Harmony | Nemesis: one scale for the project, and a chord on a step | Up to eight chords in a progression that any pitched lane can follow. STRAY lets a lane wander off on purpose | Lanes store steps of the scale, and the note is worked out as it plays (code, PR 409) |
 | Push it too far | Not found in stock or Nemesis | TEMP: hold it, turn anything, let go, and it lands home on the beat | It remembers up to 32 home values. A test plays the demo with the wreck and without it, and every later hit must match (computer, PR 377) |
 | Keep an accident | Not found in stock or Nemesis | PRINT writes what just played into steps | The instrument always remembers the last time round (computer) |
 | Change the song live | Nemesis: queue the next pattern, and hold FILL to double the Euclid hits | 43 cards that land on the bar line and lift off again, eight more you make yourself, and a FILL that climbs to the bar line | Changes wait in one queue for their line (code) |
 | Finish a song | Stock: a timeline of up to 12 bars, 80 beats at most, with five banks a layer. Nemesis: eight songs of 64 rows | 32 slots, and a performance recorded into them: mutes, fills, cards, knob turns | In one song, 2,800 notes came out the same in the take and three later plays, one after loading (computer, fixed in PR 974) |
+| Get from a loop to a song | Not found in stock or Nemesis | KEEP THAT makes what just played the song's next part. NEXT PART makes a chorus, a breakdown, a drop or a bridge out of the part you have | Both write ordinary steps, so you can change them (computer) |
 | Move to the next song | Early Folly: the music stopped | The next song starts on the bar line, and UNDO brings the old one back playing | A second song waits in memory, and the two change places in two halves (computer, PRs 992, 1002) |
 | Undo | Stock: none found in its code. Nemesis: the last action only | Up to 256 gestures, with redo, even across loading another song | It keeps the bytes that changed, not whole copies (code, PR 685) |
 
-Stock still has things Folly doesn't: a six-band master EQ, and ten LFOs. Folly's own four movers a lane are being built.
+Stock still has things Folly doesn't: a six-band master EQ, and ten LFOs where Folly has four movers a lane.
 
 ## The sound
 
 | What | Before | Folly | How, and where it's proven |
 | --- | --- | --- | --- |
 | Engines | Stock: ten layers, each a sample or one of ten synth engines. Nemesis: seven parts, each its CATHODE synth or a sampler | Ten lanes, each with its own sound: drum, metal, FM, struck objects, strings, the PRISM synth, grains, or samples | Each engine is a file and a row in a list. PRISM grew until it could replace CATHODE (code) |
-| Effects | Stock: two slots from nine types, two filters and a reverb. Nemesis: delay, reverb, chorus, compressor, amp | Six delays and five reverbs to choose from, plus ducking, a limiter and one PUNCH knob over the whole mix | One of each runs at a time, so choice costs almost no time (board) |
+| Effects | Stock: two slots from nine types, two filters and a reverb. Nemesis: delay, reverb, chorus, compressor, amp | Three effects of its own on each lane, from eight: delay, room, chorus, crush, amp, phaser, stutter, resonator. For the whole mix six delays and five reverbs to choose from, ducking, a limiter and one PUNCH knob | An effect is a file and a row in a list. One shared delay and reverb run at a time, so choice there costs almost no time (board) |
 | Swapping a sound | Early Folly: up to 26 dB louder or quieter. Snares ran 13 to 14 dB apart in a song | Snares within 2 to 3 dB, kicks within 2, toms about 1 | Each preset plays a two-bar phrase through the whole instrument, and is levelled to its role (computer, PRs 672, 834) |
 | Swapping a kit | Early Folly: 2.0 dB under to 1.5 dB over the middle kit | Within 0.4 dB, averaged over all 24 Starters | Ten levels move together, so a kit keeps its own balance (computer, PR 1169) |
 | Turning up DRIVE | Early Folly: up to 10 dB quieter on some sounds, 6 dB louder on others | 99% of settings stay within 1.5 dB. It was 60% | Each sound carries how hot it runs into the drive (computer, PR 984) |
@@ -70,7 +71,7 @@ All of these were played by a script on the real panel code. It finds dead ends 
 | --- | --- | --- | --- |
 | Songs to start from | Five projects on its card | Three | 31 Starters in six packs, and a demo |
 | Kits | Five on its card | Not counted | 56: 15 built in, 41 on the card |
-| Sounds | 2,500 samples on its card | 200 presets | 486 preset files on the card, and 412 samples in eight packs, all free to share |
+| Sounds | 2,500 samples on its card | 200 presets | 486 preset files on the card, and 418 samples in eight packs, all free to share |
 | Ready-made parts | Seven fill types | Euclid rhythms | 68 phrases, and 43 cards to play over a song |
 
 The rule that keeps it honest: a feature ships with the sounds that show it, and a check lists any that doesn't.
@@ -106,14 +107,14 @@ The chip has 0.73 milliseconds to make each block of sound. Percentages are shar
 - Slower was right. The inherited 550 MHz clock ran without a setting the chip's maker requires above 520. Folly runs at 520, for about 5%.
 - The governor that sheds load came from Nemesis. A test of many held voices broke it: 91 dropouts. It capped held notes while the released ones rang on.
 
-**Still failing on the last card:** scrolling presets while a song plays (1 dropout), loading songs while playing (2), and sixteen recorded knobs with a pedal on top (5 to 20).
+**On the last card, K11,** the build that makes sound a block ahead had no late block in any of its 12 runs, the three that failed on K10 among them. Another run crashed both other builds: a song landed while SOUNDS was drawing (fixed in PR 1554). Since then the five dearest songs' average block fell by about a third, by the model (PRs 1569 to 1611). Card K12 has not said so yet.
 
 ## When something goes wrong
 
 | What | Before | Folly | How, and where it's proven |
 | --- | --- | --- | --- |
 | A crash | Stock restarts. Nemesis stopped until you switched it off | It restarts into the song you had, and writes the cause on the card | Five kinds of crash caused on purpose, five restarts. After two crashes in a row it sets the song aside and starts clean (board, PRs 674, 955) |
-| The plug is pulled while it plays | Nemesis: unsaved work is lost | The song came back both times it was tried | It writes the song in small pieces as it plays. On in the test build, still off by default (board, PR 675) |
+| The plug is pulled while it plays | Nemesis: unsaved work is lost | The song came back both times it was tried | It writes the song in small pieces as it plays (board, PR 675; always on since PR 1536) |
 | Switch off after you stop | Nemesis: the same | The song is kept a moment after your hands are still, and waits for you (PR 628) | Early versions lost the player's clock setting. Fixed (computer) |
 | A stuck wire to the keys, lights or sound chip | Nemesis: needed a restart | It frees itself: keys 3 of 3, lights 3 of 3, sound 5 of 5 | Faults caused on purpose (board, PRs 630, 955) |
 | The card fails or is pulled out | Early Folly: one failed save blocked every save after it | One fault costs one save, and a card put back works again | Cards that refuse, die or are pulled are faked in a test (computer, PR 643) |

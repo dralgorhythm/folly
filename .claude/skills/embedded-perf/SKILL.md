@@ -80,7 +80,8 @@ Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step,
    arithmetic is hardware on FPv5-D16 and fine (the tick clock and Wide phase use it on purpose).
 3. **Smoothing and LFOs at control rate** (`lean::kCtl` with a block-linear ramp, the way COLOUR does), not a
    per-sample `.next()`; one shared ramp type.
-4. **Per-block control work runs only when a generation moved** (`laneGen_`-style), never polled.
+4. **Per-block control work runs only when something moved** (`laneGen_`-style), never polled. A change nobody names is heard late (`long_play` catches it):
+   the main loop names what it turned (`Instrument::watch()`, before its spare work), and code inside a block that writes into sounds or effects calls `Sequencer::moved()`.
 5. **Every kernel has a QEMU row**: the sampler, sequencer and mixer included (the sampler had none),
    and peak rows have a ceiling.
 6. **No random or cold SDRAM read per sample** (sequential ring and waveguide reads are fine); cold
