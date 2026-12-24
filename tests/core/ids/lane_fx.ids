@@ -100,3 +100,5 @@ ice.5 SHORE
 ice.6 WIDTH
 ice.7 KEEP_LOW
 ice.model.0 ICE
+chorus.9 NOTE
+chorus.model.2 COMB

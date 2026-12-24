@@ -36,7 +36,7 @@ constexpr uint8_t kNoValue = 0xFF;
 enum class Mix : uint8_t { Blend, Power };
 
 // What a mover reaches besides WET: a value, and how far an offset of 1 takes it, in the value's own units.
-struct Point { uint8_t value; int16_t by; };
+struct Point { uint8_t value = kNoValue; int16_t by = 0; };
 
 struct Preset { const char* name; int16_t v[cap::kFxValues]; };
 
