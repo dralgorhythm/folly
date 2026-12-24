@@ -55,6 +55,7 @@ constexpr UnitId LaneResonator = 55;
 constexpr UnitId Owls = 57;   // world (#1485)
 constexpr UnitId LaneBadLine = 58;   // fx/lane/BadLine.cpp (#1612)
 constexpr UnitId LaneIce = 59;
+constexpr UnitId Switchyard = 62;   // world (#1612); 60 and 61 are pictures
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and
