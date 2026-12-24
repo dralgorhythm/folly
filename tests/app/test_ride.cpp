@@ -5,7 +5,12 @@
 #include <vector>
 
 #include "ScreenStates.h"
+#include "app/Cards.h"
+#include "app/Deck.h"
+#include "app/FactoryPhrases.h"
+#include "app/PhraseBank.h"
 #include "app/Print.h"
+#include "app/Starters.h"
 #include "worlds/Registry.h"
 
 static int checks = 0, fails = 0;
@@ -142,10 +147,23 @@ int main() {
     }
     // a flag beside the order does not turn the order off
     gPlain = false;
-    gFlags = worlds::kRideHeld | worlds::kRideBack | worlds::kRideTwice;
+    gFlags = worlds::kRideHeld | worlds::kRideBack;
     const std::vector<int> flagged = pitches(play(1, true), 0);
-    gFlags = 0;
     CHECK(flagged == now, "an answer with its flags set still rides");
+    // kRideTwice: every hit again half a step on, a phrase's too; a lane that doesn't ride hears nothing of it
+    gFlags = worlds::kRideTwice;
+    for (int rate : {-1, (int)PR_NORMAL}) for (int micro : {0, -6}) {
+        const std::vector<Heard> twice = play(1, true, 32, micro, 2, rate);
+        gFlags = 0;
+        const std::vector<Heard> once = play(1, true, 32, micro, 2, rate);
+        gFlags = worlds::kRideTwice;
+        const std::vector<int> a = pitches(once, 0), b = pitches(twice, 0);
+        bool ok = !a.empty() && b.size() + (micro != 0) == 2 * a.size();   // (the last early hit is the next two bars': its second falls after these)
+        for (size_t i = 0; ok && 2 * i + 1 < b.size(); ++i) ok = b[2 * i] == a[i] && b[2 * i + 1] == a[i] && ticks(twice, 0)[2 * i + 1] - ticks(twice, 0)[2 * i] == cap::kTicksPerStep / 2;
+        CHECK(ok, "an answer that says twice plays each hit again, half a step on (%d hits, %d; phrase rate %d, %d ticks off)", (int)a.size(), (int)b.size(), rate, micro);
+        CHECK(pitches(twice, 1) == pitches(once, 1), "... and only on the lane that rides");
+    }
+    gFlags = 0;
 
     // a turn of SPEED leaves RIDE alone; PRINT writes the order down and ends the ride
     {
@@ -163,6 +181,42 @@ int main() {
         plan.len = 16;
         applyPrint(pj.grounds[0], 0, plan, nullptr, 0);
         CHECK(rideOf(pj.grounds[0].lanes[0]) == 0, "a printed lane rides no more");
+    }
+
+    // ANOTHER DRUMMER deals new drums and takes them back: SPEED comes home with the lane's own beat, and the lane rides all the while
+    {
+        static Project pj;
+        makeNewProject(pj);
+        dealStarter(pj, cardId("S08"), 0, true);
+        static Phrase store[cap::kPhraseBank];
+        static PhraseBank bank;
+        bank.init(store, cap::kPhraseBank);
+        addFactoryPhrases(bank);
+        Ground& g = pj.grounds[0];
+        uint16_t kept[cap::kLanes];
+        uint32_t drums = 0;
+        int n = 0;
+        for (int l = 0; l < cap::kLanes; ++l) {
+            if (!CardTable::drumLane(pj, g, 0, l)) continue;
+            for (int i = 0; i < bank.count(); ++i) {   // (as Ui::keepNewDrums)
+                if (!CardTable::drumsMayPlay(pj, l, bank.at(i)) || g.lanes[l].phrase == bank.at(i).id || keepPhrase(pj, bank.at(i), kept, n) < 0) continue;
+                kept[n++] = bank.at(i).id;
+                drums |= 1u << l;
+                break;
+            }
+            setStepRate(g.lanes[l], PR_HALF);
+            setRide(g.lanes[l], 2);
+        }
+        static CardTable table;
+        const CardCtx ctx{0, 0, nullptr};
+        const Ground was = g;
+        const bool landed = table.land(pj, cardId("M30"), ctx);
+        bool dealt = false, rides = true, home = true;
+        for (int l = 0; l < cap::kLanes; ++l) if (drums >> l & 1) { dealt |= g.lanes[l].phrase != was.lanes[l].phrase; rides &= rideOf(g.lanes[l]) == 2; }
+        CHECK(landed && drums && dealt && rides, "new drums ride as the old did (landed %d, lanes %x, dealt %d)", landed, (unsigned)drums, dealt);
+        for (CardSlot at : {CardSlot::When, CardSlot::What, CardSlot::Where}) if (table.idAt(at)) table.lift(pj, at, ctx);
+        for (int l = 0; l < cap::kLanes; ++l) home &= g.lanes[l].rates == was.lanes[l].rates && g.lanes[l].source == was.lanes[l].source;
+        CHECK(home, "... and SPEED and RIDE are the lane's own once the card has gone");
     }
 
     // a phrase lane rides as a lane of steps does: the same hits at the clock's times, each the phrase step named; early ones too
