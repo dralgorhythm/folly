@@ -1,6 +1,6 @@
 # The lamp in a far window *staged* `DBOY_KNOCK`
 
-**Waits for:** K14, #1155
+**Waits for:** K15, #1155
 
 **Check:** A build with the option, by hand, 2 min: play any song, stop it on FIREFLIES' WORLD page, touch nothing for 15 s. The same on a PRISM lane's EXCITE page, and once more turning a knob after 10 s
 
