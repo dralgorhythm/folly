@@ -1028,11 +1028,22 @@ __attribute__((noinline)) void Sequencer::phraseLane(int li, int len, uint32_t p
                                                      uint32_t nowMs) {
     const Phrase* ph = phraseFor(li, place);
     if (!ph) return;
+#if DBOY_RIDE
+    const int clockStep = (int)(place % (uint32_t)len);
+    const bool rides = phraseRate(head(li)) == PR_NORMAL;   // (a phrase at half or double time reads the plain order, as a lane at another SPEED does)
+    const int i = rides ? rideStep(head(li), clockStep, place, len, 0) : clockStep;
+#else
     const int i = (int)(place % (uint32_t)len);
+#endif
     phraseHits(li, *ph, i, place, line, mode, playedEarly ? 1 : 0, nowMs);
     // the next lane step's first hit, read now when it starts before its line (as step() reads a lane's): not across a bar line that changes the phrase
     if (nextPs < 0 || ((place + 1) % cap::kStepsPerBar == 0 && head(li).phrase != phraseId_[li])) return;
+#if DBOY_RIDE
+    const int clockNext = nextPs == 0 || clockStep + 1 >= len ? 0 : clockStep + 1;
+    const int j = rides ? rideStep(head(li), clockNext, (uint32_t)nextPs, len, 1) : clockNext;
+#else
     const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;
+#endif
     phraseHits(li, *ph, j, place + 1, line + kPosPerStep, mode, -1, nowMs);
 }
 

@@ -152,6 +152,13 @@ class Model:
             return list(ex.map(one, range(len(self.scenes))))
 
 
+def list_of(build):
+    """The list a firmware build links with: DBOY_SMALL_SOUND has its own (firmware/CMakeLists.txt)."""
+    cache = os.path.join(build, "CMakeCache.txt")
+    small = os.path.exists(cache) and "DBOY_SMALL_SOUND:BOOL=ON" in open(cache).read()
+    return os.path.join(qemu_kernels.ROOT, "firmware/platform", "small_sound" if small else "", "itcm_functions.ld")
+
+
 def write_list(path, names, note="a trial"):
     with open(path, "w") as o:
         o.write(f"/* {note} */\n" + "".join(f"*(.text.{n})\n" for n in sorted(names)))
@@ -166,7 +173,7 @@ def main():
         model = Model(a.build, tmp)
         now = os.path.join(model.build, "dboy_cathode.elf")
         sizes = model.read_symbols(now)
-        tree = open(os.path.join(qemu_kernels.ROOT, "firmware/platform/itcm_functions.ld")).read()
+        tree = open(list_of(model.build)).read()
         names = [n for n in re.findall(r"^\*\(\.text\.(.+)\)$", tree, re.M)]
         used = sum(max((s for _, s in sizes.get(f, [])), default=0) + ALIGN for f in names)
         print(f"{len(names)} functions, about {used} B of {a.budget}" + (": TOO MANY" if used > a.budget else ""))
