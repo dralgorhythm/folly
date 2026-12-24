@@ -64,10 +64,10 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PLAY worlds | 57 | swatches and embers as PLAY playhead, mean 21; the demo with every lane on: a mark a hit on the lanes the worlds play |
 | STEP playhead | 24 | the BAR capsule's beat |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat |
-| HOUSE new song | 51 | STEP as a house (staged, `DBOY_HOUSE`; its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
-| HOUSE demo | 43 | the same on the demo, the next bar coming in included; mean 18 |
+| HOUSE new song | 50 | STEP as a house (staged, `DBOY_HOUSE`; its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
+| HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
 | HOUSE full | 56 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
-| HOUSE stairs | 52 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
+| HOUSE stairs | 53 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
 | HOUSE slices | 43 | a sample that plays its slices by itself (SYNC), and hits of its own over it; mean 20 |
 | HOUSE lanes | 326 | the hand goes from lane to lane, two a second: the rooms close and open, a frame each (14 ms, estimated); mean 34 |
 | FILTER turn | 234 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (while turning only; under 33 ms a picture by estimate since #1568) |
