@@ -619,6 +619,20 @@ void theShore() {
 void thePage() {
     theShore();
     for (int p = 0; p < (int)FindPlace::Count; ++p) aPlace(p);
+    {   // told on the shore itself: you and Fern stay in sight
+        auto r = plain();
+        does(*r, BUOY);
+        bars(*r, 5);
+        toFinds(*r);
+        r->key(Key::Stop);
+        for (int i = 0; i < 100 && toast(*r).find("FOUND") == std::string::npos; ++i) wait(*r, 20);
+        ok(r->ui->onFinds() && r->ui->findsPage().onShore() && toast(*r) == "BUOY FOUND", "the buoy is told on the shore: " + toast(*r));
+        const Shot told = shot(*r);
+        write("told", told);
+        while (!toast(*r).empty()) wait(*r, 20);
+        const int moved = differ(told, shot(*r), 330, 335, 600, 442);
+        ok(moved < 1500, "and its words lie clear of you and Fern: " + std::to_string(moved) + " pixels moved there");   // (the lid of a toast is over 5,000)
+    }
     {   // told while the page is closed: it comes up when the page is opened
         auto r = plain();
         does(*r, BUOY);
