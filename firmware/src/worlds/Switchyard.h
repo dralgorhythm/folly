@@ -35,13 +35,13 @@ struct State {
     uint8_t knob[kKnobs];    // the settings as last seen
     uint8_t byHand, unheard; // a bit a door: the hand put this tram there, and nobody has heard it yet
     uint16_t rest;           // HOME was pressed: this round and the next are played as written (kNever: it was not)
-    uint16_t crossed;        // the two doors held have swapped trams, and their pieces go on as they began (the hold it is good for: holdOf)
     uint8_t tryCut;          // the door whose beat plays in pieces because CUT was turned, or kNone
     uint8_t from;            // the step of the two bars the first tick came on, or kNone before it
     // for the face: the ticks into this round; the doors whose tram changed last, a bit each, the ticks since (kNone: long ago), and what stood there
     uint16_t now;
     uint8_t moved, movedAgo, wasTails;
     uint32_t was;
+    uint32_t crossed;        // the two doors held have swapped trams, and their pieces go on as they began (the hold it is good for: holdOf)
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Switchyard state over the world cap");
 constexpr uint8_t kNone = 0xff;
