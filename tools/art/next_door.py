@@ -89,7 +89,7 @@ def head(s, f, up):
     skull = e(11, 9.6, 8.8, 8.8); face = s.poly([(x + a, y + b) for a, b in ((12, 6), (18.5, 5.5), (20, 9), (22.6, 13), (20.4, 14.4), (20.6, 17), (18.4, 19.6), (13.5, 19.8), (9.6, 16), (10, 10))])
     s.m(skull, HAIR); s.m(face, SKIN); s.m(face & s.ell(x + 11, y + 17, 3.4, 4), SKIN1); fringe = skull & ~e(17.5, 14.5, 7.6, 8.4); s.m(fringe & face, HAIR)
     s.m(skull & ~e(12.6, 8, 8.8, 8.4) & (s.xx < x + 9), HAIR1); s.m(skull & e(6.4, 15.4, 1.6, 1.6), HAIR1)   # the side away from the lamp, and where it is tied
-    limb(s, [(x + a, y + b) for a, b in ((14.5, 6), (10, 8.6), (6.5, 13))], [.8, .8, .8], HAIR1)   # combed back to it
+    limb(s, [(x + a, y + b) for a, b in ((12, 7.4), (9.4, 9.4), (7.6, 12))], [.8, .8, .8], HAIR1)   # combed back to it
     s.m(e(10.6, 12.6, 1.6, 2.3), SKIN); s.m(e(10.6, 12.8, .7, 1.1), SKIN1)   # an ear
     m = skull | face; s.m(m & ~np.roll(m, -1, 1) & (s.xx > x + 13) & (s.yy < y + 19), C.LIT); s.m(skull & ~np.roll(m, 1, 0) & (s.xx > x + 9), C.LIT)
     if up: s.a[y + 10:y + 12, x + 17] = DARK   # she looks up when it is quiet
