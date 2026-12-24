@@ -268,6 +268,18 @@ inline uint8_t ownRate(const LaneHead& h) { return h.source <= SRC_EUCLID ? step
 inline bool canRide(const LaneHead& h) {   // it reads steps of its own, or a phrase's, at the clock's pace: only then has a world's order a meaning
     return h.source <= SRC_EUCLID ? stepRate(h) == PR_NORMAL : h.source == SRC_PHRASE && phraseRate(h) == PR_NORMAL;
 }
+// The place in a Ground `len` steps long that a world names: `away` steps on from `place`, round the two bars it is in (worlds/World.h kRideStep)
+inline uint32_t riddenPlace(uint32_t place, uint32_t away, uint32_t len) {
+    constexpr uint32_t kRound = 2 * cap::kStepsPerBar;
+    const uint32_t w = place % kRound;
+    return (place - w + (w + away) % kRound) % len;
+}
+// ... and where a lane is when the line shown is `place`: `away` as the sequencer read each slot's world for that line (Transport::rideAway)
+template <class Aways>
+inline float riddenPlace(const LaneHead& h, float place, const Aways& away, int len) {
+    const int s = rideOf(h), whole = (int)place;
+    return s && s <= cap::kWorldSlots && away[s - 1] && canRide(h) ? (float)riddenPlace((uint32_t)whole, away[s - 1], (uint32_t)len) + (place - (float)whole) : place;
+}
 #endif
 inline void setPhraseRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~kRatesMask) | r); }
 

@@ -240,9 +240,7 @@ class Sequencer {
     int rideStep(const LaneHead& h, int clock, uint32_t place, int len, int k) const {
         const int s = rideOf(h);
         const uint32_t d = s ? ride_[s - 1][k] & worlds::kRideStep : 0u;
-        if (!d) return clock;
-        const uint32_t w = place % worlds::kRideSteps;   // round the Ground's two bars, then wrapped at the Ground's length and at the lane's
-        return (int)((place - w + (w + d) % worlds::kRideSteps) % (uint32_t)groundLen() % (uint32_t)len);
+        return d ? (int)(riddenPlace(place, d, (uint32_t)groundLen()) % (uint32_t)len) : clock;
     }
 #endif
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }

@@ -546,6 +546,7 @@ void Sequencer::step(uint32_t nowMs) {
     for (int s = 0; s < cap::kWorldSlots; ++s) {   // (asked afresh on every line: what was asked a step ahead may have changed, and a step read early is not read again)
         ride_[s][0] = worlds_.ride(s, tick);
         ride_[s][1] = worlds_.ride(s, tick + cap::kTicksPerStep);
+        tp_.rideAway[s] = ride_[s][0] & worlds::kRideStep;
     }
 #endif
     gr_ = &gr;   // (playStep reads it too)
@@ -642,6 +643,9 @@ void Sequencer::energize(core::Tick t, uint32_t place) {
 // Energy (chance aside). At most a bar of steps, and only for a lifted lane that ratchets.
 DBOY_COLD bool Sequencer::lastHitOfBar(int li, uint32_t place, bool lift) const {
     const int len = laneLen(li);
+#if DBOY_RIDE
+    if (rideOf(head(li))) return (place + 1) % cap::kStepsPerBar == 0;   // (what the bar still holds is the world's to say: its last step rolls, as a phrase's)
+#endif
     for (uint32_t p = place + 1; p % cap::kStepsPerBar != 0 && p < (uint32_t)groundLen(); ++p) {
         const int i = (int)(p % (uint32_t)len);
         const StepCore& sc = core(li, i);

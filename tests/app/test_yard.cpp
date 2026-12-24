@@ -6,6 +6,7 @@
 
 #include "ScreenStates.h"
 #include "board/Lcd.h"
+#include "gfx/pages/Page.h"
 #include "worlds/Switchyard.h"
 
 namespace {
@@ -233,6 +234,76 @@ void bothSlots() {   // a lane rides one World: the other slot's takes it over
     r->ui->turn(kAboardKnob, 1);
     ok(aboard(*r, 1) == kKick && aboard(*r) == (kDrums & ~kKick), "the lane changes over");
 }
+
+// ---- on the other pages: the light is on the step that is heard; and a FILL's roll
+std::unique_ptr<Rig> riding(int len) {   // every lane has every step, half the lanes ride the busiest depot
+    auto r = std::make_unique<Rig>();
+    Ground& g = r->pj->grounds[0];
+    for (int li = 0; li < kLanes; ++li) {
+        LaneHead& h = g.lanes[li];
+        h = LaneHead{};
+        h.len = (uint8_t)len;
+        h.energy = ER_RATCHET;
+        for (int i = 0; i < len; ++i) { StepCore& s = stepAt(g, li, i); freshStep(s, 8); s.flags = kStepOn; }
+        if (li % 2 == 0) setRide(h, 1);
+    }
+    g.worlds[0] = WorldSetup{};
+    g.worlds[0].type = core::unit::Switchyard;
+    memcpy(g.worlds[0].knobs, yard::kPreset[yard::kNightLine].knobs, sizeof g.worlds[0].knobs);
+    return r;
+}
+
+const RingHit* heardAt(Rig& r, int li, int32_t line) {   // the hit of step line `line`, if it has been
+    for (int k = r.ring.count(li) - 1; k >= 0; --k)
+        if ((int32_t)(ringTick(r.ring.at(li, k)) / cap::kTicksPerStep) == line) return &r.ring.at(li, k);
+    return nullptr;
+}
+
+void shownIsHeard() {
+    for (const int len : {32, 16, 12}) {
+        const auto r = riding(len);
+        int seen = 0, moved = 0;
+        for (int b = 0; b < 6000; ++b) {   // count-ok: blocks, eight bars
+            r->play(1);
+            UiFrameState f;
+            r->ui->frame(f);
+            for (int li = 0; li < 2; ++li) {   // one that rides and one that doesn't
+                const RingHit* h = heardAt(*r, li, f.tp.gstep);
+                if (!h) continue;
+                const LaneHead& ln = r->ui->pattern().lanes[li];
+                const int shown = (int)gfx::page::stepSounding(f.tp, ln), plain = f.tp.shownStep % len;
+                ++seen;
+                moved += shown != plain;
+                ok(shown == h->step, "%d steps, lane %d, line %d: the light is on step %d, step %d is heard", len, li, (int)f.tp.gstep, shown, h->step);
+                ok(!li || shown == plain, "a lane that doesn't ride reads on");
+                if (fails > 5) return;
+            }
+        }
+        ok(seen > 1000 && moved > 100, "%d steps: %d looked at, %d out of their place", len, seen, moved);
+    }
+}
+
+void fillRolls() {
+    const auto r = riding(32);
+    r->play(1);
+    r->ui->keyDown(Key::Fill);
+    int rolls[2] = {}, others = 0;
+    int32_t last = -1;
+    for (int b = 0; b < 3000; ++b) {   // count-ok: blocks, four bars
+        r->play(1);
+        if (r->tp.gstep == last) continue;
+        const int32_t line = last;   // the one that is over
+        last = r->tp.gstep;
+        for (int li = 0; li < 2 && line >= 0; ++li) {
+            const RingHit* h = heardAt(*r, li, line);
+            if (!h || ringRoll(*h) == 1) continue;
+            if ((line + 1) % cap::kStepsPerBar == 0) ++rolls[li];
+            else ++others;
+        }
+    }
+    r->ui->keyUp(Key::Fill);
+    ok(rolls[0] >= 2 && rolls[0] == rolls[1] && !others, "a FILL rolls the bar's last step, whichever it plays: %d riding, %d not, %d elsewhere", rolls[0], rolls[1], others);
+}
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -242,6 +313,8 @@ int main(int argc, char** argv) {
     getsOn();
     theKnob();
     bothSlots();
+    shownIsHeard();
+    fillRolls();
     printf("yard: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
