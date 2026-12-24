@@ -284,6 +284,25 @@ static void testGate() {
 }
 
 // No sample, one not in memory yet, a number past the library, a sample shorter than a grain: silence or sound, never a bad read.
+// A note that comes inside a control block finds the grains before it rendered to the block's end: they ring on from where they were heard
+static void testCutInside() {
+    for (int at = 1; at < lean::kCtl; ++at) {
+        enginehost::Lane L(kDesc, steady(kTone).v, 0, testLib().lib.get());
+        strike(L, 127, 60);
+        std::vector<float> x((size_t)ms(300), 0.0f);
+        const int cut = (int)ms(100) / lean::kCtl * lean::kCtl + at;
+        L.render(x.data(), cut);
+        kDesc.compile(steady(kUnloaded).v, L.ctx, L.patch);   // the new note itself is silent
+        strike(L, 127, 60);
+        L.render(x.data() + cut, (int)x.size() - cut);
+        const auto bend = [&](int i) { return std::fabs(x[(size_t)i + 1] - 2.0f * x[(size_t)i] + x[(size_t)i - 1]); };
+        float before = 0.0f;
+        for (int i = cut - 1000; i < cut - 1; ++i) before = std::fmax(before, bend(i));
+        CHECK(before > 0.0f);
+        CHECK_IN(std::fmax(bend(cut - 1), bend(cut)) / before, 0, 1.5, "a note inside a control block leaves no step in what rings");
+    }
+}
+
 static void testSamples() {
     for (int s : {(int)kUnloaded, 900}) {
         enginehost::Lane L(kDesc, steady(s).v, 0, testLib().lib.get());
@@ -374,6 +393,7 @@ int main() {
     testDensity();
     testStereo();
     testGate();
+    testCutInside();
     testSamples();
     testAnything();
     testCostAndShed();

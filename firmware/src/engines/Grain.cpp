@@ -29,6 +29,7 @@ constexpr uint32_t kFracMask = (1u << kFracBits) - 1u;
 constexpr float kFracUnit = 1.0f / (float)(1u << kFracBits);
 constexpr int kMaxStep = 4;             // source frames per output sample at most (two octaves up); a higher note drops by octaves, still in tune
 constexpr int kTaps = 4;                // the interpolator's points: one behind, two ahead
+constexpr int kFetch = 4;               // frames fetched at a time
 constexpr int kSpan = kCtl * kMaxStep + kTaps + 1;   // the longest run's frames
 constexpr float kBent = 1.2f;            // frames a sample from which a grain is low-passed: under it (DETUNE, a 48 kHz sample) what folds is little and over 16 kHz
 constexpr float kBentTo = 2.4f;          // and up to which (an octave, of a 48 kHz sample, detuned): past it a half-band hardly helps and costs twice as much
@@ -60,7 +61,7 @@ struct Grain {
     uint32_t ph, step;                  // 8.24 frames past pos, and per sample
     float g, dg, amp;                   // the gain now, its slope, the grain's level (velocity, density)
     float win, winInc;                  // the window's phase 0..1 at the end of this control block
-    float pl, pr;
+    float pan;                          // the side it adds, of its middle
     int8_t dir;                         // 1, or -1: backwards
     uint8_t on, old, onset;             // old: from the note before (its envelope is in amp); onset: a note's first grain, no fade-in
 };
@@ -74,7 +75,8 @@ struct Voice {                          // all-zero is idle
     float vel, env, next, scan;         // next: samples to the next grain; scan: frames the reading place has moved
     float attackLeft;
     uint32_t rng;
-    int32_t ctl;
+    int32_t ctl;                        // samples of this control block still to hand out
+    float mid[kCtl], side[kCtl];        // the control block, rendered whole: a note begins anywhere, and each cut would start every grain's run anew
     dsp::Level lv;
     uint8_t active, stage, oneShot, first;   // first: the note's first grain is still to come
 };
@@ -132,10 +134,19 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.tail = (float)(v[ATTACK] + v[DECAY]) * 0.001f;
 }
 
+// Takes back the last n samples of a grain's run: they were rendered, and not heard
+void back(Grain& g, int n) {
+    const int32_t at = (int32_t)(g.ph - (uint32_t)n * g.step);
+    g.pos += g.dir * (at >> kFracBits);
+    g.ph = (uint32_t)at & kFracMask;
+    g.g -= (float)n * g.dg;
+}
+
 void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx& ctx) {
     Voice& v = *static_cast<Voice*>(voice);
     const Patch& P = *static_cast<const Patch*>(patch);
     if (!v.active) memset(&v, 0, sizeof v);
+    for (Grain& g : v.grain) if (g.on) back(g, v.ctl);
     // the note before leaves through its grains: each keeps the level its envelope had, turns to the falling half of its window and is shut
     // within kLetGoMs, so nothing steps and a roll never piles up
     const float letGo = 500.0f / kLetGoMs * P.invSr;
@@ -236,9 +247,7 @@ void spawn(Voice& v, const Patch& P, const ModIn& mod, Grain& g, float wait, flo
     g.win = -wait * g.winInc;
     g.g = 0.0f;
     g.amp = P.gain * v.vel * (overlap > 1.0f ? 1.0f / sqrtf(overlap) : 1.0f);
-    const float pan = v.first ? 0.0f : P.width * uPan;   // the first in the middle: a hit lands where the lane is
-    g.pl = 1.0f + pan;
-    g.pr = 1.0f - pan;
+    g.pan = v.first ? 0.0f : P.width * uPan;   // the first in the middle: a hit lands where the lane is
     g.onset = v.first;
     g.old = 0;
     g.on = 1;
@@ -279,12 +288,19 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     return any;
 }
 
-// The frames a run reads, in the order it reads them, out of SDRAM. Past either end of the sample: silence.
+// The frames a run reads, in the order it reads them, out of SDRAM. Past either end of the sample: silence. A few more than asked for, to a whole
+// number of fetches.
 inline void stage(const Grain& g, float* s, int n, int before) {
     int32_t at = g.pos - g.dir * before;
+    n = (n + kFetch - 1) & ~(kFetch - 1);
     if (at >= 0 && at < g.len && at + g.dir * (n - 1) >= 0 && at + g.dir * (n - 1) < g.len) {
         const int16_t* d = g.data + at;
-        if (g.dir > 0) for (int k = 0; k < n; ++k) s[k] = (float)d[k];
+        if (g.dir > 0) {
+            for (const float* const end = s + n; s < end; s += kFetch, d += kFetch) {   // most grains, most of the time
+                const int a = d[0], b = d[1], c = d[2], e = d[3];
+                s[0] = (float)a; s[1] = (float)b; s[2] = (float)c; s[3] = (float)e;
+            }
+        }
         else for (int k = 0; k < n; ++k) s[k] = (float)d[-k];
         return;
     }
@@ -313,39 +329,51 @@ inline void halfBand(float* s, int n, float amount) {
     }
 }
 
-template <bool kLinear>
-void play(Grain& g, float* bl, float* br, int m) {
-    float s[kSpan + 2 * kReach];
-    const uint32_t step = g.step;
-    uint32_t ph = g.ph;
-    const int n = (int)((ph + (uint32_t)(m - 1) * step) >> kFracBits) + kTaps;
-    const float up = (float)step * kFracUnit;
-    if (!kLinear && bent(up)) {
-        stage(g, s, n + 2 * kReach, 1 + kReach);
-        halfBand(s, n, fminf(2.0f * (up - 1.0f), 1.0f));   // all of it from 1.5 frames a sample
-    } else stage(g, s, n, 1);   // (the interpolator's one point behind)
-    const float dg = g.dg, pl = g.pl, pr = g.pr;
-    float a = g.g;
-    for (int j = 0; j < m; ++j) {
+// Reads a control block out of the frames at s, each with its gain, and adds them to the voice's middle and side. Returns the last one's gain
+__attribute__((noinline)) float read(const float* __restrict s, uint32_t ph, uint32_t step, float a, float dg, float pan, float* __restrict mid, float* __restrict side) {
+    // The cubic through x1 and x2 with their neighbours' slopes: the straight line between them, and what bends it. Most of its steps don't wait
+    // for each other. As one chain (Horner's) it has as many, and by LLVM's schedule for the M7 it stood still for four cycles in ten.
+    for (int j = 0; j < kCtl; ++j) {
         const float* x = s + (ph >> kFracBits);
+        const float x0 = x[0], x1 = x[1], x2 = x[2], x3 = x[3];
+        const float c = x2 - x0, d = x1 - x2, h = x3 - x0;
         const float f = (float)(int32_t)(ph & kFracMask) * kFracUnit;
-        float y;
-        if (kLinear) {
-            y = x[1] + f * (x[2] - x[1]);
-        } else {                        // the cubic through x[1] and x[2] with their neighbours' slopes
-            const float c = 0.5f * (x[2] - x[0]), d = x[1] - x[2], w = c + d;
-            const float e = w + d + 0.5f * (x[3] - x[1]);
-            y = ((e * f - (w + e)) * f + c) * f + x[1];
-        }
+        const float e = h + 3.0f * d, w = c + 2.0f * d;
+        const float hf = 0.5f * f;
+        const float bend = e * f - w, much = hf * f - hf;
         ph += step;
         a += dg;
-        y *= a;
-        bl[j] += y * pl;
-        br[j] += y * pr;
+        const float y = ((x1 - d * f) + much * bend) * a;
+        mid[j] += y;
+        side[j] += y * pan;
     }
-    g.g = a;
-    g.pos += g.dir * (int32_t)(ph >> kFracBits);
-    g.ph = ph & kFracMask;
+    return a;
+}
+
+__attribute__((noinline)) float readLinear(const float* __restrict s, uint32_t ph, uint32_t step, float a, float dg, float pan, float* __restrict mid, float* __restrict side) {
+    for (int j = 0; j < kCtl; ++j) {
+        const float* x = s + (ph >> kFracBits);
+        const float y = (x[1] + (float)(int32_t)(ph & kFracMask) * kFracUnit * (x[2] - x[1])) * (a += dg);
+        ph += step;
+        mid[j] += y;
+        side[j] += y * pan;
+    }
+    return a;
+}
+
+// A grain's next control block
+void play(Grain& g, bool linear, float* mid, float* side) {
+    float s[kSpan + 2 * kReach + kFetch - 1];
+    const uint32_t end = g.ph + (uint32_t)kCtl * g.step;
+    const int n = (int)((end - g.step) >> kFracBits) + kTaps;
+    const float up = (float)g.step * kFracUnit;
+    const bool half = !linear && bent(up);
+    stage(g, s, half ? n + 2 * kReach : n, half ? 1 + kReach : 1);   // (the interpolator's one point behind)
+    if (half) halfBand(s, n, fminf(2.0f * (up - 1.0f), 1.0f));   // all of it from 1.5 frames a sample
+    if (linear) g.g = readLinear(s, g.ph, g.step, g.g, g.dg, g.pan, mid, side);   // (two calls: the packed code's check can't follow a pointer)
+    else g.g = read(s, g.ph, g.step, g.g, g.dg, g.pan, mid, side);
+    g.pos += g.dir * (int32_t)(end >> kFracBits);
+    g.ph = end & kFracMask;
 }
 
 uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
@@ -358,27 +386,18 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             if (v.ctl == 0) {
                 if (!control(v, P, mod)) { v.active = 0; break; }
                 v.ctl = kCtl;
+                memset(v.mid, 0, sizeof v.mid);
+                memset(v.side, 0, sizeof v.side);
+                for (Grain& g : v.grain) if (g.on) play(g, P.linear, v.mid, v.side);
             }
             const int m = n - i < v.ctl ? n - i : v.ctl;
-            float bl[kCtl], br[kCtl];
-            for (int j = 0; j < m; ++j) bl[j] = br[j] = 0.0f;
-            for (Grain& g : v.grain) {
-                if (!g.on) continue;
-                if (P.linear) play<true>(g, bl, br, m); else play<false>(g, bl, br, m);
-            }
+            const float *mid = v.mid + (kCtl - v.ctl), *side = v.side + (kCtl - v.ctl);
             float pk = 0.0f;
-            if (r) {
-                for (int j = 0; j < m; ++j) {
-                    pk = fmaxf(pk, fmaxf(fabsf(bl[j]), fabsf(br[j])));
-                    l[i + j] += bl[j];
-                    r[i + j] += br[j];
-                }
-            } else {                    // a mono caller (the tests' lane): the middle
-                for (int j = 0; j < m; ++j) {
-                    const float y = 0.5f * (bl[j] + br[j]);
-                    pk = fmaxf(pk, fabsf(y));
-                    l[i + j] += y;
-                }
+            for (int j = 0; j < m; ++j) {   // (a side is the middle more or less the rest, so the louder is the two sizes together)
+                const float c = mid[j], d = r ? side[j] : 0.0f;   // (a mono caller, the tests' lane: the middle)
+                pk = fmaxf(pk, fabsf(c) + fabsf(d));
+                l[i + j] += c + d;
+                if (r) r[i + j] += c - d;
             }
             v.lv.add(pk, m);
             v.ctl -= m;
