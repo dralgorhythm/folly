@@ -59,38 +59,26 @@ static void laneRules() {
     const uint16_t dark = laneKeys(v);
     ok(!strcmp(laneQuestion(v), "WHICH STEPS"), std::string("the grid asks which steps: ") + laneQuestion(v));
     ok((dark & 0xFF & ~(1u << cur)) == ((1u << 1 | 1u << 4) & ~(1u << cur)), "steps 2 and 5 lit on page one: " + bin(dark, 10));
-    ok(!(dark & 1u << 8) && (dark & 1u << 9), "page one: key 10 says a page after, key 9 dark: " + bin(dark, 10));
+    ok(!(dark & 3u << 8), "keys 9 and 10 are no steps, and dark: " + bin(dark, 10));
     v = ledView(*r.ui, at(true, false));
     ok((laneKeys(v) ^ dark) == 1u << cur, "the cursor blinks slowly, nothing else moves");
     // page two
-    r.ui->layerDown(9); r.ui->layerUp(9);
+    r.key(Key::Right);
     v = ledView(*r.ui, at(false, false));
-    ok(r.ui->stepPage() == 1, "key 10 pages forward");
-    ok((laneKeys(v) & 1u << 8) && !(laneKeys(v) & 1u << 9), "page two of two: key 9 lit, key 10 dark: " + bin(laneKeys(v), 10));
+    ok(r.ui->stepPage() == 1, "the arrow pages forward");
+    ok(!(laneKeys(v) & 3u << 8), "page two: 9 and 10 dark: " + bin(laneKeys(v), 10));
     ok((laneKeys(v) & 1u << 1) || r.ui->cursor() == 9, "step 10 is key 2 on page two: " + bin(laneKeys(v), 10));
-    r.ui->layerDown(8); r.ui->layerUp(8);
+    r.key(Key::Left);
 
-    // a lock: held past the long press, let go; it blinks fast on the grid and on a sound page, where the keys pick the locked step
-    r.ui->layerDown(2); r.sv.now += 2000; r.ui->tick(); r.ui->layerUp(2);
-    ok(r.ui->lockOpen() && r.ui->lockIdx() == 2, "holding step 3 opens its lock");
-    v = ledView(*r.ui, at(false, true)); const uint16_t on = laneKeys(v);
-    v = ledView(*r.ui, at(false, false)); const uint16_t off = laneKeys(v);
-    ok((on & 1u << 2) && !(off & 1u << 2), "the open lock blinks fast on the grid");
-    r.soundPage(faceOf(Place::Excite, r.ui->project().sounds[r.ui->sel()].engine, 0).page);   // (EXCITE's first face: the engine's oscillator)
-    ok(r.ui->mode() == Mode::Sound && r.ui->lockOpen(), "a sound page keeps the lock open");
+    // a lock: the step's key held and a sound page's pressed; it blinks fast there, where the keys pick the locked step
+    r.ui->layerDown(2); r.sv.now += 60; r.ui->tick(); r.key(viewOf(Place::Excite).key); r.ui->layerUp(2);
+    ok(r.ui->mode() == Mode::Sound && r.ui->lockOpen() && r.ui->lockIdx() == 2, "step 3 held and EXCITE: its lock");
     v = ledView(*r.ui, at(true, true));
     const uint16_t lon = laneKeys(v);
     ok(!strcmp(laneQuestion(v), "WHICH STEP IS LOCKED"), std::string("a sound page with a lock asks which step: ") + laneQuestion(v));
     ok(lon == (1u << 1 | 1u << 2 | 1u << 4), "steps lit, the lock on in its fast half, no cursor, no paging: " + bin(lon, 10));
     v = ledView(*r.ui, at(true, false));
     ok(laneKeys(v) == (1u << 1 | 1u << 4), "and off in the other half: " + bin(laneKeys(v), 10));
-
-    // the tracker's keys are lanes
-    r.key(Key::Lane);
-    for (int i = 0; i < 3; ++i) r.stepNext();
-    ok(r.ui->tracker(), "the tracker is on screen");
-    v = ledView(*r.ui, t);
-    ok(!strcmp(laneQuestion(v), "WHICH LANE") && laneKeys(v) == 1u << r.ui->sel(), "the tracker lights the selected lane: " + bin(laneKeys(v), 10));
 }
 
 static void clockRules() {

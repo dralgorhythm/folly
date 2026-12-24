@@ -349,7 +349,7 @@ const uint8_t* Ui::knobOrder() const {
         kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{0, 2, 1, 6, 3, 5, 4, 7}};
     const Row* r = nullptr;
     const Place p = place();
-    if (p == Place::Step) r = tracker() ? &kTracker : face() == 2 && isSamplerPart(ps.sel) ? &kSamples : nullptr;
+    if (p == Place::Step) r = tracker() ? &kTracker : stepMode_.sub() == 1 && isSamplerPart(ps.sel) ? &kSamples : nullptr;
     else if (p == Place::Source && face() == 1) r = &kNotes;
     else if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;
     else if (p == Place::Colour && isSamplerPart(ps.sel) && face() == 1) r = &kSamplerGrit;
