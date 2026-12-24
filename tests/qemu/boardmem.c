@@ -3,7 +3,7 @@
 // much an instruction, so much a line fetched. The probe reads that total by calling boardClock(), whose literal this rewrites.
 //
 //   boardmem.so,clock=ADDR,mark=ADDR,itcm0=ADDR,itcm1=ADDR[,slow0=ADDR,slow1=ADDR][,cold=1][,<kind>=CYCLES...][,from=N,to=N,log=FILE[,only=FILE]]
-//     slow0, slow1: code that runs from SDRAM, a line of it at sdram.load's price (kind sdram.code)
+//     slow0, slow1: code that runs from SDRAM, a line of it at sdram.load's price (kind sdram.code), and one of the constants behind it the same (sdram.load)
 //     cold: every block starts with an empty instruction cache, as if the main loop had run all of its own code in between: the most it can take
 //     mark: a function the probe calls before each block. from, to, log: write what blocks N..N fetched and ran, a line each: "<pc> <address> <kind> <times>".
 //     only: of those blocks, the ones whose numbers FILE holds
@@ -76,7 +76,7 @@ static void onClock(unsigned cpu, void* p) { *clockWord = (uint32_t)(uint64_t)to
 static void onMemory(unsigned cpu, uint32_t info, uint64_t address, void* pc) {
     const uint32_t a = (uint32_t)address;
     if (a >= PERIPHERALS || (a >= DTCM && a < DTCM_END) || (a >= clockAt && a < clockAt + 16)) return;
-    const int store = qemu_plugin_mem_is_store(info), sdram = a >= SDRAM;
+    const int store = qemu_plugin_mem_is_store(info), sdram = a >= SDRAM || (a >= slow0 && a < slow1);   // (a constant behind packed code is read from where the code is)
     const uint32_t line = a >> LINE_BITS, set = line % DSETS;
     int way = -1;
     for (int k = 0; k < DWAYS; ++k) {

@@ -23,7 +23,8 @@
 
 tools/qemu_kernels.py counts instructions, which is right for comparing two versions of a loop. It cannot see that a loop waits for SDRAM: on the
 board PLATE spent two thirds of its time there. This plays whole songs (tests/qemu/board.cpp) through a model of the M7's caches
-(tests/qemu/boardmem.c), with the instrument, the project, the stack, the ITCM list and the sound code that runs from SDRAM (DBOY_PACKED_SOUND) where the board has them.
+(tests/qemu/boardmem.c), with the instrument, the project, the stack, the ITCM list and the sound code that runs from SDRAM (DBOY_PACKED_SOUND) where the board has them,
+the constants the compiler puts behind that code included.
 
 COSTS below were fitted to 26 timings of cards K7 and K10 (docs/BOARD_TESTING.md): 10% off on average, up to a third on the small parts. Trust a
 difference between two builds more than one number, and a card more than either. Room is what could still be added to every block: `alone` before the
