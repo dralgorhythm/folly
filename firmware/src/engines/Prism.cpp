@@ -1630,7 +1630,7 @@ PRISM_COLD float cost(const void* patch) {
     float c = P.steady ? 0.41f : 0.49f;   // the voice, its envelopes and the SVF; a steady patch skips the control block's sums
     if (P.fenv != 0.0f) c += 0.05f;
     if (ladder) c += P.ftype == kClassic ? 0.21f : 0.13f;
-    if (P.ceil) c += 0.22f;   // (a tenth while nothing comes near it)
+    if (P.ceil) c += 0.19f;   // (a tenth while nothing comes near it)
     if (P.drive > 0.0f) c += 0.1f;
     if (P.f2Type) c += 0.25f;
     if (P.lowCut > 0.0f) c += 0.11f;
@@ -1657,7 +1657,7 @@ PRISM_COLD float cost(const void* patch) {
             break;
         case kFold: c += 0.18f; break;
         case kPd: c += P.pdLite ? 0.33f : 0.43f; break;   // two steps and a 19-tap half-band a sample
-        case kChip: c += 0.12f; break;
+        case kChip: c += 0.1f; break;
         case kAdditive: {
             const float cyc = 261.6f * octave * P.invSr, want = 1.0f + (float)(kPartials - 1) * P.shape, n = fminf(want, 0.45f / cyc);
             c += (0.03f + 0.061f * n) / (float)everyOf(n * cyc);

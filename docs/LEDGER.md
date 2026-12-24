@@ -229,10 +229,10 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | mover.waves | 3932 | A mover's waves (audio/MoverWave.h): forty of them, four on each of ten lanes, all seven waves, half WITH SONG and half runs from a note, each smoothed. 2.0% of a block; a mover at DEPTH 0 is not asked |
 | mover.lanes | 11474 | Forty movers as a song plays them (audio/Movers.h): ten lanes of two waves, a World and VEL on four targets, a hit on every lane every 8 blocks. 4.9% of a block, about 235 a mover |
 | mover.glide | 14226 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
-| mover.notes | 27005 | One PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first point, both on EACH NOTE (audio/NoteMove.h): an engine call for each note |
-| mover.chord | 23416 | The same six struck at once: one call, since they move alike |
+| mover.notes | 24587 | One PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first point, both on EACH NOTE (audio/NoteMove.h): an engine call for each note |
+| mover.chord | 22649 | The same six struck at once: one call, since they move alike |
 | lane.slide | 23919 | Those six with no mover, each on a glide of its own that never ends (SLIDE, #1484): an engine call for each note |
-| mover.colour | 27062 | Ten lanes whose FILTER, LEVEL and PAN all swing on movers (EngineLanes::move), through a COLOUR otherwise at rest (5,383 without). FILTER adds 1,390 a lane, nearly all of it the filter that its mover opens; LEVEL and PAN add 220 |
+| mover.colour | 24294 | Ten lanes whose FILTER, LEVEL and PAN all swing on movers (EngineLanes::move), through a COLOUR otherwise at rest (5,383 without). FILTER adds 1,390 a lane, nearly all of it the filter that its mover opens; LEVEL and PAN add 220 |
 | song.land | 17178 | The interrupt's half of a song change alone, plain: 11,076 B change places a word at a time. Inside stress.song |
 | song.land.most | 40217 | The same at the very most: every slice map, loop fit and phrase in use and a full song row with all its changes, 26.4 KB. Every phrase comes on the line only when the new song's row lands a card on its first slot, which can give a lane another phrase there; otherwise song.land.ground |
 | song.land.ground | 35875 | The same two songs with no such card in the row: the line brings the phrases its first Ground plays (at the most one a lane, 23.3 KB in all), the main loop's first piece the others |
