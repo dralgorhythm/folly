@@ -220,6 +220,8 @@ static void heldKeyRules() {
     r.play(3000);
     ok(lights(off) == lights(fastOn) || r.tp.chordDegree != now, "landed, it waits no more");
     r.ui->keyUp(Key::Info);
+    r.key(Key::Info); asks("WHICH CHORD", "HARMONY on screen");
+    r.key(Key::Lane);
     // L held: the Grounds
     r.ui->keyDown(Key::Lane);
     r.sv.now += 300; r.ui->tick();
