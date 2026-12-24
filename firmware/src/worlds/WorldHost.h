@@ -78,7 +78,6 @@ inline void setCycle(Slot& s, uint8_t bars) { s.cycleBars = bars; s.armed = fals
 // `heard` is the input bus for this tick (see World.h): the followed lane's hits, never this slot's own.
 #if DBOY_RIDE
 uint16_t ride(const Slot& s, Tick t);     // what the slot's world answers for the step starting on t (WorldDesc::ride), 0: as written, or it gives no order
-uint16_t lights(const SlotView& v);       // the lights in the lane keys (WorldDesc::lights), 0: they are not its own
 #endif
 int tick(Slot& s, Tick t, TimedHit* out, int cap);
 int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard);
