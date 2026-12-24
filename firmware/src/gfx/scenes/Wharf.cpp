@@ -15,7 +15,7 @@ constexpr uint32_t kAmber = 0xd86810, kWhite = 0xffecb4, kFrozen = 0xa8d8ff, kCr
 
 struct State {
     float loss, repeat, piece, together, swirl, tone, wet;   // as BadLine starts
-    float light[BadLine::kBands], goal[BadLine::kBands], lost[BadLine::kBands], stuck[BadLine::kBands];   // goal: how much of it comes through, as dealt
+    float light[BadLine::kBands], goal[BadLine::kBands], lost[BadLine::kBands], dim[BadLine::kBands], stuck[BadLine::kBands];   // goal: how much of it comes through, as dealt
     float luck, gust;   // where the gust of a new deal has got to: houses
     float gone;         // the pieces on the wire: how far, of one
     uint32_t ranMs;
@@ -77,11 +77,6 @@ void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, 
     cv.fill(2 * kPx, 39 * kPx, 18 * kPx, 2 * kPx, kInk);
     cv.fill(2 * kPx, 38 * kPx, 18 * kPx, kPx, 0xd4deec);
 
-    // the lamps along the wharf: a pool of light each, which touch as the bands go together
-    const int pool = 124 + nearest(132.0f * s.together);   // of 256, its size
-    for (int i = 0; i < BadLine::kBands; ++i)
-        cv.figure(nearest(((float)(kFirst + kEach * i) + 15.5f) * kPx) - (kPool.w * pool >> 8) * kPx / 2, (kQuay - 2) * kPx - (kPool.h * pool >> 8) * kPx / 2, kPool.w, kPool.h, *cast, kPool.x, kPool.y, 0xd8904c, 0xffdc98, 0, 176, 0, 0, pool);
-
     // the windows, from the ground up: as many as the band is loud, and the same in the water
     const uint32_t own = mix(lane, mix(kWhite, kAmber, nearest(255.0f * s.tone)), nearest(64.0f * (1.0f - s.tone)));
     float most = 0.0f;
@@ -96,11 +91,22 @@ void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, 
         if (veil > s.lost[i] || heard.opened() || (moves.runMs + 33u * (uint32_t)(i / 2)) % 132u < (uint32_t)heard.dtMs()) s.lost[i] += (veil - s.lost[i]) * part(0.3f);
         s.stuck[i] += (to.stuck[i] - s.stuck[i]) * quick;
         most = fmaxf(most, s.stuck[i]);
+        // A lost house is dark at once, its walls are still seen; they come back over a quarter of a second, or short pieces would have it blink
+        s.dim[i] = heard.opened() ? 1.0f - s.goal[i] : fmaxf(1.0f - s.goal[i], s.dim[i] - heard.dtMs() * (1.0f / 250.0f));
+        figure({kHouse.x, kHouse.y, kHouse.w, (int16_t)(kTall[i] + 17)}, (kFirst + kEach * i - 1) * kPx, (kQuay - 20 - kTall[i]) * kPx, kNight, 0, 50 * nearest(4.0f * s.dim[i]));   // (in four steps: each sends the house again)
+    }
+
+    // the lamps along the wharf: a pool of light each, which touch as the bands go together. SWIRL has the top four's sway, each in its own time
+    const int pool = 124 + nearest(132.0f * s.together);   // of 256, its size
+    for (int i = 0; i < BadLine::kBands; ++i) {
+        const float sway = i < BadLine::kBands / 2 ? 0.0f : 5.0f * s.swirl * swaying(moves.runMs, 1500 + 170 * i, (float)i * 1.1f);
+        cv.figure(nearest(((float)(kFirst + kEach * i) + 15.5f + sway) * kPx) - (kPool.w * pool >> 8) * kPx / 2, (kQuay - 2) * kPx - (kPool.h * pool >> 8) * kPx / 2, kPool.w, kPool.h, *cast, kPool.x, kPool.y, 0xc88448, 0xe8bc78, 0, 176, 0, 0, pool);
+    }
+
+    for (int i = 0; i < BadLine::kBands; ++i) {
         // (their light comes up from the ground floor to the gable)
         const int floors = (kTall[i] - 8) / kRows, all = 2 * floors + 15, up = nearest((float)all * s.light[i]), x = (kFirst + kEach * i + 2) * kPx;   // count-ok: as the painter has them
         const uint32_t c = mix(kFrozen, own, nearest(255.0f * s.stuck[i])), lit = mix(0xffffff, kCream, nearest(255.0f * s.stuck[i]));
-        const int dark = nearest(200.0f * unit(1.0f - s.goal[i]));   // a lost house is dark at once, its walls are still seen
-        figure({kHouse.x, kHouse.y, kHouse.w, (int16_t)(kTall[i] + 17)}, x - 3 * kPx, (kQuay - 20 - kTall[i]) * kPx, kNight, 0, dark);
         if (up <= 0) continue;
         const Figure f = {(int16_t)(kLights.x + 32 * (floors - 7)), (int16_t)(kLights.y + all - up), kLights.w, (int16_t)up};   // count-ok: the lowest floors are 7
         figure(f, x, (kQuay - 7 - kTall[i] + all - up) * kPx, c, lit, 255);
@@ -137,7 +143,7 @@ void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, 
     figure(kFern[(hit > 0.5f ? 2 : 0) + (int)(moves.runMs / 420u % 2u)], 52 * kPx, 109 * kPx, 0, 0, 255);
 
     // the snow: how much is WET and LOSS, how long a streak the pieces' length, and it curls with SWIRL
-    constexpr int kFlakes = 28, kSeen = 152;   // kSeen: rows, a page shows no more of a scene
+    constexpr int kFlakes = 24, kSeen = 152;   // kSeen: rows, a page shows no more of a scene
     const int flakes = nearest((float)kFlakes * s.wet * (0.4f + 0.6f * s.loss)), streak = nearest(3.0f + 13.0f * s.piece);
     const float t = (float)(moves.runMs % 960000u) * 0.03f;
     for (int i = 0; i < flakes; ++i) {
