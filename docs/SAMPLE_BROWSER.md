@@ -53,7 +53,8 @@ takes, so a folder's files play equally loud; `tools/sample_prep.py` and `tools/
 
 A sample put on a lane gives the lane its role, as a preset does: at once with OK, or once the sample knob rests (a sample tried under TEMP, or in a take, gives
 none). One UNDO takes both back. A sample with no role (a break, a voice, your own take) leaves a drum lane's role alone; on a lane that followed the key or the
-chord for the sample before it the lane has no role from then on, so it plays as recorded. PITCH on KEY or CHORD makes it follow again.
+chord for the sample before it the lane has no role from then on, so it plays as recorded. LANE ROLE on SOUNDS sets the lane's role by hand (ROLE, on the same page, only narrows the
+list): it lasts until a sample or a sound with a role of its own is put on.
 
 ## Previews
 

@@ -1,0 +1,1 @@
+| 2026-12-24 | lane roles | Screens `browse-no-lead` and `picker-file`: on a sampler lane, SOUNDS' bottom right cell is LANE ROLE and its value, where a reminder said SCROLLING PLAYS IT | A player can see and correct what the lane does in the song | Jordan: "Fix it and add a ROLE knob" |

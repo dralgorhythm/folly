@@ -26,7 +26,7 @@ struct KitPlace { int group = 0, at = 0, of = 0; };   // kKitGroups, and the kit
 class BrowseMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { Bank = B::Mode, Category, BrowseLane, Instrument, Scroll, Scroll3, BrowseOk, BrowsePreview, Bright, Length };
+    enum Tag : int16_t { Bank = B::Mode, Category, BrowseLane, Instrument, Scroll, Scroll3, BrowseOk, BrowsePreview, Bright, Length, LaneRole };
 
     static constexpr uint32_t kAskMs = 4000;   // how long a second press still means the first one's question (as SAVE PRESET's REPLACE)
     explicit BrowseMode(Panel& p) : p_(p) {}

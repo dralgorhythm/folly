@@ -362,7 +362,7 @@ The filters are {{list:PRISM/FTYPE}}. A wobble is a mover's job, on the MOD page
 
 A sampler lane plays a sample from the card's `Sample` folder. Every folder in there is a folder here. Hold {{key:KNOBS}} and turn the sample's knob to change folder.
 
-The sample tells the lane its job: put a snare on a bass lane and the lane is a snare, which no longer moves with the chords. A break, a voice or a recording of your own plays as it was recorded.
+The sample tells the lane its job: put a snare on a bass lane and the lane is a snare, which no longer moves with the chords. A break, a voice or a recording of your own plays as it was recorded. If Folly has it wrong, press {{key:SOUNDS}} and turn {{knob:SOUNDS/LANE ROLE}}: a recorded bass line set to `BASS` follows the chords, and NEXT PART treats it as a bass.
 
 {{engine:SAMPLER}}
 

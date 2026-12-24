@@ -7,6 +7,7 @@
 #include "app/Fmt.h"
 #include "app/Lean.h"
 #include "app/Params.h"
+#include "app/LaneNotes.h"
 #include "app/Staged.h"
 #include "app/Ui.h"
 #include "gfx/Canvas.h"
@@ -104,6 +105,10 @@ inline Lift liftOf(const TransportView& tp, const LaneHead& ln, uint8_t rate) {
     return {ln.accent, (uint32_t)(tp.gstep + 24 * n - gone), rate};   // (+ 24 n: never under 0, and the threes and the beats fall where they did)
 }
 inline Lift liftOf(const TransportView& tp, const LaneHead& ln) { return liftOf(tp, ln, ownRate(ln)); }
+// Where the lane on show stands in its Ground's progression while it plays (nothing: stopped)
+ChordPlace chordPlace(const Ui& ui, const TransportView& tp);
+// A chord of `scale` on `degree`, as HARMONY names it: its numeral ("IIm7") and its name in the key ("Dm7"). STACK sets how many thirds.
+void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& roman, Str<12>& name);
 int stepPitches(const Project& pj, const Ground& g, int lane, bool smp, const StepView& st, int* out);
 
 template <int N>

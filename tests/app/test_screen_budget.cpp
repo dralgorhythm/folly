@@ -42,16 +42,18 @@ void mixThenQuiet(Rig& r, int f) { loudThenQuiet(r, f); for (float& l : r.sv.lan
 
 const std::vector<View>& budgetViews() {
 #if DBOY_HOUSE   // the build with STEP as a house (screen_budget_house_test): its page alone
-    static const auto lane = [](Rig& r, int l) { r.ui->layerDown(l); r.ui->layerUp(l); r.key(Key::Sub); };
+    static const auto lane = [](Rig& r, int l) { r.ui->layerDown(l); r.ui->layerUp(l); r.key(Key::Sub); r.sv.now += 300; r.ui->tick(); };   // (the room has opened: HOUSE lanes counts that)
+    static const auto full = [](Rig& r) {   // 64 steps, chords among them, over nine lanes that play every step
+        makeDemo(*r.pj);
+        for (int l = 0; l < kLanes; ++l) { r.lane(l).source = SRC_STEPS; r.lane(l).len = l == 3 ? 64 : 16; for (int i = 0; i < r.lane(l).len; ++i) { StepCore& s = r.st(l, i); s.flags |= kStepOn; s.vel = 110; if (l == 3) s.note = (int8_t)(i * 5 % 13); } }
+        for (int i = 0; i < 64; i += 8) r.chord(3, i, 2);
+    };
     static const std::vector<View> v = {
         {"HOUSE new song", [](Rig& r) { r.stepNext(); }, nullptr},
         {"HOUSE demo", [](Rig& r) { makeDemo(*r.pj); lane(r, 0); }, nullptr},
-        {"HOUSE full", [](Rig& r) {   // 64 steps, chords among them, over nine lanes that play every step
-            makeDemo(*r.pj);
-            for (int l = 0; l < kLanes; ++l) { r.lane(l).source = SRC_STEPS; r.lane(l).len = l == 3 ? 64 : 16; for (int i = 0; i < r.lane(l).len; ++i) { StepCore& s = r.st(l, i); s.flags |= kStepOn; s.vel = 110; if (l == 3) s.note = (int8_t)(i * 5 % 13); } }
-            for (int i = 0; i < 64; i += 8) r.chord(3, i, 2);
-            lane(r, 3);
-        }, nullptr},
+        {"HOUSE full", [](Rig& r) { full(r); lane(r, 3); }, nullptr},
+        {"HOUSE stairs", [](Rig& r) { full(r); r.lane(3).arp = {1, 3, 3, 80}; r.pj->sounds[3].colour[engines::colour::SLIDE] = 90; lane(r, 3); }, nullptr},   // ... and an arpeggio of three octaves
+        {"HOUSE slices", [](Rig& r) { full(r); r.page(8, lanePageIndex(PG_SLC))[SLC_MODE] = SLICE_SYNC; lane(r, 8); for (int i = 0; i < 300; ++i) { r.sv.now += 11; r.ui->tick(); } }, nullptr},   // a loop that plays its slices by itself, and hits of its own
         {"HOUSE lanes", [](Rig& r) { makeDemo(*r.pj); lane(r, 0); }, [](Rig& r, int f) { if (f % 15 == 14) r.key(Key::Down); }},   // from lane to lane, two a second
     };
     return v;

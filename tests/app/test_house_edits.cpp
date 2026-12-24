@@ -1,0 +1,171 @@
+// Every edit the tracker, STEPS and CHORD can make, on STEP as a house (DBOY_HOUSE): the tracker's hands on one song and the house's on another leave
+// the same steps, and one UNDO takes each back. The tracker goes when this holds (#1690).
+#include "ScreenStates.h"
+
+#include <set>
+
+using namespace app;
+
+namespace {
+int fails = 0;
+#define CHECK(ok, ...) do { if (!(ok)) { printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); ++fails; } } while (0)
+
+enum Lane { SYNTH = 0, SAMPLES = 8 };   // the lanes the edits are made on
+
+struct Hands : Rig {
+    explicit Hands(int l, bool sliced) {   // a lane of 64 steps, every fourth one on, STEP open and stopped
+        for (const int k : {l, 1}) {
+            lane(k).source = SRC_STEPS;
+            lane(k).len = kMaxSteps;
+            for (int i = 0; i < kMaxSteps; ++i) { freshStep(st(k, i), 16); if (i % 4 == 0) st(k, i).flags |= kStepOn; }
+        }
+        if (sliced) pj->sounds[l].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_STEP;
+        ui->layerDown(l); ui->layerUp(l);
+        press(Key::Sub);
+        wait(400);
+    }
+    void wait(int ms) { for (int i = 0; i < ms; i += 20) { sv.now += 20; ui->tick(); } }
+    void press(Key k) { key(k); wait(60); }
+    void tap(int i) { ui->layerDown(i); wait(60); ui->layerUp(i); wait(60); }
+    void turn(int enc, int d) { ui->turn(enc, d); wait(60); }
+    StepMode& mode() { return const_cast<StepMode&>(ui->stepMode()); }
+    void tracker() { mode().setFace(1); wait(60); }
+    void ok(Key k) { ui->keyDown(Key::Ok); press(k); ui->keyUp(Key::Ok); wait(60); }   // three bars held, and an arrow
+    void rows(int n) { for (int i = 0; i < n; ++i) press(Key::Down); }
+    // the house: step i's key held while `f` is done, on STEPS or on NOTES
+    template <class F>
+    void held(int i, F&& f) {
+        while (ui->stepPage() < i / 8) press(Key::Right);
+        ui->layerDown(i % 8); wait(60); f(); wait(60); ui->layerUp(i % 8); wait(60);
+    }
+    void notes() { if (!ui->noteKeys()) press(Key::Sub); }
+    std::string song() const {   // what the edits may change: every step and lock of the Ground, and its lanes
+        const Ground& g = pj->grounds[0];
+        std::string s((const char*)g.steps, sizeof g.steps);
+        s.append((const char*)&g.locks[0], sizeof g.locks[0] * g.nLocks);
+        for (int l = 0; l < kLanes; ++l) s.append((const char*)&g.lanes[l].arp, sizeof g.lanes[l].arp).append(1, (char)g.lanes[l].source);
+        return s;
+    }
+};
+
+struct Edit {
+    const char* name;
+    Lane lane;
+    bool sliced;
+    std::function<void(Hands&)> tracker, house;
+};
+
+const Edit kEdits[] = {
+    {"a step on", SYNTH, false, [](Hands& h) { h.rows(3); h.press(Key::Ok); }, [](Hands& h) { h.tap(3); }},
+    {"a step far on", SYNTH, false, [](Hands& h) { h.rows(37); h.press(Key::Ok); }, [](Hands& h) { h.held(37, [] {}); }},
+    {"a step away", SYNTH, false, [](Hands& h) { h.rows(4); h.press(Key::Clear); }, [](Hands& h) { h.held(4, [&] { h.press(Key::Clear); }); }},
+    {"a note up", SYNTH, false, [](Hands& h) { h.turn(4, 5); }, [](Hands& h) { h.held(0, [&] { h.turn(4, 5); }); }},
+    {"a note down", SYNTH, false, [](Hands& h) { h.turn(4, -3); }, [](Hands& h) { h.held(0, [&] { h.turn(4, -3); }); }},
+    {"a note by the keys", SYNTH, false, [](Hands& h) { h.ok(Key::Right); h.ok(Key::Right); }, [](Hands& h) { h.held(0, [&] { h.turn(4, 2); }); }},
+    {"a note on an empty step", SYNTH, false, [](Hands& h) { h.rows(2); h.turn(4, 4); }, [](Hands& h) { h.held(2, [&] { h.turn(4, 4); }); }},
+    {"an octave up", SYNTH, false, [](Hands& h) { h.ok(Key::Up); }, [](Hands& h) { h.held(0, [&] { h.press(Key::Up); }); }},
+    {"an octave down", SYNTH, false, [](Hands& h) { h.turn(0, -1); }, [](Hands& h) { h.held(0, [&] { h.press(Key::Down); }); }},
+    {"VELOCITY", SYNTH, false, [](Hands& h) { h.turn(5, -20); }, [](Hands& h) { h.held(0, [&] { h.turn(5, -20); }); }},
+    {"GATE", SYNTH, false, [](Hands& h) { h.turn(6, 6); }, [](Hands& h) { h.held(0, [&] { h.turn(6, 6); }); }},
+    {"PROB", SYNTH, false, [](Hands& h) { h.turn(7, -8); }, [](Hands& h) { h.held(0, [&] { h.turn(7, -8); }); }},
+    {"CHORD", SYNTH, false, [](Hands& h) { h.turn(1, 2); }, [](Hands& h) { h.notes(); h.turn(4, 2); }},
+    {"INVERSION", SYNTH, false, [](Hands& h) { h.turn(1, 2); h.turn(2, 1); }, [](Hands& h) { h.notes(); h.turn(4, 2); h.turn(5, 1); }},
+    {"another lane's step", SYNTH, false, [](Hands& h) { h.tap(1); h.rows(2); h.press(Key::Ok); },
+        [](Hands& h) { h.ui->keyDown(Key::Shift); h.tap(1); h.ui->keyUp(Key::Shift); h.tap(2); }},
+    {"a sampler's PITCH", SAMPLES, false, [](Hands& h) { h.turn(4, 7); }, [](Hands& h) { h.held(0, [&] { h.turn(4, 7); }); }},
+    {"a step's own sample", SAMPLES, false, [](Hands& h) { h.turn(1, 1); h.wait(900); }, [](Hands& h) { h.notes(); h.turn(1, 1); h.wait(900); }},
+    {"a step's own slice", SAMPLES, true, [](Hands& h) { h.turn(2, 3); }, [](Hands& h) { h.notes(); h.turn(2, 3); }},
+    {"a sliced step's PITCH", SAMPLES, true, [](Hands& h) { h.turn(0, 1); }, [](Hands& h) { h.held(0, [&] { h.turn(4, 12); }); }},
+};
+
+void sameAsTracker() {
+    for (const Edit& e : kEdits) {
+        Hands a(e.lane, e.sliced), b(e.lane, e.sliced);
+        CHECK(a.song() == b.song(), "%s: two like songs", e.name);
+        const std::string was = b.song();
+        a.tracker();
+        e.tracker(a);
+        e.house(b);
+        CHECK(a.song() != was, "%s: the tracker makes it", e.name);
+        CHECK(a.song() == b.song(), "%s: the house makes the same", e.name);
+        int undos = 0;
+        while (b.song() != was && undos < 3) { b.press(Key::SongK); ++undos; }
+        CHECK(b.song() == was, "%s: UNDO takes it back", e.name);
+        CHECK(undos <= (std::string(e.name) == "INVERSION" ? 2 : 1), "%s: one UNDO (%d)", e.name, undos);
+    }
+}
+
+// Every knob STEPS, TRACKER and CHORD have on a lane is on one of the house's two faces. What is a key there, or gone, is named
+void everyKnob() {
+    static const std::set<int> kKeys = {StepMode::TrNote, StepMode::TrOctave, StepMode::TrInScale};   // NOTE; hold a step, + and -; NOTE walks what the lane plays
+    for (int way = 0; way < 4; ++way) {   // a synth's lane, one with a chord on the step, a sampler's, a sliced one
+        Hands h(way < 2 ? SYNTH : SAMPLES, way == 3);
+        if (way == 1) h.lock(0, 0, lockKeyOfStep(LS_CHORD), 2);
+        const auto on = [&](int face) {
+            std::set<std::pair<int, int>> s;
+            Bind b[8];
+            for (Bind& x : b) x = Bind{};
+            h.mode().setFace(face);
+            h.mode().bindings(b);
+            for (const Bind& x : b) s.insert({(int)x.id, x.id == B::Table ? (int)x.bd : 0});
+            return s;
+        };
+        std::set<std::pair<int, int>> house = on(0);
+        CHECK(h.mode().house(), "STEPS is the house's");
+        for (const auto& k : on(2)) house.insert(k);
+        CHECK(h.mode().house(), "NOTES too");
+        for (const auto& k : on(1)) CHECK(kKeys.count(k.first) || house.count(k), "lane %d: the tracker's knob %d/%d is in the house", way, k.first, k.second);
+    }
+}
+
+// What the tracker never had: STEPS' and CHORD's own knobs, and the lane's
+void theRest() {
+    const auto knob = [](const char* name, int lane, bool sliced, bool onNotes, int enc, int d, const std::function<bool(Hands&)>& is) {
+        Hands h(lane, sliced);
+        if (onNotes && enc) h.lane(lane).arp.mode = 1;   // (the others wait for it)
+        const std::string was = h.song();
+        if (onNotes) { h.notes(); h.turn(enc, d); } else h.held(4, [&] { h.turn(enc, d); });
+        CHECK(h.song() != was && is(h), "%s", name);
+        CHECK(onNotes || stepPlays(h.pj->grounds[0], lane, 4, false), "%s: the step still plays", name);
+        h.press(Key::SongK);
+        CHECK(h.song() == was, "%s: one UNDO", name);
+    };
+    knob("NUDGE", SYNTH, false, false, 0, 3, [](Hands& h) { return h.st(0, 4).micro > 0; });
+    knob("RATCHET", SYNTH, false, false, 1, 2, [](Hands& h) { return ratchet(h.st(0, 4)) > 1; });
+    knob("ENERGY", SYNTH, false, false, 2, 1, [](Hands& h) { return energyLo(h.st(0, 4)) == EN_GROUND; });
+    knob("PLAYS", SYNTH, false, false, 3, 1, [](Hands& h) { return h.st(0, 4).cond != COND_ALWAYS; });
+    knob("ARP", SYNTH, false, true, 0, 1, [](Hands& h) { return h.lane(0).arp.mode == 1; });
+    knob("ARP's RATE", SYNTH, false, true, 1, 1, [](Hands& h) { return h.lane(0).arp.rate == 2; });
+    knob("ARP's OCTAVES", SYNTH, false, true, 2, 1, [](Hands& h) { return h.lane(0).arp.oct == 2; });
+    knob("ARP's GATE", SYNTH, false, true, 3, 5, [](Hands& h) { return h.lane(0).arp.gate > 60; });
+    {   // VOICING and STRUM take a chord; SLIDE a step held on NOTES' keys, or the lane
+        Hands h(SYNTH, false);
+        h.notes(); h.turn(4, 2);
+        const std::string was = h.song();
+        h.turn(6, 1);
+        CHECK(h.ui->stepEx(0, 0).spread != 0 && h.song() != was, "VOICING");
+        h.turn(7, 4);
+        CHECK(h.ui->stepEx(0, 0).strum != 0, "STRUM");
+        Hands s(SYNTH, false);
+        s.notes(); s.turn(7, 10);
+        CHECK(s.pj->sounds[0].colour[engines::colour::SLIDE] > 0, "SLIDE, the lane's");
+    }
+    {   // a sound of its own: the tracker's long hold of a lane key, here the step's key and a sound's
+        Hands h(SYNTH, false);
+        const std::string was = h.song();
+        h.held(4, [&] { h.press(Key::Flt2); });
+        CHECK(h.ui->lockOpen() && h.ui->lockIdx() == 4, "a step's lock opens");
+        h.turn(0, -10);
+        int first = 0;
+        CHECK(findLocks(h.pj->grounds[0], stepPos(0, 4), &first) == 1 && h.song() != was, "and takes the knob");
+    }
+}
+}  // namespace
+
+int main() {
+    sameAsTracker();
+    everyKnob();
+    theRest();
+    if (!fails) printf("house edits: ok\n");
+    return fails != 0;
+}

@@ -82,6 +82,20 @@ SECTIONS
     _eitcm = .;
   } >ITCMRAM AT> PACKED
 
+  /* The rows that name each knob and its limits: the sound's interrupt reads them, so they can't stay in SDRAM. They are packed and copied like the code
+     for ITCM, to RAM_D1, which answers sooner than flash. Nothing may read one before memory::unpack() (tools/pack_image.py --check). */
+  .tables :
+  {
+    . = ALIGN(4);
+    _stables = .;
+    */src/engines/*(.rodata.*10kParamDefsE)
+    */src/fx/lane/*(.rodata.*5kDefsE)
+    */src/app/*(.rodata.*10kLaneBytesE .rodata.*13kSamplerKnobsE)
+    */src/app/FxParams.cpp.*(.rodata.*L4kAmpE .rodata.*L5kCompE .rodata.*L6kDelayE .rodata.*L6kPunchE .rodata.*L7kChorusE .rodata.*L7kReverbE)
+    . = ALIGN(4);
+    _etables = .;
+  } >RAM_D1 AT> PACKED
+
   /* The static constructors: they run before SDRAM exists, so .packed must not claim them */
   .startup :
   {
