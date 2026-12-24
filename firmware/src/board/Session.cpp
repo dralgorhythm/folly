@@ -249,7 +249,7 @@ const SessionRun kK14[] = {
     {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::NewFx},
     {"new pages gov", 520, SessionScene::Demo, 1, LoadNone, 100, 4000, FxPlain, SessionParts::NewPages},
     {"new world gov", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::NewWorld},
-    {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 100, 4000, FxPlain, SessionParts::NewEngine},
+    {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 140, 4000, FxPlain, SessionParts::NewEngine},
     {"demo full gov", 520, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
     {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
     {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
