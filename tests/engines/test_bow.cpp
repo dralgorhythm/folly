@@ -2,7 +2,7 @@
 // be pinned inside them.
 //   tests/build/engines_test_bow                          check
 //   DBOY_UPDATE_GOLDEN=1 tests/build/engines_test_bow     rewrite tests/engines/golden/bow_*.wav (a change that MEANS to change the sound:
-//                                                         add a line to the change manifest)
+//                                                         say why in the pull request)
 #include <algorithm>
 #include <cstdlib>
 

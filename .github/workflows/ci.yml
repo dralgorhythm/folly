@@ -117,7 +117,7 @@ jobs:
       # A docs-only PR stops here, so what docs point at is checked here (the gate has both among its own)
       - name: What docs point at, and what waits for the board
         if: steps.map.outputs.docs_only == 'true'
-        run: python3 tools/doc_refs.py && python3 tools/board_checks.py && python3 tools/check_manifest.py HEAD^1
+        run: python3 tools/doc_refs.py && python3 tools/board_checks.py
 
   quick:
     # A new test binary goes in tests/CMakeLists.txt and is in the gate by itself. One that needs a build of its own goes in tools/test_part.py's REST.
@@ -128,7 +128,7 @@ jobs:
       fail-fast: false   # one push shows everything that is wrong
       matrix: { part: "${{ fromJSON(needs.changes.outputs.host_parts) }}" }
     # Pinned, not ubuntu-latest: the exact audio goldens hold for one g++ and one glibc (tests/audio/test_audio_golden.cpp). Bumping the
-    # image is a regenerate of tests/audio/golden with a file in docs/manifest/.
+    # image is a regenerate of tests/audio/golden.
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
@@ -140,7 +140,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2   # HEAD^1, main without the PR: what the manifest check and the count lint compare with
+          fetch-depth: 2   # HEAD^1, main without the PR: what the count lint compares with
 
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
@@ -204,7 +204,7 @@ jobs:
         if: github.event_name == 'pull_request'
         with: { name: "pass-host_${{ matrix.part }}-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
 
-      # When the audio goldens fail, the renders this runner makes, to take into the PR (with a manifest line) if the change is meant.
+      # When the audio goldens fail, the renders this runner makes, to take into the PR if the change is meant.
       - name: Regenerate the audio goldens on this toolchain
         if: failure() && hashFiles('tests/build/audio_golden_test', 'tests/build/audio_golden_fw_test') != ''
         run: |

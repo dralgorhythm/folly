@@ -39,8 +39,8 @@ def ledger(path):
     return rows
 
 
-# The ledger's other budget tables: a name and one number, where a larger number is looser. Read by tools/qemu_kernels.py and
-# tools/check_manifest.py (tests/app/test_screen_budget.cpp reads Screens the same way in C++).
+# The ledger's other budget tables: a name and one number, where a larger number is looser. Read by tools/qemu_kernels.py
+# (tests/app/test_screen_budget.cpp reads Screens the same way in C++).
 BUDGET_SECTIONS = ("Screens", "Kernels", "Kernel ceilings")
 
 
@@ -98,7 +98,7 @@ def main():
               f"{growth if growth is not None else '-':>7}  {'FAIL' if why else state}")
         fails += [f"{region}: {w}" for w in why]
     if fails:
-        print("\nthe memory ratchet FAILED (docs/LEDGER.md; a looser ledger needs a new docs/manifest/ entry):")
+        print("\nthe memory ratchet FAILED (docs/LEDGER.md; a looser line needs its reason in the pull request):")
         for f in fails:
             print("  " + f)
         return 1

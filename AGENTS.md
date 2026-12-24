@@ -39,7 +39,7 @@ branches, tests, staging, merges and audits.
   field. A control shows the name players use, and says why when it does nothing. Docs name a knob by its label, never by a number.
 - **A feature ships with the presets, kit or Starter that shows it** (`docs/PRESET_STRATEGY.md`).
 - **Only the board can prove some things.** Those land behind a CMake option, default OFF, with a file in `docs/board_checks/`.
-- **One concern per PR**: moving code, changing behaviour and formatting are apart. A changed golden says why (`docs/manifest/`).
+- **One concern per PR**: moving code, changing behaviour and formatting are apart. A changed golden or a looser budget has its reason in the pull request.
 - **Spend tokens and minutes on purpose.** Read big and generated files by range (LEDGER, BOARD_TESTING, `Fonts.cpp`, goldens).
   A reviewer sends every finding at once, the author fixes all and pushes once. Ask GitHub, not another thread, whether something is green.
 

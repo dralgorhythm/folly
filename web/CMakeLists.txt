@@ -22,6 +22,10 @@ option(DBOY_BOW "BOW, its presets and its Starter in the browser, as a firmware 
 if(DBOY_BOW)
     add_compile_definitions(DBOY_BOW=1)
 endif()
+option(DBOY_RIDE "SWITCHYARD and its Starter in the browser, as a firmware with the option has them" OFF)
+if(DBOY_RIDE)
+    add_compile_definitions(DBOY_RIDE=1)
+endif()
 include(${FW}/staged.cmake)
 if(STAGED_INCLUDE)
     include_directories(BEFORE ${STAGED_INCLUDE})
@@ -111,6 +115,6 @@ target_include_directories(render_song_wasm PRIVATE ${FW}/src)
 target_link_libraries(render_song_wasm PRIVATE fw_dsp)
 target_compile_definitions(render_song_wasm PRIVATE
     DBOY_PRESET_DIR="${PRESETS}/presets"
-    DBOY_PRESET_MORE="${PRESETS}/presets2:${PRESETS}/synthwave:${PRESETS}/techno:${PRESETS}/synthpop:${PRESETS}/trance:${PRESETS}/ebm:${PRESETS}/royksopp:${PRESETS}/delerium:${PRESETS}/voice")
+    DBOY_PRESET_MORE="${PRESETS}/presets2:${PRESETS}/synthwave:${PRESETS}/techno:${PRESETS}/synthpop:${PRESETS}/trance:${PRESETS}/ebm:${PRESETS}/downtempo:${PRESETS}/ambient:${PRESETS}/voice")
 target_compile_options(render_song_wasm PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_options(render_song_wasm PRIVATE -sNODERAWFS=1 -sENVIRONMENT=node -sINITIAL_MEMORY=256MB -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1MB)

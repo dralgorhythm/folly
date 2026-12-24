@@ -1,8 +1,8 @@
 // Host tests for the FM engine (firmware/src/engines/Fm.cpp). The sound bounds are kBounds: BELL is
 // test_metal.cpp's Bell row. The goldens may only be pinned inside them.
 //   tests/build/engines/fm_test                          check
-//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/fm_test     rewrite tests/engines/golden/fm_*.wav (a change that MEANS to change the sound: add a
-//                                                        line to the change manifest)
+//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/fm_test     rewrite tests/engines/golden/fm_*.wav (a change that MEANS to change the sound: say
+//                                                        why in the pull request)
 #include <algorithm>
 #include <cstdlib>
 

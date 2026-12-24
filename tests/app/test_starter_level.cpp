@@ -3,7 +3,7 @@
 // A quiet one reads as broken when PROJECTS steps through them. `level` in the Starter's brief (content/deck/cards.json) is what to turn. Each
 // one with a world is also in stereo; Bare Bones is a plain centre kit on purpose. With the governor at its last step before voices, each keeps its level.
 // And none moves unseen: golden/starter_levels.txt holds each Starter's and each demo Ground's loudness, and every lane's level in it. A change to an
-// engine, an effect or a curve that moves one is either put right or recorded, with its line in docs/manifest/.
+// engine, an effect or a curve that moves one is either put right or recorded, with the reason in the pull request.
 //   DBOY_UPDATE_GOLDEN=1 tests/build/starter_level_test      records them
 //   ctest --test-dir tests/build -R starter_level
 #include <math.h>
@@ -199,6 +199,6 @@ int main() {
     printf("starter_level: COMP full up adds %.1f dB (at least %.1f)\n", adds, kCompAdds);
     if (adds < kCompAdds) { printf("starter_level: FAIL: COMP's MAKEUP does not make up what it takes\n"); return 1; }
     if (!pass) printf("starter_level: FAIL: turn `level` (or put `loud` right) in the brief (content/deck/cards.json), then tools/starters.py gen\n");
-    if (!held) printf("starter_level: FAIL: a sound changed how a song sits. Put it right (a lane's LEVEL), or record it with DBOY_UPDATE_GOLDEN=1 and say why in docs/manifest/\n");
+    if (!held) printf("starter_level: FAIL: a sound changed how a song sits. Put it right (a lane's LEVEL), or record it with DBOY_UPDATE_GOLDEN=1 and say why in the pull request\n");
     return audibleFailures() == 0 && pass && held ? 0 : 1;
 }
