@@ -13,6 +13,7 @@ Made for Folly from recordings in these collections (tools/sample_make.py; the r
   swirl: Swirly Drums (https://github.com/sfzinstruments/karoryfer.swirly-drums), by Karoryfer Samples, commit c40dafe0011cb2e54c0c220ff0fa308a11fc60f5, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
   fpw: FreePats world percussion (https://github.com/freepats/world-percussion), by Xavimart, Gonzalo and Roberto (FreePats), commit e54eb2912a0d6d4444ab205d52f778e27da0fc96, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
   karo: Stargate sample pack: Karoryfer percussion (https://github.com/stargatedaw/stargate-sample-pack), by Karoryfer Samples, commit dbfd6ec52d4ed53b60bdbea5fc6adf295127c027, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+  vcsl: Versilian Community Sample Library (VCSL) (https://github.com/sgossner/VCSL), by Sam Gossner and the VCSL contributors, commit c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
 Changes: cut, played as patterns, pitched, stretched, filtered, coloured and normalised (mono, 48 kHz).
 
 file <- the recordings it is made from
@@ -69,3 +70,4 @@ LOFT HANDS/Pitchfork.wav <- karo: stargate-sample-pack/karoryfer/percussion/pitc
 LOFT HANDS/Iron Last.wav <- karo: stargate-sample-pack/karoryfer/percussion/shoemakers_last.wav
 LOFT HANDS/Kettle Tap.wav <- cyb: sounds/kettle/1kettle.wav
 LOFT HANDS/Kettle Tap High.wav <- cyb: sounds/kettle/4kettle.wav
+LOFT TONES/Cut Piano 94.wav <- vsco: Woodwinds/Flute/expvib/LDFlute_expvib_A4_v1_1.wav; vcsl: Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C1_v4_rr1_Player.wav; vcsl: Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C3_v4_rr1_Player.wav; vcsl: Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C5_v4_rr1_Player.wav

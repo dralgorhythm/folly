@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 30, "dare": 13, "move": 30},
+  "suits": {"starter": 31, "dare": 13, "move": 30},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light", "pack": "attic",
      "line": "Something blinks out in the yard.",
@@ -903,6 +903,24 @@
                   "6": {"hits": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", "len": 32, "speed": "half", "lean": -3, "gate": 127, "pitch": "free", "notes": [0], "root": 40},
                   "8": {"hits": "............................X.X.........................X.X.X.X.", "len": 64, "root": 60, "pitch": "free", "gate": 127, "notes": [0], "when": "........................................................+.+.+.!.", "lean": 3},
                   "9": {"hits": "..........................X....X", "len": 32, "speed": "half", "lean": -3, "when": "..........................+.....", "gate": 127, "pitch": "free", "notes": [0], "root": 60},
-                  "10": null}}]}}
+                  "10": null}}]}},
+    {"id": 74, "key": "S31", "suit": "starter", "name": "Second Hand", "pack": "attic",
+     "line": "Somebody else's Sunday, cut to fit.",
+     "plain": "Old records, cut up: strings, a piano, one drummer. 94 BPM.",
+     "brief": {"bpm": 94, "swing": "none", "world_a": null, "world_b": null, "loud": -23.5, "energy": "mid", "poles": "Dust", "kit": 1, "card_kit": "SPINNING HORN", "key": "F", "scale": "MAJOR", "progression": {"chords": ["I"], "rate": 1}, "bars": 4, "hand": ["M18", "M14", "M23", "M13", "D01"],
+               "lanes": [
+                 {"hits": "X.....x...x.....X.....x...x...z.", "len": 32, "when": "-.....+...!.....-.....+...!...!.", "lean": 0, "level": 53, "bare": 19},
+                 {"hits": "....X.......X.......X.......X.yz", "len": 32, "when": "....-.......-.......-.......-.+!", "lean": 2, "level": 12, "bare": -23},
+                 {"hits": "..x...x...x...x...x...x...x.x.xo", "len": 32, "when": "..-...+...-...+...-...+...-.+.!!", "level": 60, "bare": 7},
+                 {"hits": "o.x.o.xoo.x.o.x.", "len": 16, "when": "-.-.-.-+-.-.-.-.", "lean": 0, "level": -29, "bare": -74},
+                 {"hits": "............x...................................................", "len": 64, "level": 45, "bare": 60},
+                 {"hits": "X_____x_X___x___X_____x_X___x_x_", "len": 32, "root": 41, "gate": 80, "pitch": "key", "notes": [3, 3, 2, 2, 1, 1, -3, -3, -1], "lean": 2, "when": "-.....-.-...-...-.....-.-...-.-.", "level": -48, "bare": 8},
+                 {"hits": "..............x...............x.", "len": 32, "root": 60, "gate": 30, "pitch": "key", "notes": [3, 4], "chord": "MAJ", "when": "..............-...............-.", "lean": 2, "level": 36, "bare": 10},
+                 {"gate": 127, "pitch": "free", "notes": [0], "root": 60, "hits": "XXXXXXXXXXXXXXXXXXXXXXXXXXXX....XXXXXXXXXXXX....XXXXXXXX........", "len": 64, "level": 13, "bare": -202},
+                 {"gate": 127, "pitch": "free", "notes": [0], "root": 60, "hits": "............................XXXX............XXXX........22XXXXXX", "len": 64, "when": "............................----............++++........!!------", "level": 50, "bare": -164},
+                 {"hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": -53}],
+               "parts": [
+                 {"energy": "high", "progression": {"chords": ["I"], "rate": 1}, "lanes": {"1": {"hits": "X.....x...x...x.X..x..x...x...xx", "len": 32}, "9": {"gate": 127, "pitch": "free", "notes": [0], "root": 60, "hits": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", "len": 64}, "8": {"gate": 127, "pitch": "free", "notes": [0], "root": 60, "hits": "............XXXX............XXXX............XXXX........22222222", "len": 64, "when": "............!!!!............!!!!............!!!!........!!!!!!!!"}, "6": {"hits": "X__x__x_X__x__x_X__x__x_X__x_xx_", "len": 32, "root": 41, "gate": 70, "pitch": "key", "notes": [3, 3, 5, 2, 2, 4, 1, 1, 3, -3, -3, -2, -1], "lean": 2}}},
+                 {"energy": "low", "progression": {"chords": ["I"], "rate": 1}, "lanes": {"1": null, "2": null, "3": null, "10": null, "9": {"gate": 127, "pitch": "free", "notes": [0], "root": 60, "hits": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX2222....", "len": 64}, "8": null, "6": {"hits": "x_______x_______x_______x_______", "len": 32, "root": 41, "gate": 127, "pitch": "key", "notes": [3, 2, 1, -3]}, "4": null}}]}}
   ]
 }

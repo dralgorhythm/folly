@@ -9,3 +9,4 @@ Tape Hiss Bed.wav	-	-	-20.5	-	5.000	6.5
 Brush Bed.wav	-	-	-17.9	-	4.986	-0.5
 Far Thunder.wav	-	-	-21.3	-	5.827	1.5
 Water Bed.wav	-	-	-17.1	-	4.982	1.5
+Sunday Strings 94.wav	-	-	-10.6	94	5.106	-10.0
