@@ -5,45 +5,46 @@ animals' is `tools/art/pets.py`; a new person starts from these, never from a sc
 
 ## Who there is
 
-Like the animals, each is known by three marks, which stay when the light, the size and the pose change, and by one habit, which shows in every movement.
+Each has an outline nobody else has, that you can tell filled in with one colour, and one habit that shows in every movement.
 
-| | Marks | Habit | Where | Seen |
+| | Outline | Marks | Habit | Where |
 |---|---|---|---|---|
-| **You** | a mop of dark hair with one lock lying back, a mustard jumper, a teal scarf (Fern's harness is the same teal) | curious, never quite still: up on your toes, heels dug in, a hand on Fern | the knock page, the beach, the boat | from behind or turned away: an ear, a cheek, a nose at most, never an eye or a mouth |
-| **The smith** | a red beard down the chest, a cap in the lane's colour, a leather apron over a round belly | a gentle giant who minds his work: shuts his eyes at each blow, then rests the hammer on his shoulder | AMP | in profile, with a face |
-| **The cellist** | a low grey bun, a teal jumper, a plum skirt | upright and quite lost in it: leans with the bow | BOW | in profile, with a face |
+| **You** | a drop: all coat, short legs, a mop on top | dark mop, mustard coat, teal scarf (Fern's harness is the same teal) | curious, never quite still: up on your toes, heels dug in, a hand on Fern | the knock page, the beach, the boat |
+| **The smith** | a boulder with two great arms | a kerchief in the lane's colour, dark curls, blue sleeves, a dark apron, big pale mitts | minds her work: shuts her eyes at each blow, then rests the hammer on her shoulder | AMP |
+| **The cellist** | a long bend | a silver cloud of hair, a teal jumper, a plum skirt | lost in it: eyes shut, leaning with the bow | BOW |
+| **The keeper** | a post | a long green coat, a white beard like a wave, a lantern held out | patient: the coat hangs still, the lantern moves | no page yet |
+| **The postie** | a ball on two boots | a red coat, a blue cap, straw hair, a bag as large as the coat | pleased to see you: waves | no page yet |
 
-Where Fern goes with a person, that person is you. A neighbour stays in their own place. Most places need nobody: one person or one animal leads, and a new
-neighbour needs a place that can't do without one, three marks nobody else has and a habit of their own.
+You are seen from behind or turned away: a cheek and a nose at most, never an eye or a mouth. Where Fern goes with a person, that person is you. A
+neighbour stays in their own place, and most places need nobody: one person or one animal leads.
 
-## How they are built
+## How they are drawn
 
-1. **A big head.** Crown to seat is 3 to 3.3 heads, standing is under 4 (crown to chin, without hat, tuft or beard). A grown-up's real proportions, 7 heads, read as a
-   stranger beside the animals.
-2. **One soft body.** The trunk is one rounded shape in one garment, with one accent. No waist, no folds, no seams.
-3. **Two arms, each from its own shoulder.** The far one leaves the far shoulder and is drawn before the body, in shade; the near one is drawn after it.
-   Both bones of an arm are the same length and keep it from pose to pose; an arm that points at you may have one shorter length of its own, held for
-   the whole movement. `reach()` finds the elbow and refuses a hand that is too far off.
-4. **Each hand has one job**, and you can tell which from the outline alone. Where one hand can do it, the other rests or holds.
-   A hand is a mitten, a little wider than the wrist.
-5. **Nothing passes before the face.** The arm that swings high is the far one.
-6. **The head is set pixel by pixel**: one dark eye, a nose that breaks the outline, a warm cheek. No mouth, no outline round the eye.
-7. **Three tones and one light.** Shade lies along the side away from the light, a one-pixel edge in the light's own colour along the side to it.
-   No black outline. The clothes must stand out from what is behind them, and so must a raised hand.
+A person is a few round shapes in space, seen three-quarters on and lit by one lamp; `people.view()` works out what is seen of them, with its shadows. Nobody is drawn
+from the side out of flat strips: that is how the first ones looked, each part with a shade and an edge of its own, and an elbow wherever the paper had room.
+
+1. **One soft body in one garment**, a big head on it: three to four heads tall. No seams, no folds, no outline round anything.
+2. **One lamp**, where the scene has it, for all of them. An arm throws its shadow on the coat, a brim on the brow.
+3. **Four flat tones of each stuff**: deep, shade, plain, lit. Shadows go toward plum, lights toward the lamp's colour. A patch under four pixels goes with what is round it.
+4. **Elbows hang** down, out and a little back from the line between shoulder and hand. `elbow()` finds them and refuses a hand that is too far off.
+5. **The face is the only part set by hand**: low on the head, wide apart. An eye is one soft upright stroke in dark brown, or an arc when it is shut or glad; never round, never with a
+   glint, or they stare. A cheek may be warm, a smith's isn't.
+6. **Nothing passes before the face.** The arm that swings is the far one.
+
+The animals stand in the same light (`pets.py`): shade on the side away from the lamp, under the belly and under the head, one lit side, their marks as they were.
 
 ## Small and large
 
-A person is worked out once, in large pixels from the feet, and drawn at two sizes: **large**, about 80 art pixels standing, where they work near by, and **small**, half
-of that, beside Fern. The small one is the same person with less said: the marks and the outline stay; strands, fringe, seams and the fold of an ear go
-(`Folk.big`), and the face is set again pixel by pixel rather than shrunk. A mark that can't be told at the small size isn't a mark.
+A person is made once and drawn at two sizes: **large** (`u=1`), about 85 art pixels, where they work near by, and **small** (`u=.5`), beside Fern. The small one is the same
+person: only the face has fewer pixels, given beside the large ones. A sheet of twelve colours rarely has all four tones of everything: `own()` takes the nearest, and a scene
+says which where the nearest is wrong.
 
 ## How they move
 
 - **The whole body carries it.** A blow starts in the back, a pull leans the hips, a knock drops the shoulders. The feet, and a hand that holds something, stay where they are.
 - **Quick there, slow back.** A blow is one falling picture and then held for two; the way back starts fast and slows toward the top. No movement is a jump between two poses: a pose
   is worked out from a number, so paint as many between as the sheet has room for, and let the scene ease that number, not count pictures.
-- **Follow-through.** What hangs comes late: the beard flies on as he stops, the scarf's tail trails the turn.
-- **An interrupted movement goes on from where it is.** A quick next hit finds the hammer half way up, so on fast hits he taps.
+- **An interrupted movement goes on from where it is.** A quick next hit finds the hammer half way up, so on fast hits she taps.
 - **Waiting is alive.** They breathe, a pixel and slowly, and after a while do one small thing of their own. By the time sounded, never by the hits.
 
 ## Before anyone is shown

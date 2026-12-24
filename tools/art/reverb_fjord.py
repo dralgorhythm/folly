@@ -30,11 +30,15 @@ def paint():
     p.clean(1, keep=(STAR, MOON1, GL, F1)); return p
 
 K0, K1, TEAL, DOG, DOG1, WOOD, WOOD1, COAT, SKIN, LAMP, COAT1, DOG2 = range(4, 16)
-YOU_AT = (190, 73), (215, 73), (252, 76), (278, 76)   # where no window of FxScene.cpp's comes
+YOU_AT = (184, 73), (208, 73), (246, 76), (271, 76)   # where no window of FxScene.cpp's comes
+CAST = [0x0a0e20, 0x141a32, 0x386870, 0xa8481f, 0x702a2c, 0x3a2838, 0x6c4a48, 0xc08c40, 0xc09080, 0xffd890, 0x7c5434, 0xe09450]
+OWN = dict(mustard1=COAT1, mustard2=COAT, mustard3=DOG2, skin1=SKIN, skin2=SKIN, skin3=SKIN, teal3=TEAL, mop0=K1, mop1=WOOD, mop2=WOOD1, mop3=WOOD1)
+def stroking(u):   # you in the boat, `u` of the way along her back
+    return people.you((-26 + 2 * u, 22 - 6 * u, 9), (10, 12, 12), lean=.10 + .05 * u, turn=-.45, nod=.10 + .06 * u, wind=2.4 * u, rise=1.5 * u, sit=True)
 def cast():
     """Five shores, a model's landmark each, and four with houses that stand between them: the left bank of the fjord, its open end at the right (the page mirrors it for the other bank). LANE is what
     glimmers along them when a sound comes by, LIT their windows; the rest is dark, and the page lets the fog have it."""
-    p = Sheet([0x0a0e20, 0x141a32, 0x386870, 0xa8481f, 0x74301c, 0x3a2838, 0x6c4a48, 0xc08c40, 0xc09080, 0xffd890, 0x7c5434, 0xe09450]); L = 112
+    p = Sheet(CAST); L = 112
     def shore(top, seed, steep, h=9):
         xs = np.arange(W); hh = (h + steep * np.maximum(0, 1 - xs / 100.) ** 1.3 + wobble(W, 1.6, seed, 16)) * np.clip((L - xs) / 22., 0, 1) ** .55
         land = (p.yy >= top + 36 - hh[None, :]) & (p.yy < top + 36) & (p.xx < L); land &= p.yy >= top
@@ -129,8 +133,8 @@ def cast():
     for k in range(2, 18): pole(k)
     p.rect(x + 50, y - 7, x + 57, y - 5, WOOD1); p.rect(x + 49, y - 5, x + 55, y + 2, K0); p.rect(x + 50, y - 4, x + 54, y + 1, LAMP)
     # you, turned away, the lantern on the edge that looks at it; the boat hides the rest. A hand goes over the dog's back, in four
-    WHO = dict(knit=COAT, topdk=COAT1, toplit=LAMP, skin=SKIN, skinl=SKIN, skind=COAT1, mane=WOOD, manedk=K0, hairlit=WOOD1, scarf=TEAL, scarfdk=TEAL, scarfl=TEAL)
-    for k, at in enumerate(YOU_AT): people.lay(p, people.you_sit(along=k / 3, breath=k / 3, wave=k * .8), at[0] - 6, at[1], WHO, 23)
+    to = people.own({c: i + 4 for i, c in enumerate(CAST)}, OWN)
+    print('kStrokes', [people.lay(p, people.view(stroking(k / 3), 31, 34, (13, 31), .5, math.pi - .55, people.RIGHT)[:23], *at, to) for k, at in enumerate(YOU_AT)])
     # the dog: a red golden retriever, sitting, its chest toward the bow; its head looking to the right and back to the left; its tail down and up
     x, y = 250, 56
     p.m(p.poly([(x + 2, y + 16), (x + 2, y + 10), (x + 6, y + 3), (x + 13, y + 1), (x + 15, y + 6), (x + 14, y + 16)]), DOG); p.m(p.poly([(x + 2, y + 16), (x + 2, y + 10), (x + 5, y + 6), (x + 8, y + 11), (x + 7, y + 16)]), DOG1); p.m(p.poly([(x + 11, y + 2), (x + 15, y + 3), (x + 16, y + 9), (x + 13, y + 11)]), DOG2); p.rect(x + 11, y + 10, x + 14, y + 16, DOG); p.rect(x + 12, y + 14, x + 16, y + 16, DOG2)

@@ -37,9 +37,9 @@ constexpr Figure kRuns[] = {{6, 2, 43, 21}, {52, 4, 43, 23}, {98, 3, 43, 23}, {1
 constexpr Figure kSunFig = {178, 34, 45, 45}, kKiteFig = {233, 34, 23, 33}, kFires[] = {{6, 74, 24, 30}, {34, 74, 24, 30}, {62, 74, 24, 30}, {90, 74, 24, 30}};
 constexpr Figure kLogs = {126, 97, 26, 7}, kTent = {160, 78, 41, 26}, kStake = {211, 81, 18, 43}, kBall = {234, 84, 8, 8}, kGate = {248, 82, 31, 22}, kPaw = {288, 87, 5, 5};
 // You at the kite, a window every kHoldStep: waiting (a breath, the wind in the scarf), letting the string up further and further, hauling it in
-constexpr Figure kHolds = {8, 135, 24, 41};
+constexpr Figure kHolds = {8, 137, 22, 39};
 constexpr int kHoldStep = 35, kWaits = 4, kUps = 3, kPulls = 2;   // count-ok: the poses tools/art/beach.py paints
-constexpr struct { int8_t x, up; } kHand[] = {{23, 20}, {23, 20}, {23, 21}, {23, 20}, {23, 26}, {23, 31}, {23, 35}, {20, 21}, {17, 21}};   // where each has the string: from its left, over its foot
+constexpr struct { int8_t x, up; } kHand[] = {{18, 22}, {18, 22}, {18, 22}, {18, 22}, {17, 25}, {17, 29}, {17, 31}, {19, 19}, {20, 16}};   // where each has the string: from its left, over its foot
 static_assert(sizeof kHand / sizeof *kHand == kWaits + kUps + kPulls, "a hand for each pose");
 constexpr uint32_t kRock = 0x2c2c4c, kWater = 0x2c5078, kLit = 0xfff6e6, kCloud = 0x86506e, kGlint = 0xf0b078, kFoam = 0xf0ece8, kDeep = 0x24406a, kMidSea = 0x33638a, kShoal = 0x4c8ca0, kFace = 0x4888a0, kFlame = 0xf8a850, kSea = 0x5a5c7c, kRed = 0xd8583c;
 

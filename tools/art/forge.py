@@ -64,24 +64,23 @@ def paint():
     s = p.poly([(112, 170), (208, 170), (212, H), (108, H)]); p.m(s, T1); p.m(s & ((p.xx * 3 + (p.yy // 3)) % 17 == 0), T0); p.m(s & (p.yy < 172), T0)
     return p
 
-SKIN, SKINL, SKIND, BEARD, BEARDL, DARK, SHIRT, SHIRTL, SHIRTD, STEEL, STEELL, INK = range(4, 16)
-CAST = [0xd08c64, 0xffc890, 0x985c44, 0x94401e, 0xba7840, 0x5c302a, 0x3c5478, 0x7898b4, 0x2a3c5c, 0x7c84a0, 0xf0f0f0, 0x181220]
-NAMES = dict(skin=SKIN, skinl=SKINL, skind=SKIND, beard=BEARD, beardl=BEARDL, beardd=DARK, shirt=SHIRT, shirtl=SHIRTL, shirtd=SHIRTD, apron=SKIND, apronl=BEARDL, aprond=DARK, wood=BEARDL, steel=STEEL, steell=STEELL, steeld=SHIRTD, ink=INK, lane=LANE, lit=LIT, shade=SHADE)
-AT = (98, 14)     # where a pose's box stands on the screen: his hip at (182, 118), and the iron before him from row 129
-# the smith's poses (people.smith's `at`), the hammer on his shoulder to the hammer on the iron; the last two are blows, on thick iron and on thin: eyes shut. His beard flies on as he stops
-SMITH = ((0, 0), (.5, 0), (1, 0), (1.5, 0), (2.1, .5), (2.7, 1), (3.3, 1.5), (3.9, 2), (4.45, 2), (5, 2))
+INK, BLACK, HIDE, DARK, SKIN, MITT, GLEAM, NAVY, SHIRT, SHIRTL, STEEL, STEELL = range(4, 16)
+CAST = [0x241430, 0x44304c, 0x7c5868, 0x64303a, 0xa05848, 0xdca070, 0xfce0a0, 0x303c70, 0x4c6498, 0x88a4c4, 0x6c7498, 0xf8f4f0]
+OWN = dict(kerchief0=SHADE, kerchief1=SHADE, kerchief2=LANE, kerchief3=LIT, brown0=DARK, brown1=DARK, brown2=SKIN, brown3=MITT, mitt0=DARK, mitt1=SKIN, mitt2=MITT, mitt3=GLEAM, hide0=INK, hide1=BLACK, hide2=HIDE, hide3=HIDE, steel0=NAVY, steel1=STEEL, steel2=SHIRTL, steel3=STEELL, curl3=HIDE)
+FOOT, LAMP = (186, 150), (-.75, .35, .6)     # where she stands on the screen, behind the anvil, and the light on her
+# the smith's poses (people.smith's `at`), the hammer on her shoulder to the hammer on the iron; the last two are blows, on thick iron and on thin: eyes shut. A
+# blow's window goes down to the bench, the others to where iron at its thinnest hides her
+SMITH = (0, .5, 1, 1.25, 1.4, 1.6, 1.76, 1.85)
 FIG = {}          # window on the sheet (x, y, w, h), then its place on the screen
 def cast():
-    p = Sheet(CAST); cut = {}
-    for k, (at, beard) in enumerate(SMITH):
-        a = people.layered(people.smith(at, shut=k >= len(SMITH) - 2, beard=beard))[:129 - AT[1]]; ys, xs = np.nonzero(a != ''); x, y = int(xs.min()), int(ys.min()); cut[k] = a[y:ys.max() + 1, x:xs.max() + 1], AT[0] + x, AT[1] + y
-    x, y, tall = 1, 1, 0
-    for k in cut:   # in shelves, a row clear between two
-        a, sx, sy = cut[k]; h, w = a.shape
-        if x + w > W: x, y, tall = 1, y + tall + 1, 0
-        assert y + h <= H; g = np.vectorize(lambda n: NAMES[n] if n else 0, otypes=[int])(a); p.a[y:y + h, x:x + w] = g; FIG['smith%d' % k] = x, y, w, h, sx, sy; x += w + 1; tall = max(tall, h)
-    C = dict(fur=BEARDL, rust=BEARD, glow2=SKINL, cream=STEELL, nose=SKIN, eye=SKINL, pupil=INK, ink=INK)
-    FIG['tiny'] = tuple(int(v) for v in pets.stamp(p, pets.tiny_loaf(), 4, 154, C))
+    p = Sheet(CAST); to = people.own({c: i + 4 for i, c in enumerate(CAST)}, OWN); w, h = 150, 130; foot = 80, 124; left, top = FOOT[0] - foot[0], FOOT[1] - foot[1]; x, y, tall = 1, 1, 0
+    for k, at in enumerate(SMITH):
+        a = people.view(people.smith(at, shut=k >= len(SMITH) - 2), w, h, foot, yaw=-.8, light=LAMP); a = a[:(BENCH if at > 1.5 else BENCH - 5) - top]
+        ys, xs = np.nonzero(a != ''); a = a[ys.min():, xs.min():xs.max() + 1]
+        if x + a.shape[1] > W: x, y, tall = 1, y + tall + 1, 0
+        assert y + a.shape[0] <= H; f = people.lay(p, a, x, y, to); FIG['smith%d' % k] = *f, left + int(xs.min()), top + int(ys.min()); x += a.shape[1] + 1; tall = max(tall, a.shape[0])
+    C = dict(fur=MITT, rust=SKIN, glow2=GLEAM, cream=STEELL, nose=SKIN, eye=GLEAM, pupil=INK, ink=INK)
+    FIG['tiny'] = tuple(int(v) for v in pets.stamp(p, pets.tiny_loaf(), 282, 150, C))
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4)); c = cast(); c.save(sys.argv[2]); [print(n, *v) for n, v in FIG.items()]

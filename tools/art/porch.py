@@ -52,7 +52,8 @@ def theirs():
     return p
 # ---- the figures: them from behind at a drum like yours, four ways, without the arm that waves; that arm, on its way up and then from side to side; the cats
 THEM = dict(knit=0x4c7894, toplit=0x84a8b0, topdk=0x38587c, skin=0xb87c60, mane=0x54384c, hairlit=0x7c5468, plait=0x8c6478, cap=0xc85c58, hatlit=0xe88c70, band=0xe88c78, rib=0xd07468, scarf=0xf0c870, scarfdk=0xc09050, leg=0x5c4460)
-pets.TONES.update(cap=(None, 'hatlit'))
+pets.TONES.update(cap=(None, 'hatlit'), knit=('topdk', 'toplit'), mane=(None, 'hairlit'))
+HAND = ((32.4, 30.4, 27.4, 28.4), (32, 27, 28, 27), (30.6, 22.4, 28.6, 26.4), (32.6, 31.2, 27.2, 28.8))   # the hand on the drum, and its elbow
 def them(k):
     s = pets.Pose(44, 42); d = .8 if k == 3 else 0; hx, hy, ex, ey = HAND[k]; x = 19.5   # (the head leans a little to the cats)
     s.limb([(11.6, 36.6, 2.6), (24.4, 36.6, 2.6)], 'leg'); s.limb([(18, 34, 7), (18, 28 + d, 6.2), (18, 23.4 + d, 5.4)], 'knit'); s.limb([(13.4, 22.6 + d, 2.6), (22.6, 22.6 + d, 2.6)], 'knit')

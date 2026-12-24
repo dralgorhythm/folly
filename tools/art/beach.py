@@ -42,6 +42,9 @@ def paint(whole=True):   # not whole: without its lighthouse and its shells (fin
     p.clean(1, keep=(FOAM, SKY4)); return p
 NAMES = ['coat', 'deep', 'pale', 'dark', 'vest', 'red', 'sun', 'lamp', 'white', 'wood', 'glow', 'skin']
 HAND = []
+def flying(up=0, pull=0, breath=0, wind=0):   # you, the string in both hands. up: on your toes, letting it up high; pull: leaning back, hauling it in
+    m = lambda a, b, t: tuple(p + (q - p) * t for p, q in zip(a, b)); right, left = m(m((-9, 39, 19), (-12, 59, 11), up), (-13, 29, 17), pull), m(m((3, 32, 17), (3, 51, 14), up), (4, 22, 12), pull)
+    return people.you(right, left, lean=.05 - .16 * pull + .02 * up, turn=-.35, nod=-.12 - .25 * up, step=3 + 3 * pull, wind=wind, rise=3 * up + breath)
 def cast():
     pal = {**pets.FERN, 'red': 0xd8583c, 'sun': 0xf8a850, 'lamp': 0xfff0c0, 'white': 0xf0e4dc, 'wood': 0x54382c, 'skin': 0xdca47c}
     p = Sheet([pal[n] for n in NAMES]); C = pets.colours(p, NAMES, {'tongue': 9, 'lane': LANE, 'lit': LIT, 'shade': SHADE}); out = {}
@@ -50,12 +53,11 @@ def cast():
     out['kSits'] = pets.stamp(p, pets.fern_sit(), 192, 0, C); out['kLooksUp'] = pets.stamp(p, pets.fern_sit(1), 224, 0, C); out['kWagsUp'] = pets.stamp(p, pets.fern_sit(1, 1), 256, 0, C)
     out['kLies'] = pets.stamp(p, pets.fern_lie(), 6, 32, C); out['kLiesWags'] = pets.stamp(p, pets.fern_lie(False, 1), 46, 32, C)
     # you, with Fern: turned away, to the kite. Four of you waiting, a breath and the wind in the scarf; three letting the string up; two hauling it in
-    YOU = {**C, 'knit': C['sun'], 'toplit': C['lamp'], 'topdk': C['pale'], 'mane': C['wood'], 'manedk': C['dark'], 'hairlit': C['wood'], 'scarf': C['vest'], 'scarfdk': C['vest'], 'scarfl': C['vest'],
-           'leg': C['wood'], 'legdk': C['dark'], 'boot': C['deep'], 'bootdk': C['dark'], 'bootl': C['coat'], 'skinl': C['skin'], 'skind': C['pale']}; held = []
-    for k, how in enumerate([dict(breath=(0, .7, 1, .4)[q], wave=q * math.pi / 2) for q in range(4)] + [dict(up=a, wave=a * 3) for a in (.4, .75, 1)] + [dict(pull=a, wave=-a * 2) for a in (.5, 1)]):
-        x = 2 + 35 * k; s = people.you_stand(**how); f = pets.stamp(p, s, x, 131, YOU); held.append((x, f, s.hand))
+    to = people.own({pal[n]: C[n] for n in NAMES}, dict(mustard1=C['glow'], mustard2=C['pale'], mustard3=C['sun'], skin2=C['skin'], skin3=C['skin'], mop0=C['dark'], mop2=C['wood'], mop3=C['wood'], teal3=C['vest'], boot2=C['deep'])); held = []
+    for k, how in enumerate([dict(breath=a, wind=q * math.pi / 2) for q, a in enumerate((0, .8, 1.6, .8))] + [dict(up=a, wind=a * 3) for a in (.4, .75, 1)] + [dict(pull=a, wind=-a * 2) for a in (.5, 1)]):
+        x = 2 + 35 * k; a = people.view(flying(**how), 34, 46, (15, 43), .5, math.pi - .75, people.RIGHT); f = people.lay(p, a, x, 132, to); ys, xs = np.nonzero(np.char.startswith(a.astype(str), 'skin') & (np.arange(34) > 21)); held.append((x, f, (xs.mean(), ys.mean())))
     left, right, top, foot = min(f[0] - x for x, f, _ in held), max(f[0] + f[2] - x for x, f, _ in held), min(f[1] for _, f, _ in held), max(f[1] + f[3] for _, f, _ in held)   # one window for them all, so that their feet stay where they are
-    for k, (x, f, hand) in enumerate(held): out[f'kHolds{k}'] = (x + left, top, right - left, foot - top); HAND.append((int(hand[0] - left), int(foot - 131 - hand[1])))   # and where the string is held: from its left, over its foot
+    for k, (x, f, hand) in enumerate(held): out[f'kHolds{k}'] = (x + left, top, right - left, foot - top); HAND.append((int(hand[0] - left), int(foot - 132 - hand[1])))   # and where the string is held: from its left, over its foot
     # the sun, 46 round
     X, Y = 200, 56; r = np.hypot(p.xx - X, p.yy - Y); p.m(r < 22.6, C['sun']); p.m(p.ell(X - 6, Y - 8, 11, 9) & (r < 21), C['lamp']); p.m((r < 22.6) & (p.yy > Y + 7), C['red']); p.dither((r < 22.6) & (p.yy > Y + 3) & (p.yy <= Y + 7), C['red'], 2); out['kSunFig'] = (178, 34, 45, 45)
     # the kite; its tail is the scene's

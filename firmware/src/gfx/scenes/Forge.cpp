@@ -11,24 +11,23 @@ namespace {
 constexpr int kAcross = kWidth / kPx, kBench = 130, kTones = 3;               // count-ok: BASS, MID, TREBLE
 constexpr int kHearthX = 104, kHearthFoot = 112, kHearthHalf = 37, kHearthTall = 54;   // as tools/art/forge.py has them
 constexpr int kFrom = 10, kTo = kAcross - 10;                                 // the iron's ends
-constexpr int kStrike = 130;                                                  // where on the iron the hammer lands
-// The smith, from the hammer on his shoulder to the two blows (on thick iron, on thin). `at`: how far along the swing each is, as tools/art/forge.py has it
+constexpr int kStrike = 125;                                                  // where on the iron the hammer lands
+// The smith, from the hammer on her shoulder to the two blows (on thick iron, on thin). `at`: how far along the swing each is, as tools/art/forge.py has it
 constexpr struct { float at; Figure f; int x, y; } kSmith[] = {
-    {0.0f, {1, 1, 55, 71}, 152, 58}, {0.5f, {57, 1, 52, 81}, 152, 48}, {1.0f, {110, 1, 45, 87}, 152, 42},
-    {1.5f, {156, 1, 44, 85}, 152, 44}, {2.1f, {201, 1, 49, 81}, 146, 48}, {2.7f, {251, 1, 60, 74}, 135, 55},
-    {3.3f, {1, 89, 67, 63}, 128, 66}, {3.9f, {69, 89, 70, 61}, 125, 68}, {4.45f, {140, 89, 72, 59}, 123, 70},
-    {5.0f, {213, 89, 73, 58}, 122, 71},
+    {0.0f, {1, 1, 55, 78}, 156, 47}, {0.5f, {57, 1, 57, 91}, 154, 34}, {1.0f, {115, 1, 58, 99}, 154, 26},
+    {1.25f, {174, 1, 66, 94}, 144, 31}, {1.4f, {241, 1, 76, 87}, 133, 38}, {1.6f, {1, 101, 90, 72}, 117, 58},
+    {1.76f, {92, 101, 91, 71}, 115, 59}, {1.85f, {184, 101, 90, 71}, 115, 59},
 };
 constexpr int kPoses = sizeof kSmith / sizeof *kSmith, kBlows = kPoses - 2;   // count-ok: the last two
-constexpr float kRests = 0.0f, kRaised = 1.0f, kFalls = 3.3f;                 // places on the swing
-constexpr Figure kTiny = {6, 157, 27, 20};
-constexpr int kFace[] = {111, 122};                                           // the row under its hammer's face in each blow
+constexpr float kRests = 0.0f, kRaised = 1.0f, kFalls = 1.4f;                 // places on the swing
+constexpr Figure kTiny = {284, 153, 27, 20};
+constexpr int kFace[] = {114, 123};                                           // the row under its hammer's face in each blow
 constexpr uint32_t kLitBrick = 0x945038, kLitStone = 0x9c8a84;                // what the fire lights: as the painter has them
 
 struct Glide {
     Amp a;
     float thick[Heard::kSpan];
-    int blow, lean;      // which of the two this one is, and how far he bends for it
+    int blow, lean;      // which of the two this one is, and how far she bends for it
     uint32_t sinceMs;
 };
 Glide gGlide;
@@ -126,8 +125,8 @@ void fire(Canvas& cv, const Amp& a, uint32_t runMs) {
     }
 }
 
-// Where he is on the swing `since` ms after a blow at `low`: a moment on the iron, off it fast and slower toward the top, and a good while later the hammer
-// goes to his shoulder. A quick next blow finds him wherever he has come to, so on fast hits he taps
+// Where she is on the swing `since` ms after a blow at `low`: a moment on the iron, off it fast and slower toward the top, and a good while later the hammer
+// goes to her shoulder. A quick next blow finds her wherever she has come to, so on fast hits she taps
 float swing(float since, float low) {
     constexpr float kStays = 75.0f, kRises = 460.0f, kWaits = 1700.0f, kShoulders = 420.0f;
     const float left = 1.0f - unit((since - kStays) * (1.0f / kRises)), u = unit((since - kWaits) * (1.0f / kShoulders));
@@ -135,7 +134,7 @@ float swing(float since, float low) {
 }
 float swingNow(const Moves& moves, float low) {
     const float since = (float)moves.past[0];
-    return since < 30.0f && swing((float)moves.past[1] - since, low) < kFalls - 1.0f ? kFalls : swing(since, low);   // from high up he is seen once on his way down
+    return since < 30.0f && swing((float)moves.past[1] - since, low) < kFalls - 0.2f ? kFalls : swing(since, low);   // from high up she is seen once on her way down
 }
 
 }  // namespace
@@ -177,7 +176,7 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
     stands(kTiny, 228, 61);   // on the sill, so behind the sides of a large room
     room(cv, g.a.cab);
     fire(cv, g.a, moves.runMs);
-    // the smith: he strikes on the hits, always at one place, and bends to where the iron is there
+    // the smith: she strikes on the hits, always at one place, and bends to where the iron is there
     if (moves.past[0] < g.sinceMs || heard.opened()) {
         const int row = nearest((float)kBench - thickAt(kStrike));
         g.blow = row >= (kFace[0] + kFace[1]) / 2;
@@ -186,13 +185,13 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
     }
     g.sinceMs = moves.past[0];
     const float low = kSmith[kBlows + g.blow].at, at = swingNow(moves, low);
-    int pose = at >= low - 0.1f ? kBlows + g.blow : 0;
+    int pose = at >= low - 0.03f ? kBlows + g.blow : 0;
     while (pose < kBlows - 1 && at > 0.5f * (kSmith[pose].at + kSmith[pose + 1].at)) ++pose;
     const float down = unit((at - kRaised) / (low - kRaised)), waits = unit(((float)moves.past[0] - 500.0f) * 0.002f);
-    const int bend = nearest((float)g.lean * down), breath = nearest(0.5f - 0.5f * cosf((float)(moves.runMs % 2600u) * (2.0f * kPi / 2600.0f)) * waits);   // all of him goes with the iron's height; waiting, he breathes
+    const int bend = nearest((float)g.lean * down), breath = nearest(0.5f - 0.5f * cosf((float)(moves.runMs % 2600u) * (2.0f * kPi / 2600.0f)) * waits);   // all of her goes with the iron's height; waiting, she breathes
     const Figure& f = kSmith[pose].f;
     const int top = kSmith[pose].y + bend + breath;
-    stands({f.x, f.y, f.w, (int16_t)(f.h < kBench - top ? f.h : kBench - top)}, kSmith[pose].x, top);   // (the anvil is before him)
+    stands({f.x, f.y, f.w, (int16_t)(f.h < kBench - top ? f.h : kBench - top)}, kSmith[pose].x, top);   // (the anvil is before her)
 
     // and what flies from the fire all the time, so PRESENCE answers between the hits too
     const float embers = (2.0f + 12.0f * g.a.presence) * g.a.wet;

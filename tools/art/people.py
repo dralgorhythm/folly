@@ -1,115 +1,263 @@
 """Folly's people, for any scene's cast sheet; docs/PEOPLE.md says who they are and why they look so. The animals are pets.py's.
-Everything is in large pixels from the feet, up is minus; `u` is the size it is drawn at: 1 near by, .5 as they stand beside Fern. The small one is the same
-person with the small things left out (`big`), never another drawing. A body is parts laid one over another, the far side's first; part() gives each its
-shade and its lit edge. reach() finds an elbow and refuses a hand that is too far off. A pose is worked out from numbers, so there are as many between
-two of them as a sheet has room for. Faces are set pixel by pixel."""
-import math, sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+A person is a few round shapes in space (balls, rods) that flow into each other, seen three-quarters on and lit by one lamp, whose shadows are worked out; what
+is seen is set down in four flat tones of each stuff, a tone a pixel, no patch under four. Only the face is set by hand, at marks on the head. So a pose is a call with
+numbers, and its light, its foreshortening and its elbows follow. Units are art pixels at the large size, from the feet: x to their left, y up, z the way they face.
+    fig = view(smith(at=1), w, h, foot, u=1, yaw=-.55, light=LEFT)      u .5: the small size; yaw: to our right is plus; past a quarter turn they look away
+    lay(sheet, fig, x, y, own(sheet's colours))
+python3 people.py OUT.png draws them all."""
+import math, os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from collections import Counter
 import numpy as np
-from PIL import Image, ImageDraw
-import pets
-K = pets.K
-YOU = dict(knit=0xe8b048, toplit=0xfcd888, topdk=0xb87c40, skin=0xd89c7c, skinl=0xffc8a0, skind=0xa86850, mane=0x5c3c40, manedk=0x402830, hairlit=0x8c5c50, scarf=0x4c9898, scarfdk=0x38707c, scarfl=0x84c4b8, leg=0x4c4c74, legdk=0x343454, boot=0x8c4438, bootdk=0x5c2c30, bootl=0xc07050)
-RAMP = dict(knit=('topdk', 'toplit'), leg=('legdk', None), shirt=('shirtd', 'shirtl'), apron=('aprond', 'apronl'), beard=('beardd', 'beardl'), skin=('skind', 'skinl'),   # a tone's shade and its lit edge
-            scarf=('scarfdk', 'scarfl'), mane=('manedk', 'hairlit'), boot=('bootdk', 'bootl'))
-def reach(shoulder, hand, bone, side):   # the elbow; `side` 1 or -1: which way it bends
-    dx, dy = hand[0] - shoulder[0], hand[1] - shoulder[1]; d = math.hypot(dx, dy)
-    assert d <= 2 * bone + .3, 'an arm of %.1f cannot reach %.1f' % (2 * bone, d)
-    d = max(.01, min(d, 2 * bone)); h = math.sqrt(max(0, bone * bone - d * d / 4)); return shoulder[0] + dx / 2 - side * dy / d * h, shoulder[1] + dy / 2 + side * dx / d * h
-def mix(a, b, t): return tuple(p + (q - p) * t for p, q in zip(a, b))
-class Folk(pets.Pose):
-    """light: where it comes from, (-1, 0) from the left; origin: where on the pose the feet are; round: how deep the shade goes, in large pixels"""
-    def __init__(s, w, h, light, u, origin, round=4.6): super().__init__(w, h); n = math.hypot(*light); s.light, s.u, s.origin, s.round, s.big = (light[0] / n, light[1] / n), u, origin, max(1.7, round * u), u >= 1
-    def at(s, x, y): return s.origin[0] + x * s.u, s.origin[1] + y * s.u
-    def part(s, c, *shapes, dark=False, flat=False, only=None, round=None):   # one volume, of blobs (x, y, r), ... or polygons of (x, y); dark: all in shade; flat: no light on it; only: a mask it stays within
-        im = Image.new('L', s.im.size, 0); d = ImageDraw.Draw(im)
-        for shape in shapes:
-            if len(shape[0]) == 2: d.polygon([(x * K, y * K) for x, y in (s.at(*p) for p in shape)], fill=1); continue
-            for (x0, y0, r0), (x1, y1, r1) in zip(shape, shape[1:] or shape):
-                for q in np.linspace(0, 1, 30): x, y = s.at(x0 + (x1 - x0) * q, y0 + (y1 - y0) * q); r = max(.62, (r0 + (r1 - r0) * q) * s.u); d.ellipse([(x - r) * K, (y - r) * K, (x + r) * K, (y + r) * K], fill=1)
-        m = np.array(im, bool)
-        if only is not None: m &= only
-        a = np.array(s.im); shade, lit = RAMP.get(c, (None, None)); a[m] = s.c(shade if dark and shade else c)
-        def moved(by): return np.roll(np.roll(m, int(np.rint(s.light[0] * by * K)), 1), int(np.rint(s.light[1] * by * K)), 0)
-        if shade and not (dark or flat): a[m & ~moved(s.round if round is None else max(1.2, round * s.u))] = s.c(shade)
-        if lit and not (dark or flat): a[m & ~moved(-1)] = s.c(lit)
-        s.im = Image.fromarray(a); s.d = ImageDraw.Draw(s.im); return m
-    def head(s, rows, legend, x, y): s.put(*s.at(x, y), rows, legend)
-    def small(s):   # the light is painted already
-        was, pets.LIGHT = pets.LIGHT, {}
-        try: return super().small()
-        finally: pets.LIGHT = was
-def layered(s):   # a pose's names, pixel by pixel, what is in front laid over
-    out = np.full((s.h, s.w), '', object)
-    for q in (s, getattr(s, 'front', None)):
-        if q is not None:
-            a = q.small()
-            for i, n in enumerate(q.names):
-                if i: out[a == i] = n
-    return out
-def lay(sheet, pose, x, y, colours, rows=None):   # a pose on a sheet at (x, y), as far down as `rows`; gives its window
-    a = layered(pose)[:rows]; on = a != ''; g = np.zeros(a.shape, int); g[on] = [colours[n] for n in a[on]]
-    h, w = a.shape; assert not (sheet.a[y:y + h, x:x + w][on] > 3).any(), 'something is there already'
-    sheet.a[y:y + h, x:x + w][on] = g[on]; return x, y, w, h
+LEFT, RIGHT = (-.6, .75, .55), (.6, .75, .55)   # where the lamp is
+def V(*a): return np.array(a,np.float32)
+def nrm(v): v=np.asarray(v,np.float32); return v/np.linalg.norm(v)
+class Prim:
+    def __init__(s,kind,a,b=None,r=1,r2=None,scale=None,rot=None): s.kind,s.a,s.b,s.r,s.r2,s.scale,s.rot=kind,V(*a),None if b is None else V(*b),r,r if r2 is None else r2,scale,rot
+    def d(s,p):
+        if s.kind=='ball':   # an ellipsoid
+            q=p-s.a
+            if s.rot is not None: q=q@s.rot
+            e=V(*s.scale); k0=np.linalg.norm(q/e,axis=1); k1=np.linalg.norm(q/(e*e),axis=1); return k0*(k0-1)/np.maximum(k1,1e-6)
+        if s.kind=='rod':    # from a to b, r to r2
+            ba=s.b-s.a; pa=p-s.a; h=np.clip(pa@ba/max(1e-6,ba@ba),0,1); return np.linalg.norm(pa-h[:,None]*ba,axis=1)-(s.r+(s.r2-s.r)*h)
+        if s.kind=='box':    # half sizes in scale, rounded by r
+            q=p-s.a
+            if s.rot is not None: q=q@s.rot
+            q=np.abs(q)-V(*s.scale)+s.r; return np.linalg.norm(np.maximum(q,0),axis=1)+np.minimum(q.max(1),0)-s.r
+        if s.kind=='ring':   # round the axis b, radius r, thick r2
+            n=nrm(s.b); q=p-s.a; h=q@n; return np.hypot(np.linalg.norm(q-h[:,None]*n,axis=1)-s.r,h)-s.r2
+def ball(c,rx,ry=None,rz=None,rot=None): return Prim('ball',c,scale=(rx,ry or rx,rz or rx),rot=rot)
+def rod(a,b,r,r2=None): return Prim('rod',a,b,r,r2)
+def box(c,hx,hy,hz,r=1,rot=None): return Prim('box',c,r=r,scale=(hx,hy,hz),rot=rot)
+def ring(c,axis,R,r): return Prim('ring',c,axis,R,r)
+def path(pts): return [rod(a[:3],b[:3],a[3],b[3]) for a,b in zip(pts,pts[1:])]
+def Rx(a): c,s=math.cos(a),math.sin(a); return np.array([[1,0,0],[0,c,-s],[0,s,c]],np.float32)
+def Ry(a): c,s=math.cos(a),math.sin(a); return np.array([[c,0,s],[0,1,0],[-s,0,c]],np.float32)
+def Rz(a): c,s=math.cos(a),math.sin(a); return np.array([[c,-s,0],[s,c,0],[0,0,1]],np.float32)
+def elbow(shoulder,hand,upper,fore,pole):   # where a real one goes: off the line from shoulder to hand toward `pole` (down, out and back)
+    a,b=V(*shoulder),V(*hand); d=np.linalg.norm(b-a); assert d<=upper+fore+.2,'too far: %.1f of %.1f'%(d,upper+fore); u=(b-a)/d
+    x=(upper**2-fore**2+d*d)/(2*d); h=math.sqrt(max(0,upper**2-x*x)); p=V(*pole); p=p-(p@u)*u; return tuple(a+u*x+nrm(p)*h)
+class Body:
+    def __init__(s): s.groups=[]; s.marks=[]; s.fr=[]; s.floor=-99
+    def push(s,R,o): s.fr.append((np.asarray(R,np.float32),V(*o)))   # what is added from here on leans by R about o; pop() ends it
+    def pop(s): s.fr.pop()
+    def to(s,p):
+        p=V(*p)
+        for R,o in reversed(s.fr): p=R@(p-o)+o
+        return p
+    def spin(s):
+        R=np.eye(3,dtype=np.float32)
+        for q,_ in s.fr: R=R@q
+        return R
+    def add(s,mat,prims,k=2.,paint=None):
+        if s.fr:
+            R=s.spin()
+            for q in prims:
+                q.a=s.to(q.a)
+                if q.kind=='ring': q.b=R@q.b
+                elif q.b is not None: q.b=s.to(q.b)
+                if q.kind in('ball','box'): q.rot=R if q.rot is None else R@q.rot
+            if paint is not None:
+                f,fr=paint,list(s.fr)
+                def paint(p,m):
+                    for R,o in fr: p=(p-o)@R+o
+                    return f(p,m)
+        s.groups.append((mat,prims,k,paint)); return len(s.groups)-1   # one volume of one stuff, its shapes flowing together over k; paint(p, mat) may give parts of it another stuff
+    def mark(s,p,what): s.marks.append((s.to(p),what))
+    def turn(s,R,o=(0,0,0)): s.R=R; return s
+def field(groups,p,which=False):
+    best=np.full(len(p),1e9,np.float32); who=np.zeros(len(p),np.int16)
+    for i,(m,prims,k,paint) in enumerate(groups):
+        g=None
+        for q in prims:
+            d=q.d(p)
+            if g is None: g=d
+            elif k>0: h=np.maximum(k-np.abs(g-d),0)/k; g=np.minimum(g,d)-h*h*k*.25
+            else: g=np.minimum(g,d)
+        c=g<best; best=np.where(c,g,best); who[c]=i
+    return (best,who) if which else best
+def view(body, w, h, foot, u=1., yaw=0., light=LEFT, pitch=.12, ss=3, cut=(.18, .80)):
+    """an array of names, a stuff and its tone a pixel (0 deep, 1 shade, 2 plain, 3 lit), '' where nothing is"""
+    M=Rx(pitch)@Ry(yaw); n=ss
+    X,Y=np.meshgrid((np.arange(w*n)+.5)/n,(np.arange(h*n)+.5)/n); vx=(X-foot[0])/u; vy=(foot[1]-Y)/u
+    far=90.; o=np.stack([vx.ravel(),vy.ravel(),np.full(vx.size,far)],1).astype(np.float32)@M; dirn=V(0,0,-1)@M
+    t=np.zeros(len(o),np.float32); live=np.arange(len(o)); hit=np.zeros(len(o),bool)
+    for _ in range(60):
+        d=field(body.groups,o[live]+t[live,None]*dirn); t[live]+=np.maximum(d*.92,.02); got=d<.06; hit[live[got]]=True; live=live[(~got)&(t[live]<2*far)]
+        if not len(live): break
+    ix=np.nonzero(hit)[0]; p=o[ix]+t[ix,None]*dirn; _,who=field(body.groups,p,True)
+    e=.12; N=np.stack([field(body.groups,p+V(*a))-field(body.groups,p-V(*a)) for a in ((e,0,0),(0,e,0),(0,0,e))],1); N/=np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-6)
+    L=nrm(light)@M; lam=N@L; sh=np.zeros(len(p),bool)
+    s=np.full(len(p),1.6,np.float32); q=p+N*.5; lv=np.nonzero(lam>0)[0]
+    for _ in range(26):
+        d=field(body.groups,q[lv]+s[lv,None]*L); b=d<.12; sh[lv[b]]=True; s[lv]+=np.maximum(d,.5); lv=lv[(~b)&(s[lv]<60)]
+        if not len(lv): break
+    ao=np.clip(field(body.groups,p+N*3.5)/3.5,0,1)
+    tone=np.where((lam<cut[0])|sh,1,2); tone[(lam>cut[1])&~sh]=3; tone[(tone==1)&((lam<-.45)|(ao<.38))]=0; tone[(tone==2)&(ao<.25)]=1
+    names=[]; ids={}
+    mats=np.empty(len(p),object)
+    for i,(m,_,_,paint) in enumerate(body.groups):
+        k=who==i
+        if k.any(): mats[k]=m; 
+        if paint is not None and k.any(): mats[k]=paint(p[k],m)
+    for m in sorted(set(mats)): ids[m]=len(names)+1; names.append(m)
+    code=np.zeros(w*n*h*n,np.int32); code[ix]=[ids[m] for m in mats]; code[ix]=code[ix]*4+tone; grp=np.zeros(w*n*h*n,np.int32); grp[ix]=who+1
+    dep=np.full(w*n*h*n,1e9,np.float32); dep[ix]=t[ix]
+    blk=lambda a: a.reshape(h,n,w,n).transpose(0,2,1,3).reshape(h,w,n*n)
+    cb=blk(code); db=blk(dep); out=np.zeros((h,w),np.int32); depth=np.full((h,w),1e9,np.float32)
+    full=(cb>0).sum(2)
+    for y,x in zip(*np.nonzero(full*2>=n*n)):
+        c=cb[y,x]; c=c[c>0]; v,k=np.unique(c>>2,return_counts=True); m=v[k.argmax()]; q=np.sort(c[c>>2==m]&3); out[y,x]=m*4+q[len(q)//2]; depth[y,x]=np.median(db[y,x][cb[y,x]>0])
+    out[int(foot[1]-body.floor*u)+1:]=0; out=clean(out)
+    seen=np.full((h,w),'',object)
+    for i,m in enumerate(names):
+        for t in range(4): seen[out==(i+1)*4+t]=m+str(t)
+    for q,mark in body.marks:
+        v=M@q; mark(seen,int(math.floor(foot[0]+v[0]*u)),int(math.floor(foot[1]-v[1]*u)),far-v[2],depth,u<.8)
+    return seen
+def clean(a,least=4):   # patches of fewer pixels go with what is round them: a tone's first with its own stuff
+    h,w=a.shape
+    for _ in range(2):
+        seen=np.zeros((h,w),bool)
+        for y in range(h):
+            for x in range(w):
+                if a[y,x]==0 or seen[y,x]: continue
+                v=a[y,x]; seen[y,x]=True; patch=[(y,x)]; near=Counter(); n=0
+                while n<len(patch):
+                    j,i=patch[n]; n+=1
+                    for q,p in ((j-1,i),(j+1,i),(j,i-1),(j,i+1)):
+                        if 0<=q<h and 0<=p<w:
+                            if a[q,p]==v:
+                                if not seen[q,p]: seen[q,p]=True; patch.append((q,p))
+                            elif a[q,p]: near[int(a[q,p])]+=1
+                if len(patch)<least and near:
+                    own=[k for k in near if k>>2==v>>2]; to=max(own or near,key=lambda k:near[k])
+                    for q in patch: a[q]=to
+    return a
 
-# ---- You: curious, never quite still. Turned away: an ear, the edge of a cheek, a nose; no eye and no mouth, ever
-def tuft(s, x, y): s.limb([(x, y - 4.2, 1.3), (x - 2.6, y - 5.8, 1), (x - 4.8, y - 5.2, .6)], 'mane')   # (the knock page's, seen from behind) one lock, lying back: two points up read as a cat's ears
-def scarf(s, x, y, wave):   # its tail hangs down the back and stirs
-    a, b = (x - 10 + 1.6 * math.sin(wave), y + 10), (x - 11 + 3.4 * math.sin(wave - .9), y + 19); s.part('scarf', [(x - 7, y + 1, 2), (*a, 2.7), (*b, 3)], round=2.4)
-    for k in (-2.4, 0, 2.4) if s.big else (): s.part('scarfdk', [(b[0] + k, b[1] + 3, .6), (b[0] + k * 1.2, b[1] + 5.4, .6)])
-    s.part('scarf', [(x - 7, y, 3.2), (x + .6, y + 1.8, 3.4), (x + 7, y - .4, 2.8)], round=2.4)
-def hair(s, x, y, lock):
-    s.part('skin', [(x + 5, y + 2.6, 6.4), (x + 6, y + 4.6, 5.4)], round=3); s.part('skin', [(x + 11.2, y + 2.4, 1.3)], flat=True)
-    s.part('mane', [(x - .6, y - .6, 9.8)], [(x - 9.4, y + 2), (x + 4, y + 3), (x + 1.6, y + 11), (x - 2, y + 9), (x - 5, y + 12), (x - 7, y + 8), (x - 9.6, y + 8.6)], [(x + 3, y - 7, 4), (x + 7, y - 4.4, 3)], round=4)
-    s.part('mane', [(x - 1, y - 8.4, 2.6), (x - 6, y - 10.6 - lock, 2), (x - 10, y - 8.8 - 1.6 * lock, 1.1)], flat=True)
-    for c, *line in (('hairlit', (-4, -6.6), (-1, -7.6), (3, -7)), ('hairlit', (-6, -3), (-7.4, .6), (-7, 4)), ('manedk', (-1, -3.4), (-3.4, 1), (-2.8, 6)), ('manedk', (3.4, -4), (1.6, -1), (1.4, 2))) if s.big else (): s.part(c, [(x + a, y + b, .65) for a, b in line])
-    s.part('skin', [(x + 3.4, y + 3, 1.9), (x + 3.6, y + 4.4, 1.5)], flat=True); s.big and s.part('skind', [(x + 3.6, y + 3.8, .8)])
-def upper(s, x, y, hand, wave, lock, hem):   # from the hem to the hair; (x, y): the shoulders
-    # (the far arm points a little away, so it is drawn shorter, always by as much)
-    far, near, there = (x + 5, y + .6), (x + .4, y + 1), (hand[0] - 1.4, hand[1] + 3.4); e = reach(far, there, 12.5, 1); s.part('knit', [(*far, 4.2), (*e, 3.8), (*there, 3.6)], dark=True)
-    s.part('knit', [(x, y, 9), *hem], round=6); return near
-def finish(s, x, y, near, hand, wave, lock, up=0):
-    s.part('skin', [(x + .8, y - 8.6, 4)], dark=True); scarf(s, x + .2, y - 8, wave); hair(s, x + 1.8 + 1.6 * up, y - 19.5, lock)
-    e = reach(near, hand, 15, 1); s.part('knit', [(*near, 4.8), (*e, 3.9), (*mix(e, hand, .86), 3.9)], round=3); s.part('skin', [(hand[0] + .8, hand[1] - .2, 3)], round=1.6); s.hand = tuple(int(v) for v in np.rint(s.at(hand[0] + 3, hand[1])))
-def you_stand(u=.5, up=0, pull=0, breath=0, wave=0, lock=0):   # looking right, at a kite. up: on their toes, the string let up high; pull: dug in, hauling it back
-    s = Folk(int(76 * u), int(92 * u), (.6, -.8), u, (int(76 * u) * .42, int(92 * u) - 2)); lean, toes = 3.5 * up - 5 * pull, 2.4 * up
-    for x, dark in ((-5, True), (4.4, False)):
-        s.part('leg', [(x * .8 + lean * .3, -25 - toes, 5.4), (x + .4 * lean + (-2.4 if dark else 2.4) * pull, -14 - toes * .6, 4.6), (x * 1.15, -7 - toes * .3, 4)], dark=dark)
-        s.part('boot', [(x * 1.15 - .6, -6 - toes * .4, 4.6), (x * 1.15, -3.4, 4.2), (x * 1.15 + 6.4, -2.9, 3.6)], dark=dark, round=2.4)
-    x, y = lean + .4, -45 - toes - breath; hand = mix(mix((23, -38), (22.5, -65), up), (12.5, -40), pull); hand = hand[0] + lean * .4, hand[1] - toes - breath
-    near = upper(s, x, y, hand, wave, lock, [(lean * .6, -35 - toes - breath * .5, 10.4), (lean * .25, -27 - toes, 10.8)])
-    s.part('topdk', [(lean * .25 - 8.6, -19 - toes, 1.4), (lean * .25 + 8.6, -19 - toes, 1.4)]); finish(s, x, y, near, hand, wave, lock, up); return s
-def you_sit(u=.5, breath=0, wave=0, lock=-.6, along=0):   # in a boat, from the hips up; the hand goes over Fern's back, `along` it from her neck
-    s = Folk(int(66 * u), int(62 * u), (1, -.2), u, (int(66 * u) * .4, int(62 * u) - 1)); x, y = 1 - .8 * along, -22 - breath; hand = mix((29, -28), (26, -20), along)
-    near = upper(s, x, y, hand, wave, lock, [(0, -11, 11), (0, -3, 11.6)]); finish(s, x, y, near, hand, wave, lock); return s
+# ---- what they are made of: deep, shade, plain, lit. Shadows go toward plum, lights toward the lamp
+RAMP=dict(skin=(0x7a4058,0xc07864,0xeeb08c,0xffdcb0),skin2=(0x5c3048,0x9c5850,0xd08864,0xf8bc88),mustard=(0x6c3c4c,0xb87040,0xecac44,0xffdc80),teal=(0x283458,0x2c6478,0x449c9c,0x94d4bc),mop=(0x2c1c34,0x44283c,0x684040,0x9c6450),
+ denim=(0x242448,0x34386c,0x50588c,0x8088b0),boot=(0x3c1c34,0x642c38,0x984840,0xcc7454),blue=(0x242448,0x303c70,0x4c6498,0x88a4c4),leather=(0x3c1c34,0x6c3838,0xa05c44,0xd08c5c),copper=(0x5c1c30,0x983428,0xd45c2c,0xfc9c4c),
+ kerchief=(0x6c2840,0xb04840,0xe87c4c,0xffb888),steel=(0x3c3c64,0x6c7498,0xa4b0c8,0xf8f4f0),wood=(0x3c1c34,0x6c3838,0xa4643c,0xdca05c),silver=(0x58507c,0x8c84a8,0xc8c0d0,0xf8f0ec),plum=(0x34184c,0x5c2860,0x8c4080,0xc070a0),
+ cream=(0x7c607c,0xb898a0,0xecdcc8,0xfffcec),cello=(0x4c1c34,0x883830,0xc8602c,0xf8a04c),black=(0x1c1430,0x1c1430,0x2c2040,0x5c4868),brown=(0x34182c,0x64303a,0xa05848,0xe09868),hide=(0x2c1c3c,0x44304c,0x684a5c,0x9c7474),mitt=(0x74404c,0xa86c50,0xdca868,0xfce0a0),curl=(0x1c1430,0x2c1c3c,0x44304c,0x7c5464),red=(0x54183c,0x902c44,0xd04c48,0xfc8c6c),straw=(0x744048,0xb87848,0xecb858,0xffe49c),glow=(0xf8a048,0xffc868,0xffe8a0,0xfffce0),moss=(0x2c3454,0x44645c,0x7c9460,0xbccc84))
+MARKS=dict(ink=0x241430,lash=0x4c2438,blush=0xe87c6c,mouth=0x8c3c48)
+def dot(c, pts, small=None, tol=5.):   # pixels set by hand at a mark, where the mark is on this side; `small`: the ones for the small size
+    def f(seen, x, y, z, depth, tiny):
+        h, w = seen.shape
+        if not (0 <= y < h and 0 <= x < w) or depth[y, x] < z - tol: return
+        for q in small if tiny and small is not None else pts:
+            dx, dy = q[:2]
+            if 0 <= y + dy < h and 0 <= x + dx < w and seen[y + dy, x + dx]: seen[y + dy, x + dx] = q[2] if len(q) > 2 else c
+    return f
+EYE=lambda: dot('lash',[(0,0),(0,1),(0,2)],[(0,0),(0,1)])   # one soft upright stroke: round and shining, they stared
+GLAD=lambda: dot('lash',[(-1,1),(0,0),(1,0),(2,1)],[(0,0),(1,0)])
+SHUT=lambda: dot('lash',[(-1,1),(0,2),(1,2),(2,1)],[(-1,1),(0,1)])
+SMILE=lambda c='mouth': dot(c,[(-1,0),(0,1),(1,1),(2,0)],[(0,0)])
+CHEEK=lambda c='blush': dot(c,[(0,0),(1,0),(0,1),(1,1)],[(0,0)])
+def arm(b,sh,hand,up,fore,pole,sleeve,r=(5,4.4,4.2),skin='skin',hr=3.8,bare=False,glove=None,cuff=.8):   # sleeve, forearm, hand; a thumb would be a pixel too many
+    e=elbow(sh,hand,up,fore,pole); h=V(*hand); w=tuple(V(*e)+(h-V(*e))*cuff)
+    if bare: b.add(sleeve,[rod(sh,tuple(V(*sh)+(V(*e)-V(*sh))*.6),r[0],r[0]*.98)],1); b.add(skin,[rod(sh,e,r[1]*.9,r[1]),rod(e,w,r[1],r[2])],2)
+    else: b.add(sleeve,[rod(sh,e,r[0],r[1]),rod(e,w,r[1],r[2])],3)
+    b.add(glove or skin,[ball(hand,hr)]+([rod(w,tuple(V(*w)+(h-V(*w))*.5),hr*.95,hr*.8)] if glove else []),2); return e
 
-# ---- the smith: a gentle giant who minds his work, looking left into the fire. The far arm swings, so that nothing passes before his face; the near hand
-# has the tongs and stays where it is
-CAP = ('......hhHHHHHHH....', '....hhHHHHHHHHHHH..', '...hhHHHHHHHHHHHHd.', '...hHHHHHHHHHHHHHd.', '...hHHHHHHHHHHHHdd.', '.dddddddddddddddd..')
-FACE = ('...LSSSSSSSSrRRR...', '...LrrrSSSSSrrRR...', '...LSSkSSSSrrSrR...', '.LLSSSkSSSSrSSrR...', 'LLSSSSPPSSrrrSRR...', '.LSSSSPPSrrrrrRR...')
-SHUT = ('...LSSSSSSSSrRRR...', '...LSSSSSSSSrrRR...', '...LrrrSSSSrrSrR...', '.LLSkkkSSSSrSSrR...', 'LLSSSSPPSSrrrSRR...', '.LSSSSPPSrrrrrRR...')
-BEARD = ('..wwwwrrrrrrrrRR...', '.wwwrrrrrrrrrRRR...', '.wrrrrrrrrrrrRRR...')
-CAP_S, FACE_S, SHUT_S = ('...hHHHH..', '..hHHHHHd.', '.ddddddd..', '..LSSSrR..'), ('.LSkSrSR..', 'LSSPSrrR..', '.wwrrrrR..'), ('.LkkSrSR..', 'LSSPSrrR..', '.wwrrrrR..')
-FACE_KEY = dict(h='lit', H='lane', d='shade', S='skin', L='skinl', P='beardl', k='ink', w='beardl', r='beard', R='beardd')
-# the keys of the swing, from the shoulder it rests on to the iron: how far he leans into it, the hand from its shoulder, where the shaft points
-SWING = ((-3, (9, -9), (.62, -.78)), (-10, (-9, -25), (.62, -.78)), (-6, (-19, -19), (-.2, -.98)), (0, (-25, -10), (-.76, -.65)), (9, (-26, 2), (-.99, -.05)), (20, (-23, 14), (-.95, .3)))
-def turned(a, b, t):   # from one direction to another by the short way round
-    p, q = math.atan2(a[1], a[0]), math.atan2(b[1], b[0]); q -= 2 * math.pi * round((q - p) / (2 * math.pi)); return p + (q - p) * t
-def hammer(s, x, y, way, along=16):
-    c, n = math.cos(way), math.sin(way); P = lambda q, v: (x + c * q + n * v, y + n * q - c * v); a, b = along - 5, along + 5
-    s.part('wood', [P(-4, -1.4), P(-4, 1.4), P(along, 1.4), P(along, -1.4)])
-    s.part('steel', [P(a, 9), P(b, 9), P(b, 4.6), P(b - 1, 3.8), P(b - 1, -3.8), P(b, -4.6), P(b, -8), P(a, -8), P(a, -4.6), P(a + 1, -3.8), P(a + 1, 3.8), P(a, 4.6)])
-    s.part('steell', [P(a, 9), P(b, 9), P(b, 7), P(a, 7)], [P(b - 1, 7), P(b - 1, -8), P(b - 3, -8), P(b - 3, 7)]); s.part('steeld', [P(a, -8), P(b, -8), P(b, -6), P(a, -6)])
-def smith(at, u=1, shut=False, beard=0, standing=False):   # at: 0 the hammer on his shoulder, 1 raised .. 5 on the iron; beard: how far it swings out; standing: all of him, or from the hips up behind a bench
-    k = min(4, int(at)); t = at - k; (lean, h0, d0), (l1, h1, d1) = SWING[k], SWING[k + 1]; th = math.radians(lean + (l1 - lean) * t); arm, way = turned(h0, h1, t), turned(d0, d1, t); long = math.hypot(*h0) * (1 - t) + math.hypot(*h1) * t
-    low = 26 if standing else 0; s = Folk(int(128 * u), int((120 if standing else 118) * u), (-1, -.35), u, (int(128 * u) * .66, int((118 if standing else 104) * u)), 6); ux, uy = -math.sin(th), -math.cos(th)
-    B = lambda up, front: (ux * up + uy * front, -low + uy * up - ux * front)   # up the back; toward the fire
-    for x, dark in ((-6, True), (7, False)) if standing else (): s.part('shirtd', [(x * .9, -20, 7.4), (x * 1.1, -8, 6)]); s.part('boot', [(x * 1.1 + 1, -5, 5), (x * 1.1 - 6, -3.8, 4.4)], dark=dark)
-    far, near = B(29, 5), B(26, -2); hand = far[0] + long * math.cos(arm), far[1] + long * math.sin(arm); e = reach(far, hand, 14.4, 1 if hand[0] < far[0] + 2 else -1)
-    hammer(s, *hand, way); s.part('skin', [(*e, 3.9), (*hand, 3.1)], round=2.4); s.part('shirt', [(*far, 5.8), (*mix(far, e, .72), 5.2)], dark=True); s.part('skin', [(*hand, 3.7)], round=2)
-    body = s.part('shirt', [(*B(28, 0), 9.8), (*B(13, 5), 15), (*B(0, 2), 14), (0, 8 - low, 12.6)])
-    s.part('apron', [B(21, 24), B(21, 5), B(8, 0), B(-16, -3), B(-16, 26)], only=body); s.part('aprond', [(*B(21, 6), .9), (*B(33, 1), .9)], [(*B(7, 0), .9), (*B(5, -14), .9)], only=body)
-    x, y = B(37, 4); s.part('beard', [(x - 1, y + 3, 7.4), (x - 2 - beard * .5, y + 9, 6), (x - 3 - beard, y + 13, 2)], round=4)
-    s.head(CAP + (SHUT if shut else FACE) + BEARD if s.big else CAP_S + (SHUT_S if shut else FACE_S), FACE_KEY, x - 10, y - 13.5)
-    a = s.front = Folk(s.w, s.h, (-1, -.35), u, s.origin, 4); grip = -18, -low - 10; e = reach(near, grip, 16.5, -1)
-    if not standing: a.part('steeld', [(*grip, .9), (grip[0] - 12, grip[1] + 14, .9)]); a.part('steel', [(grip[0] + 2, grip[1] + 1, .9), (grip[0] - 9, grip[1] + 14, .9)])
-    a.part('skin', [(*e, 4), (*grip, 3.2)], round=2.4); a.part('shirt', [(*near, 6.4), (*mix(near, e, .7), 5.4)]); a.part('skin', [(*grip, 3.6)], round=2); return s
+def you(right=(-13.5,18,2),left=(13.5,18,2),lean=0.,turn=0.,nod=0.,step=0.,wind=0.,rise=0.,sit=False):   # a drop: all coat, short legs, a mop. rise: on their toes; sit: on the ground, knees out
+    b=Body(); r=rise-16 if sit else rise
+    if sit:
+        for x in (-1,1): b.add('denim',[rod((x*7,6,1),(x*18,7,10),5.4,5),rod((x*18,7,10),(x*5,4,18),5,4)],2); b.add('boot',[ball((x*3,4,19),6,4,4.4)])
+    else:
+      for x,z in ((-5.5,-step),(5.5,step)): b.add('denim',[rod((x,18+r,z*.4),(x,8+r*.4,z),4.8,4.3)]); b.add('boot',[ball((x*1.05,3.9,z+2.5),5.2,4.1,7.4),rod((x,4+r*.4,z-1),(x,9+r*.4,z-1),4.7,5.2)],2)
+    b.push(Rx(lean),(0,20,0)); y=2+r
+    b.add('mustard',[rod((0,37+y,0),(0,18+y,0),8,14),ball((0,16.4+y,0),14.6,3.6,13.4)],6)
+    inv=b.spin().T; o=V(0,20,0); L=lambda p: tuple(inv@(V(*p)-o)+o)
+    arm(b,(-9,37+y,0),L(right),12,12,(-.25,-1,-.5),'mustard',(4.8,4.9,5.2),hr=4.4,cuff=.5); arm(b,(9,37+y,0),L(left),12,12,(.25,-1,-.5),'mustard',(4.8,4.9,5.2),hr=4.4,cuff=.5)
+    s,c=math.sin(wind),math.cos(wind); b.add('teal',[ring((0,43+y,0),(0,1,.1),7.4,3.5)]); b.add('teal',path([(-4,42+y,-7,3),(-7+1.5*s,34+y,-11.5,3.1),(-8+4*s,25+y+2*abs(s),-14.5-c,3.7)]),2)
+    b.push(Ry(turn)@Rx(nod),(0,45+y,0)); h=56+y
+    b.add('skin',[ball((0,h,1),12,11.6,11.6),ball((0,h-3,12.4),1.8,1.6,1.8)],1)
+    b.add('mop',[ball((0,h+2.5,-1.6),13.4,12.2,12.8),ball((-7,h-4,-5.5),7,7.6,7),ball((7,h-4,-5.5),7,7.6,7),ball((0,h-7,-8),6.5,6,5)]+path([(-3,h+11,1,3.4),(-8,h+14.6,1,2.2),(-13,h+14.4,0,1)])+path([(5,h+10,5,4.5),(10.5,h+6.6,7,3),(13.6,h+2,6.4,1.4)])+path([(-5,h+9,7,5),(-10,h+5.5,8.5,3),(-13,h+1,7,1.4)])+path([(1,h+9,8,5),(4,h+5,11.6,2.2)])+path([(4,h-8,-9,4),(8,h-12.4,-9,1.2)])+path([(-4,h-8,-9,4),(-7,h-13,-10,1.2)]),2.5)
+    if sit: b.floor=0
+    return b
+def smith(at=1.,shut=None,look=0.,breath=0.):   # a boulder: two great arms, a small steady face. at: 0 the hammer over the shoulder, 1 up, 2 on the iron
+    K=[((-20,72,2),(.35,.62,-.7),-.04,0.),((-24,92,16),(.25,.85,-.45),-.10,.10),((-18,58,33),(-.12,-.40,.91),.26,-.10)]
+    k=min(1,int(at)); t=at-k; A,B=K[k],K[k+1]; mixv=lambda a,c:V(*a)*(1-t)+V(*c)*t
+    # the hand goes round its shoulder, not straight
+    sh=V(-22,57,0); p,q=V(*A[0])-sh,V(*B[0])-sh; lp,lq=np.linalg.norm(p),np.linalg.norm(q); d=nrm(p/lp*(1-t)+q/lq*t+V(-.15,.1,0)*math.sin(math.pi*t)); hand=tuple(sh+d*(lp*(1-t)+lq*t)); way=nrm(mixv(A[1],B[1])); lean=A[2]*(1-t)+B[2]*t; nod=A[3]*(1-t)+B[3]*t
+    b=Body(); shut=at>1.85 if shut is None else shut
+    for x in (-10,10): b.add('denim',[rod((x,24,0),(x*1.1,8,0),9,7.5)]); b.add('boot',[ball((x*1.2,5,4),7.5,5.2,10.5)])
+    b.push(Rx(lean),(0,24,0)); y=breath
+    def apron(p,m): a=np.full(len(p),m,object); w=12.2+np.maximum(0,(46-p[:,1])*.34); a[(p[:,2]>1)&(np.abs(p[:,0])<w)&(p[:,1]<58+y)]='hide'; a[(p[:,2]>1)&(np.abs(np.abs(p[:,0])-10)<1.5)&(p[:,1]>=57+y)]='hide'; return a
+    b.add('blue',[ball((0,45+y,0),22,20,17),ball((0,28,1),20,14,16),ball((-18,56+y,0),9.5),ball((18,56+y,0),9.5)],8,apron)
+    inv=b.spin().T; o=V(0,24,0); L=lambda p: tuple(inv@(V(*p)-o)+o)
+    h=V(*hand)
+    arm(b,(-22,57+y,0),tuple(h),20,19,(-1,-.75,-.35),'blue',(8.4,6.8,8),'brown',8.4,True,'mitt')
+    arm(b,(22,57+y,0),L((13,37,28)),20,19,(1,-.9,-.5),'blue',(8.4,6.8,8),'brown',8.4,True,'mitt')
+    b.add('mitt',[ball(tuple(h+V(5.5,3,5)),4.2)]); w=nrm(way); b.add('wood',[rod(tuple(h-w*9),tuple(h+w*24),1.8)]); side=nrm(np.cross(V(1,0,0),w)); z=np.cross(side,w); Q=np.stack([side,w,z],1).astype(np.float32)
+    b.add('steel',[box(tuple(h+w*25),12.5,4.4,4.4,1,Q),box(tuple(h+w*25+side*9.5),3.6,6.2,6.2,1,Q),box(tuple(h+w*25),3.4,5.2,5.2,1,Q)],0)
+    b.push(Ry(look)@Rx(nod),(0,64+y,2)); hd=V(0,73+y,7)
+    b.add('curl',[ball(tuple(hd+V(dx,dy,dz)),r) for dx,dy,dz,r in ((-12.5,0,-3,5.6),(-14.4,-6.6,-3,5.4),(-11,-12,-4,5.6),(12.5,0,-3,5.6),(14.4,-6.6,-3,5.4),(11,-12,-4,5.6),(-5,-12,-9,7),(5,-12,-9,7),(0,-4,-10,9),(0,3,-6,10))],1.2)
+    b.add('brown',[ball(tuple(hd),12.4,11.6,11.6),ball(tuple(hd+V(0,-5,2)),10.8,7.6,9.6)],4); b.add('brown',[ball(tuple(hd+V(0,-2.6,12.2)),2.8,2.3,2.2)])
+    b.add('kerchief',[ball(tuple(hd+V(0,7.4,-1.4)),13.2,8,12.8,Rx(-.18))],2); b.add('kerchief',path([(2,88+y,5,3),(8,92.5+y,5,2.5),(10,93+y,5,1.6)])+path([(2,88+y,5,3),(10.5,86.5+y,7,2.5),(12.5,85+y,7,1.6)]),1)
+    for x in (-5.4,5.4): b.mark((x-.6,73+y,18.6),SHUT() if shut else EYE())
+    b.mark((-.4,65.6+y,18.6),SMILE('ink')); return b
+def cellist(bow=0.,sway=0.,finger=0.,shut=True):   # a tall bend: long back, long neck, a silver cloud. bow: -1 at the frog, 1 at the tip
+    b=Body()
+    b.add('wood',[box((0,24,-8),12,1.6,11,1)]); b.add('wood',[rod((x,24,z),(x*1.08,0,z*1.05),1.5) for x in (-10,10) for z in (-17,1)]); b.add('wood',[rod((x,24,-18),(x,56,-20),1.5) for x in (-9,9)]+[rod((-9,54,-20),(9,54,-20),2),rod((-9,46,-19.5),(9,46,-19.5),1.4)])
+    b.add('plum',[ball((0,29,-5),12,7,11),rod((-7,29,0),(-13,25,17),7.5,7),rod((7,29,0),(13,25,17),7.5,7),rod((-13,25,17),(-13,9,17),7,8.6),rod((13,25,17),(13,9,17),7,8.6)],6)
+    for x in (-13,13): b.add('cream',[rod((x,9,17),(x,4,17),3)]); b.add('boot',[ball((x*1.05,3,21),4.4,3.4,7.4)])
+    a=V(1,10,25); c=V(-7,72,5); w=nrm(c-a); sd=nrm(np.cross(w,V(0,0,1))); fr=np.cross(sd,w)
+    if fr[2]<0: fr,sd=-fr,-sd
+    Q=np.stack([sd,w,fr],1).astype(np.float32); at=lambda q,s=0,f=0: tuple(a+w*q+sd*s+fr*f)
+    b.add('cello',[ball(at(10),13,11,4.6,Q),ball(at(31),10.4,9.4,4.4,Q),box(at(21),7,9,3.9,2,Q)],3.5); b.add('black',[rod(at(24,0,5.4),at(62,0,3),1.7,1.4)]); b.add('cello',[rod(at(60,0,2),at(68,0,0),1.9,1.6),ball(at(70,0,1),2.6)]); b.add('wood',[rod(at(0),at(-11,0,1),.9)])
+    v=nrm(V(1,.10-.05*bow,.06)); touch=V(*at(20,0,7.6)); hb=touch-v*(15+7*bow); b.add('cream',[rod(tuple(hb+v*1),tuple(hb+v*44),.62)],0); b.add('black',[rod(tuple(hb+V(0,1.8,0)),tuple(hb+v*44+V(0,1.3,0)),.75)],0)
+    b.push(Rz(.05*sway)@Rx(.05),(0,30,-6))
+    b.add('teal',[rod((0,31,-6),(0,45,-5),9.4,8.2),rod((0,46,-5),(0,55,-3),9.2,8.4),ball((-7,56.5,-3),5.4),ball((7,56.5,-3),5.4)],6)
+    b.add('cream',[ring((0,61.5,-1.6),(0,1,.25),4.6,2)]); b.add('skin',[rod((0,58,-3),(.5,70,0),4,3.8)])
+    inv=b.spin().T; o=V(0,30,-6); L=lambda p: tuple(inv@(V(*p)-o)+o)
+    arm(b,(-10,56.5,-2),L(hb),20,19,(-.8,-1,-.6),'teal',(5.2,4.6,4.4),'skin',3.7); arm(b,(10,56.5,-2),L(at(46+finger,1.5,3.6)),17,17,(1,-1,-.1),'teal',(5.2,4.6,4.4),'skin',3.7)
+    b.push(Rz(-.12-.05*sway)@Rx(.06),(0,66,0)); P=lambda x,y,z:(1.4+x,77+y,2+z)
+    b.add('skin',[ball(P(0,0,0),10.6,11,10.4),ball(P(0,-5,2),7.8,6.6,7.8)],4); b.add('skin',[ball(P(0,-2.4,10.6),1.8,1.9,2)])
+    b.add('silver',[ball(P(0,3.6,-3),12,10.6,11),ball(P(-9,-.5,0),4,7.4,5),ball(P(9,-.5,0),4,7.4,5),ball(P(-5,8.2,5.4),6.6,3.6,4.6,Rz(.35)),ball(P(5,8,5.4),6.4,3.6,4.6,Rz(-.35))],2.5); b.add('silver',[ball(P(0,-6.5,-12),8,7,7)])
+    for x in (-4.8,4.8): b.mark(P(x-.6,-.4,10.2),SHUT() if shut else EYE()); b.mark(P(x*1.55-.5,-4.6,8.6),CHEEK())
+    b.mark(P(-.4,-6.6,9.8),dot('mouth',[(0,0),(1,0)],[(0,0)])); return b
+def keeper(lamp=0.,step=0.):   # a post: long coat to the boots, a beard like a wave, a lantern
+    b=Body()
+    for x,z in ((-5,-step),(5,step)): b.add('boot',[ball((x,4,z+3),5,4.2,8),rod((x,4,z),(x,14,z),4.6,4.6)],2)
+    b.add('moss',[rod((0,66,0),(0,40,0),9.6,10.6),rod((0,40,0),(0,14,0),10.6,14),ball((-7,67,0),6),ball((7,67,0),6)],7)
+    hand=(-22,58+lamp,16); arm(b,(-10,66,0),hand,18,17,(-1,-1,-.4),'moss',(5.4,5,5.4),'skin2',3.9); arm(b,(10,66,0),(15,38,5),18,17,(1,-.5,-1),'moss',(5.4,5,5.4),'skin2',3.9)
+    h=V(*hand); b.add('black',[ring(tuple(h-V(0,3.4,0)),(0,0,1),3,.7),rod(tuple(h-V(0,6.4,0)),tuple(h-V(0,8.4,0)),4.6,5),rod(tuple(h-V(0,18,0)),tuple(h-V(0,19,0)),5,5)],0); b.add('glow',[rod(tuple(h-V(0,10.4,0)),tuple(h-V(0,16.8,0)),5)])
+    hd=V(0,83,3); b.add('skin2',[ball(tuple(hd),10.6,11,10.6),ball(tuple(hd+V(0,-1.8,11)),2.9,2.6,2.6),ball(tuple(hd+V(10.6,-1,-1)),2,3,2),ball(tuple(hd+V(-10.6,-1,-1)),2,3,2)],1)
+    b.add('silver',[ball(tuple(hd+V(0,-9.6,4)),10,7.6,8.4),ball(tuple(hd+V(-1,-18,6.6)),7.4,8.6,5.4),ball(tuple(hd+V(-3.6,-5.4,10.6)),4.8,2.4,2.6,Rz(.3)),ball(tuple(hd+V(3.6,-5.4,10.6)),4.8,2.4,2.6,Rz(-.3)),ball(tuple(hd+V(0,1,-5)),11.4,8,8)],2)
+    b.add('denim',[ball(tuple(hd+V(0,9.4,-1.4)),11.8,4.6,11.4),ball(tuple(hd+V(0,12.6,-1.6)),12.8,4.4,12.2),box(tuple(hd+V(0,8,10.6)),7,1,2.6,.9,Rx(.2))],2)
+    for x in (-5,5): b.mark(tuple(hd+V(x-.6,2.8,10.2)),GLAD()); b.mark(tuple(hd+V(x*1.5-.5,-2.6,9)),CHEEK())
+    return b
+def postie(wave=0.,step=2.):   # a ball: all bag and boots
+    b=Body()
+    for x,z in ((-5,-step),(5,step)): b.add('cream',[rod((x,14,z*.5),(x,7,z),3.6,3.4)]); b.add('boot',[ball((x*1.05,3.6,z+2),5,3.9,7),rod((x,4,z-1),(x,7.6,z-1),4.4,4.8)],2)
+    b.add('red',[ball((0,24,0),13.4,13.6,12.4),ball((0,15,0),13,4,12)],5)
+    arm(b,(-9.5,31,1),(-20,42+4*wave,7),10.5,10.5,(-1,-.7,-.5),'red',(4.4,4.4,4.8),'skin',3.6); arm(b,(9.5,31,1),(12,17,12),10.5,10.5,(1,-.6,-.6),'red',(4.4,4.4,4.8),'skin',3.6)
+    b.add('leather',[box((13,15,2),4.6,7,8.6,2)]); b.add('leather',path([(-8,34,8,1.4),(0,27,13,1.4),(9,20,11,1.4)]),0); b.add('cream',[box((12,23,4),1,4,5,.6,Rx(.3))])
+    hd=V(0,46,2); b.add('skin',[ball(tuple(hd),12.2,11.4,11.6),ball(tuple(hd+V(0,-2.8,12)),1.7,1.6,1.6)],1)
+    b.add('straw',[ball(tuple(hd+V(0,2.6,-2.4)),13.2,11.4,12),ball(tuple(hd+V(-10.6,-6,-1)),5,7,5.4),ball(tuple(hd+V(10.6,-6,-1)),5,7,5.4)]+path([(-7,54,9,4),(0,55,12,3.6),(7,54,10,3.6)]),2)
+    b.add('blue',[ball(tuple(hd+V(0,9.6,-1.6)),12.8,6.4,12.4),box(tuple(hd+V(0,6.4,12.4)),8,1,4,.9,Rx(.25))],2)
+    for x in (-5,5): b.mark(tuple(hd+V(x-.6,-.2,11)),EYE()); b.mark(tuple(hd+V(x*1.6-.5,-4.8,9.4)),CHEEK())
+    b.mark(tuple(hd+V(-.4,-6.4,10.8)),SMILE()); return b
+def tone(name): return RAMP[name[:-1]][int(name[-1])] if name[-1] in '0123' else MARKS[name]
+def own(have, also={}):   # a sheet's colour for each of ours: `have` its numbers by colour (0xrrggbb: number); the nearest one, unless `also` says which
+    rgb = lambda c: np.array([c >> 16, c >> 8 & 255, c & 255], float)
+    def to(name):
+        if name in also: return also[name]
+        q = rgb(tone(name)); return have[min(have, key=lambda c: ((rgb(c) - q) ** 2 * (3, 5, 2)).sum())]
+    return to
+def lay(sheet, seen, x, y, to, rows=None):   # a figure on a sheet at (x, y), as far down as `rows`; its window
+    a = seen[:rows]; on = a != ''; h, w = a.shape; at = sheet.a[y:y + h, x:x + w]; assert not (at[on] > 3).any(), 'something is there already'
+    at[on] = [to(n) for n in a[on]]; ys, xs = np.nonzero(on); return x + int(xs.min()), y + int(ys.min()), int(xs.max() - xs.min()) + 1, int(ys.max() - ys.min()) + 1
+def picture(seen):
+    im = np.zeros((*seen.shape, 4), np.uint8)
+    for n in set(seen[seen != '']): c = tone(n); im[seen == n] = (c >> 16, c >> 8 & 255, c & 255, 255)
+    return im
+if __name__ == '__main__':
+    from PIL import Image
+    o = Image.new('RGBA', (360, 220), (74, 66, 104, 255))
+    for u, foot in ((1., 130), (.5, 210)):
+        for x, who, yaw in ((30, you(), math.pi - .7), (106, smith(1), -.5), (188, cellist(), -.45), (262, keeper(), -.35), (326, postie(), -.3)):
+            q = Image.new('RGBA', o.size); q.paste(Image.fromarray(picture(view(who, 130, 130, (65, 124), u, yaw))), (x - 65, foot - 124)); o.alpha_composite(q)
+    o.convert('RGB').resize((1440, 880), 0).save(sys.argv[1])
