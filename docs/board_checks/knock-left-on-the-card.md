@@ -1,6 +1,6 @@
 # A knock left on the card (#1159)
 
-**Waits for:** K15, #1155
+**Waits for:** #1206 (by hand; holds nothing)
 
 **Check:** By hand, 2 min: on the evening shore knock three times or more, press LANE, wait two seconds, power off and on. Press PLAY. Power off and on again. Then delete `MY FOLLY/KNOCK.TXT` on a computer, copy a kept one to `FOLLY/KNOCK.TXT`, start
 

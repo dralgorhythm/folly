@@ -1,8 +1,8 @@
 # STEP as a house: a room for each lane, a window for each step *staged* `DBOY_HOUSE`
 
-**Waits for:** K15, #1680 and #1690
+**Waits for:** K15 (its log), #1690
 
-**Check:** A build with the option and a card from `make_sd_content.py --house`, by hand, 5 min. STEP on the demo: play it, go through all ten lanes with + and −, turn each of the eight knobs on a step that has a note, stop, and go through a lane's four bars. Then a Starter whose lanes are 64 steps long, at its fastest tempo, for a minute.
+**Check:** the runs `new pages gov` (STEP LANE BY LANE, STEP TURNED). Then, when somebody can (#1206), a build with the option and a card from `make_sd_content.py --house`, by hand, 5 min. STEP on the demo: play it, go through all ten lanes with + and −, turn each of the eight knobs on a step that has a note, stop, and go through a lane's four bars. Then a Starter whose lanes are 64 steps long, at its fastest tempo, for a minute.
 
 Then the hands, 5 min, stopped and playing: write a bar with keys 1 to 8 and the arrows, roll two keys at once, hold a step and turn VELOCITY, hold one and press an arrow, + and −, then C, P and the small ring on it, and UNDO each. Hold a step and press FX, turn a knob, and press STEP. While it plays, press the small ring once, then nine dots and STEP.
 

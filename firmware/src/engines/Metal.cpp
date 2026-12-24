@@ -444,7 +444,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 // Voice units (1 u = one plain lean voice). Fitted to the M7's instructions over the shipped presets and each knob's ends (tests/qemu/costs.cpp).
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    return 0.29f + P.work + (P.noise > 0.0f ? 0.07f : 0.0f) + (P.hpOn ? 0.07f : 0.0f) + 0.05f * (float)(P.b[0].on + P.b[1].on);
+    return 0.355f + P.work + (P.noise > 0.0f ? 0.07f : 0.0f) + (P.hpOn ? 0.07f : 0.0f) + 0.05f * (float)(P.b[0].on + P.b[1].on);
 }
 
 // Rung 0: drop the high-pass (the bands still shape the cluster).
