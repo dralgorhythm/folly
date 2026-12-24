@@ -37,4 +37,6 @@ def ensure():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:   # it takes no arguments, and makes every kit
+        sys.exit(__doc__)
     ensure()

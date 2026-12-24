@@ -122,7 +122,10 @@ class Input {
 
    private:
     bool setupPad(int pad);
-    bool readPad(int pad, uint16_t& state);
+    bool readPad(int pad, uint16_t& state, uint16_t* first = nullptr);   // `first`: with the keys that spoke as they stood when they did
+    void take(int pad, uint16_t s, uint32_t at, uint32_t ms);
+    static constexpr uint32_t kBounceMs = 15;   // a key's contacts have settled by then, and no finger taps faster
+    uint32_t changedMs_[kPads] = {};    // when a read last found a key moved
     void queue(core::InputKind kind, uint8_t id, int8_t delta, uint32_t cycles);
     struct Stamped { core::InputEvent ev; uint32_t cycles; };
     SpscRing<Stamped, (unsigned)cap::kInputEvents> events_;

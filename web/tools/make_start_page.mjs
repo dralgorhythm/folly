@@ -60,10 +60,10 @@ const keys = (mine, isLeft) => {
 
 // ---- films
 const arrow = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.4.6 9 5.2 1.7 9.6z"/></svg>';
-const film = (name, label, says, still) => {
-  if (there(`film/${name}.mp4`)) return `<button class="pic" aria-pressed="false" aria-label="${esc(label)}"><video preload="none" playsinline poster="film/${name}.jpg" data-src="film/${name}.mp4"></video><span class="btn">${arrow}${says}</span></button>`;
+const film = (name, label, says, still, beside = "") => {
+  if (there(`film/${name}.mp4`)) return `<button class="pic" aria-pressed="false" aria-label="${esc(label)}"><video preload="none" playsinline poster="film/${name}.jpg" data-src="film/${name}.mp4"></video><span class="btn">${arrow}${says}</span>${beside}</button>`;
   later.push(`no web/www/film/${name}.mp4: python3 web/tools/film.py ${name}`);
-  return still && there(still) ? `<div class="pic"><img src="${still}" alt="" width="960" height="540" loading="lazy"></div>` : "";
+  return still && there(still) ? `<div class="pic"><img src="${still}" alt="" width="960" height="540" loading="lazy">${beside}</div>` : "";
 };
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -78,13 +78,15 @@ const world = (w) => {
   if (sketch) for (const k of sketch.matchAll(/<tspan class="k">([^<]+)</g)) if (!w.knobs.includes(k[1])) wrong.push(`the drawing of ${w.name} names a knob ${k[1]}; its knobs are ${w.knobs.join(", ")}`);
   if (sketch) for (const k of w.knobs) if (k && !sketch.includes(`>${k}<`)) wrong.push(`the drawing of ${w.name} does not name its knob ${k}`);
   const song = told && starters.find((s) => s.name.toUpperCase() === starterOf(w.name))?.name;
-  return `<article class="leaf" id="${id}" style="--g:${paper};--t:${ink}"><div class="in"><div class="draw"><h3>${w.name}</h3>${idea ? `<p class="idea">${idea}</p>` : ""}${sketch}</div><div class="tell"><p>${esc(text)}</p>${film(`world-${id}`, `Play ${w.name}`, "Hear it", `manual/screens/world_${id}.png`)}${good ? `<p class="note">Good for ${good}.${song ? ` It plays in the song ${song}.` : ""}</p>` : ""}</div></div></article>`;
+  const goes = good ? `For ${good}${song ? `, as in ${song}` : ""}.` : "";
+  return `<article class="leaf" id="${id}" style="--g:${paper};--t:${ink}"><div class="in"><div class="draw"><h3>${w.name}</h3>${idea ? `<p class="idea">${idea}</p>` : ""}${sketch}</div><div class="tell"><p>${esc(text)}</p>${film(`world-${id}`, `Play ${w.name}. ${goes}`, "Hear it", `manual/screens/world_${id}.png`, goes && `<span class="note">${goes}</span>`)}</div></div></article>`;
 };
 
 // ---- engines, echoes, rooms
 const engines = [...facts.engines, "SAMPLER"], models = (e) => facts.models[e].map((m) => m[0]);
 known("engine", engines, words.engines); known("echo", models("DELAY"), words.echoes); known("room", models("REVERB"), words.rooms); known("lane effect", facts.laneEffects, words.laneEffects);
-const next = (says) => `<div class="tile next">${D["e-next"]()}<b>next</b><span>${says}</span></div>`;
+const HOW = "https://github.com/dralgorhythm/drumboy-nemesis/blob/main/docs/CHANGING.md";   // how to add one of anything
+const next = `<a class="tile next" href="${HOW}">${D["e-next"]()}<b>next</b><span>add one</span></a>`;
 const engine = (n) => {
   const inside = `${drawn(`e-${slug(n)}`, `the engine ${n}`, "e-next")}<b>${n}</b><span>${esc(words.engines[n] ?? manual[`engines/${n}`] ?? "")}</span>`, sound = `film/sound-${slug(n)}.mp3`;
   if (there(sound)) return `<button class="tile" data-a="${sound}" aria-label="Hear ${n}">${inside}</button>`;
@@ -93,15 +95,18 @@ const engine = (n) => {
 };
 const effects = (p, list, mine, section) => list.map((n) => `<div class="tile">${drawn(`${p}-${slug(n)}`, `the effect ${n}`, "e-next")}<b>${n}</b><span>${esc(mine[n] ?? manual[`${section}/${n}`] ?? "")}</span></div>`).join("");
 
-// ---- the eight knobs of a page as they sit, four above the screen and four below: the names are the firmware's (docs/CONTROLS.md)
+// ---- the eight knobs of a page as they sit, four above its screen and four below: the names are the firmware's (docs/CONTROLS.md)
+const moving = (name, still) => {   // a film that runs without its sound while it is in sight (web/www/guide.js)
+  if (there(`film/${name}.mp4`)) return `<video class="moves" preload="none" muted loop playsinline aria-hidden="true" poster="film/${name}.jpg" data-src="film/${name}.mp4"></video>`;
+  later.push(`no web/www/film/${name}.mp4: python3 web/tools/film.py ${name}`);
+  return `<img src="${still}" alt="" width="960" height="540" loading="lazy">`;
+};
 const eight = (name) => {
-  const row = read("docs/CONTROLS.md").split("\n").map((l) => l.split("|").map((c) => c.trim())).find((c) => c[2] === name), says = words.knobs[name];
+  const row = read("docs/CONTROLS.md").split("\n").map((l) => l.split("|").map((c) => c.trim())).find((c) => c[2] === name), screen = words.knobs[name];
   const names = row ? [row[4], row[5]].flatMap((r) => r.split(" \u00b7 ").map((k) => k.replace(/ \d+$/, ""))) : [];
   if (names.length !== 8) { wrong.push(`docs/CONTROLS.md has no page ${name} with eight knobs`); return ""; }
-  for (const k of names) if (!says[k]) wrong.push(`web/guide/words.mjs says nothing about ${k} on ${name}`);
-  for (const k of Object.keys(says)) if (!names.includes(k)) wrong.push(`${name} has no knob ${k}: web/guide/words.mjs`);
-  const four = (list) => `<ul>${list.map((k) => `<li>${drawn(`k-${slug(k)}`, `the knob ${k}`, "e-next")}<b>${k}</b><span>${says[k]}</span></li>`).join("")}</ul>`, screen = { COLOUR: "colour", MIX: "mix_demo", "KNOBS HELD": "mix_everything" }[name];
-  return `<div class="eight">${four(names.slice(0, 4))}<img src="manual/screens/${screen}.png" alt="" width="960" height="540" loading="lazy">${four(names.slice(4))}</div>`;
+  const four = (list) => `<ul>${list.map((k) => `<li>${drawn(`k-${slug(k)}`, `the knob ${k}`, "e-next")}<b>${k}</b></li>`).join("")}</ul>`;
+  return `<div class="eight">${four(names.slice(0, 4))}${screen ? moving(`page-${slug(name)}`, `manual/screens/${screen}.png`) : ""}${four(names.slice(4))}${screen && there(`film/page-${slug(name)}.mp4`) ? `<button class="btn hear" aria-pressed="false" aria-label="Hear ${name}">${arrow}Hear it</button>` : ""}</div>`;
 };
 
 // ---- cards, Starters, lessons
@@ -109,7 +114,7 @@ for (const n of Object.keys(words.cards)) if (!cards.some((c) => c.name === n)) 
 const hand = () => Object.entries(words.cards).map(([n, [id, says]]) => `<div class="card">${D[`c-${id}`]()}<b>${n}</b><span>${says}</span></div>`).join("");
 const packs = Map.groupBy(starters, (s) => s.pack);
 const pack = ([id, songs]) => `<div class="pack"><h4>${id[0].toUpperCase() + id.slice(1)}</h4>${songs.map((s) => `<p><span>${esc(s.name)}</span><i>${s.brief.bpm}</i></p>`).join("")}</div>`;
-const films = fs.readdirSync(path.join(ROOT, "web/film")).filter((f) => f.endsWith(".film")).map((f) => f.slice(0, -5)).filter((f) => !/^(world|sound)-/.test(f));
+const films = fs.readdirSync(path.join(ROOT, "web/film")).filter((f) => f.endsWith(".film")).map((f) => f.slice(0, -5)).filter((f) => !/^(world|sound|page)-/.test(f));
 known("lesson", films, words.lessons);
 const steps = (t) => esc(t).replace(/\{(.+?)\}/g, (_, k) => chip(k));
 const lesson = (n) => {
@@ -130,14 +135,13 @@ Object.assign(count, { khz: count.rate / 1000, ms: (count.block * 1000 / count.r
 const make = {
   d: (a) => D[a]().replace(/\{\{face:([A-Z ]+)\}\}/g, (_, k) => face(k)), chip,
   n: (a) => (count[a] ?? facts.numbers[a])?.toLocaleString("en") ?? wrong.push(`page.html asks for a number ${a}`),
-  names: () => plays.map((w) => `<a href="#${slug(w.name)}">${w.name}</a>`).join(""),
   worlds: () => plays.map(world).join("\n"),
-  engines: () => engines.map(engine).join("") + next("a new way to make a sound"),
-  eight,
+  engines: () => engines.map(engine).join("") + next,
+  eight, how: () => HOW,
   worldKnobs: () => facts.screens["WORLD PLAY"].slice(4).join(", ").replace(/, (?=[^,]*$)/, " and "),
-  laneEffects: () => effects("l", facts.laneEffects, words.laneEffects, "FX") + next("one more"),
+  laneEffects: () => effects("l", facts.laneEffects, words.laneEffects, "FX") + next,
   echoes: () => effects("f", models("DELAY"), words.echoes, "DELAY"),
-  rooms: () => effects("r", models("REVERB"), words.rooms, "REVERB") + next("somewhere else"),
+  rooms: () => effects("r", models("REVERB"), words.rooms, "REVERB") + next,
   cards: hand,
   packs: () => [...packs].map(pack).join(""),
   left: () => keys(words.left, true), right: () => keys(words.right, false),

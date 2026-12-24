@@ -83,6 +83,7 @@ DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, c
     if (!ring_) ring_ = new HitRing;
     seq_->setHitRing(ring_);
     for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots);
+    findMoved();
     syncParts();   // the parts' instruments, voices and patches as the project has them, before any request arrives
 }
 
@@ -355,36 +356,62 @@ void Instrument::takenAt(int level, Taken& out) {
     for (int i = 0; i < kSounds; ++i) { const cost::PartState whole = out.sound[i]; out.sound[i] = desc_[i]; static_cast<cost::PartState&>(desc_[i]) = whole; }
 }
 
+// The sounds whose values moved since the last block; eff is this block's from here on. The main loop says which it moved (watch), the song's own knobs
+// which are theirs, and with neither a block has nothing to compare. Every sound is looked at where the rest must not come late: with a note played now,
+// after a step line (it played its cards, TEMP landed) and while TEMP glides home, and when other sounds came. Without a main loop that watches
+// (a long pass, a host that has none) the sounds are looked at in turn, and all of them the block before a step's notes: theirs is the dearest there is.
+void Instrument::findMoved() {
+    const bool soon = seq_ && seq_->lineAhead(2 * (int)blockFrames_), step = soon && seq_->lineAhead((int)blockFrames_);   // in the next block or this one; in this one
+    const bool busy = nev_ > 0 || step;
+    const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
+    landed_ = from != soundsFrom_;   // another song or kit since the last block
+    soundsFrom_ = from;
+    const bool watched = watched_ > 0;
+    if (watched) watched_ = (uint8_t)(watched_ - 1);
+    const bool every = everywhere_ || res_.laid() || nev_ > 0 || (!watched && (step ? !lookedAhead_ : soon)) || wasStep_ || landed_ || syncAll_ || binding_ > 0 || tp_->temp.spread || tp_->temp.gliding || found_;
+    lookedAhead_ = soon && !step;
+    wasStep_ = step;
+    const uint32_t told = told_ | tp_->knobs.touched, look = every ? Resolver::kEvery : watched ? told : res_.inTurn() | told;
+    told_ = 0;
+    tp_->knobs.touched = 0;
+    // A pedal can move an engine's knob on every lane at once: until all have followed it, a lane a block does, and none in a block that starts a step's
+    // notes. (Not while it is parked: a song's own knobs keep their line. Nor when the notes wait for this block's sounds: binding_)
+    looked_ = look || step;
+    if (!looked_) { moved_ = 0; found_ = false; res_.stand(); return; }
+    moved_ = res_.recompose(!tp_->temp.spread || binding_ > 0 ? kSounds : busy ? 0 : 1, look);
+    found_ = moved_ & ~told;   // (a card, a pedal or a hand often moves several: the next block looks at them all)
+    if (tp_->temp.spread && !res_.waiting()) tp_->temp.spread = 0;
+    for (uint32_t m = res_.takeRest(); m; m &= m - 1) {
+        const int p = __builtin_ctz(m);
+        const bool moves = MoverHost::anyLive(sound(p).movers);
+        if (moves && !((movable_ >> p) & 1u)) movers_.skip(p);   // (a hit from before it had one is not its)
+        movable_ = (movable_ & ~(1u << p)) | (uint32_t)moves << p;
+        slotsDue_ |= 1u << p;
+    }
+}
+
+void Instrument::watch() {
+    if (!seq_) return;
+    if (const uint32_t m = res_.moved()) told_ = told_ | m;   // (the interrupt between the two leaves a bit too many, never one too few)
+    watched_ = kWatchHolds;
+}
+
 void Instrument::syncParts() {
+    const int goal = governor_.level() > level_ ? governor_.level() : level_;
+    // most blocks: nothing moved, and nobody asks for a pass
+    const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
+    if (!looked_ && !syncAll_ && !slotsMoved_ && fx_.ampHeld() == seenHeld_ && level_ == seenLevel_ && goal == seenGoal_ && banksGen == banksSeen_ && snd::idle(*pj_) == seenIdle_) return;
+    if (!looked_ && !syncAll_) res_.still();   // (another reason brings this pass: the values are as they were)
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
     bool changed[kSounds], anyChanged = false;
     snd::setAmpHeld(*pj_, fx_.ampHeld());   // which parts' amps run (the cost of an amp waiting for a slot is nothing)
     const uint8_t heldMoved = snd::ampHeld(*pj_) ^ seenHeld_;
     seenHeld_ = snd::ampHeld(*pj_);
-    // the parts whose values moved since the last block (eff is now this block's). A pedal can move an engine's knob on every lane at once: until
-    // all have followed it, a lane a block does, and none in a block that starts a step's notes. (Not while it is parked: a song's own
-    // knobs keep their line. Nor when the notes wait for this block's sounds: binding_)
-    const bool soon = seq_ && seq_->lineAhead(2 * (int)blockFrames_), step = soon && seq_->lineAhead((int)blockFrames_);   // in the next block or this one; in this one
-    const bool busy = nev_ > 0 || step;
-    // What a knob of the panel moved is looked for in turn (Resolver::kLooks), but in every sound at once where the rest must not come late: with a note
-    // played now, after a step line (it played its cards, TEMP landed), when other sounds came, and after one was found: a card, a pedal or a hand often
-    // moves several. For the notes of a step it is done the block before: theirs is the dearest there is. A knob the song turned says whose it is.
-    const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
-    const bool landed = from != soundsFrom_;   // another song or kit since the last block
-    soundsFrom_ = from;
-    const bool every = nev_ > 0 || (step ? !lookedAhead_ : soon) || wasStep_ || landed || syncAll_ || binding_ > 0 || tp_->temp.spread || found_;
-    lookedAhead_ = soon && !step;
-    wasStep_ = step;
-    const uint32_t told = tp_->knobs.touched, look = every ? Resolver::kEvery : res_.inTurn() | told;
-    tp_->knobs.touched = 0;
-    const uint32_t moved = res_.recompose(!tp_->temp.spread || binding_ > 0 ? kSounds : busy ? 0 : 1, look);
-    found_ = moved & ~told;
-    if (tp_->temp.spread && !res_.waiting()) tp_->temp.spread = 0;
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
         const int16_t trim = sound(i).trim;
-        changed[i] = amp != seenAmp_[i] || trim != seenTrim_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1) || ((slotsMoved_ >> i) & 1);
+        changed[i] = amp != seenAmp_[i] || trim != seenTrim_[i] || ((heldMoved >> i) & 1) || ((moved_ >> i) & 1) || ((slotsMoved_ >> i) & 1);
         if (!changed[i]) continue;
         seenAmp_[i] = amp;
         seenTrim_[i] = trim;
@@ -416,7 +443,6 @@ void Instrument::syncParts() {
     if (level_ != seenLevel_) { seenLevel_ = level_; ladderMoved = true; }
     // what the ladder has taken from the effects (the shared ones are its last part; the amps belong to their parts). They go at once, ahead of
     // the lanes' detail on the way to the governor's level (nextLevel), and so do voices: both save from the block they are gone
-    const int goal = governor_.level() > level_ ? governor_.level() : level_;
     const bool goalMoved = ladderMoved || goal != seenGoal_;
     Taken wanted, taken;   // at the governor's level, and at the one the lanes' detail has reached
     if (goalMoved || anyChanged) takenAt(goal, wanted);
@@ -430,7 +456,6 @@ void Instrument::syncParts() {
         for (int i = 0; i < kSounds; ++i) fx_.shedLane(i, (uint8_t)(desc_[i].slotsMask[wanted.sound[i].slots] | offOf(i)), wanted.sound[i].slotsLite ? desc_[i].slotsLiteMask : 0);
         slotsMoved_ = 0;
     }
-    const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
     const bool banksMoved = banksGen != banksSeen_;              // a card bank landed or went: a PRISM lane takes its Ref again
     // Most blocks nothing below would change: no sound's values, amp or held slot moved (anyChanged covers recompose's moved bits, and a
     // sound's engine, voices, LEVEL and DUCK are among its watched words), the ladder and its level stand, no bank came or went. Then
@@ -479,7 +504,7 @@ void Instrument::syncParts() {
         const bool locked = (colourLaid_[i] >> engines::colour::LEVEL) & 1;
         if (changed[i] || locked || first) partGoal_[i] = laneGain(i, locked ? res_.colour(i) : sound(i).colour);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
         if (locked) partGain_[i] = partGoal_[i];   // (its hit starts on it)
-        if (landed && partGoal_[i] > partGain_[i] && sampler_[i].busy()) ringsOn(i);
+        if (landed_ && partGoal_[i] > partGain_[i] && sampler_[i].busy()) ringsOn(i);
         fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.colour(i)[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
         fx_.setStrip(i, res_.colour(i) + engines::colour::LOW);
     }
@@ -1099,12 +1124,13 @@ void Instrument::beginBlock() {
     ++trace_.blocks[level_ < kTraceLevels - 1 ? level_ : kTraceLevels - 1];
 #endif
     if (trialStep_ == kTrialKept) takeTrial();
+    findMoved();
     laySlots();
     syncParts();
 }
 
-// The lanes' own effects as the song has them (a sound on trial in SOUNDS: through them, and the amp it brings). A look costs a compare, so it is a lane a block, and
-// every lane when sounds have just landed. An effect that stays in its record keeps its echoes over a song change; a new one starts on a clean line
+// The lanes' own effects as the song has them (a sound on trial in SOUNDS: through them, and the amp it brings). Only those findMoved()
+// found, and every lane when sounds have just landed. An effect that stays in its record keeps its echoes over a song change; a new one starts on a clean line
 // at once while the pool has any, else as soon as an old one is emptied.
 void Instrument::laySlots() {
     if (fxHoldReq_) return;   // (clearFx, in the main loop, has them)
@@ -1118,8 +1144,9 @@ void Instrument::laySlots() {
         for (int l = 0; l < kSounds; ++l) if (((off ^ slotsOff_) >> (l * cap::kLaneFx)) & ((1u << cap::kLaneFx) - 1)) slotsMoved_ |= 1u << l;
         slotsOff_ = off;
     }
-    slotTurn_ = slotTurn_ + 1 < kSounds ? slotTurn_ + 1 : 0;
-    for (uint32_t m = binding_ > 0 ? (1u << kSounds) - 1 : res_.takeSlotsTouched() | 1u << slotTurn_; m; m &= m - 1) {
+    const uint32_t due = binding_ > 0 ? (1u << kSounds) - 1 : slotsDue_ | res_.takeSlotsTouched();
+    slotsDue_ = 0;
+    for (uint32_t m = due; m; m &= m - 1) {
         const int l = __builtin_ctz(m);
         fx::lane::Settings s = sound(l).slots;
         const uint8_t opened = app::opensSlots(sound(l).movers);
@@ -1476,6 +1503,7 @@ void Instrument::updateMovers(int frames) {
     MoverHost::Block b;
     bool have = false;
     for (int p = 0; p < kSounds; ++p) {
+        if (!((movable_ | moving_) >> p & 1)) { lanes_->move(p, 0.0f, 0.0f, 0.0f); continue; }   // (what they moved goes on home)
         const app::Mover* m = sound(p).movers;
         const bool quiet = movers_.quiet(p, m);
         if (quiet && !(moving_ >> p & 1)) { movers_.skip(p); lanes_->move(p, 0.0f, 0.0f, 0.0f); continue; }
@@ -1665,6 +1693,7 @@ void Instrument::render(float* left, float* right, int frames) {
         const uint8_t rests = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].fxOff;
         res_.restFx(rests);
         fx_.flatStrips(rests >> app::OFF_EQ & 1);
+        if (tp_->knobs.touched) res_.lookFx();   // (a kit or a song that landed inside this block brought its effects)
         const app::FxSettings& fx = res_.fx();
         if (fx_.lanes().timed()) placeFx(frames);
         fx_.setKey(pj_->key, pj_->scale);

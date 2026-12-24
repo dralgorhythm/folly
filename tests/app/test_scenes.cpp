@@ -196,9 +196,9 @@ int alive(const Case& c) {
 struct ListKnob { const char* name; core::UnitId engine; Key key; int right, param, knob; };
 constexpr ListKnob kLists[] = {
     {"METAL SET", core::unit::Metal, Key::Flt1, 0, engines::metal::SET, 0},
-    {"MODAL MATERIAL", core::unit::Modal, Key::Flt2, 0, engines::modal::MATERIAL, 0},
+    {"MODAL MATERIAL", core::unit::Modal, Key::Flt2, 0, engines::modal::MATERIAL, 4},
     {"PRISM TYPE", core::unit::Prism, Key::Flt2, 0, px::FTYPE, 4},
-    {"PRISM filter 2 TYPE", core::unit::Prism, Key::Flt2, 2, px::F2_TYPE, 0},
+    {"PRISM filter 2 TYPE", core::unit::Prism, Key::Flt2, 2, px::F2_TYPE, 4},
 };
 int goesOver(const ListKnob& k) {
     constexpr int kPictures = 9;

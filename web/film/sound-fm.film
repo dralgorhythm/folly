@@ -1,6 +1,8 @@
 # What the start page plays when FM is tapped.
 title FM
-starter BARE BONES
+press PROJECTS
+turn ROW to EMPTY SONG
+press OK
 wait .5
 press LANE 7
 press SOUNDS

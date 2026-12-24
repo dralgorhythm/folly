@@ -80,7 +80,8 @@ Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step,
    arithmetic is hardware on FPv5-D16 and fine (the tick clock and Wide phase use it on purpose).
 3. **Smoothing and LFOs at control rate** (`lean::kCtl` with a block-linear ramp, the way COLOUR does), not a
    per-sample `.next()`; one shared ramp type.
-4. **Per-block control work runs only when a generation moved** (`laneGen_`-style), never polled.
+4. **Per-block control work runs only when something moved** (`laneGen_`-style), never polled. A change nobody names is heard late (`long_play` catches it):
+   the main loop names what it turned (`Instrument::watch()`, before its spare work), and code inside a block that writes into sounds or effects calls `Sequencer::moved()`.
 5. **Every kernel has a QEMU row**: the sampler, sequencer and mixer included (the sampler had none),
    and peak rows have a ceiling.
 6. **No random or cold SDRAM read per sample** (sequential ring and waveguide reads are fine); cold
@@ -101,7 +102,8 @@ Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step,
 ## Levers (roughly in order)
 
 0. **Look first at what was tried and refused**: `docs/HARDWARE_AUDIT.md`, "Audit backlog". What waits for a card is staged (`docs/BOARD_TESTING.md`).
-1. **Placement** — tables and state to DTCM; code that misses the I-cache to ITCM (`tools/board_cost.py --itcm`).
+1. **Placement** — tables and state to DTCM; code that misses the I-cache to ITCM (`tools/board_cost.py --itcm`). To win flash, sound code that songs seldom wait for
+   runs packed from SDRAM (`firmware/platform/packed_sound.ld`): judge a new engine or effect for that list with `board_cost.py` before building anything at `-Os`.
 2. **Keep SDRAM out of the per-sample loop.**
 3. **Don't compute what isn't routed** — gate the modulation path.
 4. **Precision / math** — single precision or fast-math where goldens allow (deliberate,

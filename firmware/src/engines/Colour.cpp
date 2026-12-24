@@ -1,6 +1,8 @@
 // COLOUR, the shared per-lane stage (engines/Colour.h).
 #include "engines/Colour.h"
 
+#include "core/Cold.h"
+
 #include <math.h>
 #include <string.h>
 
@@ -133,7 +135,7 @@ void open(Patch& p) {
     p.cutoffHz = 20000.0f;
 }
 
-void reset(State& s) { s = State{}; }
+DBOY_EARLY void reset(State& s) { s = State{}; }
 
 void hit(State& s, const Patch& p, float vel) {
     if (!(p.parts & kFilterEnv)) return;

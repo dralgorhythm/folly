@@ -1,8 +1,8 @@
-INSTALLING FOLLY BETA 2 ON A DRUMBOY PRO
+INSTALLING FOLLY @VERSION@ ON A DRUMBOY PRO
 
 Folly is free firmware for the Randomwaves Drumboy Pro, based on Nemesis by Ulf Sandfrost. It is an independent project, not made by Randomwaves.
 
-This is Beta 2, an early test version. It works on the devices it has been tried on, but expect bugs, and things may change in the next version.
+This is the first release. It has been tried on a few devices, so you may meet a bug that nobody has met yet.
 
 
 PLEASE READ THIS FIRST
@@ -23,7 +23,7 @@ Using a different card? It must be formatted FAT32, so 32 GB or smaller is simpl
 
 WHAT IS IN THIS PACKAGE
 
-- Drumboy_Pro_Fw_Folly_@SHORT@.bin    the firmware
+- Drumboy_Pro_Fw_Folly_@FILE@.bin   the firmware
 - FOLLY                                   a folder with the presets, wavetables, kits, phrases, pictures and samples
 - INSTALL.txt                             this text
 - LICENSES.txt                            the disclaimer and the licences
@@ -56,13 +56,13 @@ FINISHING THE INSTALL, ON BOTH
 
 1. Put the card in the Drumboy and switch it on.
 2. Wait about 20 seconds. The Drumboy's own installer runs first: a green box says UPDATING FIRMWARE, with V1.01 under it (the file's own number, not the Folly version), and then FIRMWARE UPDATED. Do not switch off during this step.
-3. The word FOLLY appears, and then the sequencer screen.
+3. The word FOLLY appears, and then the Home page.
 4. The installer empties System/Firmware and moves the .bin file into it, so it only installs once. That deletes the original firmware file from the card, which is one more reason to keep your backup.
 
 
 THE FIRST SAVE
 
-Starting up does not write to the card, with one exception: if a power cut stopped a preset being replaced, the next start finishes that first. The first start with new sounds on the card takes a few seconds longer. When you leave Folly alone for a moment after it, it writes itself a list of them, and the next start is quick again. The first time you save after switching on, Folly reads through the whole card to check that it is safe to write to. That takes some seconds, and longer on a full card. The sound keeps playing.
+Starting up does not write to the card, with one exception: if a power cut stopped a preset being replaced, the next start finishes that first. The first start with new sounds on the card takes a few seconds longer. When you leave Folly alone for a moment after it, it writes itself a list of them, and the next start is quick again. Each time you switch on, Folly reads through the whole card while you play, to check that it is safe to write to. If you save before it is done, the save waits for the rest: some seconds, and longer on a full card. The sound keeps playing.
 
 If a save says the card has a problem, Folly has found damage and will not write to the card. It still plays. Put the card in a computer and run a disk check (Windows: right-click the card, Properties, Tools, Check. macOS: Disk Utility, First Aid). Folly never repairs a card itself.
 
@@ -72,10 +72,6 @@ UPDATING TO A NEW VERSION
 The same steps as installing: make a backup, delete the FOLLY folder on the card, copy the new .bin file and the new FOLLY folder, eject and switch on.
 
 Your songs, your sounds and your settings are in MY FOLLY, your takes and samples in Sample, your phrases in PHRASES. Folly's own files are all in FOLLY, and an update touches nothing else.
-
-MY FOLLY was called CATHODE in earlier versions. Folly renames it by itself the first time it starts with your card, songs and all. An earlier version looks for the old name: to go back to one, name the folder CATHODE again on your computer.
-
-If your card is from before there was a FOLLY folder, the presets, kits, pictures and phrases of that version are still in MY FOLLY and PHRASES/FACTORY, and its samples in Sample. Leave them, because they are mixed with files of yours. Folly uses the new version of each. A built-in sound that you saved over on the Drumboy stays yours.
 
 If you replaced one of Folly's kits or samples with a file of your own by the same name, from a computer, you will hear Folly's again. Give your file another name.
 

@@ -7,9 +7,11 @@
 #include "core/capacity/Hand.h"
 #include "engines/ColourParams.h"
 #include "engines/Grain.h"
+#include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "board/SessionViews.h"
 #include "engines/Registry.h"
+#include "fx/FxReverb.h"
 
 namespace board {
 namespace {
@@ -59,6 +61,12 @@ template <int Model> void reverbSize(Panel& p) {   // MIX, send B's page: SIZE i
     play(p);
 }
 void sweepFirst(Panel& p, int n) { sweep(p, 0, n); }
+template <int Model> void reverb(Panel& p) { app::setFxModel(p.pj.fx, app::FX_REVERB, Model); play(p); }
+void stopAndPlay(Panel& p, int n) { if (n % 2) play(p); else stop(p); }   // the tail rings on alone, then the mix comes back over it
+void nextReverb(Panel& p, int n) {   // the three that share one memory, one after another while it plays
+    constexpr int kModels[] = {fx::FxReverb::PLATE, fx::FxReverb::ROOM, fx::FxReverb::CLOUD};
+    app::setFxModel(p.pj.fx, app::FX_REVERB, kModels[n % (int)(sizeof(kModels) / sizeof(kModels[0]))]);
+}
 void tape(Panel& p) {
     p.pj.fx.punch[app::kPunchModel] = 2;   // count-ok: TAPE, by its place in the list
     page(p, app::Key::Mixer);
@@ -139,7 +147,7 @@ void songKnobs(Panel& p) {
     stop(p);
     playBack(p);
 }
-void withPedal(Panel& p) {   // a TEMP hold turns as many knobs as it can, spread over the synth lanes: the pedal has them from then on
+void throwKnobs(Panel& p) {   // TEMP down, and as many knobs turned as it can hold, spread over the synth lanes
     constexpr int kSynths = 6, kAway = 12;   // count-ok: the stress scene's synth lanes
     page(p, app::Key::Flt2);
     p.ui.keyDown(app::Key::StepK);
@@ -148,6 +156,9 @@ void withPedal(Panel& p) {   // a TEMP hold turns as many knobs as it can, sprea
             laneTap(p.ui, l);
             for (int n = 0; n < kAway; ++n) p.ui.turn(k, k % 2 ? 1 : -1);
         }
+}
+void withPedal(Panel& p) {   // the pedal has them from then on
+    throwKnobs(p);
     p.ui.keyUp(app::Key::StepK);
 }
 void pedalSweep(Panel& p, int n) {   // down in a third of a second, and up again; never all the way home, which would let the hold go
@@ -164,6 +175,7 @@ constexpr Part kSongs[] = {
     {"TWO WEATHERS", kSongSecs, [](Panel& p) { song(p, "TWO WEATHERS"); }, fillHalf, 1000},
     {"RUSH HOUR", kSongSecs, [](Panel& p) { song(p, "RUSH HOUR"); }, fillHalf, 1000},
     {"FAULT LINE", kSongSecs, [](Panel& p) { song(p, "FAULT LINE"); }, fillHalf, 1000},
+    {"SUNDAY RADIO", kSongSecs, [](Panel& p) { song(p, "SUNDAY RADIO"); }, fillHalf, 1000},
 };
 constexpr Part kChords[] = {
     {"1 LANE", 20, lanes<1>}, {"2 LANES", 20, lanes<2>}, {"3 LANES", 20, lanes<3>}, {"4 LANES", 20, lanes<4>}, {"5 LANES", 20, lanes<5>}, {"6 LANES", 20, lanes<6>},
@@ -241,9 +253,48 @@ constexpr Part kTwelve[] = {
     {"MIRROR BALL", 30, [](Panel& p) { twelve(p, "MIRROR BALL"); }},
     {"KITE SEASON", 30, [](Panel& p) { twelve(p, "KITE SEASON"); }},
 };
+// #1599: the reverbs whose long lines are in SDRAM, on the full mix
+constexpr Part kReverbs[] = {
+    {"PLATE", 30, reverb<fx::FxReverb::PLATE>},
+    {"PLATE, STOP AND PLAY", 15, reverb<fx::FxReverb::PLATE>, stopAndPlay, 4000},
+    {"ROOM", 30, reverb<fx::FxReverb::ROOM>},
+    {"CLOUD", 30, reverb<fx::FxReverb::CLOUD>},
+    {"PLATE SIZE", 20, reverbSize<fx::FxReverb::PLATE>, sweepFirst, 80},
+    {"PLATE, ROOM, CLOUD", 23, reverb<fx::FxReverb::PLATE>, nextReverb, 2000},
+};
+// #1603: every knob of every synth lane in one block, on the engine that is dearest to work out again: tests/qemu/kernels.cpp, stress.retune
+void allModal(Panel& p) {
+    for (app::Sound& s : p.pj.sounds) if (s.engine != core::unit::Sampler) app::makeSound(s, core::unit::Modal, engines::paramsOf);
+    app::refreshIdle(p.pj);
+    play(p);
+}
+void turnAll(Panel& p, int n) {
+    uint32_t dice = (uint32_t)n * 2654435761u + 1u;
+    for (app::Sound& s : p.pj.sounds) {
+        if (s.engine != core::unit::Modal) continue;
+        for (int k = 0; k < engines::modal::kDesc.nParams; ++k) {
+            const core::ParamDef& d = engines::modal::kDesc.params[k];
+            dice = dice * 1664525u + 1013904223u;
+            s.params[k] = (int16_t)(d.lo + (int)((dice >> 8) % (uint32_t)(d.hi - d.lo + 1)));
+        }
+    }
+}
+constexpr Part kRetune[] = {
+    {"SYNTHS ON MODAL", 15, allModal},
+    {"EVERY KNOB AT ONCE", 30, play, turnAll, 27},   // (37 blocks apart, as the kernel)
+};
+// A player's hands on the densest Starters: two knobs turned fast, then TEMP held, its knobs thrown, and let go, so they all go home together
+void twoKnobs(Panel& p) {
+    laneTap(p.ui, 4);   // count-ok: a synth lane in each of these songs
+    page(p, app::Key::Flt2);
+}
+void turnTwo(Panel& p, int n) { for (int k = 0; k < 2; ++k) p.ui.turn(k, (n / kSweep) % 2 ? -3 : 3); }   // count-ok: two hands
+void throwAndLetGo(Panel& p, int n) { if (n % 2 == 0) throwKnobs(p); else p.ui.keyUp(app::Key::StepK); }
+#define DBOY_HANDS(name) {name, 12, [](Panel& p) { song(p, name); twoKnobs(p); }, turnTwo, 20}, {name " TEMP", 15, play, throwAndLetGo, 2000}
+constexpr Part kHands[] = {DBOY_HANDS("TWO WEATHERS"), DBOY_HANDS("VENDING MACHINE"), DBOY_HANDS("SUNDAY RADIO"), DBOY_HANDS("MIRROR BALL")};
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands)};   // by PartTour::Kind
 
 }  // namespace
 

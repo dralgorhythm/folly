@@ -27,7 +27,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L17 | Power-on resumes the last song, or loads the demo. Work is kept on STOP. A save holds the table and the hand, never a held TEMP |
 | L18 | Lane lights: lit is selected, a blink is a hit; while a key is held they answer only that key. Left bar: level. Right bar: the bar clock, brighter with Energy |
 | L19 | A world's drawing is a static frame and at most about 16 small moving marks, redrawn only where they moved |
-| L20 | UNDO has eight levels and its own key |
+| L20 | UNDO has its own key and takes back up to `cap::kUndoGestures` presses and turns (`app/Undo.h`) |
 | L21 | Energy has a resting level, stored a Ground. FILL raises it, SHIFT + FILL lowers it to the floor by the bar line, and cards may offset it |
 | L22 | DRIFT, a COLOUR knob, moves each hit's level, pitch and tone a little. At 0 every hit is identical. Pitch rides on the note event, so a ringing tail keeps its own |
 | L23 | COLOUR's filter is one knob: left closes a low pass, right opens a high pass, centre is off. A two-layer drum has layer A on the top row and B below |

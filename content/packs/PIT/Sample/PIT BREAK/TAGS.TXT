@@ -5,3 +5,4 @@ Left Hand Guitar 168.wav	-	-	-11.8	168	5.714	-5.0
 Right Hand Guitar 168.wav	-	-	-11.2	168	5.714	-5.5
 Yard Sale Strings 84.wav	-	-	-7.4	84	5.714	-8.5
 Two Hands 168.wav	-	-	-13.3	168	2.857	-2.0
+Second Line 96.wav	-	-	-15.6	96	5.000	-1.0

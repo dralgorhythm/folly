@@ -1,7 +1,8 @@
 import { Pen, R, J, reseed } from "./pen.mjs";
 const D = {},
   TAU = 6.2832;
-D.hero = () => {
+// bare: for the readme's front picture (web/tools/make_readme_pictures.py), with no names, an empty screen, and the lane keys lit or not
+D.hero = ({ bare, lit } = {}) => {
   reseed(5);
   const p = new Pen(350, 354),
     X = 16,
@@ -9,7 +10,7 @@ D.hero = () => {
     K = 318 / 272,
     q = (x, y) => [X + x * K, Y + y * K];
   // tea, a spoon, a sprig, a pencil
-  p.o.push('<g transform="translate(0 -12)">');
+  p.o.push(`<g transform="${bare ? "translate(62 22) scale(.8)" : "translate(0 -12)"}">`);
   p.blob(292, 46, 40, 38, "#9fb8c4", 0.35);
   p.ring(292, 46, 41, 39);
   p.ring(292, 46, 34, 32, { w: 0.8 });
@@ -21,8 +22,8 @@ D.hero = () => {
   p.line([[196, 84], [240, 57]], { w: 1.4 });
   p.line([[198, 88], [242, 61]], { w: 1.4 });
   p.ring(249, 55, 9, 5.5, { w: 1.4 });
-  p.c([[14, 96], [60, 84], [112, 66], [160, 36]], { w: 1.5, c: "#2d6656" });
-  for (let i = 0; i < 7; ++i) {
+  if (!bare) p.c([[14, 96], [60, 84], [112, 66], [160, 36]], { w: 1.5, c: "#2d6656" });
+  for (let i = 0; i < (bare ? 0 : 7); ++i) {
     const t = i / 7,
       x = 30 + t * 122,
       y = 92.5 - t * 24 - t * t * 28,
@@ -66,6 +67,7 @@ D.hero = () => {
   for (let i = 0; i < 10; ++i) cap(58.6 + i * 17.2, 135);
   cap(23.6, 135);
   cap(248.4, 135);
+  if (lit) for (let i = 0; i < 10; ++i) p.dot(...q(58.6 + i * 17.2, 135), 6, "#f3cf63");
   for (const y of [17, 110])
     for (const x of [95.5, 122.5, 149.5, 176.5]) {
       const [a, b] = q(x, y),
@@ -81,6 +83,7 @@ D.hero = () => {
       h = 62.3 * K;
     p.rect(a, b, w, h, "#27465e", 0.95);
     p.box(a, b, w, h, { w: 1.8 });
+    if (bare) return p.svg("hero", "");
     p.wash(
       [
         [a + 3, b + h * 0.72],
@@ -104,14 +107,15 @@ D.hero = () => {
   const n = (s, x, y, a, path, c) => {
     p.t(x, y, s, { a, z: 16.5 });
     p.c(path, { w: 1.3, c });
+    p.dot(...path.at(-1), 2.6, c);
   };
-  n("play, record", 14, 114, "start", [[58, 119], [60, 125], [61, 131]], C.play);
-  n("eight knobs", 116, 114, "start", [[162, 119], [165, 124], [166, 130]], C.knob);
-  n("songs, sounds, mix", 346, 110, "end", [[292, 115], [290, 122], [287, 131]], C.page);
-  n("move, edit", 4, 322, "start", [[14, 306], [7, 270], [10, 210], [31, 199]], C.move);
-  n("hold these", 62, 346, "start", [[92, 330], [93, 306], [68, 288], [57, 268]], C.hold);
-  n("ten lanes", 158, 322, "start", [[190, 306], [191, 299], [189, 290]], C.lane);
-  n("shape a sound", 346, 346, "end", [[331, 330], [343, 262], [341, 210], [320, 199]], C.sound);
+  n("play, record", 14, 114, "start", [[58, 119], [62, 127], [63.5, 139]], C.play);
+  n("eight knobs", 116, 114, "start", [[162, 119], [163, 124], [160, 136]], C.knob);
+  n("songs, sounds, mix", 346, 110, "end", [[292, 115], [290, 124], [286, 139]], C.page);
+  n("move, edit", 4, 322, "start", [[14, 306], [7, 270], [12, 206], [40, 196]], C.move);
+  n("hold these", 62, 346, "start", [[92, 330], [90, 308], [66, 290], [64, 253]], C.hold);
+  n("ten lanes", 158, 322, "start", [[190, 306], [190, 299], [185, 284]], C.lane);
+  n("shape a sound", 346, 346, "end", [[331, 330], [343, 262], [337, 206], [309, 196]], C.sound);
   return p.svg(
     "hero",
     "A pen drawing of the Drumboy Pro beside a cup of tea, its parts named: play and record, eight knobs, songs, sounds and mix, move and edit, keys to hold, ten lanes, and shape a sound",
@@ -777,17 +781,15 @@ mid("i-copy", 23, "Copy the card to a computer", (p) => {
   p.round(86, 18, 70, 50, 4, { w: 1.9 });
   p.line([[76, 82], [86, 70], [156, 70], [167, 82], [76, 83]], { w: 1.9 });
   p.c([[106, 36], [106, 54], [136, 54], [136, 38], [120, 38], [117, 34], [106, 35]], { w: 1.4 });
-  p.t(24, 102, "the card", { a: "middle", z: 15 });
-  p.t(121, 102, "a copy, safe", { a: "middle", z: 15 });
 });
 mid("i-put", 24, "Two things go on the card", (p) => {
   p.round(8, 10, 38, 34, 3, { w: 1.7 });
-  p.t(27, 32, ".bin", { a: "middle", z: 15 });
-  p.wash([[8, 64], [24, 64], [28, 69], [58, 69], [58, 94], [8, 94]], "#d9a441", 0.6);
-  p.line([[8, 94], [8, 63], [24, 63], [28, 69], [58, 69], [58, 94], [8, 94]], { w: 1.7, step: 8 });
-  p.t(33, 87, "FOLLY", { a: "middle", z: 14 });
+  p.t(27, 33, ".bin", { a: "middle", z: 17 });
+  p.wash([[4, 64], [22, 64], [26, 69], [64, 69], [64, 94], [4, 94]], "#d9a441", 0.6);
+  p.line([[4, 94], [4, 63], [22, 63], [26, 69], [64, 69], [64, 94], [4, 94]], { w: 1.7, step: 8 });
+  p.t(34, 88, "FOLLY", { a: "middle", z: 16 });
   p.arrow([[54, 28], [78, 32], [98, 44]], { w: 1.8 });
-  p.arrow([[66, 80], [82, 76], [98, 66]], { w: 1.8 });
+  p.arrow([[71, 80], [84, 76], [98, 66]], { w: 1.8 });
   card(p, 108, 22, 1.7);
 });
 mid("i-on", 25, "Switch on and wait twenty seconds", (p) => {
@@ -802,7 +804,7 @@ mid("i-on", 25, "Switch on and wait twenty seconds", (p) => {
   p.ring(149, 44, 15, 15, { w: 1.7 });
   p.line([[149, 44], [149, 33]], { w: 1.8 });
   p.line([[149, 44], [157, 48]], { w: 1.8 });
-  p.t(149, 78, "20 s", { a: "middle", z: 15 });
+  p.t(149, 78, "20 s", { a: "middle", z: 16 });
 });
 const face = (n, sd, c, fn) =>
   (D[n] = () => {
@@ -921,21 +923,14 @@ D.blank = () => {
 // Down the page: nine more lanes join the one in the margin, the way back from a shared effect, and the water at the end
 D.join = () => {
   reseed(31);
-  const p = new Pen(300, 116),
+  const p = new Pen(300, 110),
     ten = [red, och, grn, "#c24d6b", blu, "#7d9a4a", "#8b6aa5", "#e08f5a", "#b7657f"];
-  p.wash([[6, 116], [7, 98], [17, 98], [19, 116]], "#5b93b8", 0.6);
-  for (const d of [-6.5, 6.5]) p.line([[12 + d * 1.5, 94], [12 + d, 106], [12 + d, 116]], { w: 1.6 });
-  p.line([[12, 0], [12, 40], [12, 104]], { w: 5, c: "#2f8d88", taper: false });
+  p.wash([[6.8, 110], [7, 98], [17, 98], [17.2, 110]], "#5b93b8", 0.6);
+  for (const d of [-5.4, 5.4]) p.line([[12 + d * 1.5, 94], [12 + d, 106], [12 + d, 110]], { w: 1.6 });
+  p.line([[12, 0], [12, 40], [12, 104]], { w: 4.2, c: "#2f8d88", taper: false });
   ten.forEach((c, i) => p.line(p.curve([[42 + i * 31, 14], [38 + i * 29, 38], [30 + i * 9, 64], [13 + i * 0.6, 88], [12, 106]]), { w: 4, c, op: 0.9, taper: false }));
-  p.t(86, 91, "nine more lanes come in,", { z: 18 });
-  p.t(86, 111, "each with its own of all that", { z: 18 });
+  p.t(86, 96, "and nine more lanes", { z: 19 });
   return p.svg("join", "Nine more lanes join, each with its own of everything above");
-};
-D.back = () => {
-  reseed(5);
-  const p = new Pen(54, 26);
-  p.arrow([[52, 2], [44, 14], [26, 17], [5, 16]], { w: 3, c: "#5b93b8", h: 9 });
-  return p.svg("back");
 };
 D.sea = () => {
   reseed(33);

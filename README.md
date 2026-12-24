@@ -1,27 +1,96 @@
-# Folly
+<p align="center"><img src="docs/readme/folly.gif" width="820" alt="A pen drawing of the Drumboy Pro beside a cup of tea. Its real screen is running: owls answer each other in a barn, beads fall in a turning box, fireflies blink over a pond, and cars queue at the lights. The lane keys light as each one plays."></p>
 
-Free firmware for the Randomwaves Drumboy Pro, based on Nemesis by Ulf Sandfrost, with a web version that runs the same code in a browser. Beta 2.
+<h3 align="center">A drum machine that plays small worlds.</h3>
 
-Folly is an independent project, not made or supported by Randomwaves.
+<p align="center">Free, open source firmware for the <a href="https://github.com/Randomwaves/Drumboy-Pro">Drumboy Pro</a>.<br>Ten lanes, played by hand, by steps, or by worlds with rules of their own.</p>
 
-It plays ten lanes of synth, drum and sampler sounds, with a step sequencer, a tracker, song mode, line-in recording, slicing, and export of a song to WAV, stems and MIDI.
+<p align="center"><b><a href="https://fouronthefjord.org/folly/online.html">Play it in your browser</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#put-it-on-yours">Put it on yours</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-one">Add a world</a></b></p>
 
-## Install
+## Worlds
 
-Follow `docs/INSTALL.txt`. You need the release package and your Drumboy's SD card. Keep a backup of the card: the installer deletes the original firmware file from it.
+A world is a neighbour with one habit. It runs by itself, and what happens there is your rhythm. When a grain topples, a bell swings or an owl answers, a lane plays.
 
-## Build and check
+<p align="center">
+<a href="https://fouronthefjord.org/folly/#owls"><img src="docs/readme/world-owls.png" width="32%" alt="Owls: five owls in scarves on a barn beam"></a>
+<a href="https://fouronthefjord.org/folly/#tombola"><img src="docs/readme/world-tombola.png" width="32%" alt="Tombola: beads in a turning hexagon"></a>
+<a href="https://fouronthefjord.org/folly/#fireflies"><img src="docs/readme/world-fireflies.png" width="32%" alt="Fireflies: lights over a pond at night"></a>
+<a href="https://fouronthefjord.org/folly/#aftershock"><img src="docs/readme/world-aftershock.png" width="32%" alt="Aftershock: a ball bouncing across a blackboard, watched by a cat"></a>
+<a href="https://fouronthefjord.org/folly/#sandpile"><img src="docs/readme/world-sandpile.png" width="32%" alt="Sandpile: heaps of sand in a desert"></a>
+<a href="https://fouronthefjord.org/folly/#traffic"><img src="docs/readme/world-traffic.png" width="32%" alt="Traffic: two roads, a farm and a village"></a>
+<a href="https://fouronthefjord.org/folly/#loom"><img src="docs/readme/world-loom.png" width="32%" alt="Loom: coloured threads on a weaver's loom"></a>
+<a href="https://fouronthefjord.org/folly/#ringing"><img src="docs/readme/world-ringing.png" width="32%" alt="Ringing: a bell tower beside its chart of changes"></a>
+<a href="https://fouronthefjord.org/folly/#constellation"><img src="docs/readme/world-constellation.png" width="32%" alt="Constellation: stars over a farmhouse"></a>
+</p>
 
-`tools/check_all.sh` runs the host tests, the website tests in headless Chrome, and the ARM build. The firmware needs the Arm GNU toolchain (`ARM_GNU_ROOT`) and the web version needs Emscripten. See `docs/BRINGUP.md` for flashing and for what only the board can prove.
+Many of the rules are real ones: Kuramoto's oscillators, Omori's law of aftershocks, the Bak, Tang and Wiesenfeld sandpile, English change ringing, a catalogue of actual stars.
 
-Worlds, effects, Starters, cards, engines, kits and presets are open collections, with more to come. To add your own, start with `CONTRIBUTING.md`.
+## The screen moves with the sound
 
-To change something, start with `docs/CHANGING.md`: what to edit for each kind of change, and the check that proves it. How a change goes in is `docs/WORKFLOW.md`. What has changed since Nemesis, with the numbers before and after, is `docs/IMPROVEMENTS.md`.
+<p align="center"><img src="docs/readme/mix.gif" width="640" alt="The mix page as a paper theatre at sunset, watched by two cats. As its knobs turn, a green hill slides to one side, mist rolls in, and the hills move with the music."></p>
 
-A comment that cites `design L12` or `design 14.3` means a row of `docs/DESIGN.md`.
+This is the mix. Each lane is a hill, and the one you picked stands in front. PAN leans it to one side, REVERB brings in the mist, and with PUMP it bows each time the kick comes.
 
-CI (`.github/workflows/ci.yml`) runs `tools/check_all.sh --quick` (the host tests and the preset files), the ARM build, and the WASM build with the website tests in headless Chrome on every push and pull request to `main`. Making a release: `docs/RELEASE.md`.
+## What you can do with it
 
-## Licence
+| You can | How |
+|---|---|
+| **Find a sound** | Eight engines, from drums and struck metal to grains and samples. 486 presets, 418 samples. |
+| **Bend it** | Three effects on a lane, then an echo and a room for all ten. |
+| **Wreck it** | Hold TEMP and turn a few knobs. Let go, and you are home on the beat. |
+| **Keep an accident** | PRINT turns what a lane just played into steps. |
+| **Play a card** | 43 of them. Each changes one rule of the song, and lifts off again. |
+| **Start from something** | 31 Starters: unfinished songs, each with a kit, chords and cards. |
+| **Change your mind** | Undo, up to 256 moves back. |
+| **Take it with you** | One WAV, a stem for each lane, or MIDI. |
 
-GPL 3 or later: see `LICENSE`. Parts by other people keep their own licences: see `THIRD_PARTY_NOTICES.md`. There is no warranty of any kind.
+## Put it on yours
+
+About ten minutes, with a computer that can read the SD card.
+
+1. **Copy the whole card** to your computer. It is your way back: the installer deletes the original firmware file.
+2. **Add two things** from the [latest release](../../releases/latest) to the top of the card: the `.bin` file and the `FOLLY` folder.
+3. **Switch on** and wait about twenty seconds.
+
+Read [all the steps](https://fouronthefjord.org/folly/install.html) first; they are in the download too. They also say how to go back. Then the [manual](https://fouronthefjord.org/folly/manual.html) has every key and knob.
+
+## Under the hood
+
+The same C++ runs on the board and, as WebAssembly, in the browser. The board makes sound 32 samples at a time, so everything you hear is worked out in 0.73 milliseconds or it is late.
+
+| Measured on the board | Before | Now |
+|---|---:|---:|
+| Late blocks in a minute, every song knob and the pedal turning at once | 1,925 | 0 |
+| Power on to first sound | 9.6 s | 3.7 s |
+| The reverb's share of the processor | 11.6% | 7.3% |
+
+"Before" is mostly our own earlier work. [What changed, and how](docs/IMPROVEMENTS.md) has the rest, with the ideas that failed.
+
+You don't need a Drumboy to work on it. The tests play whole songs, turn the knobs and film the screens on your computer. You need CMake, a C++17 compiler and Python 3:
+
+```sh
+cmake -S tests -B tests/build && cmake --build tests/build -j
+python3 tools/run_tests.py tests/build -j4
+```
+
+## Add one
+
+Worlds, engines, effects, Starters, cards, kits and presets are all open collections. A new world is one file and one line: the clock comes in, your rules run, hits go out.
+
+**[How to add one](docs/CHANGING.md)** says what to edit for each kind, and which test tells you it is right. [CONTRIBUTING](CONTRIBUTING.md) says what we can take.
+
+<details>
+<summary>More for builders</summary>
+
+- `tools/check_all.sh` runs everything: the host tests, the ARM build, and the website in headless Chrome. The firmware needs the Arm GNU toolchain (`ARM_GNU_ROOT`), and the web version needs Emscripten.
+- [How a change goes in](docs/WORKFLOW.md), and [how a release is made](docs/RELEASE.md).
+- [Flashing a board](docs/BRINGUP.md), and [what only the board can prove](docs/BOARD_TESTING.md).
+- [What it may cost](docs/PERFORMANCE.md), in time and memory.
+- A comment that cites `design L12` or `design 14.3` means a row of [docs/DESIGN.md](docs/DESIGN.md).
+
+</details>
+
+## Thanks, and the licence
+
+Folly is based on Nemesis by Ulf Sandfrost, and is free software under the [GNU GPL, version 3 or later](LICENSE). Parts by other people keep [their own licences](THIRD_PARTY_NOTICES.md). It comes with no warranty of any kind, so keep a copy of your card.
+
+It is an independent project, not made or supported by Randomwaves, who make the Drumboy Pro.

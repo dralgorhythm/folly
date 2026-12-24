@@ -126,6 +126,17 @@ def lines_of(kit, src):
     return out
 
 
+def loop_beats(f):
+    """How many beats a loop lasts at its own tempo (its pack's TAGS.TXT), or None for a sample with none."""
+    path = presets.sample_path(f)
+    for row in open(os.path.join(os.path.dirname(path), "TAGS.TXT")):
+        col = row.rstrip("\n").split("\t")
+        if col[0] == os.path.basename(path) and col[4] != "-":
+            with wave.open(path) as w:
+                return w.getnframes() / w.getframerate() * float(col[4]) / 60
+    return None
+
+
 def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD (`trim` is what sets it)
     errs, names = [], set()
     kits = data.get("kits", [])
@@ -198,6 +209,9 @@ def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD 
                     files[f] = w.getnframes() * 2
                     if is_sliced(s):
                         sliced[f] = files.pop(f)
+                        beats, said = loop_beats(f), s.get("set", {}).get("SLICE BEATS", "8")
+                        if beats and s.get("set", {}).get("SLICE MODE") == "SYNC" and abs(beats - float(said)) > 0.1:
+                            errs.append("%s: %s lasts %g beats and SLICE BEATS says %s, so SYNC squeezes or stretches it" % (st, f, round(beats, 2), said))
                     elif w.getnframes() / w.getframerate() > SAMPLE_SECONDS + {"pad": 4.6, "lead": 1.0, "chord": 1.3, "bass": 1.6}.get(s["role"], 0.35):
                         errs.append("%s: %s is %.1f s (at most about %.1f)" % (st, f, w.getnframes() / w.getframerate(), SAMPLE_SECONDS))
         n = sum(len(s.get("slots", ())) for s in sounds)
@@ -413,6 +427,7 @@ def self_test(data, src):
                                              zip(d["kits"][0]["sounds"][5:9], ("Loft Slouch 84.wav", "Wrong Foot 92.wav", "Boiler Room 104.wav", "Rope Walk 118.wav"))],
         "a sound DRIVE can't match": lambda d: d["kits"][0]["sounds"][0]["colour"].pop("LOUD"),
         "a chord on one string": lambda d: d["kits"][0]["sounds"][6].__setitem__("preset", 170),
+        "a loop played at half its length": lambda d: d["kits"][[k["name"] for k in d["kits"]].index("GHOST CLUB")]["sounds"][9]["set"].pop("SLICE BEATS"),
         "a break as a kick": lambda d: d["kits"][0]["sounds"][0].__setitem__("sample", "SHED FOLEY/Nope.wav"),
     }
     late = {   # found by the bench

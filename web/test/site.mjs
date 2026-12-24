@@ -109,7 +109,7 @@ async function knobStops() {
 // a list of a few values: a drag goes to the nearest of them, and does not flip between two as the pointer moves
 async function knobLists() {
   const mode = () => ev(`window.__st[${WS.knob[0]}]`);
-  await click('[data-key="LAYER 10"]');
+  await click('[data-key="LAYER 5"]');   // DEMO's sampler lane
   await click('[data-key="EXCITE"]');
   await click('[data-key="RIGHT"]');
   await until(`window.__st[${WS.page}] === 12`, 3000, "the SLICE face");
@@ -161,13 +161,13 @@ async function startPage() {
   const ids = await ev(`[...document.querySelectorAll("[id]")].map((e) => e.id)`);
   ok(new Set(ids).size === ids.length, "start: no id is used twice");
   const body = await ev("document.body.innerText");
-  for (const w of ["ten lanes", "worlds", "starters", "stems", "manual", "test version", "no warranty", "based on Nemesis by Ulf Sandfrost", "open source"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
+  for (const w of ["ten lanes", "worlds", "starters", "stems", "manual", "first release", "no warranty", "based on Nemesis by Ulf Sandfrost", "open source"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
   ok(!/(cannot|can't|never|won't) (be )?(corrupt|damage|lose)/i.test(body), "start: makes no promise about cards");
   const facts = JSON.parse(fs.readFileSync(path.join(root, "web/manual/facts.json"), "utf8"));
   ok(await count("#worlds .leaf:not(.open)") === facts.worlds.filter((w) => w.channels.length).length, "start: every world has its page");
   const broken = await ev(`Promise.all([...document.querySelectorAll("img"), ...[...document.querySelectorAll("video[poster]")].map((v) => Object.assign(new Image(), { src: v.poster }))].map((i) => { i.loading = "eager"; return i.decode().then(() => null, () => i.src); })).then((r) => r.filter(Boolean))`);
   ok(broken.length === 0, "start: every picture loads: " + broken.join(" "));
-  ok(await ev(`[...document.querySelectorAll("video")].every((v) => v.paused && !v.autoplay)`), "start: nothing plays until it is asked to");
+  ok(await ev(`[...document.querySelectorAll("video")].every((v) => (v.paused || v.muted) && !v.autoplay)`), "start: nothing sounds until it is asked to");
   await shot("start_laptop");
   if (await count("button.pic video") === 0) console.log("not checked: the start page's films (web/tools/film.py makes them)");
   else await films();
@@ -184,7 +184,7 @@ async function startPage() {
 }
 // one thing plays at a time, whichever it is
 async function films() {
-  const playing = `[...document.querySelectorAll("video")].filter((v) => !v.paused).length`;
+  const playing = `[...document.querySelectorAll("video")].filter((v) => !v.paused && !v.muted).length`;
   await click(".leaf button.pic");
   await until(`${playing} === 1`, 5000, "a world's film to play");
   await click(".les button.pic");
@@ -194,6 +194,14 @@ async function films() {
   await until(`${playing} === 0 && !!document.querySelector("button.tile.on")`, 5000, "an engine to sound and the lesson to stop");
   await click("button.tile.on");
   await until(`!document.querySelector("button.tile.on")`, 3000, "a second tap to stop it");
+  const colour = `document.querySelector("video.moves")`;
+  ok(await ev(`${colour}.paused`), "start: a screen out of sight stands still");
+  await ev(`${colour}.scrollIntoView({ block: "center", behavior: "instant" })`);
+  await until(`!${colour}.paused && ${colour}.muted && ${playing} === 0`, 5000, "Colour's screen to move, without its sound");
+  await click("button.hear");
+  await until(`${playing} === 1 && !${colour}.muted && document.querySelector("button.hear").getAttribute("aria-pressed") === "true"`, 5000, "Hear it to play Colour's sound");
+  await click("button.hear");
+  await until(`${colour}.paused`, 3000, "a second tap to stop it moving too");
 }
 
 // the site's styles must leave the plate as style.css draws it, and the panel must fit its column
@@ -211,10 +219,9 @@ async function onlinePage() {
   await common("online");
   ok(await count("#demo, #sky") === 0 && await ev(`getComputedStyle(document.querySelector("body")).animationName`) === "none", "online: nothing moves behind the panel");
   await frames();
-  ok(await ev(`[${WS.preset}].every((i) => window.__st[i] === -1)`), "online: it boots as the hardware does, with no preset forced onto a sound");
   await shot("online_laptop");
   ok(await ev(`[...document.querySelectorAll("#plate .key")].length`) === 42, "online: the panel has its keys");
-  ok(await text("#song") !== "Folly" && await text("#song") !== "", "online: the song's name is at the top: " + await text("#song"));
+  await until(`document.querySelector("#song").textContent === "Demo"`, 3000, "a first visit to open on DEMO, as the hardware does");
   await plateIntact("online");
   const off = await ev(`window.__st[${PLAYING}]`);
   ok(off === 0, "online: it boots stopped");
@@ -486,7 +493,7 @@ async function benchPage() {
 async function installPage() {
   await goto("install.html");
   const t = await ev("document.body.innerText");
-  for (const w of ["Beta 2", "no warranty", "Windows", "macOS", "backup", "Going back to the original firmware"]) ok(t.toLowerCase().includes(w.toLowerCase()), "install: mentions " + w);
+  for (const w of ["first release", "no warranty", "Windows", "macOS", "backup", "Going back to the original firmware"]) ok(t.toLowerCase().includes(w.toLowerCase()), "install: mentions " + w);
   ok(t.indexOf("no warranty") < t.toLowerCase().indexOf("installing on windows"), "install: the disclaimer comes before the steps");
   if (noDownloads) console.log("not checked: install's download (NEMESIS_NO_DOWNLOADS: a build without the release files)");
   else ok(await ev(`fetch(document.querySelector("#download").href, { method: "HEAD" }).then((r) => r.status === 200)`), "install: the download is there");
@@ -510,7 +517,7 @@ async function manualPage() {
   if (noDownloads) console.log("not checked: the manual's PDF (NEMESIS_NO_DOWNLOADS)");
   else ok(await ev(`fetch(document.querySelector("#pdf").href, { method: "HEAD" }).then((r) => r.status === 200)`), "manual: the PDF is there");
   const t = await ev("document.body.innerText");
-  for (const w of ["no warranty", "Windows", "macOS", "Bare Bones", "not yet been proven"]) ok(t.toLowerCase().includes(w.toLowerCase()), "manual: mentions " + w);
+  for (const w of ["no warranty", "Windows", "macOS", "Bare Bones", "the first release"]) ok(t.toLowerCase().includes(w.toLowerCase()), "manual: mentions " + w);
   ok(t.indexOf("no warranty") < t.toLowerCase().indexOf("installing on windows"), "manual: the disclaimer comes before the steps");
   await wide("manual, wide");
   await shot("manual_top");

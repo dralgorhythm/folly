@@ -1,0 +1,23 @@
+# The start page's MIX screen: the reed of a song is moved about the stage. Nothing is said, and the knobs end where they began, for it goes round.
+title Mix
+starter SLOW BURN
+press HOME
+turn ENERGY to LIFT
+press PLAY
+press LANE 8
+press MIX
+on MIX
+bars 2
+roll
+turn PAN 8 by -30
+wait 0.3
+turn REVERB 8 by 30
+wait 0.6
+turn PUMP 8 by 60
+bars 1
+wait 1.5
+turn PUMP 8 by -60
+turn PAN 8 by 30
+turn REVERB 8 by -30
+wait 0.3
+cut

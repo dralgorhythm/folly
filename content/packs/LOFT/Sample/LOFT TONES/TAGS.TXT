@@ -25,3 +25,4 @@ Hung Gong High.wav	LEAD	79	-18.3	-	2.038	0.0
 Hung Gong Mid.wav	LEAD	67	-22.7	-	2.206	3.5
 Hung Gong Low.wav	LEAD	59	-18.3	-	2.444	-0.5
 Hung Gong Damped.wav	LEAD	77	-21.2	-	1.033	4.5
+Cut Piano 94.wav	-	-	-12.5	94	5.106	-8.0

@@ -1,5 +1,3 @@
-version: Beta 2
-short: B2
 draft: This is the new manual, written while the last features land.
 ---
 # Getting started
@@ -22,7 +20,7 @@ Folly is based on Nemesis by Ulf Sandfrost. It is an independent project, not ma
 
 {{install:PLEASE READ THIS FIRST}}
 
-! An early version: It works on the devices it has been tried on, and it has not yet been proven on many others. Expect bugs, and keep your backup.
+! The first release: It has been tried on a few devices, so you may meet a bug that nobody has met yet. Keep your backup.
 
 ## install | Installing
 
@@ -88,7 +86,7 @@ The bar on the left of the panel is the volume. The bar on the right counts the 
 2. Press {{key:PLAY}}.
 3. Tap the lane keys. Each one plays its sound and picks its lane.
 4. Hold {{key:FILL}} for a bar and let go. The band lifts, and lands on the one.
-5. Turn {{knob:HOME/ENERGY}} down to `BREAK`. Everything thins out to its bones. Turn it back up.
+5. Turn {{knob:HOME/ENERGY}} down to `BREAK`. The kick drops out and the rest plays on. Turn it back up, and the kick lands.
 6. Press {{key:FACE ON}}. The next part of the song waits for this one to end, then takes over.
 7. Press {{key:WORLD}} to see what is playing. Turn anything.
 
@@ -511,7 +509,7 @@ Movers reach them too ({{ref:movers}}): `WET` on every effect, and the knobs tha
 
 `STUTTER` keeps time with the song: at the end of every bar, or of every four, it catches the lane and says the same bit again and again. A lane that is silent just then gets its last hit back. Lock its `WET` on a step to choose the moment yourself.
 
-The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL`, and what it sends to A and B has gone through them first.
+The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL`, and what it sends to the two shared effects has gone through them first.
 
 ### Throw a lane into the echo
 **Hold** {{key:FX}} and press a lane key to **throw** that lane into the shared delay while you hold it. With {{key:SHIFT}}, it goes into the shared reverb. Press the lane key again in the same hold and it stays.
@@ -593,7 +591,7 @@ To take a card of yours to another song, pick it on `HAND` and press {{key:COPY}
 - {{key:COPY}} holds the saved song on the row, and {{key:PASTE}} makes a second one of it, in an empty tape. What you changed since its last save is not in the copy.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 
-The first save after you switch on takes some seconds, because Folly checks the whole card before it writes. The music plays on.
+Folly checks the whole card before it first writes to it, while you play. If you save soon after you switch on, the save waits for that, for some seconds. The music plays on.
 
 ## song | Grounds in a row
 

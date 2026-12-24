@@ -462,13 +462,11 @@ struct Web {
 
     Kit home;               // the player's own while the song plays on another
     Project otherSong;      // the song that waits for its bar line, then the one that left (app/SongSwap.h)
-    SongStage songStage;    // ... and what its line brings, made ready
 
     Web() {
         tp.kit.staged = &staged;
         tp.songKit.home = &home;
         tp.song.other = &otherSong;
-        tp.song.stage = &songStage;
         sv.withKits();
         alts.init(new KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
         hot.init(new HotSound[cap::kHotSet], cap::kHotSet);
@@ -754,16 +752,22 @@ EMSCRIPTEN_KEEPALIVE int wb_keep_give(const char* file, const uint8_t* data, int
     (name == "MIDI.TXT" ? sv.controllers : name == "FINDS.TXT" ? sv.finds : sv.knock).assign((const char*)data, (size_t)n);
     return 1;
 }
-// Everything has been given and the presets are read: the page opens on the song as it was left, as the board does at power-on. 1: it did
+// The song the board starts with when its card keeps none (firmware/src/main.cpp)
+static void openDemo() {
+    makeDemo(*W->pj);
+    W->ui->startedOn({kDemoRow, false});
+}
+// Everything has been given and the presets are read: the page opens on the song as it was left, as the board does at power-on; with none, on DEMO. 1: as it was left
 EMSCRIPTEN_KEEPALIVE int wb_keep_open() {
     W->ui->readControllers();
-    if (W->sv.work.empty()) {   // a first visit: Folly's own song is not work to keep until something changes
+    if (W->sv.work.empty()) {
+        openDemo();   // a first visit: Folly's own song is not work to keep until something changes
         W->sv.HostServices::keepWork(W->ui->clean(), {(int16_t)W->ui->loadedSlot(), W->ui->edited()});
         return 0;
     }
     MemSource from(W->sv.work);
     int missing = 0;
-    if (!readProject(from, W->sv.scratch, *W->pj, W->lib, &missing)) { W->ui->say(Toast::FileUnreadable); return 0; }
+    if (!readProject(from, W->sv.scratch, *W->pj, W->lib, &missing)) { openDemo(); W->ui->say(Toast::FileUnreadable); return 0; }
     W->ui->startedOn(W->sv.workAt);
     if (missing) W->ui->say(Toast::SamplesMissing, missing);
     else W->ui->say(Toast::Resumed, W->pj->name);

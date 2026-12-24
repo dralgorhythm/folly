@@ -120,7 +120,7 @@ def main(argv):
     if argv == ["--self-test"]:
         sys.exit(self_test())
     args = [a for a in argv if a != "--fix"]
-    if len(args) != 1:
+    if len(args) != 1 or not args[0].isdigit():
         sys.exit(__doc__)
     n, fix = args[0], "--fix" in argv
     pr = api(f"repos/{REPO}/pulls/{n}")

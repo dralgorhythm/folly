@@ -21,6 +21,8 @@ class MixPages final : public ModeController {
     void open(int page);
     Page page() const { return page_; }
     bool choosing() const { return up_; }
+    // Where the page's knobs stand on the panel: place i has knob order()[i] of knobs(). nullptr: as knobs() lists them
+    const uint8_t* order() const;
     void level(bool on) { up_ = on; presets_ = false; }   // the choosing knobs shown, or put away (app/KeyFeel.h)
     int view() const;                // the effect on show, as FxView: a send slot's is what it holds
     int off() const;                 // what the Ground on show can switch off here (FxOff)

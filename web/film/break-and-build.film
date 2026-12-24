@@ -9,7 +9,7 @@ bars 1
 press FACE ON   # its second part: the first is quiet
 bars 5
 roll
-say Turn ENERGY down to BREAK. The kick nearly stops, and the rest thins out.
+say Turn ENERGY down to BREAK. The kick and snare nearly stop, and the rest plays on.
 turn ENERGY to BREAK
 bars 2
 say Hold {FILL}. It climbs to the bar line. Let go, and it comes home.

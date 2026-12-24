@@ -6,7 +6,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 MINUTES=${1:-10} FIRST=${2:-$(($(date +%s) % 1000000 * 1000))} ACTIONS=${3:-150}
-CORES=$(nproc) BUILD=build-long-play OUT=build-long-play/out
+CORES=$(getconf _NPROCESSORS_ONLN) BUILD=build-long-play OUT=build-long-play/out
 cmake -S tests -B "$BUILD" -DDBOY_LONG_PLAY=ON > /dev/null
 cmake --build "$BUILD" -j"$CORES" --target long_play_test > "$BUILD/build.log" 2>&1 || { tail -30 "$BUILD/build.log"; exit 1; }
 rm -rf "$OUT"

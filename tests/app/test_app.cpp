@@ -8664,22 +8664,29 @@ static void testListenMarks() {
     }
 }
 
+// PROJECTS' row of a Starter, by its name: a new song in its pack moves the rows after it
+static int rowOfSong(const char* name) {
+    for (int i = 0; i < kStarterCount; ++i) if (!strcmp(kStarters[i].name, name)) return kNewRow + i;
+    ok(false, std::string("a Starter called ") + name);
+    return kNewRow;
+}
+
 // A newcomer's second evening (W74): the panel's words and keys, between two songs
 static void testSecondEvening() {
-    const auto starter = [](Rig& r, int n) {   // Starter `n` of the first pack, from PROJECTS
+    const auto starter = [](Rig& r, const char* name) {   // from PROJECTS
         r.key(Key::File);
-        r.turn(4, kNewRow + n - r.ui->slot());
+        r.turn(4, rowOfSong(name) - r.ui->slot());
         r.key(Key::Ok);
     };
     {   // a Ground from one song into another
         Rig r;
-        starter(r, 0);
+        starter(r, "PORCH LIGHT");
         const Ground there = r.pj->grounds[0];
         int phrases = 0;
         for (const LaneHead& h : there.lanes) phrases += h.source == SRC_PHRASE;
         ok(phrases > 0, "a Ground with phrases to take along");
         r.shiftKey(Key::Copy);
-        starter(r, 4);
+        starter(r, "BELL TOWER");
         const Sound bass = r.pj->sounds[5];
         r.key(Key::Right);
         ok(r.tp.pat == 1, "an empty Ground of the other song");
@@ -8764,13 +8771,13 @@ static void testLeavesUnsaved() {
     const auto row = [&](int to) { r.key(Key::File); toRow(*r.ui, to); };
     const auto second = [&] { r.sv.now += 2500; r.ui->tick(); return r.toast(); };
     row(kNewRow); r.key(Key::Ok); row(0); r.shiftKey(Key::Ok);
-    r.key(Key::File); row(kNewRow + 4); r.key(Key::Ok);
+    r.key(Key::File); row(rowOfSong("BELL TOWER")); r.key(Key::Ok);
     ok(has(r.toast(), "LOADED") && !has(second(), "NOT SAVED"), "a saved song is left without a word");
     row(0); r.key(Key::Ok); second();
     r.key(Key::File); r.turn(1, 1);
     ok(std::string(r.pj->name) != "PORCH LIGHT", "renamed");
     const std::string name = r.pj->name;
-    r.turn(4, kNewRow + 4 - r.ui->slot()); r.key(Key::Ok);
+    r.turn(4, rowOfSong("BELL TOWER") - r.ui->slot()); r.key(Key::Ok);
     ok(has(r.toast(), "BELL TOWER LOADED"), "what comes in is told first: " + r.toast());
     const std::string then = second();
     ok(then == name + " NOT SAVED", "then what was left behind: " + then);

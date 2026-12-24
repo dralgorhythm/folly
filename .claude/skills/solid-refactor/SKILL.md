@@ -21,7 +21,7 @@ It is the method that drained the `Ui` god-class; apply it to the next hot spot.
   lockstep edits across several big `switch`es is now **data**: `ParamDef`/`PageDef`
   (`app/Params.h`), the binding descriptor table (`app/Binding.h` + `Bindings.cpp`),
   and one polymorphic `ModeController` per mode. Adding a mode = one controller + one
-  line in `Ui::controller()`, not edits in four switches.
+  row of `FOLLY_MODES` (`app/PanelState.h`), not edits in four switches.
 - **ISP — role interfaces.** The fat `Services` interface was split into
   `Clock`/`Random`/`SamplePreview`/`Recorder`/`Exporter`/`CardStore`/`EngineStatus`/
   `EngineControl` (`app/roles/`). A collaborator depends only on the roles it uses; a

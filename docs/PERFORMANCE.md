@@ -9,7 +9,7 @@ fast code in the `embedded-perf` skill.
 - **Processor:** the dearest songs take just under a third of it on average, their worst block about half. A block may
   now borrow from the next, so the average limits what fits, except that the load control still thins the sound when one block reaches 90%.
 - **Samples' memory:** the tightest of all. With a full card it is a few dozen KB over its floor.
-- **Flash:** under 3 KB over its floor, so whatever adds code must bring its own room. A build for a card has a quarter as much free.
+- **Flash:** under 1 KB over its floor, so whatever adds code must bring its own room. A build for a card has only 2 KB free.
 - **Fast memory:** little in DTCM and ITCM, more in RAM_D1. The stack has about 1 KB more than the margin it must keep.
 - **Screen:** no page takes more than 33 ms for a picture, by estimate (30.9 the longest, #1568). On card K11, before that change, seven of 90 did, up to 53.
 
@@ -31,33 +31,33 @@ Elsewhere, point to them: a copied number is wrong within a day.
 A feature's pull request leaves it alone, or two of them collide on it. Nothing checks that it is fresh, so read its commit first.
 
 <!-- tools/resources.py writes from here -->
-Of `1a189b20`, 2026-12-24. Memory: counted. Songs: modelled, load control off, every lane sounding.
+Of `42a542ee4`, 2026-12-24. Memory: counted. Songs: modelled, load control off, every lane sounding.
 
 | Where | Used | Free | Floor | Over the floor |
 |---|---:|---:|---:|---:|
-| FLASH | 869.2 KB of 896.0 KB | 26.8 KB | 24.0 KB | 2.8 KB |
-| ITCMRAM (its limit is `gen_itcm.py --budget`) | 57.9 KB of 63.8 KB | 5.8 KB |  |  |
+| FLASH | 871.3 KB of 896.0 KB | 24.7 KB | 24.0 KB | 0.7 KB |
+| ITCMRAM (its limit is `gen_itcm.py --budget`) | 58.0 KB of 63.8 KB | 5.8 KB |  |  |
 | DTCMRAM | 114.2 KB of 128.0 KB | 13.8 KB | 8.0 KB | 5.8 KB |
 | RAM_D1 | 275.0 KB of 320.0 KB | 45.0 KB | 24.0 KB | 21.0 KB |
 | RAM_D2 (the debug mailbox) | 19.3 KB of 32.0 KB | 12.7 KB |  |  |
 | RAM_D3 | 0.0 KB of 16.0 KB | 16.0 KB |  |  |
-| PACKED: the end of the SDRAM, what flash holds packed | 685.7 KB of 1,024.0 KB | 338.3 KB |  |  |
-| FLASH, the same with a board session (`DBOY_BOARD_SESSION`) | 888.8 KB | 7.2 KB | | |
-| FLASH, ... and the panel not packed (`DBOY_PACKED_MORE=OFF`) | 915.7 KB | **19.7 KB too big** | | |
+| PACKED: the end of the SDRAM, what flash holds packed | 687.5 KB of 1,024.0 KB | 336.5 KB |  |  |
+| FLASH, the same with a board session (`DBOY_BOARD_SESSION`) | 893.8 KB | 2.2 KB | | |
+| FLASH, ... and the panel not packed (`DBOY_PACKED_MORE=OFF`) | 920.7 KB | **24.7 KB too big** | | |
 | Stack, the deepest path the code has | 11.9 KB of 16.0 KB | 4.1 KB | 3.0 KB | 1.1 KB |
 | SDRAM: what a full card leaves the samples | 10,172.0 KB of 15,360.0 KB | 5,188.0 KB | 5,120.0 KB | 68.0 KB |
 
 | Song | Mean of a block | Dearest block | Could be added to every block | Lanes | Sampler | Effects | Sequencer | The rest |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| SUNDAY RADIO | 30% | 49% | 40% | 16.6 | 0.2 | 8.6 | 2.8 | 2.3 |
-| TWO WEATHERS | 30% | 48% | 43% | 16.7 | 0.2 | 9.7 | 0.9 | 2.5 |
-| MIRROR BALL | 28% | 50% | 44% | 15.4 | 0.2 | 9.4 | 0.8 | 2.4 |
-| VENDING MACHINE | 27% | 52% | 43% | 14.6 | 0.2 | 9.6 | 0.4 | 2.4 |
-| NIGHT OWLS | 26% | 45% | 46% | 7.0 | 0.2 | 15.0 | 2.1 | 2.2 |
-| STRESS | 32% | 68% | 42% | 9.3 | 8.2 | 11.3 | 0.5 | 2.8 |
-| FULL MIX | 36% | 73% | 38% | 9.6 | 8.3 | 15.3 | 0.6 | 2.5 |
-| DEMO SONG | 12% | 31% | 57% | 2.5 | 0.3 | 4.9 | 2.2 | 2.2 |
-| The middle of the 30 Starters, column by column | 19% | 41% | 53% |  |  |  |  |  |
+| SUNDAY RADIO | 30% | 48% | 41% | 16.1 | 0.2 | 8.3 | 2.9 | 2.3 |
+| TWO WEATHERS | 29% | 48% | 44% | 15.9 | 0.2 | 9.3 | 0.9 | 2.3 |
+| MIRROR BALL | 27% | 49% | 45% | 14.8 | 0.2 | 9.0 | 0.8 | 2.3 |
+| VENDING MACHINE | 26% | 50% | 44% | 13.9 | 0.2 | 9.3 | 0.4 | 2.3 |
+| NIGHT OWLS | 26% | 44% | 46% | 6.5 | 0.2 | 14.8 | 2.4 | 2.1 |
+| STRESS | 31% | 67% | 43% | 8.5 | 8.2 | 11.0 | 0.4 | 2.9 |
+| FULL MIX | 35% | 72% | 39% | 8.8 | 8.3 | 14.7 | 0.5 | 2.6 |
+| DEMO SONG | 12% | 32% | 56% | 2.3 | 0.3 | 5.0 | 2.8 | 2.1 |
+| The middle of the 31 Starters, column by column | 18% | 38% | 54% |  |  |  |  |  |
 <!-- to here -->
 
 A floor is free room that no pull request may use (LEDGER). DTCMRAM's free part lies under the stack. PACKED is reserved whether or not it is used, and is not in the
@@ -159,14 +159,24 @@ picture of a page took what was estimated (0.99 of it at the middle), and up to 
 
 What lies above the floor is all there is to spend, and the floor is not a store for features: it keeps a card build linking, and that build is the real limit (the table).
 On 2026-12-23 about 16 KB lay above it, meant for building in the 446 sounds that need no sample (#1550, 16.7 KB packed). That room has been spent since, on songs and
-faster code, so those sounds stay on the card until something makes new room. A card that passes frees almost none: the last packing option is worth about 3 KB. New room is
-looked for in this order, none of it with a number yet (#1176): what a card build adds for itself, what is in flash twice, then which content is built in and which is on the card.
-Compiling the sound's code smaller is the last resort: 74 KB for 13.6% more cycles (counted). How much a pull request may add
+faster code, so those sounds stay on the card until something makes new room. There is
+one copy of nearly everything (256 B of identical functions, counted), and the built-in songs, kits and texts are only 28 KB packed, so neither is a way out. What is left
+costs load. Bytes are counted, load is modelled over the 33 songs of `tools/board_cost.py`, in points of a block; *cold* is the same with an empty instruction cache at every
+block (`--cold`), and the board lies between the two (1be0264c; the last row fa6d2847; the first counts the constants behind the code as read from SDRAM too, the second does not yet, so it is a little low):
+
+| Way | Back | Mean | Mean, cold | Dearest block, average | State |
+|---|---:|---:|---:|---:|---|
+| A third of the sound's code packed and run from SDRAM (`DBOY_PACKED_SOUND`) | 46.6 KB | +0.5 | +1.1 | +1.3, cold +2.0 | built, off, waits for K13 (`board_checks/packed-sound.md`) |
+| The rest of the sound's code the same way | about 63 KB | +0.6 | +6.3 | +5.6, cold +13.4 | not built: K13's price decides. Static constructors, the scale tables and the SDRAM left stand in the way |
+| All of the sound's code at `-Os` instead | 65.9 KB | +3.8 | not run | +6.0 | the other way to the rest, if K13 says that code from SDRAM is dear |
+
+With AMP, ROOM and DELAY on four lanes of nine dense songs the first way costs 2.8 points of the mean, cold. Copying COLOUR, the lanes' code and their faders to RAM_D1 instead
+of running them from SDRAM saves at most half a point for 20 KB of it (modelled), so it is not done. How much a pull request may add
 now is in the issue labelled `queue`.
 
 ## Room that nobody uses yet
 
-- **256 KB of SDRAM.** The packed code has 1 MB to itself and fills two thirds. The chip can switch off eighths of that region, so the last two could go to the samples. Planned after card K12 (#1597).
+- **256 KB of SDRAM.** The packed code has 1 MB to itself and fills two thirds. The chip can switch off eighths of that region, so the last two could go to the samples, or the last one with `DBOY_PACKED_SOUND` on (#1597).
 - **RAM_D3, 16 KB, and 13 KB of RAM_D2.** Neither is cached, so they suit small buffers and not sound. DMA1 and 2 reach both, the CPU only at the bus clock.
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 

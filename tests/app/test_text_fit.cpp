@@ -9,6 +9,7 @@
 
 #include "ScreenStates.h"
 #include "TextFit.h"
+#include "gfx/scenes/Theatre.h"
 
 namespace {
 
@@ -103,12 +104,25 @@ void walk(Rig& r, const std::string& state, int steps, std::mt19937& g) {
     }
 }
 
+// MIX's sign with the letters that reach furthest up and down: a walk meets such a name only by luck (#1545)
+void tallNames() {
+    static uint8_t arena[8 * 1024];
+    gfx::Canvas cv(arena, sizeof arena);
+    gfx::theatre::sign(cv, "LANE 7", "Royal Procession", 0x40a0c0);
+    ++checks;
+    for (const gfx::TextFit::Found& f : gfx::TextFit::look(cv)) {
+        ++fails;
+        printf("FAIL MIX's sign: \"%s\" %s %s (%d)\n", f.text.c_str(), f.what.c_str(), f.other.c_str(), f.by);
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     shippedPresets();
     if (argc > 1) pictures = argv[1];
     const int walks = argc > 2 ? atoi(argv[2]) : 1, steps = argc > 3 ? atoi(argv[3]) : 30;
+    tallNames();
     unsigned seed = 0;
     for (const auto& [name, set] : screenStates()) {
         ++seed;

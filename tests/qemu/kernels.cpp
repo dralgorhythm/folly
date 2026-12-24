@@ -432,7 +432,7 @@ void resolverPrepare() {
 }
 void resolverNote() {
     audio::sounds::synthPages(resolverProject, 0)[app::PG_FLT1][1] = (int16_t)(resolverTurn++ & 127);
-    resolver.recompose();
+    resolver.recompose(audio::Resolver::kSounds, 1u);   // (told whose: Instrument::watch)
     resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
 }
 
@@ -522,6 +522,7 @@ audio::Instrument* stressInstrument(app::Transport& tp) {   // the scene from th
     return inst;
 }
 void stressBlock() {
+    stress->watch();
     stress->prebuild();
     stress->beginBlock();
     stress->render(outL, outR, kBlock);
@@ -634,6 +635,7 @@ void voicesPrepare() {
     voicesTp.playGen = 1;
 }
 void voicesBlock() {
+    voices->watch();
     voices->prebuild();
     voices->beginBlock();
     voices->render(outL, outR, kBlock);
@@ -671,6 +673,7 @@ void kitBlock() {
         kitTp.kit.posted = 1;
         kitTp.landings.push(core::Landing{core::LandKind::KitSwap, core::LandGrid::Step, 0, 0, 1});
     }
+    kitInst->watch();
     kitInst->prebuild();
     kitInst->beginBlock();
     kitInst->render(outL, outR, kBlock);
@@ -709,6 +712,7 @@ void songKitPrepare() {
     songKitTp.playGen = 1;
 }
 void songKitBlock() {
+    songKitInst->watch();
     songKitInst->prebuild();
     songKitInst->beginBlock();
     songKitInst->render(outL, outR, kBlock);
@@ -751,6 +755,7 @@ void songBlock() {
         songTp.rowNext = app::RowNext::Loop;
         songTp.rowNextAt = (uint8_t)app::kGrounds;
     }
+    songInst->watch();
     songInst->prebuild();
     songInst->beginBlock();
     songInst->render(outL, outR, kBlock);
@@ -794,6 +799,7 @@ void replayPrepare() {
     cardScene(app::kMintBase);
 }
 void cardBlock() {
+    cardInst->watch();
     cardInst->prebuild();
     cardInst->beginBlock();
     cardInst->render(outL, outR, kBlock);
@@ -833,6 +839,7 @@ void knobsPrepare() {
     knobsTp.playGen = knobsTp.playGen + 1;
 }
 void knobsBlock() {
+    knobsInst->watch();
     knobsInst->prebuild();
     knobsInst->beginBlock();
     knobsInst->render(outL, outR, kBlock);
@@ -912,6 +919,7 @@ void retuneBlock() {
         for (app::Sound& so : knobsPj.sounds)
             if (so.engine == core::unit::Modal)
                 for (int p = 0; p < engines::modal::kDesc.nParams; ++p) so.params[p] = (int16_t)retuneDraw(engines::modal::kDesc.params[p]);
+    retuned->watch();
     retuned->prebuild();
     const uint32_t from = HoldClock::ticks();
     retuned->beginBlock();
@@ -1127,6 +1135,18 @@ void passListRun() {
     const uint32_t from = HoldClock::ticks();
     gfx::drawScreen(cv, *holdUi);
     passLongest = (from - HoldClock::ticks()) & 0xFFFFFF;
+}
+// pass.home: the same for HOME, which draws every step of ten lanes, in that song with its Grounds full of locks.
+void passHomeRun() {
+    alignas(8) static uint8_t arena[gfx::kFrameArenaBytes] __attribute__((section(".sdram")));
+    gfx::Canvas cv(arena, sizeof arena);
+    holdUi->keyDown(app::Key::Lane);
+    holdUi->keyUp(app::Key::Lane);
+    holdUi->settle();
+    gfx::drawScreen(cv, *holdUi);
+    const uint32_t from = HoldClock::ticks();
+    gfx::drawScreen(cv, *holdUi);
+    passLongest = holdUi->mode() == app::Mode::Play ? (from - HoldClock::ticks()) & 0xFFFFFF : 0xFFFFFF;   // (another page measured something else)
 }
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 
@@ -1507,6 +1527,7 @@ const Kernel kKernels[] = {
     {"hold.pedal", holdPedalPrepare, holdPedalRun, 1, true, 0, &holdLongest},   // (hold.longest's song, on the same panel)
     {"pass.pedal", [] {}, passPedalRun, 1, true, 0, &passLongest},   // (that song and that hold)
     {"pass.list", [] {}, passListRun, 1, true, 0, &passLongest},
+    {"pass.home", [] {}, passHomeRun, 1, true, 0, &passLongest},
     {"stress.retune", retunePrepare, retuneBlock, kStressRuns, true, kWarm, &retuneTook},
     {"screen.page", pagePrepare, pageBlock, 1, true, 0, &pageTook},
     {"engine.compile", [] {}, [] { compileRun(false); }, 1, true, 0, &compileWorst},

@@ -401,7 +401,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     tp_.due.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (tp_.due.waiting()) tempEarly(end);
     if (tp_.knobs.n && rowOn_ && (performers_.knobs().leaping() || tp_.pstep == 0)) knobsLeap(end);
-    if (performers_.gliding()) performers_.glide(clock_);
+    if (performers_.gliding()) { performers_.glide(clock_); moved(); }   // (the last of a glide too: the next block knows of none)
     if (performers_.knobs().gliding() && running_) knobsGlide(frames);
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
         dropStarts();
@@ -418,7 +418,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         songGone();
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
         if (rowOn_ || tp_.knobs.n || tp_.songKit.on) rowStops();   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
-        if (performers_.gliding()) performers_.glidesEnd();
+        if (performers_.gliding()) { performers_.glidesEnd(); moved(); }
         tp_.energy = ground().rest;
         deliver(end, nowMs);
         clock_ = end;
@@ -1157,6 +1157,7 @@ DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
 #pragma GCC diagnostic push
 #pragma GCC diagnostic error "-Wswitch"
 DBOY_COLD bool Sequencer::landOne(core::Tick t, const core::Landing& l, bool song) {
+    moved();
     if (song && l.kind == core::LandKind::Fill && !rowFill_ && (l.a == FH_NONE || tp_.fillLanded != FH_NONE)) return false;   // a hand has FILL: the song neither takes it nor lets it go
     using K = core::LandKind;
     const auto landed = [&] { probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff); return true; };
@@ -1313,6 +1314,7 @@ DBOY_COLD bool Sequencer::rowKit(core::Tick t, uint8_t kit) {
     SongKitLog& k = tp_.songKit;
     if (kit >= kSlotKitNamed && kit < kSlotKitNamed + cap::kRowKits && (k.missing >> (kit - kSlotKitNamed) & 1)) kit = 0;   // (the card has no kit of that name: the player's own sounds)
     if (kit == k.on || (kit && (kit != k.ready || kitPending(tp_.kit)))) return false;
+    moved();
     performers_.knobs().kitGoes(performers_);
     if (kit) songKitLand(pj_, tp_, kit);
     else songKitHome(pj_, tp_);
@@ -1323,6 +1325,7 @@ DBOY_COLD bool Sequencer::rowKit(core::Tick t, uint8_t kit) {
 }
 // The song leaves the project as it found it: at STOP, at its end, and before it is entered anywhere but by playing on into it.
 DBOY_COLD void Sequencer::rowLeave(core::Tick t) {
+    moved();
     performers_.songGoes(t, lastBarHits_);
     if (rowFill_) landOne(t, core::Landing{core::LandKind::Fill, core::LandGrid::Step, FH_NONE, 0, 0}, true);
 }
@@ -1350,6 +1353,7 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     songDue_ = false;
     SongSwapLog& s = tp_.song;
     if (!s.waits() || !s.other) return;   // (called off since the bar's end)
+    moved();
     rowHome(t);
     tempHome(pj_, tp_.temp);
     tempOver(tp_.temp);
@@ -1359,7 +1363,7 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     s.left = tp_.pat;
     const bool row = s.row;
     s.matches(pj_.loud, s.other->loud);
-    songswap::first(pj_, *s.other, to, row, s.need, s.staged ? s.stage : nullptr);
+    songswap::first(pj_, *s.other, to, row, s.need);
     pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
     performers_.drop();   // (what glided was the other song's)
     soundsLanded_ = true;
@@ -1455,6 +1459,7 @@ DBOY_COLD void Sequencer::ratedStep(int li, int len, int mode, core::TickPos at,
 // block's start instead (at most a block, 0.7 ms, early), so the values are home in the recompose that block's notes play from.
 
 DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
+    moved();
     if (l.v != tp_.temp.cancelled) sink_.keepSounding(tempSoundsMoved(pj_, tp_.temp));
     if (performers_.tempLand(t, l, clock_, running_ ? stepSamples() * cap::kStepsPerBeat : 0)) worlds_.landShadows(t);   // (a shadowed slot hands back from here)
     performers_.tempLanded(l);

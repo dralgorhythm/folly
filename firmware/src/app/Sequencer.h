@@ -368,13 +368,16 @@ class Sequencer {
         else if (e.fx == 1) fxShelf_.release(e.note.ahead);
     }
     void land(core::Tick t, uint32_t place, bool all) { if (tp_.due.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
+    // The song or a landing wrote into the sounds or the effects from inside a block: whoever plays them has to look at all of them (KnobLog::touched), as
+    // the main loop names only what it moved itself.
+    void moved() { tp_.knobs.touched = ~0u; }
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     void songGone();
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport, app/Performers.h plays it; roles are resolved against these counts
     void kitLand(core::Tick t, const core::Landing& l);    // the staged kit lands (app/KitSwap.h)
     void cardsStep(core::Tick t, uint32_t place) {         // a step line: the bar's hit counts roll over; ramps, a spent LIFE lifts on the bar line
         if (place % cap::kStepsPerBar == 0) for (int l = 0; l < kLanes; ++l) { lastBarHits_[l] = barHits_[l]; barHits_[l] = 0; }
-        if (tp_.cards.any()) performers_.cardsMove(t, place, lastBarHits_);           // (most steps: an empty table)
+        if (tp_.cards.any()) { performers_.cardsMove(t, place, lastBarHits_); moved(); }           // (most steps: an empty table)
     }
     __attribute__((always_inline)) void counted(int li) { ++barHits_[li]; }   // a lane's hit sounded (busiest: most hits in the last bar)
     void ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs);   // a lane a card halves or doubles

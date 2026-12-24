@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" href="img/icon.png">
-<title>Install Folly Beta 2</title>
+<title>Install Folly</title>
 <link rel="stylesheet" href="site.css">
 </head>
 <body class="site">
 <a class="skip" href="#top">Skip to the page</a>
 <header id="bar" class="menubar"></header>
 <main id="top" class="wrap">
-  <section class="heading"><h1>Install Beta 2</h1></section>
+  <section class="heading"><h1>Install Folly</h1></section>
   <section class="box">
     <p>The firmware, every preset and wavetable, and these instructions. Your samples are already on your Drumboy's card and are not changed. Read the steps below first.</p>
-    <p class="btns"><a class="btn go" id="download" href="downloads/folly-beta-2-install.zip" download>Download Folly Beta 2</a></p>
+    <p class="btns"><a class="btn go" id="download" href="downloads/folly-1.0-install.zip" download>Download Folly 1.0</a></p>
   </section>
   <section class="box">
     <p>Folly is free firmware for the Randomwaves Drumboy Pro, based on Nemesis by Ulf Sandfrost. It is an independent project, not made by Randomwaves.</p>
-    <p>This is Beta 2, an early test version. It works on the devices it has been tried on, but expect bugs, and things may change in the next version.</p>
+    <p>This is the first release. It has been tried on a few devices, so you may meet a bug that nobody has met yet.</p>
   </section>
   <section class="box warn"><h2 class="box-head">Please read this first</h2>
     <p>Folly is free software, given as it is, with no warranty of any kind. You use it at your own risk. Keep a copy of your SD card: a power cut during a save, or a failing card, can lose data, and installing other firmware on your device is your own choice. The makers accept no liability for lost data or for damage to cards or devices.</p>
@@ -29,7 +29,7 @@
     <p>Using a different card? It must be formatted FAT32, so 32 GB or smaller is simplest, and it must hold a copy of everything on your Drumboy&#x27;s own card. Cards bigger than 32 GB usually come as exFAT, which the Drumboy cannot read.</p>
   </section>
   <section class="box"><h2 class="box-head">What is in this package</h2>
-    <ul class="steps"><li>Drumboy_Pro_Fw_Folly_B2.bin: the firmware</li><li>FOLLY: a folder with the presets, wavetables, kits, phrases, pictures and samples</li><li>INSTALL.txt: this text</li><li>LICENSES.txt: the disclaimer and the licences</li><li>COPYING.txt: the GNU General Public License</li></ul>
+    <ul class="steps"><li>Drumboy_Pro_Fw_Folly_1_0.bin: the firmware</li><li>FOLLY: a folder with the presets, wavetables, kits, phrases, pictures and samples</li><li>INSTALL.txt: this text</li><li>LICENSES.txt: the disclaimer and the licences</li><li>COPYING.txt: the GNU General Public License</li></ul>
   </section>
   <section class="box"><h2 class="box-head">Installing on Windows</h2>
     <ol class="steps"><li>Switch the Drumboy off and take out the card. Put the card in your computer. If Windows offers to scan, fix or format the card, say no.</li><li>Make a backup. Open the card in File Explorer, select everything, and copy it to a new folder on your computer. Do not skip this.</li><li>Right-click the Folly zip file and choose Extract All. Work from the extracted folder, not from inside the zip.</li><li>If the card already has a FOLLY folder, from an earlier version, delete it. Delete only that one, and never MY FOLLY: MY FOLLY, Sample and PHRASES hold your own work.</li><li>Copy the .bin file and the FOLLY folder to the top level of the card, next to the Sample and System folders. Do not put them inside another folder.</li><li>In File Explorer, right-click the card and choose Eject. Wait until it says it is safe, then take the card out.</li></ol>
@@ -39,17 +39,15 @@
     <p>macOS leaves small hidden files on the card, with names starting with &quot;._&quot;. They are harmless, and the Drumboy ignores them.</p>
   </section>
   <section class="box"><h2 class="box-head">Finishing the install, on both</h2>
-    <ol class="steps"><li>Put the card in the Drumboy and switch it on.</li><li>Wait about 20 seconds. The Drumboy&#x27;s own installer runs first: a green box says UPDATING FIRMWARE, with V1.01 under it (the file&#x27;s own number, not the Folly version), and then FIRMWARE UPDATED. Do not switch off during this step.</li><li>The word FOLLY appears, and then the sequencer screen.</li><li>The installer empties System/Firmware and moves the .bin file into it, so it only installs once. That deletes the original firmware file from the card, which is one more reason to keep your backup.</li></ol>
+    <ol class="steps"><li>Put the card in the Drumboy and switch it on.</li><li>Wait about 20 seconds. The Drumboy&#x27;s own installer runs first: a green box says UPDATING FIRMWARE, with V1.01 under it (the file&#x27;s own number, not the Folly version), and then FIRMWARE UPDATED. Do not switch off during this step.</li><li>The word FOLLY appears, and then the Home page.</li><li>The installer empties System/Firmware and moves the .bin file into it, so it only installs once. That deletes the original firmware file from the card, which is one more reason to keep your backup.</li></ol>
   </section>
   <section class="box"><h2 class="box-head">The first save</h2>
-    <p>Starting up does not write to the card, with one exception: if a power cut stopped a preset being replaced, the next start finishes that first. The first start with new sounds on the card takes a few seconds longer. When you leave Folly alone for a moment after it, it writes itself a list of them, and the next start is quick again. The first time you save after switching on, Folly reads through the whole card to check that it is safe to write to. That takes some seconds, and longer on a full card. The sound keeps playing.</p>
+    <p>Starting up does not write to the card, with one exception: if a power cut stopped a preset being replaced, the next start finishes that first. The first start with new sounds on the card takes a few seconds longer. When you leave Folly alone for a moment after it, it writes itself a list of them, and the next start is quick again. Each time you switch on, Folly reads through the whole card while you play, to check that it is safe to write to. If you save before it is done, the save waits for the rest: some seconds, and longer on a full card. The sound keeps playing.</p>
     <p>If a save says the card has a problem, Folly has found damage and will not write to the card. It still plays. Put the card in a computer and run a disk check (Windows: right-click the card, Properties, Tools, Check. macOS: Disk Utility, First Aid). Folly never repairs a card itself.</p>
   </section>
   <section class="box"><h2 class="box-head">Updating to a new version</h2>
     <p>The same steps as installing: make a backup, delete the FOLLY folder on the card, copy the new .bin file and the new FOLLY folder, eject and switch on.</p>
     <p>Your songs, your sounds and your settings are in MY FOLLY, your takes and samples in Sample, your phrases in PHRASES. Folly&#x27;s own files are all in FOLLY, and an update touches nothing else.</p>
-    <p>MY FOLLY was called CATHODE in earlier versions. Folly renames it by itself the first time it starts with your card, songs and all. An earlier version looks for the old name: to go back to one, name the folder CATHODE again on your computer.</p>
-    <p>If your card is from before there was a FOLLY folder, the presets, kits, pictures and phrases of that version are still in MY FOLLY and PHRASES/FACTORY, and its samples in Sample. Leave them, because they are mixed with files of yours. Folly uses the new version of each. A built-in sound that you saved over on the Drumboy stays yours.</p>
     <p>If you replaced one of Folly&#x27;s kits or samples with a file of your own by the same name, from a computer, you will hear Folly&#x27;s again. Give your file another name.</p>
   </section>
   <section class="box"><h2 class="box-head">Going back to the original firmware</h2>

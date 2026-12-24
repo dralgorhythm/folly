@@ -192,6 +192,46 @@ void keepCase() {
     CHECK(!same(from(a.hits, 3 * play::kTicksPerBar), from(u.hits, 3 * play::kTicksPerBar)), "keep: the tweaked world plays on");
 }
 
+// A knob turned between the release and its landing (#1627): it stays where the hand left it, a world's too, and the ones nobody touched go home.
+// `again`: TEMP is pressed once more before the line and let go a beat later: the turn stays the song's, and what TEMP still holds goes home.
+void lateTurnCase(uint8_t release, bool again) {
+    const Case c{again ? "late turn, pressed again" : "late turn", release, app::TEMP_LAND_BAR, again, false};
+    std::string err;
+    play::Script s;
+    CHECK(play::parseScript(script(true, c), c.name, s, err), "%s", err.c_str());
+    play::Runner r(s);
+    r.pj->tempRelease = (uint8_t)(1 - release);
+    r.pj->tempLand = c.land;
+    app::WorldSetup& w = r.pj->grounds[0].worlds[kSlotA];
+    app::Sound& so = r.pj->sounds[3];
+    so.movers[0].source = app::moverWorld(0, 0);
+    so.movers[0].depth = 200;
+    so.movers[1].source = app::moverWorld(0, 0);
+    so.movers[1].depth = 150;
+    int16_t& level = so.colour[engines::colour::LEVEL];
+    int16_t& drive = so.colour[engines::colour::DRIVE];
+    const int driveHome = drive, mischiefHome = w.mischief;
+    const uint32_t press = play::blockAt(2 * play::kTicksPerBar, 0, 0, r.pj->bpm) + 2;
+    uint32_t b = 0;
+    bool turned = false;
+    r.around = [&](play::Runner& rr, const std::function<void()>& work) {
+        work();
+        app::Temp& temp = rr.ui->temp();
+        if (b++ == press) {
+            const app::Temp::Edit e = temp.edit(*rr.pj, 0, [&] { w.knobs[0] = 33; w.mischief = 90; level = -300; drive = 700; so.movers[0].depth = -800; so.movers[1].depth = 900; });
+            CHECK(e == app::Temp::Taken, "%s: the edit is TEMP's", c.name);
+        }
+        if (!turned && rr.tp.temp.posted && !rr.tp.temp.held && app::tempPending(rr.tp.temp)) {   // let go, and the bar line is still to come
+            turned = true;
+            CHECK(temp.edit(*rr.pj, 0, [&] { level = -200; so.movers[0].depth = -500; w.knobs[0] = 44; }) == app::Temp::Off, "%s: the late turn is not TEMP's", c.name);
+        }
+    };
+    r.run(s);
+    CHECK(turned && !app::tempPending(r.tp.temp), "%s: it was turned while the release waited, and that has landed", c.name);
+    CHECK(level == -200 && so.movers[0].depth == -500 && w.knobs[0] == 44, "%s: turned after TEMP, they stay (%d, %d, %d)", c.name, level, so.movers[0].depth, w.knobs[0]);
+    CHECK(drive == driveHome && so.movers[1].depth == 150 && w.mischief == mischiefHome, "%s: the others are home (%d, %d, %d)", c.name, drive, so.movers[1].depth, w.mischief);
+}
+
 // Stopped: the release puts everything home at once, in the main loop.
 void stoppedCase() {
     play::Script s;
@@ -291,6 +331,7 @@ int main() {
     ok &= feelThree(Case{"punch-bar", app::TEMP_PUNCH, app::TEMP_LAND_BAR}, nextBar);
     // pressed again before the landing: the hold goes on, and only the second release lands (a beat later)
     ok &= feelThree(Case{"re-press", app::TEMP_PUNCH, app::TEMP_LAND_16TH, true}, ((release + play::kTicksPerBeat) / play::kTicksPerStep + 1) * play::kTicksPerStep);
+    for (const uint8_t release : {app::TEMP_PUNCH, app::TEMP_GLIDE}) for (const bool again : {false, true}) lateTurnCase(release, again);
     keepCase();
     stoppedCase();
     printf("feel 3 %s\n", ok ? "pass" : "fail");

@@ -25,8 +25,8 @@ private, and LICENSES.txt, the manual and the credits page point there for the s
 | ATTIC sample pack (VCSL, Versilian Community Sample Library) | CC0 1.0 | nothing owed; `CREDITS.TXT` names the upstream commit and each file's source anyway (`tools/sample_pack.py` refuses NC, ND, private or stock files) |
 | SHED sample pack: breaks, foley, voices (`tools/sample_make.py`) | made here from VCSL (CC0 1.0), ESC-10 (CC BY 3.0; only its clips that are CC0 on Freesound) and Speech Commands v0.02 (CC BY 4.0) | credit and a note of the changes: `CREDITS.TXT` in the pack, `THIRD_PARTY_NOTICES.md` and the credits page. The rest of ESC-50 is CC BY-NC and is not used |
 | PORCH sample pack: instruments that play notes (VCSL) | CC0 1.0 | nothing owed; `CREDITS.TXT` names the upstream commit and each file's source |
-| VAULT and BARN sample packs: machine drums; dusty drums and breaks (`tools/sample_make.py`) | made here from recordings that are all CC0 1.0 | nothing owed; `CREDITS.TXT` names every collection, commit and file |
-| LOFT and HAZE sample packs: basses, chords, gongs, hand drums; pads and beds | CC0 1.0, and jRhodes3d by Jeffrey Learman (CC BY 4.0) | credit with the link its author asks for, and a note of the changes: each pack's `CREDITS.TXT`, `THIRD_PARTY_NOTICES.md` and the credits page |
+| VAULT and BARN sample packs: machine drums, and five played breaks; dusty drums and breaks, one of them played (`tools/sample_make.py`) | made here from recordings that are all CC0 1.0; the performances of VAULT's five breaks and BARN's Loom Hands 110 are from the Groove MIDI Dataset, CC BY 4.0 | the credit to the Groove MIDI Dataset; `CREDITS.TXT` names every collection, commit and file |
+| LOFT and HAZE sample packs: basses, chords, gongs, hand drums; pads and beds, and a played break | CC0 1.0, jRhodes3d by Jeffrey Learman (CC BY 4.0), and the performance of HAZE's Hill Hands 112 from the Groove MIDI Dataset (CC BY 4.0) | credit with the link its author asks for, and a note of the changes: each pack's `CREDITS.TXT`, `THIRD_PARTY_NOTICES.md` and the credits page |
 | PIT sample pack: punk drums, amped guitars and basses, a crowd, strings, and the band's takes (`tools/sample_make.py`) | made here from Karoryfer Samples and VSCO 2 CE (CC0 1.0), the Groove MIDI Dataset v1.0.0 and Speech Commands v0.02 (CC BY 4.0) | credit and a note of the changes for the drummers and the crowd: `CREDITS.TXT` in the pack, `THIRD_PARTY_NOTICES.md` and the credits page |
 | Free samples looked at and left out | Dirt-Samples, drum_sklad, free-drum-samples (origin unclear, or kits copied from commercial machines); AVL drum kits (CC BY-SA) | do not use: a free download is not a licence to pass it on |
 | Stock samples on the user's card, stock firmware binaries | Randomwaves, not ours | never redistribute (the installer leaves `/Sample` alone; keep stock `.bin` files out of release packages) |
@@ -84,6 +84,5 @@ So "a modified version of Nemesis" and "based on Nemesis" stay the true credit, 
 ## Open
 
 - The repository is private (b1).
-- `codec/Dac.*` and `codec/SGTL5000.h`, nearly all Randomwaves', have no header that names MIT.
 - The stock MIT row in `THIRD_PARTY_NOTICES.md` names five files and is vague about the rest of `board` and `platform`.
 - Stellarium licenses its cultures as "CC BY-SA" without a version, and we publish the pack as 4.0. Low risk: BY-SA permits a later version.

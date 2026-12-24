@@ -17,13 +17,16 @@ StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
     if (!(g.locked[lane] >> i & 1)) return v;   // (most steps have no lock, and to look for one is seven searches: HOME and DECK draw every step of ten lanes)
     int first = 0;
     const int n = findLocks(g, pos, &first);
-    for (int j = 0; j < n; ++j) if (g.locks[first + j].key < kLockStep) ++v.nLocks;
-    v.chord = clampi(lockValue(g, pos, lockKeyOfStep(LS_CHORD), 0), 0, kChordCount - 1);
-    v.inv = lockValue(g, pos, lockKeyOfStep(LS_INV), 0);
-    v.spread = lockValue(g, pos, lockKeyOfStep(LS_SPREAD), 0);
-    v.strum = lockValue(g, pos, lockKeyOfStep(LS_STRUM), 0);
-    v.smpOwn = smp ? lockValue(g, pos, Panel::kSampleKey, -1) : -1;
-    v.slice = smp ? lockValue(g, pos, (uint8_t)(lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE), 0) : 0;
+    const int slice = lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE;
+    for (const StepLock *l = g.locks + first, *end = l + n; l < end; ++l) {   // (one walk over them: a search for each was a third of HOME in a song full of locks)
+        if (l->key < kLockStep) ++v.nLocks;
+        if (l->key == lockKeyOfStep(LS_CHORD)) v.chord = clampi(l->value, 0, kChordCount - 1);
+        else if (l->key == lockKeyOfStep(LS_INV)) v.inv = l->value;
+        else if (l->key == lockKeyOfStep(LS_SPREAD)) v.spread = l->value;
+        else if (l->key == lockKeyOfStep(LS_STRUM)) v.strum = l->value;
+        else if (smp && l->key == Panel::kSampleKey) v.smpOwn = l->value;
+        else if (smp && l->key == slice) v.slice = l->value;
+    }
     return v;
 }
 bool samplerOf(const Project& pj, int lane) { return pj.sounds[lane].engine == core::unit::Sampler; }

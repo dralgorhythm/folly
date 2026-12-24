@@ -1,0 +1,8 @@
+# New major versions of the actions the workflows use, in one pull request a month. Nothing told us when v4 fell behind: it ran on a Node that GitHub had removed.
+# The compilers are not here. They change sound, speed or size, so each is moved by hand with its numbers (tools/ci_emsdk.sh, tools/arm_check.py).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
