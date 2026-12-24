@@ -232,8 +232,8 @@ if(DBOY_AUDIO_AHEAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AUDIO_AHEAD=1)
 endif()
 # The load control spends that spare block too: it judges the average, not the one heaviest block, and so gives up fewer effects. See audio/AheadLoad.h.
-option(DBOY_AHEAD_LOAD "The load control spends the block made ahead; needs DBOY_AUDIO_AHEAD (staged: not yet timed on the board)" OFF)
-if(DBOY_AHEAD_LOAD)
+option(DBOY_AHEAD_LOAD "The load control spends the block made ahead; needs DBOY_AUDIO_AHEAD" ON)
+if(DBOY_AHEAD_LOAD AND DBOY_AUDIO_AHEAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AHEAD_LOAD=1)
 endif()
 
