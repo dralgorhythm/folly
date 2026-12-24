@@ -14,6 +14,7 @@
 #include "app/Theory.h"
 #include "core/Capacity.h"
 #include "core/capacity/Movers.h"
+#include "core/capacity/Starters.h"
 #include "fx/lane/Slots.h"
 #include "core/Id.h"
 #include "core/Landing.h"

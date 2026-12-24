@@ -19,6 +19,7 @@
 
 namespace board {
 
+constexpr const char* kHandsHome = "_HANDS";   // (a song's path has room for ten letters)
 constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
 constexpr const char* kCardBuild = DBOY_CARD_BUILD;   // "A" to "E": the builds after the first on a card that compares them. They wait in _next; the session before installs each
 #if DBOY_PACKED_PANEL
@@ -56,7 +57,7 @@ enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxF
                           FxFullLite = 7 };   // K6: the full mix with the amp held at LITE (FxSection::setAmpLiteProbe), for LITE's cost beside the full amp's
 
 // The parts a run plays one after another (board/SessionParts.h); the run ends with the last
-enum class SessionParts : uint8_t { None, Songs, Chords, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Reverbs, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine };
+enum class SessionParts : uint8_t { None, Songs, Chords, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Reverbs, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine, Random };
 
 struct SessionRun {
     const char* name;
@@ -68,6 +69,7 @@ struct SessionRun {
     uint16_t passUs = 0;   // the display's time per main-loop pass (gLcdPassUs; 0 = a frame in one pass)
     uint8_t fx = FxPlain;  // SessionFx, the stress scenes only
     SessionParts parts = SessionParts::None;
+    uint8_t first = 0;     // Random only: the seed of its first part
 };
 
 // Where NEMRUN.TXT says the session stands. A run that is named as running did not finish: it is skipped (a hang comes back every time), but for a
@@ -94,6 +96,7 @@ bool sessionMemoryTest();
 // After the card is mounted. Returns the run to play now, or nullptr (no session, or it is done: `done` says which). May not return:
 // a run that needs another clock restarts the board into it.
 const SessionRun* sessionBegin(int& index, int& count, bool& done);
+void sessionHome();                        // once the card is mounted, before anything reads it: a run that plays at random has a folder of its own for its songs (kHandsHome)
 bool sessionActive();                      // NEMRUN.TXT names a session, going on or done (after sessionBegin)
 bool writeDiag(const char* text, size_t n);   // NEMDIAG.TXT, and nothing else writes it: in a session at the end, after its runs' blocks; without one it
 void diagKeeps();   // from here on writeDiag adds to the file, as in a session

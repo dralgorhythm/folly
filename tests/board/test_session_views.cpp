@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "app/ScreenStates.h"
+#include "app/ProjectFile.h"
 #include "engines/Grain.h"
 #include "engines/Modal.h"
 #include "worlds/Registry.h"
@@ -94,6 +95,50 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     check(t.done() && (int)out.size() == board::PartTour::count(kind), "every part ends");
     for (const PartSeen& p : out) check(p.playing || p.name == "ROUND", p.name + " still plays at its end");
     return out;
+}
+
+// The hands at random (board/RandomHands.h), a card's whole hour: they get to the pages, the songs and the knock, the song stays whole, nothing
+// stays held, and the same seed does the same again.
+static void hands() {
+    std::map<int, int> places;
+    std::map<std::string, int> songs;
+    int knocks = 0, finds = 0, takes = 0, playing = 0, looks = 0;
+    std::vector<uint32_t> did[3];   // count-ok: played twice, and the others
+    std::string last[3];            // count-ok: played twice, and the others
+    constexpr int kRuns = 6, kFirst[] = {20, 20, 0, 10, 30, 40, 50};   // count-ok: K16's runs, one of them twice
+    for (int run = 0; run < kRuns + 1; ++run) {
+        Rig r;
+        r.ui->startedOn({kDemoRow, 0});
+        r.key(Key::Play);
+        board::PartTour t(board::PartTour::Random, kFirst[run]);
+        for (int i = 0; i < 1000000 && !t.done(); ++i) {
+            if (r.tp.playing) r.play(8); else { r.sv.now += 21; r.ui->tick(); }
+            const bool over = t.step(*r.ui, *r.pj, r.tp, r.sv.now);
+            ++looks;
+            playing += r.tp.playing != 0;
+            ++places[(int)r.ui->place()];
+            ++songs[r.pj->name];
+            knocks += r.ui->onKnock();
+            finds += r.ui->onFinds();
+            takes += r.ui->recOn();
+            if (over) {
+                check(std::string(t.name()) == "HANDS " + std::to_string(kFirst[run] + t.at()), std::string(t.name()) + " says its seed");
+                check(!r.ui->shift() && !r.tp.fill, std::string(t.name()) + " leaves no key down");
+                static Project was;
+                was = *r.pj;
+                sanitize(*r.pj);
+                check(memcmp((const void*)&was, (const void*)r.pj, sizeof(Project)) == 0, std::string(t.name()) + " leaves the song whole");
+                did[std::min(run, 2)].push_back(t.presses());
+            }
+        }
+        last[std::min(run, 2)] = r.pj->name;
+        check(t.done(), "every part ends");
+    }
+    check(did[0] == did[1] && last[0] == last[1], "the same seeds, the same hands");
+    printf("hands: %zu places, %zu songs, knock %d, FINDS %d, takes %d, playing %d of %d, %u presses and turns in the first minute\n", places.size(), songs.size(), knocks, finds, takes, playing, looks, did[0].empty() ? 0 : did[0][0]);
+    check(places.size() >= 12 && songs.size() >= 5, "they get to the pages and to other songs");   // count-ok: of 15 places
+    check(knocks && finds && takes, "to the knock, to FINDS and to a take");
+    check(playing > looks / 2, "and the song mostly plays");
 }
 
 int main() {
@@ -275,6 +320,7 @@ int main() {
         }
         check(seen == worlds::places(), "every world");
     }
+    hands();
     printf("%d checks, %d failed\n", checks, bad);
     return bad != 0;
 }

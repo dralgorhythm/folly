@@ -1,5 +1,7 @@
 #include "board/SessionParts.h"
 
+#include <stdio.h>
+
 #include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/Theory.h"
@@ -472,12 +474,30 @@ fx::lane::Settings slotLoad(int part, int lane) {
     return s;
 }
 
-int PartTour::count(Kind k) { return kLists[k].n; }
-const char* PartTour::name() const { return at_ < 0 || done() ? "" : kLists[kind_].part[at_].name; }
+int PartTour::count(Kind k) { return k == Random ? kRandomParts : kLists[k].n; }
+const char* PartTour::name() const { return at_ < 0 || done() ? "" : kind_ == Random ? name_ : kLists[kind_].part[at_].name; }
+
+bool PartTour::random(app::Ui& ui, app::Transport& tp, uint32_t now) {
+    if (ended_) {
+        ended_ = false;
+        if (++at_ >= kRandomParts) return false;
+        snprintf(name_, sizeof(name_), "HANDS %d", first_ + at_);
+        hands_ = RandomHands((uint32_t)(first_ + at_));
+        started_ = true;
+        from_ = now;
+        steps_ = 0;
+        return false;
+    }
+    if (now - from_ >= (uint32_t)steps_ * RandomHands::kEveryMs) { ++steps_; hands_.step(ui, tp); }
+    ended_ = now - from_ >= kRandomSecs * 1000u;
+    if (ended_) hands_.letGo(ui);
+    return ended_;
+}
 
 bool PartTour::step(app::Ui& ui, app::Project& pj, app::Transport& tp, uint32_t now) {
     started_ = false;
     if (done()) return false;
+    if (kind_ == Random) return random(ui, tp, now);
     Panel p{ui, pj, tp};
     if (ended_) {
         ended_ = false;

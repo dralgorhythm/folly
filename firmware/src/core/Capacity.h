@@ -43,12 +43,6 @@ constexpr int kCardFx         = 3;     // effects on one card (app/Cards.h): the
 constexpr int kPhraseSteps    = 64;    // the longest phrase (design section 15): a lane's worth of steps, kMaxSteps
 constexpr int kProjectPhrases = 16;    // phrases a project holds (app/Model.h Project::phrases, F01): what its lanes play, embedded so it plays without the card (528 B each)
 constexpr int kOwnPhrases     = 8;     // of those, the most made from the player's own steps (they stay while no lane plays them, so half the table is left to scroll with)
-constexpr int kStagedStarters = 0      // the Starters that come with a staged option (content/staged):
-#if DBOY_BOW
-    + 1   // FERRY REEL
-#endif
-    ;
-constexpr int kStarters       = 33 + kStagedStarters;   // the deck's Starters (app/Starters.h): a row each on PROJECTS, after DEMO
 constexpr int kRowSlots       = 32;    // slots in the song row (app/Model.h Project::row): a Ground and how many times (4 B each)
 constexpr int kRowKits        = 8;     // kits of the card's and the player's own one song row names (Project::rowKits, 16 B each; a bit each in SongKitLog::missing)
 constexpr int kRowEvents      = 128;   // changes the song row holds, placed in its slots (Project::rowEvents; 10 B each)
