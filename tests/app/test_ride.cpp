@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "ScreenStates.h"
+#include "app/Print.h"
 #include "worlds/Registry.h"
 
 static int checks = 0, fails = 0;
@@ -13,12 +14,13 @@ static int checks = 0, fails = 0;
 namespace {
 int gAsked = 0;
 bool gPlain = false;
+uint8_t gFlags = 0;
 void reset(void*, uint32_t, const uint8_t*) {}
 void tick(void*, const worlds::WorldIn&, worlds::WorldOut&) {}
 uint8_t ride(const void*, const worlds::WorldIn& in) {
     ++gAsked;
-    const int step = (int)(in.tick / cap::kTicksPerStep % worlds::kRideSteps);
-    return (uint8_t)(gPlain ? step : worlds::kRideSteps - 1 - step);
+    const int w = (int)(in.tick / cap::kTicksPerStep % worlds::kRideSteps);   // (the tests that turn the order play two bars from PLAY, so this is the window's own place)
+    return (uint8_t)(gPlain ? 0 : (((worlds::kRideSteps - 1 - 2 * w) & worlds::kRideStep) | gFlags));   // how far round from the clock's step: 0 as written, or to its mirror
 }
 worlds::WorldDesc yard() {
     worlds::WorldDesc d = {997, "Yard", {{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}}, 0, {}, {}, 1, reset, tick, nullptr};
@@ -35,11 +37,11 @@ struct Notes : NoteSink {
 };
 
 // Two bars of lane 0 and lane 1: every step on, each with a note of its own (lane 0) or only the even ones (lane 1)
-std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0) {
+std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0, int bars = 2) {
     static Project pj;
     makeNewProject(pj);
     Ground& g = pj.grounds[0];
-    g.bars = 2;
+    g.bars = (uint8_t)bars;
     for (int li = 0; li < 2; ++li) {
         g.lanes[li].source = SRC_STEPS;
         g.lanes[li].len = (uint8_t)len;
@@ -59,12 +61,12 @@ std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0) {
     const std::unique_ptr<Sequencer> seq(new Sequencer(pj, *tp, out));
     tp->pat = 0;
     tp->playing = 1;
-    for (int b = 0; b < 200000 && tp->playing && tp->gstep < 2 * cap::kStepsPerBar; ++b) seq->process(64, (uint32_t)b);
+    for (int b = 0; b < 200000 && tp->playing && tp->gstep < (bars == 2 ? 2 : 2 * bars) * cap::kStepsPerBar; ++b) seq->process(64, (uint32_t)b);
     return out.all;
 }
-std::vector<int> pitches(const std::vector<Heard>& h, int lane) {
+std::vector<int> pitches(const std::vector<Heard>& h, int lane, int bars = 2) {
     std::vector<int> p;
-    for (const Heard& x : h) if (x.lane == lane && x.tick < (core::Tick)(2 * cap::kStepsPerBar * cap::kTicksPerStep)) p.push_back(x.pitch);
+    for (const Heard& x : h) if (x.lane == lane && x.tick < (core::Tick)(bars * cap::kStepsPerBar * cap::kTicksPerStep)) p.push_back(x.pitch);
     return p;
 }
 std::vector<core::Tick> ticks(const std::vector<Heard>& h, int lane) {
@@ -121,6 +123,37 @@ int main() {
     int led = 0;
     for (const Heard& x : early) if (x.lane == 0 && x.tick % cap::kTicksPerStep) ++led;
     CHECK(led > 0, "... and they still start before their lines (%d do)", led);
+
+    // a world that sends everything home is the lane as written in a Ground of any length, over two rounds, whatever the lane's length
+    gPlain = true;
+    for (int bars : {1, 3}) for (int len : {12, 32, 48, 64}) {
+        const std::vector<int> a = pitches(play(0, false, len, 0, bars), 0, 2 * bars), b = pitches(play(1, true, len, 0, bars), 0, 2 * bars);
+        CHECK(!a.empty() && a == b, "all home in a Ground of %d bars, a lane of %d steps: as written (%d hits, %d)", bars, len, (int)a.size(), (int)b.size());
+    }
+    // a flag beside the order does not turn the order off
+    gPlain = false;
+    gFlags = worlds::kRideHeld | worlds::kRideBack | worlds::kRideTwice;
+    const std::vector<int> flagged = pitches(play(1, true), 0);
+    gFlags = 0;
+    CHECK(flagged == now, "an answer with its flags set still rides");
+
+    // a turn of SPEED leaves RIDE alone; PRINT writes the order down and ends the ride
+    {
+        LaneHead h{};
+        setRide(h, 2);
+        setStepRate(h, PR_HALF);
+        CHECK(rideOf(h) == 2 && stepRate(h) == PR_HALF, "SPEED keeps RIDE (%d) and RIDE keeps SPEED (%d)", rideOf(h), stepRate(h));
+        setPhraseRate(h, PR_DOUBLE);
+        CHECK(rideOf(h) == 2 && stepRate(h) == PR_HALF && phraseRate(h) == PR_DOUBLE, "... and a phrase's rate keeps both");
+        static Project pj;
+        makeNewProject(pj);
+        setRide(pj.grounds[0].lanes[0], 1);
+        static PrintPlan plan;
+        plan = PrintPlan{};
+        plan.len = 16;
+        applyPrint(pj.grounds[0], 0, plan, nullptr, 0);
+        CHECK(rideOf(pj.grounds[0].lanes[0]) == 0, "a printed lane rides no more");
+    }
 
     worlds::lend(nullptr);
     printf("ride: %d checks, %d failed\n", checks, fails);

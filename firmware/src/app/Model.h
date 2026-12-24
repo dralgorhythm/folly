@@ -257,13 +257,14 @@ constexpr int kRideAt = 4;   // count-ok: the bits the two rates have
 inline uint8_t rideOf(const LaneHead& h) { return (uint8_t)(h.rates >> kRideAt & 3); }
 inline void setRide(LaneHead& h, int slot) { h.rates = (uint8_t)((h.rates & ((1u << kRideAt) - 1u)) | slot << kRideAt); }
 inline uint8_t stepRate(const LaneHead& h) { return (uint8_t)(h.rates >> kOwnRateAt & kRatesMask); }   // SPEED as it is set, whatever the lane plays now
+inline void setStepRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~(kRatesMask << kOwnRateAt)) | r << kOwnRateAt); }   // (a turn of SPEED leaves RIDE alone)
 #else
+inline void setStepRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & kRatesMask) | r << kOwnRateAt); }
 inline uint8_t stepRate(const LaneHead& h) { return (uint8_t)(h.rates >> kOwnRateAt); }   // SPEED as it is set, whatever the lane plays now
 #endif
 inline uint8_t phraseRate(const LaneHead& h) { return h.rates & kRatesMask; }
 inline uint8_t ownRate(const LaneHead& h) { return h.source <= SRC_EUCLID ? stepRate(h) : (uint8_t)PR_NORMAL; }   // SPEED as it is heard: a lane that plays its own steps
 inline void setPhraseRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~kRatesMask) | r); }
-inline void setStepRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & kRatesMask) | r << kOwnRateAt); }
 
 // SPEED: where a lane that plays its own steps at `rate` is on step line `place` of pass `pass` of a Ground `len` steps long. HALF plays what it would
 // play in one pass over two, and DOUBLE plays two passes in one, so the lane stays in step with the Ground whatever its LENGTH. `k`: 0 on the line, 1

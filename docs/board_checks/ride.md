@@ -6,4 +6,4 @@
 
 **Pass:** The lane plays its own steps in the world's order with no hit doubled or lost, the other lanes as before, `overruns` as before, and `seq.step`'s worst block within its row.
 
-Before it is on, three things in the code are settled, each with its test: a build without RIDE reads the two bits RIDE keeps in a lane's `rates` as part of SPEED (`app/Model.h`); a card that changes a lane's SPEED puts the lane's `rates` back without them (`app/Cards.cpp`); and the host does not yet act on `kRideBack`, `kRideTwice` or `kRideHeld` (`worlds/World.h`).
+Before it is on, four things in the code are settled, each with its test: a build without RIDE reads the two bits RIDE keeps in a lane's `rates` as part of SPEED (`app/Model.h`); a card that changes a lane's SPEED puts the lane's `rates` back without them (`app/Cards.cpp`); FILL's roll looks for the bar's last hit along the clock's steps, so a riding lane can roll on another hit (it should use the phrase rule, the bar's last step); and the host does not yet act on `kRideBack`, `kRideTwice` or `kRideHeld` (`worlds/World.h`).

@@ -227,6 +227,9 @@ class Maker {
         h.source = SRC_STEPS;
         h.euK = h.euR = 0;
         setStepRate(h, PR_NORMAL);   // (its hits are read as they were heard, on the Ground's own steps)
+#if DBOY_RIDE
+        setRide(h, 0);   // (and so is the order it rode)
+#endif
         clearLaneLocks(b_, l);
         for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(b_, l, i), h.gate);
     }

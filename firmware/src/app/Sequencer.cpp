@@ -544,8 +544,8 @@ void Sequencer::step(uint32_t nowMs) {
     const Ground& gr = ground();   // model: the playing Ground, read once a step (its lanes' lengths, the offsets)
 #if DBOY_RIDE
     for (int s = 0; s < cap::kWorldSlots; ++s) {   // (asked afresh on every line: what was asked a step ahead may have changed, and a step read early is not read again)
-        ride_[s][0] = (int8_t)worlds_.ride(s, tick);
-        ride_[s][1] = (int8_t)worlds_.ride(s, tick + cap::kTicksPerStep);
+        ride_[s][0] = worlds_.ride(s, tick);
+        ride_[s][1] = worlds_.ride(s, tick + cap::kTicksPerStep);
     }
 #endif
     gr_ = &gr;   // (playStep reads it too)

@@ -45,6 +45,7 @@
 //  a. `ride` is pure and integer, proposes no hits, and is called from the audio interrupt with in.heard null.
 //  b. It is asked for a step before the tick that starts it has run, and a step ahead of that: whatever decides step s is in the state by the
 //     last tick of step s - 2. It may answer otherwise when asked again on the line: a step the host read early is not read again.
+//     The host asks only a slot that runs the playing Ground's world, so the first two steps after a world starts are read as written.
 //  c. Its slot runs with no lead (QUANTIZE has no say): a state ahead of the transport cannot name the next step.
 //  d. Rule 4 holds: with mischief 0 the answer is a function of (state, knobs, tick).
 #pragma once
@@ -164,9 +165,9 @@ struct WorldDesc {
 #endif
 };
 
-// What `ride` answers. The plain order is the step's own place in the two bars and no flag.
-constexpr int     kRideSteps = 2 * cap::kStepsPerBar;   // the window: the lane's current two bars
-constexpr uint8_t kRideStep  = 0x1f;   // the step to read, 0 .. kRideSteps-1 of that window
+// What `ride` answers. 0 is the lane as written: a world needs no place to count from, and one that sends everything home is right in a Ground of any length.
+constexpr int     kRideSteps = 2 * cap::kStepsPerBar;   // the window: the Ground's current two bars
+constexpr uint8_t kRideStep  = 0x1f;   // how far round that window from the clock's own step the step to read is, 0 .. kRideSteps-1
 constexpr uint8_t kRideBack  = 0x20;   // a sampler plays it backwards (the host does not act on it yet)
 constexpr uint8_t kRideTwice = 0x40;   // it plays again half a step later (not yet)
 constexpr uint8_t kRideHeld  = 0x80;   // nothing on that step: the first set step of its beat instead (not yet)
