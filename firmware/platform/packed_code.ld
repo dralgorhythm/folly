@@ -34,7 +34,7 @@
     */src/storage/CardCheck.cpp.*(.text .text.*)
     /* A song's or a kit's file, written and read: only Card.cpp and the bench sessions ask for it. */
     */src/app/ProjectFile.cpp.*(.text .text.*)
-    /* From here on: not played on a card yet. K12 answers for it by the card's times (docs/board_checks/packed-more.md, which has the way back).
+    /* From here on: the card's files. Passed on K12. The way back: delete these lines, and the code is in flash again.
        Next to none of it (12 B) runs while the audio is held. The card's files: the main loop reads and writes them. The driver under them (FATFS/Target,
        ST's HAL) stays: its interrupts call it. */
     */src/board/Card.cpp.*(.text .text.*)
@@ -55,7 +55,7 @@
     */src/fx/FxSection.cpp.*(.text._ZN2fx9FxSection4init*)
     */Oversampler.cpp.*(.text._ZN7nemesis3dsp11Oversampler7prepare*)
     */src/board/Diag.cpp.*(.text._ZN5board10formatDiag* .text._ZN5board8showDiag* .text._ZN5board10knobReport* .text._ZN5board13writeDiagFile*)
-    /* What a page's knobs say, and what one press or the start-up runs. The card after K12 answers for it (the same file). Not Undo.cpp, Starters.cpp, Take.cpp or CardTable::trade:
+    /* What a page's knobs say, and what one press or the start-up runs. Passed on K12. Not Undo.cpp, Starters.cpp, Take.cpp or CardTable::trade:
        nearly all of each runs while the audio is held (undo alone 5.5 KB). */
     */src/app/Bindings.cpp.*(.text .text.*)
     */src/app/StepNote.cpp.*(.text .text.*)
