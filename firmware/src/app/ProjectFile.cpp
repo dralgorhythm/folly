@@ -581,11 +581,11 @@ bool nameLock(const StepLock& lk, const Project& pj, Named* out) {
 }
 
 bool sameStep(const StepCore& a, const StepCore& b) {
-    static_assert(sizeof(StepCore) == 2 * sizeof(uint32_t), "read as two words");
-    uint32_t x[2], y[2];
-    memcpy(x, &a, sizeof(x));
-    memcpy(y, &b, sizeof(y));
-    return x[0] == y[0] && x[1] == y[1];
+    uint64_t x, y;   // (no call: every step of every Ground is looked at)
+    static_assert(sizeof(StepCore) == sizeof(x), "read as one number");
+    memcpy(&x, &a, sizeof(x));
+    memcpy(&y, &b, sizeof(y));
+    return x == y;
 }
 void putGround(Out& o, const Ground& g, int index, const Project& pj) {
     const Ground& z = blank();
