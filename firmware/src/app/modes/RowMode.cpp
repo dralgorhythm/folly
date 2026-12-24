@@ -308,6 +308,7 @@ void RowMode::addPart(int ground, const Ground& made, const char* name) {
         const AudioHold hold(p_.engine());
         pj.grounds[ground] = made;
     }
+    p_.groundCame(ground);
     if (!pj.rowLen) insert(0, RowSlot{(uint8_t)p_.transport().pat, 1, 0, 0});
     const int at = cursor() + 1;
     insert(at, RowSlot{(uint8_t)ground, 1, 0, 0});
@@ -363,6 +364,7 @@ void RowMode::deal() {
         const AudioHold hold(p_.engine());
         dealStarter(pj, s.card, g, false);
     }
+    p_.groundCame(g);
     p_.dirty();
     p_.say(Toast::GroundFrom, s.name, g + 1);
 }

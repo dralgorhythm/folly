@@ -224,6 +224,9 @@ class Panel {
 #if DBOY_FINDS
     virtual void soundKept(int part) = 0;   // SAVE PRESET has just kept this lane's sound
     virtual void kitPosted() = 0;   // a kit lands on the bar
+    virtual void groundCame(int ground) = 0;   // a Ground was written whole: a copy, a paste, a part made from another, a Starter
+#else
+    void groundCame(int) {}
 #endif
     virtual void refreshSlices() = 0;       // the lanes that want slices have them, for the sample as it is
     virtual const Ladder& ladder() const = 0;     // the cost model's view, for the MIXER

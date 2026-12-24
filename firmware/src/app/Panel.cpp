@@ -142,6 +142,7 @@ void Panel::copyGroundOn() {
         const AudioHold hold(engine_);
         pj_.grounds[to] = own;
     }
+    groundCame(to);
     selectPattern(to);
     say(Toast::CopiedOn, to + 1);
 }

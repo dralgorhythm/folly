@@ -73,6 +73,8 @@ class Finds {
 
     // Another song is in memory: what it does by itself is not the player's
     void songCame(const Project& pj, const SampleLib& lib);
+    // Ground `ground` was written whole by the machine (a copy, a paste, NEXT PART, KEEP THAT, a Starter): nor is what that does by itself
+    void groundCame(const Project& pj, const SampleLib& lib, int ground);
     // PRINT has just written what a World played on lane `lane` of Ground `ground` into its steps
     void printed(const Project& pj, int ground, int lane);
     void undone(const Project& pj, bool again);   // UNDO, or back (`again`). Past the print, what is in the lane is no change of it

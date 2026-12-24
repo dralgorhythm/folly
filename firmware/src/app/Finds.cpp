@@ -5,6 +5,7 @@
 #include "app/Harmony.h"
 #include "app/Transport.h"
 #include "core/Id.h"
+#include "fx/lane/LaneFx.h"
 
 namespace app {
 namespace {
@@ -13,6 +14,7 @@ constexpr int kSparseHits = 4;    // hits a bar a slow part has at most
 constexpr int kBeatTaps = 4;      // steps tapped in on a lane that make a beat
 constexpr int kMischief = 90;     // of 127: MISCHIEF that is up
 constexpr int kWetSend = 24;      // of 127: a send that can be heard
+constexpr int kWetLane = 190;     // of 1000: as much, of a lane's own effect
 
 template <class F> LaneBits lanesWhere(F&& does) {
     LaneBits b = 0;
@@ -41,8 +43,13 @@ LaneBits echoed(const FindsIn& in) {
     for (int s = 0; s < cap::kSendSlots; ++s) if (sounds(in, SLOT_DELAY, s)) b |= (LaneBits)in.thrown[s];
     return b;
 }
-LaneBits slowChorus(const FindsIn& in) {
-    LaneBits b = 0;
+LaneBits slowChorus(const FindsIn& in) {   // the lane's own, or the shared one it is sent to
+    LaneBits b = lanesWhere([&](int l) {
+        const auto& rec = in.pj.sounds[l].slots.rec;
+        for (int i = 0; i < cap::kLaneFx; ++i)
+            if (rec[i].effect == core::unit::LaneChorus && rec[i].v[fx::lane::WET] >= kWetLane && !(in.pj.grounds[in.ground].laneFxOff & laneFxBit(l, i))) return true;
+        return false;
+    });
     for (int s = 0; s < cap::kSendSlots; ++s)
         if (sounds(in, SLOT_CHORUS, s)) b |= lanesWhere([&](int l) { return sendOf(in.pj, l, s) >= kWetSend; });
     return b & in.sparse;
@@ -140,20 +147,20 @@ const FindRow kFindRows[kFinds] = {
     {14, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "WASHING", "Play a lane on the STRING engine.", "SOUNDS", onEngine<core::unit::String>},
     {15, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "RUG", "Give a lane to Loom.", "WORLD", givenTo<core::unit::Loom>},
     {16, FindPlace::Village, R::Kept, R::AsItLasts, kBar, "LUCKY DIP", "Give a lane to Tombola.", "WORLD", givenTo<core::unit::Tombola>},
-    {17, FindPlace::Woods, R::Kept, R::AsItLasts, kBar, "OWL", "Give two lanes different lengths.", "SOURCE", otherLength},
+    {17, FindPlace::Woods, R::Kept, R::AsItLasts, kBar, "OWL", "Give a lane to Owls.", "WORLD", givenTo<core::unit::Owls>},
     {18, FindPlace::Woods, R::Hand, R::AsItLasts, 0, "SWING", "Undo something, then bring it back.", nullptr, backAgain},
     {19, FindPlace::Woods, R::Kept, R::AsItLasts, kBar, "FIREFLIES", "Give a lane to Fireflies.", "WORLD", givenTo<core::unit::Fireflies>},
     {20, FindPlace::Woods, R::Hand, R::AsItLasts, kBar, "TENT", "Keep a sound you made.", "EXCITE", keptSound},
     {21, FindPlace::Woods, R::Hand, R::AsItLasts, kBar, "CAMPFIRE", "Play a beat you tapped in yourself.", "STEP", tappedIn},
     {22, FindPlace::Woods, R::Kept, R::AsItLasts, 2 * kBar, "MILO", "Turn MISCHIEF up. Leave it there.", "WORLD", mischievous},
-    {23, FindPlace::Woods, R::Kept, R::AsItLasts, kBar, "FROG", "Play a lane on the DRUM engine.", "SOUNDS", onEngine<core::unit::Drum>},
+    {23, FindPlace::Woods, R::Kept, R::AsItLasts, kBar, "FROG", "Give two lanes different lengths.", "SOURCE", otherLength},
     {24, FindPlace::Woods, R::Kept, R::AsItLasts, kBeat, "FOX", "Borrow a chord from the other scale.", "HARMONY", borrowing},
     {25, FindPlace::Lake, R::Kept, R::AsItLasts, kBar, "LIGHTS", "Play a lane on the PRISM engine.", "SOUNDS", onEngine<core::unit::Prism>},
     {26, FindPlace::Lake, R::Kept, R::AsItLasts, kBar, "STARS", "Give a lane to Constellation.", "WORLD", givenTo<core::unit::Constellation>},
     {27, FindPlace::Lake, R::Hand, R::AsTheSongEnds, 0, "MOON", "Play a song of yours to its end.", "SONG", ownSong},
     {28, FindPlace::Lake, R::Kept, R::AsItLasts, kBar, "CABIN", "Play a lane on the METAL engine.", "SOUNDS", onEngine<core::unit::Metal>},
     {29, FindPlace::Lake, R::Kept, R::AsItLasts, kBar, "STONES", "Give a lane to Aftershock.", "WORLD", givenTo<core::unit::Aftershock>},
-    {30, FindPlace::Lake, R::Hand, R::AsItLasts, kBar, "TELESCOPE", "Make a card of your own, and play it.", "TABLE", ownCard},
+    {30, FindPlace::Lake, R::Hand, R::AsItLasts, kBar, "TELESCOPE", "Make a card of your own, and play it.", "HAND", ownCard},
     {31, FindPlace::Lake, R::Kept, R::AsItLasts, kBar, "BALLOON", "Give one step a knob of its own.", "STEP", locked},
     {32, FindPlace::Lake, R::Hand, R::AsItLasts, kBar, "HARE", "Swap the whole kit while it plays.", "SOUNDS", swapped},
 };
@@ -186,20 +193,22 @@ void Finds::rests() {
 }
 
 void Finds::songCame(const Project& pj, const SampleLib& lib) {
-    // (a slow part under CHORUS: any part may turn slow, so what counts as given is the CHORUS)
-    FindsIn in{pj, lib};
-    in.sparse = in.played = (LaneBits)~0u;
     printGround_ = tapGround_ = -1;
     saved_ = 0;
     redone_ = swapped_ = false;
     rewritten_ = 0;
     rowGiven_ = rowOf(pj);
-    for (int g = 0; g < cap::kGrounds; ++g) {
-        in.ground = g;
-        borrowGiven_[g] = 0;
-        for (int s = 0; s < cap::kChordSlots; ++s) if (pj.grounds[g].prog.slots[s].flags & kSlotBorrow) borrowGiven_[g] = (uint8_t)(borrowGiven_[g] | 1u << s);
-        for (int r = 0; r < kFinds; ++r) given_[g][r] = kFindRows[r].when == FindRow::Kept ? kFindRows[r].lanes(in) : 0;
-    }
+    for (int g = 0; g < cap::kGrounds; ++g) groundCame(pj, lib, g);
+}
+
+void Finds::groundCame(const Project& pj, const SampleLib& lib, int ground) {
+    // (a slow part under CHORUS: any part may turn slow, so what counts as given is the CHORUS)
+    FindsIn in{pj, lib};
+    in.sparse = in.played = (LaneBits)~0u;
+    in.ground = ground;
+    borrowGiven_[ground] = 0;
+    for (int s = 0; s < cap::kChordSlots; ++s) if (pj.grounds[ground].prog.slots[s].flags & kSlotBorrow) borrowGiven_[ground] = (uint8_t)(borrowGiven_[ground] | 1u << s);
+    for (int r = 0; r < kFinds; ++r) given_[ground][r] = kFindRows[r].when == FindRow::Kept ? kFindRows[r].lanes(in) : 0;
     rests();
 }
 
