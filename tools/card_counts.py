@@ -16,6 +16,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORDS = "no one two three four five six seven eight nine ten eleven twelve".split()
 # (file, the words round the numbers, what each number is). A name that ends in _w is written as a word.
 SAID = (
+    ("README.md", "{presets} presets, {samples} samples."),
+    ("README.md", "| {cards} of them. Each"),
+    ("README.md", "| {starters} Starters: unfinished"),
     ("docs/IMPROVEMENTS.md", "| {starters} Starters in {starter_packs_w} packs, and a demo |"),
     ("docs/IMPROVEMENTS.md", "| {kits}: {kits_built_in} built in, {kits_card} on the card |"),
     ("docs/IMPROVEMENTS.md", "| {presets} preset files on the card, and {samples} samples in {sample_packs_w} packs, all free to share |"),
