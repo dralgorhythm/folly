@@ -42,6 +42,23 @@ __attribute__((noinline)) uint32_t blend(uint32_t a, uint32_t b, float part) { r
 __attribute__((noinline)) void draw(Canvas& cv, const Backdrop& cast, const Figure& f, int x, int y, uint32_t c, uint32_t lit, int size = 256, int alpha = 255) {
     cv.figure(x, y, f.w, f.h, cast, f.x, f.y, c, lit, 0, alpha, 0, 0, size);
 }
+// The glow round the sun, from radius `in` out to `out`: only what shows of it, for a whole disc under the sun would cost as much as the sun.
+void glow(Canvas& cv, float in, float out, uint32_t c) {
+    constexpr int kHalf = 72;   // art pixels
+    static const uint8_t pick[2 * kHalf] = {};
+    int16_t *const lo = gColumns.a, *const hi = gColumns.b;
+    const int half = nearest(out) / kPx + 1 < kHalf ? nearest(out) / kPx + 1 : kHalf;
+    auto tall = [](float r, float x) { return x < r ? nearest(sqrtf(r * r - x * x)) : 0; };
+    for (int side = -1; side < 2; side += 2) {   // count-ok: over it, under it
+        for (int i = 0; i < 2 * half; ++i) {
+            const float x = fabsf((float)(kPx * (i - half)) + 1.5f);
+            const int a = kSunY + side * tall(out, x), b = kSunY + side * (tall(in, x) - kPx);
+            lo[i] = (int16_t)(a < b ? a : b);
+            hi[i] = (int16_t)(a < b ? b : a);
+        }
+        cv.columns(kSunX - kPx * half, lo, hi, pick, 2 * half, c, c, kPx);
+    }
+}
 // A long thing held at its left end, drawn in slices, each lower than the last by `dip` px a px.
 __attribute__((noinline)) void dipped(Canvas& cv, const Backdrop& cast, const Figure& f, int x, int y, float dip, uint32_t c, uint32_t lit, int size) {
     constexpr int kSlice = 8;
@@ -96,10 +113,9 @@ void grasshopper(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const uint32_t sun = blend(0xf0a850, 0x9c4038, bright);
     const float r = 30.0f + 141.0f * bright;
     cv.pushClip(0, 0, kWidth, kMeadow);
-    for (int k = 2; k > 0; --k) {   // count-ok: two rings, each nearer the sky's colour
-        const float ring = r + (float)k * (8.0f + 12.0f * loud);
-        round(cv, kSunX, kSunY, ring, ring, blend(sun, 0x5c5048, 0.75f - 0.28f * (float)k));
-    }
+    const float ring = 8.0f + 12.0f * loud;
+    glow(cv, r + ring, r + 2.0f * ring, blend(sun, 0x5c5048, 0.19f));
+    glow(cv, r, r + ring, blend(sun, 0x5c5048, 0.47f));
     round(cv, kSunX, kSunY, r, r, sun);
     cv.popClip();
 
