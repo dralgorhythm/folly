@@ -77,7 +77,7 @@ void Surface::shape(float off, float own) const {
 void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha) const {
     int16_t* const ys = gColumns.a + left;
     if (alpha) {   // light falls from the line in rays, fainter the further down; in the lane's colour alone, for the ground under it may be any place's
-        constexpr int kFalls[] = {2, 4, 6}, kRung = 6 * kStep;   // the feet hang from the tone at rest, a rung at a time: a hit moves the line and what is next to it, so that few tiles are sent again
+        constexpr int kFalls[] = {4, 8, 12}, kRung = 3 * kStep;   // the feet hang from the tone at rest, a rung at a time: a hit moves the line and what is next to it, so that few tiles are sent again
         static constexpr int8_t kRays[] = {0, 1, 3, 2, 4, 2, 1, 0, 2, 3, 4, 3, 1, 2, 0, 2};
         int16_t *from = ys + kWidth / kStep, *foot = from + kWidth / kStep;   // (a third of the columns is what a surface has)
         uint8_t* const pick = gColumns.pick;
@@ -89,7 +89,7 @@ void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha
                 const int rest = clampi(kFlat - nearest(kPerDb * (float)gColumns.b[i] / 256.0f + lift), kHigh, kLow), y = (rest / kRung + kFalls[k]) * kRung + kRays[(i / 2 + 5 * k) & 15] * 2 * kStep;
                 foot[i] = (int16_t)(y > floor_ ? floor_ : y < from[i] ? from[i] : y);
             }
-            cv.columns(left, from, foot, pick, n, fill, fill, kStep, alpha * (3 - k) / 3 + 20 * (2 - k));
+            cv.columns(left, from, foot, pick, n, fill, fill, kStep, alpha * (3 - k) / 3 + 12 * (2 - k));
             int16_t* const last = from;
             from = foot;
             foot = last;
