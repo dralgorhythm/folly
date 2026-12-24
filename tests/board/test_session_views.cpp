@@ -148,7 +148,10 @@ int main() {
             const int lanes = p.name.back() == '3' ? 3 : 1;
             check(p.name.rfind(p.song, 0) == 0 && p.lanesOn == kLanes && p.effects >= lanes, p.name + ": " + std::to_string(p.effects) + " effects on " + p.song);
         }
-        for (const PartSeen& p : playParts(r, board::PartTour::NewPages)) check(p.face == (p.name == "KNOCK" ? "KNOCK" : "FINDS"), p.name + " opens " + p.face);
+        for (const PartSeen& p : playParts(r, board::PartTour::NewPages)) {
+            if (p.name.rfind("STEP", 0) == 0) check(p.place == Place::Step && p.song == "RUSH HOUR" && p.playing, p.name + ": STEP, over a song that plays");
+            else check(p.face == (p.name == "KNOCK" ? "KNOCK" : "FINDS"), p.name + " opens " + p.face);
+        }
         for (const PartSeen& p : playParts(r, board::PartTour::NewWorld)) {
             int riders = 0, depots = 0;
             for (const LaneHead& h : r.pj->grounds[0].lanes) riders += rideOf(h) != 0;
