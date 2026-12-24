@@ -25,7 +25,7 @@ constexpr Row kScenes[] = {
     {core::unit::Grain, engines::grain::SAMPLE, engines::grain::TUNE, scenes::rainField},
     {core::unit::Prism, engines::prism::MODEL, engines::prism::CUTOFF, nullptr},
 #if DBOY_BOW
-    {core::unit::Bow, engines::bow::HAND, engines::bow::TUNE, scenes::grasshopper},
+    {core::unit::Bow, engines::bow::HAND, engines::bow::TUNE, scenes::nextDoor},
 #endif
 };
 const Row* rowOf(core::UnitId engine, const engines::PageDef& page) {

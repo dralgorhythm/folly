@@ -1,0 +1,15 @@
+[  0%] Built target build_id
+[  1%] Building CXX object CMakeFiles/dboy_cathode.elf.dir/src/gfx/scenes/NextDoor.cpp.obj
+[  2%] Linking CXX executable dboy_cathode.elf
+Memory region         Used Size  Region Size  %age Used
+         ITCMRAM:       57976 B      65280 B     88.81%
+         DTCMRAM:      116920 B       128 KB     89.20%
+           FLASH:      444016 B       896 KB     48.39%
+          RAM_D1:      281584 B       320 KB     85.93%
+          RAM_D2:       19808 B        32 KB     60.45%
+          RAM_D3:          24 B        16 KB      0.15%
+          PACKED:      706944 B       896 KB     77.05%
+Raw application image (flash at 0x08020000)
+packed: 706944 B in 401909. With it, as the linker counts:
+           FLASH:      845925 B        896 KB     92.20%
+[100%] Built target dboy_cathode.elf
