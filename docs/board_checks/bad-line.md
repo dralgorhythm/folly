@@ -1,6 +1,8 @@
 # BAD LINE on a lane (#1612) *staged* `DBOY_BAD_LINE`
 
-**Waits for:** K14, #1674
+**Waits for:** K15, #1674
+
+**So far:** BY HAND ONLY: the numbers of card 14 pass (0 late, the part 2.5 points of a block over NO SLOTS, 0.8 units; pictures 28 ms at most). Nobody has said how it sounds
 
 **What it is:** a lane effect that loses pieces of the sound, or sticks on them, band by band (`fx/lane/BadLine.cpp`). It reads and writes 128 KB of SDRAM in a row and draws anew at each PIECE, so the block a piece starts in is its dearest
 
