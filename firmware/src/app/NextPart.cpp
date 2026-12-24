@@ -226,11 +226,17 @@ class Maker {
         LaneHead& h = b_.lanes[l];
         h.source = SRC_STEPS;
         h.euK = h.euR = 0;
+        setStepRate(h, PR_NORMAL);   // (its hits are read as they were heard, on the Ground's own steps)
         clearLaneLocks(b_, l);
         for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(b_, l, i), h.gate);
     }
 
-    // Lane l's hits over the part's steps, in order: its loop unrolled, its rhythm or its phrase written out, and what only some passes play settled.
+    // A length or a place in the steps of a lane at SPEED `rate`, in the Ground's, and back.
+    static int toGround(int rate, int own) { return rate == PR_HALF ? 2 * own : rate == PR_DOUBLE ? own / 2 : own; }
+    static int toOwn(int rate, int at) { return rate == PR_HALF ? at / 2 : rate == PR_DOUBLE ? 2 * at : at; }
+
+    // Lane l's hits over the part's steps, in order and as heard: its loop unrolled at its SPEED, its rhythm or its phrase written out, and what only some
+    // passes play settled.
     void read(int l, Line& x) const {
         x.n = 0;
         const LaneHead& h = a_.lanes[l];
@@ -239,16 +245,25 @@ class Maker {
         if (h.source == SRC_PHRASE && !ph) return;
         if (h.source == SRC_FOLLOW) return;   // (a lane a world plays too: the hits written on it)
         if (ph) planPhrasePrint(*ph, h, pp);
-        const int len = ph ? pp.len : h.len;
+        const int len = ph ? pp.len : h.len, rate = ownRate(h);   // (a phrase's RATE is in its plan)
+        const auto plays = [&](int own) { return ph ? stepOn(pp.steps[own % len]) : stepPlays(a_, l, own % len, false); };
         for (int p = 0; len && p < steps_; ++p) {
-            const int i = p % len, pass = p / len;
-            if (ph ? !stepOn(pp.steps[i]) : !stepPlays(a_, l, i, false)) continue;
+            int own = toOwn(rate, p);   // the lane's step on this one
+            const bool two = rate == PR_DOUBLE && plays(own + 1), late = two && !plays(own);
+            if (late) ++own;
+            const int i = own % len, pass = own / len;
+            if ((rate == PR_HALF && p % 2) || !plays(own)) continue;
             Hit& t = x.hit[x.n];
             t.at = (uint8_t)p;
             t.from = ph ? kNoStep : (uint8_t)i;
             t.s = ph ? pp.steps[i] : stepAt(a_, l, i);
             t.s.flags |= kStepOn;
-            if (t.s.cond >= kCondAofB && steps_ > len) {   // A of B
+            if (rate != PR_NORMAL) {
+                t.s.gate = gateOf(toGround(rate, gateLen(t.s.gate)));
+                t.s.micro = (int8_t)clampi(toGround(rate, t.s.micro) + (late ? cap::kTicksPerStep / 2 : 0), lim::kMicro.lo, lim::kMicro.hi);
+                if (two && !late && ratchet(t.s) == 1) t.s.energy = packEnergy(energyLo(t.s), energyHi(t.s), 2);   // (two in one step: a roll, as a phrase at DOUBLE prints)
+            }
+            if (t.s.cond >= kCondAofB && toOwn(rate, steps_) > len) {   // A of B
                 const int of = ((t.s.cond >> 3) & 7) + 1, which = t.s.cond & 7;
                 if (pass % of != which) continue;
                 t.s.cond = COND_ALWAYS;
@@ -305,10 +320,13 @@ class Maker {
     void fitKept(int l) {   // a lane kept as it was, over other chords
         const LaneHead& h = a_.lanes[l];
         if (h.source == SRC_PHRASE || follow(l) != Follow::Key || (part_ != NextPart::Chorus && part_ != NextPart::Bridge)) return;
-        if (h.len % kBar || h.len < steps_) return;   // (a loop of its own length meets every chord in turn: it is as it was)
+        const int rate = ownRate(h), heard = toGround(rate, h.len);   // its length in the Ground's steps
+        if (heard % kBar || heard < steps_) return;   // (a loop of its own length meets every chord in turn: it is as it was)
         for (int i = 0; i < h.len; ++i) {
             StepCore& s = stepAt(b_, l, i);
-            if (stepPlays(b_, l, i, false) && leans(i, gateLen(s.gate))) s.note = noteOf(fit(l, s.note, i));
+            const int at = toGround(rate, i), gate = toGround(rate, gateLen(s.gate));
+            const bool onLine = rate != PR_DOUBLE || i % 2 == 0;   // (half a step on is never on a beat)
+            if (stepPlays(b_, l, i, false) && leans(onLine ? at : 1, gate)) s.note = noteOf(fit(l, s.note, at));
         }
     }
 

@@ -616,6 +616,46 @@ static void testLoudWithAllLanes(SampleLib* lib) {
     }
 }
 
+// The panel's loop names what it turned (Instrument::watch) and the interrupt compares nothing: it must sound as if every block had looked at everything,
+// which a TEMP on its way home makes it do.
+static void testTold(SampleLib* lib) {
+    const auto play = [&](bool told, int edits) {
+        InstRig r(lib);
+        makeDemo(*r.pj);
+        r.tp.playing = 1;
+        r.tp.playGen = 1;
+        uint32_t seed = 7;
+        const auto dice = [&](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 8) % (uint32_t)n); };
+        const auto draw = [&](const core::ParamDef& d) { return (int16_t)(d.lo + dice(d.hi - d.lo + 1)); };
+        for (int b = 0; b < 4000; ++b) {
+            if (edits && b % 23 == 5) {
+                Sound& s = r.pj->sounds[dice(kSounds)];
+                const engines::EngineDesc* e = engines::find(s.engine);
+                switch (dice(7)) {
+                    case 0: if (e) { const int k = dice(e->nParams); s.params[k] = draw(e->params[k]); } break;
+                    case 1: { const int k = dice(engines::colour::LEVEL); s.colour[k] = draw(engines::colour::kParamDefs[k]); break; }
+                    case 2: s.trim = (int16_t)(dice(60) - 30); break;
+                    case 3: s.voices = (uint8_t)(1 + dice(4)); break;
+                    case 4: s.movers[dice(cap::kMovers)] = Mover{MSRC_WAVE, MTGT_FILTER, 0, 0, (int16_t)(dice(1000) - 500), 96, 0, 0, 0}; break;
+                    case 5: s.movers[dice(cap::kMovers)] = Mover{}; break;
+                    case 6: r.pj->fx.reverb[0] = (int16_t)dice(100); break;
+                }
+            }
+            if (told) r.inst->watch();
+            else r.tp.temp.gliding = 1;
+            r.run(1);
+        }
+        return r.L;
+    };
+    const std::vector<float> all = play(false, 1), told = play(true, 1), still = play(true, 0);
+    float peak = 0.0f;
+    size_t first = 0;
+    for (float v : all) peak = std::fmax(peak, std::fabs(v));
+    while (first < all.size() && all[first] == told[first]) ++first;
+    ok(all == told && peak > 0.05f, "told what moved, it sounds as if it had looked everywhere in every block (first other block: " + std::to_string(first / 32) + ")");
+    ok(all != still, "(and the turns are heard)");
+}
+
 // COLOUR turned under a held note: only COLOUR is worked out again, and it sounds as if the lane's patch had been made anew too.
 static void testColourTurned(SampleLib* lib) {
     const auto play = [&](bool patchToo) {
@@ -4260,6 +4300,7 @@ int main() {
     testBlockClock(&lib);
     testFxOff(&lib);
     testColourTurned(&lib);
+    testTold(&lib);
     testPedalParked(&lib);
     testSlotDownbeat(&lib);
     testKitLevelDownbeat(&lib, core::unit::Prism);

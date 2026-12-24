@@ -7,8 +7,10 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <vector>
 
 #include "app/Energy.h"
+#include "app/Harmony.h"
 #include "app/NextPart.h"
 #include "app/Roles.h"
 #include "app/Starters.h"
@@ -120,13 +122,86 @@ void starter(const StarterDef& s) {
         }
         fresh += others > 0;
     }
-    ok(fresh >= 2 || s.nLanes < 4, who + "another take is another part");   // count-ok: a Starter with a tune
+    bool tune = false;   // a lane that follows the key. A song of recordings only, cut in slices (Loud Mouth), has no notes to write anew: its other take is the same one
+    for (int l = 0; l < s.nLanes; ++l) tune = tune || (roleDesc(pj.sounds[l].role).group >= RoleGroup::Harmony && lanePlaysOn(pj, was, l) && Harmony::followOf(was.lanes[l], pj.sounds[l].role) != Follow::Free);
+    ok(fresh >= 2 || s.nLanes < 4 || !tune, who + "another take is another part");   // count-ok: a Starter with a tune
+}
+
+// What lane `l` plays over four bars, as heard: where (in half steps), which note, how hard.
+struct Heard {
+    int at, note, vel;
+    bool operator==(const Heard& o) const { return at == o.at && note == o.note && vel == o.vel; }
+};
+std::vector<Heard> heard(const Ground& g, int l) {
+    std::vector<Heard> out;
+    const LaneHead& h = g.lanes[l];
+    const uint32_t steps = (uint32_t)g.bars * cap::kStepsPerBar;
+    for (uint32_t at = 0; at < 8u * cap::kStepsPerBar; ++at) {
+        OwnPlace o;
+        if (!ownPlace(ownRate(h), at / 2 % steps, at / 2 / steps, steps, (int)(at & 1), o)) continue;
+        const int i = (int)(o.place % h.len);
+        if (stepPlays(g, l, i, false)) out.push_back({(int)at, stepAt(g, l, i).note, stepAt(g, l, i).vel});
+    }
+    return out;
+}
+// Lane `l` written so that it sounds the same at SPEED `rate`. False: that can't be written.
+bool rewrite(Ground& g, int l, uint8_t rate) {
+    static Ground was;
+    was = g;
+    LaneHead& h = g.lanes[l];
+    const bool twice = rate == PR_DOUBLE;
+    if (h.source != SRC_STEPS || ownRate(h) != PR_NORMAL || h.len % 2 || (twice && h.len * 2 > cap::kMaxSteps)) return false;
+    for (int i = 1; !twice && i < h.len; i += 2) if (stepOn(stepAt(g, l, i))) return false;
+    clearLaneLocks(g, l);
+    for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(g, l, i), h.gate);
+    for (int i = 0; i < h.len; ++i) {
+        const StepCore& from = stepAt(was, l, i);
+        if (!stepOn(from)) continue;
+        const int to = twice ? 2 * i : i / 2;
+        StepCore& s = stepAt(g, l, to);
+        s = from;
+        s.gate = gateOf(twice ? gateLen(from.gate) * 2 : gateLen(from.gate) / 2);
+        s.micro = 0;
+        int first = 0;
+        const int n = findLocks(was, stepPos(l, i), &first);
+        for (int k = 0; k < n; ++k) setLock(g, stepPos(l, to), was.locks[first + k].key, was.locks[first + k].value);
+    }
+    h.len = (uint8_t)(twice ? h.len * 2 : h.len / 2);
+    setStepRate(h, rate);
+    return heard(was, l) == heard(g, l);
+}
+
+int respelt[2] = {};   // the lanes tried at HALF and at DOUBLE
+// A lane that sounds the same gets the same part, whatever SPEED it is written at (issue #1577).
+void speeds(const StarterDef& s) {
+    static Project pj, other;
+    makeFactoryProject(1, pj);
+    dealStarter(pj, s.card, 0, true);
+    for (int l = 0; l < cap::kLanes; ++l) if (pj.grounds[kFrom].lanes[l].source == SRC_EUCLID) laneToSteps(pj.grounds[kFrom], l);
+    for (int l = 0; l < cap::kLanes; ++l) for (const uint8_t rate : {PR_HALF, PR_DOUBLE}) {
+        if (!lanePlaysOn(pj, pj.grounds[kFrom], l)) continue;
+        other = pj;
+        if (!rewrite(other.grounds[kFrom], l, rate)) continue;
+        ++respelt[rate == PR_DOUBLE];
+        for (int k = 0; k < kNextParts; ++k) for (uint32_t take = 0; take < 2; ++take) {   // count-ok: one more take
+            makePart(pj, kFrom, kTo, (NextPart)k, take);
+            makePart(other, kFrom, kTo, (NextPart)k, take);
+            for (int m = 0; m < cap::kLanes; ++m) {
+                const std::vector<Heard> a = heard(pj.grounds[kTo], m), b = heard(other.grounds[kTo], m);
+                ok(a == b, std::string(s.name) + ": " + kNames[k] + " with lane " + std::to_string(l) + (rate == PR_HALF ? " at HALF" : " at DOUBLE") + ", lane " + std::to_string(m) + " plays "
+                   + std::to_string(b.size()) + " hits in four bars, not the same " + std::to_string(a.size()));
+            }
+        }
+    }
 }
 
 }  // namespace
 
 int main() {
     for (const StarterDef& s : kStarters) starter(s);
+    for (const StarterDef& s : kStarters) speeds(s);
+    ok(respelt[0] > 0 && respelt[1] > 0, "some lanes are written at HALF, some at DOUBLE");
+    printf("lanes written at another SPEED: %d at HALF, %d at DOUBLE\n", respelt[0], respelt[1]);
     ok(held > 0, "some breakdown holds a bass");
 
     static Project pj;

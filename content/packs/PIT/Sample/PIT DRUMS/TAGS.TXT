@@ -1,0 +1,13 @@
+Boot Kick.wav	KICK	-	-18.6	-	0.459	-0.5
+Barrel Kick.wav	KICK	-	-20.4	-	0.648	2.0
+Knuckle Snare.wav	SNARE	-	-19.5	-	0.633	-5.5
+Slab Snare.wav	SNARE	-	-18.9	-	0.834	-7.0
+Pipe Snare.wav	SNARE	-	-23.8	-	0.474	1.0
+Sloppy Hat.wav	HAT	-	-12.9	-	0.439	-9.5
+Open Wash.wav	HAT	-	-22.9	-	0.754	-1.0
+Shut Hat.wav	HAT	-	-12.6	-	0.155	-6.0
+Big Crash.wav	RIDE	-	-26.0	-	1.386	0.0
+Dustbin China.wav	RIDE	-	-19.0	-	1.422	-6.0
+Floor Tom.wav	TOM	95	-15.9	-	0.680	-2.0
+Rack Tom.wav	TOM	95	-16.4	-	0.572	-1.5
+Pick Scrape.wav	PERC	-	-8.4	-	0.991	-15.5

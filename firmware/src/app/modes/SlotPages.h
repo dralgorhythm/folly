@@ -113,6 +113,7 @@ class SlotPages final : public ModeController {
     mutable Text on_;                       // the lanes why() names: its message points here
     uint32_t turnedAt_ = 0;
     bool wait_ = false;
+    uint8_t rested_ = 0;                    // what rested on the lane on show at the last tick, a bit a record
 };
 
 }  // namespace app
