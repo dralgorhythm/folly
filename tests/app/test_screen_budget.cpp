@@ -42,7 +42,7 @@ void mixThenQuiet(Rig& r, int f) { loudThenQuiet(r, f); for (float& l : r.sv.lan
 
 const std::vector<View>& budgetViews() {
 #if DBOY_HOUSE   // the build with STEP as a house (screen_budget_house_test): its page alone
-    static const auto lane = [](Rig& r, int l) { r.ui->layerDown(l); r.ui->layerUp(l); r.key(Key::Sub); };
+    static const auto lane = [](Rig& r, int l) { r.ui->layerDown(l); r.ui->layerUp(l); r.key(Key::Sub); r.sv.now += 300; r.ui->tick(); };   // (the room has opened: HOUSE lanes counts that)
     static const auto full = [](Rig& r) {   // 64 steps, chords among them, over nine lanes that play every step
         makeDemo(*r.pj);
         for (int l = 0; l < kLanes; ++l) { r.lane(l).source = SRC_STEPS; r.lane(l).len = l == 3 ? 64 : 16; for (int i = 0; i < r.lane(l).len; ++i) { StepCore& s = r.st(l, i); s.flags |= kStepOn; s.vel = 110; if (l == 3) s.note = (int8_t)(i * 5 % 13); } }
