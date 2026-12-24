@@ -95,6 +95,8 @@ class Ui : public Panel, public ViewSource {
     bool muted(int lane) const { return laneMuted(pj_, tp_, lane); }   // by the hand, the song or a card (Transport.h)
     bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
     bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
+    bool modHeld() const { return modDown_; }     // MOD held: a turned knob is given to a mover
+    bool bigSteps() const { return coarse(); }    // the knob key held where nothing is above: every knob goes further a click
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
     bool handHeld() const { return handDown_; }   // the double ring held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
