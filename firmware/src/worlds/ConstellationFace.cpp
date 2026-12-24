@@ -13,6 +13,7 @@ namespace constellation {
 namespace {
 namespace A = gfx::art;
 constexpr Tick kFlashTicks = kTicksPerBeat;   // how long a sounded star glows, less and less
+constexpr int kFigureTicks = 240;   // and how long it stays joined to the next (an age is a byte)
 constexpr int kTrail = 5;                        // a shooting star's dashes, its head last
 constexpr uint32_t kStarC = 0xd8dce8, kCream = 0xf2ecd2, kRust = 0xd0603c, kEmber = 0xe88a50, kLineC = 0xf0e0b0, kRule = 0x8890c0, kInk = 0x1c2444;
 constexpr uint8_t kBright = 60, kMid = 85;   // magnitude bytes: V 1 and V 2.25
@@ -46,9 +47,9 @@ int lineX(const State& s, const Layout& l) {
     return l.x0 + (int)(((int64_t)(s.at % cycle) * cap::kTicksPerStep + s.t % cap::kTicksPerStep) * l.w / (cycle * cap::kTicksPerStep));
 }
 
-int litBy(const State& s, int index) {   // the channel this star has just sounded on, or -1
+int litBy(const State& s, int index, int ticks = (int)kFlashTicks) {   // the channel this star has just sounded on, or -1
     for (int ch = 0; ch < cap::kWorldChannels; ++ch)
-        if (s.lit[ch] == index && s.age[ch] < kFlashTicks) return ch;
+        if (s.lit[ch] == index && s.age[ch] < ticks) return ch;
     return -1;
 }
 }   // namespace
@@ -95,6 +96,21 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         const int y = l.y0 + in.channel * l.h / cap::kWorldChannels, h = l.h / cap::kWorldChannels;   // its edges as dotted rules, a
         A::dots(c, l.x0, y, l.x0 + l.w, y, 12, kCream, 90);                                                   // flat shaded band read as a glitch
         A::dots(c, l.x0 + 6, y + h - 3, l.x0 + l.w, y + h - 3, 12, kCream, 90);
+    }
+    // the figure the song draws: each star that has just sounded is joined to the one before it, and the lines fade with the older star
+    struct Lit { int x, y; uint32_t age, col; } lit[cap::kWorldChannels];
+    int nLit = 0;
+    eachStar(s, in.knobs, l, [&](int x, int y, int i, const Star&) {
+        const int ch = litBy(s, i, kFigureTicks);
+        if (ch < 0 || nLit == cap::kWorldChannels) return;
+        int at = nLit++;
+        for (; at > 0 && lit[at - 1].age > s.age[ch]; --at) lit[at] = lit[at - 1];   // newest first
+        lit[at] = Lit{A::snap(x), A::snap(y), (uint32_t)s.age[ch], in.lane[ch] ? in.lane[ch] : kStarC};
+    });
+    for (int i = 1; i < nLit; ++i) {
+        const int dx = lit[i].x - lit[i - 1].x;
+        if (dx < l.w / 4 && dx > -l.w / 4)   // (not across the sky, when the line has gone round)
+            A::dots(c, lit[i - 1].x, lit[i - 1].y, lit[i].x, lit[i].y, 9, gfx::mix(kCream, lit[i].col, 110), 255 - 255 * (int)lit[i].age / kFigureTicks);
     }
     eachStar(s, in.knobs, l, [&](int x, int y, int i, const Star& st) {
         x = A::snap(x); y = A::snap(y);
