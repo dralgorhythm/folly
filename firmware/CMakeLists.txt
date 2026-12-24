@@ -257,13 +257,6 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-
-# PLATE's long lines, copied to fast memory a block ahead by the MDMA (memory/LineFetch.h).
-option(DBOY_PLATE_FETCH "PLATE's long lines are copied from SDRAM to DTCM (2.4 KB) by the MDMA while the rest of the block is made (fx/FxPlate.h; staged: only the board shows the gain, docs/board_checks/plate-fetch.md)" OFF)
-if(DBOY_PLATE_FETCH)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PLATE_FETCH=1)
-endif()
-
 # Two more effects a lane can hold (fx/lane/BadLine.cpp, Ice.cpp; #1612), each on its own: they wait for the flash DBOY_PACKED_SOUND frees (#1608).
 option(DBOY_BAD_LINE "BAD LINE, a lane effect: pieces of the sound go missing or stick (staged: not timed on the board, docs/board_checks/bad-line.md)" OFF)
 if(DBOY_BAD_LINE)
