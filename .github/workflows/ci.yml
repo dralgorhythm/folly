@@ -283,7 +283,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.arm == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60   # a change to all 40 card kits is 120 songs on the simulated board, which took over 20 minutes by itself (#1593)
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 400M
