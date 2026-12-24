@@ -11,12 +11,12 @@
 // a NaN or Inf, or a silent render fails.
 //
 // The exact hashes hold for one host (x86-64) and one glibc: makeParams calls libm, whose last bits change between versions. CI's runner
-// image is pinned for that reason (.github/workflows/ci.yml); an image bump that moves them is a regenerate with a manifest line. The index
+// image is pinned for that reason (.github/workflows/ci.yml); an image bump that moves them is a regenerate. The index
 // records the toolchain the goldens were made on. Never compare these hashes with WASM or ARM.
 //
 //   DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test     rewrites the goldens (keeping each scene's tolerance); the same for
-//                                                          audio_golden_fw_test. A changed golden needs a file in docs/manifest/
-//                                                          (tools/check_manifest.py, in CI). When the gate fails in CI, the quick job
+//                                                          audio_golden_fw_test. A changed golden needs its reason in the pull request
+//                                                          itself. When the gate fails in CI, the quick job
 //                                                          uploads the runner's regenerated goldens as the artifact "audio-golden".
 //   tests/build/audio_golden_test SCENE                     renders only the scenes whose name starts with SCENE
 #include <math.h>
@@ -318,7 +318,7 @@ int main(int argc, char** argv) {
             if (f) fclose(f);
             continue;
         }
-        if (it == golden.end()) { printf("FAIL %s: no golden (a new or renamed scene: DBOY_UPDATE_GOLDEN=1, and a file in docs/manifest/)\n", sc.name.c_str()); ++fails; continue; }
+        if (it == golden.end()) { printf("FAIL %s: no golden (a new or renamed scene: DBOY_UPDATE_GOLDEN=1, and why in the pull request)\n", sc.name.c_str()); ++fails; continue; }
         const Golden& g = it->second;
         if (g.frames != frames) { printf("FAIL %s: %zu frames, the golden has %zu\n", sc.name.c_str(), frames, g.frames); ++fails; continue; }
         if (g.hash == h) continue;   // bit-identical
@@ -334,7 +334,7 @@ int main(int argc, char** argv) {
         for (const auto& [name, g] : golden)
             if (!seen.count(name)) {
                 if (update) { remove((dir() + "/" + name + ".f32").c_str()); continue; }
-                printf("FAIL %s: a golden with no scene (removed or renamed: DBOY_UPDATE_GOLDEN=1, and a file in docs/manifest/)\n", name.c_str());
+                printf("FAIL %s: a golden with no scene (removed or renamed: DBOY_UPDATE_GOLDEN=1, and why in the pull request)\n", name.c_str());
                 ++fails;
             }
     }
@@ -342,7 +342,7 @@ int main(int argc, char** argv) {
         if (only) for (const auto& [name, g] : golden) if (!next.count(name)) next[name] = g;
         FILE* f = fopen((dir() + "/index.txt").c_str(), "w");
         if (!f) { printf("FAIL cannot write %s/index.txt\n", dir().c_str()); return 1; }
-        fprintf(f, "# scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs a file in docs/manifest/\n");
+        fprintf(f, "# scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs its reason in the pull request\n");
         fprintf(f, "# toolchain %s\n", here.c_str());
         for (const auto& [name, g] : next) {
             if (std::isinf(g.tolDb)) fprintf(f, "%s %zu %016llx exact\n", name.c_str(), g.frames, (unsigned long long)g.hash);
