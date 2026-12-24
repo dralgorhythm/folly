@@ -344,16 +344,14 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
 const uint8_t* Ui::knobOrder() const {
     struct Row { uint8_t from[8]; };   // count-ok: the eight knobs
     static constexpr Row kTracker = {{5, 6, 7, 3, 4, 0, 1, 2}}, kSamples = {{0, 4, 1, 3, 5, 6, 2, 7}}, kNotes = {{0, 1, 2, 3, 6, 5, 7, 4}},
-        kPrismFilter2 = {{1, 2, 3, 5, 0, 4, 6, 7}}, kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{0, 2, 1, 6, 3, 5, 4, 7}}, kModal = {{1, 3, 4, 5, 0, 2, 6, 7}};
+        kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{0, 2, 1, 6, 3, 5, 4, 7}};
     const Row* r = nullptr;
     const UnitId e = sound().engine;
     const Place p = place();
     if (p == Place::Step) r = tracker() ? &kTracker : face() == 2 && isSamplerPart(ps.sel) ? &kSamples : nullptr;
     else if (p == Place::Source && face() == 1) r = &kNotes;
-    else if (p == Place::Body && e == core::unit::Prism && face() == 2) r = &kPrismFilter2;
     else if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;
     else if (p == Place::Colour && isSamplerPart(ps.sel) && face() == 1) r = &kSamplerGrit;
-    else if (p == Place::Body && e == core::unit::Modal) r = &kModal;
     else if (p == Place::Mix) return mixPages().order();   // (a lane effect's page has its knobs in place already: fx::lane::EffectDesc::pages)
     return r ? r->from : nullptr;
 }
