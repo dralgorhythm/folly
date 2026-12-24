@@ -31,28 +31,16 @@ struct SongNeed {
     uint16_t phrases = 0xFFFF;   // count-ok: every bit
 };
 static_assert(cap::kProjectPhrases <= 16, "SongNeed has a bit for each");   // count-ok: the bits of SongNeed
-// What first() brings of the song that waits, copied out of SDRAM before the line (songswap::stage): the board's fast memory holds it, so
-// the bar line reads and writes one song there and not two. The old song's bytes are in it after the landing, until songswap::unstage.
 struct SongUses {   // the parts of a song that have something in them (a bit each)
     uint16_t phrases = 0, slices = 0;
     uint32_t loops = 0;
     uint8_t events = 0;   // changes in its row
-};
-struct SongStage {
-    static constexpr size_t kBytes = offsetof(Project, hand) - offsetof(Project, bpm) + offsetof(Project, kit) - offsetof(Project, rowKits) + sizeof(Project::row) +
-        sizeof(Project::rowEvents) + sizeof(Project::sounds) + sizeof(Project::fx) + sizeof(Ground) + sizeof(Project::kit) + sizeof(Project::clock) + sizeof(Project::loud) +
-        sizeof(Project::slices) + sizeof(Project::loops) + sizeof(Project::phrases);
-    static constexpr size_t kPad = 12;   // what lying as far from a word's start as in the project adds (the test measures it)
-    SongUses uses;
-    alignas(uint32_t) uint8_t bytes[kBytes + kPad];
 };
 struct SongSwapLog {
     volatile uint8_t posted = 0;    // changes posted (main loop); a landing's `v`
     volatile uint8_t landed = 0;    // changes landed (sequencer): the first half is done
     volatile uint8_t settled = 0;   // landings the main loop has finished: all of the song is in (the sequencer reads it for the knob moves)
     Project* other = nullptr;       // the song that waits, then the one that left. Null: this build keeps none (songs change stopped)
-    SongStage* stage = nullptr;     // where the song that waits is made ready. Null: the line changes the two projects' places themselves
-    bool staged = false;            // it is (main loop, before `posted`; cleared when the old song is out of it)
     volatile uint8_t ground = 0;    // the Ground the song that waits starts on (main loop): its first, or the one UNDO left it on
     volatile uint8_t left = 0;      // the Ground the song that left was on (sequencer, before `landed`)
     volatile uint8_t row = 0;       // the song that waits has a song row and plays it from its first slot (main loop): `ground` is that slot's
@@ -164,52 +152,27 @@ constexpr FirstPart kFirstParts[] = {
 };
 static_assert(sizeof kFirstParts / sizeof kFirstParts[0] == FP_COUNT, "a row each");
 static_assert(sizeof(SliceMap) % 4 == 0 && sizeof(LoopFit) % 4 == 0 && sizeof(Phrase) % 4 == 0, "a list's own lie word by word");
-enum class Pass : uint8_t { Exchange, ToStage, FromStage };
-// One walk for all who go over the parts, so what is staged and what the line brings can't drift. `stage`: they lie there one after another,
-// each as far from a word's start as it is in the project (exchange() then takes words). Without one, `b` is a project too.
-DBOY_COLD inline size_t firstPass(Pass pass, Project& a, uint8_t* b, bool stage, int ground, bool row, const SongUses& u) {
-    size_t n = 0, to = 0;
-    for (int k = row ? FP_ROW : FP_HEAD; k < FP_COUNT; ++k) {
-        const FirstPart& part = kFirstParts[k];
-        const uint32_t used = k == FP_SLICES ? u.slices : k == FP_LOOPS ? u.loops : k == FP_PHRASES ? u.phrases : 1u;
-        size_t at = part.at + (k == FP_GROUND ? (size_t)ground * sizeof(Ground) : 0);
-        for (int i = 0; i < part.count; ++i, at += part.bytes) {
-            if (pass == Pass::Exchange && !(used >> i)) {   // (none of the rest is in use: every one of a list is as long as words)
-                to += (size_t)(part.count - i) * part.bytes;
-                break;
-            }
-            to += (at - to) & (sizeof(uint32_t) - 1);
-            uint8_t *x = (uint8_t*)&a + at, *y = b + (stage ? to : at);
-            to += part.bytes;
-            if (pass == Pass::ToStage) memcpy(y, x, part.bytes);
-            else if (pass == Pass::FromStage) memcpy(x, y, part.bytes);
-            else if (used >> i & 1) {
-                const size_t some = k == FP_EVENTS ? u.events * sizeof(RowEvent) : part.bytes;
-                exchange(x, y, some);
-                n += some;
-            }
-        }
-    }
-    return pass == Pass::Exchange ? n : to;
-}
-// The main loop's, before the change is posted: the coming song's half into the stage. And after the landing, before rest(): the old song's out
-// of it. Return how much of the stage they use.
-inline size_t stage(SongStage& s, Project& next, int ground, bool row) {
-    s.uses = uses(next);
-    return firstPass(Pass::ToStage, next, s.bytes, true, ground, row, s.uses);
-}
-inline void unstage(SongStage& s, Project& other, int ground, bool row) { firstPass(Pass::FromStage, other, s.bytes, true, ground, row, s.uses); }
-
-// The audio interrupt's half (or the main loop's with the audio held), with the song that waits where it is or, `from` given, in the stage.
-// Returns the bytes that changed places, for the cost's test.
-DBOY_COLD inline size_t first(Project& a, Project& b, int ground = 0, bool row = false, SongNeed need = {}, SongStage* from = nullptr) {
+// The audio interrupt's half (or the main loop's with the audio held). Returns the bytes that changed places, for the cost's test.
+DBOY_COLD inline size_t first(Project& a, Project& b, int ground = 0, bool row = false, SongNeed need = {}) {
     const SongUses was = uses(a);
-    SongUses u = from ? from->uses : uses(b);
+    SongUses u = uses(b);
     u.phrases = (uint16_t)((u.phrases | was.phrases) & need.phrases);   // (those the line needs; rest() the others)
     u.slices |= was.slices;
     u.loops |= was.loops;
     if (was.events > u.events) u.events = was.events;   // (both halves measure the list by the longer of the two)
-    return firstPass(Pass::Exchange, a, from ? from->bytes : (uint8_t*)&b, from != nullptr, ground, row, u);
+    size_t n = 0;
+    for (int k = row ? FP_ROW : FP_HEAD; k < FP_COUNT; ++k) {
+        const FirstPart& part = kFirstParts[k];
+        const uint32_t used = k == FP_SLICES ? u.slices : k == FP_LOOPS ? u.loops : k == FP_PHRASES ? u.phrases : 1u;
+        size_t at = part.at + (k == FP_GROUND ? (size_t)ground * sizeof(Ground) : 0);
+        for (int i = 0; i < part.count && used >> i; ++i, at += part.bytes) {   // (past the last in use: none of the rest is)
+            if (!(used >> i & 1)) continue;
+            const size_t some = k == FP_EVENTS ? u.events * sizeof(RowEvent) : part.bytes;
+            exchange((uint8_t*)&a + at, (uint8_t*)&b + at, some);
+            n += some;
+        }
+    }
+    return n;
 }
 
 // The main loop's half, in pieces: piece `i` of kRestPieces. No piece is longer than a Ground.

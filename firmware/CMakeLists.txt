@@ -239,11 +239,6 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-# A song change on the bar line, with less of it in SDRAM (app/SongSwap.h, #1104).
-option(DBOY_SONG_STAGE "A song that comes in on the bar line is copied from SDRAM to AXI SRAM (26 KB) before it, so the line reads one song there and not two (app/SongSwap.h; staged: only the board shows the gain, docs/BOARD_TESTING.md)" OFF)
-if(DBOY_SONG_STAGE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SONG_STAGE=1)
-endif()
 
 # PLATE's long lines, copied to fast memory a block ahead by the MDMA (memory/LineFetch.h).
 option(DBOY_PLATE_FETCH "PLATE's long lines are copied from SDRAM to DTCM (2.4 KB) by the MDMA while the rest of the block is made (fx/FxPlate.h; staged: only the board shows the gain, docs/board_checks/plate-fetch.md)" OFF)
