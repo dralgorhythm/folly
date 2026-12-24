@@ -1,0 +1,17 @@
+# engines/Bow.cpp parameters: <unit>.<index> <name>. Append only.
+bow.0 HAND
+bow.1 PRESS
+bow.2 PLACE
+bow.3 AIR
+bow.4 VIBRATO
+bow.5 SPEED
+bow.6 GLIDE
+bow.7 VEL_PRESS
+bow.8 TUNE
+bow.9 BRIGHT
+bow.10 BODY
+bow.11 SIZE
+bow.12 ATTACK
+bow.13 DECAY
+bow.14 SUSTAIN
+bow.15 RELEASE
