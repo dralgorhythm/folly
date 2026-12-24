@@ -4,7 +4,8 @@
     tools/itcm_cover.py ELF [--check] [--ledger PATH]
         prints the HOT_FIRST bytes placed in ITCM, their share, and the biggest hot functions running from flash (voice
         path and engines apart); --check fails when the placed bytes are more than 512 B under docs/LEDGER.md's
-        "ITCM hot bytes placed" line, or more than 512 B over it (the line must sit at the real level; --ledger: another copy of the ledger, to test the gate)
+        "ITCM hot bytes placed" line, or more than 512 B over it (the line must sit at the real level; --ledger: another copy of the ledger, to test the gate).
+        A build with DBOY_SMALL_SOUND has its own list and no ledger line: there --check fails when a voice path function not in COLD_IN_MAIN runs from flash
 
 QEMU counts instructions, not where they run, and the memory ratchet only holds ITCM to its budget, so a refactor that moves
 the voice's work into a function itcm_functions.ld doesn't name (a renamed lambda: #285 on v10) ran from flash with nothing red.
@@ -22,6 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
 REGISTRY = os.path.join(ROOT, "firmware/src/engines/Registry.cpp")
 ITCM_END = gen_itcm.ITCM_END   # ITCMRAM is 0x100..0xFFFF (the null page below it traps: #80)
+COLD_IN_MAIN = {"_ZN7nemesis3dsp10ReverbCore13processSampleEf"}   # PLATE's core: its waits are for its delay lines, and no list has had room for it
 SLACK = 512          # bytes under the ledger line that fail: code-size drift passes, one lambda leaving does not
 
 PER_SEGMENT = gen_itcm.PER_SEGMENT   # the per-segment entries (engine rows, COLOUR): one home, in gen_itcm
@@ -81,12 +83,20 @@ def main(argv):
     for n in blind:
         print(f"FAIL engine row {n} has no render symbol the walk starts from: add its per-segment entry to PER_SEGMENT in tools/gen_itcm.py")
         bad = 1
+    build = os.path.dirname(os.path.abspath(args[0]))
+    ld = os.path.relpath(gen_itcm.list_of(build), ROOT)
     stale = stale_names(args[0])
+    small = gen_itcm.is_small(build)   # CI links that list only with every staged option on, and some of them give a function another name: said, not failed
     for n in stale:
-        print(f"FAIL firmware/platform/itcm_functions.ld names {n}, which is no symbol in this build: point it at the function's new name "
+        print(f"{'note:' if small else 'FAIL'} {ld} names {n}, which is no symbol in this build: point it at the function's new name "
               "(nm the ELF) or remove the line (tools/board_cost.py --itcm makes the list again)")
-    bad = bad or (1 if stale else 0)
+    bad = bad or (1 if stale and not small else 0)
     if not check:
+        return bad
+    if small:
+        for f in [f for f in flash if not f.startswith("_ZN7engines") and f not in COLD_IN_MAIN]:
+            print(f"FAIL {f} ({size[f]} B, every sample of a voice) runs from flash: make {ld} again (build with DBOY_SMALL_SOUND, then tools/board_cost.py BUILD --itcm)")
+            bad = 1
         return bad
     want = ledger_line(ledger)
     if want is None:

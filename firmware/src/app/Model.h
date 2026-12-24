@@ -281,6 +281,7 @@ inline float riddenPlace(const LaneHead& h, float place, const Aways& away, int 
     return s && s <= cap::kWorldSlots && away[s - 1] && canRide(h) ? (float)riddenPlace((uint32_t)whole, away[s - 1], (uint32_t)len) + (place - (float)whole) : place;
 }
 #endif
+inline void setRates(LaneHead& h, int both) { h.rates = (uint8_t)((h.rates & ~((1u << 2 * kOwnRateAt) - 1u)) | (unsigned)both); }   // SPEED and the phrase's in one, as a card keeps them (count-ok: two rates)
 inline void setPhraseRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~kRatesMask) | r); }
 
 // SPEED: where a lane that plays its own steps at `rate` is on step line `place` of pass `pass` of a Ground `len` steps long. HALF plays what it would
