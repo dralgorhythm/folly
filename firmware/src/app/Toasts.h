@@ -151,6 +151,22 @@
     X(SlotIsNow, "SLOT # IS @")                             \
     X(StepEmpty, "STEP # IS EMPTY")                         \
     X(StepRemoved, "STEP # REMOVED")                        \
+    X(StepsRemoved, "# STEPS REMOVED")                      \
+    X(StepCopied, "STEP # COPIED")                          \
+    X(StepPasted, "STEP # PASTED")                          \
+    X(StepsPasted, "# STEPS PASTED")                        \
+    X(StepOn, "STEP # ON")                                  \
+    X(StepOff, "STEP # OFF")                                \
+    X(StepsSwitched, "# STEPS SWITCHED")                    \
+    X(StepYours, "STEP # IS YOURS")                         \
+    X(WithTheMusic, "WITH THE MUSIC")                       \
+    X(AlreadyFollows, "ALREADY WITH THE MUSIC")             \
+    X(PressPlayFirst, "PRESS PLAY FIRST")                   \
+    X(LaneStart, "START OF THE LANE")                       \
+    X(LaneEnd, "END OF THE LANE")                           \
+    X(LaneEndsAt, "LANE ENDS AT #")                         \
+    X(NoHigher, "NO HIGHER THAN THIS")                      \
+    X(NoLower, "NO LOWER THAN THIS")                        \
     X(Alone, "LANE # ALONE")                                \
     X(AloneAtBar, "ONLY # AT BAR")                      \
     X(OthersBack, "OTHER LANES BACK")                       \
@@ -324,6 +340,12 @@
     X(NothingToSave, "NOTHING TO SAVE HERE: TOP F SAVES SONGS") \
     X(NoPatternCopied, "NO GROUND COPIED: " GLYPH_SHIFT " + C COPIES IT") \
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
+    X(DotKeeps, "@ PLAYS THIS LANE: " GLYPH_KEEP " KEEPS IT AS STEPS") \
+    X(EightAreSteps, "KEYS 1 TO 8 ARE STEPS, ARROWS GO ON") \
+    X(NoStepCopied, "NO STEP COPIED: C COPIES ONE") \
+    X(LaneIsCopied, "A LANE IS COPIED: HOLD P, PRESS ITS KEY") \
+    X(StepIsCopied, "A STEP IS COPIED: PASTE IT ON STEP") \
+    X(RecOnNotes, "REC WRITES ON NOTES AND HOME: " GLYPH_STEP " GOES THERE") \
     X(NoSongCopied, "NO SONG COPIED: C ON ONE COPIES IT") \
     X(MoversBusy, "ALL FOUR ARE BUSY: SET ONE TO OFF") \
     X(OldLfo, "OLD LFO HERE: CLEAR ITS LOCKS OR TAKE") \

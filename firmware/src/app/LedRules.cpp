@@ -62,7 +62,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
         for (int l = 0; l < cap::kLanes; ++l)
             if (lanePlaysOn(pj, pj.grounds[g], l)) { v.filled |= (uint16_t)(1u << g); break; }
     v.pickLane = v.stepGrid && !ui.lockOpen() && ui.shift();
-    v.notes = v.stepGrid && !ui.lockOpen() && ui.noteLane();
+    v.notes = v.stepGrid && !ui.lockOpen() && ui.noteKeys();
     if (v.notes && v.len > 0) {
         const int at = v.laneStep >= 0 ? v.laneStep : v.cursor % v.len;
         const StepCore& st = stepAt(*v.ground, v.sel, at);
@@ -95,6 +95,7 @@ static uint16_t stepKeys(const LedView& v, bool cursor) {
 
 static uint16_t gridKeys(const LedView& v) {
     uint16_t bits = stepKeys(v, true);
+    if (DBOY_HOUSE) return bits;                                              // (its arrows go on, not the keys)
     if (v.stepPage > 0) bits |= 1u << kStepKeys;                              // a page before
     if ((v.stepPage + 1) * kStepKeys < v.len) bits |= 1u << (kStepKeys + 1);   // and after
     return bits;

@@ -257,6 +257,9 @@ void StepMode::lengthen(int dir) {
 // the tracker's keys first (there UP and DOWN are rows); then OK toggles the cursor's step, SHIFT + an arrow moves the cursor. The arrows alone are the faces (Ui::stepFace)
 bool StepMode::key(Key k) {
     if (trackerOn() && trackerKey(k)) return true;
+#if DBOY_HOUSE
+    if (house() && houseKey(k)) return true;
+#endif
     switch (k) {
         case Key::Ok: p_.step(p_.ps.sel, p_.ps.cursor).flags ^= kStepOn; p_.dirty(); return true;   // (the tracker's OK is trackerKey's)
         case Key::Left: case Key::Right: {   // SHIFT + an arrow: the cursor along the lane's steps (the arrows alone are the faces)

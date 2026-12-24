@@ -2,6 +2,7 @@
 #define __APP_MODES_STEPMODE_H
 
 #include "app/Model.h"
+#include "app/Staged.h"
 #include "app/modes/ModeController.h"
 
 namespace app {
@@ -46,6 +47,33 @@ class StepMode final : public ModeController {
     void layerDown(int i);                            // a layer key is a lane here
     void touch(const Bind& bd);                                 // a knob is about to turn: one that edits the cursor's step puts a note on it first
 
+#if DBOY_HOUSE
+    // ---- the house (StepHouse.cpp): STEPS and NOTES under the hands
+    bool house() const;                               // this mode is on it
+    bool onMusic() const;                             // ... and goes with the song
+    bool isDown(int idx) const;                       // the step's key is held
+    bool anyDown() const;
+    bool holds(int i) const { return i < kHeldKeys && down_[i].on; }   // the lane key went down as a step
+    bool taps(int i) const { return !down_[i].used; }                  // ... and nothing has been done with it yet
+    void usedDown();                                  // what is held was held for something
+    void press(int i);
+    int lift(int i);
+    void letGo();
+    void follow();                                    // once a tick
+    bool reach(const Bind& b);                        // a knob is about to turn: false, there is nothing for it
+    bool mine();
+    void starts();                                    // PLAY
+    void stops();                                     // STOP
+    void knobHome(const Bind& b);
+    template <class F>
+    void eachOther(F&& f) {                           // the other steps held with the one the cursor is on
+        const int at = p_.ps.cursor;
+        for (const Down& k : down_)
+            if (k.on && k.idx != at && k.idx < p_.lane().len) { p_.ps.cursor = k.idx; f(); }
+        p_.ps.cursor = at;
+    }
+#endif
+
    private:
     int slidePos() const;    // SLIDE: the step under the finger, or the open lock's, as a pool position; -1: the lane's own value
     int slideMs() const;
@@ -61,6 +89,29 @@ class StepMode final : public ModeController {
     void close();
     void snap(const char* label, bool fresh);
     StepCore& begin();
+
+#if DBOY_HOUSE
+    static constexpr int kHeldKeys = 8;               // the lane keys that are steps
+    struct Down { bool on, used; uint8_t idx; };
+    struct From { int page, cursor, lane, pat; uint32_t opened; };
+    float soundsAt() const;                           // where the lane sounds, in its steps (-1: stopped)
+    int heard() const;
+    void park();                                      // the page stays, the music goes on
+    bool caught();
+    bool along(int d);
+    void octave(int dir);
+    bool verb(Key k);
+    bool houseKey(Key k);
+    void put(int idx, bool on);
+    void wipe(int idx);
+    template <class F> void eachPicked(F&& f);
+    Down down_[kHeldKeys] = {};
+    From from_ = {};                                  // the page as PLAY was pressed
+    int before_ = -1;                                 // the eight steps on show before the bar turned
+    int shown_ = -1;                                  // the song's step on show, and since when
+    uint32_t shownAt_ = 0;
+    bool away_ = false;                               // a hand has stopped the page
+#endif
 
     Panel& p_;
     int sub_ = 0;
