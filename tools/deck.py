@@ -14,12 +14,15 @@ The face limits are provisional until the DECK page is drawn (viewport-redesign)
 """
 import copy, json, os, re, sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import registry  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT = os.path.join(REPO, "content", "deck", "cards.json")
 
 LIMITS = {"name": 20, "line": 44, "plain": 64}
 PREFIX = {"starter": "S", "dare": "D", "move": "M"}
-WORLDS = ("Aftershock", "Fireflies", "Ringing", "Sandpile", "Loom", "Constellation", "Tombola", "Traffic", "Owls")   # design T9
+WORLDS = {w.name: w for w in registry.worlds() if not w.staged}   # (a staged one waits for its switch)
 HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/Capacity.h kWorldKnobs comment, L5)
 PENDING = {"COLOUR.DRIFT": "L22 appends DRIFT to COLOUR"}   # named by design, not in the firmware yet
 LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest",
@@ -65,12 +68,10 @@ def firmware_names():
         for m in re.finditer(r'\{"([A-Z][A-Z ]*)",\s*-?\d+', f.read()):
             names.add("COLOUR." + m.group(1))
     knobs = {}
-    for w in WORLDS:
-        p = os.path.join(src, "worlds", w + ".cpp")
-        if os.path.exists(p):
-            m = re.search(r'kDesc\s*=\s*\{[^{]*\{\s*(\{"[^}]*\}(?:\s*,\s*\{"[^}]*\})*)\s*\}', open(p).read())
-            if m:
-                knobs[w] = re.findall(r'\{"([A-Z ]+)"', m.group(1))
+    for w, unit in WORLDS.items():
+        m = re.search(r'kDesc\s*=\s*\{[^{]*\{\s*(\{"[^}]*\}(?:\s*,\s*\{"[^}]*\})*)\s*\}', open(unit.file).read())
+        if m:
+            knobs[w] = re.findall(r'\{"([A-Z ]+)"', m.group(1))
     return names, knobs
 
 

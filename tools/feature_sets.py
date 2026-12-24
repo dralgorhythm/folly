@@ -23,7 +23,7 @@ import glob, json, os, re, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
-import engine_presets, prs, sound_places, starters  # noqa: E402
+import engine_presets, prs, registry, sound_places, starters  # noqa: E402
 
 OWED = os.path.join(REPO, "content", "data", "owed_sets.txt")
 CARD_KITS = os.path.join(REPO, "content", "kits", "card.json")
@@ -94,16 +94,11 @@ def effect_sets(effs, kits):
 
 def worlds():
     """{world: [preset names]} for every row of the world registry but the transport; a world whose presets can't be read has none (misread)."""
-    src = os.path.join(REPO, "firmware", "src", "worlds")
-    rows = re.search(r"kRows\[\] = \{([^}]*)\}", open(os.path.join(src, "Registry.cpp"), encoding="utf-8").read()).group(1)
-    files = {os.path.basename(p)[:-4].lower(): p for p in glob.glob(os.path.join(src, "*.cpp"))}
     out = {}
-    for row in re.findall(r"&(\w+)::kDesc", rows):
-        if row != "transport":
-            path = files.get(row)
-            text = open(path, encoding="utf-8").read() if path else ""
-            table = re.search(r"WorldPreset kPreset\[\w*\] = \{(.*?)\n?\};", text, re.S)
-            out[os.path.basename(path)[:-4] if path else row] = re.findall(r'\{"([^"]+)",\s*\{[\d,\s]+\}\}', table.group(1)) if table else []
+    for w in registry.worlds():
+        with open(w.file, encoding="utf-8") as f:
+            table = re.search(r"WorldPreset kPreset\[\w*\] = \{(.*?)\n?\};", f.read(), re.S)
+        out[w.name] = re.findall(r'\{"([^"]+)",\s*\{[\d,\s]+\}\}', table.group(1)) if table else []
     return out
 
 

@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/readme/folly.gif" width="820" alt="A pen drawing of the Drumboy Pro beside a cup of tea. Its real screen is running: owls answer each other in a barn, beads fall in a turning box, fireflies blink over a pond, and cars queue at the lights. The lane keys light as each one plays."></p>
+<p align="center"><img src="docs/readme/folly.gif" width="820" alt="A pen drawing of the Drumboy Pro beside a cup of tea. Its real screen is running: owls answer each other in a barn, beads fall about in a hexagon, fireflies blink over a pond, and cars bunch up on the road. The lane keys light as each one plays."></p>
 
 <h3 align="center">A drum machine that plays small worlds.</h3>
 
@@ -12,7 +12,7 @@ A world is a neighbour with one habit. It runs by itself, and what happens there
 
 <p align="center">
 <a href="https://fouronthefjord.org/folly/#owls"><img src="docs/readme/world-owls.png" width="32%" alt="Owls: five owls in scarves on a barn beam"></a>
-<a href="https://fouronthefjord.org/folly/#tombola"><img src="docs/readme/world-tombola.png" width="32%" alt="Tombola: beads in a turning hexagon"></a>
+<a href="https://fouronthefjord.org/folly/#tombola"><img src="docs/readme/world-tombola.png" width="32%" alt="Tombola: beads falling in a hexagon"></a>
 <a href="https://fouronthefjord.org/folly/#fireflies"><img src="docs/readme/world-fireflies.png" width="32%" alt="Fireflies: lights over a pond at night"></a>
 <a href="https://fouronthefjord.org/folly/#aftershock"><img src="docs/readme/world-aftershock.png" width="32%" alt="Aftershock: a ball bouncing across a blackboard, watched by a cat"></a>
 <a href="https://fouronthefjord.org/folly/#sandpile"><img src="docs/readme/world-sandpile.png" width="32%" alt="Sandpile: heaps of sand in a desert"></a>

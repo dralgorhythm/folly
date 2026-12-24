@@ -38,7 +38,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
-import engine_presets as presets, movers, starters  # noqa: E402
+import engine_presets as presets, movers, registry, starters  # noqa: E402
 from phrase_level import bench  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "kits", "card.json")
@@ -49,7 +49,6 @@ EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5   # five songs whose m
 COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
 MOVERS, SLOTS, KIT_SLOTS, HEARD = 4, 3, 12, -30.0   # core/Capacity.h kMovers, capacity/LaneFx.h kLaneFx and kLaneFxRunning; dB of the lane that must be another sound without the mover or the effect
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level", "movers", "slots"}
-ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING", "BOW")   # the engines that are one object (engines/Engine.h kOneObject)
 ALIKE = 0.9   # over this a Starter repeats like a machine: `check` names it and passes. The songs that play well are at 0.3 to 0.8, the stiff ones were at 0.83 to 1 (2026-12-23)
 OWN = 22   # kits of the bank left for the player's
 
@@ -180,7 +179,7 @@ def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD 
                     movers.mover_of(m, eng, src.points)
                 except ValueError as e:
                     errs.append("%s: mover: %s" % (st, e))
-            if s["role"] == "chord" and eng in ONE_NOTE:
+            if s["role"] == "chord" and eng in registry.ONE_NOTE:
                 errs.append("%s: %s plays one note at a time, so it can't play a chord lane's chords" % (st, eng))
             if {"LEVEL", "PAN"} & set(s.get("colour") or {}):
                 errs.append("%s: COLOUR LEVEL and PAN are the player's" % st)
