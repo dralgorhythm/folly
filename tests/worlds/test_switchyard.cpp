@@ -13,6 +13,8 @@
 
 #include "SwitchyardBounds.h"
 #include "core/Random.h"
+#include "gfx/Backdrop.h"
+#include "gfx/Canvas.h"
 #include "worlds/Registry.h"
 #include "worlds/Switchyard.h"
 #include "worlds/WorldHost.h"
@@ -321,6 +323,48 @@ void testGoldens(const std::string& path) {
     const std::string want((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     CHECK(now == want, "orders differ from %s; got:\n%s", path.c_str(), now.c_str());
 }
+
+// The page, at every tick of a round and from garbled copies: it stays inside its list, and what the picture says is in it
+void testFace(const std::string& art) {
+    std::ifstream f(art + "switchyard_cast.nbd", std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    gfx::Backdrop cast;
+    CHECK(gfx::Backdrop::parse(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(), cast), "the depot's figures can be read");
+    alignas(8) static uint8_t arena[gfx::kFrameArenaBytes];
+    static uint16_t strip[gfx::kWidth * 20];
+    gfx::Canvas c(arena, sizeof arena);
+    size_t most = 0, small = 0;
+    const auto frame = [&](const State& s, const uint8_t* knobs, bool plays) {
+        FaceIn in{};
+        in.st = &s;
+        in.knobs = knobs;
+        in.channel = kNoChannel;
+        in.cast = &cast;
+        in.loud = UINT8_MAX;
+        in.plays = plays;
+        c.begin(0);
+        face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
+        CHECK(!c.overflowed(), "the page fits its list");
+        most = c.used() > most ? c.used() : most;
+        for (int y = 0; y < gfx::kHeight; y += 20) c.raster(strip, y, 20);
+        c.begin(0);
+        draw(&s, c, WorldRect{300, 100, 360, 340}, 0xF0A030);
+        small = c.used() > small ? c.used() : small;
+    };
+    const uint8_t knobs[kKnobs] = {kAll, kAll, kAll, kNever};
+    Yard y(knobs, kSeed[0]);
+    for (int line = 0; line < 2 * kRound / kStep; ++line) {
+        y.line();
+        frame(stateOf(y.slot), knobs, true);
+    }
+    for (int fill = 0; fill <= UINT8_MAX; fill += 15) {   // count-ok: garbled copies
+        State s;
+        memset(&s, fill, sizeof s);
+        const uint8_t far[kKnobs] = {(uint8_t)fill, (uint8_t)fill, (uint8_t)fill, (uint8_t)fill};
+        for (const bool plays : {false, true}) frame(s, far, plays);
+    }
+    printf("page: %d bytes of display list at most, the small one %d\n", (int)most, (int)small);
+}
 }   // namespace
 
 int main() {
@@ -338,6 +382,7 @@ int main() {
     testGroove();
     const std::string here = __FILE__;
     testGoldens(here.substr(0, here.find_last_of('/') + 1) + "golden/switchyard_orders.golden");
+    testFace(here.substr(0, here.find_last_of('/') + 1) + "../../content/art/");
     printf("switchyard: %s (%d bytes of state)\n", g_fail ? "FAIL" : "ok", (int)sizeof(State));
     return g_fail ? 1 : 0;
 }

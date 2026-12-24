@@ -169,7 +169,7 @@ block (`--cold`), and the board lies between the two (1be0264c; the last row fa6
 | Way | Back | Mean | Mean, cold | Dearest block, average | State |
 |---|---:|---:|---:|---:|---|
 | Most of the sound's code compiled for size, with an ITCM list of its own (`DBOY_SMALL_SOUND`) | 46.9 KB | +1.0 | +0.4 | -0.5, cold -0.5 | built, off, waits for a card (`board_checks/small-sound.md`). Takes no SDRAM |
-| A third of the sound's code packed and run from SDRAM (`DBOY_PACKED_SOUND`) | 46.7 KB | +1.2 | +3.8 | +4.6, cold +7.2 | built, off, waits for K13 (`board_checks/packed-sound.md`). Takes 112 KB of SDRAM |
+| A third of the sound's code packed and run from SDRAM (`DBOY_PACKED_SOUND`) | 46.7 KB | +1.2 | +3.8 | +4.6, cold +7.2 | built, off. Card K13: +2.2 to +3.6 mean, +9 to +18 at a song's peak: failed (`BOARD_TESTING.md`, the log). Takes 112 KB of SDRAM |
 | Both of them | 89.0 KB | +2.0 | +4.0 | +4.6, cold +7.1 | each option may go on without the other |
 | The rest of the sound's code packed too | about 63 KB | +0.6 | +6.3 | +5.6, cold +13.4 | not built. Static constructors and the scale tables stand in the way, and its 158 KB of SDRAM do not fit beside this one in the 896 KB kept (#1597) |
 | All of the sound's code at a plain `-Os` | 65.6 KB | +3.8 | +3.5 | +6.1, cold +6.4 | no: with effects on four lanes the mean rises by 13 points |

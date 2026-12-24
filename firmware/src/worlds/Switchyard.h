@@ -34,18 +34,26 @@ struct State {
     uint8_t knob[kKnobs];    // the settings as last seen
     uint8_t tryCut;          // the door whose beat plays in pieces because CUT was turned, or kNone
     uint8_t from;            // the step of the two bars the first tick came on, or kNone before it
-    uint8_t moved, movedAgo; // for the face: the doors that swapped last, a bit each, and the ticks since (kNone: long ago)
+    // for the face: the ticks into this round; the doors whose tram changed last, a bit each, the ticks since (kNone: long ago), and what stood there
+    uint16_t now;
+    uint8_t moved, movedAgo, wasTails;
+    uint32_t was;
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Switchyard state over the world cap");
 constexpr uint8_t kNone = 0xff;
 
 extern const WorldDesc kDesc;
+void draw(const void* st, gfx::Canvas&, WorldRect area, uint32_t accent);
+void face(const FaceIn&, gfx::Canvas&, WorldRect area);
 extern const WorldPreset kPreset[kPresets];
 
 // For the kernel, the page and the tests alike
 int stopAt(int knob, uint8_t value);   // which setting `value` is
 inline int tramAt(uint32_t order, int door) { return (int)(order >> 4 * door & 7); }
 int awayFrom(uint32_t order);          // the trams that are not in their own door
+int homeEvery(int stop);               // HOME's setting: every so many rounds, 0 never
+uint8_t turnedBy(int stop);            // TURNED's: the trams that stand backwards, a bit a door
+int pieceTicks(const State& s, int door);   // how long a piece of the door's beat is: a beat, or less where CUT is heard
 bool homeRound(const State& s, int round);
 int doorAt(const State& s, Tick t);    // the door whose beat plays on tick t
 
