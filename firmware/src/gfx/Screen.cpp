@@ -269,9 +269,9 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             if (c->at) cap.add(c->at).ch(' ');
             cap.add(c->print);
         }
-        // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
+        // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps
         if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's HAND: the lane keys are the hand (design 13.2)
-        if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteKeys() ? "NOTES" : "STEPS");
+        if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.noteKeys() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
     }
@@ -280,7 +280,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (ui.project().rowLen) keys.ch('/').num(ui.project().rowLen);   // (a song being made has no end yet)
     }
     if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
-    const bool house = pl == Place::Step;   // (STEPS and NOTES; the Tracker has no key there)
+    const bool house = pl == Place::Step;   // (STEPS and NOTES)
     const int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0, face = house ? ui.noteKeys() : ui.face();
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
     constexpr int kMarksX = 436, kCapsW = 2 * kSideGap + kSideW + kMoreW;   // the lanes stand in one place on every page and the name grows to the left; only a head too long for that moves them
@@ -397,7 +397,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
 #if DBOY_FINDS
     if (ui.onFinds()) return page::findsBackdrop(ui);
 #endif
-    if (ui.mode() == Mode::Step && !ui.tracker()) return page::houseBackdrop();
+    if (ui.mode() == Mode::Step) return page::houseBackdrop();
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {
@@ -427,7 +427,6 @@ void drawToast(Canvas& cv, const Ui& ui) {
     // 100 px above the bottom, except where that sits on what is being worked on: STEP and the sound pages put it under the top bar (their data starts lower
     // or is a picture), PLAY on the half of the grid the selected lane is not in
     const Mode md = ui.mode();
-    const bool lowRow = ui.tracker() && ui.trackerRow() % kTrackerRows >= 8;   // the tracker: as PLAY, on the half the cursor is not in
     const bool cards = ui.handHeld() || ui.onTable();   // over the table: the cards and their numbers stay clear
     const bool roof = md == Mode::Step;   // (over the house's rooms it would hide a lane)
     if (roof) {   // over the two dormers the bar on show is not one of
@@ -435,7 +434,7 @@ void drawToast(Canvas& cv, const Ui& ui) {
         bx = (ui.stepPage() / 2 < 2 ? kRight : kLeft) - bw / 2;   // count-ok: two halves a bar, two bars a side
         bx = bx < 4 ? 4 : bx > kWidth - 4 - bw ? kWidth - 4 - bw : bx;
     }
-    const int ty = cards || roof ? kCapTopY + kCapH - 1 : ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
+    const int ty = cards || roof ? kCapTopY + kCapH - 1 : (md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
     cv.fill(bx, ty, bw < kWidth - 8 ? bw : kWidth - 8, 37, accent(ui), 255, 4);
     cv.text(F::kDisplay600_16, bx + 16, ty + 8, m.c_str(), kDark, Align::Left, kLs10, kWidth - 8 - 32);
 }

@@ -37,17 +37,6 @@ inline void noteName(Str<N>& out, int m, const P& in) {
     out.add(spelt(m, in)).num(floorDiv(m, 12) - 1);
 }
 
-// The same note as the tracker prints it, three characters: "C-4", "C#4". (Below octave 0, which only a low root reaches: "C_1", "C#_1".)
-template <int N, class P>
-inline void trackerNoteName(Str<N>& out, int m, const P& in) {
-    const char* n = spelt(m, in);
-    const int o = floorDiv(m, 12) - 1;
-    out.add(n);
-    if (o < 0) out.ch('_');
-    else if (!n[1]) out.ch('-');
-    out.num(o < 0 ? -o : o);
-}
-
 // ---- project key and scale: with a scale set, every note a CATHODE part plays snaps to the nearest scale note (the lower one on a tie).
 struct Scale {
     const char* name;

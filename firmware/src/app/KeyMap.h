@@ -51,7 +51,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }  
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
 
 enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec, WithTemp };   // a press; SHIFT + it; held; pressed twice; with REC held; with TEMP held
-enum class Where : uint8_t { Any, Home, Step, Tracker, Lists, Fx, Harmony, Setup, Evening, Projects, Sounds, Sounding, Shaping, Mix, MixPage, World, Deck, Table, Source };   // on every page; on HOME; on STEP; on STEP's tracker; on a page with a list; on FX; on INFO's HARMONY; on INFO's SETUP; on INFO's evening shore (staged: app/Knock.h); on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on a page beside MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on SOURCE
+enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony, Setup, Evening, Projects, Sounds, Sounding, Shaping, Mix, MixPage, World, Deck, Table, Source };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY; on INFO's SETUP; on INFO's evening shore (staged: app/Knock.h); on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on a page beside MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on SOURCE
 
 struct Gesture {
     Key key;
@@ -239,10 +239,9 @@ constexpr const char* nameOf(Key k) {
     }
 }
 
-// Where a page's rows stop, the wider set it belongs to goes on: the tracker is STEP, six pages are lists
+// Where a page's rows stop, the wider set it belongs to goes on: six pages are lists
 constexpr Where wider(Where w) {
     switch (w) {
-        case Where::Tracker: return Where::Step;
         case Where::Setup: case Where::Projects: case Where::Sounds: case Where::Deck: case Where::Table: return Where::Lists;
         case Where::MixPage: return Where::Mix;
         default: return Where::Any;
@@ -291,7 +290,7 @@ constexpr const char* howOf(How h) {
 }
 constexpr const char* whereOf(Where w) {
     switch (w) {
-        case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEP"; case Where::Tracker: return "STEP TRACKER"; case Where::Lists: return "a list";
+        case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEP"; case Where::Lists: return "a list";
         case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Setup: return "INFO SETUP"; case Where::Evening: return "INFO EVENING"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, LISTEN, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX"; case Where::MixPage: return "MIX'S PAGES"; case Where::Source: return "SOURCE";
         case Where::World: return "WORLD";
         case Where::Deck: return "DECK SONG"; case Where::Table: return "DECK HAND";

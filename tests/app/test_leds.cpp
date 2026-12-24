@@ -53,7 +53,7 @@ static void laneRules() {
     for (int i = 0; i < 16; ++i) r.st(0, i).flags = 0;
     r.st(0, 1).flags = kStepOn; r.st(0, 4).flags = kStepOn; r.st(0, 9).flags = kStepOn;
     r.stepNext();
-    ok(r.ui->mode() == Mode::Step && !r.ui->tracker(), "STEP's grid is on screen");
+    ok(r.ui->mode() == Mode::Step, "STEP's grid is on screen");
     const int cur = r.ui->cursor();
     v = ledView(*r.ui, at(false, false));
     const uint16_t dark = laneKeys(v);

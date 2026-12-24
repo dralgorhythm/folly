@@ -854,21 +854,6 @@ EMSCRIPTEN_KEEPALIVE void wb_knob_to(int enc, float target) {
         was = now;
     }
 }
-// The computer keyboard's piano in the tracker (panel.js): the note goes on the cursor's step by the firmware's own road, OK on an empty step and then the NOTE knob, a detent at a
-// time, so that IN SCALE, the limit and undo are what they are on the panel. `offset`: from the lane's root.
-EMSCRIPTEN_KEEPALIVE void wb_tracker_note(int offset) {
-    if (W->ui->exporting()) return;
-    Ui& ui = *W->ui;
-    if (!ui.tracker()) return;
-    if (!stepPlays(ui.pattern(), ui.sel(), ui.cursor(), false)) { ui.keyDown(Key::Ok); ui.keyUp(Key::Ok); }
-    for (int n = 0, was = ui.trackerNote(); n < 48 && was != offset; ++n) {
-        const int dir = offset > was ? 1 : -1;
-        ui.turn(4, dir);
-        const int now = ui.trackerNote();
-        if (now == was || (now - offset) * dir > 0) break;   // the limit, or IN SCALE has gone by a note outside the scale
-        was = now;
-    }
-}
 EMSCRIPTEN_KEEPALIVE void wb_turn(int enc, int detents) { W->ui->handTurn(enc, detents < -64 ? -64 : detents > 64 ? 64 : detents); }
 EMSCRIPTEN_KEEPALIVE uint32_t wb_revision() { return W->ui->revision(); }
 static uint16_t glass[gfx::kWidth * gfx::kHeight];   // what the screen shows: a frame may open only in part (gfx::Canvas::open)
@@ -961,8 +946,6 @@ EMSCRIPTEN_KEEPALIVE void wb_state(int32_t* out) {
     v[WS_prob] = st.prob;
     v[WS_stepSlice] = st.slice;
     v[WS_loopFound] = web::loopFound(pj, *W->lib, pi, snd) ? 1 : 0;
-    v[WS_row] = ui.trackerRow();
-    v[WS_popover] = ui.popover() ? 1 : 0;
     v[WS_chordType] = st.chord;
     v[WS_root] = head.root;
     v[WS_laneSampler] = snd.sampler ? 1 : 0;

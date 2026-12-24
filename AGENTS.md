@@ -55,7 +55,7 @@ branches, tests, staging, merges and audits.
 | How we audit, and what counts as a finding | `docs/AUDIT.md` |
 | Every key, knob and page (generated) | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md` |
 | Card files, presets, wavetables | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md` |
-| Why a feature behaves as it does | `docs/TRACKER.md`, `docs/SAMPLE_BROWSER.md`, `docs/RECORDING.md`, `docs/SLICES.md`, `docs/LOOPS.md`, `docs/EXPORT.md`, `docs/MIDI.md` |
+| Why a feature behaves as it does | `docs/SAMPLE_BROWSER.md`, `docs/RECORDING.md`, `docs/SLICES.md`, `docs/LOOPS.md`, `docs/EXPORT.md`, `docs/MIDI.md` |
 | How a song, kit or phrase should play: before you write one | `docs/SONGWRITING.md` |
 | The player's manual and credits | `web/tools/make_manual_page.py` (its header) |
 | What other instruments taught us | `docs/INSPIRATION.md` |

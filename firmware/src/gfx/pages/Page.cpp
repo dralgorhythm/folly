@@ -144,24 +144,6 @@ void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit, int r) {
     }
 }
 
-void drawTabs(Canvas& cv, int right, int y, const char* const* names, int n, int on, uint32_t acc) {
-    int w[8], total = 0;   // count-ok: the most tabs a page has
-    for (int i = 0; i < n; ++i) { w[i] = Canvas::measure(F::kDisplay600_16, names[i], kLs10) + 22; total += w[i] + (i ? 4 : 0); }
-    int x = right - total;
-    for (int i = 0; i < n; ++i) {
-        if (i == on) cv.fill(x, y, w[i], 29, acc, 255, 4);
-        else cv.stroke(x, y, w[i], 29, 1, kTabLine, false, 255, 4);
-        cv.text(F::kDisplay600_16, x + 11, y + 4, names[i], i == on ? kDark : kDim, Align::Left, kLs10);
-        x += w[i] + 4;
-    }
-}
-
-int tabsWidth(const char* const* names, int n) {
-    int t = 0;
-    for (int i = 0; i < n; ++i) t += Canvas::measure(F::kDisplay600_16, names[i], kLs10) + 22 + (i ? 4 : 0);
-    return t;
-}
-
 int textTopFromBaseline(const Font& f, int baseline) { return baseline - f.ascent; }
 
 void caption(Canvas& cv, const char* s) {   // top right: the top left is the PART label

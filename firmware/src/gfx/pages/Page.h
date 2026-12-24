@@ -128,8 +128,6 @@ int drawRuns(Canvas& cv, int x, int y, int width, int lineH, const Run* runs, in
 int fitText(Canvas& cv, int x, int y, int w, const char* s, uint32_t c, Align a = Align::Left, int alpha = 255);
 int wrapLines(const Font& f, int w, const char* s);   // how many lines wrapText would take
 int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxLines, const char* s, uint32_t c, Align a);
-void drawTabs(Canvas& cv, int right, int y, const char* const* names, int n, int on, uint32_t acc);
-int tabsWidth(const char* const* names, int n);
 int textTopFromBaseline(const Font& f, int baseline);
 void caption(Canvas& cv, const char* s);
 void footer(Canvas& cv, const char* s);

@@ -56,7 +56,7 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 |---|---|---|
 | Whole screen | 518,400 | 34 ms |
 | A page turn, 458 tiles | 293,120 | 19 ms |
-| A tracker step, 60 tiles | 38,400 | 2.5 ms |
+| A busy frame, 60 tiles | 38,400 | 2.5 ms |
 | One tile of 32×20 | 640 | 42 us |
 
   On the board a frame of 35 tiles took 4.0 ms to draw and 1.9 ms to send (K7R). That is bus time: divide by the share of the CPU the audio leaves.

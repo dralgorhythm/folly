@@ -14,7 +14,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.playing = tp.playing != 0;
     v.sel = ui.sel();
     v.hitAtMs = tp.hitAtMs;
-    v.stepGrid = ui.mode() == Mode::Step && !ui.tracker();
+    v.stepGrid = ui.mode() == Mode::Step;
     v.lockOnPage = ui.lockOpen() && PanelState::modeLocksOnPages(ui.mode());
     v.ground = &ui.pattern();
     v.stepPage = ui.stepPage();
