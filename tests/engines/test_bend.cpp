@@ -71,7 +71,7 @@ double movedCents(const std::vector<float>& a, const std::vector<float>& b) {
 const char* tuned(const EngineDesc& d) {
     static const struct { UnitId id; const char* preset; } kRows[] = {
         {core::unit::Drum, "TOM"}, {core::unit::Metal, "COWBELL"}, {core::unit::Fm, "BELL"}, {core::unit::Modal, "MARIMBA"},
-        {core::unit::Grain, "HAZE"}, {core::unit::Prism, "SAW BASS"}, {core::unit::String, "PLUCK"},
+        {core::unit::Grain, "HAZE"}, {core::unit::Prism, "SAW BASS"}, {core::unit::String, "PLUCK"}, {core::unit::Bow, "REED"},
     };
     for (const auto& r : kRows) if (r.id == d.id) return r.preset;
     return nullptr;

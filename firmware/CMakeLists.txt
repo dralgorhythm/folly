@@ -274,6 +274,12 @@ if(DBOY_ICE)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_ICE=1)
 endif()
 
+# BOW, an engine: a string that is bowed, a reed, a flute (engines/Bow.cpp; #1612).
+option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the board, docs/board_checks/bow.md)" OFF)
+if(DBOY_BOW)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BOW=1)
+endif()
+
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
 option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=$<BOOL:${DBOY_KNOCK}>)
