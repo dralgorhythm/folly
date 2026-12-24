@@ -34,6 +34,7 @@ class WorldMode final : public ModeController {
     void rest() override;           // the world the knob is at comes now
 
     void entered();                 // on opening the page: the selected lane's slot (its SOURCE's, or A)
+    void show(int slot);            // that slot, for the selected lane (a page come back to)
     int slot() const;               // the slot on show, following the selected lane until the arrows pick the other
     bool laneTaps() const;          // the selected lane plays this slot (so CHANNEL is its own)
     bool choosing() const;
