@@ -1,3 +1,4 @@
+// From the Drumboy Pro stock firmware, Copyright (c) 2026 Randomwaves, MIT licence (firmware/LICENSE.stock-mit), with changes since.
 #include "Dac.h"
 
 #include "board/Recovery.h"
