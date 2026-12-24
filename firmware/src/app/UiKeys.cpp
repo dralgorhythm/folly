@@ -311,8 +311,7 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
     if (stepMode_.house()) {
         undo_.begin(clock_.nowMs());
         undo_.name(name);
-        stepMode_.knobHome(b);
-        say(Toast::FxReset, name);
+        say(stepMode_.knobHome(b) ? Toast::FxReset : Toast::NoStart, name);
         dirty();
         return;
     }

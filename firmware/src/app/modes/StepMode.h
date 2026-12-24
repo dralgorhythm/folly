@@ -7,6 +7,8 @@
 
 namespace app {
 
+constexpr uint32_t kHoldMs = 350;   // a step's key down so long is held, not tapped
+
 // STEP: the lane's steps, three faces the arrows move (Ui::stepFace). STEPS: the picked step, all eight knobs (nudge, ratchet, Energy window, when it plays, then note, velocity, gate, probability);
 // 2/3 chord and arp, or on a sampler lane the sample per step; 3/3 the tracker. The view is its view-state.
 //
@@ -59,12 +61,13 @@ class StepMode final : public ModeController {
     void press(int i);
     int lift(int i);
     void letGo();
+    void keep();                                      // what is held stays held only on its own lane, Ground and page
     void follow();                                    // once a tick
     bool reach(const Bind& b);                        // a knob is about to turn: false, there is nothing for it
     bool mine();
     void starts();                                    // PLAY
     void stops();                                     // STOP
-    void knobHome(const Bind& b);
+    bool knobHome(const Bind& b);                     // false: this knob has no start here
     template <class F>
     void eachOther(F&& f) {                           // the other steps held with the one the cursor is on
         const int at = p_.ps.cursor;
@@ -92,14 +95,15 @@ class StepMode final : public ModeController {
 
 #if DBOY_HOUSE
     static constexpr int kHeldKeys = 8;               // the lane keys that are steps
-    struct Down { bool on, used; uint8_t idx; };
+    struct Down { bool on, used; uint8_t idx, lane, pat; uint32_t at; };
     struct From { int page, cursor, lane, pat; uint32_t opened; };
     float soundsAt() const;                           // where the lane sounds, in its steps (-1: stopped)
     int heard() const;
     void park();                                      // the page stays, the music goes on
     bool caught();
-    bool along(int d);
+    bool along(int to);
     void octave(int dir);
+    void longer(int dir);
     bool verb(Key k);
     bool houseKey(Key k);
     void put(int idx, bool on);
@@ -108,6 +112,8 @@ class StepMode final : public ModeController {
     Down down_[kHeldKeys] = {};
     From from_ = {};                                  // the page as PLAY was pressed
     int before_ = -1;                                 // the eight steps on show before the bar turned
+    int half_ = 0;                                    // which eight of a bar the hand chose
+    int lane_ = -1, pat_ = -1;                        // what the page was on when last looked at
     int shown_ = -1;                                  // the song's step on show, and since when
     uint32_t shownAt_ = 0;
     bool away_ = false;                               // a hand has stopped the page

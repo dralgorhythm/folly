@@ -35,7 +35,7 @@ constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long a
 constexpr uint32_t kMapPartMs = 34;    // between two parts of the panel map: a frame
 constexpr uint32_t kPeekMs = 3000;     // SHIFT tapped and nothing else: its picture stays this long, or until the next touch
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
-constexpr uint32_t kHoldMs = 350, kDoubleClearMs = 650, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
+constexpr uint32_t kDoubleClearMs = 650, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
@@ -911,6 +911,7 @@ void Ui::keyDown(Key k) {
     if (k != Key::Shift && k != (ask_ == Ask::Song ? Key::SongK : Key::Ok)) letAskGo();
 #if DBOY_HOUSE
     const bool alone = stepMode_.house();   // (a step at a time: each its own UNDO)
+    if (k != Key::Shift) stepMode_.usedDown();   // (what is held is held for this key: let go, it is not tapped)
 #else
     constexpr bool alone = false;
 #endif
@@ -979,6 +980,9 @@ void Ui::keyDown(Key k) {
             dirty();
             return;
         case Key::ModK:   // FX: opens on its release, unless it threw a lane while held
+#if DBOY_HOUSE
+            if (lockHeldStep(k)) return;
+#endif
             fxDown_ = true;
             fxThrew_ = false;
             dirty();
@@ -1078,9 +1082,6 @@ void Ui::keyUp(Key k) {
         fxDown_ = false;
         dirty();
         for (uint32_t& t : throws_.tapped) t = 0;
-#if DBOY_HOUSE
-        if (!fxThrew_ && lockHeldStep(Key::ModK)) return;
-#endif
         if (!fxThrew_) pressKey(Key::ModK);
     }
 }

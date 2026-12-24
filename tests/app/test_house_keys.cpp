@@ -127,6 +127,78 @@ void faces() {
     w.tap(0); w.press(Key::Sub); w.tap(0);
     CHECK(w.steps() == was && w.lane(0).source == SRC_WORLD, "and is not changed");
 }
+
+// A key that comes up somewhere else, or after another
+void lettingGo() {
+    Hands h;
+    h.lane(3).source = SRC_WORLD;
+    h.lane(4).source = SRC_STEPS;
+    const auto all = [&] { std::string s; for (int l = 0; l < kLanes; ++l) s.append((const char*)&h.st(l, 0), sizeof(StepCore) * kMaxSteps); return s; };
+    const std::string was = all();
+    for (const int to : {3, 4}) {
+        h.down(0); h.ui->keyDown(Key::Shift); h.tap(to); h.ui->keyUp(Key::Shift); h.up(0);
+        CHECK(h.ui->sel() == to && all() == was, "held on one lane and let go on lane %d: nothing changes", to + 1);
+        h.ui->keyDown(Key::Shift); h.tap(0); h.ui->keyUp(Key::Shift);
+    }
+    h.down(0); h.press(Key::Lane); h.tap(4); h.press(Key::Sub); h.up(0); CHECK(all() == was, "nor by way of HOME");
+    h.ui->layerDown(0); h.ui->layerUp(0); h.wait(60);
+    Hands g;
+    g.down(0); g.tp.pat = 2; g.wait(60);
+    const StepCore other = g.pj->grounds[2].steps[stepPos(0, 0)];
+    g.up(0); CHECK(!memcmp(&other, &g.pj->grounds[2].steps[stepPos(0, 0)], sizeof other), "nor on another Ground");
+    Hands k;
+    k.down(0); k.down(4); k.ui->turn(5, -5); k.up(4); k.wait(60); k.ui->turn(5, -5); k.up(0);
+    CHECK(k.st(0, 4).vel == 95 && k.st(0, 0).vel == 90, "one of two let go, the knob is the other's (%d, %d)", k.st(0, 4).vel, k.st(0, 0).vel);
+    k.down(0); k.down(4); k.wait(1200); k.up(4); k.wait(60); k.up(0); CHECK(k.on(0) && k.on(4), "two looked at stay on");
+    k.down(0); k.ui->keyDown(Key::ModK); k.up(0); k.ui->keyUp(Key::ModK);
+    CHECK(k.on(0) && k.ui->lockOpen() && k.ui->lockIdx() == 0 && k.ui->mode() == Mode::Fx, "held and FX: its lock, whichever comes up first");
+    Hands p;
+    p.down(0); p.press(Key::Play); p.up(0); CHECK(p.on(0), "a key pressed meanwhile: no tap");
+}
+
+void corners() {
+    Hands h;
+    h.lane(1).source = SRC_STEPS; h.lane(1).len = 16;
+    for (int i = 0; i < 60 && h.ui->stepPage() < 4; ++i) h.music(20);
+    CHECK(h.ui->stepPage() >= 4, "in the third bar");
+    h.press(Key::Down);
+    CHECK(h.ui->sel() == 1, "the 16-step lane");
+    for (int i = 0; i < 400 && h.tp.shownStep % 16; ++i) h.music(1);
+    h.tap(2); CHECK(h.on(2) && !h.says(Toast::LaneEndsAt), "as a bar begins, its third key is its own step");
+    Hands t(0, 32);
+    t.press(Key::Right); t.press(Key::Right); t.press(Key::Right); t.shifted(Key::Up);
+    CHECK(t.says(Toast::LaneEnd) && t.ui->stepPage() == 3, "no bar further: the page stays (%d)", t.ui->stepPage());
+    t.press(Key::Left); t.press(Key::Left); t.press(Key::Left);
+    t.down(0); t.down(4); t.press(Key::Right); t.up(0); t.up(4);
+    CHECK(gateLen(t.st(0, 0).gate) == 2 * kGatePerStep && gateLen(t.st(0, 4).gate) == 2 * kGatePerStep, "two held, both longer");
+    Hands e;
+    e.lane(0).source = SRC_EUCLID; e.lane(0).euK = 5; e.lane(0).len = 16;
+    int hit = 0;
+    for (int i = 0; i < 8; ++i) { e.st(0, i).flags &= (uint8_t)~kStepOn; if (stepPlays(e.pj->grounds[0], 0, i, false)) hit = i; }
+    e.down(hit); e.press(Key::Right); e.up(hit); CHECK(stepPlays(e.pj->grounds[0], 0, hit, false), "a rhythm's hit made longer still plays");
+    Hands c;
+    c.press(Key::Right);
+    for (int i = 0; i < 400 && (c.ui->stepPage() == c.ui->cursor() / 8 || i < 50); ++i) c.music(2);
+    CHECK(c.follows() && c.ui->stepPage() != c.ui->cursor() / 8, "the note just heard is in the other eight");
+    c.press(Key::Copy);
+    CHECK(!c.follows() && c.ui->stepPage() == c.ui->cursor() / 8, "C while following shows the step it took");
+    Hands f(0, 24);
+    f.press(Key::Right);
+    f.music(1);
+    int odd = 0;
+    for (int i = 0; i < 400; ++i) { f.music(4); if (f.ui->stepPage() == 0) { ++odd; break; } }
+    CHECK(!odd, "the half the hand chose stays through a short last bar");
+    Hands s;
+    s.pj->sounds[0].colour[engines::colour::SLIDE] = 6;
+    s.press(Key::Sub);
+    s.ui->keyDown(Key::Clear); s.wait(60); s.ui->turn(7, 1); s.ui->keyUp(Key::Clear);
+    CHECK(s.pj->sounds[0].colour[engines::colour::SLIDE] == 0, "SLIDE with no step held: the lane's own goes home");
+    Hands m(8);
+    m.press(Key::Sub);
+    m.st(8, 0).note = 7;
+    m.ui->keyDown(Key::Clear); m.wait(60); m.ui->turn(4, 1); m.ui->keyUp(Key::Clear);
+    CHECK(m.st(8, 0).note == 0, "a sampler's PITCH goes home (%d)", m.st(8, 0).note);
+}
 }  // namespace
 
 int main() {
@@ -134,6 +206,8 @@ int main() {
     editing();
     following();
     faces();
+    lettingGo();
+    corners();
     if (!fails) printf("house keys: ok\n");
     return fails != 0;
 }

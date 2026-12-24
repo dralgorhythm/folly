@@ -19,6 +19,7 @@ constexpr uint32_t kReachMs = 200;    // a hand reaches for the note it heard th
 constexpr float kLateSteps = 1.2f;    // so long after the page has gone to the next bar, a key is still meant for the one before
 constexpr int kHalf = 8, kHalves = cap::kStepsPerBar / kHalf;   // the lane keys that are steps, and how many times they fill a bar
 constexpr int kSlideKey = kLockColour + engines::colour::SLIDE;
+float inBar(float at) { return at - (float)((int)at / cap::kStepsPerBar * cap::kStepsPerBar); }
 int lastHalf(const LaneHead& ln) { return ln.len ? (ln.len - 1) / kHalf : 0; }
 }  // namespace
 
@@ -57,11 +58,13 @@ int StepMode::heard() const {
 // The page goes with the music: its bar, and the picked step
 void StepMode::follow() {
     if (const int shown = p_.transport().shownStep; shown != shown_) { shown_ = shown; shownAt_ = p_.clock().nowMs(); }
-    if (!onMusic() || anyDown()) return;
     PanelState& ps = p_.ps;
+    if (!onMusic()) half_ = ps.stepPage % kHalves;
+    if (!onMusic() || anyDown()) return;
     const float at = soundsAt();
     if (at < 0.0f) return;
-    int page = (int)at / cap::kStepsPerBar * kHalves + ps.stepPage % kHalves;
+    if (inBar(at) >= kLateSteps) before_ = -1;
+    int page = (int)at / cap::kStepsPerBar * kHalves + half_;
     if (page > lastHalf(p_.lane())) page = lastHalf(p_.lane());
     if (page != ps.stepPage) { before_ = ps.stepPage; ps.stepPage = page; p_.dirty(); }
     const int i = heard();
@@ -113,14 +116,14 @@ void StepMode::press(int i) {
     if (i >= kHalf) { p_.say(Toast::EightAreSteps); return; }
     if (!mine()) return;
     const float at = soundsAt();
-    const bool late = onMusic() && before_ >= 0 && at >= 0.0f && (float)((int)at % cap::kStepsPerBar) + at - (float)(int)at < kLateSteps;
+    const bool late = onMusic() && before_ >= 0 && at >= 0.0f && inBar(at) < kLateSteps;
     const int page = late ? before_ : ps.stepPage, idx = page * kHalf + i;
     if (idx >= p_.lane().len) { p_.say(Toast::LaneEndsAt, p_.lane().len); return; }
     park();
     ps.stepPage = page;
     ps.cursor = idx;
     ps.held.start(i, idx, p_.clock().nowMs());
-    down_[i] = {true, false, (uint8_t)idx};
+    down_[i] = {true, false, (uint8_t)idx, (uint8_t)ps.sel, (uint8_t)p_.transport().pat, p_.clock().nowMs()};
     p_.dirty();
 }
 
@@ -129,16 +132,21 @@ int StepMode::lift(int i) {
     const Down d = down_[i];
     down_[i].on = false;
     PanelState::Hold& h = p_.ps.held;
-    const bool looked = h.on && h.i == i && h.lng;
+    const uint32_t now = p_.clock().nowMs();
     if (h.on && h.i == i) h.off();
-    for (int k = 0; !h.on && k < kHalf; ++k)
-        if (down_[k].on) { h.start(k, down_[k].idx, p_.clock().nowMs()); h.edited = down_[k].used; }   // (another is still held: the knobs are its own)
-    return d.used || looked || !house() || d.idx >= p_.lane().len ? -1 : d.idx;
+    for (int k = 0; !h.on && k < kHalf; ++k) {
+        const Down& o = down_[k];
+        if (!o.on) continue;
+        h.start(k, o.idx, o.at);   // (another is still held: the knobs are its own)
+        h.edited = o.used;
+        h.lng = now - o.at >= kHoldMs;
+        p_.ps.cursor = o.idx;
+    }
+    return d.used || now - d.at >= kHoldMs ? -1 : d.idx;
 }
 
-bool StepMode::along(int d) {
+bool StepMode::along(int to) {
     park();
-    const int to = p_.ps.stepPage + d;
     if (to < 0 || to > lastHalf(p_.lane())) { p_.say(to < 0 ? Toast::LaneStart : Toast::LaneEnd); return true; }
     p_.ps.stepPage = to;
     p_.ps.cursor = to * kHalf;
@@ -165,6 +173,18 @@ void StepMode::octave(int dir) {
     p_.dirty();
 }
 
+// Every held step a step longer or shorter
+void StepMode::longer(int dir) {
+    PanelState::Hold& h = p_.ps.held;
+    if (!anyDown()) { lengthen(dir); put(h.idx, true); return; }   // (NOTES: the note just written)
+    eachPicked([&](int i) {
+        StepCore& s = p_.step(p_.ps.sel, i);
+        s.gate = gateOf(clampi((gateLen(s.gate) + kGatePerStep - 1) / kGatePerStep + dir, 1, p_.lane().len) * kGatePerStep);
+        put(i, true);
+    });
+    p_.dirty();
+}
+
 // Whether a step sounds, over a rhythm or not
 void StepMode::put(int idx, bool on) {
     if (stepPlays(p_.pattern(), p_.ps.sel, idx, false) != on) p_.step(p_.ps.sel, idx).flags ^= kStepOn;
@@ -179,6 +199,7 @@ void StepMode::wipe(int idx) {
 
 bool StepMode::verb(Key k) {
     if (!mine() || (k != Key::Copy && caught())) return true;
+    if (k == Key::Copy && onMusic() && !anyDown()) p_.ps.stepPage = p_.ps.cursor / kHalf;
     park();
     const int first = p_.ps.held.on ? p_.ps.held.idx : p_.ps.cursor, sel = p_.ps.sel;
     Clipboard& clip = p_.clipboard();
@@ -234,15 +255,13 @@ bool StepMode::houseKey(Key k) {
             p_.dirty();
             return true;
         case Key::Left: case Key::Right:
-            if (held && !ps.shift) { if (!mine()) return true; lengthen(dir); usedDown(); return true; }
-            if (!ps.shift) return along(dir);
+            if (held && !ps.shift) { if (mine()) longer(dir); return true; }
+            if (!ps.shift) return along(ps.stepPage + dir);
             park();
             return false;   // SHIFT: a step at a time (StepMode::key)
         case Key::Up: case Key::Down:
             if (ps.shift) {   // a bar on or back
-                const int half = ps.stepPage % kHalves;
-                ps.stepPage -= half;
-                return along(dir * kHalves);
+                return along((ps.stepPage / kHalves + dir) * kHalves);
             }
             if (!held) { letGo(); return false; }   // (the lane above or below)
             if (mine()) octave(dir);
@@ -257,13 +276,35 @@ void StepMode::letGo() {
     for (Down& d : down_) d.on = false;
     p_.ps.held.off();
 }
+// A key goes up long after it went down: by then the page may be on another lane, and the step under it is not the one that was held
+void StepMode::keep() {
+    const PanelState& ps = p_.ps;
+    const int pat = p_.transport().pat;
+    if (lane_ != ps.sel || pat_ != pat) { before_ = -1; lane_ = ps.sel; pat_ = pat; }
+    for (const Down& d : down_)
+        if (d.on && (!house() || d.lane != ps.sel || d.pat != pat || d.idx >= p_.lane().len || !playsOwnSteps(p_.lane()))) { letGo(); return; }
+}
 
 // The small ring held and a knob turned: what a new step has there, or a new lane
-void StepMode::knobHome(const Bind& b) {
+bool StepMode::knobHome(const Bind& b) {
     PanelState& ps = p_.ps;
     LaneHead& ln = p_.lane();
     static constexpr Arp kStart = {0, 1, 1, 60};   // (as a new lane's: Model.cpp)
-    if (!mine()) return;
+    if (b.id == StepSlide && slidePos() < 0) {     // (no step held: the lane's own)
+        const AudioHold hold(p_.engine());
+        p_.sound().colour[engines::colour::SLIDE] = 0;
+        return true;
+    }
+    if (b.id == B::Table) switch (b.bd) {
+        case BD::ArpMode: ln.arp.mode = kStart.mode; return true;
+        case BD::ArpRate: ln.arp.rate = kStart.rate; return true;
+        case BD::ArpOct: ln.arp.oct = kStart.oct; return true;
+        case BD::ArpGate: ln.arp.gate = kStart.gate; return true;
+        default: break;
+    }
+    if (b.id == B::Root) return false;
+    if (!mine()) return true;
+    bool known = true;
     eachPicked([&](int i) {
         StepCore& s = p_.step(ps.sel, i);
         const int pos = stepPos(ps.sel, i);
@@ -279,10 +320,10 @@ void StepMode::knobHome(const Bind& b) {
             case StepSlice: extra(p_.lockKeyFor(PG_SLC, SLC_SLICE)); return;
             case B::StepSample: extra(Panel::kSampleKey); return;
             case B::Table: break;
-            default: return;
+            default: known = false; return;
         }
         switch (b.bd) {
-            case BD::Note: s.note = fresh.note; break;
+            case BD::Note: case BD::Pitch: s.note = fresh.note; break;
             case BD::Velocity: s.vel = fresh.vel; break;
             case BD::Gate: s.gate = fresh.gate; break;
             case BD::Prob: s.prob = fresh.prob; break;
@@ -290,13 +331,10 @@ void StepMode::knobHome(const Bind& b) {
             case BD::Inversion: extra(lockKeyOfStep(LS_INV)); break;
             case BD::Voicing: extra(lockKeyOfStep(LS_SPREAD)); break;
             case BD::Strum: extra(lockKeyOfStep(LS_STRUM)); break;
-            case BD::ArpMode: ln.arp.mode = kStart.mode; break;
-            case BD::ArpRate: ln.arp.rate = kStart.rate; break;
-            case BD::ArpOct: ln.arp.oct = kStart.oct; break;
-            case BD::ArpGate: ln.arp.gate = kStart.gate; break;
-            default: break;
+            default: known = false; break;
         }
     });
+    return known;
 }
 
 }  // namespace app
