@@ -779,6 +779,7 @@ target_link_libraries(audio_golden_fw_test PRIVATE fw_dsp)
 add_executable(engine_exact_test engines/exact_engines.cpp ../firmware/src/app/SampleLib.cpp ${_engine_srcs})
 target_include_directories(engine_exact_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engines ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(engine_exact_test PRIVATE -O2 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
+target_compile_definitions(engine_exact_test PRIVATE DBOY_BOW=1)   # the staged engine too
 target_link_libraries(engine_exact_test PRIVATE fw_dsp_exact)
 add_test(NAME engine_exact COMMAND engine_exact_test)
 # The factory presets' bench (C08 #336): tools/engine_presets.py reads the engines through it (dump) and renders its lints with it. Not a test.

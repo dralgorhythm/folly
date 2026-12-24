@@ -139,7 +139,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
         v.fresh = 1;
     }
     v.to = ((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f);
-    const float least = 1.06f * lowest(shareAt(P.hand, P.place));   // (a semitone over it, for the vibrato)
+    const float least = lowest(shareAt(P.hand, P.place));
     for (float cyc = 440.0f * exp2(v.to + P.tune) * P.invSr; cyc < least; cyc *= 2.0f) v.to += 1.0f;   // under it, the octave above: here, so a slide goes there in one line
     v.vel = dsp::velGain(ev.vel);
     v.velNow = idle ? v.vel : v.velNow;
