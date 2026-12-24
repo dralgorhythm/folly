@@ -30,6 +30,7 @@ void MoveClock::tick(uint32_t now, int lane, uint32_t hitAt, bool sounding) {
     } else if (hitAt != hits_[0]) {
         for (int i = Moves::kPast - 1; i > 0; --i) hits_[i] = hits_[i - 1];
         hits_[0] = hitAt;
+        way_ = (int8_t)-way_;
         const bool fresh = now - hitAt < kFreshMs;   // (a lane just picked may have been struck long ago)
         if (fresh && (!quick_.at || now - quick_.at >= Moves::kQuickMs)) quick_ = {now, quick_.n + 1};
         if (fresh && (!slow_.at || now - slow_.at >= Moves::kSlowMs)) slow_ = {now, slow_.n + 1};
@@ -39,6 +40,10 @@ void MoveClock::tick(uint32_t now, int lane, uint32_t hitAt, bool sounding) {
     pace_ = (int16_t)(pace < 0 ? 0 : pace > kFull ? kFull : pace);
     const int heard = heard_ + (int)gone * (sounding ? kComes : -kGoes);
     heard_ = (int16_t)(heard < 0 ? 0 : heard > kHeard ? kHeard : heard);
+    constexpr float kEases = 50.0f, kStroke = 200.0f;   // ms: a stroke turns round over three or four pictures. Half of its way is behind it after kStroke, two thirds after twice that, and so on: a long note never runs out of bow
+    const float ms = (float)gone;
+    speed_ += ((float)(way_ * heard_) / (float)kHeard - speed_) * ms / (ms + kEases);
+    stroke_ += speed_ * ms / (kStroke + (float)(now - hits_[0])) * (speed_ > 0.0f ? 1.0f - stroke_ : 1.0f + stroke_);
     part_ += gone * (uint32_t)pace_;
     runMs_ += part_ / kFull;
     part_ %= kFull;
@@ -49,6 +54,7 @@ Moves MoveClock::at(uint32_t now) const {
     m.runMs = runMs_;
     m.running = pace_ > 0;
     m.heard = (float)heard_ / (float)kHeard;
+    m.stroke = stroke_;
     for (int i = 0; i < Moves::kPast; ++i) if (hits_[i]) m.past[i] = now - hits_[i];
     if (quick_.at) m.quick = {now - quick_.at, quick_.n};
     if (slow_.at) m.slow = {now - slow_.at, slow_.n};

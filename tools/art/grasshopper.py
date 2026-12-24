@@ -22,8 +22,8 @@ def scenery():
         blade(p, 118 + k * 8.2 + r.random() * 5, 136, int(18 + r.random() * 20), (r.random() - .5) * 18, 2, FAR)
     m = p.ridge(126 + wobble(W, 2.4, 8, 7)); p.m(m, STEM); p.m(p.edge(m, -1, 0), STEM2)
     for x, t, l in ((7, 96, 26), (24, 74, -20), (112, 40, 12), (302, 104, -30), (287, 70, 16)): blade(p, x, 140, t, l, 5, STEM, STEM2)
-    cx, cy, rx, ry = CAP; X0, X1 = 54, 70
-    p.rect(X0, cy + 4, X1, H, CREAM); p.rect(X0, cy + 4, X0 + 5, H, S4); p.rect(X0, cy + 4, X1, cy + 9, S4)
+    cx, cy, rx, ry = CAP; X0, X1 = 53, 71
+    p.rect(X0, cy + 4, X1, H, CREAM); p.rect(X0, cy + 4, X0 + 4, H, CAPL); p.rect(X0, cy + 4, X1, cy + 8, CAPR)
     cap = p.ell(cx, cy, rx, ry) & (p.yy < cy + 6); p.m(cap, CAPR); p.m(cap & p.ell(cx + 7, cy - 4, rx - 7, ry - 5), CAPL); p.m(p.edge(cap, 1, 0), EARTH)
     for x, y, a, b in ((86, 125, 5, 2.4), (100, 131, 3, 2), (28, 128, 5, 2.2), (72, 133, 4, 1.7)): p.m(p.ell(x, y, a, b) & cap, CREAM)
     g = p.ridge(143 + wobble(W, 2.6, 3, 9)); p.m(g, MOSS); p.m(p.edge(g, -1, 0), MOSS2); p.m(p.yy > 158 + wobble(W, 2, 5, 6)[None, :], EARTH)
@@ -32,34 +32,38 @@ def scenery():
 # ---- the cast
 G0, G1, G2, G3, INK, WHITE, W0, W1, W2, STR, EYE, BLUSH = range(4, 16)
 CPAL = [0x1c3c28, 0x3c7038, 0x78a444, 0xc8d470, 0x181420, 0xf8f0dc, 0x4c2420, 0x8c4a28, 0xd08c48, 0xf0c880, 0xe8b040, 0xd86c50]
-BODY, HEADS, FIDDLE, SCROLL, BOWS, REED, FLUTE, SNAIL, CLAW = (0, 1, 88, 72), [(180, 1, 40, 36), (222, 1, 40, 36), (264, 1, 40, 36)], (90, 1, 88, 48), (90, 52, 20, 18), (112, 52, 26, 76), (142, 52, 124, 28), (142, 84, 124, 12), (142, 100, 26, 16), (172, 100, 12, 12)
+BODY, TORSO, LEGS, HEADS, FIDDLE, SCROLL, BOWS, REED, FLUTE, SNAIL, CLAW = (0, 1, 88, 72), (0, 75, 40, 62), (200, 117, 74, 62), [(180, 1, 40, 36), (222, 1, 40, 36), (264, 1, 40, 36), (142, 118, 40, 36)], (90, 1, 88, 48), (90, 52, 20, 18), (112, 52, 26, 76), (142, 52, 124, 28), (142, 84, 124, 12), (142, 100, 26, 16), (172, 100, 12, 12)
 def limb(p, pts, wides, c, lit, dark):
     m = np.zeros((H, W), bool)
     for (a, b), (wa, wb) in zip(zip(pts, pts[1:]), zip(wides, wides[1:])):
         for k in range(61):
             u = k / 60; m |= p.ell(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, max(.8, (wa + (wb - wa) * u) / 2), max(.8, (wa + (wb - wa) * u) / 2))
     p.m(m, c); p.m(m & ~np.roll(np.roll(m, 1, 0), -1, 1), lit); p.m(m & ~np.roll(np.roll(m, -1, 0), 1, 1), dark); return m
-def body(s):   # her page place is (14, 58): the hip at (62, 112), the shoulder at (80, 74)
-    o = lambda x, y: (x - 14 + BODY[0], y - 58 + BODY[1])
+def body(s):   # three layers, back to front: the tail and the wing, the torso (it leans from the hip at (65, 112), so the scene draws it in slices), the legs. Page places (14, 58), (55, 57), (30, 60)
+    at = lambda f, px, py: lambda x, y: (x - px + f[0], y - py + f[1])
+    o = at(BODY, 14, 58)
     m = limb(s, [o(64, 112), o(44, 118), o(22, 115)], [20, 16, 5], G1, G2, G0)   # the tail end
     for x in (28, 35, 42, 49): q = o(x, 0)[0]; s.m(m & (np.abs(s.xx - q + (s.yy - o(0, 116)[1]) * .25) < .6), G0)
     limb(s, [o(76, 78), o(48, 108), o(20, 111)], [7, 9, 3], G2, G3, G1)   # the wing along her back
+    o = at(TORSO, 55, 57)
     limb(s, [o(80, 78), o(86, 64)], [11, 12], G2, G3, G1); t = limb(s, [o(79, 78), o(74, 92), o(65, 112)], [15, 20, 19], G1, G2, G0)
     v = t & (s.yy > o(0, 74)[1]) & (s.yy < o(0, 109)[1]); s.m(v, C.LANE); s.m(v & ~np.roll(t, -3, 1), C.LIT); s.m(v & ~np.roll(t, 4, 1), C.SHADE)   # her waistcoat
     for y in (84, 92, 100): x, yy = o(84 - (y - 80) * .38, y); s.a[int(yy):int(yy) + 2, int(x):int(x) + 2] = STR
+    o = at(LEGS, 30, 60)
     limb(s, [o(60, 109), o(33, 63)], [13, 5], G2, G3, G1); limb(s, [o(33, 63), o(46, 118)], [4, 3], G1, G2, G0); limb(s, [o(46, 119), o(54, 119)], [3, 3], G1, G2, G0)
     for k in range(6): x, y = o(35 + k * 1.9, 72 + k * 7); s.a[int(y), int(x):int(x) + 2] = G0
     limb(s, [o(70, 110), o(92, 104), o(96, 117)], [8, 6, 3], G2, G3, G1); limb(s, [o(96, 118), o(101, 118)], [3, 3], G1, G2, G0)
-def head(s, at, face):   # 40 x 36, her page place (76, 36) at rest; `face`: 0 playing the fiddle, 1 blowing, 2 as she digs in
+def head(s, at, face):   # 40 x 36, her page place (76, 36) at rest; `face`: 0 playing the fiddle, 1 blowing, 2 as she digs in, 3 half way there
     x0, y0 = at[0], at[1]; limb(s, [(x0 + 15, y0 + 14), (x0 + 22, y0 + 23)], [24, 19], G2, G3, G1); m = s.ell(x0 + 27, y0 + 24, 7, 6); s.m(m, G2); s.m(m & (s.yy > y0 + 27), G1)
     s.m(s.ell(x0 + 13, y0 + 18, 3.2, 2), BLUSH if face == 1 else G2)
     if face == 1: s.m(s.ell(x0 + 25, y0 + 25, 7.5, 6), G3); s.m(s.ell(x0 + 25, y0 + 27, 4, 2), BLUSH); s.rect(x0 + 32, y0 + 23, x0 + 35, y0 + 26, G1)
-    elif face == 0: s.rect(x0 + 25, y0 + 27, x0 + 31, y0 + 28, G0); s.rect(x0 + 24, y0 + 26, x0 + 25, y0 + 27, G0); s.rect(x0 + 31, y0 + 26, x0 + 32, y0 + 27, G0)
+    elif face in (0, 3): s.rect(x0 + 25, y0 + 27, x0 + 31, y0 + 28, G0); s.rect(x0 + 24, y0 + 26, x0 + 25, y0 + 27, G0); s.rect(x0 + 31, y0 + 26, x0 + 32, y0 + 27, G0)
     else: s.rect(x0 + 23, y0 + 25, x0 + 32, y0 + 28, INK); s.rect(x0 + 24, y0 + 26, x0 + 31, y0 + 27, WHITE)
     e = s.ell(x0 + 18, y0 + 12, 6.2, 7.2)
     if face == 2:
         s.m(e, WHITE); s.m(s.ell(x0 + 20.5, y0 + 13.5, 3, 3.6), INK); s.rect(x0 + 20, y0 + 12, x0 + 22, y0 + 13, WHITE)
         for k in range(12): s.rect(x0 + 11 + k, y0 + 4 + k // 2, x0 + 12 + k, y0 + 7 + k // 2, G0)
+    elif face == 3: s.m(e, WHITE); s.m(s.ell(x0 + 20, y0 + 14, 3, 3.4), INK); s.m(e & (s.yy < y0 + 12), G3); s.m(e & (s.yy == y0 + 11), INK)
     else: s.m(e, G3); s.m(e & (s.yy >= y0 + 14), G2); [s.rect(x0 + 13 + k, y0 + 14 + (1 if 2 < k < 8 else 0), x0 + 14 + k, y0 + 16 + (1 if 2 < k < 8 else 0), INK) for k in range(11)]
     s.rect(x0 + 8, y0 + 1, x0 + 10, y0 + 5, G0); s.rect(x0 + 17, y0 + 0, x0 + 19, y0 + 4, G0)
 def fiddle(s):
@@ -73,9 +77,9 @@ def fiddle(s):
     s.rect(x + 56, int(cy) - 3, x + 88, int(cy) + 4, INK)
     a, b, _, _ = SCROLL; s.rect(a, b + 6, a + 11, b + 12, W0); s.rect(a, b + 6, a + 11, b + 8, W1); s.m(s.ell(a + 13, b + 9, 5.5, 5.5), W1); s.m(s.ell(a + 13, b + 9, 2.6, 2.6), W0); s.m(s.ell(a + 12, b + 7, 1.6, 1), W2)
     for u in (2, 7): s.rect(a + u, b + 2, a + u + 2, b + 6, W2); s.rect(a + u + 1, b + 12, a + u + 3, b + 16, W2)
-def bows(s):   # it leans; the hair to the right of the stick
+def bows(s):   # it leans; the hair, to the right of the stick, is the scene's: VEL PRESS makes it wide
     x, y, w, h = BOWS
-    for k in range(h - 2): u = k / (h - 3); cx = x + 21 - 15 * u; bend = 3.2 * math.sin(math.pi * u); s.rect(int(cx - 3 + bend), y + k, int(cx - 1 + bend), y + k + 1, W1 if u < .86 else W0); s.rect(int(cx + 2), y + k, int(cx + 4), y + k + 1, WHITE)
+    for k in range(h - 2): u = k / (h - 3); cx = x + 21 - 15 * u; bend = 3.2 * math.sin(math.pi * u); s.rect(int(cx - 3 + bend), y + k, int(cx - 1 + bend), y + k + 1, W1 if u < .86 else W0)
     s.rect(x + 17, y, x + 24, y + 3, W0); s.rect(x + 3, y + h - 10, x + 11, y + h - 3, INK); s.rect(x + 5, y + h - 8, x + 8, y + h - 5, STR)
 def pipes(s):
     x, y, w, h = REED; cy = y + 13.5; wide = np.interp(np.arange(W) - x, [0, 8, 10, 90, 108, 118, 123], [1, 1, 3, 4.5, 6.5, 11, 13.5]); m = (np.abs(s.yy - cy) <= wide[None, :]) & (s.xx >= x) & (s.xx < x + w)
