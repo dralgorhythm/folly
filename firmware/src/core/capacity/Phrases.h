@@ -5,7 +5,7 @@
 
 namespace cap {
 
-constexpr int kPhraseBank     = 128;   // phrases held in SDRAM to scroll through (app/PhraseBank.h): factory, packs and the card's (66 KB)
+constexpr int kPhraseBank     = 160;   // phrases held in SDRAM to scroll through (app/PhraseBank.h): factory, packs and the card's (83 KB)
 constexpr int kPhraseFileBytes = 16384; // the largest .mid file the card's /PHRASES gives a phrase from (read whole, at start-up only)
 
 }  // namespace cap
