@@ -31,7 +31,7 @@ volatile uint32_t& kSystRvr = *(volatile uint32_t*)0xE000E014;
 volatile uint32_t& kSystCvr = *(volatile uint32_t*)0xE000E018;
 
 float outL[kBlock], outR[kBlock], in[kBlock];
-alignas(16) unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes], arena[engines::bow::kArenaBytes];   // the most an engine asks for
+alignas(16) unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes], arena[engines::string::kArenaBytes];   // the most an engine asks for
 int16_t cloud[1 << 16] __attribute__((section(".sdram")));   // GRAIN's sample
 app::SampleLib* lib;
 uint32_t noise = 22222;

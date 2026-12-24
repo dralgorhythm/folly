@@ -23,10 +23,10 @@ enum Param : uint8_t {
 };
 enum Hand : uint8_t { kBow, kReed, kFlute, kHands };
 
-// The two lines: floats, a power of two each, with a guard before each that repeats its end, so a control block's reads never wrap.
-// 1024 holds a bowed note down to about 39 Hz; a lower one sounds an octave up.
-constexpr int kLine = 1024, kGuard = 64;
-constexpr uint32_t kArenaBytes = 2 * (kLine + kGuard) * sizeof(float);
+// The two lines: floats, a power of two each, with a guard before each that repeats its end, so a control block's reads never wrap. The one to
+// the bridge is the shorter part of any string, so it has half the room. They hold a bowed note down to about 39 Hz; a lower one sounds an octave up.
+constexpr int kNeck = 1024, kBridge = kNeck / 2, kGuard = 64;
+constexpr uint32_t kArenaBytes = (kNeck + kBridge + 2 * kGuard) * sizeof(float);
 
 extern const EngineDesc kDesc;
 

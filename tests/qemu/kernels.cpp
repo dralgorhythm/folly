@@ -306,7 +306,7 @@ struct EngineLane {
     const engines::EngineDesc* d = nullptr;
     alignas(16) unsigned char patch[cap::kPatchBytes];
     alignas(16) unsigned char voice[cap::kVoiceBytes];
-    alignas(16) unsigned char arena[engines::bow::kArenaBytes];   // the largest arena a registered engine or host row asks for
+    alignas(16) unsigned char arena[engines::string::kArenaBytes];   // the largest arena a registered engine or host row asks for
     engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
     engines::ModIn mod{};
     int blocks = 0;
