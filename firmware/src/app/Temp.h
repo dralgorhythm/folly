@@ -462,7 +462,7 @@ class Temp {
         const AudioHold hold(engine_);
         const bool came = cards_.moved != cardsWere_.moved;
         if (came) cardsCame(pj, gi, smp, held);
-        if (!held) return Off;
+        if (!held) { if (!log_.held && tempPending(log_)) letGo(pj, gi, smp); return Off; }
         if (setup && !came) return Setup;   // (a card may have moved the guard: then it is not the turn's doing)
         const size_t worlds = parts::worldsAt(gi);
         const uint8_t had = log_.n, shadowed = log_.worlds;
@@ -534,6 +534,17 @@ class Temp {
     }
 
    private:
+    // A turn made between a release and its landing is the song's, as theirs() has it for a pedal: what it moved stays where the hand left it, and the
+    // landing takes the rest home. (The audio is held; `before_` is the values as the turn found them.)
+    DBOY_COLD void letGo(Project& pj, int gi, uint32_t smp) {
+        for (int i = 0; i < log_.n; ++i) {
+            TempEdit& e = log_.e[i];
+            const uint8_t* was = e.off == kTempVoid ? nullptr : before(pj, gi, smp, reinterpret_cast<uint8_t*>(&pj) + e.off);
+            if (!was || !memcmp(was, reinterpret_cast<const uint8_t*>(&pj) + e.off, e.wide)) continue;
+            tempWorldHome(log_, gi, e.off, tempGet(pj, e));
+            e.off = kTempVoid;
+        }
+    }
     // Cards moved the song during the turn (the audio is held now): `before_` becomes what the turn would have found after them, so a value's home
     // has the card in it. A turn that wrote over a card's step (nobody holds the value: the card has counted it) gets the step back.
     DBOY_COLD void cardsCame(Project& pj, int gi, uint32_t smp, bool held) {
