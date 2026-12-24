@@ -14,7 +14,6 @@
 #include "board/Recovery.h"
 #include "board/SdramTest.h"
 #include "main.h"
-#include "memory/LineFetch.h"
 #include "memory/SdramHeap.h"
 
 using namespace device;
@@ -104,9 +103,6 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
     for (int i = 0; i < gBoot.count && n > 0 && n < (int)cap; ++i) n += snprintf(t + n, cap - n, " %s=%lu", gBoot.at[i].name, (unsigned long)gBoot.at[i].ms);
     if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "\r\n");
     if (n > 0 && n < (int)cap) n += knobReport(t + n, cap - n);
-#if DBOY_PLATE_FETCH
-    if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "staged plate_fetch=1 found=%lu missed=%lu\r\n", (unsigned long)memory::lineFetch.found, (unsigned long)memory::lineFetch.missed);
-#endif
 #if DBOY_SDRAM_TEST
     if (n > 0 && n < (int)cap) n += board::sdramReport(t + n, cap - n);
 #endif
