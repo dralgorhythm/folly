@@ -133,7 +133,8 @@ void sun(gfx::Canvas& c, int cycle) {
 }
 
 // HOLD's rope: stakes round the pile as SIZE has it, a rope tied to each, and its shadow on the sand under it. `slack` (Q8): 0 pulled straight, 256 lying
-// on the sand between the stakes. `front`: the side before the heaps, which is drawn after them.
+// on the sand between the stakes, kNoRope: HOLD is off. `front`: the side before the heaps, which is drawn after them.
+constexpr int kNoRope = -1;
 struct Stake { int x, y, tall; };   // its foot, and how far over it the rope is tied
 Stake stakeAt(int row16, int col16) {   // in sixteenths of a cell: from the front of the farthest row, and from the field's middle
     const int r = row16 < 0 ? 0 : row16 >= (kSide - 1) * 16 ? kSide - 2 : row16 / 16, span = kSpan16[0] + (kSpan16[kSide - 1] - kSpan16[0]) * row16 / ((kSide - 1) * 16);
@@ -146,44 +147,47 @@ void stake(gfx::Canvas& c, const Stake& p) {
     c.fill(x - A::kPx, top, A::kPx, y - top, 0xc8845a);                         // the side toward the sun
     c.fill(x - A::kPx, y - p.tall, wide + A::kPx, wide, kRopeC);                 // the rope round it
 }
-void rope(gfx::Canvas& c, Stake a, Stake b, int slack) {
-    if (a.x > b.x) { const Stake t = a; a = b; b = t; }
-    const int xa = A::snap(a.x), n = A::snap(b.x) - xa < kRopeCols ? A::snap(b.x) - xa : kRopeCols, thick = a.tall + b.tall >= 2 * kNearRope ? 2 * A::kPx : A::kPx;
+void rope(gfx::Canvas& c, const Stake& a, const Stake& b, int slack) {   // from left to right
+    const int xa = A::snap(a.x), far = A::snap(b.x) - xa, n = far < kRopeCols ? far : kRopeCols, thick = a.tall + b.tall >= 2 * kNearRope ? 2 * A::kPx : A::kPx;
     int16_t ys[kRopeCols], twist[kRopeCols], ground[kRopeCols];
     for (int i = 0; i < n; ++i) {
         const int at = (i / A::kPx * A::kPx + 1) * 256 / n, foot = a.y + (b.y - a.y) * at / 256, tall = a.tall + (b.tall - a.tall) * at / 256;
         const int hang = tall * (kTautRope + slack * (kLooseRope - kTautRope) / 256) / 256 * at * (256 - at) >> 14;   // of 256 at most in the middle
         ground[i] = (int16_t)A::snap(foot);
         ys[i] = (int16_t)A::snap(foot - (hang < tall ? tall - hang : 0) + thick);
-        twist[i] = (int16_t)(ys[i] - (thick > A::kPx && i / A::kPx % 3 ? A::kPx : 0));
+        twist[i] = (int16_t)(ys[i] - (i / A::kPx % 3 ? thick - A::kPx : 0));   // (a thin one is all light)
     }
     c.curve(xa, ground, n, A::kPx, kRopeShade);
-    c.curve(xa, ys, n, thick, thick > A::kPx ? kEdge : kRopeC);
-    if (thick > A::kPx) c.curve(xa, twist, n, A::kPx, kRopeC);
+    c.curve(xa, ys, n, thick, kEdge);
+    c.curve(xa, twist, n, A::kPx, kRopeC);
 }
 void fence(gfx::Canvas& c, int lo, int n, int slack, bool front) {
+    if (slack == kNoRope) return;
     const int spans = (n + 1) / 2, back = lo * 16 - 15, near = (lo + n - 1) * 16 + 7, half = n * 8 + 6;
-    const auto at = [&](int k) {   // round it from the near left corner: up the left side, along the back, down the right side; then the front
-        const int side = k / spans, part = k % spans;
-        return side == 0 ? stakeAt(near + (back - near) * part / spans, -half) : side == 1 ? stakeAt(back, -half + 2 * half * part / spans)
-             : side == 2 ? stakeAt(back + (near - back) * part / spans, half) : stakeAt(near, half - 2 * half * part / spans);
-    };
-    const int from = front ? 3 * spans : 0, to = front ? 4 * spans : 3 * spans;
-    for (int k = from; k < to; ++k) rope(c, at(k), at((k + 1) % (4 * spans)), slack);
-    for (int k = from; k < to + !front; ++k) stake(c, at(k));
+    for (int side = front ? 3 : 0; side < 3 + front; ++side) {   // up the left, along the back, down the right; the front
+        const int row = side % 3 ? back : near, toRow = side < 2 ? back : near, col = side == 2 ? half : -half, toCol = side ? half : -half;
+        Stake a = stakeAt(row, col);
+        for (int k = 1; k <= spans; ++k) {
+            const Stake b = stakeAt(row + (toRow - row) * k / spans, col + (toCol - col) * k / spans);
+            rope(c, a, b, slack);
+            stake(c, a);
+            stake(c, b);
+            a = b;
+        }
+    }
 }
 
 // The lizard on its rock, off the animals' sheet: its head goes with the hopper, `row8` (Q8) of the way from the far heaps to the near ones; `flung` ticks ago
 // Mischief threw a grain: up at once, and its tail comes back slowly. Left alone it does two press-ups now and then, as they do.
 void lizard(gfx::Canvas& c, const gfx::Pets& pets, int row8, int flung) {
     using namespace gfx::pets;
-    static constexpr uint8_t kLash[kLizardTails] = {5, 13, 21, 31, 41};   // each picture of its tail lasts till then, ticks
-    static constexpr int kX = 269, kY = 121, kUpMs = 520, kUps = 2;      // art px
+    static constexpr int kX = 269, kY = 121, kLashTicks = 9;   // art px; a picture of its tail
+    static constexpr int kUpMs = 90, kOne = 6, kUps = 2;       // a picture of a press-up, and so many to each: half way, up, up, half way, and two as it lies
     constexpr uint32_t kShadedGreen = 0x1c5e64, kLitGreen = 0x74c4b4;
     int f = (row8 * (kLizardLooks - 1) / (kSide - 1) + 128) >> 8;
-    const int ms = (int)pets.turn(1, 2);
-    if (ms < kUps * kUpMs) { const int at = ms % kUpMs; f = at < 90 || (at >= 270 && at < 360) ? kLizardUp : at < 270 ? kLizardUp + 1 : f; }
-    for (int k = kLizardTails; k--;) if (flung < kLash[k]) f = kLizardTail + k;
+    const int up = (int)pets.turn(1, 2) / kUpMs, at = up % kOne;
+    if (up < kUps * kOne && at < 4) f = kLizardUp + (at == 1 || at == 2);
+    if (flung < kLizardTails * kLashTicks) f = kLizardTail + flung / kLashTicks;
     const gfx::Figure& s = kLizard;
     c.figure(kX * A::kPx, kY * A::kPx, s.w, s.h, *pets.sheet, s.x + f % kLizardRow * (s.w + gfx::Pets::kGap), s.y + f / kLizardRow * (s.h + gfx::Pets::kGap), kShadedGreen, kLitGreen);
 }
@@ -207,18 +211,18 @@ void hopper(gfx::Canvas& c, int x, int fall, int y, uint32_t sand) {
 
 // How loose HOLD's rope hangs (Q8). It is pulled a little tighter by every grain the dam holds, and is straight when it holds a phrase's worth: the release
 // is next. There it drops.
-constexpr int kNoRope = -1;
 int ropeSlack(const State& s, const FaceIn& in) {
     constexpr int kPull = 14, kDrop = 16;   // ticks
     const int pour = (int)(pourQ8(in.knobs[kPour]) * (uint32_t)(holdBars(in.knobs[kHold]) * cap::kStepsPerBar - 4) >> 8), full = pour < 1 ? 1 : pour;
-    const auto held = [&](int grains) { return grains >= full ? 256 : grains * 256 / full; };
-    int now = held(s.load);
+    int grains = s.load << 8;   // Q8
     if (s.load && s.dropAge < kPull) {   // this grain's pull: past where it stays, and back
-        const int t = s.dropAge * 256 / kPull, was = held(s.load - 1);
-        now = was + ((now - was) * t * (640 - 384 * t / 256) >> 16);
+        const int t = s.dropAge * 256 / kPull;
+        grains += (t * (640 - 384 * t / 256) >> 8) - 256;
     }
+    int now = grains / full;
     const int since = s.hitNo ? (s.hitNo - 1) * s.gap + s.dust : kDrop;
-    if (since < kDrop) now = now > 256 - since * since * 256 / (kDrop * kDrop) ? now : 256 - since * since * 256 / (kDrop * kDrop);
+    const int fall = since < kDrop ? 256 - since * since * 256 / (kDrop * kDrop) : 0;
+    if (now < fall) now = fall;
     return now > 256 ? 0 : 256 - now;
 }
 
@@ -231,7 +235,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const auto cellC = [&](uint8_t cell) { const int x = cell % kSide; return lo + (x < n ? x : n / 2); };
     sun(c, in.cycle);
     const int slack = holdBars(in.knobs[kHold]) ? ropeSlack(s, in) : kNoRope;
-    if (slack != kNoRope) fence(c, lo, n, slack, false);
+    fence(c, lo, n, slack, false);
 
     // the ground: a print where a cell is empty, lit where the avalanche has been, and one where the next grain will land
     int own = s.began >= kSlip && s.began <= kSlump ? s.began : (int)kSlip;
@@ -295,7 +299,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         }
     }
 
-    if (slack != kNoRope) fence(c, lo, n, slack, true);
+    fence(c, lo, n, slack, true);
 
     // the hopper: on its way to the next site, then letting the grain go
     const int from = siteX(cellR(s.lastDrop), cellC(s.lastDrop));
