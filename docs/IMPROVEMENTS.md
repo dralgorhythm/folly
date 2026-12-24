@@ -118,7 +118,7 @@ A block over 100% is on time if the one after it is light, because sound is made
 - The peak mattered, not the average. On K13 the full mix averages 36%, and its heaviest block takes 75%.
 - The real ceiling was about 93%, because the audio code can start some 50 microseconds late. Making sound one block ahead lifted it: a heavy block may now run over, if the next is light.
 - Models flatter you. One change saved 12% in the emulator and 5% on the board.
-- Three ideas that looked right on paper gained nothing there, and came out: fetching the next step early, merging the reverb's loops, and moving it to fast memory.
+- Two ideas that looked right on paper gained nothing there, and came out: fetching the next step early, and merging the reverb's loops. A third, moving the reverb to fast memory, looked too small to keep on card K4. A better version of it on K12 took the reverb from 7.4% to 4.7%.
 - Slower was right. The inherited 550 MHz clock ran without a setting the chip's maker requires above 520. Folly runs at 520, for about 5%.
 - The governor that sheds load came from Nemesis. A test of many held voices broke it: 91 dropouts. It capped held notes while the released ones rang on.
 
