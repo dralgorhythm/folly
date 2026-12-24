@@ -51,9 +51,10 @@ struct Song {
     bool operator==(const Song& o) const { return bpm == o.bpm && key == o.key && scale == o.scale; }
 };
 
-// Where the song is as a block starts, in beats since PLAY, round and round in kPlaceBeats (four bars)
+// Where the song is as a block starts, in beats since PLAY, round and round in kPlaceBeats (four bars), and what the lane does there: `hit`, it has just
+// struck a note (a glide from one held note to the next is none), and `now`, a clock in samples that goes on while the effect sleeps and wraps
 constexpr float kPlaceBeats = 16.0f;   // count-ok: four bars of four
-struct Place { float beat = 0.0f; bool playing = false; };
+struct Place { float beat = 0.0f; bool playing = false; bool hit = false; uint32_t now = 0; };
 
 struct EffectDesc {
     UnitId          id;

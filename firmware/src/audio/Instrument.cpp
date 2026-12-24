@@ -165,7 +165,7 @@ void Instrument::endPreview() {
     previewPart_ = -1;
 }
 
-DBOY_COLD void Instrument::placeFx(int frames) { fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun()); }
+DBOY_COLD void Instrument::placeFx(int frames) { fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun(), frames); }
 
 // The trial asked for takes over (or the lane's own sound comes back), before this block's sounds are bound.
 DBOY_COLD void Instrument::takeTrial() {
@@ -1728,6 +1728,7 @@ void Instrument::render(float* left, float* right, int frames) {
     const float match = rendering_ ? 1.0f : matchGain_;   // (a song is exported as it is)
     const float main = pj_->master / 127.0f * kMasterScale * match;
     if (main != main_ || memcmp(partGain_, partGoal_, sizeof partGain_) != 0) glideLevels(frames, main);
+    fx_.struck(struck_);
     if (!seq_->soundsLanded()) struck_ = 0;   // (a step line that changed the sounds: the next block binds their levels, for these hits)
     sounding_ = 0;
     for (int p = 0; p < kSounds; ++p) {
