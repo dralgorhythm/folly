@@ -40,7 +40,7 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^(app::Temp::Edit )?app::(KnobHand|Temp|Ui)::\w+[(<]|^app::(buildFactorySamples|folderFingerprint|presetsOpen)\(", "called back before the function that hands it on returns"),
     (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Hands|Mirror|Moves|Retune|Reverbs|SlotList|Songs|Twelve|Vending)$", "what a card's run turns on the panel (board/SessionParts.cpp): the main loop"),
 ]
-SOUND_CALLED = (r"^engines::.*::(kDesc|kRun)$|^fx::lane::k(Delay|Phaser|Resonator|Stutter)$|^audio::(VoicePool::victim\(|EngineLanes::start\()|^vtable for audio::EngineLanes::Lane$"
+SOUND_CALLED = (r"^engines::.*::(kDesc|kRun)$|^fx::lane::k(BadLine|Delay|Ice|Phaser|Resonator|Stutter)$|^audio::(VoicePool::victim\(|EngineLanes::start\()|^vtable for audio::EngineLanes::Lane$"
                 # an engine, an effect or a voice, and only to what platform/packed_sound.ld packs: the sound's own interrupt calls it, which starts after the
                 # unpacking, and the main loop. reached() fails when another interrupt calls through a pointer nobody has named
                 )
