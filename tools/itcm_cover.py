@@ -24,6 +24,7 @@ LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
 REGISTRY = os.path.join(ROOT, "firmware/src/engines/Registry.cpp")
 ITCM_END = gen_itcm.ITCM_END   # ITCMRAM is 0x100..0xFFFF (the null page below it traps: #80)
 COLD = {"_ZN7nemesis3dsp10ReverbCore13processSampleEf"}   # PLATE's core: its waits are for its delay lines, and no list has had room for it
+STAGED = {"_ZN3app9Sequencer7askRideEm", "_ZN3app9Sequencer9stepLanesEmyimm"}   # in the list for DBOY_RIDE; without it Sequencer::step holds their work
 SLACK = 512          # bytes under the ledger line that fail: code-size drift passes, one lambda leaving does not
 
 PER_SEGMENT = gen_itcm.PER_SEGMENT   # the per-segment entries (engine rows, COLOUR): one home, in gen_itcm
@@ -83,7 +84,7 @@ def main(argv):
     for n in blind:
         print(f"FAIL engine row {n} has no render symbol the walk starts from: add its per-segment entry to PER_SEGMENT in tools/gen_itcm.py")
         bad = 1
-    stale = stale_names(args[0])
+    stale = [n for n in stale_names(args[0]) if n not in STAGED]
     for n in stale:
         print(f"FAIL firmware/platform/itcm_functions.ld names {n}, which is no symbol in this build: point it at the function's new name "
               "(nm the ELF) or remove the line (tools/board_cost.py --itcm makes the list again)")
