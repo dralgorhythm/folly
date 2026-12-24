@@ -13,7 +13,8 @@ namespace constellation {
 namespace {
 namespace A = gfx::art;
 constexpr Tick kFlashTicks = kTicksPerBeat;   // how long a sounded star glows, less and less
-constexpr int kFigureTicks = 240;   // and how long it stays joined to the next (an age is a byte)
+constexpr int kEnds = 3;                         // art pixels a line of the figure stays off its stars
+constexpr uint32_t kFigureC = 0xa8b4e0;
 constexpr int kTrail = 5;                        // a shooting star's dashes, its head last
 constexpr uint32_t kStarC = 0xd8dce8, kCream = 0xf2ecd2, kRust = 0xd0603c, kEmber = 0xe88a50, kLineC = 0xf0e0b0, kRule = 0x8890c0, kInk = 0x1c2444;
 constexpr uint8_t kBright = 60, kMid = 85;   // magnitude bytes: V 1 and V 2.25
@@ -47,9 +48,9 @@ int lineX(const State& s, const Layout& l) {
     return l.x0 + (int)(((int64_t)(s.at % cycle) * cap::kTicksPerStep + s.t % cap::kTicksPerStep) * l.w / (cycle * cap::kTicksPerStep));
 }
 
-int litBy(const State& s, int index, int ticks = (int)kFlashTicks) {   // the channel this star has just sounded on, or -1
+int litBy(const State& s, int index) {   // the channel this star has just sounded on, or -1
     for (int ch = 0; ch < cap::kWorldChannels; ++ch)
-        if (s.lit[ch] == index && s.age[ch] < ticks) return ch;
+        if (s.lit[ch] == index && s.age[ch] < kFlashTicks) return ch;
     return -1;
 }
 }   // namespace
@@ -74,8 +75,8 @@ void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {   // t
 
 // ---- the WORLD page's scene: the visual package's block-print night (worlds/constellation), over its backdrop. Sector ticks along the
 // top (the line's sector in rust), the strip's edges as dotted rules, the lane's strip between finer dotted rules, the stars by brightness, a sounded star
-// a glow in its lane's colour that fades, the line with its lantern, a shooting star when Mischief throws one, and one warm window in
-// the farmhouse, still.
+// a glow in its lane's colour that fades, the line with its lantern, a shooting star when Mischief throws one. The farmhouse has one
+// window lit, in the backdrop: somebody is up.
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
     const State& s = *static_cast<const State*>(in.st);
     (void)area;   // the scene is laid out on the full screen, as its backdrop is
@@ -97,20 +98,20 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         A::dots(c, l.x0, y, l.x0 + l.w, y, 12, kCream, 90);                                                   // flat shaded band read as a glitch
         A::dots(c, l.x0 + 6, y + h - 3, l.x0 + l.w, y + h - 3, 12, kCream, 90);
     }
-    // the figure the song draws: each star that has just sounded is joined to the one before it, and the lines fade with the older star
-    struct Lit { int x, y; uint32_t age, col; } lit[cap::kWorldChannels];
-    int nLit = 0;
+    // the figure the song draws: the last stars to sound, joined in dashes, each older line dimmer
+    int fx[kFigure], fy[kFigure];
+    for (int& x : fx) x = -1;
+    const int nFigure = s.nFigure < kFigure ? s.nFigure : kFigure;
     eachStar(s, in.knobs, l, [&](int x, int y, int i, const Star&) {
-        const int ch = litBy(s, i, kFigureTicks);
-        if (ch < 0 || nLit == cap::kWorldChannels) return;
-        int at = nLit++;
-        for (; at > 0 && lit[at - 1].age > s.age[ch]; --at) lit[at] = lit[at - 1];   // newest first
-        lit[at] = Lit{A::snap(x), A::snap(y), (uint32_t)s.age[ch], in.lane[ch] ? in.lane[ch] : kStarC};
+        for (int k = 0; k < nFigure; ++k) if (s.figure[k] == i) fx[k] = x, fy[k] = y;
     });
-    for (int i = 1; i < nLit; ++i) {
-        const int dx = lit[i].x - lit[i - 1].x;
-        if (dx < l.w / 4 && dx > -l.w / 4)   // (not across the sky, when the line has gone round)
-            A::dots(c, lit[i - 1].x, lit[i - 1].y, lit[i].x, lit[i].y, 9, gfx::mix(kCream, lit[i].col, 110), 255 - 255 * (int)lit[i].age / kFigureTicks);
+    for (int k = 1; k < nFigure; ++k) {
+        if (fx[k] < 0 || fx[k - 1] < 0) continue;   // LIMIT or TILT has let go of it
+        const int dx = fx[k] - fx[k - 1], dy = fy[k] - fy[k - 1], wide = dx < 0 ? -dx : dx, tall = dy < 0 ? -dy : dy;
+        if (wide > l.w / 4) continue;   // (not across the sky, when the line has gone round)
+        const int n = (wide > tall ? wide : tall) / A::kPx;
+        for (int i = kEnds; i <= n - kEnds; ++i)
+            if ((i - kEnds) % 5 < 3) c.fill(A::snap(fx[k - 1] + dx * i / n), A::snap(fy[k - 1] + dy * i / n), A::kPx, A::kPx, kFigureC, 240 - 36 * (k - 1));   // three on, two off
     }
     eachStar(s, in.knobs, l, [&](int x, int y, int i, const Star& st) {
         x = A::snap(x); y = A::snap(y);
@@ -159,12 +160,6 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         in.pets->draw(c, gfx::pets::kMiloBack, look + 3 * in.pets->wags(0, 2), kMiloX, kRidgeY, 0, kNight);
         in.pets->draw(c, gfx::pets::kTinyBack, 2 - look + 3 * in.pets->wags(1, 2), kTinyX, kRidgeY, gfx::Canvas::kMirror, kNight);
     }
-    // somebody is up: one window warm, the whole night, and its light on the grass
-    c.fill(117, 357, 27, 24, 0xf0b058, 235);
-    c.fill(129, 357, A::kPx, 24, 0x5a3c28);
-    c.fill(171, 357, 27, 24, 0x2a2c44, 200);   // (the other is asleep)
-    c.fill(114, 414, 36, A::kPx, 0xf0b058, 70);
-    c.fill(108, 420, 48, A::kPx, 0xf0b058, 40);
 }
 
 }   // namespace constellation
