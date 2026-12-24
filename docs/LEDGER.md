@@ -64,10 +64,10 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PLAY worlds | 57 | swatches and embers as PLAY playhead, mean 21; the demo with every lane on: a mark a hit on the lanes the worlds play |
 | STEP playhead | 24 | the BAR capsule's beat |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat |
-| HOUSE new song | 24 | STEP as a house (staged, `DBOY_HOUSE`): the BAR capsule's beat, as on STEP; mean 3 |
-| HOUSE demo | 21 | the same on the demo: a lantern lights and the next bar comes in within it |
-| HOUSE full | 30 | every lane plays every step, 64 of them in the open room, with chords: ten windows light on the capsule's beat; mean 2 |
-| HOUSE lanes | 333 | the hand goes from lane to lane, two a second: the rooms close and open, a frame each (14 ms, estimated); mean 12 |
+| HOUSE new song | 51 | STEP as a house (staged, `DBOY_HOUSE`): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 19 |
+| HOUSE demo | 42 | the same on the demo, the next bar coming in included; mean 17 |
+| HOUSE full | 59 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 21 |
+| HOUSE lanes | 323 | the hand goes from lane to lane, two a second: the rooms close and open, a frame each (14 ms, estimated); mean 32 |
 | FILTER turn | 234 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (while turning only; under 33 ms a picture by estimate since #1568) |
 | MIX pump | 28 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 171 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
