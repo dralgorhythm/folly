@@ -15,12 +15,13 @@
 //   ATTACK, DECAY, SUSTAIN, RELEASE  the curtain, which hangs at both sides of the window: its hem is lifted as high as the note is loud,
 //             as slowly as it comes, is held there, and falls again. A note is a breath of wind that runs along it
 // Each note turns the bow round (Moves::stroke). In a rest the string is still, a pipe comes down, she looks up, and Tiny looks round at you.
-// She is painted, in parts that hang together by their joints: a seat, three leans, and nineteen arms, of which the nearest to what the hand holds is taken. The bow, the strings and
-// the pipes are drawn here. The place and its figures: tools/art/next_door.py.
+// Her seat and her trunk are painted (three leans, bent between them); her arms, the bow, the strings and the pipes are drawn here, so nothing of them has
+// to change from one pose to another. The place and its figures: tools/art/next_door.py.
 #include "engines/Bow.h"
 
 #if DBOY_BOW
 
+#include "gfx/SheetRoom.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Envelope.h"
 #include "gfx/scenes/Scene.h"
@@ -37,14 +38,9 @@ constexpr int kLeft = 240, kTop = 63, kWide = 480, kTall = 363, kSill = 444, kCa
 constexpr Figure kCello = {1, 1, 90, 136}, kBacks[] = {{94, 64, 32, 36}, {128, 64, 32, 36}, {162, 64, 32, 36}}, kEars = {94, 102, 32, 36}, kSees = {128, 102, 32, 36};
 // She is painted in parts (tools/art/people.py): each hangs by its joint, in art pixels from its window's corner, and an arm has a hand
 struct Part { Figure f; float x, y; };
-struct Arm { Figure f; float x, y, handX, handY; };   // the hand, from the joint
 constexpr Part kSeat = {{94, 1, 53, 61}, 19.1f, 28.8f}, kLeans[] = {{{200, 1, 31, 69}, 10.1f, 60.8f}, {{232, 1, 37, 68}, 9.1f, 59.8f}, {{270, 1, 44, 65}, 9.1f, 56.8f}};
 constexpr Figure kLooksUp = {149, 1, 7, 3};
 constexpr float kLeanEach = 0.15f;   // radians, from one lean to the next
-constexpr Arm kBows[] = {{{1, 139, 26, 38}, 14.6f, 5.0f, 8.0f, 29.0f}, {{28, 139, 27, 38}, 12.6f, 5.0f, 10.5f, 29.0f}, {{56, 139, 28, 38}, 10.6f, 5.0f, 13.1f, 29.0f}, {{85, 139, 28, 38}, 8.6f, 5.0f, 15.7f, 29.0f}, {{114, 139, 28, 38}, 5.6f, 5.0f, 18.2f, 29.0f}, {{143, 139, 30, 38}, 5.6f, 5.0f, 20.8f, 29.0f}, {{174, 139, 33, 38}, 5.6f, 5.0f, 23.4f, 29.0f}, {{208, 139, 35, 38}, 5.6f, 5.0f, 26.0f, 29.0f}};
-constexpr Arm kStops[] = {{{238, 71, 31, 30}, 5.2f, 18.0f, 19.9f, -14.0f}, {{200, 102, 32, 33}, 5.2f, 28.0f, 17.0f, -24.0f}, {{278, 102, 27, 43}, 5.2f, 38.0f, 14.1f, -34.0f}};   // the finger's, up the neck
-constexpr Arm kNearPipe[] = {{{149, 5, 47, 26}, 5.6f, 21.0f, 37.4f, -16.9f}, {{149, 32, 47, 21}, 5.6f, 15.0f, 37.3f, -11.0f}, {{233, 102, 44, 22}, 5.6f, 8.0f, 35.0f, -4.1f}, {{274, 146, 40, 25}, 5.6f, 5.0f, 30.4f, 1.6f}}, kFarPipe[] = {{{162, 102, 32, 30}, 5.2f, 20.0f, 16.9f, -16.1f}, {{200, 71, 30, 30}, 5.2f, 14.0f, 15.8f, -10.3f}, {{270, 68, 26, 30}, 5.2f, 10.0f, 12.3f, -5.8f}};   // from a flute held up to a reed held down
-constexpr Arm kInLap = {{245, 139, 28, 39}, 12.2f, 5.0f, 12.0f, 30.0f};
 constexpr int kSpikeX = 73, kSpikeY = 128;   // where the cello stands, in its figure
 constexpr float kLargest = 1.24f, kTiltSin = 0.2924f, kTiltCos = 0.9563f;
 constexpr uint32_t kBreath = 0xfce098, kSkin = 0xf0b090, kWool = 0x449c9c, kLitWool = 0x94d4bc, kDark = 0x281820;
@@ -95,29 +91,77 @@ void bent(Canvas& cv, const Backdrop& cast, const Part& p, Dot at, float more) {
         hang(cv, cast, {p.f.x, (int16_t)(p.f.y + from), p.f.w, (int16_t)(to - from)}, p.x - (float)over(from), p.y - (float)from, at);
     }
 }
-// An arm from a shoulder, its hand as near to a place as it goes: the painted one that comes nearest, slid by what is left, but never off its shoulder
-struct Hold {
-    const Arm* arm;
-    Dot hand;
-};
-float within(float v, float most) { return fmaxf(-most, fminf(v, most)); }
-template <int N>
-Hold hold(const Arm (&arms)[N], Dot shoulder, Dot about, Dot want, float slides) {   // `about`: the place without what shakes, or a rocking hand would change arms; `slides`: art pixels
-    const Arm* best = arms;
-    float least = 1e9f;
-    for (const Arm& a : arms) {
-        const float dx = shoulder.x + a.handX * kPx - about.x, dy = shoulder.y + a.handY * kPx - about.y, d = dx * dx + dy * dy;
-        if (d < least) least = d, best = &a;
+// An arm, worked out for every picture as tools/art/people.py paints one: two round limbs in one light, the elbow where a real one goes. Painted positions
+// jumped at the shoulder and the elbow each time the next was nearer; this one glides. Both lie in a sheet of their own, each hand in a window of its
+// own, for what the arm goes behind.
+constexpr int kCell = 56, kHand = 9, kSheetW = 2 * kCell + 2 * kHand + 2;
+constexpr uint8_t kSkinInk = 4, kSkinShade = 5;
+SheetRoom gSheet((size_t)(kSheetW / 2) * (kCell + 1));
+Backdrop gArms;
+struct Vec { float x, y, z; };
+Vec to(Vec a, Vec b, float u) { return {between(a.x, b.x, u), between(a.y, b.y, u), between(a.z, b.z, u)}; }
+float dot(Vec a, Vec b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+struct Arm {
+    int cell, x, y, w, h, handX, handY;   // its window of the sheet, and where it and its hand go, in art pixels
+    // From `shoulder` to `about`, screen pixels, with the hand itself `at`: what shakes is the wrist, and the elbow keeps still. `drawnBack`, 0..1: it crosses the coat in the coat's own tone, and a dark plane tells them apart
+    Arm(const Backdrop& cast, bool near, Dot shoulder, Dot about, Dot at, float drawnBack) : cell(near) {
+        constexpr Vec kLamp{0.542f, -0.678f, 0.497f};
+        const float fore = near ? 20.0f : 21.0f;
+        constexpr float kUpper = 22.0f, kR[] = {5.4f, 4.8f, 4.4f}, kPalm = 3.8f;
+        const Vec a{shoulder.x / kPx, shoulder.y / kPx, 0.0f}, b{at.x / kPx, at.y / kPx, near ? 6.0f : 2.0f}, way{about.x / kPx - a.x, about.y / kPx - a.y, b.z};
+        const float d = sqrtf(dot(way, way)), along = (kUpper * kUpper - fore * fore + d * d) / (2.0f * d), out = kUpper * kUpper - along * along;
+        Vec pole = near ? Vec{-0.35f, 1.0f, 0.25f} : Vec{-0.1f, 1.0f, 0.1f};   // down, back and out
+        pole = to(pole, {pole.x - way.x, pole.y - way.y, pole.z - way.z}, dot(pole, way) / (d * d));
+        const float bend = out > 0.0f ? sqrtf(out / dot(pole, pole)) : 0.0f, u = along / d;
+        const Vec elbow{a.x + way.x * u + pole.x * bend, a.y + way.y * u + pole.y * bend, way.z * u + pole.z * bend}, joints[] = {a, elbow, to(elbow, b, 0.8f)};
+        const auto least = [&](float p, float q, float t) { return (int)floorf(fminf(p, fminf(q, t)) - 5.5f); };
+        const auto most = [&](float p, float q, float t) { return (int)ceilf(fmaxf(p, fmaxf(q, t)) + 5.5f); };
+        x = least(a.x, elbow.x, b.x), y = least(a.y, elbow.y, b.y);
+        w = most(a.x, elbow.x, b.x) - x, h = most(a.y, elbow.y, b.y) - y;
+        w = w < kCell ? w : kCell, h = h < kCell ? h : kCell;
+        handX = nearest(b.x - 0.5f * kHand), handY = nearest(b.y - 0.5f * kHand);
+        for (int j = 0; j < h; ++j)
+            for (int i = 0; i < w; ++i) {
+                const float px = (float)(x + i) + 0.5f, py = (float)(y + j) + 0.5f;
+                Vec n{0, 0, 0};
+                float front = -1e9f;
+                bool back = false;
+                for (int k = 0; k < 2; ++k) {   // count-ok: the upper arm and the forearm; where they meet they flow together
+                    const Vec &p = joints[k], &q = joints[k + 1];
+                    const float dx = q.x - p.x, dy = q.y - p.y, t = fmaxf(0.0f, fminf(1.0f, ((px - p.x) * dx + (py - p.y) * dy) / (dx * dx + dy * dy + 0.01f)));
+                    const float ox = px - p.x - dx * t, oy = py - p.y - dy * t, r = between(kR[k], kR[k + 1], t), in = r * r - ox * ox - oy * oy;
+                    if (in <= 0.0f) continue;
+                    const float up = sqrtf(in), z = between(p.z, q.z, t) + up, share = front < -1e8f ? 1.0f : fmaxf(0.0f, fminf(1.0f, 0.5f + (z - front) / 6.0f));
+                    n = to(n, {ox / r, oy / r, up / r}, share);
+                    if (k == 0) back = ox * dy - oy * dx > (r - 3.2f * drawnBack) * sqrtf(dx * dx + dy * dy) && t > 0.15f;
+                    else if (share > 0.5f) back = false;
+                    front = fmaxf(front, z);
+                }
+                const float light = dot(n, kLamp) / sqrtf(dot(n, n) + 1e-6f);
+                put(cell * kCell + i, j, front < -1e8f ? 0 : back || light < 0.18f ? 3 : light > 0.80f ? 2 : 1);
+            }
+        for (int j = 0; j < kHand; ++j)
+            for (int i = 0; i < kHand; ++i) {
+                const float ox = (float)(handX + i) + 0.5f - b.x, oy = (float)(handY + j) + 0.5f - b.y, in = kPalm * kPalm - ox * ox - oy * oy;
+                put(2 * kCell + cell * kHand + i, j, in <= 0.0f ? 0 : ox * kLamp.x + oy * kLamp.y + sqrtf(in) * kLamp.z < 0.1f * kPalm ? kSkinShade : kSkinInk);
+            }
+        uint8_t* const px = gSheet.px();
+        px[0] = 0x10, px[1] = 0x32;   // its keys (gfx/Cast.h)
+        gArms = cast;
+        gArms.pal[kSkinInk] = rgb565(kSkin), gArms.pal[kSkinShade] = rgb565(0xc07864);
+        gArms.px = px, gArms.w = kSheetW, gArms.h = kCell + 1, gArms.live = true, gArms.hash = ++gTimes;
     }
-    const Dot own{shoulder.x + best->handX * kPx, shoulder.y + best->handY * kPx};
-    return {best, {own.x + within(want.x - own.x, slides * kPx), own.y + within(want.y - own.y, slides * kPx)}};
-}
-void draw(Canvas& cv, const Backdrop& cast, const Hold& h, uint32_t wool = kWool, uint32_t lit = kLitWool) { hang(cv, cast, h.arm->f, h.arm->x + h.arm->handX, h.arm->y + h.arm->handY, h.hand, wool, lit); }
-// ... only its hand, for what the arm lies behind
-void fingers(Canvas& cv, const Backdrop& cast, const Hold& h) {
-    const int x = nearest(h.arm->x + h.arm->handX) - 4, y = nearest(h.arm->y + h.arm->handY) - 4, top = y < 0 ? -y : 0;
-    hang(cv, cast, {(int16_t)(h.arm->f.x + x), (int16_t)(h.arm->f.y + y + top), 9, (int16_t)(5 - top)}, h.arm->x + h.arm->handX - (float)x, h.arm->y + h.arm->handY - (float)(y + top), h.hand);
-}
+    void sleeve(Canvas& cv, uint32_t wool = kWool, uint32_t lit = kLitWool) const { cv.figure(x * kPx, y * kPx, w, h, gArms, cell * kCell, 1, wool, lit); }
+    void hand(Canvas& cv) const { cv.figure(handX * kPx, handY * kPx, kHand, kHand, gArms, 2 * kCell + cell * kHand, 1, kWool, kLitWool); }
+
+   private:
+    static uint32_t gTimes;
+    static void put(int x, int y, int c) {
+        uint8_t& b = gSheet.px()[(y + 1) * (kSheetW / 2) + (x >> 1)];
+        b = (uint8_t)(x & 1 ? (b & 15) | c << 4 : (b & 240) | c);
+    }
+};
+uint32_t Arm::gTimes = 0;
 
 // The curtain: ATTACK, DECAY, SUSTAIN and RELEASE. It hangs at both sides of the window and is lifted between them, as loud as the note is there. Its
 // corners are between the pixels: a click of a time is less than one.
@@ -187,12 +231,15 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float cs = cosf(lean), sn = sinf(lean);
     constexpr Dot kHip{354, 360};
     auto leant = [&](float x, float y) { return Dot{kHip.x + kPx * (x * cs - y * sn), kHip.y + kPx * (x * sn + y * cs)}; };   // art pixels from her hip
-    const Dot nearer = leant(-2.6f, -25.8f), farther = leant(9.1f, -26.8f), lips = leant(14.0f, -40.0f);
+    const float painted = kLeanEach * (float)pose, pc = cosf(painted), ps = sinf(painted);   // a shoulder goes over with its row of the trunk (bent), or the two would shake against each other
+    auto joint = [&](float x, float y) { return Dot{kPx * ((float)nearest(kHip.x / kPx - kLeans[pose].x) + kLeans[pose].x + x * pc - y * ps + (float)nearest((lean - painted) * -y)), kPx * ((float)nearest(kHip.y / kPx - kLeans[pose].y) + kLeans[pose].y + x * ps + y * pc)}; };
+    const Dot nearer = joint(-2.6f, -25.8f), farther = joint(9.1f, -26.8f), lips = leant(14.0f, -40.0f);
 
     // the finger: where TUNE stops the string, sliding in by GLIDE, rocking by VIBRATO and SPEED
-    const Dot idle{nearer.x + kBows[0].handX * kPx, nearer.y + kBows[0].handY * kPx};   // where the near hand lies while what she plays is changed, and the far one:
-    const Hold inLap{&kInLap, {farther.x + kInLap.handX * kPx, farther.y + kInLap.handY * kPx}};
-    const float slid = (m.quick.n & 1 ? 30.0f : -30.0f) * expf(-3.0f * (float)m.past[0] / (1.0f + (float)v[bw::GLIDE])), seen = 0.6f * (1.0f - m.heard);   // (what a knob does to a note shows in a rest too)
+    const Dot right0 = leant(-2.6f, -25.8f), idle{right0.x + 24.0f, right0.y + 87.0f}, lap{farther.x + 36.0f, farther.y + 90.0f};   // where her hands lie while what she plays is changed
+    const float lets = away * away * (3.0f - 2.0f * away);   // ... and how far they are on their way there
+    const float glide = turns((float)v[bw::GLIDE]), since = (float)m.past[0] / (45.0f + 40.0f * glide);
+    const float slid = (m.quick.n & 1 ? 1.0f : -1.0f) * (6.0f + 5.0f * glide) * since * expf(1.0f - since), seen = 0.6f * (1.0f - m.heard);   // (what a knob does to a note shows in a rest too)
     const float rock = 24.0f * part(bw::VIBRATO), shake = loud * swung(m, Lfo::Sine, 0.01f * (float)v[bw::SPEED]), at = slid + rock * (shake + seen), quick = 0.34f * logf(0.02f * (float)v[bw::SPEED]);   // quick: 0..1
     const uint32_t gut = blend(blend(lane, 0xfff0d8, 0.5f), 0xe0c0a0, 0.55f + 0.45f * loud);
     // the cello stands between her knees; a pipe goes over all but her hands
@@ -206,7 +253,7 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     Dot from;       // where the motes rise
     Dot stop, way;  // the finger, and which way the neck or the pipe runs from it
     auto moved = [&] {   // what the finger's hand has moved through, along the neck or the pipe and clear of her sleeve: GLIDE's trail, then VIBRATO's blur
-        const float slides = fmaxf(seen, fabsf(slid) / 30.0f * loud), trail = v[bw::GLIDE] > 0 ? 12.0f + 26.0f * turns((float)v[bw::GLIDE]) : 0.0f;
+        const float slides = fmaxf(seen, fabsf(slid) / 36.0f * loud), trail = v[bw::GLIDE] > 0 ? 12.0f + 26.0f * glide : 0.0f;
         limb(cv, stop, off(stop, way, trail), 8.0f, 3.0f, kSkin, nearest(150.0f * slides));
         for (int k = 1; k < 7; ++k) {   // count-ok: each fainter; a quick hand's reach wider
             const float far = 0.167f * (float)k;
@@ -223,8 +270,8 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const float highest = fminf(86.0f, 246.0f / px), lowest = fmaxf(0.78f * highest, (420.0f - farther.y + 36.0f) / (px * kTiltCos));   // as far down as her arm goes
         const Dot held = on(1.0f, between(highest, lowest, tune));
         stop = off(held, way, at);
-        const Hold left = dropped > 0.3f ? inLap : hold(kStops, farther, off(held, way, slid), stop, 3.0f);
-        draw(cv, cast, left);   // her arm goes round behind the cello, and only the hand comes over the neck
+        const Arm left(cast, false, farther, along(off(held, way, slid), lap, lets), along(stop, lap, lets), 0.0f);
+        left.sleeve(cv);   // her arm goes round behind the cello, and only the hand comes over the neck
         draw(cv, cast, kCello, nearest(spike.x) - kSpikeX * kPx * part256 / 256, nearest(spike.y) - kSpikeY * kPx * part256 / 256, wood, shine, part256);
         // the string: two straight lines from the finger to the bridge, and the corner between them that runs round while the note sounds
         const Dot bridge = on(0.0f, 20.0f), cross = on(-0.6f - 1.6f * press, 22.0f + 12.0f * place);
@@ -238,12 +285,12 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             line(cv, stop, d, now ? gut : lane, now ? 255 : 110);
             line(cv, d, bridge, now ? gut : lane, now ? 255 : 110);
         }
-        if (left.arm != &kInLap) fingers(cv, cast, left);
+        if (dropped < 0.3f) left.hand(cv);   // (then it is in her lap, behind her)
         her();
         // the bow, from her hand over the string. The hand goes along it as far as the arm lets it
-        const Dot mid{nearer.x + 51.0f, nearer.y + 87.0f - 9.0f * place}, went{mid.x + 27.0f * m.stroke, mid.y - 9.0f * place * m.stroke}, drawn = along(went, idle, dropped);
-        const Hold right = hold(kBows, nearer, drawn, drawn, 3.0f);
-        const Dot frog{right.hand.x, right.hand.y + 6.0f};
+        const Dot mid{right0.x + 51.0f, right0.y + 87.0f - 9.0f * place}, went{mid.x + 27.0f * m.stroke, mid.y - 9.0f * place * m.stroke}, drawn = along(went, idle, lets);
+        const Arm right(cast, true, nearer, drawn, drawn, fmaxf(0.0f, fminf(1.0f, (45.0f - drawn.x + nearer.x) / 12.0f)));
+        const Dot frog{drawn.x, drawn.y + 6.0f};
         const float far = sqrtf((cross.x - frog.x) * (cross.x - frog.x) + (cross.y - frog.y) * (cross.y - frog.y));
         const Dot kBow{(cross.x - frog.x) / far, (cross.y - frog.y) / far - 0.16f * give * (1.0f - ready)}, over{kBow.y, -kBow.x}, tip = off(frog, kBow, 198.0f);
         const Dot middle = off(off(frog, kBow, 99.0f), over, 15.0f - 12.0f * press);
@@ -256,29 +303,30 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         limb(cv, heel, frog, 5.0f, 5.0f, kDark);
         limb(cv, off(tip, over, 7.0f), tip, 2.4f, 1.5f, kDark);
         from = cross;
-        draw(cv, cast, right);
+        right.sleeve(cv);
+        right.hand(cv);
         if (dropped < 0.1f) moved();
     } else {
         const bool flute = hand == bw::kFlute;
         const float angle = (flute ? 0.24f - 0.38f * place : 1.0f - 0.6f * place) + 0.15f * press + 0.05f * spring + (0.1f + 0.2f * give) * (1.0f - ready), n = (flute ? 174.0f : 159.0f) * (0.75f + 0.4f * size), wide = 0.75f + 0.4f * size;
         way = {cosf(angle), sinf(angle)};
         const Dot chest{lips.x + 3.0f, lips.y + 12.0f};   // where it waits in a rest, still in both hands; as the instrument is changed it goes to her lap in one
-        const bool plays = dropped < 0.3f;
-        Dot a = plays ? along(chest, lips, ready) : off(idle, way, -9.0f);
+        Dot a = along(chest, lips, ready);
         a.y += sink;
         const Dot end = off(a, way, n), across{-way.y, way.x};
         const Dot held = off(a, way, 39.0f - 6.0f * tune), second = off(off(a, way, 66.0f - 6.0f * tune), across, -3.0f * m.stroke);
         stop = off(second, way, 0.4f * at);
-        const Hold far = plays ? hold(kFarPipe, farther, held, held, 4.0f) : inLap, close = plays ? hold(kNearPipe, nearer, second, stop, 4.0f) : Hold{kBows, idle};
-        draw(cv, cast, far, 0x286468, 0x347c7c);   // in the shade of the near one, or two sleeves read as one
+        const Arm left(cast, false, farther, along(held, lap, lets), along(held, lap, lets), 0.0f), right(cast, true, nearer, along(second, idle, lets), along(stop, idle, lets), lets);
+        left.sleeve(cv, 0x286468, 0x347c7c);   // in the shade of the near one, or two sleeves read as one
         her();
         const uint32_t dark = mix(0x30141c, wood, 120);
         limb(cv, off(a, way, 12.0f), end, flute ? 5.0f * wide : 4.0f, (flute ? 5.4f : 7.0f) * wide, dark);
         if (!flute) limb(cv, off(a, way, 0.86f * n), end, 6.0f * wide, 18.0f * wide, dark);
         line(cv, off(off(a, way, 15.0f), across, -3.0f), off(off(end, way, -6.0f), across, -4.0f * wide), shine);
-        if (plays) fingers(cv, cast, far);
-        draw(cv, cast, close);
-        if (plays) moved();
+        if (dropped < 0.3f) left.hand(cv);
+        right.sleeve(cv);
+        right.hand(cv);
+        if (dropped < 0.1f) moved();
         // the breath, in the lamp's own light: a band that comes apart as it goes, and is gone over the table. A flute's is one round wave, a reed's has its buzz on it
         const int x0 = nearest(end.x) / kPx * kPx + 9, cols = (684 - x0) / kPx;
         if (loud > 0.03f && dropped < 0.1f && cols > 2) {
