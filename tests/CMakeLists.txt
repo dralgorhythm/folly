@@ -657,7 +657,7 @@ target_compile_options(kit_card PRIVATE -Wall -Wextra -Wno-unused-parameter)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(_repo ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set(_card_python ${Python3_EXECUTABLE})
-if(DEFINED ENV{SLICES})   # one slice of the build (tools/ccache_slice.sh) links nothing, so there is no tool here to run
+if(DEFINED ENV{COMPILE_ONLY})   # warm.yml links nothing, so there is no tool here to run
   set(_card_python true)
 endif()
 file(GLOB _pack_tags CONFIGURE_DEPENDS ${_repo}/content/packs/*/Sample/*/TAGS.TXT)

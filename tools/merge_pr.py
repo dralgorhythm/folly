@@ -5,12 +5,12 @@
     tools/merge_pr.py 123 --fix    the same while main is red (the PR fixes it)
     tools/merge_pr.py --self-test  who holds whom, on a small repository made for it
 
-The PR gate is a smoke check (ci.yml: T0-T3, about 5 minutes). It tested the PR against main as it was at the PR's last push;
+The PR gate is a light one (ci.yml: the host tests that share one build, and the ARM build). It tested the PR against main as it was at the PR's last push;
 if main moved since, the PR still merges unless GitHub reports a conflict. Main then runs every tier whose inputs have not passed
 yet, once per batch of merges, and a red main reverts the PR that broke it (tools/main_red.py). So the only refusals are: a check
 not green, a conflict, a conflict it would cause for the head of a hot-file queue, or a red main: from a failed main run until a later main run finishes green, so a revert or a fix shows
 green before anything else lands.
-A merge starts what is due on main (EVERY): its checks when the last began an hour ago, the compile and sound caches when theirs did half an hour ago and
+A merge starts what is due on main (EVERY): its checks when the last began an hour ago, the compile caches when theirs did half an hour ago and
 something they hold has changed since. A push starts nothing, so a burst of merges is checked once. A --fix is checked at once. ci.yml's hourly run covers what lands last.
 Two PRs that pass alone can still break main together. When main has moved past the PR, tools/merge_trial.py looks at the tree the merge would
 make: the checks that need no build (check_all.sh --text), and main's free memory less what this PR adds. About 10 seconds.
@@ -30,8 +30,7 @@ GREEN = ("success", "skipped", "neutral")
 HOLD_LABEL = "right-of-way"
 EVERY = {   # workflow: (minutes from one start to the next, what must have changed since: None is anything)
     "ci.yml": (60, None),   # the hourly cron too, but GitHub starts those late
-    "warm.yml": (30, ["firmware", "tests", "web", "tools", ".github/workflows/warm.yml"]),
-    "warm-sounds.yml": (30, ["firmware", "tests", "content", "tools", ".github/workflows/warm-sounds.yml"]),
+    "warm.yml": (30, ["firmware", "tests", "tools", ".github/workflows/warm.yml"]),
 }
 REPAIR_MIN = 45   # a head in conflict holds others this long after it was last touched (a push, a comment, the label), so a forgotten one holds nobody
 
