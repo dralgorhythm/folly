@@ -51,6 +51,8 @@ struct SessionState {
     uint32_t partMax = 0, partBlocks = 0;   // the parts: the run's worst block so far, and the counts when this part began
     uint64_t partSum = 0, partSlots = 0;   // partSlots: the lanes' own effects' cycles when this part began
     int partVoices = 0;
+    uint32_t passFrom = 0, passMostMs[2] = {};   // the longest pass of the main loop, stopped and playing: a key waits that long at worst (0: the next one is not counted)
+    bool passPlays = false;
     uint32_t rungSum = 0, rungSeen = 0;   // the governor's rung, looked at once a pass of the main loop
     uint32_t viewFrom = 0, viewOverruns = 0, viewLate = 0;
     uint32_t lastNudge = 0, lastLine = 0;   // LoadLong
@@ -191,6 +193,7 @@ static void partLine(uint32_t now) {
         n += snprintf(t + n, sizeof(t) - n, " slots_units_x100=%lu", (unsigned long)((instrument.effects().cycles().amp - gS->partSlots) * 100u / blocks / ((uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE)));
     if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, "\r\n");
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
+    gS->passFrom = 0;   // (this line's own write to the card is nobody's wait)
 }
 
 // #1239: what each lane's three slots hold in this part, as a song would hold them
@@ -287,6 +290,12 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         instrument.resetSequencerWorst();
         instrument.resetLevelTrace();
         audioEngine.stats.max = 0;
+    }
+    if (gS->settled) {
+        uint32_t& most = gS->passMostMs[gS->passPlays];
+        if (gS->passFrom && now - gS->passFrom > most) most = now - gS->passFrom;
+        gS->passFrom = now;
+        gS->passPlays = transport.playing != 0;
     }
     if ((gRun->load & board::LoadBrowse) && samples->count > firstCardSample) {
         if (now - lastBrowse >= 2000) {   // a sample browse: reads from the card while the audio plays
@@ -443,8 +452,9 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         n += snprintf(t + n, kText - n, "nmpj load skipped: no power cycle within 3 min (power_on=0)\r\n");
     // the keys (S07): events since PLAY, and the longest wait from a keypad interrupt to its read since boot (µs at this clock)
     const board::Input::Stats& is = board::input.stats();
-    n += snprintf(t + n, kText - n, "input keys=%lu turns=%lu dropped=%lu max_wait_us=%lu\r\n", (unsigned long)(is.keys - gS->in0.keys),
-                  (unsigned long)(is.turns - gS->in0.turns), (unsigned long)(is.dropped - gS->in0.dropped), (unsigned long)cyclesToUs(is.maxWaitCycles, 1));
+    n += snprintf(t + n, kText - n, "input keys=%lu turns=%lu dropped=%lu max_wait_us=%lu pass_ms_max_playing=%lu pass_ms_max_stopped=%lu\r\n", (unsigned long)(is.keys - gS->in0.keys),
+                  (unsigned long)(is.turns - gS->in0.turns), (unsigned long)(is.dropped - gS->in0.dropped), (unsigned long)cyclesToUs(is.maxWaitCycles, 1),
+                  (unsigned long)gS->passMostMs[1], (unsigned long)gS->passMostMs[0]);
     if (n > 0 && n < (int)kText) n += knobReport(t + n, kText - n);
     if (n > (int)kText - 1) n = (int)kText - 1;
     board::sessionFinish(gRunIndex, t, (size_t)n);   // restarts the board
