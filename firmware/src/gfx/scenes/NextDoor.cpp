@@ -69,25 +69,24 @@ __attribute__((noinline)) void limb(Canvas& cv, Dot a, Dot b, float ra, float rb
     cv.columns(from * kPx, lo, hi, kFlat, n, c, c, kPx, alpha);
 }
 __attribute__((noinline)) void line(Canvas& cv, Dot a, Dot b, uint32_t c, int alpha = 255) { limb(cv, a, b, 0.2f, 0.2f, c, alpha); }
-// A sleeve, or a back: three places and how thick it is at each. Its edge has the lamp's light, `lit`, from `bare` of the way to the middle place on;
-// the third of it that is turned away is in shade.
-__attribute__((noinline)) void wool(Canvas& cv, Dot a, Dot b, Dot c, float ra, float rb, float rc, uint32_t lit, float bare) {
+// A sleeve, or a back: three places and how thick it is at each. Its edge has the lamp's light, `lit`, a sleeve's only past the elbow: over the coat
+// there is none. A back is in shade behind, a sleeve underneath.
+__attribute__((noinline)) void wool(Canvas& cv, Dot a, Dot b, Dot c, float ra, float rb, float rc, uint32_t lit, bool sleeve) {
     for (int k = 0; k < 4; ++k) {   // count-ok: the edge, then its tones
         const float in = k == 0 ? 0.0f : k == 1 ? 0.0f : k == 2 ? 0.24f : 0.32f, less = k < 2 ? 0.0f : 2.5f;
         auto one = [&](Dot p, Dot q, float rp, float rq) {
-            const bool sleeve = bare > 0.0f;   // dark under it; a back is dark behind
             const Dot by = k == 1 ? Dot{sleeve ? -0.8f : -2.6f, sleeve ? 2.8f : 2.0f} : Dot{sleeve ? 0.5f : 0.94f, sleeve ? -0.86f : -0.34f};
             limb(cv, off(p, by, k == 1 ? 1.0f : in * rp - less), off(q, by, k == 1 ? 1.0f : in * rq - less), rp * (1.0f - in) - 0.4f * less, rq * (1.0f - in) - 0.4f * less, k ? kWool[k] : lit);
         };
-        one(k ? a : along(a, b, bare), b, ra, rb);
-        one(b, c, rb, rc);
+        if (k || !sleeve) one(k ? a : along(a, b, 0.2f), b, ra, rb);
+        one(k || !sleeve ? b : along(b, c, 0.35f), c, rb, rc);
     }
 }
 // An arm, from the shoulder to the hand. Its elbow hangs `low` below the two, less as the arm is stretched, and `back` of that behind them.
 __attribute__((noinline)) void arm(Canvas& cv, Dot from, Dot to, float thick, float low, uint32_t lit, float back = 0.0f) {
     const float dx = to.x - from.x, dy = to.y - from.y, bend = fmaxf(low - 0.36f * sqrtf(dx * dx + dy * dy), 6.0f);
     const Dot elbow{(from.x + to.x) * 0.5f - back * bend, (from.y + to.y) * 0.5f + bend};
-    wool(cv, from, elbow, along(elbow, to, 0.88f), thick, 0.86f * thick, 0.7f * thick, lit, 0.7f);
+    wool(cv, from, elbow, along(elbow, to, 0.88f), thick, 0.86f * thick, 0.7f * thick, lit, true);
 }
 void fist(Canvas& cv, Dot at, uint32_t lit) {
     round(cv, nearest(at.x), nearest(at.y), 10.0f, 10.0f, lit);
@@ -175,7 +174,7 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     round(cv, 510, 414, 48.0f + 96.0f * body, 6.0f + 15.0f * body, 0xff8038, nearest((50.0f + 60.0f * loud) * (0.5f + 0.5f * body)));   // the floor shines under the wood
     auto her = [&] {
         draw(cv, cast, kChair, 267, 258, wood, amber);
-        wool(cv, kHip, chest, neck, 33.0f, 30.0f, 16.0f, amber, 0.0f);
+        wool(cv, kHip, chest, neck, 33.0f, 30.0f, 16.0f, amber, false);
     };
     Dot from;       // where the motes rise
     Dot stop, way, other;  // the finger, the other hand, and which way the neck or the pipe runs from it
@@ -255,7 +254,7 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         // GLIDE's trail, and VIBRATO's blur: the hand's edge on each side of itself
         const float slides = fmaxf(seen, fabsf(slid) / 42.0f * loud), trail = (slid < 0.0f ? -1.0f : 1.0f) * (v[bw::GLIDE] > 0 ? 12.0f + 26.0f * turns((float)v[bw::GLIDE]) : 0.0f);
         limb(cv, stop, off(stop, way, hand == bw::kBow ? -trail : fabsf(trail)), 8.0f, 3.0f, kSkin, nearest(150.0f * slides));
-        for (int side = -1; side < 2; side += 2) {
+        for (int side = -1; side < 2; side += 2) {   // count-ok: one on each side
             const Dot d = off(stop, way, (4.0f + 0.27f * rock) * (float)side);
             limb(cv, d, d, 9.0f, 9.0f, kSkin, nearest((40.0f + 110.0f * part(bw::VIBRATO)) * fmaxf(seen, loud) * fminf(rock, 1.0f)));
         }
