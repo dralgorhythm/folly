@@ -187,6 +187,16 @@ void getsOn() {
     r->key(Key::Ok);
     ok(aboard(*r) == kDrums, "three bars: the drums get on, and the lane whose world left (%x)", (unsigned)aboard(*r));
     ok(g.lanes[4].source == SRC_STEPS && stepRate(g.lanes[5]) == PR_HALF, "that lane plays its steps again, and a lane at half SPEED stays as it was");
+    {   // kept and loaded again, they are still aboard
+        MemSink file;
+        static Project scratch, back;
+        const bool kept = writeProject(*r->pj, file);
+        MemSource from(file.bytes);
+        ok(kept && readProject(from, scratch, back), "the song is kept and comes back");
+        bool same = back.grounds[0].worlds[0].type == core::unit::Switchyard;
+        for (int li = 0; li < kLanes; ++li) same &= back.grounds[0].lanes[li].rates == g.lanes[li].rates;
+        ok(same, "... with the depot, and the same lanes aboard");
+    }
     ok(std::string(r->ui->toast()) == "LANES ABOARD: 4", "it says so: %s", r->ui->toast());
     r->sv.now += 3000;
     r->key(Key::SongK);
@@ -345,6 +355,7 @@ void doorsHeld() {
     ok(std::string(asks(*r)) == kSays, "playing, their lights are the depot's");
     r->ui->layerDown(6);
     ok(r->ui->sel() == 4, "a door held is no lane picked");
+    ok(std::string(cellOf(*r, kAboardKnob).label.c_str()) == GLYPH_SHIFT " ABOARD", "and ABOARD says what picks one");
     for (int i = 0; i < 40; ++i) {   // count-ok: looks, 3 blocks apart
         r->play(3);
         ok(i < 20 || (tramHeard(*r, 0) == 6 && held(*r) == 7), "door 7 is held: tram %c is heard", 'A' + tramHeard(*r, 0));

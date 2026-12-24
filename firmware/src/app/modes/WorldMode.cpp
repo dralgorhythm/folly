@@ -304,7 +304,7 @@ bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
     if (bd.id == Aboard) {
         const LaneHead& l = p_.lane();
         const bool on = rideOf(l) == slot() + 1;
-        c.label.add("ABOARD");
+        c.label.add(d && d->lights && p_.transport().playing ? GLYPH_SHIFT " ABOARD" : "ABOARD");   // (the lane keys are the World's meanwhile, and nine dots with one picks the lane)
         c.value.add(on ? "ON" : "OFF");
         c.bar = on ? 1.0f : 0.0f;
         if (!canRide(l)) { c.dis = true; c.why = l.source <= SRC_EUCLID || l.source == SRC_PHRASE ? Toast::NeedsNormalSpeed : Toast::SourceMakesHits; }
