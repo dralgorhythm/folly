@@ -25,6 +25,32 @@ still stiff, one of them the same two bars sample for sample. Changing how they 
 
 A song for dancing keeps its kick on the line with little or no DRIFT; the lanes around it move. A stiff machine is a choice too: say so in the pull request.
 
+## The tune, the bass, the stage and the clock
+
+An audit on 24 December found the songs alike in ways no single one shows: half the melodies opened on the fifth, 13 basses came round every bar, one song was in
+three, and the card kits had everything in the middle. So, before you write:
+
+- **Open the tune somewhere else.** The fifth and the root are where the hand falls. Try the second, third, sixth or seventh, or start after the one. A tune
+  steps mostly, leaps once, and turns back after the leap. Its second half answers the first: the same start, another end.
+- **A bass is a part.** Two to four bars, with one passing note, one octave or one held note that this song needs, and a gap where the snare is. One note a bar
+  is right when something else moves. Say so in the brief's note.
+- **Place the lanes** with `pan` in the brief (-100 to 100): a card kit has none of its own. Kick, snare, bass and the lead stay within 10 of the middle. Pairs go out by 25 to
+  50 on opposite sides (hat and shaker, chord and arp), and one odd thing may go further. It must hold up in mono too, and a bass needs something over 200 Hz to be heard on a phone.
+- **Use the clock.** 3/4 and 6/8 are three-bar Grounds (`bars` 3: four turns of twelve steps). A lane of 5, 7, 11 or 12 against sixteens needs one plain lane beside it to be heard
+  turning. At BREAK a Phrase keeps its beats, so listen to an odd one there.
+- **Pick the scale for a reason**, not MINOR because it is there: DORIAN for warmth with an edge, MIXOLYD for a porch, LYDIAN for wonder, PHRYGIAN and HARM MIN for threat, the
+  pentatonics when a player should not be able to miss.
+- **Look at what is already there.** `docs/PRESET_STRATEGY.md` asks a song to show something. Take a way of playing few songs use, and a preset outside PRISM first.
+
+## A Phrase
+
+It is a part somebody picks with one turn and plays over anything, so it has to say something alone.
+
+- Two or four bars unless the point is a short loop. The last bar turns: a pickup, a `y` every second time, a `z` every fourth.
+- The same offset at the same sixteenth in every bar (`micro`), then a tick or so of life. Leave a dance phrase on the line.
+- Leads leave at least a third of their steps empty. Chord Phrases are rhythm alone: the lane's own chord moves.
+- Its twin may already exist: change what it says or drop it. A Phrase no Starter plays is card data and costs no flash.
+
 ## Chopped and played recordings
 
 For a song built from takes, as punk and sample-collage ones are. These were worked out on one song and hold as a set; nobody has judged them one by one.

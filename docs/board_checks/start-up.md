@@ -1,6 +1,6 @@
 # Start-up time: the unpacking in the panel's first wait, the built-in drums in one pass
 
-**Waits for:** K14, #1559 (a player's start: `boot_at` in the `NEMDIAG.TXT` that the release writes after its first STOP; the rest passed on 2026-12-24)
+**Waits for:** K15, #1559 (a player's start: `boot_at` in the `NEMDIAG.TXT` that the release writes after its first STOP; the rest passed on 2026-12-24)
 
 **Check:** `boot_at` in NEMDIAG.TXT of the second start with the same card (the first one may read every preset), and the panel at power-on, ten times, two of them after a minute without power.
 
