@@ -21,7 +21,7 @@
 #include "engines/String.h"
 
 namespace {
-constexpr int kBlock = I2S_BLOCK_SIZE, kSeg = 16;   // count-ok: C3's largest segment
+constexpr int kBlock = I2S_BLOCK_SIZE, kSeg = 32;   // count-ok: C3's largest segment
 constexpr float kRate = 48000.0f;
 constexpr int kNsPerTick = 40, kNsPerInstruction = 64;   // SysTick at 25 MHz, qemu_kernels.py's -icount shift
 
