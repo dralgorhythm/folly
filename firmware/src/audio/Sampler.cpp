@@ -156,7 +156,7 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     return true;
 }
 
-bool applySlice(SampleHit& h, const sounds::Pages* smp, const SliceMap& m, int slice, bool flip, int bpm, int laneIndex) {
+bool applySlice(SampleHit& h, const sounds::Pages* smp, const SliceMap& m, int slice, int how, int bpm, int laneIndex, int from) {
     if (slice < 0 || slice >= m.count || m.frames != h.length || !h.smp || h.length < 2) return false;
     const Slice& s = m.s[slice];
     double end = slice + 1 < m.count ? m.s[slice + 1].start : m.frames - 1;
@@ -165,11 +165,19 @@ bool applySlice(SampleHit& h, const sounds::Pages* smp, const SliceMap& m, int s
     h.step *= semitones(s.pitch);
     h.level *= s.level / 127.0f;
     h.reverse = h.reverse != ((s.flags & SLICE_REVERSE) != 0);
-    if (flip) h.reverse = !h.reverse;
+    if (how & HIT_FLIPPED) h.reverse = !h.reverse;
     if (sounds::smp(smp, PG_SLC, SLC_MODE) == SLICE_SYNC) h.mode = 0;   // the next slice ends it, not a gate
     h.sliceTail = h.mode == 2 ? 0.0 : 0.006 * h.smp->rate;           // (a slice that loops never reaches its end)
     h.start = h.reverse ? (s.start > h.sliceTail ? s.start - h.sliceTail : 0.0) : s.start;
     h.end = h.reverse ? end : (end + h.sliceTail < h.length - 1 ? end + h.sliceTail : h.length - 1);
+#if DBOY_RIDE
+    if (from) {   // part-way in: what is left of it, from there. (One that goes against its loop is as far from its other end)
+        constexpr float kEdge = 0.002f;
+        const double at = (double)m.frames * from / kLoopParts;
+        (h.reverse ? h.end : h.start) = h.reverse == ((how & HIT_LOOP_BACK) != 0) ? at : s.start + end - at;
+        if (h.attack < kEdge) h.attack = kEdge;   // (no zero crossing there)
+    }
+#endif
     h.cutLane = (uint8_t)(laneIndex + 1);
     if (sounds::smp(smp, PG_SLC, SLC_FIT) == FIT_PITCH && h.smp->rate && bpm > 0) {   // the whole loop lasts its beats: faster or slower, like a record
         const int b = sounds::smp(smp, PG_SLC, SLC_BEATS);

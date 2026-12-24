@@ -199,7 +199,7 @@ struct WorldDesc {
 // What `ride` answers. 0 is the lane as written: a world needs no place to count from, and one that sends everything home is right in a Ground of any length.
 constexpr int     kRideSteps = 2 * cap::kStepsPerBar;   // the window: the Ground's current two bars
 constexpr uint16_t kRideStep  = 0x01f;   // how far round that window from the clock's own step the step to read is, 0 .. kRideSteps-1
-constexpr uint16_t kRideBack  = 0x020;   // a sampler plays it backwards (the host does not act on it yet)
+constexpr uint16_t kRideBack  = 0x020;   // a loop on the song's clock (SLICE MODE SYNC) plays this step backwards; single hits have nothing to turn
 constexpr uint16_t kRideTwice = 0x040;   // it plays again half a step later
 constexpr uint16_t kRideHeld  = 0x180;   // a held piece shorter than a beat begins here, this many steps long: a lane with nothing in it plays the first set step of that beat
 constexpr int      kRideHeldAt = 7;      // count-ok: kRideHeld's lowest bit

@@ -33,9 +33,13 @@ namespace app {
 namespace v10 {
 
 #if DBOY_RIDE
+uint32_t rideAsked(const LaneHead& h, uint32_t away) {
+    const int s = rideOf(h);
+    return s && canRide(h) ? away >> 8 * (s - 1) & 0xff : 0;   // count-ok: a byte a slot
+}
 float riddenPlace(const LaneHead& h, float place, uint32_t away, int len) {
-    const int s = rideOf(h), whole = (int)place;
-    const uint32_t by = s && canRide(h) ? away >> 8 * (s - 1) & 0xff : 0;   // count-ok: a byte a slot
+    const int whole = (int)place;
+    const uint32_t by = rideAsked(h, away);
     return by ? place + (float)((int)riddenPlace((uint32_t)whole, by, (uint32_t)len) - whole) : place;
 }
 #endif
