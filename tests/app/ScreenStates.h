@@ -83,7 +83,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
     }
     struct Staged { const char* name; bool on; };
     static const Staged kStaged[] = {
-        {"evening", DBOY_KNOCK || DBOY_FINDS}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
+        {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
         {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS}, {"wharf", DBOY_BAD_LINE}, {"iceship", DBOY_ICE}, {"bow", DBOY_BOW},
         {"switchyard", DBOY_RIDE},
     };

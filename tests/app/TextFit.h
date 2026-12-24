@@ -94,6 +94,12 @@ struct TextFit {
     // Something a text could be in: not a hairline, nor a band right across the glass
     void box(Box b) { if (b.w() >= 12 && b.h() >= 12 && b.w() < kWidth) { b.nth = ++nth; boxes.push_back(b); } }
     int nth = 0;
+    void empty(const Box& in) {   // a box mostly under something opaque holds nothing now
+        boxes.erase(std::remove_if(boxes.begin(), boxes.end(), [&](const Box& o) {
+            const Box m = meet(o, in), seen = meet(o, {0, 0, kWidth, kHeight});
+            return m.w() > 0 && m.h() > 0 && m.w() * m.h() * 4 > seen.w() * seen.h();
+        }), boxes.end());
+    }
 
     void walk() {
         Box clip{0, 0, kWidth, kHeight};
@@ -112,14 +118,11 @@ struct TextFit {
                     if (c.alpha < 255 && ((c.w == kWidth && c.h <= kLight) || (c.h == kHeight && c.w <= kLight))) break;   // a light that goes over the page (gfx/Moments.h): it is gone in a moment
                     if (c.alpha >= kHides) {
                         rub(in, c.w <= 4 || c.h <= 4, over, "fill");
-                        boxes.erase(std::remove_if(boxes.begin(), boxes.end(), [&](const Box& o) {   // a box mostly under it holds nothing now
-                            const Box m = meet(o, in), seen = meet(o, {0, 0, kWidth, kHeight});
-                            return m.w() > 0 && m.h() > 0 && m.w() * m.h() * 4 > seen.w() * seen.h();
-                        }), boxes.end());
+                        empty(in);
                         if (!over) box(shown(b, clip));
                     }
                     break;
-                case Op::Picture: rub(in, false, over, "picture"); break;
+                case Op::Picture: rub(in, false, over, "picture"); empty(in); break;
                 case Op::Stroke:
                     if (c.alpha >= kHides && !over) {
                         const int t = c.a1;

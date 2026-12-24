@@ -177,7 +177,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
         const int x = kX + d * (tw + tg);
         const bool lit = live && !(tp.chordFlags & kChordBorrow) && tp.chordDegree == d;
         const bool next = live && !(tp.queuedFlags & kChordBorrow) && tp.queuedDegree == d && tp.queuedSlot != tp.chordSlot;
-        cv.fill(x, ty, tw, th, lit ? kSounding : 0x1b1713, 255, 6);
+        cv.fill(x, ty, tw, th, lit ? kSounding : 0x141630, 255, 6);
         if (next) cv.stroke(x, ty, tw, th, 2, kSounding, false, 255, 6);
         cv.text(F::kDisplay600_16, x + tw / 2, ty + 5, roman.c_str(), lit ? kDark : kInk, Align::Center);
         cv.text(F::kMono400_16, x + tw / 2, ty + 26, name.c_str(), lit ? kDark : kDim, Align::Center);
@@ -190,7 +190,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
         for (int k = 0; k < 2; ++k) {   // count-ok: the V, the I
             const int x = kX + kW - (2 - k) * (kTurnW + tg) + tg, degree = k ? lim::kChordDegree.lo : lim::kChordDegree.lo + 4;
             const bool on = live && (tp.chordFlags & kChordTurn) && tp.chordDegree == degree;
-            cv.fill(x, ry, kTurnW, rh, on ? kSounding : 0x1b1713, 255, 6);
+            cv.fill(x, ry, kTurnW, rh, on ? kSounding : 0x141630, 255, 6);
             if (!on) cv.stroke(x, ry, kTurnW, rh, 1, kDim, false, 160, 6);
             cv.text(F::kDisplay700_22, x + kTurnW / 2, ry + rh / 2 - 12, k ? "I" : "V", on ? kDark : kInk, Align::Center);
             if (!k) cv.text(F::kDisplay600_16, x + kTurnW / 2, ry + 8, "FILL", on ? kDark : kDim, Align::Center);
@@ -209,7 +209,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
         int notes[kMaxChordNotes];
         const int n = chordKeys(pj, pg, scale, degree, notes);
         const int x = kX + i * (pw + tg);
-        cv.fill(x, ry, pw, rh, on ? mix(kSounding, 0x1b1713, 60) : 0x1b1713, 255, 6);
+        cv.fill(x, ry, pw, rh, on ? mix(kSounding, 0x141630, 60) : 0x141630, 255, 6);
         for (int k = 0; k < n; ++k)
             cv.fill(x + 8, kFoot - (notes[k] - kKeysLo) * 2 - kNoteH, pw - 16, kNoteH, on && !borrow ? kSounding : borrow ? kAmber : i == cur ? kCardStock : kCardLine, 255, 2);
         if (i == cur) cv.stroke(x, ry, pw, rh, 2, on ? kInk : acc, false, 255, 6);

@@ -394,7 +394,7 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
     }
     trace(cv, gWaves.a, swell, kOne, 3);
     if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.cutoff, in.clockMs, in.banks, in.playing, in.sounding, in.ageMs, in.turning, kTwo, in.turnMs, in.turnWay, in.moves, in.chase, in.chaseWay, in.cast}, tall);
-    else trace(cv, gWaves.b, tall, mix(kTwo, 0x14110e, 90), 3);
+    else trace(cv, gWaves.b, tall, mix(kTwo, 0x0c0d1c, 90), 3);
     legend(cv, x, o2 > 0.0f ? "OSC 2" : "OSC 2 (LEVEL 0)", kTwo);
     legend(cv, x, "OSC 1", kOne);
     if (sub > 0.0f) legend(cv, x, "SUB", kSubC);

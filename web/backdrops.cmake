@@ -1,9 +1,9 @@
 # The world backdrops (gfx/Backdrop.h): the board reads them off the card at boot; the browser has no card, so the same baked bytes go into the
 # module (V01's rule: otherwise the web screens and the demo differ from the board). Named by world (fireflies.nbd is the world "Fireflies").
 # Writes gen/WebBackdrops.inc in the build folder of whoever includes this: the web build, and tests/ for the filming tool.
-file(GLOB _web_nbd CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/../tests/board/backdrops/*.nbd)
-if(DBOY_KNOCK OR DBOY_FINDS)   # (-DDBOY_KNOCK=ON, -DDBOY_FINDS=ON: the evening shore, and FINDS' places; no other build has their pictures)
-    file(GLOB _shore ${CMAKE_CURRENT_LIST_DIR}/../content/art/evening*.nbd)
+file(GLOB _web_nbd CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/../tests/board/backdrops/*.nbd ${CMAKE_CURRENT_LIST_DIR}/../content/art/evening.nbd)   # (the evening shore lies under HOME)
+if(DBOY_KNOCK OR DBOY_FINDS)   # (-DDBOY_KNOCK=ON, -DDBOY_FINDS=ON: who is on the evening shore, and FINDS' places; no other build has their pictures)
+    file(GLOB _shore ${CMAKE_CURRENT_LIST_DIR}/../content/art/evening_*.nbd)
     list(APPEND _web_nbd ${_shore})
 endif()
 if(DBOY_FINDS)

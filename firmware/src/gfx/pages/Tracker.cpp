@@ -26,7 +26,7 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
     StepView st = stepView(ui.pattern(), li, ui.cursor(), false, smp);
     const bool on = st.on;
     st.c.note = (int8_t)ui.trackerNote();
-    cv.fill(b.x, b.y, b.w, b.h, 0x18140f, 255, 6);
+    cv.fill(b.x, b.y, b.w, b.h, kStepOff, 255, 6);
     cv.stroke(b.x, b.y, b.w, b.h, 2, acc, false, 255, 6);
     Text head;
     head.add("STEP ").num(ui.cursor() + 1).add(GLYPH_DOT "LANE ").num(ui.sel() + 1);
@@ -188,7 +188,7 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     if (rows > kTrackerRows)
         for (int i = 0; i < rows; ++i) {
             const int x = kTrackX + i * 900 / rows, w = kTrackX + (i + 1) * 900 / rows - x - 1;
-            cv.fill(x, kMainTop + 1, w, 4, i == ph ? kWhite : i >= r0 && i < r0 + kTrackerRows ? mix(acc, 0x14110e, 150) : kStepB4);
+            cv.fill(x, kMainTop + 1, w, 4, i == ph ? kWhite : i >= r0 && i < r0 + kTrackerRows ? mix(acc, kScreenBg, 150) : kStepB4);
         }
     if (ui.popover()) drawPopover(cv, ui, acc, popoverBox(cur));
 }
