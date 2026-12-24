@@ -121,6 +121,14 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.gain = kHandGain[P.hand];
 }
 
+// Where the string is driven, of its length: from its bridge (the bow), near its middle (the reed), at its end (the flute).
+float shareAt(uint8_t hand, float place) { return hand == kBow ? 0.1f + 0.13f * place : hand == kReed ? 0.37f + 0.12f * place : 0.0f; }
+// The lowest note both lines have room for, cycles a sample.
+float lowest(float share) {
+    const float a = (1.0f - share) * (1.0f / kLongest), b = share * (1.0f / kLongestBridge);
+    return a > b ? a : b;
+}
+
 void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     Voice& v = *static_cast<Voice*>(voice);
     const Patch& P = *static_cast<const Patch*>(patch);
@@ -131,6 +139,8 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
         v.fresh = 1;
     }
     v.to = ((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f);
+    const float least = 1.06f * lowest(shareAt(P.hand, P.place));   // (a semitone over it, for the vibrato)
+    for (float cyc = 440.0f * exp2(v.to + P.tune) * P.invSr; cyc < least; cyc *= 2.0f) v.to += 1.0f;   // under it, the octave above: here, so a slide goes there in one line
     v.vel = dsp::velGain(ev.vel);
     v.velNow = idle ? v.vel : v.velNow;
     v.pitch = idle ? v.to : v.pitch;
@@ -343,9 +353,8 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     const float press = lean::fclamp(P.press + P.velPress * (v.hard - 0.787f) + mod.listen[0], 0.0f, 1.0f);   // (0.787: a normal hit)
     const float place = lean::fclamp(P.place + mod.listen[1], 0.0f, 1.0f), bright = lean::fclamp(P.bright + mod.listen[2], 0.0f, 1.0f);
     const bool pipe = P.hand != kBow;
-    // where the string is driven: from its bridge (the bow), near its middle (the reed), at its end (the flute)
-    const float share = P.hand == kBow ? 0.1f + 0.13f * place : P.hand == kReed ? 0.37f + 0.12f * place : 0.0f;
-    while (1.0f - share > kLongest * cyc || share > kLongestBridge * cyc) cyc *= 2.0f;   // longer than the lines: an octave up
+    const float share = shareAt(P.hand, place), least = lowest(share);
+    if (cyc < least) cyc = least;   // bent or turned to under the lowest: it stops there
     const float wn = kTau * cyc;
     // the end that swallows brightness: a one-pole, its delay at this pitch taken off the length
     const float up = mod.listen[2] == 0.0f ? P.brightUp : exp2(kBrightOct * bright);

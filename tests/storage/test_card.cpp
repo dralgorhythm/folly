@@ -50,7 +50,12 @@ size_t sdramHeapBytesUsed() { return 0; }
 bool inSdram(const void*) { return false; }
 }
 
-constexpr int kCardPresets = 40 + 26;   // and the ones built into the firmware: the engines' 26 (count-ok: a test expectation)
+#if DBOY_BOW
+constexpr int kStagedRows = 4;   // count-ok: a test expectation, BOW's
+#else
+constexpr int kStagedRows = 0;
+#endif
+constexpr int kCardPresets = 40 + 26 + kStagedRows;   // and the ones built into the firmware: the engines' 26 (count-ok: a test expectation)
 
 static SampleLib* lib;
 static Project* pj;

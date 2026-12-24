@@ -173,7 +173,8 @@ const EnginePreset kEnginePresets[] = {
     ROW(string, String, 0, Lead, -130, 140, 191, 19), ROW(string, String, 1, Bass, -105, 90, 187, 11), ROW(string, String, 2, Lead, -125, 119, 137, 18), ROW(string, String, 3, Lead, -95, 115, 112, 18), // PLUCK BASS PIPE MUTE
     ROW(grain, Grain, 0, Pad, -260, 196, 155, 21), ROW(grain, Grain, 1, Pad, -295, 102, 141, 14), ROW(grain, Grain, 2, Perc, -155, 86, 114, 20), ROW(grain, Grain, 3, Perc, -190, 181, 159, 20), // FROST HAZE STUTTER GRAVEL
 #if DBOY_BOW
-    ROW(bow, Bow, 0, Lead, -160, 132, 164, 18), ROW(bow, Bow, 1, Bass, -85, 119, 125, 15), ROW(bow, Bow, 2, Lead, -195, 134, 154, 15), ROW(bow, Bow, 3, Lead, -210, 160, 155, 14), // CELLO GROWL REED FLUTE
+#define STAGED(...) ROW(__VA_ARGS__)   // (the tools that measure the rows above are built without the option: these were measured with it)
+    STAGED(bow, Bow, 0, Lead, -160, 132, 164, 18), STAGED(bow, Bow, 1, Bass, -85, 119, 125, 15), STAGED(bow, Bow, 2, Lead, -195, 134, 154, 15), STAGED(bow, Bow, 3, Lead, -210, 160, 155, 14), // CELLO GROWL REED FLUTE
 #endif
 };
 #undef ROW
