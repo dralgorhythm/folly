@@ -3098,6 +3098,7 @@ void testCard() {
     testSessionLeavesARelease({"K12", "K12B", "K12C", "PLAY"});
     testSessionLeavesARelease({"K13", "K13B", "K13C", "K13D", "PLAY"});
     testSessionLeavesARelease({"K13", "K13B", "K13D", "PLAY"});   // a build left off the card
+    testSessionLeavesARelease({"K14", "K14B", "K14C", "K14D", "PLAY"});
     testDamagedCard();
     testWriteErrors();
     testCardComesBack();

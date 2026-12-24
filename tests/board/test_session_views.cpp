@@ -58,7 +58,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
 }
 
 // K9's parts, played: `seen` looks at the panel as each part ends
-struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; };
+struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     r.ui->startedOn({kDemoRow, 0});
     r.sv.now += 5000;
@@ -79,7 +79,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
             on += !s.mute;
             for (const fx::lane::Record& k : s.slots.rec) effects += k.effect != core::kNoUnit;
         }
-        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams]});
+        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : ""});
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name, (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
         said.clear();
     }
@@ -132,6 +132,15 @@ int main() {
             check(p.name.rfind(p.song, 0) == 0 && p.lanesOn == kLanes && p.place == Place::Body, p.name + ": its own song, on a sound page");
             check(temp == (p.toast.find("TEMP") != std::string::npos), p.name + " says " + p.toast);
         }
+    }
+    {   // K14: one lane and three with the effect, on the song the part names; then the new pages, open over a song that plays
+        Rig r;
+        makeDemo(*r.pj);
+        for (const PartSeen& p : playParts(r, board::PartTour::NewFx)) {
+            const int lanes = p.name.back() == '3' ? 3 : 1;
+            check(p.name.rfind(p.song, 0) == 0 && p.lanesOn == kLanes && p.effects >= lanes, p.name + ": " + std::to_string(p.effects) + " effects on " + p.song);
+        }
+        for (const PartSeen& p : playParts(r, board::PartTour::NewPages)) check(p.face == (p.name == "KNOCK" ? "KNOCK" : "FINDS"), p.name + " opens " + p.face);
     }
     {
         Rig r;
