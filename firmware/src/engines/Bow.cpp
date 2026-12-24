@@ -54,13 +54,20 @@ struct Patch {
     uint8_t hand;
 };
 
+struct Laid {                           // what a line held when the note began, laid down only as far as it is read (lay, below)
+    int32_t lo, hi;                     // laid so far, in places before the note's first; hi 0: nothing yet
+    float off, amp;                     // where in the turn the place before the first stands, and how far the string is out
+};
 struct Voice {                          // all-zero is idle
     float pitch, to;                    // octaves from A4: now, and where it slides to
     float vel, velNow, hard, env, attackLeft, age, vibPh;
     float lp, hiss, dcX, dcY;           // the string's end, the breath's low-pass, the flute's DC blocker
     float dA, dB, drive, gain;          // the lines' lengths, the bow's speed and the gain at the end of the last control block
     float hx, hy, w1, w2, top;          // what takes out all that lies under the note, and the wood
-    uint32_t w, clean, rng;             // the next sample's place; how many places behind it hold this note's life (or zeros)
+    float turn;                         // the note's cycles a sample at its start, for what was laid
+    Laid laid[2];                       // the bridge's line, the neck's
+    uint32_t w, born, rng;              // the next sample's place, and the first one's
+    int32_t age32;                      // samples since that, counted no further than the lines are long
     int32_t ctl;                        // samples of this control block still to hand out
     float out[kCtl];
     dsp::Level lv;
@@ -314,34 +321,28 @@ template <class R> void play(Voice& v, const Run& u, uint8_t hand, float* y) {
     else flute<R>(v, u, y);
 }
 
-// One place of each line and what the guards repeat of it, `back` samples behind the next one.
-inline void put(float* neck, uint32_t w, uint32_t back, float toBridge, float toNeck) {
-    const uint32_t i = (w - 1u - back) & kMask, k = i & kBridgeMask;
-    neck[i] = toNeck;
-    if (i >= (uint32_t)(kNeck - kGuard)) neck[(int32_t)i - kNeck] = toNeck;
-    if (back >= (uint32_t)kBridge) return;      // (the bridge's is shorter: further back is newer again)
-    float* const bridge = neck + kNeck + kGuard;
-    bridge[k] = toBridge;
-    if (k >= (uint32_t)(kBridge - kGuard)) bridge[(int32_t)k - kBridge] = toBridge;
-}
-
-// The two lines hold zeros as far back as this note reads and has not written: cleared as it goes, never all at once.
-DBOY_COLD void clear(float* neck, Voice& v, int32_t need) {
-    for (; (int32_t)v.clean < need; ++v.clean) put(neck, v.w, v.clean, 0.0f, 0.0f);
-}
-
-// A note from silence begins on a string that already moves as this hand moves it (by as much as `amount`): left to itself a low one takes ten
-// periods to speak. The bow's string is a corner that runs round it, a saw; a pipe's air goes nearer a sine.
-DBOY_COLD void prime(float* neck, Voice& v, float dA, float dB, float amount, bool saw) {
-    const float inc = 1.0f / (dA + dB);
-    float x = 0.5f - inc, z = x - inc * (saw ? dA : dB);   // the turn, -0.5 to 0.5: one line's, and the other's (behind by what lies between)
-    const int32_t n = (int32_t)(dA > dB ? dA : dB) + 4;
-    const auto wave = [=](float p) { return saw ? 2.0f * p * amount : 16.0f * p * (0.5f - fabsf(p)) * amount * 0.5f; };
-    for (; (int32_t)v.clean < n; ++v.clean) {
-        if (x < -0.5f) x += 1.0f;
-        if (z < -0.5f) z += 1.0f;
-        put(neck, v.w, v.clean, saw ? wave(x) : -wave(z), saw ? -wave(z) : wave(x));
-        x -= inc; z -= inc;
+// A note from silence begins on a string that already moves as this hand moves it: left to itself a low one takes ten periods to speak. The bow's
+// string is a corner that runs round it, a saw; a pipe's air goes nearer a sine. A control block lays what it is about to read and no more, a line's
+// next 32 places: a low note's whole string at once cost an eighth of a block, and seven lanes that began together nearly all of one.
+void lay(Voice& v, float* line, int32_t size, Laid& q, float from, float to, bool saw) {
+    const int32_t hi = (int32_t)(from > to ? from : to) + 4 - v.age32;
+    if (hi < 1) return;                 // it reads what the note itself wrote
+    int32_t lo = (int32_t)(from < to ? from : to) - 4 - kCtl - v.age32;
+    if (lo < 1) lo = 1;
+    const auto put = [&](int32_t back, float x) {
+        const int32_t i = (int32_t)((v.born - (uint32_t)back) & (uint32_t)(size - 1));
+        line[i] = x;
+        if (i >= size - kGuard) line[i - size] = x;
+    };
+    if (!q.hi) { q.hi = hi; q.lo = hi + 1; }
+    while (q.hi < hi) put(++q.hi, 0.0f);   // slid to a longer string: nothing was there
+    if (q.lo <= lo) return;
+    float x = q.off - v.turn * (float)(q.lo - 1);
+    x -= floorf(x + 0.5f);              // the turn, -0.5 to 0.5
+    while (q.lo > lo) {
+        put(--q.lo, saw ? x * q.amp : x * (0.5f - fabsf(x)) * q.amp);
+        x += v.turn;
+        if (x >= 0.5f) x -= 1.0f;
     }
 }
 
@@ -353,7 +354,7 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     else if (v.leave < kLeave) ++v.leave;
     else {                                  // the old hand is silent: what it left in the lines would throw a pipe out of all bounds
         fold(v, P);
-        v.hand = P.hand; v.leave = 0; v.fresh = 1; v.clean = 0;
+        v.hand = P.hand; v.leave = 0; v.fresh = 1;
         v.lp = v.dcX = v.dcY = v.hiss = 0.0f;
         turned = true;
     }
@@ -418,11 +419,17 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     if (v.fresh) {
         v.fresh = 0; v.dA = dA; v.dB = dB; v.drive = drive;
         const float ready = turned ? 1.0f : P.ready;   // (a note that sounds already waits for no ATTACK)
-        if (ready > 0.0f) prime(P.line, v, dA, dB, hand == kBow ? drive * (turned ? kTurned : 1.0f) / (2.0f * share) : kPipePrime * ready, hand == kBow);
+        const bool saw = hand == kBow;
+        const float amp = ready <= 0.0f ? 0.0f : saw ? drive * (turned ? kTurned : 1.0f) / share : 8.0f * kPipePrime * ready;   // (the saw's 2, the parabola's 8)
+        v.turn = 1.0f / (dA + dB); v.born = v.w; v.age32 = 0;
+        v.laid[0] = {0, 0, saw ? 0.5f : 0.5f - v.turn * dB, saw ? amp : -amp};   // one line is behind the other by what lies between
+        v.laid[1] = {0, 0, saw ? 0.5f - v.turn * dA : 0.5f, saw ? -amp : amp};
     }
-    const float far = (dA > dB ? dA : dB), was = (v.dA > v.dB ? v.dA : v.dB);
-    const int32_t need = (int32_t)(far > was ? far : was) + 4;
-    if ((int32_t)v.clean < need) clear(P.line, v, need);
+    if (v.age32 < kNeck) {
+        if (hand != kFlute) lay(v, P.line + kNeck + kGuard, kBridge, v.laid[0], v.dA, dA, hand == kBow);
+        lay(v, P.line, kNeck, v.laid[1], v.dB, dB, hand == kBow);
+        v.age32 += kCtl;
+    }
     const uint32_t at = v.w & kMask;
     u.neck = P.line; u.bridge = P.line + kNeck + kGuard; u.at = at;
     u.fromA = v.dA; u.dA = dA; u.fromB = v.dB; u.dB = dB;
@@ -432,7 +439,6 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     if (at >= (uint32_t)(kNeck - kGuard)) memcpy(u.neck + (int32_t)at - kNeck, u.neck + at, kCtl * sizeof(float));
     if (const uint32_t k = at & kBridgeMask; k >= (uint32_t)(kBridge - kGuard)) memcpy(u.bridge + (int32_t)k - kBridge, u.bridge + k, kCtl * sizeof(float));
     v.w = (at + (uint32_t)kCtl) & kMask;
-    v.clean = v.clean + (uint32_t)kCtl < (uint32_t)kNeck ? v.clean + (uint32_t)kCtl : (uint32_t)kNeck;
     v.dA = dA; v.dB = dB; v.drive = drive;
     // off the string: what lies under the note goes (friction and breath leave a rumble), then the wood
     const float h = 1.0f - 0.35f * wn, dg = (gain - v.gain) * (1.0f / (float)kCtl);
@@ -494,7 +500,7 @@ void shed(void*, uint16_t) {}           // nothing in it can go and leave the no
 
 DBOY_COLD float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
 
-void init(void*, const HitCtx&) {}      // a note clears what it reads
+void init(void*, const HitCtx&) {}      // a note lays what it reads
 
 using core::Display;
 constexpr uint8_t kLv = core::kLive;    // a performance knob

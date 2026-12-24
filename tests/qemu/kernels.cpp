@@ -320,10 +320,10 @@ struct EngineLane {
         mod = {};
         blocks = 0;
     }
-    void block() {
+    void block(int up = 0) {
         if (blocks++ % 8 == 0) {   // count-ok: the re-strike period, in blocks
             core::NoteEvent ev{};
-            ev.note = 60; ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
+            ev.note = (int8_t)(60 + up); ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
             d->start(voice, patch, ev, ctx);
         }
         void* vs[1] = {voice};
@@ -1601,6 +1601,9 @@ const Kernel kKernels[] = {
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::presetValues(engines::string::kDesc, "PIPE")); }, [] { lane.block(); }},
 #if DBOY_BOW
     {"engine.bow", [] { lane.prepare(engines::bow::kDesc, engines::presetValues(engines::bow::kDesc, "CELLO")); }, [] { lane.block(); }},
+    // a note from silence every block, the lowest the lines hold: what seven lanes that start together pay seven times
+    {"engine.bow.start", [] { lane.prepare(engines::bow::kDesc, engines::presetValues(engines::bow::kDesc, "CELLO")); },
+     [] { for (unsigned char& b : lane.voice) b = 0; lane.blocks = 0; lane.block(-12); }},
 #endif
     {"engine.grain", [] { grainPrepare(false); }, [] { lane.block(); }},
     {"engine.grain.shed", [] { grainPrepare(true); }, [] { lane.block(); }},
