@@ -54,7 +54,8 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
 - **Goldens of every kind** (screens, LCD stream, audio renders within stored tolerance, hit
   lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose, with the reason in the pull request.
 - **Ledger.** `docs/LEDGER.md` holds a budget per owner per region. A floor not yet met is a
-  ratchet: the region may not get worse than `main`. Loosening a budget takes a reason in the pull request.
+  ratchet: the region may not get worse than `main`. Loosening a budget takes a reason in the pull request,
+  beside the cost delta its template asks for (`tools/arm_check.py` prints it).
 - **Kernels rows** stop a kernel that got slower: more than 3% over its row by your own step, 10% in all, or past its absolute ceiling
   (`## Kernel ceilings`). Make it cheaper, or write the row and say what it buys. A cheaper one is a warning, and `tools/arm_check.py --seed`
   writes the rows your change moved; leave the others alone.
