@@ -22,8 +22,11 @@ namespace {
 // cuts: on the beats; one long slice; between the steps, and one a little before its beat, as at a zero crossing
 const std::vector<std::vector<double>> kCuts = {{0, 4, 8, 12, 16, 20, 24, 28}, {0}, {0, 2.5, 6.98, 11, 15.96, 22.3, 30}};
 constexpr int kSteps = 32, kStepLen = 5512, kLane = 7;   // at 120 a minute the loop is as long as its beats
-// A song of one lane: a loop of two bars, cut at these steps of it, aboard SWITCHYARD
-void rideLoop(Project& pj, const std::vector<double>& cuts, const std::vector<uint8_t>& knobs) {
+// ... in loops as long as the trams' two bars, of one bar and of four
+struct Loop { int steps; std::vector<double> cuts; };
+const std::vector<Loop> kLoops = {{kSteps, kCuts[0]}, {kSteps, kCuts[1]}, {kSteps, kCuts[2]}, {kSteps / 2, {0, 2.5, 6.98, 11}}, {2 * kSteps, {0, 4, 9.5, 15.96, 26, 32, 38.3, 47.97, 57}}};
+// A song of one lane: a loop of `steps`, cut at these of them, aboard SWITCHYARD
+void rideLoop(Project& pj, const std::vector<double>& cuts, const std::vector<uint8_t>& knobs, int steps = kSteps) {
     makeDefaultProject(pj);
     for (Sound& s : pj.sounds) s.mute = 1;
     Ground& g = pj.grounds[0];
@@ -38,10 +41,10 @@ void rideLoop(Project& pj, const std::vector<double>& cuts, const std::vector<ui
     int16_t* const p = pj.sounds[kLane].params;
     p[lanePageIndex(PG_SMP) * kParamsPerPage] = 0;
     p[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_SYNC;
-    p[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_BEATS] = 3;
+    p[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_BEATS] = (int16_t)(std::find(kSliceBeats, std::end(kSliceBeats), steps / cap::kStepsPerBeat) - kSliceBeats);
     SliceMap* m = sliceMapFor(pj, 0);
     memset(m, 0, sizeof *m);
-    m->frames = kSteps * kStepLen;
+    m->frames = (uint32_t)(steps * kStepLen);
     m->count = (uint8_t)cuts.size();
     for (int k = 0; k < m->count; ++k) { m->s[k].start = (uint32_t)(cuts[(size_t)k] * kStepLen); m->s[k].level = 127; }
     pj.bpm = 120;
@@ -50,33 +53,37 @@ void rideLoop(Project& pj, const std::vector<double>& cuts, const std::vector<ui
     memcpy(g.worlds[0].knobs, knobs.data(), 4);
 }
 
-// WHOLE BREAKS: a loop in SYNC aboard. The loop says where it is by its pitch, a tone a step, each rising a little to its end, so what is heard is held against
-// what the World said: the step, the way it goes, and no hole or click where the loop jumps, wherever its slices were cut
+// WHOLE BREAKS: a loop in SYNC aboard. The loop says where it is by its pitch, a tone a step and far from its neighbours', each rising a little to its end, so what
+// is heard is held against what the World said: the step, the way it goes, and no hole or click where the loop jumps, wherever its slices were cut
 void wholeBreaks() {
     constexpr int kBar = 2 * kSteps;
     constexpr double kRate = kStepLen * 8.0;
-    const auto tone = [](double step) { return 300.0 * pow(2.0, step / 16.0); };
-    static std::vector<int16_t> loop((size_t)(kSteps * kStepLen));
-    double phase = 0;
-    for (size_t i = 0; i < loop.size(); ++i) {
-        const double in = (double)(i % kStepLen) / kStepLen;
-        loop[i] = (int16_t)(16000.0 * sin(phase));
-        phase += 2.0 * M_PI * tone((double)(i / kStepLen)) * (0.94 + 0.12 * in) / kRate;
-    }
+    const auto tone = [](int step, int steps) { return 300.0 * pow(2.0, 2.5 * (step * 27 % steps) / steps); };   // (27: steps a few apart, a beat or a bar, are not close)
+    static std::vector<int16_t> loop;
+    const auto play = [&](int steps) {
+        loop.resize((size_t)(steps * kStepLen));
+        double phase = 0;
+        for (size_t i = 0; i < loop.size(); ++i) {
+            const double in = (double)(i % kStepLen) / kStepLen;
+            loop[i] = (int16_t)(16000.0 * sin(phase));
+            phase += 2.0 * M_PI * tone((int)(i / kStepLen), steps) * (0.94 + 0.12 * in) / kRate;
+        }
+    };
     static SampleLib lib;
     SampleItem& it = lib.items[0];
     it = SampleItem{};
-    it.data = loop.data();
-    it.length = (uint32_t)loop.size();
     it.rate = (uint32_t)kRate;
     lib.count = 1;
-    const auto& cuts = kCuts;
     // ... and by hand: a door pressed in time, one a little late, a second finger, and let go
     struct Press { double at; int key; bool up; };
     const std::vector<Press> hand = {{7.7, 5, false}, {14.2, 5, true}, {20.3, 2, false}, {25.6, 7, false}, {33.2, 2, true}, {39.1, 7, true}, {44.05, 0, false}, {44.3, 0, true}};
-    for (size_t c = 0; c < cuts.size(); ++c) for (bool byHand : {false, true}) for (const auto& knobs : {std::vector<uint8_t>{80, 0, 0, 127}, {80, 127, 0, 127}, {112, 80, 80, 64}, {112, 80, 127, 64}}) {
+    for (size_t c = 0; c < kLoops.size(); ++c) for (bool byHand : {false, true}) for (const auto& knobs : {std::vector<uint8_t>{80, 0, 0, 127}, {80, 127, 0, 127}, {112, 80, 80, 64}, {112, 80, 127, 64}}) {
         const std::unique_ptr<Project> pj(new Project);
-        rideLoop(*pj, cuts[c], knobs);
+        const int steps = kLoops[c].steps;
+        play(steps);
+        it.data = loop.data();
+        it.length = (uint32_t)loop.size();
+        rideLoop(*pj, kLoops[c].cuts, knobs, steps);
         const std::unique_ptr<Transport> tp(new Transport);
         const std::unique_ptr<audio::Instrument> inst(new audio::Instrument);
         inst->init(kRate, *pj, *tp, lib);
@@ -105,19 +112,19 @@ void wholeBreaks() {
         };
         int wrong = 0, moved = 0, turned = 0, holes = 0;
         for (int s = 0; s < kBar; ++s) {
-            const int step = (s + away[(size_t)s]) & 31;
+            const int step = (s / kSteps * kSteps + ((s + away[(size_t)s]) & worlds::kRideStep)) % steps;
             const bool back = away[(size_t)s] & worlds::kRideBack, twice = away[(size_t)s] & worlds::kRideTwice;
             const double from = since[(size_t)s] + 0.08, end = twice ? since[(size_t)s] + 0.48 : 0.96, half = (from + end) / 2, f = freq(s + from, s + end), up = freq(s + half, s + end) - freq(s + from, s + half);
             if (twice && since[(size_t)s] > 0.0) continue;   // (its second half comes on time, over the first)
-            moved += step != s % 32;
+            moved += step != s % steps;
             turned += back;
-            if (fabs(f / tone(step) - 1.0) > 0.06 || (up > 0) == back) { if (++wrong <= 2) CHECK(false, "cuts %d%s, knobs %d %d %d: line %d is step %d%s%s: %.0f Hz for %.0f, %+.0f", (int)c, byHand ? ", by hand" : "", knobs[0], knobs[1], knobs[2], s, step, back ? ", back" : "", twice ? ", twice" : "", f, tone(step), up); }
+            if (fabs(f / tone(step, steps) - 1.0) > 0.06 || (up > 0) == back) { if (++wrong <= 2) CHECK(false, "loop %d%s, knobs %d %d %d: line %d is step %d%s%s: %.0f Hz for %.0f, %+.0f", (int)c, byHand ? ", by hand" : "", knobs[0], knobs[1], knobs[2], s, step, back ? ", back" : "", twice ? ", twice" : "", f, tone(step, steps), up); }
         }
         float jump = 0, top = 0;
         for (size_t i = 1; i < out.size(); ++i) { jump = std::max(jump, fabsf(out[i] - out[i - 1])); top = std::max(top, fabsf(out[i])); }
         const int window = (int)(kRate * 0.005);
         for (size_t i = 400; i + (size_t)window < (size_t)kBar * kStepLen; i += (size_t)window / 2) { float peak = 0; for (int k = 0; k < window; ++k) peak = std::max(peak, fabsf(out[i + (size_t)k])); holes += peak < top * 0.25f; }
-        CHECK(!wrong && !holes && jump < top * 0.5f, "cuts %d%s, knobs %d %d %d: %d of %d lines wrong, %d holes, a jump of %.2f", (int)c, byHand ? ", by hand" : "", knobs[0], knobs[1], knobs[2], wrong, kBar, holes, (double)(jump / top));
+        CHECK(!wrong && !holes && jump < top * 0.5f, "loop %d%s, knobs %d %d %d: %d of %d lines wrong, %d holes, a jump of %.2f", (int)c, byHand ? ", by hand" : "", knobs[0], knobs[1], knobs[2], wrong, kBar, holes, (double)(jump / top));
         CHECK(moved > 4 && (byHand || (turned > 0) == (knobs[1] > 40)), "... and the loop went elsewhere on %d lines, backwards on %d", moved, turned);
     }
 }

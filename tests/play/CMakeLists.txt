@@ -18,9 +18,9 @@ if(NOT FW_ENGINES_PROPS)   # on its own (the WASM side): the same properties tes
     set(FORK_DSP "${FW}/../dsp")
     set(FW_ENGINES_PROPS INCLUDE_DIRECTORIES "${FORK_DSP}/include")   # (the target's fw_dsp_config gives the fork's definitions)
 endif()
-set_source_files_properties(${FW_ENGINES} ${FW_LANE_FX_SRCS} ${FW}/gfx/HitFace.cpp ${FW}/gfx/pages/Movers.cpp ${FW}/gfx/pages/Mixer.cpp PROPERTIES ${FW_ENGINES_PROPS})   # HitFace plays the engines, Movers draws the waves it hears and Mixer names the filter's models, so they read their headers
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)   # the world registry the sequencer runs (W00)
 set(PLAY_SRCS ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES} ${FW_LANE_FX_SRCS} ${FW_WORLDS})
+set_source_files_properties(${PLAY_SRCS} PROPERTIES ${FW_ENGINES_PROPS})   # all of them: a list of the few that read the fork's headers broke the WASM build six times in a week
 add_library(play_core STATIC ${PLAY_SRCS})
 target_include_directories(play_core PUBLIC ${FW} ${CMAKE_CURRENT_SOURCE_DIR}/../app)
 target_compile_definitions(play_core PUBLIC DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

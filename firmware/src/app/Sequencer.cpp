@@ -1618,10 +1618,11 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
         from = goes((uint32_t)tp_.gstep, a, steps);
         const int way = back ? kLoopTurned : 0, next = (from + (back ? steps - 1 : 1)) % steps;
         jumps = loopNext_[li] != from + way;
+        const bool late = loopNext_[li] == kLate;   // (the step begins with the key, so the next one is a jump: back in time)
         if (jumps) sink_.sliceCut(laneSound(li), li);
         if (a & worlds::kRideTwice) span = 0.5;
-        const bool on = !((a & (worlds::kRideTwice | worlds::kRideBack)) | (asked[1] & worlds::kRideBack)) && goes((uint32_t)tp_.gstep + 1, asked[1], steps) == next;
-        loopNext_[li] = on || (back && span == 1.0) ? (int16_t)(next + way) : kNowhere;
+        const bool on = !late && !((a & (worlds::kRideTwice | worlds::kRideBack)) | (asked[1] & worlds::kRideBack)) && goes((uint32_t)tp_.gstep + 1, asked[1], steps) == next;
+        loopNext_[li] = on || (back && span == 1.0 && !late) ? (int16_t)(next + way) : kNowhere;
         if (jumps || back) early = kOnTheGrid;
         last = span + early - (on ? 0.0 : kOnTheGrid);
         from += back;   // (backwards it is read from the step's end)
@@ -1718,7 +1719,7 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
                 continue;
             }
 #if DBOY_RIDE
-            e.note.sliceAt = in ? (uint8_t)(from * kLoopParts / steps) : (uint8_t)0;   // (part-way in: where the line is)
+            e.note.sliceAt = in ? (uint8_t)(from * kLoopParts / steps) : (uint8_t)0;   // (part-way in: where the line is. Backwards from the loop's end that is 256, 0 in a byte: the end is where a turned slice starts)
 #endif
             fire(own, k, (uint32_t)k + 1, turn + (at > early ? at - early : 0.0), len);
         }

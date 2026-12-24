@@ -169,8 +169,8 @@ block (`--cold`), and the board lies between the two (1be0264c; the last row fa6
 | Way | Back | Mean | Mean, cold | Dearest block, average | State |
 |---|---:|---:|---:|---:|---|
 | Most of the sound's code compiled for size, with an ITCM list of its own (`DBOY_SMALL_SOUND`) | 46.9 KB | +1.0 | +0.4 | -0.5, cold -0.5 | built, off, waits for a card (`board_checks/small-sound.md`). Takes no SDRAM |
-| A third of the sound's code packed and run from SDRAM (`DBOY_PACKED_SOUND`) | 46.7 KB | +1.2 | +3.8 | +4.6, cold +7.2 | built, off. Card K13: +2.2 to +3.6 mean, +9 to +18 at a song's peak: failed (`BOARD_TESTING.md`, the log). Takes 112 KB of SDRAM |
-| Both of them | 89.0 KB | +2.0 | +4.0 | +4.6, cold +7.1 | each option may go on without the other |
+| A third of the sound's code packed and run from SDRAM (#1608) | 46.7 KB | +1.2 | +3.8 | +4.6, cold +7.2 | no. Card K13: +2.2 to +3.6 mean, +9 to +18 at a song's peak: failed (`BOARD_TESTING.md`, the log). Takes 112 KB of SDRAM |
+| Both of them | 89.0 KB | +2.0 | +4.0 | +4.6, cold +7.1 | no, as the second |
 | The rest of the sound's code packed too | about 63 KB | +0.6 | +6.3 | +5.6, cold +13.4 | not built. Static constructors and the scale tables stand in the way, and its 158 KB of SDRAM do not fit beside this one in the 896 KB kept (#1597) |
 | All of the sound's code at a plain `-Os` | 65.6 KB | +3.8 | +3.5 | +6.1, cold +6.4 | no: with effects on four lanes the mean rises by 13 points |
 
@@ -183,7 +183,7 @@ now is in the issue labelled `queue`.
 
 ## Room that nobody uses yet
 
-- **128 KB of SDRAM.** The packed code has 896 KB and fills three quarters. Another eighth of its region could go to the samples, but not with `DBOY_PACKED_SOUND` or every staged page on.
+- **128 KB of SDRAM.** The packed code has 896 KB and fills three quarters. Another eighth of its region could go to the samples, but not with every staged page on.
 - **RAM_D3, 16 KB, and 13 KB of RAM_D2.** Neither is cached, so they suit small buffers and not sound. DMA1 and 2 reach both, the CPU only at the bus clock.
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 
