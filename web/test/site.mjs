@@ -109,7 +109,7 @@ async function knobStops() {
 // a list of a few values: a drag goes to the nearest of them, and does not flip between two as the pointer moves
 async function knobLists() {
   const mode = () => ev(`window.__st[${WS.knob[0]}]`);
-  await click('[data-key="LAYER 10"]');
+  await click('[data-key="LAYER 5"]');   // DEMO's sampler lane
   await click('[data-key="EXCITE"]');
   await click('[data-key="RIGHT"]');
   await until(`window.__st[${WS.page}] === 12`, 3000, "the SLICE face");
@@ -219,10 +219,9 @@ async function onlinePage() {
   await common("online");
   ok(await count("#demo, #sky") === 0 && await ev(`getComputedStyle(document.querySelector("body")).animationName`) === "none", "online: nothing moves behind the panel");
   await frames();
-  ok(await ev(`[${WS.preset}].every((i) => window.__st[i] === -1)`), "online: it boots as the hardware does, with no preset forced onto a sound");
   await shot("online_laptop");
   ok(await ev(`[...document.querySelectorAll("#plate .key")].length`) === 42, "online: the panel has its keys");
-  ok(await text("#song") !== "Folly" && await text("#song") !== "", "online: the song's name is at the top: " + await text("#song"));
+  await until(`document.querySelector("#song").textContent === "Demo"`, 3000, "a first visit to open on DEMO, as the hardware does");
   await plateIntact("online");
   const off = await ev(`window.__st[${PLAYING}]`);
   ok(off === 0, "online: it boots stopped");
