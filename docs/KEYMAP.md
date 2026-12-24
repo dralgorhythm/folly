@@ -151,7 +151,7 @@ The device's messages say what happened; this page says how. Every page key open
 | nine dots | hold | anywhere | the other half of a key (SHIFT + it) |
 | lane keys 1-10 | press | HOME | play the lane's sound and select the lane |
 | lane keys 1-10 | SHIFT + | HOME | select the lane without playing it |
-| lane keys 1-10 | press | the sound pages, LISTEN, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |
+| lane keys 1-10 | press | the sound pages, MOD, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |
 | lane keys 1-10 | press | DECK HAND | the hand's cards: key n lands card n on the bar, or lifts it when it is down |
 | lane keys 1-10 | SHIFT + | DECK HAND | the hand's card lands or lifts now |
 | lane keys 1-10 | press | STEP | a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on past it when you let go; REC: written where played, as long as held); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on |

@@ -14,6 +14,8 @@ Nemesis beta 2 was imported into this project on 15 December 2026 and has been c
 - The voices in SHED were spoken by the volunteers of **Speech Commands**, collected by **Pete Warden** at Google. Folly makes them sing.
 - The electric piano in LOFT and HAZE is **Jeffrey Learman**'s jRhodes3d. The basses, brushes and dusty drums in LOFT, HAZE and BARN are mostly **Karoryfer Samples**', and the strings and brass are **Versilian Studios**'.
 - The machine drums in VAULT come from **Michael Fischer**, who recorded his drum machine one knob at a time, and from **Fugue State Audio**, **FreePats** and the **supercontinent** ensemble. The gongs are the **Cybernetic Orchestra**'s. All of them gave their sounds away.
+- The drums, guitars and basses in PIT are **Karoryfer Samples**' too, its strings and brass are **Versilian Studios**', and its crowd is **Speech Commands** again.
+- Where a break in PIT, VAULT, BARN or HAZE plays like a person, it is one: the drummers of the **Groove MIDI Dataset**, from **Google Magenta**.
 
 ### Licence
 Folly is free software: you can redistribute it and change it under the terms of the GNU General Public License, version 3 or any later version, published by the Free Software Foundation. It comes with no warranty of any kind. The source code is at [github.com/dralgorhythm/drumboy-nemesis](https://github.com/dralgorhythm/drumboy-nemesis).

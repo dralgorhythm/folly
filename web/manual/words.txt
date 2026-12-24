@@ -548,7 +548,7 @@ Sandpile: Grains drop, one by one, until the pile slides. Quiet for a while, the
 Loom: A cloth being woven, a row to a step. Eight threads make patterns that cross and come back.
 Constellation: A line sweeps the night sky, and every star it meets is a hit. The bright ones are loud. The sky has its own length, so it moves against the bar.
 Ringing: Church bells rung in order. After each round two bells trade places, until the whole tune has come home.
-Tombola: Beads in a tumbling drum. The floor tips, they fall, and each knock is a hit.
+Tombola: Beads in a hexagon. The box stays still and down moves, so they fall again, and each knock is a hit.
 Traffic: Cars on a ring road. Each one that passes a flag is a hit. Add cars until it jams, and the jam has a rhythm too.
 Owls: It listens to a lane, and takes turns with it. You play, then four owls answer, each in its own way: backwards, at half speed, just as you said it, or only the loud parts. Leave them room.
 
@@ -589,7 +589,7 @@ RATE: How fast they ring.
 TAP: Whether a lane follows one bell, or one place in the row.
 
 [Tombola]
-SPIN: How fast the drum turns, and which way.
+SPIN: How fast down moves, and which way round.
 GRAVITY: How fast the beads fall.
 BOUNCE: Low settles into a loop. High never settles.
 BALLS: How many beads.
