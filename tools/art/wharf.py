@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """BAD LINE's place: eight wharf houses across the water in driving snow, a telephone box on our side. python3 wharf.py OUT.png CAST.png, then tools/bake_backdrop.py each of
 them. A house is a band of the sound, the lowest at the left; its windows are dark here, the scene lights them. The cast has a row of lit windows, the telephone box, Fern
-from behind and the squall that hides a house."""
+from behind and the snow that drives before a lost house."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from pk import *; import cast as C, evening, pets
 SK0, SK1, SK2, SK3, SN1, SNW, SEA, INK, RED, REDD, OCH, OCHD, GRY, TEAL, AMB, AMBD = range(16)
@@ -38,7 +38,7 @@ def scenery():
         x = FIRST + EACH * i + 15; p.rect(x, QUAY - 13, x + 1, QUAY - 3, INK); p.rect(x - 1, QUAY - 15, x + 2, QUAY - 12, AMB)
     for t in np.linspace(0, 1, 900): p.a[int(38 + t * 5 + 28 * t * (1 - t)), int(17 + t * 279)] = INK   # the wire, over the water to them
     # our side: a snowy quay, the pole, and the light of the telephone box on the snow
-    top = 137 + np.round(wobble(W, 1.6, 9, 6)); g = p.yy >= top[None, :]; p.m(g, SK3); p.m(g & (p.yy < top + 2), SNW); p.m(g & (p.yy < top + 4) & (p.yy >= top + 2), SN1); p.dither(g & (p.yy >= top + 9) & (p.yy < top + 13), SK2, 2); p.m(g & (p.yy >= top + 13), SK2)
+    top = 139 + np.round(wobble(W, .8, 9, 6)); g = p.yy >= top[None, :]; p.m(g, SK3); p.m(g & (p.yy < top + 2), SNW); p.m(g & (p.yy < top + 4) & (p.yy >= top + 2), SN1); p.dither(g & (p.yy >= top + 9) & (p.yy < top + 13), SK2, 2); p.m(g & (p.yy >= top + 13), SK2)
     p.dither(g & (p.yy >= top + 24) & (p.yy < top + 28), SK1, 2); p.m(g & (p.yy >= top + 28), SK1); p.m(p.ell(40.5, 145.5, 40, 6.6) & g, AMBD); p.m(p.ell(37.5, 144.5, 26, 3.6) & g, AMB)
     p.rect(8, 31, 11, 143, INK); p.rect(8, 31, 9, 143, SK2); p.rect(2, 40, 20, 42, INK); p.rect(2, 39, 20, 40, SNW)
     for x in (3, 15): p.rect(x, 36, x + 2, 39, SN1)
@@ -61,7 +61,7 @@ LANE, LIT, SHADE = C.LANE, C.LIT, C.SHADE
 BOX, BOXD, WHITE, CREAM, YEL, DARK, COAT, DEEP, GLOW, PALE, VEST, SHADOW = range(4, 16)
 CPAL = [0xb83834, 0x742630, 0xecf2fa, 0xfff0c8, 0xf8cc84, 0x18162a, 0xa04c24, 0x6c2c1c, 0xc87838, 0xe8b078, 0x2c7c84, 0x6c7ca4]
 FERN = dict(coat=COAT, deep=DEEP, glow=GLOW, pale=PALE, dark=DARK, vest=VEST, nose=DARK)
-PHONE, SQUALL, LIGHTS, FLAKES = (0, 12, 34, 78), (0, 92, 64, 88), (60, 42), (160, 42)
+PHONE, SQUALL, LIGHTS, FLAKES, HOUSE, POOL = (0, 12, 34, 78), (0, 92, 40, 72), (60, 42), (160, 42), (200, 92, 32, 53), (200, 148, 33, 19)
 def sheet():
     s = C.Sheet(CPAL)
     def light(x, y): s.rect(x, y + 1, x + 6, y + 6, SHADE); s.rect(x + 1, y, x + 5, y + 7, SHADE); s.rect(x + 1, y + 1, x + 5, y + 6, LANE); s.rect(x + 2, y + 1, x + 4, y + 3, LIT)
@@ -80,18 +80,17 @@ def sheet():
         q = evening.fern_back(-.8 * (j > 1), j % 2); a = q.small()
         for i, n in enumerate(q.names):
             if i: ys, xs = np.nonzero(a == i); s.a[ys + 1, xs + 60 + 46 * j] = pets.named(FERN, n)
-    # the squall, four pictures of it: soft at its edges, and the snow in it runs on by a quarter of its way each time
-    x0, y0, w, h = SQUALL; yy, xx = np.mgrid[0:h, 0:w]; bay = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])[yy % 4, xx % 4] + .5) / 16
-    lean = (yy - h / 2) * -.26; d = np.abs(xx - w / 2 - lean) / (16 + 4 * np.sin(yy * .11 + 1)); thick = np.clip((1.30 - d) * 1.9, 0, 1) * np.clip(yy / 16., 0, 1) * np.clip((h - 1 - yy) / 14., 0, 1)
-    r = rng(77); flakes = [(r.integers(0, 32), r.integers(0, 32), int(r.integers(4, 9)), i % 3) for i in range(13)]
+    for y in range(HOUSE[3]): k = min(y, 16); s.rect(HOUSE[0] + 16 - k, HOUSE[1] + y, HOUSE[0] + 16 + k, HOUSE[1] + y + 1, LANE)   # what darkens a house
+    x, y, w, h = POOL; s.m(s.ell(x + 16, y + 9, 16.4, 9.4), LANE); s.m(s.ell(x + 16, y + 9, 10.4, 5.6), LIT)   # a lamp's light
+    # the snow before a lost house, four pictures of it: it runs on by a quarter of its way each time
+    x0, y0, w, h = SQUALL; r = rng(77); flakes = [(int(r.integers(0, 32)), (i * 4 + int(r.integers(0, 3))) % 32, int(r.integers(6, 13)), i % 3) for i in range(16)]
     for k in range(4):
-        z = np.zeros((h, w), np.uint8); z[thick > bay] = LANE
+        z = np.zeros((h, w), np.uint8)
         for fx, fy, n, tone in flakes:
             for u in range(n):
                 for ty in range(0, 128, 32):
-                    for tx in range(-32, 96, 32):
-                        qx, qy = tx + (fx + 8 * k + u) % 32, ty + (fy + 8 * k - u // 2) % 32
-                        if 0 <= qx < w and 0 <= qy < h and thick[qy, qx] > .42: z[qy, qx] = (SHADOW, LIT, WHITE)[tone]
+                    qx, qy = (fx - 8 * k + u) % 32 + 4, ty + (fy + 4 * k - u // 2) % 32
+                    if qy < h: z[qy, qx] = (LANE, LANE, LIT)[tone]
         s.a[y0:y0 + h, x0 + k * w:x0 + k * w + w] = z
     return s
 if __name__ == '__main__':

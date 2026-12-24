@@ -41,20 +41,13 @@ def scenery():
 # ---- the cast
 HULL, HULL2, GOLD, INK, ROPE, SAIL, FROST, ICE, ICEL, SEAL, SEAL2, LAMP = range(4, 16)
 CPAL = [0x3c2828, 0x643c2c, 0xd09c50, 0x201a20, 0x3c5460, 0xb8a890, 0xf4f0e0, 0x9cc4c8, 0xf0dcc0, 0x4c5c68, 0x748890, 0xffd888]
-SHIP, SMALL, SEALS, CRACKS = (0, 1, 128, 84), (130, 1, 66, 46), (200, 1, 56, 30), (0, NEAR, 320, H - NEAR)
-def ship(s, x, y, k):   # broadside, her bow to the right, her keel in the ice at (x, y); k: 1 is 136 wide
+SHIP, SEALS, CRACKS = (0, 1, 128, 84), (200, 1, 56, 30), (0, NEAR, 320, H - NEAR)
+def ship(s, x, y, k):   # broadside, her bow to the right, her keel in the ice at (x, y); k: 1 is 136 wide. Her masts and yards are the scene's
     im = Image.fromarray(s.a); d = ImageDraw.Draw(im); T = lambda u, v: (x + u * k, y - v * k); big = k > .6
     P = lambda pts, c: d.polygon([T(*q) for q in pts], fill=c); L = lambda a, b, c, w=1: d.line([T(*a), T(*b)], fill=c, width=w)
     for a, b in (((56, 17), (40, 30)), ((74, 25), (27, 76)), ((52, 19), (27, 60)), ((-46, 20), (-30, 64)), ((27, 78), (0, 62)), ((0, 86), (-30, 56))): L(a, b, ROPE)
-    for mx, top, yards in ((27, 80, ((66, 10), (52, 14), (36, 17))), (-1, 88, ((74, 11), (58, 15), (40, 19))), (-31, 68, ((55, 9), (42, 12)))):
-        L((mx, 8), (mx, top), INK, 2 if big else 1)
-        if big:
-            for q in (-9, -6, 6, 9): L((mx + q, 14), (mx, yards[-1][0] + 4), ROPE)
-        for yv, yw in yards:
-            L((mx - yw, yv), (mx + yw, yv), INK)
-            for q in range(-2, 3):   # the furled sail, in rolls, with frost on it
-                cx, cy = T(mx + q * yw * .36, yv - 1.2); w = max(1, yw * .2 * k); d.ellipse((cx - w, cy - .8 * k, cx + w, cy + 1.9 * k), fill=SAIL)
-            L((mx - yw, yv + 1), (mx + yw, yv + 1), FROST)
+    for mx, low in ((27, 36), (-1, 40), (-31, 42)):
+        for q in (-9, -6, 6, 9): L((mx + q, 14), (mx, low + 4), ROPE)
     rail = [(-58, 27), (-44, 25), (-42, 19), (-20, 16), (6, 15), (30, 17), (46, 21), (58, 25)]
     P(rail + [(54, 14), (46, 3), (40, -1), (-46, -1), (-53, 8)], HULL); P(rail + [(56, 20), (46, 16.5), (30, 12.5), (6, 10.5), (-20, 11.5), (-42, 14.5), (-56, 20)], HULL2)
     band = [(-56, 20), (-42, 14.5), (-20, 11.5), (6, 10.5), (30, 12.5), (46, 16.5), (56, 20)]; P(band + [(a, b - 1.7) for a, b in band[::-1]], GOLD); P([(-50, 3), (-46, -1), (40, -1), (43, 2)], INK)
@@ -76,7 +69,7 @@ def seal(s, x0, y0, up):
     for x, y in ((26, 20), (31, 18), (35, 21), (22, 18), (39, 19)): z[y, x:x + 2] = ROPE
     s.a[y0:y0 + 30, x0:x0 + 56] = np.where(z > 0, z, s.a[y0:y0 + 30, x0:x0 + 56])
 def sheet(ground):
-    s = C.Sheet(CPAL); ship(s, SHIP[0] + 58, SHIP[1] + 79, .88); ship(s, SMALL[0] + 29, SMALL[1] + 43, .47); seal(s, SEALS[0], SEALS[1], 0); seal(s, SEALS[0], SEALS[1] + 32, 1)
+    s = C.Sheet(CPAL); ship(s, SHIP[0] + 58, SHIP[1] + 79, .88); seal(s, SEALS[0], SEALS[1], 0); seal(s, SEALS[0], SEALS[1] + 32, 1)
     s.a[0, :4] = range(4); e, _ = plates(s); g = ground.a; s.m(e & (s.yy >= NEAR) & ((g == I2) | (g == I1)), C.LANE); return s
 if __name__ == '__main__':
     p = scenery(); p.save(sys.argv[1]); print('orphans %.4f' % p.orphans())

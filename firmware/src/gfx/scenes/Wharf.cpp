@@ -1,7 +1,7 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-// BAD LINE's place. The town and the quay are the backdrop; its lights, the telephone box, the squalls and Fern are figures of its cast, and the lamps'
+// BAD LINE's place. The town and the quay are the backdrop; its lights, the telephone box, the snow before a lost house and Fern are figures of its cast, and the lamps'
 // light and the snow are drawn.
 namespace gfx::scenes {
 namespace {
@@ -9,10 +9,16 @@ namespace {
 // Where tools/art/wharf.py paints them, art pixels
 constexpr int kAcross = kWidth / kPx, kQuay = 106, kFirst = 49, kEach = 31, kRows = 3;
 constexpr uint8_t kTall[BadLine::kBands] = {31, 35, 30, 36, 32, 34, 29, 35};
-constexpr Figure kLights = {60, 42, 28, 33}, kFlake = {160, 42, 16, 8}, kPhone = {0, 12, 34, 78}, kSquall = {0, 92, 64, 88}, kFern[] = {{60, 1, 44, 36}, {106, 1, 44, 36}, {152, 1, 44, 36}, {198, 1, 44, 36}};
-constexpr uint32_t kAmber = 0xf0a038, kWhite = 0xf0f8ff, kFrozen = 0xa8d8ff, kCream = 0xfff4d0, kVeil = 0x7888b0, kInk = 0x0e1428;
+constexpr Figure kLights = {60, 42, 28, 33}, kFlake = {160, 42, 16, 8}, kPhone = {0, 12, 34, 78}, kSquall = {0, 92, 40, 72}, kPool = {200, 148, 33, 19}, kHouse = {200, 92, 32, 53}, kFern[] = {{60, 1, 44, 36}, {106, 1, 44, 36}, {152, 1, 44, 36}, {198, 1, 44, 36}};
+constexpr uint32_t kAmber = 0xd86810, kWhite = 0xffecb4, kFrozen = 0xa8d8ff, kCream = 0xfff4d0, kNight = 0x2a3660, kInk = 0x0e1428;
 
-struct State { float loss, repeat, piece, together, swirl, tone, wet, light[BadLine::kBands], lost[BadLine::kBands], stuck[BadLine::kBands]; };
+struct State {
+    float loss, repeat, piece, together, swirl, tone, wet;   // as BadLine starts
+    float light[BadLine::kBands], goal[BadLine::kBands], lost[BadLine::kBands], stuck[BadLine::kBands];   // goal: how much of it comes through, as dealt
+    float luck, gust;   // where the gust of a new deal has got to: houses
+    float gone;         // the pieces on the wire: how far, of one
+    uint32_t ranMs;
+};
 State gState;
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
@@ -26,9 +32,11 @@ void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, 
     const float frames = heard.dtMs() * 0.03f;
     const auto part = [&](float left) { return heard.opened() ? 1.0f : 1.0f - powf(left, frames); };
     const float way = part(0.62f), quick = part(0.4f);
-    float* const now = &s.loss;
-    const float knobs[] = {to.loss, to.repeat, to.piece, to.together, to.swirl, to.tone, to.wet};
-    for (int i = 0; i < (int)(sizeof knobs / sizeof knobs[0]); ++i) now[i] += (knobs[i] - now[i]) * way;
+    for (int i = 0; i < 7; ++i) (&s.loss)[i] += ((&to.loss)[i] - (&s.loss)[i]) * way;   // count-ok: the knobs
+    // LUCK deals the houses again, behind a gust that runs along the wharf
+    if (heard.opened()) s.luck = to.luck, s.gust = 99.0f;
+    if (s.gust > (float)BadLine::kBands + 1.0f && s.luck != to.luck) s.luck = to.luck, s.gust = -1.0f;
+    if (s.gust < 99.0f) s.gust += 0.6f * frames;
     const float hit = ringing(moves, 30.0f, 160.0f);
     const auto figure = [&](const Figure& f, int x, int y, uint32_t c, uint32_t lit, int alpha, int flip = 0, int swing = 0, int phase = 0) {
         if (alpha > 0) cv.figure(x, y, f.w, f.h, *cast, f.x, f.y, c, lit, flip, alpha, swing, phase);
@@ -37,28 +45,30 @@ void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, 
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     uint8_t* const pick = gColumns.pick;
     const auto columns = [&](int from, int to, uint32_t a, uint32_t b, int alpha) { cv.columns(from * kPx, lo + from, hi + from, pick + from, to - from, a, b, kPx, alpha); };
-    // LOSS is the cloud that hangs over them, in three layers: the more is lost, the lower it comes. (It drifts twice a second, not in every picture)
-    const float drift = (float)(moves.runMs / 528u % 11900u) * 0.0528f;
+    // LOSS is the cloud that hangs over them, in two layers: the more is lost, the lower it comes
     for (int x = 0; x < kAcross; ++x) hi[x] = pick[x] = 0;
-    static constexpr uint32_t kCloud[] = {0x44547c, 0x384870, 0x2c3a5e};
-    for (int layer = 0; layer < 3; ++layer) {   // count-ok: the layers
-        const float down = (0.44f + 0.28f * (float)layer) * (17.0f + 26.0f * s.loss);
+    for (int layer = 0; layer < 2; ++layer) {   // count-ok: the layers
+        const float down = (0.62f + 0.38f * (float)layer) * (17.0f + 26.0f * s.loss);
         for (int x = 0; x < kAcross; ++x) {
-            const float puff = fabsf(sinf((float)x * 0.055f + (float)layer * 1.9f + drift)) + 0.5f * fabsf(sinf((float)x * 0.131f + (float)layer - 2.0f * drift));
-            const int to_ = nearest(down + 8.0f * puff) * kPx;
+            const float at = (float)x * 0.055f + (float)layer * 1.9f;
             lo[x] = hi[x];
-            if (to_ > hi[x]) hi[x] = (int16_t)to_;
+            hi[x] = (int16_t)(nearest(down + 8.0f * fabsf(sinf(at)) + 4.0f * fabsf(sinf(2.4f * at))) * kPx);
+            if (hi[x] < lo[x]) hi[x] = lo[x];
         }
-        columns(0, kAcross, kCloud[layer], 0, 255);
+        columns(0, kAcross, layer ? 0x303e64 : 0x40507a, 0, 255);
     }
     // the pieces of the sound on the wire, on their way over the water: PIECE is how long each is
     constexpr int kPole = 17, kSpan = 279;
-    const float every = 14.0f + 66.0f * s.piece, gone = fmodf((float)(moves.runMs % 960000u) * 0.06f, every);
+    const float every = 14.0f + 66.0f * s.piece;
+    if (const uint32_t ms = moves.runMs - s.ranMs; ms < 1000u) s.gone += (float)ms * 0.06f / every;
+    s.ranMs = moves.runMs;
+    s.gone -= floorf(s.gone);
     for (int x = kPole; x < kPole + kSpan; ++x) {
-        const float t = (float)(x - kPole) * (1.0f / (float)kSpan), at = fmodf((float)x - gone + 4.0f * every, every);
+        const float t = (float)(x - kPole) * (1.0f / (float)kSpan), at = (float)(x - kPole) / every - s.gone + 1.0f;
         lo[x] = (int16_t)(((int)(38.0f + t * 5.0f + 28.0f * t * (1.0f - t))) * kPx);
-        hi[x] = (int16_t)(lo[x] + kPx);
-        pick[x] = at >= 0.62f * every;
+        hi[x] = (int16_t)(lo[x] + 2 * kPx);
+        pick[x] = at - floorf(at) >= 0.62f;
+        if (pick[x]) hi[x] = (int16_t)(lo[x] + kPx);
     }
     columns(kPole, kPole + kSpan, mix(lane, kCream, 130), kInk, 255);
     for (int x = 0; x < kAcross; ++x) pick[x] = 0;
@@ -66,71 +76,67 @@ void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, 
     cv.fill(2 * kPx, 39 * kPx, 18 * kPx, 2 * kPx, kInk);
     cv.fill(2 * kPx, 38 * kPx, 18 * kPx, kPx, 0xd4deec);
 
-    // the lamps along the wharf: a pool of light each, which run into one as the bands go together
-    constexpr int kFrom = 44, kTo = 300;
-    for (int ring = 2; ring > 0; --ring) {   // count-ok: two steps of it, one in the other
-        const float reach = (4.0f + 14.0f * s.together) * (float)ring * 0.6f, deep = (3.0f + 2.2f * s.together) * (float)ring;
-        for (int x = kFrom; x < kTo; ++x) {
-            const float off = fabsf((float)((x - kFirst + kEach) % kEach - 15)) / reach, h = off < 1.0f ? deep * sqrtf(1.0f - off * off) : 0.0f;
-            lo[x] = (int16_t)(nearest((float)kQuay - 2.0f - h) * kPx);
-            hi[x] = (int16_t)(h > 0.0f ? nearest((float)kQuay - 2.0f + h) * kPx : lo[x]);
-        }
-        columns(kFrom, kTo, 0xf4b868, 0, 110);
-    }
+    // the lamps along the wharf: a pool of light each, which touch as the bands go together
+    const int pool = 124 + nearest(132.0f * s.together);   // of 256, its size
+    for (int i = 0; i < BadLine::kBands; ++i)
+        cv.figure(nearest(((float)(kFirst + kEach * i) + 15.5f) * kPx) - (kPool.w * pool >> 8) * kPx / 2, (kQuay - 2) * kPx - (kPool.h * pool >> 8) * kPx / 2, kPool.w, kPool.h, *cast, kPool.x, kPool.y, 0xd8904c, 0xffdc98, 0, 176, 0, 0, pool);
 
     // the windows, from the ground up: as many as the band is loud, and the same in the water
-    const uint32_t own = mix(lane, mix(kWhite, kAmber, nearest(255.0f * s.tone)), nearest(110.0f * (1.0f - s.tone)));
+    const uint32_t own = mix(lane, mix(kWhite, kAmber, nearest(255.0f * s.tone)), nearest(64.0f * (1.0f - s.tone)));
     float most = 0.0f;
     for (int i = 0; i < BadLine::kBands; ++i) {
         constexpr int kIn = 2 * Heard::kSpan / BadLine::kBands;
         float db = -90.0f;
         for (int k = 0; k < kIn; ++k) db = fmaxf(db, fmaxf(heard.now(kIn * i + k), heard.rest(kIn * i + k)));
-        const float want = unit((db + 66.0f) * (1.0f / 48.0f)) * to.through[i];
-        s.light[i] += (want - s.light[i]) * (want > s.light[i] ? quick : part(0.8f));
-        s.lost[i] += (1.0f - to.through[i] - s.lost[i]) * quick;
+        if (s.gust >= (float)i) s.goal[i] = to.through[i];
+        const float want = unit((db + 66.0f) * (1.0f / 48.0f)) * s.goal[i], veil = fmaxf(1.0f - s.goal[i], unit(1.4f - fabsf(s.gust - (float)i)));
+        if (to.stuck[i] < 0.5f || s.goal[i] < 0.5f) s.light[i] += (want - s.light[i]) * (want > s.light[i] || s.goal[i] < 0.5f ? quick : part(0.8f));   // (one that hangs stays as it was)
+        // the snow comes at once and thins out slowly, a step each time its own picture changes: short pieces don't make it blink
+        if (veil > s.lost[i] || heard.opened() || (moves.runMs + 33u * (uint32_t)(i / 2)) % 132u < (uint32_t)heard.dtMs()) s.lost[i] += (veil - s.lost[i]) * part(0.3f);
         s.stuck[i] += (to.stuck[i] - s.stuck[i]) * quick;
         most = fmaxf(most, s.stuck[i]);
         // (their light comes up from the ground floor to the gable)
         const int floors = (kTall[i] - 8) / kRows, all = 2 * floors + 15, up = nearest((float)all * s.light[i]), x = (kFirst + kEach * i + 2) * kPx;   // count-ok: as the painter has them
         const uint32_t c = mix(kFrozen, own, nearest(255.0f * s.stuck[i])), lit = mix(0xffffff, kCream, nearest(255.0f * s.stuck[i]));
+        const int dark = nearest(200.0f * unit(1.0f - s.goal[i]));   // a lost house is dark at once, its walls are still seen
+        figure({kHouse.x, kHouse.y, kHouse.w, (int16_t)(kTall[i] + 17)}, x - 3 * kPx, (kQuay - 20 - kTall[i]) * kPx, kNight, 0, dark);
         if (up <= 0) continue;
         const Figure f = {(int16_t)(kLights.x + 32 * (floors - 7)), (int16_t)(kLights.y + all - up), kLights.w, (int16_t)up};   // count-ok: the lowest floors are 7
         figure(f, x, (kQuay - 7 - kTall[i] + all - up) * kPx, c, lit, 255);
+        // (SWIRL shows there too: the top four's light swims in the water)
         const int seen = up < 24 ? up : 24;   // count-ok: rows of open water
-        figure({f.x, (int16_t)(kLights.y + all - seen), f.w, (int16_t)seen}, x, (kQuay + 4) * kPx, c, c, 96, Canvas::kUpset, kPx, (int)(moves.runMs / 198u % 64u));
+        figure({f.x, (int16_t)(kLights.y + all - seen), f.w, (int16_t)seen}, x, (kQuay + 4) * kPx, c, c, 96, Canvas::kUpset, i < BadLine::kBands / 2 ? kPx : nearest((1.0f + 3.0f * s.swirl) * kPx), (int)((moves.runMs + 33u * (uint32_t)i) / 264u % 64u));
     }
 
-    // a lost piece is behind a squall. What the top four have left swims, and their squalls with it
-    const int picture = (int)(moves.runMs / 99u % 4u);
+    // ... and snow drives thick before it. What the top four have left swims, and the snow before them with it
     for (int i = 0; i < BadLine::kBands; ++i) {
-        const Figure f = {(int16_t)(kSquall.x + kSquall.w * ((picture + i) % 4)), kSquall.y, kSquall.w, kSquall.h};
-        const float curl = s.swirl * (i < BadLine::kBands / 2 ? 4.0f : 11.0f), at = (float)i * 2.1f;
-        const int x = nearest(((float)(kFirst + kEach * i + 15 - kSquall.w / 2) + curl * swaying(moves.runMs, 2400, at)) * kPx), y = nearest((40.0f + 0.6f * curl * swaying(moves.runMs, 2400, at + 0.5f * kPi)) * kPx);
-        figure(f, x, y, kVeil, 0xd4e0f0, alphaOf(s.lost[i] * (0.2f + 0.8f * s.wet)));
+        const uint32_t step = (moves.runMs + 33u * (uint32_t)(i / 2)) / 132u, ms = step * 132u;   // (not all in one picture: it would be a long one)
+        const float curl = s.swirl * (i < BadLine::kBands / 2 ? 3.0f : 9.0f), at = (float)i * 1.1f;
+        figure({(int16_t)(kSquall.x + kSquall.w * (int)(step % 4u)), kSquall.y, kSquall.w, kSquall.h}, nearest(((float)(kFirst + kEach * i - 4) + curl * swaying(ms, 1900, at)) * kPx), nearest((44.0f + 0.6f * curl * swaying(ms, 1900, at + 1.5f)) * kPx),
+               0x8c9cc0, 0xccd8ec, alphaOf(s.lost[i] * (0.2f + 0.8f * s.wet)));
     }
 
     // our side. How deep the snow lies is WET. The telephone rings while the line hangs: it is as bright as REPEAT, and shakes
     for (int x = 0; x < kAcross; ++x) {
         hi[x] = 142 * kPx;
-        lo[x] = (int16_t)fminf((float)hi[x], (float)nearest((143.5f - 11.0f * s.wet - 1.4f * sinf((float)x * 0.037f + 1.0f) - 0.7f * sinf((float)x * 0.11f)) * kPx));
+        lo[x] = (int16_t)fminf((float)hi[x], (float)nearest((139.5f - 7.5f * s.wet - 1.4f * sinf((float)x * 0.037f + 1.0f) - 0.7f * sinf((float)x * 0.11f)) * kPx));
     }
     columns(0, kAcross, 0xd4deec, 0, 255);
     const int shakes = most > 0.4f && moves.runMs / 60u % 5u < 3u ? (moves.runMs / 60u % 2u ? kPx : -kPx) : 0;
     const float glass = unit(0.05f + 0.6f * s.repeat + 0.35f * most);
-    figure(kPhone, 17 * kPx + shakes, 69 * kPx, mix(kAmber, 0x6c5048, nearest(255.0f * glass)), mix(0xffffff, 0xb89868, nearest(255.0f * glass)), 255);
-    for (int k = 0; k < 3; ++k) {   // count-ok: three rings of the bell on each side
+    figure(kPhone, 17 * kPx + shakes, 69 * kPx, mix(0xffb040, 0x50383c, nearest(255.0f * glass)), mix(0xffffff, 0xb89868, nearest(255.0f * glass)), 255);
+    for (int k = 0; k < 3; ++k) {   // count-ok: three rings of the bell
         const float on = s.repeat * 4.0f - (float)k;   // (REPEAT says how many, and they light when it rings)
         const int alpha = alphaOf(unit(on) * (0.25f + 0.75f * most)), tall = 10 + 8 * k;
-        if (alpha > 0) for (int side = -1; side < 2; side += 2) {
-            const int x = 34 + side * (20 + 5 * k);
-            cv.fill(x * kPx, (90 - tall / 2) * kPx, kPx, tall * kPx, kCream, alpha);
-            for (int end = -1; end < 2; end += 2) cv.fill((x - side) * kPx, (90 + end * (tall / 2 + 1) - 1) * kPx, kPx, 2 * kPx, kCream, alpha);
-        }
+        if (alpha <= 0) continue;
+        const int x = 14 - 5 * k;
+        cv.fill(x * kPx, (90 - tall / 2) * kPx, kPx, tall * kPx, kCream, alpha);
+        for (int end = -1; end < 2; end += 2) cv.fill((x + 1) * kPx, (90 + end * (tall / 2 + 1) - 1) * kPx, kPx, 2 * kPx, kCream, alpha);   // count-ok: its two ends
     }
     figure(kFern[(hit > 0.5f ? 2 : 0) + (int)(moves.runMs / 420u % 2u)], 52 * kPx, 109 * kPx, 0, 0, 255);
 
     // the snow: how much is WET and LOSS, how long a streak the pieces' length, and it curls with SWIRL
-    constexpr int kFlakes = 50;
+    constexpr int kFlakes = 32;
     const int flakes = nearest((float)kFlakes * s.wet * (0.4f + 0.6f * s.loss)), streak = nearest(3.0f + 13.0f * s.piece);
     const float t = (float)(moves.runMs % 960000u) * 0.03f;
     for (int i = 0; i < flakes; ++i) {

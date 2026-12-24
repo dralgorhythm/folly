@@ -324,6 +324,13 @@ int main() {
         const std::vector<uint16_t> first = p.next(true);
         CHECK(differs(whole, first) > 300, "a lost piece moves %d art pixels in the next picture", differs(whole, first));
         CHECK(differs(whole, p.next(true, 20)) > 1500, "a lost piece is behind its squall");
+        for (float& t : b.through) t = 1.0f;
+        const std::vector<uint16_t> dealt = p.next(false, 60);
+        b.luck = 1.0f;
+        b.through[7] = 0.0f;
+        CHECK(differs(dealt, p.next(false, 3)) > 150, "LUCK's gust sets off");
+        const std::vector<uint16_t> after = p.next(false, 60);
+        CHECK(differs(after, p.next(false)) == 0 && differs(dealt, after) > 1000, "... and is over, with other houses gone: %d art pixels", differs(dealt, after));
         for (float& t : b.through) t = 0.0f;
         b.loss = b.swirl = b.piece = 1.0f;
         p.next(true, 30);

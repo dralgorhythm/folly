@@ -122,20 +122,21 @@ struct Sill {
 void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float dtMs, const Sill& to, const Moves& moves);
 
 // BAD LINE, core::unit::Wharf and its cast (tools/art/wharf.py): a wharf across the water in driving snow, and a telephone box on our side. A house is a band
-// of the sound, the lowest at the left, lit from the ground up as it is loud. A lost piece is behind a squall; one that hangs is lit cold, and the telephone
-// rings. LOSS is how low the cloud hangs, WET how much it snows and how deep that lies, PIECE how long the pieces are that go along the wire, REPEAT how bright the telephone, TOGETHER how far the lamps' light on the
-// quay runs into one, SWIRL how the snow curls, TONE the windows, amber to white; LUCK is which houses go.
+// of the sound, the lowest at the left, lit from the ground up as it is loud. A lost piece leaves its house dark behind driving snow; one that hangs is lit cold and stays as it was, and the
+// telephone rings. LOSS is how low the cloud hangs, WET how much it snows and how deep that lies, PIECE how long the pieces are that go along the wire, REPEAT how bright the telephone, TOGETHER how far the lamps' light on the
+// quay runs into one, SWIRL how the snow curls, TONE the windows, amber to cream; LUCK deals the houses again, behind a gust.
 struct BadLine {
     static constexpr int kBands = 8;
     float loss = 0.3f, repeat = 0.2f, piece = 0.4f, together = 0.0f, swirl = 0.0f, tone = 1.0f, wet = 1.0f;   // each 0..1 on its travel
     float through[kBands] = {1, 1, 1, 1, 1, 1, 1, 1};   // 0..1: how much of a band comes through
     float stuck[kBands] = {};                           // 0..1: it hangs
+    float luck = 0.0f;                                  // whatever says which deal it is
 };
 void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, const BadLine& to, const Moves& moves);
 
 // ICE, core::unit::IceShip and its cast (tools/art/ice_ship.py): an old ship frozen into the sea. A hit cracks the ice at her hull and the crack runs to our side, a white
 // point first, which is the highs, and the lane's colour after it, the lows. DISTANCE is how far off she is, BEND how sharply the crack turns, WIDTH how far it is two,
-// one for each ear, ECHO how far another crack gets back to her, SHORE how far along our side that sets off, KEEP LOW how high the ice on our side stands, WET how bright all of it is.
+// one for each ear, ECHO how far another crack gets back to her and how tall the wall of ice is that sends it, SHORE how far along our side that stands, KEEP LOW how high the ice on our side stands, WET how bright all of it is.
 struct Ice {
     float far = 0.4f, bend = 0.5f, echo = 0.0f, shore = 0.3f, width = 0.5f, keepLow = 0.3f, wet = 1.0f;   // each 0..1 on its travel
     float shoreMs = 200.0f;   // SHORE as a time
