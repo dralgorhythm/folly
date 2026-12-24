@@ -1,5 +1,5 @@
 // The demo's four drums from the card (app/DemoSet.cpp cardDrums, #1550): recordings from our packs when all four are there, the firmware's own when
-// one is not. Either way KICK is heard in bar 1, the notes are the same, and each drum stands as loud as the other set's.
+// one is not. A tap on a lane key sits with the others too (#1619). Either way KICK is heard in bar 1, the notes are the same, and each drum stands as loud as the other set's.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -66,6 +66,35 @@ static double loud(const SampleLib& lib, int g, int lane, int bars) {
     return 10 * log10(sum / frames + 1e-12);
 }
 
+// A tap on `lane` with the song stopped, or (-1) four bars of the song: its peak and its level, dB
+struct Heard { double peak = 0, level = 0; };
+static Heard heard(const SampleLib& lib, int lane) {
+    static Project pj;
+    makeDemo(pj);
+    auto tp = std::make_unique<Transport>();
+    auto inst = std::make_unique<audio::Instrument>();
+    inst->init(kRate, pj, *tp, lib);
+    float l[kBlock], r[kBlock];
+    const auto run = [&](double seconds) {
+        Heard h;
+        const int blocks = (int)(seconds * kRate / kBlock);
+        for (int i = 0; i < blocks; ++i) {
+            inst->beginBlock();
+            inst->render(l, r, kBlock);
+            for (int j = 0; j < kBlock; ++j) {
+                h.peak = fmax(h.peak, fmax(fabs(l[j]), fabs(r[j])));
+                h.level += (l[j] * l[j] + r[j] * r[j]) / 2;
+            }
+        }
+        h.level = 10 * log10(h.level / (blocks * kBlock) + 1e-12);
+        return h;
+    };
+    run(0.5);
+    if (lane < 0) { tp->playing = 1; tp->playGen = 1; return run(4 * 240.0 / bpmOf(pj, pj.grounds[0].bpm)); }
+    tp->live.push(LiveHit{(uint8_t)lane, 100, 0, 0, 0});
+    return run(1.7);
+}
+
 int main() {
     const auto all = card(), bare = std::make_unique<kitspec::Lib>();
     static Project own, with;
@@ -109,6 +138,16 @@ int main() {
         printf("Ground %d %6.1f dB with the card, %6.1f without\n", g + 1, a, b);
         ok(fabs(a - b) < kApart, "Ground " + std::to_string(g + 1) + " is as loud with the card as without");
     }
+    setSampleLib(&all->lib);
+    const Heard song = heard(all->lib, -1);
+    Heard tap[cap::kLanes];
+    for (int l = 0; l < cap::kLanes; ++l) {
+        tap[l] = heard(all->lib, l);
+        printf("tap on lane %2d: peak %.2f, %6.1f dB\n", l + 1, tap[l].peak, tap[l].level);
+        ok(tap[l].peak > 0.01 && tap[l].peak < song.peak * 0.75, "a tap on lane " + std::to_string(l + 1) + " is heard, and stays well under the song's peak");
+    }
+    printf("the song: peak %.2f, %6.1f dB\n", song.peak, song.level);
+    for (const Heard& h : tap) ok(h.level < tap[KICK].level + 4, "no tap stands more than 4 dB over KICK's");
     setSampleLib(nullptr);
     printf(fails ? "demo_drums: %d failed\n" : "demo_drums: ok\n", fails);
     return fails ? 1 : 0;
