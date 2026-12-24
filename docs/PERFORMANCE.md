@@ -168,7 +168,7 @@ block (`--cold`), and the board lies between the two (1be0264c; the last row fa6
 
 | Way | Back | Mean | Mean, cold | Dearest block, average | State |
 |---|---:|---:|---:|---:|---|
-| Most of the sound's code compiled for size, with an ITCM list of its own | 46.9 KB | +1.0 | +0.4 | -0.5, cold -0.5 | on, with card K14 (`BOARD_TESTING.md`, the log). Takes no SDRAM |
+| Most of the sound's code compiled for size, with an ITCM list of its own | 46.9 KB | +1.0 | +0.4 | -0.5, cold -0.5 | on, but for the sampler, GRAIN's voice, TAPE and PUNCH's recorder: card K14 timed the first two 19% and 13% dearer, a song's mean up to 4.5 points (limit 2.5). At speed again they take 3.7 KB back, and at most 1.8 points are left (estimated from K14's log; K15 confirms). Takes no SDRAM |
 | A third of the sound's code packed and run from SDRAM (#1608) | 46.7 KB | +1.2 | +3.8 | +4.6, cold +7.2 | no. Card K13: +2.2 to +3.6 mean, +9 to +18 at a song's peak: failed (`BOARD_TESTING.md`, the log). Takes 112 KB of SDRAM |
 | Both of them | 89.0 KB | +2.0 | +4.0 | +4.6, cold +7.1 | no, as the second |
 | The rest of the sound's code packed too | about 63 KB | +0.6 | +6.3 | +5.6, cold +13.4 | not built. Static constructors and the scale tables stand in the way, and its 158 KB of SDRAM do not fit beside this one in the 896 KB kept (#1597) |
