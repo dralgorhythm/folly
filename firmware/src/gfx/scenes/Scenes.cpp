@@ -1,4 +1,5 @@
 #include "app/Params.h"
+#include "engines/Bow.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
 #include "engines/Grain.h"
@@ -23,6 +24,9 @@ constexpr Row kScenes[] = {
     {core::unit::Fm, engines::fm::RATIO, engines::fm::TUNE, scenes::aquarium},
     {core::unit::Grain, engines::grain::SAMPLE, engines::grain::TUNE, scenes::rainField},
     {core::unit::Prism, engines::prism::MODEL, engines::prism::CUTOFF, nullptr},
+#if DBOY_BOW
+    {core::unit::Bow, engines::bow::HAND, engines::bow::TUNE, scenes::grasshopper},
+#endif
 };
 const Row* rowOf(core::UnitId engine, const engines::PageDef& page) {
     for (const Row& r : kScenes)

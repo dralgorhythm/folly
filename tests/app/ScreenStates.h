@@ -30,6 +30,7 @@
 #include "app/Cards.h"
 #include "app/Ui.h"
 #include "app/WaveLib.h"
+#include "engines/Bow.h"
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
 #include "engines/Prism.h"
@@ -92,6 +93,14 @@ inline const gfx::BackdropShelf& testBackdrops() {
         b.assign(std::istreambuf_iterator<char>(file), {});
         if (gfx::Backdrop::parse(b.data(), b.size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = id;
     }
+#if DBOY_BOW   // (staged: its pictures wait in content/art until it is on)
+    for (const auto& [file_, id] : {std::pair<const char*, int>{"bow", core::unit::Bow}, {"bow_cast", core::unit::Bow + gfx::kCast}}) {
+        std::ifstream file(dir + "../../../content/art/" + file_ + ".nbd", std::ios::binary);
+        std::vector<uint8_t>& b = bytes[shelf.count];
+        b.assign(std::istreambuf_iterator<char>(file), {});
+        if (gfx::Backdrop::parse(b.data(), b.size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = (core::UnitId)id;
+    }
+#endif
     return shelf;
 }
 

@@ -518,6 +518,7 @@ add_test(NAME moments COMMAND moments_test)
 add_executable(scenes_test app/test_scenes.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(scenes_test)
+target_compile_definitions(scenes_test PRIVATE DBOY_BOW=1)   # BOW is staged: its scene is held to the same rules before it is on
 target_compile_options(scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME scenes COMMAND scenes_test)
 
