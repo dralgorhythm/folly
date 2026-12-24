@@ -189,7 +189,7 @@ void Finds::turnsUp(int row, const char* song) {
 void Finds::rests() {
     for (Going& g : going_) g = Going{};
     for (auto& bar : hits_) for (uint8_t& h : bar) h = 0;
-    bar_ = -1;
+    bar_ = step_ = -1;
 }
 
 void Finds::songCame(const Project& pj, const SampleLib& lib) {
@@ -282,8 +282,12 @@ void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
         const FindRow& row = kFindRows[r];
         if (row.end == FindRow::AsTheSongEnds || at(row.id) >= 0) continue;
         Going& g = going_[r];
-        LaneBits does = row.when == FindRow::Kept && songs ? 0 : row.lanes(in);
-        if (row.when == FindRow::Kept) does &= (LaneBits)~given_[in.ground][r];
+        LaneBits does;
+        if (row.when == FindRow::Hand) does = row.lanes(in);
+        else {   // (what the song says is read once a step: a pass is short, and there are many of these)
+            if (looks) says_[r] = songs ? 0 : (LaneBits)(row.lanes(in) & ~given_[in.ground][r]);
+            does = says_[r];
+        }
         const bool lasted = g.lanes && step - g.since >= row.steps && (g.lanes & g.struck);
         bool won = false;
         if (g.lanes && !(g.lanes & does)) {   // over

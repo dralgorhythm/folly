@@ -113,6 +113,7 @@ class Finds {
     uint32_t untold_ = 0;
     bool due_ = false;
     LaneBits given_[cap::kGrounds][kFinds] = {};
+    LaneBits says_[kFinds] = {};   // the lanes a Kept row held for as this step began
     Going going_[kFinds] = {};
     uint32_t hitAt_[cap::kLanes] = {};
     uint8_t hits_[2][cap::kLanes] = {};   // count-ok: this bar's and the last one's
