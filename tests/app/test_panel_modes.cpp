@@ -87,6 +87,7 @@ struct StubPanel : Panel {
 #if DBOY_FINDS
     void soundKept(int) override {}
     void kitPosted() override {}
+    void groundCame(int) override {}
 #endif
 };
 
