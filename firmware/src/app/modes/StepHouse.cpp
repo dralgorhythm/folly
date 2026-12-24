@@ -14,11 +14,11 @@
 namespace app {
 
 namespace {
-constexpr uint32_t kReachMs = 200;    // a hand reaches for the note it heard this long ago, not for the one that sounds as it lands
-constexpr float kLateSteps = 1.2f;    // so long after the page has gone to the next bar, a key is still meant for the one before
+constexpr uint32_t kReachMs = 200;    // a hand reaches for the note it heard this long ago, not for the one that sounds as it lands; and for the bar it saw then
 constexpr int kHalf = 8, kHalves = cap::kStepsPerBar / kHalf;   // the lane keys that are steps, and how many times they fill a bar
 constexpr int kSlideKey = kLockColour + engines::colour::SLIDE;
 float inBar(float at) { return at - (float)((int)at / cap::kStepsPerBar * cap::kStepsPerBar); }
+bool barIsNew(float at, float ms) { return inBar(at) * ms < (float)kReachMs; }   // the page has just gone on: a key is still meant for the bar before
 int lastHalf(const LaneHead& ln) { return ln.len ? (ln.len - 1) / kHalf : 0; }
 }  // namespace
 
@@ -62,7 +62,7 @@ void StepMode::follow() {
     if (!onMusic() || anyDown()) return;
     const float at = soundsAt();
     if (at < 0.0f) return;
-    if (inBar(at) >= kLateSteps) before_ = -1;
+    if (!barIsNew(at, stepMs(p_.project(), p_.pattern(), ps.sel))) before_ = -1;
     int page = (int)at / cap::kStepsPerBar * kHalves + half_;
     if (page > lastHalf(p_.lane())) page = lastHalf(p_.lane());
     if (page != ps.stepPage) { before_ = ps.stepPage; ps.stepPage = page; p_.dirty(); }
@@ -115,7 +115,7 @@ void StepMode::press(int i) {
     if (i >= kHalf) { p_.say(Toast::EightAreSteps); return; }
     if (!mine()) return;
     const float at = soundsAt();
-    const bool late = onMusic() && before_ >= 0 && at >= 0.0f && inBar(at) < kLateSteps;
+    const bool late = onMusic() && before_ >= 0 && at >= 0.0f && barIsNew(at, stepMs(p_.project(), p_.pattern(), ps.sel));
     const int page = late ? before_ : ps.stepPage, idx = page * kHalf + i;
     if (idx >= p_.lane().len) { p_.say(Toast::LaneEndsAt, p_.lane().len); return; }
     park();
