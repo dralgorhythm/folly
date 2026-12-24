@@ -417,7 +417,7 @@ float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voi
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const float want = lean::fastExp2(P.density), n = want < P.maxOverlap ? want : P.maxOverlap;
-    return 0.13f + n * ((P.linear ? 0.2f : 0.27f + 0.06f * P.bentStep) + 0.045f * P.usualStep);
+    return 0.31f + n * ((P.linear ? 0.17f : 0.225f + 0.05f * P.bentStep) + 0.04f * P.usualStep);
 }
 
 // Rung 0: 2-point reads instead of 4, and no low-pass. Rung 1: at most kShedOverlap grains at once. Every note still sounds.
