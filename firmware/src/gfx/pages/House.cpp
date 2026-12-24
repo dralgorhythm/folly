@@ -100,6 +100,7 @@ struct House {
     float at = -1.0f;     // where it sounds, in its steps; -1: nothing does in this picture
     int low = 0, rows = 12;   // the lowest note in the open room, and how many semitones it is high
 
+    const bool still = !ui.stepMode().onMusic();   // stopped, or a hand has stopped the page: it stays while the music goes on
     bool playing() const { return at >= 0.0f; }
     int first() const { return bar * kCols; }
     int longest() const { return own.len ? own.len : 1; }
@@ -233,7 +234,10 @@ struct House {
         put(cv, kLowRoom, kIn, fl - 20, kInWide, 20);
         put(cv, kJoist, kIn, y0, kInWide, 2);
         put(cv, 0x171230, kIn, y0 + 2, kInWide, 1);
-        if (!f.tp.playing && cur >= 0 && cur < last) put(cv, ui.heldStep() >= 0 ? kHeldCol : kPickedCol, kX + cur * kEach, y0 + 3, kEach - 1, fl - y0 - 3);
+        for (int q = 0; still && q < last; ++q) {
+            const bool down = ui.stepMode().isDown(from + q);
+            if (down || q == cur) put(cv, down ? kHeldCol : kPickedCol, kX + q * kEach, y0 + 3, kEach - 1, fl - y0 - 3);
+        }
         for (int q = 4; q < kCols; q += 4) put(cv, kBeat, kX + q * kEach - 1, y0 + 3, 1, fl - y0 - 3);
         for (int k = low; k <= low + rows; ++k) if (mod(k, 12) == 0) put(cv, 0x3a2540, kIn, middle(k, fl), kInWide, 1);   // count-ok: a rail at each root
         cv.pushClip(kIn * kPx, (y0 + 3) * kPx, kInWide * kPx, (fl - y0 - 3) * kPx);
@@ -267,7 +271,7 @@ struct House {
         }
         if (!steps || ui.stepSub()) return;
         for (int q = half; q < half + kKeys && q < last; ++q) {
-            const bool down = ui.heldStep() == from + q;
+            const bool down = ui.stepMode().isDown(from + q);
             put(cv, down ? kWarm : 0x54405a, kX + q * kEach + 1, fl + 2, kEach - 3, 6);
             Str<4> t;
             t.num(q - half + 1);
@@ -331,11 +335,16 @@ struct House {
             t.clear();
             t.add("BAR ").num(bar + 1).add(" OF ").num((longest() + kCols - 1) / kCols);
             cv.text(F::kDisplay600_16, kNameX, y * kPx + (key ? 56 : 34), t.c_str(), kWarm, Align::Right);
-            if (const int i = ui.cursor(); !playing() && steps && i / kCols == bar && stepOf(i).on) pickedNote(i, y + kOpen - 9, y);
+            if (still && playing()) {
+                t.clear();
+                t.add("MUSIC: BAR ").num((int)at / kCols + 1);
+                cv.text(F::kDisplay600_16, kNameX, y * kPx + (key ? 78 : 56), t.c_str(), kSoft, Align::Right);
+            }
+            if (const int i = ui.cursor(); still && steps && i / kCols == bar && stepOf(i).on) pickedNote(i, y + kOpen - 9, y);
             if (!steps) {
                 const char* const who = own.source == SRC_WORLD ? "A WORLD PLAYS THIS LANE" : own.source == SRC_FOLLOW ? "THIS LANE FOLLOWS ANOTHER" : "A PHRASE PLAYS THIS LANE";
                 t.clear();
-                t.add(who).add(". " "\xE2\x97\x8F KEEPS IT AS STEPS");
+                t.add(who).add(". " GLYPH_KEEP " KEEPS IT AS STEPS");
                 cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + 5) * kPx, t.c_str(), kSoft, Align::Center);
             }
             y += kOpen;
@@ -368,9 +377,9 @@ void drawHouse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     static Shown shown;
     House h{cv, ui, f, acc};
     h.at = stepSounding(f.tp, h.own);
-    h.bar = h.playing() ? (int)h.at / kCols : ui.stepPage() / 2;
+    h.bar = ui.stepPage() / 2;   // (it goes with the music: StepMode::follow)
     h.fit();
-    if (shown.lane != h.sel || !h.playing()) shown = {h.sel, h.bar, h.bar, f.nowMs - kTurnMs};
+    if (shown.lane != h.sel || !ui.stepMode().onMusic()) shown = {h.sel, h.bar, h.bar, f.nowMs - kTurnMs};
     else if (shown.bar != h.bar) shown = {h.sel, h.bar, shown.bar, f.nowMs};
     const uint32_t gone = f.nowMs - shown.since;
     h.roof();

@@ -4,7 +4,39 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
+#include "app/Staged.h"
 #include "app/Toast.h"
+
+// STEP as a house's own (DBOY_HOUSE): in no list while the option is off
+#if DBOY_HOUSE
+#define FOLLY_HOUSE_TOASTS(X) \
+    X(StepsRemoved, "# STEPS REMOVED")                      \
+    X(StepCopied, "STEP # COPIED")                          \
+    X(StepPasted, "STEP # PASTED")                          \
+    X(StepsPasted, "# STEPS PASTED")                        \
+    X(StepOn, "STEP # ON")                                  \
+    X(StepOff, "STEP # OFF")                                \
+    X(StepsSwitched, "# STEPS SWITCHED")                    \
+    X(StepYours, "STEP # IS YOURS")                         \
+    X(WithTheMusic, "WITH THE MUSIC")                       \
+    X(AlreadyFollows, "ALREADY WITH THE MUSIC")             \
+    X(PressPlayFirst, "PRESS PLAY FIRST")                   \
+    X(LaneStart, "START OF THE LANE")                       \
+    X(LaneEnd, "END OF THE LANE")                           \
+    X(LaneEndsAt, "LANE ENDS AT #")                         \
+    X(NoHigher, "NO HIGHER THAN THIS")                      \
+    X(NoLower, "NO LOWER THAN THIS")
+#define FOLLY_HOUSE_ERRORS(X) \
+    X(DotKeeps, "@ PLAYS THIS LANE: " GLYPH_KEEP " KEEPS IT AS STEPS") \
+    X(EightAreSteps, "KEYS 1 TO 8 ARE STEPS, ARROWS GO ON") \
+    X(NoStepCopied, "NO STEP COPIED: C COPIES ONE") \
+    X(LaneIsCopied, "A LANE IS COPIED: HOLD P, PRESS ITS KEY") \
+    X(StepIsCopied, "A STEP IS COPIED: PASTE IT ON STEP") \
+    X(RecOnNotes, "REC WRITES ON NOTES AND HOME: " GLYPH_STEP " GOES THERE")
+#else
+#define FOLLY_HOUSE_TOASTS(X)
+#define FOLLY_HOUSE_ERRORS(X)
+#endif
 
 // Every toast the panel says, in one table (design 11.2 rule 6 and 11.5, issue #418): a toast states what happened in at most four words
 // and 24 characters, and never teaches (how-to lives on the key map, design section 17); FOLLY_ERRORS below may. The static_asserts below are the length test, so
@@ -151,6 +183,7 @@
     X(SlotIsNow, "SLOT # IS @")                             \
     X(StepEmpty, "STEP # IS EMPTY")                         \
     X(StepRemoved, "STEP # REMOVED")                        \
+    FOLLY_HOUSE_TOASTS(X)                                   \
     X(Alone, "LANE # ALONE")                                \
     X(AloneAtBar, "ONLY # AT BAR")                      \
     X(OthersBack, "OTHER LANES BACK")                       \
@@ -327,6 +360,7 @@
     X(NothingToSave, "NOTHING TO SAVE HERE: TOP F SAVES SONGS") \
     X(NoPatternCopied, "NO GROUND COPIED: " GLYPH_SHIFT " + C COPIES IT") \
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
+    FOLLY_HOUSE_ERRORS(X) \
     X(NoSongCopied, "NO SONG COPIED: C ON ONE COPIES IT") \
     X(MoversBusy, "ALL FOUR ARE BUSY: SET ONE TO OFF") \
     X(OldLfo, "OLD LFO HERE: CLEAR ITS LOCKS OR TAKE") \
