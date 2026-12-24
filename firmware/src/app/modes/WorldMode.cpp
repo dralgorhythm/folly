@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app/Panel.h"
+#include "app/Roles.h"
 #include "app/Toasts.h"
 #include "worlds/Registry.h"
 
@@ -29,6 +30,20 @@ bool played(const Ground& g, int slot) {
     for (const LaneHead& l : g.lanes) if (l.source == SRC_WORLD && l.world == slot) return true;
     return false;
 }
+#if DBOY_RIDE
+// CYCLE over a world that lanes ride: whole rounds of its order, and more than one, or each loop would have the same
+constexpr int kRideCycles[] = {0, 4, 8, cap::kGroundBars};   // count-ok: bars
+constexpr int kLastRideCycle = (int)(sizeof(kRideCycles) / sizeof(kRideCycles[0])) - 1;
+int rideCycle(int bars) {   // the stop at or below
+    int at = kLastRideCycle;
+    while (at > 0 && kRideCycles[at] > bars) --at;
+    return at;
+}
+bool drums(const Project& pj, int li) {
+    const RoleGroup g = roleDesc(pj.sounds[li].role).group;
+    return g == RoleGroup::Floor || g == RoleGroup::Motion;
+}
+#endif
 bool visits(int16_t id) { return id == WorldMode::Type || id == WorldMode::Preset || id == WorldMode::Seed || id == WorldMode::Hears; }   // the knobs that choose
 }  // namespace
 
@@ -66,8 +81,30 @@ bool WorldMode::laneTaps() const { const LaneHead& l = p_.lane(); return l.sourc
 
 bool WorldMode::choosing() const { return choose_ || !worlds::find(p_.pattern().worlds[slot()].type); }
 
+#if DBOY_RIDE
+bool WorldMode::rides() const { const worlds::WorldDesc* d = worlds::find(p_.pattern().worlds[slot()].type); return d && d->ride; }
+
+// The drums, and a lane left without a world by this one, which has no hits to give: it is back on its own steps. With no drums to put on, the selected lane.
+uint32_t WorldMode::boarding() const {
+    const Ground& g = p_.pattern();
+    if (!rides()) return 0;
+    uint32_t on = 0;
+    for (int li = 0; li < cap::kLanes; ++li) {
+        const LaneHead& l = g.lanes[li];
+        if (rideOf(l) == slot() + 1) return 0;
+        if ((l.source == SRC_WORLD && l.world == slot()) || (canRide(l) && drums(p_.project(), li))) on |= 1u << li;
+    }
+    return on || !canRide(p_.lane()) ? on : 1u << p_.ps.sel;
+}
+
+int WorldMode::boards() const { return __builtin_popcount(boarding()); }
+#endif
+
 int WorldMode::gives() const {
     const Ground& g = p_.pattern();
+#if DBOY_RIDE
+    if (rides()) return -1;
+#endif
     return worlds::find(g.worlds[slot()].type) && !played(g, slot()) ? p_.ps.sel : -1;
 }
 
@@ -196,6 +233,19 @@ void WorldMode::done() {
     if (!d) { p_.say(Toast::NoWorldInSlot); return; }
     choose_ = false;
     pick_.end();
+#if DBOY_RIDE
+    if (d->ride) g.worlds[s].cycle = (uint8_t)kRideCycles[rideCycle(g.worlds[s].cycle)];   // (the loop another World left)
+    if (const uint32_t on = boarding()) {
+        p_.undoing().name("LANES ABOARD");
+        for (int l = 0; l < cap::kLanes; ++l) {
+            if (!(on >> l & 1)) continue;
+            if (g.lanes[l].source == SRC_WORLD) g.lanes[l].source = SRC_STEPS;
+            setRide(g.lanes[l], s + 1);
+        }
+        p_.say(Toast::LanesAboard, nullptr, __builtin_popcount(on));
+        return;
+    }
+#endif
     if (li < 0) return;
     Str<40> lab;
     lab.add("WORLD ON LANE ").num(li + 1);
@@ -223,11 +273,32 @@ void WorldMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindi
     if (choosing()) { setBind(b, 0, Type); setBind(b, 1, Preset); setBind(b, 2, Seed); setBind(b, 3, Hears); }
     else for (int i = 0; i < cap::kWorldKnobs && i < kTopKnobs; ++i) setBind(b, i, WorldKnob, i);
     setBind(b, 4, Cycle); setBind(b, 5, Mischief); setBind(b, 6, choosing() ? Grid : Quantize); setBind(b, 7, Channel);
+#if DBOY_RIDE
+    if (rides()) setBind(b, 7, Aboard);
+#endif
 }
 
 bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
     const WorldSetup& w = p_.pattern().worlds[slot()];
     const worlds::WorldDesc* d = worlds::find(w.type);
+#if DBOY_RIDE
+    if (d && d->ride && (bd.id == Quantize || bd.id == Grid)) {
+        c.label.add(bd.id == Grid ? "GRID" : "QUANTIZE");
+        c.value.add("-");
+        c.dis = true;
+        c.why = Toast::LanesKeepTiming;
+        return true;
+    }
+    if (bd.id == Aboard) {
+        const LaneHead& l = p_.lane();
+        const bool on = rideOf(l) == slot() + 1;
+        c.label.add("ABOARD");
+        c.value.add(on ? "ON" : "OFF");
+        c.bar = on ? 1.0f : 0.0f;
+        if (!canRide(l)) { c.dis = true; c.why = l.source <= SRC_EUCLID || l.source == SRC_PHRASE ? Toast::NeedsNormalSpeed : Toast::SourceMakesHits; }
+        return true;
+    }
+#endif
     if (!d && (bd.id == Seed || bd.id == Cycle || bd.id == Mischief || bd.id == Grid)) { c.dis = true; c.why = Toast::NoWorldInSlot; }   // (they keep what they are set to)
     switch (bd.id) {
         case WorldKnob: {
@@ -312,10 +383,17 @@ bool WorldMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             hi = is ? worlds::lastStop(*d, w.knobs, bd.arg) : 0;
             return true;
         }
-        case Cycle: value = w.cycle; hi = cap::kGroundBars; return true;
+        case Cycle:
+#if DBOY_RIDE
+            if (rides()) { value = rideCycle(w.cycle); hi = kLastRideCycle; return true; }
+#endif
+            value = w.cycle; hi = cap::kGroundBars; return true;
         case Mischief: value = w.mischief; hi = lim::kWorldKnob.hi; return true;
         case Quantize: value = w.quantize; hi = lim::kQuantize.hi; return true;
         case Grid: value = gridStop(w.grid); hi = kGridCount - 1; return true;
+#if DBOY_RIDE
+        case Aboard: value = rideOf(p_.lane()) == slot() + 1; hi = 1; return canRide(p_.lane());
+#endif
         case Channel: return laneTaps() && placeChannel(p_.pattern(), p_.lane(), value, hi);
         case Type: value = pick_.at(worlds::placeOf(w.type)); hi = worlds::places(); return true;
         case Preset: {
@@ -350,7 +428,20 @@ bool WorldMode::apply(const Bind& bd, int d) {
             if (to != at) w.knobs[bd.arg] = worlds::valueAtStop(*desc, w.knobs, bd.arg, to);
             return true;
         }
-        case Cycle: turn(w.cycle, 0, cap::kGroundBars); return true;   // (the sequencer takes a new loop on the next bar line)
+#if DBOY_RIDE
+        case Aboard: {
+            LaneHead& l = p_.lane();
+            const bool on = rideOf(l) == slot() + 1;
+            if (canRide(l) && on != (d > 0)) setRide(l, d > 0 ? slot() + 1 : 0);
+            return true;
+        }
+#endif
+        case Cycle:
+#if DBOY_RIDE
+            if (rides()) { w.cycle = (uint8_t)kRideCycles[clampi(rideCycle(w.cycle) + (d > 0 ? 1 : -1), 0, kLastRideCycle)]; return true; }
+#endif
+            turn(w.cycle, 0, cap::kGroundBars);
+            return true;   // (the sequencer takes a new loop on the next bar line)
         case Mischief:
             if (!w.mischief) w.shyMischief = 0;
             turn(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);   // (an older song's World: from 0 up it is today's)

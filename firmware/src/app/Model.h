@@ -264,6 +264,11 @@ inline uint8_t stepRate(const LaneHead& h) { return (uint8_t)(h.rates >> kOwnRat
 #endif
 inline uint8_t phraseRate(const LaneHead& h) { return h.rates & kRatesMask; }
 inline uint8_t ownRate(const LaneHead& h) { return h.source <= SRC_EUCLID ? stepRate(h) : (uint8_t)PR_NORMAL; }   // SPEED as it is heard: a lane that plays its own steps
+#if DBOY_RIDE
+inline bool canRide(const LaneHead& h) {   // it reads steps of its own, or a phrase's, at the clock's pace: only then has a world's order a meaning
+    return h.source <= SRC_EUCLID ? stepRate(h) == PR_NORMAL : h.source == SRC_PHRASE && phraseRate(h) == PR_NORMAL;
+}
+#endif
 inline void setPhraseRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~kRatesMask) | r); }
 
 // SPEED: where a lane that plays its own steps at `rate` is on step line `place` of pass `pass` of a Ground `len` steps long. HALF plays what it would
