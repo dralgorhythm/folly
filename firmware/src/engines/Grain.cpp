@@ -97,7 +97,7 @@ inline float window(float p) {
 
 float perBlock(int16_t ms, float sr) { return lean::fastExp2(kLog2Of1e3 * (float)kCtl / ((float)(ms > 1 ? ms : 1) * 0.001f * sr)); }
 
-void compile(const int16_t* v, const HitCtx& ctx, void* out) {
+__attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
     const float sr = ctx.sampleRate;
@@ -414,10 +414,10 @@ float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voi
 // Voice units (1 u = one plain lean voice, 5,330 M7 instructions a block), fitted to the QEMU rows engine.grain and engine.grain.shed: a grain
 // is its reads and its two sides, copying the frames it crosses out of SDRAM, and low-passing them when it is pitched up. DENSITY says how many sound. It is a held note
 // at note 60 on average: short or low ones cost less (card K10: 1.2 u struck 16 times a second, where this says 2.0), a worst block about 1.4 times it.
-float cost(const void* patch) {
+__attribute__((optimize("Os"))) float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const float want = lean::fastExp2(P.density), n = want < P.maxOverlap ? want : P.maxOverlap;
-    return 0.31f + n * ((P.linear ? 0.17f : 0.225f + 0.05f * P.bentStep) + 0.04f * P.usualStep);
+    return 0.13f + n * ((P.linear ? 0.2f : 0.27f + 0.06f * P.bentStep) + 0.045f * P.usualStep);
 }
 
 // Rung 0: 2-point reads instead of 4, and no low-pass. Rung 1: at most kShedOverlap grains at once. Every note still sounds.
