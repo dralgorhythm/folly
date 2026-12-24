@@ -104,7 +104,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
             coarse[px] = cast;
             coarse[px].art = (uint8_t)px;
             const int tall = clampi(nearest(156.0f * whole / (float)px), 5, e.h), size = (tall * 256 + e.h - 1) / e.h, high = tall * px, left = x - (e.w * size >> 8) * px / 2;   // (whole rows, or its hull's last is lost)
-            const int sy = side ? e.h / 4 : 0, y = side ? b.foot - px : b.foot - high, alpha = side ? fog * 110 / 255 : fog;
+            const int sy = side ? e.h * (k > 1 ? 5 : 2) / 8 : 0, y = side ? b.foot - px : b.foot - high, alpha = side ? fog * 110 / 255 : fog;   // (the far ones are only touched in: water that moves is what this page costs)
             const auto sail = [&](int off, int a) { cv.figure(left + off, y, e.w, e.h - sy, coarse[px], e.x, e.y + sy, c, l, flip | (about ? Canvas::kMirror : 0), a, side ? 3 + swing : 0, sway + k, size); };
             if (own > 0.02f && model != TAPE && model != PINGPONG && model != LORES)   // SMEAR, SWELL: what it drags along
                 for (int g = model == DIGITAL ? 1 : 2; g; --g) sail(-nearest((float)g * 27.0f * own), alpha / (1 + g));
