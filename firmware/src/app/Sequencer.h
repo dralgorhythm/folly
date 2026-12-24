@@ -250,6 +250,8 @@ class Sequencer {
         uint32_t down = 0;   // as worlds::Hand::keys
         uint32_t keys = 0;   // ... to be held from the line on, if `due` (with none down: let go again before it came, one turn)
         bool due = false;
+        bool fresh = false, tap = false;   // one of them went down since the last line; the hold that is on began with one that did
+        worlds::Hand was;    // the hold before this line's, for when two doors are let go together
     };
     Fingers fingers_[cap::kWorldSlots];
     uint8_t again_ = 0;   // the slots whose riders play the line just gone again, a bit each
