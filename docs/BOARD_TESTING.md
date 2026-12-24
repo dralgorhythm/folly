@@ -180,7 +180,7 @@ SWO or a hardware reset needs a bodge wire (NRST at R30, SWO at the MCU's PB3 pi
    `reset=HWrst` needs the NRST bodge. A hot-plug erase failed once on the original bring-up; if the probe cannot attach,
    install by SD card (Tier 0), which always recovers the board. `tools/board_script.py` already resets by SYSRESETREQ, so it
    needs no NRST.
-3. Build with the debug hook (on by default, `DBOY_DEBUG_HOOK`) and keep the ELF of the flashed build.
+3. Build with the debug hook (on by default, `DBOY_DEBUG_HOOK`; `DBOY_SOUND_IN_SRAM` leaves it out) and keep the ELF of the flashed build.
 4. `tools/board_script.py tools/board/smoke.txt` (boots, answers PLAY, fits its audio budget, two screenshots), then
    `tools/board_script.py -c "boot; status; cycles 5"`. `board_script.py -h` lists every command.
 5. Profiles: `tools/board_bench.py` (load per preset), `tools/board_profile.py OUT.json --play` (PC samples per function).
