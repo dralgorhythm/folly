@@ -224,7 +224,11 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     Band none = {};
     Take two[2];
     int have = 0;
-    const auto both = [&] { (two[0].q + two[1].q > 0.0f ? take<true> : take<false>)(two[0], two[1], mid, kept, n); have = 0; };
+    const auto both = [&] {
+        if (two[0].q + two[1].q > 0.0f) take<true>(two[0], two[1], mid, kept, n);
+        else take<false>(two[0], two[1], mid, kept, n);
+        have = 0;
+    };
     for (int k = 0; k < kBands; ++k) {
         Band& b = s.band[k];
         const uint8_t f = s.fate[k];
