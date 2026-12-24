@@ -96,7 +96,7 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const int8_t* semis = f::chordNotes(v[f::CHORD], &n);
         for (int i = 0; i < n; ++i) {
             const Hem plain{1.0f, 0.0f, 0.0f, 2.0f * kPi * (float)((ms + 500u * (uint32_t)i) % 2400u) / 2400.0f};
-            jelly(cv, 640 + 72 * i + nearest(6.0f * swaying(ms, 6100, 1.7f * (float)i)), 246 - 5 * semis[i] - nearest(6.0f * swaying(ms, 3100, 1.1f * (float)i) + 9.0f * loud), 24.0f - 0.4f * (float)semis[i], 0.5f + 0.5f * swaying(ms, 3100, 1.1f * (float)i + 1.5f), plain, 42.0f, 0.0f, loud, lane, ms + 700u * (uint32_t)i);
+            jelly(cv, 640 + 72 * i + nearest(6.0f * swaying(ms, 6100, 1.7f * (float)i)), 212 - 5 * semis[i] - nearest(6.0f * swaying(ms, 3100, 1.1f * (float)i) + 9.0f * loud), 24.0f - 0.4f * (float)semis[i], 0.5f + 0.5f * swaying(ms, 3100, 1.1f * (float)i + 1.5f), plain, 42.0f, 0.0f, loud, lane, ms + 700u * (uint32_t)i);
         }
     }
     // the soft one, then the one that is played
