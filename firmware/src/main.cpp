@@ -530,6 +530,7 @@ int main() {
 #endif
         gHot.step(*project, gAlts);   // a load, a kit swap or a preset changed what the lanes can scroll to: one preset file of it a pass
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
+        instrument.watch();      // what the pass turned, told to the audio interrupt
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines
         board::wavesSettled(now);
