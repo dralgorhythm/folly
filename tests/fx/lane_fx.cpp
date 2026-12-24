@@ -8,6 +8,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "../core/IdList.h"
@@ -1020,6 +1021,50 @@ int main(int argc, char** argv) {
         const float kick = arrives(55.0f), middle = arrives(250.0f), high = arrives(3000.0f), top = arrives(9000.0f);
         printf("     ICE: 55 Hz comes %.1f ms late, 250 Hz %.1f, 3 kHz %.1f, 9 kHz %.1f\n", kick, middle, high, top);
         ok(std::fabs(kick) < 5.0f && top < 1.0f && high < 2.0f && middle > 20.0f, "ICE: the highs arrive first and the middle falls after them, and a kick is on time");
+    }
+    if (const EffectDesc* comb = find(core::unit::LaneChorus); comb && comb->params[MODEL].hi > 1) {   // CHORUS's third model
+        enum { kComb = 2, FB = 5, NOTE = 9, kNoteMover = 5 };
+        const auto rings = [&](int key, int note, int fb, float moved) {   // what it does with a click, its second side's length the same
+            Lane lane;
+            lane.put(0, comb, 1000);
+            int16_t* const v = lane.s.rec[0].v;
+            v[MODEL] = kComb; v[2] = v[3] = v[6] = v[8] = 0; v[7] = 1000; v[FB] = (int16_t)fb; v[NOTE] = (int16_t)note;   // count-ok: RATE, DEPTH, WIDTH and LOW CUT down, TONE up
+            lane.song.key = (uint8_t)key;
+            lane.lay();
+            std::vector<float> out;
+            for (int b = 0; b < (int)(0.8f * kSr) / kBlock; ++b) {
+                float l[kBlock] = {}, r[kBlock] = {};
+                const int hit = (int)(0.3f * kSr) / kBlock;   // (NOTE has glided by then)
+                if (b == hit) l[0] = r[0] = 0.8f;
+                lane.chain.move(0, kNoteMover, moved);
+                lane.block(l, r, true);
+                if (b >= hit) out.insert(out.end(), l, l + kBlock);
+            }
+            return out;
+        };
+        const auto strength = [](const std::vector<float>& x, double hz) {
+            double re = 0, im = 0;
+            for (size_t i = 0; i < x.size(); ++i) { const double a = 6.283185307 * hz * (double)i / kSr; re += x[i] * std::cos(a); im += x[i] * std::sin(a); }
+            return std::sqrt(re * re + im * im);
+        };
+        const auto cents = [&](const std::vector<float>& x, double hz) {   // how far its nearest peak is from hz
+            int best = 0;
+            double most = 0;
+            for (int c = -80; c <= 80; c += 2) if (const double s = strength(x, hz * std::exp2(c / 1200.0)); s > most) most = s, best = c;
+            return best;
+        };
+        int off = 0;
+        for (const int fb : {-950, 950})
+            for (const auto& [key, note, moved] : {std::tuple{0, 0, 0.0f}, {9, -120, 0.0f}, {5, 240, 0.0f}, {0, 0, 0.5f}}) {
+                const int c = cents(rings(key, note, fb, moved), 130.813 * std::exp2(((double)key + note / 10.0 + 24.0 * moved) / 12.0));
+                printf("     COMB in key %d, NOTE %+d, moved by %.1f, FEEDBACK %+d: %+d cents\n", key, note, moved, fb, c);
+                off = std::max(off, std::abs(c));
+            }
+        ok(off <= 12, "COMB rings at its NOTE, from the song's key, within 12 cents, and a mover takes it two octaves");
+        const std::vector<float> bright = rings(0, 0, 900, 0.0f), hollow = rings(0, 0, -900, 0.0f);
+        const auto even = [&](const std::vector<float>& x) { return 20.0 * std::log10(strength(x, 261.626) / strength(x, 130.813)); };
+        printf("     COMB's second harmonic against its first: bright %+.1f dB, hollow %+.1f\n", even(bright), even(hollow));
+        ok(even(bright) > -6.0 && even(hollow) < -15.0, "COMB under the middle of FEEDBACK rings with its odd harmonics alone");
     }
     printf("%s lane_fx\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
