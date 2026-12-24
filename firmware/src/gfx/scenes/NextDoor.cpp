@@ -82,7 +82,7 @@ void draw(Canvas& cv, const Backdrop& cast, const Figure& f, int x, int y, uint3
 void rose(Canvas& cv, const Envelope& env, const Moves& m, float loud, float bright) {
     constexpr float kFoot = kTop + 78, kTopmost = kTop + 9, kHold = 58.0f, kScale = 9.6f;
     const float ms[] = {(float)env.attack, (float)env.decay, (float)env.release}, rest = 0.001f * (float)env.sustain, held = kFoot - rest * (kFoot - kTopmost - 6.0f);
-    Dot at[5] = {{kLeft + 6, kFoot}, {0, kTopmost}, {0, held}, {0, held}, {0, kFoot}};
+    Dot at[] = {{kLeft + 6, kFoot}, {0, kTopmost}, {0, held}, {0, held}, {0, kFoot}};
     at[1].x = at[0].x + 9.0f + kScale * root4(ms[0]);
     at[2].x = at[1].x + 12.0f + kScale * root4(ms[1]);
     at[3].x = at[2].x + kHold * (1.0f + rest);
@@ -187,7 +187,7 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         Dot kink = along(stop, bridge, corner), other = kink;
         kink.x += bulge; other.x -= bulge;
         line(cv, on(0.0f, 91.0f), stop, blend(gut, wood, 0.5f));
-        for (int now = loud > 0.05f ? 0 : 1; now < 2; ++now) {   // where it was, faint, and where it is
+        for (int now = loud > 0.05f ? 0 : 1; now < 2; ++now) {   // count-ok: where it was, faint, and where it is
             const Dot& d = now ? kink : other;
             line(cv, stop, d, now ? gut : lane, now ? 255 : 110);
             line(cv, d, bridge, now ? gut : lane, now ? 255 : 110);
