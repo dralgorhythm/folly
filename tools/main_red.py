@@ -155,4 +155,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    if not sys.argv[1:] or not sys.argv[1].isdigit():
+        sys.exit(__doc__)
     main(sys.argv[1:])

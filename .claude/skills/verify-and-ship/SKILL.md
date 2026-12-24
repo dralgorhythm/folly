@@ -14,16 +14,17 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
 ## The loop (inner → outer)
 
 1. **Edit.** Smallest change that advances one concern.
-2. **Build + host tests** (seconds–minutes, your inner loop):
+2. **Build + host tests** (seconds–minutes, your inner loop). First, on a fresh machine: `apt-get install -y ccache qemu-system-arm` (after
+   `apt-get update`). What was compiled once in a folder is then not compiled again.
    ```sh
    cmake -S tests -B tests/build && cmake --build tests/build -j
    ctest --test-dir tests/build --output-on-failure
    ```
-3. **Quick gate** (1 min, 4 after a big compile):
+3. **Quick gate** (2 min of tests, plus the compile; 13 min the first time on 4 cores, so run it in the background):
    ```sh
    tools/check_all.sh --quick     # host tests + preset files + schema-drift check
    ```
-4. **ARM gate** (any firmware code; a fresh container fetches 600 MB and builds twice, about 1 min, then seconds plus the compile):
+4. **ARM gate** (any firmware code; 5.5 min the first time on 4 cores: it fetches 600 MB, builds twice and counts both; after that the compile and about 2 min):
    ```sh
    tools/arm_check.py --seed      # CI's ARM job with CI's gcc: memory, QEMU counts, ITCM; re-seeds your ledger rows
    ```
