@@ -49,7 +49,7 @@ float apartMs(const UiFrameState& f, const int16_t* v, int bpm) {
 
 // `ms`: from one echo to the next
 void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
-    constexpr int kLine = 288, kLightX = 346, kFrom = kLightX + 48, kMost = 32, kPx = scenes::kPx, kLampX = kLightX + 2 * kPx, kLampY = 41 * kPx;
+    constexpr int kLine = 288, kLightX = 346, kFrom = kLightX + 8, kMost = 32, kPx = scenes::kPx, kLampX = kLightX + 2 * kPx, kLampY = 41 * kPx;
     constexpr uint32_t kMist = 0x8c7898, kDusk = 0x3c4468, kWorn = 0x9890ac;
     const int model = clampi(v[kFxModel], 0, fx::kDelayModelCount - 1);
     const float beat = 60000.0f / (float)bpm, window = beat * cap::kStepsPerBar / cap::kStepsPerBeat;
@@ -57,8 +57,8 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
     const scenes::Turn turn{f.turnMs, f.turnWay};
     const int swing = nearest(15.0f * v[5] / 127.0f), sway = (int)(f.moves.runMs / 60) & 31;
     const float worn = model == TAPE ? own : 0.0f, rocks = (float)v[5] / 127.0f, blows = (float)(f.moves.runMs % 1256637u) * 0.0025f;
-    // a short TIME takes more of the lake than its share, or its boats would lie in a heap
-    const float gap = 560.0f * powf(ms / window, 0.62f);
+    // a short TIME takes far more of the lake than its share, or its boats would lie in a heap, and at a long one there is still room for what FEEDBACK brings
+    const float gap = 167.0f * powf(ms / window, 0.253f);
     struct Boat { float level, size; int x, foot; } boat[kMost + 1];   // [0]: the lighthouse, where the sound comes from
     boat[0] = {1.0f, 1.0f, kLightX, kLine};
     int n = 0;
@@ -106,7 +106,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
             coarse[px] = cast;
             coarse[px].art = (uint8_t)px;
             const int tall = clampi(nearest(156.0f * whole / (float)px), 5, e.h), size = (tall * 256 + e.h - 1) / e.h, high = tall * px, left = x - (e.w * size >> 8) * px / 2;   // (whole rows, or its hull's last is lost)
-            const int sy = side ? e.h / 4 : 0, y = side ? b.foot - px : b.foot - high, alpha = side ? fog * 110 / 255 : fog;
+            const int sy = side ? e.h * (k > 1 ? 5 : 2) / 8 : 0, y = side ? b.foot - px : b.foot - high, alpha = side ? fog * 110 / 255 : fog;   // (the far ones are only touched in: water that moves is what this page costs)
             const auto sail = [&](int off, int a) { cv.figure(left + off, y, e.w, e.h - sy, coarse[px], e.x, e.y + sy, c, l, flip | (about ? Canvas::kMirror : 0), a, side ? 3 + swing : 0, sway + k, size); };
             if (own > 0.02f && model != TAPE && model != PINGPONG && model != LORES)   // SMEAR, SWELL: what it drags along
                 for (int g = model == DIGITAL ? 1 : 2; g; --g) sail(-nearest((float)g * 27.0f * own), alpha / (1 + g));

@@ -40,9 +40,15 @@ def paint():
     p.rect(101, 136, 229, 140, RUST0); p.rect(101, 136, 229, 137, WOOD); p.m(p.poly([(104, 140), (229, 140), (262, 145), (124, 145)]), DARK)
     # the tree's shadow, the jar, its inside dark, and lit at the left
     p.m(p.poly([(289, 138), (303, 138), (316, 143), (298, 143)]), DARK)
-    glass = (p.xx >= 24) & (p.xx < 82) & (p.yy >= 78) & (p.yy < 131); was = p.a.copy()   # you see through it, a tone darker
-    for a, b in ((SKY3, SKY2), (HEM, SKY3), (SKY2, SKY1), (SKY1, SKY0), (HAZE, SKY0), (RUST1, HAZE), (RUST0, HAZE), (GRASS, DARK)): p.m(glass & (was == a), b)
-    p.rect(24, 78, 26, 131, SKY3); p.rect(80, 78, 82, 131, SKY0); p.rect(79, 78, 80, 131, HAZE); p.rect(26, 78, 80, 79, HAZE); p.rect(29, 83, 31, 112, SKY3); p.rect(33, 83, 34, 98, SKY3); p.rect(22, 75, 84, 78, WOOD); p.rect(22, 75, 84, 76, LITW); p.rect(30, 72, 76, 75, RUST0); p.rect(30, 72, 76, 73, WOOD)
+    # (a demijohn: calm and pale all through, so that the juice in it reads at once. CiderPress.cpp's `inside` is the same shape)
+    e = np.minimum(p.xx - 26, 79 - p.xx); q = np.sqrt(np.clip(196 - (14 - e) ** 2, 0, 196)); body = (e >= 0) & (p.yy >= np.where(e < 14, np.round(92 - q), 78)) & (p.yy < 129 - np.where(e < 4, np.array([3, 2, 1, 1])[np.clip(e, 0, 3)], 0))
+    neck = (p.xx >= 45) & (p.xx < 61) & (p.yy >= 71) & (p.yy < 80); glass = body | neck; rim = np.zeros_like(glass)
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)): rim |= np.roll(np.roll(glass, dy, 0), dx, 1)
+    rim &= ~glass; p.m(rim, SKY1); p.m(rim & (p.xx < 53), SKY3); p.m(rim & (p.xx >= 53) & (p.yy > 100), HAZE); p.m(glass, SKY1); p.m(body & (p.yy < 86), SKY2)   # the evening through it, dulled: dusk, the trees, the ground
+    p.m(body & (p.yy >= 84) & (p.yy < 88) & ((p.xx + p.yy) % 2 == 0), SKY1); p.m(glass & (p.yy >= 108), HAZE); p.m(glass & (p.yy >= 106) & (p.yy < 110) & ((p.xx + p.yy) % 2 == 0), SKY1); p.rect(76, 92, 77, 122, SKY2)
+    p.rect(30, 94, 32, 116, SKY3); p.rect(34, 90, 35, 103, SKY3); p.rect(43, 78, 63, 80, SKY2); p.rect(43, 78, 49, 80, SKY3); p.rect(45, 67, 61, 73, LITW); p.rect(56, 67, 61, 73, WOOD); p.rect(26, 129, 80, 131, RUST0)
+    # the pipe that brings the juice over from the press: its end by the press goes with the basket and is the scene's
+    p.rect(51, 60, 55, 67, WOOD); p.rect(51, 60, 97, 64, WOOD); p.rect(51, 60, 97, 61, LITW); p.rect(51, 60, 52, 67, LITW); p.rect(93, 60, 97, 104, WOOD); p.rect(93, 61, 94, 104, LITW); p.rect(96, 61, 97, 104, RUST0)
     p.m(p.poly([(30, 158), (83, 158), (100, 162), (44, 162)]), DARK)
     # the jar's bench and the tub under its spout, and the crate
     beam(p, 22, 131, 86, 137); p.rect(25, 137, 30, 158, RUST0); p.rect(78, 137, 83, 158, RUST0)
