@@ -218,25 +218,25 @@ def cellist(bow=0.,sway=0.,finger=0.,shut=True):   # a tall bend: long back, lon
     b.add('silver',[ball(P(0,3.6,-3),12,10.6,11),ball(P(-9,-.5,0),4,7.4,5),ball(P(9,-.5,0),4,7.4,5),ball(P(-5,8.2,5.4),6.6,3.6,4.6,Rz(.35)),ball(P(5,8,5.4),6.4,3.6,4.6,Rz(-.35))],2.5); b.add('silver',[ball(P(0,-6.5,-12),8,7,7)])
     for x in (-4.8,4.8): b.mark(P(x-.6,-.4,10.2),SHUT() if shut else EYE()); b.mark(P(x*1.55-.5,-4.6,8.6),CHEEK())
     b.mark(P(-.4,-6.6,9.8),dot('mouth',[(0,0),(1,0)],[(0,0)])); return b
-def keeper(lamp=0.,step=0.):   # a post: long coat to the boots, a beard like a wave, a lantern
+def keeper(lamp=0.,step=0.):   # a post: long coat to the boots, a beard like a wave, a lantern. lamp: held out, 1 high, -1 low
     b=Body()
     for x,z in ((-5,-step),(5,step)): b.add('boot',[ball((x,4,z+3),5,4.2,8),rod((x,4,z),(x,14,z),4.6,4.6)],2)
     b.add('moss',[rod((0,66,0),(0,40,0),9.6,10.6),rod((0,40,0),(0,14,0),10.6,14),ball((-7,67,0),6),ball((7,67,0),6)],7)
-    hand=(-22,58+lamp,16); arm(b,(-10,66,0),hand,18,17,(-1,-1,-.4),'moss',(5.4,5,5.4),'skin2',3.9); arm(b,(10,66,0),(15,38,5),18,17,(1,-.5,-1),'moss',(5.4,5,5.4),'skin2',3.9)
+    hand=(-23-3*lamp*(lamp<0),56+24*lamp,15); arm(b,(-10,66,0),hand,18,17,(-1,-1,-.4),'moss',(5.4,5,5.4),'skin2',3.9); arm(b,(10,66,0),(15,38,5),18,17,(1,-.5,-1),'moss',(5.4,5,5.4),'skin2',3.9)
     h=V(*hand); b.add('black',[ring(tuple(h-V(0,3.4,0)),(0,0,1),3,.7),rod(tuple(h-V(0,6.4,0)),tuple(h-V(0,8.4,0)),4.6,5),rod(tuple(h-V(0,18,0)),tuple(h-V(0,19,0)),5,5)],0); b.add('glow',[rod(tuple(h-V(0,10.4,0)),tuple(h-V(0,16.8,0)),5)])
     hd=V(0,83,3); b.add('skin2',[ball(tuple(hd),10.6,11,10.6),ball(tuple(hd+V(0,-1.8,11)),2.9,2.6,2.6),ball(tuple(hd+V(10.6,-1,-1)),2,3,2),ball(tuple(hd+V(-10.6,-1,-1)),2,3,2)],1)
     b.add('silver',[ball(tuple(hd+V(0,-9.6,4)),10,7.6,8.4),ball(tuple(hd+V(-1,-18,6.6)),7.4,8.6,5.4),ball(tuple(hd+V(-3.6,-5.4,10.6)),4.8,2.4,2.6,Rz(.3)),ball(tuple(hd+V(3.6,-5.4,10.6)),4.8,2.4,2.6,Rz(-.3)),ball(tuple(hd+V(0,1,-5)),11.4,8,8)],2)
     b.add('denim',[ball(tuple(hd+V(0,9.4,-1.4)),11.8,4.6,11.4),ball(tuple(hd+V(0,12.6,-1.6)),12.8,4.4,12.2),box(tuple(hd+V(0,8,10.6)),7,1,2.6,.9,Rx(.2))],2)
     for x in (-5,5): b.mark(tuple(hd+V(x-.6,2.8,10.2)),GLAD()); b.mark(tuple(hd+V(x*1.5-.5,-2.6,9)),CHEEK())
     return b
-def postie(wave=0.,step=2.):   # a ball: all bag and boots
+def postie(up=1.,wave=0.,step=2.):   # a ball: all bag and boots. up: the arm that waves, from the coat to over the cap; wave: from side to side
     b=Body()
     for x,z in ((-5,-step),(5,step)): b.add('cream',[rod((x,14,z*.5),(x,7,z),3.6,3.4)]); b.add('boot',[ball((x*1.05,3.6,z+2),5,3.9,7),rod((x,4,z-1),(x,7.6,z-1),4.4,4.8)],2)
     b.add('red',[ball((0,24,0),13.4,13.6,12.4),ball((0,15,0),13,4,12)],5)
-    arm(b,(-9.5,31,1),(-20,42+4*wave,7),10.5,10.5,(-1,-.7,-.5),'red',(4.4,4.4,4.8),'skin',3.6); arm(b,(9.5,31,1),(12,17,12),10.5,10.5,(1,-.6,-.6),'red',(4.4,4.4,4.8),'skin',3.6)
+    arm(b,(-9.5,31,1),(-18-3*up-4*wave,18+27*up-abs(wave),10-3*up),10.5,10.5,(-1,-.7,-.5),'red',(4.4,4.4,4.8),'skin',4.2,cuff=.55); arm(b,(9.5,31,1),(12,17,12),10.5,10.5,(1,-.6,-.6),'red',(4.4,4.4,4.8),'skin',4.2,cuff=.55)
     b.add('leather',[box((13,15,2),4.6,7,8.6,2)]); b.add('leather',path([(-8,34,8,1.4),(0,27,13,1.4),(9,20,11,1.4)]),0); b.add('cream',[box((12,23,4),1,4,5,.6,Rx(.3))])
     hd=V(0,46,2); b.add('skin',[ball(tuple(hd),12.2,11.4,11.6),ball(tuple(hd+V(0,-2.8,12)),1.7,1.6,1.6)],1)
-    b.add('straw',[ball(tuple(hd+V(0,2.6,-2.4)),13.2,11.4,12),ball(tuple(hd+V(-10.6,-6,-1)),5,7,5.4),ball(tuple(hd+V(10.6,-6,-1)),5,7,5.4)]+path([(-7,54,9,4),(0,55,12,3.6),(7,54,10,3.6)]),2)
+    b.add('straw',[ball(tuple(hd+V(0,2.6,-2.4)),13.2,11.4,12),ball(tuple(hd+V(-10.6,-6,-1)),5,7,5.4),ball(tuple(hd+V(10.6,-6,-1)),5,7,5.4)]+path([(-8,50.6,8,3.2),(-1,52,10.4,2.8),(8,50.4,8,3)]),2)
     b.add('blue',[ball(tuple(hd+V(0,9.6,-1.6)),12.8,6.4,12.4),box(tuple(hd+V(0,6.4,12.4)),8,1,4,.9,Rx(.25))],2)
     for x in (-5,5): b.mark(tuple(hd+V(x-.6,-.2,11)),EYE()); b.mark(tuple(hd+V(x*1.6-.5,-4.8,9.4)),CHEEK())
     b.mark(tuple(hd+V(-.4,-6.4,10.8)),SMILE()); return b

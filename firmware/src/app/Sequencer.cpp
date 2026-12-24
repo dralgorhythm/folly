@@ -1596,7 +1596,9 @@ DBOY_COLD int Sequencer::pickSlice(const SliceMap& m, int li, int stepIx, int po
 // Aboard a World (RIDE) the loop goes where the World says, a line at a time, and backwards when it is turned: where that is not straight on, the slice that is under
 // way there starts part-way in, so nothing is missing and nothing of the old place rings on.
 static constexpr double kOnTheGrid = 0.05;   // of a step. A slice this early was cut at the zero crossing before its beat: it plays at its own time, but is that beat's
-                                             // (aboard, where the loop does not go straight on from there, it waits for the line)
+// ... and aboard, where the loop does not go straight on from there, one this early is that beat's too and waits for the line. A drummer pushes a hit by up to 18 ms (the
+// kits' breaks), and the loop would come in past its attack; the place it leaves ends that much sooner
+static constexpr double kPushed = DBOY_RIDE ? 0.11 : kOnTheGrid;
 
 DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     const SliceMap* m = findSlices(pj_, laneSample(li));
@@ -1623,8 +1625,8 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
         if (a & worlds::kRideTwice) span = 0.5;
         const bool on = !late && !((a & (worlds::kRideTwice | worlds::kRideBack)) | (asked[1] & worlds::kRideBack)) && goes((uint32_t)tp_.gstep + 1, asked[1], steps) == next;
         loopNext_[li] = on || (back && span == 1.0 && !late) ? (int16_t)(next + way) : kNowhere;
-        if (jumps || back) early = kOnTheGrid;
-        last = span + early - (on ? 0.0 : kOnTheGrid);
+        if (jumps || back) early = kPushed;
+        last = span + early - (on ? 0.0 : kPushed);
         from += back;   // (backwards it is read from the step's end)
     }
 #endif
@@ -1691,7 +1693,7 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     const uint8_t sliceKey = lockKey(PG_SLC, SLC_SLICE);
     using core::purpose::Probability;
     const auto placeOf = [&](int k) { return k < m->count ? (double)m->s[k].start * steps / m->frames : (double)steps; };
-    for (double turn = 0.0; turn < 1.0; turn += span, jumps = true, early = kOnTheGrid, last = span) {   // (once, or each half of a step that plays twice: the same half)
+    for (double turn = 0.0; turn < 1.0; turn += span, jumps = true, early = kPushed, last = span) {   // (once, or each half of a step that plays twice: the same half)
 #if DBOY_RIDE
         e.note.sliceAt = 0;
 #endif
