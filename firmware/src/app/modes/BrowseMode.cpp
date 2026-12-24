@@ -446,7 +446,9 @@ void BrowseMode::load() {
     Project& pj = p_.project();
     if (p_.isSamplerPart(p_.curSound())) {
         const int li = p_.curLaneIndex();
+        const int was = p_.laneSample(li);
         p_.setLaneSample(li, it);
+        p_.sampleGivesRole(li, was);
         p_.say(Toast::ToLane, p_.samples().items[it].name, li + 1);
     } else {
         const int pi = p_.curSound();

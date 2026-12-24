@@ -4,7 +4,9 @@
 
 **What it is:** a string kept sounding by a bow, a reed or a flute's jet (`engines/Bow.cpp`). Two delay lines in the lane's SDRAM, less than STRING has there: a new low note writes up to 1,000 places of them at once, so the block it starts in is its dearest
 
-**Check:** the run `new engine gov`, SYNTHS ON CELLO, REED and FLUTE beside SYNTHS ON PIPE. Then by hand, on one lane with a held note: PRESS and PLACE from end to end, HAND through all three, a line of notes with GLIDE at 0 and at 60, and the lowest key
+**Its set:** 24 presets, the kit ROSIN ROOM and the Starter FERRY REEL wait in `content/staged/bow` (`tools/staged_content.py`). A build with the option on has the Starter; the card needs `tools/make_sd_content.py DIR --bow` for the rest
+
+**Check:** the run `new engine gov`, SYNTHS ON CELLO, REED and FLUTE beside SYNTHS ON PIPE. Then by hand, on one lane with a held note: PRESS and PLACE from end to end, HAND through all three, a line of notes with GLIDE at 0 and at 60, and the lowest key. Then FERRY REEL (PROJECTS, last of RINK) with FILL held: its dearest block is 48% by the model, 21% on average
 
 Its pages too: HAND and BODY with a held note, PRESS and BRIGHT turned from end to end, and the picture time read (`gfx/scenes/NextDoor.cpp`; the card needs `make_sd_content.py --bow`)
 

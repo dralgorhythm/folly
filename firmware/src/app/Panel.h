@@ -78,6 +78,9 @@ class Panel {
     int sliceCutFor_ = -1;             // the sample whose SENS or GRID moved: cut anew when the knob has stopped
     uint32_t sliceCutAt_ = 0;
     uint32_t loopKnobAt_ = 0;          // the last turn of a knob that moves a loop
+    int8_t roleLane_ = -1;             // the lane whose sample knob turned: its sample gives the role once the knob rests (-1: none)
+    int16_t roleWas_ = -1;             // ... and the sample it played before the turn
+    uint32_t roleAt_ = 0;
     static constexpr uint32_t kUncoverMs = 200, kSlidePictureMs = 13, kArriveMs = 120;   // (how often a picture may start meanwhile: two tiles of it each; how long the place then takes to be with the sound)
     mutable float uncovered_ = 1.0f;   // how much of it the last picture showed (Ui::uncovered)
     uint32_t uncoverAt_ = 0;
@@ -153,6 +156,11 @@ class Panel {
     void pickFolderTurn(const Pick& p, int dir);
     void pickPut(const Pick& p, int sample);
     void setLaneSample(int lane, int sample);
+    // A sample brings its role to the lane (app/Roles.h), as a preset does. One with none leaves a lane that plays as it is alone; a lane that followed the
+    // key or the chord for the sample before it (`was`) has no role now: the new one sounds as recorded.
+    void sampleGivesRole(int lane, int was);
+    void sampleRests();   // ... once its knob has stopped (Ui::tick)
+    void giveRole(int lane, uint8_t role);   // the lane's sound has `role` from now on; a sampler's ROOT and note length go with it (a synth's were set by ear)
 
     const SliceMap* shownSlices() const;   // the slices of the sample on screen (nullptr: none)
     SliceMap* shownSlices() { return const_cast<SliceMap*>(static_cast<const Panel*>(this)->shownSlices()); }   // the one place the cast lives (SoundMode edits them)
