@@ -8,7 +8,7 @@
     tools/board_cost.py [FIRMWARE_BUILD] --slots 3           ... with CRUSH, DELAY and ROOM in the slots of that many lanes, WET at a half
     tools/board_cost.py [FIRMWARE_BUILD] --slots 4 --fx AMP ROOM ROOM --control --blocks 40000    ... or others, and as a player hears it: the load
                                                              control on, how many blocks came late all the same, and how much of the effects was left
-    ... --control --ahead                                    ... spending the block made ahead (DBOY_AHEAD_LOAD)
+    ... --control --ahead                                    ... spending the block made ahead (DBOY_AHEAD_LOAD), as the firmware does
     ... --cold                                               ... each block starting with no code in the cache, as after a main loop that ran much of its own.
                                                              The board lies between this and the table without it: for where code runs from, look at both
     tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block over its first Ground, exit 1 over STARTER_MOST: a minute, or
@@ -29,7 +29,7 @@ board PLATE spent two thirds of its time there. This plays whole songs (tests/qe
 
 COSTS below were fitted to 26 timings of cards K7 and K10 (docs/BOARD_TESTING.md): 10% off on average, up to a third on the small parts. Trust a
 difference between two builds more than one number, and a card more than either. Room is what could still be added to every block: `alone` before the
-dearest block takes 93%, late in a build that makes no block ahead (the load control acts at 85 to 90%, cost/Governor.h), and `ahead` before a block is late or the sound takes 75% of the
+dearest block takes 93%, late in a build that makes no block ahead (there the load control acts at 85 to 90%, cost/Governor.h), and `ahead` before a block is late or the sound takes 75% of the
 processor. Sound is made one block ahead (DBOY_AUDIO_AHEAD), so a block over its own time borrows from the next.
 
 FIRMWARE_BUILD (default firmware/build) as for qemu_kernels.py. About three minutes on four cores.
