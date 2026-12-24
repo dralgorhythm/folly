@@ -9,7 +9,7 @@ namespace {
 
 constexpr int kLeft = 114, kRight = 216;                                             // the basket between the posts
 constexpr int kFloor = 129, kYoke = 49;                                             // the row it stands on when MAKE-UP is 0; the yoke's lower side
-constexpr int kJarLeft = 26, kJarRight = 80, kJarTop = 78, kJarFoot = 129;          // the jar's inside
+constexpr int kJarLeft = 26, kJarRight = 80, kJarTop = 78, kJarFoot = 129;          // the jar's inside, but for its shoulders and its foot
 constexpr Figure kHeap = {4, 4, 101, 96}, kPile = {118, 3, 52, 48}, kBig = {169, 3, 18, 15}, kTiny[] = {{202, 7, 27, 20}, {242, 7, 27, 20}};   // asleep, awake
 constexpr uint32_t kWood = 0x7c5038, kLitWood = 0xb88454, kGap = 0x5c2c2c, kSteel = 0x7c7488, kLitSteel = 0xe0c0b0, kDarkSteel = 0x443c54, kJuice = 0xe88c28;
 
@@ -117,28 +117,39 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
 
     // the juice: down the gutter, into the jar, and out by the tap
     const float surface = (float)kJarFoot - 1.0f - (float)(kJarFoot - kJarTop - 4) * g.jar, runs = fminf(8.0f, 0.55f * g.taken);
-    box(cv, 72.0f, base + 1.0f, (float)kLeft - 78.0f + 6.0f, 3.0f, kGap);
+    for (int i = 0; i < 2; ++i) {   // count-ok: the pipe, and its lit side
+        const float w = i ? 1.0f : 4.0f;
+        span(cv, 93.0f, 104.0f, w, base + 4.0f, i ? kLitWood : kWood);
+        box(cv, 93.0f, base + 1.0f, (float)kLeft - 93.0f, w - (i ? 0.0f : 1.0f), i ? kLitWood : kWood);
+    }
     if (g.jar > 0.01f) {
         for (int x = kJarLeft; x < kJarRight; ++x) {
             const float wave = 1.3f * unit(g.taken * 0.4f) * sinf((float)x * 0.35f + t);
             const int y = nearest(surface + wave);
-            lo[x - kJarLeft] = (int16_t)((y < kJarFoot ? y : kJarFoot) * kPx);
-            hi[x - kJarLeft] = (int16_t)(kJarFoot * kPx);
+            const int in = x - kJarLeft < kJarRight - 1 - x ? x - kJarLeft : kJarRight - 1 - x, foot = kJarFoot - (in > 3 ? 0 : in > 1 ? 1 : 3 - in), top = in < 14 ? nearest(92.0f - sqrtf((float)(196 - (14 - in) * (14 - in)))) : kJarTop;
+            lo[x - kJarLeft] = (int16_t)((y < top ? top : y < foot ? y : foot) * kPx);
+            hi[x - kJarLeft] = (int16_t)(foot * kPx);
             gColumns.pick[x - kJarLeft] = x > kJarLeft + 2 && x < kJarLeft + 7;
         }
         cv.columns(kJarLeft * kPx, lo, hi, gColumns.pick, kJarRight - kJarLeft, kJuice, 0xffcc60, kPx);
-        for (int x = 0; x < kJarRight - kJarLeft; ++x) hi[x] = (int16_t)(lo[x] + 2 * kPx < kJarFoot * kPx ? lo[x] + 2 * kPx : kJarFoot * kPx);
+        for (int x = 0; x < kJarRight - kJarLeft; ++x) hi[x] = (int16_t)(lo[x] + 2 * kPx < hi[x] ? lo[x] + 2 * kPx : hi[x]);
         cv.columns(kJarLeft * kPx, lo, hi, gColumns.pick, kJarRight - kJarLeft, 0xffe49c, 0xffe49c, kPx);
     }
-    if (runs > 0.4f) box(cv, 78.0f, base + 1.0f, (float)kLeft - 78.0f, 1.0f, 0xffb838), span(cv, 72.0f - 0.5f * runs, fminf(base + 2.0f, surface), runs, surface, 0xffc048);
-    // RELEASE: the spout at its foot, and the stream into the bucket: thick when it lets go at once, a thread when it takes its time
-    const float stream = 1.0f + 47.0f * (1.0f - g.a.releaseMs), mouth = stream + 8.0f;
+    if (runs > 0.2f) {   // it is pushed up through the pipe, and falls in at the neck
+        box(cv, 95.0f, base + 2.0f, (float)kLeft - 95.0f, 1.0f, kJuice);
+        box(cv, 95.0f, 62.0f, 1.0f, base - 59.0f, kJuice);
+        box(cv, 53.0f, 62.0f, 42.0f, 1.0f, kJuice);
+        span(cv, 53.0f, 73.0f, runs > 2.0f ? 2.0f : 1.0f, surface, 0xf8b448);
+    }
+    // RELEASE: the spout at its foot, and the stream into the bucket: thick when it lets go at once, a thread when it takes its time, and none
+    // from an empty jar
+    const float wide = 1.0f + 47.0f * (1.0f - g.a.releaseMs), mouth = wide + 8.0f, stream = wide * unit(12.0f * g.jar);
     box(cv, 53.0f - 0.5f * stream, 136.0f, stream, 9.0f, kJuice);
-    for (int i = 0; i < 2; ++i) box(cv, 54.0f + (float)i - 0.5f * stream, 145.0f + (float)i, fmaxf(stream - 2.0f - 2.0f * (float)i, 1.0f), 1.0f, kJuice);   // count-ok: its round foot
+    for (int i = 0; i < 2 && stream > 0.5f; ++i) box(cv, 54.0f + (float)i - 0.5f * stream, 145.0f + (float)i, fmaxf(stream - 2.0f - 2.0f * (float)i, 1.0f), 1.0f, kJuice);   // count-ok: its round foot
     box(cv, 53.0f - 0.5f * stream, 136.0f, fminf(2.0f, stream), 9.0f, 0xffe49c);
     box(cv, 55.0f - 0.5f * stream, 136.0f, 0.18f * stream, 9.0f, 0xf8b448);
     box(cv, 51.0f + 0.5f * stream, 136.0f, stream > 6.0f ? 2.0f : 0.0f, 9.0f, 0xb86824);
-    for (int i = 0; i < 4; ++i) {   // count-ok: drops where it lands
+    for (int i = 0; i < 4 && stream > 0.5f; ++i) {   // count-ok: drops where it lands
         const float at = 0.16f * t + 0.27f * (float)i, u = at - floorf(at), side = i & 1 ? 1.0f : -1.0f;
         box(cv, 52.5f + side * (0.5f * stream + 1.0f + 4.0f * u), 145.0f - 14.0f * u * (1.0f - u), 1.0f, 1.0f, 0xf8b448);
     }
