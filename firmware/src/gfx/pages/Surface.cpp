@@ -131,6 +131,12 @@ void pool(Canvas& cv, float x, float wide, float tall, uint32_t c, int alpha) {
     }
 }
 
+void shines(Canvas& cv, float x, float wide, float tall, uint32_t c) {
+    pool(cv, x, wide, tall, c, 90);   // what lies there is seen through it, water or grass
+    pool(cv, x, 0.72f * wide, 0.62f * tall, c, 110);
+    pool(cv, x, 0.34f * wide, 0.30f * tall, c, 200);
+}
+
 void openEdge(Canvas& cv, uint32_t c) {
     cv.edge(4, c);
 }
