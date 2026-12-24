@@ -1282,23 +1282,24 @@ inline float soft(float x) {
 // CATHODE's (which only ever scales: ceilBlock below), then a soft knee to 2.5, a last guard. Without it the loop only looks for a sample past 2,
 // and leaves the voice as it was when it finds one.
 template <int kType, bool kKnee>
-__attribute__((noinline)) float bodyLoop(Voice& v, const Patch& P, int mode, const float* __restrict in, float* __restrict out) {
+__attribute__((always_inline)) inline float bodyRun(Voice& v, const Patch& P, int mode, const float* __restrict in, float* __restrict out) {
     const Block& b = v.b;
     float s0 = v.s[0], s1 = v.s[1], s2 = v.s[2], s3 = v.s[3], dc = v.dc, top = 0.0f;
     const float G = b.G, G2 = b.G2, G3 = b.G3, k = b.k, a1 = b.a1, a2 = b.a2, g = b.g, norm = b.norm, dcK = 2.0f * lean::kPi * 8.0f * P.invSr;   // 8 Hz
     const bool driven = P.drive > 0.0f;
+    // The ladder's states times a1 for the length of the loop: a stage is then y = s + G in, s = 2 a1 y - s, and the feedback needs no factor
+    const float inG = norm * a2, fb = k * a2, twice = 2.0f * a1, back = 1.0f + g;
+    if (kType == kLadder) { s0 *= a1; s1 *= a1; s2 *= a1; s3 *= a1; }
 #pragma GCC unroll 2
     for (int j = 0; j < kCtl; ++j) {
         const float x = in[j];
         float y;
         if (kType == kLadder) {
-            const float S = (G3 * s0 + G2 * s1 + G * s2 + s3) * a1;
-            const float w = (x * norm - k * S) * a2;
+            const float w = x * inG - fb * (G3 * s0 + G2 * s1 + G * s2 + s3);
             const float u = driven ? lean::tanhFast(w) : w;   // the loop saturates only when DRIVE is up
-            float t = (u - s0) * G; float y0 = t + s0; s0 = y0 + t;
-            t = (y0 - s1) * G; float y1 = t + s1; s1 = y1 + t;
-            t = (y1 - s2) * G; float y2 = t + s2; s2 = y2 + t;
-            t = (y2 - s3) * G; y = t + s3; s3 = y + t;
+            const float y0 = s0 + G * u, y1 = s1 + G * y0, y2 = s2 + G * y1;
+            y = s3 + G * y2;
+            s0 = twice * y0 - s0; s1 = twice * y1 - s1; s2 = twice * y2 - s2; s3 = twice * y - s3;
         } else if (kType == kClassic) {   // the one-pole cascade with the soft clip at every stage's input, as CATHODE's
             const float H = a1;
             const float S = H * (G3 * s0 + G2 * s1 + G * s2 + s3);
@@ -1330,14 +1331,22 @@ __attribute__((noinline)) float bodyLoop(Voice& v, const Patch& P, int mode, con
         out[j] = h;
     }
     if (!kKnee && top > 2.0f) return top;
+    if (kType == kLadder) { s0 *= back; s1 *= back; s2 *= back; s3 *= back; }
     v.s[0] = s0; v.s[1] = s1; v.s[2] = s2; v.s[3] = s3; v.dc = dc;
     return top;
+}
+template <int kType, bool kKnee>
+__attribute__((noinline)) float bodyLoop(Voice& v, const Patch& P, int mode, const float* __restrict in, float* __restrict out) { return bodyRun<kType, kKnee>(v, P, mode, in, out); }
+// The low-pass most voices play, each multiply and add an instruction of its own: a fused one keeps the M7 waiting for its sum, and this filter's
+// sums follow each other (card K12, 16 samples: 701 cycles fused, 524 apart; the ladder above is as fast fused).
+__attribute__((noinline, optimize("fp-contract=off"))) float lowPassLoop(Voice& v, const Patch& P, const float* __restrict in, float* __restrict out) {
+    return bodyRun<kLp, false>(v, P, kLp, in, out);
 }
 template <int kType>
 inline void bodyBlock(Voice& v, const Patch& P, int mode, const float* in, float* out) {
     if (kType == kLp || kType == kLadder) {   // the two most voices play: a loop without the knee while they stay under it
         if (!v.loud) {
-            if (bodyLoop<kType, false>(v, P, mode, in, out) <= 2.0f) return;
+            if ((kType == kLp ? lowPassLoop(v, P, in, out) : bodyLoop<kType, false>(v, P, mode, in, out)) <= 2.0f) return;
         }
     }
     v.loud = bodyLoop<kType, true>(v, P, mode, in, out) > 2.0f;
