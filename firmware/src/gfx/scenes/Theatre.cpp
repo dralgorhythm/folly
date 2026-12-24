@@ -385,8 +385,8 @@ void sign(Canvas& cv, const char* whose, const char* what, uint32_t c) {
     cv.fill(x0, rows(kTop), w, h, kHem);
     cv.fill(x0 + kPx, rows(kTop) + kPx, w - 2 * kPx, h - 2 * kPx, mix(c, 0x120a16, 56));
     const int left = kWidth / 2 - (wa + wb) / 2;
-    cv.text(f, left, rows(kTop) + 5, whose, mix(0xfffae6, c, 90));
-    if (*what) cv.text(f, left + wa + kGap, rows(kTop) + 5, what, 0xfff6e0);
+    cv.text(f, left, rows(kTop) + 3, whose, mix(0xfffae6, c, 90));
+    if (*what) cv.text(f, left + wa + kGap, rows(kTop) + 3, what, 0xfff6e0);
 }
 
 }  // namespace theatre
