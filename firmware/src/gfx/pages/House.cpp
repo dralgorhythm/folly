@@ -49,7 +49,8 @@ int inset(int r, int h, int w) {
 
 void drawPaper(Canvas& cv, int x, int y, int w, int h, const Paper& p) {
     constexpr uint32_t kEnds = 0x7a5a58, kEyes = 0x7a4028, kMark = 0xd8d0e4;
-    const uint32_t rest = mix(p.col, kRoom, p.faint ? 60 : 140 + p.vel * 115 / 127);
+    const uint32_t ends = p.chance ? p.col : mix(0xffffff, p.col, 60);   // (its two ends alone are a World's hit: lighter, or the wall has them)
+    const uint32_t rest = mix(ends, kRoom, p.faint ? 60 : 140 + p.vel * 115 / 127);
     const uint32_t body = p.lit ? mix(0xffffff, rest, 64) : rest, heart = p.lit ? kHeart : mix(0xffffff, rest, p.faint ? 12 : 40 + p.vel * 76 / 127);
     const int wide = p.chance >= 100 || (p.lit && !p.chance) ? w : p.chance * w / 100;
     if (p.marked) cv.stroke(x * kPx - kPx, y * kPx - kPx, (w + 2) * kPx, (h + 2) * kPx, kPx, kMark, false, 255, kPx * (w < 7 ? 1 : 3));
@@ -280,9 +281,11 @@ struct House {
             int notes[kMaxChordNotes];
             const int n = st.on ? notesOf(from + q, st, notes) : 0, x = kX + q * kEach + 1 + (st.c.micro + leanOf(pj, own, sel)) * kEach / cap::kTicksPerStep;
             const int run = clampi(jr((float)slideOn(g, pj, sel, from + q) / stepLong * kEach), 1, 2 * kEach);
-            for (int k = 0; k < n; ++k) {
-                if (!into[q][k].on) continue;
-                const float a = into[q][k].from - (float)own.root, b = (float)notes[k];
+            int one = -1;   // (into a chord: the way of the note that has the least to go)
+            const auto far = [&](int k) { return fabsf(into[q][k].from - (float)own.root - (float)notes[k]); };
+            for (int k = 0; k < n; ++k) if (into[q][k].on && (one < 0 || far(k) < far(one))) one = k;
+            if (one >= 0) {
+                const float a = into[q][one].from - (float)own.root, b = (float)notes[one];
                 int was = middle(jr(a), fl);
                 for (int d = 0; d <= run; ++d) {
                     const int y = middle(jr(a + (b - a) * slidePart((float)d / (float)run)), fl);
@@ -330,18 +333,20 @@ struct House {
         const int x = x0 + 1 + (s.micro + leanOf(pj, own, sel)) * kEach / cap::kTicksPerStep + (longer ? 0 : (12 - w) / 2), hang = longer ? 5 : w / 2;
         const Paper look{colour(), size, s.vel, steps ? s.prob : 0, on, false, picked && n == 1, steps && (left(s) || (cut && sliceMuted(i, st)))};
         const int top = middle(notes[n - 1], fl), foot = middle(notes[0], fl);
+        const float late = n > 1 ? (float)st.strum / stepMs(pj, g, sel) : 0.0f;   // STRUM: each note so much of a step after the one below it, to the same end
         // the string, from the ceiling through every note of it
         put(cv, kCord, x + hang, y0 + 3, 1, foot - y0 - 3);
         if (w > 16) put(cv, kCord, x + w - 6, y0 + 3, 1, foot - y0 - 3);
         for (int k = 0; k < n; ++k) {
             const int y = clampi(middle(notes[k], fl) - h / 2, y0 + 4, fl - h);
             for (int r = 0; r < hits; ++r) {
-                const int a = r * w / hits, b = (r + 1) * w / hits;
+                const int b = (r + 1) * w / hits - (hits > 1), begins = r * w / hits + jr((float)k * late * kEach), a = begins < b - 3 ? begins : b - 3;
                 Paper p = look;
+                p.lit = on && at - (float)i >= (float)k * late;
                 p.face = k == n - 1 && hits == 1;
-                drawPaper(cv, x + a, y, b - a - (hits > 1), h, p);
+                drawPaper(cv, x + a, y, b - a, h, p);
             }
-            if (k == n - 1) put(cv, 0xa07848, x + hang - 1, y - 1, 3, 1);
+            if (k == n - 1) put(cv, 0xa07848, x + (longer ? w - 6 : hang) - 1, y - 1, 3, 1);
         }
         if (picked && n > 1) {   // one frame round the chord
             const int y = clampi(top - h / 2, y0 + 4, fl - h) - 2;
@@ -437,9 +442,10 @@ struct House {
             const int x = kX + 8 + b * kDormerEach, y = kDormerY;
             if (b >= bars) { put(cv, kTile, x, y - 1, kDormerW, 6, 140); continue; }   // where a longer lane would have one
             const uint32_t c = b == bar ? kFrameOn : kFrame;
-            for (int q = 0; q < 3; ++q) put(cv, c, x + 5 + q * 7, y - 1 - q, kDormerW - 10 - q * 14, 1);   // count-ok: the rows of its little roof
-            put(cv, c, x, y, kDormerW, 5);
-            put(cv, b == bar ? 0x3a2c44 : 0x1a1432, x + 1, y + 1, kDormerW - 2, 3);
+            const int here = longest() - b * kCols, wide = here < kCols ? here * 3 + 2 : kDormerW;   // (a lane that ends inside a bar)
+            for (int q = 0; q < 3; ++q) put(cv, c, x + (5 + q * 7) * wide / kDormerW, y - 1 - q, (kDormerW - 10 - q * 14) * wide / kDormerW, 1);   // count-ok: the rows of its little roof
+            put(cv, c, x, y, wide, 5);
+            put(cv, b == bar ? 0x3a2c44 : 0x1a1432, x + 1, y + 1, wide - 2, 3);
             for (int q = 0; q < kCols && b * kCols + q < own.len; ++q) {
                 const int i = b * kCols + q;
                 if (stepOf(i).on) put(cv, i == now ? 0xffe2a0 : mix(colour(), kRoom, b == bar ? 204 : 115), x + 1 + q * 3, y + 1, 2, 3);
