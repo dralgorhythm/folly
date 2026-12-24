@@ -1,4 +1,4 @@
-# "A lane's own effects" and "Make an effect move": one on the chords, and a mover on one of its knobs.
+# "A lane's own effects" and "Make an effect move": one on the reed, and a mover on one of its knobs.
 title Put an effect on a lane
 starter SLOW BURN
 press HOME
@@ -6,13 +6,13 @@ turn ENERGY to LIFT
 press PLAY
 bars 1
 roll
-say A song is playing. Tap {LANE 8}, its chords, and press {FX}.
+say A song is playing. Tap {LANE 8}, its reed, and press {FX}.
 press LANE 8
 wait 0.4
 press FX
 on FX
 wait 0.6
-say Turn EFFECT until it says CRUSH. The chords start to crumble.
+say Turn EFFECT until it says CRUSH. The reed starts to crumble.
 turn EFFECT to CRUSH
 bars 2
 say Press {KNOBS}, and the knobs are the crusher's own. Turn RATE up, and the crumbs get bigger.

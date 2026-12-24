@@ -86,7 +86,7 @@ The bar on the left of the panel is the volume. The bar on the right counts the 
 2. Press {{key:PLAY}}.
 3. Tap the lane keys. Each one plays its sound and picks its lane.
 4. Hold {{key:FILL}} for a bar and let go. The band lifts, and lands on the one.
-5. Turn {{knob:HOME/ENERGY}} down to `BREAK`. Everything thins out to its bones. Turn it back up.
+5. Turn {{knob:HOME/ENERGY}} down to `BREAK`. The kick drops out and the rest plays on. Turn it back up, and the kick lands.
 6. Press {{key:FACE ON}}. The next part of the song waits for this one to end, then takes over.
 7. Press {{key:WORLD}} to see what is playing. Turn anything.
 
@@ -591,7 +591,7 @@ To take a card of yours to another song, pick it on `HAND` and press {{key:COPY}
 - {{key:COPY}} holds the saved song on the row, and {{key:PASTE}} makes a second one of it, in an empty tape. What you changed since its last save is not in the copy.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 
-The first save after you switch on takes some seconds, because Folly checks the whole card before it writes. The music plays on.
+Folly checks the whole card before it first writes to it, while you play. If you save soon after you switch on, the save waits for that, for some seconds. The music plays on.
 
 ## song | Grounds in a row
 

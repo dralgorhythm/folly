@@ -53,6 +53,19 @@ std::vector<uint8_t> slurp(const std::string& path) {
     return {std::istreambuf_iterator<char>(f), {}};
 }
 
+// each file of a pack (web/tools/make_data.py): u8 name length, name, u16 size, bytes
+template <class Take> void eachFile(const std::vector<uint8_t>& pack, Take take) {
+    for (size_t o = 0; o < pack.size();) {
+        const size_t len = pack[o++];
+        const std::string name((const char*)&pack[o], len);
+        o += len;
+        const int size = pack[o] | pack[o + 1] << 8;
+        o += 2;
+        take(name, &pack[o], size);
+        o += (size_t)size;
+    }
+}
+
 std::string quoted(const std::string& s) {
     std::string out = "\"";
     for (char c : s) { if (c == '"' || c == '\\') out += '\\'; out += c; }
@@ -286,21 +299,16 @@ int main(int argc, char** argv) {
     gData = argv[1];
     if (argc == 5) gFilm.frames = stdout;
     wb_init();
-    const auto prs = slurp(gData + "/prs.bin");
-    for (size_t o = 0; o < prs.size();) {
-        const size_t len = prs[o++];
-        const std::string name((const char*)&prs[o], len);
-        o += len;
-        const int size = prs[o] | prs[o + 1] << 8;
-        o += 2;
-        wb_preset_add(name.c_str(), &prs[o], size);
-        o += (size_t)size;
-    }
-    wb_presets_ready();
+    // the card, in the order the page gives it (web/www/engine-worker.js): a kit names its samples
     auto index = slurp(gData + "/banks/index.bin");
     wb_banks_index(index.data(), (int)index.size());
     index = slurp(gData + "/samples/index.bin");
     wb_samples_index(index.data(), (int)index.size());
+    eachFile(slurp(gData + "/prs.bin"), [](const std::string& name, const uint8_t* data, int size) { wb_preset_add(name.c_str(), data, size); });
+    wb_presets_ready();
+    eachFile(slurp(gData + "/kits.bin"), [](const std::string& name, const uint8_t* data, int size) {
+        if (!(name == "ALTS.TXT" ? wb_kit_alts(data, size) : wb_kit_add(data, size))) { fprintf(stderr, "kits.bin: %s does not read\n", name.c_str()); exit(1); }
+    });
     run(0.5);
 
     std::ifstream script(argv[2]);
