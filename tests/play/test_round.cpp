@@ -42,7 +42,7 @@ std::vector<Named> projects() {
     for (int k = 0; k < app::kStarterCount; k += 4) {
         v.push_back({std::string("four from ") + app::kStarters[k].name, {}});
         app::makeNewProject(v.back().pj);
-        for (int i = 0; i < 4; ++i) app::dealStarter(v.back().pj, app::kStarters[k + i].card, i, i == 0);
+        for (int i = 0; i < 4; ++i) app::dealStarter(v.back().pj, app::kStarters[(k + i) % app::kStarterCount].card, i, i == 0);
     }
     v.push_back({"demo", {}});
     app::makeDemo(v.back().pj);
