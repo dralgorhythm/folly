@@ -154,6 +154,14 @@ picture of a page took what was estimated (0.99 of it at the middle), and up to 
 
 `BUILD` is `firmware/build-ci/head` after `arm_check.py`, and `ELF` is `dboy_cathode.elf` in it.
 
+## Flash: what the free part is for
+
+What lies above the floor is all there is to spend, and the floor is not a store for features: it keeps a card build linking, and that build is the real limit (the table).
+On 2026-12-23 about 16 KB lay above it, meant for building in the 446 sounds that need no sample (#1550, 16.7 KB packed). That room has been spent since, on songs and
+faster code, so those sounds stay on the card until something makes new room. A card that passes frees almost none: the last packing option is worth about 3 KB. What is left
+to try costs something: the sound's code compiled smaller (74 KB for 13.6% more cycles, counted, #1176), or built-in content moved to the card. How much a pull request may add
+now is in the issue labelled `queue`.
+
 ## Room that nobody uses yet
 
 - **256 KB of SDRAM.** The packed code has 1 MB to itself and fills two thirds. The chip can switch off eighths of that region, so the last two could go to the samples. Not built or tried.
