@@ -108,7 +108,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Chord, 0, 25, -29, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 6, 2, 0, 0, 3, 0, 100, 2, "...x..x....x..x....x..x....x.yx.", "", 377, 0, 0, 0},   // Prism/HYPER
     {Role::Lead, 0, 15, 1, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 127, 1, 0, 0, 0, 0, 100, 0, "x...x.......x...x...x...z...x...", "....!.......!.......!.......!...", 377, 7, 0, 0},   // FM/BELL
     {Role::Pad, 0, 56, 56, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 48, 127, 2, 0, 0, 0, 0, 100, 0, "x...............x...............", "+...............+...............", 384, 0, 0, 0},   // VOLT GARDEN's own
-    {Role::Perc, 0, -59, -59, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 384, 0, 0, 0},   // VOLT GARDEN's own
+    {Role::Perc, 0, -31, -31, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 384, 0, 0, 0},   // VOLT GARDEN's own
     {Role::Kick, 0, -1, 10, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "X...x.o.X...x.o.", "....-.!.-...-.+.", 406, 0, 0, 0},   // Drum/KICK
     {Role::Snare, 0, -1, 15, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 3, 0, 100, 0, "..o.x..o..o.x..x", "..!....+..+.....", 406, 0, 0, 0},   // Drum/CLAP
     {Role::Hat, 0, 21, 5, 0, SRC_WORLD, 0, 0, COMB_BOTH, 32, 60, 16, 0, 0, 0, 0, -30, 100, 0, "x.x.x2x.x.x.x3x.", "", 406, 0, 0, 0},   // Metal/CLOSED HAT on Tombola
@@ -118,7 +118,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Lead, 0, -19, -80, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 96, 6, 1, 0, 0, 2, 0, 100, 0, "x.xx...x.x..xx..", "", 406, 6, 0, 0},   // Prism/CHOIR
     {Role::Bass, 0, -73, -40, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 10, 2, 0, 0, 2, 0, 100, 0, "x..x..x...x.x...", "", 412, 4, 0, 0},   // FM/BASS
     {Role::Perc, 0, 60, 60, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "............................y...", "-", 416, 0, 0, 0},   // HELIUM FAIR's own
-    {Role::Perc, 0, -54, -54, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 416, 0, 0, 0},   // HELIUM FAIR's own
+    {Role::Perc, 0, -37, -37, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 416, 0, 0, 0},   // HELIUM FAIR's own
     {Role::Kick, 0, 23, 41, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "X..x..x...X..x..X..x..x...X..x..", "...!..+...-..!..-..!..+...-..!..", 449, 0, 0, 0},   // Drum/KICK
     {Role::Snare, 0, -48, 6, 0, SRC_WORLD, 0, 0, COMB_AGREE, 32, 60, 16, 0, 0, 0, 4, 0, 100, 0, "....x.......4...", "", 449, 0, 0, 0},   // Drum/CLAP on Traffic
     {Role::Hat, 0, -11, -24, 0, SRC_WORLD, 0, 1, COMB_BOTH, 32, 60, 16, 0, 0, 0, 0, -40, 100, 0, "x.x.x.x.x.3.x.x.x.x.x.x.4.x.x2x.", "", 449, 0, 0, 0},   // Metal/CLOSED HAT on Traffic
@@ -128,7 +128,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Perc, 0, 60, 60, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "..............................y.", "+", 449, 0, 0, 0},   // GHOST CLUB's own
     {Role::Chord, 0, 60, 60, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 2, 0, 0, 0, 0, 100, 0, "......x.........................", "+", 449, 0, 0, 0},   // GHOST CLUB's own
     {Role::Perc, 0, 28, 28, 0, SRC_STEPS, 0, 0, COMB_WORLD, 16, 60, 16, 0, 0, 0, 0, 0, 100, 0, "..o...x...o...xo", "+", 449, 0, 0, 0},   // GHOST CLUB's own
-    {Role::Perc, 0, -51, -51, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 449, 0, 0, 0},   // GHOST CLUB's own
+    {Role::Perc, 0, -37, -37, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 449, 0, 0, 0},   // GHOST CLUB's own
     {Role::Kick, 0, -38, -111, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "....-.......-.-.", 473, 0, 56, 0},   // Drum/KICK plays PUMP KICK
     {Role::Snare, 0, -50, -31, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 0, 0, 0, 2, 0, 100, 0, "....xo.x.oxox.xx", ".....!.+.+!+..+!", 473, 0, 0, 0},   // Drum/CLAP
     {Role::Hat, 0, -1, -11, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 0, 0, 0, -1, -20, 100, 0, "", "", 473, 0, 49, 0},   // Metal/CLOSED HAT plays TRAP ROLL
