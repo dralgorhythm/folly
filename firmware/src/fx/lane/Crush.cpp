@@ -20,7 +20,7 @@ const ParamDef kDefs[kParams] = {
     {"TONE", 0, 1000, 800, core::Display::Permille, core::kLive, nullptr},
     {"LOW CUT", 0, 1000, 0, core::Display::Permille, 0, nullptr},
 };
-const uint8_t kPages[1][cap::kPageKnobs] = {{BITS, RATE, DRIVE, TONE, LOW_CUT, kNoValue, kNoValue, WET}};
+const uint8_t kPages[1][cap::kPageKnobs] = {{BITS, RATE, DRIVE, TONE, kNoValue, kNoValue, LOW_CUT, WET}};
 
 constexpr float kMostBits = 10.0f, kLeastBits = 1.0f, kSlowest = 1.0f / 32.0f, kFall = 1.0f / (0.05f * 44100.0f), kFloor = 1e-5f, kMatch = 1.0f / (0.2f * 44100.0f);
 constexpr float kWhole = 12582912.0f;   // 1.5 * 2^23: added and taken away again, a float has no room left for a fraction

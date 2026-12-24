@@ -140,6 +140,12 @@ void MixPages::open(int page) {
     p_.dirty();
 }
 
+// The shared DELAY and REVERB keep LOW CUT where a lane's effects have it (a knob with one name keeps one place)
+const uint8_t* MixPages::order() const {
+    static constexpr uint8_t kSendOrder[FxMode::kKnobs] = {0, 1, 2, 3, 4, 6, 5, 7};
+    return !up_ && (page_ == SendA || page_ == SendB) ? kSendOrder : nullptr;
+}
+
 void MixPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     const Knob* const k = knobs();
     for (int i = 0; i < FxMode::kKnobs; ++i) {
