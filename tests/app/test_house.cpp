@@ -83,6 +83,16 @@ void notes() {
         seen(r, n, "an arpeggio", [&] { r.lane(9).arp = {(uint8_t)mode, 3, 2, 80}; });
         if (mode == 1) { r.play(330); r.sv.now += 30; shot(r, "n-arp-plays"); }
     }
+    {   // one voice plays a chord's root: one lantern, and the name says so
+        Rig r;
+        line(r, 9, core::unit::Prism);
+        r.lock(9, 0, lockKeyOfStep(LS_CHORD), 2);
+        open(r, 9);
+        const Shot was = shot(r, nullptr);
+        r.pj->sounds[9].voices = 1;
+        r.sv.now += 1000; r.ui->tick();
+        CHECK(differ(was, shot(r, "n-root")) > 60, "ROOT ONLY is seen");
+    }
     { Rig r; line(r, 9, core::unit::Prism); seen(r, "n-slide", "SLIDE", [&] { r.pj->sounds[9].colour[engines::colour::SLIDE] = 90; }); }
     for (const int mode : {SLICE_STEP, SLICE_SYNC}) {
         Rig r;
@@ -103,9 +113,28 @@ void notes() {
         CHECK(r.st(8, 4).note == 0, "and not an octave");
         r.ui->layerDown(0); r.key(Key::Down); r.ui->layerUp(0);
         CHECK(lockValue(r.pj->grounds[0], stepPos(8, 0), (uint8_t)key, 0) == 0, "no slice below the first");
+        r.ui->layerDown(4); r.key(Key::Down); r.key(Key::Down); r.key(Key::Down); r.ui->layerUp(4);
+        CHECK(lockValue(r.pj->grounds[0], stepPos(8, 4), (uint8_t)key, -1) == -1, "below the first slice, AUTO again");
+        r.ui->layerDown(4); r.key(Key::Up); r.ui->layerUp(4);
         r.st(8, 6).note = 14;
         r.sv.now += 2000; r.ui->tick();
-        shot(r, mode == SLICE_STEP ? "n-slices" : "n-sync");
+        const Shot stood = shot(r, mode == SLICE_STEP ? "n-slices" : "n-sync");
+        const auto change = [&](const char* what, bool seen, const std::function<void()>& f) {
+            f(); r.sv.now += 2000; r.ui->tick();
+            const int moved = differ(stood, shot(r, nullptr));
+            CHECK((moved > 0) == seen, "%s (mode %d): %d pixels", what, mode, moved);
+        };
+        const uint8_t flags = r.st(8, 4).flags, energy = r.st(8, 4).energy;
+        change("a slice of its own on a step that is off", mode == SLICE_STEP, [&] { r.st(8, 4).flags = 0; });
+        r.st(8, 4).flags = flags;
+        change("RATCHET on it", mode == SLICE_STEP, [&] { r.st(8, 4).energy = packEnergy(EN_BREAK, EN_PEAK, 4); });
+        r.st(8, 4).energy = energy;
+        change("the lane's SLICE", true, [&] { r.pj->sounds[8].params[key] = 3; });
+        r.pj->sounds[8].params[key] = 0;
+        change("a muted slice", true, [&] { m.s[mode == SLICE_STEP ? 2 : 1].flags |= SLICE_MUTED; });
+        m.s[1].flags = m.s[2].flags = 0;
+        change("a slice cut just before its beat", false, [&] { m.s[10].start -= m.frames / 16 / 40; });
+        m.s[10].start = 10 * (m.frames / 16);
         r.play(300); r.sv.now += 30;
         shot(r, mode == SLICE_STEP ? "n-slices-play" : "n-sync-play");
     }
