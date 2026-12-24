@@ -43,8 +43,8 @@ constexpr struct { Figure front, tower; int foot, shade; } kClouds[] = {{{12, 13
 // ... its shade on the field, the sun between two of them, and the smoke
 constexpr Figure kShade[] = {{0, 118, 74, 20}, {78, 118, 90, 24}, {12, 146, 86, 22}}, kSun = {106, 146, 48, 20}, kSmoke[] = {{211, 57, 9, 7}, {221, 56, 14, 9}, {235, 55, 15, 11}};
 constexpr Figure kFern[] = {{213, 130, 25, 30}, {253, 130, 25, 30}};   // her tail down, and up
-void figure(Canvas& cv, const Backdrop& cast, const Figure& f, float x, int y, int rows, int alpha = 255, int flip = 0) {
-    if (rows > 0) cv.figure(nearest(x * kPx), y * kPx, f.w, rows < f.h ? rows : f.h, cast, f.x, f.y, 0xf4a8e4, 0x2c2454, flip, alpha);
+void figure(Canvas& cv, const Backdrop& cast, const Figure& f, float x, int y, int rows, int alpha = 255, int flip = 0, int size = 256) {
+    if (rows > 0) cv.figure(nearest(x * kPx), y * kPx, f.w, rows < f.h ? rows : f.h, cast, f.x, f.y, 0xf4a8e4, 0x2c2454, flip, alpha, 0, 0, size);
 }
 
 }  // namespace
@@ -81,19 +81,21 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
     const float followed = kFollowed / fmaxf(0.05f * exp2f(7.0f * g.wind), 0.05f), swept = (2.0f * g.place - 1.0f) * fminf(far_, followed), blurred = unit(1.0f - 1.3f * followed / fmaxf(g.depth * kReach * octave, 1.0f));
     float at[kNotches];
     for (int i = 0; i < kNotches; ++i) at[i] = g.centre + swept + (float)(i - 1) * kApart * octave;
-    const float hard = g.feedback, half = 26.0f * unit(5.0f * g.wet), soft = 5.0f * (1.0f - hard) + 7.0f * blurred;
+    const float hard = g.feedback, half = (22.0f + 9.0f * hard) * unit(5.0f * g.wet), soft = 5.0f * (1.0f - hard) + 7.0f * blurred;
 
     // the field: in bud right of TONE, and that edge is broken
     bud(still);
     static constexpr int8_t kOn[] = {0, 4, 7, 12, 15}, kRows[] = {6, 8, 10, 12, 14};   // count-ok: from the horizon on, 50 rows in all
     for (int i = 0, y = kHorizon; i < 5; y += kRows[i++]) strip(cv, g.corner + (float)kOn[i], (float)kAcross, y, y + kRows[i]);   // count-ok: the lists above
-    // on it the sun between two clouds, which FEEDBACK brings out, and each cloud's shade, the darker the more FEEDBACK
-    const float other = 44.0f * g.width, halfway = 0.5f * kApart * octave;
+    // on it the sun between two clouds, which FEEDBACK brings out, and each cloud's shade, the larger the more FEEDBACK. The rows are
+    // seen through both. The clouds are one ear and the ground the
+    // other: WIDTH slides the shade away from under its cloud
+    const float other = 46.0f * g.width, halfway = 0.5f * kApart * octave, grown = 0.85f + 0.35f * hard;
     const auto patch = [&](const Figure& f, float x, int y, float alpha) {   // (its middle is the sheet's)
-        if (cast && alpha > 0.01f) figure(cv, *cast, f, x - 0.5f * (float)f.w, y, f.h, nearest(255.0f * alpha)); };
-    for (int i = -1; i < kNotches; ++i) patch(kSun, at[i < 0 ? 0 : i] + (i < 0 ? -halfway : halfway), i & 1 ? 110 : 118, 0.6f * hard * g.wet);
+        if (cast && alpha > 0.01f) figure(cv, *cast, f, x - 0.5f * grown * (float)f.w, y, f.h, nearest(255.0f * alpha), 0, nearest(256.0f * grown)); };
+    for (int i = -1; i < kNotches; ++i) patch(kSun, other + at[i < 0 ? 0 : i] + (i < 0 ? -halfway : halfway), i & 1 ? 110 : 118, 0.36f * hard * g.wet);
     for (int i = 0; i < kNotches; ++i) {
-        patch(kShade[i], at[i], kClouds[i].shade, (0.62f + 0.26f * hard) * (1.0f - 0.35f * blurred) * g.wet);
+        patch(kShade[i], other + at[i], kClouds[i].shade, (0.46f + 0.10f * hard) * (1.0f - 0.35f * blurred) * g.wet);
     }
     // the clouds that make it. With WET they thin out, their towers first
     const float rises = g.depth * unit(2.0f * g.wet - 0.4f);
@@ -105,7 +107,7 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
         figure(cv, *cast, c.front, x, c.foot - c.front.h, c.front.h, nearest(255.0f * unit(3.0f * g.wet)));
     }
 
-    // the front row: each bush as tall as its pitches sound, and lower in the shade. It is the other ear: WIDTH takes its shade away from the field's
+    // the front row: each bush as tall as its pitches sound, and lower in the shade. Its shade is the field's
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     uint8_t* const pick = gColumns.pick;
     constexpr int kBushes = Heard::kSpan / 4, kEach = kAcross / kBushes;
@@ -139,7 +141,7 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
             const int tone = toneAt(x), from = x;
             while (x < kAcross && toneAt(x) == tone) ++x;
             const uint32_t c = kColours[tone / 3][layer], lit = tone == 0 && layer != 3 ? mix(0xffb8c8, c, nearest(90.0f * hard * g.wet)) : c;
-            const uint32_t seen = mix(0x100c28, lit, nearest(255.0f * 0.26f * (float)(tone % 3) * g.wet));   // (no darker than the field's shade is without FEEDBACK)
+            const uint32_t seen = mix(0x100c28, lit, nearest(255.0f * 0.31f * (float)(tone % 3) * g.wet));   // (about as dark as the field's shade)
             cv.columns(from * kPx, lo + from, hi + from, pick, x - from, seen, seen, kPx);
         }
     }
