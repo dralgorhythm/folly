@@ -120,6 +120,7 @@ step "the manual (web/manual and the firmware's own tables make both pages; ever
 runf "FAILED|manual:" python3 web/tools/make_manual_page.py --check
 built runf "reported|FAILED" python3 web/tools/make_manual_page.py --self-test
 runf "FAILED|start page:" node web/tools/make_start_page.mjs --check   # the site's start page, from web/guide and the same facts
+runf "FAILED|install page:" python3 tools/make_install_page.py --check   # the install page, from docs/INSTALL.txt
 
 step "preset files"
 tmp=$(mktemp -d); mkdir "$tmp/all"

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # The package a user puts on their own card: a release build (no debug mailbox), every preset, the wavetable bank pack, the kits, the phrases, our own sample
 # packs (Sample/), the instructions and the licences. Two runs from one commit give the same zip. Not the stock samples: every Drumboy's card has them, and the install leaves them where they are.
-#   tools/make_install_zip.sh VERSION [out.zip]     VERSION like Beta2. Needs ARM_GNU_ROOT, as the firmware build does
+#   tools/make_install_zip.sh [out.zip]     default: web/www/downloads/folly-VERSION-install.zip, where the site offers it; the version in docs/VERSION.txt. Needs ARM_GNU_ROOT, as the firmware build does
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:?a version, like Beta2}
-name=folly-${version}-install.zip
-out=$(cd "$(dirname "${2:-$name}")" && pwd)/$(basename "${2:-$name}")
+version=$(cat docs/VERSION.txt)
+out=${1:-web/www/downloads/folly-$version-install.zip}
+mkdir -p "$(dirname "$out")"
+out=$(cd "$(dirname "$out")" && pwd)/$(basename "$out")
 build=firmware/build-release
 commit=$(tools/commit.sh)
 cmake -S firmware -B "$build" -DDBOY_DEBUG_HOOK=OFF >/dev/null
@@ -19,10 +20,10 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 python3 tools/make_sd_content.py "$tmp" >/dev/null
 rm -f "$tmp/Drumboy_Pro_Fw_Folly.bin"   # a card's image left in firmware/build by an earlier hand build: a release holds the one made here, alone
-short=${version/Beta/B}   # (the file name has a limit: see make_sd_firmware.py)
-python3 tools/make_sd_firmware.py "$build/dboy_cathode.bin" "$tmp/Drumboy_Pro_Fw_Folly_$short.bin"
+file=${version//./_}   # 1_0, as the stock files are named (the file name has a limit: see make_sd_firmware.py)
+python3 tools/make_sd_firmware.py "$build/dboy_cathode.bin" "$tmp/Drumboy_Pro_Fw_Folly_$file.bin"
 # Notepad and every other text reader take CRLF
-sed "s/@VERSION@/$version/g; s/@SHORT@/$short/g" docs/INSTALL.txt | sed 's/$/\r/' > "$tmp/INSTALL.txt"
+sed "s/@VERSION@/$version/g; s/@FILE@/$file/g" docs/INSTALL.txt | sed 's/$/\r/' > "$tmp/INSTALL.txt"
 # the website's LICENSES.txt, then the long texts that only the firmware needs: Apache 2.0 (CMSIS, the device headers) and the screen fonts' OFL
 { cat web/www/LICENSES.txt
   printf '\n\nThis package was built from commit %s of that source code.\n' "$commit"

@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 name=folly-website.zip
 out=$(cd "$(dirname "${1:-$name}")" && pwd)/$(basename "${1:-$name}")
-for f in drumboy.wasm drumboy_hr.wasm data/prs.bin data/banks/index.bin data/samples/index.bin data/kits.bin downloads/folly-beta-2-install.zip downloads/folly-manual.pdf film/play-it.mp4; do
+for f in drumboy.wasm drumboy_hr.wasm data/prs.bin data/banks/index.bin data/samples/index.bin data/kits.bin "downloads/folly-$(cat docs/VERSION.txt)-install.zip" downloads/folly-manual.pdf film/play-it.mp4; do
     [ -e "web/www/$f" ] || { echo "no web/www/$f: build the web version, tools/make_install_zip.sh, tools/make_manual.sh and web/tools/film.py first"; exit 1; }
 done
 python3 web/tools/make_manual_page.py --release

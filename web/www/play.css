@@ -11,7 +11,7 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
 .online #plate{box-shadow:0 0 0 .1cqw #0a0b0c,0 2.2cqw 2.6cqw -.6cqw #1d2a3a80,inset 0 .15cqw 0 #ffffff26}
 
 #menu{inset:52px 20px auto auto;margin:0;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 64px);overflow:auto;padding:14px 22px 18px;border:2px solid var(--ink);border-radius:var(--edge);background:var(--paper);color:var(--ink);font:400 17px/25px var(--read)}
-#menu .menubar{padding:0;font-size:18px} #menu .menubar nav{justify-content:space-between;gap:0;flex:1} #menu .menubar :is(.logo,.aside){display:none}
+#menu .menubar{padding:0;font-size:18px} #menu .menubar nav{justify-content:space-between;gap:0;flex:1} #menu .menubar .logo{display:none}
 #menu section{border-top:1.5px solid var(--line);margin-top:10px;padding-top:12px} #menu section p{margin:0 0 8px}
 #menu .btn{min-height:42px;margin:0 8px 0 0}
 #menu .sound,#menu .sound label{display:flex;align-items:center;gap:12px} #menu input[type=range]{accent-color:var(--ink);width:150px}

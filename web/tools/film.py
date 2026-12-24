@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Films the site's lessons and demos: every script in web/film, played on the instrument by tests/build/film_lessons (web/film/film.cpp says what a script can order).
 For each it writes web/www/film/NAME.mp4 (screen and sound), NAME.jpg (one picture of it, shown until it plays) and NAME.json (its steps, and every key,
-knob and light). A script called sound-NAME makes only NAME's sound, sound-NAME.mp3. They are not in git: the release makes them, so they always show the
+knob and light). A script called sound-NAME makes only NAME's sound, sound-NAME.mp3; page-NAME is a screen the page runs by itself, so it is packed
+smaller. They are not in git: the release makes them, so they always show the
 instrument it ships. The start page (web/tools/make_start_page.mjs) uses those it finds.
 
     python3 web/tools/film.py [NAME ...]     film them all, or these (needs ffmpeg)
@@ -24,7 +25,7 @@ def film(tool, name):
         picture = f"{tmp}/picture.mp4"
         play = subprocess.Popen([tool, DATA, f"{SCRIPTS}/{name}.film", f"{tmp}/sound.wav", f"{OUT}/{name}.json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=False)
         see = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "960x540", "-r", "30", "-i", "-",
-                              "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p", "-g", "60", picture], stdin=play.stdout, capture_output=True, text=True)
+                              "-c:v", "libx264", "-preset", "fast", "-crf", "26" if name.startswith("page-") else "20", "-pix_fmt", "yuv420p", "-g", "60", picture], stdin=play.stdout, capture_output=True, text=True)
         said = play.stderr.read().decode()
         if play.wait() or see.returncode:
             return (said + see.stderr).strip()
