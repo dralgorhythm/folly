@@ -13,8 +13,8 @@ Made by `tools/cathode_migrate.py` (prism_translate `--migrate`). A preset passe
 | synthpop | 12 | 11 | 11 | 11 |
 | trance | 11 | 9 | 9 | 9 |
 | ebm | 10 | 7 | 7 | 8 |
-| royksopp | 19 | 16 | 16 | 16 |
-| delerium | 12 | 12 | 12 | 12 |
+| downtempo | 19 | 16 | 16 | 16 |
+| ambient | 12 | 12 | 12 | 12 |
 | voice | 2 | 1 | 1 | 2 |
 | candidates | 97 | 58 | 57 | 63 |
 | builtin | 3 | 3 | 2 | 3 |

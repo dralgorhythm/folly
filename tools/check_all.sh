@@ -111,7 +111,7 @@ runf "FAILED|install page:" python3 tools/make_install_page.py --check   # the i
 
 step "preset files"
 tmp=$(mktemp -d); mkdir "$tmp/all"
-for d in content/presets content/presets2 content/synthwave content/techno content/synthpop content/trance content/ebm content/royksopp content/delerium content/voice content/prism content/engines; do ls "$d"/*.PRS >/dev/null 2>&1 && cp "$d"/*.PRS "$tmp/all/"; done
+for d in content/presets content/presets2 content/synthwave content/techno content/synthpop content/trance content/ebm content/downtempo content/ambient content/voice content/prism content/engines; do ls "$d"/*.PRS >/dev/null 2>&1 && cp "$d"/*.PRS "$tmp/all/"; done
 runf "." python3 tools/prs.py check "$tmp/all" --renamed   # everything the card is given together: no id or name twice
 built runf "FAILED" python3 tools/prism_presets.py --check   # PRISM's own presets (content/prism, N-C4)
 runf "FAIL" python3 tools/factory_prism.py --check   # the firmware's own lanes as PRISM (content/prism-migrated -> app/FactoryPrism.h, N-C5)
