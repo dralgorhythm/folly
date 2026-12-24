@@ -136,7 +136,16 @@ void notes() {
         change("a slice cut just before its beat", false, [&] { m.s[10].start -= m.frames / 16 / 40; });
         m.s[10].start = 10 * (m.frames / 16);
         r.play(300); r.sv.now += 30;
-        shot(r, mode == SLICE_STEP ? "n-slices-play" : "n-sync-play");
+        const Shot early = shot(r, mode == SLICE_STEP ? "n-slices-play" : "n-sync-play");
+        if (mode == SLICE_STEP) continue;
+        // the loop is 32 steps long, the lane 16: the second time round the other half of it is in the room, and the slice that sounds is lit there
+        const int then = r.tp.gstep;
+        while (r.tp.gstep < then + 16) r.play(1);
+        r.sv.now += 30;
+        const Shot late = shot(r, "n-sync-late");
+        int moved = 0;
+        for (int y = 225; y < 385; ++y) for (int x = 200; x < 925; ++x) moved += early[(size_t)y * gfx::kWidth + x] != late[(size_t)y * gfx::kWidth + x];
+        CHECK(moved > 1500, "a loop longer than the lane goes on where it is (%d pixels)", moved);
     }
     { Rig r; line(r, 9, core::unit::Prism); r.pj->scale = 1; seen(r, "n-follows", "a lane on the chords", [&] { r.lane(9).pitch = (uint8_t)Follow::Chord; }); }
 }
