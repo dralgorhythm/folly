@@ -41,10 +41,10 @@ Of `b26f8e61`, 2026-12-24. Memory: counted. Songs: modelled on a full card, load
 | RAM_D1 | 275.0 KB of 320.0 KB | 45.0 KB | 24.0 KB | 21.0 KB |
 | RAM_D2 (the debug mailbox) | 19.3 KB of 32.0 KB | 12.7 KB |  |  |
 | RAM_D3 | 0.0 KB of 16.0 KB | 16.0 KB |  |  |
-| PACKED: the end of the SDRAM, what flash holds packed | 687.9 KB of 1,024.0 KB | 336.1 KB |  |  |
+| PACKED: the end of the SDRAM, what flash holds packed | 687.9 KB of 896.0 KB | 208.1 KB |  |  |
 | FLASH, the same with a board session (`DBOY_BOARD_SESSION`) | 887.4 KB | 8.6 KB | | |
 | Stack, the deepest path the code has | 11.9 KB of 16.0 KB | 4.1 KB | 3.0 KB | 1.1 KB |
-| SDRAM: what a full card leaves the samples | 10,172.0 KB of 15,360.0 KB | 5,188.0 KB | 5,120.0 KB | 68.0 KB |
+| SDRAM: what a full card leaves the samples | 10,172.0 KB of 15,488.0 KB | 5,316.0 KB | 5,120.0 KB | 196.0 KB |
 
 | Song | Mean of a block | Dearest block | Could be added to every block | Lanes | Sampler | Effects | Sequencer | The rest |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -171,7 +171,7 @@ block (`--cold`), and the board lies between the two (1be0264c; the last row fa6
 | Most of the sound's code compiled for size, with an ITCM list of its own (`DBOY_SMALL_SOUND`) | 49.4 KB | +1.5 | +0.5 | +0.8, cold +0.8 | built, off, waits for a card (`board_checks/small-sound.md`). Takes no SDRAM |
 | A third of the sound's code packed and run from SDRAM (`DBOY_PACKED_SOUND`) | 46.7 KB | +1.2 | +3.8 | +4.6, cold +7.2 | built, off, waits for K13 (`board_checks/packed-sound.md`). Takes 112 KB of SDRAM |
 | Both of them | 89.0 KB | +2.0 | +4.0 | +4.6, cold +7.1 | each option may go on without the other |
-| The rest of the sound's code packed too | about 63 KB | +0.6 | +6.3 | +5.6, cold +13.4 | not built. Static constructors and the scale tables stand in the way, and its 158 KB of SDRAM would leave 67 of the 1,024: none for the samples (#1597) |
+| The rest of the sound's code packed too | about 63 KB | +0.6 | +6.3 | +5.6, cold +13.4 | not built. Static constructors and the scale tables stand in the way, and its 158 KB of SDRAM do not fit beside this one in the 896 KB kept (#1597) |
 | All of the sound's code at a plain `-Os` | 65.6 KB | +3.8 | +3.5 | +6.1, cold +6.4 | no: with effects on four lanes the mean rises by 13 points |
 
 The first three rows are of 23b30bd2, with the card's kits in the songs (#1664), which play far more of the code that is packed: before, that way seemed to cost +0.5, cold +1.1. The last
@@ -183,7 +183,7 @@ now is in the issue labelled `queue`.
 
 ## Room that nobody uses yet
 
-- **256 KB of SDRAM.** The packed code has 1 MB to itself and fills two thirds. The chip can switch off eighths of that region, so the last two could go to the samples, or the last one with `DBOY_PACKED_SOUND` on (#1597).
+- **128 KB of SDRAM.** The packed code has 896 KB and fills three quarters. Another eighth of its region could go to the samples, but not with `DBOY_PACKED_SOUND` or every staged page on.
 - **RAM_D3, 16 KB, and 13 KB of RAM_D2.** Neither is cached, so they suit small buffers and not sound. DMA1 and 2 reach both, the CPU only at the bus clock.
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 
