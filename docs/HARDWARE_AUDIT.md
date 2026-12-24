@@ -121,7 +121,7 @@ Steps marked **(board)** need the SWD probe; the mailbox (`board/DebugHook.h`) a
 8. **Where the cycles go (board).** `tools/board_profile.py OUT.json --play`: the share of samples per function. Without the probe: `tools/board_cost.py --why`.
 9. **Samples from SDRAM (board).** CYCCNT round the sampler's voice loop, with a count of lines crossed, before and after a change there.
 10. **The screen (board).** Logic analyser on PD4 (WR), PD2 (CS) and PB0 during the start-up picture and a page turn, beside `Lcd::lastPresentUs`, `presentUs` and `tilesSent`. Pass: about 65 ns a pixel, or the difference explained.
-11. **The main loop.** `keep_pass_ms_max` and `play_keep_pass_ms_max` in NEMDIAG.TXT: the longest pass with a piece of a keep in it, stopped and playing. Pass: at most 40 and 30 ms outside an export (`keep_ms_max`, from the stop's keep to the song on the card, may take longer).
+11. **The main loop.** `keep_pass_ms_max` and `play_keep_pass_ms_max` in NEMDIAG.TXT: the longest pass with a piece of a keep in it, stopped and playing. Pass: at most 40 and 30 ms outside an export (`keep_ms_max`, from the stop's keep to the song on the card, may take longer). `preset_index_ms` is the preset index, written in one go once after the library on the card changed, and not in those two; a session's `pass_ms_max_stopped` has it.
 12. **The card and the buses.** `NEMSOAK.TXT` while a song plays; `DBOY_RECOVERY_DRILL` builds cause the bus and audio faults. Pass: no CRC error, no overrun, and the panel comes back.
 
 ## Audit backlog
