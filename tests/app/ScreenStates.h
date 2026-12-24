@@ -31,6 +31,7 @@
 #include "app/Cards.h"
 #include "app/Ui.h"
 #include "app/WaveLib.h"
+#include "engines/Bow.h"
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
 #include "engines/Prism.h"
@@ -105,7 +106,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
         {"evening", core::unit::Evening, DBOY_KNOCK || DBOY_FINDS}, {"porch", core::unit::Porch, DBOY_PORCH},
         {"finds_beach", core::unit::FindsBeach, DBOY_FINDS}, {"finds_village", core::unit::FindsVillage, DBOY_FINDS},
         {"finds_woods", core::unit::FindsWoods, DBOY_FINDS}, {"finds_lake", core::unit::FindsLake, DBOY_FINDS},
-        {"wharf", core::unit::Wharf, DBOY_BAD_LINE}, {"iceship", core::unit::IceShip, DBOY_ICE},
+        {"wharf", core::unit::Wharf, DBOY_BAD_LINE}, {"iceship", core::unit::IceShip, DBOY_ICE}, {"bow", core::unit::Bow, DBOY_BOW},
     };
     for (const Staged& p : kStaged)
         for (const bool cast : {false, true}) {
