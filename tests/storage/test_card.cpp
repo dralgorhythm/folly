@@ -1767,7 +1767,7 @@ static void testKeepWhilePlaying() {
     CHECK(keep(2, [] {}) == Keep::Done && resumed(p) == 2 && p.slot == 2 && p.edited);
     project(9);
     CHECK(board::card.saveSlot(4, *pj, *lib));
-    CHECK(worst < 40);   // a piece and what FatFs reads around it
+    CHECK(worst < 20);   // a piece of 8 sectors and what FatFs reads around it: no pass of the main loop waits for more (#1661)
     const long largest = worst;
     const sd::Image base = sd::copy();
 

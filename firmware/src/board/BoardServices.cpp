@@ -210,18 +210,18 @@ class BoardServices : public app::Services {
     bool keepWork(const app::Project& pj, const app::WorkPlace& at) override {
         if (!ownSong()) return false;
         lateTakes(true);
-        const uint32_t t0 = HAL_GetTick();
-        const bool ok = board::card.keepWork(pj, at, *samples);
-        gKeep.lastMs = HAL_GetTick() - t0;
-        if (gKeep.lastMs > gKeep.maxMs) gKeep.maxMs = gKeep.lastMs;
-        if (ok) ++gKeep.kept;
-        if (ok) app::presetsWriteIndex();   // (once after the library changed: a start may not write, and somebody who never saves would wait for it at every one)
+        gKeep.from = HAL_GetTick();
         gKeep.inPass = true;
-        return ok;
+        gKeep.atStop = !gKeep.whole && board::card.beginKeep(pj, at, *samples);   // (main.cpp keepPiece does the rest)
+        if (gKeep.atStop) return true;
+        gKeep.whole = !board::card.keepWork(pj, at, *samples);
+        if (!gKeep.whole) workKept();
+        return !gKeep.whole;
     }
     bool keepsPlaying() override { return ownSong() && !rendering && board::card.mounted(); }
     bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override {
         gKeep.inPlayPass = true;   // (the copy into memory is the dearest part of it)
+        gKeep.atStop = false;
         return board::card.beginKeep(pj, at, *samples);
     }
     app::Project& draft() override { allKits(); return *scratchProject; }

@@ -1890,10 +1890,12 @@ Card::Keep Card::keepSome() {
         }
         case KeepJob::Write: {
             const UINT n = gKeep.bytes - gKeep.done < sizeof(gBuf) ? (UINT)(gKeep.bytes - gKeep.done) : (UINT)sizeof(gBuf);
-            memcpy(gBuf, gKeepBytes + gKeep.done, n);   // (the SD DMA does not reach SDRAM)
-            ok = writeAll(gKeepFile, gBuf, n);
-            gKeep.done += n;
-            if (!ok || gKeep.done < gKeep.bytes) break;
+            if (n) {
+                memcpy(gBuf, gKeepBytes + gKeep.done, n);   // (the SD DMA does not reach SDRAM)
+                ok = writeAll(gKeepFile, gBuf, n);
+                gKeep.done += n;
+                break;
+            }
             ok = f_close(&gKeepFile) == FR_OK;
             gKeep.open = false;
             ok = ok && openKeep(FA_READ) && f_size(&gKeepFile) == gKeep.bytes;
