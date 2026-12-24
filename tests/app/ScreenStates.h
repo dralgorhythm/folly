@@ -98,6 +98,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
         if (name == "lavender") id = core::unit::Lavender;
         if (name == "orchard") id = core::unit::Orchard;
         if (name == "sill") id = core::unit::Sill;
+        if (name == "house") id = core::unit::House;
         if (id != core::kNoUnit && cast) id = (core::UnitId)(id + gfx::kCast);
         add(dir + file_ + ".nbd", id);
     }
@@ -114,7 +115,6 @@ inline const gfx::BackdropShelf& testBackdrops() {
             const std::string path = tests + "../content/art/" + p.name + (cast ? "_cast.nbd" : ".nbd");
             if (p.on && !add(path, (core::UnitId)(p.id + (cast ? gfx::kCast : 0)))) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
         }
-    if (const std::string path = tests + "../content/art/house.nbd"; !add(path, core::unit::House)) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
     return shelf;
 }
 
