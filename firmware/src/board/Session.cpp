@@ -242,12 +242,14 @@ const SessionRun kK13D[] = {
     {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
 };
-// K14 (#1674): three builds of one commit. K14 has everything new switched on (DBOY_SMALL_SOUND, FINDS, KNOCK, BAD_LINE, ICE), by hand first; K14B is
+// K14 (#1674): three builds of one commit. K14 has everything new switched on (DBOY_SMALL_SOUND, FINDS, KNOCK, BAD_LINE, ICE, COMB, BOW, RIDE), by hand first; K14B is
 // DBOY_SMALL_SOUND alone and K14C is main as it is: both play K14's runs from kK14Own on. Last K14D, DBOY_SDRAM_BL1 on two runs, and the release.
 const SessionRun kK14[] = {
     {"play by hand", 520, SessionScene::Kept, 1, LoadByHand, 3600, 4000},
     {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::NewFx},
     {"new pages gov", 520, SessionScene::Demo, 1, LoadNone, 100, 4000, FxPlain, SessionParts::NewPages},
+    {"new world gov", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::NewWorld},
+    {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 100, 4000, FxPlain, SessionParts::NewEngine},
     {"demo full gov", 520, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
     {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
     {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
@@ -263,7 +265,7 @@ const SessionRun kK14[] = {
     {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
 };
-constexpr int kK14Own = 3, kK14Shared = (int)(sizeof(kK14) / sizeof(kK14[0])) - kK14Own;
+constexpr int kK14Own = 5, kK14Shared = (int)(sizeof(kK14) / sizeof(kK14[0])) - kK14Own;
 const SessionRun* const kK14Bl1 = kK14 + kK14Own + 1;   // the full mix, and everything at once
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}

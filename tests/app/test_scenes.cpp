@@ -356,17 +356,19 @@ void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
 std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::string("FX ") + d.name + " " + d.params[fx::lane::MODEL].list[model]; }
 // RESONATOR's bottles, CRUSH's ground, AMP's iron, PHASER's bushes and STUTTER's petals are the lane's sound itself and glide to it picture by picture; the ground comes up whole with a hit
 bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser || d.id == core::unit::LaneStutter || d.id == core::unit::LaneResonator; }
+// ... and so do the knobs of BAD LINE's wharf and ICE's ship
+bool glidesTo(const fx::lane::EffectDesc& d) { return isTheSound(d) || d.id == core::unit::LaneBadLine || d.id == core::unit::LaneIce; }
 int aliveSlot(const fx::lane::EffectDesc& d, int model) {
     Rig r;
     slotUp(r, d, model);
-    return moves(slotName(d, model).c_str(), r, 3, isTheSound(d) ? kMostFling : kMostSweep, isTheSound(d) ? [](int) {} : std::function<void(int)>{}, nullptr, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
+    return moves(slotName(d, model).c_str(), r, 3, isTheSound(d) ? kMostFling : kMostSweep, glidesTo(d) ? [](int) {} : std::function<void(int)>{}, nullptr, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
 }
 int walkSlot(const fx::lane::EffectDesc& d, int model, int knob) {
     const int at = d.pages[model][knob];
     if (at == fx::lane::kNoValue) return 0;
     const core::ParamDef& p = d.params[at];
     const bool list = p.show == core::Display::List;
-    return walkHeard(slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, 0, isTheSound(d),
+    return walkHeard(slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, 0, glidesTo(d),
                      [&](Rig& r, int v) {
                          slotUp(r, d, model);
                          r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v);
