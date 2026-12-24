@@ -41,7 +41,7 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 - 16 MB on 16 bits at 120 MHz. Every timing field meets the -7 grade ([ISSI](https://www.riyao-tw.com/datasheets/is42s16800j.pdf)). But ST characterises SDCLK to 95 MHz
   ([an ST answer](https://community.st.com/t5/stm32-mcus-products/stm32h723-sdram-clock/td-p/681455)): 120 is the stock firmware's choice. On our board all 16 MB
   read without an error under six read settings (`DBOY_SDRAM_TEST`, K9); not tried from cold (#71). 80 MHz is the way back, for a third of the bandwidth.
-- **A line of 32 bytes costs 92 core cycles when it follows the last one and 130 when its row is another** (K9, dependent reads at 520 MHz, two pipe stages; 88 and 126 with none). `tools/board_cost.py` counts 130 for each, which
+- **A line of 32 bytes costs 92 core cycles when it follows the last one and 130 when its row is another** (K9, dependent reads at 520 MHz, two pipe stages; 88 and 126 with one or none). `tools/board_cost.py` counts 130 for each, which
   is within about 7% of the songs' mix. Bandwidth is plentiful (240 MB/s at most; 16 stereo voices two octaves up take 23);
   waiting for lines inside the audio interrupt is the cost.
 - A row is 1 KB, and each bank a 4 MB quarter (derived, **UNVERIFIED**).

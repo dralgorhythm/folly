@@ -6,11 +6,12 @@ fast code in the `embedded-perf` skill.
 
 ## In short
 
-- **Processor:** the dearest songs take about a third of it on average, their worst block over half. The average decides how much more fits, since a block may borrow from the next.
+- **Processor:** the dearest songs take about a third of it on average, their worst block about half to three fifths. A block may
+  now borrow from the next, so the average limits what fits, except that the load control still thins the sound when one block reaches 90%.
 - **Samples' memory:** the tightest of all. With a full card it is a few dozen KB over its floor.
 - **Flash:** a few KB over its floor, so a feature of any size must bring its own room. A build for a card has half as much free.
 - **Fast memory:** little in DTCM and ITCM, more in RAM_D1. The stack has about 1 KB more than the margin it must keep.
-- **Screen:** every page a player opens draws in under 33 ms by estimate, the sound's share of the processor counted in.
+- **Screen:** no page takes more than 33 ms for a picture, by estimate (30.9 the longest, #1568). On card K11, before that change, seven of 90 did, up to 53.
 
 ## How sure a number is
 
@@ -59,8 +60,13 @@ Of `8c94b6b6`, 2026-12-24. Memory: counted. Songs: modelled, load control off, e
 <!-- to here -->
 
 A floor is free room that no pull request may use (LEDGER). DTCMRAM's free part lies under the stack. PACKED is reserved whether or not it is used, and is not in the
-samples' 15,360 KB. The songs are their first 4.4 seconds. Played for half a minute, the dearest came within two points on the mean and six on the dearest block, but the demo,
-which starts nearly empty, goes from 12 and 32% to 17 and 40. *Could be added* is what would still fit in every block before one is late or the sound takes 75% of the processor. The columns after it are the shares of the mean.
+samples' 15,360 KB.
+
+The songs are their first 4.4 seconds. Played for half a minute, the dearest came within two points on the mean and six on the dearest block, but the demo, which starts
+nearly empty, goes from 12 and 32% to 17 and 40.
+
+*Could be added* is what would fit in every block before one is late or the sound takes 75% of the processor. Today less fits unnoticed: until `DBOY_AHEAD_LOAD` is on, the
+load control acts when one block reaches 90%, so take the dearest block from 90 as well, and the smaller of the two is the room. The last columns are the shares of the mean.
 
 ## Where the processor's time goes
 
@@ -79,36 +85,40 @@ flash about 60 (both fitted). So one voice that touches ten new SDRAM lines a bl
 
 ## When a block is late
 
-Sound is made one block ahead since card K11 (`DBOY_AUDIO_AHEAD`), and that changed what counts:
+Sound is made one block ahead (`DBOY_AUDIO_AHEAD`, on in every build since #1491; card K11's third build tried it), and that changed what counts:
 
 - **`late_blocks` is what a player hears.** It must be 0. `overruns` alone means a block took longer than its own time and borrowed from the next.
 - `behind_us_max` is how far it borrowed; under 1,451 us it was paid back.
 - A block over 100% does no harm by itself. Several in a row do, and so does a high mean: the screen lives on what the sound leaves.
+- The load control still acts on the old lines, in time or not: at 85% on average it takes something away, at 90% in one block it acts at once
+  (`cost/Governor.h`). `DBOY_AHEAD_LOAD` lets it use the spare block, and waits for a card.
 - **Older notes say a block is late from 93%, or from 180,000 instructions.** That was right up to card K10, and still is for a build with `DBOY_AUDIO_AHEAD=OFF`.
-- The load control still acts on the old lines: at 85% it thins the sound, at 90% it acts at once (`cost/Governor.h`). `DBOY_AHEAD_LOAD` lets it use the spare block, and waits for a card.
 
 What a card must show is in the limits table of `docs/BOARD_TESTING.md`.
 
 ## How far to trust the model
 
-It was fitted to cards K7 and K10, then compared with K11, which it had not seen (build 65e70928, both sides). Shares of a block:
+It was fitted to cards K7 and K10, then compared with K11's first build (65e70928, which did not yet make a block ahead). The songs were new to it; the demo with every lane on
+is a scene K10 played too. *Thinned*: the board's load control was taking things away and the model's was not. Shares of a block:
 
 | Scene | Mean, model | Mean, board | Dearest, model | Dearest, board |
 |---|---:|---:|---:|---:|
 | Demo, every lane on | 32.0 | 31.9 | 58.0 | 55.9 |
 | NIGHT MAP | 39.4 | 39.9 | 91.9 | 82.5 |
-| RUSH HOUR | 40.1 | 40.4 | 78.0 | 110.6 |
 | FAULT LINE | 41.8 | 44.2 | 76.4 | 85.2 |
-| TWO WEATHERS | 50.4 | 45.7 | 87.3 | 105.7 |
+| RUSH HOUR, thinned | 40.1 | 40.4 | 78.0 | 110.6 |
+| TWO WEATHERS, thinned | 50.4 | 45.7 | 87.3 | 105.7 |
 
-- **The mean holds:** within 6% where the two played the same thing. In TWO WEATHERS the board's load control was thinning the song and the model's was not.
+- **The mean holds:** within 6% in the three where both played the same thing. The thinned two say little, and the full mix is left out: the board had PLATE off
+  (47.9 and 84.4%), the model on (62.6 and 107.7%).
 - **The dearest block does not.** The model misses the block in which a song comes in, the two readings over 100%. Take a peak from a card.
-- **PRISM is 5 to 17% dearer on the board** than the model says. The sampler, sequencer, CHORUS and PLATE are within 4%, COMP and the mix within 12%, DELAY within 18%.
-- One part does not fit: K11's part DEMO read 25.6% against 32.1 modelled. K10 read 32.2 for the same part, and K11 had fewer voices sounding. Not explained.
+- **PRISM is 5 to 22% dearer on the board** than the model says. PLATE, CHORUS and the demo's sequencer are within 4%, COMP, METAL and the mix within 7 to 15%, DELAY and
+  the sampler within 18%: a part's figure is a direction, not a price.
+- One part does not fit: K11's part DEMO read 25.6% against 32.1 modelled. K9 read 32.2 for that part, and K11 had fewer voices sounding (5, not 7). Not explained.
 
 Cards older than K7 say that PLATE computes more than it waits. The model says the opposite, and the lines it counts, at the price K9 measured, bear it out.
 
-**Instructions are not cycles.** Whole songs take 1.75 to 2.1 cycles an instruction, a loop that stays in fast memory about 1.4. A saving counted in the emulator shrinks on the board: 12% was 5% once.
+**Instructions are not cycles.** Whole songs take 1.6 to 2.1 cycles an instruction (modelled), a loop that stays in fast memory about 1.4 (fitted). A saving counted in the emulator shrinks on the board: 12% was 5% once.
 
 ## Two units are both called u
 
@@ -122,12 +132,12 @@ So 1 u of `cost()` reads as about 1.2 u in a log. Say which you mean, or use a s
 ## Start-up, on card K11 (measured)
 
 The first picture came 1.3 s after power-on and the sound after 7.3 s, 3.2 of them spent reading every preset file, which later builds do only once (#1512). K10's sound took 3.7 s. Both
-were board sessions, which also check the whole card first. A player's own start has not been timed: by estimate the sound comes in under 2 s. `boot_at` in NEMDIAG.TXT times each step, and [start-up.md](board_checks/start-up.md) says what the next card must show.
+were board sessions, which also check the whole card first. A player's own start has not been timed: the aim is sound in under 2 s, and an estimate from K10's steps says about that. `boot_at` in NEMDIAG.TXT times each step, and [start-up.md](board_checks/start-up.md) says what the next card must show.
 
 ## The screen
 
 A pixel costs three stores to the bus, about 65 ns, so the whole screen takes 34 ms and a page redraws only what changed. Each page's budget is in LEDGER, "Screens". On K11 the longest
-picture of a page took what was estimated (0.99 of it at the middle), and up to 1.54 times that under a dense song.
+picture of a page took what was estimated (0.99 of it at the middle), and up to 1.54 times that under a dense song (#1568), so estimates are multiplied by 1.54.
 
 ## How to measure
 
@@ -135,7 +145,7 @@ picture of a page took what was estimated (0.99 of it at the middle), and up to 
 |---|---|---|
 | What a change costs: flash, memory, stack, instructions | `tools/arm_check.py` (`--seed` writes the ledger's rows) | 2 to 7 min |
 | The table above | `python3 tools/resources.py` | 2 min more |
-| What a song costs, with the waits | `tools/board_cost.py BUILD --rows N` | under a minute |
+| What a song costs, with the waits | `tools/board_cost.py BUILD --rows N` | a minute; every song, two |
 | Which code and data cost it | `tools/board_cost.py BUILD --why N mean` | under a minute |
 | Who took the SDRAM | `tools/sample_room.py ELF --spends` | seconds |
 | The deepest path of the stack | `tools/stack_check.py ELF` | seconds |

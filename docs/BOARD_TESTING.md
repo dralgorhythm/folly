@@ -81,7 +81,7 @@ and copy `NEMDIAG.TXT` and, if there is one, `/MY FOLLY/CRASH.TXT`. The first la
 | What | Pass | A fail means |
 |---|---|---|
 | `show start` lines | exactly one, and laps 1, 2, 3 ... with none missing | it restarted, or the main loop stood still |
-| `overruns`, `late_blocks` | the same in the last lap as in lap 1, and `overruns` 0 | the sound dropped |
+| `late_blocks` | 0 in every lap | the sound dropped (an `overruns` alone was borrowed from the next block; lap after lap more of them means something grows) |
 | `i2s` | 0/0 in every lap | the audio transfer slipped |
 | `load_max` | 85% or less in every lap (K9: 78 to 85%, none late), and the last ten laps' highest at most 3 points over that of laps 2 to 11 | too little room, or something that grows |
 | `degrade` | 0 in every lap | the governor took something away from a song that should fit |
