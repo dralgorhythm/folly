@@ -20,7 +20,7 @@ MOVING = 320  # ... of a sound that moves by itself: its movers before the CRC
 MOVER = ("source", "target", "start", "follow", "depth", "rate", "skew", "phase", "fade")   # = app/Mover.h, in the file's order
 MOVER_PACK, MOVERS_MAX = "<4B3h2H", 4
 ROLES = ["NONE", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD", "ARP"]   # = app/Roles.h kRoles
-ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM", 28: "GRAIN"}   # = core/Id.h (the engines with presets)
+ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM", 28: "GRAIN", 63: "BOW"}   # = core/Id.h (the engines with presets)
 NAME_MAX = 20
 BANKS = 200
 SAMPLE_ENGINES = (28,)   # = core/Id.h playsSample, of ENGINES: value 0 is a sample, a card one by its lasting name after the values
