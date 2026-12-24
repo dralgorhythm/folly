@@ -70,7 +70,7 @@ inline constexpr CardDef kDeck[] = {   // (inline: one copy in the image, howeve
     {67, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Blown Fuse", "It was loud. Then it was dark. Then loud.", "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."},
     {68, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Kite Season", "Let out more string.", "Every lane drifts by itself. Constellation on A. 112 BPM."},
     {69, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Lemon Soda", "Shake it first.", "Synth-pop that skips, in A major. Tombola on A. 148 BPM."},
-    {70, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Long Cable", "Plug it into everything.", "Dub, through all six lane effects. Sandpile on A. 76 BPM."},
+    {70, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Long Cable", "Plug it into everything.", "Dub, with effects on most of its lanes. Sandpile on A. 76 BPM."},
     {71, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Night Owls", "Say something, then wait for them.", "Owls on A answer the thumb piano, lane 6. 96 BPM, D dorian."},
     {72, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Low Ceiling", "Mind your head.", "Half time, with a sliding bass. Tombola on A. 140 BPM."},
     {73, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Loud Mouth", "The middle is yours. Scream into it.", "A garage band, cut up like a record. Room for a voice. 168 BPM."},
