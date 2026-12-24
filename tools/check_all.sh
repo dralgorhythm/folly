@@ -31,18 +31,19 @@ built() { [ $text = 1 ] || "$@"; }
 took() { [ $((SECONDS - since)) -lt 5 ] || echo "   ($((SECONDS - since)) s)"; since=$SECONDS; }
 since=0
 step() { took; printf '\n== %s\n' "$1"; }
-# main as this change left it, or in CI's checkout of a pull request the main it is merged into
-base_of() { git merge-base origin/main HEAD 2>/dev/null || { git rev-parse -q --verify HEAD^2 >/dev/null && git rev-parse HEAD^1; }; }
 run() { "$@" || { echo "FAILED: $*"; fail=1; return 1; }; }
 # runs a command, shows only the lines of its output that match $1, as they come, and fails if the command did
 runf() { local pat=$1; shift; "$@" 2>&1 | grep --line-buffered -E "$pat"; local rc=${PIPESTATUS[0]}; [ $rc = 0 ] || { echo "FAILED ($rc): $*"; fail=1; }; }
 finish() { took; echo; [ $fail = 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $fail; }
 
+# main as this change left it, or in CI's checkout of a pull request the main it is merged into
+base_of() { git merge-base origin/main HEAD 2>/dev/null || { git rev-parse -q --verify HEAD^2 >/dev/null && git rev-parse HEAD^1; }; }
 if [ $text = 0 ]; then
 step "host tests (tests/build)"
 [ -e tests/build/CMakeCache.txt ] || ! command -v ninja >/dev/null || export CMAKE_GENERATOR=${CMAKE_GENERATOR:-Ninja}   # a new build directory: Ninja finds what to do in half the time
 run cmake -S tests -B tests/build >/dev/null
 only=; pick=
+if base=$(base_of); then CHANGED=$(git diff --name-only "$base"); export CHANGED; fi   # a test this change edits runs, wherever test_part.py has it
 if [ -n "$part" ]; then
     { only=$(python3 tools/test_part.py tests/build ${part/measure/sounds} programs) && pick=$(python3 tools/test_part.py tests/build ${part/measure/sounds} ctest); } || { fail=1; finish; }
     only="--target $only"

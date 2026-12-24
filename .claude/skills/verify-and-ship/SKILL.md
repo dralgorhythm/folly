@@ -24,7 +24,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    ```sh
    tools/check_all.sh --quick     # the host tests that share one build of the firmware, and the content's data
    ```
-   Working on a staged option, a scene, an engine's exact sound or a preset's level? Run the test that is about it too: `REST` in
+   Working on a staged option, a scene or a preset's level? Run the test that is about it too (the gate adds one whose source you edited): `REST` in
    `tools/test_part.py` names what the gate leaves to `main`, and `tools/check_all.sh --part rest` is all of it.
 4. **ARM gate** (any firmware code; 5.5 min the first time on 4 cores: it fetches 600 MB, builds twice and counts both; after that the compile and about 2 min):
    ```sh
@@ -44,7 +44,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
 - **What CI runs.** On a PR: the change detector (a docs-only PR stops there), the gate above, and the ARM link with its memory and QEMU counts when
   an input changed; the WASM build and Chrome only when the PR edits them. On `main`, at most once an hour: all of that, the tests the gate leaves out,
   every sound measured, the staged options, the WASM build and the site in Chrome, each when its inputs haven't passed yet. A red `main` reverts the
-  culprit or opens a "main is red" issue, and merges wait. Starting `ci.yml` by hand on your branch runs everything there. Don't push just to re-run CI:
+  culprit or opens a "main is red" issue; merges wait only while the gate or the ARM job is what's red. Starting `ci.yml` by hand on your branch runs everything there. Don't push just to re-run CI:
   minutes are paid for.
 - **A new test joins the gate by itself.** It goes in `REST`, with the reason, only when it needs the firmware compiled its own way or takes over 20 s.
   Before writing one, ask what would have to break for it to fail, and whether a test there already fails then.

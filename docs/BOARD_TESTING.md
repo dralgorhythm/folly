@@ -131,7 +131,7 @@ has the runs `new effects gov` (BAD LINE and ICE on one lane and on three of VEN
 
 ### Staged changes (A/B builds)
 
-Every pull request builds the firmware once with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
+`main` builds the firmware, once an hour, with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
 
 Changes that only the board can judge land behind a CMake option that defaults to **OFF**, so main builds what was
 last verified. To test one, build it both ways from the same commit and install each by SD in turn:

@@ -208,8 +208,7 @@ jobs:
       - name: Regenerate the audio goldens on this toolchain
         if: failure() && hashFiles('tests/build/audio_golden_test', 'tests/build/audio_golden_fw_test') != ''
         run: |
-          DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test
-          DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_fw_test
+          for t in audio_golden_test audio_golden_fw_test; do [ ! -x tests/build/$t ] || DBOY_UPDATE_GOLDEN=1 tests/build/$t; done
       - uses: actions/upload-artifact@v7
         if: failure() && hashFiles('tests/build/audio_golden_test', 'tests/build/audio_golden_fw_test') != ''
         with:
@@ -247,6 +246,9 @@ jobs:
           path: .ccache
           key: ccache-arm-${{ github.sha }}
           restore-keys: ccache-arm-
+      - uses: actions/cache/restore@v6
+        if: github.event_name != 'pull_request'
+        with: { path: .ccache, key: "ccache-staged-${{ github.sha }}", restore-keys: ccache-staged- }
       - name: Build
         shell: bash
         env:
@@ -262,12 +264,12 @@ jobs:
           ARM_GNU_ROOT: /usr
         run: tools/staged_build.sh
       # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table and kernel counts
-      # are cached by their sources: main's warm.yml writes it. When firmware landed since, the last one kept stands in, and the growth of this PR alone is not judged (floors are). T2 runs whenever an ARM input or the ledger changed.
+      # are cached by their sources: main's warm.yml writes it, so a PR builds the base only when firmware landed since the last warm run. T2 runs whenever an ARM input or the ledger changed.
       - name: Base commit
         if: github.event_name == 'pull_request'
         id: base
         run: echo "tree=$(git rev-parse HEAD^1:firmware)-$(git rev-parse --short HEAD^1:tests/qemu)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache@v6
         if: github.event_name == 'pull_request'
         id: base-link
         with:
@@ -276,9 +278,8 @@ jobs:
             base-link.map
             base-counts.txt
           key: arm-link-map-${{ steps.base.outputs.tree }}
-          restore-keys: arm-link-map-
       - name: Build the base
-        if: github.event_name == 'pull_request' && steps.base-link.outputs.cache-matched-key == ''
+        if: github.event_name == 'pull_request' && steps.base-link.outputs.cache-hit != 'true'
         shell: bash
         env:
           ARM_GNU_ROOT: /usr
@@ -293,7 +294,6 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           MAIN_COUNTS: base-counts.txt
-          NO_GROWTH: ${{ steps.base-link.outputs.cache-matched-key != '' && steps.base-link.outputs.cache-hit != 'true' && '1' || '' }}
         run: python3 tools/slice_report.py memory base-link.log pr-link.log firmware/build
       - name: The dearest block of each Starter this changed   # seconds a Starter (tools/board_cost.py); nothing when no song or kit changed
         if: github.event_name == 'pull_request'
@@ -328,6 +328,9 @@ jobs:
       - uses: actions/cache/save@v6
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with: { path: main-link.log, key: "arm-main-link-${{ github.sha }}" }
+      - uses: actions/cache/save@v6   # warm.yml's, and what only the staged build compiles
+        if: always() && github.event_name != 'pull_request'
+        with: { path: .ccache, key: "ccache-staged-${{ github.sha }}" }
       - name: Pass marker
         run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/arm
       - uses: actions/cache/save@v6
@@ -351,13 +354,13 @@ jobs:
       - uses: actions/checkout@v7
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache@v6
         with: { path: .ci-debs, key: "debs-web-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
-      - run: tools/ci_apt.sh web
+      - run: tools/ci_apt.sh web keep
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - uses: actions/cache/restore@v6   # warm.yml keeps it
+      - uses: actions/cache@v6
         with: { path: .emsdk, key: "emsdk-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_emsdk.sh') }}" }
       - run: tools/ci_emsdk.sh
       - uses: actions/cache/restore@v6   # main's last run's, then this PR's own last one on top

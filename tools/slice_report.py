@@ -60,7 +60,7 @@ def host(build="tests/build"):
 
 
 def memory(base_log, pr_log, build="firmware/build"):
-    rc, m = tool("mem_ratchet.py", base_log, pr_log, *(["--no-growth"] if os.environ.get("NO_GROWTH") else []))   # (NO_GROWTH: the base is an older main than this change's)
+    rc, m = tool("mem_ratchet.py", base_log, pr_log)
     out = ["## Slice report: T2", ("Memory per region: LEDGER BROKEN\n" if rc else "Memory per region:\n") + block(m)]
     maps = glob.glob(os.path.join(build, "*.map"))
     if maps:   # reported, not gated (audit A1-F5): which folder spends each region, and what this change moved
