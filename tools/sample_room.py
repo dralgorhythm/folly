@@ -101,9 +101,12 @@ def start_up(elf):
     return spends[-1][0] if spends else 0, heap, spends, "" if pc == end else named(pc) + why
 
 
-def card():
-    """What a card with everything on it adds: PRISM's banks and the scenery (the .nbd files make_sd_content.py copies)"""
-    return CARD_BANKS + sum(map(os.path.getsize, glob.glob(ROOT + "/tests/board/backdrops/*.nbd") + [ROOT + "/content/art/splash.nbd"]))
+def card(elf):
+    """What a card with everything on it adds: PRISM's banks and the scenery (the .nbd files make_sd_content.py copies, with --knock and --finds for a build that has them)"""
+    names = " ".join(n for _, n in symbols(elf))
+    knock, finds = (re.search(rf"\b{page}\(", names) is not None for page in ("drawKnock", "drawFinds"))
+    art = ["splash"] + ["evening*"] * (knock or finds) + ["finds_*", "porch*"] * finds
+    return CARD_BANKS + sum(os.path.getsize(f) for g in ["tests/board/backdrops/*"] + ["content/art/" + a for a in art] for f in glob.glob(f"{ROOT}/{g}.nbd"))
 
 
 def floor(ledger):
@@ -127,12 +130,13 @@ def main(argv):
     if "--spends" in argv:
         for n, who in sorted(spends, reverse=True)[:40]:
             print(f"  {n:9d}  {who[:120]}")
-    room, least = (got - card()) // 1024, floor(open(ROOT + "/docs/LEDGER.md").read())
+    taken = card(args[0])
+    room, least = (got - taken) // 1024, floor(open(ROOT + "/docs/LEDGER.md").read())
     if least is None:
         print("FAIL docs/LEDGER.md has no \"Samples' room, at least: N KB\" line")
         return 1
     bad = room < least
-    print(f"{'FAIL ' if bad else ''}samples' room: {room} KB of the {heap >> 10} KB of SDRAM the heap has, {least} wanted ({got >> 10} with no card, a full one takes {card() >> 10})")
+    print(f"{'FAIL ' if bad else ''}samples' room: {room} KB of the {heap >> 10} KB of SDRAM the heap has, {least} wanted ({got >> 10} with no card, a full one takes {taken >> 10})")
     if bad:
         print("What takes it: --spends. If it is worth that much, lower the line in docs/LEDGER.md in this PR, with a manifest file, and say what the samples lose")
     return int(bad)
