@@ -450,10 +450,10 @@ struct NullSink : app::NoteSink {
 NullSink seqSink;
 app::Transport seqTransport;
 app::Sequencer* seq = nullptr;
+app::Project seqProject __attribute__((section(".sdram")));   // (as the board holds it)
 void seqPrepare() {
-    static app::Project pj __attribute__((section(".sdram")));   // (as the board holds it)
-    static app::Sequencer s(pj, seqTransport, seqSink);
-    app::makeStressProject(pj);
+    static app::Sequencer s(seqProject, seqTransport, seqSink);
+    app::makeStressProject(seqProject);
     seq = &s;
     seq->setSampleRate(kRate);
     seqTransport.playing = 0;
@@ -463,9 +463,16 @@ void seqPrepare() {
 }
 constexpr int kSeqRuns = 1024;   // blocks counted: six steps at 140 BPM
 // FILL held from PLAY (P03, app/Energy.h): the same scene lifted to Peak on its last beat, where every lane accents and the bar's last step
-// rolls on all ten lanes (a ratchet of kFillRatchets: thirty notes placed and queued in one block). Long enough to reach that step.
+// rolls on all ten lanes (a ratchet of kFillRatchets: thirty notes placed and queued in one block). The scene locks every other step, and not that
+// one: a player can, so here it holds the locks of the step before it, on every lane (#1673). Long enough to reach that step.
 void seqFillPrepare() {
     seqPrepare();
+    app::Ground& g = seqProject.grounds[0];
+    app::StepLock from[cap::kLanes * app::kLocksPerStep];
+    int n = 0;
+    for (int i = 0; i < g.nLocks && n < (int)(sizeof from / sizeof from[0]); ++i)
+        if (g.locks[i].pos % cap::kMaxSteps == cap::kStepsPerBar - 2) from[n++] = g.locks[i];
+    for (int i = 0; i < n; ++i) app::setLock(g, from[i].pos + 1, from[i].key, from[i].value);
     seqTransport.fillLanded = app::FH_FILL;
 }
 constexpr int kSeqFillRuns = 3 * kSeqRuns;   // eighteen steps: past the first bar's last step
