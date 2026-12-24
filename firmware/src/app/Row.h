@@ -65,6 +65,16 @@ inline int nextEmptyGround(const Project& pj, int from, bool free, int but = -1)
         if (const int g = (from + i) % cap::kGrounds; g != but && groundEmpty(pj, pj.grounds[g]) && !(free && rowPlaysGround(pj, g))) return g;
     return -1;
 }
+// The kits a slot names (Project::rowKits). A slot holds a place in that list and the list holds the name, so a kit deleted from the card,
+// or a card with other kits, leaves the song as it was written.
+inline bool rowKitUsed(const Project& pj, int i, int but = -1) {   // a slot other than `but` plays on name `i`
+    for (int s = 0; s < pj.rowLen; ++s) if (s != but && pj.row[s].kit == kSlotKitNamed + i) return true;
+    return false;
+}
+// A name no slot plays on is free: whatever takes a slot away, or its kit off it, ends with this.
+DBOY_COLD inline void rowKitsFree(Project& pj) {
+    for (int i = 0; i < cap::kRowKits; ++i) if (!rowKitUsed(pj, i)) memset(pj.rowKits[i], 0, sizeof(pj.rowKits[i]));
+}
 // Slot `at` goes, with its changes and knob moves; the later slots move down one.
 inline void rowSlotRemove(Project& pj, int at) {
     if (at < 0 || at >= pj.rowLen) return;
@@ -81,6 +91,7 @@ inline void rowSlotRemove(Project& pj, int at) {
     memmove(&pj.row[at], &pj.row[at + 1], sizeof(RowSlot) * (size_t)(pj.rowLen - at - 1));
     --pj.rowLen;
     memset(&pj.row[pj.rowLen], 0, sizeof(RowSlot));
+    rowKitsFree(pj);
 }
 // A change as the row stores it: no grid (the step says when), no REC on a chord (a row plays a chord, it does not write one).
 inline core::Landing rowStored(core::Landing l) {
@@ -168,12 +179,6 @@ inline void rowEventRemove(Project& pj, int i) {
     memset(&pj.rowEvents[pj.nRowEvents], 0, sizeof(RowEvent));
 }
 
-// The kits a slot names (Project::rowKits). A slot holds a place in that list and the list holds the name, so a kit deleted from the card,
-// or a card with other kits, leaves the song as it was written.
-inline bool rowKitUsed(const Project& pj, int i, int but = -1) {   // a slot other than `but` plays on name `i`
-    for (int s = 0; s < pj.rowLen; ++s) if (s != but && pj.row[s].kit == kSlotKitNamed + i) return true;
-    return false;
-}
 // Slot `at` plays on the kit called `name`: on the place that has the name, else on one no other slot uses (and that is not `sounding`,
 // the slot kit heard now). False: the song names cap::kRowKits others already.
 inline bool rowKitSet(Project& pj, int at, const char* name, uint8_t sounding = 0) {
@@ -203,10 +208,8 @@ inline void sanitizeRow(Project& pj) {
         r.flags = 0;   // (a kit this build lacks stays in the slot, and plays nothing new: app/KitSwap.h)
         if (r.kit >= kSlotKitNamed && !rowKitName(pj, r.kit)) r.kit = 0;   // (no name to look for)
     }
-    for (int i = 0; i < cap::kRowKits; ++i) {   // a name no slot plays on is free
-        pj.rowKits[i][sizeof(pj.rowKits[i]) - 1] = 0;
-        if (!rowKitUsed(pj, i)) memset(pj.rowKits[i], 0, sizeof(pj.rowKits[i]));
-    }
+    for (auto& name : pj.rowKits) name[sizeof(name) - 1] = 0;
+    rowKitsFree(pj);
     int k = 0;
     for (int i = 0; i < pj.nRowEvents; ++i) {
         RowEvent e = pj.rowEvents[i];

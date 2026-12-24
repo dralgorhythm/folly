@@ -241,6 +241,7 @@ bool RowMode::apply(const Bind& bd, int d) {
             const int to = clampi(slotKitIndex(pj, bank, s.kit) + signOf(d), 0, slotKitCount(bank));
             if (to <= kFactoryKitCount) s.kit = slotKitAt(to);
             else if (!rowKitSet(pj, cursor(), bank->at(to - kFactoryKitCount - 1).name, p_.transport().songKit.on)) { p_.say(Toast::SongKitsFull, cap::kRowKits); return true; }
+            rowKitsFree(pj);   // (the one it played on before)
             break;
         }
         case RowLoop: pj.rowLoop = d > 0 ? 1 : 0; break;
