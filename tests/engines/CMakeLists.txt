@@ -9,8 +9,9 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
         set(CMAKE_BUILD_TYPE Release)
     endif()
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
-        add_compile_options(-mfma)   # as tests/CMakeLists.txt: the target contracts a*b+c
+        add_compile_options(-mfma)
     endif()
+    add_compile_options(-ffp-contract=off)   # as tests/CMakeLists.txt
     enable_testing()
 endif()
 
