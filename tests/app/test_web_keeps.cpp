@@ -59,6 +59,8 @@ int recorded(double seconds) {
 
 int main() {
     ok(!reopen(), "a first visit opens on Folly's own song");
+    static Project demo;
+    ok(makeDemo(demo) && fileOf(*W->pj) == fileOf(demo) && W->ui->loadedSlot() == kDemoRow, std::string("the one the board starts with: ") + W->pj->name);
     render(2);
     wb_keep_now();
     ok(take().empty(), "and a visit that changes nothing keeps nothing");
@@ -91,8 +93,8 @@ int main() {
     // takes, and a song that plays the second of them
     const int first = recorded(0.5), second = recorded(1.0);
     ok(first >= 0 && second == first + 1, "two takes are recorded");
-    Sound& so = W->pj->sounds[9];
-    ok(core::playsSample(so.engine), "lane 10 plays samples");
+    Sound& so = W->pj->sounds[4];
+    ok(core::playsSample(so.engine), "lane 5 plays samples");
     so.params[0] = (int16_t)second;
     ok(W->sv.saveSlot(4, *W->pj), "the song is saved");
     Kit kit;
@@ -111,7 +113,7 @@ int main() {
     int missing = 0;
     static Project back;
     ok(W->sv.card[4] == song && W->sv.loadSlot(4, back, missing), "the saved song is back");
-    const SampleItem& it = W->lib->items[back.sounds[9].params[0]];
+    const SampleItem& it = W->lib->items[back.sounds[4].params[0]];
     ok(!strcmp(it.name, "REC0002") && it.data && it.length > 40000, "and plays the take it was made with");
     ok(W->sv.nextTake == 3, "a new take gets a new number");
     at = W->sv.kitBank.find("MINE");
@@ -135,6 +137,7 @@ int main() {
     ok(W->sv.saveSlot(3, *W->pj), "the next slot is free");
     store["WORK"] = {0xFF, 0xFF, 1, 0, 1, 2, 3};
     ok(!reopen(), "a last song that can't be read: Folly opens on its own");
+    ok(!strcmp(W->pj->name, "DEMO"), "which is DEMO");
 
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
