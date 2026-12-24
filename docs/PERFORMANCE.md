@@ -6,10 +6,10 @@ fast code in the `embedded-perf` skill.
 
 ## In short
 
-- **Processor:** the dearest songs take about a third of it on average, their worst block about half to three fifths. A block may
+- **Processor:** the dearest songs take just under a third of it on average, their worst block about half. A block may
   now borrow from the next, so the average limits what fits, except that the load control still thins the sound when one block reaches 90%.
 - **Samples' memory:** the tightest of all. With a full card it is a few dozen KB over its floor.
-- **Flash:** a few KB over its floor, so a feature of any size must bring its own room. A build for a card has half as much free.
+- **Flash:** under 3 KB over its floor, so whatever adds code must bring its own room. A build for a card has a quarter as much free.
 - **Fast memory:** little in DTCM and ITCM, more in RAM_D1. The stack has about 1 KB more than the margin it must keep.
 - **Screen:** no page takes more than 33 ms for a picture, by estimate (30.9 the longest, #1568). On card K11, before that change, seven of 90 did, up to 53.
 
@@ -30,40 +30,40 @@ Elsewhere, point to them: a copied number is wrong within a day.
 `tools/arm_check.py`, then `python3 tools/resources.py`, rewrite this table. Nothing checks that it is fresh, so read its commit first.
 
 <!-- tools/resources.py writes from here -->
-Of `8c94b6b6`, 2026-12-24. Memory: counted. Songs: modelled, load control off, every lane sounding.
+Of `1a189b20`, 2026-12-24. Memory: counted. Songs: modelled, load control off, every lane sounding.
 
 | Where | Used | Free | Floor | Over the floor |
 |---|---:|---:|---:|---:|
-| FLASH | 863.4 KB of 896.0 KB | 32.6 KB | 24.0 KB | 8.6 KB |
-| ITCMRAM (its limit is `gen_itcm.py --budget`) | 56.5 KB of 63.8 KB | 7.2 KB |  |  |
+| FLASH | 869.2 KB of 896.0 KB | 26.8 KB | 24.0 KB | 2.8 KB |
+| ITCMRAM (its limit is `gen_itcm.py --budget`) | 57.9 KB of 63.8 KB | 5.8 KB |  |  |
 | DTCMRAM | 114.2 KB of 128.0 KB | 13.8 KB | 8.0 KB | 5.8 KB |
 | RAM_D1 | 275.0 KB of 320.0 KB | 45.0 KB | 24.0 KB | 21.0 KB |
 | RAM_D2 (the debug mailbox) | 19.3 KB of 32.0 KB | 12.7 KB |  |  |
 | RAM_D3 | 0.0 KB of 16.0 KB | 16.0 KB |  |  |
-| PACKED: the end of the SDRAM, what flash holds packed | 680.4 KB of 1,024.0 KB | 343.6 KB |  |  |
-| FLASH, the same with a board session (`DBOY_BOARD_SESSION`) | 883.1 KB | 12.9 KB | | |
-| FLASH, ... and the panel not packed (`DBOY_PACKED_MORE=OFF`) | 910.2 KB | **14.2 KB too big** | | |
+| PACKED: the end of the SDRAM, what flash holds packed | 685.7 KB of 1,024.0 KB | 338.3 KB |  |  |
+| FLASH, the same with a board session (`DBOY_BOARD_SESSION`) | 888.8 KB | 7.2 KB | | |
+| FLASH, ... and the panel not packed (`DBOY_PACKED_MORE=OFF`) | 915.7 KB | **19.7 KB too big** | | |
 | Stack, the deepest path the code has | 11.9 KB of 16.0 KB | 4.1 KB | 3.0 KB | 1.1 KB |
 | SDRAM: what a full card leaves the samples | 10,172.0 KB of 15,360.0 KB | 5,188.0 KB | 5,120.0 KB | 68.0 KB |
 
 | Song | Mean of a block | Dearest block | Could be added to every block | Lanes | Sampler | Effects | Sequencer | The rest |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| SUNDAY RADIO | 34% | 53% | 36% | 20.1 | 0.2 | 8.6 | 3.0 | 2.4 |
-| TWO WEATHERS | 32% | 48% | 40% | 18.2 | 0.2 | 9.8 | 1.0 | 2.3 |
-| MIRROR BALL | 31% | 54% | 39% | 18.4 | 0.2 | 9.5 | 0.9 | 2.0 |
-| VENDING MACHINE | 31% | 59% | 39% | 18.3 | 0.2 | 9.7 | 0.5 | 2.2 |
-| NIGHT OWLS | 28% | 46% | 43% | 8.3 | 0.2 | 15.2 | 2.3 | 2.4 |
-| STRESS | 36% | 68% | 38% | 13.4 | 8.3 | 11.2 | 0.5 | 2.6 |
-| FULL MIX | 40% | 73% | 34% | 13.5 | 8.4 | 15.0 | 0.5 | 2.3 |
-| DEMO SONG | 12% | 32% | 57% | 2.8 | 0.3 | 4.8 | 2.2 | 1.9 |
-| The middle of the 29 Starters, column by column | 21% | 42% | 50% |  |  |  |  |  |
+| SUNDAY RADIO | 30% | 49% | 40% | 16.6 | 0.2 | 8.6 | 2.8 | 2.3 |
+| TWO WEATHERS | 30% | 48% | 43% | 16.7 | 0.2 | 9.7 | 0.9 | 2.5 |
+| MIRROR BALL | 28% | 50% | 44% | 15.4 | 0.2 | 9.4 | 0.8 | 2.4 |
+| VENDING MACHINE | 27% | 52% | 43% | 14.6 | 0.2 | 9.6 | 0.4 | 2.4 |
+| NIGHT OWLS | 26% | 45% | 46% | 7.0 | 0.2 | 15.0 | 2.1 | 2.2 |
+| STRESS | 32% | 68% | 42% | 9.3 | 8.2 | 11.3 | 0.5 | 2.8 |
+| FULL MIX | 36% | 73% | 38% | 9.6 | 8.3 | 15.3 | 0.6 | 2.5 |
+| DEMO SONG | 12% | 31% | 57% | 2.5 | 0.3 | 4.9 | 2.2 | 2.2 |
+| The middle of the 30 Starters, column by column | 19% | 41% | 53% |  |  |  |  |  |
 <!-- to here -->
 
 A floor is free room that no pull request may use (LEDGER). DTCMRAM's free part lies under the stack. PACKED is reserved whether or not it is used, and is not in the
 samples' 15,360 KB.
 
 The songs are their first 4.4 seconds. Played for half a minute, the dearest came within two points on the mean and six on the dearest block, but the demo, which starts
-nearly empty, goes from 12 and 32% to 17 and 40.
+nearly empty, goes from 12 and 32% to 17 and 40 (at 8c94b6b6).
 
 *Could be added* is what would fit in every block before one is late or the sound takes 75% of the processor. Today less fits unnoticed: until `DBOY_AHEAD_LOAD` is on, the
 load control acts when one block reaches 90%, so take the dearest block from 90 as well, and the smaller of the two is the room. The last columns are the shares of the mean.
@@ -73,7 +73,7 @@ load control acts when one block reaches 90%, so take the dearest block from 90 
 A block is 32 samples: 0.73 ms, or 377,324 cycles at 520 MHz.
 
 1. **The lanes' voices, PRISM first.** In four of the five dearest songs they are more than half of the mean, and PRISM's oscillators and formants lead the list of functions. They compute; they hardly wait.
-2. **The shared effects**, a quarter to a half. PLATE spends more time waiting for its lines in SDRAM than computing. DELAY mostly computes.
+2. **The shared effects**, a quarter to more than half. PLATE spends more time waiting for its lines in SDRAM than computing. DELAY mostly computes.
 3. **COLOUR and the mix**, spread thin over every busy lane.
 4. **The sequencer.** Small on average. Where ten lanes start a note at once it takes 14,000 instructions, about a tenth of the full mix's worst block (counted).
 5. **The rest**: what the instrument looks up in every block whether or not anything changed.
@@ -112,7 +112,7 @@ is a scene K10 played too. *Thinned*: the board's load control was taking things
 - **The mean holds:** within 6% in the three where both played the same thing. The thinned two say little, and the full mix is left out: the board had PLATE off
   (47.9 and 84.4%), the model on (62.6 and 107.7%).
 - **The dearest block does not.** The model misses the block in which a song comes in, the two readings over 100%. Take a peak from a card.
-- **PRISM is 5 to 22% dearer on the board** than the model says. PLATE, CHORUS and the demo's sequencer are within 4%, COMP, METAL and the mix within 7 to 15%, DELAY and
+- **PRISM was 5 to 22% dearer on the board** than the model says. It has been rewritten since (#1592, a third cheaper by the model), so read it again on the next card. PLATE, CHORUS and the demo's sequencer are within 4%, COMP, METAL and the mix within 7 to 15%, DELAY and
   the sampler within 18%: a part's figure is a direction, not a price.
 - One part does not fit: K11's part DEMO read 25.6% against 32.1 modelled. K9 read 32.2 for that part, and K11 had fewer voices sounding (5, not 7). Not explained.
 
