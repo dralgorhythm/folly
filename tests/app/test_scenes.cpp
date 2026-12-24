@@ -775,6 +775,6 @@ int main() {
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkColour(k);
     for (const int page : kSamplerPages)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSampler(page, k);
-    printf(fails ? "scenes: %d knob(s) the picture doesn't show\n" : "scenes: every knob shows\n", fails);
+    printf(fails ? "scenes: %d knob(s) the picture doesn't show (an effect's picture is a row of kPlaces in gfx/pages/SlotPage.cpp; an engine's, of gfx/scenes/Scenes.cpp)\n" : "scenes: every knob shows\n", fails);
     return fails ? 1 : 0;
 }
