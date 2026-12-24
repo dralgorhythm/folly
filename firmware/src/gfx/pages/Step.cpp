@@ -670,10 +670,10 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 #endif
 
 void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    if (ui.tracker()) drawTracker(cv, ui, f, acc);
 #if DBOY_HOUSE
-    else drawHouse(cv, ui, f, acc);
+    drawHouse(cv, ui, f, acc);   // (no key opens the tracker there, so its page is not linked)
 #else
+    if (ui.tracker()) drawTracker(cv, ui, f, acc);
     else drawStep(cv, ui, f, acc);
 #endif
 }
