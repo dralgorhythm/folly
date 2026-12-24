@@ -1038,14 +1038,15 @@ void Ui::keyDown(Key k) {
 }
 
 #if DBOY_HOUSE
-// A step held on STEP and a page's key: that page, with the step's own sound under the knobs
+// A step held on STEPS and a page's key (NOTES is one): that page, with the step's own sound under the knobs
 bool Ui::lockHeldStep(Key k) {
     const ViewRow* v = viewOfKey(k);
-    if (!v || !stepMode_.house() || !stepMode_.anyDown() || !(v->mode == Mode::Mixer || v->mode == Mode::Fx || v->mode == Mode::Sound)) return false;
+    if (!v || !stepMode_.house() || !stepMode_.anyDown() || !(v->mode == Mode::Mixer || v->mode == Mode::Fx || v->mode == Mode::Sound || (v->place == Place::Step && !ps.shift && !stepMode_.sub()))) return false;
     if (!stepMode_.mine()) return true;
     const int idx = ps.held.idx;
     stepMode_.usedDown();
     pressKey(k);
+    ps.cursor = idx;
     ps.openLock(tp_.pat, ps.sel, idx);
     say(Toast::LockStep, idx + 1);
     return true;
