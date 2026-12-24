@@ -275,7 +275,7 @@ if(DBOY_ICE)
 endif()
 
 # BOW, an engine: a string that is bowed, a reed, a flute (engines/Bow.cpp; #1612).
-option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the board, docs/board_checks/bow.md)" OFF)
+option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the board, docs/board_checks/bow.md)" ON)
 if(DBOY_BOW)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BOW=1)
 endif()
