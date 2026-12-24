@@ -13,10 +13,25 @@
 namespace fx {
 namespace lane {
 
-extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator;
+extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator, kBadLine, kIce;
+
+// Not switched on yet (#1612, docs/board_checks/bad-line.md and ice.md): each waits for its picture's place in flash and for a card
+#ifndef DBOY_BAD_LINE
+#define DBOY_BAD_LINE 0
+#endif
+#ifndef DBOY_ICE
+#define DBOY_ICE 0
+#endif
 
 // The registry: append a row, in the order the choosing face lists them.
-static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter, &kResonator};
+static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter, &kResonator,
+#if DBOY_BAD_LINE
+    &kBadLine,
+#endif
+#if DBOY_ICE
+    &kIce,
+#endif
+};
 int count() { return (int)(sizeof(kEffects) / sizeof(kEffects[0])); }
 const EffectDesc* at(int i) { return kEffects[i]; }
 const EffectDesc* find(UnitId id) {

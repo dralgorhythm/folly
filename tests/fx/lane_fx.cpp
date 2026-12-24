@@ -6,11 +6,13 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "../core/IdList.h"
 #include "fx/FxAmp.h"
+#include "fx/lane/BadLine.h"
 #include "fx/lane/LaneFx.h"
 #include "fx/lane/Resonator.h"
 
@@ -146,7 +148,7 @@ int main(int argc, char** argv) {
         std::vector<IdRow> live;
         const auto word = [](std::string t) { for (char& c : t) c = c == ' ' ? '_' : c; return t; };
         for (int e = 0; e < count(); ++e) {
-            std::string unit = at(e)->name;
+            std::string unit = word(at(e)->name);
             for (char& c : unit) c = (char)std::tolower(c);
             for (int i = 0; i < at(e)->nParams; ++i) live.push_back({unit + "." + std::to_string(i), word(at(e)->params[i].name)});
             for (int m = 0; m < at(e)->nModels; ++m) live.push_back({unit + ".model." + std::to_string(m), word(at(e)->params[MODEL].list[m])});
@@ -171,10 +173,13 @@ int main(int argc, char** argv) {
         ok(same && idle && unknown.chain.idle(), "WET at 0, and an effect this build lacks: the lane itself, bit for bit, and nothing runs");
     }
     {   // every three of them in every order, at three WETs
-        bool sane = true;
+        const auto staged = [](int e) { return at(e)->id == core::unit::LaneBadLine || at(e)->id == core::unit::LaneIce; };
+        bool sane = true, all = true;   // all: none is staged. (With one that is, only the threes that hold it: lane_fx has played the others)
+        for (int e = 0; e < count(); ++e) all = all && !staged(e);
         float peak = 0.0f;
         for (int a = 0; a < count(); ++a) for (int b = 0; b < count(); ++b) for (int c = 0; c < count(); ++c)
             for (int wet : {300, 1000}) {
+                if (!all && !staged(a) && !staged(b) && !staged(c)) continue;
                 Lane lane;
                 lane.put(0, at(a), wet);
                 lane.put(1, at(b), wet);
@@ -942,6 +947,79 @@ int main(int argc, char** argv) {
             well = well && peak > 0.1f && peak < 1.0f && lane.pool->inUse() == 1;
         }
         ok(well, "a block that is not a number: the effect is dropped, and starts again clean");
+    }
+    if (const EffectDesc* bad = find(core::unit::LaneBadLine)) {
+        const auto heard = [&](std::initializer_list<int> own, int kind, float seconds) {   // the values after MODEL, WET all the way up
+            Lane lane;
+            lane.playing = true;
+            lane.put(0, bad, 1000);
+            std::copy(own.begin(), own.end(), lane.s.rec[0].v + kOwn);
+            lane.lay();
+            Sound out;
+            uint32_t rng = 7;
+            for (int b = 0; b < (int)(seconds * kSr) / kBlock; ++b) {
+                float l[kBlock], r[kBlock];
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = source(kind, b * kBlock + i, rng);
+                lane.block(l, r, true);
+                out.insert(out.end(), l, l + kBlock);
+            }
+            return out;
+        };
+        const auto apart = [](const Sound& a, const Sound& b) { float d = 0.0f; for (size_t i = 0; i < a.size(); ++i) d = std::max(d, std::fabs(a[i] - b[i])); return d; };
+        Sound dry;
+        uint32_t rng = 7;
+        for (int i = 0; i < (int)(4.0f * kSr) / kBlock * kBlock; ++i) dry.push_back(source(DRUM, i, rng));
+        // LOSS, REPEAT, PIECE, TOGETHER, SWIRL, TONE, LUCK
+        ok(apart(heard({0, 0, 2, 250, 0, 1000, 1}, DRUM, 4.0f), dry) < 1e-5f, "BAD LINE that loses nothing is the lane itself, and nothing is late");
+        const Sound once = heard({500, 500, 2, 250, 500, 850, 1}, DRUM, 4.0f);
+        ok(apart(once, heard({500, 500, 2, 250, 500, 850, 1}, DRUM, 4.0f)) == 0.0f, "BAD LINE breaks a song the same way each time it is played");
+        ok(apart(once, heard({500, 500, 2, 250, 500, 850, 2}, DRUM, 4.0f)) > 0.1f, "... and another LUCK breaks it another way");
+        const Sound gone = heard({700, 0, 2, 1000, 0, 1000, 1}, PAD, 8.0f), whole = heard({0, 0, 2, 1000, 0, 1000, 1}, PAD, 8.0f);
+        int lost = 0, kept = 0;
+        const int piece = (int)(kSr * 0.125f);
+        for (int k = 0; k < 64; ++k) {   // count-ok: four bars of sixteenths
+            double a = 0, b = 0;
+            for (int i = k * piece + piece / 4; i < k * piece + piece / 2; ++i) { a += gone[(size_t)i] * gone[(size_t)i]; b += whole[(size_t)i] * whole[(size_t)i]; }
+            lost += a < 0.2 * b;   // (what is lost still leaves the floor under the lowest band)
+            kept += a > b;
+        }
+        printf("     BAD LINE, LOSS 700 and TOGETHER all the way up: of 64 pieces of a chord %d are lost, %d come through\n", lost, kept);
+        const auto houses = [&](int loss, int repeat, int luck) {   // what the page shows of a song that stands still: the bands that are not whole, as bits
+            int16_t v[cap::kFxValues];
+            defaults(*bad, v);
+            v[kOwn] = (int16_t)loss; v[kOwn + 1] = (int16_t)repeat; v[bad->nParams - 1] = (int16_t)luck;
+            int bits = 0;
+            for (int k = 0; k < badline::kBands; ++k) bits = bits << 2 | badline::dealt(badline::odds(v), 0, k);
+            return bits;
+        };
+        std::set<int> hands;
+        for (int luck = 1; luck <= 16; ++luck) hands.insert(houses(500, 500, luck));   // count-ok: LUCK's own
+        ok(houses(0, 0, 1) == 0 && hands.size() > 8, "BAD LINE's deal: every band is whole with LOSS and REPEAT down, and each LUCK deals another hand");
+        ok(lost > 20 && kept > 15 && lost + kept >= 60, "BAD LINE's TOGETHER: a piece is there or it is not");
+    }
+    if (const EffectDesc* ice = find(core::unit::LaneIce)) {
+        const auto arrives = [&](float hz) {   // ms: how late the middle of a soft burst comes
+            Lane lane;
+            lane.put(0, ice, 1000);
+            lane.s.rec[0].v[kOwn + 2] = 0;   // count-ok: ECHO
+            lane.lay();
+            double e = 0, t = 0, e0 = 0, t0 = 0;
+            const float half = 0.04f * kSr;
+            for (int b = 0; b < (int)(0.4f * kSr) / kBlock; ++b) {
+                float l[kBlock], r[kBlock];
+                for (int i = 0; i < kBlock; ++i) {
+                    const float n = (float)(b * kBlock + i), at = n / half - 1.0f;
+                    l[i] = r[i] = std::fabs(at) < 1.0f ? 0.3f * std::cos(1.5707963f * at) * std::cos(1.5707963f * at) * std::sin(6.2831853f * hz * n / kSr) : 0.0f;
+                    e0 += l[i] * l[i]; t0 += l[i] * l[i] * n;
+                }
+                lane.block(l, r, true);
+                for (int i = 0; i < kBlock; ++i) { const double s = 0.5 * (l[i] + r[i]); e += s * s; t += s * s * (b * kBlock + i); }
+            }
+            return (float)((t / e - t0 / e0) * 1000.0 / kSr);
+        };
+        const float kick = arrives(55.0f), middle = arrives(250.0f), high = arrives(3000.0f), top = arrives(9000.0f);
+        printf("     ICE: 55 Hz comes %.1f ms late, 250 Hz %.1f, 3 kHz %.1f, 9 kHz %.1f\n", kick, middle, high, top);
+        ok(std::fabs(kick) < 5.0f && top < 1.0f && high < 2.0f && middle > 20.0f, "ICE: the highs arrive first and the middle falls after them, and a kick is on time");
     }
     printf("%s lane_fx\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;

@@ -8,6 +8,8 @@
     */src/engines/String.cpp.*(.text .text.*)
     */src/fx/lane/Stutter.cpp.*(.text .text.*)
     */src/fx/lane/Phaser.cpp.*(.text .text.*)
+    */src/fx/lane/BadLine.cpp.*(.text .text.*)
+    */src/fx/lane/Ice.cpp.*(.text .text.*)
     */src/fx/lane/Resonator.cpp.*(.text .text.*)
     */src/fx/lane/Delay.cpp.*(.text .text.*)
     */src/fx/lane/LaneStrip.cpp.*(.text .text.*)
