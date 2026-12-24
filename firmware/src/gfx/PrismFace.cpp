@@ -766,7 +766,7 @@ void drawPrismFace(Canvas& cv, const engines::PageDef& page, const PrismFaceIn& 
         case px::O2_SHAPE: osc2Face(cv, in); break;
         case px::TUNE: voiceFace(cv, in); break;
         case px::CUTOFF: filterFace(cv, in, false); break;
-        case px::F2_TYPE: filterFace(cv, in, true); break;
+        case px::F2_CUT: filterFace(cv, in, true); break;
         case px::ATTACK: ampFace(cv, in); break;
         case px::BITS: gritFace(cv, in); break;
         default: break;

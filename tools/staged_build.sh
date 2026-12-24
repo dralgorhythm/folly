@@ -9,8 +9,8 @@ cd "$(dirname "$0")/.."
 out=${1:-firmware/build-staged}
 on=$(sed -nE 's/^option\((DBOY_[A-Z0-9_]+) .* OFF\).*/\1/p' firmware/CMakeLists.txt)
 mkdir -p "$out"
-if cmake -S firmware -B "$out" -DDBOY_FLASH_KB=1152 $(printf -- '-D%s=ON ' $on) > "$out/log" 2>&1 && cmake --build "$out" -j"$(nproc)" >> "$out/log" 2>&1; then
-    echo "staged options: all $(echo "$on" | wc -l) on, builds: $(($(stat -c %s "$out/dboy_cathode.bin") / 1024)) KB, where the board has 896 (it need not fit)"
+if cmake -S firmware -B "$out" -DDBOY_FLASH_KB=1152 $(printf -- '-D%s=ON ' $on) > "$out/log" 2>&1 && cmake --build "$out" -j"$(getconf _NPROCESSORS_ONLN)" >> "$out/log" 2>&1; then
+    echo "staged options: all $(echo "$on" | wc -l) on, builds: $(($(wc -c < "$out/dboy_cathode.bin") / 1024)) KB, where the board has 896 (it need not fit)"
     python3 tools/pack_image.py "$out/dboy_cathode.elf" --check
 else
     grep -E -A6 "error|undefined reference|overflowed|multiple definition" "$out/log" | head -60 || tail -40 "$out/log"

@@ -1767,7 +1767,7 @@ constexpr PageDef kPages[] = {
     {"OSC 2",    Group::Excite, {O2_SHAPE, O2_BANK, O2_TUNE, O2_FINE, RING, OSC_LEVEL, SUB_OCT, SUB_TUNE}},
     {"VOICE",    Group::Excite, {TUNE, FINE, STACK, STACK_DET, STACK_MIX, SUB_INV, GAIN, VEL_TIMB}},
     {"AMP",      Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, GATE, LOW_CUT, HI_CUT}},
-    {"FILTER 2", Group::Body,   {F2_TYPE, F2_CUT, F2_RESO, F2_ENV, F2_ROUTE, F2_BAL, F2_KEYT, ENV_TIMB}},
+    {"FILTER 2", Group::Body,   {F2_CUT, F2_RESO, F2_ENV, F2_BAL, F2_TYPE, F2_ROUTE, F2_KEYT, ENV_TIMB}},
     {"GRIT",     Group::Colour, {BITS, RATE, COMPAND, CLIP, DRIFT, WOW, LOOP_ERR, GRIT_MIX}},
 };
 
