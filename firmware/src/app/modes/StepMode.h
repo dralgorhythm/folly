@@ -103,6 +103,7 @@ class StepMode final : public ModeController {
     bool caught();
     bool along(int to);
     void octave(int dir);
+    bool fourSlices(int dir);
     void longer(int dir);
     bool verb(Key k);
     bool houseKey(Key k);

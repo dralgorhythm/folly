@@ -105,8 +105,7 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
     }
 }
 
-// A chord of `scale` on `degree`, as HARMONY names it: its numeral ("IIm7") and its name in the key ("Dm7"). STACK sets how many thirds.
-static void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& roman, Str<12>& name) {
+void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& roman, Str<12>& name) {
     int iv[kMaxChordNotes];
     const int n = stackedChord(scale, degree, stack, iv), type = chordType(iv, n);
     romanName(roman, degree, type);

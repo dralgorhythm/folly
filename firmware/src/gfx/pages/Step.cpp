@@ -55,11 +55,7 @@ struct Slides {
         stepMs = app::stepMs(pj, g, li);
         any = laneSlides(pj, g, li);
         const int left = ui.lane().len - s0, n = left < kCols ? left : kCols;   // (the length is read once: a song can land between)
-        ChordPlace chords;
-        if (tp.playing && tp.shownStep >= 0 && &g == &pj.grounds[tp.pat]) {
-            const int now = tp.chordBar * cap::kStepsPerBar + tp.shownStep % cap::kStepsPerBar;
-            chords = {now - (int)((uint32_t)tp.gstep + 24u * (uint32_t)ui.lane().len - liftOf(tp, ui.lane()).first), tp.chordBar, tp.chordDegree, tp.chordFlags};
-        }
+        const ChordPlace chords = chordPlace(ui, tp);
         slidesOf(pj, g, ui.samples(), li, chords, tp.fill, energy, s0, n, note);
         for (int c = 0; c < kCols; ++c) {
             eased[c] = 0;
@@ -674,10 +670,10 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 #endif
 
 void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    if (ui.tracker()) drawTracker(cv, ui, f, acc);
 #if DBOY_HOUSE
-    else drawHouse(cv, ui, f, acc);
+    drawHouse(cv, ui, f, acc);   // (no key opens the tracker there, so its page is not linked)
 #else
+    if (ui.tracker()) drawTracker(cv, ui, f, acc);
     else drawStep(cv, ui, f, acc);
 #endif
 }
