@@ -98,6 +98,7 @@ bool gShipped = false;   // the card in the slot has a /FOLLY
 // folder the new name, once; on a card that does not take it, everything goes on under the old one.
 constexpr char kHome[] = "MY FOLLY", kOldHome[] = "CATHODE";
 bool gOldHome = false;
+const char* gHome = kHome;   // ... but for a card that plays at random (playIn)
 uint32_t folderAt(const char* name) {   // the cluster a folder starts at, 0: there is none
     static DIR d;
     if (f_opendir(&d, name) != FR_OK) return 0;
@@ -112,7 +113,7 @@ bool mountVolume() {
     ++gVolume;
     FILINFO fi;
     gShipped = f_stat("FOLLY", &fi) == FR_OK && (fi.fattrib & AM_DIR);
-    gOldHome = !folderAt(kHome) && folderAt(kOldHome);
+    gOldHome = gHome == kHome && !folderAt(kHome) && folderAt(kOldHome);
     return true;
 }
 
@@ -120,11 +121,13 @@ bool mountVolume() {
 
 const char* ownPath(const char* rest) {
     static char path[96];
-    strcpy(path, gOldHome ? kOldHome : kHome);
+    strcpy(path, gOldHome ? kOldHome : gHome);
     strcat(path, "/");
     strncat(path, rest, sizeof(path) - strlen(path) - 1);
     return path;
 }
+
+void playIn(const char* folder) { gHome = folder ? folder : kHome; }
 
 namespace {
 // What a release puts on the card is all in one folder, /FOLLY, and nothing of the player's is ever written there: an update replaces the folder
@@ -345,7 +348,7 @@ bool Card::beginWrite() {
     tellFreeSpace(report);
     // (created here, not at the start: a card only ever read stays as it came)
     for (const char* d : {"", "PRESETS"}) {
-        const FRESULT r = f_mkdir(*d ? ownPath(d) : gOldHome ? kOldHome : kHome);
+        const FRESULT r = f_mkdir(*d ? ownPath(d) : gOldHome ? kOldHome : gHome);
         if (r == FR_DENIED && report.freeClusters == 0) gWhy = app::Toast::CardFull;
         if (r == FR_NO_PATH) gWhy = app::Toast::FolderNameTaken;
         if (r != FR_OK && r != FR_EXIST) return false;
@@ -2026,7 +2029,7 @@ void dropOldName(uint32_t folder) {
 
 // The one time a start writes, but for a preset cut in the middle: a card whose folder still has the old name. The check comes first, as before any write.
 void Card::settleHome() {
-    if (locked_) return;
+    if (locked_ || gHome != kHome) return;
     if (gOldHome) {
         if (beginWrite() && f_rename(kOldHome, kHome) == FR_OK) gOldHome = false;
         return;
