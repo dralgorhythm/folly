@@ -161,6 +161,14 @@ void theRest() {
         o.ui->keyDown(Key::Shift); o.press(Key::Right); o.ui->keyUp(Key::Shift);
         CHECK(!o.ui->lockOpen(), "the frame leaves the step: the knob is the lane's again");
     }
+    for (const int lane : {(int)SYNTH, (int)SAMPLES}) {   // the lane's own knob touches no step, so the page goes on with the music
+        Hands h(lane, false);
+        h.notes(); h.press(Key::Play); h.play(300);
+        const std::string was((const char*)h.pj->grounds[0].steps, sizeof h.pj->grounds[0].steps);
+        CHECK(h.mode().onMusic(), "with the music");
+        h.turn(lane == SYNTH ? 7 : 0, 1);
+        CHECK(h.mode().onMusic() && !memcmp(was.data(), h.pj->grounds[0].steps, was.size()), "lane %d: a knob of the lane's leaves the page with the music", lane);
+    }
     {   // a sound of its own: the tracker's long hold of a lane key, here the step's key and a sound's
         Hands h(SYNTH, false);
         const std::string was = h.song();

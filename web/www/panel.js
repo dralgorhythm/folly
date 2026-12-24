@@ -66,7 +66,7 @@ const TIPS = {
   PROJECTS: "F on the right: the songs. OK loads, SHIFT + OK saves", SOUNDS: "D: tries sounds in the song. OK keeps one",
   MIX: "M on the right: your lanes on a stage, then the effects on the whole mix",
   WORLD: "the sine wave: the world that plays this lane", SOURCE: "the tuning fork: who plays this lane, and how fast",
-  STEP: "the ring between dots: the lane's steps, the tracker, chords",
+  STEP: "the ring between dots: the lane's steps, and again its notes and chords",
   EXCITE: "the left curve: what strikes the sound", BODY: "the middle curve: what rings", COLOUR: "two sliders: filter and grit",
   MOD: "the left ring with a dot: four movers. Hold it and turn a knob, and that knob moves by itself",
   FX: "the middle ring with a dot: the lane's own effects. Hold it and tap a lane: into the echo",
@@ -189,7 +189,7 @@ function buildPlate(h) {
     const b = el("key step", '<i class="led"></i>', x, 888, 97, 100, "button");
     b.style.setProperty("--i", i); b.dataset.key = "LAYER " + (i + 1); b.title = "Lane " + (i + 1); b.setAttribute("aria-label", b.title);
     byName["LAYER " + (i + 1)] = { el: b, send: (d) => h.send({ cmd: "layer", i, down: d }) };
-    b.addEventListener("pointerenter", () => (hint.textContent = `LANE ${i + 1}: plays the lane and picks it. On STEP, ${i < 8 ? "a step" : "a page of steps"} or a note`));
+    b.addEventListener("pointerenter", () => (hint.textContent = `LANE ${i + 1}: plays the lane and picks it. On STEP, ${i < 8 ? "a step or a note" : "a note"}`));
     byName["LAYER " + (i + 1)].hold = holding(b, "lane " + (i + 1), byName["LAYER " + (i + 1)].send);
   });
   // the bottom-left key (the matrix's 16th left-keypad key, Key::Spare): KNOBS. The device's cap carries a ring with a line from its centre down

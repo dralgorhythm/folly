@@ -85,7 +85,7 @@ bool StepMode::caught() {
 
 // A knob while the page follows: the note just heard is the hand's. False: there is none
 bool StepMode::reach(const Bind& b) {
-    const bool lanes = b.id == B::Table && (b.bd == BD::ArpMode || b.bd == BD::ArpRate || b.bd == BD::ArpOct || b.bd == BD::ArpGate);
+    const bool lanes = b.id == B::Root || (b.id == StepSlide && slidePos() < 0) || (b.id == B::Table && (b.bd == BD::ArpMode || b.bd == BD::ArpRate || b.bd == BD::ArpOct || b.bd == BD::ArpGate));   // (the lane's own: no step is touched)
     if (!onMusic() || lanes || anyDown() || !playsOwnSteps(p_.lane())) return true;
     if (heard() < 0) { p_.say(Toast::LanePlayedNothing, p_.ps.sel + 1); return false; }
     return caught();

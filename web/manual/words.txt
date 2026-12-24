@@ -61,6 +61,7 @@ ARP RATE: Notes to a step.
 ARP OCT: How many octaves the arpeggio climbs.
 ARP GATE: How long each of its notes holds.
 STEP SAMPLE: Another sample for this step only.
+KICK: The lane's sample, by the name of its folder.
 
 [COLOUR]
 FILTER: Left of the middle closes a low-pass, right opens a high-pass. The middle is off.
@@ -620,6 +621,13 @@ SPRING: The twang of an old amp.
 CLOUD: A wash with an octave shimmering above it.
 
 [messages]
+DotKeeps: Something else plays this lane: a world, a phrase or another lane. Press {{key:PRINT}} while it plays, and what you hear becomes steps you can change.
+BarsChordSets: This lane plays the chord of the bar. Change it on {{key:INFO}}, or turn `PITCH` on the second page of {{key:SOURCE}}, and the lane goes its own way.
+EightAreSteps: Lane keys 9 and 10 do nothing on `STEPS`. {{key:FACE BACK}} and {{key:FACE ON}} go eight steps back and on.
+NoStepCopied: Hold a step on {{key:STEP}} and press {{key:COPY}} first.
+LaneIsCopied: What you copied is a whole lane. Hold {{key:PASTE}} and tap the lane key it goes to.
+StepIsCopied: What you copied is one step. Go to {{key:STEP}} and paste it there.
+RecOnNotes: On `STEPS` a lane key switches a step, so there is nothing to record. Press {{key:STEP}} for `NOTES`, or play on {{key:HOME}}.
 HoldAndTurn: Nothing lies above this page. Hold {{key:KNOBS}} and turn, and the knob takes big steps.
 EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:KNOBS}}, {{knob:FX/EFFECT}} to `EMPTY`.
 AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
