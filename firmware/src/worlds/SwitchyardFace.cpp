@@ -43,10 +43,21 @@ float left(int t, int of) { return t >= of ? 0.0f : (float)(of - t) / (float)of;
 float settling(int t, int of) { const float u = left(t, of); return u * u * u; }   // 1 to 0, quick at first
 int px(float art) { return (int)floorf(art * kPx + 0.5f); }
 
+// (each a call shorter than the canvas's own)
+void figure(gfx::Canvas& c, const FaceIn& in, const gfx::Figure& f, int x, int y, uint32_t col, uint32_t lit, int alpha = 255, int size = 256) {
+    c.figure(x, y, f.w, f.h, *in.cast, f.x, f.y, col, lit, 0, alpha, 0, 0, size);
+}
+void block(gfx::Canvas& c, int x, int y, int w, int h, uint32_t col) { c.fill(x, y, w, h, col); }
+
 void light(gfx::Canvas& c, const FaceIn& in, const gfx::Figure (&f)[3], int cx, int cy, uint32_t col, float strength, int size = 256) {   // count-ok: three steps, brighter to the middle
     const int a = (int)(strength * 87.0f);
     if (a < 4) return;
-    for (const gfx::Figure& s : f) c.figure(cx - s.w * kPx * size / 512, cy - s.h * kPx * size / 512, s.w, s.h, *in.cast, s.x, s.y, col, col, 0, a < 255 ? a : 255, 0, 0, size);
+    for (const gfx::Figure& s : f) figure(c, in, s, cx - s.w * kPx * size / 512, cy - s.h * kPx * size / 512, col, col, a, size);
+}
+
+void dot(gfx::Canvas& c, float turn, float r, uint32_t col) {   // on the clock's face, `turn` of the way round and `r` out
+    const float a = turn * kTau;
+    block(c, (kClockX + (int)floorf(sinf(a) * r + 0.5f)) * kPx, (kClockY + (int)floorf(-cosf(a) * r + 0.5f)) * kPx, kPx, kPx, col);
 }
 
 struct Tram { int door, id; bool back, lit; float y, shade; };   // `y`: how far out of its door, below 0 into the dark
@@ -54,18 +65,19 @@ struct Tram { int door, id; bool back, lit; float y, shade; };   // `y`: how far
 void draw(gfx::Canvas& c, const FaceIn& in, const Tram& t) {
     const int cx = (kFirstX + kApart * t.door) * kPx, x = cx - 11 * kPx, y = px(t.y > 0.0f ? t.y : t.y * 0.3f), top = (kFoot - 32) * kPx + y;
     if (y > 0) {   // its side, and its shadow on the setts
-        c.fill(x + 3 * kPx, kFoot * kPx - kPx + y, 17 * kPx, 2 * kPx, kInk);
-        c.fill(x + 3 * kPx, (kFoot - 32) * kPx, 15 * kPx, y + 3 * kPx, kSide);
-        c.fill(x + 3 * kPx, (kFoot - 32) * kPx, 3 * kPx, y + 3 * kPx, kSideLit);
-        c.fill(x + 15 * kPx, (kFoot - 32) * kPx, 3 * kPx, y + 3 * kPx, kSideDark);
-        if (y > 7 * kPx) c.fill(x + 6 * kPx, top - 6 * kPx, 9 * kPx, kPx, kSideDark);
+        block(c, x + 3 * kPx, kFoot * kPx - kPx + y, 17 * kPx, 2 * kPx, kInk);
+        block(c, x + 3 * kPx, (kFoot - 32) * kPx, 15 * kPx, y + 3 * kPx, kSide);
+        block(c, x + 3 * kPx, (kFoot - 32) * kPx, 3 * kPx, y + 3 * kPx, kSideLit);
+        block(c, x + 15 * kPx, (kFoot - 32) * kPx, 3 * kPx, y + 3 * kPx, kSideDark);
+        if (y > 7 * kPx) block(c, x + 6 * kPx, top - 6 * kPx, 9 * kPx, kPx, kSideDark);
     }
-    const gfx::Figure& f = kTram[(t.back ? 2 : 0) + t.lit];
+    gfx::Figure letter = kLetter;
+    letter.x = (int16_t)(letter.x + kLetterStep * t.id);
     const uint32_t gold = t.lit ? kGoldLit : kGold;
     const int alpha = (int)(255.0f * t.shade);
     if (y < 0) c.pushClip(cx - kDoorWide / 2 * kPx, kLampY * kPx, kDoorWide * kPx, (kFoot - kLampY) * kPx);
-    c.figure(x, top, f.w, f.h, *in.cast, f.x, f.y, kLivery[t.id][0], kLivery[t.id][1], 0, alpha);
-    c.figure(x + kLetterX * kPx, top + kLetterY * kPx, kLetter.w, kLetter.h, *in.cast, kLetter.x + kLetterStep * t.id, kLetter.y, gold, gold, 0, alpha);
+    figure(c, in, kTram[(t.back ? 2 : 0) + t.lit], x, top, kLivery[t.id][0], kLivery[t.id][1], alpha);
+    figure(c, in, letter, x + kLetterX * kPx, top + kLetterY * kPx, gold, gold, alpha);
     if (y < 0) c.popClip();
 }
 
@@ -81,7 +93,19 @@ float comesOut(const Heard& p, bool back, float loud) {
     return y;
 }
 
+constexpr const char* kShuntName[] = {"OFF", "1 PAIR", "2 PAIRS", "3 PAIRS"};
+constexpr const char* kTurnedName[] = {"NONE", "1 OF 8", "2 OF 8", "3 OF 8"};
+constexpr const char* kCutName[] = {"1 BEAT", "1/8", "1/16", "1/32"};
+constexpr const char* kHomeName[] = {"ALWAYS", "4 BARS", "8 BARS", "16 BARS", "NEVER"};
+constexpr const char* const* kNames[kKnobs] = {kShuntName, kTurnedName, kCutName, kHomeName};
+
 }   // namespace
+
+KnobStop stop(const uint8_t* k, int knob) {
+    const int at = stopAt(knob, k[knob]);
+    return {(uint8_t)at, (int16_t)at, kNames[knob][at]};
+}
+const char* why(const uint8_t*, uint8_t channel, uint8_t) { return channel == kNoChannel ? nullptr : "MAKES NO HITS"; }   // (a lane that plays it, where one that rides it plays its own)
 
 // The small face: eight doors, each as bright as its tram is home, the one that plays lit
 void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
@@ -134,8 +158,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         const float blink = moved ? 0.3f + 0.7f * left(s.movedAgo, kBlinks) : 0.0f, on = d == tune ? 1.0f : is && blink < 0.42f ? 0.42f : blink;
         const int cx = (kFirstX + kApart * d) * kPx;
         light(c, in, kLampLight, cx, kLampY * kPx, kLamp, 0.5f * on);
-        c.fill(cx - 3 * kPx, (kLampY - 4) * kPx, 6 * kPx, kPx, kInk);
-        c.fill(cx - 3 * kPx, (kLampY - 3) * kPx, 6 * kPx, 3 * kPx, on > 0.7f ? kLampBright : on > 0.25f ? kLamp : kLampOff);
+        block(c, cx - 3 * kPx, (kLampY - 4) * kPx, 6 * kPx, kPx, kInk);
+        block(c, cx - 3 * kPx, (kLampY - 3) * kPx, 6 * kPx, 3 * kPx, on > 0.7f ? kLampBright : on > 0.25f ? kLamp : kLampOff);
     }
     if (door >= 0) {
         const Tram& m = t[door];
@@ -147,23 +171,13 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
 
     // the tower's clock
     const int every = homeEvery(stopAt(kHome, in.knobs[kHome]));
-    const int gone = (int16_t)(s.round - s.since);   // (below 0: HOME was pressed, and those rounds are at home)
-    const float turn = every == 0 ? 0.5f : every == 1 || !plays || gone < 0 ? 0.0f : ((float)(gone % every + 1) + (float)(s.now % (kDoors * kBeat)) / (float)(kDoors * kBeat)) / (float)every;
+    const int gone = (int16_t)(s.round - s.since);   // (below 0: HOME was pressed, and those rounds are at home. And a day and a half after PLAY)
+    const float turn = every == 0 ? 0.5f : every == 1 || !plays || gone < 0 ? 0.0f : ((float)(gone % every + 1) + (float)s.now / (float)(kDoors * kBeat)) / (float)every;
     if (home) light(c, in, kClockLight, kClockX * kPx + kPx / 2, kClockY * kPx + kPx / 2, kLamp, 0.4f);
-    c.figure((kClockX - 9) * kPx, (kClockY - 9) * kPx, kDial.w, kDial.h, *in.cast, kDial.x, kDial.y, home ? kDialLit : kDialDark, kDialLit);
-    for (int r = 1; r < every; ++r) {   // a red mark for each round on the way, so HOME is seen before PLAY
-        const float at = (float)r / (float)every * kTau;
-        for (float from = 6.6f; from < 8.0f; from += 1.0f) c.fill((kClockX + (int)floorf(sinf(at) * from + 0.5f)) * kPx, (kClockY + (int)floorf(-cosf(at) * from + 0.5f)) * kPx, kPx, kPx, kMark);
-    }
-    const float a = turn * kTau;
-    int hx = 0, hy = 0;
-    for (int q = 0; q < 14; ++q) {   // count-ok: half pixels along the hand
-        const int x = (int)floorf(sinf(a) * (float)q * 0.5f + 0.5f), y = (int)floorf(-cosf(a) * (float)q * 0.5f + 0.5f);
-        if (q && x == hx && y == hy) continue;
-        c.fill((kClockX + (hx = x)) * kPx, (kClockY + (hy = y)) * kPx, kPx, kPx, kHand);
-    }
-    const gfx::Figure& cat = kCat[in.pets && in.pets->wags() ? 1 : 0];
-    c.figure(297 * kPx, 116 * kPx, cat.w, cat.h, *in.cast, cat.x, cat.y, kCatEye, kCatNose);
+    figure(c, in, kDial, (kClockX - 9) * kPx, (kClockY - 9) * kPx, home ? kDialLit : kDialDark, kDialLit);
+    for (int r = 1; r < every; ++r) for (float out = 6.6f; out < 8.0f; out += 1.0f) dot(c, (float)r / (float)every, out, kMark);   // a red mark for each round on the way, so HOME is seen before PLAY
+    for (int q = 0; q < 14; ++q) dot(c, turn, (float)q * 0.5f, kHand);   // count-ok: half pixels along the hand
+    figure(c, in, kCat[in.pets && in.pets->wags()], 297 * kPx, 116 * kPx, kCatEye, kCatNose);
 }
 
 }   // namespace switchyard
