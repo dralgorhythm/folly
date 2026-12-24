@@ -279,7 +279,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
 
 float sweep(const void* p) { const State& s = *(const State*)p; return s.mode == OPEN ? 0.0f : fminf((float)s.at / (float)s.end, 1.0f); }
 
-float cost(const int16_t*) { return 0.6f; }
+float cost(const int16_t* v) { return v[SPEED] == FALL || v[SPEED] == RISE ? 0.79f : 0.66f; }   // (counted: a speed that glides, 0.75 to 0.83)
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, EVERY, LENGTH, SPEED, FADE, TONE

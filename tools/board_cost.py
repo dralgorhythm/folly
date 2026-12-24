@@ -19,7 +19,7 @@
                                                              with the commits since, a block that would come late exits 1 (main's run in CI does it, #1538)
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW BLOCK     which code ran and waited, and for which data, in one block (rows and blocks as printed)
     tools/board_cost.py [FIRMWARE_BUILD] --why ROW mean      ... in the average block of the song: what decides how much more fits
-    tools/board_cost.py [FIRMWARE_BUILD] --itcm              choose the functions that run from ITCM and write the build's list (firmware/platform/itcm_functions.ld): those
+    tools/board_cost.py [FIRMWARE_BUILD] --itcm              choose the functions that run from ITCM and write firmware/platform/itcm_functions.ld: those
                                                              the songs' dearest blocks wait for, with and without effects. About ten minutes; then
                                                              tools/gen_itcm.py says what the list does to each engine, World and effect alone
 
@@ -39,7 +39,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import qemu_kernels as qk
 import starters
-from gen_itcm import ALIGN, list_of, write_list
+from gen_itcm import ALIGN, ITCM_LD, write_list
 from mem_ratchet import itcm_budget
 
 COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "flash": 60}   # cycles
@@ -80,7 +80,7 @@ def layout():
 
 class Board:
     def __init__(self, build, tmp, harness="board.cpp", itcm=None):
-        """`itcm`: the functions to run from ITCM; None is the build's own list in the tree."""
+        """`itcm`: the functions to run from ITCM; None is the list in the tree."""
         cxx = qk.firmware_command(build)
         cpu = [a for a in cxx if a.startswith(("-mcpu", "-mthumb", "-mfpu", "-mfloat-abi"))]
         at = lambda name: os.path.join(tmp, name)
@@ -89,7 +89,7 @@ class Board:
         subprocess.run(["gcc", "-O2", "-shared", "-fPIC", os.path.join(qk.HARNESS, "boardmem.c"), "-o", at("boardmem.so")], check=True)
         for src, obj in ((at("start.cpp"), "start.o"), (os.path.join(qk.HARNESS, harness), "board.o")):
             subprocess.run([*cxx, "-w", "-I", qk.HARNESS, "-c", src, "-o", at(obj)], check=True)
-        self.elf, lists = at("board.elf"), os.path.dirname(list_of(build))
+        self.elf, lists = at("board.elf"), os.path.dirname(ITCM_LD)
         if itcm is not None:
             lists = tmp
             write_list(at("itcm_functions.ld"), itcm)
@@ -401,7 +401,7 @@ def itcm(build, tmp):
                 if size[name] and name not in names and used + size[name] <= share * budget:
                     names.append(name)
                     used += size[name]
-    path = list_of(build)
+    path = ITCM_LD
     write_list(path, names, f"tools/board_cost.py --itcm: {len(names)} functions, about {used} B, that the songs' dearest blocks waited for")
     print(f"{path}: {len(names)} functions, about {used} B")
 

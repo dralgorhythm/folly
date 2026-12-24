@@ -49,7 +49,7 @@ void FxRepeat::hit(int offset) {
     if (nPosted_ < kPosted) posted_[nPosted_++] = (int16_t)offset;
 }
 
-void FxRepeat::record(const float* l, const float* r, int n) {
+__attribute__((optimize("O2"))) void FxRepeat::record(const float* l, const float* r, int n) {
     for (int k = 0; k < nPosted_; ++k) {
         const uint32_t t = rec_ + (uint32_t)posted_[k];
         if (!nMarks_ || t - mark_[(nMarks_ - 1) % kMarks] >= (uint32_t)kApart) mark_[nMarks_++ % kMarks] = t;
