@@ -335,6 +335,7 @@ struct Player {
             inst->beginBlock();
             inst->render(l, r, kBlock);
             ++blocks;
+            if (const uint32_t m = inst->unnamed()) { char t[120]; snprintf(t, sizeof t, "a block moved sounds or effects (%x) and did not say so (Sequencer::moved)", m); fail(t); }
             for (uint32_t& w : rx) w = (samples / 20000 & 1) ? (uint32_t)noise() >> 2 : 0;   // the line input: noise that comes and goes
             for (int i = 0; i < kBlock; ++i)
                 if (!(fabsf(l[i]) <= kFull && fabsf(r[i]) <= kFull)) { char t[80]; snprintf(t, sizeof t, "the sound is at %g, %g", (double)l[i], (double)r[i]); fail(t); break; }
@@ -767,7 +768,7 @@ bool session(uint32_t seed, const std::vector<Act>& v) {
 
 // A session played twice: as the board plays it, where the interrupt looks at the sounds it was told moved, and with every sound looked at in every block.
 // Another sound is a change that nobody named (Instrument::findMoved). Each play is a process of its own: what a session leaves behind is not in the other.
-std::vector<uint32_t> hearing(uint32_t seed, const std::vector<Act>& v, bool all) {
+std::vector<uint32_t> hearing(uint32_t seed, const std::vector<Act>& v, bool all, bool whole) {
     std::vector<uint32_t> out;
     FILE* f = tmpfile();
     if (!f) return out;
@@ -778,13 +779,13 @@ std::vector<uint32_t> hearing(uint32_t seed, const std::vector<Act>& v, bool all
         everywhere = all;
         out.reserve(size_t{1} << 23);   // (a session with its end is a tenth of this)
         heard = &out;
-        Player p(seed);
+        static Player& p = *new Player(seed);
         for (size_t i = 0; i < v.size() && !p.bad; ++i) p.play(v[i], (int)i);
-        if (!p.bad) p.finish();
+        if (whole && !p.bad) p.finish();
         fwrite(out.data(), 4, out.size(), f);
         fflush(f);
         fflush(stdout);
-        _exit(p.bad ? 1 : 0);
+        exit(p.bad ? 1 : 0);   // (its folder of presets goes with it)
     }
     int status = 0;
     waitpid(child, &status, 0);
@@ -794,9 +795,9 @@ std::vector<uint32_t> hearing(uint32_t seed, const std::vector<Act>& v, bool all
     fclose(f);
     return out;
 }
-bool soundsTheSame(uint32_t seed, int n) {
+bool soundsTheSame(uint32_t seed, int n, bool whole = true) {   // whole: its end too (STOP, all undone, the demo)
     const std::vector<Act> v = actsOf(seed, n);
-    const std::vector<uint32_t> told = hearing(seed, v, false), all = hearing(seed, v, true);
+    const std::vector<uint32_t> told = hearing(seed, v, false, whole), all = hearing(seed, v, true, whole);
     if (loud) printf("seed %u: %zu and %zu blocks\n", seed, told.size(), all.size());
     if (!told.empty() && told == all) return true;
     size_t b = 0;
@@ -845,7 +846,10 @@ int shrink(uint32_t seed, int n) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    cardFiles();
+    // (before cardFiles() here: each play makes a folder of presets of its own, as what one saves is not the other's)
+    // #1603: a card let go between two steps, heard late; a TEMP let go, its effect a block late; lanes worked out again that had not moved
+    if (argc < 2) for (const auto& [s, n] : {std::pair{520u, 8}, {33022u, 34}, {34022u, 24}}) if (!soundsTheSame(s, n, false)) ++fails;
+    if (argc > 2 && !strcmp(argv[1], "shrink")) cardFiles();
     if (argc > 2 && !strcmp(argv[1], "shrink")) return shrink((uint32_t)atol(argv[2]), argc > 3 ? atoi(argv[3]) : 400);
     if (argc > 2 && !strcmp(argv[1], "both")) {
         loud = getenv("DBOY_LOUD") != nullptr;
@@ -855,6 +859,7 @@ int main(int argc, char** argv) {
         printf("%d sessions played both ways: %d sound different\n", n, fails);
         return fails ? 1 : 0;
     }
+    cardFiles();
     const uint32_t seed = argc > 1 ? (uint32_t)atol(argv[1]) : 1;
     const int sessions = argc > 2 ? atoi(argv[2]) : 3, each = argc > 3 ? atoi(argv[3]) : 32;
     loud = getenv("DBOY_LOUD") != nullptr;
@@ -863,7 +868,6 @@ int main(int argc, char** argv) {
         if (sessions == 1 || getenv("DBOY_SEEDS")) { printf("seed %u\n", s); fflush(stdout); }
         if (!session(s, actsOf(s, each))) { ++fails; printf("  seed %u, %d actions: long_play_test shrink %u %d\n", s, each, s, each); }
     }
-    if (argc < 2) for (const uint32_t s : {508u, 520u}) if (!soundsTheSame(s, 60)) ++fails;   // (a card let go between two steps: heard late, #1603)
     if (argc < 2 && !foundBefore()) { ++fails; printf("  one found before\n"); }
     if (getenv("DBOY_REACHED")) for (const auto& [name, n] : reached) printf("%8ld  %s\n", n, name.c_str());
     printf("%d sessions, %ld actions, %.0f s of sound, %ld frames drawn: %d failed\n", sessions, acts, (double)blocks * kBlock / kRate, frames, fails);

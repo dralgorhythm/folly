@@ -401,7 +401,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     tp_.due.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (tp_.due.waiting()) tempEarly(end);
     if (tp_.knobs.n && rowOn_ && (performers_.knobs().leaping() || tp_.pstep == 0)) knobsLeap(end);
-    if (performers_.gliding()) performers_.glide(clock_);
+    if (performers_.gliding()) { performers_.glide(clock_); moved(); }   // (the last of a glide too: the next block knows of none)
     if (performers_.knobs().gliding() && running_) knobsGlide(frames);
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
         dropStarts();
@@ -1459,6 +1459,7 @@ DBOY_COLD void Sequencer::ratedStep(int li, int len, int mode, core::TickPos at,
 // block's start instead (at most a block, 0.7 ms, early), so the values are home in the recompose that block's notes play from.
 
 DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
+    moved();
     if (l.v != tp_.temp.cancelled) sink_.keepSounding(tempSoundsMoved(pj_, tp_.temp));
     if (performers_.tempLand(t, l, clock_, running_ ? stepSamples() * cap::kStepsPerBeat : 0)) worlds_.landShadows(t);   // (a shadowed slot hands back from here)
     performers_.tempLanded(l);

@@ -401,6 +401,7 @@ void Instrument::syncParts() {
     // most blocks: nothing moved, and nobody asks for a pass
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
     if (!looked_ && !syncAll_ && !slotsMoved_ && fx_.ampHeld() == seenHeld_ && level_ == seenLevel_ && goal == seenGoal_ && banksGen == banksSeen_ && snd::idle(*pj_) == seenIdle_) return;
+    if (!looked_ && !syncAll_) res_.still();   // (another reason brings this pass: the values are as they were)
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
     bool changed[kSounds], anyChanged = false;

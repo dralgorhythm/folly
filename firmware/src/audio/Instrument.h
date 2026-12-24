@@ -157,6 +157,13 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // main loop, once a pass, after what the pass turned: the sounds and effects it moved are named to the interrupt, which then compares nothing for
     // kWatchHolds blocks. Without it the interrupt looks for itself, a few sounds a block (findMoved).
     void watch();
+    // (tests, after a block: what moved in it that the next block will not look at, a bit a sound; and Resolver::kFx for effects that this one should have
+    // played already)
+    uint32_t unnamed() const {
+        const bool all = wasStep_ || found_ || syncAll_ || res_.laid() || nev_ > 0 || binding_ > 0 || tp_->temp.spread || tp_->temp.gliding;
+        const uint32_t m = fxHoldReq_ ? res_.moved() & ~Resolver::kFx : res_.moved();
+        return all ? m & Resolver::kFx : m & ~((told_ | tp_->knobs.touched) & ~Resolver::kFx);
+    }
     void lookEverywhere(bool on) { everywhere_ = on; }   // (tests: every sound compared in every block, for what the short way must sound like)
     struct AheadCounts { uint32_t used = 0, late = 0; };   // locked starts that took a prebuilt patch / built their own in the interrupt
     const AheadCounts& aheadCounts() const { return ahead_; }
