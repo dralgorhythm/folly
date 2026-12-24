@@ -25,7 +25,7 @@ export const worlds = {
 
 export const engines = {
   DRUM: "tone and noise", METAL: "clashing tones", FM: "tone on tone", MODAL: "bars and bells", STRING: "plucked, blown",
-  PRISM: "the big synth", GRAIN: "a crumb cloud", SAMPLER: "any recording",
+  BOW: "drawn, held",  PRISM: "the big synth", GRAIN: "a crumb cloud", SAMPLER: "any recording",
 };
 export const echoes = { DIGITAL: "clean", PINGPONG: "side to side", TAPE: "wears out", LORES: "rougher", REVERSE: "backwards", PITCH: "climbs or falls" };
 export const rooms = { HALL: "large, smooth", PLATE: "dense, bright", ROOM: "small, close", SPRING: "an old amp", CLOUD: "an octave up" };

@@ -18,8 +18,6 @@
 // The place and its figures: tools/art/next_door.py.
 #include "engines/Bow.h"
 
-#if DBOY_BOW
-
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Envelope.h"
 #include "gfx/scenes/Scene.h"
@@ -286,4 +284,3 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
 }  // namespace scenes
 }  // namespace gfx
 
-#endif

@@ -341,6 +341,10 @@ The materials are {{list:MODAL/MATERIAL}}.
 ### STRING
 {{engine:STRING}}
 
+### BOW
+A string that is kept sounding, and two pipes that are blown: HAND picks `BOW`, `REED` or `FLUTE`. A note lasts as long as you hold it. Turn PRESS and PLACE while it does, as a player leans in or moves along the string.
+{{engine:BOW}}
+
 ### GRAIN
 Up to eight tiny pieces of one sample sound at once. Start with a long SIZE and a high DENSITY for a pad, or turn both down for a stutter.
 {{engine:GRAIN}}

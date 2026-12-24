@@ -28,7 +28,7 @@ Stock still has things Folly doesn't: a six-band master EQ, and ten LFOs where F
 
 | What | Before | Folly | How, and where it's proven |
 | --- | --- | --- | --- |
-| Engines | Stock: ten layers, each a sample or one of ten synth engines. Nemesis: seven parts, each its CATHODE synth or a sampler | Ten lanes, each with its own sound: drum, metal, FM, struck objects, strings, the PRISM synth, grains, or samples | Each engine is a file and a row in a list. PRISM grew until it could replace CATHODE (code) |
+| Engines | Stock: ten layers, each a sample or one of ten synth engines. Nemesis: seven parts, each its CATHODE synth or a sampler | Ten lanes, each with its own sound: drum, metal, FM, struck objects, plucked and bowed strings, the PRISM synth, grains, or samples | Each engine is a file and a row in a list. PRISM grew until it could replace CATHODE (code) |
 | Effects | Stock: two slots from nine types, two filters and a reverb. Nemesis: delay, reverb, chorus, compressor, amp | Three effects of its own on each lane, from eight: delay, room, chorus, crush, amp, phaser, stutter, resonator. For the whole mix six delays and five reverbs to choose from, ducking, a limiter and one PUNCH knob | An effect is a file and a row in a list. One shared delay and reverb run at a time, so choice there costs almost no time (board) |
 | Swapping a sound | Early Folly: up to 26 dB louder or quieter. Snares ran 13 to 14 dB apart in a song | Snares within 2 to 3 dB, kicks within 2, toms about 1 | Each preset plays a two-bar phrase through the whole instrument, and is levelled to its role (computer, PRs 672, 834) |
 | Swapping a kit | Early Folly: 2.0 dB under to 1.5 dB over the middle kit | Within 0.4 dB, averaged over all 24 Starters | Ten levels move together, so a kit keeps its own balance (computer, PR 1169) |
@@ -69,9 +69,9 @@ All of these were played by a script on the real panel code. It finds dead ends 
 
 |  | Stock | Nemesis | Folly |
 | --- | --- | --- | --- |
-| Songs to start from | Five projects on its card | Three | 31 Starters in six packs, and a demo |
+| Songs to start from | Five projects on its card | Three | 32 Starters in six packs, and a demo |
 | Kits | Five on its card | Not counted | 56: 15 built in, 41 on the card |
-| Sounds | 2,500 samples on its card | 200 presets | 486 preset files on the card, and 420 samples in eight packs, all free to share |
+| Sounds | 2,500 samples on its card | 200 presets | 510 preset files on the card, and 420 samples in eight packs, all free to share |
 | Ready-made parts | Seven fill types | Euclid rhythms | 120 phrases, and 43 cards to play over a song |
 
 The rule that keeps it honest: a feature ships with the sounds that show it, and a check lists any that doesn't.

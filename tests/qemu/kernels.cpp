@@ -1599,12 +1599,10 @@ const Kernel kKernels[] = {
     {"engine.modal.bend", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "BELL")); }, [] { lane.bendBlock(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "TOM")); }, [] { lane.block(); }},
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::presetValues(engines::string::kDesc, "PIPE")); }, [] { lane.block(); }},
-#if DBOY_BOW
     {"engine.bow", [] { lane.prepare(engines::bow::kDesc, engines::presetValues(engines::bow::kDesc, "CELLO")); }, [] { lane.block(); }},
     // a note from silence every block, the lowest the lines hold: what seven lanes that start together pay seven times
     {"engine.bow.start", [] { lane.prepare(engines::bow::kDesc, engines::presetValues(engines::bow::kDesc, "CELLO")); },
      [] { for (unsigned char& b : lane.voice) b = 0; lane.blocks = 0; lane.block(-12); }},
-#endif
     {"engine.grain", [] { grainPrepare(false); }, [] { lane.block(); }},
     {"engine.grain.shed", [] { grainPrepare(true); }, [] { lane.block(); }},
     {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "SAW BASS")); }, [] { lane.block(); }},

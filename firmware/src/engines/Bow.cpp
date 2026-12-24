@@ -3,8 +3,6 @@
 // saturating cubic; a one-pole at the end of the string for its losses, whose delay comes off the length so the pitch holds.
 #include "engines/Bow.h"
 
-#if DBOY_BOW
-
 #include <math.h>
 #include <string.h>
 
@@ -548,4 +546,3 @@ const EngineDesc kDesc = {
 }  // namespace bow
 }  // namespace engines
 
-#endif

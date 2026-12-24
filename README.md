@@ -34,12 +34,12 @@ This is the mix. Each lane is a hill, and the one you picked stands in front. PA
 
 | You can | How |
 |---|---|
-| **Find a sound** | Eight engines, from drums and struck metal to grains and samples. 486 presets, 420 samples. |
+| **Find a sound** | Nine engines, from drums and struck metal to bowed strings, grains and samples. 510 presets, 420 samples. |
 | **Bend it** | Three effects on a lane, then an echo and a room for all ten. |
 | **Wreck it** | Hold TEMP and turn a few knobs. Let go, and you are home on the beat. |
 | **Keep an accident** | PRINT turns what a lane just played into steps. |
 | **Play a card** | 43 of them. Each changes one rule of the song, and lifts off again. |
-| **Start from something** | 31 Starters: unfinished songs, each with a kit, chords and cards. |
+| **Start from something** | 32 Starters: unfinished songs, each with a kit, chords and cards. |
 | **Change your mind** | Undo, up to 256 moves back. |
 | **Take it with you** | One WAV, a stem for each lane, or MIDI. |
 
