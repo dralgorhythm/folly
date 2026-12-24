@@ -321,7 +321,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (ui.onFinds() && !ui.knocking()) { findLamp(cv, ui, li, lanes0 + kPitch / 2 + li * kPitch, y0 + kPillH / 2, acc); continue; }
 #endif
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
-        if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], 0x100d0a, 41), 255, 4);
+        if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], kScreenBg, 41), 255, 4);
         laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
         for (int s = 0; s < cap::kSendSlots; ++s) {   // thrown: its echoes trail off, over the mark into slot A, under it into slot B
             if (!(f.thrown[s] >> li & 1)) continue;
@@ -385,7 +385,23 @@ const Backdrop* page::byNight(const Backdrop* bd) {
     constexpr float kLeft = 100.0f, kDark = 45.0f;   // of 256: how much of a colour is left; less of a picture that is pale by day
     const float light = (float)sum / (float)(n ? n : 1);
     const int left = jr(light > kDark ? kLeft * sqrtf(kDark / light) : kLeft);
-    for (uint16_t& c : night.pal) c = (uint16_t)(((c >> 11) * left >> 8) << 11 | ((c >> 5 & 63) * left >> 8) << 5 | ((c & 31) * left >> 8));
+    for (uint16_t& c : night.pal) c = (uint16_t)((((c >> 11) * left + 128) >> 8) << 11 | ((c >> 5 & 63) * left >> 8) << 5 | (((c & 31) * left + 128) >> 8));   // (red and blue rounded, green cut: the other way a dark colour turns green)
+    return &night;
+}
+
+// Our own shore late at night, under the pages that are the player's own and no scene's: HOME, the cards, the song, the sounds, HARMONY. The knock's
+// picture (tools/art/evening.py) in sixteen colours of its own: only outlines are left of what is near, so words and rows read as on a plain ground.
+static const Backdrop* shoreByNight() {
+    static Backdrop night;
+    const Backdrop* const bd = views::backdropOf(core::unit::Evening);
+    if (!bd) return nullptr;
+    const uint32_t hash = bd->hash * 16777619u + 3u;
+    if (night.hash == hash) return &night;
+    static constexpr uint32_t kNight[kBackdropColours] = {0x060818, 0x080a1a, 0x0a0c20, 0x0a0c20, 0x0d1028, 0x0c1328, 0x131534, 0x11142e,
+                                                          0x0f182f, 0x1a1836, 0x241d3c, 0x1b1936, 0x1c2240, 0x2e2340, 0x3a2a40, 0x46323f};   // dark to light, as the file has them
+    night = *bd;
+    night.hash = hash;
+    for (int i = 0; i < kBackdropColours; ++i) night.pal[i] = rgb565(kNight[i]);
     return &night;
 }
 
@@ -410,7 +426,8 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
         const Backdrop* const world = ui.lane().source == SRC_WORLD && ui.face() == SourceMode::SOURCE ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;
         return world ? byNight(world) : views::backdropOf(core::unit::Transport);   // the stones' meadow: a lane that plays by itself, and NOTES
     }
-    if (ui.mode() != Mode::Sound) return nullptr;
+    if (ui.mode() == Mode::Step) return nullptr;
+    if (ui.mode() != Mode::Sound) return shoreByNight();
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
     const Backdrop* const bd = views::backdropOf(engine);
     if (engine == core::unit::Sampler && samplerScene(ui.page())) return bd;

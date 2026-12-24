@@ -36,7 +36,7 @@ static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     int own[kSounds];
     for (int k = 0; k < kSounds; ++k) own[k] = !samplerOf(pj, k) && ui.browseLoaded(k) >= 0 && ui.browseOn(k, ui.browseLoaded(k)) ? ui.browseLoaded(k) : -1;
 
-    static constexpr uint32_t kGround[] = {0x181410, 0x211c18, 0x292421};   // it lightens to the right, as the sounds do (each a step the panel has)
+    static constexpr uint32_t kGround[] = {0x101228, 0x181a36, 0x202244};   // it lightens to the right, as the sounds do (each a step the panel has)
     constexpr int kShades = sizeof kGround / sizeof *kGround;
     for (int k = 0; k < kShades; ++k) cv.fill(kFieldX + kFieldW * k / kShades, kFieldY, kFieldW - kFieldW * k / kShades, kFieldH, kGround[k]);
     cv.text(F::kMono400_16, kFieldX - 10, kFieldY, "LONG", kDim, Align::Right);
