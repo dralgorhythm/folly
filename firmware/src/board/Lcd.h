@@ -27,7 +27,7 @@ class Lcd {
     // A frame over several main-loop passes: start() takes its signatures, each resume() sends whole strips until budgetUs is spent (at
     // least one strip a pass; 0 = no limit) and says whether the frame is out. The canvas must stay as it is until then. A start() over a
     // frame not yet out sends every tile of the new one.
-    // A frame that takes longer ends after pictureUs (0 = never) with the rest still owed(): draw the next one at once, which goes on where this one
+    // A frame that takes longer, by the clock from its drawing() on, ends before the strip that would not fit in pictureUs (0 = never), with the rest still owed(): draw the next one at once, which goes on where this one
     // ended and sends what is owed along with what changed meanwhile. Its first kFirstStrips (the top knobs and the Worlds' names under them) and one
     // more always go, so a knob turned meanwhile is seen in the next picture, not after it all. Over a new base() (another World's backdrop) nearly every
     // tile goes, 75 to 99 ms on the board; over the same one a knob that recolours a whole scene takes up to 45, by estimate (#1100).
@@ -69,6 +69,8 @@ class Lcd {
     uint32_t hash_[kStrips][kTilesX];             // each tile's pixels, as last sent
     uint32_t dirty_[kStrips] = {};                // the tiles (bit tx) still to look at: their signature moved in the frame in progress, or in one before that left them owed
     uint32_t begunMs_ = 0;                        // when begin() was called
+    uint32_t begun_ = 0;                          // when the frame in progress was begun, or its drawing() (ticks)
+    uint32_t strip1_ = 0;                         // how long its last strip took (ticks)
     const gfx::Canvas* frame_ = nullptr;          // the frame in progress
     int strip_ = 0;                               // how many of its strips are done
     uint32_t drawingAt_ = 0;                      // drawing(): when (ticks)

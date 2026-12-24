@@ -183,6 +183,8 @@ void Lcd::start(const gfx::Canvas& frame) {
     drawing_ = false;
     listT_ = now - t0;
     if (!owed()) { since_ = t0; from_ = 0; }
+    begun_ = t0;
+    strip1_ = 0;
     if (frame_) first_ = true;   // the last frame is not all out: what the panel shows is a mix, so all of this one goes
     frame_ = &frame;
     strip_ = 0;
@@ -214,7 +216,7 @@ bool Lcd::resume(uint32_t budgetUs) {
     if (!frame_) return true;
     constexpr int kRest = kStrips - kFirstStrips;
     const uint32_t t0 = ticks();
-    const auto over = [&] { return pictureUs && budgetUs && !first_ && ticksToUs(spent_ + (ticks() - t0)) >= pictureUs; };
+    const auto over = [&] { return pictureUs && budgetUs && !first_ && ticksToUs(ticks() - begun_ + strip1_) >= pictureUs; };
     bool cut = false;
     do {
         const int s = strip_ < kFirstStrips ? strip_ : kFirstStrips + (from_ + strip_ - kFirstStrips) % kRest;
@@ -272,6 +274,7 @@ bool Lcd::resume(uint32_t budgetUs) {
             ++sent_;
             px_ += (uint32_t)((bx1 - bx0) * (by1 - by0));
         }
+        strip1_ = ticks() - r0;
     } while (strip_ < kStrips && (budgetUs == 0 || ticksToUs(ticks() - t0) < budgetUs));
     const uint32_t pass = ticks() - t0;
     spent_ += pass;

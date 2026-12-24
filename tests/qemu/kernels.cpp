@@ -1136,6 +1136,18 @@ void passListRun() {
     gfx::drawScreen(cv, *holdUi);
     passLongest = (from - HoldClock::ticks()) & 0xFFFFFF;
 }
+// pass.home: the same for HOME, which draws every step of ten lanes, in that song with its Grounds full of locks.
+void passHomeRun() {
+    alignas(8) static uint8_t arena[gfx::kFrameArenaBytes] __attribute__((section(".sdram")));
+    gfx::Canvas cv(arena, sizeof arena);
+    holdUi->keyDown(app::Key::Lane);
+    holdUi->keyUp(app::Key::Lane);
+    holdUi->settle();
+    gfx::drawScreen(cv, *holdUi);
+    const uint32_t from = HoldClock::ticks();
+    gfx::drawScreen(cv, *holdUi);
+    passLongest = holdUi->mode() == app::Mode::Play ? (from - HoldClock::ticks()) & 0xFFFFFF : 0xFFFFFF;   // (another page measured something else)
+}
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 
 // The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
@@ -1515,6 +1527,7 @@ const Kernel kKernels[] = {
     {"hold.pedal", holdPedalPrepare, holdPedalRun, 1, true, 0, &holdLongest},   // (hold.longest's song, on the same panel)
     {"pass.pedal", [] {}, passPedalRun, 1, true, 0, &passLongest},   // (that song and that hold)
     {"pass.list", [] {}, passListRun, 1, true, 0, &passLongest},
+    {"pass.home", [] {}, passHomeRun, 1, true, 0, &passLongest},
     {"stress.retune", retunePrepare, retuneBlock, kStressRuns, true, kWarm, &retuneTook},
     {"screen.page", pagePrepare, pageBlock, 1, true, 0, &pageTook},
     {"engine.compile", [] {}, [] { compileRun(false); }, 1, true, 0, &compileWorst},
