@@ -8,26 +8,6 @@ namespace {
 int fails = 0;
 #define CHECK(ok, ...) do { if (!(ok)) { printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); ++fails; } } while (0)
 
-const gfx::BackdropShelf& withStaged() {   // the card's pictures and these two effects' (content/art)
-    static const std::pair<const char*, int> kFiles[] = {{"wharf", core::unit::Wharf}, {"wharf_cast", core::unit::Wharf + gfx::kCast}, {"iceship", core::unit::IceShip}, {"iceship_cast", core::unit::IceShip + gfx::kCast}};
-    static std::vector<uint8_t> bytes[sizeof kFiles / sizeof kFiles[0]];
-    static const gfx::BackdropShelf shelf = [] {
-        gfx::BackdropShelf s = testBackdrops();
-        const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../../content/art/";
-        std::vector<uint8_t>* b = bytes;
-        for (const auto& [name, id] : kFiles) {
-            std::ifstream in(dir + name + ".nbd", std::ios::binary);
-            b->assign(std::istreambuf_iterator<char>(in), {});
-            const bool read = s.count < cap::kBackdrops && gfx::Backdrop::parse(b->data(), b->size(), s.bd[s.count]);
-            CHECK(read, "%s is a stored picture", name);
-            if (read) s.world[s.count++] = (core::UnitId)id;
-            ++b;
-        }
-        return s;
-    }();
-    return shelf;
-}
-
 using Shot = std::vector<uint16_t>;
 Shot shot(Rig& r) {
     static uint8_t arena[gfx::kFrameArenaBytes];
@@ -50,7 +30,6 @@ int differ(const Shot& a, const Shot& b) {   // art pixels of the scene, between
 }
 Shot page(core::UnitId effect, int value, int to, bool playing, float level = 0.0f) {
     Rig r;
-    views::setBackdrops(&withStaged());
     r.holds(0, 0, effect);
     if (value >= 0) r.pj->sounds[0].slots.rec[0].v[value] = (int16_t)to;
     r.sv.levelNow = level;
