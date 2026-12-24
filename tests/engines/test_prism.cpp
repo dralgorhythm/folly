@@ -958,6 +958,22 @@ static void testCuts() {
         }
 }
 
+// ADDITIVE works a low note out every second or fourth sample and runs ahead by a few: a bend that jumps over a limit lands without a click.
+static void testAdditiveJump() {
+    std::vector<int16_t> v = plain(prism::kAdditive);
+    v[prism::SHAPE] = 300; v[prism::TIMBRE] = 700; v[prism::CUTOFF] = 1000;
+    enginehost::Lane L(prism::kDesc, v.data());
+    strikeEv(L, 110, 60, 0xffff);
+    std::vector<float> x(32000, 0.0f);
+    for (int i = 0; i < (int)x.size(); i += 32) {
+        L.mod.bend = (i / 1600) & 1 ? 1.0f : 0.0f;   // an octave, 20 times a second
+        L.render(x.data() + i, 32);
+    }
+    float step = 0;
+    for (size_t i = 200; i < x.size(); ++i) step = std::fmax(step, std::fabs(x[i] - x[i - 1]));
+    CHECK_IN(step / peakOf(x), 0, 0.45, "ADDITIVE, the largest step under a bend that jumps, over the peak");
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -976,6 +992,7 @@ int main() {
     testShedUnderANote();
     testModelUnderANote();
     testCuts();
+    testAdditiveJump();
     testOsc2();
     testCharacter();
     testBank();
