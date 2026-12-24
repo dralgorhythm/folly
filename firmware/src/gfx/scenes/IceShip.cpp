@@ -139,17 +139,13 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
         for (int x = 0; x < kAcross; ++x) lo[x] = hi[x], hi[x] = topOf(i + 1, x);
         cv.columns(0, lo, hi, pick, kAcross, kLayers[i].c, 0, kPx);
     }
-    // what lands runs along its edge to where it sets off again, and throws up a little ice
+    // what lands throws up a little ice
     const float landed = (float)moves.past[0] - crossMs;
-    if (landed > 0.0f && landed < backMs && s.echo > 0.02f) {
-        const int x = nearest(between((float)kBow, landing, landed / backMs));
-        cv.fill((x - 5) * kPx, nearest(edgeAt(x) + up) * kPx, 10 * kPx, 2 * kPx, mix(lane, kWhite, 150), alphaOf(s.wet * s.echo + 0.2f));
-    }
     if (landed > 0.0f && landed < 550.0f)
         for (int i = 0; i < 18; ++i) {   // count-ok: chips
-            const float q = (float)(i * 158 % 256) * (1.0f / 256.0f), r = (float)(i * 95 % 256) * (1.0f / 256.0f), t = landed * 0.001f;
-            const float y = (float)kOurs + up - (95.0f + 120.0f * r) * t * (0.4f + 0.6f * s.wet) + 330.0f * t * t;
-            if (y < (float)kOurs + up + 4.0f) cv.fill(nearest(((float)kBow + (i & 1 ? 36.0f : -44.0f) * s.width + (q - 0.5f) * 190.0f * t) * kPx), nearest(y * kPx), (1 + (i % 3 == 0)) * kPx, (1 + (i % 3 == 0)) * kPx, i % 3 ? kWhite : mix(lane, kWhite, 130), alphaOf(s.wet));
+            const float t = landed * 0.001f, y = (float)kOurs + up - (float)(48 + i * 47 % 64) * t * (0.4f + 0.6f * s.wet) * 1.8f + 330.0f * t * t;   // count-ok: art pixels a second
+            const int big = (1 + (i % 3 == 0)) * kPx;
+            if (y < (float)kOurs + up + 4.0f) cv.fill(nearest(((float)kBow + (i & 1 ? 36.0f : -44.0f) * s.width + (float)(i * 79 % 190 - 95) * t) * kPx), nearest(y * kPx), big, big, i % 3 ? kWhite : lane, alphaOf(s.wet));
         }
     const Figure& seal = kSeal[ringing(moves, 60.0f, 260.0f) > 0.45f];
     cv.figure(226 * kPx, nearest((117.0f + up) * kPx), seal.w, seal.h, *cast, seal.x, seal.y, 0, 0);
