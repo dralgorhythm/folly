@@ -64,7 +64,7 @@ A floor is free room that no pull request may use (LEDGER). DTCMRAM's free part 
 samples' 15,360 KB.
 
 The songs are their first 4.4 seconds, on the kits and samples of a full card. Played for 20 seconds, the seven of K12's comparison below moved by at most half a point on the mean and
-seven on the dearest block, but the demo, which starts nearly empty, goes from 16 to 20% and from 36 to 46.
+eight on the dearest block, but the demo, which starts nearly empty, goes from 16 to 20% and from 36 to 46 in half a minute.
 
 *Could be added* is what would fit in every block before one is late or the sound takes 75% of the processor. Today less fits unnoticed: until `DBOY_AHEAD_LOAD` is on, the
 load control acts when one block reaches 90%, so take the dearest block from 90 as well, and the smaller of the two is the room. The last columns are the shares of the mean.
@@ -94,7 +94,7 @@ Sound is made one block ahead (`DBOY_AUDIO_AHEAD`, on in every build since #1491
 - `behind_us_max` is how far it borrowed; under 1,451 us it was paid back.
 - A block over 100% does no harm by itself. Several in a row do, and so does a high mean: the screen lives on what the sound leaves.
 - The load control still acts on the old lines, in time or not: at 85% on average it takes something away, at 90% in one block it acts at once
-  (`cost/Governor.h`). `DBOY_AHEAD_LOAD` lets it use the spare block, and waits for a card.
+  (`cost/Governor.h`). `DBOY_AHEAD_LOAD` lets it use the spare block: no late block on K12, but one stretch over its limit, so it is off and waits for the next card (#1610).
 - **Older notes say a block is late from 93%, or from 180,000 instructions.** That was right up to card K10, and still is for a build with `DBOY_AUDIO_AHEAD=OFF`.
 
 What a card must show is in the limits table of `docs/BOARD_TESTING.md`.
