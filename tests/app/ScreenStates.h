@@ -107,6 +107,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
         {"finds_beach", core::unit::FindsBeach, DBOY_FINDS}, {"finds_village", core::unit::FindsVillage, DBOY_FINDS},
         {"finds_woods", core::unit::FindsWoods, DBOY_FINDS}, {"finds_lake", core::unit::FindsLake, DBOY_FINDS},
         {"wharf", core::unit::Wharf, DBOY_BAD_LINE}, {"iceship", core::unit::IceShip, DBOY_ICE}, {"bow", core::unit::Bow, DBOY_BOW},
+        {"switchyard", core::unit::Switchyard, DBOY_RIDE},
     };
     for (const Staged& p : kStaged)
         for (const bool cast : {false, true}) {

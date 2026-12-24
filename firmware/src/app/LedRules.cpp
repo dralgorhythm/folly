@@ -56,6 +56,14 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     else
         for (int k = 0; v.findsFace && k < kFindsAPlace; ++k) v.finds |= (uint16_t)(ui.finds().found(first + k) << k);
 #endif
+#if DBOY_RIDE
+    if (ui.handsOn() >= 0 && !ui.shift()) {   // (nine dots held: they pick a lane)
+        worlds::SlotView w;
+        int slot;
+        uint8_t channel;
+        if (ui.worldView(w, slot, channel)) { v.world = true; v.worldKeys = worlds::lights(w); }
+    }
+#endif
     v.cards = ui.project().hand;
     for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
     v.fx = ui.fxHeld();
@@ -69,7 +77,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
         for (int l = 0; l < cap::kLanes; ++l)
             if (lanePlaysOn(pj, pj.grounds[g], l)) { v.filled |= (uint16_t)(1u << g); break; }
     v.pickLane = v.stepGrid && !ui.lockOpen() && ui.shift();
-    v.notes = v.stepGrid && !ui.lockOpen() && ui.noteLane();
+    v.notes = v.stepGrid && !ui.lockOpen() && ui.noteKeys();
     if (v.notes && v.len > 0) {
         const int at = v.laneStep >= 0 ? v.laneStep : v.cursor % v.len;
         const StepCore& st = stepAt(*v.ground, v.sel, at);
@@ -102,6 +110,7 @@ static uint16_t stepKeys(const LedView& v, bool cursor) {
 
 static uint16_t gridKeys(const LedView& v) {
     uint16_t bits = stepKeys(v, true);
+    if (DBOY_HOUSE) return bits;                                              // (its arrows go on, not the keys)
     if (v.stepPage > 0) bits |= 1u << kStepKeys;                              // a page before
     if ((v.stepPage + 1) * kStepKeys < v.len) bits |= 1u << (kStepKeys + 1);   // and after
     return bits;
@@ -178,6 +187,10 @@ static bool asksTable(const LedView& v) { return v.tableFace; }
 static bool asksFinds(const LedView& v) { return v.findsFace; }
 static uint16_t findKeys(const LedView& v) { return v.finds; }
 #endif
+#if DBOY_RIDE
+static bool asksWorld(const LedView& v) { return v.world; }
+static uint16_t worldKeys(const LedView& v) { return v.worldKeys; }
+#endif
 static bool asksPick(const LedView& v) { return v.pickLane; }
 static bool asksNotes(const LedView& v) { return v.notes; }
 static bool asksMovers(const LedView& v) { return v.movers; }
@@ -200,6 +213,9 @@ static const LedRow kLedRows[] = {
     {"WHICH CARDS", asksTable, handKeys},
 #if DBOY_FINDS
     {"WHICH ARE FOUND", asksFinds, findKeys},
+#endif
+#if DBOY_RIDE
+    {"WHAT THE WORLD SAYS", asksWorld, worldKeys},
 #endif
     {"WHICH LANE", asksPick, laneLights},
     {"WHICH NOTE", asksNotes, noteKeys},
