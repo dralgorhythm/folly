@@ -124,7 +124,7 @@ void clod(gfx::Canvas& c, int x, int y, int size, int alpha = 255, uint32_t col 
 // The sun: one day a cycle, up on the left and down on the right, faint at both ends, so the loop's end is a sunset and never a jump back.
 void sun(gfx::Canvas& c, int cycle) {
     constexpr int kFrom = 200, kFar = 520, kLow = 196, kHigh = 62, kDawn = 65536 / 16;
-    const int t = cycle >> 4, x = kFrom + (kFar * t >> 12), y = kLow - (int)(4LL * kHigh * t * (4096 - t) >> 24);
+    const int t = cycle >> 4, x = kFrom + (kFar * t >> 12), y = kLow - (kHigh * 4 * t * (4096 - t) >> 24);
     const int edge = cycle < 32768 ? cycle : 65535 - cycle, lit = edge >= kDawn ? 255 : edge * 255 / kDawn;
     A::disc(c, x, y, 39, 0xf8c070, 46 * lit / 255, true);
     A::disc(c, x, y, 30, 0xfad890, 110 * lit / 255, true);
@@ -155,7 +155,7 @@ void rope(gfx::Canvas& c, const Stake& a, const Stake& b, int slack) {   // from
         const int hang = tall * (kTautRope + slack * (kLooseRope - kTautRope) / 256) / 256 * at * (256 - at) >> 14;   // of 256 at most in the middle
         ground[i] = (int16_t)A::snap(foot);
         ys[i] = (int16_t)A::snap(foot - (hang < tall ? tall - hang : 0) + thick);
-        twist[i] = (int16_t)(ys[i] - (i / A::kPx % 3 ? thick - A::kPx : 0));   // (a thin one is all light)
+        twist[i] = (int16_t)(ys[i] - (i % (3 * A::kPx) < A::kPx ? 0 : thick - A::kPx));   // (a thin one is all light)
     }
     c.curve(xa, ground, n, A::kPx, kRopeShade);
     c.curve(xa, ys, n, thick, kEdge);
@@ -202,7 +202,7 @@ void hopper(gfx::Canvas& c, int x, int fall, int y, uint32_t sand) {
     c.fill(x - 9, 99, 3, 12, 0xc8845a);
     c.fill(x - 6, 114, 12, 6, 0x2c1418);
     if (fall <= 0) { c.fill(x - 9, 96, 18, 3, sand); if (sand != kGrainC) c.fill(x - 9, 99, 18, 12, sand); return; }   // heaped, waiting
-    const int at = kHopperY + (int)((int64_t)(y - kHopperY) * fall * fall >> 16);   // it gathers speed
+    const int at = kHopperY + ((y - kHopperY) * fall * fall >> 16);   // it gathers speed
     const int tail = at - kHopperY < 48 ? at - kHopperY : 48;
     c.fill(x - 1, at - tail, 3, tail, sand, 130);
     clod(c, x, at, 12, 255, sand);
@@ -213,7 +213,9 @@ void hopper(gfx::Canvas& c, int x, int fall, int y, uint32_t sand) {
 // is next. There it drops.
 int ropeSlack(const State& s, const FaceIn& in) {
     constexpr int kPull = 14, kDrop = 16;   // ticks
-    const int pour = (int)(pourQ8(in.knobs[kPour]) * (uint32_t)(holdBars(in.knobs[kHold]) * cap::kStepsPerBar - 4) >> 8), full = pour < 1 ? 1 : pour;
+    const int bars = holdBars(in.knobs[kHold]);
+    if (!bars) return kNoRope;
+    const int pour = (int)pourQ8(in.knobs[kPour]) * (bars * cap::kStepsPerBar - 4) >> 8, full = pour < 1 ? 1 : pour;   // the grains of a phrase, a beat short of it
     int grains = s.load << 8;   // Q8
     if (s.load && s.dropAge < kPull) {   // this grain's pull: past where it stays, and back
         const int t = s.dropAge * 256 / kPull;
@@ -234,7 +236,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const auto cellR = [&](uint8_t cell) { const int r = cell / kSide; return lo + (r < n ? r : n / 2); };
     const auto cellC = [&](uint8_t cell) { const int x = cell % kSide; return lo + (x < n ? x : n / 2); };
     sun(c, in.cycle);
-    const int slack = holdBars(in.knobs[kHold]) ? ropeSlack(s, in) : kNoRope;
+    const int slack = ropeSlack(s, in);
     fence(c, lo, n, slack, false);
 
     // the ground: a print where a cell is empty, lit where the avalanche has been, and one where the next grain will land
