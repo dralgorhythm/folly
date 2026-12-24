@@ -85,7 +85,7 @@ void draw(Canvas& cv, const Backdrop& cast, const Figure& f, int x, int y, uint3
 }
 
 // A part of her, by its joint
-void hang(Canvas& cv, const Backdrop& cast, const Figure& f, float x, float y, Dot at) { draw(cv, cast, f, nearest(at.x / kPx - x) * kPx, nearest(at.y / kPx - y) * kPx, kWool, kLitWool); }
+void hang(Canvas& cv, const Backdrop& cast, const Figure& f, float x, float y, Dot at, uint32_t wool = kWool, uint32_t lit = kLitWool) { draw(cv, cast, f, nearest(at.x / kPx - x) * kPx, nearest(at.y / kPx - y) * kPx, wool, lit); }
 // Her upper half, bent to any lean between the painted ones: each row goes over by whole art pixels, none at the seat, most at the head, which goes over in one piece. `more`: radians
 // from the painted lean to this one
 void bent(Canvas& cv, const Backdrop& cast, const Part& p, Dot at, float more) {
@@ -112,11 +112,11 @@ Hold hold(const Arm (&arms)[N], Dot shoulder, Dot about, Dot want, float slides)
     const Dot own{shoulder.x + best->handX * kPx, shoulder.y + best->handY * kPx};
     return {best, {own.x + within(want.x - own.x, slides * kPx), own.y + within(want.y - own.y, slides * kPx)}};
 }
-void draw(Canvas& cv, const Backdrop& cast, const Hold& h) { hang(cv, cast, h.arm->f, h.arm->x + h.arm->handX, h.arm->y + h.arm->handY, h.hand); }
+void draw(Canvas& cv, const Backdrop& cast, const Hold& h, uint32_t wool = kWool, uint32_t lit = kLitWool) { hang(cv, cast, h.arm->f, h.arm->x + h.arm->handX, h.arm->y + h.arm->handY, h.hand, wool, lit); }
 // ... only its hand, for what the arm lies behind
 void fingers(Canvas& cv, const Backdrop& cast, const Hold& h) {
     const int x = nearest(h.arm->x + h.arm->handX) - 4, y = nearest(h.arm->y + h.arm->handY) - 4, top = y < 0 ? -y : 0;
-    hang(cv, cast, {(int16_t)(h.arm->f.x + x), (int16_t)(h.arm->f.y + y + top), 9, (int16_t)(6 - top)}, h.arm->x + h.arm->handX - (float)x, h.arm->y + h.arm->handY - (float)(y + top), h.hand);
+    hang(cv, cast, {(int16_t)(h.arm->f.x + x), (int16_t)(h.arm->f.y + y + top), 9, (int16_t)(5 - top)}, h.arm->x + h.arm->handX - (float)x, h.arm->y + h.arm->handY - (float)(y + top), h.hand);
 }
 
 // The curtain: ATTACK, DECAY, SUSTAIN and RELEASE. It hangs at both sides of the window and is lifted between them, as loud as the note is there. Its
@@ -260,7 +260,7 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         if (dropped < 0.1f) moved();
     } else {
         const bool flute = hand == bw::kFlute;
-        const float angle = (flute ? 0.24f - 0.45f * place : 1.0f - 0.6f * place) + 0.15f * press + 0.05f * spring + (0.1f + 0.2f * give) * (1.0f - ready), n = (flute ? 174.0f : 159.0f) * (0.75f + 0.4f * size), wide = 0.75f + 0.4f * size;
+        const float angle = (flute ? 0.24f - 0.38f * place : 1.0f - 0.6f * place) + 0.15f * press + 0.05f * spring + (0.1f + 0.2f * give) * (1.0f - ready), n = (flute ? 174.0f : 159.0f) * (0.75f + 0.4f * size), wide = 0.75f + 0.4f * size;
         way = {cosf(angle), sinf(angle)};
         const Dot chest{lips.x + 3.0f, lips.y + 12.0f};   // where it waits in a rest, still in both hands; as the instrument is changed it goes to her lap in one
         const bool plays = dropped < 0.3f;
@@ -270,7 +270,7 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const Dot held = off(a, way, 39.0f - 6.0f * tune), second = off(off(a, way, 66.0f - 6.0f * tune), across, -3.0f * m.stroke);
         stop = off(second, way, 0.4f * at);
         const Hold far = plays ? hold(kFarPipe, farther, held, held, 4.0f) : inLap, close = plays ? hold(kNearPipe, nearer, second, stop, 4.0f) : Hold{kBows, idle};
-        draw(cv, cast, far);
+        draw(cv, cast, far, 0x286468, 0x347c7c);   // in the shade of the near one, or two sleeves read as one
         her();
         const uint32_t dark = mix(0x30141c, wood, 120);
         limb(cv, off(a, way, 12.0f), end, flute ? 5.0f * wide : 4.0f, (flute ? 5.4f : 7.0f) * wide, dark);
