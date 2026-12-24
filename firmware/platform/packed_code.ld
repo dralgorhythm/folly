@@ -90,3 +90,7 @@
                           .text._ZNK3app5Panel14laneHasContent* .text._ZNK3app5Panel7lockHas* .text._ZNK3app5Panel9shownLoop* .text._ZN3app9copyClean*
                           .text._ZZN3app9copyClean*)
     */src/codec/Dac.cpp.*(.text._ZN3Dac10initialize* .text._ZN3Dac10openLineIn*)
+    /* What plays a card's runs (DBOY_BOARD_SESSION; a player's build has none of it). Not SessionBench.cpp, which times the memories, nor Session.cpp, which is asked for the clock before the unpacking. */
+    */src/board/SessionParts.cpp.*(.text .text.* .rodata .rodata.*)
+    */src/board/SessionRunner.cpp.*(.text .text.* .rodata .rodata.*)
+    */src/board/SessionViews.cpp.*(.text .text.* .rodata .rodata.*)
