@@ -132,6 +132,15 @@ bool putFactoryKit(Project& pj, int id) {
 
 }  // namespace
 
+// How late a new song's lanes play, in ticks: the kick and hats hold the beat, the rest sit a touch behind it. LEAN on STEP undoes it.
+int8_t looseLean(Role r) {
+    switch (r) {
+        case Role::Snare: case Role::Chord: case Role::Lead: return 2;
+        case Role::Perc: case Role::Tom: case Role::Bass: return 1;
+        default: return 0;
+    }
+}
+
 void emptySong(Project& pj) {
     putFactoryKit(pj, kEmptySongKit);
     for (Ground& g : pj.grounds) {
@@ -140,6 +149,7 @@ void emptySong(Project& pj) {
             const Sound& s = pj.sounds[l];
             g.lanes[l].root = (uint8_t)homeRoot(s.role, s.engine, s.params, engines::paramsOf);
             g.lanes[l].energy = defaultResponse((Role)s.role);
+            g.lanes[l].lean = looseLean((Role)s.role);
         }
     }
     refreshIdle(pj);
