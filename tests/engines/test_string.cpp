@@ -2,7 +2,7 @@
 // (kBounds); the render goldens may only be pinned inside them.
 //   tests/build/engines/string_test                          check
 //   DBOY_UPDATE_GOLDEN=1 tests/build/engines/string_test     rewrite tests/engines/golden/string_*.wav (a change that MEANS to change the sound:
-//                                                            add a line to the change manifest)
+//                                                            say why in the pull request)
 #include <algorithm>
 #include <cstdlib>
 

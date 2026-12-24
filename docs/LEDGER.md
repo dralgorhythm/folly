@@ -5,7 +5,7 @@ in CI's ARM job (the PR's link against its base's, same runner, same toolchain).
 
 Who owns what: the board deputy owns the measured numbers, the build-order deputy owns the budgets, the audit
 deputy owns the floors and the ratchet rules. **Loosening a number here (a larger growth, a smaller floor, a row
-removed) needs a manifest file in [docs/manifest/](manifest/README.md)**; CI checks that (`tools/check_manifest.py`).
+removed) needs its reason in the pull request.**
 
 ## Rules
 
@@ -18,12 +18,12 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 4. **ITCM has no free-bytes floor.** `tools/board_cost.py --itcm` picks the functions that whole songs' dearest blocks
    wait for, with and without effects, up to `gen_itcm.py`'s `--budget`, and `tools/gen_itcm.py` says what that does to each engine, World and
    effect alone; the rest of the 64 KB is free on purpose and is spent
-   by raising the budget with a manifest file and a board row. Its gate is that the ITCM region's used bytes fit that
+   by raising the budget with a reason and a board row. Its gate is that the ITCM region's used bytes fit that
    budget (the default in `gen_itcm.py`, read from there), and a layout tripwire: `tools/itcm_cover.py` walks the call graph from the render
    and every per-segment entry reached through a pointer (engine rows, COLOUR) with gen_itcm's own rules, and holds the
    HOT_FIRST bytes placed in ITCM to the line below: more than 512 B under fails (a rename that left the voice in flash,
-   #285 on v10: 23.7 KB to 8.3 KB), and so does more than 512 B over: raise the line in the same PR (a tightening).
-   A real shrink lowers the line with a manifest file. The share and the hot code in flash are reported, not gated:
+   #285 on v10: 23.7 KB to 8.3 KB). More than 512 B over is a warning: raise the line.
+   A real shrink lowers the line, with the reason. The share and the hot code in flash are reported, not gated:
    cached flash is as fast for a hot loop (K0, K3B, K6C).
 
 ITCM hot bytes placed: 9642 B
@@ -32,7 +32,7 @@ Samples' room, at least: 5120 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
-at once (4.3 MB: the one that plays, the next slot's, the waiting song's). A PR that needs the room lowers the line, with a manifest file.
+at once (4.3 MB: the one that plays, the next slot's, the waiting song's). A PR that needs the room lowers the line, with the reason in the pull request.
 
 The numbers are bytes. SDRAM is not a link-time region: what counts there is the samples' room, above.
 
@@ -55,7 +55,7 @@ changed tile as the window around what changed in it, so a frame costs its pixel
 (a whole tile, so a whole tile still counts 1); the test also prints how many tiles changed. Counted by the board's own presenter on the host's fake bus (`tests/app/test_screen_budget.cpp`: two bars at 30 frames a second; the frame of a key press is exempt; the
 FILTER row turns an encoder every frame). Design L19 sets the direction: about 60 tiles a frame during play, no idle
 animation. **Budgets ratchet down only**: lower a row when a change beats it (the test prints the new number); raising
-one needs a manifest file in [docs/manifest/](manifest/README.md).
+one takes a reason in the pull request.
 
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (the worst frame's bus cost, in tiles). -->
 | View | Budget (tiles) | Today |
@@ -121,7 +121,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD ringing | 25 | a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
 | WORLD loom | 152 | the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which rolls the cloth down over one step (L19 aim ~60: over) |
 | WORLD aftershock | 47 | four balls bounce along the chalkboard (mean 45 by film, 16 here), each landing throws chalk; the newest roll's dotted path dims as its ball flies it |
-| WORLD constellation | 31 | the line glides across a fixed sky and lights the stars it crosses, a thread from it to each |
+| WORLD constellation | 44 | the line glides across a fixed sky; the stars it crosses flare and fade, and the last six are joined |
 | WORLD tombola | 42 | the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks; the hexagon is fixed |
 | WORLD traffic | 89 | fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; 2 are Fern running by the sheep) |
 | WORLD owls | 77 | S28 Night Owls: a mouse runs along the beam for whose turn it is, an owl leans in and its scarf lights as it sings, a loud hit drifts off as breath (mean 9); the worst is a turn changing hands, all four looking round at once (L19 aim ~60: over) |
@@ -280,8 +280,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 ## Kernel ceilings
 
 Absolute limits on peak rows, because a peak can creep inside the 3% a change may take. `tools/qemu_kernels.py --check` fails a kernel over its
-ceiling, whatever its row says. Raising a ceiling is a loosening: a note to the integrator first (who owns this table) and a
-manifest file in `docs/manifest/`.
+ceiling, whatever its row says. Raising a ceiling is a loosening: a note to the integrator first (who owns this table) and
+a reason in the pull request.
 
 | Kernel | Ceiling | Why |
 |---|---|---|

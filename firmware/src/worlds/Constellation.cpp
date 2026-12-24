@@ -109,6 +109,7 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
     if (sky != s.sky || sps != s.sps) {   // keep the line's place, as a share of the cycle
         const uint32_t was = (uint32_t)sectors(s.sky < kSkies ? s.sky : 0) * (s.sps ? s.sps : 1), now = (uint32_t)sectors(sky) * sps;
         s.at = (uint16_t)((uint32_t)s.at * now / was);
+        if (sky != s.sky) s.nFigure = 0;   // (another sky's stars)
         s.sky = (uint8_t)sky;
         s.sps = (uint8_t)sps;
     }
@@ -140,6 +141,9 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
             if (out.n < out.cap) out.hits[out.n++] = WorldHit{(uint8_t)ch, velOf(best[ch]), valueOf(kStars[idx[ch]].colour), rankOf(best[ch], limit)};
             s.lit[ch] = idx[ch];
             s.age[ch] = 0;
+            for (int i = kFigure - 1; i > 0; --i) s.figure[i] = s.figure[i - 1];
+            s.figure[0] = idx[ch];
+            if (s.nFigure < kFigure) ++s.nFigure;
         }
         const uint16_t bar = (uint16_t)(in.tick / kTicksPerBar + 1);   // the transport bar, so each pass of a loop draws anew
         if (in.mischief && !s.meteorLeft && s.meteorBar != bar) {

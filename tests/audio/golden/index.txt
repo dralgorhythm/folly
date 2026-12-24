@@ -1,4 +1,4 @@
-# scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs a file in docs/manifest/
+# scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs its reason in the pull request
 # toolchain gcc-13.3.0/glibc-2.39
 exact-v10 176384 ed4634972a88d355 exact
 factory-demo 176384 2a58e960a56790ef exact

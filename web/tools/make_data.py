@@ -12,7 +12,7 @@ import glob, json, os, shutil, struct, subprocess, sys, tempfile, wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "web", "www", "data")
-FOLDERS = ("presets", "presets2", "engines", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism")
+FOLDERS = ("presets", "presets2", "engines", "synthwave", "techno", "synthpop", "trance", "ebm", "downtempo", "ambient", "voice", "prism")
 args = sys.argv[1:]
 def opt(name):
     return args[args.index(name) + 1] if name in args else None

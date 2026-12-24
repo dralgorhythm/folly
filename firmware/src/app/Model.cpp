@@ -12,6 +12,7 @@
 #include "core/Cold.h"
 #include "core/ParamDef.h"
 #include "engines/ColourParams.h"   // COLOUR's parameter indices (the enum only: the model links no engine code)
+#include "worlds/World.h"           // what a world answers a lane that rides it (its header only)
 
 #include <algorithm>
 #include <math.h>
@@ -39,7 +40,7 @@ uint32_t rideAsked(const LaneHead& h, uint32_t away) {
 }
 float riddenPlace(const LaneHead& h, float place, uint32_t away, int len) {
     const int whole = (int)place;
-    const uint32_t by = rideAsked(h, away);
+    const uint32_t by = rideAsked(h, away) & worlds::kRideStep;
     return by ? place + (float)((int)riddenPlace((uint32_t)whole, by, (uint32_t)len) - whole) : place;
 }
 #endif

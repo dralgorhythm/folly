@@ -132,7 +132,7 @@ void Sequencer::rideAgain(uint32_t nowMs) {
         const uint32_t with = 1u << li | followers_[li];
         if (lanes >> li & 1) {
             back |= with;
-            loopNext_[li] = kNowhere;
+            loopNext_[li] = kLate;
         }
         if (riders >> li & 1) ahead |= with;
     }

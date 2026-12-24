@@ -1,0 +1,55 @@
+{
+  "about": "SWITCHYARD's set (#1612): what goes to the content files when DBOY_RIDE goes on. Until then a build with the option on merges it (tools/staged_content.py)",
+  "phrases": [
+    {"id": 70, "name": "EIGHT DOORS", "kind": "arp", "pole": "Haunt", "for": "S33", "hits": "x.x..xx.X..xx.x.X.xx.x.xx.x.xxx.", "notes": [0, 2, 3, 2, 4, 1, 2, 3, 0, 2, 3, 4, 2, 5, 3, 4, 3, 1], "gate": 40, "micro": [0, 3, 1, 4, 0, 2, 1, 3]}
+  ],
+  "kits": [
+    {"name": "TROLLEY BELL", "group": "CLUB", "starter": "S33", "about": "a tram depot at midnight: a broken beat, a bell, a voice on the platform and a thumbed mbira, over a chapel organ and a low piano",
+     "fx": {"DELAY": {"MODEL": "TAPE", "MODE": "1/8.", "FEEDBACK": 35, "TONE": 2800, "LOW CUT": 300}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.6, "DAMP": 6000, "LOW CUT": 280}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 10, "RELEASE": 120, "MAKE-UP": 8, "MIX": 50, "DUCK REL": 140}},
+     "sounds": [
+       {"role": "kick", "sample": "VAULT DRUMS/Tape Techno Kick.wav", "colour": {"DRIFT": 100, "LOUD": 18}, "level": 47},
+       {"role": "snare", "sample": "BARN DRUMS/Hall Snare.wav", "colour": {"REVERB": 160, "DRIFT": 200, "LOUD": 20}, "level": 28},
+       {"role": "hat", "sample": "BARN DRUMS/Dust Hat.wav", "colour": {"DRIFT": 250, "LOUD": 24}, "level": -175},
+       {"role": "perc", "sample": "ATTIC RIDE/Cymbal Bell Two.wav", "colour": {"REVERB": 140, "DRIFT": 200, "LOUD": 18}, "level": -98},
+       {"role": "perc", "sample": "SHED VOX/Radio Stop.wav", "colour": {"DELAY": 200, "REVERB": 120, "DRIFT": 150, "LOUD": 14}, "slots": [{"fx": "CRUSH", "preset": "PHONE LINE"}], "level": -173},
+       {"role": "bass", "sample": "PORCH BASS/Old Grand Bass.wav", "voices": 1, "colour": {"DUCK": 400, "DRIVE": 200, "DRIFT": 200, "LOUD": 15}, "level": -77},
+       {"role": "chord", "sample": "PORCH CHORD/Chapel Organ.wav", "voices": 3, "colour": {"FILTER": -300, "DUCK": 350, "REVERB": 220, "DRIFT": 200, "LOUD": 12}, "level": -170},
+       {"role": "lead", "sample": "PORCH LEAD/Mbira.wav", "voices": 2, "colour": {"DELAY": 120, "REVERB": 180, "DUCK": 200, "DRIFT": 200, "LOUD": 16}, "level": -109},
+       {"role": "lead", "sample": "PORCH LEAD/Hand Chime.wav", "voices": 2, "colour": {"DELAY": 220, "REVERB": 320, "DRIFT": 250, "LOUD": 18}, "level": -121},
+       {"role": "perc", "sample": "BARN BREAK/Broken Gate 122.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 80}, "colour": {"DUCK": 120, "DRIFT": 200, "LOUD": 21}, "level": 45}
+     ]}
+  ],
+  "cards": [
+    {"id": 76, "key": "S33", "suit": "starter", "name": "Depot Cat", "pack": "rink", "line": "It knows every stop and pays for none.", "plain": "Switchyard on A swaps the drums' beats. 122 BPM, G lydian.",
+     "brief": {"bpm": 122, "swing": "none", "world_a": "Switchyard", "a": {"preset": "Shift Change"}, "world_b": null, "loud": -22.75, "energy": "mid", "poles": "Haunt + Dust", "kit": 1, "card_kit": "TROLLEY BELL", "key": "G", "scale": "LYDIAN", "progression": {"chords": ["I", "II", "vii", "iii"], "rate": 1}, "bars": 4, "hand": ["M04", "D06", "M20", "M23", "M18"],
+      "lanes": [
+        {"aboard": "A", "hits": "X..o......x..x..X.....x..x....xy", "len": 32, "when": "-..+......-..+..-.....-..+....+!", "level": 35, "bare": 30},
+        {"aboard": "A", "hits": "....X..o......X....oX.......X.oz", "len": 32, "when": "....-..!......-....+-.......-.+!", "lean": 1, "level": -15, "bare": 0},
+        {"aboard": "A", "hits": "..x.x.xo..x.x.x...xox.x.o.x.x.xx", "len": 32, "when": "..-.+.-!..-.+.-...-!+.-.!.-.+.-!", "lean": -1, "accent": -15, "level": 60, "bare": 10},
+        {"aboard": "A", "hits": "............X.x...........x.....", "len": 32, "when": "............-.-...........+.....", "lean": -1, "level": 20, "bare": 10},
+        {"aboard": "A", "hits": "............................................x.................y.", "len": 64, "when": "............................................-.................!.", "level": 20, "bare": 20},
+        {"hits": "X__x__x...x_x...X__x__x...x_..x.X__x__x...x_x...X_x_..x_x_..x_x_", "len": 64, "root": 31, "gate": 28, "notes": [0, 0, 2, 0, 1, 0, 0, 2, 0, -1, 0, 0, 2, 0, 1, 0, 1, 2, 1, 0, -1], "when": "-..-..-...+.!...-..-..-...+...!.-..-..-...+.!...-.-...-.+...+.!.", "lean": 1, "level": 10, "bare": 25},
+        {"hits": "X_______________X_________..x_x_X_______________X_________..x_x_", "len": 64, "root": 55, "chord": "MAJ7", "gate": 120, "when": "............................+.!.............................+.!.", "lean": 3, "level": -40, "bare": 40},
+        {"aboard": "A", "phrase": "EIGHT DOORS", "root": 55, "when": "..-..+-....+..-...-+.-.+..-.+-!.", "lean": 2, "level": -10, "bare": 45},
+        {"hits": "x___x_x_____........x___x_x_____x___x_x___x_........x_______....", "len": 64, "root": 67, "gate": 110, "notes": [6, 5, 4, 5, 4, 3, 5, 3, 1, 3, 4], "when": "-...-.-.............+...+.+.....-...-.-...-.........-...........", "lean": 3, "level": 20, "bare": 40},
+        {"aboard": "A", "hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": -60, "bare": 0}
+      ],
+      "parts": [
+        {"energy": "high", "progression": {"chords": ["iii", "II", "I", "II"], "rate": 1},
+         "lanes": {
+           "1": {"aboard": "A", "hits": "X..oX.....x.Xx..X...X.x..x..X.xy", "len": 32, "when": "-..--.....-.-+..-...-.-..+..-.+!"},
+           "3": {"aboard": "A", "hits": "x.x.x.xxx.x.x.2.x.xox.x.x.xxx.2x", "len": 32, "when": "-.-.-.-+-.-.-.-.-.-+-.-.-.-+-.-!", "lean": -1, "accent": -15},
+           "6": {"hits": "X_x_..x_x_.xx_x_X_x_..x_x_.xx_x_X_x_..x_x_.xx_x_X_x_..x_x_x_x_xx", "len": 64, "root": 31, "gate": 28, "notes": [0, 0, 2, 0, -1, 0, 1, 0, 0, 2, 0, -1, 0, 1, 0, 0, 2, 0, -1, 0, 1, 0, 0, 2, 1, 0, 1, 2, 1], "lean": 1},
+           "9": {"hits": "x_____x_x___x_x_x_____x_x_______x_____x_x___x_x_x___x_______....", "len": 64, "root": 67, "gate": 110, "notes": [4, 5, 6, 7, 6, 5, 3, 5, 4, 5, 6, 8, 7, 6, 5], "lean": 3}
+         }},
+        {"energy": "low", "progression": {"chords": ["I", "vii"], "rate": 2},
+         "lanes": {
+           "1": null,
+           "4": null,
+           "2": {"aboard": "A", "hits": "....o.........x.....x.......x.oo", "len": 32, "when": "....!.........+.....+.......+.!!", "lean": 2},
+           "6": {"hits": "X_______________________....x_x_X_______________________........", "len": 64, "root": 31, "gate": 120, "notes": [0, 2, 0, 0], "lean": 1},
+           "9": {"hits": "x_______x___x___x___________....x_______x___x___x___________....", "len": 64, "root": 67, "gate": 120, "notes": [4, 5, 6, 4, 3, 4, 5, 3], "lean": 3}
+         }}
+      ]}}
+  ]
+}

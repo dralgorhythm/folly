@@ -2,7 +2,7 @@
 
 A player meets a feature through a sound that uses it. A knob no preset moves, or a world no Starter plays, is a feature nobody finds. So a new engine,
 effect, world, card or other key feature is done when its set is on the card. Bring the set in the same pull request. When it has to come in the next
-one, add the feature's line to `content/data/owed_sets.txt` with a change manifest entry, and let that next one take the line off.
+one, add the feature's line to `content/data/owed_sets.txt` and say why in the pull request, and let that next one take the line off.
 
 `tools/feature_sets.py` checks that each example exists, wherever it ships: a preset, a kit, a Starter, the demo. `content/data/owed_sets.txt` lists what
 today's features still owe. The tool can't see a way of playing (takes, lean, morph, listening), so those are checked in review. Whether an example

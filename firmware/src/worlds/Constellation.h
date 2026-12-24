@@ -15,6 +15,8 @@ enum Knob : uint8_t { kSky, kSpeed, kTilt, kLimit };
 struct Star { uint8_t place; int8_t lat; uint8_t mag; uint8_t colour; };   // place in its sector 0..255, degrees, (V+2)x20, (B-V+0.5)x50
 struct SkyRow { const char* name; uint8_t sectors; uint8_t first; };       // first: its entry in the sector starts
 
+constexpr int kFigure = 6;   // stars in the figure the song draws
+
 struct State {
     uint32_t t;                                 // ticks since reset (CYCLE restores it)
     uint16_t at;                                // the line's step in the sky's cycle, 0 .. sectors x steps a sector - 1
@@ -24,6 +26,8 @@ struct State {
     uint16_t tension, spread;                   // readings, set at each sector's start
     uint8_t  meteorLeft;                        // a shooting star (Mischief): the strips it has still to fall through
     uint8_t  meteorAge;                         // ticks since one was thrown (saturates), for the face
+    uint8_t  nFigure;                           // for the face: how many of `figure` there are
+    uint16_t figure[kFigure];                   // the last stars to sound, newest first: the face joins them
     uint16_t meteorBar;                         // the transport bar (+1) of the last one: at most one a bar
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Constellation state over the world cap");
