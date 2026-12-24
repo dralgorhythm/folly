@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """What a block costs on the board, with the time it waits for memory: every song that ships, by estimate, without a card.
 
-    tools/board_cost.py [FIRMWARE_BUILD] [--blocks N]        a table: every Starter, the demo song, the stress song and the full mix
+    tools/board_cost.py [FIRMWARE_BUILD] [--blocks N]        a table: every Starter, the demo song, the stress song and the full mix,
+                                                             with the kit and samples a player with the card hears
+    ... --bare                                               ... or on the factory kits, as without a card: 3 to 30 points less, so never what a song costs a player
     tools/board_cost.py [FIRMWARE_BUILD] --rows 0 1 15       the same for a few of them, under a minute
     tools/board_cost.py [FIRMWARE_BUILD] --slots 3           ... with CRUSH, DELAY and ROOM in the slots of that many lanes, WET at a half
     tools/board_cost.py [FIRMWARE_BUILD] --slots 4 --fx AMP ROOM ROOM --control --blocks 40000    ... or others, and as a player hears it: the load
@@ -10,7 +12,7 @@
     ... --cold                                               ... each block starting with no code in the cache, as after a main loop that ran much of its own.
                                                              The board lies between this and the table without it: for where code runs from, look at both
     tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block over its first Ground, exit 1 over STARTER_MOST: a minute, or
-                                                             only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense)
+                                                             only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense). On the factory kits; --kits is the card's
     tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST (CI's compiler can say a point more): six minutes,
                                                              or only the kits that differ from commit BASE, their presets included (CI does it)
     tools/board_cost.py [FIRMWARE_BUILD] --watch FILE        the dearest block of WATCHED against FILE's, which it writes anew: a rise of more than RISE is a warning
@@ -46,7 +48,7 @@ CODE = {"flash": "flash", "sdram.code": "sdram.load"}   # a line of code, by whe
 BLOCK = 520e6 * 32 / 44100
 LATE, AHEAD = 0.93, 0.75   # of a block: one that has only its own time; the mean over a quarter of a second
 QUARTER = 344              # blocks
-FIRST_STARTER = 3          # its row (tests/qemu/board.cpp Row)
+DEMO_SONG, FIRST_STARTER = 2, 3          # their rows (tests/qemu/board.cpp Row)
 STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
 STARTER_MOST = 65          # % of a block, no effect added: over about 70 the load control rests most of what a player adds (#1456)
 STARTER_MORE = {"VENDING MACHINE": 72}   # what a song may take instead, and why: ten lanes at 160 BPM, half of them PRISM, and it is what rings that costs, not what starts
@@ -171,10 +173,27 @@ def lane_effects(names):
 WHY_MEAN = 400   # blocks
 
 
-def table(board, blocks, rows, slots, control):
+def on_card(board, tmp):
+    """What the harness plays for the demo and each Starter that names a card kit, {row: its arguments}: the song as a player with the card hears it, its samples included."""
+    card_kits, presets, src, kits = kit_source(board)
+    kits, songs = {k["name"]: k for k in kits}, {}
+    for i, c in enumerate(starters.starters(json.load(open(starters.DECK)))):
+        if name := c["brief"].get("card_kit"):
+            path = os.path.join(tmp, f"starter_{i}.txt")
+            open(path, "w").write("\n".join([*card_kits.lines_of(kits[name], src), f"starter {c['id']} {c['name'].upper()}"]) + "\n")
+            songs[FIRST_STARTER + i] = ["kits", path]
+    files = sorted(set(re.findall(r'"([A-Z ]+/[^"/]+\.wav)"', open(os.path.join(qk.ROOT, "firmware/src/app/DemoSet.cpp")).read())))
+    if not files:
+        sys.exit("app/DemoSet.cpp names no sample from the card: look at cardDrums")
+    songs[DEMO_SONG] = ["kits", os.path.join(tmp, "demo.txt")]
+    open(songs[DEMO_SONG][1], "w").write("\n".join(["kit DEMO", *(f"file {f}\t{presets.sample_path(f)}" for f in files), "demo 0 DEMO SONG"]) + "\n")
+    return songs
+
+
+def table(board, blocks, rows, slots, control, cards={}):
     rows = rows or range(int(board.run([]).split()[0]))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        played = list(pool.map(lambda r: board.run([r, r + 1, blocks, *slots, control], board.plugin), rows))
+        played = list(pool.map(lambda r: board.run([*cards.get(r, [r, r + 1]), blocks, *slots, control], board.plugin), rows))
     dearest = []   # (song, % of a block, the block)
     print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'alone':>5} {'ahead':>5}   % of a block" + (" | late, rungs, own effects left" if control else ""))
     for r, out in zip(rows, played):
@@ -304,13 +323,13 @@ def self_test():
     print("board_cost self-test: a rise is reported once, and small steps add up")
 
 
-def logged(board, args, blocks, stem):
+def logged(board, args, blocks, stem, cards={}):
     """What the blocks of that list fetched and ran, as [program counter, address, kind, times]."""
     log, only = stem + ".log", stem + ".only"
     with open(only, "w") as f:
         f.write(" ".join(str(b + 1) for b in blocks))   # (block 0 is mark 1)
     row, *rest = args
-    board.run([row, row + 1, max(max(blocks) + 2, 601), *rest], f"{board.plugin},from=0,to={max(blocks) + 1},only={only},log={log}")   # (one block more, or the end of the run is in it)
+    board.run([*cards.get(row, [row, row + 1]), max(max(blocks) + 2, 601), *rest], f"{board.plugin},from=0,to={max(blocks) + 1},only={only},log={log}")   # (one block more, or the end of the run is in it)
     with open(log) as f:
         return [(int(pc, 16), int(a, 16), kind, int(n)) for pc, a, kind, n in map(str.split, f)]
 
@@ -322,10 +341,10 @@ def spread(blocks, count):
     return list(range(first, blocks, step))
 
 
-def why(board, tmp, row, block, blocks, slots, control):
+def why(board, tmp, row, block, blocks, slots, control, cards):
     which = spread(blocks, WHY_MEAN) if block == "mean" else [int(block)]
     code, data, kinds, ran = (collections.Counter() for _ in range(4))
-    for pc, a, kind, n in logged(board, (row, *slots, control), which, os.path.join(tmp, "why")):
+    for pc, a, kind, n in logged(board, (row, *slots, control), which, os.path.join(tmp, "why"), cards):
         n /= len(which)
         cost = n * COSTS[CODE.get(kind, kind)]
         if kind == "insn":
@@ -393,6 +412,7 @@ def main():
     ap.add_argument("--control", action="store_true")
     ap.add_argument("--ahead", action="store_true")
     ap.add_argument("--cold", action="store_true")
+    ap.add_argument("--bare", action="store_true")
     ap.add_argument("--itcm", action="store_true")
     ap.add_argument("--starters", nargs="?", const="", metavar="BASE")
     ap.add_argument("--kits", nargs="?", const="", metavar="BASE")
@@ -414,7 +434,8 @@ def main():
             return check_kits(board, tmp, a.kits)
         if a.watch:
             return watch(board, tmp, os.path.abspath(a.watch))
-        why(board, tmp, int(a.why[0]), a.why[1], a.blocks, slots, control) if a.why else table(board, a.blocks, a.rows, slots, control)
+        cards = {} if a.bare else on_card(board, tmp)
+        why(board, tmp, int(a.why[0]), a.why[1], a.blocks, slots, control, cards) if a.why else table(board, a.blocks, a.rows, slots, control, cards)
 
 
 if __name__ == "__main__":

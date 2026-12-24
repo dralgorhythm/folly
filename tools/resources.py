@@ -87,7 +87,7 @@ def measure():
     rows += [show(s[4], *s[:3], split(s)) for s in starters[:SONGS] + [s for s in songs if s[3] < first]]
     rows.append(show(f"The middle of the {len(starters)} Starters, column by column", *middle, [""] * 5))
     sha, day = arm_check.git("log", "-1", "--format=%h %cs").split()
-    return f"Of `{sha}`, {day}. Memory: counted. Songs: modelled, load control off, every lane sounding.\n\n" + "\n".join(rows) + "\n"
+    return f"Of `{sha}`, {day}. Memory: counted. Songs: modelled on a full card, load control off, every lane sounding.\n\n" + "\n".join(rows) + "\n"
 
 
 def main(argv):
