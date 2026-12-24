@@ -14,7 +14,7 @@
 All but the firmware image is in FOLLY, and nothing of the player's ever is: an update replaces that folder whole (docs/INSTALL.txt). Theirs, never in a
 release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir> [--knock] [--finds] [--bad-line] [--ice] [--ride] [--bow]
 --finds: for a DBOY_FINDS build (staged), its page's pictures too: the shore's, and two for each place (content/art/finds_*.nbd, made by tools/art/finds_*.py)
---bad-line, --ice: for a build with that effect (staged), its place (content/art/wharf*.nbd, iceship*.nbd); --ride: SWITCHYARD's (switchyard*.nbd); --bow: BOW's (bow*.nbd); --house: STEP as a house, its picture"""
+--bad-line, --ice: for a build with that effect (staged), its place (content/art/wharf*.nbd, iceship*.nbd); --ride: SWITCHYARD's (switchyard*.nbd); --bow: BOW's (bow*.nbd), its presets and its kit (content/staged/bow, tools/staged_content.py); --house: STEP as a house, its picture"""
 import json, os, re, shutil, sys
 import card_files
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,6 +57,10 @@ for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance
         if f.upper().endswith(".PRS") and not f.startswith("."):
             shutil.copy(f"{d}/{f}", f"{out}/FOLLY/PRESETS/{f}")
             nprs += 1
+if "--bow" in sys.argv:
+    for f in sorted(os.listdir(f"{ROOT}/content/staged/bow/PRESETS")):
+        shutil.copy(f"{ROOT}/content/staged/bow/PRESETS/{f}", f"{out}/FOLLY/PRESETS/{f}")
+        nprs += 1
 fw = f"{ROOT}/firmware/build/Drumboy_Pro_Fw_Folly.bin"
 if os.path.exists(fw):
     shutil.copy(fw, f"{out}/Drumboy_Pro_Fw_Folly.bin")
@@ -68,6 +72,10 @@ card_files.ensure()   # the kits and the phrases
 kits = [f for f in sorted(os.listdir(f"{ROOT}/content/made/kits")) if f.endswith(".KIT")]
 for f in kits:
     shutil.copy(f"{ROOT}/content/made/kits/{f}", f"{out}/FOLLY/KITS/{f}")
+if "--bow" in sys.argv:
+    for f in sorted(os.listdir(f"{ROOT}/content/staged/bow/KITS")):
+        shutil.copy(f"{ROOT}/content/staged/bow/KITS/{f}", f"{out}/FOLLY/KITS/{f}")
+        kits.append(f)
 os.makedirs(f"{out}/FOLLY/PHRASES", exist_ok=True)
 for f in sorted(os.listdir(f"{ROOT}/content/made/phrases")):
     if f.upper().endswith(".PHR"):

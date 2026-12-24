@@ -36,6 +36,8 @@ constexpr float kBrightOct = 4.2f;       // octaves BRIGHT moves the string's en
 constexpr float kReedAir = 1.5f, kFluteAir = 4.0f;   // the breath that goes past the pipe and is heard as it is: inside it the pipe rings and hides it
 constexpr float kPipePrime = 0.6f;
 constexpr float kSlideMs = 3.0f;        // the least a pitch takes to its new place: a jump of the lines' reading places would click
+constexpr int kLeave = 4;               // control blocks (3 ms): HAND turned under a note lets the old hand fade in these, then the new one begins on a string of its own
+constexpr float kTurned = 0.7f;          // the bow taking over from a pipe finds this much of its string's motion: with no stroke to soften it, all of it would click
 constexpr float kVibAfter = 0.25f, kVibIn = 0.5f;   // seconds: vibrato waits, then comes in
 constexpr float kVibOct = 0.6f / 12.0f; // VIBRATO at 1000: octaves either way
 constexpr float kGrabBow = 5.0f, kGrabPipe = 12.0f;  // periods a new note is helped to speak: hair that grips harder, a pipe that loses less
@@ -47,7 +49,7 @@ struct Patch {
     float press, velPress, place, air, vib, vibInc, glide, bright, brightUp;
     float attackN, decayK, releaseK, sus, tail;
     float ready;                        // how much of the string's motion a short attack finds there already
-    float gain, topK;                   // the wood's top: a one-pole
+    float topK;                         // the wood's top: a one-pole
     Biquad wood;
     uint8_t hand;
 };
@@ -62,7 +64,7 @@ struct Voice {                          // all-zero is idle
     int32_t ctl;                        // samples of this control block still to hand out
     float out[kCtl];
     dsp::Level lv;
-    uint8_t active, stage, oneShot, fresh;
+    uint8_t active, stage, oneShot, fresh, hand, leave;   // hand: the one that moves this string, so the lines hold what it put there; leave: blocks of its fade done
 };
 enum Stage : uint8_t { kDone, kAttack, kDecay, kRelease };
 static_assert(kArenaBytes <= 8192, "Bow asks for no more SDRAM a lane than STRING does");
@@ -118,7 +120,20 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     const float body = unit(v[BODY]), size = exp2(0.15f - 1.6f * unit(v[SIZE]));
     P.wood = bump(230.0f * size, 2.0f, 9.0f * body, P.invSr);
     P.topK = 1.0f - exp2(-9.0647f * lean::fclamp(16000.0f * exp2(-2.2f * body) * P.invSr, 0.0f, 0.45f));   // 2 pi / ln 2
-    P.gain = kHandGain[P.hand];
+}
+
+// Where the string is driven, of its length: from its bridge (the bow), near its middle (the reed), at its end (the flute).
+float shareAt(uint8_t hand, float place) { return hand == kBow ? 0.1f + 0.13f * place : hand == kReed ? 0.37f + 0.12f * place : 0.0f; }
+// The lowest note both lines have room for, cycles a sample.
+float lowest(float share) {
+    const float a = (1.0f - share) * (1.0f / kLongest), b = share * (1.0f / kLongestBridge);
+    return a > b ? a : b;
+}
+
+// A note under the lowest that `hand` can play goes an octave up: in what it slides to, so a slide goes there in one line.
+void fold(Voice& v, const Patch& P) {
+    const float least = lowest(shareAt(P.hand, P.place));
+    for (float cyc = 440.0f * exp2(v.to + P.tune) * P.invSr; cyc < least; cyc *= 2.0f) v.to += 1.0f;
 }
 
 void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
@@ -129,8 +144,10 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
         memset(&v, 0, sizeof v);
         v.rng = dsp::laneSeed(ev.lane, 0);
         v.fresh = 1;
+        v.hand = P.hand;
     }
     v.to = ((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f);
+    fold(v, P);
     v.vel = dsp::velGain(ev.vel);
     v.velNow = idle ? v.vel : v.velNow;
     v.pitch = idle ? v.to : v.pitch;
@@ -331,6 +348,16 @@ DBOY_COLD void prime(float* neck, Voice& v, float dA, float dB, float amount, bo
 // One control block into v.out; false: the note is over.
 bool control(Voice& v, const Patch& P, const ModIn& mod) {
     if (!stroke(v, P)) return false;
+    bool turned = false;
+    if (v.hand == P.hand) v.leave = 0;
+    else if (v.leave < kLeave) ++v.leave;
+    else {                                  // the old hand is silent: what it left in the lines would throw a pipe out of all bounds
+        fold(v, P);
+        v.hand = P.hand; v.leave = 0; v.fresh = 1; v.clean = 0;
+        v.lp = v.dcX = v.dcY = v.hiss = 0.0f;
+        turned = true;
+    }
+    const uint8_t hand = v.hand;
     const float block = (float)kCtl * P.invSr;
     v.age += block;
     v.vibPh += P.vibInc;
@@ -342,14 +369,13 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     float cyc = lean::fclamp(440.0f * exp2(oct) * P.invSr, 0.0002f, 0.08f);   // the note, cycles a sample
     const float press = lean::fclamp(P.press + P.velPress * (v.hard - 0.787f) + mod.listen[0], 0.0f, 1.0f);   // (0.787: a normal hit)
     const float place = lean::fclamp(P.place + mod.listen[1], 0.0f, 1.0f), bright = lean::fclamp(P.bright + mod.listen[2], 0.0f, 1.0f);
-    const bool pipe = P.hand != kBow;
-    // where the string is driven: from its bridge (the bow), near its middle (the reed), at its end (the flute)
-    const float share = P.hand == kBow ? 0.1f + 0.13f * place : P.hand == kReed ? 0.37f + 0.12f * place : 0.0f;
-    while (1.0f - share > kLongest * cyc || share > kLongestBridge * cyc) cyc *= 2.0f;   // longer than the lines: an octave up
+    const bool pipe = hand != kBow;
+    const float share = shareAt(hand, place), least = lowest(share);
+    if (cyc < least) cyc = least;   // bent or turned to under the lowest: it stops there
     const float wn = kTau * cyc;
     // the end that swallows brightness: a one-pole, its delay at this pitch taken off the length
     const float up = mod.listen[2] == 0.0f ? P.brightUp : exp2(kBrightOct * bright);
-    const float cut = P.hand == kFlute ? cyc * (1.2f + 4.0f * bright) : 900.0f * P.invSr * up + 3.0f * cyc;
+    const float cut = hand == kFlute ? cyc * (1.2f + 4.0f * bright) : 900.0f * P.invSr * up + 3.0f * cyc;
     Run u;
     const float wc = kTau * (cut < 0.4f ? cut : 0.4f), w2 = wn * wn;
     u.c = wc / (1.0f + wc * (0.5f + wc * (1.0f / 12.0f)));          // 1 - e^-wc, to a hundredth
@@ -358,7 +384,7 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     const float grab = lean::fclamp(1.0f - v.age * P.sr * cyc / (pipe ? kGrabPipe : kGrabBow), 0.0f, 1.0f) * (v.stage == kRelease ? 0.0f : 1.0f);
     float T = 1.0f / cyc - late;
     u.air = u.press = u.bias = u.hold = u.slope = u.r = 0.0f;
-    switch (P.hand) {
+    switch (hand) {
         case kBow: {
             const float s0 = 0.42f * (1.0f - press * (0.6565f - 0.1575f * press)) * (0.35f + 0.65f * (share < 0.16f ? share * 6.25f : 1.0f));   // 2^-press
             u.slope = s0 + (0.12f - s0) * grab;
@@ -386,12 +412,13 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     if (dA < kShortest) dA = kShortest;
     if (dB < kShortest) dB = kShortest;
     // the bow moves as the stroke says, down to its least; from there the note fades
-    float drive = v.env > kLeast[P.hand] ? v.env : kLeast[P.hand];
+    float drive = v.env > kLeast[hand] ? v.env : kLeast[hand];
     if (v.stage == kAttack && drive < P.ready) drive = P.ready;
-    const float gain = v.velNow * P.gain * v.env / drive;
+    const float gain = v.velNow * kHandGain[hand] * v.env / drive * (1.0f - (float)v.leave * (1.0f / (float)kLeave));
     if (v.fresh) {
         v.fresh = 0; v.dA = dA; v.dB = dB; v.drive = drive;
-        if (P.ready > 0.0f) prime(P.line, v, dA, dB, P.hand == kBow ? drive / (2.0f * share) : kPipePrime * P.ready, P.hand == kBow);
+        const float ready = turned ? 1.0f : P.ready;   // (a note that sounds already waits for no ATTACK)
+        if (ready > 0.0f) prime(P.line, v, dA, dB, hand == kBow ? drive * (turned ? kTurned : 1.0f) / (2.0f * share) : kPipePrime * ready, hand == kBow);
     }
     const float far = (dA > dB ? dA : dB), was = (v.dA > v.dB ? v.dA : v.dB);
     const int32_t need = (int32_t)(far > was ? far : was) + 4;
@@ -401,7 +428,7 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     u.fromA = v.dA; u.dA = dA; u.fromB = v.dB; u.dB = dB;
     u.e = v.drive; u.de = (drive - v.drive) * (1.0f / (float)kCtl);
     float* const y = v.out;
-    if (fabsf(dA - v.dA) + fabsf(dB - v.dB) < kStill) play<Still>(v, u, P.hand, y); else play<Moving>(v, u, P.hand, y);
+    if (fabsf(dA - v.dA) + fabsf(dB - v.dB) < kStill) play<Still>(v, u, hand, y); else play<Moving>(v, u, hand, y);
     if (at >= (uint32_t)(kNeck - kGuard)) memcpy(u.neck + (int32_t)at - kNeck, u.neck + at, kCtl * sizeof(float));
     if (const uint32_t k = at & kBridgeMask; k >= (uint32_t)(kBridge - kGuard)) memcpy(u.bridge + (int32_t)k - kBridge, u.bridge + k, kCtl * sizeof(float));
     v.w = (at + (uint32_t)kCtl) & kMask;
