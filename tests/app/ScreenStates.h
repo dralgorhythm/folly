@@ -92,6 +92,12 @@ inline const gfx::BackdropShelf& testBackdrops() {
         b.assign(std::istreambuf_iterator<char>(file), {});
         if (gfx::Backdrop::parse(b.data(), b.size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = id;
     }
+#if DBOY_HOUSE
+    std::ifstream file(dir + "../../../content/art/house.nbd", std::ios::binary);   // (staged: on no card yet)
+    std::vector<uint8_t>& b = bytes[shelf.count];
+    b.assign(std::istreambuf_iterator<char>(file), {});
+    if (gfx::Backdrop::parse(b.data(), b.size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = core::unit::House;
+#endif
     return shelf;
 }
 

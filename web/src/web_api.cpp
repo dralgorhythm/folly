@@ -429,7 +429,7 @@ static void loadBackdrops(gfx::BackdropShelf& shelf) {
                         : sameName("television", name.c_str()) ? core::unit::Television
                         : sameName("orchard", name.c_str()) ? core::unit::Orchard
                         : sameName("sill", name.c_str()) ? core::unit::Sill
-                        : sameName("wharf", name.c_str()) ? core::unit::Wharf : sameName("iceship", name.c_str()) ? core::unit::IceShip : core::kNoUnit;
+                        : sameName("wharf", name.c_str()) ? core::unit::Wharf : sameName("iceship", name.c_str()) ? core::unit::IceShip : sameName("house", name.c_str()) ? core::unit::House : core::kNoUnit;
         for (int i = 0; i < worlds::count(); ++i) if (sameName(worlds::at(i)->name, name.c_str())) id = worlds::at(i)->id;
         for (int i = 0; i < engines::count(); ++i) if (sameName(engines::at(i)->name, name.c_str())) id = engines::at(i)->id;
         if (cast && id != core::kNoUnit) id = (core::UnitId)(id + gfx::kCast);
