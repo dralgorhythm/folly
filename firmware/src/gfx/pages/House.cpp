@@ -25,7 +25,7 @@ constexpr int kNameX = 182, kKeys = 8;                   // screen pixels: where
 constexpr uint32_t kRoom = 0x2b1c34, kLowRoom = 0x33213b, kPane = 0x2a1d36, kPaneOff = 0x38273f, kPaneBeat = 0x2c1e36, kJoist = 0x5a4458, kFloor = 0x3a2a3c, kBeat = 0x3d2b48, kCord = 0x3a2844;
 constexpr uint32_t kPickedCol = 0x4a2f48, kHeldCol = 0x6a4c62, kName = 0xd0cae6, kSoft = 0xb8a8c0, kHeart = 0xffe6a4, kWarm = 0xe8a640;
 constexpr uint32_t kTile = 0x3a2b46, kFrame = 0x4e4260, kFrameOn = 0x7c7086;
-constexpr uint32_t kTurnMs = 270;                        // the next bar comes in from the left: no picture has all of it to draw
+constexpr uint32_t kTurnMs = 270, kOpenMs = StepMode::kOpenMs;   // the next bar comes in from the left, and so do the lanterns of another lane: no picture has all of it to draw
 
 void put(Canvas& cv, uint32_t c, int x, int y, int w, int h, int alpha = 255) {
     if (w > 0 && h > 0) cv.fill(x * kPx, y * kPx, w * kPx, h * kPx, c, alpha);
@@ -97,6 +97,7 @@ struct House {
     const LaneHead& own = ui.lane();
     const int sel = ui.sel();
     const bool smp = samplerOf(pj, sel), steps = playsOwnSteps(own);
+    bool bare = false;    // the room just opened, before its lanterns are in
     int bar = 0;          // of the picked lane
     float at = -1.0f;     // where it sounds, in its steps; -1: nothing does in this picture
     int low = 0, rows = 12;   // the lowest note in the open room, and how many semitones it is high
@@ -207,7 +208,7 @@ struct House {
         if (hi - low > most) low = lo;
         rows = clampi(hi - low, kOctave, most);
     }
-    int middle(int semis, int floor) const { return floor - 7 - (clampi(semis, low, low + rows) - low) * 48 / rows; }   // a lantern's
+    int middle(int semis, int floor) const { return floor - 7 - (clampi(semis, low, low + rows) - low) * 45 / rows; }   // a lantern's
 
     bool left(const StepCore& s) const { return belowWindow(s, f.energy) || aboveWindow(s, f.energy) || !condPlays(s.cond, f.energy); }   // its ENERGY or PLAYS leaves it out now
     // Step i of the open room sounds: the playhead is on it, and it was struck there (a chance may have left it out)
@@ -241,21 +242,29 @@ struct House {
         }
     }
 
-    // An arpeggio climbs in its step: a small lantern a note, on one string from the ceiling
+    // An arpeggio climbs in its step: a small paper a note, a cord from each to the next, the first on the string from the ceiling. ARP GATE is how much of
+    // each is alight. Six and eight in a step leave no room for paper: a column each on a bright cord
     void stair(int i, const StepView& st, int x0, int y0, int fl) const {
+        constexpr int kTall = 7;
         int notes[kMaxArpNotes];
-        const int n = stairOf(i, st, notes), wide = kEach - 2, h = 4 + (st.c.vel > 95), x = x0 + 1 + (st.c.micro + leanOf(pj, own, sel)) * kEach / cap::kTicksPerStep;
-        const bool on = playing() && (int)at == i && sounds(i, st.c);
-        const int now = on ? (int)((at - (float)i) * (float)n) : -1;
-        Paper p{colour(), 0, st.c.vel, st.c.prob, false, false, false, left(st.c)};
-        int low = middle(notes[0], fl);
-        for (int k = 1; k < n; ++k) low = middle(notes[k], fl) > low ? middle(notes[k], fl) : low;
-        put(cv, kCord, x + wide / 2, y0 + 3, 1, low - y0 - 3);
+        const int n = stairOf(i, st, notes), w = clampi(kEach / n - 1, 1, 12), x = x0 + 1 + (st.c.micro + leanOf(pj, own, sel)) * kEach / cap::kTicksPerStep;
+        const int now = playing() && (int)at == i && sounds(i, st.c) ? (int)((at - (float)i) * (float)n) : -1, light = clampi((kTall - 2) * own.arp.gate / 100, 1, kTall - 2);
+        const bool paper = w > 3;
+        const uint32_t rest = mix(colour(), kRoom, left(st.c) ? 60 : (140 + st.c.vel * 115 / 127) * (100 + st.c.prob) / 200), cord = mix(colour(), kRoom, paper ? 110 : 170);
+        const auto high = [&](int k) { return clampi(middle(notes[k], fl), y0 + 4 + kTall / 2, fl - kTall / 2 - 1); };
+        put(cv, kCord, x + w / 2, y0 + 3, 1, high(0) - y0 - 3);
         for (int k = 0; k < n; ++k) {
-            const int a = k * wide / n, share = (k + 1) * wide / n - a, w = clampi((share * own.arp.gate + 50) / 100, 1, share);
-            p.lit = k == now;
-            if (w > 6) drawPaper(cv, x + a, clampi(middle(notes[k], fl) - h / 2, y0 + 4, fl - h), w, h, p);
-            else put(cv, p.lit ? kHeart : mix(colour(), kRoom, p.faint ? 60 : 140 + st.c.vel * 115 / 127), x + a, clampi(middle(notes[k], fl) - h / 2, y0 + 4, fl - h), w, h);
+            const int a = x + k * kEach / n, y = high(k);
+            if (k) {
+                const int was = high(k - 1);
+                put(cv, cord, a - 1, y < was ? y : was, 1, (y < was ? was - y : y - was) + 1);
+            }
+            const bool lit = k == now;
+            if (!paper) { put(cv, lit ? kHeart : mix(0xffffff, rest, 60), a, y - 2, w, 5); continue; }
+            const uint32_t body = lit ? mix(0xffffff, rest, 64) : rest;
+            put(cv, body, a + 1, y - kTall / 2, w - 2, kTall);
+            put(cv, body, a, y - kTall / 2 + 1, w, kTall - 2);
+            put(cv, lit ? kHeart : mix(0xffffff, rest, 40 + st.c.vel * 76 / 127), a + 1, y - light / 2, w - 2, light);
         }
     }
 
@@ -319,11 +328,11 @@ struct House {
         const int w = longer ? gate * kEach / kGatePerStep - 3 : hits > 1 ? 12 + (size == 2) : 8 + size + (4 * gate + kGatePerStep / 2) / kGatePerStep;   // (under a step: up to four narrower)
         const int h = n > 1 ? 6 + size : hits > 1 ? 9 + size : 7 + 2 * size;
         const int x = x0 + 1 + (s.micro + leanOf(pj, own, sel)) * kEach / cap::kTicksPerStep + (longer ? 0 : (12 - w) / 2), hang = longer ? 5 : w / 2;
-        const Paper look{colour(), size, s.vel, steps ? s.prob : 0, on, false, picked, steps && (left(s) || (cut && sliceMuted(i, st)))};
+        const Paper look{colour(), size, s.vel, steps ? s.prob : 0, on, false, picked && n == 1, steps && (left(s) || (cut && sliceMuted(i, st)))};
         const int top = middle(notes[n - 1], fl), foot = middle(notes[0], fl);
         // the string, from the ceiling through every note of it
         put(cv, kCord, x + hang, y0 + 3, 1, foot - y0 - 3);
-        if (w > 16) put(cv, kCord, x + w - 6, y0 + 3, 1, top - y0 - 3);
+        if (w > 16) put(cv, kCord, x + w - 6, y0 + 3, 1, foot - y0 - 3);
         for (int k = 0; k < n; ++k) {
             const int y = clampi(middle(notes[k], fl) - h / 2, y0 + 4, fl - h);
             for (int r = 0; r < hits; ++r) {
@@ -333,6 +342,10 @@ struct House {
                 drawPaper(cv, x + a, y, b - a - (hits > 1), h, p);
             }
             if (k == n - 1) put(cv, 0xa07848, x + hang - 1, y - 1, 3, 1);
+        }
+        if (picked && n > 1) {   // one frame round the chord
+            const int y = clampi(top - h / 2, y0 + 4, fl - h) - 2;
+            cv.stroke((x - 2) * kPx, y * kPx, (w + 4) * kPx, (foot - h / 2 + h + 2 - y) * kPx, kPx, 0xd8d0e4, false, 255, 3 * kPx);
         }
         if (!steps) return;
         const int under = clampi(foot + h / 2 + 2, y0 + 4, fl - 3), mid = x + (longer ? 6 : w / 2);
@@ -362,11 +375,12 @@ struct House {
             const bool down = ui.stepMode().isDown(from + q);
             if (down || q == cur) put(cv, down ? kHeldCol : kPickedCol, kX + q * kEach, y0 + 3, kEach - 1, fl - y0 - 3);
         }
+        for (int q = 0; q < last; ++q) put(cv, q % 4 ? 0x46344c : 0x6a5268, kX + q * kEach + 6, y0 + 3, 3, 1);   // a hook for each step's lantern
         for (int q = 4; q < kCols; q += 4) put(cv, kBeat, kX + q * kEach - 1, y0 + 3, 1, fl - y0 - 3);
         for (int k = low; k <= low + rows; ++k) if (mod(k, cut ? 4 : 12) == 0) put(cv, 0x3a2540, kIn, middle(k, fl), kInWide, 1);   // count-ok: a rail at each root, or every four slices
         cv.pushClip(kIn * kPx, (y0 + 3) * kPx, kInWide * kPx, (fl - y0 - 3) * kPx);
         const int back = from >= kCols ? from - kCols : 0;   // (a long note of the bar before still hangs in this one)
-        for (int far = 2; playing() && !arps && far > 0; --far)
+        for (int far = 2; playing() && !arps && !bare && far > 0; --far)
             for (int i = back; i <= now && i < own.len; ++i) {
                 const StepView st = stepOf(i);
                 if (!st.on || !sounds(i, st.c) || (cut && sliceMuted(i, st))) continue;
@@ -374,9 +388,9 @@ struct House {
                 const int n = notesOf(i, st, notes), gate = gateLen(st.c.gate), more = gate > kGatePerStep ? (gate - kGatePerStep) * kEach / kGatePerStep / 2 : 0;
                 drawLight(cv, kX + (i - from) * kEach + 7 + more, (middle(notes[0], fl) + middle(notes[n - 1], fl)) / 2, more, far * (4 + 5 * st.c.vel / 127) + 3, y0 + 3, fl, far == 2 ? 0x4e2e3a : 0x7a443a);
             }
-        if (synced) loop(from, last, fl);
-        bends(from, last, fl);
-        for (int i = back; i < from + kCols && i < own.len; ++i) {
+        if (synced && !bare) loop(from, last, fl);
+        if (!bare) bends(from, last, fl);
+        for (int i = back; !bare && i < from + kCols && i < own.len; ++i) {
             if (i < from && i * kGatePerStep + gateLen(stepOf(i).c.gate) <= from * kGatePerStep) continue;
             lantern(i, kX + (i - from) * kEach, y0, fl);
         }
@@ -477,12 +491,12 @@ struct House {
                 t.add("MUSIC: BAR ").num((int)at / kCols + 1);
                 cv.text(F::kDisplay600_16, kNameX, y * kPx + (key ? 78 : 56), t.c_str(), kSoft, Align::Right);
             }
-            if (const int i = ui.cursor(); still && steps && i / kCols == bar && stepOf(i).on) pickedNote(i, y + kOpen - 9, y);
+            if (const int i = ui.cursor(); still && steps && !bare && i / kCols == bar && stepOf(i).on) pickedNote(i, y + kOpen - 9, y);
             if (!steps) {
                 const char* const who = own.source == SRC_WORLD ? "A WORLD PLAYS THIS LANE" : own.source == SRC_FOLLOW ? "THIS LANE FOLLOWS ANOTHER" : "A PHRASE PLAYS THIS LANE";
                 t.clear();
                 t.add(who).add(". " GLYPH_KEEP " KEEPS IT AS STEPS");
-                cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + 5) * kPx, t.c_str(), kSoft, Align::Center);
+                cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen - 9) * kPx + 4, t.c_str(), kSoft, Align::Center);
             }
             y += kOpen;
         }
@@ -504,6 +518,11 @@ struct House {
         else if (st.chord && !smp) { Str<16> c; stepChordName(pj, g, sel, st.c.note, st.chord, c); t.ch(' ').add(c.c_str()); }
         const int top = middle(hi, fl), under = middle(lo, fl) * kPx + 18, y = top - y0 >= 18 ? top * kPx - 44 : under < fl * kPx - 24 ? under : fl * kPx - 24;   // count-ok: room for the word over it
         const int half = Canvas::measure(F::kMono600_18, t.c_str()) / 2, x = (kX + i % kCols * kEach + 7) * kPx, most = (kIn + kInWide) * kPx - half - 4, least = kIn * kPx + half + 4;
+        if (n > 1 && !arps) {   // a chord's name begins where the chord does
+            const int to = (kX + i % kCols * kEach) * kPx, end = (kIn + kInWide) * kPx - 2 * half - 4;
+            cv.text(F::kMono600_18, to < end ? to : end, y, t.c_str(), acc, Align::Left);
+            return;
+        }
         cv.text(F::kMono600_18, x > most ? most : x < least ? least : x, y, t.c_str(), acc, Align::Center);
     }
 };
@@ -522,12 +541,22 @@ void drawHouse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     h.fit();
     if (shown.lane != h.sel || !ui.stepMode().onMusic()) shown = {h.sel, h.bar, h.bar, f.nowMs - kTurnMs};
     else if (shown.bar != h.bar) shown = {h.sel, h.bar, shown.bar, f.nowMs};
-    const uint32_t gone = f.nowMs - shown.since;
+    const uint32_t gone = f.nowMs - shown.since, open = f.nowMs - ui.stepMode().openedAt();
+    const int top = kTop * kPx - kPx, tall = (kLanes * kThin + kOpen) * kPx;
     h.roof();
-    if (gone >= kTurnMs) {
+    if (open < kOpenMs) {   // another lane: names, frame and knobs at once, its lanterns from the left
+        const int edge = (kIn + (int)(open * kInWide / kOpenMs)) * kPx;
+        cv.pushClip(0, top, edge, tall);
+        h.rooms();
+        cv.popClip();
+        h.bare = true;
+        cv.pushClip(edge, top, kWidth - edge, tall);
+        h.rooms();
+        cv.popClip();
+    } else if (gone >= kTurnMs) {
         h.rooms();
     } else {
-        const int edge = (kIn + (int)(gone * kInWide / kTurnMs)) * kPx, top = kTop * kPx - kPx, tall = (kLanes * kThin + kOpen) * kPx;
+        const int edge = (kIn + (int)(gone * kInWide / kTurnMs)) * kPx;
         cv.pushClip(0, top, edge, tall);
         h.rooms();
         cv.popClip();

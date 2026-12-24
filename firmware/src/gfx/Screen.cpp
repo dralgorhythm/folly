@@ -435,7 +435,8 @@ void drawToast(Canvas& cv, const Ui& ui) {
     const Mode md = ui.mode();
     const bool lowRow = ui.tracker() && ui.trackerRow() % kTrackerRows >= 8;   // the tracker: as PLAY, on the half the cursor is not in
     const bool cards = ui.handHeld() || ui.onTable();   // over the table: the cards and their numbers stay clear
-    const int ty = cards ? kCapTopY + kCapH - 1 : ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
+    const bool roof = DBOY_HOUSE && md == Mode::Step;   // (over the house's rooms it would hide a lane)
+    const int ty = cards || roof ? kCapTopY + kCapH - 1 : ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
     cv.fill(bx, ty, bw < kWidth - 8 ? bw : kWidth - 8, 37, accent(ui), 255, 4);
     cv.text(F::kDisplay600_16, bx + 16, ty + 8, m.c_str(), kDark, Align::Left, kLs10, kWidth - 8 - 32);
 }

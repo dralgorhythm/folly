@@ -150,6 +150,29 @@ void notes() {
     { Rig r; line(r, 9, core::unit::Prism); r.pj->scale = 1; seen(r, "n-follows", "a lane on the chords", [&] { r.lane(9).pitch = (uint8_t)Follow::Chord; }); }
 }
 
+// Another lane: its room is there at once, its lanterns come in from the left, stopped too
+void opening() {
+    Rig r;
+    makeDemo(*r.pj);
+    open(r, 0);
+    r.ui->layerDown(0); r.ui->layerUp(0);
+    r.key(Key::Down);
+    r.ui->settle();
+    std::vector<int> grew;
+    Shot was = shot(r);
+    for (int ms = 0; ms < (int)StepMode::kOpenMs + 60; ms += 30) {
+        const uint32_t drawn = r.ui->revision();
+        r.sv.now += 30; r.ui->tick();
+        CHECK(r.ui->revision() != drawn || ms > (int)StepMode::kOpenMs, "a new picture at %d ms", ms + 30);
+        const Shot is = shot(r);
+        grew.push_back(differ(was, is));
+        was = is;
+    }
+    CHECK(grew.back() == 0, "all there after %d ms", (int)StepMode::kOpenMs + 60);
+    r.sv.now += 1000; r.ui->tick();
+    CHECK(differ(was, shot(r)) == 0, "and it stays");
+}
+
 void pictures() {
     { Rig r; makeDemo(*r.pj); open(r, 0); shot(r, "stopped"); }
     for (int l = 0; l < kLanes; ++l) { Rig r; makeDemo(*r.pj); { open(r, l); char n[16]; snprintf(n, sizeof n, "lane%d", l + 1); shot(r, n); } }
@@ -171,6 +194,7 @@ int main(int argc, char** argv) {
     if (argc > 1) gOut = argv[1];
     knobs();
     notes();
+    opening();
     pictures();
     if (!fails) printf("house: ok\n");
     return fails != 0;

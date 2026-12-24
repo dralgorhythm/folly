@@ -3100,6 +3100,9 @@ void Ui::tick() {
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool byHand = playsByHand();
     if ((tp_.playing || byHand || moves_.at(now).running) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+#if DBOY_HOUSE
+    if (stepMode_.house() && now - stepMode_.openedAt() < StepMode::kOpenMs + 50) dirty();   // (a frame more, for the last of it)
+#endif
     if (roll_.gliding() && onSong()) dirty();
     if (byHand != byHand_) { byHand_ = byHand; dirty(); }
     if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (stopped, its meters still fall)
