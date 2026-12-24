@@ -1,6 +1,8 @@
 # Things a player finds *staged* `DBOY_FINDS`
 
-**Waits for:** K14, #1102
+**Waits for:** K15, #1102
+
+**So far:** BY HAND ONLY: the numbers of card 14 pass (0 late with the page open over a song, pictures 27 ms at most). The step by hand was not played: K15's sheet has it near the top
 
 **Check:** By hand, 3 min: load the demo, PLAY, throw a lane into the echo (FX held + its lane key), hold TEMP and turn two knobs for a beat, let go. STOP. Turn the power off and on, play the demo again, do the same
 
