@@ -538,6 +538,12 @@ void Ui::handTurn(int enc, int clicks) {
     turn(enc, clicks);
 }
 
+// MOD or I is down and a knob that can't be reached was turned: the player used the hold and was told why, so letting go opens nothing
+void Ui::heldForKnob() {
+    if (modDown_ && aimed_.at == ~0u) aimed_.at = ~1u;   // (no knob)
+    if (infoDown_) infoUsed_ = true;
+}
+
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     if (showTook(kShowKnobs + enc, true)) return;
@@ -567,9 +573,11 @@ void Ui::turn(int enc, int detents) {
     if (c.dis) {
         // the disabling controller's describe() put the reason on the cell; whoever set c.dis owns the message
         if (c.why != Toast::None) say(c.why);
+        heldForKnob();
         return;
     }
     if (c.ro) {
+        heldForKnob();
         if (c.value == "IN PROJECT") say(Toast::ReadOnlyMidi);   // the part's old MIDI CH
         else say(Toast::ReadOnly, c.label.c_str());
         return;
@@ -980,12 +988,14 @@ void Ui::keyDown(Key k) {
         case Key::Info:   // INFO: opens on its release, unless a lane key played a chord while held
             infoDown_ = true;
             infoUsed_ = false;
+            holds_.infoAt = clock_.nowMs();
             dirty();
             return;
         case Key::Mute:   // M: mutes the lane on its release, unless lane keys muted theirs while held
             if (ps.mode == Mode::Record || ps.mode == Mode::Save) { pressKey(k); return; }
             muteDown_ = true;
             muteUsed_ = false;
+            holds_.muteAt = clock_.nowMs();
             muteNow_ = ps.shift;
             muteStep_ = tp_.gstep;
             dirty();
@@ -993,6 +1003,7 @@ void Ui::keyDown(Key k) {
         case Key::Amp:   // MOD: opens on its release, unless a knob was aimed at while held
             modDown_ = true;
             aimed_ = Aimed{};
+            holds_.modAt = clock_.nowMs();
             dirty();
             return;
         case Key::ModK:   // FX: opens on its release, unless it threw a lane while held
@@ -1001,6 +1012,7 @@ void Ui::keyDown(Key k) {
 #endif
             fxDown_ = true;
             fxThrew_ = false;
+            holds_.fxAt = clock_.nowMs();
             dirty();
             return;
         case Key::Count: return;
@@ -1041,6 +1053,7 @@ void Ui::openRecorder() {
 }
 
 void Ui::keyUp(Key k) {
+    const auto quick = [this](uint32_t at) { return clock_.nowMs() - at < feel::kThoughtMs; };   // (held longer with nothing used: thought better of)
     if (showTook((int)k, false)) return;
     undo_.more();
     if (k == Key::Rec && recHeld_) {
@@ -1079,7 +1092,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Info && infoDown_) {
         infoDown_ = false;
         dirty();
-        if (!infoUsed_) pressKey(Key::Info);
+        if (!infoUsed_ && quick(holds_.infoAt)) pressKey(Key::Info);
     }
     if (k == Key::Mute && muteDown_) {
         muteDown_ = false;
@@ -1087,18 +1100,18 @@ void Ui::keyUp(Key k) {
         dirty();
         // (a tap across the bar line lands on the next step: the player pressed in time)
         const bool crossed = tp_.playing && muteStep_ >= 0 && tp_.gstep / cap::kStepsPerBar != muteStep_ / cap::kStepsPerBar;
-        if (!muteUsed_) muteLane(ps.sel, muteNow_ || crossed);
+        if (!muteUsed_ && quick(holds_.muteAt)) muteLane(ps.sel, muteNow_ || crossed);
     }
     if (k == Key::Amp && modDown_) {
         modDown_ = false;
         dirty();
-        if (aimed_.at == ~0u) pressKey(Key::Amp);
+        if (aimed_.at == ~0u && quick(holds_.modAt)) pressKey(Key::Amp);
     }
     if (k == Key::ModK && fxDown_) {
         fxDown_ = false;
         dirty();
         for (uint32_t& t : throws_.tapped) t = 0;
-        if (!fxThrew_) pressKey(Key::ModK);
+        if (!fxThrew_ && quick(holds_.fxAt)) pressKey(Key::ModK);
     }
 }
 
