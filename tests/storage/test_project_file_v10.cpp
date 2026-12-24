@@ -873,6 +873,9 @@ static void testFactoryPhrases() {
     ok(late && late->steps[4].micro == 6 && late->steps[4].vel == 124 && late->steps[7].vel == 56, "micro per hit; X and o velocities");
     const app::Phrase* box = byName("WINDUP BOX");
     ok(box && box->kind == (uint8_t)app::Role::Lead && box->steps[0].note == 7 && box->steps[0].gate == 12, "a lead carries its degrees and gate");
+    const app::Phrase* turn = byName("PARADE");
+    ok(turn && turn->len == 32 && turn->steps[31].cond == app::condAofB(4, 4) && turn->steps[29].cond == app::condAofB(2, 2) && !turn->steps[28].cond,
+       "y plays every second time round, z every fourth, x always");
 
     static app::Phrase store[cap::kPhraseBank];
     app::PhraseBank bank;

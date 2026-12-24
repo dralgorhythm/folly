@@ -7,7 +7,7 @@ fast code in the `embedded-perf` skill.
 ## In short
 
 - **Processor:** the dearest songs take about half of it on average, and on card K12 their worst block took 75 to 97%. A block may
-  now borrow from the next, so the average limits what fits, except that the load control still thins the sound when one block reaches 90%.
+  now borrow from the next, so the average limits what fits, and the load control thins the sound by the average too.
 - **Samples' memory:** the tightest of all. With a full card it is a few dozen KB over its floor.
 - **Flash:** under 1 KB over its floor, so whatever adds code must bring its own room. A build for a card has only 2 KB free.
 - **Fast memory:** little in DTCM and ITCM, more in RAM_D1. The stack has about 1 KB more than the margin it must keep.
@@ -65,8 +65,8 @@ samples' 15,360 KB.
 The songs are their first 4.4 seconds, on the kits and samples of a full card. Played for 20 seconds, the seven of K12's comparison below moved by at most half a point on the mean and
 eight on the dearest block, but the demo, which starts nearly empty, goes from 16 to 20% and from 36 to 46 in half a minute.
 
-*Could be added* is what would fit in every block before one is late or the sound takes 75% of the processor. Today less fits unnoticed: until `DBOY_AHEAD_LOAD` is on, the
-load control acts when one block reaches 90%, so take the dearest block from 90 as well, and the smaller of the two is the room. The last columns are the shares of the mean.
+*Could be added* is what would fit in every block before one is late or the sound takes 75% of the processor. The load control judges by the
+same two (`audio/AheadLoad.h`). The last columns are the shares of the mean.
 
 ## Where the processor's time goes
 
@@ -92,8 +92,8 @@ Sound is made one block ahead (`DBOY_AUDIO_AHEAD`, on in every build since #1491
 - **`late_blocks` is what a player hears.** It must be 0. `overruns` alone means a block took longer than its own time and borrowed from the next.
 - `behind_us_max` is how far it borrowed; under 1,451 us it was paid back.
 - A block over 100% does no harm by itself. Several in a row do, and so does a high mean: the screen lives on what the sound leaves.
-- The load control still acts on the old lines, in time or not: at 85% on average it takes something away, at 90% in one block it acts at once
-  (`cost/Governor.h`). `DBOY_AHEAD_LOAD` lets it use the spare block: no late block on K12, but one stretch over its limit, so it is off and waits for the next card (#1610).
+- The load control uses the spare block (`DBOY_AHEAD_LOAD`, ON since #1680; `audio/AheadLoad.h`): one dear block costs no effect. It takes something away when blocks run near to being late,
+  or when the sound takes 75% of the processor over a fifth of a second, and gives it back at 65%. No late block on K12. Playing it by hand is owed on K15.
 - **Older notes say a block is late from 93%, or from 180,000 instructions.** That was right up to card K10, and still is for a build with `DBOY_AUDIO_AHEAD=OFF`.
 
 What a card must show is in the limits table of `docs/BOARD_TESTING.md`.

@@ -1,6 +1,8 @@
 # Flash space *staged* `DBOY_SMALL_SOUND`: most of the sound's code compiled for size, 46.9 KB back
 
-**Waits for:** K14, #1176
+**Waits for:** K15, #1176
+
+**So far:** FAILED on card 14 as it is: 0 late, but average load up to 4.5 points higher (hands on SUNDAY RADIO; 3.6 in the song, 3.4 in VENDING MACHINE; limit 2.5), peaks up to 9.4 (limit 5), and more given up by the load control. Of VENDING MACHINE's extra 1.6 units GRAIN is 0.8 and the sampler 0.7; a step's dearest block costs 1.6% of a block more in the full mix. Next: those three compiled for speed again, everything else for size
 
 **Check:** A/B of one commit, the option the only difference (K14B against K14C), both with `DBOY_BOARD_SESSION=ON`: the demo, the full mix, `all at once`, the densest Starters, `slots`, `views` and `moves`, and with them `every knob gov` and `hands gov`, as the worst cases rise most when knobs, a pedal and pads move at once.
 

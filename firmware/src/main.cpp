@@ -175,11 +175,18 @@ static void checkCardPiece() {
     going = more;
 }
 
+// The preset index goes to the card in one go, once after its library changed: timed by itself (NEMDIAG's preset_index_ms), so that keep_pass_ms_max is the song's
+static void indexWritten(uint32_t from) {
+    gKeep.indexInPass = HAL_GetTick() - from;
+    if (gKeep.indexInPass > gKeep.indexMs) gKeep.indexMs = gKeep.indexInPass;
+}
+
 // The preset index, after a start with new sounds on the card: under the kept work's rule (Ui::keepWork). A key pressed while it is written waits, as at a stop
 static void keepPresetIndex() {
     const uint32_t touched = board::input.activityMs();
     if (gRun || transport.playing || rendering || recording() || ui->exporting() || board::card.reading() || HAL_GetTick() - touched < 800) return;
-    if (board::card.keepIndex()) gKeep.inPass = true;   // (NEMDIAG's keep_pass_ms_max: with keeps=0 it is this one)
+    const uint32_t t0 = HAL_GetTick();
+    if (board::card.keepIndex()) indexWritten(t0);
 }
 
 static void syncOut(bool pulse, bool gate) {
@@ -211,7 +218,10 @@ void device::workKept() {
     gKeep.lastMs = HAL_GetTick() - gKeep.from;
     if (gKeep.lastMs > gKeep.maxMs) gKeep.maxMs = gKeep.lastMs;
     ++gKeep.kept;
-    if (!transport.playing) app::presetsWriteIndex();   // (once after the library changed: a start may not write, and somebody who never saves would wait for it at every one)
+    if (transport.playing || !app::presetsIndexWanted()) return;
+    const uint32_t t0 = HAL_GetTick();
+    app::presetsWriteIndex();   // (once after the library changed: a start may not write, and somebody who never saves would wait for it at every one)
+    indexWritten(t0);
 }
 
 // The song being kept (Card::beginKeep): one piece while it plays; at a stop as many as start within 10 ms, because the player may be about to pull the plug
@@ -495,9 +505,11 @@ int main() {
     gReadyMs = HAL_GetTick();   // boot to the main loop (storage row, audit fix 4)
     while (true) {
         const uint32_t now = HAL_GetTick();
-        if (gKeep.inPass && now - passFrom > gKeep.maxPassMs) gKeep.maxPassMs = now - passFrom;
+        const uint32_t keepMs = now - passFrom - gKeep.indexInPass;
+        if (gKeep.inPass && keepMs > gKeep.maxPassMs) gKeep.maxPassMs = keepMs;
         if (gKeep.inPlayPass && now - passFrom > gKeep.playPassMaxMs) gKeep.playPassMaxMs = now - passFrom;
         gKeep.inPass = gKeep.inPlayPass = false;
+        gKeep.indexInPass = 0;
         passFrom = now;
         board::crashService();
         board::input.poll(*ui);   // = collect() + drain(): every pass, also while a frame is going out over several (the events play at once)
