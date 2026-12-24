@@ -32,7 +32,7 @@ This is the mix. Each lane is a hill, and the one you picked stands in front. PA
 
 ## What you can do with it
 
-| | |
+| You can | How |
 |---|---|
 | **Find a sound** | Eight engines, from drums and struck metal to grains and samples. 486 presets, 410 samples. |
 | **Bend it** | Three effects on a lane, then an echo and a room for all ten. |
@@ -51,7 +51,7 @@ About ten minutes, with a computer that can read the SD card.
 2. **Add two things** from the [latest release](../../releases/latest) to the top of the card: the `.bin` file and the `FOLLY` folder.
 3. **Switch on** and wait about twenty seconds.
 
-Read [all the steps](docs/INSTALL.txt) first. They also say how to go back. Then the [manual](https://fouronthefjord.org/folly/manual.html) has every key and knob.
+Read [all the steps](https://fouronthefjord.org/folly/install.html) first; they are in the download too. They also say how to go back. Then the [manual](https://fouronthefjord.org/folly/manual.html) has every key and knob.
 
 ## Under the hood
 
