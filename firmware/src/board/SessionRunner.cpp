@@ -354,7 +354,8 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
 #if DBOY_DEBUG_HOOK
     soakDone = (gRun->load & board::LoadSoak) && !board::soakStatus.running;
 #endif
-    if (now - startAt < (uint32_t)gRun->secs * 1000u && !handDone && !soakDone && !viewsDone && !partsDone) return;
+    const bool timeUp = gRun->parts == SessionParts::None && now - startAt >= (uint32_t)gRun->secs * 1000u;   // (parts end by their own clocks: K14's last ones were cut)
+    if (!timeUp && !handDone && !soakDone && !viewsDone && !partsDone) return;
 
     phase = 2;
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
