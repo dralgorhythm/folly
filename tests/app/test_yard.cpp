@@ -233,6 +233,10 @@ void bothSlots() {   // a lane rides one World: the other slot's takes it over
     ok(r->ui->worldPage().slot() == 1 && std::string(cellOf(*r, kAboardKnob).value.c_str()) == "OFF", "slot B's depot is another");
     r->ui->turn(kAboardKnob, 1);
     ok(aboard(*r, 1) == kKick && aboard(*r) == (kDrums & ~kKick), "the lane changes over");
+    const auto pick = [&](int li) { r->ui->layerDown(li); r->ui->layerUp(li); return r->ui->worldPage().slot(); };
+    ok(pick(3) == 1, "a lane on neither is picked to go on the one on show");
+    ok(pick(1) == 0, "one on the other shows that");
+    ok(pick(0) == 1, "and back");
 }
 
 // ---- on the other pages: the light is on the step that is heard; and a FILL's roll

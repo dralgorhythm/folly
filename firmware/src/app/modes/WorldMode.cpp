@@ -21,7 +21,12 @@ int gridStop(uint8_t grid) {
     return 0;
 }
 constexpr int kTopKnobs = 4;   // the top knob row; the bottom row is the run controls
-int ownSlot(const LaneHead& l) { return l.source == SRC_WORLD && l.world < cap::kWorldSlots ? l.world : 0; }
+int ownSlot(const LaneHead& l) {
+#if DBOY_RIDE
+    if (l.source != SRC_WORLD && rideOf(l) && rideOf(l) <= cap::kWorldSlots) return rideOf(l) - 1;
+#endif
+    return l.source == SRC_WORLD && l.world < cap::kWorldSlots ? l.world : 0;
+}
 const worlds::WorldDesc* worldOf(const Ground& g, const LaneHead& l) {   // the world the lane plays, if it has channels to play
     const worlds::WorldDesc* d = l.source == SRC_WORLD && l.world < cap::kWorldSlots ? worlds::find(g.worlds[l.world].type) : nullptr;
     return d && d->channels ? d : nullptr;
@@ -75,7 +80,14 @@ void WorldMode::entered() {
     pick_.end();
 }
 
-int WorldMode::slot() const { return forLane_ == p_.ps.sel ? slot_ : ownSlot(p_.lane()); }
+int WorldMode::slot() const {
+#if DBOY_RIDE
+    const LaneHead& l = p_.lane();
+    const worlds::WorldDesc* const d = worlds::find(p_.pattern().worlds[slot_].type);
+    if (d && d->ride && l.source != SRC_WORLD && !rideOf(l)) return slot_;   // (a lane that is on neither world is picked to put it on this one)
+#endif
+    return forLane_ == p_.ps.sel ? slot_ : ownSlot(p_.lane());
+}
 
 bool WorldMode::laneTaps() const { const LaneHead& l = p_.lane(); return l.source == SRC_WORLD && l.world == slot(); }
 
