@@ -83,16 +83,16 @@ else()
     add_executable(round_test test_round.cpp)
     target_link_libraries(round_test PRIVATE play_core)
     add_test(NAME round COMMAND round_test)
-    # the race harness under the sanitizers (its own copy of the sources, so the gate above stays at full speed; unoptimised, as 103 compiles cost far more than its few seconds' run)
-    set(SAN_FLAGS -Wno-unused-parameter -Wno-maybe-uninitialized -O0 -g1 -fsanitize=address,undefined -fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+    # the race harness under the sanitizers (its own copy of the sources, so the gate above stays at full speed; -O1 costs 20 s of compiling when nothing is cached, and saves 40 s of long_play's run every time)
+    set(SAN_FLAGS -Wno-unused-parameter -Wno-maybe-uninitialized -O1 -g1 -fsanitize=address,undefined -fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
     if(DBOY_LONG_PLAY)   # tools/long_play.sh: hours of it, so what it plays is compiled to run
-        list(TRANSFORM SAN_FLAGS REPLACE "^-O0$" "-O2")
+        list(TRANSFORM SAN_FLAGS REPLACE "^-O1$" "-O2")
     endif()
     add_library(play_checked OBJECT ${PLAY_SRCS})
     target_include_directories(play_checked PUBLIC ${FW} ${FW}/../dsp/include ${CMAKE_CURRENT_SOURCE_DIR}/../app)
     target_compile_definitions(play_checked PUBLIC DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-    # What waits for a card is on here (#1723): every other test plays without it, and nobody's hands were on it. DBOY_HOUSE joins once it has all its pages
-    target_compile_definitions(play_checked PUBLIC DBOY_RIDE=1 DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1)
+    # What waits for a card is on here (#1723): every other test plays without it, and nobody's hands were on it
+    target_compile_definitions(play_checked PUBLIC DBOY_RIDE=1 DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1 DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_HOUSE=1)
     target_include_directories(play_checked BEFORE PUBLIC ${RIDE_INCLUDE})   # and its Starter
     target_link_libraries(play_checked PUBLIC fw_dsp_config)   # (the lanes' effects hold a FxAmp: its size hangs on the fork's settings, #1330)
     target_compile_options(play_checked PUBLIC ${SAN_FLAGS})
