@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_SOURCE_DIR}/cmake_arm.cmake)
 project(dboy_cathode_firmware C CXX ASM)
 include(cmake/ccache.cmake)
+include(cmake/warnings.cmake)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
@@ -155,10 +156,10 @@ set_source_files_properties(${FLOAT_CONST_SRCS} PROPERTIES COMPILE_OPTIONS "-fsi
 set_property(SOURCE ${DBOY_DEVICE_SRCS} ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/SongExport.cpp APPEND PROPERTY COMPILE_OPTIONS -Os)
 
 target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
-    -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -fno-threadsafe-statics
+    -ffunction-sections -fdata-sections -fno-exceptions $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti> $<$<COMPILE_LANGUAGE:CXX>:-fno-threadsafe-statics>
     # sqrt/etc. inline to one VFP instruction instead of a libm call that sets errno (nothing here reads errno)
     -fno-math-errno
-    -Wall -Wno-unused-parameter
+    -Wall -Wno-unused-parameter ${DBOY_CLEARED}
     $<$<COMPILE_LANGUAGE:CXX>:-Werror=class-memaccess>   # memset of a type with defaults drops them, as PRISM's froze the board: T(), or new (&x) T()
     $<$<CONFIG:Release>:${DBOY_OPT_LEVEL}> $<$<CONFIG:Debug>:-Og -g3>)
 # Partial redundancy elimination copies code to save a load on one path. Only the files that earn it keep it: the engines (without it STRING's

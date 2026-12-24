@@ -23,7 +23,7 @@ inline void fillCard(app::SampleLib& lib, std::deque<std::string>& paths, int to
             paths.push_back(std::string(kFolders[f]) + "/" + name + ".wav");
             app::SampleItem& it = lib.items[lib.count++];
             memset(&it, 0, sizeof(it));
-            snprintf(it.name, sizeof it.name, "%s", name);
+            snprintf(it.name, sizeof it.name, "%.*s", (int)sizeof it.name - 1, name);
             it.cat = (uint8_t)c;
             it.path = paths.back().c_str();
             it.role = app::SampleLib::roleOfFolder(kFolders[f]);   // (as Card::indexSamples, with no TAGS.TXT)

@@ -171,7 +171,7 @@ struct PresetStorage {
     virtual bool endIndex() { return true; }                                 // done with the index, read or written: the last piece, or one that failed
     virtual bool writeFile(const char* name, const uint8_t* buf, size_t n) = 0;   // a preset file, whole: replaces one of that name; a failure leaves the old one
     virtual bool fileExists(const char* name) = 0;
-    virtual bool removeFile(const char* name) { return false; }
+    virtual bool removeFile(const char* /*name*/) { return false; }
 };
 struct PresetOpen {
     int count = 0;        // presets on the card's list

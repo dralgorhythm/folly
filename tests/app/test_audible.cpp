@@ -360,8 +360,7 @@ void testTempTail() {
                 tp.temp.n = 1;
             }
             if (run == LetGo && b == kUp) {
-                tp.temp.held = 0;
-                tp.temp.posted = tp.temp.posted + 1;
+                tempLetGo(pj, tp.temp);
                 tp.landings.push(core::Landing{core::LandKind::TempRelease, tempGrid(pj.tempLand), 0, 0, tp.temp.posted});
             }
             inst->beginBlock();

@@ -897,6 +897,7 @@ void Ui::keyDown(Key k) {
                 return;
             }
             if (!tempPending(tp_.temp)) homeCount_ = 0;
+            temp_.lateWrites(pj_, groundNow());
             temp_.press(); say(Toast::Temp); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
             if (ps.mode == Mode::Record) { recordMode_.key(k); return; }
@@ -1462,6 +1463,7 @@ void Ui::pasteKey() {
             for (int l = 0; l < kLanes; ++l) if (got.took >> l & 1) laneSoundGoes(tp_, l);
             tp_.cards.rebase(pj_);
         }
+        groundCame(i);
         if (!got.phrases) say(Toast::PhraseTableFull);
         else if (!got.effects) say(Toast::PastedEffectsFull);
         else if (got.other) say(Toast::PastedSoundsDiffer);
@@ -2877,6 +2879,7 @@ DBOY_COLD void Ui::fitGround() {
 
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; moversMode_.keepWoken(); if (temp_.byPedal()) morphTo(morphAt_); else say(Toast::KitTookTweak); }   // (a pedal sweeps the new one)
+    temp_.lateWrites(pj_, groundNow());
     songTick();   // (first: the journal must not look at a song half in)
     kitSettles();
     if (rowMode_.lapsed()) dirty();

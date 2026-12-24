@@ -531,6 +531,15 @@ static void testSongKit() {
         ok(all && !rowKitSet(*r.pj, 0, "ONE MORE") && r.pj->row[0].kit == 0, "a song names as many as the list holds, and no more");
         ok(rowKitSet(*r.pj, 3, "ONE MORE") && r.pj->row[3].kit == kSlotKitNamed + 1 && !strcmp(r.pj->rowKits[1], "ONE MORE"), "a slot that changes its kit gives its place in the list");
         ok(!rowKitSet(*r.pj, 0, "TWO MORE", (uint8_t)(kSlotKitNamed + 1)) || r.pj->row[0].kit != kSlotKitNamed + 1, "never the place of the kit that sounds");
+        {   // a slot goes: its kit's name with it, but not one that another slot plays on
+            app::Project& pj = *r.pj;
+            const int last = pj.rowLen - 1, name = pj.row[last].kit - kSlotKitNamed;
+            pj.row[0].kit = pj.row[last].kit;
+            rowSlotRemove(pj, last);
+            const bool kept = pj.rowKits[name][0] != 0;
+            rowSlotRemove(pj, 0);
+            ok(name >= 0 && kept && !pj.rowKits[name][0], "a kit's name goes with the last slot that plays on it");
+        }
     }
     {   // on the board the kit's samples are read first: it lands on the first bar line that finds them in memory
         KitRig r; *was = *r.pj;

@@ -194,7 +194,9 @@ void keepCase() {
 
 // A knob turned between the release and its landing (#1627): it stays where the hand left it, a world's too, and the ones nobody touched go home.
 // `again`: TEMP is pressed once more before the line and let go a beat later: the turn stays the song's, and what TEMP still holds goes home.
-void lateTurnCase(uint8_t release, bool again) {
+// `by`: a turn, or a write that goes past TEMP (what CLEAR and a turn, a preset or a paste do)
+enum class Late { Turn, Write };
+void lateTurnCase(uint8_t release, bool again, Late by) {
     const Case c{again ? "late turn, pressed again" : "late turn", release, app::TEMP_LAND_BAR, again, false};
     std::string err;
     play::Script s;
@@ -223,13 +225,58 @@ void lateTurnCase(uint8_t release, bool again) {
         }
         if (!turned && rr.tp.temp.posted && !rr.tp.temp.held && app::tempPending(rr.tp.temp)) {   // let go, and the bar line is still to come
             turned = true;
-            CHECK(temp.edit(*rr.pj, 0, [&] { level = -200; so.movers[0].depth = -500; w.knobs[0] = 44; }) == app::Temp::Off, "%s: the late turn is not TEMP's", c.name);
+            const auto late = [&] { level = -200; so.movers[0].depth = -500; w.knobs[0] = 44; };
+            if (by == Late::Write) late();
+            else CHECK(temp.edit(*rr.pj, 0, late) == app::Temp::Off, "%s: the late turn is not TEMP's", c.name);
         }
     };
     r.run(s);
     CHECK(turned && !app::tempPending(r.tp.temp), "%s: it was turned while the release waited, and that has landed", c.name);
     CHECK(level == -200 && so.movers[0].depth == -500 && w.knobs[0] == 44, "%s: turned after TEMP, they stay (%d, %d, %d)", c.name, level, so.movers[0].depth, w.knobs[0]);
     CHECK(drive == driveHome && so.movers[1].depth == 150 && w.mischief == mischiefHome, "%s: the others are home (%d, %d, %d)", c.name, drive, so.movers[1].depth, w.mischief);
+}
+
+// Off the panel: TEMP held and a knob thrown, let go, then CLEAR held and the same knob turned. It is at its start, and stays there; the knob beside it goes home (#1649).
+void lateClearCase() {
+    const Case c{"late CLEAR", app::TEMP_PUNCH, app::TEMP_LAND_BAR, false, false};
+    std::string err;
+    play::Script s;
+    CHECK(play::parseScript("project worlds-coupled\nbars 8\n0.2.0 key Ok tap\n1.1.0 key Play down\n1.1.0 key Play up\n2.1.0 key Step down\n3.2.50 key Step up\n", c.name, s, err), "%s", err.c_str());
+    play::Runner r(s);
+    r.pj->tempLand = c.land;
+    const uint32_t press = play::blockAt(2 * play::kTicksPerBar, 0, 0, r.pj->bpm) + 2;
+    uint32_t b = 0;
+    int step = 0;
+    app::Project before, thrown, cleared;
+    r.around = [&](play::Runner& rr, const std::function<void()>& work) {
+        work();
+        if (b == press / 2) for (const int enc : {0, 1}) rr.ui->turn(enc, 4);   // (away from their starts)
+        if (b++ == press) {
+            before = *rr.pj;
+            for (const int enc : {0, 1}) rr.ui->turn(enc, 9);
+            thrown = *rr.pj;
+        }
+        if (!step && rr.tp.temp.posted && !rr.tp.temp.held && app::tempPending(rr.tp.temp)) {
+            step = 1;
+            rr.ui->keyDown(app::Key::Clear);
+            rr.ui->turn(0, 1);
+            rr.ui->keyUp(app::Key::Clear);
+            cleared = *rr.pj;
+        }
+    };
+    r.run(s);
+    CHECK(step && !app::tempPending(r.tp.temp), "late CLEAR: it came while the release waited, and that has landed");
+    int stayed = 0, home = 0;
+    app::tempScope(0, app::tempKinds(before), [&](size_t off, size_t len, int wide, bool) {
+        for (size_t at = off; at < off + len; at += (size_t)wide) {
+            const app::TempEdit e{(uint32_t)at, 0, (uint8_t)wide, 0};
+            const int was = app::tempGet(before, e), away = app::tempGet(thrown, e), start = app::tempGet(cleared, e), now = app::tempGet(*r.pj, e);
+            if (was == away) continue;
+            if (start != away) { ++stayed; CHECK(now == start && start != was, "late CLEAR: sent to %d, it is at %d (it was %d before TEMP)", start, now, was); }
+            else { ++home; CHECK(now == was, "late CLEAR: the other knob is at %d, wanted %d", now, was); }
+        }
+    });
+    CHECK(stayed && home, "late CLEAR: one knob was sent to its start and one was not (%d, %d)", stayed, home);
 }
 
 // Stopped: the release puts everything home at once, in the main loop.
@@ -331,7 +378,8 @@ int main() {
     ok &= feelThree(Case{"punch-bar", app::TEMP_PUNCH, app::TEMP_LAND_BAR}, nextBar);
     // pressed again before the landing: the hold goes on, and only the second release lands (a beat later)
     ok &= feelThree(Case{"re-press", app::TEMP_PUNCH, app::TEMP_LAND_16TH, true}, ((release + play::kTicksPerBeat) / play::kTicksPerStep + 1) * play::kTicksPerStep);
-    for (const uint8_t release : {app::TEMP_PUNCH, app::TEMP_GLIDE}) for (const bool again : {false, true}) lateTurnCase(release, again);
+    for (const uint8_t release : {app::TEMP_PUNCH, app::TEMP_GLIDE}) for (const bool again : {false, true}) for (const Late by : {Late::Turn, Late::Write}) lateTurnCase(release, again, by);
+    lateClearCase();
     keepCase();
     stoppedCase();
     printf("feel 3 %s\n", ok ? "pass" : "fail");

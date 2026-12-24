@@ -241,6 +241,7 @@ bool RowMode::apply(const Bind& bd, int d) {
             const int to = clampi(slotKitIndex(pj, bank, s.kit) + signOf(d), 0, slotKitCount(bank));
             if (to <= kFactoryKitCount) s.kit = slotKitAt(to);
             else if (!rowKitSet(pj, cursor(), bank->at(to - kFactoryKitCount - 1).name, p_.transport().songKit.on)) { p_.say(Toast::SongKitsFull, cap::kRowKits); return true; }
+            rowKitsFree(pj);   // (the one it played on before)
             break;
         }
         case RowLoop: pj.rowLoop = d > 0 ? 1 : 0; break;
@@ -308,6 +309,7 @@ void RowMode::addPart(int ground, const Ground& made, const char* name) {
         const AudioHold hold(p_.engine());
         pj.grounds[ground] = made;
     }
+    p_.groundCame(ground);
     if (!pj.rowLen) insert(0, RowSlot{(uint8_t)p_.transport().pat, 1, 0, 0});
     const int at = cursor() + 1;
     insert(at, RowSlot{(uint8_t)ground, 1, 0, 0});
@@ -363,6 +365,7 @@ void RowMode::deal() {
         const AudioHold hold(p_.engine());
         dealStarter(pj, s.card, g, false);
     }
+    p_.groundCame(g);
     p_.dirty();
     p_.say(Toast::GroundFrom, s.name, g + 1);
 }

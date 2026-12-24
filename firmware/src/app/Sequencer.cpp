@@ -1220,7 +1220,7 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
 // ---- the song row (app/Row.h). The same landings a hand posts, from the slot playing; the Ground's wrap asks the row what plays next.
 DBOY_COLD void Sequencer::rowStart(int slot) {
     rowGoes_ = false;
-    rowAside_ = tp_.songAside = false;
+    rowAside_ = (tp_.songAside = false);
     rowOn_ = tp_.songPlaying && pj_.rowLen > 0;
     if (!rowOn_) { tp_.songPlaying = 0; return; }   // (no row: PLAY loops the Ground on show, and the panel is told)
     const int s = slot >= 0 && slot < pj_.rowLen ? slot : 0;
@@ -1266,7 +1266,7 @@ DBOY_COLD void Sequencer::rowTurns() {
         tp_.nextPat = queued;
     } else {
         rowGoes_ = rowOn_;
-        rowAside_ = tp_.songAside = false;
+        rowAside_ = (tp_.songAside = false);
         tp_.songPlaying = 0;
         if (at < kGrounds && at != tp_.pat) {
             tp_.pat = (uint8_t)at;
@@ -1638,7 +1638,7 @@ DBOY_COLD bool Sequencer::patternEnd() {
         else next = rowWrap(pj_, row_);
         tp_.jumpTo = -1;
         const bool back = rowAside_;
-        rowAside_ = tp_.songAside = false;
+        rowAside_ = (tp_.songAside = false);
         if (next == kRowEnds) return false;
         if (jumped || row_.slot < slot || (row_.slot == slot && row_.pass <= pass)) {   // (a jump, or round again)
             rowEnters_ = true;
@@ -1654,7 +1654,7 @@ DBOY_COLD bool Sequencer::patternEnd() {
         return true;
     }
     if (rowOn_ && rowFill_) landOne(core::tickOf((uint32_t)(tp_.gstep + 1), 0), core::Landing{core::LandKind::Fill, core::LandGrid::Step, FH_NONE, 0, 0}, true);   // (the hand's Ground is not the song's to fill)
-    rowAside_ = tp_.songAside = rowOn_;   // (with the row on, a queued Ground is the hand's: it plays once and the row waits)
+    rowAside_ = (tp_.songAside = rowOn_);   // (with the row on, a queued Ground is the hand's: it plays once and the row waits)
     groundPass_ = tp_.nextPat >= 0 ? 0 : groundPass_ + 1;   // a Ground that lands starts its passes again (COND_FIRST, A of B)
     if (tp_.nextPat >= 0) {
         tp_.pat = (uint8_t)tp_.nextPat;

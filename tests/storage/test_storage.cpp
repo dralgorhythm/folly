@@ -18,7 +18,6 @@ extern "C" Disk_drvTypeDef disk;
 int failures = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
 
-static uint8_t* gRaw = nullptr;
 using Files = std::map<std::string, std::vector<uint8_t>>;
 
 static uint32_t gRng = 1;

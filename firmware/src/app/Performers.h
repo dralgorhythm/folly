@@ -167,7 +167,8 @@ class Performers final : public TempOverlay {
         const bool glides = l.a && beat > 0;
         for (int i = 0, n = lg.n; i < n; ++i) {
             const TempEdit& e = lg.e[i];
-            if (glides && e.glide && e.wide == 2 && e.off != kTempVoid) {
+            if (!tempMine(pj_, lg, e)) continue;   // (written since TEMP was let go: it stays)
+            if (glides && e.glide && e.wide == 2) {
                 const int16_t now = (int16_t)tempGet(pj_, e);
                 glides_[nGlide_++] = Glide{e.off, now, e.home, now};
             } else {
