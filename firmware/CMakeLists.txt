@@ -291,9 +291,9 @@ option(DBOY_RIDE "RIDE: a lane reads its steps in a world's order (staged: no wo
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE}>)
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
-# Also the code that only the main loop runs, run from there (K10 and K12 passed; DBOY_PACKED_PANEL adds more), and with DBOY_PACKED_SOUND part of the sound's. PACKED_BYTES is one MPU region, less the
+# Also the code that only the main loop runs, run from there (K10 and K12 passed; DBOY_PACKED_PANEL adds more: K13), and with DBOY_PACKED_SOUND part of the sound's. PACKED_BYTES is one MPU region, less the
 # eighths at its start that the heap keeps (memory/Mpu.cpp): 896 KB of 1 MB; the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-option(DBOY_PACKED_PANEL "Pack the lamps and the rest of the panel's helpers too (waits for a card)" OFF)
+option(DBOY_PACKED_PANEL "Pack the lamps and the rest of the panel's helpers too" ON)
 option(DBOY_PACKED_SOUND "Pack the sound code that songs seldom wait for too, and run it from SDRAM (waits for a card)" OFF)
 set(PACKED_BYTES 917504)   # how much of it is used: docs/PERFORMANCE.md
 set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld)
