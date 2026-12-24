@@ -1,7 +1,8 @@
 import { Pen, R, J, reseed } from "./pen.mjs";
 const D = {},
   TAU = 6.2832;
-D.hero = () => {
+// bare: for the readme's front picture (web/tools/make_readme_pictures.py), with no names, an empty screen, and the lane keys lit or not
+D.hero = ({ bare, lit } = {}) => {
   reseed(5);
   const p = new Pen(350, 354),
     X = 16,
@@ -9,7 +10,7 @@ D.hero = () => {
     K = 318 / 272,
     q = (x, y) => [X + x * K, Y + y * K];
   // tea, a spoon, a sprig, a pencil
-  p.o.push('<g transform="translate(0 -12)">');
+  p.o.push(`<g transform="${bare ? "translate(62 22) scale(.8)" : "translate(0 -12)"}">`);
   p.blob(292, 46, 40, 38, "#9fb8c4", 0.35);
   p.ring(292, 46, 41, 39);
   p.ring(292, 46, 34, 32, { w: 0.8 });
@@ -21,8 +22,8 @@ D.hero = () => {
   p.line([[196, 84], [240, 57]], { w: 1.4 });
   p.line([[198, 88], [242, 61]], { w: 1.4 });
   p.ring(249, 55, 9, 5.5, { w: 1.4 });
-  p.c([[14, 96], [60, 84], [112, 66], [160, 36]], { w: 1.5, c: "#2d6656" });
-  for (let i = 0; i < 7; ++i) {
+  if (!bare) p.c([[14, 96], [60, 84], [112, 66], [160, 36]], { w: 1.5, c: "#2d6656" });
+  for (let i = 0; i < (bare ? 0 : 7); ++i) {
     const t = i / 7,
       x = 30 + t * 122,
       y = 92.5 - t * 24 - t * t * 28,
@@ -66,6 +67,7 @@ D.hero = () => {
   for (let i = 0; i < 10; ++i) cap(58.6 + i * 17.2, 135);
   cap(23.6, 135);
   cap(248.4, 135);
+  if (lit) for (let i = 0; i < 10; ++i) p.dot(...q(58.6 + i * 17.2, 135), 6, "#f3cf63");
   for (const y of [17, 110])
     for (const x of [95.5, 122.5, 149.5, 176.5]) {
       const [a, b] = q(x, y),
@@ -81,6 +83,7 @@ D.hero = () => {
       h = 62.3 * K;
     p.rect(a, b, w, h, "#27465e", 0.95);
     p.box(a, b, w, h, { w: 1.8 });
+    if (bare) return p.svg("hero", "");
     p.wash(
       [
         [a + 3, b + h * 0.72],
