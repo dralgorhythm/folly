@@ -561,6 +561,7 @@ void testFace(const std::string& art) {
 
 int main() {
     CHECK(find(core::unit::Switchyard) == &kDesc && kDesc.ride && !kDesc.channels, "it is in the registry, and lanes can ride it");
+    CHECK(kDesc.why(kPreset[0].knobs, 0, 0) && !kDesc.why(kPreset[0].knobs, kNoChannel, 0), "a lane that plays it, where it should ride it, is told that it makes no hits");
     testHome();
     testShownIsHeard();
     testByItself();
