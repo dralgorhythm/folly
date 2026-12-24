@@ -245,6 +245,12 @@ if(DBOY_SONG_STAGE)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SONG_STAGE=1)
 endif()
 
+# PLATE's long lines, copied to fast memory a block ahead by the MDMA (memory/LineFetch.h).
+option(DBOY_PLATE_FETCH "PLATE's long lines are copied from SDRAM to DTCM (2.4 KB) by the MDMA while the rest of the block is made (fx/FxPlate.h; staged: only the board shows the gain, docs/board_checks/plate-fetch.md)" OFF)
+if(DBOY_PLATE_FETCH)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PLATE_FETCH=1)
+endif()
+
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
 option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
 if(DBOY_KNOCK)

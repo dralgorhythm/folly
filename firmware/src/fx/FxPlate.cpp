@@ -1,5 +1,8 @@
 #include "fx/FxPlate.h"
 #include "core/Cold.h"
+#if DBOY_PLATE_FETCH
+#include "memory/LineFetch.h"
+#endif
 
 #include <assert.h>
 #include <math.h>
@@ -64,6 +67,10 @@ DBOY_COLD void FxPlate::prepare(float sr) {
     assert(at[1] <= kShort);   // (44.1 kHz: the only rate there is)
     ring_.assign((size_t)pow2Above(at[0] > kShort ? at[0] : kShort), 0.0f);
     mask_ = (int)ring_.size() - 1;
+#if DBOY_PLATE_FETCH
+    memory::lineFetch.watch(ring_.data(), (int)(ring_.size() * sizeof(float)));
+    asking_ = false;
+#endif
     const float w = 6.2831853f * 0.5f * 32.0f / sr;   // a 0.5 Hz LFO stepped every 32 samples
     lfoC_ = cosf(w);
     lfoS_ = sinf(w);
@@ -240,10 +247,87 @@ void FxPlate::process(const float* in, float* outL, float* outR, int n, float sc
         n -= m;
     }
     if (n > 0) block(in, outL, outR, n, scale);
+#if DBOY_PLATE_FETCH
+    if (flatOn_) fetch();
+#endif
 }
+
+#if DBOY_PLATE_FETCH
+static constexpr int kAhead = 32;         // count-ok: the audio block
+static constexpr int kSettled = 3 * 32;   // count-ok: samples since it was written before a place may be asked for: two blocks and the one that asks
+static constexpr int kFloats = memory::LineFetch::kLine / (int)sizeof(float);
+static constexpr int kPlaceRoom = kAhead + kFloats;   // a block's samples, wherever in a line they start
+#ifdef STM32H723xx
+#define PLATE_FAST __attribute__((section(".dtcm_bss")))
+#else
+#define PLATE_FAST
+#endif
+PLATE_FAST alignas(memory::LineFetch::kLine) static float gPlaces[12][kPlaceRoom];   // count-ok: every place but the swing
+PLATE_FAST alignas(memory::LineFetch::kLine) static float gSwing[kSwing + 2 * kPlaceRoom];
+static const FxPlate* gFetching = nullptr;   // whose they are
+
+int FxPlate::places(int* at) const {
+    at[PRE] = head_[kLines - 1] + pre_;
+    at[END_A] = tail_[6];
+    const int taps[] = {tapL_[0], tapL_[3], tapR_[0], tapR_[3]};   // count-ok: those on the long lines (staged())
+    for (int k = 0; k < kTaps; ++k) at[TAPS + k] = taps[k];
+    for (int k = 0; k < kEarly; ++k) {
+        at[EARLY + k] = early_ > 0.0f ? earlyL_[k] : -1;
+        at[EARLY + kEarly + k] = early_ > 0.0f ? earlyR_[k] : -1;
+    }
+    at[SWING] = modLo_ - 2;   // (flatScan's two spare each side)
+    return modHi_ - modLo_ + 4;
+}
+
+void FxPlate::fetch() {
+    static_assert(SWING == 12 && kPlaces == memory::LineFetch::kMost, "gPlaces, LineFetch");
+    if (gliding_ || !memory::lineFetch.idle()) { asking_ = false; return; }
+    const float* const r = ring_.data();
+    int at[kPlaces];
+    const int span = places(at), w1 = (wp_ - 1) & mask_;
+    int count = 0;
+    for (int k = 0; k < kPlaces; ++k) {
+        asked_[k] = -1;
+        if (at[k] < 0) continue;
+        bool settled = true;   // nothing in it is written in the coming block, or has only just been
+        for (int h : {6, 9, kLines - 1}) settled = settled && (at[k] - head_[h] >= kSettled || at[k] + (k == SWING ? span : 0) - head_[h] <= -kAhead);   // count-ok: the long lines
+        const int top = ((w1 + at[k]) & mask_) + (k == SWING ? span : 0);
+        int lo = ((w1 + at[k]) & mask_) - (kAhead - 1);
+        lo -= (int)((uintptr_t)(r + lo) % memory::LineFetch::kLine / sizeof(float));
+        const int floats = (top - lo + kFloats) & ~(kFloats - 1);
+        if (!settled || lo < 0 || lo + floats > mask_ + 1) continue;   // (a place at the ring's end this once: read from the ring)
+        memory::lineFetch.add(count++, k == SWING ? gSwing : gPlaces[k], r + lo, floats * (int)sizeof(float));
+        asked_[k] = at[k];
+        lo_[k] = lo;
+    }
+    askedSpan_ = span;
+    askedW1_ = w1;
+    memory::lineFetch.go(count);
+    asking_ = count > 0;
+    gFetching = this;
+}
+
+const float* FxPlate::fetched(int place, int off, int back) const {
+    if (asked_[place] != off) return nullptr;
+    return (place == SWING ? gSwing : gPlaces[place]) + (((askedW1_ + off) & mask_) - back - lo_[place]);
+}
+
+void FxPlate::wrote(int w1, int n) {
+    for (int h : {6, 9, kLines - 1}) {   // count-ok: the heads in the long ring
+        const int top = (w1 + head_[h]) & mask_, low = top - n + 1;
+        memory::lineFetch.written(ring_.data() + (low < 0 ? 0 : low), (top - (low < 0 ? 0 : low) + 1) * (int)sizeof(float));
+        if (low < 0) memory::lineFetch.written(ring_.data() + low + mask_ + 1, -low * (int)sizeof(float));   // (round the ring's end)
+    }
+}
+#endif
 
 void FxPlate::block(const float* in, float* outL, float* outR, int n, float scale) {
     const bool shift = shimmer_ > 0.0f, stages = n <= kStageMax && n <= cross_;
+#if DBOY_PLATE_FETCH
+    here_ = asking_ && gFetching == this && memory::lineFetch.idle();
+    if (here_) ++memory::lineFetch.found;
+    else if (flatOn_ && !gliding_) ++memory::lineFetch.missed;
+#endif
     while (n > 0) {   // (cut where a stream reaches its ring's end: with 20 of them on the short ring that is every few blocks)
         int m = stages ? flat(n) : 0;
         if (m > 0) {
@@ -255,6 +339,9 @@ void FxPlate::block(const float* in, float* outL, float* outR, int n, float scal
             else run<false>(in, outL, outR, m, kInGain * scale);
         }
         flatLeft_ -= m;   // every stream moved m down
+#if DBOY_PLATE_FETCH
+        wrote(wp_ + m - 1, m);
+#endif
         in += m;
         outL += m;
         outR += m;
@@ -268,6 +355,14 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
     const int mask = mask_, w1 = wp_ - 1;
     // each stream's address at sample 0; sample s is s below it (the write head moves down one a sample and nothing wraps: flat())
     auto P = [&](int off) { return r + ((w1 + off) & mask); };
+#if DBOY_PLATE_FETCH
+    const int back = (askedW1_ - w1) & mask;
+    const bool here = here_ && back + n <= kAhead;
+    auto R = [&](int place, int off) -> const float* { const float* const p = here ? fetched(place, off, back) : nullptr; return p ? p : P(off); };   // the place's copy, or the place
+#else
+    auto R = [&](int, int off) -> const float* { return P(off); };
+    enum { PRE, END_A, TAPS, EARLY = TAPS + kTaps, SWING = EARLY + 2 * kEarly };   // count-ok: left, right (their numbers are not used)
+#endif
     float* const q = short_;
     auto Q = [&](int off) { return q + ((w1 + off) & kShortMask); };   // the same in the short ring (isShort)
     float xs[kStageMax];
@@ -275,7 +370,7 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
         const float kHp = kHp_;
         float hp = hp_;
         float* const pw = P(head_[kLines - 1]);
-        const float* const pr = P(head_[kLines - 1] + pre_);
+        const float* const pr = R(PRE, head_[kLines - 1] + pre_);
         for (int s = 0; s < n; ++s) {
             float x = inGain * in[s];
             hp += kHp * (x - hp);
@@ -306,7 +401,7 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
         int step = lfoStep_;
         // arm A's swing on line 9, from its lowest read (flat() checked the swing as one piece, not against the line's head)
         const int rLo = modLo_ - modBase_;
-        const float* const m = P(modBase_ + rLo) - rLo;
+        const float* const m = R(SWING, modLo_ - 2) + 2 - rLo;
         float *const h4 = Q(head_[4]), *const h5 = Q(head_[5]), *const h6 = P(head_[6]);
         const float *const t4 = Q(tail_[4]), *const t5 = Q(tail_[5]);
         for (int s = 0; s < n; ++s) {
@@ -334,7 +429,7 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
         const float shimmer = shimmer_;
         const int shiftBase = shiftBase_;
         int ph = shiftPh_;
-        const float* const t6 = P(tail_[6]);
+        const float* const t6 = R(END_A, tail_[6]);
         float *const h7 = Q(head_[7]), *const h8 = Q(head_[8]), *const h9 = P(head_[9]);
         const float *const t7 = Q(tail_[7]), *const t8 = Q(tail_[8]);
         for (int s = 0; s < n; ++s) {
@@ -363,12 +458,12 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
         // (which ring each is in: kTapAt's lines)
         static_assert(!isShort(kTapAt[0][0][0]) && isShort(kTapAt[0][1][0]) && isShort(kTapAt[0][2][0]) && !isShort(kTapAt[0][3][0]) &&
                       !isShort(kTapAt[1][0][0]) && isShort(kTapAt[1][1][0]) && isShort(kTapAt[1][2][0]) && !isShort(kTapAt[1][3][0]), "the taps below");   // count-ok: four a side
-        const float *const l0 = P(tapL_[0]), *const l1 = Q(tapL_[1]), *const l2 = Q(tapL_[2]), *const l3 = P(tapL_[3]);
-        const float *const r0 = P(tapR_[0]), *const r1 = Q(tapR_[1]), *const r2 = Q(tapR_[2]), *const r3 = P(tapR_[3]);
+        const float *const l0 = R(TAPS, tapL_[0]), *const l1 = Q(tapL_[1]), *const l2 = Q(tapL_[2]), *const l3 = R(TAPS + 1, tapL_[3]);
+        const float *const r0 = R(TAPS + 2, tapR_[0]), *const r1 = Q(tapR_[1]), *const r2 = Q(tapR_[2]), *const r3 = R(TAPS + 3, tapR_[3]);
         if (early > 0.0f) {
             const float* el[kEarly];
             const float* er[kEarly];
-            for (int k = 0; k < kEarly; ++k) { el[k] = P(earlyL_[k]); er[k] = P(earlyR_[k]); }
+            for (int k = 0; k < kEarly; ++k) { el[k] = R(EARLY + k, earlyL_[k]); er[k] = R(EARLY + kEarly + k, earlyR_[k]); }
             for (int s = 0; s < n; ++s) {
                 float eL = 0.0f, eR = 0.0f;
                 for (int k = 0; k < kEarly; ++k) {
@@ -481,6 +576,13 @@ bool FxPlate::clearSome(int samples) {
     const int total = kShort + (int)ring_.size();   // the short ring, then the long one
     const int end = clearPos_ + samples > total ? total : clearPos_ + samples;
     for (int k = clearPos_; k < end; ++k) (k < kShort ? short_[k] : ring_[(size_t)(k - kShort)]) = 0.0f;
+#if DBOY_PLATE_FETCH
+    asking_ = false;
+    if (end > kShort) {
+        const int from = clearPos_ > kShort ? clearPos_ - kShort : 0;
+        memory::lineFetch.written(ring_.data() + from, (end - kShort - from) * (int)sizeof(float));
+    }
+#endif
     writePeak_ = end - clearPos_ > writePeak_ ? end - clearPos_ : writePeak_;
     clearPos_ = end;
     if (end < total) return false;
