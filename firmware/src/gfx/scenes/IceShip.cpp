@@ -76,7 +76,7 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
         const int end = nearest(between(y0, (float)kOurs, unit(0.3f + 0.9f * strong)));
         int last = -1, n = 0, twig = 0, twigX = 0, out = 1;
         for (int y = nearest(back ? between((float)kOurs, y0, s.echo * (1.75f - 0.75f * s.echo)) : y0); y < (back ? kOurs : end); ++y) {   // (how far back it gets is ECHO)
-            const float v = sqrtf(((float)y - y0) / ((float)kOurs - y0)), at = 200.0f * powf(v, 1.333f);   // how far along it is: v by time, `at` by its bends
+            const float v = sqrtf(fmaxf((float)y - y0, 0.0f) / ((float)kOurs - y0)), at = 200.0f * powf(v, 1.333f);   // how far along it is: v by time, `at` by its bends
             const auto bend = [&](int k) { return kBends[back ? kKnees - k : k]; };
             const auto when = [&](int k) { return (float)(back ? 200 - bend(k).at : bend(k).at); };
             const int was = n;

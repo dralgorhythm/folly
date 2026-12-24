@@ -50,6 +50,7 @@ int nearest(const TimedHit& x, const Hits& in, const std::vector<bool>& taken) {
 int main() {
     for (int place = 1; place <= places(); ++place) {
         const WorldDesc& d = *atPlace(place);
+        if (!d.channels) continue;   // (no hits of its own: tests/worlds/test_switchyard.cpp holds what its MISCHIEF does)
         for (int p = 0; p < d.presets; ++p) {
             int events = 0, passes = 0, beats = 0, kept = 0;
             for (uint32_t seed : kSeeds) {

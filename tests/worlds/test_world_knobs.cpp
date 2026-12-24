@@ -28,6 +28,7 @@ Hits play(const WorldDesc& d, const uint8_t* knobs) {
     for (Tick t = 0; t < kBars * kTicksPerBar; ++t) {
         const bool hears = d.ear == Ear::Needs && t % (2 * kTicksPerBeat) == 0;
         const int n = hears ? tick(s, t, out, sizeof out / sizeof out[0], &kick, 1) : tick(s, t, out, sizeof out / sizeof out[0]);
+        if (d.ride && t % cap::kTicksPerStep == 0) all.push_back((uint32_t)ride(s, t));   // (a World that lanes ride has no hits: the order it gives is what is heard)
         for (int i = 0; i < n; ++i) { all.push_back(out[i].tick); all.push_back((uint32_t)out[i].channel << 24 | (uint32_t)out[i].vel << 16 | (uint32_t)out[i].value << 8 | out[i].rank); }
     }
     return all;
