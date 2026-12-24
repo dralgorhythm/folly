@@ -293,7 +293,7 @@ struct House {
             const int x = kX + 8 + b * kDormerEach, y = kDormerY;
             if (b >= bars) { put(cv, kTile, x, y - 1, kDormerW, 6, 140); continue; }   // where a longer lane would have one
             const uint32_t c = b == bar ? kFrameOn : kFrame;
-            for (int q = 0; q < 3; ++q) put(cv, c, x + 5 + q * 7, y - 1 - q, kDormerW - 10 - q * 14, 1);
+            for (int q = 0; q < 3; ++q) put(cv, c, x + 5 + q * 7, y - 1 - q, kDormerW - 10 - q * 14, 1);   // count-ok: the rows of its little roof
             put(cv, c, x, y, kDormerW, 5);
             put(cv, b == bar ? 0x3a2c44 : 0x1a1432, x + 1, y + 1, kDormerW - 2, 3);
             for (int q = 0; q < kCols && b * kCols + q < own.len; ++q) {
