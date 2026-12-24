@@ -21,6 +21,7 @@ static int checks = 0, fails = 0;
 namespace {
 // cuts: on the beats; one long slice; between the steps, and one a little before its beat, as at a zero crossing
 const std::vector<std::vector<double>> kCuts = {{0, 4, 8, 12, 16, 20, 24, 28}, {0}, {0, 2.5, 6.98, 11, 15.96, 22.3, 30}};
+const std::vector<double> kPushedCuts = {0, 2.5, 6.9, 11, 15.9, 22.3, 30};   // ... and a tenth of a step before, as a drummer pushes a hit
 constexpr int kSteps = 32, kStepLen = 5512, kLane = 7;   // at 120 a minute the loop is as long as its beats
 // ... in loops as long as the trams' two bars, of one bar and of four
 struct Loop { int steps; std::vector<double> cuts; };
@@ -171,9 +172,9 @@ void ownStarts() {
         void noteOff(int, int32_t, int) override {}
     };
     int seen = 0;
-    for (const auto& knobs : {std::vector<uint8_t>{80, 0, 0, 127}, {80, 127, 80, 64}}) {
+    for (const auto& [knobs, cuts] : {std::pair<std::vector<uint8_t>, const std::vector<double>&>{{80, 0, 0, 127}, kCuts[2]}, {{80, 127, 80, 64}, kCuts[2]}, {{80, 0, 0, 127}, kPushedCuts}}) {
         const std::unique_ptr<Project> pj(new Project);
-        rideLoop(*pj, kCuts[2], knobs);
+        rideLoop(*pj, cuts, knobs);
         const std::unique_ptr<Transport> tp(new Transport);
         Starts out;
         const std::unique_ptr<Sequencer> seq(new Sequencer(*pj, *tp, out));
