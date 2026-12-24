@@ -654,6 +654,37 @@ Touch any key or knob and you have your instrument back: the song, the page, the
 
 To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at the top of the card. Take it off again and Folly starts with your last song.
 
+## shore | An evening by the water
+
+{{shot:evening|The third face of INFO, with the song stopped. Somebody is on the other shore.}}
+
+Stop the song, open {{key:INFO}} and press {{key:FACE ON}} twice. It is evening. After a moment, somebody across the water knocks three times.
+
+Knock back on the lane keys, in any rhythm you like. Wait a second and you get an answer, in your own sounds and softer, as it is far away. Knock again and it goes on. Each hit of yours lights a lamp on the shore, and it gets later as you play.
+
+- {{key:PLAY}} ends it, and so does any other page. Nothing you knock goes into the song.
+- {{key:SHIFT}} with a lane key picks a lane without knocking.
+
+If your last knock had three hits or more, the screen says `YOUR KNOCK STAYS HERE` as you go. The next time you switch on, Folly opens here once: the far window blinks your rhythm, without a sound. Knock back, or press any other key and you are on {{key:HOME}} as usual.
+
+## finds | Things to find
+
+{{shot:finds|The last face of INFO. A light on the shore for each thing found.}}
+
+There are {{word:finds}} things on Folly to try, and it notices when you do one: throw a lane into the echo, give a lane to Loom, make a card of your own. Then a light goes on. Nothing is locked, and nothing waits for them. They are there for an evening when you don't know what to try next.
+
+While a song plays, Folly says nothing. After {{key:STOP}} the screen tells you what you found. A song that came with Folly finds nothing by itself: it has to be your doing.
+
+Open {{key:INFO}} and press {{key:FACE ON}} three times to see them all.
+
+{{knobs:INFO/FINDS}}
+
+- Turn {{knob:INFO/FIND}} and each light says its name. One you have not found gives a hint, and the page to try it on.
+- {{knob:INFO/PLACE}} goes from the shore to four places. What you found is there and moves, and the rest are dim shapes. On the shore, lane keys 1 to 4 go there too.
+- In a place, lane keys 1 to 8 are its eight things.
+
+The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone. Delete that file, and the evening starts over.
+
 ## midi | MIDI
 
 {{shot:project-midi|Every lane and the channel it is on.}}
