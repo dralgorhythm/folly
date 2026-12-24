@@ -118,7 +118,8 @@ uint32_t heldDoors(const Hand* h) {
     return doors;
 }
 
-uint16_t holdOf(const Hand& h) { return (uint16_t)(h.from / kStep << 1 | 1); }   // names a hold, by the line it began on
+// Names a hold of two doors: by the line it began on, and by the doors, as one of them that goes up a little late leaves a hold that began there too
+uint32_t holdOf(const Hand& h) { return (uint32_t)(h.from / kStep) << 8 | (h.keys & 0xff); }   // count-ok: Hand::keys' two newest
 
 // This round's pairs
 DBOY_COLD void deal(State& s, const WorldIn& in, int beat, WorldOut& out) {
@@ -176,7 +177,7 @@ DBOY_COLD void swapNow(State& s, const WorldIn& in, int beat, int sub, bool key)
     uint32_t pair;
     if (key && __builtin_popcount(heldDoors(in.hand)) == 2) {   // count-ok: two doors
         pair = in.hand->keys - 0x11;   // (its two nibbles, each a door + 1)
-        s.crossed = s.crossed == holdOf(*in.hand) ? (uint16_t)0 : holdOf(*in.hand);
+        s.crossed = s.crossed == holdOf(*in.hand) ? 0 : holdOf(*in.hand);
     } else {
         const uint32_t ok = freeNow(in.hand, beat, sub);
         pair = choose(s, core::rnd(in.seed, kDoors, s.swaps, kPurposePick), s.movedAgo ? ok : ok & ~s.moved, 1, beat);   // (not the pair that swapped on this very line, back again)

@@ -91,6 +91,9 @@ else()
     add_library(play_checked OBJECT ${PLAY_SRCS})
     target_include_directories(play_checked PUBLIC ${FW} ${FW}/../dsp/include ${CMAKE_CURRENT_SOURCE_DIR}/../app)
     target_compile_definitions(play_checked PUBLIC DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    # What waits for a card is on here (#1723): every other test plays without it, and nobody's hands were on it. DBOY_HOUSE joins once it has all its pages
+    target_compile_definitions(play_checked PUBLIC DBOY_RIDE=1 DBOY_BOW=1 DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1)
+    target_include_directories(play_checked BEFORE PUBLIC ${BOW_INCLUDE})   # and BOW's Starter
     target_link_libraries(play_checked PUBLIC fw_dsp_config)   # (the lanes' effects hold a FxAmp: its size hangs on the fork's settings, #1330)
     target_compile_options(play_checked PUBLIC ${SAN_FLAGS})
     target_link_options(play_checked INTERFACE -fsanitize=address,undefined)

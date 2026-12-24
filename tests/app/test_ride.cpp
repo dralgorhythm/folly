@@ -188,6 +188,14 @@ void hands() {
         is(press({{4.7, 2, false}, {8.8, 2, true}}, kBeat1, phrase, true), ". . . . . . . 10 . . 10 . . . . . ", "... and whole");
         is(press({{4.7, 3, false}, {8.8, 3, true}}, k16th, phrase, true), ". . . . . . . . . . 10 . . . . . ", "nothing in the beat: silence");
     }
+    // SWAP crosses the two doors held, for as long as it is those two: the one left when the other goes up a little late has a hold that began on the same line
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {5.1, 8, false}, {5.15, 8, true}, {5.3, 5, true}, {12.8, 2, true}}, k16th), "0 1 2 3 4 20 20 20 20 20 20 20 20 13 14 15 ", "SWAP, and one door up at once: the other has the tram that came to it");
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {5.1, 8, false}, {5.15, 8, true}, {5.3, 2, true}, {12.8, 5, true}}, k16th), "0 1 2 3 4 20+8 8 8 8 8 8 8 8 13 14 15 ", "... whichever of them it is");
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {5.1, 8, false}, {5.15, 8, true}, {5.3, 1, false}, {12.8, 1, true}, {12.8, 2, true}, {12.8, 5, true}}, k16th), "0 1 2 3 4 20+4 8 20 4 8 20 4 8 13 14 15 ", "a third door that joins: each has its own");
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {12.8, 2, true}, {12.85, 5, true}}, k16th), "0 1 2 3 4 20 8 20 8 20 8 20 8 13 14 15 ", "two doors let go together: back in time at once");
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {12.1, 5, true}, {12.2, 2, true}}, k16th), "0 1 2 3 4 20 8 20 8 20 8 20 8+12 13 14 15 ", "... or a little after a line");
+    is(press({{4.7, 2, false}, {4.8, 5, false}, {10.1, 5, true}, {10.2, 2, true}}, kBeat1), "0 1 2 3 4 20 21 22 23 8 9+8 10 11 13 14 15 ", "... in the middle of a piece, which goes on to its end");
+    is(press({{4.7, 2, false}, {8.7, 5, false}, {8.8, 2, true}, {8.9, 5, true}}, k16th), "0 1 2 3 4 8 8 8 8 20 10 11 12 13 14 15 ", "a tap as the first door goes up is still one turn");
     const Take twice = press({{4.7, 2, false}, {6.8, 2, true}}, k32nd);
     is(twice, "0 1 2 3 4 8+8 8+8 7 8 9 10 11 12 13 14 15 ", "at 1/32 each step plays twice");
     is(press({{4.7, 2, false}, {8.8, 2, true}}, k16th, false, false, {9}), "0 1 2 3 4 8 8 8 8 9 10 11 12 13 14 15 ", "a step that starts early plays on its line when the clock's door goes on");
