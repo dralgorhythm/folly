@@ -12,6 +12,7 @@
 #include "ScreenStates.h"
 #include "LaneEd.h"
 #include "app/FxParams.h"
+#include "engines/Bow.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
 #include "engines/Metal.h"
@@ -46,6 +47,9 @@ const Case kCases[] = {
     {"GRAIN body", core::unit::Grain, Key::Flt2, {}},
     {"PRISM osc", core::unit::Prism, Key::Flt1, {{px::MORPH, 200}}},
     {"PRISM filter", core::unit::Prism, Key::Flt2, {}},
+    {"BOW hand", core::unit::Bow, Key::Flt1, {}},
+    {"BOW hand, a reed", core::unit::Bow, Key::Flt1, {{engines::bow::HAND, engines::bow::kReed}}},
+    {"BOW body", core::unit::Bow, Key::Flt2, {}},
 };
 
 void scene(Rig& r, std::vector<uint16_t>& px) {   // into the caller's pixels: a walk makes thousands of these
@@ -197,6 +201,7 @@ struct ListKnob { const char* name; core::UnitId engine; Key key; int right, par
 constexpr ListKnob kLists[] = {
     {"METAL SET", core::unit::Metal, Key::Flt1, 0, engines::metal::SET, 0},
     {"MODAL MATERIAL", core::unit::Modal, Key::Flt2, 0, engines::modal::MATERIAL, 4},
+    {"BOW HAND", core::unit::Bow, Key::Flt1, 0, engines::bow::HAND, 0},
     {"PRISM TYPE", core::unit::Prism, Key::Flt2, 0, px::FTYPE, 4},
     {"PRISM filter 2 TYPE", core::unit::Prism, Key::Flt2, 2, px::F2_TYPE, 4},
 };

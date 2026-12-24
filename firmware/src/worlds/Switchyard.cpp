@@ -301,11 +301,13 @@ const WorldPreset kPreset[kPresets] = {
     {"Night Line", {112, 80, 112, 115}},
 };
 
+const char* why(const uint8_t*, uint8_t channel, uint8_t) { return channel == kNoChannel ? nullptr : "MAKES NO HITS"; }   // (a lane that plays it, where one that rides it plays its own)
+
 const WorldDesc kDesc = {
     core::unit::Switchyard, "Switchyard",
     {{"SHUNT", 80}, {"TURNED", 0}, {"CUT", 48}, {"HOME", 64}},
     0, {}, {"AWAY"}, sizeof(State), reset, tick, draw, face,
-    kPreset, kPresets, Ear::Deaf, 0, stop, 0, nullptr, ride,
+    kPreset, kPresets, Ear::Deaf, 0, stop, 0, why, ride,
 };
 
 }   // namespace switchyard

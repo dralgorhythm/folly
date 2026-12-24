@@ -257,7 +257,8 @@ int main() {
             if (!t.step(*r.ui, r.sv.now) || !t.turning()) continue;
             const LaneHead& l = r.pj->grounds[0].lanes[9];
             check(r.ui->place() == Place::World, std::string(t.name()) + " is on WORLD");
-            check(r.pj->grounds[0].worlds[0].type == worlds::atPlace(++seen)->id && l.source == SRC_WORLD && l.world == 0, std::string(t.name()) + " is the one playing");
+            const worlds::WorldDesc* d = worlds::atPlace(++seen);   // (one that gives an order has no hits: no lane plays it)
+            check(r.pj->grounds[0].worlds[0].type == d->id && (d->ride || (l.source == SRC_WORLD && l.world == 0)), std::string(t.name()) + " is the one playing");
         }
         check(seen == worlds::places(), "every world");
     }

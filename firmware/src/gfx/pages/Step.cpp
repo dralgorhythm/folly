@@ -6,6 +6,7 @@
 
 namespace gfx::page {
 
+#if !DBOY_HOUSE
 // STEP: one lane, 8 steps a page. The first face draws them as notes; the last (CHORD + ARP, SAMPLES) is five rows of values.
 
 // one cell's contents: a column of items (CSS: flex column, centred, gap 7, line-height 1)
@@ -670,8 +671,15 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (kMainTop + kMainH - 14 - stripY >= 14) drawLaneStrip(cv, ui, tp, stripY, lc, acc, ph);
 }
 
+#endif
+
 void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    if (ui.tracker()) drawTracker(cv, ui, f, acc); else drawStep(cv, ui, f, acc);
+    if (ui.tracker()) drawTracker(cv, ui, f, acc);
+#if DBOY_HOUSE
+    else drawHouse(cv, ui, f, acc);
+#else
+    else drawStep(cv, ui, f, acc);
+#endif
 }
 
 }  // namespace gfx::page

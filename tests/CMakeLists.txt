@@ -481,6 +481,18 @@ with_engines(screen_budget_test)
 target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
 target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screen_budget COMMAND screen_budget_test)
+# STEP as a house (DBOY_HOUSE, #1690): what its pictures cost, and that each knob is seen in it
+# (its files listed as screen_budget_test's are: one list named through another's is linked with the objects of the option's off side, see share_firmware_objects)
+add_executable(screen_budget_house_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
+    $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+add_executable(house_test app/test_house.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+foreach(_t screen_budget_house house)
+    target_include_directories(${_t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+    with_engines(${_t}_test)
+    target_compile_definitions(${_t}_test PRIVATE DBOY_HOUSE=1 $<$<STREQUAL:${_t},screen_budget_house>:DBOY_LCD_FAKE_BUS=1> DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
+    target_compile_options(${_t}_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    add_test(NAME ${_t} COMMAND ${_t}_test)
+endforeach()
 
 # A page filmed as the board shows it while it plays, for looking at motion (film.cpp says how); no test runs it.
 add_executable(film $<FILTER:$<TARGET_PROPERTY:screen_budget_test,SOURCES>,EXCLUDE,test_screen_budget> app/film.cpp)
@@ -527,6 +539,7 @@ add_test(NAME moments COMMAND moments_test)
 add_executable(scenes_test app/test_scenes.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(scenes_test)
+target_compile_definitions(scenes_test PRIVATE DBOY_BOW=1)   # BOW is staged: its scene is held to the same rules before it is on
 target_compile_options(scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME scenes COMMAND scenes_test)
 

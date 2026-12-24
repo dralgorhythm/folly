@@ -378,6 +378,9 @@ void sanitize(Ground& g) {
         fitHits(h);
         if (phraseRate(h) >= kPhraseRates) setPhraseRate(h, PR_NORMAL);
         if (stepRate(h) >= kPhraseRates) setStepRate(h, PR_NORMAL);
+#if DBOY_RIDE
+        if (rideOf(h) > cap::kWorldSlots) setRide(h, 0);
+#endif
     }
     Progression& p = g.prog;
     for (ChordSlot& c : p.slots) {

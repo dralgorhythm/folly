@@ -387,7 +387,7 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
         return &r;
     }
     const char last = gTable->id[strlen(gTable->id) - 1];
-    if (last >= 'A' && last <= 'C' && last != kCardBuild[0] && !gPoweredOn) {   // the bootloader did not see the next build after a reset: it will after a power cycle
+    if (last >= 'A' && last <= 'E' && last != kCardBuild[0] && !gPoweredOn) {   // the bootloader did not see the next build after a reset: it will after a power cycle
         gAwaitPower = true;
         return &r;
     }
