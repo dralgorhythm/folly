@@ -73,7 +73,8 @@ def start_up(elf):
     def taken(_uc, _access, _at, _size, value, _):
         value &= 0xFFFFFFFF
         if value > free[0]:
-            spends.append((value - free[0], named(asker[0])))
+            spends.append((value - free[0], named(asker[0] or mu.reg_read(r.UC_ARM_REG_LR) & ~1)))   # (0: the heap was asked without `new`)
+            asker[0] = 0
             free[0] = value
 
     begun = first(CRASH)

@@ -9,7 +9,7 @@ description: Audio-path rules, memory map and cost model for the STM32H723. Use 
 
 The budgets and invariants that keep audio glitch-free on real silicon, and the rule
 that every perf change carries a measured number. Canonical docs:
-`docs/PERFORMANCE.md` (what is left today, how sure each number is, what limits us: read it first), `docs/HARDWARE_AUDIT.md` (silicon ground truth, contract, profiling playbook, what was refused) and
+`docs/PERFORMANCE.md` (today's totals and what limits us), `docs/HARDWARE_AUDIT.md` (silicon ground truth, contract, profiling playbook, what was refused) and
 `docs/LEDGER.md` (what each kernel costs and each region holds, checked by CI). This skill is
 the decision frame; those hold the measured truth.
 
