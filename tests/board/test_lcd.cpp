@@ -331,6 +331,17 @@ static void anotherWorld() {
     ok(go() && p.lcd.lastPresentUs >= 200000 && differ(kTop) == 0, "and one that took its time to work out ends early, its top the newest");
     draw(core::unit::Tombola, 3);
     ok(!go() && differ(gfx::kHeight) == 0, "the next has its own time, and sends the rest");
+    // so is what the main loop does between its passes (the card being read, a pedal over a whole song)
+    draw(core::unit::Loom, 3);
+    const size_t before = gLcdBus.writes.size();
+    p.lcd.start(cv);
+    ok(!p.lcd.resume(1), "a picture of many passes");
+    std::this_thread::sleep_for(std::chrono::milliseconds(210));
+    while (!p.lcd.resume(1)) {}
+    for (size_t i = before; i < gLcdBus.writes.size(); ++i) Pair::put(p.panel, gLcdBus.writes[i]);
+    ok(p.lcd.owed() && p.lcd.lastPresentUs < 200000 && differ(kTop) == 0, "a slow pass between two of its own ends it early, its top the newest");
+    draw(core::unit::Loom, 3);
+    ok(!go() && differ(gfx::kHeight) == 0, "and the next sends the rest");
     p.lcd.pictureUs = 1;
     // a scene that changes everywhere in every picture (a knob that recolours it): no part of it waits longer than the pictures one whole one takes
     std::vector<int> waited((size_t)Lcd::kStrips), worst((size_t)Lcd::kStrips);
