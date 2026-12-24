@@ -33,6 +33,13 @@ int Sequencer::ridden(int li, uint32_t place, int clock, int k, const Phrase* ph
     return away ? (int)(from % len) : clock;
 }
 
+// How far `at` is into the step that plays: 0 on its line, 1 on the next
+double Sequencer::intoStep(uint64_t at) const {
+    const uint32_t g = (uint32_t)tp_.gstep;
+    const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
+    return s1 > s0 ? ((double)at - s0) / (s1 - s0) : 0.0;
+}
+
 // A lane key on the page of a world that has them, down or up. It counts from the next line, or from the one just gone when that is hardly over
 void Sequencer::handKey(const LiveHit& h, uint64_t at) {
     using worlds::Hand;

@@ -268,24 +268,17 @@ DBOY_COLD void Sequencer::keyUp(const LiveHit& h, uint64_t at) {
     keyLength(k, end);
 }
 
-// How far `at` is into the step that plays: 0 on its line, 1 on the next
-#if DBOY_RIDE
-DBOY_COLD
-#else
-__attribute__((always_inline)) inline   // (keepHit alone asks)
-#endif
-double Sequencer::intoStep(uint64_t at) const {
-    const uint32_t g = (uint32_t)tp_.gstep;
-    const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
-    return s1 > s0 ? ((double)at - s0) / (s1 - s0) : 0.0;
-}
-
 // REC is on: where a key played at `at` fell, for the main loop to write
 DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int notch, uint64_t at, uint8_t key) {
     if (!running_ || tp_.gstep < 0) return;
     // in ticks from the last step played, on that step's own length (swing and tempo as they are now)
     const uint32_t g = (uint32_t)tp_.gstep;
+#if DBOY_RIDE
     const double into = intoStep(at);
+#else
+    const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
+    const double into = s1 > s0 ? ((double)at - s0) / (s1 - s0) : 0.0;
+#endif
     const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5)) - head(li).lean;   // (less the lane's LEAN, which it will be played with)
     const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
     int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);                 // (pstep is one past the step played)
@@ -348,11 +341,11 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
     LiveHit h;
     while (tp_.live.pop(h)) {
         const int li = h.lane;
-        const uint64_t at = clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1);
 #if DBOY_RIDE
-        if (li >= LiveHit::kHands && li < LiveHit::kHands + cap::kWorldSlots) { handKey(h, at); continue; }
+        if (li >= LiveHit::kHands && li < LiveHit::kHands + cap::kWorldSlots) { handKey(h, clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1)); continue; }
 #endif
         if (li >= kLanes) continue;
+        const uint64_t at = clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1);
         if (h.up) { keyUp(h, at); continue; }
         if (!tp_.playing) rowKit(0, 0);   // (a song's kit may still ring: the player's own sounds are what is played)
         const bool smp = laneSampler(li), holds = h.key < cap::kLanes;
