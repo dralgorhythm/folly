@@ -115,8 +115,9 @@ static void testHalves() {
     std::unique_ptr<Project> a(new Project), b(new Project), a0(new Project), b0(new Project);
     makeSong(*a, kOld); makeSong(*b, kNew);
     *a0 = *a; *b0 = *b;
-    const size_t first = songswap::first(*a, *b);
-    for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*a, *b, i);
+    const SongNeed line = songswap::needs(*a, *b, 0);
+    const size_t first = songswap::first(*a, *b, 0, false, line);
+    for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*a, *b, i, 0, false, line);
     {   // with the row in the interrupt's half: still every byte once, whatever the two lists hold
         std::unique_ptr<Project> c(new Project), d(new Project);
         *c = *a0; *d = *b0;
@@ -124,11 +125,14 @@ static void testHalves() {
         for (int i = 0; i < cap::kSongMoves; ++i) c->moves.v[i].step = (uint16_t)i, d->moves.v[i].step = (uint16_t)(i + 7);
         for (int i = 0; i < cap::kRowEvents; ++i) c->rowEvents[i].step = (uint16_t)i, d->rowEvents[i].step = (uint16_t)(i + 9);
         const std::unique_ptr<Project> c0(new Project(*c)), d0(new Project(*d));
-        const size_t with = songswap::first(*c, *d, 2, true);
-        for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 2, true);
+        const SongNeed need = songswap::needs(*c, *d, 2);
+        const size_t plain = songswap::first(*c, *d, 2, false, need);
+        songswap::first(*c, *d, 2, false, need);   // (and back)
+        const size_t with = songswap::first(*c, *d, 2, true, need);
+        for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 2, true, need);
         c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
         ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and whole with the row in the interrupt's half");
-        ok(with - first == sizeof c->row + 128 * sizeof(RowEvent) + sizeof c->rowKits + 4, "the row adds its slots, the changes in use, its kit names and its counts to the interrupt's half, and no knob move: " + std::to_string(with - first));
+        ok(with - plain == sizeof c->row + 128 * sizeof(RowEvent) + sizeof c->rowKits + 4, "the row adds its slots, the changes in use, its kit names and its counts to the interrupt's half, and no knob move: " + std::to_string(with - plain));
     }
     a->idle = b0->idle; a->ampHeld = b0->ampHeld; b->idle = a0->idle; b->ampHeld = a0->ampHeld;
     ok(!memcmp((const void*)a.get(), (const void*)b0.get(), sizeof(Project)) && !memcmp((const void*)b.get(), (const void*)a0.get(), sizeof(Project)), "the two halves exchange two songs whole");
@@ -148,8 +152,9 @@ static void testHalves() {
         const std::unique_ptr<Project> c0(new Project(*c)), d0(new Project(*d));
         const SongNeed need = songswap::needs(*c, *d, 0);
         ok(need.phrases == 1u << 5, "the first Ground's own: the phrase a lane of it plays, and not another Ground's");
-        const size_t all = songswap::first(*c, *d);
-        songswap::first(*c, *d);   // (and back)
+        const SongNeed whole = songswap::needs(*c, *d, 0, true);
+        const size_t all = songswap::first(*c, *d, 0, false, whole);
+        songswap::first(*c, *d, 0, false, whole);   // (and back)
         const size_t some = songswap::first(*c, *d, 0, false, need);
         ok(all - some == 15 * sizeof(Phrase), "and the line brings that one alone: " + std::to_string(all - some) + " bytes fewer");
         ok(c->phrases[5].id == 205 && c->slices[2].sample == 62 && c->phrases[9].id == 109, "it is there on the line with every slice map, the other phrases not yet");
@@ -168,7 +173,8 @@ static void testHalves() {
         c->nRowEvents = 9; d->nRowEvents = 4;
         for (int i = 0; i < cap::kRowEvents; ++i) c->rowEvents[i].step = (uint16_t)i, d->rowEvents[i].step = (uint16_t)(i + 9);
         const std::unique_ptr<Project> c0(new Project(*c)), d0(new Project(*d));
-        SongNeed need{0x0F};
+        SongNeed need = songswap::needs(*c, *d, 2);
+        need.phrases = 0x0F;
         ok(songswap::first(*c, *d, 2, row, need) > 0, "the line brings something");
         for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 2, row, need);
         c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
@@ -181,7 +187,27 @@ static void testHalves() {
         p.rowLen = 1;
         ok(songswap::startOf(p).ground == 3 && songswap::startOf(p).row, "one with a row on its first slot's");
     }
-    ok(first < 16 * 1024, "the interrupt's half of two ordinary songs is under 16 KB: " + std::to_string(first));
+    ok(first < 8 * 1024, "the interrupt's half of two ordinary songs is under 8 KB: " + std::to_string(first));
+    {   // steps and locks: the line brings those the first Ground plays, and what a hand adds before the main loop comes round stays
+        std::unique_ptr<Project> c(new Project(*a0)), d(new Project(*b0));
+        Ground &was = c->grounds[1], &comes = d->grounds[1];
+        for (int l = 0; l < cap::kLanes; ++l) { comes.lanes[l].len = (uint8_t)(4 + 6 * l); was.lanes[l].len = 16; }
+        for (int i = 0; i < cap::kGroundSteps; ++i) was.steps[i].vel = 11, comes.steps[i].vel = 22;
+        comes.nLocks = 0;
+        for (int i = 0; i < 30; ++i) setLock(comes, stepPos(9, i), lockKey(PG_SMP, 0), (int16_t)(i + 1));
+        const SongNeed need = songswap::needs(*c, *d, 1);
+        songswap::first(*c, *d, 1, false, need);
+        bool there = was.nLocks == 30, later = true;
+        for (int l = 0; l < cap::kLanes; ++l)
+            for (int i = 0; i < cap::kMaxSteps; ++i) (i < 4 + 6 * l ? there : later) &= stepAt(was, l, i).vel == (i < 4 + 6 * l ? 22 : 11);
+        for (int i = 0; i < 30; ++i) there &= was.locks[i].value == i + 1;
+        ok(there, "every step and lock a lane of the new Ground plays is there on the line");
+        ok(later, "and the steps past a lane's length are not: those come with the main loop's pieces");
+        setLock(was, stepPos(9, 40), lockKey(PG_SMP, 0), 99);
+        for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 1, false, need);
+        ok(was.nLocks == 31 && was.locks[30].value == 99, "a lock added between the two halves stays");
+        ok(stepAt(was, 0, 63).vel == 22 && stepAt(comes, 0, 63).vel == 11, "and the rest of the Ground is in");
+    }
     printf("   the interrupt's half: %zu bytes of %zu\n", first, sizeof(Project));
 }
 

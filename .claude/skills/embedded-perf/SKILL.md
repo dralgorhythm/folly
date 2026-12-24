@@ -70,10 +70,10 @@ decision-relevant subset:
 ## Audio-path rules (each one checkable in review)
 
 Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step, the sampler):
-1. **`-O2`.** `firmware/CMakeLists.txt` puts `-Os` on whole folders. An `app/` file the ISR runs is listed in
-   `DBOY_ISR_APP` (`firmware/CMakeLists.txt`, -O2) and its edit-time functions take `DBOY_COLD`
-   (`core/Cold.h`). Moving the sequencer files there cut seq.step 14%; marking hot
-   functions alone gave 3.7%, because inline helpers keep the file's level.
+1. **For size, with exceptions.** Audio code is built at `-Os` too (`firmware/CMakeLists.txt`, "Most of what the audio
+   interrupt runs"). A loop of small functions called for every sample gets dearer there (ICE by 60%), so count a new
+   engine or effect both ways (`tools/qemu_kernels.py`) and keep it at `-O2`, or on the inlining list, when it does.
+   An `app/` file the ISR runs is listed in `DBOY_ISR_APP`; its edit-time functions take `DBOY_COLD` (`core/Cold.h`).
 2. **Nothing on first use.** Tables and caches are built in `init`/`warm()` (row `stress.first`); a
    note-on or step makes no library call (libm transcendental, 64-bit divide or modulo, 64-bit
    integer to double): build it a step ahead in the main loop (P11 spare). Plain `double`
