@@ -25,7 +25,7 @@ struct TransportView {
     int16_t shownStep = -1;
     uint8_t shownPass = 0;
 #if DBOY_RIDE
-    uint8_t rideAway[cap::kWorldSlots] = {};
+    uint16_t rideAway = 0;
 #endif
     uint16_t groundSteps = cap::kStepsPerBar;   // the length of the Ground playing
     int32_t gstep = -1;     // that step counted from PLAY (ACCENT's threes fall by it)
