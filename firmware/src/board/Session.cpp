@@ -242,6 +242,29 @@ const SessionRun kK13D[] = {
     {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
 };
+// K14 (#1674): three builds of one commit. K14 has everything new switched on (DBOY_SMALL_SOUND, FINDS, KNOCK, BAD_LINE, ICE), by hand first; K14B is
+// DBOY_SMALL_SOUND alone and K14C is main as it is: both play K14's runs from kK14Own on. Last K14D, DBOY_SDRAM_BL1 on two runs, and the release.
+const SessionRun kK14[] = {
+    {"play by hand", 520, SessionScene::Kept, 1, LoadByHand, 3600, 4000},
+    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::NewFx},
+    {"new pages gov", 520, SessionScene::Demo, 1, LoadNone, 100, 4000, FxPlain, SessionParts::NewPages},
+    {"demo full gov", 520, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
+    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
+    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
+    {"voices gov", 520, SessionScene::StressVoices, 1, LoadNone, 60, 4000},
+    {"every engine gov", 520, SessionScene::Engines, 1, LoadNone, 60, 4000},
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"vending gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Vending},
+    {"mirror gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
+    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
+    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},
+    {"hands gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Hands},
+    {"every knob gov", 520, SessionScene::Stress, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Retune},
+    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
+    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
+};
+constexpr int kK14Own = 3, kK14Shared = (int)(sizeof(kK14) / sizeof(kK14[0])) - kK14Own;
+const SessionRun* const kK14Bl1 = kK14 + kK14Own + 1;   // the full mix, and everything at once
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
 // A card that compares builds of one commit: the first, then up to three more, each the same runs without the hands.
@@ -250,6 +273,7 @@ struct Table { const char* id; const SessionRun* runs; int count; const char* th
 const Table kTables[] = {DBOY_BUILDS("K10", kK10), DBOY_BUILDS("K11", kK11),
                          DBOY_TABLE("K12B", kK12B, "K12C"), DBOY_TABLE("K12C", kK12C, "PLAY"), DBOY_TABLE("K12", kK12, "K12B"),   // (before K1: a name is found by how it begins)
                          DBOY_NEXT_BUILD("K13B", kK13, "K13C"), DBOY_TABLE("K13C", kK13C, "K13D"), DBOY_TABLE("K13D", kK13D, "PLAY"), DBOY_TABLE("K13", kK13, "K13B"),
+                         {"K14B", kK14 + kK14Own, kK14Shared, "K14C"}, {"K14C", kK14 + kK14Own, kK14Shared, "K14D"}, {"K14D", kK14Bl1, 2, "PLAY"}, DBOY_TABLE("K14", kK14, "K14B"),
                          DBOY_TABLE("K9", kK9), DBOY_TABLE("K8", kK8), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};
 const Table* gTable = &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1];   // K0

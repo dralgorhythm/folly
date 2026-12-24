@@ -1,6 +1,6 @@
 # Things a player finds *staged* `DBOY_FINDS`
 
-**Waits for:** #1102
+**Waits for:** K14, #1102
 
 **Check:** By hand, 3 min: load the demo, PLAY, throw a lane into the echo (FX held + its lane key), hold TEMP and turn two knobs for a beat, let go. STOP. Turn the power off and on, play the demo again, do the same
 
