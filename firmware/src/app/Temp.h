@@ -21,7 +21,8 @@
 //
 // A pedal's hold (MORPH, app/Learned.h; TempLog::pedal) can last an hour, so nothing waits for it: a save, the work file, a take and UNDO see the song
 // with its values at home (tempHome on a copy; PedalHome for a look at the song itself). It holds a value only for as long as that is what it wrote
-// last (`put`): one that a hand, a preset or anything else has written since is the song's, and the pedal leaves it there (Temp::theirs).
+// last (`put`): one that a hand, a preset or anything else has written since is the song's, and the pedal leaves it there (Temp::theirs). A release that
+// waits for its line is the same: whatever writes a value after TEMP is let go (a turn, CLEAR, a preset, UNDO) has it, and the landing takes the rest home.
 //
 // Threads: the log has two writers. The main loop only appends, and the count publishes the entry. The interrupt never appends: it writes an
 // entry's `home` when a card moves it, its `off` when two worlds trade places or a kit makes it void, and a marked slot's home knobs. The main
@@ -54,7 +55,7 @@ struct TempEdit {
     int16_t home;
     uint8_t wide;    // 1: a byte (uint8); 2: an int16
     uint8_t glide;   // a LISTEN column's DEPTH (design L12: GLIDE glides the listens home, the rest jumps)
-    int16_t put = 0;   // a pedal's hold: the value it wrote last
+    int16_t put = 0;   // a pedal's hold: the value it wrote last; a release that waits: the value it found
 };
 
 // What the main loop and the interrupt share (Transport::temp).
@@ -96,8 +97,9 @@ inline int tempGet(const Project& pj, const TempEdit& e) {
 }
 
 inline bool tempByHand(const TempLog& t) { return t.held && !t.pedal; }
-// Whether edit `e` still has its value: always, but in a pedal's hold only while nobody else has written it.
-inline bool tempMine(const Project& pj, const TempLog& t, const TempEdit& e) { return e.off != kTempVoid && (!t.pedal || tempGet(pj, e) == e.put); }
+// Whether edit `e` still has its value: always, but in a pedal's hold and in a release that waits only while nobody else has written it.
+inline bool tempLeaves(const TempLog& t) { return t.pedal || (!t.held && tempPending(t)); }
+inline bool tempMine(const Project& pj, const TempLog& t, const TempEdit& e) { return e.off != kTempVoid && (!tempLeaves(t) || tempGet(pj, e) == e.put); }
 
 // What is away goes home in `pj`: all of it, or once a GLIDE has landed what still glides. The log stays as it is.
 DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
@@ -369,7 +371,7 @@ inline uint32_t tempSoundsMoved(const Project& pj, const TempLog& log) {
     for (int i = 0; i < log.n; ++i) {
         const TempEdit& e = log.e[i];
         const uint32_t from = e.off - (uint32_t)parts::kSounds, s = from / (uint32_t)sizeof(Sound);   // (an offset before the sounds, or a void one, wraps past them)
-        if (s < (uint32_t)cap::kLanes && from % sizeof(Sound) - offsetof(Sound, params) < sizeof(Sound::params) && tempGet(pj, e) != e.home) m |= 1u << s;
+        if (s < (uint32_t)cap::kLanes && from % sizeof(Sound) - offsetof(Sound, params) < sizeof(Sound::params) && tempMine(pj, log, e) && tempGet(pj, e) != e.home) m |= 1u << s;
     }
     return m;
 }
@@ -414,11 +416,11 @@ class Temp {
         for (int i = 0; i < log_.n; ++i) log_.e[i].off = kTempVoid;
         log_.pedal = 0;
     }
-    // The values somebody else has written since the pedal did are the song's: gone(off) for each, and the log lets go of them.
+    // The values somebody else has written since the pedal did, or since TEMP was let go, are the song's: gone(off) for each, and the log lets go of them.
     template <class Fn>
     DBOY_COLD void theirs(const Project& pj, int gi, Fn&& gone) {
-        if (!byPedal()) return;
-        const AudioHold hold(engine_);
+        if (!tempLeaves(log_)) return;
+        const AudioHold hold(engine_);   // (a release that lands before it: nothing in the log matters any more)
         for (int i = 0; i < log_.n; ++i) {
             TempEdit& e = log_.e[i];
             if (e.off == kTempVoid || tempMine(pj, log_, e)) continue;
@@ -431,7 +433,10 @@ class Temp {
         log_.n = (uint8_t)(k || !log_.worlds ? k : 1);
     }
 
-    // TEMP down. A release still waiting is taken back (the hold goes on with its log); else a fresh log.
+    // The same while a release waits for its line, each pass of the main loop and before a new hold: a world's home copy plays what was written, too.
+    DBOY_COLD __attribute__((noinline)) void lateWrites(const Project& pj, int gi) { if (!log_.held && tempPending(log_)) theirs(pj, gi, [](uint32_t) {}); }
+
+    // TEMP down (after lateWrites()). A release still waiting is taken back (the hold goes on with its log); else a fresh log.
     void press() {
         if (tempPending(log_)) log_.cancelled = log_.posted;
         else { log_.cancelled = 0xffff; log_.n = 0; log_.worlds = 0; }
@@ -462,7 +467,7 @@ class Temp {
         const AudioHold hold(engine_);
         const bool came = cards_.moved != cardsWere_.moved;
         if (came) cardsCame(pj, gi, smp, held);
-        if (!held) { if (!log_.held && tempPending(log_)) letGo(pj, gi, smp); return Off; }
+        if (!held) return Off;
         if (setup && !came) return Setup;   // (a card may have moved the guard: then it is not the turn's doing)
         const size_t worlds = parts::worldsAt(gi);
         const uint8_t had = log_.n, shadowed = log_.worlds;
@@ -513,6 +518,10 @@ class Temp {
 
     // TEMP up. Returns the landing to post (playing), or false: nothing to land, or stopped (the caller writes home now with home()).
     bool release(const Project& pj, core::Landing& out) {
+        {
+            const AudioHold hold(engine_);
+            for (int i = 0; i < log_.n; ++i) if (log_.e[i].off != kTempVoid) log_.e[i].put = (int16_t)tempGet(pj, log_.e[i]);
+        }
         log_.held = 0;
         if (!log_.n) return false;
         log_.posted = (uint8_t)(log_.posted + 1);
@@ -534,17 +543,6 @@ class Temp {
     }
 
    private:
-    // A turn made between a release and its landing is the song's, as theirs() has it for a pedal: what it moved stays where the hand left it, and the
-    // landing takes the rest home. (The audio is held; `before_` is the values as the turn found them.)
-    DBOY_COLD void letGo(Project& pj, int gi, uint32_t smp) {
-        for (int i = 0; i < log_.n; ++i) {
-            TempEdit& e = log_.e[i];
-            const uint8_t* was = e.off == kTempVoid ? nullptr : before(pj, gi, smp, reinterpret_cast<uint8_t*>(&pj) + e.off);
-            if (!was || !memcmp(was, reinterpret_cast<const uint8_t*>(&pj) + e.off, e.wide)) continue;
-            tempWorldHome(log_, gi, e.off, tempGet(pj, e));
-            e.off = kTempVoid;
-        }
-    }
     // Cards moved the song during the turn (the audio is held now): `before_` becomes what the turn would have found after them, so a value's home
     // has the card in it. A turn that wrote over a card's step (nobody holds the value: the card has counted it) gets the step back.
     DBOY_COLD void cardsCame(Project& pj, int gi, uint32_t smp, bool held) {

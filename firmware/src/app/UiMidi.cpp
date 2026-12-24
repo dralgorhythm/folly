@@ -65,6 +65,7 @@ void Ui::morphTo(int cc) {
         if (!morph_.count()) { say(Toast::NothingToMorph); return; }
         homeCount_ = 0;
         morph_.starts();
+        temp_.lateWrites(pj_, groundNow());
         temp_.pedalPress(pj_);
         say(Toast::Morphing);
     }
