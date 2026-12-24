@@ -238,7 +238,6 @@ bool everywhere = false;
 std::vector<uint32_t>* heard = nullptr;
 struct Player {
     std::unique_ptr<Project> pj{new Project}, copy{new Project}, exportRoom{new Project}, other{new Project};
-    std::unique_ptr<SongStage> stage{new SongStage};
     std::unique_ptr<Transport> tp{new Transport};
     std::unique_ptr<SampleLib> lib{new SampleLib};
     std::deque<std::string> paths;
@@ -266,7 +265,6 @@ struct Player {
         tp->kit.staged = staged.get();
         tp->songKit.home = home.get();
         tp->song.other = other.get();
-        tp->song.stage = stage.get();
         makeFactoryProject(seed % 3 ? 0 : (int)(seed / 3 % kFactoryProjects), *pj);
         if (!(seed & 1)) laneEffects(*pj, seed);
         hotSet.init(hotRoom.get(), cap::kHotSet);

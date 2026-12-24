@@ -1709,8 +1709,6 @@ void Ui::songTick() {
     SongSwapLog& s = tp_.song;
     NextSong& n = nextSong_;
     if (s.settled != s.landed) {   // it landed: the rest of it, a piece a hold, before anything can queue a Ground or play the row
-        if (s.staged) songswap::unstage(*s.stage, *s.other, s.ground < kGrounds ? s.ground : 0, s.row);
-        s.staged = false;
         for (int i = 0; i < songswap::kRestPieces; ++i) {
             const AudioHold hold(engine_);
             songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0, s.row, s.need);
@@ -2812,14 +2810,12 @@ SongNeed Ui::songNeeds(const Project& next, int ground, bool row) const {
     if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) if (next.rowEvents[i].what.kind == core::LandKind::CardLand) return {};
     return songswap::needs(pj_, next, ground);
 }
-// The song that waits is made ready for its line: what the line brings of it, copied to the fast memory (app/SongSwap.h). Before it is posted
-// (nothing else reads any of this until then, so the audio plays on); `ground` and `row` are set.
+// The song that waits is made ready for its line: which of its phrases the line brings (app/SongSwap.h). Before it is posted
+// (nothing else reads this until then, so the audio plays on); `ground` and `row` are set.
 void Ui::songStages() {
     SongSwapLog& s = tp_.song;
     const int ground = s.ground < kGrounds ? s.ground : 0;
     s.need = songNeeds(*s.other, ground, s.row);
-    s.staged = s.stage != nullptr;
-    if (s.staged) songswap::stage(*s.stage, *s.other, ground, s.row);
 }
 // The kits a slot of the song may name: asked of the card when a song first names one (the board reads the rest of its kits then).
 void Ui::songKits() {
