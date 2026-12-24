@@ -72,7 +72,7 @@ load control acts when one block reaches 90%, so take the dearest block from 90 
 
 A block is 32 samples: 0.73 ms, or 377,324 cycles at 520 MHz.
 
-1. **The lanes' voices, PRISM first.** In four of the five dearest songs they are more than half of the mean, and PRISM's oscillators and formants lead the list of functions. They compute; they hardly wait.
+1. **The lanes' voices, PRISM first.** In four of the five dearest songs they are more than half of the mean. They compute; they hardly wait.
 2. **The shared effects**, a quarter to more than half. PLATE spends more time waiting for its lines in SDRAM than computing. DELAY mostly computes.
 3. **COLOUR and the mix**, spread thin over every busy lane.
 4. **The sequencer.** Small on average. Where ten lanes start a note at once it takes 14,000 instructions, about a tenth of the full mix's worst block (counted).
