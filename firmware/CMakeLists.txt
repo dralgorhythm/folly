@@ -174,7 +174,7 @@ set_property(SOURCE ${PRE_SRCS} APPEND PROPERTY COMPILE_OPTIONS -ftree-pre)
 
 # The other way to room in flash, beside DBOY_PACKED_SOUND: most of what the audio interrupt runs is compiled for size too. It takes no SDRAM. Two things keep it
 # from being dear (tools/board_cost.py; everything at a plain -Os gave 66 KB and cost 13 points of a block with effects on four lanes). The effects whose loops
-# are small functions called for every sample stay at -O2: at -Os they are calls, and ROOM even grows. So do FM's chords and COLOUR with a mover on it. And where a voice or the mix is made of small functions, they
+# are small functions called for every sample stay at -O2: at -Os they are calls, and ROOM even grows (ICE took 60% more). So do FM's chords and COLOUR with a mover on it. And where a voice or the mix is made of small functions, they
 # are still put inline up to a size. Smaller code also lets more of it fit in ITCM, so it has a list of its own: platform/small_sound/itcm_functions.ld.
 option(DBOY_SMALL_SOUND "Compile most of the sound code for size (staged: waits for a card)" OFF)
 if(DBOY_SMALL_SOUND)
@@ -182,7 +182,7 @@ if(DBOY_SMALL_SOUND)
     foreach(_isr ${DBOY_ISR_APP})
         list(APPEND _small ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
     endforeach()
-    list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crush|Delay|LaneFx|Room)\\.cpp|/(Colour|Duck|Fm|FxAmp|FxDelay|FxPlate|FxSection|GampEffect)\\.cpp")
+    list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crush|Delay|Ice|LaneFx|Room)\\.cpp|/(Colour|Duck|Fm|FxAmp|FxDelay|FxPlate|FxSection|GampEffect)\\.cpp")
     set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -Os)
     list(FILTER _small INCLUDE REGEX "/(Drum|EngineLanes|Instrument|Metal|Modal|Sampler)\\.cpp")
     set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-functions --param=max-inline-insns-size=12)
