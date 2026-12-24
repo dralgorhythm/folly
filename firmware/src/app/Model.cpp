@@ -32,6 +32,14 @@ void defaultMidi(LaneMidi midi[kLanes]) {
 namespace app {
 namespace v10 {
 
+#if DBOY_RIDE
+float riddenPlace(const LaneHead& h, float place, uint32_t away, int len) {
+    const int s = rideOf(h), whole = (int)place;
+    const uint32_t by = s && canRide(h) ? away >> 8 * (s - 1) & 0xff : 0;   // count-ok: a byte a slot
+    return by ? place + (float)((int)riddenPlace((uint32_t)whole, by, (uint32_t)len) - whole) : place;
+}
+#endif
+
 namespace {
 
 template <typename T> void clampTo(T& v, int lo, int hi) { v = (T)clampi((int)v, lo, hi); }
