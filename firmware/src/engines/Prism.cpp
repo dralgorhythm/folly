@@ -1636,23 +1636,23 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 PRISM_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool off = P.oscLevel <= 0.0f, o2 = !off && P.o2Level > 0.0f, ladder = filterOf(P) >= kLadder;
-    float c = P.steady ? 0.41f : 0.49f;   // the voice, its envelopes and the SVF; a steady patch skips the control block's sums
+    float c = P.steady ? 0.43f : 0.49f;   // the voice, its envelopes and the SVF; a steady patch skips the control block's sums
     if (P.fenv != 0.0f) c += 0.05f;
-    if (ladder) c += P.ftype == kClassic ? 0.21f : 0.13f;
+    if (ladder) c += P.ftype == kClassic ? 0.3f : 0.15f;
     if (P.ceil) c += 0.19f;   // (a tenth while nothing comes near it)
     if (P.drive > 0.0f) c += 0.1f;
     if (P.f2Type) c += 0.25f;
     if (P.lowCut > 0.0f) c += 0.11f;
     if (P.sub > 0.0f) c += 0.11f;
     if (P.noise > 0.0f) c += 0.12f;
-    if (P.clipG > 0.0f) c += 0.19f;
-    if (P.hiCut) c += P.hiCut > 1 ? 0.16f : 0.08f;
-    if (o2 && P.model != kVa) c += P.bank2.frames ? 0.15f : 0.1f;
+    if (P.clipG > 0.0f) c += 0.23f;
+    if (P.hiCut) c += P.hiCut > 1 ? 0.2f : 0.1f;
+    if (o2 && P.model != kVa) c += P.bank2.frames ? 0.19f : 0.14f;
     if (o2 && P.ring > 0.0f) c += 0.08f;
     c += grit::cost(P.grit);
     if (P.lfoDepth > 0.0f && P.lshape < kHold && P.dest != kToCutoff && P.dest != kToLevel)   // the oscillators set up again every block (setOscs)
         c += P.model == kAdditive || P.model == kSupersaw ? 0.33f : P.model == kPwm || P.model == kChip ? 0.0f : 0.09f;
-    if (P.model == kPwm) c += 0.15f;   // the pulses' widths, sounding or not
+    if (P.model == kPwm) c += 0.2f;   // the pulses' widths, sounding or not
     if (off) return c;   // OSC LEVEL down: the sub and the noise alone
     // The step waves cost by the wave, not by the sample, and by the corners that fall in a block: only TUNE near its top shows those
     const float octave = ex2((P.tune - 60.0f) * (1.0f / 12.0f)), corners = 0.005f * octave, sawCorners = 0.002f * octave;
@@ -1669,11 +1669,11 @@ PRISM_COLD float cost(const void* patch) {
         case kChip: c += 0.1f; break;
         case kAdditive: {
             const float cyc = 261.6f * octave * P.invSr, want = 1.0f + (float)(kPartials - 1) * P.shape, n = fminf(want, 0.45f / cyc);
-            c += (0.03f + 0.061f * n) / (float)everyOf(n * cyc);
+            c += (0.12f + 0.072f * n) / (float)everyOf(n * cyc);
             break;
         }
-        case kFormant: c += P.morph > 0.0f ? 0.23f : 0.16f; break;
-        default: c += (P.stack ? 0.05f + 0.22f * (float)P.stack : 0.06f) + (P.morph > 0.0f ? 0.11f : 0.0f); break;   // STACK: N reads of the table
+        case kFormant: c += P.morph > 0.0f ? 0.29f : 0.22f; break;
+        default: c += (P.stack ? 0.05f + 0.24f * (float)P.stack : 0.1f) + (P.morph > 0.0f ? 0.11f : 0.0f); break;   // STACK: N reads of the table
     }
     return c;
 }

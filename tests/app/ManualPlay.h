@@ -1285,6 +1285,34 @@ void readShow() {
     r.not_here("key:PRINT", "it has nothing to keep");
 }
 
+void readShore() {
+    Reader r("shore");
+    const auto evening = [&] { r.press("INFO"); r.press("FACE ON"); r.press("FACE ON"); };
+    r.at("Stop the song, open");
+    evening(); r.is(r.ui->onKnock(), "the evening shore is INFO's third face");
+    r.sounded(); r.wait(2500); r.is(r.sounded() == 3, "three knocks");
+    r.lane(1); r.lane(2); r.lane(1); r.sounded(); r.wait(5000); r.is(r.sounded() >= 3, "and an answer to yours");
+    r.at("{{key:PLAY}} ends it");
+    const auto steps = [&] { int n = 0; for (int l = 1; l <= cap::kLanes; ++l) n += r.hits(l); return n; };
+    const int was = steps();
+    r.press("PLAY"); r.sounded(); r.bars(1); r.is(steps() == was, "nothing is written into the song"); r.press("STOP");
+    r.at("{{key:SHIFT}} with a lane key");
+    r.sounded(); r.hold("SHIFT"); r.lane(4); r.letGo("SHIFT"); r.is(r.ui->sel() == 3 && r.sounded() == 0, "the lane is picked and nothing sounds");
+    r.at("The next time you switch on");
+    r.lane(1); r.lane(2); r.lane(1); r.press("HOME"); r.is(r.home() && !r.sv.knock.empty(), "the knock is on the card");
+}
+void readFinds() {
+    Reader r("finds");
+    r.at("After {{key:STOP}} the screen tells you");
+    r.press("PLAY"); r.hold("TEMP"); r.turn("SWING", 0); r.letGo("TEMP"); r.bars(1); r.press("STOP");
+    r.at("three times to see them all");
+    r.press("INFO"); for (int i = 0; i < 3; ++i) r.press("FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's last face");
+    r.at("Turn {{knob:INFO/FIND}}");
+    const std::string first = r.says("FIND"); r.is(r.turn("FIND", 1) != first, "the next one");
+    r.at("goes from the shore to four places");
+    r.is(has(r.turn("PLACE", 1), "BEACH"), "the first place"); r.is(has(r.turn("PLACE", -1), "SHORE"), "and back"); r.lane(2); r.is(has(r.says("PLACE"), "VILLAGE"), "lane key 2 goes to the second");
+}
+
 void readMidi() {
     Reader r("midi");
     const auto cc = [&](int n, int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
@@ -1354,7 +1382,7 @@ void playTheManual() {
     readHome(); readStep(); readTracker(); readSource(); readWorlds(); readEnergy(); readHarmony();
     readSounds(); readEngines(); readPrism(); readSampler(); readRecording(); readColour(); readMovers();
     readMix(); readFx(); readPerform();
-    readProjects(); readSong(); readExport(); readShow(); readMidi(); readCard(); readCards();
+    readProjects(); readSong(); readExport(); readShow(); readShore(); readFinds(); readMidi(); readCard(); readCards();
     for (const ManualChapter& c : manual()) ok(c.played || c.lines.empty() || c.id == "what", "the manual's chapter " + c.id + " names keys or knobs, and nothing plays it");   // (`what` shows how a key is written)
     everyGestureIsTold();
 }
