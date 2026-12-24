@@ -246,7 +246,7 @@ void combGrass(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc
     for (int side = 1; side >= 0; --side)   // count-ok: right, left
         for (int k = 1;; k += v[3] < 0 ? 2 : 1) {
             const float along = apart * (float)k;
-            const int x = nearest(along) + side * v[4] / 8;
+            const int x = nearest(along) + side * v[4] / 8;   // count-ok: WIDTH, and how much of it
             if (x > kWidth) break;
             const bool lit = x < ran && x > ran - 90;   // a hit runs along the row
             const int tall = most - most * (127 - v[5]) / 160 * x / kWidth;
