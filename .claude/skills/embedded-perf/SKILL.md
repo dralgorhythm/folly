@@ -9,7 +9,7 @@ description: Audio-path rules, memory map and cost model for the STM32H723. Use 
 
 The budgets and invariants that keep audio glitch-free on real silicon, and the rule
 that every perf change carries a measured number. Canonical docs:
-`docs/HARDWARE_AUDIT.md` (silicon ground truth, contract, profiling playbook, what was refused) and
+`docs/PERFORMANCE.md` (what is left today, how sure each number is, what limits us: read it first), `docs/HARDWARE_AUDIT.md` (silicon ground truth, contract, profiling playbook, what was refused) and
 `docs/LEDGER.md` (what each kernel costs and each region holds, checked by CI). This skill is
 the decision frame; those hold the measured truth.
 
@@ -24,7 +24,7 @@ decision-relevant subset:
 | DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: the voices, the lanes' compiled patches (`EngineLanes`), their effects' state (`LaneRack`), shared tables, **the stack**, the LCD strip (38.4 KB). A class puts its first object here with `memory/FirstFast.h`. **Never a DMA1/2/SDMMC2 target** |
 | AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, I2S DMA block (MPU non-cacheable), the note queue, PLATE's short lines, `frameArena` (`gfx::kFrameArenaBytes`) |
 | SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; both MPU non-cacheable | the debug mailbox (19.8 KB, `.RAM_D2`, clocked and cleared by `debugHookEarly`); I2C scratch in `.RAM_D3` |
-| SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; about 130 CPU cycles per 32 B line fill (fitted to K7 and K10) | the heap; the effects' lines; the samples get what is left; at its end 1 MB of texts, tables and most of the code only the main loop runs, packed in flash and unpacked at start-up (`memory/Packed.h`). What an interrupt reads or runs stays in flash: `tools/pack_image.py` checks. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
+| SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; about 130 CPU cycles per 32 B line fill (measured on K9: 92 for the next line, 130 in another row) | the heap; the effects' lines; the samples get what is left; at its end 1 MB of texts, tables and most of the code only the main loop runs, packed in flash and unpacked at start-up (`memory/Packed.h`). What an interrupt reads or runs stays in flash: `tools/pack_image.py` checks. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
 | Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code (usage: CI's ARM job; floor in LEDGER). Global -O3 overflows the ITCM list |
 
 - **Clock:** 520 MHz (`DBOY_CPU_520`). 550 needs the CPUFREQ_BOOST option bit, which is clear on the board we have.
@@ -38,7 +38,8 @@ decision-relevant subset:
 ## Cost units, the ledger and what CI measures (the redesign)
 
 - **Cost unit (u)** = one plain voice = 249 cycles/sample at 550 MHz (`cost/CostTable.h`).
-  The governor's 85% line is ~32 u at 520 MHz, in **three lines**: voices × `EngineDesc::cost()`
+  Two units go by that name (`docs/PERFORMANCE.md`): a card's log counts 7,968 cycles a block, `cost()` counts 5,300 instructions, about 1.2 of the log's.
+  The governor's 85% line is ~32 u of `cost()` at 520 MHz, in **three lines**: voices × `EngineDesc::cost()`
   + busy lanes × `colour::cost()` (~0.36 u, 0 when neutral) + awake effects (5 u target), so an
   average voice must cost about 1.4 u or less. Measured lines: the board check log in
   `docs/BOARD_TESTING.md` and `docs/LEDGER.md`; per-engine cost is checked on the board per checkpoint, never as a merge gate.

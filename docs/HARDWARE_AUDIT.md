@@ -41,7 +41,8 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 - 16 MB on 16 bits at 120 MHz. Every timing field meets the -7 grade ([ISSI](https://www.riyao-tw.com/datasheets/is42s16800j.pdf)). But ST characterises SDCLK to 95 MHz
   ([an ST answer](https://community.st.com/t5/stm32-mcus-products/stm32h723-sdram-clock/td-p/681455)): 120 is the stock firmware's choice. On our board all 16 MB
   read without an error under six read settings (`DBOY_SDRAM_TEST`, K9); not tried from cold (#71). 80 MHz is the way back, for a third of the bandwidth.
-- **A line of 32 bytes costs about 130 core cycles**, fitted to K7's and K10's timings (`tools/board_cost.py`). Bandwidth is plentiful (240 MB/s at most; 16 stereo voices two octaves up take 23);
+- **A line of 32 bytes costs 92 core cycles when it follows the last one and 130 when its row is another** (K9, dependent reads at 520 MHz, two pipe stages; 88 and 126 with none). `tools/board_cost.py` counts 130 for each, which
+  is within about 7% of the songs' mix. Bandwidth is plentiful (240 MB/s at most; 16 stereo voices two octaves up take 23);
   waiting for lines inside the audio interrupt is the cost.
 - A row is 1 KB, and each bank a 4 MB quarter (derived, **UNVERIFIED**).
 
@@ -89,7 +90,7 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 These rules bind every change to `firmware/`.
 
 1. **Clock.** Core is 520 MHz by default (`DBOY_CPU_520`; 550 needs the CPUFREQ_BOOST option bit, clear on our board), VOS0/LDO; at 550 HCLK 275, PCLK 137.5, FMC and SDMMC share PLL2R 240 MHz (`firmware/src/board.cpp`). Never change PLL2R without re-deriving SDCLK, the refresh count and SDMMC_CK together. Never move I2C kernel clocks to a source that puts APB:kernel in 1.5-3 (ES0491 §2.18.4). Boot reads FLASH_OPTSR for CPUFREQ_BOOST and TCM_AXI_SHARED and reports them via the DebugHook mailbox (#78).
-2. **Audio budget.** 11,791 cycles/frame at 520 MHz and 44.1 kHz; worst-case render ≤ 70% = 8,254 cycles/frame = 264,127 cycles per 32-frame block. Measure with `audioEngine.stats` / mailbox `loadMaxPct10` (100% = full block, so the 70% line is 700). A perf change with no number does not merge.
+2. **Audio budget.** 11,791 cycles/frame at 520 MHz and 44.1 kHz; a block is 377,324. Sound is made one block ahead, so what must hold is `late_blocks` 0 and the loads in the limits table of `docs/BOARD_TESTING.md`; a new feature is judged by the mean it adds (`docs/PERFORMANCE.md`). Measure with `audioEngine.stats` / mailbox `loadMaxPct10` (1000 = a full block). A perf change with no number does not merge.
 3. **Nothing blocks, allocates or waits in the render path.** No `HAL_Delay`, no `HAL_*` blocking I/O, no `new`/`malloc` (SDRAM heap is a bump allocator; `delete` is a no-op), no FatFs, I2C, LCD or SD from any ISR.
 4. **Placement uses the existing mechanisms only.** Code that misses the I-cache goes to ITCM via `tools/board_cost.py --itcm`, never by hand-tagging beyond `section(".itcm")` for non-DSP hot code; hot small data via `__attribute__((section(".dtcm_bss")))`; bulk streamed data in SDRAM; DMA buffers in AXI (MPU-NC region or 32-byte-aligned with cache maintenance), `.RAM_D2` (clocks enabled first) or `.RAM_D3`. ITCM budget: `gen_itcm.py --budget`.
 5. **DMA reach is law.** DMA1/2 and SDMMC2 IDMA cannot read or write DTCM/ITCM; BDMA reaches only `.RAM_D3` (SRAM4, 16 KB); only MDMA reaches TCM (AN4891 §2.3-2.4). Never point a DMA at a stack local (the stack is in DTCM).
@@ -113,10 +114,10 @@ Steps marked **(board)** need the SWD probe; the mailbox (`board/DebugHook.h`) a
 1. **The build.** `tools/arm_check.py` prints what each region and kernel uses and what is left of the stack.
 2. **Doubles.** `tools/fp_profile.py firmware/build/dboy_cathode.elf` ranks what the audio interrupt reaches by F64 instructions and maths calls. The sampler's place in its sample needs them; per-sample `Real` maths in F64 is a bug.
 3. **The state at start (board).** `boot` in `tools/board_script.py`: CPUFREQ_BOOST, the TCM split, and FZ|DN inside the audio interrupt.
-4. **Memory latency (board).** From ITCM with interrupts masked, time chains of 1,000 dependent reads in each memory with CYCCNT, and VDIV, VSQRT, VFMA in F32 and F64. Not done yet: the model's figures are fitted, not read.
+4. **Memory latency (board).** From ITCM with interrupts masked, time chains of 1,000 dependent reads in each memory with CYCCNT, and VDIV, VSQRT, VFMA in F32 and F64. SDRAM is read (above, K9). AXI memory, flash and the arithmetic are not: the model's figures for those are fitted.
 5. **SDRAM.** `DBOY_SDRAM_TEST` tests all 16 MB under six read settings at start-up, no probe needed: K9 passed it warm; cold and at about 60 °C are owed. Pass: no error, with a setting to spare.
 6. **Into the interrupt (board).** CYCCNT at `DMA1_Stream2_IRQHandler`, and at `onBlock`'s start and end. Pass: within about 1 us; a long tail names an interrupt on the same level.
-7. **Load (board).** `tools/board_bench.py` over the presets with the governor off, and the demo with `--play`: `loadMaxPct10` at most 700, `overruns` 0.
+7. **Load (board).** `tools/board_bench.py` over the presets with the governor off, and the demo with `--play`: `late_blocks` 0 and the loads in `docs/BOARD_TESTING.md`'s limits table.
 8. **Where the cycles go (board).** `tools/board_profile.py OUT.json --play`: the share of samples per function. Without the probe: `tools/board_cost.py --why`.
 9. **Samples from SDRAM (board).** CYCCNT round the sampler's voice loop, with a count of lines crossed, before and after a change there.
 10. **The screen (board).** Logic analyser on PD4 (WR), PD2 (CS) and PB0 during the start-up picture and a page turn, beside `Lcd::lastPresentUs`, `presentUs` and `tilesSent`. Pass: about 65 ns a pixel, or the difference explained.

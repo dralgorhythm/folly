@@ -22,6 +22,7 @@ CRASH = r"^board::crashBegin\("         # passed over too, but it answers with a
 MOUNT, MOUNTED = r"^board::Card::mount\(", r"^board::Card::allocateOnce\("   # the first is answered by the second
 POOL = r"^board::Card::openPool\("      # main() calls it once everything else has its memory: the last thing taken in it is the samples'
 NEXT = r"^\(anonymous namespace\)::gNext$"   # memory/SdramHeap.cpp: the first free byte
+NEW = r"^operator new(\[\])?\("
 CARD_BANKS = 794860          # sizeof(audio::WaveBanks), taken only with the card's pack: main.cpp holds it to this
 
 
@@ -49,7 +50,7 @@ def start_up(elf):
     mu.reg_write(r.UC_ARM_REG_C1_C0_2, mu.reg_read(r.UC_ARM_REG_C1_C0_2) | 0xF << 20)   # floating point on
     mu.reg_write(r.UC_ARM_REG_FPEXC, 1 << 30)
     read = lambda at: struct.unpack("<I", mu.mem_read(at, 4))[0]
-    spends, free = [], [SDRAM]
+    spends, free, asker = [], [SDRAM], [0]
 
     def passed(*_):
         mu.reg_write(r.UC_ARM_REG_R0, 0)
@@ -64,16 +65,23 @@ def start_up(elf):
     def tick(*_):                            # time passes, so a wait ends
         mu.mem_write(ticks, struct.pack("<I", read(ticks) + 1))
 
+    def asked(*_):                           # who called `new`: one form of it may call another
+        lr = mu.reg_read(r.UC_ARM_REG_LR) & ~1
+        if not re.match(NEW, named(lr)):
+            asker[0] = lr
+
     def taken(_uc, _access, _at, _size, value, _):
         value &= 0xFFFFFFFF
         if value > free[0]:
-            spends.append((value - free[0], named(mu.reg_read(r.UC_ARM_REG_LR))))
+            spends.append((value - free[0], named(asker[0])))
             free[0] = value
 
     begun = first(CRASH)
     mu.hook_add(u.UC_HOOK_CODE, no_crash, begin=begun, end=begun + 1)   # (before PASSED's, which returns)
     for at in {at for at, n in syms if any(re.search(p, n) for p in PASSED)}:
         mu.hook_add(u.UC_HOOK_CODE, passed, begin=at, end=at + 1)
+    for at in {at for at, n in syms if re.match(NEW, n)}:
+        mu.hook_add(u.UC_HOOK_CODE, asked, begin=at, end=at + 1)
     mu.hook_add(u.UC_HOOK_CODE, mounted, begin=mount, end=mount + 1)
     mu.hook_add(u.UC_HOOK_CODE, tick, begin=get_tick, end=get_tick + 1)
     mu.hook_add(u.UC_HOOK_MEM_WRITE, taken, begin=next_free, end=next_free + 3)
