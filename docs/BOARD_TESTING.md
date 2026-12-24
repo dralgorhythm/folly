@@ -121,6 +121,10 @@ Limits for every card since K9:
 in all. K12 plays by hand, then the dearest mixes, the songs, the changes, the two heaviest Starters without the governor and with it (`vending`, `mirror`: the split by lane and effect is that song's alone), a lane's own effects (`slots`, #1239: 14 parts of 12 s, one effect at a time and then on up to ten lanes; a part's `slots_units_x100` less that of `NO SLOTS` is what they cost, and `load_avg` says the same of the whole block) and the pages; `K12B` is `DBOY_AHEAD_LOAD` (`twelve effects gov`: the three densest Starters with twelve effects, #1427) and `K12C` is `DBOY_FILL_LOAD` (frames a second in each part).
 The panel run from SDRAM is judged by its own numbers in `moves` and beside K11A. Last the card installs a release, `Drumboy_Pro_Fw_PLAY.bin`, to play on: the session's log is then `NEMDIAG_CARD.TXT`, and `NEMDIAG.TXT` is the release's own. A later build is compared with K12, run by run by its name. Limits as K9's, and 0 late blocks everywhere but in `K12C`.
 
+**K13** (tables `kK13`, `kK13C`, `kK13D`): up to four builds of one commit, then the release, handed over as on K12. `K13` is `DBOY_PACKED_SOUND`, by hand first; `K13B` is main as it is and plays the same runs, so each option is held against
+it, run by run by its name; `K13C` is `DBOY_PLATE_FETCH` with the run `reverbs` alone (PLATE, ROOM and CLOUD on the full mix, a stop over PLATE's tail, SIZE turned, MODEL changed); `K13D` is `DBOY_PACKED_PANEL` with the mixes, `moves` and `views`.
+`every knob gov` moves every knob of the synth lanes in one block, on MODAL: the block the kernel `stress.retune` counts. A build that is left off the card is passed over. Limits as K9's, and 0 late blocks everywhere; what each option may cost is in its file in `docs/board_checks/`.
+
 ### Staged changes (A/B builds)
 
 Every pull request builds the firmware once with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.

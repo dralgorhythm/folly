@@ -3,11 +3,13 @@
 #include "board/SessionParts.h"
 #include "board/SessionViews.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
 #include "app/ScreenStates.h"
 #include "engines/Grain.h"
+#include "engines/Modal.h"
 #include "worlds/Registry.h"
 
 static int bad = 0, checks = 0;
@@ -56,7 +58,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
 }
 
 // K9's parts, played: `seen` looks at the panel as each part ends
-struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects; };
+struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     r.ui->startedOn({kDemoRow, 0});
     r.sv.now += 5000;
@@ -77,7 +79,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
             on += !s.mute;
             for (const fx::lane::Record& k : s.slots.rec) effects += k.effect != core::kNoUnit;
         }
-        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects});
+        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams]});
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name, (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
         said.clear();
     }
@@ -115,6 +117,25 @@ int main() {
         Rig r;
         makeDemo(*r.pj);
         for (const PartSeen& p : playParts(r, board::PartTour::Twelve)) check(p.song == p.name && p.lanesOn == kLanes && p.effects >= cap::kLaneFxRunning, p.name + " plays, every lane on, with " + std::to_string(p.effects) + " effects");
+    }
+    {
+        Rig r;
+        makeStressProject(*r.pj);
+        const std::map<std::string, int> model = {{"PLATE", 1}, {"PLATE, STOP AND PLAY", 1}, {"ROOM", 2}, {"CLOUD", 4}, {"PLATE SIZE", 1}, {"PLATE, ROOM, CLOUD", 4}};
+        for (const PartSeen& p : playParts(r, board::PartTour::Reverbs)) check(p.reverb == model.at(p.name), p.name + " ends on model " + std::to_string(p.reverb));
+    }
+    {
+        Rig r;
+        makeStressProject(*r.pj);
+        playParts(r, board::PartTour::Retune);
+        int modal = 0;
+        bool within = true;
+        for (const Sound& s : r.pj->sounds) {
+            if (s.engine != core::unit::Modal) continue;
+            ++modal;
+            for (int k = 0; k < engines::modal::kDesc.nParams; ++k) within = within && s.params[k] >= engines::modal::kDesc.params[k].lo && s.params[k] <= engines::modal::kDesc.params[k].hi;
+        }
+        check(modal >= 6 && within, std::to_string(modal) + " lanes on MODAL, every knob inside its range");
     }
     {
         Rig r;
