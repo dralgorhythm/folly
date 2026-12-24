@@ -39,9 +39,21 @@ void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id, const char* when)
 void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     LaneHead& h = g.lanes[lane];
     h.source = d.source;
-    h.world = d.world;
-    h.channel = d.channel;
-    h.combine = d.combine;
+    if (d.source == SRC_WORLD) {
+        h.world = d.world;
+        h.channel = d.channel;
+        h.combine = d.combine;
+    } else if (d.source == SRC_FOLLOW) {
+        h.follow = d.world;
+    } else if (d.phrase) {
+        h.rotate = d.world;
+        h.rates = d.combine;   // (the phrase's own; setStepRate below keeps it)
+    } else if (d.combine) {
+        h.arp.mode = d.combine & 7;
+        h.arp.rate = d.combine >> 3 & 7;
+        h.arp.oct = (uint8_t)((d.combine >> 6) + 1);
+    }
+    if (d.source == SRC_EUCLID) { h.euK = d.world; h.euR = d.channel; }
     h.len = d.len;
     h.root = d.root;
     h.gate = d.gate;
@@ -53,6 +65,12 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     setStepRate(h, d.rate);
     h.energy = defaultResponse(d.role);
     if (d.phrase) { dealPhrase(pj, g, lane, d.phrase, d.when); return; }
+    for (int i = 0; d.source == SRC_EUCLID && i < d.len; ++i) {   // (every step is a place it may hit, none lit)
+        StepCore& st = stepAt(g, lane, i);
+        st.gate = d.gate;
+        st.prob = d.prob;
+        if (d.nNotes) st.note = kStarterNotes[d.note0 + i % d.nNotes];
+    }
     const int n = (int)strlen(d.hits);
     StepCore* held = nullptr;   // the hit a '_' holds, for `steps` so far
     for (int i = 0, hit = 0, steps = 1; n && i < d.len; ++i) {
@@ -74,6 +92,7 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
         if (c >= '2' && c <= '4') st.energy = packEnergy(energyLo(st), energyHi(st), c - '0');
         if (d.nNotes) st.note = kStarterNotes[d.note0 + hit++ % d.nNotes];
         if (d.chord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), d.chord);
+        if (d.chord && d.source == SRC_STEPS && d.world) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_STRUM), d.world);
     }
     dealWindows(g, lane, d.len, d.when);
 }
