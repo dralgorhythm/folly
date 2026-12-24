@@ -78,7 +78,7 @@ void fountains(Canvas& cv, const Heard& heard, const Ensemble* ten, const Eq& to
 // PHASER, core::unit::Lavender and its cast (tools/art/lavender.py): cloud shadows over a field of lavender. What a phaser takes out are notches, and each is a cloud's
 // shadow: low pitches left, high ones right, and the front row stands as tall as each pitch sounds and lower in the shade. RATE is the wind, seen in the
 // smoke; DEPTH how far the clouds go and how big they are, CENTRE where they gather, FEEDBACK how hard the shade is and how bright the sun between,
-// WIDTH how far the front row is from the field: the other ear, TONE where the field is not in bloom, WET how much shade there is.
+// WIDTH how far the shade lies from its cloud: the other ear, TONE where the field is not in bloom, WET how much shade there is.
 struct Phaser {
     float rateHz = 0.35f;
     float depth = 0.5f;        // 0..1

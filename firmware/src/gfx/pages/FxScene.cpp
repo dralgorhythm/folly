@@ -47,7 +47,7 @@ float apartMs(const UiFrameState& f, const int16_t* v, int bpm) {
 
 // `ms`: from one echo to the next
 void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
-    constexpr int kLine = 288, kLightX = 346, kFrom = kLightX + 48, kMost = 32, kPx = scenes::kPx, kLampX = kLightX + 2 * kPx, kLampY = 41 * kPx;
+    constexpr int kLine = 288, kLightX = 346, kFrom = kLightX + 8, kMost = 32, kPx = scenes::kPx, kLampX = kLightX + 2 * kPx, kLampY = 41 * kPx;
     constexpr uint32_t kMist = 0x8c7898, kDusk = 0x3c4468, kWorn = 0x9890ac;
     const int model = clampi(v[kFxModel], 0, fx::kDelayModelCount - 1);
     const float beat = 60000.0f / (float)bpm, window = beat * cap::kStepsPerBar / cap::kStepsPerBeat;
@@ -55,8 +55,8 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
     const scenes::Turn turn{f.turnMs, f.turnWay};
     const int swing = nearest(15.0f * v[5] / 127.0f), sway = (int)(f.moves.runMs / 60) & 31;
     const float worn = model == TAPE ? own : 0.0f, rocks = (float)v[5] / 127.0f, blows = (float)(f.moves.runMs % 1256637u) * 0.0025f;
-    // a short TIME takes more of the lake than its share, or its boats would lie in a heap
-    const float gap = 560.0f * powf(ms / window, 0.62f);
+    // a short TIME takes far more of the lake than its share, or its boats would lie in a heap, and at a long one there is still room for what FEEDBACK brings
+    const float gap = 167.0f * powf(ms / window, 0.253f);
     struct Boat { float level, size; int x, foot; } boat[kMost + 1];   // [0]: the lighthouse, where the sound comes from
     boat[0] = {1.0f, 1.0f, kLightX, kLine};
     int n = 0;
