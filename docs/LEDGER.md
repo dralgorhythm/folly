@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 9642 B
 
-Samples' room, at least: 5120 KB
+Samples' room, at least: 4700 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -41,7 +41,7 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 24576 | 8192 | 24 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs about 20 KB (measured 2026-12-23). Every staged option at once needs about 43 KB and does not fit; none needs it to. The floor (64 KB until 2026-12-23) is set anew after card K13 (#1176). A kernel is about 3 KB. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
+| FLASH | 20480 | 19456 | 20 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs 15 KB, and 17 with every place and sound of card K14 in (measured 2026-12-24). A kernel is about 3 KB. The growth is 8 KB again (8192) with the next pull request that touches this row: 19 KB let FINDS and the knock in, in one switch (#1102). While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
 | RAM_D1 | 24576 | 30720 | 24 KB floor; `app::Sequencer` (29 KB, the note queue) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
 | DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
@@ -77,9 +77,9 @@ one takes a reason in the pull request.
 | MIX eq | 202 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
 | MIX comp | 84 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
 | MIX pump page | 210 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
-| MIX delay | 207 | DELAY's lake, as on FX, with FEEDBACK near its end: six boats in view where three were |
+| MIX delay | 215 | DELAY's lake, as on FX, the keeper's lantern on its way up, with FEEDBACK near its end: six boats in view where three were |
 | MIX reverb | 169 | REVERB's fjord, as on FX |
-| FX delay | 87 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (gfx/pages/SlotPage.cpp) |
+| FX delay | 94 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (gfx/pages/SlotPage.cpp) |
 | FX room | 196 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
 | FX chorus | 88 | CHORUS's sea, two shoals after the turtle |
 | FX crush | 96 | CRUSH's television: the game on its screen goes by, 39 at the mean (gfx/scenes/Television.cpp) |
@@ -121,7 +121,7 @@ one takes a reason in the pull request.
 | MOD movers | 232 | four balloons at work, each going the whole of its reach, streamers, light on the ice and cats |
 | MOD one mover | 73 | the mover opened: its balloon, and the bar on a string with a light going along it |
 | HARMONY keys | 123 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels, the keys and the bar counter do, once (mean 1; the Ground is as long as its eight chords) |
-| WORLD ringing | 25 | a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
+| WORLD ringing | 28 | a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the postie walks the treble's path; the lead itself is static |
 | WORLD loom | 152 | the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which rolls the cloth down over one step (L19 aim ~60: over) |
 | WORLD aftershock | 47 | four balls bounce along the chalkboard (mean 45 by film, 16 here), each landing throws chalk; the newest roll's dotted path dims as its ball flies it |
 | WORLD constellation | 44 | the line glides across a fixed sky; the stars it crosses flare and fade, and the last six are joined |

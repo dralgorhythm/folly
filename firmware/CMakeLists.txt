@@ -271,12 +271,12 @@ if(STAGED_INCLUDE)   # their Starters
 endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
-option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
+option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's" ON)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=$<BOOL:${DBOY_KNOCK}>)
 
 
 # Things a player finds by trying what the instrument can do (app/Finds.h).
-option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the third face of INFO (staged)" OFF)
+option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the last face of INFO" ON)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=$<BOOL:${DBOY_FINDS}>)
 
 # STEP as a house (gfx/pages/House.cpp, #1690): in place of its STEPS and CHORD faces, which are then left out.

@@ -308,7 +308,7 @@ template <int Lanes> void effectOn(Panel& p, const char* name, core::UnitId id) 
 #define DBOY_EFFECT(name, fx, id) {name ", " fx, 15, [](Panel& p) { effectOn<1>(p, name, id); }}, {name ", " fx " 3", 15, [](Panel& p) { effectOn<3>(p, name, id); }}
 constexpr Part kNewFx[] = {DBOY_EFFECT("VENDING MACHINE", "BAD LINE", core::unit::LaneBadLine), DBOY_EFFECT("VENDING MACHINE", "ICE", core::unit::LaneIce),
                            DBOY_EFFECT("MIRROR BALL", "BAD LINE", core::unit::LaneBadLine), DBOY_EFFECT("MIRROR BALL", "ICE", core::unit::LaneIce)};
-// ... and the knock's page and FINDS: INFO's third and last face. (A build without them stays on the face it has)
+// ... the knock's page and FINDS: INFO's third and last face; and STEP. (A build without them stays on the face it has)
 void face(Panel& p, int right) {
     page(p, app::Key::Info);
     for (int i = 0; i < right && p.ui.face() < p.ui.faces() - 1; ++i) tap(p.ui, app::Key::Right);
@@ -316,6 +316,9 @@ void face(Panel& p, int right) {
 void knockPage(Panel& p) { face(p, 2); play(p); }
 void findsPage(Panel& p) { face(p, 3); play(p); }
 void hitLanes(Panel& p, int n) { laneTap(p.ui, n % cap::kLanes); }
+void stepPage(Panel& p) { song(p, "RUSH HOUR"); page(p, app::Key::Sub); }   // the fastest Starter; every lane is looked at in turn
+void nextLane(Panel& p, int) { tap(p.ui, app::Key::Down); }
+void turnStep(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kPageKnobs, (n / kSweep) % 2 ? -1 : 1); }
 void turnFinds(Panel& p, int n) {   // FIND through the place, and every so often PLACE to the next picture
     constexpr int kFind = 1, kPlace = 0, kStay = 12;
     p.ui.turn(n % kStay ? kFind : kPlace, (n / (4 * kStay)) % 2 ? -1 : 1);   // count-ok: the four places, there and back
@@ -324,6 +327,8 @@ constexpr Part kNewPages[] = {
     {"KNOCK", 20, [](Panel& p) { song(p, "VENDING MACHINE"); knockPage(p); }, hitLanes, 300},
     {"FINDS", 24, findsPage, turnFinds, 250},
     {"FINDS, PLAYED", 12, findsPage, hitLanes, 300},
+    {"STEP, LANE BY LANE", 30, stepPage, nextLane, 1500},   // a house where DBOY_HOUSE is on, STEPS where it is not
+    {"STEP, TURNED", 24, play, turnStep, 30},
 };
 // ... SWITCHYARD in a Starter: the depot in the slot no lane plays, every lane that has steps riding it, its page open. (A build without RIDE plays the song as it is)
 void turnDepot(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kWorldKnobs, (n / (cap::kWorldKnobs * kSweep)) % 2 ? -4 : 4); }   // each knob through its travel, and back the next time round

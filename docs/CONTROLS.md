@@ -51,6 +51,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · — · — | ROW · PACK · — · — |
 | INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · *ADVANCE* |
 | INFO | SETUP | any | CLOCK · — · — · — | TEMP RELEASE · TEMP LAND · — · — |
+| INFO | EVENING | any | — · — · — · — | — · — · — · — |
+| INFO | FINDS | any | PLACE · FIND · — · — | — · — · — · — |
 | HOME | HOME | SAMPLER | TEMPO · SWING · ENERGY · MAIN | KICK · LEVEL · LENGTH · FILTER |
 | SOURCE | NOTES | SAMPLER | PITCH · *BASE* · *RANGE* · *STRAY* | KICK · FILL · LENGTH · *REACH* |
 | STEP | STEPS | SAMPLER | NUDGE · RATCHET · ENERGY · PLAYS | PITCH · VELOCITY · GATE · PROB |
