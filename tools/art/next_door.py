@@ -3,7 +3,7 @@
 The lamp's strength, the light round the window, the curtain, and whoever plays, but for the head and the lap, are the scene's own (gfx/scenes/NextDoor.cpp).
 The cast has her head, the chair with her lap and feet, the cello and Tiny."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
-from pk import *; from PIL import ImageDraw; import cast as C, pets
+from pk import *; from PIL import ImageDraw; import cast as C, people, pets
 X0, X1, Y0, Y1 = 80, 240, 21, 142   # the window
 CORNER = 291                        # the house ends here, and the evening goes on
 P0, P1, P2, P3, P4, P5, NIGHT, BOARD, LIP, SHUT, SLAT, DUSK, MAUVE, PINK, ROSE, SEA = range(16)   # P0 to P5: the room's wall as it is with BRIGHT at 60, from its corners to the lamp
@@ -48,9 +48,9 @@ def scenery():
     g = p.ridge(158 + wobble(W, 5, 3, 14)) & (p.xx < CORNER); p.m(g, SHUT); p.m(p.edge(g, -1, 0), SLAT); p.m(p.ridge(164 + wobble(W, 4, 6, 14)) & (p.xx < CORNER), NIGHT)
     return p
 # ---- the cast. The cello is in the scene's three tones of wood; the rest has its own colours, those our other people and Tiny have
-CELLO, CHAIR, BACKS, EARS, SEES, HEADS = (1, 1, 90, 136), (94, 1, 74, 60), [(94 + 34 * k, 64, 32, 36) for k in range(3)], (94, 102, 32, 36), (128, 102, 32, 36), [(200 + 27 * k, 1, 26, 26) for k in range(2)]
-FUR, RUST, PALE, DARK, SKIN, SKIN1, HAIR, HAIR1, SKIRT, SKIRT1, WOOD, SOCK = range(4, 16)
-CPAL = [0x5c3c28, 0x382420, 0xb89474, 0x281820, 0xe0a47c, 0xb06c50, 0xa89cac, 0x74647c, 0x74406c, 0x4c2850, 0x442028, 0xb85450]
+CELLO, BACKS, EARS, SEES = (1, 1, 90, 136), [(94 + 34 * k, 64, 32, 36) for k in range(3)], (94, 102, 32, 36), (128, 102, 32, 36)
+FUR, RUST, PALE, DARK, SKIN, SKIN1, HAIR, HAIR1, SKIRT, SKIRT1, WOOD, SILVER = range(4, 16)
+CPAL = [0x5c3c28, 0x382420, 0xb89474, 0x281820, 0xeeb08c, 0xc07864, 0xb8acc4, 0x7c7098, 0x8c4080, 0x5c2860, 0x442028, 0xf0e8e4]
 KIN = dict(fur=FUR, rust=RUST, glow2=PALE, cream=PALE, eye=C.LIT, nose=SKIN1, pupil=DARK, dark=DARK, ink=DARK)
 CK, TILT, HALF = 1.24, math.radians(17), [(0, 3), (11, 4), (17, 11), (17.5, 20), (13, 27), (9.5, 33), (10, 39), (14, 44), (14.5, 51), (10, 58), (3.5, 62)]
 def at(x, y): return 74 + (x * math.cos(TILT) - y * math.sin(TILT)) * CK, 129 - (x * math.sin(TILT) + y * math.cos(TILT)) * CK   # up the cello from its spike, y; across it, x
@@ -72,29 +72,37 @@ def cello(s):
     x, y = at(-1.6, 101.5); s.m(s.ell(x, y, 4.4, 4.4), WOOD); s.m(s.ell(x + .5, y, 1.2, 1.2), C.LIT); s.m(m & ~np.roll(m, -1, 1), C.LIT)
     for side in (-1, 1): limb(s, [at(side * x, y) for x, y in ((8, 22), (6.5, 25), (8, 29), (9.5, 33), (8, 35))], [1.8, 1, 1, 1, 1.8], C.SHADE)   # its f-holes
     limb(s, [at(-5, 25), at(5, 25)], [1.4, 1.4], C.LIT)
-def lamplit(s, m, c, dark):   # the third away from the lamp in shade, one dithered step, and an edge that has its light
-    s.m(m, c); far = sum(np.roll(m, k, 1).astype(int) for k in range(1, 9)) + sum(np.roll(m, -k, 0).astype(int) for k in range(1, 5)); s.m(m & (far < 9), dark)
-    s.dither(m & (far >= 9) & (far < 11), dark, 2) if hasattr(s, 'dither') else s.m(m & (far >= 9) & (far < 11) & ((s.xx + s.yy) % 2 == 0), dark); s.m(m & (~np.roll(m, -1, 1) | (~np.roll(m, 1, 0) & np.roll(m, 6, 1))), C.LIT)
-def chair(s):   # and her lap, her feet: page place (89, 86). The sill hides her shoes
-    o = lambda x, y: (x - 89 + CHAIR[0], y - 86 + CHAIR[1])
-    m = np.zeros((H, W), bool)
-    for a, b, w in (((95, 125), (129, 125), 4.4), ((98, 125), (95, 145), 3.4), ((126, 125), (129, 145), 3.4), ((96, 125), (91, 88), 3.4), ((95, 104), (92, 104), 3)): m |= limb(s, [o(*a), o(*b)], [w, w], WOOD)
-    s.m(m & ~np.roll(m, -1, 1), C.LIT)
-    for x in (138, 146): lamplit(s, limb(s, [o(x, 128), o(x + 1, 144)], [6, 5.4], SOCK), SOCK, SKIN1)
-    m = limb(s, [o(112, 119), o(138, 118)], [20, 17], SKIRT) | limb(s, [o(139, 119), o(142, 126)], [18, 17], SKIRT); m |= s.poly([o(133, 119), o(149, 119), o(152, 134), o(133, 134)]); m[int(o(0, 134)[1]):, int(o(120, 0)[0]):CHAIR[0] + CHAIR[2]] = False
-    s.m(m, SKIRT); lamplit(s, m, SKIRT, SKIRT1)
-def head(s, f, up):
-    x, y = f[0], f[1]; e = lambda a, b, p, q: s.ell(x + a, y + b, p, q)
-    limb(s, [(x + 11, y + 17), (x + 10, y + 25)], [8, 8], SKIN1); s.m(e(2.9, 17.4, 3.3, 3.1), HAIR); s.m(e(2.3, 18.4, 2.1, 1.9), HAIR1)   # a low bun
-    skull = e(11, 9.6, 8.8, 8.8); face = s.poly([(x + a, y + b) for a, b in ((12, 6), (18.5, 5.5), (20, 9), (22.6, 13), (20.4, 14.4), (20.6, 17), (18.4, 19.6), (13.5, 19.8), (9.6, 16), (10, 10))])
-    s.m(skull, HAIR); s.m(face, SKIN); s.m(face & s.ell(x + 11, y + 17, 3.4, 4), SKIN1); fringe = skull & ~e(17.5, 14.5, 7.6, 8.4); s.m(fringe & face, HAIR)
-    s.m(skull & ~e(12.6, 8, 8.8, 8.4) & (s.xx < x + 9), HAIR1); s.m(skull & e(6.4, 15.4, 1.6, 1.6), HAIR1)   # the side away from the lamp, and where it is tied
-    limb(s, [(x + a, y + b) for a, b in ((12, 7.4), (9.4, 9.4), (7.6, 12))], [.8, .8, .8], HAIR1)   # combed back to it
-    s.m(e(10.6, 12.6, 1.6, 2.3), SKIN); s.m(e(10.6, 12.8, .7, 1.1), SKIN1)   # an ear
-    m = skull | face; s.m(m & ~np.roll(m, -1, 1) & (s.xx > x + 13) & (s.yy < y + 19), C.LIT); s.m(skull & ~np.roll(m, 1, 0) & (s.xx > x + 9), C.LIT)
-    if up: s.a[y + 10:y + 12, x + 17] = DARK   # she looks up when it is quiet
-    else: s.a[y + 11, x + 16:x + 19] = DARK; s.a[y + 10, x + 15] = SKIN1
-    s.a[y + 16, x + 17:x + 20] = SKIN1
+# her, from people.py's cellist, in parts that the page puts together: the seat with her lap, from the hip up in three leans, the bow arm in nine places and
+# one at a pipe, the finger arm in five heights, and her face when she looks up. Turned to the cello, the lamp on her right. A jumper is in the keys: LANE and LIT
+YAW, PITCH, LEANS = .95, .06, (0, .15, .30)
+SEE = people.Rx(PITCH) @ people.Ry(YAW)
+HIP, NEAR, FAR = (0, 30, -6), (-10, 56.5, -2), (10, 56.5, -2)
+ON = {n: q for names, q in (('teal0 teal1', C.SHADE), ('teal2', C.LANE), ('teal3', C.LIT), ('silver0 silver1 cream0 cream1', HAIR1), ('silver2 cream2', HAIR), ('silver3 cream3', SILVER), ('plum0 plum1', SKIRT1), ('plum2 plum3', SKIRT),
+      ('skin0 skin1 blush mouth', SKIN1), ('skin2 skin3', SKIN), ('wood0 wood1 boot0 boot1', WOOD), ('wood2 boot2', FUR), ('wood3 boot3', PALE), ('lash', DARK)) for n in names.split()}
+def seen(b): return people.view(b, 160, 170, (75, 160), 1., YAW, people.RIGHT, PITCH)
+def upper(lean, up=False):
+    b = people.Body(); b.push((SEE.T @ people.Rz(-lean) @ SEE).astype(np.float32), HIP); people.cellist_back(b); b.push(people.Rx(.10), (0, 66, 0)); people.cellist_head(b, not up); return seen(b)
+def seat(): b = people.Body(); people.cellist_seat(b, 9); return seen(b)
+def reach(near, dx, dy):   # an arm, the hand `dx` to the right of the shoulder and `dy` over it, as the page has them
+    b = people.Body(); sh = NEAR if near else FAR; x, y, z = SEE @ people.V(*sh); hand = tuple(people.V(x + dx, y + dy, z + (6 if near else 2)) @ SEE)
+    pole = tuple(people.V(*((-.35, -1, .25) if near else (-.1, -1, .1))) @ SEE); people.arm(b, sh, hand, 22, 20 if near else 21, pole, 'teal', (5.4, 4.8, 4.4), 'skin', 3.8); return seen(b)
+BOWS, PIPE, STOPS = [(17 + 2.25 * k, -29) for k in range(-4, 5)], (17, 4), [(24 - .29 * y, y) for y in (-6, 4, 14, 24, 34)]
+def her(s):   # each part's window, and where in it its joint and its hand are
+    place = lambda p: (75 + p[0], 160 - p[1]); told = {}
+    hip = place(SEE @ people.V(*HIP))
+    def lay(name, a, x, y, joint, hand=None):   # its window's corner at (x, y)
+        ys, xs = np.nonzero(a != ''); of = lambda p: (round(float(p[0] - xs.min()), 1), round(float(p[1] - ys.min()), 1))
+        w = people.lay(s, a[ys.min():ys.max() + 1, xs.min():xs.max() + 1], x, y, ON.__getitem__); told[name] = w, of(joint), hand and of(hand); return w[2] + 1
+    lay('seat', seat(), 94, 1, hip)
+    x = 200
+    for k, a in enumerate(LEANS): x += lay(f'lean {k}', upper(a), x, 1, hip)
+    x = 1
+    for k, (dx, dy) in enumerate(BOWS): q = place(SEE @ people.V(*NEAR)); x += lay(f'bow {k}', reach(True, dx, dy), x, 139, q, (q[0] + dx, q[1] - dy))
+    q = place(SEE @ people.V(*NEAR)); lay('pipe', reach(True, *PIPE), 234, 102, q, (q[0] + PIPE[0], q[1] - PIPE[1]))
+    for k, (dx, dy) in enumerate(STOPS): q = place(SEE @ people.V(*FAR)); lay(f'stop {k}', reach(False, dx, dy), *((200, 71), (236, 71), (269, 71), (200, 102), (278, 102))[k], q, (q[0] + dx, q[1] - dy))
+    calm, up = upper(0), upper(0, True); ys, xs = np.nonzero(calm != up); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; ty, tx = np.nonzero(calm != '')
+    people.lay(s, up[y0:y1, x0:x1], 149, 1, ON.__getitem__); told['looks up'] = (149, 1, int(x1 - x0), int(y1 - y0)), 'over lean 0 at', (int(x0 - tx.min()), int(y0 - ty.min()))
+    return told
 def cat(s, f, pose):
     a = pose.small(); h, w = a.shape; q = np.zeros_like(a); assert h <= f[3] and w <= f[2], (h, w)
     for i, n in enumerate(pose.names):
@@ -103,9 +111,9 @@ def cat(s, f, pose):
             q[a == i] = KIN[n]
     m = q > 0; q[m & ~np.roll(m, 1, 0)] = C.LIT; y = f[1] + f[3] - h; s.a[y:y + h, f[0]:f[0] + w][m] = q[m]   # the lamp is behind Tiny
 def sheet():
-    s = C.Sheet(CPAL); cello(s); chair(s); [head(s, f, k) for k, f in enumerate(HEADS)]
+    s = C.Sheet(CPAL); cello(s); told = her(s)
     for k, f in enumerate(BACKS): cat(s, f, pets.cat_back('tiny', tail=k / 2))
-    cat(s, EARS, pets.cat_back('tiny', turn=-1)); cat(s, SEES, pets.tiny_sit()); s.a[0, :4] = range(4); return s
+    cat(s, EARS, pets.cat_back('tiny', turn=-1)); cat(s, SEES, pets.tiny_sit()); s.a[0, :4] = range(4); return s, told
 if __name__ == '__main__':
     p = scenery(); p.save(sys.argv[1]); print('orphans %.4f' % p.orphans())
-    if len(sys.argv) > 2: sheet().save(sys.argv[2])
+    if len(sys.argv) > 2: s, told = sheet(); s.save(sys.argv[2]); [print(n, *w) for n, w in told.items()]

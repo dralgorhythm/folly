@@ -198,45 +198,51 @@ def smith(at=1.,shut=None,look=0.,breath=0.):   # a boulder: two great arms, a s
     b.add('kerchief',[ball(tuple(hd+V(0,7.4,-1.4)),13.2,8,12.8,Rx(-.18))],2); b.add('kerchief',path([(2,88+y,5,3),(8,92.5+y,5,2.5),(10,93+y,5,1.6)])+path([(2,88+y,5,3),(10.5,86.5+y,7,2.5),(12.5,85+y,7,1.6)]),1)
     for x in (-5.4,5.4): b.mark((x-.6,73+y,18.6),SHUT() if shut else EYE())
     b.mark((-.4,65.6+y,18.6),SMILE('ink')); return b
+def cellist_seat(b,knee=13):   # the chair, and from the waist down
+    b.add('wood',[box((0,24,-8),12,1.6,11,1)]); b.add('wood',[rod((x,24,z),(x*1.08,0,z*1.05),1.5) for x in (-10,10) for z in (-17,1)]); b.add('wood',[rod((x,24,-18),(x,56,-20),1.5) for x in (-9,9)]+[rod((-9,54,-20),(9,54,-20),2),rod((-9,46,-19.5),(9,46,-19.5),1.4)])
+    b.add('plum',[ball((0,29,-5),12,7,11),rod((-7,29,0),(-knee,25,17),7.5,7),rod((7,29,0),(knee,25,17),7.5,7),rod((-knee,25,17),(-knee,9,17),7,8.6),rod((knee,25,17),(knee,9,17),7,8.6)],6)
+    for x in (-knee,knee): b.add('cream',[rod((x,9,17),(x,4,17),3)]); b.add('boot',[ball((x*1.05,3,21),4.4,3.4,7.4)])
+def cellist_back(b):
+    b.add('teal',[rod((0,31,-6),(0,45,-5),9.4,8.2),rod((0,46,-5),(0,55,-3),9.2,8.4),ball((-7,56.5,-3),5.4),ball((7,56.5,-3),5.4)],6)
+    b.add('cream',[ring((0,61.5,-1.6),(0,1,.25),4.6,2)]); b.add('skin',[rod((0,58,-3),(.5,70,0),4,3.8)])
+def cellist_head(b,shut=True,side=0.):   # side: how far she holds it to the side; pushed on the neck, (0,66,0)
+    P=lambda x,y,z:(side+x,77+y,2+z)
+    b.add('skin',[ball(P(0,0,0),10.6,11,10.4),ball(P(0,-5,2),7.8,6.6,7.8)],4); b.add('skin',[ball(P(0,-2.4,10.6),1.8,1.9,2)])
+    b.add('silver',[ball(P(0,3.6,-3),12,10.6,11),ball(P(-9,-.5,0),4,7.4,5),ball(P(9,-.5,0),4,7.4,5),ball(P(-5,8.2,5.4),6.6,3.6,4.6,Rz(.35)),ball(P(5,8,5.4),6.4,3.6,4.6,Rz(-.35))],2.5); b.add('silver',[ball(P(0,-6.5,-12),8,7,7)])
+    for x in (-4.8,4.8): b.mark(P(x-.6,-.4,10.2),SHUT() if shut else EYE()); b.mark(P(x*1.55-.5,-4.6,8.6),CHEEK())
+    b.mark(P(-.4,-6.6,9.8),dot('mouth',[(0,0),(1,0)],[(0,0)]))
 def cellist(bow=0.,sway=0.,finger=0.,shut=True):   # a tall bend: long back, long neck, a silver cloud. bow: -1 at the frog, 1 at the tip
     b=Body()
-    b.add('wood',[box((0,24,-8),12,1.6,11,1)]); b.add('wood',[rod((x,24,z),(x*1.08,0,z*1.05),1.5) for x in (-10,10) for z in (-17,1)]); b.add('wood',[rod((x,24,-18),(x,56,-20),1.5) for x in (-9,9)]+[rod((-9,54,-20),(9,54,-20),2),rod((-9,46,-19.5),(9,46,-19.5),1.4)])
-    b.add('plum',[ball((0,29,-5),12,7,11),rod((-7,29,0),(-13,25,17),7.5,7),rod((7,29,0),(13,25,17),7.5,7),rod((-13,25,17),(-13,9,17),7,8.6),rod((13,25,17),(13,9,17),7,8.6)],6)
-    for x in (-13,13): b.add('cream',[rod((x,9,17),(x,4,17),3)]); b.add('boot',[ball((x*1.05,3,21),4.4,3.4,7.4)])
+    cellist_seat(b)
     a=V(1,10,25); c=V(-7,72,5); w=nrm(c-a); sd=nrm(np.cross(w,V(0,0,1))); fr=np.cross(sd,w)
     if fr[2]<0: fr,sd=-fr,-sd
     Q=np.stack([sd,w,fr],1).astype(np.float32); at=lambda q,s=0,f=0: tuple(a+w*q+sd*s+fr*f)
     b.add('cello',[ball(at(10),13,11,4.6,Q),ball(at(31),10.4,9.4,4.4,Q),box(at(21),7,9,3.9,2,Q)],3.5); b.add('black',[rod(at(24,0,5.4),at(62,0,3),1.7,1.4)]); b.add('cello',[rod(at(60,0,2),at(68,0,0),1.9,1.6),ball(at(70,0,1),2.6)]); b.add('wood',[rod(at(0),at(-11,0,1),.9)])
     v=nrm(V(1,.10-.05*bow,.06)); touch=V(*at(20,0,7.6)); hb=touch-v*(15+7*bow); b.add('cream',[rod(tuple(hb+v*1),tuple(hb+v*44),.62)],0); b.add('black',[rod(tuple(hb+V(0,1.8,0)),tuple(hb+v*44+V(0,1.3,0)),.75)],0)
     b.push(Rz(.05*sway)@Rx(.05),(0,30,-6))
-    b.add('teal',[rod((0,31,-6),(0,45,-5),9.4,8.2),rod((0,46,-5),(0,55,-3),9.2,8.4),ball((-7,56.5,-3),5.4),ball((7,56.5,-3),5.4)],6)
-    b.add('cream',[ring((0,61.5,-1.6),(0,1,.25),4.6,2)]); b.add('skin',[rod((0,58,-3),(.5,70,0),4,3.8)])
+    cellist_back(b)
     inv=b.spin().T; o=V(0,30,-6); L=lambda p: tuple(inv@(V(*p)-o)+o)
     arm(b,(-10,56.5,-2),L(hb),20,19,(-.8,-1,-.6),'teal',(5.2,4.6,4.4),'skin',3.7); arm(b,(10,56.5,-2),L(at(46+finger,1.5,3.6)),17,17,(1,-1,-.1),'teal',(5.2,4.6,4.4),'skin',3.7)
-    b.push(Rz(-.12-.05*sway)@Rx(.06),(0,66,0)); P=lambda x,y,z:(1.4+x,77+y,2+z)
-    b.add('skin',[ball(P(0,0,0),10.6,11,10.4),ball(P(0,-5,2),7.8,6.6,7.8)],4); b.add('skin',[ball(P(0,-2.4,10.6),1.8,1.9,2)])
-    b.add('silver',[ball(P(0,3.6,-3),12,10.6,11),ball(P(-9,-.5,0),4,7.4,5),ball(P(9,-.5,0),4,7.4,5),ball(P(-5,8.2,5.4),6.6,3.6,4.6,Rz(.35)),ball(P(5,8,5.4),6.4,3.6,4.6,Rz(-.35))],2.5); b.add('silver',[ball(P(0,-6.5,-12),8,7,7)])
-    for x in (-4.8,4.8): b.mark(P(x-.6,-.4,10.2),SHUT() if shut else EYE()); b.mark(P(x*1.55-.5,-4.6,8.6),CHEEK())
-    b.mark(P(-.4,-6.6,9.8),dot('mouth',[(0,0),(1,0)],[(0,0)])); return b
-def keeper(lamp=0.,step=0.):   # a post: long coat to the boots, a beard like a wave, a lantern
+    b.push(Rz(-.12-.05*sway)@Rx(.06),(0,66,0)); cellist_head(b,shut,1.4); return b
+def keeper(lamp=0.,step=0.):   # a post: long coat to the boots, a beard like a wave, a lantern. lamp: held out, 1 high, -1 low
     b=Body()
     for x,z in ((-5,-step),(5,step)): b.add('boot',[ball((x,4,z+3),5,4.2,8),rod((x,4,z),(x,14,z),4.6,4.6)],2)
     b.add('moss',[rod((0,66,0),(0,40,0),9.6,10.6),rod((0,40,0),(0,14,0),10.6,14),ball((-7,67,0),6),ball((7,67,0),6)],7)
-    hand=(-22,58+lamp,16); arm(b,(-10,66,0),hand,18,17,(-1,-1,-.4),'moss',(5.4,5,5.4),'skin2',3.9); arm(b,(10,66,0),(15,38,5),18,17,(1,-.5,-1),'moss',(5.4,5,5.4),'skin2',3.9)
+    hand=(-23-3*lamp*(lamp<0),56+24*lamp,15); arm(b,(-10,66,0),hand,18,17,(-1,-1,-.4),'moss',(5.4,5,5.4),'skin2',3.9); arm(b,(10,66,0),(15,38,5),18,17,(1,-.5,-1),'moss',(5.4,5,5.4),'skin2',3.9)
     h=V(*hand); b.add('black',[ring(tuple(h-V(0,3.4,0)),(0,0,1),3,.7),rod(tuple(h-V(0,6.4,0)),tuple(h-V(0,8.4,0)),4.6,5),rod(tuple(h-V(0,18,0)),tuple(h-V(0,19,0)),5,5)],0); b.add('glow',[rod(tuple(h-V(0,10.4,0)),tuple(h-V(0,16.8,0)),5)])
     hd=V(0,83,3); b.add('skin2',[ball(tuple(hd),10.6,11,10.6),ball(tuple(hd+V(0,-1.8,11)),2.9,2.6,2.6),ball(tuple(hd+V(10.6,-1,-1)),2,3,2),ball(tuple(hd+V(-10.6,-1,-1)),2,3,2)],1)
     b.add('silver',[ball(tuple(hd+V(0,-9.6,4)),10,7.6,8.4),ball(tuple(hd+V(-1,-18,6.6)),7.4,8.6,5.4),ball(tuple(hd+V(-3.6,-5.4,10.6)),4.8,2.4,2.6,Rz(.3)),ball(tuple(hd+V(3.6,-5.4,10.6)),4.8,2.4,2.6,Rz(-.3)),ball(tuple(hd+V(0,1,-5)),11.4,8,8)],2)
     b.add('denim',[ball(tuple(hd+V(0,9.4,-1.4)),11.8,4.6,11.4),ball(tuple(hd+V(0,12.6,-1.6)),12.8,4.4,12.2),box(tuple(hd+V(0,8,10.6)),7,1,2.6,.9,Rx(.2))],2)
     for x in (-5,5): b.mark(tuple(hd+V(x-.6,2.8,10.2)),GLAD()); b.mark(tuple(hd+V(x*1.5-.5,-2.6,9)),CHEEK())
     return b
-def postie(wave=0.,step=2.):   # a ball: all bag and boots
+def postie(up=1.,wave=0.,step=2.):   # a ball: all bag and boots. up: the arm that waves, from the coat to over the cap; wave: from side to side
     b=Body()
     for x,z in ((-5,-step),(5,step)): b.add('cream',[rod((x,14,z*.5),(x,7,z),3.6,3.4)]); b.add('boot',[ball((x*1.05,3.6,z+2),5,3.9,7),rod((x,4,z-1),(x,7.6,z-1),4.4,4.8)],2)
     b.add('red',[ball((0,24,0),13.4,13.6,12.4),ball((0,15,0),13,4,12)],5)
-    arm(b,(-9.5,31,1),(-20,42+4*wave,7),10.5,10.5,(-1,-.7,-.5),'red',(4.4,4.4,4.8),'skin',3.6); arm(b,(9.5,31,1),(12,17,12),10.5,10.5,(1,-.6,-.6),'red',(4.4,4.4,4.8),'skin',3.6)
+    arm(b,(-9.5,31,1),(-18-3*up-4*wave,18+27*up-abs(wave),10-3*up),10.5,10.5,(-1,-.7,-.5),'red',(4.4,4.4,4.8),'skin',4.2,cuff=.55); arm(b,(9.5,31,1),(12,17,12),10.5,10.5,(1,-.6,-.6),'red',(4.4,4.4,4.8),'skin',4.2,cuff=.55)
     b.add('leather',[box((13,15,2),4.6,7,8.6,2)]); b.add('leather',path([(-8,34,8,1.4),(0,27,13,1.4),(9,20,11,1.4)]),0); b.add('cream',[box((12,23,4),1,4,5,.6,Rx(.3))])
     hd=V(0,46,2); b.add('skin',[ball(tuple(hd),12.2,11.4,11.6),ball(tuple(hd+V(0,-2.8,12)),1.7,1.6,1.6)],1)
-    b.add('straw',[ball(tuple(hd+V(0,2.6,-2.4)),13.2,11.4,12),ball(tuple(hd+V(-10.6,-6,-1)),5,7,5.4),ball(tuple(hd+V(10.6,-6,-1)),5,7,5.4)]+path([(-7,54,9,4),(0,55,12,3.6),(7,54,10,3.6)]),2)
+    b.add('straw',[ball(tuple(hd+V(0,2.6,-2.4)),13.2,11.4,12),ball(tuple(hd+V(-10.6,-6,-1)),5,7,5.4),ball(tuple(hd+V(10.6,-6,-1)),5,7,5.4)]+path([(-8,50.6,8,3.2),(-1,52,10.4,2.8),(8,50.4,8,3)]),2)
     b.add('blue',[ball(tuple(hd+V(0,9.6,-1.6)),12.8,6.4,12.4),box(tuple(hd+V(0,6.4,12.4)),8,1,4,.9,Rx(.25))],2)
     for x in (-5,5): b.mark(tuple(hd+V(x-.6,-.2,11)),EYE()); b.mark(tuple(hd+V(x*1.6-.5,-4.8,9.4)),CHEEK())
     b.mark(tuple(hd+V(-.4,-6.4,10.8)),SMILE()); return b
