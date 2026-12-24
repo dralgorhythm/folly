@@ -60,10 +60,10 @@ const keys = (mine, isLeft) => {
 
 // ---- films
 const arrow = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.4.6 9 5.2 1.7 9.6z"/></svg>';
-const film = (name, label, says, still) => {
-  if (there(`film/${name}.mp4`)) return `<button class="pic" aria-pressed="false" aria-label="${esc(label)}"><video preload="none" playsinline poster="film/${name}.jpg" data-src="film/${name}.mp4"></video><span class="btn">${arrow}${says}</span></button>`;
+const film = (name, label, says, still, beside = "") => {
+  if (there(`film/${name}.mp4`)) return `<button class="pic" aria-pressed="false" aria-label="${esc(label)}"><video preload="none" playsinline poster="film/${name}.jpg" data-src="film/${name}.mp4"></video><span class="btn">${arrow}${says}</span>${beside}</button>`;
   later.push(`no web/www/film/${name}.mp4: python3 web/tools/film.py ${name}`);
-  return still && there(still) ? `<div class="pic"><img src="${still}" alt="" width="960" height="540" loading="lazy"></div>` : "";
+  return still && there(still) ? `<div class="pic"><img src="${still}" alt="" width="960" height="540" loading="lazy">${beside}</div>` : "";
 };
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -78,7 +78,8 @@ const world = (w) => {
   if (sketch) for (const k of sketch.matchAll(/<tspan class="k">([^<]+)</g)) if (!w.knobs.includes(k[1])) wrong.push(`the drawing of ${w.name} names a knob ${k[1]}; its knobs are ${w.knobs.join(", ")}`);
   if (sketch) for (const k of w.knobs) if (k && !sketch.includes(`>${k}<`)) wrong.push(`the drawing of ${w.name} does not name its knob ${k}`);
   const song = told && starters.find((s) => s.name.toUpperCase() === starterOf(w.name))?.name;
-  return `<article class="leaf" id="${id}" style="--g:${paper};--t:${ink}"><div class="in"><div class="draw"><h3>${w.name}</h3>${idea ? `<p class="idea">${idea}</p>` : ""}${sketch}</div><div class="tell"><p>${esc(text)}</p>${film(`world-${id}`, `Play ${w.name}`, "Hear it", `manual/screens/world_${id}.png`)}${good ? `<p class="note">Good for ${good}.${song ? ` It plays in the song ${song}.` : ""}</p>` : ""}</div></div></article>`;
+  const goes = good ? `For ${good}${song ? `, as in ${song}` : ""}.` : "";
+  return `<article class="leaf" id="${id}" style="--g:${paper};--t:${ink}"><div class="in"><div class="draw"><h3>${w.name}</h3>${idea ? `<p class="idea">${idea}</p>` : ""}${sketch}</div><div class="tell"><p>${esc(text)}</p>${film(`world-${id}`, `Play ${w.name}. ${goes}`, "Hear it", `manual/screens/world_${id}.png`, goes && `<span class="note">${goes}</span>`)}</div></div></article>`;
 };
 
 // ---- engines, echoes, rooms
@@ -93,15 +94,13 @@ const engine = (n) => {
 };
 const effects = (p, list, mine, section) => list.map((n) => `<div class="tile">${drawn(`${p}-${slug(n)}`, `the effect ${n}`, "e-next")}<b>${n}</b><span>${esc(mine[n] ?? manual[`${section}/${n}`] ?? "")}</span></div>`).join("");
 
-// ---- the eight knobs of a page as they sit, four above the screen and four below: the names are the firmware's (docs/CONTROLS.md)
+// ---- the eight knobs of a page as they sit, four above its screen and four below: the names are the firmware's (docs/CONTROLS.md)
 const eight = (name) => {
-  const row = read("docs/CONTROLS.md").split("\n").map((l) => l.split("|").map((c) => c.trim())).find((c) => c[2] === name), says = words.knobs[name];
+  const row = read("docs/CONTROLS.md").split("\n").map((l) => l.split("|").map((c) => c.trim())).find((c) => c[2] === name), screen = words.knobs[name];
   const names = row ? [row[4], row[5]].flatMap((r) => r.split(" \u00b7 ").map((k) => k.replace(/ \d+$/, ""))) : [];
   if (names.length !== 8) { wrong.push(`docs/CONTROLS.md has no page ${name} with eight knobs`); return ""; }
-  for (const k of names) if (!says[k]) wrong.push(`web/guide/words.mjs says nothing about ${k} on ${name}`);
-  for (const k of Object.keys(says)) if (!names.includes(k)) wrong.push(`${name} has no knob ${k}: web/guide/words.mjs`);
-  const four = (list) => `<ul>${list.map((k) => `<li>${drawn(`k-${slug(k)}`, `the knob ${k}`, "e-next")}<b>${k}</b><span>${says[k]}</span></li>`).join("")}</ul>`, screen = { COLOUR: "colour", MIX: "mix_demo", "KNOBS HELD": "mix_everything" }[name];
-  return `<div class="eight">${four(names.slice(0, 4))}<img src="manual/screens/${screen}.png" alt="" width="960" height="540" loading="lazy">${four(names.slice(4))}</div>`;
+  const four = (list) => `<ul>${list.map((k) => `<li>${drawn(`k-${slug(k)}`, `the knob ${k}`, "e-next")}<b>${k}</b></li>`).join("")}</ul>`;
+  return `<div class="eight">${four(names.slice(0, 4))}${screen ? `<img src="manual/screens/${screen}.png" alt="" width="960" height="540" loading="lazy">` : ""}${four(names.slice(4))}</div>`;
 };
 
 // ---- cards, Starters, lessons
@@ -130,14 +129,13 @@ Object.assign(count, { khz: count.rate / 1000, ms: (count.block * 1000 / count.r
 const make = {
   d: (a) => D[a]().replace(/\{\{face:([A-Z ]+)\}\}/g, (_, k) => face(k)), chip,
   n: (a) => (count[a] ?? facts.numbers[a])?.toLocaleString("en") ?? wrong.push(`page.html asks for a number ${a}`),
-  names: () => plays.map((w) => `<a href="#${slug(w.name)}">${w.name}</a>`).join(""),
   worlds: () => plays.map(world).join("\n"),
-  engines: () => engines.map(engine).join("") + next("a new way to make a sound"),
+  engines: () => engines.map(engine).join("") + next("one more"),
   eight,
   worldKnobs: () => facts.screens["WORLD PLAY"].slice(4).join(", ").replace(/, (?=[^,]*$)/, " and "),
   laneEffects: () => effects("l", facts.laneEffects, words.laneEffects, "FX") + next("one more"),
   echoes: () => effects("f", models("DELAY"), words.echoes, "DELAY"),
-  rooms: () => effects("r", models("REVERB"), words.rooms, "REVERB") + next("somewhere else"),
+  rooms: () => effects("r", models("REVERB"), words.rooms, "REVERB") + next("one more"),
   cards: hand,
   packs: () => [...packs].map(pack).join(""),
   left: () => keys(words.left, true), right: () => keys(words.right, false),
