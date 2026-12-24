@@ -1,5 +1,6 @@
 #include "app/Ui.h"
 #include "app/Toasts.h"
+#include "app/Staged.h"
 
 #if DBOY_FINDS
 // FINDS on the panel (app/Finds.h): what it is shown of a pass, and how it tells: after STOP, one name after another.

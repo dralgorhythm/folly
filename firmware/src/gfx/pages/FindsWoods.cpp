@@ -1,5 +1,6 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
+#include "app/Staged.h"
 
 #if DBOY_FINDS
 // The woods of FINDS: a clearing by a pond, the sky still warm behind the trees. Painted by tools/art/finds_woods.py

@@ -16,6 +16,7 @@
 #include "app/SampleLib.h"
 #include "app/Services.h"
 #include "app/Slicer.h"
+#include "app/Staged.h"
 #include "app/ToastCenter.h"
 #include "app/Transport.h"
 #include "app/Undo.h"

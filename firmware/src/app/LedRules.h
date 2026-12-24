@@ -37,6 +37,7 @@
 
 #include "app/Cards.h"   // kTableSlots
 #include "app/Model.h"   // Ground
+#include "app/Staged.h"
 #include "app/UiFrameState.h"   // WaitingView
 #include "core/Capacity.h"
 

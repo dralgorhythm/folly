@@ -13,6 +13,7 @@
 #include "board/Dimmer.h"
 #include "board/SampleFeed.h"
 #include "main.h"
+#include "app/Staged.h"
 
 using namespace device;
 

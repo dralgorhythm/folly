@@ -1,5 +1,6 @@
 #include "app/Cards.h"
 #include "app/Performers.h"
+#include "app/Staged.h"
 #include "app/Ui.h"
 
 // Where a knob stands, and where its mark goes while a card or the song holds its value: worked out for every frame a page draws, with the values

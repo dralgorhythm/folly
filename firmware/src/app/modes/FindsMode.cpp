@@ -1,4 +1,5 @@
 #include "app/modes/FindsMode.h"
+#include "app/Staged.h"
 
 #if DBOY_FINDS
 #include <math.h>

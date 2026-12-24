@@ -6,14 +6,7 @@
 //  - It knocks a few times by itself, then keeps quiet until somebody plays.
 #pragma once
 
-#ifndef DBOY_KNOCK
-#define DBOY_KNOCK 0   // staged (docs/BOARD_TESTING.md)
-#endif
-
-#ifndef DBOY_FINDS
-#define DBOY_FINDS 0
-#endif
-#define DBOY_PORCH (DBOY_KNOCK && DBOY_FINDS)   // what the shore shows once everything is found: it takes both
+#include "app/Staged.h"
 
 #if DBOY_KNOCK
 #include <stdint.h>
