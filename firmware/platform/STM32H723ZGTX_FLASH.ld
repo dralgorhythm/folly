@@ -92,6 +92,10 @@ SECTIONS
     */src/fx/lane/*(.rodata.*5kDefsE)
     */src/app/*(.rodata.*10kLaneBytesE .rodata.*13kSamplerKnobsE)
     */src/app/FxParams.cpp.*(.rodata.*L4kAmpE .rodata.*L5kCompE .rodata.*L6kDelayE .rodata.*L6kPunchE .rodata.*L7kChorusE .rodata.*L7kReverbE)
+    /* What an engine, an effect and a World is: the calls the sound makes through it, and an effect's own presets */
+    */src/engines/*(.rodata.*5kDescE)
+    */src/worlds/*(.rodata.*5kDescE)
+    */src/fx/lane/*(.rodata._ZN2fx4lane*k*E)
     . = ALIGN(4);
     _etables = .;
   } >RAM_D1 AT> PACKED
