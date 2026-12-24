@@ -109,9 +109,16 @@ const lesson = (n) => {
 };
 
 const count = { worlds: plays.length, engines: engines.length, effects: facts.laneEffects.length + models("DELAY").length + models("REVERB").length, starters: starters.length, cards: cards.length - starters.length };
+// what the board is built with, for the numbers
+const built = (file, line, what) => +(read(file).match(line)?.[1] ?? wrong.push(`no ${what} in ${file}`));
+Object.assign(count, {
+  block: built("firmware/src/Global.h", /^#define I2S_BLOCK_SIZE +(\d+)/m, "block"), rate: built("firmware/src/Global.h", /^#define AUDIO_SAMPLE_RATE +(\d+)/m, "sample rate"),
+  mhz: built("firmware/CMakeLists.txt", /DBOY_CPU_520 "Run the core at (\d+) MHz.*" ON\)/, "clock"),
+});
+Object.assign(count, { khz: count.rate / 1000, ms: (count.block * 1000 / count.rate).toFixed(2) });
 const make = {
-  d: (a) => D[a](), chip,
-  n: (a) => count[a] ?? facts.numbers[a] ?? wrong.push(`page.html asks for a number ${a}`),
+  d: (a) => D[a]().replace(/\{\{face:([A-Z ]+)\}\}/g, (_, k) => face(k)), chip,
+  n: (a) => (count[a] ?? facts.numbers[a])?.toLocaleString("en") ?? wrong.push(`page.html asks for a number ${a}`),
   names: () => plays.map((w) => `<a href="#${slug(w.name)}">${w.name}</a>`).join(""),
   worlds: () => plays.map(world).join("\n"),
   engines: () => engines.map(engine).join("") + next("a new way to make a sound"),
@@ -129,5 +136,5 @@ if (!checking && !wrong.length) fs.writeFileSync(path.join(WWW, "index.html"), p
 for (const w of new Set(wrong)) console.log(`FAILED: start page: ${w}`);
 const missing = [...new Set(later)].filter((w) => !checking || !w.startsWith("no web/www/"));   // (a checkout has no films, and needs none)
 for (const w of missing) console.log(`${release ? "FAILED" : "before a release"}: start page: ${w}`);
-if (!wrong.length) console.log(`start page: ${Object.entries(count).map(([k, n]) => `${n} ${k}`).join(", ")}, ${films.length} lessons${missing.length ? "" : ", ok"}`);
+if (!wrong.length) console.log(`start page: ${["worlds", "engines", "effects", "starters", "cards"].map((k) => `${count[k]} ${k}`).join(", ")}, ${films.length} lessons${missing.length ? "" : ", ok"}`);
 process.exit(wrong.length || (release && missing.length) ? 1 : 0);
