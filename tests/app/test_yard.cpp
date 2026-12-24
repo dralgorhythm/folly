@@ -434,6 +434,48 @@ void heldOnShow() {   // the page while doors are held: never still, and within 
         ok(most <= 130 && sum / 60 <= 60 && still <= 15, "it moves, within what the panel can take");
     }
 }
+
+// A loop on the song's clock, aboard: the ball on its SLICES page is where the loop is, and goes backwards through a step whose tram is turned round
+void loopOnItsPage() {
+    const auto r = std::make_unique<Rig>();
+    setupSlice(*r);
+    const int li = r->ui->sel();
+    WorldSetup& w = r->pj->grounds[0].worlds[0];
+    w.type = core::unit::Switchyard;
+    memcpy(w.knobs, yard::kPreset[yard::kNightLine].knobs, sizeof w.knobs);
+    LaneHead& h = r->pj->grounds[0].lanes[li];
+    h.source = SRC_STEPS;
+    h.len = 32;   // count-ok: two bars
+    setStepRate(h, PR_NORMAL);
+    setRide(h, 1);
+    int16_t* pg = r->pj->sounds[li].params + lanePageIndex(PG_SLC) * kParamsPerPage;
+    pg[SLC_MODE] = SLICE_SYNC;
+    const int steps = kSliceBeats[pg[SLC_BEATS]] * 4;
+    r->play(400);
+    int away = 0, turned = 0, off = 0;
+    constexpr uint16_t kBall = 27 << 11 | 41 << 5 | 9;   // count-ok: kCut there (gfx/pages/Slices.cpp), as the panel has it
+    constexpr int kLeft = 30, kWide = gfx::kWidth - 2 * kLeft;
+    for (int f = 0; f < 300; ++f) {   // count-ok: frames
+        r->play(12);
+        r->ui->tick();   // (it says when the step on show began)
+        const Shot now = shot(*r);
+        UiFrameState u;
+        r->ui->frame(u);
+        const uint32_t a = u.tp.rideAway & 0xffu;
+        int lo = gfx::kWidth, hi = -1;
+        const int row = gfx::page::kMainTop + 34 + 290 - 6;   // the ball's middle (gfx/pages/Slices.cpp)
+        const auto lit = [&](int x) { return now[(size_t)row * gfx::kWidth + x] == kBall; };
+        for (int x = 1; x < gfx::kWidth - 1; ++x) if (lit(x - 1) && lit(x) && lit(x + 1)) { lo = std::min(lo, x); hi = std::max(hi, x); }   // (a cut's line is thinner)
+        const int g = u.tp.gstep, step = (g - g % 32 + (g % 32 + (int)(a & 31)) % 32) % steps;   // count-ok: two bars of steps
+        const double part = u.tp.stepPart / 256.0, in = a & worlds::kRideTwice ? fmod(part, 0.5) : part, at = (step + (a & worlds::kRideBack ? 1.0 - in : in)) / steps;
+        off = std::max(off, abs((lo + hi) / 2 - (int)(kLeft + at * kWide)));
+        away += (a & worlds::kRideStep) != 0;
+        turned += (a & worlds::kRideBack) != 0;
+        if (f >= 60 && f < 72) write("loop-" + std::to_string(f), now);
+    }
+    printf("  a loop aboard: %d of 300 frames away from home, %d turned round, the ball %d pixels off at most\n", away, turned, off);
+    ok(away > 60 && turned > 5 && off <= 2, "the ball is where the loop is");
+}
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -448,6 +490,7 @@ int main(int argc, char** argv) {
     doorsHeld();
     swapAndHome();
     heldOnShow();
+    loopOnItsPage();
     printf("yard: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

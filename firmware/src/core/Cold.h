@@ -19,12 +19,4 @@
 #define DBOY_COLD
 #endif
 
-// What a static constructor calls. Those run before the packed code is there (memory/Packed.h), so it stays in flash where the rest of its file is packed
-// (platform/packed_sound.ld): tools/pack_image.py --check names a function that needs this.
-#if defined(__arm__)
-#define DBOY_EARLY [[gnu::section(".text_early")]]   // (not .text.*)
-#else
-#define DBOY_EARLY
-#endif
-
 #endif
