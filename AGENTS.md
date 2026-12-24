@@ -21,9 +21,9 @@ machine that plays small worlds. This file holds what the code can't tell you. L
 
 ## Merging: the go is given
 
-Open pull requests ready for review, and merge your own when its checks are green and any named review is done. Jordan has settled this for this
-repo (2026-12-22), over `brigade:ship`'s "show the plan and wait". Don't step on work in progress (`docs/WORKFLOW.md`). Still ask for a release,
-for anything sent outside the project, and for what can't be undone.
+Open pull requests ready for review, and merge your own when its checks are green and any named review is done. Jordan, 2026-12-22, asked
+whether `brigade:ship`'s "show the plan and wait" covers merges here: "you're gonna be merging on your own in this project." Don't step on work in
+progress (`docs/WORKFLOW.md`). Still ask for a release, for anything sent outside the project, and for what can't be undone.
 
 `brigade`, where it is installed, says how Jordan wants plans, reviews, reports and changes to agent context. This repo wins on
 branches, tests, staging, merges and audits.
@@ -53,9 +53,9 @@ branches, tests, staging, merges and audits.
 | Hardware facts and the rules for touching them | `docs/HARDWARE_AUDIT.md` |
 | The board: proving something, bringing it up. A release, its licences | `docs/BOARD_TESTING.md`, `docs/BRINGUP.md`; `docs/RELEASE.md`, `docs/RELEASE_LICENSING.md` |
 | How we audit, and what counts as a finding | `docs/AUDIT.md` |
-| Every key, knob and page (generated) | `docs/`: `KEYMAP`, `CONTROLS`, `SCREENS` |
+| Every key, knob and page (generated) | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md` |
 | Card files, presets, wavetables | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md` |
-| Why a feature behaves as it does | `docs/`: `TRACKER`, `SAMPLE_BROWSER`, `RECORDING`, `SLICES`, `LOOPS`, `EXPORT`, `MIDI` |
+| Why a feature behaves as it does | `docs/TRACKER.md`, `docs/SAMPLE_BROWSER.md`, `docs/RECORDING.md`, `docs/SLICES.md`, `docs/LOOPS.md`, `docs/EXPORT.md`, `docs/MIDI.md` |
 | How a song, kit or phrase should play: before you write one | `docs/SONGWRITING.md` |
 | The player's manual and credits | `web/tools/make_manual_page.py` (its header) |
 | What other instruments taught us | `docs/INSPIRATION.md` |
