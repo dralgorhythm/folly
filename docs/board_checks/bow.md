@@ -1,6 +1,8 @@
 # BOW, an engine (#1612) *staged* `DBOY_BOW`
 
-**Waits for:** K14
+**Waits for:** K15
+
+**So far:** on card 14 0 late, and peaks under PIPE's (71, 69 and 63 against 74), but on average CELLO costs 3.6 points of a block more, REED 2.5 and FLUTE 0.8, all synth lanes together. That build had `DBOY_SMALL_SOUND`, which called BOW's small functions instead of putting them in line. So measure it again without that
 
 **What it is:** a string kept sounding by a bow, a reed or a flute's jet (`engines/Bow.cpp`). Two delay lines in the lane's SDRAM, less than STRING has there: a new low note writes up to 1,000 places of them at once, so the block it starts in is its dearest
 
