@@ -123,6 +123,8 @@ class Ui : public Panel, public ViewSource {
     const FindsMode& findsPage() const { return findsMode_; }
     uint32_t nowMs() const { return clock_.nowMs(); }
     bool onFinds() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::FINDS; }   // its page is on screen
+#else
+    bool onFinds() const { return false; }
 #endif
 #if DBOY_PORCH
     bool lastEvening() const { return onFinds() && findsMode_.onShore() && finds_.all() && !finds_.across(); }   // everything is found, and somebody knocks
