@@ -10,7 +10,7 @@ namespace app::feel {
 constexpr uint32_t kTapMs = 350;       // let go sooner, with nothing else touched: a tap
 constexpr uint32_t kGroundsMs = 250;   // L held this long: the lane keys are the Grounds (a lane key rolled onto a quick L still plays its lane)
 constexpr uint32_t kSpentMs = 300;     // a borrowed page let go in the middle of a turn: that knob does nothing until it has rested this long
-constexpr uint32_t kThoughtMs = 1000;  // P, the small ring or the dot held this long with nothing used: the player thought better of it
+constexpr uint32_t kThoughtMs = 1000;  // a key that acts on its release, held this long with nothing used: the player thought better of it
 constexpr uint32_t kAgainMs = 4000;    // nine dots and the small ring: the second press empties the Ground this long after the first
 
 // One feel for every knob on every page. A slow click is one step. A quick one is worth a twentieth of the knob, so that a quick turn (24 clicks) crosses

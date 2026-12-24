@@ -123,6 +123,8 @@ class Ui : public Panel, public ViewSource {
     const FindsMode& findsPage() const { return findsMode_; }
     uint32_t nowMs() const { return clock_.nowMs(); }
     bool onFinds() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::FINDS; }   // its page is on screen
+#else
+    bool onFinds() const { return false; }
 #endif
 #if DBOY_PORCH
     bool lastEvening() const { return onFinds() && findsMode_.onShore() && finds_.all() && !finds_.across(); }   // everything is found, and somebody knocks
@@ -688,6 +690,7 @@ class Ui : public Panel, public ViewSource {
     KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
     void oldLfo(bool turned = false);                                 // MOD opened on a lane that plays its old LFO, or a knob turned there (UiMovers.cpp)
     uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? 7 : face() & 7) << 25; }   // one knob of one page of one lane
+    void heldForKnob();   // MOD or I held + a knob that only says why
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
