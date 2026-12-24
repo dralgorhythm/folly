@@ -312,6 +312,32 @@ int main() {
         CHECK(differs(four, p.next(true, 30)) > 300, "a note that ends takes its light with it");
         CHECK(p.used < 24u * 1024u, "RESONATOR leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
+    {
+        scenes::BadLine b;
+        const Place cast("wharf_cast", 0, nullptr);
+        Place p("wharf", 9, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::wharf(cv, &cast.still, 0xd8a83c, h, b, m); });
+        b.stuck[4] = 1.0f;
+        turnAll(p, {{"LOSS", &b.loss, 0.0f, 1.0f}, {"REPEAT", &b.repeat, 0.0f, 1.0f}, {"PIECE", &b.piece, 0.0f, 1.0f}, {"TOGETHER", &b.together, 0.0f, 1.0f}, {"SWIRL", &b.swirl, 0.0f, 1.0f},
+                    {"BAD LINE-TONE", &b.tone, 0.0f, 1.0f}, {"BAD LINE-WET", &b.wet, 0.0f, 1.0f}});
+        const std::vector<uint16_t> whole = p.next(true, 30);
+        b.through[2] = 0.0f;
+        const std::vector<uint16_t> first = p.next(true);
+        CHECK(differs(whole, first) > 300, "a lost piece moves %d art pixels in the next picture", differs(whole, first));
+        CHECK(differs(whole, p.next(true, 20)) > 1500, "a lost piece is behind its squall");
+        for (float& t : b.through) t = 0.0f;
+        b.loss = b.swirl = b.piece = 1.0f;
+        p.next(true, 30);
+        CHECK(p.used < 34u * 1024u, "BAD LINE leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
+    {
+        scenes::Ice c;
+        c.echo = 0.5f;
+        const Place cast("ice_ship_cast", 0, nullptr);
+        Place p("ice_ship", 10, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::iceShip(cv, &cast.still, 0xd85c70, h.opened(), h.dtMs(), c, m); });
+        turnAll(p, {{"DISTANCE", &c.far, 0.0f, 1.0f}, {"BEND", &c.bend, 0.0f, 1.0f}, {"ECHO", &c.echo, 0.0f, 1.0f}, {"SHORE", &c.shore, 0.0f, 1.0f}, {"ICE-WIDTH", &c.width, 0.0f, 1.0f},
+                    {"KEEP LOW", &c.keepLow, 0.0f, 1.0f}, {"ICE-WET", &c.wet, 0.0f, 1.0f}});
+        CHECK(p.used < 24u * 1024u, "ICE leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
     // a place that stood still while it was uncovered glides to the sound of now, and one that did not is there at once
     for (const bool arrives : {true, false}) {
         uint8_t low[spectrum::kPitches], high[spectrum::kPitches];
