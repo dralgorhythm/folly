@@ -42,8 +42,8 @@ uint32_t perCall(F call) {
 
 // The filters. "apart": each multiply and add an instruction of its own, not fused. "two": two voices side by side in one loop, one's work in the
 // other's waits. "scaled": the ladder's states kept times 1/(1 + g), which takes a multiply and a subtraction out of each stage's chain.
-constexpr int kLen = 16;
-struct Voice { float s[4] = {}, dc = 0.0f, top = 0.0f, in[kLen], out[kLen]; };
+constexpr int kLen = 16, kPoles = 4, kPair = 2;
+struct Voice { float s[kPoles] = {}, dc = 0.0f, top = 0.0f, in[kLen], out[kLen]; };
 struct Coef { float g, k, a1, a2; };          // as PRISM's setFilter() makes them, near 1.2 kHz with some resonance
 constexpr float kG = 0.0857f, kSvfK = 1.0f, kLadK = 2.0f, kGl = kG / (1.0f + kG), kDc = 0.0011f;
 Coef gSvf = {kG, kSvfK, 1.0f / (1.0f + kG * (kG + kSvfK)), kG / (1.0f + kG * (kG + kSvfK))};   // (not const: the loops read them as a voice's)
@@ -62,29 +62,29 @@ __attribute__((always_inline)) inline float svfTick(float x, const Coef& c, floa
     return y;
 }
 __attribute__((always_inline)) inline float ladderTick(float x, const Coef& c, float G2, float G3, float* s) {
-    const float u = (x - c.k * ((G3 * s[0] + G2 * s[1] + c.g * s[2] + s[3]) * c.a1)) * c.a2;
+    const float u = (x - c.k * ((G3 * s[0] + G2 * s[1] + c.g * s[2] + s[3]) * c.a1)) * c.a2;   // count-ok: the states by number
     float y = u;
 #pragma GCC unroll 4
-    for (int i = 0; i < 4; ++i) { const float t = (y - s[i]) * c.g; y = t + s[i]; s[i] = y + t; }
+    for (int i = 0; i < kPoles; ++i) { const float t = (y - s[i]) * c.g; y = t + s[i]; s[i] = y + t; }
     return y;
 }
 __attribute__((always_inline)) inline float scaledTick(float x, const Coef& c, float G2, float G3, float* s) {
-    float y = x * c.a2 - c.k * c.a2 * (G3 * s[0] + G2 * s[1] + c.g * s[2] + s[3]);
+    float y = x * c.a2 - c.k * c.a2 * (G3 * s[0] + G2 * s[1] + c.g * s[2] + s[3]);   // count-ok: the states by number
 #pragma GCC unroll 4
-    for (int i = 0; i < 4; ++i) { y = s[i] + c.g * y; s[i] = 2.0f * c.a1 * y - s[i]; }
+    for (int i = 0; i < kPoles; ++i) { y = s[i] + c.g * y; s[i] = 2.0f * c.a1 * y - s[i]; }
     return y;
 }
 template <FilterForm kForm>
 __attribute__((always_inline)) inline void filterLoop(Voice* v) {
     constexpr bool kIsSvf = kForm <= kSvfTwo, kScaled = kForm == kLadderScaled || kForm == kLadderApart || kForm == kLadderTwo;
-    constexpr int kVoices = kForm == kSvfTwo || kForm == kLadderTwo ? 2 : 1;
+    constexpr int kVoices = kForm == kSvfTwo || kForm == kLadderTwo ? kPair : 1;
     const Coef c = kIsSvf ? gSvf : gLad;
     const float G2 = c.g * c.g, G3 = G2 * c.g;
-    float s[kVoices][4], dc[kVoices], top[kVoices];
+    float s[kVoices][kPoles], dc[kVoices], top[kVoices];
 #pragma GCC unroll 2
     for (int n = 0; n < kVoices; ++n) {
 #pragma GCC unroll 4
-        for (int i = 0; i < 4; ++i) s[n][i] = v[n].s[i];
+        for (int i = 0; i < kPoles; ++i) s[n][i] = v[n].s[i];
         dc[n] = v[n].dc;
         top[n] = v[n].top;
     }
@@ -99,7 +99,7 @@ __attribute__((always_inline)) inline void filterLoop(Voice* v) {
 #pragma GCC unroll 2
     for (int n = 0; n < kVoices; ++n) {
 #pragma GCC unroll 4
-        for (int i = 0; i < 4; ++i) v[n].s[i] = s[n][i];
+        for (int i = 0; i < kPoles; ++i) v[n].s[i] = s[n][i];
         v[n].dc = dc[n];
         v[n].top = top[n];
     }
@@ -116,8 +116,8 @@ DBOY_FILTER(kLadderTwo, optimize("schedule-insns"))
 
 // Cycles for 16 samples of one voice.
 uint16_t perVoice(void (*run)(Voice*), int voices) {
-    Voice v[2];
-    for (int n = 0; n < 2; ++n)
+    Voice v[kPair];
+    for (int n = 0; n < kPair; ++n)
         for (int i = 0; i < kLen; ++i) v[n].in[i] = (float)((i + 3 * n) & 7) * 0.125f - 0.4375f;
     for (int i = 0; i < kWarm; ++i) run(v);
     const uint32_t t0 = perf::cycles();
@@ -134,7 +134,7 @@ BenchResult runSessionBench() {
     r.itcm = perCall([](Seg& s, float* b) { segItcm(s, b); });
     r.flash = r.direct;
     void (*const kRuns[kFilterForms])(Voice*) = {runkSvf, runkSvfApart, runkSvfTwo, runkLadder, runkLadderScaled, runkLadderApart, runkLadderTwo};
-    for (int f = 0; f < kFilterForms; ++f) r.filter[f] = perVoice(kRuns[f], f == kSvfTwo || f == kLadderTwo ? 2 : 1);
+    for (int f = 0; f < kFilterForms; ++f) r.filter[f] = perVoice(kRuns[f], f == kSvfTwo || f == kLadderTwo ? kPair : 1);
     return r;
 }
 
