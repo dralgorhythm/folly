@@ -353,7 +353,7 @@ DBOY_COLD float cost(const void* patch) {
         len[i] = !p.on ? 0.0f : fminf((float)(p.attackN + p.decayN + (p.shape == kMulti ? kClapBursts * p.spaceN : 0)), 0.09f * P.sr);
         most = fmaxf(most, len[i]);
     }
-    float u = 0.155f;   // the voice, the mix, the DC blocker
+    float u = 0.215f;   // the voice, the mix, the DC blocker
     for (int i = 0; i < kBoth; ++i) u += (isNoise(P.L[i].src) ? 0.2f : P.L[i].src == kTri ? 0.14f : 0.25f) * len[i] / most;
     return u;
 }

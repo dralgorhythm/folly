@@ -433,7 +433,7 @@ DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool two = P.taps > 1 && P.tube > 0.0f && P.tube < 1.0f;
     const float burst = P.ex.noise > 0.0f ? lean::fclamp(P.burstN * P.invSr * 25.0f, 0.0f, 1.0f) : 0.0f;   // 40 ms of it lasts a 16th with its tail
-    return 0.29f + (two ? 0.12f : 0.0f) + (P.points == 4 ? 0.05f : 0.0f) + 0.3f * burst;
+    return 0.32f + (two ? 0.15f : 0.0f) + (P.points == 4 ? 0.06f : 0.0f) + 0.375f * burst;
 }
 
 // Rung 0: one tap (TUBE snaps to its nearer end). Rung 1: linear reads instead of Hermite. Both take hold at the next hit.

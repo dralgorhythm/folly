@@ -418,7 +418,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const int n = P.sounding < P.maxModes ? P.sounding : P.maxModes;
-    return 0.23f + 0.05f * (float)n + (P.bendOct != 0.0f ? 0.11f : 0.0f);
+    return 0.2f + 0.061f * (float)n + (P.bendOct != 0.0f ? 0.13f : 0.0f);
 }
 
 // Rung 0: at most 8 modes. Rung 1: at most 6. The low modes, which carry the pitch and most of the body, always stay.

@@ -45,7 +45,7 @@ constexpr int kProjectPhrases = 16;    // phrases a project holds (app/Model.h P
 constexpr int kOwnPhrases     = 8;     // of those, the most made from the player's own steps (they stay while no lane plays them, so half the table is left to scroll with)
 constexpr int kStagedStarters = 0      // the Starters that come with a staged option (content/staged):
 #if DBOY_RIDE
-    + 1   // DEPOT CAT
+    + 2   // DEPOT CAT, WRONG STOP
 #endif
     ;
 constexpr int kStarters       = 32 + kStagedStarters;   // the deck's Starters (app/Starters.h): a row each on PROJECTS, after DEMO
