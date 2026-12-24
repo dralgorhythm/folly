@@ -45,7 +45,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     go(g.level, to.levelDb, part(to.levelDb > g.level ? 0.25f : 0.84f));
     go(g.taken, to.takenDb, part(to.takenDb > g.taken ? 0.35f : 0.75f));
     const float full = 1.0f - unit(1.0f - to.takenDb * (1.0f / 20.0f)) * (0.72f + 0.28f * unit(1.0f - to.takenDb * (1.0f / 20.0f)));   // 6 dB a third, 20 the brim
-    go(g.jar, full, part(full > g.jar ? 0.35f : 0.70f));
+    go(g.jar, full, part(full > g.jar ? 0.50f : 0.70f));
 
     const float base = (float)kFloor - fminf(fmaxf(g.a.makeupDb, 0.0f), 24.0f), aDb = (base - 65.0f) * (1.0f / 44.0f);   // (the higher it stands, the less room a dB has)
     const auto rowOf = [&](float db) { return base - 4.0f - (fmaxf(db, -44.0f) + 44.0f) * aDb; };
@@ -116,7 +116,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     box(cv, (float)kLeft + 1.0f, plate - 1.0f, (float)(kRight - kLeft) - 2.0f, 1.0f, mix(0xfff0b8, kGap, nearest(255.0f * unit(over * 0.3f))));
 
     // the juice: down the gutter, into the jar, and out by the tap
-    const float surface = (float)kJarFoot - 1.0f - (float)(kJarFoot - kJarTop - 4) * g.jar, runs = fminf(8.0f, 0.55f * g.taken);
+    const float surface = (float)kJarFoot - 1.0f - (float)(kJarFoot - kJarTop - 4) * g.jar;
     for (int i = 0; i < 2; ++i) {   // count-ok: the pipe, and its lit side
         const float w = i ? 1.0f : 4.0f;
         span(cv, 93.0f, 104.0f, w, base + 4.0f, i ? kLitWood : kWood);
@@ -135,11 +135,12 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
         for (int x = 0; x < kJarRight - kJarLeft; ++x) hi[x] = (int16_t)(lo[x] + 2 * kPx < hi[x] ? lo[x] + 2 * kPx : hi[x]);
         cv.columns(kJarLeft * kPx, lo, hi, gColumns.pick, kJarRight - kJarLeft, 0xffe49c, 0xffe49c, kPx);
     }
-    if (runs > 0.2f) {   // it is pushed up through the pipe, and falls in at the neck
+    if (g.jar > 0.01f) {   // it is pushed up through the pipe as the jar begins to fill, and falls in at the neck
+        const float up = unit(6.0f * g.jar), top = between(base + 3.0f, 62.0f, up);
         box(cv, 95.0f, base + 2.0f, (float)kLeft - 95.0f, 1.0f, kJuice);
-        box(cv, 95.0f, 62.0f, 1.0f, base - 59.0f, kJuice);
-        box(cv, 53.0f, 62.0f, 42.0f, 1.0f, kJuice);
-        span(cv, 53.0f, 73.0f, runs > 2.0f ? 2.0f : 1.0f, surface, 0xf8b448);
+        box(cv, 95.0f, top, 1.0f, base + 3.0f - top, kJuice);
+        if (up >= 1.0f) box(cv, 54.0f, 62.0f, 41.0f, 1.0f, kJuice);
+        if (up >= 1.0f) span(cv, 54.0f, 75.0f, 1.0f, surface, 0xf8b448);
     }
     // RELEASE: the spout at its foot, and the stream into the bucket: thick when it lets go at once, a thread when it takes its time, and none
     // from an empty jar
