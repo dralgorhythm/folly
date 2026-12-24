@@ -7,17 +7,17 @@ next grains.
 
 | Message | Does | Values |
 |---|---|---|
-| Program Change *n* | loads card slot *n* + 1, as LOAD does (what plays stops; one undo takes it back) | 0–29 (slots 1–30); higher is ignored |
+| Program Change *n* | loads card slot *n* + 1, as LOAD does: while a song plays, the new one comes in on the bar. One undo takes it back. During a take or an export, what plays stops first | 0–29 (slots 1–30); higher is ignored |
 | CC 69 | picks Ground *value* + 1. Playing, it waits for the end of the Ground that plays | 0–15; higher is ignored |
-| CC 85 | EFFECT A on or off | 0–63 off, 64–127 on |
-| CC 86 | EFFECT B on or off | 0–63 off, 64–127 on |
-| CC 87 | PUNCH (MIX with KNOBS held: FILTER, REPEAT or TAPE) | 64 is the centre (off). FILTER: below closes a low-pass, above opens a high-pass. REPEAT: above loops what just played, below the same as triplets. TAPE: below stops the tape, above makes it wobble |
-| CC 20–29 | THROW lane 1–10 into EFFECT A | thrown while 64–127; 0–63 lets it go |
-| CC 52–61 | THROW lane 1–10 into EFFECT B | the same |
+| CC 85 | the first shared effect on or off (DELAY, unless you change it) | 0–63 off, 64–127 on |
+| CC 86 | the second shared effect on or off (REVERB, unless you change it) | 0–63 off, 64–127 on |
+| CC 87 | FILTER on everything, as MIX shows it with KNOBS held; its MODEL makes it REPEAT or TAPE | 64 is the centre (off). FILTER: below closes a low-pass, above opens a high-pass. REPEAT: above loops what just played, below the same as triplets. TAPE: below stops the tape, above makes it wobble |
+| CC 20–29 | THROW lane 1–10 into the first shared effect | thrown while 64–127; 0–63 lets it go |
+| CC 52–61 | THROW lane 1–10 into the second | the same |
 | CC 89 | MORPH: a pedal between the song at home and what the last TEMP hold turned | 0 home, 127 all the way |
 | CC 102–111 | lane 1–10's AMP on or off | 0–63 off, 64–127 on |
 
-- **Off is not empty.** EFFECT A or B switched off stops hearing the lanes, and what it holds rings out. An amp switched off fades out. Neither changes the song:
+- **Off is not empty.** A shared effect switched off stops hearing the lanes, and what it holds rings out. An amp switched off fades out. Neither changes the song:
   the knobs keep their values, and switching on brings them back.
 - **The switches belong to the device, not the song.** They hold across Grounds and loads until the controller flips them back, and every switch is on when the
   instrument starts. The screen says each change as it happens.
