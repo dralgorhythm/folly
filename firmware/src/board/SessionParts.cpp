@@ -12,6 +12,7 @@
 #include "board/SessionViews.h"
 #include "engines/Registry.h"
 #include "fx/FxReverb.h"
+#include "worlds/Switchyard.h"
 
 namespace board {
 namespace {
@@ -330,9 +331,48 @@ constexpr Part kNewPages[] = {
     {"FINDS", 24, findsPage, turnFinds, 250},
     {"FINDS, PLAYED", 12, findsPage, hitLanes, 300},
 };
+// ... SWITCHYARD in a Starter: the depot in the slot no lane plays, every lane that has steps riding it, its page open. (A build without RIDE plays the song as it is)
+void turnDepot(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kWorldKnobs, (n / (cap::kWorldKnobs * kSweep)) % 2 ? -4 : 4); }   // each knob through its travel, and back the next time round
+void depot(Panel& p, const char* name) {
+    song(p, name);
+#if DBOY_RIDE
+    int slot = 0;
+    for (const app::Ground& g : p.pj.grounds) for (const app::LaneHead& h : g.lanes) if (h.source == app::SRC_WORLD && h.world == 0) slot = 1;
+    for (app::Ground& g : p.pj.grounds) {
+        app::WorldSetup& w = g.worlds[slot];
+        w = app::WorldSetup{};
+        w.type = core::unit::Switchyard;
+        w.hear = app::kHearNone;
+        for (int k = 0; k < cap::kWorldKnobs; ++k) w.knobs[k] = worlds::switchyard::kPreset[worlds::switchyard::kShiftChange].knobs[k];
+        for (app::LaneHead& h : g.lanes) if (h.source == app::SRC_STEPS || h.source == app::SRC_PHRASE) app::setRide(h, slot + 1);
+    }
+    page(p, app::Key::Osc1);
+    if (slot) tap(p.ui, app::Key::Right);
+#endif
+}
+#define DBOY_DEPOT(name) {name ", DEPOT", 24, [](Panel& p) { depot(p, name); }}, {name ", DEPOT TURNED", 24, play, turnDepot, 50}
+constexpr Part kNewWorld[] = {DBOY_DEPOT("VENDING MACHINE"), DBOY_DEPOT("RUSH HOUR")};
+// ... and BOW beside STRING's PIPE, the dearest engine of its kind: every synth lane of the full mix on one preset. (A build without BOW leaves them on STRING)
+void allOn(Panel& p, core::UnitId id, const char* preset) {
+    if (const engines::EngineDesc* d = engines::find(id)) {
+        const int16_t* v = engines::presetValues(*d, preset);
+        for (app::Sound& s : p.pj.sounds) {
+            if (s.engine == core::unit::Sampler) continue;
+            app::makeSound(s, id, engines::paramsOf);
+            if (v) for (int k = 0; k < d->nParams; ++k) s.params[k] = v[k];
+        }
+        app::refreshIdle(p.pj);
+    }
+    play(p);
+}
+#define DBOY_ALL_ON(name, id) {"SYNTHS ON " name, 15, [](Panel& p) { allOn(p, id, name); }}
+void excitePage(Panel& p) { laneTap(p.ui, 4); page(p, app::Key::Flt1); play(p); }   // count-ok: a synth lane, on its engine's first page
+void drive(Panel& p, int n) { for (int k = 1; k <= 2; ++k) p.ui.turn(k, (n / kSweep) % 2 ? -3 : 3); }   // count-ok: PRESS and PLACE, HAND's neighbours
+constexpr Part kNewEngine[] = {DBOY_ALL_ON("PIPE", core::unit::String), DBOY_ALL_ON("CELLO", core::unit::Bow), {"CELLO, PRESS AND PLACE", 15, excitePage, drive, 20},
+                               DBOY_ALL_ON("REED", core::unit::Bow), DBOY_ALL_ON("FLUTE", core::unit::Bow)};
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine)};   // by PartTour::Kind
 
 }  // namespace
 

@@ -863,7 +863,7 @@ add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_S
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BAD_LINE=1 DBOY_ICE=1)   # what K14 plays
+target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1 DBOY_BOW=1 DBOY_RIDE=1)   # what K14 plays
 add_test(NAME session_views COMMAND session_views_test)
 
 # The board's small library routines (firmware/src/board/SmallLibc.h) against the host's
