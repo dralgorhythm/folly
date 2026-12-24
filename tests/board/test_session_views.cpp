@@ -126,6 +126,15 @@ int main() {
     }
     {
         Rig r;
+        makeDemo(*r.pj);
+        for (const PartSeen& p : playParts(r, board::PartTour::Hands)) {
+            const bool temp = p.name.find(" TEMP") != std::string::npos;
+            check(p.name.rfind(p.song, 0) == 0 && p.lanesOn == kLanes && p.place == Place::Body, p.name + ": its own song, on a sound page");
+            check(temp == (p.toast.find("TEMP") != std::string::npos), p.name + " says " + p.toast);
+        }
+    }
+    {
+        Rig r;
         makeStressProject(*r.pj);
         playParts(r, board::PartTour::Retune);
         int modal = 0;
