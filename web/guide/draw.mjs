@@ -9,6 +9,7 @@ D.hero = () => {
     K = 318 / 272,
     q = (x, y) => [X + x * K, Y + y * K];
   // tea, a spoon, a sprig, a pencil
+  p.o.push('<g transform="translate(0 -12)">');
   p.blob(292, 46, 40, 38, "#9fb8c4", 0.35);
   p.ring(292, 46, 41, 39);
   p.ring(292, 46, 34, 32, { w: 0.8 });
@@ -38,6 +39,7 @@ D.hero = () => {
       p.c([tip, m(0.7, -3.6), m(0.35, -4.4), [x, y]], { w: 1.1, c: "#2d6656" });
     }
   }
+  p.o.push("</g>");
   // the instrument
   p.wash([[X + 4, Y + 182], [X + 326, Y + 182], [X + 326, Y + 8], [X + 318, Y + 8], [X + 318, Y + 176], [X + 4, Y + 176]], "#1d2a3a", 0.35);
   p.o.push(`<rect x="${X}" y="${Y}" width="318" height="177" rx="10" fill="#fbfdfd"/>`);
@@ -103,9 +105,9 @@ D.hero = () => {
     p.t(x, y, s, { a, z: 16.5 });
     p.c(path, { w: 1.3, c });
   };
-  n("play, record", 14, 112, "start", [[58, 118], [60, 124], [61, 131]], C.play);
-  n("eight knobs", 126, 112, "start", [[172, 116], [173, 121], [171, 130]], C.knob);
-  n("songs, sounds, mix", 343, 104, "end", [[292, 109], [290, 120], [287, 131]], C.page);
+  n("play, record", 14, 114, "start", [[58, 119], [60, 125], [61, 131]], C.play);
+  n("eight knobs", 116, 114, "start", [[162, 119], [165, 124], [166, 130]], C.knob);
+  n("songs, sounds, mix", 346, 110, "end", [[292, 115], [290, 122], [287, 131]], C.page);
   n("move, edit", 4, 322, "start", [[14, 306], [7, 270], [10, 210], [31, 199]], C.move);
   n("hold these", 62, 346, "start", [[92, 330], [93, 306], [68, 288], [57, 268]], C.hold);
   n("ten lanes", 158, 322, "start", [[190, 306], [191, 299], [189, 290]], C.lane);
@@ -117,7 +119,7 @@ D.hero = () => {
 };
 D.how = () => {
   reseed(21);
-  const p = new Pen(350, 330),
+  const p = new Pen(350, 306),
     c1 = "#d2603a",
     c2 = "#3f7ea6",
     c3 = "#4d8a68";
@@ -152,152 +154,24 @@ D.how = () => {
   p.t(286, 126, "a world", { a: "middle", z: 16 });
   for (const [a, b] of [[42, 120], [160, 165], [286, 212]])
     p.arrow([[a, 134], [(a * 2 + b) / 3, 148], [b, 163]], { w: 1.5 });
-  p.t(12, 194, "2. a lane sounds", { z: 18 });
+  p.t(8, 194, "2. a lane sounds", { z: 18 });
   p.rect(140, 170, 74, 36, "#2f8d88", 0.4);
   p.round(140, 170, 74, 36, 6, { w: 2 });
   p.c(Array.from({ length: 13 }, (_, i) => [148 + i * 4.9, 188 - Math.sin(i * 1.05) * 11 * Math.exp(-i * 0.09)]), { w: 1.8, c: c2 });
   p.t(224, 184, "an engine", { z: 16 });
   p.t(224, 203, "makes it", { z: 16 });
   p.arrow([[177, 212], [178, 224], [177, 238]], { w: 1.5 });
-  p.t(12, 268, "3. the room answers", { z: 18 });
+  p.t(12, 258, "3. it goes out", { z: 18 });
   for (let i = 0; i < 6; ++i) {
     const h = 40 * 0.72 ** i,
-      x = 178 + i * 24;
+      x = 190 + i * 24;
     p.rect(x, 292 - h, 9, h, c3, 0.8 - i * 0.1);
     p.line([[x + 4, 292], [x + 4, 292 - h]], { w: 2.2 - i * 0.25 });
   }
-  p.line([[166, 293], [322, 292]], { w: 1.2 });
-  p.t(178, 314, "echo and reverb", { z: 16 });
-  return p.svg("how", "Something plays a lane: your finger, steps you write, or a world. The lane sounds, from an engine. Then echo and reverb answer.");
-};
-// The way from a lane to the output, in the order fx/FxSection.cpp runs it: a stream down the page. {{face:KEY}} is a key's own mark (make_start_page.mjs)
-D.chain = () => {
-  reseed(27);
-  const p = new Pen(350, 700),
-    lane = "#4fa39c",
-    river = "#5b93b8",
-    sound = "#4d8a68",
-    page = "#3f7ea6",
-    mid = (y) => 74 + 9 * Math.sin(y / 58),
-    half = (y) => (y < 384 ? 12 : y < 452 ? 12 + (y - 384) * 0.18 : 24.2),
-    bank = (a, b, s, off = 0) => Array.from({ length: Math.ceil((b - a) / 14) + 1 }, (_, i) => Math.min(b, a + i * 14)).map((y) => [mid(y) + s * (half(y) + off), y]),
-    water = (a, b, c, op) => p.wash([...bank(a, b, -1, -2), ...bank(a, b, 1, -2).reverse()], c, op),
-    stream = (q, w, c, op) => {   // a side stream: its water, and its banks
-      const m = p.curve(q),
-        side = (s) => m.map(([x, y], i) => {
-          const [a, b] = m[Math.max(0, i - 1)], [d, e] = m[Math.min(m.length - 1, i + 1)], l = Math.hypot(d - a, e - b) || 1;
-          return [x - (s * (e - b) * w) / l, y + (s * (d - a) * w) / l];
-        });
-      p.wash([...side(1), ...side(-1).reverse()], c, op);
-      if (w > 4) for (const s of [1, -1]) p.line(side(s), { w: 1.3, step: 7 });
-    },
-    key = (name, y, c) => {
-      p.rect(128, y - 17, 24, 24, c, 0.4);
-      p.round(127, y - 18, 26, 26, 5, { w: 1.4 });
-      p.o.push(`<g transform="translate(130 ${y - 15}) scale(.2)">{{face:${name}}}</g>`);
-    },
-    says = (y, name, what, x = 162) => {
-      p.t(x, y - 4, name, { z: 19 });
-      p.t(x, y + 14, what, { z: 15 });
-    };
-  // the other nine come in from the left
-  ["#d2603a", "#d9a441", "#8b6aa5", "#c24d6b", "#4d8a68", "#3f7ea6", "#e08f5a", "#7d9a4a", "#b7657f"].forEach((c, i) => {
-    const y = 372 + i * 8;
-    stream([[0, y], [22, y + 6], [40, y + 20], [mid(y + 34) - half(y + 34) + 4, y + 34]], 2.1, c, 0.95);
-  });
-  // out to the two pools, and back
-  stream([[mid(364) + 6, 352], [130, 366], [190, 378], [250, 396]], 5, lane, 0.5);
-  stream([[mid(384) + 8, 378], [118, 394], [140, 418], [168, 446]], 5, lane, 0.5);
-  stream([[262, 422], [252, 432], [240, 442], [226, 452]], 5, river, 0.45);
-  stream([[316, 420], [330, 462], [318, 508], [262, 534], [180, 544], [mid(552) + 18, 552]], 5, river, 0.45);
-  stream([[172, 488], [148, 498], [126, 504], [mid(512) + 18, 508]], 5, river, 0.45);
-  const pool = (x, y, rx, ry, c, name) => {
-    p.blob(x, y, rx, ry, "#f0f4f5", 1);
-    p.blob(x, y, rx, ry, c, 0.5);
-    p.ring(x, y, rx + 1, ry + 1, { w: 2 });
-    p.t(x, y + 6, name, { z: 19, a: "middle" });
-  };
-  pool(292, 408, 38, 21, river, "Delay");
-  for (const [w, y] of [[15, 396], [22, 421]]) p.c([[292 - w, y], [292, y + (y < 408 ? -4 : 3)], [292 + w, y]], { w: 0.9 });
-  pool(196, 470, 41, 23, page, "Reverb");
-  for (const [x, y] of [[180, 456], [198, 454], [188, 485], [208, 484]]) p.line([[x - 6, y], [x + 7, y]], { w: 0.9 });
-  // the stream
-  water(46, 431, lane, 0.55);
-  water(431, 640, river, 0.6);
-  for (const s of [-1, 1]) {
-    p.line(bank(46, s < 0 ? 372 : 346, s), { w: 1.9 });
-    if (s < 0) p.line(bank(476, 640, s), { w: 2.1 });
-  }
-  for (const [a, b] of [[360, 374], [388, 502], [516, 546], [560, 640]]) p.line(bank(a, b, 1), { w: 2 });
-  for (const y of [70, 126, 232, 300, 350, 404, 466, 530, 632]) p.c([[mid(y) - 5, y], [mid(y), y + 3], [mid(y) + 6, y]], { w: 0.9, op: 0.7 });
-  // 1. the lane
-  p.rect(38, 12, 74, 34, "#2f8d88", 0.5);
-  p.round(38, 12, 74, 34, 6, { w: 2 });
-  p.c(Array.from({ length: 13 }, (_, i) => [46 + i * 4.9, 29 - Math.sin(i * 1.05) * 10 * Math.exp(-i * 0.09)]), { w: 1.8 });
-  says(28, "One lane", "an engine, or a sample", 128);
-  // 2. COLOUR: a sieve
-  const sieve = (y, w) => {
-    p.rect(mid(y) - w, y - 9, w * 2, 18, "#f0f4f5", 1);
-    p.box(mid(y) - w, y - 9, w * 2, 18, { w: 1.7 });
-    for (let x = -w + 6; x < w; x += 6) p.line([[mid(y) + x, y - 9], [mid(y) + x, y + 9]], { w: 0.8 });
-    for (const d of [-3, 3]) p.line([[mid(y) - w, y + d], [mid(y) + w, y + d]], { w: 0.8 });
-  };
-  sieve(98, 21);
-  key("COLOUR", 102, sound);
-  says(98, "Colour", "filter, drive, fewer bits");
-  // 3. three stones
-  [150, 178, 206].forEach((y, i) => {
-    const x = mid(y) + [-3, 4, -2][i];
-    p.blob(x, y, 15, 10.5, "#f0f4f5", 1);
-    p.blob(x, y, 15, 10.5, "#d9a441", 0.5);
-    p.ring(x, y, 15.5, 11, { w: 1.8 });
-    p.t(x, y + 5.5, i + 1, { a: "middle", z: 16 });
-  });
-  key("FX", 182, sound);
-  says(178, "Three effects", "in the order you like");
-  // 4. tone: three posts, and a board that holds the loud ones
-  const posts = (y, w) => {
-    [-0.6, 0, 0.6].forEach((k, i) => {
-      const h = [17, 11, 22][i], x = mid(y) + k * w;
-      p.rect(x - 3, y - h, 6, h + 6, "#d2603a", 1);
-      p.box(x - 3, y - h, 6, h + 6, { w: 1.3, over: 0.5 });
-    });
-    p.line([[mid(y) - w - 6, y + 4], [mid(y) + w + 6, y + 4]], { w: 2.4 });
-  };
-  posts(266, 14);
-  key("MIX", 270, page);
-  says(266, "Tone", "low, mid, high, comp");
-  // 5. the gate
-  const gate = (y, w) => {
-    for (const s of [-1, 1]) p.line([[mid(y) + s * w, y - 17], [mid(y) + s * w, y + 9]], { w: 2.4 });
-    p.line([[mid(y) - w - 4, y - 17], [mid(y) + w + 4, y - 17]], { w: 2.2 });
-    p.rect(mid(y) - w + 2, y - 9, w * 2 - 4, 9, "#c98a5a", 0.9);
-    p.line([[mid(y) - w, y], [mid(y) + w, y]], { w: 1.8 });
-    p.line([[mid(y), y - 9], [mid(y), y - 25]], { w: 1.8 });
-    p.line([[mid(y) - 6, y - 25], [mid(y) + 6, y - 25]], { w: 2.4 });
-  };
-  gate(326, 17);
-  key("MIX", 326, page);
-  says(322, "Level and pan", "and pump, a dip on each kick");
-  p.t(346, 372, "as much as you send", { z: 15, a: "end" });
-  p.k(250, 456, "INTO", "", { z: 14 });
-  p.k(250, 474, "REVERB", "", { z: 14 });
-  p.t(8, 462, "nine", { z: 15 });
-  p.t(8, 478, "more", { z: 15 });
-  // 6. the whole mix
-  sieve(574, 32);
-  posts(610, 24);
-  key("MIX", 594, page);
-  says(590, "The whole mix", "filter, tone, comp, width");
-  // 7. the sea
-  p.wash([[0, 650], [350, 650], [350, 698], [0, 698]], river, 0.6);
-  for (let i = 0; i < 4; ++i) p.c(Array.from({ length: 12 }, (_, k) => [4 + k * 31, 652 + i * 13 + (k % 2 ? 3 : -3)]), { w: i ? 0.9 : 1.8, op: i ? 0.6 : 1 });
-  p.o.push('<rect x="128" y="661" width="208" height="28" rx="6" fill="#f0f4f5"/>');
-  p.t(232, 681, "Main, a limiter, your ears", { a: "middle", z: 18 });
-  return p.svg(
-    "chain",
-    "The way of a sound, drawn as a stream. A lane's engine or sample runs through Colour, then its three effects, then its tone and compressor, then its level and pan. There it meets the other nine lanes. Some of it goes by way of the shared delay and reverb, and the delay can run on into the reverb. The whole mix passes a filter, tone, a compressor and width, then the main volume and a limiter.",
-  );
+  p.line([[180, 293], [334, 292]], { w: 1.2 });
+  p.t(12, 279, "through its effects,", { z: 16 });
+  p.t(12, 297, "with echo and reverb", { z: 16 });
+  return p.svg("how", "Something plays a lane: your finger, steps you write, or a world. The lane sounds, from an engine. Then it goes out, through its effects, with echo and reverb.");
 };
 const Y = "#f3cf63";
 D.fireflies = () => {
@@ -378,13 +252,13 @@ D.aftershock = () => {
   }
   p.k(60, 28, "GAP", "the time between answers");
   p.c([[84, 33], [88, 42], [87, 52]], { w: 1.2 });
-  p.k(62, 204, "POSITION", "where it starts");
+  p.k(62, 204, "POSITION", "even, or a shuffle");
   p.c([[74, 190], [60, 160], [58, 122]], { w: 1.2 });
   p.k(343, 204, "ABSORB", "", { a: "end" });
   p.c([[318, 190], [320, 160], [312, 141]], { w: 1.2 });
   p.k(343, 228, "how soon they fade", "", { a: "end" });
   p.o.push(p.o.pop().replace(' class="k"', ""));
-  p.k(343, 56, "DRIFT", "walls close in", { a: "end" });
+  p.k(343, 56, "DRIFT", "sooner, or later", { a: "end" });
   return p.svg("sk", "A kick sends a ball between two walls that close in. Each bounce is an answer, nearer and quieter than the last.");
 };
 D.sandpile = () => {
@@ -917,19 +791,18 @@ mid("i-put", 24, "Two things go on the card", (p) => {
   card(p, 108, 22, 1.7);
 });
 mid("i-on", 25, "Switch on and wait twenty seconds", (p) => {
-  p.round(10, 22, 116, 64, 6, { w: 2 });
-  p.rect(44, 34, 48, 30, "#4d8a68", 0.85);
-  p.box(44, 34, 48, 30, { w: 1.5, over: 0 });
-  p.c([[58, 49], [65, 56], [79, 41]], { w: 2.6, c: "#fff" });
-  for (let i = 0; i < 3; ++i) {
-    p.round(16 + i * 8, 34, 6, 6, 1, { w: 0.9 });
-    p.round(98 + i * 8, 34, 6, 6, 1, { w: 0.9 });
-  }
-  for (let i = 0; i < 9; ++i) p.round(24 + i * 10.4, 72, 7, 8, 1.5, { w: 1 });
-  p.ring(147, 34, 15, 15, { w: 1.7 });
-  p.line([[147, 34], [147, 23]], { w: 1.8 });
-  p.line([[147, 34], [155, 38]], { w: 1.8 });
-  p.t(147, 66, "20 s", { a: "middle", z: 15 });
+  p.round(8, 22, 118, 66, 6, { w: 2 });
+  p.rect(43, 40, 48, 27, "#4d8a68", 0.85);
+  p.box(43, 40, 48, 27, { w: 1.5, over: 0 });
+  p.c([[58, 54], [65, 61], [78, 47]], { w: 2.6, c: "#fff" });
+  for (let i = 0; i < 4; ++i) for (const y of [32, 73]) p.ring(49 + i * 12, y, 3.4, 3.4, { w: 1 });
+  for (let i = 0; i < 3; ++i)
+    for (const y of [29, 40, 48, 56, 69]) for (const x of [14, 97]) p.round(x + i * 8, y, 5.5, 5.5, 1, { w: 0.8 });
+  for (let i = 0; i < 10; ++i) p.round(29 + i * 7.7, 79.5, 5.6, 5.6, 1, { w: 0.9 });
+  p.ring(149, 44, 15, 15, { w: 1.7 });
+  p.line([[149, 44], [149, 33]], { w: 1.8 });
+  p.line([[149, 44], [157, 48]], { w: 1.8 });
+  p.t(149, 78, "20 s", { a: "middle", z: 15 });
 });
 const face = (n, sd, c, fn) =>
   (D[n] = () => {
@@ -1008,11 +881,11 @@ small("e-next", 36, (p) => {
   p.line([[50, 21], [50, 41]], { w: 2 });
   p.line([[40, 31], [60, 31]], { w: 2 });
 });
-// a world, any world: rules in a frame, four knobs, hits coming out
+// a world, any world: rules in a frame, its four knobs above, the four every world has below, hits coming out
 D.blank = () => {
   reseed(37);
-  const p = new Pen(350, 214);
-  for (const [a, b] of [[[70, 26], [246, 26]], [[246, 26], [246, 150]], [[246, 150], [70, 150]], [[70, 150], [70, 26]]]) {
+  const p = new Pen(350, 236);
+  for (const [a, b] of [[[70, 62], [246, 62]], [[246, 62], [246, 158]], [[246, 158], [70, 158]], [[70, 158], [70, 62]]]) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     for (let t = 0; t < l - 5; t += 17)
       p.line(
@@ -1020,29 +893,193 @@ D.blank = () => {
         { w: 2 },
       );
   }
-  p.t(158, 82, "your rules", { a: "middle", z: 24 });
-  p.t(158, 106, "tides? bees? a queue?", { a: "middle", z: 16 });
-  for (let i = 0; i < 4; ++i) {
-    const x = 92 + i * 44,
-      t = -1.57 + J(1.6);
-    p.rect(x - 11, 163, 22, 22, "#d9a441", 0.4);
-    p.ring(x, 174, 11, 11, { w: 1.6 });
-    p.line([[x, 174], [x + Math.cos(t) * 8, 174 + Math.sin(t) * 8]], { w: 1.9 });
-  }
-  p.t(158, 208, "up to four knobs", { a: "middle", z: 16 });
-  p.arrow([[8, 88], [32, 85], [62, 88]], { w: 1.7 });
-  p.t(6, 74, "the clock", { z: 16 });
-  p.arrow([[251, 86], [263, 85], [275, 86]], { w: 1.7 });
+  p.t(158, 108, "your rules", { a: "middle", z: 24 });
+  p.t(158, 132, "tides? bees? a queue?", { a: "middle", z: 16 });
+  for (const [y, c] of [[40, "#d9a441"], [180, "#9fb8c4"]])
+    for (let i = 0; i < 4; ++i) {
+      const x = 92 + i * 44,
+        t = -1.57 + J(1.6);
+      p.blob(x, y, 11, 11, c, 0.6);
+      p.ring(x, y, 11, 11, { w: 1.6 });
+      p.line([[x, y], [x + Math.cos(t) * 8, y + Math.sin(t) * 8]], { w: 1.9 });
+    }
+  p.t(158, 18, "up to four knobs of its own", { a: "middle", z: 16 });
+  p.t(158, 214, "and four that every world has", { a: "middle", z: 16 });
+  p.arrow([[8, 112], [32, 109], [60, 112]], { w: 1.7 });
+  p.t(0, 98, "the clock", { z: 16 });
+  p.arrow([[253, 110], [264, 109], [275, 110]], { w: 1.7 });
   // the hits, as steps: the same eight boxes as in D.how
   for (let i = 0; i < 8; ++i) {
     const x = 283 + (i % 4) * 15,
-      y = 72 + (i >> 2) * 16;
+      y = 96 + (i >> 2) * 16;
     if ([2, 4].includes(i)) p.rect(x, y, 11, 11, red, 0.75);
     p.box(x, y, 11, 11, { w: 1.2, over: 1 });
   }
-  p.t(311, 122, "hits", { a: "middle", z: 16 });
-  return p.svg("sk", "An empty frame for the next world: the clock goes in, your rules run, up to four knobs change them, and hits come out.");
+  p.t(311, 146, "hits", { a: "middle", z: 16 });
+  return p.svg("sk", "An empty frame for the next world: the clock goes in, your rules run, and hits come out. Above it are up to four knobs of its own, and below it the four that every world has.");
 };
+// Down the page: nine more lanes join the one in the margin, the way back from a shared effect, and the water at the end
+D.join = () => {
+  reseed(31);
+  const p = new Pen(300, 116),
+    ten = [red, och, grn, "#c24d6b", blu, "#7d9a4a", "#8b6aa5", "#e08f5a", "#b7657f"];
+  p.wash([[6, 116], [7, 98], [17, 98], [19, 116]], "#5b93b8", 0.6);
+  for (const d of [-6.5, 6.5]) p.line([[12 + d * 1.5, 94], [12 + d, 106], [12 + d, 116]], { w: 1.6 });
+  p.line([[12, 0], [12, 40], [12, 104]], { w: 5, c: "#2f8d88", taper: false });
+  ten.forEach((c, i) => p.line(p.curve([[42 + i * 31, 14], [38 + i * 29, 38], [30 + i * 9, 64], [13 + i * 0.6, 88], [12, 106]]), { w: 4, c, op: 0.9, taper: false }));
+  p.t(86, 91, "nine more lanes come in,", { z: 18 });
+  p.t(86, 111, "each with its own of all that", { z: 18 });
+  return p.svg("join", "Nine more lanes join, each with its own of everything above");
+};
+D.back = () => {
+  reseed(5);
+  const p = new Pen(54, 26);
+  p.arrow([[52, 2], [44, 14], [26, 17], [5, 16]], { w: 3, c: "#5b93b8", h: 9 });
+  return p.svg("back");
+};
+D.sea = () => {
+  reseed(33);
+  const p = new Pen(350, 92);
+  p.wash([[0, 34], [350, 34], [350, 90], [0, 90]], "#5b93b8", 0.6);
+  for (let i = 0; i < 4; ++i) p.c(Array.from({ length: 12 }, (_, k) => [2 + k * 31, 35 + i * 14 + (k % 2 ? 3 : -3)]), { w: i ? 0.9 : 1.9, op: i ? 0.5 : 1 });
+  p.wash([[250, 32], [310, 32], [300, 46], [262, 46]], "#c98a5a", 0.9);
+  p.c([[248, 32], [262, 46], [300, 46], [313, 31], [248, 32]], { w: 1.9 });
+  p.line([[280, 32], [280, 2]], { w: 1.8 });
+  p.wash([[283, 4], [304, 27], [283, 27]], "#fff", 1);
+  p.line([[283, 4], [304, 27], [283, 27], [283, 4]], { w: 1.5 });
+  return p.svg("sea", "A small boat on the water");
+};
+// What each knob does, by its name on the screen
+const knob = (n, seed, fn) =>
+  (D[`k-${n}`] = () => {
+    reseed(seed);
+    const p = new Pen(80, 48);
+    fn(p);
+    return p.svg();
+  });
+const run = (fn, n = 36) => Array.from({ length: n + 1 }, (_, i) => [6 + (68 * i) / n, fn(i / n)]),
+  floor = (p, y = 43) => p.line([[4, y], [76, y]], { w: 1.2 }),
+  posts = (p, lit) => {
+    [[20, 18, red], [40, 30, och], [60, 13, blu]].forEach(([x, h, c], i) => {
+      if (i === lit) p.rect(x - 6, 42 - h, 12, h, c, 0.85);
+      p.box(x - 6, 42 - h, 12, h, { w: 1.3, op: i === lit ? 1 : 0.45 });
+    });
+    p.arrow([[lit ? 74 : 6, 28], [lit ? 74 : 6, 10]], { w: 1.4, h: 5 });
+    floor(p);
+  };
+knob("filter", 301, (p) => {
+  p.wash([[6, 17], [44, 17], [54, 17], [70, 42], [6, 42]], grn, 0.5);
+  p.c([[6, 17], [26, 17], [44, 17], [54, 19], [63, 31], [71, 42]], { w: 2.1 });
+  floor(p);
+});
+knob("reso", 302, (p) => {
+  p.wash([[6, 26], [38, 26], [50, 7], [58, 24], [68, 42], [6, 42]], grn, 0.5);
+  p.c([[6, 26], [24, 26], [38, 24], [50, 6], [58, 24], [70, 42]], { w: 2.1 });
+  floor(p);
+});
+knob("env", 303, (p) => {
+  p.c([[8, 42], [16, 12], [24, 10], [44, 32], [72, 41]], { w: 2.1, c: red });
+  p.arrow([[16, 40], [16, 18]], { w: 1.3, h: 5 });
+  floor(p);
+});
+knob("env-decay", 304, (p) => {
+  p.c([[8, 42], [14, 12], [20, 10], [44, 32], [72, 41]], { w: 2.1, c: red });
+  p.arrow([[36, 12], [66, 12]], { w: 1.3, h: 5 });
+  floor(p);
+});
+knob("drive", 305, (p) => {
+  p.line(run((t) => 25 - Math.max(-13, Math.min(13, 24 * Math.sin(t * 12.6)))), { w: 2.1, c: red, step: 4 });
+  for (const y of [9, 41]) p.line([[4, y], [76, y]], { w: 1, op: 0.5 });
+});
+knob("bits", 306, (p) => {
+  const q = [];
+  for (let i = 0; i < 9; ++i) {
+    const y = 25 - Math.round(3 * Math.sin(i * 0.8)) * 5.5;
+    q.push([7 + i * 7.4, y], [14 + i * 7.4, y]);
+  }
+  p.line(q, { w: 2.1, c: "#8b6aa5", step: 5, wob: 0.3 });
+});
+knob("rate", 307, (p) => {
+  p.line(run((t) => 25 - 15 * Math.sin(t * 6.28)), { w: 1, op: 0.5 });
+  for (let i = 0; i < 9; ++i) {
+    const y = 25 - 15 * Math.sin((i / 8) * 6.28);
+    p.line([[7 + i * 8.2, 25], [7 + i * 8.2, y]], { w: 1.6, c: "#8b6aa5" });
+    p.dot(7 + i * 8.2, y, 2.6, "#8b6aa5");
+  }
+});
+knob("drift", 308, (p) => {
+  [[12, -4], [31, 5], [50, -1], [69, 7]].forEach(([x, d]) => {
+    p.line([[x, 42], [x, 12]], { w: 1, op: 0.35 });
+    p.line([[x + d * 0.7, 42], [x + d * 0.7, 14 + Math.abs(d)]], { w: 3.2, c: och });
+  });
+  floor(p);
+});
+knob("level", 309, (p) => {
+  p.line([[40, 4], [40, 45]], { w: 1.8 });
+  for (let i = 0; i < 5; ++i) p.line([[50, 7 + i * 9], [56, 7 + i * 9]], { w: 1 });
+  p.rect(28, 14, 24, 11, och, 0.9);
+  p.round(28, 14, 24, 11, 3, { w: 1.6 });
+});
+knob("pan", 310, (p) => {
+  p.arrow([[33, 25], [6, 25]], { w: 1.7 });
+  p.arrow([[47, 25], [74, 25]], { w: 1.7 });
+  p.blob(29, 25, 8, 8, grn, 0.9);
+  p.ring(29, 25, 8.5, 8.5, { w: 1.6 });
+});
+knob("low", 311, (p) => posts(p, 0));
+knob("high", 312, (p) => posts(p, 2));
+knob("comp", 313, (p) => {
+  [[8, 30], [22, 16], [36, 36], [50, 14], [64, 28]].forEach(([x, h]) => {
+    const k = Math.min(h, 20);
+    p.rect(x, 42 - k, 8, k, grn, 0.8);
+    if (h > 20) p.line([[x + 4, 40 - k], [x + 4, 42 - h]], { w: 1.2, op: 0.5 });
+  });
+  p.line([[4, 20], [76, 20]], { w: 1.9 });
+  floor(p);
+});
+const bow = (t, k) => 12 + 26 * Math.exp(-((t * 2) % 1) * k);
+knob("pump", 314, (p) => {
+  p.wash([[6, 42], ...run((t) => bow(t, 5)), [74, 42]], blu, 0.4);
+  p.line(run((t) => bow(t, 5), 44), { w: 1.9, step: 4 });
+  for (const x of [7, 41]) p.dot(x, 42, 3.8, red);
+});
+knob("length", 315, (p) => {
+  p.wash([[6, 42], ...run((t) => bow(t, 2.4)), [74, 42]], blu, 0.4);
+  p.line(run((t) => bow(t, 2.4), 44), { w: 1.9, step: 4 });
+  p.arrow([[10, 7], [36, 7]], { w: 1.3, h: 5 });
+  for (const x of [7, 41]) p.dot(x, 42, 3.8, red);
+});
+const echo = (p, x0, n = 5) => {
+  for (let i = 0; i < n; ++i) p.line([[x0 + i * 10, 42], [x0 + i * 10, 42 - 34 * 0.68 ** i]], { w: 3.6 - i * 0.4, c: blu });
+};
+const hall = (p, x) => {
+  p.wash([[x, 42], [x, 26], [x + 13, 13], [x + 26, 26], [x + 26, 42]], "#9fb8c4", 0.8);
+  p.c([[x, 42], [x, 27], [x + 13, 12], [x + 26, 27], [x + 26, 42]], { w: 1.7 });
+};
+knob("delay", 316, (p) => {
+  echo(p, 18);
+  floor(p);
+});
+knob("reverb", 317, (p) => {
+  hall(p, 27);
+  p.dot(40, 38, 2.6, red);
+  floor(p);
+});
+knob("into-reverb", 318, (p) => {
+  echo(p, 8, 3);
+  p.arrow([[34, 32], [46, 32]], { w: 1.4, h: 5 });
+  hall(p, 50);
+  floor(p);
+});
+knob("width", 319, (p) => {
+  for (const [d, o] of [[9, 1], [17, 0.75], [25, 0.5]]) for (const s of [-1, 1]) p.c([[40 + s * d * 0.8, 25 - d * 0.7], [40 + s * d * 1.25, 25], [40 + s * d * 0.8, 25 + d * 0.7]], { w: 1.7, op: o, c: blu });
+  p.dot(40, 25, 4);
+});
+knob("main", 320, (p) => {
+  p.wash([[14, 19], [24, 19], [36, 8], [36, 42], [24, 31], [14, 31]], och, 0.8);
+  p.line([[14, 19], [24, 19], [36, 8], [36, 42], [24, 31], [14, 31], [14, 19]], { w: 1.7, step: 7 });
+  for (const r of [9, 17, 25]) p.c([[40 + r * 0.5, 25 - r * 0.7], [40 + r, 25], [40 + r * 0.5, 25 + r * 0.7]], { w: 1.6 });
+});
 // a key's edge, six ways, and an underline
 D.caps = () =>
   Array.from({ length: 6 }, (_, i) => {

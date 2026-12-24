@@ -440,6 +440,8 @@ While it plays, a knob that something moves shows it on its own page: the bar en
 
 The eight knobs are for that lane. Hold {{key:KNOBS}} and the stage turns gold: now they are for everything you hear. A knob you are still turning stays what it was until you rest.
 
+{{shot:mix_everything|With KNOBS held, the eight knobs are for everything.}}
+
 To move several lanes together, hold their lane keys and turn a knob. Each lane moves from where it is, and one {{key:UNDO}} takes them all back.
 
 Hold {{key:SHIFT}} and tap a lane key to hear that lane alone. Tap others the same way to add them, and tap one again to let it go. It stays on when you leave the page, so you can work on a sound by itself, and the bar at the bottom says `SOLO` until you let the last one go. A solo is not part of the song.
