@@ -84,6 +84,5 @@ So "a modified version of Nemesis" and "based on Nemesis" stay the true credit, 
 ## Open
 
 - The repository is private (b1).
-- `codec/Dac.*` and `codec/SGTL5000.h`, nearly all Randomwaves', have no header that names MIT.
 - The stock MIT row in `THIRD_PARTY_NOTICES.md` names five files and is vague about the rest of `board` and `platform`.
 - Stellarium licenses its cultures as "CC BY-SA" without a version, and we publish the pack as 4.0. Low risk: BY-SA permits a later version.

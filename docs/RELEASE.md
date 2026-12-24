@@ -8,7 +8,7 @@ here can be done and undone on your own machine. Only the last section reaches t
 1. `main` is green, and the board has run a build of it: `docs/BOARD_TESTING.md`. Only options whose log row there says pass are on.
 2. **The version** is `docs/VERSION.txt`, and everything reads it from there. After a change, run `tools/make_install_page.py`.
 3. **The manual.** Take the `draft` line out of `web/manual/manual.md`. `python3 web/tools/make_manual_page.py --release` lists the pictures that have gone stale, and
-   `--shots` draws them again. (Words cannot be missing by then: a new knob, message or gesture with none fails its own pull request.)
+   `--shots` draws them again. `web/tools/make_readme_pictures.py` does the same for the README's. (Words cannot be missing by then: a new knob, message or gesture with none fails its own pull request.)
 4. **The credit's wording** follows how much of the code is still Nemesis's: run the count in `docs/RELEASE_LICENSING.md` (d) again.
 5. **How much there is of everything.** `tools/card_counts.py write` puts today's presets, samples, kits, Starters, cards and phrases where the docs name a number.
 6. Commit all of it. A package made with uncommitted changes says so, and `release_check.py` refuses it.
@@ -43,6 +43,7 @@ every line of `/MY FOLLY/CRASH.TXT`.
 
 ## Publish (the owner's step)
 
+The site goes up first: `README.md` links to it, and is the first thing anyone sees when the repository opens. Its download link is the repository's latest release, so make that in the same hour.
 The packages may only go out together with their source (`docs/RELEASE_LICENSING.md` b): either the repository is public and the commit is tagged, or `folly-source.zip` is offered
 beside the downloads and LICENSES.txt, the manual and the credits page point there. The repository's address is printed in all three, and it still has "nemesis" in it. After that: upload the site by its
 `HOSTING.txt`, and register Folly on rackears.io.
