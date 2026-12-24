@@ -43,7 +43,6 @@ Of `b26f8e61`, 2026-12-24. Memory: counted. Songs: modelled on a full card, load
 | RAM_D3 | 0.0 KB of 16.0 KB | 16.0 KB |  |  |
 | PACKED: the end of the SDRAM, what flash holds packed | 687.9 KB of 1,024.0 KB | 336.1 KB |  |  |
 | FLASH, the same with a board session (`DBOY_BOARD_SESSION`) | 887.4 KB | 8.6 KB | | |
-| FLASH, ... and the panel not packed (`DBOY_PACKED_MORE=OFF`) | 914.5 KB | **18.5 KB too big** | | |
 | Stack, the deepest path the code has | 11.9 KB of 16.0 KB | 4.1 KB | 3.0 KB | 1.1 KB |
 | SDRAM: what a full card leaves the samples | 10,172.0 KB of 15,360.0 KB | 5,188.0 KB | 5,120.0 KB | 68.0 KB |
 
