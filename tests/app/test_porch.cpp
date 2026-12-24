@@ -1,9 +1,7 @@
 // What the shore shows once everything is found (Ui::lastEvening, gfx::drawPorch; it takes DBOY_KNOCK and DBOY_FINDS): it comes by itself after the last find
 // is told, once; from then on it is PLACE's last stop.
 // Run: ctest --test-dir tests/build -R porch
-#include <fstream>
 
-#include "core/PictureId.h"
 #include "ScreenStates.h"
 #include "app/LedRules.h"
 #include "board/Lcd.h"
@@ -19,20 +17,6 @@ namespace {
 constexpr uint32_t kTick = 10;   // ms, a pass of the main loop
 using Shot = std::vector<uint16_t>;
 
-const gfx::BackdropShelf& withPictures() {
-    static gfx::BackdropShelf shelf = testBackdrops();
-    static std::vector<uint8_t> bytes[4];
-    const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../../content/art/";
-    const std::pair<const char*, int> files[] = {{"evening", core::unit::Evening}, {"porch", core::unit::Porch}, {"evening_cast", core::unit::Evening + gfx::kCast}, {"porch_cast", core::unit::Porch + gfx::kCast}};
-    for (int i = 0; i < 4 && bytes[i].empty(); ++i) {
-        std::ifstream f(dir + files[i].first + ".nbd", std::ios::binary);
-        bytes[i].assign(std::istreambuf_iterator<char>(f), {});
-        const bool read = shelf.count < cap::kBackdrops && gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), shelf.bd[shelf.count]);
-        ok(read, std::string(files[i].first) + " is a picture, and there is room for it");
-        if (read) shelf.world[shelf.count++] = (core::UnitId)files[i].second;
-    }
-    return shelf;
-}
 Shot shot(Rig& r) {
     static uint8_t arena[gfx::kFrameArenaBytes];
     Shot px((size_t)gfx::kWidth * gfx::kHeight);
@@ -63,7 +47,6 @@ std::string all(int but = -1) {
 }
 std::unique_ptr<Rig> with(const std::string& found) {
     auto r = std::make_unique<Rig>();
-    views::setBackdrops(&withPictures());
     r->sv.finds = found;
     r->ui->readControllers();
     return r;
