@@ -117,7 +117,7 @@ def fit(px, n, seed=2, rounds=40):   # n colours for these pixels: a colour coun
             if (of == i).any(): c[i] = np.average(u[of == i], 0, w[of == i])
     of = ((u[:, None] - c[None]) ** 2).sum(-1).argmin(1); return of[back_.ravel()].reshape(px.shape[:-1]), c
 # ---- the figures: you from behind at a small drum, four ways (resting, lifting, lifted, on the lid) and once with the head turned up the water; Fern beside you, from behind
-pets.LIGHT.update(knit=('toplit', 'topdk'), mane=('hairlit', None))
+pets.TONES.update(knit=('topdk', 'toplit'), mane=(None, 'hairlit'))
 HAND = ((32.4, 30.4, 27.4, 28.4), (32, 27, 28, 27), (30.6, 22.4, 28.6, 26.4), (32.6, 31.2, 27.2, 28.8))
 def you(k, tilt=0):   # (k between two of the four: half way there)
     s = pets.Pose(44, 42); d = .8 * max(0, k - 2); hx, hy, ex, ey = people.mix(HAND[int(k)], HAND[math.ceil(k)], k % 1); x = 18 + tilt   # the shoulders drop with the hit: the whole back knocks
