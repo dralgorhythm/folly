@@ -11,13 +11,18 @@
 #include "worlds/Owls.h"
 #include "worlds/Ringing.h"
 #include "worlds/Sandpile.h"
+#include "worlds/Switchyard.h"
 #include "worlds/Tombola.h"
 #include "worlds/Traffic.h"
 #include "worlds/Transport.h"
 
 namespace worlds {
 namespace {
-const WorldDesc* const kRows[] = {&transport::kDesc, &fireflies::kDesc, &aftershock::kDesc, &sandpile::kDesc, &loom::kDesc, &constellation::kDesc, &ringing::kDesc, &tombola::kDesc, &traffic::kDesc, &owls::kDesc};
+const WorldDesc* const kRows[] = {&transport::kDesc, &fireflies::kDesc, &aftershock::kDesc, &sandpile::kDesc, &loom::kDesc, &constellation::kDesc, &ringing::kDesc, &tombola::kDesc, &traffic::kDesc, &owls::kDesc,
+#if DBOY_RIDE
+                                  &switchyard::kDesc,
+#endif
+};
 constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 }
 
