@@ -531,8 +531,8 @@ void readStep() {
     r.press("STEP"); r.press("STEP"); r.is(r.ui->noteLane() && r.ui->noteKeys(), "a lane that follows the key");
     const int cursor = r.ui->cursor();
     r.lane(5); r.is(r.on(4, cursor + 1) && r.st(3, cursor).note == 4 && r.ui->cursor() == cursor, "stopped, the note is written and the frame stays on it");
-    r.lane(6); r.is(r.on(4, cursor + 2) && r.st(3, cursor + 1).note == 5, "the next one goes after it");
-    r.laneDown(6); const uint8_t held = r.st(3, r.ui->cursor()).gate; r.press("FACE ON"); r.is(r.st(3, r.ui->cursor()).gate > held, "held, a step longer"); r.laneUp(6); r.press("UNDO"); r.press("UNDO");
+    r.laneDown(6); const uint8_t shorter = r.st(3, cursor + 1).gate; r.press("FACE ON"); r.is(r.st(3, cursor + 1).gate > shorter, "held, a step longer"); r.laneUp(6);
+    r.is(r.on(4, cursor + 2) && r.st(3, cursor + 1).note == 5, "the next one goes after it");
     r.press("OK"); r.is(!r.on(4, cursor + 2), "OK takes it off");
     r.press("HOME");
     r.at("1. Pick a lane that is empty");

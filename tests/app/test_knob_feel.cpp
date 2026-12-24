@@ -30,7 +30,7 @@ void open(Rig& r, const Page& p) {
     if (p.row->place == Place::Fx && p.face) {
         for (int i = 0; i < p.face; ++i) { r.sv.now += 300; r.ui->turn(0, 1); }
         r.sv.now += 1000; r.ui->tick(); r.key(Key::Ok);
-    } else for (int f = 0; f < p.face; ++f) r.key(Key::Right);
+    } else for (int f = 0; f < p.face; ++f) r.nextFace();
     if (p.gold) r.ui->keyDown(Key::Spare);
     r.sv.now += 1000; r.ui->tick();
 }

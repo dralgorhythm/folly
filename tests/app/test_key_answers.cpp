@@ -60,7 +60,7 @@ void open(Rig& r, const Spot& at) {
     r.ui->keyDown(Key::Shift); r.ui->layerDown(at.lane); r.ui->layerUp(at.lane); r.ui->keyUp(Key::Shift);
     if (at.playing) r.play(8);
     if (at.place != Place::Home) r.key(viewOf(at.place).key);
-    for (int i = 0; i < at.face; ++i) r.key(Key::Right);
+    for (int i = 0; i < at.face; ++i) r.nextFace();
     pass(r, 3000);   // past what opening it said
 }
 

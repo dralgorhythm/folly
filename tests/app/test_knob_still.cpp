@@ -29,7 +29,7 @@ bool open(Rig& r, const Page& p) {
     if (!row.built) return false;
     if ((Place)p.place != Place::Home) r.key(row.key);
     if (p.face >= r.ui->faces()) return false;
-    for (int i = 0; i < p.face; ++i) r.key(Key::Right);
+    for (int i = 0; i < p.face; ++i) r.nextFace();
     if (p.up) tap(r, Key::Spare);   // the choice over the knobs
     return true;
 }

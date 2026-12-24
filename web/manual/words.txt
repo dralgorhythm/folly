@@ -52,8 +52,6 @@ PITCH: This step's pitch, in semitones.
 VELOCITY: How hard the step is hit.
 GATE: How long the step holds, in steps.
 PROB: The chance that the step plays.
-IN SCALE: On, NOTE moves only to notes of the scale. Needs a scale.
-OCTAVE: The same note, an octave up or down.
 CHORD: Plays a chord on this step, and says which kind you hear. On a lane that stays in the key, the key decides that.
 INVERSION: Which note of the chord is lowest.
 VOICING: The chord CLOSE together or OPEN.

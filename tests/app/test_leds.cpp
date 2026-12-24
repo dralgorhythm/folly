@@ -246,7 +246,8 @@ static void pageRules() {
     asks("WHICH LANE", "STEP with SHIFT");
     r.ui->keyUp(Key::Shift);
     r.lane(0).pitch = (uint8_t)app::Follow::Key;
-    asks("WHICH NOTE", "STEP on a KEY lane");
+    r.key(Key::Sub);
+    asks("WHICH NOTE", "NOTES");
     for (int i = 0; i < 16; ++i) r.st(0, i).flags = 0;
     ok(laneKeys(ledView(*r.ui, off)) == 0, "no note at the cursor: dark");
     r.ui->layerDown(6);

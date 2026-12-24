@@ -60,7 +60,7 @@ int main() {
             const bool layered = row.place == Place::Mix;   // MIX's first face has a second layer, while the knob key is held: walked last
             const int faces = fx ? 1 + fx::lane::count() : r.ui->faces() + layered;
             for (int f = 0; f < faces; ++f) {
-                if (f && !fx) r.key(Key::Right);
+                if (f && !fx) r.nextFace();
                 if (fx && f) { r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.key(Key::Spare); }   // EFFECT goes on by one, and the knob key: done
                 const bool held = layered && f == faces - 1;   // (one arrow past the last page is the first)
                 if (held) r.ui->keyDown(Key::Spare);
