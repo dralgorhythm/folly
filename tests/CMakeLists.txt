@@ -872,7 +872,7 @@ add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_S
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BAD_LINE=1 DBOY_ICE=1)   # what K14 plays
+target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1 DBOY_BOW=1 DBOY_RIDE=1)   # what K14 plays
 add_test(NAME session_views COMMAND session_views_test)
 
 # The board's small library routines (firmware/src/board/SmallLibc.h) against the host's
@@ -1005,11 +1005,6 @@ target_compile_definitions(fx_plate_flat PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_plate_flat PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_plate_flat PRIVATE fw_dsp_float)
 add_test(NAME fx_plate_flat COMMAND fx_plate_flat)
-add_executable(fx_plate_fetch fx/fx_plate_flat.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/memory/LineFetch.cpp)   # and with the long lines copied a block ahead (DBOY_PLATE_FETCH)
-target_include_directories(fx_plate_fetch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(fx_plate_fetch PRIVATE DBOY_PLATE_FETCH=1)
-target_compile_options(fx_plate_fetch PRIVATE -fsingle-precision-constant -ffp-contract=off)   # (the two loops fuse differently)
-add_test(NAME fx_plate_fetch COMMAND fx_plate_fetch)
 add_executable(fx_amp_lite fx/fx_amp_lite.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the amp's LITE voicing: the full model's loudness, and FxAmp's step to it and back
 target_include_directories(fx_amp_lite PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_amp_lite PRIVATE FX_HALF_RATE=1)

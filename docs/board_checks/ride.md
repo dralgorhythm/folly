@@ -1,8 +1,8 @@
 # A lane reads its steps in a world's order *staged* `DBOY_RIDE`
 
-**Waits for:** #1612
+**Waits for:** K14
 
-**Check:** Nothing can be tried by hand yet: SWITCHYARD (`worlds/Switchyard.cpp`) gives an order and draws its depot, and no page sets RIDE. When one can, on its card: a step lane riding it, PLAY for a minute with every other lane playing, then the same with RIDE off.
+**Check:** By itself, the run `new world gov` against `vending gov` and RUSH HOUR in `songs`. Nothing can be tried by hand yet: SWITCHYARD (`worlds/Switchyard.cpp`) gives an order and draws its depot, and no page sets RIDE. When one can, on its card: a step lane riding it, PLAY for a minute with every other lane playing, then the same with RIDE off.
 
 **Pass:** The lane plays its own steps in the world's order with no hit doubled or lost, the tram that comes out is the beat you hear, the page moves smoothly, the other lanes as before, `overruns` as before, and `seq.step`'s worst block within its row.
 
