@@ -161,6 +161,10 @@ class Ui : public Panel, public ViewSource {
     const WorldMode& worldPage() const { return worldMode_; }
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
+#if DBOY_RIDE
+    uint8_t worldLoud(int slot) const override;
+    bool plays() const override { return tp_.playing; }
+#endif
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
