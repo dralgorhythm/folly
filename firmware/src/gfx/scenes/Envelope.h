@@ -18,8 +18,9 @@ struct EnvelopeLine {
     // From x0 between rows `top` and `foot`; a time is `scale` px for each fourth root of a ms, SUSTAIN `hold` px long at 0 and twice
     // that at the top.
     EnvelopeLine(const Envelope& e, int x0, int top, int foot, float scale, int hold);
-    void draw(Canvas& cv, int thick, uint32_t c, int fill = -1) const;   // `fill`: the colour under it, or none
-    bool head(float ageMs, int& hx, int& hy) const;   // where a note of this age is; false once it has come down to SUSTAIN
+    static constexpr int kSkirt = 45;   // px of foothill before the start, so that ATTACK at 0 is still a mountain
+    int rowAt(int col) const;           // its outline: up to the top, down as a level falls, along SUSTAIN and down again
+    void draw(Canvas& cv, uint32_t lit, uint32_t body, uint32_t shade) const;   // a rock in art pixels, the light on its left side
 };
 
 }  // namespace scenes
