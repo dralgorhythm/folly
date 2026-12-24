@@ -509,11 +509,11 @@ target_compile_definitions(effect_scenes_test PRIVATE DBOY_BAD_LINE=1 DBOY_ICE=1
 target_compile_options(effect_scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=float-cast-overflow -fno-sanitize-recover=float-cast-overflow)
 target_link_options(effect_scenes_test PRIVATE -fsanitize=float-cast-overflow)
 add_test(NAME effect_scenes COMMAND effect_scenes_test)
-# BAD LINE and ICE, two staged effects, on their pages
+# BAD LINE, ICE and COMB, staged effects, on their pages
 add_executable(staged_effects_test app/test_staged_effects.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(staged_effects_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(staged_effects_test)
-target_compile_definitions(staged_effects_test PRIVATE DBOY_BAD_LINE=1 DBOY_ICE=1)
+target_compile_definitions(staged_effects_test PRIVATE DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1)
 target_compile_options(staged_effects_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME staged_effects COMMAND staged_effects_test)
 
@@ -863,7 +863,7 @@ add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_S
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BAD_LINE=1 DBOY_ICE=1)   # what K14 plays
+target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1 DBOY_BOW=1 DBOY_RIDE=1)   # what K14 plays
 add_test(NAME session_views COMMAND session_views_test)
 
 # The board's small library routines (firmware/src/board/SmallLibc.h) against the host's
@@ -925,7 +925,7 @@ target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
 add_test(NAME lane_fx COMMAND lane_fx)
 add_executable(lane_fx_wave fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # ... and with the two that are not switched on yet (#1612)
-target_compile_definitions(lane_fx_wave PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids" DBOY_BAD_LINE=1 DBOY_ICE=1)
+target_compile_definitions(lane_fx_wave PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids" DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1)
 target_compile_options(lane_fx_wave PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx_wave PRIVATE fw_dsp_float)
 add_test(NAME lane_fx_wave COMMAND lane_fx_wave)
