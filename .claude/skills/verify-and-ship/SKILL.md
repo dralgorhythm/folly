@@ -40,14 +40,14 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
 ## The gates (read the CI log, not just the badge)
 
 - **What CI runs.** T0 on every push: the change detector, the literal-count lint and the
-  manifest check (docs-only PRs stop here). T1 on any C++, test or CMake change, as jobs side by side (`tests`, `content`, `audio`, and `sounds` when one could have moved; the last two then measure every sound): host build
+  manifest check (docs-only PRs stop here). T1 on any C++, test or CMake change, as two jobs side by side (`tests`, and `content`, which also measures every sound when one could have moved): host build
   and **every** host golden suite (screen, LCD pixel stream, audio render, hit list). T2 and T3
   (ARM link + `.map` ratchet, QEMU instruction counts, WASM parity and web tests) run when their
-  inputs changed. T4 (Chrome site + every lesson) runs on `main` (on a PR only if it edits `web/test`, `web/www`, `web/src` or `DemoSet.cpp`), once per batch of merges,
+  inputs changed. T4 (Chrome site + every lesson) runs on `main` (on a PR only if it edits `web/test`, `web/www`, `web/src` or `DemoSet.cpp`), at most once an hour (`merge_pr.py` starts it when due),
   with every tier whose inputs haven't passed yet; a red `main` auto-reverts the culprit or opens
   a "main is red" issue, and merges wait. Run `web/test/site.mjs` locally when you touch `web/`. Don't push just to re-run CI: minutes are paid for.
-- **A check on `main` compares against a fixed base**: the pushed commit's own parent
-  (`github.event.before` / `HEAD^1`), never the moving `origin/main`, or a later merge makes an
+- **A check on `main` compares against a fixed base**: the last commit `main` passed on
+  (`MAIN_GREEN`) or its own parent (`HEAD^1`), never the moving `origin/main`, or a later merge makes an
   earlier commit's run falsely red. PRs use the base commit their merge ref was built on (`pull_request.base.sha`).
 - **Goldens of every kind** (screens, LCD stream, audio renders within stored tolerance, hit
   lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose

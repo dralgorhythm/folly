@@ -272,6 +272,10 @@ option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the b
 if(DBOY_BOW)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BOW=1)
 endif()
+include(${CMAKE_CURRENT_SOURCE_DIR}/staged.cmake)
+if(STAGED_INCLUDE)   # its Starter, FERRY REEL
+    target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
+endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
 option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
@@ -351,6 +355,19 @@ endif()
 set(DBOY_SD_CLKDIV 5 CACHE STRING "SDMMC2 ClockDiv (5 = 24 MHz; 32 = stock 3.75 MHz)")
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SD_CLKDIV=${DBOY_SD_CLKDIV})
 
+# The staged options that are on, by name, for a card's log (board/SessionRunner.cpp): two builds of one card must not look alike.
+get_cmake_property(_cached CACHE_VARIABLES)
+set(_staged "")
+foreach(_opt ${_cached})
+    get_property(_help CACHE ${_opt} PROPERTY HELPSTRING)
+    if(_opt MATCHES "^DBOY_" AND _help MATCHES "staged|waits for a card" AND ${_opt})
+        string(REPLACE "DBOY_" "" _opt ${_opt})
+        list(APPEND _staged ${_opt})
+    endif()
+endforeach()
+string(REPLACE ";" "," _staged "${_staged}")
+set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/board/SessionRunner.cpp APPEND PROPERTY COMPILE_DEFINITIONS "DBOY_STAGED=\"${_staged}\"")
+
 # ST's HAL and CubeMX output are not held to our warning bar. (APPEND: setting the property would drop their -Os.)
 set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
@@ -361,6 +378,6 @@ target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)
 
 add_custom_command(TARGET dboy_cathode.elf POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary -R .itcm -R .packed dboy_cathode.elf dboy_cathode.bin
+    COMMAND ${CMAKE_OBJCOPY} -O binary -R .itcm -R .tables -R .packed dboy_cathode.elf dboy_cathode.bin
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/pack_image.py dboy_cathode.elf
     COMMENT "Raw application image (flash at 0x08020000)")

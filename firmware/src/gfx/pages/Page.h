@@ -7,6 +7,7 @@
 #include "app/Fmt.h"
 #include "app/Lean.h"
 #include "app/Params.h"
+#include "app/LaneNotes.h"
 #include "app/Staged.h"
 #include "app/Ui.h"
 #include "gfx/Canvas.h"
@@ -80,12 +81,12 @@ int slcMode(const Project& pj, int lane);
 inline int leanPx(const Project& pj, const LaneHead& ln, int lane, int pitch) { return leanOf(pj, ln, lane) * pitch / cap::kTicksPerStep; }
 // Where the playhead is on a lane's own steps, its RATE, the world it rides and all (-1: stopped)
 inline float stepSounding(const TransportView& tp, const LaneHead& ln) {
-    if (!tp.playing || tp.shownStep < 0 || !ln.len) return -1.0f;
-    float place = (float)tp.shownStep + (float)tp.stepPart * (1.0f / 256.0f);
 #if DBOY_RIDE
-    place = riddenPlace(ln, place, tp.rideAway, tp.groundSteps);
+    if (!tp.playing || tp.shownStep < 0 || !ln.len) return -1.0f;
+    return app::stepSounding(ln, riddenPlace(ln, (float)tp.shownStep + (float)tp.stepPart * (1.0f / 256.0f), tp.rideAway, tp.groundSteps), tp.shownPass, tp.groundSteps);
+#else
+    return tp.playing && tp.shownStep >= 0 && ln.len ? app::stepSounding(ln, (float)tp.shownStep + (float)tp.stepPart * (1.0f / 256.0f), tp.shownPass, tp.groundSteps) : -1.0f;
 #endif
-    return app::stepSounding(ln, place, tp.shownPass, tp.groundSteps);
 }
 // ACCENT (LILT) in a picture: how loud, 1..127, a hit of `vel` on the lane's step `i` shows in the pass being played (stopped: the first from PLAY)
 struct Lift {
@@ -104,6 +105,10 @@ inline Lift liftOf(const TransportView& tp, const LaneHead& ln, uint8_t rate) {
     return {ln.accent, (uint32_t)(tp.gstep + 24 * n - gone), rate};   // (+ 24 n: never under 0, and the threes and the beats fall where they did)
 }
 inline Lift liftOf(const TransportView& tp, const LaneHead& ln) { return liftOf(tp, ln, ownRate(ln)); }
+// Where the lane on show stands in its Ground's progression while it plays (nothing: stopped)
+ChordPlace chordPlace(const Ui& ui, const TransportView& tp);
+// A chord of `scale` on `degree`, as HARMONY names it: its numeral ("IIm7") and its name in the key ("Dm7"). STACK sets how many thirds.
+void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& roman, Str<12>& name);
 int stepPitches(const Project& pj, const Ground& g, int lane, bool smp, const StepView& st, int* out);
 
 template <int N>

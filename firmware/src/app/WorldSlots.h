@@ -30,9 +30,16 @@ class WorldSlots {
 #if DBOY_RIDE
     // C2 `ride`, 0 unless the slot runs the playing Ground's world: on a new Ground's first line the slot still holds the last one's (it starts
     // again when it next ticks, after the step). The copy TEMP tweaks answers.
-    uint8_t ride(int slot, core::Tick t) const {
+    uint16_t ride(int slot, core::Tick t) const {
         const Run& r = slots_[slot];
-        return r.ground == tp_.pat && r.type == pj_.grounds[r.ground].worlds[slot].type ? worlds::ride(r.slot, t) : (uint8_t)0;
+        return r.ground == tp_.pat && r.type == pj_.grounds[r.ground].worlds[slot].type ? worlds::ride(r.slot, t) : (uint16_t)0;
+    }
+    // HANDS: what is held on slot `s`'s page, for its home copy as well: whichever plays on has it
+    const worlds::Hand& hand(int s) const { return slots_[s].slot.hand; }
+    void hold(int s, const worlds::Hand& h) { slots_[s].slot.hand = home_[s].slot.hand = h; }
+    void press(int s, uint8_t keys) {
+        slots_[s].slot.pressed |= keys;
+        if (shadow_[s].on) home_[s].slot.pressed |= keys;
     }
 #endif
     uint16_t reading(int slot, int i) const { return slots_[slot].slot.readings[i]; }

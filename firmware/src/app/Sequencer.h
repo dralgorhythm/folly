@@ -235,14 +235,27 @@ class Sequencer {
     int laneSample(int li) const { return pj_.sounds[li].params[0]; }
     int laneSlice(int li, int i) const { return pj_.sounds[li].params[lanePageIndex(PG_SLC) * kParamsPerPage + i]; }   // the SLICE page knob i
 #if DBOY_RIDE
-    // RIDE (C2, worlds/World.h): the step lane li reads on the line at `place`, `clock` when it does not ride. `k`: 0 this line, 1 the next.
-    uint8_t ride_[cap::kWorldSlots][2] = {};   // each slot's answer for this line and the next (0: as written)
+    // RIDE (C2, worlds/World.h; app/SequencerRide.cpp): the step a riding lane li reads on the line at `place`, for the clock's own, `clock`. `k`: 0 this line, 1 the next.
+    // This line may begin a held piece with nothing of the lane's in it (kRideHeld): then the first step of that beat that is one
+    uint16_t ride_[cap::kWorldSlots][2] = {};   // each slot's answer for this line and the next (0: as written)
     static constexpr int kTwice = 2;   // kRideTwice, as a roll
-    int rideStep(const LaneHead& h, int clock, uint32_t place, int len, int k) const {
-        const int s = rideOf(h);
-        const uint32_t d = s ? ride_[s - 1][k] & worlds::kRideStep : 0u;
-        return d ? (int)(riddenPlace(place, d, (uint32_t)groundLen()) % (uint32_t)len) : clock;
-    }
+    static constexpr uint16_t kPlayedAgain = 1u << kLanes;
+    uint16_t rode_ = 0;                // the lanes that read this line so, a bit each, and kPlayedAgain once it has been
+    uint8_t ridePat_ = 0;              // ... and the Ground it is in
+    int ridden(int li, uint32_t place, int clock, int k, const Phrase* ph);   // `ph`: a phrase lane's
+    // HANDS: the lane keys down on each slot's page, and what waits for the next line
+    struct Fingers {
+        uint32_t down = 0;   // as worlds::Hand::keys
+        uint32_t keys = 0;   // ... to be held from the line on,
+        bool due = false;
+        bool up = false;     // ... and let go again before it came: one turn
+    };
+    Fingers fingers_[cap::kWorldSlots];
+    uint8_t again_ = 0;   // the slots whose riders play the line just gone again, a bit each
+    void askRide(core::Tick line);
+    void handKey(const LiveHit& h, uint64_t at);
+    void takeHand(int s, core::Tick line);
+    void rideAgain(uint32_t nowMs);
 #endif
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
     bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
@@ -429,6 +442,7 @@ class Sequencer {
     uint64_t timeOf(const Ev& e) const;
     uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)
     struct KeyHeld { uint64_t at; uint16_t place; uint8_t lane, ground; int8_t notch; bool on, rec; };
+    double intoStep(uint64_t at) const;
     void keyLength(KeyHeld& k, uint64_t end);
     void keepHit(int li, int vel, int notch, uint64_t at, uint8_t key);
     void keyUp(const LiveHit& h, uint64_t at);   // the end of a note a lane key holds

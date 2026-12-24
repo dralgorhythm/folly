@@ -49,9 +49,9 @@ EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5   # five songs whose m
 COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
 MOVERS, SLOTS, KIT_SLOTS, HEARD = 4, 3, 12, -30.0   # core/Capacity.h kMovers, capacity/LaneFx.h kLaneFx and kLaneFxRunning; dB of the lane that must be another sound without the mover or the effect
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level", "movers", "slots"}
-ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject)
+ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING", "BOW")   # the engines that are one object (engines/Engine.h kOneObject)
 ALIKE = 0.9   # over this a Starter repeats like a machine: `check` names it and passes. The songs that play well are at 0.3 to 0.8, the stiff ones were at 0.83 to 1 (2026-12-23)
-OWN = 23   # kits of the bank left for the player's
+OWN = 22   # kits of the bank left for the player's
 
 
 class Source:

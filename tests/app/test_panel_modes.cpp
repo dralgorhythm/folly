@@ -626,7 +626,7 @@ int main() {
         const worlds::WorldDesc* d = worlds::find(w.type);
         ok(d && d->id == core::unit::Fireflies && w.knobs[0] == d->knob[0].def && wm.choosing(), "WORLD from EMPTY takes the first world that plays, at its knob defaults");
         int offered = 1;   // (that first one)
-        int named = 0;
+        int named = 0, presets = 0;
         bool transport = false;
         for (int i = 0; i < worlds::count() + 2; ++i) {
             d = worlds::find(w.type);
@@ -637,13 +637,14 @@ int main() {
                 named += worlds::presetOf(*d, w.knobs) == k;
                 if (std::string(d->preset[k].name) == "Landslide") ok(!memcmp(w.knobs, d->preset[k].knobs, sizeof(w.knobs)), "Landslide is reached from the panel");
             }
+            presets += d->presets;
             pick(1);
             offered += w.type != was;
             transport |= w.type == core::unit::Transport;
             if (w.type == was) break;
         }
         ok(!transport && offered == worlds::count() - 1, "WORLD offers every world but world zero, which plays nothing (B3)");
-        ok(named == 36, "and every preset of each: " + std::to_string(named));   // count-ok: nine worlds of four
+        ok(named >= 36 && named == presets, "and every preset of each: " + std::to_string(named));   // count-ok: nine worlds of four at least
         int value = 0, lo = 0, hi = 0;
         ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == offered, "its place runs from EMPTY to the last world");
         Bind own = bindAt(wm, 0);

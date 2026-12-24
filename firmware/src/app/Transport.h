@@ -28,6 +28,7 @@ struct LiveHit {
     static constexpr uint8_t kNoKey = 0xff;
     uint8_t key = kNoKey;       // the lane key that plays it, on a lane that follows the key or the chord: it sounds until the key is up (kNoKey: a step)
     bool up = false;            // that key is up
+    static constexpr uint8_t kHands = 0xf0;   // `lane` from here on: `key` is a World's own (worlds/World.h HANDS), the one in slot lane - kHands
 };
 // Where a recorded tap fell (the sequencer's answer, for the main loop to write): the step of the Ground's lane and its timing offset.
 struct RecHit {

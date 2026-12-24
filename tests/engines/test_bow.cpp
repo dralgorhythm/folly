@@ -187,6 +187,36 @@ static void testLines() {
     CHECK_IN(std::fabs(centsOff(held(Values({}), 24, 1200), 40000, hzOf(36))), 0, 10, "C1 on the bow sounds C2, cents off");
 }
 
+// HAND turned under a held note, each to each: the new hand plays the note on as it would have from its start, no louder on the way, and the next note speaks.
+// (The bow's string, left for a pipe to blow, once grew until the lane was silent for good.)
+static void testTurned() {
+    for (int from = 0; from < kHands; ++from)
+        for (int to = 0; to < kHands; ++to)
+            for (int note : {29, 36, 48, 60, 84})
+                for (int attack : {5, 400})
+                    for (int press : {0, 1000}) {
+                        if (from == to) continue;
+                        const Values a({{HAND, from}, {PRESS, press}, {ATTACK, attack}}), b({{HAND, to}, {PRESS, press}, {ATTACK, attack}});
+                        const std::vector<float> was = held(a, note, 1000), own = held(Values({{HAND, to}, {PRESS, press}}), note, 1000);
+                        enginehost::Lane L(kDesc, a.v);
+                        std::vector<float> x((size_t)ms(2000), 0.0f);
+                        strike(L, note);
+                        L.render(x.data(), ms(700));
+                        kDesc.compile(b.v, L.ctx, L.patch);
+                        L.render(x.data() + ms(700), ms(700));
+                        strike(L, note);
+                        L.render(x.data() + ms(1400), ms(600));
+                        const double loud = rms(own, ms(600), ms(300));
+                        CHECK(allClean(x));
+                        CHECK_IN(peakOf(x) / std::fmax(peakOf(was), peakOf(own)), 0, 1.4, "HAND turned: the peak against either hand's own");
+                        CHECK_IN(maxJump(x, ms(690), ms(760)) / std::fmax(maxJump(was, 1, ms(1000)), maxJump(own, 1, ms(1000))), 0, 1.15, "HAND turned: the largest step against either hand's own");
+                        CHECK_IN(rms(x, ms(800), ms(50)) / loud, 0.6, 1.45, "HAND turned: as loud as its own within 100 ms");
+                        CHECK_IN(rms(x, ms(1100), ms(300)) / loud, 0.65, 1.45, "HAND turned: as loud as its own");
+                        CHECK_IN(rms(x, ms(1900), ms(100)) / loud, 0.6, 1.45, "HAND turned: the next note");
+                        if (note >= 36) CHECK_IN(std::fabs(centsOff(x, ms(1100), hzOf(note))), 0, 17, "HAND turned: cents off the note");
+                    }
+}
+
 // A held note stays, a released one goes in RELEASE, and a lane with no arena is silent.
 static void testStroke() {
     const Values p({{SUSTAIN, 700}, {DECAY, 100}, {RELEASE, 200}});
@@ -214,6 +244,7 @@ int main() {
     testPlays();
     testHands();
     testLines();
+    testTurned();
     testStroke();
     std::printf("bow: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;

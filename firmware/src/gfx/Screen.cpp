@@ -271,7 +271,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         }
         // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
         if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's HAND: the lane keys are the hand (design 13.2)
-        if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteLane() ? "NOTES" : "STEPS");
+        if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteKeys() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
     }
@@ -280,7 +280,12 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (ui.project().rowLen) keys.ch('/').num(ui.project().rowLen);   // (a song being made has no end yet)
     }
     if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
-    const int faces = ui.faces() > 1 ? ui.faces() : 0;
+#if DBOY_HOUSE
+    const bool house = pl == Place::Step;   // (STEPS and NOTES; the Tracker has no key there)
+    const int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0, face = house ? ui.noteKeys() : ui.face();
+#else
+    const int faces = ui.faces() > 1 ? ui.faces() : 0, face = ui.face();
+#endif
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
     constexpr int kMarksX = 436, kCapsW = 2 * kSideGap + kSideW + kMoreW;   // the lanes stand in one place on every page and the name grows to the left; only a head too long for that moves them
     const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
@@ -308,7 +313,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     x += faces ? 6 : 0;
     for (int k = 0; k < faces; ++k) {
         const int cx = x + k * kDot + kDot / 2, cy = y0 + kPillH / 2;
-        if (k == ui.face()) cv.fill(cx - 4, cy - 4, 8, 8, kCapInk, 255, 4);
+        if (k == face) cv.fill(cx - 4, cy - 4, 8, 8, kCapInk, 255, 4);
         else cv.stroke(cx - 4, cy - 4, 8, 8, 1, kCapMute, false, 255, 4);
     }
     for (int li = 0; li < marks; ++li) {

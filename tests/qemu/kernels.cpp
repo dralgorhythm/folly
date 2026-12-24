@@ -489,6 +489,16 @@ void rideAll() {
     memcpy(g.worlds[0].knobs, kYardKnobs, sizeof kYardKnobs);
     for (app::LaneHead& h : g.lanes) app::setRide(h, 1);
 }
+// A door held a little after a step line: all ten lanes drop what that line had queued and play it again in the key's own block (the one seq.ride.again counts)
+void rideAgainPrepare() {
+    seqPrepare();
+    rideAll();
+    while (seqTransport.gstep < cap::kStepsPerBeat) seq->process(kBlock, 0);
+    for (int b = 0; b < 8; ++b) seq->process(kBlock, 0);   // count-ok: 6 ms after the line
+    app::LiveHit key{app::LiveHit::kHands, 0, 0, 0, 0};
+    key.key = 5;
+    seqTransport.live.push(key);
+}
 void yardPrepare() { worldPrepare(&worlds::switchyard::kDesc, kYardKnobs); }
 void yardTurned() {   // SHUNT turned on every beat line, where the depot has the most to do
     if (worldTick % core::kTicksPerBeat == 0) world.knobs[0] ^= 64;
@@ -1547,6 +1557,7 @@ const Kernel kKernels[] = {
     {"world.switchyard.turned", yardPrepare, yardTurned, 2 * kSeqRuns, true},
     {"seq.step.ride", [] { seqPrepare(); rideAll(); }, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.step.ride.fill", [] { seqFillPrepare(); rideAll(); }, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
+    {"seq.ride.again", rideAgainPrepare, [] { seq->process(kBlock, 0); }, 1, true, 0},
 #endif
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},

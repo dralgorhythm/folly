@@ -1,6 +1,7 @@
 #include "gfx/pages/Page.h"
 
 #if DBOY_HOUSE
+#include "app/ChordSound.h"
 #include "app/Slides.h"
 #include "app/StepNote.h"
 #include "core/PictureId.h"
@@ -99,11 +100,48 @@ struct House {
     int bar = 0;          // of the picked lane
     float at = -1.0f;     // where it sounds, in its steps; -1: nothing does in this picture
     int low = 0, rows = 12;   // the lowest note in the open room, and how many semitones it is high
+    // a sliced sampler lane: its height is which slice, and in SYNC the loop plays them all by itself
+    const int slicing = smp && steps ? slcMode(pj, sel) : (int)SLICE_OFF;
+    const SliceMap* const cut = slicing ? cutOf(sampleOf(pj, sel)) : nullptr;
+    const bool synced = cut && slicing == SLICE_SYNC;
+    const bool arps = own.arp.mode > 0 && steps && !cut;
 
+    const bool still = !ui.stepMode().onMusic();   // stopped, or a hand has stopped the page: it stays while the music goes on
     bool playing() const { return at >= 0.0f; }
     int first() const { return bar * kCols; }
     int longest() const { return own.len ? own.len : 1; }
     uint32_t colour() const { return kPartHex[sel]; }
+
+    const SliceMap* cutOf(int sample) const {
+        const SliceMap* m = findSlices(pj, sample);
+        return m && m->count > 1 && m->frames ? m : nullptr;
+    }
+    // The slice step i plays: its own, the lane's, or (AUTO) the one of its place
+    int sliceOf(int i, const StepView& st) const {
+        const SliceMap* const m = st.smpOwn >= 0 ? cutOf(st.smpOwn) : cut;
+        const int k = st.slice ? st.slice : pj.sounds[sel].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE];
+        return m ? (k > 0 ? k - 1 : i) % m->count : 0;
+    }
+    bool sliceMuted(int i, const StepView& st) const {
+        const SliceMap* const m = st.smpOwn >= 0 ? cutOf(st.smpOwn) : cut;
+        return m && m->s[sliceOf(i, st)].flags & SLICE_MUTED;
+    }
+    // A chord on a lane that plays one note at a time, or whose sound is a chord by itself: its root alone is heard
+    bool rootAlone(int i, const StepView& st) const {
+        if (arps || smp || !st.chord) return false;
+        int first = 0;
+        const int locks = findLocks(g, stepPos(sel, i), &first);
+        const Sound& snd = pj.sounds[sel];
+        return !takesChord(snd, &g.locks[first], locks) && rootOnly(snd, ui.samples(), &g.locks[first], locks) != RootOnly::No;
+    }
+    // What the arpeggio makes of step i, a note after another (RAND: a stand-in for the dice)
+    int stairOf(int i, const StepView& st, int* out) const {
+        int notes[kMaxChordNotes];
+        const int n = notesOf(i, st, notes), count = kArpRates[clampi(own.arp.rate, 0, kArpRateCount - 1)];
+        uint32_t k = (uint32_t)i * 8;
+        arpSeq(notes, n, own.arp.mode, clampi(own.arp.oct, 1, 4), count, [&] { return (double)(++k * 2654435761u >> 16) / 65536.0; }, out);
+        return count;
+    }
 
     // What a lane that plays by itself played at step i, 0: nothing
     int heard(int lane, int i, int* note = nullptr) const {
@@ -113,13 +151,28 @@ struct House {
             if (t.at[k]) { if (note) *note = t.note[k]; return t.at[k] & 0x7f; }
         return 0;
     }
-    int notesOf(const StepView& st, int* out) const {   // in semitones over the lane's root
+    int notesOf(int i, const StepView& st, int* out) const {   // in semitones over the lane's root, or slices
+        if (cut) { out[0] = sliceOf(i, st); return 1; }
         const int n = stepPitches(pj, g, sel, smp, st, out);
         for (int k = 0; !smp && k < n; ++k) out[k] -= own.root;
-        return smp ? 1 : n;
+        return smp || rootAlone(i, st) ? 1 : n;
     }
     StepView stepOf(int i) const {   // the open room's step i: the lane's own, or what was heard there
         StepView st = stepView(g, sel, i, f.tp.fill, smp);
+        if (synced) {   // only a slice of its own is a note here, over a rhythm or not: one hit a step long, on the loop's clock (Sequencer::syncLane)
+            st.on = st.slice > 0;
+            st.smpOwn = -1;
+            st.c.gate = gateOf(kGatePerStep);
+            st.c.micro = 0;
+            st.c.energy = packEnergy(EN_BREAK, EN_PEAK, 1);
+            st.c.cond = COND_ALWAYS;
+        } else if (cut && st.on) {   // the next slice ends this one
+            const int most = (gateLen(st.c.gate) + kGatePerStep - 1) / kGatePerStep;
+            for (int k = 1; k < most && i + k < own.len; ++k) {
+                const StepView next = stepView(g, sel, i + k, f.tp.fill, true);
+                if (next.on && !left(next.c)) { st.c.gate = gateOf(k * kGatePerStep); break; }
+            }
+        }
         if (steps) return st;
         int note = 0;
         const int vel = heard(sel, i, &note);
@@ -135,13 +188,15 @@ struct House {
     }
     // The room is as high as the lane's line needs, an octave at the least, and stays so from bar to bar
     void fit() {
-        constexpr int kOctave = 12, kMost = 2 * kOctave;   // semitones
-        int lo = 0, hi = 0, notes[kMaxChordNotes];
+        constexpr int kOctave = 12;   // semitones
+        if (cut) { rows = cut->count > 8 ? cut->count - 1 : 7; return; }   // count-ok: few slices do not hang far apart
+        const int most = (arps ? 4 : 2) * kOctave;
+        int lo = 0, hi = 0, notes[kMaxArpNotes];
         bool any = false;
         for (int i = 0; i < own.len; ++i) {
             const StepView st = stepOf(i);
             if (!st.on) continue;
-            const int n = notesOf(st, notes);
+            const int n = arps ? stairOf(i, st, notes) : notesOf(i, st, notes);
             for (int k = 0; k < n; ++k) {
                 lo = !any || notes[k] < lo ? notes[k] : lo;
                 hi = !any || notes[k] > hi ? notes[k] : hi;
@@ -149,8 +204,8 @@ struct House {
             }
         }
         low = lo >= -5 && hi <= 7 ? -5 : floorDiv(lo, kOctave) * kOctave;   // count-ok: a line round its root hangs in the middle
-        if (hi - low > kMost) low = lo;
-        rows = clampi(hi - low, kOctave, kMost);
+        if (hi - low > most) low = lo;
+        rows = clampi(hi - low, kOctave, most);
     }
     int middle(int semis, int floor) const { return floor - 7 - (clampi(semis, low, low + rows) - low) * 48 / rows; }   // a lantern's
 
@@ -160,7 +215,7 @@ struct House {
         if (!playing()) return false;
         const float gone = at - (float)i;
         const int gate = gateLen(s.gate);
-        const float held = !steps || gate < kGatePerStep ? 0.7f : (float)gate / kGatePerStep;
+        const float held = arps ? 1.0f : !steps || gate < kGatePerStep ? 0.7f : (float)gate / kGatePerStep;
         return gone >= 0.0f && gone < held && (float)f.hitAgeMs < gone * stepMs(pj, g, sel) + 120.0f && !(steps && left(s));
     }
 
@@ -186,17 +241,85 @@ struct House {
         }
     }
 
+    // An arpeggio climbs in its step: a small lantern a note, on one string from the ceiling
+    void stair(int i, const StepView& st, int x0, int y0, int fl) const {
+        int notes[kMaxArpNotes];
+        const int n = stairOf(i, st, notes), wide = kEach - 2, h = 4 + (st.c.vel > 95), x = x0 + 1 + (st.c.micro + leanOf(pj, own, sel)) * kEach / cap::kTicksPerStep;
+        const bool on = playing() && (int)at == i && sounds(i, st.c);
+        const int now = on ? (int)((at - (float)i) * (float)n) : -1;
+        Paper p{colour(), 0, st.c.vel, st.c.prob, false, false, false, left(st.c)};
+        int low = middle(notes[0], fl);
+        for (int k = 1; k < n; ++k) low = middle(notes[k], fl) > low ? middle(notes[k], fl) : low;
+        put(cv, kCord, x + wide / 2, y0 + 3, 1, low - y0 - 3);
+        for (int k = 0; k < n; ++k) {
+            const int a = k * wide / n, share = (k + 1) * wide / n - a, w = clampi((share * own.arp.gate + 50) / 100, 1, share);
+            p.lit = k == now;
+            if (w > 6) drawPaper(cv, x + a, clampi(middle(notes[k], fl) - h / 2, y0 + 4, fl - h), w, h, p);
+            else put(cv, p.lit ? kHeart : mix(colour(), kRoom, p.faint ? 60 : 140 + st.c.vel * 115 / 127), x + a, clampi(middle(notes[k], fl) - h / 2, y0 + 4, fl - h), w, h);
+        }
+    }
+
+    // The way SLIDE takes into a note: from the height of the one before it
+    void bends(int from, int last, int fl) const {
+        static NoteSlide into[kCols][kMaxChordNotes];   // (not on the stack: 1.1 KB)
+        if (!steps || arps || smp || last <= 0 || !laneSlides(pj, g, sel)) return;
+        for (auto& c : into) for (NoteSlide& s : c) s = NoteSlide{};
+        slidesOf(pj, g, ui.samples(), sel, chordPlace(ui, f.tp), f.tp.fill, f.energy, from, last, into);
+        const float stepLong = stepMs(pj, g, sel);
+        for (int q = 0; q < last; ++q) {
+            const StepView st = stepOf(from + q);
+            int notes[kMaxChordNotes];
+            const int n = st.on ? notesOf(from + q, st, notes) : 0, x = kX + q * kEach + 1 + (st.c.micro + leanOf(pj, own, sel)) * kEach / cap::kTicksPerStep;
+            const int run = clampi(jr((float)slideOn(g, pj, sel, from + q) / stepLong * kEach), 1, 2 * kEach);
+            for (int k = 0; k < n; ++k) {
+                if (!into[q][k].on) continue;
+                const float a = into[q][k].from - (float)own.root, b = (float)notes[k];
+                int was = middle(jr(a), fl);
+                for (int d = 0; d <= run; ++d) {
+                    const int y = middle(jr(a + (b - a) * slidePart((float)d / (float)run)), fl);
+                    put(cv, mix(colour(), kRoom, 190), x + d, y < was ? y : was, 1, (y < was ? was - y : y - was) + 2);
+                    was = y;
+                }
+            }
+        }
+    }
+
+    // SYNC: the loop runs on the song's clock, so where it stands goes by the steps since PLAY, not by the lane's (Sequencer::syncLane); a step with a
+    // slice of its own has a lantern in their place
+    void loop(int from, int last, int fl) const {
+        const int16_t* const slc = &pj.sounds[sel].params[lanePageIndex(PG_SLC) * kParamsPerPage];
+        const int all = kSliceBeats[clampi(slc[SLC_BEATS], 0, kSliceBeatChoices - 1)] * 4;   // count-ok: a beat's steps
+        const float pace = ownRate(own) == PR_HALF ? 2.0f : ownRate(own) == PR_DOUBLE ? 0.5f : 1.0f;   // the song's steps in one of the lane's
+        const int start = playing() ? mod((int)f.tp.gstep - (int)(at * pace), all) : 0;
+        const auto place = [&](int k) { return k < cut->count ? (float)cut->s[k].start * (float)all / (float)cut->frames : (float)all; };
+        for (int k = 0; k < cut->count; ++k) {
+            const float wide = (place(k + 1) - place(k)) / pace;
+            const int plays = slc[SLC_SLICE] > 0 ? (slc[SLC_SLICE] - 1) % cut->count : k;
+            float x = (place(k) - (float)start) / pace - (float)from;
+            while (x + wide <= 0.02f) x += (float)all / pace;   // (one that began in the bar before is still here)
+            for (; x < (float)last; x += (float)all / pace) {
+                const int owner = mod(from + (int)floorf(x + 0.05f), longest());   // a slice cut just before its beat is that beat's
+                if (stepView(g, sel, owner, f.tp.fill, true).slice) continue;
+                const float gone = at - (float)from - x, end = x + wide < (float)last ? x + wide : (float)last;
+                const bool dumb = cut->s[plays].flags & SLICE_MUTED, lit = !dumb && playing() && gone >= 0.0f && gone < wide;
+                const int left = kX + 1 + jr(x * kEach), w = jr((end - x) * kEach) - 2;
+                put(cv, lit ? kHeart : mix(colour(), kRoom, dumb ? 50 : 150), left, middle(plays, fl) - 1, w > 2 ? w : 2, 3);
+            }
+        }
+    }
+
     void lantern(int i, int x0, int y0, int fl) const {
         const StepView st = stepOf(i);
         if (!st.on) return;
+        if (arps) { stair(i, st, x0, y0, fl); return; }
         const StepCore& s = st.c;
         int notes[kMaxChordNotes];
-        const int n = notesOf(st, notes), size = (s.vel > 50) + (s.vel > 95), hits = own.arp.mode ? 1 : ratchet(s), gate = gateLen(s.gate);
+        const int n = notesOf(i, st, notes), size = (s.vel > 50) + (s.vel > 95), hits = cut && !synced && own.arp.mode > 0 ? kArpRates[clampi(own.arp.rate, 0, kArpRateCount - 1)] : ratchet(s), gate = gateLen(s.gate);   // (an arpeggio of one slice strikes it again)
         const bool on = sounds(i, s), longer = gate > kGatePerStep, picked = i == ui.cursor() && playing() && steps;
         const int w = longer ? gate * kEach / kGatePerStep - 3 : hits > 1 ? 12 + (size == 2) : 8 + size + (4 * gate + kGatePerStep / 2) / kGatePerStep;   // (under a step: up to four narrower)
         const int h = n > 1 ? 6 + size : hits > 1 ? 9 + size : 7 + 2 * size;
         const int x = x0 + 1 + (s.micro + leanOf(pj, own, sel)) * kEach / cap::kTicksPerStep + (longer ? 0 : (12 - w) / 2), hang = longer ? 5 : w / 2;
-        const Paper look{colour(), size, s.vel, steps ? s.prob : 0, on, false, picked, steps && left(s)};
+        const Paper look{colour(), size, s.vel, steps ? s.prob : 0, on, false, picked, steps && (left(s) || (cut && sliceMuted(i, st)))};
         const int top = middle(notes[n - 1], fl), foot = middle(notes[0], fl);
         // the string, from the ceiling through every note of it
         put(cv, kCord, x + hang, y0 + 3, 1, foot - y0 - 3);
@@ -222,6 +345,8 @@ struct House {
         }
         if (energyLo(s) != EN_BREAK || energyHi(s) != EN_PEAK)   // the levels it plays at, along its string's hook, the lowest at the left
             for (int e = EN_BREAK; e <= EN_PEAK; ++e) put(cv, e >= energyLo(s) && e <= energyHi(s) ? kSoft : kNo, x + hang - 5 + 3 * e, y0 + 4, 2, 2);
+        if (cut && s.note)   // a slice's PITCH: a tick for each octave begun, over it or under it
+            for (int k = 0; k <= (s.note < 0 ? -s.note : s.note) / 13; ++k) put(cv, kSoft, x + w + 1, s.note > 0 ? top - 1 - 2 * k : top + 1 + 2 * k, 2, 1);   // count-ok: an octave and one
         if (st.nLocks) put(cv, kLock, x + hang + 3, top - h / 2 - 2, 2, 2);
     }
 
@@ -233,21 +358,26 @@ struct House {
         put(cv, kLowRoom, kIn, fl - 20, kInWide, 20);
         put(cv, kJoist, kIn, y0, kInWide, 2);
         put(cv, 0x171230, kIn, y0 + 2, kInWide, 1);
-        if (!f.tp.playing && cur >= 0 && cur < last) put(cv, ui.heldStep() >= 0 ? kHeldCol : kPickedCol, kX + cur * kEach, y0 + 3, kEach - 1, fl - y0 - 3);
+        for (int q = 0; still && q < last; ++q) {
+            const bool down = ui.stepMode().isDown(from + q);
+            if (down || q == cur) put(cv, down ? kHeldCol : kPickedCol, kX + q * kEach, y0 + 3, kEach - 1, fl - y0 - 3);
+        }
         for (int q = 4; q < kCols; q += 4) put(cv, kBeat, kX + q * kEach - 1, y0 + 3, 1, fl - y0 - 3);
-        for (int k = low; k <= low + rows; ++k) if (mod(k, 12) == 0) put(cv, 0x3a2540, kIn, middle(k, fl), kInWide, 1);   // count-ok: a rail at each root
+        for (int k = low; k <= low + rows; ++k) if (mod(k, cut ? 4 : 12) == 0) put(cv, 0x3a2540, kIn, middle(k, fl), kInWide, 1);   // count-ok: a rail at each root, or every four slices
         cv.pushClip(kIn * kPx, (y0 + 3) * kPx, kInWide * kPx, (fl - y0 - 3) * kPx);
         const int back = from >= kCols ? from - kCols : 0;   // (a long note of the bar before still hangs in this one)
-        for (int far = 2; playing() && far > 0; --far)
+        for (int far = 2; playing() && !arps && far > 0; --far)
             for (int i = back; i <= now && i < own.len; ++i) {
                 const StepView st = stepOf(i);
-                if (!st.on || !sounds(i, st.c)) continue;
+                if (!st.on || !sounds(i, st.c) || (cut && sliceMuted(i, st))) continue;
                 int notes[kMaxChordNotes];
-                const int n = notesOf(st, notes), gate = gateLen(st.c.gate), more = gate > kGatePerStep ? (gate - kGatePerStep) * kEach / kGatePerStep / 2 : 0;
+                const int n = notesOf(i, st, notes), gate = gateLen(st.c.gate), more = gate > kGatePerStep ? (gate - kGatePerStep) * kEach / kGatePerStep / 2 : 0;
                 drawLight(cv, kX + (i - from) * kEach + 7 + more, (middle(notes[0], fl) + middle(notes[n - 1], fl)) / 2, more, far * (4 + 5 * st.c.vel / 127) + 3, y0 + 3, fl, far == 2 ? 0x4e2e3a : 0x7a443a);
             }
+        if (synced) loop(from, last, fl);
+        bends(from, last, fl);
         for (int i = back; i < from + kCols && i < own.len; ++i) {
-            if (i < from && i * kGatePerStep + gateLen(stepAt(g, sel, i).gate) <= from * kGatePerStep) continue;
+            if (i < from && i * kGatePerStep + gateLen(stepOf(i).c.gate) <= from * kGatePerStep) continue;
             lantern(i, kX + (i - from) * kEach, y0, fl);
         }
         cv.popClip();
@@ -267,7 +397,7 @@ struct House {
         }
         if (!steps || ui.stepSub()) return;
         for (int q = half; q < half + kKeys && q < last; ++q) {
-            const bool down = ui.heldStep() == from + q;
+            const bool down = ui.stepMode().isDown(from + q);
             put(cv, down ? kWarm : 0x54405a, kX + q * kEach + 1, fl + 2, kEach - 3, 6);
             Str<4> t;
             t.num(q - half + 1);
@@ -322,20 +452,36 @@ struct House {
             }
             const bool big = Canvas::measure(F::kDisplay700_22, t.c_str()) < 118;   // (clear of the moon)
             cv.text(big ? F::kDisplay700_22 : F::kDisplay600_16, kNameX, y * kPx + (big ? 2 : 6), t.c_str(), ui.laneHeard(l) ? kInk : kDim, Align::Right, 0, kNameX - 12);
-            const bool key = !smp && pj.scale > 0 && Harmony::followOf(own, so.role) == Follow::Key;
+            const Follow follow = smp || pj.scale <= 0 ? Follow::Free : Harmony::followOf(own, so.role);
+            const bool key = follow != Follow::Free || (cut && steps);
             if (key) {
                 t.clear();
-                t.add(spelt(pj.key, pj)).ch(' ').add(kScales[pj.scale].name);
+                if (cut) {
+                    t.num(cut->count).add(" SLICES");
+                } else if (follow == Follow::Key) {
+                    t.add(spelt(pj.key, pj)).ch(' ').add(kScales[pj.scale].name);
+                } else {   // the chord it plays now, or starts on
+                    const Progression& pg = g.prog;
+                    const bool borrow = playing() ? (f.tp.chordFlags & kChordBorrow) != 0 : (pg.slots[0].flags & kSlotBorrow) != 0;
+                    Str<12> roman, name;
+                    chordLabels(pj, borrow ? parallelScale(pj.scale) : pj.scale, playing() ? f.tp.chordDegree : pg.slots[0].degree, pg.stack, roman, name);
+                    t.add("CHORD ").add(name.c_str());
+                }
                 cv.text(F::kDisplay600_16, kNameX, y * kPx + 32, t.c_str(), kSoft, Align::Right, 0, kNameX - 12);
             }
             t.clear();
             t.add("BAR ").num(bar + 1).add(" OF ").num((longest() + kCols - 1) / kCols);
             cv.text(F::kDisplay600_16, kNameX, y * kPx + (key ? 56 : 34), t.c_str(), kWarm, Align::Right);
-            if (const int i = ui.cursor(); !playing() && steps && i / kCols == bar && stepOf(i).on) pickedNote(i, y + kOpen - 9, y);
+            if (still && playing()) {
+                t.clear();
+                t.add("MUSIC: BAR ").num((int)at / kCols + 1);
+                cv.text(F::kDisplay600_16, kNameX, y * kPx + (key ? 78 : 56), t.c_str(), kSoft, Align::Right);
+            }
+            if (const int i = ui.cursor(); still && steps && i / kCols == bar && stepOf(i).on) pickedNote(i, y + kOpen - 9, y);
             if (!steps) {
                 const char* const who = own.source == SRC_WORLD ? "A WORLD PLAYS THIS LANE" : own.source == SRC_FOLLOW ? "THIS LANE FOLLOWS ANOTHER" : "A PHRASE PLAYS THIS LANE";
                 t.clear();
-                t.add(who).add(". " "\xE2\x97\x8F KEEPS IT AS STEPS");
+                t.add(who).add(". " GLYPH_KEEP " KEEPS IT AS STEPS");
                 cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + 5) * kPx, t.c_str(), kSoft, Align::Center);
             }
             y += kOpen;
@@ -344,15 +490,19 @@ struct House {
     // The name of the picked step's note, over it, or under it where it hangs high
     void pickedNote(int i, int fl, int y0) const {
         const StepView st = stepOf(i);
-        int notes[kMaxChordNotes];
-        const int n = notesOf(st, notes);
+        int notes[kMaxArpNotes], stairs[kMaxArpNotes];
+        const int n = notesOf(i, st, notes);
+        int hi = notes[n - 1], lo = notes[0];
+        for (int k = arps ? stairOf(i, st, stairs) - 1 : -1; k >= 0; --k) { hi = stairs[k] > hi ? stairs[k] : hi; lo = stairs[k] < lo ? stairs[k] : lo; }
         const uint8_t role = pj.sounds[sel].role;
         Text t;
-        if (smp) t.sgn(st.c.note);
+        if (cut) t.add(st.slice ? "SLICE " : "AUTO ").num(notes[0] + 1);
+        else if (smp) t.sgn(st.c.note);
         else if (const int m = stepPitch(pj, own, role, st.c.note); m >= 0) noteName(t, m, pj);
         else stepDegree(pj, own, role, st.c.note, t);
-        if (st.chord && !smp) { Str<16> c; stepChordName(pj, g, sel, st.c.note, st.chord, c); t.ch(' ').add(c.c_str()); }
-        const int top = middle(notes[n - 1], fl), y = top - y0 < 18 ? middle(notes[0], fl) * kPx + 18 : top * kPx - 44;   // count-ok: room for the word over it
+        if (rootAlone(i, st)) t.add(" ROOT ONLY");
+        else if (st.chord && !smp) { Str<16> c; stepChordName(pj, g, sel, st.c.note, st.chord, c); t.ch(' ').add(c.c_str()); }
+        const int top = middle(hi, fl), under = middle(lo, fl) * kPx + 18, y = top - y0 >= 18 ? top * kPx - 44 : under < fl * kPx - 24 ? under : fl * kPx - 24;   // count-ok: room for the word over it
         const int half = Canvas::measure(F::kMono600_18, t.c_str()) / 2, x = (kX + i % kCols * kEach + 7) * kPx, most = (kIn + kInWide) * kPx - half - 4, least = kIn * kPx + half + 4;
         cv.text(F::kMono600_18, x > most ? most : x < least ? least : x, y, t.c_str(), acc, Align::Center);
     }
@@ -368,9 +518,9 @@ void drawHouse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     static Shown shown;
     House h{cv, ui, f, acc};
     h.at = stepSounding(f.tp, h.own);
-    h.bar = h.playing() ? (int)h.at / kCols : ui.stepPage() / 2;
+    h.bar = ui.stepPage() / 2;   // (it goes with the music: StepMode::follow)
     h.fit();
-    if (shown.lane != h.sel || !h.playing()) shown = {h.sel, h.bar, h.bar, f.nowMs - kTurnMs};
+    if (shown.lane != h.sel || !ui.stepMode().onMusic()) shown = {h.sel, h.bar, h.bar, f.nowMs - kTurnMs};
     else if (shown.bar != h.bar) shown = {h.sel, h.bar, shown.bar, f.nowMs};
     const uint32_t gone = f.nowMs - shown.since;
     h.roof();

@@ -28,6 +28,7 @@
 #include "app/Mint.h"
 #include "app/Model.h"
 #include "app/OldAmp.h"
+#include "app/Harmony.h"
 #include "app/Roles.h"
 #include "engines/ColourParams.h"
 #include "engines/Drum.h"
@@ -5885,6 +5886,129 @@ static void testDeleteSlot() {
     r.info(); r.key(Key::Clear); ok(memcmp(&before, &r.pj->grounds[0], sizeof before) == 0 && r.ui->deleteAsked() == -1, "and on INFO deletes nothing");
 }
 
+// A lane's role is its sound's (app/Roles.h): a sample brings its own, SAVE's ROLE is the lane's too
+static void testLaneRole() {
+    const auto role = [](Rig& r, int l) { return (Role)r.pj->sounds[l].role; };
+    const auto rest = [](Rig& r) { for (int i = 0; i < 6; ++i) { r.sv.now += 60; r.ui->tick(); } };
+    const auto follows = [](Rig& r, int l) { return Harmony::followOf(r.pj->grounds[0].lanes[l], r.pj->sounds[l].role); };
+    constexpr int kBass = 4;
+    // samples: 1 SNARE, 2 and 3 with no role, 4 BASS, in one folder; lane 5 a sampler on the BASS
+    const auto sampler = [&](Rig& r) {
+        r.memory(); r.turn(4, kEmptyRow - r.ui->slot()); r.okLoad();
+        for (int i = 0; i < r.lib->count; ++i) { r.lib->items[i].cat = r.lib->items[1].cat; r.lib->items[i].role = 0; }
+        r.lib->items[1].role = (uint8_t)Role::Snare;
+        r.lib->items[4].role = (uint8_t)Role::Bass;
+        ok(role(r, kBass) == Role::Bass && follows(r, kBass) == Follow::Chord, "EMPTY SONG's lane 5 is a bass, on the chord");
+        r.tap(kBass);
+        r.key(Key::PartK);
+        r.farTurn(3, 1);   // TYPE
+        ok(r.ui->isSamplerPart(kBass) && r.lane(kBass).sample() == 4 && role(r, kBass) == Role::Bass, "TYPE to SAMPLER: a bass still, on the card's bass");
+        rest(r);
+    };
+    {   // OK on SOUNDS
+        Rig r; sampler(r);
+        while (r.ui->browseItem(r.ui->browseIdx()) != 1) r.turn(4, -1);
+        const Project before = *r.pj;
+        r.key(Key::Ok);
+        ok(r.lane(kBass).sample() == 1 && role(r, kBass) == Role::Snare && follows(r, kBass) == Follow::Free, "a snare put on makes the lane a snare: it plays as it is");
+        r.undoes();
+        ok(memcmp(&before, r.pj, sizeof before) == 0, "one UNDO takes back the sample, the role and every Ground's ROOT");
+    }
+    {   // the sample knob on HOME: the role comes once it rests
+        Rig r; sampler(r);
+        r.home();
+        for (Ground& g : r.pj->grounds) g.lanes[kBass].root = 43;   // set by hand
+        rest(r);
+        const Project before = *r.pj;
+        r.turn(4, -1); r.turn(4, -1); r.turn(4, -1);
+        ok(r.lane(kBass).sample() == 1 && role(r, kBass) == Role::Bass, "while the knob turns the lane's role stays");
+        r.turn(4, 1); r.turn(4, 1); r.turn(4, 1);
+        rest(r);
+        ok(memcmp(&before, r.pj, sizeof before) == 0, "past a snare and back: nothing has moved, ROOT neither");
+    }
+    {
+        Rig r; sampler(r);
+        r.home();
+        const Project before = *r.pj;
+        for (int i = 0; i < 3; ++i) r.turn(4, -1);
+        rest(r);
+        ok(role(r, kBass) == Role::Snare, "at rest on the snare, a snare");
+        r.undoes(); rest(r);
+        ok(memcmp(&before, r.pj, sizeof before) == 0, "one UNDO takes back the turn, the role and every Ground's ROOT");
+        // TEMP: the sample goes home, and no role comes of it
+        r.ui->keyDown(Key::StepK); r.turn(4, -1); r.turn(4, -1); r.turn(4, -1); rest(r);
+        ok(r.lane(kBass).sample() == 1 && role(r, kBass) == Role::Bass, "under TEMP the role waits");
+        r.ui->keyUp(Key::StepK); rest(r);
+        ok(r.lane(kBass).sample() == 4 && role(r, kBass) == Role::Bass, "let go: the bass is back, a bass");
+    }
+    {   // a sample with no role
+        Rig r; sampler(r);
+        r.home();
+        r.turn(4, -1); rest(r);
+        ok(r.lane(kBass).sample() == 3 && role(r, kBass) == Role::None && follows(r, kBass) == Follow::Free, "one with no role on a bass lane plays as recorded");
+        r.pj->sounds[kBass].role = (uint8_t)Role::Bass;   // a hand says it is a bass
+        r.turn(4, -1); rest(r);
+        ok(r.lane(kBass).sample() == 2 && role(r, kBass) == Role::Bass, "another with none keeps the role a hand gave");
+        r.turn(4, -1); rest(r); r.turn(4, 1); rest(r);
+        ok(r.lane(kBass).sample() == 2 && role(r, kBass) == Role::Snare, "on a drum lane one with no role leaves it a drum");
+    }
+    {   // a card with no sample for the lane's role
+        Rig r;
+        for (int i = 0; i < r.lib->count; ++i) r.lib->items[i].role = 0;
+        r.pj->sounds[0].role = (uint8_t)Role::Lead;
+        static_cast<Panel&>(*r.ui).switchEngine(0, true);
+        ok(role(r, 0) == Role::None, "a lead lane made a sampler on a card with no lead has no role");
+        r.pj->sounds[1].role = (uint8_t)Role::Snare;
+        static_cast<Panel&>(*r.ui).switchEngine(1, true);
+        ok(role(r, 1) == Role::Snare, "a drum lane stays its drum");
+    }
+    {   // LANE ROLE, the lane's own, beside ROLE, which narrows the list
+        Rig r; sampler(r);
+        const Project before = *r.pj;
+        const int row = r.ui->browseIdx(), rows = r.ui->browseCount();
+        ok(r.label(0) == "ROLE" && r.label(7) == "LANE ROLE" && r.val(7) == "BASS", "SOUNDS on a sampler lane shows the lane's role: " + r.labels(4) + " " + r.val(7));
+        r.turn(7, 1);
+        ok(role(r, kBass) == Role::Chord && r.val(7) == "CHORD" && r.lane(kBass).sample() == 4 && r.ui->browseIdx() == row && r.ui->browseCount() == rows, "its knob changes it, not the sample or the list");
+        r.undoes();
+        ok(memcmp(&before, r.pj, sizeof before) == 0, "UNDO takes it back");
+        r.turn(7, -30);
+        ok(role(r, kBass) == Role::None && r.val(7) == "NONE" && follows(r, kBass) == Follow::Free, "down to NONE");
+        r.turn(7, 30);
+        ok(role(r, kBass) == Role::Pad && r.val(7) == "PAD" && follows(r, kBass) == Follow::Chord, "up to PAD");
+        r.ui->keyDown(Key::StepK); r.turn(7, -1); r.ui->keyUp(Key::StepK); rest(r);
+        ok(role(r, kBass) == Role::Lead, "a choice under TEMP stays, as a MODEL's does");
+    }
+    {   // a take
+        Rig r; sampler(r);
+        r.sv.recOn = true;
+        r.shiftKey(Key::Rec);
+        r.key(Key::Rec);
+        r.sv.recNow.state = REC_TAKING;
+        r.sv.now += 100; r.ui->tick();
+        r.key(Key::Rec);
+        r.lib->items[r.sv.recNext].role = 0;
+        r.key(Key::Ok);
+        ok(r.lane(kBass).sample() == r.sv.recNext && role(r, kBass) == Role::None, "a take put on a bass lane plays as recorded");
+    }
+    {   // SAVE
+        DirPresets& dp = shippedPresets();
+        presetsOpen(dp);
+        Rig r;
+        r.memory(); r.turn(4, kEmptyRow - r.ui->slot()); r.okLoad();
+        constexpr int kLead = 7;
+        ok(role(r, kLead) == Role::Lead, "EMPTY SONG's lane 8 is a lead");
+        r.tap(kLead);
+        r.soundKey(Key::Flt1);
+        r.shiftKey(Key::Ok);
+        ok(r.ui->mode() == Mode::Save && r.val(2) == "LEAD", "SAVE opens on the lane's role: " + r.val(2));
+        const uint8_t root = r.pj->grounds[0].lanes[kLead].root;
+        r.turn(2, 1);
+        r.key(Key::Ok);
+        ok(has(r.toast(), "SAVED") && role(r, kLead) == Role::Pad && follows(r, kLead) == Follow::Chord, "the ROLE saved is the lane's: " + r.toast());
+        ok(r.pj->grounds[0].lanes[kLead].root == root, "and its octave stays where the ear set it");
+    }
+}
+
 static void testSavePreset() {
     namespace pr = engines::prism;
     DirPresets& dp = shippedPresets();
@@ -8923,6 +9047,7 @@ int main() {
     testShedFloor();
     testPresetFx();
     testSavePreset();
+    testLaneRole();
     testParts();
     testSlices();
     testLoops();

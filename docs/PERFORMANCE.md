@@ -160,8 +160,7 @@ picture of a page took what was estimated (0.99 of it at the middle), and up to 
 ## Flash: what the free part is for
 
 What lies above the floor is all there is to spend, and the floor is not a store for features: it keeps a card build linking, and that build is the real limit (the table).
-A session's code takes 11.5 KB today and 13 KB with every place and sound of card K14 in (counted), so 14 KB is the lowest floor that keeps its promise; the 4 KB above that are for
-an option that waits for its card. There is
+A session's code and tables take 15.1 KB, and 16.9 KB with every place and sound of card K14 in (counted), so 18 KB is the lowest floor that keeps its promise. There is
 one copy of nearly everything (256 B of identical functions, counted), and the built-in songs, kits and texts are only 28 KB packed, so neither is a way out. What is left
 costs load. Bytes are counted, load is modelled over the 33 songs of `tools/board_cost.py`, in points of a block; *cold* is the same with an empty instruction cache at every
 block (`--cold`), and the board lies between the two (1be0264c; the last row fa6d2847; the first counts the constants behind the code as read from SDRAM too, the second does not yet, so it is a little low):

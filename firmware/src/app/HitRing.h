@@ -57,6 +57,14 @@ class HitRing {
         h.step = (uint8_t)step;
         ++n_[lane];
     }
+#if DBOY_RIDE
+    // The lane plays the line at `t` again: what it had from there on, `most` hits (up to kSpare), was not to be. How many it had
+    int again(int lane, core::Tick t, int most) {
+        int k = 0;
+        while (k < most && !held(lane) && n_[lane] && ringTick(hits_[lane][(n_[lane] - 1) & (cap::kHitRing - 1)]) >= (t & kRingTickMask)) { --n_[lane]; ++k; }
+        return k;
+    }
+#endif
     // The step just read: steps since PLAY, and its place in the Ground then playing. What was heard ends with it.
     void mark(int32_t gstep, int pos, int ground = 0) {
         if (ground != ground_) { ground_ = (uint8_t)ground; since_ = gstep; }
@@ -111,14 +119,23 @@ class HitRing {
     int lastPos() const { return lastPos_; }
     // How many steps Ground `ground` has played on end, up to the one just read: under its length, some of it has not been heard.
     int32_t heard(int ground) const { return lastStep_ >= 0 && ground == ground_ ? lastStep_ - since_ + 1 : 0; }
-    int count(int lane) const { return n_[lane] < (uint32_t)cap::kHitRing ? (int)n_[lane] : cap::kHitRing; }
+    int count(int lane) const { return n_[lane] < (uint32_t)kKept ? (int)n_[lane] : kKept; }
     // Hit k of the lane's kept ones, oldest first (k < count).
     const RingHit& at(int lane, int k) const {
         const uint32_t first = n_[lane] - (uint32_t)count(lane);
         return hits_[lane][(first + (uint32_t)k) & (cap::kHitRing - 1)];
     }
 
+#if DBOY_RIDE
+    static constexpr int kSpare = 4;   // hits that may be taken back (again), each written over one of the oldest: count() is that many short, for every lane
+#endif
+
    private:
+#if DBOY_RIDE
+    static constexpr int kKept = cap::kHitRing - kSpare;
+#else
+    static constexpr int kKept = cap::kHitRing;
+#endif
     struct Hold { int32_t from = 0; uint8_t bars = 0, mischief = 0; };   // bars 0: not held
     static uint32_t mix(uint32_t x) { x ^= x >> 16; x *= 0x85EBCA6Bu; x ^= x >> 13; x *= 0xC2B2AE35u; return x ^ x >> 16; }
     int lowerBound(int lane, int32_t s) const {   // the first kept hit from which none on step `s` is missed

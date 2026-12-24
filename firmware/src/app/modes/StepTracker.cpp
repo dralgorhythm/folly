@@ -32,6 +32,10 @@ void StepMode::fix() {
     if (!trackerOn()) {   // left the view, by any way there is
         close();
         if (p_.ps.held.tracker) p_.ps.held.off();   // (elsewhere its key would tap a step on letting go)
+#if DBOY_HOUSE
+        keep();
+        if (house()) p_.ps.closeLock();   // (a step's lock is open on the pages it is turned on, never here)
+#endif
         return;
     }
     const LaneHead& l = p_.lane();

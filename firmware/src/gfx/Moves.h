@@ -24,6 +24,7 @@ struct Moves {
     float heard = 0.0f;     // 0..1: up while a note sounds, down after it: no light goes on or out at once
     uint32_t past[kPast] = {kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo};   // ms since the lane's last hits, the newest first
     Act quick, slow;
+    float stroke = 0.0f;    // -1..1: a bow's way over the string. Each note turns it round, it goes on for as long as the note sounds, ever slower, and it lies still in a rest
     // The clocks as they were when runMs last passed a multiple of `ms`: what is wide and slow goes by these, so it is drawn again only that often.
     Moves every(uint32_t ms) const {
         Moves m = *this;
@@ -67,8 +68,9 @@ public:
 private:
     struct Began { uint32_t at = 0, n = 0; } quick_, slow_;
     uint32_t hits_[Moves::kPast] = {}, runMs_ = 0, part_ = 0, seen_ = 0, soundedAt_ = 0;
+    float stroke_ = 0.0f, speed_ = 0.0f;   // where the bow is, and how fast and which way it goes, -1..1
     int16_t pace_ = 0, heard_ = 0;   // 0 to all of it: how fast runMs runs, how much of a note is heard
-    int8_t lane_ = -1;
+    int8_t lane_ = -1, way_ = 1;     // way_: which way the note's stroke goes
 };
 
 }  // namespace gfx
