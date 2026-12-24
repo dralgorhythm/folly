@@ -3,8 +3,8 @@
 #   tools/check_all.sh           all of it
 #   tools/check_all.sh --quick   the host tests and the preset files only (a few minutes; ctest runs one test per core)
 #   tools/check_all.sh --text    only what reads files and needs nothing built: seconds (tools/merge_pr.py runs it on the tree a merge would make)
-#   tools/check_all.sh --part tests|content|audio|sounds   one of the parts of --quick, as CI runs them side by side (tools/test_part.py says what is in each).
-#                                audio and sounds share the measuring of every sound; --part measure is both their shares and no test (warm-sounds.yml)
+#   tools/check_all.sh --part tests|content   one of the parts of --quick, as CI runs them side by side (tools/test_part.py says what is in each).
+#                                content measures every sound too, unless SOUNDS=false; --part measure is that and no test (warm-sounds.yml)
 #   --allow-skip                 a full run passes with a step skipped for a missing toolchain or source (without it, a skip fails the run)
 set -u
 cd "$(dirname "$0")/.."
@@ -14,7 +14,7 @@ while [ $# -gt 0 ]; do
     case "$a" in
         --quick) quick=1 ;;
         --text) quick=1; text=1 ;;
-        --part) quick=1; part=${1:-}; shift; case "$part" in tests|content|audio|sounds|measure) ;; *) echo "--part tests, content, audio, sounds or measure, not '$part'"; exit 2 ;; esac ;;
+        --part) quick=1; part=${1:-}; shift; case "$part" in tests|content|measure) ;; *) echo "--part tests, content or measure, not '$part'"; exit 2 ;; esac ;;
         --allow-skip) allow_skip=1 ;;
         *) echo "unknown option: $a (--quick, --text, --part, --allow-skip)"; exit 2 ;;
     esac
@@ -61,15 +61,9 @@ measure_places() {
     runf "card_kits:|FAILED|kept answers" python3 tools/card_kits.py check   # the card's kits: the data, each sound's level
 }
 measure_sounds() { measure_presets; measure_places; [ -n "${GITHUB_ACTIONS:-}" ] || python3 tools/kept.py clean; }
-if [ "$part" = sounds ]; then step "the sounds, measured"; measure_places; finish; fi
 if [ "$part" = measure ]; then step "the sounds, measured"; measure_sounds; finish; fi
 runf "tests passed|tests failed|Failed|FAIL|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
 [ "$part" = tests ] && finish   # the content job does the rest
-if [ "$part" = audio ]; then
-    step "the sounds, measured"
-    if [ "${SOUNDS:-true}" = true ]; then measure_presets; else echo "no sound changed, and main's were measured"; fi   # (ci.yml says)
-    finish
-fi
 
 step "the page's reading of wb_state (web/www/web-state.js is what web/src/WebState.def makes)"
 tmp=$(mktemp -d)
@@ -94,12 +88,13 @@ sounds_changed() {
     local base; base=$(git merge-base origin/main HEAD 2>/dev/null) ||
         { git rev-parse -q --verify HEAD^2 >/dev/null && base=$(git rev-parse -q --verify HEAD^1); } || return 0   # CI's checkout of a PR: main with the PR merged in
     [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD && return 0
-    git diff --name-only "$base" | python3 tools/ci_changes.py --sounds   # the rule that gives CI its sounds job
+    git diff --name-only "$base" | python3 tools/ci_changes.py --sounds   # the rule that says whether CI measures
 }
 
 step "the sounds (content/engines, content/kits, content/packs: the data against the engines, the files it bakes, each one's level and place)"
 if [ $text = 1 ]; then echo "left out: they measure"
-elif [ "$part" = content ]; then echo "left to --part audio and sounds"
+elif [ "$part" = content ]; then   # (ci.yml says)
+    if [ "${SOUNDS:-true}" = true ]; then measure_sounds; else echo "no sound changed, and main's were measured"; fi
 elif sounds_changed; then measure_sounds
 else echo "no sound changed since main: main checked them"; fi
 

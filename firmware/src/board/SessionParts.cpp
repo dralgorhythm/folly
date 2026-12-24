@@ -350,7 +350,22 @@ void depot(Panel& p, const char* name) {
     if (p.ui.face() != slot) tap(p.ui, app::Key::Right);   // (it opens on the slot the lane rides, where it does)
 #endif
 }
-#define DBOY_DEPOT(name) {name ", DEPOT", 24, [](Panel& p) { depot(p, name); }}, {name ", DEPOT TURNED", 24, play, turnDepot, 50}
+// ... and a player's hands on it: CUT at 1/32, two doors held and a third in and out, FILL over the last third: the most lines a World can ask for
+constexpr int kDoorSecs = 30, kDoorA = 0, kDoorB = 1, kDoorC = 4, kCutKnob = 2;   // count-ok: doors, and CUT's place on the page
+void doorsDown(Panel& p) {
+    play(p);
+    for (int i = 0; i < kSweep; ++i) p.ui.turn(kCutKnob, 1);
+    p.ui.layerDown(kDoorA);
+    p.ui.layerDown(kDoorB);
+}
+void doors(Panel& p, int n) {   // every second
+    if (n < kDoorSecs - 2) { if (n % 2) p.ui.layerDown(kDoorC); else p.ui.layerUp(kDoorC); }
+    if (n == kDoorSecs * 2 / 3) p.ui.keyDown(app::Key::Fill);
+    if (n != kDoorSecs - 2) return;
+    p.ui.keyUp(app::Key::Fill);
+    for (const int door : {kDoorA, kDoorB, kDoorC}) p.ui.layerUp(door);
+}
+#define DBOY_DEPOT(name) {name ", DEPOT", 24, [](Panel& p) { depot(p, name); }}, {name ", DEPOT TURNED", 24, play, turnDepot, 50}, {name ", DOORS HELD", kDoorSecs, doorsDown, doors, 1000}
 constexpr Part kNewWorld[] = {DBOY_DEPOT("VENDING MACHINE"), DBOY_DEPOT("RUSH HOUR")};
 // ... and BOW beside STRING's PIPE, the dearest engine of its kind: every synth lane of the full mix on one preset. (A build without BOW leaves them on STRING)
 void allOn(Panel& p, core::UnitId id, const char* preset) {
