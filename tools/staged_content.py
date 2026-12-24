@@ -8,14 +8,15 @@ content/staged/<name>/set.json, so that a build without the option, its tests an
                                                  each preset's place, LOUD and level measured again. Needs CARD_KIT and PRESET_LAB from a host build with
                                                  the options on: cmake -S tests -B DIR -DDBOY_BOW=ON
 
-A set: `presets`, `kits`, `cards` and `phrases` as the content files write them, and `places` (tools/sound_places.py). Its ids are its own for good: if
-another change took one first, this tool says so, and the set takes the next free one. When the option goes on for everyone, the rows move to the
+A set: `kits`, `cards` and `phrases` as the content files write them, and, when it has any, `presets` and their `places` (tools/sound_places.py). Its ids are
+its own for good: if another change took one first, this tool says so, and the set takes the next free one. Only a Starter card's is its place in the deck:
+it is written as it is with the sets before it in, and moves up in a build that leaves one of those out. When the option goes on for everyone, the rows move to the
 content files, the generators run, and the folder goes."""
 import json, os, sys, tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
-import deck, phrases, starters  # noqa: E402
+import deck, phrases, registry, starters  # noqa: E402
 
 STAGED = os.path.join(REPO, "content", "staged")
 
@@ -24,13 +25,27 @@ def sets(names):
     return {n: json.load(open(os.path.join(STAGED, n, "set.json"))) for n in names}
 
 
+def in_order(cards, more):
+    """The set's Starters after `cards`, each with the id and the key of its place there; what the set says of them follows."""
+    for c in more.get("cards", []):
+        was, now = c["key"], "S%02d" % (cards["suits"]["starter"] + 1)
+        for row in more.get("kits", []) + more.get("phrases", []):
+            for field in ("starter", "for"):
+                if row.get(field) == was:
+                    row[field] = now
+        c["id"], c["key"] = len(cards["cards"]) + 1, now
+        cards["cards"].append(c)
+        cards["suits"]["starter"] += 1
+
+
 def merged(names, tmp):
     """The content files with these sets' rows after their own, written to `tmp`; every tool imported here reads them there. ([findings], deck, phrases)"""
-    more = sets(names).values()
+    more, options = sets(names).values(), ["DBOY_" + n.upper() for n in names]
+    for tool in (deck, starters):
+        tool.WORLDS.update((w.name, w) for w in registry.worlds() if w.staged in options)
     cards, kits, tunes = (json.load(open(f)) for f in (starters.DECK, starters.CARD_KITS, phrases.DATA))
     for s in more:
-        cards["cards"] += s.get("cards", [])
-        cards["suits"]["starter"] += len(s.get("cards", []))
+        in_order(cards, s)
         kits["kits"] += s.get("kits", [])
         tunes["phrases"] += s.get("phrases", [])
     for name, data in (("cards.json", cards), ("card.json", kits), ("phrases.json", tunes)):
@@ -57,41 +72,56 @@ def tables(out, names, tmp):
     return []
 
 
-def files(names, tmp):
-    import card_kits, engine_presets, phrase_level, prs, sound_places
-    merged(names, tmp)
+def fresh(folder, sub, end):
+    """The folder of a set's own files, without the ones an earlier run wrote."""
+    d = os.path.join(folder, sub)
+    os.makedirs(d, exist_ok=True)
+    for f in os.listdir(d):
+        if f.endswith(end):
+            os.remove(os.path.join(d, f))
+    return d
+
+
+def preset_files(s, folder, tmp):
+    import engine_presets, phrase_level, prs, sound_places
     engs, colour = engine_presets.engines()
+    presets, errs = s["presets"], []
+    base = json.load(open(engine_presets.DATA))
+    base["presets"] += presets
+    engine_presets.DATA = os.path.join(tmp, "presets.json")
+    json.dump(base, open(engine_presets.DATA, "w"))
+    errs += engine_presets.check_data(base, engs, colour)
+    if errs:
+        return errs
+    own = {str(p["id"]): engine_presets.record(p, engs, colour) for p in presets}
+    level = engine_presets.song_levels(own)
+    heard = [dict(engine_presets.bench_sound(r), tag=t) for t, r in own.items()]
+    at, loud = phrase_level.places(heard), phrase_level.loud(heard)
+    out = fresh(folder, "PRESETS", ".PRS")
+    for p in presets:
+        t = str(p["id"])
+        now, off = [*at[t], loud[t][0]], level[t] - base["targets"][p["role"]]
+        if abs(off) > 1 or now != s["places"].get(t):
+            errs.append("%s %s: %.1f dB off its role's level, place and LOUD %s, measured %s" % (t, p["name"], off, s["places"].get(t), now))
+        with open(os.path.join(out, engine_presets.file_of(p)), "wb") as f:
+            f.write(sound_places.placed(prs.encode_v2(own[t]), s["places"]))
+    return errs
+
+
+def files(names, tmp):
+    import card_kits
+    merged(names, tmp)
     errs = []
     for name, s in sets(names).items():
-        presets, folder = s["presets"], os.path.join(STAGED, name)
-        base = json.load(open(engine_presets.DATA))
-        base["presets"] += presets
-        engine_presets.DATA = os.path.join(tmp, "presets.json")
-        json.dump(base, open(engine_presets.DATA, "w"))
-        errs += engine_presets.check_data(base, engs, colour)
+        folder = os.path.join(STAGED, name)
+        errs += preset_files(s, folder, tmp) if s.get("presets") else []
         if errs:
             return errs
-        own = {str(p["id"]): engine_presets.record(p, engs, colour) for p in presets}
-        level = engine_presets.song_levels(own)
-        heard = [dict(engine_presets.bench_sound(r), tag=t) for t, r in own.items()]
-        at, loud = phrase_level.places(heard), phrase_level.loud(heard)
-        for p in presets:
-            t = str(p["id"])
-            now, off = [*at[t], loud[t][0]], level[t] - base["targets"][p["role"]]
-            if abs(off) > 1 or now != s["places"].get(t):
-                errs.append("%s %s: %.1f dB off its role's level, place and LOUD %s, measured %s" % (t, p["name"], off, s["places"].get(t), now))
-        for sub, end in (("PRESETS", ".PRS"), ("KITS", ".KIT")):
-            os.makedirs(os.path.join(folder, sub), exist_ok=True)
-            for f in os.listdir(os.path.join(folder, sub)):
-                if f.endswith(end):
-                    os.remove(os.path.join(folder, sub, f))
-        for p in presets:
-            with open(os.path.join(folder, "PRESETS", engine_presets.file_of(p)), "wb") as f:
-                f.write(sound_places.placed(prs.encode_v2(own[str(p["id"])]), s["places"]))
         card_kits.DATA = starters.CARD_KITS
         everything, src = json.load(open(card_kits.DATA)), card_kits.Source()
         errs += card_kits.check_data(everything, src)
-        card_kits.write({"kits": s["kits"]}, src, os.path.join(folder, "KITS"), errs)
+        own = [k["name"] for k in s["kits"]]
+        card_kits.write({"kits": [k for k in everything["kits"] if k["name"] in own]}, src, fresh(folder, "KITS", ".KIT"), errs)
     return errs
 
 
