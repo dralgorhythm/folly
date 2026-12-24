@@ -1,12 +1,9 @@
-# Warm the compile caches the moment main moves. A PR's T1, T2 and T3 restore the newest ccache-host-/ccache-arm-/ccache-web- entry, which only main
-# may write. ci.yml's main run queues behind the batch (up to ~15 min), so a PR that starts after a merge used to miss on every file
-# the merged PRs touched: 11 of 16 PR runs on 2026-12-21 restored a cache older than their main, costing 2-6 minutes each.
-# Build only, no tests (ci.yml judges main). Of each job one runs and the newest push waits, so a slow job holds up only itself.
+# Warm the compile caches. A PR's T1, T2 and T3 restore the newest ccache-host-/ccache-arm-/ccache-web- entry, which only main may write.
+# Build only, no tests (ci.yml judges main). tools/merge_pr.py starts it, at most every half hour and only when something compiled here changed (EVERY):
+# on each push it was a fifth of CI's minutes, and a PR one merge behind pays about 5 (2026-12-24). Of each job one runs and the newest waits.
 name: warm caches
 on:
-  push:
-    branches: [main]
-    paths: ["firmware/**", "tests/**", "tools/**.cpp", "web/**.cpp", "web/**.h", web/CMakeLists.txt, tools/ci_apt.sh, tools/ci_emsdk.sh, .github/workflows/warm.yml]   # nothing else is compiled into these caches
+  workflow_dispatch:
 permissions:
   contents: read
 env:

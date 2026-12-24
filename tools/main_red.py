@@ -10,8 +10,10 @@ the range that changed one of those tiers' inputs (tools/ci_changes.py, the same
                    count, so a flake (a T4 site test reverted the innocent #464) ends in a green main, not a revert.
   one suspect      (confirm run) git revert it on main, tell its PR, and start CI on main (a push by the Actions token starts no workflow)
   none or several  open (or add to) the "main is red" issue with the run and the suspects; a fix merges with merge_pr.py --fix
-  batches          main keeps one pending run: a push that lands while the confirm run waits replaces it, and that push's own
-                   red run starts a new confirm. It converges because merge_pr.py refuses merges while main is red.
+  main moved       the confirm run tests main as it is by then, and its range reaches that far
+  batches          main keeps one pending run: one started while the confirm run waits replaces it, and its own red starts a new
+                   confirm. It converges because merge_pr.py refuses merges while main is red.
+  still red        the hourly run of a main that failed twice as it stands says nothing new, so it starts nothing
   runner died      (shutdown signal, cancelled step) start CI on main again instead of blaming a PR; twice in a row is an issue
                    (exit code 143 is any SIGTERM, so a step killed by its own time limit also gets that one free run)
 """
@@ -71,6 +73,11 @@ def last_green(head):
         if r["event"] != "pull_request" and subprocess.run(["git", "merge-base", "--is-ancestor", r["head_sha"], head]).returncode == 0:
             return r["head_sha"]
     return None
+
+
+def judged(runs, this):
+    """Did two earlier runs of this same commit fail (the first red and its confirm run)?"""
+    return sum(r["id"] < this and r["event"] != "pull_request" and r["conclusion"] == "failure" for r in runs) >= 2
 
 
 def suspects(green, head, tiers):
@@ -133,8 +140,8 @@ def main(argv):
                          "what the newest tests hold (tools/run_tests.py stops one at 2 GB and names it). Owner: the integrator thread.")
         print("the runner died: starting CI on main again"); return dispatch("infra")
     if not confirm:
-        if git("rev-parse", "origin/main") != head:
-            print("main moved since this run: its own run will judge the newer commits")   # (and the range it covers includes this one)
+        if judged(gh(f"repos/{REPO}/actions/workflows/ci.yml/runs?branch=main&head_sha={head}&per_page=50")["workflow_runs"], int(argv[0])):
+            print("this commit failed twice before: its revert or its issue is there already")
             return
         print(f"red in {', '.join(sorted(tiers))}: confirming with a second run before naming a PR")
         return dispatch(",".join(sorted(tiers)))
