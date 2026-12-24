@@ -72,8 +72,8 @@ def cello(s):
     x, y = at(-1.6, 101.5); s.m(s.ell(x, y, 4.4, 4.4), WOOD); s.m(s.ell(x + .5, y, 1.2, 1.2), C.LIT); s.m(m & ~np.roll(m, -1, 1), C.LIT)
     for side in (-1, 1): limb(s, [at(side * x, y) for x, y in ((8, 22), (6.5, 25), (8, 29), (9.5, 33), (8, 35))], [1.8, 1, 1, 1, 1.8], C.SHADE)   # its f-holes
     limb(s, [at(-5, 25), at(5, 25)], [1.4, 1.4], C.LIT)
-# her, from people.py's cellist, in parts that the page puts together: the seat with her lap, from the hip up in three leans, the bow arm in nine places and
-# one at a pipe, the finger arm in five heights, and her face when she looks up. Turned to the cello, the lamp on her right. A jumper is in the keys: LANE and LIT
+# her, from people.py's cellist, in parts that the page puts together: the seat with her lap, from the hip up in three leans, the bow arm in eight places,
+# the finger arm at three heights, both arms at a pipe by its angle, the far hand in her lap, and her face when she looks up. Turned to the cello, the lamp on her right. A jumper is in the keys: LANE and LIT
 YAW, PITCH, LEANS = .95, .06, (0, .15, .30)
 SEE = people.Rx(PITCH) @ people.Ry(YAW)
 HIP, NEAR, FAR = (0, 30, -6), (-10, 56.5, -2), (10, 56.5, -2)
@@ -81,12 +81,26 @@ ON = {n: q for names, q in (('teal0 teal1', C.SHADE), ('teal2', C.LANE), ('teal3
       ('skin0 skin1 blush mouth', SKIN1), ('skin2 skin3', SKIN), ('wood0 wood1 boot0 boot1', WOOD), ('wood2 boot2', FUR), ('wood3 boot3', PALE), ('lash', DARK)) for n in names.split()}
 def seen(b): return people.view(b, 160, 170, (75, 160), 1., YAW, people.RIGHT, PITCH)
 def upper(lean, up=False):
-    b = people.Body(); b.push((SEE.T @ people.Rz(-lean) @ SEE).astype(np.float32), HIP); people.cellist_back(b); b.push(people.Rx(.10), (0, 66, 0)); people.cellist_head(b, not up); return seen(b)
+    b = people.Body(); b.push((SEE.T @ people.Rz(-lean) @ SEE).astype(np.float32), HIP); people.cellist_back(b); b.push(people.Rx(.10), (0, 66, 0)); people.cellist_head(b, not up); a = seen(b)
+    ys = np.nonzero(np.isin(a, ['teal0', 'teal1', 'teal2', 'teal3']).any(1))[0]   # her back is one dark plane, wider toward the seat: with holes of light in it, it falls apart under an arm
+    for y in ys:
+        on = np.nonzero(np.char.startswith(a[y].astype(str), 'teal'))[0]; dark = round(len(on) * (.26 + .34 * (y - ys[0]) / len(ys)))
+        for n, x in enumerate(on): a[y, x] = 'teal1' if n < dark else a[y, x] if a[y, x] == 'teal3' else 'teal2'
+    return a
 def seat(): b = people.Body(); people.cellist_seat(b, 9); return seen(b)
 def reach(near, dx, dy):   # an arm, the hand `dx` to the right of the shoulder and `dy` over it, as the page has them
     b = people.Body(); sh = NEAR if near else FAR; x, y, z = SEE @ people.V(*sh); hand = tuple(people.V(x + dx, y + dy, z + (6 if near else 2)) @ SEE)
     pole = tuple(people.V(*((-.35, -1, .25) if near else (-.1, -1, .1))) @ SEE); people.arm(b, sh, hand, 22, 20 if near else 21, pole, 'teal', (5.4, 4.8, 4.4), 'skin', 3.8); return seen(b)
-BOWS, PIPE, STOPS = [(17 + 2.25 * k, -29) for k in range(-4, 5)], (17, 4), [(24 - .29 * y, y) for y in (-6, 4, 14, 24, 34)]
+BOWS, STOPS = [(17 + 18 / 7 * k - 9, -29) for k in range(8)], [(24 - .29 * y, y) for y in (14, 24, 34)]
+MOUTH, NEARS, FARS, LAP = (16.6, 14.2), (-.13, .15, .5, .85), (-.08, .42, .90), (12, -30)   # her mouth from the near shoulder; the pipe's angles, down from level, that arms are painted for; the far hand in her lap
+def drawn_back(a):   # a bow arm pulled back crosses the coat in the coat's own tone: a dark plane from the armpit to the elbow tells them apart
+    last = 10 ** 6
+    for y in range(np.nonzero((a != '').any(1))[0][0] + 5, len(a)):
+        on = np.nonzero(a[y] != '')[0]
+        if on[-1] > last: return a
+        last = on[-1]; a[y, on[-3:]] = 'teal1'
+    return a
+def pipe(near, a): x, y = MOUTH if near else (MOUTH[0] - 11.7, MOUTH[1] + 1); far = 21 if near else 12; return x + far * math.cos(a), y - far * math.sin(a)   # each hand's own distance from the mouth: her left, the far one, is next to it
 def her(s):   # each part's window, and where in it its joint and its hand are
     place = lambda p: (75 + p[0], 160 - p[1]); told = {}
     hip = place(SEE @ people.V(*HIP))
@@ -97,9 +111,13 @@ def her(s):   # each part's window, and where in it its joint and its hand are
     x = 200
     for k, a in enumerate(LEANS): x += lay(f'lean {k}', upper(a), x, 1, hip)
     x = 1
-    for k, (dx, dy) in enumerate(BOWS): q = place(SEE @ people.V(*NEAR)); x += lay(f'bow {k}', reach(True, dx, dy), x, 139, q, (q[0] + dx, q[1] - dy))
-    q = place(SEE @ people.V(*NEAR)); lay('pipe', reach(True, *PIPE), 234, 102, q, (q[0] + PIPE[0], q[1] - PIPE[1]))
-    for k, (dx, dy) in enumerate(STOPS): q = place(SEE @ people.V(*FAR)); lay(f'stop {k}', reach(False, dx, dy), *((200, 71), (236, 71), (269, 71), (200, 102), (278, 102))[k], q, (q[0] + dx, q[1] - dy))
+    for k, (dx, dy) in enumerate(BOWS): q = place(SEE @ people.V(*NEAR)); x += lay(f'bow {k}', drawn_back(reach(True, dx, dy)) if k < 3 else reach(True, dx, dy), x, 139, q, (q[0] + dx, q[1] - dy))
+    q, r = place(SEE @ people.V(*NEAR)), place(SEE @ people.V(*FAR))
+    def arm(name, near, to, x, y): j = q if near else r; lay(name, reach(near, *to), x, y, j, (j[0] + to[0], j[1] - to[1]))
+    for k, at in enumerate(((238, 71), (200, 102), (278, 102))): arm(f'stop {k}', False, STOPS[k], *at)
+    for k, at in enumerate(((149, 5), (149, 32), (233, 102), (274, 146))): arm(f'pipe near {k}', True, pipe(True, NEARS[k]), *at)
+    for k, at in enumerate(((162, 102), (200, 71), (270, 68))): arm(f'pipe far {k}', False, pipe(False, FARS[k]), *at)
+    arm('lap far', False, LAP, 245, 139)
     calm, up = upper(0), upper(0, True); ys, xs = np.nonzero(calm != up); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; ty, tx = np.nonzero(calm != '')
     people.lay(s, up[y0:y1, x0:x1], 149, 1, ON.__getitem__); told['looks up'] = (149, 1, int(x1 - x0), int(y1 - y0)), 'over lean 0 at', (int(x0 - tx.min()), int(y0 - ty.min()))
     return told
