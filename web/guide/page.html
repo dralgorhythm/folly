@@ -41,6 +41,14 @@
   <h2>Engines</h2>
   <p class="txt">Each makes sound its own way. Tap one to hear it.</p>
   <div class="tiles">{{engines}}</div>
+</div></section>
+
+<section id="chain"><div class="in">
+  <div class="two"><div>
+    <h2>Follow the sound</h2>
+    <p class="txt">Every lane runs this way, from the top down. The keys beside it open each part. Whatever is off, the sound runs straight past.</p>
+    <p class="txt">Delay and reverb are shared. Each lane sends as much as it likes, and the delay can run on into the reverb. A chorus can take the place of either.</p>
+  </div>{{d:chain}}</div>
   <h3 class="sub">Effects for one lane, three at a time</h3>
   <div class="tiles lane">{{laneEffects}}</div>
   <h3 class="sub">Echoes every lane can use</h3>
@@ -65,6 +73,7 @@
   <h2>From a beat to a song</h2>
   <div class="rows">
     <div><b>Chords</b><span>Pick a key and a row of chords, and the lanes that follow them stay in key. Borrow one from outside when it gets too polite.</span></div>
+    <div><b>Timing</b><span>Each lane has its own length, and can run at half or double speed. A step can roll, or play only now and then. Held into the next, a note can slide to it.</span></div>
     <div><b>Movers</b><span>Any knob of a sound can move by itself: with the bar, with each hit, or with a world.</span></div>
     <div><b>Parts</b><span>Up to {{n:grounds}}. Make a chorus, a breakdown, a drop or a bridge out of one, or keep what all ten lanes just played.</span></div>
     <div><b>Recording</b><span>From the line input, or from Folly itself.</span></div>
@@ -121,14 +130,20 @@
   <div class="nums">
     <p>Lanes <b>{{n:lanes}}</b></p>
     <p>Steps in a lane, each its own length <b>up to {{n:steps}}</b></p>
-    <p>Parts in a song <b>{{n:grounds}}</b></p>
-    <p>Voices <b>{{n:voices}} synth, {{n:sampler voices}} sampler</b></p>
-    <p>Undo <b>{{n:undos}} back</b></p>
-    <p>Sample rate <b>44.1 kHz</b></p>
-    <p>Block <b>32 samples, 0.73 ms</b></p>
-    <p>Processor <b>Cortex-M7, 520 MHz</b></p>
-    <p>Two hours of the demo, on the board <b>no dropouts</b></p>
-    <p>Its busiest moment <b>88% of the processor</b></p>
+    <p>Parts in a song <b>up to {{n:grounds}}</b></p>
+    <p>Worlds at once <b>{{n:worlds at once}}</b></p>
+    <p>Effects on a lane <b>up to {{n:lane effects}}, and {{n:running effects}} in a song</b></p>
+    <p>Effects all lanes share <b>{{n:shared effects}}</b></p>
+    <p>Synth voices, shared by the lanes <b>up to {{n:voices}}</b></p>
+    <p>Sampler voices, shared too <b>up to {{n:sampler voices}}</b></p>
+    <p>Songs of yours on the card <b>{{n:song slots}}</b></p>
+    <p>Samples on the card, ours and yours <b>up to {{n:samples}}</b></p>
+    <p>Undo <b>up to {{n:undos}} back</b></p>
+    <p>Recordings <b>16-bit mono</b></p>
+    <p>Sample rate <b>{{n:khz}} kHz</b></p>
+    <p>Block <b>{{n:block}} samples, {{n:ms}} ms</b></p>
+    <p>Processor <b>Cortex-M7, {{n:mhz}} MHz</b></p>
+    <p>The demo for two hours, 22 December <b>no dropouts</b></p>
   </div>
 </div></section>
 </main>

@@ -51,6 +51,7 @@ branches, tests, staging and merges, and on how a release is audited (`docs/AUDI
 | What to work on, who has it, and the merge order | GitHub Issues by milestone; the issue labelled `queue` (`docs/WORKFLOW.md`, Finding work) |
 | How changes go in, and what to do when several PRs touch one file | `docs/WORKFLOW.md` |
 | Build, test, goldens, CI's tiers | the `verify-and-ship` skill |
+| What the processor, memory and flash have left, what limits us, how sure each number is | `docs/PERFORMANCE.md` |
 | Hardware facts and the rules for touching them | `docs/HARDWARE_AUDIT.md` |
 | Proving something on the board; bringing it up; making a release | `docs/BOARD_TESTING.md`, `docs/BRINGUP.md`, `docs/RELEASE.md` (licences: `docs/RELEASE_LICENSING.md`) |
 | How we audit, and what counts as a finding | `docs/AUDIT.md` |

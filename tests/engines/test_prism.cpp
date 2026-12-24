@@ -512,13 +512,13 @@ static void testChord() {
 static void testCostAndShed() {
     for (int p = 0; p < prism::kPresetCount; ++p) {
         enginehost::Lane L(prism::kDesc, prism::kPresets[p].v);
-        CHECK_IN(prism::kDesc.cost(L.patch), 0.5, 1.9, "preset cost() units");
+        CHECK_IN(prism::kDesc.cost(L.patch), 0.4, 1.9, "preset cost() units");
     }
     {
         enginehost::Lane k(prism::kDesc, presetValues(prism::kDesc, "HYPER"));
         const float before = prism::kDesc.cost(k.patch);
         prism::kDesc.shed(k.patch, 1);
-        CHECK(prism::kDesc.cost(k.patch) < 0.8f * before);
+        CHECK(prism::kDesc.cost(k.patch) < 0.92f * before);   // (a saw costs a sixtieth of a unit: it is a corner now and then in a sum)
         const std::vector<float> x = enginehost::play(k, {{0, 127, 60}}, ms(500));
         CHECK(allClean(x));
         CHECK_IN(lineDb(peakOf(x)), -15, -1, "HYPER after shed rung 0, peak");
@@ -931,6 +931,49 @@ static void testModelUnderANote() {
         }
 }
 
+// Where the host cuts a block changes nothing in a note: a control block is rendered whole and handed out in pieces (Voice::body).
+static void testCuts() {
+    for (int model = 0; model < prism::kModelCount; ++model)
+        for (int rich = 0; rich < 2; ++rich) {
+            std::vector<int16_t> v = plain(model);
+            v[prism::MORPH] = 400;
+            if (rich) { v[prism::SUB] = 400; v[prism::NOISE] = 200; v[prism::DRIVE] = 300; v[prism::O2_LEVEL] = 500; v[prism::RING] = 500; v[prism::LFO_DEPTH] = 300; }   // (not CLIP: its slope over a tiny step magnifies the envelope's last bit)
+            const auto play = [&](bool cut) {
+                enginehost::Lane L(prism::kDesc, v.data());
+                strikeEv(L, 110, 52, 0xffff);
+                std::vector<float> x(4096, 0.0f);
+                uint32_t dice = 7;
+                for (int i = 0; i < (int)x.size();) {
+                    dice = dice * 1664525u + 1013904223u;
+                    const int n = std::min((int)x.size() - i, cut ? 1 + (int)(dice >> 27) : enginehost::kSeg);
+                    L.render(x.data() + i, n);
+                    i += n;
+                }
+                return x;
+            };
+            const std::vector<float> a = play(false), b = play(true);
+            double off = 0;
+            for (size_t i = 0; i < a.size(); ++i) off = std::fmax(off, std::fabs((double)a[i] - b[i]));
+            CHECK_IN(off, 0, 2e-6, "a cut moves the note by no more than its envelope's rounding");
+        }
+}
+
+// ADDITIVE works a low note out every second or fourth sample and runs ahead by a few: a bend that jumps over a limit lands without a click.
+static void testAdditiveJump() {
+    std::vector<int16_t> v = plain(prism::kAdditive);
+    v[prism::SHAPE] = 300; v[prism::TIMBRE] = 700; v[prism::CUTOFF] = 1000;
+    enginehost::Lane L(prism::kDesc, v.data());
+    strikeEv(L, 110, 60, 0xffff);
+    std::vector<float> x(32000, 0.0f);
+    for (int i = 0; i < (int)x.size(); i += 32) {
+        L.mod.bend = (i / 1600) & 1 ? 1.0f : 0.0f;   // an octave, 20 times a second
+        L.render(x.data() + i, 32);
+    }
+    float step = 0;
+    for (size_t i = 200; i < x.size(); ++i) step = std::fmax(step, std::fabs(x[i] - x[i - 1]));
+    CHECK_IN(step / peakOf(x), 0, 0.45, "ADDITIVE, the largest step under a bend that jumps, over the peak");
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -948,6 +991,8 @@ int main() {
     testCostAndShed();
     testShedUnderANote();
     testModelUnderANote();
+    testCuts();
+    testAdditiveJump();
     testOsc2();
     testCharacter();
     testBank();

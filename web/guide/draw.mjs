@@ -170,6 +170,135 @@ D.how = () => {
   p.t(178, 314, "echo and reverb", { z: 16 });
   return p.svg("how", "Something plays a lane: your finger, steps you write, or a world. The lane sounds, from an engine. Then echo and reverb answer.");
 };
+// The way from a lane to the output, in the order fx/FxSection.cpp runs it: a stream down the page. {{face:KEY}} is a key's own mark (make_start_page.mjs)
+D.chain = () => {
+  reseed(27);
+  const p = new Pen(350, 700),
+    lane = "#4fa39c",
+    river = "#5b93b8",
+    sound = "#4d8a68",
+    page = "#3f7ea6",
+    mid = (y) => 74 + 9 * Math.sin(y / 58),
+    half = (y) => (y < 384 ? 12 : y < 452 ? 12 + (y - 384) * 0.18 : 24.2),
+    bank = (a, b, s, off = 0) => Array.from({ length: Math.ceil((b - a) / 14) + 1 }, (_, i) => Math.min(b, a + i * 14)).map((y) => [mid(y) + s * (half(y) + off), y]),
+    water = (a, b, c, op) => p.wash([...bank(a, b, -1, -2), ...bank(a, b, 1, -2).reverse()], c, op),
+    stream = (q, w, c, op) => {   // a side stream: its water, and its banks
+      const m = p.curve(q),
+        side = (s) => m.map(([x, y], i) => {
+          const [a, b] = m[Math.max(0, i - 1)], [d, e] = m[Math.min(m.length - 1, i + 1)], l = Math.hypot(d - a, e - b) || 1;
+          return [x - (s * (e - b) * w) / l, y + (s * (d - a) * w) / l];
+        });
+      p.wash([...side(1), ...side(-1).reverse()], c, op);
+      if (w > 4) for (const s of [1, -1]) p.line(side(s), { w: 1.3, step: 7 });
+    },
+    key = (name, y, c) => {
+      p.rect(128, y - 17, 24, 24, c, 0.4);
+      p.round(127, y - 18, 26, 26, 5, { w: 1.4 });
+      p.o.push(`<g transform="translate(130 ${y - 15}) scale(.2)">{{face:${name}}}</g>`);
+    },
+    says = (y, name, what, x = 162) => {
+      p.t(x, y - 4, name, { z: 19 });
+      p.t(x, y + 14, what, { z: 15 });
+    };
+  // the other nine come in from the left
+  ["#d2603a", "#d9a441", "#8b6aa5", "#c24d6b", "#4d8a68", "#3f7ea6", "#e08f5a", "#7d9a4a", "#b7657f"].forEach((c, i) => {
+    const y = 372 + i * 8;
+    stream([[0, y], [22, y + 6], [40, y + 20], [mid(y + 34) - half(y + 34) + 4, y + 34]], 2.1, c, 0.95);
+  });
+  // out to the two pools, and back
+  stream([[mid(364) + 6, 352], [130, 366], [190, 378], [250, 396]], 5, lane, 0.5);
+  stream([[mid(384) + 8, 378], [118, 394], [140, 418], [168, 446]], 5, lane, 0.5);
+  stream([[262, 422], [252, 432], [240, 442], [226, 452]], 5, river, 0.45);
+  stream([[316, 420], [330, 462], [318, 508], [262, 534], [180, 544], [mid(552) + 18, 552]], 5, river, 0.45);
+  stream([[172, 488], [148, 498], [126, 504], [mid(512) + 18, 508]], 5, river, 0.45);
+  const pool = (x, y, rx, ry, c, name) => {
+    p.blob(x, y, rx, ry, "#f0f4f5", 1);
+    p.blob(x, y, rx, ry, c, 0.5);
+    p.ring(x, y, rx + 1, ry + 1, { w: 2 });
+    p.t(x, y + 6, name, { z: 19, a: "middle" });
+  };
+  pool(292, 408, 38, 21, river, "Delay");
+  for (const [w, y] of [[15, 396], [22, 421]]) p.c([[292 - w, y], [292, y + (y < 408 ? -4 : 3)], [292 + w, y]], { w: 0.9 });
+  pool(196, 470, 41, 23, page, "Reverb");
+  for (const [x, y] of [[180, 456], [198, 454], [188, 485], [208, 484]]) p.line([[x - 6, y], [x + 7, y]], { w: 0.9 });
+  // the stream
+  water(46, 431, lane, 0.55);
+  water(431, 640, river, 0.6);
+  for (const s of [-1, 1]) {
+    p.line(bank(46, s < 0 ? 372 : 346, s), { w: 1.9 });
+    if (s < 0) p.line(bank(476, 640, s), { w: 2.1 });
+  }
+  for (const [a, b] of [[360, 374], [388, 502], [516, 546], [560, 640]]) p.line(bank(a, b, 1), { w: 2 });
+  for (const y of [70, 126, 232, 300, 350, 404, 466, 530, 632]) p.c([[mid(y) - 5, y], [mid(y), y + 3], [mid(y) + 6, y]], { w: 0.9, op: 0.7 });
+  // 1. the lane
+  p.rect(38, 12, 74, 34, "#2f8d88", 0.5);
+  p.round(38, 12, 74, 34, 6, { w: 2 });
+  p.c(Array.from({ length: 13 }, (_, i) => [46 + i * 4.9, 29 - Math.sin(i * 1.05) * 10 * Math.exp(-i * 0.09)]), { w: 1.8 });
+  says(28, "One lane", "an engine, or a sample", 128);
+  // 2. COLOUR: a sieve
+  const sieve = (y, w) => {
+    p.rect(mid(y) - w, y - 9, w * 2, 18, "#f0f4f5", 1);
+    p.box(mid(y) - w, y - 9, w * 2, 18, { w: 1.7 });
+    for (let x = -w + 6; x < w; x += 6) p.line([[mid(y) + x, y - 9], [mid(y) + x, y + 9]], { w: 0.8 });
+    for (const d of [-3, 3]) p.line([[mid(y) - w, y + d], [mid(y) + w, y + d]], { w: 0.8 });
+  };
+  sieve(98, 21);
+  key("COLOUR", 102, sound);
+  says(98, "Colour", "filter, drive, fewer bits");
+  // 3. three stones
+  [150, 178, 206].forEach((y, i) => {
+    const x = mid(y) + [-3, 4, -2][i];
+    p.blob(x, y, 15, 10.5, "#f0f4f5", 1);
+    p.blob(x, y, 15, 10.5, "#d9a441", 0.5);
+    p.ring(x, y, 15.5, 11, { w: 1.8 });
+    p.t(x, y + 5.5, i + 1, { a: "middle", z: 16 });
+  });
+  key("FX", 182, sound);
+  says(178, "Three effects", "in the order you like");
+  // 4. tone: three posts, and a board that holds the loud ones
+  const posts = (y, w) => {
+    [-0.6, 0, 0.6].forEach((k, i) => {
+      const h = [17, 11, 22][i], x = mid(y) + k * w;
+      p.rect(x - 3, y - h, 6, h + 6, "#d2603a", 1);
+      p.box(x - 3, y - h, 6, h + 6, { w: 1.3, over: 0.5 });
+    });
+    p.line([[mid(y) - w - 6, y + 4], [mid(y) + w + 6, y + 4]], { w: 2.4 });
+  };
+  posts(266, 14);
+  key("MIX", 270, page);
+  says(266, "Tone", "low, mid, high, comp");
+  // 5. the gate
+  const gate = (y, w) => {
+    for (const s of [-1, 1]) p.line([[mid(y) + s * w, y - 17], [mid(y) + s * w, y + 9]], { w: 2.4 });
+    p.line([[mid(y) - w - 4, y - 17], [mid(y) + w + 4, y - 17]], { w: 2.2 });
+    p.rect(mid(y) - w + 2, y - 9, w * 2 - 4, 9, "#c98a5a", 0.9);
+    p.line([[mid(y) - w, y], [mid(y) + w, y]], { w: 1.8 });
+    p.line([[mid(y), y - 9], [mid(y), y - 25]], { w: 1.8 });
+    p.line([[mid(y) - 6, y - 25], [mid(y) + 6, y - 25]], { w: 2.4 });
+  };
+  gate(326, 17);
+  key("MIX", 326, page);
+  says(322, "Level and pan", "and pump, a dip on each kick");
+  p.t(346, 372, "as much as you send", { z: 15, a: "end" });
+  p.k(250, 456, "INTO", "", { z: 14 });
+  p.k(250, 474, "REVERB", "", { z: 14 });
+  p.t(8, 462, "nine", { z: 15 });
+  p.t(8, 478, "more", { z: 15 });
+  // 6. the whole mix
+  sieve(574, 32);
+  posts(610, 24);
+  key("MIX", 594, page);
+  says(590, "The whole mix", "filter, tone, comp, width");
+  // 7. the sea
+  p.wash([[0, 650], [350, 650], [350, 698], [0, 698]], river, 0.6);
+  for (let i = 0; i < 4; ++i) p.c(Array.from({ length: 12 }, (_, k) => [4 + k * 31, 652 + i * 13 + (k % 2 ? 3 : -3)]), { w: i ? 0.9 : 1.8, op: i ? 0.6 : 1 });
+  p.o.push('<rect x="128" y="661" width="208" height="28" rx="6" fill="#f0f4f5"/>');
+  p.t(232, 681, "Main, a limiter, your ears", { a: "middle", z: 18 });
+  return p.svg(
+    "chain",
+    "The way of a sound, drawn as a stream. A lane's engine or sample runs through Colour, then its three effects, then its tone and compressor, then its level and pan. There it meets the other nine lanes. Some of it goes by way of the shared delay and reverb, and the delay can run on into the reverb. The whole mix passes a filter, tone, a compressor and width, then the main volume and a limiter.",
+  );
+};
 const Y = "#f3cf63";
 D.fireflies = () => {
   reseed(31);
@@ -432,6 +561,64 @@ D.ringing = () => {
     "sk",
     "Six bells written as rows of numbers. Neighbours swap in each row, and after twelve rows the order comes home. The paths of bells one and two are drawn in.",
   );
+};
+D.owls = () => {
+  reseed(97);
+  const p = new Pen(350, 262),
+    Y0 = [104, 136, 168, 200],
+    C = ["#f0dcae", "#d9935a", "#b98a5e", "#8fb0c4"],
+    call = [[0, 7.5], [17, 3.6], [34, 5], [58, 7.5], [70, 3.6]],
+    T = 84,
+    owl = (x, y, c, k, kind) => {
+      p.blob(x, y, 9.5 * k, 12.5 * k, c, 1);
+      p.ring(x, y, 10 * k, 13 * k, { w: 1.3 });
+      if (kind === 1) for (const s of [-1, 1]) p.line([[x + s * 8 * k, y - 9 * k], [x + s * 10 * k, y - 19 * k], [x + s * 3 * k, y - 12 * k]], { w: 1.6 });
+      for (const s of [-1, 1]) {
+        p.dot(x + s * 4 * k, y - 4 * k, 3.5 * k, "#fffbe9");
+        p.dot(x + s * 4 * k, y - 4 * k, 1.7 * k, "#2a2029");
+      }
+      p.line([[x, y - 1.5 * k], [x, y + 2.5 * k]], { w: 1.8, c: "#2a2029" });
+      for (const q of [5, 8]) p.c([[x - 4 * k, y + q * k], [x, y + (q + 2) * k], [x + 4 * k, y + q * k]], { w: 0.8, c: "#2a2029" });
+    };
+  // your turn
+  p.t(10, 66, "you", { z: 17 });
+  p.line([[52, 61], [142, 61]], { w: 0.8, op: 0.5 });
+  for (const [x, r] of call) {
+    p.dot(58 + x, 61, r + 2.5, "#d2603a", 0.35);
+    p.dot(58 + x, 61, r, "#e8855a");
+  }
+  // the beam, and who sits on it
+  p.wash([[4, 82], [9, 82], [9, 222], [4, 222]], "#8a5f40", 0.9);
+  p.line([[6, 80], [6, 224]], { w: 1.6 });
+  Y0.forEach((y, i) => {
+    p.line([[6, y + 13], [48, y + 13]], { w: 2 });
+    owl(28, y, C[i], i === 3 ? 0.72 : 0.92, i);
+  });
+  // their turn: backwards, slowly, as it was, the loud ones twice
+  const ways = [
+    call.map(([x, r]) => [70 - x, r]),
+    call.filter(([x]) => x < 40).map(([x, r]) => [x * 2, r]),
+    call,
+    call.filter(([, r]) => r > 7).flatMap(([x, r]) => [[x, r], [x + 17, r]]),
+  ];
+  ["backwards", "slowly", "the same", "loud bits"].forEach((w, i) => {
+    const y = Y0[i], x0 = 190 + i * 14;
+    p.t(58, y + 5, w, { z: 15 });
+    p.line([[150, y], [340, y]], { w: 0.8, op: 0.4 });
+    for (const [x, r] of ways[i]) {
+      p.dot(x0 + x, y, r + 2.5, C[i], 0.3);
+      p.dot(x0 + x, y, r, C[i]);
+    }
+  });
+  p.brace(54, 44, 54 + T, 44, 6);
+  p.k(54, 32, "TURN", "how long you talk");
+  p.brace(184, 80, 184 + T, 80, 6);
+  p.t(226, 66, "and then they do", { a: "middle", z: 15 });
+  p.c([[184, 92], [192, 126], [208, 164], [226, 212]], { w: 1.4, op: 0.8 });
+  p.k(344, 232, "WAIT", "together, or in a round", { a: "end" });
+  p.k(4, 252, "AWAKE", "how many");
+  p.k(344, 254, "MANNERS", "rowdy, polite", { a: "end" });
+  return p.svg("sk", "You play a short phrase. Then four owls on a beam answer in turn: one backwards, one slowly, one just the same, and a little one only the loud hits, each twice.");
 };
 D.tombola = () => {
   reseed(91);
