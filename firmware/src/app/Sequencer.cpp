@@ -1454,8 +1454,11 @@ DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
     if (k.staged && (uint8_t)l.v == k.posted) {
         songKitHome(pj_, tp_);   // (a kit by hand is the project's; the song's comes back on the next bar)
         const int lane = l.a && l.a <= kLanes ? l.a - 1 : -1;   // (an alternate: that lane alone)
+        if (lane < 0) {   // (home first: a lane the kit has no sound for keeps its own, and not where the song or a GLIDE had it)
+            performers_.glidesEnd();
+            performers_.knobs().kitGoes(performers_);
+        }
         k.engineLanes = landKit(pj_, tp_, *k.staged, lane);
-        if (lane < 0) performers_.knobs().kitLanded();
         performers_.drop();   // (what glided was the old kit's)
         soundsLanded_ = true;
         tp_.landed = tp_.landed + 1;

@@ -215,13 +215,13 @@ DBOY_COLD void Undo::cardsOnOwn() {
     if (same) return;
     tp_.cards.unbase(pj_);
     takeKitPart(pj_, *aside_);
-    if (tp_.songKit.on) putKitPart(pj_, *tp_.songKit.home);
+    if (tp_.songKit.on) putKitHome(pj_, *tp_.songKit.home);
     leftAsOwn(pj_);   // (from what the player's own were with the cards as that gesture left them)
     tp_.cards.rebase(pj_);
     kitBytes([this](size_t from, size_t to) { joins(from, to, nullptr); });
     cardTable([this](size_t from, size_t to) { joins(from, to, nullptr); });
     tp_.cards.unbase(pj_);
-    putKitPart(pj_, *aside_);
+    putKitHome(pj_, *aside_);
     tp_.cards.rebase(pj_);
     absorbKit(true);
     absorbCards();
@@ -253,7 +253,7 @@ void Undo::step(bool again, uint32_t later) {
     takeKitPart(pj_, *aside_);
     const bool own = kit == 0;
     if (own) {
-        putKitPart(pj_, *tp_.songKit.home);
+        putKitHome(pj_, *tp_.songKit.home);
         tp_.cards.rebase(pj_);
     }
     absorbKit(true);   // (the journal keeps what the shadow has as the way forward: these sounds, not the ones aside)
@@ -264,7 +264,7 @@ void Undo::step(bool again, uint32_t later) {
         tp_.cards.unbase(pj_);
         takeKitPart(pj_, *tp_.songKit.home);
     }
-    putKitPart(pj_, *aside_);
+    putKitHome(pj_, *aside_);
     tp_.cards.rebase(pj_);
     absorbKit(true);
     absorbCards();

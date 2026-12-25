@@ -901,8 +901,20 @@ void putLaneEffect(Project& pj, int lane, int record, const fx::lane::Record& r)
 
 LockLoss kitEngineLanes(const Project& pj, const Kit& k) {
     LockLoss m = 0;
-    for (int l = 0; l < cap::kLanes; ++l) m |= lockLoss(l, pj.sounds[l], k.sounds[l]);
+    for (int l = 0; l < cap::kLanes; ++l) if (kitHas(k, l)) m |= lockLoss(l, pj.sounds[l], k.sounds[l]);
     return m;
+}
+
+DBOY_COLD LockLoss putKitPart(Project& pj, const Kit& k, const Kit* home) {
+    LockLoss lost = 0;
+    for (int l = 0; l < cap::kLanes; ++l) {
+        if (kitHas(k, l)) putKitSound(pj.sounds[l], k.sounds[l]);
+        else if (home) putKitSound(pj.sounds[l], home->sounds[l]);
+    }
+    for (int l = 0; l < cap::kLanes; ++l) if (!kitHas(k, l)) lost |= dropLaneEffects(pj, l);
+    pj.fx = k.fx;
+    pj.kit = k.kit;
+    return lost;
 }
 
 void clearEngineLocks(Ground& g, LockLoss lanes) {
@@ -921,9 +933,8 @@ void clearEngineLocks(Ground& g, LockLoss lanes) {
 }
 
 void applyKit(Project& pj, const Kit& k) {
-    for (int l = 0; l < cap::kLanes; ++l) applyKitSound(pj, l, k.sounds[l]);
-    pj.fx = k.fx;
-    pj.kit = k.kit;
+    const LockLoss goes = kitEngineLanes(pj, k), lost = goes | putKitPart(pj, k);
+    if (lost) for (Ground& g : pj.grounds) clearEngineLocks(g, lost);
 }
 
 }  // namespace app
