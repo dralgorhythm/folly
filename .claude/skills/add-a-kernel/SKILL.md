@@ -37,7 +37,7 @@ header wins and this skill gets fixed.
 - **State ≤ `cap::kWorldBytes`, trivially copyable, no pointers** (CYCLE and TEMP shadows `memcpy` it).
 - The host does CYCLE, Energy/DENSITY thresholds on `rank`, quantize, merging and taps: don't
   repeat them in the world. A world never sees samples, seconds, BPM or another world.
-- `draw` reads a published copy, clamps every index, and stays within design L19 (`docs/DESIGN.md`): a static
+- `face`, required, reads a published copy, clamps every index, and stays within design L19 (`docs/DESIGN.md`): a static
   frame plus at most ~16 small moving marks.
 - A knob that jumps between named settings but lies on one line for the eye sets its bit in `glides`: the face then sees the value on its way.
 - Where the setup alone can silence a channel, fill `why`: the page's title says it. Its test walks every setting, both ways: words mean silence, and

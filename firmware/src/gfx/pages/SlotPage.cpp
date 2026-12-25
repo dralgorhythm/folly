@@ -1,8 +1,11 @@
 #include <math.h>
 #include <string.h>
 
+#include <algorithm>
+
 #include "fx/lane/BadLine.h"
 #include "fx/lane/Resonator.h"
+#include "fx/lane/Singer.h"
 #include "gfx/Heard.h"
 #include "gfx/Names.h"
 #include "gfx/pages/FxPicture.h"
@@ -174,6 +177,43 @@ void lampRoom(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
 }
 #endif
 
+#if DBOY_SINGER
+void singerChapel(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kVoices = 2, kVowel = 4, kSay = 5, kOpen = 6, kHold = 7, kBreath = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kSingers = fx::lane::kSingers, kSpoken = kSingers + 1, kPlayed = kSpoken + 1;   // what its level() says after the voices and the vowel
+    const int lane = ui.part(), record = ui.slotPages().recordAt();
+    scenes::Singer s;
+    s.wet = (float)v[fx::lane::WET] * 0.001f;
+    s.voices = (float)v[kVoices] * 0.001f;
+    s.say = (float)v[kSay] * 0.001f;
+    s.open = (float)v[kOpen] * 0.001f;
+    s.breath = (float)v[kBreath] * 0.001f;
+    // The four stand as HARMONY has them over the lane's note, from the lowest to the highest, and all go a little with that note
+    const Project& pj = ui.project();
+    const fx::lane::Song song = {(float)f.tp.bpm, (uint8_t)pj.key, (uint8_t)pj.scale};
+    const uint8_t none[kSingers] = {};
+    int16_t plain[cap::kFxValues] = {};   // (OCTAVES: its first voice is the note itself)
+    uint8_t played[kSingers], notes[kSingers], home[kSingers];
+    for (int k = 0; k < kSingers; ++k) played[k] = (uint8_t)scenes::nearest(ui.slotLevel(lane, record, kPlayed + k) * 128.0f);
+    fx::lane::singerNotes(v, song, played, notes);
+    fx::lane::singerNotes(plain, song, none, home);
+    std::sort(notes, notes + kSingers);
+    const int at = played[0] ? played[0] : home[0];
+    for (int k = 0; k < kSingers; ++k) {
+        const float up = (float)(notes[k] - at + 2) * (1.0f / 11.0f) + (float)(at - home[0]) * (1.0f / 60.0f);   // semitones; the middle of the travel has most of the height
+        s.high[k] = 0.5f + 0.714f * up / (1.0f + fabsf(up));
+    }
+    s.loud = f.tp.playing ? ui.slotLevel(lane, record, 0) + ui.slotLevel(lane, record, kSpoken) : 0.0f;
+    s.vowel = ui.slotLevel(lane, record, kSingers);
+    if (s.loud < 0.005f && f.turnMs < kLookMs) {   // nothing sounds: as a hit would have it, a fifth of a second after
+        s.loud = 0.5f * expf(-200.0f / fx::lane::find(core::unit::LaneSinger)->real(v, kHold).x);
+        s.vowel = ((float)v[kVowel] * 0.8f + (float)v[kSay] * 0.4f) * 0.001f;   // A to U is four of the five steps round; SAY moves it two at most
+    }
+    const Heard heard = hear(ui, f, 0x4c00u, lane);
+    scenes::chapel(cv, views::backdropOf(core::unit::Chapel + kCast), heard.opened(), heard.dtMs(), s, f.moves);
+}
+#endif
+
 #if DBOY_CREASE
 void creaseCliff(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kModel = 1, kFold = 2, kUnfold = 3, kTime = 4, kLean = 5, kEdge = 6, kKeepLow = 7, kTone = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
@@ -217,6 +257,9 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneIce, core::unit::IceShip, iceSea},
 #if DBOY_LAMP
     {core::unit::LaneLamp, core::unit::LampRoom, lampRoom},
+#endif
+#if DBOY_SINGER
+    {core::unit::LaneSinger, core::unit::Chapel, singerChapel},
 #endif
 #if DBOY_CREASE
     {core::unit::LaneCrease, core::unit::FoldCliff, creaseCliff},

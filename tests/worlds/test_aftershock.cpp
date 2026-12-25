@@ -330,32 +330,17 @@ static void testFace() {
     TimedHit h[64];
     const WorldHit shock[] = {{0, 127, 64, 0}, {0, 90, 64, 0}};
     for (Tick t = 0; t < kTicksPerBeat; ++t) worlds::tick(s, t, h, 64, t % 24 ? nullptr : shock, 2);
-    const WorldRect area{300, 100, 360, 340};
     int lit = 0;
-    for (int garble = 0; garble < 2; ++garble) {
+    for (int garble = 0; garble < 3; ++garble) {   // count-ok: a real copy, one with wild knobs and balls, one of nothing but ones
         uint8_t copy[cap::kWorldBytes];
         memcpy(copy, s.state, sizeof copy);
-        if (garble) {
+        if (garble == 1) {
             auto* st = reinterpret_cast<aftershock::State*>(copy);
             memset(st->knobs, 255, sizeof st->knobs);
             st->p[0].wait = 60000;
             st->p[1].vel = 255;
         }
-        c.begin(0);
-        aftershock::kDesc.draw(copy, c, area, 0xFF8040);
-        CHECK(!c.overflowed(), "face overflowed the arena");
-        for (int y0 = area.y; y0 < area.y + area.h; y0 += 16) {
-            c.raster(strip, y0, 16);
-            for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
-        }
-    }
-    CHECK(lit > 0, "the face drew nothing");
-    printf("  face: %zu B of commands per frame\n", c.used());
-    // the WORLD page's scene, of a real copy and a garbled one
-    for (int garble = 0; garble < 2; ++garble) {
-        uint8_t copy[cap::kWorldBytes];
-        memcpy(copy, s.state, sizeof copy);
-        if (garble) memset(copy, 0xFF, sizeof(aftershock::State));
+        if (garble == 2) memset(copy, 0xFF, sizeof(aftershock::State));
         FaceIn in{};
         in.st = copy;
         in.knobs = s.knobs;
@@ -363,10 +348,11 @@ static void testFace() {
         in.lane[0] = 0xC8602E;
         c.begin(0);
         aftershock::kDesc.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
-        CHECK(!c.overflowed(), "scene overflowed the arena");
-        for (int y0 = 0; y0 < gfx::kHeight; y0 += 16) c.raster(strip, y0, 16);
-        printf("  scene: %zu B of commands\n", c.used());
+        CHECK(!c.overflowed(), "the face overflowed the arena");
+        for (int y0 = 0; y0 + 16 <= gfx::kHeight; y0 += 16) { c.raster(strip, y0, 16); for (uint16_t px : strip) lit += px != 0; }
+        printf("  face: %zu B of commands\n", c.used());
     }
+    CHECK(lit > 0, "the face drew nothing");
 }
 
 // The path the page dots ahead of a ball is the one it takes: begun and bounced by hand, a roll lands on the ticks it is heard on, and ends with it.
