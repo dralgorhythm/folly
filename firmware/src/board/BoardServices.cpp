@@ -167,7 +167,7 @@ class BoardServices : public app::Services {
     // (a text whose feature this build lacks is never asked for: app/Ui.h has no code for it)
     bool readText(app::CardText which, char* text, size_t cap, bool shipped) override {
 #if DBOY_KNOCK
-        if (which == app::CardText::Knock && gRun) return false;
+        if (which == app::CardText::Knock && !ownSong()) return false;   // (a timed run opens on its own song)
         if (shipped) return board::card.readIfPresent("FOLLY/KNOCK.TXT", text, cap);
 #endif
         return board::card.readIfPresent(board::ownPath(app::kCardTextFile[(int)which]), text, cap);

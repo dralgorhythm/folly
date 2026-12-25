@@ -120,7 +120,7 @@ jobs:
         run: python3 tools/doc_refs.py && python3 tools/board_checks.py
 
   quick:
-    # A new test binary goes in tests/CMakeLists.txt and is in the gate by itself. One that needs a build of its own goes in tools/test_part.py's REST.
+    # A new test binary goes in tests/CMakeLists.txt and is in the gate by itself. One that turns a staged option on goes to the rest by itself; tools/test_part.py's REST has the others.
     name: check_all ${{ matrix.part }} (T1)   # tools/main_red.py knows the tier by "check_all"
     needs: changes
     if: needs.changes.outputs.host_parts != '[]'
@@ -206,11 +206,10 @@ jobs:
 
       # When the audio goldens fail, the renders this runner makes, to take into the PR if the change is meant.
       - name: Regenerate the audio goldens on this toolchain
-        if: failure() && hashFiles('tests/build/audio_golden_test', 'tests/build/audio_golden_fw_test') != ''
-        run: |
-          for t in audio_golden_test audio_golden_fw_test; do [ ! -x tests/build/$t ] || DBOY_UPDATE_GOLDEN=1 tests/build/$t; done
+        if: failure() && hashFiles('tests/build/audio_golden_test') != ''
+        run: DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test
       - uses: actions/upload-artifact@v7
-        if: failure() && hashFiles('tests/build/audio_golden_test', 'tests/build/audio_golden_fw_test') != ''
+        if: failure() && hashFiles('tests/build/audio_golden_test') != ''
         with:
           name: audio-golden
           path: tests/audio/golden/

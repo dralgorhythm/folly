@@ -34,7 +34,7 @@ This is the mix. Each lane is a hill, and the one you picked stands in front. PA
 
 | You can | How |
 |---|---|
-| **Find a sound** | Nine engines, from drums and struck metal to bowed strings, grains and samples. 510 presets, 420 samples. |
+| **Find a sound** | Nine engines, from drums and struck metal to bowed strings, grains and samples. 534 presets, 420 samples. |
 | **Bend it** | Three effects on a lane, then an echo and a room for all ten. |
 | **Wreck it** | Hold TEMP and turn a few knobs. Let go, and you are home on the beat. |
 | **Keep an accident** | PRINT turns what a lane just played into steps. |

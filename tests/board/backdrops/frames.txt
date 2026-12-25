@@ -1,6 +1,6 @@
 aftershock 762e4c5c
 bow 622fd2e0
-bow_cast 9801469d
+bow_cast 88b39f16
 ciderpress a8fa4cba
 ciderpress_cast a3be3c6f
 constellation e3f47162
@@ -23,7 +23,7 @@ grain_cast 60904708
 lavender 4b29f032
 lavender_cast a852ef1b
 loom d9a29fec
-loom_cast 0e39c72c
+loom_cast 25e97440
 metal 03c7b447
 metal_cast f84b0bad
 modal 4a46dd38
@@ -40,7 +40,7 @@ ricehill 564babe0
 ringing 029153ce
 sampler 0c0d4ae3
 sampler_cast d7770cc7
-sandpile d6e869d9
+sandpile 96879079
 sill d35f059a
 sill_cast c8397f22
 string 4130d131

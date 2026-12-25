@@ -2137,6 +2137,41 @@ static void testSessionNextBuild(const std::string& card) {
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
 }
 
+static std::vector<uint8_t> fileBytes(const char* path) {
+    FIL f;
+    UINT got = 0;
+    if (f_open(&f, path, FA_READ) != FR_OK) return {};
+    std::vector<uint8_t> b(f_size(&f));
+    CHECK(f_read(&f, b.data(), (UINT)b.size(), &got) == FR_OK && got == b.size() && f_close(&f) == FR_OK);
+    return b;
+}
+// A run of hands at random (K16) plays, saves and deletes in a folder of its own: what the player has is byte for byte as it was. Any other run has the player's.
+static void testHandsHaveTheirOwnFolder() {
+    baseCard();
+    CHECK(boot());
+    Project* pj = new Project;
+    SampleLib* lib = new SampleLib;
+    makeDemo(*pj);
+    CHECK(board::card.saveSlot(1, *pj, *lib));
+    char path[32];
+    snprintf(path, sizeof path, "%s", board::ownPath("PROJ2.DBP"));
+    const std::vector<uint8_t> mine = fileBytes(path);
+    CHECK(!mine.empty());
+    const auto homeAt = [&](const char* run) { putText("NEMRUN.TXT", run); CHECK(boot()); board::sessionHome(); return std::string(board::ownPath("")); };
+    CHECK(homeAt("K16 next=0") == "MY FOLLY/");
+    CHECK(homeAt("K16 next=9") == std::string(board::kHandsHome) + "/");
+    app::SlotInfo si;
+    CHECK(!board::card.slotInfo(1, si));   // the player's songs are not on offer
+    pj->bpm = 77;
+    CHECK(board::card.saveSlot(1, *pj, *lib) && board::card.saveSlot(1, *pj, *lib) && board::card.slotInfo(1, si) && board::card.deleteSlot(1));
+    CHECK(boot() && std::string(board::ownPath("")) == std::string(board::kHandsHome) + "/");   // the card started again in the middle of a run
+    CHECK(fileBytes(path) == mine);
+    board::playIn(nullptr);
+    CHECK(boot() && board::card.slotInfo(1, si) && f_unlink("NEMRUN.TXT") == FR_OK);
+    delete lib;
+    delete pj;
+}
+
 // K12, K13: a few builds, and last a release to play on. That one writes NEMDIAG.TXT over at every STOP, so the session's log goes by another name first.
 static void testSessionLeavesARelease(const std::vector<std::string>& builds) {   // as the card holds them: the first from the root, the rest from _next
     baseCard();
@@ -3100,6 +3135,8 @@ void testCard() {
     testSessionLeavesARelease({"K13", "K13B", "K13D", "PLAY"});   // a build left off the card
     testSessionLeavesARelease({"K14", "K14B", "K14C", "K14D", "PLAY"});
     testSessionLeavesARelease({"K15", "K15B", "K15C", "PLAY"});
+    testSessionLeavesARelease({"K16", "PLAY"});
+    testHandsHaveTheirOwnFolder();
     testDamagedCard();
     testWriteErrors();
     testCardComesBack();
