@@ -51,4 +51,4 @@ table in Views.cpp.
 | GRAIN | CLOUD | BODY | COLOUR |
 | BOW | HAND | BODY | COLOUR |
 
-Screens: 49. Deepest key: 4 faces (soft ceiling 3).
+Screens: 47. Deepest key: 4 faces (soft ceiling 3).
