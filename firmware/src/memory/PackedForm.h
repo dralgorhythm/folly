@@ -188,17 +188,18 @@ private:
 // Calls are packed with the address they reach in place of the distance to it, so that calls of one function look alike (`way` 1), and every halfword of
 // the code with its high byte first. Back again: `way` -1.
 inline void turnCode(uint8_t* bytes, uint32_t code, int way) {
-    uint16_t *op = (uint16_t*)bytes, *const end = op + code / 2;   // (both ends are little-endian machines)
-    const auto turned = [](uint32_t v) { return (uint16_t)(v << 8 | v >> 8); };
-    if (way < 0) for (uint16_t* p = op; p < end; ++p) *p = turned(*p);
-    for (uint16_t* p = op; p + 1 < end; ++p) {
-        if ((p[0] & 0xF800) != 0xF000 || (p[1] & 0xF800) != 0xF800) continue;   // BL
-        const uint32_t to = ((p[0] & 0x7FFu) << 11 | (p[1] & 0x7FFu)) + (uint32_t)way * (uint32_t)(p - op + 2);
-        p[0] = (uint16_t)(0xF000 | (to >> 11 & 0x7FF));
-        p[1] = (uint16_t)(0xF800 | (to & 0x7FF));
-        ++p;
+    uint16_t *const op = (uint16_t*)bytes, *const end = op + code / 2;   // (both ends are little-endian machines)
+    const auto turned = [](uint32_t v, bool on) { return (uint16_t)(on ? v << 8 | v >> 8 : v); };
+    for (uint16_t* p = op; p < end; ++p) {
+        const uint32_t a = turned(p[0], way < 0), b = p + 1 < end ? turned(p[1], way < 0) : 0;
+        if ((a & 0xF800) == 0xF000 && (b & 0xF800) == 0xF800) {   // BL
+            const uint32_t to = ((a & 0x7FF) << 11 | (b & 0x7FF)) + (uint32_t)way * (uint32_t)(p - op + 2);
+            *p++ = turned(0xF000 | (to >> 11 & 0x7FF), way > 0);
+            *p = turned(0xF800 | (to & 0x7FF), way > 0);
+        } else {
+            *p = turned(a, way > 0);
+        }
     }
-    if (way > 0) for (uint16_t* p = op; p < end; ++p) *p = turned(*p);
 }
 
 }  // namespace memory::packed
