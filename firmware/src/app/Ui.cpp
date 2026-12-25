@@ -548,6 +548,7 @@ void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     if (showTook(kShowKnobs + enc, true)) return;
     if (turnSpent(enc)) return;
+    songWhole();
     ownSounds();
     touched();
     guestGoes(true);
@@ -914,6 +915,7 @@ void Ui::keyDown(Key k) {
         if (k == Key::Stop) exportSess_.cancel();
         return;
     }
+    songWhole();
     ownSounds();
     touched();
     guestGoes(true);
@@ -1778,7 +1780,7 @@ void Ui::songCalledOff() {
             tp_.rowNext = RowNext::None;
         }
     }
-    if (s.settled != s.landed) songTick();
+    songWhole();
     nextSong_.posted = false;
     if (nextSong_.back && tp_.playing) {
         undo_.songTurns(false);
@@ -2726,6 +2728,7 @@ void Ui::layerDown(int i, uint32_t block, uint16_t frame) {
 void Ui::layerDown(int i) {
     if (showTook(kShowLanes + i, true)) return;
     if (exportSess_.running()) return;
+    songWhole();
     ownSounds();
     touched();
     settle();
