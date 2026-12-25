@@ -125,6 +125,10 @@ is what a lane's effects cost. `busy_us_max` may reach 6,000. The cards K0 to K1
 in a folder of their own, `_HANDS` on the card, so the player's songs stay as they are. A part's name is its seed: `HANDS 23` does the same on a host (`session_views_test`).
 Limits: 0 late blocks, no crash, no run skipped.
 
+**K17** (table `kK17`, #1825): main as a player gets it, the release candidate, with nothing staged. The runs of K14's main again, so the two mains are held against each other; each lane effect's place on the FX page with its knobs turned
+(`new effects gov`, #1798); `views` and `engine views`; another hour of hands, seeds 60 to 119. `K17B` is there for what still waits for a card at the cut, on seven of the runs; without it the card goes on to the release.
+Limits: 0 late blocks, no picture over 33 ms, main's average no higher than K14's.
+
 ### Staged changes (A/B builds)
 
 `main` builds the firmware, once an hour, with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
