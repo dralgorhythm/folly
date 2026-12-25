@@ -64,7 +64,6 @@ one takes a reason in the pull request.
 |---|---:|---|
 | PLAY playhead | 102 | every lane's swatch and the hit it plays light and fade together, a flare runs over the embers and ROOT's light brightens with its lane, every frame; mean 34 (22 ms the dearest picture, estimated); one tick per lane on its own track, the lane pill's lit lane marks and the BAR capsule's beat |
 | PLAY worlds | 61 | swatches and embers as PLAY playhead, mean 22; the demo with every lane on: a mark a hit on the lanes the worlds play |
-| tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat |
 | HOUSE new song | 50 | STEP as a house (its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
 | HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
 | HOUSE full | 56 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |

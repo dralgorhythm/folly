@@ -135,7 +135,7 @@ void Ui::finishCell(int i, Cell& c) const {
     // an empty step's knobs are dim: the first turn puts the last note on it. While its key is down for what may be a tap they show what the tap leaves,
     // or all eight would light up and go dark again on every step switched off
     const bool tap = steps && !ps.lockOn && ps.held.on && !ps.held.edited && !ps.held.lng;
-    if ((steps || tracker()) && !c.idleExempt && stepPlays(pattern(), ps.sel, ps.cursor, false) == tap) c.idle = true;
+    if (steps && stepPlays(pattern(), ps.sel, ps.cursor, false) == tap) c.idle = true;
     if (const TheatreKnobs* const t = theatre()) c.col = t->gold(i) ? MixPages::kEverything : kPartHex[ps.sel];
     c.cuts = c.bar >= 0.0f && coarse() && !c.dis && farther(i);
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
@@ -230,7 +230,6 @@ void Ui::gestures(UiFrameState& f) const {
 void Ui::easedColour(int16_t* v) const {
     ease_.to(v, engines::colour::kParams, 1u << 29 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [](int) { return false; });
 }
-void Ui::easedSlides(int16_t* v, int n) const { ease_.to(v, n, 3u << 28 | (uint32_t)ps.stepPage << 4 | (uint32_t)ps.sel, clock_.nowMs(), false, [](int) { return false; }); }
 void Ui::easedLamps(int16_t* v, int n) const { ease_.to(v, n, 5u << 29 | (uint32_t)ps.sel, clock_.nowMs(), false, [](int) { return false; }); }
 bool Ui::handOn() const { constexpr uint32_t kMs = 100; return turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kMs; }
 void Ui::heardNow(int16_t* v, int n) const {
@@ -359,7 +358,7 @@ void Ui::frame(UiFrameState& f) const {
     f.plays = tp_.playing || playsByHand();
     f.banks = status_.waveBanks();
     const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
-    const bool house = ps.mode == Mode::Step && !tracker();   // a window for every step of every lane
+    const bool house = ps.mode == Mode::Step;   // a window for every step of every lane
     if (ps.mode != Mode::Play && ps.mode != Mode::Source && !song && !house) return;
     const bool home = ps.mode == Mode::Play || song || house;   // SOURCE draws the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
@@ -561,7 +560,6 @@ void Ui::turn(int enc, int detents) {
     settle();
     layers();
     if (TheatreKnobs* const t = theatre()) t->turned(enc, clock_.nowMs());
-    stepMode_.noTap();
     deleteAsked_ = -1;
     letAskGo();
     toasts_.pressed();
@@ -588,8 +586,7 @@ void Ui::turn(int enc, int detents) {
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], c.label.c_str()); return; }
     const uint32_t visit = controller().visit(b[enc]);
     if (!visit) controller().rest();
-    if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
-    else if (visit) undo_.begin(clock_.nowMs(), Undo::kRunPick + (visit << 8), Undo::kNoEnd);
+    if (visit) undo_.begin(clock_.nowMs(), Undo::kRunPick + (visit << 8), Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);   // (a knob still turning is one gesture)
     Str<40> lab;
     lab.add(c.label.c_str());
@@ -927,13 +924,12 @@ void Ui::keyDown(Key k) {
     const Key peeked = peek_;
     endPeek();
     if (learnKey(k)) return;
-    stepMode_.noTap();
     if (k != Key::Clear) deleteAsked_ = -1;
     if (k != Key::Shift) toasts_.pressed();   // (SHIFT may be half of what the error asks for)
     if (k != Key::Shift && k != (ask_ == Ask::Song ? Key::SongK : Key::Ok)) letAskGo();
     const bool alone = stepMode_.house();   // (a step at a time: each its own UNDO)
     if (k != Key::Shift) stepMode_.usedDown();   // (what is held is held for this key: let go, it is not tapped)
-    if (k == Key::Clear && !ps.shift && !popover() && !alone) undo_.begin(clock_.nowMs(), Undo::kRunClear + ((uint32_t)(ps.sel + 1) << 8), kDoubleClearMs);   // (again: the same gesture goes further)
+    if (k == Key::Clear && !ps.shift && !alone) undo_.begin(clock_.nowMs(), Undo::kRunClear + ((uint32_t)(ps.sel + 1) << 8), kDoubleClearMs);   // (again: the same gesture goes further)
     else if (k != Key::Shift && k != Key::SongK) press();
     if (k != Key::Shift) shiftUse();
     if ((k == Key::SongK && !(tp_.playing && songOn())) || (onSong() && (k == Key::Ok || k == Key::Clear))) {   // what the take has goes in first: UNDO takes it (while recording, only its last change: undoNow), and a slot takes its own along
@@ -1056,7 +1052,6 @@ void Ui::keyUp(Key k) {
             if (stepMode_.house() && !stepMode_.sub()) say(Toast::RecOnNotes);
         }
     }
-    if (k == Key::Ok) stepMode_.okUp();
     if (k == Key::Shift) {
         peeks(k, shiftAt_, shiftUsed_);
         ps.shift = false;
@@ -1589,7 +1584,6 @@ void Ui::clearKey() {
         else say(Toast::NoLocksOnStep);
         return;
     }
-    if (tracker() && !verbOnLane()) { stepMode_.clear(); return; }
     LaneHead& ln = lane();
     const uint32_t now = clock_.nowMs();
     if (!laneHasContent(ps.sel)) {   // nothing to take, so the undo stays: after a hold it is the whole pattern
@@ -2768,7 +2762,6 @@ void Ui::layerDown(int i) {
         pageKeys_ |= (uint16_t)(1u << i);
         if (handSlot_ >= 0) { handPush(i, false); return; }
     }
-    if (tracker()) { stepMode_.layerDown(i); return; }
     if (stepMode_.house()) {
         if (ps.shift) selectLane(i);
         else if (!stepMode_.sub()) stepMode_.press(i);
@@ -2843,7 +2836,6 @@ void Ui::layerUp(int i) {
         }
         return;
     }
-    if (tracker()) { dirty(); return; }   // (there a key is a lane: it has moved the cursor, and steps are not tapped)
     tapStep(h.idx);
 }
 
@@ -2876,7 +2868,7 @@ bool Ui::movesBetweenSteps() const {
     const Mode m = mode();
     const Place p = place();
     if (m == Mode::Play || m == Mode::World || m == Mode::Movers || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
-    if (m == Mode::Step && !tracker()) return true;             // the light crossing the room
+    if (m == Mode::Step) return true;             // the light crossing the room
     if (onSong() || m == Mode::Save || (m == Mode::Info && face() == 0)) return true;   // the light crossing the sheet, the record, the chord's bar
     if (m == Mode::ProjectM) return projectMode_.sub() == 0 && rowLoaded(slot());   // its reels
     if (m == Mode::Browse) return true;   // its record, and the ring round the sound on trial

@@ -299,13 +299,6 @@ void strip() {
         }
     }
 }
-void places() {
-    Rig r; start(r);
-    r.key(Key::Sub);
-    const auto row = [&] { std::string s; for (int k = 4; k < 8; ++k) s += knob(r, k) + " "; return s; };   // count-ok: the bottom row
-    const std::string steps = row();
-    r.key(Key::Right); ok(row() == steps, "STEPS and TRACKER have one bottom row");
-}
 void knobHome() {
     Rig r; start(r);
     r.key(Key::Grit); wait(r, 50);
@@ -318,7 +311,7 @@ void knobHome() {
 
 int main() {
     shippedPresets();
-    verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); stepKept(); strip(); places(); knobHome();
+    verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); stepKept(); strip(); knobHome();
     upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
     printf(fails ? "two hands: %d failed\n" : "two hands: ok\n", fails);
     return fails != 0;

@@ -28,7 +28,6 @@ namespace app {
 
 constexpr int kLanes = cap::kLanes;
 constexpr int kLocksPerStep = cap::kLocksPerStep;
-constexpr int kTrackerRows = 16;   // a page of the tracker
 
 // The limits of the project's numbers: one home for each, read by the knobs (app/Bindings.cpp), the file check (ProjectFile.cpp sanitize) and the
 // screens that turn them by hand, so a knob can never set what a load would clamp, or the reverse.

@@ -156,7 +156,6 @@ class Ui : public Panel, public ViewSource {
     bool worldChoosing(int& gives) const override;
     // What a scene of the selected lane is drawn from: its engine's first `n` values as they sound now, LISTEN on them, on their way there (app/Ease.h)
     void heardNow(int16_t* v, int n) const;
-    void easedSlides(int16_t* v, int n) const;   // STEP's glides, on their way to a new SLIDE, or to a GATE that has just reached the next note
     void easedLamps(int16_t* v, int n) const;   // the MOD page's string, on its way to a new wave
     const MoverTrail& moverTrail() const { return moverTrail_; }
     uint32_t laneMs() const { return status_.laneMs(ps.sel); }
@@ -184,18 +183,10 @@ class Ui : public Panel, public ViewSource {
     int part() const { return curSound(); }   // the selected lane's sound
     int stepPage() const { return ps.stepPage; }
     int cursor() const { return ps.cursor; }
-    int heldStep() const { return ps.held.on && !ps.held.tracker ? ps.held.idx : -1; }   // the step whose lane key is down, -1: none
+    int heldStep() const { return ps.held.on ? ps.held.idx : -1; }   // the step whose lane key is down, -1: none
     int stepSub() const { return stepMode_.sub(); }
-    // ---- the tracker: STEP's third view, the same steps as rows (modes/StepTracker.cpp, docs/TRACKER.md)
-    bool tracker() const { return ps.mode == Mode::Step && stepMode_.sub() == 2; }
     const SourceMode& source() const { return sourceMode_; }   // the SOURCE page's phrase walk (gfx/pages/Source.cpp)
     const MoversMode& movers() const { return moversMode_; }   // the MOD page's pick and words (gfx/pages/Movers.cpp)
-    int trackerRow() const { return stepMode_.row(); }                // the cursor's row. Its step is cursor(): a lane shorter than the row repeats
-    bool popover() const { return stepMode_.popover() && tracker(); }
-    int trackerStop() const { return stepMode_.stop(); }              // the last move would have left +-24 semitones: +1 above, -1 below, else 0
-    int trackerNote() const { return stepMode_.note(); }              // the cursor's note, or the one an empty step would get
-    bool inScale() const { return stepMode_.scale() && pj_.scale > 0 && !isSamplerPart(ps.sel); }
-    void trackerSample(Text& name, Text& folder, bool& pending) const { stepMode_.sample(name, folder, pending); }   // a sampler lane's popover: the sample of the cursor's step
     int sliceSel() const { return soundMode_.sliceSel(); }
     bool sliceEdit() const { return soundMode_.editing() && !ps.lockOn; }
     float slotSweep(int lane, int record) const { return status_.slotSweep(lane, record); }   // where PHASER's sweep is, 0..1 (the same)
@@ -559,8 +550,7 @@ class Ui : public Panel, public ViewSource {
     enum : uint8_t { DueNone, DueUndo, DueRedo };
     uint8_t undoDue_ = DueNone;   // pressed while TEMP's values were on their way home: it waits for them
     void press() {   // a key or a lane key is about to act
-        if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);   // (the tracker's edits of a step, until its popover closes)
-        else undo_.begin(clock_.nowMs());
+        undo_.begin(clock_.nowMs());
     }
 
     // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
@@ -790,7 +780,7 @@ class Ui : public Panel, public ViewSource {
 
     PlayMode playMode_;         // the controllers (modes/): each owns its own view-state
     ProjectMode projectMode_;   //   the view, the MIDI lane
-    StepMode stepMode_;         //   the view, and the tracker (its cursor row, popover, IN SCALE)
+    StepMode stepMode_;         //   the view, and what its keys hold
     SoundMode soundMode_;       //   the slice on show, and whether the slice knobs are on
     MixerMode mixerMode_;       //   the view
     BrowseMode browseMode_;     //   the category and the row on show

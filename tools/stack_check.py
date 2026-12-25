@@ -25,8 +25,8 @@ RENDERS = r"^AudioEngine::"
 ENGINE = r"^engines::.*::"
 ACTS = r"(?!.*\) const)"   # not a const function: those are what drawing calls, and ask only for a number
 PANEL = "setMode|goBack|selectLane|selectPattern|settle|ensurePage|pressKey|loadSlot|saveSlot|deleteSlot|exportSong|playHand|openSaveMode|browseReselect|refreshSlices"
-# STEP's pointers are the clock's alone (the Tracker's three aside). Taken for PANEL's, settle() would call itself round through every page, and the search never ends.
-ASKS_NOTHING = r"StepMode::(?!(key|trackerKey|okUp|layerDown)\()"
+# STEP's pointers are the clock's alone. Taken for PANEL's, settle() would call itself round through every page, and the search never ends.
+ASKS_NOTHING = "StepMode::"
 QUIET = ["StepHouse.cpp", "StepMode.cpp"]   # ... which these files have to keep true
 CALLS = [   # (who calls through a pointer, whom it can reach); demangled names, without return types
     (r"^gfx::drawScreen\(", r"^gfx::page::draw\w+\(|^(worlds|views)::.*::(face|frame|scene|draw)\("),
@@ -190,7 +190,7 @@ def main():
     for f in QUIET:
         with open(os.path.join(MODES, f), encoding="utf-8") as fh:
             if m := re.search(rf"\bp_\.({PANEL})\(", fh.read()):
-                sys.exit(f"FAIL {f} calls Panel::{m[1]}: name its function in ASKS_NOTHING in tools/stack_check.py")
+                sys.exit(f"FAIL {f} calls Panel::{m[1]}: take STEP out of ASKS_NOTHING in tools/stack_check.py")
     image, size = Image(a.elf), stack_size(a.elf)
     lost = image.link()
     if lost:

@@ -325,15 +325,12 @@ int main() {
     ok(rec.describe(Bind::of(RecordMode::RecSource), 0, c) && std::string(c.value.c_str()) == "LINE IN", "REC SOURCE reads the session's settings");
 
 
-    // The tracker's field knobs all say BF_STEP_EDIT, so their first turn begins the step's edit (StepMode::touch): an unflagged row there would
-    // edit an empty step with no undo snapshot
-    step.setFace(2);
-    ok(step.sub() == 2, "the tracker, until it goes (#1690)");
+    // Every knob of STEPS that is a step's field says BF_STEP_EDIT, so its first turn on an empty step switches the step on (StepMode::touch)
+    step.setFace(0);
     for (int i = 0; i < 8; ++i) {
         const Bind b = bindAt(step, i);
-        if (b.id == B::Table) ok((bindDesc(b.bd).flags & BF_STEP_EDIT) != 0, "tracker knob " + std::to_string(i + 1) + " is a step edit");
+        if (b.id == B::Table) ok((bindDesc(b.bd).flags & BF_STEP_EDIT) != 0, "STEPS knob " + std::to_string(i + 1) + " is a step edit");
     }
-    step.setFace(0);
 
     // SOUND: the page's eight parameters; SHIFT + OK asks the panel for SAVE PRESET, a plain OK is not its own
     for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
@@ -409,8 +406,8 @@ int main() {
     ok(!s.lockOn, "closeLock drops the lock");
 
     // The held-key owner
-    s.held.start(1, 7, 100, true);
-    ok(s.held.on && s.held.i == 1 && s.held.idx == 7 && s.held.at == 100 && s.held.tracker, "Hold::start sets the held cell");
+    s.held.start(1, 7, 100);
+    ok(s.held.on && s.held.i == 1 && s.held.idx == 7 && s.held.at == 100, "Hold::start sets the held cell");
     s.held.off();
     ok(!s.held.on, "Hold::off lets it go");
 
