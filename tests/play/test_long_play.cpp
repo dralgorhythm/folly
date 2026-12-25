@@ -612,7 +612,11 @@ struct Player {
         }
         else if (kind < 126) {   // SOUNDS: another instrument, and one of its presets
             tap(Key::PartK);
-            press(Key::Shift); turn(3, a % 2 ? 1 : -1); lift(Key::Shift);
+            press(Key::Spare);   // TYPE, there and some of the way back: quick, or stopping on each
+            for (int n = 0; n < 1 + b % 5; ++n) { turn(3, a % 2 ? 1 : -1); run(c % 3 ? 20 : 200); }
+            for (int n = c % 4; n > 0; --n) { turn(3, a % 2 ? -1 : 1); run(a % 3 * 90); }
+            lift(Key::Spare);
+            if (c % 5 == 0) tap(Key::SongK);
             if (b % 3 == 0) for (int n = b / 3 % 14; n > 0; --n) turn(0, 1);   // (any engine, up to the last)
             for (int n = 0; n < 4; ++n) { turn((b >> n) % 5, (c >> n) % 9 - 4); run(20); }
             if (a % 4) tap(Key::Ok);

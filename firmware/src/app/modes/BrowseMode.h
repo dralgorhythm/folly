@@ -4,6 +4,7 @@
 #include "app/HotSet.h"
 #include "app/Kit.h"
 #include "app/NearField.h"
+#include "app/Picker.h"
 #include "app/Roles.h"
 #include "app/modes/ModeController.h"
 
@@ -23,6 +24,9 @@ namespace app {
 // and UNDO straight after puts it back; on any other row it says why not, and the lane is left alone.
 struct KitPlace { int group = 0, at = 0, of = 0; };   // kKitGroups, and the kit's place among the group's, from 1
 
+// TYPE, with the knob key held, is the lane's engine: the sampler, then the synth engines in ENGINE's order. The names move with the knob; once it rests the
+// lane starts there on a plain sound for its role (Panel::startOf) and keeps its notes, COLOUR, movers and effects. While the page stays on the lane,
+// the way back to the engine it came with gives back its own sound, and the steps' locks that went with it. The whole choice is one UNDO.
 class BrowseMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
@@ -38,6 +42,8 @@ class BrowseMode final : public ModeController {
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool clicks(const Bind& b) const override { return b.id == Scroll || b.id == Scroll3; }
     bool key(Key k) override;
+    uint32_t visit(const Bind& b) const override;
+    void rest() override;                 // the engine TYPE is at comes now
 
     int cat() const { return cat_; }      // ROLE (a synth lane: 0 ALL, then soundRoleAt(cat - 1)) or the sample folder
     int role() const { return smp_ ? (srole_ <= 0 ? 0 : (int)soundRoleAt(srole_ - 1)) : cat_ <= 0 ? 0 : (int)soundRoleAt(cat_ - 1); }   // the ROLE filter as an app::Role (0: ALL)
@@ -77,6 +83,14 @@ class BrowseMode final : public ModeController {
     void fix();                           // the category and the row made valid for the part on screen (Panel::settle)
 
    private:
+    struct Passed {};                     // (what a lane passes on the way has nothing of the player's to keep)
+    struct Own { Sound sound; struct { uint8_t root, gate; } head[cap::kGrounds]; };   // a lane as the player had it
+    static void engineOf(Sound& s, const Sound& from);   // what a change of engine takes from a sound, back: all but COLOUR, movers, effects, and the lane's own mute and MIDI
+    void choosing();                      // each pass, before every input: what TYPE is at lands once the hand rests, and a choice ends where its lane is left
+    uint32_t typeStamp() const;           // another song or kit since
+    static UnitId typeAt(int at) { return at <= 0 ? core::unit::Sampler : presetEngineAt(at - 1); }
+    static int typeOf(UnitId engine);     // -1: no sound, or one this build lacks
+    int typeNow() const;
     void catMove(int dir);
     void catStep(int dir);
     void move(int dir);
@@ -112,6 +126,14 @@ class BrowseMode final : public ModeController {
     mutable SampleRows rows_;             // of rowsOf_ (none yet): a picture asks for a row hundreds of times
     mutable int rowsOf_[4] = {-1, -1, -1, -1};    // count-ok: a sampler lane's or not, the category, the ENGINE or ROLE beside it, and which samples or presets there are
     mutable uint64_t rowsCats_ = 0;       // the categories with something in them, a bit each (a synth lane's 0: a sound of no role, in ALL alone)
+    Picker<Passed, 15> type_;             // count-ok: the engines, with room (typeAt: tests/app/test_app.cpp holds it)
+    Own own_{};                           // while away_: the lane's own sound
+    int16_t ownLoaded_ = -1;              // its tag in the list (Beside::loaded)
+    bool away_ = false;
+    int lost_ = 0;                        // the steps' locks that wait with it
+    int8_t typeLane_ = -1;
+    UnitId typeIs_ = core::kNoUnit;       // what the choice left on the lane: something else is UNDO's
+    uint32_t typeIn_ = 0;
     bool smp_ = false;                    // the part type the category was picked for
     int cat_ = 0, idx_ = 0;
     int eng_ = 0;                         // ENGINE: 0 ALL, then presetEngineAt(eng_ - 1)

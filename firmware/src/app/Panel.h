@@ -8,6 +8,7 @@
 #include "app/Clipboard.h"
 #include "app/CostBridge.h"
 #include "app/ExportSession.h"
+#include "app/HeldLocks.h"
 #include "app/Model.h"
 #include "app/PanelState.h"
 #include "app/Performers.h"
@@ -67,6 +68,7 @@ class Panel {
     ExportSession exportSess_;  // EXPORT on PROJECT: song, kind, the render running
     Undo undo_;                 // what each press and turn changed, and what the panel keeps beside the project (undo_.beside)
     ToastCenter toasts_;
+    HeldLocks heldLocks_;
 
    public:
     // ---- the rest of the shared panel state (not nav/edit, but read and written across the shell and more than one mode)
@@ -106,7 +108,9 @@ class Panel {
     static constexpr int kLenMax = cap::kMaxSteps;   // LENGTH's top: all a lane holds
     int curLaneIndex() const;          // the lane whose sampler pages are edited (the selected one: it owns the sound)
     bool laneHasContent(int ln) const; // something plays it (lanePlaysOn), or it has a tapped step: on the Ground on show
-    void switchEngine(int ln, bool sampler);   // lane ln's sound to PRISM or the sampler, at its start (its engine locks go)
+    void startOf(Sound& s, UnitId engine) const;   // `s` on that engine (the sampler is one) at its start: a sound for the role it has. COLOUR, movers and effects stay
+    void switchEngine(int ln, UnitId engine);   // lane ln's sound to that start (its engine locks go)
+    void soundTurns(int ln, UnitId engine);     // before a change of its engine: the locks of the old one's values go, in every Ground
     // Lane ln (the Ground on show) plays phrase `ph` from its next bar line: kept in the project's table (keepPhrase), LENGTH the phrase's (up to
     // LENGTH's top), ROTATE inside it. False: the table is full of phrases lanes play (nothing changes). Holds the audio: the sequencer reads both.
     bool takePhrase(int ln, const Phrase& ph);
@@ -199,6 +203,7 @@ class Panel {
     RecordSession& recSession() { return recSess_; }
     ExportSession& exportSession() { return exportSess_; }
     Undo& undoing() { return undo_; }
+    HeldLocks& heldLocks() { return heldLocks_; }
     // The song without the cards on the table and what TEMP holds (app/Performers.h): the project itself, or the card's draft
     const Project& clean() {
         if (!tp_.playing && !performing(tp_)) return pj_;
