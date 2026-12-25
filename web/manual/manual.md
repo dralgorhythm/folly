@@ -649,8 +649,8 @@ To take a card of yours to another song, pick it on `HAND` and press {{key:COPY}
 - The new song plays as loud as the old one did. Play a song of your own for ten seconds or more before you save it: that is how Folly learns its level.
 - {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first. On the song's own tape it saves over the version from before, which can't come back.
 - To keep both versions, turn {{knob:PROJECTS/ROW}} to an empty tape and save there. The new one gets the next number in its name.
-- A song from one of your tapes keeps its changes when you load another over it. Its tape says NOT SAVED, and loads with your changes. {{key:PROJECTS}} and {{key:OK}} once more bring it as you last saved it, and again with the changes. Change the saved one and leave it, and the tape keeps the changes it had: the screen says the new ones are NOT SAVED. Saving it keeps what you hear.
-- A new song you wrote notes into takes the first empty tape when you load another over it, and Folly names the slot. One where you only turned knobs, muted or swapped sounds does not: save it if you want it.
+- A song from one of your tapes keeps its changes when you load another over it. Its tape says NOT SAVED, and loads with your changes. {{key:PROJECTS}} and {{key:OK}} once more bring it as you last saved it, and again with the changes. Saving it keeps what you hear.
+- A new song you wrote notes into takes the first empty tape when you load another over it, and Folly names the slot. So does the saved one of a tape that has your changes already. One where you only turned knobs, muted or swapped sounds does not: save it if you want it.
 - {{key:COPY}} holds the saved song on the row, and {{key:PASTE}} makes a second one of it, in an empty tape. What you changed since its last save is not in the copy.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 

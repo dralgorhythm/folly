@@ -1871,9 +1871,13 @@ static void testEarlierWork() {
     baseCard();
     CHECK(boot());
     for (int s : {0, 3}) { project(9 + s); CHECK(board::card.saveSlot(s, *pj, *lib)); }
-    CHECK(keeps(1, {-5, true, true}) && boot() && keeps(2, {-5, true, false}) && loaded(1) == -1 && board::card.news() == Toast::None);
+    CHECK(keeps(1, {-5, true, false, true}) && boot() && keeps(2, {-5, true}) && loaded(1) == -1 && board::card.news() == Toast::None);
     CHECK(boot() && keeps(3, {3, true}) && loaded(1) == 2 && board::card.news() == Toast::WorkSetAside);
     CHECK(boot() && keeps(4, {3, false}) && loaded(2) == -1 && left(3) == 3 && loaded(3) == 12 && board::card.news() == Toast::WorkSetAside);
+    // one that came of the saved song does not go over the changes that are there: a slot, or let go
+    CHECK(keeps(7, {3, true, true, true}) && boot() && keeps(4, {3, false}) && loaded(2) == -1 && left(3) == 3 && board::card.news() == Toast::None);
+    CHECK(keeps(7, {3, true, true}) && boot() && keeps(4, {3, false}) && loaded(2) == 7 && left(3) == 3 && board::card.news() == Toast::WorkSetAside);
+    CHECK(board::card.deleteSlot(2));
     CHECK(keeps(5, {3, true}));
     strcpy(pj->name, "ANOTHER");   // (that row of this card has another song meanwhile)
     pj->bpm = 80;
@@ -1947,7 +1951,7 @@ static void testLeft() {
         project(5 + now);
         board::card.beginLeft(0, *pj, *lib);
         const long read = sd::stats.sectorsRead;
-        for (int i = 0; i < 5; ++i) CHECK(board::card.keepSome() == Keep::More);   // count-ok: a few passes
+        for (int i = 0; i < 5; ++i) CHECK(board::card.keepSome() == Keep::Idle);   // count-ok: a few passes
         CHECK(sd::stats.sectorsRead == read && board::card.leftGoes());
         if (now) { CHECK(board::card.leftEnds(true) == Left::Kept && left(0) == 6); continue; }
         while (board::card.checkSome()) {}

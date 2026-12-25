@@ -1100,6 +1100,7 @@ static void turnBack(Rig& r, bool playing, bool again) {
     if (playing) lands(r);
 }
 static void bring(Rig& r, bool playing, int slot) {   // PROJECTS and OK, where a load by MIDI is not the same (SongLoads::load)
+    if (playing && !r.tp.playing) { r.play(); r.to(2); }   // (a song may have come to its end)
     if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
     toRow(*r.ui, slot);
     tapKey(r, Key::Ok);
@@ -1284,12 +1285,20 @@ static void testTapesRemember(bool playing) {
         saidIn(r, 6000);
         change(r);
         const std::vector<uint8_t> more = bytesOf(r, r.ui->clean());
+        if (playing && !r.tp.playing) { r.play(); r.to(2); }
+        const auto landed = r.tp.song.landed;
+        if (playing) r.load(3);   // (it waits, and is not wanted after all)
         for (int i = 0; i < 2; ++i) {
-            wire(0);
-            ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == more, "and with those made since: " + r.toast() + how);
-            saidIn(r, 6000);
+            r.load(0);
+            ok(has(r.toast(), "WITH YOUR CHANGES"), "and with those made since: " + r.toast() + how);
+            const bool on = r.tp.playing;
+            if (playing) r.to(r.tp.gstep + 20);
+            ok(bytesOf(r, r.ui->clean()) == more && r.tp.song.landed == landed && (!playing || (on && r.tp.playing)), "which plays on" + how);
         }
-        ok(leftIn(r, 0) == more, "which are on the tape" + how);
+        change(r);
+        const std::vector<uint8_t> last = bytesOf(r, r.ui->clean());
+        bring(r, playing, 3); saidIn(r, 6000);
+        ok(leftIn(r, 0) == last, "and all of them are on the tape once another comes" + how);
     }
     {   // another card, whose slot 1 has another song
         Rig r;
@@ -1361,6 +1370,72 @@ static void testWrittenTape(bool playing) {
             ok(has(words, "NOT SAVED") && shelf(r) == had, "a tape that was played with takes no slot: " + std::string(factoryProjectName(row - kDemoRow)) + " " + words + how);
             if (row == kDemoRow + 3) row = -2;   // (the demo, the empty one, two Starters and the last)
         }
+    }
+    for (const bool off : {false, true}) {   // the saved one of a tape that has other changes: a brushed knob is not kept, notes take a slot (off: over a power-off too)
+        const std::string with = off ? how + ", over a power-off" : how;
+        Rig r;
+        started(r, kNewRow);
+        bring(r, playing, 0); saidIn(r, 6000);
+        change(r);
+        const std::vector<uint8_t> evening = bytesOf(r, r.ui->clean());
+        bring(r, playing, 3); saidIn(r, 6000);
+        const auto apart = [&] {
+            if (r.ui->loadedSlot() != 0) { bring(r, playing, 0); saidIn(r, 6000); }
+            bring(r, playing, 0);
+            ok(has(r.toast(), "AS SAVED"), "(the saved one: " + r.toast() + ")");
+            saidIn(r, 6000);
+        };
+        const auto sleeps = [&] {
+            if (!off) return;
+            if (r.tp.playing) { tapKey(r, Key::Stop); r.block(); }
+            saidIn(r, 3000);
+            r.ui->startedOn(r.sv.workAt);
+            if (playing) { r.play(); r.to(2); }
+        };
+        apart();
+        r.ui->turn(1, -1);
+        sleeps();
+        const int had = shelf(r);
+        bring(r, playing, 3);
+        std::string words = saidIn(r, 6000);
+        ok(has(words, "NOT SAVED") && shelf(r) == had && leftIn(r, 0) == evening, "a knob brushed on it takes no slot: " + words + with);
+        apart();
+        writes(r);
+        const std::vector<uint8_t> mine = bytesOf(r, r.ui->clean());
+        sleeps();
+        bring(r, playing, 3);
+        words = saidIn(r, 6000);
+        ok(has(words, "KEPT: SLOT 2") && shelf(r) == had + 1 && r.sv.card[1] != mine && leftIn(r, 0) == evening, "notes do: " + words + with);
+        turnBack(r, playing, false);
+        ok(r.ui->loadedSlot() == 1 && !r.ui->edited() && bytesOf(r, r.ui->clean()) == r.sv.card[1], "UNDO brings it as the song of that slot" + with);
+        saidIn(r, 3000);
+        for (auto& c : r.sv.card) if (c.empty()) c = r.sv.card[1];
+        r.ui->refreshCard();
+        apart();
+        writes(r, 6);
+        bring(r, playing, 3);
+        words = saidIn(r, 6000);
+        ok(has(words, "NO EMPTY SLOT") && leftIn(r, 0) == evening, "with every slot taken it says so: " + words + with);
+    }
+    {   // the card does not take it: UNDO has it as what it was, and the next load tries again
+        Rig r;
+        started(r, kNewRow);
+        bring(r, playing, 0); saidIn(r, 6000);
+        change(r);
+        bring(r, playing, 3); saidIn(r, 6000);
+        bring(r, playing, 0); saidIn(r, 6000);
+        bring(r, playing, 0); saidIn(r, 6000);
+        writes(r);
+        const int had = shelf(r);
+        r.sv.saveFails = true;
+        bring(r, playing, 3);
+        ok(has(saidIn(r, 6000), "NOT SAVED") && shelf(r) == had, "a card that takes nothing" + how);
+        r.sv.saveFails = false;
+        turnBack(r, playing, false);
+        ok(r.ui->loadedSlot() == 0 && r.ui->edited(), "UNDO has it, of its own tape again" + how);
+        saidIn(r, 3000);
+        bring(r, playing, 3);
+        ok(has(saidIn(r, 6000), "KEPT: SLOT 2") && shelf(r) == had + 1, "and this time it gets its slot" + how);
     }
     {
         Rig r;

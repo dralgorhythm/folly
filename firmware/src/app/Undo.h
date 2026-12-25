@@ -204,6 +204,8 @@ public:
         j_.absorb(offsetof(Project, loud), offsetof(Project, loud) + sizeof(Project::loud));
         settled();
     }
+    // `song` has just gone for another on a bar line, and nothing has been compared since: it got this name as it went, and comes back with it.
+    void left(const Project& song) { memcpy(shadow_ + offsetof(Project, name), song.name, sizeof(song.name)); }
     void deleted(const char* what, int slot, const Project* copy) {   // `copy` null: it could not be read, and there is no way back
         if (!copy) { settled(); return; }
         spend(-1);   // (one song is kept)

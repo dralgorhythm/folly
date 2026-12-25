@@ -1939,7 +1939,7 @@ Card::Keep Card::keepSome() {
     if (gKeep.step == KeepJob::Idle) return Keep::Idle;
     if (gKeep.volume != gVolume || !mounted() || readOnly_) { letGoKeep(); return Keep::Failed; }
     if (leftGoes_ && !checked_) {   // (a load on the bar does not hold the panel for the check: the song is in memory, and waits for it)
-        if (!looked_) return Keep::More;
+        if (!looked_) return Keep::Idle;   // (not More: a stop's pass would go on asking, and the check waits for the pass to end)
         if (!beginWrite()) { letGoKeep(); return Keep::Failed; }
     }
     bool ok = true;

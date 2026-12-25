@@ -49,11 +49,11 @@ class SongLoads {
     bool turnsBack(const Undo::Tag& t, bool again);
     bool posted() const { return next_.posted; }   // one has its bar line
     void saysUnread(int slot);                     // why that slot could not be read
-    // The song in memory goes for another. With changes no save holds, a song of a slot stays on the card beside that as it is (CardStore::keepLeft), and a tape
-    // of the firmware's own that the player wrote notes into takes the first free slot and is of that slot from then on. Any other is lost to all but UNDO, and
-    // so is one that would go over the changes its tape has already (Beside::apart). The screen says which, once the load has had its say.
+    // The song in memory goes for another. With changes no save holds, a song of a slot stays on the card beside that as it is (CardStore::keepLeft). A tape of
+    // the firmware's own that the player wrote notes into takes the first free slot and is of that slot from then on; so does a slot's saved song, when the
+    // tape has other changes already (Beside::apart). Any other is lost to all but UNDO. The screen says which, once the load has had its say.
     void goes();
-    bool nudged(const Project& song) const { return ofFirmware() && !wrote(song); }   // it is still the tape it came from, for all its knobs
+    bool nudged(const Project& song) const { return ofAnother() && !wrote(song); }   // it is still the tape it came from, for all its knobs
     void knowsTape();   // ... which has to be known by then, while the card's room is free
     void onTape();   // the song in memory is back: if its slot has gone since, or never got it, it is of none
 
@@ -79,13 +79,15 @@ class SongLoads {
     void names(int slot, const char* name);                              // a song load, as UNDO calls it
     void says(Face face, bool fellBack, int missing, int reset, int lost);   // what a load says once it is in
     Face faceOf(int slot, bool wire);
-    bool againWith(int slot, bool wire);   // ... which is in memory, and on no card yet
+    void stays();
     const Project* reads(int slot, Face& face, int& missing);
     void cameFrom(int slot, Face face);
     int goesTo() const;   // the slot the song in memory may be left beside, kNoSlot: none
     void leaves(const Project& song, int slot);
     bool ofFirmware() const { return undo_.beside.slot < 0 && undo_.beside.slot != kNoSlot; }
-    bool wrote(const Project& song) const { return ofFirmware() && notesMark(song) != undo_.beside.notes; }
+    bool keepsTwo() const;   // it came of a slot's saved song, and that tape has another it was left as
+    bool ofAnother() const { return ofFirmware() || keepsTwo(); }   // no tape is its own
+    bool wrote(const Project& song) const { return ofAnother() && notesMark(song) != undo_.beside.notes; }
     bool takesSlot(Project& song);
     void promised(const Project& song);
     void foundAgain();
@@ -114,7 +116,7 @@ class SongLoads {
     Toast tell_ = kNoToast;    // what became of it
     bool full_ = false;        // it had no slot to go to
     // A song that was given a slot of its own: the row it came from (kNoSlot: none was), and its mark. One that did not get there goes back to that row if UNDO brings it.
-    struct Given { uint32_t mark = 0; int8_t row = kNoSlot; } fresh_, lost_;
+    struct Given { uint32_t mark = 0; int8_t row = kNoSlot; uint8_t tape = 0; } fresh_, lost_;
     bool other_ = false;       // the song in the second project has yet to go to otherFrom_ (not in the pass it landed in, whose work is the new song's)
     int8_t otherFrom_ = kNoSlot;
     // The change of song the second project remembers: the gesture it was (Undo::Tag::opened), and whether the song it holds is the one from

@@ -1695,7 +1695,7 @@ void Ui::songLanded(bool asLeft) {
     otherSong();
     markSaved();
     if (asLeft) markEdited();
-    undo_.beside.notes = undo_.beside.slot < 0 ? notesMark(pj_) : 0;
+    undo_.beside.notes = undo_.beside.slot < 0 || undo_.beside.apart ? notesMark(pj_) : 0;
     songCame();
 }
 void Ui::songTurnedBack() {
@@ -1762,7 +1762,7 @@ void Ui::startedOn(const WorkPlace& at) {
     undo_.beside.slot = !row || (at.slot >= 0 && !cardSlots_.has(at.slot)) ? kNoSlot : at.slot;
     if (at.slot < 0 && at.slot >= kDemoRow)   // one of the firmware's own: an update may have moved its row, and its name stays
         for (int row = kDemoRow; row < 0; ++row) if (!strcmp(factoryProjectName(row - kDemoRow), pj_.name)) undo_.beside.slot = row;
-    undo_.beside.notes = 0;
+    undo_.beside.notes = at.apart && (!at.edited || at.nudged) ? notesMark(pj_) : 0;   // (0 there: it has notes the saved one has not)
     markSaved();
     keptMark_ = playMark_ = undo_.beside.mark;
     undo_.beside.apart = at.apart;
