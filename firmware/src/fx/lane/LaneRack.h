@@ -36,10 +36,11 @@ class LaneRack {
     bool ringing(int lane) const { return chain_[lane].ringing(); }
     void hear(uint32_t sounding) { before_ = sounding; }   // at every block's end, whether the section ran or not: a bit per lane that had sound of its own
     // Where the song is as this call of the section starts, beats since PLAY round in kPlaceBeats, and `in`, how many samples of it are played
-    void setPlace(float beat, bool playing, int frames) { place_.beat = beat; place_.playing = playing; place_.now += (uint32_t)frames; }
+    void setPlace(float beat, bool playing, int frames) { place_.beat = beat; place_.playing = playing; place_.now = clock_; clock_ += (uint32_t)frames; }
     void struck(uint32_t lanes) { struck_ = lanes; }   // a bit per lane that struck a note in this call
+    uint32_t struck() const { return struck_; }
     bool timed() const { return timed_; }   // some lane holds an effect that asks for it
-    void at(int in) { hits_ = in ? 0 : struck_; pool_.place = place_; pool_.place.beat += (float)in * song_.bpm / (60.0f * pool_.sampleRate()); if (pool_.place.beat >= kPlaceBeats) pool_.place.beat -= kPlaceBeats; }
+    void at(int in) { hits_ = in ? 0 : struck_; pool_.place = place_; pool_.place.now += (uint32_t)in; pool_.place.beat += (float)in * song_.bpm / (60.0f * pool_.sampleRate()); if (pool_.place.beat >= kPlaceBeats) pool_.place.beat -= kPlaceBeats; }
     void step() { pool_.step(); }            // once a block that runs, before the lanes
     void process(int lane, float* l, float* r, int n, bool sounding);
     void clear();   // main loop, with the effects held
@@ -59,7 +60,7 @@ class LaneRack {
     Song song_;
     Place place_;
     bool timed_ = false;
-    uint32_t busy_ = 0, before_ = 0, struck_ = 0, hits_ = 0;
+    uint32_t busy_ = 0, before_ = 0, struck_ = 0, hits_ = 0, clock_ = 0;
 };
 
 }  // namespace lane

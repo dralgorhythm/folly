@@ -764,7 +764,9 @@ static void testSlotDownbeat(SampleLib* lib) {
         r.tp.playGen = 1;
         const double beat = 60.0 / pj.bpm * 44100.0;
         r.tp.temp.held = r.tp.temp.pedal = pedal;
-        for (int b = (int)(8 * beat / 32) - 4; b > 0; --b) { r.tp.temp.spread = pedal; r.run(1); }
+        int told = 0;
+        for (int b = (int)(8 * beat / 32) - 4; b > 0; --b) { r.tp.temp.spread = pedal; r.run(1); told += (int)(r.inst->effects().lanes().struck() & 1u); }
+        ok(told == 8, "a lane's effects are told of each note once, also where sounds land with it: " + std::to_string(told) + " of 8");
         const auto level = [&](int b) {   // of beat b's first 100 ms
             double e = 0;
             for (size_t i = (size_t)(b * beat), end = i + 4410; i < end; ++i) e += r.L[i] * r.L[i];

@@ -22,12 +22,13 @@ const ParamDef kDefs[kParams] = {
 };
 const uint8_t kPages[1][cap::kPageKnobs] = {{SPEED, WEIGHT, BEND, NEAR, WIDTH, DRIVE, DRUM, WET}};
 constexpr int kRing = 1024, kMask = kRing - 1, kSides = 2;
+constexpr float kSlept = 128.0f;   // samples: process() takes 64 at most, so a longer way since the last one was a sleep
 struct State {
     float sr, speed, speedTo, ease, bend, near, width, drive, drum, phase, under, underSpeed, split, low, low2, dull[kSides], back[kSides], amp[kSides], shut[kSides], lowAmp;
     float driveTo, bendTo, nearTo, widthTo, drumTo, g;
     int32_t w;
     uint32_t now;
-    bool set, woke;
+    bool set, placed, woke;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "LAMP's state");
 DBOY_COLD void start(void* p, void*, float sr) { ((State*)p)->sr = sr; }
@@ -117,7 +118,7 @@ float cost(const int16_t*) { return 0.86f; }
 void place(void* p, const Place& at) {   // the lens goes on turning while the lane is quiet and the effect sleeps
     State& s = *(State*)p;
     const float gone = (float)(at.now - s.now);
-    if (s.now && gone > 256.0f) {
+    if (s.placed && gone > kSlept) {
         const float left = lean::fastExp2(-1.4427f * fminf(gone * s.ease, 14.0f));
         s.speed = s.speedTo + left * (s.speed - s.speedTo);
         s.phase += gone * s.speedTo;
@@ -127,6 +128,7 @@ void place(void* p, const Place& at) {   // the lens goes on turning while the l
         s.woke = true;
     }
     s.now = at.now;
+    s.placed = true;
 }
 float sweep(const void* p) { return ((const State*)p)->phase; }
 const Preset kPresets[] = {
