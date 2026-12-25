@@ -33,6 +33,7 @@ class SourceMode final : public ModeController {
     // SOURCE, KIND and PHRASE turned one after the other are one choice: one step of UNDO, and a source passed on the way never plays the lane
     uint32_t visit(const Bind& b) const override { return b.id == Src || b.id == Kind || b.id == Pick ? pick_.visit() : 0; }
     void rest() override;
+    void otherSong() { pick_.end(); waits_ = 0; }   // the song in memory is another: a click still in the air was for the old one's lane, and so was the wait
     void before(int enc);   // a knob of this page is about to turn
     void settle();   // each pass, before every input: SOURCE lands once the hand rests, and a choice ends where its lane, Ground or page is left
     // The lane has taken a phrase that the song has not reached yet (it starts on the bar line): what it plays is still what was there
