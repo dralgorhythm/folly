@@ -500,7 +500,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void otherSong();
     SongLoads songs_{*this, *this};
     void saveSlot() override;
-    void copyName(const char* of, Str<16>& out) const;
+    void copyName(const char* of, Str<16>& out) const override;
     int tape_ = -1;   // the slot C held (-1: none)
     void deleteSlot() override;
     void copySlot() override;    // C on a saved song: the one on the card, whatever is in memory

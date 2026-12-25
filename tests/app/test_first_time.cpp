@@ -112,9 +112,9 @@ void undoAndSave() {
     press(r, Key::Ok);
     ok(name(r) == "PORCH LIGHT" && !r.ui->asking(), "a load over unsaved notes just loads: " + toast(r));
     press(r, Key::SongK);
-    ok(projectMark(*r.pj) == unsaved && name(r) == second && r.ui->edited(), "because one UNDO brings them back, still unsaved: " + toast(r));
+    ok(projectMark(*r.pj) == unsaved && name(r) == second && r.ui->loadedSlot() == 1 && !r.ui->edited(), "because one UNDO brings them back, and they got a slot: " + toast(r));
     press(r, Key::File);
-    for (int i = 0; i < 40 && r.ui->slot() != 0; ++i) r.ui->turn(4, 1);
+    toRow(*r.ui, 0);
     shifted(r, Key::Ok);
     ok(r.sv.card[0] == first && has(toast(r), "AGAIN REPLACES PORCH"), "a save over another song asks, and names it: " + toast(r));
     shifted(r, Key::Ok);
@@ -543,6 +543,17 @@ void aLoadAndThePlug() {
     toRow(*b.ui, 0);
     press(b, Key::Ok);
     ok(name(b) == first && projectMark(*b.pj) == beat && b.ui->edited(), "and the first one's tape has its beat: " + toast(b));
+    // and the second one, a Starter with notes of the player's that was never saved, is on a tape of its own by now; the DEMO, with a knob turned, is not
+    press(b, Key::File);
+    toRow(*b.ui, kDemoRow);
+    press(b, Key::Ok);
+    b.ui->turn(1, 3);
+    wait(b, 2000);
+    press(b, Key::File);
+    toRow(*b.ui, 1);
+    press(b, Key::Ok);
+    wait(b, 2000);
+    ok(name(b) == name(r) && projectMark(*b.pj) == projectMark(r.ui->clean()) && !b.ui->edited() && b.sv.card[2].empty(), "a song nobody saved, the next day: " + name(b));
 }
 
 int main() {

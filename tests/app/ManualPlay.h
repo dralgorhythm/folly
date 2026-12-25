@@ -12,6 +12,7 @@
 #include "app/KitSwap.h"
 #include "app/Learned.h"
 #include "app/LedRules.h"
+#include "app/NotesMark.h"
 #include "app/Row.h"
 #include "app/RowEdit.h"
 #include "app/Slides.h"
@@ -1147,6 +1148,19 @@ void readProjects() {
         r.press("PROJECTS"); r.press("OK"); r.is(projectMark(*r.pj) != mine && !r.ui->edited(), "once more as saved");
         r.press("PROJECTS"); r.press("OK"); r.is(projectMark(*r.pj) == mine, "again with the changes");
         r.press("PROJECTS"); r.with("SHIFT", "OK"); r.is(r.ui->slotInfo(1, si) && !si.left && !r.ui->edited(), "saving it keeps what you hear");
+        for (const bool written : {false, true}) {
+            r.press("HOME"); r.press("PROJECTS"); rowTo(kNewRow); r.press("OK"); r.wait(3000);
+            r.turn("TEMPO", 3);
+            if (written) { r.press("STEP"); r.lane(2); r.press("HOME"); }
+            r.wait(3000);
+            const bool was = r.ui->slotInfo(2, si);
+            const uint32_t song = notesMark(*r.pj);
+            r.press("PROJECTS"); rowTo(0); r.press("OK"); r.wait(3000);
+            r.is(!was && r.ui->slotInfo(2, si) == written, written ? "the first empty tape has it" : "one that was played with takes none");
+            if (!written) continue;
+            r.press("PROJECTS"); rowTo(2); r.press("OK"); r.is(notesMark(*r.pj) == song && !r.ui->edited(), "whole, and saved");
+            r.press("PROJECTS"); r.press("CLEAR"); r.wait(500); r.press("CLEAR"); r.is(!r.ui->slotInfo(2, si), "(and off it again)");
+        }
         r.at("holds the saved song on the row");
         rowTo(0); r.press("COPY"); rowTo(2); r.press("PASTE"); r.is(name(2) == first + " 3" && r.sv.card[0] == before, "a second one of it");
         rowTo(0);

@@ -28,6 +28,26 @@ public:
     // the journal keeps only the bytes a gesture changed.
     uint8_t tape(int i) const { return i >= 0 ? other_[i] : 0; }
 
+    // The first empty one, kCardSlots if none is.
+    int firstFree() {
+        ensureRead();
+        int i = 0;
+        while (i < kCardSlots && (has_[i] || info_[i].other)) ++i;
+        return i;
+    }
+    // `song` is on its way to that empty slot (CardStore::keepLeft): it is of that tape from now on, and refresh(i) says whether it came to it.
+    void takes(int i, const Project& song) {
+        ++other_[i];
+        has_[i] = true;
+        info_[i] = SlotInfo();
+        memcpy(info_[i].name, song.name, sizeof(info_[i].name));
+        info_[i].bpm = song.bpm;
+    }
+    int named(const char* name) const {   // the slot of that name, -1: none
+        for (int i = 0; i < kCardSlots; ++i) if (has_[i] && !strcmp(info_[i].name, name)) return i;
+        return -1;
+    }
+
     // Every slot, read afresh.
     void refresh() {
         for (int i = 0; i < kCardSlots; ++i) refresh(i);

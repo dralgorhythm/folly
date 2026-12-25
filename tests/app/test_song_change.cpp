@@ -1236,6 +1236,136 @@ static void testTapesRemember(bool playing) {
         ok(bytesOf(r, r.ui->clean()) == old, "with its changes");
     }
 }
+// A tape of the firmware's own the player wrote notes into takes the first free slot when another song comes, and is of that slot from then on. One that was
+// only played with never does, and a full shelf says so (#1864).
+static void writes(Rig& r, int step = 3) {   // a note of the player's
+    change(r);
+    StepCore& s = r.pj->grounds[0].steps[step];
+    s.flags ^= kStepOn;
+    r.ui->undoing().more();
+    for (int i = 0; i < 40; ++i) r.block();
+}
+static void testWrittenTape(bool playing) {
+    const std::string how = playing ? ", playing" : ", stopped";
+    const auto started = [&](Rig& r, int row) {   // slot 1 has a song; the tape of that row is in memory
+        ok(r.sv.saveSlot(0, *r.pj), "");
+        r.sv.canKeepPlaying = true;
+        r.ui->refreshCard();
+        r.ui->startedOn({0, false});
+        tapKey(r, Key::File);
+        toRow(*r.ui, row);
+        tapKey(r, Key::Ok);
+        if (playing) { r.play(); r.to(2); }
+        ok(r.ui->loadedSlot() == row && !r.ui->edited(), "(the tape is in)");
+        saidIn(r, 3000);
+    };
+    const auto shelf = [](Rig& r) { int n = 0; for (const auto& c : r.sv.card) n += !c.empty(); return n; };
+    {   // knobs, a mute, the tempo, another sound: it is that tape still
+        for (int row = kDemoRow; row < 0; ++row) {
+            Rig r;
+            started(r, row);
+            const int had = shelf(r);
+            change(r);
+            r.ui->turn(0, 5);
+            r.pj->sounds[2].mute ^= 1;
+            r.pj->sounds[1].params[0] += 1;
+            r.pj->grounds[1].lanes[0].len = 7;
+            ok(r.ui->edited(), "(changed)");
+            bring(r, playing, 3);
+            const std::string words = saidIn(r, 6000);
+            ok(has(words, "NOT SAVED") && shelf(r) == had, "a tape that was played with takes no slot: " + std::string(factoryProjectName(row - kDemoRow)) + " " + words + how);
+            if (row == kDemoRow + 3) row = -2;   // (the demo, the empty one, two Starters and the last)
+        }
+    }
+    {
+        Rig r;
+        started(r, kNewRow);
+        const int had = shelf(r);
+        const std::string name = r.pj->name;
+        writes(r);
+        const std::vector<uint8_t> mine = bytesOf(r, r.ui->clean());
+        r.sv.leftLate = true;
+        bring(r, playing, 3);
+        ok(shelf(r) == had, "(not on the card yet)");
+        SlotInfo si;
+        ok(r.ui->slotInfo(1, si) && si.name == name, "PROJECTS has it in the first free slot at once" + how);
+        r.sv.leftLate = false;
+        const std::string words = saidIn(r, 3000);
+        ok(has(words, (name + " KEPT: SLOT 2").c_str()), "and it is said: " + words + how);
+        ok(shelf(r) == had + 1 && r.sv.card[1] == mine, "whole" + how);
+        turnBack(r, playing, false);
+        ok(r.ui->loadedSlot() == 1 && !r.ui->edited() && bytesOf(r, r.ui->clean()) == mine, "UNDO brings it back as the song of that slot" + how);
+        turnBack(r, playing, true);
+        ok(!has(saidIn(r, 6000), "KEPT") && shelf(r) == had + 1, "left again it takes no second one" + how);
+        turnBack(r, playing, false);
+        writes(r);
+        const std::vector<uint8_t> more = bytesOf(r, r.ui->clean());
+        bring(r, playing, 3);
+        ok(has(saidIn(r, 6000), "CHANGES KEPT") && shelf(r) == had + 1 && leftIn(r, 1) == more && r.sv.card[1] == mine, "changed and left again: beside that slot, as any song of one" + how);
+        if (playing) { tapKey(r, Key::Stop); r.block(); }
+        tapKey(r, Key::File); toRow(*r.ui, kNewRow); tapKey(r, Key::Ok);
+        ok(r.ui->loadedSlot() == kNewRow, "(the same tape once more)");
+        writes(r, 5);
+        if (playing) { r.play(); r.to(2); }
+        bring(r, playing, 3);
+        const std::string second = saidIn(r, 6000);
+        ok(has(second, " 2 KEPT: SLOT 3") && shelf(r) == had + 2, "a second song from one tape has a number: " + second + how);
+    }
+    {   // written while the next one waits for its bar; and the device started with it, so nobody has seen the tape as it was dealt
+        Rig r;
+        started(r, kNewRow);
+        r.ui->startedOn({(int16_t)kNewRow, true});
+        change(r);
+        const int had = shelf(r);
+        bring(r, playing, 3);
+        ok(has(saidIn(r, 6000), "NOT SAVED") && shelf(r) == had, "over a power-off, a tape that was played with is that tape" + how);
+        Rig q;
+        started(q, kNewRow);
+        q.ui->startedOn({(int16_t)kNewRow, true});
+        q.load(3);
+        if (playing) { writes(q); q.to(16); q.block(); q.block(); ok(has(saidIn(q, 6000), "KEPT: SLOT 2"), "a note while the next one waits counts"); }
+    }
+    {   // the power went between the song's slot and the kept work: it is there already
+        Rig r;
+        started(r, kNewRow);
+        writes(r);
+        ok(r.sv.saveSlot(5, r.ui->clean()), "(it got its slot)");
+        r.ui->refreshCard();
+        const int had = shelf(r);
+        r.ui->startedOn({(int16_t)kNewRow, true});
+        bring(r, playing, 3);
+        ok(!has(saidIn(r, 6000), "KEPT") && shelf(r) == had, "a song that a slot has just so takes no second one" + how);
+        turnBack(r, playing, false);
+        ok(r.ui->loadedSlot() == 5, "and it is that slot's" + how);
+    }
+    {   // the card takes nothing: UNDO brings it back as it was, and the next time it is kept
+        Rig r;
+        started(r, kNewRow);
+        writes(r);
+        const int had = shelf(r);
+        r.sv.saveFails = true;
+        bring(r, playing, 3);
+        ok(has(saidIn(r, 6000), "NOT SAVED") && shelf(r) == had, "a card that takes nothing" + how);
+        r.sv.saveFails = false;
+        turnBack(r, playing, false);
+        ok(r.ui->loadedSlot() == kNewRow && r.ui->edited(), "UNDO: from its tape, and no slot has it" + how);
+        saidIn(r, 3000);
+        turnBack(r, playing, true);
+        ok(has(saidIn(r, 6000), "KEPT: SLOT 2"), "REDO keeps it" + how);
+    }
+    {   // every slot taken; and another firmware's file is no free slot
+        Rig r;
+        for (int i = 1; i < kCardSlots; ++i) ok(r.sv.saveSlot(i, i == 3 ? *r.made : *r.pj), "");
+        started(r, kNewRow);
+        writes(r);
+        const auto had = r.sv.card[7];
+        bring(r, playing, 3);
+        const std::string words = saidIn(r, 6000);
+        ok(has(words, "NO EMPTY SLOT") && has(words, "NOT KEPT") && r.sv.card[7] == had, "a full shelf keeps nothing and says so: " + words + how);
+        turnBack(r, playing, false);
+        ok(r.ui->loadedSlot() == kNewRow && r.ui->edited(), "UNDO still has it" + how);
+    }
+}
 // Another song is chosen in the pass the last one landed in: the one that left is out of the second project before that is read over
 static void testKeepsInTime() {
     Rig r;
@@ -1255,6 +1385,8 @@ static void testKeepsInTime() {
 int main() {
     testTapesRemember(false);
     testTapesRemember(true);
+    testWrittenTape(false);
+    testWrittenTape(true);
     testKeepsInTime();
     testPanelForgets(false);
     testPanelForgets(true);

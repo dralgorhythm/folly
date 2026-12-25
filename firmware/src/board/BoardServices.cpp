@@ -238,12 +238,13 @@ class BoardServices : public app::Services {
         gKeep.atStop = false;
         return board::card.beginKeep(pj, at, *samples);
     }
-    void keepLeft(int slot, const app::Project& pj) override {
+    void keepLeft(int slot, const app::Project& pj, bool fresh) override {
         if (!ownSong()) return;
         if (!transport.playing) lateTakes();   // (their names are in the file)
         gKeep.atStop = !transport.playing;     // (main.cpp keepPiece does the rest)
-        board::card.beginLeft(slot, pj, *samples);
+        board::card.beginLeft(slot, pj, *samples, fresh);
     }
+    bool slotHas(int slot, const app::Project& pj) override { return board::card.slotHas(slot, pj, *samples); }
     app::Left leftEnds(bool now) override { return board::card.leftEnds(now); }
     bool hasLeft(int slot, uint32_t save) override { return board::card.hasLeft(slot, save); }
     const app::Project* peekLeft(int slot, int& missing) override { return peek(slot, missing, true); }
