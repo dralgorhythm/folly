@@ -136,7 +136,10 @@ class Card {
     // says something else than More. True: it is on its way. Nothing slow is started for it: a card that needs a look or a restart first, and another
     // song's work that wants a slot, are left for keepWork.
     enum class Keep : uint8_t { Idle, More, Done, Failed };
-    bool beginKeep(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
+    // `stays`: `pj` is a copy nobody writes to, packed a piece a call as well. Whoever wants its room calls packRest() first.
+    bool beginKeep(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib, bool stays = false);
+    void packRest();
+    bool packing() const;
     Keep keepSome();
     // A slot's song that a load left with changes no save holds, by keepSome too: to LEFTn.DBP and .BAK, taken in turn, with the save it was made from. Once
     // the slot holds another save it is not looked at any more, and is written over (app::CardStore::keepLeft). At a card not yet checked the check comes first.
@@ -197,6 +200,7 @@ class Card {
     void dropLeft();
     bool begin(const app::Project& pj, const app::SampleLib& lib, int slot, const void* mark);
     void starts(int slot, uint32_t bytes, const void* mark);
+    bool ready();   // for another song to be kept
     Keep leftIs(app::Left how);
     app::Left left_ = app::Left::Failed;            // how the last one went
     bool leftGoes_ = false, leftsRead_ = false;

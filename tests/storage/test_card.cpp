@@ -1814,6 +1814,31 @@ static void testKeepWhilePlaying() {
         CHECK(board::card.keepSome() == Keep::Idle);
     }
 
+    // packed a piece a call as well (#1661): the same bytes on the card, whoever comes in between, and a song dropped half packed leaves the one before it
+    const auto work = [] { WorkPlace at; int missing = 0; CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Loaded); return at; };
+    project(9);
+    CHECK(board::card.keepWork(*pj, {4, false}, *lib));
+    work();
+    const uint32_t crc = board::card.songCrc(*pj, *lib, nullptr);   // (made by hand: as a load gives it)
+    int halves = 0, wholes = 0;
+    for (int at = 0; at <= 30; ++at) {
+        project(8);
+        CHECK(board::card.keepWork(*pj, {6, true}, *lib));
+        project(9);
+        CHECK(board::card.beginKeep(*pj, {4, false}, *lib, true) && board::card.packing());
+        int pieces = 0;
+        while (pieces < at && board::card.keepSome() == Keep::More) ++pieces;
+        const bool half = board::card.packing();
+        ++(half ? halves : wholes);
+        if (at & 1) { board::card.packRest(); CHECK(!board::card.packing()); project(50); }
+        else if (half) { const int p2 = resumed(p); CHECK(p2 == 8); continue; }
+        else project(50);
+        CHECK(finish([] {}) == Keep::Done);
+        const WorkPlace is = work();
+        CHECK(is.slot == 4 && !is.edited && board::card.songCrc(*pj, *lib, nullptr) == crc);
+    }
+    CHECK(halves > cap::kGrounds && wholes > 5);
+
     // a refused write, and the card pulled: it ends there, what was kept stays, and the next one works
     for (int fault = 0; fault < 2; ++fault) {
         CHECK(keep(1, [] {}) == Keep::Done);
