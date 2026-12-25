@@ -5,7 +5,7 @@
     tools/deck.py gen                               writes firmware/src/app/DeckTable.inc, the deck the firmware plays (app/Cards.h)
     tools/deck.py --self-test                       planted faults are each reported
 
-Checks: ids 1..N (then, in a build that is not main's, its own from the kept range: tools/id_ranges.py), stable keys, suit sizes; text fits the card face; Starters carry a brief for C03 and no effects;
+Checks: ids 1..N (then, in a build that is not main's, its own from the kept range: tools/id_ranges.py), stable keys (a suit's run S01, S02 ... with no gap); text fits the card face; Starters carry a brief for C03 and no effects;
 Dares and Moves sit in one table slot (when, what, where) that matches what they do; every effect is an L16 kind
 whose names exist in the firmware (COLOUR's ParamDefs, the world's own knobs); and the plain line names each
 effect's target role and its action, so the words predict the change (T8). Only a Dare may act by words alone
@@ -93,9 +93,8 @@ def check(deck, params, knobs, main=None):
             errs.append("two cards are called %s" % n)
     for n in sorted(set(names) & phrase_names()):
         errs.append("%s is a card and a factory phrase: a player reads both on one evening, and they are not the same thing" % n)
-    suits = deck.get("suits", {})
-    if set(suits) != set(PREFIX):
-        errs.append("suits must be exactly %s" % sorted(PREFIX))
+    if "suits" in deck:
+        errs.append("`suits` is no longer written: a suit holds the cards that name it, and nobody counts them by hand")
     ids = [c.get("id") for c in cards]
     run = 0   # main's cards, each on the place of its number; a build that is not main's adds its own after them (tools/id_ranges.py)
     while run < len(ids) and ids[run] == run + 1:
@@ -240,9 +239,6 @@ def check(deck, params, knobs, main=None):
                 errs.append("%s: ramp_bars is a whole number of bars" % tag)
             if kslot and slot != kslot and e is effects[0]:   # a card is filed by its first effect; the rest ride along (Music Box)
                 errs.append("%s: %s belongs on the %s slot, card is %s" % (tag, kind, kslot, slot))
-    for s, n in suits.items():
-        if len(seen.get(s, [])) != n:
-            errs.append("suit %s has %d cards, deck says %d" % (s, len(seen.get(s, [])), n))
     return errs
 
 
@@ -335,6 +331,7 @@ def self_test(deck, params, knobs):
     assert not check(deck, params, knobs), "the real deck must be clean for the self-test"
     def by_key(d, key):
         return next(c for c in d["cards"] if c["key"] == key)
+    dares = lambda d: sum(c["suit"] == "dare" for c in d["cards"])
     plants = {
         "renumbered id": lambda d: by_key(d, "S02").__setitem__("id", 9),
         "long name": lambda d: by_key(d, "D01").__setitem__("name", "x" * 30),
@@ -347,7 +344,8 @@ def self_test(deck, params, knobs):
         "wrong slot": lambda d: by_key(d, "M02").__setitem__("slot", "what"),
         "words-only Move": lambda d: by_key(d, "M04").__setitem__("effects", []),
         "starter with effects": lambda d: by_key(d, "S01").__setitem__("effects", [{"do": "mute", "target": "all"}]),
-        "suit size": lambda d: d["suits"].__setitem__("dare", 11),
+        "a count written by hand": lambda d: d.__setitem__("suits", {"starter": 1, "dare": 1, "move": 1}),
+        "a gap in a suit's keys": lambda d: by_key(d, "D02").__setitem__("key", "D%02d" % (dares(d) + 1)),
     }
     bad = 0
     for name, plant in plants.items():
@@ -359,9 +357,8 @@ def self_test(deck, params, knobs):
             print("FAILED: not reported: %s" % name); bad += 1
     # A card of a build that is not main's: after main's, numbered from the kept range. Fine there, refused on the way to main.
     def own(d, at=None, n=id_ranges.CARDS_KEPT[0] + 417):
-        c = dict(copy.deepcopy(by_key(d, "D01")), id=n, key="D%02d" % (d["suits"]["dare"] + 1), name="Plant %d" % len(d["cards"]))
+        c = dict(copy.deepcopy(by_key(d, "D01")), id=n, key="D%02d" % (dares(d) + 1), name="Plant %d" % len(d["cards"]))
         d["cards"].insert(len(d["cards"]) if at is None else at, c)
-        d["suits"]["dare"] += 1
         return d
     kept = {
         "a kept card headed for main": (own(copy.deepcopy(deck)), True, True),
