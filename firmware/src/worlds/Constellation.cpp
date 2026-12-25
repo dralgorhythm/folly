@@ -197,7 +197,6 @@ uint8_t rankOf(uint8_t mag, uint8_t limit) {
     return (uint8_t)(r >= cap::kRanks ? cap::kRanks - 1 : r);
 }
 
-void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // ConstellationFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // ConstellationFace.cpp too (the WORLD page)
 
 // What the hand steps through (World.h KnobStop).
@@ -220,7 +219,7 @@ const WorldDesc kDesc = {
     {"STRIP 1", "STRIP 2", "STRIP 3", "STRIP 4", "STRIP 5", "STRIP 6", "STRIP 7", "STRIP 8"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw, face,
+    reset, tick, face,
     kPreset, kPresets, Ear::Deaf, 3, stop,
 };
 
