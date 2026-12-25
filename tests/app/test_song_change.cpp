@@ -373,6 +373,22 @@ static void testHandAtOnce() {
 }
 
 // A song with no row loops its first Ground, as before.
+// SOURCE's knob takes a source 150 ms after the last click. A click still in the air when another song lands was made for the old song's lane:
+// it stays out of the new one, also where that lane is set the same in both (PR 1917's rehearsal).
+static void testSourceClick() {
+    Rig r;
+    r.play(2); r.to(3);   // (the Ground the new song starts on: the knob's choice ends by itself where the Ground changes)
+    r.ui->layerDown(2); r.ui->layerUp(2);
+    r.ui->keyDown(Key::Osc2); r.ui->keyUp(Key::Osc2);
+    ok(r.ui->mode() == Mode::Source && !memcmp(&r.pj->grounds[2].lanes[2], &r.made->grounds[2].lanes[2], sizeof(LaneHead)), "(SOURCE, on a lane that is the same in both songs)");
+    r.load(3);
+    const auto landed = r.tp.song.landed;
+    for (int b = 0; b < 2000000 && r.tp.song.landed == landed; ++b) { r.ui->turn(0, 1); r.block(); }   // a hand on the knob up to the line
+    ok(r.tp.song.landed != landed && r.tp.pat == 2, "(the song has landed, on the same Ground)");
+    for (int b = 0; b < 400; ++b) r.block();
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.isNew(), "the click made before the line is not the new song's: lane 3's source " + std::to_string(r.pj->grounds[2].lanes[2].source));
+}
+
 static void testNoRow() {
     Rig r;
     while (r.made->rowLen) rowSlotRemove(*r.made, 0);
@@ -1616,6 +1632,7 @@ int main() {
     testOnKit(true);
     testOnKit(false);
     testSameLine();
+    testSourceClick();
     testNoRow();
     testMoves();
     testAlone();
