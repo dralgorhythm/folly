@@ -140,7 +140,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     s.at = at; s.low = low; s.lp = lp; s.dc = dc; s.sub = sub; s.turned = turned; s.gain = gain; s.in = in;
     return pk + 0.0f * (s.at + low + lp + dc + sub + s.match.in + s.match.out);
 }
-float cost(const int16_t* v) { return v[MODEL] == HALF ? 1.25f : 1.05f; }
+float cost(const int16_t* v) { return v[MODEL] == HALF ? 1.3f : 1.11f; }
 void place(void* p, const Place& at) { if (at.hit) ((State*)p)->ride = 1.0f; }
 float level(const void* p, int k) { return k == 0 ? (((const State*)p)->gain - 0.25f) * (2.0f / kMostFolds) : 0.0f; }
 const Preset kPresets[] = {

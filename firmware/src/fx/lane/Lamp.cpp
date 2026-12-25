@@ -113,7 +113,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.low = low; s.low2 = low2; s.lowAmp = lowAmp;
     return pk + 0.0f * (low + low2);
 }
-float cost(const int16_t*) { return 0.8f; }
+float cost(const int16_t*) { return 0.86f; }
 void place(void* p, const Place& at) {   // the lens goes on turning while the lane is quiet and the effect sleeps
     State& s = *(State*)p;
     const float gone = (float)(at.now - s.now);
