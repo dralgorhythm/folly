@@ -18,11 +18,12 @@ A preset's number is its **id**. It never changes meaning, projects store it, an
 | 1000-32000 | the card only | SAVE on the panel, `tools/prs.py new` | the player's |
 | 32001-32024 | `content/engines` | `tools/engine_presets.py` from `presets.json` | BOW's |
 | 32025-32048 | `content/engines` | `tools/engine_presets.py` | sounds for the empty places of the shelf (short dark percussion and chords, short bright leads), none on PRISM |
-| 32049-32767 | none yet | | the factory's second range: every new preset, once the rows above are full |
+| 32049-32599 | none yet | | the factory's second range: every new preset, once the rows above are full |
+| 32600-32767 | never main's | `presets.json` in a build that is not main's | kept for a fork, or a pack that still waits for its numbers: `tools/engine_presets.py check` takes them there and refuses them in a pull request to main |
 | 32768-65534 | none | | kept for a third range. Today's firmware reads one as no preset |
 
 **A number never changes meaning, and is never used twice**: a song stores it. `presetOwner` (`app/PresetFile.h`) and `owner` (`tools/prs.py`) say whose a number is, and
-nothing else compares (`tools/preset_owner_lint.py`). To get numbers for a pack, ask in its issue or pull request: whoever keeps the merge order gives out the next free ones from
+nothing else compares (`tools/preset_owner_lint.py`). While a pack is not on main, number it from 32600 (any free ones: `docs/CHANGING.md`, "Numbers"). To get main's numbers for it, ask in its issue or pull request: whoever keeps the merge order gives out the next free ones from
 32001, as many as the pack has presets, and they get a row in this table and, for `presets.json`, in `ID_BLOCKS` (`tools/engine_presets.py`). SOUNDS shows the factory's two ranges together.
 
 **An older firmware and a number from 32001.** It passes over the file. A song with that sound plays the same, because a song holds its sounds whole, but shows no name for it. If
