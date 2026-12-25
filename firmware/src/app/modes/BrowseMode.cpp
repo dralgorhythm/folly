@@ -1,4 +1,5 @@
 #include "core/capacity/Kits.h"
+#include "core/Cold.h"
 #include "app/modes/BrowseMode.h"
 
 #include <cstring>
@@ -344,7 +345,102 @@ const NearField& BrowseMode::field() const {
     return field_;
 }
 
+int BrowseMode::typeOf(UnitId engine) {
+    for (int i = 0; i <= presetEngineCount(); ++i) if (typeAt(i) == engine) return i;
+    return -1;
+}
+
+int BrowseMode::typeNow() const { return type_.at(typeOf(p_.sound().engine)); }
+
+uint32_t BrowseMode::typeStamp() const {
+    const Transport& tp = p_.transport();
+    return p_.undoing().beside.mark * 31u + tp.song.landed * 65536u + tp.songKit.moved * 256u + tp.kit.landed;   // count-ok: apart in the word
+}
+
+uint32_t BrowseMode::visit(const Bind& b) const { return b.id == Instrument && p_.ps.knobKey ? type_.visit() : 0; }
+
+void BrowseMode::choosing() {
+    const bool here = p_.ps.mode == Mode::Browse && !kits_ && !alts_;
+    if (type_.on()) {
+        if (!here || typeLane_ != p_.curSound() || typeIs_ != p_.sound().engine || typeIn_ != typeStamp()) {
+            if (here && typeIs_ != p_.sound().engine && p_.undoing().redos()) open();   // (UNDO: the list goes back to the lane's sound with it)
+            type_.end();
+            away_ = false;
+        }
+        else if (type_.due(p_.clock().nowMs())) rest();
+    }
+    if (!here || !p_.ps.knobKey || type_.on()) return;
+    type_.begin(0, Passed{});
+    typeLane_ = (int8_t)p_.curSound();
+    typeIs_ = p_.sound().engine;
+    typeIn_ = typeStamp();
+}
+
+DBOY_COLD void BrowseMode::engineOf(Sound& s, const Sound& from) {
+    Sound to = s;
+    memcpy(&to, &from, offsetof(Sound, colour));
+    to.colour[engines::colour::LOUD] = from.colour[engines::colour::LOUD];
+    to.priority = s.priority;
+    to.mute = s.mute;
+    to.midiCh = s.midiCh;
+    to.midiNote = s.midiNote;
+    s = to;
+}
+
+DBOY_COLD void BrowseMode::rest() {
+    if (!type_.turning()) return;
+    const UnitId to = typeAt(type_.land());
+    p_.dirty();
+    const int ln = typeLane_;
+    Project& pj = p_.project();
+    Sound& so = pj.sounds[ln];
+    if (to == so.engine) return;
+    if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return; }
+    int16_t& loaded = p_.undoing().beside.loaded[ln];
+    if (!away_) {
+        own_.sound = so;
+        ownLoaded_ = loaded;
+        for (int g = 0; g < cap::kGrounds; ++g) own_.head[g] = {pj.grounds[g].lanes[ln].root, pj.grounds[g].lanes[ln].gate};
+        p_.heldLocks().clear();
+        lost_ = p_.heldLocks().keep(pj, (LockLoss)1 << ln, 0);
+    }
+    const bool back = to == own_.sound.engine;
+    Sound next = so;
+    engineOf(next, own_.sound);   // (from the lane's own each time: what it passed leaves no trace)
+    if (!back) p_.startOf(next, to);
+    p_.soundTurns(ln, to);
+    {
+        const AudioHold hold(p_.engine());   // (the instrument reads the engine, its values and the lane's head together)
+        laneSoundGoes(p_.transport(), ln);
+        for (int g = 0; g < cap::kGrounds; ++g) { LaneHead& h = pj.grounds[g].lanes[ln]; h.root = own_.head[g].root; h.gate = own_.head[g].gate; }
+        engineOf(so, own_.sound);
+        p_.rootFollows(ln, next, false);
+        so = next;
+    }
+    const bool all = !back || p_.heldLocks().giveBack(pj, p_.engine(), 0);
+    loaded = back ? ownLoaded_ : (int16_t)-1;
+    away_ = !back;
+    typeIs_ = to;
+    const int voices = so.voices;
+    const bool cut = !back && to != core::unit::Sampler && fitVoicesToBudget(pj, ln) < voices;
+    p_.engine().wavesChanged();
+    p_.undoing().more();
+    p_.previewPending_ = -1;
+    open();   // (and with it a sound on trial is over: Ui::tick)
+    p_.ensurePage();
+    const char* const name = engineName(to);
+    if (!all) p_.say(Toast::PatternLocksFull);
+    else if ((to == core::unit::Sampler || core::playsSample(to)) && !p_.samples().count) p_.say(Toast::NoSamplesOnCard);
+    else if (!back && lost_) {
+        p_.say(Toast::NameLocksLost, name, lost_);
+        if (cut) p_.toasts().then({Toast::VoicesCut, so.voices});
+    }
+    else if (cut) p_.say(Toast::VoicesCut, so.voices);   // (the page names the engine)
+    else p_.say(Toast::LaneNow, name, ln + 1);
+}
+
 void BrowseMode::fix() {
+    choosing();
     const bool smp = p_.isSamplerPart(p_.curSound()), other = smp != smp_ && !kits_ && !alts_;   // presets and samples have other categories (KITS and ALTERNATES are every lane's)
     if (!other && p_.ps.mode != Mode::Browse) return;   // (every pass of the main loop asks, and to count is to read the whole library)
     if (other) open();
@@ -523,7 +619,9 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case Category: c.label.add(p_.isSamplerPart(part) ? "CATEGORY" : "ROLE"); c.value.add(catName(cat_)); return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[part]; return true;
         case Instrument:
-            c.label.add("TYPE"); c.value.add(p_.isSamplerPart(part) ? "SAMPLER" : "SYNTH");
+            c.label.add("TYPE");
+            if (const int at = typeNow(); at >= 0) c.value.add(engineName(typeAt(at)));
+            else c.value.add(p_.sound().engine == core::kNoUnit ? "NONE" : "?");
             c.tag.add(GLYPH_KNOB); c.costTag = true;
             return true;
         case Scroll: c.label.add("SCROLL"); c.value.num(count() ? idx_ + 1 : 0).ch('/').num(count()); return true;
@@ -574,25 +672,18 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             return true;
         case Instrument: {
             if (kits_ || alts_) return true;
-            const int pi = p_.curSound();
-            const bool to = d > 0;
-            if (to == p_.isSamplerPart(pi)) return true;
             if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return true; }   // (its locks would name another engine than the player's own lane has)
-            if (!p_.ps.knobKey) {
-                p_.say(Toast::ShiftChangesInstrument);
-                return true;
-            }
-            p_.switchEngine(pi, to);   // (the new engine's start; one undo brings the old one back)
-            open();
-            p_.ensurePage();
-            p_.say(to ? Toast::LaneNowSampler : Toast::LaneNowSynth, pi + 1);
-
+            if (!p_.ps.knobKey) { p_.say(Toast::ShiftChangesInstrument); return true; }
+            const int from = typeNow(), to = clampi(from + sg, 0, presetEngineCount());
+            if (to != from) type_.turn(to, p_.clock().nowMs());
             return true;
         }
         case Scroll: idx_ = clampi(idx_ + sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
         case Scroll3: idx_ = clampi(idx_ + 3 * sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
         case LaneRole: {   // NONE, then the roles
             const int to = clampi(soundRoleIndex(p_.sound().role) + sg, -1, soundRoleCount() - 1);
+            type_.end();   // (the lane is the player's as it is now: TYPE goes on from here)
+            away_ = false;
             p_.giveRole(p_.curSound(), to < 0 ? 0 : (uint8_t)soundRoleAt(to));
             return true;
         }
@@ -612,6 +703,7 @@ bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             value = kits_ ? -2 : alts_ ? -1 : p_.isSamplerPart(p_.curSound()) ? srole_ : eng_; lo = -2; hi = p_.isSamplerPart(p_.curSound()) ? soundRoleCount() : presetEngineCount(); return true;
         case Category: if (kits_ || alts_) return false; value = cat_; lo = 0; hi = catCount() - 1; return true;
         case BrowseLane: if (kits_) return false; value = p_.ps.sel; lo = 0; hi = kLanes - 1; return true;
+        case Instrument: value = typeNow(); lo = 0; hi = presetEngineCount(); return value >= 0;
         case LaneRole: value = soundRoleIndex(p_.sound().role); lo = -1; hi = soundRoleCount() - 1; return true;
         case Scroll: case Scroll3: value = idx_; lo = 0; hi = count() > 0 ? count() - 1 : 0; return true;
         case Bright: case Length: {
