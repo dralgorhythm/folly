@@ -564,6 +564,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint16_t heldTogether() const;   // ... and the lanes a lane's knob turns with them (on FX those that hold the effect), 0: only the one selected
     bool laneKnob(int i) const;      // knob i is the lane's own there
     const HomeBar* homeOf(const Bind& b) const;
+    int sampleKnob(const Bind& b) const;   // which sample a knob picks, or picks the folder of (PickLane..PickPage), or -1. Its place takes a walk of the whole list
     void songHomes(const Bind b[8], float home[8]) const;   // the same for the knobs the song holds   // count-ok: the eight knobs
     static constexpr int kOctave = 12;   // semitones: a click of ROOT on a lane that follows the key
     float placeOf(const Bind& b, float* stop) const;   // where a knob stands, 0..1, and how far off its next stop is; < 0: it has no place

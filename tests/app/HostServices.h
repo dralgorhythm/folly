@@ -294,5 +294,6 @@ class HostServices : public app::Services {
     app::Toast lastBusy = app::kNoToast;   // busy: the last thing the screen said before a slow card operation
     void busy(app::Toast msg) override { lastBusy = msg; }
     int held = 0, holds = 0;   // holdAudio: open now, and how many times
-    void holdAudio(bool h) override { held += h ? 1 : -1; holds += h; }
+    void (*onHold)(bool) = nullptr;   // the audio is held from now, or no longer
+    void holdAudio(bool h) override { held += h ? 1 : -1; holds += h; if (onHold && held == h) onHold(h); }
 };
