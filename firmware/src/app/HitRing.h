@@ -57,12 +57,10 @@ class HitRing {
         h.step = (uint8_t)step;
         ++n_[lane];
     }
-#if DBOY_RIDE
     // The lane plays the line at `t` again: what it had from there on, `most` hits (up to kSpare), was not to be
     void again(int lane, core::Tick t, int most) {
         for (uint32_t& n = n_[lane]; most-- && n && !held(lane) && ringTick(hits_[lane][(n - 1) & (cap::kHitRing - 1)]) >= (t & kRingTickMask);) --n;
     }
-#endif
     // The step just read: steps since PLAY, and its place in the Ground then playing. What was heard ends with it.
     void mark(int32_t gstep, int pos, int ground = 0) {
         if (ground != ground_) { ground_ = (uint8_t)ground; since_ = gstep; }
@@ -124,16 +122,10 @@ class HitRing {
         return hits_[lane][(first + (uint32_t)k) & (cap::kHitRing - 1)];
     }
 
-#if DBOY_RIDE
     static constexpr int kSpare = 4;   // hits that may be taken back (again), each written over one of the oldest: count() is that many short, for every lane
-#endif
 
    private:
-#if DBOY_RIDE
     static constexpr int kKept = cap::kHitRing - kSpare;
-#else
-    static constexpr int kKept = cap::kHitRing;
-#endif
     struct Hold { int32_t from = 0; uint8_t bars = 0, mischief = 0; };   // bars 0: not held
     static uint32_t mix(uint32_t x) { x ^= x >> 16; x *= 0x85EBCA6Bu; x ^= x >> 13; x *= 0xC2B2AE35u; return x ^ x >> 16; }
     int lowerBound(int lane, int32_t s) const {   // the first kept hit from which none on step `s` is missed

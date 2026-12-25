@@ -4,9 +4,7 @@
 #include "worlds/World.h"
 
 namespace worlds {
-#if DBOY_RIDE
-void lend(const WorldDesc* d);   // a test's own world, found by its id until it is taken back with null (no world rides yet: its tests bring one)
-#endif
+void lend(const WorldDesc* d);   // a test's own world, found by its id until it is taken back with null (RIDE's tests bring one)
 const WorldDesc* find(UnitId id);   // null for kNoUnit or an id this build lacks
 int count();
 const WorldDesc* at(int i);   // for listing and tests only; never stored

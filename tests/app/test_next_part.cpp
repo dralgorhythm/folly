@@ -120,7 +120,9 @@ void starter(const StarterDef& s) {
                 ok(g.rest >= EN_LIFT, what + "rests high");
                 for (int l = 0; l < cap::kLanes; ++l) if ((Role)pj.sounds[l].role == Role::Kick && hits(pj, was, l) > 0) ok(hits(pj, g, l) >= hits(pj, was, l), what + "keeps every kick");
             }
-            if (part == NextPart::Bridge && degrees(was) != degrees(g)) ok(degrees(g) & ~degrees(was), what + "brings a chord the song has not had");
+            // (HARM MIN has four chords that are neither diminished nor augmented: a song on all of them has no other to turn to, and gets them in another order)
+            const bool allFour = !strcmp(kScales[pj.scale].name, "HARM MIN") && (degrees(was) & 0x39) == 0x39;   // I, IV, V, VI
+            if (part == NextPart::Bridge && degrees(was) != degrees(g) && !allFour) ok(degrees(g) & ~degrees(was), what + "brings a chord the song has not had");
         }
         fresh += others > 0;
     }
