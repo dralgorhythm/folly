@@ -2,7 +2,7 @@
 
 `main` is what works: the checks pass on it. Changes go in through a branch and a pull request. CI (`.github/workflows/ci.yml`) runs the tiers a change can affect; the `verify-and-ship` skill says which and how to read them.
 
-**From outside the team?** Ask in the pull request; a maintainer answers there and merges it. Where a page here names the integrator, a deputy or a thread, that is someone the maintainer asks, not you.
+**From outside the team?** Work in a fork, and skip the steps that need write access: a maintainer answers in the pull request and merges it. Where a page here names the integrator, a deputy or a thread, that is someone the maintainer asks, not you.
 
 1. **Branch** from an up-to-date `main`: `git switch main && git pull && git switch -c <kind>/<short-name>`. Kinds: `feature/`, `fix/`, `docs/`, `workflow/`.
 2. **Commit** in steps that make sense on their own. The message says what changed and why; the first line is the summary.
@@ -32,7 +32,7 @@ The integrator holds the order in the issue labelled `queue`; read it before you
   PR which hot files it edits.
 - **A generated file is made again after a merge, never merged by hand:** goldens with `DBOY_UPDATE_GOLDEN=1`, `web-state.js` with
   `tests/build/web_state > web/www/web-state.js`, the manual's facts with `DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test`.
-- **`docs/LEDGER.md` is not hot** (Jordan 2026-12-21). Re-seed your own rows in the PR. A row in conflict takes main's value plus your own delta.
+- **`docs/LEDGER.md` is not hot**. Re-seed your own rows in the PR. A row in conflict takes main's value plus your own delta.
   A one-off raise needs a note to the integrator before the PR goes up; the integrator restores the budget after it lands.
 - **Several PRs per thread are fine**, on `claude/<thread>-<topic>` branches.
 
