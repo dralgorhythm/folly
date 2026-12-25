@@ -2900,6 +2900,7 @@ void Ui::tapStep(int idx) {
 }
 
 constexpr uint32_t kRestMs = 2000;   // how long a World takes to come to rest after STOP
+static_assert(kRestMs * lim::kBpm.lo * core::kTicksPerBeat / 60000 >= (uint32_t)worlds::kRestTicks, "the slowest song still comes to rest");
 uint16_t Ui::rest() const {
     if (tp_.playing) return 0;
     const uint32_t ago = played_ ? clock_.nowMs() - playedAt_ : kRestMs;   // (never played: at rest)
