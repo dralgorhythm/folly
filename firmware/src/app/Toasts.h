@@ -158,6 +158,7 @@
     X(NameLiftsNow, "@ LIFTS NOW")                          \
     X(NameLiftsAtBar, "@ LIFTS AT BAR")                     \
     X(NameWritten, "@ WRITTEN")                             \
+    X(NameWrittenUnheard, "NO LANE PLAYS @")                \
     X(NameWrittenNow, "@ WRITTEN NOW")                      \
     X(NameWrittenAtBar, "@ WRITTEN AT BAR")                 \
     X(Key, "KEY @")                                         \

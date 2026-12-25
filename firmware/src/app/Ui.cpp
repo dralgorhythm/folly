@@ -10,6 +10,7 @@
 
 
 #include "app/Cards.h"
+#include "app/ChordSound.h"
 #include "app/Fmt.h"
 #include "app/FxParams.h"
 #include "app/KitSwap.h"
@@ -1268,7 +1269,7 @@ void Ui::chordKey(int key) {
     }
     const int degree = key < kDegrees ? key : lastChord_;
     lastChord_ = (uint8_t)degree;
-    playChord(degree, false, false, true);
+    playChord(degree, false, false, true, key);
 }
 
 static const char* chordName(int degree) {
@@ -1276,7 +1277,7 @@ static const char* chordName(int degree) {
     return kNumerals[clampi(degree, 0, lim::kChordDegree.hi)];
 }
 // A chord of the key, from a lane key or a MIDI keyboard (app/ChordKeys.h). Playing, it lands: with REC, in the slot it replaces too.
-void Ui::playChord(int degree, bool borrow, bool again, bool stays) {
+void Ui::playChord(int degree, bool borrow, bool again, bool stays, int key) {
     Str<40> lab, name;
     name.add(chordName(degree));
     if (borrow) name.add(" BORROWED");
@@ -1285,7 +1286,7 @@ void Ui::playChord(int degree, bool borrow, bool again, bool stays) {
     undo_.lands(lab.c_str());
     if (!tp_.playing) {
         harmonyMode_.writeSlot(degree, borrow);
-        say(Toast::NameWritten, name.c_str());
+        say(hearChord(degree, borrow, key) ? Toast::NameWritten : Toast::NameWrittenUnheard, name.c_str());
         return;
     }
     const bool rec = recOn(), slot = rec && !taking();   // (over the song the chord is the song's, placed where it lands: the progression stays)
@@ -1298,6 +1299,41 @@ void Ui::playChord(int degree, bool borrow, bool again, bool stays) {
     chordWait_ = barWait(now ? 0 : (uint16_t)(degree + 1));
     dirty();
     say(rec ? (now ? Toast::NameWrittenNow : Toast::NameWrittenAtBar) : now ? Toast::NameNow : Toast::NameAtBar, name.c_str());
+}
+
+// HARMONY, stopped: a chord that is written is heard. Every lane that plays chords and is not muted sounds its BASE in it, and the first whose
+// sound can hold three notes the triad (app/ChordSound.h): five lanes at most, as many note starts in one block as two hands' taps.
+int Ui::hearChord(int degree, bool borrow, int key) {
+    constexpr int kHeardLanes = 5, kTriad = 3;   // count-ok: the ring holds sixteen taps
+    LiveHit c{LiveHit::kChord, (uint8_t)kLiveVel, keyFrame_, keyBlock_, 0};   // (a velocity as the player's own taps have: no hit, but the hand's)
+    c.notch = (int8_t)(degree | (borrow ? core::kChordTapBorrow : 0));
+    tp_.live.push(c);
+    int lanes = 0;
+    bool stacked = false;
+    for (int li = 0; li < kLanes && lanes < kHeardLanes; ++li) {
+        if (!laneHeard(li) || Harmony::followOf(pattern().lanes[li], pj_.sounds[li].role) != Follow::Chord) continue;
+        ++lanes;
+        const bool stack = !stacked && rootOnly(pj_.sounds[li], samples(), (const Lock*)nullptr, 0) == RootOnly::No;
+        stacked |= stack;
+        for (int k = 0; k < (stack ? kTriad : 1); ++k) {
+            LiveHit h{(uint8_t)li, (uint8_t)kLiveVel, keyFrame_, keyBlock_, 0};
+            h.notch = (int8_t)k;
+            if (key >= 0) h.key = (uint8_t)key;
+            tp_.live.push(h);
+        }
+    }
+    if (lanes && key >= 0) keysPlay_ |= (uint16_t)(1u << key);
+    return lanes;
+}
+
+// The page's own answer to a key. HARMONY, stopped: the slot the key moved to or changed is heard (TURNAROUND is the Ground's, not a slot's).
+bool Ui::pageKey(Key k) {
+    if (!controller().key(k)) return false;
+    if (onChords() && !tp_.playing && !(k == Key::Ok && ps.shift)) {
+        const ChordSlot& s = pattern().prog.slots[harmonyMode_.slot()];
+        hearChord(s.degree, (s.flags & kSlotBorrow) != 0, -1);
+    }
+    return true;
 }
 
 void Ui::throwsOver() {

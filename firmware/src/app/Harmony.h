@@ -49,6 +49,7 @@ class Harmony {
     }
     // A tapped chord lands (H04b, design 14.5)
     void tap(core::Tick t, const core::Landing& l);
+    void hear(int a);   // stopped: the chord a lane key's note sounds in from now (LiveHit::kChord); `a` as a Chord landing's
     // ADV_WORLD: slot `s` proposed a hit on `channel`, placed at `at` on Ground `gi`; the progression moves on the bar line after it
     void worldHit(int gi, int s, int channel, core::Tick at) {
         const Progression& pg = pj_.grounds[gi].prog;
