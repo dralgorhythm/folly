@@ -1000,6 +1000,34 @@ static void testUndoOnTheBar() {
     }
 }
 
+// The same song in two slots: loaded from one, then the other, and the first one's slot deleted. UNDO leads to a slot that has gone, and REDO is from the second
+// again: never half of one number and half of the other (#1844). A kept work file that names a row there is not is from no slot.
+static void testRedoToASlot(bool playing) {
+    const std::string how = playing ? ", playing" : ", stopped";
+    Rig r;
+    ok(r.sv.saveSlot(4, *r.made) && r.sv.saveSlot(6, *r.made) && r.sv.saveSlot(7, *r.pj), "(two slots with one song, and another)");
+    r.load(4);
+    if (playing) { r.play(); r.to(5); }
+    r.load(6);
+    if (playing) { r.to(32); r.block(); r.block(); }
+    ok(r.ui->loadedSlot() == 6, "(the second is in) " + std::to_string(r.ui->loadedSlot()) + how);
+    ok(r.sv.deleteSlot(4), "(the first one's slot is emptied)");
+    r.ui->refreshCard();
+    const auto tap = [&](bool again) {
+        if (again) r.ui->keyDown(Key::Shift);
+        tapKey(r, Key::SongK);
+        if (again) r.ui->keyUp(Key::Shift);
+        if (playing) { r.to(r.tp.gstep / 16 * 16 + 16); r.block(); r.block(); }
+    };
+    tap(false);
+    ok(r.ui->loadedSlot() == kNoSlot, "UNDO: from no slot, it has gone: " + std::to_string(r.ui->loadedSlot()) + how);
+    tap(true);
+    ok(r.ui->loadedSlot() == 6, "REDO: from the second slot: " + std::to_string(r.ui->loadedSlot()) + how);
+    if (playing) return;
+    r.ui->startedOn({-250, false});
+    ok(r.ui->loadedSlot() == kNoSlot, "a kept work file with a row there is not: from no slot, " + std::to_string(r.ui->loadedSlot()));
+}
+
 // STOP in the pass between the press and the bar line, with the change posted already: it gives up its line, and is made as stopped. A load, and an UNDO.
 static void testStopOnTheWay() {
     {
@@ -1050,6 +1078,8 @@ int main() {
     testLoadSays(true);
     testStopOnTheWay();
     testUndoOnTheBar();
+    testRedoToASlot(false);
+    testRedoToASlot(true);
     testSecondThoughts();
     testFirmwareRows();
     testOnKit(true);
