@@ -578,6 +578,50 @@ D.traffic = () => {
   p.t(150, 240, "each car that passes a flag is a hit", { a: "middle", z: 15 });
   return p.svg("sk", "Cars on a ring road, bunched into a jam that creeps backwards. Each car that passes a flag is a hit.");
 };
+D.switchyard = () => {
+  reseed(113);
+  const p = new Pen(350, 256),
+    X0 = 15, W = 40, TOP = 74, SILL = 138,   // the doors
+    C = ["#e0a63a", "#5f9a8c", "#d9785a", "#7fa6c8"],
+    order = "ADCBEFGH", turned = 6, held = 4,
+    mid = (i) => X0 + W * i + W / 2;
+  p.wash([[X0 - 5, 60], [X0 + 8 * W + 5, 60], [X0 + 8 * W + 5, SILL], [X0 - 5, SILL]], "#3c1d1a", 0.55);
+  p.line([[X0 - 9, 60], [X0 + 8 * W + 9, 60]], { w: 2.4 });
+  p.line([[X0 - 9, SILL], [X0 + 8 * W + 9, SILL]], { w: 1.6 });
+  [...order].forEach((who, i) => {
+    const x = mid(i), away = i === turned;
+    p.c([[x - 16, SILL], [x - 16, TOP + 6], [x, TOP - 7], [x + 16, TOP + 6], [x + 16, SILL]], { w: 1.5 });
+    p.rect(x - 11, 84, 22, 46, C["ABCDEFGH".indexOf(who) % 4], 1);
+    p.round(x - 11.5, 83.5, 23, 47, 5, { w: 1.4, c: "#2a1512" });
+    p.rect(x - 8, 89, 16, 12, away ? "#5a4a48" : "#f8ecc6", 1);
+    p.line([[x - 8, 102], [x + 8, 102]], { w: 1, c: "#2a1512" });
+    p.t(x, 119, who, { a: "middle", z: 17, c: "#2a1512" });
+    p.dot(x, 125, 2.6, away ? "#a8321c" : "#fff3bf");
+    p.t(x, 154, String(i + 1), { a: "middle", z: 14 });
+  });
+  // two swap doors; one stands the other way round; a door that is held says its piece again
+  p.arrow([[mid(1), 56], [mid(1) + 18, 40], [mid(3) - 18, 40], [mid(3), 56]], { w: 1.9, c: "#f0b458" });
+  p.arrow([[mid(3) - 6, 56], [mid(3) - 24, 48], [mid(1) + 24, 48], [mid(1) + 6, 56]], { w: 1.9, c: "#f0b458" });
+  p.k(4, 24, "SHUNT", "how many pairs swap doors");
+  p.k(346, 24, "TURNED", "", { a: "end" });
+  p.t(346, 41, "and play backwards", { a: "end", z: 15 });
+  p.c([[300, 45], [282, 50], [mid(turned) + 4, 66]], { w: 1.2 });
+  // what comes out: two bars of beats
+  const hits = { A: [0], B: [0, 0.5], C: [0, 0.75], D: [0.25, 0.5], E: [0], F: [0, 0.5], G: [0, 0.5, 0.75], H: [0, 0.25] };
+  p.line([[X0, 182], [X0 + 8 * W, 182]], { w: 0.9, op: 0.6 });
+  [...order].forEach((who, i) => {
+    const at = i === held ? [0, 0.25, 0.5, 0.75] : i === turned ? hits[who].map((h) => 0.75 - h) : hits[who];
+    p.line([[X0 + W * i, 174], [X0 + W * i, 190]], { w: 0.8, op: 0.5 });
+    for (const h of at) p.dot(X0 + W * i + 5 + h * W, 182, h ? 3.6 : 5.4, C["ABCDEFGH".indexOf(who) % 4]);
+  });
+  p.c([[mid(held), 158], [mid(held) - 1, 166], [mid(held), 173]], { w: 1.2 });
+  p.brace(X0 + W * held + 1, 194, X0 + W * (held + 1) - 1, 194, -6);
+  p.k(mid(held), 218, "CUT", "what a held door repeats", { a: "middle" });
+  p.t(4, 216, "what you see", { z: 15 });
+  p.t(4, 233, "is what plays", { z: 15 });
+  p.k(346, 246, "HOME", "how often they all go back", { a: "end" });
+  return p.svg("sk", "A depot with eight doors and a tram in each. Two trams have swapped doors, one stands the other way round, and a door that is held says a piece of its beat four times. Below, the two bars that come out.");
+};
 // engines, echoes, rooms: small drawings, 100 x 64
 const small = (n, seed, fn) =>
     (D[n] = () => {
@@ -626,6 +670,14 @@ small("e-string", 7, (p) => {
   p.c([[8, 22], [50, 2], [92, 22]], { w: 1, op: 0.5 });
   p.c([[8, 22], [50, 34], [92, 22]], { w: 1, op: 0.5 });
   p.c([[44, 60], [50, 47], [57, 60], [44, 59]], { w: 1.5 });
+});
+small("e-bow", 41, (p) => {
+  p.line([[8, 40], [92, 40]], { w: 1.6, c: grn });
+  p.line([[8, 46], [92, 46]], { w: 1, op: 0.5 });
+  p.wash([[24, 55], [30, 57], [80, 11], [75, 8]], och, 0.5);
+  p.line([[27, 57], [79, 10]], { w: 1.2 });
+  p.c([[22, 53], [44, 27], [74, 5], [80, 9]], { w: 2.2 });
+  p.line([[20, 51], [29, 59]], { w: 3 });
 });
 small("e-prism", 8, (p) => {
   p.wash([[50, 10], [70, 48], [30, 48]], blu, 0.3);
@@ -789,6 +841,16 @@ small("l-crease", 50, (p) => {
   p.line([[20, 18], [26, 12], [38, 40]], { w: 1.4, c: vio });
   p.line([[46, 16], [52, 10], [64, 42]], { w: 1.4, c: vio });
   p.line([[10, 56], [90, 56]], { w: 1.4, c: blu });
+});
+small("l-singer", 51, (p) => {
+  p.line([[24, 58], [24, 24], [36, 10], [50, 4], [64, 10], [76, 24], [76, 58], [24, 58]], { w: 2 });
+  p.line([[37, 58], [37, 12]], { w: 1.2, c: blu });
+  p.line([[50, 58], [50, 6]], { w: 1.2, c: blu });
+  p.line([[63, 58], [63, 12]], { w: 1.2, c: blu });
+  p.dot(31, 34, 3, red);
+  p.dot(44, 28, 3, vio);
+  p.dot(56, 28, 3, vio);
+  p.dot(69, 34, 3, red);
 });
 // installing: three drawings, 160 x 110
 const mid = (n, seed, l, fn) =>

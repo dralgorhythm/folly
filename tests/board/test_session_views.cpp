@@ -4,6 +4,7 @@
 #include "board/SessionViews.h"
 
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -60,7 +61,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
 }
 
 // K9's parts, played: `seen` looks at the panel as each part ends
-struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int doors, bows; };
+struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int doors, bows; core::UnitId fx; };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     r.ui->startedOn({kDemoRow, 0});
     r.sv.now += 5000;
@@ -87,7 +88,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
             for (const fx::lane::Record& k : s.slots.rec) effects += k.effect != core::kNoUnit;
             bows += s.engine == core::unit::Bow;
         }
-        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : "", doors, bows});
+        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : "", doors, bows, r.pj->sounds[0].slots.rec[0].effect});
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name, (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
         said.clear();
         doors = 0;
@@ -105,7 +106,7 @@ static void hands() {
     int knocks = 0, finds = 0, takes = 0, playing = 0, looks = 0;
     std::vector<uint32_t> did[3];   // count-ok: played twice, and the others
     std::string last[3];            // count-ok: played twice, and the others
-    constexpr int kRuns = 6, kFirst[] = {20, 20, 0, 10, 30, 40, 50};   // count-ok: K16's runs, one of them twice
+    constexpr int kRuns = 6, kFirst[] = {80, 80, 60, 70, 90, 100, 110};   // count-ok: K17's runs, one of them twice
     for (int run = 0; run < kRuns + 1; ++run) {
         Rig r;
         r.ui->startedOn({kDemoRow, 0});
@@ -186,13 +187,15 @@ int main() {
             check(temp == (p.toast.find("TEMP") != std::string::npos), p.name + " says " + p.toast);
         }
     }
-    {   // K14: one lane and three with the effect, on the song the part names; then the new pages, open over a song that plays
+    {   // each effect's place, open over the song that plays; then the new pages
         Rig r;
         makeDemo(*r.pj);
+        std::set<core::UnitId> places;
         for (const PartSeen& p : playParts(r, board::PartTour::NewFx)) {
-            const int lanes = p.name.back() == '3' ? 3 : 1;
-            check(p.name.rfind(p.song, 0) == 0 && p.lanesOn == kLanes && p.effects >= lanes, p.name + ": " + std::to_string(p.effects) + " effects on " + p.song);
+            if (fx::lane::find(p.fx)) places.insert(p.fx);
+            check(p.song == "VENDING MACHINE" && p.lanesOn == kLanes && p.place == Place::Fx && p.playing, p.name + ": the lane's FX page, over the song");
         }
+        check((int)places.size() == fx::lane::count(), std::to_string(places.size()) + " effects have been looked at, of " + std::to_string(fx::lane::count()));
         for (const PartSeen& p : playParts(r, board::PartTour::NewPages)) {
             if (p.name.rfind("STEP", 0) == 0) check(p.place == Place::Step && p.song == "RUSH HOUR" && p.playing, p.name + ": STEP, over a song that plays");
             else check(p.face == (p.name == "KNOCK" ? "KNOCK" : "FINDS"), p.name + " opens " + p.face);

@@ -72,7 +72,8 @@ void mpuConfigure() {
     // 2. SRAM4 (D3): the BDMA / I2C scratch lives here. Non-cacheable for the same reason.
     setRegion(2, 0x38000000, 16 * 1024, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, false, false, true, true);
 
-    // 6. SRAM1/2 (D2, 32 KB): the debug mailbox (board/DebugHook.cpp), which the probe reads and writes behind the core's back. Non-cacheable,
+    // 6. SRAM1/2 (D2, 32 KB): written uncached while it takes its code (mpuSealPacked() caches it then), or in a build for the probe
+    //    the debug mailbox (board/DebugHook.cpp), which it reads and writes behind the core's back. Non-cacheable,
     //    like region 1, so neither side sees a stale line.
     setRegion(6, 0x30000000, 32 * 1024, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, false, false, true, true);
 

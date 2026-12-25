@@ -1,8 +1,11 @@
 #include <math.h>
 #include <string.h>
 
+#include <algorithm>
+
 #include "fx/lane/BadLine.h"
 #include "fx/lane/Resonator.h"
+#include "fx/lane/Singer.h"
 #include "gfx/Heard.h"
 #include "gfx/Names.h"
 #include "gfx/pages/FxPicture.h"
@@ -112,7 +115,7 @@ void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
 }
 
 void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kLoss = 2, kRepeat = 3, kPiece = 4, kTogether = 5, kSwirl = 6, kTone = 7, kLuck = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kLoss = 2, kPiece = 4, kTone = 7, kLuck = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     constexpr int kBands = scenes::BadLine::kBands;
     static_assert(kBands == fx::lane::badline::kBands, "a house a band");
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneBadLine);
@@ -120,18 +123,15 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
     const int lane = ui.part(), record = ui.slotPages().recordAt();
     scenes::BadLine s;
     s.wet = part(fx::lane::WET);
-    s.loss = part(kLoss);
-    s.repeat = part(kRepeat);
-    s.piece = part(kPiece);
-    s.together = part(kTogether);
-    s.swirl = part(kSwirl);
-    s.tone = part(kTone);
-    s.luck = v[kLuck];
-    // What becomes of each band is what the sound says; if nothing runs that could, or all of it is lost, the same deal is worked out here
+    for (int k = kLoss; k <= kTone; ++k) (&s.loss)[k - kLoss] = part(k);   // (BadLine has them in the same order)
+    constexpr uint32_t kShowsMs = 1500;
+    s.luck = f.tp.playing || f.turnMs < kShowsMs ? v[kLuck] : -1.0f;
+    // What becomes of each band is what the sound says; if all of it is lost, or nothing runs that could say it, the same deal is worked out here. Where nothing has
+    // sounded for a while nothing is lost, and every house comes home, but a knob being turned shows what it would do
     float some = 0.0f;
     if (f.tp.playing) for (int k = 0; k < kBands; ++k) some += s.through[k] = ui.slotLevel(lane, record, k), s.stuck[k] = ui.slotLevel(lane, record, kBands + k);
-    if (some <= 0.0f) {
-        const float beat = f.tp.playing && f.tp.gstep >= 0 ? (float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) / (float)cap::kStepsPerBeat : 0.0f;   // count-ok: fx::lane::kPlaceBeats
+    if (some <= 0.0f && ((f.tp.playing && f.moves.past[0] < kShowsMs) || f.turnMs < kShowsMs)) {
+        const float beat = f.tp.gstep >= 0 ? (float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) / (float)cap::kStepsPerBeat : 0.0f;   // count-ok: fx::lane::kPlaceBeats
         const fx::lane::badline::Odds odds = fx::lane::badline::odds(v);
         for (int k = 0; k < kBands; ++k) {
             const auto fate = fx::lane::badline::dealt(odds, (int)(beat / d.real(v, kPiece).x), k);
@@ -144,17 +144,12 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
 }
 
 void iceSea(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kDistance = 2, kBend = 3, kEcho = 4, kShore = 5, kWidthOf = 6, kKeepLow = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kDistance = 2, kShore = 5, kKeepLow = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneIce);
     const auto part = [&](int k) { return (float)v[k] / (float)d.params[k].hi; };
     scenes::Ice s;
     s.wet = part(fx::lane::WET);
-    s.far = part(kDistance);
-    s.bend = part(kBend);
-    s.echo = part(kEcho);
-    s.shore = part(kShore);
-    s.width = part(kWidthOf);
-    s.keepLow = part(kKeepLow);
+    for (int k = kDistance; k <= kKeepLow; ++k) (&s.far)[k - kDistance] = part(k);   // (Ice has them in the same order)
     s.shoreMs = d.real(v, kShore).x * 60000.0f / fmaxf((float)f.tp.bpm, 20.0f);
     const Heard heard = hear(ui, f, 0x4a00u, ui.part());
     scenes::iceShip(cv, views::backdropOf(core::unit::IceShip + kCast), kPartHex[ui.part()], heard.opened(), heard.dtMs(), s, f.moves);
@@ -178,6 +173,41 @@ void lampRoom(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
     s.lit = f.tp.playing || f.turnMs < kLookMs;
     const Heard heard = hear(ui, f, 0x4b00u, lane);
     scenes::lampRoom(cv, views::backdropOf(core::unit::Forge + kCast), heard.opened(), heard.dtMs(), s, f.moves);
+}
+
+void singerChapel(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kVoices = 2, kVowel = 4, kSay = 5, kOpen = 6, kHold = 7, kBreath = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kSingers = fx::lane::kSingers, kSpoken = kSingers + 1, kPlayed = kSpoken + 1;   // what its level() says after the voices and the vowel
+    const int lane = ui.part(), record = ui.slotPages().recordAt();
+    scenes::Singer s;
+    s.wet = (float)v[fx::lane::WET] * 0.001f;
+    s.voices = (float)v[kVoices] * 0.001f;
+    s.say = (float)v[kSay] * 0.001f;
+    s.open = (float)v[kOpen] * 0.001f;
+    s.breath = (float)v[kBreath] * 0.001f;
+    // The four stand as HARMONY has them over the lane's note, from the lowest to the highest, and all go a little with that note
+    const Project& pj = ui.project();
+    const fx::lane::Song song = {(float)f.tp.bpm, (uint8_t)pj.key, (uint8_t)pj.scale};
+    const uint8_t none[kSingers] = {};
+    int16_t plain[cap::kFxValues] = {};   // (OCTAVES: its first voice is the note itself)
+    uint8_t played[kSingers], notes[kSingers], home[kSingers];
+    for (int k = 0; k < kSingers; ++k) played[k] = (uint8_t)scenes::nearest(ui.slotLevel(lane, record, kPlayed + k) * 128.0f);
+    fx::lane::singerNotes(v, song, played, notes);
+    fx::lane::singerNotes(plain, song, none, home);
+    std::sort(notes, notes + kSingers);
+    const int at = played[0] ? played[0] : home[0];
+    for (int k = 0; k < kSingers; ++k) {
+        const float up = (float)(notes[k] - at + 2) * (1.0f / 11.0f) + (float)(at - home[0]) * (1.0f / 60.0f);   // semitones; the middle of the travel has most of the height
+        s.high[k] = 0.5f + 0.714f * up / (1.0f + fabsf(up));
+    }
+    s.loud = f.tp.playing ? ui.slotLevel(lane, record, 0) + ui.slotLevel(lane, record, kSpoken) : 0.0f;
+    s.vowel = ui.slotLevel(lane, record, kSingers);
+    if (s.loud < 0.005f && f.turnMs < kLookMs) {   // nothing sounds: as a hit would have it, a fifth of a second after
+        s.loud = 0.5f * expf(-200.0f / fx::lane::find(core::unit::LaneSinger)->real(v, kHold).x);
+        s.vowel = ((float)v[kVowel] * 0.8f + (float)v[kSay] * 0.4f) * 0.001f;   // A to U is four of the five steps round; SAY moves it two at most
+    }
+    const Heard heard = hear(ui, f, 0x4c00u, lane);
+    scenes::chapel(cv, views::backdropOf(core::unit::Chapel + kCast), heard.opened(), heard.dtMs(), s, f.moves);
 }
 
 void creaseCliff(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
@@ -220,6 +250,7 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneBadLine, core::unit::Wharf, badLineWharf},
     {core::unit::LaneIce, core::unit::IceShip, iceSea},
     {core::unit::LaneLamp, core::unit::LampRoom, lampRoom},
+    {core::unit::LaneSinger, core::unit::Chapel, singerChapel},
     {core::unit::LaneCrease, core::unit::FoldCliff, creaseCliff},
 };
 const EffectPlace* placeOf(const Ui& ui) {

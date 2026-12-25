@@ -15,17 +15,8 @@ namespace lane {
 
 extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator, kBadLine, kIce, kLamp, kSinger, kCrease;
 
-// Not switched on yet (#1612, docs/board_checks/singer.md)
-#ifndef DBOY_SINGER
-#define DBOY_SINGER 0
-#endif
-
 // The registry: append a row, in the order the choosing face lists them.
-static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter, &kResonator, &kBadLine, &kIce, &kLamp, &kCrease,
-#if DBOY_SINGER
-    &kSinger,
-#endif
-};
+static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter, &kResonator, &kBadLine, &kIce, &kLamp, &kCrease, &kSinger};
 int count() { return (int)(sizeof(kEffects) / sizeof(kEffects[0])); }
 const EffectDesc* at(int i) { return kEffects[i]; }
 const EffectDesc* find(UnitId id) {

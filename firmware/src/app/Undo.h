@@ -43,9 +43,12 @@ namespace app {
 // What the panel keeps beside the project and an undo takes back with it.
 struct Beside {
     int16_t loaded[kSounds] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // the preset each sound last loaded in BROWSE (the list's tags)
-    int32_t slot = kNoSlot;    // where the song came from; below 0: one of the firmware's own (kDemoRow, kNewRow and on)
     uint32_t mark = 0;         // projectMark as last loaded, dealt or saved
     int32_t ground = 0;        // the Ground the song was left on (written at a load: the next one starts on its first)
+    // Where the song came from; below 0: one of the firmware's own (kDemoRow, kNewRow and on). One byte: the panel writes kNoSlot over it when the slot has
+    // gone, and the journal keeps only the bytes a gesture changed, so of a longer number REDO would bring back a part (#1844).
+    int8_t slot = kNoSlot;
+    static_assert(kNoSlot >= INT8_MIN && kNoSlot < kDemoRow, "the firmware's rows fit, and none of them is kNoSlot");
 };
 
 class Undo {
@@ -88,7 +91,7 @@ public:
     // ---- record
     // An input is about to act. `run` (not 0): the same as last time and within `window` ms of it, it is the same gesture going on.
     static constexpr uint32_t kRunMs = 1000, kNoEnd = 0xffffffffu;
-    enum Run : uint32_t { kRunNone, kRunClear, kRunTake, kRunPop, kRunMidi, kRunPick, kRunKnob = 1u << 31 };   // (the callers add what else tells two apart above bit 8)
+    enum Run : uint32_t { kRunNone, kRunClear, kRunTake, kRunMidi, kRunPick, kRunKnob = 1u << 31 };   // (the callers add what else tells two apart above bit 8)
     void begin(uint32_t now, uint32_t run = 0, uint32_t window = kRunMs) {
         const bool goesOn = run && run == run_ && (window == kNoEnd || now - lastAt_ < window);
         lastAt_ = now;
@@ -118,7 +121,6 @@ public:
     void songFrom(RowNext was, int at) { tag_.song = true; tag_.was = was; tag_.wasAt = (uint8_t)at; }
     void wide() { wide_ = true; }   // (as name's, for what does not name it)
     // The gesture so far is one, and what comes now is another (one input inside a run that is a step of its own).
-    void split(uint32_t run) { if (!away()) { finish(); open(run); at_ = 0; } }
     // The gesture goes on: what it has changed since is looked for (a key let go, a hold that has lasted).
     void more() { if (own_ && !away()) at_ = 0; }
     // A change posted for its line: the name of the gesture it is when it lands.

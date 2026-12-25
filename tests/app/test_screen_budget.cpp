@@ -41,7 +41,7 @@ void loudThenQuiet(Rig& r, int f) { for (float& l : r.sv.laneNow) l = expf(-(flo
 void mixThenQuiet(Rig& r, int f) { loudThenQuiet(r, f); for (float& l : r.sv.laneNow) l *= 0.2f; }   // all ten at once as loud as the limiter lets a mix be
 
 const std::vector<View>& budgetViews() {
-#if DBOY_HOUSE   // the build with STEP as a house (screen_budget_house_test): its page alone
+#if BUDGET_HOUSE   // STEP as a house, by itself (screen_budget_house_test)
     static const auto lane = [](Rig& r, int l) { r.ui->layerDown(l); r.ui->layerUp(l); r.key(Key::Sub); r.sv.now += 300; r.ui->tick(); };   // (the room has opened: HOUSE lanes counts that)
     static const auto full = [](Rig& r) {   // 64 steps, chords among them, over nine lanes that play every step
         makeDemo(*r.pj);
@@ -53,6 +53,7 @@ const std::vector<View>& budgetViews() {
         {"HOUSE demo", [](Rig& r) { makeDemo(*r.pj); lane(r, 0); }, nullptr},
         {"HOUSE full", [](Rig& r) { full(r); lane(r, 3); }, nullptr},
         {"HOUSE stairs", [](Rig& r) { full(r); r.lane(3).arp = {1, 3, 3, 80}; r.pj->sounds[3].colour[engines::colour::SLIDE] = 90; lane(r, 3); }, nullptr},   // ... and an arpeggio of three octaves
+        {"HOUSE short", [](Rig& r) { full(r); r.lane(3).len = 11; lane(r, 3); }, nullptr},   // ... of eleven steps: the other lanes' windows move on each time it begins again
         {"HOUSE slices", [](Rig& r) { full(r); r.page(8, lanePageIndex(PG_SLC))[SLC_MODE] = SLICE_SYNC; lane(r, 8); for (int i = 0; i < 300; ++i) { r.sv.now += 11; r.ui->tick(); } }, nullptr},   // a loop that plays its slices by itself, and hits of its own
         {"HOUSE lanes", [](Rig& r) { makeDemo(*r.pj); lane(r, 0); }, [](Rig& r, int f) { if (f % 15 == 14) r.key(Key::Down); }},   // from lane to lane, two a second
     };
@@ -61,8 +62,6 @@ const std::vector<View>& budgetViews() {
     static const std::vector<View> v = {
         {"PLAY playhead", [](Rig&) {}, nullptr},
         {"PLAY worlds", [](Rig& r) { makeDemo(*r.pj); for (int i = 0; i < kSounds; ++i) r.pj->sounds[i].mute = 0; }, nullptr},   // the demo with every lane on
-        {"STEP playhead", [](Rig& r) { r.stepNext(); }, nullptr},
-        {"tracker playhead", [](Rig& r) { for (int i = 0; i < 3; ++i) r.stepNext(); }, nullptr},
         {"FILTER turn", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}}); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
         // PRISM's pages on a lane that plays: the wave swells with each note, the filter opens and falls back, a bead rides the envelope and the LFO
         {"PRISM osc", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 500}, {px::SUB, 400}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
@@ -79,6 +78,8 @@ const std::vector<View>& budgetViews() {
         {"FM excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }, nullptr},
         {"METAL body", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt2, 0); }, nullptr},
         {"GRAIN cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }, nullptr},
+        {"BOW hand", [](Rig& r) { r.engine(core::unit::Bow, Key::Flt1, 0); }, nullptr},
+        {"BOW bright", [](Rig& r) { r.engine(core::unit::Bow, Key::Flt2, 0); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(1, f / 40 % 2 ? 1 : -1); }},   // the lamp goes up and down
         {"STRING body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }, nullptr},
         {"SAMPLER sample", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); }, nullptr},
         {"SAMPLER filter", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT); r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 90; }, nullptr},
@@ -108,6 +109,7 @@ const std::vector<View>& budgetViews() {
             r.key(Key::Grit);
         }, nullptr},
         // MIX's own pages, a hand on each while the lane plays
+        {"MIX theatre", [](Rig& r) { r.pj->sounds[0].colour[engines::colour::DELAY] = 500; r.pj->sounds[0].colour[engines::colour::REVERB] = 500; r.key(Key::Mixer); }, loudThenQuiet},   // the page itself, all ten lanes heard
         {"MIX filter", [](Rig& r) { r.mixPage(MixPages::Filter); r.ui->turn(0, -40); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(0, f / 40 % 2 ? 1 : -1); }},
         {"MIX eq", [](Rig& r) { r.mixPage(MixPages::Eq); }, [](Rig& r, int f) { mixThenQuiet(r, f); if (f % 8 == 0) r.ui->turn(f / 80 % 3, f / 40 % 2 ? 1 : -1); }},
         {"MIX comp", [](Rig& r) { r.mixPage(MixPages::Comp); r.ui->turn(7, 100); r.ui->turn(0, -40); }, loudThenQuiet},
@@ -120,7 +122,7 @@ const std::vector<View>& budgetViews() {
         {"FX chorus", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.key(Key::ModK); }, nullptr},
         {"FX crush", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); }, nullptr},
         {"FX amp", [](Rig& r) { r.holds(0, 0, core::unit::LaneAmp); r.key(Key::ModK); }, nullptr},
-        {"FX phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }, nullptr},
+        {"FX phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.sweepNow = 0.5f + 0.5f * sinf((float)f * 0.0823f); }},
         {"FX stutter", [](Rig& r) { r.holds(0, 0, core::unit::LaneStutter); r.key(Key::ModK); }, nullptr},
         {"FX resonator", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.levelNow = 0.3f * expf(-(float)(f % 15) * 33.0f / 150.0f); }},
         {"FX bad line", [](Rig& r) { r.holds(0, 0, core::unit::LaneBadLine); r.key(Key::ModK); }, nullptr},
@@ -150,6 +152,7 @@ const std::vector<View>& budgetViews() {
         {"WORLD tombola", [](Rig& r) { r.starter("S07", 2, 0); }, nullptr},
         {"WORLD traffic", [](Rig& r) { r.starter("S08", 1, 0); }, nullptr},
         {"WORLD owls", [](Rig& r) { r.starter("S28", 6, 0); }, nullptr},
+        {"WORLD switchyard", [](Rig& r) { r.starter("S33", 0, 0); }, nullptr},
         {"WORLD owls wait", [](Rig& r) { r.starter("S28", 6, 0); }, [](Rig& r, int f) { if (f % 15 == 0) r.ui->turn(1, f / 15 % 6 < 3 ? 1 : -1); }},   // the evening going by under the hand, a click every half second
     };
     return v;

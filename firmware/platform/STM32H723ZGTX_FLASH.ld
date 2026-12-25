@@ -108,7 +108,7 @@ SECTIONS
     _etables = .;
   } >RAM_D1 AT> PACKED
 
-  /* DBOY_SOUND_IN_SRAM: some of the sound's code runs from the two small memories beside RAM_D1, packed and copied like the code for ITCM. Empty without it.
+  /* Without the debug mailbox (DBOY_DEBUG_HOOK) some of the sound's code runs from the two small memories beside RAM_D1, packed and copied like the code for ITCM. Empty with it.
      The first 2 KB of RAM_D3 are not cached (memory/Mpu.cpp) and stay for what a transfer reads or writes. */
   .d2code :
   {

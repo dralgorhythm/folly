@@ -15,7 +15,7 @@
 //   turn KNOB by N     N clicks of the knob the screen calls that now
 //   turn KNOB to TEXT  until it says TEXT, up first and then down
 //   on PAGE            stop unless this page is open (HOME, WORLD ...)
-//   world NAME         stop unless this world plays the selected lane
+//   world NAME         stop unless this world plays the selected lane, or the lane rides it
 //   song NAME          stop unless this is the song that plays
 //   shows WORDS        stop unless the message on the screen has these words
 //   knob KNOB at TEXT  stop unless that knob is here and says this
@@ -260,8 +260,9 @@ void obey(const std::string& line) {
     } else if (verb == "world") {
         const Ground& ground = W->ui->pattern();
         const LaneHead& lane = ground.lanes[W->ui->sel()];
-        const worlds::WorldDesc* d = lane.source == SRC_WORLD ? worlds::find(ground.worlds[lane.world].type) : nullptr;
-        if (!d || rest != d->name) wrong(d ? std::string("the lane is played by ") + d->name : "no world plays this lane");
+        const int slot = lane.source == SRC_WORLD ? lane.world : (int)rideOf(lane) - 1;   // the one it is played by, or rides
+        const worlds::WorldDesc* d = slot >= 0 ? worlds::find(ground.worlds[slot].type) : nullptr;
+        if (!d || rest != d->name) wrong(d ? std::string("the lane is played by ") + d->name : "no world plays this lane, and it rides none");
     } else if (verb == "turn") {
         const size_t by = rest.rfind(" by "), to = rest.rfind(" to ");
         if (by == std::string::npos && to == std::string::npos) wrong("turn KNOB by N, or turn KNOB to TEXT");

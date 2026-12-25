@@ -1,7 +1,7 @@
 // The preset bench's page: the controls, the piano and the computer keyboard, and choosing a preset (load it, then play it). The parts it joins are the ones it is given.
 import { $, $$, toast } from "./app-dom.js";
 
-const PIANO = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14 };   // the tracker's keys on the keyboard (panel.js) are these too
+const PIANO = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14 };
 
 // The piano on the page; its pointer events go to `press` and `release`. Returns what the player lights it with.
 function buildKeyboard({ press, release }) {

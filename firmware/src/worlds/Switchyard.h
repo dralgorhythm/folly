@@ -9,7 +9,6 @@
 #pragma once
 #include "worlds/World.h"
 
-#if DBOY_RIDE
 namespace worlds {
 namespace switchyard {
 
@@ -49,7 +48,6 @@ constexpr uint16_t kNever = 0xffff;
 constexpr int kSwapKey = Hand::kKeys, kHomeKey = kSwapKey + 1;   // the lane keys after the doors'
 
 extern const WorldDesc kDesc;
-void draw(const void* st, gfx::Canvas&, WorldRect area, uint32_t accent);
 void face(const FaceIn&, gfx::Canvas&, WorldRect area);
 KnobStop stop(const uint8_t* knobs, int knob);
 const char* why(const uint8_t* knobs, uint8_t channel, uint8_t cycle);
@@ -77,4 +75,3 @@ int tramIn(const State& s, const Hand* h, int door);   // the tram that is heard
 
 }   // namespace switchyard
 }   // namespace worlds
-#endif

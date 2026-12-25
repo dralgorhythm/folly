@@ -50,12 +50,7 @@ size_t sdramHeapBytesUsed() { return 0; }
 bool inSdram(const void*) { return false; }
 }
 
-#if DBOY_BOW
-constexpr int kStagedRows = 4;   // count-ok: a test expectation, BOW's
-#else
-constexpr int kStagedRows = 0;
-#endif
-constexpr int kCardPresets = 40 + 26 + kStagedRows;   // and the ones built into the firmware: the engines' 26 (count-ok: a test expectation)
+constexpr int kCardPresets = 40 + 30;   // and the ones built into the firmware: the engines' 30 (count-ok: a test expectation)
 
 static SampleLib* lib;
 static Project* pj;
@@ -2164,6 +2159,8 @@ static void testHandsHaveTheirOwnFolder() {
     CHECK(!mine.empty());
     const auto homeAt = [&](const char* run) { putText("NEMRUN.TXT", run); CHECK(boot()); board::sessionHome(); return std::string(board::ownPath("")); };
     CHECK(homeAt("K16 next=0") == "MY FOLLY/");
+    CHECK(homeAt("K17 next=16") == "MY FOLLY/");
+    CHECK(homeAt("K17 next=17") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
     CHECK(!board::card.slotInfo(1, si));   // the player's songs are not on offer
@@ -3141,6 +3138,7 @@ void testCard() {
     testSessionLeavesARelease({"K14", "K14B", "K14C", "K14D", "PLAY"});
     testSessionLeavesARelease({"K15", "K15B", "K15C", "PLAY"});
     testSessionLeavesARelease({"K16", "K16B", "PLAY"});
+    testSessionLeavesARelease({"K17", "PLAY"});   // without its guest
     testSessionLeavesARelease({"K16", "PLAY"});   // without its guest
     testHandsHaveTheirOwnFolder();
     testDamagedCard();

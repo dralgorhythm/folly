@@ -15,7 +15,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L5 | WORLD's knobs: the world's own four on top; CYCLE, MISCHIEF, QUANTIZE and the lane's CHANNEL below. The host does the lower row |
 | L6 | A world publishes three readings, 0 to 65535 read as 0 to 1, never floats. World zero (the transport) gives bar position, beat pulse and Energy |
 | L7 | EXCITE and BODY belong to the engine. COLOUR is one shared stage (filter, drive, level, pan, sends) that runs once a lane, after its voices are summed, and each part of it costs nothing when neutral |
-| L8 | A sound has four movers (`app/Mover.h`). Each has a source (one of seven waves, a world's reading, world zero's, a hit's velocity or value), a target (one of the engine's four points, the lane's PITCH, FILTER, LEVEL, PAN, LOW, MID, HIGH, COMP or a send, or a value of one of its three effects) and a DEPTH; readings are followed smoothly, per hit or per bar. MOD is their page |
+| L8 | A sound has four movers (`app/Mover.h`). Each has a source (one of seven waves, a world's reading, world zero's, a hit's velocity or value, MIDI's wheel or pressure), a target (one of the engine's four points, the lane's PITCH, FILTER, LEVEL, PAN, LOW, MID, HIGH, COMP or a send, or a value of one of its three effects) and a DEPTH; readings are followed smoothly, per hit or per bar. MOD is their page |
 | L9 | Lane keys on HOME play and select; SHIFT + key selects silently. MIX's do too while nothing plays, and select silently while it does (SHIFT + key is solo there). Velocity is fixed, with accent while FILL is held. While REC is held or latched, what you play is written |
 | L10 | The panel map: what each key opens. `app/KeyMap.h` is the truth, `docs/KEYMAP.md` prints it |
 | L11 | What the redesign cut: parts and the PART key, patterns 1 to 16, the GLOBAL page, the mixer's four views |
@@ -47,7 +47,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | T9 | The names: Starters, Dares, Moves; the worlds' names; EXCITE, BODY, COLOUR |
 | T12a | COLOUR has the same eight knobs on every lane |
 | T14 | The right light bar is a bar clock, not a second meter |
-| T17 | The arrows go round the pages of one key and never leave it (STEP: along the steps, once the house is in); the page's key again goes back. A key alone is the lane's, SHIFT with COLOUR, FX or MIX is the same place for the whole mix, in gold (Jordan, 2026-12-24) |
+| T17 | The arrows go round the pages of one key and never leave it (STEP: along the steps); the page's key again goes back. A key alone is the lane's, SHIFT with COLOUR, FX or MIX is the same place for the whole mix, in gold |
 | T23 | PUNCH: one knob over the whole mix |
 | T24 | THROW: hold FX and press a lane key, and the lane spills into the echo |
 | T25a | CHORUS is a choice for a send slot, not a third send |

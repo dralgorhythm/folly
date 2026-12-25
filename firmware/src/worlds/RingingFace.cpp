@@ -1,4 +1,4 @@
-// Ringing faces. Both draw the ringers' own diagram: the lead now ringing, row under row, worked out from the copy's lead
+// Ringing face: the ringers' own diagram, the lead now ringing, row under row, worked out from the copy's lead
 // head, with the treble's path in red, the followed bell's in blue and the row ringing now marked. The lead is static
 // for a whole lead (8 to 16 rows), so a frame changes the row mark and the striking bell only: the cheap drawing L19 asks
 // for, with nothing scrolling (audit 04: "move the highlight").
@@ -60,23 +60,6 @@ void path(gfx::Canvas& c, const Lead& d, int bell, int x0, int px, int y0, int p
 
 }   // namespace
 
-void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
-    const State& s = *static_cast<const State*>(st);
-    Lead d;
-    work(s, d);
-    constexpr int kPad = 8;
-    const int px = (a.w - 2 * kPad) / d.n, py = (a.h - 2 * kPad) / d.len;
-    if (px < 4 || py < 3) return;
-    const int x0 = a.x + kPad + px / 2, y0 = a.y + kPad + py / 2, dot = (px < py ? px : py) / 3 + 1;
-    c.fill(a.x + kPad, y0 + d.now * py - py / 2, px * d.n, py, accent, 48, 2);
-    for (int r = 0; r < d.len; ++r)
-        for (int p = 0; p < d.n; ++p) {
-            const int b = d.rows[r][p];
-            const bool treble = b == 0, hit = r == d.struckRow && p == d.struck;
-            c.fill(x0 + p * px - dot / 2, y0 + r * py - dot / 2, dot, dot, accent, hit ? 255 : treble ? 220 : 50 + 12 * b);
-        }
-}
-
 namespace {
 namespace A = gfx::art;
 // Where the backdrop puts things, in page pixels (its art pixels times 3).
@@ -91,16 +74,23 @@ const char* const kMethodName[kMethods] = {"PLAIN HUNT", "PLAIN BOB", "GRANDSIRE
 const char* const kStage[kMaxBells + 1] = {"", "", "", "SINGLES", "MINIMUS", "DOUBLES", "MINOR", "TRIPLES", "MAJOR"};
 
 // A bell of `wa` art px wide in a slot centred on cx, hanging under the beam: crown, waist, flared lip. Up: it has just
-// struck and is swung mouth up (the lip on top), with the sound leaving it: rings of brackets, one more ring half a
+// struck and is swung mouth up (the lip on top), then comes down by way of its side, with the sound leaving it: rings of brackets, one more ring half a
 // step, each fainter than the last, in the colour of the lane that plays it (0: none does, and no sound leaves).
+constexpr int kSideTicks = 14;   // when it is on its side again
 void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age, uint32_t sound) {
     const int x = A::snap(cx - wa * A::kPx / 2), y = beamY + A::kPx, h = (wa + 1) * A::kPx;
     const int crown = wa / 2 > 1 ? wa / 2 : 1, cxs = x + (wa - crown) / 2 * A::kPx;
-    const int lipY = up ? y + A::kPx : y + h - A::kPx, crownY = up ? y + h - A::kPx : y + A::kPx;
+    const bool side = up && age >= kSideTicks, over = up && !side;
+    const int lipY = over ? y + A::kPx : y + h - A::kPx, crownY = over ? y + h - A::kPx : y + A::kPx;
     c.fill(x + A::kPx, y + 2 * A::kPx, (wa - 2) * A::kPx, h - 3 * A::kPx, up ? kBronzeLit : kBronze);
     c.fill(x + (wa - 2) * A::kPx, y + 2 * A::kPx, A::kPx, h - 3 * A::kPx, kBronzeLit);   // the light falls from the right
-    c.fill(cxs, crownY, crown * A::kPx, A::kPx, kBronzeDk);
-    c.fill(x, lipY, wa * A::kPx, A::kPx, up ? kBronzeLit : kBronzeDk);
+    if (side) {   // its mouth to the right, and the lip a little past the middle: on its way down
+        c.fill(x, y + 3 * A::kPx, A::kPx, h - 5 * A::kPx, kBronzeDk);
+        c.fill(x + (wa - 1) * A::kPx, y + A::kPx, A::kPx, h - A::kPx, kBronzeLit);
+    } else {
+        c.fill(cxs, crownY, crown * A::kPx, A::kPx, kBronzeDk);
+        c.fill(x, lipY, wa * A::kPx, A::kPx, up ? kBronzeLit : kBronzeDk);
+    }
     if (up) {
         c.fill(x - 2 * A::kPx, y + h / 2, A::kPx, A::kPx, kRope);
         c.fill(x + (wa + 1) * A::kPx, y + h / 2, A::kPx, A::kPx, kRope);
@@ -108,11 +98,11 @@ void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age, uint32_t 
         const int rings = 1 + age * kRings / cap::kTicksPerStep, mid = y + h / 2;
         for (int k = 0; sound && k < rings && k < kRings; ++k) {
             const int off = (3 + 2 * k) * A::kPx, alpha = 230 - 70 * k;
-            for (int side = -1; side <= 1; side += 2) {   // "(" on the left, ")" on the right
-                const int edge = side < 0 ? x - off : x + wa * A::kPx + off - A::kPx;
+            for (int way = -1; way <= 1; way += 2) {   // "(" on the left, ")" on the right
+                const int edge = way < 0 ? x - off : x + wa * A::kPx + off - A::kPx;
                 c.fill(edge, mid - A::kPx, A::kPx, 3 * A::kPx, sound, alpha);
-                c.fill(edge - side * A::kPx, mid - 3 * A::kPx, A::kPx, 2 * A::kPx, sound, alpha);
-                c.fill(edge - side * A::kPx, mid + 2 * A::kPx, A::kPx, 2 * A::kPx, sound, alpha);
+                c.fill(edge - way * A::kPx, mid - 3 * A::kPx, A::kPx, 2 * A::kPx, sound, alpha);
+                c.fill(edge - way * A::kPx, mid + 2 * A::kPx, A::kPx, 2 * A::kPx, sound, alpha);
             }
         }
     }
@@ -120,7 +110,8 @@ void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age, uint32_t 
 }   // namespace
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
-    const State& s = *static_cast<const State*>(in.st);
+    State s = *static_cast<const State*>(in.st);
+    s.age = aged(s.age, in.rest);   // after STOP the last bell swings down
     Lead d;
     work(s, d);
 
@@ -186,7 +177,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         const int gone = kPlace * ((s.place < d.n ? s.place : d.n - 1) * cap::kTicksPerStep + age) / (d.n * cap::kTicksPerStep);
         const int at = from * kPlace + (to - from) * gone, foot = at / kStride % 4;
         const bool walks = to != from;
-        const int pose = !walks ? 3 + (int)(in.pets->moves.runMs / 260u % 2) : foot & 1 ? 0 : 1 + foot / 2;
+        const int pose = in.rest >= cap::kTicksPerStep ? 0 : !walks ? 3 + (int)(in.pets->moves.runMs / 260u % 2) : foot & 1 ? 0 : 1 + foot / 2;
         in.pets->draw(c, gfx::pets::kPostie, pose, kGateX + at * A::kPx, kFeetY, walks && to < from);
     }
 

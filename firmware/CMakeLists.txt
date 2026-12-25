@@ -17,16 +17,14 @@ endif()
 set(DBOY_AUDIO_BLOCK 32 CACHE STRING "Audio block (I2S half-buffer) in frames")
 
 # A mailbox in RAM for tools/board_script.py (src/board/DebugHook.h): key events in, status and screen strips out, through the debug probe.
-option(DBOY_DEBUG_HOOK "Build the debug mailbox for tools/board_script.py" ON)
-# 21 KB of flash: PRISM, FM and COLOUR packed, and run from RAM_D2 and RAM_D3 (platform/d2_code.ld, d3_code.ld). The mailbox lies in RAM_D2, so the two exclude each other.
-option(DBOY_SOUND_IN_SRAM "Run three engine files from RAM_D2 and RAM_D3, without the debug mailbox (staged: waits for a card, docs/board_checks/sound-in-sram.md)" OFF)
-if(DBOY_SOUND_IN_SRAM)
-    set(DBOY_DEBUG_HOOK OFF)
-endif()
+option(DBOY_DEBUG_HOOK "Build the debug mailbox for tools/board_script.py, which needs a debug probe" OFF)
+# 21 KB of flash: PRISM, FM and COLOUR packed, and run from RAM_D2 and RAM_D3 (platform/d2_code.ld, d3_code.ld). The mailbox lies in RAM_D2, so a build with it has them in flash.
 if(DBOY_DEBUG_HOOK)
     set(DEBUG_HOOK_VALUE 1)
+    set(SOUND_IN_SRAM OFF)
 else()
     set(DEBUG_HOOK_VALUE 0)
+    set(SOUND_IN_SRAM ON)
 endif()
 
 # Optimisation level of the Release build. Global -O3 does not link: flash would fit (+63 KB, 58% -> 65%) but the ITCM list, sized at -O2, overflows by 7.5 KB (measured 2026-12-18).
@@ -211,14 +209,11 @@ foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_
     endif()
 endforeach()
 
-# The external memory (#71): its burst length as ST sets it up, and a test of all 16 MB at every start under each read timing. See board/SdramTest.h.
-option(DBOY_SDRAM_BL1 "SDRAM burst length 1 instead of 2 (staged: not yet verified on the board)" OFF)
+# The external memory (#71): a test of all 16 MB at every start under each read timing. See board/SdramTest.h.
 option(DBOY_SDRAM_TEST "TEST BUILDS ONLY: test the whole SDRAM at start-up, six read settings, ~20 s" OFF)
-foreach(_opt DBOY_SDRAM_BL1 DBOY_SDRAM_TEST)
-    if(${_opt})
-        target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)
-    endif()
-endforeach()
+if(DBOY_SDRAM_TEST)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SDRAM_TEST=1)
+endif()
 
 # The keys are read when an expander's line says so, and no more on a 50 ms timer (#74). See board/Input.h PadLine.
 option(DBOY_KEY_LEVEL "Read a keypad while its interrupt line is low (staged: not yet verified on the board)" OFF)
@@ -259,25 +254,6 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-# BOW, an engine: a string that is bowed, a reed, a flute (engines/Bow.cpp; #1612).
-option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the board, docs/board_checks/bow.md)" OFF)
-if(DBOY_BOW)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BOW=1)
-endif()
-# RIDE: a lane reads its own steps in the order a world gives (worlds/World.h `ride`, C2), and SWITCHYARD, the world that gives one (#1612)
-option(DBOY_RIDE "SWITCHYARD, a World: lanes ride its trams, two bars' beats in another order (staged: not timed on the board, docs/board_checks/ride.md)" OFF)
-target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE}>)
-include(${CMAKE_CURRENT_SOURCE_DIR}/staged.cmake)
-if(STAGED_INCLUDE)   # their Starters
-    target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
-endif()
-
-# One more effect a lane can hold (fx/lane/Singer.cpp; #1612): it waits for room (#1176) and a card.
-option(DBOY_SINGER "SINGER, a lane effect: the lane talks and voices sing along (staged: not timed on the board, docs/board_checks/singer.md)" OFF)
-if(DBOY_SINGER)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SINGER=1)
-endif()
-
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
 option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's" ON)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=$<BOOL:${DBOY_KNOCK}>)
@@ -287,16 +263,16 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=$<BOOL:${DBOY_KNO
 option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the last face of INFO" ON)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=$<BOOL:${DBOY_FINDS}>)
 
-# STEP as a house (gfx/pages/House.cpp, #1690): in place of its STEPS and CHORD faces, which are then left out.
-option(DBOY_HOUSE "STEP as a house: a room for each lane, a window for each step (staged: not timed on the board, docs/board_checks/house.md)" OFF)
-target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_HOUSE=$<BOOL:${DBOY_HOUSE}>)
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10 and K12 passed; DBOY_PACKED_PANEL adds more: K13). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is one MPU region, less the
 # eighths at its start that the heap keeps (memory/Mpu.cpp): 896 KB of 1 MB; the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 option(DBOY_PACKED_PANEL "Pack the lamps and the rest of the panel's helpers too" ON)
 set(PACKED_BYTES 917504)   # how much of it is used: docs/PERFORMANCE.md
-set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld)
+if(DBOY_BOARD_SESSION)
+    set(PACKED_BYTES 1048576)   # a card run brings 26 KB of its own; its samples pay, no player's
+endif()
+set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld)
 if(DBOY_PACKED_PANEL)
     list(APPEND _packed ${PLAT}/packed_panel.ld)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_PANEL=1)
@@ -321,7 +297,7 @@ endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "${_choice}" @ONLY)
 foreach(_ram d2 d3)
     set(_text "")
-    if(DBOY_SOUND_IN_SRAM)
+    if(SOUND_IN_SRAM)
         file(READ ${PLAT}/${_ram}_code.ld _text)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PLAT}/${_ram}_code.ld)
         target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SOUND_IN_SRAM=1)

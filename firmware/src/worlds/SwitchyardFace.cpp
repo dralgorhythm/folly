@@ -6,7 +6,6 @@
 // A lit lamp over a door: this tram is home. The depot is the backdrop, the trams, their letters and the lights its cast sheet (tools/art/switchyard.py).
 #include "worlds/Switchyard.h"
 
-#if DBOY_RIDE
 #include <math.h>
 
 #include "gfx/Canvas.h"
@@ -107,26 +106,19 @@ KnobStop stop(const uint8_t* k, int knob) {
 }
 const char* why(const uint8_t*, uint8_t channel, uint8_t) { return channel == kNoChannel ? nullptr : "MAKES NO HITS"; }   // (a lane that plays it, where one that rides it plays its own)
 
-// The small face: eight doors, each as bright as its tram is home, the one that plays lit
-void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
-    const State& s = *static_cast<const State*>(st);
-    const int step = a.w / kDoors, wide = step * 3 / 5, tall = a.h / 3, y = a.y + (a.h - tall) / 2;
-    if (wide < 4) return;
-    const int playing = s.from == kNone ? -1 : s.now / kBeat % kDoors;
-    for (int d = 0; d < kDoors; ++d) {
-        const int id = tramAt(s.order, d), x = a.x + d * step + (step - wide) / 2, out = d == playing ? tall / 3 : 0;
-        c.fill(x, y + out, wide, tall, d == playing ? accent : kLivery[id][0], d == playing ? 255 : 150, wide / 4);
-    }
-}
-
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const State& s = *static_cast<const State*>(in.st);
     if (!in.cast) return;
-    const bool plays = in.plays && s.from != kNone;
+    const bool begun = s.from != kNone, plays = in.plays && begun;
     const uint32_t order = plays ? s.order : kHomeOrder;
     const uint8_t tails = plays ? s.tails : turnedBy(stopAt(kTurned, in.knobs[kTurned]));
-    const Heard p = plays ? heard(s, in.hand, in.now) : Heard{-1, 0, false, kBeat, 0, 0};
-    const int door = p.door, before = plays && (s.round || s.now > p.run) ? heard(s, in.hand, in.now - (Tick)p.run - 1).door : -1;   // the one that was heard before it
+    // STOP is a swap like the others: the one that is out goes back in, and who stands in another's door sinks into the dark and comes out of its own
+    const uint32_t was = plays ? s.was : s.order;
+    const uint8_t wasTails = plays ? s.wasTails : s.tails;
+    const int movedAgo = plays ? s.movedAgo : begun ? in.rest : kNone;
+    Heard p = begun ? heard(s, in.hand, in.now) : Heard{-1, 0, false, kBeat, 0, 0};
+    const int door = plays ? p.door : -1, before = !plays ? p.door : s.round || s.now > p.run ? heard(s, in.hand, in.now - (Tick)p.run - 1).door : -1;   // the one that was heard before it
+    if (!plays) p.run = in.rest, p.held = false;
     const Hand* const hand = p.held ? in.hand : nullptr;
     const float loud = (float)in.loud / 255.0f;
 
@@ -134,16 +126,16 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     for (int d = 0; d < kDoors; ++d) {
         Tram& m = t[d];
         m = {d, plays ? tramIn(s, hand, d) : d, (tails >> d & 1) != 0, d == door || (d == before && p.run < kGlows), 0.0f, 1.0f};
-        const bool moved = plays && s.movedAgo < kNone && (s.moved >> d & 1);
+        const bool moved = movedAgo < kNone && (plays ? s.moved >> d & 1 : tramAt(was, d) != d || (wasTails ^ tails) >> d & 1);
         if (d == door) m.y = comesOut(p, m.back, loud);
         else {
             const float from = d == before && p.run < kGoes ? (m.back ? 3.0f : 0.8f * kOut) : 0.0f;   // back from its beat
             m.y = from * settling(p.run, kGoes);
-            if (moved && s.movedAgo < kSinks) {   // the one that was here goes into the dark ...
-                m.id = tramAt(s.was, d);
-                m.back = s.wasTails >> d & 1;
-                m.y = from + (kDark - from) * (1.0f - settling(s.movedAgo, kSinks));
-            } else if (moved) m.y = kDark * settling(s.movedAgo - kSinks, kGoes);   // ... and the other comes out of it
+            if (moved && movedAgo < kSinks) {   // the one that was here goes into the dark ...
+                m.id = tramAt(was, d);
+                m.back = wasTails >> d & 1;
+                m.y = from + (kDark - from) * (1.0f - settling(movedAgo, kSinks));
+            } else if (moved) m.y = kDark * settling(movedAgo - kSinks, kGoes);   // ... and the other comes out of it
         }
         m.shade = m.lit || m.y > 5.0f ? 1.0f : 0.82f;
         if (m.y < 0.0f) m.shade *= 1.0f - 0.93f * m.y / kDark;
@@ -164,7 +156,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     if (door >= 0) {
         const Tram& m = t[door];
         const float flick = p.piece <= kStep / 2 ? 1.0f - 0.7f * (float)(p.into % p.piece) / (float)p.piece : 1.0f;
-        light(c, in, kFloorLight, (kFirstX + kApart * door) * kPx, (kFoot + 3) * kPx + px(m.y), m.back ? kTailLight : kHeadlight, (0.3f + 0.4f * loud) * flick, 202 + (int)(54.0f * loud));
+        light(c, in, kFloorLight, (kFirstX + kApart * door) * kPx, (kFoot + 3) * kPx + px(m.y), m.back ? kTailLight : gfx::mix(kHeadlight, kLivery[m.id][0], 60), (0.3f + 0.4f * loud) * flick, 202 + (int)(54.0f * loud));
     }
     if (before >= 0 && t[before].y > 0.0f) draw(c, in, t[before]);
     if (door >= 0) draw(c, in, t[door]);
@@ -172,7 +164,11 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     // the tower's clock
     const int every = homeEvery(stopAt(kHome, in.knobs[kHome]));
     const int gone = (int16_t)(s.round - s.since);   // (below 0: HOME was pressed, and those rounds are at home. And a day and a half after PLAY)
-    const float turn = every == 0 ? 0.5f : every == 1 || !plays || gone < 0 ? 0.0f : ((float)(gone % every + 1) + (float)s.now / (float)(kDoors * kBeat)) / (float)every;
+    float turn = every == 0 ? 0.5f : every == 1 || !begun || gone < 0 ? 0.0f : ((float)(gone % every + 1) + (float)s.now / (float)(kDoors * kBeat)) / (float)every;
+    if (!plays && every > 1) {   // stopped: on to its next twelve, as a clock goes
+        turn -= (float)(int)turn;
+        if (turn > 0.0f) turn += (1.0f - turn) * (1.0f - settling(in.rest, kRestTicks));
+    }
     if (home) light(c, in, kClockLight, kClockX * kPx + kPx / 2, kClockY * kPx + kPx / 2, kLamp, 0.4f);
     figure(c, in, kDial, (kClockX - 9) * kPx, (kClockY - 9) * kPx, home ? kDialLit : kDialDark, kDialLit);
     for (int r = 1; r < every; ++r) for (float out = 6.6f; out < 8.0f; out += 1.0f) dot(c, (float)r / (float)every, out, kMark);   // a red mark for each round on the way, so HOME is seen before PLAY
@@ -182,4 +178,3 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
 
 }   // namespace switchyard
 }   // namespace worlds
-#endif

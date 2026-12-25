@@ -56,7 +56,7 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 |---|---|---|
 | Whole screen | 518,400 | 34 ms |
 | A page turn, 458 tiles | 293,120 | 19 ms |
-| A tracker step, 60 tiles | 38,400 | 2.5 ms |
+| A busy frame, 60 tiles | 38,400 | 2.5 ms |
 | One tile of 32×20 | 640 | 42 us |
 
   On the board a frame of 35 tiles took 4.0 ms to draw and 1.9 ms to send (K7R). That is bus time: divide by the share of the CPU the audio leaves.
@@ -126,7 +126,7 @@ Steps marked **(board)** need the SWD probe; the mailbox (`board/DebugHook.h`) a
 
 ## Audit backlog
 
-Open, each with its issue: the SDRAM from cold, and burst length 1 (`DBOY_SDRAM_BL1`, #71); the codec's start and its line input (`DBOY_CODEC_SETTLE`, #73); a pad read while its line is low
+Open, each with its issue: the SDRAM from cold (#71; burst length 1 was no faster, cards 14 and 15); the codec's start and its line input (`DBOY_CODEC_SETTLE`, #73); a pad read while its line is low
 (`DBOY_KEY_LEVEL`, #74); softer edges on the panel's lines (`DBOY_LCD_SOFT_EDGES`, #75).
 
 Looked at and not built, so that nobody does it again:

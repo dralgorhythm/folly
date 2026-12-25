@@ -144,7 +144,8 @@ void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const
     // The beams: WIDTH is how far they reach to the sides, BEND how they curve. Its core, and a middle and a rim of ever fewer dots of the same light; the core reaches furthest
     const Sheet air{gAirRoom.px(), 2 * kBeamW, 2 * kBeamH};
     memset(air.px + kBeamW, 0, (size_t)kBeamW * 2 * kBeamH);
-    gAir.pal[1] = rgb565(mix(0xff965a, kCream, nearest(230.0f * s.drive)));
+    const uint32_t clear = mix(kCream, 0xf08c7c, nearest(255.0f * (s.light - kResting) / (1.0f - kResting)));   // low, it is the sunset's rose, or it lies on the sky like mist
+    gAir.pal[1] = rgb565(mix(0xff965a, clear, nearest(230.0f * s.drive)));
     gAir.px = air.px;
     gAir.w = air.w;
     gAir.h = air.h + 1;

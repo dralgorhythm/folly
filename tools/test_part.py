@@ -15,7 +15,7 @@ left 718 of 2,146 objects; of the 2,300 pull request runs of the nine days befor
 import os, re, sys
 
 REST = {
-    "under a sanitizer": ["fuzz_midi", "fuzz_project", "lane_edges", "long_play", "mid_picture", "play_race"],
+    "under a sanitizer": ["fuzz_midi", "fuzz_project", "lane_edges", "long_play", "mid_picture", "play_race", "world_pages"],
     "compiled for half the rate": ["bank_preset"],
     "rounded as the board rounds": ["audio_golden_fused"],
     "slow": ["films", "lane_fx"],
@@ -25,7 +25,7 @@ STEPS = MEASURING + ["phrase_card", "web_state"]   # what the gate's steps after
 
 
 # the tests here whose files don't carry their name: a pull request that edits a test runs it
-FILES = {"audio_golden_fused": "test_audio_golden", "play_race": "test_race", "screen_budget_house": "test_screen_budget", "films": "film"}
+FILES = {"audio_golden_fused": "test_audio_golden", "play_race": "test_race", "films": "film"}
 
 
 def edited(paths, rest):

@@ -126,10 +126,5 @@ float FindsMode::fresh(int row, uint32_t now) const {
     return ms < kNewMs ? 1.0f - (float)ms / (float)kNewMs : 0.0f;
 }
 
-bool FindsMode::moving(int row, uint32_t now) const {
-    const float at = turns(row, now);
-    return at - floorf(at / kRound) * kRound < kMoves + 0.1f || (live_ >> row & 1 && now - playedAt_[row] < kPlaysMs + 100u);   // (and its last picture, at rest)
-}
-
 }  // namespace app
 #endif

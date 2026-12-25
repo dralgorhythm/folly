@@ -40,6 +40,7 @@
 #include "app/modes/SourceMode.h"
 #include "app/modes/WorldMode.h"
 #include "app/Finds.h"
+#include "app/SongLoads.h"
 #include "app/Learned.h"
 #include "midi/ControlMap.h"
 #include "gfx/KnockFace.h"
@@ -55,7 +56,7 @@
 // whole-panel operations a controller asks for (setMode, goBack, loadSlot, ...). The controllers are no longer friends (GitHub issue #33).
 namespace app {
 
-class Ui : public Panel, public ViewSource {
+class Ui : public Panel, public ViewSource, private SongHost {
    public:
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
@@ -81,12 +82,8 @@ class Ui : public Panel, public ViewSource {
     const MoveTake& takeMoves() const { return hand_.moves; }   // and of knob turns
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     WaitingView waiting() const;   // what was asked for and has not landed yet (the marks on screen, the lights)
-#if DBOY_HOUSE
     bool noteKeys() const { return stepMode_.sub() == 1; }   // STEP: the lane keys are notes
     const StepMode& stepMode() const { return stepMode_; }
-#else
-    bool noteKeys() const { return noteLane(); }
-#endif
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return groundsHeld(); }      // L held: the lane keys are the Grounds, and type them into the song on DECK (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
@@ -155,11 +152,11 @@ class Ui : public Panel, public ViewSource {
     bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const override;
     const WorldSetup& worldSetup(int slot) const override;
     int worldLane(int slot, int channel) const override;
+    uint16_t rest() const override;
     uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
     bool worldChoosing(int& gives) const override;
     // What a scene of the selected lane is drawn from: its engine's first `n` values as they sound now, LISTEN on them, on their way there (app/Ease.h)
     void heardNow(int16_t* v, int n) const;
-    void easedSlides(int16_t* v, int n) const;   // STEP's glides, on their way to a new SLIDE, or to a GATE that has just reached the next note
     void easedLamps(int16_t* v, int n) const;   // the MOD page's string, on its way to a new wave
     const MoverTrail& moverTrail() const { return moverTrail_; }
     uint32_t laneMs() const { return status_.laneMs(ps.sel); }
@@ -171,12 +168,10 @@ class Ui : public Panel, public ViewSource {
     const WorldMode& worldPage() const { return worldMode_; }
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
-#if DBOY_RIDE
     uint8_t worldLoud(int slot) const override;
     int handsOn() const;   // the slot whose World has the lane keys now (worlds/World.h HANDS), -1: none
     bool handLights(uint16_t& keys) const;   // the lights it gives them. False: the keys are not its own now
     bool plays() const override { return tp_.playing; }
-#endif
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
@@ -189,18 +184,10 @@ class Ui : public Panel, public ViewSource {
     int part() const { return curSound(); }   // the selected lane's sound
     int stepPage() const { return ps.stepPage; }
     int cursor() const { return ps.cursor; }
-    int heldStep() const { return ps.held.on && !ps.held.tracker ? ps.held.idx : -1; }   // the step whose lane key is down, -1: none
+    int heldStep() const { return ps.held.on ? ps.held.idx : -1; }   // the step whose lane key is down, -1: none
     int stepSub() const { return stepMode_.sub(); }
-    // ---- the tracker: STEP's third view, the same steps as rows (modes/StepTracker.cpp, docs/TRACKER.md)
-    bool tracker() const { return ps.mode == Mode::Step && stepMode_.sub() == 2; }
     const SourceMode& source() const { return sourceMode_; }   // the SOURCE page's phrase walk (gfx/pages/Source.cpp)
     const MoversMode& movers() const { return moversMode_; }   // the MOD page's pick and words (gfx/pages/Movers.cpp)
-    int trackerRow() const { return stepMode_.row(); }                // the cursor's row. Its step is cursor(): a lane shorter than the row repeats
-    bool popover() const { return stepMode_.popover() && tracker(); }
-    int trackerStop() const { return stepMode_.stop(); }              // the last move would have left +-24 semitones: +1 above, -1 below, else 0
-    int trackerNote() const { return stepMode_.note(); }              // the cursor's note, or the one an empty step would get
-    bool inScale() const { return stepMode_.scale() && pj_.scale > 0 && !isSamplerPart(ps.sel); }
-    void trackerSample(Text& name, Text& folder, bool& pending) const { stepMode_.sample(name, folder, pending); }   // a sampler lane's popover: the sample of the cursor's step
     int sliceSel() const { return soundMode_.sliceSel(); }
     bool sliceEdit() const { return soundMode_.editing() && !ps.lockOn; }
     float slotSweep(int lane, int record) const { return status_.slotSweep(lane, record); }   // where PHASER's sweep is, 0..1 (the same)
@@ -220,6 +207,8 @@ class Ui : public Panel, public ViewSource {
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
     bool onChords() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::HARMONY; }   // HARMONY is on screen: the lane keys are chords, as with I held
+    static constexpr uint32_t kLayMs = 180;   // a card on its way down to the table
+    uint32_t laid(int slot) const { const uint32_t ms = clock_.nowMs() - laidAt_[slot]; return ms < kLayMs ? ms : kLayMs; }   // since the table's card there was put there; no more once it lies
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's HAND face is on screen: the lane keys are the hand's cards
     bool onSong() const { return ps.mode == Mode::Song && deckFace_ != kDeckTable; }   // SONG or CHANGES: the same page (modes/RowMode.h)
     bool onChanges() const { return ps.mode == Mode::Song && deckFace_ == kDeckChanges; }
@@ -332,7 +321,7 @@ class Ui : public Panel, public ViewSource {
     void openRecorder();
     // A take (app/Take.h): with REC on while the song plays, a landing goes out marked, the sequencer says where it landed, and the song gets them
     // together, one gesture: when REC goes off (once the ones on their way have landed), at STOP, at a save, and before the song comes round again.
-    // Only writeTake empties a take (and leaveSong, which leaves it in the song that goes).
+    // Only writeTake empties a take (and songLeaves, which leaves it in the song that goes).
     bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
     bool post(core::Landing l, bool rec);
     void fitGround();
@@ -375,6 +364,8 @@ class Ui : public Panel, public ViewSource {
     MoverTrail moverTrail_;
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
+    uint32_t laidAt_[kTableSlots] = {};       // when the table's card in each slot last became another
+    uint16_t table_[kTableSlots] = {};
     mutable SongRoll roll_;   // where the song page has its roll (moved on as it is drawn)
     gfx::MoveClock moves_;   // UiFrameState::moves
     uint32_t mixHitAt_ = 0;  // ... the last hit of any lane it went by
@@ -473,9 +464,7 @@ class Ui : public Panel, public ViewSource {
     float knobBar(const Bind& b) const;   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
     void apply(const Bind& b, int d);
     void tapStep(int idx);
-#if DBOY_HOUSE
     bool lockHeldStep(Key k);
-#endif
 
     // ---- actions (the mockup's functions of the same names)
     void pressKey(Key k) override;
@@ -495,41 +484,18 @@ class Ui : public Panel, public ViewSource {
     void start();
     void stop();
     void waitsOutside();
-    void loadSlot() override;   // asks first if the song in memory has edits no save holds
-    void loadNow();
-    // The same while the music plays (app/SongSwap.h): the song waits beside the one playing and takes its place on a bar line.
-    bool loadsPlaying() const;
-    void loadPlaying(int slot);
-    int songLeft() const;
-    void nameLoad(int slot, const char* name);                  // a song load, as UNDO calls it
-    void saysLoaded(bool fellBack, int missing, int reset, int lost);    // what it says once it is in
-    Str<16> leftName_;   // the song a load leaves with changes that no save holds
-    void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
-    SongNeed songNeeds(const Project& next, int ground, bool row) const;
-    void songStages();
-    void saysUnread(int slot);   // why that slot could not be read
-    void songCalledOff();   // the one that waits gives up its bar line
+    void loadSlot() override { songs_.load(); }
     void songKits();
-    const char* slotKitMissing();
+    // What a change of song asks of the panel (SongHost, app/SongLoads.h)
+    bool songEdited() override { return edited(); }
+    bool songMayWait() const override { return !takeHas() && !show_.on; }
+    void songStops() override { stop(); }
+    void songLeaves() override;
+    void songLoaded() override;
+    void songLanded() override;
+    void songTurnedBack() override;
     void otherSong();
-    void songLanded();   // what follows from the project being another song, with the music going on
-    struct NextSong {
-        bool on = false, posted = false;
-        bool end = false;        // chosen in the last slot of the song that plays: it waits for that song's end, not for the next bar line
-        int16_t slot = 0;
-        int16_t missing = 0;
-        int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
-        bool fellBack = false;
-        int16_t reset = 0, lost = 0;   // old sounds converted, and the locks that found no room
-        uint8_t back = 0;        // 0: a load. kSongUndo, kSongRedo: the song UNDO or REDO brings back from where it waits
-    } nextSong_;
-    static constexpr uint8_t kSongUndo = 1, kSongRedo = 2;
-    // The change of song the second project remembers: the gesture it was (Undo::Tag::opened), and whether the song it holds is the one from
-    // before it (UNDO lands it back on the bar) or the one after (REDO does).
-    uint32_t songGesture_ = 0;
-    bool songOtherOld_ = false;
-    bool songBacks(const Undo::Tag& t, bool again) const;
-    void songBack(const NextSong& n);   // it has landed: the journal steps back or forth to where the project already is
+    SongLoads songs_{*this, *this};
     void saveSlot() override;
     void copyName(const char* of, Str<16>& out) const;
     int tape_ = -1;   // the slot C held (-1: none)
@@ -540,8 +506,6 @@ class Ui : public Panel, public ViewSource {
     void okKey();   // three bars, where the page has no use of its own for it
     void setDeckFace(int f);
     void rowKey(int key);   // L held + a lane key: that Ground into the song
-    void leaveSong();
-    void loaded();
     void clearKey();
     void emptyPattern();
     void copyKey();
@@ -561,8 +525,7 @@ class Ui : public Panel, public ViewSource {
     enum : uint8_t { DueNone, DueUndo, DueRedo };
     uint8_t undoDue_ = DueNone;   // pressed while TEMP's values were on their way home: it waits for them
     void press() {   // a key or a lane key is about to act
-        if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);   // (the tracker's edits of a step, until its popover closes)
-        else undo_.begin(clock_.nowMs());
+        undo_.begin(clock_.nowMs());
     }
 
     // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
@@ -711,12 +674,10 @@ class Ui : public Panel, public ViewSource {
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
-#if DBOY_RIDE
     void handKeys();                     // the keys that are down become its, or are let go, as its page and PLAY come and go
     void handPush(int key, bool up) { LiveHit h{(uint8_t)(LiveHit::kHands + handSlot_), 0, keyFrame_, keyBlock_, 0}; h.key = (uint8_t)key; h.up = up; tp_.live.push(h); }
     uint16_t pageKeys_ = 0;              // the lane keys that went down on a page of steps or lanes, and are not up yet
     int8_t handSlot_ = -1;               // whose they are now
-#endif
     void keyPlays(int key, LiveHit h);   // the key's note, held on a lane that follows the key or the chord
     uint32_t keysRec_ = 0;               // ... and those REC wrote a note for, whose length is still to come (an UNDO or a load takes that note away: none)
     uint16_t keysPlay_ = 0;              // the lane keys whose notes last until they are up
@@ -760,6 +721,9 @@ class Ui : public Panel, public ViewSource {
     uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0, seenCardRefusals_ = 0;
     int lastShown_ = -1;
     uint32_t shownAt_ = 0;   // when the step sounding now was first seen
+    uint32_t playedAt_ = 0;   // when the transport last ran, and that it has: rest()
+    bool played_ = false;
+    bool ran_ = false;        // the scene on show was moving by itself at the last tick
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kSounds] = {};
     int lastDegrade_ = 0;
     // HOME's lanes light when they play: a step of kGlowMs each, brightest first (0: out). Two bits a lane, packed, to see a change
@@ -791,7 +755,7 @@ class Ui : public Panel, public ViewSource {
 
     PlayMode playMode_;         // the controllers (modes/): each owns its own view-state
     ProjectMode projectMode_;   //   the view, the MIDI lane
-    StepMode stepMode_;         //   the view, and the tracker (its cursor row, popover, IN SCALE)
+    StepMode stepMode_;         //   the view, and what its keys hold
     SoundMode soundMode_;       //   the slice on show, and whether the slice knobs are on
     MixerMode mixerMode_;       //   the view
     BrowseMode browseMode_;     //   the category and the row on show

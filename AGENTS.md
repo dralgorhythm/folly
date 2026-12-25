@@ -9,7 +9,7 @@ machine that plays small worlds. This file holds what the code can't tell you. L
    Try ideas on the host or in the browser (seconds), then confirm on ARM.
 2. **Data reaches the board by the SD card (carried by hand) and MIDI DIN, nothing else.** USB-C is power only. The web build is a demo and
    a test: it can't load into, sync with or edit the device, and web-only features don't count toward the finish line. Giving a job to the
-   web or a companion app, or carrying an inherited page forward, is Jordan's own decision to make: ask for it by itself.
+   web or a companion app, or carrying an inherited page forward, is the owner's own decision: ask for it by itself.
 3. **The finish line is the demo project** and its scripted play-through, a CI test. A change that makes a feel test worse is wrong, whatever it saves.
 4. **Audio never drops.** Before writing code the audio interrupt runs (engines, worlds, effects, sequencer, sampler, mixer), read the audio-path
    rules in `embedded-perf`. A performance change with no number does not merge.
@@ -21,11 +21,11 @@ machine that plays small worlds. This file holds what the code can't tell you. L
 
 ## Merging: the go is given
 
-Open pull requests ready for review, and merge your own when its checks are green and any named review is done. Jordan, 2026-12-22, asked
-whether `brigade:ship`'s "show the plan and wait" covers merges here: "you're gonna be merging on your own in this project." Don't step on work in
-progress (`docs/WORKFLOW.md`). Still ask for a release, for anything sent outside the project, and for what can't be undone.
+A maintainer's agent opens pull requests ready for review and merges its own when the checks are green and any named review is done: the owner's standing go,
+which wins over a skill that says to wait. Don't step on work in progress (`docs/WORKFLOW.md`). Still ask for a release, for anything sent outside the
+project, and for what can't be undone. Working for somebody else? Open the pull request and leave the merge to a maintainer.
 
-`brigade`, where it is installed, says how Jordan wants plans, reviews, reports and changes to agent context. This repo wins on
+`brigade`, where it is installed, says how the owner wants plans, reviews, reports and changes to agent context. This repo wins on
 branches, tests, staging, merges and audits.
 
 ## How we build
@@ -47,6 +47,7 @@ branches, tests, staging, merges and audits.
 
 | For | Read |
 |---|---|
+| The way round the code: the two loops, the folders | `docs/ARCHITECTURE.md` |
 | What to work on, the merge order, how changes go in | GitHub Issues by milestone, the one labelled `queue`, `docs/WORKFLOW.md` |
 | Build, test, goldens, CI's tiers | the `verify-and-ship` skill |
 | What the processor, memory and flash have left | `docs/PERFORMANCE.md` |
@@ -56,7 +57,7 @@ branches, tests, staging, merges and audits.
 | How a scene is lit and moves, which places are neighbours; how a person is drawn | `docs/PLACES.md`; `docs/PEOPLE.md` |
 | Every key, knob and page (generated) | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md` |
 | Card files, presets, wavetables | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md` |
-| Why a feature behaves as it does | `docs/TRACKER.md`, `docs/SAMPLE_BROWSER.md`, `docs/RECORDING.md`, `docs/SLICES.md`, `docs/LOOPS.md`, `docs/EXPORT.md`, `docs/MIDI.md` |
+| Why a feature behaves as it does | `docs/STEP.md`, `docs/SAMPLE_BROWSER.md`, `docs/RECORDING.md`, `docs/SLICES.md`, `docs/LOOPS.md`, `docs/EXPORT.md`, `docs/MIDI.md` |
 | How a song, kit or phrase should play: before you write one | `docs/SONGWRITING.md` |
 | The player's manual and credits | `web/tools/make_manual_page.py` (its header) |
 | What other instruments taught us | `docs/INSPIRATION.md` |

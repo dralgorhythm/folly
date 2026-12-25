@@ -59,9 +59,7 @@ int applyPrint(Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks
     LaneHead& h = g.lanes[lane];
     h.source = SRC_STEPS;   // frozen to steps
     setStepRate(h, PR_NORMAL);   // (as they were heard)
-#if DBOY_RIDE
     setRide(h, 0);   // (the order it rode is in the steps now)
-#endif
     h.len = (uint8_t)p.len;
     h.euK = h.euR = 0;
     int want = 0, first = 0;

@@ -177,7 +177,7 @@ void unpack() {
     const uint32_t* from = (const uint32_t*)_siitcm;
     for (uint32_t* to = _sitcm; to < _eitcm;) *to++ = *from++;
     for (uint32_t* to = _stables; to < _etables;) *to++ = *from++;
-    for (uint32_t* to = _sd2code; to < _ed2code;) *to++ = *from++;   // (nothing, without DBOY_SOUND_IN_SRAM)
+    for (uint32_t* to = _sd2code; to < _ed2code;) *to++ = *from++;   // (nothing, in a build with the debug mailbox)
     for (uint32_t* to = _sd3code; to < _ed3code;) *to++ = *from++;
     mpuSealPacked();   // (its barriers also stand between the copy and the first call of it)
 }

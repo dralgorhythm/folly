@@ -51,7 +51,7 @@ int noteMs(const Rig& r, int lane) {
     const int bpm = app::tempoHeard(*r.pj, r.tp, r.pj->grounds[r.tp.pat].bpm);
     return r.ring.at(lane, n - 1).gate * (kStepsPerMinute / 16 / std::max(1, bpm)) / kGateParts + release;
 }
-// What a hand does meanwhile, "ms:what ms:what": 1..10 a lane key down, -1..-10 up, k5+3 and k5-3 knob 5 (1..8), and + - < > s d r (STEP, nine dots, the small ring) pressed
+// What a hand does meanwhile, "ms:what ms:what": 1..10 a lane key down, -1..-10 up, k5+3 and k5-3 knob 5 (1..8), and + - < > s d r p (STEP, nine dots, the small ring, PLAY) pressed
 void hands(Rig& r, const char* script, int ms) {
     for (const char* p = script; *p; p += strcspn(p, " "), p += strspn(p, " ")) {
         const char* what = strchr(p, ':');
@@ -65,6 +65,7 @@ void hands(Rig& r, const char* script, int ms) {
         else if (*what == 's') r.key(Key::Sub);
         else if (*what == 'd') r.shiftKey(Key::Sub);
         else if (*what == 'r') r.key(Key::Clear);
+        else if (*what == 'p') r.key(Key::Play);
         else if (n > 0) r.ui->layerDown(n - 1);
         else if (n < 0) r.ui->layerUp(-n - 1);
     }

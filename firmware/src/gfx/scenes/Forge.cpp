@@ -29,6 +29,7 @@ struct Glide {
     float thick[Heard::kSpan];
     int blow, lean;      // which of the two this one is, and how far she bends for it
     uint32_t sinceMs;
+    float awake;         // 1 while she strikes; the fire burns down while she waits
 };
 Glide gGlide;
 
@@ -42,17 +43,22 @@ uint32_t heat(float q) {
     return mix(kHeat[(int)at + 1], kHeat[(int)at], nearest(255.0f * (at - floorf(at))));
 }
 
-// Rows [lo, hi) of columns [x0, x1), from `edge` (a column's two rows)
+// Rows [lo, hi) of columns [x0, x1), from `edge` (a column's two rows). What is the same for every edge stands once
+void put(int i, uint8_t pick, float lo, float hi) {
+    const int a = nearest(lo) * kPx, b = nearest(hi) * kPx;
+    gColumns.pick[i] = pick;
+    gColumns.a[i] = (int16_t)a;
+    gColumns.b[i] = (int16_t)(b > a ? b : a);
+}
+void send(Canvas& cv, int x0, int x1, uint32_t c, uint32_t seam) { cv.columns(x0 * kPx, gColumns.a, gColumns.b, gColumns.pick, x1 - x0, c, seam, kPx); }
 template <class Edge>
 void sheet(Canvas& cv, int x0, int x1, uint32_t c, uint32_t seam, Edge edge) {
     for (int x = x0; x < x1; ++x) {
         float lo, hi;
-        gColumns.pick[x - x0] = edge(x, lo, hi);
-        const int a = nearest(lo) * kPx, b = nearest(hi) * kPx;
-        gColumns.a[x - x0] = (int16_t)a;
-        gColumns.b[x - x0] = (int16_t)(b > a ? b : a);
+        const uint8_t pick = edge(x, lo, hi);
+        put(x - x0, pick, lo, hi);
     }
-    cv.columns(x0 * kPx, gColumns.a, gColumns.b, gColumns.pick, x1 - x0, c, seam, kPx);
+    send(cv, x0, x1, c, seam);
 }
 
 // CAB: a small room is the wall before you; a large one has sides and a roof that run toward it
@@ -65,11 +71,10 @@ void room(Canvas& cv, float cab) {
         const int x0 = side ? kAcross - left : 0;
         const auto out = [&](int x) { return side ? (float)(x - x0) : (float)(left - 1 - x); };
         const auto top = [&](int x) { return fmaxf(roof - 0.55f * out(x), 0.0f); };
-        sheet(cv, x0, x0 + left, kBrick, kBrick, [&](int x, float& lo, float& hi) { lo = top(x), hi = (float)kBench; return (uint8_t)0; });
-        for (int k = 1; k < kCourses; ++k)   // its courses run toward you
-            sheet(cv, x0, x0 + left, kGap, kGap, [&](int x, float& lo, float& hi) {
-                hi = floorf(top(x) + ((float)kBench - top(x)) * (float)k * (1.0f / (float)kCourses) + 0.5f);
-                lo = hi - 1.0f;
+        for (int k = 0; k < kCourses; ++k)   // the wall, then its courses, which run toward you
+            sheet(cv, x0, x0 + left, k ? kGap : kBrick, kGap, [&](int x, float& lo, float& hi) {
+                lo = top(x), hi = (float)kBench;
+                if (k) hi = floorf(lo + (hi - lo) * (float)k * (1.0f / (float)kCourses) + 0.5f), lo = hi - 1.0f;
                 return (uint8_t)0;
             });
         box(cv, side ? (float)x0 : (float)(left - 2), roof, 2.0f, (float)kBench - roof, kGap);
@@ -110,16 +115,24 @@ void glow(Canvas& cv, const Backdrop& still, float drive) {
         cv.picture(f.x * kPx, f.y * kPx, f.w, f.h, lit, f.x, f.y, kPx);
 }
 
-void fire(Canvas& cv, const Amp& a, uint32_t runMs) {
-    const float t = (float)(runMs % 1000000u) * 0.001f, tall = (float)kHearthTall * (0.32f + 0.60f * a.drive) * (0.25f + 0.75f * a.wet);
+void fire(Canvas& cv, const Amp& a, uint32_t runMs, float awake) {
+    const float t = (float)(runMs % 1000000u) * 0.001f, tall = (float)kHearthTall * (0.32f + 0.60f * a.drive) * (0.25f + 0.75f * a.wet) * awake;
     static constexpr uint32_t kFlame[] = {0xc83c28, 0xf08430, 0xffd060};
     for (int i = 0; i < 3; ++i) {   // count-ok: the outer flame to the heart
         const float part = 1.0f - 0.29f * (float)i, half = (float)kHearthHalf * 0.86f * (0.55f + 0.45f * part);
         const int x0 = kHearthX - (int)half, x1 = kHearthX + (int)half + 1;
         sheet(cv, x0, x1, kFlame[i], kFlame[i], [&](int x, float& lo, float& hi) {
-            const float u = (float)(x - kHearthX) / half, licks = 1.0f + 0.10f * sinf((float)x * 0.55f + t * 7.0f * part) + 0.08f * sinf((float)x * 0.23f - t * 5.0f);
+            const float u = (float)(x - kHearthX) / half;
+            float licks = 0.64f * sqrtf(fmaxf(1.0f - u * u, 0.0f));   // the bed; out of it stand tongues, no two alike, that lean, part and meet, each in its own time
+            static constexpr struct { float at, tall, slim; } kTongue[] = {{-0.58f, 0.80f, 2.7f}, {-0.14f, 1.04f, 2.0f}, {0.33f, 0.90f, 2.9f}, {0.68f, 0.66f, 3.2f}};
+            float own = 0.0f;
+            for (const auto& k : kTongue) {
+                const float side = (u - k.at - 0.11f * sinf(t * 2.7f + own)) * k.slim;
+                licks = fmaxf(licks, k.tall * (1.0f + 0.12f * sinf(t * 4.6f + 1.7f * own)) * (1.0f - powf(fabsf(side), 1.5f)));
+                own += 2.1f;
+            }
             hi = (float)kBench;   // (behind the iron)
-            lo = (float)kHearthFoot - tall * part * licks * powf(fmaxf(1.0f - u * u, 0.0f), 0.6f);
+            lo = (float)kHearthFoot - tall * part * licks;
             return (uint8_t)0;
         });
     }
@@ -170,12 +183,14 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
         return between(g.thick[(int)at], g.thick[(int)at + 1], at - floorf(at)) * sqrtf(unit(end + 0.1f));
     };
 
-    if (still) glow(cv, *still, g.a.drive * (0.4f + 0.6f * g.a.wet));
+    const bool strikes = moves.past[0] < 1700u;
+    go(g.awake, strikes ? 1.0f : 0.62f, strikes ? way : 0.12f * way);
+    if (still) glow(cv, *still, g.a.drive * (0.4f + 0.6f * g.a.wet) * g.awake);
     const uint32_t litLane = mix(0xffe8d0, lane, 110);
     const auto stands = [&](const Figure& f, int x, int y) { if (cast) cv.figure(x * kPx, y * kPx, f.w, f.h, *cast, f.x, f.y, lane, litLane); };
     stands(kTiny, 228, 61);   // on the sill, so behind the sides of a large room
     room(cv, g.a.cab);
-    fire(cv, g.a, moves.runMs);
+    fire(cv, g.a, moves.runMs, g.awake);
     // the smith: she strikes on the hits, always at one place, and bends to where the iron is there
     if (moves.past[0] < g.sinceMs || heard.opened()) {
         const int row = nearest((float)kBench - thickAt(kStrike));
@@ -202,28 +217,21 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
     }
 
     const float struck = ringing(moves, 60.0f, 220.0f), hot = g.a.wet * (0.24f + 0.62f * g.a.drive);
-    static constexpr struct { float from, to, hotter; } kTone[] = {{0.0f, 0.26f, 1.16f}, {0.26f, 0.62f, 1.0f}, {0.62f, 1.0f, 0.78f}};   // the iron in three flat tones, its side in the shade last
-    for (const auto& tone : kTone)
-        sheet(cv, kFrom, kTo, heat(hot * tone.hotter), 0, [&](int x, float& lo, float& hi) {
-            const float thick = thickAt(x);
-            const float top = floorf((float)kBench - thick + 0.5f);
+    // the iron in three flat tones, its side in the shade last; over them its edge, where PRESENCE has the high pitches shine; and where it was struck it is white for a moment
+    static constexpr struct { float from, to, hotter, more; } kTone[] = {{0.0f, 0.26f, 1.16f, 0.0f}, {0.26f, 0.62f, 1.0f, 0.0f}, {0.62f, 1.0f, 0.78f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.22f}, {0.0f, 0.0f, 1.0f, 0.2f}};
+    constexpr int kEdge = 3, kStruck = 4;
+    const int half = nearest((6.0f + 16.0f * struck) * unit(4.0f * struck));
+    for (int k = 0; k <= kStruck; ++k) {
+        const auto& tone = kTone[k];
+        const bool there = k == kStruck;
+        sheet(cv, there ? kStrike - half : kFrom, there ? kStrike + half : kTo, heat(hot * tone.hotter + tone.more + (there ? 0.3f * struck : 0.0f)), 0, [&](int x, float& lo, float& hi) {
+            const float thick = thickAt(x), top = floorf((float)kBench - thick + 0.5f), u = (float)(x - kStrike) / (float)half;
             lo = top + tone.from * thick;
-            hi = tone.to < 1.0f ? top + tone.to * thick : (float)kBench;
+            hi = there ? top + 1.0f + 5.0f * (1.0f - u * u) : k == kEdge ? top + 1.0f + 9.0f * g.a.presence * g.a.wet * unit((float)(x - 30) * (1.0f / 270.0f)) : tone.to < 1.0f ? top + tone.to * thick : (float)kBench;
+            hi = fminf(hi, (float)kBench);
             return (uint8_t)0;
         });
-    sheet(cv, kFrom, kTo, heat(hot + 0.22f), 0, [&](int x, float& lo, float& hi) {
-        lo = floorf((float)kBench - thickAt(x) + 0.5f);
-        hi = fminf(lo + 1.0f + 9.0f * g.a.presence * g.a.wet * unit((float)(x - 30) * (1.0f / 270.0f)), (float)kBench);   // PRESENCE: the high pitches shine
-        return (uint8_t)0;
-    });
-    const int half = nearest((6.0f + 16.0f * struck) * unit(4.0f * struck));   // where it was struck it is white for a moment
-    if (half > 0)
-        sheet(cv, kStrike - half, kStrike + half, heat(hot + 0.2f + 0.3f * struck), 0, [&](int x, float& lo, float& hi) {
-            const float u = (float)(x - kStrike) / (float)half;
-            lo = floorf((float)kBench - thickAt(x) + 0.5f);
-            hi = lo + 1.0f + 5.0f * (1.0f - u * u);
-            return (uint8_t)0;
-        });
+    }
 
     // PRESENCE: the sparks
     const int sparks = nearest((5.0f + 16.0f * g.a.presence) * g.a.wet * (0.3f + 0.7f * g.a.drive));

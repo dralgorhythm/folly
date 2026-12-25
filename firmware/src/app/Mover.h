@@ -1,5 +1,5 @@
 #pragma once
-// A mover (W100, Jordan 2026-12-22): one source moving one target of its lane by a DEPTH. Every lane has cap::kMovers of them, whatever its engine;
+// A mover (W100): one source moving one target of its lane by a DEPTH. Every lane has cap::kMovers of them, whatever its engine;
 // audio/Movers.h plays them, on top of what the knobs say and never written into them.
 //
 // Stored in songs, kits and presets: every number here is append-only, and none is a position in a list.

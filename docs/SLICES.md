@@ -12,11 +12,13 @@ Turning SENS or GRID cuts the sample again, a moment after the knob stops. UNDO 
 
 ## Playing
 
-**STEP.** A step plays the slice of its place in the lane: step 3 plays slice 3, so the rhythm picks where the loop is chopped. On STEP's SAMPLES face STEP SLICE locks a slice. A step can lock RANDOM and RND REV too, and every other sampler knob: pitch, filter, level, reverse.
+**STEP.** A step plays the slice of its place in the lane: step 3 plays slice 3, so the rhythm picks where the loop is chopped. STEP SLICE, on STEP's NOTES, gives a step a slice of its own; so do + and − with the step held, four slices at a time. A step can lock RANDOM and RND REV too, and every other sampler knob: pitch, filter, level, reverse.
 
 **SYNC.** The loop runs on the song's clock whatever the lane's rhythm. Each slice falls at its own place in the beats, so the feel stays at any tempo, and swing bends the steps it falls in. The lane's steps still work as an overlay: a step's locks reach the slices it holds, STEP SLICE replaces them, and PROB can drop them. STOP and MUTE end it.
 
 **MIDI.** On a sliced lane alone on its channel the keys play the slices from the lane's note up. Lanes sharing a channel, as the drum lanes do on 10 by default, have one note each, so that lane plays its first slice: give it a channel of its own.
+
+Aboard SWITCHYARD (WORLD) a SYNC loop goes where the trams go, a line at a time. It may start part-way into a slice, with a 2 ms fade, plays a turned tram backwards, and answers a held door in pieces of CUT. With every tram at home it is the loop off the trams, sample for sample.
 
 With PLAY on LOOP a STEP slice loops inside itself, with the LOOP page's fade (docs/LOOPS.md); SYNC slices play once.
 

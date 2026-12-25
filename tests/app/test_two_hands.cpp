@@ -281,7 +281,7 @@ void stepKept() {   // leaving STEP by its own key and coming back: on the step 
     r.key(Key::Lane); r.pj->grounds[0].lanes[r.ui->sel()].source = SRC_STEPS;
     r.key(Key::Sub); r.ui->layerDown(7); wait(r, 50); r.ui->layerUp(7); wait(r, 400);
     const int at = r.ui->cursor();
-    r.key(Key::Sub); ok(r.ui->mode() == Mode::Play, "STEP again: HOME");
+    r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "HOME");
     r.key(Key::Sub); ok(at == 7 && r.ui->cursor() == at, "STEP once more: the step it was left on");
 }
 void strip() {
@@ -299,13 +299,6 @@ void strip() {
         }
     }
 }
-void places() {
-    Rig r; start(r);
-    r.key(Key::Sub);
-    const auto row = [&] { std::string s; for (int k = 4; k < 8; ++k) s += knob(r, k) + " "; return s; };   // count-ok: the bottom row
-    const std::string steps = row();
-    r.key(Key::Right); ok(row() == steps, "STEPS and TRACKER have one bottom row");
-}
 void knobHome() {
     Rig r; start(r);
     r.key(Key::Grit); wait(r, 50);
@@ -318,7 +311,7 @@ void knobHome() {
 
 int main() {
     shippedPresets();
-    verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); stepKept(); strip(); places(); knobHome();
+    verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); stepKept(); strip(); knobHome();
     upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
     printf(fails ? "two hands: %d failed\n" : "two hands: ok\n", fails);
     return fails != 0;

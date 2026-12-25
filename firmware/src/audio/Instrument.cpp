@@ -371,7 +371,7 @@ void Instrument::findMoved() {
     const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
     landed_ = from != soundsFrom_;   // another song or kit since the last block
     soundsFrom_ = from;
-    if (fx::lane::kLaneNotes && (landed_ || heardRun_ != tp_->playGen)) { heardRun_ = tp_->playGen; forgetNotes(~0u); }
+    if (landed_ || heardRun_ != tp_->playGen) { heardRun_ = tp_->playGen; forgetNotes(~0u); }
     const bool watched = watched_ > 0;
     if (watched) watched_ = (uint8_t)(watched_ - 1);
     const bool every = everywhere_ || res_.laid() || nev_ > 0 || (!watched && (step ? !lookedAhead_ : soon)) || wasStep_ || landed_ || syncAll_ || binding_ > 0 || tp_->temp.spread || tp_->temp.gliding || found_;
@@ -1258,11 +1258,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         bool played = makeHit(ln, locks, nLocks, pitch, ns.vel01 * 127.0f, *lib_, sr_, hit, pj_->key);
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
-#if DBOY_RIDE
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev, bpm(), ns.lane, ns.sliceAt);
-#else
-            played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev, bpm(), ns.lane);
-#endif
             tp_->hitSlice[ns.lane] = (uint8_t)(ns.slice | (hit.reverse ? 0x80 : 0));
         } else if (played) {
             loopHit(ns.lane, ln, hit);

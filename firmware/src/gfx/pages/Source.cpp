@@ -106,7 +106,7 @@ static void drawWorldLane(Canvas& cv, const Ui& ui, const UiFrameState& f, uint3
     const Sound& sound = ui.project().sounds[ui.sel()];
     const int lean = leanPx(ui.project(), ln, ui.sel(), (kWidth - 2 * kX) / (ln.len ? ln.len : 1));
     const int step = stepOf(f.tp, ln);
-    if (Harmony::followOf(ln, sound.role) == Follow::Free) drawPass(cv, f.track[ui.sel()], kPassY, kPassH, lane, lean, liftOf(f.tp, ln), ln.len, step);
+    if (Harmony::followOf(ln, sound.role) == Follow::Free) drawPass(cv, f.track[ui.sel()], kPassY + 32, kPassH - 32, lane, lean, liftOf(f.tp, ln), ln.len, step);
     else drawLadder(cv, f.track[ui.sel()], ln, kPassY, kPassH, lane, strayAlpha(ln, sound), ui.transport().energy > ui.pattern().rest, step, lean);
 }
 

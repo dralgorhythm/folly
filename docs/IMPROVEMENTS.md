@@ -12,7 +12,7 @@ Kept so the numbers can be found again, with how each was won. State of 24 Decem
 
 | What | Before | Folly | How, and where it's proven |
 | --- | --- | --- | --- |
-| What plays a lane | Stock: beats, up to 128 a bank, with probability, fills, arpeggios and ten LFOs. Nemesis: Euclid rhythms and steps, with probability, chords and settings locked to a step | All of Nemesis's, plus phrases, another lane, or one of nine Worlds: small simulations whose events become hits | Each World is one file behind one small contract, in whole-number maths so it plays the same on the board and in a browser (code) |
+| What plays a lane | Stock: beats, up to 128 a bank, with probability, fills, arpeggios and ten LFOs. Nemesis: Euclid rhythms and steps, with probability, chords and settings locked to a step | All of Nemesis's, plus phrases, another lane, or one of ten Worlds: small simulations whose events become hits, or, in one, that change the order a lane's own steps are played in | Each World is one file behind one small contract, in whole-number maths so it plays the same on the board and in a browser (code) |
 | Harmony | Nemesis: one scale for the project, and a chord on a step | Up to eight chords in a progression that any pitched lane can follow. STRAY lets a lane wander off on purpose | Lanes store steps of the scale, and the note is worked out as it plays (code, PR 409) |
 | Push it too far | Not found in stock or Nemesis | TEMP: hold it, turn anything, let go, and it lands home on the beat | It remembers up to 32 home values. A test plays the demo with the wreck and without it, and every later hit must match (computer, PR 377) |
 | Keep an accident | Not found in stock or Nemesis | PRINT writes what just played into steps | The instrument always remembers the last time round (computer) |
@@ -28,8 +28,8 @@ Stock still has things Folly doesn't: a six-band master EQ, and ten LFOs where F
 
 | What | Before | Folly | How, and where it's proven |
 | --- | --- | --- | --- |
-| Engines | Stock: ten layers, each a sample or one of ten synth engines. Nemesis: seven parts, each its CATHODE synth or a sampler | Ten lanes, each with its own sound: drum, metal, FM, struck objects, strings, the PRISM synth, grains, or samples | Each engine is a file and a row in a list. PRISM grew until it could replace CATHODE (code) |
-| Effects | Stock: two slots from nine types, two filters and a reverb. Nemesis: delay, reverb, chorus, compressor, amp | Three effects of its own on each lane, from twelve: delay, room, chorus, crush, amp, phaser, stutter, resonator, bad line, ice, lamp, crease. For the whole mix six delays and five reverbs to choose from, ducking, a limiter and one PUNCH knob | An effect is a file and a row in a list. One shared delay and reverb run at a time, so choice there costs almost no time (board) |
+| Engines | Stock: ten layers, each a sample or one of ten synth engines. Nemesis: seven parts, each its CATHODE synth or a sampler | Ten lanes, each with its own sound: drum, metal, FM, struck objects, plucked and bowed strings, the PRISM synth, grains, or samples | Each engine is a file and a row in a list. PRISM grew until it could replace CATHODE (code) |
+| Effects | Stock: two slots from nine types, two filters and a reverb. Nemesis: delay, reverb, chorus, compressor, amp | Three effects of its own on each lane, from thirteen: delay, room, chorus, crush, amp, phaser, stutter, resonator, bad line, ice. For the whole mix six delays and five reverbs to choose from, ducking, a limiter and one PUNCH knob | An effect is a file and a row in a list. One shared delay and reverb run at a time, so choice there costs almost no time (board) |
 | Swapping a sound | Early Folly: up to 26 dB louder or quieter. Snares ran 13 to 14 dB apart in a song | Snares within 2 to 3 dB, kicks within 2, toms about 1 | Each preset plays a two-bar phrase through the whole instrument, and is levelled to its role (computer, PRs 672, 834) |
 | Swapping a kit | Early Folly: 2.0 dB under to 1.5 dB over the middle kit | Within 0.4 dB, averaged over all 24 Starters | Ten levels move together, so a kit keeps its own balance (computer, PR 1169) |
 | Turning up DRIVE | Early Folly: up to 10 dB quieter on some sounds, 6 dB louder on others | 99% of settings stay within 1.5 dB. It was 60% | Each sound carries how hot it runs into the drive (computer, PR 984) |
@@ -69,10 +69,10 @@ All of these were played by a script on the real panel code. It finds dead ends 
 
 |  | Stock | Nemesis | Folly |
 | --- | --- | --- | --- |
-| Songs to start from | Five projects on its card | Three | 31 Starters in six packs, and a demo |
-| Kits | Five on its card | Not counted | 56: 15 built in, 41 on the card |
-| Sounds | 2,500 samples on its card | 200 presets | 486 preset files on the card, and 420 samples in eight packs, all free to share |
-| Ready-made parts | Seven fill types | Euclid rhythms | 132 phrases, and 43 cards to play over a song |
+| Songs to start from | Five projects on its card | Three | 34 Starters in six packs, and a demo |
+| Kits | Five on its card | Not counted | 59: 15 built in, 44 on the card |
+| Sounds | 2,500 samples on its card | 200 presets | 534 preset files on the card, and 420 samples in eight packs, all free to share |
+| Ready-made parts | Seven fill types | Euclid rhythms | 135 phrases, and 43 cards to play over a song |
 
 The rule that keeps it honest: a feature ships with the sounds that show it, and a check lists any that doesn't.
 
@@ -121,7 +121,6 @@ A block over 100% is on time if the one after it is light, because sound is made
 - Two ideas that looked right on paper gained nothing there, and came out: fetching the next step early, and merging the reverb's loops. A third, moving the reverb to fast memory, looked too small to keep on card K4. A better version of it on K12 took the reverb from 7.4% to 4.7%.
 - Slower was right. The inherited 550 MHz clock ran without a setting the chip's maker requires above 520. Folly runs at 520, for about 5%.
 - The governor that sheds load came from Nemesis. A test of many held voices broke it: 91 dropouts. It capped held notes while the released ones rang on.
-
 - A model needs the whole instrument. Ours read songs 8 to 18 points low, because it played them without their card kits (fixed in PR 1664).
 - Slow memory costs the peak. With a third of the sound code run from the outside memory, the songs' heaviest blocks rose 9 to 18 points on K13, so that idea came out.
 

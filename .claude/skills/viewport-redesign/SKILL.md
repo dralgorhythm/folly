@@ -25,7 +25,7 @@ How a page is drawn, what it may cost, and how to try it before it is flashed. W
   changed pixel crosses the bus.
 - **Bus cost:** 3 GPIO stores/pixel (ODR, WR↓, WR↑) ≈ **65 ns ≈ 36 cycles/pixel best case**
   (~15 Mpx/s; contested low figure ~5 Mpx/s, measure with a logic analyser on PD4). Full frame
-  ≈ 34 ms bus time, so 30 fps full redraw is impossible; a 32×20 tile ≈ 42 µs; a 60-tile tracker
+  ≈ 34 ms bus time, so 30 fps full redraw is impossible; a 32×20 tile ≈ 42 µs; a busy 60-tile
   step ≈ 2.5 ms; a 458-tile page turn ≈ 19 ms. Wall-clock = bus time ÷ CPU share audio leaves.
 - **Offload doesn't pay:** PD4 (WR) has no timer AF; 3-stream DMA is possible but slower and
   would move the strip out of DTCM. Unrolling buys ≈0% (store-path bound). **Eliding the ODR

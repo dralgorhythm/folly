@@ -201,7 +201,6 @@ int main() {
         e.lanes = lanes;
         e.shown = 7;
         uint32_t at = 900000;
-        bool alone = false;
         Place p("fountains", 5, [&](Canvas& cv, const Heard& h, const Moves& m) {
             float db[cap::kLanes];
             uint8_t sp[spectrum::kPitches];
@@ -209,12 +208,10 @@ int main() {
             for (float& d : db) d = h.loud() ? -20.0f : -90.0f;
             Ensemble ten(at += 33, db, h.loud());
             for (int l = 0; l < cap::kLanes; ++l) ten.take(l, sp);
-            scenes::fountains(cv, h, alone ? nullptr : &ten, e, m);
+            scenes::fountains(cv, h, ten, e, m);
         });
         turnAll(p, {{"EQ-LOW", &e.lane[0], -15.0f, 15.0f}, {"EQ-MID", &e.lane[1], -15.0f, 15.0f}, {"EQ-HIGH", &e.lane[2], -15.0f, 15.0f},
                     {"ALL-LOW", &e.all[0], -15.0f, 15.0f}, {"ALL-MID", &e.all[1], -15.0f, 15.0f}, {"ALL-HIGH", &e.all[2], -15.0f, 15.0f}});
-        alone = true;   // everything's row alone, in front
-        turnAll(p, {{"ONE-LOW", &e.all[0], -15.0f, 15.0f}, {"ONE-MID", &e.all[1], -15.0f, 15.0f}, {"ONE-HIGH", &e.all[2], -15.0f, 15.0f}});
         CHECK(p.used < 34u * 1024u, "EQ leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
     {
@@ -374,6 +371,18 @@ int main() {
             was = now;
         }
         CHECK(p.used < 8u * 1024u, "LAMP leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
+    {
+        scenes::Singer c;
+        c.loud = 0.8f;
+        c.voices = 1.0f;
+        const Place singers("chapel_cast", 0, nullptr, true);
+        Place p("chapel", 13, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::chapel(cv, &singers.still, h.opened(), h.dtMs(), c, m); }, true);
+        turnAll(p, {{"a voice's note", &c.high[1], 0.0f, 1.0f}, {"VOWEL", &c.vowel, 0.0f, 0.8f}, {"OPEN", &c.open, 0.0f, 1.0f}, {"BREATH", &c.breath, 0.0f, 1.0f}, {"SINGER-WET", &c.wet, 0.0f, 1.0f},
+                    {"VOICES", &c.voices, 0.0f, 1.0f}});
+        c.voices = 0.0f;
+        turnAll(p, {{"VOWEL, Fern alone", &c.vowel, 0.0f, 0.8f}, {"OPEN, Fern alone", &c.open, 0.0f, 1.0f}});
+        CHECK(p.used < 8u * 1024u, "SINGER leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
     // a place that stood still while it was uncovered glides to the sound of now, and one that did not is there at once
     for (const bool arrives : {true, false}) {

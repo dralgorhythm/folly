@@ -21,19 +21,21 @@ export const worlds = {
     "Drivers mind the gap, and now and then one brakes for no reason. The jam has a rhythm.", "hats, claps, wood"],
   Owls: ["#2a2029", "#f8ecd8", "Call and response",
     "They keep quiet while you play. Then each one answers in its own way.", "plucks, bells and wood"],
+  Switchyard: ["#7a3b2e", "#f8e9cf", "A tram depot, and the chopped break",
+    "Every tram is a beat you wrote. They swap doors, and your own drums come out in another order.", "kicks, snares, hats and whole breaks"],
 };
 
 export const engines = {
   DRUM: "tone and noise", METAL: "clashing tones", FM: "tone on tone", MODAL: "bars and bells", STRING: "plucked, blown",
-  PRISM: "the big synth", GRAIN: "a crumb cloud", SAMPLER: "any recording",
+  BOW: "drawn, held",  PRISM: "the big synth", GRAIN: "a crumb cloud", SAMPLER: "any recording",
 };
 export const echoes = { DIGITAL: "clean", PINGPONG: "side to side", TAPE: "wears out", LORES: "rougher", REVERSE: "backwards", PITCH: "climbs or falls" };
 export const rooms = { HALL: "large, smooth", PLATE: "dense, bright", ROOM: "small, close", SPRING: "an old amp", CLOUD: "an octave up" };
 
 // What a lane can hold on FX
 export const laneEffects = {
-  DELAY: "its own echo", ROOM: "close walls", CHORUS: "two, drifting", CRUSH: "crumbles", AMP: "loud, in a box",
-  PHASER: "a slow sweep", STUTTER: "says it again", RESONATOR: "rings in key", "BAD LINE": "drops out", ICE: "cracks far off", LAMP: "goes round", CREASE: "folds up",
+  DELAY: "its own echo", ROOM: "close walls", CHORUS: "drifts, or combs", CRUSH: "crumbles", AMP: "loud, in a box",
+  PHASER: "a slow sweep", STUTTER: "says it again", RESONATOR: "rings in key", "BAD LINE": "drops out", ICE: "cracks far off", LAMP: "goes round", CREASE: "folds up", SINGER: "sings along",
 };
 
 // The pages whose eight knobs are on the page: the screen between them, or none (the names are docs/CONTROLS.md's: a face, or a page and its face)
@@ -72,10 +74,10 @@ export const left = {
   KNOBS: ["Knobs", "hold: a level up", plain],
 };
 export const right = {
-  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], MIX: ["Mix", "", page],
+  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], DECK: ["Deck", "hold: your cards", page],
   WORLD: ["World", "", sound], SOURCE: ["Source", "who plays it", sound], STEP: ["Step", "write steps", sound],
   EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter, grit", sound],
-  MOD: ["Movers", "moving knobs", sound], FX: ["Effects", "three a lane", sound], DECK: ["Deck", "hold: your cards", sound],
+  MOD: ["Movers", "moving knobs", sound], FX: ["Effects", "three a lane", sound], MIX: ["Mix", "its place", sound],
   HOME: ["Home", "the ten lanes", plain], INFO: ["Info", "key, chords", plain], UNDO: ["Undo", "256 back", plain],
-  SHIFT: ["Shift", "hold: names", plain],
+  SHIFT: ["Shift", "a key's other job", plain],
 };

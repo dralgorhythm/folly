@@ -1,4 +1,4 @@
-// SWITCHYARD (#1612): the promises of the trial Jordan picked, on the kernel. What the page shows is what is heard; beat 1 stays and like swaps with
+// SWITCHYARD (#1612): the promises of the trial it was picked from, on the kernel. What the page shows is what is heard; beat 1 stays and like swaps with
 // like; no order comes twice in a row; home is home; a turned knob answers at once; what a step plays is settled before the sequencer asks. Then
 // what every World holds: exact CYCLE loops, MISCHIEF as the only noise, a garbled copy, and goldens per preset x 3 seeds x 16 bars.
 #include <stdio.h>
@@ -525,7 +525,7 @@ void testFace(const std::string& art) {
     alignas(8) static uint8_t arena[gfx::kFrameArenaBytes];
     static uint16_t strip[gfx::kWidth * 20];
     gfx::Canvas c(arena, sizeof arena);
-    size_t most = 0, small = 0;
+    size_t most = 0;
     const auto frame = [&](const State& s, const uint8_t* knobs, bool plays) {
         FaceIn in{};
         in.st = &s;
@@ -539,9 +539,6 @@ void testFace(const std::string& art) {
         CHECK(!c.overflowed(), "the page fits its list");
         most = c.used() > most ? c.used() : most;
         for (int y = 0; y < gfx::kHeight; y += 20) c.raster(strip, y, 20);
-        c.begin(0);
-        draw(&s, c, WorldRect{300, 100, 360, 340}, 0xF0A030);
-        small = c.used() > small ? c.used() : small;
     };
     const uint8_t knobs[kKnobs] = {kAll, kAll, kAll, kNever};
     Yard y(knobs, kSeed[0]);
@@ -555,7 +552,7 @@ void testFace(const std::string& art) {
         const uint8_t far[kKnobs] = {(uint8_t)fill, (uint8_t)fill, (uint8_t)fill, (uint8_t)fill};
         for (const bool plays : {false, true}) frame(s, far, plays);
     }
-    printf("page: %d bytes of display list at most, the small one %d\n", (int)most, (int)small);
+    printf("page: %d bytes of display list at most\n", (int)most);
 }
 }   // namespace
 
@@ -581,7 +578,7 @@ int main() {
     testGroove();
     const std::string here = __FILE__;
     testGoldens(here.substr(0, here.find_last_of('/') + 1) + "golden/switchyard_orders.golden");
-    testFace(here.substr(0, here.find_last_of('/') + 1) + "../../content/art/");
+    testFace(here.substr(0, here.find_last_of('/') + 1) + "../board/backdrops/");
     printf("switchyard: %s (%d bytes of state)\n", g_fail ? "FAIL" : "ok", (int)sizeof(State));
     return g_fail ? 1 : 0;
 }

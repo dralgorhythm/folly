@@ -75,7 +75,7 @@ def main():
     with open(os.path.join(a.out, "report.tsv"), newline="") as fh:
         rows = list(csv.DictReader(fh, delimiter="\t"))
 
-    # listening calls (Jordan rules them, the grader stays as it is): a row waived there counts as passing; "pending" counts nothing
+    # listening calls (made by ear, the grader stays as it is): a row waived there counts as passing; "pending" counts nothing
     waived = set()
     with open(os.path.join(ROOT, "tools/cathode_waivers.tsv"), newline="") as fh:
         for w in csv.DictReader(fh, delimiter="\t"):
