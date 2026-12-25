@@ -1724,6 +1724,7 @@ bool Ui::confirmed(Ask what, int on, Toast question, const char* name) {
 // The project is another song: what the panel held of the last one goes.
 void Ui::otherSong() {
     keysRec_ = 0;
+    sourceMode_.otherSong();
     browser_.forget();
     throwsOver();
     exportSess_.setSong(pj_.rowLen ? kRowSong : 0);   // (EXPORT makes the song when there is one, design 13.1)
