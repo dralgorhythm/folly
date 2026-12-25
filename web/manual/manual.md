@@ -449,7 +449,7 @@ While it plays, a knob that something moves shows it on its own page: the bar en
 
 {{shot:mix_demo|Your lanes, on stage.}}
 
-{{key:MIX}} is a paper theatre, and the hills on its stage are your lanes: low notes at the left, high ones at the right. The lane you picked stands in front, in its own colour. `PAN` makes its hill lean, `DELAY` puts echoes behind it, `REVERB` brings mist, and at `PUMP` the sun comes up with each kick and the hill bows. A lane key picks a lane, and while nothing plays you hear it too.
+{{key:MIX}} is a paper theatre, and the hills on its stage are what you hear: low notes at the left, high ones at the right. The lane you picked stands in front, in its own colour, and the other nine are one ridge far behind it. `PAN` makes its hill lean, `DELAY` puts echoes behind it, `REVERB` brings mist, and at `PUMP` the sun comes up with each kick and the hill bows. A lane key picks a lane, and while nothing plays you hear it too.
 
 The eight knobs are for that lane, and {{key:FACE ON}} opens its `EQ`. Hold {{key:SHIFT}} and press {{key:MIX}}, and the stage turns gold: now the knobs are for everything you hear. {{key:MIX}} alone brings you back to the lane. For one quick turn, hold {{key:KNOBS}} on the lane's stage: it is gold until you let go. A knob you are still turning stays what it was until you rest.
 

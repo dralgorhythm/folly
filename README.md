@@ -17,9 +17,10 @@ A world is a neighbour with one habit. It runs by itself, and what happens there
 <a href="https://fouronthefjord.org/folly/#aftershock"><img src="docs/readme/world-aftershock.png" width="32%" alt="Aftershock: a ball bouncing across a blackboard, watched by a cat"></a>
 <a href="https://fouronthefjord.org/folly/#sandpile"><img src="docs/readme/world-sandpile.png" width="32%" alt="Sandpile: heaps of sand in a desert"></a>
 <a href="https://fouronthefjord.org/folly/#traffic"><img src="docs/readme/world-traffic.png" width="32%" alt="Traffic: two roads, a farm and a village"></a>
-<a href="https://fouronthefjord.org/folly/#loom"><img src="docs/readme/world-loom.png" width="32%" alt="Loom: coloured threads on a weaver's loom"></a>
-<a href="https://fouronthefjord.org/folly/#ringing"><img src="docs/readme/world-ringing.png" width="32%" alt="Ringing: a bell tower beside its chart of changes"></a>
-<a href="https://fouronthefjord.org/folly/#constellation"><img src="docs/readme/world-constellation.png" width="32%" alt="Constellation: stars over a farmhouse"></a>
+<a href="https://fouronthefjord.org/folly/#loom"><img src="docs/readme/world-loom.png" width="24%" alt="Loom: coloured threads on a weaver's loom"></a>
+<a href="https://fouronthefjord.org/folly/#ringing"><img src="docs/readme/world-ringing.png" width="24%" alt="Ringing: a bell tower beside its chart of changes"></a>
+<a href="https://fouronthefjord.org/folly/#constellation"><img src="docs/readme/world-constellation.png" width="24%" alt="Constellation: stars over a farmhouse"></a>
+<a href="https://fouronthefjord.org/folly/#switchyard"><img src="docs/readme/world-switchyard.png" width="24%" alt="Switchyard: trams in their arches at a depot, watched by a cat"></a>
 </p>
 
 Many of the rules are real ones: Kuramoto's oscillators, Omori's law of aftershocks, the Bak, Tang and Wiesenfeld sandpile, English change ringing, a catalogue of actual stars.
@@ -28,7 +29,7 @@ Many of the rules are real ones: Kuramoto's oscillators, Omori's law of aftersho
 
 <p align="center"><img src="docs/readme/mix.gif" width="640" alt="The mix page as a paper theatre at sunset, watched by two cats. As its knobs turn, a green hill slides to one side, mist rolls in, and the hills move with the music."></p>
 
-This is the mix. Each lane is a hill, and the one you picked stands in front. PAN leans it to one side, REVERB brings in the mist, and with PUMP it bows each time the kick comes.
+This is the mix. The lane you picked is the hill in front, and the other nine are one ridge far behind it. PAN leans it to one side, REVERB brings in the mist, and with PUMP it bows each time the kick comes.
 
 ## What you can do with it
 
