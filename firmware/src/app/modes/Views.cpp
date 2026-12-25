@@ -40,7 +40,7 @@ constexpr Face kWorld[] = {{"WORLD A", -1}, {"WORLD B", -1}};   // the two world
 constexpr Face kSource[] = {{"SOURCE", -1}, {"NOTES", -1}};   // SOURCE: where the hits come from, then what every hit plays and does under FILL
 constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // MOD (W100): the lane's four, then the one turned last
 constexpr Face kFx[] = {{"FIRST", -1}, {"SECOND", -1}, {"THIRD", -1}};   // FX: the lane's effects, in the order it goes through them (app/modes/SlotPages.h)
-constexpr Face kMix[] = {{"MIX", -1}, {"EQ", -1}};   // MIX: the lane's (app/modes/MixPages.h). What is done to every lane stands behind nine dots:
+constexpr Face kMix[] = {{"MIX", -1}, {"SCOPE", -1}, {"EQ", -1}};   // MIX: the lane's (app/modes/MixPages.h). What is done to every lane stands behind nine dots:
 constexpr Face kWholeColour[] = {{"FILTER", -1}}, kWholeFx[] = {{"EFFECT A", -1}, {"EFFECT B", -1}}, kWholeMix[] = {{"MIX", -1}, {"EQ", -1}, {"COMP", -1}, {"PUMP", -1}};
 constexpr Face kDeck[] = {{"HAND", -1}, {"SONG", -1}, {"CHANGES", -1}};   // DECK (design 13.1, 13.2): the table and the hand, the song, the changes in one slot of it
 constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1},   // INFO (H04a, T34): the harmony to play, then the setup list

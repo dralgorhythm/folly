@@ -516,6 +516,12 @@ add_executable(theatre_test app/test_theatre.cpp ../firmware/src/gfx/Spectrum.cp
 target_include_directories(theatre_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(theatre_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME theatre COMMAND theatre_test)
+# SCOPE beside MIX (gfx/scenes/Scope.h) and the wave it holds still (gfx/Trace.h)
+add_executable(scope_test app/test_scope.cpp ../firmware/src/gfx/Trace.cpp ../firmware/src/gfx/scenes/Scope.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+target_include_directories(scope_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(scope_test PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=float-cast-overflow -fno-sanitize-recover=float-cast-overflow)
+target_link_options(scope_test PRIVATE -fsanitize=float-cast-overflow)
+add_test(NAME scope COMMAND scope_test)
 
 # The effects' own places (gfx/scenes/EffectScenes.h).
 add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/Television.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/CiderPress.cpp ../firmware/src/gfx/scenes/SunField.cpp ../firmware/src/gfx/scenes/Fountains.cpp ../firmware/src/gfx/scenes/Lavender.cpp ../firmware/src/gfx/scenes/Orchard.cpp ../firmware/src/gfx/scenes/WindowSill.cpp ../firmware/src/gfx/scenes/Wharf.cpp ../firmware/src/gfx/scenes/IceShip.cpp ../firmware/src/gfx/scenes/LampRoom.cpp ../firmware/src/gfx/scenes/Chapel.cpp ../firmware/src/gfx/scenes/FoldCliff.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)

@@ -2,10 +2,11 @@
 #include "fx/FxPunch.h"
 #include "gfx/pages/FxPicture.h"
 #include "gfx/pages/Surface.h"
+#include "gfx/scenes/Scope.h"
 #include "gfx/scenes/TheatrePlay.h"
 
 // MIX, the paper theatre: the lane picked in front, in its colour, the others behind it, and while the knob key is held, or behind nine dots, all of them in gold. What stands there is
-// the sound (app/modes/TheatreKnobs.h has the knobs, gfx/scenes/TheatrePlay.h the picture). A page beside it is on show: MixPage.cpp.
+// the sound (app/modes/TheatreKnobs.h has the knobs, gfx/scenes/TheatrePlay.h the picture). SCOPE beside it has the same knobs. Another page is on show: MixPage.cpp.
 namespace gfx::page {
 
 namespace {
@@ -18,6 +19,31 @@ theatre::Back backOf(const Ui& ui, int slot, float sent) {   // what the lane's 
         default: return {theatre::Back::Swim, sent, 3000.0f, 0.0f};
     }
 }
+
+void drawScope(Canvas& cv, const Ui& ui, const UiFrameState& f, const theatre::Player& lane) {   // the lane on show, on the water
+    scenes::ScopeIn in;
+    in.lane = ui.sel();
+    in.c = lane.c;
+    in.ring = ui.laneScope(in.lane, in.head);
+    in.loud = ui.laneLoud(in.lane);
+    in.nowMs = f.nowMs;
+    in.playing = f.tp.playing;
+    constexpr int kSteps = 2 * cap::kStepsPerBar;   // counted from PLAY: a Ground of one bar or three doesn't turn the boat back
+    if (f.tp.gstep >= 0) in.through = ((float)(f.tp.gstep % kSteps) + (float)f.tp.stepPart / 256.0f) / (float)kSteps;
+    in.bpm = (float)bpmOf(ui.project(), ui.pattern());
+    in.gain = lane.gain;
+    in.pan = lane.pan;
+    in.pump = lane.pump;
+    in.duck = f.duck;
+    const int16_t* const own = ui.project().sounds[in.lane].colour;
+    for (int slot = 0; slot < 2; ++slot) {   // count-ok: the lane's two sends
+        const theatre::Back b = backOf(ui, slot, (float)clampi(own[slot ? engines::colour::REVERB : engines::colour::DELAY], 0, 1000) * 0.001f);
+        if (b.kind == theatre::Back::Echo) { in.echo = b.amount; in.echoMs = b.ms; in.again = b.again; }
+        else if (b.kind == theatre::Back::Room) { in.room = b.amount; in.roomMs = b.ms; }
+        else in.sway = b.amount;
+    }
+    scenes::scope(cv, in);
+}
 }  // namespace
 
 void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
@@ -29,6 +55,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     theatre::Player lanes[kLanes];
     float db[kLanes];
     lanesNow(ui, lanes, db);
+    if (ui.mixPages().page() == MixPages::Scope) { drawScope(cv, ui, f, lanes[me]); return; }
 
     theatre::Whole w;
     w.lanes = lanes;

@@ -724,7 +724,7 @@ NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can 
 NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
 NothingToSave: This page has nothing to keep. Songs are saved on {{key:PROJECTS}}.
 NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
-ClearWorksBeside: The stage has nothing to clear. {{key:FACE ON}} goes to `EQ`, and there {{key:CLEAR}} puts it back.
+ClearWorksBeside: The stage has nothing to clear. {{key:FACE ON}} goes on to its `EQ`, and there {{key:CLEAR}} puts it back.
 NoPageBeside: Everything these two do is on their knob. The other gold knobs each have a page.
 NothingCopied: Copy a lane first: {{key:COPY}}.
 NoSongCopied: Turn {{knob:PROJECTS/ROW}} to one of your songs and press {{key:COPY}} first.

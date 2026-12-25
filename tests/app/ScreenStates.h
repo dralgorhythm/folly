@@ -511,6 +511,23 @@ inline const ScreenStateList& screenStates() {
         {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Spare); r.ui->turn(0, 1); r.rests(); }},
         {"mix_repeat", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 1; r.mixPage(MixPages::Filter); r.ui->turn(0, 30); }},
         {"mix_tape", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 2; r.mixPage(MixPages::Filter); r.ui->turn(0, -30); }},
+        {"mix_scope", [](Rig& r) {   // two bars played, a picture every 33 ms: the land they left, and the wave
+             static constexpr float kHits[] = {1.0f, 0.0f, 0.45f, 0.0f, 0.8f, 0.6f, 0.0f, 0.3f};   // one a beat
+             makeDemo(*r.pj); r.key(Key::Down); r.mixPage(MixPages::Scope);
+             alignas(8) static uint8_t arena[gfx::kFrameArenaBytes];
+             gfx::Canvas cv(arena, sizeof(arena));
+             const int stepMs = 15000 / bpmOf(*r.pj, 0);
+             float rings = 0.0f;
+             r.tp.playing = 1;
+             for (int f = 0; f * 33 < 30 * stepMs; ++f) {
+                 const int step = f * 33 / stepMs, was = f ? (f - 1) * 33 / stepMs : -1;
+                 if (step != was && step % cap::kStepsPerBeat == 0 && kHits[step / cap::kStepsPerBeat] > 0.0f) rings = kHits[step / cap::kStepsPerBeat];
+                 r.sv.laneNow[r.ui->sel()] = 0.5f * rings;
+                 rings *= 0.93f;
+                 r.tp.gstep = step; r.tp.shownStep = (int16_t)step; r.tp.pstep = (uint16_t)step;
+                 r.sv.now += 33; r.ui->tick();
+                 gfx::drawScreen(cv, *r.ui);
+             }}},
         {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
         {"mix_eq_lane", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
         {"mix_whole", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Whole); }},
