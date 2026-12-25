@@ -92,16 +92,16 @@ void lantern(Canvas& cv, const Backdrop& cast, int x, float pitch, const int16_t
     const uint32_t paper = mix(mix(kSnow, lane, 120), mix(lane, kDark, nearest(110.0f + 90.0f * level)), nearest(255.0f * lit)), light = mix(kSnow, mix(lane, kSnow, 180), nearest(255.0f * lit));   // lit is bright, whatever the lane's colour
     cv.fill(x - 1, kBeam, kPx, y - ri - 9 - kBeam, kCord);
     // its halo in the cold air: tall for a wide band, a thin line for a narrow one
-    const float wide = 46.0f + 36.0f * level, tall = 104.0f - 94.0f * res;
+    const float wide = 46.0f + 36.0f * level, tall = 100.0f - 90.0f * res;
+    const uint32_t shine = mix(lane, kSnow, 170);
     for (int k = 0; k < 3; ++k) {   // count-ok: three rounds inside each other
         const float part = 1.0f - 0.27f * (float)k;
-        round(cv, x, y, wide * part, tall * part, mix(lane, kSnow, 170), 22 + nearest(38.0f * lit));
+        round(cv, x, y, wide * part, tall * part, shine, 22 + nearest(38.0f * lit));
     }
     // and on what stands round it: the snow under it, and the inner edge of the post beside it
-    const int seen = 30 + nearest(70.0f * level);
-    const uint32_t shine = mix(lane, kSnow, 50);
+    const int seen = 40 + nearest(80.0f * level);
     round(cv, x, kFloor - 30, 1.6f * wide, 15.0f, shine, seen);
-    for (int k = 1; k <= 3; ++k) cv.fill(x < kMiddle ? 48 - k * kPx : kWidth - 48, y - 84 + 21 * k, k * kPx, 168 - 42 * k, shine, seen * 2 / 3);   // count-ok: brightest and widest at the light's own height
+    cv.fill(x < kMiddle ? 42 : kWidth - 48, y - 63, 2 * kPx, 126, shine, seen);
     cv.figure(x - (kLantern.w * size >> 8) * kPx / 2, y - (18 * size >> 8) * kPx, kLantern.w, kLantern.h, cast, kLantern.x, kLantern.y, paper, light, 0, 255, 0, 0, size);
     // the tassel, a longer one hanging further round
     const int len = 4 + nearest(9.0f * root4(decay)), lean = nearest(18.0f * sinf(3.0f * turns(decay)));
