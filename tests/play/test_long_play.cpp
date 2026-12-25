@@ -736,9 +736,15 @@ struct Player {
         if (out) { sv.pulled = false; ui->cardNews(Toast::None); run(1000); }   // pushed back in (main.cpp, cardStartedAgain)
         sv.pulled = out;
         sv.saveFails = full;
-        static Project now;
-        if (performing(*tp)) copyClean(*pj, *tp, sv, now);
-        else now = *pj;   // (Panel::clean: a Ground fits its length to its lanes only once no REDO is there)
+        static Project now, clean;
+        copyClean(*pj, *tp, sv, clean);
+        if (performing(*tp)) now = clean;
+        else {   // (Panel::clean: a Ground fits its length to its lanes only once no REDO is there. That is all the two may differ in, or performing() has missed something)
+            now = *pj;
+            for (int g = 0; g < kGrounds; ++g) fitBars(now, g, barsToFit(now, g));
+            if (projectMark(now) != projectMark(clean)) { fail("stopped, something is on the song that performing() does not know of: the card gets it as the player's own"); return; }
+            now = *pj;
+        }
         MemSink song;
         { const HeapOpen own; writeProject(now, song, lib.get()); }
         ++reached["the card looked at after STOP"];
@@ -881,8 +887,9 @@ struct Player {
     }
 };
 
-constexpr int kRestEach = 4;   // a rest after one action in so many: most of a session plays on
+constexpr int kRestEach = 4;   // a rest after one action in so many, in every other session: a STOP keeps the hands from what takes a while to come (a song on the bar)
 bool session(uint32_t seed, const std::vector<Act>& v, bool rests = true) {
+    rests = rests && seed % 2;
     Player p(seed);
     for (size_t i = 0; i < v.size() && !p.bad; ++i) {
         p.play(v[i], (int)i);
@@ -957,7 +964,7 @@ bool foundBefore() {
            session(9601, {{145, 55725, 22458, 7135, 9447}, {86, 1897, 3055, 58429, 28615}, {148, 38137, 62813, 38987, 982}, {85, 55812, 42059, 14065, 24185}, {144, 48898, 1743, 2758, 54083},
                           {102, 11566, 39025, 62147, 60807}, {148, 22007, 34954, 19550, 20303}, {41, 3376, 58326, 43577, 56907}, {144, 51506, 27358, 12672, 41999}, {106, 58909, 17668, 31001, 15258}}, false) &&
            session(651, {{15, 63347, 41626, 25800, 11648}}, false) &&
-           session(8, {{154, 1, 1, 400, 1}, {0, 3, 2, 5, 0}});
+           session(9, {{154, 1, 1, 400, 1}, {0, 3, 2, 5, 0}});
 }
 int shrink(uint32_t seed, int n) {
     std::vector<Act> v = actsOf(seed, n);

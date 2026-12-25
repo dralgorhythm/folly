@@ -369,6 +369,22 @@ void powerOff() {
     c.ui->midiIn({midi::Type::ControlChange, 0, midi::ControlMap::kPunchCC, 99});
     wait(c, 2000);
     ok(c.sv.keeps == before + 2 && kept(), "a change over MIDI is kept once it rests");
+    // ... and one that never rests does not keep the song from the card: not the turn of a knob before it, nor its own changes
+    const int still = c.sv.keeps;
+    knob(c);
+    const uint32_t turned = c.sv.now;
+    uint32_t first = 0;
+    for (int i = 0; i < 60; ++i) {
+        c.ui->midiIn({midi::Type::ControlChange, 0, midi::ControlMap::kPunchCC, (uint8_t)(60 + i % 2)});
+        wait(c, 250);
+        wait(c, 250);
+        if (!first && c.sv.keeps != still) first = c.sv.now - turned;
+    }
+    ok(first && first < 6000 && c.sv.keeps - still >= 4 && c.sv.keeps - still <= 8, "a controller that never rests: the first keep after " + std::to_string(first) + " ms, " + std::to_string(c.sv.keeps - still) + " in 30 s");
+    wait(c, 5000);
+    const int after = c.sv.keeps;
+    for (int i = 0; i < 10; ++i) { c.ui->midiIn({midi::Type::ControlChange, 0, midi::ControlMap::kPunchCC, 61}); wait(c, 500); }
+    ok(c.sv.keeps == after && !c.ui->unsaved() == !c.ui->edited(), "one that says the same again changes nothing");
 
     // a new song looks for an empty slot: one with somebody else's file in it is passed over, and one the player chose is not
     Rig o;
