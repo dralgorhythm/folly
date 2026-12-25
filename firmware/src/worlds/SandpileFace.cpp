@@ -62,7 +62,7 @@ constexpr int kWakeTicks = 2 * cap::kTicksPerStep;    // how long the avalanche'
 constexpr int kDrainTicks = cap::kTicksPerStep;       // an age each of these, the oldest ground first
 constexpr int kWakeAlpha[] = {0, 90, 170, 255};       // how much of the lane's colour its sand has, by its age on the path (0: not on it)
 constexpr int kHopperY = 120;        // the hopper's mouth: it hangs clear of the page's name
-constexpr uint32_t kRopeC = 0xf6e0b0, kRopeShade = 0xa8744a;
+constexpr uint32_t kRopeC = 0xe2bc88, kRopeShade = 0xa8744a;
 constexpr uint32_t kEdge = 0x4a2630, kPad = 0x8a4a4c, kGrainC = 0xfff0b8, kMuteC = 0xc4bcc0;
 constexpr uint32_t kBody[kFull] = {0x9a5038, 0xcc6c3a, 0xe8a844, 0xf6e2b0};   // a mound of one, two, three grains; dammed
 constexpr uint32_t kTop[kFull] = {0xb8684a, 0xec9650, 0xffdc80, 0xffffff};
@@ -229,10 +229,13 @@ int ropeSlack(const State& s, const FaceIn& in) {
 }
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
-    const State& s = *static_cast<const State*>(in.st);
+    State s = *static_cast<const State*>(in.st);   // a copy, older by the time since STOP: what is in the air comes down, and what is lit goes out
+    s.dropAge = aged(s.dropAge, in.rest);
+    s.dust = aged(s.dust, in.rest);
+    s.flung = aged(s.flung, in.rest);
     (void)a;   // the scene is laid out on the full screen, as its backdrop is
     const int n = s.n < 1 ? 1 : s.n > kSide ? kSide : s.n;   // a copy: clamp what we index with
-    const int lo = (kSide - n) / 2, u = (int)((s.sub + cap::kTicksPerStep) % cap::kTicksPerStep);
+    const int lo = (kSide - n) / 2, u = (int)((s.sub + cap::kTicksPerStep) % cap::kTicksPerStep) + in.rest;
     const auto cellR = [&](uint8_t cell) { const int r = cell / kSide; return lo + (r < n ? r : n / 2); };
     const auto cellC = [&](uint8_t cell) { const int x = cell % kSide; return lo + (x < n ? x : n / 2); };
     sun(c, in.cycle);
@@ -314,7 +317,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         const int r = cellR(s.aim), to = siteX(r, cellC(s.aim));
         const int go = s.aimAge || u >= kSlideTicks ? 256 : u * 256 / kSlideTicks, soft = go * go * (768 - 2 * go) >> 16;   // eased both ends
         const int start = s.aimAge ? 0 : kSlideTicks;
-        const int fall = s.aimIn == 1 && u > start ? (u - start) * 256 / (cap::kTicksPerStep - start) : 0;
+        const int fall = s.aimIn == 1 && u > start && u < cap::kTicksPerStep ? (u - start) * 256 / (cap::kTicksPerStep - start) : 0;
         row8 += ((r << 8) - row8) * soft / 256;
         hopper(c, from + (to - from) * soft / 256, fall, siteY(r) - kTerrace[r], sand);
     }

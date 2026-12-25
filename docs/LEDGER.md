@@ -41,7 +41,7 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 18432 | 14848 | 18 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs 15 KB, also with every place and sound of card K14 in (measured 2026-12-24), and the other 3 KB are for more runs. A kernel is about 3 KB. The growth is 8 KB again (8192) with the next pull request that touches this row: 14.5 KB let BAD LINE, ICE and COMB in, in one switch (#1612). While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
+| FLASH | 18432 | 14848 | 18 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs 15 KB, also with every place and sound of card K14 in (measured 2026-12-24), and the other 3 KB are for more runs. A kernel is about 3 KB. The growth is 8 KB again (8192) with the next pull request that touches this row: 14.5 KB let BAD LINE, ICE and COMB in, in one switch, and then BOW with its page, sounds and song (#1612). While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
 | RAM_D1 | 24576 | 30720 | 24 KB floor; `app::Sequencer` (29 KB, the note queue) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
 | DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | RAM_D2 | - | - | the debug mailbox (19.3 KB of 32). With `DBOY_SOUND_IN_SRAM` it goes, and PRISM's and FM's code lies here (30.7 KB): what they grow by must fit in the last 1.3 KB |
@@ -69,8 +69,9 @@ one takes a reason in the pull request.
 | HOUSE new song | 50 | STEP as a house (staged, `DBOY_HOUSE`; its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
 | HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
 | HOUSE full | 56 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
-| HOUSE stairs | 53 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
-| HOUSE slices | 43 | a sample that plays its slices by itself (SYNC), and hits of its own over it; mean 20 |
+| HOUSE stairs | 50 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
+| HOUSE short | 51 | the same on a lane of eleven steps: the other lanes' windows move on behind an edge each time it begins again; mean 23 |
+| HOUSE slices | 46 | a sample that plays its slices by itself (SYNC), and hits of its own over it, their light a quarter of a second long; mean 20 |
 | HOUSE lanes | 326 | the hand goes from lane to lane, two a second: the rooms close and open, a frame each (14 ms, estimated); mean 34 |
 | FILTER turn | 234 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (while turning only; under 33 ms a picture by estimate since #1568) |
 | MIX pump | 11 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
@@ -107,6 +108,8 @@ one takes a reason in the pull request.
 | FM excite | 57 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
 | METAL body | 149 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
 | GRAIN cloud | 63 | the field (gfx/scenes): rain falls into the wheat, a gust bows one clump after another, crows glide over; with SCAN up the clouds drift too |
+| BOW hand | 117 | the window next door: she bows with every note, and the curtain breathes (gfx/scenes/NextDoor.cpp) |
+| BOW bright | 308 | the same while a hand turns BRIGHT: the lamp's light goes over the room and the wall; 76 at the mean |
 | STRING body | 78 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies to the aerial and back |
 | WORLD fireflies | 33 | the BAR capsule's beat; the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 114 | the hopper slides to the marked heap and its grain falls; every grain the dam holds pulls the rope round the pile tighter, all of it in one picture (mean 11), and the release drops it; a wave throws a grain to each neighbour, slumps and lights the heaps it crossed; the lizard follows the hopper; the sun glides over |
@@ -224,6 +227,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.fm | 2325 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 7163 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.fm.chord.bend | 7612 | As above with the pitch moving every block (`ModIn::bend`): four pairs' increments and band limits. DRUM, PRISM and GRAIN work out their pitch at control rate anyway, so their own rows hold it |
+| engine.bow | 3724 | Bow engine, CELLO (two delay lines with the bow between them, coefficients twice a block), one lane re-struck every 8 blocks |
+| engine.bow.start | 6345 | As above, every block a note from silence, the lowest the lines hold: seven lanes that start together pay it seven times |
 | engine.grain | 20852 | Grain engine, eight grains an octave up (Hermite, spans copied from SDRAM), one lane re-struck every 8 blocks |
 | engine.grain.shed | 11890 | As above after both shed rungs (straight-line reads; the overlap was already falling) |
 | engine.modal | 6047 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |

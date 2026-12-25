@@ -55,7 +55,7 @@ constexpr int kThreads = 3;              // unwoven threads drawn a band
 constexpr int kChannelBits = 24;        // a 0xRRGGBB colour's channels, 8 bits apart
 constexpr int kTallyMax = 30;           // chalk marks the post has room for (six groups of five)
 constexpr uint32_t kWarpC[kWarps] = {0xb04e3e, 0x4e6a9a, 0xc89a3e, 0x5e8450, 0x84608a, 0xc4744a, 0x4a8e8e, 0x6a5c50};   // madder, woad, weld, sage, heather, rust, teal, walnut
-constexpr uint32_t kCream = 0xf2e8d0, kCreamSh = 0xd2c29c, kSettle = 0xe8dcc0, kPencil = 0x3a2a1e, kDraftC = 0x4a3828;
+constexpr uint32_t kCream = 0xf0dcb4, kCreamSh = 0xc8ac80, kSettle = 0xe0c8a0, kPencil = 0x3a2a1e, kDraftC = 0x4a3828;
 constexpr uint32_t kWoodDk = 0x4e321e, kWood = 0x7e5430, kWoodLit = 0xa8783f, kWoodPale = 0xc8a070, kWoodHi = 0xe8c890, kDeep = 0x3a2616;
 constexpr uint32_t kChalk = 0xf6f0e0, kYarn = 0xb4483a, kYarnDk = 0x7a2a20, kYarnLit = 0xd06a50;
 
@@ -233,7 +233,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const State& s = *static_cast<const State*>(in.st);
     (void)a;   // the scene is laid out on the full screen, as its backdrop is
     const Draft d = safe(s.d);
-    const int row = (int)(s.pick % kRowsShown), u = s.sub < cap::kTicksPerStep ? s.sub : cap::kTicksPerStep - 1;
+    const int row = (int)(s.pick % kRowsShown), on = s.sub + in.rest, u = on < cap::kTicksPerStep ? on : cap::kTicksPerStep - 1;   // after STOP the shuttle lands
     const int flown = !s.begun ? 0 : (int)((core::Tick)u < kFlight ? (core::Tick)u : kFlight);   // of kFlight: the shuttle's way across the shed
 
     // the cloth as woven; on the first pick of a bar the last bar's cloth winds down behind the beam, that pick on top of it
@@ -259,20 +259,21 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     warpThreads(c, in.channel, mineIn(in));
     heddles(c, s.lifted);
     for (int w = 0; w < kWarps; ++w) {
-        const int since = u - (int)crossAt(s.pick, w);
+        const int since = on - (int)crossAt(s.pick, w);
         if (in.lane[w] && (s.sounded >> w & 1) && since >= 0 && since < kRingTicks) ring(c, w, fell, in.lane[w], since);
     }
     cloth(c, rows, n, down, back && !landed ? mid : kLx0, back || landed ? kLx1 : mid, in.readings[0] >= 65535 / 4 * 3);   // ring it from three picks over (TENSION reads a beat-long float as full)
     pencilDraft(c, d, s.pick + (s.begun ? 1u : 0u), fell);
-    const int from = u - A::kSmearTicks, wasWay = from <= 0 ? 0 : (right - left) * (from < (int)kFlight ? from : (int)kFlight) / (int)kFlight;
+    const int from = on - A::kSmearTicks, wasWay = from <= 0 ? 0 : (right - left) * (from < (int)kFlight ? from : (int)kFlight) / (int)kFlight;
     A::smear(c, back ? x + kShuttleW - 6 : x + 6, fell + 1, back ? -1 : 1, way - wasWay, 15, kWoodDk);
     shuttle(c, x, fell - 9);
     const int per = period(d);
     const int total = per < kTallyMax ? per : kTallyMax;
     tally(c, s.begun ? (int)(s.pick % (uint32_t)per) % total + 1 : 0, total);
-    const bool rolling = s.sinceSlip < kTicksPerBeat;
+    const int slip = s.sinceSlip + in.rest;
+    const bool rolling = slip < (int)kTicksPerBeat;
     if (in.pets) company(c, *in.pets, rolling);
-    if (rolling) yarnBall(c, s.sinceSlip / cap::kTicksPerStep);
+    if (rolling) yarnBall(c, slip / cap::kTicksPerStep);
 }
 
 }   // namespace loom
