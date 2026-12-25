@@ -128,6 +128,8 @@ const Preset kPresets[] = {
     {"EVENSONG", {700, 0, 0, 4, 0, 0, 300, 600, 200}},
     {"SAYS SOMETHING", {800, 0, 0, 2, 0, 500, 500, 250, 100}},
     {"GHOST CHOIR", {600, 0, 7, 7, 900, 150, 200, 850, 600}},
+    {"TALKING BASS", {750, 0, -7, 0, 0, 375, 600, 350, 80}},
+    {"ROUND", {650, 0, 0, 2, 0, 200, 400, 300, 150}},
 };
 }  // namespace
 extern const EffectDesc kSinger;

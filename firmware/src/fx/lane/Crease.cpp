@@ -148,6 +148,8 @@ const Preset kPresets[] = {
     {"BUD", {1000, PAPER, 600, -1000, 520, 0, 150, 0, 800}},
     {"HALF THE SHEET", {1000, HALF, 300, 1000, 560, 0, 100, 0, 650}},
     {"TIN", {700, PAPER, 700, 700, 300, 300, 900, 300, 850}},
+    {"CRANE", {800, PAPER, 360, -1000, 430, 0, 100, 0, 750}},
+    {"CRUSHED CAN", {1000, PAPER, 620, -1000, 350, 0, 250, 250, 700}},
 };
 }  // namespace
 extern const EffectDesc kCrease;
