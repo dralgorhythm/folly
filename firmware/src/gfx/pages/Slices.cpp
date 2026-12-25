@@ -58,14 +58,12 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         const int steps = beats * 4;
         uint32_t step = (uint32_t)f.tp.gstep;
         float part = (float)f.tp.stepPart / 256.0f;
-#if DBOY_RIDE
         const uint32_t asked = rideAsked(ui.lane(), f.tp.rideAway);
         rides = rideOf(ui.lane()) != 0 && pg[SLC_MODE] == SLICE_SYNC;
         back = asked & worlds::kRideBack;
         step = riddenPlace(step, asked & worlds::kRideStep, (uint32_t)steps);
         if (asked & worlds::kRideTwice) part = fmodf(part, 0.5f);
         if (back) part = 1.0f - part;
-#endif
         at = ((float)(step % (uint32_t)steps) + part) / (float)steps;
     }
     const int hop = m.count % 5 ? 5 : 7;   // RND REV turns them round in an order that skips about

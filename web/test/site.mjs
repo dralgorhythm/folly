@@ -164,7 +164,7 @@ async function startPage() {
   for (const w of ["ten lanes", "worlds", "starters", "stems", "manual", "first release", "no warranty", "based on Nemesis by Ulf Sandfrost", "open source"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
   ok(!/(cannot|can't|never|won't) (be )?(corrupt|damage|lose)/i.test(body), "start: makes no promise about cards");
   const facts = JSON.parse(fs.readFileSync(path.join(root, "web/manual/facts.json"), "utf8"));
-  ok(await count("#worlds .leaf:not(.open)") === facts.worlds.filter((w) => w.channels.length).length, "start: every world has its page");
+  ok(await count("#worlds .leaf:not(.open)") === facts.worlds.filter((w) => w.knobs.every(Boolean)).length, "start: every world has its page");
   const broken = await ev(`Promise.all([...document.querySelectorAll("img"), ...[...document.querySelectorAll("video[poster]")].map((v) => Object.assign(new Image(), { src: v.poster }))].map((i) => { i.loading = "eager"; return i.decode().then(() => null, () => i.src); })).then((r) => r.filter(Boolean))`);
   ok(broken.length === 0, "start: every picture loads: " + broken.join(" "));
   ok(await ev(`[...document.querySelectorAll("video")].every((v) => (v.paused || v.muted) && !v.autoplay)`), "start: nothing sounds until it is asked to");

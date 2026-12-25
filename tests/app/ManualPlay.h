@@ -19,6 +19,7 @@
 #include "midi/ControlMap.h"
 #include "app/Deck.h"
 #include "app/FxSettings.h"
+#include "worlds/Switchyard.h"
 
 namespace {
 
@@ -674,6 +675,29 @@ void readWorlds() {
     const uint8_t on = w.hear;
     r.turn("HEARS", 1); if (w.hear == on) r.turn("HEARS", -1);
     r.is(w.hear != on, "and HEARS moves it to another");
+    r.at("The doors");
+    namespace yard = worlds::switchyard;
+    worlds::SlotView v;
+    const auto look = [&]() -> const yard::State& { int s = -1; uint8_t c = 0; r.ui->worldView(v, s, c); return *reinterpret_cast<const yard::State*>(v.state); };
+    const auto plays = [&] { const yard::State& s = look(); return yard::heard(s, &v.hand, v.ran()); };
+    r.turnTo("WORLD", "SWITCHYARD"); r.wait(400); r.press("OK");
+    int aboard = 0;
+    for (const LaneHead& h : r.ground().lanes) aboard += rideOf(h) != 0;
+    r.is(aboard > 0, "chosen, and the drums that no world plays get on");
+    r.turn("SHUNT", -9);
+    r.press("PLAY"); r.bars(2);
+    r.is(!yard::awayFrom(look().order) && !plays().held, "nobody swaps by themselves now");
+    r.laneDown(3); r.wait(1500);
+    r.is(plays().held && plays().door == 2, "a door held keeps its tram coming");
+    r.laneUp(3); r.bars(1);
+    r.is(!plays().held && plays().door == yard::doorAt(look(), v.ran()), "let go, and the song is where it would have been");
+    r.lane(9); r.bars(1);
+    r.is(yard::awayFrom(look().order) == 2, "9 swaps two trams: " + std::to_string(yard::awayFrom(look().order)));
+    r.lane(10); r.bars(2);
+    r.is(!yard::awayFrom(look().order), "10 sends everyone home");
+    const int was = r.ui->sel();
+    r.hold("SHIFT"); r.lane(was == 4 ? 6 : 5); r.letGo("SHIFT");
+    r.is(r.ui->sel() != was, "with SHIFT held the keys are lanes");
 }
 
 void readEnergy() {

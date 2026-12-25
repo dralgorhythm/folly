@@ -188,7 +188,8 @@
   {"name": "Ringing", "knobs": ["METHOD", "BELLS", "RATE", "TAP"], "channels": ["1", "2", "3", "4", "5", "6", "7", "8"]},
   {"name": "Tombola", "knobs": ["SPIN", "GRAVITY", "BOUNCE", "BALLS"], "channels": ["TERRA", "WOAD", "OCHRE", "SAGE", "PLUM", "ROSE", "SLATE", "CREAM"]},
   {"name": "Traffic", "knobs": ["CARS", "LIMIT", "ROAD", "SENSORS"], "channels": ["FLAG 1", "FLAG 2", "FLAG 3", "FLAG 4"]},
-  {"name": "Owls", "knobs": ["TURN", "WAIT", "MANNERS", "AWAKE"], "channels": ["BARN", "LONG EAR", "TAWNY", "LITTLE"]}
+  {"name": "Owls", "knobs": ["TURN", "WAIT", "MANNERS", "AWAKE"], "channels": ["BARN", "LONG EAR", "TAWNY", "LITTLE"]},
+  {"name": "Switchyard", "knobs": ["SHUNT", "TURNED", "CUT", "HOME"], "channels": []}
 ],
 "engines": [
   "DRUM",
@@ -364,7 +365,9 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Low Ceiling", "line": "Mind your head.", "plain": "Half time, with a sliding bass. Tombola on A. 140 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Loud Mouth", "line": "The middle is yours. Scream into it.", "plain": "A garage band, cut up like a record. Room for a voice. 168 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Second Hand", "line": "Somebody's Sunday, cut to fit.", "plain": "Strings and piano records, cut up. 94 BPM."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "Ferry Reel", "line": "Nobody taught them the ending.", "plain": "Fiddle, flute and reed take turns. 108 BPM, B dorian."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Ferry Reel", "line": "Nobody taught them the ending.", "plain": "Fiddle, flute and reed take turns. 108 BPM, B dorian."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Depot Cat", "line": "It knows every stop and pays for none.", "plain": "Switchyard on A swaps the drums' beats. 122 BPM, G lydian."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Wrong Stop", "line": "You slept past yours. So did the driver.", "plain": "Switchyard on A never comes home. 98 BPM, E harmonic minor."}
 ],
 "errors": {
   "EffectsAllTaken": "ALL # EFFECTS TAKEN: @",
@@ -464,7 +467,7 @@
   "lane effects": 3,
   "running effects": 12,
   "song slots": 30,
-  "starters": 32,
+  "starters": 34,
   "hand": 10,
   "own cards": 8,
   "card moves": 6,

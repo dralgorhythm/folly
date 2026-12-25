@@ -150,6 +150,7 @@ const std::vector<View>& budgetViews() {
         {"WORLD tombola", [](Rig& r) { r.starter("S07", 2, 0); }, nullptr},
         {"WORLD traffic", [](Rig& r) { r.starter("S08", 1, 0); }, nullptr},
         {"WORLD owls", [](Rig& r) { r.starter("S28", 6, 0); }, nullptr},
+        {"WORLD switchyard", [](Rig& r) { r.starter("S33", 0, 0); }, nullptr},
         {"WORLD owls wait", [](Rig& r) { r.starter("S28", 6, 0); }, [](Rig& r, int f) { if (f % 15 == 0) r.ui->turn(1, f / 15 % 6 < 3 ? 1 : -1); }},   // the evening going by under the hand, a click every half second
     };
     return v;
