@@ -6,7 +6,7 @@
 // SCOPE, the page beside MIX, over core::unit::OpenWater (tools/art/open_water.py): what one lane sounds like, twice. Far off, a boat crosses in two bars and leaves land
 // behind it, as high as the sound was where it passed; near by, the water is the wave itself, held still (gfx/Trace.h). The land sinks and goes into the dusk
 // the longer ago it was. Each knob of the lane is in it:
-//   LEVEL      how high land and water stand     PAN     where on the horizon the last light lies
+//   LEVEL      how high land and water stand     PAN     where on the horizon the last light lies, and which side of a hill it is on
 //   LOW, COMP  the land and the water, which are taken after them     HIGH    how deep the light lies on a hill: its share of highs
 //   PUMP       presses the land where the kick falls, and the water      DELAY   the land again behind it, paler
 //   REVERB     level mist, as high as what still rings     CHORUS (in a send's place)   the land's image in the water sways

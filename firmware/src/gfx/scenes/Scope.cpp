@@ -25,7 +25,7 @@ struct Land {
 };
 struct Kept {
     Trace trace;
-    uint32_t ms, c, sankC;    // c: the lane's
+    uint32_t ms, c, sankC;    // c: the lane's; sankC: the one's before it
     int lane, last;           // last: the column the boat was at, -1: nowhere yet
     float top, seenTop, level, pan, echo, room, sway, bob, high, lit, sinking;
     float run, swell;         // how much the water moves by itself, 0..1, and how far it has gone, in its steps of 133 ms
@@ -44,6 +44,8 @@ int wrap(int i) { return (i % kAcross + kAcross) % kAcross; }
 float soft(float v) { v = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; return v * v * (3.0f - 2.0f * v); }
 int whole(float v) { return (int)lroundf(v); }
 float levelOf(float db) { return db <= theatre::kOff ? 0.0f : powf(10.0f, (db - 6.0f) / 46.0f); }   // nothing of a lane that isn't heard
+
+int sunAt(float pan) { return whole((float)kAcross * (0.5f + 0.4f * pan)); }   // PAN: its column
 
 // Columns since the boat was there. Everything goes by this, so nothing happens to the land when the boat comes in again at the left
 struct Ages {
@@ -117,30 +119,32 @@ void shapeLand(const Kept& k, const ScopeIn& in, const Ages& age) {
         w.here[i] = (int16_t)whole(fminf(most, w.here[i]) * stands);
         w.echo[i] = (int16_t)whole(fminf(most, w.echo[i]) * stands);
     }
-    constexpr int kAround = 3, kLeft = 60, kRight = 40;   // columns
+    constexpr int kAround = 3, kLeft = 44, kRight = 40;   // columns
     for (int i = 0; i < kAcross; ++i) {
         float highs = 0.0f, all = 1e-3f;
         for (int q = -kAround; q <= kAround; ++q) if (const int j = wrap(i + q); age.near(i, j)) { const float v = (float)land().up[j]; highs += v * v * (float)land().highs[j]; all += v * v; }
         const int lit = whole((float)w.here[i] * fminf(0.8f, 0.34f * powf(highs / all / 115.0f, 1.7f)));
         w.cap[i] = (int16_t)(lit < 1 ? 1 : lit);
     }
-    // The side away from the light: all of a rise, then under a crooked ridge down from its top
+    // The side away from the light, which each rise has by where the sun stands: all of that side, then under a crooked ridge down from its top
+    const int sun = sunAt(k.pan);
     memset(w.shade, 0, sizeof w.shade);
     const int16_t* const h = w.here;
     for (int i = 0; i < kAcross; ++i) {
         bool top = h[i] >= 7;   // count-ok: art px, under it nothing is made out
         for (int q = 1; q <= 10 && top; ++q) top = h[i] > h[wrap(i - q)] && h[i] >= h[wrap(i + q)];
         if (!top) continue;
+        const int lit = i < sun ? 1 : -1;   // which way the sun is
         int low = h[i], foot = 0;
         for (int q = 0; q < kLeft; ++q) {
-            const int j = wrap(i - q);
-            if (h[j] > low + 7 || !h[j] || !age.near(j, wrap(j + 1))) break;
+            const int j = wrap(i - lit * q);
+            if (h[j] > low + 7 || !h[j] || !age.near(j, wrap(j + lit))) break;
             if (h[j] < low) { low = h[j]; foot = q; }
         }
-        for (int q = 0; q <= foot; ++q) { const int j = wrap(i - q), up = q < 2 ? h[j] : (int)((float)(foot - q) * 1.5f + 2.5f * sinf((float)j * 0.9f)) + 1; w.shade[j] = (int16_t)(up < h[j] ? up : h[j]); }
+        for (int q = 0; q <= foot; ++q) { const int j = wrap(i - lit * q), up = q < 2 ? h[j] : (int)((float)(foot - q) * 1.5f + 2.5f * sinf((float)j * 0.9f)) + 1; w.shade[j] = (int16_t)(up < h[j] ? up : h[j]); }
         for (int q = 1; q < kRight; ++q) {
-            const int j = wrap(i + q), up = h[i] - (int)((float)q * 2.6f + 3.0f * sinf((float)q * 0.8f + (float)i) + 1.0f);
-            if (up <= 0 || !age.near(j, wrap(j - 1))) break;
+            const int j = wrap(i + lit * q), up = h[i] - (int)(fmaxf((float)q * 2.6f, 3.5f * (float)(h[i] - h[j])) + 3.0f * sinf((float)q * 0.8f + (float)i) + 1.0f);
+            if (up <= 0 || !age.near(j, wrap(j - lit))) break;
             const int most = up < h[j] ? up : h[j];
             if (most > w.shade[j]) w.shade[j] = (int16_t)most;
         }
@@ -169,10 +173,10 @@ template <class Span> void layer(Canvas& cv, const Ages& age, uint32_t fresh, ui
     }
 }
 
-void sunAndHills(Canvas& cv, float pan) {   // PAN: the last light, and its path under it
+void sunAndHills(Canvas& cv, float pan) {   // the last light, and its path under it
     constexpr int kSunTop = 73;
     static constexpr uint8_t kWide[] = {10, 18, 25, 31, 36, 40, 43, 45, 46, 47}, kCore[] = {0, 0, 0, 9, 16, 21, 25, 27, 29, 30};
-    const int x = whole((float)kAcross * (0.5f + 0.4f * pan));
+    const int x = sunAt(pan);
     for (int i = 0; i < (int)sizeof kWide; ++i) {
         cv.fill(kPx * (x - kWide[i]), kPx * (kSunTop + i), 2 * kPx * kWide[i], kPx, 0xf8b478);
         if (kCore[i]) cv.fill(kPx * (x - kCore[i]), kPx * (kSunTop + i), 2 * kPx * kCore[i], kPx, 0xffdc9c);
@@ -200,16 +204,18 @@ void drawLand(Canvas& cv, const Kept& k, const ScopeIn& in, const Ages& age) {
         const int aside = whole(9.0f * k.sway * sinf(swing + (float)row * 1.1f));
         strips(cv, kSea + kPx * (2 + 2 * row), 1, mix(c, kDusk, 150), 150 - 14 * row, [&](int i) { const int j = i + aside; return j >= 0 && j < kAcross && age.step(j) < 4 && (float)h[j] * (0.42f + 0.3f * k.sway) > (float)(2 * row); });
     }
-    if (k.room > 0.01f) {   // REVERB: banks, each a long row with a shorter one on it
+    if (k.room > 0.01f) {   // REVERB: banks, each a long row with a shorter one on it; the more of it the longer, the lower a sound they need and the paler
         static constexpr struct { uint8_t y, on, off, at; } kMist[] = {{3, 58, 14, 0}, {8, 46, 25, 21}, {14, 38, 31, 8}, {21, 30, 38, 44}, {28, 22, 47, 19}};
-        for (const auto& m : kMist)
+        for (const auto& m : kMist) {
+            const int on = whole((float)m.on * (0.45f + 0.8f * k.room)), least = whole((float)m.y * (1.3f - k.room)), pale = 85 + whole(90.0f * k.room);
             for (int part = 0; part < 4; ++part) {   // count-ok: the two rows, near and long past
                 const int in = part & 1 ? 5 : 0;
-                strips(cv, kSea - kPx * (m.y + (part & 1) - 1), 1, 0xe0a8a0, part > 1 ? 60 : 125, [&](int i) {
+                strips(cv, kSea - kPx * (m.y + (part & 1) - 1), 1, 0xe0a8a0, part > 1 ? pale / 2 : pale, [&](int i) {
                     const int a = age.of(i), x = (i + m.at) % (m.on + m.off);
-                    return (part > 1 ? a >= 110 && a < 190 : a > 6 && a < 110) && w.ring[i] > m.y && x >= in && x < m.on - 2 * in;
+                    return (part > 1 ? a >= 110 && a < 190 : a > 6 && a < 110) && w.ring[i] > least && x >= in && x < on - 2 * in;
                 });
             }
+        }
     }
 }
 
@@ -267,8 +273,8 @@ void scope(Canvas& cv, const ScopeIn& in) {
         k.ms = in.nowMs - 33u;
     } else if (k.lane != in.lane) {
         memset(land().up, 0, sizeof land().up);
-        k.trace.begin();
-        k.sankC = mix(k.c, 0x6c4460, 170);
+        k.trace.other();
+        k.sankC = k.c;
         k.sinking = 1.0f;
         k.lane = in.lane;
         k.top = k.seenTop = 0.05f;   // (the boat stays where it is)
@@ -290,7 +296,8 @@ void scope(Canvas& cv, const ScopeIn& in) {
     sunAndHills(cv, k.pan);
     if (k.sinking > 0.05f) {   // the lane before this one
         for (int i = 0; i < kAcross; ++i) work().echo[i] = (int16_t)whole((float)land().stood[i] * soft(k.sinking));
-        layer(cv, Ages{kAcross - 1}, mix(k.sankC, kFar, whole(255.0f * k.sinking)), mix(k.sankC, kFar, whole(255.0f * k.sinking)), [&](int i, int& t, int&) { t = work().echo[i]; });
+        const int left = whole(255.0f * fminf(1.0f, k.sinking));   // of the colours it had
+        layer(cv, age, mix(mix(k.sankC, 0xb48ca0, 150), kFar, left), mix(mix(k.sankC, kFar, 34), kFar, left), [&](int i, int& t, int&) { t = work().echo[i]; });
         k.sinking -= dt / 330.0f;
     }
     shapeLand(k, in, age);

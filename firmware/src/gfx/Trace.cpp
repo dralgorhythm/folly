@@ -70,6 +70,8 @@ void Trace::begin() {
     has_ = struck_ = false;
 }
 
+void Trace::other() { top_ = 0.02f; waitMs_ = 100.0f; heldMs_ = 0.0f; struck_ = true; }
+
 float Trace::at(int x) const {
     constexpr int kStep = kWidth / (kPoints - 1);
     const int i = x / kStep;

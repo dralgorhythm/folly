@@ -153,6 +153,26 @@ static void testRest() {
     CHECK(differs(a, b) > 150, "at rest a knob is seen too");
 }
 
+static void testLaneChange() {   // the wave and the land of the lane before go on from where they were
+    Water w;
+    w.loud = 0.8f; w.decays = 1.0f;
+    w.play(160);
+    Picture a, b;
+    w.next(&a);
+    w.in.lane = 4; w.in.c = app::kPartHex[4];
+    memset(w.ring, 0, sizeof w.ring);   // its ring begins empty (fx/lane/LaneScope.h)
+    int most = 0;
+    for (int i = 0; i < 12; ++i, a.swap(b)) { w.next(&b); most = std::max(most, differs(a, b, 270, 480)); }
+    printf("a lane change moves at most %d art px of the water\n", most);
+    CHECK(most < 320 * 70 / 4, "the wave jumps as the lane changes: %d", most);
+}
+
+static void testLight() {   // PAN: a hill has its light on the side the sun is
+    const auto one = [&](float pan) { return after([](Water& w) { w.decays = 3.0f; }, [=](Water& w) { w.in.pan = pan; }); };
+    const Picture left = one(-1.0f), right = one(1.0f);
+    CHECK(differs(left, right, 130, 240) > 600, "the hills turn over with the sun: %d art px", differs(left, right, 130, 240));
+}
+
 static void testUnheard() {   // LEVEL at OFF, or another lane alone: calm water and no land, whatever the lane still plays
     const auto unheard = [](Water& w) { w.in.gain = -60.0f; };
     const Picture calm = after([&](Water& w) { unheard(w); w.loud = 0.0f; }, [](Water&) {}), off = after(unheard, [](Water&) {});
@@ -197,6 +217,8 @@ int main() {
     testStill();
     testNothing();
     testUnheard();
+    testLaneChange();
+    testLight();
     testRest();
     testNoJump();
     testColours();

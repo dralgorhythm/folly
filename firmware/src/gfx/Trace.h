@@ -11,7 +11,8 @@ namespace gfx {
 class Trace {
    public:
     static constexpr int kPoints = 161;   // across the page, one every 6 px
-    void begin();                         // another lane: from silence
+    void begin();                         // from silence
+    void other();                         // another lane: the last shape stands until the new sound has one
     // `ring`: spectrum::kSamples of a lane's sound at spectrum::kRate, the oldest at `head`; `dtMs` since the last picture
     void hear(const int16_t* ring, int head, float dtMs);
     float at(int x) const;                // the shape at a pixel column, -1..1
