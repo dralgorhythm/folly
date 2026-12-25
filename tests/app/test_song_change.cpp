@@ -1564,7 +1564,40 @@ static void testKeepsInTime() {
     ok(leftIn(r, 0) == old, "a second load at once loses nothing");
 }
 
+// The song is packed for the card a part a pass while it plays (#1661): whatever a hand does in between, the card gets the song of the moment it was copied.
+static void testKeptOfOneMoment() {
+    struct Hand { const char* does; void (*fn)(Rig&); };
+    const Hand hands[] = {
+        {"a knob", [](Rig& r) { change(r); }},
+        {"notes", [](Rig& r) { writes(r); }},
+        {"another Ground", [](Rig& r) { midi::Control c; c.what = midi::Ctl::Ground; c.index = 1; r.ui->midiControl(c); }},
+        {"a take", [](Rig& r) { tapKey(r, Key::Rec); r.to(r.tp.gstep + 2); change(r); r.to(r.tp.gstep + 2); change(r); tapKey(r, Key::Rec); }},
+        {"another song", [](Rig& r) { r.load(3); }},
+        {"a changed song left, and UNDO", [](Rig& r) { change(r); r.load(3); lands(r); tapKey(r, Key::SongK); lands(r); }},
+        {"a change and a save", [](Rig& r) { writes(r); change(r); tapKey(r, Key::File); r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift); }},
+    };
+    for (const Hand& h : hands) for (int at = 1; at < 20; at += 3) {
+        Rig r;
+        ok(r.sv.saveSlot(0, *r.pj), "");
+        r.ui->startedOn({0, false});
+        r.pj->rowLoop = 1;
+        r.sv.canKeepPlaying = true;
+        r.sv.packEvery = 1;
+        r.play(); r.to(2);
+        change(r);
+        for (int i = 0; i < 400000 && !r.sv.packing; ++i) r.block();
+        ok(r.sv.packing, "(a keep has begun)");
+        const std::vector<uint8_t> moment = r.sv.packMoment;
+        for (int i = 0; i < at; ++i) r.ui->tick();
+        const bool half = r.sv.packing;
+        h.fn(r);
+        saidIn(r, 1000);
+        ok(half && !r.sv.packTorn && r.sv.packed, std::string("a song half packed, then ") + h.does + ": what the card gets is one moment's, after " + std::to_string(at) + " parts");
+    }
+}
+
 int main() {
+    testKeptOfOneMoment();
     testTapesRemember(false);
     testTapesRemember(true);
     testWrittenTape(false);

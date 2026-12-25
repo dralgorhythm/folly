@@ -277,7 +277,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | pass.pedal | 130876 | What the main loop does for the panel in one pass while that pedal moves, the picture apart. A picture takes eight passes or so, so this counts eight times in it (263,905 when every pass read the preset library and the pedal looked twice whether it had changed the song's setup) |
 | pass.list | 705013 | Working out one picture of PRISM's filter page in that song, before a pixel is drawn: part of a picture's 29 ms (board/Lcd.h drawing()) |
 | pass.home | 484573 | Working out one picture of HOME in that song, every Ground full of locks (720,956 when each locked step was searched seven times over) |
-| pass.keep | 3249280 | That song copied, compared and packed to be kept: the longest step of a keep, and the only one in its pass (5,653,000 before #1661) |
+| pass.keep | 450090 | That song kept while it plays: the longest pass of copying and comparing it, then packing it a Ground a pass (3,249,280 when all of it was one pass) |
 | stress.retune | 179842 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card |
 | screen.page | 8520661 | Not a block: one page opening, its 27 strips drawn once (gfx::Canvas::raster, the main loop): a noisy backdrop, eight knob caps, forty labels, a filled curve, a comb of columns, a figure. Every key press that opens a page waits for it |
 | engine.compile | 1866 | The dearest `compile()` over 200 random sounds of any engine without `kDearCompile`: it runs in the audio interrupt for every lane that changes in a block |

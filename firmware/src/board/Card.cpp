@@ -1837,18 +1837,23 @@ SlotMark markFor(uint32_t generation, uint32_t bytes, uint32_t crc) {
 namespace {
 // writeSlot's steps, a piece a call
 struct KeepJob {
-    enum Step : uint8_t { Idle, Slot, Look, CheckCurrent, Open, Write, Verify } step = Idle;
+    enum Step : uint8_t { Idle, Pack, Slot, Look, CheckCurrent, Open, Write, Verify } step = Idle;
     uint32_t bytes = 0, crc = 0, projectBytes = 0;   // the whole file as it will be, and how much of it is the song
     uint32_t done = 0, seen = 0;                     // of the step, and its CRC so far
     uint32_t volume = 0;
     SlotFile f[2];   // count-ok: WORK.DBP and WORK.BAK, taken in turn
     int slot = kCardSlots;   // or LEFTn's two
     LeftMark of = {};        // ... and the save they are of
+    WorkMark at = {};        // Pack: where the song stands, and the copy of it that is being packed
+    const Project* pj = nullptr;
+    const SampleLib* lib = nullptr;
+    v10::ProjectPack pack;
     int current = -1;
     char path[32] = "";
     bool open = false;
 } gKeep;
 
+constexpr uint32_t kSongMost = kKeepBytes - (uint32_t)(sizeof(WorkMark) + sizeof(SlotMark));   // a song has this much of it
 void keepPath(int which) { slotPath(gKeep.path, gKeep.slot, kSlotExt[which]); }
 void closeKeep() {
     if (gKeep.open) f_close(&gKeepFile);
@@ -1869,15 +1874,30 @@ bool readKeep(uint32_t upTo) {
 }
 }  // namespace
 
-bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& lib) {
+bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& lib, bool stays) {
     if (leftGoes_) return false;   // (it has this memory, and until it is on the card the kept work is the only copy of it)
     const WorkMark w = workMark(at);
-    return (looked_ || checked_) && begin(pj, lib, kWorkSlot, &w);
+    if (!looked_ && !checked_) return false;
+    if (!stays) return begin(pj, lib, kWorkSlot, &w);
+    if (!ready(true)) return false;
+    gKeep = KeepJob{};
+    gKeep.volume = gVolume;
+    gKeep.at = w;
+    gKeep.pj = &pj;
+    gKeep.lib = &lib;
+    gKeep.pack = v10::ProjectPack(gKeepBytes, kSongMost);
+    gKeep.step = KeepJob::Pack;
+    return true;
+}
+bool Card::packing() const { return gKeep.step == KeepJob::Pack; }
+void Card::packRest() { while (gKeep.step == KeepJob::Pack && keepSome() == Keep::More) {} }
+bool Card::ready(bool checked) {
+    dropKeep();
+    return gKeepBytes && mounted() && !readOnly_ && (!checked || beginWrite());
 }
 bool Card::begin(const Project& pj, const SampleLib& lib, int slot, const void* mark) {
-    dropKeep();
-    if (!gKeepBytes || !mounted() || readOnly_ || (slot == kWorkSlot && !beginWrite())) return false;
-    const uint32_t bytes = encodeProject(pj, gKeepBytes, kKeepBytes - (uint32_t)(sizeof(WorkMark) + sizeof(SlotMark)), &lib);
+    if (!ready(slot == kWorkSlot)) return false;
+    const uint32_t bytes = encodeProject(pj, gKeepBytes, kSongMost, &lib);
     if (bytes) starts(slot, bytes, mark);
     return bytes != 0;
 }
@@ -1952,6 +1972,14 @@ Card::Keep Card::keepSome() {
     }
     bool ok = true;
     switch (gKeep.step) {
+        case KeepJob::Pack: {
+            if (packMore(gKeep.pack, *gKeep.pj, gKeep.lib)) break;
+            const WorkMark at = gKeep.at;
+            const uint32_t bytes = gKeep.pack.bytes();
+            if (bytes) starts(kWorkSlot, bytes, &at);
+            ok = bytes != 0;
+            break;
+        }
         case KeepJob::Slot: {   // which save it is of
             SlotFile* f = gKeep.f;
             ok = lookBoth(gKeep.slot - kLeftSlots, f) && newest(f) >= 0;
