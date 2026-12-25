@@ -237,6 +237,7 @@ class HostServices : public app::Services {
         const HeapOpen own;
         const std::vector<uint8_t> song(left[slot].begin() + 4, left[slot].end());
         MemSource src(song);
+        packRest();
         return app::readProject(src, scratch, scratch, lib, &missing) ? &scratch : nullptr;
     }
     int leftTo = 0;
@@ -250,6 +251,7 @@ class HostServices : public app::Services {
     app::Toast cardProblem() override { return cardFault; }
     bool readsWork = true;   // false: a test that never reads `work` back, so its thousands of keeps make no file
     bool keepWork(const app::Project& pj, const app::WorkPlace& at) override {
+        packing = false;   // (Card::begin lets go of it)
         if (saveFails || pulled) return false;
         const HeapOpen own;
         if (readsWork) {
@@ -271,8 +273,42 @@ class HostServices : public app::Services {
     bool songReady() override { return songSamplesIn; }
     bool songLost() override { return songWaiting && !songSamplesIn && pulled; }
     void songLanded() override { songWaiting = nullptr; ++songsLanded; }
-    bool keepsPlaying() override { return canKeepPlaying; }
+    // ... a part at a time from the scratch project, as the board does it (Card::beginKeep, #1661), and one in `packEvery` passes, so that a lot happens in
+    // between. 0: at once. `packTorn`: songs that were not all of one moment.
+    int packEvery = 0, packPass = 0, packed = 0, packTorn = 0;
+    bool packing = false;
+    app::v10::ProjectPack pack;
+    app::WorkPlace packAt;
+    std::vector<uint8_t> packRoom, packMoment;
+    bool packSome() {
+        if (!packing || app::packMore(pack, scratch, lib)) return packing;
+        const HeapOpen own;
+        packing = false;
+        packRoom.resize(pack.bytes());
+        ++packed;
+        if (packRoom != packMoment) ++packTorn;
+        work = packRoom;
+        workAt = packAt;
+        return false;
+    }
+    void packRest() { while (packSome()) {} }   // whoever writes into the scratch project
+    bool keepsPlaying() override {
+        if (packing && ++packPass % packEvery == 0) packSome();
+        return canKeepPlaying;
+    }
     bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override {
+        if (packEvery && &pj == &scratch) {
+            if (saveFails || pulled) return false;
+            const HeapOpen own;
+            MemSink sink;
+            if (!app::writeProject(pj, sink, lib)) return false;
+            packMoment = sink.bytes;
+            packRoom.assign(packMoment.size() + 4096, 0);
+            pack = app::v10::ProjectPack(packRoom.data(), (uint32_t)packRoom.size());
+            packAt = at;
+            ++playKeeps;
+            return packing = true;
+        }
         const int was = keeps;
         if (!keepWork(pj, at)) return false;
         keeps = was;
@@ -281,6 +317,7 @@ class HostServices : public app::Services {
     }
     bool loadSlot(int slot, app::Project& pj, int& missing) {   // (what a test reads a slot back with)
         MemSource src(card[slot]);
+        packRest();
         return app::readProject(src, scratch, pj, lib, &missing);
     }
     const app::Project* peekSlot(int slot, int& missing) override {
@@ -290,7 +327,7 @@ class HostServices : public app::Services {
         return ok ? &scratch : nullptr;
     }
     void takePeek(app::Project& pj) override { pj = scratch; }
-    app::Project& draft() override { return scratch; }
+    app::Project& draft() override { packRest(); return scratch; }
     bool loadFellBack() override { return fellBack; }
     bool exportStart(int kind, int song) override {
         ++exportCalls;

@@ -1839,6 +1839,40 @@ static void testKeepWhilePlaying() {
     }
     CHECK(halves > cap::kGrounds && wholes > 5);
 
+    // the hands go on, a take is written and the Ground is another while it is packed: that song is another one (Panel::clean's copy is what is kept)
+    const auto packs = [&](int m, auto between) {
+        project(m);
+        *scratch = *pj;
+        Keep k = board::card.beginKeep(*scratch, {(int16_t)m, true}, *lib, true) ? Keep::More : Keep::Failed;
+        while (k == Keep::More) { between(); k = board::card.keepSome(); }
+        return k;
+    };
+    int hands = 0;
+    CHECK(packs(9, [&] {
+        ++hands;
+        pj->bpm = (uint16_t)(70 + hands);
+        Ground& g = pj->grounds[hands % kGrounds];
+        g.lanes[hands % kLanes].len = (uint8_t)(1 + hands % 15);
+        pj->sounds[hands % kSounds].params[0] += 1;
+        g.bars = (uint8_t)(1 + hands % 2);
+    }) == Keep::Done && hands > 30);
+    CHECK(work().slot == 9 && board::card.songCrc(*pj, *lib, nullptr) == crc);
+
+    // the power goes, in the packing or in the writing: the song before it, or this one
+    sd::restore(base);
+    long before = 0, after = 0, bad = 0;
+    const long cuts = sweep(base, [&] { board::card.checkSome(board::Card::kAllOfIt); resumed(p); packs(3, [&] { ++pj->bpm; }); }, [&](long, int) {
+        WorkPlace q;
+        const int m = !problems(false) && boot() ? resumed(q) : -1;
+        if (m == 3 && q.slot == 3) ++after; else if (m == 2 && q.slot == 2) ++before; else ++bad;
+    });
+    printf("  power cuts, a keep packed a part a pass: %ld cuts, %ld it, %ld the one before, %ld neither\n", cuts, after, before, bad);
+    CHECK(before > 0 && after > 0 && bad == 0);
+    sd::restore(base);
+    CHECK(boot());
+    board::card.checkSome(board::Card::kAllOfIt);
+    CHECK(resumed(p) == 2);
+
     // a refused write, and the card pulled: it ends there, what was kept stays, and the next one works
     for (int fault = 0; fault < 2; ++fault) {
         CHECK(keep(1, [] {}) == Keep::Done);
