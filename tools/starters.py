@@ -8,11 +8,12 @@ kits. This tool checks both and bakes them into the tables the firmware deals fr
     tools/starters.py --self-test planted faults are each reported
 
 A kit (content/kits/factory.json): id (stable, 1..255), name (the device's, at most 15 characters, capitals), poles, about, and sounds
-in lane order (at most ten), each:
+in lane order, ten, each:
     role           a sound role (app/Roles.h): what PITCH follows on the lane that plays it (KEY, CHORD or FREE by the role)
     sound          "ENGINE/PRESET", an engine's own preset by name; `set` its values by ParamDef name, `colour` COLOUR's
     voices         most it takes from the shared pool (the kit's sum at most the pool)
-and, optional, `fx`: the effects it lands with, {effect: {knob: value}} for DELAY, REVERB, COMP and SLOTS by the names in app/FxParams.cpp.
+and, optional, `starter_sounds`: the Starters were written for its first so many sounds. The ones after them are for a song that is
+given the kit: a lane a Starter plays there is silent without its card kit, whatever sound the kit has. And `fx`: the effects it lands with, {effect: {knob: value}} for DELAY, REVERB, COMP and SLOTS by the names in app/FxParams.cpp.
 A value is in the knob's own unit (ms, Hz, s, dB, %), a list's by its word; DELAY and REVERB take MODEL and CHARACTER (a model with stops:
 the stop's word). A knob it leaves out has its default. A MODEL without a CHARACTER takes the model's own default.
 A sound whose role follows the key or the chord (tom, bass, chord, lead, pad) has its TUNE on a C (a multiple of 120 tenths; 600 plays the
@@ -24,7 +25,7 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        the set's level by it. starter_level_test and tools/card_kits.py check it and say what they measure
     world_a, world_b   a world's name (design T9) or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A up
     kit, card_kit      the factory kit it plays, by id; and, optional, a card kit (content/kits/card.json) by name, played instead when the card has
-                       it. The two have the same roles in lane order. Lanes only the card's kit has are silent without it
+                       it. The two have the same roles in lane order. Lanes past the kit's `starter_sounds` are silent without the card's
     bars               the Ground's length, 1..4 (a lane holds 64 steps)
     key, scale         the key's note (app/Theory.h kNoteNames, sharps) and a kScales name: the project's, when the Starter starts one (H06)
     progression        {chords, rate, stack, spread, wander}: up to 8 degrees as numerals I..VII (case is ignored: the scale gives each
@@ -324,8 +325,10 @@ def check_kits(kits, fw):
             errs.append("%s: poles names its pair from %s (design 16.11), or none" % (tag, ", ".join(POLES)))
         errs += ["%s: %s" % (tag, e) for e in fx_sets(k.get("fx", {}), fw)[1]]
         sounds = k.get("sounds")
-        if not isinstance(sounds, list) or not 1 <= len(sounds) <= LANES:
-            errs.append("%s: sounds is a list of 1..%d" % (tag, LANES)); continue
+        if not isinstance(sounds, list) or len(sounds) != LANES:
+            errs.append("%s: a kit has %d sounds, one for every lane of the song it is given to" % (tag, LANES)); continue
+        if "starter_sounds" in k:
+            in_range(tag, "starter_sounds", k["starter_sounds"], (1, len(sounds)), errs)
         voices = 0
         for i, snd in enumerate(sounds):
             st = "%s sound %d" % (tag, i + 1)
@@ -380,9 +383,14 @@ def card_kit(brief, errs=None, tag=""):
     return k
 
 
+def written(kit):
+    """The kit's sounds the Starters were written for, lane 1 first."""
+    return (kit.get("sounds") or [])[:kit.get("starter_sounds", LANES)]
+
+
 def roles_of(kit, card):
     """The role of each lane: the factory kit's sounds, then the ones only the card's kit has."""
-    own = [s.get("role") for s in kit.get("sounds") or []]
+    own = [s.get("role") for s in written(kit)]
     return own + [s.get("role") for s in card["sounds"]][len(own):] if card else own
 
 
@@ -588,7 +596,7 @@ def check(deck, kits, fw):
             errs.append("%s: lanes is a list of 1..%d" % (tag, LANES)); continue
         card = card_kit(b, errs, tag)
         roles = roles_of(kit, card)
-        if card and [s.get("role") for s in kit["sounds"]][:len(card["sounds"])] != roles[:len(kit["sounds"])]:
+        if card and [s.get("role") for s in card["sounds"]][:len(written(kit))] != roles[:len(card["sounds"])][:len(written(kit))]:
             errs.append("%s: card kit %s has other roles than kit %s, which plays without the card" % (tag, card["name"], kit["id"]))
         if len(lanes) > len(roles):
             errs.append("%s: %d lanes, but its kit has %d sounds (lane i plays sound i)" % (tag, len(lanes), len(roles)))
@@ -613,7 +621,7 @@ def cstr(t):
 
 def lane_row(b, kit, i, ln, notes, fw):
     """(the StarterLane of lane `i` (0-based) playing `ln` of a brief, its comment); its notes go on `notes`."""
-    snd = kit["sounds"][i] if i < len(kit["sounds"]) else {"role": roles_of(kit, card_kit(b))[i], "sound": "%s's own" % b["card_kit"]}   # (silent without the card)
+    snd = written(kit)[i] if i < len(written(kit)) else {"role": roles_of(kit, card_kit(b))[i], "sound": "%s's own" % b["card_kit"]}   # (silent without the card)
     note0 = len(notes)
     notes.extend(ln.get("notes", []))
     role, autof = fw["roles"][snd["role"]]
@@ -722,7 +730,7 @@ def kit_table(kits, fw):
         fx_rows, _ = fx_sets(k.get("fx", {}), fw)
         if fx_rows:
             fx.append(", ".join("{%s, %d, %d}" % (FX_VIEWS[e][0], i, v) for e, i, v in fx_rows) + ",   // %s" % k["name"])
-        defs.append("    {%d, %s, %d, %d, %d, %d, %d},   // %s %s" % (k["id"], cstr(k["name"]), sound0, nfx, len(k["sounds"]), len(fx_rows), KIT_GROUPS.index(k["group"]), k["group"], k["poles"]))
+        defs.append("    {%d, %s, %d, %d, %d, %d, %d, %d},   // %s %s" % (k["id"], cstr(k["name"]), sound0, nfx, len(k["sounds"]), len(written(k)), len(fx_rows), KIT_GROUPS.index(k["group"]), k["group"], k["poles"]))
         nfx += len(fx_rows)
     out = ["// Generated by tools/starters.py gen from content/kits/factory.json: never edit by hand (tools/starters.py check fails when they",
            "// drift). The factory kits (app/FactoryKits.h): one sound world per Starter.",
@@ -766,7 +774,8 @@ def self_test(deck, kits, fw):
         "an unknown effect model": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"REVERB": {"MODEL": "CAVE"}}),
         "one slot": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"SLOTS": {"SLOT A": "CHORUS"}}),
         "no such kit": lambda d, k: brief(d, "S01").__setitem__("kit", 99),
-        "more lanes than sounds": lambda d, k: (brief(d, "S09").pop("card_kit"), kit_by_id(k, 9).__setitem__("sounds", kit_by_id(k, 9)["sounds"][:2])),
+        "more lanes than sounds": lambda d, k: (brief(d, "S09").pop("card_kit"), kit_by_id(k, 9).__setitem__("starter_sounds", 2)),
+        "a kit with an empty lane": lambda d, k: kit_by_id(k, 9)["sounds"].pop(),
         "a sound field on a lane": lambda d, k: lane(d, "S01", 0).__setitem__("sound", "Drum/KICK"),
         "bad hit": lambda d, k: lane(d, "S01", 0).__setitem__("hits", "x..q"),
         "a hold after a rest": lambda d, k: lane(d, "S01", 0).__setitem__("hits", "x._."),

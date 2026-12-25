@@ -62,8 +62,9 @@ class BrowseMode final : public ModeController {
     int item(int row) const;              // preset or sample index of a row (-1: none)
     bool sounds() const;                  // the list is synth sounds: they have a field, and BRIGHT and LENGTH walk it
     template <class F>
-    void eachSound(F f) const {           // f(row, preset id) down the list of synth sounds: one walk over the presets, not one a row
-        for (int k = 0, row = 0; k < presetCount(); ++k) if (listed(presetIdAt(k))) f(row++, presetIdAt(k));
+    void eachSound(F f) const {           // f(row, app::PresetRow) down the list of synth sounds
+        const SampleRows& r = rows();
+        for (int row = 0; row < r.count(); ++row) f(row, presetRowAt(r.at(row)));
     }
     static constexpr int kHeard = 5;
     int heard(int k) const { return k < heardN_ ? heard_[k] : -1; }   // the sounds played on trial since SOUNDS opened, the newest first (preset ids; -1: none)
@@ -98,20 +99,19 @@ class BrowseMode final : public ModeController {
     void groupStep(int dir);
     const KitBank* bank() const;
     UnitId engineFilter() const;          // kNoUnit: ALL
-    bool listed(int id) const;            // preset `id` passes ENGINE and ROLE
     bool any(int cat) const;              // the list has something in that category: ENGINE a preset of that role, or the folder a sample of ROLE
-    const SampleRows& rows() const;       // a sampler lane's list: the samples of this folder and ROLE
+    const SampleRows& rows() const;       // the list on show: a synth lane's presets of this ENGINE and ROLE, by their place (Params.h), a sampler lane's samples of this folder and ROLE
     int sampleRow(int i) const;           // sample `i`'s row in the list on show (0: not in it)
 
     Panel& p_;
     int16_t heard_[kHeard] = {};
     uint8_t heardN_ = 0;
     uint32_t heardAt_ = 0;
-    mutable NearField field_;             // of this ENGINE, ROLE and number of presets (fieldOf_: none yet), so it holds still while the page is open
+    mutable NearField field_;             // of this ENGINE and ROLE and these presets (fieldOf_: none yet), so it holds still while the page is open
     mutable int fieldOf_[3] = {-1, -1, -1};   // count-ok: those three
-    mutable SampleRows rows_;             // of this folder, ROLE and number of samples (rowsOf_: none yet): a picture asks for a row hundreds of times
-    mutable int rowsOf_[3] = {-1, -1, -1};    // count-ok: those three
-    mutable uint64_t rowsCats_ = 0;       // the folders with a sample of that ROLE, a bit each
+    mutable SampleRows rows_;             // of rowsOf_ (none yet): a picture asks for a row hundreds of times
+    mutable int rowsOf_[4] = {-1, -1, -1, -1};    // count-ok: a sampler lane's or not, the category, the ENGINE or ROLE beside it, and which samples or presets there are
+    mutable uint64_t rowsCats_ = 0;       // the categories with something in them, a bit each (a synth lane's 0: a sound of no role, in ALL alone)
     bool smp_ = false;                    // the part type the category was picked for
     int cat_ = 0, idx_ = 0;
     int eng_ = 0;                         // ENGINE: 0 ALL, then presetEngineAt(eng_ - 1)

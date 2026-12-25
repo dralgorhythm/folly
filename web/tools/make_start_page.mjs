@@ -123,7 +123,7 @@ for (const [n, [, , c]] of Object.entries(words.lessons)) if (c && !chapters.has
 const lesson = (n) => {
   const script = read(`web/film/${n}.film`), [title, says, chapter] = words.lessons[n] ?? [script.match(/^title (.+)$/m)[1], ""];
   const shot = there(`film/${n}.json`) && there(`film/${n}.mp4`) ? JSON.parse(fs.readFileSync(path.join(WWW, `film/${n}.json`), "utf8")) : null;
-  const list = shot ? shot.steps : [...script.matchAll(/^say (.+)$/gm)].map((m) => [0, m[1]]), pic = film(n, `Watch: ${title}`, shot ? clock(shot.seconds) : "");
+  const list = shot ? shot.steps : [...script.matchAll(/^say (.+)$/gm)].map((m) => [0, m[1].replace(/[[\]]/g, "")]), pic = film(n, `Watch: ${title}`, shot ? clock(shot.seconds) : "");
   return `<article id="${n}" class="les${shot ? "" : " open"}">${pic}<div><h3>${title}</h3><p>${says}</p></div><ol>${list.map(([t, s]) => `<li data-t="${t}">${steps(s)}</li>`).join("")}</ol>${chapter ? `<p class="far"><a href="manual.html#${chapter}">In the manual</a></p>` : ""}</article>`;
 };
 

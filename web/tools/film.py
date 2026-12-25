@@ -6,18 +6,31 @@ smaller. They are not in git: the release makes them, so they always show the
 instrument it ships. The start page (web/tools/make_start_page.mjs) uses those it finds.
 
     python3 web/tools/film.py [NAME ...]     film them all, or these (needs ffmpeg)
-    python3 web/tools/film.py --check        play every script and film nothing: does each still work? (ctest: films)
+    python3 web/tools/film.py --check        play every script and film nothing: does each still work, and is its lesson as it was written? (ctest: films)
+    python3 web/tools/film.py --lessons      write the lessons that are played along with on the panel's page (LESSONS), from the same scripts
     --tool PATH                              the filming tool, if it is not tests/build/film_lessons"""
-import concurrent.futures, json, os, subprocess, sys, tempfile
+import concurrent.futures, json, os, pathlib, subprocess, sys, tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 DATA, SCRIPTS, OUT = f"{ROOT}/web/www/data", f"{ROOT}/web/film", f"{ROOT}/web/www/film"
+LESSONS = {"play-it": f"{ROOT}/web/www/lesson-play-it.json"}   # in git: the page needs them, and the panel's page is there without films (web/www/app-lesson.js)
 STILL = 0.6   # how far in the picture is taken: every lesson and world is in full swing by then
 
 
-def check(tool, name):
-    r = subprocess.run([tool, DATA, f"{SCRIPTS}/{name}.film"], capture_output=True, text=True)
-    return "" if r.returncode == 0 else r.stderr.strip() or f"stopped with {r.returncode}"
+def check(tool, name, write=False):
+    lesson = LESSONS.get(name)
+    r = subprocess.run([tool, DATA, f"{SCRIPTS}/{name}.film", *(["--lesson"] if lesson else [])], capture_output=True, text=True)
+    if r.returncode:
+        return r.stderr.strip() or f"stopped with {r.returncode}"
+    if write:
+        pathlib.Path(lesson).write_text(r.stdout, encoding="utf-8")
+    elif lesson and pathlib.Path(lesson).read_text(encoding="utf-8") != r.stdout:
+        return f"{os.path.relpath(lesson, ROOT)} is not what the script does now: python3 web/tools/film.py --lessons"
+    return ""
+
+
+def teach(tool, name):
+    return check(tool, name, True)
 
 
 def film(tool, name):
@@ -58,17 +71,17 @@ def main(args):
         at = args.index("--tool")
         tool = args[at + 1]
         del args[at:at + 2]
-    checking = "--check" in args
-    names = [a for a in args if a != "--check"] or sorted(f[:-5] for f in os.listdir(SCRIPTS) if f.endswith(".film"))
+    checking, lessons = "--check" in args, "--lessons" in args
+    names = [a for a in args if not a.startswith("--")] or sorted(LESSONS if lessons else (f[:-5] for f in os.listdir(SCRIPTS) if f.endswith(".film")))
     if not os.path.exists(tool):
         sys.exit(f"FAILED: no {tool}: ninja -C tests/build film_lessons")
     subprocess.run([sys.executable, f"{ROOT}/web/tools/make_data.py"], check=True, stdout=subprocess.DEVNULL)   # the sounds, as the page has them
     os.makedirs(OUT, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
-        wrong = {n: w for n, w in zip(names, pool.map(lambda n: (check if checking else record if n.startswith("sound-") else film)(tool, n), names)) if w}
+        wrong = {n: w for n, w in zip(names, pool.map(lambda n: (check if checking else teach if lessons else record if n.startswith("sound-") else film)(tool, n), names)) if w}
     for n, w in wrong.items():
         print(f"FAILED: web/film/{n}.film: {w}")
-    print(f"films: {len(names) - len(wrong)} of {len(names)} {'still work' if checking else 'made in web/www/film'}")
+    print(f"films: {len(names) - len(wrong)} of {len(names)} {'still work' if checking else 'written as lessons' if lessons else 'made in web/www/film'}")
     return bool(wrong)
 
 

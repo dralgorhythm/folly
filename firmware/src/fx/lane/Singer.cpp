@@ -171,7 +171,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     s.high = high; s.dc = dc; s.tilt = tilt; s.voice = voice; s.last[0] = lastL; s.last[1] = lastR; s.noise = noise;
     return pk + 0.0f * (s.f[0].s1 + s.f[1].s1 + s.f[2].s1 + s.high + s.dc + s.tilt + s.match.in + s.match.out);
 }
-float cost(const int16_t*) { return 1.36f; }
+float cost(const int16_t*) { return 1.36f; }   // 1.13 counted, times what card K17 timed the loop before it over its count (estimated: K18 times this one)
 void place(void* p, const Place& at) {
     State& s = *(State*)p;
     if (memcmp(s.notes, at.notes, sizeof s.notes)) { memcpy(s.notes, at.notes, sizeof s.notes); tune(s); }

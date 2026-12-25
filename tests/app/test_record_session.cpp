@@ -96,6 +96,7 @@ static void keepTests() {
     ok(!r.keep(n) && sv.keeps == 0, "no finished take: nothing to keep");
     sv.st.state = REC_DONE;
     ok(r.keep(n) && n == 7 && sv.keeps == 1, "a finished take is kept, as the sample Services made of it");
+    ok(r.status().state == REC_IDLE, "and no take is open any more, with nobody polling: the song is kept again (#1870)");
     sv.st.state = REC_DONE;
     sv.keepResult = -1;
     ok(r.keep(n) && n == -1, "a take that could not be kept says -1");
@@ -132,6 +133,7 @@ static void discardTests() {
     ok(!r.discard() && sv.discards == 0, "CLEAR on a running take does nothing");
     sv.st.state = REC_DONE;
     ok(r.discard() && sv.discards == 1, "CLEAR drops a finished take");
+    ok(r.status().state == REC_IDLE, "and no take is open any more");
     sv.st.state = REC_DONE;
     r.key(0);                    // asks
     ok(r.discard(), "drop");
