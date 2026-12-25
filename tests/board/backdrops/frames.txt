@@ -22,7 +22,7 @@ iceship 5d15270a
 iceship_cast b4ddf653
 lavender 4b29f032
 lavender_cast a852ef1b
-loom d9a29fec
+loom 657b3e3f
 loom_cast 25e97440
 metal 03c7b447
 metal_cast f84b0bad
@@ -37,10 +37,10 @@ owls_cast ef7c7964
 prism 968aecb8
 prism_cast a24066ba
 ricehill 564babe0
-ringing 029153ce
+ringing e633839c
 sampler 0c0d4ae3
 sampler_cast d7770cc7
-sandpile 96879079
+sandpile 180b2868
 sill d35f059a
 sill_cast c8397f22
 string 4130d131
@@ -49,7 +49,7 @@ sunfield 0fa88d14
 sunfield_cast ec192429
 theatre 1bfea23a
 tombola 303b6c31
-traffic a8e7b821
+traffic a97fec23
 transport 73bb0678
 transport_cast 445380fc
 television 3a6b10bc

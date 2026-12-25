@@ -148,7 +148,7 @@ void moon(gfx::Canvas& c, uint16_t cycle) {
                 hi[k][ax * A::kPx + d] = (int16_t)(kMoonY - kMoonR + runs[k][1] * A::kPx);
             }
     }
-    c.columns(kMoonX - kMoonR, lo[0], hi[0], pick, N, 0x2c3854, 0x2c3854);
+    c.columns(kMoonX - kMoonR, lo[0], hi[0], pick, N, 0x485678, 0x485678);
     c.columns(kMoonX - kMoonR, lo[1], hi[1], pick, N, 0xf2ecd2, 0xf2ecd2);
     c.columns(kMoonX - kMoonR, lo[2], hi[2], pick, N, 0xf2ecd2, 0xf2ecd2);
 }
@@ -157,6 +157,7 @@ void moon(gfx::Canvas& c, uint16_t cycle) {
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const State& s = *static_cast<const State*>(in.st);
     const int n = s.n > cap::kWorldChannels ? cap::kWorldChannels : s.n;   // a copy: clamp what we index with
+    const int awake = in.rest < kRestTicks ? kRestTicks - in.rest : 0;   // after STOP the last flash dies down, and the glows with it
     (void)a;   // the scene is laid out on the full screen, as its backdrop is
     moon(c, in.cycle);
     if (in.knobs[kCoupling] > 20) {   // the threads: bright while the swarm is pulling together
@@ -181,8 +182,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     for (int i = 0; i < n; ++i) {
         int x, y;
         whereIs(s, i, x, y);
-        const int flash = s.lastFlash[i] < kFlashTicks ? kFlashSteps - (int)(s.lastFlash[i] * kFlashSteps / kFlashTicks) : 0;
-        const int swell = (int)(s.phase[i] >> 24) * kSwellSteps >> 8;
+        const int since = s.lastFlash[i] + in.rest, flash = since < (int)kFlashTicks ? kFlashSteps - since * kFlashSteps / (int)kFlashTicks : 0;
+        const int swell = ((int)(s.phase[i] >> 24) * kSwellSteps >> 8) * awake / kRestTicks;
         cluster(c, i, x, y, swell, flash, in.lane[i]);
         if (flash) reflect(c, x, y, 256 * flash / kFlashSteps, in.lane[i]);
         else if (swell * 4 >= 3 * kSwellSteps) reflect(c, x, y, 64, 0);
