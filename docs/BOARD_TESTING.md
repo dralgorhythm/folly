@@ -114,28 +114,16 @@ Limits for every card since K9:
 | views | `frame_us_max` under 33,000 (30 pictures a second), working the picture out (`list_us`, a mean) counted in from K12 on. A picture that takes longer goes out over several (another World's backdrop, a knob that recolours a scene); `whole_us_max` is how long until all of it is there: 75,000 to 99,000 in WORLD CHOOSER as one picture on K10, longer while a knob keeps turning |
 | memory | `burst=2 pipe=2` and `burst=1 pipe=2`: `errors=0`, `refresh_error=0` |
 
-**K11** (table `kK11`): one build, or up to four when options wait for an A/B. By hand first, then K9's loads and parts, the five songs, the views and the worlds, and three laps of the demo.
-0 late blocks everywhere.
+**How a card is put together.** The first build has what is new and plays every run. Each later build is there for one question, plays only the runs that answer it, and is held against
+another build of the same commit run by run, by its name. Last comes a release, `Drumboy_Pro_Fw_PLAY.bin`, to play on: the session's log is then `NEMDIAG_CARD.TXT`, and `NEMDIAG.TXT` is the
+release's own. A build that is left off the card is passed over. The card needs the pictures and kits of every staged place in the build (`tools/make_sd_content.py -h`).
+A run's `input` line has `pass_ms_max_playing` and `pass_ms_max_stopped`, the longest pass of the main loop: a key can wait that long. In a part, `slots_units_x100` less that of `NO SLOTS`
+is what a lane's effects cost. `busy_us_max` may reach 6,000. The cards K0 to K15 have been played: the log has what they said, `board/Session.cpp` their runs.
 
-**K12** (table `kK12` in `firmware/src/board/Session.cpp`): three builds of one commit, handed over as on K11, but each later build plays only what its question needs, about 75 minutes
-in all. K12 plays by hand, then the dearest mixes, the songs, the changes, the two heaviest Starters without the governor and with it (`vending`, `mirror`: the split by lane and effect is that song's alone), a lane's own effects (`slots`, #1239: 14 parts of 12 s, one effect at a time and then on up to ten lanes; a part's `slots_units_x100` less that of `NO SLOTS` is what they cost, and `load_avg` says the same of the whole block) and the pages; `K12B` is `DBOY_AHEAD_LOAD` (`twelve effects gov`: the three densest Starters with twelve effects, #1427) and `K12C` is `DBOY_FILL_LOAD` (frames a second in each part).
-The panel run from SDRAM is judged by its own numbers in `moves` and beside K11A. Last the card installs a release, `Drumboy_Pro_Fw_PLAY.bin`, to play on: the session's log is then `NEMDIAG_CARD.TXT`, and `NEMDIAG.TXT` is the release's own. A later build is compared with K12, run by run by its name. Limits as K9's, and 0 late blocks everywhere but in `K12C`.
-
-**K13** (tables `kK13`, `kK13C`, `kK13D`): up to four builds of one commit, then the release, handed over as on K12. `K13` is `DBOY_PACKED_SOUND`, by hand first; `K13B` is main as it is and plays the same runs, so each option is held against
-it, run by run by its name; `K13C` is `DBOY_PLATE_FETCH` with the run `reverbs` alone (PLATE, ROOM and CLOUD on the full mix, a stop over PLATE's tail, SIZE turned, MODEL changed); `K13D` is `DBOY_PACKED_PANEL` with the mixes, `moves` and `views`.
-`hands gov` plays the four densest Starters with two knobs turned fast, then with TEMP's knobs thrown and let go. A run's `input` line has `pass_ms_max_playing` and `pass_ms_max_stopped`, the longest pass of the main loop: a key can wait that long, and one tapped inside it while the song is stopped goes unheard (#1626). `every knob gov` moves every knob of the synth lanes in one block, on MODAL: the block the kernel `stress.retune` counts. A build that is left off the card is passed over. Limits as K9's, and 0 late blocks everywhere; what each option may cost is in its file in `docs/board_checks/`.
-
-**K14** (table `kK14`, #1674): three builds of one commit, a short fourth, then the release. `K14` has everything new switched on (`DBOY_SMALL_SOUND`, `DBOY_FINDS`, `DBOY_KNOCK`, `DBOY_BAD_LINE`, `DBOY_ICE`, `DBOY_COMB`, `DBOY_BOW`, `DBOY_RIDE`) and is played by hand first; it alone
-has the runs `new effects gov` (BAD LINE and ICE on one lane and on three of VENDING MACHINE and MIRROR BALL), `new pages gov` (the knock's page and FINDS open while VENDING MACHINE plays), `new world gov` (SWITCHYARD's depot in VENDING MACHINE and RUSH HOUR, every lane with steps riding it, then its knobs turned) and `new engine gov` (every synth lane of the full mix on STRING's PIPE, then on BOW's CELLO, REED and FLUTE, then its Starter FERRY REEL). `K14B` is `DBOY_SMALL_SOUND` alone and `K14C` is main as it is, with the same runs: the two give that option's price, and K14 against K14B says what the new pages and effects cost while nobody uses them.
-`K14D` is `DBOY_SDRAM_BL1` with the full mix and `all at once`, held against K14C. The card needs the pictures of every new place (`make_sd_content.py --knock --finds --ride --bow`). In the run by hand FINDS.TXT is written as in a release; a knock left on the card is not read back in any session. Limits as K13's.
-
-**K15** (table `kK15`, #1680): `K15` has everything new switched on (`DBOY_HOUSE`, `DBOY_BAD_LINE`, `DBOY_ICE`, `DBOY_COMB`, `DBOY_BOW`, `DBOY_RIDE`, `DBOY_SDRAM_BL1`, those that are not on in main by then). Its run by hand is skipped (`K15 next=1` in NEMRUN.TXT): nothing waits for it. Its `new pages gov` also looks at STEP on RUSH HOUR, lane by lane and with its knobs turned.
-`K15B` is main with nothing staged, `K15C` the last commit before the sound's code was compiled for size (#1709). Both play the ten runs in which that was dear on K14 and nothing else, so B against C is its price; then the release. Limits as K14's, but `busy_us_max` up to 6,000 with `DBOY_AHEAD_LOAD`.
-
-**K16** (table `kK16`, #1776): what a player gets, then `K16B`, the same commit with `DBOY_SOUND_IN_SRAM`, LAMP and CREASE on seven of its runs (the two give its price, peaks first), then the release. In K16: The dearest scenes and the songs, then `hands 0 to 9` up to `hands 50 to 59`: an hour of hands at random
+**K16** (table `kK16`, #1776): what a player gets, then `K16B`, the same commit with `DBOY_SOUND_IN_SRAM`, LAMP and CREASE on seven of its runs (the two give its price, peaks first), then the release. In K16: the dearest scenes and the songs, then `hands 0 to 9` up to `hands 50 to 59`: an hour of hands at random
 (`board/RandomHands.h`: keys, knobs, TEMP, FILL, throws, STEP, a World's doors, songs loaded and saved while they play, takes, the knock, FINDS, UNDO), a minute a part. They play on a kept song
 in a folder of their own, `_HANDS` on the card, so the player's songs stay as they are. A part's name is its seed: `HANDS 23` does the same on a host (`session_views_test`).
-Limits: 0 late blocks, no crash, no run skipped, `keep_pass_ms_max` as on K15.
+Limits: 0 late blocks, no crash, no run skipped.
 
 ### Staged changes (A/B builds)
 
