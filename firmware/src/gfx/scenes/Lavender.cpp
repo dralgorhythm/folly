@@ -11,7 +11,7 @@ constexpr int kAcross = kWidth / kPx, kHorizon = 98, kFront = 148;   // the fiel
 constexpr int kNotches = 3;                                          // what six stages make
 constexpr float kApart = 1.9f, kReach = 1.6f;                        // octaves: from one of them to the next, and a whole DEPTH's way from CENTRE
 
-struct Glide { float wind, depth, centre, feedback, width, corner, wet, turn, told, tall[Heard::kSpan / 4]; float shade[2]; uint32_t ranMs, pictures; };   // turn: where the sweep is, in cycles; told: what the effect last said of it, -1..1; shade: the way the clouds had gone when their shade was last moved, the middle one's and the others'
+struct Glide { float wind, depth, centre, feedback, width, corner, wet, turn, told, tall[Heard::kSpan / 4]; float shade[2]; uint32_t ranMs, pictures; };   // count-ok: the middle cloud's and the others'. turn: where the sweep is, in cycles; told: what the effect last said of it, -1..1; shade: the way the clouds had gone when their shade was last moved
 Glide gGlide;
 Backdrop gBud;   // the field in bud
 
