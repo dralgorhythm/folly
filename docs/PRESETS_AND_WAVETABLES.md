@@ -19,7 +19,7 @@ A preset's number is its **id**. It never changes meaning, projects store it, an
 | 32001-32024 | `content/engines` | `tools/engine_presets.py` from `presets.json` | BOW's |
 | 32025-32048 | `content/engines` | `tools/engine_presets.py` | sounds for the empty places of the shelf (short dark percussion and chords, short bright leads), none on PRISM |
 | 32049-32599 | none yet | | the factory's second range: every new preset, once the rows above are full |
-| 32600-32767 | never main's | `presets.json` in a build that is not main's | kept for a fork, or a pack that still waits for its numbers: `tools/engine_presets.py check` takes them there and refuses them in a pull request to main |
+| 32600-32767 | never main's | `presets.json` in a build that is not main's | kept for a fork, or a pack that still waits for its numbers: `tools/engine_presets.py check` takes them there, and a pull request to main is refused while it holds one (`core_id_lists`) |
 | 32768-65534 | none | | kept for a third range. Today's firmware reads one as no preset |
 
 **A number never changes meaning, and is never used twice**: a song stores it. `presetOwner` (`app/PresetFile.h`) and `owner` (`tools/prs.py`) say whose a number is, and

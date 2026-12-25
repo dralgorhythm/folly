@@ -44,8 +44,11 @@ A song stores the number of each thing it uses, so a number never changes meanin
 | Cards and Starters (`content/deck/cards.json`) | the next one: a card's number is its place in the deck | none yet; 10000 to 10999 once the deck can hold them |
 
 **While your work is not on main, take any number from the last column.** Pick one at random, so that two people seldom pick the same. That goes for a fork you keep and for a branch you mean
-to send us. Every check passes with it on your machine and in your fork. A pull request to main is refused while it holds one (`core_id_lists`, `tools/engine_presets.py check`): ask for main's numbers
-in the pull request, and a maintainer gives you the next free ones.
+to send us. Every check passes with it on your machine and in your fork. A pull request to main is refused while it holds one (`core_id_lists`): ask for main's numbers
+in the pull request, and a maintainer gives you the next free ones. Once your unit is on main, your build takes main's number for it: the check lets a name move from a kept number
+to one of main's, and no other way.
+
+CI tells main from a build of your own by whether the repository is a GitHub fork. A copy pushed afresh to a new repository is taken for main there, and its CI refuses a kept number: make it a fork.
 
 **What a kept number costs.** A song saved with it holds that number. A build without your unit opens the song, keeps the unit's settings and plays without it. When your work is merged it has
 main's number, and a song saved with the old one does not follow: there is no table of old numbers. Choose the unit again in the songs you want to keep. A preset costs less: a song holds its sounds whole, so only the sound's name is lost.

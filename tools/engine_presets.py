@@ -187,6 +187,9 @@ def key_shift(sample):
 def check_data(data, engs, colour, main=None):
     errs, ids, names, points = [], set(), set(), movers.points()
     main = id_ranges.for_main() if main is None else main
+    for lo, hi in ID_BLOCKS:
+        if lo <= ID_KEPT[1] and hi >= ID_KEPT[0]:
+            errs.append("ID_BLOCKS %d..%d reaches into %d..%d, which is never main's (tools/id_ranges.py)" % ((lo, hi) + ID_KEPT))
     for s in data.get("presets", []):
         tag = "preset %s %r" % (s.get("id"), s.get("name"))
         for k in set(s) - KEYS:
