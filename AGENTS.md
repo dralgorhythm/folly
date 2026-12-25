@@ -53,6 +53,7 @@ branches, tests, staging, merges and audits.
 | Hardware facts and the rules for touching them | `docs/HARDWARE_AUDIT.md` |
 | The board: proving something, bringing it up. A release, its licences | `docs/BOARD_TESTING.md`, `docs/BRINGUP.md`; `docs/RELEASE.md`, `docs/RELEASE_LICENSING.md` |
 | How we audit, and what counts as a finding | `docs/AUDIT.md` |
+| How a scene is lit and moves, which places are neighbours; how a person is drawn | `docs/PLACES.md`; `docs/PEOPLE.md` |
 | Every key, knob and page (generated) | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md` |
 | Card files, presets, wavetables | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md` |
 | Why a feature behaves as it does | `docs/TRACKER.md`, `docs/SAMPLE_BROWSER.md`, `docs/RECORDING.md`, `docs/SLICES.md`, `docs/LOOPS.md`, `docs/EXPORT.md`, `docs/MIDI.md` |
