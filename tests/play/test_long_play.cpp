@@ -378,6 +378,7 @@ struct Player {
         if (gLateAllocs != late) { fail("memory taken to draw"); gLateAllocs = late; }
     }
     void check() {
+        if (const int s = ui->loadedSlot(); s >= kCardSlots || (s < kDemoRow && s != kNoSlot)) fail("the song is from a row there is not: " + std::to_string(s));
         static Project now;
         now = *pj;
         if (tp->songKit.on) putKitPart(now, *tp->songKit.home);   // (the song's kit is on: the player's own sounds are what a save writes, and what the locks are for)

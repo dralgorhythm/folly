@@ -1957,8 +1957,10 @@ void Ui::cardNews(Toast why) {
 }
 
 void Ui::startedOn(const WorkPlace& at) {
-    if (at.slot >= 0) cardSlots_.refresh(at.slot);
-    undo_.beside.slot = at.slot >= 0 && !cardSlots_.has(at.slot) ? kNoSlot : at.slot;
+    static_assert(kCardSlots <= INT8_MAX, "Beside::slot holds every one");
+    const bool row = at.slot >= kDemoRow && at.slot < kCardSlots;   // (the file may be damaged)
+    if (row && at.slot >= 0) cardSlots_.refresh(at.slot);
+    undo_.beside.slot = !row || (at.slot >= 0 && !cardSlots_.has(at.slot)) ? kNoSlot : at.slot;
     if (at.slot < 0 && at.slot >= kDemoRow)   // one of the firmware's own: an update may have moved its row, and its name stays
         for (int row = kDemoRow; row < 0; ++row) if (!strcmp(factoryProjectName(row - kDemoRow), pj_.name)) undo_.beside.slot = row;
     markSaved();
