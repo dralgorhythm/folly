@@ -28,5 +28,7 @@ constexpr UnitId Sill = 56;       // RESONATOR, and its cast
 constexpr UnitId Wharf = 60;      // BAD LINE, and its cast (staged, as IceShip)
 constexpr UnitId IceShip = 61;    // ICE, and its cast
 constexpr UnitId House = 64;      // STEP as a house (gfx/pages/House.cpp); 62 is a world, 63 an engine. Tiny is on the Loom's sheet
+constexpr UnitId LampRoom = 68;   // LAMP; 65 to 67 are the effects' own, and 69 is kept for SINGER's (staged)
+constexpr UnitId FoldCliff = 70;  // CREASE (staged)
 }  // namespace unit
 }  // namespace core

@@ -37,9 +37,9 @@ struct Place {
     size_t used = 0;
     bool alone = false;   // its scene keeps things of its own where Heard does
     bool hat = false;   // what plays is quiet and all of it high, as a hat is, and not a loud wide note
-    Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d) : draw(std::move(d)), key(k) {
+    Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d, bool staged = false) : draw(std::move(d)), key(k) {
         const std::string here = __FILE__;
-        std::ifstream in(here.substr(0, here.rfind('/')) + "/../board/backdrops/" + name + ".nbd", std::ios::binary);
+        std::ifstream in(here.substr(0, here.rfind('/')) + (staged ? "/../../content/art/" : "/../board/backdrops/") + name + ".nbd", std::ios::binary);
         file.assign(std::istreambuf_iterator<char>(in), {});
         CHECK(Backdrop::parse(file.data(), file.size(), still), "%s: the picture is there", name);
         moves.runMs = 1000;
@@ -344,6 +344,36 @@ int main() {
         turnAll(p, {{"DISTANCE", &c.far, 0.0f, 1.0f}, {"BEND", &c.bend, 0.0f, 1.0f}, {"ECHO", &c.echo, 0.0f, 1.0f}, {"SHORE", &c.shore, 0.0f, 1.0f}, {"ICE-WIDTH", &c.width, 0.0f, 1.0f},
                     {"KEEP LOW", &c.keepLow, 0.0f, 1.0f}, {"ICE-WET", &c.wet, 0.0f, 1.0f}});
         CHECK(p.used < 24u * 1024u, "ICE leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
+    {
+        scenes::Crease c;
+        c.now = 0.8f;
+        Place p("foldcliff", 11, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::foldCliff(cv, 0xd85c70, h.opened(), h.dtMs(), c, m); }, true);
+        turnAll(p, {{"FOLD", &c.folds, 1.0f, 8.0f}, {"LEAN", &c.lean, -1.0f, 1.0f}, {"EDGE", &c.edge, 0.0f, 1.0f}, {"CREASE-KEEP LOW", &c.keepLow, 0.0f, 1.0f}, {"CREASE-TONE", &c.tone, 1.0f, 0.0f},
+                    {"CREASE-WET", &c.wet, 0.0f, 1.0f}, {"HALF", &c.half, 0.0f, 1.0f}, {"how folded it is", &c.now, 0.0f, 1.0f}});
+        CHECK(p.used < 8u * 1024u, "CREASE leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
+    {
+        scenes::Lamp c;
+        c.sweep = 0.12f;
+        const Place smithy("forge_cast", 0, nullptr);
+        Place p("lamproom", 12, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::lampRoom(cv, &smithy.still, h.opened(), h.dtMs(), c, m); }, true);
+        turnAll(p, {{"WEIGHT", &c.weight, 0.0f, 1.0f}, {"LAMP-BEND", &c.bend, 0.0f, 1.0f}, {"DEPTH", &c.depth, 0.0f, 1.0f}, {"LAMP-WIDTH", &c.width, 0.0f, 1.0f}, {"LAMP-DRIVE", &c.drive, 0.0f, 1.0f},
+                    {"LOW TURN", &c.low, 0.0f, 1.0f}, {"LAMP-WET", &c.wet, 0.0f, 1.0f}, {"the lens", &c.sweep, 0.0f, 0.98f}});
+        // The sound's sweep stands while the lane sleeps, and is then where it would have been: the lens turns in every picture, and never by a leap
+        c.speed = 1.2f;
+        c.sweep = 0.0f;
+        float went = 0.0f;
+        p.next(true, 30);
+        std::vector<uint16_t> was = p.next(true);
+        for (int n = 0; n < 240; ++n) {
+            went += 0.0396f;
+            if (n % 40 < 24) c.sweep = went - floorf(went);
+            const std::vector<uint16_t> now = p.next(true);
+            CHECK(differs(was, now) > 100, "the lens stands in picture %d", n);
+            was = now;
+        }
+        CHECK(p.used < 8u * 1024u, "LAMP leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
     // a place that stood still while it was uncovered glides to the sound of now, and one that did not is there at once
     for (const bool arrives : {true, false}) {
