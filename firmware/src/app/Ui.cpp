@@ -2905,7 +2905,6 @@ void Ui::tapStep(int idx) {
 // 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
 // WORLD, MIX, FX and COLOUR do all the time, SOURCE while a world plays the lane and the song pages while the song plays; EXCITE's, BODY's and the engine's own COLOUR pages while the lane's last hit plays out in them, however long it is held.
 bool Ui::movesBetweenSteps() const {
-    constexpr uint32_t kPulseMs = 300;       // past the end of a pulse (gfx/scenes/Shapes.h struckFor), so its last frame is drawn
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
@@ -2913,9 +2912,9 @@ bool Ui::movesBetweenSteps() const {
 #if DBOY_HOUSE
     if (m == Mode::Step && !tracker()) return true;             // the light crossing the room
 #endif
-    if (onSong() && songOn()) return true;                      // the light crossing the sheet
+    if (onSong() || m == Mode::Save || (m == Mode::Info && face() == 0)) return true;   // the light crossing the sheet, the record, the chord's bar
     if (m == Mode::ProjectM) return projectMode_.sub() == 0 && rowLoaded(slot());   // its reels
-    if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
+    if (m == Mode::Browse) return true;   // its record, and the ring round the sound on trial
     if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
