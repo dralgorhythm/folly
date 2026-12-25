@@ -18,10 +18,6 @@ add_library(fw_dsp STATIC ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/ReverbC
 target_include_directories(fw_dsp PUBLIC "${FORK_DSP}/include" PRIVATE ${FW}/src)   # src: core/Cold.h
 target_compile_definitions(fw_dsp PUBLIC NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
 
-option(DBOY_BOW "BOW, its presets and its Starter in the browser, as a firmware with the option has them" OFF)
-if(DBOY_BOW)
-    add_compile_definitions(DBOY_BOW=1)
-endif()
 include(${FW}/staged.cmake)
 if(STAGED_INCLUDE)
     include_directories(BEFORE ${STAGED_INCLUDE})

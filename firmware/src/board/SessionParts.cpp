@@ -58,10 +58,11 @@ void playAgain(Panel& p, int) { tap(p.ui, app::Key::Stop); tap(p.ui, app::Key::P
 // ---- moves, on the full mix
 constexpr int kSweep = 60;   // detents one way, then back
 void sweep(Panel& p, int knob, int n) { p.ui.turn(knob, (n / kSweep) % 2 ? -1 : 1); }
-template <int Model> void reverbSize(Panel& p) {   // MIX, send B's page: SIZE is its first knob
+template <int Model> void reverbSize(Panel& p) {   // EFFECT B's page: SIZE is its first knob
     app::setFxModel(p.pj.fx, app::FX_REVERB, Model);
-    page(p, app::Key::Mixer);
-    for (int i = 0; i < app::MixPages::SendB; ++i) tap(p.ui, app::Key::Right);
+    tap(p.ui, app::Key::Lane);
+    shiftTap(p.ui, app::Key::ModK);
+    tap(p.ui, app::Key::Right);
     play(p);
 }
 void sweepFirst(Panel& p, int n) { sweep(p, 0, n); }
@@ -227,6 +228,15 @@ constexpr SlotLoad kSlotLoads[] = {
     {"RESONATOR", 1, 0, {core::unit::LaneResonator}},
     {"BAD LINE", 1, 0, {core::unit::LaneBadLine}},
     {"ICE", 1, 0, {core::unit::LaneIce}},
+#if DBOY_LAMP
+    {"LAMP", 1, 0, {core::unit::LaneLamp}},
+#endif
+#if DBOY_SINGER
+    {"SINGER", 1, 0, {core::unit::LaneSinger}},
+#endif
+#if DBOY_CREASE
+    {"CREASE", 1, 0, {core::unit::LaneCrease}},
+#endif
     {"CHORUS COMB", 1, 2, {core::unit::LaneChorus}},
     {"CRUSH DELAY ROOM", 1, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
     {"CRUSH DELAY ROOM, 2 LANES", 2, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
@@ -481,7 +491,7 @@ bool PartTour::random(app::Ui& ui, app::Transport& tp, uint32_t now) {
         ended_ = false;
         if (++at_ >= kRandomParts) return false;
         snprintf(name_, sizeof(name_), "HANDS %d", first_ + at_);
-        hands_ = RandomHands((uint32_t)(first_ + at_));
+        hands_.begin((uint32_t)(first_ + at_));
         started_ = true;
         from_ = now;
         steps_ = 0;

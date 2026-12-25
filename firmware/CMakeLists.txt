@@ -178,14 +178,14 @@ set_property(SOURCE ${PRE_SRCS} APPEND PROPERTY COMPILE_OPTIONS -ftree-pre)
 
 # Most of what the audio interrupt runs is compiled for size too (47 KB of flash, #1176, card K14). Two things keep it from being dear
 # (tools/board_cost.py; everything at a plain -Os gave 66 KB and cost 13 points of a block with effects on four lanes). The effects whose loops
-# are small functions called for every sample stay at -O2: at -Os they are calls, and ROOM even grows (ICE took 60% more). So do FM's chords and COLOUR with a mover
+# are small functions called for every sample stay at -O2: at -Os they are calls, and ROOM even grows (ICE took 60% more, CREASE 16%). So do FM's chords and COLOUR with a mover
 # on it. The sampler, GRAIN's voice and TAPE are at -O2 because card K14 timed them 13 to 20% dearer than the counts said. And where a voice (BOW, DRUM, METAL,
 # MODAL) or the mix is made of small functions, they are still put inline up to a size.
 set(_small ${_audio_srcs} ${DSP_FX_SRCS})
 foreach(_isr ${DBOY_ISR_APP})
     list(APPEND _small ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
 endforeach()
-list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crush|Delay|Ice|LaneFx|Room)\\.cpp|/(Colour|Duck|Fm|FxAmp|FxDelay|FxPlate|FxSection|FxTape|GampEffect|Grain|Sampler)\\.cpp")
+list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crease|Crush|Delay|Ice|LaneFx|Room)\\.cpp|/(Colour|Duck|Fm|FxAmp|FxDelay|FxPlate|FxSection|FxTape|GampEffect|Grain|Sampler)\\.cpp")
 set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -Os)
 list(FILTER _small INCLUDE REGEX "/(Bow|Drum|EngineLanes|Instrument|Metal|Modal)\\.cpp")
 set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-functions --param=max-inline-insns-size=12)
@@ -259,14 +259,23 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-# BOW, an engine: a string that is bowed, a reed, a flute (engines/Bow.cpp; #1612).
-option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the board, docs/board_checks/bow.md)" OFF)
-if(DBOY_BOW)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BOW=1)
-endif()
 include(${CMAKE_CURRENT_SOURCE_DIR}/staged.cmake)
 if(STAGED_INCLUDE)   # their Starters
     target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
+endif()
+
+# Three more effects a lane can hold (fx/lane/Lamp.cpp, Singer.cpp, Crease.cpp; #1612), each on its own: they wait for a card to prove their room (#1176).
+option(DBOY_LAMP "LAMP, a lane effect: a speaker that turns, in a lighthouse (staged: not timed on the board, docs/board_checks/lamp.md)" OFF)
+if(DBOY_LAMP)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_LAMP=1)
+endif()
+option(DBOY_SINGER "SINGER, a lane effect: the lane talks and voices sing along (staged: not timed on the board, docs/board_checks/singer.md)" OFF)
+if(DBOY_SINGER)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SINGER=1)
+endif()
+option(DBOY_CREASE "CREASE, a lane effect: a wavefolder that moves with every note (staged: not timed on the board, docs/board_checks/crease.md)" OFF)
+if(DBOY_CREASE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CREASE=1)
 endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).

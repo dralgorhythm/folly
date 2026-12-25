@@ -27,7 +27,7 @@ export const worlds = {
 
 export const engines = {
   DRUM: "tone and noise", METAL: "clashing tones", FM: "tone on tone", MODAL: "bars and bells", STRING: "plucked, blown",
-  PRISM: "the big synth", GRAIN: "a crumb cloud", SAMPLER: "any recording",
+  BOW: "drawn, held",  PRISM: "the big synth", GRAIN: "a crumb cloud", SAMPLER: "any recording",
 };
 export const echoes = { DIGITAL: "clean", PINGPONG: "side to side", TAPE: "wears out", LORES: "rougher", REVERSE: "backwards", PITCH: "climbs or falls" };
 export const rooms = { HALL: "large, smooth", PLATE: "dense, bright", ROOM: "small, close", SPRING: "an old amp", CLOUD: "an octave up" };
@@ -38,8 +38,8 @@ export const laneEffects = {
   PHASER: "a slow sweep", STUTTER: "says it again", RESONATOR: "rings in key", "BAD LINE": "drops out", ICE: "cracks far off",
 };
 
-// The pages whose eight knobs are on the page: the screen between them, or none (the names are docs/CONTROLS.md's)
-export const knobs = { COLOUR: "colour", MIX: "mix_demo", "KNOBS HELD": "" };   // (and web/film/page-NAME.film moves it)
+// The pages whose eight knobs are on the page: the screen between them, or none (the names are docs/CONTROLS.md's: a face, or a page and its face)
+export const knobs = { COLOUR: "colour", MIX: "mix_demo", "WHOLE MIX/MIX": "" };   // (and web/film/page-NAME.film moves it)
 
 // Four cards that have a drawing, by the names they carry
 export const cards = {

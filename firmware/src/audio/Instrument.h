@@ -462,6 +462,15 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t throwOn_[cap::kSendSlots] = {};               // what the section has (the audio's)
     bool useFx_ = false;            // this block's parts go through the effects section
     uint32_t struck_ = 0;           // a bit per part with a hit since the last block's glideLevels
+    uint32_t soundAt_[fx::lane::kLaneNotes ? app::kSounds : 1] = {};   // when each lane's last chord started, for tellNote()
+    static constexpr uint32_t kTogether = 1323;   // keys this close are one chord: 30 ms in samples
+    uint32_t heardRun_ = 0;                 // the run (Transport::playGen) the notes told are of
+    bool hearsNotes() const { return fx::lane::kLaneNotes && fx_.lanes().timed(); }
+    app::Follow followOf(int lane, int role) const;
+    void forgetNotes(uint32_t lanes) { if (fx::lane::kLaneNotes) for (int p = 0; p < app::kSounds; ++p) if (((lanes & ~starts_) >> p) & 1u) fx_.forget(p); }   // (one that struck in this block did so after the change)
+    void tellNote(int p, int midi, uint32_t at, uint32_t within);
+    void tellHit(int p, const SampleHit& hit, uint32_t at, uint32_t within);
+    uint32_t starts_ = 0;           // the same for the lanes' effects, each told once (struck_ may stand for two blocks)
     uint32_t sounding_ = 0;         // a bit per part that rendered anything into its buffers this block
     uint32_t wrote_ = ~0u;          // a bit per part whose partL_ and partR_ may hold anything but zeros
 

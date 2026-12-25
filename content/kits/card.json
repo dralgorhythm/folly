@@ -533,7 +533,19 @@
        {"role": "lead", "sample": "PIT BREAK/Two Hands 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"DELAY": 120, "REVERB": 60, "LOUD": 19}, "level": 51},
        {"role": "lead", "sample": "PIT VOX/Gang Shouts.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "8"}, "colour": {"REVERB": 160, "DELAY": 100, "LOUD": 14}, "level": -109},
        {"role": "perc", "sample": "PIT BREAK/Garage Chorus 168.wav", "set": {"SLICE MODE": "STEP", "SLICE GRID": "32"}, "colour": {"REVERB": 60, "LOUD": 19}, "level": 20}]},
-    {"name": "TROLLEY BELL", "group": "CLUB", "starter": "S32", "about": "a tram depot at midnight: a broken beat, a bell, a voice on the platform and a thumbed mbira, over a chapel organ and a low piano",
+    {"name": "ROSIN ROOM", "group": "HANDS", "starter": "S32", "about": "a small band on a ferry: a fiddle, a flute and a low reed take turns over a bowed bass and a held cello, with feet, hands and bones for drums", "fx": {"DELAY": {"MODEL": "TAPE", "MODE": "1/8.", "FEEDBACK": 25, "TONE": 3000, "LOW CUT": 300}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.6, "DAMP": 5500, "LOW CUT": 250}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 10, "RELEASE": 120, "MAKE-UP": 8, "MIX": 50, "DUCK REL": 120}},
+     "sounds": [
+       {"role": "kick", "sample": "BARN DRUMS/Worn Tape Kick.wav", "colour": {"DRIFT": 120, "REVERB": 60, "LOUD": 17}, "level": 60},
+       {"role": "snare", "sample": "ATTIC SNARE/Cajon Slap.wav", "colour": {"DRIFT": 260, "REVERB": 180, "LOUD": 15}, "level": 41},
+       {"role": "hat", "sample": "LOFT HANDS/Bones Down.wav", "colour": {"DRIFT": 300, "REVERB": 100, "LOUD": 22}, "level": -144},
+       {"role": "bass", "preset": 32010, "voices": 1, "colour": {"DRIFT": 200, "DUCK": 300, "DRIVE": 180, "LOUD": 14}, "level": -75},
+       {"role": "pad", "preset": 32018, "voices": 1, "colour": {"DRIFT": 200, "REVERB": 300, "DUCK": 300, "LOUD": 8}, "level": -285},
+       {"role": "lead", "preset": 32002, "voices": 1, "colour": {"DRIFT": 250, "REVERB": 140, "DELAY": 60, "LOUD": 16}, "level": -151},
+       {"role": "lead", "preset": 32006, "voices": 1, "colour": {"DRIFT": 200, "REVERB": 350, "DELAY": 120, "LOUD": 13}, "level": -200},
+       {"role": "lead", "preset": 32004, "voices": 1, "colour": {"DRIFT": 200, "REVERB": 220, "LOUD": 16}, "level": -166},
+       {"role": "perc", "preset": 32020, "voices": 1, "colour": {"DRIFT": 300, "REVERB": 100, "LOUD": 14}, "level": -153},
+       {"role": "perc", "sample": "ATTIC RIDE/Tambourine Tap.wav", "colour": {"DRIFT": 300, "REVERB": 120, "LOUD": 22}, "level": -85}]},
+    {"name": "TROLLEY BELL", "group": "CLUB", "starter": "S33", "about": "a tram depot at midnight: a broken beat, a bell, a voice on the platform and a thumbed mbira, over a chapel organ and a low piano",
      "fx": {"DELAY": {"MODEL": "TAPE", "MODE": "1/8.", "FEEDBACK": 35, "TONE": 2800, "LOW CUT": 300}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.6, "DAMP": 6000, "LOW CUT": 280}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 10, "RELEASE": 120, "MAKE-UP": 8, "MIX": 50, "DUCK REL": 140}},
      "sounds": [
        {"role": "kick", "sample": "VAULT DRUMS/Tape Techno Kick.wav", "colour": {"DRIFT": 100, "LOUD": 18}, "level": 47},
@@ -547,7 +559,7 @@
        {"role": "lead", "sample": "PORCH LEAD/Hand Chime.wav", "voices": 2, "colour": {"DELAY": 220, "REVERB": 320, "DRIFT": 250, "LOUD": 18}, "level": -121},
        {"role": "perc", "sample": "BARN BREAK/Broken Gate 122.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 80}, "colour": {"DUCK": 120, "DRIFT": 200, "LOUD": 21}, "level": 45}
      ]},
-    {"name": "SLEEPER CAR", "group": "TAPE", "starter": "S33", "about": "the last tram through a wet town: a zither with a slow bend, a bass recorder, wine glasses for chords and a bowed bass under a broken old break",
+    {"name": "SLEEPER CAR", "group": "TAPE", "starter": "S34", "about": "the last tram through a wet town: a zither with a slow bend, a bass recorder, wine glasses for chords and a bowed bass under a broken old break",
      "fx": {"DELAY": {"MODEL": "TAPE", "MODE": "1/8.", "FEEDBACK": 45, "TONE": 2200, "LOW CUT": 350}, "REVERB": {"MODEL": "PLATE", "DECAY": 2.8, "DAMP": 4200, "PRE-DLY": 20, "LOW CUT": 260}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 12, "RELEASE": 140, "MAKE-UP": 8, "MIX": 50, "DUCK REL": 180}},
      "sounds": [
        {"role": "kick", "sample": "BARN DRUMS/Worn Tape Kick.wav", "colour": {"DRIFT": 120, "LOUD": 19}, "level": 43},

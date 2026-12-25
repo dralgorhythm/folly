@@ -13,8 +13,8 @@
     FOLLY/BD/bdNNNNN.nbd          each world's scenery, NNNNN its unit id in core/Id.h (tests/board/backdrops, baked by bake_backdrop.py; the browser's and the tests' copy too),
                                   and INFO's evening shore and FINDS' places by their numbers in core/PictureId.h (content/art, made by tools/art)
 All but the firmware image is in FOLLY, and nothing of the player's ever is: an update replaces that folder whole (docs/INSTALL.txt). Theirs, never in a
-release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir> [--bow]
---bow: for a build with that engine (staged), its place (bow*.nbd), its presets and its kit (content/staged/bow, tools/staged_content.py); --house: STEP as a house, its picture"""
+release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir>
+--house: for a build with STEP as a house (staged), its picture; --lamp, --crease: the staged effects' pictures"""
 import json, os, re, shutil, sys
 import card_files
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,9 +39,10 @@ shore = [("evening", "evening"), ("porch", "porch")] + [(f"finds_{place}", f"fin
 for f, unit in shore:   # the evening shore, which is HOME's ground too, and FINDS' places
     for cast, over in (("", 0), ("_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}{cast}.nbd", f"{out}/FOLLY/BD/bd{units[unit] + over:05d}.nbd")
-for option, place in (("--bow", "bow"),):
+for option, place in (("--lamp", "lamproom"), ("--crease", "foldcliff")):
     for cast, over in (("", 0), ("_cast", 1000)) if option in sys.argv else ():
-        shutil.copy(f"{ROOT}/content/art/{place}{cast}.nbd", f"{out}/FOLLY/BD/bd{units[place] + over:05d}.nbd")
+        if not cast or os.path.exists(f"{ROOT}/content/art/{place}_cast.nbd"):
+            shutil.copy(f"{ROOT}/content/art/{place}{cast}.nbd", f"{out}/FOLLY/BD/bd{units[place] + over:05d}.nbd")
 if "--house" in sys.argv:   # STEP as a house (its cat is on the Loom's sheet)
     shutil.copy(f"{ROOT}/content/art/house.nbd", f"{out}/FOLLY/BD/bd{units['house']:05d}.nbd")
 nprs = 0
@@ -51,10 +52,6 @@ for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance
         if f.upper().endswith(".PRS") and not f.startswith("."):
             shutil.copy(f"{d}/{f}", f"{out}/FOLLY/PRESETS/{f}")
             nprs += 1
-if "--bow" in sys.argv:
-    for f in sorted(os.listdir(f"{ROOT}/content/staged/bow/PRESETS")):
-        shutil.copy(f"{ROOT}/content/staged/bow/PRESETS/{f}", f"{out}/FOLLY/PRESETS/{f}")
-        nprs += 1
 fw = f"{ROOT}/firmware/build/Drumboy_Pro_Fw_Folly.bin"
 if os.path.exists(fw):
     shutil.copy(fw, f"{out}/Drumboy_Pro_Fw_Folly.bin")
@@ -66,10 +63,6 @@ card_files.ensure()   # the kits and the phrases
 kits = [f for f in sorted(os.listdir(f"{ROOT}/content/made/kits")) if f.endswith(".KIT")]
 for f in kits:
     shutil.copy(f"{ROOT}/content/made/kits/{f}", f"{out}/FOLLY/KITS/{f}")
-for option in ("bow",):
-    for f in sorted(os.listdir(f"{ROOT}/content/staged/{option}/KITS")) if f"--{option}" in sys.argv else ():
-        shutil.copy(f"{ROOT}/content/staged/{option}/KITS/{f}", f"{out}/FOLLY/KITS/{f}")
-        kits.append(f)
 os.makedirs(f"{out}/FOLLY/PHRASES", exist_ok=True)
 for f in sorted(os.listdir(f"{ROOT}/content/made/phrases")):
     if f.upper().endswith(".PHR"):

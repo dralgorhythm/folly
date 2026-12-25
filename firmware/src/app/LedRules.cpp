@@ -121,7 +121,7 @@ static uint16_t laneLights(const LedView& v) {
     return bits;
 }
 
-// The double ring held: the slots with a card on, the ones on the table blinking slowly
+// DECK's key held: the slots with a card on, the ones on the table blinking slowly
 static uint16_t handKeys(const LedView& v) {
     uint16_t bits = 0;
     for (int i = 0; i < cap::kHandSlots && v.cards; ++i) {

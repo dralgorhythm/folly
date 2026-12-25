@@ -86,7 +86,7 @@ static int stepOf(const TransportView& tp, const LaneHead& ln) { return tp.playi
 // SOURCE on a lane a world plays: the world itself by night (Screen.cpp), with what moves in it lit, its name and the lane's channel, and what the
 // channel just played. WORLD chooses it.
 static void drawWorldLane(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    constexpr int kX = 48, kY = kMainTop + 4, kPassY = kMainTop + 246, kPassH = 92;
+    constexpr int kX = 48, kY = kMainTop + 34, kPassY = kMainTop + 246, kPassH = 92;
     uint8_t channel = 0;
     const worlds::WorldDesc* const d = views::drawWorldScene(cv, ui, channel);
     const uint32_t lane = kPartHex[ui.sel()];
@@ -115,7 +115,7 @@ static void drawFollow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const int from = ui.pattern().lanes[ui.sel()].follow, lanes[] = {from, ui.sel()};
     if (from >= kLanes) return;
     for (int k = 0; k < 2; ++k) {   // count-ok: the lane followed, then the one that follows
-        const int y = kMainTop + 14 + k * 170;
+        const int y = kMainTop + 34 + k * 166;
         Text t;
         t.add(k ? "LANE " : "FOLLOWS LANE ").num(lanes[k] + 1);
         cv.text(F::kDisplay600_16, 48, y, t.c_str(), kPartHex[lanes[k]], Align::Left, kLs04);

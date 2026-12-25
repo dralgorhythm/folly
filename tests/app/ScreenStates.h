@@ -81,19 +81,17 @@ inline const gfx::BackdropShelf& testBackdrops() {
     for (std::string file_, hash; list >> file_ >> hash;) {
         add(dir + file_ + ".nbd", pictureNamed(file_));
     }
-    struct Staged { const char* name; bool on; };
+    struct Staged { const char* name; bool on, cast = true; };
     static const Staged kStaged[] = {
         {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
-        {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS}, {"bow", DBOY_BOW},
+        {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS},
+        {"lamproom", DBOY_LAMP, false}, {"foldcliff", DBOY_CREASE, false}, {"house", DBOY_HOUSE, false},
     };
     for (const Staged& p : kStaged)
         for (const std::string& name : {std::string(p.name), std::string(p.name) + "_cast"}) {
             const std::string path = tests + "../content/art/" + name + ".nbd";
-            if (p.on && !add(path, pictureNamed(name))) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
+            if (p.on && (p.cast || name == p.name) && !add(path, pictureNamed(name))) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
         }
-#if DBOY_HOUSE   // (one picture, with no cast)
-    if (const std::string path = tests + "../content/art/house.nbd"; !add(path, core::unit::House)) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
-#endif
     return shelf;
 }
 
@@ -211,7 +209,22 @@ struct Rig {
     }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     // the keys as the states were first written: STEP's key cycled its faces (STEPS, CHORD, TRACKER), a sound key opened its page
-    void mixPage(int page) { while (ui->mode() != Mode::Mixer) key(Key::Mixer); while (ui->face() != page) key(Key::Right); rests(); }   // (and it has slid in)
+    void mixPage(int page) {   // by its keys: the page's own, nine dots with it for everything's half, then the arrows
+        const MixPages::Run run = MixPages::runOf(page);
+        if (ui->mode() != Mode::Mixer || ui->mixPages().run().first != run.first) { const Key k = viewOf(run.key).key; if (page >= MixPages::Filter) shiftKey(k); else key(k); }
+        while (ui->mixPages().page() != page) key(Key::Right);
+        rests();
+    }   // (and it has slid in)
+    // From HOME, the page of a key: its own faces, then those of everything's half of it (nine dots and the key). False: it has no such face
+    bool openFace(const ViewRow& row, int face) {
+        if (row.place != Place::Home) key(row.key);
+        if (face >= ui->faces()) {
+            if ((face -= ui->faces()) >= wholeFacesOf(row.place)) return false;
+            shiftKey(row.key);
+        }
+        while (face-- > 0) key(Key::Right);
+        return true;
+    }
     // Lane `lane` holds an effect in `place` of its FX page, as choosing it there leaves it: on its first preset
     void holds(int lane, int place, core::UnitId effect) {
         const fx::lane::EffectDesc& d = *fx::lane::find(effect);
@@ -532,7 +545,9 @@ inline const ScreenStateList& screenStates() {
         {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Spare); r.ui->turn(0, 1); r.rests(); }},
         {"mix_repeat", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 1; r.mixPage(MixPages::Filter); r.ui->turn(0, 30); }},
         {"mix_tape", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 2; r.mixPage(MixPages::Filter); r.ui->turn(0, -30); }},
-        {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(6, -6); r.ui->turn(4, 5); }},
+        {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
+        {"mix_eq_lane", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
+        {"mix_whole", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Whole); }},
         {"mix_comp", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Comp); r.ui->turn(7, 60); r.ui->turn(0, -20); }},
         {"mix_pump", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.mixPage(MixPages::Pump); r.ui->turn(7, 40); }},
         {"mix_pump_by", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(0); r.ui->layerUp(0); r.mixPage(MixPages::Pump); }},   // the lane that pushes the others
@@ -815,7 +830,7 @@ inline const ScreenStateList& screenStates() {
         {"world_tombola", [](Rig& r) { r.starter("S07", 2, 8 * 375); }},
         {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
         // choosing (B10): over the scene playing; a slot's first world on a lane of steps, which three bars will give it; one that hears a lane
-        {"world_switchyard", [](Rig& r) { r.starter("S32", 0, 18 * 375); }},   // DEPOT CAT, its drums aboard: two trams have swapped doors
+        {"world_switchyard", [](Rig& r) { r.starter("S33", 0, 18 * 375); }},   // DEPOT CAT, its drums aboard: two trams have swapped doors
         {"world_owls", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.play(5 * 375); }},   // your two beats said, theirs begun
         {"world_owls_asleep", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kAwake] = 0; r.ui->layerDown(7); r.ui->layerUp(7); r.play(5 * 375); }},   // LITTLE's lane: the title says what wakes it
         {"world_owls_cut", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kTurn] = 127; r.pj->grounds[0].worlds[0].cycle = 1; r.play(5 * 375); }},   // CYCLE ends before their turn

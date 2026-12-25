@@ -29,9 +29,11 @@ from the side out of flat strips: that is how the first ones looked, each part w
 4. **Elbows hang** down, out and a little back from the line between shoulder and hand. `elbow()` finds them and refuses a hand that is too far off.
 5. **The face is the only part set by hand**: low on the head, wide apart. An eye is one soft upright stroke in dark brown, or an arc when it is shut or glad; never round, never with a
    glint, or they stare. A cheek may be warm, a smith's isn't.
-6. **Nothing passes before the face.** The arm that swings is the far one.
+6. **Nothing passes before the face** but a pipe at the lips. The arm that swings is the far one. An arm on the far side of a thing goes behind it, and only the hand is
+   drawn again on top: the cellist's left on the neck.
 
-The animals stand in the same light (`pets.py`): shade on the side away from the lamp, under the belly and under the head, one lit side, their marks as they were.
+The animals stand in the same light (`pets.py`): shade on the side away from the lamp, under the belly and under the head, one lit side, their marks as they were. SANDPILE's
+lizard has a painter of its own, `lizard.py`.
 
 ## Small and large
 
@@ -39,8 +41,12 @@ A person is made once and drawn at two sizes: **large** (`u=1`), about 85 art pi
 person: only the face has fewer pixels, given beside the large ones. A sheet of twelve colours rarely has all four tones of everything: `own()` takes the nearest, and a scene
 says which where the nearest is wrong.
 
+**The page decides scale, hour and colours**, not the model sheet. Near by, or by lamplight, use the sculpted figure, lit by that page's lamp. A small village by day
+takes one set by hand, as the postie is: a sculpted figure there looked too large, lit for dusk and the wrong red.
+
 ## How they move
 
+- **Give them a job the music does, at their own pace.** The postie walks the treble's path. The keeper is old, so he answers a hit now and then (`Moves::slow`), never each one.
 - **The whole body carries it.** A blow starts in the back, a pull leans the hips, a knock drops the shoulders. The feet, and a hand that holds something, stay where they are.
 - **Quick there, slow back.** A blow is one falling picture and then held for two; the way back starts fast and slows toward the top. No movement is a jump between two poses: a pose
   is worked out from a number, so paint as many between as the sheet has room for, and let the scene ease that number, not count pictures.

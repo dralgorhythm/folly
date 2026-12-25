@@ -25,8 +25,8 @@ static const Key kLeftKeys[16] = {Key::Stop, Key::Play, Key::Rec, Key::Add, Key:
                                   Key::Right, Key::Copy, Key::Down, Key::Paste, Key::Mute, Key::Fill, Key::StepK, Key::Spare};
 //                                 RESET     PLAYSTOP   REC       ADD       UP       CLEAR      LEFT       CENTER
 //                                 RIGHT     COPY       DOWN      PASTE     MUTE     FILL       STYLE      SONG (bottom left)
-static const Key kRightKeys[16] = {Key::File, Key::PartK, Key::Mixer, Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2,
-                                   Key::Grit, Key::Amp, Key::ModK, Key::Glob, Key::Lane, Key::Info, Key::SongK, Key::Shift};
+static const Key kRightKeys[16] = {Key::File, Key::PartK, Key::Glob, Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2,
+                                   Key::Grit, Key::Amp, Key::ModK, Key::Mixer, Key::Lane, Key::Info, Key::SongK, Key::Shift};
 //                                 FILE       DRUMKIT     MIXER       RHYTHM      METRONOME   IO         FILTER_0    FILTER_1
 //                                 EQ         EFFECT_0    EFFECT_1    REVERB      LFO         LAYER_INST LAYER_SONG  KNOB
 

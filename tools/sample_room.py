@@ -101,8 +101,8 @@ def start_up(elf):
     return spends[-1][0] if spends else 0, heap, spends, "" if pc == end else named(pc) + why
 
 
-# Pictures that only some builds load (make_sd_content.py's --bow and --house), by the pages that ask for them. Every other picture counts in every build.
-STAGED = {"bow": ("nextDoor",), "house": ("drawHouse",)}
+# Pictures that only some builds load (make_sd_content.py's --house, --lamp and --crease), by the pages that ask for them. Every other picture counts in every build.
+STAGED = {"house": ("drawHouse",), "lamproom": ("lampRoom",), "foldcliff": ("foldCliff",)}
 
 
 def card(elf):

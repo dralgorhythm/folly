@@ -3,8 +3,6 @@
 // saturating cubic; a one-pole at the end of the string for its losses, whose delay comes off the length so the pitch holds.
 #include "engines/Bow.h"
 
-#if DBOY_BOW
-
 #include <math.h>
 #include <string.h>
 
@@ -493,7 +491,7 @@ float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voi
 
 DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    return P.hand == kFlute ? 0.5f : 0.6f;
+    return P.hand == kFlute ? 0.58f : 0.68f;
 }
 
 void shed(void*, uint16_t) {}           // nothing in it can go and leave the note
@@ -548,4 +546,3 @@ const EngineDesc kDesc = {
 }  // namespace bow
 }  // namespace engines
 
-#endif

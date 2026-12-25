@@ -87,7 +87,7 @@ struct UiFrameState {
     uint16_t cards[kTableSlots] = {};      // the card on each slot of the table, 0: none
     CardLife cardLeft[kTableSlots] = {};   // the bars it has left
     uint16_t thrown[cap::kSendSlots] = {}; // THROW: the lanes thrown into each send slot, a bit a lane
-    bool hand = false;          // the double ring held: the hand over the page (gfx drawHand)
+    bool hand = false;          // DECK's key held: the hand over the page (gfx drawHand)
 };
 
 }  // namespace app

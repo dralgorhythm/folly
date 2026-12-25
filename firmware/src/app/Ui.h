@@ -98,7 +98,7 @@ class Ui : public Panel, public ViewSource {
     bool modHeld() const { return modDown_; }     // MOD held: a turned knob is given to a mover
     bool bigSteps() const { return coarse(); }    // the knob key held where nothing is above: every knob goes further a click
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
-    bool handHeld() const { return handDown_; }   // the double ring held: the lane keys are the hand's cards (design L15)
+    bool handHeld() const { return handDown_; }   // DECK's key held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
@@ -244,6 +244,9 @@ class Ui : public Panel, public ViewSource {
     int midiLane() const { return projectMode_.midiLane(); }
     Place place() const;   // the panel map's page on screen (Views.h), Place::Count on SAVE
     int face() const;      // its face, 0..faces()-1
+    Place keyPlace() const { return ps.mode == Mode::Mixer ? mixPages().run().key : place(); }   // the place whose key stands for the page: everything's FILTER is COLOUR's
+    bool wholeMix() const { return ps.mode == Mode::Mixer && mixPages().whole(); }                 // everything's half of it (nine dots and the key)
+    int mapFace() const { return ps.mode == Mode::Mixer ? mixPages().beside() : face(); }   // the face as the key map counts it (KeyMap.h whereAt): MIX's stages, or a page beside them
     int faces() const;
     bool shift() const { return ps.shift; }
     bool knobShift() const { return ps.knobKey; }   // the knobs show their other layer, or go further
@@ -453,7 +456,7 @@ class Ui : public Panel, public ViewSource {
    public:
     const char* verbName() const;    // the held verb whose lane keys wait, or null
    private:
-    bool coarse() const { return ps.knobKey && !theatre() && !levelAbove(); }   // every knob goes a twentieth of its travel a click
+    bool coarse() const { return ps.knobKey && !(theatre() && !wholeMix()) && !levelAbove(); }   // every knob goes a twentieth of its travel a click
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
@@ -475,7 +478,10 @@ class Ui : public Panel, public ViewSource {
     // ---- actions (the mockup's functions of the same names)
     void pressKey(Key k) override;
     bool stepFace(int dir);
-    void openPlace(const ViewRow& v);
+    static bool lanesOwn(Place p) { return p == Place::World || p == Place::Source || p == Place::Excite || p == Place::Body; }   // before the lanes meet: no half of everything's
+    int spotOf(Place p, bool whole) const;   // a place and which half of it, as one number
+    int spotShown() const;
+    void openPlace(const ViewRow& v, bool whole = false);   // `whole`: everything's half of it
     void setMode(Mode m, int page = -1) override;
     void goBack() override;
     void selectLane(int i) override;
@@ -559,7 +565,7 @@ class Ui : public Panel, public ViewSource {
 
     // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
     // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
-    bool fxDown_ = false, fxThrew_ = false;
+    bool fxDown_ = false, fxThrew_ = false, fxWhole_ = false;
     bool handDown_ = false;   // DECK held: the hand's cards are on show and under the lane keys
     static constexpr uint32_t kOnlyMs = 600;   // M held and a lane key held this long: that lane alone
     void onlyLane(int l, bool now);
@@ -604,7 +610,7 @@ class Ui : public Panel, public ViewSource {
     void toldLane(const Undo::Tag& t, bool again, const uint32_t* before);   // UNDO's words, and the one lane it changed lit
     void laneMarks(uint32_t* out) const;
     int32_t muteStep_ = -1;                                        // the step playing when M went down
-    bool deckDown_ = false, deckUsed_ = false;   // the double ring held / a lane key laid a card while held (its release then opens nothing)
+    bool deckDown_ = false, deckUsed_ = false;   // DECK's key held / a lane key laid a card while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
     bool modDown_ = false;                       // MOD held (a knob aimed at meanwhile: its release opens nothing)
     struct Aimed { uint32_t at = ~0u; uint8_t target = 0; };   // `at`: which knob it is (whichKnob); ~0: none yet
@@ -614,7 +620,7 @@ class Ui : public Panel, public ViewSource {
     void keepNextPhrase(int ln);
     void keepNewDrums(uint8_t sel);
     uint8_t drumRoll_ = 0;   // NewDrums: another beat each time the card is played (app/Cards.h kRolls)
-    void handKey(int slot);   // the double ring + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
+    void handKey(int slot);   // DECK's key + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
     // The lanes thrown into each send slot, a bit a lane: while the key is down, latched, and tapped once in this hold of FX.
     struct Throws { uint32_t held[cap::kSendSlots] = {}, latch[cap::kSendSlots] = {}, tapped[cap::kSendSlots] = {}; };
     Throws throws_;
@@ -690,7 +696,7 @@ class Ui : public Panel, public ViewSource {
     bool learnTurn(const Bind& bd, const char* name);
     KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
     void oldLfo(bool turned = false);                                 // MOD opened on a lane that plays its old LFO, or a knob turned there (UiMovers.cpp)
-    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? 7 : face() & 7) << 25; }   // one knob of one page of one lane
+    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : face()) << 25; }   // one knob of one page of one lane
     void heldForKnob();   // MOD or I held + a knob that only says why
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
@@ -793,7 +799,7 @@ class Ui : public Panel, public ViewSource {
     MoversMode moversMode_;     //   the selected lane's four listen columns
     RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
     TableMode tableMode_;       //   DECK's HAND face: the hand slot picked
-    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (the double ring always opens HAND: design 13.2)
+    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (DECK's key always opens HAND: design 13.2)
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
     uint32_t songKitSeen_ = 0;  // SongKitLog::moved, as last looked at

@@ -54,10 +54,12 @@ Folly is based on Nemesis by Ulf Sandfrost. It is an independent project, not ma
 
 The ten keys under the screen are the **lanes**, one sound each. The keys on the right open **pages**. The keys on the left play, record and edit.
 
-- A page key opens its page. The same key again takes you back to the page you came from, and {{key:HOME}} always takes you home.
+- A page key opens its page, for the lane you picked. The same key again takes you back to the page you came from, and {{key:HOME}} always takes you home.
+- Hold {{key:SHIFT}} and press {{key:COLOUR}}, {{key:FX}} or {{key:MIX}}, and you get the same place for the **whole mix**, in gold.
+- The words in the top left corner say whose knobs these are, and where: `LANE 3 · COLOUR` in the lane's colour, or `MIX · COLOUR` in gold.
 - Only need a page for a moment? Hold its key, turn what you came for, and let go: you are back where you were. This works with {{key:MIX}}, {{key:WORLD}}, {{key:SOURCE}}, {{key:STEP}} and the three sound pages.
-- {{key:FACE BACK}} and {{key:FACE ON}} turn to the page's other faces, as many as there are dots beside its name. On HOME they change the Ground. `EXCITE`, `BODY` and `COLOUR` are one long row of faces. On a page with one face they change the lane.
-- {{key:LANE UP}} and {{key:LANE DOWN}} change the lane, or move through a list.
+- {{key:FACE BACK}} and {{key:FACE ON}} turn to the page's other faces, as many as there are dots beside its name, and round again. On HOME they change the Ground.
+- {{key:LANE UP}} and {{key:LANE DOWN}} change the lane and stay on the page, or move through a list.
 - {{key:OK}} says yes to whatever is lit.
 - The eight knobs are the eight names on the screen, four along its top and four along its bottom. A dim name does nothing right now; turn it and the screen says why.
 
@@ -67,7 +69,7 @@ The ten keys under the screen are the **lanes**, one sound each. The keys on the
 {{shot:shift_map|Tap SHIFT and the screen shows what every key does.}}
 
 ### KNOBS
-The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and turn, and a knob goes in big steps. On {{key:WORLD}}, {{key:FX}} and the pages beside the stage of {{key:MIX}} it opens the choice above the knobs: which world, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage itself, hold it for the knobs of the whole mix.
+The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and turn, and a knob goes in big steps. On {{key:WORLD}}, {{key:FX}} and the gold effects it opens the choice above the knobs: which world, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage of {{key:MIX}}, hold it for a quick turn of the gold knobs.
 
 Without it, a slow turn moves a knob by one with each click, and a quick turn goes from one end to the other.
 
@@ -345,6 +347,10 @@ The materials are {{list:MODAL/MATERIAL}}.
 ### STRING
 {{engine:STRING}}
 
+### BOW
+A string that is kept sounding, and two pipes that are blown: HAND picks `BOW`, `REED` or `FLUTE`. A note lasts as long as you hold it. Turn PRESS and PLACE while it does, as a player leans in or moves along the string.
+{{engine:BOW}}
+
 ### GRAIN
 Up to eight tiny pieces of one sample sound at once. Start with a long SIZE and a high DENSITY for a pad, or turn both down for a stutter.
 {{engine:GRAIN}}
@@ -407,6 +413,8 @@ That is the recorder for sound. {{key:REC}} on its own records your playing: see
 
 How loud the lane is, where it sits and how much of it goes to the shared effects are on {{key:MIX}}.
 
+Hold {{key:SHIFT}} and press {{key:COLOUR}} for the filter, the drive and the grit of the whole mix. {{ref:fx}} says what its first knob can do.
+
 ## movers | Movers
 
 {{shot:movers|Four movers over the lake: a sweep, a vibrato, a pan and a reverb that opens with each hit.}}
@@ -443,23 +451,32 @@ While it plays, a knob that something moves shows it on its own page: the bar en
 
 {{key:MIX}} is a paper theatre, and the hills on its stage are your lanes: low notes at the left, high ones at the right. The lane you picked stands in front, in its own colour. `PAN` makes its hill lean, `DELAY` puts echoes behind it, `REVERB` brings mist, and at `PUMP` the sun comes up with each kick and the hill bows. A lane key picks a lane, and while nothing plays you hear it too.
 
-The eight knobs are for that lane. Hold {{key:KNOBS}} and the stage turns gold: now they are for everything you hear. A knob you are still turning stays what it was until you rest.
+The eight knobs are for that lane, and {{key:FACE ON}} opens its `EQ`. Hold {{key:SHIFT}} and press {{key:MIX}}, and the stage turns gold: now the knobs are for everything you hear. {{key:MIX}} alone brings you back to the lane. For one quick turn, hold {{key:KNOBS}} on the lane's stage: it is gold until you let go. A knob you are still turning stays what it was until you rest.
 
-{{shot:mix_everything|With KNOBS held, the eight knobs are for everything.}}
+{{shot:mix_whole|SHIFT and MIX: the eight knobs are for everything.}}
 
 To move several lanes together, hold their lane keys and turn a knob. Each lane moves from where it is, and one {{key:UNDO}} takes them all back.
 
 Hold {{key:SHIFT}} and tap a lane key to hear that lane alone. Tap others the same way to add them, and tap one again to let it go. It stays on when you leave the page, so you can work on a sound by itself, and the bar at the bottom says `SOLO` until you let the last one go. A solo is not part of the song.
 
 {{knobs:MIX/MIX|The lane}}
-{{knobs:MIX/KNOBS HELD|Everything, with KNOBS held}}
+{{knobs:MIX/EQ|The lane's EQ}}
+{{knobs:WHOLE MIX/MIX|Everything, in gold}}
 
 Folly plays up to {{n:voices}} synth voices and {{n:sampler voices}} sampler voices. If a song asks for more than the box can do, Folly thins the least important things first and says so.
 
-The last thing before the sockets is a limiter. It has no knob. When the mix gets too loud it is turned down for a moment, so it does not crackle. If loud hits push everything else away, hold {{key:KNOBS}} and turn {{knob:MIX/MAIN}} down, or turn the loudest lanes down.
+The last thing before the sockets is a limiter. It has no knob. When the mix gets too loud it is turned down for a moment, so it does not crackle. If loud hits push everything else away, turn the gold {{knob:WHOLE MIX/MAIN}} down, or turn the loudest lanes down.
 
-### The pages beside it
-{{key:FACE ON}} goes on from the stage to a page for each effect on the whole mix, and round again: the filter, `EQ`, `COMP`, `PUMP`, and the two effects that every lane shares. Gold knobs are for every lane. A knob in the colour of the lane you picked is for that lane alone: the top row of `EQ`, and how much of the lane goes into `PUMP` and the two effects.
+### The gold pages
+Everything that is done to the whole mix stands behind the key that does the same to a lane. Hold {{key:SHIFT}} and press the key, then {{key:FACE ON}} goes round its pages:
+
+- {{key:COLOUR}}: the filter.
+- {{key:FX}}: `EFFECT A` and `EFFECT B`, the two that every lane shares.
+- {{key:MIX}}: the stage in gold, `EQ`, `COMP` and `PUMP`.
+
+Gold knobs are for every lane. On `PUMP` and the two effects the last knob is in the colour of the lane you picked: how much of that lane goes in.
+
+Then, on any of them:
 
 - {{key:SHIFT}} + {{key:OK}} on the stage opens the page of the gold knob you turned last.
 - {{key:KNOBS}} takes you a level up, where you choose the effect's model or one of its presets, and how loud it comes back, and down again. {{key:OK}} says done as well.
@@ -468,22 +485,22 @@ The last thing before the sockets is a limiter. It has no knob. When the mix get
 
 `EQ` shows what the whole mix is made of, the lowest notes at the left and the highest at the right.
 
-`COMP` holds the loudest moments down, so the whole mix sits closer together. `PUMP` makes room for the kick: each time it plays, the other lanes go down and come back up. Tap a lane key to pick a lane, then turn {{knob:MIX/PUMP}}. {{knob:MIX/PUSHED BY}} picks another lane to do the pushing.
+`COMP` holds the loudest moments down, so the whole mix sits closer together. `PUMP` makes room for the kick: each time it plays, the other lanes go down and come back up. Tap a lane key to pick a lane, then turn {{knob:MIX/PUMP}}. {{knob:WHOLE MIX/PUSHED BY}} picks another lane to do the pushing.
 
-{{knobs:MIX/FILTER}}
-{{knobs:MIX/EQ}}
-{{knobs:MIX/COMP}}
-{{knobs:MIX/PUMP}}
-{{knobs:MIX/EFFECT A}}
-{{knobs:MIX/EFFECT B}}
+{{knobs:WHOLE MIX/FILTER}}
+{{knobs:WHOLE MIX/EQ}}
+{{knobs:WHOLE MIX/COMP}}
+{{knobs:WHOLE MIX/PUMP}}
+{{knobs:WHOLE MIX/EFFECT A}}
+{{knobs:WHOLE MIX/EFFECT B}}
 
 ## fx | Effects
 
 {{shot:fx_delay|A delay on one lane, and where it stands in the chain.}}
 
-{{key:FX}} is one lane, {{key:MIX}} is everything.
+{{key:FX}} is the effects of the lane you picked. {{key:SHIFT}} + {{key:FX}} is the two that all the lanes share, in gold.
 
-Every lane has {{word:lane effects}} places for effects of its own. Behind those are two that all the lanes share: a delay and a reverb, until you change them.
+Every lane has {{word:lane effects}} places for effects of its own. The two they share are a delay and a reverb, until you change them.
 
 ### A lane's own effects
 {{key:FX}} opens them, a page for each place. The names at the top are the places, in the order the sound goes through them. {{key:FACE ON}} goes to the next one, and a lane key to that lane's.
@@ -526,7 +543,7 @@ The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL
 **Hold** {{key:FX}} and press a lane key to **throw** that lane into the shared delay while you hold it. With {{key:SHIFT}}, it goes into the shared reverb. Press the lane key again in the same hold and it stays.
 
 ### The big moment
-On {{key:MIX}}, hold {{key:KNOBS}} and turn {{knob:MIX/FILTER}}. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does, and its name, is up to the `MODEL` of the filter's page:
+Hold {{key:SHIFT}}, press {{key:COLOUR}} and turn {{knob:WHOLE MIX/FILTER}}. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does, and its name, is up to the `MODEL`, which {{key:KNOBS}} opens there:
 
 - `FILTER` closes the mix down to the left, and thins it out to the right.
 - `REPEAT` loops what just played, shorter and shorter. To the left it loops in triplets.
@@ -535,7 +552,7 @@ On {{key:MIX}}, hold {{key:KNOBS}} and turn {{knob:MIX/FILTER}}. In the middle i
 Bring it back to the middle and the song is there, still in time. With {{key:TEMP}} held, letting go does that for you.
 
 ### The two shared effects
-Their knobs are on {{ref:mix}}, on the pages beside the stage. {{key:KNOBS}} there picks what each one is: any of the delays and reverbs below, or `CHORUS`, two copies of the sound, each drifting a little, one to the left and one to the right. It makes a thin pad wide.
+Hold {{key:SHIFT}} and press {{key:FX}}. {{key:KNOBS}} there picks what each one is: any of the delays and reverbs below, or `CHORUS`, two copies of the sound, each drifting a little, one to the left and one to the right. It makes a thin pad wide.
 
 {{screen:MIX CHORUS|The shared chorus|MIX CHORUS}}
 
