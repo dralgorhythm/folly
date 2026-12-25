@@ -122,7 +122,10 @@ void ViewTour::open(app::Ui& ui) {
         if (v.whole) ui.keyDown(app::Key::Shift);
         tap(ui, v.key);
         if (v.whole) ui.keyUp(app::Key::Shift);
+        const bool walks = v.key == app::Key::Info && v.faces;   // (HARMONY's arrows walk its jetty: nine dots with them for INFO's pages)
+        if (walks) ui.keyDown(app::Key::Shift);
         for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);
+        if (walks) ui.keyUp(app::Key::Shift);
         if (v.whole && v.rows == kChorus) {   // the last of its MODELs
             tap(ui, app::Key::Spare);
             for (int i = app::fxKinds(ui.project().fx, 0); i > 0; --i) ui.turn(0, 1);

@@ -287,16 +287,23 @@ It works on worlds and on your own steps. A phrase plays as it was written, and 
 
 ## harmony | Key and chords
 
-{{shot:harmony|The chords of the key above, the Ground's own chords below.}}
+{{shot:harmony|The Ground's chords, tied up along a jetty. You stand at the one the knobs turn.}}
 
-{{key:INFO}} opens on `HARMONY`. The Ground has a row of up to {{word:chord slots}} chords, and lanes that follow them move together.
+{{key:INFO}} opens on `HARMONY`. Each chord of the Ground is a boat, as long as it lasts. The lanterns on its mast are its notes, and the round lamp at its stern is its bass. A Ground holds up to {{word:chord slots}} chords, and lanes that follow them move together.
 
 {{knobs:INFO/HARMONY}}
 
-- {{key:SHIFT}} with {{key:FACE BACK}} or {{key:FACE ON}} picks a slot. {{key:LANE UP}} and {{key:LANE DOWN}} change its chord. {{key:OK}} borrows the chord from the parallel key, which is where the sad ones come from.
+- {{key:FACE BACK}} and {{key:FACE ON}} walk along the jetty, and the chord you reach is heard. The knobs are that chord's own: which chord it is, how it is stacked, how long it lasts and its bass.
+- Past the last chord is the `NEXT` berth. A lane key there ties up one more. {{key:LANE UP}} ties up a copy of the chord you stand at, and {{key:LANE DOWN}} unties it.
+- {{key:OK}} borrows the chord from the parallel key, which is where the sad ones come from.
+- Tap {{key:KNOBS}} and the knobs are the key, the scale and what the whole Ground has. Tap it again for the chord's own.
+
+{{screen:INFO GROUND|With KNOBS tapped|INFO}}
+
 - {{key:SHIFT}} with {{key:OK}} turns the turnaround on. The last bar of a held {{key:FILL}} then plays the fifth chord, and the bar line comes home.
 - **Hold** {{key:INFO}} on any page and the lane keys play chords: 1 to 7 are the chords of the key, 8 is the last one again, 9 and 10 move the key. They land on the bar, or at once with {{key:SHIFT}}, and stay until the Ground's next chord.
-- On `HARMONY` itself the lane keys do the same with nothing held. While the song is stopped, a chord goes into the picked slot and the next slot is picked. With {{key:SHIFT}} it plays at once.
+- On `HARMONY` itself the lane keys do the same with nothing held. While the song is stopped, a chord is written where you stand and you step on to the next. With {{key:SHIFT}} it plays at once.
+- The other pages of {{key:INFO}} are {{key:SHIFT}} with {{key:FACE ON}}, or a walk off the end of the jetty.
 
 ### What a lane follows
 {{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. `BASE` sets where in the key or chord the lane sits, and `ROOT` which octave.
@@ -602,7 +609,7 @@ Hold {{key:SHIFT}} and press {{key:FX}}. {{key:KNOBS}} there picks what each one
 These keys are for when somebody is listening.
 
 ### TEMP: try it, and it comes home
-Hold {{key:TEMP}} and turn a few knobs. When you let go, they go home, on the beat. So you can wreck the filter for a bar and be back on the one. If you like where you ended up, press {{key:PRINT}} before you let go, and it stays. How it comes home is set on the second face of {{key:INFO}}.
+Hold {{key:TEMP}} and turn a few knobs. When you let go, they go home, on the beat. So you can wreck the filter for a bar and be back on the one. If you like where you ended up, press {{key:PRINT}} before you let go, and it stays. How it comes home is set on the second page of {{key:INFO}}: {{key:SHIFT}} with {{key:FACE ON}} from the first.
 
 TEMP holds what shapes the sound: the knobs of the sound pages, {{key:MIX}} and {{key:FX}}, and a world's own. `TEMPO`, `SWING`, `ENERGY`, `ROOT` and `LENGTH` on HOME stay where you turn them, and so does everything on {{key:STEP}} and {{key:SOURCE}}.
 
@@ -711,7 +718,7 @@ A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds
 
 ## show | Let it play by itself
 
-Folly can play its demo with nobody at it: in a shop window, at a stand, or while you make coffee. Open the second face of {{key:INFO}} and press {{key:OK}} twice. The demo goes round and round.
+Folly can play its demo with nobody at it: in a shop window, at a stand, or while you make coffee. Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} for its second page, then press {{key:OK}} twice. The demo goes round and round.
 
 Touch any key or knob and you have your instrument back: the song, the page, the cards on the table and everything {{key:UNDO}} remembers. That first touch does nothing else. Only the last pass {{key:PRINT}} would have kept is gone.
 
@@ -721,7 +728,7 @@ To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at
 
 {{shot:evening|The third face of INFO, with the song stopped. Somebody is on the other shore.}}
 
-Stop the song, open {{key:INFO}} and press {{key:FACE ON}} twice. It is evening. After a moment, somebody across the water knocks three times.
+Stop the song, open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} twice. It is evening. After a moment, somebody across the water knocks three times.
 
 Knock back on the lane keys, in any rhythm you like. Wait a second and you get an answer, in your own sounds and softer, as it is far away. Knock again and it goes on. Each hit of yours lights a lamp on the shore, and it gets later as you play.
 
@@ -738,7 +745,7 @@ There are {{word:finds}} things on Folly to try, and it notices when you do one:
 
 While a song plays, Folly says nothing. After {{key:STOP}} the screen tells you what you found. A song that came with Folly finds nothing by itself: it has to be your doing.
 
-Open {{key:INFO}} and press {{key:FACE ON}} three times to see them all.
+Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} three times to see them all.
 
 {{knobs:INFO/FINDS}}
 
@@ -752,7 +759,7 @@ The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone
 
 {{shot:project-midi|Every lane and the channel it is on.}}
 
-The second face of {{key:INFO}} is the setup. The top row is the song's; press {{key:LANE DOWN}} for a lane's.
+The second page of {{key:INFO}} is the setup: {{key:SHIFT}} with {{key:FACE ON}} from the first. The top row is the song's; press {{key:LANE DOWN}} for a lane's.
 
 {{knobs:INFO/SETUP}}
 {{screen:INFO LANE|On a lane}}

@@ -324,7 +324,9 @@ constexpr Part kNewFx[] = {DBOY_PLACE("CRUSH", LaneCrush, 0), DBOY_PLACE("DELAY"
 // ... the knock's page and FINDS: INFO's third and last face; and STEP. (A build without them stays on the face it has)
 void face(Panel& p, int right) {
     page(p, app::Key::Info);
+    p.ui.keyDown(app::Key::Shift);   // (nine dots: on HARMONY the arrows alone walk its jetty)
     for (int i = 0; i < right && p.ui.face() < p.ui.faces() - 1; ++i) tap(p.ui, app::Key::Right);
+    p.ui.keyUp(app::Key::Shift);
 }
 void knockPage(Panel& p) { face(p, 2); play(p); }
 void findsPage(Panel& p) { face(p, 3); play(p); }

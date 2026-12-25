@@ -21,7 +21,7 @@ struct Heard { uint32_t at; LiveHit hit; };
 
 void openPage(Rig& r) {
     r.key(Key::Info);
-    for (int i = 0; i < 2; ++i) r.key(Key::Right);
+    for (int i = 0; i < 2; ++i) r.shiftKey(Key::Right);
 }
 std::vector<Heard> listen(Rig& r, uint32_t ms) {   // what is played while time goes by
     std::vector<Heard> out;

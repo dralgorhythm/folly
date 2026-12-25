@@ -737,13 +737,20 @@ void readHarmony() {
     r.at("opens on `HARMONY`");
     r.press("INFO"); r.is(r.ui->mode() == Mode::Info && r.ui->face() == 0, "its first face");
     Progression& p = r.ground().prog;
-    r.turnTo("LENGTH", "4");
-    r.at("picks a slot");
-    r.with("SHIFT", "FACE ON"); r.is(r.ui->harmonySlot() == 1, "the next slot"); r.with("SHIFT", "FACE BACK"); r.is(r.ui->harmonySlot() == 0, "and back");
-    r.with("SHIFT", "FACE ON");
-    const int was = p.slots[1].degree;
-    r.press("LANE UP"); r.is(p.slots[1].degree == was + 1, "its chord up"); r.press("LANE DOWN"); r.is(p.slots[1].degree == was, "and down");
+    p.length = 2; p.slots[1] = p.slots[0];
+    r.at("walk along the jetty");
+    r.press("FACE ON"); r.is(r.ui->harmonyCursor() == 1 && r.ui->face() == 0, "the next chord"); r.press("FACE BACK"); r.is(r.ui->harmonyCursor() == 0, "and back");
+    r.is(r.knob("CHORD") && r.knob("STACK") && r.knob("BARS") && r.knob("BASS"), "the knobs are that chord's own");
+    r.press("FACE ON");
+    r.at("is the `NEXT` berth");
+    r.press("FACE ON"); r.is(r.ui->harmonyCursor() == 2, "the berth past the last chord"); r.lane(4); r.is(p.length == 3 && p.slots[2].degree == 3, "a lane key ties up one more"); r.press("UNDO");
+    r.press("FACE BACK");
+    r.press("LANE UP"); r.is(p.length == 3 && p.slots[2].degree == p.slots[1].degree, "a copy is tied up"); r.press("LANE DOWN"); r.is(p.length == 2, "and untied");
+    r.press("FACE BACK"); r.press("FACE ON");
+    r.at("borrows the chord");
     r.press("OK"); r.is(p.slots[1].flags & kSlotBorrow, "borrowed"); r.press("OK");
+    r.at("the knobs are the key, the scale");
+    r.press("KNOBS"); r.is(r.knob("KEY") && r.knob("SCALE") && r.knob("RATE"), "a level up"); r.press("KNOBS"); r.is(r.knob("CHORD"), "and the chord's own again");
     r.at("turns the turnaround on");
     r.with("SHIFT", "OK"); r.is(p.turnaround, "on");
     r.press("PLAY"); r.bars(1); r.hold("FILL"); r.wait(1000); r.is(r.tp.chordDegree == 4, "the last bar of a held FILL plays the fifth chord");
@@ -758,8 +765,10 @@ void readHarmony() {
     chord(9, false); r.bars(1); r.is(r.pj->key != key, "9 moves the key"); chord(10, false); r.bars(1); r.is(r.pj->key == key, "10 back");
     r.at("itself the lane keys do the same with nothing held");
     r.press("INFO"); r.bars(1); const int lane = r.ui->sel(); r.lane(3); r.bars(1); r.is(r.tp.chordDegree == 2 && r.ui->sel() == lane, "a chord from the page, and the lane stays picked");
-    r.press("STOP"); const int slot = r.ui->harmonySlot(); r.lane(6); r.is(p.slots[slot].degree == 5 && r.ui->harmonySlot() != slot, "stopped: into the slot, and on to the next"); r.press("UNDO");
+    r.press("STOP"); const int slot = r.ui->harmonyCursor(); r.lane(6); r.is(p.slots[slot].degree == 5 && r.ui->harmonyCursor() != slot, "stopped: written where you stand, and on to the next"); r.press("UNDO");
     r.press("PLAY"); r.bars(1); r.wait(200); r.hold("SHIFT"); r.lane(6); r.letGo("SHIFT"); r.wait(250); r.is(r.tp.chordDegree == 5, "at once with SHIFT there too");
+    r.at("The other pages of");
+    r.with("SHIFT", "FACE ON"); r.is(r.ui->face() == 1, "nine dots and the arrow: INFO's second page"); r.press("INFO"); r.press("INFO"); r.is(r.ui->mode() == Mode::Info && r.ui->face() == 0, "and INFO opens on HARMONY again");
     r.at("says how a lane listens");
     r.press("SOURCE"); r.face(1);
     for (const char* s : {"FREE", "KEY", "CHORD", "AUTO"}) r.turnTo("PITCH", s, s[0] == 'F' ? -1 : 1);
@@ -1059,7 +1068,7 @@ void readPerform() {
     const int home = filter();
     r.hold("TEMP"); r.turn("FILTER", -20); r.is(filter() != home, "away"); r.letGo("TEMP"); r.bars(1); r.is(filter() == home, "and home, on the beat");
     r.hold("TEMP"); r.turn("FILTER", -20); r.press("PRINT"); r.letGo("TEMP"); r.bars(1); r.is(filter() != home, "PRINT, and it stays");
-    r.press("INFO"); r.press("FACE ON"); r.is(r.knob("TEMP") || r.knob("RELEASE") || r.knob("TEMP LAND"), "how it comes home is on INFO's second face");
+    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(r.knob("TEMP") || r.knob("RELEASE") || r.knob("TEMP LAND"), "how it comes home is on INFO's second face");
     r.at("holds what shapes the sound");
     r.press("MIX"); r.press("FX"); r.press("STEP"); r.press("SOURCE");
     const int lean = r.head().lean;
@@ -1364,7 +1373,7 @@ void readShow() {
     Reader r("show");
     const int was = r.pj->rowLen;
     r.at("press {{key:OK}} twice");
-    r.press("INFO"); r.press("FACE ON"); r.press("OK"); r.is(!r.ui->showing(), "once only asks"); r.press("OK"); r.is(r.ui->showing() && r.tp.playing, "the demo plays");
+    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.press("OK"); r.is(!r.ui->showing(), "once only asks"); r.press("OK"); r.is(r.ui->showing() && r.tp.playing, "the demo plays");
     r.at("Touch any key or knob");
     r.bars(2); r.press("MIX"); r.is(!r.ui->showing() && !r.tp.playing && r.pj->rowLen == was, "the song is back"); r.is(r.ui->mode() == Mode::Info, "and the touch opened nothing");
     r.press("UNDO"); r.is(!r.ui->showing(), "UNDO is a key again");
@@ -1373,7 +1382,7 @@ void readShow() {
 
 void readShore() {
     Reader r("shore");
-    const auto evening = [&] { r.press("INFO"); r.press("FACE ON"); r.press("FACE ON"); };
+    const auto evening = [&] { r.press("INFO"); r.with("SHIFT", "FACE ON"); r.with("SHIFT", "FACE ON"); };
     r.at("Stop the song, open");
     evening(); r.is(r.ui->onKnock(), "the evening shore is INFO's third face");
     r.sounded(); r.wait(2500); r.is(r.sounded() == 3, "three knocks");
@@ -1392,7 +1401,7 @@ void readFinds() {
     r.at("After {{key:STOP}} the screen tells you");
     r.press("PLAY"); r.hold("TEMP"); r.turn("SWING", 0); r.letGo("TEMP"); r.bars(1); r.press("STOP");
     r.at("three times to see them all");
-    r.press("INFO"); for (int i = 0; i < 3; ++i) r.press("FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's last face");
+    r.press("INFO"); for (int i = 0; i < 3; ++i) r.with("SHIFT", "FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's last face");
     r.at("Turn {{knob:INFO/FIND}}");
     const std::string first = r.says("FIND"); r.is(r.turn("FIND", 1) != first, "the next one");
     r.at("goes from the shore to four places");
@@ -1402,8 +1411,8 @@ void readFinds() {
 void readMidi() {
     Reader r("midi");
     const auto cc = [&](int n, int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
-    r.at("The second face of {{key:INFO}}");
-    r.press("INFO"); r.press("FACE ON"); r.is(r.ui->infoRow() == 0, "the song's row"); r.press("LANE DOWN"); r.is(r.ui->infoRow() == 1 && r.knob("MIDI CH"), "a lane's");
+    r.at("The second page of {{key:INFO}}");
+    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(r.ui->infoRow() == 0, "the song's row"); r.press("LANE DOWN"); r.is(r.ui->infoRow() == 1 && r.knob("MIDI CH"), "a lane's");
     r.press("HOME");
     r.at("the chord starts on the next bar line");
     r.press("PLAY"); r.bars(1);

@@ -7,9 +7,28 @@
 
 namespace app {
 
-// HARMONY (H04a, design 14.5, T34): face one of the INFO key, the INFO list (ProjectMode) is face two, FINDS (FindsMode, a staged option) face three. The knobs are field rows: KEY SCALE STACK
-// SPREAD, then the Ground's progression RATE LENGTH WANDER ADVANCE (the bar, or a channel of either world, each a stop on the one knob). The keys edit the progression's slots: SHIFT + ◁ ▷ move the slot cursor (◁ ▷
-// alone are the faces, T17), + and − step its degree, OK toggles its BORROW, SHIFT + OK the Ground's TURNAROUND. gfx/pages/Info.cpp draws the scale's seven chords and the slots.
+// One chord of a Ground's progression as the jetty shows it and its knobs name it (#1923): the notes a CHORD lane on the key note plays in it, led from
+// the chord before as Harmony::chordVoicing leads them (from the first chord, in root position), and where it lies along the line.
+struct ChordLook {
+    int8_t note[kMaxChordNotes];   // semitones over the key note, rising
+    int8_t iv[kMaxChordNotes];     // the chord from its root up, before it is voiced
+    uint8_t n;
+    int8_t root, bass;             // semitones over the key note (the bass at its nearest place to the root)
+    uint8_t scale, degree;
+    bool borrow;
+    uint8_t turn;                  // the inversion it ended in: 0 root position
+    int16_t at, steps;             // steps from the progression's start, and its length
+    int8_t push;                   // steps its change lands before `at`
+};
+int chordLooks(const Project& pj, const Progression& pg, ChordLook* out);   // out: cap::kChordSlots. Returns the progression's length
+void chordTitle(const Project& pj, const ChordLook& c, Str<12>& roman, Str<16>& name);   // "VIm7", "Fmaj7/A"
+
+// HARMONY, the jetty (#1923): face one of the INFO key, the INFO list (ProjectMode) is face two, FINDS (FindsMode) face three. Every chord of the Ground is a boat
+// tied up along a jetty, and you stand at one: ◁ ▷ walk (past the ends: INFO's other faces, as nine dots + an arrow always are), the lane keys write the
+// chord there (app/Ui.cpp chordKey), + ties up a copy after it, − unties it, OK borrows it from the parallel scale, SHIFT + OK is the Ground's TURNAROUND. Past the
+// last boat is the NEXT berth: a lane key there ties up one more. The knobs are the chord you stand at: CHORD STACK BARS PUSH, then BASS VOICING SPREAD
+// OCTAVE. With the knob key held (a tap leaves it so) they are a level up: KEY SCALE WANDER ADVANCE, then TURNAROUND and the Ground's own STACK SPREAD RATE.
+// gfx/pages/Info.cpp draws it.
 class HarmonyMode final : public ModeController {
    public:
     enum Face : uint8_t { HARMONY, LIST,
@@ -20,7 +39,7 @@ class HarmonyMode final : public ModeController {
         FINDS,
 #endif
         FACES };
-    enum Tag : int16_t { Advance = B::Mode };
+    enum Tag : int16_t { Advance = B::Mode, Chord, Stack, Bars, Push, Bass, Voicing, Spread, Octave, Turnaround };
 
     explicit HarmonyMode(Panel& p) : p_(p) {}
 
@@ -32,13 +51,19 @@ class HarmonyMode final : public ModeController {
 
     int face() const { return face_; }
     void setFace(int f);
-    int slot() const;   // the slot cursor, inside the progression's length; on another Ground than the one it was moved on: the first slot
-    void writeSlot(int degree, bool borrow = false);   // the slot under the cursor plays `degree` (in key, or borrowed), and the cursor moves on (HARMONY held, stopped: H04b)
+    int cursor() const;   // where you stand: a boat, or the progression's length for the NEXT berth. On another Ground than the one it was moved on: the first
+    int slot() const;     // the chord the knobs turn: the boat you stand at, the last one from the NEXT berth
+    bool upper() const { return upper_; }   // the knobs are a level up
+    void level(bool on) { upper_ = on; }   // (Ui::openLevel redraws)
+    void jump(int boat);
+    int writeSlot(int degree, bool borrow = false);   // a lane key: the chord where you stand is `degree`, and you step on; at NEXT one more is tied up. The slot written, -1: no berth left
+    bool takeHear() { const bool h = hear_; hear_ = false; return h; }   // a knob changed the chord: it is heard (Ui::keysTick)
 
    private:
     Panel& p_;
-    void toSlot(int s);
-    uint8_t face_ = HARMONY, slot_ = 0, ground_ = 0;   // ground_: the Ground slot_ was set on
+    void to(int at);
+    uint8_t face_ = HARMONY, at_ = 0, ground_ = 0;   // ground_: the Ground at_ was set on
+    bool upper_ = false, hear_ = false;
 };
 
 }  // namespace app

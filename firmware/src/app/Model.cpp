@@ -401,6 +401,7 @@ void sanitize(Ground& g) {
         o.push = (int8_t)clampi(o.push, lim::kChordPush.lo, lim::kChordPush.hi);
         if (o.stack > kChordKinds) o.stack = 0;
         if (ownInv(o) >= kOwnInvs) o.voice &= (uint8_t)~7u;
+        o.voice = ownVoice(ownInv(o), ownSpread(o), ownOctave(o));   // (the bits no stop has)
         if (o.bass != kBassHold && o.bass >= kMaxChordNotes) o.bass = 0;
     }
     clampTo(p.length, 1, cap::kChordSlots);

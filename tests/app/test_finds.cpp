@@ -496,7 +496,7 @@ int differ(const Shot& a, const Shot& b, int x0 = 0, int y0 = 60, int x1 = gfx::
     for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) n += a[(size_t)y * gfx::kWidth + x] != b[(size_t)y * gfx::kWidth + x];
     return n;
 }
-void toFinds(Rig& r) { r.key(Key::Info); for (int i = 0; i < 3 && !r.ui->onFinds(); ++i) r.key(Key::Right); }
+void toFinds(Rig& r) { r.key(Key::Info); for (int i = 0; i < 3 && !r.ui->onFinds(); ++i) r.shiftKey(Key::Right); }
 std::unique_ptr<Rig> opened(const std::string& file) {   // FINDS on screen, with what `file` says found
     auto r = std::make_unique<Rig>();
     r->sv.finds = file;

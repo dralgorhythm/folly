@@ -7,11 +7,13 @@ namespace app {
 
 // The page on show has a level above its knobs: which effect, which World
 bool Ui::levelAbove() const {
+    if (onChords()) return true;   // (the jetty: the key, the scale and what the whole Ground has)
     return !(ps.lockOn && ps.mode != Mode::World) && (ps.mode == Mode::World || ps.mode == Mode::Fx || (ps.mode == Mode::Mixer && mixPages().beside() && mixPages().models()));
 }
-bool Ui::levelOpen() const { return ps.mode == Mode::World ? worldMode_.choosing() : ps.mode == Mode::Fx ? slotPages_.choosing() : mixPages().choosing(); }
+bool Ui::levelOpen() const { return ps.mode == Mode::Info ? harmonyMode_.upper() : ps.mode == Mode::World ? worldMode_.choosing() : ps.mode == Mode::Fx ? slotPages_.choosing() : mixPages().choosing(); }
 void Ui::openLevel(bool on) {
-    if (ps.mode == Mode::World) worldMode_.level(on);
+    if (ps.mode == Mode::Info) harmonyMode_.level(on);
+    else if (ps.mode == Mode::World) worldMode_.level(on);
     else if (ps.mode == Mode::Fx) slotPages_.level(on);
     else mixerMode_.level(on);
     dirty();
@@ -133,6 +135,7 @@ float Ui::quickStep(int enc) const {
 }
 
 void Ui::keysTick() {
+    if (harmonyMode_.takeHear() && onChords() && !tp_.playing) hearSlot();   // HARMONY, stopped: a knob changed the chord you stand at, and it is heard
     if (ps.knobKey && holds_.page != levelPage()) {   // held onto another page: up a level there too
         holds_.page = levelPage();
         holds_.used = true;

@@ -124,6 +124,7 @@ class Maker {
         p.rate = (uint8_t)(bars_ / n ? bars_ / n : 1);
         p.length = (uint8_t)(n < bars_ ? n : bars_);
         for (int i = 0; i < p.length; ++i) p.slots[i] = c[i];
+        for (ChordOwn& o : p.own) o = ChordOwn{};   // (the part's chords are a RATE each: none keeps the length or bass of the chord that was there)
     }
     void chords() {
         const Progression& p = a_.prog;

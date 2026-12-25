@@ -132,8 +132,10 @@ int main() {
                 r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, at + ": HOME goes home");
                 continue;
             }
-            for (int f = 1; f < n; ++f) { r.key(Key::Right); ok(r.ui->place() == v.place && r.ui->face() == f, at + ": RIGHT to face " + std::to_string(f + 1)); }
-            if (n > 1) { r.key(Key::Right); ok(r.ui->face() == 0, at + ": and round"); r.key(Key::Left); ok(r.ui->face() == n - 1, at + ": LEFT goes back round"); }
+            const bool walk = v.place == Place::Info;   // (HARMONY's arrows walk its jetty: nine dots + an arrow are INFO's pages)
+            const auto arrow = [&](Key k) { if (walk) r.shiftKey(k); else r.key(k); };
+            for (int f = 1; f < n; ++f) { arrow(Key::Right); ok(r.ui->place() == v.place && r.ui->face() == f, at + ": RIGHT to face " + std::to_string(f + 1)); }
+            if (n > 1) { arrow(Key::Right); ok(r.ui->face() == 0, at + ": and round"); arrow(Key::Left); ok(r.ui->face() == n - 1, at + ": LEFT goes back round"); }
             r.key(v.key);
             ok(r.ui->mode() == Mode::Play, at + ": the key again goes home");
         }

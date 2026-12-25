@@ -112,52 +112,46 @@ void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& r
     chordName(name, chordRoot(pj.key, scale, degree), iv, n, pj);
 }
 
-// The keyboard HARMONY draws its chords on: four octaves from a C, counted in semitones from the second one.
-constexpr uint32_t kSounding = 0x5cb8b0;   // what sounds, on the pads, the roll and the keys: apart from the cream keys and BORROW's amber
-constexpr int kKeysLo = -12, kKeys = 48, kWhiteW = 32;
+// HARMONY, the jetty (#1923): INFO's face one. The Ground's chords are boats tied up along a jetty, each as long as it lasts, a pile a bar. On a boat's mast its
+// notes are lanterns at their heights, voiced as a lane plays them (led from the boat before; the key note's lantern has a pale heart, a borrowed chord's a stripe),
+// and its bass is the round lamp at its stern. A pushed boat hangs off its pile by a rope. You stand at the boat the knobs turn, a thread joins the notes it shares
+// with the one before, and past the last boat is the NEXT berth. Playing, a firefly goes along the deck and the boat that sounds is lit warm: the only warm
+// light here is a chord that sounds. Over eight bars the view goes with you. Under it, the shelf: what each lane key writes.
+constexpr uint32_t kSounding = 0xf2d488, kNightSky = 0x10112c, kNightSea = 0x0a0b20, kWood = 0x6a5d7e, kPile = 0x4a4162, kHull = 0x34305a, kPaper = 0x8c84b8, kThread = 0x58c0b0;
 
-// A chord's notes there, voiced as SPREAD does; the root is in the second octave, a wide bass in the first.
-static int chordKeys(const Project& pj, const Progression& pg, int scale, int degree, int* out) {
-    int iv[kMaxChordNotes];
-    const int n = stackedChord(scale, degree, pg.stack, iv), root = mod(chordRoot(pj.key, scale, degree), 12);
-    for (int k = 0; k < n; ++k) out[k] = root + iv[k];
-    spreadVoicing(out, n, pg.spread);
-    return n;
+static void drawYou(Canvas& cv, int cx, int feet) {   // (docs/PEOPLE.md: a drop, mustard under a teal scarf, turned away; the night takes its colour down)
+    art::disc(cv, cx, feet - 15, 12, 0xa8904a);
+    art::disc(cv, cx, feet - 33, 8, 0xb89c52);
+    cv.fill(cx - 9, feet - 27, 18, 4, 0x3aa39a);
+    cv.fill(cx + 6, feet - 24, 4, 10, 0x3aa39a);
 }
 
-static void drawKeys(Canvas& cv, const Project& pj, const int* notes, int n, uint32_t lit, int x, int y, int h) {
-    static constexpr int8_t kWhite7[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6}, kBlackAt[12] = {0, 1, 0, 2, 0, 0, 4, 0, 5, 0, 6, 0};   // count-ok: an octave's keys
-    auto pressed = [&](int k) { for (int i = 0; i < n; ++i) if (notes[i] == k + kKeysLo) return true; return false; };
-    auto inKey = [&](int k) { return scaleHas(pj.scale, mod(k - pj.key, 12)); };
-    for (int black = 0; black < 2; ++black)   // count-ok: the black keys lie over the white ones
-        for (int k = 0; k < kKeys; ++k) {
-            const int o = k / 12, pc = k % 12;
-            if ((kWhite7[pc] < 0) != (black == 1)) continue;
-            const bool on = pressed(k);
-            const int down = on ? 5 : 0;   // a pressed key sinks
-            const int w = black ? 20 : kWhiteW - 2, kh = black ? h * 3 / 5 : h;
-            const int kx = x + (o * 7 + (black ? kBlackAt[pc] : kWhite7[pc])) * kWhiteW - (black ? w / 2 + 1 : 0);
-            cv.fill(kx, y + down, w, kh - down, on ? lit : black ? kCardInk : kCardStock, 255, 3);
-            if (!on) cv.fill(kx, y + kh - 6, w, 6, black ? 0x0b0907 : kCardShade, 255, 3);
-            if (inKey(k)) art::disc(cv, kx + w / 2, y + kh - 16, 3, on ? kDark : kCardLine);
-        }
-}
-
-// HARMONY (H04a, design 14.5): INFO's face one. The scale's seven chords in a row, the one sounding lit and the one dealt for the next bar line
-// outlined. Under them the Ground's progression as a piano roll, a panel per slot with its chord's notes at their heights: the slot
-// cursor outlined, a BORROW slot's notes amber, the slot sounding lit. At the foot a keyboard, its dots the key's notes, holding down the
-// chord that sounds (stopped: the picked slot's), voiced as SPREAD voices it.
-static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    constexpr int kDegrees = lim::kChordDegree.hi + 1, kX = 32, kW = 896;
+static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
+    constexpr int kDegrees = lim::kChordDegree.hi + 1, kX = 32, kW = 896, kBar = cap::kStepsPerBar, kViewSteps = 8 * kBar, kStepW = kW / kViewSteps;
+    constexpr int kDeck = 312, kHullY = 330, kHullH = 38, kGap = 4, kShelfY = 404;
     const Project& pj = ui.project();
     const Progression& pg = ui.pattern().prog;
     const Transport& tp = ui.transport();
-    const bool live = tp.playing;
-    const int len = clampi(pg.length, 1, cap::kChordSlots), cur = ui.harmonySlot();
+    const bool live = tp.playing, world = pg.advance == ADV_WORLD;
+    ChordLook looks[cap::kChordSlots];
+    const int len = chordLooks(pj, pg, looks), cur = ui.harmonyCursor();
+    const bool berth = len < cap::kChordSlots;
+    const int total = looks[len - 1].at + looks[len - 1].steps, all = total + (berth ? kBar : 0);
+    // the night, the water
+    cv.fill(0, 62, kWidth, 238, kNightSky);
+    cv.fill(0, 300, kWidth, kShelfY - 300, kNightSea);
+    cv.fill(0, 300, kWidth, 3, 0x2a2850);
+    art::disc(cv, 876, 118, 21, 0xb9b2d6);
+    art::disc(cv, 886, 111, 18, kNightSky);
+    static constexpr int16_t kStars[][2] = {{70, 96}, {151, 141}, {214, 84}, {322, 120}, {405, 92}, {468, 150}, {560, 101}, {655, 132}, {742, 88}, {801, 160}, {936, 196}, {96, 204}};
+    for (const auto& st : kStars) cv.fill(st[0], st[1], art::kPx, art::kPx, 0x6f6aa0);
+    // the line over it: the key, how many, what moves them, who plays them; and where the knobs' other level is
     Text t;
     t.add(spelt(pj.key, pj)).ch(' ').add(kScales[pj.scale].name);
+    const int keyW = cv.text(F::kDisplay600_16, kX, 68, t.c_str(), kInk, Align::Left, kLs04);
+    t.clear();
     t.add(GLYPH_DOT).num(len).add(len == 1 ? " CHORD" : " CHORDS");
-    if (pg.advance == ADV_WORLD) {
+    if (world) {
         const worlds::WorldDesc* d = pg.world < cap::kWorldSlots ? worlds::find(ui.pattern().worlds[pg.world].type) : nullptr;
         if (d && pg.channel < d->channels && d->channelName[pg.channel]) {
             Str<32> w;
@@ -165,94 +159,165 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             upper(w);
             t.add(GLYPH_DOT).add(w.c_str()).add(" MOVES THEM");
         } else t.add(GLYPH_DOT "NOTHING MOVES THEM");
+    } else {
+        t.add(GLYPH_DOT).num(total / kBar);
+        static const char* const kQuarters[] = {"", ".25", ".5", ".75"};
+        t.add(kQuarters[total % kBar / cap::kStepsPerBeat]);
+        t.add(total == kBar ? " BAR" : " BARS");
     }
-    else t.add(GLYPH_DOT "EVERY ").num(pg.rate).add(pg.rate == 1 ? " BAR" : " BARS");
-    {   // who plays them, where the line has room: the lanes whose notes are the chord's (SOURCE's NOTES face sets it)
-        Text who;
+    Text hint;
+    if (ui.harmonyUpper()) hint.add(app::keymap::capOf(Key::Spare)).add(" AGAIN FOR THE CHORD");
+    else hint.add("HOLD ").add(app::keymap::capOf(Key::Spare)).add(" FOR KEY AND SCALE");
+    const int room = kW - keyW - 4 - Canvas::measure(F::kMono400_16, hint.c_str()) - 24;
+    {   // who plays them, where the line has room
+        Text who, w;
         int n = 0;
         for (int li = 0; li < kLanes; ++li)
             if (Harmony::followOf(ui.pattern().lanes[li], pj.sounds[li].role) == Follow::Chord) { who.ch(' ').num(li + 1); ++n; }
-        Text w;
         w.add(GLYPH_DOT).add(n == 0 ? "NO LANE PLAYS THEM" : n == 1 ? "LANE" : "LANES").add(who.c_str()).add(n == 0 ? "" : n == 1 ? " PLAYS THEM" : " PLAY THEM");
-        if (224 + Canvas::measure(F::kMono400_16, t.c_str()) + Canvas::measure(F::kMono400_16, w.c_str()) <= kX + kW) t.add(w.c_str());
+        if (Canvas::measure(F::kMono400_16, t.c_str()) + Canvas::measure(F::kMono400_16, w.c_str()) <= room) t.add(w.c_str());
     }
-    cv.text(F::kDisplay600_16, kX, 102, "CHORDS", kDim, Align::Left, kLs04);
-    cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
-    // the scale's seven chords
-    constexpr int tw = 120, tg = 8, ty = 128, th = 50;
-    for (int d = 0; d < kDegrees; ++d) {
-        Str<12> roman, name;
-        chordLabels(pj, pj.scale, d, pg.stack, roman, name);
-        const int x = kX + d * (tw + tg);
-        const bool lit = live && !(tp.chordFlags & kChordBorrow) && tp.chordDegree == d;
-        const bool next = live && !(tp.queuedFlags & kChordBorrow) && tp.queuedDegree == d && tp.queuedSlot != tp.chordSlot;
-        cv.fill(x, ty, tw, th, lit ? kSounding : 0x141630, 255, 6);
-        if (next) cv.stroke(x, ty, tw, th, 2, kSounding, false, 255, 6);
-        cv.text(F::kDisplay600_16, x + tw / 2, ty + 5, roman.c_str(), lit ? kDark : kInk, Align::Center);
-        cv.text(F::kMono400_16, x + tw / 2, ty + 26, name.c_str(), lit ? kDark : kDim, Align::Center);
-    }
-    // the progression: a panel per slot, 2 px a semitone, under the names
-    constexpr int ry = 188, rh = 128, kNoteH = 4, kFoot = ry + rh - 6;
-    constexpr int kTurnW = 52;   // TURNAROUND: a V and an I after the last panel, each lit as it plays
-    const int pw = (kW - (pg.turnaround ? 2 * (kTurnW + tg) : 0) + tg) / len - tg;
-    if (pg.turnaround)
-        for (int k = 0; k < 2; ++k) {   // count-ok: the V, the I
-            const int x = kX + kW - (2 - k) * (kTurnW + tg) + tg, degree = k ? lim::kChordDegree.lo : lim::kChordDegree.lo + 4;
-            const bool on = live && (tp.chordFlags & kChordTurn) && tp.chordDegree == degree;
-            cv.fill(x, ry, kTurnW, rh, on ? kSounding : 0x141630, 255, 6);
-            if (!on) cv.stroke(x, ry, kTurnW, rh, 1, kDim, false, 160, 6);
-            cv.text(F::kDisplay700_22, x + kTurnW / 2, ry + rh / 2 - 12, k ? "I" : "V", on ? kDark : kInk, Align::Center);
-            if (!k) cv.text(F::kDisplay600_16, x + kTurnW / 2, ry + 8, "FILL", on ? kDark : kDim, Align::Center);
+    cv.text(F::kMono400_16, kX + keyW + 4, 67, t.c_str(), kDim, Align::Left, 0, room);
+    cv.text(F::kMono400_16, kX + kW, 67, hint.c_str(), ui.harmonyUpper() ? kInk : kDim, Align::Right);
+    hint.clear();   // the keys the shelf has no room for
+    hint.add(app::keymap::capOf(Key::Up)).add(" COPY" GLYPH_DOT).add(app::keymap::capOf(Key::Down)).add(" UNTIE" GLYPH_DOT).add(app::keymap::capOf(Key::Ok)).add(" BORROW");
+    cv.text(F::kMono400_16, kX, 89, hint.c_str(), kDim);
+
+    // where the view begins: all of it up to eight bars, past that it goes with the firefly, or with you
+    const int pos = live && !world ? ((int)tp.chordBar * kBar + (f.tp.shownStep >= 0 ? f.tp.shownStep % kBar : 0)) % total : -1;
+    const int standAt = live && world && tp.chordSlot < len ? looks[tp.chordSlot].at : cur < len ? looks[cur].at : total;   // (a World moves them: the view goes with the boat that sounds)
+    int first = 0;
+    if (all > kViewSteps) first = clampi(((pos >= 0 ? pos : standAt) - 3 * kBar) / kBar * kBar, 0, (all - kViewSteps + kBar - 1) / kBar * kBar);
+    const auto xOf = [&](int step) { return kX + (step - first) * kStepW; };
+    const int deckTo = clampi(xOf(all) + 12, kX, kX + kW + 16);
+    cv.pushClip(0, 62, kWidth, kShelfY - 62);
+    // the jetty: its deck, a pile a bar (a World gives no bars: a pile a boat), the bar's number under it
+    cv.fill(first ? 0 : kX - 12, kDeck, deckTo - (first ? 0 : kX - 12), 6, kWood);
+    cv.fill(first ? 0 : kX - 12, kDeck + 6, deckTo - (first ? 0 : kX - 12), 3, 0x3a3350);
+    for (int st = first; st <= all && st <= first + kViewSteps; st += kBar) {
+        const int x = xOf(st);
+        cv.fill(x - 3, kDeck - 6, 5, 62, kPile);
+        if ((st < total || (st == total && berth)) && x + 30 <= kX + kW) {
+            Text n;
+            n.num(st / kBar + 1);
+            cv.text(F::kMono400_16, x + 4, kHullY + 50, n.c_str(), st < total ? kDim : kOffText);
         }
-    int keys[kMaxChordNotes], nKeys = 0;
-    bool keysBorrow = false;
+    }
+    if (xOf(total) <= kX + kW) {   // the round's end: a flag, and TURNAROUND's two plates under it
+        const int x = xOf(total);
+        cv.fill(x - 2, kDeck - 44, 3, 44, kPile);
+        cv.fill(x + 1, kDeck - 44, 15, 9, 0xd8d0e8);
+        if (pg.turnaround)
+            for (int k = 0; k < 2; ++k) {   // count-ok: the V, the I
+                const bool on = live && (tp.chordFlags & kChordTurn) && tp.chordDegree == (k ? lim::kChordDegree.lo : lim::kChordDegree.lo + 4);
+                cv.fill(x + 4 + k * 26, kDeck - 30, 24, 22, on ? kSounding : kHull, 255, 4);
+                cv.text(F::kDisplay600_16, x + 16 + k * 26, kDeck - 28, k ? "I" : "V", on ? kDark : kInk, Align::Center);
+            }
+    }
+    // you, behind the lanterns of the boat you stand at
+    {
+        const int x0 = cur < len ? xOf(looks[cur].at - looks[cur].push) : xOf(total), w = (cur < len ? looks[cur].steps : kBar) * kStepW - kGap;
+        drawYou(cv, x0 + w / 2, kDeck);
+    }
+    // the boats
     for (int i = 0; i < len; ++i) {
-        const ChordSlot& sl = pg.slots[i];
-        const bool on = live && tp.chordSlot == i;
-        // WANDER and a tapped chord sound something else than the slot holds: the sounding panel shows what sounds
-        const int degree = on ? tp.chordDegree : sl.degree;
-        const bool borrow = on ? (tp.chordFlags & kChordBorrow) != 0 : (sl.flags & kSlotBorrow) != 0;
-        // ... and says what the slot holds: it comes back the next time round. A chord played over it (not WANDER's, not the FILL's V) is drawn dimmer
-        const bool other = on && !(tp.chordFlags & kChordTurn) && (degree != sl.degree || borrow != ((sl.flags & kSlotBorrow) != 0));
-        const bool played = other && !(tp.chordFlags & kChordWandered);
-        const int scale = borrow ? parallelScale(pj.scale) : pj.scale;
-        Str<12> roman, name;
-        chordLabels(pj, scale, degree, pg.stack, roman, name);
-        int notes[kMaxChordNotes];
-        const int n = chordKeys(pj, pg, scale, degree, notes);
-        const int x = kX + i * (pw + tg);
-        cv.fill(x, ry, pw, rh, on ? mix(kSounding, 0x141630, played ? 24 : 60) : 0x141630, 255, 6);
-        for (int k = 0; k < n; ++k)
-            cv.fill(x + 8, kFoot - (notes[k] - kKeysLo) * 2 - kNoteH, pw - 16, kNoteH, played ? mix(borrow ? kAmber : kSounding, 0x141630, 130) : on && !borrow ? kSounding : borrow ? kAmber : i == cur ? kCardStock : kCardLine, 255, 2);
-        if (i == cur) cv.stroke(x, ry, pw, rh, 2, on ? kInk : acc, false, 255, 6);
-        if (on && pg.advance != ADV_WORLD) {   // along its foot, how much of it has gone: full, and the next one sounds (a World gives no notice)
-            const int rate = pg.rate ? pg.rate : 1;
-            cv.fill(x + 8, ry + rh - 5, (int)((float)(pw - 16) * ((float)(tp.chordBar % rate) + f.tp.through(cap::kStepsPerBar)) / (float)rate), 3, kSounding);
-        }
-        // its numeral, and its name where both fit (a narrow panel: the scale's row above has the names)
-        Str<24> lent;   // a BORROW slot: its name, and the word where both fit
-        lent.add("BORROW ").add(name.c_str());
-        const int romanW0 = Canvas::measure(F::kDisplay600_16, roman.c_str());
-        const char* const also = borrow && 10 + romanW0 + 12 + Canvas::measure(F::kMono400_16, lent.c_str()) + 10 <= pw ? lent.c_str() : name.c_str();
+        const ChordLook& c = looks[i];
+        const int x = xOf(c.at - c.push), w = xOf(i + 1 < len ? looks[i + 1].at - looks[i + 1].push : total) - x - kGap;   // (the next one's push cuts it short)
+        if (x + w < 0 || x > kWidth) continue;
+        const bool on = live && tp.chordSlot == i, mine = i == cur, slim = w < 40;
+        // WANDER, a played chord and the FILL's V sound something else than the boat holds: its hull says what sounds
+        const bool other = on && (tp.chordDegree != c.degree || ((tp.chordFlags & kChordBorrow) != 0) != c.borrow);
+        const uint32_t hull = mine ? kCardStock : on ? 0x5a4c7c : kHull, ink = mine ? kCardInk : c.borrow && !other ? kAmber : kInk;
+        cv.fill(x, kHullY, w, kHullH, hull, 255, 6);
+        if (on) cv.stroke(x, kHullY, w, kHullH, 2, kSounding, false, 255, 6);
+        else if (cur == len && i == len - 1) cv.stroke(x, kHullY, w, kHullH, 2, kCardStock, false, 255, 6);   // (from the NEXT berth the knobs turn the last boat: it says so)
+        if (c.borrow && mine) cv.fill(x + 6, kHullY + kHullH - 7, w - 12, 3, kAmber);
+        Str<12> roman;
+        Str<16> name;
         if (other) {
-            Str<12> r0, n0;
-            chordLabels(pj, sl.flags & kSlotBorrow ? parallelScale(pj.scale) : pj.scale, sl.degree, pg.stack, r0, n0);
-            Str<24> holds;
-            holds.add("SLOT HOLDS ").add(r0.c_str());
-            const char* h = holds.c_str();
-            if (Canvas::measure(F::kMono400_16, h) + 20 > pw) h += 5;   // (a narrow panel: HOLDS III)
-            if (Canvas::measure(F::kMono400_16, h) + 20 <= pw) cv.text(F::kMono400_16, x + 10, ry + 26, h, kInk);
+            Str<12> nm;
+            chordLabels(pj, tp.chordFlags & kChordBorrow ? parallelScale(pj.scale) : pj.scale, tp.chordDegree, pg.stack, roman, nm);
+            name.add(nm.c_str());
+        } else chordTitle(pj, c, roman, name);
+        Text digit;
+        digit.num((other ? tp.chordDegree : c.degree) + 1);
+        static const char* const kBare[] = {"I", "II", "III", "IV", "V", "VI", "VII"};   // (a boat too short for its name: the numeral, then the lane key's number)
+        const char* const bare = kBare[(other ? tp.chordDegree : c.degree) % kDegrees];
+        const auto fits = [&](const char* s, int room) { return Canvas::measure(F::kDisplay600_16, s) + room <= w; };
+        const bool wide = fits(name.c_str(), 44);   // (room for its number beside its name)
+        const char* const label = fits(name.c_str(), 8) ? name.c_str() : fits(roman.c_str(), 8) ? roman.c_str() : fits(bare, 6) ? bare : fits(digit.c_str(), 2) ? digit.c_str() : "";
+        const bool whole = x >= 0 && x + w <= kWidth;   // (half off the view: its hull, and no words)
+        if (whole) cv.text(F::kDisplay600_16, x + w / 2, kHullY + 10, label, ink, Align::Center);
+        if (wide && whole) {
+            Text n;
+            n.num(i + 1);
+            cv.text(F::kMono400_16, x + 8, kHullY + 10, n.c_str(), mine ? kCardLine : kDim);
         }
-        const int romanW = Canvas::measure(F::kDisplay600_16, roman.c_str());
-        cv.text(F::kDisplay600_16, romanW + 20 <= pw ? x + 10 : x + (pw - romanW) / 2, ry + 5, roman.c_str(), kInk);
-        if (10 + romanW + 12 + Canvas::measure(F::kMono400_16, also) + 10 <= pw) cv.text(F::kMono400_16, x + pw - 10, ry + 4, also, borrow ? kAmber : kDim, Align::Right);
-        if (live ? on : i == cur) {
-            for (int k = 0; k < n; ++k) keys[k] = notes[k];
-            nKeys = n;
-            keysBorrow = borrow;
+        // its mast and lanterns, 5 px a semitone
+        const int mx = slim ? x + w / 2 : x + 22, size = slim ? 9 : 12;
+        const uint32_t paper = on ? (other ? mix(kSounding, kPaper, 128) : kSounding) : mine ? 0xdcd4ec : kPaper;
+        int ys[kMaxChordNotes], xs[kMaxChordNotes], top = kDeck;
+        for (int k = 0; k < c.n; ++k) {
+            ys[k] = clampi(250 - c.note[k] * 5, 120, kDeck - 14);
+            xs[k] = mx + (slim ? 0 : k & 1 ? 8 : -8);
+            if (ys[k] < top) top = ys[k];
         }
+        cv.fill(mx - 1, top, 3, kHullY - top, kPile);
+        if (mine && i && !slim)   // the notes it shares with the boat before: a thread from lantern to lantern
+            for (int k = 0; k < c.n; ++k)
+                for (int j = 0; j < looks[i - 1].n; ++j)
+                    if (looks[i - 1].note[j] == c.note[k]) art::dots(cv, xOf(looks[i - 1].at - looks[i - 1].push) + 36, ys[k], xs[k] - size, ys[k], 9, kThread);
+        for (int k = 0; k < c.n; ++k) {
+            if (on) art::disc(cv, xs[k], ys[k], 12, kSounding, 40);
+            cv.fill(xs[k] - size / 2 - 2, ys[k] - size / 2 - 2, size + 4, size + 4, 0x1a1838, 255, 2);
+            cv.fill(xs[k] - size / 2, ys[k] - size / 2, size, size, paper, 255, 2);
+            if (mod(c.note[k], 12) == 0) cv.fill(xs[k] - 2, ys[k] - 2, 4, 4, kWhite);
+            if (c.borrow) cv.fill(xs[k] - size / 2, ys[k] - 1, size, 3, kAmber);
+        }
+        if (c.push) art::dots(cv, xOf(c.at), kDeck - 8, mx, kDeck - 30, 6, kInk, 200);   // its rope, from its own pile up to its mast: the pile is where its line is
+        // its bass: the round lamp at its stern, a dark heart when it is not the root
+        const int bx = slim ? mx : x + 7, by = kDeck - (slim ? 5 : 9);
+        art::disc(cv, bx, by, slim ? 4 : 7, paper);
+        if (mod(c.bass - c.root, 12)) art::disc(cv, bx, by, slim ? 2 : 3, 0x1a1838);
     }
-    drawKeys(cv, pj, keys, nKeys, keysBorrow ? kAmber : kSounding, kX, 326, 112);
+    // the NEXT berth: an empty outline a bar long
+    if (berth) {
+        const int x = xOf(total), w = kBar * kStepW - kGap;
+        const bool mine = cur == len;
+        cv.stroke(x, kHullY, w, kHullH, 2, mine ? kCardStock : kDim, true, mine ? 255 : 150, 6);
+        if (x + w <= kWidth) cv.text(F::kDisplay600_16, x + w / 2, kHullY + 10, "NEXT", mine ? kCardStock : kDim, Align::Center);
+    }
+    // the firefly: where the music is along the deck; a World says when, so it waits over the boat that sounds
+    if (pos >= 0) {
+        const int x = xOf(pos) + (int)((float)kStepW * (float)f.tp.stepPart / 256.0f);
+        art::disc(cv, x, kDeck - 5, 9, kSounding, 60, true);
+        art::disc(cv, x, kDeck - 5, 4, kSounding, 255, true);
+    } else if (live && tp.chordSlot < len) {
+        const int x = xOf(looks[tp.chordSlot].at) + looks[tp.chordSlot].steps * kStepW / 2;
+        art::disc(cv, x, kDeck - 5, 4, kSounding);
+    }
+    if (first) for (int k = 0; k < 3; ++k) cv.fill(8 + k * 7, kDeck - 24, art::kPx, art::kPx, kDim);   // count-ok: three dots: more that way
+    if (first + kViewSteps < all) for (int k = 0; k < 3; ++k) cv.fill(kWidth - 12 - k * 7, kDeck - 24, art::kPx, art::kPx, kDim);   // count-ok: three dots
+    cv.popClip();
+
+    // the shelf: what a lane key does now, and the chord each one is
+    cv.fill(24, kShelfY, 912, 34, 0x0c0c18, 255, 8);
+    cv.stroke(24, kShelfY, 912, 34, 1, kLine, false, 255, 8);
+    cv.text(F::kMono400_16, 38, kShelfY + 8, live ? "A KEY PLAYS IT" : cur == len ? "A KEY TIES ONE UP" : "A KEY WRITES HERE", kDim);
+    const ChordLook& at = looks[ui.harmonySlot()];
+    constexpr int kKeyX = 236, kKeyW = 86;
+    for (int d = 0; d <= kDegrees; ++d) {
+        const int x = kKeyX + d * kKeyW;
+        Text n;
+        n.num(d + 1);
+        Str<12> roman, name;
+        if (d < kDegrees) chordLabels(pj, pj.scale, d, pg.stack, roman, name);
+        else name.add("AGAIN");
+        const bool here = !live && d == at.degree && !at.borrow, lit = live && d == tp.chordDegree && !(tp.chordFlags & kChordBorrow);
+        if (here || lit) cv.fill(x - 6, kShelfY + 4, kKeyW - 4, 26, here ? kCardStock : kSounding, 255, 6);
+        cv.text(F::kMono400_16, x, kShelfY + 8, n.c_str(), here || lit ? kCardLine : kDim);
+        cv.text(F::kDisplay600_16, x + 16, kShelfY + 8, name.c_str(), here || lit ? kDark : kInk, Align::Left, 0, kKeyW - 26);
+    }
 }
 
 // INFO (design 13): face one is HARMONY; face two, SETUP, one list. Row 0 is the project's (clock, TEMP; the key and scale are HARMONY's), rows
