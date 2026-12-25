@@ -136,12 +136,13 @@ void layGround(Project& pj, const StarterDef& s, const StarterPart* part, int gr
     g.fitted = groundFit(pj, g) == g.bars ? g.bars : 0;   // (it follows from here, but for a Starter that cuts its lanes on purpose)
 }
 
-bool putFactoryKit(Project& pj, int id) {
+// `plays`: the lanes a Starter has a line on. One past the sounds it was written for (its card kit has that one) stays silent.
+bool putFactoryKit(Project& pj, int id, int plays) {
     const FactoryKitDef* k = factoryKit(id);
     if (!k) return false;
     Sound snd;
     for (int l = 0; l < cap::kLanes; ++l) {
-        factoryKitSound(*k, l, snd);
+        factoryKitSound(*k, l < k->nStarter || l >= plays ? l : cap::kLanes, snd);
         applyKitSound(pj, l, snd);
     }
     factoryKitFx(*k, pj.fx);
@@ -161,7 +162,7 @@ int8_t looseLean(Role r) {
 }
 
 void emptySong(Project& pj) {
-    putFactoryKit(pj, kEmptySongKit);
+    putFactoryKit(pj, kEmptySongKit, 0);
     for (Ground& g : pj.grounds) {
         makeGround(g);
         for (int l = 0; l < cap::kLanes; ++l) {
@@ -198,7 +199,7 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank
         if (onCard >= 0) {
             applyKit(pj, kits->at(onCard));
         } else {
-            if (!putFactoryKit(pj, s->kit)) return false;
+            if (!putFactoryKit(pj, s->kit, s->nLanes)) return false;
         }
         for (int l = 0; l < cap::kLanes; ++l) {
             if (l < s->nLanes) pj.sounds[l].colour[engines::colour::LEVEL] = onCard >= 0 ? kStarterLanes[s->lane0 + l].level : kStarterLanes[s->lane0 + l].bare;   // (the mix: every sound's trim is its role's, so another one on the lane keeps it)

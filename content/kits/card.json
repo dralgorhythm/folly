@@ -234,7 +234,8 @@
        {"role": "lead", "sample": "SHED VOX/Chip Up.wav", "colour": {"DELAY": 300, "REVERB": 300, "LOUD": 11, "DRIFT": 200}, "level": -109, "slots": [{"fx": "STUTTER", "preset": "BACKWARDS"}]},
        {"role": "chord", "preset": 148, "voices": 3, "colour": {"DELAY": 250, "REVERB": 300, "DUCK": 200, "LOUD": 10, "DRIFT": 200}, "level": -198},
        {"role": "ride", "sample": "VAULT DRUMS/Machine Crash.wav", "colour": {"REVERB": 150, "LOUD": 24, "DRIFT": 200}, "level": -175},
-       {"role": "perc", "sample": "BARN BREAK/Loose Boards 160.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 50}, "level": 14, "colour": {"LOUD": 18, "DRIFT": 250}}]},
+       {"role": "perc", "sample": "BARN BREAK/Loose Boards 160.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 50}, "level": 14, "colour": {"LOUD": 18, "DRIFT": 250}},
+       {"role": "tom", "sample": "VAULT DRUMS/Zip Tom.wav", "colour": {"DELAY": 250, "REVERB": 120, "LOUD": 14, "DRIFT": 200}, "level": 36}]},
     {"name": "SLOW CHROME", "group": "BEATS", "starter": "S13", "about": "slow trap: a long tuned sub, a dry crack, a gong and a frozen choir",
      "fx": {"DELAY": {"MODEL": "PINGPONG", "MODE": "1/8.", "FEEDBACK": 35, "TONE": 3000}, "REVERB": {"MODEL": "HALL", "DECAY": 3.2, "DAMP": 5000, "LOW CUT": 300}, "PUNCH": {"MODEL": "REPEAT"}},
      "sounds": [
@@ -493,7 +494,8 @@
        {"role": "bass", "preset": 167, "colour": {"REVERB": 200, "LOUD": 13, "DRIFT": 200}, "movers": [{"wave": "SINE", "to": "LEVEL", "depth": 300, "every": "1/2"}], "level": -104},
        {"role": "pad", "sample": "PORCH PAD/Pipe Organ Far.wav", "voices": 3, "colour": {"REVERB": 350, "LOUD": 13, "DRIFT": 200}, "movers": [{"wave": "SINE", "to": "LEVEL", "depth": 600, "every": "4 BARS", "phase": 750}, {"wave": "WANDER", "to": "PAN", "depth": 600, "every": "2 BARS"}, {"wave": "SINE", "to": "PITCH", "depth": 70, "every": "1 BAR"}], "level": -239, "slots": [{"fx": "LAMP", "preset": "FOG BANK"}]},
        {"role": "pad", "preset": 228, "voices": 2, "colour": {"REVERB": 350, "FILTER": -250, "LOUD": 10, "DRIFT": 200}, "movers": [{"wave": "TRIANGLE", "to": "GRAIN POSITION", "depth": 600, "every": "8 BARS"}, {"from": "WORLD A TENSION", "to": "FILTER", "depth": 300}, {"wave": "SAW", "to": "LEVEL", "depth": 450, "every": "1/4.", "skew": -300}], "level": -311},
-       {"role": "pad", "sample": "SHED FOLEY/Sea Hush.wav", "voices": 1, "colour": {"REVERB": 150, "LOUD": 26, "DRIFT": 200}, "movers": [{"wave": "SINE", "to": "FILTER", "depth": -350, "every": "3 BARS"}, {"wave": "SINE", "to": "PAN", "depth": 700, "every": "5 BARS"}], "level": -137}]},
+       {"role": "pad", "sample": "SHED FOLEY/Sea Hush.wav", "voices": 1, "colour": {"REVERB": 150, "LOUD": 26, "DRIFT": 200}, "movers": [{"wave": "SINE", "to": "FILTER", "depth": -350, "every": "3 BARS"}, {"wave": "SINE", "to": "PAN", "depth": 700, "every": "5 BARS"}], "level": -137},
+       {"role": "ride", "sample": "ATTIC RIDE/Wind Chimes.wav", "colour": {"DELAY": 200, "REVERB": 450, "LOUD": 23, "DRIFT": 200}, "level": -175}]},
     {"name": "SUGAR LIFT", "group": "POP", "starter": "S26", "about": "hyperpop: a blown kick that shoves everything as hard as it was hit, and echoes that climb a staircase",
      "fx": {"DELAY": {"MODEL": "PITCH", "CHARACTER": "+12", "MODE": "1/8.", "FEEDBACK": 50, "TONE": 7000}, "REVERB": {"MODEL": "PLATE", "CHARACTER": 70, "DECAY": 1.6, "DAMP": 9000}, "COMP": {"DUCK REL": 170, "FOLLOW": 100}},
      "sounds": [
