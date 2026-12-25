@@ -635,11 +635,11 @@ To take a card of yours to another song, pick it on `HAND` and press {{key:COPY}
 
 - {{key:KNOBS}} with {{knob:PROJECTS/ROW}} goes from one end of the shelf to the other in four stops: `DEMO`, the new songs with `EMPTY SONG` first, yours, and `EXPORT`.
 - {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
-- A song from one of your tapes keeps its changes when you load another over it. Its tape says NOT SAVED, and loads with your changes. {{key:PROJECTS}} and {{key:OK}} once more bring it as you last saved it, and again with the changes. Saving it keeps what you hear. A new song has no tape until you save it.
 - While a song plays, the next one comes in without a stop, on the bar line. Chosen while the old song's last part plays, it waits for the end of that part, and {{key:OK}} again brings it on the next bar line instead. {{key:UNDO}} changes back the same way, and {{key:SHIFT}} with {{key:UNDO}} brings the new one again.
 - The new song plays as loud as the old one did. Play a song of your own for ten seconds or more before you save it: that is how Folly learns its level.
 - {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first. On the song's own tape it saves over the version from before, which can't come back.
 - To keep both versions, turn {{knob:PROJECTS/ROW}} to an empty tape and save there. The new one gets the next number in its name.
+- A song from one of your tapes keeps its changes when you load another over it. Its tape says NOT SAVED, and loads with your changes. {{key:PROJECTS}} and {{key:OK}} once more bring it as you last saved it, and again with the changes. Saving it keeps what you hear. A new song has no tape until you save it.
 - {{key:COPY}} holds the saved song on the row, and {{key:PASTE}} makes a second one of it, in an empty tape. What you changed since its last save is not in the copy.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 

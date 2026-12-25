@@ -225,9 +225,20 @@ struct Session {
             case 1: {   // another song
                 const int s = toSlot();
                 done.push_back("LOAD " + std::to_string(s + 1));
+                // the song that goes leaves its changes on its own tape; the one that comes has its own, but from that very song changed the save comes back
+                const int from = r.ui->loadedSlot();
+                const bool edited = r.ui->edited(), left = r.sv.hasLeft(s, r.sv.saveOf(s)) && !(edited && from == s);
+                const Bytes was = left ? Bytes(r.sv.left[s].begin() + 4, r.sv.left[s].end()) : slots[s];
                 sure(Key::Ok, false);
                 static Project back;
-                load(slots[s], back, r.lib);
+                if (edited && from >= 0) {
+                    if (!r.sv.hasLeft(from, r.sv.saveOf(from))) fail("the song left has no changes on its tape");
+                    else {
+                        load(Bytes(r.sv.left[from].begin() + 4, r.sv.left[from].end()), back, r.lib);
+                        if (fileOf(back, r.lib) != before) fail("the changes on its tape are not what was left: " + parts(fileOf(back, r.lib), before));
+                    }
+                }
+                load(was, back, r.lib);
                 if (song() != fileOf(back, r.lib)) fail("the slot did not give back what was saved in it: " + parts(fileOf(back, r.lib), song()));
                 ++loaded;
                 break;

@@ -1145,6 +1145,16 @@ void readProjects() {
         rowTo(0); r.press("OK"); r.press("PROJECTS");
         const std::string first = name(0);
         rowTo(1); r.with("SHIFT", "OK"); r.is(name(1) == first + " 2" && r.sv.card[0] == before, "both are kept, the new one numbered");
+        r.at("keeps its changes when you");
+        r.press("HOME"); r.turn("TEMPO", 3); r.wait(3000);
+        const uint32_t mine = projectMark(*r.pj);
+        r.press("PROJECTS"); rowTo(0); r.press("OK"); r.wait(3000); r.is(projectMark(*r.pj) != mine, "another over it");
+        SlotInfo si;
+        r.press("PROJECTS"); rowTo(1); r.is(r.ui->slotInfo(1, si) && si.left, "its tape says NOT SAVED");
+        r.press("OK"); r.is(projectMark(*r.pj) == mine && r.ui->edited(), "and loads with the changes");
+        r.press("PROJECTS"); r.press("OK"); r.is(projectMark(*r.pj) != mine && !r.ui->edited(), "once more as saved");
+        r.press("PROJECTS"); r.press("OK"); r.is(projectMark(*r.pj) == mine, "again with the changes");
+        r.press("PROJECTS"); r.with("SHIFT", "OK"); r.is(r.ui->slotInfo(1, si) && !si.left && !r.ui->edited(), "saving it keeps what you hear");
         r.at("holds the saved song on the row");
         rowTo(0); r.press("COPY"); rowTo(2); r.press("PASTE"); r.is(name(2) == first + " 3" && r.sv.card[0] == before, "a second one of it");
         rowTo(0);
