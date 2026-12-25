@@ -8122,6 +8122,15 @@ static void testFrameSnapshot() {
     ok(same, "the frame's cells are Ui::cells()");
     r.tp.shownStep = 6;
     ok(f.tp.shownStep == 5, "a step the sequencer moves after the copy does not reach the frame");
+    // the interrupt may move the step between Ui::tick() and the picture: the new step is at its start then, not as old as the one before
+    r.ui->tick();
+    r.sv.now += 90;
+    { UiFrameState late; r.ui->frame(late); ok(late.tp.stepPart > 128, "a step grows older"); }
+    r.tp.shownStep = 7;
+    { UiFrameState moved; r.ui->frame(moved); ok(moved.tp.shownStep == 7 && moved.tp.stepPart == 0, "a step that came after the tick is new: its part " + std::to_string(moved.tp.stepPart)); }
+    r.ui->tick();
+    r.sv.now += 30;
+    { UiFrameState on; r.ui->frame(on); ok(on.tp.stepPart > 0 && on.tp.stepPart < 128, "and goes on from there"); }
     r.tp.playing = 0; r.tp.nextPat = -1; r.tp.fill = 0;
 }
 
