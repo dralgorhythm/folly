@@ -31,9 +31,8 @@ The device's messages say what happened; this page says how. Every page key open
 | − | press | HARMONY | the slot's chord a degree down |
 | − | press | STEP TRACKER | the step below |
 | − | SHIFT + | STEP TRACKER | a page of steps down |
-| ◁ | press | anywhere | the page's face before (a page of one face: the lane before) |
+| ◁ | press | anywhere | the page before of the key on show, and round |
 | ◁ | press | HOME | the Ground before |
-| ◁ | press | EXCITE, BODY, COLOUR | the page before in the row EXCITE, BODY, COLOUR; the lane stays |
 | ◁ | SHIFT + | STEP | the cursor back one step |
 | ◁ | SHIFT + | STEP TRACKER | the lane before |
 | ◁ | press | WORLD | the lane's other world (A or B) |
@@ -65,10 +64,9 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | SHIFT + | MIX'S PAGES | the effect on show off while this Ground plays, or on again |
 | three bars | press | WORLD | while the top knobs choose: done |
 | three bars | SHIFT + | FX | the effect on show off while this Ground plays, or on again |
-| ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
+| ▷ | press | anywhere | the page after of the key on show, and round |
 | ▷ | press | HOME | the Ground after |
 | ▷ | SHIFT + | HOME | a copy of this Ground in the next empty one, and go there |
-| ▷ | press | EXCITE, BODY, COLOUR | the page after in the row EXCITE, BODY, COLOUR; the lane stays |
 | ▷ | SHIFT + | STEP | the cursor on one step |
 | ▷ | SHIFT + | STEP TRACKER | the lane after |
 | ▷ | press | WORLD | the lane's other world (A or B) |
@@ -90,7 +88,7 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | press | SOUNDS | on KITS: asks before a kit you kept is deleted, and says why any other row stays (the lane is left alone) |
 | small ring | twice | SOUNDS | on KITS: the kit you kept is deleted from the card; UNDO straight after puts it back |
 | small ring | press | FX | the effect on show back to the first preset of its model |
-| small ring | press | MIX | nothing: it works on the pages beside |
+| small ring | press | MIX | nothing: it works on the pages after it |
 | small ring | press | MIX'S PAGES | the effect on show back to its defaults (its model stays, and the lane's send) |
 | small ring | press | INFO SETUP | nothing |
 | small ring | press | DECK SONG | take the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays) |
@@ -120,8 +118,9 @@ The device's messages say what happened; this page says how. Every page key open
 | F (top right row) | press | anywhere | opens PROJECTS; again: the page before |
 | D | press | anywhere | opens SOUNDS; again: the page before |
 | D | press | SOUNDS | back to the page before |
-| M (top right row) | press | anywhere | opens MIX (MIX, FILTER, EQ, COMP, PUMP, EFFECT A, EFFECT B); again: the page before |
-| M (top right row) | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
+| double ring | press | anywhere | opens MIX (MIX, EQ); again: the page before |
+| double ring | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
+| double ring | SHIFT + | anywhere | the whole mix (MIX, EQ, COMP, PUMP), in gold; the key alone: the lane's |
 | sine wave | press | anywhere | opens WORLD (WORLD A, WORLD B); again: the page before |
 | sine wave | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
 | tuning fork | press | anywhere | opens SOURCE (SOURCE, NOTES); again: the page before |
@@ -134,13 +133,15 @@ The device's messages say what happened; this page says how. Every page key open
 | curve (middle) | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
 | two sliders | press | anywhere | opens COLOUR; again: the page before |
 | two sliders | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
+| two sliders | SHIFT + | anywhere | the whole mix's filter, drive, bits and rate, in gold; the key alone: the lane's |
 | ring with a dot (left) | press | anywhere | opens MOD (MOVERS, ONE MOVER); again: the page before |
 | ring with a dot (left) | hold | anywhere | MOD: + a turned knob: a mover starts to move what the knob sets, and the turn is how far; the knob itself stays (MIX: the lane whose knob it is) |
 | ring with a dot (middle) | press | anywhere | opens FX (FIRST, SECOND, THIRD); again: the page before |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into the shared DELAY while held (SHIFT: REVERB), or what MIX has in their places; the lane key again in the hold latches it, once more lets it go |
-| double ring | press | anywhere | opens DECK (HAND, SONG, CHANGES); again: the page before |
-| double ring | hold | anywhere | the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts) |
-| double ring | SHIFT + | anywhere | + a lane key: the card lands or lifts on the next step |
+| ring with a dot (middle) | SHIFT + | anywhere | the two effects every lane shares (EFFECT A, EFFECT B), in gold; the key alone: the lane's |
+| M (top right row) | press | anywhere | opens DECK (HAND, SONG, CHANGES); again: the page before |
+| M (top right row) | hold | anywhere | the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts) |
+| M (top right row) | SHIFT + | anywhere | + a lane key: the card lands or lifts on the next step |
 | L | press | anywhere | HOME |
 | L | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing, and the page you were on stays; on DECK SONG, stopped, write that Ground into the picked slot and move on |
 | I | press | anywhere | opens INFO (HARMONY, SETUP, EVENING, FINDS); again: the page before |
