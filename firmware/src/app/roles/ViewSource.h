@@ -27,6 +27,7 @@ class ViewSource {
     virtual uint8_t worldLoud(int slot) const = 0;
     virtual bool plays() const = 0;   // the transport runs
 #endif
+    virtual uint16_t rest() const { return 0; }   // worlds::FaceIn::rest
     // The Energy playing now, 0..cap::kRanks-1 (stopped: the Ground's resting level).
     virtual uint8_t worldEnergy() const = 0;
     // The WORLD page is choosing (its top knobs pick the world), and the lane that three bars gives to it, or -1: a lane plays it already.
