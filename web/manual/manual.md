@@ -455,7 +455,7 @@ While it plays, a knob that something moves shows it on its own page: the bar en
 
 The eight knobs are for that lane, and {{key:FACE ON}} goes on to its `SCOPE` and its `EQ`. Hold {{key:SHIFT}} and press {{key:MIX}}, and the stage turns gold: now the knobs are for everything you hear. {{key:MIX}} alone brings you back to the lane. For one quick turn, hold {{key:KNOBS}} on the lane's stage: it is gold until you let go.
 
-`SCOPE` shows the same lane as an oscilloscope would. A boat crosses in two bars and leaves land behind it, as high as the lane was loud, so each hit has its outline: a kick is a cliff, a bell a long slope. The light on the hills is how bright the sound is. The water in front is its wave, held still. The knobs are the ones on `MIX`, and each one changes the picture.
+`SCOPE` shows the same lane as an oscilloscope would. A boat crosses in two bars and leaves land behind it, high where the lane was loud, measured against its own loudest hit. So each hit has its outline: a kick is a cliff, a bell a long slope. The light on the hills is how bright the sound is. The water in front is its wave, held still. The knobs are the lane's, as on `MIX`, and each one changes the picture.
 
 {{shot:mix_scope|SCOPE: the last two bars as land, and the wave in front.}}
 

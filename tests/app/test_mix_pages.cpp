@@ -57,6 +57,27 @@ void goesThrough() {
     }
 }
 
+// SCOPE's boat crosses in two bars whatever the Ground's length is: on one of a bar, step 9 of the second time round is half the page further on
+void crossesInTwoBars() {
+    static uint8_t arena[gfx::kFrameArenaBytes];
+    const auto boatAt = [&](int gstep) {   // the column its hull begins at, screen px
+        Rig r;
+        r.mixPage(MixPages::Scope);
+        r.tp.playing = 1; r.tp.gstep = gstep; r.tp.shownStep = (int16_t)(gstep % cap::kStepsPerBar); r.tp.pstep = (uint16_t)(gstep % cap::kStepsPerBar);
+        gfx::Canvas cv(arena, sizeof arena);
+        gfx::drawScreen(cv, *r.ui);
+        std::vector<uint16_t> row(gfx::kWidth);
+        for (int y = 220; y < 255; ++y) {   // over the sea and just under its edge
+            cv.raster(row.data(), y, 1);
+            for (int x = 0; x < gfx::kWidth; ++x) if (row[(size_t)x] == gfx::rgb565(0xc83c30)) return x;
+        }
+        return -1;
+    };
+    const int once = boatAt(8), again = boatAt(24), third = boatAt(40);
+    ok(once > 0 && again - once > gfx::kWidth / 3, "on a Ground of one bar the boat goes on over the page: " + std::to_string(once) + ", " + std::to_string(again));
+    ok(third == once, "and comes in again after two");
+}
+
 // A little of FILTER is a loop of REPEAT's, and a stopped tape of TAPE's: a new MODEL starts at OFF (#1203), and one undo has the old one back as it was
 void aModelStartsAtOff() {
     for (int to = 1; to < kPunchModels; ++to) {
@@ -380,6 +401,7 @@ int main() {
     everyPageSwitchesOff();
     bothEqs();
     goesThrough();
+    crossesInTwoBars();
     aModelStartsAtOff();
     everyValueHasAKnob();
     models();

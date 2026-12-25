@@ -6,6 +6,7 @@
 #include "gfx/Trace.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Shapes.h"
+#include "gfx/scenes/TheatrePlay.h"
 
 namespace gfx {
 namespace scenes {
@@ -42,6 +43,7 @@ Work& work() { return *reinterpret_cast<Work*>(&gColumns); }
 int wrap(int i) { return (i % kAcross + kAcross) % kAcross; }
 float soft(float v) { v = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; return v * v * (3.0f - 2.0f * v); }
 int whole(float v) { return (int)lroundf(v); }
+float levelOf(float db) { return db <= theatre::kOff ? 0.0f : powf(10.0f, (db - 6.0f) / 46.0f); }   // nothing of a lane that isn't heard
 
 // Columns since the boat was there. Everything goes by this, so nothing happens to the land when the boat comes in again at the left
 struct Ages {
@@ -85,7 +87,7 @@ void shapeLand(const Kept& k, const ScopeIn& in, const Ages& age) {
     Work& w = work();
     int16_t *const a = w.lo, *const b = w.hi;
     const auto around = [&](const int16_t* v, int i, int reach, auto&& take) { for (int q = -reach; q <= reach; ++q) if (const int j = wrap(i + q); age.near(i, j)) take(v[j]); };
-    for (int i = 0; i < kAcross; ++i) { const float v = (float)land().up[i] / 255.0f; a[i] = (int16_t)(kFine * (float)kUp * k.level * powf(v * v / k.seenTop, 0.8f)); }
+    for (int i = 0; i < kAcross; ++i) { const float v = (float)land().up[i] / 255.0f; a[i] = (int16_t)(kFine * (float)kUp * fminf(4.0f, k.level * powf(v * v / k.seenTop, 0.8f))); }
     for (int i = 0; i < kAcross; ++i) { int most = 0; around(a, i, 2, [&](int v) { most = v > most ? v : most; }); b[i] = (int16_t)most; }
     for (int i = 0; i < kAcross; ++i) { int all = 0, n = 0; around(b, i, 2, [&](int v) { all += v; ++n; }); w.here[i] = (int16_t)(all / n); }
     for (int i = 0; i < kAcross; ++i) {   // a slope up to a hit, and stone that isn't ruled: up to a twelfth, always the same at the same place
@@ -98,7 +100,7 @@ void shapeLand(const Kept& k, const ScopeIn& in, const Ages& age) {
     for (int i = 0; i < kAcross; ++i) { const int l = a[wrap(i - 1)], m = a[i], r = a[wrap(i + 1)]; b[i] = (int16_t)(l < m ? (l < r ? l : r) : m < r ? m : r); }   // no posts
     for (int i = 0; i < kAcross; ++i) { const int l = b[wrap(i - 1)], m = b[i], r = b[wrap(i + 1)]; w.here[i] = (int16_t)(l > m ? (l > r ? l : r) : m > r ? m : r); }
 
-    const float ms = 480000.0f / in.bpm / (float)kAcross;   // a column's time, two bars being eight beats
+    const float ms = 480000.0f / fmaxf(in.bpm, 10.0f) / (float)kAcross;   // a column's time, two bars being eight beats
     const float keeps = expf(-3.4f * ms / fmaxf(in.roomMs, 150.0f)), ringing = 0.95f * powf(k.room, 0.6f), first = 0.9f * powf(k.echo, 0.6f), next = 0.35f + 0.6f * in.again;
     const int step = whole(in.echoMs / ms) < 3 ? 3 : whole(in.echoMs / ms);
     float still = 0.0f;
@@ -115,9 +117,10 @@ void shapeLand(const Kept& k, const ScopeIn& in, const Ages& age) {
         w.here[i] = (int16_t)whole(fminf(most, w.here[i]) * stands);
         w.echo[i] = (int16_t)whole(fminf(most, w.echo[i]) * stands);
     }
+    constexpr int kAround = 3, kLeft = 60, kRight = 40;   // columns
     for (int i = 0; i < kAcross; ++i) {
         float highs = 0.0f, all = 1e-3f;
-        for (int q = -3; q <= 3; ++q) if (const int j = wrap(i + q); age.near(i, j)) { const float v = (float)land().up[j]; highs += v * v * (float)land().highs[j]; all += v * v; }
+        for (int q = -kAround; q <= kAround; ++q) if (const int j = wrap(i + q); age.near(i, j)) { const float v = (float)land().up[j]; highs += v * v * (float)land().highs[j]; all += v * v; }
         const int lit = whole((float)w.here[i] * fminf(0.8f, 0.34f * powf(highs / all / 115.0f, 1.7f)));
         w.cap[i] = (int16_t)(lit < 1 ? 1 : lit);
     }
@@ -129,13 +132,13 @@ void shapeLand(const Kept& k, const ScopeIn& in, const Ages& age) {
         for (int q = 1; q <= 10 && top; ++q) top = h[i] > h[wrap(i - q)] && h[i] >= h[wrap(i + q)];
         if (!top) continue;
         int low = h[i], foot = 0;
-        for (int q = 0; q < 60; ++q) {
+        for (int q = 0; q < kLeft; ++q) {
             const int j = wrap(i - q);
             if (h[j] > low + 7 || !h[j] || !age.near(j, wrap(j + 1))) break;
             if (h[j] < low) { low = h[j]; foot = q; }
         }
         for (int q = 0; q <= foot; ++q) { const int j = wrap(i - q), up = q < 2 ? h[j] : (int)((float)(foot - q) * 1.5f + 2.5f * sinf((float)j * 0.9f)) + 1; w.shade[j] = (int16_t)(up < h[j] ? up : h[j]); }
-        for (int q = 1; q < 40; ++q) {
+        for (int q = 1; q < kRight; ++q) {
             const int j = wrap(i + q), up = h[i] - (int)((float)q * 2.6f + 3.0f * sinf((float)q * 0.8f + (float)i) + 1.0f);
             if (up <= 0 || !age.near(j, wrap(j - 1))) break;
             const int most = up < h[j] ? up : h[j];
@@ -192,7 +195,8 @@ void drawLand(Canvas& cv, const Kept& k, const ScopeIn& in, const Ages& age) {
     layer(cv, age, mix(mix(pale, c, 110), 0x584070, 165), late, [&](int i, int& t, int& u) { if (w.shade[i] >= h[i]) cap(i, t, u); });
     // in the water, broken by it; none of what is long past. CHORUS sways it
     const float swing = k.swell * 0.56f;
-    for (int row = 0; row < 7; ++row) {
+    constexpr int kRows = 7;
+    for (int row = 0; row < kRows; ++row) {
         const int aside = whole(9.0f * k.sway * sinf(swing + (float)row * 1.1f));
         strips(cv, kSea + kPx * (2 + 2 * row), 1, mix(c, kDusk, 150), 150 - 14 * row, [&](int i) { const int j = i + aside; return j >= 0 && j < kAcross && age.step(j) < 4 && (float)h[j] * (0.42f + 0.3f * k.sway) > (float)(2 * row); });
     }
@@ -258,7 +262,7 @@ void scope(Canvas& cv, const ScopeIn& in) {
         k.lane = in.lane;
         k.last = -1;
         k.top = k.seenTop = 0.05f;
-        k.level = powf(10.0f, (in.gain - 6.0f) / 46.0f);
+        k.level = levelOf(in.gain);
         k.pan = in.pan; k.echo = in.echo; k.room = in.room; k.sway = in.sway;
         k.ms = in.nowMs - 33u;
     } else if (k.lane != in.lane) {
@@ -267,14 +271,13 @@ void scope(Canvas& cv, const ScopeIn& in) {
         k.sankC = mix(k.c, 0x6c4460, 170);
         k.sinking = 1.0f;
         k.lane = in.lane;
-        k.last = -1;
-        k.top = k.seenTop = 0.05f;
+        k.top = k.seenTop = 0.05f;   // (the boat stays where it is)
     }
     const float dt = fminf((float)(in.nowMs - k.ms), 100.0f);
     k.ms = in.nowMs;
     k.c = in.c;
     const auto to = [&](float& v, float goal, float tau) { v += (goal - v) * eased(dt, tau); };
-    to(k.level, powf(10.0f, (in.gain - 6.0f) / 46.0f), 65.0f);
+    to(k.level, levelOf(in.gain), 65.0f);
     to(k.pan, in.pan, 93.0f); to(k.echo, in.echo, 93.0f); to(k.room, in.room, 93.0f); to(k.sway, in.sway, 93.0f);
     to(k.run, in.playing || k.trace.bright() > 0.05f ? 1.0f : 0.0f, 400.0f);   // after STOP it comes to rest
     if (k.run > 0.02f) k.swell += k.run * dt / 133.0f;
@@ -301,7 +304,8 @@ void scope(Canvas& cv, const ScopeIn& in) {
         boat(cv, x, kSea / kPx + 1 - lift, in.c);
         if (lift) cv.fill(kPx * (x - 4), kSea, 11 * kPx, kPx * lift, 0x4c5c90);
     }
-    for (int i = 0; i < 3; ++i) cv.fill(kPx * (age.at - 6 - 9 * i), kSea + kPx * (1 + i), kPx * (9 - 2 * i), kPx, 0xd8b4b8, 200 - 50 * i);   // its wake
+    constexpr int kWake = 3;
+    for (int i = 0; i < kWake; ++i) cv.fill(kPx * (age.at - 6 - 9 * i), kSea + kPx * (1 + i), kPx * (9 - 2 * i), kPx, 0xd8b4b8, 200 - 50 * i);   // its wake
     nearWater(cv, k, in, dt, bow);
 }
 

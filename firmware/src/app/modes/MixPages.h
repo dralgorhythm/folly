@@ -9,7 +9,7 @@ namespace app {
 
 class FxMode;
 
-// MIX's pages: the lane's stage and its EQ, then a full page for each thing that is done to every lane, behind nine dots and the key of the lane's own; MixerMode owns them. The last knob is how much: of the lane on show where there is a share of its own (its PUMP, its send), else of all.
+// MIX's pages: the lane's stage, its SCOPE and its EQ, then a full page for each thing that is done to every lane, behind nine dots and the key of the lane's own; MixerMode owns them. The last knob is how much: of the lane on show where there is a share of its own (its PUMP, its send), else of all.
 // The three bars go up a level where there is one: the MODEL, and what is set once and left. A page shows only the knobs its model hears.
 class MixPages final : public ModeController {
    public:

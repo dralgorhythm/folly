@@ -28,7 +28,8 @@ void drawScope(Canvas& cv, const Ui& ui, const UiFrameState& f, const theatre::P
     in.loud = ui.laneLoud(in.lane);
     in.nowMs = f.nowMs;
     in.playing = f.tp.playing;
-    in.through = f.tp.through(2 * cap::kStepsPerBar);
+    constexpr int kSteps = 2 * cap::kStepsPerBar;   // counted from PLAY: a Ground of one bar or three doesn't turn the boat back
+    if (f.tp.gstep >= 0) in.through = ((float)(f.tp.gstep % kSteps) + (float)f.tp.stepPart / 256.0f) / (float)kSteps;
     in.bpm = (float)bpmOf(ui.project(), ui.pattern());
     in.gain = lane.gain;
     in.pan = lane.pan;

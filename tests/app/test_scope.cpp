@@ -153,6 +153,14 @@ static void testRest() {
     CHECK(differs(a, b) > 150, "at rest a knob is seen too");
 }
 
+static void testUnheard() {   // LEVEL at OFF, or another lane alone: calm water and no land, whatever the lane still plays
+    const auto unheard = [](Water& w) { w.in.gain = -60.0f; };
+    const Picture calm = after([&](Water& w) { unheard(w); w.loud = 0.0f; }, [](Water&) {}), off = after(unheard, [](Water&) {});
+    int n = 0;
+    for (int i = 0; i < 480 * kWidth; ++i) n += calm[(size_t)i] != off[(size_t)i];
+    CHECK(n < 60 * 9, "a lane that isn't heard still moves %d art px", n / 9);   // (the boat may ride a little)
+}
+
 static void testNothing() {
     Water w;
     w.next();
@@ -188,6 +196,7 @@ static void testStill() {
 int main() {
     testStill();
     testNothing();
+    testUnheard();
     testRest();
     testNoJump();
     testColours();
