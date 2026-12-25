@@ -315,7 +315,7 @@ function plateKeyboard(byName, h) {
   if (plateKeyboard.on) return;
   plateKeyboard.on = true;
   const held = new Map();   // event.code -> the key name it pressed (by code: the letter is the same key whether or not Shift is down when it comes up)
-  const active = (e) => document.getElementById("tab-panel").classList.contains("on") && !e.target.matches("input, textarea, select") && !(e.target.matches(".tab, #start, .menubar a, #more, #allKeys, #menu *") && (e.key === " " || e.key === "Enter")) && !e.metaKey && !e.ctrlKey && !e.altKey;
+  const active = (e) => document.getElementById("tab-panel").classList.contains("on") && !e.target.matches("input, textarea, select") && !(e.target.matches(".tab, #start, .menubar a, #more, #allKeys, #menu *, #along *") && (e.key === " " || e.key === "Enter")) && !e.metaKey && !e.ctrlKey && !e.altKey;
   const name = (e) => (e.code.startsWith("Key") ? KEYMAP[e.code.slice(3).toLowerCase()] : e.code.startsWith("Digit") ? KEYMAP[e.code.slice(5)] : e.code === "Space" ? KEYMAP[" "] : e.code.startsWith("Shift") ? "SHIFT" : KEYMAP[e.key]);
   window.addEventListener("keydown", (e) => {
     if (!active(e) || (e.key === "Escape" && document.querySelector("#menu:popover-open"))) return;   // (Escape closes the menu first)

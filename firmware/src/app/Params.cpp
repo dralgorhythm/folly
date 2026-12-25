@@ -188,6 +188,9 @@ bool builtin(int id) { return builtinRow(id) != nullptr; }
 // ---- the library on the card (app/PresetFile.h)
 static PresetInfo* gList = nullptr;     // the index, in presetOrder
 static int gListN = 0, gListCap = 0;
+static int gSplit = 0;                  // where the player's begin on it
+static uint32_t gStamp = 0;
+static void listChanged();
 static PresetStorage* gStorage = nullptr;
 
 // The presets read from their files: a small cache. Only the main loop fills it. The audio interrupt reads it (the preview), and only a preset that
@@ -248,10 +251,12 @@ void presetsInit(PresetInfo* mem, int capacity) {
     gList = mem;
     gListCap = capacity < 0 ? 0 : capacity > kPresetCap ? kPresetCap : capacity;
     gListN = 0;
+    listChanged();
     cacheClear();
 }
 void presetsForget() {
     gListN = 0;
+    listChanged();
     gStorage = nullptr;
     cacheClear();
 }
@@ -265,15 +270,24 @@ static int listSplit() {
     }
     return lo;
 }
+static void listChanged() { gSplit = listSplit(); ++gStamp; }
+uint32_t presetsStamp() { return gStamp; }
 int presetCount() { return kEngineRows + gListN; }
-int presetIdAt(int k) {
-    if (k < 0) return -1;
-    const int split = listSplit();
-    if (k < split) return gList[k].id;
-    k -= split;
-    if (k < kEngineRows) return kPresetBuiltinFirst + k;
-    k -= kEngineRows;
-    return split + k < gListN ? gList[split + k].id : -1;
+PresetRow presetRowAt(int k) {
+    if (k >= gSplit && k < gSplit + kEngineRows) {
+        const EnginePreset& e = kEnginePresets[k - gSplit];
+        return {kPresetBuiltinFirst + k - gSplit, e.engine, (uint8_t)e.role, e.place[0], e.place[1]};
+    }
+    if (k >= gSplit) k -= kEngineRows;
+    if (k < 0 || k >= gListN) return {-1, core::kNoUnit, (uint8_t)Role::None, 0, 0};
+    const PresetInfo& i = gList[k];
+    return {i.id, i.engine, i.role, i.place[0], i.place[1]};
+}
+int presetIdAt(int k) { return presetRowAt(k).id; }
+int presetPlaceOf(int id) {
+    if (builtin(id)) return gSplit + id - kPresetBuiltinFirst;
+    const int k = id < 0 ? -1 : listFind(id);
+    return k < gSplit ? k : k + kEngineRows;
 }
 bool presetExists(int id) { return builtin(id) || (id >= 0 && listFind(id) >= 0); }
 const char* presetName(int id) {
@@ -356,6 +370,7 @@ bool presetLoad(int id) {
     PresetRecord rec;
     if (!gStorage->readFile(gList[k].file, buf, sizeof(buf), n) || parsePresetFile(buf, n, rec) != PresetParse::Ok || rec.id != id) return false;
     // the file is what plays; if the index was stale (a file replaced with the same name, size and date) the list takes its description
+    const PresetInfo was = gList[k];
     gList[k].engine = rec.engine;
     gList[k].role = rec.role;
     gList[k].voices = rec.voices;
@@ -363,6 +378,7 @@ bool presetLoad(int id) {
     gList[k].bank[1] = rec.bank[1];
     memcpy(gList[k].place, rec.place, sizeof rec.place);
     memcpy(gList[k].name, rec.name, sizeof(gList[k].name));
+    if (memcmp(&was, &gList[k], sizeof was)) listChanged();
     findSample(rec);
     oldLfoMoves(rec.engine, rec.v, rec.movers);
     cacheStore(rec);
@@ -405,7 +421,7 @@ static int listAdd(const PresetRecord& r, const char* file, bool force) {
     int pos = gListN;
     while (pos > 0 && presetOrder(gList[pos - 1].id) > presetOrder(x.id)) --pos;
     if (pos > 0 && gList[pos - 1].id == x.id) {
-        if (force || strcmp(x.file, gList[pos - 1].file) < 0) gList[pos - 1] = x;
+        if (force || strcmp(x.file, gList[pos - 1].file) < 0) { gList[pos - 1] = x; listChanged(); }
         return force ? 1 : 0;
     }
     int result = 1;
@@ -417,6 +433,7 @@ static int listAdd(const PresetRecord& r, const char* file, bool force) {
     memmove(&gList[pos + 1], &gList[pos], (size_t)(gListN - pos) * sizeof(PresetInfo));
     gList[pos] = x;
     ++gListN;
+    listChanged();
     return result;
 }
 static void readOneFile(void* p, const char* name, uint32_t size, uint32_t) {
@@ -504,6 +521,7 @@ static uint32_t folderFingerprint(PresetStorage& st, bool& ok, int* files) {
 PresetOpen presetsOpen(PresetStorage& st) {
     PresetOpen res;
     gListN = 0;
+    listChanged();
     gStorage = nullptr;
     cacheClear();
     if (!gList) return res;
@@ -539,10 +557,10 @@ PresetOpen presetsOpen(PresetStorage& st) {
     }
     if (good) {
         gListN = cnt;
+        listChanged();
         res.count = cnt;
         return res;
     }
-    gListN = 0;
     OpenCtx c = {&st, 0, files, 0, 0, 0};
     const bool listedAgain = st.list(readOneFile, &c);
     res.rebuilt = true;

@@ -52,11 +52,12 @@ static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     for (At& t : lanes) t.id = -1;
     on.id = -1;
     int spot = 0, loose = 0;
-    b.eachSound([&](int row, int id) {
+    b.eachSound([&](int row, const app::PresetRow& p) {
+        const int id = p.id;
         At a;
         int w = 6, lit = 255;
         a.id = (int16_t)id;
-        a.c = roleColour(presetRole(id));
+        a.c = roleColour(p.role);
         if (spot < nf.count() && nf.at(spot).row == row) {
             const NearSpot& s = nf.at(spot++);
             a.x = (int16_t)(kFieldX + kFieldIn + (kFieldW - 2 * kFieldIn) * s.x / NearField::kSpan);

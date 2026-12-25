@@ -45,7 +45,8 @@ void Ui::midiKnobs() {
         const int v = ccValue(s, cc);
         const TempEdit to{(uint32_t)((uint8_t*)s.at - (uint8_t*)&pj_), 0, (uint8_t)s.wide, 0};
         if (tempGet(pj_, to) == v) continue;
-        touched();
+        if (tp_.playing) touched();
+        else wireTouched();
         undo_.begin(clock_.nowMs(), midiRun(midi::Ctl::Knob, i));
         undo_.name("CONTROLLER");
         tempTurn(nullptr, v, &to);
@@ -156,6 +157,7 @@ void Ui::midiControl(const midi::Control& c) {
     undo_.begin(clock_.nowMs(), midiRun(c.what, c.index + c.slot * cap::kLanes));
     switch (c.what) {
         case midi::Ctl::LoadSlot:
+            wireTouched();
             slot_ = c.index;
             songs_.load();   // (no question: nobody is at the panel to answer it, and UNDO goes back)
             return;
@@ -165,7 +167,7 @@ void Ui::midiControl(const midi::Control& c) {
         case midi::Ctl::Punch: {
             int16_t& v = pj_.fx.punch[kPunchAmount];
             undo_.name("PUNCH");
-            if (v != c.value) { v = (int16_t)c.value; dirty(); }   // (no toast: a pedal sweeps, and the desk draws the knob)
+            if (v != c.value) { v = (int16_t)c.value; wireTouched(); dirty(); }   // (no toast: a pedal sweeps, and the desk draws the knob)
             return;
         }
         case midi::Ctl::Morph: morphWant_ = (int8_t)c.value; return;
@@ -198,6 +200,7 @@ void Ui::chordKeys(const NoteSet& down) {
     if (s == ChordKeys::Say::None || exportSess_.running()) return;
     const FoundChord c = chordOf(chordKeys_.chord(), pj_.key, pj_.scale);
     if (!c.ok() || c.degree > lim::kChordDegree.hi) { if (s != ChordKeys::Say::Hold) say(Toast::NoChordInKey); return; }
+    wireTouched();
     if (s != ChordKeys::Say::Hold) undo_.begin(clock_.nowMs());   // (a chord is a gesture; held on, it is still that one)
     playChord(c.degree, c.borrow, s == ChordKeys::Say::Hold);
 }

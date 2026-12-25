@@ -81,7 +81,7 @@ struct SampleLib {
     mutable int foundOf_ = -1;           // `count` then
 };
 
-// Some of the samples as a list with rows: those of a category, of a role. Made in one walk, then a row is found without reading a sample.
+// Some of the samples (or of the presets, by their place) as a list with rows: those of a category, of a role. Made in one walk, then a row is found without reading one.
 class SampleRows {
    public:
     template <class F>
