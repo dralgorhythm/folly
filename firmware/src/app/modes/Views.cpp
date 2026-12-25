@@ -51,8 +51,7 @@ constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1},   // INFO (H04a, T34):
                           {"FINDS", -1},
 #endif
 };
-constexpr Face kStep[] = {{"STEPS", -1}, {"TRACKER", -1}, {"CHORD", -1}};
-constexpr Face kStepSampler[] = {{"STEPS", -1}, {"TRACKER", -1}, {"SAMPLES", -1}};
+constexpr Face kStep[] = {{"STEPS", -1}, {"NOTES", -1}};   // STEP: the house, the lane keys as steps, then as notes
 
 constexpr int kFaceSlots = 7;   // room for a key's faces as built; the soft ceiling (kFacesPerKey) is what trims them, it sizes nothing
 static_assert(kFaceSlots >= kFacesPerKey, "the ceiling fits the list");
@@ -103,7 +102,7 @@ Faces facesFor(Place p, UnitId engine) {
         case Place::Excite: return smp ? table(kSampleExcite) : fromRow(p, engine);
         case Place::Body: return smp ? table(kSampleBody) : fromRow(p, engine);
         case Place::Colour: return smp ? table(kSampleColour) : fromRow(p, engine);
-        case Place::Step: return smp ? table(kStepSampler) : table(kStep);
+        case Place::Step: return table(kStep);
         case Place::World: return table(kWorld);
         case Place::Source: return table(kSource);
         case Place::Fx: return table(kFx);

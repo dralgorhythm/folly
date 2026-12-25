@@ -19,21 +19,15 @@
 namespace worlds {
 namespace {
 const WorldDesc* const kRows[] = {&transport::kDesc, &fireflies::kDesc, &aftershock::kDesc, &sandpile::kDesc, &loom::kDesc, &constellation::kDesc, &ringing::kDesc, &tombola::kDesc, &traffic::kDesc, &owls::kDesc,
-#if DBOY_RIDE
                                   &switchyard::kDesc,
-#endif
 };
 constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 }
 
-#if DBOY_RIDE
 static const WorldDesc* gLent = nullptr;
 void lend(const WorldDesc* d) { gLent = d; }
-#endif
 const WorldDesc* find(UnitId id) {
-#if DBOY_RIDE
     if (gLent && gLent->id == id) return gLent;
-#endif
     for (const WorldDesc* d : kRows)
         if (d->id == id && !core::isNone(id)) return d;
     return nullptr;

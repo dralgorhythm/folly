@@ -82,12 +82,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const MoveTake& takeMoves() const { return hand_.moves; }   // and of knob turns
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     WaitingView waiting() const;   // what was asked for and has not landed yet (the marks on screen, the lights)
-#if DBOY_HOUSE
     bool noteKeys() const { return stepMode_.sub() == 1; }   // STEP: the lane keys are notes
     const StepMode& stepMode() const { return stepMode_; }
-#else
-    bool noteKeys() const { return noteLane(); }
-#endif
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return groundsHeld(); }      // L held: the lane keys are the Grounds, and type them into the song on DECK (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
@@ -173,12 +169,10 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const WorldMode& worldPage() const { return worldMode_; }
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
-#if DBOY_RIDE
     uint8_t worldLoud(int slot) const override;
     int handsOn() const;   // the slot whose World has the lane keys now (worlds/World.h HANDS), -1: none
     bool handLights(uint16_t& keys) const;   // the lights it gives them. False: the keys are not its own now
     bool plays() const override { return tp_.playing; }
-#endif
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
@@ -479,9 +473,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     float knobBar(const Bind& b) const;   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
     void apply(const Bind& b, int d);
     void tapStep(int idx);
-#if DBOY_HOUSE
     bool lockHeldStep(Key k);
-#endif
 
     // ---- actions (the mockup's functions of the same names)
     void pressKey(Key k) override;
@@ -692,12 +684,10 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
-#if DBOY_RIDE
     void handKeys();                     // the keys that are down become its, or are let go, as its page and PLAY come and go
     void handPush(int key, bool up) { LiveHit h{(uint8_t)(LiveHit::kHands + handSlot_), 0, keyFrame_, keyBlock_, 0}; h.key = (uint8_t)key; h.up = up; tp_.live.push(h); }
     uint16_t pageKeys_ = 0;              // the lane keys that went down on a page of steps or lanes, and are not up yet
     int8_t handSlot_ = -1;               // whose they are now
-#endif
     void keyPlays(int key, LiveHit h);   // the key's note, held on a lane that follows the key or the chord
     uint32_t keysRec_ = 0;               // ... and those REC wrote a note for, whose length is still to come (an UNDO or a load takes that note away: none)
     uint16_t keysPlay_ = 0;              // the lane keys whose notes last until they are up

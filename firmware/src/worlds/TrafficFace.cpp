@@ -175,6 +175,10 @@ void sheep(gfx::Canvas& c, int x, int y, int dir, int age) {
     sprite(c, x - kSheepW / 2, y - off - hop - kSheepH / 2, dir, kSheepW, kSheep, sizeof kSheep / sizeof kSheep[0], kSheepPal);
 }
 
+// The pond's two glints drift with the wind (the painting leaves the water bare).
+constexpr Part kGlints[] = {{3, 3, 36, 3, 0, 255, 0, 0}, {0, 0, 36, 3, 1, 255, 0, 0}, {54, 12, 24, 3, 0, 255, 0, 0}, {51, 9, 24, 3, 1, 255, 0, 0}};
+void pond(gfx::Canvas& c, uint32_t ms) { sprite(c, 615 + (wmath::sinQ15(ms << 20) >> 12), 216, 1, 0, kGlints, 4, kSheepPal); }   // count-ok: kGlints. There and back in about four seconds
+
 // Fern at the foot of the sheep field: a run from end to end, starting and stopping gently, then a sit.
 void herd(gfx::Canvas& c, const gfx::Pets& p) {
     constexpr int kFrom = 573, kTo = 756, kGrassY = 345, kStride = 15;
@@ -216,7 +220,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     if (in.channel < kChannels) crossing(c, in.channel < flags ? poleOf(in.channel, flags) : in.channel, mineIn(in), in.channel < flags);
     stitches(c, L, flags);
     sign(c, limit(in.knobs[kLimit]));
-    if (in.pets) herd(c, *in.pets);
+    if (in.pets) { pond(c, in.pets->moves.runMs); herd(c, *in.pets); }
     uint32_t rang[kMaxCars] = {};
     uint8_t glows[kMaxCars] = {};
     for (int j = 0; j < flags; ++j) {

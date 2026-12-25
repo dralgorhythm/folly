@@ -1,5 +1,5 @@
-// RIDE (C2, worlds/World.h `ride`; staged as DBOY_RIDE): a lane reads its own steps in the order a world gives. No world rides yet, so this
-// brings one: it reads the two bars last to first, or as the clock does.
+// RIDE (C2, worlds/World.h `ride`): a lane reads its own steps in the order a world gives. This brings a world
+// simpler than SWITCHYARD: it reads the two bars last to first, or as the clock does.
 //   ctest --test-dir tests/build -R ride
 #include <algorithm>
 #include <memory>

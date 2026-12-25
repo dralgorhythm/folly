@@ -340,14 +340,13 @@ constexpr Part kNewPages[] = {
     {"KNOCK", 20, [](Panel& p) { song(p, "VENDING MACHINE"); knockPage(p); }, hitLanes, 300},
     {"FINDS", 24, findsPage, turnFinds, 250},
     {"FINDS, PLAYED", 12, findsPage, hitLanes, 300},
-    {"STEP, LANE BY LANE", 30, stepPage, nextLane, 1500},   // a house where DBOY_HOUSE is on, STEPS where it is not
+    {"STEP, LANE BY LANE", 30, stepPage, nextLane, 1500},
     {"STEP, TURNED", 24, play, turnStep, 30},
 };
 // ... SWITCHYARD in a Starter: the depot in the slot no lane plays, every lane that has steps riding it, its page open. (A build without RIDE plays the song as it is)
 void turnDepot(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kWorldKnobs, (n / (cap::kWorldKnobs * kSweep)) % 2 ? -4 : 4); }   // each knob through its travel, and back the next time round
 void depot(Panel& p, const char* name) {
     song(p, name);
-#if DBOY_RIDE
     int slot = 0;
     for (const app::Ground& g : p.pj.grounds) for (const app::LaneHead& h : g.lanes) if (h.source == app::SRC_WORLD && h.world == 0) slot = 1;
     for (app::Ground& g : p.pj.grounds) {
@@ -360,7 +359,6 @@ void depot(Panel& p, const char* name) {
     }
     page(p, app::Key::Osc1);
     if (p.ui.face() != slot) tap(p.ui, app::Key::Right);   // (it opens on the slot the lane rides, where it does)
-#endif
 }
 // ... and a player's hands on it: CUT at 1/32, two doors held and a third in and out, FILL over the last third: the most lines a World can ask for
 constexpr int kDoorSecs = 30, kDoorA = 0, kDoorB = 1, kDoorC = 4, kCutKnob = 2;   // count-ok: doors, and CUT's place on the page

@@ -23,7 +23,6 @@ struct LaneClip {
     Phrase phrase{};                     // the one it plays (id 0: none)
 };
 
-#if DBOY_HOUSE
 // One step: what it plays, and its locks
 struct StepClip {
     StepCore core;
@@ -32,7 +31,6 @@ struct StepClip {
     UnitId engine = core::kNoUnit;       // (as LaneClip's)
     UnitId effect[cap::kLaneFx] = {};
 };
-#endif
 
 struct GroundClip {
     Ground ground;
@@ -63,13 +61,10 @@ public:
         for (int k = 0; k < cap::kLaneFx; ++k) lane_.effect[k] = pj.sounds[lane].slots.rec[k].effect;
         phraseOf(pj, lane_.head, lane_.phrase);
         hasLane_ = true;
-#if DBOY_HOUSE
         hasStep_ = false;
-#endif
     }
     const LaneClip& lane() const { return lane_; }
 
-#if DBOY_HOUSE
     // ---- a step. It and a lane are one clip: the last C counts
     bool hasStep() const { return hasStep_; }
     void putStep(const Project& pj, int ground, int lane, int idx) {
@@ -84,7 +79,6 @@ public:
         hasLane_ = false;
     }
     const StepClip& step() const { return step_; }
-#endif
 
     // ---- pattern (a Ground)
     bool hasPattern() const { return hasPattern_; }
@@ -114,10 +108,8 @@ private:
     LaneClip lane_;
     GroundClip pattern_{};
     bool hasLane_ = false, hasPattern_ = false;
-#if DBOY_HOUSE
     StepClip step_;
     bool hasStep_ = false;
-#endif
 };
 
 // Whether a lock copied from a sound with this engine and these effects means the same to `to`
@@ -141,7 +133,6 @@ inline bool pasteLane(Ground& g, int lane, const LaneClip& c, const Sound& to) {
     return all;
 }
 
-#if DBOY_HOUSE
 // Lay a held step at pool position `pos`, which holds no locks. False: not all of its locks found room.
 inline bool pasteStep(Ground& g, int pos, const StepClip& c, const Sound& to) {
     g.steps[pos] = c.core;
@@ -150,7 +141,6 @@ inline bool pasteStep(Ground& g, int pos, const StepClip& c, const Sound& to) {
         if (lockTravels(c.locks[i].key, to, c.engine, c.effect) && !setLock(g, pos, c.locks[i].key, c.locks[i].value)) all = false;
     return all;
 }
-#endif
 
 // The held phrase `ph` in `pj`'s table: its id there, 0 when every place is played. One of the player's own (MINE 1) gets a free number when this song's
 // of that number is another. `spare`: ids that keep their places though no lane plays them.

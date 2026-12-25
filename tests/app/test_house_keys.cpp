@@ -1,4 +1,4 @@
-// The hands on STEP as a house (DBOY_HOUSE, app/modes/StepHouse.cpp): what every key does there, stopped, following the music and away from it.
+// The hands on STEP as a house (app/modes/StepHouse.cpp): what every key does there, stopped, following the music and away from it.
 #include "ScreenStates.h"
 
 using namespace app;
@@ -199,9 +199,40 @@ void corners() {
     m.ui->keyDown(Key::Clear); m.wait(60); m.ui->turn(4, 1); m.ui->keyUp(Key::Clear);
     CHECK(m.st(8, 0).note == 0, "a sampler's PITCH goes home (%d)", m.st(8, 0).note);
 }
+
+// The other pages' keys, from STEP and back (a page key alone is the lane's, nine dots with it the whole mix's)
+void pages() {
+    for (const Key k : {Key::Osc1, Key::Osc2, Key::Flt1, Key::Flt2, Key::Grit, Key::ModK, Key::Mixer, Key::Amp, Key::Glob, Key::File, Key::Info}) for (const bool whole : {false, true}) {
+        Hands h(2);
+        h.press(Key::Right); h.shifted(Key::Right);
+        const int page = h.ui->stepPage(), at = h.ui->cursor();
+        const std::string was = h.steps();
+        if (whole) h.shifted(k); else h.press(k);
+        if (h.ui->mode() == Mode::Step) CHECK(whole && h.ui->toast(), "key %d: refused, and says why", (int)k);
+        else if (k == Key::File || k == Key::Info) h.press(Key::Sub);
+        else {
+            if (whole) h.shifted(k); else h.press(k);
+            CHECK(h.ui->mode() == Mode::Step, "key %d%s twice: back on STEP (mode %d)", (int)k, whole ? " with nine dots" : "", (int)h.ui->mode());
+            if (h.ui->mode() != Mode::Step) h.press(Key::Sub);
+        }
+        CHECK(h.ui->mode() == Mode::Step && !h.ui->noteKeys() && h.ui->sel() == 2 && h.ui->stepPage() == page && h.ui->cursor() == at && h.steps() == was, "key %d%s, then STEP: the page as it was left (mode %d, notes %d, page %d, step %d)", (int)k, whole ? " with nine dots" : "", (int)h.ui->mode(), h.ui->noteKeys(), h.ui->stepPage(), h.ui->cursor());
+    }
+    for (const Key k : {Key::Grit, Key::ModK, Key::Mixer}) for (const bool stepLast : {true, false}) {
+        Hands h;
+        const std::string was = h.steps();
+        h.down(4); h.ui->keyDown(Key::Shift); h.wait(60); h.ui->keyDown(k); h.wait(60); h.ui->keyUp(k); if (!stepLast) h.up(4); h.ui->keyUp(Key::Shift); if (stepLast) h.up(4); h.wait(60);
+        CHECK(h.ui->mode() == Mode::Step && !h.ui->lockOpen() && h.steps() == was && h.says(Toast::StepNoWholeMix), "a step held, nine dots and key %d: %s", (int)k, h.ui->toast() ? h.ui->toast() : "");
+        h.down(4); h.press(k); h.up(4);
+        CHECK(h.ui->lockOpen() && h.ui->lockIdx() == 4 && !h.ui->wholeMix(), "a step held and key %d: its sound", (int)k);
+        h.press(Key::Right); h.press(Key::Right); h.press(Key::Left);
+        CHECK(h.ui->sel() == 0 && !h.ui->wholeMix() && h.ui->lockOpen(), "key %d: the arrows stay on the step", (int)k);
+        h.press(Key::Sub); CHECK(h.ui->mode() == Mode::Step && !h.ui->lockOpen() && h.steps() == was, "and STEP comes back");
+    }
+}
 }  // namespace
 
 int main() {
+    pages();
     writing();
     editing();
     following();
