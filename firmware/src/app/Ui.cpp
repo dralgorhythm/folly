@@ -1263,14 +1263,14 @@ void Ui::rowKey(int key) {
 void Ui::chordKey(int key) {
     constexpr int kDegrees = lim::kChordDegree.hi + 1, kAgain = kDegrees, kFifthDown = kDegrees + 1, kFifth = 7;
     infoUsed_ = true;
+    if (ps.shift && !tp_.playing && onChords()) {   // HARMONY, nine dots, stopped: to that boat, the ninth and tenth too (playing: the chord lands now)
+        harmonyMode_.jump(key);
+        hearSlot();
+        return;
+    }
     if (key > kAgain) {
         pj_.key = (uint8_t)mod(pj_.key + (key == kFifthDown ? -kFifth : kFifth), 12);
         say(Toast::Key, spelt(pj_.key, pj_));
-        return;
-    }
-    if (ps.shift && !tp_.playing) {   // nine dots, stopped: to that boat (playing: the chord lands now)
-        harmonyMode_.jump(key);
-        hearSlot();
         return;
     }
     const int degree = key < kDegrees ? key : lastChord_;

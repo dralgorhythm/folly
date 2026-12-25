@@ -111,6 +111,8 @@ const char* partName(int semis) {
 int chordLooks(const Project& pj, const Progression& pg, ChordLook* out) {
     const int len = progLength(pg);
     int prev[kMaxChordNotes] = {}, np = 0, at = 0;
+    // (twice round: the first chord is led from the last, as the band leads it every round after the first)
+    for (int round = 0; round < 2; ++round, at = 0)   // count-ok: twice
     for (int i = 0; i < len; ++i) {
         ChordLook& c = out[i];
         const ChordSlot& s = pg.slots[i];
@@ -178,7 +180,7 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
     c.label.add(kLabels[bd.id - Chord]);
     c.bar = (float)(at.v - at.lo) / (float)(at.hi - at.lo);
     ChordLook looks[cap::kChordSlots];
-    chordLooks(pj, pg, looks);
+    if (bd.id == Chord || bd.id == Bass || bd.id == Voicing) chordLooks(pj, pg, looks);   // (the three that name a note or a turn)
     const ChordLook& look = looks[s];
     switch (bd.id) {
         case Chord: {
@@ -250,7 +252,7 @@ bool HarmonyMode::apply(const Bind& bd, int d) {
     const int s = slot();
     const Stop at = stopOf(p_.project(), g.prog, s, bd.id);
     const int to = clampi(at.v + (d > 0 ? 1 : -1), at.lo, at.hi);
-    if (to == at.v && !(bd.id == Bars && g.prog.own[s].beats != kBeatStops[at.v])) return true;
+    if (to == at.v) return true;
     setStop(g.prog, s, bd.id, bd.id == Bass && to == at.hi ? kBassHold : to);
     hear_ = bd.id != Turnaround && bd.id != Bars && bd.id != Push;
     p_.dirty();
@@ -327,6 +329,7 @@ bool HarmonyMode::key(Key k) {
             {
                 const AudioHold hold(p_.engine());
                 for (int i = s; i < len - 1; ++i) { pg.slots[i] = pg.slots[i + 1]; pg.own[i] = pg.own[i + 1]; }
+                pg.own[len - 1] = ChordOwn{};   // (the berth it leaves is empty: whoever ties one up there gets a chord as the Ground has them)
                 pg.length = (uint8_t)(len - 1);
             }
             to(at == len ? len - 1 : s);

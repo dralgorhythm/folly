@@ -178,8 +178,8 @@ void Harmony::tap(core::Tick t, const core::Landing& l) {
         queued_.pscale = 0xff;
         queued_.serial = nextSerial();
     }
-    if (l.v & core::kChordWrite) {
-        ChordSlot& s = pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog.slots[c.slot < cap::kChordSlots ? c.slot : 0];
+    if ((l.v & core::kChordWrite) && c.slot < progLength(pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog)) {   // (a chord untied since it was dealt is no slot to keep it in)
+        ChordSlot& s = pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog.slots[c.slot];
         s.degree = degree;
         s.flags = (uint8_t)(borrow ? s.flags | kSlotBorrow : s.flags & ~kSlotBorrow);
         tp_.landed = tp_.landed + 1;

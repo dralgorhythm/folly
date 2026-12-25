@@ -161,11 +161,12 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         } else t.add(GLYPH_DOT "NOTHING MOVES THEM");
     } else {
         t.add(GLYPH_DOT).num(total / kBar);
-        if (total % kBar) t.add(total % kBar == kBar / 2 ? ".5" : "+");
+        static const char* const kQuarters[] = {"", ".25", ".5", ".75"};
+        t.add(kQuarters[total % kBar / cap::kStepsPerBeat]);
         t.add(total == kBar ? " BAR" : " BARS");
     }
     Text hint;
-    if (ui.harmonyUpper()) hint.add("THE KEY AND THE WHOLE GROUND");
+    if (ui.harmonyUpper()) hint.add(app::keymap::capOf(Key::Spare)).add(" AGAIN FOR THE CHORD");
     else hint.add("HOLD ").add(app::keymap::capOf(Key::Spare)).add(" FOR KEY AND SCALE");
     const int room = kW - keyW - 4 - Canvas::measure(F::kMono400_16, hint.c_str()) - 24;
     {   // who plays them, where the line has room
@@ -178,10 +179,13 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     }
     cv.text(F::kMono400_16, kX + keyW + 4, 67, t.c_str(), kDim, Align::Left, 0, room);
     cv.text(F::kMono400_16, kX + kW, 67, hint.c_str(), ui.harmonyUpper() ? kInk : kDim, Align::Right);
+    hint.clear();   // the keys the shelf has no room for
+    hint.add(app::keymap::capOf(Key::Up)).add(" COPY" GLYPH_DOT).add(app::keymap::capOf(Key::Down)).add(" UNTIE" GLYPH_DOT).add(app::keymap::capOf(Key::Ok)).add(" BORROW");
+    cv.text(F::kMono400_16, kX, 89, hint.c_str(), kDim);
 
     // where the view begins: all of it up to eight bars, past that it goes with the firefly, or with you
     const int pos = live && !world ? ((int)tp.chordBar * kBar + (f.tp.shownStep >= 0 ? f.tp.shownStep % kBar : 0)) % total : -1;
-    const int standAt = cur < len ? looks[cur].at : total;
+    const int standAt = live && world && tp.chordSlot < len ? looks[tp.chordSlot].at : cur < len ? looks[cur].at : total;   // (a World moves them: the view goes with the boat that sounds)
     int first = 0;
     if (all > kViewSteps) first = clampi(((pos >= 0 ? pos : standAt) - 3 * kBar) / kBar * kBar, 0, (all - kViewSteps + kBar - 1) / kBar * kBar);
     const auto xOf = [&](int step) { return kX + (step - first) * kStepW; };
@@ -220,13 +224,13 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const ChordLook& c = looks[i];
         const int x = xOf(c.at - c.push), w = xOf(i + 1 < len ? looks[i + 1].at - looks[i + 1].push : total) - x - kGap;   // (the next one's push cuts it short)
         if (x + w < 0 || x > kWidth) continue;
-        const bool on = live && tp.chordSlot == i, mine = i == cur, wide = w >= 96, slim = w < 40;
+        const bool on = live && tp.chordSlot == i, mine = i == cur, slim = w < 40;
         // WANDER, a played chord and the FILL's V sound something else than the boat holds: its hull says what sounds
         const bool other = on && (tp.chordDegree != c.degree || ((tp.chordFlags & kChordBorrow) != 0) != c.borrow);
-        if (c.push) art::dots(cv, xOf(c.at), kHullY + 8, x + (c.push > 0 ? w : 0), kHullY + 8, 6, kDim);   // (its rope: back to its own pile)
         const uint32_t hull = mine ? kCardStock : on ? 0x5a4c7c : kHull, ink = mine ? kCardInk : c.borrow && !other ? kAmber : kInk;
         cv.fill(x, kHullY, w, kHullH, hull, 255, 6);
         if (on) cv.stroke(x, kHullY, w, kHullH, 2, kSounding, false, 255, 6);
+        else if (cur == len && i == len - 1) cv.stroke(x, kHullY, w, kHullH, 2, kCardStock, false, 255, 6);   // (from the NEXT berth the knobs turn the last boat: it says so)
         if (c.borrow && mine) cv.fill(x + 6, kHullY + kHullH - 7, w - 12, 3, kAmber);
         Str<12> roman;
         Str<16> name;
@@ -240,7 +244,8 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         static const char* const kBare[] = {"I", "II", "III", "IV", "V", "VI", "VII"};   // (a boat too short for its name: the numeral, then the lane key's number)
         const char* const bare = kBare[(other ? tp.chordDegree : c.degree) % kDegrees];
         const auto fits = [&](const char* s, int room) { return Canvas::measure(F::kDisplay600_16, s) + room <= w; };
-        const char* const label = wide && fits(name.c_str(), 36) ? name.c_str() : fits(roman.c_str(), 8) ? roman.c_str() : fits(bare, 6) ? bare : digit.c_str();
+        const bool wide = fits(name.c_str(), 44);   // (room for its number beside its name)
+        const char* const label = fits(name.c_str(), 8) ? name.c_str() : fits(roman.c_str(), 8) ? roman.c_str() : fits(bare, 6) ? bare : fits(digit.c_str(), 2) ? digit.c_str() : "";
         const bool whole = x >= 0 && x + w <= kWidth;   // (half off the view: its hull, and no words)
         if (whole) cv.text(F::kDisplay600_16, x + w / 2, kHullY + 10, label, ink, Align::Center);
         if (wide && whole) {
@@ -253,7 +258,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const uint32_t paper = on ? (other ? mix(kSounding, kPaper, 128) : kSounding) : mine ? 0xdcd4ec : kPaper;
         int ys[kMaxChordNotes], xs[kMaxChordNotes], top = kDeck;
         for (int k = 0; k < c.n; ++k) {
-            ys[k] = clampi(250 - c.note[k] * 5, 110, kDeck - 14);
+            ys[k] = clampi(250 - c.note[k] * 5, 120, kDeck - 14);
             xs[k] = mx + (slim ? 0 : k & 1 ? 8 : -8);
             if (ys[k] < top) top = ys[k];
         }
@@ -269,6 +274,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             if (mod(c.note[k], 12) == 0) cv.fill(xs[k] - 2, ys[k] - 2, 4, 4, kWhite);
             if (c.borrow) cv.fill(xs[k] - size / 2, ys[k] - 1, size, 3, kAmber);
         }
+        if (c.push) art::dots(cv, xOf(c.at), kDeck - 8, mx, kDeck - 30, 6, kInk, 200);   // its rope, from its own pile up to its mast: the pile is where its line is
         // its bass: the round lamp at its stern, a dark heart when it is not the root
         const int bx = slim ? mx : x + 7, by = kDeck - (slim ? 5 : 9);
         art::disc(cv, bx, by, slim ? 4 : 7, paper);

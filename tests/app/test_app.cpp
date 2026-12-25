@@ -2262,6 +2262,15 @@ static void testHarmony() {
     r.ui->harmonyJump(0); r.tap(5);
     ok(pg.slots[0].degree == 5 && r.ui->harmonyCursor() == 1, "at a chord a lane key writes it, and you step on");
     r.ui->keyDown(Key::Shift); r.tap(2); r.ui->keyUp(Key::Shift); ok(r.ui->harmonyCursor() == 2 && pg.slots[2].degree == 2, "nine dots + a lane key, stopped: to that chord, and nothing written");
+    // (found by the cold review of PR 1925)
+    pg.length = 3; pg.own[2].beats = 2; r.ui->harmonyJump(2); r.key(Key::Down);
+    ok(pg.length == 2 && pg.own[2].beats == 0, "an untied chord leaves an empty berth: the next one tied up there has no length of its own");
+    r.ui->harmonyJump(2); r.tap(0); ok(pg.length == 3 && pg.own[2].beats == 0, "and it is a chord as the Ground has them");
+    pg.length = 12;
+    { const int key = r.pj->key; r.ui->keyDown(Key::Shift); r.tap(9); r.ui->keyUp(Key::Shift); ok(r.ui->harmonyCursor() == 9 && r.pj->key == key, "nine dots + lane key 10, stopped: to the tenth chord, and the key stays"); }
+    pg.rate = 8; pg.own[9].beats = 0; r.turn(2, 1); ok(pg.own[9].beats == 0, "BARS turned up on a chord the Ground makes longer than four bars leaves it alone");
+    pg.rate = 1;
+    pg.own[4].voice = 0xe0; sanitize(*r.pj); ok(ownOctave(pg.own[4]) == 0 && pg.own[4].voice == 0, "a voicing byte with bits no stop has comes back plain");
     pg.length = cap::kChordSlots;
     r.ui->harmonyJump(cap::kChordSlots);
     ok(r.ui->harmonyCursor() == cap::kChordSlots - 1, "sixteen chords: there is no berth past them");

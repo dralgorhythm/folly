@@ -346,7 +346,7 @@ constexpr uint8_t kBassHold = 0xff;
 constexpr int kOwnInvs = 6, kOwnSpreads = 4;   // stops: NEAR and five turns; the Ground's and three spreads
 inline int ownInv(const ChordOwn& o) { return o.voice & 7; }              // 0 NEAR: led from the chord before; else the inversion + 1, pinned
 inline int ownSpread(const ChordOwn& o) { return o.voice >> 3 & 3; }      // 0 the Ground's SPREAD; else lim::kSpread + 1
-inline int ownOctave(const ChordOwn& o) { return (o.voice >> 5 & 3) == 2 ? -1 : o.voice >> 5 & 3; }   // -1, 0, 1 (0 is stored as 0)
+inline int ownOctave(const ChordOwn& o) { return (o.voice >> 5 & 3) == 2 ? -1 : (o.voice >> 5 & 3) == 1 ? 1 : 0; }   // -1, 0, 1 (0 is stored as 0)
 inline uint8_t ownVoice(int inv, int spread, int octave) { return (uint8_t)((inv & 7) | (spread & 3) << 3 | (octave < 0 ? 2 : octave > 0 ? 1 : 0) << 5); }
 struct Progression {
     ChordSlot slots[cap::kChordSlots];
