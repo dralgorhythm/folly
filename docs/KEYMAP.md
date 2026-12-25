@@ -147,7 +147,7 @@ The device's messages say what happened; this page says how. Every page key open
 | L | press | anywhere | HOME |
 | L | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing, and the page you were on stays; on DECK SONG, stopped, write that Ground into the picked slot and move on |
 | I | press | anywhere | opens INFO (HARMONY, SETUP, EVENING, FINDS); again: the page before |
-| I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |
+| I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor, and the lanes that play chords sound it while the key is down |
 | I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
 | S (right) | press | anywhere | undo: what still waits for the bar, then every press and every turn, the last first |
 | S (right) | SHIFT + | anywhere | redo what undo took back |
@@ -157,7 +157,7 @@ The device's messages say what happened; this page says how. Every page key open
 | lane keys 1-10 | press | the sound pages, MOD, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |
 | lane keys 1-10 | press | DECK HAND | the hand's cards: key n lands card n on the bar, or lifts it when it is down |
 | lane keys 1-10 | SHIFT + | DECK HAND | the hand's card lands or lifts now |
-| lane keys 1-10 | press | HARMONY | keys 1-7 play chords I-VII on the bar, 8 the last again, 9 and 10 move the key, as with I held; stopped, they write the slot at the cursor |
+| lane keys 1-10 | press | HARMONY | keys 1-7 play chords I-VII on the bar, 8 the last again, 9 and 10 move the key, as with I held; stopped, they write the slot at the cursor, and the lanes that play chords sound it while the key is down |
 | lane keys 1-10 | SHIFT + | HARMONY | the chord plays now |
 | lane keys 1-10 | press | STEP | STEPS: 1 to 8 are the eight steps on show, on or off. NOTES: ten notes from BASE (stopped: written at the cursor, which moves on past it when you let go; REC: written where played, as long as held) |
 | lane keys 1-10 | hold | STEP | STEPS: a step, or several: the knobs change those alone, and so do the arrows (longer, shorter), + and − (an octave; on a sliced lane four slices), C, P and the small ring; another lane key plays on |

@@ -28,9 +28,6 @@ void unpack() {
     mpuSealPacked();   // (its barriers also stand between the copy and the first call of it)
 }
 
-size_t packedGiven() {
-    const size_t steps = (size_t)_copied_on / kGivenStep;
-    return (steps < kGivenSteps ? steps : kGivenSteps) * kGivenStep;
-}
+size_t packedGiven() { return (size_t)_copied_on / kGivenStep * kGivenStep; }
 
 }  // namespace memory

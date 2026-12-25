@@ -63,7 +63,7 @@ INFO's key is held.
   parallel major or minor give a borrowed chord (D F# A in A minor is IV borrowed). Notes that fit neither say NO CHORD IN KEY and change nothing.
 - **Playing**, the chord sounds from the next bar line (SHIFT held: from the next step) and stays while you hold any of its keys. Let go before the bar's last beat and
   the Ground's own chords go on. With REC on, each bar you hold is written into the Ground's chords.
-- **Stopped**, a chord is written at HARMONY's slot cursor when you lift a finger, and the cursor moves on.
+- **Stopped**, a chord is written at HARMONY's slot cursor when you lift a finger, and the cursor moves on. The lanes that play chords sound it, a step long.
 
 ## Chords in a MIDI file
 
