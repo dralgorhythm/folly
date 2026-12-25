@@ -64,7 +64,7 @@ void under(float* a, int n);                                   // a range that w
 int columnOf(float hz, float wide = 1.0f);                     // where a pitch stands
 
 // Behind the ridges (so before them): the sun, `up` 0..1 on its way, `warm` 0..1 in `c`.
-inline uint32_t mist(int k) { return mix(0xf0e2e2, 0xfffaf2, 41 * (k - 1)); }   // the paper of strip `k`, from 1
+inline uint32_t mist(int k) { return mix(0xe4b4a4, 0xf0cdb8, 80 * (k - 1)); }   // the paper of strip `k`, from 1: the evening is on it, so that the sun stays the brightest
 void sun(Canvas& cv, float up, float warm, uint32_t c);
 // Over them: COMP's bar, its lower side at row `y`; it lights where `h` pushes against it. `h` may be null. Over the hem it hangs behind the curtain.
 int barAt(float comp, float top);                              // the row it hangs at: let go, it goes up behind the curtain. `top`: the height it holds at 1
