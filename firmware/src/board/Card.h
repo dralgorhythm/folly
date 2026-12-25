@@ -236,6 +236,7 @@ extern Card card;
 
 // A name in the player's folder, /MY FOLLY (or /CATHODE, on a card that would not take the new name): songs, sounds, kits, settings. Good until the next call
 const char* ownPath(const char* rest);
+void playIn(const char* folder);   // from here on that folder is the player's: a card that plays at random leaves the real one alone (board/Session.h sessionHome). nullptr: MY FOLLY again
 
 }  // namespace board
 

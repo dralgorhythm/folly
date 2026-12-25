@@ -24,6 +24,7 @@ struct KeyHolds {
     Key borrow = Key::Count, verb = Key::Count;   // a page key held that opened its page; C, P, the small ring or the dot held
     bool borrowUsed = false, verbUsed = false, onLane = false;   // something was used meanwhile; the verb works on a lane key's lane now
     uint32_t borrowAt = 0, groundAt = 0;
+    int lent = 0;                        // the page it opened (Ui::spotShown)
     int8_t rolled = -1;                  // a lane key that went down right after L, C, P, the small ring or the dot
     int8_t spent = -1;                   // the knob that was turning when a borrowed page went
     uint32_t spentAt = 0, verbAt = 0;

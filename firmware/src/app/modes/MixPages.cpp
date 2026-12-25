@@ -39,7 +39,9 @@ const MixPages::Knob* MixPages::knobs() const {
     static constexpr Knob kFilter[2][FxMode::kKnobs] = {   // count-ok: the page, and the level above it (so do the sends)
         {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, none, none, {F, punch(kPunchDrive), nullptr}, {F, punch(kPunchBits), nullptr}, {F, punch(kPunchRate), nullptr}, none},
         {{M, 0, nullptr}, none, none, none, none, none, none, none}};
-    static constexpr Knob kEq[] = {{L, (int8_t)BD::LaneLow, nullptr}, {L, (int8_t)BD::LaneMid, nullptr}, {L, (int8_t)BD::LaneHigh, nullptr}, none, {F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, none};   // the lane's, and under them everything's
+    static constexpr Knob kEq[2][FxMode::kKnobs] = {   // the lane's, and everything's: the same three places
+        {{L, (int8_t)BD::LaneLow, nullptr}, {L, (int8_t)BD::LaneMid, nullptr}, {L, (int8_t)BD::LaneHigh, nullptr}, none, none, none, none, none},
+        {{F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, none, none, none, none, none}};
     static constexpr Knob kComp[] = {{F, comp(1), nullptr}, {F, comp(2), nullptr}, {F, comp(3), nullptr}, {F, comp(4), nullptr},
                                      {F, comp(7), nullptr}, {F, comp(5), nullptr}, none, {MixerMode::MixComp, 0, nullptr}};
     static constexpr Knob kPump[] = {{F, comp(kFxDuckSource), "PUSHED BY"}, {F, comp(kFxDuckRelease), "LENGTH"}, {F, comp(kFxFollow), nullptr}, {F, comp(kFxDuckDepth), "DEPTH"},
@@ -53,10 +55,10 @@ const MixPages::Knob* MixPages::knobs() const {
          {{M, 0, nullptr}, named, {F, reverb(4), nullptr}, {F, reverb(kReturn), nullptr}, none, none, none, none}},
         {{{F, chorus(0), nullptr}, {F, chorus(1), nullptr}, {F, chorus(2), nullptr}, {F, chorus(3), nullptr}, {F, chorus(4), nullptr}, {F, chorus(5), nullptr}, {F, chorus(6), nullptr}, share},
          {{M, 0, nullptr}, named, none, {F, chorus(kReturn), nullptr}, none, none, none, none}}};
-    static_assert(sizeof(kEq) == sizeof(kNone) && sizeof(kComp) == sizeof(kNone) && sizeof(kPump) == sizeof(kNone), "eight knobs a page");
+    static_assert(sizeof(kComp) == sizeof(kNone) && sizeof(kPump) == sizeof(kNone), "eight knobs a page");
     switch (page_) {
         case Filter: return kFilter[up_];
-        case Eq: return kEq;
+        case LaneEq: case Eq: return kEq[page_ == Eq];
         case Comp: return kComp;
         case Pump: return kPump;
         case SendA: case SendB: return kSend[view()][up_];
@@ -75,7 +77,7 @@ int MixPages::view() const {
 int MixPages::off() const { return page_ == SendA || page_ == SendB ? view() : page_ == Pump ? (int)OFF_DUCK : page_ == Filter ? (int)OFF_PUNCH : page_ == Comp ? (int)OFF_COMP : (int)OFF_EQ; }
 
 const char* MixPages::name() const {
-    static const char* const kNames[PAGES] = {"MIX", "FILTER", "EQ", "COMP", "PUMP", "", ""};
+    static const char* const kNames[PAGES] = {"MIX", "EQ", "FILTER", "", "", "MIX", "EQ", "COMP", "PUMP"};
     return page_ == SendA || page_ == SendB ? fxViewName(view()) : kNames[page_];
 }
 
@@ -89,7 +91,7 @@ void MixPages::title(Text& t) const {
     t.add(name());
     if (models()) if (const char* const m = modelName(model()); strcmp(m, name())) t.add(GLYPH_DOT).add(m);
     if (dark) { t.add(GLYPH_DOT "OFF IN G").num((int)(&g - p_.project().grounds) + 1); return; }
-    if (page_ == Eq) return;   // its upper row is the lane's
+    if (page_ == LaneEq) { t.add(GLYPH_DOT "LANE ").num(p_.curSound() + 1); return; }
     t.add(page_ == SendA || page_ == SendB ? GLYPH_DOT "EVERY LANE" : GLYPH_DOT "EVERYTHING");
 }
 
@@ -130,12 +132,23 @@ void MixPages::whyNot(const Bind& b) const {
     }
 }
 
-bool MixPages::laneKnob(Page page, int i) { return page == Theatre ? i < kTop : page == Eq ? i < kTop - 1 : i == FxMode::kKnobs - 1 && (page == Pump || page == SendA || page == SendB); }
+bool MixPages::laneKnob(Page page, int i) { return page == Theatre || page == LaneEq || (i == FxMode::kKnobs - 1 && (page == Pump || page == SendA || page == SendB)); }
 
-void MixPages::open(int page) {
+MixPages::Run MixPages::runOf(int page) {
+    static constexpr Run kRuns[] = {{Theatre, 2, Place::Mix}, {Filter, 1, Place::Colour}, {SendA, 2, Place::Fx}, {Whole, 4, Place::Mix}};   // count-ok: the pages of each
+    static_assert(kRuns[3].first + kRuns[3].n == PAGES, "every page is behind a key");
+    const Run* r = kRuns;
+    while (page >= r->first + r->n) ++r;
+    return *r;
+}
+
+int MixPages::wholeOf(Place key) { return key == Place::Colour ? Filter : key == Place::Fx ? SendA : key == Place::Mix ? Whole : -1; }
+
+void MixPages::open(int page) { open(page, page < page_ ? -1 : 1); }
+void MixPages::open(int page, int way) {
     const Page was = page_;
     page_ = (Page)clampi(page, 0, PAGES - 1);
-    if (page_ != was && p_.ps.mode == Mode::Mixer) p_.uncovers(page_ == (was + 1) % PAGES ? 1 : -1);
+    if (page_ != was && p_.ps.mode == Mode::Mixer) p_.uncovers(way);
     up_ = presets_ = false;
     p_.dirty();
 }
@@ -250,7 +263,7 @@ float MixPages::bar(const Bind& b) const {
 const void* MixPages::value(const Bind& b) const { return fx_.value(b.id == Time ? Bind::of(FxMode::FxParam, delay(1)) : b); }   // (TIME in the MODE it is in)
 
 bool MixPages::key(Key k) {
-    if (page_ == Theatre) return false;
+    if (!beside()) return false;
     switch (k) {
         case Key::Ok:
             if (p_.ps.shift) fx_.switchOff(off(), name());
@@ -267,14 +280,28 @@ bool MixPages::key(Key k) {
 
 // CLEAR: what the title names, as a new song has it, but for its MODEL. The lane's own share stays: it is the lane's.
 void MixPages::reset() {
+    if (page_ == LaneEq) {
+        int16_t* const tone = p_.project().sounds[p_.curSound()].colour + engines::colour::LOW;
+        static_assert(engines::colour::HIGH == engines::colour::LOW + 2, "LOW, MID, HIGH lie together");
+        if (!tone[0] && !tone[1] && !tone[2]) { p_.say(Toast::AlreadyDefaults); return; }
+        p_.undoing().name("EQ RESET");
+        {
+            const AudioHold hold(p_.engine());
+            tone[0] = tone[1] = tone[2] = 0;
+        }
+        p_.say(Toast::FxReset, name());
+        return;
+    }
     static constexpr struct { uint8_t from, n, from2, n2; } kOf[PAGES] = {   // count-ok: the page's one or two stretches of its effect's values
         {0, 0, 0, 0},
+        {0, 0, 0, 0},
         {kPunchAmount, 2, kPunchDrive, 3},   // count-ok: AMOUNT and RESO; DRIVE, BITS and RATE
+        {0, kFxParams, 0, 0},
+        {0, kFxParams, 0, 0},
+        {0, 0, 0, 0},
         {kPunchLow, 3, 0, 0},                // count-ok: LOW, MID, HIGH
         {0, kFxParams, 0, 0},
-        {kFxDuckDepth, kCompValues - kFxDuckDepth, 0, 0},
-        {0, kFxParams, 0, 0},
-        {0, kFxParams, 0, 0}};
+        {kFxDuckDepth, kCompValues - kFxDuckDepth, 0, 0}};
     const int v = view(), count = fxValueCount(v);
     const auto& of = kOf[page_];
     int16_t to[kPunchValues > kCompValues ? kPunchValues : kCompValues];

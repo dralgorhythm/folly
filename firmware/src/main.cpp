@@ -329,6 +329,7 @@ int main() {
         },
         [] {
             cardOk = board::card.mount();
+            if (cardOk) board::sessionHome();
 #if DBOY_DIM
             if (cardOk) board::dimmer.load();
 #endif

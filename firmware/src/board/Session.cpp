@@ -292,6 +292,30 @@ const SessionRun kK15[] = {
     {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},   // the pages polished since K12 (#1722)
 };
 constexpr int kK15Own = 5, kK15Shared = 10;
+// K16 (#1776): what a player gets, then K16B, the same commit with DBOY_SOUND_IN_SRAM on kK16Shared of its runs (#1176), then the release. The heaviest scenes and every song again, then an hour of hands at random, six runs of ten minutes
+// on a kept song in a folder of its own. No run waits for a person.
+const SessionRun kK16[] = {
+    {"new pages gov", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::NewPages},
+    {"new world gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewWorld},
+    {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 140, 4000, FxPlain, SessionParts::NewEngine},
+    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::NewFx},
+    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
+    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
+    {"every engine gov", 520, SessionScene::Engines, 1, LoadNone, 60, 4000},
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"vending gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Vending},
+    {"mirror gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
+    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
+    {"every knob gov", 520, SessionScene::Stress, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Retune},
+    {"hands 0 to 9", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 0},
+    {"hands 10 to 19", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 10},
+    {"hands 20 to 29", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 20},
+    {"hands 30 to 39", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 30},
+    {"hands 40 to 49", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 40},
+    {"hands 50 to 59", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 50},
+    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
+};
+constexpr int kK16Own = 4, kK16Shared = 6;
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
 // A card that compares builds of one commit: the first, then up to three more, each the same runs without the hands.
@@ -301,6 +325,7 @@ const Table kTables[] = {DBOY_BUILDS("K10", kK10), DBOY_BUILDS("K11", kK11),
                          DBOY_TABLE("K12B", kK12B, "K12C"), DBOY_TABLE("K12C", kK12C, "PLAY"), DBOY_TABLE("K12", kK12, "K12B"),   // (before K1: a name is found by how it begins)
                          DBOY_NEXT_BUILD("K13B", kK13, "K13C"), DBOY_TABLE("K13C", kK13C, "K13D"), DBOY_TABLE("K13D", kK13D, "PLAY"), DBOY_TABLE("K13", kK13, "K13B"),
                          {"K14B", kK14 + kK14Own, kK14Shared, "K14C"}, {"K14C", kK14 + kK14Own, kK14Shared, "K14D"}, {"K14D", kK14Bl1, 2, "PLAY"}, DBOY_TABLE("K14", kK14, "K14B"),
+                         {"K16B", kK16 + kK16Own, kK16Shared, "PLAY"}, DBOY_TABLE("K16", kK16, "K16B"),
                          {"K15B", kK15 + kK15Own, kK15Shared, "K15C"}, {"K15C", kK15 + kK15Own, kK15Shared, "PLAY"}, DBOY_TABLE("K15", kK15, "K15B"),
                          DBOY_TABLE("K9", kK9), DBOY_TABLE("K8", kK8), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};
@@ -376,6 +401,13 @@ bool writeDiag(const char* text, size_t n) {
 bool sessionAgain() { return gAgain; }
 bool sessionPoweredOn() { return gPoweredOn; }
 bool sessionAwaitingPower() { return gAwaitPower; }
+
+void sessionHome() {
+    char t[48];
+    if (!kBoardSessions || !readRunFile(t, sizeof(t))) return;
+    const int at = planRun(t, gTable->runs, gTable->count, false).index;
+    if (at < gTable->count && gTable->runs[at].parts == SessionParts::Random) playIn(kHandsHome);
+}
 
 const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     char t[48];

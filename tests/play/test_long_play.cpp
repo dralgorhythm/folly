@@ -599,7 +599,9 @@ struct Player {
         }
         else if (kind < 116 && tp->songPlaying) {   // hands on a song that plays
             if (!ui->taking() && a % 3) tap(Key::Rec);
+            if (c % 3 == 0) press(Key::Shift);   // everything's half of it
             tap(kOpens[b % kOpenKeys]);
+            lift(Key::Shift);
             for (int n = a % 12; n >= 0; --n) { turn((c >> n) % 8, (b >> n) % 5 - 2); run(30 + c % 90); }
             press(Key::Mute); lane(b % kLanes, 15); lift(Key::Mute);
             run(c % 4000);

@@ -152,7 +152,7 @@ int Instrument::allocNote(int part, int midi, bool live) {
 bool Instrument::queue(const Ev& e) {
     if (nev_ >= kChordNotes) return false;
     ev_[nev_++] = e;
-    if (e.on) struck_ |= 1u << e.part;
+    if (e.on) { struck_ |= 1u << e.part; starts_ |= 1u << e.part; }
     return true;
 }
 
@@ -165,7 +165,7 @@ void Instrument::endPreview() {
     previewPart_ = -1;
 }
 
-DBOY_COLD void Instrument::placeFx(int frames) { fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun()); }
+DBOY_COLD void Instrument::placeFx(int frames) { fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun(), frames); }
 
 // The trial asked for takes over (or the lane's own sound comes back), before this block's sounds are bound.
 DBOY_COLD void Instrument::takeTrial() {
@@ -400,7 +400,7 @@ void Instrument::syncParts() {
     const int goal = governor_.level() > level_ ? governor_.level() : level_;
     // most blocks: nothing moved, and nobody asks for a pass
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
-    if (!looked_ && !syncAll_ && !slotsMoved_ && fx_.ampHeld() == seenHeld_ && level_ == seenLevel_ && goal == seenGoal_ && banksGen == banksSeen_ && snd::idle(*pj_) == seenIdle_) return;
+    if (!looked_ && !syncAll_ && !slotsMoved_ && !owed_ && fx_.ampHeld() == seenHeld_ && level_ == seenLevel_ && goal == seenGoal_ && banksGen == banksSeen_ && snd::idle(*pj_) == seenIdle_) return;
     if (!looked_ && !syncAll_) res_.still();   // (another reason brings this pass: the values are as they were)
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
@@ -408,26 +408,32 @@ void Instrument::syncParts() {
     snd::setAmpHeld(*pj_, fx_.ampHeld());   // which parts' amps run (the cost of an amp waiting for a slot is nothing)
     const uint8_t heldMoved = snd::ampHeld(*pj_) ^ seenHeld_;
     seenHeld_ = snd::ampHeld(*pj_);
+    // Ten new sounds at once (a song or a kit landed): what each costs is asked by the load control alone, so while it takes nothing they are
+    // priced one a block from the next one on, and the ladder is built after the last
+    const bool rests = !(level_ | goal) && !syncAll_, later = rests && landed_;
+    const uint32_t due = later ? 0u : rests ? owed_ & (0u - owed_) : owed_;   // (the lowest bit, or all)
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
         const int16_t trim = sound(i).trim;
         changed[i] = amp != seenAmp_[i] || trim != seenTrim_[i] || ((heldMoved >> i) & 1) || ((moved_ >> i) & 1) || ((slotsMoved_ >> i) & 1);
-        if (!changed[i]) continue;
+        const uint32_t bit = 1u << i;
+        if (!changed[i] && !(due & bit)) continue;
         seenAmp_[i] = amp;
         seenTrim_[i] = trim;
-        const bool whole = syncAll_ || (res_.dirty(i) & ~Resolver::kColourWords);
-        if (whole) desc_[i] = partDesc(*pj_, i, sound(i));
-        else recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
-        if (whole || ((slotsMoved_ >> i) & 1)) {
+        const bool whole = syncAll_ || (due & bit) || (res_.dirty(i) & ~Resolver::kColourWords);
+        if (whole && later) { desc_[i].voices = sound(i).voices; owed_ |= bit; }   // (all that is read of it with nothing taken)
+        else if (whole) { desc_[i] = partDesc(*pj_, i, sound(i)); owed_ &= ~bit; }
+        else if (!(owed_ & bit)) recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
+        if (!(owed_ & bit) && (whole || ((slotsMoved_ >> i) & 1))) {
             fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i), slotOpened_[i]);
             for (int k = 0; k < cap::kLaneFx; ++k) if ((offOf(i) >> k) & 1) u.full[k] = u.lite[k] = 0.0f;
             cost::setSlots(desc_[i], u.full, u.lite, u.last);
         }
-        anyChanged = true;
+        anyChanged |= changed[i];
     }
     const uint8_t fxMask = fxDesc(*pj_).fx;   // the shared effects in use
     bool ladderMoved = false;
-    if (anyChanged || fxMask != seenFx_ || snd::idle(*pj_) != seenIdle_) {
+    if (!owed_ && (due || anyChanged || fxMask != seenFx_ || snd::idle(*pj_) != seenIdle_)) {
         seenFx_ = fxMask;
         seenIdle_ = snd::idle(*pj_);
         uint32_t h = cost::kSignatureSeed;
@@ -625,6 +631,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         lanes_->hit(part, (float)vel / 127.0f);
         movers_.hit(part, (uint8_t)vel, 0);
         movers_.begin(part, *sampler_[part].noteMove(sh));
+        starts_ |= 1u << part;
         if (seq_) seq_->handHeard(part, vel);
         m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, false, sh, 0};
         if (!sm) keepKey(m, vel, pitch);   // (a slice is a lock on a step, not its note: not written)
@@ -1257,7 +1264,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
             driftHit(p, hit, ns.tick);
             h = sampler_[p].start(hit, cap_[p], offset);
         }
-        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); moverHit(p, ns); movers_.begin(p, *sampler_[p].noteMove(h)); struck_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
+        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); moverHit(p, ns); movers_.begin(p, *sampler_[p].noteMove(h)); struck_ |= 1u << p; starts_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
@@ -1728,6 +1735,8 @@ void Instrument::render(float* left, float* right, int frames) {
     const float match = rendering_ ? 1.0f : matchGain_;   // (a song is exported as it is)
     const float main = pj_->master / 127.0f * kMasterScale * match;
     if (main != main_ || memcmp(partGain_, partGoal_, sizeof partGain_) != 0) glideLevels(frames, main);
+    fx_.struck(starts_);
+    starts_ = 0;
     if (!seq_->soundsLanded()) struck_ = 0;   // (a step line that changed the sounds: the next block binds their levels, for these hits)
     sounding_ = 0;
     for (int p = 0; p < kSounds; ++p) {

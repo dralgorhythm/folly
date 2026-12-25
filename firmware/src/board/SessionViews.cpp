@@ -9,17 +9,17 @@ namespace board {
 namespace {
 
 // faces, rows: RIGHT and DOWN that often; ok: then three bars. knob: the encoder that turns, a detent every `everyMs`, `sweep` detents one way and then back
-struct View { const char* name; int8_t lane; app::Key key; uint8_t faces, rows; bool ok; uint8_t knob; uint16_t everyMs; uint8_t sweep; };
+struct View { const char* name; int8_t lane; app::Key key; uint8_t faces, rows; bool ok; uint8_t knob; uint16_t everyMs; uint8_t sweep; bool whole = false; };   // whole: nine dots with the key, everything's half
 constexpr View kViews[] = {
     {"HOME", 0, app::Key::Lane, 0, 0, false, 7, 50, 40},
     {"PRISM FILTER", 6, app::Key::Flt2, 0, 0, false, 0, 50, 40},
     {"DRUM EXCITE", 0, app::Key::Flt1, 0, 0, false, 0, 50, 40},
     {"STRING BODY", 5, app::Key::Flt2, 0, 0, false, 0, 50, 40},
-    {"MIX PUMP", 6, app::Key::Mixer, app::MixPages::Pump, 0, false, 3, 50, 40},
+    {"MIX PUMP", 6, app::Key::Mixer, 3, 0, false, 3, 50, 40, true},
     {"WORLD CHOOSER", 2, app::Key::Osc1, 0, 0, true, 0, 400, 6},
 };
 constexpr int8_t kOnWorldLane = 8;
-constexpr uint8_t kChorus = 1;   // MIX, `rows`: send slot A is made the chorus first
+constexpr uint8_t kChorus = 1;   // the shared effects, `rows`: send slot A is made the chorus first
 constexpr View kEngines[] = {
     {"DRUM EXCITE", 0, app::Key::Flt1, 0, 0, false, 2, 50, 40},
     {"DRUM BODY", 0, app::Key::Flt2, 0, 0, false, 2, 50, 40},
@@ -38,9 +38,9 @@ constexpr View kEngines[] = {
     {"SAMPLER FILTER", 7, app::Key::Flt2, 0, 0, false, 1, 50, 40},
     {"COLOUR", 6, app::Key::Grit, 0, 0, false, 0, 50, 40},
     {"MOD", 0, app::Key::Amp, 0, 0, false, 0, 50, 40},
-    {"SEND A", 6, app::Key::Mixer, app::MixPages::SendA, 0, false, 2, 50, 40},
-    {"SEND B", 6, app::Key::Mixer, app::MixPages::SendB, 0, false, 1, 50, 40},
-    {"CHORUS", 6, app::Key::Mixer, app::MixPages::SendA, kChorus, false, 1, 50, 40},
+    {"SEND A", 6, app::Key::ModK, 0, 0, false, 2, 50, 40, true},
+    {"SEND B", 6, app::Key::ModK, 1, 0, false, 1, 50, 40, true},
+    {"CHORUS", 6, app::Key::ModK, 0, kChorus, false, 1, 50, 40, true},
     {"SOURCE", 6, app::Key::Osc2, 0, 0, false, 1, 100, 8},
     {"NOTES", 6, app::Key::Osc2, 1, 0, false, 2, 100, 8},
     {"STEPS", 6, app::Key::Sub, 0, 0, false, 5, 50, 40},
@@ -118,9 +118,11 @@ void ViewTour::open(app::Ui& ui) {
         const View& v = listOf(kind_).view[at_];
         if (kind_ == Engines) tap(ui, app::Key::Lane);   // from HOME, so every page opens on its first face
         select(ui, v.lane);
+        if (v.whole) ui.keyDown(app::Key::Shift);
         tap(ui, v.key);
+        if (v.whole) ui.keyUp(app::Key::Shift);
         for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);
-        if (v.key == app::Key::Mixer && v.rows == kChorus) {   // the last of its MODELs
+        if (v.whole && v.rows == kChorus) {   // the last of its MODELs
             tap(ui, app::Key::Spare);
             for (int i = app::fxKinds(ui.project().fx, 0); i > 0; --i) ui.turn(0, 1);
             tap(ui, app::Key::Spare);

@@ -18,6 +18,11 @@ set(DBOY_AUDIO_BLOCK 32 CACHE STRING "Audio block (I2S half-buffer) in frames")
 
 # A mailbox in RAM for tools/board_script.py (src/board/DebugHook.h): key events in, status and screen strips out, through the debug probe.
 option(DBOY_DEBUG_HOOK "Build the debug mailbox for tools/board_script.py" ON)
+# 21 KB of flash: PRISM, FM and COLOUR packed, and run from RAM_D2 and RAM_D3 (platform/d2_code.ld, d3_code.ld). The mailbox lies in RAM_D2, so the two exclude each other.
+option(DBOY_SOUND_IN_SRAM "Run three engine files from RAM_D2 and RAM_D3, without the debug mailbox (staged: waits for a card, docs/board_checks/sound-in-sram.md)" OFF)
+if(DBOY_SOUND_IN_SRAM)
+    set(DBOY_DEBUG_HOOK OFF)
+endif()
 if(DBOY_DEBUG_HOOK)
     set(DEBUG_HOOK_VALUE 1)
 else()
@@ -173,14 +178,14 @@ set_property(SOURCE ${PRE_SRCS} APPEND PROPERTY COMPILE_OPTIONS -ftree-pre)
 
 # Most of what the audio interrupt runs is compiled for size too (47 KB of flash, #1176, card K14). Two things keep it from being dear
 # (tools/board_cost.py; everything at a plain -Os gave 66 KB and cost 13 points of a block with effects on four lanes). The effects whose loops
-# are small functions called for every sample stay at -O2: at -Os they are calls, and ROOM even grows (ICE took 60% more). So do FM's chords and COLOUR with a mover
+# are small functions called for every sample stay at -O2: at -Os they are calls, and ROOM even grows (ICE took 60% more, CREASE 16%). So do FM's chords and COLOUR with a mover
 # on it. The sampler, GRAIN's voice and TAPE are at -O2 because card K14 timed them 13 to 20% dearer than the counts said. And where a voice (BOW, DRUM, METAL,
 # MODAL) or the mix is made of small functions, they are still put inline up to a size.
 set(_small ${_audio_srcs} ${DSP_FX_SRCS})
 foreach(_isr ${DBOY_ISR_APP})
     list(APPEND _small ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
 endforeach()
-list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crush|Delay|Ice|LaneFx|Room)\\.cpp|/(Colour|Duck|Fm|FxAmp|FxDelay|FxPlate|FxSection|FxTape|GampEffect|Grain|Sampler)\\.cpp")
+list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crease|Crush|Delay|Ice|LaneFx|Room)\\.cpp|/(Colour|Duck|Fm|FxAmp|FxDelay|FxPlate|FxSection|FxTape|GampEffect|Grain|Sampler)\\.cpp")
 set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -Os)
 list(FILTER _small INCLUDE REGEX "/(Bow|Drum|EngineLanes|Instrument|Metal|Modal)\\.cpp")
 set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-functions --param=max-inline-insns-size=12)
@@ -254,20 +259,6 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-# Two more effects a lane can hold (fx/lane/BadLine.cpp, Ice.cpp; #1612), each on its own: they wait for card K14.
-option(DBOY_BAD_LINE "BAD LINE, a lane effect: pieces of the sound go missing or stick (staged: not timed on the board, docs/board_checks/bad-line.md)" OFF)
-if(DBOY_BAD_LINE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BAD_LINE=1)
-endif()
-option(DBOY_ICE "ICE, a lane effect: a crack that crosses a frozen lake (staged: not timed on the board, docs/board_checks/ice.md)" OFF)
-if(DBOY_ICE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_ICE=1)
-endif()
-option(DBOY_COMB "COMB, a third MODEL of the CHORUS a lane holds (staged: not timed on the board, docs/board_checks/comb.md)" OFF)
-if(DBOY_COMB)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_COMB=1)
-endif()
-
 # BOW, an engine: a string that is bowed, a reed, a flute (engines/Bow.cpp; #1612).
 option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the board, docs/board_checks/bow.md)" OFF)
 if(DBOY_BOW)
@@ -279,6 +270,16 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE
 include(${CMAKE_CURRENT_SOURCE_DIR}/staged.cmake)
 if(STAGED_INCLUDE)   # their Starters
     target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
+endif()
+
+# Two more effects a lane can hold (fx/lane/Lamp.cpp, Crease.cpp; #1612), each on its own: they wait for a card to prove their room (#1176).
+option(DBOY_LAMP "LAMP, a lane effect: a speaker that turns, in a lighthouse (staged: not timed on the board, docs/board_checks/lamp.md)" OFF)
+if(DBOY_LAMP)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_LAMP=1)
+endif()
+option(DBOY_CREASE "CREASE, a lane effect: a wavefolder that moves with every note (staged: not timed on the board, docs/board_checks/crease.md)" OFF)
+if(DBOY_CREASE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CREASE=1)
 endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
@@ -319,6 +320,15 @@ foreach(_p ${_packed})
     endforeach()
 endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "${_choice}" @ONLY)
+foreach(_ram d2 d3)
+    set(_text "")
+    if(DBOY_SOUND_IN_SRAM)
+        file(READ ${PLAT}/${_ram}_code.ld _text)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PLAT}/${_ram}_code.ld)
+        target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SOUND_IN_SRAM=1)
+    endif()
+    file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/${_ram}_code_choice.ld CONTENT "${_text}" @ONLY)
+endforeach()
 list(REMOVE_ITEM _all ${_last})
 set_property(TARGET dboy_cathode.elf PROPERTY SOURCES ${_all} ${_last})
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
@@ -358,12 +368,12 @@ set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/board/SessionRunner.cpp APPE
 set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when either changes.
-set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld")
+set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/d2_code_choice.ld;${CMAKE_BINARY_DIR}/d3_code_choice.ld")
 target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${PLAT} -L${CMAKE_BINARY_DIR} -specs=nano.specs -specs=nosys.specs
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)
 
 add_custom_command(TARGET dboy_cathode.elf POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary -R .itcm -R .tables -R .packed dboy_cathode.elf dboy_cathode.bin
+    COMMAND ${CMAKE_OBJCOPY} -O binary -R .itcm -R .tables -R .d2code -R .d3code -R .packed dboy_cathode.elf dboy_cathode.bin
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/pack_image.py dboy_cathode.elf
     COMMENT "Raw application image (flash at 0x08020000)")

@@ -22,7 +22,7 @@ bool allowed(const std::string& page, const gfx::TextFit::Found& f) {
     if (f.what == "cut") return true;                                                               // a name longer than its place; the pages' own words: text_cuts.txt
     if (f.what == "outside" && page == "DECK") return f.at.x0 < 0 || f.at.x1 > gfx::kWidth;           // the song's roll runs off both sides of the glass
     if (page == "STEP" && (f.what == "tight" || f.what == "beside")) return f.at.x0 >= 195 && f.at.y0 >= 90;   // the house: the word over the picked note begins at its frame's edge and runs on past it, over the wall
-    if (f.what == "covered" && page == "SOURCE") return f.text.size() == 1 && isdigit((unsigned char)f.text[0]);   // the bell numbers on RINGING's card, scenery behind the lane's pass
+    if ((f.what == "covered" || f.what == "struck") && page == "SOURCE") return f.text.size() == 1 && isdigit((unsigned char)f.text[0]);   // the bell numbers on RINGING's card, scenery behind the lane's pass
     return false;
 }
 
@@ -86,7 +86,8 @@ void walk(Rig& r, const std::string& state, int steps, std::mt19937& g) {
             look(r, state);
             r.ui->keyUp(k);
         } else if (what == 7) {   // another page, and a face of it
-            r.key(viewOf((Place)any((int)Place::Count)).key);
+            const Key page = viewOf((Place)any((int)Place::Count)).key;
+            if (any(3)) r.key(page); else r.shiftKey(page);   // count-ok: one in three is the whole mix's
             for (int k = any(4); k > 0; --k) r.key(Key::Right);
         } else if (what == 8) {
             const bool shift = any(2);

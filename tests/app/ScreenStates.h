@@ -84,7 +84,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
     struct Staged { const char* name; bool on; };
     static const Staged kStaged[] = {
         {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
-        {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS}, {"wharf", DBOY_BAD_LINE}, {"iceship", DBOY_ICE}, {"bow", DBOY_BOW},
+        {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS}, {"bow", DBOY_BOW},
         {"switchyard", DBOY_RIDE},
     };
     for (const Staged& p : kStaged)
@@ -209,7 +209,22 @@ struct Rig {
     }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     // the keys as the states were first written: STEP's key cycled its faces (STEPS, CHORD, TRACKER), a sound key opened its page
-    void mixPage(int page) { while (ui->mode() != Mode::Mixer) key(Key::Mixer); while (ui->face() != page) key(Key::Right); rests(); }   // (and it has slid in)
+    void mixPage(int page) {   // by its keys: the page's own, nine dots with it for everything's half, then the arrows
+        const MixPages::Run run = MixPages::runOf(page);
+        if (ui->mode() != Mode::Mixer || ui->mixPages().run().first != run.first) { const Key k = viewOf(run.key).key; if (page >= MixPages::Filter) shiftKey(k); else key(k); }
+        while (ui->mixPages().page() != page) key(Key::Right);
+        rests();
+    }   // (and it has slid in)
+    // From HOME, the page of a key: its own faces, then those of everything's half of it (nine dots and the key). False: it has no such face
+    bool openFace(const ViewRow& row, int face) {
+        if (row.place != Place::Home) key(row.key);
+        if (face >= ui->faces()) {
+            if ((face -= ui->faces()) >= wholeFacesOf(row.place)) return false;
+            shiftKey(row.key);
+        }
+        while (face-- > 0) nextFace();
+        return true;
+    }
     // Lane `lane` holds an effect in `place` of its FX page, as choosing it there leaves it: on its first preset
     void holds(int lane, int place, core::UnitId effect) {
         const fx::lane::EffectDesc& d = *fx::lane::find(effect);
@@ -477,6 +492,9 @@ inline const ScreenStateList& screenStates() {
         {"fx_phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }},
         {"fx_stutter", [](Rig& r) { r.holds(0, 0, core::unit::LaneStutter); r.key(Key::ModK); }},
         {"fx_resonator", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); r.sv.levelNow = 0.2f; r.key(Key::ModK); }},
+        {"fx_bad_line", [](Rig& r) { r.holds(0, 0, core::unit::LaneBadLine); r.key(Key::ModK); }},
+        {"fx_ice", [](Rig& r) { r.holds(0, 0, core::unit::LaneIce); r.key(Key::ModK); }},
+        {"fx_comb", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.pj->sounds[0].slots.rec[0].v[fx::lane::MODEL] = 2; r.key(Key::ModK); }},
         {"fx_choosing", [](Rig& r) { r.key(Key::ModK); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // an empty place, EFFECT turned once
         {"fx_preset", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(2, 1); }},
         {"fx_dark", [](Rig& r) { for (int l = 0; l < 2; ++l) r.holds(l + 1, 0, core::unit::LaneAmp); r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // no amp left
@@ -488,7 +506,9 @@ inline const ScreenStateList& screenStates() {
         {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Spare); r.ui->turn(0, 1); r.rests(); }},
         {"mix_repeat", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 1; r.mixPage(MixPages::Filter); r.ui->turn(0, 30); }},
         {"mix_tape", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 2; r.mixPage(MixPages::Filter); r.ui->turn(0, -30); }},
-        {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(6, -6); r.ui->turn(4, 5); }},
+        {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
+        {"mix_eq_lane", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
+        {"mix_whole", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Whole); }},
         {"mix_comp", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Comp); r.ui->turn(7, 60); r.ui->turn(0, -20); }},
         {"mix_pump", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.mixPage(MixPages::Pump); r.ui->turn(7, 40); }},
         {"mix_pump_by", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(0); r.ui->layerUp(0); r.mixPage(MixPages::Pump); }},   // the lane that pushes the others
@@ -654,7 +674,7 @@ inline const ScreenStateList& screenStates() {
          }},
         {"mix_lock", [](Rig& r) {
              r.stepNext();
-             r.ui->layerDown(2); r.mixPage(MixPages::SendA); r.ui->layerUp(2);
+             r.ui->layerDown(2); r.key(Key::Mixer); r.ui->layerUp(2); r.mixPage(MixPages::SendA);   // (a step held has no whole mix: its lane's page first)
              r.ui->turn(2, 40); r.ui->turn(1, 12);
          }},
         {"picker-play", [](Rig& r) { r.card(); r.folder(4, 1); r.pick(4, 12); }},

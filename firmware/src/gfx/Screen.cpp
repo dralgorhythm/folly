@@ -201,7 +201,7 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     if (ui.onFinds()) knobs = ui.lastEvening() ? 0 : ui.onPorch() ? 1 : 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
 #endif
     if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
-    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && ui.face()) || ui.onTable();   // FX, DECK's HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
+    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // FX, DECK's HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
     for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
@@ -266,8 +266,10 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
-        name.add(pl == Place::Deck ? faceOf(pl, 0, ui.face()).name : viewOf(pl).name);
-        if (const app::keymap::Cap* c = app::keymap::capRow(viewOf(pl).key)) {   // (two keys print the same: which one)
+        const ViewRow& row = viewOf(ui.keyPlace());
+        if (ui.wholeMix()) { nameC = MixPages::kEverything; if (row.place != Place::Mix) name.add("MIX " GLYPH_DOT " "); }   // everything's half of that key's place
+        name.add(pl == Place::Deck ? faceOf(pl, 0, ui.face()).name : row.name);
+        if (const app::keymap::Cap* c = app::keymap::capRow(row.key)) {   // (two keys print the same: which one)
             cap.add(GLYPH_DOT);
             if (c->at) cap.add(c->at).ch(' ');
             cap.add(c->print);
@@ -341,12 +343,12 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
     using namespace app::keymap;
     static constexpr Key kLeft[] = {Key::Stop, Key::Play, Key::Rec, Key::Add, Key::Up, Key::Clear, Key::Left, Key::Ok, Key::Right,
                                     Key::Copy, Key::Down, Key::Paste, Key::Mute, Key::Fill, Key::StepK, Key::Spare};
-    static constexpr Key kRight[] = {Key::File, Key::PartK, Key::Mixer, Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit,
-                                     Key::Amp, Key::ModK, Key::Glob, Key::Lane, Key::Info, Key::SongK, Key::Shift};
+    static constexpr Key kRight[] = {Key::File, Key::PartK, Key::Glob, Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit,
+                                     Key::Amp, Key::ModK, Key::Mixer, Key::Lane, Key::Info, Key::SongK, Key::Shift};
     static_assert(sizeof(kLeft) == sizeof(kRight), "two blocks of the same shape");
     constexpr int kCols = 3, kCellW = 124, kCellH = 58, kPitchX = 132, kPitchY = 63, kTop = 62;
     const Place pl = ui.place();
-    const Where here = whereAt(pl, ui.face());
+    const Where here = whereAt(pl, ui.mapFace());
     const Key* const blocks[] = {kLeft, kRight};
     const int x0s[] = {48, kWidth - 48 - (kCols - 1) * kPitchX - kCellW};
     const int kEdge[app::kShiftMapParts + 1] = {0, x0s[0] + 2 * kPitchX - 4, x0s[1] + kPitchX - 4, kWidth};
@@ -544,6 +546,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
     if (ui.mode() == Mode::Play) drawMoments(cv, f, false);
+    if (ui.mode() != Mode::Sound) page::whose(cv, ui);   // (EXCITE, BODY and COLOUR add to it: gfx/pages/Sound.cpp)
     if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);
     drawFrame(cv, ui, f, acc);
