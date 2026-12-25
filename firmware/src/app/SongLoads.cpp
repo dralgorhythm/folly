@@ -56,10 +56,11 @@ SongLoads::Face SongLoads::faceOf(int slot, bool wire) {
     const bool here = slot == undo_.beside.slot && p.onItsTape();
     SlotInfo si;
     const bool left = p.cardSlots().info(slot, si) && si.left;
-    if (here && wire && left) return projectMark(p.clean()) == ~undo_.beside.mark ? Face::AsLeft : Face::AsSaved;   // (Ui::markEdited: just as it was left)
-    if (here && host_.songEdited()) return Face::AsSaved;
+    if (againWith(slot, wire)) return Face::AsLeft;
+    if (here && !wire && host_.songEdited()) return Face::AsSaved;
     return left ? Face::AsLeft : Face::Only;
 }
+bool SongLoads::againWith(int slot, bool wire) { return wire && slot == goesTo() && host_.songEdited(); }
 const Project* SongLoads::reads(int slot, Face& face, int& missing) {
     if (face == Face::AsLeft) {
         if (const Project* song = card_.peekLeft(slot, missing)) return song;
@@ -241,16 +242,19 @@ void SongLoads::loadBeside(int i, bool wire) {
         int missing = 0;
         card_.busy(Toast::Loading);
         n.face = faceOf(i, wire);
-        const Project* read = reads(i, n.face, missing);
+        const bool again = againWith(i, wire);
+        const Project* read = again ? &p.clean() : reads(i, n.face, missing);
         if (!read) {
             saysUnread(i);
             return;
         }
         next = *read;   // (the card's room is free again: the keep and the phrases use it while this one waits)
         n.missing = (int16_t)missing;
-        n.fellBack = card_.loadFellBack();
-        n.reset = (int16_t)oldSoundsConverted();
-        n.lost = (int16_t)oldLocksLost();
+        if (!again) {
+            n.fellBack = card_.loadFellBack();
+            n.reset = (int16_t)oldSoundsConverted();
+            n.lost = (int16_t)oldLocksLost();
+        }
     }
     next.clock = pj_.clock;   // (what the band follows is the stage's: a song kept with CLOCK on MIDI would wait here for a clock nobody sends)
     n.end = stepsLeft() > cap::kStepsPerBar;

@@ -40,8 +40,8 @@ class SongLoads {
    public:
     SongLoads(Panel& panel, SongHost& host);
 
-    // The slot the panel points at (Panel::slot_): now, or on a bar line if something plays. `wire`: a Program Change asks, and one sent twice brings
-    // the same of a slot's two songs twice, where a press again brings the other.
+    // The slot the panel points at (Panel::slot_): now, or on a bar line if something plays. `wire`: a Program Change asks, and of a slot's
+    // two songs it always brings the one with changes, where a press again brings the other.
     void load(bool wire = false);
     void tick();   // every pass: posts the song that waits once its samples are in, finishes the one that has landed
     void whole() { if (tp_.song.settled != tp_.song.landed) tick(); }   // before a hand: the board reads the panel ahead of tick(), so a song may be half in
@@ -79,6 +79,7 @@ class SongLoads {
     void names(int slot, const char* name);                              // a song load, as UNDO calls it
     void says(Face face, bool fellBack, int missing, int reset, int lost);   // what a load says once it is in
     Face faceOf(int slot, bool wire);
+    bool againWith(int slot, bool wire);   // ... which is in memory, and on no card yet
     const Project* reads(int slot, Face& face, int& missing);
     void cameFrom(int slot, Face face);
     int goesTo() const;   // the slot the song in memory may be left beside, kNoSlot: none
