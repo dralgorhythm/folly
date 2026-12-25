@@ -231,6 +231,7 @@ constexpr SlotLoad kSlotLoads[] = {
     {"LAMP", 1, 0, {core::unit::LaneLamp}},
     {"SINGER", 1, 0, {core::unit::LaneSinger}},
     {"CREASE", 1, 0, {core::unit::LaneCrease}},
+    {"LAMP CREASE SINGER", 1, 0, {core::unit::LaneLamp, core::unit::LaneCrease, core::unit::LaneSinger}},
     {"CHORUS COMB", 1, 2, {core::unit::LaneChorus}},
     {"CRUSH DELAY ROOM", 1, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
     {"CRUSH DELAY ROOM, 2 LANES", 2, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
