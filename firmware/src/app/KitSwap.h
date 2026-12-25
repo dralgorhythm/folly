@@ -1,6 +1,6 @@
 // A kit swap on the bar (design 16.3 "swap on the bar", issue C07 #335). The main loop copies the kit into the staged slot and posts
 // LandKind::KitSwap; the sequencer lands it on its step line, so every sound and the effects change together on the downbeat and the
-// Grounds play on. Stopped, it lands at once under an AudioHold.
+// Grounds play on. Stopped, the main loop lands it at once, in the same pieces.
 //
 // What a landing keeps: each lane's MIDI channel, note and mute (app/Kit.h), and what the cards on the table add: their COLOUR and DUCK
 // offsets go on again over the new values (CardTable::rebase), so a lift later takes back only what it added. A lane whose engine changes
@@ -168,16 +168,20 @@ inline void songKitStage(const Project& pj, Transport& tp, int slot = -1) {
     }
 }
 
+// The locks that went with `lanes`' engines and effects, out of every Ground. (The two a landing cleared have none left: a skip)
+inline void clearKitLocks(Project& pj, EngineControl& engine, LockLoss lanes) {
+    if (lanes) for (Ground& g : pj.grounds) {
+        const AudioHold hold(engine);   // (its pool shifts under the sequencer. A hold for each Ground: all sixteen in one miss blocks, #1874)
+        clearEngineLocks(g, lanes);
+    }
+}
+
 // The engine locks a landing left in the other Grounds: cleared once per landing. Call every tick (cheap when nothing landed).
 inline void settleKitSwap(Project& pj, Transport& tp, EngineControl& engine) {
     KitSwapLog& k = tp.kit;
     const uint8_t landed = k.landed;
     if (k.settled == landed) return;
-    const LockLoss lanes = k.engineLanes;   // (written before `landed`)
-    if (lanes) for (Ground& g : pj.grounds) {   // (the two the landing cleared have none left: a skip)
-        const AudioHold hold(engine);   // (its pool shifts under the sequencer. A hold for each Ground: all sixteen in one could miss a block)
-        clearEngineLocks(g, lanes);
-    }
+    clearKitLocks(pj, engine, k.engineLanes);   // (written before `landed`)
     k.settled = landed;
 }
 
@@ -195,10 +199,12 @@ inline KitPost postKitSwap(Project& pj, Transport& tp, EngineControl& engine, co
     if (kitPending(ks)) return KitPost::Waiting;
     settleKitSwap(pj, tp, engine);
     if (!tp.playing || !ks.staged) {
-        const AudioHold hold(engine);
-        applyKit(pj, k);   // (every Ground's engine locks, here and now)
-        tempVoid(tp.temp);
-        tp.cards.rebase(pj);
+        LockLoss lanes;
+        {
+            const AudioHold hold(engine);
+            lanes = landKit(pj, tp, k);
+        }
+        clearKitLocks(pj, engine, lanes);
         return KitPost::Landed;
     }
     tp.songKit.ready = 0;   // (the song's is staged again after it)
