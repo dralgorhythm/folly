@@ -254,9 +254,9 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
     part(kBody, kBodyRows, 0, y - 6, kLong);
     const int head = aloft ? 0 : s.head;
     part(kHeads[head], kHeadRows, kHeadAt[head].x, y + kHeadAt[head].y, right ? kLong - 1 : 0);
-    for (int i = 0; i < kFly && head < 2; ++i) {   // the scarf's end hangs, and flies in a leap
+    for (int i = 0; i < (head < 2 ? kFly : 0); ++i) {   // count-ok: up or level; the scarf's end hangs, and flies in a leap
         const int out = aloft ? 5 + i : 5 + i / 3, down = aloft ? -(i * 5 % 7 == 3) : i, x = right ? kLong - 1 - out + kHeadAt[head].x * -1 : kHeadAt[head].x + out;
-        for (int j = 0; j < 2; ++j) dot(x, y + kHeadAt[head].y + 6 + down + j, 1);
+        for (int j = 0; j < 2; ++j) dot(x, y + kHeadAt[head].y + 6 + down + j, 1);   // count-ok: two high
     }
     show(gGoat, to_, kGoatW, kGoatH, kGoat, (int)(sizeof kGoat / sizeof *kGoat));
     cv.figure(nearest((gx - 7.0f - (float)kGoatX) * kPx), nearest((gy - (float)kGoatY) * kPx), kGoatW, kGoatH, gGoat, 0, 1, lane, 0);
