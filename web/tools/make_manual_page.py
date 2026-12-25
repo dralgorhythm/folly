@@ -107,7 +107,7 @@ class Manual:
         self.words = Words(read("web/manual/words.txt"))
         self.keys = {k["name"]: k for k in self.facts["keys"]}
         self.by_id = {k["key"]: k for k in self.facts["keys"]}
-        self.worlds = [w for w in self.facts["worlds"] if w["channels"]]   # (Transport has readings only: it plays no lane)
+        self.worlds = [w for w in self.facts["worlds"] if all(w["knobs"])]   # (not Transport: it has readings only)
         self.prints = {k["print"]: k["panel"] for k in self.facts["keys"] if len(k["panel"]) > 1}
         js = read("web/www/panel.js")
         self.glyphs = dict(re.findall(r"^  (\w+): '(<.*>)',$", js, re.M))
@@ -255,7 +255,7 @@ class Manual:
             shot = self.shot(f"world_{w['name'].lower()}|")
             knobs = "".join(f"<li><b>{esc(k)}</b><span>{self.inline(self.words.get(k, w['name']))}</span></li>" for k in w["knobs"])
             out.append(f'<div class="side world">{shot}<div class="say"><h3 id="world-{w["name"].lower()}">{esc(w["name"])}</h3><p>{self.inline(self.words.get(w["name"], "worlds"))}</p>'
-                       f'<ul class="kl">{knobs}</ul><p class="dim">Channels: {esc(ends)}</p></div></div>')
+                       f'<ul class="kl">{knobs}</ul>' + (f'<p class="dim">Channels: {esc(ends)}</p>' if chans else "") + '</div></div>')
         return "".join(out)
 
     def named(self, section, names):

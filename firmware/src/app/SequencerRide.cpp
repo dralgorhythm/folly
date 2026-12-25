@@ -1,8 +1,7 @@
-// RIDE and HANDS (C2, worlds/World.h; staged as DBOY_RIDE): the lanes that read their steps in a World's order, and the keys a hand holds on that World's page.
+// RIDE and HANDS (C2, worlds/World.h): the lanes that read their steps in a World's order, and the keys a hand holds on that World's page.
 // Once a step, or once a key: a file of its own, compiled for size
 #include "app/Sequencer.h"
 
-#if DBOY_RIDE
 namespace app {
 void WorldSlots::hold(int s, const worlds::Hand& h) { slots_[s].slot.hand = home_[s].slot.hand = h; }
 
@@ -158,4 +157,3 @@ void Sequencer::rideAgain(uint32_t nowMs) {
 }
 
 }   // namespace app
-#endif

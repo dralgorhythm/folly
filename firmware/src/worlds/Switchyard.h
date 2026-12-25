@@ -9,7 +9,6 @@
 #pragma once
 #include "worlds/World.h"
 
-#if DBOY_RIDE
 namespace worlds {
 namespace switchyard {
 
@@ -76,4 +75,3 @@ int tramIn(const State& s, const Hand* h, int door);   // the tram that is heard
 
 }   // namespace switchyard
 }   // namespace worlds
-#endif

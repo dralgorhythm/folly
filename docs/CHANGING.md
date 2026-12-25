@@ -15,6 +15,7 @@ Then edit, build, and run the test in the row. An edit to one `.cpp` builds in s
 
 | To change | Edit | It is right when |
 |---|---|---|
+| A place behind a World, an engine or an effect | `docs/PLACES.md` first. The picture: its painter in `tools/art` and the loop in `tools/art/README.md`. What moves in it: `worlds/<World>Face.cpp`, or its file in `gfx/scenes/` | `screens_golden`, `screen_budget`, and a film of it (`tests/build/film`) |
 | What a page draws | its file in `firmware/src/gfx/pages/` (`app/PanelState.h`, `FOLLY_MODES`, says which) | `screens_golden`, `text_fit`. A changed picture lands in `golden_actual/` beside its reference |
 | What a knob on a page does | the page's `bindings()` in `app/modes/`. A setting several pages turn is a row of `kBindDescs` (`app/Bindings.cpp`) and `BD` (`app/Binding.h`) | `controls`, `panel_modes`, then `screens_golden` |
 | Add a page | one row of `FOLLY_MODES`; its comment says the rest | `views`, `keymap` |

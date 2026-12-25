@@ -8,7 +8,4 @@
 #ifndef DBOY_FINDS
 #define DBOY_FINDS 1   // app/Finds.h
 #endif
-#ifndef DBOY_RIDE
-#define DBOY_RIDE 0    // a lane reads its steps in a World's order (worlds/World.h `ride`), staged (docs/board_checks/ride.md)
-#endif
 #define DBOY_PORCH (DBOY_KNOCK && DBOY_FINDS)   // what the shore shows once everything is found: it takes both
