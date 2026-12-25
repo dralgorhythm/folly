@@ -371,7 +371,7 @@ void Instrument::findMoved() {
     const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
     landed_ = from != soundsFrom_;   // another song or kit since the last block
     soundsFrom_ = from;
-    if (fx::lane::kLaneNotes && (landed_ || heardRun_ != tp_->playGen)) { heardRun_ = tp_->playGen; forgetNotes(~0u); }
+    if (landed_ || heardRun_ != tp_->playGen) { heardRun_ = tp_->playGen; forgetNotes(~0u); }
     const bool watched = watched_ > 0;
     if (watched) watched_ = (uint8_t)(watched_ - 1);
     const bool every = everywhere_ || res_.laid() || nev_ > 0 || (!watched && (step ? !lookedAhead_ : soon)) || wasStep_ || landed_ || syncAll_ || binding_ > 0 || tp_->temp.spread || tp_->temp.gliding || found_;

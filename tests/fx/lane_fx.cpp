@@ -1023,6 +1023,32 @@ int main(int argc, char** argv) {
         const bool lead = sings({62}, 3, {62, 65, 57, 50}), next = sings({64}, 3, {64, 67, 58, 52}), chord = sings({50, 53, 57}, 0, {62, 65, 69}), drum = sings({}, 3, {62, 65, 57, 50});
         ok(lead && next && chord && drum, "SINGER's voices are a triad of the scale on the note played, a chord's own notes an octave up, and the key's chord on a drum");
     }
+    {   // LAMP on a hot lane, as a chord on an organ is: DRIVE saturates it, and it stays as loud (every other loudness test here plays a lane that is not)
+        constexpr int kWeight = 3, kDepth = 5, kLampDrive = 7, kBlocks = 6000;   // count-ok: its values, four seconds
+        const auto loud = [&](int drive, int depth) {
+            Lane lane;
+            lane.put(0, find(core::unit::LaneLamp), 1000);
+            int16_t* const v = lane.s.rec[0].v;
+            v[kWeight] = 0; v[kDepth] = (int16_t)depth; v[kLampDrive] = (int16_t)drive;
+            lane.lay();
+            double was = 0, is = 0;
+            for (int b = 0; b < kBlocks; ++b) {
+                float l[kBlock], r[kBlock];
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.8f * std::sin(0.05f * (float)(b * kBlock + i));
+                if (b > kBlocks / 2) for (float x : l) was += 2.0 * x * x;
+                lane.block(l, r, true);
+                if (b > kBlocks / 2) for (int i = 0; i < kBlock; ++i) is += l[i] * l[i] + r[i] * r[i];
+            }
+            return (float)(10.0 * std::log10(is / was));
+        };
+        bool same = true;
+        for (const int drive : {0, 350, 1000})
+            for (const int depth : {0, 550, 1000}) {
+                const float d = loud(drive, depth);
+                if (std::fabs(d) > 1.5f) { same = false; printf("     LAMP on a hot lane, DRIVE %d, DEPTH %d: %+.1f dB\n", drive, depth, d); }
+            }
+        ok(same, "LAMP is as loud as a hot lane is, whatever DRIVE and DEPTH say");
+    }
     if (const EffectDesc* d = find(core::unit::LaneLamp)) {   // nothing turned, bent or driven: the two parts come back together as they were
         float worst = 0.0f;
         for (const double hz : {60.0, 150.0, 250.0, 420.0, 600.0, 1000.0, 2500.0, 5000.0}) {

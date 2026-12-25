@@ -543,6 +543,18 @@ To turn a knob for several lanes together, hold their lane keys: the same effect
 
 `ICE` sends each hit across a frozen lake, the high notes first.
 
+{{knobs:FX/LAMP}}
+
+`LAMP` is a speaker that turns, like the light in a lighthouse. Turn `SPEED` and it takes its time to get there.
+
+{{knobs:FX/CREASE}}
+
+`CREASE` folds the sound like paper, and every note opens the fold or closes it.
+
+{{knobs:FX/SINGER}}
+
+`SINGER` gives the lane a mouth and up to four voices beside it. They sing with the notes the lane plays, in the song's scale. Turn `VOICES` left and the lane itself talks; turn `SAY` and each note says a word.
+
 ### Make an effect move
 An effect's knobs go wherever a sound's knobs go. Set a delay's `WET` to nothing, lock it higher on one step, and one snare gets the echo while the rest stay dry ({{ref:step}}). Turn one while you record the song, and the turn is kept ({{ref:song}}). Teach it to a controller ({{ref:midi}}). Movers reach them too ({{ref:movers}}): try a slow one on `WET` of a `CRUSH`, or let the bar open a `PHASER`.
 

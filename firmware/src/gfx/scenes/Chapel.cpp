@@ -1,7 +1,6 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-#if DBOY_SINGER
 // SINGER's place. The chapel, its floor and the sky in the glass are the backdrop. The singers are figures of the cast, each in colours of its own that go by
 // how loud they sing; their mouths, which are the vowel, and their breath are drawn. Fern on her bench is the lane's own
 // voice: she sits up and howls as VOICES goes over to it, and what she sings goes to the window in the vowel's colour.
@@ -46,16 +45,16 @@ void chapel(Canvas& cv, const Backdrop* cast, bool opened, float dtMs, const Sin
     s.top *= opened ? 0.0f : expf(-dtMs * (1.0f / 4000.0f));
     s.top = fmaxf(s.top, fmaxf(to.loud, 0.01f));
     const float sung = powf(unit(to.loud / s.top), 1.6f);
-    const auto glide = [&](float& v, float now) { v += (now - v) * (opened ? 1.0f : now > v ? unit(dtMs * 0.012f) : unit(dtMs * 0.02f)); };   // a voice is there at once and goes as the sound does
+    const auto glide = [&](float& v, float now) { v += (now - v) * (opened ? 1.0f : now > v ? unit(dtMs * 0.009f) : unit(dtMs * 0.02f)); };   // a voice is there at once and goes as the sound does
     const float choir = unit(1.7f * s.voices), alone = unit(1.7f * (1.0f - s.voices));   // both sing in the middle
     glide(s.sings, choir * sung);
     glide(s.howls, alone * sung);
-    const float v = s.sings;
+    const float v = s.sings, there = 0.32f * s.wet * (0.5f + 0.5f * s.voices);   // what light the glass has while nobody sings: more, the more of the sound is the choir's
     for (int k = 0; k < kSingers; ++k) {
         // its colours: glass with the evening behind it, and brighter as it sings
         const float lit = v * s.wet, ring = fmaxf(lit, 0.8f * s.howls * s.wet);   // the halos answer Fern
         const auto shone = [&](uint32_t c, float by) {
-            const float light = 0.40f + 0.32f * s.wet + 0.36f * by, cool = light * (0.88f + 0.12f * by), blue = light * (1.06f - 0.06f * by);
+            const float light = 0.40f + there + 0.36f * by, cool = light * (0.88f + 0.12f * by), blue = light * (1.06f - 0.06f * by);
             const auto part_ = [](uint32_t of, float by) { const float to_ = (float)(of & 255) * by; return (uint32_t)(to_ < 255.0f ? to_ : 255.0f); };
             return part_(c >> 16, cool) << 16 | part_(c >> 8, cool) << 8 | part_(c, blue);
         };
@@ -93,7 +92,7 @@ void chapel(Canvas& cv, const Backdrop* cast, bool opened, float dtMs, const Sin
                 float up = (float)(moves.runMs % 3600000u) * 0.0003f + 0.143f * (float)j + 0.29f * (float)k;
                 up -= floorf(up);
                 const float half = (4.0f + 25.0f * s.breath) * sinf(kPi * unit(0.9f * up + 0.12f)) * 0.5f, side = 3.5f * sinf((float)(2 * j + k));   // count-ok: each a little to a side
-                const int wy = y - nearest((20.0f + 30.0f * up) * kPx), lit_ = alphaOf(0.75f * (1.0f - 0.55f * up) * unit(0.12f + 2.2f * s.breath) * unit(1.4f * v));
+                const int wy = y - nearest((20.0f + 30.0f * up) * kPx), lit_ = alphaOf(0.75f * (1.0f - 0.55f * up) * unit(0.12f + 2.2f * s.breath) * unit(0.15f + 1.4f * v));   // (a little between the notes too)
                 if (wy > 36 * kPx - 10 * kPx * (k == 1 || k == 2) && lit_ > 0) cv.fill(x + nearest((side - half) * kPx), wy, nearest(2.0f * half * kPx), kPx, 0xecd6de, lit_), cv.fill(x + nearest((side - 0.45f * half) * kPx), wy + kPx, nearest(1.6f * half * kPx), kPx, 0xecd6de, lit_ * 3 / 4);   // count-ok: under the arch
             }
     }
@@ -132,4 +131,3 @@ void chapel(Canvas& cv, const Backdrop* cast, bool opened, float dtMs, const Sin
 }
 
 }  // namespace gfx::scenes
-#endif

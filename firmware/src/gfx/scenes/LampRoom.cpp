@@ -4,7 +4,6 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-#if DBOY_LAMP
 // LAMP's place. The dusk, the room and the drum are the backdrop; the beams lie over it, and the iron they pass behind is drawn again. The lens is a sheet
 // worked out anew for each picture, its four bull's eyes going round, and so is the governor beside it.
 namespace gfx::scenes {
@@ -278,4 +277,3 @@ void lampRoom(Canvas& cv, const Backdrop* smithy, bool opened, float dtMs, const
 }
 
 }  // namespace gfx::scenes
-#endif

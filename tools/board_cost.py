@@ -49,7 +49,9 @@ QUARTER = 344              # blocks
 DEMO_SONG, FIRST_STARTER = 2, 3          # their rows (tests/qemu/board.cpp Row)
 STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
 STARTER_MOST = 70          # % of a block on the Starter's card kit, no effect added: over about 70 the load control rests most of what a player adds (#1456)
-STARTER_MORE = {"KITE SEASON": 77}   # what a song may take instead, and why: card K12 played it, 74 here, with twelve effects on top and no block was late
+# What a song may take instead, and why. KITE SEASON: cards K12 and K16 played it with twelve effects on top and no block was late. All three have LAMP, CREASE or
+# SINGER in their kit (#1612) and leave 17 to 32% of every block with the sound made ahead (`room: ahead`), where one dear block borrows from the next
+STARTER_MORE = {"KITE SEASON": 79, "RUSH HOUR": 73, "LEMON SODA": 73}
 
 KIT_SONGS = ("S01", "S14")   # PORCH LIGHT and VENDING MACHINE: chords in every pad lane, and the most notes a second
 WATCHED = ("FULL MIX", "MIRROR BALL", "VENDING MACHINE", ("TAPE CHASE", "S17"))   # everything at once, two full Starters, and a card kit over its Starter

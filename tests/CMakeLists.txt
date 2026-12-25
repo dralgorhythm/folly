@@ -526,12 +526,11 @@ add_test(NAME scope COMMAND scope_test)
 # The effects' own places (gfx/scenes/EffectScenes.h).
 add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/Television.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/CiderPress.cpp ../firmware/src/gfx/scenes/SunField.cpp ../firmware/src/gfx/scenes/Fountains.cpp ../firmware/src/gfx/scenes/Lavender.cpp ../firmware/src/gfx/scenes/Orchard.cpp ../firmware/src/gfx/scenes/WindowSill.cpp ../firmware/src/gfx/scenes/Wharf.cpp ../firmware/src/gfx/scenes/IceShip.cpp ../firmware/src/gfx/scenes/LampRoom.cpp ../firmware/src/gfx/scenes/Chapel.cpp ../firmware/src/gfx/scenes/FoldCliff.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(effect_scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(effect_scenes_test PRIVATE DBOY_LAMP=1 DBOY_SINGER=1 DBOY_CREASE=1)
 # float-cast-overflow: a number that is none (the root of less than nothing) becomes column 0 on the board and far off the page here, so only this sees it
 target_compile_options(effect_scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=float-cast-overflow -fno-sanitize-recover=float-cast-overflow)
 target_link_options(effect_scenes_test PRIVATE -fsanitize=float-cast-overflow)
 add_test(NAME effect_scenes COMMAND effect_scenes_test)
-# BAD LINE, ICE and COMB on their pages: every knob moves the place
+# BAD LINE, ICE, COMB, LAMP and CREASE on their pages: every knob moves the place
 add_executable(effect_pages_test app/test_effect_pages.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(effect_pages_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(effect_pages_test)
@@ -724,7 +723,6 @@ add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp 
 target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(audio_test PRIVATE fw_dsp)
-target_compile_definitions(audio_test PRIVATE DBOY_LANE_NOTES=1)   # what a lane plays, told to its effects (fx/lane/LaneFx.h Place): no player's build asks yet
 target_compile_options(audio_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME audio COMMAND audio_test)
 # Folly beside another machine on a MIDI cable, heard by the bytes: clock out and in, songs, tempos, STOP and CONTINUE, held notes
@@ -948,23 +946,12 @@ target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
 add_test(NAME lane_fx COMMAND lane_fx)
-add_executable(lane_fx_next fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # ... and with the three that are not switched on yet (#1612)
-target_compile_definitions(lane_fx_next PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids" DBOY_LAMP=1 DBOY_SINGER=1 DBOY_CREASE=1)
-target_compile_options(lane_fx_next PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
-target_link_libraries(lane_fx_next PRIVATE fw_dsp_float)
-add_test(NAME lane_fx_next COMMAND lane_fx_next)
 add_executable(lane_rack fx/lane_rack.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the slots in the section: only their lane, before the fader and the sends
 target_include_directories(lane_rack PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(lane_rack PRIVATE FX_HALF_RATE=1)
 target_compile_options(lane_rack PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_rack PRIVATE fw_dsp_float)
 add_test(NAME lane_rack COMMAND lane_rack)
-add_executable(lane_rack_next fx/lane_rack.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # ... and with CREASE, which hears a note start (#1612)
-target_include_directories(lane_rack_next PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(lane_rack_next PRIVATE FX_HALF_RATE=1 DBOY_CREASE=1)
-target_compile_options(lane_rack_next PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
-target_link_libraries(lane_rack_next PRIVATE fw_dsp_float)
-add_test(NAME lane_rack_next COMMAND lane_rack_next)
 add_executable(lane_scope fx/lane_scope.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp ../firmware/src/gfx/Spectrum.cpp)   # the sound a page reads: each lane's own, before the fader; nothing runs unasked
 target_include_directories(lane_scope PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(lane_scope PRIVATE FX_HALF_RATE=1)

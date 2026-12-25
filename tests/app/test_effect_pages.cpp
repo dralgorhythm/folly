@@ -52,15 +52,9 @@ int main(int argc, char** argv) {
     constexpr int kSeen = 100;   // art pixels
     constexpr int kComb = 2, kFeedback = 5;   // CHORUS's
     for (const core::UnitId id : {core::unit::LaneBadLine, core::unit::LaneIce, core::unit::LaneChorus,
-#if DBOY_LAMP
         core::unit::LaneLamp,
-#endif
-#if DBOY_SINGER
         core::unit::LaneSinger,
-#endif
-#if DBOY_CREASE
         core::unit::LaneCrease,
-#endif
     }) {
         const int model = id == core::unit::LaneChorus ? kComb : 0;
         const bool own = id == core::unit::LaneLamp || id == core::unit::LaneSinger || id == core::unit::LaneCrease;   // their scenes go by the sound's own levels

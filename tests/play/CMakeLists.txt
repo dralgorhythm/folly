@@ -93,7 +93,6 @@ else()
     target_compile_definitions(play_checked PUBLIC DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     # What waits for a card is on here (#1723): every other test plays without it, and nobody's hands were on it
     target_compile_definitions(play_checked PUBLIC DBOY_KNOCK=1 DBOY_FINDS=1)
-    target_compile_definitions(play_checked PUBLIC DBOY_LAMP=1 DBOY_CREASE=1 DBOY_SINGER=1)   # (tools/board_checks.py sees that a new one is in this file)
     target_link_libraries(play_checked PUBLIC fw_dsp_config)   # (the lanes' effects hold a FxAmp: its size hangs on the fork's settings, #1330)
     target_compile_options(play_checked PUBLIC ${SAN_FLAGS})
     target_link_options(play_checked INTERFACE -fsanitize=address,undefined)

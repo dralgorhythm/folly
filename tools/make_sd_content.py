@@ -39,10 +39,6 @@ shore = [("evening", "evening"), ("porch", "porch")] + [(f"finds_{place}", f"fin
 for f, unit in shore:   # the evening shore, which is HOME's ground too, and FINDS' places
     for cast, over in (("", 0), ("_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}{cast}.nbd", f"{out}/FOLLY/BD/bd{units[unit] + over:05d}.nbd")
-for option, place in (("--lamp", "lamproom"), ("--singer", "chapel"), ("--crease", "foldcliff")):
-    for cast, over in (("", 0), ("_cast", 1000)) if option in sys.argv else ():
-        if not cast or os.path.exists(f"{ROOT}/content/art/{place}_cast.nbd"):
-            shutil.copy(f"{ROOT}/content/art/{place}{cast}.nbd", f"{out}/FOLLY/BD/bd{units[place] + over:05d}.nbd")
 nprs = 0
 for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "downtempo", "ambient", "voice", "prism", "engines"):
     d = f"{ROOT}/content/{folder}"
