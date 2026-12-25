@@ -6,10 +6,10 @@ from cast import *
 SKY0, SKY1, SKY2, SUN, HILL0, HILL1, RUST0, RUST1, RUST2, TRUNK, WAT0, WAT1, WAT2, WAT3, ROCK, ROCK1 = range(16)
 PAL = [0x4c8088, 0x88a898, 0xd8c08c, 0xfcecb4, 0x7c9888, 0x4c7470, 0x74302c, 0xb44c2c, 0xec9440, 0x2c2028, 0x18444c, 0x20585c, 0x347470, 0x90a488, 0x54505c, 0x908878]
 SHORE, ROCKX, ROCKY = 62, 160, 112
-def crown(p, R, x, y, r):
+def crown(p, R, x, y, r, sun=0):   # `sun`: the side the light comes from, -1 or 1
     for dx, dy, k in ((-.6, .2, .7), (.6, .25, .7), (0, -.3, .85), (0, .3, .8)): p.m(p.ell(x + dx * r, y + dy * r, r * k, r * k * .8), RUST0)
     for dx, dy, k in ((-.6, .05, .5), (.35, .05, .55), (-.1, -.45, .65), (.1, .3, .4)): p.m(p.ell(x + dx * r, y + dy * r, r * k, r * k * .6), RUST1)
-    for dx, dy, k in ((-.8, -.1, .25), (-.3, -.7, .35), (.3, -.15, .25), (-.2, .2, .2)): p.m(p.ell(x + dx * r, y + dy * r, r * k, r * k * .5), RUST2)
+    for dx, dy, k in ((-.8, -.1, .25), (-.3, -.7, .35), (.3, -.15, .25), (-.2, .2, .2)): p.m(p.ell(x + (dx * .6 + sun * .4) * r, y + dy * r, r * k, r * k * .5), RUST2)
 def paint():
     p = Pic(PAL); p.a[:] = SKY0; R = rng(4)
     for y0, c in ((16, SKY1), (32, SKY2)):
@@ -17,8 +17,20 @@ def paint():
         p.m(p.yy >= y0 + 6, c)
     p.m(p.ell(86, 37, 10, 10), SUN)
     p.m(p.ridge(42 + wobble(W, 12, 3, 3)), HILL0); p.m(p.ridge(52 + wobble(W, 6, 12, 4)), HILL1)
-    for x in range(-4, W + 8, 14):
-        r = 6 + int(R.integers(0, 5)) + (4 if x < 40 or x > 270 else 0); y = 54 + int(R.integers(-2, 3)); p.rect(x, y, x + 2, SHORE, TRUNK); crown(p, R, x, y, r)
+    # the wood across the water: pines in the haze behind, then trees in their autumn, tall and low, in twos and threes with a gap between. The low sun is on the side toward it
+    G = rng(17); x = -6
+    while x < W + 6:
+        top = 41 + int(G.integers(0, 12)) - (4 if x < 30 or x > 262 else 0)
+        for y in range(top, SHORE): h = .6 + (y - top) % 6 * .55 + (y - top) * .13; p.rect(round(x - h), y, round(x + h) + 1, y + 1, HILL1 if y % 6 else HILL0)
+        x += int(G.integers(5, 15)) + (22 if G.random() < .16 else 0)
+    x = -5
+    while x < W + 8:
+        side = 4 if x < 40 or x > 270 else 0; r = int(G.integers(4, 10)) + side; tall = int(G.integers(0, 4)); y = 61 - r + int(G.integers(-1, 3)) - tall
+        p.rect(x, y, x + 2, SHORE, TRUNK); sun = 1 if x < 80 else -1
+        if G.random() < .3: [crown(p, R, x + s, y + 3 - q * 5, r * (.8 - .2 * q), sun) for q, s in ((0, 0), (1, 1), (2, 0))]   # a slender one
+        else: crown(p, R, x, y, r, sun)
+        x += int(r * (.9 + .7 * G.random())) + 4 + (6 if G.random() < .2 else 0)
+    p.m(p.ridge(SHORE - 3 + wobble(W, 1.4, 22, 23)) & (p.yy < SHORE), RUST0)   # the undergrowth at their feet
     p.m(p.yy >= SHORE, WAT2); p.rect(0, SHORE - 1, W, SHORE + 1, TRUNK)
     for y in range(SHORE + 1, SHORE + 22):   # the trees upside down in it, broken by ripples
         src = np.roll(p.a[max(0, 2 * SHORE - y)].copy(), int(2 * math.sin(y * 1.3))); d = y - SHORE
@@ -37,7 +49,7 @@ def paint():
     for x, y, n in ((128, 111, 12), (150, 115, 20), (178, 109, 14), (186, 114, 9)): p.rect(x, y, x + n, y + 1, ROCK)
     # a branch from above at the right (the page's name stands at the left)
     for k in range(64): x = 319 - k; y = 21 + int(k * .22 + 3 * math.sin(k * .15)); p.rect(x - 1, y, x + 1, y + 3 - (k > 30), TRUNK)
-    for x, y, r in ((312, 20, 13), (296, 29, 11), (281, 33, 9), (264, 39, 6)): crown(p, R, x, y, r)
+    for x, y, r in ((312, 20, 13), (296, 29, 11), (281, 33, 9), (264, 39, 6)): crown(p, R, x, y, r, -1)
     p.clean(1, keep=(RUST2, WAT2, WAT3, SUN, ROCK)); return p
 
 WOOD, WOODL, WOODD, SKIN, SKINL, DARK, KOI, KOIW, LEAF = range(4, 13)

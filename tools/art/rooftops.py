@@ -21,13 +21,13 @@ def paint():
     # far town: roofs and one spire, two flat tones
     for seed, base, c, hmax in ((3, 122, FAR2, 9), (5, 127, FAR, 11)):
         R = rng(seed); x = -4
+        if c == FAR: p.m(p.poly([(203, 128), (203, 104), (207, 88), (211, 104), (211, 128)]), FAR2); p.a[84:89, 207] = FAR2   # the spire: over the far roofs, behind the near ones
         while x < W:
             w = int(R.integers(11, 23)); h = int(R.integers(3, hmax)); top = base - h
             p.m(p.poly([(x, base + 14), (x, top), (x + w // 2, top - w // 4), (x + w, top), (x + w, base + 14)]), c)
             if R.random() < .5: p.rect(x + 3, top - w // 4 - 1, x + 5, top + 2, c)
             if R.random() < .55: p.rect(x + w // 2, top + 2, x + w // 2 + 2, top + 4, WIN)
             x += w - 1
-    p.m(p.poly([(203, 128), (203, 104), (207, 88), (211, 104), (211, 128)]), FAR2); p.a[84:89, 207] = FAR2
     # the parapet the posts stand on, and the roof below it
     p.rect(0, WALLY, W, WALLY + 4, WALL2); p.rect(0, WALLY, W, WALLY + 1, TILE1); p.rect(0, WALLY + 4, W, H, WALL1)
     for x in range(6, W, 22): p.rect(x, WALLY + 1, x + 1, WALLY + 4, WALL1)

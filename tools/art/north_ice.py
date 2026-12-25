@@ -4,7 +4,7 @@ The sky stays dark and calm for the waves gfx/PrismFace.cpp hangs in it; the ice
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from pk import *
 SKY0, SKY1, SKY2, SKY3, STAR, STAR2, MTN0, MTN1, SNOW, ICE0, ICE1, ICE2, ICE3, DARK, WARM = range(15)
-PAL = [0x0a1020, 0x101a30, 0x18283e, 0x223a4c, 0x5a7088, 0xc4d4e4, 0x141c2c, 0x26364a, 0x6c88a0, 0x16283a, 0x20394e, 0x365a70, 0x7ea4b4, 0x0a0c14, 0xf0b45c]
+PAL = [0x0a1020, 0x101a30, 0x18283e, 0x223a4c, 0x5a7088, 0xc4d4e4, 0x141c2c, 0x34506c, 0x6c88a0, 0x16283a, 0x20394e, 0x365a70, 0x7ea4b4, 0x0a0c14, 0xf0b45c]
 ICE = 134
 def paint():
     p = Pic(PAL); p.a[:] = SKY0; R = rng(21)
@@ -13,12 +13,12 @@ def paint():
         p.m(p.yy >= y0 + 9, c)
     for _ in range(90):
         x, y = int(R.integers(0, W)), int(R.integers(20, 108)); p.a[y, x] = STAR if R.random() < .8 else STAR2
-    # the mountains across the bay, snow on their left faces
-    def peak(x, top, half):
-        base = ICE - 4; t = p.poly([(x, top), (x - half, base), (x + half, base)]); p.m(t, MTN0)
-        lit = p.poly([(x, top), (x - half, base), (x - half * .25, base)]); p.m(lit, MTN1)
-        cap = p.poly([(x, top), (x - half * .42, top + (base - top) * .42), (x - half * .12, top + (base - top) * .3), (x + half * .05, top + (base - top) * .45), (x + half * .2, top + (base - top) * .2)]); p.m(cap, SNOW)
-    for x, t, h in ((28, 114, 30), (96, 118, 26), (186, 116, 30), (268, 112, 34), (62, 108, 34), (226, 107, 36), (306, 116, 26), (140, 120, 24)): peak(x, t, h)
+    # the mountains across the bay, as evening.py has ours: snow on the side to the light, blue shade on the other, its lower edge down the gullies
+    def peak(x, top, a, b, deep):
+        d = p.yy - top; k = p.xx - x; on = (d >= 0) & (k >= -d * a) & (k <= d * b) & (p.yy < ICE - 4); p.m(on, MTN0)
+        low = deep + 2.4 * np.sin(p.xx * .9 + x) + 1.6 * np.sin(p.xx * .37); mid = np.round(1.2 * np.sin(p.yy * .8 + x)) + d * .12
+        p.m(on & (k > mid) & (d < low + 4), MTN1); p.m(on & (k <= mid) & (d < low), SNOW)
+    for x, t, a, b, deep in ((140, 120, 2, 2.2, 5), (96, 117, 2.1, 1.8, 6), (186, 114, 2, 2.1, 7), (306, 115, 2.2, 2, 7), (28, 113, 2, 2, 8), (268, 111, 1.7, 1.9, 8), (62, 104, 1.6, 1.8, 12), (226, 102, 1.8, 1.6, 13)): peak(x, t, a, b, deep)
     p.rect(0, ICE - 5, W, ICE, MTN0)
     # the ice, cracked, a hut on it with its lamp lit
     p.rect(0, ICE, W, H, ICE0); p.rect(0, ICE, W, ICE + 1, ICE3)
