@@ -3,6 +3,7 @@
 #include "app/KitSwap.h"
 #include "app/Panel.h"
 #include "app/ProjectFile.h"
+#include "app/ProjectMark.h"
 #include "app/Row.h"
 #include "app/Toasts.h"
 #include "core/Cold.h"
@@ -13,7 +14,7 @@ SongLoads::SongLoads(Panel& panel, SongHost& host)
     : p(panel), host_(host), pj_(panel.project()), tp_(panel.transport()), card_(panel.card()), engine_(panel.engine()),
       undo_(panel.undoing()) {}
 
-void SongLoads::load() {
+void SongLoads::load(bool wire) {
     const int i = p.slot_;
     otherGoes();
     leftEnds(true);   // (it may be this slot's)
@@ -22,16 +23,17 @@ void SongLoads::load() {
         p.say(Toast::SlotEmpty, i + 1);
         return;
     }
-    if (besides()) { loadBeside(i); return; }
+    if (wire && i >= 0 && i == goesTo() && host_.songEdited()) { stays(); return; }
+    if (besides()) { loadBeside(i, wire); return; }
     if (tp_.playing) host_.songStops();
     int missing = 0;
-    Face face = faceOf(i);
+    Face face = faceOf(i, wire);
     goes();   // (before the read: both use the card's room)
     if (i < 0) {                              // (the firmware's own: nothing can go wrong with it)
         host_.songLeaves();
         names(i, factoryProjectName(i + kFactoryProjects));
         card_.loadFactory(i + kFactoryProjects, pj_);
-        cameFrom(i);
+        cameFrom(i, face);
         host_.songLoaded(false);
         says(face, false, 0, 0, 0);
         return;
@@ -45,16 +47,28 @@ void SongLoads::load() {
     host_.songLeaves();
     card_.takePeek(pj_);
     names(i, nullptr);
-    cameFrom(i);
+    cameFrom(i, face);
     host_.songLoaded(face == Face::AsLeft);
     says(face, card_.loadFellBack(), missing, oldSoundsConverted(), oldLocksLost());
 }
+// The song a Program Change asks for is in memory with changes the card has not: it is what comes, and plays on. One that waited does not.
+void SongLoads::stays() {
+    if (next_.on) {
+        callsOff();
+        next_ = Next();
+        card_.songWaits(nullptr);
+    }
+    p.say(Toast::LoadedLeft, pj_.name);
+    p.dirty();
+}
 // The slot's song with the changes it was left with, if it has them; from that one, or from the saved one changed since, back to what was saved.
-SongLoads::Face SongLoads::faceOf(int slot) {
+SongLoads::Face SongLoads::faceOf(int slot, bool wire) {
     if (slot < 0) return Face::Only;
-    if (slot == undo_.beside.slot && host_.songEdited()) return Face::AsSaved;
+    const bool here = slot == undo_.beside.slot && p.onItsTape();
     SlotInfo si;
-    return p.cardSlots().info(slot, si) && si.left ? Face::AsLeft : Face::Only;
+    const bool left = p.cardSlots().info(slot, si) && si.left;
+    if (here && !wire && host_.songEdited()) return Face::AsSaved;
+    return left ? Face::AsLeft : Face::Only;
 }
 const Project* SongLoads::reads(int slot, Face& face, int& missing) {
     if (face == Face::AsLeft) {
@@ -63,9 +77,19 @@ const Project* SongLoads::reads(int slot, Face& face, int& missing) {
     }
     return card_.peekSlot(slot, missing);
 }
-void SongLoads::cameFrom(int slot) {
+void SongLoads::cameFrom(int slot, Face face) {
     undo_.beside.slot = (int8_t)slot;
     undo_.beside.tape = p.cardSlots().tape(slot);
+    undo_.beside.apart = face == Face::AsSaved;
+}
+bool SongLoads::keepsTwo() const {
+    SlotInfo si;
+    const Beside& b = undo_.beside;
+    return b.apart && b.slot >= 0 && p.onItsTape() && p.cardSlots().info(b.slot, si) && si.left;
+}
+int SongLoads::goesTo() const {
+    const int slot = undo_.beside.slot;
+    return slot >= 0 && p.onItsTape() && !keepsTwo() ? slot : kNoSlot;
 }
 
 void SongLoads::goes() {
@@ -76,7 +100,7 @@ void SongLoads::goes() {
         promised(p.clean());
         undo_.saved(undo_.beside.slot);   // (as a save: the name it got and its slot stay, whatever is undone)
     }
-    leaves(p.clean(), undo_.beside.slot);
+    leaves(p.clean(), goesTo());
 }
 // Its notes as the firmware deals it, once, for a song the device started with: any other's were looked at when it was loaded. Before p.clean(), which may be in the same room.
 void SongLoads::knowsTape() {
@@ -92,14 +116,17 @@ bool SongLoads::takesSlot(Project& song) {
     const int to = p.cardSlots().firstFree();
     full_ = to == kCardSlots;
     if (full_) return false;
-    fresh_.row = undo_.beside.slot;
+    Beside& b = undo_.beside;
+    fresh_.row = b.slot;
+    fresh_.tape = b.tape;
     Str<16> name;
     host_.copyName(song.name, name);
     memset(song.name, 0, sizeof(song.name));
     memcpy(song.name, name.c_str(), name.size());
     p.cardSlots().takes(to, song);
     undo_.spend(to);
-    undo_.beside.slot = (int8_t)to;
+    b.slot = (int8_t)to;
+    b.apart = false;
     return true;
 }
 void SongLoads::promised(const Project& song) {
@@ -117,9 +144,14 @@ void SongLoads::foundAgain() {
 }
 void SongLoads::onTape() {
     if (p.onItsTape()) return;
-    const bool lost = lost_.row != kNoSlot && undo_.beside.mark == lost_.mark;
-    undo_.beside.slot = lost ? lost_.row : (int8_t)kNoSlot;
-    if (lost) undo_.beside.mark = ~lost_.mark;
+    Beside& b = undo_.beside;
+    if (lost_.row != kNoSlot && b.mark == lost_.mark) {
+        b.slot = lost_.row;
+        b.tape = lost_.tape;
+        b.apart = b.slot >= 0;
+        b.mark = ~lost_.mark;
+    }
+    if (!p.onItsTape()) b.slot = kNoSlot;
 }
 void SongLoads::leaves(const Project& song, int slot) {
     leftEnds(true);   // (one at a time)
@@ -131,13 +163,15 @@ void SongLoads::leaves(const Project& song, int slot) {
     if (slot < 0 || !p.cardSlots().has(slot)) return;
     leftTo_ = (int8_t)slot;
     card_.keepLeft(slot, song, fresh_.row != kNoSlot);
+    host_.keepAgain();   // (the card does one at a time)
 }
 void SongLoads::otherLeft() {
-    otherFrom_ = undo_.beside.slot;
+    otherFrom_ = (int8_t)goesTo();
     other_ = host_.leftEdited(*tp_.song.other);
     if (!other_ || !wrote(*tp_.song.other) || !takesSlot(*tp_.song.other)) return;
     promised(*tp_.song.other);
-    otherFrom_ = undo_.beside.slot;
+    undo_.left(*tp_.song.other);
+    otherFrom_ = (int8_t)goesTo();
 }
 void SongLoads::otherGoes() {
     if (!other_) return;
@@ -202,7 +236,7 @@ int SongLoads::stepsLeft() const {
     if (!tp_.playing || !tp_.songPlaying || tp_.songAside || tp_.rowNext != RowNext::None || tp_.playRow + 1 != pj_.rowLen) return -1;
     return tp_.repLeft * pj_.grounds[pj_.row[tp_.playRow].ground].bars * cap::kStepsPerBar - tp_.pstep;
 }
-void SongLoads::loadBeside(int i) {
+void SongLoads::loadBeside(int i, bool wire) {
     Project& next = *tp_.song.other;
     const auto waits = [&] {
         p.say(next_.end ? Toast::SongAtEnd : Toast::SongNext, next.name);
@@ -220,6 +254,7 @@ void SongLoads::loadBeside(int i) {
     Next n;
     n.on = true;
     n.slot = (int16_t)i;
+    n.wire = wire;
     n.bar = tp_.gstep / cap::kStepsPerBar;
     if (i < 0) {   // (the firmware's own: nothing can go wrong with it)
         makeFactoryProject(i + kFactoryProjects, next, card_.kits());
@@ -227,7 +262,7 @@ void SongLoads::loadBeside(int i) {
         // read first: a slot that cannot be read changes nothing, and what plays plays on
         int missing = 0;
         card_.busy(Toast::Loading);
-        n.face = faceOf(i);
+        n.face = faceOf(i, wire);
         const Project* read = reads(i, n.face, missing);
         if (!read) {
             saysUnread(i);
@@ -291,7 +326,7 @@ void SongLoads::tick() {
             return;
         }
         p.slot_ = n.slot;
-        load();
+        load(n.wire);
         return;
     }
     if (n.posted) return;
@@ -329,7 +364,7 @@ void SongLoads::landed() {
     undo_.settled();
     undo_.follows();   // (the landing is a gesture, and the rest of the song is in it)
     names(n.slot, pj_.name);
-    cameFrom(n.slot);
+    cameFrom(n.slot, n.face);
     gesture_ = undo_.opened();
     otherIsOld_ = true;
     host_.songLanded(n.face == Face::AsLeft);

@@ -58,11 +58,15 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     s.set = true;
     s.half = s.halfTo; s.lean = s.leanTo; s.edge = s.edgeTo; s.keep = s.keepTo; s.tone = s.toneTo;
 }
-inline float round1(float x) { return x - (float)lean::floorInt(x); }
-// Places are in rounds: 0 at 0, up to 1 at a quarter. The sine's and the triangle's antiderivatives
-inline float overSin(float q) { return lean::fastSinCycles(q - 0.25f) * 0.1591549f; }   // -cos / 2 pi
-inline float overTri(float q) { const float r = round1(q + 0.25f) - 0.5f; return r - 2.0f * r * fabsf(r); }   // its mean over a round is nothing, so whole rounds add nothing
-inline float tri(float q) { const float r = round1(q + 0.25f) - 0.5f; return 1.0f - 4.0f * fabsf(r); }
+// Places are in rounds: 0 at 0, up to 1 at a quarter. A fold is a triangle with EDGE up and a sine with it down, `edge` and `soft` of each.
+inline float overFold(float q, float edge, float soft) {   // its antiderivative; the mean of that over a round is nothing, so whole rounds add nothing
+    const float c = q + 0.25f, r = c - __builtin_floorf(c) - 0.5f, w = r - 2.0f * r * fabsf(r), a = fabsf(w);   // w: the triangle's. The sine's, -cos / 2 pi, is a short polynomial in it (error 1e-8)
+    return w * (edge + soft * (0.999997914f + a * (2.00016308f + a * (1.41634631f + a * 0.558482766f))));
+}
+inline float foldAt(float q, float edge, float soft) {
+    const float c = q + 0.25f, w = 1.0f - 4.0f * fabsf(c - __builtin_floorf(c) - 0.5f), a = w * w;   // w: the triangle. The sine of its quarter round, as lean::fastSinCycles
+    return w * (edge + soft * (1.57079633f + a * (-0.645963828f + a * (0.0796902012f + a * (-0.00467455237f + a * 0.000151862663f)))));
+}
 float process(void* p, void*, const float* l, const float* r, float* ol, float* or_, int n) {
     State& s = *(State*)p;
     float pk = 0.0f, at = s.at, low = s.low, lp = s.lp, dc = s.dc, sub = s.sub, turned = s.turned, gain = s.gain, in = s.in;
@@ -74,14 +78,14 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     s.match.step(n);
     const float dTrim = (s.match.gain - trim0) / (float)n;
     float trim = trim0;
-    float edge = s.edge, soft = 1.0f - edge, overA = soft * overSin(at) + edge * overTri(at);
+    float edge = s.edge, soft = 1.0f - edge, overA = overFold(at, edge, soft);
     for (int i = 0; i < n; i += kStep) {
         constexpr float kEase = 0.012f;
         if (fabsf(s.edgeTo - s.edge) > 1e-4f) {
             s.edge += kEase * (s.edgeTo - s.edge);
             edge = s.edge;
             soft = 1.0f - edge;
-            overA = soft * overSin(at) + edge * overTri(at);
+            overA = overFold(at, edge, soft);
         }
         tone += dTone;
         keep += dKeep;
@@ -89,6 +93,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         float lean = s.lean;
         s.half += s.halfTo > s.half ? fminf(0.002f, s.halfTo - s.half) : fmaxf(-0.002f, s.halfTo - s.half);   // (another MODEL: 45 ms)
         s.lean += 4.0f * dLean;
+        const bool halves = s.half > 0.0f;
         float top = 0.0f;
         for (int j = i; j < i + kStep; ++j) top = fmaxf(top, fabsf(l[j] + r[j]));
         top *= 0.5f;
@@ -100,15 +105,15 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         const float most = fminf(0.25f + 0.5f * folds, kSteep / (s.steep + 0.001f));   // a high note takes fewer: a fold needs a few samples
         s.steep *= 0.994f;
         const float gainTo = gain + 0.02f * (most - gain), dg = (gainTo - gain) * (1.0f / (float)kStep);   // a quarter of a round: the wave's top is the fold's
-        const float dl = (s.loud - was) * (1.0f / (float)kStep);
-        float loud = was, steep = 0.0f;
+        const float dl = (s.loud - was) * (0.8f / (float)kStep);
+        float loud = 0.8f * was, steep = 0.0f;
         const float even = 1.0f / (s.loud + kQuiet);
         for (int j = i; j < i + kStep; ++j) {
-            in += 0.45f * (0.5f * (l[j] + r[j]) - in);   // the very top would fold into false tones
+            in = 0.55f * in + 0.225f * (l[j] + r[j]);   // the very top would fold into false tones
             const float x = in;
             low += keep * (x - low);
             float u = (x - low) * even;
-            if (s.half > 0.0f) {
+            if (halves) {
                 sub += 0.02f * (u - sub);
                 if (sub > 0.04f) { if (!s.up) { s.up = true; s.flip = -s.flip; } }
                 else if (sub < -0.04f) s.up = false;
@@ -120,14 +125,14 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
             lean += dLean;
             const float to = gain * u + lean, d = to - at;
             steep = fmaxf(steep, fabsf(d));
-            const float over = soft * overSin(to) + edge * overTri(to);
+            const float over = overFold(to, edge, soft);
             float y;
             if (fabsf(d) > 0.004f) y = (over - overA) / d;   // count-ok: rounds
-            else { const float m = 0.5f * (to + at); y = soft * lean::fastSinCycles(m) + edge * tri(m); }
+            else y = foldAt(0.5f * (to + at), edge, soft);
             at = to;
             overA = over;
             dc += 0.001f * (y - dc);
-            lp += tone * ((y - dc) * loud * 0.8f - lp);
+            lp += tone * ((y - dc) * loud - lp);
             trim += dTrim;
             const float o = lp * trim + low;
             pk = fmaxf(pk, fabsf(o));
@@ -140,7 +145,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     s.at = at; s.low = low; s.lp = lp; s.dc = dc; s.sub = sub; s.turned = turned; s.gain = gain; s.in = in;
     return pk + 0.0f * (s.at + low + lp + dc + sub + s.match.in + s.match.out);
 }
-float cost(const int16_t* v) { return v[MODEL] == HALF ? 1.95f : 1.67f; }   // PAPER measured on the board (card K16), HALF from it by its count (1.30 to 1.11)
+float cost(const int16_t* v) { return v[MODEL] == HALF ? 1.53f : 1.27f; }   // 1.02 and 0.85 counted, times what cards K16 and K17 timed the loop before it over its count (estimated: K18 times this one)
 void place(void* p, const Place& at) { if (at.hit) ((State*)p)->ride = 1.0f; }
 float level(const void* p, int k) { return k == 0 ? (((const State*)p)->gain - 0.25f) * (2.0f / kMostFolds) : 0.0f; }
 const Preset kPresets[] = {

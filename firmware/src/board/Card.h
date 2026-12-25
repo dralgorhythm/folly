@@ -142,7 +142,7 @@ class Card {
     bool packing() const;
     Keep keepSome();
     // A slot's song that a load left with changes no save holds, by keepSome too: to LEFTn.DBP and .BAK, taken in turn, with the save it was made from. Once
-    // the slot holds another save it is not looked at any more, and is written over (app::CardStore::keepLeft). At a card not yet checked the check comes first.
+    // the slot holds another save it is not looked at any more, and is written over (app::CardStore::keepLeft). At a card not yet checked it waits for the check, which goes on a piece a pass.
     void beginLeft(int slot, const app::Project& song, const app::SampleLib& lib, bool fresh = false);
     bool slotHas(int slot, const app::Project& pj, const app::SampleLib& lib);   // its newest save is just this song
     app::Left leftEnds(bool now);
@@ -200,7 +200,7 @@ class Card {
     void dropLeft();
     bool begin(const app::Project& pj, const app::SampleLib& lib, int slot, const void* mark);
     void starts(int slot, uint32_t bytes, const void* mark);
-    bool ready();   // for another song to be kept
+    bool ready(bool checked);   // for another song to be kept
     Keep leftIs(app::Left how);
     app::Left left_ = app::Left::Failed;            // how the last one went
     bool leftGoes_ = false, leftsRead_ = false;

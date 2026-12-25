@@ -61,7 +61,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
 }
 
 // K9's parts, played: `seen` looks at the panel as each part ends
-struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int doors, bows; core::UnitId fx; };
+struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int doors, bows; core::UnitId fx; int categories = 0, rows = 0; };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     r.ui->startedOn({kDemoRow, 0});
     r.sv.now += 5000;
@@ -71,6 +71,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     std::vector<PartSeen> out;
     std::string said;
     int doors = 0;   // of SWITCHYARD, held at once
+    std::set<int> categories, rows;   // of SOUNDS: those the list was on
     for (int i = 0; i < 1000000 && !t.done(); ++i) {
         if (r.tp.playing) r.play(8); else { r.sv.now += 21; r.ui->tick(); }
         const bool over = t.step(*r.ui, *r.pj, r.tp, r.sv.now);
@@ -80,6 +81,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
         int slot;
         uint8_t channel;
         if (r.ui->place() == Place::World && r.ui->worldView(v, slot, channel) && v.hand.let == worlds::Hand::kHeld) doors = std::max(doors, v.hand.count());
+        if (r.ui->place() == Place::File) { categories.insert(r.ui->browseCat()); rows.insert(r.ui->browseIdx()); }
         if (!over) continue;
         int on = 0;
         int effects = 0, bows = 0;
@@ -88,9 +90,11 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
             for (const fx::lane::Record& k : s.slots.rec) effects += k.effect != core::kNoUnit;
             bows += s.engine == core::unit::Bow;
         }
-        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : "", doors, bows, r.pj->sounds[0].slots.rec[0].effect});
+        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : "", doors, bows, r.pj->sounds[0].slots.rec[0].effect, (int)categories.size(), (int)rows.size()});
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name, (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
         said.clear();
+        categories.clear();
+        rows.clear();
         doors = 0;
     }
     check(t.done() && (int)out.size() == board::PartTour::count(kind), "every part ends");
@@ -212,6 +216,33 @@ int main() {
         }
         const WorldSetup& w = r.pj->grounds[0].worlds[r.ui->face()];
         check(w.type == core::unit::Switchyard && memcmp(w.knobs, worlds::switchyard::kPreset[worlds::switchyard::kShiftChange].knobs, sizeof w.knobs) != 0, "the depot's page is the one that is open, and its knobs were turned");
+    }
+    {   // SOUNDS with a full card: the list moves in each part, through every folder in the second
+        Rig r;
+        fillCard(*r.lib, r.paths, app::kMaxSamples - r.lib->count, false);
+        const int folders = r.lib->catCount;
+        for (const PartSeen& p : playParts(r, board::PartTour::Lists)) {
+            const bool all = p.name == "SOUNDS, CATEGORIES";
+            check(p.place == Place::File && p.song == "RUSH HOUR" && r.pj->sounds[r.ui->part()].engine == core::unit::Sampler, p.name + ": SOUNDS, on a lane that plays a sample");
+            check(all ? p.categories == folders : p.rows > 50, p.name + ": " + std::to_string(p.categories) + " of " + std::to_string(folders) + " categories, " + std::to_string(p.rows) + " rows");   // count-ok: a sweep of sixty
+        }
+    }
+    {   // songs saved and loaded while one plays: each press does its work, and the song goes on
+        Rig r;
+        r.sv.canKeepPlaying = true;
+        makeDemo(*r.pj);
+        const std::vector<PartSeen> parts = playParts(r, board::PartTour::Saves);
+        for (const PartSeen& p : parts) {
+            const bool keep = p.name == "KEPT WHILE IT PLAYS";
+            check(p.playing && (keep || p.place == Place::Memory), p.name + ": plays, on PROJECTS");
+            if (p.name.rfind("SAVE ", 0) == 0) check(p.name == "SAVE " + p.song, p.name + ": saved " + p.song);
+            if (p.name.rfind("LOAD ", 0) == 0) check(p.song == "KITE SEASON" || p.song == "VENDING MACHINE", p.name + ": " + p.song);
+        }
+        check(r.sv.playKeeps > 0 && !r.sv.card[0].empty() && !r.sv.card[1].empty(), "a keep, and two songs on the card");
+        Rig o;
+        makeDemo(*o.pj);
+        playParts(o, board::PartTour::Opens);
+        check(!o.sv.card[0].empty(), "PROJECTS first, then a song saved");
     }
     {   // every synth lane on the engine the part names
         Rig r;

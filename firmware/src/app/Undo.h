@@ -50,6 +50,7 @@ struct Beside {
     // gone, and the journal keeps only the bytes a gesture changed, so of a longer number REDO would bring back a part (#1844).
     int8_t slot = kNoSlot;
     uint8_t tape = 0;          // CardSlots::tape of it then
+    bool apart = false;        // it is the song as saved, or came of that, and the tape has another it was left as: this one is not written over that
     static_assert(kNoSlot >= INT8_MIN && kNoSlot < kDemoRow, "the firmware's rows fit, and none of them is kNoSlot");
 };
 
@@ -203,6 +204,8 @@ public:
         j_.absorb(offsetof(Project, loud), offsetof(Project, loud) + sizeof(Project::loud));
         settled();
     }
+    // `song` has just gone for another on a bar line, and nothing has been compared since: it got this name as it went, and comes back with it.
+    void left(const Project& song) { memcpy(shadow_ + offsetof(Project, name), song.name, sizeof(song.name)); }
     void deleted(const char* what, int slot, const Project* copy) {   // `copy` null: it could not be read, and there is no way back
         if (!copy) { settled(); return; }
         spend(-1);   // (one song is kept)

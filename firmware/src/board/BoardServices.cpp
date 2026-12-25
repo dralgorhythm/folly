@@ -11,6 +11,7 @@
 #include "board/Card.h"
 #include "board/Device.h"
 #include "board/Dimmer.h"
+#include "board/PassLog.h"
 #include "board/SampleFeed.h"
 #include "main.h"
 #include "app/Staged.h"
@@ -68,6 +69,7 @@ static bool lineInOn = false;
 
 #if DBOY_BOARD_SESSION
 LongestHold longestHold;
+PassLog passLog;
 #endif
 
 class BoardServices : public app::Services {

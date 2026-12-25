@@ -30,7 +30,7 @@ Card card;
 
 using namespace app;
 
-constexpr size_t kReserveBytes = 256u * 1024u;     // SDRAM left free: nothing is taken after start-up (memory/SdramHeap.h), so this is the ledger's floor and no more
+constexpr size_t kReserveBytes = 32u * 1024u;      // SDRAM left free, for an allocation after start-up that should not be there (memory/SdramHeap.h; `late_allocs` in the log). Past it the board stops. It was 256 KB: 171 runs of cards K13 to K17 took none of it
 // each of the two audition buffers: 3 s at 48 kHz. A longer sample previews its first 3 s (perf audit W15: 2 x 512k frames held 2 MB of SDRAM
 // the cache could not use; at 3 s the cache gains ~1.5 MB). Loading it for keeps reads the whole file again.
 constexpr size_t kAuditionFrames = 3u * 48000u;
@@ -414,7 +414,7 @@ static void readTags(SampleLib& lib, int first, const char* dirPath) {
     strncat(path, kTagsFile, sizeof(path) - strlen(path) - 1);
     if (f_open(&gFile, path, FA_READ) != FR_OK) return;   // (nothing else is open while the card is indexed)
     constexpr size_t kBuf = 1024;
-    char* buf = new char[kBuf];   // for the read only: no lasting RAM
+    char* buf = new char[kBuf];   // (SDRAM gives nothing back: the card is indexed once, before the samples take the rest)
     size_t have = 0;
     while (buf) {
         UINT got = 0;
@@ -1481,7 +1481,7 @@ int Card::loadKitAlts(app::KitAlts& alts, int* skipped) {
     if (!mounted() || f_open(&gFile, shipped(path, "KITS/ALTS.TXT"), FA_READ) != FR_OK) return 0;
     constexpr UINT kMax = 8192;   // (the factory's is about 2 KB)
     const UINT size = f_size(&gFile) < kMax ? (UINT)f_size(&gFile) : kMax;
-    char* text = new char[size + 1];   // for the read only: no lasting RAM
+    char* text = new char[size + 1];   // (SDRAM gives nothing back: read once, before the samples take the rest)
     UINT got = 0;
     const bool ok = f_read(&gFile, text, size, &got) == FR_OK;
     f_close(&gFile);
@@ -1702,7 +1702,7 @@ struct SlotMark {
 struct WorkMark {
     char magic[4];
     int16_t slot, spare;   // (spare: a Starter's place in marks before every Starter had a row)
-    enum : uint32_t { Saved, Edited, Nudged } edited;   // (append-only) Nudged: app::WorkPlace::nudged. An older Folly reads it as edited
+    uint32_t bits;   // WorkPlace::bits
 };
 // In the same place of a song as it was left: the save of its slot that it was made from. One made from another is nobody's any more.
 struct LeftMark {
@@ -1711,7 +1711,7 @@ struct LeftMark {
 };
 static_assert(sizeof(LeftMark) == sizeof(WorkMark), "either one, before the mark");
 WorkMark workMark(const WorkPlace& at) {
-    return {{'W', 'O', 'R', 'K'}, at.slot, 0, !at.edited ? WorkMark::Saved : at.nudged ? WorkMark::Nudged : WorkMark::Edited};
+    return {{'W', 'O', 'R', 'K'}, at.slot, 0, at.bits()};
 }
 constexpr const char* kSlotExt[2] = {".DBP", ".BAK"};
 
@@ -1871,7 +1871,7 @@ bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& li
     const WorkMark w = workMark(at);
     if (!looked_ && !checked_) return false;
     if (!stays) return begin(pj, lib, kWorkSlot, &w);
-    if (!ready()) return false;
+    if (!ready(true)) return false;
     gKeep = KeepJob{};
     gKeep.volume = gVolume;
     gKeep.at = w;
@@ -1883,12 +1883,12 @@ bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& li
 }
 bool Card::packing() const { return gKeep.step == KeepJob::Pack; }
 void Card::packRest() { while (gKeep.step == KeepJob::Pack && keepSome() == Keep::More) {} }
-bool Card::ready() {
+bool Card::ready(bool checked) {
     dropKeep();
-    return gKeepBytes && mounted() && !readOnly_ && beginWrite();
+    return gKeepBytes && mounted() && !readOnly_ && (!checked || beginWrite());
 }
 bool Card::begin(const Project& pj, const SampleLib& lib, int slot, const void* mark) {
-    if (!ready()) return false;
+    if (!ready(slot == kWorkSlot)) return false;
     const uint32_t bytes = encodeProject(pj, gKeepBytes, kSongMost, &lib);
     if (bytes) starts(slot, bytes, mark);
     return bytes != 0;
@@ -1916,7 +1916,10 @@ app::Left Card::leftEnds(bool now) {
     if (now) dropLeft();
     return left_;
 }
-void Card::dropLeft() { while (leftGoes_ && keepSome() == Keep::More) {} }
+void Card::dropLeft() {
+    if (leftGoes_ && !checked_ && !beginWrite()) letGoKeep();
+    while (leftGoes_ && keepSome() == Keep::More) {}
+}
 bool Card::hasLeft(int slot, uint32_t save) {
     if (!mounted()) return false;
     if (!leftsRead_) {   // (the folder is read once: a card without any is not asked thirty times)
@@ -1955,6 +1958,10 @@ void Card::letGoKeep() {
 Card::Keep Card::keepSome() {
     if (gKeep.step == KeepJob::Idle) return Keep::Idle;
     if (gKeep.volume != gVolume || !mounted() || readOnly_) { letGoKeep(); return Keep::Failed; }
+    if (leftGoes_ && !checked_) {   // (a load on the bar does not hold the panel for the check: the song is in memory, and waits for it)
+        if (!looked_) return Keep::Idle;   // (not More: a stop's pass would go on asking, and the check waits for the pass to end)
+        if (!beginWrite()) { letGoKeep(); return Keep::Failed; }
+    }
     bool ok = true;
     switch (gKeep.step) {
         case KeepJob::Pack: {
@@ -2233,15 +2240,16 @@ bool Card::keepEarlierWork(int which) {
     }
     f_close(&gFile);
     if (!ok) return false;
-    WorkMark w = {{}, -1, 0, WorkMark::Edited};
+    WorkMark w = {{}, -1, 0, WorkPlace{-1, true}.bits()};
     if (work.marked && work.projectBytes > sizeof(w)) {
         bytes = work.projectBytes - (uint32_t)sizeof(w);
         memcpy(&w, gKeepBytes + bytes, sizeof(w));
     }
-    if (w.edited == WorkMark::Saved || w.edited == WorkMark::Nudged) return true;
+    const WorkPlace at = WorkPlace::of(w.slot, w.bits);
+    if (!at.edited || at.nudged) return true;
     app::SlotInfo a, b;
     int to = kLeftSlots + w.slot;
-    if (w.slot < 0 || w.slot >= kCardSlots || !slotInfo(w.slot, a) || !slotInfo(kWorkSlot, b) || strcmp(a.name, b.name) != 0) {   // (nor, if the row has another song)
+    if (w.slot < 0 || w.slot >= kCardSlots || !slotInfo(w.slot, a) || !slotInfo(kWorkSlot, b) || strcmp(a.name, b.name) != 0 || (at.apart && hasLeft(w.slot))) {   // (nor, if the row has another song, or other changes)
         for (to = 0; to < kCardSlots; ++to) {
             SlotFile f[2];   // count-ok: a slot's two files
             if (!lookBoth(to, f)) return false;
@@ -2277,7 +2285,7 @@ bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
             WorkMark w;
             ok = f[which].marked && f[which].projectBytes > sizeof(w) && f_lseek(&gFile, f[which].projectBytes - sizeof(w)) == FR_OK && src.read(&w, sizeof(w)) &&
                  memcmp(w.magic, "WORK", 4) == 0;
-            if (ok) *at = {w.slot, w.edited != WorkMark::Saved};
+            if (ok) *at = WorkPlace::of(w.slot, w.bits);
             if (ok) workSeen_ = {f[which].generation, f[which].crc};
         }
         f_close(&gFile);
