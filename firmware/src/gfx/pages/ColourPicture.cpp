@@ -112,7 +112,6 @@ void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     const float x1 = 40.0f + 44.0f * scenes::turns(ms[0]), x2 = x1 + 8.0f + 44.0f * scenes::turns(ms[1]), x3 = x2 + kHeld, x4 = x3 + 8.0f + 44.0f * scenes::turns(ms[2]);
     const float top = kTall * (float)pg[LEVEL] * kAll * (1.0f + 0.05f * scenes::shaken(m, 500.0f, 0.02f)), hold = (float)pg[SUSTAIN] * kAll;
     const auto high = [&](float x) {
-        if (x < 40.0f || x > x4) return 0.0f;
         if (x < x1) return (x - 40.0f) / (x1 - 40.0f);
         if (x < x2) { const float left = 1.0f - (x - x1) / (x2 - x1); return hold + (1.0f - hold) * left * left; }
         if (x < x3) return hold + 0.025f * m.heard * sinf((x - x2) * 0.074f) * sinf(2.0f * scenes::kPi * (float)(m.runMs % 900u) / 900.0f);
@@ -121,14 +120,15 @@ void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     };
     int16_t* const ys = gColumns.a;
     const auto hill = [&](float part_, int thick, uint32_t ink, int alpha) {
-        for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)nearest(kFoot - top * part_ * high((float)x));
-        cv.curve(40, ys + 40, nearest(x4) - 40, thick, ink, nearest(kFoot) + 3, mix(acc, 0x8a3c50, 90), alpha);   // (red in it: amber over the night's sea is mud)
+        const int n = nearest(x4) - 40;
+        for (int x = 0; x < n; ++x) ys[x] = (int16_t)nearest(kFoot - top * part_ * high((float)(x + 40)));
+        cv.curve(40, ys, n, thick, ink, nearest(kFoot) + 3, mix(acc, 0x8a3c50, 90), alpha);   // (red in it: amber over the night's sea is mud)
     };
     hill(1.0f, 5, mix(kWhite, acc, nearest(10.0f + 150.0f * m.heard)), 0x38);
     const float age = (float)m.past[0], at = age < ms[0] ? 40.0f + (x1 - 40.0f) * age / ms[0] : age < ms[0] + ms[1] ? x1 + (x2 - x1) * (age - ms[0]) / ms[1] : x2 + kHeld * (1.0f - expf((ms[0] + ms[1] - age) * 0.002f));
     if (const int r = nearest(13.0f * m.heard); r > 0) {
         const int x = nearest(at);
-        cv.fill(x - r, ys[x] - r, 2 * r, 2 * r, kWhite, 255, r);
+        cv.fill(x - r, ys[x - 40] - r, 2 * r, 2 * r, kWhite, 255, r);
     }
     if (pg[VEL_SENS] > 0) hill(1.0f - 0.8f * (float)pg[VEL_SENS] * kAll, kStep, mix(kWhite, acc, 40), 0);
     const float struck = scenes::ringing(m, 70.0f, 200.0f);

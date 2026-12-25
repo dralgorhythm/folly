@@ -174,8 +174,8 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
             if (idx == engines::kNoParam || idx >= nd) continue;
             const core::ParamDef& d = defs[idx];
             const int val = pos >= 0 ? lockValue(ui.pattern(), pos, idx, so.params[idx]) : so.params[idx];
-            const double at = travelOf(d, d.hi, val);
-            const int cw = W / 8, h = jr((H - 120) * at);
+            const float at = (float)travelOf(d, d.hi, val);
+            const int cw = W / 8, h = scenes::nearest((float)(H - 120) * at);
             cv.fill(i * cw + 14, T + H - 40 - h, cw - 28, h > 2 ? h : 2, acc);
         }
         const char* name = so.engine == core::unit::Cathode ? "CATHODE" : engines::find(so.engine) ? engines::find(so.engine)->name : "NO ENGINE";

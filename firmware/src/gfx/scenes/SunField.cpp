@@ -32,7 +32,7 @@ float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 void light(Canvas& cv, float rx, float ry, int alpha) {
     static constexpr struct { int y; uint32_t c; } kBands[] = {{20, 0x9095aa}, {38, 0xfe9a6d}, {61, 0xffc888}, {81, 0xffdcb0}, {110, 0}};
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
-    const int half = nearest(rx), left = ((int)kSunX - half) * kPx;
+    const int half = nearest(rx);
     memset(gColumns.pick, 0, (size_t)(2 * half));
     for (int i = 0; i < 2 * half; ++i) {
         const float d = ((float)(i - half) + 0.5f) / (float)half;
@@ -42,7 +42,7 @@ void light(Canvas& cv, float rx, float ry, int alpha) {
     }
     for (size_t k = 0; k + 1 < sizeof kBands / sizeof *kBands; ++k) {
         cv.pushClip(kLeft * kPx, kBands[k].y * kPx, (kRight - kLeft) * kPx, (kBands[k + 1].y - kBands[k].y) * kPx);
-        cv.columns(left, lo, hi, gColumns.pick, 2 * half, kBands[k].c, kBands[k].c, kPx, alpha);
+        cv.columns(((int)kSunX - half) * kPx, lo, hi, gColumns.pick, 2 * half, kBands[k].c, kBands[k].c, kPx, alpha);
         cv.popClip();
     }
 }
@@ -122,8 +122,8 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     const int cx = nearest(kSunX * kPx), cy = nearest(kSunY * kPx);
     const float far = sqrtf(g.follow);   // (so that the first of it is seen past the sun's own rim)
     light(cv, 15.5f + 50.5f * far, 15.5f + 26.5f * far, 66);
-    const float swells = 15.0f + (10.0f + 2.0f * g.loud) * g.follow;
-    light(cv, 11.0f * g.follow + swells, swells, 102);
+    const float swells = 2.0f * g.loud * g.follow;
+    light(cv, 15.0f + 21.0f * g.follow + swells, 15.0f + 10.0f * g.follow + swells, 102);
     for (int i = 0; i < 12; ++i) {   // count-ok: rays, short wedges on its rim, longer with a kick
         const float a = (float)i * (kPi / 6.0f), s = sinf(a), k = cosf(a), foot = r - 1.0f, runs = 5.0f + 8.0f * g.loud;
         for (float d = 0.0f; d < runs; d += 1.0f) {
