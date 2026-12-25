@@ -1,8 +1,8 @@
 # BOW, an engine (#1612)
 
-**Waits for:** K15 (its log)
+**Waits for:** #1612: its numbers pass, the option goes on in its own change
 
-**So far:** on card 14 0 late, and peaks under PIPE's (71, 69 and 63 against 74), but on average CELLO costs 3.6 points of a block more, REED 2.5 and FLUTE 0.8, all synth lanes together. That build had `DBOY_SMALL_SOUND`, which called BOW's small functions instead of putting them in line. The model says that is not the cause: with the plain code CELLO is 2.4 points over PIPE too, all seven lanes together, because a held string is driven all the time and PIPE only for its first 40 ms. A listener heard nothing wrong with it
+**So far:** on card 14 0 late, and peaks under PIPE's (71, 69 and 63 against 74), but on average CELLO costs 3.6 points of a block more, REED 2.5 and FLUTE 0.8, all synth lanes together. That build had `DBOY_SMALL_SOUND`, which called BOW's small functions instead of putting them in line. The model says that is not the cause: with the plain code CELLO is 2.4 points over PIPE too, all seven lanes together, because a held string is driven all the time and PIPE only for its first 40 ms. A listener heard nothing wrong with it. Card 15, without the small code: CELLO 33.4 on average, REED 32.1, FLUTE 31.0 against PIPE's 30.3, peaks 69.8, 67.0 and 62.5 against 73.4, 0 late. CELLO's 3.1 points are accepted
 
 **What it is:** a string kept sounding by a bow, a reed or a flute's jet (`engines/Bow.cpp`). Two delay lines in the lane's SDRAM, less than STRING has there. A note from silence lays the string it starts on a block at a time, as it is read
 

@@ -7963,6 +7963,57 @@ static void testLaneRate() {
 // UiFrameState (#59 step 4): one copy of what the interrupt moves, and the cells, as the live accessors give them
 // The WORLD page (U04, design L5 and 11.3): the selected lane's world slot, its knobs editing the slot's setup on the Ground on show, the arrows the
 // other slot, and the copy the face draws taken from the sequencer's own slot.
+// STOP: a World's picture comes to rest within two seconds and is then drawn no more (worlds::FaceIn::rest)
+static void testWorldRests() {
+    Rig r;
+    makeDemo(*r.pj);
+    r.ui->layerDown(3); r.ui->layerUp(3);
+    r.key(Key::Osc1);
+    const auto drawn = [&](int ms) { int n = 0; for (int t = 0; t < ms; t += 20) { const uint32_t was = r.ui->revision(); r.sv.now += 20; r.ui->tick(); n += r.ui->revision() != was; } return n; };
+    const int full = r.ui->rest();
+    ok(full > worlds::kRestTicks, "never played, the scene is at rest");
+    drawn(3000);
+    ok(drawn(500) == 0, "... and stands still");
+    r.tp.playing = true;
+    drawn(100);
+    ok(r.ui->rest() == 0, "while it plays, no rest");
+    r.tp.playing = false;
+    drawn(500);
+    const int part = r.ui->rest();
+    ok(part > 0 && part < full, "half a second after STOP it is on its way");
+    ok(drawn(1400) >= 60, "... drawn all along");
+    drawn(400);
+    ok(r.ui->rest() == full, "after two seconds it is at rest");
+    ok(drawn(5000) == 0, "... and the page asks for no more pictures");
+    r.tp.playing = true;
+    drawn(20);
+    ok(r.ui->rest() == 0, "PLAY: no rest again");
+    // a sound page's scene: the picture in which its motion has just ended is drawn too, and that is the last one
+    r.tp.playing = false;
+    drawn(3000);
+    r.key(Key::Flt2);
+    ok(r.ui->mode() == Mode::Sound && r.ui->face() == 0, "BODY's scene");
+    drawn(5000);
+    for (const bool held : {false, true}) {   // (held: a note that sounds for longer than the page waits for)
+        r.tp.hitAtMs[r.ui->sel()] = r.sv.now;
+        r.sv.active[r.ui->sel()] = 1;
+        drawn(held ? 6000 : 300);
+        r.sv.active[r.ui->sel()] = 0;
+        uint32_t was = 0;
+        bool ran = false, last = false;
+        for (int t = 0; t < 8000; t += 20) {
+            const bool before = r.ui->moves().running;
+            was = r.ui->revision();
+            r.sv.now += 20;
+            r.ui->tick();
+            ran = ran || before;
+            if (before && !r.ui->moves().running) last = r.ui->revision() != was;
+        }
+        ok(ran && last, held ? "a long note over, the scene is drawn until it lies still" : "and after a short one");
+        ok(drawn(1000) == 0, "... and no more");
+    }
+}
+
 static void testWorldPage() {
     Rig r;
     makeDemo(*r.pj);   // Ground 1: Fireflies in slot A, Sandpile in B; lane 4 taps A on channel 1, lane 5 taps B on GRAIN
@@ -9066,6 +9117,7 @@ int main() {
     testOwnPhrase();
     testSourceKnobs();
     testLaneRate();
+    testWorldRests();
     testWorldPage();
     testPickedWorldPlays();
     testPasteHoldsAudio();
