@@ -736,8 +736,8 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     const int lo = v[px::LOW_CUT] > 20 ? fx(v[px::LOW_CUT]) : x0, hi = v[px::HI_CUT] > 0 ? fx(v[px::HI_CUT]) : x0 + w;
     constexpr int by = kIce + 6;
     if (hi > lo) cv.fill(lo, by, hi - lo, 3 * kPx, mix(in.acc, kIceDark, 130));
-    if (v[px::LOW_CUT] > 0) cv.fill(lo, by - 21, kPx, 30, kInk);   // a cut that is on stands up as a post
-    if (v[px::HI_CUT] > 0) cv.fill(hi - kPx, by - 21, kPx, 30, kInk);
+    if (v[px::LOW_CUT] > 0) cv.fill(lo, by - 9, kPx, 21, kInk);   // a cut that is on stands up as a post
+    if (v[px::HI_CUT] > 0) cv.fill(hi - kPx, by - 9, kPx, 21, kInk);
     line(cv, x0, "THE BAND THE CUTS LET INTO THE FILTER", kDim);
 }
 
