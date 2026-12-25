@@ -3,8 +3,9 @@
 card's `brief` in content/deck/cards.json says the Ground it makes and names the kit it deals; content/kits/factory.json holds the
 kits. This tool checks both and bakes them into the tables the firmware deals from.
 
-    tools/starters.py check       exit 1 on a finding (and when StarterTable.inc or KitTable.inc is stale)
-    tools/starters.py gen         writes firmware/src/app/StarterTable.inc (app/Starters.h) and KitTable.inc (app/FactoryKits.h)
+    tools/starters.py check       exit 1 on a finding (and when StarterTable.inc, KitTable.inc or the count is stale)
+    tools/starters.py gen         writes firmware/src/app/StarterTable.inc (app/Starters.h), KitTable.inc (app/FactoryKits.h) and how many
+                                  Starters there are (core/capacity/Starters.h, cap::kStarters): nobody counts them by hand
     tools/starters.py --self-test planted faults are each reported
 
 A kit (content/kits/factory.json): id (stable, 1..255), name (the device's, at most 15 characters, capitals), poles, about, and sounds
@@ -87,6 +88,7 @@ CARD_KITS = os.path.join(REPO, "content", "kits", "card.json")
 PHRASES = os.path.join(REPO, "content", "phrases", "factory.json")
 TABLE = os.path.join(REPO, "firmware", "src", "app", "StarterTable.inc")
 KIT_TABLE = os.path.join(REPO, "firmware", "src", "app", "KitTable.inc")
+COUNT = os.path.join(REPO, "firmware", "src", "core", "capacity", "Starters.h")
 SRC = os.path.join(REPO, "firmware", "src")
 
 # What a brief may name: a staged unit waits for its switch, and a factory kit has no sample to give an engine that plays one. A brief spells them "Drum", "FM"
@@ -663,6 +665,15 @@ def chords_row(pr):
     return "{{%s}, %d, %d, %d, %d, %d}" % (", ".join(slots), len(slots), pr.get("rate", 1), pr.get("stack", 0), pr.get("spread", 0), pr.get("wander", 0))
 
 
+def count_header(deck):
+    """core/capacity/Starters.h: the model sizes PROJECTS by it and cannot include the table, so the number is written beside it."""
+    return ("// The deck's Starters (app/Starters.h). Written by tools/starters.py gen, never by hand: a Starter is its card in content/deck/cards.json.\n"
+            "// Apart from core/Capacity.h, so that an engine or a World is not compiled again when a song comes.\n"
+            "#pragma once\n\nnamespace cap {\n\n"
+            "constexpr int kStarters = %d;   // a row each on PROJECTS, after DEMO\n\n"
+            "}  // namespace cap\n" % len(starters(deck)))
+
+
 def table(deck, kits, fw):
     """The C++ of firmware/src/app/StarterTable.inc."""
     defs, lanes, notes, changes, parts = [], [], [], [], []
@@ -835,7 +846,7 @@ def main(argv):
     if argv[1] == "--self-test":
         return 1 if self_test(deck, kits, fw) else 0
     errs, waiting = check(deck, kits, fw)
-    outs = ((TABLE, lambda: table(deck, kits, fw)), (KIT_TABLE, lambda: kit_table(kits, fw)))
+    outs = ((TABLE, lambda: table(deck, kits, fw)), (KIT_TABLE, lambda: kit_table(kits, fw)), (COUNT, lambda: count_header(deck)))
     if argv[1] == "gen" and not errs:
         for path, make in outs:
             open(path, "w").write(make())

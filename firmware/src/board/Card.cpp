@@ -30,7 +30,7 @@ Card card;
 
 using namespace app;
 
-constexpr size_t kReserveBytes = 256u * 1024u;     // SDRAM left free: nothing is taken after start-up (memory/SdramHeap.h), so this is the ledger's floor and no more
+constexpr size_t kReserveBytes = 32u * 1024u;      // SDRAM left free, for an allocation after start-up that should not be there (memory/SdramHeap.h; `late_allocs` in the log). It was 256 KB: 148 runs of cards K13 to K16 took none of it
 // each of the two audition buffers: 3 s at 48 kHz. A longer sample previews its first 3 s (perf audit W15: 2 x 512k frames held 2 MB of SDRAM
 // the cache could not use; at 3 s the cache gains ~1.5 MB). Loading it for keeps reads the whole file again.
 constexpr size_t kAuditionFrames = 3u * 48000u;
