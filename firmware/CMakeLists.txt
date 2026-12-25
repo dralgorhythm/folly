@@ -272,6 +272,11 @@ if(STAGED_INCLUDE)   # their Starters
     target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
 endif()
 
+# One more effect a lane can hold (fx/lane/Singer.cpp; #1612): it waits for room (#1176) and a card.
+option(DBOY_SINGER "SINGER, a lane effect: the lane talks and voices sing along (staged: not timed on the board, docs/board_checks/singer.md)" OFF)
+if(DBOY_SINGER)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SINGER=1)
+endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
 option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's" ON)
