@@ -224,7 +224,6 @@ int turnTicks(int stop) { return kTurns[stop]; }
 int waitTicks(int stop) { return kWaits[stop]; }
 int startOf(uint8_t set, int owl) { const int t = turnOf(set); return t + kWaits[set >> 2 & 3] * (owl + 1) % t; }
 
-void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // OwlsFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                 // OwlsFace.cpp
 
 // What the hand steps through (World.h KnobStop).
@@ -248,7 +247,7 @@ const WorldDesc kDesc = {
     {"BARN", "LONG EAR", "TAWNY", "LITTLE"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw, face,
+    reset, tick, face,
     kPreset, kPresets, Ear::Needs, kBarn, stop, 1 << kTurn | 1 << kWait, why,
 };
 
