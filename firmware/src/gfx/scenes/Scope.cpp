@@ -29,6 +29,7 @@ struct Kept {
     int lane, last;           // last: the column the boat was at, -1: nowhere yet
     float top, seenTop, level, pan, echo, room, sway, bob, high, lit, sinking;
     float run, swell;         // how much the water moves by itself, 0..1, and how far it has gone, in its steps of 133 ms
+    float owed;               // ms of sound that stand in no column yet
 };
 static_assert(sizeof(Land) <= 3 * sizeof(Wave), "it fits the waves' scratch");   // count-ok: gWaves.a, b, c
 static_assert(sizeof(Kept) <= sizeof(PictureVoice) && alignof(Kept) <= 8, "so does the rest");
@@ -64,9 +65,12 @@ void hearLand(Kept& k, const ScopeIn& in, float dtMs, float bow) {
     const int now = (int)(in.through * (float)kAcross) % kAcross;
     const int n = k.last < 0 ? 0 : wrap(now - k.last), from = k.last < 0 ? now : k.last;
     k.last = now;
-    if (n > kAcross / 10 || !in.ring) return;   // it was somewhere else: what lies between was not heard
+    k.owed += dtMs;
+    if (n > kAcross / 10 || !in.ring) k.owed = 0.0f;   // it was somewhere else: what lies between was not heard
+    if (n > kAcross / 10 || !in.ring || !n) return;
     k.top = fmaxf(k.top - k.top * eased(dtMs, 16600.0f), 0.01f);
-    const int fresh = (int)fminf(2000.0f, dtMs * 22.05f);   // samples since the last picture
+    const int fresh = (int)fminf(2000.0f, k.owed * 22.05f);   // samples since a column was last written
+    k.owed = 0.0f;
     const auto s = [&](int i) { return (float)in.ring[(in.head + i) & 2047] * (1.0f / 32768.0f); };   // count-ok: gfx::spectrum::kSamples, a power of two
     for (int c = 0; c < n; ++c) {
         const int a = 2048 - fresh + c * fresh / n, b = 2048 - fresh + (c + 1) * fresh / n;
@@ -274,7 +278,8 @@ void scope(Canvas& cv, const ScopeIn& in) {
     } else if (k.lane != in.lane) {
         memset(land().up, 0, sizeof land().up);
         k.trace.other();
-        k.sankC = k.c;
+        if (k.sinking > 0.05f) for (uint8_t& v : land().stood) v = (uint8_t)whole((float)v * soft(k.sinking));   // lanes gone through quickly: what sinks goes on from where it is
+        else k.sankC = k.c;
         k.sinking = 1.0f;
         k.lane = in.lane;
         k.top = k.seenTop = 0.05f;   // (the boat stays where it is)

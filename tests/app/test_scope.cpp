@@ -167,6 +167,62 @@ static void testLaneChange() {   // the wave and the land of the lane before go 
     CHECK(most < 320 * 70 / 4, "the wave jumps as the lane changes: %d", most);
 }
 
+static int highest(const Picture& p, const Picture& calm) {   // the row of the first thing over a calm sea
+    for (int i = 0; i < 249 * kWidth; ++i) if (p[(size_t)i] != calm[(size_t)i]) return i / kWidth;
+    return 249;
+}
+
+static void testTwoLaneChanges() {   // the second while the first lane's land still sinks: nothing comes up again
+    Water w;
+    w.loud = 0.0f;
+    Picture calm, p;
+    w.next(&calm);
+    Water v;
+    v.loud = 0.9f; v.decays = 3.0f;
+    v.play(100);
+    v.next(&p);
+    int was = highest(p, calm);
+    v.loud = 0.0f;
+    for (int i = 0; i < 14; ++i) {
+        if (i == 0 || i == 6) { ++v.in.lane; v.in.c = app::kPartHex[v.in.lane]; memset(v.ring, 0, sizeof v.ring); }
+        v.next(&p);
+        const int row = highest(p, calm);
+        if (row < 210) CHECK(row >= was, "after the second lane change the land rises from row %d to %d", was, row);   // (under it is the boat)
+        was = row;
+    }
+}
+
+static void testSlow() {   // 40 BPM: the boat needs longer for a column than a picture takes, and a short hit still leaves land
+    for (const int ms : {16, 25, 33}) {
+        Water w;
+        w.in.bpm = 40.0f;
+        int lost = 0, hits = 0;
+        double at = 0.0;
+        Picture calm, p;
+        for (int hit = 0; hit < 24; ++hit) {
+            gWaves.key = 0;
+            const double from = at, tick = from + 0.4 + 0.0071 * hit;   // it falls anywhere between two pictures
+            for (int f = 0; f < 1300 / ms; ++f) {
+                const int n = (int)(spectrum::kRate * 0.001f * (float)ms);
+                static int16_t ring[spectrum::kSamples];
+                memmove(ring, ring + n, sizeof ring - (size_t)n * sizeof ring[0]);
+                for (int i = 0; i < n; ++i) { const double t = at + i / (double)spectrum::kRate - tick; ring[spectrum::kSamples - n + i] = t >= 0.0 && t < 0.02 ? (int16_t)(20000.0 * sin(6.283185 * 400.0 * t)) : 0; }
+                at += n / (double)spectrum::kRate;
+                w.in.nowMs += (uint32_t)ms;
+                w.in.ring = ring; w.in.head = 0;
+                w.in.through = (float)(fmod(at, 12.0) / 12.0);
+                Canvas cv(arena, sizeof arena);
+                cv.begin(w.still);
+                scenes::scope(cv, w.in);
+            }
+            const uint8_t* const up = reinterpret_cast<const uint8_t*>(&gWaves.a);   // the land's heights come first in the scratch
+            ++hits;
+            lost += *std::max_element(up, up + kWidth / 3) < 100;
+        }
+        CHECK(!lost, "%d of %d hits leave no land at 40 BPM, %d ms a picture", lost, hits, ms);
+    }
+}
+
 static void testLight() {   // PAN: a hill has its light on the side the sun is
     const auto one = [&](float pan) { return after([](Water& w) { w.decays = 3.0f; }, [=](Water& w) { w.in.pan = pan; }); };
     const Picture left = one(-1.0f), right = one(1.0f);
@@ -221,6 +277,8 @@ int main() {
     testUnheard();
     testLaneChange();
     testLight();
+    testTwoLaneChanges();
+    testSlow();
     testRest();
     testNoJump();
     testColours();
