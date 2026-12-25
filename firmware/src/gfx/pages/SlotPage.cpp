@@ -160,6 +160,52 @@ void iceSea(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     scenes::iceShip(cv, views::backdropOf(core::unit::IceShip + kCast), kPartHex[ui.part()], heard.opened(), heard.dtMs(), s, f.moves);
 }
 
+constexpr uint32_t kLookMs = 1500;   // a knob that turns while nothing sounds is shown for so long, and then the place comes to rest
+
+#if DBOY_LAMP
+void lampRoom(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kSpeed = 2, kWeight = 3, kBend = 4, kDepth = 5, kWidthOf = 6, kDrive = 7, kLow = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    const int lane = ui.part();
+    scenes::Lamp s;
+    s.wet = (float)v[fx::lane::WET] * 0.001f;
+    s.weight = (float)v[kWeight] * 0.001f;
+    s.bend = (float)v[kBend] * 0.001f;
+    s.depth = (float)v[kDepth] * 0.001f;
+    s.width = (float)v[kWidthOf] * 0.001f;
+    s.drive = (float)v[kDrive] * 0.001f;
+    s.low = (float)v[kLow] * 0.001f;
+    s.sweep = ui.slotSweep(lane, ui.slotPages().recordAt());
+    s.speed = fx::lane::find(core::unit::LaneLamp)->real(v, kSpeed).x;   // (it goes round with the player stopped too)
+    s.lit = f.tp.playing || f.turnMs < kLookMs;
+    const Heard heard = hear(ui, f, 0x4b00u, lane);
+    scenes::lampRoom(cv, views::backdropOf(core::unit::Forge + kCast), heard.opened(), heard.dtMs(), s, f.moves);
+}
+#endif
+
+#if DBOY_CREASE
+void creaseCliff(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
+    constexpr int kModel = 1, kFold = 2, kUnfold = 3, kTime = 4, kLean = 5, kEdge = 6, kKeepLow = 7, kTone = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    const int lane = ui.part();
+    scenes::Crease s;
+    const float fold = (float)v[kFold] * 0.001f;
+    s.folds = 1.0f + 7.0f * fold;
+    s.lean = (float)v[kLean] * 0.001f;
+    s.edge = (float)v[kEdge] * 0.001f;
+    s.keepLow = (float)v[kKeepLow] * 0.001f;
+    s.tone = (float)v[kTone] * 0.001f;
+    s.wet = (float)v[fx::lane::WET] * 0.001f;
+    s.half = v[kModel] != 0 ? 1.0f : 0.0f;
+    float now = ui.slotLevel(lane, ui.slotPages().recordAt(), 0);
+    if (now < 0.02f && f.turnMs < kLookMs) {   // nothing sounds: as a hit would have it, a fifth of a second after
+        const float ride = expf(-200.0f / fx::lane::find(core::unit::LaneCrease)->real(v, kTime).x), unfold = (float)v[kUnfold] * 0.001f, much = fabsf(unfold);
+        now = fold * (1.0f - much + much * (unfold >= 0.0f ? ride : 1.0f - ride));
+    }
+    s.now = fminf(now / fmaxf(fold, 0.125f), 1.0f);   // FOLD is how many folds there are; this is how far they are up
+    const Heard heard = hear(ui, f, 0x4d00u, lane);
+    scenes::foldCliff(cv, kPartHex[lane], heard.opened(), heard.dtMs(), s, f.moves);
+}
+#endif
+
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_DELAY, v); }
 void fjord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_REVERB, v); }
 void reef(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_CHORUS, v); }
@@ -177,6 +223,12 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneResonator, core::unit::Sill, resonatorSill},
     {core::unit::LaneBadLine, core::unit::Wharf, badLineWharf},
     {core::unit::LaneIce, core::unit::IceShip, iceSea},
+#if DBOY_LAMP
+    {core::unit::LaneLamp, core::unit::LampRoom, lampRoom},
+#endif
+#if DBOY_CREASE
+    {core::unit::LaneCrease, core::unit::FoldCliff, creaseCliff},
+#endif
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().onShow();
