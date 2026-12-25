@@ -294,7 +294,7 @@ struct WebServices : HostServices {
         const std::vector<uint8_t> was = work;
         const WorkPlace wasAt = workAt;
         if (!HostServices::keepWork(pj, at)) return false;
-        if (work != was || workAt.slot != wasAt.slot || workAt.edited != wasAt.edited) changed.insert("WORK");
+        if (work != was || workAt.slot != wasAt.slot || workAt.bits() != wasAt.bits()) changed.insert("WORK");
         return true;
     }
     bool keepsPlaying() override { return true; }   // (a tab is closed without a STOP)
@@ -680,7 +680,7 @@ EMSCRIPTEN_KEEPALIVE const char* wb_kept_next() {
     if (kind == "SONG") gKept = sv.card[atoi(rest.c_str())];
     else if (kind == "LEFT") gKept = sv.left[atoi(rest.c_str())];
     else if (kind == "WORK") {   // the slot it came from and whether it was edited since, then the song
-        gKept = {(uint8_t)sv.workAt.slot, (uint8_t)((uint16_t)sv.workAt.slot >> 8), (uint8_t)sv.workAt.edited, 0};
+        gKept = {(uint8_t)sv.workAt.slot, (uint8_t)((uint16_t)sv.workAt.slot >> 8), sv.workAt.bits(), 0};
         gKept.insert(gKept.end(), sv.work.begin(), sv.work.end());
     } else if (kind == "PRS/") {
         const auto it = W->presets.files.find(rest);
@@ -721,7 +721,7 @@ EMSCRIPTEN_KEEPALIVE int wb_keep_give(const char* file, const uint8_t* data, int
     }
     if (kind == "WORK") {
         if (n < 4) return 0;
-        sv.workAt = {(int16_t)(data[0] | data[1] << 8), data[2] != 0};
+        sv.workAt = WorkPlace::of((int16_t)(data[0] | data[1] << 8), data[2]);
         sv.work.assign(data + 4, data + n);
         return 1;
     }

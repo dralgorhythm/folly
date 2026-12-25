@@ -159,7 +159,7 @@ void Ui::midiControl(const midi::Control& c) {
         case midi::Ctl::LoadSlot:
             wireTouched();
             slot_ = c.index;
-            songs_.load();   // (no question: nobody is at the panel to answer it, and UNDO goes back)
+            songs_.load(true);   // (no question: nobody is at the panel to answer it, and UNDO goes back)
             return;
         case midi::Ctl::Ground:
             selectPattern(c.index);

@@ -1702,7 +1702,7 @@ struct SlotMark {
 struct WorkMark {
     char magic[4];
     int16_t slot, spare;   // (spare: a Starter's place in marks before every Starter had a row)
-    uint32_t edited;
+    uint32_t bits;   // WorkPlace::bits
 };
 // In the same place of a song as it was left: the save of its slot that it was made from. One made from another is nobody's any more.
 struct LeftMark {
@@ -1782,7 +1782,7 @@ bool workInSlot(int which, const SlotFile& f) {
     FileSource src(gFile);
     const bool read = f_lseek(&gFile, f.projectBytes - sizeof(w)) == FR_OK && src.read(&w, sizeof(w)) && memcmp(w.magic, "WORK", 4) == 0;
     f_close(&gFile);
-    return read && !w.edited;
+    return read && !WorkPlace::of(w.slot, w.bits).edited;
 }
 
 // A slot nobody saved to with files in it all the same: another firmware's songs, or a newer Folly's. Beside a whole song of ours such a file is a damaged save.
@@ -1864,12 +1864,12 @@ bool readKeep(uint32_t upTo) {
 
 bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& lib) {
     if (leftGoes_) return false;   // (it has this memory, and until it is on the card the kept work is the only copy of it)
-    const WorkMark w = {{'W', 'O', 'R', 'K'}, at.slot, 0, at.edited};
+    const WorkMark w = {{'W', 'O', 'R', 'K'}, at.slot, 0, at.bits()};
     return (looked_ || checked_) && begin(pj, lib, kWorkSlot, KeepJob::Look, &w);
 }
 bool Card::begin(const Project& pj, const SampleLib& lib, int slot, int step, const void* mark) {
     dropKeep();
-    if (!gKeepBytes || !mounted() || readOnly_ || !beginWrite()) return false;
+    if (!gKeepBytes || !mounted() || readOnly_ || (slot == kWorkSlot && !beginWrite())) return false;
     WorkMark w;
     memcpy(&w, mark, sizeof(w));
     const uint32_t bytes = encodeProject(pj, gKeepBytes, kKeepBytes - (uint32_t)(sizeof(w) + sizeof(SlotMark)), &lib);
@@ -1896,7 +1896,10 @@ app::Left Card::leftEnds(bool now) {
     if (now) dropLeft();
     return left_;
 }
-void Card::dropLeft() { while (leftGoes_ && keepSome() == Keep::More) {} }
+void Card::dropLeft() {
+    if (leftGoes_ && !checked_ && !beginWrite()) letGoKeep();
+    while (leftGoes_ && keepSome() == Keep::More) {}
+}
 bool Card::hasLeft(int slot, uint32_t save) {
     if (!mounted()) return false;
     if (!leftsRead_) {   // (the folder is read once: a card without any is not asked thirty times)
@@ -1935,6 +1938,10 @@ void Card::letGoKeep() {
 Card::Keep Card::keepSome() {
     if (gKeep.step == KeepJob::Idle) return Keep::Idle;
     if (gKeep.volume != gVolume || !mounted() || readOnly_) { letGoKeep(); return Keep::Failed; }
+    if (leftGoes_ && !checked_) {   // (a load on the bar does not hold the panel for the check: the song is in memory, and waits for it)
+        if (!looked_) return Keep::More;
+        if (!beginWrite()) { letGoKeep(); return Keep::Failed; }
+    }
     bool ok = true;
     switch (gKeep.step) {
         case KeepJob::Slot: {   // which save it is of
@@ -2031,7 +2038,7 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
     uint32_t bytes = encodeProject(pj, gCheckMap, kSongRoom - (uint32_t)(sizeof(WorkMark) + sizeof(SlotMark)), &lib);   // (after the check, which has this memory)
     if (!bytes) return false;
     if (at) {
-        const WorkMark w = {{'W', 'O', 'R', 'K'}, at->slot, 0, at->edited};
+        const WorkMark w = {{'W', 'O', 'R', 'K'}, at->slot, 0, at->bits()};
         memcpy(gCheckMap + bytes, &w, sizeof(w));
         bytes += (uint32_t)sizeof(w);
     }
@@ -2227,7 +2234,7 @@ bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
             WorkMark w;
             ok = f[which].marked && f[which].projectBytes > sizeof(w) && f_lseek(&gFile, f[which].projectBytes - sizeof(w)) == FR_OK && src.read(&w, sizeof(w)) &&
                  memcmp(w.magic, "WORK", 4) == 0;
-            if (ok) *at = {w.slot, w.edited != 0};
+            if (ok) *at = WorkPlace::of(w.slot, w.bits);
             if (ok) workSeen_ = {f[which].generation, f[which].crc};
         }
         f_close(&gFile);

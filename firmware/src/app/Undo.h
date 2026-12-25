@@ -49,6 +49,7 @@ struct Beside {
     // gone, and the journal keeps only the bytes a gesture changed, so of a longer number REDO would bring back a part (#1844).
     int8_t slot = kNoSlot;
     uint8_t tape = 0;          // CardSlots::tape of it then
+    bool apart = false;        // it is the song as saved, or came of that, and the tape has another it was left as: this one is not written over that
     static_assert(kNoSlot >= INT8_MIN && kNoSlot < kDemoRow, "the firmware's rows fit, and none of them is kNoSlot");
 };
 

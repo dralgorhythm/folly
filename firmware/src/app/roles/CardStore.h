@@ -28,6 +28,10 @@ constexpr int kCardSlots = 30;
 struct WorkPlace {
     int16_t slot = 0;       // Ui::loadedSlot
     bool edited = false;    // work no slot has
+    bool apart = false;     // Beside::apart
+    // in a file, a bit each (append-only; a Folly from before the second one reads any as edited)
+    uint8_t bits() const { return (uint8_t)(edited | apart << 1); }
+    static WorkPlace of(int16_t slot, uint32_t bits) { return {slot, (bits & 1) != 0, (bits & 2) != 0}; }
 };
 
 // How keeping a song on its tape as it was left went (keepLeft). Same: the card had just that already.
