@@ -303,6 +303,7 @@ async function lessonPage() {
     await viewport(w, h, phone); await goto("online.html", false, true); await frames();
     ok(await ev(open), name + ": a first visit has it");
     ok(await ev(`(() => { const p = document.querySelector("#plate").getBoundingClientRect(); return p.bottom <= innerHeight + 0.5 && p.right <= innerWidth + 0.5; })()`), name + ": the whole panel is in the window under it");
+    await ev(`(window.__at = new Set(), window.__watch = setInterval(() => { const r = document.querySelector("#plate .bezel").getBoundingClientRect(); if (!document.querySelector("#plate").classList.contains("open") && document.querySelector("#along").offsetHeight) __at.add([r.x, r.y, r.width].map(Math.round).join()); }, 15), 1)`);
     await lit("PLAY"); await pic(1);
     await click('[data-key="PLAY"]');
     await at(2); await lit("LAYER 2", "LAYER 9"); await pic(2);
@@ -330,6 +331,8 @@ async function lessonPage() {
     await drag('[data-key="T3"]', -150);
     await until(`document.querySelector("#alongSkip").textContent === "Done"`, 20000, "the lesson's end");
     await lit(); await pic("end");
+    if (!phone) for (const k of await ev(`Object.keys(plateKeys)`)) { const [x, y] = await centre(`[data-key="${k}"]`); await call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y }); await sleep(20); }   // (every tip under the panel, the long ones too)
+    ok(await ev(`(clearInterval(__watch), __at.size)`) === 1, name + ": the panel stands still under every step's words: " + await ev(`[...__at].join(" | ")`));
     await click("#alongSkip");
     ok(!await ev(open), name + ": Done closes it");
     await click("#more"); await click("#alongAgain");

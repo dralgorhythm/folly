@@ -52,7 +52,17 @@ export function createLesson({ toast }) {
     box.hidden = true;
     document.body.classList.remove("along");
   }
-  function open() { box.hidden = false; document.body.classList.add("along"); step(0); }
+  // The strip is as tall as its longest words from the start, at this width and this reader's size of letters: the panel under it never moves
+  function room() {
+    if (at < 0) return;
+    const p = $("#alongSays"), was = p.innerHTML;
+    box.style.minHeight = "";
+    let tall = 0;
+    for (const words of [...lesson.steps.map((s) => told(s.say)), LAST]) { p.innerHTML = words; tall = Math.max(tall, box.offsetHeight); }
+    p.innerHTML = was;
+    box.style.minHeight = tall + "px";
+  }
+  function open() { box.hidden = false; document.body.classList.add("along"); step(0); room(); }
 
   const barMs = () => 240000 / now.bpm;
   const did = (what) => { left = left.filter((goal) => !what(goal)); };
@@ -82,6 +92,8 @@ export function createLesson({ toast }) {
     async wire() {
       if (!box) return;
       lesson = await (await fetch("lesson-play-it.json")).json();
+      addEventListener("resize", room);
+      document.fonts?.ready.then(room);
       $("#alongSkip").onclick = () => { see(); close(); };
       $("#alongAgain").onclick = () => {
         $("#menu").hidePopover();
