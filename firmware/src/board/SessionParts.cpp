@@ -447,25 +447,25 @@ void toRow(Panel& p, int row) {
     page(p, app::Key::File);
     for (int n = 0; n < app::kFactoryProjects + app::kCardSlots && p.ui.slot() != row; ++n) p.ui.turn(kRowKnob, p.ui.slot() < row ? 1 : -1);
 }
-void press(Panel& p, bool save) {
-    const auto once = [&] { if (save) shiftTap(p.ui, app::Key::Ok); else tap(p.ui, app::Key::Ok); };
-    once();
-    if (p.ui.asking()) once();   // (it would replace a song, or lose an edit)
+void press(Panel& p, int n, int at, bool save) {   // in step `at`, and once more in the next where the panel asks (it would replace a song): at once is a bounce to it
+    if (n % kSaveEvery != at && !(n % kSaveEvery == at + 1 && p.ui.asking())) return;
+    if (save) shiftTap(p.ui, app::Key::Ok);
+    else tap(p.ui, app::Key::Ok);
     play(p);
 }
 void saveInto(Panel& p, int n, int slot) {   // (the list ends at the first empty slot, and EXPORT is after it: never past that one)
     if (n % kSaveEvery == 0) toRow(p, slot);
-    if (n % kSaveEvery == kSaveEvery / 2) press(p, true);
+    press(p, n, kSaveEvery / 2, true);
 }
 void loadTwo(Panel& p, int n, int a, int b) {
     if (n % kSaveEvery == 0) toRow(p, n / kSaveEvery % 2 ? b : a);
-    if (n % kSaveEvery == kSaveEvery / 2) press(p, false);
+    press(p, n, kSaveEvery / 2, false);
 }
 // The song in memory gets a knob turned, then the other one is loaded: its changes go on a tape of its own beside its slot, and come back with it (#1864)
 void leaveChanged(Panel& p, int n) {
     if (n % kSaveEvery == 0) { page(p, app::Key::Flt1); p.ui.turn(0, n / kSaveEvery % 4 < 2 ? 3 : -3); }
     if (n % kSaveEvery == 1) toRow(p, n / kSaveEvery % 2);
-    if (n % kSaveEvery == kSaveEvery - 2) press(p, false);
+    press(p, n, kSaveEvery - 2, false);
 }
 // A Starter gets a note of the player's on STEP, then a song of a slot is loaded: the Starter takes the first free slot (#1864)
 void leaveWritten(Panel& p, int n) {
