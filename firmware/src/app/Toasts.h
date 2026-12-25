@@ -257,8 +257,8 @@
     X(NameFound, "@ FOUND")                                 \
     X(KnockKept, "YOUR KNOCK STAYS HERE")                   \
     X(VoicesCut, "VOICES CUT TO #")                         \
-    X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
-    X(LaneNowSynth, "LANE # NOW SYNTH")                     \
+    X(LaneNow, "LANE # NOW @")                              \
+    X(NameLocksLost, "@, # LOCKS LOST")                     \
     X(FirstIn, "FIRST IN @")                                \
     X(LastIn, "LAST IN @")                                  \
     X(FolderSamples, "@: # SAMPLES")                        \

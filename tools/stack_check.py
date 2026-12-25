@@ -26,8 +26,10 @@ ENGINE = r"^engines::.*::"
 ACTS = r"(?!.*\) const)"   # not a const function: those are what drawing calls, and ask only for a number
 PANEL = "setMode|goBack|selectLane|selectPattern|settle|ensurePage|pressKey|loadSlot|saveSlot|deleteSlot|exportSong|playHand|openSaveMode|browseReselect|refreshSlices"
 # STEP's pointers are the clock's alone. Taken for PANEL's, settle() would call itself round through every page, and the search never ends.
-ASKS_NOTHING = "StepMode::"
+ASKS_NOTHING = r"StepMode::|BrowseMode::(choosing|rest)\("
 QUIET = ["StepHouse.cpp", "StepMode.cpp"]   # ... which these files have to keep true
+ASKS_ONE = {"BrowseMode::choosing": "", "BrowseMode::rest": "ensurePage"}   # ... and these functions, but for what stands here (CALLS has it): settle() itself comes by them
+RING = 70   # functions that can call each other round: with 56 the search takes 12 s, with 94 it did not end in nine minutes
 CALLS = [   # (who calls through a pointer, whom it can reach); demangled names, without return types
     (r"^gfx::drawScreen\(", r"^gfx::page::draw\w+\(|^(worlds|views)::.*::(face|frame|scene|draw)\("),
     (r"^gfx::page::drawSound\(", r"^gfx::scenes::"),
@@ -35,6 +37,7 @@ CALLS = [   # (who calls through a pointer, whom it can reach); demangled names,
     (r"^app::Ui::(turn|apply|key\w+|pageKey|press\w*|layerDown|tick|rowKey)\(", r"^app::\w+Mode::(apply|key|rest)\("),       # ModeController
     (r"^app::Ui::(bindings|describe|turn|apply|touched)\(", r"^app::\w+Mode::(bindings|describe|place|gap|bar|visit)\("),
     (r"^app::(?!" + ASKS_NOTHING + r")\w+Mode::" + ACTS, r"^app::Ui::(" + PANEL + r")\("),   # app/Panel.h
+    (r"^app::BrowseMode::rest\(", r"^app::Ui::ensurePage\("),
     (r"^app::Panel::(?!say\()" + ACTS, r"^app::Ui::(settle|ensurePage|selectLane|refreshSlices)\("),
     (r"^app::SongLoads::(load|tick|landed|cameBack)\(", r"^app::Ui::(song(Edited|MayWait|Stops|Leaves|Loaded|Landed|TurnedBack)|undoNow|setMode)\("),   # app/SongLoads.h SongHost
     (r"^app::(Ui|Panel|SongLoads|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),   # app/Services.h
@@ -142,6 +145,9 @@ class Image:
                     low[f] = min(low[f], low[t])
             if low[f] == order[f]:
                 ring = frozenset(stack[stack.index(f):])
+                if len(ring) > RING:
+                    sys.exit(f"FAIL {len(ring)} functions can call each other round, and the search for the deepest way would not end (RING, tools/stack_check.py). A function that settle() comes by "
+                             "and that CALLS lets ask anything of the panel? Say what it does ask, as ASKS_ONE does:\n  " + "\n  ".join(sorted(self.name[t] for t in ring)))
                 del stack[stack.index(f):]
                 self.ring.update(dict.fromkeys(ring, ring))
 
@@ -192,6 +198,13 @@ def main():
         with open(os.path.join(MODES, f), encoding="utf-8") as fh:
             if m := re.search(rf"\bp_\.({PANEL})\(", fh.read()):
                 sys.exit(f"FAIL {f} calls Panel::{m[1]}: take STEP out of ASKS_NOTHING in tools/stack_check.py")
+    for f, one in ASKS_ONE.items():
+        with open(os.path.join(MODES, f.split("::")[0] + ".cpp"), encoding="utf-8") as fh:
+            body = re.search(rf"^[\w ]*{f}\(.*?^}}$", fh.read(), re.M | re.S)
+        if not body:
+            sys.exit(f"FAIL no {f} any more: take it out of ASKS_ONE and ASKS_NOTHING in tools/stack_check.py")
+        if asks := set(re.findall(rf"\bp_\.({PANEL})\(", body[0])) - {one}:
+            sys.exit(f"FAIL {f} calls Panel::{asks.pop()}: ASKS_ONE and CALLS in tools/stack_check.py have to say so")
     image, size = Image(a.elf), stack_size(a.elf)
     lost = image.link()
     if lost:

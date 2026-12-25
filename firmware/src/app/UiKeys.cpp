@@ -36,6 +36,7 @@ void Ui::knobKeyDown() {
 void Ui::knobKeyUp() {
     if (!ps.knobKey) return;
     ps.knobKey = false;
+    if (ps.mode == Mode::Browse) browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
     const bool tap = !holds_.used && clock_.nowMs() - holds_.knobAt < feel::kTapMs;
     if (levelAbove() && holds_.page == levelPage() && levelOpen() && holds_.opened != tap) openLevel(false);
     if (tap && !levelAbove()) say(Toast::HoldAndTurn);   // (nothing above here to stay on)

@@ -373,7 +373,7 @@ static void testKnobs() {
         play(r); to(r, 10);
         ok(r.tp.knobs.n, "(the song holds LEVEL)");
         const int l = r.ui->sel();
-        static_cast<Panel&>(*r.ui).switchEngine(l, true);
+        static_cast<Panel&>(*r.ui).switchEngine(l, core::unit::Sampler);
         level(r) = r.tp.knobs.k[0].last;   // (the new sound happens to have the value the song had set)
         const Sound fresh = r.pj->sounds[l];
         to(r, 12);
