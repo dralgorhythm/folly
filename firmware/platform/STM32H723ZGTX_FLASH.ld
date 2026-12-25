@@ -82,6 +82,14 @@ SECTIONS
     _eitcm = .;
   } >ITCMRAM AT> PACKED
 
+  /* The static constructors: they run before SDRAM exists, so nothing packed may claim them */
+  .startup :
+  {
+    . = ALIGN(4);
+    *(.text.startup .text.startup.*)
+    *(.text._ZN7engines6colour5resetERNS0_5StateE)   /* one of them calls it (fx/MixGrit.h) */
+  } >FLASH
+
   /* The rows that name each knob and its limits: the sound's interrupt reads them, so they can't stay in SDRAM. They are packed and copied like the code
      for ITCM, to RAM_D1, which answers sooner than flash. Nothing may read one before memory::unpack() (tools/pack_image.py --check). */
   .tables :
@@ -100,12 +108,25 @@ SECTIONS
     _etables = .;
   } >RAM_D1 AT> PACKED
 
-  /* The static constructors: they run before SDRAM exists, so .packed must not claim them */
-  .startup :
+  /* DBOY_SOUND_IN_SRAM: some of the sound's code runs from the two small memories beside RAM_D1, packed and copied like the code for ITCM. Empty without it.
+     The first 2 KB of RAM_D3 are not cached (memory/Mpu.cpp) and stay for what a transfer reads or writes. */
+  .d2code :
   {
     . = ALIGN(4);
-    *(.text.startup .text.startup.*)
-  } >FLASH
+    _sd2code = .;
+    INCLUDE d2_code_choice.ld
+    . = ALIGN(4);
+    _ed2code = .;
+  } >RAM_D2 AT> PACKED
+
+  .d3code ORIGIN(RAM_D3) + 2K :
+  {
+    . = ALIGN(4);
+    _sd3code = .;
+    INCLUDE d3_code_choice.ld
+    . = ALIGN(4);
+    _ed3code = .;
+  } >RAM_D3 AT> PACKED
 
   /* What is packed in flash and used from SDRAM (memory/Packed.h): every text, the tables that are read when something is chosen or loaded, and
      the code only the main loop runs. It is placed where it is used; tools/pack_image.py puts it, packed, behind the image. Before .text and .rodata, so they
@@ -277,13 +298,14 @@ SECTIONS
     . = ALIGN(32);
   } >RAM_D2
 
-  .RAM_D3 (NOLOAD) :
+  .RAM_D3 ORIGIN(RAM_D3) (NOLOAD) :
   {
     . = ALIGN(4);
     *(.RAM_D3)
     *(.RAM_D3*)
     . = ALIGN(4);
   } >RAM_D3
+  ASSERT(SIZEOF(.RAM_D3) <= 2K, "RAM_D3: only its first 2 KB are not cached (memory/Mpu.cpp)")
 
   /DISCARD/ :
   {
