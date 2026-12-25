@@ -178,6 +178,26 @@ const EnginePreset kEnginePresets[] = {
 constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);
 static_assert(kEngineRows <= kPresetBuiltins, "the built-in block is full");
 
+// engineStart: for each engine, by role, which of its own presets, and that one's trim on the role's phrase, 0.1 dB (tools/card_levels.py; the rows are
+// set by hand). An engine whose presets have none of the role has the nearest it can do.
+struct Start { int16_t row, trim; };
+struct Starts { UnitId engine; Start of[soundRoleCount()]; };
+#define STARTS(u, ...) {core::unit::u, {__VA_ARGS__}}
+const Starts kStarts[] = {
+    // KICK, SNARE, HAT, RIDE, PERC, TOM, BASS, CHORD, LEAD, PAD
+    STARTS(Prism, 0, -75, 0, -125, 0, -300, 0, -295, 0, -220, 0, -85, 0, -105, 0, -200, 0, -160, 0, -305),
+    STARTS(Drum, 0, -110, 1, -130, 1, -295, 1, -300, 3, -270, 3, -140, 0, -120, 3, -205, 3, -210, 3, -305),
+    STARTS(Metal, 3, -65, 3, -110, 0, -110, 2, -250, 3, -205, 3, -70, 3, -105, 4, -120, 4, -140, 4, -210),
+    STARTS(Fm, 1, -55, 2, -145, 2, -310, 0, -370, 2, -235, 2, -105, 1, -35, 3, -175, 2, -185, 3, -265),
+    STARTS(Modal, 0, 0, 2, -60, 2, -220, 4, -270, 1, -145, 0, -5, 3, -145, 3, -190, 3, -205, 4, -215),
+    STARTS(String, 1, -75, 3, -65, 3, -225, 0, -280, 3, -155, 3, -20, 1, -105, 0, -125, 0, -130, 2, -235),
+    STARTS(Grain, 2, -15, 3, -95, 3, -265, 3, -265, 2, -155, 2, -20, 1, -135, 1, -200, 0, -110, 0, -260),
+    STARTS(Bow, 1, -45, 2, -145, 3, -300, 3, -305, 2, -235, 0, -75, 1, -85, 0, -160, 0, -160, 0, -315),
+};
+#undef STARTS
+constexpr const char* kPrismStart = "PD KEYS";
+constexpr int kPrismStartLoud = 16;   // COLOUR LOUD: measured with it
+
 const EnginePreset* builtinRow(int id) {
     const int row = id - kPresetBuiltinFirst;
     return row >= 0 && row < kEngineRows ? &kEnginePresets[row] : nullptr;
@@ -338,6 +358,32 @@ UnitId presetEngineAt(int at) {
     for (int i = 0; i < kEngineRows; ++i)
         if ((i == 0 || kEnginePresets[i].engine != kEnginePresets[i - 1].engine) && ++n == at) return kEnginePresets[i].engine;
     return core::kNoUnit;
+}
+
+static void tuneToC(const core::ParamDef* d, int n, int16_t* params) {
+    for (int i = 0; i < n; ++i)
+        if (d[i].show == core::Display::Pitch && !strcmp(d[i].name, "TUNE")) params[i] = (int16_t)((params[i] + 60) / 120 * 120);
+}
+
+bool engineStart(UnitId engine, uint8_t role, int16_t params[cap::kSoundParams], int16_t& trim, int16_t& loud) {
+    const engines::EngineDesc* const d = engines::find(engine);
+    const Starts* from = nullptr;
+    for (const Starts& s : kStarts) if (s.engine == engine) from = &s;
+    if (!d || !from) return false;
+    const Start& s = from->of[soundRoleIndex(isSoundRole(role) ? role : (int)Role::Lead)];   // (a lane of no role plays one note, as a lead's middle)
+    const int16_t* v = nullptr;
+    if (engine == core::unit::Prism) { v = engines::presetValues(*d, kPrismStart); loud = kPrismStartLoud; }
+    else {
+        int row = 0;
+        while (kEnginePresets[row].engine != engine) ++row;
+        v = kEnginePresets[row + s.row].v;
+        loud = kEnginePresets[row + s.row].loud;
+    }
+    if (!v) return false;
+    for (int i = 0; i < cap::kSoundParams; ++i) params[i] = i < d->nParams ? v[i] : 0;
+    if (roleDesc(role).autoFollow != Follow::Free) tuneToC(d->params, d->nParams, params);
+    trim = s.trim;
+    return true;
 }
 
 const char* engineName(UnitId engine) {
@@ -665,8 +711,7 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
         if (!d || n > cap::kSoundParams) return false;
         for (int i = 0; i < cap::kSoundParams; ++i) params[i] = i < n ? r->v[i] : 0;
         if (roleDesc((uint8_t)r->role).autoFollow != Follow::Free)   // a sound that follows the key or the chord has its TUNE on a C, or every note of the lane is off the key by the rest
-            for (int i = 0; i < n; ++i)
-                if (d[i].show == core::Display::Pitch && !strcmp(d[i].name, "TUNE")) params[i] = (int16_t)((params[i] + 60) / 120 * 120);
+            tuneToC(d, n, params);
     } else {
         if (!s || s->rec.engine != engine) return false;
         memcpy(params, s->rec.v, sizeof(s->rec.v));

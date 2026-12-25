@@ -196,7 +196,7 @@ A step can keep a sound of its own too, with up to {{word:locks per step}} knobs
 Press {{key:STEP}} again and the lane keys are ten notes, low to high: the line under the house says `KEYS: NOTES`. When stopped, the first is written in the frame and each one after it on the step that follows. The knobs change the note you wrote last, and {{key:OK}} takes it off. For a long note, hold its key and press {{key:FACE ON}}: each press makes it a step longer, up to four bars. On a lane that follows the key or the chords, no note is wrong; {{ref:harmony}} explains.
 
 ### Record a melody
-1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. If the shelf is empty, the lane plays samples: hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} to `SYNTH` first.
+1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. If the shelf is empty, the lane plays samples: hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} to `PRISM` first.
 2. Press {{key:STEP}} twice. The lane keys are its notes now.
 3. Press {{key:PLAY}}, then {{key:REC}}, and play. A note sounds until you let its key go. Stay on this page: on {{key:HOME}} a lane key plays only the lane's own note.
 4. Press {{key:REC}} again when you like it. {{key:UNDO}} takes the notes back.
@@ -339,7 +339,9 @@ On {{key:SOUNDS}}, with a sound in the picture, or on any sound page, hold {{key
 
 ## engines | The engines
 
-An engine is a way of making sound. Pick one with {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}.
+An engine is a way of making sound. To hear what one can do, turn {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}: the shelf holds its sounds alone.
+
+To put your lane on another engine and keep the rest, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}}: `SAMPLER`, then every engine. Stop on one and the lane plays a plain sound that suits its job, for you to shape. Its notes, its colour and its effects stay. Step locks on the old engine's knobs go, and the screen says how many. Turn back before you leave the page and your own sound is there again, locks and all, and one {{key:UNDO}} takes back the whole turn.
 
 {{engines}}
 

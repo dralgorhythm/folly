@@ -533,7 +533,7 @@ void readStep() {
     r.lane(10); r.press("CLEAR"); r.press("CLEAR");
     makeSound(r.sound(9), core::unit::Sampler, engines::paramsOf);
     r.press("SOUNDS"); r.turnTo("ROLE", "LEAD"); r.press("OK"); r.is(has(toast(r), "TYPE: SYNTH LANE"), "on a sampler lane the shelf says what to turn");
-    r.hold("KNOBS"); r.turn("TYPE", -1); r.letGo("KNOBS"); r.is(r.says("TYPE") == "SYNTH", "a synth lane");
+    r.hold("KNOBS"); r.turn("TYPE", 1); r.letGo("KNOBS"); r.is(r.says("TYPE") == "PRISM", "a synth lane");
     r.turnTo("ROLE", "LEAD"); r.turn("SCROLL", 1); r.press("OK");
     r.is(r.snd().role == (uint8_t)Role::Lead, "a lead sound");
     r.at("2. Press {{key:STEP}} twice");
@@ -807,10 +807,27 @@ void readSounds() {
 
 void readEngines() {
     Reader r("engines");
-    r.at("Pick one with {{knob:SOUNDS/ENGINE}}");
+    r.at("turn {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}");
     r.press("SOUNDS"); r.turnTo("ROLE", "ALL", -1);
     const int all = r.ui->browseCount();
     r.turn("ENGINE", 1); r.is(r.ui->browseCount() < all, "one engine's sounds: " + r.says("ENGINE"));
+    r.at("To put your lane on another engine and keep the rest");
+    r.press("HOME"); r.lane(1); r.press("SOUNDS"); r.wait(1000);
+    const Project own = *r.pj;
+    const int lane = r.ui->sel();
+    setLock(r.ground(), stepPos(lane, 0), 1, 200);
+    r.wait(1000);
+    const Project locked = *r.pj;
+    r.hold("KNOBS");
+    for (int i = 0; i < presetEngineCount(); ++i) r.turn("TYPE", -1);
+    r.wait(400); r.is(r.says("TYPE") == "SAMPLER", "all the way left, the sampler");
+    r.is(has(toast(r), "1 LOCKS LOST"), "the screen says how many locks went: " + toast(r));
+    for (int i = 0; i < presetEngineCount(); ++i) {
+        r.turn("TYPE", 1); r.wait(400);
+        r.is(r.snd().engine == presetEngineAt(i) && !memcmp(r.ground().steps, own.grounds[&r.ground() - r.pj->grounds].steps, sizeof own.grounds[0].steps), "every engine, on the same notes: " + r.says("TYPE"));
+        if (r.snd().engine == locked.sounds[lane].engine) r.is(!memcmp(r.pj, &locked, sizeof locked), "its own again, locks and all");
+    }
+    r.letGo("KNOBS"); r.press("UNDO"); r.is(!memcmp(r.pj, &locked, sizeof locked), "one UNDO, the whole turn");
 }
 
 void readPrism() {

@@ -2830,7 +2830,7 @@ void Ui::tick() {
     }
     const bool shelf = ps.mode == Mode::Browse && !browseMode_.kits() && !browseMode_.alts();
     if (!shelf) previewPending_ = -1;
-    if (trying_ >= 0 && (!shelf || trying_ != curSound())) {   // the shelf is left, or another lane is on it: the lane has its own sound (the one just loaded, or as it was)
+    if (trying_ >= 0 && (!shelf || trying_ != curSound() || browseMode_.heard(0) < 0)) {   // the shelf is left, or another lane is on it: the lane has its own sound (the one just loaded, or as it was)
         preview_.previewOver();
         if (const int was = browseMode_.heard(0); was >= 0 && pj_.sounds[trying_].preset != was) say(Toast::NameNotKept, presetName(was));
         trying_ = -1;

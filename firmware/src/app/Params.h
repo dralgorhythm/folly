@@ -132,6 +132,9 @@ bool presetReady(int id);                      // true when applyPresetSound / a
 // The engines the presets are for, PRISM first (its presets are the card's; BROWSE's ENGINE knob walks these).
 int presetEngineCount();
 core::UnitId presetEngineAt(int i);
+// Where a lane made that engine starts (one of presetEngineAt's): the engine's own preset that suits `role`, at the role's loudness. False: no such
+// engine, nothing written.
+bool engineStart(core::UnitId engine, uint8_t role, int16_t params[cap::kSoundParams], int16_t& trim, int16_t& loud);
 const char* engineName(core::UnitId engine);         // "PRISM", "DRUM" ...; "?" for an id this build lacks
 const char* soundName(core::UnitId engine, int preset, int role);   // what a lane is called: its preset's name, else its role, else its engine; "" for a lane with no sound
 // A preset's sound on a sound's values and COLOUR: the sound's engine must be the preset's (presetEngine; changing the engine is the caller's,

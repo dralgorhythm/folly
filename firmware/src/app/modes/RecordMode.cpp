@@ -56,7 +56,7 @@ void RecordMode::keepTake(bool toLane) {
     const char* name = p_.samples().items[n].name;
     const int li = p_.curLaneIndex();
     if (toLane) {   // three bars, as the screen says: a lane with a synth on it becomes a sampler (UNDO brings the synth back)
-        if (!p_.isSamplerPart(li)) p_.switchEngine(li, true);
+        if (!p_.isSamplerPart(li)) p_.switchEngine(li, core::unit::Sampler);
         const int was = p_.laneSample(li);
         p_.setLaneSample(li, n);
         p_.sampleGivesRole(li, was);
