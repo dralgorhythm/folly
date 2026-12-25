@@ -19,8 +19,6 @@
 // to change from one pose to another. The place and its figures: tools/art/next_door.py.
 #include "engines/Bow.h"
 
-#if DBOY_BOW
-
 #include "gfx/SheetRoom.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Envelope.h"
@@ -364,4 +362,3 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
 }  // namespace scenes
 }  // namespace gfx
 
-#endif

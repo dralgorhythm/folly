@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""The sounds, kits, phrases and Starters that come with a staged option (one that is OFF in firmware/CMakeLists.txt, like DBOY_BOW). They wait in
+"""The sounds, kits, phrases and Starters that come with a staged option (one that is OFF in firmware/CMakeLists.txt, like DBOY_RIDE). They wait in
 content/staged/<name>/set.json, so that a build without the option, its tests and its card are as they were. A build with it asks for them.
 
     tools/staged_content.py tables DIR NAME...   DIR/app/{Deck,Starter,Phrase,PhraseAll}Table.inc: the firmware's own tables with these sets merged in.
                                                  firmware/staged.cmake runs it and puts DIR in front of firmware/src. exit 1 on a finding
-    tools/staged_content.py files NAME...        the sets' own card files, content/staged/<name>/PRESETS and KITS (tools/make_sd_content.py --bow), and
+    tools/staged_content.py files NAME...        the sets' own card files, content/staged/<name>/PRESETS and KITS (tools/make_sd_content.py --ride), and
                                                  each preset's place, LOUD and level measured again. Needs CARD_KIT and PRESET_LAB from a host build with
-                                                 the options on: cmake -S tests -B DIR -DDBOY_BOW=ON
+                                                 the options on: cmake -S tests -B DIR -DDBOY_RIDE=ON
 
 A set: `kits`, `cards` and `phrases` as the content files write them, and, when it has any, `presets` and their `places` (tools/sound_places.py). Its ids are
 its own for good: if another change took one first, this tool says so, and the set takes the next free one. Only a Starter card's is its place in the deck:

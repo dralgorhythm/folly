@@ -120,7 +120,8 @@ void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age, uint32_t 
 }   // namespace
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
-    const State& s = *static_cast<const State*>(in.st);
+    State s = *static_cast<const State*>(in.st);
+    s.age = aged(s.age, in.rest);   // after STOP the last bell swings down
     Lead d;
     work(s, d);
 
@@ -186,7 +187,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         const int gone = kPlace * ((s.place < d.n ? s.place : d.n - 1) * cap::kTicksPerStep + age) / (d.n * cap::kTicksPerStep);
         const int at = from * kPlace + (to - from) * gone, foot = at / kStride % 4;
         const bool walks = to != from;
-        const int pose = !walks ? 3 + (int)(in.pets->moves.runMs / 260u % 2) : foot & 1 ? 0 : 1 + foot / 2;
+        const int pose = in.rest >= cap::kTicksPerStep ? 0 : !walks ? 3 + (int)(in.pets->moves.runMs / 260u % 2) : foot & 1 ? 0 : 1 + foot / 2;
         in.pets->draw(c, gfx::pets::kPostie, pose, kGateX + at * A::kPx, kFeetY, walks && to < from);
     }
 
