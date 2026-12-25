@@ -54,7 +54,7 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float hit = floorf(5.0f * ringing(in.moves, 90.0f, 420.0f) + 0.5f) * 0.2f;   // (much of the field takes this light: in fifths)
     const uint32_t hot = mix(lane, kLit, 190);
     // the hills, and a crow for each time: a glide in a slow round, and now and then a few strokes to keep it up
-    const EnvelopeLine hills(env, 66, kFar - 93, kFar, 16.5f, 66);   // (with every time at its longest it ends before the tree)
+    const EnvelopeLine hills(env, 66, kFar - 111, kFar, 16.5f, 66);   // (with every time at its longest it ends before the tree)
     hills.draw(cv, kCrest, kHill, kHillShade);
     for (int k = 0; k < 3; ++k) {   // count-ok: a bird for each time
         const uint32_t own = ms + 2300u * (uint32_t)k;
