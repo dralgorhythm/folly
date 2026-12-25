@@ -155,6 +155,7 @@ class Ui : public Panel, public ViewSource {
     bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const override;
     const WorldSetup& worldSetup(int slot) const override;
     int worldLane(int slot, int channel) const override;
+    uint16_t rest() const override;
     uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
     bool worldChoosing(int& gives) const override;
     // What a scene of the selected lane is drawn from: its engine's first `n` values as they sound now, LISTEN on them, on their way there (app/Ease.h)
@@ -760,6 +761,8 @@ class Ui : public Panel, public ViewSource {
     uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0, seenCardRefusals_ = 0;
     int lastShown_ = -1;
     uint32_t shownAt_ = 0;   // when the step sounding now was first seen
+    uint32_t playedAt_ = 0;   // when the transport last ran, and that it has: rest()
+    bool played_ = false;
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kSounds] = {};
     int lastDegrade_ = 0;
     // HOME's lanes light when they play: a step of kGlowMs each, brightest first (0: out). Two bits a lane, packed, to see a change
