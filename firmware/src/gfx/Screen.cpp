@@ -333,7 +333,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     }
 }
 
-// SHIFT held alone (C2, control clarity; Jordan's pick 2026-12-21: the screen names the keys, no sticker, L10): the panel's two key blocks as they sit,
+// SHIFT held alone (C2, control clarity: the screen names the keys, no sticker, L10): the panel's two key blocks as they sit,
 // each key with what is printed on it, what it is now (its page, or app/KeyMap.h nameOf) and, in amber, what SHIFT + it does on this page (KeyMap.h's SHIFT
 // rows). The order inside a block is the board's (a trio, a 3x3, a trio, then the block's odd key, at the outer corner).
 // `parts`: how many of its thirds are up, two columns of keys each

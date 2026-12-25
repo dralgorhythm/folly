@@ -845,7 +845,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     if (__builtin_expect(twice_ >> li & 1, 0) && ratchets < kTwice) ratchets = kTwice;
     if (peak_ && !again) {   // Peak, by FILL or by the knob, plays harder (a hit played again was heard with its accent)
         const uint8_t resp = lane.energy;
-        if (resp & ER_ACCENT) st.vel = st.vel * 5 / 4 < 127 ? st.vel * 5 / 4 : 127;   // accent: a quarter again (medium, Jordan's pick), to the top
+        if (resp & ER_ACCENT) st.vel = st.vel * 5 / 4 < 127 ? st.vel * 5 / 4 : 127;   // accent: a quarter again (chosen by ear), to the top
         if (peak_ == kFillPeak && (resp & ER_RATCHET) && ratchets < kFillRatchets && (!kPhrase ? lastHitOfBar(li, place, true) : chord == kOwnStep ? lastSpeedHit(li, place, line) : (place + 1) % cap::kStepsPerBar == 0)) ratchets = kFillRatchets;   // (a phrase: its bar's last step)
     }
     if (st.prob < 100 && !chance(li, core::purpose::Probability, 0, st.prob, 100)) {

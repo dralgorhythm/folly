@@ -42,7 +42,7 @@ struct Level {
 
 inline uint32_t xorshift(uint32_t& s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
 inline float white(uint32_t& s) { return (float)(int32_t)xorshift(s) * (1.0f / 2147483648.0f); }   // [-1, 1)
-// Per-lane noise, the same on every hit of that lane (the default: Jordan 2026-12-19 wants analog-style per-hit variation as a later option
+// Per-lane noise, the same on every hit of that lane (the default: analog-style per-hit variation is a later option
 // across engines, design L22). `part` tells apart two noise streams of one lane (Drum's two layers).
 inline uint32_t laneSeed(uint8_t lane, int part) {
     uint32_t h = (uint32_t)(lane + 1) * 0x9E3779B9u + (uint32_t)part * 0x85EBCA6Bu;

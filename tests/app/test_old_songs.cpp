@@ -412,7 +412,7 @@ int main() {
         if (n == kLanes + 1) { song(rig, name, was); ++songs; }
     }
     fclose(f);
-    ok(songs == 4, "old_songs.txt", "K6, K7, K8 and 2026-12-22");   // count-ok: the builds whose files Jordan has; a new card adds one
+    ok(songs == 4, "old_songs.txt", "K6, K7, K8 and 2026-12-22");   // count-ok: the cards whose song files we kept; a new card adds one
     printf("%d checks, %d failed\n", gChecks, gFailed);
     return gFailed != 0;
 }

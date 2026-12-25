@@ -91,7 +91,7 @@ const SessionRun kK6[] = {
     {"checks by hand", 520, SessionScene::Demo, 1, LoadByHand, 900, 4000},   // the run sheet's look-and-listen checks, ended at STOP
 };
 // K7 (D05): the first card without CATHODE, built with the SD clock at 24 MHz (-DDBOY_SD_CLKDIV=5 -DDBOY_SD_FLOW=ON). The person first, while they
-// are at the board: Jordan plays the demo (D05), then the run sheet's checks. Then by itself: the pool asked for more than it has on PRISM (K6: 91
+// are at the board: someone plays the demo (D05), then the run sheet's checks. Then by itself: the pool asked for more than it has on PRISM (K6: 91
 // overruns), the full mix, the stress step, the demo, a project saved by K2 with CATHODE sounds, and last the card soak, which writes
 const SessionRun kK7[] = {
     {"D05 by hand", 520, SessionScene::Demo, 1, LoadByHand, 3600, 4000},

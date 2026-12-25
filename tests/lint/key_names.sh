@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# No key on the panel says OK, SHIFT or REC (control ergonomics, 2026-12-21: Jordan could not find "the OK button"). Text on the device that
+# No key on the panel says OK, SHIFT or REC (control ergonomics, 2026-12-21: a player told to press OK could not find it). Text on the device that
 # names one of them shows its printed symbol: GLYPH_OK, GLYPH_SHIFT, GLYPH_REC (app/Fmt.h). Fails on "OK ..." or "SHIFT + ..." in a string the
 # device draws. The panel map (KeyMap.h nameOf) is where the names and symbols are shown side by side.
 cd "$(dirname "$0")/../.."

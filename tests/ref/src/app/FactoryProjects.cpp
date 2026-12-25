@@ -265,7 +265,7 @@ void makeTechno(Project& pj) {
     page(stab, PG_AMP)[2] = 0;
     page(stab, PG_AMP)[3] = 26;
     stab.send[DELAY] = 52;
-    stab.send[REVERB] = 90;   // (34 on the HALL: the PLATE's shorter tail needs more send for the same level, Jordan 2026-12-20)
+    stab.send[REVERB] = 90;   // (34 on the HALL: the PLATE's shorter tail needs more send for the same level)
     Patch kit = drums();
     kit.send[REVERB] = 50;
     put(pj, 0, acid, 1, -21);              // -2.1 dB
