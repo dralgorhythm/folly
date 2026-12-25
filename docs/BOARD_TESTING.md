@@ -141,7 +141,7 @@ Run the same scene on both, keep both `NEMDIAG.TXT` files, and log them. When B 
 to ON and moves its check from `docs/board_checks/` to the log; the next change to that code takes the option out.
 
 Each staged option has a file in [board_checks/](board_checks/README.md) that says what decides it and what that waits for
-(`tools/board_checks.py --list`). These are tools, not choices: `DBOY_BOARD_SESSION`, `DBOY_FILL_LOAD`, `DBOY_SEQ_CYCLES`, `DBOY_SDRAM_TEST`, `DBOY_LCD_ID`, `DBOY_RECOVERY_DRILL` and `DBOY_CRASH_DRILL`.
+(`tools/board_checks.py --list`). These are tools, not choices: `DBOY_BOARD_SESSION`, `DBOY_DEBUG_HOOK`, `DBOY_FILL_LOAD`, `DBOY_SEQ_CYCLES`, `DBOY_SDRAM_TEST`, `DBOY_LCD_ID`, `DBOY_RECOVERY_DRILL` and `DBOY_CRASH_DRILL`.
 `DBOY_CPU_520` is ON and has an OFF side worth keeping: 550 MHz ran in K0, without the boost bit.
 
 `tools/board_checks.py` (in `check_all.sh` and CI) holds the open checks to the log. The log gives a staged option's verdict right after its name, `DBOY_X`: pass, fail
@@ -173,7 +173,7 @@ SWO or a hardware reset needs a bodge wire (NRST at R30, SWO at the MCU's PB3 pi
    `reset=HWrst` needs the NRST bodge. A hot-plug erase failed once on the original bring-up; if the probe cannot attach,
    install by SD card (Tier 0), which always recovers the board. `tools/board_script.py` already resets by SYSRESETREQ, so it
    needs no NRST.
-3. Build with the debug hook (on by default, `DBOY_DEBUG_HOOK`; `DBOY_SOUND_IN_SRAM` leaves it out) and keep the ELF of the flashed build.
+3. Build with the debug hook (`-DDBOY_DEBUG_HOOK=ON`; PRISM, FM and COLOUR then run from flash, as a player's build does not) and keep the ELF of the flashed build.
 4. `tools/board_script.py tools/board/smoke.txt` (boots, answers PLAY, fits its audio budget, two screenshots), then
    `tools/board_script.py -c "boot; status; cycles 5"`. `board_script.py -h` lists every command.
 5. Profiles: `tools/board_bench.py` (load per preset), `tools/board_profile.py OUT.json --play` (PC samples per function).

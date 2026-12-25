@@ -4,7 +4,7 @@
     board_script.py SCRIPT.txt            run a script file
     board_script.py -c "key PLAY; wait 2; status"      run commands given on the command line (separated by ;)
 
-It needs the firmware built with DBOY_DEBUG_HOOK (the default while bringing up; src/board/DebugHook.h), an ST-Link on the board's SWD header, and
+It needs the firmware built with DBOY_DEBUG_HOOK (-DDBOY_DEBUG_HOOK=ON; src/board/DebugHook.h), an ST-Link on the board's SWD header, and
 OpenOCD (the copy inside STM32CubeIDE is found automatically; DBOY_OPENOCD and DBOY_OPENOCD_SCRIPTS override). If no OpenOCD is running on port 4444
 this starts one (it attaches without resetting the board) and stops it again at the end. The ELF (default firmware/build/dboy_cathode.elf) is only
 read for the address of the mailbox: it must be the build that is on the board.

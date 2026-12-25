@@ -12,8 +12,8 @@
 //   events   the script writes key / layer-key / knob events; the main loop hands them to the Ui exactly as Input::poll does
 //   status   the main loop writes what it knows (mode, part, playing, audio load, degrade level, the toast ...) for the script to read
 //   screen   the script asks for a strip of the screen; the main loop rasterises that strip of the last frame into `cap`
-// Nothing here listens on any port: the only way in is a debug probe on the SWD header. CMake option DBOY_DEBUG_HOOK (on while the firmware
-// is being brought up); off compiles all of it out.
+// Nothing here listens on any port: the only way in is a debug probe on the SWD header. CMake option DBOY_DEBUG_HOOK, off: that
+// compiles all of it out, and its RAM holds code of the sound (platform/d2_code.ld).
 //
 // The layout is fixed (the script reads it by word index, see static_asserts in DebugHook.cpp); change both together and bump kDebugVersion.
 namespace board {

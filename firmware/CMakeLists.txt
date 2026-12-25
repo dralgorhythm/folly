@@ -17,16 +17,14 @@ endif()
 set(DBOY_AUDIO_BLOCK 32 CACHE STRING "Audio block (I2S half-buffer) in frames")
 
 # A mailbox in RAM for tools/board_script.py (src/board/DebugHook.h): key events in, status and screen strips out, through the debug probe.
-option(DBOY_DEBUG_HOOK "Build the debug mailbox for tools/board_script.py" ON)
-# 21 KB of flash: PRISM, FM and COLOUR packed, and run from RAM_D2 and RAM_D3 (platform/d2_code.ld, d3_code.ld). The mailbox lies in RAM_D2, so the two exclude each other.
-option(DBOY_SOUND_IN_SRAM "Run three engine files from RAM_D2 and RAM_D3, without the debug mailbox (staged: waits for a card, docs/board_checks/sound-in-sram.md)" OFF)
-if(DBOY_SOUND_IN_SRAM)
-    set(DBOY_DEBUG_HOOK OFF)
-endif()
+option(DBOY_DEBUG_HOOK "Build the debug mailbox for tools/board_script.py, which needs a debug probe" OFF)
+# 21 KB of flash: PRISM, FM and COLOUR packed, and run from RAM_D2 and RAM_D3 (platform/d2_code.ld, d3_code.ld). The mailbox lies in RAM_D2, so a build with it has them in flash.
 if(DBOY_DEBUG_HOOK)
     set(DEBUG_HOOK_VALUE 1)
+    set(SOUND_IN_SRAM OFF)
 else()
     set(DEBUG_HOOK_VALUE 0)
+    set(SOUND_IN_SRAM ON)
 endif()
 
 # Optimisation level of the Release build. Global -O3 does not link: flash would fit (+63 KB, 58% -> 65%) but the ITCM list, sized at -O2, overflows by 7.5 KB (measured 2026-12-18).
@@ -324,7 +322,7 @@ endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "${_choice}" @ONLY)
 foreach(_ram d2 d3)
     set(_text "")
-    if(DBOY_SOUND_IN_SRAM)
+    if(SOUND_IN_SRAM)
         file(READ ${PLAT}/${_ram}_code.ld _text)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PLAT}/${_ram}_code.ld)
         target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SOUND_IN_SRAM=1)
