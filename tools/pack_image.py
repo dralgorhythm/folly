@@ -20,10 +20,9 @@ EARLY = r"^_GLOBAL__sub_I_|(IRQHandler|Fault_Handler|NMI_Handler|SysTick_Handler
 BEFORE = r"^_GLOBAL__sub_I_|^(Reset|\w+Fault|NMI|SVC|DebugMon|PendSV|SysTick)_Handler$|^Error_Handler$"   # what else runs, or can, while ITCM is still empty
 UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
-NEARLY_FULL = 32768  # bytes left of PACKED_BYTES: every new text goes there, and past its end nothing links
+NEARLY_FULL = 8192   # bytes left of PACKED_BYTES: every new text goes there, and past its end nothing links
 SDRAM_END, STEP, MPU_RNR, MPU_RBAR, MPU_RASR = 0xC1000000, 16384, 0xE000ED98, 0xE000ED9C, 0xE000EDA0
 ORDINARY = 0x130B       # the upper half of MPU_RASR for the heap's memory (memory/Mpu.cpp, region 4): read and written, never run, cached, written back
-GIVEN_MOST = 8          # steps (memory/Packed.h, kGivenSteps)
 STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 140 M. Not seconds: a busy machine is slow, not stuck
 HELD_MOST = 2400     # bytes of packed code one AudioHold may run: at a cold cache 75 lines of 32 B, 130 cycles each from SDRAM and 60 from flash
                      # (tools/board_cost.py), so the audio waits 10 us longer than it did in flash, 1.4% of a block. What holds it for every frame
@@ -358,7 +357,7 @@ def check(elf):
     used, room = at["_epacked"] - at["_siitcm"], at["PACKED_BYTES"]
     print(f"packed: {used} B of the {room} B kept for it in SDRAM ({used / room:.0%})")
     if room - used < NEARLY_FULL:
-        print(f"::warning::What is unpacked to SDRAM has {room - used} B left in its part: give it the next eighth (PACKED_BYTES in firmware/CMakeLists.txt) before it stops linking. The samples pay")
+        print(f"::warning::What is unpacked to SDRAM has {room - used} B left in its part: give it another 16 KB (PACKED_BYTES in firmware/CMakeLists.txt, and the samples' room in docs/LEDGER.md, who pay) before it stops linking")
     early = itcm_early(elf)
     for way in early:
         print("FAIL a function in ITCM, or what starts a transfer whose callback runs there, can be called before the code is there (memory::unpack() copies it): " + " -> ".join(n[:60] for n in way))
@@ -406,7 +405,7 @@ def check(elf):
         return int(ci)
     got, ran, regions = unpacked(elf)
     starts = SDRAM_END - at["PACKED_BYTES"]
-    runs = min(at["_spacked"] & -STEP, starts + GIVEN_MOST * STEP)   # (what stands before _spacked was only copied on: the heap has it, in whole steps)
+    runs = at["_spacked"] & -STEP   # (what stands before _spacked was only copied on: the heap has it, in whole steps)
     shut, odd = mapped(regions)
     if got and (at["_siitcm"] != starts or shut != list(range(runs, SDRAM_END, STEP)) or odd):
         print(f"FAIL the packed part is {starts:#x} to {SDRAM_END:#x}, all of it from {runs:#x} on is run and read, and what the memory protection unit keeps from being written is "

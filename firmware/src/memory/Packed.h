@@ -18,7 +18,7 @@ void unpack();
 
 // The start of the packed part is what unpack() copied to ITCM and the internal RAMs: nothing reads it again, so the heap ends behind it and not before it.
 // In whole steps, because the memory protection unit lets the heap write there (mpuSealPacked).
-constexpr size_t kGivenStep = 16 * 1024, kGivenSteps = 8;   // (at most)
+constexpr size_t kGivenStep = 16 * 1024;
 size_t packedGiven();   // bytes
 
 }  // namespace memory
