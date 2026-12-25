@@ -59,6 +59,10 @@ void allKits() {
 
 static bool lineInOn = false;
 
+#if DBOY_BOARD_SESSION
+LongestHold longestHold;
+#endif
+
 class BoardServices : public app::Services {
    public:
     [[gnu::section(".text_hold")]]   // (not .text.*: the rest of this file is packed, and this stays in flash)
@@ -66,8 +70,17 @@ class BoardServices : public app::Services {
         if (hold) {
             const uint32_t was = __get_PRIMASK();
             __disable_irq();
-            if (holdDepth_++ == 0) holdPrimask_ = was;
+            if (holdDepth_++ == 0) {
+                holdPrimask_ = was;
+#if DBOY_BOARD_SESSION
+                holdSince_ = DWT->CYCCNT;
+#endif
+            }
         } else if (holdDepth_ > 0 && --holdDepth_ == 0) {
+#if DBOY_BOARD_SESSION
+            if (const uint32_t took = DWT->CYCCNT - holdSince_; took > longestHold.cycles) longestHold = {took, app::gHeldFrom};
+            app::gHeldFrom = nullptr;
+#endif
             __set_PRIMASK(holdPrimask_);
         }
     }
@@ -331,6 +344,9 @@ class BoardServices : public app::Services {
     }
     uint32_t seed_ = 0x2545F491u;
     uint32_t holdDepth_ = 0, holdPrimask_ = 0;   // holdAudio: how deep, and PRIMASK as the outermost hold found it
+#if DBOY_BOARD_SESSION
+    uint32_t holdSince_ = 0;
+#endif
 };
 static BoardServices services;
 app::Services& boardServices() { return services; }
