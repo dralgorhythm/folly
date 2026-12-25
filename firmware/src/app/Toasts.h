@@ -423,6 +423,9 @@
     X(ExportFailed, "EXPORT FAILED") \
     X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING " DELETES A SONG") \
     X(ClearWorksBeside, GLYPH_RING " WORKS ON THE PAGES BESIDE: " GLYPH_RIGHT) \
+    X(OnePage, "ONE PAGE HERE")                             \
+    X(NoWholeMix, "@ HAS NO WHOLE MIX")                     \
+    X(StepNoWholeMix, "A STEP HAS NO WHOLE MIX")            \
     X(NoPageBeside, "MAIN AND WIDTH HAVE NO PAGE")          \
     X(NoCardOnKey, "KEY # IS EMPTY")
 

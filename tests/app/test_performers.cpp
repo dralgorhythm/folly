@@ -322,8 +322,8 @@ void stepsKeepTheirOwn() {
     Rig r;
     dealDemo(*r.pj);
     r.tp.pat = cap::kGrounds > 3 ? 3 : 0;   // count-ok: Ground 4
-    r.key(Key::Mixer);
-    for (int i = 0; i < MixPages::Pump; ++i) r.key(Key::Right);
+    r.shiftKey(Key::Mixer);
+    r.key(Key::Left);   // round to PUMP
     r.ui->turn(3, 5);
     ok(r.ui->toast() && !strcmp(r.ui->toast(), "16 STEPS HOLD DUCK DEPTH"), std::string("DUCK DEPTH says who holds it: ") + (r.ui->toast() ? r.ui->toast() : ""));
     r.ui->turn(1, 5);

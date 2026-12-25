@@ -47,10 +47,10 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
 }
 
 /* where a key stands on the instrument, for the folded plate with all its keys out: the row, and the column with the two blocks side by side */
-.online #plate.open :is([data-key=STOP],[data-key=PLAY],[data-key=REC],[data-key=PROJECTS],[data-key=SOUNDS],[data-key=MIX]){--r:0}
+.online #plate.open :is([data-key=STOP],[data-key=PLAY],[data-key=REC],[data-key=PROJECTS],[data-key=SOUNDS],[data-key=DECK]){--r:0}
 .online #plate.open :is([data-key=ADD],[data-key=UP],[data-key=CLEAR],[data-key=WORLD],[data-key=SOURCE],[data-key=STEP]){--r:1}
 .online #plate.open :is([data-key=LEFT],[data-key=OK],[data-key=RIGHT],[data-key=EXCITE],[data-key=BODY],[data-key=COLOUR]){--r:2}
-.online #plate.open :is([data-key=COPY],[data-key=DOWN],[data-key=PASTE],[data-key=MOD],[data-key=FX],[data-key=DECK]){--r:3}
+.online #plate.open :is([data-key=COPY],[data-key=DOWN],[data-key=PASTE],[data-key=MOD],[data-key=FX],[data-key=MIX]){--r:3}
 .online #plate.open :is([data-key=MUTE],[data-key=FILL],[data-key=TEMP],[data-key=HOME],[data-key=INFO],[data-key=UNDO]){--r:4}
 .online #plate.open :is([data-key=STOP],[data-key=ADD],[data-key=LEFT],[data-key=COPY],[data-key=MUTE]){--c:0}
 .online #plate.open :is([data-key=PLAY],[data-key=UP],[data-key=OK],[data-key=DOWN],[data-key=FILL]){--c:1}

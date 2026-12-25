@@ -23,6 +23,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | BODY | FILTER 2 | PRISM | CUTOFF · RESO · ENV · BALANCE | TYPE · ROUTE · KEY TRACK · ENV>TIMBRE |
 | COLOUR | COLOUR | PRISM | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | COLOUR | GRIT | PRISM | BITS · RATE · COMPAND · CLIP | DRIFT · WOW · LOOP ERR · GRIT MIX |
+| WHOLE MIX | FILTER | any | FILTER · RESO · — · — | DRIVE · BITS · RATE · — |
 | MOD | MOVERS | any | TO FILTER · TO PITCH · TO PAN · TO REVERB | RATE · RATE · FOLLOW · FOLLOW |
 | MOD | ONE MOVER | any | TO · DEPTH · RATE · SOURCE | SKEW · PHASE · *FADE* · START |
 | FX | EMPTY | any | EFFECT · *MODEL* · *PRESET* · PLACE | — · — · — · — |
@@ -36,14 +37,14 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | RESONATOR | any | NOTE · CHORD · RING · TONE | WIDTH · — · LOW CUT · WET |
 | FX | BAD LINE | any | LOSS · REPEAT · PIECE · TOGETHER | SWIRL · TONE · LUCK · WET |
 | FX | ICE | any | DISTANCE · BEND · ECHO · SHORE | WIDTH · KEEP LOW · — · WET |
+| WHOLE MIX | EFFECT A | any | TIME · FEEDBACK · TONE · SPREAD | MOD · SMEAR · LOW CUT · DELAY 1 |
+| WHOLE MIX | EFFECT B | any | SIZE · DECAY · DAMP · PRE-DLY | MOD · DIFFUSION · LOW CUT · REVERB 1 |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |
-| MIX | FILTER | any | FILTER · RESO · — · — | DRIVE · BITS · RATE · — |
-| MIX | EQ | any | LOW 1 · MID 1 · HIGH 1 · — | LOW · MID · HIGH · — |
-| MIX | COMP | any | THRESH · RATIO · ATTACK · RELEASE | LOW CUT · MAKE-UP · — · COMP |
-| MIX | PUMP | any | PUSHED BY · LENGTH · FOLLOW · DEPTH | — · — · — · PUMP 1 |
-| MIX | EFFECT A | any | TIME · FEEDBACK · TONE · SPREAD | MOD · SMEAR · LOW CUT · DELAY 1 |
-| MIX | EFFECT B | any | SIZE · DECAY · DAMP · PRE-DLY | MOD · DIFFUSION · LOW CUT · REVERB 1 |
-| MIX | KNOBS HELD | any | FILTER · WIDTH · LOW · HIGH | COMP · LENGTH · INTO REVERB · MAIN |
+| MIX | EQ | any | LOW 1 · MID 1 · HIGH 1 · — | — · — · — · — |
+| WHOLE MIX | MIX | any | FILTER · WIDTH · LOW · HIGH | COMP · LENGTH · INTO REVERB · MAIN |
+| WHOLE MIX | EQ | any | LOW · MID · HIGH · — | — · — · — · — |
+| WHOLE MIX | COMP | any | THRESH · RATIO · ATTACK · RELEASE | LOW CUT · MAKE-UP · — · COMP |
+| WHOLE MIX | PUMP | any | PUSHED BY · LENGTH · FOLLOW · DEPTH | — · — · — · PUMP 1 |
 | SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE | SCROLL · SCROLL x3 · BRIGHT · LENGTH |
 | DECK | HAND | any | CARD 1 · SWING · ENERGY · MAIN | — · — · — · — |
 | DECK | SONG | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · BARS G1 · TEMPO G1 · ROUND |
