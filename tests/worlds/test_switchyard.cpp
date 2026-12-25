@@ -578,7 +578,7 @@ int main() {
     testGroove();
     const std::string here = __FILE__;
     testGoldens(here.substr(0, here.find_last_of('/') + 1) + "golden/switchyard_orders.golden");
-    testFace(here.substr(0, here.find_last_of('/') + 1) + "../../content/art/");
+    testFace(here.substr(0, here.find_last_of('/') + 1) + "../board/backdrops/");
     printf("switchyard: %s (%d bytes of state)\n", g_fail ? "FAIL" : "ok", (int)sizeof(State));
     return g_fail ? 1 : 0;
 }

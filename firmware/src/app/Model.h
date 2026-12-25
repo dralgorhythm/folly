@@ -28,7 +28,6 @@ namespace app {
 
 constexpr int kLanes = cap::kLanes;
 constexpr int kLocksPerStep = cap::kLocksPerStep;
-constexpr int kTrackerRows = 16;   // a page of the tracker
 
 // The limits of the project's numbers: one home for each, read by the knobs (app/Bindings.cpp), the file check (ProjectFile.cpp sanitize) and the
 // screens that turn them by hand, so a knob can never set what a load would clamp, or the reverse.
@@ -254,21 +253,15 @@ struct LaneHead {
 constexpr int kOwnRateAt = 2;   // count-ok: the bits a phrase's rate has
 constexpr uint8_t kRatesMask = (1u << kOwnRateAt) - 1u;
 static_assert(kPhraseRates <= kRatesMask + 1, "a rate fits its bits");
-#if DBOY_RIDE
-// RIDE, staged: the world slot whose order the lane reads its steps in, 1 .. cap::kWorldSlots, 0 none. In the two bits of `rates` above SPEED's, which
-// every file before it wrote as 0. (A build without it reads them as part of SPEED: docs/board_checks/ride.md says what has to be settled before it is on.)
+// RIDE: the world slot whose order the lane reads its steps in, 1 .. cap::kWorldSlots, 0 none. In the two bits of `rates` above SPEED's, which
+// every file before it wrote as 0. (A build from before it finds SPEED out of range in such a song and plays the lane straight; saved there, the song has forgotten who rode.)
 constexpr int kRideAt = 4;   // count-ok: the bits the two rates have
 inline uint8_t rideOf(const LaneHead& h) { return (uint8_t)(h.rates >> kRideAt & 3); }
 inline void setRide(LaneHead& h, int slot) { h.rates = (uint8_t)((h.rates & ((1u << kRideAt) - 1u)) | slot << kRideAt); }
 inline uint8_t stepRate(const LaneHead& h) { return (uint8_t)(h.rates >> kOwnRateAt & kRatesMask); }   // SPEED as it is set, whatever the lane plays now
 inline void setStepRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~(kRatesMask << kOwnRateAt)) | r << kOwnRateAt); }   // (a turn of SPEED leaves RIDE alone)
-#else
-inline void setStepRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & kRatesMask) | r << kOwnRateAt); }
-inline uint8_t stepRate(const LaneHead& h) { return (uint8_t)(h.rates >> kOwnRateAt); }   // SPEED as it is set, whatever the lane plays now
-#endif
 inline uint8_t phraseRate(const LaneHead& h) { return h.rates & kRatesMask; }
 inline uint8_t ownRate(const LaneHead& h) { return h.source <= SRC_EUCLID ? stepRate(h) : (uint8_t)PR_NORMAL; }   // SPEED as it is heard: a lane that plays its own steps
-#if DBOY_RIDE
 inline bool canRide(const LaneHead& h) {   // it reads steps of its own, or a phrase's, at the clock's pace: only then has a world's order a meaning
     return h.source <= SRC_EUCLID ? stepRate(h) == PR_NORMAL : h.source == SRC_PHRASE && phraseRate(h) == PR_NORMAL;
 }
@@ -282,7 +275,6 @@ inline uint32_t riddenPlace(uint32_t place, uint32_t away, uint32_t len) {
 // `away` as the sequencer read the slots' worlds for that line (Transport::rideAway). 0: as written. And where the lane is when that line is `place`
 uint32_t rideAsked(const LaneHead& h, uint32_t away);
 float riddenPlace(const LaneHead& h, float place, uint32_t away, int len);
-#endif
 inline void setRates(LaneHead& h, int both) { h.rates = (uint8_t)((h.rates & ~((1u << 2 * kOwnRateAt) - 1u)) | (unsigned)both); }   // SPEED and the phrase's in one, as a card keeps them (count-ok: two rates)
 inline void setPhraseRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~kRatesMask) | r); }
 

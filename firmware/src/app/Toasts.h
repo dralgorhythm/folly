@@ -7,8 +7,7 @@
 #include "app/Staged.h"
 #include "app/Toast.h"
 
-// STEP as a house's own (DBOY_HOUSE): in no list while the option is off
-#if DBOY_HOUSE
+// STEP as a house's own (gfx/pages/House.cpp)
 #define FOLLY_HOUSE_TOASTS(X) \
     X(StepsRemoved, "# STEPS REMOVED")                      \
     X(StepCopied, "STEP # COPIED")                          \
@@ -34,10 +33,6 @@
     X(LaneIsCopied, "A LANE IS COPIED: HOLD P, PRESS ITS KEY") \
     X(StepIsCopied, "A STEP IS COPIED: PASTE IT ON STEP") \
     X(RecOnNotes, "REC WRITES ON NOTES AND HOME: " GLYPH_STEP " GOES THERE")
-#else
-#define FOLLY_HOUSE_TOASTS(X)
-#define FOLLY_HOUSE_ERRORS(X)
-#endif
 
 // Every toast the panel says, in one table (design 11.2 rule 6 and 11.5, issue #418): a toast states what happened in at most four words
 // and 24 characters, and never teaches (how-to lives on the key map, design section 17); FOLLY_ERRORS below may. The static_asserts below are the length test, so
@@ -306,7 +301,6 @@
     X(CpuGaveUp, "CPU: @")                                  \
     X(CpuRestored, "RESTORED: @")                           \
     /* why a knob is greyed (Cell::why) */                  \
-    X(AlwaysInKey, "IN THE KEY ALREADY")                    \
     X(NeedsPitchOnKey, "NEEDS PITCH ON KEY")              \
     X(WorldLanesOnly, "FOR WORLD LANES")                    \
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
@@ -324,7 +318,6 @@
     X(NeedsMidiChannel, "NEEDS A MIDI CHANNEL")             \
     X(LineInOnly, "LINE IN ONLY")                           \
     X(WorldMovesChords, "A WORLD MOVES CHORDS")             \
-    X(NeedsScale, "NEEDS A SCALE")                          \
     X(SoundLacksIt, "THIS SOUND LACKS IT")                  \
     X(OnlyAWave, "WAVES ONLY")                              \
     X(FadeNeedsNote, "FADE NEEDS EACH NOTE")                \

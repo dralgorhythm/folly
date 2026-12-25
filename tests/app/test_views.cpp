@@ -126,6 +126,12 @@ int main() {
             if (!v.built) { ok(r.ui->mode() == Mode::Play && r.ui->toast(), at + ": not built, says so, stays home"); continue; }
             ok(r.ui->place() == v.place && r.ui->face() == 0, at + ": the key opens it on face one");
             const int n = r.ui->faces();
+            if (v.place == Place::Step) {   // the arrows are its steps: STEP itself goes between STEPS and NOTES, and HOME is HOME's key
+                r.key(v.key); ok(r.ui->place() == v.place && r.ui->face() == 1, at + ": the key again: NOTES");
+                r.key(v.key); ok(r.ui->place() == v.place && r.ui->face() == 0 && n == 2, at + ": and back to STEPS");
+                r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, at + ": HOME goes home");
+                continue;
+            }
             for (int f = 1; f < n; ++f) { r.key(Key::Right); ok(r.ui->place() == v.place && r.ui->face() == f, at + ": RIGHT to face " + std::to_string(f + 1)); }
             if (n > 1) { r.key(Key::Right); ok(r.ui->face() == 0, at + ": and round"); r.key(Key::Left); ok(r.ui->face() == n - 1, at + ": LEFT goes back round"); }
             r.key(v.key);

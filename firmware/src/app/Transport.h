@@ -119,9 +119,7 @@ struct Transport {
     volatile int32_t gstep = -1;       // steps since PLAY (swing alternates on it)
     volatile int16_t shownStep = -1;   // the step sounding now (the playhead)
     volatile uint8_t shownPass = 0;    // and which pass of its Ground it is in: 0 or 1, by turns (a lane at half time takes two, stepSounding)
-#if DBOY_RIDE
     volatile uint16_t rideAway = 0;    // what the lanes that ride a slot's world were asked on the line shown (Model.h rideAsked), a byte a slot. The audio interrupt's
-#endif
     // What each world slot runs, as runsWorld() says it: another World chosen, it goes on until the bar line. The audio interrupt's
     volatile uint32_t worldRuns[cap::kWorldSlots] = {};
     static constexpr uint32_t runsWorld(int ground, core::UnitId type) { return (uint32_t)(ground + 1) << 16 | type; }   // (0: nothing yet)

@@ -1,4 +1,4 @@
-// SWITCHYARD on its page (staged, DBOY_RIDE): the depot over the panel's own sequencer, lanes riding it. Its rules are tests/worlds/test_switchyard.cpp's.
+// SWITCHYARD on its page (#1612): the depot over the panel's own sequencer, lanes riding it. Its rules are tests/worlds/test_switchyard.cpp's.
 //   ctest --test-dir tests/build -R yard          yard_test DIR writes what it looked at there
 #include <stdarg.h>
 
@@ -25,26 +25,10 @@ __attribute__((format(printf, 2, 3))) void ok(bool is, const char* what, ...) {
     va_end(a);
 }
 
-const gfx::BackdropShelf& withDepot() {   // the card's pictures and the depot's two (content/art, until the option is on)
-    static gfx::BackdropShelf shelf = testBackdrops();
-    static std::vector<uint8_t> bytes[2];
-    static bool loaded = false;
-    if (loaded) return shelf;
-    loaded = true;
-    const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../../content/art/";
-    for (int cast = 0; cast < 2; ++cast) {
-        std::ifstream f(dir + (cast ? "switchyard_cast.nbd" : "switchyard.nbd"), std::ios::binary);
-        bytes[cast].assign(std::istreambuf_iterator<char>(f), {});
-        ok(shelf.count < cap::kBackdrops && gfx::Backdrop::parse(bytes[cast].data(), bytes[cast].size(), shelf.bd[shelf.count]), "a stored picture");
-        shelf.world[shelf.count++] = (core::UnitId)(core::unit::Switchyard + cast * gfx::kCast);
-    }
-    return shelf;
-}
-
 // The demo with the depot in slot A and its drums aboard, on the WORLD page
 std::unique_ptr<Rig> opened(int preset) {
     auto r = std::make_unique<Rig>();
-    views::setBackdrops(&withDepot());
+    views::setBackdrops(&testBackdrops());
     makeDemo(*r->pj);
     Ground& g = r->pj->grounds[0];
     WorldSetup& w = g.worlds[0];
@@ -159,7 +143,7 @@ enum : uint32_t { kKick = 1u, kSnare = 2u, kHats = 4u, kBass = 8u, kLeft = 16u, 
 
 std::unique_ptr<Rig> chosen() {   // a Ground with drums, a bass, a lane the last world played and a drum lane at half SPEED, and the depot picked by its knob
     auto r = std::make_unique<Rig>();
-    views::setBackdrops(&withDepot());
+    views::setBackdrops(&testBackdrops());
     Ground& g = r->pj->grounds[0];
     const Role role[] = {Role::Kick, Role::Snare, Role::Hat, Role::Bass, Role::Perc, Role::Perc};
     for (int li = 0; li < kLanes; ++li) {
@@ -340,7 +324,7 @@ constexpr const char* kSays = "WHAT THE WORLD SAYS";
 
 std::unique_ptr<Rig> yours(uint8_t cut = 80) {   // every lane has every step, the even ones ride; nobody swaps by himself
     auto r = riding(32);
-    views::setBackdrops(&withDepot());
+    views::setBackdrops(&testBackdrops());
     const uint8_t knobs[] = {0, 0, cut, 127};   // CUT 1/16
     memcpy(r->pj->grounds[0].worlds[0].knobs, knobs, sizeof knobs);
     r->key(Key::Osc1);
@@ -463,7 +447,7 @@ void loopOnItsPage() {
         r->ui->frame(u);
         const uint32_t a = u.tp.rideAway & 0xffu;
         int lo = gfx::kWidth, hi = -1;
-        const int row = gfx::page::kMainTop + 34 + 290 - 6;   // the ball's middle (gfx/pages/Slices.cpp)
+        const int row = gfx::page::kMainTop + 81 + 207 - 6;   // the ball's middle (gfx/pages/Slices.cpp)
         const auto lit = [&](int x) { return now[(size_t)row * gfx::kWidth + x] == kBall; };
         for (int x = 1; x < gfx::kWidth - 1; ++x) if (lit(x - 1) && lit(x) && lit(x + 1)) { lo = std::min(lo, x); hi = std::max(hi, x); }   // (a cut's line is thinner)
         const int g = u.tp.gstep, step = (g - g % 32 + (g % 32 + (int)(a & 31)) % 32) % steps;   // count-ok: two bars of steps

@@ -105,7 +105,6 @@ class Panel {
     bool isSamplerPart(int s) const { return pj_.sounds[s].engine == core::unit::Sampler; }
     static constexpr int kLenMax = cap::kMaxSteps;   // LENGTH's top: all a lane holds
     int curLaneIndex() const;          // the lane whose sampler pages are edited (the selected one: it owns the sound)
-    int trackerRows() const;           // the longest lane on show
     bool laneHasContent(int ln) const; // something plays it (lanePlaysOn), or it has a tapped step: on the Ground on show
     void switchEngine(int ln, bool sampler);   // lane ln's sound to PRISM or the sampler, at its start (its engine locks go)
     // Lane ln (the Ground on show) plays phrase `ph` from its next bar line: kept in the project's table (keepPhrase), LENGTH the phrase's (up to

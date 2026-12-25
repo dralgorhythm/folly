@@ -164,7 +164,7 @@ async function startPage() {
   for (const w of ["ten lanes", "worlds", "starters", "stems", "manual", "first release", "no warranty", "based on Nemesis by Ulf Sandfrost", "open source"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
   ok(!/(cannot|can't|never|won't) (be )?(corrupt|damage|lose)/i.test(body), "start: makes no promise about cards");
   const facts = JSON.parse(fs.readFileSync(path.join(root, "web/manual/facts.json"), "utf8"));
-  ok(await count("#worlds .leaf:not(.open)") === facts.worlds.filter((w) => w.channels.length).length, "start: every world has its page");
+  ok(await count("#worlds .leaf:not(.open)") === facts.worlds.filter((w) => w.knobs.every(Boolean)).length, "start: every world has its page");
   const broken = await ev(`Promise.all([...document.querySelectorAll("img"), ...[...document.querySelectorAll("video[poster]")].map((v) => Object.assign(new Image(), { src: v.poster }))].map((i) => { i.loading = "eager"; return i.decode().then(() => null, () => i.src); })).then((r) => r.filter(Boolean))`);
   ok(broken.length === 0, "start: every picture loads: " + broken.join(" "));
   ok(await ev(`[...document.querySelectorAll("video")].every((v) => (v.paused || v.muted) && !v.autoplay)`), "start: nothing sounds until it is asked to");
@@ -237,7 +237,7 @@ async function onlinePage() {
   await knobStops();
   await knobLists();
   await panelWiring();
-  await trackerKeys();
+  await stepKeys();
   ok(await ev(`(() => { const c = document.querySelector("#screen").getContext("2d").getImageData(0, 0, 960, 540).data; const seen = new Set(); for (let i = 0; i < c.length; i += 4000) seen.add(c[i]); return seen.size > 3; })()`), "online: the firmware's screen is drawn");
   ok(problems.length === 0, "online: still clean after playing: " + problems.join(" | "));
   await click("#more");
@@ -357,70 +357,24 @@ async function arrival() {
   });
 }
 
-// The tracker from a computer keyboard, with real key events: OK held with the arrows, which one pointer cannot do, and the piano
-async function trackerKeys() {
-  const key = (type, k, code, vk) => call("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk });
-  const tap = async (k, code, vk) => { await key("keyDown", k, code, vk); await key("keyUp", k, code, vk); await sleep(60); };
-  const letter = (c) => tap(c, "Key" + c.toUpperCase(), c.toUpperCase().charCodeAt(0));
-  const st = (i) => ev(`window.__st[${i}]`);
-  const ROW = WS.row, POPOVER = WS.popover, NOTE = WS.note, VIEW = WS.stepView, CURSOR = WS.cursor, STEPS = WS.steps, LANE = WS.lane;
+// STEP from a computer keyboard: the arrows go along its steps, and its key goes from STEPS to NOTES and back
+async function stepKeys() {
+  const key = async (k, code, vk) => { for (const type of ["keyDown", "keyUp"]) await call("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk }); };
   await click('[data-key="HOME"]');
   await click('[data-key="LAYER 3"]');
   await click('[data-key="STEP"]');
-  await key("keyDown", "ArrowRight", "ArrowRight", 39); await key("keyUp", "ArrowRight", "ArrowRight", 39);
-  await until(`window.__st[${VIEW}] === 2`, 3000, "the right arrow to reach the tracker, STEP's second face");
-  await key("keyDown", "ArrowDown", "ArrowDown", 40); await key("keyUp", "ArrowDown", "ArrowDown", 40);
-  await until(`window.__st[${ROW}] === 1`, 3000, "the down arrow to move the row");
-  ok(await st(LANE) === 2, "tracker: the arrow moved a row, not a lane");
-  await key("keyDown", "Shift", "ShiftLeft", 16);
-  await key("keyDown", "ArrowRight", "ArrowRight", 39); await key("keyUp", "ArrowRight", "ArrowRight", 39);
-  await key("keyUp", "Shift", "ShiftLeft", 16);
-  await until(`window.__st[${LANE}] === 3`, 3000, "SHIFT and the right arrow to move a lane");
-  await key("keyDown", "Enter", "Enter", 13);
-  await sleep(120);
-  ok(!(await st(POPOVER)), "tracker: OK does nothing until it comes up");
-  await key("keyDown", "ArrowUp", "ArrowUp", 38); await key("keyUp", "ArrowUp", "ArrowUp", 38);
-  await key("keyDown", "ArrowRight", "ArrowRight", 39); await key("keyUp", "ArrowRight", "ArrowRight", 39);
-  await key("keyUp", "Enter", "Enter", 13);
-  await until(`window.__st[${NOTE}] === 13`, 3000, "Enter held with the arrows to move the note an octave and a semitone: " + await st(NOTE));
-  ok(await st(POPOVER) === 1, "tracker: the popover is open, and Enter coming up has not closed it");
-  ok(await st(ROW) === 1 && await st(LANE) === 3, "tracker: and the cursor has stayed");
-  // the piano: a key is a note and a row down. Lane 4's root is C, so A is its root, and F five semitones on
-  await letter("a");
-  await until(`window.__st[${ROW}] === 2`, 3000, "a piano key to go down a row");
-  await sleep(120);
-  await key("keyDown", "ArrowUp", "ArrowUp", 38); await key("keyUp", "ArrowUp", "ArrowUp", 38);
-  await until(`window.__st[${ROW}] === 1 && window.__st[${NOTE}] === 0`, 3000, "A to write the root note");
-  await letter("f");
-  await until(`window.__st[${ROW}] === 2`, 3000, "and go down again");
-  await key("keyDown", "ArrowUp", "ArrowUp", 38); await key("keyUp", "ArrowUp", "ArrowUp", 38);
-  await until(`window.__st[${ROW}] === 1 && window.__st[${NOTE}] === 5`, 3000, "F to write the note five semitones up");
-  await letter("x");
-  await letter("g");
-  await key("keyDown", "ArrowUp", "ArrowUp", 38); await key("keyUp", "ArrowUp", "ArrowUp", 38);
-  await until(`window.__st[${ROW}] === 1 && window.__st[${NOTE}] === 19`, 3000, "X an octave up, G a fifth over it");
-  await letter("x"); await letter("x");
-  await letter("k");
-  await sleep(150);
-  ok(/two octaves/.test(await text("#panelHint")) && await st(ROW) === 1, "tracker: a note out of a step's range says so and stays: " + await text("#panelHint"));
-  await letter("z"); await letter("z");
-  await letter("z"); await letter("z");
-  // a piano key held down repeats: one note, and it must not fall through to the panel key under the letter
-  const rowNow = await st(ROW);
-  await call("Input.dispatchKeyEvent", { type: "keyDown", key: "s", code: "KeyS", windowsVirtualKeyCode: 83 });
-  for (let i = 0; i < 3; ++i) await call("Input.dispatchKeyEvent", { type: "keyDown", key: "s", code: "KeyS", windowsVirtualKeyCode: 83, autoRepeat: true });
-  await call("Input.dispatchKeyEvent", { type: "keyUp", key: "s", code: "KeyS", windowsVirtualKeyCode: 83 });
-  await until(`window.__st[${ROW}] === ${rowNow + 1}`, 3000, "one row for one held key");
+  await until(`window.__st[${WS.mode}] === 1`, 3000, "STEP to open");
+  const lane = await ev(`window.__st[${WS.lane}]`);
+  await key("ArrowRight", "ArrowRight", 39);
   await sleep(200);
-  ok(await st(VIEW) === 2 && await st(ROW) === rowNow + 1, "tracker: a held S is one note, and stays in the view (it is STEP elsewhere)");
-  await key("keyDown", "ArrowUp", "ArrowUp", 38); await key("keyUp", "ArrowUp", "ArrowUp", 38);
-  await until(`window.__st[${ROW}] === ${rowNow}`, 3000, "the row back");
-  // an empty step takes a typed note, and the letters are the panel's again outside the view
-  const steps = await st(STEPS), cursor = await st(CURSOR);
-  ok(!!((steps >>> cursor) & 1), "tracker: the step typed on is on");
-  await key("keyDown", "l", "KeyL", 76); await key("keyUp", "l", "KeyL", 76);
+  ok(await ev(`window.__st[${WS.lane}]`) === lane && await ev(`window.__st[${WS.stepView}]`) === 0, "STEP: an arrow goes along the steps, not to another lane or page");
+  await key("s", "KeyS", 83);
+  await until(`window.__st[${WS.stepView}] === 1`, 3000, "S on STEP to open its NOTES");
+  await key("s", "KeyS", 83);
+  await until(`window.__st[${WS.stepView}] === 0`, 3000, "and STEPS again");
+  await key("l", "KeyL", 76);
   await until(`window.__st[${WS.mode}] === 0`, 3000, "L to leave");
-  ok(problems.length === 0, "tracker keys: the console is clean: " + problems.join(" | "));
+  ok(problems.length === 0, "STEP's keys: the console is clean: " + problems.join(" | "));
 }
 
 // EXPORT in the browser: the panel's own keys, and what comes out of them
@@ -521,7 +475,7 @@ async function manualPage() {
   ok(t.indexOf("no warranty") < t.toLowerCase().indexOf("installing on windows"), "manual: the disclaimer comes before the steps");
   await wide("manual, wide");
   await shot("manual_top");
-  await ev(`document.documentElement.style.scrollBehavior = "auto"; document.querySelector("#tracker").scrollIntoView(); 1`);
+  await ev(`document.documentElement.style.scrollBehavior = "auto"; document.querySelector("#step").scrollIntoView(); 1`);
   await sleep(300);
   await shot("manual_chapter");
   await viewport(390, 844, true);

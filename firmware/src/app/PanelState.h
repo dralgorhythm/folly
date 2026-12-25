@@ -68,8 +68,7 @@ struct PanelState {
         uint32_t at = 0;
         bool note = false;      // the key wrote a note there (a KEY or CHORD lane): let go, the cursor stays on it and the next key writes past it (Wrote)
         uint8_t steps = 1;      // how many steps the arrows made it, while held
-        bool tracker = false;   // on the tracker `i` is a lane, and it holds one cell
-        void start(int key, int step, uint32_t now, bool tr = false) { *this = Hold{}; on = true; i = key; idx = step; at = now; tracker = tr; }
+        void start(int key, int step, uint32_t now) { *this = Hold{}; on = true; i = key; idx = step; at = now; }
         void off() { on = false; }
         void markEdited() { edited = true; }   // a turn while held edited the step: the release does not tap it
         void markLong() { lng = true; }        // held past the long-press time
