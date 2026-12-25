@@ -4,6 +4,7 @@
 
 #include "core/Cold.h"
 #include "fx/FxAmp.h"
+#include "fx/lane/LaneChain.h"
 #include "lean/LeanDsp.h"
 
 #ifdef __FAST_MATH__
