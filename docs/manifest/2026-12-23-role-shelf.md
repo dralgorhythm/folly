@@ -1,1 +1,0 @@
-| 2026-12-23 | ROLE on SOUNDS never leads to an empty shelf | `browse-no-lead`: the CATEGORY knob says ALL, was the folder | On a sampler lane CATEGORY stands at ALL where its folder has no sample of the role, and comes back; the picture is a role the whole card has none of | Issue 1437 |

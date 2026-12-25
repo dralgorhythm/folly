@@ -1,1 +1,0 @@
-| 2026-12-24 | STEP as a house, the controls (#1690) | Screens: HOUSE demo 42 to 43 tiles (staged, off) | While the page follows the music the step under the hand goes along with it, so a knob's cell is drawn as each note sounds. The terms are a mean of 24 or less and no frame over 61; it is 18 and 43 | Issue 1690 |

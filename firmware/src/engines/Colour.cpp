@@ -45,7 +45,7 @@ __attribute__((optimize("Os"))) float driveCut(int drive, int loud) {   // (a tu
     if (drive <= 0) return 1.0f;
     if (loud > 0) {
         // The clipped signal's level is a soft knee in its own: 1.5 g under it, a ceiling over it. kKnee is fitted to 552 sounds (every preset,
-        // Starter lane and demo lane, 10 places of the knob each; docs/manifest/2026-12-22-drive-by-loudness.md).
+        // Starter lane and demo lane, 10 places of the knob each).
         constexpr float kKnee = 0.8f, kLog2TenOver10 = 0.33219281f;
         const float g = driveGain(drive), mix = driveMix(drive), x2 = g * g * lean::fastExp2(-kLog2TenOver10 * (float)loud) * (1.0f / (kKnee * kKnee));
         return 1.0f / (1.0f - mix + mix * kClipGain * g / sqrtf(1.0f + x2));
