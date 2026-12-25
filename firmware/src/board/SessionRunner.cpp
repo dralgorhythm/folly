@@ -14,6 +14,7 @@
 #include "board/Device.h"
 #include "board/Diag.h"
 #include "board/Input.h"
+#include "board/PassLog.h"
 #include "board/SampleFeed.h"
 #include "board/Recovery.h"
 #include "board/Session.h"
@@ -161,6 +162,7 @@ static void partOpens(uint32_t now) {
     audioEngine.late.gapMax = 0;
 #if DBOY_BOARD_SESSION
     board::longestHold = {};
+    board::passLog.worst = {};
 #endif
 #if DBOY_AUDIO_AHEAD
     audioEngine.behindMax = 0;
@@ -177,12 +179,15 @@ static void partOpens(uint32_t now) {
     gS->viewLate = audioEngine.late.count;
     lcd.resetSplit();
 }
+#if DBOY_BOARD_SESSION
+static const char* pageName(int place) { return place < (int)app::Place::Count ? app::viewOf((app::Place)place).name : "SAVE"; }
+#endif
 // ... and is over: its line goes to the card at once, so a part that hangs leaves those before it
 static void partLine(uint32_t now) {
     const perf::BlockStats& a = audioEngine.stats;
     const uint32_t budget = audioEngine.budgetCycles(), blocks = a.count - gS->partBlocks;
     const uint32_t most = (uint32_t)((uint64_t)a.max * 1000u / budget), avg = blocks ? (uint32_t)((a.sum - gS->partSum) * 1000u / blocks / budget) : 0;
-    char what[40], t[540];
+    char what[40], t[700];
     snprintf(what, sizeof(what), "part %s:", gS->parts.name());
     int n = splitLine(t, sizeof(t), what);
     n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d rung_avg_x10=%lu",
@@ -197,12 +202,17 @@ static void partLine(uint32_t now) {
 #if DBOY_BOARD_SESSION   // the longest the audio was held, and the code after the call that held it: addr2line on the build's ELF names it
     if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, " hold_us_max=%lu hold_from=%08lx", (unsigned long)(board::longestHold.cycles / (SystemCoreClock / 1000000u)),
                                           (unsigned long)(uintptr_t)board::longestHold.from);
+    if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, " pass_ms_max=%lu pass_in=%s:%lu pass_page=%s>%s pass_after=%d", (unsigned long)board::passLog.worst.ms, board::passLog.worst.piece,
+                                          (unsigned long)board::passLog.worst.pieceMs, pageName(board::passLog.worst.from), pageName(board::passLog.worst.to), board::passLog.worst.control);
 #endif
     if (gRun->parts == SessionParts::Slots && blocks && (size_t)n < sizeof(t))   // the cost model's unit x100 (a plain voice), any amp of the scene's with it: the first part says how much that is
         n += snprintf(t + n, sizeof(t) - n, " slots_units_x100=%lu", (unsigned long)((instrument.effects().cycles().amp - gS->partSlots) * 100u / blocks / ((uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE)));
     if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, "\r\n");
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
     gS->passFrom = 0;   // (this line's own write to the card is nobody's wait)
+#if DBOY_BOARD_SESSION
+    board::passLog.leaveOut();
+#endif
 }
 
 // #1239: what each lane's three slots hold in this part, as a song would hold them
@@ -514,7 +524,10 @@ void sessionLoaded(const CrashRecord& crash, Card::Work work) {
     for (const app::Sound& s : project->sounds) n += snprintf(t + n, sizeof(t) - n, "%d ", (int)s.colour[engines::colour::LEVEL]);
     n += snprintf(t + n, sizeof(t) - n, "\r\n");
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
-    n = snprintf(t, sizeof(t), "build card=\"%s\" staged=%s\r\n", board::kCardBuild, DBOY_STAGED);   // which of a card's builds plays, whatever NEMRUN.TXT says
+    // which of a card's builds plays, whatever NEMRUN.TXT says; and the chip's option bytes, only read: rdp aa is level 0, cc level 2, any other level 1, and a 0 bit in wpsn a
+    // sector that can't be written
+    n = snprintf(t, sizeof(t), "build card=\"%s\" staged=%s optsr=0x%08lx rdp=%02lx wpsn=0x%08lx\r\n", board::kCardBuild, DBOY_STAGED, (unsigned long)FLASH->OPTSR_CUR,
+                 (unsigned long)((FLASH->OPTSR_CUR & FLASH_OPTSR_RDP_Msk) >> FLASH_OPTSR_RDP_Pos), (unsigned long)FLASH->WPSN_CUR1);
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
 }
 
