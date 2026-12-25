@@ -573,7 +573,7 @@ struct Player {
             if (sh) lift(Key::Shift);
             if (ui->asking()) { run(300); tap(Key::Ok); }
             const HeapOpen own;
-            for (int s = 0; s < kCardSlots; ++s) if (sv.card[s] != was[s] && !sv.card[s].empty()) savedPlays(s);
+            for (int s = 0; sh && s < kCardSlots; ++s) if (sv.card[s] != was[s] && !sv.card[s].empty()) savedPlays(s);   // (a load fills one too, with the song that left)
         }
         else if (kind < 100) run(2500);
         else if (kind < 106) {   // TEMP: knobs turned in one hold, sent home, kept as a card of its own or left to MORPH's pedal
