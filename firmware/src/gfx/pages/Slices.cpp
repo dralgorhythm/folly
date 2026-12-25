@@ -108,7 +108,7 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         const auto place = [&](int i) { return i >= count ? kLeft + kWide : kLeft + (soon ? i * kWide / grid : onGrid((float)m.s[i].start / (float)n * kWide)); };
         const int x = place(k);
         const bool on = edit && k == held;
-        cv.fill(x - (on ? kStep : 0), kTopY, on ? 2 * kStep : kStep, kTall, !soon && m.s[k].flags & SLICE_MUTED ? kMutedC : kCut, on ? 255 : off ? 45 : 90);
+        cv.fill(x, kTopY, on ? 2 * kStep : kStep, kTall, !soon && m.s[k].flags & SLICE_MUTED ? kMutedC : kCut, on ? 255 : off ? 45 : 90);
         Str<8> no;
         no.num(k + 1);
         if (on || (!off && count <= 16 && x + 6 + Canvas::measure(F::kDisplay600_16, no.c_str()) <= place(k + 1))) {   // (a slice too thin for its number has none)

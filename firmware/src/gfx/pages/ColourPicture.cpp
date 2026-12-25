@@ -78,7 +78,7 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
         const int at = clampi(nearest((acrossOf(s.hz) + thrown / kOctavesShown) * (float)kWidth), 14, kWidth - 15), r = 9 + nearest(7.0f * struck);
         cv.fill(at - r, ys[at] - r, 2 * r, 2 * r, kWhite, 255, r);
     }
-    if (wait && f.active >= 1 && f.active <= 3) says(cv, "TURN FILTER TO HEAR RESO AND ENV");
+    if (wait && f.active > 0 && f.active < 4) says(cv, "TURN FILTER TO HEAR RESO AND ENV");
 }
 
 // The sampler's GRIT: the same surface, worn. What went in is the thin line where the two differ.
