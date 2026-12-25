@@ -45,6 +45,10 @@ enum class Key : uint8_t {
     Spare, Count
 };
 
+#if DBOY_BOARD_SESSION   // a card's log names what was pressed last before its longest pass (board/PassLog.h): a Key, or 100 and the knob
+inline int gLastControl = -1;
+#endif
+
 constexpr int kNoSlot = -128;   // Beside::slot (app/Undo.h): what is in memory was not loaded from anywhere
 
 struct PanelState {
