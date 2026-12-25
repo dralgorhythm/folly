@@ -1552,7 +1552,7 @@ static void testKeptOfOneMoment() {
         {"a take", [](Rig& r) { tapKey(r, Key::Rec); r.to(r.tp.gstep + 2); change(r); r.to(r.tp.gstep + 2); change(r); tapKey(r, Key::Rec); }},
         {"another song", [](Rig& r) { r.load(3); }},
         {"a changed song left, and UNDO", [](Rig& r) { change(r); r.load(3); lands(r); tapKey(r, Key::SongK); lands(r); }},
-        {"a save", [](Rig& r) { tapKey(r, Key::File); r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift); }},
+        {"a change and a save", [](Rig& r) { writes(r); change(r); tapKey(r, Key::File); r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift); }},
     };
     for (const Hand& h : hands) for (int at = 1; at < 20; at += 3) {
         Rig r;
