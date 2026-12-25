@@ -322,7 +322,7 @@ KIT: The sounds the picked part plays on: YOURS, a factory kit, or a kit on the 
 [INFO]
 CHORD: Which chord of the key this one is. Past the seventh come the same seven borrowed from the parallel key.
 STACK: How tall the chord is. For one chord: GROUND'S, or its own FIFTH, SUS2, SUS4, TRIAD, SEVENTH, NINTH, SIXTH or ADD9. For the whole Ground: TRIAD, SEVENTH or NINTH. On a minor chord whose ninth would clash, NINTH plays the eleventh; NINTH b9 keeps the clash.
-BARS: How long this chord lasts, from a beat to four bars. Until you turn it, the Ground's RATE.
+BARS: How long this chord lasts, from a beat to four bars. Its first stop is the Ground's RATE.
 PUSH: Where its change lands: on its line, a sixteenth or an eighth early, or a sixteenth late.
 BASS: The note a bass plays under it: its root, another of its notes, or HOLD for the note under the chord before.
 VOICING: Which of its notes is lowest. NEAR picks the turn closest to the chord before, and says which.

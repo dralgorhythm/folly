@@ -74,7 +74,7 @@ Stop stopOf(const Project& pj, const Progression& pg, int slot, int tag) {
     switch (tag) {
         case HarmonyMode::Chord: return {s.degree + (s.flags & kSlotBorrow ? kDegrees : 0), 0, 2 * kDegrees - 1};
         case HarmonyMode::Stack: return {o.stack <= kChordKinds ? o.stack : 0, 0, kChordKinds};
-        case HarmonyMode::Bars: return {beatStop(slotSteps(pg, slot) / cap::kStepsPerBeat), 0, kBeatStopN - 1};
+        case HarmonyMode::Bars: return {o.beats ? 1 + beatStop(o.beats) : 0, 0, kBeatStopN};   // (its first stop: as long as the Ground's RATE says)
         case HarmonyMode::Push: return {-o.push, -lim::kChordPush.hi, -lim::kChordPush.lo};   // (left is earlier)
         case HarmonyMode::Bass: return {o.bass == kBassHold ? n : o.bass < n ? o.bass : n - 1, 0, n};
         case HarmonyMode::Voicing: return {ownInv(o) < n ? ownInv(o) : n, 0, n};
@@ -92,7 +92,7 @@ void setStop(Progression& pg, int slot, int tag, int v) {
             s.flags = (uint8_t)(v >= kDegrees ? s.flags | kSlotBorrow : s.flags & ~kSlotBorrow);
             break;
         case HarmonyMode::Stack: o.stack = (uint8_t)v; break;
-        case HarmonyMode::Bars: o.beats = kBeatStops[v]; break;
+        case HarmonyMode::Bars: o.beats = v ? kBeatStops[v - 1] : 0; break;
         case HarmonyMode::Push: o.push = (int8_t)-v; break;
         case HarmonyMode::Bass: o.bass = v >= stackNotes(STACK_NINTH) ? kBassHold : (uint8_t)v; break;
         case HarmonyMode::Voicing: o.voice = ownVoice(v, ownSpread(o), ownOctave(o)); break;
@@ -198,8 +198,9 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
         }
         case Bars: {
             static const char* const k[kBeatStopN] = {"A BEAT", "HALF A BAR", "1 BAR", "1.5 BARS", "2 BARS", "3 BARS", "4 BARS"};
-            const int beats = slotSteps(pg, s) / cap::kStepsPerBeat;
-            if (beats == kBeatStops[at.v]) c.value.add(k[at.v]);
+            const int beats = pg.own[s].beats, rate = pg.rate > 0 ? pg.rate : 1;
+            if (!at.v) c.value.add("RATE: ").num(rate).add(rate == 1 ? " BAR" : " BARS");
+            else if (beats == kBeatStops[at.v - 1]) c.value.add(k[at.v - 1]);
             else c.value.num(beats).add(" BEATS");
             break;
         }

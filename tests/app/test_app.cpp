@@ -2236,11 +2236,14 @@ static void testHarmony() {
     ok(r.val(1) == "GROUND'S", "STACK: as the Ground stacks, until it is turned");
     for (int i = 0; i < 5; ++i) r.turn(1, 1);
     ok(pg.own[1].stack == CK_SEVENTH + 1 && r.val(1) == "SEVENTH" && pg.own[0].stack == 0, "STACK: a seventh on this chord alone: " + r.val(1));
-    ok(r.val(2) == "1 BAR", "BARS shows the Ground's RATE until it is turned: " + r.val(2));
-    r.turn(2, -1); ok(pg.own[1].beats == 2 && r.val(2) == "HALF A BAR", "BARS: half a bar");
-    r.turn(2, -1); r.turn(2, -1); ok(pg.own[1].beats == 1 && r.val(2) == "A BEAT", "and a beat at the least: " + r.val(2));
+    ok(r.val(2) == "RATE: 1 BAR", "BARS: its first stop is the Ground's RATE, and says what that is: " + r.val(2));
+    r.turn(2, 1); ok(pg.own[1].beats == 1 && r.val(2) == "A BEAT", "then a beat: " + r.val(2));
+    r.turn(2, 1); ok(pg.own[1].beats == 2 && r.val(2) == "HALF A BAR", "half a bar");
     for (int i = 0; i < 9; ++i) r.turn(2, 1);
     ok(pg.own[1].beats == cap::kChordBeats && r.val(2) == "4 BARS", "four bars at the most: " + r.val(2));
+    for (int i = 0; i < 9; ++i) r.turn(2, -1);
+    pg.rate = 2; ok(pg.own[1].beats == 0 && r.val(2) == "RATE: 2 BARS", "and all the way down it follows RATE again: " + r.val(2));
+    pg.rate = 1; for (int i = 0; i < 7; ++i) r.turn(2, 1);
     r.turn(3, -1); r.turn(3, -1); r.turn(3, -1);
     ok(pg.own[1].push == lim::kChordPush.hi && r.val(3) == "1/8 EARLY", "PUSH: left is earlier, an eighth at the most: " + r.val(3));
     r.turn(3, 1); r.turn(3, 1); r.turn(3, 1); r.turn(3, 1);
@@ -2268,7 +2271,7 @@ static void testHarmony() {
     r.ui->harmonyJump(2); r.tap(0); ok(pg.length == 3 && pg.own[2].beats == 0, "and it is a chord as the Ground has them");
     pg.length = 12;
     { const int key = r.pj->key; r.ui->keyDown(Key::Shift); r.tap(9); r.ui->keyUp(Key::Shift); ok(r.ui->harmonyCursor() == 9 && r.pj->key == key, "nine dots + lane key 10, stopped: to the tenth chord, and the key stays"); }
-    pg.rate = 8; pg.own[9].beats = 0; r.turn(2, 1); ok(pg.own[9].beats == 0, "BARS turned up on a chord the Ground makes longer than four bars leaves it alone");
+    pg.rate = 8; pg.own[9].beats = 0; ok(r.val(2) == "RATE: 8 BARS", "a chord the Ground makes longer than four bars says so on BARS: " + r.val(2));
     pg.rate = 1;
     pg.own[4].voice = 0xe0; sanitize(*r.pj); ok(ownOctave(pg.own[4]) == 0 && pg.own[4].voice == 0, "a voicing byte with bits no stop has comes back plain");
     pg.length = cap::kChordSlots;
