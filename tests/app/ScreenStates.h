@@ -509,6 +509,7 @@ inline const ScreenStateList& screenStates() {
         {"mix_filter_up", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.key(Key::Spare); r.ui->turn(0, 1); r.rests(); }},
         {"mix_repeat", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 1; r.mixPage(MixPages::Filter); r.ui->turn(0, 30); }},
         {"mix_tape", [](Rig& r) { makeDemo(*r.pj); r.pj->fx.punch[kPunchModel] = 2; r.mixPage(MixPages::Filter); r.ui->turn(0, -30); }},
+        {"mix_scope", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.mixPage(MixPages::Scope); r.ui->turn(1, 20); }},
         {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
         {"mix_eq_lane", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
         {"mix_whole", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Whole); }},

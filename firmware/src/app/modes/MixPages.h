@@ -13,8 +13,8 @@ class FxMode;
 // The three bars go up a level where there is one: the MODEL, and what is set once and left. A page shows only the knobs its model hears.
 class MixPages final : public ModeController {
    public:
-    // The lane's half first: MIX itself, and its EQ. Then everything's, by the key each stands behind with nine dots (Views.cpp wholeFaces): COLOUR, FX, MIX
-    enum Page : uint8_t { Theatre, LaneEq, Filter, SendA, SendB, Whole, Eq, Comp, Pump, PAGES };
+    // The lane's half first: MIX itself, its SCOPE, and its EQ. Then everything's, by the key each stands behind with nine dots (Views.cpp wholeFaces): COLOUR, FX, MIX
+    enum Page : uint8_t { Theatre, Scope, LaneEq, Filter, SendA, SendB, Whole, Eq, Comp, Pump, PAGES };
     struct Run { Page first; uint8_t n; Place key; };   // the pages behind one key: the arrows go round in them
     static Run runOf(int page);
     static int wholeOf(Place key);   // the first page of everything's half of that key's place, or -1: it has none
@@ -28,7 +28,7 @@ class MixPages final : public ModeController {
     Page page() const { return page_; }
     Run run() const { return runOf(page_); }
     bool whole() const { return page_ >= Filter; }                       // everything's half
-    bool beside() const { return page_ != Theatre && page_ != Whole; }   // not the stage
+    bool beside() const { return page_ != Theatre && page_ != Scope && page_ != Whole; }   // it has knobs of its own: the stage and SCOPE have MIX's (TheatreKnobs)
     bool choosing() const { return up_; }
     // Where the page's knobs stand on the panel: place i has knob order()[i] of knobs(). nullptr: as knobs() lists them
     const uint8_t* order() const;

@@ -22,7 +22,7 @@ daytime, but late in it: light low from one side, the sky in bands, long shadows
 
 | Neighbourhood | Places | What they share |
 |---|---|---|
-| The point | DELAY's water, the sampler's beach (SAMPLE, FILTER, REC, LOOP, SLICE, MIX's FILTER), FINDS' beach, LAMP, CREASE a bay further on, CHORUS and COMB under that water | the lighthouse, the sails, a low sun over the sea |
+| The point | DELAY's water, the sampler's beach (SAMPLE, FILTER, REC, LOOP, SLICE, MIX's FILTER), FINDS' beach, LAMP, CREASE a bay further on, CHORUS and COMB under that water; SCOPE's open water off it | the lighthouse, the sails, a low sun over the sea |
 | Our side | the knock's jetty, HOME, SONG, HARMONY and the menu pages by night, STEP's house | the jetty, the pines, the hills across |
 | The quay and the town | BAD LINE's wharf, SWITCHYARD's depot, STRING's rooftops, AMP's smithy, BOW's window | wires and poles, steep roofs, the evening behind them |
 | The village on the rise | RINGING, TRAFFIC, FINDS' village, LOOM, AFTERSHOCK's schoolroom, TOMBOLA's table, SINGER's chapel | the tower, cottages, the road |
@@ -40,7 +40,7 @@ One painter is the model; the others draw the same thing at their own distance a
 | Thing | How it looks | Model | Also in |
 |---|---|---|---|
 | The lighthouse | slim, white with two dark red bands, a gallery, a lit glass, a cap | `delay_lake.py` | `evening.py`, `beach.py`, `finds_beach.py`, `reverb_fjord.py`; LAMP is its top room |
-| A sailing boat | red hull, two sails; DELAY's sails take the lane's colour | `chorus_sea.py` | DELAY, LAMP, FINDS' beach |
+| A sailing boat | red hull, two sails; DELAY's sails take the lane's colour | `chorus_sea.py` | DELAY, LAMP, FINDS' beach, SCOPE (its flag has the lane's colour) |
 | The village tower | tall and square, a dark pointed cap | `evening.py` | FINDS' village; RINGING stands at its foot, by day |
 | The cabin and its wind pump | logs, one lit window, the pump out in the field | CONSTELLATION's picture | CRUSH, from inside |
 | The barn | red boards, a hatch under the roof | TRAFFIC's picture | OWLS, from inside |

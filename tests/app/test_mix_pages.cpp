@@ -37,8 +37,9 @@ std::string wordOf(int view, int i) { return std::string(fxViewName(view)) + " "
 void goesThrough() {
     Rig r;
     r.key(Key::Mixer);
-    ok(r.ui->faces() == 2 && r.ui->face() == 0, "MIX opens on itself");
-    r.key(Key::Right); ok(r.ui->mixPages().page() == MixPages::LaneEq, "the right arrow goes to the lane's EQ");
+    ok(r.ui->faces() == 3 && r.ui->face() == 0, "MIX opens on itself");
+    r.key(Key::Right); ok(r.ui->mixPages().page() == MixPages::Scope, "the right arrow goes to SCOPE");
+    r.key(Key::Right); ok(r.ui->mixPages().page() == MixPages::LaneEq, "then to the lane's EQ");
     r.key(Key::Right); ok(r.ui->mixPages().page() == MixPages::Theatre, "and round");
     r.key(Key::Left);
     ok(r.ui->mixPages().page() == MixPages::LaneEq, "and the left one the other way");
@@ -361,9 +362,9 @@ void bothEqs() {
 
 // SHIFT + the three bars switches off what each page beside MIX is about, and a second press brings it back
 void everyPageSwitchesOff() {
-    constexpr int kOff[MixPages::PAGES] = {-1, OFF_EQ, OFF_PUNCH, OFF_DELAY, OFF_REVERB, -1, OFF_EQ, OFF_COMP, OFF_DUCK};
+    constexpr int kOff[MixPages::PAGES] = {-1, -1, OFF_EQ, OFF_PUNCH, OFF_DELAY, OFF_REVERB, -1, OFF_EQ, OFF_COMP, OFF_DUCK};
     for (int page = 1; page < MixPages::PAGES; ++page) {
-        if (kOff[page] < 0) continue;   // the stage
+        if (kOff[page] < 0) continue;   // the stages, and SCOPE
         Open o(page);
         Ground& g = o.r.pj->grounds[o.r.tp.pat];
         o.r.shiftKey(Key::Ok);
