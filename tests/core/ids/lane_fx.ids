@@ -112,16 +112,6 @@ lamp.6 WIDTH
 lamp.7 DRIVE
 lamp.8 LOW_TURN
 lamp.model.0 LAMP
-singer.0 WET
-singer.1 MODEL
-singer.2 NOTE
-singer.3 CHORD
-singer.4 VOWEL
-singer.5 SAY
-singer.6 OPEN
-singer.7 HOLD
-singer.8 BREATH
-singer.model.0 CHOIR
 crease.0 WET
 crease.1 MODEL
 crease.2 FOLD

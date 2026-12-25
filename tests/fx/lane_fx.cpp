@@ -48,8 +48,8 @@ float source(int kind, int i, uint32_t& rng) {
 // its steps, or its clipping, are the effect: corners and new harmonics are no fault there
 bool edgy(const EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp; }
 
-// a fold makes new harmonics and a choir sings its own: those count for no fault either, but only as far as they are there with nothing moved
-bool rich(const EffectDesc& d) { return d.id == core::unit::LaneSinger || d.id == core::unit::LaneCrease; }
+// a fold makes new harmonics: those count for no fault either, but only as far as they are there with nothing moved
+bool rich(const EffectDesc& d) { return d.id == core::unit::LaneCrease; }
 
 struct Lane {
     std::unique_ptr<fx::FxAmp[]> amps{new fx::FxAmp[cap::kLaneFx]};
@@ -959,19 +959,6 @@ int main(int argc, char** argv) {
         folded(-1000, &soon[1], &late[1]);
         printf("     CREASE's folds 15 ms and 0.4 s after an even note's start: %.2f %.2f, UNFOLD left %.2f %.2f\n", soon[0], late[0], soon[1], late[1]);
         ok(soon[0] > 0.6f && late[0] < 0.1f && soon[1] < 0.35f && late[1] > 0.6f, "CREASE folds with every note that starts, though none is louder than the last");
-    }
-    if (const EffectDesc* d = find(core::unit::LaneSinger)) {
-        Lane lane;
-        lane.put(0, d, 1000);
-        lane.s.rec[0].v[kOwn + 3] = 500;   // count-ok: SAY, a vowel
-        lane.lay();
-        float was = 0.0f;
-        bool said = true;
-        play(lane, PAD, 1.0f, [&](int b) {
-            lane.hit = b % 200 == 100;
-            if (b % 200 == 0) { const float at = lane.chain.level(0, 4); said = said && (b == 0 || std::fabs(at - (was >= 0.79f ? 0.0f : was + 0.2f)) < 0.01f); was = at; }   // count-ok: how far VOWEL is, of five
-        });
-        ok(said, "SINGER says the next vowel with every note that starts");
     }
     if (const EffectDesc* d = find(core::unit::LaneLamp)) {   // nothing turned, bent or driven: the two parts come back together as they were
         float worst = 0.0f;

@@ -13,14 +13,11 @@
 namespace fx {
 namespace lane {
 
-extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator, kBadLine, kIce, kLamp, kSinger, kCrease;
+extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator, kBadLine, kIce, kLamp, kCrease;
 
-// Not switched on yet (#1612, docs/board_checks/lamp.md, singer.md, crease.md)
+// Not switched on yet (#1612, docs/board_checks/lamp.md, crease.md)
 #ifndef DBOY_LAMP
 #define DBOY_LAMP 0
-#endif
-#ifndef DBOY_SINGER
-#define DBOY_SINGER 0
 #endif
 #ifndef DBOY_CREASE
 #define DBOY_CREASE 0
@@ -30,9 +27,6 @@ extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter,
 static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter, &kResonator, &kBadLine, &kIce,
 #if DBOY_LAMP
     &kLamp,
-#endif
-#if DBOY_SINGER
-    &kSinger,
 #endif
 #if DBOY_CREASE
     &kCrease,

@@ -272,14 +272,10 @@ if(STAGED_INCLUDE)   # their Starters
     target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
 endif()
 
-# Three more effects a lane can hold (fx/lane/Lamp.cpp, Singer.cpp, Crease.cpp; #1612), each on its own: they wait for a card to prove their room (#1176).
+# Two more effects a lane can hold (fx/lane/Lamp.cpp, Crease.cpp; #1612), each on its own: they wait for a card to prove their room (#1176).
 option(DBOY_LAMP "LAMP, a lane effect: a speaker that turns, in a lighthouse (staged: not timed on the board, docs/board_checks/lamp.md)" OFF)
 if(DBOY_LAMP)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_LAMP=1)
-endif()
-option(DBOY_SINGER "SINGER, a lane effect: four voices that sing what the lane plays (staged: not timed on the board, docs/board_checks/singer.md)" OFF)
-if(DBOY_SINGER)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SINGER=1)
 endif()
 option(DBOY_CREASE "CREASE, a lane effect: a wavefolder that moves with every note (staged: not timed on the board, docs/board_checks/crease.md)" OFF)
 if(DBOY_CREASE)

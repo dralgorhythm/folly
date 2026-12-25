@@ -229,9 +229,6 @@ constexpr SlotLoad kSlotLoads[] = {
 #if DBOY_LAMP
     {"LAMP", 1, 0, {core::unit::LaneLamp}},
 #endif
-#if DBOY_SINGER
-    {"SINGER", 1, 0, {core::unit::LaneSinger}},
-#endif
 #if DBOY_CREASE
     {"CREASE", 1, 0, {core::unit::LaneCrease}},
 #endif
