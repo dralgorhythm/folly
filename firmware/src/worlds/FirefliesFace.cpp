@@ -37,7 +37,6 @@ struct Pond { int16_t x, y, rx, ry; };
 constexpr Pond kPonds[] = {{170, 384, 100, 24}, {420, 420, 76, 16}, {612, 360, 62, 13}, {800, 404, 112, 26}, {335, 350, 28, 10}};
 constexpr int16_t kHome[cap::kWorldChannels][2] = {{120, 300}, {213, 339}, {384, 318}, {330, 399}, {489, 378}, {606, 327}, {681, 372}, {834, 339}};
 constexpr int kLightsPer = 6;   // lights in a cluster
-constexpr int kMoonRuns = 3;    // per moon column: the disc, then up to two lit runs
 constexpr int8_t kLights[cap::kWorldChannels][kLightsPer][2] = {   // each cluster's six lights (render.py: rng(100 + i), snapped to the art pixel)
     {{6, 6}, {-9, 3}, {-9, -3}, {0, -9}, {3, 9}, {12, 3}},    {{-6, 9}, {6, -3}, {-9, 6}, {-3, 3}, {3, -3}, {-3, 9}},
     {{0, -6}, {0, 3}, {-6, 6}, {-6, -3}, {-9, 3}, {3, 0}},    {{0, -3}, {-12, -6}, {6, -6}, {0, 6}, {0, 6}, {-3, -9}},
@@ -112,45 +111,18 @@ void reflect(gfx::Canvas& c, int x, int y, int strength, uint32_t lane) {
     }
 }
 
-// The moon: its phase is the cycle's place (new at CYCLE, full at the turn), lit columns over a dark disc, a pixel moon on the backdrop's halo.
+// The moon: its phase is the cycle's place (new at CYCLE, full at the turn), a lit side over a dark disc, a pixel moon on the backdrop's halo.
 void moon(gfx::Canvas& c, uint16_t cycle) {
-    constexpr int R = kMoonR / A::kPx, N = 2 * kMoonR;   // 12 art px; 72 screen columns
+    constexpr int R = kMoonR / A::kPx;   // 12 art px
     const uint32_t ph = (uint32_t)(cycle * kMoonSteps >> 16) * (0x100000000ull / kMoonSteps);   // the phase, stepped, as a turn
-    const bool waxing = ph <= 0x80000000u;
-    const int32_t cq = wmath::cosQ15(waxing ? ph : ph - 0x80000000u);
-    int16_t lo[kMoonRuns][N], hi[kMoonRuns][N];
-    uint8_t pick[N] = {};
-    for (int ax = 0; ax < 2 * R; ++ax) {
-        const int u = 2 * ax + 1 - 2 * R;   // half art px from the centre
-        int runs[kMoonRuns][2] = {}, nLit = 0;
-        int top = -1, bot = -1, litFrom = -1;
-        for (int ay = 0; ay <= 2 * R; ++ay) {
-            const int v = 2 * ay + 1 - 2 * R;
-            const bool in = ay < 2 * R && u * u + v * v <= 4 * R * R;
-            bool lit = false;
-            if (in) {
-                if (top < 0) top = ay;
-                bot = ay + 1;
-                const int64_t s = (int64_t)wmath::isqrt64((uint64_t)(4 * R * R - v * v));   // the limb, half art px
-                lit = waxing ? (int64_t)u * 32768 > s * cq : (int64_t)u * 32768 < s * cq;
-            }
-            if (lit && litFrom < 0) litFrom = ay;
-            if (!lit && litFrom >= 0) {
-                if (nLit < kMoonRuns - 1) { runs[1 + nLit][0] = litFrom; runs[1 + nLit][1] = ay; ++nLit; }
-                litFrom = -1;
-            }
-        }
-        runs[0][0] = top < 0 ? 0 : top;
-        runs[0][1] = top < 0 ? 0 : bot;
-        for (int k = 0; k < kMoonRuns; ++k)
-            for (int d = 0; d < A::kPx; ++d) {
-                lo[k][ax * A::kPx + d] = (int16_t)(kMoonY - kMoonR + runs[k][0] * A::kPx);
-                hi[k][ax * A::kPx + d] = (int16_t)(kMoonY - kMoonR + runs[k][1] * A::kPx);
-            }
+    const int32_t cq = wmath::cosQ15(ph);
+    for (int ay = 0; ay < 2 * R; ++ay) {
+        const int v = 2 * ay + 1 - 2 * R, y = kMoonY - kMoonR + ay * A::kPx;   // half art px from the centre
+        const int limb = (int)wmath::isqrt64((uint64_t)(4 * R * R - v * v)), half = (limb + 1) / 2;
+        const int lit = half - (((limb * cq >> 15) + 1) >> 1);   // art px from the terminator to the limb it lights
+        c.fill(kMoonX - half * A::kPx, y, 2 * half * A::kPx, A::kPx, 0x485678);
+        c.fill(kMoonX + (ph <= 0x80000000u ? half - lit : -half) * A::kPx, y, lit * A::kPx, A::kPx, 0xf2ecd2);   // waxing on the right, waning on the left
     }
-    c.columns(kMoonX - kMoonR, lo[0], hi[0], pick, N, 0x485678, 0x485678);
-    c.columns(kMoonX - kMoonR, lo[1], hi[1], pick, N, 0xf2ecd2, 0xf2ecd2);
-    c.columns(kMoonX - kMoonR, lo[2], hi[2], pick, N, 0xf2ecd2, 0xf2ecd2);
 }
 }   // namespace
 
