@@ -89,7 +89,7 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const Cloth& c = kCloths[k];
         const int size = 64 + (grown > 60 ? 60 : grown) * 128 / 60 + v[st::DAMP] * 52 / 1000;
         const float x = (float)kPost + 30.0f + (float)(len - 130) * (float)k / (float)kWashing;
-        const int y = footing(x + 30.0f), blown = nearest(3.0f * swaying(ms, 3400, 0.8f * (float)k) + 9.0f * turn.spring());
+        const int y = footing(x + 30.0f), blown = nearest(3.0f * swaying(ms, 3400, 0.8f * (float)k) + 9.0f * turn.spring() + 7.0f * shaken(in.moves, 900.0f, 0.007f, 60.0f + 45.0f * (float)k));   // the hems follow the line a moment later, one after another
         cv.figure(nearest(x), y - 2 * kPx, c.f.w, 8, cast, c.f.x, c.f.y, lane, lit, 0, 255, 0, 0, size);
         cv.figure(nearest(x) + blown, y - 2 * kPx + (8 * size >> 8) * kPx, c.f.w, c.f.h - 8, cast, c.f.x, c.f.y + 8, lane, lit, 0, 255, 0, 0, size);
     }

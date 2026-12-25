@@ -983,8 +983,10 @@ inline const ScreenStateList& screenStates() {
             int n = 0;
             const engines::PageDef* pages = enginePages(id, &n);
             for (int p = 0; p < n; ++p)
-                if (pages[p].group == engines::Group::Body && gfx::hasScene(id, pages[p]))
+                if (pages[p].group == engines::Group::Body && gfx::hasScene(id, pages[p])) {
                     all.push_back({lowered(engines::at(i)->name) + "_body_play", [id](Rig& r) { r.engine(id, Key::Flt2, 0); r.struckLane(3, 80); }});
+                    break;   // the first of them: PRISM's AMP has its own state
+                }
         }
         // the sampler's two, a snare 80 ms in
         all.push_back({"sampler_sample_play", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); r.struckLane(8, 80); }});
