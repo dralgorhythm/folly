@@ -385,7 +385,7 @@ void browseAlts() {
     for (const std::string& er : r.errors) CHECK(false, "%s", er.c_str());
 }
 
-// ---- kits with fewer than ten sounds: a lane the kit has none for keeps its own
+// ---- every kit on the shelf has ten sounds; one with fewer (a player's, or an older card's) leaves the other lanes their own
 // Every kit on the shelf, the ones in flash and the card's (content/made/kits).
 std::vector<app::Kit> shelf() {
     std::vector<app::Kit> all;
@@ -414,14 +414,15 @@ std::vector<app::Kit> shelf() {
 
 // A song on all ten lanes takes each of them, stopped and at a landing: every lane still has a sound, the kit's or its own.
 void everyKit() {
-    const std::vector<app::Kit> kits = shelf();
-    app::Kit ten{};
-    for (const app::Kit& k : kits) {
-        bool whole = true;
-        for (int l = 0; l < cap::kLanes; ++l) whole = whole && app::kitHas(k, l);
-        if (whole) { ten = k; break; }
+    std::vector<app::Kit> kits = shelf();
+    const app::Kit ten = kits[0];
+    const size_t shelved = kits.size();
+    for (size_t i = 0; i < shelved; ++i) {
+        for (int l = 0; l < cap::kLanes; ++l) CHECK(app::kitHas(kits[i], l), "%s has a sound for lane %d", kits[i].name, l + 1);
+        app::Kit few = kits[i];
+        for (int l = 1 + (int)(i % (cap::kLanes - 1)); l < cap::kLanes; ++l) few.sounds[l] = {};
+        kits.push_back(few);
     }
-    CHECK(app::kitHas(ten, cap::kLanes - 1), "some kit has ten sounds");
     std::string err;
     play::Script s;
     CHECK(play::parseScript(kScript, "every kit", s, err), "%s", err.c_str());
@@ -448,8 +449,8 @@ void everyKit() {
             CHECK(app::laneEffects(*r.pj) <= cap::kLaneFxRunning, "%s: no more lane effects than run (%d)", k.name, app::laneEffects(*r.pj));
             shorts += stopped && kept;
         }
-    CHECK(shorts > 0, "some kits have fewer than ten sounds, or this tests nothing");
-    printf("  %zu kits, %d of them with fewer than ten sounds\n", kits.size(), shorts);
+    CHECK(shorts == (int)shelved, "each kit was tried short of some sounds too (%d of %zu)", shorts, shelved);
+    printf("  %zu kits, each whole and with fewer than ten sounds\n", shelved);
 }
 
 // What a hand and a card held on a lane that keeps its sound goes home as if no kit had come; the song's own kits leave it as it was too.
