@@ -20,11 +20,11 @@ Then edit, build, and run the test in the row. An edit to one `.cpp` builds in s
 | What a knob on a page does | the page's `bindings()` in `app/modes/`. A setting several pages turn is a row of `kBindDescs` (`app/Bindings.cpp`) and `BD` (`app/Binding.h`) | `controls`, `panel_modes`, then `screens_golden` |
 | Add a page | one row of `FOLLY_MODES`; its comment says the rest | `views`, `keymap` |
 | An engine's knob | its enum in `engines/<Engine>.h`; a row of `kParamDefs` and a place on a `PageDef` in the `.cpp`. Append: files store the index, and `tests/core/ids/<engine>.ids` lists them | `engines_test_<engine>`, `param_ids`, `tools/engine_presets.py check` |
-| Add an engine, a World or an effect a lane can hold | an id in `core/Id.h`, a file, a row in the folder's `Registry.cpp` (effects: `kEffects` in `fx/lane/LaneFx.cpp`): the `add-a-kernel` skill has the rules and the tests it carries | `units` (it names what a new engine or World still lacks), its own test in `tests/engines`, `tests/worlds` or `tests/fx/lane_fx.cpp`, `core_id_lists` |
-| A picture that is no unit (a place, an effect's scene) | a number in `core/PictureId.h`, above every id there and in `core/Id.h`; its file in `tests/board/backdrops` by the same name, and a row in `web/src/PictureNames.h` | `core_id_lists` |
+| Add an engine, a World or an effect a lane can hold | an id in `core/Id.h` (which one: "Numbers", below), a file, a row in the folder's `Registry.cpp` (effects: `kEffects` in `fx/lane/LaneFx.cpp`): the `add-a-kernel` skill has the rules and the tests it carries | `units` (it names what a new engine or World still lacks), its own test in `tests/engines`, `tests/worlds` or `tests/fx/lane_fx.cpp`, `core_id_lists` |
+| A picture that is no unit (a place, an effect's scene) | a number in `core/PictureId.h`: on main above every id there and in `core/Id.h`, in a build of your own one of the kept ones ("Numbers", below); its file in `tests/board/backdrops` by the same name, and a row in `web/src/PictureNames.h` | `core_id_lists` |
 | A World's preset | its enum in `worlds/<World>.h`, a `kPreset` row in the `.cpp`, inside the bounds in `tests/worlds/<World>Bounds.h` | `worlds_test_<world>` |
 | Add a model to a shared effect (SHIFT + FX: DELAY, REVERB, CHORUS) | a row at the end of its list in `fx/FxModels.h`, its enum and code in `fx/Fx<Effect>.*`, its drawing in `gfx/pages/FxScene.cpp` | the build stops at each place still missing one; `fx_models` |
-| A factory preset | `content/engines/presets.json`, then `python3 tools/engine_presets.py gen` | `tools/engine_presets.py check` (an `E4` line gives its loudness and the one its role wants) |
+| A factory preset | `content/engines/presets.json` (its number: "Numbers", below), then `python3 tools/engine_presets.py gen` | `tools/engine_presets.py check` (an `E4` line gives its loudness and the one its role wants) |
 | A card | `content/deck/cards.json`, then `python3 tools/deck.py gen` | `tools/deck.py check` |
 | Add a Starter | `docs/SONGWRITING.md` first. Then a card with a `brief` at the end of `content/deck/cards.json` (the header of `tools/starters.py` explains every field), the starter count in its `suits`, `cap::kStarters`; then `tools/deck.py gen` and `tools/starters.py gen` | `tools/starters.py check`, `starters` (it breaks, builds and peaks), then `screens_golden` for the list on PROJECTS |
 | A kit for the card | how it plays: `docs/SONGWRITING.md`. `content/kits/card.json`, then `tools/card_kits.py trim` | `tools/card_kits.py check` |
@@ -32,6 +32,32 @@ Then edit, build, and run the test in the row. An edit to one `.cpp` builds in s
 | Add a saved setting | below | `project_file_v10` |
 
 A new engine, effect, World or card also needs something that shows it off: `tools/feature_sets.py check` says so, and `docs/PRESET_STRATEGY.md` says what.
+
+## Numbers
+
+A song stores the number of each thing it uses, so a number never changes meaning and is never used twice. That only holds if two builds can never give one number to two different things.
+
+| List | Main's numbers | For a build that is not main's |
+|---|---|---|
+| Units (`core/Id.h`) and pictures (`core/PictureId.h`), one run of numbers | 1 to 999: the next free one | 20000 to 20999 |
+| Factory presets (`content/engines/presets.json`) | the blocks in `docs/PRESETS_AND_WAVETABLES.md` | 32600 to 32767 |
+| Cards and Starters (`content/deck/cards.json`) | the next one: a card's number is its place in the deck | none yet; 10000 to 10999 once the deck can hold them |
+
+**While your work is not on main, take any number from the last column.** Pick one at random, so that two people seldom pick the same. That goes for a fork you keep and for a branch you mean
+to send us. Every check passes with it on your machine and in your fork. A pull request to main is refused while it holds one (`core_id_lists`): ask for main's numbers
+in the pull request, and a maintainer gives you the next free ones. Once your unit is on main, your build takes main's number for it: the check lets a name move from a kept number
+to one of main's, and no other way.
+
+CI tells main from a build of your own by whether the repository is a GitHub fork. A copy pushed afresh to a new repository is taken for main there, and its CI refuses a kept number: make it a fork.
+
+**What a kept number costs.** A song saved with it holds that number. A build without your unit opens the song, keeps the unit's settings and plays without it. When your work is merged it has
+main's number, and a song saved with the old one does not follow: there is no table of old numbers. Choose the unit again in the songs you want to keep. A preset costs less: a song holds its sounds whole, so only the sound's name is lost.
+
+- 1000 to 1999 and 21000 to 21999 are no unit's: a scene's figures are the picture file numbered its unit + 1000 (`gfx/Cast.h`).
+- **Cards have no kept numbers yet.** A card of your own takes main's next number, and a song that holds it names another card once main has one there. 10000 to 10999 are theirs when the deck can look one up.
+- Lists stored by position have none either: the enums named in `tests/core/check_ids.py`, and the knobs of an engine that is main's (`tests/core/ids`). A new entry in one of those comes to main first.
+
+`tools/id_ranges.py` holds the ranges for the checks.
 
 ## What it may cost
 

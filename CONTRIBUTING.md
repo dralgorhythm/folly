@@ -6,7 +6,8 @@ others, and nothing already there has to change for it.
 1. **See how it fits together** in `docs/ARCHITECTURE.md`, then **find your row in `docs/CHANGING.md`.** It says what to edit for each kind of thing, which test proves it, and how long the first build takes.
    You need a computer, not a Drumboy: the same code runs in the tests, in a browser and on the board.
 2. **Bring what shows it off.** An engine comes with its presets, a World with a Starter that plays it. `docs/PRESET_STRATEGY.md` has the list.
-3. **Open a pull request.** `docs/WORKFLOW.md` says how. A maintainer answers there, listens, and merges. Work that only a board can prove says so, and
+3. **Open a pull request.** `docs/WORKFLOW.md` says how. Until then your unit, picture or preset has a number from the range kept for work that is not ours
+   (`docs/CHANGING.md`, "Numbers"); ask for its lasting number in the pull request. A maintainer answers there, listens, and merges. Work that only a board can prove says so, and
    someone with a board tries it.
 
 You don't have to write C++. Starters, kits, phrases and cards are data files (`docs/SONGWRITING.md` first). The places behind the sounds are painted by small Python scripts: `docs/PLACES.md`
