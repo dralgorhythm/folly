@@ -47,7 +47,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | T9 | The names: Starters, Dares, Moves; the worlds' names; EXCITE, BODY, COLOUR |
 | T12a | COLOUR has the same eight knobs on every lane |
 | T14 | The right light bar is a bar clock, not a second meter |
-| T17 | The arrows go round the pages of one key and never leave it (STEP: along the steps, once the house is in); the page's key again goes back. A key alone is the lane's, SHIFT with COLOUR, FX or MIX is the same place for the whole mix, in gold |
+| T17 | The arrows go round the pages of one key and never leave it (STEP: along the steps); the page's key again goes back. A key alone is the lane's, SHIFT with COLOUR, FX or MIX is the same place for the whole mix, in gold |
 | T23 | PUNCH: one knob over the whole mix |
 | T24 | THROW: hold FX and press a lane key, and the lane spills into the echo |
 | T25a | CHORUS is a choice for a send slot, not a third send |
