@@ -528,10 +528,10 @@ void aPlace(int place) {
     write(where + "full", whole);
     printf("  FINDS, place %d with all of it found: %zu bytes of display list\n", place, used);
     ok(used < gfx::kFrameArenaBytes / 2, "and well within the board's");
-    {   // nothing found: a still picture, and no drawing for nothing
-        const uint32_t rev = none->ui->revision();
-        wait(*none, 25000);
-        ok(none->ui->revision() == rev && !differ(empty, shot(*none)), "with nothing found nothing moves");
+    {   // nothing found: only its water shimmers, a few short lines at a time
+        int most = 0;
+        for (int k = 0; k < 20; ++k) { wait(*none, 500); most = std::max(most, differ(empty, shot(*none))); }   // count-ok: ten seconds of it
+        ok(most > 0 && most < 1000, "with nothing found only the water moves: " + std::to_string(most) + " pixels");
     }
     for (int k = 0; k < kFindsAPlace; ++k) {   // each lane key picks its thing; there it is, and it moves at once
         const int i = first + k;

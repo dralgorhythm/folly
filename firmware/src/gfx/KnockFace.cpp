@@ -32,10 +32,11 @@ struct Shore {
     Pane farPane{149, 83, 3, 4};
     Spot lamp{97, 118};                   // your lantern
     Pane lampPane{96, 115, 3, 6};
-    static constexpr int kChimneys = 2, kGlints = 12;
+    static constexpr int kChimneys = 2;
     Spot chimney[kChimneys] = {{154, 74}, {298, 44}};
     Spot words{150, 28};
-    Pane glint[kGlints] = {{79, 114, 7, 1}, {114, 94, 7, 1}, {244, 106, 6, 1}, {193, 97, 4, 1}, {69, 141, 8, 1}, {202, 109, 6, 1}, {96, 106, 3, 1}, {264, 125, 7, 1}, {81, 117, 3, 1}, {259, 136, 6, 1}, {67, 97, 3, 1}, {178, 95, 4, 1}};
+    static constexpr int kShimmers = 12;
+    Glint glint[kShimmers] = {{79, 114, 7}, {114, 94, 7}, {244, 106, 6}, {193, 97, 4}, {69, 141, 8}, {202, 109, 6}, {96, 106, 3}, {264, 125, 7}, {81, 117, 3}, {259, 136, 6}, {67, 97, 3}, {178, 95, 4}};
     Stand boathouse{207, 84, kBoathouse}, drum{134, 137, kDrum}, you{106, 107, kYou}, fern{164, 110, kFern};
 };
 constexpr Shore kShore;
@@ -106,11 +107,7 @@ void quiet(Canvas& cv, float t) {
             const float turn = t * 0.16f + (float)c * 0.48f + (float)i / (float)kPuffs, u = turn - (float)(int)turn;
             box(cv, (float)kShore.chimney[c].x + 5.0f * u + 1.4f * sinf(u * 7.0f + (float)i), (float)kShore.chimney[c].y - 13.0f * u, 2.0f, 1.0f, c ? 0x7078a8 : 0x8c7094, 0.5f * clamp1(u * 8.0f) * (1.0f - u));
         }
-    for (int i = 0; i < Shore::kGlints; ++i) {
-        const Pane& g = kShore.glint[i];
-        const float a = sinf(t * 0.9f + (float)i * 2.4f) - 0.2f;
-        if (a > 0.0f) box(cv, (float)g.x + 2.0f * sinf(t * 0.3f + (float)i), g.y, g.w, g.h, g.y < 104 ? 0xc47888 : 0x4c68a0, 2.0f * (a < 0.25f ? a : 0.25f));
-    }
+    glints(cv, kShore.glint, Shore::kShimmers, t, 104, 0xc47888, 0x4c68a0);
 }
 // One of our shore's lights; `fresh`: 1 as it comes on, 0 a second later. Only a new one has a wide halo
 void light(Canvas& cv, const ShoreLight& l, float fresh, float t, float i) {
@@ -148,6 +145,13 @@ void say(Canvas& cv, const char* what, float a01) {
 }
 
 }  // namespace
+
+void glints(Canvas& cv, const Glint* g, int n, float t, int split, uint32_t far, uint32_t near) {
+    for (int i = 0; i < n; ++i, ++g) {
+        const float a = sinf(t * 0.9f + (float)i * 2.4f) - 0.2f;
+        if (a > 0.0f) box(cv, (float)g->x + 2.0f * sinf(t * 0.3f + (float)i), g->y, g->w, 1.0f, g->y < split ? far : near, 2.0f * (a < 0.25f ? a : 0.25f));
+    }
+}
 
 void drawKnock(Canvas& cv, const KnockScene& s) {
     const float t = (float)(s.ms % 628319u) * 0.001f;   // a hundred turns: no wave here jumps when it starts again but the slowest, once in ten minutes

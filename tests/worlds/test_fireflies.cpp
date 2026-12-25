@@ -309,23 +309,26 @@ static void testHitCap() {
 
 // The face draws from a copy and clamps what it indexes with: a garbled copy draws nothing out of range.
 static void testFace() {
-    alignas(8) static uint8_t arena[16384];
+    alignas(8) static uint8_t arena[49152];
     static uint16_t strip[gfx::kWidth * 16];
     gfx::Canvas c(arena, sizeof arena);
     Slot s;
     start(s, &fireflies::kDesc, 3, preset(fireflies::kFlams));
     TimedHit h[64];
     for (Tick t = 0; t < kTicksPerBar; ++t) worlds::tick(s, t, h, 64);
-    const WorldRect area{300, 100, 360, 340};
     int lit = 0;
     for (int garble = 0; garble < 2; ++garble) {
         uint8_t copy[cap::kWorldBytes];
         memcpy(copy, s.state, sizeof copy);
         if (garble) reinterpret_cast<fireflies::State*>(copy)->n = 200;
         c.begin(0);
-        fireflies::kDesc.draw(copy, c, area, 0xFFD040);
+        FaceIn in{};
+        in.st = copy;
+        in.knobs = s.knobs;
+        in.channel = garble ? 200 : 2;
+        fireflies::kDesc.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
         CHECK(!c.overflowed(), "face overflowed the arena");
-        for (int y0 = area.y; y0 < area.y + area.h; y0 += 16) {
+        for (int y0 = 0; y0 + 16 <= gfx::kHeight; y0 += 16) {
             c.raster(strip, y0, 16);
             for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
         }

@@ -121,9 +121,12 @@ struct Sill {
 };
 void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float dtMs, const Sill& to, const Moves& moves);
 
-// LAMP and CREASE are staged (fx/lane/LaneFx.cpp): without their options no scene of them is built, nor the room a sheet takes
+// LAMP, SINGER and CREASE are staged (fx/lane/LaneFx.cpp): without their options no scene of them is built, nor the room a sheet takes
 #ifndef DBOY_LAMP
 #define DBOY_LAMP 0
+#endif
+#ifndef DBOY_SINGER
+#define DBOY_SINGER 0
 #endif
 #ifndef DBOY_CREASE
 #define DBOY_CREASE 0
@@ -150,6 +153,18 @@ struct Ice {
     float shoreMs = 200.0f;   // SHORE as a time
 };
 void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float dtMs, const Ice& to, const Moves& moves);
+
+// SINGER, core::unit::Chapel and its cast (tools/art/chapel.py): the chapel by the circle of stones at night, four singers in the glass of its window, and Fern on a bench. VOICES goes from her, the lane's own voice, who sits
+// up and howls, to the four, a voice each, and she lies down. HARMONY is how high each of them stands. Their mouths and the colour of their halos are the VOWEL, and SAY has them nod as a hit moves it on; OPEN is how wide the
+// mouths are and their books. They are lit as long as the sound goes on, which is HOLD. BREATH rises over them, and WET is how much light there is behind the glass.
+struct Singer {
+    static constexpr int kSingers = 4;
+    float high[kSingers] = {0.2f, 0.35f, 0.45f, 0.6f};         // 0..1: how high each one's note is
+    float open = 0.3f, breath = 0.15f, wet = 0.7f, voices = 0.5f;   // each 0..1 on its travel
+    float say = 0.0f, vowel = 0.0f;                            // 0..1; the vowel sung now, 0..1 round A E I O U
+    float loud = 0.0f;                                         // 0..1: how loud they all are now
+};
+void chapel(Canvas& cv, const Backdrop* cast, bool opened, float dtMs, const Singer& to, const Moves& moves);
 
 // CREASE, core::unit::FoldCliff (tools/art/fold_cliff.py): a headland in the last light, and it folds as the sound does. FOLD is how many creases it has, LEAN which way they go over, EDGE
 // how sharp they are, KEEP LOW lays the beds by the water still, TONE lets shade climb out of the water and WET is how high it all stands; HALF keeps every second crease low. UNFOLD and TIME are

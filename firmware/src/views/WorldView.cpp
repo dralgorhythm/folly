@@ -100,19 +100,15 @@ void drawTitle(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
 }
 
 void drawScene(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d, Rect a) {
-    if (d->face) {
-        worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}, {}, s.pets.sheet ? &s.pets : nullptr, s.bd, backdropOf(d->id + gfx::kCast), s.hears, s.rest};
-        memcpy(in.lane, s.lane, sizeof in.lane);
-        memcpy(in.part, s.part, sizeof in.part);
-        for (int i = 0; i < cap::kReadings; ++i) in.readings[i] = s.v.readings[i];
-        in.loud = s.loud;
-        in.plays = s.plays;
-        in.now = s.v.ran();
-        in.hand = &s.v.hand;
-        d->face(in, c, a);
-    } else if (d->draw) {
-        d->draw(s.v.state, c, a, kAccent);
-    }
+    worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}, {}, s.pets.sheet ? &s.pets : nullptr, s.bd, backdropOf(d->id + gfx::kCast), s.hears, s.rest};
+    memcpy(in.lane, s.lane, sizeof in.lane);
+    memcpy(in.part, s.part, sizeof in.part);
+    for (int i = 0; i < cap::kReadings; ++i) in.readings[i] = s.v.readings[i];
+    in.loud = s.loud;
+    in.plays = s.plays;
+    in.now = s.v.ran();
+    in.hand = &s.v.hand;
+    d->face(in, c, a);
 }
 void draw(gfx::Canvas& c, const void* st, Rect a) {
     const State& s = *static_cast<const State*>(st);

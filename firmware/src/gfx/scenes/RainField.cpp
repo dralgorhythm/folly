@@ -78,15 +78,16 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const int y = 214 - v[g::TUNE] * 62 / 240 + nearest(14.0f * turn.spring() + 60.0f * gain), base = y + nearest(puff * 0.6f);
     const int wide = nearest(half * 0.8f);
     const float ragged = (float)v[g::DETUNE] * 0.09f, length = 6.0f + 5.0f * root4((float)v[g::SIZE]) + (float)v[g::SIZE] * 0.08f;
-    for (int i = 0; i < kDrops; ++i) {   // each comes out of the cloud, falls at its own pace into the wheat (or rises from it), and has a new place the next time
+    const float pond = 6.0f + (float)v[g::REVERSE] * 0.13f;   // half of the pool that REVERSE's drops leap up out of, close together, as a spring does
+    for (int i = 0; i < kDrops; ++i) {   // each comes out of the cloud, falls at its own pace into the wheat (or rises from the pool), and has a new place the next time
         const int thick = (v[g::DENSITY] / 8 + i * 5 % kDrops + 8) / kDrops;   // each click thickens one of them
         if (thick == 0) continue;
         const uint32_t takes = 1150u + 90u * (uint32_t)(i % 5), own = ms + (uint32_t)i * 477u;
         const uint32_t r = scatter((uint32_t)i + 16u * (own / takes));
         const bool back = (int)((r >> 10) % 1000u) < v[g::REVERSE];
         const float p = (float)(own % takes) / (float)takes, down = back ? 1.0f - p : p;
-        const int len = nearest(length * (0.85f + 0.05f * (float)(i % 5))), at = x + nearest(((float)((i * 9 + 4) % kDrops) + 0.5f - 0.5f * (float)kDrops) * 2.0f * (float)wide / (float)kDrops + ragged * ((float)(r % 100u) * 0.01f - 0.5f) + 4.0f * sinf((float)v[g::SIZE] * 0.17f + 1.6f * (float)i));
-        const int top = base + nearest(down * (float)(kSoil - 24 - len - base)), size = 110 + 22 * thick + (int)(length * 0.6f), dh = (kDrop.h * size >> 8) * kPx, dw = (kDrop.w * size >> 8) * kPx;
+        const int len = nearest(length * (0.85f + 0.05f * (float)(i % 5))), at = x + nearest(((float)((i * 9 + 4) % kDrops) + 0.5f - 0.5f * (float)kDrops) * 2.0f * (back ? pond : (float)wide) / (float)kDrops + ragged * ((float)(r % 100u) * 0.01f - 0.5f) + 4.0f * sinf((float)v[g::SIZE] * 0.17f + 1.6f * (float)i));
+        const int top = base + nearest(down * (float)((back ? kSoil + 15 : kSoil - 24) - len - base)), size = 110 + 22 * thick + (int)(length * 0.6f), dh = (kDrop.h * size >> 8) * kPx, dw = (kDrop.w * size >> 8) * kPx;
         const uint32_t c = back ? kWater : mix(lane, kPale, 170);
         const int seen = nearest(255.0f * (p < 0.12f ? p / 0.12f : p > 0.9f ? (1.0f - p) * 10.0f : 1.0f));
         if (len > dh) cv.fill(at - kPx / 2, back ? top + dh / 2 : top, kPx, len - dh / 2, mix(c, kPale, 190), seen);   // the streak of a long one
@@ -108,9 +109,8 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         }
     }
     if (v[g::REVERSE] > 0) {   // the pool in front, that share of the drops comes up from
-        const float rx = 6.0f + (float)v[g::REVERSE] * 0.13f;
-        round(cv, x, kSoil + 15, rx, 5.0f + rx * 0.05f, kWater);
-        round(cv, x - nearest(rx * 0.2f), kSoil + 13, rx * 0.5f, 3.0f, mix(kWater, kLit, 130));
+        round(cv, x, kSoil + 15, pond, 5.0f + pond * 0.05f, kWater);
+        round(cv, x - nearest(pond * 0.2f), kSoil + 13, pond * 0.5f, 3.0f, mix(kWater, kLit, 130));
     }
     // the stars, neighbours never level with each other, and the clouds over it all
     for (int i = 0; i < kStars; ++i) {
