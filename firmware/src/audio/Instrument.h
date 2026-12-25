@@ -201,6 +201,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t blocks() const { return bc_.n; }   // blocks begun since init
     float cpuLoad() const { return governor_.smoothedLoad(); }
     int degradeLevel() const { return level_; }
+    const app::Ladder& ladder() const { return ladder_; }   // what it can take, and what each step saves
     // K6 board sessions (DBOY_SEQ_CYCLES builds only): how often the governor changed level, and the blocks spent at each level
     // A voice unit as a share of a block: the budget's plain voices take the board from idle, 3.9%, to 85% (CostTable.h)
     static constexpr float kUnitLoad = (0.85f - 0.039f) / (float)cost::kVoiceBudget;
@@ -477,6 +478,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint8_t seenAmp_[app::kSounds];
     uint8_t seenHeld_ = 0;   // the amp slots' binding the descriptions were made with (Project::ampHeld)
     cost::PartDesc desc_[app::kSounds];
+    uint32_t owed_ = 0;   // the sounds desc_ has no price of yet, a bit each (syncParts)
     uint8_t seenFx_ = 0xFF;
     uint32_t seenIdle_ = ~0u;   // (a bit a sound: ten do not fit a byte, and the ladder was gone over in every block of a song with an idle ninth or tenth)
     int seenLevel_ = -1;
