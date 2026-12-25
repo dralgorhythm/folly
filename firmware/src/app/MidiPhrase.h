@@ -7,7 +7,7 @@
 //   - pitches as the phrase KIND plays them (app/Roles.h): a lead's as degrees of the project's key and scale (the nearest scale note), from
 //     the tonic at or below the first note; a bass's, chord's or arp's as chord tones of the key's I triad (the nearest), the same way;
 //   - a chord part (KIND CHORD, or no KIND and most of its hits are three notes or more) gives its rhythm, every hit the Ground's chord, and
-//     its chords: one a bar (where a bar has two, the first), up to cap::kChordSlots bars, read as chords of the key (app/ChordKeys.h chordOf);
+//     its chords: one a bar (where a bar has two, the first), up to cap::kPhraseChords bars, read as chords of the key (app/ChordKeys.h chordOf);
 //   - a drum file (notes on channel 10, or KIND a drum) splits by General MIDI note into a kick, snare, hat and perc phrase (those it has).
 // Bytes in, phrases out: no file system, so the fuzzer runs it as it is (tests/fuzz/fuzz_midi.cpp).
 #include <stddef.h>

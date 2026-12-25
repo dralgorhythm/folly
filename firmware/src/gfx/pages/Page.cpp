@@ -44,7 +44,7 @@ int slcMode(const Project& pj, int lane) { return pj.sounds[lane].params[lanePag
 ChordPlace chordPlace(const Ui& ui, const TransportView& tp) {
     if (!tp.playing || tp.shownStep < 0 || &ui.pattern() != &ui.project().grounds[tp.pat]) return {};
     const int now = tp.chordBar * cap::kStepsPerBar + tp.shownStep % cap::kStepsPerBar;
-    return {now - (int)((uint32_t)tp.gstep + 24u * (uint32_t)ui.lane().len - liftOf(tp, ui.lane()).first), tp.chordBar, tp.chordDegree, tp.chordFlags};
+    return {now - (int)((uint32_t)tp.gstep + 24u * (uint32_t)ui.lane().len - liftOf(tp, ui.lane()).first), tp.chordBar, tp.chordDegree, tp.chordFlags, now};
 }
 
 int stepPitches(const Project& pj, const Ground& g, int lane, bool smp, const StepView& st, int* out) {

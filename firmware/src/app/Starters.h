@@ -45,7 +45,7 @@ struct StarterWorld {
 };
 
 struct StarterChords {
-    ChordSlot prog[cap::kChordSlots];
+    ChordSlot prog[cap::kPhraseChords];
     uint8_t n, rate, stack, spread, wander;
 };
 

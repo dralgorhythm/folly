@@ -468,7 +468,7 @@
   "voices": 24,
   "sampler voices": 16,
   "locks per step": 8,
-  "chord slots": 8,
+  "chord slots": 16,
   "undos": 256,
   "finds": 32,
   "lane effects": 3,

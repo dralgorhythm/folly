@@ -86,7 +86,7 @@ int gcdOf(int a, int b) { while (b) { const int t = a % b; a = b; b = t; } retur
 // How many times a part plays its Ground: about kPartBars, in whole turns of the Ground and, when they fit, of its chords, so a chord is not cut short.
 int timesOf(const Ground& g) {
     const Progression& p = g.prog;
-    const int turn = p.advance == ADV_BAR && p.length > 1 ? p.length * p.rate : 1;
+    const int turn = p.advance == ADV_BAR && p.length > 1 ? (progSteps(p) + cap::kStepsPerBar - 1) / cap::kStepsPerBar : 1;
     int unit = g.bars / gcdOf(g.bars, turn) * turn;
     if (unit > 2 * kPartBars) unit = g.bars;
     int n = (kPartBars + unit / 2) / unit;

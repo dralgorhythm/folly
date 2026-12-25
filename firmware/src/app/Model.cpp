@@ -396,6 +396,13 @@ void sanitize(Ground& g) {
         clampTo(c.degree, lim::kChordDegree.lo, lim::kChordDegree.hi);
         c.flags &= kSlotFlags;
     }
+    for (ChordOwn& o : p.own) {
+        clampTo(o.beats, 0, cap::kChordBeats);
+        o.push = (int8_t)clampi(o.push, lim::kChordPush.lo, lim::kChordPush.hi);
+        if (o.stack > kChordKinds) o.stack = 0;
+        if (ownInv(o) >= kOwnInvs) o.voice &= (uint8_t)~7u;
+        if (o.bass != kBassHold && o.bass >= kMaxChordNotes) o.bass = 0;
+    }
     clampTo(p.length, 1, cap::kChordSlots);
     clampTo(p.rate, lim::kChordRate.lo, lim::kChordRate.hi);
     clampTo(p.wander, lim::kWander.lo, lim::kWander.hi);
@@ -777,7 +784,7 @@ DBOY_COLD int groundFit(const Project& pj, const Ground& g) {
         if (h.len > bars * cap::kStepsPerBar && lanePlaysOn(pj, g, l)) bars = (h.len + cap::kStepsPerBar - 1) / cap::kStepsPerBar;
     }
     const Progression& p = g.prog;
-    if (p.advance != ADV_WORLD && p.length > 1 && p.length * p.rate > bars) bars = p.length * p.rate;
+    if (const int chords = (progSteps(p) + cap::kStepsPerBar - 1) / cap::kStepsPerBar; p.advance != ADV_WORLD && p.length > 1 && chords > bars) bars = chords;
     return bars < cap::kGroundBars ? bars : cap::kGroundBars;
 }
 

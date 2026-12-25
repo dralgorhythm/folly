@@ -64,7 +64,7 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
     const auto chordOf = [&](int i) { return clampi(lockValue(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), 0), 0, kChordCount - 1); };
     if (f == Follow::Chord) {   // a chord is voiced from the one before it, so from the round of the progression before this one (or as far back as matters)
         constexpr int kFar = 16;   // count-ok: bars
-        const int round = clampi(clampi(g.prog.length, 1, cap::kChordSlots) * (g.prog.rate > 0 ? g.prog.rate : 1), 1, kFar), from = (floorDiv(floorDiv(chords.first, cap::kStepsPerBar), round) - 1) * round * cap::kStepsPerBar;
+        const int round = clampi((progSteps(g.prog) + cap::kStepsPerBar - 1) / cap::kStepsPerBar, 1, kFar), from = (floorDiv(floorDiv(chords.first, cap::kStepsPerBar), round) - 1) * round * cap::kStepsPerBar;
         int lap = 0, led[kMaxChordNotes];
         while (songStep(lap, 0) > from) --lap;
         for (; lap < 0; ++lap) for (int i = 0; i < ln.len; ++i)

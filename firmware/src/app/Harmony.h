@@ -32,6 +32,15 @@ struct HeardChord {
     uint8_t pscale = 0xff;     // the project scale its tones were worked out under; 0xff: not yet (worked out on a pitched lane's first note)
     int root = 0;              // its root, semitones above the tonic
     int iv[kMaxChordNotes] = {};   // its tones above the root, stacked to a ninth (a triad reads the first three)
+    // What its slot has of its own (app/Model.h ChordOwn), read when it is dealt:
+    uint32_t pos = 0;          // steps into its Ground's progression
+    uint8_t kind = 0;          // 0: the Ground's STACK; else a ChordKind + 1, and `n` is its notes
+    uint8_t n = 0, tri = kTriad;   // tri: the tones a single note counts round
+    uint8_t inv = 0, spread = 0;   // 0: led from the chord before, the Ground's SPREAD; else + 1
+    int8_t oct = 0;
+    uint8_t bassOf = 0;        // ChordOwn::bass
+    int8_t held = -1;          // the pitch class a bass had under the chord before (kBassHold); -1: none
+    int bass = 0;              // what a bass plays under it, semitones above the tonic (its root, unless the slot says)
 };
 
 class Harmony {
@@ -45,11 +54,11 @@ class Harmony {
     // A step line (after its landings, so a Ground that landed on it starts its progression). (inline: most lines are neither a bar line nor
     // the step before one, two compares in the step block; FILL held or just let go is the third, for TURNAROUND)
     void step(core::Tick tick, int ps) {
-        if ((ps % cap::kStepsPerBar == 0 && tick != chord_.at) || (ps + 1) % cap::kStepsPerBar == 0 || turn_ != TurnOff || five_ || tp_.fillLanded == FH_FILL) barStep(tick, ps);
+        if ((ps % cap::kStepsPerBar == 0 && tick != chord_.at) || (ps + 1) % cap::kStepsPerBar == 0 || tick == lineAt_ || tick + (core::Tick)cap::kTicksPerStep == lineAt_ || turn_ != TurnOff || five_ || tp_.fillLanded == FH_FILL) barStep(tick, ps);
     }
     // A tapped chord lands (H04b, design 14.5)
     void tap(core::Tick t, const core::Landing& l);
-    void hear(int a);   // stopped: the chord a lane key's note sounds in from now (LiveHit::kChord); `a` as a Chord landing's
+    void hear(int a, int slot = cap::kChordSlots);   // `slot`: the one it was written in (its own stack, voicing and bass), or none. Stopped: the chord a lane key's note sounds in from now (LiveHit::kChord); `a` as a Chord landing's
     // ADV_WORLD: slot `s` proposed a hit on `channel`, placed at `at` on Ground `gi`; the progression moves on the bar line after it
     void worldHit(int gi, int s, int channel, core::Tick at) {
         const Progression& pg = pj_.grounds[gi].prog;
@@ -71,7 +80,12 @@ class Harmony {
     // A KEY or CHORD lane's note for `notch`: KEY counts the project scale from the lane's tonic, CHORD counts tones of `c`'s triad
     int note(int root, Follow f, int notch, const HeardChord& c) const {
         const int tonic = laneTonic(root, pj_.key);
-        return f == Follow::Key ? degreeNote(tonic, pj_.scale, notch) : tonic + c.root + chordTone(c.iv, kTriad, notch);
+        return f == Follow::Key ? degreeNote(tonic, pj_.scale, notch) : tonic + c.root + chordTone(c.iv, c.tri, notch);
+    }
+    // The same on lane `li`: a bass (app/Roles.h) plays the chord's BASS note where it would play the root
+    int laneNote(int li, int root, Follow f, int notch, const HeardChord& c) const {
+        if (f == Follow::Chord && c.bass != c.root && pj_.sounds[li].role == (uint8_t)Role::Bass && mod(notch, c.tri) == 0) return laneTonic(root, pj_.key) + c.bass + 12 * floorDiv(notch, c.tri);
+        return note(root, f, notch, c);
     }
     // A step on a KEY or CHORD lane li (head `lh`): its notes in `c` for the step's note, chord type, inversion and spread
     int stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int chord, int inv, int spread, const HeardChord& c, int* out);
@@ -89,7 +103,10 @@ class Harmony {
     void turnStep(int ps);
     void resolve();
     void barStep(core::Tick tick, int ps);
-    void deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar);
+    void deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, uint32_t startPos);
+    void own(HeardChord& c, const Progression& p, int slot, const HeardChord* from);
+    void five(HeardChord& c);
+    void lineAfter(const HeardChord& c);
     void dealTones(HeardChord& c);
     bool dealLine(core::Tick at, int gi);   // queued_ is the chord of the bar line at `at` on Ground `gi`. False: it was already
     void dealQueued(core::Tick at, int gi);
@@ -108,7 +125,8 @@ class Harmony {
     uint32_t seed_ = 0;                   // the run's (Sequencer::runSeed)
     HeardChord chord_, queued_;           // sounding, and dealt for the next bar line (queued_.at > chord_.at while one waits)
     core::Tick advanceAt_ = kNoAdvance;   // ADV_WORLD: the earliest hit on the progression's channel not yet spent on a change
-    core::Tick advanceSpent_ = 0;         // the bar line of the last world-driven change: a hit before it (one burst) is spent
+    core::Tick advanceSpent_ = 0;
+    core::Tick lineAt_ = kNoAdvance;      // the next change inside a bar (a chord shorter than a bar, or pushed): dealt a step before, as a bar line's is         // the bar line of the last world-driven change: a hit before it (one burst) is spent
     uint16_t serial_ = 0;
     uint8_t turn_ = TurnOff;              // Turn
     bool five_ = false;                   // the V sounds in chord_ now; under it, the chord it replaced:

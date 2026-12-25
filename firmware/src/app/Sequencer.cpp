@@ -337,7 +337,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
     while (tp_.live.pop(h)) {
         const int li = h.lane;
         if (li >= LiveHit::kHands && li < LiveHit::kHands + cap::kWorldSlots) { handKey(h, clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1)); continue; }
-        if (li == LiveHit::kChord && !tp_.playing) harm_.hear(h.notch);
+        if (li == LiveHit::kChord && !tp_.playing) harm_.hear(h.notch, h.key);   // (`key`: the slot it was written in, or none)
         if (li >= kLanes) continue;
         const uint64_t at = clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1);
         if (h.up) { keyUp(h, at); continue; }

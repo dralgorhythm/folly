@@ -49,6 +49,7 @@ constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
 // raised Energy (REACH); STRAY and WANDER are chances in %; a progression's chord is a degree, I..VII
 constexpr Range kBase{-21, 21}, kRange{0, 14}, kReach{0, 14}, kStray{0, 100}, kWander{0, 100}, kChordDegree{0, 6};
 constexpr Range kChordRate{1, cap::kGroundBars};     // bars per chord
+constexpr Range kChordPush{-1, 2};                   // steps early: a sixteenth late, on its line, a sixteenth early, an eighth
 constexpr Range kStack{0, 3}, kSpread{0, 2};         // every chord lane's chord: STACK triad, seventh, ninth, ninth with its flat ninths; SPREAD close, open, wide (app::Stack)
 constexpr int voicesMax(bool sampler) { return sampler ? 8 : 5; }   // a part's VOICES, from 1
 }
@@ -332,8 +333,24 @@ struct ChordSlot {
     uint8_t degree;    // lim::kChordDegree, I..VII; its quality comes from the scale
     uint8_t flags;     // SlotFlag; unknown bits load as 0
 };
+// What a chord has of its own (the jetty, #1923). Every field's 0 is "as the Ground has it", so a song from before plays as it did, and
+// whoever writes `slots` alone (a Starter, a Phrase, NEXT PART) writes chords a bar each.
+struct ChordOwn {
+    uint8_t beats;   // its length in beats, 1..cap::kChordBeats; 0: the Ground's RATE, in bars
+    int8_t push;     // lim::kChordPush: steps its change lands before its line (below 0: after)
+    uint8_t stack;   // 0: the Ground's STACK; else a ChordKind + 1 (Theory.h)
+    uint8_t voice;   // ownInv, ownSpread, ownOctave below
+    uint8_t bass;    // what a bass plays under it: 0 its root, k its k-th note up, kBassHold the note the chord before had
+};
+constexpr uint8_t kBassHold = 0xff;
+constexpr int kOwnInvs = 6, kOwnSpreads = 4;   // stops: NEAR and five turns; the Ground's and three spreads
+inline int ownInv(const ChordOwn& o) { return o.voice & 7; }              // 0 NEAR: led from the chord before; else the inversion + 1, pinned
+inline int ownSpread(const ChordOwn& o) { return o.voice >> 3 & 3; }      // 0 the Ground's SPREAD; else lim::kSpread + 1
+inline int ownOctave(const ChordOwn& o) { return (o.voice >> 5 & 3) == 2 ? -1 : o.voice >> 5 & 3; }   // -1, 0, 1 (0 is stored as 0)
+inline uint8_t ownVoice(int inv, int spread, int octave) { return (uint8_t)((inv & 7) | (spread & 3) << 3 | (octave < 0 ? 2 : octave > 0 ? 1 : 0) << 5); }
 struct Progression {
     ChordSlot slots[cap::kChordSlots];
+    ChordOwn own[cap::kChordSlots];   // slot i's (appended; all 0 in an older song)
     uint8_t length;    // slots in use, 1..cap::kChordSlots
     uint8_t rate;      // lim::kChordRate
     uint8_t wander;    // lim::kWander: the chance a slot plays a close relative instead, dealt from the Ground's seed
@@ -382,6 +399,49 @@ inline bool mayHaveLocks(const Ground& g, int lane, int step) { return (g.locked
 inline StepCore& stepAt(Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
 inline const StepCore& stepAt(const Ground& g, int lane, int step) { return g.steps[stepPos(lane, step)]; }
 inline bool followsProject(const Ground& g) { return g.bpm == kFollowBpm; }
+// ---- a progression as a line of steps (ADVANCE BAR): slot i lasts slotSteps, and its change lands `push` steps before its line.
+inline int progLength(const Progression& p) { return p.length < 1 ? 1 : p.length > cap::kChordSlots ? cap::kChordSlots : p.length; }
+inline int slotSteps(const Progression& p, int i) {
+    const int b = p.own[i].beats;
+    return b ? b * cap::kStepsPerBeat : (p.rate > 0 ? p.rate : 1) * cap::kStepsPerBar;
+}
+inline int progSteps(const Progression& p) {
+    int n = 0;
+    for (int i = 0, len = progLength(p); i < len; ++i) n += slotSteps(p, i);
+    return n;
+}
+struct ChordSpot { uint8_t slot; uint16_t into, left; };   // `into` steps since its change, `left` until the next
+// The chord sounding `pos` steps into the progression (it comes round). A chord is a beat at least and a push two steps at most, so pushed
+// changes keep their order. (One pass for the lengths, one for the place: the sequencer asks on every bar line.)
+inline ChordSpot chordSpot(const Progression& p, uint32_t pos) {
+    const int len = progLength(p), bar = (p.rate > 0 ? p.rate : 1) * cap::kStepsPerBar;
+    int16_t line[cap::kChordSlots + 1];   // where each chord's line is, and the round's end
+    int total = 0;
+    bool plain = true;   // every chord the Ground's RATE long and on its line
+    for (int i = 0; i < len; ++i) {
+        const ChordOwn& o = p.own[i];
+        line[i] = (int16_t)total;
+        total += o.beats ? o.beats * cap::kStepsPerBeat : bar;
+        plain = plain && !o.beats && !o.push;
+    }
+    line[len] = (int16_t)total;
+    const int at = (int)(pos % (uint32_t)total);
+    if (plain || len < 2) {
+        const int slot = plain ? at / bar : 0;
+        return {(uint8_t)slot, (uint16_t)(at - line[slot]), (uint16_t)(line[slot + 1] - at)};
+    }
+    int slot = -1, start = 0, next = -1;
+    for (int i = 0; i < len; ++i) {
+        const int c = line[i] - p.own[i].push;
+        if (c <= at) { slot = i; start = c; }
+        else { next = c; break; }
+    }
+    const int first = total - p.own[0].push;   // the first chord's change, next round
+    if (slot < 0) { slot = len - 1; start = line[slot] - p.own[slot].push - total; }   // (the first is late: the last one, still)
+    if (first <= at) { slot = 0; start = first; next = total + line[1] - p.own[1].push; }   // (the first is early)
+    else if (next < 0) next = first;
+    return {(uint8_t)slot, (uint16_t)(at - start), (uint16_t)(next - at)};
+}
 // Whether step i of lane `lane` plays (`fill`: a Euclid rhythm's hits doubled; the sequencer passes Energy at Lift or above, so the added
 // hits are rank 2, as a world's). A Euclid lane's own steps are taps that flip its rhythm.
 // The lane a FOLLOW lane echoes: a chain of FOLLOWs resolved to its end, or `lane` itself when it follows none. -1: a loop, it echoes nothing.
@@ -615,9 +675,9 @@ inline int swingOf(const Project& pj, const Ground& g) { return swingOf(pj, g.sw
 inline uint16_t& bpmHome(Project& pj, Ground& g) { return g.bpm == kFollowBpm ? pj.bpm : g.bpm; }
 inline uint8_t& swingHome(Project& pj, Ground& g) { return g.swing == kFollowSwing ? pj.swing : g.swing; }
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
-// the SDRAM heap, 2 x 167,344 B today. Grow either: change the number here and say so in the PR.
-static_assert(sizeof(Ground) == 8624, "Ground changed size. A new field: write it at the END of its record in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // SLIDE: +40 B (10 sounds x 4 B)   // laneFxOff: +4 B, +4 B alignment   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
-static_assert(sizeof(Project) == 167344, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // laneFxOff: +128 B (16 Grounds x 8 B)   // a lane's LOW, MID, HIGH and COMP: +40 B (10 sounds x 4 B)   // the mix's DRIVE, BITS, RATE and INTO REVERB: +8 B   // a lane's own effects: +680 B (10 sounds x 68 B)   // four movers a sound in place of LISTEN's columns: +320 B (10 sounds x 32 B)   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
+// the SDRAM heap, 2 x 168,880 B today. Grow either: change the number here and say so in the PR.
+static_assert(sizeof(Ground) == 8720, "Ground changed size. A new field: write it at the END of its record in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // #1923: +96 B (sixteen chords for eight, and 5 B each of its own)   // SLIDE: +40 B (10 sounds x 4 B)   // laneFxOff: +4 B, +4 B alignment   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
+static_assert(sizeof(Project) == 168880, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // #1923: +1,536 B (16 Grounds x 96 B)   // laneFxOff: +128 B (16 Grounds x 8 B)   // a lane's LOW, MID, HIGH and COMP: +40 B (10 sounds x 4 B)   // the mix's DRIVE, BITS, RATE and INTO REVERB: +8 B   // a lane's own effects: +680 B (10 sounds x 68 B)   // four movers a sound in place of LISTEN's columns: +320 B (10 sounds x 32 B)   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
