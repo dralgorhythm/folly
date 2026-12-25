@@ -40,6 +40,7 @@
 #include "app/modes/SourceMode.h"
 #include "app/modes/WorldMode.h"
 #include "app/Finds.h"
+#include "app/SongLoads.h"
 #include "app/Learned.h"
 #include "midi/ControlMap.h"
 #include "gfx/KnockFace.h"
@@ -55,7 +56,7 @@
 // whole-panel operations a controller asks for (setMode, goBack, loadSlot, ...). The controllers are no longer friends (GitHub issue #33).
 namespace app {
 
-class Ui : public Panel, public ViewSource {
+class Ui : public Panel, public ViewSource, private SongHost {
    public:
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
@@ -335,7 +336,7 @@ class Ui : public Panel, public ViewSource {
     void openRecorder();
     // A take (app/Take.h): with REC on while the song plays, a landing goes out marked, the sequencer says where it landed, and the song gets them
     // together, one gesture: when REC goes off (once the ones on their way have landed), at STOP, at a save, and before the song comes round again.
-    // Only writeTake empties a take (and leaveSong, which leaves it in the song that goes).
+    // Only writeTake empties a take (and songLeaves, which leaves it in the song that goes).
     bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
     bool post(core::Landing l, bool rec);
     void fitGround();
@@ -500,42 +501,18 @@ class Ui : public Panel, public ViewSource {
     void start();
     void stop();
     void waitsOutside();
-    void loadSlot() override;   // asks first if the song in memory has edits no save holds
-    void loadNow();
-    // The same while the music plays (app/SongSwap.h): the song waits beside the one playing and takes its place on a bar line.
-    bool loadsPlaying() const;
-    void loadPlaying(int slot);
-    int songLeft() const;
-    void nameLoad(int slot, const char* name);                  // a song load, as UNDO calls it
-    void saysLoaded(bool fellBack, int missing, int reset, int lost);    // what it says once it is in
-    Str<16> leftName_;   // the song a load leaves with changes that no save holds
-    void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
-    void songWhole() { if (tp_.song.settled != tp_.song.landed) songTick(); }   // before a hand: the board reads the panel ahead of tick(), so a song may be half in
-    SongNeed songNeeds(const Project& next, int ground, bool row) const;
-    void songStages();
-    void saysUnread(int slot);   // why that slot could not be read
-    void songCalledOff();   // the one that waits gives up its bar line
+    void loadSlot() override { songs_.load(); }
     void songKits();
-    const char* slotKitMissing();
+    // What a change of song asks of the panel (SongHost, app/SongLoads.h)
+    bool songEdited() override { return edited(); }
+    bool songMayWait() const override { return !takeHas() && !show_.on; }
+    void songStops() override { stop(); }
+    void songLeaves() override;
+    void songLoaded() override;
+    void songLanded() override;
+    void songTurnedBack() override;
     void otherSong();
-    void songLanded();   // what follows from the project being another song, with the music going on
-    struct NextSong {
-        bool on = false, posted = false;
-        bool end = false;        // chosen in the last slot of the song that plays: it waits for that song's end, not for the next bar line
-        int16_t slot = 0;
-        int16_t missing = 0;
-        int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
-        bool fellBack = false;
-        int16_t reset = 0, lost = 0;   // old sounds converted, and the locks that found no room
-        uint8_t back = 0;        // 0: a load. kSongUndo, kSongRedo: the song UNDO or REDO brings back from where it waits
-    } nextSong_;
-    static constexpr uint8_t kSongUndo = 1, kSongRedo = 2;
-    // The change of song the second project remembers: the gesture it was (Undo::Tag::opened), and whether the song it holds is the one from
-    // before it (UNDO lands it back on the bar) or the one after (REDO does).
-    uint32_t songGesture_ = 0;
-    bool songOtherOld_ = false;
-    bool songBacks(const Undo::Tag& t, bool again) const;
-    void songBack(const NextSong& n);   // it has landed: the journal steps back or forth to where the project already is
+    SongLoads songs_{*this, *this};
     void saveSlot() override;
     void copyName(const char* of, Str<16>& out) const;
     int tape_ = -1;   // the slot C held (-1: none)
@@ -546,8 +523,6 @@ class Ui : public Panel, public ViewSource {
     void okKey();   // three bars, where the page has no use of its own for it
     void setDeckFace(int f);
     void rowKey(int key);   // L held + a lane key: that Ground into the song
-    void leaveSong();
-    void loaded();
     void clearKey();
     void emptyPattern();
     void copyKey();

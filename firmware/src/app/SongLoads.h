@@ -1,0 +1,90 @@
+#pragma once
+#include <stdint.h>
+
+#include "app/CardSlots.h"
+#include "app/Fmt.h"
+#include "app/SongSwap.h"
+#include "app/ToastCenter.h"
+#include "app/Transport.h"
+#include "app/Undo.h"
+
+// A song coming in, split out of Ui: one loaded from a slot while stopped, one chosen while another plays (it waits beside that one and takes its
+// place on a bar line, app/SongSwap.h), and the change of song UNDO or REDO turns back the same way. This holds the song that waits, posts it once
+// its samples are in, finishes the one that has landed and says how it came. What the panel itself does about another song (its takes, cards, held
+// keys and pages) stays with Ui, behind SongHost. The slots' own work (save, delete, copy) and keeping work are not here. Main loop only.
+namespace app {
+
+class Panel;
+
+// What a change of song asks of the panel it happens on.
+class SongHost {
+   public:
+    virtual bool songEdited() = 0;            // the song in memory has changes no save holds
+    virtual bool songMayWait() const = 0;     // nothing is being recorded and no show is on: a load need not stop the music
+    virtual void songStops() = 0;             // the music, before a load that can't wait
+    virtual void songLeaves() = 0;            // the song in memory goes for another, stopped: what is held on it is put back first
+    virtual void songLoaded() = 0;            // another is in memory, stopped
+    virtual void songLanded() = 0;            // ... playing
+    virtual void songTurnedBack() = 0;        // ... and that one was UNDO's or REDO's
+    virtual void undoNow(bool again) = 0;
+
+   protected:
+    ~SongHost() {}
+};
+
+class SongLoads {
+   public:
+    SongLoads(Panel& panel, SongHost& host);
+
+    void load();   // the slot the panel points at (Panel::slot_): now, or on a bar line if something plays
+    void tick();   // every pass: posts the song that waits once its samples are in, finishes the one that has landed
+    void whole() { if (tp_.song.settled != tp_.song.landed) tick(); }   // before a hand: the board reads the panel ahead of tick(), so a song may be half in
+    // UNDO or REDO of the change of song `t`, while playing and with the other song still beside this one: it is on its way back. False: not so.
+    bool turnsBack(const Undo::Tag& t, bool again);
+    bool posted() const { return next_.posted; }   // one has its bar line
+    void saysUnread(int slot);                     // why that slot could not be read
+
+   private:
+    enum : uint8_t { Load, ByUndo, ByRedo };
+    struct Next {
+        bool on = false, posted = false;
+        bool end = false;        // chosen in the last slot of the song that plays: it waits for that song's end, not for the next bar line
+        int16_t slot = 0;
+        int16_t missing = 0;
+        int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
+        bool fellBack = false;
+        int16_t reset = 0, lost = 0;   // old sounds converted, and the locks that found no room
+        uint8_t back = Load;     // not Load: the song UNDO or REDO brings back from where it waits
+    };
+
+    bool besides() const;   // a load goes in beside the song that plays
+    void loadBeside(int slot);
+    int stepsLeft() const;
+    void names(int slot, const char* name);                              // a song load, as UNDO calls it
+    void says(bool fellBack, int missing, int reset, int lost);          // what a load says once it is in
+    SongNeed needs(const Project& next, int ground, bool row) const;
+    void stages();
+    void callsOff();   // the one that waits gives up its bar line
+    void landed();     // what follows from the project being another song, with the music going on
+    bool canTurnBack(const Undo::Tag& t, bool again) const;
+    void cameBack(const Next& n);   // it has landed: the journal steps back or forth to where the project already is
+    const char* kitMissing();
+
+    Panel& p;
+    SongHost& host_;
+    Project& pj_;
+    Transport& tp_;
+    CardStore& card_;
+    EngineControl& engine_;
+    CardSlots& cardSlots_;
+    Undo& undo_;
+    ToastCenter& toasts_;
+    Next next_;
+    Str<16> left_;   // the song a load leaves with changes that no save holds
+    // The change of song the second project remembers: the gesture it was (Undo::Tag::opened), and whether the song it holds is the one from
+    // before it (UNDO lands it back on the bar) or the one after (REDO does).
+    uint32_t gesture_ = 0;
+    bool otherIsOld_ = false;
+};
+
+}  // namespace app
