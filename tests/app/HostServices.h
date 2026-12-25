@@ -194,15 +194,22 @@ class HostServices : public app::Services {
     bool leftLate = false;
     int leftWrites = 0;
     uint32_t saveOf(int slot) const { return app::crc32(card[slot].data(), card[slot].size()) | 1; }
-    void keepLeft(int slot, const app::Project& pj) override {
+    bool slotHas(int slot, const app::Project& pj) override {
+        const HeapOpen own;
+        MemSink sink;
+        return !pulled && app::writeProject(pj, sink, lib) && card[slot] == sink.bytes;
+    }
+    bool leftFresh = false;   // it is on its way to the slot itself, which is empty
+    void keepLeft(int slot, const app::Project& pj, bool fresh) override {
         const HeapOpen own;
         MemSink sink;
         leftTo = slot;
+        leftFresh = fresh;
         leftBytes.clear();
         leftHow = app::Left::Failed;
-        if (pulled || card[slot].empty() || !app::writeProject(pj, sink, lib)) return;
+        if (pulled || card[slot].empty() != fresh || slot == notOurs || !app::writeProject(pj, sink, lib)) return;
         const uint32_t of = saveOf(slot);
-        for (int i = 0; i < 4; ++i) leftBytes.push_back((uint8_t)(of >> 8 * i));   // count-ok: a word's bytes
+        for (int i = 0; i < 4 && !fresh; ++i) leftBytes.push_back((uint8_t)(of >> 8 * i));   // count-ok: a word's bytes
         leftBytes.insert(leftBytes.end(), sink.bytes.begin(), sink.bytes.end());
         leftHow = app::Left::OnItsWay;
         if (!leftLate) storeLeft();
@@ -213,9 +220,11 @@ class HostServices : public app::Services {
     }
     virtual void storeLeft() {
         const HeapOpen own;
-        leftHow = pulled || saveFails ? app::Left::Failed : left[leftTo] == leftBytes ? app::Left::Same : app::Left::Kept;
+        std::vector<uint8_t>& to = leftFresh ? card[leftTo] : left[leftTo];
+        leftHow = pulled || saveFails ? app::Left::Failed : to == leftBytes ? app::Left::Same : app::Left::Kept;
         if (leftHow != app::Left::Kept) return;
-        left[leftTo] = leftBytes;
+        to = leftBytes;
+        if (leftFresh) left[leftTo].clear();
         ++leftWrites;
     }
     bool hasLeft(int slot, uint32_t save) override {

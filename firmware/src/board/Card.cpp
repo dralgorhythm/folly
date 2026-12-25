@@ -372,7 +372,7 @@ app::Toast Card::problem() {
 }
 
 app::Toast Card::news() {
-    if (setAside_) { setAside_ = false; return app::Toast::WorkSetAside; }
+    if (put_ != app::Toast::None) { const app::Toast put = put_; put_ = app::Toast::None; return put; }
     const bool trying = away_ && gPin.in && returnTries_ < kReturnTries;   // (poll() may still get it going)
     const bool well = mounted() && !locked_ && (!(looked_ || checked_) || gFault == storage::CardFault::None || canRetry());   // (the check ends while someone plays)
     const app::Toast now = well || trying ? app::Toast::None : problem();
@@ -1710,6 +1710,9 @@ struct LeftMark {
     uint32_t generation, save;   // SlotFile's
 };
 static_assert(sizeof(LeftMark) == sizeof(WorkMark), "either one, before the mark");
+WorkMark workMark(const WorkPlace& at) {
+    return {{'W', 'O', 'R', 'K'}, at.slot, 0, at.bits()};
+}
 constexpr const char* kSlotExt[2] = {".DBP", ".BAK"};
 
 struct SlotFile {
@@ -1773,18 +1776,6 @@ bool lookBoth(int slot, SlotFile f[2], uint32_t save = 0) {   // count-ok: a slo
     return true;
 }
 
-// Whether the kept work is in a slot as well, by its own word
-bool workInSlot(int which, const SlotFile& f) {
-    char path[32];
-    slotPath(path, kCardSlots, kSlotExt[which]);
-    WorkMark w;
-    if (!f.marked || f.projectBytes <= sizeof(w) || f_open(&gFile, path, FA_READ) != FR_OK) return false;
-    FileSource src(gFile);
-    const bool read = f_lseek(&gFile, f.projectBytes - sizeof(w)) == FR_OK && src.read(&w, sizeof(w)) && memcmp(w.magic, "WORK", 4) == 0;
-    f_close(&gFile);
-    return read && !WorkPlace::of(w.slot, w.bits).edited;
-}
-
 // A slot nobody saved to with files in it all the same: another firmware's songs, or a newer Folly's. Beside a whole song of ours such a file is a damaged save.
 bool someoneElses(const SlotFile f[2]) { return newest(f) < 0 && (f[0].other || f[1].other); }   // count-ok: a slot's two files
 }  // namespace
@@ -1794,6 +1785,7 @@ bool Card::slotInfo(int slot, SlotInfo& out) {
     SlotFile f[2];
     if (!lookBoth(slot, f)) return false;
     const int which = newest(f);
+    out.other = someoneElses(f);
     if (which < 0) return false;
     char path[32];
     slotPath(path, slot, kSlotExt[which]);
@@ -1811,6 +1803,13 @@ uint32_t Card::songCrc(const Project& pj, const SampleLib& lib, uint32_t* bytes)
     const uint32_t n = gCheckMap ? encodeProject(pj, gCheckMap, kSongRoom, &lib) : 0;
     if (bytes) *bytes = n;
     return n ? crc32(gCheckMap, n) : 0;
+}
+bool Card::slotHas(int slot, const Project& pj, const SampleLib& lib) {
+    SlotFile f[2];   // count-ok: a slot's two files
+    uint32_t bytes = 0;
+    if (!mounted() || !lookBoth(slot, f)) return false;
+    const int which = newest(f);
+    return which >= 0 && f[which].marked && songCrc(pj, lib, &bytes) == f[which].crc && bytes == f[which].projectBytes;
 }
 bool Card::saveSlot(int slot, const Project& pj, const SampleLib& lib) { return writeSlot(slot, pj, lib, nullptr); }
 bool Card::keepWork(const Project& pj, const WorkPlace& at, const SampleLib& lib) { return writeSlot(kWorkSlot, pj, lib, &at); }
@@ -1864,33 +1863,34 @@ bool readKeep(uint32_t upTo) {
 
 bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& lib) {
     if (leftGoes_) return false;   // (it has this memory, and until it is on the card the kept work is the only copy of it)
-    const WorkMark w = {{'W', 'O', 'R', 'K'}, at.slot, 0, at.bits()};
-    return (looked_ || checked_) && begin(pj, lib, kWorkSlot, KeepJob::Look, &w);
+    const WorkMark w = workMark(at);
+    return (looked_ || checked_) && begin(pj, lib, kWorkSlot, &w);
 }
-bool Card::begin(const Project& pj, const SampleLib& lib, int slot, int step, const void* mark) {
+bool Card::begin(const Project& pj, const SampleLib& lib, int slot, const void* mark) {
     dropKeep();
     if (!gKeepBytes || !mounted() || readOnly_ || (slot == kWorkSlot && !beginWrite())) return false;
-    WorkMark w;
-    memcpy(&w, mark, sizeof(w));
-    const uint32_t bytes = encodeProject(pj, gKeepBytes, kKeepBytes - (uint32_t)(sizeof(w) + sizeof(SlotMark)), &lib);
-    if (!bytes) return false;
-    memcpy(gKeepBytes + bytes, &w, sizeof(w));
+    const uint32_t bytes = encodeProject(pj, gKeepBytes, kKeepBytes - (uint32_t)(sizeof(WorkMark) + sizeof(SlotMark)), &lib);
+    if (bytes) starts(slot, bytes, mark);
+    return bytes != 0;
+}
+// The song in memory, `bytes` of it, is on its way there: `mark` after it, WORK's own; a LEFTn's is known only once its slot has been looked at.
+void Card::starts(int slot, uint32_t bytes, const void* mark) {
+    static const LeftMark none = {};
+    if (slot >= kLeftSlots) mark = &none;
+    if (mark) memcpy(gKeepBytes + bytes, mark, sizeof(WorkMark));
     gKeep = KeepJob{};
-    gKeep.projectBytes = bytes + (uint32_t)sizeof(w);
+    gKeep.projectBytes = bytes + (mark ? (uint32_t)sizeof(WorkMark) : 0);
     gKeep.volume = gVolume;
     gKeep.slot = slot;
-    gKeep.step = (KeepJob::Step)step;
-    return true;
+    gKeep.step = slot >= kLeftSlots ? KeepJob::Slot : KeepJob::Look;
+    leftGoes_ = slot != kWorkSlot;
+    if (leftGoes_) left_ = app::Left::OnItsWay;
 }
 
 // The song a load leaves with changes no save holds, copied into memory at once and written by keepSome: over the older of LEFTn's two files, as every
-// keep is, so that a cut leaves the one before it.
-void Card::beginLeft(int slot, const Project& song, const SampleLib& lib) {
-    const LeftMark none = {};
-    left_ = app::Left::Failed;
-    if (!begin(song, lib, kLeftSlots + slot, KeepJob::Slot, &none)) return;
-    left_ = app::Left::OnItsWay;
-    leftGoes_ = true;
+// keep is, so that a cut leaves the one before it. `fresh`: it is of no slot yet, and slot n, which is empty, gets it.
+void Card::beginLeft(int slot, const Project& song, const SampleLib& lib, bool fresh) {
+    if (!begin(song, lib, fresh ? slot : kLeftSlots + slot, nullptr)) left_ = app::Left::Failed;
 }
 app::Left Card::leftEnds(bool now) {
     if (now) dropLeft();
@@ -1939,7 +1939,7 @@ Card::Keep Card::keepSome() {
     if (gKeep.step == KeepJob::Idle) return Keep::Idle;
     if (gKeep.volume != gVolume || !mounted() || readOnly_) { letGoKeep(); return Keep::Failed; }
     if (leftGoes_ && !checked_) {   // (a load on the bar does not hold the panel for the check: the song is in memory, and waits for it)
-        if (!looked_) return Keep::More;
+        if (!looked_) return Keep::Idle;   // (not More: a stop's pass would go on asking, and the check waits for the pass to end)
         if (!beginWrite()) { letGoKeep(); return Keep::Failed; }
     }
     bool ok = true;
@@ -1958,6 +1958,8 @@ Card::Keep Card::keepSome() {
             ok = ok && !someoneElses(gKeep.f);   // (the next stop says so)
             if (!ok) break;
             gKeep.current = newest(gKeep.f);
+            ok = gKeep.current < 0 || gKeep.slot >= kWorkSlot;   // (a slot that was to be empty, and is not)
+            if (!ok) break;
             gKeep.step = KeepJob::Open;
             gKeep.crc = crc32(gKeepBytes, gKeep.projectBytes);
             if (gKeep.current >= 0 && gKeep.f[gKeep.current].marked) {   // (writeSlot: the only copy for a while has to be good all through)
@@ -2010,7 +2012,8 @@ Card::Keep Card::keepSome() {
                 closeKeep();
                 gKeep.step = KeepJob::Idle;
                 gFaultStarts = 0;
-                if (leftGoes_) { lefts_ |= 1u << (gKeep.slot - kLeftSlots); return leftIs(app::Left::Kept); }
+                if (gKeep.slot >= kLeftSlots) lefts_ |= 1u << (gKeep.slot - kLeftSlots);
+                if (leftGoes_) return leftIs(app::Left::Kept);
                 SlotMark m;
                 memcpy(&m, gKeepBytes + gKeep.projectBytes, sizeof(m));
                 workSeen_ = {m.generation, m.crc};
@@ -2033,12 +2036,12 @@ Card::Keep Card::leftIs(app::Left how) {
 }
 
 bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const WorkPlace* at) {
-    if (slot == kWorkSlot) dropKeep();
+    if (slot == kWorkSlot || (leftGoes_ && gKeep.slot == slot)) dropKeep();
     if (!beginWrite() || !gCheckMap) return false;
     uint32_t bytes = encodeProject(pj, gCheckMap, kSongRoom - (uint32_t)(sizeof(WorkMark) + sizeof(SlotMark)), &lib);   // (after the check, which has this memory)
     if (!bytes) return false;
     if (at) {
-        const WorkMark w = {{'W', 'O', 'R', 'K'}, at->slot, 0, at->bits()};
+        const WorkMark w = workMark(*at);
         memcpy(gCheckMap + bytes, &w, sizeof(w));
         bytes += (uint32_t)sizeof(w);
     }
@@ -2060,7 +2063,7 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
         for (int i = 0; i < 2; ++i)   // count-ok: LEFTn's two files
             if (lookAt(kLeftSlots + slot, i, l) && l.of.generation > latest && markFor(l.of.generation, bytes, crc).markCrc == l.of.save) latest = l.of.generation - 1;
     }
-    if (at && current >= 0 && !(f[current].marked && workSeen_.is(f[current].generation, f[current].crc)) && !workInSlot(current, f[current]) && !keepEarlierWork(current)) return false;
+    if (at && current >= 0 && !(f[current].marked && workSeen_.is(f[current].generation, f[current].crc)) && !keepEarlierWork(current)) return false;
     slotPath(path, slot, kSlotExt[current == 0 ? 1 : 0]);
     if (openWrite(gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     const SlotMark m = markFor(latest + 1, bytes, crc);
@@ -2110,12 +2113,6 @@ bool copySong(const char* from, const char* to) {
     f_close(&gSample);
     return ok && fileIs(to, bytes, crc);
 }
-bool copyWork(int which, const char* to) {
-    char from[32];
-    slotPath(from, kCardSlots, kSlotExt[which]);
-    return copySong(from, to);
-}
-
 // A power cut inside the rename leaves both names on one folder, which the check refuses as files that overlap. The old name goes, and only the name: its
 // entry in the root is marked deleted, as FatFs would have done next.
 void dropOldName(uint32_t folder) {
@@ -2191,28 +2188,60 @@ bool Card::copyWorkAside() {
     dropRead();   // (its file is the second one here)
     char to[32];
     strcpy(to, ownPath("CRASH.DBP"));
-    return copyWork(which, to);
+    char from[32];
+    slotPath(from, kWorkSlot, kSlotExt[which]);
+    return copySong(from, to);
 }
 
 // The kept work is not what this device loaded or kept last: the card came in after the start, SHIFT was held, or it is another card. Two keeps would
-// write over both its files, so a song that is in no slot gets the first free one.
+// write over both its files, so what a load would have kept of it is kept first (app::SongLoads::goes): changes to a song of a slot beside that slot, a song the
+// player wrote and never saved in the first free one. The rest is let go. True: nothing of it is lost that a load would not have lost, or there is no slot for it.
 bool Card::keepEarlierWork(int which) {
     dropRead();
-    char to[32];
-    strcpy(to, ownPath("KEPT.DBP"));   // (every slot taken)
-    bool slot = false;
-    for (int i = 0; i < kCardSlots && !slot; ++i) {
-        SlotFile f[2];   // count-ok: a slot's two files
-        if (!lookAt(i, 0, f[0]) || !lookAt(i, 1, f[1])) return false;
-        slot = newest(f) < 0 && !someoneElses(f);
-        if (slot) slotPath(to, i, kSlotExt[0]);
+    char path[32];
+    slotPath(path, kWorkSlot, kSlotExt[which]);
+    SlotFile work;
+    if (!gKeepBytes || !lookAt(kWorkSlot, which, work) || f_open(&gFile, path, FA_READ) != FR_OK) return false;
+    uint32_t bytes = (uint32_t)f_size(&gFile);
+    bool ok = bytes <= kKeepBytes - sizeof(SlotMark);
+    for (uint32_t at = 0; ok && at < bytes;) {
+        UINT got = 0;
+        ok = f_read(&gFile, gBuf, sizeof(gBuf), &got) == FR_OK && got && at + got <= bytes;
+        if (ok) memcpy(gKeepBytes + at, gBuf, got);   // (the SD DMA does not reach SDRAM)
+        at += got;
     }
-    if (!copyWork(which, to)) {
-        f_unlink(to);
-        return false;
+    f_close(&gFile);
+    if (!ok) return false;
+    WorkMark w = {{}, -1, 0, WorkPlace{-1, true}.bits()};
+    if (work.marked && work.projectBytes > sizeof(w)) {
+        bytes = work.projectBytes - (uint32_t)sizeof(w);
+        memcpy(&w, gKeepBytes + bytes, sizeof(w));
     }
-    setAside_ = slot;
-    return true;
+    const WorkPlace at = WorkPlace::of(w.slot, w.bits);
+    if (!at.edited || at.nudged) return true;
+    app::SlotInfo a, b;
+    int to = kLeftSlots + w.slot;
+    if (w.slot < 0 || w.slot >= kCardSlots || !slotInfo(w.slot, a) || !slotInfo(kWorkSlot, b) || strcmp(a.name, b.name) != 0 || (at.apart && hasLeft(w.slot))) {   // (nor, if the row has another song, or other changes)
+        for (to = 0; to < kCardSlots; ++to) {
+            SlotFile f[2];   // count-ok: a slot's two files
+            if (!lookBoth(to, f)) return false;
+            if (newest(f) < 0 && !someoneElses(f)) break;
+        }
+        if (to == kCardSlots) {   // (no page opens that one, but nothing else has the song)
+            char kept[32];
+            strcpy(kept, ownPath("KEPT.DBP"));
+            if (!copySong(path, kept)) { f_unlink(kept); return false; }
+            put_ = app::Toast::WorkNoSlot;
+            return true;
+        }
+    }
+    const app::Left was = left_;
+    starts(to, bytes, nullptr);
+    dropLeft();
+    ok = left_ != app::Left::Failed;
+    left_ = was;
+    if (ok) put_ = app::Toast::WorkSetAside;
+    return ok;
 }
 
 bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& lib, int& missing, WorkPlace* at) {
@@ -2247,6 +2276,7 @@ bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
 
 // The older file goes first: a power cut between the two leaves the project as it was, not the save before it in its place.
 bool Card::deleteSlot(int slot) {
+    if (leftGoes_ && gKeep.slot == slot) dropLeft();
     if (!beginWrite()) return false;
     SlotFile f[2];
     if (!lookBoth(slot, f)) return false;

@@ -2243,6 +2243,50 @@ static void testHarmony() {
     r.key(Key::Info); r.key(Key::Info); ok(r.ui->face() == 0, "the INFO key opens face one again");
 }
 
+// HARMONY, stopped: a chord that is written is heard. The lanes that play chords sound it while the key is down, a lane of one voice its root, the
+// first that can the triad; + and - and the slot cursor are heard too; with no such lane the page says so.
+static void testHarmonyHeard() {
+    Rig r;
+    Progression& pg = r.pj->grounds[r.tp.pat].prog;
+    pg.length = 4;
+    for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    for (int l = 0; l < kLanes; ++l) r.lane(l).h.pitch = (uint8_t)Follow::Free;
+    r.lane(5).h.pitch = r.lane(6).h.pitch = r.lane(7).h.pitch = (uint8_t)Follow::Chord;
+    r.pj->sounds[5].voices = 1; r.pj->sounds[5].stacks = 0;   // one voice: the root
+    r.pj->sounds[6].voices = 4; r.pj->sounds[6].stacks = 1;   // room for the chord
+    r.pj->sounds[7].voices = 4; r.pj->sounds[7].stacks = 1; r.pj->sounds[7].mute = 1;
+    r.harmony();
+    const auto on = [&](int lane) { std::vector<int> p; for (auto& o : r.rec.ons) if (o.lane == lane) p.push_back(o.pitch); return p; };
+    r.ui->layerDown(0); r.run(4);
+    const std::vector<int> root1 = on(5), triad1 = on(6);
+    ok(pg.slots[0].degree == 0 && has(r.toast(), "I WRITTEN"), "stopped: lane key 1 writes I: " + r.toast());
+    ok(root1.size() == 1 && triad1.size() == 3 && on(7).empty() && r.rec.ons.size() == 4, "and it is heard: a root on the lane of one voice, a triad on the next, nothing on a muted lane: " + std::to_string(r.rec.ons.size()));
+    ok(triad1.size() == 3 && triad1[0] < triad1[1] && triad1[1] < triad1[2] && triad1[2] - triad1[0] <= 11, "the triad is three notes inside an octave");
+    r.run(2000); ok(r.rec.offs.empty(), "it sounds while the key is down");
+    r.ui->layerUp(0); r.run(2000); ok(r.rec.offs.size() == 4, "and ends when it is up: " + std::to_string(r.rec.offs.size()));
+    r.rec.ons.clear();
+    r.tap(3); r.run(4);
+    const std::vector<int> root4 = on(5);
+    ok(root4.size() == 1 && root1.size() == 1 && ((root4[0] - root1[0]) % 12 + 12) % 12 == 5, "lane key 4: the IV, a fourth over the I (in any octave)");
+    r.rec.ons.clear();
+    r.key(Key::Up); r.run(4); ok(pg.slots[2].degree == 1 && r.rec.ons.size() == 4, "+ changes the slot and the new chord is heard: " + std::to_string(r.rec.ons.size()));
+    r.rec.ons.clear();
+    r.shiftKey(Key::Left); r.run(4);
+    const std::vector<int> back = on(5);
+    ok(r.ui->harmonySlot() == 1 && back.size() == 1 && back[0] == root4[0], "the slot cursor moved: that slot's chord is heard");
+    r.rec.ons.clear();
+    r.shiftKey(Key::Ok); r.run(4); ok(pg.turnaround == 1 && r.rec.ons.empty(), "TURNAROUND is the Ground's: nothing is heard");
+    r.lane(5).h.pitch = r.lane(6).h.pitch = r.lane(7).h.pitch = (uint8_t)Follow::Free;
+    const int at = r.ui->harmonySlot();
+    r.tap(4); r.run(4);
+    ok(pg.slots[at].degree == 4 && r.rec.ons.empty() && has(r.toast(), "NO LANE PLAYS V"), "no lane plays chords: written, and the page says why it is silent: " + r.toast());
+    r.lane(5).h.pitch = (uint8_t)Follow::Chord;
+    r.key(Key::Play); r.run(40); r.rec.ons.clear();
+    const uint32_t dropped = r.tp.live.dropped();
+    r.tap(2); r.run(2);
+    ok(has(r.toast(), "III AT THE BAR") && r.tp.live.dropped() == dropped, "playing, a chord key lands on the bar as before: " + r.toast());
+}
+
 // HARMONY held (H04b): the lane keys are chords. Stopped they write the slot at the cursor; playing they land on the bar (SHIFT: now), with REC
 // written into the slot they replaced; 9 and 10 move the key by fifths; INFO tapped alone still opens the page.
 static void testHarmonyHold() {
@@ -8280,6 +8324,7 @@ int main() {
     testHarmony();
     testAim();
     testOldLfo();
+    testHarmonyHeard();
     testHarmonyHold();
     testPhraseChords();
     testLearn();

@@ -5,6 +5,7 @@
 #include <new>
 #include <type_traits>
 
+#include "app/Harmony.h"
 #include "app/KeyMap.h"
 #include "gfx/KnockFace.h"
 #include "gfx/Names.h"
@@ -271,7 +272,8 @@ static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, boo
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1) {
     const Ground& pat = ui.pattern();
     const Place pl = ui.place();
-    Str<32> name, cap, keys;
+    Str<32> name, cap;
+    Str<48> keys;
     uint32_t nameC = acc;
     if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
     else if (ui.recWaits()) name.add("REC " GLYPH_DOT " PLAY STARTS IT");
@@ -295,7 +297,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         }
         // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps
         if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's HAND: the lane keys are the hand (design 13.2)
-        if (ui.onChords()) keys.add(GLYPH_DOT "KEYS: CHORDS");
+        if (ui.onChords()) keys.add(f.tp.playing ? GLYPH_DOT "KEYS PLAY" GLYPH_DOT "REC KEEPS" : GLYPH_DOT "KEYS WRITE");   // HARMONY: a chord key writes a slot, or with the music plays over one
         if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.noteKeys() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
@@ -344,6 +346,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
         if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], kScreenBg, 41), 255, 4);
         laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
+        if (ui.onChords() && app::Harmony::followOf(pat.lanes[li], ui.project().sounds[li].role) == app::Follow::Chord) cv.fill(cx - 7, y0 + kPillH - 5, 14, 2, kCapInk);   // HARMONY: under the lanes that play its chords
         for (int s = 0; s < cap::kSendSlots; ++s) {   // thrown: its echoes trail off, over the mark into slot A, under it into slot B
             if (!(f.thrown[s] >> li & 1)) continue;
             constexpr int kSize[] = {5, 4, 3, 2};

@@ -496,11 +496,13 @@ struct House {
                     t.num(cut->count).add(" SLICES");
                 } else if (follow == Follow::Key) {
                     t.add(spelt(pj.key, pj)).ch(' ').add(kScales[pj.scale].name);
-                } else {   // the chord it plays now, or starts on
+                } else {   // the chord it plays now; stopped, or looking at another bar than the music's, the chord the bar in the room starts under
                     const Progression& pg = g.prog;
-                    const bool borrow = playing() ? (f.tp.chordFlags & kChordBorrow) != 0 : (pg.slots[0].flags & kSlotBorrow) != 0;
+                    const bool now = playing() && !still;
+                    const ChordSlot& sl = pg.slots[pg.advance == ADV_WORLD ? 0 : bar / (pg.rate ? pg.rate : 1) % clampi(pg.length, 1, cap::kChordSlots)];   // (a World moves them when it likes: the first)
+                    const bool borrow = now ? (f.tp.chordFlags & kChordBorrow) != 0 : (sl.flags & kSlotBorrow) != 0;
                     Str<12> roman, name;
-                    chordLabels(pj, borrow ? parallelScale(pj.scale) : pj.scale, playing() ? f.tp.chordDegree : pg.slots[0].degree, pg.stack, roman, name);
+                    chordLabels(pj, borrow ? parallelScale(pj.scale) : pj.scale, now ? f.tp.chordDegree : sl.degree, pg.stack, roman, name);
                     t.add("CHORD ").add(name.c_str());
                 }
                 cv.text(F::kDisplay600_16, kNameX, y * kPx + 32, t.c_str(), kSoft, Align::Right, 0, kNameX - 12);
@@ -519,8 +521,10 @@ struct House {
                 t.clear();
                 t.add(who).add(". " GLYPH_KEEP " KEEPS IT AS STEPS");
                 cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen - 9) * kPx + 4, t.c_str(), kSoft, Align::Center);
-            } else if (!laneHits(g, sel)) {   // an empty room: the other way to fill it, which no page named
-                cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen / 2) * kPx - 8, "AN EMPTY ROOM. " GLYPH_FORK " LETS A WORLD OR A PHRASE PLAY IT", kSoft, Align::Center);
+            } else if (int any = 0; !bare) {   // an empty room (as this page shows the lane: no lantern in any bar): the other way to fill it, which no page named
+                for (int i = 0; i < own.len && !any; ++i) any = stepOf(i).on;
+                if (!any)
+                    cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen / 2) * kPx - 8, "AN EMPTY ROOM. " GLYPH_FORK " LETS A WORLD OR A PHRASE PLAY IT", kSoft, Align::Center);
             }
             y += kOpen;
         }

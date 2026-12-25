@@ -7,7 +7,7 @@ next grains.
 
 | Message | Does | Values |
 |---|---|---|
-| Program Change *n* | loads card slot *n* + 1, as LOAD does: while a song plays, the new one comes in on the bar. One undo takes it back. Of a slot that has two songs, as saved and with your changes, it always brings the one with your changes. During a take or an export, what plays stops first | 0–29 (slots 1–30); higher is ignored |
+| Program Change *n* | loads card slot *n* + 1, as LOAD does: while a song plays, the new one comes in on the bar. One undo takes it back. Of a slot that has two songs, as saved and with your changes, it always brings the one with your changes. If that is the song you are on and you have changed it since, it plays on as it is. During a take or an export, what plays stops first | 0–29 (slots 1–30); higher is ignored |
 | CC 69 | picks Ground *value* + 1. Playing, it waits for the end of the Ground that plays | 0–15; higher is ignored |
 | CC 85 | the first shared effect on or off (DELAY, unless you change it) | 0–63 off, 64–127 on |
 | CC 86 | the second shared effect on or off (REVERB, unless you change it) | 0–63 off, 64–127 on |
@@ -63,7 +63,7 @@ INFO's key is held.
   parallel major or minor give a borrowed chord (D F# A in A minor is IV borrowed). Notes that fit neither say NO CHORD IN KEY and change nothing.
 - **Playing**, the chord sounds from the next bar line (SHIFT held: from the next step) and stays while you hold any of its keys. Let go before the bar's last beat and
   the Ground's own chords go on. With REC on, each bar you hold is written into the Ground's chords.
-- **Stopped**, a chord is written at HARMONY's slot cursor when you lift a finger, and the cursor moves on.
+- **Stopped**, a chord is written at HARMONY's slot cursor when you lift a finger, and the cursor moves on. The lanes that play chords sound it, a step long.
 
 ## Chords in a MIDI file
 

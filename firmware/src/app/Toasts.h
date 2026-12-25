@@ -158,6 +158,7 @@
     X(NameLiftsNow, "@ LIFTS NOW")                          \
     X(NameLiftsAtBar, "@ LIFTS AT BAR")                     \
     X(NameWritten, "@ WRITTEN")                             \
+    X(NameWrittenUnheard, "NO LANE PLAYS @")                \
     X(NameWrittenNow, "@ WRITTEN NOW")                      \
     X(NameWrittenAtBar, "@ WRITTEN AT BAR")                 \
     X(Key, "KEY @")                                         \
@@ -226,6 +227,7 @@
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
     X(SongNotSaved, "@ NOT SAVED")                          \
     X(SongLeft, "@ CHANGES KEPT")                           \
+    X(SongKept, "@ KEPT: SLOT #")                           \
     X(SongCopied, "@ COPIED")                               \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
     X(PresetsIgnored, "PRESETS IGNORED: #")                 \
@@ -352,6 +354,8 @@
     X(AmpsTaken, "BOTH AMPS IN USE: @") \
     X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
+    X(SongNoSlot, "NO EMPTY SLOT: @ NOT KEPT") \
+    X(WorkNoSlot, "NO EMPTY SLOT: SONG FROM BEFORE NOT KEPT") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
     X(NothingToPlay, "NOTHING TO PLAY: " GLYPH_STEP " HAS STEPS, TOP F SONGS") \
     X(MusicElsewhere, "GROUND # IS EMPTY, YOUR MUSIC IS IN #") \

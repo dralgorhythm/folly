@@ -9,21 +9,20 @@ only the main loop runs) behind the firmware image, and checks it.
                                        but what the linker made, or the memory protection unit does not guard exactly that part (needs `pip install unicorn`). Fails too when more than HELD_MOST bytes of packed code can run while the audio
                                        is held once (app::AudioHold), and names it. Warns when its part of the SDRAM is nearly full
 
-The packed form: a CRC-32, then LZMA (Python's own, no header). memory/Packed.cpp is the other end: change both or neither.
+The packed form: a CRC-32, then what tools/squeeze.cpp makes, which this builds with the machine's own C++ compiler. memory/PackedForm.h is what both ends share.
 """
-import argparse, importlib.util, lzma, os, re, struct, subprocess, sys, tempfile, zlib
+import argparse, importlib.util, os, re, shutil, struct, subprocess, sys, tempfile, zlib
 
 import stack_check
 
-LC, LP, PB = 3, 1, 1
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EARLY = r"^_GLOBAL__sub_I_|(IRQHandler|Fault_Handler|NMI_Handler|SysTick_Handler|HAL_\w+Callback|Error_Handler)$"   # the interrupts, and the static constructors, which run before the unpacking
 BEFORE = r"^_GLOBAL__sub_I_|^(Reset|\w+Fault|NMI|SVC|DebugMon|PendSV|SysTick)_Handler$|^Error_Handler$"   # what else runs, or can, while ITCM is still empty
 UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
-NEARLY_FULL = 32768  # bytes left of PACKED_BYTES: every new text goes there, and past its end nothing links
+NEARLY_FULL = 8192   # bytes left of PACKED_BYTES: every new text goes there, and past its end nothing links
 SDRAM_END, STEP, MPU_RNR, MPU_RBAR, MPU_RASR = 0xC1000000, 16384, 0xE000ED98, 0xE000ED9C, 0xE000EDA0
 ORDINARY = 0x130B       # the upper half of MPU_RASR for the heap's memory (memory/Mpu.cpp, region 4): read and written, never run, cached, written back
-GIVEN_MOST = 8          # steps (memory/Packed.h, kGivenSteps)
 STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 140 M. Not seconds: a busy machine is slow, not stuck
 HELD_MOST = 2400     # bytes of packed code one AudioHold may run: at a cold cache 75 lines of 32 B, 130 cycles each from SDRAM and 60 from flash
                      # (tools/board_cost.py), so the audio waits 10 us longer than it did in flash, 1.4% of a block. What holds it for every frame
@@ -59,11 +58,22 @@ def content(elf):
         return open(f.name, "rb").read()
 
 
+def squeeze(raw, code, folder):
+    """The packed form of `raw`, whose first `code` bytes are code. The tool is built once in each build folder."""
+    tool = os.path.join(folder, "squeeze")
+    made_of = [os.path.join(ROOT, f) for f in ("tools/squeeze.cpp", "firmware/src/memory/PackedForm.h")]
+    if not os.path.exists(tool) or os.path.getmtime(tool) < max(map(os.path.getmtime, made_of)):
+        cxx = os.environ.get("HOST_CXX") or next(filter(shutil.which, ("c++", "g++", "clang++")), None)
+        if not cxx:
+            sys.exit("FAIL no C++ compiler for this machine (c++, g++ or clang++): tools/squeeze.cpp packs the image. HOST_CXX names one")
+        subprocess.run([cxx, "-std=c++17", "-O2", "-I", os.path.join(ROOT, "firmware/src"), "-o", tool, made_of[0]], check=True)
+    return subprocess.run([tool, str(code)], input=raw, stdout=subprocess.PIPE, check=True).stdout
+
+
 def pack(elf):
     path = os.path.splitext(elf)[0] + ".bin"
     raw, image, at = content(elf), open(path, "rb").read(), symbols(elf)
-    packed = struct.pack("<I", zlib.crc32(raw)) + lzma.compress(raw, lzma.FORMAT_RAW, filters=[
-        {"id": lzma.FILTER_ARMTHUMB}, {"id": lzma.FILTER_LZMA1, "preset": 9 | lzma.PRESET_EXTREME, "lc": LC, "lp": LP, "pb": PB}])
+    packed = struct.pack("<I", zlib.crc32(raw)) + squeeze(raw, at["_packed_code"], os.path.dirname(os.path.abspath(elf)))
     start = at["g_pfnVectors"]
     if start + len(image) != at["_sidata"] + at["_edata"] - at["_sdata"]:
         sys.exit("FAIL something follows .data in the image: memory/Packed.cpp looks for the packed part there")
@@ -297,6 +307,7 @@ def unpacked(elf):
     mu.ctl_set_cpu_model(r.UC_CPU_ARM_CORTEX_M7)
     for base, size in ((0, 0x10000), (0x08000000, 0x200000), (0x20000000, 0x20000), (0x24000000, 0x80000), (0x30000000, 0x8000), (0x38000000, 0x4000), (0xC0000000, 0x1000000), (0xE0000000, 0x100000)):
         mu.mem_map(base, size)
+    mu.mem_write(0xC0000000, b"\xA5\x3C\x5B" * (0x1000000 // 3))   # (the memory holds anything at power-on: nothing may be learned from it)
     image = open(os.path.splitext(elf)[0] + ".bin", "rb").read()
     mu.mem_write(at["g_pfnVectors"], image)
     ran = [0]
@@ -346,7 +357,7 @@ def check(elf):
     used, room = at["_epacked"] - at["_siitcm"], at["PACKED_BYTES"]
     print(f"packed: {used} B of the {room} B kept for it in SDRAM ({used / room:.0%})")
     if room - used < NEARLY_FULL:
-        print(f"::warning::What is unpacked to SDRAM has {room - used} B left in its part: give it the next eighth (PACKED_BYTES in firmware/CMakeLists.txt) before it stops linking. The samples pay")
+        print(f"::warning::What is unpacked to SDRAM has {room - used} B left in its part: give it another 16 KB (PACKED_BYTES in firmware/CMakeLists.txt, and the samples' room in docs/LEDGER.md, who pay) before it stops linking")
     early = itcm_early(elf)
     for way in early:
         print("FAIL a function in ITCM, or what starts a transfer whose callback runs there, can be called before the code is there (memory::unpack() copies it): " + " -> ".join(n[:60] for n in way))
@@ -394,7 +405,7 @@ def check(elf):
         return int(ci)
     got, ran, regions = unpacked(elf)
     starts = SDRAM_END - at["PACKED_BYTES"]
-    runs = min(at["_spacked"] & -STEP, starts + GIVEN_MOST * STEP)   # (what stands before _spacked was only copied on: the heap has it, in whole steps)
+    runs = at["_spacked"] & -STEP   # (what stands before _spacked was only copied on: the heap has it, in whole steps)
     shut, odd = mapped(regions)
     if got and (at["_siitcm"] != starts or shut != list(range(runs, SDRAM_END, STEP)) or odd):
         print(f"FAIL the packed part is {starts:#x} to {SDRAM_END:#x}, all of it from {runs:#x} on is run and read, and what the memory protection unit keeps from being written is "
