@@ -399,9 +399,62 @@ void fromSilence(Panel& p) {   // CELLO let go at once, so every note starts fro
 constexpr Part kNewEngine[] = {DBOY_ALL_ON("PIPE", core::unit::String), DBOY_ALL_ON("CELLO", core::unit::Bow), {"CELLO, PRESS AND PLACE", 15, excitePage, drive, 20},
                                DBOY_ALL_ON("REED", core::unit::Bow), DBOY_ALL_ON("FLUTE", core::unit::Bow), {"CELLO FROM SILENCE", 15, fromSilence},
                                {"FERRY REEL", kSongSecs, [](Panel& p) { song(p, "FERRY REEL"); }, fillHalf, 1000}};   // its Starter, every lane on (a build without it plays the demo)
+// SOUNDS on a lane that plays a sample, over the fastest Starter: its rows are the card's whole library, some thousands (#1873)
+void sampleSounds(Panel& p) {
+    song(p, "RUSH HOUR");
+    int lane = 0;
+    while (lane < cap::kLanes && p.pj.sounds[lane].engine != core::unit::Sampler) ++lane;
+    if (lane == cap::kLanes) app::makeSound(p.pj.sounds[lane = 0], core::unit::Sampler, engines::paramsOf);   // (without the card's kit no lane may play one)
+    laneTap(p.ui, lane);
+    page(p, app::Key::PartK);
+}
+constexpr int kBankKnob = 0, kCategoryKnob = 1, kScrollKnob = 4;   // count-ok: SOUNDS' knobs
+void scrollList(Panel& p, int n) { sweep(p, kScrollKnob, n); }
+void turnCategory(Panel& p, int n) { sweep(p, kCategoryKnob, n); }   // from one end of the folders to the other, and back
+void oneRole(Panel& p) { sampleSounds(p); for (int i = 0; i < kSweep; ++i) p.ui.turn(kCategoryKnob, -1); p.ui.turn(kBankKnob, 1); }   // CATEGORY at ALL, so every sample is asked for its role
+void roles(Panel& p, int n) { if (n % kSweep == kSweep - 1) p.ui.turn(kBankKnob, 1); else scrollList(p, n); }
+constexpr Part kSampleLists[] = {
+    {"SOUNDS, ONE CATEGORY", 30, sampleSounds, scrollList, 100},
+    {"SOUNDS, CATEGORIES", 36, sampleSounds, turnCategory, 300},
+    {"SOUNDS, ONE ROLE", 36, oneRole, roles, 100},
+};
+// ---- songs saved and loaded while one plays. A press has its pass to itself: the row is found in the steps before it
+constexpr int kRowKnob = 4;   // count-ok: PROJECTS'
+constexpr int kSaveEvery = 6;   // steps of a second: the page and the row in the first, the press in the fourth
+void toRow(Panel& p, int row) {
+    page(p, app::Key::File);
+    for (int n = 0; n < app::kFactoryProjects + app::kCardSlots && p.ui.slot() != row; ++n) p.ui.turn(kRowKnob, p.ui.slot() < row ? 1 : -1);
+}
+void press(Panel& p, bool save) {
+    const auto once = [&] { if (save) shiftTap(p.ui, app::Key::Ok); else tap(p.ui, app::Key::Ok); };
+    once();
+    if (p.ui.asking()) once();   // (it would replace a song, or lose an edit)
+    play(p);
+}
+void saveInto(Panel& p, int n, int slot) {   // (the list ends at the first empty slot, and EXPORT is after it: never past that one)
+    if (n % kSaveEvery == 0) toRow(p, slot);
+    if (n % kSaveEvery == kSaveEvery / 2) press(p, true);
+}
+void loadTwo(Panel& p, int n, int a, int b) {
+    if (n % kSaveEvery == 0) toRow(p, n / kSaveEvery % 2 ? b : a);
+    if (n % kSaveEvery == kSaveEvery / 2) press(p, false);
+}
+void openOnce(Panel& p, int n) { if (n == kSaveEvery / 2) page(p, app::Key::File); }
+constexpr Part kSaves[] = {
+    {"KEPT WHILE IT PLAYS", 40, play, [](Panel& p, int n) { if (n == 1) page(p, app::Key::Flt1); if (n < 10) p.ui.turn(0, 1); }, 1000},
+    {"PROJECTS AFTER A KEEP", 12, play, openOnce, 1000},
+    {"SAVE KITE SEASON", 30, [](Panel& p) { song(p, "KITE SEASON"); }, [](Panel& p, int n) { saveInto(p, n, 0); }, 1000},
+    {"SAVE VENDING MACHINE", 30, [](Panel& p) { song(p, "VENDING MACHINE"); }, [](Panel& p, int n) { saveInto(p, n, 1); }, 1000},
+    {"LOAD SAVED SONGS", 60, play, [](Panel& p, int n) { loadTwo(p, n, 0, 1); }, 1000},
+    {"LOAD STARTERS", 60, play, [](Panel& p, int n) { loadTwo(p, n, starterRow("KITE SEASON"), starterRow("VENDING MACHINE")); }, 1000},
+};
+constexpr Part kOpens[] = {
+    {"PROJECTS FIRST", 12, play, openOnce, 1000},
+    {"THEN A SAVE", 30, play, [](Panel& p, int n) { saveInto(p, n, 0); }, 1000},
+};
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kSampleLists), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
 
 }  // namespace
 

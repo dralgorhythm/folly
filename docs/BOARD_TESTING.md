@@ -47,7 +47,9 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
   after every STOP (once the work in memory has been kept, and not if PLAY is pressed first), the firmware rewrites it with:
   `cpufreq_boost`, `tcm_axi_shared`, FP mode at boot (`fpdscr`) and inside the audio interrupt (`isr_fpscr`), audio load
   (last, average since boot, worst block), overruns, `late_blocks` (blocks played before they were ready, whatever kept them: `overruns` counts only slow
-  renders) and `block_gap_us_max` (the longest from one block's start to the next's; 726 is a block; a card build's `part` lines add `hold_us_max`, the longest the panel held the sound, and `hold_from`, the address that did: `addr2line` on the build's ELF names it), I2S errors, degrade level, LCD frame time (last and slowest since boot),
+  renders) and `block_gap_us_max` (the longest from one block's start to the next's; 726 is a block; a card build's `part` lines add `hold_us_max`, the longest the panel held the sound, and `hold_from`, the address that did: `addr2line` on the build's ELF names it;
+  and the longest pass of the main loop while the song played, which is how long a key waits: `pass_ms_max`, `pass_in` (the piece of the pass that took most, and its ms; `hands` is what the part itself presses),
+  `pass_page` (the pages it began and ended on) and `pass_after` (the last control before its end: a number of `app::Key`, or 100 and the encoder)), I2S errors, degrade level, LCD frame time (last and slowest since boot),
   tiles sent, free SDRAM, where the stack lives (`stack_at`: 0x2002... DTCM, 0x2405... AXI) and the least stack ever left
   free (`stack_free_min`, bytes; 0 = it reached its bottom), which codec registers did not hold their init value
   (`codec_readback`, 0 = all held; see `codec/Dac.h`) and some of the staged options the build was made with (`staged ...`: the card's clock, 520 MHz, the display pass, `audio_ahead`, `ahead_load`, `fill_load`), plus the card test's result (`soak ...`, below),
@@ -128,6 +130,11 @@ Limits: 0 late blocks, no crash, no run skipped.
 **K17** (table `kK17`, #1825): main as a player gets it, the release candidate, with nothing staged. The runs of K14's main again, so the two mains are held against each other; each lane effect's place on the FX page with its knobs turned
 (`new effects gov`, #1798); `views` and `engine views`; another hour of hands, seeds 60 to 119. `K17B` is there for what still waits for a card at the cut, on seven of the runs; without it the card goes on to the release.
 Limits: 0 late blocks, no picture over 33 ms, main's average no higher than K14's.
+
+**K18** (table `kK18`): the next candidate, short, then the release. `projects first` opens PROJECTS before anything is written and `saves and loads` after a keep, each at its own start: the first new file of a start and the first look at PROJECTS
+may each read all the card's clusters, which K17's log showed as one pass of 456 ms. Then songs saved and loaded while one plays, a press at a time; SOUNDS with the card's whole library (`sound lists`, #1873); the effects, the songs and `moves` again;
+half an hour of hands, seeds 120 to 149. The runs that save songs play in `_HANDS`, as the hands do.
+Limits: 0 late blocks, no picture over 33 ms while a list is scrolled, and every pass over 100 ms has a name (`pass_in`, `pass_page`, `pass_after`).
 
 ### Staged changes (A/B builds)
 

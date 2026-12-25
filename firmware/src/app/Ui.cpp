@@ -556,6 +556,9 @@ void Ui::heldForKnob() {
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     if (showTook(kShowKnobs + enc, true)) return;
+#if DBOY_BOARD_SESSION
+    gLastControl = 100 + enc;
+#endif
     if (turnSpent(enc)) return;
     songs_.whole();
     ownSounds();
@@ -937,6 +940,9 @@ void Ui::stop() {
 // keys
 
 void Ui::keyDown(Key k) {
+#if DBOY_BOARD_SESSION
+    gLastControl = (int)k;
+#endif
     if (showTook((int)k, true)) return;
     if (exportSess_.running()) {              // the whole instrument is busy: STOP, or wait
         if (k == Key::Stop) exportSess_.cancel();
@@ -1695,7 +1701,7 @@ void Ui::songLanded(bool asLeft) {
     otherSong();
     markSaved();
     if (asLeft) markEdited();
-    undo_.beside.notes = undo_.beside.slot < 0 ? notesMark(pj_) : 0;
+    undo_.beside.notes = undo_.beside.slot < 0 || undo_.beside.apart ? notesMark(pj_) : 0;
     songCame();
 }
 void Ui::songTurnedBack() {
@@ -1762,11 +1768,11 @@ void Ui::startedOn(const WorkPlace& at) {
     undo_.beside.slot = !row || (at.slot >= 0 && !cardSlots_.has(at.slot)) ? kNoSlot : at.slot;
     if (at.slot < 0 && at.slot >= kDemoRow)   // one of the firmware's own: an update may have moved its row, and its name stays
         for (int row = kDemoRow; row < 0; ++row) if (!strcmp(factoryProjectName(row - kDemoRow), pj_.name)) undo_.beside.slot = row;
-    undo_.beside.notes = 0;
+    undo_.beside.notes = at.apart && (!at.edited || at.nudged) ? notesMark(pj_) : 0;   // (0 there: it has notes the saved one has not)
     markSaved();
     keptMark_ = playMark_ = undo_.beside.mark;
-    keptSlot_ = undo_.beside.slot;
-    keptEdited_ = at.edited;
+    undo_.beside.apart = at.apart;
+    kept_ = {undo_.beside.slot, at.edited, at.apart, at.nudged};
     if (at.edited) markEdited();
     undo_.start();
     songCame();
@@ -1778,7 +1784,7 @@ void Ui::keepPlaying(uint32_t now) {
     const Project& song = clean();
     const uint32_t mark = projectMark(song);
     if (mark == playMark_) return;
-    if (card_.keepPlaying(song, {(int16_t)undo_.beside.slot, mark != undo_.beside.mark, songs_.nudged(song)})) {
+    if (card_.keepPlaying(song, place(song, mark))) {
         playMark_ = mark;
         keptMark_ = ~mark;   // the files are changing under what the last stop kept: the next stop writes, whatever became of this
     }
@@ -1805,12 +1811,11 @@ void Ui::keepWork(uint32_t now) {
     songs_.knowsTape();
     const Project& song = clean();
     const uint32_t mark = projectMark(song);
-    const bool is = mark != undo_.beside.mark;
-    if (mark == keptMark_ && undo_.beside.slot == keptSlot_ && is == keptEdited_) return;
-    if (card_.keepWork(song, {(int16_t)undo_.beside.slot, is, songs_.nudged(song)})) {
+    const WorkPlace at = place(song, mark);
+    if (mark == keptMark_ && at.slot == kept_.slot && at.bits() == kept_.bits()) return;
+    if (card_.keepWork(song, at)) {
         keptMark_ = playMark_ = mark;
-        keptSlot_ = undo_.beside.slot;
-        keptEdited_ = is;
+        kept_ = at;
         keepFailed_ = false;
     } else if (const Toast why = card_.cardProblem(); why != Toast::None && why != cardSaid_ && !keepFailed_) {
         keepFailed_ = true;
@@ -1872,6 +1877,7 @@ void Ui::saveSlot() {
     cardSlots_.refresh(i);
     undo_.beside.slot = i;
     undo_.beside.tape = cardSlots_.tape(i);
+    undo_.beside.apart = false;
     markSaved();
     undo_.saved(i);
     say(had ? Toast::OverwroteSlot : Toast::SavedToSlot, i + 1);

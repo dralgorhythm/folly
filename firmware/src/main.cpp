@@ -27,6 +27,7 @@
 #include "board/Dimmer.h"
 #include "board/Input.h"
 #include "board/Leds.h"
+#include "board/PassLog.h"
 #include "board/Recovery.h"
 #include "board/SdramTest.h"
 #include "board/SampleFeed.h"
@@ -513,6 +514,9 @@ int main() {
         gKeep.inPass = gKeep.inPlayPass = false;
         gKeep.indexInPass = 0;
         passFrom = now;
+#if DBOY_BOARD_SESSION
+        board::passLog.begins(now, transport.playing, (int)ui->place(), app::gLastControl);
+#endif
         board::crashService();
         board::input.poll(*ui);   // = collect() + drain(): every pass, also while a frame is going out over several (the events play at once)
 #if DBOY_DEBUG_HOOK
@@ -530,6 +534,7 @@ int main() {
 #if DBOY_CODEC_SETTLE
         dac.tick(now);
 #endif
+        DBOY_PASS_DID("input");
         if (board::card.poll()) cardStartedAgain();
         if (const app::Toast n = board::card.news(); n != app::Toast::None) {
             if (n == app::Toast::WorkSetAside) ui->refreshCard();   // (a slot has a song it did not have)
@@ -546,8 +551,11 @@ int main() {
             ui->midiIn(e);
         }
         ui->midiKnobs();
+        DBOY_PASS_DID("card");
         keepPiece();   // (before the tick, which packs the song: that is all of the keep its pass has)
+        DBOY_PASS_DID("keep");
         ui->tick();
+        DBOY_PASS_DID("tick");
 #if DBOY_DIM
         board::dimmer.keep(now, transport.playing || rendering);
 #endif
@@ -556,14 +564,19 @@ int main() {
         instrument.watch();      // what the pass turned, told to the audio interrupt
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines
+        DBOY_PASS_DID("sounds");
         board::wavesSettled(now);
+        DBOY_PASS_DID("banks");
         if (board::auditionPump() && board::auditionProblem() != app::Toast::None) ui->say(board::auditionProblem());
         board::keepLanesSounding();
+        DBOY_PASS_DID("audition");
         if (!board::nextKit() && (board::card.reading() || !ui->readSlot())) checkCardPiece();   // (the card's kits, then its songs' names, then the check)
         keepPresetIndex();
+        DBOY_PASS_DID("kits");
         const bool due = now - lastSamples >= 200;
         if (due && !rendering) { lastSamples = now; board::loadNeededWaves(); }
         if ((due || board::card.reading()) && !rendering) board::loadNeededSamples();   // (a render has what it can have, and must not lose a sample midway)
+        DBOY_PASS_DID("samples");
 #if SCREENSAVER_MS > 0
         // screen saver: dark after SCREENSAVER_MS without a key or knob action (MIDI in counts), woken by the next action, which is not delivered to the UI
         {
@@ -597,11 +610,13 @@ int main() {
             gfx::drawScreen(*canvas, *ui);
             lcd.start(*canvas);   // (its first strips go on the next pass: a key waits for the one or the other)
         }
+        DBOY_PASS_DID("screen");
         if (frameOut && lcd.lastPresentUs > presentMaxUs) presentMaxUs = lcd.lastPresentUs;
         if (board::sessionActive()) board::sessionService(now, presentMaxUs);   // a board session drives itself, and writes its own blocks
         else if (transport.playing) diagAt = 0;
         else if (wasPlaying) diagAt = (now + kDiagAfterMs) | 1u;
         else if (diagAt && (int32_t)(now - diagAt) >= 0) { diagAt = 0; board::writeDiagFile(now, presentMaxUs); }   // after a STOP: the opt-in diagnostics file (docs/BOARD_TESTING.md)
+        DBOY_PASS_DID("hands");   // (the session's: what a part presses is done here, a song loaded and a page opened with it)
         board::showDiag(now);
         wasPlaying = transport.playing;
         if (board::leds.update(*ui, instrument.peak(0), instrument.peak(1))) instrument.clearPeaks();   // the peaks since the last update

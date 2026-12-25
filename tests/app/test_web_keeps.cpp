@@ -134,7 +134,8 @@ int main() {
     ok(fileOf(*W->pj) == fileOf(demo), "the next visit opens on the other");
     loads(4);
     ok(fileOf(*W->pj) == changed && W->ui->edited() && W->sv.card[4] == song, "and the first one's tape brings it as it was left");
-    loads(4);
+    press(Key::File);   // (PROJECTS opens on its row)
+    press(Key::Ok);
     ok(!W->ui->edited(), "once more, as it was saved");
     ok(W->sv.deleteSlot(5), "");
     render(2);

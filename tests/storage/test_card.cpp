@@ -1871,9 +1871,13 @@ static void testEarlierWork() {
     baseCard();
     CHECK(boot());
     for (int s : {0, 3}) { project(9 + s); CHECK(board::card.saveSlot(s, *pj, *lib)); }
-    CHECK(keeps(1, {-5, true, true}) && boot() && keeps(2, {-5, true, false}) && loaded(1) == -1 && board::card.news() == Toast::None);
+    CHECK(keeps(1, {-5, true, false, true}) && boot() && keeps(2, {-5, true}) && loaded(1) == -1 && board::card.news() == Toast::None);
     CHECK(boot() && keeps(3, {3, true}) && loaded(1) == 2 && board::card.news() == Toast::WorkSetAside);
     CHECK(boot() && keeps(4, {3, false}) && loaded(2) == -1 && left(3) == 3 && loaded(3) == 12 && board::card.news() == Toast::WorkSetAside);
+    // one that came of the saved song does not go over the changes that are there: a slot, or let go
+    CHECK(keeps(7, {3, true, true, true}) && boot() && keeps(4, {3, false}) && loaded(2) == -1 && left(3) == 3 && board::card.news() == Toast::None);
+    CHECK(keeps(7, {3, true, true}) && boot() && keeps(4, {3, false}) && loaded(2) == 7 && left(3) == 3 && board::card.news() == Toast::WorkSetAside);
+    CHECK(board::card.deleteSlot(2));
     CHECK(keeps(5, {3, true}));
     strcpy(pj->name, "ANOTHER");   // (that row of this card has another song meanwhile)
     pj->bpm = 80;
@@ -1934,6 +1938,26 @@ static void testLeft() {
     CHECK(!board::card.beginKeep(*pj, {0, true}, *lib) && board::card.leftGoes());
     CHECK(board::card.keepWork(*pj, {0, true}, *lib) && !board::card.leftGoes() && board::card.leftEnds(false) == Left::Kept);
     CHECK(left(0) == 5 && resumes() == 6);
+    // which of a tape's two songs the work came of is kept with it
+    for (const app::WorkPlace at : {app::WorkPlace{0, false, true}, app::WorkPlace{0, true, true}, app::WorkPlace{0, true, false}}) {
+        CHECK(board::card.keepWork(*pj, at, *lib));
+        app::WorkPlace back;
+        int missing = 0;
+        CHECK(board::card.loadWork(*pj, *scratch, *lib, back, missing) == board::Card::Work::Loaded && pj->bpm - 60 == 6 && back.slot == 0 && back.edited == at.edited && back.apart == at.apart);
+    }
+    // at a card not looked at yet it waits for that, and nothing holds the panel; whoever can't wait has the check first
+    for (int now = 0; now < 2; ++now) {
+        CHECK(boot());
+        project(5 + now);
+        board::card.beginLeft(0, *pj, *lib);
+        const long read = sd::stats.sectorsRead;
+        for (int i = 0; i < 5; ++i) CHECK(board::card.keepSome() == Keep::Idle);   // count-ok: a few passes
+        CHECK(sd::stats.sectorsRead == read && board::card.leftGoes());
+        if (now) { CHECK(board::card.leftEnds(true) == Left::Kept && left(0) == 6); continue; }
+        while (board::card.checkSome()) {}
+        CHECK(rest() != Keep::Failed && board::card.leftEnds(false) == Left::Same);
+    }
+    CHECK(leaves(0, 5) == Left::Kept);
     // a refused write leaves the one before it
     project(7);
     board::card.beginLeft(0, *pj, *lib);
@@ -2326,7 +2350,9 @@ static void testHandsHaveTheirOwnFolder() {
     const auto homeAt = [&](const char* run) { putText("NEMRUN.TXT", run); CHECK(boot()); board::sessionHome(); return std::string(board::ownPath("")); };
     CHECK(homeAt("K16 next=0") == "MY FOLLY/");
     CHECK(homeAt("K17 next=16") == "MY FOLLY/");
+    CHECK(homeAt("K18 next=5") == "MY FOLLY/");
     CHECK(homeAt("K17 next=17") == std::string(board::kHandsHome) + "/");
+    CHECK(homeAt("K18 next=0") == std::string(board::kHandsHome) + "/");   // (it saves songs)
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
     CHECK(!board::card.slotInfo(1, si));   // the player's songs are not on offer
@@ -3305,6 +3331,7 @@ void testCard() {
     testSessionLeavesARelease({"K15", "K15B", "K15C", "PLAY"});
     testSessionLeavesARelease({"K16", "K16B", "PLAY"});
     testSessionLeavesARelease({"K17", "PLAY"});   // without its guest
+    testSessionLeavesARelease({"K18", "PLAY"});
     testSessionLeavesARelease({"K16", "PLAY"});   // without its guest
     testHandsHaveTheirOwnFolder();
     testDamagedCard();

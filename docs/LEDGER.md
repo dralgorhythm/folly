@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 11172 B
 
-Samples' room, at least: 4870 KB
+Samples' room, at least: 4980 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -178,8 +178,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.bad_line | 4365 | BAD LINE: eight bands, each lost, stuck or let through a piece at a time, playing with the bar |
 | fx.lane.ice | 4268 | ICE: a row of 88 all-passes at a quarter of the rate, and its echo |
 | fx.lane.lamp | 5103 | LAMP: the high part from the lens and the low from the drum under it, both turning, SPEED on its way |
-| fx.lane.crease | 6307 | CREASE: the folds, each note unfolding them, and its loudness kept |
-| fx.lane.crease.half | 7245 | the same on HALF, an octave down |
+| fx.lane.crease | 4899 | CREASE: the folds, each note unfolding them, and its loudness kept |
+| fx.lane.crease.half | 5792 | the same on HALF, an octave down |
 | fx.lane.singer | 6408 | SINGER: the lane and four voices through three formants, at half the rate |
 | fx.lane.crush | 2491 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.phaser | 4846 | PHASER in stereo: six all-passes a side at a corner that glides over the block, FEEDBACK, TONE |
