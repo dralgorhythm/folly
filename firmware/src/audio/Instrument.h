@@ -463,7 +463,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool useFx_ = false;            // this block's parts go through the effects section
     uint32_t struck_ = 0;           // a bit per part with a hit since the last block's glideLevels
     uint32_t soundAt_[app::kSounds] = {};   // when each lane's last chord started, for tellNote()
+    static constexpr uint32_t kTogether = 1323;   // keys this close are one chord: 30 ms in samples
     void tellNote(int p, int midi, uint32_t at, uint32_t within);
+    void tellHit(int p, const SampleHit& hit, uint32_t at, uint32_t within);
     uint32_t starts_ = 0;           // the same for the lanes' effects, each told once (struck_ may stand for two blocks)
     uint32_t sounding_ = 0;         // a bit per part that rendered anything into its buffers this block
     uint32_t wrote_ = ~0u;          // a bit per part whose partL_ and partR_ may hold anything but zeros

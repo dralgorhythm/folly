@@ -628,6 +628,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         driftHit(part, hit, (core::Tick)smpLive_++);
         const int32_t sh = sampler_[part].start(hit, cap_[part], 0);
         if (sh < 0) return;
+        tellHit(part, hit, (uint32_t)clock_, kTogether);
         lanes_->hit(part, (float)vel / 127.0f);
         movers_.hit(part, (uint8_t)vel, 0);
         movers_.begin(part, *sampler_[part].noteMove(sh));
@@ -1264,8 +1265,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
             driftHit(p, hit, ns.tick);
             h = sampler_[p].start(hit, cap_[p], offset);
         }
-        if (h >= 0 && fx_.lanes().timed())   // (a sample with a known note, played as fast as the hit plays it)
-            tellNote(p, hit.smp->root && !hit.smp->chord ? (int)((float)hit.smp->root + 12.0f * lean::fastLog2((float)hit.step * (float)sr_ / (float)hit.smp->rate) + 0.5f) : 0, (uint32_t)ns.tick, 0);
+        if (h >= 0) tellHit(p, hit, (uint32_t)ns.tick, 0);
         if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); moverHit(p, ns); movers_.begin(p, *sampler_[p].noteMove(h)); struck_ |= 1u << p; starts_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
@@ -1415,12 +1415,18 @@ void Instrument::tellNote(int p, int midi, uint32_t at, uint32_t within) {
     soundAt_[p] = at;
 }
 
+void Instrument::tellHit(int p, const SampleHit& hit, uint32_t at, uint32_t within) {   // a sample with a known note, played as fast as the hit plays it
+    if (!fx_.lanes().timed()) return;
+    const SampleItem& it = *hit.smp;
+    tellNote(p, it.root && !it.chord ? (int)((float)it.root + 12.0f * lean::fastLog2((float)(hit.step * sr_) / (float)it.rate) + 0.5f) : 0, at, within);
+}
+
 void Instrument::startLaneNote(const Ev& e) {
     const int p = e.part;
     Note& n = notes_[p][e.note];
     if (!n.used || n.gen != e.gen) return;
     n.at = e.live ? (uint32_t)clock_ + (uint32_t)e.offset : (uint32_t)e.tick;
-    if (fx_.lanes().timed()) tellNote(p, n.midi, n.at, n.live ? (uint32_t)(0.03f * (float)sr_) : 0);
+    if (fx_.lanes().timed()) tellNote(p, n.midi, n.at, n.live ? kTogether : 0);
     if (slideNote(p, n)) return;
     trimNotes(p, cap_[p] - 1);   // room for this one
     float vel = e.vel;

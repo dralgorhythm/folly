@@ -23,6 +23,7 @@
 #include "audio/Instrument.h"
 #include "app/ProjectFile.h"
 #include "audio/Sampler.h"
+#include "audio/Sounds.h"
 #include "core/Capacity.h"
 #include "audio/MemoryPool.h"
 #include "audio/Recorder.h"
@@ -2359,16 +2360,38 @@ static void testSlotNotes(SampleLib* lib) {
     pj.sounds[0].slots.rec[0].effect = core::unit::LaneStutter;   // (any that asks for its place)
     for (int s = 0; s < cap::kMaxSteps; ++s) stepAt(pj.grounds[0], 0, s).flags = 0;
     const uint8_t* n = r.inst->effects().lanes().notes(0);
+    r.inst->setMidi(&gIn, nullptr);
     r.run(4);
     const auto play = [&](std::initializer_list<int> keys) {
-        for (int k : keys) r.inst->midiNoteOn(0, k, 100);
+        for (int k : keys) midiIn((uint8_t)midi::Type::NoteOn, 1, k, 100);
         r.run(8);
-        for (int k : keys) r.inst->midiNoteOff(0, k);
+        for (int k : keys) midiIn((uint8_t)midi::Type::NoteOff, 1, k, 0);
         r.run(400);
         return std::to_string(n[0]) + " " + std::to_string(n[1]) + " " + std::to_string(n[2]) + " " + std::to_string(n[3]);
     };
     const std::string one = play({62}), chord = play({50, 53, 57}), again = play({64});
     ok(one == "62 0 0 0" && chord == "50 53 57 0" && again == "64 0 0 0", "a lane's effects hear its notes: " + one + " | " + chord + " | " + again);
+    // a sampler's hit: the note its sample was sung on, as fast as it plays; none where nobody knows it, and none on a drum
+    int lane = 0;
+    while (lane < kLanes && !audio::sounds::sampler(pj, lane)) ++lane;
+    Sound& smp = pj.sounds[lane];
+    smp.midiCh = 12;
+    smp.slots.rec[0].effect = core::unit::LaneStutter;
+    n = r.inst->effects().lanes().notes(lane);
+    SampleItem& item = lib->items[audio::sounds::samplerPages(pj, 0, lane)[0][0]];
+    const SampleItem was = item;
+    const auto hit = [&](int root, int role, int key) {
+        item.root = (uint8_t)root;
+        smp.role = (uint8_t)role;
+        midiIn((uint8_t)midi::Type::NoteOn, 12, key, 100);
+        r.run(40);
+        return (int)n[0];
+    };
+    int drum = 1;
+    while (roleDesc(drum).autoFollow != Follow::Free) ++drum;
+    const int sung = hit(57, 0, 60), higher = hit(57, 0, 67), unknown = hit(0, 0, 60), kick = hit(57, drum, 60);
+    item = was;
+    ok(sung > 0 && higher == sung + 7 && !unknown && !kick, "and a sample's, where its note is known: " + std::to_string(sung) + ", a fifth up " + std::to_string(higher) + ", unknown " + std::to_string(unknown) + ", a drum " + std::to_string(kick));
 }
 
 // A song loaded over one full of effects (BoardServices afterLoad): the lines are emptied for its effects, not for the last song's, which would take them back.
