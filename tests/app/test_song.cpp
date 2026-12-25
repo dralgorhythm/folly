@@ -401,8 +401,10 @@ static void testSongKit() {
         bool plays(uint8_t kit) const {
             Kit k;
             if (!factoryKitInto(kit - 1, k) || pj->kit != k.kit || memcmp(&pj->fx, &k.fx, sizeof k.fx)) return false;
-            for (int l = 0; l < cap::kLanes; ++l)
-                if (pj->sounds[l].engine != k.sounds[l].engine || memcmp(pj->sounds[l].params, k.sounds[l].params, sizeof k.sounds[l].params)) return false;
+            for (int l = 0; l < cap::kLanes; ++l) {
+                const Sound& due = kitHas(k, l) ? k.sounds[l] : tp.songKit.home->sounds[l];   // (a lane the kit has none for plays the player's own)
+                if (pj->sounds[l].engine != due.engine || memcmp(pj->sounds[l].params, due.params, sizeof due.params)) return false;
+            }
             return true;
         }
     };

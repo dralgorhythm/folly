@@ -5,16 +5,22 @@
 // a card's COLOUR offset goes on again over the new sound, and its lift takes back only what it added. Also: a second post while one waits,
 // a post while TEMP is held, and a post while stopped (it lands at once).
 //   ctest --test-dir tests/build -R kit_swap
+#include <dirent.h>
 #include <stdio.h>
 #include <string.h>
 
+#include <fstream>
+#include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "HostServices.h"
 #include "PlayRun.h"
 #include "app/FactoryKits.h"
 #include "app/HotSet.h"
 #include "app/KitSwap.h"
+#include "app/ProjectFile.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
@@ -272,12 +278,13 @@ void browseKits() {
             rr.ui->tick();
             CHECK(rr.ui->toast() && !strcmp(rr.ui->toast(), "NEW SOUNDS REPLACED THE KNOBS YOU HELD"), "the panel says the tweak is gone: %s", rr.ui->toast() ? rr.ui->toast() : "");
             rr.ui->keyUp(app::Key::StepK);
+            const auto due = [&](int l) -> const app::Sound& { return app::kitHas(want, l) ? want.sounds[l] : before[l]; };   // (it has fewer than ten)
             bool same = memcmp(&rr.pj->fx, &want.fx, sizeof want.fx) == 0;
-            for (int l = 0; l < cap::kLanes; ++l) same = same && rr.pj->sounds[l].engine == want.sounds[l].engine &&
-                                                     memcmp(rr.pj->sounds[l].params, want.sounds[l].params, sizeof want.sounds[l].params) == 0;
-            CHECK(same, "the kit landed: every sound and the effects are the kit's");
+            for (int l = 0; l < cap::kLanes; ++l) same = same && rr.pj->sounds[l].engine == due(l).engine &&
+                                                     memcmp(rr.pj->sounds[l].params, due(l).params, sizeof due(l).params) == 0;
+            CHECK(same, "the kit landed: its sounds and the effects are on, and the lanes it has none for keep theirs");
             bool roles = rr.pj->kit == want.kit && want.kit == app::kFactoryKits[1].id;
-            for (int l = 0; l < cap::kLanes; ++l) roles = roles && rr.pj->sounds[l].role == want.sounds[l].role;
+            for (int l = 0; l < cap::kLanes; ++l) roles = roles && rr.pj->sounds[l].role == due(l).role;
             CHECK(roles && want.sounds[0].role == (uint8_t)app::Role::Kick, "and its id and each sound's role (kit %d, lane 1 role %d)", rr.pj->kit, rr.pj->sounds[0].role);
             CHECK(!rr.ui->browseKitWaiting(), "its row says ON");
         }
@@ -378,9 +385,127 @@ void browseAlts() {
     for (const std::string& er : r.errors) CHECK(false, "%s", er.c_str());
 }
 
+// ---- kits with fewer than ten sounds: a lane the kit has none for keeps its own
+// Every kit on the shelf, the ones in flash and the card's (content/made/kits).
+std::vector<app::Kit> shelf() {
+    std::vector<app::Kit> all;
+    for (const app::FactoryKitDef& d : app::kFactoryKits) {
+        all.emplace_back();
+        CHECK(app::factoryKitInto(d.id, all.back()), "%s builds", d.name);
+    }
+    const std::string dir = std::string(DBOY_PLAY_DIR) + "/../../content/made/kits/";
+    const auto scratch = std::make_unique<app::Project>();
+    size_t files = 0;
+    if (DIR* d = opendir(dir.c_str())) {
+        while (const dirent* e = readdir(d)) {
+            if (!strstr(e->d_name, ".KIT")) continue;
+            ++files;
+            std::ifstream f(dir + e->d_name, std::ios::binary);
+            const std::vector<uint8_t> bytes(std::istreambuf_iterator<char>(f), {});
+            MemSource src(bytes);
+            all.emplace_back();
+            CHECK(app::readKit(src, *scratch, all.back()), "%s reads", e->d_name);
+        }
+        closedir(d);
+    }
+    CHECK(files > 0, "no kits in %s", dir.c_str());
+    return all;
+}
+
+// A song on all ten lanes takes each of them, stopped and at a landing: every lane still has a sound, the kit's or its own.
+void everyKit() {
+    const std::vector<app::Kit> kits = shelf();
+    app::Kit ten{};
+    for (const app::Kit& k : kits) {
+        bool whole = true;
+        for (int l = 0; l < cap::kLanes; ++l) whole = whole && app::kitHas(k, l);
+        if (whole) { ten = k; break; }
+    }
+    CHECK(app::kitHas(ten, cap::kLanes - 1), "some kit has ten sounds");
+    std::string err;
+    play::Script s;
+    CHECK(play::parseScript(kScript, "every kit", s, err), "%s", err.c_str());
+    int shorts = 0;
+    for (const app::Kit& k : kits)
+        for (const bool stopped : {true, false}) {
+            play::Runner r(s);
+            app::Kit staged{};
+            r.tp.kit.staged = &staged;
+            app::applyKit(*r.pj, ten);
+            app::Sound own[cap::kLanes];
+            memcpy(own, r.pj->sounds, sizeof own);
+            r.tp.playing = !stopped;
+            CHECK(app::postKitSwap(*r.pj, r.tp, r.sv, k) == (stopped ? app::KitPost::Landed : app::KitPost::Posted), "%s is taken", k.name);
+            if (!stopped) app::landKit(*r.pj, r.tp, staged);
+            int kept = 0;
+            for (int l = 0; l < cap::kLanes; ++l) {
+                const app::Sound& now = r.pj->sounds[l];
+                const app::Sound& want = app::kitHas(k, l) ? k.sounds[l] : own[l];
+                kept += !app::kitHas(k, l);
+                CHECK(now.engine != core::kNoUnit && now.engine == want.engine && memcmp(now.params, want.params, sizeof now.params) == 0, "%s: lane %d has %s sound", k.name, l + 1,
+                      app::kitHas(k, l) ? "the kit's" : "its own");
+            }
+            CHECK(app::laneEffects(*r.pj) <= cap::kLaneFxRunning, "%s: no more lane effects than run (%d)", k.name, app::laneEffects(*r.pj));
+            shorts += stopped && kept;
+        }
+    CHECK(shorts > 0, "some kits have fewer than ten sounds, or this tests nothing");
+    printf("  %zu kits, %d of them with fewer than ten sounds\n", kits.size(), shorts);
+}
+
+// What a hand and a card held on a lane that keeps its sound goes home as if no kit had come; the song's own kits leave it as it was too.
+void keptLane() {
+    constexpr int kOwn = cap::kLanes - 1;
+    std::string err;
+    play::Script s;
+    CHECK(play::parseScript(kScript, "kept lane", s, err), "%s", err.c_str());
+    for (const bool stopped : {true, false}) {
+        play::Runner r(s);
+        app::Kit staged{};
+        r.tp.kit.staged = &staged;
+        app::Kit kit = kitFor(*r.pj, 0);
+        kit.sounds[kOwn] = {};
+        const app::Sound own = r.pj->sounds[kOwn];
+        CHECK(app::setLock(r.pj->grounds[kFarGround], app::stepPos(kOwn, 0), 0, 123), "engine lock set");
+        CHECK(r.tp.cards.land(*r.pj, kUnderwater, app::CardCtx{0, 0, nullptr}), "Deep Water lands");
+        CHECK(memcmp(&r.pj->sounds[kOwn], &own, sizeof own) != 0, "and moves the lane");
+        app::TempLog& t = r.tp.temp;
+        int16_t& param = r.pj->sounds[kOwn].params[2];
+        t.e[0] = app::TempEdit{(uint32_t)((const uint8_t*)&param - (const uint8_t*)r.pj), param, 2, 0};
+        t.n = 1;
+        t.held = 1;
+        param = (int16_t)(param + 9);
+        r.tp.playing = !stopped;
+        app::postKitSwap(*r.pj, r.tp, r.sv, kit);
+        if (!stopped) {
+            app::landKit(*r.pj, r.tp, staged);
+            r.tp.kit.landed = r.tp.kit.posted;
+        }
+        app::tempHome(*r.pj, t);
+        CHECK(r.tp.cards.lift(*r.pj, app::CardSlot::What, app::CardCtx{0, 0, nullptr}), "Deep Water lifts");
+        CHECK(memcmp(&r.pj->sounds[kOwn], &own, sizeof own) == 0, "the lane's own sound, with nothing of TEMP or the card left in it (%s)", stopped ? "stopped" : "playing");
+        CHECK(engineLocks(r.pj->grounds[kFarGround], kOwn) == 1, "and its locks");
+    }
+    play::Runner r(s);
+    app::Kit staged{}, home{};
+    r.tp.kit.staged = &staged;
+    r.tp.songKit.home = &home;
+    app::Sound own[cap::kLanes];
+    memcpy(own, r.pj->sounds, sizeof own);
+    staged = kitFor(*r.pj, 0);   // (one with all ten, then a short one: what the lane plays there is the player's, not the first kit's)
+    app::songKitLand(*r.pj, r.tp, 1);
+    CHECK(memcmp(&r.pj->sounds[kOwn], &own[kOwn], sizeof own[kOwn]) != 0, "a slot's kit is on");
+    staged.sounds[kOwn] = {};
+    app::songKitLand(*r.pj, r.tp, 2);
+    CHECK(memcmp(&r.pj->sounds[kOwn], &own[kOwn], sizeof own[kOwn]) == 0, "a slot whose kit has no sound for the lane plays the player's own");
+    app::songKitHome(*r.pj, r.tp);
+    CHECK(memcmp(r.pj->sounds, own, sizeof own) == 0, "and the player's ten come home");
+}
+
 }  // namespace
 
 int main() {
+    everyKit();
+    keptLane();
     clearPass();
     refusals();
     browseKits();

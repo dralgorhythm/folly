@@ -2,7 +2,7 @@
 // LandKind::KitSwap; the sequencer lands it on its step line, so every sound and the effects change together on the downbeat and the
 // Grounds play on. Stopped, it lands at once under an AudioHold.
 //
-// What a landing keeps: each lane's MIDI channel, note and mute (app/Kit.h), and what the cards on the table add: their COLOUR and DUCK
+// What a landing keeps: each lane's MIDI channel, note and mute, the whole sound of a lane the kit has none for (app/Kit.h), and what the cards on the table add: their COLOUR and DUCK
 // offsets go on again over the new values (CardTable::rebase), so a lift later takes back only what it added. A lane whose engine changes
 // loses its engine-range locks (they named the old engine's values). The interrupt clears them in the Ground playing and the one queued
 // next, one pass over each pool; the main loop clears the other Grounds on its next tick (settleKitSwap), each under an AudioHold of its own.
@@ -49,10 +49,9 @@ DBOY_COLD inline LockLoss landKit(Project& pj, Transport& tp, const Kit& k, int 
         putKitSound(pj.sounds[lane], k.sounds[lane]);
         lanes |= dropLaneEffects(pj, lane);   // (the hand may have put in the last one since)
     } else {
-        for (int l = 0; l < cap::kLanes; ++l) putKitSound(pj.sounds[l], k.sounds[l]);
-        pj.fx = k.fx;
-        pj.kit = k.kit;
-        tempVoid(tp.temp);
+        tempVoid(tp.temp, &pj);   // (home first, and the cards' offsets off: a lane the kit has no sound for keeps its own)
+        tp.cards.unbase(pj);
+        lanes |= putKitPart(pj, k);
     }
     tp.cards.rebase(pj);
     if (lanes) {
@@ -70,7 +69,7 @@ DBOY_COLD inline void laneSoundGoes(Transport& tp, int lane) {
 }
 
 // The kit part of the project: what a song's kit replaces, and what waits at home.
-DBOY_COLD inline void putKitPart(Project& pj, const Kit& k) {
+DBOY_COLD inline void putKitHome(Project& pj, const Kit& k) {   // (all ten, as they were: a lane that had none has none)
     for (int l = 0; l < cap::kLanes; ++l) putKitSound(pj.sounds[l], k.sounds[l]);
     pj.fx = k.fx;
     pj.kit = k.kit;
@@ -90,9 +89,8 @@ DBOY_COLD inline void songKitLand(Project& pj, Transport& tp, uint8_t kit) {
     }
     const Kit& k = *tp.kit.staged;
     LockLoss lanes = 0;
-    for (int l = 0; l < cap::kLanes; ++l) lanes |= lockLoss(l, s.home->sounds[l], k.sounds[l]);
-    s.lanes = lanes;
-    putKitPart(pj, k);
+    for (int l = 0; l < cap::kLanes; ++l) if (kitHas(k, l)) lanes |= lockLoss(l, s.home->sounds[l], k.sounds[l]);
+    s.lanes = lanes | putKitPart(pj, k, s.home);   // (not the last slot's kit's: a slot sounds the same wherever the song came from)
     tp.cards.rebase(pj);
     s.on = kit;
     s.moved = s.moved + 1;
@@ -102,7 +100,7 @@ DBOY_COLD inline bool songKitHome(Project& pj, Transport& tp) {
     SongKitLog& s = tp.songKit;
     if (!s.on) return false;
     tempVoid(tp.temp);
-    putKitPart(pj, *s.home);
+    putKitHome(pj, *s.home);
     tp.cards.rebase(pj);
     s.lanes = 0;
     s.on = 0;
@@ -196,8 +194,9 @@ inline KitPost postKitSwap(Project& pj, Transport& tp, EngineControl& engine, co
     settleKitSwap(pj, tp, engine);
     if (!tp.playing || !ks.staged) {
         const AudioHold hold(engine);
+        tempVoid(tp.temp, &pj);
+        tp.cards.unbase(pj);
         applyKit(pj, k);   // (every Ground's engine locks, here and now)
-        tempVoid(tp.temp);
         tp.cards.rebase(pj);
         return KitPost::Landed;
     }
