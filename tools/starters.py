@@ -31,6 +31,9 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
     key, scale         the key's note (app/Theory.h kNoteNames, sharps) and a kScales name: the project's, when the Starter starts one (H06)
     progression        {chords, rate, stack, spread, wander}: up to 8 degrees as numerals I..VII (case is ignored: the scale gives each
                        its quality; a trailing * borrows it from the parallel major or minor), bars per chord, STACK, SPREAD, WANDER
+                       A chord with something of its own (HARMONY's knobs for the chord you stand at) is written
+                       {"chord": "V", "beats": 2, "push": 2, "stack": "SUS4", "bass": 1}: its length in beats (else `rate` bars), steps its
+                       change lands early (-1..2), its own STACK by name, and the note of the chord a bass plays under it (0 its root)
     hand               3 to 5 cards by their deck key ("M01"), dealt onto lane keys 1, 2 .. under HAND when the Starter starts a song. Pick
                        ones that change this Starter: tests/play/test_starters.cpp fails a card that moves neither a hit nor a sound
     lanes              in lane order (lane 1 first), at most the kit's sounds; the rest play nothing. Each (its sound is the kit's):
@@ -119,8 +122,14 @@ CHORD_SLOTS = 8     # core/Capacity.h kChordSlots
 NUMERALS = ("I", "II", "III", "IV", "V", "VI", "VII")
 
 
+OWN_STACKS = ("FIFTH", "SUS2", "SUS4", "TRIAD", "SEVENTH", "NINTH", "SIXTH", "ADD9")   # app/Theory.h ChordKind, in its order
+OWN_KEYS = {"beats": (1, 16), "push": (-1, 2), "bass": (0, 4)}   # core/Capacity.h kChordBeats, app/Model.h lim::kChordPush; a chord has 5 notes at most
+
+
 def degree(ch):
-    """(degree 0..6, borrowed) for a numeral such as "iv" or "VI*", or None."""
+    """(degree 0..6, borrowed) for a numeral such as "iv" or "VI*", or None. A chord with something of its own is {"chord": numeral, ...}."""
+    if isinstance(ch, dict):
+        ch = ch.get("chord")
     if not isinstance(ch, str):
         return None
     n = ch.rstrip("*").upper()
@@ -403,6 +412,13 @@ def check_chords(tag, pr, errs):
         for ch in pr["chords"]:
             if degree(ch) is None:
                 errs.append("%s: chord %r is not a numeral I..VII (with * to borrow)" % (tag, ch))
+            for key, val in (ch.items() if isinstance(ch, dict) else ()):
+                if key in OWN_KEYS:
+                    in_range(tag, "chord %s" % key, val, OWN_KEYS[key], errs)
+                elif key == "stack" and val not in OWN_STACKS:
+                    errs.append("%s: a chord's own stack is one of %s" % (tag, ", ".join(OWN_STACKS)))
+                elif key not in ("chord", "stack"):
+                    errs.append("%s: %r is not a chord's (chord, beats, push, stack, bass)" % (tag, key))
         in_range(tag, "progression rate", pr.get("rate", 1), (1, 16), errs)
         in_range(tag, "progression stack", pr.get("stack", 0), (0, 2), errs)
         in_range(tag, "progression spread", pr.get("spread", 0), (0, 2), errs)
@@ -660,9 +676,16 @@ def lane_row(b, kit, i, ln, notes, fw):
     return row, (snd["sound"] + (" plays %s" % phrase["name"] if phrase else "") + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else ""))
 
 
-def chords_row(pr):
+def chords_row(pr, owns):
+    """The StarterChords of a progression. Chords with something of their own add a row each to `owns` (kStarterOwns)."""
     slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
-    return "{{%s}, %d, %d, %d, %d, %d}" % (", ".join(slots), len(slots), pr.get("rate", 1), pr.get("stack", 0), pr.get("spread", 0), pr.get("wander", 0))
+    own0 = 0
+    if any(isinstance(ch, dict) for ch in pr["chords"]):
+        own0 = len(owns)
+        for ch in pr["chords"]:
+            o = ch if isinstance(ch, dict) else {}
+            owns.append("{%d, %d, %d, 0, %d}" % (o.get("beats", 0), o.get("push", 0), OWN_STACKS.index(o["stack"]) + 1 if "stack" in o else 0, o.get("bass", 0)))
+    return "{{%s}, %d, %d, %d, %d, %d, %d}" % (", ".join(slots), len(slots), pr.get("rate", 1), pr.get("stack", 0), pr.get("spread", 0), pr.get("wander", 0), own0)
 
 
 def count_header(deck):
@@ -676,7 +699,7 @@ def count_header(deck):
 
 def table(deck, kits, fw):
     """The C++ of firmware/src/app/StarterTable.inc."""
-    defs, lanes, notes, changes, parts = [], [], [], [], []
+    defs, lanes, notes, changes, parts, owns = [], [], [], [], [], ["{}"]   # (own row 0: nobody's, so 0 can say "none")
     for c in starters(deck):
         b = c["brief"]
         kit = kit_by_id(kits, b["kit"])
@@ -703,18 +726,19 @@ def table(deck, kits, fw):
             change0 = len(changes)
             for i, ln in part["lanes"].items():
                 changes.append("{%d, %s},   // %s part %d: %s" % ((int(i) - 1,) + lane_row(b, kit, int(i) - 1, ln or {}, notes, fw)[:1] + (c["key"], n + 2, "" if ln else "silent")))
-            parts.append("{%s, %s, %d, %d},   // %s part %d" % (REST[part["energy"]], chords_row(part.get("progression", b["progression"])), change0, len(changes) - change0, c["key"], n + 2))
+            parts.append("{%s, %s, %d, %d},   // %s part %d" % (REST[part["energy"]], chords_row(part.get("progression", b["progression"]), owns), change0, len(changes) - change0, c["key"], n + 2))
         pr = b["progression"]
         defs.append("    {%d, %s, %d, %d, %s, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, %s, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
             c["id"], cstr(c["name"].upper()), b["kit"], round(-4 * b["loud"]), cstr(b["card_kit"]) if b.get("card_kit") else "nullptr", b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
-            fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), chords_row(pr), part0, len(parts) - part0,
+            fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), chords_row(pr, owns), part0, len(parts) - part0,
             ", ".join(str(playable(deck)[k]) for k in b["hand"]),
-            c["key"], c["name"], b["poles"], b["key"], b["scale"], " ".join(pr["chords"]), " ".join(b["hand"])))
+            c["key"], c["name"], b["poles"], b["key"], b["scale"], " ".join(ch["chord"] if isinstance(ch, dict) else ch for ch in pr["chords"]), " ".join(b["hand"])))
     out = ["// Generated by tools/starters.py gen from content/deck/cards.json (each Starter's brief): never edit by hand (tools/starters.py check",
            "// fails when they drift). The Starters (app/Starters.h): the Ground each makes and the kit it deals.",
            "inline constexpr int8_t kStarterNotes[] = {%s};" % ", ".join(map(str, notes or [0])),
            "inline constexpr StarterLane kStarterLanes[] = {"] + ["    " + l for l in lanes] + ["};",
            "inline constexpr StarterChange kStarterChanges[] = {"] + ["    " + x for x in changes] + ["};",
+           "inline constexpr ChordOwn kStarterOwns[] = {%s};" % ", ".join(owns),
            "inline constexpr StarterPart kStarterParts[] = {"] + ["    " + x for x in parts] + ["};",
            "inline constexpr StarterDef kStarters[] = {"] + defs + ["};",
            "inline constexpr StarterPack kStarterPacks[] = {%s};" % ", ".join("{%s, %d}" % (cstr(p.upper()), sum(c["pack"] == p for c in starters(deck))) for p in PACKS)]

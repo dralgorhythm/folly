@@ -106,6 +106,7 @@ void layGround(Project& pj, const StarterDef& s, const StarterPart* part, int gr
     g.rest = part ? part->rest : s.rest;
     const StarterChords& c = part ? part->chords : s.chords;
     for (int i = 0; i < c.n; ++i) g.prog.slots[i] = c.prog[i];
+    for (int i = 0; c.own && i < c.n; ++i) g.prog.own[i] = kStarterOwns[c.own + i];
     g.prog.length = c.n;
     g.prog.rate = c.rate;
     g.prog.stack = c.stack;

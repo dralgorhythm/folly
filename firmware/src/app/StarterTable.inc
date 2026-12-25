@@ -237,7 +237,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Snare, 0, 39, 60, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 5, 0, 100, 0, "..o.x..o..o.x..o..o.x..o..o.x.y.", "..!....+..+.......!....+..!.....", 1200, 0, 0, 0},   // Drum/SNARE
     {Role::Perc, 0, -21, 22, -55, SRC_WORLD, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 2, 0, 100, 0, "", "", 1200, 0, 0, 0},   // Modal/WOOD on Tombola
     {Role::Lead, 0, 39, 60, 45, SRC_WORLD, 1, 1, COMB_BOTH, 32, 72, 16, 1, 0, 0, 1, 0, 100, 0, "x.....x...x.....", "", 1200, 5, 0, 0},   // FM/BELL on Constellation
-    {Role::Chord, 0, 7, -50, -25, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 64, 2, 0, 0, 3, 0, 100, 8, "x......x........x.....x.........", "", 1205, 0, 0, 0},   // Prism/GLASS
+    {Role::Chord, 0, 7, -50, -25, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 64, 2, 0, 0, 3, 0, 100, 8, "x......x........x.....x.......x.", "", 1205, 0, 0, 0},   // Prism/GLASS
     {Role::Lead, 0, 60, 44, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 72, 16, 1, 0, 0, 2, 0, 100, 0, "........x_x_x_______............x_____x_x_x_____........x_______", "", 1205, 8, 0, 0},   // Prism/SAW BASS
     {Role::Pad, 0, 60, -63, 20, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 2, 0, 0, 4, 0, 100, 8, "x_______________________________", "", 1213, 0, 0, 0},   // Prism/CHOIR
     {Role::Bass, 0, 60, 37, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 5, 0, 100, 0, "x......x..x.....x......x..y.z...", "", 1213, 4, 0, 0},   // String/BASS
@@ -623,104 +623,105 @@ inline constexpr StarterChange kStarterChanges[] = {
     {5, {Role::Bass, 0, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 31, 120, 2, 0, 0, 1, 0, 100, 0, "X_______________________....x_x_X_______________________........", "", 1894, 4, 0, 0}},   // S33 part 3: 
     {8, {Role::Lead, 0, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 67, 120, 1, 0, 0, 3, 0, 100, 0, "x_______x___x___x___________....x_______x___x___x___________....", "", 1898, 8, 0, 0}},   // S33 part 3: 
 };
+inline constexpr ChordOwn kStarterOwns[] = {{}, {0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}, {0, 2, 0, 0, 0}, {2, 0, 0, 0, 0}, {2, 0, 3, 0, 0}};
 inline constexpr StarterPart kStarterParts[] = {
-    {EN_LIFT, {{{2, 0}, {3, 0}, {0, 0}, {3, 0}}, 4, 1, 1, 0, 0}, 0, 5},   // S01 part 2
-    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 1, 0, 0}, 5, 5},   // S01 part 3
-    {EN_LIFT, {{{3, 0}, {0, 0}, {4, 0}}, 3, 1, 0, 0, 15}, 10, 3},   // S05 part 2
-    {EN_BREAK, {{{3, kSlotBorrow}, {0, 0}, {3, 0}}, 3, 1, 0, 0, 0}, 13, 7},   // S05 part 3
-    {EN_GROUND, {{{5, 0}, {6, 0}, {0, 0}, {6, 0}}, 4, 1, 1, 0, 0}, 20, 3},   // S10 part 2
-    {EN_BREAK, {{{0, 0}, {5, 0}}, 2, 2, 1, 0, 0}, 23, 7},   // S10 part 3
-    {EN_LIFT, {{{2, 0}, {6, 0}, {0, 0}, {3, 0}}, 4, 1, 0, 0, 0}, 30, 3},   // S15 part 2
-    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 0, 0, 0}, 33, 5},   // S15 part 3
-    {EN_LIFT, {{{0, 0}}, 1, 1, 0, 0, 0}, 38, 4},   // S31 part 2
-    {EN_BREAK, {{{0, 0}}, 1, 1, 0, 0, 0}, 42, 8},   // S31 part 3
-    {EN_GROUND, {{{5, 0}, {6, 0}, {0, 0}, {4, kSlotBorrow}}, 4, 1, 1, 1, 0}, 50, 3},   // S06 part 2
-    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 1, 1, 0}, 53, 6},   // S06 part 3
-    {EN_LIFT, {{{5, 0}, {6, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 59, 4},   // S13 part 2
-    {EN_BREAK, {{{5, 0}, {3, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 63, 8},   // S13 part 3
-    {EN_LIFT, {{{6, 0}, {3, 0}, {0, 0}, {0, 0}}, 4, 1, 0, 0, 0}, 71, 2},   // S28 part 2
-    {EN_BREAK, {{{0, 0}, {3, 0}}, 2, 2, 0, 0, 0}, 73, 2},   // S28 part 3
-    {EN_LIFT, {{{0, 0}, {5, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 75, 4},   // S34 part 2
-    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 0, 0, 0}, 79, 6},   // S34 part 3
-    {EN_LIFT, {{{5, 0}, {4, 0}, {0, 0}, {3, 0}}, 4, 1, 0, 0, 0}, 85, 2},   // S02 part 2
-    {EN_BREAK, {{{0, 0}, {6, 0}}, 2, 2, 0, 0, 0}, 87, 7},   // S02 part 3
-    {EN_LIFT, {{{3, 0}, {4, 0}, {0, 0}, {5, 0}}, 4, 1, 0, 0, 0}, 94, 2},   // S07 part 2
-    {EN_BREAK, {{{1, 0}, {4, 0}}, 2, 2, 0, 0, 0}, 96, 6},   // S07 part 3
-    {EN_LIFT, {{{5, 0}, {6, 0}, {0, 0}, {2, 0}}, 4, 1, 0, 0, 0}, 102, 4},   // S08 part 2
-    {EN_BREAK, {{{5, 0}, {4, 0}}, 2, 2, 0, 0, 0}, 106, 5},   // S08 part 3
-    {EN_LIFT, {{{5, 0}, {6, 0}, {0, 0}, {2, 0}}, 4, 1, 0, 0, 0}, 111, 4},   // S14 part 2
-    {EN_BREAK, {{{5, 0}, {6, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 115, 8},   // S14 part 3
-    {EN_LIFT, {{{0, 0}, {1, 0}, {0, 0}, {2, 0}}, 4, 1, 0, 0, 0}, 123, 4},   // S29 part 2
-    {EN_BREAK, {{{0, 0}, {6, 0}}, 2, 2, 0, 0, 0}, 127, 5},   // S29 part 3
-    {EN_LIFT, {{{5, 0}, {3, 0}, {4, 0}, {0, 0}}, 4, 1, 0, 0, 15}, 132, 3},   // S04 part 2
-    {EN_BREAK, {{{5, 0}, {0, 0}}, 2, 2, 0, 0, 15}, 135, 7},   // S04 part 3
-    {EN_LIFT, {{{5, 0}, {2, 0}, {6, 0}, {0, 0}}, 4, 1, 1, 2, 20}, 142, 1},   // S11 part 2
-    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 1, 2, 0}, 143, 5},   // S11 part 3
-    {EN_LIFT, {{{2, 0}, {6, 0}, {0, 0}, {4, kSlotBorrow}}, 4, 1, 0, 0, 15}, 148, 2},   // S12 part 2
-    {EN_BREAK, {{{5, 0}, {0, 0}}, 2, 2, 0, 0, 0}, 150, 5},   // S12 part 3
-    {EN_LIFT, {{{5, 0}, {6, 0}, {0, 0}, {2, 0}}, 4, 2, 0, 0, 0}, 155, 3},   // S17 part 2
-    {EN_BREAK, {{{0, 0}, {5, 0}}, 2, 4, 0, 0, 0}, 158, 5},   // S17 part 3
-    {EN_LIFT, {{{5, 0}, {6, 0}, {0, 0}, {2, 0}}, 4, 1, 2, 0, 0}, 163, 3},   // S25 part 2
-    {EN_BREAK, {{{5, 0}, {0, 0}}, 2, 2, 2, 0, 0}, 166, 5},   // S25 part 3
-    {EN_LIFT, {{{0, 0}, {6, 0}, {3, 0}, {0, 0}}, 4, 2, 0, 0, 0}, 171, 3},   // S18 part 2
-    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 4, 0, 0, 0}, 174, 6},   // S18 part 3
-    {EN_LIFT, {{{2, 0}, {6, 0}, {5, 0}, {0, 0}}, 4, 1, 0, 0, 0}, 180, 3},   // S19 part 2
-    {EN_BREAK, {{{5, 0}, {0, 0}}, 2, 2, 0, 0, 0}, 183, 7},   // S19 part 3
-    {EN_LIFT, {{{3, 0}, {4, 0}, {2, 0}, {5, 0}}, 4, 1, 1, 0, 0}, 190, 3},   // S20 part 2
-    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 1, 0, 0}, 193, 6},   // S20 part 3
-    {EN_LIFT, {{{3, 0}, {0, 0}, {4, 0}, {0, 0}}, 4, 1, 0, 0, 0}, 199, 3},   // S27 part 2
-    {EN_BREAK, {{{0, 0}, {3, 0}}, 2, 2, 0, 0, 0}, 202, 7},   // S27 part 3
-    {EN_LIFT, {{{0, 0}, {6, 0}, {5, 0}, {4, kSlotBorrow}}, 4, 1, 1, 0, 0}, 209, 2},   // S21 part 2
-    {EN_BREAK, {{{5, 0}, {6, 0}}, 2, 2, 1, 0, 0}, 211, 4},   // S21 part 3
-    {EN_LIFT, {{{2, 0}, {3, 0}, {0, 0}, {0, 0}}, 4, 1, 0, 0, 0}, 215, 3},   // S22 part 2
-    {EN_BREAK, {{{0, 0}, {3, 0}}, 2, 2, 0, 0, 0}, 218, 5},   // S22 part 3
-    {EN_LIFT, {{{3, 0}, {6, 0}, {2, 0}, {5, 0}}, 4, 1, 2, 0, 0}, 223, 2},   // S23 part 2
-    {EN_BREAK, {{{5, 0}, {4, kSlotBorrow}}, 2, 2, 2, 0, 0}, 225, 5},   // S23 part 3
-    {EN_LIFT, {{{0, 0}, {5, 0}, {2, 0}, {6, 0}}, 4, 1, 0, 0, 0}, 230, 2},   // S24 part 2
-    {EN_BREAK, {{{0, 0}, {5, 0}}, 2, 2, 0, 0, 0}, 232, 5},   // S24 part 3
-    {EN_LIFT, {{{3, 0}, {4, 0}, {2, 0}, {5, 0}}, 4, 1, 0, 0, 0}, 237, 2},   // S26 part 2
-    {EN_BREAK, {{{1, 0}, {3, 0}}, 2, 2, 0, 0, 0}, 239, 6},   // S26 part 3
-    {EN_LIFT, {{{0, 0}}, 1, 1, 0, 0, 0}, 245, 9},   // S30 part 2
-    {EN_GROUND, {{{0, 0}}, 1, 1, 0, 0, 0}, 254, 10},   // S30 part 3
-    {EN_LIFT, {{{2, 0}, {6, 0}, {3, 0}, {0, 0}}, 4, 1, 0, 0, 0}, 264, 4},   // S32 part 2
-    {EN_BREAK, {{{0, 0}, {3, 0}}, 2, 2, 0, 0, 0}, 268, 10},   // S32 part 3
-    {EN_LIFT, {{{2, 0}, {1, 0}, {0, 0}, {1, 0}}, 4, 1, 0, 0, 0}, 278, 4},   // S33 part 2
-    {EN_BREAK, {{{0, 0}, {6, 0}}, 2, 2, 0, 0, 0}, 282, 5},   // S33 part 3
+    {EN_LIFT, {{{2, 0}, {3, 0}, {0, 0}, {3, 0}}, 4, 1, 1, 0, 0, 0}, 0, 5},   // S01 part 2
+    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 1, 0, 0, 0}, 5, 5},   // S01 part 3
+    {EN_LIFT, {{{3, 0}, {0, 0}, {4, 0}}, 3, 1, 0, 0, 15, 0}, 10, 3},   // S05 part 2
+    {EN_BREAK, {{{3, kSlotBorrow}, {0, 0}, {3, 0}}, 3, 1, 0, 0, 0, 0}, 13, 7},   // S05 part 3
+    {EN_GROUND, {{{5, 0}, {6, 0}, {0, 0}, {6, 0}}, 4, 1, 1, 0, 0, 0}, 20, 3},   // S10 part 2
+    {EN_BREAK, {{{0, 0}, {5, 0}}, 2, 2, 1, 0, 0, 0}, 23, 7},   // S10 part 3
+    {EN_LIFT, {{{2, 0}, {6, 0}, {0, 0}, {3, 0}}, 4, 1, 0, 0, 0, 0}, 30, 3},   // S15 part 2
+    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 0, 0, 0, 0}, 33, 5},   // S15 part 3
+    {EN_LIFT, {{{0, 0}}, 1, 1, 0, 0, 0, 0}, 38, 4},   // S31 part 2
+    {EN_BREAK, {{{0, 0}}, 1, 1, 0, 0, 0, 0}, 42, 8},   // S31 part 3
+    {EN_GROUND, {{{5, 0}, {6, 0}, {0, 0}, {4, kSlotBorrow}}, 4, 1, 1, 1, 0, 0}, 50, 3},   // S06 part 2
+    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 1, 1, 0, 0}, 53, 6},   // S06 part 3
+    {EN_LIFT, {{{5, 0}, {6, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0, 0}, 59, 4},   // S13 part 2
+    {EN_BREAK, {{{5, 0}, {3, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0, 0}, 63, 8},   // S13 part 3
+    {EN_LIFT, {{{6, 0}, {3, 0}, {0, 0}, {0, 0}}, 4, 1, 0, 0, 0, 0}, 71, 2},   // S28 part 2
+    {EN_BREAK, {{{0, 0}, {3, 0}}, 2, 2, 0, 0, 0, 0}, 73, 2},   // S28 part 3
+    {EN_LIFT, {{{0, 0}, {5, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0, 0}, 75, 4},   // S34 part 2
+    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 0, 0, 0, 0}, 79, 6},   // S34 part 3
+    {EN_LIFT, {{{5, 0}, {4, 0}, {0, 0}, {3, 0}}, 4, 1, 0, 0, 0, 0}, 85, 2},   // S02 part 2
+    {EN_BREAK, {{{0, 0}, {6, 0}}, 2, 2, 0, 0, 0, 0}, 87, 7},   // S02 part 3
+    {EN_LIFT, {{{3, 0}, {4, 0}, {0, 0}, {5, 0}}, 4, 1, 0, 0, 0, 0}, 94, 2},   // S07 part 2
+    {EN_BREAK, {{{1, 0}, {4, 0}}, 2, 2, 0, 0, 0, 0}, 96, 6},   // S07 part 3
+    {EN_LIFT, {{{5, 0}, {6, 0}, {0, 0}, {2, 0}}, 4, 1, 0, 0, 0, 0}, 102, 4},   // S08 part 2
+    {EN_BREAK, {{{5, 0}, {4, 0}}, 2, 2, 0, 0, 0, 0}, 106, 5},   // S08 part 3
+    {EN_LIFT, {{{5, 0}, {6, 0}, {0, 0}, {2, 0}}, 4, 1, 0, 0, 0, 0}, 111, 4},   // S14 part 2
+    {EN_BREAK, {{{5, 0}, {6, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0, 0}, 115, 8},   // S14 part 3
+    {EN_LIFT, {{{0, 0}, {1, 0}, {0, 0}, {2, 0}}, 4, 1, 0, 0, 0, 0}, 123, 4},   // S29 part 2
+    {EN_BREAK, {{{0, 0}, {6, 0}}, 2, 2, 0, 0, 0, 0}, 127, 5},   // S29 part 3
+    {EN_LIFT, {{{5, 0}, {3, 0}, {4, 0}, {0, 0}}, 4, 1, 0, 0, 15, 0}, 132, 3},   // S04 part 2
+    {EN_BREAK, {{{5, 0}, {0, 0}}, 2, 2, 0, 0, 15, 0}, 135, 7},   // S04 part 3
+    {EN_LIFT, {{{5, 0}, {2, 0}, {6, 0}, {0, 0}}, 4, 1, 1, 2, 20, 0}, 142, 1},   // S11 part 2
+    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 1, 2, 0, 0}, 143, 5},   // S11 part 3
+    {EN_LIFT, {{{2, 0}, {6, 0}, {0, 0}, {4, kSlotBorrow}}, 4, 1, 0, 0, 15, 0}, 148, 2},   // S12 part 2
+    {EN_BREAK, {{{5, 0}, {0, 0}}, 2, 2, 0, 0, 0, 0}, 150, 5},   // S12 part 3
+    {EN_LIFT, {{{5, 0}, {6, 0}, {0, 0}, {2, 0}}, 4, 2, 0, 0, 0, 0}, 155, 3},   // S17 part 2
+    {EN_BREAK, {{{0, 0}, {5, 0}}, 2, 4, 0, 0, 0, 0}, 158, 5},   // S17 part 3
+    {EN_LIFT, {{{5, 0}, {6, 0}, {0, 0}, {2, 0}}, 4, 1, 2, 0, 0, 0}, 163, 3},   // S25 part 2
+    {EN_BREAK, {{{5, 0}, {0, 0}}, 2, 2, 2, 0, 0, 0}, 166, 5},   // S25 part 3
+    {EN_LIFT, {{{0, 0}, {6, 0}, {3, 0}, {0, 0}}, 4, 2, 0, 0, 0, 0}, 171, 3},   // S18 part 2
+    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 4, 0, 0, 0, 0}, 174, 6},   // S18 part 3
+    {EN_LIFT, {{{2, 0}, {6, 0}, {5, 0}, {0, 0}}, 4, 1, 0, 0, 0, 0}, 180, 3},   // S19 part 2
+    {EN_BREAK, {{{5, 0}, {0, 0}}, 2, 2, 0, 0, 0, 0}, 183, 7},   // S19 part 3
+    {EN_LIFT, {{{3, 0}, {4, 0}, {2, 0}, {5, 0}}, 4, 1, 1, 0, 0, 0}, 190, 3},   // S20 part 2
+    {EN_BREAK, {{{3, 0}, {0, 0}}, 2, 2, 1, 0, 0, 0}, 193, 6},   // S20 part 3
+    {EN_LIFT, {{{3, 0}, {0, 0}, {4, 0}, {0, 0}}, 4, 1, 0, 0, 0, 0}, 199, 3},   // S27 part 2
+    {EN_BREAK, {{{0, 0}, {3, 0}}, 2, 2, 0, 0, 0, 0}, 202, 7},   // S27 part 3
+    {EN_LIFT, {{{0, 0}, {6, 0}, {5, 0}, {4, kSlotBorrow}}, 4, 1, 1, 0, 0, 0}, 209, 2},   // S21 part 2
+    {EN_BREAK, {{{5, 0}, {6, 0}}, 2, 2, 1, 0, 0, 0}, 211, 4},   // S21 part 3
+    {EN_LIFT, {{{2, 0}, {3, 0}, {0, 0}, {0, 0}}, 4, 1, 0, 0, 0, 0}, 215, 3},   // S22 part 2
+    {EN_BREAK, {{{0, 0}, {3, 0}}, 2, 2, 0, 0, 0, 0}, 218, 5},   // S22 part 3
+    {EN_LIFT, {{{3, 0}, {6, 0}, {2, 0}, {5, 0}}, 4, 1, 2, 0, 0, 0}, 223, 2},   // S23 part 2
+    {EN_BREAK, {{{5, 0}, {4, kSlotBorrow}}, 2, 2, 2, 0, 0, 0}, 225, 5},   // S23 part 3
+    {EN_LIFT, {{{0, 0}, {5, 0}, {2, 0}, {6, 0}}, 4, 1, 0, 0, 0, 0}, 230, 2},   // S24 part 2
+    {EN_BREAK, {{{0, 0}, {5, 0}}, 2, 2, 0, 0, 0, 0}, 232, 5},   // S24 part 3
+    {EN_LIFT, {{{3, 0}, {4, 0}, {2, 0}, {5, 0}}, 4, 1, 0, 0, 0, 0}, 237, 2},   // S26 part 2
+    {EN_BREAK, {{{1, 0}, {3, 0}}, 2, 2, 0, 0, 0, 0}, 239, 6},   // S26 part 3
+    {EN_LIFT, {{{0, 0}}, 1, 1, 0, 0, 0, 0}, 245, 9},   // S30 part 2
+    {EN_GROUND, {{{0, 0}}, 1, 1, 0, 0, 0, 0}, 254, 10},   // S30 part 3
+    {EN_LIFT, {{{2, 0}, {6, 0}, {3, 0}, {0, 0}}, 4, 1, 0, 0, 0, 0}, 264, 4},   // S32 part 2
+    {EN_BREAK, {{{0, 0}, {3, 0}}, 2, 2, 0, 0, 0, 0}, 268, 10},   // S32 part 3
+    {EN_LIFT, {{{2, 0}, {1, 0}, {0, 0}, {1, 0}}, 4, 1, 0, 0, 0, 0}, 278, 4},   // S33 part 2
+    {EN_BREAK, {{{0, 0}, {6, 0}}, 2, 2, 0, 0, 0, 0}, 282, 5},   // S33 part 3
 };
 inline constexpr StarterDef kStarters[] = {
-    {1, "PORCH LIGHT", 1, 95, "ATTIC TAPES", 100, 16, EN_GROUND, 2, 0, 10, {{core::unit::Fireflies, {64, 44, 0, 127}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Aftershock, {72, 64, 64, 64}, 0, 0, 0, 1, kDefaultSeed}}, 2, 3, {{{0, 0}, {3, 0}}, 2, 2, 1, 0, 0}, 0, 2, {25, 16, 33, 41, 24}},   // S01 Porch Light, Dust + Haunt; D DORIAN i IV; hand M01 D04 M09 M17 D12
-    {5, "WARP AND WEFT", 5, 99, "SUGAR LIFT", 110, 0, EN_GROUND, 3, 10, 9, {{core::unit::Loom, {56, 24, 35, 64}, 15, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 5, 1, {{{0, 0}, {3, kSlotBorrow}, {4, 0}}, 3, 1, 0, 0, 15}, 2, 2, {29, 33, 34, 41, 32}},   // S05 Warp and Weft, Dust + Haunt; F MAJOR I iv* V; hand M05 M09 M10 M17 M08
-    {10, "SLOW BURN", 10, 97, "LAST BUS", 90, 8, EN_BREAK, 2, 19, 10, {{core::unit::Fireflies, {64, 44, 0, 127}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Sandpile, {36, 48, 127, 0}, 0, 0, 0, kHearNone, kDefaultSeed}}, 6, 2, {{{0, 0}, {6, 0}}, 2, 2, 1, 0, 0}, 4, 2, {25, 18, 19, 36, 35}},   // S10 Slow Burn, Dust + Haunt; F# MINOR i VII; hand M01 D06 D07 M12 M11
-    {58, "KITCHEN TABLE", 12, 100, "SIX HANDS", 102, 16, EN_GROUND, 2, 29, 10, {{core::unit::Loom, {40, 24, 127, 0}, 9, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 7, 3, {{{0, 0}, {3, 0}}, 2, 2, 0, 0, 0}, 6, 2, {47, 54, 33, 45, 42}},   // S15 Kitchen Table, Dust + Haunt; G DORIAN i IV; hand M22 M29 M09 M20 D13
-    {74, "SECOND HAND", 1, 89, "SPINNING HORN", 94, 0, EN_GROUND, 4, 39, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 5, 1, {{{0, 0}}, 1, 1, 0, 0, 0}, 8, 2, {43, 38, 48, 37, 13}},   // S31 Second Hand, none; F MAJOR I; hand M18 M14 M23 M13 D01
-    {3, "BELL TOWER", 3, 99, "TIDE TABLE", 92, 0, EN_GROUND, 2, 49, 9, {{core::unit::Ringing, {40, 120, 100, 0}, 16, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 4, {{{0, 0}, {1, 0}}, 2, 4, 0, 1, 0}, 10, 0, {28, 31, 22, 45, 50}},   // S03 Bell Tower, Haunt + Dust; E PHRYGIAN i II; hand M04 M07 D10 M20 M25
-    {6, "NIGHT MAP", 6, 96, "TAPE FOG", 84, 24, EN_BREAK, 2, 58, 10, {{core::unit::Constellation, {0, 48, 64, 70}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 2, {{{0, 0}, {5, 0}, {3, 0}, {4, kSlotBorrow}}, 4, 1, 1, 1, 0}, 10, 2, {14, 13, 19, 26, 48}},   // S06 Night Map, Haunt + Dust; C MINOR i VI iv V*; hand D02 D01 D07 M02 M23
-    {55, "LAST CAROUSEL", 13, 96, "SLOW CHROME", 84, 24, EN_GROUND, 4, 68, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 2, 2, {{{0, 0}, {5, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 12, 2, {41, 19, 26, 50, 22}},   // S13 Last Carousel, Dust + Haunt; D MINOR i VI iv v; hand M17 D07 M02 M25 D10
-    {59, "LOW TIDE", 3, 99, "NO DRUMMER", 72, 0, EN_BREAK, 4, 78, 10, {{core::unit::Ringing, {0, 30, 46, 100}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Constellation, {0, 0, 80, 88}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 2, {{{0, 0}, {5, 0}, {3, 0}, {0, 0}}, 4, 2, 1, 1, 0}, 14, 0, {51, 26, 19, 50, 41}},   // S16 Low Tide, Haunt + Dust; A MINOR i VI iv i; hand M26 M02 D07 M25 M17
-    {71, "NIGHT OWLS", 15, 91, nullptr, 96, 16, EN_GROUND, 4, 88, 10, {{core::unit::Owls, {80, 16, 64, 112}, 0, 0, 0, 5, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 2, 3, {{{0, 0}, {0, 0}, {3, 0}, {0, 0}}, 4, 1, 0, 0, 0}, 14, 2, {48, 36, 26, 42, 49}},   // S28 Night Owls, Dust + Haunt; D DORIAN i i IV i; hand M23 M12 M02 D13 M24
-    {77, "WRONG STOP", 15, 93, "SLEEPER CAR", 98, 0, EN_GROUND, 4, 98, 10, {{core::unit::Switchyard, {112, 80, 112, 115}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 8, {{{3, 0}, {4, 0}, {5, 0}, {0, 0}}, 4, 1, 0, 0, 0}, 16, 2, {45, 50, 22, 36, 54}},   // S34 Wrong Stop, Haunt + Dust; E HARM MIN iv V VI i; hand M20 M25 D10 M12 M29
-    {2, "FAULT LINE", 2, 94, "VOLT GARDEN", 128, 0, EN_LIFT, 2, 108, 10, {{core::unit::Aftershock, {120, 64, 24, 30}, 45, 0, 0, 0, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 7, 8, {{{0, 0}, {0, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 18, 2, {15, 42, 37, 21, 43}},   // S02 Fault Line, Glitch + Haunt; G HARM MIN i i iv V; hand D03 D13 M13 D09 M18
-    {7, "RAFFLE", 7, 96, "HELIUM FAIR", 120, 8, EN_GROUND, 2, 118, 10, {{core::unit::Tombola, {88, 72, 40, 48}, 40, 0, 2, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 5, {{{0, 0}, {1, 0}, {5, 0}, {1, 0}}, 4, 1, 0, 0, 15}, 20, 2, {17, 28, 39, 42, 30}},   // S07 Raffle, Dust + Glitch; A LYDIAN I II vi II; hand D05 M04 M15 D13 M06
-    {8, "RUSH HOUR", 8, 87, "GHOST CLUB", 132, 0, EN_LIFT, 2, 128, 10, {{core::unit::Traffic, {72, 127, 127, 127}, 40, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 3, 2, {{{5, 0}, {3, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 22, 2, {18, 42, 39, 22, 46}},   // S08 Rush Hour, Glitch + Haunt; D# MINOR VI iv i v; hand D06 D13 M15 D10 M21
-    {57, "VENDING MACHINE", 14, 92, "BROKEN VENDOR", 160, 0, EN_GROUND, 4, 138, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 5, 2, {{{5, 0}, {6, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 24, 2, {37, 38, 56, 49, 20}},   // S14 Vending Machine, Glitch + Haunt; F MINOR VI VII i v; hand M13 M14 M30 M24 D08
-    {72, "LOW CEILING", 2, 90, "LOADING DOCK", 140, 0, EN_GROUND, 4, 148, 10, {{core::unit::Tombola, {72, 64, 48, 48}, 25, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 4, {{{0, 0}, {0, 0}, {1, 0}, {6, 0}}, 4, 1, 0, 0, 0}, 26, 2, {18, 36, 43, 16, 39}},   // S29 Low Ceiling, Glitch + Haunt; C PHRYGIAN i i II vii; hand D06 M12 M18 D04 M15
-    {4, "HOURGLASS", 4, 98, "CUT SAND", 116, 8, EN_GROUND, 2, 158, 10, {{core::unit::Sandpile, {64, 127, 100, 60}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Fireflies, {64, 44, 42, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 11, 8, {{{0, 0}, {3, 0}, {4, 0}, {0, 0}}, 4, 1, 0, 0, 15}, 28, 2, {16, 29, 39, 41, 44}},   // S04 Hourglass, Dust + Glitch; B HARM MIN i iv V i; hand D04 M05 M15 M17 M19
-    {11, "TWO WEATHERS", 11, 93, "TWO TENTS", 124, 0, EN_LIFT, 2, 168, 10, {{core::unit::Aftershock, {40, 64, 40, 100}, 45, 0, 0, 1, kDefaultSeed}, {core::unit::Fireflies, {64, 44, 77, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 10, 2, {{{0, 0}, {2, 0}, {3, 0}, {5, 0}}, 4, 1, 1, 2, 20}, 30, 2, {16, 38, 40, 21, 28}},   // S11 Two Weathers, Glitch + Haunt; A# MINOR i III iv VI; hand D04 M14 M16 D09 M04
-    {12, "HALL OF ECHOES", 12, 93, "BRASS PARADE", 96, 16, EN_GROUND, 2, 178, 10, {{core::unit::Aftershock, {72, 64, 64, 64}, 45, 0, 0, 1, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 1, 2, {{{0, 0}, {6, 0}, {5, 0}, {4, kSlotBorrow}}, 4, 1, 0, 0, 15}, 32, 2, {29, 34, 22, 41, 27}},   // S12 Hall of Echoes, Dust + Haunt; C# MINOR i VII VI V*; hand M05 M10 D10 M17 M03
-    {60, "FLASH FLOOD", 8, 90, "TAPE CHASE", 168, 0, EN_LIFT, 2, 188, 10, {{core::unit::Aftershock, {40, 92, 72, 64}, 20, 0, 0, 1, kDefaultSeed}, {core::unit::Sandpile, {28, 0, 127, 110}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 2, {{{5, 0}, {2, 0}}, 2, 4, 0, 0, 0}, 34, 2, {54, 16, 18, 43, 38}},   // S17 Flash Flood, Glitch + Haunt; E MINOR VI III; hand M29 D04 D06 M18 M14
-    {68, "KITE SEASON", 1, 93, "KITE SHED", 112, 8, EN_GROUND, 4, 198, 10, {{core::unit::Constellation, {64, 80, 64, 76}, 25, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 2, 2, {{{5, 0}, {2, 0}, {6, 0}, {0, 0}}, 4, 1, 2, 0, 0}, 36, 2, {30, 48, 40, 43, 42}},   // S25 Kite Season, Dust + Haunt; D MINOR VI III VII i; hand M06 M23 M16 M18 D13
-    {9, "BARE BONES", 9, 97, "BACK FENCE", 120, 0, EN_GROUND, 1, 208, 3, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 1, {{{0, 0}}, 1, 1, 0, 0, 0}, 38, 0, {42, 13, 20, 22, 23}},   // S09 Bare Bones, none; C MAJOR I; hand D13 D01 D08 D10 D11
-    {61, "NIGHT SHIFT", 2, 91, "CONCRETE ROOM", 134, 0, EN_LIFT, 2, 211, 10, {{core::unit::Loom, {72, 24, 127, 48}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Traffic, {22, 77, 80, 96}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 6, {{{0, 0}, {6, 0}}, 2, 4, 0, 0, 0}, 38, 2, {51, 52, 40, 15, 44}},   // S18 Night Shift, none; A MIXOLYD I VII; hand M26 M27 M16 D03 M19
-    {62, "PLATFORM TWO", 4, 101, "LATE TRAIN", 130, 24, EN_GROUND, 2, 221, 10, {{core::unit::Traffic, {112, 51, 80, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Fireflies, {64, 96, 0, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 8, 2, {{{0, 0}, {5, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 40, 2, {53, 52, 42, 36, 17}},   // S19 Platform Two, none; G# MINOR i VI iv v; hand M28 M27 D13 M12 D05
-    {63, "SUNDAY RADIO", 6, 90, "CRATE SOUP", 86, 24, EN_GROUND, 2, 231, 10, {{core::unit::Tombola, {120, 64, 60, 64}, 40, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Constellation, {64, 80, 64, 76}, 30, 0, 0, kHearNone, kDefaultSeed}}, 5, 1, {{{1, 0}, {4, 0}, {0, 0}, {5, 0}}, 4, 1, 1, 0, 0}, 42, 2, {47, 54, 30, 20, 13}},   // S20 Sunday Radio, none; F MAJOR ii V I vi; hand M22 M29 M06 D08 D01
-    {70, "LONG CABLE", 10, 94, "SPRING TANK", 76, 8, EN_GROUND, 4, 241, 10, {{core::unit::Sandpile, {36, 48, 127, 0}, 35, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 11, 2, {{{0, 0}, {0, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0}, 44, 2, {26, 36, 43, 34, 19}},   // S27 Long Cable, Dust + Haunt; B MINOR i i iv v; hand M02 M12 M18 M10 D07
-    {64, "MIRROR BALL", 14, 94, "SATIN JACKET", 120, 8, EN_GROUND, 4, 251, 10, {{core::unit::Fireflies, {64, 96, 0, 127}, 20, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 6, 2, {{{5, 0}, {6, 0}, {0, 0}, {0, 0}, {5, 0}, {6, 0}, {2, 0}, {4, kSlotBorrow}}, 8, 1, 1, 0, 0}, 46, 2, {40, 43, 48, 18, 42}},   // S21 Mirror Ball, Glitch + Dust; F# MINOR VI VII i i VI VII III V*; hand M16 M18 M23 D06 D13
-    {65, "FIRE EXIT", 10, 95, "FIRE DOOR", 128, 0, EN_GROUND, 4, 261, 10, {{core::unit::Loom, {8, 24, 127, 0}, 24, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 3, {{{0, 0}, {0, 0}, {2, 0}, {3, 0}}, 4, 2, 0, 0, 0}, 48, 2, {40, 43, 18, 54, 42}},   // S22 Fire Exit, Dust + Glitch; E DORIAN i i III IV; hand M16 M18 D06 M29 D13
-    {66, "COUPLES ONLY", 1, 95, "VELVET ROPE", 104, 24, EN_GROUND, 4, 271, 10, {{core::unit::Constellation, {64, 80, 64, 76}, 20, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 2, {{{5, 0}, {4, kSlotBorrow}, {0, 0}, {2, 0}}, 4, 1, 2, 0, 0}, 50, 2, {30, 48, 40, 43, 42}},   // S23 Couples Only, Dust + Haunt; C MINOR VI V* i III; hand M06 M23 M16 M18 D13
-    {67, "BLOWN FUSE", 2, 95, "HOT FUSE", 122, 0, EN_GROUND, 4, 281, 10, {{core::unit::Traffic, {72, 127, 127, 127}, 20, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 2, 2, {{{0, 0}, {0, 0}, {5, 0}, {6, 0}, {0, 0}, {0, 0}, {3, 0}, {4, kSlotBorrow}}, 8, 1, 0, 0, 0}, 52, 2, {18, 40, 43, 48, 42}},   // S24 Blown Fuse, Glitch + Haunt; D MINOR i i VI VII i i iv V*; hand D06 M16 M18 M23 D13
-    {69, "LEMON SODA", 5, 89, "HEXAGON HEART", 148, 0, EN_GROUND, 4, 291, 10, {{core::unit::Tombola, {88, 64, 100, 24}, 30, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 1, {{{0, 0}, {4, 0}, {5, 0}, {3, 0}}, 4, 1, 0, 0, 0}, 54, 2, {31, 48, 40, 43, 42}},   // S26 Lemon Soda, Glitch + Dust; A MAJOR I V vi IV; hand M07 M23 M16 M18 D13
-    {73, "LOUD MOUTH", 14, 98, "SPLIT LIP", 168, 0, EN_GROUND, 4, 301, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 2, {{{0, 0}}, 1, 1, 0, 0, 0}, 56, 2, {43, 38, 48, 37, 13}},   // S30 Loud Mouth, none; E MINOR i; hand M18 M14 M23 M13 D01
-    {75, "FERRY REEL", 15, 90, "ROSIN ROOM", 108, 8, EN_GROUND, 4, 311, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 11, 3, {{{0, 0}, {6, 0}, {3, 0}, {0, 0}}, 4, 1, 0, 0, 0}, 58, 2, {45, 48, 43, 26, 42}},   // S32 Ferry Reel, Dust + Haunt; B DORIAN i VII IV i; hand M20 M23 M18 M02 D13
-    {76, "DEPOT CAT", 1, 91, "TROLLEY BELL", 122, 0, EN_GROUND, 4, 321, 10, {{core::unit::Switchyard, {112, 48, 80, 38}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 7, 5, {{{0, 0}, {1, 0}, {6, 0}, {2, 0}}, 4, 1, 0, 0, 0}, 60, 2, {28, 18, 45, 48, 43}},   // S33 Depot Cat, Haunt + Dust; G LYDIAN I II vii iii; hand M04 D06 M20 M23 M18
+    {1, "PORCH LIGHT", 1, 95, "ATTIC TAPES", 100, 16, EN_GROUND, 2, 0, 10, {{core::unit::Fireflies, {64, 44, 0, 127}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Aftershock, {72, 64, 64, 64}, 0, 0, 0, 1, kDefaultSeed}}, 2, 3, {{{0, 0}, {3, 0}}, 2, 2, 1, 0, 0, 0}, 0, 2, {25, 16, 33, 41, 24}},   // S01 Porch Light, Dust + Haunt; D DORIAN i IV; hand M01 D04 M09 M17 D12
+    {5, "WARP AND WEFT", 5, 99, "SUGAR LIFT", 110, 0, EN_GROUND, 3, 10, 9, {{core::unit::Loom, {56, 24, 35, 64}, 15, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 5, 1, {{{0, 0}, {3, kSlotBorrow}, {4, 0}}, 3, 1, 0, 0, 15, 0}, 2, 2, {29, 33, 34, 41, 32}},   // S05 Warp and Weft, Dust + Haunt; F MAJOR I iv* V; hand M05 M09 M10 M17 M08
+    {10, "SLOW BURN", 10, 97, "LAST BUS", 90, 8, EN_BREAK, 2, 19, 10, {{core::unit::Fireflies, {64, 44, 0, 127}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Sandpile, {36, 48, 127, 0}, 0, 0, 0, kHearNone, kDefaultSeed}}, 6, 2, {{{0, 0}, {6, 0}}, 2, 2, 1, 0, 0, 0}, 4, 2, {25, 18, 19, 36, 35}},   // S10 Slow Burn, Dust + Haunt; F# MINOR i VII; hand M01 D06 D07 M12 M11
+    {58, "KITCHEN TABLE", 12, 100, "SIX HANDS", 102, 16, EN_GROUND, 2, 29, 10, {{core::unit::Loom, {40, 24, 127, 0}, 9, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 7, 3, {{{0, 0}, {3, 0}}, 2, 2, 0, 0, 0, 0}, 6, 2, {47, 54, 33, 45, 42}},   // S15 Kitchen Table, Dust + Haunt; G DORIAN i IV; hand M22 M29 M09 M20 D13
+    {74, "SECOND HAND", 1, 89, "SPINNING HORN", 94, 0, EN_GROUND, 4, 39, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 5, 1, {{{0, 0}}, 1, 1, 0, 0, 0, 0}, 8, 2, {43, 38, 48, 37, 13}},   // S31 Second Hand, none; F MAJOR I; hand M18 M14 M23 M13 D01
+    {3, "BELL TOWER", 3, 99, "TIDE TABLE", 92, 0, EN_GROUND, 2, 49, 9, {{core::unit::Ringing, {40, 120, 100, 0}, 16, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 4, {{{0, 0}, {1, 0}}, 2, 4, 0, 1, 0, 0}, 10, 0, {28, 31, 22, 45, 50}},   // S03 Bell Tower, Haunt + Dust; E PHRYGIAN i II; hand M04 M07 D10 M20 M25
+    {6, "NIGHT MAP", 6, 96, "TAPE FOG", 84, 24, EN_BREAK, 2, 58, 10, {{core::unit::Constellation, {0, 48, 64, 70}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 2, {{{0, 0}, {5, 0}, {3, 0}, {4, kSlotBorrow}}, 4, 1, 1, 1, 0, 0}, 10, 2, {14, 13, 19, 26, 48}},   // S06 Night Map, Haunt + Dust; C MINOR i VI iv V*; hand D02 D01 D07 M02 M23
+    {55, "LAST CAROUSEL", 13, 96, "SLOW CHROME", 84, 24, EN_GROUND, 4, 68, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 2, 2, {{{0, 0}, {5, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0, 0}, 12, 2, {41, 19, 26, 50, 22}},   // S13 Last Carousel, Dust + Haunt; D MINOR i VI iv v; hand M17 D07 M02 M25 D10
+    {59, "LOW TIDE", 3, 99, "NO DRUMMER", 72, 0, EN_BREAK, 4, 78, 10, {{core::unit::Ringing, {0, 30, 46, 100}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Constellation, {0, 0, 80, 88}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 2, {{{0, 0}, {5, 0}, {3, 0}, {0, 0}}, 4, 2, 1, 1, 0, 0}, 14, 0, {51, 26, 19, 50, 41}},   // S16 Low Tide, Haunt + Dust; A MINOR i VI iv i; hand M26 M02 D07 M25 M17
+    {71, "NIGHT OWLS", 15, 91, nullptr, 96, 16, EN_GROUND, 4, 88, 10, {{core::unit::Owls, {80, 16, 64, 112}, 0, 0, 0, 5, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 2, 3, {{{0, 0}, {0, 0}, {3, 0}, {0, 0}}, 4, 1, 0, 0, 0, 0}, 14, 2, {48, 36, 26, 42, 49}},   // S28 Night Owls, Dust + Haunt; D DORIAN i i IV i; hand M23 M12 M02 D13 M24
+    {77, "WRONG STOP", 15, 93, "SLEEPER CAR", 98, 0, EN_GROUND, 4, 98, 10, {{core::unit::Switchyard, {112, 80, 112, 115}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 8, {{{3, 0}, {4, 0}, {5, 0}, {0, 0}}, 4, 1, 0, 0, 0, 0}, 16, 2, {45, 50, 22, 36, 54}},   // S34 Wrong Stop, Haunt + Dust; E HARM MIN iv V VI i; hand M20 M25 D10 M12 M29
+    {2, "FAULT LINE", 2, 94, "VOLT GARDEN", 128, 0, EN_LIFT, 2, 108, 10, {{core::unit::Aftershock, {120, 64, 24, 30}, 45, 0, 0, 0, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 7, 8, {{{0, 0}, {0, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0, 0}, 18, 2, {15, 42, 37, 21, 43}},   // S02 Fault Line, Glitch + Haunt; G HARM MIN i i iv V; hand D03 D13 M13 D09 M18
+    {7, "RAFFLE", 7, 96, "HELIUM FAIR", 120, 8, EN_GROUND, 2, 118, 10, {{core::unit::Tombola, {88, 72, 40, 48}, 40, 0, 2, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 5, {{{0, 0}, {1, 0}, {5, 0}, {1, 0}}, 4, 1, 0, 0, 15, 0}, 20, 2, {17, 28, 39, 42, 30}},   // S07 Raffle, Dust + Glitch; A LYDIAN I II vi II; hand D05 M04 M15 D13 M06
+    {8, "RUSH HOUR", 8, 87, "GHOST CLUB", 132, 0, EN_LIFT, 2, 128, 10, {{core::unit::Traffic, {72, 127, 127, 127}, 40, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 3, 2, {{{5, 0}, {3, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0, 0}, 22, 2, {18, 42, 39, 22, 46}},   // S08 Rush Hour, Glitch + Haunt; D# MINOR VI iv i v; hand D06 D13 M15 D10 M21
+    {57, "VENDING MACHINE", 14, 92, "BROKEN VENDOR", 160, 0, EN_GROUND, 4, 138, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 5, 2, {{{5, 0}, {6, 0}, {0, 0}, {4, 0}}, 4, 1, 0, 0, 0, 0}, 24, 2, {37, 38, 56, 49, 20}},   // S14 Vending Machine, Glitch + Haunt; F MINOR VI VII i v; hand M13 M14 M30 M24 D08
+    {72, "LOW CEILING", 2, 90, "LOADING DOCK", 140, 0, EN_GROUND, 4, 148, 10, {{core::unit::Tombola, {72, 64, 48, 48}, 25, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 4, {{{0, 0}, {0, 0}, {1, 0}, {6, 0}}, 4, 1, 0, 0, 0, 0}, 26, 2, {18, 36, 43, 16, 39}},   // S29 Low Ceiling, Glitch + Haunt; C PHRYGIAN i i II vii; hand D06 M12 M18 D04 M15
+    {4, "HOURGLASS", 4, 98, "CUT SAND", 116, 8, EN_GROUND, 2, 158, 10, {{core::unit::Sandpile, {64, 127, 100, 60}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Fireflies, {64, 44, 42, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 11, 8, {{{0, 0}, {3, 0}, {4, 0}, {0, 0}}, 4, 1, 0, 0, 15, 0}, 28, 2, {16, 29, 39, 41, 44}},   // S04 Hourglass, Dust + Glitch; B HARM MIN i iv V i; hand D04 M05 M15 M17 M19
+    {11, "TWO WEATHERS", 11, 93, "TWO TENTS", 124, 0, EN_LIFT, 2, 168, 10, {{core::unit::Aftershock, {40, 64, 40, 100}, 45, 0, 0, 1, kDefaultSeed}, {core::unit::Fireflies, {64, 44, 77, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 10, 2, {{{0, 0}, {2, 0}, {3, 0}, {5, 0}}, 4, 1, 1, 2, 20, 0}, 30, 2, {16, 38, 40, 21, 28}},   // S11 Two Weathers, Glitch + Haunt; A# MINOR i III iv VI; hand D04 M14 M16 D09 M04
+    {12, "HALL OF ECHOES", 12, 93, "BRASS PARADE", 96, 16, EN_GROUND, 2, 178, 10, {{core::unit::Aftershock, {72, 64, 64, 64}, 45, 0, 0, 1, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 1, 2, {{{0, 0}, {6, 0}, {5, 0}, {4, kSlotBorrow}}, 4, 1, 0, 0, 15, 0}, 32, 2, {29, 34, 22, 41, 27}},   // S12 Hall of Echoes, Dust + Haunt; C# MINOR i VII VI V*; hand M05 M10 D10 M17 M03
+    {60, "FLASH FLOOD", 8, 90, "TAPE CHASE", 168, 0, EN_LIFT, 2, 188, 10, {{core::unit::Aftershock, {40, 92, 72, 64}, 20, 0, 0, 1, kDefaultSeed}, {core::unit::Sandpile, {28, 0, 127, 110}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 2, {{{5, 0}, {2, 0}}, 2, 4, 0, 0, 0, 0}, 34, 2, {54, 16, 18, 43, 38}},   // S17 Flash Flood, Glitch + Haunt; E MINOR VI III; hand M29 D04 D06 M18 M14
+    {68, "KITE SEASON", 1, 93, "KITE SHED", 112, 8, EN_GROUND, 4, 198, 10, {{core::unit::Constellation, {64, 80, 64, 76}, 25, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 2, 2, {{{5, 0}, {2, 0}, {6, 0}, {0, 0}}, 4, 1, 2, 0, 0, 0}, 36, 2, {30, 48, 40, 43, 42}},   // S25 Kite Season, Dust + Haunt; D MINOR VI III VII i; hand M06 M23 M16 M18 D13
+    {9, "BARE BONES", 9, 97, "BACK FENCE", 120, 0, EN_GROUND, 1, 208, 3, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 1, {{{0, 0}}, 1, 1, 0, 0, 0, 0}, 38, 0, {42, 13, 20, 22, 23}},   // S09 Bare Bones, none; C MAJOR I; hand D13 D01 D08 D10 D11
+    {61, "NIGHT SHIFT", 2, 91, "CONCRETE ROOM", 134, 0, EN_LIFT, 2, 211, 10, {{core::unit::Loom, {72, 24, 127, 48}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Traffic, {22, 77, 80, 96}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 6, {{{0, 0}, {6, 0}}, 2, 4, 0, 0, 0, 0}, 38, 2, {51, 52, 40, 15, 44}},   // S18 Night Shift, none; A MIXOLYD I VII; hand M26 M27 M16 D03 M19
+    {62, "PLATFORM TWO", 4, 101, "LATE TRAIN", 130, 24, EN_GROUND, 2, 221, 10, {{core::unit::Traffic, {112, 51, 80, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Fireflies, {64, 96, 0, 127}, 0, 0, 0, kHearNone, kDefaultSeed}}, 8, 2, {{{0, 0}, {5, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0, 0}, 40, 2, {53, 52, 42, 36, 17}},   // S19 Platform Two, none; G# MINOR i VI iv v; hand M28 M27 D13 M12 D05
+    {63, "SUNDAY RADIO", 6, 90, "CRATE SOUP", 86, 24, EN_GROUND, 2, 231, 10, {{core::unit::Tombola, {120, 64, 60, 64}, 40, 0, 0, kHearNone, kDefaultSeed}, {core::unit::Constellation, {64, 80, 64, 76}, 30, 0, 0, kHearNone, kDefaultSeed}}, 5, 1, {{{1, 0}, {4, 0}, {0, 0}, {5, 0}, {4, 0}}, 5, 1, 1, 0, 0, 1}, 42, 2, {47, 54, 30, 20, 13}},   // S20 Sunday Radio, none; F MAJOR ii V I vi V; hand M22 M29 M06 D08 D01
+    {70, "LONG CABLE", 10, 94, "SPRING TANK", 76, 8, EN_GROUND, 4, 241, 10, {{core::unit::Sandpile, {36, 48, 127, 0}, 35, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 11, 2, {{{0, 0}, {0, 0}, {3, 0}, {4, 0}}, 4, 1, 0, 0, 0, 0}, 44, 2, {26, 36, 43, 34, 19}},   // S27 Long Cable, Dust + Haunt; B MINOR i i iv v; hand M02 M12 M18 M10 D07
+    {64, "MIRROR BALL", 14, 94, "SATIN JACKET", 120, 8, EN_GROUND, 4, 251, 10, {{core::unit::Fireflies, {64, 96, 0, 127}, 20, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 6, 2, {{{5, 0}, {6, 0}, {0, 0}, {0, 0}, {5, 0}, {6, 0}, {2, 0}, {4, kSlotBorrow}}, 8, 1, 1, 0, 0, 0}, 46, 2, {40, 43, 48, 18, 42}},   // S21 Mirror Ball, Glitch + Dust; F# MINOR VI VII i i VI VII III V*; hand M16 M18 M23 D06 D13
+    {65, "FIRE EXIT", 10, 95, "FIRE DOOR", 128, 0, EN_GROUND, 4, 261, 10, {{core::unit::Loom, {8, 24, 127, 0}, 24, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 3, {{{0, 0}, {0, 0}, {2, 0}, {3, 0}}, 4, 2, 0, 0, 0, 0}, 48, 2, {40, 43, 18, 54, 42}},   // S22 Fire Exit, Dust + Glitch; E DORIAN i i III IV; hand M16 M18 D06 M29 D13
+    {66, "COUPLES ONLY", 1, 95, "VELVET ROPE", 104, 24, EN_GROUND, 4, 271, 10, {{core::unit::Constellation, {64, 80, 64, 76}, 20, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 0, 2, {{{5, 0}, {4, kSlotBorrow}, {0, 0}, {2, 0}}, 4, 1, 2, 0, 0, 0}, 50, 2, {30, 48, 40, 43, 42}},   // S23 Couples Only, Dust + Haunt; C MINOR VI V* i III; hand M06 M23 M16 M18 D13
+    {67, "BLOWN FUSE", 2, 95, "HOT FUSE", 122, 0, EN_GROUND, 4, 281, 10, {{core::unit::Traffic, {72, 127, 127, 127}, 20, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 2, 2, {{{0, 0}, {0, 0}, {5, 0}, {6, 0}, {0, 0}, {0, 0}, {3, 0}, {4, kSlotBorrow}}, 8, 1, 0, 0, 0, 0}, 52, 2, {18, 40, 43, 48, 42}},   // S24 Blown Fuse, Glitch + Haunt; D MINOR i i VI VII i i iv V*; hand D06 M16 M18 M23 D13
+    {69, "LEMON SODA", 5, 89, "HEXAGON HEART", 148, 0, EN_GROUND, 4, 291, 10, {{core::unit::Tombola, {88, 64, 100, 24}, 30, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 9, 1, {{{0, 0}, {4, 0}, {5, 0}, {3, 0}}, 4, 1, 0, 0, 0, 0}, 54, 2, {31, 48, 40, 43, 42}},   // S26 Lemon Soda, Glitch + Dust; A MAJOR I V vi IV; hand M07 M23 M16 M18 D13
+    {73, "LOUD MOUTH", 14, 98, "SPLIT LIP", 168, 0, EN_GROUND, 4, 301, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 4, 2, {{{0, 0}}, 1, 1, 0, 0, 0, 0}, 56, 2, {43, 38, 48, 37, 13}},   // S30 Loud Mouth, none; E MINOR i; hand M18 M14 M23 M13 D01
+    {75, "FERRY REEL", 15, 90, "ROSIN ROOM", 108, 8, EN_GROUND, 4, 311, 10, {{core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 11, 3, {{{0, 0}, {6, 0}, {3, 0}, {0, 0}}, 4, 1, 0, 0, 0, 0}, 58, 2, {45, 48, 43, 26, 42}},   // S32 Ferry Reel, Dust + Haunt; B DORIAN i VII IV i; hand M20 M23 M18 M02 D13
+    {76, "DEPOT CAT", 1, 91, "TROLLEY BELL", 122, 0, EN_GROUND, 4, 321, 10, {{core::unit::Switchyard, {112, 48, 80, 38}, 0, 0, 0, kHearNone, kDefaultSeed}, {core::kNoUnit, {64, 64, 64, 64}, 0, 0, 0, kHearNone, kDefaultSeed}}, 7, 5, {{{0, 0}, {1, 0}, {6, 0}, {2, 0}}, 4, 1, 0, 0, 0, 0}, 60, 2, {28, 18, 45, 48, 43}},   // S33 Depot Cat, Haunt + Dust; G LYDIAN I II vii iii; hand M04 D06 M20 M23 M18
 };
 inline constexpr StarterPack kStarterPacks[] = {{"ATTIC", 5}, {"BELFRY", 6}, {"ARCADE", 5}, {"WEATHER", 5}, {"WORKBENCH", 5}, {"RINK", 8}};
