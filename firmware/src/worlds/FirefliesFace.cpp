@@ -96,7 +96,7 @@ void reflect(gfx::Canvas& c, int x, int y, int strength, uint32_t lane) {
 
 // The painting's strands and reeds beside each home that lie in tiles its glow already draws: a flash lights them, and they fade with it.
 constexpr struct { uint8_t fly, x, y, h; } kReeds[] = {   // art px
-    {1, 71, 100, 12}, {1, 67, 104, 13}, {1, 69, 112, 5}, {2, 120, 106, 6}, {3, 114, 135, 4}, {4, 162, 133, 4}, {4, 167, 130, 3}};
+    {1, 71, 107, 5}, {1, 67, 107, 10}, {1, 69, 112, 5}, {3, 114, 135, 4}, {4, 162, 133, 4}, {4, 167, 130, 3}};
 
 // The moon: its phase is the cycle's place (new at CYCLE, full at the turn), a lit side over a dark disc, a pixel moon on the backdrop's halo.
 void moon(gfx::Canvas& c, uint16_t cycle) {
