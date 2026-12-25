@@ -7988,6 +7988,30 @@ static void testWorldRests() {
     r.tp.playing = true;
     drawn(20);
     ok(r.ui->rest() == 0, "PLAY: no rest again");
+    // a sound page's scene: the picture in which its motion has just ended is drawn too, and that is the last one
+    r.tp.playing = false;
+    drawn(3000);
+    r.key(Key::Flt2);
+    ok(r.ui->mode() == Mode::Sound && r.ui->face() == 0, "BODY's scene");
+    drawn(5000);
+    for (const bool held : {false, true}) {   // (held: a note that sounds for longer than the page waits for)
+        r.tp.hitAtMs[r.ui->sel()] = r.sv.now;
+        r.sv.active[r.ui->sel()] = 1;
+        drawn(held ? 6000 : 300);
+        r.sv.active[r.ui->sel()] = 0;
+        uint32_t was = 0;
+        bool ran = false, last = false;
+        for (int t = 0; t < 8000; t += 20) {
+            const bool before = r.ui->moves().running;
+            was = r.ui->revision();
+            r.sv.now += 20;
+            r.ui->tick();
+            ran = ran || before;
+            if (before && !r.ui->moves().running) last = r.ui->revision() != was;
+        }
+        ok(ran && last, held ? "a long note over, the scene is drawn until it lies still" : "and after a short one");
+        ok(drawn(1000) == 0, "... and no more");
+    }
 }
 
 static void testWorldPage() {

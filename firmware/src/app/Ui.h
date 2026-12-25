@@ -763,6 +763,7 @@ class Ui : public Panel, public ViewSource {
     uint32_t shownAt_ = 0;   // when the step sounding now was first seen
     uint32_t playedAt_ = 0;   // when the transport last ran, and that it has: rest()
     bool played_ = false;
+    bool ran_ = false;        // the scene on show was moving by itself at the last tick
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kSounds] = {};
     int lastDegrade_ = 0;
     // HOME's lanes light when they play: a step of kGlowMs each, brightest first (0: out). Two bits a lane, packed, to see a change
