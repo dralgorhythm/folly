@@ -29,7 +29,7 @@ constexpr int kCx = 420, kCy = 261, kRh = 144;
 constexpr int kMaxCols = 2 * kRh + 2 * A::kPx;   // the widest shape a column fill draws
 constexpr uint32_t kPaper[3] = {0xf4ead4, 0xe2d4b6, 0xcbb994};   // lit, middle, shaded facets
 constexpr uint32_t kEdge = 0x6a5a44, kEdgeShade = 0x8a7a5e, kRust = 0xd8582e, kPin = 0xf4ead4;
-constexpr uint32_t kDeep = 0x0e1322, kGlint = 0xfff4e0, kCream = 0xf0e6cf, kArrowHead = 0xd8705a;
+constexpr uint32_t kDeep = 0x0e1322, kGlint = 0xfff4e0, kCream = 0xf0e6cf, kArrowHead = 0xd8705a, kArrowFold = 0xa84a3a;
 constexpr uint32_t kBead[kMaxBalls] = {0xc4623e, 0x5a7aa4, 0xd4a03e, 0x6e9468, 0x8e5e86, 0xc87a8a, 0x66788e, 0xe0d2b0};   // the channel names
 constexpr uint8_t kFacetTone[kEdges] = {2, 2, 1, 0, 0, 1};   // facet behind wall e, by how it faces the window (top left)
 constexpr int kGlowTicks = kTicksPerBeat / 2;   // how long a struck wall glows
@@ -160,8 +160,9 @@ FACE_COLD void crane(gfx::Canvas& c, int x, int y, bool hop) {
 // The gravity arrow from the hexagon's centre: a folded paper shaft with its shadow, and a coral head.
 FACE_COLD void arrow(gfx::Canvas& c, int cx, int cy, uint32_t a, int len, int t) {
     const Pt tip = along(a, len), back = along(a, len - 4 * t), side = along(a + kQuarter, 3 * t);
-    A::dots(c, cx + 3, cy + 3, cx + back.x + 3, cy + back.y + 3, A::kPx, kDeep, 80, t);
-    A::dots(c, cx, cy, cx + back.x, cy + back.y, A::kPx, kCream, 255, t);
+    const Pt wide = along(a + kQuarter, t);
+    const Pt shaft[] = {{cx - wide.x, cy - wide.y}, {cx + wide.x, cy + wide.y}, {cx + back.x + wide.x, cy + back.y + wide.y}, {cx + back.x - wide.x, cy + back.y - wide.y}};
+    poly(c, shaft, sizeof shaft / sizeof shaft[0], kArrowFold);
     const Pt head[kTri] = {{cx + tip.x, cy + tip.y}, {cx + back.x + side.x, cy + back.y + side.y}, {cx + back.x - side.x, cy + back.y - side.y}};
     poly(c, head, kTri, kArrowHead);
 }
@@ -191,7 +192,7 @@ FACE_COLD void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent
 }
 
 FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
-    const State& s = *static_cast<const State*>(in.st);
+    const State s = atRest<State>(in, kDesc);
     (void)a;   // the scene is laid out on the full screen, as its backdrop is
     Pt p[kEdges];
     corners(p, kCx, kCy, kRh);
@@ -239,7 +240,6 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     crane(c, kCraneX, kCraneY, s.hop < kHopTicks);
     if (in.pets) {   // Tiny asleep on the cloth, breathing
         constexpr int kX = 648, kY = 285, kBreathMs = 1700;
-        A::disc(c, kX + 48, kY - 33, 36, kDeep, 90, true);
         in.pets->draw(c, gfx::pets::kTinyCurled, in.pets->moves.runMs / kBreathMs % 2, kX, kY);
     }
 }

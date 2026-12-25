@@ -46,7 +46,11 @@ def barn():
         for y in range(h_):a[99-h_+y,max(D0,x-y//3):min(D1,x+y//3+1)]=C(P16[15])
     a[m&(yy>=104)]=C(P16[15])
     a[DT-6:BEAM,D0-6:D0]=WOOD[1];a[DT-6:BEAM,D1:D1+6]=WOOD[1];a[DT-6:DT,D0-6:D1+6]=WOOD[1];a[DT-6:BEAM,D0-6]=a[DT-6:BEAM,D1+5]=WALL[1];a[DT:BEAM,D0-1]=a[DT:BEAM,D1]=SKY[2];a[DT-1,D0:D1]=WALL[1]
-    lo=yy>=BEAM+10;a[lo]=tones(np.full((180,320),.02)+.2*((xx//11)%3==1),WALL,1e-9)[lo];a[lo&(xx%11==0)]=WALL[0]
+    lo=yy>=BEAM+10;a[lo]=tones(.21+.56*np.exp(-((xx-LX)**2/26000.))+j-.16*(yy<BEAM+16),WALL,1e-9)[lo];a[lo&(xx%11==0)]=WALL[0]   # the wall goes on under the beam, in its shade at the top
+    for x in range(5,200,11):a[124,x]=WALL[0]
+    for k,x in enumerate((64,78)):   # a ladder up to the hay door, its side to the lamp lit
+        for y in range(BEAM+10,152):q=x-(y-BEAM)//9;a[y,q:q+3]=WOOD[1];a[y,q+2]=WOOD[2]
+    for y in range(BEAM+15,150,8):q=64-(y-BEAM)//9;a[y,q+3:q+14]=WOOD[2];a[y+1,q+3:q+14]=WOOD[0]
     for x0,x1,y0 in((0,58,142),(50,112,150),(108,176,146),(182,246,121),(170,240,136),(232,322,128)):
         q=(xx>=x0)&(xx<x1)&(yy>=y0);v=.16+.72*np.exp(-((xx-LX)**2/16000.+(yy-112)**2/5000.))+.17*((yy-y0)<3)-.12*(((yy-y0)%14)>12);h1=(((xx//3+yy*7)*2654435761+yy*yy*97+(xx//3)*(xx//3)*31)%4294967296)>>16
         v=v+.2*(h1%23==0)-.2*(h1%21==1);t=tones(v,HAY,.07);a[q]=t[q];a[q&((xx==x0)|(xx==x1-1))]=HAY[0]
@@ -54,7 +58,7 @@ def barn():
         for x in range(x0+2,min(320,x1-2),5):a[y0-1-(x*7)%3:y0,x]=t[y0,x]
     X=np.arange(320)
     for y in range(BEAM,BEAM+10):a[y]=tones(np.broadcast_to(.34+.36*np.exp(-((X-LX)**2/12000.))+(.24 if y==BEAM else 0)-(.3 if y>=BEAM+8 else 0)-.10*((X*3+y*29)%41<6),(180,320)),WOOD,.05)[y]
-    a[BEAM+10:BEAM+12]=WALL[0];a[BEAM+12:146,118:127]=WOOD[1];a[BEAM+12:146,125:127]=WOOD[2];a[BEAM+12:146,118]=WALL[1]
+    a[BEAM+10:BEAM+13]=WALL[0];a[BEAM+12:146,118:127]=WOOD[1];a[BEAM+12:146,125:127]=WOOD[2];a[BEAM+12:146,118]=WALL[1]
     a[0:LY-14,LX]=WALL[0];a[LY-14:LY-10,LX-3:LX+4]=WALL[1];a[LY-10:LY-8,LX-6:LX+7]=WALL[2];a[LY+8:LY+11,LX-6:LX+7]=WALL[2];a[LY-8:LY+8,LX-5:LX+6]=C(P16[6]);a[LY-6:LY+7,LX-3:LX+4]=C(P16[7]);a[LY-4:LY+6,LX-1:LX+2]=C(P16[8]);a[LY-8:LY+8,[LX-5,LX+5]]=WALL[1]
     return near(a,P16).astype(np.uint8)
 # ---- the owls. Three colours of the sheet are the lane's own: itself, lit and in shade (keys)

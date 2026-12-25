@@ -81,15 +81,13 @@ void engine(const engines::EngineDesc& d) {
         }
 }
 
-// CHANNEL answers in the picture: a lane that hears another part of a World marks another part of its scene, by more than a speck.
-void channelShows(const worlds::WorldDesc& d) {
-    constexpr int kArt = 3, kTop = 32 * kArt, kLines = 148 * kArt, kLeast = 100, kBars = 2;   // art px; what the page's own line covers does not count
-    static uint8_t arena[192 * 1024];
-    static uint16_t strip[gfx::kWidth * 20];
+// A World as it plays by itself for `ticks`, struck on every bar line, and its page drawn over a flat ground.
+constexpr int kArt = 3;
+worlds::SlotView played(const worlds::WorldDesc& d, int ticks) {
     worlds::SlotView v;
     memcpy(v.knobs, d.preset[0].knobs, sizeof v.knobs);
     d.reset(v.state, 7, v.knobs);
-    for (int t = 0; t < kBars * (int)core::kTicksPerBar; ++t) {
+    for (int t = 0; t < ticks; ++t) {
         worlds::WorldHit hits[cap::kWorldChannels];
         const worlds::WorldHit struck{0, 110, 0, 0};
         worlds::WorldIn in{};
@@ -99,20 +97,30 @@ void channelShows(const worlds::WorldDesc& d) {
         d.tick(v.state, in, out);
         memcpy(v.readings, out.readings, sizeof v.readings);
     }
-    const auto picture = [&](int ch) {
-        worlds::FaceIn in{v.state, v.knobs, {}, 32768, (uint8_t)ch, 0, 0xf0c060, {}, {}, nullptr};
-        for (int i = 0; i < d.channels; ++i) in.lane[i] = in.part[i] = 0xd05080;   // one lane's colour on all: only the marks may differ
-        memcpy(in.readings, v.readings, sizeof in.readings);
-        gfx::Canvas c(arena, sizeof arena);
-        c.fill(0, 0, gfx::kWidth, gfx::kHeight, 0x404858);
-        d.face(in, c, worlds::WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
-        std::vector<uint16_t> px;
-        for (int y = 0; y < gfx::kHeight; y += 20) { c.raster(strip, y, 20); px.insert(px.end(), strip, strip + gfx::kWidth * 20); }
-        return px;
-    };
-    std::vector<uint16_t> was = picture(0);
+    return v;
+}
+std::vector<uint16_t> picture(const worlds::WorldDesc& d, const worlds::SlotView& v, int ch, int rest = 0) {
+    static uint8_t arena[192 * 1024];
+    static uint16_t strip[gfx::kWidth * 20];
+    worlds::FaceIn in{v.state, v.knobs, {}, 32768, (uint8_t)ch, 0, 0xf0c060, {}, {}, nullptr};
+    for (int i = 0; i < d.channels; ++i) in.lane[i] = in.part[i] = 0xd05080;   // one lane's colour on all: only the marks may differ
+    memcpy(in.readings, v.readings, sizeof in.readings);
+    in.rest = (uint16_t)rest;
+    gfx::Canvas c(arena, sizeof arena);
+    c.fill(0, 0, gfx::kWidth, gfx::kHeight, 0x404858);
+    d.face(in, c, worlds::WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
+    std::vector<uint16_t> px;
+    for (int y = 0; y < gfx::kHeight; y += 20) { c.raster(strip, y, 20); px.insert(px.end(), strip, strip + gfx::kWidth * 20); }
+    return px;
+}
+
+// CHANNEL answers in the picture: a lane that hears another part of a World marks another part of its scene, by more than a speck.
+void channelShows(const worlds::WorldDesc& d) {
+    constexpr int kTop = 32 * kArt, kLines = 148 * kArt, kLeast = 100, kBars = 2;   // art px; what the page's own line covers does not count
+    const worlds::SlotView v = played(d, kBars * (int)core::kTicksPerBar);
+    std::vector<uint16_t> was = picture(d, v, 0);
     for (int ch = 1; ch < d.channels; ++ch) {
-        const std::vector<uint16_t> now = picture(ch);
+        const std::vector<uint16_t> now = picture(d, v, ch);
         int moved = 0;
         for (int y = kTop + 1; y < kLines; y += kArt)
             for (int x = 1; x < gfx::kWidth; x += kArt) moved += was[(size_t)(y * gfx::kWidth + x)] != now[(size_t)(y * gfx::kWidth + x)];
@@ -122,8 +130,24 @@ void channelShows(const worlds::WorldDesc& d) {
     }
 }
 
+// Still means still: stopped anywhere in a bar, a scene has come to rest by worlds::kRestTicks and does not move again (FaceIn::rest).
+void comesToRest(const worlds::WorldDesc& d) {
+    constexpr int kStops = 4, kStop = 2 * (int)core::kTicksPerBar + 5, kApart = 41;
+    for (int i = 0; i < kStops; ++i) {
+        const worlds::SlotView v = played(d, kStop + i * kApart);
+        const std::vector<uint16_t> still = picture(d, v, 0, worlds::kRestTicks);
+        for (const int later : {worlds::kRestTicks + 1, 2 * worlds::kRestTicks, 8 * worlds::kRestTicks}) {   // (8 beats: two seconds of the fastest song)
+            ++checks;
+            if (picture(d, v, 0, later) == still) continue;
+            ++fails;
+            printf("FAIL %s: stopped at tick %d, its scene still moves %d ticks later: it rests by worlds::kRestTicks (worlds/World.h, FaceIn::rest)\n", d.name, kStop + i * kApart, later);
+        }
+    }
+}
+
 void world(const worlds::WorldDesc& d) {
     if (d.face && d.presets) channelShows(d);
+    if (d.face && d.presets) comesToRest(d);
     const auto need = [&](bool there, Part part, const char* missing) { has(there, d.id, d.name, part, missing); };
     need(d.presets > 0 && distinct(d.presets, [&](int i) { return d.preset[i].name; }), Part::Presets, "no presets, or two of one name: kPreset, kPresets in its kDesc");
     need(d.draw && d.face, Part::Face, "no draw (the lane cell) or no face (the WORLD page's scene) in its kDesc");
