@@ -567,6 +567,7 @@ async function key(name, code, vk) {
 // drives this tab from now on
 let tabId;
 async function attach(id) {
+  goto.was = null;   // (the script it runs first belongs to the tab before)
   tabId = id;
   ws = new WebSocket(`ws://127.0.0.1:${port}/devtools/page/${id}`);
   await new Promise((r) => (ws.onopen = r));
