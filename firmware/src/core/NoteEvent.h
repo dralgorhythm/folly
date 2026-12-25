@@ -1,4 +1,4 @@
-// C1: what every rhythm source emits (contract §1). 16 bytes. It carries no locks: it names (lane, step) and the resolver
+// C1: what every rhythm source emits. 16 bytes. It carries no locks: it names (lane, step) and the resolver
 // finds them. Sources: steps, euclid, worlds, follow, live keys. The render host splits the block at event offsets;
 // an engine never sees one. A full queue drops the start with the highest rank number, never an end.
 #pragma once
@@ -27,7 +27,7 @@ struct NoteEvent {
     uint8_t  ratchet;   // count, from the step (design L2); 1 = plain
     uint8_t  slot;      // the world slot for Origin::World, else 0
     int8_t   detune;    // cents, a per-hit pitch offset the engine latches in start() (design L22 DRIFT); 0 = none.
-                        // Engines honour it from the C3 freeze (S11); until then it is ignored.
+                        // Every engine that plays a pitch reads it (engines/Engine.h, start()).
 };
 static_assert(sizeof(NoteEvent) == 16, "C1: a note event is 16 bytes");
 

@@ -1,4 +1,6 @@
-// C2: the world contract (drafted by S08 Fireflies, frozen by S09).
+// C2: the world contract. Frozen, but for RIDE and HANDS below: one World answers those so far, and they are marked provisional.
+// WorldDesc, WorldIn and FaceIn grow at the end only: a member is added last, with a default, and none is moved, retyped or removed
+// (docs/ARCHITECTURE.md, "Adding instead of changing"), so a World written today compiles tomorrow.
 //
 // A world is a small integer simulation that proposes hits on up to cap::kWorldChannels channels and
 // publishes cap::kReadings readings. It is a descriptor row plus one .cpp (the kernel, float-poisoned)
@@ -22,7 +24,7 @@
 //  7. A world that rolls keeps one channel's hits at least kMinHitGap apart: the host passes at most
 //     cap::kHitsPerChannelPerStep a step and drops the rest.
 //
-// The input bus (S09, the freeze). `heard` is this tick's hits of the one lane the slot follows, as
+// The input bus. `heard` is this tick's hits of the one lane the slot follows, as
 // WorldHits (channel 0; vel, value and rank as the lane played them). The host never feeds a slot its
 // own proposals back, whatever lane they were tapped into: a world cannot hear itself. And a slot hears
 // another slot's proposals only from a lower-numbered slot (the coupling order), so two slots can never
@@ -40,7 +42,8 @@
 // What a row may add for its page (WorldDesc, null or 0 where a world has no use for it): `stop`, the settings of a knob; `glides`, which of
 // those a face sees move between two settings; `why`, the reason a channel is silent, held by its test to be true of every setting.
 //
-// RIDE (additive). A lane that rides a world reads its own steps in the order the world's `ride` gives: what a step holds
+// RIDE (provisional: SWITCHYARD is the one World that answers it, and a second may still change rules a to e and what kRideStep to kRideHeld
+// mean). A lane that rides a world reads its own steps in the order the world's `ride` gives: what a step holds
 // (on or off, note, velocity, gate, locks, slice) comes from the step named; conditions, chance, a card's mask and chords stay the clock's.
 //  a. `ride` is pure and integer, proposes no hits, and is called from the audio interrupt with in.heard null.
 //  b. It is asked for a step before the tick that starts it has run, and a step ahead of that: whatever decides step s is in the state by the
@@ -51,7 +54,7 @@
 //  e. The host may ask again on a line that has begun (a key that came a little late): what it answers then is played again from there, once a
 //     line, where the step or its direction (kRideStep, kRideBack) is another. How often it plays, or how long a piece is, waits for the next line.
 //
-// HANDS (additive): a world whose page has the lane keys (WorldDesc::lights). The first eight are held, the last two pressed.
+// HANDS (provisional, as RIDE is): a world whose page has the lane keys (WorldDesc::lights). The first eight are held, the last two pressed.
 // What is held is the host's and lies outside the state, so CYCLE can't bring it back or lose it; a press starts CYCLE's loop again from the next bar.
 #pragma once
 #include <stdint.h>
@@ -70,7 +73,7 @@ using core::UnitId;
 
 using core::kTicksPerBar;
 using core::kTicksPerBeat;
-constexpr int kKnobs = cap::kWorldKnobs;   // knob order is append-only: at the freeze each becomes ParamId {unit, index}
+constexpr int kKnobs = cap::kWorldKnobs;   // knob order is append-only: a knob's ParamId is {unit, knob index}
 constexpr Tick kMinHitGap = cap::kTicksPerStep / cap::kHitsPerChannelPerStep;   // closest two hits of a channel that all pass
 
 // One proposed hit (design L4), on the tick the world was called for: the host stamps the tick.
@@ -113,9 +116,9 @@ struct WorldOut {
 };
 
 struct WorldKnob { const char* name; uint8_t def; };   // frozen; a knob's ParamId is {unit, knob index}. Additions (a display format) are additive
-struct WorldRect { int16_t x, y, w, h; };              // C2's rect; C4 aliases it when views land
+struct WorldRect { int16_t x, y, w, h; };              // C2's rect; views/View.h aliases it
 
-// What a world's scene face draws from (U04, additive to C2): copies the host published once a frame, never live state.
+// What a world's scene face draws from (additive to C2): copies the host published once a frame, never live state.
 // Append-only from here: a field is added at the end, never moved, retyped or removed.
 struct FaceIn {
     const void*    st;                        // the state copy
@@ -171,7 +174,7 @@ struct WorldDesc {
     // The WORLD page's scene, required (main loop, on a copy), over the world's backdrop and within its LEDGER Screens row. Laid out in page pixels like
     // the backdrop it sits on: `area` is the full page today and the scene ignores it.
     void (*face )(const FaceIn&, gfx::Canvas&, WorldRect area);
-    // What the WORLD page offers when it is chosen (B10, additive to C2)
+    // What the WORLD page offers when it is chosen (additive to C2)
     const WorldPreset* preset = nullptr;                // its knobs' defaults are one of them
     uint8_t     presets = 0;
     Ear         ear = Ear::Deaf;
@@ -181,14 +184,14 @@ struct WorldDesc {
     // Why the channel a player looks at says nothing, in a few words for the page's title, or null: it is silent for a reason the setup holds. Pure
     // (additive to C2). `cycle`: CYCLE in bars, 0 off
     const char* (*why)(const uint8_t* knobs, uint8_t channel, uint8_t cycle) = nullptr;
-    // Which step a lane that RIDES this world reads at the step starting on in.tick (additive to C2; the rules are above). Null: no lane can ride it.
+    // Which step a lane that RIDES this world reads at the step starting on in.tick (provisional; the rules are above). Null: no lane can ride it.
     uint16_t  (*ride)(const void* st, const WorldIn& in) = nullptr;
     // The lights in the lane keys on tick in.tick, a bit each, from a copy of the state. Pure, and of the knobs, the tick and the hand alone: the rest of `in` is empty. Not null also means the lane keys are the world's own while its page is
     // on show and the song plays (HANDS): the page's keys light as `lights` says, and nine dots held gives the lanes back.
     uint16_t  (*lights)(const void* st, const WorldIn& in) = nullptr;
 };
 
-// What `ride` answers. 0 is the lane as written: a world needs no place to count from, and one that sends everything home is right in a Ground of any length.
+// What `ride` answers (provisional, as RIDE is). 0 is the lane as written: a world needs no place to count from, and one that sends everything home is right in a Ground of any length.
 constexpr int     kRideSteps = 2 * cap::kStepsPerBar;   // the window: the Ground's current two bars
 constexpr uint16_t kRideStep  = 0x01f;   // how far round that window from the clock's own step the step to read is, 0 .. kRideSteps-1
 constexpr uint16_t kRideBack  = 0x020;   // a loop on the song's clock (SLICE MODE SYNC) plays this step backwards; single hits have nothing to turn

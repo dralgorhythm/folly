@@ -58,6 +58,10 @@ file format to the browser, reads that row. No list elsewhere has to learn about
 | an effect is built | `fx/lane/LaneFx.h`; `fx/lane/Crush.cpp`, the shortest | `tests/fx/lane_fx.cpp` |
 | a place is painted | `docs/PLACES.md`; `tools/art/README.md` | `tests/build/film`, which films a page |
 
+**A row grows at its end.** From the first release on, the structs a unit fills or is handed (`WorldDesc`, `WorldIn`, `FaceIn`; `EngineDesc`, `HitCtx`, `ModIn`; `EffectDesc`, `Song`, `Place`) gain a
+member only as the last one, with a default that means "as before", and no member is moved, retyped or removed. So a unit written today compiles and plays the same tomorrow. A part a header
+marks **provisional** is the exception: one unit uses it so far, and the second may still change it (RIDE and HANDS in `World.h`, `HitCtx::samples`, `EffectDesc::usesAmp`).
+
 What such a unit is promised, and what it must never do, stands at the head of its contract. The three rules that surprise people: a World uses whole numbers only, so that it plays the same
 everywhere; nothing in the audio interrupt allocates; and an id, once given, is never changed or used again, because songs store it.
 
