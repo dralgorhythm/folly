@@ -17,8 +17,8 @@
 //                                                    how much each two bars it rendered are the same sound as every other two (1: copies), or `-` under four
 //     play <Starter card> <seconds> <break lane> <out.wav or ->   the Starter's Ground on this kit; the break lane, hit once a pass, joins
 //                                                    half-way: `play <out> <loudness LUFS>: ...`
-//     heard <Starter card> <seconds>                 a line per mover and per effect: `heard <lane> mover|slot <n> <dB>`, how much of the lane, alone in that song, is
-//                                                    another sound without it (0: as loud as the lane itself), or `-` where the lane is silent there
+//     heard <Starter card> <seconds>                 a line per mover and per effect: `heard <lane> mover|slot <n> <dB> <dB>`, how much of the lane, alone in that song, is
+//                                                    another sound without it (0: as loud as the lane itself), or `-` where the lane is silent there; then how much louder it is with it
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -481,15 +481,16 @@ bool heard(const Kit& k, const SampleLib& lib, int card, double seconds) {
             std::vector<float> l, r;
             if (!render(pj, lib, (int)(seconds * kRate), l, r, [](int) {})) return false;
             if (without < 0) { L = std::move(l); R = std::move(r); continue; }
-            double all = 0, off = 0;
+            double all = 0, off = 0, bare = 0;
             for (size_t i = 0; i < L.size(); ++i) {
                 all += (double)L[i] * L[i] + (double)R[i] * R[i];
                 off += pow((double)L[i] - l[i], 2) + pow((double)R[i] - r[i], 2);
+                bare += (double)l[i] * l[i] + (double)r[i] * r[i];
             }
             const bool slot = without >= cap::kMovers;
             printf("heard %d %s %d ", lane, slot ? "slot" : "mover", slot ? without - cap::kMovers : without);
-            if (all / (double)L.size() < 1e-9) printf("-\n");
-            else printf("%.1f\n", 10 * log10((off + 1e-12) / all));
+            if (all / (double)L.size() < 1e-9) printf("- 0\n");
+            else printf("%.1f %.1f\n", 10 * log10((off + 1e-12) / all), 10 * log10(all / (bare + 1e-12)));
         }
     }
     return true;

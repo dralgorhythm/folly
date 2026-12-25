@@ -48,6 +48,8 @@ KIT_BYTES, SLICED_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, LOUD_TOL, TRIM 
 EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5   # five songs whose mean is within 0.2 dB of the mean over all 24 (2026-12-22); dB from the middle kit, so two kits are 1 dB apart at most
 COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
 MOVERS, SLOTS, KIT_SLOTS, HEARD = 4, 3, 12, -30.0   # core/Capacity.h kMovers, capacity/LaneFx.h kLaneFx and kLaneFxRunning; dB of the lane that must be another sound without the mover or the effect
+KEPT = 3.0   # dB an effect may move the level of its lane in the song
+LEFT = {("VOLT GARDEN", 8), ("HOT FUSE", 6), ("HOT FUSE", 7), ("LONG SHADOW", 3), ("SUGAR LIFT", 2)}   # older than that rule: their songs were mixed with them as they are
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level", "movers", "slots"}
 ALIKE = 0.9   # over this a Starter repeats like a machine: `check` names it and passes. The songs that play well are at 0.3 to 0.8, the stiff ones were at 0.83 to 1 (2026-12-23)
 OWN = 20   # kits of the bank left for the player's
@@ -282,11 +284,11 @@ def song_of(kit, src):
     return next((c for c in src.starters.values() if c["brief"].get("card_kit") == kit["name"]), None) or src.starters[kit["starter"]]
 
 
-def check_heard(data, src, errs):
+def check_heard(data, src, errs, presets=True):
     """Every mover and every effect of a lane is heard in the kit's song: without it the lane is another sound. A preset's are tried in the first kit with a lane of its role."""
     kits = [k for k in data["kits"] if any(s.get("movers") or s.get("slots") for s in k["sounds"])]
     for p in src.presets.values():
-        if p.get("movers"):
+        if presets and p.get("movers"):
             k = next(k for k in data["kits"] if any(s["role"] == p["role"] for s in k["sounds"]))
             lane = next(i for i, s in enumerate(k["sounds"]) if s["role"] == p["role"])
             kits.append(dict(k, song=song_of(k, src), name="%s with %s" % (k["name"], p["name"]), sounds=[
@@ -300,9 +302,11 @@ def check_heard(data, src, errs):
     for k, (out, err) in zip(kits, runs):
         if err:
             errs.append("kit %s: movers: %s" % (k["name"], err))
-        for lane, what, i, db in (l.split()[1:] for l in out.splitlines() if l.startswith("heard ")):
+        for lane, what, i, db, kept in (l.split()[1:] for l in out.splitlines() if l.startswith("heard ")):
             if db == "-" or float(db) < HEARD:
                 errs.append("kit %s sound %d: %s %d is not heard in its song (%s dB of the lane, at least %.0f)" % (k["name"], int(lane) + 1, what, int(i) + 1, db, HEARD))
+            elif what == "slot" and (k["name"], int(lane) + 1) not in LEFT and abs(float(kept)) > KEPT:
+                errs.append("kit %s sound %d: slot %d makes the lane %+.1f dB in its song, at most %.0f: `level` is measured without the slots" % (k["name"], int(lane) + 1, int(i) + 1, float(kept), KEPT))
 
 
 def comp_loudness(kit, src, mix):
@@ -431,6 +435,7 @@ def self_test(data, src):
     }
     late = {   # found by the bench
         "a kick too quiet": lambda d: d["kits"][0]["sounds"][0].__setitem__("level", -200),
+        "an effect that takes its lane's level": lambda d: d["kits"][0]["sounds"][5].__setitem__("slots", [{"fx": "AMP", "preset": "WARM COMBO", "set": {"LEVEL": -240}}]),
         "an unknown sampler knob": lambda d: d["kits"][0]["sounds"][0].__setitem__("set", {"SAMPLE SPARKLE": 1}),
         "an unknown word": lambda d: d["kits"][0]["sounds"][9].__setitem__("set", {"SLICE MODE": "MAYBE"}),
         "a kit louder than the others": lambda d: [s.__setitem__("level", s["level"] + 15) for s in d["kits"][0]["sounds"]],
@@ -446,6 +451,8 @@ def self_test(data, src):
             check_levels(d, src, errs)
             check_comp(d, src, errs)
             check_even(d, src, errs)
+            if not errs:
+                check_heard(d, src, errs, presets=False)
         print("%s: %s" % ("reported" if errs else "FAILED: not reported", name))
         bad += not errs
     d = copy.deepcopy(data)
