@@ -70,7 +70,7 @@ All of these were played by a script on the real panel code. It finds dead ends 
 |  | Stock | Nemesis | Folly |
 | --- | --- | --- | --- |
 | Songs to start from | Five projects on its card | Three | 32 Starters in six packs, and a demo |
-| Kits | Five on its card | Not counted | 56: 15 built in, 41 on the card |
+| Kits | Five on its card | Not counted | 57: 15 built in, 42 on the card |
 | Sounds | 2,500 samples on its card | 200 presets | 534 preset files on the card, and 420 samples in eight packs, all free to share |
 | Ready-made parts | Seven fill types | Euclid rhythms | 133 phrases, and 43 cards to play over a song |
 
@@ -121,7 +121,6 @@ A block over 100% is on time if the one after it is light, because sound is made
 - Two ideas that looked right on paper gained nothing there, and came out: fetching the next step early, and merging the reverb's loops. A third, moving the reverb to fast memory, looked too small to keep on card K4. A better version of it on K12 took the reverb from 7.4% to 4.7%.
 - Slower was right. The inherited 550 MHz clock ran without a setting the chip's maker requires above 520. Folly runs at 520, for about 5%.
 - The governor that sheds load came from Nemesis. A test of many held voices broke it: 91 dropouts. It capped held notes while the released ones rang on.
-
 - A model needs the whole instrument. Ours read songs 8 to 18 points low, because it played them without their card kits (fixed in PR 1664).
 - Slow memory costs the peak. With a third of the sound code run from the outside memory, the songs' heaviest blocks rose 9 to 18 points on K13, so that idea came out.
 
