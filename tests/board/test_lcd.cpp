@@ -119,7 +119,7 @@ struct Pair {
 };
 
 static void drawScene(gfx::Canvas& cv, const std::string& name, Rig& r) {
-    if (name.rfind("picker", 0) != 0 && name != "tracker_toast") r.sv.now += 1500;   // as renderScreen (ScreenStates.h)
+    if (name.rfind("picker", 0) != 0) r.sv.now += 1500;   // as renderScreen (ScreenStates.h)
     if (name == "toast") r.ui->say(app::Toast::LaneMuted, 1);
     r.ui->settle();
     gfx::drawScreen(cv, *r.ui);
@@ -135,7 +135,7 @@ static void scenes(Pair& p, uint32_t budgetUs, const char* tag) {
         ok(!cv.overflowed(), name + ": the display list fits");
         p.present(cv, std::string(tag) + name, budgetUs);
     }
-    for (const char* name : {"play", "tracker_play"}) {
+    for (const char* name : {"play", "step_play"}) {
         const long f0 = p.frames, s0 = p.sentTotal, r0 = p.rasteredTotal;
         const double l0 = p.lcdUs, p0 = p.refUs;
         Rig r;
@@ -238,8 +238,8 @@ static void byteStability() {
     gfx::Canvas ca(a, sizeof(a)), cb(b, sizeof(b));
     for (gfx::Canvas* cv : {&ca, &cb}) {
         Rig r;
-        for (const auto& [n, setup] : screenStates()) if (n == "tracker") setup(r);
-        drawScene(*cv, "tracker", r);
+        for (const auto& [n, setup] : screenStates()) if (n == "step1") setup(r);
+        drawScene(*cv, "step1", r);
     }
     ok(ca.used() == cb.used() && ca.used() > 0, "the same frame takes the same arena bytes");
     ok(memcmp(a, b, ca.used()) == 0, "the same frame is the same bytes, whatever the arena held");
