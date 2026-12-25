@@ -37,9 +37,9 @@ struct Place {
     size_t used = 0;
     bool alone = false;   // its scene keeps things of its own where Heard does
     bool hat = false;   // what plays is quiet and all of it high, as a hat is, and not a loud wide note
-    Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d, bool staged = false) : draw(std::move(d)), key(k) {
+    Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d) : draw(std::move(d)), key(k) {
         const std::string here = __FILE__;
-        std::ifstream in(here.substr(0, here.rfind('/')) + (staged ? "/../../content/art/" : "/../board/backdrops/") + name + ".nbd", std::ios::binary);
+        std::ifstream in(here.substr(0, here.rfind('/')) + "/../board/backdrops/" + name + ".nbd", std::ios::binary);
         file.assign(std::istreambuf_iterator<char>(in), {});
         CHECK(Backdrop::parse(file.data(), file.size(), still), "%s: the picture is there", name);
         moves.runMs = 1000;
@@ -376,8 +376,8 @@ int main() {
         scenes::Singer c;
         c.loud = 0.8f;
         c.voices = 1.0f;
-        const Place singers("chapel_cast", 0, nullptr, true);
-        Place p("chapel", 13, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::chapel(cv, &singers.still, h.opened(), h.dtMs(), c, m); }, true);
+        const Place singers("chapel_cast", 0, nullptr);
+        Place p("chapel", 13, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::chapel(cv, &singers.still, h.opened(), h.dtMs(), c, m); });
         turnAll(p, {{"a voice's note", &c.high[1], 0.0f, 1.0f}, {"VOWEL", &c.vowel, 0.0f, 0.8f}, {"OPEN", &c.open, 0.0f, 1.0f}, {"BREATH", &c.breath, 0.0f, 1.0f}, {"SINGER-WET", &c.wet, 0.0f, 1.0f},
                     {"VOICES", &c.voices, 0.0f, 1.0f}});
         c.voices = 0.0f;

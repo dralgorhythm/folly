@@ -92,6 +92,7 @@ one takes a reason in the pull request.
 | FX ice | 129 | ICE's ship: the cracks and the light that runs along them (gfx/scenes/IceShip.cpp) |
 | FX lamp | 210 | LAMP's lens going round once in a second, and its light on the room (gfx/scenes/LampRoom.cpp) |
 | FX crease | 192 | CREASE's cliff folding with every hit (gfx/scenes/FoldCliff.cpp) |
+| FX singer | 183 | SINGER's window: four singers and their mouths, and Fern (gfx/scenes/Chapel.cpp) |
 | FX comb | 49 | CHORUS on COMB: the row of sea grass (gfx/pages/FxScene.cpp) |
 | FX amp | 124 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
 | FX empty | 146 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
@@ -175,6 +176,10 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.chorus.comb | 3666 | the same on COMB: one line in tune, its FEEDBACK evened to the loudness of what came in |
 | fx.lane.bad_line | 4365 | BAD LINE: eight bands, each lost, stuck or let through a piece at a time, playing with the bar |
 | fx.lane.ice | 4268 | ICE: a row of 88 all-passes at a quarter of the rate, and its echo |
+| fx.lane.lamp | 4871 | LAMP: the high part from the lens and the low from the drum under it, both turning, SPEED on its way |
+| fx.lane.crease | 6307 | CREASE: the folds, each note unfolding them, and its loudness kept |
+| fx.lane.crease.half | 7245 | the same on HALF, an octave down |
+| fx.lane.singer | 8075 | SINGER: the lane and four voices through three formants, at half the rate |
 | fx.lane.crush | 2491 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.phaser | 4846 | PHASER in stereo: six all-passes a side at a corner that glides over the block, FEEDBACK, TONE |
 | fx.lane.stutter | 3364 | STUTTER in stereo while a catch repeats |

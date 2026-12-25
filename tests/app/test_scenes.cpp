@@ -19,6 +19,7 @@
 #include "engines/Modal.h"
 #include "fx/FxModels.h"
 #include "fx/FxRepeat.h"
+#include "fx/lane/Singer.h"
 
 namespace {
 
@@ -100,7 +101,9 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
     // An effect that keeps time with the song (EffectDesc::place) has a song that goes on, and catches as its EVERY and LENGTH say. It starts at beat 13.8:
     // walkHeard looks at its last picture before beat 16, where every EVERY has its catch.
     // LAMP turns as fast as SPEED says, after WEIGHT's time, for as long as the lane sounds; CREASE is folded by a hit, and unfolds as UNFOLD and TIME say.
-    float rate = -1.0f;
+    // SINGER sings with the lane and for as long after it as HOLD says, VOICES of it by the four and the rest by the lane, and SAY moves the mouth on.
+    float rate = -1.0f, said = 0.0f, singing = 0.0f;
+    uint32_t sung = 0;
     void song() {
         const fx::lane::Record& e = r.sound(lane).slots.rec[0];
         constexpr int kFirst = 2, kSecond = 3, kThird = 4;   // SPEED, WEIGHT; FOLD, UNFOLD, TIME (tests/core/ids/lane_fx.ids)
@@ -113,6 +116,17 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
         if (e.effect == core::unit::LaneCrease) {
             const float ride = expf(-(float)(r.sv.now - r.tp.hitAtMs[lane]) / real(kThird)), way = (float)e.v[kSecond] * 0.001f, much = fabsf(way);
             r.sv.levelNow = (float)e.v[kFirst] * 0.001f * (1.0f - much + much * (way >= 0.0f ? ride : 1.0f - ride));
+        }
+        if (e.effect == core::unit::LaneSinger) {
+            constexpr int kVoices = 2, kVowel = 4, kSay = 5, kHold = 7, kOwnVoice = fx::lane::kSingers + 1;   // its values, and what its level() says after the voices and the vowel
+            const uint32_t hit = r.tp.hitAtMs[lane];
+            if (hit != sung) sung = hit, said += (float)e.v[kSay] * 0.0004f;
+            singing = std::max(0.5f * r.sv.laneNow[lane], singing * expf(-(float)kTickMs / real(kHold)));
+            const float loud = singing, voices = (float)e.v[kVoices] * 0.001f;
+            for (int k = 0; k < fx::lane::kSingers; ++k) r.sv.levelsNow[(size_t)k] = loud * voices;
+            r.sv.levelsNow[fx::lane::kSingers] = fmodf((float)e.v[kVowel] * 0.0008f + said, 1.0f);
+            r.sv.levelsNow[kOwnVoice] = loud * (1.0f - voices);
+            r.sv.levelsNow[kOwnVoice + 1] = 60.0f / 128.0f;   // the note played: a C
         }
         if (e.effect != core::unit::LaneStutter || !r.tp.playing) return;
         constexpr int kEvery = 3, kLength = 4;   // its values (tests/core/ids/lane_fx.ids)
@@ -320,7 +334,7 @@ int aliveMix(const MixPage& m) {
 }
 // What an effect's knob does is heard after a hit, so it is looked for there: the same moment of the same three hits, `set` putting its value at every
 // `step`th up to `most`. `stops`: how many of them must differ, where what is heard goes by lengths (0: nearly all).
-int walkHeard(const char* page, const char* name, int lane, int step, int most, int stops, bool glides, const std::function<void(Rig&, int)>& set, float ringsMs = Film::kDrumMs) {
+int walkHeard(const char* page, const char* name, int lane, int step, int most, int stops, bool glides, const std::function<void(Rig&, int)>& set, float ringsMs = Film::kDrumMs, int pictures = 12) {   // `pictures` after a hit it is looked at
     std::vector<uint16_t> was, now;
     int looks = 0, still = 0, first = 0, last = 0;
     for (int v = 0;; v += step) {
@@ -330,7 +344,7 @@ int walkHeard(const char* page, const char* name, int lane, int step, int most, 
         f.ringsMs = ringsMs;
         for (int i = 0; i < 2; ++i) f.hit(), f.pass(350);
         f.hit();
-        if (glides) for (int i = 0; i < 12; ++i) f.pass(Film::kFrameMs), scene(r, now);
+        if (glides) for (int i = 0; i < pictures; ++i) f.pass(Film::kFrameMs), scene(r, now);
         else f.pass(350);
         scene(r, now);
         if (v) {
@@ -375,24 +389,26 @@ void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
 std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::string("FX ") + d.name + " " + d.params[fx::lane::MODEL].list[model]; }
 // RESONATOR's bottles, CRUSH's ground, AMP's iron, PHASER's bushes and STUTTER's petals are the lane's sound itself and glide to it picture by picture; the ground comes up whole with a hit
 bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser || d.id == core::unit::LaneStutter || d.id == core::unit::LaneResonator; }
-// ... and so do the knobs of BAD LINE's wharf, ICE's ship, LAMP's lens and CREASE's rock
-bool glidesTo(const fx::lane::EffectDesc& d) { return isTheSound(d) || d.id == core::unit::LaneBadLine || d.id == core::unit::LaneIce || d.id == core::unit::LaneLamp || d.id == core::unit::LaneCrease; }
+// ... and so do the knobs of BAD LINE's wharf, ICE's ship, LAMP's lens, CREASE's rock and SINGER's four
+bool glidesTo(const fx::lane::EffectDesc& d) { return isTheSound(d) || d.id == core::unit::LaneBadLine || d.id == core::unit::LaneIce || d.id == core::unit::LaneLamp || d.id == core::unit::LaneCrease || d.id == core::unit::LaneSinger; }
+float rings(const fx::lane::EffectDesc& d) { return isTheSound(d) || d.id == core::unit::LaneSinger ? Film::kNoteMs : Film::kDrumMs; }   // (it sings with a tune, not with a drum)
 int aliveSlot(const fx::lane::EffectDesc& d, int model) {
     Rig r;
     slotUp(r, d, model);
-    return moves(slotName(d, model).c_str(), r, 3, isTheSound(d) ? kMostFling : kMostSweep, glidesTo(d) ? [](int) {} : std::function<void(int)>{}, nullptr, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
+    return moves(slotName(d, model).c_str(), r, 3, isTheSound(d) ? kMostFling : kMostSweep, glidesTo(d) ? [](int) {} : std::function<void(int)>{}, nullptr, rings(d));
 }
 int walkSlot(const fx::lane::EffectDesc& d, int model, int knob) {
     const int at = d.pages[model][knob];
     if (at == fx::lane::kNoValue) return 0;
     const core::ParamDef& p = d.params[at];
     const bool list = p.show == core::Display::List;
+    const bool holds = d.id == core::unit::LaneSinger && p.name == std::string("HOLD");   // it is heard after a short sound, and soon
     return walkHeard(slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, 0, glidesTo(d),
                      [&](Rig& r, int v) {
                          slotUp(r, d, model);
                          r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v);
                          if (d.id == core::unit::LaneResonator && at == fx::lane::kOwn) r.sv.sweepNow = (float)v / (float)(p.hi - p.lo);   // the water stands where the strings play
-                     }, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
+                     }, holds ? 30.0f : rings(d), holds ? 3 : 12);
 }
 
 // ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a

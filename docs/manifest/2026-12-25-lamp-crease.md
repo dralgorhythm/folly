@@ -1,1 +1,0 @@
-| 2026-12-25 | #1612 | LAMP and CREASE are on for everybody. New goldens fx_lamp and fx_crease; the other FX pages count two effects more in their pickers. `docs/LEDGER.md`: screens FX lamp 210, FX crease 192 | K16's second build timed them; ten sounds on the card use them |
