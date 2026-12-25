@@ -84,7 +84,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
     struct Staged { const char* name; bool on; };
     static const Staged kStaged[] = {
         {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
-        {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS}, {"wharf", DBOY_BAD_LINE}, {"iceship", DBOY_ICE}, {"bow", DBOY_BOW},
+        {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS}, {"bow", DBOY_BOW},
         {"switchyard", DBOY_RIDE},
     };
     for (const Staged& p : kStaged)
@@ -534,6 +534,9 @@ inline const ScreenStateList& screenStates() {
         {"fx_phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }},
         {"fx_stutter", [](Rig& r) { r.holds(0, 0, core::unit::LaneStutter); r.key(Key::ModK); }},
         {"fx_resonator", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); r.sv.levelNow = 0.2f; r.key(Key::ModK); }},
+        {"fx_bad_line", [](Rig& r) { r.holds(0, 0, core::unit::LaneBadLine); r.key(Key::ModK); }},
+        {"fx_ice", [](Rig& r) { r.holds(0, 0, core::unit::LaneIce); r.key(Key::ModK); }},
+        {"fx_comb", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.pj->sounds[0].slots.rec[0].v[fx::lane::MODEL] = 2; r.key(Key::ModK); }},
         {"fx_choosing", [](Rig& r) { r.key(Key::ModK); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // an empty place, EFFECT turned once
         {"fx_preset", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(2, 1); }},
         {"fx_dark", [](Rig& r) { for (int l = 0; l < 2; ++l) r.holds(l + 1, 0, core::unit::LaneAmp); r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // no amp left

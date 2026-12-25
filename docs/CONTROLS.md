@@ -35,6 +35,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | PHASER | any | RATE · DEPTH · CENTRE · FEEDBACK | WIDTH · TONE · — · WET |
 | FX | STUTTER | any | SIZE · EVERY · LENGTH · SPEED | FADE · TONE · — · WET |
 | FX | RESONATOR | any | NOTE · CHORD · RING · TONE | WIDTH · — · LOW CUT · WET |
+| FX | BAD LINE | any | LOSS · REPEAT · PIECE · TOGETHER | SWIRL · TONE · LUCK · WET |
+| FX | ICE | any | DISTANCE · BEND · ECHO · SHORE | WIDTH · KEEP LOW · — · WET |
 | WHOLE MIX | EFFECT A | any | TIME · FEEDBACK · TONE · SPREAD | MOD · SMEAR · LOW CUT · DELAY 1 |
 | WHOLE MIX | EFFECT B | any | SIZE · DECAY · DAMP · PRE-DLY | MOD · DIFFUSION · LOW CUT · REVERB 1 |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |

@@ -111,7 +111,6 @@ void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
     scenes::windowSill(cv, views::backdropOf(core::unit::Sill + kCast), kPartHex[lane], heard.opened(), heard.dtMs(), s, f.moves);
 }
 
-#if DBOY_BAD_LINE
 void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kLoss = 2, kRepeat = 3, kPiece = 4, kTogether = 5, kSwirl = 6, kTone = 7, kLuck = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     constexpr int kBands = scenes::BadLine::kBands;
@@ -143,9 +142,7 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
     const Heard heard = hear(ui, f, 0x4900u, lane);
     scenes::wharf(cv, views::backdropOf(core::unit::Wharf + kCast), kPartHex[lane], heard, s, f.moves);
 }
-#endif
 
-#if DBOY_ICE
 void iceSea(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kDistance = 2, kBend = 3, kEcho = 4, kShore = 5, kWidthOf = 6, kKeepLow = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneIce);
@@ -162,7 +159,6 @@ void iceSea(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     const Heard heard = hear(ui, f, 0x4a00u, ui.part());
     scenes::iceShip(cv, views::backdropOf(core::unit::IceShip + kCast), kPartHex[ui.part()], heard.opened(), heard.dtMs(), s, f.moves);
 }
-#endif
 
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_DELAY, v); }
 void fjord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_REVERB, v); }
@@ -179,12 +175,8 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LanePhaser, core::unit::Lavender, phaserField},
     {core::unit::LaneStutter, core::unit::Orchard, stutterRecord},
     {core::unit::LaneResonator, core::unit::Sill, resonatorSill},
-#if DBOY_BAD_LINE
     {core::unit::LaneBadLine, core::unit::Wharf, badLineWharf},
-#endif
-#if DBOY_ICE
     {core::unit::LaneIce, core::unit::IceShip, iceSea},
-#endif
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().onShow();
