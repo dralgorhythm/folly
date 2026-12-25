@@ -1,6 +1,6 @@
-// The effects behind options (DBOY_BAD_LINE, DBOY_ICE, and CHORUS's COMB, DBOY_COMB) on their pages, all on: each has its place, every knob of it moves the place while the song plays
+// BAD LINE, ICE and CHORUS's COMB on their pages: each has its place, every knob of it moves the place while the song plays
 // and while it stands still, and what BAD LINE does to a band is seen, whether the sound says it or the page works it out.
-// test_effect_scenes.cpp picks at the places themselves. `staged_effects_test DIR` leaves a picture of each there.
+// test_effect_scenes.cpp picks at the places themselves. `effect_pages_test DIR` leaves a picture of each there.
 #include "ScreenStates.h"
 
 using namespace app;

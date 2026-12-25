@@ -32,7 +32,7 @@ static_assert(CLOUD == fx::kReverbModelCount - 1, "a kind of skyline for each re
 // ---- DELAY (tools/art/delay_lake.py): a lake at dusk that hands every hit back. The lighthouse is the hit, and a boat is an echo: always the same one again, each smaller and further out, and its sail lights up as it sounds. TIME is how far apart they sail,
 // FEEDBACK how many come, RETURN how large the first is. SPREAD pulls what the water mirrors out of line, and with PINGPONG every other one sails the other way in a
 // row of its own. TONE is the daylight: low, the lake lies dark and the boats go into the dusk, the far ones first; MOD sets water and boats rocking, HPF is the
-// mist that lies on the water. On our side the keeper holds up a lantern at every hit. MODEL is the boat: clean sails, TAPE an old one with a ribbed sail that pales with AGE, LORES one of coarser and coarser pixels.
+// mist that lies on the water. On our side the keeper holds up a lantern to a boat that sets out, now and then. MODEL is the boat: clean sails, TAPE an old one with a ribbed sail that pales with AGE, LORES one of coarser and coarser pixels.
 constexpr Figure kBoats[2][3] = {{{4, 4, 44, 52}, {4, 60, 28, 32}, {4, 96, 17, 19}}, {{54, 4, 44, 52}, {54, 60, 28, 32}, {54, 96, 17, 19}}}, kLight = {190, 1, 38, 65}, kGlowing = {243, 1, 17, 17};
 constexpr Figure kKeeper = {104, 72, 29, 51}, kLanding = {104, 125, 56, 17};
 constexpr struct { int8_t x, y; } kHeld[] = {{25, 38}, {25, 34}, {26, 31}, {26, 27}, {26, 24}, {26, 20}, {26, 16}};   // the keeper's lantern, low to high: one window beside the other
@@ -131,7 +131,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
         }
     }
     if (beam > 8) cv.fill(kLampX - 2 * kPx, kLampY - 2 * kPx, 4 * kPx, 4 * kPx, kWhite, beam * 3 / 2);   // the lamp itself
-    // the keeper, on the end of a landing. An old man takes his time: one slow act in three (Moves::slow) the lantern goes up, is held, and comes down
+    // the keeper, on the end of a landing. An old man takes his time: at one hit in many (every third slow act, Moves::slow) the lantern goes up, is held, and comes down; with nothing played it hangs low
     constexpr int kStandX = 14 * kPx, kStandY = 99 * kPx, kHolds = sizeof kHeld / sizeof *kHeld;
     constexpr float kRaised = 1000.0f, kLowers = 1500.0f;   // ms
     const float act = f.moves.slow.n % 3 == 1 ? (float)f.moves.slow.ms : (float)Moves::kSlowMs;
@@ -252,7 +252,6 @@ constexpr Figure kFishFig[] = {{8, 4, 14, 8}, {26, 4, 14, 8}}, kTurtle = {4, 22,
 //
 // COMB is sea grass where the shoals were, and as evenly set as its harmonics: `octaves` (NOTE and the key, over C) sets the blades apart, FEEDBACK is
 // how tall they stand, and under the middle every other one is gone, as the harmonic is. DEPTH bends them, RATE is how many bends run along the row.
-#if DBOY_COMB
 void combGrass(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, float octaves, int bed) {
     constexpr int kPx = scenes::kPx, kStep = 5 * kPx;
     const float apart = 45.0f * exp2f(0.7f * octaves), swum = (float)(f.moves.runMs % 6283u) * 0.002f, spring = 0.1f * scenes::Turn{f.turnMs, f.turnWay}.spring();   // (two waves before it wraps)
@@ -272,7 +271,6 @@ void combGrass(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc
             }
         }
 }
-#endif
 void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast, [[maybe_unused]] const float* comb = nullptr) {
     constexpr int kSurface = 102, kDry = 150, kFrom = 316, kSpan = kWidth - kFrom + 42, kFish = 9, kPx = scenes::kPx;
     constexpr float kTurn = 2.0f * scenes::kPi, kShownSec = 2.0f, kLatestMs = 45.0f;
@@ -292,10 +290,8 @@ void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t ac
         const int y = kDry + 60 + nearest(low + wave), bed = 408 - high;
         return y < bed ? y : bed;   // over the sand
     };
-#if DBOY_COMB
     if (comb) combGrass(cv, f, v, acc, *comb, 441 - high);
     else
-#endif
     {
     const int swum = (int)(f.moves.runMs / 14 % (uint32_t)kSpan);
     const uint32_t tones[2] = {acc, 0xf0d8a8};   // count-ok: left, right
@@ -401,12 +397,10 @@ void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, 
         v[4] = 127; v[5] = 38;   // count-ok: WIDTH and MOD, the shared one's as it is chosen: a lane's has neither
         reverbFjord(cv, f, v, lane, *cast, 1.0f + 3.0f * fmaxf((float)own[0] * 0.001f - 0.35f, 0.0f));   // (past the preset's WET the shores are all out of the mist: from there on a hit lights them more)
     } else {
-#if DBOY_COMB
         constexpr int kOwnModel = 1, kOwnNote = 9, kComb = 2;   // count-ok: places in the same list, and one in its MODELs
         const float octaves = (float)(own[kOwnNote] + 10 * ui.project().key) / 120.0f;   // count-ok: tenths of a semitone
         if (own[kOwnModel] == kComb) return chorusReef(cv, f, v, lane, *cast, &octaves);
         v[3] = (int16_t)abs(v[3]);   // (turned over, the shadows are as plain)
-#endif
         chorusReef(cv, f, v, lane, *cast);
     }
 }

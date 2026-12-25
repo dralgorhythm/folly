@@ -133,6 +133,7 @@ int wrapLines(const Font& f, int w, const char* s);   // how many lines wrapText
 int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxLines, const char* s, uint32_t c, Align a);
 int textTopFromBaseline(const Font& f, int baseline);
 void caption(Canvas& cv, const char* s);
+void whose(Canvas& cv, const Ui& ui, const char* more = "");   // top left, on every page of the sound: whose it is, and where in the sound
 void footer(Canvas& cv, const char* s);
 
 // the pages, a file each

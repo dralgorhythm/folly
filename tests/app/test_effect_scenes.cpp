@@ -37,9 +37,9 @@ struct Place {
     size_t used = 0;
     bool alone = false;   // its scene keeps things of its own where Heard does
     bool hat = false;   // what plays is quiet and all of it high, as a hat is, and not a loud wide note
-    Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d, bool staged = false) : draw(std::move(d)), key(k) {
+    Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d) : draw(std::move(d)), key(k) {
         const std::string here = __FILE__;
-        std::ifstream in(here.substr(0, here.rfind('/')) + (staged ? "/../../content/art/" : "/../board/backdrops/") + name + ".nbd", std::ios::binary);
+        std::ifstream in(here.substr(0, here.rfind('/')) + "/../board/backdrops/" + name + ".nbd", std::ios::binary);
         file.assign(std::istreambuf_iterator<char>(in), {});
         CHECK(Backdrop::parse(file.data(), file.size(), still), "%s: the picture is there", name);
         moves.runMs = 1000;
@@ -314,8 +314,8 @@ int main() {
     }
     {
         scenes::BadLine b;
-        const Place cast("wharf_cast", 0, nullptr, true);
-        Place p("wharf", 9, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::wharf(cv, &cast.still, 0xd8a83c, h, b, m); }, true);
+        const Place cast("wharf_cast", 0, nullptr);
+        Place p("wharf", 9, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::wharf(cv, &cast.still, 0xd8a83c, h, b, m); });
         b.stuck[4] = 1.0f;
         turnAll(p, {{"LOSS", &b.loss, 0.0f, 1.0f}, {"REPEAT", &b.repeat, 0.0f, 1.0f}, {"PIECE", &b.piece, 0.0f, 1.0f}, {"TOGETHER", &b.together, 0.0f, 1.0f}, {"SWIRL", &b.swirl, 0.0f, 1.0f},
                     {"BAD LINE-TONE", &b.tone, 0.0f, 1.0f}, {"BAD LINE-WET", &b.wet, 0.0f, 1.0f}});
@@ -339,8 +339,8 @@ int main() {
     {
         scenes::Ice c;
         c.echo = 0.5f;
-        const Place cast("iceship_cast", 0, nullptr, true);
-        Place p("iceship", 10, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::iceShip(cv, &cast.still, 0xd85c70, h.opened(), h.dtMs(), c, m); }, true);
+        const Place cast("iceship_cast", 0, nullptr);
+        Place p("iceship", 10, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::iceShip(cv, &cast.still, 0xd85c70, h.opened(), h.dtMs(), c, m); });
         turnAll(p, {{"DISTANCE", &c.far, 0.0f, 1.0f}, {"BEND", &c.bend, 0.0f, 1.0f}, {"ECHO", &c.echo, 0.0f, 1.0f}, {"SHORE", &c.shore, 0.0f, 1.0f}, {"ICE-WIDTH", &c.width, 0.0f, 1.0f},
                     {"KEEP LOW", &c.keepLow, 0.0f, 1.0f}, {"ICE-WET", &c.wet, 0.0f, 1.0f}});
         CHECK(p.used < 24u * 1024u, "ICE leaves the page's own things %zu B of the list", sizeof arena - p.used);

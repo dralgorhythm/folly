@@ -87,7 +87,7 @@ const std::vector<View>& budgetViews() {
         {"SONG roll", [](Rig& r) {
             makeDemo(*r.pj);
             for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, i);
-            r.key(Key::Glob); r.key(Key::Right);   // (the double ring opens on TABLE)
+            r.key(Key::Glob); r.key(Key::Right);   // (DECK's key opens on TABLE)
         }, nullptr},
         // SOUNDS: a sound on trial rings with each note; and a hand that turns BRIGHT four clicks a second, back and forth, with the trail behind it
         {"SOUNDS trial", [](Rig& r) { r.key(Key::PartK); r.ui->turn(6, 1); r.sv.now += 400; r.ui->tick(); }, nullptr},
@@ -107,7 +107,7 @@ const std::vector<View>& budgetViews() {
         }, nullptr},
         // MIX's own pages, a hand on each while the lane plays
         {"MIX filter", [](Rig& r) { r.mixPage(MixPages::Filter); r.ui->turn(0, -40); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(0, f / 40 % 2 ? 1 : -1); }},
-        {"MIX eq", [](Rig& r) { r.mixPage(MixPages::Eq); }, [](Rig& r, int f) { mixThenQuiet(r, f); if (f % 8 == 0) r.ui->turn(4 + f / 80 % 3, f / 40 % 2 ? 1 : -1); }},
+        {"MIX eq", [](Rig& r) { r.mixPage(MixPages::Eq); }, [](Rig& r, int f) { mixThenQuiet(r, f); if (f % 8 == 0) r.ui->turn(f / 80 % 3, f / 40 % 2 ? 1 : -1); }},
         {"MIX comp", [](Rig& r) { r.mixPage(MixPages::Comp); r.ui->turn(7, 100); r.ui->turn(0, -40); }, loudThenQuiet},
         {"MIX pump page", [](Rig& r) { for (int i = 1; i < kSounds; ++i) r.sound(i).colour[engines::colour::DUCK] = 600; r.ui->layerDown(3); r.ui->layerUp(3); r.mixPage(MixPages::Pump); }, loudThenQuiet},
         {"MIX delay", [](Rig& r) { r.mixPage(MixPages::SendA); r.ui->turn(1, 60); }, nullptr},
@@ -121,6 +121,9 @@ const std::vector<View>& budgetViews() {
         {"FX phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }, nullptr},
         {"FX stutter", [](Rig& r) { r.holds(0, 0, core::unit::LaneStutter); r.key(Key::ModK); }, nullptr},
         {"FX resonator", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.levelNow = 0.3f * expf(-(float)(f % 15) * 33.0f / 150.0f); }},
+        {"FX bad line", [](Rig& r) { r.holds(0, 0, core::unit::LaneBadLine); r.key(Key::ModK); }, nullptr},
+        {"FX ice", [](Rig& r) { r.holds(0, 0, core::unit::LaneIce); r.key(Key::ModK); }, nullptr},
+        {"FX comb", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.pj->sounds[0].slots.rec[0].v[fx::lane::MODEL] = 2; r.key(Key::ModK); }, nullptr},
         {"FX empty", [](Rig& r) { r.key(Key::ModK); }, nullptr},
         // HARMONY: eight ninth chords a bar each, so a bar line moves the panel, the pad and the keys at once
         {"HARMONY keys", [](Rig& r) {

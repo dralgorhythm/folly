@@ -19,10 +19,12 @@ fxreverb_cast 66632e3b
 grain a08d29ac
 grain_cast 60904708
 house a30cec46
+iceship 5d15270a
+iceship_cast b4ddf653
 lavender 4b29f032
 lavender_cast a852ef1b
 loom d9a29fec
-loom_cast 0e39c72c
+loom_cast 25e97440
 metal 03c7b447
 metal_cast f84b0bad
 modal 4a46dd38
@@ -39,7 +41,7 @@ ricehill 564babe0
 ringing 029153ce
 sampler 0c0d4ae3
 sampler_cast d7770cc7
-sandpile d6e869d9
+sandpile 96879079
 sill d35f059a
 sill_cast c8397f22
 string 4130d131
@@ -53,3 +55,5 @@ transport 73bb0678
 transport_cast 445380fc
 television 3a6b10bc
 television_cast 7cf67e0d
+wharf 323d03bd
+wharf_cast 49f004b7

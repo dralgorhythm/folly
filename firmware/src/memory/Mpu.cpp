@@ -40,6 +40,10 @@ namespace memory {
 
 void mpuConfigure() {
     HAL_MPU_Disable();
+#ifdef DBOY_SOUND_IN_SRAM
+    RCC->AHB2ENR |= RCC_AHB2ENR_D2SRAM1EN | RCC_AHB2ENR_D2SRAM2EN;   // off after reset (RM0468); SRAM4's is on
+    (void)RCC->AHB2ENR;   // (read back: the clock is on before the first access)
+#endif
 
     // 0. Background: no access, execute-never over 0x60000000-0xDFFFFFFF (FMC NOR/PSRAM banks, OCTOSPI, the unpopulated FMC
     //    space). The Cortex-M7 may speculatively read Normal memory, and a PLD can line-fill a faulting address (ES0491 2.1.1);
@@ -99,6 +103,12 @@ void mpuSealPacked() {
     constexpr uint32_t region = 2u << sizeField(kPackedBytes), heaps = region - kPackedBytes, end = kSdram + kSdramBytes;
     static_assert(heaps % (region / 8) == 0 && end % region == 0, "PACKED_BYTES (firmware/CMakeLists.txt): 4 to 8 eighths of a power of two");
     cleanBeforeDma((const void*)(end - kPackedBytes), kPackedBytes);
+#ifdef DBOY_SOUND_IN_SRAM
+    // Code lies there now (memory/Packed.cpp). It was written while neither was cached, so nothing of it waits in the D-cache. The first 2 KB of SRAM4 stay region 2's.
+    __DSB();
+    setRegion(6, 0x30000000, 32 * 1024, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false);
+    setRegion(8, 0x38000000, 16 * 1024, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, 1);
+#endif
     setRegion(7, end - region, region, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, (1u << heaps / (region / 8)) - 1);   // (not execute-never: code runs from it)
     SCB_InvalidateICache();   // (with its own barriers)
 }

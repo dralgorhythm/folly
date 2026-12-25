@@ -1,10 +1,13 @@
 #include "board/SessionParts.h"
 
+#include <stdio.h>
+
 #include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/Theory.h"
 #include "app/SongKnobs.h"
 #include "core/capacity/Hand.h"
+#include "engines/Bow.h"
 #include "engines/ColourParams.h"
 #include "engines/Grain.h"
 #include "engines/Modal.h"
@@ -55,10 +58,11 @@ void playAgain(Panel& p, int) { tap(p.ui, app::Key::Stop); tap(p.ui, app::Key::P
 // ---- moves, on the full mix
 constexpr int kSweep = 60;   // detents one way, then back
 void sweep(Panel& p, int knob, int n) { p.ui.turn(knob, (n / kSweep) % 2 ? -1 : 1); }
-template <int Model> void reverbSize(Panel& p) {   // MIX, send B's page: SIZE is its first knob
+template <int Model> void reverbSize(Panel& p) {   // EFFECT B's page: SIZE is its first knob
     app::setFxModel(p.pj.fx, app::FX_REVERB, Model);
-    page(p, app::Key::Mixer);
-    for (int i = 0; i < app::MixPages::SendB; ++i) tap(p.ui, app::Key::Right);
+    tap(p.ui, app::Key::Lane);
+    shiftTap(p.ui, app::Key::ModK);
+    tap(p.ui, app::Key::Right);
     play(p);
 }
 void sweepFirst(Panel& p, int n) { sweep(p, 0, n); }
@@ -222,15 +226,15 @@ constexpr SlotLoad kSlotLoads[] = {
     {"PHASER", 1, 0, {core::unit::LanePhaser}},
     {"STUTTER", 1, 0, {core::unit::LaneStutter}},
     {"RESONATOR", 1, 0, {core::unit::LaneResonator}},
-#if DBOY_BAD_LINE
     {"BAD LINE", 1, 0, {core::unit::LaneBadLine}},
-#endif
-#if DBOY_ICE
     {"ICE", 1, 0, {core::unit::LaneIce}},
+#if DBOY_LAMP
+    {"LAMP", 1, 0, {core::unit::LaneLamp}},
 #endif
-#if DBOY_COMB
+#if DBOY_CREASE
+    {"CREASE", 1, 0, {core::unit::LaneCrease}},
+#endif
     {"CHORUS COMB", 1, 2, {core::unit::LaneChorus}},
-#endif
     {"CRUSH DELAY ROOM", 1, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
     {"CRUSH DELAY ROOM, 2 LANES", 2, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
     {"CRUSH DELAY ROOM, 3 LANES", 3, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
@@ -388,8 +392,12 @@ void allOn(Panel& p, core::UnitId id, const char* preset) {
 #define DBOY_ALL_ON(name, id) {"SYNTHS ON " name, 15, [](Panel& p) { allOn(p, id, name); }}
 void excitePage(Panel& p) { laneTap(p.ui, 4); page(p, app::Key::Flt1); play(p); }   // count-ok: a synth lane, on its engine's first page
 void drive(Panel& p, int n) { for (int k = 1; k <= 2; ++k) p.ui.turn(k, (n / kSweep) % 2 ? -3 : 3); }   // count-ok: PRESS and PLACE, HAND's neighbours
+void fromSilence(Panel& p) {   // CELLO let go at once, so every note starts from silence: a BOW note's dearest block, on seven lanes together (#1612)
+    allOn(p, core::unit::Bow, "CELLO");
+    for (app::Sound& s : p.pj.sounds) if (s.engine == core::unit::Bow) s.params[engines::bow::RELEASE] = 5;
+}
 constexpr Part kNewEngine[] = {DBOY_ALL_ON("PIPE", core::unit::String), DBOY_ALL_ON("CELLO", core::unit::Bow), {"CELLO, PRESS AND PLACE", 15, excitePage, drive, 20},
-                               DBOY_ALL_ON("REED", core::unit::Bow), DBOY_ALL_ON("FLUTE", core::unit::Bow),
+                               DBOY_ALL_ON("REED", core::unit::Bow), DBOY_ALL_ON("FLUTE", core::unit::Bow), {"CELLO FROM SILENCE", 15, fromSilence},
                                {"FERRY REEL", kSongSecs, [](Panel& p) { song(p, "FERRY REEL"); }, fillHalf, 1000}};   // its Starter, every lane on (a build without it plays the demo)
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
@@ -474,12 +482,30 @@ fx::lane::Settings slotLoad(int part, int lane) {
     return s;
 }
 
-int PartTour::count(Kind k) { return kLists[k].n; }
-const char* PartTour::name() const { return at_ < 0 || done() ? "" : kLists[kind_].part[at_].name; }
+int PartTour::count(Kind k) { return k == Random ? kRandomParts : kLists[k].n; }
+const char* PartTour::name() const { return at_ < 0 || done() ? "" : kind_ == Random ? name_ : kLists[kind_].part[at_].name; }
+
+bool PartTour::random(app::Ui& ui, app::Transport& tp, uint32_t now) {
+    if (ended_) {
+        ended_ = false;
+        if (++at_ >= kRandomParts) return false;
+        snprintf(name_, sizeof(name_), "HANDS %d", first_ + at_);
+        hands_ = RandomHands((uint32_t)(first_ + at_));
+        started_ = true;
+        from_ = now;
+        steps_ = 0;
+        return false;
+    }
+    if (now - from_ >= (uint32_t)steps_ * RandomHands::kEveryMs) { ++steps_; hands_.step(ui, tp); }
+    ended_ = now - from_ >= kRandomSecs * 1000u;
+    if (ended_) hands_.letGo(ui);
+    return ended_;
+}
 
 bool PartTour::step(app::Ui& ui, app::Project& pj, app::Transport& tp, uint32_t now) {
     started_ = false;
     if (done()) return false;
+    if (kind_ == Random) return random(ui, tp, now);
     Panel p{ui, pj, tp};
     if (ended_) {
         ended_ = false;

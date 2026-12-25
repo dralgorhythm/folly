@@ -7,7 +7,7 @@ namespace app {
 
 // The page on show has a level above its knobs: which effect, which World
 bool Ui::levelAbove() const {
-    return !(ps.lockOn && ps.mode != Mode::World) && (ps.mode == Mode::World || ps.mode == Mode::Fx || (ps.mode == Mode::Mixer && mixPages().page() != MixPages::Theatre && mixPages().models()));
+    return !(ps.lockOn && ps.mode != Mode::World) && (ps.mode == Mode::World || ps.mode == Mode::Fx || (ps.mode == Mode::Mixer && mixPages().beside() && mixPages().models()));
 }
 bool Ui::levelOpen() const { return ps.mode == Mode::World ? worldMode_.choosing() : ps.mode == Mode::Fx ? slotPages_.choosing() : mixPages().choosing(); }
 void Ui::openLevel(bool on) {
@@ -16,7 +16,7 @@ void Ui::openLevel(bool on) {
     else mixerMode_.level(on);
     dirty();
 }
-int Ui::levelPage() const { return (int)ps.mode << 8 | face(); }
+int Ui::levelPage() const { return (int)ps.mode << 8 | spot().face; }
 
 // The knob key down: the level above is there at once, and nobody waits to see whether it was a tap.
 void Ui::knobKeyDown() {
@@ -148,7 +148,8 @@ void Ui::keysTick() {
 // ---- a page as it was, and back to it
 Ui::Spot Ui::spot() const {
     Spot s;
-    s.mode = ps.mode; s.page = ps.page; s.face = face(); s.sel = ps.sel;
+    s.mode = ps.mode; s.page = ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind
+    s.sel = ps.sel;
     s.lock = ps.lockOn; s.lockPat = ps.lockPat; s.lockIdx = ps.lockIdx;
     return s;
 }
@@ -161,7 +162,7 @@ void Ui::goTo(const Spot& s) {
     setMode(m, s.page);
     if (m == Mode::Step) stepMode_.setFace(s.face);
     else if (m == Mode::Fx) slotPages_.setPlace(s.face);
-    else if (m == Mode::Mixer) mixerMode_.setFace(s.face);
+    else if (m == Mode::Mixer) mixerMode_.open(s.face);
     else if (m == Mode::Info) harmonyMode_.setFace(s.face);
     else if (m == Mode::Source) sourceMode_.setFace(s.face);
     else if (m == Mode::Movers) moversMode_.setFace(s.face);
@@ -179,9 +180,10 @@ bool Ui::borrowKeyDown(Key k) {
     const ViewRow* v = viewOfKey(k);
     if (!v || (v->place != Place::Mix && v->place != Place::World && v->place != Place::Source && v->place != Place::Step && v->place != Place::Excite && v->place != Place::Body && v->place != Place::Colour)) return false;
     const Spot under = spot(), back = holds_.back;
-    const Place was = place();
+    const int was = spotShown();
     pressKey(k);
-    if (was == v->place || place() != v->place) return true;
+    if (was == spotShown() || keyPlace() != v->place) return true;   // (it said why not)
+    holds_.lent = spotShown();
     holds_.borrow = k;
     holds_.borrowUsed = false;
     holds_.borrowAt = clock_.nowMs();
@@ -193,7 +195,7 @@ void Ui::borrowKeyUp(Key k) {
     if (k != holds_.borrow) return;
     holds_.borrow = Key::Count;
     const ViewRow* v = viewOfKey(k);
-    if (!holds_.borrowUsed || !v || place() != v->place) return;   // (another page was opened from it)
+    if (!holds_.borrowUsed || !v || spotShown() != holds_.lent) return;   // (another page was opened from it)
     const uint32_t now = clock_.nowMs();
     holds_.spent = now - turnAt_ < feel::kSpentMs ? turnEnc_ : (int8_t)-1;
     holds_.spentAt = now;

@@ -150,7 +150,7 @@ class Reader : public Rig {
     void face(int n) { for (int i = 0; i < kFacesPerKey && ui->face() != n; ++i) press("FACE ON"); is(ui->face() == n, "FACE ON gets to face " + std::to_string(n)); }
 
    private:
-    app::keymap::Where here() { return app::keymap::whereAt(ui->place(), ui->face()); }
+    app::keymap::Where here() { return app::keymap::whereAt(ui->place(), ui->mapFace()); }
     void touched(Key k) {   // which gestures of the panel map this press is
         using namespace app::keymap;
         const Where at = here();
@@ -206,6 +206,8 @@ void readPanel() {
         r.press(page); r.is(r.home(), std::string(page) + " again goes home");
         r.press(page); r.press("HOME"); r.is(r.home(), "HOME does too");
     }
+    r.at("the same place for the **whole mix**");
+    for (const char* page : {"COLOUR", "FX", "MIX"}) { r.with("SHIFT", page); r.is(r.ui->wholeMix(), std::string(page) + " in gold"); r.press(page); r.is(!r.ui->wholeMix(), "and the lane's"); r.press("HOME"); }
     r.press("COLOUR"); r.press("MOD"); r.press("MOD"); r.is(r.ui->place() == Place::Colour, "the same key again: the page before it"); r.press("HOME");
     r.at("Only need a page for a moment?");
     for (const char* page : {"MIX", "WORLD", "SOURCE", "STEP", "EXCITE", "BODY", "COLOUR"}) {
@@ -220,9 +222,8 @@ void readPanel() {
     r.press("FACE BACK"); r.is(r.ui->face() == 0, "and back");
     r.press("STEP"); r.press("FACE ON"); r.is(r.ui->stepPage() == 1 && !r.ui->face(), "on STEP they go along its steps"); r.press("FACE BACK");
     r.press("PROJECTS"); r.is(r.ui->faces() == 1, "PROJECTS has one");
-    r.press("FACE ON"); r.is(r.ui->sel() == 1, "so it is the lane there");
-    r.press("FACE BACK"); r.is(r.ui->sel() == 0, "and back");
-    r.at("change the lane, or move through a list");
+    r.press("FACE ON"); r.is(r.ui->sel() == 0 && r.ui->place() == Place::Memory && has(toast(r), "ONE PAGE"), "and says so");
+    r.at("change the lane and stay on the page, or move through a list");
     r.press("HOME");
     r.press("LANE DOWN"); r.is(r.ui->sel() == 1, "the lane below");
     r.press("LANE UP"); r.is(r.ui->sel() == 0, "the lane above");
@@ -247,8 +248,8 @@ void readPanel() {
     r.press("MIX"); r.hold("KNOBS"); r.wait(1500); r.is(r.knob("WIDTH"), "but on MIX, a second job for the knobs"); r.letGo("KNOBS");
     r.press("WORLD"); r.hold("KNOBS"); r.is(r.knob("WORLD"), "on WORLD, which world"); r.letGo("KNOBS");
     r.press("FX"); r.hold("KNOBS"); r.is(r.knob("EFFECT"), "on FX, which effect"); r.letGo("KNOBS");
-    r.press("MIX"); while (r.ui->face() != MixPages::SendA) r.press("FACE ON");
-    r.press("KNOBS"); r.is(r.knob("MODEL"), "beside the stage, which model, and a tap leaves it up"); r.press("KNOBS"); r.is(!r.knob("MODEL"), "until it is tapped again");
+    r.with("SHIFT", "FX");
+    r.press("KNOBS"); r.is(r.knob("MODEL"), "on a gold effect, which model, and a tap leaves it up"); r.press("KNOBS"); r.is(!r.knob("MODEL"), "until it is tapped again");
     r.hold("KNOBS"); r.is(r.knob("MODEL"), "held"); r.wait(600); r.letGo("KNOBS"); r.is(!r.knob("MODEL"), "it closes when you let go");
     r.press("HOME");
     r.at("To put a knob of a sound");
@@ -858,6 +859,8 @@ void readColour() {
     r.press("COLOUR"); r.is(r.ui->place() == Place::Colour, "its page");
     r.at("How loud the lane is");
     r.press("MIX"); r.is(r.knob("LEVEL") && r.knob("PAN") && r.knob("DELAY") && r.knob("REVERB"), "all four on it");
+    r.at("for the filter, the drive and the grit of the whole mix");
+    r.with("SHIFT", "COLOUR"); r.is(r.ui->wholeMix() && r.knob("FILTER") && r.knob("DRIVE") && r.knob("BITS"), "in gold");
 }
 
 void readMovers() {
@@ -895,6 +898,8 @@ void readMix() {
     r.at("is a paper theatre");
     r.press("MIX"); r.sounded(); r.lane(2); r.is(r.ui->sel() == 1 && r.sounded() == 1, "a lane key picks its lane, and you hear it while nothing plays");
     r.at("the stage turns gold");
+    r.press("FACE ON"); r.is(r.ui->mixPages().page() == MixPages::LaneEq && r.knob("MID"), "the lane's EQ");
+    r.with("SHIFT", "MIX"); r.is(r.ui->wholeMix() && r.knob("WIDTH"), "gold"); r.press("MIX"); r.is(!r.ui->wholeMix(), "the lane again");
     r.is(r.knob("PAN"), "the lane's"); r.hold("KNOBS"); r.is(r.knob("WIDTH") && !r.knob("PAN"), "everything's"); r.letGo("KNOBS"); r.is(r.knob("PAN"), "and the lane's again");
     r.at("hold their lane keys and turn a knob");
     const Sound a = r.sound(0), b = r.sound(2);
@@ -914,15 +919,22 @@ void readMix() {
     r.at("The last thing before the sockets is a limiter");
     const int main = r.pj->master;
     r.hold("KNOBS"); r.turn("MAIN", -5); r.letGo("KNOBS"); r.wait(400); r.is(r.pj->master < main, "MAIN down");
-    r.at("goes on from the stage to a page for each effect");
-    for (const int page : {MixPages::Filter, MixPages::Eq, MixPages::Comp, MixPages::Pump, MixPages::SendA}) { r.press("FACE ON"); r.is(r.ui->face() == page, "page " + std::to_string(page)); }
+    r.at("then {{key:FACE ON}} goes round its pages");
+    r.with("SHIFT", "MIX"); for (const int page : {MixPages::Whole, MixPages::Eq, MixPages::Comp, MixPages::Pump}) { r.is(r.ui->mixPages().page() == page, "page " + std::to_string(page)); r.press("FACE ON"); }
+    r.is(r.ui->face() == 0, "and round again");
+    r.at("the filter.");
+    r.with("SHIFT", "COLOUR"); r.is(r.ui->mixPages().page() == MixPages::Filter, "its page");
+    r.at("the two that every lane shares");
+    r.with("SHIFT", "FX"); r.is(r.ui->mixPages().page() == MixPages::SendA, "effect A"); r.press("FACE ON"); r.is(r.ui->mixPages().page() == MixPages::SendB, "effect B"); r.press("FACE BACK");
     const auto send = [&](int lane) { return r.sound(lane).colour[engines::colour::DELAY]; };
     const int one = send(0), three = send(2);
     r.laneDown(1); r.laneDown(3); r.turn("DELAY 3", 4); r.laneUp(1); r.laneUp(3);
     r.is(send(0) > one && send(2) > three, "the last knob turns the lanes held");
+    r.at("the stage in gold");
+    r.with("SHIFT", "MIX"); r.is(r.ui->mixPages().page() == MixPages::Whole, "the stage"); r.with("SHIFT", "FX");
     r.at("opens the page of the gold knob you turned last");
-    r.press("HOME"); r.press("MIX"); r.hold("KNOBS"); r.turn("COMP", 3); r.letGo("KNOBS"); r.wait(400); r.with("SHIFT", "OK"); r.is(r.ui->face() == MixPages::Comp, "COMP's");
-    r.face(MixPages::SendA);
+    r.press("HOME"); r.with("SHIFT", "MIX"); r.turn("COMP", 3); r.wait(400); r.with("SHIFT", "OK"); r.is(r.ui->mixPages().page() == MixPages::Comp, "COMP's");
+    r.with("SHIFT", "FX");
     r.at("takes you a level up");
     r.press("KNOBS"); r.turn("MODEL", 1); r.is(r.pj->fx.delay[kFxModel] == 1, "another model"); r.press("OK");
     r.at("switches it off while this Ground plays");
@@ -930,10 +942,10 @@ void readMix() {
     r.at("puts the page back as it was in a new song");
     r.turn("FEEDBACK", 9); r.press("CLEAR");
     r.is(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) && r.pj->fx.delay[kFxModel] == 1 && send(0) > one, "but for its model and what the lanes send");
-    r.press("FACE ON"); r.is(r.ui->face() == MixPages::SendB, "effect B");
+    r.press("FACE ON"); r.is(r.ui->mixPages().page() == MixPages::SendB, "effect B");
     r.press("FACE ON"); r.is(r.ui->face() == 0, "and round again");
     r.at("makes room for the kick");
-    r.press("FACE ON"); r.press("FACE ON"); r.press("FACE ON"); r.press("FACE ON"); r.is(r.ui->face() == MixPages::Pump, "PUMP");
+    r.with("SHIFT", "MIX"); r.press("FACE BACK"); r.is(r.ui->mixPages().page() == MixPages::Pump, "PUMP");
     const auto pump = [&](int lane) { return r.sound(lane).colour[engines::colour::DUCK]; };
     const int far = pump(2);
     r.lane(3); r.turn("PUMP", 9); r.is(pump(2) > far, "lane 3 goes further down");
@@ -942,8 +954,8 @@ void readMix() {
 
 void readFx() {
     Reader r("fx");
-    r.at("is one lane");
-    r.press("MIX"); r.is(r.ui->mode() == Mode::Mixer, "everything"); r.press("FX"); r.is(r.ui->mode() == Mode::Fx, "one lane"); r.press("FX");
+    r.at("is the two that all the lanes share, in gold");
+    r.with("SHIFT", "FX"); r.is(r.ui->wholeMix(), "everything"); r.press("FX"); r.is(r.ui->mode() == Mode::Fx, "one lane"); r.press("FX");
     r.at("opens them, a page for each place");
     r.press("FX"); r.is(r.ui->mode() == Mode::Fx && r.ui->face() == 0, "the first place");
     r.press("FACE ON"); r.is(r.ui->face() == 1, "the next one"); r.press("FACE BACK"); r.is(r.ui->face() == 0, "and back");
@@ -973,14 +985,14 @@ void readFx() {
     r.lane(2); r.lane(2); r.is(r.ui->thrown(0) == 2, "again in the same hold, and it stays"); r.lane(2);
     r.hold("SHIFT"); r.laneDown(3); r.is(r.ui->thrown(1) == 4, "with SHIFT into B"); r.laneUp(3); r.letGo("SHIFT"); r.letGo("FX");
     r.at("In the middle it does nothing");
-    r.press("MIX"); r.hold("KNOBS"); r.turn("FILTER", 20); r.is(r.says("FILTER") != "OFF", "to the right"); r.turnTo("FILTER", "OFF", -1); r.letGo("KNOBS"); r.wait(1000);
-    r.press("FACE ON"); r.press("KNOBS");
+    r.with("SHIFT", "COLOUR"); r.turn("FILTER", 20); r.is(r.says("FILTER") != "OFF", "to the right"); r.turnTo("FILTER", "OFF", -1); r.wait(1000);
+    r.press("KNOBS");
     for (const char* s : {"REPEAT", "TAPE", "FILTER"}) r.turnTo("MODEL", s, s[0] == 'F' ? -1 : 1);
-    r.press("KNOBS"); r.press("FACE BACK");
+    r.press("KNOBS");
     r.at("With {{key:TEMP}} held, letting go does that for you");
-    r.hold("TEMP"); r.hold("KNOBS"); r.turn("FILTER", 20); r.is(r.says("FILTER") != "OFF", "away"); r.letGo("TEMP"); r.wait(200); r.is(r.says("FILTER") == "OFF", "and home"); r.letGo("KNOBS"); r.wait(1000);
+    r.hold("TEMP"); r.turn("FILTER", 20); r.is(r.says("FILTER") != "OFF", "away"); r.letGo("TEMP"); r.wait(200); r.is(r.says("FILTER") == "OFF", "and home"); r.wait(1000);
     r.at("there picks what each one is");
-    while (r.ui->face() != MixPages::SendA) r.press("FACE ON");
+    r.with("SHIFT", "FX");
     r.press("KNOBS"); r.turnTo("MODEL", "CHORUS"); r.is(r.pj->fx.slots[0] == SLOT_CHORUS, "the chorus in A");
 }
 

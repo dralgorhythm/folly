@@ -40,7 +40,7 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^vtable for board::(BoardServices|CardExport)$|^_GLOBAL__sub_I__ZN5board10CardExport", "the panel's services: nothing in audio/, engines/, fx/, worlds/, app/Sequencer or app/Performers names them. (The hold itself stays in flash: check(). The constructor only notes how CardExport would be taken down, which nothing does)"),
     (r"^board::Card::(indexSamples|loadPhrases)\(", "how qsort compares two: called back before it returns"),
     (r"^(app::Temp::Edit )?app::(KnobHand|Temp|Ui)::\w+[(<]|^app::(buildFactorySamples|folderFingerprint|presetsOpen)\(", "called back before the function that hands it on returns"),
-    (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Hands|Mirror|Moves|NewEngine|NewFx|NewPages|NewWorld|Retune|Reverbs|SlotList|Songs|Twelve|Vending)$", "what a card's run turns on the panel (board/SessionParts.cpp): the main loop"),
+    (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Hands|Mirror|Moves|NewEngine|NewFx|NewPages|NewWorld|Retune|Reverbs|SlotList|Songs|Twelve|Vending)$|^board::RandomHands::kGestures$", "what a card's run turns on the panel (board/SessionParts.cpp, board/RandomHands.cpp): the main loop"),
 ]
 EMPTY = r"^\w+f$"   # who may hold an empty text: the C library's nanf("")
 
@@ -52,7 +52,7 @@ def symbols(elf):
 def content(elf):
     """What is unpacked, as the linker made it: from _siitcm on the code for ITCM and the tables for RAM_D1, then .packed."""
     with tempfile.NamedTemporaryFile() as f:
-        subprocess.run([os.environ.get("OBJCOPY", "arm-none-eabi-objcopy"), "-O", "binary", "-j", ".itcm", "-j", ".tables", "-j", ".packed", elf, f.name], check=True)
+        subprocess.run([os.environ.get("OBJCOPY", "arm-none-eabi-objcopy"), "-O", "binary", "-j", ".itcm", "-j", ".tables", "-j", ".d2code", "-j", ".d3code", "-j", ".packed", elf, f.name], check=True)
         return open(f.name, "rb").read()
 
 
@@ -72,12 +72,15 @@ def pack(elf):
         sys.exit("FAIL the image with its packed part is larger than the flash")
 
 
+COPIED = ("_sitcm", "_eitcm"), ("_stables", "_etables"), ("_sd2code", "_ed2code"), ("_sd3code", "_ed3code")   # what memory::unpack() copies on from SDRAM, in its order
+
+
 def itcm_early(elf):
     """[the way to a function in ITCM, which is empty until the unpacking has copied it there, from what can run before that; or to one that
     starts a transfer whose callback runs from ITCM]"""
     image, at = stack_check.Image(elf), symbols(elf)
     image.link()
-    itcm = lambda a: at["_sitcm"] <= a < at["_eitcm"]
+    itcm = lambda a: any(at[s] <= a < at[e] for s, e in COPIED if e != "_etables")
 
     def runs_itcm(f):
         seen, todo = {f}, [f]
@@ -163,7 +166,7 @@ def reached(elf):
     held = tables(elf)
     fast = {a: n for n, a in at.items() if at["_stables"] <= a < at["_etables"] and n != "_stables"}
     found, seen = set(), set()
-    todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], at["_stables"], at["_etables"]))]   # (where it writes to)
+    todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], *(at[s] for ends in COPIED for s in ends)))]   # (where it writes to)
     found |= {(image.name[f], f"a constant without a name at {a:#x}") for f, a in todo if packed(a) and nameless(f, a)}
     while todo:
         f, a = todo.pop()
@@ -289,7 +292,7 @@ def unpacked(elf):
     at = symbols(elf)
     mu = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB | u.UC_MODE_MCLASS)
     mu.ctl_set_cpu_model(r.UC_CPU_ARM_CORTEX_M7)
-    for base, size in ((0, 0x10000), (0x08000000, 0x200000), (0x20000000, 0x20000), (0x24000000, 0x80000), (0xC0000000, 0x1000000), (0xE0000000, 0x100000)):
+    for base, size in ((0, 0x10000), (0x08000000, 0x200000), (0x20000000, 0x20000), (0x24000000, 0x80000), (0x30000000, 0x8000), (0x38000000, 0x4000), (0xC0000000, 0x1000000), (0xE0000000, 0x100000)):
         mu.mem_map(base, size)
     image = open(os.path.splitext(elf)[0] + ".bin", "rb").read()
     mu.mem_write(at["g_pfnVectors"], image)
@@ -309,7 +312,7 @@ def unpacked(elf):
     if mu.reg_read(r.UC_ARM_REG_PC) != back:
         return b"", ran[0], (0, 0)
     got = bytes(mu.mem_read(at["_siitcm"], at["_epacked"] - at["_siitcm"]))
-    copied = b"".join(mu.mem_read(at[a], at[b] - at[a]) for a, b in (("_sitcm", "_eitcm"), ("_stables", "_etables")))
+    copied = b"".join(mu.mem_read(at[a], at[b] - at[a]) for a, b in COPIED)
     return got if got.startswith(copied) else b"", ran[0], tuple(struct.unpack("<I", mu.mem_read(a, 4))[0] for a in (MPU_RBAR, MPU_RASR))
 
 

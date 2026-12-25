@@ -19,15 +19,17 @@ std::vector<Kind> kinds() {
 
 constexpr int kMost = 999, kShort = 20, kATurn = 26, kHeld = 28;   // clicks: no end; a list this short goes one a click; a quick turn, and one with the first slow clicks of it
 
-struct Page { const ViewRow* row; Kind kind; int face; bool gold; };
+struct Page { const ViewRow* row; Kind kind; int face; bool gold, whole = false; };   // gold: the knob key held on MIX. whole: everything's half, its faces counted on from the key's own
 
 // The page as a player reaches it, on a fresh song
 void open(Rig& r, const Page& p) {
     makeDemo(*r.pj);
     if (r.sound(p.kind.lane).engine != p.kind.id) makeSound(r.sound(p.kind.lane), p.kind.id, engines::paramsOf);
     r.ui->keyDown(Key::Shift); r.ui->layerDown(p.kind.lane); r.ui->layerUp(p.kind.lane); r.ui->keyUp(Key::Shift);
-    if (p.row->place != Place::Home) r.key(p.row->key);
-    if (p.row->place == Place::Fx && p.face) {
+    if (p.whole) r.openFace(*p.row, p.face);
+    else if (p.row->place != Place::Home) r.key(p.row->key);
+    if (p.whole) {}
+    else if (p.row->place == Place::Fx && p.face) {
         for (int i = 0; i < p.face; ++i) { r.sv.now += 300; r.ui->turn(0, 1); }
         r.sv.now += 1000; r.ui->tick(); r.key(Key::Ok);
     } else for (int f = 0; f < p.face; ++f) r.nextFace();
@@ -95,17 +97,17 @@ int main(int argc, char** argv) {
             if (!row.built || row.place == Place::Rec) continue;
             const bool sound = row.place == Place::Excite || row.place == Place::Body || row.place == Place::Colour;
             if (!sound && kind.id != core::unit::Prism && kind.id != core::unit::Sampler) continue;
-            int faces; { Rig r; open(r, {&row, kind, 0, false}); faces = row.place == Place::Fx ? 1 + fx::lane::count() : r.ui->faces() + (row.place == Place::Mix); }
-            for (int f = 0; f < faces; ++f) {
-                const bool gold = row.place == Place::Mix && f == faces - 1;
-                const Page p{&row, kind, gold ? 0 : f, gold};
-                const std::string face = gold ? "GOLD" : row.place == Place::Fx ? (f ? fx::lane::at(f - 1)->name : "EMPTY") : faceOf(row.place, kind.id, f).name;
+            int faces, own; { Rig r; open(r, {&row, kind, 0, false}); own = r.ui->faces(); faces = row.place == Place::Fx ? 1 + fx::lane::count() : own + (row.place == Place::Mix); }
+            for (int f = 0; f < faces + wholeFacesOf(row.place); ++f) {
+                const bool gold = row.place == Place::Mix && f == faces - 1, whole = f >= faces;
+                const Page p{&row, kind, gold ? 0 : whole ? f - faces + own : f, gold, whole};
+                const std::string face = whole ? std::string("WHOLE ") + wholeFaceOf(row.place, f - faces).name : gold ? "GOLD" : row.place == Place::Fx ? (f ? fx::lane::at(f - 1)->name : "EMPTY") : faceOf(row.place, kind.id, f).name;
                 // the knob key held goes to other knobs here (which effect, which World, the gold ones, another folder or shelf): not to bigger steps
-                const bool above = row.place == Place::World || row.place == Place::Fx || row.place == Place::Mix;
+                const bool above = row.place == Place::World || row.place == Place::Fx || row.place == Place::Mix || whole;
                 for (int k = 0; k < 8; ++k) {   // count-ok: the eight knobs
                     std::string name;
                     const int slow = travel(p, k, 300, false, &name);
-                    if (!sound && !seen.insert(face + name + row.name).second) continue;
+                    if ((!sound || whole) && !seen.insert(face + name + row.name).second) continue;
                     if (!slow) continue;
                     const int quick = travel(p, k, 33, false, &name), held = above ? 0 : travel(p, k, 300, true, &name);
                     ++knobs;

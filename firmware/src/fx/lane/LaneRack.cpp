@@ -50,6 +50,7 @@ bool LaneRack::ringing() const {
 }
 
 void LaneRack::process(int lane, float* l, float* r, int n, bool sounding) {
+    pool_.place.hit = (hits_ >> lane) & 1u;
     chain_[lane].process(l, r, n, sounding, (before_ >> lane) & 1u);
     look(lane);
 }

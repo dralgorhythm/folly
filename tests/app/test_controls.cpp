@@ -57,19 +57,18 @@ int main() {
             r.ui->keyDown(Key::Shift); r.ui->layerDown(k.lane); r.ui->layerUp(k.lane); r.ui->keyUp(Key::Shift);
             if (row.place != Place::Home) r.key(row.key);
             const bool fx = row.place == Place::Fx;   // FX: an empty place, then each effect a lane can hold in it
-            const bool layered = row.place == Place::Mix;   // MIX's first face has a second layer, while the knob key is held: walked last
-            const int faces = fx ? 1 + fx::lane::count() : r.ui->faces() + layered;
+            const int own = fx ? 1 + fx::lane::count() : r.ui->faces(), faces = own + wholeFacesOf(row.place);   // then everything's half: nine dots and the key
             for (int f = 0; f < faces; ++f) {
-                if (f && !fx) r.nextFace();
-                if (fx && f) { r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.key(Key::Spare); }   // EFFECT goes on by one, and the knob key: done
-                const bool held = layered && f == faces - 1;   // (one arrow past the last page is the first)
-                if (held) r.ui->keyDown(Key::Spare);
+                const bool whole = f >= own;
+                if (f == own) r.shiftKey(row.key);
+                else if (f && (!fx || whole)) r.nextFace();
+                if (fx && f && !whole) { r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.key(Key::Spare); }   // EFFECT goes on by one, and the knob key: done
                 r.ui->settle();
                 Screen s;
-                s.place = row.name;
-                s.face = held ? std::string("KNOBS HELD") : !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("EMPTY") : std::string(fx::lane::at(f - 1)->name);
+                s.place = whole ? "WHOLE MIX" : row.name;
+                s.face = whole ? std::string(wholeFaceOf(row.place, f - own).name) : !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("EMPTY") : std::string(fx::lane::at(f - 1)->name);
                 r.ui->cells(s.c);
-                if (fx && f) r.key(Key::Spare);   // (choosing again)
+                if (fx && f && !whole) r.key(Key::Spare);   // (choosing again)
                 std::string sig;
                 for (const Cell& c : s.c) {   // (a lane's own number, MIX's "LEVEL 8", is not a different knob)
                     std::string l = label(c);
@@ -77,10 +76,10 @@ int main() {
                     if (sp != std::string::npos && l.find_first_not_of("0123456789", sp + 1) == std::string::npos) l.erase(sp);
                     sig += l + (c.dis ? "*" : "") + (c.dis && c.why == app::Toast::None ? "!" : "") + "|";
                 }
-                if (soundPlace(row.place)) s.engine = k.name;
+                if (soundPlace(row.place) && !whole) s.engine = k.name;
                 else if (!seen.insert(s.place + "/" + s.face + "#" + sig).second) continue;     // the same knobs as a lane already walked
                 else if (!seen.insert(s.place + "/" + s.face).second || k.id != core::unit::Prism) s.engine = k.name;   // "any": the synth lane's, unless the knobs differ
-                if (soundPlace(row.place) && !seen.insert(s.place + "/" + s.face + "/" + s.engine).second) continue;
+                if (soundPlace(row.place) && !whole && !seen.insert(s.place + "/" + s.face + "/" + s.engine).second) continue;
                 screens.push_back(s);
             }
         }

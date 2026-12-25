@@ -764,7 +764,9 @@ static void testSlotDownbeat(SampleLib* lib) {
         r.tp.playGen = 1;
         const double beat = 60.0 / pj.bpm * 44100.0;
         r.tp.temp.held = r.tp.temp.pedal = pedal;
-        for (int b = (int)(8 * beat / 32) - 4; b > 0; --b) { r.tp.temp.spread = pedal; r.run(1); }
+        int told = 0;
+        for (int b = (int)(8 * beat / 32) - 4; b > 0; --b) { r.tp.temp.spread = pedal; r.run(1); told += (int)(r.inst->effects().lanes().struck() & 1u); }
+        ok(told == 8, "a lane's effects are told of each note once, also where sounds land with it: " + std::to_string(told) + " of 8");
         const auto level = [&](int b) {   // of beat b's first 100 ms
             double e = 0;
             for (size_t i = (size_t)(b * beat), end = i + 4410; i < end; ++i) e += r.L[i] * r.L[i];
@@ -4284,6 +4286,44 @@ static void testLaneMeters(SampleLib* lib) {
     }
 }
 
+// Ten new sounds on one line: what each costs is worked out a sound a block after it (syncParts), and at once if the load control has to take something.
+// Either way it ends on the ladder a fresh start with the same song has.
+static void testLandingPriced(SampleLib* lib) {
+    static float load;
+    const auto fresh = [&](const Project& song) {
+        InstRig r(lib);
+        *r.pj = song;
+        r.run(4);
+        return r.inst->ladder();
+    };
+    const auto same = [](const Ladder& a, const Ladder& b) {
+        bool ok = a.count == b.count;
+        for (int i = 0; ok && i < a.count; ++i) ok = a.steps[i].part == b.steps[i].part && a.steps[i].action == b.steps[i].action && a.steps[i].savedMilli == b.steps[i].savedMilli;
+        return ok;
+    };
+    for (const bool pressed : {false, true}) {
+        InstRig r(lib);
+        load = 0.2f;
+        r.inst->setLoadSource([]() { return load; });
+        makeVoiceStressProject(*r.pj);
+        r.run(20);
+        auto next = std::make_unique<Project>();
+        makeStressProject(*next);
+        next->sounds[1].slots.rec[0].effect = core::unit::LaneAmp;   // (a lane's effect counts too)
+        fx::lane::defaults(*fx::lane::find(core::unit::LaneAmp), next->sounds[1].slots.rec[0].v);
+        const Ladder want = fresh(*next), was = r.inst->ladder();
+        ok(want.count > 0 && !same(want, was), "the two songs have ladders of their own");
+        *r.pj = *next;
+        r.tp.song.landed = (uint8_t)(r.tp.song.landed + 1);
+        r.run(1);
+        ok(same(r.inst->ladder(), was), "the block the sounds land in prices none of them");
+        if (pressed) load = 1.5f;
+        for (int b = 0; b < (pressed ? 6 : kSounds + 1); ++b) { r.inst->watch(); r.run(1); }   // count-ok: a few blocks until the governor takes a step (watch: as the main loop does, so a block nothing moved in is let off)
+        ok(same(r.inst->ladder(), want), pressed ? "under load all are priced at once" : "a sound a block later the ladder is the new song's");
+        ok((r.inst->degradeLevel() > 0) == pressed, "and the load control takes from it only when it must: " + std::to_string(r.inst->degradeLevel()));
+    }
+}
+
 int main() {
     shippedPresets();   // the library, as the card would give it
     static SampleLib lib;
@@ -4324,6 +4364,7 @@ int main() {
     testSlotsOfALoadedSong(&lib);
     testFxInstrument(&lib);
     testVoiceAdmission(&lib);
+    testLandingPriced(&lib);
     testSevenParts(&lib);
     testSliceAudio(&lib);
     testMemoryPool();

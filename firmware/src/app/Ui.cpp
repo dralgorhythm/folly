@@ -449,7 +449,7 @@ bool Ui::laneKnob(int i) const {
     if (ps.mode == Mode::Fx) return !slotPages_.choosing() || i == cap::kPageKnobs - 1;   // (WET stays while choosing)
     return mixerMode_.laneKnob(i);
 }
-bool Ui::layers() { return mixerMode_.theatre() && mixerMode_.theatre()->settle(clock_.nowMs(), ps.knobKey); }
+bool Ui::layers() { return mixerMode_.theatre() && mixerMode_.theatre()->settle(clock_.nowMs(), ps.knobKey || wholeMix()); }
 
 float Ui::homeBar(const Bind& b) const {
     const HomeBar* h = tempAway(tp_.temp) ? homeOf(b) : nullptr;
@@ -739,7 +739,7 @@ int Ui::face() const {
     if (p == Place::Step) return stepMode_.sub();
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Fx) return slotPages_.place();     // the lane's three places
-    if (p == Place::Mix) return mixerMode_.face();     // MIX, then the pages beside it
+    if (p == Place::Mix) return mixerMode_.face();     // the lane's stage and its EQ, or everything's pages behind one key
     if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP, FINDS
     if (p == Place::Source) return sourceMode_.face(); // SOURCE, NOTES
     if (p == Place::Movers) return moversMode_.face(); // all four, the one turned last
@@ -754,25 +754,12 @@ int Ui::face() const {
 
 int Ui::faces() const {
     const Place p = place();
+    if (p == Place::Mix) return mixPages().run().n;
     return p == Place::Count ? 1 : facesOf(p, sound().engine);
 }
 
-// The arrows move the faces of the page on screen (design 11.2). False: it has one face, and the arrows are the lanes there.
+// The arrows go round the pages of the key on show, and never leave it (design 11.2). False: it has one.
 bool Ui::stepFace(int dir) {
-    if (ps.mode == Mode::Sound) {   // EXCITE, BODY and COLOUR are one strip: the arrows never leave the lane
-        const Place strip[] = {Place::Excite, Place::Body, Place::Colour};
-        const UnitId e = sound().engine;
-        int all = 0, at = 0;
-        for (const Place p : strip) { if (p == place()) at = all + face(); all += facesOf(p, e); }
-        at = (at + dir + all) % all;
-        soundMode_.endEdit();
-        toasts_.turned();
-        for (const Place p : strip) {
-            if (at < facesOf(p, e)) { setMode(Mode::Sound, faceOf(p, e, at).page); say(Toast::Name, facesOf(p, e) > 1 ? faceOf(p, e, at).name : viewOf(p).name); break; }
-            at -= facesOf(p, e);
-        }
-        return true;
-    }
     const int n = faces();
     if (n < 2) return false;
     const int f = (face() + dir + n) % n;
@@ -781,7 +768,7 @@ bool Ui::stepFace(int dir) {
     toasts_.turned();
     if (p == Place::Step) stepMode_.setFace(f);
     else if (p == Place::Fx) { slotPages_.setPlace(f); return true; }   // (its title says which)
-    else if (p == Place::Mix) { mixerMode_.setFace(f); return true; }   // (its title says which)
+    else if (p == Place::Mix) { mixerMode_.step(dir); return true; }   // (its title says which)
     else if (p == Place::Info) {
         harmonyMode_.setFace(f);
 #if DBOY_FINDS
@@ -796,21 +783,33 @@ bool Ui::stepFace(int dir) {
     return true;
 }
 
-// A key of the panel map: its page, or home when it is the page on screen (back to the page that holds an open step lock).
-void Ui::openPlace(const ViewRow& v) {
+// Nine dots and a page's key: everything's half of that place, in gold. A key alone is the lane's, always.
+int Ui::spotOf(Place p, bool whole) const { return (int)p | (whole ? 1 << 8 : 0); }   // count-ok: past every Place
+int Ui::spotShown() const { return spotOf(keyPlace(), wholeMix()); }
+
+// A key of the panel map: its page, or the page before when it is the one on screen (back to the page that holds an open step lock).
+void Ui::openPlace(const ViewRow& v, bool whole) {
     if (!v.built) {
         say(Toast::NotBuilt, v.name);
         return;
     }
     soundMode_.endEdit();
-    if (place() == v.place) { goTo(holds_.back); holds_.back = Spot{}; return; }   // (again: back where the player was)
-    holds_.back = spot();
+    const int all = whole ? MixPages::wholeOf(v.place) : -1;
+    if (whole && all < 0 && lanesOwn(v.place)) { say(Toast::NoWholeMix, v.name); return; }
+    if (spotShown() == spotOf(v.place, all >= 0)) { goTo(holds_.back); holds_.back = Spot{}; return; }   // (again: back where the player was)
+    if (keyPlace() != v.place) holds_.back = spot();   // (from the lane's half to everything's and round: the way back stays)
+    if (all >= 0) {
+        mixerMode_.open(all);
+        setMode(Mode::Mixer);
+        layers();
+        return;
+    }
     switch (v.place) {
         case Place::Excite: case Place::Body: case Place::Colour:
             setMode(Mode::Sound, faceOf(v.place, sound().engine, 0).page);
             break;
         case Place::Fx: slotPages_.entered(); setMode(Mode::Fx); break;
-        case Place::Mix: mixerMode_.setFace(0); setMode(Mode::Mixer); break;   // always MIX itself
+        case Place::Mix: mixerMode_.open(MixPages::Theatre); setMode(Mode::Mixer); layers(); break;   // always MIX itself
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
         case Place::Memory:   // on the song in memory; a new one with work in it: on the new songs, where a save goes to an empty slot; none: on the first saved one
             slot_ = undo_.beside.slot != kNoSlot ? undo_.beside.slot : edited() ? kNewRow : cardSlots_.first();
@@ -1003,6 +1002,7 @@ void Ui::keyDown(Key k) {
             if (lockHeldStep(k)) return;
             fxDown_ = true;
             fxThrew_ = false;
+            fxWhole_ = ps.shift;
             holds_.fxAt = clock_.nowMs();
             dirty();
             return;
@@ -1023,6 +1023,7 @@ void Ui::keyDown(Key k) {
 bool Ui::lockHeldStep(Key k) {
     const ViewRow* v = viewOfKey(k);
     if (!v || !stepMode_.house() || !stepMode_.anyDown() || !(v->mode == Mode::Mixer || v->mode == Mode::Fx || v->mode == Mode::Sound || (v->place == Place::Step && !ps.shift && !stepMode_.sub()))) return false;
+    if (ps.shift && MixPages::wholeOf(v->place) >= 0) { stepMode_.usedDown(); say(Toast::StepNoWholeMix); return true; }
     if (!stepMode_.mine()) return true;
     const int idx = ps.held.idx;
     stepMode_.usedDown();
@@ -1123,7 +1124,7 @@ void Ui::throwKey(int lane) {
 
 }
 
-// The double ring + a lane key (design L15): the card in that slot of the hand lands on the table, covering the card of its type (When, What, Where), or
+// DECK's key + a lane key (design L15): the card in that slot of the hand lands on the table, covering the card of its type (When, What, Where), or
 // lifts if it is the one there, bringing back what it covered. Playing, it goes through the landing queue: on the bar line, SHIFT on the next
 // step (Sequencer::cardLand, which latches its roles against the last bar's hits). Stopped, it lands here and now, roles against no hits.
 // The bank's phrase after lane `ln`'s, of its KIND, is put in the project for a card about to land on it: the card lands in the interrupt, which
@@ -1294,7 +1295,7 @@ void Ui::tempUp() {
 // Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now, TURNAROUND, off here). A page with neither says so.
 bool Ui::biggerAction() const {
     if (ps.mode == Mode::Save || ps.mode == Mode::Record) return true;   // (no page of the key map: they answer three bars either way)
-    return keymap::shiftRow(Key::Ok, keymap::whereAt(place(), face())) != nullptr;
+    return keymap::shiftRow(Key::Ok, keymap::whereAt(place(), mapFace())) != nullptr;
 }
 
 void Ui::okKey() {
@@ -1332,8 +1333,8 @@ void Ui::pressKey(Key k) {
             break;
         case Key::Lane: setMode(Mode::Play); break;   // HOME (design 11.3)
         case Key::SongK: undo(ps.shift); break;        // UNDO; SHIFT: REDO
-        case Key::Left: case Key::Right:   // the faces of the page; on a page of one face, the lanes
-            if (!stepFace(k == Key::Right ? 1 : -1)) selectLane((ps.sel + (k == Key::Right ? 1 : kLanes - 1)) % kLanes);
+        case Key::Left: case Key::Right:   // the pages of the key on show
+            if (!stepFace(k == Key::Right ? 1 : -1)) say(Toast::OnePage);
             break;
         // on a screen with a list (SONG rows, BROWSE, FX views, PROJECT card slots) the mode takes up/down; elsewhere they pick a lane
         case Key::Up: selectLane((ps.sel + 9) % kLanes); break;
@@ -1344,7 +1345,7 @@ void Ui::pressKey(Key k) {
         case Key::Paste: pasteKey(); break;
         case Key::Clear: clearKey(); break;
         default:
-            if (const ViewRow* v = viewOfKey(k)) openPlace(*v);
+            if (const ViewRow* v = viewOfKey(k)) openPlace(*v, k == Key::ModK ? fxWhole_ : ps.shift);
             break;
     }
 }

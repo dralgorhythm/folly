@@ -35,6 +35,8 @@ constexpr Figure kFernFar{176, 40, 11, 9};       // sitting: tail down, up
 constexpr Figure kFernLies{206, 40, 16, 8};      // head level, looking up with the tail up
 constexpr Figure kPostie{6, 70, 11, 15};         // a person, not a pet: standing, two strides, waving twice
 constexpr Figure kTinySuns{246, 40, 13, 7};      // tail down, up
+constexpr Figure kLizard{6, 88, 50, 31};         // Sandpile's, in rows of kLizardRow: its head from the far heaps to the near ones, up on its arms (half, all the way), its tail thrown up and back
+constexpr int kLizardRow = 6, kLizardLooks = 5, kLizardUp = 5, kLizardTail = 7, kLizardTails = 5;
 }  // namespace pets
 
 }  // namespace gfx

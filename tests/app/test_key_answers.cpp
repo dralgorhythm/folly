@@ -34,7 +34,7 @@ std::string did(Rig& r) {
     std::string s((const char*)r.pj, sizeof(Project));
     memset(&s[offsetof(Project, loops)], 0, sizeof(r.pj->loops));   // (worked out by the device)
     for (int i = 0; i < kTableSlots; ++i) s += " " + std::to_string(r.tp.cards.idAt((CardSlot)i));   // (not its bytes: the gaps between its fields hold anything)
-    for (int v : {(int)r.tp.cards.muted, (int)r.tp.cards.unmuted, (int)r.tp.cards.replays, (int)r.ui->cursor(), (int)r.ui->mode(), r.ui->page(), r.ui->sel(), r.ui->face(), (int)r.tp.pat, (int)r.tp.nextPat, (int)r.tp.playing, (int)r.tp.solo}) s += " " + std::to_string(v);
+    for (int v : {(int)r.tp.cards.muted, (int)r.tp.cards.unmuted, (int)r.tp.cards.replays, (int)r.ui->cursor(), (int)r.ui->mode(), (int)r.ui->wholeMix(), r.ui->page(), r.ui->sel(), r.ui->face(), (int)r.tp.pat, (int)r.tp.nextPat, (int)r.tp.playing, (int)r.tp.solo}) s += " " + std::to_string(v);
     return s;
 }
 std::string said(Rig& r) { return r.ui->toast() ? r.ui->toast() : ""; }
@@ -47,7 +47,7 @@ struct Spot { Place place; int face; bool playing; int lane = kLane; };
 
 void pass(Rig& r, uint32_t ms) { r.sv.now += ms; r.ui->tick(); }
 
-void open(Rig& r, const Spot& at) {
+bool open(Rig& r, const Spot& at) {
     dealDemo(*r.pj);
     r.sv.readsWork = false;
     handDeal(r);
@@ -59,9 +59,9 @@ void open(Rig& r, const Spot& at) {
     pass(r, 10);
     r.ui->keyDown(Key::Shift); r.ui->layerDown(at.lane); r.ui->layerUp(at.lane); r.ui->keyUp(Key::Shift);
     if (at.playing) r.play(8);
-    if (at.place != Place::Home) r.key(viewOf(at.place).key);
-    for (int i = 0; i < at.face; ++i) r.nextFace();
+    const bool there = r.openFace(viewOf(at.place), at.face);
     pass(r, 3000);   // past what opening it said
+    return there;
 }
 
 void down(Rig& r, int k) { if (k == kLaneKey) r.ui->layerDown(kOther); else r.ui->keyDown((Key)k); }
@@ -105,8 +105,15 @@ bool atEnd(const std::string& v) {
 // The host holds the engines' own sounds alone, so a drum's list on SOUNDS is one or two long: as bright and as long as each other, nothing moves.
 bool shortList(const std::string& v) { return v.find("/1 ") != std::string::npos || v.find("/2 ") != std::string::npos; }
 
+// The page of the key map that a face is on: everything's pages are MIX's, whichever key they stand behind
+Where whereOf(Place place, int face) {
+    Rig r;
+    open(r, {place, face, false});
+    return keymap::whereAt(r.ui->place(), r.ui->mapFace());
+}
+
 void keys(Place place, int face) {
-    const Where here = keymap::whereAt(place, face);
+    const Where here = whereOf(place, face);
     for (int k = 0; k <= kLaneKey; ++k) {
         if (k == (int)Key::Shift) continue;
         bool other = false;   // SHIFT + the key is something else, stopped or playing
@@ -143,7 +150,7 @@ void keys(Place place, int face) {
 // A key one page answers in its own way has that page's row, and where the key's usual name would be wrong there, a name of its own: else the
 // key map says it does what it does anywhere (it said LANE UP on every list, and STEP BACK where SHIFT + an arrow picked a lane: 2026-12-22)
 void ownKeys(Place place, int face, int lane) {
-    const Where here = keymap::whereAt(place, face);
+    const Where here = whereOf(place, face);
     const Spot s{place, face, false, lane};
     for (int k = 0; k < kLaneKey; ++k) {
         if (place == Place::Home && (k == (int)Key::Up || k == (int)Key::Down || k == (int)Key::Lane)) continue;   // (HOME's own, and the same as anywhere)
@@ -284,8 +291,9 @@ int main() {
     steady();
     for (int p = 0; p < (int)Place::Count; ++p) {
         if ((Place)p == Place::Rec) continue;   // (the recorder is the device's: here REC only waits)
-        for (int f = 0; f < kFacesPerKey; ++f) {
-            { Rig r; open(r, {(Place)p, 0, false}); if (f >= r.ui->faces()) break; }
+        for (int f = 0; f < 2 * kFacesPerKey; ++f) {
+            if ((Place)p == Place::Info && f == kFacesPerKey) break;   // (FINDS: + and - do nothing there yet, and say nothing)
+            { Rig r; if (!open(r, {(Place)p, f, false})) break; }
             keys((Place)p, f);
             for (int l = 0; l < kLanes; ++l) ownKeys((Place)p, f, l);
             stays((Place)p, f);
