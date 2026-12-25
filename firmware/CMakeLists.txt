@@ -259,11 +259,6 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-# BOW, an engine: a string that is bowed, a reed, a flute (engines/Bow.cpp; #1612).
-option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the board, docs/board_checks/bow.md)" OFF)
-if(DBOY_BOW)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BOW=1)
-endif()
 # RIDE: a lane reads its own steps in the order a world gives (worlds/World.h `ride`, C2), and SWITCHYARD, the world that gives one (#1612)
 option(DBOY_RIDE "SWITCHYARD, a World: lanes ride its trams, two bars' beats in another order (staged: not timed on the board, docs/board_checks/ride.md)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE}>)

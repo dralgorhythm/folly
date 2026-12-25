@@ -16,7 +16,7 @@ A preset's number is its **id**. It never changes meaning, projects store it, an
 | 800-879 | `content/prism` | `tools/prism_presets.py` | PRISM's own |
 | 900-999 | in the firmware | `app/Params.cpp` | the engines' built-in rows. Never a card file's |
 | 1000-32000 | the card only | SAVE on the panel, `tools/prs.py new` | the player's |
-| 32001-32024 | `content/staged/bow`, then `content/engines` | `tools/staged_content.py` from its `set.json` | BOW's, on a card made for a `DBOY_BOW` build |
+| 32001-32024 | `content/engines` | `tools/engine_presets.py` from `presets.json` | BOW's |
 | 32025-32048 | `content/engines` | `tools/engine_presets.py` | sounds for the empty places of the shelf (short dark percussion and chords, short bright leads), none on PRISM |
 | 32049-32767 | none yet | | the factory's second range: every new preset, once the rows above are full |
 | 32768-65534 | none | | kept for a third range. Today's firmware reads one as no preset |

@@ -798,9 +798,7 @@ static void testEngines() {
         {"BELL", core::unit::Modal, Role::Lead},
         {"PLUCK", core::unit::String, Role::Lead}, {"BASS", core::unit::String, Role::Bass}, {"PIPE", core::unit::String, Role::Lead}, {"MUTE", core::unit::String, Role::Lead},
         {"FROST", core::unit::Grain, Role::Pad}, {"HAZE", core::unit::Grain, Role::Pad}, {"STUTTER", core::unit::Grain, Role::Perc}, {"GRAVEL", core::unit::Grain, Role::Perc},
-#if DBOY_BOW
         {"CELLO", core::unit::Bow, Role::Lead}, {"GROWL", core::unit::Bow, Role::Bass}, {"REED", core::unit::Bow, Role::Lead}, {"FLUTE", core::unit::Bow, Role::Lead},
-#endif
     };
     const int n = (int)(sizeof rows / sizeof rows[0]);
     ok(gBuiltins == n, "the built-in presets: the engines' own: " + std::to_string(gBuiltins));
@@ -816,11 +814,7 @@ static void testEngines() {
     ok(same, "each engine preset keeps its id, name, engine and role (append only: a project stores the id) " + first);
     ok(!presetExists(kPresetBuiltinFirst + n) && presetIdAt(0) == kPresetBuiltinFirst && presetIdAt(gBuiltins - 1) == kPresetBuiltinFirst + n - 1,
        "with no card, the list is the engines' own");
-#if DBOY_BOW
     const core::UnitId last = core::unit::Bow;
-#else
-    const core::UnitId last = core::kNoUnit;
-#endif
     ok(presetEngineCount() == (last == core::kNoUnit ? 7 : 8) && presetEngineAt(0) == core::unit::Prism && presetEngineAt(1) == core::unit::Drum && presetEngineAt(2) == core::unit::Metal &&
            presetEngineAt(3) == core::unit::Fm && presetEngineAt(4) == core::unit::Modal && presetEngineAt(5) == core::unit::String && presetEngineAt(6) == core::unit::Grain && presetEngineAt(7) == last && presetEngineAt(8) == core::kNoUnit,
        "the engines the list has presets for, PRISM first (its presets are the card's)");
